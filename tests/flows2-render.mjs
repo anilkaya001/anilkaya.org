@@ -200,12 +200,12 @@ for (const [w, h] of [[1024, 768], [390, 844], [320, 640]]) {
 
 {
   const none = { ...EMIT.market, session: { stocks: { calls: null, puts: null, n: null, of: null }, funds: null, total: null }, premium: { net: null }, breadth: {}, pcr: {}, vol: {} };
-  const m = await mount(1440, 820, { bodies: { market: none, pulse: { status: "pending" }, flowalerts: { ...EMIT.flowalerts, rows: [] }, events: { ...EMIT.events, rows: EMIT.events.rows.slice(0, 3).map((r) => ({ ...r, im: null })) } } });
+  const m = await mount(1440, 820, { bodies: { market: none, pulse: { status: "pending" }, flowalerts: { ...EMIT.flowalerts, rows: [] }, events: { ...EMIT.events, earningsCalendar: null, rows: EMIT.events.rows.slice(0, 3).map((r) => ({ ...r, im: 0.05 })) } } });
   const hero = await text(m.page, "f2hero");
   ok(hero.startsWith(DASH) && !/\$0|\b0 \/ 0\b/.test(hero), "ABSENT: a missing session total is a dash, never a zero: " + hero.slice(0, 60));
   ok(/Not published yet/.test(await text(m.page, "f2tide")), "a pending payload says so");
   ok(/No alert has been published/.test(await text(m.page, "f2sig")), "an empty alert list says so");
-  ok((await rows(m.page, "f2next")).every((r) => r.cells[2] === DASH), "a report with no implied move shows a dash");
+  ok((await rows(m.page, "f2next")).every((r) => r.cells[2] === DASH), "a report no calendar row prices shows a dash, whatever 30-day move its row carries");
   ok((await text(m.page, "f2vol")).includes(DASH), "missing volatility medians are dashes");
   await m.ctx.close();
   const f = await mount(1440, 820, { fail: "movers" });
@@ -249,7 +249,7 @@ async function tideLabels(page, pulse, label) {
   const st = await text(m.page, "f2Stamp");
   ok(st.includes("written " + F.stamp(EMIT.market.generatedAt)) && /written 2026-08-25 00:45 TRT/.test(st), "STAMP: the write carries its date, so it orders against the tide's clock: " + st);
   const sub = await m.page.evaluate(() => { const s = document.getElementById("f2nextS"); return { t: s.textContent, fit: s.scrollWidth <= s.clientWidth + 1, titles: [...document.querySelectorAll("#f2 .f2-ps")].map((x) => [x.title, x.textContent]) }; });
-  eq([sub.t, sub.fit], ["Date and implied move", true], "SUBTITLE: the Reporting next subtitle fits whole at 1440x820");
+  eq([sub.t, sub.fit], ["Date and priced move", true], "SUBTITLE: the Reporting next subtitle fits whole at 1440x820");
   ok(sub.titles.length >= 9 && sub.titles.every(([a, b]) => a === b && a.length > 0), "every pane subtitle carries its full text as a title");
   ok(sub.titles.some(([a]) => /An alert is a short window of trading the feed flagged as unusual/.test(a)), "including the Alerts definition");
   await m.ctx.close();
@@ -356,8 +356,8 @@ const EXTRA = [
   ["net-label-unchanged", [['stat("Net by name"', 'stat("Net premium, screened"']], {}, async (page) => { assert.ok((await text(page, "f2hero")).includes("Net by name")); }],
   ["note-back-to-one-base", [["`Gross: ${nm(st.n)} names, ${nm(fu.n)} of ${nm(fu.of)} funds and index options. Net: ${nm(m.premium && m.premium.priced)} names only.`", "`${st.n} screened names and ${fu.n} of ${fu.of} funds and index options`"]], {}, async (page) => { assert.equal(await page.evaluate(() => document.querySelector("#f2hero .f2-note").textContent), `Gross: ${EMIT.market.session.stocks.n} names, ${EMIT.market.session.funds.n} of ${EMIT.market.session.funds.of} funds and index options. Net: ${EMIT.market.premium.priced} names only.`); }],
   ["calls-not-said-gross", [['stat("Calls, gross"', 'stat("Calls"']], {}, async (page) => { assert.ok((await text(page, "f2hero")).includes("Calls, gross")); }],
-  ["subtitle-not-shortened", [['"Date and implied move"', '"Earnings ahead, with the move the options imply"']], {}, async (page) => { assert.equal(await text(page, "f2nextS"), "Next reports, with implied move"); }],
-  ["title-mirror-missing", [['for (const s of document.querySelectorAll("#f2 .f2-ps")) s.title = s.textContent;', ""]], {}, async (page) => { assert.equal(await page.evaluate(() => document.getElementById("f2nextS").title), "Date and implied move"); }],
+  ["subtitle-not-shortened", [['"Date and priced move"', '"Earnings ahead, with the move the options imply"']], {}, async (page) => { assert.equal(await text(page, "f2nextS"), "Date and priced move"); }],
+  ["title-mirror-missing", [['for (const s of document.querySelectorAll("#f2 .f2-ps")) s.title = s.textContent;', ""]], {}, async (page) => { assert.equal(await page.evaluate(() => document.getElementById("f2nextS").title), "Date and priced move"); }],
   ["ideas-rule-unsaid", [['"Best grade first, then by name"', '"The engine\'s lead structure by name"']], {}, async (page) => { assert.equal(await text(page, "f2newsS"), "Best grade first, then by name"); }],
   ["tide-gutter-missing", [["for (const v of new Set([hi, lo, 0])) if (", "for (const v of []) if ("]], {}, async (page) => { await tideLabels(page, EMIT.pulse, "tide"); }],
   ["tide-zero-twice", [["new Set([hi, lo, 0])", "[hi, lo, 0]"]], { bodies: { pulse: { ...EMIT.pulse, tide: { ...EMIT.pulse.tide, points: EMIT.pulse.tide.points.map((p) => ({ ...p, callPrem: 0, putPrem: Math.abs(p.putPrem) + 1000000 })) } } } }, async (page) => { await tideLabels(page, { tide: { points: EMIT.pulse.tide.points.map((p) => ({ callPrem: 0, putPrem: Math.abs(p.putPrem) + 1000000 })) } }, "negative"); }],
@@ -393,7 +393,7 @@ async function auditLevels(page, label, w) {
   const med = abs.length % 2 ? abs[(abs.length - 1) / 2] : (abs[abs.length / 2 - 1] + abs[abs.length / 2]) / 2;
   assert.ok(st.includes(F.pct(med, 1) + "median distance"), `${label}: the median is of the absolute distances, ${F.pct(med, 1)}: ${st}`);
   const inside = withD.filter((r) => r.im !== null && Math.abs(r.gFlipDist) < r.im).length;
-  assert.ok(st.includes(`${withD.length} of ${LV.length} board names carry a crossing; ${inside} sit inside their implied move`), `${label}: coverage and the inside count: ${st}`);
+  assert.ok(st.includes(`${withD.length} of ${LV.length} board names carry a crossing; ${inside} sit inside their 30-day move`), `${label}: coverage and the inside count: ${st}`);
   const near = (await rows(page, "f2lnear")).slice(1);
   const wantNear = withD.slice().sort((a, b) => Math.abs(a.gFlipDist) - Math.abs(b.gFlipDist) || (a.t < b.t ? -1 : 1));
   assert.ok(near.length >= 5, `${label}: the nearest list has rows`);

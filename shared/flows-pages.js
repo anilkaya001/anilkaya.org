@@ -1,6 +1,7 @@
 export const ASSET_VERSION = "544";
 
 import { RELEASE } from "./flows-release.js";
+import { toolPlates } from "./flows-about-art.js";
 import { flowsV2AtlasBody } from "./flows-v2-atlas.js";
 import { RESET_SAID } from "./flows-ai.js";
 import { clock as trtClock, stamp as trtStamp } from "./flows-time.js";
@@ -119,6 +120,7 @@ const GLYPHS = {
   market: '<path d="M5 19.5v-5M10 19.5V9M15 19.5v-7.5M20 19.5V5.5"/>',
   unusual: '<path d="M13.2 3 5.5 13.4h6L10.8 21l7.7-10.4h-6z"/>',
   flask: '<path d="M9.5 3.5h5M10.5 3.5v5.6L5.4 17.6A2 2 0 0 0 7.1 20.5h9.8a2 2 0 0 0 1.7-2.9l-5.1-8.5V3.5"/><path d="M7.6 14.5h8.8"/>',
+  payoff: '<path d="M3 17.5h3.4l3.4-9h4.4l3.4 9H21"/>',
   layers: '<path d="M12 4 3.5 8.4 12 12.8l8.5-4.4z"/><path d="M3.5 12.4 12 16.8l8.5-4.4"/><path d="M3.5 16.2 12 20.6l8.5-4.4"/>',
   bubble: '<path d="M6 5h12a2.5 2.5 0 0 1 2.5 2.5v7A2.5 2.5 0 0 1 18 17h-6.2l-4.3 3.4V17H6a2.5 2.5 0 0 1-2.5-2.5v-7A2.5 2.5 0 0 1 6 5z"/>',
   track: '<path d="M3 13h3.2l2.3-6 3.4 11 3.2-8.5 1.9 3.5H21"/>',
@@ -179,7 +181,7 @@ export const FLOWS_NAV = [
     { key: "short", href: "/flows/short/", label: "Bearish", glyph: "short", count: true },
   ] },
   { group: "Market", id: "railMarket", items: [
-    { key: "market", href: "/flows/market/", label: "Market", glyph: "market" },
+    { key: "market", href: "/flows/market/", label: "Market", glyph: "market", count: true },
     { key: "moves", href: "/flows/moves/", label: "Moves", glyph: "wave" },
     { key: "rotation", href: "/flows/rotation/", label: "Rotation", glyph: "quad" },
     { key: "flowlab", href: "/flows/flowlab/", label: "Flow Lab", glyph: "flask", ownerOnly: true },
@@ -190,7 +192,7 @@ export const FLOWS_NAV = [
     { key: "positioning", href: "/flows/positioning/", label: "Positioning", glyph: "stack", switched: true },
   ] },
   { group: "Tools", id: "railTools", items: [
-    { key: "strategy", href: "/flows/strategy/", label: "Strategy", glyph: "flask" },
+    { key: "strategy", href: "/flows/strategy/", label: "Strategy", glyph: "payoff" },
     { key: "desk", href: "/flows/desk/", label: "Premium desk", glyph: "layers" },
   ] },
 ];
@@ -266,7 +268,7 @@ const sidebar = (active, username) => {
   </div>
   <nav class="flows-rail" aria-label="Flows">${FLOWS_NAV.filter((g) => !g.only || g.only === active).map((g) => railGroup(g, active)).join("")}${RAIL_END}
     <nav class="fx-site" aria-label="Site">
-      <a href="/">Home</a><a href="/articles/">Articles</a><a href="/lab/">Lab</a><a href="/flows/" aria-current="true">Flows</a>
+      <a href="/">anilkaya.org</a><a href="/articles/">Articles</a><a href="/lab/">Lab</a><a href="/flows/" aria-current="true">Flows</a>
     </nav>
     <nav class="fx-site" aria-label="About Flows">
       <a href="/flows/atlas/">All pages</a><a href="/flows/2/">Flows 2</a><a href="/flows/about/">About</a>
@@ -499,12 +501,12 @@ ${sitePill()}
     <span class="fx-mark" aria-hidden="true">&#949;</span>
     <h1>Flows</h1>
     ${message}${name ? "<style>@supports selector(:user-invalid){.flows-auth__card:has(:user-invalid,:user-valid) .flows-alert{display:none}}</style>" : ""}
-    <form method="POST" action="/flows/login" class="flows-form">
-      <label for="u">Username</label>
-      <input id="u" name="username" type="text"${kept} autocomplete="username"
-             autocapitalize="none" autocorrect="off" spellcheck="false" required>
-      <label for="p">Password</label>
-      <input id="p" name="password" type="password" autocomplete="current-password"${focus} required>
+    <form method="POST" action="/flows/login" class="flows-form"${name ? " data-kept" : ""}>
+      <div class="fx-f is-u"><label for="u">Username</label>
+      <input id="u" name="username" type="text"${kept} placeholder="Username" autocomplete="username"
+             autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" required></div>
+      <div class="fx-f is-p"><label for="p">Password</label>
+      <input id="p" name="password" type="password" placeholder=" " enterkeyhint="go" autocomplete="current-password"${focus} required></div>
       <button type="submit" class="flows-submit">Sign in</button>
     </form>
     <p class="flows-auth__lede">By invitation. <a href="/flows/about/" style="display:inline-flex;align-items:center;min-height:24px">What Flows is</a></p>
@@ -540,11 +542,11 @@ const doorHero = () => `
     </div>
   </div>`;
 
-const doc = (title, description, body) => `${head(title, description, ["/assets/css/flows-public.css"])}
+const doc = (title, description, body, kind) => `${head(title, description, ["/assets/css/flows-public.css"])}
 <body class="flows-body">
 <a class="flows-skip" href="#docMain">Skip to content</a>
 ${sitePill()}
-<main class="fx-doc" id="docMain" tabindex="-1">
+<main class="fx-doc" data-doc="${kind}" id="docMain" tabindex="-1">
 ${body}
 </main>
 <script src="${v("/assets/js/nav.js")}" defer></script>
@@ -552,9 +554,15 @@ ${body}
 </html>`;
 
 export function aboutPage({ positioning = false, waterfall = false } = {}) {
+  const shown = { positioning, waterfall };
   return doc("Flows — About", "What Flows is: options-flow research for US equities, what it promises about its figures, and what it is not.", `
 ${doorHero()}
-  <p class="fx-doc-release" id="fxRelease">${brandMark(null)} <span><strong>Release ${RELEASE}.</strong> The middle number counts visual and feature updates; the last counts performance and data updates.</span></p>
+  <section class="fx-tools" aria-labelledby="aWhat">
+    <h2 id="aWhat">What it does</h2>
+    <ul>${toolPlates((id) => shown[id] !== false)}
+    </ul>
+    <p class="fx-tools-c">Drawings from stated formulas, not market data.</p>
+  </section>
   <section aria-labelledby="aFilm">
     <h2 id="aFilm">The walkthrough</h2>
     <figure class="fx-film">
@@ -562,29 +570,33 @@ ${doorHero()}
         <source src="/flows/about/film.mp4" type="video/mp4">
         <track kind="captions" srclang="en" label="English" src="/assets/img/flows-walkthrough-v2.vtt" default>
       </video>
-      <figcaption>A short walkthrough of real pages rendered from sample data. Figures are invented.</figcaption>
+      <figcaption>Real pages, rendered from sample data. Figures are invented.</figcaption>
     </figure>
   </section>
-  <section aria-labelledby="aWhat">
-    <h2 id="aWhat">What it does</h2>
+  <section aria-labelledby="aKeep">
+    <h2 id="aKeep">What it promises</h2>
     <ul>
-      <li><strong>Home.</strong> The session on one screen: the tide, the leaders on each side, what the feed flagged, what changed and who reports next.</li>${waterfall ? `
-      <li><strong>Waterfall.</strong> Option prints scored the moment they print, by a stated rule: bought on the ask side, out of the money, inside sixty days, larger than the open interest, on a single stock with no earnings report before it expires. A flag is a shape in the prints, not a claim about who traded or why. When a cluster of flags reaches the strong line, the Neuron writes a short note on it; the site prints every figure in it, and the note says whether a model or the rule worded it.</li>` : ""}
-      <li><strong>Boards.</strong> The names whose option flow leans bullish or bearish for the session, and the names that nearly qualified (the Watchlist).</li>
-      <li><strong>Market.</strong> The session tide, breadth, sectors, index ETFs, expiries and volatility, with the market-wide feeds.</li>
-      <li><strong>Moves.</strong> Every name's move today against its own typical day and against the day its options implied, with how often a move that size has happened in the last year, and each sector&#39;s median move beside the list of names.</li>
-      <li><strong>Rotation.</strong> Twelve funds placed by price against each other: how far each sits from its own norm and how fast that gap is moving, from stored daily closes. A state is named only when every window agrees.</li>
-      <li><strong>Flows 2.</strong> The first view of the next design: the whole session on one screen, from the same stored figures the other pages read.</li>
-      <li><strong>Flow Lab.</strong> The contracts behind a name's flow: a screener ranked by the site's own ratios, strike and Greek flow, price ladders, routing, lit prints and group flow, each with its unit or a dash and the reason.</li>
-      <li><strong>Ledger.</strong> The flagged option premium booked as a closed ledger: takers on one side, liquidity providers on the other, so every row and column sums to zero. It sets each sector's share against its market-cap share, with the bounds it can prove.</li>
-      <li><strong>Macro.</strong> Rates, currencies, commodities, crypto and futures on one screen, with prediction-market odds beside each scheduled release and seasonality shown with its intervals. A figure the feed does not carry is a dash with its reason.</li>
-      <li><strong>Events.</strong> Earnings, economic prints and FDA dates for the coming sessions, with the move each report is priced for.</li>
-      <li><strong>Political.</strong> Stocks that members of Congress disclosed buying or selling, in the dollar ranges the filings give, with how late each filing arrives.</li>${positioning ? `
-      <li><strong>Positioning.</strong> How a fixed set of 13F filers moved their book between sectors, what insiders did by sector, and where failures to deliver and short-sale volume sit.</li>` : ""}
-      <li><strong>Ticker.</strong> One name's dossier: price against the priced move, the dealer book, volatility, flow and positioning, and a written reading of how they fit together.</li>
-      <li><strong>Strategy, Premium desk and Ask.</strong> Option structures priced on the name's own smile, and questions answered from what has been published.</li>
-      <li><strong>All pages.</strong> Find each Flows tool available to your account.</li>
+      <li>Every figure carries its source and its age.</li>
+      <li>A figure that was not measured is withheld, never zero.</li>
+      <li>Each reading says whether a model or a template wrote it.</li>
+      <li>A sentence that adds a figure, a forecast or advice is refused.</li>
+      <li>Priced structures are a model&#39;s output, shown with its assumptions.</li>
     </ul>
+  </section>
+  <section aria-labelledby="aNot">
+    <h2 id="aNot">What it is not</h2>
+    <ul>
+      <li>Not investment advice, a recommendation or an offer, and not a broker.</li>
+      <li>Not a forecast. Past flow does not say what happens next.</li>
+      <li>Not real time unless a page says so.</li>
+      <li>Not free of error. Feed data can be late, revised or wrong.</li>
+      <li>Options can lose their whole value.</li>
+    </ul>
+  </section>
+  <section aria-labelledby="aFire">
+    <h2 id="aFire">Fire &amp; Forget&#8482;</h2>
+    <p>Fire &amp; Forget&#8482; is the part of Flows that runs without anyone choosing tickers. Each night it reads the options market for the whole universe. A live pass keeps the session&#39;s prices and alerts current.</p>
+    <p>A name it could not read is withheld, with the reason. It does not promise that every figure is fresh or right.</p>
   </section>
   <section aria-labelledby="aKeys">
     <h2 id="aKeys">Keyboard</h2>
@@ -594,32 +606,12 @@ ${doorHero()}
       <li>Tabs and switches take the arrow keys, <kbd>Home</kbd> and <kbd>End</kbd>.</li>
     </ul>
   </section>
-  <section aria-labelledby="aKeep">
-    <h2 id="aKeep">What it promises</h2>
-    <ul>
-      <li>Every figure carries its source and its age. A figure that was not measured is shown as withheld, never as zero.</li>
-      <li>Written readings are labelled as model wording or as a deterministic template. The model is asked to explain figures it was given; a sentence that adds a figure, a forecast or advice is refused.</li>
-      <li>Priced structures are the output of a model, shown with the assumptions behind them. They are not recommendations.</li>
-    </ul>
-  </section>
-  <section aria-labelledby="aFire">
-    <h2 id="aFire">Fire &amp; Forget&#8482;</h2>
-    <p>Fire &amp; Forget is the name for the part of Flows that runs without anyone choosing tickers. A nightly run reads the options market for the whole universe, a rotation gives each name a full card within a bounded number of nights, and a live pass keeps the session's prices and alerts current.</p>
-    <p>It promises that the work is scheduled, bounded and checked, and that a name it could not read is shown as withheld with the reason. It does not promise that every name is fresh at every moment, that the feed is never late, or that any figure is right.</p>
-  </section>
-  <section aria-labelledby="aNot">
-    <h2 id="aNot">What it is not</h2>
-    <ul>
-      <li>Not investment advice, a recommendation or an offer, and not a broker. It does not know your circumstances.</li>
-      <li>Not a forecast. Options can lose their whole value, and a reading of past flow does not say what happens next.</li>
-      <li>Not real time unless a page says so. Feed data can be late, revised or wrong.</li>
-    </ul>
-  </section>
   <section aria-labelledby="aAccess">
     <h2 id="aAccess">Access</h2>
     <p>Access is by assigned credential. To ask for one, use the contact links on the <a href="/">home page</a>.</p>
     <p class="fx-doc-actions"><a class="flows-submit" href="/flows/login/">Sign in</a></p>
-  </section>`);
+  </section>
+  <p class="fx-doc-release" id="fxRelease">${brandMark(null)} <span><strong>Release ${RELEASE}.</strong> The middle number counts features; the last counts fixes.</span></p>`, "about");
 }
 
 export function notFoundPage() {
@@ -627,9 +619,9 @@ export function notFoundPage() {
   <header class="fx-doc-h">
     <span class="fx-mark" aria-hidden="true">&#949;</span>
     <h1>Not found</h1>
-    <p class="fx-doc-lede">There is no Flows page at this address. It may have moved, been removed, or be open to the owner only.</p>
+    <p class="fx-doc-lede">There is no Flows page at this address. It may have moved, or be open to the owner only.</p>
   </header>
-  <p class="fx-doc-actions"><a href="/flows/">Flows home</a> <a href="/flows/about/">About Flows</a></p>`);
+  <p class="fx-doc-actions"><a href="/flows/">Home</a> <a href="/flows/about/">What Flows is</a></p>`, "card");
 }
 
 const homeBig = (id) => `<p class="hm-big" id="${id}N"><b class="hm-big-v ui-num" data-tone="silent">\u2014</b><span class="hm-big-c">not read yet</span></p>`;
@@ -1953,11 +1945,12 @@ const RAIL_PIN = '<button type="button" class="fx-pin" id="fxPin" aria-pressed="
 export function railShell(html, cookie) {
   if (typeof html !== "string" || !html.includes(' data-design="2"') || html.includes('id="fxPin"') || html.split(RAIL_TITLE).length !== 2) return html;
   const pinned = RAIL_PINNED.test(String(cookie || ""));
-  const out = html.replace(RAIL_TITLE, () => RAIL_TITLE + (pinned ? RAIL_PIN.replace('aria-pressed="false"', 'aria-pressed="true"') : RAIL_PIN));
+  const out = (pinned ? html : html.replace(/<body class="flows-body has-rail (?:has-side-open|is-side-collapsed)"/, '<body class="flows-body has-rail"')).replace(RAIL_TITLE, () => RAIL_TITLE + (pinned ? RAIL_PIN.replace('aria-pressed="false"', 'aria-pressed="true"') : RAIL_PIN));
   return pinned ? out.replace(' data-design="2"', () => ' data-design="2" data-rail="pin"') : out;
 }
 
 const DESIGN_BODY = /<body class="flows-body[^"]*"/;
+const DESIGN_WAIT = '<link rel="expect" href="#flowsMain" blocking="render">\n';
 const DESIGN_SHEET = `<link rel="stylesheet" href="${v("/assets/css/flows-d2.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-g2.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-glass.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-lux-glass.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-lux.css")}">\n`;
 const LUX_CSS = Object.freeze({
   home: `<link rel="stylesheet" href="${v("/assets/css/flows-lux-home.css")}">\n`,
@@ -2014,7 +2007,7 @@ export function designOpen(html) {
 export function designShell(html, on) {
   if (on !== true || typeof html !== "string" || html.includes(' data-design="2"')) return html;
   if (html.split("</head>").length !== 2 || !DESIGN_BODY.test(html) || !DESIGN_PAGES.includes(designPageOf(html))) return html;
-  const marked = html.replace("</head>", () => DESIGN_SHEET + (LUX_SHEETS[designPageOf(html)] || "") + "</head>").replace(DESIGN_BODY, (m) => m + ' data-design="2" data-lux="1"').replace(UI_SCRIPT, () => UI_SCRIPT + "\n" + LUX_SCRIPT + (LUX_PAGE[designPageOf(html)] || ""))
+  const marked = html.replace("</head>", () => (html.includes('id="flowsMain"') ? DESIGN_WAIT : "") + DESIGN_SHEET + (LUX_SHEETS[designPageOf(html)] || "") + "</head>").replace(DESIGN_BODY, (m) => m + ' data-design="2" data-lux="1"').replace(UI_SCRIPT, () => UI_SCRIPT + "\n" + LUX_SCRIPT + (LUX_PAGE[designPageOf(html)] || ""))
     .replace(NET_MAP, () => LUX_NET + NET_MAP)
     .replace(FLOOR_MAP, () => LUX_FLOOR + FLOOR_MAP)
     .replace('id="ftGlance" data-glance="off"', 'id="ftGlance" data-glance="on"')

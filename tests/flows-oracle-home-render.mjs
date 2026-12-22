@@ -66,8 +66,16 @@ try {
   {
     const w = await boot(browser, { topBody: EMPTY_TOP, rt: false, time: "2026-10-14T15:30:00Z" });
     const sheet = await sheetText(w.page);
-    ok(/This page does not stream flow\./.test(sheet.now), `IN THE REGULAR SESSION ON A PAGE THAT STREAMS NO FLOW, RIGHT NOW SAYS SO (${sheet.now})`);
+    ok(/Live flow is not reaching this page\./.test(sheet.now), `IN THE REGULAR SESSION WITH NO STREAM ON HOME, RIGHT NOW SAYS SO (${sheet.now})`);
     ok(!/or the session is closed/.test(sheet.now), "instead of guessing between two reasons");
+    eq(sheet.links, [], "and does not point the reader to the page they are on");
+    await w.close();
+  }
+
+  {
+    const w = await boot(browser, { topBody: EMPTY_TOP, rt: false, time: "2026-10-14T15:30:00Z", url: "/flows/rotation/", slug: "rotation", html: harnessHtml({ slug: "rotation", body: HOME_BODY, active: "rotation" }) });
+    const sheet = await sheetText(w.page);
+    ok(/This page does not stream flow\./.test(sheet.now), `ON A PAGE THAT STREAMS NO FLOW, RIGHT NOW SAYS SO (${sheet.now})`);
     eq(sheet.links, ["/flows/"], "and points to Home, which watches it live");
     await w.close();
   }
