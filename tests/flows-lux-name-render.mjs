@@ -8,7 +8,7 @@ import { launch } from "./lib/browser.mjs";
 import { nightlyEmit } from "./lib/nightly-emit.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
-const ONLY = process.env.NAME_ONLY ? new RegExp(process.env.NAME_ONLY) : null, SHOTS = process.env.NAME_SHOTS || null;
+const ONLY = process.env.NAME_ONLY ? new RegExp(process.env.NAME_ONLY) : null, SHOTS = process.env.NAME_SHOTS || null, PLANT = new RegExp(process.env.NAME_PLANT || ".");
 const EMIT = nightlyEmit(), NOW = Date.parse("2026-08-25T14:30:00.000Z"), at = (min) => new Date(NOW - min * 6e4).toISOString();
 const rd = (key) => { const f = path.join(EMIT, "-" + key + ".json"); return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, "utf8")) : null; };
 const MIME = { ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json", ".txt": "text/plain" };
@@ -191,7 +191,10 @@ const lookBare = (page) => page.evaluate(() => {
   return bad;
 });
 
-async function first(size, o = {}) { const p = await open(size, o); try { await settle(p.page, "#ftGlanceChart .fb-canvas"); if (o.grow) { await p.page.evaluate(() => { document.querySelector("#ftChg .ui-capsule").lastChild.textContent = "+12,345.67  +123.45%"; }); await settle(p.page, "#ftGlanceChart .fb-canvas"); } await shot(p.page, "first-" + size + (o.grow ? "-long" : "")); return (await lookFirst(p.page)).concat(p.errors.map((e) => "the page threw: " + e)); } finally { await p.close(); } }
+async function first(size, o = {}) { const p = await open(size, o); try { await settle(p.page, "#ftGlanceChart .fb-canvas"); if (o.grow) { await p.page.evaluate(() => {
+  const id = document.querySelector(".ft-id"), cap = document.querySelector("#ftChg .ui-capsule").lastChild, edge = Math.min(...[...document.querySelectorAll("#fxBar > *:not(.fx-bar-sp)")].map((e) => e.getBoundingClientRect()).filter((b) => b.width && b.left > id.getBoundingClientRect().left + 60).map((b) => b.left));
+  for (let n = 1; n < 90 && id.getBoundingClientRect().right < edge + 24; n++) cap.textContent = "+" + "1".repeat(n) + "%";
+}); await settle(p.page, "#ftGlanceChart .fb-canvas"); } await shot(p.page, "first-" + size + (o.grow ? "-long" : "")); return (await lookFirst(p.page)).concat(p.errors.map((e) => "the page threw: " + e)); } finally { await p.close(); } }
 async function dock(size, o = {}) { const p = await open(size, o); try { await settle(p.page, "#ftGlanceChart .fb-canvas"); return (await sheets(p.page, o)).concat(p.errors.map((e) => "the page threw: " + e)); } finally { await p.close(); } }
 
 async function wait(size, o = {}) {
@@ -303,7 +306,7 @@ const WRONG = [
 ];
 let caught = 0;
 for (const [name, , file, from] of WRONG) assert.equal(fs.readFileSync(path.join(ROOT, "assets", file.endsWith(".css") ? "css" : "js", file), "utf8").split(from).length, 2, "the anchor of a planted build stands once: " + name);
-for (const [name, want, file, from, to, run] of ONLY && !ONLY.test("planted") ? [] : WRONG.slice(Number(process.env.NAME_FROM) || 0)) {
+for (const [name, want, file, from, to, run] of ONLY && !ONLY.test("planted") ? [] : WRONG.slice(Number(process.env.NAME_FROM) || 0).filter(([n]) => PLANT.test(n))) {
   const found = await run({ patch: [[file, from, to]] });
   assert.ok(found.some((m) => want.test(m)), "planted: " + name + " must fail " + want + ", found " + JSON.stringify(found));
   caught++;
