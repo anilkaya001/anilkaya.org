@@ -267,6 +267,6 @@
     doors: [{ text: "Open the Lab", href: "/lab/" }, { text: "Enter Flows", href: "/flows/" }],
     pure: { N, SEED, X0, X1, Y0, Y1, slice, at, GLYPHS, CODE, VOL, RHO, ETA, GAMMA },
   };
-  if (node) { globalThis.__FilmTest = film; return; }
+  if (typeof document === "undefined") { globalThis.__FilmTest = film; return; }
   L.film("site", film);
 })();
