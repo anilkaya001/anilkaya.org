@@ -180,7 +180,7 @@
   .qv-t.is-cmp :is(th, td):nth-child(2) { width: 24%; min-width: 56px; padding-inline: 4px 10px; }
   .qv-t.is-cmp thead th:nth-child(2) { font-size: 0; }
   .qv-t.is-cmp:is([data-n="3"], [data-n="4"]) :is(th, td):nth-child(2) { display: none; }
-  .qv-by li:nth-child(n + 7) { display: none; }
+  .qv-by li[data-far] { display: none; }
 }
 @container qbv (min-width: 640px) {
   .qv-pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; }

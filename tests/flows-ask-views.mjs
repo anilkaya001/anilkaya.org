@@ -171,10 +171,14 @@ function marketRules(T) {
     same([got.mark.t, got.mark.n, got.line.startsWith(one + "'s short interest")], [one, 31, true], "a name asked about is placed even when it is not among the first, and the line is about it");
     same([rank({ column: "ivp", order: "low" }).view.full, rank({ column: "si" }).view.full], [[0, 100], null], "A SHARE OF 100 IS DRAWN ON 0 TO 100");
     const day = rank({ column: "chg" }, DATA({ strips: LIVE })).view, night = rank({ column: "chg" }).view;
-    check(day.session === TODAY && / by 19:05 TRT: /.test(day.line) && / with a live price, Dec 8$/.test(day.sub) && / on Dec 7: /.test(night.line), "the day's move is ranked for the newest session, and says which (" + day.line + ")");
+    check(day.session === TODAY && / is up the most by 19:05 TRT, /.test(day.line) && / with a live price, Dec 8$/.test(day.sub) && / rose the most on Dec 7, /.test(night.line), "the day's move is ranked for the newest session, and says which (" + day.line + ")");
     const shut = rank({ column: "chg" }, DATA({ strips: LIVE, now: NEXT })).view, stall = rank({ column: "chg" }, DATA({ strips: LIVE, now: LATER })).view;
     same([[day.live, night.live, shut.live], [stall.live, stall.running]], [[true, false, false], [false, true]], "A RANKING OF LIVE PRICES says it was read while the session ran, a ranking of closes does not, and a read that fell behind says so");
-    check(/ on Dec 8: /.test(shut.line) && / with a price$/.test(shut.sub), "after the close the same ranking is the day's (" + shut.line + ")");
+    check(/ rose the most on Dec 8, /.test(shut.line) && / with a price$/.test(shut.sub), "after the close the same ranking is the day's (" + shut.line + ")");
+    const long = U.sectors.reduce((a, b) => (b.split(" ").length * 100 + b.length > a.split(" ").length * 100 + a.length ? b : a)), said = Object.keys(KIT.MEASURES).flatMap((column) => ["high", "low"].flatMap((order) => [{}, { sector: long }, ...(column === "iv30" ? [{ move: 21, sector: long }] : [])].map((o) => rank({ column, order, ...o }).view))).filter(Boolean);
+    same(said.filter((v) => !v.line.startsWith(v.rows[0][0] + " ") || v.line.split(" ").length > 14 || / leads at | is lowest at |: /.test(v.line) || (!v.line.includes(" on Dec 7, ") && v.line.split(" ").length + 3 <= 14)).map((v) => v.line), [], "A RANKING ANSWERS WITH THE NAME, in one short sentence that says which night");
+    const none = { ...U, cols: { ...U.cols, mcap: U.cols.mcap.map((q, i) => (i === 3 ? 0 : q)) } };
+    check(!look({ name: "rank", column: "mcap", order: "low" }, DATA({ universe: none })).view.rows.some((r) => r[0] === U.t[3] || !(r[1] > 0)), "a market value of nothing is an absent one, never the smallest");
     same([rank({ column: "nope" }).view, look({ name: "rank", column: "si", order: "high" }, DATA({ universe: { ...U, status: "pending" } })).view], [undefined, undefined], "a column the site does not measure is not ranked, nor a night that is not published");
   });
 
@@ -292,6 +296,8 @@ function calendarRules(T) {
     check(!alone || (one.line === alone[0] + " is the only screened name reporting on " + KIT.shortDay(alone[3]) + "." && one.sub === null), "A LIST OF ONE IS NOT CALLED THE LARGEST (" + (one && one.line) + ")");
     const none = look({ name: "reports", days: 5, when: { from: "2027-05-03", to: "2027-05-04" } }).view;
     check(none.total === 0 && /^No screened name trades a report from May 3 to May 4\.$/.test(none.line), "a window with none says so (" + none.line + ")");
+    const tech = U.sectors.indexOf("Technology"), far = { ...U, cols: { ...U.cols, ed: U.cols.ed.map((e, i) => (U.sec[i] === tech && e !== null && e <= 5 ? 9 : e)) } }, next = U.t.map((t, i) => ({ t, n: far.cols.ed[i], m: cap[i], s: U.sec[i] })).filter((x) => x.s === tech && x.n > 5 && x.n <= 21 && x.m !== null).sort((a, b) => b.m - a.m).slice(0, 12).sort((a, b) => a.n - b.n || b.m - a.m)[0], later = look({ name: "reports", days: 5, sector: "Technology" }, DATA({ universe: far })).view;
+    same([later.total, later.line], [0, "No screened name in Technology trades a report in the next 5 sessions. Of the largest, " + next.t + " comes first, on " + KIT.shortDay(trading(next.n)) + "."], "NONE IN THE WINDOW IS NOT THE WHOLE ANSWER: the first after it is named");
     const marked = look({ name: "reports", days: 5 }, DATA({ universe: { ...U, edUnstated: Object.fromEntries(U.t.map((t) => [t, 99])) } })).view;
     check(marked.days.flatMap((d) => d.rows).every((x) => x[3] === "unst"), "a report whose time is not stated is marked");
   });
@@ -374,7 +380,8 @@ function framed(v, at, check) {
   (function walk(x) { if (typeof x === "string") strings.push(x); else if (x && typeof x === "object") for (const y of Object.values(x)) walk(y); })(v);
   check(KIT.VIEW_KINDS.includes(v.kind) && v.v === 1, at + "it is one of the site's instruments (" + v.kind + ")");
   check(typeof v.title === "string" && v.title.length >= 4 && v.title.length <= 64, at + "its title says what it is (" + v.title + ")");
-  check(typeof v.at === "string" && !Number.isNaN(Date.parse(v.at)) && /^\d{4}-\d{2}-\d{2}$/.test(v.session), at + "and it says when it was read (" + v.at + ", " + v.session + ")");
+  if (v.kind === "define" && !v.figures.length) check(v.at === null && v.session === null, at + "A MEANING HAS NO SESSION: words with no figure carry no date");
+  else check(typeof v.at === "string" && !Number.isNaN(Date.parse(v.at)) && /^\d{4}-\d{2}-\d{2}$/.test(v.session), at + "and it says when it was read (" + v.at + ", " + v.session + ")");
   check(text.length < 16384, at + "it is small enough to send at once (" + text.length + " bytes)");
   check(!strings.some((s) => /\b(?:NaN|undefined|Infinity|null)\b|\[object/.test(s)), at + "no broken word is printed (" + strings.find((s) => /\b(?:NaN|undefined|Infinity|null)\b|\[object/.test(s)) + ")");
   check(!strings.some((s) => /<[a-z!/]/i.test(s)), at + "no markup");
@@ -474,6 +481,8 @@ const PLANTS = [
   [nameRules, f("beside"), "two sessions under one day", [["one = quotes.every((q) => q.session === quotes[0].session)", "one = true"]]],
   [nameRules, f("define"), "a figure in place of a meaning", [["place, next: askable(key, t || null), note: t && !has && ready ? \"No figure of its own is stored for \" + t + \".\" : null, line: d.what", "place, next: null, note: null, line: d.title + \".\""]]],
   [marketRules, f("market"), "the ranking turned round", [["rows.sort((a, b) => (order === \"low\" ? a.v - b.v : b.v - a.v)", "rows.sort((a, b) => (order === \"low\" ? b.v - a.v : a.v - b.v)"]]],
+  [marketRules, f("market"), "an absent market value ranked as the smallest", [["&& (column !== \"mcap\" || v > 0)", ""]]],
+  [marketRules, f("market"), "the day of a ranking never said", [["[lead + on + tail, lead + tail].find(", "[lead + tail, lead + tail].find("]]],
   [marketRules, f("market"), "the sector ignored", [["inside: (i) => si < 0 || (Array.isArray(universe.sec) && universe.sec[i] === si)", "inside: () => true"]]],
   [marketRules, f("market"), "a name asked about but not placed", [["i0 = mark ? rows.findIndex((x) => x.t === mark) : -1", "i0 = -1"]]],
   [marketRules, f("market"), "a percentile on its own scale", [["full: m.unit === \"of100\" ? [0, 100] : null", "full: null"]]],
@@ -494,6 +503,7 @@ const PLANTS = [
   [marketRules, f("market"), "an unknown net as a zero", [["fin(r.takerC) === null ? null : Math.round(r.takerC / 100)", "Math.round((r.takerC || 0) / 100)"]]],
   [marketRules, f("market"), "the ledger's reason dropped", [["other, note: why || ", "other, note: "]]],
   [calendarRules, f("calendar"), "the month asked for ignored", [["(!span || (d >= span.from && d <= span.to))", "(!span || true)"]]],
+  [calendarRules, f("calendar"), "a dead end where the next report is stored", [["(beyond.length ? \" Of the largest, \"", "(false ? \" Of the largest, \""]]],
   [calendarRules, f("calendar"), "one name called the largest", [["line: first && n === 1 ?", "line: false ?"]]],
   [calendarRules, f("calendar"), "a release already out", [["ms <= now ||", ""]]],
   [calendarRules, f("calendar"), "the feed's odd reading printed raw", [["!RAW.test(t) ? null :", "false ? null :"]]],

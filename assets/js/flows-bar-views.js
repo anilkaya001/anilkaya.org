@@ -255,7 +255,8 @@
   function byDate(v) {
     const all = list(v.by).filter((b) => num(b.p) !== null);
     if (all.length < 2 || v.kind2 === "where") return null;
-    return h("ol", { class: "qv-by", "aria-label": "The same chance by stored date" }, window9(all, all.findIndex((b) => b.e === v.exp), 9).map((b) => h("li", { "data-on": b.e === v.exp ? "1" : null }, h("b", { "data-ask": "none" }, chance(b.p)), h("i", { style: { "--p": clamp(b.p, 0, 1) }, "aria-hidden": "true" }), h("span", null, F.day(b.e)))));
+    const on = all.findIndex((b) => b.e === v.exp), near = window9(all, on, 6);
+    return h("ol", { class: "qv-by", "aria-label": "The same chance by stored date" }, window9(all, on, 9).map((b) => h("li", { "data-on": b.e === v.exp ? "1" : null, "data-far": near.includes(b) ? null : "1" }, h("b", { "data-ask": "none" }, chance(b.p)), h("i", { style: { "--p": clamp(b.p, 0, 1) }, "aria-hidden": "true" }), h("span", null, F.day(b.e)))));
   }
 
   function drawQuote(v) {
@@ -294,7 +295,7 @@
         if (on || px - half > end + 4) { text(svg, Math.min(px, w - half), 10, t, on ? "lx-tx-1" : "lx-tx-2", "middle", on ? "ice" : null); end = Math.max(end, px + half); }
       }
       dot(svg, x0, y(S), { r: 2.6, k: 1 });
-      along(svg, [{ x: x0, text: F.px(S), cls: "lx-tx-1" }, ...R.map((r) => ({ x: x(r[0]), text: String(r[0]), cls: r[0] === v.n ? "lx-tx-1" : "lx-tx-3" })), { x: w - 26, text: "sessions" }], H - 5, left, w);
+      along(svg, [{ x: x0, text: F.px(S), cls: "lx-tx-1" }, ...R.map((r, i) => ({ x: x(r[0]), text: r[0] + (i === R.length - 1 ? " sessions" : ""), cls: r[0] === v.n ? "lx-tx-1" : "lx-tx-3" }))], H - 5, left, w);
       cross(el, svg, { xs: R.map((r) => x(r[0])), top, bottom: H - bot, label: v.t + " implied move by sessions", onMove: (i) => { const [n, m, a, b] = R[i]; return { parts: [key(n + (n === 1 ? " session" : " sessions")), val(PM + F.pct(m, 1)), key(F.px(a) + " to " + F.px(b))] }; } });
     };
   }
@@ -426,9 +427,10 @@
 
   function reportsBody(v, host) {
     const per = host.clientWidth && host.clientWidth < 700 ? 4 : 9, days = list(v.days).map((d) => ({ ...d, rows: list(d.rows).slice(0, per) })), later = list(v.later), rest = later.length ? h("ol", { class: "qv-rows is-later" }, later.map((r) => h("li", null, nameLink(r[0]), h("span", { class: "qv-n" }, F.day(r[1])), size(r[2])))) : null;
-    return [days.length ? h("ol", { class: "qv-cal", style: { "--n": days.length } }, days.map((d) => h("li", null, h("p", null, h("b", null, weekday(d.d)), h("span", null, F.day(d.d)), h("em", null, d.n ? String(d.n) : DASH)),
+    const grid = days.some((d) => d.n > 0) || days.length && !later.length;
+    return [grid ? h("ol", { class: "qv-cal", style: { "--n": days.length } }, days.map((d) => h("li", null, h("p", null, h("b", null, weekday(d.d)), h("span", null, F.day(d.d)), h("em", null, d.n ? String(d.n) : DASH)),
       h("ul", { class: "qv-rows is-rep" }, list(d.rows).map((r) => h("li", null, nameLink(r[0]), h("small", { class: "qv-k", title: WHEN[r[3]] || null }, r[3] === "bmo" ? "open" : r[3] === "amc" ? "close" : ""), size(r[1])))), d.n > list(d.rows).length ? h("p", { class: "qv-k" }, "and " + (d.n - d.rows.length) + " more") : null))) : null,
-    days.length && rest ? h("p", { class: "qv-cap" }, "Then, the largest by date") : null, rest];
+    rest ? h("p", { class: "qv-cap" }, grid ? "Then, the largest by date" : "The largest, by date") : null, rest];
   }
 
   function eventsBody(v) {
@@ -527,8 +529,8 @@
     if (X) X.rule(el, { lo: 0, hi: 100, v: clamp(q, 0, 100), from: 0, tone: t, k: 0.75, ticks: 10, major: 5, tall: 9 });
     return el;
   }
-  const figures = (v) => list(v.figures).map((f, i) => {
-    const said = say(f.unit, f.value, f), t = toneOf(f), lead = i === 0, share = lead && f.k === "odds" && num(v.p) !== null && v.kind2 !== "touch" ? v.p * 100 : num(f.rail);
+  const figures = (v) => list(v.figures).map((f, i, all) => {
+    const said = say(f.unit, f.value, f), t = toneOf(f), lead = i === Math.max(0, all.findIndex((q) => q.on)), share = lead && f.k === "odds" && num(v.p) !== null && v.kind2 !== "touch" ? v.p * 100 : num(f.rail);
     return h("div", { class: lead ? "is-lead" : null, "data-on": f.on ? "1" : null, "data-spare": f.spare ? "1" : null }, h("dt", null, f.k === "oddsModel" ? h("i", { class: "qv-dash", "aria-hidden": "true" }) : null, f.label), h("dd", null, h("b", { "data-ask": f.k || "none", "data-tone": t }, X ? X.fig(said, { size: lead ? "l" : "m", tone: t }) : said), share === null ? null : gauge(share, ["odds", "iv30", "ivp", "ivrank"].includes(f.k) ? "ice" : "white")), f.note ? h("dd", { class: "is-note" }, f.note) : null);
   });
 
