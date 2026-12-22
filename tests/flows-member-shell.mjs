@@ -31,7 +31,7 @@ function shellBattery(S) {
     eq(count(on, 'data-member-open="since"'), 1, slug + ": one Since button in the toolbar");
     ok(on.includes('data-member-open="since" aria-haspopup="dialog" aria-label="Since your last visit" title="Since your last visit"'), slug + ": the Since button has a title, so the icon-only form has a tooltip");
     ok(on.includes('data-member-open="list" aria-haspopup="dialog" aria-label="My list" title="My list"'), slug + ": the My list button has a title too");
-    eq(count(on, 'data-member-open="list"'), slug === "watch" ? 2 : 1, slug + ": the list button in the toolbar" + (slug === "watch" ? " and the board header" : ""));
+    eq(count(on, 'data-member-open="list"'), 1, slug + ": the list button in the toolbar");
     ok(on.indexOf('data-member-open="since"') < on.indexOf(FRESH), slug + ": the buttons stand before the freshness pill");
     eq(count(on, FRESH), 1, slug + ": the pill anchor is still there once");
     ok(on.endsWith("</body></html>") || on.trimEnd().endsWith("</html>"), slug + ": the document still ends the way it did");
@@ -91,7 +91,9 @@ function shellBattery(S) {
   eq(count(ticker, "fm-star-slot"), 1, "once");
   ok(!htmlOf("moves").includes("fm-star-slot") && !S.memberShell(htmlOf("moves"), { slug: "moves", on: true }).includes("fm-star-slot"), "and no other page has one");
   const watch = S.memberShell(htmlOf("watch"), { slug: "watch", on: true });
-  ok(watch.includes('<h2 class="ui-mod-t" id="bdModT">Near the edge</h2><span class="ui-mod-sp"></span><button type="button" class="fm-act" data-member data-member-open="list" aria-haspopup="dialog">'), "the Watch page's action sits in its module header");
+  eq(count(watch, 'data-member-open="list"'), 1, "the Mine view gains the toolbar's own button and no second one from the server");
+  const boards = fs.readFileSync(path.join(ROOT, "assets/js/flows-boards.js"), "utf8");
+  ok(/document\.getElementById\("fxMember"\) \? h\("button", \{[^}]*"data-member-open": "list"/.test(boards), "its controller draws the edit button beside the list, and only where the member root is on the page");
 }
 
 function optionsBattery(R) {
@@ -151,17 +153,17 @@ function privacyBattery() {
   eq(privacyScan([["probe.js", 'status.textContent = "x"; el.innerHTML = "<b>"; q("#askDock")']]), [], "and writes to its own nodes are not flagged");
 }
 
-function styleBattery(member, shared) {
+function styleBattery(member, shared, boards) {
   ok(!/\(pointer: coarse\)/.test(member), "the member sheet asks about any pointer and never only the primary one");
   ok(/@media \(any-pointer: coarse\) \{ \.fm-lines \.fm-t, \.fm-lines li, \.fm-cols summary \{ min-height: 44px; \} \}/.test(member), "its rows and disclosures grow for any coarse pointer");
-  ok(/@media \(any-pointer: coarse\) \{ \.fm-act \{ min-height: 44px; \} \}/.test(shared), "the Watch action grows for any coarse pointer");
+  ok(/@media \(any-pointer: coarse\) \{ \.flows-body\[data-lux="1"\] \.bd-lists > \.ui-more \{ min-height: 44px; \} \}/.test(boards), "the edit button beside the reader's list grows for any coarse pointer");
   ok(/@media \(any-pointer: coarse\) \{ \.ui-exp\[data-member\] \.ui-exp-b, \.ui-exp\[data-member\] \.ui-exp-i \{ min-height: 44px; \} \}/.test(shared), "and so do the Export button and items of a member menu");
   ok(/@media \(pointer: coarse\) \{ \.ui-exp-i \{ min-height: 44px; \} \}/.test(shared), "while the shared export rule is what it was");
 }
 
 const STYLE_MUTANTS = [
   ["the rows on the primary pointer only", "member", [["@media (any-pointer: coarse) { .fm-lines .fm-t,", "@media (pointer: coarse) { .fm-lines .fm-t,"]]],
-  ["the Watch action on the primary pointer only", "shared", [["@media (any-pointer: coarse) { .fm-act {", "@media (pointer: coarse) { .fm-act {"]]],
+  ["the edit button on the primary pointer only", "boards", [['@media (any-pointer: coarse) { .flows-body[data-lux="1"] .bd-lists', '@media (pointer: coarse) { .flows-body[data-lux="1"] .bd-lists']]],
   ["the member menu on the primary pointer only", "shared", [["@media (any-pointer: coarse) { .ui-exp[data-member] .ui-exp-b,", "@media (pointer: coarse) { .ui-exp[data-member] .ui-exp-b,"]]],
   ["the shared export rule widened", "shared", [["@media (pointer: coarse) { .ui-exp-i { min-height: 44px; } }", "@media (any-pointer: coarse) { .ui-exp-i { min-height: 44px; } }"]]],
 ];
@@ -178,7 +180,6 @@ const SHELL_MUTANTS = [
   ["the first button without data-member", [['class="fx-search fx-mem" data-member data-member-open="since"', 'class="fx-search fx-mem" data-member-open="since"']]],
   ["the second button without data-member", [['class="fx-search fx-mem" data-member data-member-open="list"', 'class="fx-search fx-mem" data-member-open="list"']]],
   ["the star slot missing from the server HTML", [['if (slug === "ticker" && once(out, HERO)) out = after(out, HERO, STAR_SLOT);', ""]]],
-  ["the Watch action missing", [['if (slug === "watch" && once(out, WATCH)) out = after(out, WATCH, WATCH_ACTION);', ""]]],
   ["an export menu for every asked page", [["Object.hasOwn(EXPORT_ANCHORS, slug) && once(out, EXPORT_ANCHORS[slug])", "(Object.hasOwn(EXPORT_ANCHORS, slug) ? once(out, EXPORT_ANCHORS[slug]) : true)"]]],
   ["the export menu drawn when not asked for", [["exportOpen === true && ", ""]]],
   ["the export script always loaded", [['...(exports && !out.includes("/assets/js/flows-export.js") ? [v("/assets/js/flows-export.js")] : [])', '...[v("/assets/js/flows-export.js")]']]],
@@ -219,8 +220,8 @@ privacyBattery();
 storageBattery();
 nullGuardBattery(CLIENT_FILES);
 const MEMBER_CSS_TEXT = read("assets/css/flows-member.css");
-const SHARED_CSS_TEXT = read("assets/css/flows.css");
-styleBattery(MEMBER_CSS_TEXT, SHARED_CSS_TEXT);
+const SHARED_CSS_TEXT = read("assets/css/flows.css"), BOARDS_CSS_TEXT = read("assets/css/flows-lux-board.css");
+styleBattery(MEMBER_CSS_TEXT, SHARED_CSS_TEXT, BOARDS_CSS_TEXT);
 ok(read("assets/js/lab-suite.bundle.js").includes(STORAGE_TEXT.trim()), "the lab bundle holds the committed storage.js, byte for byte");
 
 for (const [label, transforms] of SHELL_MUTANTS) {
@@ -233,7 +234,8 @@ for (const [label, transforms] of STORAGE_MUTANTS) {
 for (const [label, which, transforms] of STYLE_MUTANTS) {
   const member = which === "member" ? mutateText(MEMBER_CSS_TEXT, transforms, label) : MEMBER_CSS_TEXT;
   const shared = which === "shared" ? mutateText(SHARED_CSS_TEXT, transforms, label) : SHARED_CSS_TEXT;
-  ok(await killed(() => styleBattery(member, shared)), "PLANTED " + label + " fails the style battery");
+  const boards = which === "boards" ? mutateText(BOARDS_CSS_TEXT, transforms, label) : BOARDS_CSS_TEXT;
+  ok(await killed(() => styleBattery(member, shared, boards)), "PLANTED " + label + " fails the style battery");
 }
 for (const [label, transforms] of NULL_MUTANTS) {
   const [rel, text] = CLIENT_FILES.find(([r]) => r === label[0]);

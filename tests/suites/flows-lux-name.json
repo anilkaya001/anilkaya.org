@@ -1,0 +1,1 @@
+{"name": "flows-lux-name", "class": "N", "group": "shard", "timing": false, "medianS": 4, "shard": 9, "command": "node flows-lux-name.mjs", "files": ["flows-lux-name.mjs"], "covers": ["assets/js/flows-lux-name.js","assets/js/flows-lux-sheets.js","assets/js/flows-lux-wall.js","assets/js/flows-ui.js"]}

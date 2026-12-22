@@ -1,0 +1,437 @@
+(() => {
+  "use strict";
+
+  const GAP = 12, ROOM = 36, HOLD_MS = 2500, FLASH_MS = 1000, STILL_MS = 2000, MOVE_MS = 320, EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const known = (v) => typeof v === "number" && Number.isFinite(v);
+
+  function fitColumns(all, width, gap = GAP) {
+    const cols = all.filter(Boolean), order = cols.map((c, i) => i).sort((a, b) => (cols[a].p || 0) - (cols[b].p || 0) || a - b);
+    const keep = new Set();
+    let used = -gap;
+    for (const i of order) {
+      const need = (cols[i].min || 0) + gap;
+      if ((cols[i].p || 0) > 0 && used + need > width) break;
+      used += need;
+      keep.add(i);
+    }
+    return cols.filter((c, i) => keep.has(i));
+  }
+
+  const rowsThatFit = (height, head, row, n) => clamp(Math.floor((height - head + 1) / row), 1, Math.max(1, n));
+  const rowHeight = (height, head, n, lo, hi) => (n > 0 ? clamp(Math.floor((height - head) / n), lo, hi) : lo);
+
+  function sortRows(rows, get, first) {
+    const up = first === "asc" ? 1 : -1, tag = rows.map((r, i) => [r, get(r), i]);
+    const none = (v) => v === null || v === undefined || (typeof v === "number" && !Number.isFinite(v));
+    tag.sort((a, b) => {
+      const x = none(a[1]), y = none(b[1]);
+      if (x || y) return x && y ? a[2] - b[2] : x ? 1 : -1;
+      const d = typeof a[1] === "string" ? (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0) : a[1] - b[1];
+      return d ? d * up : a[2] - b[2];
+    });
+    return tag.map((t) => t[0]);
+  }
+
+  function keepOrder(rows, was) {
+    let after = -1, i = 0;
+    return rows.map((r) => { const at = was(r); if (at === undefined) return [after, ++i, r]; after = at; i = 0; return [at, 0, r]; }).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((q) => q[2]);
+  }
+
+  function impliedDay(w, v, im) {
+    if (!known(v) || !known(im) || im <= 0) return null;
+    const c = (w - 1) / 2, u = c / 2, z = v / im;
+    return { z, c, lo: c - u, hi: c + u, at: clamp(c + z * u, 1, w - 2), past: Math.abs(z) > 2 };
+  }
+
+  function impliedPast(w, im, past, top) {
+    if (!known(im) || !known(top) || top <= 0) return null;
+    const c = (w - 1) / 2, x = (q) => clamp(q / top, 0, 1) * (c - 1);
+    return { c, im: x(im), past: known(past) ? x(Math.abs(past)) : null, over: im > top };
+  }
+
+  function rangeMark(w, v, lo, hi, half) {
+    if (!known(v) || !known(half) || half <= 0) return null;
+    const c = (w - 1) / 2, x = (q) => clamp(c + q / half * (c - 1), 1, w - 2);
+    return { c, at: x(v), lo: known(lo) && known(hi) ? x(lo) : null, hi: known(lo) && known(hi) ? x(hi) : null, over: Math.abs(v) > half };
+  }
+
+  const PLAIN = /[\s,]+(?:Class [A-C]\b.*|(?:American )?Depositary (?:Shares?|Receipts?).*|Common (?:Stock|Shares?|Units?).*|Ordinary Shares?.*|Registered Shares?.*|N\.?V\.?|S\.?A\.?|S\.?E\.?|A\/S|A\.?G\.?|PLC|plc|L\.?P\.?|Inc\.?|Incorporated|Corp\.?|Corporation|Co\.?|Company|Companies|Ltd\.?|Limited|Holdings?|Group|International|Technolog(?:y|ies)|Laboratories|Semiconductors?)$/;
+  function plainName(name) {
+    let n = String(name || "").trim().replace(/^The\s+(?=\S)/, "");
+    for (let i = 0; i < 5; i++) {
+      const cut = n.replace(PLAIN, "").replace(/(?:[\s,&-]|\sand)+$/i, "");
+      if (cut === n || cut.length < 3) break;
+      n = cut;
+    }
+    return n;
+  }
+
+  const pure = Object.freeze({ fitColumns, rowsThatFit, rowHeight, sortRows, keepOrder, impliedDay, impliedPast, rangeMark, plainName });
+  if (typeof document === "undefined") { globalThis.__LuxTableTest = pure; return; }
+
+  const UI = window.FlowsUI, L = UI && UI.lux;
+  if (!L || UI.luxTable) return;
+  const { h, s, F, isNum, DASH, fmtSigned } = UI;
+  const { smooth, runs, halo, unpack, toneOf, hue, hot, f1 } = L;
+  const COARSE = matchMedia("(pointer: coarse)"), CALM = matchMedia("(prefers-reduced-motion: reduce)");
+
+  function attr(node, name, value) {
+    const v = value === null || value === undefined || value === "" ? null : String(value);
+    if (node.getAttribute(name) === v) return;
+    if (v === null) node.removeAttribute(name);
+    else node.setAttribute(name, v);
+  }
+
+  let turn = 0;
+  function put(node, value, tone) {
+    const t = value === null || value === undefined || value === "" ? DASH : String(value), was = node.lxV;
+    if (tone !== undefined) attr(node, "data-tone", tone === "flat" ? null : tone);
+    if (was === t) return;
+    const at = performance.now(), held = at - (node.lxAt || at);
+    node.textContent = t;
+    node.lxV = t;
+    node.lxAt = at;
+    if (was === undefined || was === DASH || t === DASH || held < HOLD_MS) return;
+    turn ^= 1;
+    node.dataset.chg = turn ? "a" : "b";
+    clearTimeout(node.lxT);
+    node.lxT = setTimeout(() => { delete node.dataset.chg; }, CALM.matches ? STILL_MS : FLASH_MS);
+  }
+
+  const why = (node, text) => attr(node, "title", text);
+
+  function table(host, o) {
+    const body = h("div", { class: "lx-tb", role: "rowgroup" }), head = h("div", { class: "lx-tr lx-th", role: "row" });
+    const root = h("div", { class: "lx-table", role: "table", "aria-label": o.label || null }, h("div", { class: "lx-tg", role: "rowgroup" }, head), body);
+    host.append(root);
+    const made = new Map(), order = { key: o.sort || null, first: o.first || null };
+    let rows = [], cols = [], sig = "", said = "", raf = 0, shown = 0, held = null, over = false, born = null, filled = false;
+    const still = () => born !== null && performance.now() - born > HOLD_MS && (over || Boolean(body.querySelector(":focus-visible")));
+
+    const heads = () => cols.map((c) => {
+      const cls = "lx-tc" + (c.l ? " is-l" : ""), sorts = o.sorts && c.by;
+      const mark = sorts && order.key === c.k ? (order.first === "asc" ? "ascending" : "descending") : null;
+      return h("span", { class: cls, role: "columnheader", "data-k": c.k, "aria-sort": mark, title: c.said || null },
+        sorts ? h("button", { type: "button", class: "lx-ts", onclick: () => press(c) }, c.t) : c.t);
+    });
+
+    function press(c) {
+      const first = c.first || "desc";
+      if (order.key !== c.k) { order.key = c.k; order.first = first; }
+      else if (order.first === first) order.first = first === "desc" ? "asc" : "desc";
+      else { order.key = null; order.first = null; }
+      held = null;
+      paint();
+      const again = head.querySelector('[data-k="' + c.k + '"] button');
+      if (again) again.focus();
+      if (o.sorted) o.sorted(order.key, order.first);
+    }
+
+    function inOrder() {
+      const c = order.key && cols.concat(o.cols).find((x) => x && x.k === order.key && x.by);
+      const now = c ? sortRows(rows, c.by, order.first || c.first || "desc") : rows, at = held && still() ? new Map(held.map((k, i) => [k, i])) : null;
+      if (!at || now.filter((r) => at.has(o.key(r))).length * 2 < now.length) { held = now.map(o.key); return now; }
+      return keepOrder(now, (r) => at.get(o.key(r)));
+    }
+
+    function build(r) {
+      if (r.band !== undefined) {
+        const el = h("div", { class: "lx-band", role: "row" }, h("span", { role: "cell", class: "lx-band-c" }, h("b"), h("span")));
+        return { el, cells: null, r };
+      }
+      const cells = cols.map((c) => h("span", { class: "lx-tc" + (c.l ? " is-l" : ""), role: "cell", "data-k": c.k }));
+      const el = h("div", { class: "lx-tr", role: "row" }, cells), m = { el, cells, r };
+      const lead = cells[Math.max(0, cols.findIndex((c) => c.lead))];
+      const to = o.href ? o.href(r) : null;
+      if (to || o.pick) {
+        const go = h(to ? "a" : "button", { class: "lx-go", href: to, type: to ? null : "button" });
+        if (o.pick) go.addEventListener("click", (e) => { if (o.pick(m.r, e) === true) e.preventDefault(); });
+        go.addEventListener("keydown", (e) => step(e, go));
+        lead.append(go);
+        m.go = go;
+      }
+      if (o.peek) {
+        el.addEventListener("pointerenter", () => o.peek(m.r, el));
+        el.addEventListener("pointerleave", () => o.peek(null, el));
+        el.addEventListener("focusin", () => o.peek(m.r, el));
+        el.addEventListener("focusout", () => o.peek(null, el));
+      }
+      return m;
+    }
+
+    function step(e, from) {
+      const all = [...body.querySelectorAll(".lx-go")], i = all.indexOf(from);
+      const to = e.key === "ArrowDown" ? i + 1 : e.key === "ArrowUp" ? i - 1 : e.key === "Home" ? 0 : e.key === "End" ? all.length - 1 : null;
+      if (to === null || !all[to]) return;
+      e.preventDefault();
+      all[to].focus();
+    }
+
+    function places(list) {
+      if (CALM.matches || !made.size) return null;
+      const at = new Map(list.map(o.key).filter((k) => made.has(k)).map((k, i) => [made.get(k).el, i]));
+      let last = -1;
+      for (const el of body.children) if (at.has(el)) { if (at.get(el) < last) return new Map([...made].map(([k, m]) => [k, m.el.offsetTop])); last = at.get(el); }
+      return null;
+    }
+
+    function glide(list, from, reach) {
+      for (const r of list) {
+        const m = made.get(o.key(r)), was = from.get(o.key(r));
+        if (was === undefined) continue;
+        const d = Math.max(-reach, Math.min(reach, was - m.el.offsetTop));
+        if (d) m.el.animate([{ translate: "0 " + d + "px" }, { translate: "0 0" }], { duration: MOVE_MS, easing: EASE });
+      }
+    }
+
+    function paint() {
+      const W = root.clientWidth, H = host.clientHeight;
+      if (!W) return;
+      const coarse = COARSE.matches, next = fitColumns(typeof o.cols === "function" ? o.cols(W, coarse) : o.cols, W);
+      const key = next.map((c) => c.k + ":" + (c.w || c.min) + ":" + (c.t || "")).join("|"), mark = key + (order.key || "") + (order.first || "");
+      if (key !== sig) {
+        sig = key;
+        cols = next;
+        root.style.setProperty("--cols", cols.map((c) => c.w || c.min + "px").join(" "));
+        for (const m of made.values()) m.el.remove();
+        made.clear();
+      }
+      if (mark !== said) { said = mark; head.replaceChildren(...heads()); }
+      const sorted = inOrder(), hh = head.offsetHeight;
+      const fill = rows.length && !coarse ? o.fill : null;
+      if (fill) root.style.setProperty("--lx-row", rowHeight(H - (o.spare || 0), hh, Math.min(rows.length, o.most || rows.length), fill[0], fill[1]) + "px");
+      else if (filled) root.style.removeProperty("--lx-row");
+      filled = !!fill;
+      const rh = parseFloat(getComputedStyle(root).getPropertyValue("--lx-row")) || 26;
+      let n = Math.min(o.most || Infinity, o.scroll ? sorted.length : rowsThatFit(H, hh, rh, sorted.length));
+      while (n > 1 && n < sorted.length && sorted[n - 1].band !== undefined) n--;
+      const list = sorted.slice(0, n);
+      const wide = new Map([...head.children].map((c) => [c.dataset.k, c.clientWidth]));
+      const keep = new Set(list.map(o.key)), from = places(list);
+      for (const [k, m] of made) if (!keep.has(k)) { m.el.remove(); made.delete(k); }
+      list.forEach((r, i) => {
+        const k = o.key(r);
+        let m = made.get(k);
+        if (!m) made.set(k, m = build(r));
+        m.r = r;
+        if (m.cells) {
+          cols.forEach((c, j) => c.f(m.cells[j], r, { i, w: wide.get(c.k) || 0, h: rh, coarse }));
+          if (m.go && o.said) attr(m.go, "aria-label", o.said(r));
+          if (o.on) attr(m.el, "data-on", o.on(r) ? "1" : null);
+          if (o.mark) o.mark(m.el, r, i);
+        } else {
+          put(m.el.firstChild.firstChild, r.band);
+          put(m.el.firstChild.lastChild, r.note || "\u2060");
+        }
+        if (body.children[i] !== m.el) body.insertBefore(m.el, body.children[i] || null);
+      });
+      settle([...body.querySelectorAll(".lx-tf")], () => wide.get("t") || 0);
+      if (from) glide(list, from, H);
+      shown = list.length;
+      if (born === null && shown) born = performance.now();
+      if (o.fit) o.fit(shown, sorted.length);
+    }
+
+    const ask = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; paint(); }); };
+    if (window.ResizeObserver) new ResizeObserver(ask).observe(host);
+    COARSE.addEventListener("change", ask);
+    body.addEventListener("pointerenter", (e) => { over = e.pointerType === "mouse"; });
+    body.addEventListener("pointerleave", () => { if (over) { over = false; ask(); } });
+    body.addEventListener("focusout", ask);
+    return Object.freeze({
+      root, set(next) { rows = Array.isArray(next) ? next : []; paint(); }, paint, ask,
+      get shown() { return shown; }, get rows() { return inOrder(); }, order: () => ({ ...order }),
+      sortBy(k, first) { order.key = k; order.first = first || null; held = null; paint(); },
+    });
+  }
+
+  const box = (node, w, hh, key, draw) => {
+    if (node.lxK === key) return;
+    node.lxK = key;
+    const svg = s("svg", { class: "lx-mk", width: w, height: hh, viewBox: `0 0 ${w} ${hh}`, "aria-hidden": "true", focusable: "false" });
+    draw(svg);
+    const held = node.querySelector(":scope > .lx-mk");
+    if (held) held.replaceWith(svg);
+    else node.append(svg);
+  };
+
+  const listed = new Set();
+  let asking = false;
+  const assets = () => window.FlowsUI.asset || null;
+  const firm = (t) => { const a = assets(), n = (a && (a.short ? a.short(t) : plainName(a.name(t)))) || ""; return n.toUpperCase() === t ? "" : n; };
+  const firmSaid = (t, name) => { const n = name ? plainName(name) : firm(t); return n.toUpperCase() === t ? "" : n; };
+  function names() {
+    if (asking || !assets()) return;
+    asking = true;
+    assets().load().then(() => {
+      const late = [...listed].filter((n) => n.isConnected);
+      for (const n of late) n.lxF = firm(n.dataset.t);
+      settle(late, (n) => n.parentNode.clientWidth);
+      listed.clear();
+    }).catch(() => {});
+  }
+
+  function settle(nodes, width) {
+    const due = nodes.filter((n) => n.lxF !== undefined).map((n) => [n, n.lxF + "|" + width(n)]).filter(([n, at]) => n.lxS !== at), long = [];
+    for (const [n, at] of due) {
+      n.lxS = at;
+      if (n.textContent !== n.lxF) n.textContent = n.lxF;
+      if (plainName(n.lxF) !== n.lxF) long.push(n);
+    }
+    const cut = long.map((n) => n.scrollWidth > n.clientWidth);
+    long.forEach((n, i) => { if (cut[i]) n.textContent = plainName(n.lxF); });
+  }
+
+  function name(node, r, c, o = {}) {
+    if (node.lxN === r.t) return;
+    node.lxN = r.t;
+    const go = node.querySelector(".lx-go"), mark = o.mark !== false && assets() ? assets().mark(r.t, { size: o.size || 18 }) : null;
+    const small = o.firm === false ? null : h("small", { class: "lx-tf", "data-t": r.t }, firmSaid(r.t, r.name));
+    node.replaceChildren(...[go, mark, h("b", { class: "lx-tk" }, r.t), small].filter(Boolean));
+    if (small) small.lxF = small.textContent;
+    if (small && !small.textContent) listed.add(small);
+    if (mark || small) names();
+  }
+
+  const cell = {
+    rank: () => ({ k: "i", t: "", min: 18, w: "18px", f: (n, r, c) => put(n, String(r.r || c.i + 1)) }),
+    name: (o = {}) => ({ k: "t", t: "Name", l: true, lead: true, min: o.min || 64, w: `minmax(${o.min || 64}px, ${o.fr || 1}fr)`, by: (r) => r.t, first: "asc", f: (n, r, c) => name(n, r, c, o) }),
+    price: (get = (r) => r.px, o = {}) => ({ k: "px", t: "Last", min: 56, by: (r) => isNum(get(r)), ...o, f: (n, r) => put(n, get(r) === null ? null : F.px(get(r), 2)) }),
+    day: (get = (r) => r.chg, o = {}) => ({ k: "chg", t: "Day", min: 54, by: (r) => isNum(get(r)), ...o, f: (n, r) => { const v = isNum(get(r)); put(n, v === null ? null : F.pct(v, 2, true), toneOf(v)); } }),
+    money: (get, o = {}) => ({ k: "net", t: "Net premium", min: 72, by: (r) => isNum(get(r)), ...o, f: (n, r) => { const v = isNum(get(r)); put(n, v === null ? null : F.money(v, true), toneOf(v)); } }),
+    text: (get, o = {}) => ({ k: "x", t: "", min: 40, ...o, f: (n, r) => { put(n, get(r), o.tone ? toneOf(o.by(r)) : undefined); if (o.why) why(n, o.why(r)); } }),
+    score: (get = (r) => r.s, o = {}) => ({ k: "s", t: "Score", min: 40, by: (r) => isNum(get(r)), ...o, f: (n, r) => { const v = isNum(get(r)); put(n, v === null ? null : fmtSigned(Math.round(v)), o.sided ? null : toneOf(v)); } }),
+
+    spark: (get, o = {}) => ({
+      k: "sp", t: "42 sessions", min: 72, w: `minmax(72px, ${o.fr || 1.4}fr)`, ...o,
+      f(n, r, c) {
+        const d = get(r) || {}, vs = (d.values || (d.packed ? unpack(d.packed) : [])).map(isNum), known = vs.filter((v) => v !== null);
+        const key = [c.w, c.h, d.packed || vs.join(), d.ref, d.tone].join("|");
+        if (known.length < 2) { n.lxK = null; n.replaceChildren(); put(n, null); why(n, o.none || "No closes for this name"); return; }
+        if (n.lxV === DASH) { n.textContent = ""; n.lxV = undefined; }
+        box(n, c.w, c.h, key, (svg) => {
+          const all = known.concat(isNum(d.ref) === null ? [] : [d.ref]), lo = Math.min(...all), hi = Math.max(...all), span = hi - lo || 1;
+          const X = (i) => 1 + i / (vs.length - 1) * (c.w - 8), Y = (v) => 5 + (hi - v) / span * (c.h - 10), parts = runs(vs.map((v, i) => (v === null ? null : [X(i), Y(v)]))), last = parts[parts.length - 1], e = last[last.length - 1], path = parts.filter((r) => r.length > 1).map(smooth).join("");
+          if (isNum(d.ref) !== null) s("path", { class: "lx-ref", d: "M0 " + f1(Y(d.ref)) + "H" + c.w }, svg);
+          halo(svg, path, { tone: "white", w: 1.1, k: 0.25 });
+          s("path", { d: path, fill: "none", stroke: hot("white"), "stroke-width": 1.1, "stroke-linejoin": "round" }, svg);
+          s("circle", { class: "lx-halo", cx: f1(e[0]), cy: f1(e[1]), r: 4, fill: hue(d.tone || "white"), "fill-opacity": 0.22 }, svg);
+          s("circle", { cx: f1(e[0]), cy: f1(e[1]), r: 1.8, fill: hot(d.tone || "white") }, svg);
+        });
+      },
+    }),
+
+    share: (get, o = {}) => ({
+      k: "sh", t: "", min: 76, w: "minmax(76px, 0.7fr)", ...o, by: o.by || ((r) => isNum((get(r) || {}).v)),
+      f(n, r, c) {
+        const d = get(r) || {}, v = isNum(d.v), say = d.text === undefined ? (v === null ? null : F.pct(v, 0)) : d.text;
+        if (!n.lxS) { n.lxS = h("span", { class: "lx-tv" }); n.append(n.lxS); n.classList.add("is-pair"); }
+        put(n.lxS, v === null ? null : say);
+        why(n, v === null ? d.why || "Not on this row" : d.said);
+        const w = Math.max(16, c.w - Math.max(ROOM, o.room || 0)), y = Math.round(c.h / 2) + 0.5;
+        box(n, w, c.h, v === null ? "none" : [w, c.h, v, d.mark].join("|"), (svg) => {
+          s("path", { class: "lx-rule-l", d: `M0 ${y}H${w}M0.5 ${y - 3}V${y}M${w - 0.5} ${y - 3}V${y}` }, svg);
+          if (v === null) return;
+          const at = clamp(v, 0, 1) * (w - 2) + 1;
+          s("path", { d: `M0 ${y}H${f1(at)}`, stroke: hue("white"), "stroke-opacity": 0.55, "stroke-width": 1.4, fill: "none" }, svg);
+          if (known(d.mark)) s("path", { class: "lx-rule-r", d: `M${f1(clamp(d.mark, 0, 1) * (w - 2) + 1)} ${y - 5}V${y}` }, svg);
+          s("path", { class: "lx-halo", d: `M${f1(at)} ${y - 6}V${y}`, stroke: hue("white"), "stroke-width": 5, "stroke-opacity": 0.16, fill: "none" }, svg);
+          s("path", { d: `M${f1(at)} ${y - 6}V${y}`, stroke: hot("white"), "stroke-width": 1.8, fill: "none" }, svg);
+        });
+      },
+    }),
+
+    bar: (get, o = {}) => ({
+      k: "br", t: "", min: 76, w: "minmax(76px, 0.8fr)", ...o, by: o.by || ((r) => isNum((get(r) || {}).v)),
+      f(n, r, c) {
+        const d = get(r) || {}, v = isNum(d.v), y = Math.round(c.h / 2) + 0.5, w = Math.max(0, c.w - Math.max(ROOM, o.room || 0));
+        if (!n.lxS) { n.lxS = h("span", { class: "lx-tv" }); n.append(n.lxS); n.classList.add("is-pair"); }
+        put(n.lxS, d.text === undefined ? (v === null ? null : F.pct(v, 0)) : d.text);
+        why(n, v === null ? d.why || "Not on this row" : d.said);
+        box(n, w, c.h, [w, c.h, v, d.mark, d.tone].join("|"), (svg) => {
+          if (w < 12) return;
+          s("path", { class: "lx-hair", d: `M0 ${y}H${w}` }, svg);
+          if (v === null) return;
+          const k = Math.min(1, Math.abs(v)), end = Math.max(1.5, k * w), tone = d.tone || "white";
+          if (known(d.mark)) s("path", { class: "lx-rule-r", d: `M${f1(clamp(d.mark, 0, 1) * (w - 1) + 0.5)} ${y - 5}V${y + 5}` }, svg);
+          halo(svg, `M0 ${y}H${f1(end)}`, { tone, w: 1.8, k: 0.25 + 0.75 * k, cap: "butt" });
+          s("path", { d: `M0 ${y}H${f1(end)}`, stroke: hot(tone), "stroke-width": 2, "stroke-opacity": f1(0.45 + 0.55 * k), fill: "none" }, svg);
+        });
+      },
+    }),
+
+    implied: (get, o = {}) => ({
+      k: "z", t: "Implied day", said: "Today's move inside the one-day move options implied", min: 72, w: "minmax(72px, 0.8fr)", ...o,
+      by: o.by || ((r) => { const d = get(r) || {}; return known(d.v) && known(d.im) && d.im > 0 ? Math.abs(d.v / d.im) : null; }),
+      f(n, r, c) {
+        const d = get(r) || {}, m = impliedDay(c.w, d.v, d.im), y = Math.round(c.h / 2) + 0.5;
+        why(n, m ? "Moved " + F.px(Math.abs(m.z), 1) + " of its " + (o.unit || "one-day implied move") : d.why || "No implied volatility for this name");
+        box(n, c.w, c.h, m ? [c.w, c.h, d.v, d.im].join("|") : "none" + c.w, (svg) => {
+          if (!m) { s("text", { class: "lx-tx-3", x: c.w, y: f1(y + 3.5), "text-anchor": "end", text: DASH }, svg); return; }
+          const tone = toneOf(d.v), base = Math.round(m.c) + 0.5;
+          s("path", { class: "lx-rule-l", d: `M0 ${y}H${c.w}M${base} ${y - 3}V${y + 3}` }, svg);
+          s("path", { d: `M${f1(m.lo + 3)} ${y - 5}h-3v10h3M${f1(m.hi - 3)} ${y - 5}h3v10h-3`, fill: "none", stroke: "var(--label-2)", "stroke-width": 1 }, svg);
+          s("path", { d: `M${base} ${y}H${f1(m.at)}`, stroke: hue(tone), "stroke-width": 1.6, fill: "none" }, svg);
+          s("path", { class: "lx-halo", d: `M${f1(m.at)} ${y - 5}V${y + 5}`, stroke: hue(tone), "stroke-width": 6, "stroke-opacity": 0.2, fill: "none" }, svg);
+          s("path", { d: `M${f1(m.at)} ${y - 5}V${y + 5}`, stroke: hot(tone), "stroke-width": 2, fill: "none" }, svg);
+          if (m.past) s("path", { d: d.v > 0 ? `M${c.w - 4} ${y - 3}l3 3l-3 3` : `M4 ${y - 3}l-3 3l3 3`, fill: "none", stroke: hot(tone), "stroke-width": 1.2 }, svg);
+        });
+      },
+    }),
+
+    range: (get, o = {}) => ({
+      k: "rg", t: "Lean", l: true, min: 84, w: "minmax(84px, 1fr)", by: (r) => isNum((get(r) || {}).v), ...o,
+      f(n, r, c) {
+        const d = get(r) || {}, v = isNum(d.v), half = o.half || 1, m = v === null ? null : rangeMark(c.w, v, d.lo, d.hi, half), y = Math.round(c.h / 2) + 0.5;
+        why(n, m ? d.said || (known(d.lo) && known(d.hi) ? "Between " + F.pct(d.lo, 0, true) + " and " + F.pct(d.hi, 0, true) : null) : d.why || "Not on this row");
+        box(n, c.w, c.h, m ? [c.w, c.h, v, d.lo, d.hi].join("|") : "none" + c.w, (svg) => {
+          if (!m) { s("text", { class: "lx-tx-3", x: c.w, y: f1(y + 3.5), "text-anchor": "end", text: DASH }, svg); return; }
+          const tone = o.tone || toneOf(v), base = Math.round(m.c) + 0.5;
+          s("path", { class: "lx-rule-l", d: `M0 ${y}H${c.w}M${base} ${y - 3}V${y + 3}` }, svg);
+          if (m.lo !== null) s("path", { d: `M${f1(m.lo + 3)} ${y - 5}h-3v10h3M${f1(m.hi - 3)} ${y - 5}h3v10h-3`, fill: "none", stroke: "var(--label-3)", "stroke-width": 1 }, svg);
+          s("path", { d: `M${base} ${y}H${f1(m.at)}`, stroke: hue(tone), "stroke-width": 1.6, fill: "none" }, svg);
+          s("path", { class: "lx-halo", d: `M${f1(m.at)} ${y - 5}V${y + 5}`, stroke: hue(tone), "stroke-width": 6, "stroke-opacity": 0.2, fill: "none" }, svg);
+          s("path", { d: `M${f1(m.at)} ${y - 5}V${y + 5}`, stroke: hot(tone), "stroke-width": 2, fill: "none" }, svg);
+        });
+      },
+    }),
+
+    rug: (get, o = {}) => ({
+      k: "rg", t: "Low to high", min: 84, w: "minmax(84px, 0.8fr)", ...o,
+      by: o.by || ((r) => { const d = get(r) || {}, vs = (d.values || []).filter(known); return L.shareBelow(vs, vs[vs.length - 1]); }),
+      f(n, r, c) {
+        const d = get(r) || {}, vs = (d.values || []).filter(known), v = isNum(d.v) !== null ? d.v : vs.length ? vs[vs.length - 1] : null, off = vs.length < 3 || v === null;
+        why(n, off ? d.why || "No history to place it in" : "At or above " + F.pct(L.shareBelow(vs, v), 0) + " of its " + vs.length + " " + (o.of || "closes"));
+        box(n, c.w, c.h, off ? "none" + c.w : [c.w, c.h, v, vs.length, vs[0], vs[vs.length - 1]].join("|"), (svg) => {
+          const up = clamp(Math.round(c.h * 0.36), 7, 12), y = Math.round((c.h + up) / 2) + 0.5;
+          if (off) { s("text", { class: "lx-tx-3", x: c.w, y: f1(c.h / 2 + 4), "text-anchor": "end", text: DASH }, svg); return; }
+          const lo = Math.min(...vs, v), hi = Math.max(...vs, v), X = (q) => 1 + (q - lo) / ((hi - lo) || 1) * (c.w - 3), by = ["", "", "", ""];
+          for (const [px, k] of L.rugBins(vs, X)) by[Math.min(4, k) - 1] += "M" + (px + 0.5) + " " + y + "v" + -up;
+          by.forEach((p, i) => { if (p) s("path", { class: "lx-rug", "data-n": i + 1, d: p }, svg); });
+          s("path", { class: "lx-rule-l", d: `M0 ${y}H${c.w}` }, svg);
+          const at = Math.round(X(v)) + 0.5, line = `M${at} ${y}v${-up - 3}`;
+          s("path", { class: "lx-halo", d: line, stroke: hue("white"), "stroke-width": 6, "stroke-opacity": 0.2, fill: "none" }, svg);
+          s("path", { d: line, stroke: hot("white"), "stroke-width": 2, fill: "none" }, svg);
+        });
+      },
+    }),
+
+    report: (get, top, o = {}) => ({
+      k: "im", t: "Implied, past", said: "The report move options imply, with the median past move inside", min: 84, w: "minmax(84px, 1.4fr)", ...o,
+      f(n, r, c) {
+        const d = get(r) || {}, m = impliedPast(c.w, d.im, d.past, top()), y = Math.round(c.h / 2) + 0.5;
+        why(n, m ? "Options imply " + F.pct(d.im, 1) + " either way" + (m.past === null ? "" : "; the median past move was " + F.pct(Math.abs(d.past), 1)) : "No implied move for this report");
+        box(n, c.w, c.h, m ? [c.w, c.h, d.im, d.past, top()].join("|") : "none" + c.w, (svg) => {
+          s("path", { class: "lx-rule-l", d: `M0 ${y}H${c.w}` }, svg);
+          if (!m) return;
+          if (m.past !== null) s("rect", { x: f1(m.c - m.past), y: y - 2, width: f1(Math.max(1, 2 * m.past)), height: 4, fill: hue("white"), "fill-opacity": 0.4 }, svg);
+          s("path", { d: `M${f1(m.c - m.im + 3)} ${y - 5}h-3v10h3M${f1(m.c + m.im - 3)} ${y - 5}h3v10h-3`, fill: "none", stroke: hot("white"), "stroke-width": 1.2 }, svg);
+          s("path", { class: "lx-rule-r", d: `M${Math.round(m.c) + 0.5} ${y - 2}V${y + 2}` }, svg);
+        });
+      },
+    }),
+  };
+
+  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { luxTable: Object.freeze({ table, cell: Object.freeze(cell), put, why, attr, box, firm, ...pure }) }));
+})();

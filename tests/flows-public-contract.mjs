@@ -68,7 +68,11 @@ for (const [route, name] of [["/flows/about/", "about"]]) {
   ok(firstIn(html) && loginLinks(html) === 2, "the about page shows the way in before the video, and again at the foot");
   const noHead = html.replace('<p class="fx-doc-actions"><a class="flows-submit" href="/flows/login/">Sign in</a></p>\n    ', "");
   ok(noHead !== html && !(firstIn(noHead) && loginLinks(noHead) === 2), "PLANTED WRONG BUILD caught: the header sign-in link removed");
-  ok(!/<strong>Unusual\.<\/strong>/.test(html), "nor the Unusual page");
+  ok(!/<strong>(?:Unusual|All pages|Flows 2)\.?<\/strong>/.test(html), "nor the Unusual page, nor a second way to list the same pages");
+  const prose = html.slice(html.indexOf('id="aFilm"'), html.indexOf('id="fxRelease"')).replace(/<h2[\s\S]*?<\/h2>/g, " ").replace(/<\/(?:li|p|figcaption)>/g, "\u0000").replace(/<[^>]*>/g, " ").replace(/&[^;]+;/g, "\u0027");
+  const long = (text) => text.split("\u0000").flatMap((p) => p.trim().split(/(?<=[.!?])\s+/)).filter((s) => s.split(/\s+/).filter((w) => /[A-Za-z0-9]/.test(w)).length > 14);
+  eq(long(prose).join(" | "), "", "no sentence of About is longer than fourteen words");
+  ok(long(prose + "\u0000One two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen.").length === 1, "PLANTED WRONG BUILD caught: a sentence of fifteen words");
 }
 
 {
@@ -77,13 +81,12 @@ for (const [route, name] of [["/flows/about/", "about"]]) {
   const leads = (h) => { const d = h.indexOf('class="fx-doc-lede"'), r = h.indexOf('id="fxRelease"'); return d > 0 && r > 0 && d < r; };
   const looks = (c) => /\.fx-doc \.fx-doc-release\s*\{[^}]*font:\s*var\(--t-footnote\)/.test(c);
   ok(leads(html), "the about page says what Flows is before it names the release");
-  ok(/Release \d+\.\d+\.\d+/.test(html) && /<p class="fx-doc-release" id="fxRelease"><strong>Release \d+\.\d+\.\d+\.<\/strong>/.test(html), "and still prints the literal release number the deploy check reads");
+  ok(/Release \d+\.\d+\.\d+/.test(html) && /id="fxRelease">(?:(?!<\/p>)[\s\S])*<strong>Release \d+\.\d+\.\d+\.<\/strong>/.test(html), "and still prints the literal release number the deploy check reads");
   ok(html.indexOf("<h1>Flows</h1>") < html.indexOf('class="fx-doc-lede"') && html.indexOf('class="fx-doc-lede"') < html.indexOf('<section aria-labelledby="aFilm">'), "the description sits in the header, after the title");
   const lede = /<p class="fx-doc-lede">[^<]*<\/p>/.exec(html);
   const rel = /<p class="fx-doc-release" id="fxRelease">[\s\S]*?<\/p>/.exec(html);
   ok(lede !== null && rel !== null, "the description and the release line are each one paragraph");
-  const act = '<p class="fx-doc-actions"><a class="flows-submit" href="/flows/login/">Sign in</a></p>';
-  const swapped = html.replace(lede[0] + "\n    " + act + "\n    " + rel[0], rel[0] + "\n    " + lede[0] + "\n    " + act);
+  const swapped = html.replace(rel[0], "").replace(lede[0], rel[0] + lede[0]);
   ok(swapped !== html && !leads(swapped), "PLANTED WRONG BUILD caught: the release line put back above the description");
   ok(looks(css), "the release line has a footnote look in the current design");
   ok(!looks(css.replace(/\.fx-doc \.fx-doc-release\s*\{[^}]*\}\n?/, "")), "PLANTED WRONG BUILD caught: the release line with no style of its own");
@@ -93,27 +96,27 @@ for (const [route, name] of [["/flows/about/", "about"]]) {
   const html = await (await call("/flows/about/", {}, { FLOWS_POSITIONING: "on", FLOWS_FALL: "on" })).text();
   for (const env of [{}, { FLOWS_POSITIONING: "owner" }, { FLOWS_POSITIONING: "off" }, { FLOWS_POSITIONING: "yes" }]) {
     const shut = await (await call("/flows/about/", {}, { ...env, FLOWS_FALL: "on" })).text();
-    ok(!shut.includes("Positioning.</strong>"), "the about page does not describe Positioning while the page is not open to members (" + JSON.stringify(env) + ")");
-    eq(html.replace(/\n      <li><strong>Positioning\.<\/strong>.*?<\/li>/, ""), shut, "and that line is the only difference the switch makes");
+    ok(!shut.includes("Positioning</strong>"), "the about page does not describe Positioning while the page is not open to members (" + JSON.stringify(env) + ")");
+    eq(html.replace(/\n      <li><strong>Positioning<\/strong>.*?<\/li>/, ""), shut, "and that line is the only difference the switch makes");
   }
   for (const env of [{}, { FLOWS_FALL: "owner" }, { FLOWS_FALL: "off" }, { FLOWS_FALL: "yes" }]) {
     const shut = await (await call("/flows/about/", {}, { ...env, FLOWS_POSITIONING: "on" })).text();
-    ok(!shut.includes("Waterfall.</strong>"), "the about page does not describe the Waterfall while the page is not open to members (" + JSON.stringify(env) + ")");
-    eq(html.replace(/\n      <li><strong>Waterfall\.<\/strong>.*?<\/li>/, ""), shut, "and that line is the only difference the waterfall switch makes");
+    ok(!shut.includes("Waterfall</strong>"), "the about page does not describe the Waterfall while the page is not open to members (" + JSON.stringify(env) + ")");
+    eq(html.replace(/\n      <li><strong>Waterfall<\/strong>.*?<\/li>/, ""), shut, "and that line is the only difference the waterfall switch makes");
   }
   const NEEDLE = {
-    overview: "<strong>Home.</strong>", watch: "(the Watchlist)", long: "<strong>Boards.</strong>", short: "<strong>Boards.</strong>",
-    market: "<strong>Market.</strong>", moves: "<strong>Moves.</strong>", field: "<strong>Field.</strong>", rotation: "<strong>Rotation.</strong>", flowlab: "<strong>Flow Lab.</strong>", ledger: "<strong>Ledger.</strong>", macro: "<strong>Macro.</strong>", events: "<strong>Events.</strong>",
-    political: "<strong>Political.</strong>", strategy: "<strong>Strategy, Premium desk and Ask.</strong>", desk: "<strong>Strategy, Premium desk and Ask.</strong>",
-    positioning: "<strong>Positioning.</strong>", waterfall: "<strong>Waterfall.</strong>",
+    overview: "<strong>Home</strong>", watch: "(the Watchlist)", long: "<strong>Boards</strong>", short: "<strong>Boards</strong>",
+    market: "<strong>Market</strong>", moves: "<strong>Moves</strong>", field: "<strong>Field</strong>", rotation: "<strong>Rotation</strong>", flowlab: "<strong>Flow Lab</strong>", ledger: "<strong>Ledger</strong>", macro: "<strong>Macro</strong>", events: "<strong>Events</strong>",
+    political: "<strong>Political</strong>", strategy: "<strong>Strategy</strong>", desk: "<strong>Premium desk</strong>",
+    positioning: "<strong>Positioning</strong>", waterfall: "<strong>Waterfall</strong>",
   };
   const members = FLOWS_NAV.filter((g) => !g.only).flatMap((g) => g.items.map((i) => i.key)).sort();
   eq(Object.keys(NEEDLE).sort().join(","), members.join(","), "the about page's table names every page the members' sidebar links, so a new page cannot ship unlisted");
   const unlisted = (page) => Object.entries(NEEDLE).filter(([, needle]) => !page.includes(needle)).map(([key]) => key);
   eq(unlisted(html).join(","), "", "the about page describes every page the members' sidebar links");
-  ok(unlisted(html.replace(/<li><strong>Moves\.<\/strong>.*?<\/li>/, "")).join(",") === "moves", "PLANTED WRONG BUILD caught: an about page that forgot Moves is named");
-  ok(unlisted(html.replace(/<li><strong>Events\.<\/strong>.*?<\/li>/, "").replace(/<li><strong>Political\.<\/strong>.*?<\/li>/, "")).join(",") === "events,political", "and one that forgot two pages names both");
-  const keys = html.slice(html.indexOf('id="aKeys"'), html.indexOf('id="aKeep"'));
+  ok(unlisted(html.replace(/<li><strong>Moves<\/strong>.*?<\/li>/, "")).join(",") === "moves", "PLANTED WRONG BUILD caught: an about page that forgot Moves is named");
+  ok(unlisted(html.replace(/<li><strong>Events<\/strong>.*?<\/li>/, "").replace(/<li><strong>Political<\/strong>.*?<\/li>/, "")).join(",") === "events,political", "and one that forgot two pages names both");
+  const keys = html.slice(html.indexOf('id="aKeys"'), html.indexOf('id="aAccess"'));
   ok(/<kbd>Ctrl<\/kbd> <kbd>K<\/kbd>/.test(keys) && /<kbd>\?<\/kbd>/.test(keys) && /<kbd>Esc<\/kbd>/.test(keys), "the about page's keyboard section names Ctrl K, ? and Esc");
   const pages = readRepo("shared/flows-pages.js");
   ok(pages.includes('aria-keyshortcuts="Meta+K Control+K"') && pages.includes('aria-keyshortcuts="?"'), "and the shell really declares those two shortcuts, so the section cannot describe keys nothing answers");

@@ -10,7 +10,11 @@ export const NOW_SCOPE = "now";
 export const NOW_READ_SQL = Object.freeze([
   "SELECT payload, read_at, session FROM flows_live WHERE id = 'live:alerts'",
   "SELECT fingerprint, ideas, generated_at FROM flows_neuron WHERE scope = 'now'",
+  "SELECT payload, read_at, session FROM flows_live WHERE id = 'live:market'",
+  "SELECT payload, read_at, session FROM flows_live WHERE id = 'live:strips'",
 ]);
+
+export const NOW_BESIDE_MS = 15 * 60000;
 
 export const NOW_ROW_SQL = "SELECT fingerprint, ideas, generated_at FROM flows_neuron WHERE scope = 'now'";
 
@@ -54,7 +58,23 @@ function alertsOf(row) {
   return { record, session, toMs };
 }
 
-export function nowPlan(alertsRow, nowRow, { at }) {
+function besideOf(row, live) {
+  if (!row || typeof row.payload !== "string" || !(Math.abs(Number(row.read_at) - live.toMs) <= NOW_BESIDE_MS)) return null;
+  try {
+    const body = JSON.parse(row.payload);
+    return body && typeof body === "object" && body.session === live.session ? body : null;
+  } catch { return null; }
+}
+
+export function movesOf(body) {
+  const at = body && Array.isArray(body.fields) ? body.fields.indexOf("chg") : -1;
+  if (at < 0 || !body.rows || typeof body.rows !== "object") return null;
+  const out = new Map();
+  for (const [t, v] of Object.entries(body.rows)) if (Array.isArray(v) && finite(v[at])) out.set(t, v[at]);
+  return out;
+}
+
+export function nowPlan(alertsRow, nowRow, { at, marketRow = null, stripsRow = null }) {
   const live = alertsOf(alertsRow);
   if (!live.record) return { act: false, why: live.why };
   const state = nowState(nowRow);
@@ -64,7 +84,8 @@ export function nowPlan(alertsRow, nowRow, { at }) {
   if (!finite(fromMs)) return { act: false, why: "no-open" };
   if (!(live.toMs > fromMs)) return { act: false, why: "no-new-read" };
   const last = same && state.ring.length ? state.ring[state.ring.length - 1] : null;
-  const facts = nowFacts(live.record, { fromMs, toMs: live.toMs, session: live.session, prev: last });
+  const market = besideOf(marketRow, live), strips = besideOf(stripsRow, live);
+  const facts = nowFacts(live.record, { fromMs, toMs: live.toMs, session: live.session, prev: last, tide: market && market.tide, moves: movesOf(strips) });
   const sent = same ? state.sent : 0;
   const due = nowDue(facts, last, { at: finite(at) ? Math.max(at, live.toMs) : live.toMs, sent });
   return { act: due.due, why: due.why, facts, state, same, sent };
@@ -100,8 +121,8 @@ export async function nowReadTick(env, at, { say = null, now = Date.now } = {}) 
   if (mode === "off") return { skipped: "off" };
   if (!env || !env.DB) return { skipped: "unconfigured" };
   const db = env.DB;
-  const [alertsRes, nowRes] = await db.batch(NOW_READ_SQL.map((sql) => db.prepare(sql)));
-  const plan = nowPlan(firstRow(alertsRes), firstRow(nowRes), { at });
+  const [alertsRes, nowRes, marketRes, stripsRes] = await db.batch(NOW_READ_SQL.map((sql) => db.prepare(sql)));
+  const plan = nowPlan(firstRow(alertsRes), firstRow(nowRes), { at, marketRow: firstRow(marketRes), stripsRow: firstRow(stripsRes) });
   if (!plan.act) return { skipped: plan.why };
   let said = null;
   if (mode === "model" && typeof say === "function") {

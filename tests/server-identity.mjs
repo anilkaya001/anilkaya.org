@@ -30,7 +30,8 @@ const PIXEL = fromBase64(FAKE_PIXEL_PNG);
 const VER = logoVersion(PIXEL);
 const HOST = "https://flows.test";
 
-const NAMES = buildNames({ at: NOW, session: SESSION, names: ["SYX101", "SYX102"], updates: new Map([["SYX101", { nm: "Larkspur Tooling Inc", lg: VER, d: epochDay(NOW) }]]) }).payload;
+const NAMES = buildNames({ at: NOW, session: SESSION, names: ["SYX101", "SYX102"], updates: new Map([["SYX101", { nm: "Larkspur Tooling Inc Class A Common Stock", lg: VER, d: epochDay(NOW) }]]) }).payload;
+const SERVED = { ...NAMES, nm: ["Larkspur Tooling Inc", null], sn: ["Larkspur Tooling", null] };
 const LOGO = logoRow({ ticker: "SYX101", at: NOW, session: SESSION, type: "image/png", w: 1, h: 1, bytes: PIXEL }).row;
 const stored = (body) => ({ payload: typeof body === "string" ? body : JSON.stringify(body), updatedAt: NOW });
 
@@ -88,10 +89,10 @@ async function battery(rowsOf) {
     });
     const first = await w.call(NAMES_PATH);
     const body = await first.json();
-    await rule("names: the stored list, byte for byte, with one row read", async () => first.status === 200 && same(body, NAMES) && same(w.reads, ["names"]) && first.headers.get("X-Names-Cache") === "miss" && first.headers.get("X-Payload-Updated") === String(NOW));
+    await rule("names: the stored list with each company's plain name and short name, and one row read", async () => first.status === 200 && same(body, SERVED) && same(w.reads, ["names"]) && first.headers.get("X-Names-Cache") === "miss" && first.headers.get("X-Payload-Updated") === String(NOW));
     await rule("names: it states no freshness of its own (a weekly list is not a nightly payload)", async () => first.headers.get("X-Fresh-State") === null);
     const second = await w.call(NAMES_PATH);
-    await rule("names: a repeat inside five minutes costs no row", async () => second.status === 200 && same(await second.json(), NAMES) && same(w.reads, ["names"]) && second.headers.get("X-Names-Cache") === "hit" && second.headers.get("X-Payload-Updated") === String(NOW));
+    await rule("names: a repeat inside five minutes costs no row", async () => second.status === 200 && same(await second.json(), SERVED) && same(w.reads, ["names"]) && second.headers.get("X-Names-Cache") === "hit" && second.headers.get("X-Payload-Updated") === String(NOW));
     await rule("names: the copy is kept for the stated time", async () => [...w.cache.held.values()].some((h) => h.headers["cache-control"] === `max-age=${NAMES_TTL_S}`));
 
     w.reads.length = 0;
@@ -233,6 +234,8 @@ const PLANTS = [
   ["a logo is read on every call", [["    const hit = await edgeCache.get(key);\n    if (hit) return answer(", "    const hit = null;\n    if (hit) return answer("]]],
   ["an unreadable store reads as nothing stored", [["    if (trace.failed) throw storeGone();\n", ""]]],
   ["a row is served without being checked", [["logoOf(parseObject(row.payload), ticker)", "((r) => (r && typeof r.b64 === \"string\" ? { bytes: Uint8Array.from(atob(r.b64), (c) => c.charCodeAt(0)), type: r.type, ver: r.ver } : null))(parseObject(row.payload))"]]],
+  ["the stored name printed as it came", [["    const body = namesServed(row.payload);", "    const body = row.payload;"]]],
+  ["the kept copy left as stored", [["keepAlive(ctx, edgeCache.put(key, new Response(body, {", "keepAlive(ctx, edgeCache.put(key, new Response(row.payload, {"]]],
   ["a pending list is kept", [["    if (row === null || typeof row.payload !== \"string\") return json(PENDING);\n", "    if (row === null || typeof row.payload !== \"string\") { keepAlive(ctx, edgeCache.put(key, new Response(JSON.stringify(PENDING), { headers: { \"Cache-Control\": \"max-age=300\" } }))); return json(PENDING); }\n"]]],
   ["the list needs no session", [["{ id: \"flows.names\", path: NAMES_PATH, methods: [\"GET\"], auth: \"flows\", handler: names }", "{ id: \"flows.names\", path: NAMES_PATH, methods: [\"GET\"], auth: \"none\", handler: names }"]]],
   ["a logo needs no session", [["{ id: \"flows.logo\", path: LOGO_PATH, methods: [\"GET\", \"HEAD\"], auth: \"flows\", handler: logo }", "{ id: \"flows.logo\", path: LOGO_PATH, methods: [\"GET\", \"HEAD\"], auth: \"none\", handler: logo }"]]],

@@ -114,7 +114,7 @@ export function briefToday(store) {
     facts.push(fact("top:" + side,
       "The " + side + " side is led by " + top.t +
       (sc === null ? "" : " at " + (sc < 0 ? "−" + Math.abs(sc) : (sc > 0 ? "+" : "") + sc)) +
-      (cnv === null ? "" : ", conviction " + cnv) + ".",
+      (cnv === null ? "" : ", agreement " + cnv) + ".",
       { ticker: String(top.t), score: sc, magnitude: sc === null ? null : Math.abs(sc),
         conviction: cnv, side }));
   }

@@ -416,6 +416,15 @@
     if (time) return [time[0], time[1] + (gated ? " " + GATED_SAID : " No score was published for this name.")];
     return gated ? ["gated", GATED_SAID] : ["unscored", "No score was published for this name."];
   }
+  function reportMoves(payload) {
+    const out = new Map(), cal = payload && payload.earningsCalendar;
+    const add = (r, d) => { if (r && typeof r.t === "string" && isNum(r.em) !== null && r.em > 0) out.set(r.t + " " + (isDay(r.d) ? r.d : d), r.em); };
+    if (cal && cal.tonight && Array.isArray(cal.tonight.rows)) for (const r of cal.tonight.rows) add(r, payload.sessionDate);
+    for (const day of cal && Array.isArray(cal.sessions) ? cal.sessions : []) {
+      for (const part of [day && day.premarket, day && day.afterhours]) if (part && Array.isArray(part.rows)) for (const r of part.rows) add(r, day.date);
+    }
+    return out;
+  }
   function reportTimes(payload) {
     const out = new Map();
     const cal = payload && payload.earningsCalendar;
@@ -452,6 +461,7 @@
     const today = UI.freshness.market().today;
     const ahead = (row) => aheadOf(isNum(row.sdte), payload.gateOrigin, today);
     const times = reportTimes(payload);
+    const moves = reportMoves(payload), pricedOf = (row) => { const m = moves.get(row.t + " " + row.d); return m === undefined ? null : m; };
     const timeOf = (row) => { const c = times.get(row.t); return c && c.d === row.d ? REPORT_TIME[c.when] : null; };
     const soon = rows.filter((row) => { const a = ahead(row); return a !== null && a >= 0 && a <= 5; }).length;
     const lastAhead = ahead(rows[rows.length - 1]);
@@ -461,7 +471,7 @@
       return UI.listRow({
         primary: evName(row.t),
         secondary: dayShort(row.d, ahead(row)),
-        value: moveSaid(row.im),
+        value: moveSaid(pricedOf(row)),
         signed: isNum(row.s) === null ? h("span", { class: "hm-tag", title: tag[1] }, tag[0]) : fmtSigned(row.s),
         signedValue: isNum(row.s), signedTone: isNum(row.s) === null ? "silent" : undefined,
         cols: "minmax(0,1fr) 60px 58px",
@@ -471,13 +481,13 @@
     into.append(UI.list(list, { visible: SHOW, label }));
     const detail = table(label, [
       ["Name", false], ["Date", false], ["Time", false, "Before the market opens (BMO) or after it closes (AMC), from the earnings calendar of the next five sessions; a dash where it does not say."],
-      ["Sessions from today", true, "0 is a report today, 1 the next session; past means the date is before today."], ["Priced move", true], ["Score", true],
+      ["Sessions from today", true, "0 is a report today, 1 the next session; past means the date is before today."], ["Priced move", true, "The feed's expected move for the report itself. A dash where the report is more than five sessions away or the calendar states none."], ["Score", true],
       ["Stage", false, "Where this name stopped in the run's funnel. \"gated\" means the board was forbidden from holding an opinion on it, not that it had none."],
     ], drawn.map((row) => {
       return {
         cells: [[row.t || DASH, "cc-t"], [dayShort(row.d, ahead(row)), "cc-date"], [timeOf(row) ? timeOf(row)[1].replace(/^Reports /, "").replace(/\.$/, "") : DASH, "cc-dim"],
           [ahead(row) === null ? DASH : ahead(row) < 0 ? "past" : String(ahead(row)), "c-num"],
-          [moveSaid(row.im), "c-num"],
+          [moveSaid(pricedOf(row)), "c-num"],
           [fmtSigned(row.s), "c-num"], [row.st || DASH, "cc-dim"]],
       };
     }));
@@ -485,7 +495,7 @@
     infoInto("hmEvents", "reporting soon", () => ({
       title: "Reporting soon", lead: lede,
       facts: [["Reporting in the window", inWindow === null ? String(rows.length) : String(inWindow)]],
-      notes: ["The value is the move the options price into the report; the signed number is the board score.",
+      notes: ["The value is the move the options price for the report itself, a dash until it is within five sessions; the signed number is the board score.",
         drawn.some((row) => !timeOf(row)) ? "Time: a dash means the calendar states none for that report." : null],
       node: detail,
     }));

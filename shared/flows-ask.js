@@ -418,7 +418,7 @@ function politicalFacts(p, at, note) {
       { latestFiled: latest, freshFilings: fresh }));
   }
 
-  const census = blockCensus(p, "disclosure block", note);
+  const census = blockCensus(p, "political", "disclosure block", note);
   if (census.total > 0) {
     out.push(f("political/blocks", ["political", "congress", "blocks", "coverage"],
       census.answered + " of the " + census.total +
@@ -431,7 +431,7 @@ function politicalFacts(p, at, note) {
 function pulseFacts(p, at, note) {
   const f = maker("pulse", at);
   const out = [];
-  const census = blockCensus(p, "pulse feed", note);
+  const census = blockCensus(p, "pulse", "pulse feed", note);
   if (census.total === 0) return out;
   out.push(f("pulse/coverage", ["pulse", "feeds", "tide", "darkpool", "insiders", "coverage"],
     census.answered + " of the " + census.total +
@@ -461,7 +461,16 @@ function metaFacts(p, at) {
   return out;
 }
 
-function blockCensus(payload, label, note) {
+const BLOCK_SAID = {
+  "political/buyers": "disclosed buyer list", "political/assets": "disclosed asset list", "political/clusters": "joint disclosure list",
+  "political/recent": "newest disclosure list", "political/holders": "Congress holder list", "political/late": "late disclosure list",
+  "political/unusual": "unusual disclosure list", "political/money": "disclosed dollar table", "political/held": "disclosed holding list",
+  "pulse/tide": "market tide", "pulse/totals": "session premium total", "pulse/oiChange": "open interest change list",
+  "pulse/netImpact": "net premium by name", "pulse/insiders": "insider trade list", "pulse/darkpool": "off-exchange print list",
+  "pulse/seasonality": "seasonality table", "pulse/totalsHistory": "premium history",
+};
+
+function blockCensus(payload, source, label, note) {
   let answered = 0, total = 0;
   for (const key of Object.keys(payload)) {
     const block = payload[key];
@@ -469,7 +478,7 @@ function blockCensus(payload, label, note) {
     if (typeof block.status !== "string") continue;
     total++;
 
-    const what = key + " " + label;
+    const what = BLOCK_SAID[source + "/" + key] || key + " " + label;
     if (PUBLISHED_QUIET.has(block.status)) {
       note("quiet", what, silenceOf({ status: "ok", rows: [] }, what).say, block.reason);
       continue;
@@ -548,7 +557,7 @@ function oneCard(t, card, at, st) {
   const labelFrom = reg.labelFrom === "book" ? "the open-interest gamma book is "
     : reg.labelFrom === "flow" ? "today's added gamma is " : "dealer gamma is labelled ";
   if (all(score, conv) && label !== null) {
-    let say = t + " scored " + score + " this session with conviction " + conv +
+    let say = t + " scored " + score + " this session with agreement " + conv +
       " of 100; " + labelFrom + label + ".";
 
     const n = { score, convictionOf100: conv, convictionScale: 100, regime: label };
@@ -556,7 +565,7 @@ function oneCard(t, card, at, st) {
       say += " It sits at rank " + st.rank + " of " + st.rows + " on the " + st.side + " board.";
       n.boardRank = st.rank; n.boardRows = st.rows; n.side = st.side;
     }
-    out.push(f("card:" + t + "/standing", [t, "score", "conviction", "rank", "regime"], say, n));
+    out.push(f("card:" + t + "/standing", [t, "score", "conviction", "agreement", "rank", "regime"], say, n));
   }
 
   const g = ok(panels.gamma);
@@ -604,11 +613,9 @@ function oneCard(t, card, at, st) {
   const im = num(pm.impliedMove), rm = num(pm.realizedMove), sess = num(pm.sessions);
   const il = num(pm.impliedLow), ih = num(pm.impliedHigh);
   if (all(im, rm, sess, il, ih)) {
-    const rule = typeof pm.horizonRule === "string" && pm.horizonRule ? pm.horizonRule : null;
     const say = "The priced move for " + t + " over " + sess + " sessions is " + r4(im) +
       " of spot as a fraction, implying a range of " + r4(il) + " to " + r4(ih) +
-      ", against a realised move of " + r4(rm) + " over the same horizon" +
-      (rule !== null ? "; the horizon is " + rule + "." : ".");
+      ", against a realised move of " + r4(rm) + " over the same horizon.";
     out.push(f("card:" + t + "/move", [t, "move", "priced", "implied", "range"],
       say, { impliedMoveFraction: r4(im), realizedMoveFraction: r4(rm), sessions: sess,
         impliedLowPx: r4(il), impliedHighPx: r4(ih) }));

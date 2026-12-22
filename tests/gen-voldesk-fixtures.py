@@ -433,6 +433,19 @@ def realized(offset_days=0, count=30):
     return rows
 
 
+def shifted(count=370, span=30):
+    rows = []
+    for i in range(count):
+        back = count - 1 - i
+        day = add_days(SESSION, -back)
+        if datetime.date.fromisoformat(day).weekday() > 4:
+            continue
+        known = back >= span
+        rows.append({"date": day, "implied_volatility": s(0.16 + 0.04 * noise("siv", i)), "realized_volatility": s(0.15 + 0.05 * noise("srv", i)) if known else None, "price": s(500 + i, 2), "unshifted_rv_date": add_days(day, span) if known else None})
+    check("vol-realized", rows)
+    return rows
+
+
 def stats(ticker):
     row = {"ticker": ticker, "date": SESSION, "iv": "0.1850", "iv_high": "0.3000", "iv_low": "0.1000", "rv": "0.1400", "iv_rank": "42.5", "rv_high": "0.4", "rv_low": "0.05"}
     check("vol-stats", [row])
@@ -503,7 +516,7 @@ def main():
         "fixture": True,
         "worlds": ws,
         "term": {k: term_rows(k) for k in ("contango", "backwardation", "flat", "short")},
-        "realized": {"fresh": realized(), "stale": realized(offset_days=3)},
+        "realized": {"fresh": realized(), "stale": realized(offset_days=3), "shifted": shifted()},
         "stats": {"SPY": stats("SPY")},
         "corr": {k: corr_rows(k) for k in ("ok", "asym", "absent", "few")},
         "character": {

@@ -1,529 +1,263 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
+import vm from "node:vm";
+import { readFileSync } from "node:fs";
 import { launch } from "./lib/browser.mjs";
+import { bootLux } from "./lib/lux-boot.mjs";
 import * as PAGES from "../shared/flows-pages.js";
-import { ROOT, openMarket, alertsFixture, universeFixture, NAMES } from "./lib/market-fixtures.mjs";
+import { DAY, NAMES, NOW, TOKEN, alertsOf, cutText, money, openWindow, peerOf, plant, split, windowsOf } from "./lib/window-world.mjs";
 
-let checks = 0;
+let checks = 0, PLANTED = 0;
 const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
 const eq = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
 
-const MIME = { ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json" };
-const TOKEN = "0123456789abcdef";
-const POPOUT = "/assets/js/flows-popout.js";
-const NETMAP = "/assets/js/flows-net-map.js";
-const POPOUT_CSS = "/assets/css/flows-popout.css";
-const ALERTS = alertsFixture({ n: 170, seed: 23 });
-const BY_NAME = new Map();
-let TOTAL = 0;
-for (const r of ALERTS.rows) {
-  if (!(r.prem > 0)) continue;
-  const sided = (Number(r.askPrem) || 0) + (Number(r.bidPrem) || 0);
-  if (sided > r.prem) continue;
-  BY_NAME.set(r.t, (BY_NAME.get(r.t) || 0) + sided);
-  TOTAL += sided;
+const FILE = "assets/js/flows-popout.js", BEAM = "assets/js/flows-lux-net.js";
+const HTML = PAGES.networkPage({ username: "test" });
+const ROWS = windowsOf(120, 7);
+const SECTOR = new Map(NAMES);
+const near = (a, b) => Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(a), Math.abs(b));
+const sum = (list, f) => list.reduce((a, r) => a + f(r), 0);
+const whole = (v) => Math.round(v * 100) + "%";
+const SIDES = { Ca: "Calls, ask side", Cb: "Calls, bid side", Pa: "Puts, ask side", Pb: "Puts, bid side" };
+const bucket = (r) => { const d = (Date.parse(r.exp) - Date.parse(DAY)) / 864e5; return d <= 0 ? "0DTE" : d <= 7 ? "1\u20137 days" : d <= 31 ? "8\u201331 days" : "32+ days"; };
+
+function pathsOf(rows, byExpiry) {
+  const at = new Map();
+  for (const r of rows) {
+    const s = split(r);
+    for (const [k, v] of [["a", s.ask], ["b", s.bid]]) {
+      if (!(v > 0)) continue;
+      const side = SIDES[r.cp + k], end = byExpiry ? bucket(r) : "", key = [r.t, side, end].join("|"), q = at.get(key) || { t: r.t, side, end, v: 0, tone: (r.cp === "C") === (k === "a") ? 1 : -1 };
+      q.v += v;
+      at.set(key, q);
+    }
+  }
+  return [...at.values()].sort((a, b) => b.v - a.v);
 }
-const RANKED = [...BY_NAME.entries()].sort((a, b) => b[1] - a[1]).map((e) => e[0]);
-const SIZES = [[1440, 820, false], [1024, 768, false], [390, 844, true]];
+const PATHS = pathsOf(ROWS), SIDED = sum(PATHS, (p) => p.v), FLAGGED = sum(ROWS, (r) => r.prem), UP = sum(ROWS, (r) => split(r).up), DOWN = sum(ROWS, (r) => split(r).down);
+function groupBy(list, f) { const m = new Map(); for (const p of list) m.set(f(p), (m.get(f(p)) || 0) + p.v); return [...m].sort((a, b) => b[1] - a[1]); }
+const SENTENCE = (() => {
+  const [sec, v] = groupBy(PATHS, (p) => SECTOR.get(p.t))[0], own = PATHS.filter((p) => SECTOR.get(p.t) === sec), bull = sum(own.filter((p) => p.tone > 0), (p) => p.v) / v;
+  return sec + " took " + whole(v / SIDED) + " of the sided premium, " + (bull >= 0.6 ? "bullish" : bull <= 0.4 ? "bearish" : "mixed") + "; " + groupBy(own, (p) => p.t)[0][0] + " led it.";
+})();
+const RANGE = "Bullish " + whole(UP / FLAGGED) + " to " + whole(1 - DOWN / FLAGGED) + " of all flagged.";
+
+{
+  const UI = bootLux([], { files: ["flows-net.js"] }).UI, F = UI.F, src = readFileSync(new URL("../" + FILE, import.meta.url), "utf8");
+  const load = (text) => { const box = vm.createContext({ console, Intl }); box.globalThis = box; vm.runInContext(text, box); return box.__FlowsPopoutTest; };
+  const build = (own, over = {}) => UI.net.model(own, { out: "lean", names: 24, groups: 14, session: DAY, sectorOf: (t) => SECTOR.get(t) || null, ...over });
+  const problems = (text) => {
+    const P = load(text), bad = [], say = (cond, msg) => { if (!cond) bad.push(msg); };
+    const list = P.ways(ROWS, build), key = (p) => p.t + "|" + p.side, ref = new Map(PATHS.map((p) => [key(p), p]));
+    say(list.length === PATHS.length && list.every((p) => ref.has(key(p)) && near(p.v, ref.get(key(p)).v)), "every path is one name on one side, at the independent sum");
+    say(list.every((p) => p.tone === ref.get(key(p)).tone && p.sector === SECTOR.get(p.t)), "a path has its convention's lean and its name's sector");
+    say(list.every((p, i) => !i || list[i - 1].v >= p.v), "the largest path is first");
+    const dte = P.ways(ROWS, (own) => build(own, { out: "dte" })), by = new Map(pathsOf(ROWS, true).map((p) => [p.t + "|" + p.side + "|" + p.end, p.v]));
+    say(dte.length === by.size && dte.every((p) => near(p.v, by.get(p.t + "|" + p.side + "|" + p.end) || 0)), "by expiry each path ends at the days its contracts have left");
+    const small = build(ROWS, { names: 5, groups: 4 });
+    say(small.layers.flat().every((n) => near(sum(P.through(list, n.id, small.layers), (p) => p.v), n.v)), "the paths listed for a node add to the node, its folded names and sectors included");
+    say(P.through(list, null, small.layers).length === list.length, "with nothing chosen every path is listed");
+    const told = P.answer(build(ROWS), F).map((q) => q[0]).join("");
+    say(told === SENTENCE, "the sentence is the largest sector, its share, its lean and its largest name: " + told + " against " + SENTENCE);
+    const t = PATHS[0].t, own = P.held(ROWS, t, F), want = ROWS.filter((r) => r.t === t).sort((a, b) => b.prem - a.prem);
+    say(own.length === want.length && own.every((w, i) => w.prem === want[i].prem && w.at === Date.parse(want[i].spanStart)), "a chosen name lists its own windows, the largest first");
+    return bad;
+  };
+  eq(problems(src), [], "the pure half holds to independent sums");
+  const PLANTS = [
+    ["bearish paths read as bullish", "ENDS = { bull: 1, bear: -1 }", "ENDS = { bull: 1, bear: 1 }"],
+    ["the smallest path first", "return out.sort((a, b) => b.v - a.v || (a.key", "return out.sort((a, b) => a.v - b.v || (a.key"],
+    ["Other names lists every path", "return list.filter((p) => !seen.has(p.ids[at]));", "return list;"],
+    ["a sector lists the paths of a side", 'layer = "sin".indexOf(id.charAt(0))', 'layer = "isn".indexOf(id.charAt(0))'],
+    ["a node chosen lists nothing less", "if (id === null) return list;", "return list;"],
+    ["the smallest sector leads the sentence", ".sort((a, b) => b.v - a.v)[0] : null;\n    if (!top)", ".sort((a, b) => a.v - b.v)[0] : null;\n    if (!top)"],
+    ["the smallest name leads it", "[...by].sort((a, b) => b[1] - a[1])[0]", "[...by].sort((a, b) => a[1] - b[1])[0]"],
+    ["every sector is bullish", 'bull >= 0.6 ? "bullish"', 'bull >= 0 ? "bullish"'],
+    ["a name lists every window", 'typeof r.t !== "string" || r.t.trim().toUpperCase() !== t) continue;', 'typeof r.t !== "string") continue;'],
+  ];
+  for (const [name, from, to] of PLANTS) {
+    ok(src.split(from).length === 2, "the plant's anchor occurs once: " + name);
+    ok(problems(src.replace(from, () => to)).length > 0, "a planted wrong build is caught: " + name);
+    PLANTED++;
+  }
+}
 
 const browser = await launch();
-
-async function openNet({ viewport = { width: 1440, height: 820 }, coarse = false, alerts = ALERTS, alertsStatus = 200, universe = universeFixture(), patch = null, hash = "" } = {}) {
-  const context = await browser.newContext({ viewport, hasTouch: coarse, isMobile: coarse, reducedMotion: "reduce" });
-  const html = PAGES.networkPage({ username: "test" });
-  await context.routeWebSocket(/\/api\/rt\/ws/, (ws) => ws.close({ code: 4011, reason: "off" }));
-  await context.route("**/*", async (route) => {
-    const u = new URL(route.request().url());
-    if (u.pathname.startsWith("/assets/")) {
-      const f = path.join(ROOT, u.pathname);
-      if (!fs.existsSync(f)) return route.fulfill({ status: 404, body: "" });
-      if (patch && patch[u.pathname]) {
-        let src = fs.readFileSync(f, "utf8");
-        for (const [from, to] of patch[u.pathname]) src = src.replaceAll(from, to);
-        return route.fulfill({ body: src, contentType: MIME[path.extname(f)] });
-      }
-      return route.fulfill({ path: f, contentType: MIME[path.extname(f)] || "application/octet-stream" });
-    }
-    if (u.pathname.startsWith("/api/rt/")) return route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: { code: "rt_off", message: "off" } }) });
-    if (u.pathname === "/api/flows/flowalerts") {
-      if (alertsStatus !== 200) return route.fulfill({ status: alertsStatus, contentType: "application/json", body: "{}" });
-      return route.fulfill({ contentType: "application/json", body: JSON.stringify(alerts) });
-    }
-    if (u.pathname === "/api/flows/universe") return route.fulfill({ contentType: "application/json", body: JSON.stringify(universe) });
-    if (u.pathname.startsWith("/api/flows/")) return route.fulfill({ contentType: "application/json", body: JSON.stringify({ status: "pending", rows: [] }) });
-    if (u.pathname === "/peer.html") return route.fulfill({ contentType: "text/html; charset=utf-8", body: '<!doctype html><html lang="en"><title>peer</title></html>' });
-    if (u.pathname.startsWith("/flows/")) return route.fulfill({ contentType: "text/html; charset=utf-8", body: html });
-    return route.fulfill({ status: 404, body: "" });
-  });
-  const page = await context.newPage();
-  const errors = [];
-  page.on("pageerror", (e) => errors.push(String(e)));
-  await page.goto("https://example.test/flows/network/" + hash);
-  return { context, page, errors };
-}
-
-function anchored(patch) {
-  for (const [file, edits] of Object.entries(patch)) {
-    const src = fs.readFileSync(path.join(ROOT, file), "utf8");
-    for (const [from] of edits) ok(src.includes(from), "the planted wrong build's anchor is in " + file + ": " + from.slice(0, 60));
-  }
-  return patch;
-}
-
-async function waitChips(page) {
-  const found = await page.waitForSelector("#pnNetHost .nm-chip", { timeout: 20000 }).then(() => true).catch(() => false);
-  await page.waitForTimeout(400);
-  return found;
-}
-
-async function shape(page) {
-  return page.evaluate(() => {
-    const mod = document.getElementById("pnNet").getBoundingClientRect();
-    const de = document.documentElement;
-    const stage = document.querySelector("#pnNetHost .nm-stage");
-    const within = (el) => {
-      if (!el) return true;
-      const r = el.getBoundingClientRect();
-      if (!r.height && !r.width) return true;
-      return r.top >= mod.top - 1 && r.bottom <= mod.bottom + 1 && r.left >= mod.left - 1 && r.right <= mod.right + 1;
-    };
-    return {
-      sh: de.scrollHeight, ih: innerHeight, sw: de.scrollWidth, iw: innerWidth,
-      bottom: mod.bottom, right: mod.right, left: mod.left, h: mod.height,
-      svgIn: within(document.querySelector("#pnNetHost .nm-svg")),
-      legIn: within(document.querySelector("#pnNetHost .nm-legend")),
-      barIn: within(document.querySelector("#pnNetHost .nm-bar")),
-      stageOver: stage ? stage.scrollHeight - stage.clientHeight : 0,
-      stageH: stage ? stage.clientHeight : 0,
-      h1: [...document.querySelectorAll("h1")].map((x) => x.textContent.trim()),
-    };
-  });
-}
-
-function screenProblems(s, tag) {
-  const bad = [];
-  if (s.sh > s.ih + 1) bad.push(tag + ": the page scrolls (" + s.sh + " against " + s.ih + ")");
-  if (s.sw > s.iw + 1) bad.push(tag + ": the page scrolls sideways (" + s.sw + " against " + s.iw + ")");
-  if (s.bottom > s.ih + 1 || s.right > s.iw + 1 || s.left < -1) bad.push(tag + ": the module leaves the viewport");
-  if (!s.svgIn || !s.legIn || !s.barIn) bad.push(tag + ": the map, its controls or its legend are cut by the module");
-  if (s.stageOver > 1) bad.push(tag + ": the map's stage scrolls inside the module");
-  if (JSON.stringify(s.h1) !== JSON.stringify(["Flow network"])) bad.push(tag + ": the page's one heading is not Flow network: " + s.h1.join(" | "));
-  return bad;
-}
-
-async function forcedProblems({ patch = null } = {}) {
-  const bad = [];
-  const { context, page } = await openNet({ patch });
-  try {
-    if (!(await waitChips(page))) return ["no chip was drawn"];
-    for (const scheme of ["light", "dark"]) {
-      await page.emulateMedia({ forcedColors: "active", colorScheme: scheme });
-      await page.waitForTimeout(200);
-      const x = await page.evaluate(() => {
-        const s = document.createElement("span");
-        s.style.color = "CanvasText";
-        document.body.append(s);
-        const want = getComputedStyle(s).color;
-        s.remove();
-        return { want, lb: [...document.querySelectorAll("#pnNetHost .nm-lb")].map((e) => getComputedStyle(e).fill), cap: [...document.querySelectorAll("#pnNetHost .nm-cap")].map((e) => getComputedStyle(e).fill) };
-      });
-      if (!x.lb.length || x.lb.some((v) => v !== x.want)) bad.push(scheme + ": a chip label is not CanvasText on the pop-out");
-      if (!x.cap.length || x.cap.some((v) => v !== x.want)) bad.push(scheme + ": a column heading is not CanvasText on the pop-out");
-    }
-  } finally {
-    await context.close();
-  }
-  return bad;
-}
-
-async function paintProblems({ viewport, coarse = false, patch = null }) {
-  const bad = [];
-  const tag = viewport.width + "x" + viewport.height;
-  const { context, page, errors } = await openNet({ viewport, coarse, patch });
-  try {
-    if (!(await waitChips(page))) { bad.push(tag + ": no chip was drawn from the fixture alerts"); return bad; }
-    const m = await page.evaluate(() => {
-      const host = document.getElementById("pnNetHost");
-      const api = window.FlowsUI.netMap.of(host);
-      const M = api ? api.model() : null;
-      return { chips: host.querySelectorAll(".nm-chip").length, total: M ? M.total : null, read: (host.querySelector(".nm-read") || {}).textContent || "",
-        names: M ? M.layers[2].filter((n) => n.id !== "n:~").map((n) => n.id.slice(2)) : [] };
-    });
-    if (m.total === null || Math.abs(m.total - TOTAL) > 1e-6 * TOTAL) bad.push(tag + ": the network's total " + m.total + " is not the fixture's sided premium " + TOTAL);
-    if (!m.names.length || JSON.stringify(m.names) !== JSON.stringify(RANKED.slice(0, m.names.length))) bad.push(tag + ": the names shown are not the largest by premium, in order");
-    if (!m.read.startsWith(RANKED[0])) bad.push(tag + ": the readout at rest is not the largest name, " + RANKED[0] + ": " + m.read.slice(0, 60));
-    const s = await shape(page);
-    bad.push(...screenProblems(s, tag));
-    if (s.stageH < 120) bad.push(tag + ": the map's stage is " + s.stageH + " px tall, so the module does not fill the screen");
-    if (s.h < s.ih * 0.4) bad.push(tag + ": the module is " + Math.round(s.h) + " px of a " + s.ih + " px screen");
-    if (errors.length) bad.push(tag + ": page errors " + errors.join(" | "));
-  } finally {
-    await context.close();
-  }
-  return bad;
-}
-
-async function linkProblems({ patch = null } = {}) {
-  const bad = [];
-  const { context, page, errors } = await openNet({ patch, hash: "#l=w=" + TOKEN });
-  try {
-    if (!(await waitChips(page))) { bad.push("no chip was drawn"); return bad; }
-    const peer = await context.newPage();
-    await peer.goto("https://example.test/peer.html");
-    await peer.evaluate((token) => {
-      window.__got = [];
-      window.__bc = new BroadcastChannel("flows-link:" + token);
-      window.__bc.onmessage = (e) => window.__got.push(e.data);
-    }, TOKEN);
-    const T = RANKED[1];
-    const U = RANKED[2];
-    let landed = false;
-    for (let i = 0; i < 60 && !landed; i++) {
-      await peer.evaluate((t) => window.__bc.postMessage({ v: 1, id: "peer0001", s: { A: { kind: "ticker", value: t, source: "peer" } } }), T);
-      await page.waitForTimeout(250);
-      landed = await page.evaluate((t) => {
-        const c = document.querySelector("#pnNetHost .nm-chip.is-sel");
-        return Boolean(c && c.dataset.id === "n:" + t);
-      }, T);
-    }
-    if (!landed) bad.push("a selection of " + T + " from the peer never reached the network");
-    const read = await page.evaluate(() => document.querySelector("#pnNetHost .nm-read").textContent);
-    if (!read.startsWith(T)) bad.push("the readout does not follow the peer's selection: " + read.slice(0, 60));
-    await page.waitForTimeout(1200);
-    const echoed = await peer.evaluate(() => window.__got.length);
-    if (echoed) bad.push("the window sent the peer's selection back " + echoed + " time(s)");
-    await page.click(`#pnNetHost .nm-chip[data-id="n:${U}"]`);
-    for (let i = 0; i < 20; i++) {
-      const has = await peer.evaluate((u) => window.__got.some((m) => m && m.s && m.s.A && m.s.A.value === u), U);
-      if (has) break;
-      await page.waitForTimeout(250);
-    }
-    await page.waitForTimeout(800);
-    const got = await peer.evaluate(() => window.__got);
-    const forU = got.filter((m) => m && m.s && m.s.A && m.s.A.kind === "ticker" && m.s.A.value === U);
-    if (forU.length !== 1) bad.push("a click on " + U + " reached the peer " + forU.length + " times, not once");
-    if (got.length !== forU.length) bad.push("the window sent the peer more than the click: " + JSON.stringify(got).slice(0, 200));
-    if (errors.length) bad.push("page errors " + errors.join(" | "));
-  } finally {
-    await context.close();
-  }
-  return bad;
-}
-
-const STATES = [
-  ["a failed read", { alertsStatus: 500 }, [/Unavailable/, /HTTP 500/], /HTTP 500/],
-  ["an unpublished feed", { alerts: { status: "pending", rows: [] } }, [/Reading/, /not published/], /not published/],
-  ["an empty read", { alerts: { ...ALERTS, rows: [] } }, [/Nothing flagged/, /quiet market/], /Nothing flagged/],
-];
-
-async function stateProblems({ patch = null, only = null } = {}) {
-  const bad = [];
-  for (const [name, opts, says, status] of STATES) {
-    if (only && only !== name) continue;
-    const { context, page, errors } = await openNet({ ...opts, patch });
-    try {
-      const seen = await page.waitForFunction((pats) => {
-        const p = document.querySelector("#pnNetHost .nm .nm-empty");
-        if (!p) return false;
-        const t = p.textContent;
-        return pats.every((s) => new RegExp(s).test(t)) ? t : false;
-      }, says.map((r) => r.source), { timeout: 15000 }).then((hnd) => hnd.jsonValue()).catch(() => null);
-      if (!seen) {
-        const now = await page.evaluate(() => (document.getElementById("pnNetHost") || {}).textContent || "");
-        bad.push(name + " does not say what it is with its reason: " + now.slice(0, 120));
-        continue;
-      }
-      const st = await page.evaluate(() => ({ status: document.getElementById("pnStatus").textContent, chips: document.querySelectorAll("#pnNetHost .nm-chip").length }));
-      if (!status.test(st.status)) bad.push(name + ": the status line does not carry the reason: " + st.status);
-      if (st.chips) bad.push(name + ": chips are drawn");
-      const s = await shape(page);
-      if (s.sh > s.ih + 1 || s.sw > s.iw + 1) bad.push(name + ": the page scrolls");
-      if (errors.length) bad.push(name + ": page errors " + errors.join(" | "));
-    } finally {
-      await context.close();
-    }
-  }
-  return bad;
-}
-
-async function popProblems() {
-  const bad = [];
-  for (const [w, h, coarse] of [[1440, 820, false], [390, 844, true]]) {
-    const tag = w + "x" + h;
-    const { context, page, errors } = await openMarket(browser, { viewport: { width: w, height: h }, coarse, alerts: ALERTS });
-    try {
-      await page.waitForFunction(() => Boolean(window.FlowsUI && window.FlowsUI.link && typeof window.FlowsUI.link.join === "function"), null, { timeout: 15000 });
-      await page.evaluate(() => { window.FlowsUI.link.join("probe", { on() {} }); });
-      const loaded = await page.waitForFunction(() => typeof window.FlowsUI.link.popout === "function", null, { timeout: 15000 }).then(() => true).catch(() => false);
-      if (!loaded) { bad.push(tag + ": the link body never offered popout"); continue; }
-      await page.evaluate(() => {
-        window.__opened = [];
-        window.open = (...args) => { window.__opened.push(args.map(String)); return null; };
-        window.FlowsUI.link.emit("probe", { kind: "ticker", value: "NVDA", source: "probe" });
-      });
-      await page.click("#mkT-network");
-      const shown = await page.waitForSelector("#mkNetPop:not([hidden])", { timeout: 15000 }).then(() => true).catch(() => false);
-      if (!shown) { bad.push(tag + ": the Pop out button is hidden although popout exists"); continue; }
-      const box = await page.evaluate(() => {
-        const b = document.getElementById("mkNetPop");
-        const r = b.getBoundingClientRect();
-        return { w: r.width, h: r.height, tab: b.tabIndex, inert: Boolean(b.closest("[inert]")), name: b.getAttribute("aria-label") || b.textContent };
-      });
-      if (box.tab < 0 || box.inert) bad.push(tag + ": the Pop out button is not keyboard reachable");
-      if (!/Pop out/.test(box.name)) bad.push(tag + ": the button's name does not say Pop out");
-      if (coarse && (box.w < 43.5 || box.h < 43.5)) bad.push(tag + ": the Pop out button is " + Math.round(box.w) + "x" + Math.round(box.h) + " on a coarse pointer");
-      await page.focus("#mkNetPop");
-      await page.keyboard.press("Enter");
-      await page.waitForTimeout(300);
-      const opened = await page.evaluate(() => window.__opened);
-      if (opened.length !== 1) bad.push(tag + ": the button opened " + opened.length + " windows");
-      else {
-        const [url, target] = opened[0];
-        if (!/^\/flows\/network\/#l=A:t=NVDA;w=[0-9a-f]{16}$/.test(url)) bad.push(tag + ": the pop-out opened " + url + ", not the Network on the current selection");
-        if (target !== "_blank") bad.push(tag + ": the pop-out did not open a new window");
-      }
-      if (errors.length) bad.push(tag + ": page errors " + errors.join(" | "));
-    } finally {
-      await context.close();
-    }
-  }
-  return bad;
-}
-
-const NAME_SECTORS = new Set(NAMES.map((n) => n[1]).filter(Boolean));
-
-async function settle(page) {
-  await page.evaluate(() => new Promise((resolve) => {
-    const sig = () => [...document.querySelectorAll("#pnNetHost .nm-chip")].map((c) => { const b = c.getBoundingClientRect(); return c.dataset.id + "@" + b.left.toFixed(1) + "," + b.top.toFixed(1); }).join(";");
-    let prev = null, same = 0;
-    const tick = () => {
-      const now = sig();
-      same = now === prev ? same + 1 : 0;
-      prev = now;
-      if (same >= 3) resolve();
-      else requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
-  }));
-}
-
-async function repainted(page, action) {
-  await page.evaluate(() => { window.__mark = document.querySelector("#pnNetHost .nm-chip"); });
-  await action();
-  await page.waitForFunction(() => { const c = document.querySelector("#pnNetHost .nm-chip"); return Boolean(c) && c !== window.__mark; }, null, { timeout: 8000 });
-  await settle(page);
-}
-
-async function churn(page) {
-  const size = page.viewportSize();
-  await repainted(page, async () => {
-    const got = page.waitForResponse((r) => r.url().includes("/api/flows/flowalerts"));
-    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-    await got;
-  });
-  await repainted(page, () => page.setViewportSize({ width: size.width - 24, height: size.height }));
-  await repainted(page, () => page.setViewportSize(size));
-}
-
-const chosen = (page) => page.evaluate(() => {
-  const host = document.getElementById("pnNetHost");
-  const sc = window.FlowsUI.netMap.of(host).scene();
-  return { id: sc ? sc.selected : null, read: (host.querySelector(".nm-read") || {}).textContent || "" };
+const ready = (page) => page.waitForFunction(() => document.getElementById("pn") && document.getElementById("pn").dataset.state === "ok" && document.querySelector("#pnNetHost .nb-tag") && document.querySelector("#pnHost .lx-tb .lx-tr"), null, { timeout: 20000 }).then(() => page.waitForTimeout(400));
+const seen = (page) => page.evaluate(() => {
+  const text = (el) => (el ? el.textContent.trim() : null), $ = (id) => document.getElementById(id), cell = (r, k) => text(r.querySelector('.lx-tc[data-k="' + k + '"]')), who = (r) => (/SY[A-Z]\d{3}/.exec(cell(r, "t") || "") || [""])[0];
+  const box = (el) => { const b = el.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; }, shown = (el) => !el.hidden && el.getClientRects().length > 0;
+  const net = window.FlowsUI && window.FlowsUI.popout && window.FlowsUI.popout.net(), G = net && net.scene(), M = net && net.model(), cv = document.querySelector("#pnNetHost canvas");
+  let ink = 0;
+  if (cv && cv.width) { const d = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data; for (let i = 3; i < d.length; i += 164) if (d[i] > 40) ink++; }
+  return {
+    say: text($("pnSay")), last: text($("pnLast")), meta: text($("pnMeta")), status: text($("pnStatus")), count: text($("pnCount")), more: shown($("pnMore")) ? text($("pnMore")) : null, clear: shown($("pnClear")) ? text($("pnClear")) : null,
+    rows: [...document.querySelectorAll("#pnHost .lx-tb .lx-tr")].map((r) => ({ t: who(r), side: cell(r, "sd"), v: cell(r, "v"), end: cell(r, "en"), sector: cell(r, "sc"), tone: (r.querySelector('.lx-tc[data-k="v"]') || { dataset: {} }).dataset.tone || null, href: (r.querySelector("a.lx-go") || { getAttribute: () => null }).getAttribute("href") })),
+    wins: shown($("pnWins")) ? [text($("pnWinCount")), document.querySelectorAll("#pnWinHost .lx-tb .lx-tr").length] : null,
+    tags: [...document.querySelectorAll("#pnNetHost .nb-tag")].map((b) => ({ id: b.dataset.id, i: Number(b.dataset.i), text: text(b), box: box(b), on: b.getAttribute("aria-pressed") === "true" })),
+    host: box(document.querySelector("#pnNetHost")), ink, caps: [...document.querySelectorAll("#pnNetHost .nb-caps span")].map(text),
+    nodes: G ? [...G.nodes.values()].map((q) => ({ id: q.n.id, v: q.n.v, w: q.c1 - q.c0, rays: G.rays.filter((r) => r.ids[q.i] === q.n.id).reduce((a, r) => a + r.w, 0) })) : [], k: G ? G.k : 0, layers: M ? M.layers.map((l) => l.reduce((a, n) => a + n.v, 0)) : [], label: cv ? cv.getAttribute("aria-label") : null,
+    page: [document.documentElement.scrollHeight - innerHeight, document.documentElement.scrollWidth - innerWidth], h1: [...document.querySelectorAll("h1")].map((x) => x.textContent.trim()),
+  };
 });
+const mark = (p) => (p.tone > 0 ? "\u25b2 " : "\u25bc ") + money(p.v);
+const wrongRows = (rows, want) => rows.findIndex((r, i) => !want[i] || r.t !== want[i].t || r.side !== want[i].side || r.v !== mark(want[i]) || r.tone !== (want[i].tone > 0 ? "up" : "down") || (want[i].end && r.end !== null && r.end !== want[i].end));
 
-async function peerOf(context, token) {
-  const peer = await context.newPage();
-  await peer.goto("https://example.test/peer.html");
-  await peer.evaluate((t) => {
-    window.__got = [];
-    window.__bc = new BroadcastChannel("flows-link:" + t);
-    window.__bc.onmessage = (e) => window.__got.push(e.data);
-  }, token);
-  return peer;
-}
-
-async function peerPick(page, peer, kind, value, want) {
-  for (let i = 0; i < 60; i++) {
-    await peer.evaluate((m) => window.__bc.postMessage({ v: 1, id: "peer0001", s: { A: { kind: m.kind, value: m.value, source: "peer" } } }), { kind, value });
-    await page.waitForTimeout(250);
-    if ((await chosen(page)).id === want) return true;
-  }
-  return false;
-}
-
-async function modelOf(page) {
-  return page.evaluate(() => {
-    const M = window.FlowsUI.netMap.of(document.getElementById("pnNetHost")).model();
-    return {
-      sectors: M.layers[0].filter((n) => n.id !== "s:~" && n.resid === 0).map((n) => ({ id: n.id, label: n.label, full: n.full || n.label })),
-      sides: M.layers[1].map((n) => n.id),
-      names: M.layers[2].filter((n) => n.id !== "n:~").map((n) => ({ id: n.id, sec: n.sec })),
-      leans: M.layers[3].map((n) => n.id),
-      other: M.layers[2].some((n) => n.id === "n:~"),
-    };
-  });
-}
-
-async function pickProblems({ patch = null, only = null } = {}) {
+function pictureProblems(v, tag, total) {
   const bad = [];
-  const { context, page, errors } = await openNet({ patch, hash: "#l=w=" + TOKEN });
-  try {
-    if (!(await waitChips(page))) return ["no chip was drawn"];
-    const M = await modelOf(page);
-    const stays = async (tag, id) => {
-      await churn(page);
-      const now = await chosen(page);
-      if (now.id !== id) bad.push(tag + ": the pick " + id + " became " + now.id + " after a refresh and a resize");
-    };
-    const click = async (id) => { if ((await chosen(page)).id !== id || id === M.names[0].id) await page.click(`#pnNetHost .nm-chip[data-id="${id}"]`); };
-    const A = M.names[0].id;
-    const B = M.names[1].id;
-    const sect = M.sectors.find((s) => s.full !== s.label) || M.sectors[0];
-    const runs = {
-      A: async () => {
-        await click(A);
-        await click(sect.id);
-        if ((await chosen(page)).id !== sect.id) bad.push("A: the sector chip click did not select it");
-        await stays("A name then sector", sect.id);
-        await click(A);
-        await click(sect.id);
-        await click(B);
-        await stays("A sector then name, before any refresh", B);
-      },
-      B: async () => {
-        await click(A);
-        for (const id of [M.sides[0], M.leans[0], ...(M.other ? ["n:~"] : [])]) {
-          await click(id);
-          await stays("B " + id, id);
-        }
-      },
-      C: async () => {
-        const T = M.names[2].id.slice(2);
-        if (!(await peerPick(page, await peerOf(context, TOKEN), "ticker", T, "n:" + T))) { bad.push("C: the peer's " + T + " never landed"); return; }
-        await stays("C the peer's name alone", "n:" + T);
-        await click(sect.id);
-        await stays("C the reader's sector after the peer's name", sect.id);
-        await click(M.sides[0]);
-        await stays("C the reader's side after the peer's name", M.sides[0]);
-      },
-      D: async () => {
-        const peer = await peerOf(context, TOKEN);
-        if (!(await peerPick(page, peer, "sector", sect.full, sect.id))) { bad.push("D: the peer's sector " + sect.full + " never landed on the sector chip"); return; }
-        await stays("D the peer's sector alone", sect.id);
-        await click(A);
-        await stays("D the reader's name after the peer's sector", A);
-      },
-      E: async () => {
-        const peer = await peerOf(context, TOKEN);
-        await click(sect.id);
-        await page.waitForTimeout(900);
-        const got = await peer.evaluate(() => window.__got);
-        const sent = got.filter((m) => m && m.s && Object.values(m.s).some((x) => x && x.kind === "sector" && x.value === sect.full));
-        if (sent.length !== 1) bad.push("E: a click on the sector chip reached the peer " + sent.length + " times, as " + JSON.stringify(got).slice(0, 160));
-        if (!NAME_SECTORS.has(sect.full)) bad.push("E: the sector value " + sect.full + " is not a sector name of the feed's universe");
-      },
-      G: async () => {
-        const peer = await peerOf(context, TOKEN);
-        const shown = new Set(M.names.map((n) => n.id));
-        const hidden = await page.evaluate(() => { const n = window.FlowsUI.netMap.of(document.getElementById("pnNetHost")).model().layers[2].find((x) => x.id === "n:~"); return n ? [...n.members] : []; });
-        if (!hidden.length) { bad.push("G: the fixture folds no name into Other names"); return; }
-        const T = hidden[0];
-        if (shown.has("n:" + T)) { bad.push("G: " + T + " already has a chip"); return; }
-        await peer.evaluate((v) => window.__bc.postMessage({ v: 1, id: "peer0001", s: { A: { kind: "ticker", value: v, source: "peer" } } }), T);
-        await page.waitForFunction((v) => JSON.stringify(window.FlowsUI.link.describe()).includes(v), T, { timeout: 8000 }).catch(() => bad.push("G: the peer's pick never reached the page"));
-        await settle(page);
-        await click(B);
-        await stays("G the reader's name after a peer's name with no chip", B);
-        const size = page.viewportSize();
-        await repainted(page, () => page.setViewportSize({ width: size.width, height: size.height + 520 }));
-        await page.waitForSelector(`#pnNetHost .nm-chip[data-id="n:${T}"]`, { timeout: 8000 }).catch(() => bad.push("G: " + T + " never got a chip on the taller screen"));
-        await settle(page);
-        if ((await chosen(page)).id !== B) bad.push("G: a peer's name with no chip, drawn later, took the selection from the reader's " + B + ": " + (await chosen(page)).id);
-      },
-      F: async () => {
-        const peer = await peerOf(context, TOKEN);
-        const before = (await chosen(page)).id;
-        for (let i = 0; i < 6; i++) { await peer.evaluate(() => window.__bc.postMessage({ v: 1, id: "peer0001", s: { A: { kind: "ticker", value: "ZZZQ", source: "peer" } } })); await page.waitForTimeout(200); }
-        if ((await chosen(page)).id !== before) bad.push("F: a peer name that has no chip moved the selection");
-        await churn(page);
-        if ((await chosen(page)).id !== before) bad.push("F: a refresh moved the selection for a peer name with no chip");
-        await click(B);
-        await stays("F the reader's name after an unknown peer name", B);
-      },
-    };
-    for (const [k, run] of Object.entries(runs)) if (!only || only === k) await run();
-    if (errors.length) bad.push("page errors " + errors.join(" | "));
-  } finally {
-    await context.close();
-  }
+  if (v.layers.length !== 4 || v.layers.some((s) => !near(s, total))) bad.push(tag + ": the four layers carry " + v.layers.map(Math.round).join(", ") + " and the sided premium is " + Math.round(total));
+  for (const q of v.nodes) if (Math.abs(q.w - Math.max(1.5, q.v * v.k)) > 0.02 || Math.abs(q.rays - q.v * v.k) > 0.02) { bad.push(tag + ": " + q.id + " is " + q.w.toFixed(2) + " px of light with rays of " + q.rays.toFixed(2) + " for " + money(q.v)); break; }
+  for (const t of v.tags) { const n = v.nodes.find((q) => q.id === t.id); if (!n || !t.text.endsWith(money(n.v))) { bad.push(tag + ": the label " + t.text + " is not its node's premium"); break; } }
+  const out = v.tags.filter((t) => t.box[0] < v.host[0] - 5 || t.box[2] > v.host[2] + 5 || t.box[1] < v.host[1] - 5 || t.box[3] > v.host[3] + 5);
+  if (out.length) bad.push(tag + ": labels leave the picture: " + out.map((t) => t.text).join(" | "));
+  const over = [];
+  v.tags.forEach((a, i) => v.tags.forEach((b, j) => { if (j > i && a.box[0] < b.box[2] - 5 && a.box[2] - 5 > b.box[0] && a.box[1] < b.box[3] - 4 && a.box[3] - 4 > b.box[1]) over.push(a.text + " / " + b.text); }));
+  if (over.length) bad.push(tag + ": labels cover each other: " + over.slice(0, 3).join(" | "));
+  if (v.ink < 200) bad.push(tag + ": the canvas holds no light (" + v.ink + ")");
+  if (!/^Flagged option premium as light/.test(v.label || "")) bad.push(tag + ": the canvas is not described");
   return bad;
 }
 
-async function wordingProblems({ patch = null } = {}) {
-  const bad = [];
-  const { context, page, errors } = await openNet({ patch });
+async function pageProblems(opts = {}) {
+  const bad = [], tag = (opts.size || [1440, 900]).join("x"), w = await openWindow(browser, "network", HTML, { alerts: alertsOf(ROWS), ...opts });
   try {
-    if (!(await waitChips(page))) return ["no chip was drawn"];
-    const M = await modelOf(page);
-    const odd = M.names.filter((n) => n.sec && NAME_SECTORS.has(((NAMES.find((x) => x[0] === n.id.slice(2)) || [])[1]) || "") && n.sec !== (NAMES.find((x) => x[0] === n.id.slice(2)) || [])[1]);
-    if (!odd.length) bad.push("the fixture has no name whose sector wording differs between the model and the feed");
-    for (const n of M.names) {
-      const raw = (NAMES.find((x) => x[0] === n.id.slice(2)) || [])[1];
-      if (!raw || !NAME_SECTORS.has(raw)) continue;
-      await page.click(`#pnNetHost .nm-chip[data-id="${n.id}"]`);
-      const t = await page.evaluate((id) => ({ read: document.querySelector("#pnNetHost .nm-read").textContent, title: document.querySelector(`#pnNetHost .nm-chip[data-id="${id}"] title`).textContent, sec: [...document.querySelectorAll("#pnNetHost .nm-chip.l0 title")].map((x) => x.textContent) }), n.id);
-      const tk = n.id.slice(2);
-      if (!t.read.startsWith(tk + " (" + raw + ")")) bad.push(tk + ": the readout names its sector other than as the feed does, " + raw + ": " + t.read.slice(0, 70));
-      if (/ of [^(]*\(\$/.test(t.read) && !t.read.includes("% of " + raw + " (")) bad.push(tk + ": the readout's share of its sector uses other words than " + raw + ": " + t.read.slice(0, 120));
-      if (!t.title.includes(" (" + raw + "):")) bad.push(tk + ": the chip's title names its sector other than as the feed does: " + t.title);
-      if (!t.sec.some((s) => s.startsWith(raw + ":"))) bad.push(tk + ": no sector chip is titled " + raw + ", so the words differ from the chip: " + t.sec.join(" | "));
+    await ready(w.page);
+    const v = await seen(w.page), at = wrongRows(v.rows, PATHS);
+    if (v.rows.length < 4) bad.push(tag + ": only " + v.rows.length + " paths");
+    if (at >= 0) bad.push(tag + ": path " + at + " says " + JSON.stringify(v.rows[at]).slice(0, 160) + " for " + JSON.stringify(PATHS[at]).slice(0, 120));
+    if (v.rows.some((r) => r.href !== "/flows/ticker/?t=" + r.t)) bad.push(tag + ": a path does not lead to its name");
+    if (v.rows.some((r) => r.sector !== null && r.sector !== SECTOR.get(r.t))) bad.push(tag + ": a path names another sector");
+    if (v.count !== v.rows.length + " of " + PATHS.length || v.more !== "+" + (PATHS.length - v.rows.length) + " more paths") bad.push(tag + ": the count says " + v.count + " and the foot " + v.more);
+    if (v.say !== SENTENCE || v.last !== RANGE) bad.push(tag + ": the answer is " + v.say + " " + v.last);
+    if (!v.meta.includes(ROWS.length + " windows") || !v.meta.includes(new Set(PATHS.map((p) => p.t)).size + " names")) bad.push(tag + ": the meta says " + v.meta);
+    bad.push(...pictureProblems(v, tag, SIDED));
+    if (JSON.stringify(v.h1) !== '["Flow network"]') bad.push(tag + ": headings " + v.h1.join("|"));
+    if (v.page[1] > 1 || (!opts.coarse && v.page[0] > 1)) bad.push(tag + ": the page scrolls by " + v.page.join(", "));
+    const cut = await w.page.evaluate(cutText, "#pn");
+    if (cut.length) bad.push(tag + ": cut text " + cut.slice(0, 4).join(" | "));
+    if (opts.coarse) { const small = await w.page.evaluate(() => [...document.querySelectorAll("#pnHost .lx-tb .lx-tr, #pnNet [role=tab], #pnNetHost .nb-tag")].filter((e) => { e.scrollIntoView({ block: "center" }); const b = e.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2; return b.height < 43.5 && [y - 21.5, y + 21.5].some((q) => { const at2 = document.elementFromPoint(x, q); return !at2 || !(e === at2 || e.contains(at2)); }); }).map((e) => e.textContent.trim().slice(0, 24))); if (small.length) bad.push(tag + ": under 44 px: " + small.slice(0, 4).join(" | ")); }
+    if (opts.deep) {
+      const own = v.tags.find((t) => t.i === 2 && /^n:SYA/.test(t.id)), T = own.id.slice(2), mine = PATHS.filter((p) => p.t === T), windows = ROWS.filter((r) => r.t === T).length;
+      await w.page.evaluate((id) => document.querySelector('#pnNetHost .nb-tag[data-id="' + id + '"]').click(), own.id);
+      await w.page.waitForTimeout(300);
+      const s = await seen(w.page);
+      if (s.rows.length !== mine.length || wrongRows(s.rows, mine) >= 0) bad.push(tag + ": a chosen name does not list its own paths alone");
+      if (!s.clear || !s.clear.startsWith(T + ", " + money(sum(mine, (p) => p.v)))) bad.push(tag + ": the chip says " + s.clear);
+      if (!s.wins || !s.wins[1] || !s.wins[0].endsWith(String(windows))) bad.push(tag + ": its windows are " + JSON.stringify(s.wins) + " of " + windows);
+      await w.page.click("#pnClear");
+      await w.page.waitForTimeout(300);
+      const back = await seen(w.page);
+      if (back.clear !== null || back.wins || back.rows.length !== v.rows.length || back.tags.some((t) => t.on)) bad.push(tag + ": the chip does not clear the choice");
+      await w.page.click("#pnNet [role=tab]:nth-of-type(2)");
+      await w.page.waitForTimeout(400);
+      const dte = await seen(w.page), wants = pathsOf(ROWS, true), ends = new Set(ROWS.map(bucket));
+      if (wrongRows(dte.rows, wants) >= 0 || dte.rows.some((r) => !ends.has(r.end)) || dte.caps[3] !== "Expiry") bad.push(tag + ": the expiry view lists " + JSON.stringify(dte.rows[Math.max(0, wrongRows(dte.rows, wants))]).slice(0, 160));
+      bad.push(...pictureProblems(dte, tag + " by expiry", SIDED));
+      await w.page.click("#pnNet [role=tab]:nth-of-type(1)");
+      await w.page.waitForTimeout(300);
+      await w.page.click("#pnMore");
+      await w.page.waitForSelector("dialog[open] .lx-tb .lx-tr");
+      const all = await w.page.evaluate(() => [document.querySelectorAll("dialog[open] .lx-tb .lx-tr").length, document.querySelector("dialog[open]").matches(":modal")]);
+      if (all[0] !== PATHS.length || !all[1]) bad.push(tag + ": the sheet holds " + all[0] + " of " + PATHS.length + " paths");
+      await w.page.keyboard.press("Escape");
+      await w.page.waitForTimeout(200);
+      if (await w.page.evaluate(() => Boolean(document.querySelector("dialog[open]")) || document.activeElement.id !== "pnMore")) bad.push(tag + ": Escape does not close the sheet and return focus");
     }
-    if (errors.length) bad.push("page errors " + errors.join(" | "));
-  } finally {
-    await context.close();
-  }
+    if (w.errors.length) bad.push(tag + ": page errors " + w.errors.join(" | "));
+  } finally { await w.context.close(); }
   return bad;
 }
 
-const PICK_MUTANTS = [
-  ["a reader's pick leaves a peer's pending name in force", { [POPOUT]: [["function check() {\n      want = null;\n", "function check() {\n"]] }, "G"],
-  ["a received name is never cleared, so a refresh brings it back", { [POPOUT]: [["      want = null;\n", ""]] }, "C"],
-  ["the reader's own name pick is recorded and re-asserted", { [POPOUT]: [["function check() {\n      want = null;\n", "function check() {\n"], ["const value = id.slice(2);\n", "const value = id.slice(2);\n        want = { kind: \"ticker\", value };\n"]] }, "A"],
-  ["the reader's own sector pick is recorded and re-asserted", { [POPOUT]: [["function check() {\n      want = null;\n", "function check() {\n"], ["if (!value) return;\n", "if (!value) return;\n        want = { kind: \"sector\", value };\n"]] }, "A"],
-  ["a sector is looked up in the side layer when the reader picks it", { [POPOUT]: [["const n = (layerOf(0) || []).find((x) => x.id === id);", "const n = (layerOf(1) || []).find((x) => x.id === id);"]] }, "E"],
-  ["a peer's sector is looked up in the side layer", { [POPOUT]: [["want.kind === \"ticker\" ? 2 : 0", "want.kind === \"ticker\" ? 2 : 1"]] }, "D"],
-];
+async function linkProblems(files = {}) {
+  const bad = [], w = await openWindow(browser, "network", HTML, { alerts: alertsOf(ROWS), hash: "#l=w=" + TOKEN, files });
+  try {
+    await ready(w.page);
+    const peer = await peerOf(w.context), v = await seen(w.page), T = v.tags.filter((t) => t.i === 2 && /^n:SYA/.test(t.id))[1].id.slice(2), chosen = (t) => w.page.evaluate((x) => { const c = document.getElementById("pnClear"); return !c.hidden && c.textContent.startsWith(x); }, t);
+    let landed = false;
+    for (let i = 0; i < 40 && !landed; i++) { await peer.send("A", { kind: "ticker", value: T, source: "peer" }); await w.page.waitForTimeout(200); landed = await chosen(T); }
+    if (!landed) return ["a name chosen in the peer never reached the network"];
+    if (!(await seen(w.page)).rows.every((r) => r.t === T)) bad.push("the peer's name does not lead the list");
+    await w.page.waitForTimeout(700);
+    if ((await peer.got()).length) bad.push("the peer's own choice was sent back to it");
+    const sector = groupBy(PATHS, (p) => SECTOR.get(p.t))[1][0];
+    await peer.send("A", { kind: "sector", value: sector, source: "peer" });
+    await w.page.waitForTimeout(500);
+    const s = await seen(w.page);
+    if (!(await chosen(sector)) || !s.rows.every((r) => SECTOR.get(r.t) === sector)) bad.push("the peer's sector is not shown: " + s.clear);
+    const U = s.rows.find((r) => r.t !== T).t;
+    await w.page.evaluate((t) => [...document.querySelectorAll("#pnHost .lx-tr")].find((r) => { const c = r.querySelector('.lx-tc[data-k="t"]'); return c && c.textContent.includes(t); }).querySelector(".lx-go").click(), U);
+    await w.page.waitForTimeout(900);
+    const got = (await peer.got()).filter((m) => m && m.s);
+    if (got.length !== 1 || !got[0].s.A || got[0].s.A.kind !== "ticker" || got[0].s.A.value !== U) bad.push("a path pressed in a popped window reached the peer as " + JSON.stringify(got).slice(0, 160));
+    if (!w.page.url().includes("/flows/network/")) bad.push("a popped window left its own page");
+    if (w.errors.length) bad.push("page errors " + w.errors.join(" | "));
+  } finally { await w.context.close(); }
+  return bad;
+}
 
-const WORD_MUTANTS = [
-  ["the readout title names the sector in the model's words", { [NETMAP]: [["title: (n.full || n.label) + (n.sec ? \" (\" + secWord(M, n.sec, n.secFull) + \")\" : \"\"),", "title: (n.full || n.label) + (n.sec ? \" (\" + n.sec + \")\" : \"\"),"]] }],
-  ["the readout's share of the sector names it in the model's words", { [NETMAP]: [["secWord(M, sec.label) + \" (\" + money(sec.v)", "sec.label + \" (\" + money(sec.v)"]] }],
-  ["the chip's title names the sector in the model's words", { [NETMAP]: [["(d.sec ? \" (\" + secWord(M, d.sec, d.secFull) + \")\" : \"\") + \": \"", "(d.sec ? \" (\" + d.sec + \")\" : \"\") + \": \""]] }],
-];
+const STATES = [["a failed read", { status: 500 }, "unavailable", /could not be read.*HTTP 500/], ["a session not begun", { alerts: { status: "pending", rows: [] } }, "pending", /Nothing is published yet/], ["an empty read", { alerts: alertsOf([]) }, "empty", /Nothing is flagged.*quiet market/], ["a read with no stated side", { alerts: alertsOf(ROWS.slice(0, 9).map((r) => ({ ...r, askPrem: null, bidPrem: null }))) }, "quiet", /No flagged premium has a stated side/]];
+async function stateProblems(files = {}) {
+  const bad = [];
+  for (const [name, opts, state, says] of STATES) {
+    const w = await openWindow(browser, "network", HTML, { ...opts, files });
+    try {
+      const got = await w.page.waitForFunction((s) => document.getElementById("pn").dataset.state === s, state, { timeout: 9000 }).then(() => true).catch(() => false);
+      await w.page.setViewportSize({ width: 1180, height: 760 });
+      await w.page.waitForTimeout(350);
+      const v = await seen(w.page), why = await w.page.evaluate(() => (document.querySelector("#pnNetHost :is(.nb-none, .pw-none)") || { textContent: "" }).textContent);
+      if (!got || !says.test(v.status) || !why || v.rows.length || v.more) bad.push(name + " is said as: " + v.status + " / " + why);
+      if (w.errors.length) bad.push(name + ": page errors " + w.errors.join(" | "));
+    } finally { await w.context.close(); }
+  }
+  const w = await openWindow(browser, "network", HTML, { size: [2560, 1440], alerts: alertsOf(ROWS), universe: { status: "pending" }, files });
+  try {
+    await ready(w.page);
+    const v = await seen(w.page), first = v.tags.filter((t) => t.i === 0);
+    if (first.length !== 1 || !first[0].text.startsWith("Sector unread") || !v.rows.length || v.rows.some((r) => r.sector !== "Sector unread")) bad.push("sectors that were not read are named: " + first.map((t) => t.text).join(" | "));
+  } finally { await w.context.close(); }
+  return bad;
+}
 
-const MUTANTS = [
-  ["the chip labels and headings are not forced to the text colour", () => forcedProblems({ patch: anchored({ "/assets/css/flows-net-map.css": [[".nm-lb, .nm-fg, .nm-cap { fill: CanvasText; }", ""]] }) })],
-  ["a received selection is sent back to the peer", () => linkProblems({ patch: anchored({ [POPOUT]: [["want = { kind: s.kind, value: s.value };", "want = { kind: s.kind, value: s.value }; L.emit(OWNER, { kind: s.kind, value: s.value, source: \"network\" });"]] }) })],
-  ["a failed alerts read is swallowed", () => stateProblems({ only: "a failed read", patch: anchored({ [POPOUT]: [[".catch((error) => ALERTS.emit(null, {", ".catch((error) => error || ALERTS.emit(null, {"]] }) })],
-  ["the module overruns the screen", () => paintProblems({ viewport: { width: 1440, height: 820 }, patch: anchored({ [POPOUT_CSS]: [["height: 100dvh;", "height: 140dvh;"]] }) })],
-];
+async function railProblems(files = {}) {
+  const bad = [], late = { ...ROWS[0], t: "SYA101", k: 555, cp: "C", oc: "SYA101|live", spanStart: new Date(NOW - 20000).toISOString(), prem: 90e6, askPrem: 88e6, bidPrem: 1e6 };
+  const w = await openWindow(browser, "network", HTML, { alerts: alertsOf(ROWS), files, rail: (ws) => {
+    const send = (o) => ws.send(JSON.stringify(o));
+    send({ v: 1, k: "ctl", t: "hello", ep: 1, sq: 0, at: NOW, topics: ["fl"], meta: {}, rows: [] });
+    setTimeout(() => send({ v: 1, k: "fl", ep: 1, sq: 1, at: NOW, snap: true, fresh: { state: "live", readAt: new Date(NOW).toISOString() }, meta: {}, rows: [{ ...ROWS[2], id: "a", ts: NOW - 9e4 }] }), 300);
+    setTimeout(() => send({ v: 1, k: "fl", ep: 1, sq: 2, at: NOW + 1, fresh: { state: "live", readAt: new Date(NOW).toISOString() }, meta: {}, rows: [{ ...late, id: "b", ts: NOW - 2e4 }] }), 1500);
+  } });
+  try {
+    await ready(w.page);
+    const came = await w.page.waitForFunction((n) => document.getElementById("pnMeta").textContent.includes(n + " windows"), ROWS.length + 1, { timeout: 12000 }).then(() => true).catch(() => false);
+    await w.page.waitForTimeout(300);
+    const v = await seen(w.page), want = pathsOf(ROWS.concat(late));
+    if (!came) bad.push("a window from the rail is not merged once: " + v.meta);
+    if (wrongRows(v.rows, want) >= 0 || v.rows[0].t !== "SYA101") bad.push("the arrival does not reach its path: " + JSON.stringify(v.rows[0]).slice(0, 140));
+    bad.push(...pictureProblems(v, "with an arrival", sum(want, (p) => p.v)));
+    if (w.asked.filter((u) => u === "/api/flows/flowalerts").length !== 1) bad.push("an arrival made the page read the whole list again");
+    if (w.errors.length) bad.push("page errors " + w.errors.join(" | "));
+  } finally { await w.context.close(); }
+  return bad;
+}
 
 try {
-  for (const [w, h, coarse] of SIZES) {
-    eq(await paintProblems({ viewport: { width: w, height: h }, coarse }), [], `${w}x${h}: THE NETWORK PAINTS FROM THE FIXTURE ALERTS ON ONE SCREEN, NO PAGE SCROLL AND NOTHING CLIPPED`);
-  }
-  eq(await forcedProblems(), [], "UNDER FORCED COLOURS, LIGHT AND DARK, THE POP-OUT'S CHIP LABELS AND COLUMN HEADINGS ARE CanvasText");
-  eq(await linkProblems(), [], "A SELECTION FROM A BROADCASTCHANNEL PEER APPEARS ONCE WITH NO ECHO, AND A CHIP CHOSEN HERE REACHES THE PEER ONCE");
-  eq(await pickProblems(), [], "A READER'S PICK OF A SECTOR, SIDE, LEAN, EXPIRY OR OTHER CHIP STAYS THROUGH A REFRESH AND A RESIZE; A PEER'S PICK LANDS ONCE AND THE READER'S OWN PICK IS NEVER UNDONE; A SECTOR CLICK REACHES THE PEER ONCE BY ITS FEED NAME");
-  eq(await wordingProblems(), [], "THE READOUT AND THE CHIP TITLE NAME A NAME'S SECTOR WITH THE SAME WORDS AS THE SECTOR CHIP AND THE FEED");
-  eq(await stateProblems(), [], "A FAILED, AN UNPUBLISHED AND AN EMPTY FEED EACH SAY WHAT THEY ARE WITH THEIR REASON");
-  eq(await popProblems(), [], "THE MARKET NETWORK'S POP OUT BUTTON OPENS /flows/network/ ON THE CURRENT SELECTION, FROM THE KEYBOARD, 44 PX ON A COARSE POINTER");
-  for (const [name, patch, scene] of PICK_MUTANTS) ok((await pickProblems({ patch: anchored(patch), only: scene })).length > 0, `PLANTED WRONG BUILD FAILS ITS SCENARIO ${scene}: ${name}`);
-  for (const [name, patch] of WORD_MUTANTS) ok((await wordingProblems({ patch: anchored(patch) })).length > 0, `PLANTED WRONG BUILD FAILS THE SECTOR WORDING: ${name}`);
-  for (const [name, run] of MUTANTS) ok((await run()).length > 0, `PLANTED WRONG BUILD FAILS: ${name}`);
-} finally {
-  await browser.close();
-}
-
-console.log(`flows-popout-render: ${checks} checks, the Network pop-out painted at 1440x820, 1024x768 and 390x844, linked to a peer window without echo, a reader's picks kept through refreshes, one wording for each sector, its three feed states, the Market button, and ${MUTANTS.length + PICK_MUTANTS.length + WORD_MUTANTS.length} planted wrong builds`);
-
+  for (const opts of [{ size: [1440, 900], deep: true }, { size: [2560, 1440] }, { size: [1024, 768] }, { size: [420, 900] }, { size: [390, 844], coarse: true }]) eq(await pageProblems(opts), [], "the picture, the paths and the fit hold at " + opts.size.join("x"));
+  eq(await linkProblems(), [], "a choice travels between the windows once each way and never comes back");
+  eq(await stateProblems(), [], "a failed, a pending, an empty and an unsided read, and unread sectors, are each said with their reason");
+  eq(await railProblems(), [], "a window that arrives is merged once and lights its own path, with no second read");
+  const PLANTS = [
+    ["the foot counts what is shown", pageProblems, [[FILE, 'at.more.textContent = "+" + F.int(n)', 'at.more.textContent = "+" + F.int(shown)']]],
+    ["bearish premium printed with a rise", pageProblems, [[FILE, 'r.tone < 0 ? "\\u25bc " : "")', 'r.tone < 0 ? "\\u25b2 " : "")']]],
+    ["a chosen name leaves every path", (f) => pageProblems({ deep: true, files: f }), [[FILE, "own = through(S.ways, S.node, m.layers)", "own = through(S.ways, null, m.layers)"]]],
+    ["the expiry switch does not reach the list", (f) => pageProblems({ deep: true, files: f }), [[FILE, "if (turned) paint(); else rows();", "rows();"]]],
+    ["light that is not the premium", pageProblems, [[BEAM, "v: p.v, w: p.v * k, at:", "v: p.v, w: Math.sqrt(p.v * M.total) * k * 0.4, at:"]]],
+    ["labels that cover each other", pageProblems, [[BEAM, 'top: q.c0 - 3 + "px" };', 'top: q.c0 * 0.08 + 40 + "px" };']]],
+    ["the peer's choice is echoed", linkProblems, [[FILE, 'choose("n:" + sel.value, false); return; }', 'choose("n:" + sel.value, true); return; }']]],
+    ["a popped path leaves the page", linkProblems, [[FILE, "pick(r) { if (!popped) return false;", "pick(r) { if (popped) return false;"]]],
+    ["the peer's sector is ignored", linkProblems, [[FILE, "if (n) choose(n.id, false);", ""]]],
+    ["a failed read is called quiet", stateProblems, [[FILE, 'quiet("unavailable", "The network could not be read."', 'quiet("empty", "Nothing is flagged in this read."']]],
+    ["unread sectors are called no sector", stateProblems, [[FILE, "else S.unread = true;", "else S.sectors = new Map();"]]],
+    ["the rail is not merged", railProblems, [[FILE, "S.live.delete(k); S.live.set(k, r); }", "S.live.delete(k); }"]]],
+  ];
+  for (const [name, run, edits] of PLANTS) { const files = plant(edits), got = run === pageProblems ? await pageProblems({ files }) : await run(files).catch((e) => [String(e.message).slice(0, 80)]); ok(got.length > 0, "a planted wrong build is caught: " + name); PLANTED++; }
+} finally { await browser.close(); }
+console.log(`flows-popout-render: ${checks} checks, ${PLANTED} planted wrong builds caught`);
