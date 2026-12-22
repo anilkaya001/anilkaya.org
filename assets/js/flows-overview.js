@@ -2181,7 +2181,7 @@
 
   const netHost = $("hmNetHost");
   let netNow = null, netIn, netMode = null, netTimer = 0, netTok = 0;
-  const NET_3D = { w: 640, h: 340 }, NETMAP_MIN = { w: 260, h: 180 }, NET_CHROME = 44, BEAM_MIN = { w: 260, h: 112 };
+  const NET_3D = { w: 640, h: 340 }, NETMAP_MIN = { w: 260, h: 180 }, NET_CHROME = 44, BEAM_H = 112;
   const netSend = () => {
     if (!netNow || netIn === undefined) return;
     const rows = netIn && Array.isArray(netIn.rows) ? netIn.rows : null;
@@ -2199,7 +2199,7 @@
     const sheeted = Boolean(netHost.closest("[data-sheet]")), flat = fitOf() === "flat";
     if (!sheeted && fitNow === "s" && netCard.dataset.page !== page) return null;
     if (!sheeted && fitGlance(netCard)) return "glance";
-    if (LX) return netHost.clientWidth >= BEAM_MIN.w && netHost.clientHeight >= BEAM_MIN.h ? "beam" : "glance";
+    if (LX) return netHost.clientWidth >= NETMAP_MIN.w && netHost.clientHeight >= BEAM_H ? "beam" : "glance";
     const w = sheeted || flat ? netHost.clientWidth : netCard.clientWidth;
     const hh = sheeted || flat ? netHost.clientHeight : netCard.clientHeight - NET_CHROME;
     if (w >= NET_3D.w && (flat || hh >= NET_3D.h)) return "3d";

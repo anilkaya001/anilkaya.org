@@ -357,7 +357,7 @@ try {
       ["a ticker column that does not measure its names", AUDITED[0], { [PAINT]: [["const widen = (cols, px) => cols.map((c) => { const need = c.own ? ", "const widen = (cols, px) => cols.map((c) => { const need = false ? "]] }, /CUT/],
       ["a title under its own table", AUDITED[0], { [SHEET]: [[".hx.is-t > .ui-mod-h { position: relative; z-index: 3;", ".hx.is-t > .ui-mod-h { position: relative; z-index: 0;"]] }, /NOT UNDER THE POINTER/],
       ["rows of a desk under a finger", AUDITED.find((r) => r[0] === "390 names"), { [SHEET]: [[`  ${B} .hm-stage[data-bento], ${B} .hm-sheet[open] { --hx-row: 44px; }\n`, ""], ["--hm-fit: s; --hx-row: 44px;", "--hm-fit: s; --hx-row: 26px;"]] }, /UNDER A FINGER|TEXT OVER|UNDER 24px/],
-      ["a portrait tablet with no room for the network", AUDITED.find((r) => r[0] === "768x1024"), { "/assets/js/flows-overview.js": [["BEAM_MIN = { w: 260, h: 112 }", "BEAM_MIN = { w: 260, h: 190 }"]] }, /THE NETWORK IS EMPTY/],
+      ["a portrait tablet with no room for the network", AUDITED.find((r) => r[0] === "768x1024"), { "/assets/js/flows-overview.js": [["BEAM_H = 112", "BEAM_H = 190"]] }, /THE NETWORK IS EMPTY/],
       ["codes in the place of names on a portrait tablet", AUDITED.find((r) => r[0] === "768x1024"), { [PAINT]: [["(W - 28) / rows.length < 26 ? 12.4 : Infinity) ? ladder", "Infinity) ? ladder"]] }, /SECTOR CODES TOUCH/],
       ["a type size of its own", AUDITED[0], { [SHEET]: [["font: 500 15px / 16px var(--font-text); letter-spacing: -0.01em;", "font: 500 16.6px / 16px var(--font-text); letter-spacing: -0.01em;"]] }, /OFF THE TYPE SCALE/],
     ]) {
