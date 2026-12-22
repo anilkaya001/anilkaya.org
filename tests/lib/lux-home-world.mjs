@@ -22,6 +22,7 @@ export function luxHomeWorld({ off = [] } = {}) {
   ev.history = { ...ev.history };
   ev.rows.slice(0, 12).forEach((r, i) => {
     const day = ev.earningsCalendar.sessions.find((s) => s.date === r.d), late = i % 2 === 1, part = day && day[late ? "afterhours" : "premarket"];
+    if (i === 2) ev.history[r.t] = { ...ev.history[r.t], status: "ok", mv: 0.0612 };
     if (i % 3 === 2 || !part) return;
     part.rows = (part.rows || []).filter((q) => q.t !== r.t).concat({ t: r.t, d: r.d, when: late ? "postmarket" : "premarket", em: 0.031 + i * 0.0043 });
     if (i % 4 !== 1) ev.history[r.t] = { ...ev.history[r.t], status: "ok", mv: 0.022 + i * 0.003 };

@@ -802,17 +802,27 @@
     const rows = nextReports(ev, today, 24);
     if (!rows.length) { delete tables.hmEvents; none(host, missing(p) || "empty", "The report calendar"); meta("hmEvents"); return; }
     define("hmEvents", () => ({ title: "Reporting", lead: "The next reports, with the move the options price for the report itself.", facts: [["In the window", isNum(ev.inWindow) === null ? null : String(ev.inWindow)], ["Window", isNum(ev.windowSessions) === null ? null : ev.windowSessions + " sessions"], ["Bracket", "priced move"], ["Bar", "median past move"]], notes: ["A dash until a report is within five sessions, or where the calendar states no move."] }));
-    const top = Math.max(0.01, ...rows.slice(0, 14).map((r) => r.em || 0)), when = (d) => (d === today ? "Today" : F.day(d)), slim = EV.slim = host.clientWidth < 158;
+    const top = Math.max(0.01, ...rows.slice(0, 14).map((r) => Math.max(r.em || 0, r.mv || 0))), only = rows.slice(0, 14).some((r) => r.em === null && r.mv !== null), when = (d) => (d === today ? "Today" : F.day(d)), slim = EV.slim = host.clientWidth < 158;
     const held = rows.flatMap((r, i) => {
       const first = !i || rows[i - 1].d !== r.d, row = { ...r, first, near: r.d === today };
       return slim && first ? [{ band: when(r.d), t: "band:", d: r.d }, row] : [row];
     });
-    const past = cell.report((r) => ({ im: r.em, past: r.mv }), () => top, { t: "", min: 24, w: "minmax(24px, 2fr)", p: 1 }), said = cell.text((r) => (r.em === null ? null : "\u00b1" + F.pct(r.em, 1)), { k: "v", t: slim ? "" : "Implied", said: "The move options price for the report, either way", min: 42, w: "42px", why: (r) => (r.em !== null ? null : r.soon ? "The calendar states no move for it." : "Priced from five sessions before the report.") }), bracket = past.f;
-    past.f = (n, r, c) => { if (r.em !== null) return bracket(n, r, c); n.replaceChildren(); n.lxK = null; attr(n, "title", null); };
+    const past = cell.report((r) => ({ im: r.em, past: r.mv }), () => top, { t: "", min: 24, w: "minmax(24px, 2fr)", p: 1 }), bracket = past.f;
+    const said = (dp, min) => { const c = cell.text((r) => (r.em !== null ? "\u00b1" + F.pct(r.em, 1) : r.mv !== null ? "past " + F.pct(r.mv, dp) : null), { k: "v", t: slim ? "" : "Implied", said: "The move options price for the report, either way", min, w: min + "px", why: (r) => (r.em !== null ? null : (r.soon ? "The calendar states no move for it" : "Priced from five sessions before the report") + (r.mv === null ? "." : "; the median past move was " + F.pct(r.mv, 1) + ".")) }), put1 = c.f; c.f = (n, r, x) => { put1(n, r, x); attr(n, "data-old", r.em === null ? "1" : null); }; return c; };
+    past.f = (n, r, c) => {
+      if (r.em !== null) return bracket(n, r, c);
+      attr(n, "title", null);
+      if (r.mv === null) { n.lxK = null; n.replaceChildren(); return; }
+      T.box(n, c.w, c.h, [c.w, c.h, r.mv, top].join("|"), (svg) => {
+        const y = Math.round(c.h / 2) + 0.5, half = Math.max(1, r.mv / top * (c.w / 2 - 1));
+        s("path", { class: "lx-rule-l", d: `M0 ${y}H${c.w}` }, svg);
+        s("rect", { x: f1(c.w / 2 - half), y: y - 2, width: f1(2 * half), height: 4, fill: hue("white"), "fill-opacity": 0.4 }, svg);
+      });
+    };
     const date = { k: "d", t: "", l: true, min: 38, w: "38px", f: (n, r) => { put(n, r.first ? when(r.d) : "\u2060"); attr(n, "data-near", r.near ? "1" : null); } };
     fill("hmEvents", { label: "Next reports with the move priced for each", key: (r) => r.t + r.d, href: (r) => (r.band ? null : nameHref(r.t)), said: (r) => r.t + " reports " + F.day(r.d) + (r.at === "premarket" ? " before the open" : r.at === "postmarket" ? " after the close" : "") + (r.em === null ? ", no move priced for it yet" : ", options price " + F.pct(r.em, 1) + " either way") + (r.mv === null ? "" : ", past median " + F.pct(r.mv, 1)),
       fit: () => { if ((host.clientWidth < 158) !== EV.slim) requestAnimationFrame(() => reporting(EV.today)); },
-      cols: (W, coarse) => (W < 130 ? [named({ mark: W >= (LONG.hmEvents || 40) + (coarse ? 84 : 78), size: coarse ? 22 : 16, firm: false, min: 36 }), said] : coarse && W < 260 ? [date, named({ mark: W >= 170, size: 22, firm: false, min: 40 }), said] : [date, coarse ? named({ size: 26, min: 108 }) : named(W >= 420 ? { size: 18, min: 120 } : W >= 260 ? { size: 18, firm: false, min: 72 } : { mark: false, firm: false, min: 36 }), past, said]) }, held);
+      cols: (W, coarse) => (W < 130 ? [named({ mark: W >= (LONG.hmEvents || 40) + (coarse ? 84 : 78) + (only ? 10 : 0), size: coarse ? 22 : 16, firm: false, min: 36 }), said(0, only ? 50 : 42)] : coarse && W < 260 ? [date, named({ mark: W >= 170, size: 22, firm: false, min: 40 }), said(1, only ? 62 : 42)] : [date, coarse ? named({ size: 26, min: 108 }) : named(W >= 420 ? { size: 18, min: 120 } : W >= 260 ? { size: 18, firm: false, min: 72 } : { mark: false, firm: false, min: 36 }), past, said(1, only ? 62 : 42)]) }, held);
     meta("hmEvents", day(ev.sessionDate));
   }
 
@@ -856,8 +866,8 @@
   function newsRow({ r, tier }) {
     const kind = KIND[tier], wire2 = KIND_SAID[kind];
     const names = K.FOCUS.names || new Set(), t = list(r.tickers).find((x) => names.has(x)) || list(r.tickers)[0] || null, at = known(r.createdAtMs) ? r.createdAtMs : null;
-    const [line, from] = credit(tidy(r.headline));
-    const inside = [h("span", { class: "hx-n-a" }, at === null ? DASH : h("time", { datetime: new Date(at).toISOString(), title: F.time(at) }, ago(at))), h("span", { class: "hx-n-h", title: r.headline }, line, from ? h("span", { class: "hx-n-f" }, from) : null), wire2 ? h("small", { class: "hx-n-s" }, wire2) : null, t ? h("span", { class: "hx-n-m", title: t }, mark(t, 20) || h("b", null, t)) : null];
+    const said = tidy(r.headline), [line, from] = credit(said);
+    const inside = [h("span", { class: "hx-n-a" }, at === null ? DASH : h("time", { datetime: new Date(at).toISOString(), title: F.time(at) }, ago(at))), h("span", { class: "hx-n-h", title: said }, line, from ? h("span", { class: "hx-n-f" }, from) : null), wire2 ? h("small", { class: "hx-n-s" }, wire2) : null, t ? h("span", { class: "hx-n-m", title: t }, mark(t, 20) || h("b", null, t)) : null];
     return h("li", { "data-kind": kind }, t ? h("a", { class: "hx-n", href: nameHref(t) }, inside) : h("div", { class: "hx-n" }, inside));
   }
   function news() {
@@ -887,7 +897,8 @@
     meta("hmNews", (sheet || ul.children.length === NW.all.length ? "" : ul.children.length + " of ") + NW.all.length);
   }
 
-  const ISO = /\b20\d\d-\d\d-\d\d\b/g;
+  const ISO = /\b20\d\d-\d\d-\d\d\b/g, LEAD_MOST = 64;
+  const bound = (text) => text.replace(ISO, dated).replace(/\u2212(?=[$\u20ac\u00a3])/g, "\u2212\u2060").replace(/\b(S&P|Nasdaq) (?=\d)/g, "$1\u00a0").replace(/(\d\d:\d\d) (?=TRT\b)/g, "$1\u00a0");
   const sentences = (text) => String(text).match(/[^.!?]+(?:[.!?](?!\s|$)[^.!?]*)*[.!?]*\s*/g) || [text];
   let saying = false;
   function verdict() {
@@ -895,23 +906,30 @@
     if (!box || saying) return;
     saying = true;
     const walk = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
-    for (let n = walk.nextNode(); n; n = walk.nextNode()) { const t = n.data.replace(ISO, dated); if (t !== n.data) n.data = t; }
-    const rest = box.querySelector(".hm-verdict-rest"), wrap = box.querySelector(".hm-verdict-text");
-    if (rest && wrap) {
-      if (![...rest.children].some((c) => c.classList.contains("hx-s"))) rest.replaceChildren(...sentences(rest.textContent).map((t) => h("span", { class: "hx-s" }, t)));
-      const parts = [...rest.children], open = Boolean(box.closest("dialog"));
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) { const t = bound(n.data); if (t !== n.data) n.data = t; }
+    const line = box.querySelector(".hm-verdict-line"), rest = box.querySelector(".hm-verdict-rest"), wrap = box.querySelector(".hm-verdict-text");
+    if (line && wrap) {
+      if (rest && ![...rest.children].some((c) => c.classList.contains("hx-s"))) rest.replaceChildren(...sentences(rest.textContent).filter((t) => t.trim()).map((t) => h("span", { class: "hx-s" }, t)));
+      const parts = rest ? [...rest.children] : [], lead = parts.length > 0 && line.textContent.trim().length <= LEAD_MOST;
+      const mark = (at) => { for (const p of [line, ...parts]) p.toggleAttribute("data-etc", p === at); };
       for (const p of parts) p.hidden = false;
+      mark(null);
+      box.toggleAttribute("data-lead", lead);
       box.removeAttribute("data-cut");
-      if (!open) {
-        const pane = box.querySelector(".hm-verdict-h"), line = parseFloat(getComputedStyle(wrap).lineHeight), top = wrap.getBoundingClientRect().top;
-        const lines = Math.max(1, Math.floor((pane.getBoundingClientRect().bottom - parseFloat(getComputedStyle(pane).paddingBottom) - top + 0.5) / line));
-        const room = () => { const last = parts.filter((p) => !p.hidden).pop() || box.querySelector(".hm-verdict-line"); return last.getBoundingClientRect().bottom <= top + lines * line + 1; };
-        for (let i = parts.length - 1; i >= 0 && !room(); i--) parts[i].hidden = true;
-        if (!room()) {
-          wrap.style.setProperty("--hx-lines", String(lines));
-          box.setAttribute("data-cut", "");
+      if (!box.closest("dialog")) {
+        const fits = () => wrap.scrollHeight <= wrap.clientHeight + 1;
+        let n = parts.length;
+        while (n > 1 && !fits()) { parts[--n].hidden = true; mark(parts[n - 1]); }
+        if (!fits()) {
+          const tall = parseFloat(getComputedStyle(wrap).lineHeight), whole = Math.max(1, Math.floor((wrap.clientHeight + 1) / tall));
+          const left = lead ? Math.floor((wrap.getBoundingClientRect().top + wrap.clientHeight - rest.getBoundingClientRect().top + 1) / tall) : whole;
+          mark(null);
+          if (left < 1) { parts[0].hidden = true; mark(line); }
+          box.style.setProperty("--hx-lines", String(left < 1 ? whole : left));
+          box.setAttribute("data-cut", left < 1 ? "line" : lead ? "rest" : "all");
         }
       }
+      box.toggleAttribute("data-more", box.hasAttribute("data-cut") || parts.some((p) => p.hidden));
     }
     queueMicrotask(() => { saying = false; });
   }
@@ -926,6 +944,7 @@
       verdict();
       new MutationObserver(verdict).observe(box, { childList: true, characterData: true, subtree: true });
       new ResizeObserver(() => { saying = false; verdict(); }).observe(box);
+      box.addEventListener("click", (e) => { if (box.hasAttribute("data-more") && e.target.closest(".hm-verdict-text") && getSelection().isCollapsed && $("hmNeuronMore")) $("hmNeuronMore").click(); });
     }
     const host = $("hmStrip");
     if (host) {

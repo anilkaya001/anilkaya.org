@@ -22,7 +22,7 @@ function wanted({ night, live }) {
   const now0 = track.sessions.length - 1, scored = track.names.filter((n) => known(n.last) && n.lastAt === now0), ev = night.events, inside = night["board?side=watch"].rows.slice().sort((a, b) => a.r - b.r).map((r) => ({ t: r.t, s: r.s, word: "inside" })), held = new Set(inside.map((r) => r.t));
   const priced = new Map(), cal = ev.earningsCalendar;
   for (const [day, part] of [[ev.sessionDate, cal.tonight], ...cal.sessions.flatMap((s) => [[s.date, s.premarket], [s.date, s.afterhours]])]) for (const r of (part && part.rows) || []) if (known(r.em) && r.em > 0) priced.set(r.t + "@" + (r.d || day), r.em);
-  const reports = ev.rows.filter((r) => r.d >= MON).map((r) => ({ t: r.t, d: r.d, em: priced.get(r.t + "@" + r.d) ?? null, im: r.im })), days = [...new Set(reports.map((r) => r.d))].sort();
+  const reports = ev.rows.filter((r) => r.d >= MON).map((r) => ({ t: r.t, d: r.d, em: priced.get(r.t + "@" + r.d) ?? null, im: r.im, mv: ev.history[r.t] && known(ev.history[r.t].mv) ? ev.history[r.t].mv : null })), days = [...new Set(reports.map((r) => r.d))].sort();
   return {
     boards: { hmBull: side("long"), hmBear: side("short") }, cleared: { hmBull: night["board?side=long"].cleared ?? night["board?side=long"].rows.length, hmBear: night["board?side=short"].cleared ?? night["board?side=short"].rows.length },
     leaders: lead.map((t) => ({ t, px: field(t, "px"), chg: field(t, "chg"), net: field(t, "net"), iv: field(t, "iv30") })),
@@ -85,7 +85,7 @@ const judge = (page, want) => page.evaluate((w) => {
   t(plot.querySelectorAll(".hx-calm").length === 1 && plot.querySelector(".hx-calm").getAttribute("d").split("M").length - 1 === w.points.length - w.flips.length, "every other name is a quiet point");
   t($("hmChgM").getAttribute("aria-label").includes(", " + w.crossings.flipped + ", Fri"), "What changed counts " + $("hmChgM").getAttribute("aria-label"));
 
-  table("hmEvents").forEach((r, i) => { const q = w.reports[i], c = r.cells; t(c.t.text === q.t && c.v.text === (q.em === null ? DASH : "\u00b1" + F.pct(q.em, 1)) && (i && w.reports[i - 1].d === q.d ? c.d.text === "\u2060" : c.d.text === F.day(q.d)), `report ${i + 1} reads ${c.d.text} ${c.t.text} ${c.v.text} for ${q.d} ${q.t} ${q.em}`); });
+  table("hmEvents").forEach((r, i) => { const q = w.reports[i], c = r.cells; t(c.t.text === q.t && c.v.text === (q.em !== null ? "\u00b1" + F.pct(q.em, 1) : q.mv !== null ? "past " + F.pct(q.mv, 1) : DASH) && c.v.old === (q.em === null) && (i && w.reports[i - 1].d === q.d ? c.d.text === "\u2060" : c.d.text === F.day(q.d)), `report ${i + 1} reads ${c.d.text} ${c.t.text} ${c.v.text} for ${q.d} ${q.t} ${q.em} ${q.mv}`); });
   const heaps = [...document.querySelectorAll("#hmWatchB .hx-near-p svg path")].filter((p) => p.getAttribute("stroke-opacity") === "0.72").map((p) => ({ n: p.getAttribute("d").split("M").length - 1, x: [...p.getAttribute("d").matchAll(/M([\d.]+) /g)].map((m) => Number(m[1])) })), half = document.querySelector("#hmWatchB .hx-near-p").clientWidth / 2;
   t(heaps.reduce((s, h) => s + h.n, 0) === w.scores.length, "the line of scores does not hold every score once");
   t(heaps.reduce((s, h) => s + h.x.filter((x) => x < half - 1).length, 0) === w.scores.filter((v) => v < 0).length, "a score stands on the wrong side of zero");
@@ -132,6 +132,8 @@ try {
   const WANT = wanted(WORLD);
   if (on("figures")) {
     ok(WANT.boards.hmBull.some((r) => r.live) && WANT.boards.hmBull.some((r) => !r.live), "the world mixes names read live with names read on Friday");
+    const near = WANT.reports.slice(0, 5);
+    ok(near.some((r) => r.em !== null) && near.some((r) => r.em === null && r.mv !== null), "and reports with a price beside reports with only a past");
     const { page, context, errors } = await openLuxHome(browser, WORLD, DESK);
     await drawn(page);
     await settled(page);
@@ -217,7 +219,7 @@ try {
     if (coarse) bad.push(...await w.page.evaluate(() => {
       const st = document.getElementById("hm"), small = [];
       for (const e of st.querySelectorAll("a, button")) {
-        if (!e.checkVisibility({ visibilityProperty: true }) || e.closest("[inert]") || getComputedStyle(e).pointerEvents === "none" || e.matches(".nb-tag, .lx-ib, .ui-seg *, .hx-m, .hx-mt, .hx-lb, .hm-kpi")) continue;
+        if (!e.checkVisibility({ visibilityProperty: true }) || e.closest("[inert]") || getComputedStyle(e).pointerEvents === "none" || e.matches(".nb-tag, .ui-seg *, .hx-m, .hx-mt, .hm-kpi")) continue;
         if (st.scrollHeight > st.clientHeight + 1) e.scrollIntoView({ block: "center", inline: "nearest" });
         const b = e.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2, holds = (dy) => { const hit = document.elementFromPoint(x, y + dy); return Boolean(hit) && (hit === e || e.contains(hit)); }, reach = (way) => { let n = 0; while (n < 30 && holds(way * (n + 1))) n++; return n; };
         if (b.width < 2 || y < 0 || y > innerHeight) continue;
@@ -232,6 +234,69 @@ try {
   };
   if (on("fit")) for (const row of AUDITED) eq(await auditOf(row), [], `${row[0]}: NOTHING CUT, NOTHING OVER ANYTHING, EVERY SIZE ON THE SCALE, EVERY TARGET IN REACH, NO EMPTY PANE`);
 
+  const BRIEFS = {
+    example: "Technology's option flow went the other way. The Nasdaq 100 rose 1.6% on Friday, with 76% of stocks up and median implied volatility down 1.9 points. Technology carried 38% of the sectors' net premium, bearish, while its stocks rose 2.7%. Next is PCE inflation, Wednesday at 16:30 TRT.",
+    longest: "Communication Services' option flow went the other way. The Nasdaq 100 fell 2.9% on Wednesday, its largest fall since Aug 14, though 58% of stocks rose and median implied volatility fell 1.9 points. Communication Services carried 38% of the sectors' net premium, bearish, while its stocks rose 2.7%. Net option premium closed at \u2212$1.43B, against the index; the two agree on 77% of days. SYA101 leads 114 reports before the next open, with \u00b118.4% priced.",
+    bare: "The S&P 500 fell 0.8% on Tuesday, with 61% of stocks down. Net option premium closed at \u2212$252.6M.",
+    short: "A quiet close. The S&P 500 closed Monday little changed.",
+    solo: "The boards of the session hold 151 scored names, 82 of them leaning bullish and 68 leaning bearish, while the live record held 180 of 506 flagged windows across 61 reads.",
+  };
+  const BRIEF_SIZES = [["1440x900", 1440, 900], ["2560x1440", 2560, 1440], ["1920x1080", 1920, 1080], ["1024x768", 1024, 768], ["1366x641", 1366, 641], ["390", 390, 844, true, "#page=now"], ["360", 360, 740, true, "#page=now"], ["320", 320, 568, true, "#page=now"]];
+  const briefFaults = (page, text) => page.evaluate(async (said) => {
+    const bad = [], box = document.getElementById("hmVerdict"), t = document.getElementById("hmVerdictT"), wrap = box.querySelector(".hm-verdict-text"), cut = /^(.+?[.!?])(\s+[A-Z(\u2212+\-\d])/.exec(said), head = cut ? cut[1] : said, more = cut ? said.slice(head.length).trim() : "";
+    const frames = async () => { for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame); };
+    let rest = box.querySelector(".hm-verdict-rest");
+    if (!rest) wrap.append(" ", rest = FlowsUI.h("span", { class: "hm-verdict-rest" }));
+    t.textContent = head;
+    if (more) rest.textContent = more; else rest.remove();
+    await frames();
+    const plain = (x) => x.replace(/\u2060/g, "").replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim(), rects = (e) => { const q = document.createRange(), out = [], walk = document.createTreeWalker(e, NodeFilter.SHOW_TEXT); for (let n = walk.nextNode(); n; n = walk.nextNode()) if (n.data.trim() && n.parentElement.checkVisibility()) { q.selectNodeContents(n); out.push(...q.getClientRects()); } return out; };
+    if (plain(wrap.textContent) !== said) bad.push("THE STORED WORDS CHANGED: " + plain(wrap.textContent).slice(0, 80));
+    const clip = wrap.getBoundingClientRect().bottom, foot = box.getBoundingClientRect().bottom, all = rects(wrap), seen = all.filter((r) => r.top < clip - 2 && r.height > 1), low = Math.max(...seen.map((r) => r.bottom));
+    const clamped = [wrap, t, rest].filter((e) => e.isConnected && getComputedStyle(e).webkitLineClamp !== "none" && e.scrollHeight > e.clientHeight + 1), after = [t, ...rest.children].filter((e) => e.isConnected && e.checkVisibility() && getComputedStyle(e, "::after").content.includes("\u2026")), whole = !clamped.length && all.length === seen.length && [...rest.children].every((e) => !e.hidden);
+    if (!whole && !clamped.length && !after.length) bad.push("CUT WITHOUT A MARK");
+    if (whole && after.length) bad.push("A MARK WITH NOTHING BEHIND IT");
+    if (!clamped.length && low > clip + 1) bad.push("A LINE IS SLICED");
+    if (clip > foot - 4) bad.push("THE WORDS TOUCH THE EDGE");
+    if (whole === box.hasAttribute("data-more")) bad.push("THE TILE DOES NOT KNOW WHAT IT HOLDS BACK");
+    if (more && head.length <= 64) {
+      const own = rects(t), next = rects(rest);
+      if (Number(getComputedStyle(t).fontWeight) < 450 || (next.length && Math.min(...next.map((r) => r.top)) < Math.max(...own.map((r) => r.bottom)) - 4)) bad.push("THE HEADLINE DOES NOT STAND ALONE");
+    } else if (Number(getComputedStyle(t).fontWeight) > 400) bad.push("A PARAGRAPH SET AS A HEADLINE");
+    if (said.includes("\u2212$")) {
+      const held = wrap.style.width, node = [...rest.querySelectorAll("span"), rest].flatMap((e) => [...e.childNodes]).find((n) => n.nodeType === 3 && n.data.includes("\u2212")), at = node.data.indexOf("\u2212"), end = node.data.indexOf("$", at) + 1, q = document.createRange(), split = [];
+      for (const p of rest.children) p.hidden = false;
+      rest.style.display = "block";
+      for (let w = 120; w <= 330; w += 5) { rest.style.width = w + "px"; q.setStart(node, at); q.setEnd(node, end); if (new Set([...q.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top))).size > 1) split.push(w); }
+      rest.style.width = ""; rest.style.display = ""; wrap.style.width = held;
+      if (split.length) bad.push("A LINE BREAKS BETWEEN THE MINUS AND THE DOLLAR at " + split.join());
+    }
+    return bad;
+  }, text);
+  const daysOf = (page) => page.evaluate(() => [...document.querySelectorAll("#hmKpis .hm-kpi")].map((k) => { const d = k.querySelector(".hx-day"), b = d && d.checkVisibility() && d.getBoundingClientRect(), v = k.querySelector(".hm-kpi-v").getBoundingClientRect(), p = k.querySelector(".hm-kpi-i").getBoundingClientRect(), on = (q) => b.left < q.right - 0.5 && q.left < b.right - 0.5 && b.top + 2 < q.bottom && q.top < b.bottom - 2; return k.id + " " + (!k.dataset.session ? (b && b.width ? "SAYS A DAY" : "today") : !b || !b.width ? "HAS NO DAY" : on(v) || on(p) ? "HAS ITS DAY OVER ITS FIGURE" : d.textContent); }));
+  if (on("brief")) {
+    for (const [name, width, height, coarse, hash] of BRIEF_SIZES) {
+      const w = await openLuxHome(browser, WORLD, { viewport: { width, height }, coarse: Boolean(coarse), hash: hash || "" });
+      await drawn(w.page).catch(() => null);
+      await settled(w.page);
+      eq(await daysOf(w.page), ["hmKpiBias Fri", "hmKpiBreadth Fri", "hmKpiPc today"], `${name}: a reading of an earlier day says which day, and today's says nothing`);
+      for (const [k, text] of Object.entries(BRIEFS)) eq(await briefFaults(w.page, text), [], `${name}, ${k}: THE BRIEF STANDS UNDER ITS HEADLINE AND IS NEVER CUT WITHOUT A MARK`);
+      if (name === "390" || name === "1440x900") {
+        await briefFaults(w.page, BRIEFS.longest);
+        await w.page.click("#hmVerdict .hm-verdict-text");
+        await w.page.waitForSelector("dialog[open] #hmVerdict", { timeout: 5000 });
+        await settled(w.page);
+        eq(await w.page.evaluate(() => { const b = document.querySelector("dialog[open] #hmVerdict"); return [b.querySelector(".hm-verdict-text").innerText.replace(/\u2060/g, "").replace(/\s+/g, " ").trim(), b.querySelectorAll("[data-etc], [hidden].hx-s").length, b.hasAttribute("data-cut")]; }), [BRIEFS.longest, 0, false], `${name}: a press on the words opens all of them`);
+        await w.page.keyboard.press("Escape");
+        await w.page.waitForFunction(() => !document.querySelector("dialog[open]"));
+        await settled(w.page);
+        ok(await w.page.evaluate(() => document.getElementById("hmVerdict").hasAttribute("data-more")), `${name}: and the tile is cut to its size again`);
+      }
+      eq(w.errors, [], `${name}: no page error`);
+      await w.context.close();
+    }
+  }
+
   if (on("planted")) {
     for (const [title, edits, want] of [
       ["Friday's figure drawn as today's", [["old: past && !live", "old: false"]], /drawn as live/],
@@ -242,7 +307,8 @@ try {
       ["sectors in the order they arrive", [[".sort((x, y) => (y.v ?? -Infinity) - (x.v ?? -Infinity))", ""]], /from the most bought/],
       ["volatility of the week called the month's", [["iv = (top.p.find((p) => p[0] === 30) || top.p[0])[1]", "iv = (top.p.find((p) => p[0] === 7) || top.p[0])[1]"]], /volatility reads/],
       ["the field with its axes changed over", [["point(g, X(p.was), Y(p.now)", "point(g, X(p.now), Y(p.was)"]], /is not lit at its score before/],
-      ["the past move printed as the implied one", [['said = cell.text((r) => (r.em === null ? null : "\\u00b1" + F.pct(r.em, 1))', 'said = cell.text((r) => (r.em === null ? null : "\\u00b1" + F.pct(r.mv ?? r.em * 0.8, 1))']], /report \d+ reads/],
+      ["the past move printed as the implied one", [['(r.em !== null ? "\\u00b1" + F.pct(r.em, 1) : ', '(r.em !== null ? "\\u00b1" + F.pct(r.mv ?? r.em * 0.8, 1) : ']], /report \d+ reads/],
+      ["a past move that does not say so", [['"past " + F.pct(r.mv, dp)', '"\\u00b1" + F.pct(r.mv, dp)']], /report \d+ reads/],
       ["the feed's 30-day move beside a report", [['em: null, at: null, ...own.get(r.t + " " + r.d)', 'at: null, em: r.im']], /report \d+ reads/],
       ["a date on every row", [['put(n, r.first ? when(r.d) : "\\u2060")', "put(n, when(r.d))"]], /report \d+ reads/],
       ["scores dropped from the line", [["for (const v of scores) bins", "for (const v of scores.slice(3)) bins"]], /every score once/],
@@ -262,6 +328,24 @@ try {
     await none.page.waitForFunction(() => document.querySelector("#hmLean .hx-none"), null, { timeout: 20000 });
     eq(await idle(none.page), ["hmLean"], "PLANTED WRONG BUILD FAILS: a switch over a pane that could not be read");
     await none.context.close();
+    for (const [title, size, patch, text, want] of [
+      ["sentences left out without a word", 0, { [PAINT]: [["mark(parts[n - 1]); }", "}"]] }, "longest", /CUT WITHOUT A MARK/],
+      ["words that run under the edge", 0, { [PAINT]: [["const fits = () => wrap.scrollHeight <= wrap.clientHeight + 1;", "const fits = () => true;"]] }, "longest", /CUT WITHOUT A MARK/],
+      ["a headline lost in its paragraph", 0, { [PAINT]: [["lead = parts.length > 0 && line.textContent.trim().length <= LEAD_MOST", "lead = false"]] }, "example", /DOES NOT STAND ALONE/],
+      ["a minus parted from its dollars", 5, { [PAINT]: [['.replace(/\\u2212(?=[$\\u20ac\\u00a3])/g, "\\u2212\\u2060")', ""]] }, "bare", /BETWEEN THE MINUS/],
+    ]) {
+      const [, width, height, coarse, hash] = BRIEF_SIZES[size], w = await openLuxHome(browser, WORLD, { viewport: { width, height }, coarse: Boolean(coarse), hash: hash || "", patch });
+      await drawn(w.page).catch(() => null);
+      await settled(w.page);
+      const bad = await briefFaults(w.page, BRIEFS[text]);
+      ok(bad.some((q) => want.test(q)), `PLANTED WRONG BUILD FAILS: ${title} (${bad.slice(0, 2).join(" | ") || "nothing found"})`);
+      await w.context.close();
+    }
+    const dayless = await openLuxHome(browser, WORLD, { viewport: { width: 1024, height: 768 }, patch: { [SHEET]: [[`${B} .hm-stage[data-bento] .hm-kpi-x { position: absolute; right: 12px; bottom: 6px; grid-area: auto; }`, `${B} .hm-stage[data-bento] .hm-kpi-x { display: none; }`]] } });
+    await drawn(dayless.page).catch(() => null);
+    await settled(dayless.page);
+    ok((await daysOf(dayless.page)).some((q) => q.includes("HAS NO DAY")), "PLANTED WRONG BUILD FAILS: a short tile that drops its day");
+    await dayless.context.close();
     for (const [title, row, patch, want] of [
       ["a ticker column that does not measure its names", AUDITED[0], { [PAINT]: [["const widen = (cols, px) => cols.map((c) => { const need = c.own ? ", "const widen = (cols, px) => cols.map((c) => { const need = false ? "]] }, /CUT/],
       ["rows of a desk under a finger", AUDITED.find((r) => r[0] === "390 names"), { [SHEET]: [[`  ${B} .hm-stage[data-bento], ${B} .hm-sheet[open] { --hx-row: 44px; }\n`, ""], ["--hm-fit: s; --hx-row: 44px;", "--hm-fit: s; --hx-row: 26px;"]] }, /UNDER A FINGER|TEXT OVER|UNDER 24px/],
@@ -274,4 +358,4 @@ try {
 } finally {
   await browser.close();
 }
-console.log(`\u2713 flows-lux-home-render: ${checks} assertions: every figure on Home against its payload on a Monday that mixes live reads with ${FRI}'s boards (${MON}), the sheets, the readings, loading, failed and unwritten pages, ten sizes under the design's audit and twenty-three planted wrong builds`);
+console.log(`\u2713 flows-lux-home-render: ${checks} assertions: every figure on Home against its payload on a Monday that mixes live reads with ${FRI}'s boards (${MON}), the sheets, the readings, loading, failed and unwritten pages, the market brief at eight sizes, ten sizes under the design's audit and twenty-nine planted wrong builds`);
