@@ -60,7 +60,7 @@ const PLANTS = [
   ["the control's variance left out of the error", "Math.sqrt(variance(p) / p.length + variance(q) / q.length)", "Math.sqrt(variance(p) / p.length)"],
   ["an interval of the normal law", "crit = tOut(0.95, A.length + B.length - 2)", "crit = 1.959964"],
   ["the after period counted from the law's own quarter before", "over(s.y, d, end) - over(s.y, 0, d)", "over(s.y, d, end) - over(s.y, 0, d - 1 || 1)"],
-  ["placebo dates that look past the law", "end = d === LAW ? T : LAW; return twice", "end = T; return twice"],
+  ["placebo dates that look past the law", "const end = d === LAW ? T : LAW;", "const end = T;"],
   ["leads against the first quarter", "twice((s) => s.y[t] - s.y[LAW - 1])", "twice((s) => s.y[t] - s.y[0])"],
   ["a dashed path without its gap", "b.map((v, t) => v + gap + (t >= LAW", "b.map((v, t) => v + 0.8 * gap + (t >= LAW"],
   ["a drift that arrives at once", "bend * (t - LAW + 1) / (T - LAW) : 0", "bend : 0"],

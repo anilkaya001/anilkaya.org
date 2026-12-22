@@ -45,7 +45,10 @@
   const sure = (d) => ({ se: d.s / Math.sqrt(d.n), half: d.s * Math.sqrt(Math.exp(2 * CUT / d.n) - 1) });
   function bags(by, half, near) {
     let best = clamp(Math.round(near), LEAST, MOST), miss = Math.abs(sure(by[best]).half - half);
-    for (let n = Math.max(LEAST, Math.floor(near * 0.85)); n <= Math.min(MOST, near * 1.18); n++) { const e = Math.abs(sure(by[n]).half - half); if (e < miss) { miss = e; best = n; } }
+    for (let n = Math.max(LEAST, Math.floor(near * 0.85)); n <= Math.min(MOST, near * 1.18); n++) {
+      const e = Math.abs(sure(by[n]).half - half);
+      if (e < miss) { miss = e; best = n; }
+    }
     return best;
   }
   const ridge = (d, m) => -0.5 * d.n * Math.log(1 + ((d.m - m) / d.s) ** 2);
@@ -104,11 +107,13 @@
   function sheet(s, box, c, d) {
     const id = [small(box), box.x, box.y, box.w, box.h, s.yaw, s.pitch, s.mid, s.top0, s.wide, s.deep, s.near, s.turn, d.n].join();
     if (kept.has(id)) return kept.get(id);
-    const rows = small(box) ? 38 : 50, cols = small(box) ? 44 : 84, bins = Math.ceil(box.W / 2) + 2, sky = new Float32Array(bins).fill(1e9), X = new Float64Array(cols + 1),
+    const rows = small(box) ? 38 : 50, cols = small(box) ? 44 : 84, bins = Math.ceil(box.W / 2) + 2, sky = new Float32Array(bins).fill(1e9),
+      X = new Float64Array(cols + 1),
       Y = new Float64Array(cols + 1), Z = new Float64Array(cols + 1), o = [0, 0], out = new Float32Array((rows + 1) * cols * 5);
     const bin = (x) => clamp(Math.round(x / 2), 0, bins - 1), band = Math.min(1, 1.6 * Math.sqrt((s.deep || DEEP) / d.n));
     for (let i = 0, q = 0; i <= rows; i++) {
-      const t = -1 + 2 * i / rows, v = mix(t, clamp(c.V(d.s) + t * band, -1, 1), s.near || 0), w = c.W(v), peak = c.z(hill(d, d.m, w)), bend = peak - c.z(hill(d, d.m + 1, w)),
+      const t = -1 + 2 * i / rows, v = mix(t, clamp(c.V(d.s) + t * band, -1, 1), s.near || 0), w = c.W(v), peak = c.z(hill(d, d.m, w)),
+        bend = peak - c.z(hill(d, d.m + 1, w)),
         foot = peak > 0 ? Math.sqrt(peak / bend) : 0, from = Math.max(-1, c.U(d.m - foot)), to = Math.min(1, c.U(d.m + foot));
       for (let j = 0; j <= cols; j++) {
         const u = mix(from, to, j / cols), z = Math.max(0, peak - bend * (c.M(u) - d.m) ** 2);
@@ -124,7 +129,10 @@
       }
       for (let j = 0; j < cols; j++) {
         const a = bin(X[j]), b = bin(X[j + 1]);
-        for (let q = Math.min(a, b); q <= Math.max(a, b); q++) { const t = a === b ? 0 : (q - a) / (b - a), y = Y[j] + (Y[j + 1] - Y[j]) * t; if (y < sky[q]) sky[q] = y; }
+        for (let q = Math.min(a, b); q <= Math.max(a, b); q++) {
+          const t = a === b ? 0 : (q - a) / (b - a), y = Y[j] + (Y[j + 1] - Y[j]) * t;
+          if (y < sky[q]) sky[q] = y;
+        }
       }
     }
     if (kept.size > 5) kept.delete(kept.keys().next().value);
@@ -154,7 +162,10 @@
       const q = c.put(u, -1, 0);
       p.label("m" + g, q[0] - 4, q[1] + (small(box) ? 4 : 7), (g === (few ? 504 : 502) ? "centre " : "") + g + " g", { align: "r", k });
     }
-    for (const w of few ? [3, 6] : [3, 4, 6]) { const q = c.put(1, c.V(w), 0); p.label("w" + w, q[0] + 7, q[1], (w === 3 ? "width " : "") + w + " g", { mid: true, k: k * (1 - (s.turn || 0)) ** 2 }); }
+    for (const w of few ? [3, 6] : [3, 4, 6]) {
+      const q = c.put(1, c.V(w), 0);
+      p.label("w" + w, q[0] + 7, q[1], (w === 3 ? "width " : "") + w + " g", { mid: true, k: k * (1 - (s.turn || 0)) ** 2 });
+    }
   }
   function find(c, x, y, s, d) {
     const o = [0, 0], cost = (u, v) => {
@@ -168,7 +179,10 @@
       let e = cost(...at);
       for (let h = 0.06; h > 3e-4; h /= 2) for (let k = 0, moved = true; moved && k < 12; k++) {
         moved = false;
-        for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const q = [at[0] + j * h, at[1] + i * h], v = cost(...q); if (v < e) { e = v; at = q; moved = true; } }
+        for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+          const q = [at[0] + j * h, at[1] + i * h], v = cost(...q);
+          if (v < e) { e = v; at = q; moved = true; }
+        }
       }
       return [e, at];
     };
@@ -179,7 +193,9 @@
   }
   const room = (s, box) => {
     const t = box.bare ? 1 : s.turn || 0, side = small(box) && !(box.w >= 340 && slim(box)) ? 30 * (1 - t) : 0;
-    return above(box) ? { ...box, y: box.y + box.h * 0.17 * (1 - t), w: box.w - side, h: box.h * (0.83 + 0.17 * t) } : { ...box, x: box.x + box.w * 0.25 * (1 - t), w: box.w * (0.75 + 0.25 * t) - side };
+    return above(box) ? { ...box, y: box.y + box.h * 0.17 * (1 - t), w: box.w - side, h: box.h * (0.83 + 0.17 * t) } : {
+      ...box, x: box.x + box.w * 0.25 * (1 - t), w: box.w * (0.75 + 0.25 * t) - side,
+    };
   };
   const view = (s, box) => {
     const q = room(s, box), air = 16 * (s.near || 0);
@@ -303,7 +319,8 @@
       return gain(0) < 0 ? `The first overshoots and lands ${fixed(-gain(0), 1)} lower. The next two gain ${g(1)} and ${g(2)}${end}` : `They gain ${g(0)}, ${g(1)} and ${g(2)}${end}`;
     },
     draw(p, s, box) {
-      const c = view(s, box), path = s.climb.path, li = Math.min(Math.floor(s.i), s.last), u = s.i - li, here = path[li], lift = (q, t) => q.l + 2 * q.gain * t - q.gain * t * t;
+      const c = view(s, box), path = s.climb.path, li = Math.min(Math.floor(s.i), s.last), u = s.i - li, here = path[li],
+        lift = (q, t) => q.l + 2 * q.gain * t - q.gain * t * t;
       surface(p, s, box, c, s.d, 1, 0.85);
       ground(p, s, box, c, 1);
       const between = (q, t) => [q.m + q.dm * t, q.s * Math.exp(q.dl * t)], inside = (m, w) => Math.abs(c.U(m)) <= 1 && Math.abs(c.V(w)) <= 1;
