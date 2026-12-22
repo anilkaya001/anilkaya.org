@@ -226,7 +226,7 @@
   };
 
   function together(host, q) {
-    const marks = [["implied, 30 days", q.implied, "white"], ["realised, 21 sessions", q.realized21, "ice"], ["63 sessions", q.realized63, "ice"]].filter((r) => num(r[1]) !== null).map(([k, v, tone], i) => ({ k, v, tone, i }));
+    const marks = [["implied, 30 days", q.implied, "white"], ["realised, 21 sessions", q.realized21, "ice"], ["63 sessions", q.realized63, "ice"]].filter((r) => num(r[1]) !== null).map(([k, v, tone], i) => ({ k, few: k.replace(/, 30 days$|^realised, /, ""), v, tone, i }));
     if (marks.length < 2) { host.hidden = true; return; }
     host.hidden = false;
     stage(host, (el, W, H) => {
@@ -235,15 +235,15 @@
       for (const v of [0, 0.25, 0.5, 0.75, 1]) { const px = Math.round(x(v)) + 0.5; s("path", { class: "lx-rule-l", d: `M${px} ${y}v5` }, svg); s("text", { class: "lx-tx-3", x: px, y: y + 17, "text-anchor": v === 0 && lo === 0 ? "start" : v === 1 ? "end" : "middle", text: v === 0 ? "0" : v === 1 ? "1" : F.px(v, 2) }, svg); }
       const a = marks.find((r) => r.tone === "white"), b = marks.find((r) => r.tone === "ice");
       if (a && b) beam(svg, `M${f1(x(a.v))} ${y}H${f1(x(b.v))}`, { tone: "ice", w: 1.6, k: 0.6, cap: "butt" });
-      const tags = marks.map((r) => ({ ...r, w: 6 * (r.k.length + 5) + 4 })).sort((p, q2) => p.v - q2.v);
-      let end = -99;
+      const small = W < 430, gap = 10, tags = marks.map((r) => { const say = small ? r.few : r.k; return { ...r, say, w: 5.9 * (say.length + 5) + 2 }; }).sort((p, q2) => p.v - q2.v);
+      tags.forEach((t, i) => { const px = x(t.v); t.at = i === 0 ? px - t.w + 8 : px - 2; });
+      tags.forEach((t, i) => { t.at = Math.max(t.at, i ? tags[i - 1].at + tags[i - 1].w + gap : x0); });
+      for (let i = tags.length - 1, lim = x1; i >= 0; i--) { tags[i].at = Math.max(x0, Math.min(tags[i].at, lim - tags[i].w)); lim = tags[i].at - gap; }
       for (const t of tags) {
         const px = Math.round(x(t.v)) + 0.5, first = t.i < 2;
         beam(svg, `M${px} ${y}V${y - (first ? 13 : 8)}`, { tone: t.tone, w: first ? 2 : 1.4, k: first ? 1 : 0.4, cap: "butt" });
-        const at = Math.max(end + 10, Math.min(x1 - t.w, px - (t === tags[0] ? t.w - 8 : 0) > x0 && t === tags[0] ? px - t.w + 8 : px - 2));
-        end = at + t.w;
-        const g = s("text", { class: "lx-tx-3", x: f1(at), y: y - 19 }, svg);
-        s("tspan", { text: t.k + " " }, g);
+        const g = s("text", { class: "lx-tx-3", x: f1(t.at), y: y - 19 }, svg);
+        s("tspan", { text: t.say + " " }, g);
         s("tspan", { class: "lx-tx-1", text: F.px(t.v, 2) }, g);
       }
     });
@@ -339,7 +339,7 @@
       const N = M.okFeed(D.voldesk), m = matrixOf(D, months ? "1Y" : "3M"), q = N && N.site ? N.site : {};
       if (!m && num(q.implied) === null) { kit.gone(corr, "voldesk", "Correlations"); if (N) kit.hush(corr, "Too few pairs were returned", "voldesk"); return; }
       kit.back(corr);
-      kit.say("Corr", moved(q) || "Correlation of daily moves", moved(q) ? "Correlation, implied and realised" : null);
+      kit.say("Corr", moved(q) || "Correlation of daily moves", moved(q) ? "The Nasdaq-100 moved " + (q.realized21 > q.implied ? "more" : "less") + " as one than implied." : null, "Correlation, implied and realised");
       together(scale, q);
       if (m) matrix(cplot, m);
       turned.set(m ? shifts(D) : []);

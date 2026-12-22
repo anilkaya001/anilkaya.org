@@ -36,7 +36,7 @@
         const text = v === 0 ? "0" : usdS(v).replace(/\.0(?=\D*$)/, ""), wideText = 14 + 6.2 * text.length;
         const crossed = P.some((q, i) => i && P[i - 1].x < wideText && ["c", "p"].some((k) => Math.min(P[i - 1][k], q[k]) < gy + 1 && Math.max(P[i - 1][k], q[k]) > gy - 16));
         if (!crossed) s("text", { class: "lx-tx-3", x: 14, y: gy - 5, text }, svg);
-        else if (tags.every((t) => Math.abs(t.y - gy) > 21)) s("text", { class: "lx-tx-3", x: x1 + 13, y: gy + 3, text }, svg);
+        else if (tags.every((t) => Math.abs(t.y - gy) > 25)) s("text", { class: "lx-tx-3", x: x1 + 13, y: gy + 3, text }, svg);
       }
       const fill = { up: "", down: "", flat: "" }, rays = { up: [], down: [], flat: [] }, big = Math.max(...P.map((q) => Math.abs(q.net))) || 1, poly = (list) => "M" + list.map((q) => f1(q[0]) + " " + f1(q[1])).join("L") + "Z";
       for (let i = 1; i < P.length; i++) {
