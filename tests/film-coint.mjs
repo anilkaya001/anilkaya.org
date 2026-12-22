@@ -43,6 +43,13 @@ function judge(own, t) {
   t(own.text("gap").figure === `${L.fixed(w.half, 1)} days` && own.text("gap").note.includes(L.fixed(w.rho, 2)), "both are printed");
   t(own.text("pull").figure === L.fixed(w.follower, 2) && own.text("pull").note.includes(L.signed(w.leader, 2)), "so are the two answers");
   for (const g of [-6.5, -3, -0.5, 1, 4.25, 6.5]) { const l = own.text("pull", undefined, { g }); t(l.figure === L.signed(w.follower * g, 1) && l.say.includes(L.signed(g, 1)), `a gap of ${g} moves the follower by the slope times ${g}`); }
+  for (const z of [1, 2.5, 4, 6.75]) { const l = own.text("gap", undefined, { z }); t(l.figure === `${L.fixed(w.half, 1)} days` && l.say === `A gap of ${L.fixed(z, 1)} is ${L.fixed(z / 2, 1)} after ${L.fixed(w.half, 1)} days, on average.`, `a gap of ${z} takes as long to halve as any other`); }
+  t(near(own.at("gap").z, Math.abs(d.gap[d.far]), 1e-12), "the gap in the hand rests at the widest of the days");
+  for (const size of ["phone", "desk"]) for (const z of [1.5, 4]) {
+    const box = SIZES[size], pen = own.draw("gap", box, undefined, { z }), mid = box.y + box.h / 2, rest = own.draw("gap", box), unit = (mid - rest.f[rest.groups.get("fade").at[0] * F + 1]) / d.gap[d.far], half = pen.groups.get("half").at[0] * F;
+    t(pen.groups.get("fade").at.every((i) => { const day = (pen.f[i * F + 2] - box.x) / box.w * 239 - d.far; return Math.abs((mid - pen.f[i * F + 3]) / unit - z * w.rho ** day) < 0.02; }), `${size}: a gap of ${z} comes home by the same share a day`);
+    t(Math.abs(pen.f[half] - box.x - (d.far + w.half) / 239 * box.w) < 0.1 && Math.abs((mid - pen.f[half + 3]) / unit - z / 2) < 0.02, `${size}: and its half stands at the same day`);
+  }
   for (const size of ["phone", "desk"]) {
     const box = SIZES[size], pen = own.draw("gap", box), X = (day) => box.x + day / 239 * box.w, mid = box.y + box.h / 2, fade = pen.groups.get("fade").at, top = (own.draw("gap", box).f, pen.f[fade[0] * F + 1]), unit = (mid - top) / d.gap[d.far], half = pen.groups.get("half").at[0];
     t(fade.every((i) => { const day = (pen.f[i * F + 2] - box.x) / box.w * 239 - d.far; return Math.abs((mid - pen.f[i * F + 3]) / unit - d.gap[d.far] * w.rho ** day) < 0.02; }), `${size}: the curve home loses the same share every day`);
@@ -68,6 +75,7 @@ function judge(own, t) {
 
   grips(t, own, "walks", [0, 0.2, 0.65, 1]);
   grips(t, own, "tied", [0, 0.18, 0.33, 0.5]);
+  grips(t, own, "gap", [1, 2.5, 4, 6.75]);
   grips(t, own, "pull", [-6.5, -2, 0.5, 3, 6.5]);
   grips(t, own, "found", [0.02, 0.28, 0.6, 1]);
   kin(t, own);
@@ -92,6 +100,9 @@ prove(FILM, judge, [
   ["a miss that is the mean and not the root of the mean square", "s += (a[t] - b[t]) ** 2;\n    return Math.sqrt(s / a.length);", "s += Math.abs(a[t] - b[t]);\n    return s / a.length;"],
   ["the cloud a day late", "p.point(X(g), Y(s.tied[t] - s.tied[t - 1]),", "p.point(X(g), Y(s.tied[Math.min(DAYS - 1, t + 1)] - s.tied[Math.min(DAYS - 2, t)]),"],
   ["a curve that falls in a straight line", "C = (d) => [X(s.far + d), Y1(z0 * s.home.rho ** d)]", "C = (d) => [X(s.far + d), Y1(z0 * Math.max(0, 1 - (1 - s.home.rho) * d))]"],
+  ["a wide gap that takes longer to halve", "[hx, hy] = C(h || 0)", "[hx, hy] = C((h || 0) * s.z / s.big)"],
+  ["a third of the gap said for its half", "fixed(s.z / 2, 1) + \" after \" + half", "fixed(s.z / 3, 1) + \" after \" + half"],
+  ["a gap held by its middle", "clamp((y - Y(0)) / (Y(s.gap[s.far] > 0 ? 1 : -1) - Y(0)), 1, 6.75)", "clamp(2 * (y - Y(0)) / (Y(s.gap[s.far] > 0 ? 1 : -1) - Y(0)), 1, 6.75)"],
   ["a hand that says the gap and not the step", "s.move = s.home.follower * s.g;", "s.move = s.g;"],
   ["a light walked back too far", "of: (x, y, s, b) => (x - b.x) / b.w,", "of: (x, y, s, b) => 0.9 * (x - b.x) / b.w,"],
   ["a band that leaves its picture", "inside = (v) => clamp(Y(v), b.y - 8, b.y + b.h + 8)", "inside = (v) => Y(v)"],

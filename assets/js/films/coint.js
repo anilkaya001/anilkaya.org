@@ -174,20 +174,26 @@
     },
   };
 
+  const level = (s, b) => (v) => b.y + b.h / 2 - v / s.big * (b.h / 2 - head(b));
   const gap = {
-    id: "gap", kind: "The gap, coming home", enter: 600, hold: 9800, after: 3000,
+    id: "gap", kind: "The gap, coming home", enter: 600, hold: 11000, after: 3000,
     drive: {
       flat: [[500, 0], [2600, 1]], dim: [[2900, 1], [4000, 0.34]],
       go: [[2300, 0], [3700, 1]], fall: [[3900, 0], [7000, AFTER, "out"]],
     },
+    at(s) { if (s.z === undefined) s.z = Math.abs(s.gap[s.far]); },
     figure: (s) => (s.home.half === null ? "\u2014" : fixed(s.home.half, 1) + " days"),
-    say: (s) => (s.home.half === null ? "This gap does not close: nothing brings it home." : "On average, half of a gap closes in " + fixed(s.home.half, 1) + " days."),
-    note: (s) => "Estimated: a gap keeps " + fixed(s.home.rho, 2) + " of itself from one day to the next.",
+    say(s) {
+      if (s.home.half === null) return "This gap does not close: nothing brings it home.";
+      const half = fixed(s.home.half, 1) + " days";
+      return s.held ? "A gap of " + fixed(s.z, 1) + " is " + fixed(s.z / 2, 1) + " after " + half + ", on average." : "On average, half of a gap closes in " + half + ".";
+    },
+    note: (s) => (s.held ? "Wide or narrow, a gap loses the same share of itself every day." : "Estimated: a gap keeps " + fixed(s.home.rho, 2) + " of itself from one day to the next."),
     draw(p, s, b) {
-      const X = dayX(b), f = clamp(s.flat, 0, 1), mid = b.y + b.h / 2, Y0 = plane(b, span(s.lead, s.free)), Y1 = (v) => mid - v / s.big * (b.h / 2 - head(b));
+      const X = dayX(b), f = clamp(s.flat, 0, 1), mid = b.y + b.h / 2, Y0 = plane(b, span(s.lead, s.free)), Y1 = level(s, b);
       const top = Array.from(s.lead, (v, t) => mix(Y0(v), Y1(s.gap[t]), f)), low = Array.from(s.tied, (v) => mix(Y0(v), mid, f));
       ribbon(p, b, top, low, s.gap, s.big, { upto: 1, flat: f, dim: s.dim, w: b.phone ? 0.55 : clamp(b.w / DAYS * 0.17, 0.8, 1.6) });
-      const z0 = s.gap[s.far], up = z0 > 0, C = (d) => [X(s.far + d), Y1(z0 * s.home.rho ** d)], [x0, y0] = C(0), m = C(s.fall);
+      const up = s.gap[s.far] > 0, z0 = up ? s.z : -s.z, C = (d) => [X(s.far + d), Y1(z0 * s.home.rho ** d)], [x0, y0] = C(0), m = C(s.fall);
       const fade = { tone: "ice", core: 2.4, glow: 1.5, heat: 0.8, w: b.phone ? 1.2 : 1.7, upto: clamp(s.fall / AFTER, 0.001, 1) };
       p.as("fade", { from: null }).path(each(41, (i) => C(AFTER * i / 40)), fade);
       const h = s.home.half, on = h === null ? 0 : clamp((s.fall - h) * 2, 0, 1), [hx, hy] = C(h || 0);
@@ -198,10 +204,17 @@
       const free = clear(top.map((y, t) => Math.min(y, low[t])), X, right ? from - long : from, right ? from : from + long, true) - 8;
       const at = up ? Math.max(b.y + least, Math.min(hy + 8, free)) : hy;
       if (h !== null) p.label("half", from, at, "half after " + fixed(h, 1) + " days", { align: right ? "r" : "l", up, mid: !up, tone: "ice", k: on });
-      p.label("wide", x0, y0 + (up ? -7 : 7), fixed(Math.abs(z0), 1), { align: "c", up, fig: true, k: s.go });
+      const aside = x0 + (right ? near : -near), room = b.W > 2000 ? 42 : 28, beside = clear(top, X, right ? aside : aside - room, right ? aside + room : aside, up);
+      p.label("wide", aside, up ? Math.min(y0, beside - 11) : Math.max(y0, beside + 11), fixed(s.z, 1), { align: right ? "l" : "r", mid: true, fig: true, k: s.go });
       const calm = quiet(top, X, mid, b.W > 2000 ? 62 : 44);
       if (calm) p.label("zero", calm.x, mid + (calm.up ? -5 : 5), "no gap", { align: "c", up: calm.up, quiet: true, k: clamp(f * 4 - 3, 0, 1) });
       ends(p, b);
+    },
+    touch: {
+      key: "z", min: 1, max: 6.75, step: 0.25, back: true, after: 7200, label: "The size of the gap", hint: "Take the gap and shrink it",
+      at: (s, b) => [dayX(b)(s.far), level(s, b)(s.gap[s.far] > 0 ? s.z : -s.z)],
+      of(x, y, s, b) { const Y = level(s, b); return clamp((y - Y(0)) / (Y(s.gap[s.far] > 0 ? 1 : -1) - Y(0)), 1, 6.75); },
+      text: (s) => "gap " + fixed(s.z, 1) + ", " + fixed(s.z / 2, 1) + " after " + gap.figure(s),
     },
   };
 
