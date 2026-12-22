@@ -22,8 +22,9 @@ const DAY = "2026-08-24";
 const EMIT = nightlyEmit();
 const emitted = (name) => emitRead(EMIT, name);
 const SYN = /\bSY[NLSW]\d{3}\b/;
-const SIDE = PAGES.FLOWS_PAGES.sidePage({ username: "test", side: "long" });
-const TICKER = PAGES.FLOWS_PAGES.tickerPage({ username: "test" });
+const designed = (html) => PAGES.designShell(String(html), true);
+const SIDE = designed(PAGES.FLOWS_PAGES.sidePage({ username: "test", side: "long" }));
+const TICKER = designed(PAGES.FLOWS_PAGES.tickerPage({ username: "test", design: true }));
 
 function answer(route, u, over) {
   const q = u.searchParams;
@@ -93,7 +94,7 @@ const view = (page) => page.evaluate(() => {
 const browser = await chromium.launch();
 try {
   {
-    const html = PAGES.FLOWS_PAGES.sidePage({ username: "test", side: "long" });
+    const html = SIDE;
     const prod = await open(browser, { origin: PROD, url: "/flows/long/", html });
     const v = await view(prod.page);
     ok(v.attr && SYN.test(v.attr), "THE LONG BOARD ON THE PRODUCTION ORIGIN is quarantined: the document says which name arrived (" + v.attr + ")");
@@ -129,7 +130,7 @@ try {
   }
 
   {
-    const html = PAGES.FLOWS_PAGES.tickerPage({ username: "test" });
+    const html = TICKER;
     const prod = await open(browser, { origin: PROD, url: "/flows/ticker/?t=SYN001", html });
     eq(prod.asked.filter((k) => /^(?:card|card-x|hist|summary|dossier|live|chain)\b/.test(k)), [], "A FIXTURE ?t= ON THE PRODUCTION ORIGIN requests no card, no card-x, no history, no summary and no quote");
     const v = await view(prod.page);
@@ -238,7 +239,7 @@ try {
   }
 
   {
-    const html = PAGES.FLOWS_PAGES.sidePage({ username: "test", side: "long" });
+    const html = SIDE;
     const lists = (rows) => ({ only: true, board: (q) => (q.get("side") === "short" ? { rows: [] } : { sessionDate: DAY, rows }) });
     const clean = await open(browser, { origin: PROD, url: "/flows/long/", html, over: lists([{ t: "NVDA", s: 60, r: 1 }, { t: "SYNA", s: 40, r: 2 }]) });
     const cv = await view(clean.page);

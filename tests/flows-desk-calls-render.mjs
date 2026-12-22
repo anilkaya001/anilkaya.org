@@ -3,7 +3,7 @@ import fs from "node:fs";
 import { chromium } from "playwright";
 import * as P from "../shared/flows-premium.js";
 import { carryOf, deltaBand } from "../shared/flows-quant-forward.js";
-import { syxChain, NODE_Q, REPO, openDesk, showView } from "./desk-fixtures.mjs";
+import { syxChain, NODE_Q, REPO, openDesk, showView, landed } from "./desk-fixtures.mjs";
 import { ratioTextExact, dollarsTextExact, ratioMicroExact } from "./lib/pc-oracle.mjs";
 
 let checks = 0;
@@ -225,7 +225,7 @@ try {
       if (pm ? !(r.cells.pq.startsWith(pq + " ± ") && /^\d+%$/.test(r.cells.pq.slice(pq.length + 3))) : r.cells.pq !== pq) bad++;
       if (w.e && w.e.ev.p !== null && l.n > 0) {
         const ev = w.e.ev.p * l.n;
-        const txt = (ev < 0 ? "−" : ev > 0 ? "+" : "") + "$" + Math.abs(Math.round(ev)).toLocaleString("en-US");
+        const txt = (ev < 0 ? "−" : ev > 0 ? "+" : "") + "$" + Math.round(Math.abs(ev)).toLocaleString("en-US");
         if (r.cells.ev !== txt) bad++;
       }
       if (Math.abs(Number(r.ratio) - l.ratio) > 1e-6) bad++;
@@ -308,7 +308,7 @@ try {
       const ys = [...svg.querySelectorAll("text")].filter((t) => /^[\d.]+%$/.test(t.textContent) && t.getAttribute("text-anchor") === "end").map((t) => [Number(t.textContent.replace(/%/g, "")) / 100, Number(t.getAttribute("y")) - 4]);
       const xs = [...svg.querySelectorAll("text")].filter((t) => /^\.\d\d$/.test(t.textContent) && t.getAttribute("text-anchor") === "middle").map((t) => [Number(t.textContent), Number(t.getAttribute("x"))]);
       const pts = [...svg.querySelectorAll("g > [data-bind]")].map((n) => ({ bind: n.getAttribute("data-bind"), shape: n.tagName, pos: n.tagName === "circle" ? [Number(n.getAttribute("cx")), Number(n.getAttribute("cy"))] : n.tagName === "rect" ? [Number(n.getAttribute("x")) + Number(n.getAttribute("width")) / 2, Number(n.getAttribute("y")) + Number(n.getAttribute("height")) / 2] : null }));
-      const rings = [...svg.querySelectorAll("g > circle:not([data-bind])")].map((n) => [Number(n.getAttribute("cx")), Number(n.getAttribute("cy"))]);
+      const rings = [...svg.querySelectorAll("g > [data-front]")].map((n) => n.getAttribute("fill-opacity"));
       const guide = svg.querySelector(".dk-floor");
       return { ys, xs, pts, rings, guide: guide ? Number(guide.getAttribute("x1")) : null };
     });
@@ -329,14 +329,15 @@ try {
     ok(misses <= capped, `every point sits at the pixel its (|net delta|, return on cash, not annualised) maps to, within 1 px (${misses} off, ${capped} pinned)`);
     const brute = wantPts.filter((p) => !wantPts.some((q) => q !== p && q.expiry === p.expiry && q.x <= p.x && q.y >= p.y && (q.x < p.x || q.y > p.y)));
     const uniq = new Set(brute.map((p) => p.expiry + "|" + p.x + "|" + p.y));
-    eq(geo.rings.length, uniq.size, `the ringed efficient set equals the brute-force Pareto set of each expiry (${uniq.size})`);
+    eq(geo.rings.length, uniq.size, `the lights at full strength are the efficient set: it equals the brute-force Pareto set of each expiry (${uniq.size})`);
+    ok(geo.rings.every((k) => k === "1"), "and every one of them is lit in full");
     ok(Math.abs(geo.guide - xPix(0.1 / 0.3)) < 1, `the floor guide sits at floor over haircut (${geo.guide} vs ${xPix(0.1 / 0.3).toFixed(1)})`);
     const floorN = geo.pts.filter((p) => p.bind === "floor").length;
     eq(geo.pts.filter((p) => p.shape === "rect").length >= floorN - 0, true, "the floor-bound lines are diamonds");
     ok(geo.pts.filter((p) => p.bind === "floor").every((p) => p.shape === "rect" || p.shape === "path"), "a diamond (or a pinned triangle) marks where the floor sets the collateral");
     ok(geo.pts.filter((p) => p.bind === "delta").every((p) => p.shape === "circle" || p.shape === "path"), "and a dot where delta does");
-    const legend = flat(await page.$eval("#dkFrontierM .tl-legend", (n) => n.textContent));
-    ok(/Delta sets collateral/.test(legend) && /Floor sets collateral/.test(legend) && /Frontier/.test(legend), "the legend names what each shape means");
+    const legend = flat(await page.$eval("#dkLegend", (n) => n.textContent));
+    ok(/Delta sets collateral/.test(legend) && /Floor sets collateral/.test(legend), "the legend names what each shape means");
     ok(/100 contracts · collateral: Delta 30% of notional, floor 10% · premium = the bid/.test(legend), "and the assumption line is always printed");
     await page.locator("#dkFrontierM .ui-seg-i", { hasText: "Win % (implied)" }).click();
     await page.waitForFunction(() => /implied chance of profit/.test(document.querySelector("#dkScatter svg").getAttribute("aria-label")));
@@ -441,7 +442,7 @@ try {
     await ready(page, 48);
     eq(await page.$eval("#dkTerms", (n) => n.textContent.trim()), "250 × · Reg-T style", "the URL carries the terms and the pill reads them");
     await page.locator("#dkTerms").click();
-    await page.waitForSelector("#dkScDialog[open]");
+    await landed(page, "#dkScDialog[open]");
     eq(await page.$eval("#dkScN", (n) => n.value), "250", "the dialog shows contracts");
     eq(await page.$eval("#dkScCv-regt", (n) => n.checked), true, "and the convention");
     eq(await page.$eval("#dkTerms", (n) => getComputedStyle(n, "::before").content), '"Terms: "', "the pill is labelled Terms by generated content");
@@ -554,7 +555,7 @@ try {
     for (const view of ["frontier", "lines"]) {
       await showView(page, view);
       const m = await page.evaluate(() => ({ x: document.documentElement.scrollWidth, w: innerWidth, y: document.documentElement.scrollHeight, h: innerHeight }));
-      ok(m.x <= m.w + 1 && m.y <= m.h + 1, `${width}px ${view}: no sideways scroll and no page scroll (${m.x}x${m.y} in ${m.w}x${m.h})`);
+      ok(m.x <= m.w && (width < 900 || m.y <= m.h + 1), `${width}px ${view}: no sideways scroll, and no page scroll on a desk (${m.x}x${m.y} in ${m.w}x${m.h})`);
     }
     await page.close();
   }
@@ -578,10 +579,12 @@ try {
       SYX101: { ...payloads.SYX101, cut: cutOf({}) },
       SYX102: { ...payloads.SYX102, cut: cutOf({ nRaw: 960, nIn: 700, truncated: true }) },
     };
+    const priced = (page) => page.waitForFunction(() => !/^Pricing/.test(document.getElementById("deskStatus").textContent), null, { timeout: 15000 });
     const statusOf = (page) => page.$eval("#deskStatus", (n) => ({ hidden: n.classList.contains("visually-hidden"), text: n.textContent.replace(/\s+/g, " ").trim(), height: n.getBoundingClientRect().height }));
     {
       const page = await openDesk(browser, { payloads: served, query: "?t=SYX101,SYX102&strategy=sc", errors });
       await ready(page, 48);
+      await priced(page);
       const st = await statusOf(page);
       ok(!st.hidden && st.height > 0, "the note on how the list was cut is on the page, not only in the screen-reader footnote");
       ok(st.text.includes("Ranked from 4,210 eligible calls; 48 sent.") && !st.text.includes("Top 25 exact"), `a ranked chain says how many eligible calls were read and how many were sent, in one short line (${st.text.slice(0, 160)})`);
@@ -604,6 +607,7 @@ try {
       const one = { ...payloads, SYX101: { ...payloads.SYX101, cut: cutOf({ nRaw: 7, truncated: true, shed: [{ why: "budget" }] }) } };
       const page = await openDesk(browser, { payloads: one, query: "?t=SYX101&strategy=sc", errors });
       await ready(page, 24);
+      await priced(page);
       const st = await statusOf(page);
       ok(st.text.includes("Partial chain: the site's market-data budget ran out after 7 contracts; ranking covers these only and is not exact."), `a chain the feed budget cut short says so and names the contracts read (${st.text.slice(0, 160)})`);
       ok(!/SYX101: Partial/.test(st.text), "one name carries no symbol prefix");
@@ -623,7 +627,7 @@ try {
     const MUTS = [
       ["sort by the server's annualised yield", CALLS, [["annualized: (r) => (r.__sc ? r.__sc.annRatio : null),", "annualized: (r) => r.annualized,"]], "order"],
       ["floor guide at f times h", CALLS, [["const guide = terms.f / terms.h;", "const guide = terms.f * terms.h;"]], "geometry"],
-      ["binding marker inverted", CALLS, [["const flo = p.r.__sc.binding === \"floor\";", "const flo = p.r.__sc.binding !== \"floor\";"]], "geometry"],
+      ["binding marker inverted", CALLS, [["shape: (r) => (r.__sc.binding === \"floor\" ? \"dia\" : \"dot\")", "shape: (r) => (r.__sc.binding === \"floor\" ? \"dot\" : \"dia\")"]], "geometry"],
       ["signed net delta plotted", CALLS, [["Math.abs(sc.netDelta)", "sc.netDelta"]], "geometry"],
       ["collateral shown on one contract", CALLS, [["cellOf(\"dk-collat\", \"Collateral\", usdC(sc.collateralC)", "cellOf(\"dk-collat\", \"Collateral\", usdC(sc.m1C)"]], "rows"],
       ["export carries the premium", CALLS, [["{ label: \"Contracts used\", unit: \"contracts\"", "{ label: \"Premium\", unit: \"USD\", get: (r) => r.premium },\n    { label: \"Contracts used\", unit: \"contracts\""]], "export"],
@@ -632,7 +636,7 @@ try {
       ["Ann. hover keeps the yield wording", CALLS, [["T(\"t-ann-sc\")", "T(\"t-ann\")"]], "rows"],
       ["delta shown to two places", CALLS, [["Math.max(sc.delta, SC_DELTA_FLOOR).toFixed(3)", "sc.delta.toFixed(2)"]], "rows"],
       ["EV cell has no contracts sub-line", CALLS, [[", evOn ? \"on \" + groupN(sc.n) : null)),", ")),"]], "rows"],
-      ["limited line keeps the cut sub-line", CALLS, [[" · cash\" : groupN(sc.n) + \" × · bid \"", " · limited by buying power\" : groupN(sc.n) + \" × · bid \""]], "bp"],
+      ["limited line keeps the cut sub-line", CALLS, [[" · cash\")] : \"bid \" + fmt2(r.bid)", " · limited by buying power\")] : \"bid \" + fmt2(r.bid)"]], "bp"],
       ["Next best Earns unlabelled", CALLS, [["h(\"b\", { title: \"Earns: time value\" }, h(\"span\", { class: \"visually-hidden\" }, \"Earns \"), usdC(r.__sc.timeValueC))", "h(\"b\", null, usdC(r.__sc.timeValueC))"]], "alts"],
       ["Next best ratio without the in-the-money clause", CALLS, [[" + (r.__sc.premiumC > r.__sc.timeValueC ? \", incl. \" + usdC(r.__sc.premiumC - r.__sc.timeValueC) + \" in the money\" : \"\")", ""]], "alts"],
       ["Next best heading unchanged", CALLS, [["\"Next best, by Earns\"", "\"Next best\""]], "alts"],
@@ -669,7 +673,7 @@ try {
           if (!text.includes("Expected profit per contract sold into the bid, per share times 100")) bad.push("no ev definition");
         } else {
           await page.locator("#dkTerms").click();
-          await page.waitForSelector("#dkScDialog[open]");
+          await landed(page, "#dkScDialog[open]");
           if (!flat(await page.locator("#dkScFormula").textContent()).endsWith("The floor is a share of 100 × spot.")) bad.push("no floor sentence");
         }
         await page.close();
