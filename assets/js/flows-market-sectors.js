@@ -31,7 +31,7 @@
       if (M.known(net).length > 1) out.push({ name: INDEX, funds: true, t: S.t, net, last: M.lastOf(net), prem: held.length ? held.reduce((a, r) => a + r[cp] + r[pp], 0) : null, top: [], then: null, thenDay: null });
     }
     const by = new Map(M.sectorBreadth(D.universe).map((b) => [b.name, b]));
-    for (const r of out) { r.size = r.prem ? r.last / r.prem : null; r.b = by.get(r.name) || null; r.etf = r.funds ? "SPY" : ETF[r.name] || null; r.day = moved.has(r.etf) ? moved.get(r.etf) : null; r.mins = r.t.map((x) => F.axis(x, day)); }
+    for (const r of out) { r.size = r.prem ? r.last / r.prem : null; r.b = by.get(r.name) || null; r.etf = r.funds ? "SPY" : ETF[r.name] || null; r.day = moved.has(r.etf) ? moved.get(r.etf) : null; r.mins = r.t.map((x) => F.axis(x, day)); r.step = M.median(r.mins.slice(1).map((m, i) => (m === null || r.mins[i] === null ? null : m - r.mins[i])).filter((v) => v > 0)); }
     return { rows: out, day, at: M.readAt(B), live: Boolean(live) };
   }
 
@@ -82,7 +82,7 @@
       for (const [gy, text] of marks) s("text", { class: "lx-tx-3 mk-in", x: x0 + 12, y: gy - 5, text }, svg);
       M.spread(tags, Math.min(15, (yB - yT) / Math.max(1, tags.length)), yT + 6, yB - 4);
       for (const t of tags) {
-        s("path", { class: "lx-hair", d: `M${f1(t.x + 5)} ${f1(t.y0)}L${f1(x1 + 12)} ${f1(t.y)}` }, svg);
+        s("path", { d: `M${f1(t.x + 5)} ${f1(t.y0)}L${f1(x1 + 12)} ${f1(t.y)}`, fill: "none", stroke: L.hue(t.tone), "stroke-width": 1, "stroke-opacity": t.on ? 0.9 : 0.42 }, svg);
         const g = s("g", { class: "mk-sec-tag", "data-on": t.on ? "1" : null }, svg);
         s("text", { class: t.on ? "lx-tx-1" : "lx-tx-2", x: f1(x1 + 15), y: f1(t.y + 3.5), text: short(t.r.name) }, g);
         g.addEventListener("click", () => o.pick(t.r.name));
@@ -133,8 +133,8 @@
       cols(w, coarse) {
         const wide = w >= 1800, slim = w < 700;
         return [
-          { k: "t", t: "Sector", l: true, lead: true, min: 106, w: slim ? "110px" : "106px", p: 0, f(n, r) { if (n.mkL === r.name) return; n.mkL = r.name; n.replaceChildren(...[n.querySelector(".lx-go"), h("b", { class: "lx-tk" }, short(r.name))].filter(Boolean)); n.title = r.funds ? "SPY, QQQ, IWM and DIA, their own options" : r.name; } },
-          { k: "heat", t: coarse || slim ? "Session" : "Net premium added every five minutes", l: true, min: 90, w: "minmax(90px, 1fr)", p: 0, f: (n, r, c) => heat(n, r, c, scale) },
+          { k: "t", t: "Sector", l: true, lead: true, min: 106, w: slim ? "110px" : "106px", p: 0, f(n, r) { if (n.mkL === r.name) return; n.mkL = r.name; n.replaceChildren(...[n.querySelector(".lx-go"), h("b", { class: "lx-tk" }, short(r.name))].filter(Boolean)); n.title = (r.funds ? "SPY, QQQ, IWM and DIA, their own options" : r.name) + (r.step ? ". One cell is " + times(r.step, "minute") + "." : ""); } },
+          { k: "heat", t: coarse || slim ? "Session" : "Net premium added through the session", l: true, min: 90, w: "minmax(90px, 1fr)", p: 0, f: (n, r, c) => heat(n, r, c, scale) },
           T.cell.money((r) => r.last, { k: "net", t: "Net", min: 80, w: "80px", p: 0 }),
           T.cell.range((r) => ({ v: r.size, why: "No premium total for this sector", said: "Net premium over all premium traded in the sector" }), { k: "sz", t: "Of its premium", min: 96, w: wide ? "150px" : "96px", p: 2, half: 0.25 }),
           T.cell.text((r) => (r.size === null ? null : F.pct(r.size, 1, true)), { k: "sv", t: "", min: 44, w: "44px", p: 1, by: (r) => r.size, tone: true }),

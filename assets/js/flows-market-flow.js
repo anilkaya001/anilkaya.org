@@ -138,7 +138,7 @@
         T.cell.day((r) => r.chg, { p: 0 }),
         T.cell.implied((r) => ({ v: r.chg, im: r.im }), { l: true, t: "Implied day", min: 64, w: "minmax(64px, 1fr)", p: 1 }),
         T.cell.text((r) => F.px(Math.abs(r.z), 1) + "\u00d7", { k: "zx", t: "", min: 34, p: 0, by: (r) => Math.abs(r.z) }),
-        w > 440 ? T.cell.text((r) => REPORT[r.state] || (r.left === null ? null : String(r.left)), { k: "rp", t: "Report in", min: 88, p: 3, by: (r) => (REPORT[r.state] ? 0 : r.left), first: "asc", said: "Trading sessions to the next report", why: (r) => (REPORT[r.state] || r.left !== null ? null : "No dated report") }) : null,
+        w > 440 ? T.cell.text((r) => REPORT[r.state] || (r.left === null ? null : times(r.left, "session")), { k: "rp", t: "Report in", min: 88, p: 3, by: (r) => (REPORT[r.state] ? 0 : r.left), first: "asc", said: "Trading sessions to the next report", why: (r) => (REPORT[r.state] || r.left !== null ? null : "No dated report") }) : null,
       ],
       mark: (el, r) => T.attr(el, "data-apart", r.apart ? "1" : null),
     }, { title: "Moves against the implied day", word: () => apart, few: 6 });

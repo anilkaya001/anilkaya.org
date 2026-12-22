@@ -6,7 +6,7 @@
   const { h, s, F, DASH } = UI;
   const { stage, svgIn, beam, point, smooth, nextId, f1, ink, rgba, hot, hue } = L;
   const { num, times } = M;
-  const FUNDS = ["SPY", "QQQ", "IWM", "DIA"], LARGE = 5e10, MONTH = 21, HALF = Math.log(2) * 1.5;
+  const FUNDS = ["SPY", "QQQ", "IWM", "DIA"], LARGE = 5e10, HALF = Math.log(2) * 1.5;
   const TENORS = [["v1", 1], ["v5", 5], ["v7", 7], ["v14", 14], ["v30", 30], ["v60", 60], ["v90", 90], ["v180", 180], ["v365", 365]];
   const pct = (v, dp = 0) => F.pct(v, dp), pts = (v) => (num(v) === null ? null : F.signed(v * 100, 1)), times2 = (v) => F.px(v, 2) + "\u00d7";
 
@@ -15,13 +15,13 @@
     if (!U || !Array.isArray(U.t)) return null;
     const c = {};
     for (const k of ["iv30", "rv20", "ivp", "dIv1d", "vrpPost", "mcap", "ed"]) c[k] = M.column(U, k);
-    const at = (k, i) => num(c[k][i]), rows = [];
+    const at = (k, i) => num(c[k][i]), rows = [], S = M.okFeed(D.strips), hz = F.horizon(U.hz) ? U.hz : null, gone = F.elapsed(U.sessionDate, U.ahead || [], M.dayOf(S) || U.sessionDate);
     U.t.forEach((t, i) => {
-      const iv = at("iv30", i), rv = at("rv20", i);
-      if (iv > 0 && rv > 0) rows.push({ t, iv, rv, ratio: iv / rv, ivp: at("ivp", i), d1: at("dIv1d", i), post: at("vrpPost", i), mcap: at("mcap", i), ed: at("ed", i) });
+      const iv = at("iv30", i), rv = at("rv20", i), ed = at("ed", i), left = ed === null || gone === null || ed < gone ? null : ed - gone;
+      if (iv > 0 && rv > 0) rows.push({ t, iv, rv, ratio: iv / rv, ivp: at("ivp", i), d1: at("dIv1d", i), post: at("vrpPost", i), mcap: at("mcap", i), ed, left, soon: hz !== null && left !== null && left <= hz });
     });
-    const funds = FUNDS.map((t) => { const st = N && N.ivrv && N.ivrv[t] ? N.ivrv[t].stats : null; return st && num(st.iv) > 0 && num(st.rv) > 0 ? { t, fund: true, iv: st.iv, rv: st.rv, ratio: st.iv / st.rv, ivp: null, d1: null, post: null, mcap: null, ed: null } : null; }).filter(Boolean);
-    return { rows, funds, day: U.sessionDate, dear: rows.filter((r) => r.iv > r.rv).length, cheap: rows.filter((r) => r.iv < r.rv).length, iv: M.median(rows.map((r) => r.iv)), rv: M.median(rows.map((r) => r.rv)) };
+    const funds = FUNDS.map((t) => { const st = N && N.ivrv && N.ivrv[t] ? N.ivrv[t].stats : null; return st && num(st.iv) > 0 && num(st.rv) > 0 ? { t, fund: true, iv: st.iv, rv: st.rv, ratio: st.iv / st.rv, ivp: null, d1: null, post: null, mcap: null, ed: null, left: null, soon: false } : null; }).filter(Boolean);
+    return { rows, funds, day: U.sessionDate, hz, dear: rows.filter((r) => r.iv > r.rv).length, cheap: rows.filter((r) => r.iv < r.rv).length, iv: M.median(rows.map((r) => r.iv)), rv: M.median(rows.map((r) => r.rv)) };
   }
 
   const cloudSaid = (m) => {
@@ -85,7 +85,7 @@
         const ice = ink("--ice"), lit = ink("--ice-hot"), white = ink("--white-hot"), glow = (c) => { const q = h("canvas", { width: 64, height: 64 }), t = q.getContext("2d"), r = t.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, rgba(c, 0.55)); r.addColorStop(0.35, rgba(c, 0.16)); r.addColorStop(1, rgba(c, 0)); t.fillStyle = r; t.fillRect(0, 0, 64, 64); return q; };
         const halo = glow(ice), haloW = glow(white), cap = Math.max(...m.rows.map((r) => r.mcap || 0)) || 1, grow = small ? 0.75 : W > 1200 ? 1.35 : 1;
         for (const r of all.slice().sort((a, b) => (a.fund ? 1 : 0) - (b.fund ? 1 : 0) || Math.abs(Math.log(a.ratio)) - Math.abs(Math.log(b.ratio)))) {
-          const x = X(r.rv), y = Y(r.iv), k = Math.min(1, Math.abs(Math.log(r.ratio)) / 0.9), rad = (r.fund ? 3 : 1.35 + 3.2 * Math.sqrt((r.mcap || 0) / cap)) * grow, hr = rad * (r.fund ? 5 : 3 + 3 * k), soon = r.ed !== null && r.ed >= 0 && r.ed <= MONTH;
+          const x = X(r.rv), y = Y(r.iv), k = Math.min(1, Math.abs(Math.log(r.ratio)) / 0.9), rad = (r.fund ? 3 : 1.35 + 3.2 * Math.sqrt((r.mcap || 0) / cap)) * grow, hr = rad * (r.fund ? 5 : 3 + 3 * k), soon = r.soon;
           pos.set(r.t, { x, y, rad, r });
           g.globalAlpha = r.fund ? 0.9 : 0.12 + 0.75 * k;
           g.drawImage(r.fund ? haloW : halo, x - hr, y - hr, hr * 2, hr * 2);
@@ -217,8 +217,8 @@
         for (let j = 0; j < i; j++) {
           const v = m.v[i][j], x = left + j * c, y = (i - 1) * c;
           if (v === null) continue;
-          s("rect", { x: x + 1, y: y + 1, width: c - 2, height: c - 2, rx: 3, fill: v > 0 ? hue("ice") : "none", "fill-opacity": v > 0 ? f1(0.05 + 0.75 * v * v) : null, stroke: v > 0 ? "none" : hue("ice"), "stroke-opacity": v > 0 ? null : f1(0.15 + 0.6 * Math.abs(v)) }, svg);
-          if (c >= 26) s("text", { class: v > 0.75 ? "lx-tx-0" : "mk-cell-t", x: f1(x + c / 2), y: f1(y + c / 2 + 4), "text-anchor": "middle", text: F.signed(v, 2).replace(/^\+/, "").replace(/0\./, ".") }, svg);
+          s("rect", { x: x + 1, y: y + 1, width: c - 2, height: c - 2, rx: 3, fill: v > 0 ? hue("ice") : "none", "fill-opacity": v > 0 ? (0.04 + 0.46 * v * v).toFixed(3) : null, stroke: v > 0 ? "none" : hue("ice"), "stroke-opacity": v > 0 ? null : (0.15 + 0.6 * Math.abs(v)).toFixed(3) }, svg);
+          if (c >= 26) s("text", { class: "mk-cell-t", x: f1(x + c / 2), y: f1(y + c / 2 + 4), "text-anchor": "middle", text: F.signed(v, 2).replace(/^\+/, "").replace(/0\./, ".") }, svg);
         }
       }
       for (let j = 0; j < n - 1; j++) s("text", { class: "lx-tx-2", x: f1(left + j * c + c / 2), y: (n - 1) * c + 14, "text-anchor": "middle", text: m.t[j] }, svg);
@@ -234,7 +234,7 @@
 
     const read = (r, aloud) => {
       if (!r) { kit.read("Vol", null); return; }
-      const parts = [kit.pair("", r.t), kit.pair("implied", pct(r.iv)), kit.pair("realised", pct(r.rv)), kit.pair("ratio", times2(r.ratio)), r.ivp === null ? null : kit.pair("of its year", M.nth(r.ivp)), r.ed === null || r.ed < 0 ? null : kit.pair("report in", times(r.ed, "session"))];
+      const parts = [kit.pair("", r.t), kit.pair("implied", pct(r.iv)), kit.pair("realised", pct(r.rv)), kit.pair("ratio", times2(r.ratio)), r.ivp === null ? null : kit.pair("of its year", M.nth(r.ivp)), r.left === null ? null : kit.pair("report", r.left ? "in " + times(r.left, "session") : "today")];
       if (kit.phone()) parts.push(h("a", { class: "ui-more", href: kit.open(r.t) }, "Open"));
       kit.read("Vol", parts);
       if (aloud) UI.announce(r.t + ", implied " + pct(r.iv) + ", realised " + pct(r.rv));
@@ -246,7 +246,7 @@
     const funds = kit.list(tgrid, {
       label: "Index funds, implied volatility", key: (r) => r.t, href: (r) => kit.open(r.t), said: (r) => r.t + ", 30-day implied " + pct(r.iv30, 1) + ". Open its page.", fill: [24, 30],
       cols: () => [
-        { ...who, min: 84, w: "minmax(84px, 1fr)", f(n, r, c) { who.f(n, r, c); const say = r.held ? M.weekday(r.day) + " close" : ""; if (n.mkL === say) return; n.mkL = say; const old = n.querySelector(".lx-tf"); if (old) old.remove(); if (say) n.append(h("small", { class: "lx-tf" }, say)); } },
+        { ...who, min: 84, w: "minmax(84px, 1fr)", f(n, r, c) { who.f(n, r, c); const say = r.held ? M.weekday(r.day) : ""; T.why(n, r.held ? "From the " + F.day(r.day) + " close" : null); if (n.mkL === say) return; n.mkL = say; const old = n.querySelector(".lx-tf"); if (old) old.remove(); if (say) n.append(h("small", { class: "lx-tf" }, say)); } },
         T.cell.text((r) => (r.iv30 === null ? null : pct(r.iv30, 1)), { k: "iv", t: "30 days", min: 46, by: (r) => r.iv30 }),
         T.cell.text((r) => (r.was === null ? null : pts(r.iv30 - r.was)), { k: "d", t: "Change", min: 46, p: 2, by: (r) => r.was, said: "Points since the last close", why: (r) => (r.was === null ? "No live curve for this fund" : null) }),
         T.cell.share((r) => ({ v: r.place, text: "\u2060", why: "No year of history", said: r.lo === null || r.hi === null ? null : "Between " + pct(r.lo, 1) + " and " + pct(r.hi, 1) + " over a year" }), { k: "yr", t: "In its year", l: true, min: 80, w: "minmax(80px, 1fr)", room: 0, p: 1 }),
@@ -266,7 +266,7 @@
         T.cell.text((r) => times2(r.ratio), { k: "rx", t: "", min: 42, by: (r) => r.ratio }),
         T.cell.text((r) => (r.d1 === null ? null : pts(r.d1)), { k: "d1", t: "Day", min: 40, p: 5, by: (r) => r.d1, said: "Change in implied volatility at the last close, points" }),
         T.cell.share((r) => ({ v: r.ivp === null ? null : r.ivp / 100, text: r.ivp === null ? undefined : String(r.ivp), why: "No year of history" }), { k: "yr", t: "In its year", l: true, min: 78, w: "minmax(78px, 0.9fr)", room: 26, p: 4 }),
-        T.cell.text((r) => (r.ed === null || r.ed < 0 ? null : String(r.ed)), { k: "ed", t: "Report in", min: 54, p: 3, by: (r) => r.ed, said: "Trading sessions to the next report", why: (r) => (r.ed === null || r.ed < 0 ? "No report date" : null) }),
+        T.cell.text((r) => (r.left === null ? null : r.left ? r.left + " ses" : "today"), { k: "ed", t: "Report in", min: 54, p: 3, by: (r) => r.left, first: "asc", said: "Trading sessions to the next report", why: (r) => (r.left === null ? "No report date" : times(r.left, "trading session") + " to its report") }),
         w > 700 ? T.cell.text((r) => (r.post === null ? null : pts(r.post)), { k: "po", t: "Last month", min: 62, p: 6, by: (r) => r.post, said: "Implied a month ago less the volatility that followed, points" }) : null,
       ],
     }, { title: "Implied against realised", word: "more names", few: 10 });
@@ -310,7 +310,8 @@
       if (!m || !m.rows.length) { kit.gone(body, "universe", "Implied and realised volatility"); return; }
       kit.back(body);
       kit.say("Vol", cloudSaid(m));
-      kit.note("Vol", (m.day ? F.day(m.day) + " close, " : "") + "medians " + pct(m.iv, 1) + " and " + pct(m.rv, 1) + (kit.phone() ? "" : "; rings report within " + MONTH + " sessions"));
+      const close = m.day ? F.day(m.day) + " close" : "Last close", rings = m.hz === null ? "" : "; rings report within " + times(m.hz, "session");
+      kit.note("Vol", [close + ", medians " + pct(m.iv, 1) + " and " + pct(m.rv, 1) + rings, close + rings, close]);
       drawn = cloud(plot, m, { read });
     }
 

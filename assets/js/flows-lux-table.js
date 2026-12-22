@@ -270,11 +270,11 @@
   }
 
   function settle(nodes, width) {
-    const due = nodes.map((n) => [n, (n.lxF || "") + "|" + width(n)]).filter(([n, at]) => n.lxS !== at), long = [];
+    const due = nodes.filter((n) => n.lxF !== undefined).map((n) => [n, n.lxF + "|" + width(n)]).filter(([n, at]) => n.lxS !== at), long = [];
     for (const [n, at] of due) {
       n.lxS = at;
-      if (n.textContent !== (n.lxF || "")) n.textContent = n.lxF || "";
-      if (plainName(n.lxF) !== (n.lxF || "")) long.push(n);
+      if (n.textContent !== n.lxF) n.textContent = n.lxF;
+      if (plainName(n.lxF) !== n.lxF) long.push(n);
     }
     const cut = long.map((n) => n.scrollWidth > n.clientWidth);
     long.forEach((n, i) => { if (cut[i]) n.textContent = plainName(n.lxF); });

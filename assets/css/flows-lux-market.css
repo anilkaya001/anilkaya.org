@@ -56,6 +56,7 @@
 .lx-st-v[data-chg="b"] { animation-name: lx-tock; }
 
 @media (min-width: 900px) {
+  .mk-meta { min-width: 200px; }
   .flows-body[data-flows-page="market"] .flows-main { height: 100dvh; padding-bottom: 12px; overflow: hidden; }
   .mk-stage { position: relative; }
   .mk-panel { position: absolute; inset: 0; }
@@ -150,7 +151,6 @@
 .mk-term-t { display: flex; flex: none; flex-direction: column; height: 118px; margin-top: 6px; }
 #mkCorrB > .mk-plot { flex: none; height: auto; aspect-ratio: 1.02; }
 .mk-cell-t { fill: var(--label-1); font: var(--lx-f-micro); font-variant-numeric: tabular-nums; }
-.lx-tx-0 { fill: var(--lx-void); font: var(--lx-f-micro); }
 
 .mk-net { position: relative; flex: 1; min-height: 0; margin: 0 -4px -6px; }
 .mk-ct { font-variant-numeric: tabular-nums; }
@@ -237,5 +237,5 @@
   .mk-pane > .ui-mod-h > .ui-mod-sp { display: none; }
   .mk-seg { flex: 1 1 100%; }
   .mk-seg > .ui-seg { flex: 1; }
-  .mk-seg > .ui-seg button { min-height: 40px; }
+  .flows-body[data-lux="1"] .mk-seg > .ui-seg button, .flows-body[data-lux="1"] .nb-seg .ui-seg button { min-height: 40px; }
 }
