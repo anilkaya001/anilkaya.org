@@ -145,7 +145,7 @@
 .sf-names { container-type: inline-size; container-name: sfnames; }
 .sf-groups { display: none; }
 .sf-st tr.cut { display: none; }
-.sf-allbody { container-type: inline-size; container-name: sfside; }
+.sf-allbody { container-type: inline-size; container-name: sfside sfnames; }
 
 .sf-t { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; font: 400 13px / 16px var(--font-text); height: auto; }
 .sf-t th, .sf-t td { padding: 0 4px; border-bottom: 1px solid var(--sep); color: var(--label-2); text-align: right; white-space: nowrap; overflow: hidden; }
@@ -272,12 +272,14 @@
   .sf-st td.tl .tw { flex-wrap: wrap; gap: 2px 6px; }
   .sf-st td.tl .sf-bar { order: 1; flex: 1 0 100%; max-width: none; height: 12px; }
   .sf-wt thead th { white-space: normal; }
-  .sf-wt th:first-child { width: 27.2%; }
-  .sf-wt .h-contract { width: 24.2%; }
-  .sf-wt .h-premium { width: 20%; }
+  .sf-wt :is(th, td) { padding-inline: 2px; }
+  .sf-wt :is(th, td):first-child { width: 27%; padding-left: 4px; }
+  .sf-wt :is(th, td):last-child { padding-right: 4px; }
+  .sf-wt .h-contract { width: 23%; }
+  .sf-wt .h-premium { width: 19.5%; }
 }
 @container sfnames (max-width: 559.98px) {
-  .sf-names .lx-tf { display: none; }
+  :is(.sf-names, .sf-allbody) .lx-tf { display: none; }
 }
 @container sfside (max-width: 290px) {
   .sf-fl .fl-lab { white-space: normal; }

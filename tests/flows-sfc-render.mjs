@@ -48,11 +48,20 @@ const tickers = (page) => page.$$eval("#sfNamesList .lx-tb .lx-tr", (a) => a.fil
   const cell = r.querySelector('[data-k="t"]'), name = cell.querySelector("b");
   return [name.textContent, Math.round((cell.getBoundingClientRect().right - name.getBoundingClientRect().right) * 10) / 10, cell.querySelectorAll(".ui-logo").length];
 }));
-const firms = (page) => page.$$eval("#sfNamesList .lx-tb .lx-tf", (a) => a.filter((e) => e.getClientRects().length > 0 && e.textContent !== "").map((e) => {
+const firms = (page, within = "#sfNamesList") => page.$$eval(within + " .lx-tb .lx-tf", (a) => a.filter((e) => e.getClientRects().length > 0 && e.textContent !== "").map((e) => {
   const range = document.createRange();
   range.selectNodeContents(e);
   return range.getBoundingClientRect().width <= e.getBoundingClientRect().width + 0.5;
 }));
+const lines = (page) => page.$$eval("#sfBody .sf-wt tbody :is(th, td.ct)", (a) => a.map((e) => {
+  const range = document.createRange();
+  range.selectNodeContents(e);
+  return new Set([...range.getClientRects()].map((b) => Math.round(b.top))).size;
+}));
+const filled = async (page) => {
+  await page.$$eval("#sfBody .sf-wt tbody tr", (a) => a.forEach((r, i) => { for (const id of ["ask", "bid"]) { const cell = r.querySelector(".c-" + id); if (cell) cell.textContent = i % 2 ? "8,888" : "88.88"; } }));
+  return (await audit(page)).filter((p) => /^text cut/.test(p));
+};
 const named = (list, marks) => list.length > 1 && list.every(([, room, mark]) => room >= 0 && mark === marks);
 const SIZES = [[1920, 1080], [1920, 940], [1440, 820], [1024, 768], [390, 844], [390, 664]];
 const STATIC_DIALOG = /<dialog[\s\S]*?<\/dialog>/g;
@@ -247,6 +256,14 @@ const expected = (w, url) => respondWith(w)(new URL("https://x.test" + url));
     eq(await m.page.$$eval("#sfPeriod button", (a) => a.map((b) => b.getAttribute("aria-disabled"))), ["false", "true"], `${w}x${h}: Session is named unavailable`);
     await m.ctx.close();
   }
+}
+
+for (const [w, h, within, open] of [[1440, 820, "#sfAllBody", "#sfNamesAll"], [1024, 768, "#sfAllBody", "#sfNamesAll"], [2560, 1440, "#sfPaidList", null], [2560, 1440, "#sfNamesList", null]]) {
+  const m = await mount(browser, w, h);
+  if (open) { await m.page.click(open); await m.page.waitForSelector(within + " .lx-tb .lx-tr"); await m.page.waitForTimeout(250); }
+  const whom = await firms(m.page, within);
+  ok(whom.length > 1 && whom.every(Boolean), `${w}x${h}, ${within}: every firm's name shown stands whole (${whom.filter((x) => !x).length} of ${whom.length} cut)`);
+  await m.ctx.close();
 }
 
 {
@@ -472,6 +489,13 @@ for (const [w, h, tab] of [[320, 568, null], [360, 740, null], [320, 568, "ledge
     const list = await bars(m.page);
     ok(drawn(list), `${label}: every sector's band, figure and mark stand whole inside their cell: ${JSON.stringify(list.slice(0, 3))}`);
     ok(await joined(m.page), `${label}: and the scale's sign stands on the line of its figure`);
+  }
+  if (tab && w < 900) {
+    const t = await booked(browser, w, h, { hash: "#scope=name%3ASYE500" });
+    const rows = await lines(t.page);
+    ok(rows.length >= 8 && Math.max(...rows) <= 2, `${label}: a window's times and its contract take two lines at most: ${rows.join(" ")}`);
+    eq(await filled(t.page), [], `${label}: and four digits fit on either side`);
+    await t.ctx.close();
   }
   if (tab || w >= 900) {
     const mat = await m.page.evaluate(() => { const e = document.getElementById("sfMatrix"); return { over: e.scrollHeight > e.clientHeight + 1, tab: e.getAttribute("tabindex"), role: e.getAttribute("role") }; });
@@ -851,7 +875,9 @@ const DEEP_ROWS = respondWith(DEEP)(new URL("https://x.test/api/flows/ledger?sco
     ["a small phone's names keep a wide phone's columns", "js", [["(w < 300 ? 32 : w < 420 ? 46 : 72)", "72"], ["min: w < 300 ? 50 : 76", "min: 64"]], async (page) => (await audit(page)).length === 0, "", { w: 320, h: 568, mount: { html: HTML } }],
     ["a ticker beside its mark given the room of a ticker alone", "js", [["min: w < 300 ? 50 : 76", "min: w < 300 ? 50 : 64"]], async (page) => named(await tickers(page), 1), "", { w: 390, h: 844, mount: { html: HTML } }],
     ["a small phone's tilt band cut at the edge of its cell", "css", [["  .sf-st td.tl .tw { flex-wrap: wrap; gap: 2px 6px; }\n", ""]], async (page) => drawn(await bars(page)), "", { w: 320, h: 568 }],
-    ["a firm's name in a column too narrow for it", "css", [["  .sf-names .lx-tf { display: none; }\n", ""]], async (page) => (await firms(page)).length === 0, "", { mount: { html: HTML } }],
+    ["a small phone's contract on three lines", "css", [["  .sf-wt .h-contract { width: 23%; }\n", "  .sf-wt .h-contract { width: 19%; }\n"]], async (page) => Math.max(...await lines(page)) <= 2, "#scope=name%3ASYE500", { w: 320, h: 568 }],
+    ["a small phone's window figures with no room for four digits", "css", [["  .sf-wt .h-contract { width: 23%; }\n", "  .sf-wt .h-contract { width: 30%; }\n"]], async (page) => (await filled(page)).length === 0, "#scope=name%3ASYE500", { w: 320, h: 568 }],
+    ["a firm's name in a column too narrow for it", "css", [["  :is(.sf-names, .sf-allbody) .lx-tf { display: none; }\n", ""]], async (page) => (await firms(page)).length === 0, "", { mount: { html: HTML } }],
     ["a small phone's window heads cut", "css", [["  .sf-wt thead th { white-space: normal; }\n", ""]], async (page) => (await audit(page)).length === 0, "#scope=name%3A" + BUSIEST, { w: 320, h: 568, mount: { world: DEEP } }],
     ["a small phone's scale parted from its sign", "css", [[" white-space: normal; text-wrap: balance; }", " white-space: normal; }"]], (page) => joined(page), "", { w: 320, h: 568 }],
     ["a small phone's flow figures cut", "css", [["  .sf-fl .fl-lab { white-space: normal; }\n", ""]], async (page) => (await audit(page)).length === 0, "#w=flow", { w: 320, h: 568 }],
