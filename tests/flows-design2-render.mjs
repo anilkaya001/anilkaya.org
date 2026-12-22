@@ -48,8 +48,9 @@ const PIN = /<button type="button" class="fx-pin" id="fxPin"[\s\S]*?<\/button>/;
 const LEAD = /\s*<div class="fx-bar-lead hm-head" id="hmHead">[\s\S]*?<\/div>/;
 const SKY = [/\n<i class="fx-sky" id="fxSky"[^>]*><\/i>/, /<button type="button" class="fx-sky-b" id="fxSkyB"[\s\S]*?<\/button>\s*/, /\s*<div class="lx-line" id="fxSkyL"[\s\S]*?<\/div>/, /<i hidden data-defer="sky" data-src="[^"]+"><\/i>\n/];
 const PIECES = [/\n<script src="\/assets\/js\/flows-lux(?:-(?:table|home|name|macro))?\.js\?v=\d+" defer><\/script>/g, /<script src="\/assets\/js\/flows-(?:glass|door)\.js\?v=\d+" defer><\/script>\n/g, /<i hidden data-defer="(?:sheets|wall)" data-src="[^"]+" data-css="[^"]+"><\/i>\s*/g];
+const BAR_CHART = /<i hidden data-defer="bar-ask" data-src="\/assets\/js\/flows-chart\.js\?v=\d+"><\/i>\n/;
 const undo = (html) => {
-  let out = html.replace(LINK, "").replace(WAIT, "").replace(' data-design="2" data-lux="1"', "").replace(GROUND, "").replace(PIN, "").replace('data-glance="on"', 'data-glance="off"');
+  let out = html.replace(BAR_CHART, "").replace(LINK, "").replace(WAIT, "").replace(' data-design="2" data-lux="1"', "").replace(GROUND, "").replace(PIN, "").replace('data-glance="on"', 'data-glance="off"');
   for (const re of [...PIECES, ...SKY]) out = out.replace(re, "");
   return PAGES.designOpen(html) ? out.replace(DOOR, "").replace(FOOT, "") : out;
 };
@@ -144,7 +145,8 @@ async function routeFailures(rows) {
         if ((key === "overview" && all !== base) !== bento) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 ${bento ? "served the bento where Home is not" : "served Home without the bento"}`);
         const fin = FIN.test(all);
         if ((key === "ticker" && all !== base) !== fin) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 ${fin ? "declared the financials group off a name's page" : "served a name's page without its financials group"}`);
-        if (bento ? homeFrame(undo(all)) !== homeFrame(base) || all.includes('id="hmAlerts"') || all.includes('id="ccVerdict"') : undo(all).replace(FIN, "") !== base) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 changed more than the attribute, the links, the rail's pin, on Home the stage, its title and its own files and, on a name's page, the financials group`);
+        if ((all.match(/\/assets\/js\/flows-chart\.js/g) || []).length !== 1 && all.includes('id="fxPal"')) fails.push(`${pathname} as ${user}: the chart file the bar draws with is not named exactly once`);
+        if (bento ? homeFrame(undo(all)) !== homeFrame(base.replace(BAR_CHART, "")) || all.includes('id="hmAlerts"') || all.includes('id="ccVerdict"') : undo(all).replace(FIN, "") !== base.replace(BAR_CHART, "")) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 changed more than the attribute, the links, the rail's pin, on Home the stage, its title and its own files and, on a name's page, the financials group`);
         if (listed && all.includes('id="fxSide"') !== PIN.test(all)) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 ${PIN.test(all) ? "pinned a page with no rail" : "left a rail without its pin"}`);
         const mine = await call(pathname, user, { ...OPEN, FLOWS_DESIGN: "owner" });
         const signedInOwner = user === "anilkaya" && !base.includes('<main class="flows-auth"') && !base.includes('<main class="fx-doc"');

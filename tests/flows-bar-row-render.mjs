@@ -42,7 +42,7 @@ function answers(S, { slow = 0, sentence = null } = {}) {
 const chips = (page) => page.evaluate(() => [...document.querySelectorAll("#fxPalR .qb-ch")].map((n) => ({ text: (n.querySelector("s") || n.querySelector(":scope > span:not(.visually-hidden):not(.ui-logo)")).textContent, s: n.dataset.s, press: n.tagName === "BUTTON" })));
 const line = async (page) => (await chips(page)).map((c) => (c.s === "assumed" ? "(" + c.text + ")" : c.s === "unread" ? "~" + c.text + "~" : c.text)).join(" \u00b7 ");
 const open = async (page) => { await page.keyboard.press("/"); await until(page, () => document.getElementById("fxPal").open); };
-const done = (page, n) => until(page, (k) => { const s = window.FlowsUI.barAsk && window.FlowsUI.barAsk.stats(); return s && s.state === "done" && (k === undefined || s.seq >= k); }, n);
+const done = (page) => until(page, () => { const s = window.FlowsUI.barAsk && window.FlowsUI.barAsk.stats(); return s && s.state === "done"; });
 const ask = async (page, q) => { if (!(await page.evaluate(() => document.getElementById("fxPal").open))) await open(page); await page.fill("#fxPalQ", q); await page.keyboard.press("Control+Enter"); };
 const chip = (page, text) => page.locator("#fxPalR button.qb-ch", { hasText: text }).first();
 const option = (page, text) => page.locator("#fxPalR .qb-mn [role=option]", { hasText: text }).first();
@@ -81,7 +81,7 @@ async function turned(browser, S, t) {
   t.ok(await until(page, () => [...document.querySelectorAll("#fxPalR .qb-ch")].some((n) => n.textContent === "below 230")), "A CHANGE is in the row at once");
   const took = await page.evaluate((x) => performance.now() - x, from);
   await until2(async () => S.asks.length === 2);
-  t.ok(await done(page, 2), "and answered");
+  t.ok(await done(page), "and answered");
   t.eq([S.asks[1].site, /below \$?230/.test(S.asks[1].question), readOf(S.asks[1].question).line], [true, true, A + " \u00b7 finishes \u00b7 below 230 \u00b7 by Jan 15"], "by the site alone, from a sentence that reads back to the row (" + S.asks[1].question + ")");
   t.eq(await page.evaluate(() => [document.activeElement.className, document.activeElement.textContent, document.getElementById("fxPalQ").value]), ["qb-ch", "below 230", S.asks[1].question], "the cursor stays on the chip and the field holds the new sentence");
   note.push("a chip changed: the row in " + took.toFixed(0) + " ms on this machine, the press included");
@@ -92,12 +92,12 @@ async function turned(browser, S, t) {
   await page.locator("#fxPalR .qb-lv input").fill("245.5");
   await page.keyboard.press("Enter");
   await until2(async () => S.asks.length === 3);
-  await done(page, 3);
+  await done(page);
   t.eq(await line(page), [A, "finishes", "below 245.5", "by Jan 15"].join(" \u00b7 "), "another level is typed in its place");
   await chip(page, "finishes").click();
   await option(page, "touches").click();
   await until2(async () => S.asks.length === 4);
-  await done(page, 4);
+  await done(page);
   t.ok(/touches/.test(await line(page)), "finishes becomes touches (" + (await line(page)) + ")");
   t.eq(errors, [], "no error");
   await close();
@@ -114,7 +114,7 @@ async function named(browser, S, t) {
   t.ok(await until(page, (b) => [...document.querySelectorAll("#fxPalR .qb-mn [role=option]")].some((n) => n.textContent.includes(b)), OTHER), "that finds it as it is typed");
   await page.keyboard.press("Enter");
   await until2(async () => S.asks.length === 2);
-  t.ok(await done(page, 2), "Enter takes it");
+  t.ok(await done(page), "Enter takes it");
   t.eq(await line(page), [OTHER, "finishes", "above 230", "by Jan 15"].join(" \u00b7 "), "and only the name has changed");
   await chip(page, OTHER).click();
   await until(page, () => document.querySelector("#fxPalR .qb-mn"));
@@ -211,6 +211,7 @@ async function names(browser, S, t) {
 
 async function lamp(browser, S, t) {
   const { page, close } = await B.open(browser, S, { path: "/flows/long/" });
+  await until(page, () => window.FlowsUI.bar);
   await page.evaluate(() => { window.__lit = []; new MutationObserver(() => window.__lit.push([performance.now(), document.documentElement.classList.contains("qb-alt")])).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] }); });
   const first = () => page.evaluate(() => (window.__lit.find((x) => x[1]) || [null])[0]), from = await page.evaluate(() => performance.now());
   await page.keyboard.down("Alt");

@@ -30,7 +30,7 @@ button.qb-ch:hover, button.qb-ch[aria-expanded="true"] { background: var(--fill-
 .qb-mn [role="option"][aria-selected="true"] { font-weight: 600; }
 .qb-mn [role="option"][aria-selected="true"]::before { content: ""; flex: none; width: 4px; height: 4px; margin-left: -6px; border-radius: 50%; background: var(--label-1); }
 .qb-lv { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; padding: 0 6px 6px 10px; border-bottom: 1px solid var(--sep); color: var(--label-3); font: var(--t-footnote); }
-.qb-lv input, .qb-nf { min-width: 0; min-height: 32px; margin: 0; padding: 0 4px; border: 0; background: none; color: var(--label-1); font: var(--t-callout); font-variant-numeric: tabular-nums; outline-offset: -2px; }
+.qb-lv input, .qb-nf { min-width: 0; min-height: 32px; margin: 0; padding: 0 4px; border: 0; background: none; color: var(--label-1); font: var(--t-callout); font-variant-numeric: tabular-nums; border-radius: 7px; outline-offset: -2px; }
 .qb-lv input { flex: 1 1 60px; width: 60px; }
 .qb-lv input[aria-invalid="true"] { color: var(--down); }
 .qb-lv button { flex: none; min-height: 28px; padding: 0 10px; border: 0; border-radius: 7px; background: var(--fill-2); color: var(--label-1); font: var(--t-footnote); cursor: pointer; }
