@@ -523,7 +523,7 @@ async function sheetFit(mutate) {
 
 async function pillRoom(mutate) {
   const fails = [], need = (c, m) => { if (!c) fails.push(m); };
-  const w = await open(browser, { url: TICKER_URL("SYO001"), slug: "ticker", html: harnessHtml({ mode: "on", slug: "ticker", active: "ticker" }), records: {}, topBody: FX.top(), mutate });
+  const w = await open(browser, { url: TICKER_URL("SYO001"), slug: "ticker", html: harnessHtml({ mode: "on", slug: "ticker", active: "ticker" }), records: { SYO001: FX.record({ ticker: "SYO001" }) }, topBody: FX.top(), mutate });
   await waitOracle(w.page);
   await settle(w.page, 400);
   const seen = () => w.page.evaluate(() => { const o = document.getElementById("fxOracle"); return { room: parseFloat(document.body.style.getPropertyValue("--orc-pill-w")) || 0, drawn: o.classList.contains("has-pill") && o.dataset.room === "1", told: window.__told, wide: document.querySelector(".orc-pill").getBoundingClientRect().width }; });

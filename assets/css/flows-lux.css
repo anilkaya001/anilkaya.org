@@ -223,6 +223,7 @@
 }
 @media (min-width: 900px) and (pointer: coarse) {
   .flows-body[data-lux="1"] .fx-bar > :is(.fx-search, .ui-fresh, .ak-dock-tab, .fx-sky-b) { min-width: 44px; justify-content: center; }
+  .flows-body[data-lux="1"] .fx-bar > .fx-search.fx-mem[data-member-open] { min-width: 44px; }
   .flows-body[data-lux="1"] .fx-bar .fx-iconbtn { width: 44px; height: 44px; margin: 0 2px 0 -8px; }
   .flows-body[data-lux="1"] .fx-bar .hm-play { height: 44px; }
 }

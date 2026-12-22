@@ -1423,7 +1423,7 @@ export const SCENARIOS = {
         await openDialog(p, "since");
         await until(p.page, () => document.querySelectorAll("#fmSince .fm-g").length > 0);
         await p.page.evaluate(AXE);
-        const run = () => p.page.evaluate(async () => (await window.axe.run(document.querySelector("dialog[open]"), { rules: { region: { enabled: false } }, resultTypes: ["violations"] })).violations.map((v) => v.id + ":" + v.nodes.map((n) => n.target.join(" ")).join("|")));
+        const run = () => p.page.evaluate(async () => (await Promise.all(document.getAnimations().filter((x) => Number.isFinite(x.effect.getComputedTiming().endTime)).map((x) => x.finished.catch(() => null))), await window.axe.run(document.querySelector("dialog[open]"), { rules: { region: { enabled: false } }, resultTypes: ["violations"] })).violations.map((v) => v.id + ":" + v.nodes.map((n) => n.target.join(" ")).join("|")));
         eq(await run(), [], "axe finds nothing in the Since dialog at " + w);
         await p.page.keyboard.press("Escape");
         await until(p.page, () => document.querySelectorAll("dialog[open]").length === 0);
@@ -1476,7 +1476,7 @@ export const SCENARIOS = {
   async phone(b) {
     const model = sinceModel({ now: W.SN.NOW, prevSeenMs: W.SN.PREV, ...W.SN.worldOf(W.SN.PREV) });
     for (const kind of ["list", "since"]) {
-      await using(b, "moves", { state: W.fakeMe({ names: names("SYA", 30, 1), universe: UNI, since: model }), w: 320, h: 568, mobile: true }, async (p) => {
+      await using(b, kind === "since" ? "overview" : "moves", { state: W.fakeMe({ names: names("SYA", 30, 1), universe: UNI, since: model }), w: 320, h: 568, mobile: true }, async (p) => {
         await openDialog(p, kind);
         await settle(p.page, 300);
         const m = await p.page.evaluate(() => { const d = document.querySelector("dialog[open]"), s = d.querySelector(".fm-b"), r = d.getBoundingClientRect(); return { fits: s.scrollWidth <= s.clientWidth + 1, inside: r.left >= 0 && r.right <= innerWidth + 1 && r.top >= 0 && r.bottom <= innerHeight + 1, over: s.scrollWidth - s.clientWidth }; });
