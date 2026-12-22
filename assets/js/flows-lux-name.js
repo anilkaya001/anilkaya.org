@@ -7,7 +7,7 @@
   const known = (xs) => (Array.isArray(xs) ? xs.filter((v) => num(v) !== null) : []);
   const last = (xs) => { const v = known(xs); return v.length ? v[v.length - 1] : null; };
   const bound = (v, a, b) => Math.max(a, Math.min(b, v));
-  const YEAR = Math.sqrt(252), LEAST = 20;
+  const YEAR = Math.sqrt(252), LEAST = 20, SHORTEST = 3;
   const CELLS = Object.freeze({
     name: ["day", "iv", "rv", "np", "gex", "vol", "pc", "oi", "score"],
     fund: ["day", "iv", "rv", "vrp", "skew", "flow", "flip", "corr", "range"],
@@ -694,7 +694,7 @@
     return h("div", { class: "ln-sig" }, el, list);
   }
 
-  const yearly = (cd) => cd && cd.engine && Array.isArray(cd.engine.structures) && (cd.engine.expiries || []).some((e) => e.sessions >= 3) && bars(cd).px.length > 2 * LEAST && Boolean(document.querySelector('i[data-defer="days"]') && document.querySelector('i[data-defer="sheets"]'));
+  const yearly = (cd) => cd && cd.engine && Array.isArray(cd.engine.structures) && (cd.engine.expiries || []).some((e) => e.sessions >= SHORTEST) && bars(cd).px.length > 2 * LEAST && Boolean(document.querySelector('i[data-defer="days"]') && document.querySelector('i[data-defer="sheets"]'));
   function days(c, cd, X) {
     const el = h("div", { class: "lx-plot lx-bleed lx-cardplot" }, h("p", { class: "ln-wait" }, "Reading the year."));
     Promise.all([UI.defer("sheets"), UI.defer("days", { el, label: "The year of windows" })]).then(() => window.FlowsUI.daysLike && window.FlowsUI.daysLike.ready).then(() => {

@@ -1,6 +1,7 @@
 (() => {
   "use strict";
 
+  const NEEDS = 120;
   const WHY = Object.freeze({ SHOWN: 7, PHONE: 5, MOST: 0.5, OFFSET: 0.5, CADENCE_MS: 15 * 60 * 1000, SLACK_MS: 60 * 1000, LATE_MS: 45 * 60 * 1000, AGAIN_MS: 5 * 60 * 1000, RETRY_MS: 60 * 1000 });
   const fin = (v) => typeof v === "number" && Number.isFinite(v);
   const SHORT = Object.freeze({
@@ -59,7 +60,7 @@
     if (!body) return "failed";
     if (body.split) return body.split.status === "ok" ? null : "unpriced";
     if (body.status === "ok") return "unsplit";
-    return body.status === "absent" && fin(sessions) && sessions < 121 ? "short" : Object.hasOwn(LACK, body.status) ? body.status : "failed";
+    return body.status === "absent" && fin(sessions) && sessions <= NEEDS ? "short" : Object.hasOwn(LACK, body.status) ? body.status : "failed";
   }
 
   function priced(report, F) {

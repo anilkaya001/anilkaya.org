@@ -98,7 +98,7 @@ for (const [name, from, to] of [
   ["another day's split told as today's", 'if (day) return words.map((w) => day + ": " + w);', ""],
   ["ROWS NEVER ASKED FOR AGAIN", "return Number.isFinite(at) ? Math.max(", "return Number.isFinite(at) ? null && Math.max("],
   ["rows asked for all night", "if (!open) return null;", ""],
-  ["EVERY ABSENCE TOLD AS A SHORT RECORD", 'body.status === "absent" && fin(sessions) && sessions < 121 ? "short"', 'body.status === "absent" ? "short"'],
+  ["EVERY ABSENCE TOLD AS A SHORT RECORD", 'body.status === "absent" && fin(sessions) && sessions <= NEEDS ? "short"', 'body.status === "absent" ? "short"'],
   ["an unreadable night told as a missing name", 'Object.hasOwn(LACK, body.status) ? body.status : "failed"', '"absent"'],
   ["a count of names that leaves out who is missing", '"Only " + s.priced + " of its " + s.of', '"Only " + s.priced + " of its"'],
 ]) {
