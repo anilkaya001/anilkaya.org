@@ -1,0 +1,17 @@
+{"v":1,"by":"Pyodide 0.26.4, Python 3.12.1, numpy 1.26.4, scipy 1.12.0, pandas 2.2.0, statsmodels 0.14.2, matplotlib 3.5.2","stages":{
+"forecast-arima-challenge":{"h":"c1dbd78c77f98fcdabdd","starts":"TypeError: ufunc 'isfinite' not supported for the input types, and the inputs could not be safely coerced to any supported types according to the casting rule ''safe''"},
+"forecast-arima-lab":{"h":"51e22323869ccd711317","at":3,"out":"d=2: variance=2.022, lag-1 autocorr=-0.490\nd=1 whitens the walk; d>=2 overdifferences -> variance rises, lag-1 ACF -> -0.5","ms":90,"figs":1,"fig":"f8baa6a8881558c7f138","figBytes":13605},
+"forecast-arima-worked":{"h":"aeafc7e2990bb4367066","out":"Estimated persistence: 0.761\nOne-step forecast: 0.008","ms":18},
+"forecast-arma-challenge":{"h":"c1dbd78c77f98fcdabdd","starts":"TypeError: ufunc 'isfinite' not supported for the input types, and the inputs could not be safely coerced to any supported types according to the casting rule ''safe''"},
+"forecast-arma-lab":{"h":"77abc9d3646d54704849","at":7,"out":"impulse response: psi0=1.00, psi1=1.10, psi2=0.66\nMA adds 0.5 at lag 1; AR then decays every horizon at rate 0.6","ms":53,"figs":1,"fig":"3f6fd9acac0d128af763","figBytes":11939},
+"forecast-arma-worked":{"h":"aeafc7e2990bb4367066","out":"Estimated persistence: 0.761\nOne-step forecast: 0.008","ms":31},
+"forecast-correlation-challenge":{"h":"c1dbd78c77f98fcdabdd","starts":"TypeError: ufunc 'isfinite' not supported for the input types, and the inputs could not be safely coerced to any supported types according to the casting rule ''safe''"},
+"forecast-correlation-lab":{"h":"53f7dcbf25d224c97460","at":4,"out":"lag-1 sample ACF = 0.711   population phi = 0.65\n5 spurious spikes exceed +/-0.155 past lag 5 -- diagnostics are noisy","ms":79,"figs":1,"fig":"c4aee23b040a0b45f029","figBytes":12160},
+"forecast-correlation-worked":{"h":"aeafc7e2990bb4367066","out":"Estimated persistence: 0.761\nOne-step forecast: 0.008","ms":23},
+"forecast-evaluation-challenge":{"h":"c1dbd78c77f98fcdabdd","starts":"TypeError: ufunc 'isfinite' not supported for the input types, and the inputs could not be safely coerced to any supported types according to the casting rule ''safe''"},
+"forecast-evaluation-lab":{"h":"d7b0b27c1f953bdce838","at":6,"out":"rolling-origin RMSE  AR(1)=0.957  naive=1.034\nonly each origin's past is used; benchmark, horizon and window are fixed before comparing","ms":126,"figs":1,"fig":"da3013b9ab4d32500524","figBytes":6051},
+"forecast-evaluation-worked":{"h":"aeafc7e2990bb4367066","out":"Estimated persistence: 0.761\nOne-step forecast: 0.008","ms":17},
+"forecast-transformations-challenge":{"h":"c1dbd78c77f98fcdabdd","starts":"TypeError: ufunc 'isfinite' not supported for the input types, and the inputs could not be safely coerced to any supported types according to the casting rule ''safe''"},
+"forecast-transformations-lab":{"h":"c36d7d87a0c3e32718c6","at":4,"out":"lambda=0: variance ratio (late/early) = 0.96  (near 1 = stabilised)\nlambda=0 (log) turns multiplicative errors additive; forecasts must be back-transformed on this scale","ms":77,"figs":1,"fig":"7ee8310730a2520aadd6","figBytes":24101},
+"forecast-transformations-worked":{"h":"aeafc7e2990bb4367066","out":"Estimated persistence: 0.761\nOne-step forecast: 0.008","ms":24}
+}}

@@ -1,0 +1,1 @@
+{"name": "lab-home-render", "class": "N", "group": "shard", "timing": false, "medianS": 200, "timeoutS": 900, "shard": 9, "command": "node lab-home-render.mjs", "files": ["lab-home-render.mjs"], "covers": ["assets/css/site-lab.css","assets/js/lab-sky.js","assets/js/lab-suite.bundle.js","assets/js/lab-ui.js","assets/js/skill-catalog.js","index.html","lab/index.html"]}

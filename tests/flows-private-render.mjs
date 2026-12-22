@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { launch } from "./lib/browser.mjs";
 import * as PAGES from "../shared/flows-pages.js";
-import { macroPayload, ROOT } from "./lib/macro-world.mjs";
+import { ROOT } from "./lib/bench-rig.mjs";
 import { project } from "../server/routes/flows-macro.js";
 import { pmCardSection } from "../shared/flows-private.js";
 
