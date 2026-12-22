@@ -66,7 +66,7 @@
     if (c.note) c.note.hidden = c.host.textContent.includes(c.v.note);
   }
 
-  const drawn = "svg, canvas, table, ol, ul, dl, .qv-c, .qv-pair", still = (c) => c.host.childElementCount > 0 && !c.host.querySelector(drawn);
+  const drawn = "svg:not(.ui-g), canvas, table, ol, ul, dl, .qv-c, .qv-pair", still = (c) => c.host.childElementCount > 0 && !c.host.querySelector(drawn);
 
   const bare = (on) => { if (on) dlg.dataset.bare = "1"; else delete dlg.dataset.bare; };
   const slim = (on) => { if (on) dlg.dataset.slim = "1"; else delete dlg.dataset.slim; };

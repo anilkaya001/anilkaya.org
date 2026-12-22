@@ -583,7 +583,7 @@ const PLANTS = [
   [nameRules, f("define"), "a rank out of one", [["formatFixed(100 * v, { dp: 0 }) + \" of 100\"", "formatFixed(v, { dp: 0 }) + \" of 100\""]]],
   [nameRules, f("beside"), "the lines not started together", [["round(x / a[0] - 1, 5)", "round(x / a[a.length - 1] - 1, 5)"]]],
   [nameRules, f("beside"), "two sessions under one day", [["one = quotes.every((q) => q.session === quotes[0].session)", "one = true"]]],
-  [nameRules, f("define"), "a figure in place of a meaning", [["place, next: askable(key, t || null) || askable(key, \"SPY\"), note: t && !has && ready ? \"No figure of its own is stored for \" + t + \".\" : null, line: d.what", "place, next: null, note: null, line: d.title + \".\""]]],
+  [nameRules, f("define"), "a figure in place of a meaning", [["place, next: askable(key, t || null), note: t && !has && ready ? \"No figure of its own is stored for \" + t + \".\" : null, line: d.what", "place, next: null, note: null, line: d.title + \".\""]]],
   [marketRules, f("market"), "the ranking turned round", [["rows.sort((a, b) => (order === \"low\" ? a.v - b.v : b.v - a.v)", "rows.sort((a, b) => (order === \"low\" ? b.v - a.v : a.v - b.v)"]]],
   [marketRules, f("market"), "an absent market value ranked as the smallest", [["&& (column !== \"mcap\" || v > 0)", ""]]],
   [marketRules, f("market"), "the day of a ranking never said", [["[lead + on + tail, lead + tail + \" That was\" + on + \".\"].find(", "[lead + tail, lead + tail].find("]]],
