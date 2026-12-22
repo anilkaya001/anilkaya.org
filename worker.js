@@ -4,7 +4,8 @@ import {
   parseCredentials, readMembers, memberOf, throttleBucket, throttleAddress, loginNameKey, staleFailureCutoff, verifyCredential,
   signFlowsSession, verifyFlowsSession, isLearnAudience, isLocked, nextFailureState, sessionEpoch, timingSafeEqual,
 } from "./shared/flows-auth.js";
-import { FLOWS_PAGES, modelName, neuronProvenance, notFoundPage } from "./shared/flows-pages.js";
+import { ASSET_VERSION, FLOWS_PAGES, modelName, neuronProvenance, notFoundPage } from "./shared/flows-pages.js";
+import { siteAhead, speculateOn, speculationHeader } from "./shared/flows-speculate.js";
 import * as FLOWS_ASK from "./shared/flows-ask.js";
 import * as FLOWS_NEURON from "./shared/flows-neuron.js";
 import * as FLOWS_SCREEN from "./shared/flows-neuron-screen.js";
@@ -50,8 +51,10 @@ import { flowsEventRiskRows } from "./server/routes/flows-eventrisk.js";
 import { eventRiskOpen } from "./shared/flows-er-switch.js";
 import { flowsOracleRows } from "./server/routes/flows-oracle.js";
 import { flowsIdentityRows, keepsOwnCache } from "./server/routes/flows-identity.js";
+import { flowsOddsRows } from "./server/routes/flows-odds.js";
 import { flowsLedgerRows, ledgerReader } from "./server/routes/flows-ledger.js";
 import { flowsRotationRows } from "./server/routes/flows-rotation.js";
+import { flowsFieldRows } from "./server/routes/flows-field.js";
 import { flowsAheadRows } from "./server/routes/flows-ahead.js";
 import { flowsClosesRows } from "./server/routes/flows-closes.js";
 import { flowsPayoffsRows } from "./server/routes/flows-payoffs.js";
@@ -3521,6 +3524,7 @@ flowsOracleRows({ store: FLOWS_STORE, ensureFlowsTables, isOwner: (env, username
 flowsVoldeskRows({ store: FLOWS_STORE, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username), passthrough, recallLastGood, storeGone }),
 flowsLedgerRows({ store: FLOWS_STORE, ensureFlowsTables, readLiveRows: FLOWS_LIVE.readLiveRows, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
 flowsRotationRows({ store: FLOWS_STORE, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
+flowsFieldRows({ store: FLOWS_STORE, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
 flowsClosesRows({ store: FLOWS_STORE }),
 flowsAheadRows({ store: FLOWS_STORE }),
 flowsPayoffsRows({ store: FLOWS_STORE }),
@@ -3530,6 +3534,7 @@ flowsPushRows({ isOwner: (env, username) => rtIsOwner(rtSwitches(env), username)
 flowsMeRows({ store: MEMBER_STORE, flowsStore: FLOWS_STORE, readLiveRows: FLOWS_LIVE.readLiveRows, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
 flowsMacroRows({ readServed, passthrough, macroOn, macroLiveOn, serveCachedVendorRead, vendorGate, buildNow: buildMacroNow, nightlyFreshHeaders, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
 flowsIdentityRows({ readFlowsPayload, storeGone }),
+flowsOddsRows({ readWithFirst: (env, key, family) => FLOWS_STORE.readWithFirst(env, key, family), storeGone }),
 flowsFilmRows(),
 flowsPageRows({ currentFlowsUser, readFlowsSummary: readHomeSummary, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username), macroOn, macroLiveOn,
   scenesOn: (env, username) => {
@@ -4232,7 +4237,7 @@ async function route(request, env, url, ctx) {
   return env.ASSETS.fetch(request);
 }
 
-function finalize(response, request, url) {
+function finalize(response, request, url, env) {
   const out = new Response(response.body, response);
   for (const [name, value] of Object.entries(SECURITY_HEADERS)) out.headers.set(name, value);
 
@@ -4253,6 +4258,7 @@ function finalize(response, request, url) {
   } else if (contentType.includes("text/html")) {
 
     out.headers.set("Cache-Control", "no-cache");
+    if (cacheableStatus && cacheableMethod && speculateOn(env) && siteAhead(url.pathname)) out.headers.set("Speculation-Rules", speculationHeader(ASSET_VERSION));
   } else if (cacheableStatus && cacheableMethod && url.searchParams.has("v") && url.pathname.startsWith("/assets/")) {
 
     out.headers.set("Cache-Control", "public, max-age=31536000, immutable");
@@ -4350,7 +4356,7 @@ export default {
     const url = new URL(request.url);
     const started = Date.now();
     const done = (response) => {
-      const out = finalize(response, request, url);
+      const out = finalize(response, request, url, env);
       if (meterOn(env) && url.pathname.startsWith("/api/")) out.headers.set("Server-Timing", "total;dur=" + Math.max(0, Date.now() - started));
       return out;
     };

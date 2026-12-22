@@ -258,7 +258,7 @@
   "structure": 0,
   "overflowPx": 0,
   "targetsUnder24": 0,
-  "targetsUnder44": 17
+  "targetsUnder44": 15
  },
  "ticker@390": {
   "contrast": 0,
@@ -266,7 +266,7 @@
   "structure": 0,
   "overflowPx": 0,
   "targetsUnder24": 0,
-  "targetsUnder44": 16
+  "targetsUnder44": 14
  },
  "ticker@1440": {
   "contrast": 0,
@@ -298,6 +298,29 @@
   "overflowPx": 0,
   "targetsUnder24": 0
  },
+ "field@320": {
+  "contrast": 0,
+  "names": 0,
+  "structure": 0,
+  "overflowPx": 0,
+  "targetsUnder24": 0,
+  "targetsUnder44": 3
+ },
+ "field@390": {
+  "contrast": 0,
+  "names": 0,
+  "structure": 0,
+  "overflowPx": 0,
+  "targetsUnder24": 0,
+  "targetsUnder44": 3
+ },
+ "field@1440": {
+  "contrast": 0,
+  "names": 0,
+  "structure": 0,
+  "overflowPx": 0,
+  "targetsUnder24": 0
+ },
  "rotation@320": {
   "contrast": 0,
   "names": 0,
@@ -315,6 +338,29 @@
   "targetsUnder44": 0
  },
  "rotation@1440": {
+  "contrast": 0,
+  "names": 0,
+  "structure": 0,
+  "overflowPx": 0,
+  "targetsUnder24": 0
+ },
+ "screen@320": {
+  "contrast": 0,
+  "names": 0,
+  "structure": 0,
+  "overflowPx": 0,
+  "targetsUnder24": 0,
+  "targetsUnder44": 0
+ },
+ "screen@390": {
+  "contrast": 0,
+  "names": 0,
+  "structure": 0,
+  "overflowPx": 0,
+  "targetsUnder24": 0,
+  "targetsUnder44": 0
+ },
+ "screen@1440": {
   "contrast": 0,
   "names": 0,
   "structure": 0,

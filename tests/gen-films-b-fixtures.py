@@ -94,6 +94,7 @@ def did():
     write("did", {
         "data": digest(y.ravel(), 1), "a": a, "b": b, "crit": crit, "gap": gap, "stray": np.abs(a[:law] - b[:law] - gap).max(),
         "gainA": a[law:].mean() - a[:law].mean(), "gainB": b[law:].mean() - b[:law].mean(),
+        "walk": [[a[law:k].mean() - a[:law].mean(), b[law:k].mean() - b[:law].mean()] for k in range(law + 1, t + 1)],
         "dates": dates, "fixed": fixed, "clustered": clustered, "quarters": quarters, "event": event, "bends": bends,
         "even": so.brentq(lambda q: np.interp(q, [x for x, _ in bends], [e for _, e in bends]), 1.4, 7.0),
     })
@@ -145,7 +146,10 @@ def logit():
         curves.append([b, float(sm.Logit(y, X).loglike(np.array([-b * mid, b])))])
     points = [[q, float(line.predict([[1, q]])[0]), float(fit.predict([[1, q]])[0]), float(twin.predict([[1, q]])[0]), float(fit.params[1] * st.logistic.pdf(fit.params[0] + fit.params[1] * q))] for q in (0.0, 1.3, 4.0, 5.4, 7.4, 9.9, 10.5, 12.0)]
     inside = line.predict(X)
+    cuts = np.arange(121) / 10
+    missed = ((hours[None, :] >= cuts[:, None]) != (y == 1)).sum(1)
     write("logit", {
+        "cuts": [[float(cuts[k]), int(missed[k])] for k in (0, 25, 40, 47, 53, 62, 90, 120)], "best": [float(cuts[missed.argmin()]), int(missed.min())],
         "data": digest(hours, 1) + digest(y, 0), "passed": int(y.sum()), "line": line.params, "logit": fit.params, "probit": twin.params, "top": fit.llf, "mid": mid,
         "apart": apart, "over": int(((inside > 1) | (inside < 0)).sum()), "average": fit.get_margeff(at="overall").margeff[0], "curves": curves, "points": points,
         "chances": np.where(y == 1, fit.predict(X), 1 - fit.predict(X)),

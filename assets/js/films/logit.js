@@ -35,6 +35,13 @@
   const chance = (q, b, mid) => curve((q.y ? 1 : -1) * b * (q.h - mid));
   const height = (rows, b, mid) => rows.reduce((s, q) => s - Math.log1p(Math.exp((q.y ? -1 : 1) * b * (q.h - mid))), 0);
 
+  const wrong = (rows, cut) => rows.filter((q) => (q.h >= cut) !== (q.y === 1)).length;
+  function sorted(rows) {
+    let best = [0, rows.length];
+    for (let k = 0; k <= 10 * MOST; k++) { const n = wrong(rows, k / 10); if (n < best[1]) best = [k / 10, n]; }
+    return best;
+  }
+
   function study(rows) {
     const line = math.line(rows.map((q) => q.h), rows.map((q) => q.y)), logit = climb(rows, false), probit = climb(rows, true);
     const straight = (h) => line.a + line.b * h, at = (h) => curve(logit.a + logit.b * h), too = (h) => math.cdf(probit.a + probit.b * h);
@@ -43,7 +50,7 @@
     for (let i = 0; i <= 1200; i++) apart = Math.max(apart, Math.abs(at(i / 100) - too(i / 100)));
     return {
       line, logit, probit, straight, at, too, slope, apart, passed: rows.filter((q) => q.y).length, over: rows.filter((q) => straight(q.h) > 1 || straight(q.h) < 0).length,
-      mean: math.mean(rows.map((q) => slope(q.h))), top: height(rows, logit.b, logit.mid), me: rows.reduce((m, q, i) => (q.h > rows[m].h ? i : m), 0),
+      best: sorted(rows), mean: math.mean(rows.map((q) => slope(q.h))), top: height(rows, logit.b, logit.mid), me: rows.reduce((m, q, i) => (q.h > rows[m].h ? i : m), 0),
     };
   }
 
@@ -64,10 +71,10 @@
     return out;
   }
 
-  const frame = (box, tight) => (tight ? [1.03, -0.03] : [small(box) ? 1.55 : 1.42, -0.3]);
-  const spot = (h, v, box) => { const [hi, lo] = frame(box); return [box.x + h / MOST * box.w, box.y + (hi - v) / (hi - lo) * box.h]; };
+  const frame = (tight) => (tight ? [1.03, -0.03] : [1.55, -0.3]);
+  const spot = (h, v, box) => { const [hi, lo] = frame(); return [box.x + h / MOST * box.w, box.y + (hi - v) / (hi - lo) * box.h]; };
   function scene(p, s, box, tight) {
-    const [hi, lo] = frame(box, tight), H = box.h * (tight ? 0.64 : 1), X = (h) => box.x + h / MOST * box.w, Y = (v) => box.y + (hi - v) / (hi - lo) * H,
+    const [hi, lo] = frame(tight), H = box.h * (tight ? 0.64 : 1), X = (h) => box.x + h / MOST * box.w, Y = (v) => box.y + (hi - v) / (hi - lo) * H,
       deep = box.y + box.h;
     p.as("rail").hairline(box.x, Y(1), box.x + box.w, Y(1), { k: 0.3 }).hairline(box.x, Y(0), box.x + box.w, Y(0), { k: 0.3 });
     if (!tight) { p.label("one", box.x, Y(1) + (small(box) ? 7 : 9), "passed, 100%"); p.label("nil", box.x + box.w, Y(0) + (small(box) ? 7 : 9), "failed, 0%", { align: "r" }); }
@@ -94,20 +101,29 @@
   const clock = (h) => fixed(h, 1) + " hours";
 
   const theOutcomes = {
-    id: "outcomes", kind: "Zeros and ones", hold: 7000,
+    id: "outcomes", kind: (s) => (s.held ? "On the wrong side" : "Zeros and ones"), hold: 7000,
     start: { fall: 1, show: 1 }, drive: { show: [[300, 0], [1100, 1]], fall: [[500, 0], [3600, 1, "line"]] },
     down: (s, i) => ease((s.fall - (i === s.q.me ? 0 : 0.14 + 0.6 * scatter(i))) / 0.26),
-    figure: (s) => s.rows.filter((q, i) => q.y && theOutcomes.down(s, i) > 0.5).length + " of " + N,
-    say: () => "Each student passed or failed. Nothing lies between.",
-    note: () => "Simulated: 140 students, placed by their hours of study.",
+    at(s) { if (s.cut === undefined) s.cut = s.q.best[0]; s.line = one(s.cut); s.miss = wrong(s.rows, s.line); },
+    figure: (s) => (s.held ? { text: s.miss + " of " + N, tone: "amber" } : s.rows.filter((q, i) => q.y && theOutcomes.down(s, i) > 0.5).length + " of " + N),
+    say: (s) => (s.held ? `Cut at ${clock(s.line)}: ${s.miss} students land on the wrong side.` : "Each student passed or failed. Nothing lies between."),
+    note(s) {
+      if (!s.held) return "Simulated: 140 students, placed by their hours of study.";
+      return `Even the best cut, at ${clock(s.q.best[0])}, misses ${s.q.best[1]}. Zeros and ones need a chance, not a cut.`;
+    },
     draw(p, s, box) {
       const c = scene(p, s, box);
       hours(p, box);
+      if (s.held) p.as("cut", { from: null }).beam(c.X(s.cut), c.Y(1.32), c.X(s.cut), c.Y(-0.27), { tone: "ice", w: small(box) ? 1.1 : 1.5, k: 0.7 });
       p.as("obs");
       s.rows.forEach((q, i) => {
-        const u = this.down(s, i), [x, row, , n] = c.seat[i], y = mix(c.Y(0.5) - (row - (n - 1) / 2) * c.dy, c.Y(q.y) - (q.y ? 1 : -1) * (row + 0.9) * c.dy, u);
-        if (i === s.q.me) p.me(x, y); else p.as("obs").point(x, y, { r: c.r, k: s.show * mix(0.26, 0.56, u) });
+        const off = s.held && (q.h >= s.line) !== (q.y === 1), u = this.down(s, i), [x, row, , n] = c.seat[i], y = mix(c.Y(0.5) - (row - (n - 1) / 2) * c.dy, c.Y(q.y) - (q.y ? 1 : -1) * (row + 0.9) * c.dy, u);
+        if (i === s.q.me) p.me(x, y); else p.as("obs").point(x, y, { r: c.r, k: off ? 0.95 : s.show * mix(0.26, 0.56, u), tone: off ? "amber" : "white" });
       });
+    },
+    touch: {
+      key: "cut", min: 0, max: MOST, step: 0.1, after: 3800, label: "A cut in hours", hint: "Sort them with one cut",
+      text: (s) => clock(s.line) + ", " + s.miss + " on the wrong side", at: (s, box) => spot(s.cut, 0.5, box), of: reach,
     },
   };
 
@@ -195,7 +211,7 @@
       p.as("fall", { from: null }).area(pts, box.y + box.h, { tone: "ice", core: 0.05, glow: 0.01 });
       p.label("flat", box.x, box.foot, "flat");
       p.label("step", box.x + box.w, box.foot, "a step", { align: "r" });
-      p.label("b", clamp(z.X(s.b), box.x + 92, box.x + box.w - 100), box.foot, "steepness " + fixed(s.b, 2), { align: "c", hot: true });
+      p.label("b", clamp(z.X(s.b), box.x + 92 * p.z, box.x + box.w - 104 * p.z), box.foot, "steepness " + fixed(s.b, 2), { align: "c", hot: true });
       p.me(z.X(s.b), z.Y(s.l));
     },
     touch: {
@@ -240,7 +256,7 @@
   const pictures = [theOutcomes, theLine, theCurve, theLikelihood, theSlope];
 
   const FILM = { title: "Logit and probit", poster: 3, make, pictures };
-  const PURE = { N, MOST, world, study, climb, chance, height, curve };
+  const PURE = { N, MOST, world, wrong, study, climb, chance, height, curve };
   if (typeof document === "undefined") { globalThis.__FilmTest = Object.assign(PURE, FILM); return; }
   L.film("logit", FILM);
 })();

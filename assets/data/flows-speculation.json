@@ -59,7 +59,10 @@
               "/flows/strategy/*",
               "/flows/desk/*",
               "/flows/flowlab/*",
-              "/flows/waterfall/*"
+              "/flows/waterfall/*",
+              "/",
+              "/lab/*",
+              "/articles/*"
             ]
           },
           {

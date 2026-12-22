@@ -498,6 +498,7 @@ button.ft-idea-t:hover { color: var(--accent-ink); }
 .ftg-cross-h { stroke: var(--label-2); stroke-opacity: 1; stroke-dasharray: 4 4; }
 .ftg-xtag[hidden] { display: none; }
 .ftg-xtag rect { fill: var(--label-2); }
+.ftg-xtag rect:first-child { fill: var(--surface-1); }
 .ftg-xtag text, .ftg-ptag text { fill: var(--surface-1); font-size: 11px; font-weight: 600; }
 .ftg-ptag rect { fill: var(--up-mark); }
 .ftg-ptag.is-down rect { fill: var(--down-mark); }

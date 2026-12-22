@@ -18,6 +18,12 @@ function judge(own, whole = false) {
   const bad = [], t = (c, m) => { checks++; if (!c) bad.push(m); }, { rows, q } = own.film.data, w = want, F = own.light.F, { fixed, pct } = own.light, N = own.film.N;
   t(digest(rows.map((r) => r.h), 1) + digest(rows.map((r) => r.y), 0) === w.data && rows.length === 140, "the students on the screen are the ones the reference was computed from");
   t(q.passed === w.passed && own.text("outcomes").figure === `${w.passed} of 140`, "how many passed");
+  t(q.best[0] === w.best[0] && q.best[1] === w.best[1] && own.text("outcomes", undefined, { cut: 7 }).note.includes(`${fixed(w.best[0], 1)} hours, misses ${w.best[1]}.`), "the best cut and what it misses");
+  for (const [cut, n] of w.cuts) {
+    const l = own.text("outcomes", undefined, { cut }), pen = own.draw("outcomes", SIZES.desk, undefined, { cut }), lit = pen.groups.get("obs").at.filter((i) => pen.f[i * F + 8] === own.light.TONE.amber).length, me = rows[q.me];
+    t(l.figure === `${n} of 140` && l.say.includes(`${fixed(cut, 1)} hours: ${n} students`), `a cut at ${cut} hours misses ${n}`);
+    t(lit === n - ((me.h >= cut) === (me.y === 1) ? 0 : 1), `and lights those it misses, ${cut} hours`);
+  }
   t(near(q.line.a, w.line[0]) && near(q.line.b, w.line[1]) && q.over === w.over && own.text("line").note.includes(`${w.over} of its 140`), "the straight line and the promises that leave 0 to 100%");
   t(near(q.logit.a, w.logit[0], 1e-8) && near(q.logit.b, w.logit[1], 1e-8) && near(q.logit.mid, w.mid, 1e-8), "the logit of statsmodels");
   t(near(q.probit.a, w.probit[0], 1e-7) && near(q.probit.b, w.probit[1], 1e-7), "the probit of statsmodels");
@@ -45,7 +51,7 @@ function judge(own, whole = false) {
     const dots = own.draw("outcomes", box), get = (p, g) => p.groups.get(g).at.map((i) => [p.f[i * F], p.f[i * F + 1]]), out = [...get(dots, "obs"), ...get(dots, "me")], line2 = get(dots, "rail").map((m) => m[1]);
     t(out.length === 140 && out.filter((m) => m[1] < line2[0]).length === w.passed && out.filter((m) => m[1] > line2[1]).length === 140 - w.passed, `${size}: nobody lies between`);
   }
-  for (const [name, key, list] of [["line", "h", [0.4, 6, 11]], ["curve", "h", [1, 5.4, 12]], ["likelihood", "b", [0.5, 1.45, 3.9]], ["slope", "h", [2, 5.4, 9]]]) for (const v of list) for (const size of ["phone", "desk"]) { const p = own.pic(name).touch, s = own.at(name, undefined, { [key]: v }), box = SIZES[size]; t(near(p.of(...p.at(s, box), s, box), v, 1e-6), `the finger on ${name} at ${v} reads ${v} (${size})`); }
+  for (const [name, key, list] of [["outcomes", "cut", [0, 5.3, 12]], ["line", "h", [0.4, 6, 11]], ["curve", "h", [1, 5.4, 12]], ["likelihood", "b", [0.5, 1.45, 3.9]], ["slope", "h", [2, 5.4, 9]]]) for (const v of list) for (const size of ["phone", "desk"]) { const p = own.pic(name).touch, s = own.at(name, undefined, { [key]: v }), box = SIZES[size]; t(near(p.of(...p.at(s, box), s, box), v, 1e-6), `the finger on ${name} at ${v} reads ${v} (${size})`); }
   for (const [name, v] of [["line", { h: 7 }], ["curve", { h: 7 }], ["slope", { h: 7 }]]) { const box = SIZES.desk, pen = own.draw(name, box, undefined, v), i = pen.groups.get("me").at[0], s = own.at(name, undefined, v), [x, y] = own.pic(name).touch.at(s, box); t(Math.abs(pen.f[i * F] - x) < 0.01 && Math.abs(pen.f[i * F + 1] - y) < 0.01, `the handle of ${name} sits on the traveller`); }
   t(N === 140, "a hundred and forty");
   if (whole) { bad.push(...lint(own)); checks++; }
@@ -56,6 +62,8 @@ assert.equal(want.provenance.generator_sha256, maker, "the fixture was written b
 assert.deepEqual(judge(bootFilm(FILM), true), [], "the logit film");
 
 const PLANTS = [
+  ["a cut that forgives those who failed", "(q.h >= cut) !== (q.y === 1)", "q.h < cut && q.y === 1"],
+  ["missed students that stay white", "tone: off ? \"amber\" : \"white\"", "tone: \"white\""],
   ["one Newton step", "for (; steps < 60; steps++) {", "for (; steps < 1; steps++) {"],
   ["a probit with the logit's weights", "w = probit ? g * (g + z) : p * (1 - p);", "w = p * (1 - p);\n        if (probit && steps > 3) break;"],
   ["a likelihood that counts only those who passed", "rows.reduce((s, q) => s - Math.log1p(Math.exp((q.y ? -1 : 1) * b * (q.h - mid))), 0)", "rows.reduce((s, q) => s - (q.y ? 1 : 0) * Math.log1p(Math.exp(-b * (q.h - mid))), 0)"],
