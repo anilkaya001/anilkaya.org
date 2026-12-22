@@ -314,7 +314,7 @@ const PLANTS = [
   ["a put read as a call", X, [["dir: cp === \"C\" ? \"above\" : \"below\" }, S), p = sound", "dir: \"above\" }, S), p = sound"]]],
   ["the strike of another", X, [["if (!leg && strikes.length) {", "if (false) {"]]],
   ["greeks for one share under a contract's name", X, [["g = G && dollarGreeks(G, card.engine.spot)", "g = G && { ...dollarGreeks(G, card.engine.spot), vegaPt: G.vega / 100 }"]]],
-  ["the greek asked for left out", X, [["Object.hasOwn(GREEK, greek || \"\")", "false"]]],
+  ["the greek asked for left out", X, [[": g && Object.hasOwn(GREEK, greek || \"\")", ": false"]]],
   ["worthless read as in the money", X, [["end === \"worthless\" ? [1 - p[1], 1 - p[0]] : p", "p"]]],
   ["a contract that opens on the chance and leaves its quote", X, [["asQuoted = two ? name + \": \"", "asQuoted = false ? name + \": \""]]],
   ["a level asked for and the skew answered", N, [["line: steep && level !== true ?", "line: steep ?"]]],

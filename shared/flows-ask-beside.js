@@ -99,7 +99,15 @@ function rowSaid(names, r, { quotes, one, old }) {
   return levelsSaid(all, old, m.line || m.label, shown) + (lost ? " " + lost : "");
 }
 
-export function compareLook(cards, { tickers = [], by = null } = {}, { universe = null, strips = null, relations = null, now = null } = {}) {
+const APART = Object.freeze({ least: 25, never: /^(?:chg|mcap|gexAdv)$/ });
+function apartSaid(names, rows, old) {
+  const far = rows.filter((r) => !APART.never.test(r.key) && r.p.every((x) => x !== null)).map((r) => ({ r, d: Math.max(...r.p) - Math.min(...r.p) })).sort((a, b) => b.d - a.d)[0];
+  if (!far || far.d < APART.least) return "";
+  const { r } = far, m = MEASURES[r.key], ranked = names.map((t, i) => [t, r.v[i]]).sort((a, b) => b[1] - a[1]), [top, low] = [ranked[0], ranked[ranked.length - 1]];
+  return " " + (r.key === "ivp" ? yearsSaid([top, low], old).replace("'s ", "'s volatility ") : "They differ most on " + (m.line || m.label) + ": " + top[0] + " " + said(r.unit, top[1], r) + ", " + low[0] + " " + said(r.unit, low[1], r) + ".");
+}
+
+export function compareLook(cards, { tickers = [], by = null, wide = false } = {}, { universe = null, strips = null, relations = null, now = null } = {}) {
   const names = tickers.filter((t) => cards.get(t) || rowOf(universe, t)).slice(0, VIEW.names);
   if (names.length < 2) return nothing("Fewer than two of the names asked are stored, so nothing was compared.");
   const quotes = names.map((t) => quoted(cards.get(t), universe, strips, t, now)), first = names.map((t) => cards.get(t)).find((c) => c && dayOf(c.sessionDate)) || null, one = quotes.every((q) => q.session === quotes[0].session), moving = quotes.find((q) => q.src === "strips" && q.at) || null;
@@ -122,5 +130,5 @@ export function compareLook(cards, { tickers = [], by = null } = {}, { universe 
   const iv = rows.find((r) => r.key === "iv30"), levels = iv && iv.v.every((x) => x !== null) ? names.map((t, i) => [t, iv.v[i]]).sort((a, b) => b[1] - a[1]) : null, old = past(session, now);
   return { facts, used: facts.length, view: envelope("compare", listed(names) + " side by side", { at: moving ? moving.at : at, session: moving ? moving.session : session, ...clocked(moving), base: moving && moving.session !== session ? session : null, sub: n ? "Placed among " + n + " names" : null, open: names.map((t) => ["PRICE", t]), names, rows, r: pair ? pair.r : null,
     quotes: quotes.map((q) => ({ px: round(q.px, 4), chg: kept(q.chg), live: Boolean(q.live), session: q.session })), days: Number.isFinite(days) ? days : 0, series: series.map((c) => (c ? c.slice(-days).map((x, _, a) => round(x / a[0] - 1, 5)) : null)),
-    line: by === "partners" ? pairsSaid(names, pairs, relations) : by && by !== "iv30" ? (rows.some((r) => r.key === by) ? rowSaid(names, rows.find((r) => r.key === by), { quotes, one, old }) : "No " + ((MEASURES[by] || {}).line || (MEASURES[by] || {}).label || "figure") + " of " + listed(names) + " is stored.") : levels ? levelsSaid(levels, old) + (full ? " " + yearsSaid(names.map((t, i) => [t, ivp.v[i]]).sort((a, b) => b[1] - a[1]), old) : "") : null }) };
+    line: by === "partners" ? pairsSaid(names, pairs, relations) : by && by !== "iv30" ? (rows.some((r) => r.key === by) ? rowSaid(names, rows.find((r) => r.key === by), { quotes, one, old }) + (wide ? apartSaid(names, rows, old) : "") : "No " + ((MEASURES[by] || {}).line || (MEASURES[by] || {}).label || "figure") + " of " + listed(names) + " is stored.") : levels ? levelsSaid(levels, old) + (full ? " " + yearsSaid(names.map((t, i) => [t, ivp.v[i]]).sort((a, b) => b[1] - a[1]), old) : "") : null }) };
 }

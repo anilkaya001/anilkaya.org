@@ -576,8 +576,22 @@
     if (X) X.rule(el, { lo: 0, hi: 100, v: clamp(q, 0, 100), from: 0, tone: t, k: 0.75, ticks: 10, major: 5, tall: 9 });
     return el;
   }
-  const figures = (v) => list(v.figures).map((f, i, all) => {
-    const said = say(f.unit, f.value, f), t = toneOf(f), lead = i === Math.max(0, all.findIndex((q) => q.on)), share = lead && f.k === "odds" && num(v.p) !== null && v.kind2 !== "touch" ? v.p * 100 : num(f.rail);
+  const shareOf = (v, f) => (f.k === "odds" && num(v.p) !== null && v.kind2 !== "touch" ? v.p * 100 : num(f.rail));
+  const quoted = (line, said) => new RegExp("(?:^|[^\\d.,])" + said.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\\d%]|[.,]\\d)").test(line);
+  function duo(v, line) {
+    const r = v.kind === "compare" && list(v.names).length === 2 ? list(v.rows).find((q) => q.v.every((x) => num(x) !== null && quoted(line, say(q.unit, x, q)))) : null;
+    if (!r) return null;
+    return { at: -1, nodes: [h("div", { class: "qb-duo" }, v.names.map((t, i) => { const said = say(r.unit, r.v[i], r), to = toneOf({ ...r, k: r.key, value: r.v[i] }); return h("div", null, h("small", null, h("i", { class: "qv-sw", style: { "--c": "var(" + token(SERIES[i]) + ")" } }), t), h("b", { "data-long": "1", "data-tone": to }, X ? X.fig(said, { size: "xl", tone: to }) : said)); }))] };
+  }
+  function hero(v, line) {
+    if (v.kind === "compare") return duo(v, line);
+    const all = list(v.figures).map((f) => say(f.unit, f.value, f)), at = [list(v.figures).findIndex((f, i) => f.on && quoted(line, all[i])), all.findIndex((x) => /\d/.test(x) && x.length <= 14 && quoted(line, x))].find((i) => i >= 0);
+    if (at === undefined) return null;
+    const f = v.figures[at], t = toneOf(f), share = shareOf(v, f);
+    return { at, nodes: [h("b", { "data-tone": t, "data-long": all[at].length > 7 ? "1" : null }, X ? X.fig(all[at], { size: "xl", tone: t }) : all[at]), share === null ? null : gauge(share, "ice")].filter(Boolean) };
+  }
+  const figures = (v, { skip = -1, only = null } = {}) => list(v.figures).map((f, i) => ({ f, i })).filter(({ f, i }) => i !== skip && (!only || only.has(f.k))).map(({ f, i }, _, kept) => {
+    const all = list(v.figures), said = say(f.unit, f.value, f), t = toneOf(f), lead = skip < 0 && i === Math.max(kept[0].i, all.findIndex((q) => q.on)), share = lead ? shareOf(v, f) : num(f.rail);
     return h("div", { class: lead ? "is-lead" : null, "data-on": f.on ? "1" : null, "data-spare": f.spare ? "1" : null }, h("dt", null, f.k === "oddsModel" ? h("i", { class: "qv-dash", "aria-hidden": "true" }) : null, f.label), h("dd", null, h("b", { "data-ask": f.k || "none", "data-tone": t }, X ? X.fig(said, { size: lead ? "l" : "m", tone: t }) : said), share === null ? null : gauge(share, ["odds", "iv30", "ivp", "ivrank"].includes(f.k) ? "ice" : "white")), f.note ? h("dd", { class: "is-note" }, f.note) : null);
   });
 
@@ -603,5 +617,5 @@
     return { redraw: () => held.forEach((m) => m.redraw(false)), destroy: () => { held.forEach((m) => m.destroy()); host.replaceChildren(); } };
   }
 
-  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { barViews: Object.freeze({ KINDS, draw, figures, say, table: (v) => TABLE[v.kind](v) }) }));
+  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { barViews: Object.freeze({ KINDS, draw, figures, hero, say, table: (v) => TABLE[v.kind](v) }) }));
 })();

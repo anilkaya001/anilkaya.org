@@ -74,7 +74,7 @@ function saidOfCall(c) {
   if (c.name === "rank" && !c.ticker) { const words = c.value ? ["richest", "cheapest"] : c.move ? ["largest", "smallest"] : ORDER[c.column] || ["highest", "lowest"]; return [words[c.order === "low" ? 1 : 0], c.sector ? "in " + c.sector : "every name", ...(c.move ? ["over " + c.move + (c.move === 1 ? " session" : " sessions")] : [])]; }
   if (c.name === "moves") return [{ up: "rose", down: "fell", both: "moved" }[c.side], c.count ? "how many" : "beyond " + c.k + " typical days", ...when];
   if (c.name === "flagged") return ["flagged flow", ...(c.ticker ? [c.ticker] : []), ...(c.right === "both" ? [] : [c.right]), ...(c.sector ? ["in " + c.sector] : []), ...when];
-  if (c.name === "compare") return c.tickers;
+  if (c.name === "compare") return c.market ? [c.tickers.join(" and ")] : c.tickers;
   if (c.name === "board") return c.ticker ? [c.ticker] : [c.side === "down" ? "Bearish board" : "Bullish board"];
   if (c.name === "reports") return c.ticker ? [c.ticker, ...when] : ["reports", ...(c.sector ? ["in " + c.sector] : []), ...(c.time ? [{ bmo: "before the open", amc: "after the close" }[c.time]] : []), ...when];
   if (c.name === "events" || c.name === "tide") return when;
@@ -193,12 +193,12 @@ function replies(M) {
   return out;
 }
 
-const BACK = [["nvda last week", "2026-12-14", "2026-12-18"], ["nvda yesterday", "2026-12-18", "2026-12-18"], ["is aapl up this week", "2026-12-21", "2026-12-21"], ["how much is tsla up this month", "2026-12-01", "2026-12-21"], ["nvda last month", "2026-11-01", "2026-11-30"], ["nvda ytd", "2026-01-01", "2026-12-21"], ["how has spy done this year", "2026-01-01", "2026-12-21"], ["how has spy done this quarter", "2026-10-01", "2026-12-21"], ["tsla past month", "2026-11-21", "2026-12-21"], ["how did amd do last year", "2025-01-01", "2025-12-31"], ["how did amd do on friday", "2026-12-18", "2026-12-18"]];
+const BACK = [["nvda last week", "2026-12-14", "2026-12-18"], ["nvda yesterday", "2026-12-18", "2026-12-18"], ["is aapl up this week", "2026-12-21", "2026-12-21"], ["how much is tsla up this month", "2026-12-01", "2026-12-21"], ["nvda last month", "2026-11-01", "2026-11-30"], ["nvda ytd", "2026-01-01", "2026-12-21"], ["how has spy done this year", "2026-01-01", "2026-12-21"], ["how has spy done this quarter", "2026-10-01", "2026-12-21"], ["tsla past month", "2026-11-21", "2026-12-21"], ["how did amd do last year", "2025-01-01", "2025-12-31"], ["how did amd do on friday", "2026-12-18", "2026-12-18"], ["how has the market done this year", "2026-01-01", "2026-12-21"], ["how was the market last week", "2026-12-14", "2026-12-18"]];
 function spans(M) {
   return BACK.flatMap(([q, from, to]) => { const c = M.planOfRead(M.read(q)).lead[0]; return c && c.name === "name" && c.when && c.when.from === from && c.when.to === to ? [] : ["\u201c" + q + "\u201d looks back over " + JSON.stringify(c && c.when) + ", meant " + from + " to " + to]; });
 }
 
-const LED = [["nvda or amd whose vol is richer", "compare ivp"], ["nvda vs amd vrp", "compare vrp"], ["flow in spy vs qqq", "flagged SPY, flagged QQQ"], ["gex for spy and nvda", "gamma SPY, gamma NVDA"], ["nvda vs amd", "compare chg"], ["correlation between nvda and amd", "pair, compare, relations NVDA"], ["beta of nvda to amd", "pair, compare, relations NVDA"], ["who's down the most", "rank chg low, rank rvol high"], ["biggest winner today", "rank chg high, rank rvol high"], ["unusual volume", "rank rvol high, rank chg high"], ["meta googl earnings dates", "reports META, reports GOOGL"], ["spy qqq iwm gamma", "gamma SPY, gamma QQQ, gamma IWM"], ["nvda aapl skew", "smile NVDA, smile AAPL"], ["is the market pricing a bigger move in amd or nvda", "compare"], ["who is bigger nvda or apple", "compare mcap"], ["whats happening tomorrow", "events, reports"], ["names in backwardation", "rank ts high"], ["highest contango", "rank ts low"]];
+const LED = [["nvda or amd whose vol is richer", "compare ivp"], ["nvda vs amd vrp", "compare vrp"], ["flow in spy vs qqq", "flagged SPY, flagged QQQ"], ["gex for spy and nvda", "gamma SPY, gamma NVDA"], ["nvda vs amd", "compare chg"], ["correlation between nvda and amd", "pair, compare, relations NVDA"], ["beta of nvda to amd", "pair, compare, relations NVDA"], ["who's down the most", "rank chg low, rank rvol high"], ["biggest winner today", "rank chg high, rank rvol high"], ["unusual volume", "rank rvol high, rank chg high"], ["meta googl earnings dates", "reports META, reports GOOGL"], ["spy qqq iwm gamma", "gamma SPY, gamma QQQ, gamma IWM"], ["nvda aapl skew", "smile NVDA, smile AAPL"], ["is the market pricing a bigger move in amd or nvda", "compare"], ["who is bigger nvda or apple", "compare mcap"], ["whats happening tomorrow", "events, reports"], ["names in backwardation", "rank ts high"], ["highest contango", "rank ts low"], ["how is the market doing", "compare chg, tide"], ["how was the market last week", "name SPY, vol SPY"]];
 function led(M) {
   return LED.flatMap(([q, want]) => { const got = M.planOfRead(M.read(q)).calls.map((c) => [c.name, c.ticker, c.by, c.column, c.order].filter(Boolean).join(" ")).join(", "); return got.startsWith(want) ? [] : ["\u201c" + q + "\u201d is answered by " + got + ", meant " + want + " first"]; });
 }
@@ -232,7 +232,7 @@ const PLANTS = [
   ["what two names are compared by is not said", "row", [["q.topic ? TOPICS[q.topic] : q.by ? MEASURE_SAID[q.by] : \"side by side\"", "q.topic ? TOPICS[q.topic] : \"side by side\""]], ["keyed"]],
   ["two flows are led by a comparison", "plan", [[" : each(q) || [sideBySide(q)]),", " : [sideBySide(q)]),"]], ["led"]],
   ["a correlation is led by a comparison", "plan", [["compare: (q) => (PAIR(q) ? [{ name: \"pair\", tickers: q.names.map((n) => n.t), beta: q.topic === \"beta\" }] : each(q)", "compare: (q) => (each(q)"]], ["led", "carried"]],
-  ["two names side by side lead with volatility", "plan", [[" : q.topic ? {} : { by: \"chg\" }) });", " : {}) });"]], ["led"]],
+  ["two names side by side lead with volatility", "plan", [[" : q.topic ? {} : { by: \"chg\", wide: true }) });", " : {}) });"]], ["led"]],
   ["a term structure is read as volatility", "read", [["...(about ? { about } : {}), guess: bare", "guess: bare"]], ["keyed"]],
   ["how many rose is which rose", "read", [["...(many && t.guess === \"k\" ? { count: true } : {}),", ""]], ["keyed"]],
   ["the key levels are one number", "read-words", [["E(\"wall\", \"all\", \"key levels|levels|", "E(\"wall\", \"all\", \""]], ["keyed"]],
@@ -325,6 +325,9 @@ const PLANTS = [
   ["advice passes", "say", [["  if (ADVICE.test(plain)) return no(", "  if (false) return no("]], ["replies"]],
   ["two names are not compared", "say", [["if (two[0].v > two[1].v !== rising) return no(", "if (false) return no("]], ["replies"]],
   ["a repeat passes", "say", [["if (told && used.every(", "if (false && used.every("]], ["replies"]],
+  ["how the market is doing is its tide alone", "plan", [["{ name: \"compare\", tickers: INDEX_FUNDS.slice(), by: \"chg\", market: true }, ", ""]], ["led", "carried"]],
+  ["what stands for the market is not said", "row", [["chip(\"by\", q.when && q.when.past ? \"SPY\" : \"SPY and QQQ\", \"assumed\"), ", ""]], ["keyed", "carried"]],
+  ["the market's week so far is its last week", "read", [["if (q && today && q.when && !q.when.past) q.when = soFar(q.when, today);", ""]], ["spans"]],
   ["a word no figure owns passes", "say", [["(own.dates || []).includes(x.date) : vocabulary(own).has(x.w)) continue;", "(own.dates || []).includes(x.date) : true) continue;"]], ["replies"]],
   ["a figure is never named", "say", [["if (!between(k).some(told)) return no(", "if (false) return no("]], ["replies"]],
   ["another figure's date passes", "say", [["x.date ? (own.dates || []).includes(x.date) :", "x.date ? true :"]], ["replies"]],

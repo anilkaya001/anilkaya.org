@@ -598,7 +598,7 @@ for (const [title, transforms] of LEAF_PLANTS) {
 }
 
 const CALENDAR_PLANTS = [
-  ["reports past the window", [["(!span && n > days)", "false"]]],
+  ["reports past the window", [["(!span && n > days)", "(false)"]]],
   ["a past macro release listed", [["!Number.isFinite(ms) || ms <= now ||", "!Number.isFinite(ms) ||"]]],
   ["a macro release listed twice", [[" || seen.has(key)", ""]]],
   ["a hostile event name passed through", [["name = tidied(cleanLabel(r && r.event, 60))", "name = r && typeof r.event === \"string\" ? r.event : null"]]],

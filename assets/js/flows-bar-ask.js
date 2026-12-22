@@ -18,7 +18,8 @@
   const by = h("p", { class: "qb-by2" }), doors = h("div", { class: "qb-doors", hidden: true });
   const next = h("div", { class: "qb-next", hidden: true });
   const source = h("details", { class: "qb-src", hidden: true });
-  const read = h("div", { class: "qb-read nn-host", "data-nn": "idle" }, h("span", { class: "nn-app", "aria-hidden": "true" }, glyph("neuron-s")), h("div", null, said, by, doors));
+  const hero = h("div", { class: "qb-hero", "aria-hidden": "true", hidden: true }), TALL = matchMedia("(min-width: 2000px) and (min-height: 1100px)");
+  const read = h("div", { class: "qb-read nn-host", "data-nn": "idle" }, hero, h("span", { class: "nn-app", "aria-hidden": "true" }, glyph("neuron-s")), h("div", null, said, by, doors));
   const grid = h("div", { class: "qb-views", tabindex: "-1" });
   const more = h("div", { class: "qb-more" }, next, source);
   const root = h("section", { class: "qb-ans", id: "fxPalA", "aria-label": "Answer", hidden: true }, read, grid, more);
@@ -43,11 +44,13 @@
 
   function under(v) {
     const what = v.kind === "name" ? firm(v.t) : v.sub, at = when(v);
-    return h("p", null, what ? h("span", { title: v.kind === "name" ? company(v.t) || what : what }, what + (at ? " " : "")) : null, at ? h("span", null, (what ? MID + " " : "") + at) : null);
+    return h("p", null, what ? h("span", { title: v.kind === "name" ? company(v.t) || what : what }, what + (at ? " " + MID + "\u00a0" : "")) : null, at ? h("span", null, at) : null);
   }
 
-  function card(v, i) {
-    const id = "fxPv" + S.seq + "-" + i, host = h("div", { class: "qb-vb" }), figs = V.figures(v);
+  const BESIDE = new Set(["px", "report"]);
+  function card(v, i, first) {
+    const top = i === 0 && (headline().length === 1 || (S.row && S.row.clauses.length === 1)) ? V.hero(v, headline()[0]) : null, id = "fxPv" + S.seq + "-" + i, host = h("div", { class: "qb-vb" }), figs = V.figures(v, { skip: top ? top.at : -1, only: i > 0 && v.kind === "name" && first === "compare" ? BESIDE : null });
+    if (top) { hero.replaceChildren(...top.nodes); hero.hidden = false; }
     const flip = h("button", { type: "button", class: "qb-flip", "aria-pressed": "false", title: "Show as a table", "aria-label": v.title + " as a table" }, glyph("list"));
     const el = h("article", { class: "qb-v", "data-kind": v.kind, "data-ticker": v.t || null, "data-fit": FITS[v.kind] ? "1" : null, "aria-labelledby": id },
       h("header", { class: "qb-vh" }, UI.asset ? (v.t ? [v.t] : v.names || []).slice(0, 4).map((t) => UI.asset.mark(t, { size: 28 })) : null, h("div", null, h("h3", { id }, v.title), under(v)), flip, openLink(v)),
@@ -71,7 +74,7 @@
   const bare = (on) => { if (on) dlg.dataset.bare = "1"; else delete dlg.dataset.bare; };
   const slim = (on) => { if (on) dlg.dataset.slim = "1"; else delete dlg.dataset.slim; };
   const size = () => { bare(S.cards.length === 1 && still(S.cards[0]) && !S.cards[0].el.querySelector(".qb-vf")); slim(S.cards.length > 0 && !dlg.dataset.bare && S.cards.every((c) => still(c) || /^(?:reports|events)$/.test(c.v.kind))); };
-  const drop = () => { for (const c of S.cards) { if (c.drawn) c.drawn.destroy(); c.el.remove(); } S.cards = []; };
+  const drop = () => { hero.hidden = true; hero.replaceChildren(); for (const c of S.cards) { if (c.drawn) c.drawn.destroy(); c.el.remove(); } S.cards = []; };
 
   function add(views) {
     if (S.stale && Array.isArray(views) && views.length) { S.stale = false; drop(); grid.replaceChildren(); delete grid.dataset.stale; }
@@ -80,7 +83,7 @@
     if (!fresh.length) return;
     bare(false);
     const from = S.cards.length;
-    fresh.forEach((v, k) => S.cards.push(card(v, from + k)));
+    fresh.forEach((v, k) => S.cards.push(card(v, from + k, (S.cards[0] ? S.cards[0].v : v).kind)));
     grid.dataset.n = String(S.cards.length);
     grid.dataset.flow = S.cards.length === 2 && S.cards.every((c) => c.v.kind === "screen" || c.v.kind === "moves") ? "lists" : S.cards.length === 2 ? "rows" : "";
     grid.removeAttribute("data-wait");
@@ -93,6 +96,7 @@
   function sources(b) {
     const facts = (Array.isArray(b.facts) ? b.facts : []).filter((f) => f && typeof f.say === "string"), spoken = [...said.children].map((p) => p.textContent).join(" "), quiet = [...new Set(S.quiet)].filter((x) => !spoken.includes(x));
     source.hidden = !facts.length && !quiet.length;
+    source.open = facts.length > 0 && TALL.matches && !dlg.dataset.bare && !dlg.dataset.slim;
     source.replaceChildren(h("summary", null, F.int(facts.length) + (facts.length === 1 ? " fact" : " facts") + " behind it"),
       h("div", null, quiet.map((q) => h("p", null, q)), h("ul", null, facts.map((f) => h("li", null, f.say, f.at && F.stamp(f.at) ? h("small", null, F.stamp(f.at)) : null)))));
   }

@@ -76,7 +76,7 @@ export function chipsOf(q) {
     case "ledger": return [chip("topic", "premium ledger"), ...dated(q, null, { bare: true })];
     case "board": return [...q.names.map(nameChip), chip("board", BOARD_SAID(q))];
     case "tide": return [chip("topic", "market tide"), ...dated(q, null, { bare: true })];
-    case "market": return [chip("topic", "the market"), ...dated(q, null, { bare: true })];
+    case "market": return [chip("topic", "the market"), chip("by", q.when && q.when.past ? "SPY" : "SPY and QQQ", "assumed"), ...dated(q, null, { bare: true })];
     case "sectors": return [chip("topic", q.sector ? "sectors" : ALL_SECTORS), ...(q.sector ? [scope(q)] : []), ...dated(q, null, { bare: true })];
     case "define": return [chip("term", q.said || q.key), chip("topic", "what it is"), ...(q.names.length ? [chip("name", "on " + q.names[0].t, q.names[0].state, { at: 0 })] : [])];
     case "notes": return [chip("topic", "the Neuron's notes")];

@@ -1,6 +1,10 @@
 .flows-body dialog.qb[data-mode="answer"] { width: min(1280px, calc(100vw - 48px)); height: min(920px, 88dvh); margin-top: max(24px, 6vh); }
 .qb-in > .ui-g { flex: none; width: 22px; height: 22px; font-size: 22px; color: var(--label-1); }
 .qb-in input { text-overflow: ellipsis; }
+@media (min-width: 768px) {
+  .qb-in { gap: 12px; }
+  .qb-in > .ui-g { width: 28px; }
+}
 .qb-in .qb-x { color: var(--label-2); }
 .qb-in .qb-x:hover { color: var(--label-1); }
 .qb-send { display: none; }
@@ -9,7 +13,7 @@
 
 .qb-cr { position: relative; z-index: 3; flex: none; border-bottom: 1px solid var(--sep); }
 .qb-cr[hidden] { display: none; }
-.qb-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px var(--sp-6) 8px 56px; }
+.qb-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px var(--sp-6) 8px 60px; }
 .qb-cl { display: contents; }
 .qb-cl + .qb-cl::before { content: ""; flex: none; width: 1px; height: 14px; margin: 0 4px; background: var(--sep-strong); }
 .qb-ch { position: relative; display: inline-flex; flex: none; align-items: center; gap: 6px; max-width: 100%; min-height: 28px; margin: 0; padding: 0 10px; border: 1px solid transparent; border-radius: 8px; background: var(--fill-3); color: var(--label-1); font: var(--t-footnote); font-variant-numeric: tabular-nums; white-space: nowrap; }

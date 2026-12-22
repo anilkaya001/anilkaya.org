@@ -2,6 +2,7 @@ import { MEASURES } from "./flows-ask-kit.js";
 import { expiryWindow } from "./flows-ask-read-when.js";
 
 export const PLAN = Object.freeze({ calls: 4, more: 2, market: "SPY" });
+const INDEX_FUNDS = Object.freeze(["SPY", "QQQ"]);
 
 export const PAIRED = Object.freeze({ vrp: "ivp", iv30: "ivp", ivp: "iv30", rv20: "vrp", dIv1d: "dIv1w", dIv1w: "dIv1d", ts: "iv30", sig: "iv30", erq: "iv30", chg: "rvol", rvol: "chg", si: "rvol", ins3m: "si", rsi: "chg", mcap: "chg", tilt: "dDelta", dDelta: "tilt", gexAdv: "gexAdv" });
 const flip = (order) => (order === "low" ? "high" : "low");
@@ -22,7 +23,7 @@ const flaggedOf = (t = "", right = null, sector = null) => ({ name: "flagged", t
 
 const VOL_LEAD = (q) => ({ ts: "term", rv20: "rv", vrp: "vrp" }[q.about] || (q.judged || q.about || q.guess === "topic" ? null : "iv"));
 const PAIR = (q) => q.names.length === 2 && /^(?:partners|beta)$/.test(q.topic || "");
-const sideBySide = (q) => ({ name: "compare", tickers: q.names.map((n) => n.t), ...(q.by ? { by: q.by } : q.about || q.judged ? { by: q.about || "ivp" } : q.topic === "partners" && q.names.length > 2 ? { by: "partners" } : q.topic ? {} : { by: "chg" }) });
+const sideBySide = (q) => ({ name: "compare", tickers: q.names.map((n) => n.t), ...(q.by ? { by: q.by } : q.about || q.judged ? { by: q.about || "ivp" } : q.topic === "partners" && q.names.length > 2 ? { by: "partners" } : q.topic ? {} : { by: "chg", wide: true }) });
 const each = (q) => (q.topic === "report" ? q.names.map((n) => ({ name: "reports", ticker: n.t, ...whenOf(q) })) : q.topic === "smile" ? q.names.map((n) => ({ name: "smile", ticker: n.t, ...whenOf(q) })) : q.topic === "gamma" ? q.names.map((n) => ({ name: "gamma", ticker: n.t })) : q.topic === "flow" ? q.names.map((n) => flaggedOf(n.t, q.right === "C" ? "calls" : q.right === "P" ? "puts" : null)) : null);
 
 const LEAD = {
@@ -46,7 +47,7 @@ const LEAD = {
   ledger: () => [{ name: "ledger" }],
   board: (q) => (q.names.length ? (q.side ? [q.side] : ["up", "down"]).map((side) => ({ name: "board", side, ticker: tickerOf(q) })) : [{ name: "board", side: q.side }]),
   tide: (q) => [{ name: "tide", ...whenOf(q) }],
-  market: (q) => [{ name: "tide", ...whenOf(q) }],
+  market: (q) => (q.when && q.when.past ? [{ name: "name", ticker: PLAN.market, ...whenOf(q) }] : [{ name: "compare", tickers: INDEX_FUNDS.slice(), by: "chg", market: true }, { name: "tide", ...whenOf(q) }]),
   sectors: (q) => [{ name: "sectors", sector: q.sector || null, ...whenOf(q) }],
   define: (q) => [{ name: "define", key: q.key, ticker: tickerOf(q) || "" }],
   notes: () => [{ name: "neuron" }],
@@ -74,7 +75,7 @@ const BESIDE = {
   ledger: () => [flaggedOf()],
   board: (q) => q.names.length ? [{ name: "name", ticker: tickerOf(q) }] : [{ name: "rank", column: "tilt", order: q.side === "up" ? "high" : "low", sector: null }],
   tide: () => [{ name: "sectors", sector: null }, flaggedOf()],
-  market: () => [{ name: "sectors", sector: null }, flaggedOf(), { name: "moves", k: 2, side: "both" }],
+  market: (q) => (q.when && q.when.past ? [{ name: "vol", ticker: PLAN.market }, { name: "tide" }] : [{ name: "sectors", sector: null }]),
   sectors: (q) => (q.sector ? [day("high", q.sector), day("low", q.sector)] : [{ name: "tide" }]),
   define: () => [],
   notes: () => [flaggedOf()],

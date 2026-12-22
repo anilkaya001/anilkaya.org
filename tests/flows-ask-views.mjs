@@ -160,6 +160,10 @@ function nameRules(T) {
     same([by("si"), by("mcap"), by("chg"), by("chg", {}, DATA({ strips: LIVE }))], [said2("si", "short interest", (x) => KIT.pct(x)), said2("mcap", "market value", (x) => KIT.money(x)), "On Dec 7 " + moves[0][0] + " moved " + KIT.pct(moves[0][1], 2, true) + ", " + moves[1][0] + " " + KIT.pct(moves[1][1], 2, true) + ".", "So far today " + B + " is \u22122.50%, " + A + " \u22122.75%."], "THE ROW ASKED ABOUT LEADS THE COMPARISON, the larger first");
     const split = by("chg", {}, DATA({ strips: { ...LIVE, rows: { [A]: LIVE.rows[A] } } })), sides = [[A, -11 / 400, " today"], [B, last2[1] / last2[0] - 1, " on Dec 7"]].sort((x, y) => y[1] - x[1]);
     same(split, sides[0][0] + " moved " + KIT.pct(sides[0][1], 2, true) + sides[0][2] + ", " + sides[1][0] + " " + KIT.pct(sides[1][1], 2, true) + sides[1][2] + ".", "MOVES OF TWO SESSIONS ARE NOT SET SIDE BY SIDE AS ONE");
+    const wideOf = (o = {}) => by("chg", { wide: true }, DATA(o)), plain = by("chg"), far = structuredClone(U), level = structuredClone(U), KEYS7 = ["iv30", "ivp", "vrp", "sig", "tilt", "si"], both7 = (d, v) => KEYS7.forEach((k) => { if (d.cols[k]) { const own = d.cols[k].slice().filter((x) => x !== null).sort((x, y) => x - y), at = (q) => own[Math.round(q * (own.length - 1))]; d.cols[k][0] = at(v[0]); d.cols[k][1] = at(v[1]); } });
+    both7(far, [0.5, 0.5]); both7(level, [0.5, 0.5]); far.cols.ivp[0] = 88; far.cols.ivp[1] = 30; level.cols.ivp[0] = 51; level.cols.ivp[1] = 49;
+    const flat = { cards: new Map([[A, { card: { ...CARD, x: null }, cardX: null }], [B, { card: { ...SECOND, x: null }, cardX: null }]]) };
+    same([wideOf({ universe: far, ...flat }), wideOf({ universe: level, ...flat })], [plain + " " + A + "'s volatility stood above 88% of its year, " + B + "'s above 30%.", plain], "SIDE BY SIDE SAYS WHERE THEY DIFFER MOST, and says nothing of two that stand level");
     const alone = structuredClone(U); alone.cols.si[1] = null;
     check(by("si", {}, DATA({ universe: alone })) === "No short interest of " + B + " is stored.", "and a figure one of them does not have is said to be missing (" + by("si", {}, DATA({ universe: alone })) + ")");
     const trio = new Map([[A, { card: CARD }], [B, { card: SECOND }], ["SPY", { card: FUND }]]);
@@ -605,6 +609,8 @@ const PLANTS = [
   [marketRules, f("market"), "selling called the lowest buying", [["m.turned && order === \"low\" && first.v < 0 ? m.turned : null", "null"]]],
   [marketRules, f("market"), "the names with a live price told as the market", [["\" names priced \" + (st.running ? \"live\" : on.trim())", "\" names \" + (st.running ? \"now\" : on.trim())"]]],
   [marketRules, f("market"), "a quiet part of the market told as the whole", [["whole = live && st.running ? \"Of \" + count(all.length, \"name\") + \" measured live, \"", "whole = live && st.running ? \"So far \""]]],
+  [nameRules, f("beside"), "side by side is the day alone", [["+ (wide ? apartSaid(names, rows, old) : \"\") :", ":"]]],
+  [nameRules, f("beside"), "two that stand level said to differ", [["if (!far || far.d < APART.least) return \"\";", "if (!far) return \"\";"]]],
   [nameRules, f("beside"), "two sessions compared as one", [["if (r.key === \"chg\" && !one) return", "if (false) return"]]],
   [marketRules, f("market"), "a name with no typical day is not counted as risen", [["const priced = chg.filter((c) => fin(c) !== null && c > -1)", "const priced = all.map((x) => x[1])"]]],
   [nameRules, f("beside"), "short interest asked about and volatility answered", [["rows.some((r) => r.key === by) ? rowSaid(", "false ? rowSaid("]]],
