@@ -302,27 +302,32 @@
       .filter((r) => r.x >= frame.x && r.x + r.w <= frame.x + frame.w && r.y >= frame.y && r.y + r.h <= frame.y + frame.h && !taken.some((t) => meet(r, t, 0, 0)))
       .map((r) => ({ ...r, cost: r.cost + stars.reduce((n, p, j) => n + (j !== i && near(p, r, 9, 7) ? 30 : 0), 0) + own.reduce((n, p) => n + (near(p, r, 5, 2) ? 4 : 0), 0) + links.reduce((n, p) => n + (near(p, r, 3, 1) ? 1 : 0), 0) }))
       .filter((r) => r.cost < lone[i]).sort((a, b) => a.cost - b.cost).slice(0, 18));
-    const held = stars.map(() => null), worth = (i, r) => (r ? r.cost : lone[i]), clear = (r, i, j = -1) => !r || held.every((o, k) => k === i || k === j || !o || !meet(r, o, 10, 4));
-    for (const i of stars.map((_, i) => i).sort((a, b) => (b === first) - (a === first) || a - b)) held[i] = choices[i].find((r) => clear(r, i)) || null;
-    for (let turn = 0, better = true; better && turn < 4; turn++) {
-      better = false;
-      for (let i = 0; i < stars.length; i++) for (let j = i + 1; j < stars.length; j++) {
-        let low = worth(i, held[i]) + worth(j, held[j]) - 0.01, pair = null;
-        if (low < 3) continue;
-        for (const a of [...choices[i], null]) {
-          if (worth(i, a) >= low) break;
-          if (!clear(a, i, j)) continue;
-          for (const b of [...choices[j], null]) {
-            const sum = worth(i, a) + worth(j, b);
-            if (sum >= low) break;
-            if ((a && b && meet(a, b, 10, 4)) || !clear(b, j, i)) continue;
-            low = sum; pair = [a, b];
+    const worth = (i, r) => (r ? r.cost : lone[i]), lead = (list) => list.sort((a, b) => (b === first) - (a === first)), all = stars.map((_, i) => i);
+    const place = (order) => {
+      const held = stars.map(() => null), clear = (r, i, j = -1) => !r || held.every((o, k) => k === i || k === j || !o || !meet(r, o, 10, 4));
+      for (const i of order) held[i] = choices[i].find((r) => clear(r, i)) || null;
+      for (let turn = 0, better = true; better && turn < 4; turn++) {
+        better = false;
+        for (let i = 0; i < stars.length; i++) for (let j = i + 1; j < stars.length; j++) {
+          let low = worth(i, held[i]) + worth(j, held[j]) - 0.01, pair = null;
+          if (low < 3) continue;
+          for (const a of [...choices[i], null]) {
+            if (worth(i, a) >= low) break;
+            if (!clear(a, i, j)) continue;
+            for (const b of [...choices[j], null]) {
+              const sum = worth(i, a) + worth(j, b);
+              if (sum >= low) break;
+              if ((a && b && meet(a, b, 10, 4)) || !clear(b, j, i)) continue;
+              low = sum; pair = [a, b];
+            }
           }
+          if (pair) { [held[i], held[j]] = pair; better = true; }
         }
-        if (pair) { [held[i], held[j]] = pair; better = true; }
       }
-    }
-    return held;
+      return { held, sum: held.reduce((n, r, i) => n + worth(i, r), 0) };
+    };
+    const tries = [all, [...all].reverse(), [...all].sort((a, b) => choices[a].length - choices[b].length || a - b), [...all].sort((a, b) => worth(b, choices[b][0]) - worth(a, choices[a][0]) || a - b)].map((order) => place(lead(order)));
+    return tries.reduce((low, t) => (t.sum < low.sum - 0.01 ? t : low)).held;
   }
 
   function lightOf(book, state) {
@@ -670,7 +675,8 @@
           if (bright) {
             const k = Math.max(0.2, lv / 5), more = Math.max(1, v);
             lamp(x, y, (17 + 31 * k) * soft * thin * more ** 0.6, (0.5 + 0.5 * k) * sight, which);
-            dot(x, y, (PLAIN.matches ? 2 + 2 * k : 0.85 + 0.75 * k) * grow, tone[which][1], (0.75 + 0.25 * k) * sight);
+            dot(x, y, (PLAIN.matches ? 2 + 2 * k : 0.85 + 0.75 * k) * grow, tone[which][1], (PLAIN.matches ? 1 : 0.75 + 0.25 * k) * sight);
+            if (PLAIN.matches && s.due) { g.beginPath(); g.arc(x, y, 7 * grow, 0, TAU); g.lineWidth = 1.5; g.strokeStyle = css(tone[which][1], sight); g.stroke(); }
           } else {
             dot(x, y, 1.15 * grow, tone.white[0], (s.done || PLAIN.matches ? 0.8 : 0.44) * Math.min(1, hot) * sight);
           }
@@ -874,13 +880,11 @@
       if (!grip || e.touches.length !== 1) return;
       const dx = e.touches[0].clientX - grip.x, dy = e.touches[0].clientY - grip.y;
       if (!grip.side && Math.hypot(dx, dy) > 8) grip.side = Math.abs(dx) > 1.4 * Math.abs(dy) ? 1 : -1;
-      if (grip.side < 1) return;
-      e.preventDefault();
-      if (focus && !grip.done && Math.abs(dx) > 44) { grip.done = true; turn(dx < 0 ? 1 : -1); }
+      if (grip.side > 0 && focus && !grip.done && Math.abs(dx) > 44) { grip.done = true; turn(dx < 0 ? 1 : -1); }
     };
     if (options.pick) {
       canvas.addEventListener("touchstart", landed, { passive: true });
-      canvas.addEventListener("touchmove", pulled, { passive: false });
+      canvas.addEventListener("touchmove", pulled, { passive: true });
       canvas.addEventListener("pointermove", moved);
       canvas.addEventListener("pointerleave", left);
       canvas.addEventListener("click", pressed);

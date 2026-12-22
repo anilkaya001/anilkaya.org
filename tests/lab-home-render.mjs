@@ -483,7 +483,7 @@ const CHECKS = {
       return { lit: at(lit), due: at(due), dark: at(dark), text: ink("CanvasText"), mark: ink("Highlight"), ground: ink("Canvas") };
     }, [ols[0], ols[4]]);
     if (seen.lit.ink !== seen.text || seen.lit.strength < 0.9) out.push(`with forced colours a lit star has the ink of the text: ${JSON.stringify(seen)}`);
-    if (seen.due.ink !== seen.mark) out.push(`and one due the ink of a mark: ${JSON.stringify(seen.due)}`);
+    if (seen.due.ink !== seen.mark) out.push(`and one due the ink of a mark: ${JSON.stringify(seen)}`);
     if (seen.dark.ink !== seen.text || seen.dark.strength < 0.5) out.push(`and a dark star can be seen: ${JSON.stringify(seen.dark)}`);
     out.push(...errors);
     await ctx.close();
@@ -533,7 +533,7 @@ const WRONG = [
   ["other constellations in the close view", "links", { [SKY]: [["id !== on_ ? 1 - zoom : 1);", "id !== on_ ? 1 - 0.5 * zoom : 1);"]] }],
   ["two points that travel", "leave", { [UI]: [['point.style.viewTransitionName = on ? "none" : "";', ""]] }],
   ["a flick that turns the wrong way", "flick", { [SKY]: [["turn(dx < 0 ? 1 : -1);", "turn(dx < 0 ? -1 : 1);"]] }],
-  ["a finger that cannot scroll", "flick", { [SKY]: [["if (grip.side < 1) return;", ""]] }],
+  ["a finger that cannot scroll", "flick", { [SKY]: [['canvas.addEventListener("touchmove", pulled, { passive: true });', 'canvas.addEventListener("touchmove", (e) => { e.preventDefault(); pulled(e); }, { passive: false });']] }],
   ["84 stops for the keyboard", "keys", { [SKY]: [["        b.tabIndex = -1;\n", "        b.tabIndex = 0;\n"]] }],
   ["arrows that lose the row", "keys", { [SKY]: [['if (e.key === "ArrowDown") to = beside(1)[Math.min(i, beside(1).length - 1)]', 'if (e.key === "ArrowDown") to = beside(1)[0]']] }],
   ["Escape that leaves the reader in a course", "keys", { [UI]: [['event.key === "Escape" && !document', 'event.key === "Esc" && !document']] }],
