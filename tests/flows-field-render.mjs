@@ -88,7 +88,7 @@ async function judgeWords(page, id, minute = null) {
   const said = await text(page, "fldSaid"), rows = await keyRows(page), lit = read.filter((v) => isLit(id, v)).length, stamp = await text(page, "fldStamp"), rest = P.n - read.length;
   say(said.startsWith(first), "words in " + id + ": the sentence counts the names read: " + said + " | " + first);
   say(rows[0][1] === lit && rows[1][1] === read.length - lit && (rest ? rows.length === 3 && rows[2][1] === rest && (swift ? /Dec 18/.test(rows[2][0]) : /No figure/.test(rows[2][0])) : rows.length === 2), "words in " + id + ": the key counts the lit, the quiet and the rest: " + JSON.stringify(rows) + " " + [lit, read.length - lit, rest]);
-  say(minute !== null ? stamp.startsWith("Replay, read at " + by.slice(3, 8) + " TRT") : swift ? stamp.startsWith("117 names read at 23:16 TRT, Dec 21") : stamp === whole(read.length) + " names, close of Dec 18", "words in " + id + ": the stamp says when it was read: " + stamp);
+  say(minute !== null ? stamp.startsWith("Replay, read at " + by.slice(3, 8) + " TRT") : swift ? stamp.startsWith(whole(read.length) + " names read at 23:16 TRT, Dec 21") : stamp === whole(read.length) + " names, close of Dec 18", "words in " + id + ": the stamp says when it was read: " + stamp);
   const packs = await page.evaluate(() => window.FlowsUI.field.labels().filter((l) => l.kind === "group").map((l) => l.text)), lead = said.slice(first.length).trim();
   if (id !== "reports" && packs.length) say(packs.some((q) => lead.startsWith(q.split(/ [+\u2212\d]/)[0])), "words in " + id + ": the group the sentence names stands on the map: " + lead + " | " + packs);
   return faults;

@@ -8,7 +8,7 @@
   const COLS = "t,px,chg,mcap,sig,ivp,vrp,tilt,gexAdv,ed,rd,iv30", LIVE = "strips,strips:series,alerts", PLAY_S = 36, STEP_MS = 700, PULSE_MS = 900, PACKS = 3, FLARE_PX = 5;
   const plane = $("fldPlane"), cursor = $("fldCur"), status = $("fldStatus"), tabs = [...$("fldLens").querySelectorAll('[role="tab"]')], inkC = h("canvas", { class: "fld-c fld-ink", "aria-hidden": "true" });
   plane.insertBefore(inkC, cursor);
-  const HALF = new Set((root.dataset.half || "").split(" ").filter(Boolean)), FORCED = matchMedia("(forced-colors: active)"), COARSE = matchMedia("(pointer: coarse)"), PHONE = matchMedia("(max-width: 899.98px)"), BRIEF = matchMedia("(max-width: 1199.98px)");
+  const HALF = new Set((root.dataset.half || "").split(" ").filter(Boolean)), FORCED = matchMedia("(forced-colors: active)"), COARSE = matchMedia("(pointer: coarse)"), PHONE = matchMedia("(max-width: 899.98px)"), BRIEF = matchMedia("(max-width: 1199.98px)"), ROOMY = matchMedia("(min-width: 1200px) and (min-height: 1200px)");
   const still = () => UI.reduced(), set = (el, text) => { if (el.textContent !== text) el.textContent = text; };
   const get = (url) => fetch(url, { credentials: "same-origin", headers: { Accept: "application/json" } }).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); });
 
@@ -17,7 +17,7 @@
     lens: "move", lensNow: M.lensOf("move"), view: "map", filter: null, sel: -1, hover: -1, trace: -1, rest: -1, want: null, minute: null, mark: "now", playing: false, zGoal: 1,
     reads: new Map(), ranks: new Map(), R: null, packs: [], packAt: [], sectorAt: [], hub: [], hubDay: "", tops: new Set(), stay: new Set(), placed: [],
     cam: { x: 0, y: 0, z: 1 }, fit: null, v: null, spot: null, shape: "", W: 0, H: 0, dpr: 1, min: 1.2, small: false, big: false, rects: [],
-    look: null, sure: null, flow: null, seq: 0, ties: null, flares: [], embers: [], warm: [], arrivals: [], loud: Infinity, paints: 0, ink: null, inkX: null, painter: null, faults: {},
+    look: null, sure: null, flow: null, seq: 0, ties: null, flares: [], embers: [], warm: [], arrivals: [], loud: Infinity, paints: 0, ink: null, inkX: null, sign: "", turn: 0, inks: 0, loudly: false, painter: null, faults: {},
   };
 
   const jobs = new Map();
@@ -161,6 +161,7 @@
   }
   function refit(ms) {
     if (!S.spot) return;
+    S.turn++;
     const side = S.small ? 6 : 14, to = M.fitView(S.spot, S.W, S.H, { l: side, r: side, t: S.small ? 8 : 12, b: S.small ? 8 : 12 }), from = S.fit, v = M.viewOf({ ...to }, { x: 0, y: 0, z: 1 }), hx = S.field.hub * S.spot.A * v.s, hy = S.field.hub * S.spot.B * v.s;
     S.rects = boxes();
     S.sectorAt = M.sectorSpots(S.field, S.spot, v, N.sectorSizes(S.inkX, S), [...S.rects, { x: v.toX(0) - hx, y: v.toY(0) - hy, w: hx * 2, h: hy * 2 }], S.small);
@@ -179,7 +180,7 @@
       c = { img, ok: false, full: UI.asset.framed(t) };
       coins.set(t, c);
       img.decoding = "async";
-      img.onload = () => { c.ok = img.naturalWidth > 0; wake(); };
+      img.onload = () => { c.ok = img.naturalWidth > 0; S.turn++; wake(); };
       img.src = "/flows/logo?t=" + encodeURIComponent(t) + "&v=" + v;
     }
     return c.ok ? c : null;
@@ -229,7 +230,9 @@
     if (!S.look || !S.fit || !S.painter) return;
     const v = S.v = M.viewOf(S.fit, S.cam), z = S.cam.z;
     S.painter.paint({ view: v, dpr: S.dpr, spot: S.spot, n: S.field.n, min: S.min, ...S.look, look: S.seq, ties: S.ties, discs: discs(now) });
-    S.placed = N.draw(S.inkX, S);
+    const loud = S.flares.some((f) => f.said && f.age < 0.78), sign = [S.seq, S.mark, S.hover, S.sel, S.trace, S.turn, v.s, v.x, v.y, v.ox, v.oy, v.W, v.H].join();
+    if (!S.playing || loud || S.loudly || sign !== S.sign) { S.placed = N.draw(S.inkX, S); S.sign = sign; S.inks++; }
+    S.loudly = loud;
     S.paints++;
     seat();
     off($("fldAll"), Math.abs(z - 1) < 0.02 && Math.abs(S.cam.x) < 1 && Math.abs(S.cam.y) < 1);
@@ -293,8 +296,9 @@
     const i = S.sel, f = S.field;
     root.toggleAttribute("data-peek", i >= 0);
     $("fldPeek").hidden = i < 0;
-    $("fldTop").hidden = i >= 0;
-    if (i < 0) { hand.paint(null); if (crown && S.R) crown.paint(S.R, inside); return; }
+    $("fldTop").hidden = i >= 0 && !ROOMY.matches;
+    if (crown && S.R && !$("fldTop").hidden) crown.paint(S.R, inside);
+    if (i < 0) { hand.paint(null); return; }
     const R = readingOf("move"), near = ([j, r], way) => ({ i: j, t: f.t[j], r: r * way });
     hand.paint({ t: f.t[i], lens: S.lens, unit: S.lensNow.label, at: (j) => ({ ...readAs(j, S.lensNow), lens: S.lensNow }), px: R.px[i], chg: R.chg[i], place: placeOf(i), stamp: whenOf(i), of: (lens) => readAs(i, lens), partners: f.partners[i].map((p) => near(p, 1)), against: f.against[i].map((p) => near(p, -1)), near: Q.company(f, S.spot, i) });
   }
@@ -327,7 +331,7 @@
   function legend() {
     words();
     key.paint({ R: S.R, filter: S.filter, css: cssOf, dpr: S.dpr, size: sizeSaid(), hz: S.m.hz });
-    if (S.sel < 0) crown.paint(S.R, inside);
+    if (!$("fldTop").hidden) crown.paint(S.R, inside);
     chips.paint(S.R, inside);
   }
   function table() {
@@ -716,7 +720,7 @@
     if (!S.m || !S.painter) return;
     root.dataset.state = "ok";
     for (const id of ["fldKey", "fldChips"]) $(id).hidden = false;
-    $("fldTop").hidden = S.sel >= 0;
+    $("fldTop").hidden = S.sel >= 0 && !ROOMY.matches;
     measure();
     if (first) S.look = null;
     if (S.minute !== null && S.session) setMinute(S.minute, { ms: first ? 0 : 420, force: true }); else { S.minute = null; S.embers = []; redraw(first ? 0 : 420); clock(); }
@@ -812,7 +816,7 @@
 
   window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, {
     field: Object.freeze({
-      state: () => ({ lens: S.lens, view: S.view, sel: S.sel >= 0 ? S.field.t[S.sel] : null, minute: S.minute, playing: S.playing, cam: { ...S.cam }, filter: S.filter, paints: S.paints, moving: jobs.size, painter: S.painter ? S.painter.kind : null, shape: S.shape, faults: { ...S.faults }, session: S.session ? { open: S.session.open, close: S.session.close, end: S.session.end, stop: S.session.stop } : null }),
+      state: () => ({ lens: S.lens, view: S.view, sel: S.sel >= 0 ? S.field.t[S.sel] : null, minute: S.minute, playing: S.playing, cam: { ...S.cam }, filter: S.filter, paints: S.paints, inks: S.inks, moving: jobs.size, painter: S.painter ? S.painter.kind : null, shape: S.shape, faults: { ...S.faults }, session: S.session ? { open: S.session.open, close: S.session.close, end: S.session.end, stop: S.session.stop } : null }),
       view: () => (S.v ? { s: S.v.s, k: S.v.k, x: S.v.x, y: S.v.y, z: S.v.z, ox: S.v.ox, oy: S.v.oy, W: S.W, H: S.H, s0: S.fit.s0 } : null),
       light: (t) => { const i = S.field ? S.field.at.get(t) : undefined; return i === undefined || !S.v ? null : { i, x: S.v.toX(S.spot.x[i]), y: S.v.toY(S.spot.y[i]), r: Math.max(S.min, S.look.rad[i] * S.v.k), rgb: Array.from(S.look.rgb.slice(i * 3, i * 3 + 3)), glow: S.look.glow[i], alpha: S.look.alpha[i], ring: S.look.ring[i], value: S.R.values[i], state: S.R.state[i] }; },
       labels: () => S.placed.slice(), flares: () => S.flares.slice(), embers: () => S.warm.map((e) => ({ x: S.v.toX(e.x), y: S.v.toY(e.y), r: e.r })), boxes: () => boxes(), read: (x, y) => S.painter.read(x, y, S.dpr), repaint: (kind) => { painterFor(kind); measure(); refit(0); paint(performance.now()); return S.painter.kind; }, frame: () => paint(performance.now()),

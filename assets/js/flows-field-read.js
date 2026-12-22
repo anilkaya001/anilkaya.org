@@ -75,7 +75,7 @@
     if (R.rep) return { text: R.late ? "No read since " + F.tick(R.at) + " TRT" : R.at === null ? "Replay, before the first read" : "Replay, read at " + F.tick(R.at) + " TRT", kind: "replay" };
     if (!R.live || !m.fresh) return { text: names(R.count.read) + ", close of " + F.day((R.live ? m.day : m.night) || ""), kind: "night" };
     const state = fresh ? fresh.stateAt(now) : "stale", at = m.readAt;
-    return state === "live" ? { text: names(m.liveN) + " live, " + F.time(at), kind: "live" } : { text: names(m.liveN) + " read at " + F.time(at) + ", " + F.day(m.day || ""), kind: "read" };
+    return state === "live" ? { text: names(R.count.read) + " live, " + F.time(at), kind: "live" } : { text: names(R.count.read) + " read at " + F.time(at) + ", " + F.day(m.day || ""), kind: "read" };
   }
 
   function rest(R) {

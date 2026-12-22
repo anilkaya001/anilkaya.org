@@ -432,7 +432,7 @@ ok(compared >= 5000, "every path, query, method and member was compared with the
     const groupOf = (id) => FLOWS_NAV.find((g) => g.id === id).items.map((i) => i.key);
     const tabOf = (key) => FLOWS_TABS.filter((t) => t.keys.includes(key)).map((t) => t.label);
     eq(FLOWS_TABS.map((t) => t.label), ["Home", "Boards", "Search", "Market"], "the phone tab bar is four sections and Ask: five slots");
-    eq(FLOWS_TABS.find((t) => t.label === "Market").keys, groupOf("railMarket"), "the Market tab stands for exactly the sidebar's Market group, Positioning included");
+    eq(FLOWS_TABS.find((t) => t.label === "Market").keys, [...groupOf("railMarket"), "field"], "the Market tab stands for the sidebar's Market group, Positioning included, and for the Field, which is the market on one plane");
     eq(FLOWS_TABS.find((t) => t.label === "Boards").keys, [...groupOf("railBoards"), "watch"], "and the Boards tab for the Boards group and the reader's own list, the third view of the same page");
     for (const key of groupOf("railTools")) eq(tabOf(key), [], key + ": a Tools page has no tab, because the Tools group has none; the drawer is its way in");
     ok(!FLOWS_NAV.some((g) => g.items.some((i) => i.key === "fire")) && groupOf("railMarket").includes("positioning"), "Positioning is a Market page, and the retired Fire page is in no group");

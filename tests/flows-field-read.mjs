@@ -125,9 +125,9 @@ function inspect(UI) {
 
   attempt("stamps", () => {
     const lens = M.lensOf("move"), R = Q.reading(A.f, A.m, lens, A.s, null), verdict = (state) => ({ stateAt: () => state }), live = Q.stamp(R, A.m, verdict("live"), 0), old = ["fresh", "closed", "stale"].map((s) => Q.stamp(R, A.m, verdict(s), 0));
-    const at = tick(minuteOf(WORLD.strips.fresh.readAt)) + " TRT";
-    say(live.text === "117 names live, " + at && live.kind === "live", "stamps: live is said by the read's own verdict: " + live.text);
-    say(old.every((o) => o.text === "117 names read at " + at + ", Dec 21" && !/live/.test(o.text)) && !/live/.test(Q.stamp(R, A.m, null, 0).text), "stamps: and a read past its time is a read with its time and day: " + old[0].text);
+    const at = tick(minuteOf(WORLD.strips.fresh.readAt)) + " TRT", held = truth(WORLD, A.f, "move", null).filter((x) => !Number.isNaN(x.now)).length;
+    say(live.text === held + " names live, " + at && live.kind === "live", "stamps: live is said by the read's own verdict: " + live.text);
+    say(old.every((o) => o.text === held + " names read at " + at + ", Dec 21" && !/live/.test(o.text)) && !/live/.test(Q.stamp(R, A.m, null, 0).text), "stamps: and a read past its time is a read with its time and day: " + old[0].text);
     say(Q.stamp(Q.reading(A.f, A.m, M.lensOf("vol"), A.s, null), A.m, verdict("live"), 0).text.endsWith("names, close of Dec 18") && Q.stamp(Q.reading(B.f, B.m, lens, B.s, null), B.m, verdict("live"), 0).text.endsWith("names, close of Dec 21"), "stamps: a nightly figure carries its night");
     const rep = Q.reading(A.f, A.m, lens, A.s, 1170), read = Math.max(...WORLD.series.t.map((t) => Math.floor(minuteOf(t))).filter((m) => m <= 1170));
     say(rep.at === read && Q.stamp(rep, A.m, null, 0).text === "Replay, read at " + tick(read) + " TRT", "stamps: a replayed minute carries the time of its read: " + Q.stamp(rep, A.m, null, 0).text);
@@ -209,6 +209,7 @@ const wrong = [
   ["the replay's minute given as the read's", { [READ]: [['"Replay, read at " + F.tick(R.at)', '"Replay, read at " + F.tick(R.minute)']] }, /time of its read/],
   ["near zero counted on a side", { [MODEL]: [["line: 0.1, flat: 0.005, near: 0.05,", "line: 0.1, flat: 0.005, near: 0,"]] }, /count is its own|counts are/],
   ["a figure in the other side's colour", { [INK]: [["v > 0 ? S.ink.coolInk : S.ink.warmInk", "(v > 0) === (lens.kind === \"gamma\") ? S.ink.coolInk : S.ink.warmInk"]] }, /colour of its lights/],
+  ["a stamp that counts more names than the sentence", { [READ]: [["{ text: names(R.count.read) + \" live, \" + F.time(at), kind: \"live\" }", "{ text: names(m.liveN + 1) + \" live, \" + F.time(at), kind: \"live\" }"]] }, /own verdict/],
   ["ties to report dropped", { [READ]: [["if (v === first) next.push(i);", "if (v === first && !next.length) next.push(i);"]] }, /ties told/],
   ["partners said to be near that are not", { [READ]: [["near = new Set(M.nearestTo(spot, i, k))", "near = new Set(own)"]] }, /stand near it/],
   ["the end of the replay a view of its own", { [READ]: [["minute < session.end ? M.replayAt", "minute <= session.end ? M.replayAt"]] }, /resting view/],

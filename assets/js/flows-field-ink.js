@@ -61,8 +61,8 @@
       };
     };
 
-    if (S.hub.length) {
-      const x = v.toX(0), y = v.toY(0), reach = f.hub * spot.A * v.s, tight = Math.min(reach, f.hub * spot.B * v.s) < 46, head = S.font(400, big ? 15 : tight ? 11 : 12), line = S.font(500, big ? 17 : 12), lh = big ? 24 : tight ? 14 : 16, rows = tight ? [{ t: "", said: S.hub[0].said, v: S.hub[0].v }, S.hubDay ? { t: "", said: S.hubDay, v: 0 } : null].filter(Boolean) : S.hub, top = [tight ? S.hub[0].t : S.hubDay ? "Market, " + S.hubDay : "Market"], w = Math.max(width(c, head, top[0]), ...rows.map((r) => width(c, line, r.t + "  " + r.said))), h = lh * (rows.length + 1) + 2;
+    {
+      const x = v.toX(0), y = v.toY(0), reach = f.hub * spot.A * v.s, tight = Math.min(reach, f.hub * spot.B * v.s) < 46, head = S.font(400, big ? 15 : tight ? 11 : 12), line = S.font(500, big ? 17 : 12), lh = big ? 24 : tight ? 14 : 16, none = !S.hub.length, rows = none ? [{ t: "", said: "\u2014", v: 0 }] : tight ? [{ t: "", said: S.hub[0].said, v: S.hub[0].v }, S.hubDay ? { t: "", said: S.hubDay, v: 0 } : null].filter(Boolean) : S.hub, top = [tight && !none ? S.hub[0].t : S.hubDay && !none ? "Market, " + S.hubDay : "Market"], w = Math.max(width(c, head, top[0]), ...rows.map((r) => width(c, line, r.t + "  " + r.said))), h = lh * (rows.length + 1) + 2;
       if (x > -reach && y > -reach && x < W + reach && y < H + reach) items.push({ key: "hub", kind: "hub", text: [top[0], ...rows.map((r) => (r.t ? r.t + " " : "") + r.said)].join(" "), over: true, w, h, at: [[x - w / 2, y - h / 2]], paint: (o) => {
         const mid = o.x + w / 2, a = kin ? 0.45 : 1, tw = width(c, head, top[0]);
         say(mid - tw / 2, o.y + lh - 4, top[0], head, S.ink.l3, a);
@@ -73,7 +73,7 @@
     if (S.sel >= 0) items.push(ticker(S.sel));
     if (S.hover >= 0 && S.hover !== S.sel) items.push(ticker(S.hover));
     const tied = S.sel >= 0 ? S.sel : S.trace;
-    if (tied >= 0) for (const [j] of f.partners[tied]) if (within(j, 0) && j !== S.hover && j !== S.sel) items.push({ ...ticker(j), must: true });
+    if (tied >= 0) for (const [j] of f.partners[tied]) if (within(j, 0) && j !== S.hover && j !== S.sel) items.push({ ...ticker(j), must: Math.hypot(X(j) - X(tied), Y(j) - Y(tied)) > R(tied) + (small ? 30 : 16) });
 
     for (const e of S.flares) {
       if (e.age > 0.75 || !e.said) continue;
@@ -109,7 +109,7 @@
       const r = R(i);
       if (!(look.glow[i] > 0.02 && r > 1.6) && r < 6) continue;
       if (!within(i, 40)) continue;
-      const q = r * 0.82;
+      const q = i === S.sel ? r + 7 : r * 0.82;
       blocked.push({ x: X(i) - q, y: Y(i) - q, w: q * 2, h: q * 2, of: "t" + i });
     }
 

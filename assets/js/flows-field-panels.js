@@ -3,7 +3,7 @@
 
   const UI = window.FlowsUI, M = UI && UI.fieldModel, Q = UI && UI.fieldRead, T = UI && UI.luxTable;
   if (!UI || !M || !Q || !T || UI.fieldPanels) return;
-  const { h, s, F } = UI, { real, clamp } = M, { put, attr, why, cell } = T, DASH = "\u2014", MINUS = "\u2212";
+  const { h, s, F } = UI, { real, clamp } = M, { put, attr, why, cell } = T, DASH = "\u2014", MINUS = "\u2212", KIN = 22;
   const mark = (t, size) => (UI.asset ? UI.asset.mark(t, { size }) : h("span"));
   const nameOf = (t) => (UI.asset ? UI.asset.name(t) : null);
   const at = (lens, q) => lens.lo + (lens.hi - lens.lo) * q;
@@ -15,8 +15,8 @@
   function keyPanel(host, on) {
     const title = h("h2", { class: "ui-mod-t", id: "fldKeyT" }), clear = h("button", { type: "button", class: "ui-more", hidden: true }, "Clear"), info = h("button", { type: "button", class: "lx-ib", id: "fldInfoBtn", "aria-label": "How to read the field", "aria-haspopup": "dialog", onclick: () => on.about(info) }, UI.glyph("info")), canvas = h("canvas", { "aria-hidden": "true" });
     const thumb = (label, id) => h("button", { type: "button", class: "fld-th", id, role: "slider", "aria-label": label, "aria-valuemin": "0", "aria-valuemax": "100" });
-    const lo = thumb("Lowest kept", "fldLo"), hi = thumb("Highest kept", "fldHi"), box = h("div", { class: "fld-key-b" }, canvas, lo, hi), ends = [0, 1, 2].map(() => h("span")), kinds = ["lit", "quiet", "held"].map((k) => { const text = h("span"), n = h("b"); return { k, text, n, el: h("li", null, h("i", { "data-k": k, "aria-hidden": "true" }), text, n) }; }), note = h("p", { class: "fld-key-n" });
-    host.replaceChildren(h("header", { class: "ui-mod-h" }, title, h("span", { class: "ui-mod-sp" }), clear, info), box, h("div", { class: "fld-key-e", "aria-hidden": "true" }, ends), h("ul", { class: "fld-key-k" }, kinds.map((x) => x.el)), note);
+    const lo = thumb("Lowest kept", "fldLo"), hi = thumb("Highest kept", "fldHi"), box = h("div", { class: "fld-key-b" }, canvas, lo, hi), ends = [0, 1, 2].map(() => h("span", { "aria-hidden": "true" })), kinds = ["lit", "quiet", "held"].map((k) => { const text = h("span"), n = h("b"); return { k, text, n, el: h("li", null, h("i", { "data-k": k, "aria-hidden": "true" }), text, n) }; }), note = h("p", { class: "fld-key-n" });
+    host.replaceChildren(h("header", { class: "ui-mod-h" }, title, h("span", { class: "ui-mod-sp" }), info), box, h("div", { class: "fld-key-e" }, ends[0], ends[1], clear, ends[2]), h("ul", { class: "fld-key-k" }, kinds.map((x) => x.el)), note);
     let lens = M.LENSES[0], range = [0, 1], drag = null;
     const whole = () => range[0] <= 0.001 && range[1] >= 0.999, tell = () => on.filter(whole() ? null : range.slice());
     const seat = () => {
@@ -131,13 +131,13 @@
   function kinTable(host, on, o) {
     let now = o;
     const said = (r) => (r.r < 0 ? MINUS : "") + F.px(Math.abs(r.r), 2), own = T.table(host, {
-      label: "Names " + o.t + " moves with", key: (r) => (r.band === undefined ? r.t : "band"), fill: [21, 28],
+      label: "Names " + o.t + " moves with", key: (r) => (r.band === undefined ? r.t : "band"), fill: [KIN, 28],
       cols: () => [{ ...cell.name({ size: 18, min: 58 }), t: now.partners.length ? "Moves with" : "Moves against" }, { k: "r", t: "Corr.", min: 38, said: "Correlation of daily moves, beyond the market", f: (n, r) => put(n, said(r)) }, { k: now.lens, t: now.unit, min: Math.max(46, now.unit.length * 6), f: (n, r) => { const x = now.at(r.i), has = real(x.v), text = has ? x.lens.say(x.v) : null; put(n, text, has && !x.old ? toneOf(x.lens, text) || "flat" : "flat"); attr(n, "data-old", x.old ? "1" : null); why(n, x.note || null); } }],
       said: (r) => r.t + ", correlation " + said(r), pick: (r) => { on.go(r.i); return true; }, peek: (r) => on.point(r && r.band === undefined ? r.i : -1),
     });
     return (next) => {
       now = next;
-      const room = Math.floor((host.clientHeight - 18) / 21);
+      const room = Math.floor((host.clientHeight - 18) / KIN);
       let a = next.partners.length, b = next.against.length;
       while (a + b + (a && b ? 1 : 0) > room && (a > 2 || b > 1)) { if (b > 1 && b >= a - 2) b--; else if (a > 2) a--; else b--; }
       own.set([...next.partners.slice(0, a), ...(a && b ? [{ band: "Moves against" }] : []), ...next.against.slice(0, b)]);
