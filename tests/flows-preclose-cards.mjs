@@ -35,7 +35,7 @@ function emit(root, name) {
   fs.mkdirSync(dir, { recursive: true });
   execFileSync(process.execPath, [path.join(root, "scripts/flows-pipeline.mjs"), "--dry-run", "--emit", dir + path.sep], {
     cwd: root,
-    env: { ...process.env, FLOWS_EVENTRISK_NIGHTLY: "off", FLOWS_DRY_NOW: DRY_NOW, FLOWS_PRECLOSE: "cards", FLOWS_CURVE: "on" },
+    env: { ...process.env, FLOWS_EVENTRISK_NIGHTLY: "off", FLOWS_DRY_NOW: DRY_NOW, FLOWS_PRECLOSE: "cards", FLOWS_CURVE: "on", FLOWS_EXERCISE: "on" },
     stdio: ["ignore", "ignore", "pipe"],
     maxBuffer: 64 * 1024 * 1024,
   });
@@ -132,6 +132,7 @@ function curveFaults(dir) {
   say(told && told.failed === 0 && told.expiries === names.length && told.curve === names.filter(({ e }) => e.smile.method === "curve").length, `THE RUN RECORD COUNTS THE CURVES AS THEY WERE PUBLISHED (${told && told.curve} of ${told && told.expiries} against ${names.length})`);
   say(curves.length >= 10 && curves.every(({ e }) => { const s = sliceFromSummary(e); return s && s.method === "curve" && smileGate(e.smile).sound; }), `each published curve is read back as a curve and passes the gate (${curves.length})`);
   say(told && told.quoted > 0 && told.inside[2] >= 0.9, "the median expiry with twenty two-sided quotes or more has nine in ten of them inside");
+  say(all.every(({ eng }) => eng.assumptions.early === "priced"), "every card says its quotes were read less the right to exercise early");
   say(rows.every(({ e }) => e.bands === undefined || readBands(e.bands).length > 0) && rows.filter(({ e }) => e.bands).length > 0.8 * rows.length, "the quotes each curve is drawn beside are on the card");
   for (const x of all) say(fs.statSync(path.join(dir, "-card-" + x.t + ".json")).size <= INGEST_CAP, `${x.t}: the card fits the door`);
   return out;
@@ -170,7 +171,7 @@ if (runs(0)) {
   const faults = cardsFaults(CARDS);
   if (faults.length) console.log(faults.slice(0, 12).join("\n"));
   eq(faults, [], "the cards-mode run prices each card on the earlier quotes where it can and says which quotes every card stands on");
-  eq(curveFaults(CARDS), [], "and with the quoted curves on, as the workflow sets them, each card carries the curves the run record counts");
+  eq(curveFaults(CARDS), [], "and with the quoted curves and early exercise on, as the workflow sets them, each card carries the curves the run record counts");
 }
 
 const PLANTS = [
