@@ -291,7 +291,7 @@ export const SUMMARIES = Object.freeze([
 export async function pagesOf(root = ROOT) {
   const { flowsPageRows } = await import(path.join(root, "server/routes/flows-pages.js"));
   const { FLOWS_PAGES, notFoundPage, designPageOf, designShell } = await import(path.join(root, "shared/flows-pages.js"));
-  const vars = Object.fromEntries([...readFileSync(path.join(root, "wrangler.toml"), "utf8").matchAll(/^(FLOWS_[A-Z0-9_]+) = "([^"]*)"/gm)].map((m) => [m[1], m[2]]));
+  const vars = { ...Object.fromEntries([...readFileSync(path.join(root, "wrangler.toml"), "utf8").matchAll(/^(FLOWS_[A-Z0-9_]+) = "([^"]*)"/gm)].map((m) => [m[1], m[2]])), FLOWS_SHEETS: "" };
   const open = { ...vars, FLOWS_DESIGN: "2" };
   for (const k of Object.keys(open)) if (open[k] === "owner" || open[k] === "off") open[k] = "on";
   const out = new Map();
