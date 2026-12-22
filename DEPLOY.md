@@ -254,7 +254,7 @@ curl -sSI https://www.anilkaya.org/docs/uw-openapi.yaml | head -1
 ```
 
 The woff2 URLs carry `assets/fonts-version.txt`, not `assets/version.txt`
-("Asset versioning" in AGENTS.md): an asset bump must leave the font URLs
+("Asset versioning" in `docs/handbook.md`): an asset bump must leave the font URLs
 unchanged, or every returning visitor downloads the fonts again for nothing.
 A blanket `?v=` rewrite, or a merge that brings one in, moves them anyway;
 before deploying, `grep -rn 'woff2?v=' --include=*.html --include=*.css .`
@@ -336,7 +336,7 @@ smoke tests. A code rollback does not automatically undo D1 data migrations or
 dashboard Transform Rules; treat those as separate rollback items.
 
 The first forward deploy after any rollback must increment `assets/version.txt`
-(and every CSS/JS `?v=` reference, as in "Asset versioning" in AGENTS.md)
+(and every CSS/JS `?v=` reference, as in "Asset versioning" in `docs/handbook.md`)
 before it ships, even when no browser asset changed; when the rolled-back
 version lacked a font the newer HTML asked for, it must also raise
 `assets/fonts-version.txt` (and every woff2 `?v=`), because the font URLs
@@ -408,7 +408,7 @@ it unlocks and what tells you it has lapsed.
    `github-actions[bot]` as their actor, and GitHub emails the actor of a failed
    run, so a bot's failure has no inbox to reach; that is why the loop has its
    own alert channel, and a token you create makes the actor you.
-2. **`UW_API_KEY` in both places.** The same Unusual Whales key is a GitHub
+2. **`UW_API_KEY` in both places.** The same feed key is a GitHub
    repository secret (the nightly, Tier 2 and the weekly probe) and a Worker
    secret (Tier 1, the tape, the quote, the chain and the strategy engine):
 
@@ -1170,7 +1170,7 @@ synthetic and fixture refusal is not part of this row.
 Compute runs in GitHub Actions, never on Cloudflare: the Workers Free plan
 allowed 10 ms of CPU per invocation including cron (the account is on Paid
 now, with a larger CPU allowance, and the design has not changed), and the daily job makes
-hundreds of Unusual Whales calls. The Worker only verifies a cookie and hands
+hundreds of calls to the feed. The Worker only verifies a cookie and hands
 back a stored string.
 
 #### 10.5a Which names the board sees, and why that is a correctness surface
@@ -1435,7 +1435,7 @@ history never accumulates. At final state the two copies are byte-identical.
 
 VENDOR CALLS ONLY. Two legs read the Worker's own store rather than the
 vendor: the 2 hysteresis reads above, and the track-record scorer's ~270
-archive reads (§10.4b). Neither touches the Unusual Whales quota or the
+archive reads (§10.4b). Neither touches the feed's quota or the
 rate limiter, and neither is counted in the 521. The re-publish adds 4 more
 Worker writes (2 sides x dated + live). The truncation probe adds at most 1.
 
@@ -1565,7 +1565,7 @@ Repository secrets required (Settings → Secrets and variables → Actions):
 
 | Secret | Required | Purpose |
 |---|---|---|
-| `UW_API_KEY` | yes | Unusual Whales API bearer token. The Worker holds the same key as a secret (section 10.0); rotate both. |
+| `UW_API_KEY` | yes | The feed's API bearer token. The Worker holds the same key as a secret (section 10.0); rotate both. |
 | `FLOWS_INGEST_TOKEN` | yes | Bearer token authenticating the POST. Must be **byte-identical** to the Worker secret of the same name. |
 | `FLOWS_INGEST_URL` | no | Overrides the ingest endpoint. Defaults to `https://anilkaya.org/api/flows/ingest`; set it only for a staging Worker. |
 
@@ -2874,7 +2874,7 @@ the external witness and the vendor checks still have separate owners.
   has `UW_API_KEY` set and reaches the vendor's MCP server through `.mcp.json`.
 - **The socket probe** (`.github/workflows/flows-ws-probe.yml`, dispatch only)
   answers the questions the real-time rail and the live-flow work turn on:
-  whether the vendor key may open `wss://api.unusualwhales.com/socket`, which
+  whether the vendor key may open `wss://<the feed>/socket`, which
   channels it may join, at what rate they stream and how late their frames are.
   It makes a handshake with the token in the query, as a bearer header and with
   an Origin, then joins one list of channels each on its own connection, led by
@@ -3208,7 +3208,7 @@ cannot. Check them after the first deploy:
 
 ### 10.5l The per-name dossier: what each packet reads, what it costs, how to look
 
-`GET /api/flows/dossier?t=<ticker>` (behind the Flows session; AGENTS.md has the
+`GET /api/flows/dossier?t=<ticker>` (behind the Flows session; `docs/handbook.md` has the
 packet contract) assembles twelve packets for any name. It adds one table,
 `flows_dossier_cache`, and no secret, no cron and no workflow. Apply the table
 before the first read the way 10.1 describes; `ensureFlowsTables()` creates it on
@@ -3320,7 +3320,7 @@ model protocol should read through.
 
 ### 10.5m The per-name reading: what it does, what a generation costs, how to look, how to turn it off
 
-`GET /api/flows/summary?t=<ticker>` carries one more field, `read` (AGENTS.md "Flows
+`GET /api/flows/summary?t=<ticker>` carries one more field, `read` (`docs/handbook.md` "Flows
 reading" has the exact shape): the name read as a stock from its dossier (10.5l), in
 plain sentences each carrying the facts it rests on. It adds no table, no secret, no
 cron and no workflow: the reading lives in `flows_neuron` under scope `read:<T>`, and
@@ -3442,7 +3442,7 @@ than 1.5 seconds to assemble, and fills in on the next poll.
 **What changes.** The reading asks `FLOWS_READ_MODEL` (DeepSeek V4.1 Flash) first and the
 Ask model (GLM-4.7 Flash) after it, with reasoning off and a strict JSON schema, and the
 model writes `{{id}}` where a figure goes: the site prints every figure, adds the dealer
-clause and lists what is not known (AGENTS.md "Flows reading", Slots). The reading version
+clause and lists what is not known (`docs/handbook.md` "Flows reading", Slots). The reading version
 moves to 5 and the reading's signature moves with its model, so every stored reading is
 written again on its next read; until then the deterministic reading is served, as on a
 cold name.
@@ -3472,7 +3472,7 @@ model readings altogether, `FLOWS_READ_MODE = "off"`.
 **What changes.** Every model call reserves its dearest cost before it runs (one conditional
 insert into `flows_ai_hold`) and is settled into `flows_ai_meter` at the reply's own
 `usage.neurons`, or at its tokens and the configured rates when it reports none, with a
-model that throws releasing its hold (AGENTS.md, the Workers AI paragraph; `docs/neuron-ai.md`
+model that throws releasing its hold (`docs/handbook.md`, the Workers AI paragraph; `docs/neuron-ai.md`
 section 6). The two tables are created on first use and by `migrations/0027_flows_ai_meter.sql`.
 `flows_ai_usage` and `flows_ai_usage_model` are no longer written; the day of the deploy
 reads them, at the dearest rates for the cap and at each model's rate for the view, beside
@@ -3654,7 +3654,7 @@ in the last minute and hour, and the `fresh` entry the next frame would carry.
 
 **The wire.** The envelope, the five topics, the control frames, the close codes
 and the 256-byte client messages are frozen in `shared/flows-rt.js` and
-summarised in AGENTS.md "Real-time rail". Two behaviours to know: every topic
+summarised in `docs/handbook.md` "Real-time rail". Two behaviours to know: every topic
 has its own sequence counter (a shared one fabricates gaps), and a client must
 treat `ctl.bye` as final and close its own end, reading the code from the frame:
 in the local runtime a server-initiated close of a socket that has never sent a
@@ -3798,7 +3798,7 @@ client.
   5.5 hours before the open, instead of at it. After one clean week `rth` is the
   value to set if post-market socket time is not wanted. A deploy restarts the
   object and drops its sockets, so deploy while nobody is connected. The outbound
-  `new WebSocket("wss://api.unusualwhales.com/socket?token=...")` has run only
+  `new WebSocket("wss://<the feed>/socket?token=...")` has run only
   against a loopback in workerd; the first dial of the vendor from a Durable
   Object is the first live evidence. Read `/api/rt/status` as the owner: a
   healthy `upstream.socket` block has `kind` `socket`, `connected` true, `joined`
