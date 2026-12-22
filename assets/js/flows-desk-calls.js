@@ -513,10 +513,11 @@
   }
 
   let pill = null, dialog = null, ui = null;
+  const sayTerms = () => { pill.replaceChildren(h("span", { class: "dk-terms-v" }, termsSummary())); pill.setAttribute("aria-label", "Terms: " + termsSummary()); };
 
   function commit() {
     writeTerms();
-    if (pill) pill.textContent = termsSummary();
+    if (pill) sayTerms();
     if (ui) refreshDialog();
     K.render();
     K.recutTerms();
@@ -594,12 +595,13 @@
   function sync(side) {
     if (!pill) return;
     pill.hidden = side !== "sc";
-    pill.textContent = termsSummary();
+    sayTerms();
   }
 
   function attach() {
     readTerms();
-    pill = h("button", { type: "button", class: "ui-more dk-terms", id: "dkTerms", "aria-haspopup": "dialog", title: "Contracts sold and the collateral convention" }, termsSummary());
+    pill = h("button", { type: "button", class: "ui-more dk-terms", id: "dkTerms", "aria-haspopup": "dialog", title: "Contracts sold and the collateral convention" });
+    sayTerms();
     dialog = buildDialog();
     refreshDialog();
     pill.addEventListener("click", () => { refreshDialog(); if (dialog.showModal) dialog.showModal(); else dialog.setAttribute("open", ""); });

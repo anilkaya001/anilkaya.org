@@ -289,7 +289,6 @@
   .dk-list:not(.is-sc) :is(.dk-pp, .dk-ev, .dk-k span, [data-c="Win, model"], [data-c="Average"]) { display: none; }
 }
 @media (min-width: 900px) and (max-width: 1199.98px) {
-  .dk-read .ui-mod-h > .lx-meta { display: none; }
   @container dk-list (max-width: 692px) {
     .dk-list:not(.is-sc) :is(.dk-row, .dk-head) { grid-template-columns: 20px minmax(92px, 1fr) minmax(138px, 1fr) minmax(146px, 1.1fr) minmax(62px, 0.7fr) 20px 24px; }
     .dk-list.has-col :is(.dk-row, .dk-head) { grid-template-columns: 20px minmax(92px, 1fr) minmax(138px, 1fr) minmax(146px, 1.1fr) minmax(80px, 0.9fr) 16px 20px; }
@@ -303,16 +302,21 @@
   .dk-acts { position: absolute; top: 0; right: 0; height: 32px; }
 }
 @media (min-width: 900px) and (max-width: 1199.98px) {
-  .flows-body[data-flows-page="desk"] .flows-main { min-height: 760px; }
   .dk-top { margin-bottom: 4px; }
   .dk-say { font-size: 18px; }
   .dk-facts { gap: 16px; }
-  .dk-cap { display: none; }
   .dk-four { grid-template-rows: minmax(0, 1.3fr) minmax(0, 1fr); }
   .dk-pairs { gap: 0 16px; }
   .dk-pairs small { display: none; }
   .dk-plan .ui-metrics { grid-template-columns: minmax(0, 1fr); }
   .dk-alt-r { display: none; }
+}
+@media (min-width: 900px) and (max-width: 1399.98px) {
+  .dk-cap, .dk-terms-v { display: none; }
+  .flows-body[data-lux] .dk .dk-terms::before { content: "Terms"; }
+}
+@media (min-width: 900px) and (max-width: 1279.98px) {
+  .dk-read .ui-mod-h > .lx-meta { display: none; }
 }
 @media (min-width: 900px) and (max-width: 1023.98px) {
   .dk-lim { display: none; }
