@@ -200,6 +200,13 @@
   .qv-rows.is-led { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; }
   .qb-ans .qv-th.is-led { width: calc(50% - 16px); }
 }
+@container qbv (min-width: 640px) and (max-width: 899.98px) {
+  .qv-pair.is-cmp { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 20px; }
+  .qv-t.is-cmp tbody th { white-space: normal; }
+  .qv-t.is-cmp :is(th, td):not(:last-child) { padding-right: 8px; }
+  .qv-t.is-cmp :is(th, td):nth-child(2) { width: 20%; min-width: 56px; padding-inline: 4px 10px; }
+  .qv-t.is-cmp thead th:nth-child(2) { font-size: 0; }
+}
 @media (min-width: 2000px) and (min-height: 1100px) {
   .qb-ans { --qv-h: 28px; }
 }

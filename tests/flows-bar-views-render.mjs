@@ -106,7 +106,7 @@ function judge(got, { w, h }) {
   return bad;
 }
 
-const SIZES = [{ w: 495 }, { w: 990 }, { w: 374 }, { w: 495, h: 420 }, { w: 374, h: 380 }];
+const SIZES = [{ w: 495 }, { w: 745 }, { w: 990 }, { w: 374 }, { w: 495, h: 420 }, { w: 374, h: 380 }];
 async function run(browser, { patch = {}, sizes = SIZES, keys = ALL } = {}) {
   const S = await B.serve({ patch }), bad = [];
   try {
@@ -157,7 +157,7 @@ try {
   assert.equal(typeof chromium.launch, "function");
   const bad = await run(browser);
   if (process.env.LIST) console.log(bad.join("\n"));
-  assert.deepEqual(bad, [], "THE INSTRUMENTS OF AN ANSWER, at five sizes");
+  assert.deepEqual(bad, [], "THE INSTRUMENTS OF AN ANSWER, at six sizes");
   for (const [what, file, transforms, o] of PLANTS) {
     const got = await run(browser, { ...o, patch: { [file]: transforms } });
     if (process.env.LIST) console.log("  " + what + " -> " + (got[0] || "NOT CAUGHT").slice(0, 170));
