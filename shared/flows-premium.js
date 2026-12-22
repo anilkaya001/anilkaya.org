@@ -314,12 +314,11 @@ export function deskSmiles(expiries) {
   const out = [];
   for (const e of Array.isArray(expiries) ? expiries : []) {
     const smile = e && e.smile, raw = smile && smile.params;
-    const method = smile && smile.method === "curve" ? smile.base : smile && smile.method;
-    if (!smile || !RAW_SVI.includes(method) || !raw || typeof e.expiry !== "string") continue;
+    if (!smile || !RAW_SVI.includes(smile.method) || !raw || typeof e.expiry !== "string") continue;
     const T = numOrNull(e.T), params = {};
     for (const k of SVI_KEYS) params[k] = numOrNull(raw[k]);
     if (!(T > 0) || SVI_KEYS.some((k) => params[k] === null)) continue;
-    out.push({ expiry: e.expiry, T, smile: { method, params } });
+    out.push({ expiry: e.expiry, T, smile: { method: smile.method, params } });
   }
   return out;
 }
