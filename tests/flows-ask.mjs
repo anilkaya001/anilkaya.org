@@ -1672,8 +1672,8 @@ import { chromium } from "playwright";
   ok(/persistence of 0\.00003 as a ratio/.test(fl90.say) && fl90.n.persistenceRatio === 0.00003,
      "a reading four decimals would round to 0 keeps its precision: a measured 0.00003 printed " +
      "as 0 is the confident zero with a measurement behind it");
-  ok(/the horizon is the nearest end-of-week expiry\.$/.test(mv.say),
-     "the priced move names its horizon rule from the payload rather than asserting one");
+  ok(/over \d+ sessions is .* over the same horizon\.$/.test(mv.say) && !/end-of-week|the horizon is/.test(mv.say),
+     "the priced move's horizon is its sessions; the span of the feed's own figure belongs to that figure, which this sentence does not print");
 
   const iv46 = one("SYN46", "ivrank"), ivZ = one("ZZZ", "ivrank");
   ok(iv46 && /52\.15 percent on 2026-09-03/.test(iv46.say) && iv46.n.ivRank1yPct === 52.15,

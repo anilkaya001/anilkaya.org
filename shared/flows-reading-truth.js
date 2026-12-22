@@ -66,6 +66,6 @@ export function applyTruth(sections, request, answers, dossier, { min = TRUTH.SU
   };
   const next = { ...sections, now: sections.now ? keep(sections.now, "now", null) : null };
   for (const part of PARTS) next[part] = arr(sections[part]).map((item, at) => keep(item, part, at)).filter(Boolean);
-  const refused = doubted.map((w) => ({ section: w.at === null ? w.part : w.part + "." + w.at, why: "unsupported", detail: w.sentence.slice(0, 160), support: Math.round(w.p * 100) / 100 }));
+  const refused = doubted.map((w) => ({ section: w.at === null ? w.part : w.part + "." + w.at, why: "unsupported", detail: w.sentence.slice(0, 160), support: w.p }));
   return { ok: next.now !== null, sections: next, refused, sentences: request.where.length, read, removed: doubted.length };
 }

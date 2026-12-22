@@ -314,7 +314,7 @@
     if (!lvls.some((l) => l.kind === "strike_sum_crossing")) rows.push(["Strike-sum crossing", num(card.strikeSumCrossing) !== null ? "$" + F.px(card.strikeSumCrossing) : "— quiet: the strike ladder's running sum does not change sign over the strikes read"]);
     if (!lvls.some((l) => l.kind === "zero_gamma")) rows.push(["Zero-gamma level", num(card.zeroGamma) !== null ? "$" + F.px(card.zeroGamma) : "— unavailable: the card carries no chain profile, or its profile changes no sign within ±15% of spot"]);
     const pm = (card.panels || {}).pricedMove;
-    if (pm && pm.status === "ok") rows.push([num(pm.movePerc) !== null ? "Priced move to the end-of-week expiry" : "Priced move, " + (num(pm.sessions) || 10) + " sessions, one s.d.", num(pm.movePerc) !== null ? "±" + F.pct(pm.movePerc) : num(pm.impliedMove) !== null ? "±" + F.pct(pm.impliedMove) : null]);
+    if (pm && pm.status === "ok") rows.push([num(pm.movePerc) !== null ? "Priced move over " + spanSaid(pm) : "Priced move, " + (num(pm.sessions) || 10) + " sessions, one s.d.", num(pm.movePerc) !== null ? "±" + F.pct(pm.movePerc) : num(pm.impliedMove) !== null ? "±" + F.pct(pm.impliedMove) : null]);
     const rk = rankByDate(card);
     const vc = (card.panels || {}).volContext;
     const why = !vc ? "the card predates the volatility context panel" : vc.status !== "ok" ? String(vc.reason || vc.note || "the volatility context was not published").replace(/\.$/, "") : !vc.ivRank || vc.ivRank.status !== "ok" ? String((vc.ivRank && (vc.ivRank.reason || vc.ivRank.note)) || "no ranked session on the card").replace(/\.$/, "") : "no ranked session on the card";
@@ -537,8 +537,8 @@
       UI.gaugeChip({ icon: "levels", color: "--accent-soft", value: im === null ? chipDash(stOf(card.panels.pricedMove, "priced move").state) : "±" + F.pct(im), label: (num(pm.sessions) || 10) + "d move",
         info: () => ({ title: "Priced move", state: stOf(card.panels.pricedMove, "priced move").state === "ok" ? null : stOf(card.panels.pricedMove, "priced move").state,
           lead: leadOf(card.panels.pricedMove) || reasonOf(stOf(card.panels.pricedMove, "priced move")),
-          facts: [["Implied, one standard deviation", im === null ? null : "±" + F.pct(im)], ["Range", F.px(pm.impliedLow) + " – " + F.px(pm.impliedHigh)], ["Realized, same scaling", num(pm.realizedMove) === null ? null : "±" + F.pct(pm.realizedMove)], ["Feed's end-of-week figure", num(pm.movePerc) === null ? null : "±" + F.pct(pm.movePerc)]],
-          notes: [pm.bandNote, num(pm.movePerc) === null ? null : "The feed's end-of-week figure is about 0.85 of the at-the-money straddle to " + (pm.horizonRule || "the nearest end-of-week expiry") + ": a band the market prices to hold about half the time, not a forecast and not a one-day move."] }) }),
+          facts: [["Implied, one standard deviation", im === null ? null : "±" + F.pct(im)], ["Range", F.px(pm.impliedLow) + " – " + F.px(pm.impliedHigh)], ["Realized, same scaling", num(pm.realizedMove) === null ? null : "±" + F.pct(pm.realizedMove)], ["Feed's figure over " + spanSaid(pm), num(pm.movePerc) === null ? null : "±" + F.pct(pm.movePerc)]],
+          notes: [pm.bandNote, num(pm.movePerc) === null ? null : "The feed's figure is about 0.85 of the at-the-money straddle over " + spanSaid(pm) + ": a band the market prices to hold about half the time, not a forecast and not a one-day move."] }) }),
     ];
     $("ftChips").replaceChildren(UI.chips(chipList.filter(Boolean), "Signal"));
   }
@@ -852,6 +852,7 @@
 
   const LOADING_READ = "Loading the Neuron's read.";
   const statePillOf = (state) => { const d = UI.STATES[state]; return d ? h("span", { class: "ui-pill", "data-state": state }, glyph(d.g), d.word) : null; };
+  const spanSaid = (pm) => { const d = pm && pm.horizonDays === undefined ? 30 : num(pm && pm.horizonDays); return d === null ? "a span the feed does not state" : d === 30 ? "the next 30 days" : "about " + d + (d === 1 ? " day" : " days"); };
   const arr = (v) => (Array.isArray(v) ? v : []);
   const citesOf = (it) => arr(it && it.cites).filter((c) => c && typeof c.id === "string");
   const CLAIM_TONES = ["--accent", "--lvl-flip", "--warn", "--s-teal"];

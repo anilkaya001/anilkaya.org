@@ -159,7 +159,6 @@
     const c = cal ? n(cal.em) : null;
     if (c !== null) return { v: Math.abs(c), src: "the feed's expected earnings move" };
     if (e !== null) return { v: Math.abs(e), src: "the feed's expected earnings move" };
-    if (n(r.im) !== null) return { v: Math.abs(n(r.im)), src: "the feed's implied move to its next expiry" };
     return null;
   };
 
