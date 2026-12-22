@@ -167,13 +167,14 @@ const initials = (username) => {
 
 const sitePill = () => `
 <header class="topbar">
-  <a class="topbar__brand" href="/" aria-label="Home">&#949;</a>
+  <a class="topbar__brand" href="/" aria-label="Anıl Kaya, home">&#949;</a>
   <nav class="pill" aria-label="Primary">
     <a href="/">Home</a>
+    <a href="/lab/">Lab</a>
+    <a href="/flows/" class="is-active" aria-current="page">Flows<i class="pill__here" aria-hidden="true"></i></a>
     <a href="/articles/">Articles</a>
-    <a href="/lab/"><span class="lab-full">Econometrics&nbsp;Lab</span><span class="lab-short">Lab</span></a>
-    <a href="/flows/" class="is-active" aria-current="page">Flows</a>
   </nav>
+  <a class="topbar__social" href="https://www.linkedin.com/in/anillkaya" target="_blank" rel="me noopener" aria-label="Anıl Kaya on LinkedIn"></a>
 </header>`;
 
 export const FLOWS_NAV = [
@@ -518,7 +519,7 @@ ${sitePill()}
     <p class="flows-auth__lede">By invitation. <a href="/flows/about/" style="display:inline-flex;align-items:center;min-height:24px">What Flows is</a></p>
   </div>
 </main>
-<script src="${v("/assets/js/nav.js")}" defer></script>
+<script src="${v("/assets/js/site.js")}" defer></script>
 </body>
 </html>`;
 }
@@ -555,7 +556,7 @@ ${sitePill()}
 <main class="fx-doc" data-doc="${kind}" id="docMain" tabindex="-1">
 ${body}
 </main>
-<script src="${v("/assets/js/nav.js")}" defer></script>
+<script src="${v("/assets/js/site.js")}" defer></script>
 </body>
 </html>`;
 
