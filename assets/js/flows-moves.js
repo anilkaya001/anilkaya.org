@@ -660,7 +660,7 @@
     if (!M) return;
     const rows = M.sectors, box = $("mvSec"), floor = NARROW.matches || coarse() ? 44 : 24;
     const n = NARROW.matches ? rows.length : Math.max(1, Math.min(rows.length, Math.floor(box.clientHeight / floor) || 1));
-    box.style.setProperty("--mv-srow", (NARROW.matches ? 44 : Math.max(floor, Math.min(46, Math.floor(box.clientHeight / Math.max(1, n))))) + "px");
+    box.style.setProperty("--mv-srow", (NARROW.matches ? 44 : Math.max(floor, Math.min(innerWidth < 2000 ? 46 : 60, Math.floor(box.clientHeight / Math.max(1, n))))) + "px");
     secFill(box, rows.slice(0, n));
     if (!rows.length) box.append(el("p", "mv-empty", "No sector could be listed."));
     $("mvSecNote").textContent = S.listHeld && S.dirty ? "Order held while you read." : rows.length ? n + " of " + rows.length : "";

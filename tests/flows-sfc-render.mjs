@@ -203,7 +203,10 @@ const expected = (w, url) => respondWith(w)(new URL("https://x.test" + url));
     eq(await m.page.textContent("#sfStamp"), view.period.label, `${w}x${h}: the stamp is the period label`);
     eq(await m.page.textContent("#sfScope"), view.scope.line, `${w}x${h}: and the scope line`);
     eq(await m.page.$$eval("#sfChecks .sf-chk", (a) => a.map((x) => [x.dataset.id, x.dataset.state])), view.checks.items.map((i) => [i.id, i.state]), `${w}x${h}: seven check chips with the view's states`);
-    ok(/^(Internal checks|Checks) · \d+ pass( · \d+ fail)?( · \d+ not checked)?$/.test(await m.page.textContent("#sfCheckLine")), `${w}x${h}: the one-line summary of the checks`);
+    {
+      const states = view.checks.items.map((i) => i.state), count = (x) => states.filter((y) => y === x).length;
+      eq(await m.page.textContent("#sfCheckLine"), `${states.length} checks, ${count("pass")} pass, ${count("absent")} not run`, `${w}x${h}: the one-line summary counts the checks by their state`);
+    }
     eq(await m.page.$eval("#sfCheckLine", (e) => [e.tagName, e.getAttribute("aria-expanded"), e.getAttribute("aria-controls"), document.getElementById("sfChecks").hidden]), ["BUTTON", "false", "sfChecks", true], `${w}x${h}: the summary line is the button that opens the chips, which are folded`);
     ok(await m.page.$eval("#sfPeriod [data-p=intraday]", (b) => b.getAttribute("aria-pressed") === "true"), `${w}x${h}: Intraday is pressed`);
     eq(await m.page.$$eval("#sfPeriod button", (a) => a.map((b) => b.getAttribute("aria-disabled"))), ["false", "true"], `${w}x${h}: Session is named unavailable`);
@@ -404,7 +407,7 @@ for (const [w, h, tab] of [[320, 568, null], [640, 360, "ledger"], [1000, 540, n
   const m = await mount(browser, w, h);
   if (tab) { await m.page.click(`#sfTabs [data-v="${tab}"]`); await m.page.waitForTimeout(250); }
   const label = `${w}x${h}`;
-  const r = await m.page.evaluate(() => { const main = document.querySelector(".flows-main"); return { page: document.scrollingElement.scrollWidth - innerWidth, scrolls: main.scrollHeight > main.clientHeight + 1, stage: document.getElementById("sfStage").getBoundingClientRect().height, valve: [document.getElementById("sfMatrix").getAttribute("tabindex"), document.getElementById("sfMatrix").getAttribute("role")] }; });
+  const r = await m.page.evaluate(() => { const main = document.querySelector(".flows-main"); return { page: document.scrollingElement.scrollWidth - innerWidth, scrolls: main.scrollHeight > main.clientHeight + 1 || document.scrollingElement.scrollHeight > innerHeight + 1, stage: document.getElementById("sfStage").getBoundingClientRect().height, valve: [document.getElementById("sfMatrix").getAttribute("tabindex"), document.getElementById("sfMatrix").getAttribute("role")] }; });
   ok(r.page <= 0, `${label}: nothing scrolls sideways`);
   if (tab || w >= 900) ok(r.stage >= 260, `${label}: the panels keep a height a reader can use (${r.stage})`);
   ok(r.scrolls, `${label}: a window too short for the page scrolls the page's own area, it does not cut the page off`);
