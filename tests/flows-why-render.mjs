@@ -62,8 +62,9 @@ function battery(W) {
   const now = OPEN, live = (min) => ({ live: true, day: DAY, readAt: at(min) }), saying = { now, open: true, day: DAY, clock, short: dayOf }, split = { ...FRESH.split };
   rule("rows six minutes old carry their own time after the words, which may drop", (() => { const l = plain(W.lines(split, saying)); return l[0].endsWith(" \u00b7 " + clock(at(6))) && l.some((x) => !/\d\d:\d\d/.test(x)); })());
   rule("THE TIME OF THE ROWS OUTRANKS LONGER WORDS: no wording without it comes before one with it", (() => { const l = plain(W.lines(split, saying)), bare = l.findIndex((x) => !/\d\d:\d\d/.test(x)); return bare > 0 && l.slice(bare).every((x) => !/\d\d:\d\d/.test(x)); })());
-  rule("OLD ROWS SAY THEIR TIME FIRST, and it never drops", plain(W.lines({ ...split, readAt: at(17) }, saying)).every((x) => x.startsWith(clock(at(17)) + ": ")));
-  rule("a split of another day says the day first, and it never drops", plain(W.lines({ ...NIGHT.split }, saying)).every((x) => x.startsWith(dayOf(DAY0) + ": ")));
+  const first = (l, t) => l.length > 2 && l.slice(0, -1).every((x) => x.startsWith(t + ": ")) && l[l.length - 1] === t;
+  rule("OLD ROWS SAY THEIR TIME FIRST, and it never drops: with no room for a word it stands alone", first(plain(W.lines({ ...split, readAt: at(17) }, saying)), clock(at(17))));
+  rule("a split of another day says the day first, and it never drops", first(plain(W.lines({ ...NIGHT.split }, saying)), dayOf(DAY0)));
   rule("after the close the night's own split needs no time", plain(W.lines({ ...NIGHT.split }, { ...saying, day: DAY0, open: false })).every((x) => !/\d\d:\d\d|:/.test(x)));
   rule("rows are asked for again a minute after the next are due, and never more than once a minute", W.due(live(6), now, true) === 10 * 6e4 && W.due(live(15.5), now, true) === 6e4 && W.due(live(300), now, true) === 6e4);
   rule("in the session a night's split is asked again in five minutes, and nothing is asked once the market is closed", W.due({ live: false }, now, true) === 5 * 6e4 && W.due(null, now, true) === 5 * 6e4 && W.due(live(300), now, false) === null);
@@ -99,8 +100,8 @@ for (const [name, from, to] of [
   ["a report's session told like any other in the strip", 'if (s.reacted && (lead.id === "own" || lead.id === "rest"))', "if (false)"],
   ["a priced move that is not on record printed as nothing", "report.move === null ? null :", ""],
   ["longer words before the time of the rows", 'words.map((w) => w + " \\u00b7 " + o.clock(s.readAt)).concat(words) : words', 'words.map((w) => w + " \\u00b7 " + o.clock(s.readAt)).concat(words).sort((a, b) => b.length - a.length) : words'],
-  ["OLD ROWS TOLD WITHOUT THEIR TIME", 'if (late) return words.map((w) => o.clock(s.readAt) + ": " + w);', ""],
-  ["another day's split told as today's", 'if (day) return words.map((w) => day + ": " + w);', ""],
+  ["OLD ROWS TOLD WITHOUT THEIR TIME", "day || (late ? o.clock(s.readAt) : null)", "day"],
+  ["another day's split told as today's", "day || (late ? o.clock(s.readAt) : null)", "late ? o.clock(s.readAt) : null"],
   ["ROWS NEVER ASKED FOR AGAIN", "return Number.isFinite(at) ? Math.max(", "return Number.isFinite(at) ? null && Math.max("],
   ["rows asked for all night", "if (!open) return null;", ""],
   ["EVERY ABSENCE TOLD AS A SHORT RECORD", 'body.status === "absent" && fin(sessions) && sessions <= NEEDS ? "short"', 'body.status === "absent" ? "short"'],
@@ -235,6 +236,11 @@ const WORLDS = {
     glyph(rule, c, NIGHT.split, "with no live rows: ");
     rule("WITH NO LIVE ROWS THE NIGHT'S SPLIT STANDS IN BY ITS OWN DAY, and is asked again every five minutes", c.words.startsWith(dayOf(DAY0) + ": ") && c.label.includes(" on " + dayOf(DAY0) + ": ") && n >= 3 && n <= 6);
     panel(rule, await press(w), NIGHT.split, "with no live rows: ");
+    await w.page.setViewportSize({ width: 780, height: 700 });
+    await w.run(900, 150);
+    const thin = await cell(w.page);
+    if (SHOW) console.log("  narrow strip: " + JSON.stringify([thin.words, thin.whole, thin.box.w]));
+    rule("IN A NARROW STRIP the words give way to the day, and nothing is cut", thin.whole && thin.inside && thin.words.startsWith(dayOf(DAY0)));
     return w;
   },
   async unpriced(open, rule) {
@@ -347,6 +353,7 @@ const WORLDS = {
 
 const PLANTS = [
   ["two sentences run together and broken anywhere", ["report"], { [SHEET]: (s) => once(s, '.flows-body[data-lux="1"] .wy-pop .wy-how span { display: inline-block; }\n', "") }],
+  ["a narrow strip that cuts its words", ["never"], { [SCRIPT]: (s) => once(s, '.map((w) => dated + ": " + w).concat(dated)', '.map((w) => dated + ": " + w)') }],
   ["every bar drawn upward", ["night"], { [NAME]: (s) => once(s, "y: f1((m.v >= 0 ? mid - len : mid)", "y: f1((mid - len)") }],
   ["an undecided sign drawn as firmly as any", ["mixed"], { [SCRIPT]: (s) => once(s, 'sure: p.sure !== false, tone: tone(p.v)', "sure: true, tone: tone(p.v)") }],
   ["AN UNDECIDED PART WITH A SOLID BAR IN THE SPLIT", ["mixed"], { [SHEET]: (s) => once(s, '.flows-body[data-lux="1"] .wy-pop .wy-track i[data-sure="0"] { border: 1px solid var(--label-3); background: none; }\n', "") }],
