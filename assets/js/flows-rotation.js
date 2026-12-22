@@ -139,7 +139,7 @@
     },
   });
   const cols = (w, coarse) => (w < 560 && B.tall(coarse) ? [
-    B.under({ min: w < 300 ? 112 : 124, fr: 0.01, kept: true }), bandCell(w < 300 ? { min: 48, w: "minmax(48px, 1fr)" } : { min: 96, w: "minmax(96px, 1fr)" }),
+    { ...B.under({ min: 124, fr: 0.01, kept: true }), lo: 108 }, bandCell({ min: 96, lo: 48, w: "minmax(96px, 1fr)" }),
     { k: "g", t: "Gap", min: 78, f(n, r) { if (r.none) return put(n, null); if (!n.rtA) { n.rtA = h("b"); n.rtB = h("small"); n.replaceChildren(n.rtA, n.rtB); n.classList.add("is-two"); } put(n.rtA, gapSaid(r.now.x)); put(n.rtB, speedSaid(r.now.y) + " a week", L.toneOf(r.now.y)); } },
   ] : [
     B.kept(cell.name({ min: 150, fr: 0.3 })), bandCell(),

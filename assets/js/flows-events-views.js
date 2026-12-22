@@ -45,10 +45,10 @@
   const reportSaid = (r) => r.t + ", " + B.dated(r.d) + " " + whenSaid(r) + ", " + (r.priced === null ? "no move priced" : "priced " + K.both(r.priced, 1)) + (mean(r) === null ? "" : ", past moves " + ofIt(mean(r)) + " of implied");
   const byDate = (r) => r.d + (r.when === "premarket" ? "a" : r.when === "postmarket" ? "c" : "b");
   const reportCols = (w, coarse) => (w < 560 && B.tall(coarse) ? [
-    B.under({ min: w < 320 ? 82 : 100 }),
-    { k: "d", t: "Reports", min: 48, f: B.stacked((r) => ({ a: F.day(r.d), b: whenShort(r) || "" })) },
-    K.reportCell({ min: 70, w: "minmax(70px, 0.6fr)", t: "Last 12" }),
-    { k: "p", t: "Of implied", min: 72, f: B.stacked((r) => ({ a: mean(r) === null ? null : ofIt(mean(r)), b: r.priced === null ? "" : K.both(r.priced, 1) + " now" })) },
+    { ...B.under({ min: w < 320 ? 82 : 100 }), lo: 78 },
+    { k: "d", t: "Reports", min: 48, lo: 44, f: B.stacked((r) => ({ a: F.day(r.d), b: whenShort(r) || "" })) },
+    K.reportCell({ min: 70, lo: 48, w: "minmax(70px, 0.6fr)", t: "Last 12" }),
+    { k: "p", t: "Of implied", min: 72, lo: 66, f: B.stacked((r) => ({ a: mean(r) === null ? null : ofIt(mean(r)), b: r.priced === null ? "" : K.both(r.priced, 1) + " now" })) },
   ] : [
     nameOf({ min: w < 560 ? 64 : w < 700 ? 140 : 172, fr: 1, firm: w >= 560 }),
     { k: "d", t: "Reports", l: true, min: 42, by: byDate, first: "asc", f: (n, r) => put(n, F.day(r.d)) },
@@ -392,8 +392,8 @@
     },
   });
   const fdaCols = (w, coarse) => (w < 560 && B.tall(coarse) ? [
-    B.under({ min: 96 }),
-    { k: "u", t: "What", l: true, min: 104, w: "minmax(104px, 1fr)", f: B.stacked((r) => ({ a: r.kind, b: r.drug || r.ind })) },
+    { ...B.under({ min: 96 }), lo: 86 },
+    { k: "u", t: "What", l: true, min: 104, lo: 88, w: "minmax(104px, 1fr)", f: B.stacked((r) => ({ a: r.kind, b: r.drug || r.ind })) },
     { k: "d", t: "When", min: whenWide(), f: (n, r) => put(n, tgtSaid(r.tgt)) },
     windowCell({ min: 70, w: "minmax(70px, 0.7fr)", p: 1 }),
   ] : [
@@ -512,7 +512,7 @@
     if (!S.risk) return riskless("evIss");
     const rows = issueRows(), n = rows.filter((r) => r.t).length;
     if (!n) return B.absent(hostOf("evIssB"), "No listing or delisting was read.");
-    listOf("evIss", "New issues", rows, { key: (r) => r.key, href: openName, said: (r) => r.t + ", " + (r.raw || r.name || ""), phone: 8, cols: [nameOf({ min: 160 }), { k: "v", t: "Kind", min: 68, f: (q, r) => { put(q, r.v); why(q, r.said || null); } }, { k: "d", t: "Date", min: 44, f: (q, r) => put(q, r.d ? F.day(r.d) : null) }] });
+    listOf("evIss", "New issues", rows, { key: (r) => r.key, href: openName, said: (r) => r.t + ", " + (r.raw || r.name || ""), phone: 8, cols: [{ ...nameOf({ min: 160 }), lo: 120 }, { k: "v", t: "Kind", min: 68, f: (q, r) => { put(q, r.v); why(q, r.said || null); } }, { k: "d", t: "Date", min: 44, f: (q, r) => put(q, r.d ? F.day(r.d) : null) }] });
     B.rest($("evIssM"), "listed to " + F.day(S.risk.issues.listed.asOf));
   }
 

@@ -454,6 +454,7 @@
 }
 .flows-body[data-lux="1"] .lx-table { --lx-row: 24px; --lx-gap: 12px; display: flex; flex-direction: column; min-width: 0; min-height: 0; height: 100%; color: var(--label-2); font: 400 13px / 1 var(--font-text); font-variant-numeric: tabular-nums; }
 .flows-body[data-lux="1"] .lx-tg { position: relative; z-index: 2; flex: none; }
+.flows-body[data-lux="1"] .lx-table.is-tight { --lx-gap: 8px; }
 .flows-body[data-lux="1"] .lx-tr { position: relative; display: grid; grid-template-columns: var(--cols); align-items: center; gap: 0 var(--lx-gap); height: var(--lx-row); }
 .flows-body[data-lux="1"] .lx-tr.lx-th { height: 18px; }
 .flows-body[data-lux="1"] .lx-tb > * + * { background: linear-gradient(var(--sep), var(--sep)) 0 0 / 100% 1px no-repeat; }
