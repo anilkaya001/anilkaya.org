@@ -686,7 +686,7 @@ const PLANTS = [
   ["a range drawn where none was implied", HOLD.after, { [VIEWS]: [["im: known(im) && im > 0 ? im : null", "im: known(im) && im > 0 ? im : 0.05"]] }],
   ["a rank counted from the wrong end", HOLD.after, { [VIEWS]: [["past.filter((q) => q < r.ratio).length / past.length", "past.filter((q) => q > r.ratio).length / past.length"]] }],
   ["a name with no stored move kept as a row of dashes", HOLD.after, { [VIEWS]: [["closes === null ? list : list.filter((r) => known(moveOf(r)))", "list"]] }],
-  ["rows cut with nothing said", HOLD.after, { [HELP]: [["go.hidden = shown >= n;", "go.hidden = true;"]] }],
+  ["rows cut with nothing said", [{}, "reaction", after], { [HELP]: [["go.hidden = shown >= n;", "go.hidden = true;"]] }],
   ["the reporters in the order they were read", HOLD.after, { [VIEWS]: [[".sort((a, b) => (b.ratio ?? -1) - (a.ratio ?? -1));", ";"]] }],
   ["the reaction measured a session late", HOLD.after, { [VIEWS]: [["return k > 0 ? c[k] / c[k - 1] - 1 : null; };", "return k > 0 ? c[k + 1] / c[k] - 1 : null; };"]] }],
   ["the drift since counted from before the report", HOLD.after, { [VIEWS]: [["c[c.length - 1] / c[c.length - 1 - r.ago] - 1; };", "c[c.length - 1] / c[c.length - 2 - r.ago] - 1; };"]] }],
