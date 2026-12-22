@@ -1778,7 +1778,7 @@ What options price for each session ahead, for the Events page. `shared/flows-ah
 
 | File | Exports | Suites |
 |---|---|---|
-| `server/routes/flows-ahead.js` | `server/routes/flows-ahead.js#AHEAD_ROW_CEILING`, `server/routes/flows-ahead.js#AHEAD_TTL_S`, `server/routes/flows-ahead.js#flowsAheadRows` | flows, flows-ahead, flows-bars, flows-basis, flows-design2-render, flows-desk-audit and 12 more |
+| `server/routes/flows-ahead.js` | `server/routes/flows-ahead.js#AHEAD_ROW_CEILING`, `server/routes/flows-ahead.js#AHEAD_TTL_S`, `server/routes/flows-ahead.js#flowsAheadRows` | flows, flows-ahead, flows-bars, flows-basis, flows-design2-render, flows-desk-audit and 13 more |
 | `shared/flows-ahead.js` | `shared/flows-ahead.js#AHEAD_FUNDS`, `shared/flows-ahead.js#AHEAD_NAMES_MAX`, `shared/flows-ahead.js#aheadBody`, `shared/flows-ahead.js#pricedDays`, `shared/flows-ahead.js#reportMove`, `shared/flows-ahead.js#reportNames` | flows, flows-ahead, flows-bars, flows-basis, flows-design2-render, flows-desk-audit and 12 more |
 | `tests/flows-ahead.mjs` |  | flows-ahead |
 
@@ -2704,7 +2704,7 @@ The Strategy page (`/flows/strategy/`): one picture of a position over the outco
 | `assets/css/flows-strategy.css` |  | flows-design2-render, flows-focus-ring-sweep, flows-g2, flows-glass-render, flows-layout-sweep, flows-layout-sweep-b and 12 more |
 | `assets/js/flows-lux-payoff.js` |  | flows-design2-render, flows-focus-ring-sweep, flows-home-bento-render, flows-layout-sweep, flows-layout-sweep-b, flows-lux-home-render and 7 more |
 | `assets/js/flows-strategy.js` |  | flows-defaults-render, flows-design2-render, flows-focus-ring-sweep, flows-horizon-lint, flows-layout-sweep, flows-layout-sweep-b and 8 more |
-| `server/routes/flows-payoffs.js` | `server/routes/flows-payoffs.js#PAYOFFS_ROW_CEILING`, `server/routes/flows-payoffs.js#PAYOFFS_TTL_S`, `server/routes/flows-payoffs.js#flowsPayoffsRows` | flows, flows-bars, flows-basis, flows-design2-render, flows-desk-audit, flows-dossier-reads and 12 more |
+| `server/routes/flows-payoffs.js` | `server/routes/flows-payoffs.js#PAYOFFS_ROW_CEILING`, `server/routes/flows-payoffs.js#PAYOFFS_TTL_S`, `server/routes/flows-payoffs.js#flowsPayoffsRows` | flows, flows-bars, flows-basis, flows-design2-render, flows-desk-audit, flows-dossier-reads and 13 more |
 | `shared/flows-payoffs.js` | `shared/flows-payoffs.js#PAYOFFS`, `shared/flows-payoffs.js#PAYOFFS_RULE`, `shared/flows-payoffs.js#byRule`, `shared/flows-payoffs.js#ideaTickers`, `shared/flows-payoffs.js#leadOf`, `shared/flows-payoffs.js#payoffRow`, `shared/flows-payoffs.js#payoffsBody` | flows, flows-bars, flows-basis, flows-design2-render, flows-desk-audit, flows-dossier-reads and 15 more |
 | `tests/flows-payoffs.mjs` |  | flows-payoffs |
 | `tests/flows-strategy-render.mjs` |  | flows-strategy-render-a, flows-strategy-render-b, flows-strategy-render-c |
@@ -3292,7 +3292,7 @@ The sky as a reading: the top edge of every member page is a rule lit by three p
 | File | Exports | Suites |
 |---|---|---|
 | `assets/js/flows-sky.js` |  | flows-design2-render, flows-focus-ring-sweep, flows-layout-sweep, flows-layout-sweep-b, flows-shell-render-a, flows-shell-render-b and 3 more |
-| `server/routes/flows-sky.js` | `server/routes/flows-sky.js#SKY_ROW_CEILING`, `server/routes/flows-sky.js#SKY_TTL_S`, `server/routes/flows-sky.js#flowsSkyRows` | flows, flows-bars, flows-basis, flows-design2-render, flows-desk-audit, flows-dossier-reads and 12 more |
+| `server/routes/flows-sky.js` | `server/routes/flows-sky.js#SKY_ROW_CEILING`, `server/routes/flows-sky.js#SKY_TTL_S`, `server/routes/flows-sky.js#flowsSkyRows` | flows, flows-bars, flows-basis, flows-design2-render, flows-desk-audit, flows-dossier-reads and 13 more |
 | `shared/flows-sky-shell.js` | `shared/flows-sky-shell.js#skyShell` | flows, flows-bars, flows-basis, flows-boards, flows-boards-render, flows-design2-render and 60 more |
 | `shared/flows-sky.js` | `shared/flows-sky.js#SKY`, `shared/flows-sky.js#SKY_COOKIE`, `shared/flows-sky.js#SKY_IDS`, `shared/flows-sky.js#SKY_VERSION`, `shared/flows-sky.js#SKY_WHY`, `shared/flows-sky.js#calmWord`, `shared/flows-sky.js#hueOf`, `shared/flows-sky.js#lightOf`, `shared/flows-sky.js#middleOf`, `shared/flows-sky.js#powerOf`, `shared/flows-sky.js#rankOf`, `shared/flows-sky.js#reachWord`, `shared/flows-sky.js#skyCookie`, `shared/flows-sky.js#skyLight`, `shared/flows-sky.js#skyOf`, `shared/flows-sky.js#skySaid`, `shared/flows-sky.js#skyStyle`, `shared/flows-sky.js#tideWord` | flows, flows-bars, flows-basis, flows-boards, flows-boards-render, flows-design2-render and 61 more |
 | `tests/flows-sky.mjs` |  | flows-sky |
