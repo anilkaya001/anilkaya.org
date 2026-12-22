@@ -208,7 +208,7 @@
       const topic = byId[skill.courseId], star = sky.light().stars[skill.id], own = sky.light().lessons[skill.courseId].filter((l) => l.skill === courseOf(topic).skills.indexOf(skill.id) + 1);
       const open = own.find((l) => !l.done) || own[0];
       text("skySay", skill.title);
-      text("dashboardSummary", skill.practice);
+      text("dashboardSummary", skill.practice.replace(/([A-Z])'(?=[A-Za-z)])/g, "$1\u2032").replace(/\^-1/g, "\u207b\u00b9").replace(/\bbeta\b/g, "\u03b2").replace(/\]=0/g, "] = 0"));
       note.replaceChildren(nameOf(topic) + ", " + placeOf(skill) + " ", el("span", star.due ? { "data-due": "1" } : null, starWords(skill, star)));
       cta.href = star.due ? "/lab/challenge/" : hrefFor(topic, open.index);
       cta.textContent = star.due ? "Recall it now" : (own.every((l) => l.done) ? "Lesson " + (open.index + 1) + " again" : "Open lesson " + (open.index + 1));
