@@ -24,7 +24,11 @@ export const PRECLOSE = Object.freeze({
 
 export const QUOTES_KIND = "quotes";
 
+export const QUOTES_PREV_KIND = "quotes-prev";
+
 export const quotesKey = (ticker) => QUOTES_KIND + ":" + ticker;
+
+export const quotesPrevKey = (ticker) => QUOTES_PREV_KIND + ":" + ticker;
 
 const num = (v) => {
   const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;

@@ -358,7 +358,7 @@ export function validate(key, payload, ctx = {}) {
     if (p.family === "name") {
       if (payload.ticker !== t && p.id !== "card") structural.push({ code: CODES.tickerMismatch, path: "ticker" });
       if (p.id === "oracle") oracleRules(payload, structural);
-      if (p.id === "quotes") quotesRules(payload, structural);
+      if (p.id === "quotes" || p.id === "quotes-prev") quotesRules(payload, structural);
       if (p.id === "logo") logoRules(payload, structural);
       if (p.id === "card") {
         const read = cardRules(key, payload, structural, flags, ctx);

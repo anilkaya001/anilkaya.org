@@ -25,6 +25,7 @@ const rowsOf = (page) => page.evaluate(() => [...document.querySelectorAll("#bdB
 }));
 
 async function frame(page, t, v) {
+  await page.waitForFunction(() => document.getElementById("bdMeta").textContent !== "", null, { timeout: 15000 }).catch(() => null);
   const g = await page.evaluate(() => ({ h1: [...document.querySelectorAll("h1")].map((n) => n.textContent), tabs: [...document.querySelectorAll("#bdTabs [role=tab]")].map((n) => [n.textContent, n.getAttribute("aria-selected"), n.getAttribute("href")]), sh: document.documentElement.scrollHeight, ih: innerHeight, sw: document.documentElement.scrollWidth, iw: innerWidth, title: document.getElementById("bdHeroT").textContent, meta: document.getElementById("bdMeta").textContent, facts: [...document.querySelectorAll(".bd-fact")].map((n) => n.innerText.replace(/\s+/g, " ").trim()) }));
   t(g.h1.join() === "Boards", "the page has one first heading", g.h1);
   t(g.tabs.map((x) => x[0]).join() === "Bullish,Bearish,Mine" && g.tabs.filter((x) => x[1] === "true").length === 1, "three views, one of them selected", g.tabs);

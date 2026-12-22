@@ -108,6 +108,7 @@ const NAMES = [
 const UNLISTED_NAMES = [
   named("oracle", { population: "carded", capBytes: 6 * 1024, required: ["v", "ticker", "sessionDate", "generatedAt", "state", "calls"] }),
   named("quotes", { population: "universe", cadence: "session", capBytes: 96 * 1024, targetByMin: null, dueByMin: null, required: ["v", "ticker", "sessionDate", "generatedAt", "px", "q"] }),
+  named("quotes-prev", { population: "universe", cadence: "session", exec: "store", capBytes: 96 * 1024, targetByMin: null, dueByMin: null, required: ["v", "ticker", "sessionDate", "generatedAt", "px", "q"] }),
   named("logo", { population: "universe", cadence: "weekly", capBytes: 32 * 1024, targetByMin: null, dueByMin: null, required: ["v", "ticker", "sessionDate", "generatedAt", "type", "n", "ver", "b64"] }),
 ];
 

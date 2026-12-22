@@ -37,7 +37,7 @@ Each reads only what the site already stores, makes no new read of the feed whil
 | Pressure field | Where dealers' hedging would damp a move or feed it, over price and the sessions ahead. | Black-Scholes gamma of the whole chain at 41 prices and nine closes, on the feed's sign convention, with the range of answers under other conventions. |
 | Why it moved | How much of a move was the market, the group and the name itself. | A two-step regression with leave-one-out groups. The three parts add to the move exactly. |
 | Days like this one | What followed the sessions that most resembled today. | The nearest twenty sessions by Mahalanobis distance with a shrunk covariance, against every session of the year as the base rate. A difference is claimed only when a block permutation test puts it past the 5% line. |
-| Draw your view | Which listed structure comes nearest to the reader's own distribution. | The growth-optimal payoff of the reader's law against the market's, projected onto four listed legs at real quotes. |
+| Draw your view | Which listed structure comes nearest to the reader's own distribution. | The growth-optimal payoff of the reader's law against the market's, projected onto four listed legs at the stored quotes. The stake is held to a quarter of wealth, and what it loses if the market is right stands beside what it gains. |
 | Screener | Which names meet a rule, typed as a sentence or dragged on histograms. | A crossfilter over 33 stored measures, with a grammar that prints the rule it understood. |
 | Field | Where the day happened, on a map where names that move together live together. | A stable layout of the residual correlations. |
 | Book | What the reader's own positions can do to them, as one probability field of profit and loss. | Filtered historical simulation, joint across the names, every leg revalued on every path. Positions stay on the device unless the reader chooses a sealed copy. |
@@ -92,7 +92,8 @@ The front page, Articles and the Econometrics Lab take the same language, data a
 | Volatility curves inside their quotes, early exercise priced | `claude/ov-curve` | Release 2.79.0, after a check by a second program, a review and its repair. `docs/surface.md` holds the model and the measurements. |
 | Probability field, Screener, Field | `claude/ov-odds`, `claude/ov-screen`, `claude/ov-field` | Release 2.78.0, each after a review, its repair and a second check by a fresh pair of eyes. |
 | Hedging map: what dealers would have to trade | `claude/ov-press2` | Built and reviewed. It opens for the owner first. |
-| Draw your view, Book, days like this one, the judge of headlines, the one bar | `claude/ov-280`, joined from `claude/ov-view`, `-book`, `-days`, `-judge`, `-neuron` | Each built, reviewed, repaired and checked by a fresh pair of eyes. They are being joined into one tree and leave one release at a time. |
+| Draw your view | `claude/ov-view` | Release 2.80.0. A view kept and scored at expiry is noted under what comes next. |
+| Book, days like this one, the judge of headlines, the one bar | `claude/ov-280`, joined from `claude/ov-book`, `-days`, `-judge`, `-neuron` | Each built, reviewed, repaired and checked by a fresh pair of eyes. They are being joined into one tree and leave one release at a time. |
 | The bar's second line: the next question, written by the site and chosen by the model | `claude/ov-follow` | Being built. |
 | Standing questions | `claude/ov-stand` | Built. They join once the Screener and the bar are final. |
 | The argued market reading behind the brief | `claude/ov-market-read` | Built and reviewed; being repaired. |
@@ -101,7 +102,7 @@ The front page, Articles and the Econometrics Lab take the same language, data a
 | The site outside Flows | `claude/ov-site`, joined from `claude/site-shell`, `-films-a`, `-films-b`, `-films-c`, `-home`, `-lab`, `-course`, `-quiz` | All eight parts are in one tree, twelve films among them. Three fresh reviewers read it, then their findings are repaired. |
 | The Lab, second edition | `claude/lab-press`, one branch a course (`claude/lab-ols` and so on), `claude/site-hands-a`, `-b` | Below. |
 
-Order of release: 2.75.0 was the reading, the live note and plain names, 2.76.0 the market brief, 2.77.0 the design for every member, 2.78.0 the odds, the Screener and the Field, 2.79.0 the curves. The site outside Flows is next, then the instruments one release at a time, the Workspace, and the Lab's courses in slices.
+Order of release: 2.75.0 was the reading, the live note and plain names, 2.76.0 the market brief, 2.77.0 the design for every member, 2.78.0 the odds, the Screener and the Field, 2.79.0 the curves, 2.80.0 Draw your view. The site outside Flows is next, then the instruments one release at a time, the Workspace, and the Lab's courses in slices.
 
 ## The Lab, second edition
 
@@ -112,3 +113,9 @@ The owner asked on 22 December that the courses themselves be developed to the f
 - **A picture to take hold of** for every new module, in the film engine, on the lesson's own numbers.
 - The course on option prices uses invented chains only.
 - Order of release: the old modules first, since progress is kept by stage; then the new modules, appended; then the new courses with their films.
+
+## What comes next
+
+| Part | What it is |
+|---|---|
+| A kept view, scored | Draw your view keeps nothing yet. A view kept and scored at expiry by ln(p(S)/q(S)), the reader's density over the market's where the price ended, is exactly the growth the ideal payoff would have made. Kept over time it is a reader's own record in the page's own unit. |
