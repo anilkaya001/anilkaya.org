@@ -255,7 +255,13 @@
     shown.forEach((g, i) => { plot(g).style.height = Math.floor(least(g) + more[i]) + "px"; });
   }
 
-  const opening = (r) => { const p = list(r.points)[0]; return p ? whole(Number.isInteger(p.cut) ? p.text.slice(0, p.cut) : p.text) : ""; };
+  const openings = (r) => list(r.points).map((p) => whole(Number.isInteger(p.cut) ? p.text.slice(0, p.cut) : p.text));
+  function opened(host, r) {
+    const line = host.querySelector(".mr-l"), room = parseFloat(getComputedStyle(host).minHeight) || 0;
+    if (!line || r.behind) return;
+    line.hidden = false;
+    line.hidden = !openings(r).some((say) => { line.textContent = say; return host.offsetHeight <= room + 0.5; });
+  }
   function column(host) {
     if (!host) return;
     const body = host.querySelector(".mk-body"), head = host.querySelector(".ui-mod-h"), meta = host.querySelector(".lx-meta"), wide = matchMedia("(min-width: 1200px) and (min-height: 760px)");
@@ -269,7 +275,8 @@
       if (meta) meta.textContent = whenOf(r);
       if (place === "row") {
         more.remove();
-        body.replaceChildren(h("button", { class: "mr-row", type: "button", "aria-haspopup": "dialog", onclick: (e) => openSheet(e.currentTarget) }, h("span", { class: "mr-w" }, h("span", { class: "mr-t" }, whole(r.thesis.text)), h("span", { class: "mr-l" }, r.behind || opening(r))), glyph("next")));
+        body.replaceChildren(h("button", { class: "mr-row", type: "button", "aria-haspopup": "dialog", onclick: (e) => openSheet(e.currentTarget) }, h("span", { class: "mr-w" }, h("span", { class: "mr-t" }, whole(r.thesis.text)), h("span", { class: "mr-l" }, r.behind)), glyph("next")));
+        opened(host, r);
       } else {
         const a = argument(r, { column: true }), box = h("div", { class: "mr", "data-place": "column" }, a.el, a.foot);
         if (head) head.append(more);
@@ -291,7 +298,7 @@
     body.addEventListener("click", follow);
     wide.addEventListener("change", () => (r ? paint() : placed(wide.matches ? "column" : "row")));
     let last = "";
-    if (window.ResizeObserver) new ResizeObserver(() => { const box = body.querySelector(".mr"), size = body.clientWidth + "x" + body.clientHeight; if (box && size !== last) { last = size; fit(box); } }).observe(body);
+    if (window.ResizeObserver) new ResizeObserver(() => { const box = body.querySelector(".mr"), size = body.clientWidth + "x" + body.clientHeight; if (!r || size === last) return; last = size; if (box) fit(box); else opened(host, r); }).observe(body);
     return read().then((got) => { if (!got) empty(); return got; });
   }
 

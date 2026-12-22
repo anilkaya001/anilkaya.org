@@ -255,8 +255,8 @@ async function sheet(page, t, v) {
   argued(t, g, v.r, "sheet: ");
   t(g.pics.length >= wanted - 1 && g.pics.every((p) => p.drawn && Math.abs(p.drawn[0] - p.w) < 1), "each point's picture is drawn", g.pics);
   pictured(t, await lamps(page, "#mrSheet"), v.r, "sheet: ");
-  const end = await page.evaluate(async () => { const d = document.getElementById("mrSheet"), b = [d, ...d.querySelectorAll("*")].find((n) => n.scrollHeight > n.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(n).overflowY)); if (b) { b.scrollTop = b.scrollHeight; await new Promise((r) => requestAnimationFrame(r)); } const f = d.querySelector(".is-foot").getBoundingClientRect(), q = d.getBoundingClientRect(); return { foot: f.bottom, end: Math.min(q.bottom, innerHeight), wide: Math.max(0, ...[d, ...d.querySelectorAll("*")].filter((n) => !n.closest("svg") && /auto|scroll/.test(getComputedStyle(n).overflowX)).map((n) => n.scrollWidth - n.clientWidth)) }; });
-  t(end.foot <= end.end + 0.5 && end.wide <= 0, "and reads to its last line without moving sideways", end);
+  const end = await page.evaluate(async () => { const d = document.getElementById("mrSheet"), b = [d, ...d.querySelectorAll("*")].find((n) => n.scrollHeight > n.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(n).overflowY)); if (b) { b.scrollTop = b.scrollHeight; await new Promise((r) => requestAnimationFrame(r)); } const f = d.querySelector(".is-foot").getBoundingClientRect(), q = d.getBoundingClientRect(); const boxes = [d, ...d.querySelectorAll("*")].filter((n) => !n.closest("svg") && /auto|scroll/.test(getComputedStyle(n).overflowX)); return { foot: f.bottom, end: Math.min(q.bottom, innerHeight), boxes: boxes.length, wide: Math.max(0, ...boxes.map((n) => n.scrollWidth - n.clientWidth)) }; });
+  t(end.foot <= end.end + 0.5 && end.boxes > 0 && end.wide <= 0, "and reads to its last line without moving sideways", end);
   await laws(page, t, "sheet: ");
   await clean(page, t, "#mrSheet", "sheet: ");
   await page.keyboard.press("Escape");
@@ -333,6 +333,11 @@ async function arrived(page, t, v) {
   t(JSON.stringify(await places(page, ids)) === JSON.stringify(was) && moved.length === 0, "nothing moves when it does", [stood, await tall(), moved]);
 }
 
+const lined = (n) => async (page, t, v) => {
+  const p = n === null ? null : v.r.points[n], g = await page.evaluate(() => { const l = document.querySelector("#mkRead .mr-l"); return l.checkVisibility() ? l.textContent.replace(/\u00a0/g, " ").replace(/\u2019/g, "'") : null; });
+  t(g === (p ? p.text.slice(0, p.cut) : null), "the line takes the first fact its place has room for, whole, and none when no fact fits", g);
+};
+
 async function again(page, t, v) {
   await columned(page);
   const asks = () => v.seen.filter((k) => k.startsWith("reading")).length;
@@ -380,6 +385,7 @@ const LONG = (() => {
   r.unknown = [{ kinds: ["vol"], text: "Volatility: the feed gave no dated series." }, { kinds: ["rates"], text: "Rates and currencies stop at Thursday, Dec 3." }, { kinds: ["groups"], text: "The groups did not arrive for this session." }];
   return r;
 })();
+const wordy = (n) => { const r = clone(R.duet), [a, b, c] = r.points; r.points = [b, a, c]; for (const p of r.points.slice(0, n)) { p.text += " The rest of the sentence runs on for as long as a sentence may run here."; p.cut = null; } return r; };
 const LATE = Object.freeze({ session: W.last, text: "The night run of Monday has not finished. These are Friday's figures." });
 const HELD = (() => {
   const bits = (on) => Array.from({ length: 63 }, (_, i) => [0, 1, 2, 3].reduce((n, j) => n * 2 + (on(4 * i + j) ? 1 : 0), 0).toString(16)).join(""), past = (i) => i >= 100 && i < 250, lit = (i) => [118, 160, 161, 233].includes(i);
@@ -434,7 +440,7 @@ const STEPS = [
   market("column", { r: R.sector }, [column]), market("column-narrow", { r: R.narrow }, [column]), market("column-quiet", { r: R.quiet }, [column]), market("column-running", { r: R.running }, [column]), market("column-wide", { r: R.sector, size: "wide" }, [column, beside]), market("column-funds", { r: R.funds, size: "wide" }, [column, funded]), market("column-dated", { r: R.dated, size: "wide" }, [column, dated]), market("column-thin", { r: THIN }, [column]), market("column-held", { r: HELD }, [column, counted]), market("column-model", { body: bodyOf(TOLD_BY, W.now, "model"), r: TOLD_BY }, [column]), market("column-late", { body: { ...bodyOf(R.sector, W.now), behind: LATE }, r: R.sector }, [column, behind]), market("row-late", { body: { ...bodyOf(R.sector, W.now), behind: LATE }, r: R.sector, size: "phone" }, [behind]), market("open", { r: R.sector }, [opened]),
   market("laws", { r: R.sector }, [beside]), market("fit", { r: R.sector }, [fitted]), market("long", { r: LONG }, [long]), market("wider", { r: R.sector }, [widened]), market("title", { r: R.sector }, [titled]), market("fit-narrow", { r: R.narrow }, [fitted]), market("pointer", { r: R.sector }, [pointed]), market("follow", { r: R.sector }, [followed]), market("tab", { r: R.sector }, [tabbed]), market("turn", { r: R.sector }, [turned]),
   market("tablet", { r: R.sector, size: "tablet" }, [row, sheet]), market("phone", { r: R.sector, size: "phone" }, [row, sheet]), market("phone-running", { r: R.running, size: "phone" }, [row, sheet]), market("tablet-laws", { r: R.sector, size: "tablet" }, [beside]), market("phone-laws", { r: R.sector, size: "phone" }, [beside]), market("touch", { r: R.sector, size: "phone" }, [touched]),
-  market("arrival", { r: R.sector, hold: () => gate(/^reading/) }, [arrived]), market("arrival-phone", { r: R.sector, size: "phone", hold: () => gate(/^reading/) }, [arrived]), market("arrival-phone-long", { r: R.duet, size: "phone", hold: () => gate(/^reading/) }, [arrived]), market("arrival-tablet", { r: R.duet, size: "tablet", hold: () => gate(/^reading/) }, [arrived]), market("column-duet", { r: R.duet }, [column]), market("again", { r: R.sector }, [again]), market("hostile", { r: HOSTILE }, [hostile]),
+  market("arrival", { r: R.sector, hold: () => gate(/^reading/) }, [arrived]), market("arrival-phone", { r: R.sector, size: "phone", hold: () => gate(/^reading/) }, [arrived]), market("arrival-phone-long", { r: R.duet, size: "phone", hold: () => gate(/^reading/) }, [arrived]), market("arrival-phone-wordy", { r: wordy(1), size: "phone", hold: () => gate(/^reading/) }, [arrived, lined(1)]), market("arrival-phone-mute", { r: wordy(3), size: "phone", hold: () => gate(/^reading/) }, [arrived, lined(null)]), market("arrival-tablet", { r: R.duet, size: "tablet", hold: () => gate(/^reading/) }, [arrived]), market("column-duet", { r: R.duet }, [column]), market("again", { r: R.sector }, [again]), market("hostile", { r: HOSTILE }, [hostile]),
   market("pending", { body: { v: 1, status: "pending", reading: null } }, [bare]), market("pending-phone", { body: { v: 1, status: "pending", reading: null }, size: "phone" }, [bare]), market("pending-wide", { body: { v: 1, status: "pending", reading: null }, size: "wide" }, [bare]), market("failed", { r: R.sector, fail: DOWN }, [bare, healed]), market("failed-phone", { r: R.sector, size: "phone", fail: DOWN }, [bare, healed]), market("absent", { body: null }, [bare]),
   pages("home", { r: R.sector, size: "desk" }, [home]), pages("home-wide", { r: R.narrow, size: "wide" }, [home]), pages("home-phone", { r: R.sector, size: "phone" }, [home]), ...Object.keys(SIZE).map((size) => pages("home-laws-" + size, { r: R.sector, size }, [homeLaws])),
   pages("home-pending", { body: { v: 1, status: "pending", reading: null } }, [homeBare]), pages("home-failed", { body: { error: { code: "store_quota" } }, status: 503 }, [homeBare]),
@@ -471,6 +477,7 @@ const PLANTED = [
   ["a foot that cannot be reached", "/assets/css/flows-lux-read.css", "overflow: hidden auto;", "overflow: hidden;", { r: LONG }, [long], /scrolling its own pane/],
   ["premium's chip opens the sectors", READ, "tide: \"tide\"", "tide: \"sectors\"", { r: R.sector }, [column], /where its instrument lives/],
   ["a line cut short", "/assets/css/flows-lux-read.css", ".mr-f { margin-inline: -5px; padding: 4px 5px;", ".mr-x { max-height: 1.2em; overflow: hidden; }\n.mr-f { margin-inline: -5px; padding: 4px 5px;", { r: R.sector }, [fitted], /no line cut/],
+  ["a sheet that slides sideways", "/assets/css/flows-lux-read.css", "font-variant-numeric: tabular-nums; text-wrap: pretty; }", "font-variant-numeric: tabular-nums; white-space: nowrap; }", { r: R.sector, size: "phone" }, [sheet], /without moving sideways/],
   ["figures too thin to hit", "/assets/css/flows-lux-read.css", "padding: 4px 5px; color", "padding: 0 5px; color", { r: R.sector }, [column], /a pointer can hit/],
   ["a short figure too narrow to hit", "/assets/css/flows-lux-read.css", "padding: 4px 5px; color", "padding: 4px 1px; color", { r: THIN }, [column], /a pointer can hit/],
   ["a first tap that leaves", READ, "if (c.dataset.touch && held !== id) { e.preventDefault(); show(id); }", "void held;", { r: R.sector, size: "phone" }, [touched], /first tap lights/],
@@ -484,6 +491,8 @@ const PLANTED = [
   ["a pane that drops the focus when it changes its form", READ, "      kept(own);\n", "", { r: R.sector }, [turned], /keeps the focus it held/],
   ["a pane that takes the focus at every size", READ, "const n = own && !host.contains(document.activeElement) ?", "const n = !host.contains(document.activeElement) ?", { r: R.sector }, [turned], /no focus it did not hold/],
   ["a pane that grows when the reading lands", "/assets/css/flows-lux-market.css", "clamp(300px, 23.4vw, 460px)", "auto", { r: R.sector, hold: () => gate(/^reading/) }, [arrived], /nothing moves/],
+  ["a fact its place has no room for", READ, "return host.offsetHeight <= room + 0.5; });", "return true; });", { r: wordy(1), size: "phone", hold: () => gate(/^reading/) }, [arrived], /nothing moves/],
+  ["a line that keeps a fact that does not fit", READ, "line.hidden = !openings(r).some(", "openings(r).some(", { r: wordy(3), size: "phone", hold: () => gate(/^reading/) }, [arrived], /nothing moves/],
   ["a line that grows when the reading lands", "/assets/css/flows-lux-market.css", ".mr-col { order: -1; min-height: 133px; }", ".mr-col { order: -1; min-height: 114px; }", { r: R.duet, size: "phone", hold: () => gate(/^reading/) }, [arrived], /nothing moves/],
 ];
 
