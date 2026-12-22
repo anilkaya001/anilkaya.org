@@ -193,7 +193,8 @@
       const h = s.home.half, on = h === null ? 0 : clamp((s.fall - h) * 2, 0, 1), [hx, hy] = C(h || 0);
       p.as("half", { from: null }).beam(hx, mid, hx, hy, { tone: "ice", k: 0.75 * on, w: 1 }).beam(x0, hy, hx, hy, { tone: "ice", k: 0.45 * on, w: 0.7 });
       p.me(mix(X(DAYS - 1), m[0], s.go), mix(top[DAYS - 1], m[1], s.go));
-      const [near, long, least] = b.W > 2000 ? [28, 160, 22] : [22, 118, 16], right = x0 > b.x + b.w * 0.66, from = right ? x0 - near : Math.max(hx + 12, x0 + near);
+      const [near, long, least] = b.W > 2000 ? [28, 160, 22] : [22, 118, 16], right = x0 > b.x + b.w * 0.66 || x0 + near + long > b.W + 4;
+      const from = right ? x0 - near : Math.max(hx + 12, x0 + near);
       const free = clear(top.map((y, t) => Math.min(y, low[t])), X, right ? from - long : from, right ? from : from + long, true) - 8;
       const at = up ? Math.max(b.y + least, Math.min(hy + 8, free)) : hy;
       if (h !== null) p.label("half", from, at, "half after " + fixed(h, 1) + " days", { align: right ? "r" : "l", up, mid: !up, tone: "ice", k: on });
