@@ -1,4 +1,4 @@
-import { normCdf, normPdf } from "./flows-quant-bs.js";
+import { normCdf, normPdf, touchProbability } from "./flows-quant-bs.js";
 import { sviW, sviW1, sviW2, gatheralG, ssviToSvi, isRawSvi, mixtureComponents } from "./flows-quant-smile.js";
 import { parseDay, isSession, shiftDay, sessionsBetween, calendarDays, sessionFractionLeft, openUtcMs, etDayOf } from "./flows-quant-time.js";
 
@@ -20,6 +20,7 @@ export const ODDS = Object.freeze({
   W_TOL: 1e-12,
   MAX_SESSIONS: 400,
   FAR: 4,
+  LEAST: 1e-3,
 });
 
 export const ODDS_WHY = Object.freeze({
@@ -48,7 +49,7 @@ export const ODDS_WHY = Object.freeze({
 
 const fin = (v) => typeof v === "number" && Number.isFinite(v);
 const dayOf = (v) => (typeof v === "string" && parseDay(v) ? v.slice(0, 10) : null);
-const refuse = (why, left = []) => Object.freeze({ ok: false, why, knots: [], twos: [], left, dates: [], last: 0, report: null, ex: null });
+const refuse = (why, left = []) => Object.freeze({ ok: false, why, knots: [], twos: [], left, dates: [], last: 0, report: null, ex: null, today: null });
 const sessionOf = (from, day) => sessionsBetween(from, day) + (isSession(day) ? 0 : 1);
 
 export function sessionDays(from, to) {
@@ -197,12 +198,20 @@ function spentBy(base, s0, at) {
   return before + jump + (1 - left) * (today - jump);
 }
 
+function dayLeft(base, s0, move, spent) {
+  const q = s0 ? base.knots[base.seg[s0]] : null, w = q && q.s === s0 ? sviW(q.p, 0) : 0, c = w > 0 ? 1 - spent / w : 0;
+  if (!(c > ODDS.LEAST)) return null;
+  return { expiry: q.expiry, D: q.D, lnF: q.lnF + move, share: c, p: { ...q.p, a: q.p.a * c, b: q.p.b * c }, kq: q.kq && [q.kq[0] + Math.max(0, -move), q.kq[1] + Math.min(0, -move)] };
+}
+
 function carry(base, now) {
   const day = now ? dayOf(now.day) : null;
   if (!day || day < base.asOf || !fin(now.px) || !(now.px > 0)) return base;
   const s0 = sessionsBetween(base.asOf, day), last = base.last - s0;
-  if (last < 1) return refuse("past", base.left);
+  if (last < 0) return refuse("past", base.left);
   const move = Math.log(now.px) - base.lnF[s0], j0 = base.seg[s0 + 1], spent = spentBy(base, s0, now.at);
+  const today = dayLeft(base, s0, move, spent);
+  if (last < 1) return Object.freeze({ ...refuse("past", base.left), today });
   if (Math.abs(move) > ODDS.FAR * Math.sqrt(atm(base, Math.max(1, s0)))) return refuse("moved", base.left);
   const gone = calendarDays(base.asOf, base.dates[s0]), whole = atm(base, base.knots[j0].s) - spent, was = atm(base, base.knots[j0].s) - (j0 ? atm(base, base.knots[j0 - 1].s) : 0);
   const near = (kq) => kq && [kq[0] + Math.max(0, -move), kq[1] + Math.min(0, -move)], open = s0 && fin(now.at) ? sessionFractionLeft(now.at, base.dates[s0]) : 0;
@@ -221,7 +230,7 @@ function carry(base, now) {
   }
   const twos = base.twos.filter((q) => q.s > s0).map((q) => ({ ...q, s: q.s - s0, days: q.days - gone, F: q.F * Math.exp(move), lnF: q.lnF + move, sd: q.sd * Math.sqrt((q.s - s0 + open) / q.s), kq: near(q.kq) }));
   const report = r && r.session > s0 ? { ...r, session: r.session - s0, share: r.share && base.seg[r.session] === j0 ? (r.share * was) / whole : r.share } : null, ex = base.ex && base.ex.session > s0 ? { ...base.ex, session: base.ex.session - s0 } : null;
-  return { ...base, asOf: base.dates[s0], spot: now.px, knots, twos, dates: base.dates.slice(s0), last, seg, L, lnF, report, ex, read: { ...base.read, move } };
+  return { ...base, today, asOf: base.dates[s0], spot: now.px, knots, twos, dates: base.dates.slice(s0), last, seg, L, lnF, report, ex, read: { ...base.read, move } };
 }
 
 export function readsOf(cardX) {
@@ -262,14 +271,18 @@ export function oddsModel(card, readers = {}) {
       lnF[t] = i === n ? hi.lnF : fall < 0 ? f0 + (hi.r * gone) / 365 + (t >= x ? fall : 0) : f0 + (gone / over) * total;
     }
   });
-  const m = carry({ asOf, spot, knots, twos, left, dates, last, seg, L, lnF, report, ex, read: { asOf, spot, move: 0 } }, readers.now);
+  const m = carry({ asOf, spot, knots, twos, left, dates, last, seg, L, lnF, report, ex, today: null, read: { asOf, spot, move: 0 } }, readers.now);
   return m.why ? m : Object.freeze({ ok: true, why: null, ...m, held: faults(m.knots, m.L) });
 }
 
 const whole = (model, session) => !!model && model.ok && Number.isInteger(session) && session >= 1 && session <= model.last;
 const twoAt = (model, session) => (model && model.ok && model.twos.find((q) => q.s === session)) || null;
 
+const closing = (model, session) => (session === 0 && model && model.today ? model.today : null);
+
 function sliceAt(model, session) {
+  const now = closing(model, session);
+  if (now) return { lo: null, hi: now.p, L: 1, lnF: now.lnF };
   if (!whole(model, session)) return null;
   const j = model.seg[session], hi = model.knots[j], L = model.L[session];
   if (session !== hi.s && model.held[j]) return null;
@@ -374,7 +387,8 @@ export const spreadAt = (model, session) => { const c = sliceAt(model, session);
 
 export function quoted(model, session) {
   const q = twoAt(model, session);
-  if (q) return q.kq ? [Math.exp(q.kq[0] + q.lnF), Math.exp(q.kq[1] + q.lnF)] : null;
+  const at = q || closing(model, session);
+  if (at) return at.kq && at.kq[1] >= at.kq[0] ? [Math.exp(at.kq[0] + at.lnF), Math.exp(at.kq[1] + at.lnF)] : null;
   const c = sliceAt(model, session);
   if (!c) return null;
   const j = model.seg[session], hi = model.knots[j], lo = session !== hi.s && j ? model.knots[j - 1] : null;
@@ -386,6 +400,15 @@ export function quoted(model, session) {
 export function inside(model, session, K) {
   const q = quoted(model, session);
   return !!q && fin(K) && K >= q[0] * (1 - ODDS.SLACK) && K <= q[1] * (1 + ODDS.SLACK);
+}
+
+export function touch(model, session, K) {
+  const c = sliceAt(model, session), S = model && (session === 0 ? c && Math.exp(c.lnF) : model.spot);
+  if (!c || !fin(K) || !(K > 0) || !(S > 0)) return null;
+  if (K === S) return 1;
+  const up = K > S, over = above(model, session, K), mid = above(model, session, Math.exp(c.lnF)), k = Math.log(K) - c.lnF, w = mix(c.lo, c.hi, c.L, sviW, k), beyond = up ? over : 1 - over;
+  const free = touchProbability({ S, level: K, vol: Math.sqrt(w), T: 1, r: c.lnF - Math.log(S), q: 0 }), kept = beyond / (up ? mid : 1 - mid);
+  return free ? Math.min(1, Math.max(beyond, (free.touch + Math.min(1, kept)) / 2)) : null;
 }
 
 export function rungs(model, session) {

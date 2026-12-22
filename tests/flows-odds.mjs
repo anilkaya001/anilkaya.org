@@ -306,6 +306,30 @@ function battery(M, bad = []) {
   }
 
   {
+    const w = FIX.worlds.find((x) => x.name === "open"), m = model(w.card, undefined, w.now), e = w.card.engine.expiries[0], S = w.now.px, left = (Date.UTC(2026, 11, 21, 21) - w.now.at) / 234e5;
+    const call = (K) => { const v = Math.sqrt(left * sviAt(e.smile.params, Math.log(K / S))), d = Math.log(S / K) / v + v / 2; return S * normCdf(d) - K * normCdf(d - v); }, slope = (K) => (call(K * 0.9999) - call(K * 1.0001)) / (0.0002 * K), Ks = [0.95, 0.98, 1, 1.01, 1.04].map((u) => u * S);
+    rule("WHAT IS LEFT OF TODAY IS READ FROM THE EXPIRY THAT ENDS TODAY, WITH THE MINUTES THAT ARE LEFT, FROM THE PRICE NOW", left > 0.2 && left < 0.9 && m.today !== null && m.today.expiry === "2026-12-21" && Ks.every((K) => Math.abs(M.above(m, 0, K) - slope(K)) < 2e-6));
+    rule("ITS QUANTILES ARE ITS OWN", FIX.lines.every((p) => near(M.above(m, 0, M.quantile(m, 0, p)), 1 - p, 1e-9)) && Math.abs(Math.log(M.quantile(m, 0, 0.95) / M.quantile(m, 0, 0.05))) < Math.abs(Math.log(M.quantile(m, 1, 0.95) / M.quantile(m, 1, 0.05))));
+    const later = { ...w.now, at: Date.UTC(2026, 11, 21, 20, 55) }, shut = { ...w.now, at: Date.UTC(2026, 11, 21, 21, 5) };
+    rule("IT NARROWS TO THE PRICE AS THE CLOSE COMES AND IS GONE WITH IT", M.above(model(w.card, undefined, later), 0, S * 1.01) < M.above(m, 0, S * 1.01) && model(w.card, undefined, shut).today === null && M.above(model(w.card, undefined, shut), 0, S) === null);
+    rule("A DAY WITH NO EXPIRY OF ITS OWN HAS NONE, NOR HAS THE NIGHT THE CURVES WERE READ", model(world("report"), undefined, { day: "2026-12-21", px: 391, at: w.now.at }).today === null && model(w.card).today === null && M.above(model(w.card), 0, S) === null);
+    const lone = copy(w.card);
+    lone.engine.expiries = lone.engine.expiries.slice(0, 1);
+    const end = model(lone, undefined, w.now);
+    rule("ON THE LAST EXPIRY'S OWN DAY THERE IS NO FIELD AHEAD, ONLY WHAT IS LEFT OF TODAY", end.ok === false && end.why === "past" && end.today !== null && near(M.above(end, 0, S * 1.01), M.above(m, 0, S * 1.01), 1e-12) && M.above(end, 1, S) === null);
+  }
+
+  {
+    const even = model({ engine: { asOf: "2026-12-18", spot: 100, expiries: [curve("2027-01-15", 18, 100, { a: 0.01, b: 0, rho: 0, m: 0, sigma: 0.1 })] } }), sd = 0.1, far = [0.8, 0.9, 0.95, 0.99, 1.01, 1.05, 1.1, 1.2];
+    const exact = (K) => { const d2 = Math.log(100 / K) / sd - sd / 2, d1 = d2 + sd; return K > 100 ? normCdf(d2) + (100 / K) * normCdf(d1) : normCdf(-d2) + (100 / K) * normCdf(-d1); };
+    rule("TOUCHING A PRICE ON THE WAY, ON A FLAT CURVE, IS THE REFLECTION OF A DRIFTLESS PATH WITHIN A POINT", far.every((u) => Math.abs(M.touch(even, 18, 100 * u) - exact(100 * u)) < 0.01));
+    const m = model(world("skew")), S = m.spot, up = Array.from({ length: 30 }, (_, i) => S * (1 + 0.01 * i)), down = Array.from({ length: 30 }, (_, i) => S * (1 - 0.01 * i));
+    rule("IT IS CERTAIN AT THE PRICE AND FALLS WITH THE DISTANCE, EITHER WAY", [8, 13, 18, 41].every((s) => M.touch(m, s, S) === 1 && [up, down].every((side) => side.every((K, i) => i === 0 || (M.touch(m, s, K) <= M.touch(m, s, side[i - 1]) + 1e-12 && M.touch(m, s, K) > 0)))));
+    rule("IT IS NEVER LESS THAN THE CHANCE OF FINISHING THERE", [8, 13, 18, 41].every((s) => up.slice(1).every((K) => M.touch(m, s, K) >= M.above(m, s, K)) && down.slice(1).every((K) => M.touch(m, s, K) >= 1 - M.above(m, s, K))));
+    rule("NOTHING IS TOUCHED OUTSIDE THE FIELD", M.touch(m, 42, S) === null && M.touch(m, 0, S) === null && M.touch(m, 8, NaN) === null && M.touch(null, 8, S) === null);
+  }
+
+  {
     const m = model(world("flat"));
     rule("A PRICE AT OR BELOW ZERO IS CERTAIN TO BE PASSED", M.above(m, 4, 0) === 1 && M.above(m, 4, -3) === 1);
     rule("NO ANSWER OUTSIDE THE FIELD", [0, -1, 28, 1.5, NaN, null].every((s) => M.above(m, s, 100) === null && M.quantile(m, s, 0.5) === null) && M.above(m, 4, NaN) === null && M.quantile(m, 4, 0) === null && M.quantile(m, 4, 1) === null);
@@ -355,7 +379,7 @@ const PLANTS = [
   ["the variance of traded sessions kept", [["const move = Math.log(now.px) - base.lnF[s0], j0 = base.seg[s0 + 1], spent = spentBy(base, s0, now.at);", "const move = Math.log(now.px) - base.lnF[s0], j0 = base.seg[s0 + 1], spent = 0;"]]],
   ["an open session charged whole", [["left = fin(at) ? sessionFractionLeft(at, base.dates[s0]) : 0;", "left = 0;"]]],
   ["the traded report's move left in", [["const jump = left < 1 && r && r.share && r.session === s0 ? r.share * whole : 0;", "const jump = 0;"], ["return before + jump + (1 - left) * (today - jump);", "return r && r.share && r.session === s0 ? before : before + (1 - left) * today;"]]],
-  ["an expired card told that its curves failed", [["if (last < 1) return refuse(\"past\", base.left);", "if (last < 1) return refuse(\"none\", base.left);"]]],
+  ["an expired card told that its curves failed", [["if (last < 1) return Object.freeze({ ...refuse(\"past\", base.left), today });", "if (last < 1) return refuse(\"none\", base.left);"]]],
   ["a price carried any distance", [["if (Math.abs(move) > ODDS.FAR * Math.sqrt(atm(base, Math.max(1, s0)))) return refuse(\"moved\", base.left);", ""]]],
   ["the forward of the last bar's day forgotten", [["lnF[t] = base.lnF[u] + move;", "lnF[t] = base.lnF[u] - base.lnF[0] + Math.log(now.px);"]]],
   ["the first stretch's clock begun again", [["L[t] = seg[t] ? base.L[u] : (atm(base, u) - spent) / whole;", "L[t] = base.L[u];"]]],
@@ -411,6 +435,12 @@ const PLANTS = [
   ["withheld stretches lost after a carry", [["held: faults(m.knots, m.L) }", "held: readers.now ? m.knots.map(() => null) : faults(m.knots, m.L) }"]]],
   ["two outcomes read with d1", [["pairAbove = (q, k) => q.parts.reduce((a, c) => a + c.w * normCdf(-(k - c.x) / q.sd - q.sd / 2), 0)", "pairAbove = (q, k) => q.parts.reduce((a, c) => a + c.w * normCdf(-(k - c.x) / q.sd + q.sd / 2), 0)"]]],
   ["a joined expiry listed among the fitted", [["used: model.knots.filter((q) => !q.joined)", "used: model.knots.filter((q) => q.s > 0)"]]],
+  ["what is left of today read with a whole session", [["c = w > 0 ? 1 - spent / w : 0;", "c = w > 0 ? 1 : 0;"]]],
+  ["today read from the close before", [["lnF: q.lnF + move, share: c,", "lnF: q.lnF, share: c,"]]],
+  ["the next expiry called today", [["w = q && q.s === s0 ? sviW(q.p, 0) : 0", "w = q ? sviW(q.p, 0) : 0"]]],
+  ["touching taken for finishing", [["return free ? Math.min(1, Math.max(beyond, (free.touch + Math.min(1, kept)) / 2)) : null;", "return free ? beyond : null;"]]],
+  ["touching taken for twice finishing", [["return free ? Math.min(1, Math.max(beyond, (free.touch + Math.min(1, kept)) / 2)) : null;", "return free ? Math.min(1, 2 * beyond) : null;"]]],
+  ["a fall read as a rise", [["const up = K > S, over", "const up = true, over"]]],
   ["the farthest expiry for the horizon", [["Math.abs(q.s - ODDS.TARGET) < Math.abs(best.s - ODDS.TARGET)", "Math.abs(q.s - ODDS.TARGET) > Math.abs(best.s - ODDS.TARGET)"]]],
   ["a session count off the calendar accepted", [[" || (fin(e.sessions) && e.sessions !== s)", ""]]],
   ["a missing gate read as sound", [["if (typeof readers.smileGate !== \"function\") return refuse(\"gate\");", "if (typeof readers.smileGate !== \"function\") readers = { ...readers, smileGate: () => ({ state: \"sound\" }) };"]]],
