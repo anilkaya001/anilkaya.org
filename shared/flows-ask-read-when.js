@@ -148,6 +148,11 @@ export function weekBefore(when, today) {
   return { ...when, from: d, to: d, aim: d, text: weekdayText(d, today), past: true, how: null };
 }
 
+export function yearBefore(when, today) {
+  const d = String(Number(when.from.slice(0, 4)) - 1) + when.from.slice(4);
+  return { ...when, from: d, to: d, aim: d, text: dayText(d, today), past: true, how: null };
+}
+
 export function soFar(when, today) {
   if (!when || when.past || when.kind === "today") return when;
   const Y = today.slice(0, 4), M = Number(today.slice(5, 7)), t = Date.parse(today + "T00:00:00Z"), first = { week: iso(t - ((new Date(t).getUTCDay() + 6) % 7) * DAY), month: today.slice(0, 8) + "01", quarter: Y + "-" + String(M - ((M - 1) % 3)).padStart(2, "0") + "-01", year: Y + "-01-01" }[(/^this (\w+)$/.exec(when.text) || [])[1]];

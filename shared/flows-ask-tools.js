@@ -590,7 +590,7 @@ const PRICED = (t) => [...CARDS(t), "strips", "universe"];
 
 const KEYS = Object.freeze({
   flagged: (c) => (c.sector ? ["alerts", "universe"] : ["alerts"]), moves: () => ["universe", "strips"], screen: (c) => (c.column === "chg" ? ["universe", "strips"] : ["universe"]), rank: (c) => (c.column === "chg" ? ["universe", "strips"] : ["universe"]), board: (c) => ["board:" + (c.side === "down" ? "short" : "long")], tide: () => ["market"], sectors: () => ["breadth", "market"], reports: (c) => (c.ticker ? PRICED(c.ticker) : ["events", "universe"]), relations: () => ["relations", "strips", "universe"], neuron: () => ["neuron"], waterfall: () => ["waterfall"], events: () => ["events"], ledger: () => ["ledger"],
-  name: (c) => PRICED(c.ticker), vol: (c) => PRICED(c.ticker), move: (c) => PRICED(c.ticker), gamma: (c) => ["card:" + c.ticker, "strips"],
+  name: (c) => (Object.hasOwn(SECTOR_FUND, c.ticker) ? [...PRICED(c.ticker), ...KEYS.sectors()] : PRICED(c.ticker)), vol: (c) => PRICED(c.ticker), move: (c) => PRICED(c.ticker), gamma: (c) => ["card:" + c.ticker, "strips"],
   smile: (c) => [...CARDS(c.ticker), "quotes:" + c.ticker, "strips"], odds: (c) => [...CARDS(c.ticker), "quotes:" + c.ticker, "strips"], contract: (c) => [...CARDS(c.ticker), "quotes:" + c.ticker, "strips", "alerts"],
   define: (c) => (c.ticker ? PRICED(c.ticker) : Object.hasOwn(MARKET_OWN, c.key || "") ? ["night"] : ["universe"]), compare: (c) => [...new Set([...c.tickers, ...(c.by === "partners" ? ["SPY"] : [])])].map((t) => "card:" + t).concat("relations", "strips", "universe"), pair: (c) => [...new Set([...c.tickers.slice(0, 2), "SPY"])].map((t) => "card:" + t),
 });
@@ -664,7 +664,7 @@ const RUN = Object.freeze({
   waterfall: (d, c) => waterfallFacts(d.waterfall, c, d.sel || null),
   events: (d, c) => ({ ...eventsFacts(d.events, c, { today: d.today, now: d.now }), view: eventsView(d.events, c, { today: d.today, now: d.now }) }),
   ledger: (d, c) => ({ ...ledgerFacts(d.ledger), view: ledgerView(d.ledger, c, d) }),
-  name: ofCard(nameLook), vol: ofCard(volLook), smile: ofCard(smileLook), gamma: ofCard(gammaLook), odds: ofCard(oddsLook), contract: ofCard(contractLook), move: ofCard(moveLook), define: ofCard(defineLook),
+  name: (d, c) => { const own = ofCard(nameLook)(d, c), sector = own.view || !Object.hasOwn(SECTOR_FUND, c.ticker) ? null : SECTOR_FUND[c.ticker], of = sector && sectorsLook(d.breadth, d.market, { sector, when: c.when || null }, d); return of && of.view ? of : own; }, vol: ofCard(volLook), smile: ofCard(smileLook), gamma: ofCard(gammaLook), odds: ofCard(oddsLook), contract: ofCard(contractLook), move: ofCard(moveLook), define: ofCard(defineLook),
   pair: (d, c) => pairLook(new Map([...c.tickers.slice(0, 2), "SPY"].map((t) => [t, cardOf(d, t).card || null])), c, d),
   compare: (d, c) => compareLook(new Map([...c.tickers, ...(c.by === "partners" ? ["SPY"] : [])].map((t) => [t, cardOf(d, t).card || null])), c, d),
 });

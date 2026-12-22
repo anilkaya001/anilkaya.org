@@ -1,7 +1,7 @@
 import { EMPTY_TABLE, namesIn } from "./flows-ask-read-names.js";
 import { COMMON, EVENT_SAID, GLUE, HORIZONS, MONTH_SESSIONS, wordSet, SECTOR_PARTS } from "./flows-ask-read-words.js";
 import { marksIn, numbersIn, raresIn, tokenize } from "./flows-ask-read-toks.js";
-import { soFar, weekBefore, whensIn } from "./flows-ask-read-when.js";
+import { soFar, weekBefore, whensIn, yearBefore } from "./flows-ask-read-when.js";
 import { rowOf } from "./flows-ask-row.js";
 import { addSessions, covered } from "./flows-calendar.js";
 
@@ -231,7 +231,7 @@ function frame(ctx, a, b, shared) {
   const daily = (x) => [x.j, x.j + 1].find((k) => word(k) === "day" && !used.has(k) && (k === x.j || of("up", "down").some((m) => m.i === x.j)));
 
   function odds() {
-    if (!names.length && !lost.length && sector) return false;
+    if (!names.length && !lost.length && sector || !is("chance") && (/^(?:did|was|were)$/.test(word(a)) || !future && priced.length + pcts.length > 0) && whens.some((x) => x.when.past && x.when.from === x.when.to) && whens.every((x) => x.when.past)) return false;
     const chance = is("chance"), sided = is("above", "below", "between", "outside", "within", "either"), walled = of("wall").some((m) => val(m, "wall") !== "all") && !priced.length && !pcts.length && (names.length > 0 || carried.length > 0) && !past && (chance || (future || is("finish") || whens.some((w) => !w.when.past && w.when.kind !== "today")) && (sided || is("touch", "stay"))), measured = is("measure", "iv", "gamma", "shortgamma", "smile", "sig") && !chance && !walled, group = is("wide") && !chance && !names.length;
     if (measured || group || is("moved") && !chance) return false;
     const price = priced.length > 0, pct = pcts.length > 0, market = !names.length && !lost.length && (is("market") || (chance || future) && !odd && !priced.length && !carried.length && (is("up") !== is("down") || pcts.length > 0) && !is("measure", "iv", "flow", "wide", "gamma", "report", "event", "macro") && !sector), who = names.length ? names : market ? [{ t: MARKET, state: "assumed" }] : carried.slice(0, 1);
@@ -571,7 +571,7 @@ function frame(ctx, a, b, shared) {
     if (!names.length && !((pronoun || is("day")) && carried.length && !is("market", "sectors") && !sector)) return false;
     if (!names.length && marks.some((m) => m.tags.some(([t]) => /^(?:advice|struct|high|low|above|below)$/.test(t)))) return false;
     const who = one(); if (!who) return false;
-    const looked = is("up", "down") || range(a, b).some((k) => LOOKED.test(toks[k].w)), back = today ? whens.find((w) => !used.has(w.j - 1) && !w.when.dte && w.when.from && (w.when.past ? w.when.from <= today : looked && /^this (?:week|month|quarter|year)$/.test(w.when.text))) : null;
+    const looked = is("up", "down") || range(a, b).some((k) => LOOKED.test(toks[k].w)), once = today ? whens.find((w) => !used.has(w.j - 1) && w.when.kind === "day" && !w.when.past && !w.when.dte && w.when.how !== "by" && (is("price") && w.when.from > today || Date.parse(w.when.from) - Date.parse(today) > 240 * 864e5)) : null, back = once ? { ...once, when: yearBefore(once.when, today) } : today ? whens.find((w) => !used.has(w.j - 1) && !w.when.dte && w.when.from && (w.when.past ? w.when.from <= today : looked && /^this (?:week|month|quarter|year)$/.test(w.when.text))) : null;
     const claim = priced.length > 0 || pcts.length > 0 || is("double", "triple", "halve"), day = back ? null : whens.find((w) => !w.when.past && w.when.kind !== "today" && !w.when.dte), asking = /^(?:how|hows|where|wheres|what|whats)$/.test(word(a));
     const calm = (m) => !tagsOf(m).includes("cause") && !(claim && tagsOf(m).some((t) => t === "up" || t === "down")) && !WILD.test(m.text);
     of("price", "all", "up", "down", "either", "move", "mood", "day", "define", "moved", "market", "new").filter(calm).forEach(eat); if (asking && !claim) use("finish", "stay"); use("history");

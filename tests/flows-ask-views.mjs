@@ -472,6 +472,8 @@ function dayRules(T) {
     check(look({ ...call, order: "high", when: { from: "2026-12-01", to: TODAY } }).view.line.startsWith("Of those days only Dec 8 is stored. "), "A MONTH IS NOT PASSED OFF AS A DAY");
     same(look({ ...call, order: "high" }, DATA({ now: NEXT })).view.line, "On Dec 8 " + end(top, "led") + " " + end(low, "trailed"), "after the session it is told as past");
     check(look({ ...call, order: "high" }, DATA({ market: null })).view.title === "Premium by sector", "with no price stored the premium answers, and is called that");
+    const fund = look({ name: "name", ticker: "XLE" }), none = look({ name: "name", ticker: "SYZ999" });
+    check(fund.view && fund.view.kind === "sectors" && fund.view.mark === "Energy" && fund.view.line.startsWith("XLE is ") && none.view === undefined && ["breadth", "market"].every((k) => T.toolKeys([{ name: "name", ticker: "XLE" }]).includes(k)) && !T.toolKeys([{ name: "name", ticker: A }]).includes("breadth"), "A SECTOR'S FUND WITH NO CARD OF ITS OWN IS ANSWERED BY ITS SECTOR, at no read for any other name (" + (fund.view || {}).line + ")");
   });
 
   step("sectors", () => {
@@ -699,6 +701,7 @@ const PLANTS = [
   [dayRules, f("day"), "a fund's move of another session beside this one's premium", [["funds = new Map(same ? fundRows(market)", "funds = new Map(true ? fundRows(market)"]]],
   [dayRules, f("day"), "the last sector called the first", [["mine === n - 1 ? \"the lowest of \"", "mine === n - 1 ? \"the highest of \""]]],
   [dayRules, f("day"), "puts added to the tide", [["n: r.c - r.p", "n: r.c + r.p"]]],
+  [dayRules, f("tools"), "a sector fund said to be unknown", [["return of && of.view ? of : own; }", "return own; }"]]],
   [dayRules, f("day"), "sectors by price ranked by premium", [["filter((r) => r.chg !== null).sort((a, b) => b.chg - a.chg || (a.t < b.t ? -1 : 1)), day", "filter((r) => r.chg !== null).sort((a, b) => b.net - a.net || (a.t < b.t ? -1 : 1)), day"]]],
   [dayRules, f("day"), "a month of sector prices told as a day", [["other = notKept(\"The sector funds' move\", when, day)", "other = null"]]],
   [dayRules, f("day"), "the worst sector asked for and the best named", [["pair = order === \"low\" ? ends.reverse() : ends;", "pair = ends;"]]],

@@ -858,4 +858,9 @@ export const QUESTIONS = Object.freeze([
   ["best stocks to buy", {}, "~best~ · ~buy~", "open"],
   ["best stocks to buy today", {}, "~best~ · ~buy today~", "open"],
   ["best performers this week", {}, "largest · day change · (every name) · ~this week~", "open"],
+  ["price of tsla on nov 30", {}, "TSLA · price and levels · Nov 30"],
+  ["nvda closing higher than yesterday", {}, "NVDA · finishes · higher · (today)"],
+  ["did aapl close above 340 yesterday", {}, "AAPL · price and levels · yesterday · ~close above 340~", "open"],
+  ["did nvda finish below 140 on friday", {}, "NVDA · price and levels · Fri Dec 18 · ~finish below 140~", "open"],
+  ["was spy above 730 yesterday", {}, "SPY · price and levels · yesterday · ~above 730~", "open"],
 ]);
