@@ -1534,7 +1534,7 @@ string and run fine, and a suite can need a server without naming it. Each
 entry below was run and timed.
 
 <!-- gen:suites-local -->
-`tests/suites/` registers 372 suites: 288 that need only Node (N), 73 that also
+`tests/suites/` registers 377 suites: 293 that need only Node (N), 73 that also
 need Playwright's Chromium (C) and 11 that boot workerd (W). The class is derived from
 each suite's import closure, so this list cannot drift from it. A name is the
 `test:<name>` script in `tests/package.json`: run one with `npm run test:<name>` or
@@ -1574,7 +1574,8 @@ flows-ledger-live-render  flows-ledger-live-render-b flows-legs                f
 flows-live                flows-lsv                 flows-lux                 flows-lux-home
 flows-lux-home-render     flows-lux-home-render-b   flows-lux-home-render-c   flows-lux-name
 flows-lux-name-render     flows-lux-table           flows-macro               flows-macro-render
-flows-market              flows-market-render       flows-market-views        flows-member-export
+flows-market              flows-market-art          flows-market-dossier      flows-market-read-render
+flows-market-reading      flows-market-render       flows-market-views        flows-member-export
 flows-member-mutants      flows-member-onescreen    flows-member-render       flows-member-shell
 flows-member-since        flows-member-state        flows-member-worker       flows-meter-worker
 flows-mint                flows-minute              flows-minute-render       flows-moves-render
@@ -1613,8 +1614,9 @@ math-short                math-sigma                math-site                 ma
 math-units                math-vol                  pipeline                  route-matrix
 server-ai                 server-desk               server-desk-sc            server-flowlab
 server-identity           server-ingest             server-kernel             server-log
-server-macro              server-ops                server-oracle             server-pages
-server-router             server-rt                 server-voldesk            staging
+server-macro              server-market-read        server-ops                server-oracle
+server-pages              server-router             server-rt                 server-voldesk
+staging
 ```
 
 Confirmed to run with no server but with Chromium (C; set `PLAYWRIGHT_BROWSERS_PATH`):

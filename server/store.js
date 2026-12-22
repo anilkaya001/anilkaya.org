@@ -5,7 +5,7 @@ import { errorText } from "../shared/flows-log.js";
 
 export const DATED_ARCHIVE_KEY_RE = /^(board:(long|short)|scores):\d{4}-\d{2}-\d{2}$/;
 
-export const INGEST_VIEW_KEY_RE = /^board:(long|short|watch)$|^board:(long|short):\d{4}-\d{2}-\d{2}$|^scores:\d{4}-\d{2}-\d{2}$|^scoretrack$|^calib$|^dispersion$|^relations$|^tide-daily$|^rotation-flow$|^voldesk$|^voldesk-stance$|^deepen$|^reports$|^oracle-top$|^oracle-norm$|^flowlab-roots$|^flowlab-venues$|^flowlab-screen$|^flowlab-groups$|^flowlab-corr$|^eventrisk$|^er-sectors$|^flowalerts$|^pulse$|^political$|^positioning$|^record$|^movers$|^market$|^unusual$|^events$|^macro$|^pm$|^sector:trix$|^sector:premium$|^news$|^brief$|^meta$|^universe$|^regime$|^ideas$|^ideas(-out)?:\d{4}-\d{2}-\d{2}(:r\d+)?$|^focus$|^roster$|^names$/;
+export const INGEST_VIEW_KEY_RE = /^board:(long|short|watch)$|^board:(long|short):\d{4}-\d{2}-\d{2}$|^scores:\d{4}-\d{2}-\d{2}$|^scoretrack$|^calib$|^dispersion$|^relations$|^tide-daily$|^market-dossier$|^rotation-flow$|^voldesk$|^voldesk-stance$|^deepen$|^reports$|^oracle-top$|^oracle-norm$|^flowlab-roots$|^flowlab-venues$|^flowlab-screen$|^flowlab-groups$|^flowlab-corr$|^eventrisk$|^er-sectors$|^flowalerts$|^pulse$|^political$|^positioning$|^record$|^movers$|^market$|^unusual$|^events$|^macro$|^pm$|^sector:trix$|^sector:premium$|^news$|^brief$|^meta$|^universe$|^regime$|^ideas$|^ideas(-out)?:\d{4}-\d{2}-\d{2}(:r\d+)?$|^focus$|^roster$|^names$/;
 
 export const INGEST_META_KEYS_MAX = 96;
 export const INGEST_LIST_KINDS = Object.freeze(["card", "card-x", "hist", "oracle", "quotes", "logo"]);
@@ -104,6 +104,11 @@ export const NIGHT_BOARDS_SQL = Object.freeze([
   "SELECT payload FROM flows_payload WHERE id = 'board:short'",
   "SELECT payload FROM flows_payload WHERE id = 'universe'",
 ]);
+
+export const MARKET_STAMP_SQL = "SELECT json_extract(payload, '$.session') AS session, json_extract(payload, '$.generatedAt') AS built, " +
+  "json_extract(payload, '$.print') AS print FROM flows_payload WHERE id = 'market-dossier' AND json_valid(payload)";
+
+export const MARKET_DOSSIER_SQL = "SELECT payload FROM flows_payload WHERE id = 'market-dossier'";
 
 export const NAME_LIST_MAX_NAMES = 1000;
 

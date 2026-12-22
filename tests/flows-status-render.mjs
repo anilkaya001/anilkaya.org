@@ -381,7 +381,7 @@ try {
     eq(row("Political filingsfor Oct 8"), { nm: "Political filingsfor Oct 8", sh: "25%", sz: "29.7 KiB", wr: "19:51" }, "one a session behind says so beside its name");
     eq([row("Events calendar"), row("Universe")].map((r) => [r.sh, r.sz]), [["97%", "116.9 KiB"], ["79%", "98.3 KiB"]], "then the fullest, each against its own cap: events against the size its fitter keeps under, the universe against its shedding budget");
     ok(!keys.some((r) => /1\d\d%/.test(r.sh)) && row("Unusual screenno session") !== undefined, "no key reads as over a budget it does not have, and one with no session of its own says so");
-    const shown = keys.length, more = await page.evaluate(() => { const m = document.getElementById("kKeysMore"); return m.hidden ? 0 : Number(m.textContent.match(/\d+/)[0]); });
+    const [shown, more] = await page.evaluate(() => { const m = document.getElementById("kKeysMore"); return [document.querySelectorAll("#kKeys .lx-tb > *, #kRest .lx-tb > *").length, m.hidden ? 0 : Number(m.textContent.match(/\d+/)[0])]; });
     eq(shown + more, N, "AND WHAT DOES NOT FIT IS COUNTED: " + shown + " shown, " + more + " more");
     eq(await page.evaluate(() => [...document.querySelectorAll("#kNames i")].map((n) => [n.title, n.dataset.s || null])), [["64 boards and focus", null], ["435 read in rotation", null], ["1 cross-section", null], ["2 failed", "bad"], ["168 no card", "none"]], "the universe as one strip, by how each name's card was built, the names with none among them");
     const names = await factsOf(page, "#kNight");

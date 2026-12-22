@@ -1,3 +1,5 @@
+import { marketReadGroup, marketReadPane } from "./flows-market-mount.js";
+
 export const MARKET_DESCRIPTION = "Where the money in options went today and whether that is unusual: the trading floor, the session's tide inside its year, the sectors, volatility and the largest flow.";
 
 export const MARKET_VIEWS = Object.freeze([
@@ -34,11 +36,11 @@ const PANELS = Object.freeze({
   flow: () => pane("Net", "Flow network", { seg: seg("Net"), rest: "plot" }) + pane("Big", "Largest names") + pane("Win", "Largest windows") + pane("Days", "Against the implied day") + pane("Oi", "Open interest added"),
 });
 
-export function marketBody(v, { funds = false } = {}) {
+export function marketBody(v, { funds = false, read = false } = {}) {
   const tabs = MARKET_VIEWS.map(([key, label], i) =>
     `<button type="button" role="tab" id="mkT-${key}" aria-controls="mkP-${key}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}" data-tab="${key}">${label}</button>`).join("");
   const panels = MARKET_VIEWS.map(([key], i) =>
-    `<div class="mk-panel" role="tabpanel" id="mkP-${key}" aria-labelledby="mkT-${key}" data-panel="${key}"${i === 0 ? "" : " hidden"}>${PANELS[key]()}
+    `<div class="mk-panel" role="tabpanel" id="mkP-${key}" aria-labelledby="mkT-${key}" data-panel="${key}"${i === 0 ? "" : " hidden"}>${PANELS[key]()}${read && key === "floor" ? marketReadPane() : ""}
     </div>`).join("\n    ");
   const groups = Object.entries(MARKET_GROUPS).flatMap(([key, files]) => files.map((file) => `<i hidden data-defer="mk-${key}" data-src="${v(file)}"></i>`)).join("\n  ");
   return `
@@ -56,6 +58,6 @@ export function marketBody(v, { funds = false } = {}) {
     ${panels}
     </div>
   </div>
-  ${groups}
+  ${groups}${read ? "\n  " + marketReadGroup(v) : ""}
 `;
 }

@@ -87,6 +87,19 @@
 @media (min-width: 900px) and (max-width: 1999.98px) {
   #mkCorrS, #mkCorrB > .mk-plot, #mkCorrB > .mk-list, #mkCorrB > .mk-more { display: none; }
 }
+.mr-col { order: -1; min-height: 114px; }
+.mk-panel > .mr-col > .mk-body { display: grid; flex: 1; align-items: center; min-height: 0; }
+@media (min-width: 560px) { .mr-col { min-height: 94px; } }
+@media (min-width: 900px) {
+  .mr-col { flex-direction: row; align-items: center; min-height: 64px; }
+  .mk-panel > .mr-col > .mk-body { padding-left: 10px; }
+  #mkP-floor:has(> .mr-col) { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
+}
+@media (min-width: 1200px) and (min-height: 760px) {
+  .mr-col { flex-direction: column; align-items: stretch; }
+  .mk-panel > .mr-col > .mk-body { display: block; padding-left: 0; }
+  #mkP-floor:has(> .mr-col) { grid-template: minmax(0, 1fr) / clamp(300px, 23.4vw, 460px) minmax(0, 1fr); }
+}
 @media (min-width: 2000px) {
   .mk-pane.is-wide { display: flex; }
   #mkP-tide { grid-template-rows: minmax(0, 1.4fr) minmax(0, 1fr) 176px; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr) minmax(0, 0.86fr); grid-template-areas: "tide breadth names" "tide books names" "tide funds names"; }
@@ -247,6 +260,9 @@
   .mk-pane > .ui-mod-h { flex-wrap: wrap; gap: 6px 8px; }
   .mk-pane > .ui-mod-h > .ui-mod-t { flex: 1 1 100%; overflow: visible; white-space: normal; }
   .mk-pane[data-state="wait"]:first-child > .ui-mod-h > .ui-mod-t { min-height: 33px; }
+  .mr-col > .ui-mod-h { flex-wrap: nowrap; min-height: 20px; }
+  .mr-col > .ui-mod-h > .ui-mod-t { flex: none; }
+  .mk-pane.mr-col[data-state] > .mk-body { min-height: 0; }
   .mk-pane[data-state="wait"]:first-child > .ui-mod-h > .lx-meta:empty { display: block; flex: 1 1 100%; min-height: 16px; }
   .mk-pane > .ui-mod-h > .ui-mod-sp { display: none; }
   .mk-seg { flex: 1 1 100%; }

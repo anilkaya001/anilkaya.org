@@ -1,0 +1,1 @@
+{"name": "flows-market-art", "class": "N", "group": "shard", "timing": false, "medianS": 8, "shard": 19, "command": "node flows-market-art.mjs", "files": ["flows-market-art.mjs"], "covers": ["assets/js/flows-lux.js","assets/js/flows-market-art.js","assets/js/flows-ui.js"]}
