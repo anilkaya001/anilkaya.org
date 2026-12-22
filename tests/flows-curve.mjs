@@ -240,6 +240,8 @@ function battery(M, stopAtFirst = false) {
     const list = [row(0.25, calm, -0.25, 0.15), row(0.5, far, -0.4, 0.15)], off = M.settleExpiries(list).list.map((x) => x.slice), on = M.settleExpiries(list, { curve: M.curveChain }).list.map((x) => x.slice);
     rule("WITH NO CURVE ASKED FOR THE SLICES ARE THE ONES THEY WERE, A WING THAT IS NO DENSITY INCLUDED", off[1].method === "svi" && off[1].params.m === far.m && dense(M, off[1]) < -0.5);
     rule("WITH CURVES EVERY EXPIRY OF THE SURFACE HAS A DENSITY OUT TO ITS WINGS, THE SLICES THAT STAY SLICES TOO", on.every((x, i) => dense(M, x, 9000) >= -1e-6 && inside(M, x, list[i].points).hit === 11) && lift(M, on[0], on[1]) >= 0);
+    const under = (l) => l.map((e, i) => ({ slice: i === 1 ? { ...e.slice, params: { ...l[0].slice.params, a: l[0].slice.params.a / 2, b: l[0].slice.params.b / 2 } } : null })), crossed = M.settleExpiries(list, { curve: under }).surface, straight = M.settleExpiries(list, { curve: M.curveChain }).surface;
+    rule("A CURVE THAT CROSSES ITS NEIGHBOUR WHERE THEY ARE QUOTED IS COUNTED AMONG THE CHECKS THE PAGE NAMES, and one that does not is not", crossed.ok === false && crossed.violations.length === 1 && crossed.violations[0].kind === "curve" && crossed.violations[0].from === list[0].expiry && crossed.violations[0].to === list[1].expiry && crossed.violations[0].gap < -1e-3 && straight.violations.length === 0);
     const alone = M.settleExpiries([list[1]], { curve: M.curveChain }).list[0].slice, vol = (x, p) => Math.sqrt(M.sliceTotalVariance(x, p.k) / x.T);
     rule("SUCH A WING IS BENT WITH NO NEIGHBOUR TO ASK FOR IT, AND THE SLICE IS KEPT AT EVERY QUOTE", alone.method === "curve" && alone.base === "svi" && alone.params.m === far.m && dense(M, alone, 9000) >= -1e-6 && list[1].points.every((p) => Math.abs(vol(alone, p) - vol(off[1], p)) < 1e-3));
     rule("AND A SLICE THAT NEEDS NEITHER A CURVE NOR A BENT WING IS THE ONE IT IS WITH NO CURVE ASKED FOR", JSON.stringify(M.settleExpiries([list[0]], { curve: M.curveChain }).list[0].slice) === JSON.stringify(M.settleExpiries([list[0]]).list[0].slice));
@@ -317,6 +319,7 @@ const PLANTS = [
   ["a thin expiry that always yields", { [CHAIN]: [["for (const yields of [false, true])", "for (const yields of [true])"]] }],
   ["a thin expiry drawn again though it crosses nothing", { [CHAIN]: [["let least = { room: row.whole ? roomBeside(beside, i, row.own) : -Infinity, got: null };", "let least = { room: -Infinity, got: null };"]] }],
   ["a seat that is not clean given up for the slice", { [CHAIN]: [["if (room > least.room) least = { room, got };", "if (room >= 0) least = { room, got };"]] }],
+  ["a curve that crosses told as none broken", { [ENGINE]: [["if (c && c.worst < -1e-6) violations.push({ kind: \"curve\",", "if (false) violations.push({ kind: \"curve\","]] }],
   ["a crossing seat that says it is clean", { [CHAIN]: [["{ ok: Math.min(...room) >= 0, worstGap", "{ ok: true, worstGap"]] }],
   ["time between two expiries read as halfway", { [CHAIN]: [["share = (row.base.T - from) / (after.slice.T - from)", "share = 0.5"]] }],
   ["the level left free where nothing is quoted", { [FIT]: [["fixed.square(L.PULL, 1); }", "fixed.square(1e-9, 1); }"]] }],

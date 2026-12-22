@@ -845,6 +845,10 @@ function takeCurves({ list, surface, clean }, curve, raw) {
   });
   if (!surface || !taken.size) return { list: next, surface };
   const bent = [...taken.values()].filter(Boolean).length, violations = surface.violations.filter((v) => v.kind !== "event" || !(taken.has(v.from) || taken.has(v.to)));
+  for (let i = 1; i < next.length; i++) {
+    const [from, to] = [next[i - 1], next[i]], c = taken.has(from.expiry) || taken.has(to.expiry) ? heldCalendar(from, to) : null;
+    if (c && c.worst < -1e-6) violations.push({ kind: "curve", from: from.expiry, to: to.expiry, gap: roundTo(c.worst, 6), k: roundTo(c.at, 6) });
+  }
   return { list: next, surface: { ...surface, ok: clean && !violations.length, violations, flat: surface.flat.filter((x) => taken.get(x) !== false), curves: taken.size - bent, ...(bent ? { bent } : {}) } };
 }
 
