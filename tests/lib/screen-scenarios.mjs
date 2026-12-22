@@ -124,7 +124,7 @@ async function rest(browser, o) {
 }
 
 async function brush(browser, o) {
-  const b = book(), s = await openScreen(browser, { ...o, world: WORLD, size: DESK, before: (p) => p.addInitScript(() => { const f = CanvasRenderingContext2D.prototype.clearRect; window.__clears = new Map(); CanvasRenderingContext2D.prototype.clearRect = function (...a) { const m = this.canvas.closest && this.canvas.closest(".sc-m"); if (m) window.__clears.set(m.dataset.k, (window.__clears.get(m.dataset.k) || 0) + 1); return f.apply(this, a); }; }) }), { page } = s;
+  const b = book(), s = await openScreen(browser, { ...o, world: WORLD, size: DESK, before: (p) => p.addInitScript(() => { const f = CanvasRenderingContext2D.prototype.clearRect; window.__clears = new Map(); addEventListener("pointerdown", (e) => { window.__mouse = e.pointerId; }, true); CanvasRenderingContext2D.prototype.clearRect = function (...a) { const m = this.canvas.closest && this.canvas.closest(".sc-m"); if (m) window.__clears.set(m.dataset.k, (window.__clears.get(m.dataset.k) || 0) + 1); return f.apply(this, a); }; }) }), { page } = s;
   const first = await stateOf(page), h = await hostOf(page, "atr");
   let y = h.y + 10;
   await page.mouse.move(h.x + h.w * 0.5, y);
@@ -152,7 +152,7 @@ async function brush(browser, o) {
   }
   b.same([mid.hash, mid.hist], [first.hash, first.hist], "the address waits for the release");
   await page.evaluate(() => window.__clears.clear());
-  await page.evaluate(([x, w, y2]) => { const el = document.querySelector('.sc-m[data-k="atr"] .sc-h'), id = 1; for (let i = 0; i < 6; i++) el.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: id, pointerType: "mouse", clientX: x + w * (0.61 + i / 100), clientY: y2 })); }, [h.x, h.w, y]);
+  await page.evaluate(([x, w, y2]) => { const el = document.querySelector('.sc-m[data-k="atr"] .sc-h'), id = window.__mouse; for (let i = 0; i < 6; i++) el.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: id, pointerType: "mouse", clientX: x + w * (0.61 + i / 100), clientY: y2 })); }, [h.x, h.w, y]);
   await quiet(page);
   const clears = await page.evaluate(() => [...window.__clears.values()]);
   b.must(clears.length > 5 && clears.every((c) => c === 1), `six moves in one task repaint each histogram once, not ${Math.max(0, ...clears)} times`);
@@ -184,7 +184,7 @@ async function brush(browser, o) {
   await page.mouse.move(h.x + h.w * 0.9, y);
   await page.mouse.down();
   await page.mouse.move(h.x + h.w * 0.7, y, { steps: 3 });
-  await page.evaluate(() => document.querySelector('.sc-m[data-k="atr"] .sc-h').dispatchEvent(new PointerEvent("pointercancel", { bubbles: true, pointerId: 1, pointerType: "mouse" })));
+  await page.evaluate(() => document.querySelector('.sc-m[data-k="atr"] .sc-h').dispatchEvent(new PointerEvent("pointercancel", { bubbles: true, pointerId: window.__mouse, pointerType: "mouse" })));
   await page.mouse.up();
   await quiet(page);
   b.same(filtersOf((await stateOf(page)).chips[0].text)[0], f2, "a cancelled drag puts the old limits back");
