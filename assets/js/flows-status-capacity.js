@@ -5,7 +5,7 @@
   const kit = UI && UI.statusKit;
   if (!kit) return;
   const {
-    h, DASH, num, whole, count, trt, clockSec, span, usd, table, facts, why, fill, unread, okBody, whyOf, state, vendorReading, vendorTurn, vendorWindow, capOf, sameDay, mini, rest, line, paintAi,
+    h, DASH, num, whole, count, trt, clockSec, span, usd, table, facts, why, fill, unread, okBody, whyOf, state, vendorReading, vendorTurn, vendorWindow, capOf, sameDay, dayOf, mini, rest, line, paintAi,
   } = kit;
   const $ = (id) => document.getElementById(id);
   const BAND = { low: 0.8, high: 0.85 };
@@ -112,7 +112,7 @@
     }));
     const renewal = ops.plan && ops.plan.renewal ? ops.plan.renewal : null;
     fill(host, h("div", { class: "lt-meters" }, ...cards),
-      renewal ? h("p", { class: "st-foot" }, "Workers " + renewal.workers + " plan, paid through " + renewal.through + ", renews " + renewal.renews +
+      renewal ? h("p", { class: "st-foot" }, "Workers " + renewal.workers + " plan, paid through " + dayOf(renewal.through) + ", renews " + dayOf(renewal.renews) +
         (renewal.daysLeft === null ? "" : " (" + count(renewal.daysLeft, "day") + " left)") + (renewal.recorded ? "" : "; the date is the repository's, not one the owner recorded") + ".") : null);
   }
 
@@ -124,7 +124,7 @@
     const rail = okBody("rail");
     const railHour = rail && rail.topics ? Object.values(rail.topics).reduce((a, t) => a + (num(t && t.calls && t.calls.hour) ?? 0), 0) : null;
     const rows = [
-      ["Nightly run", meta && meta.generatedAt ? (nightlyToday ? num(meta.apiCalls) : null) : null, meta && meta.generatedAt ? (nightlyToday ? "attempts including retries, session " + (meta.sessionDate || DASH) : "the last run landed " + trt(meta.generatedAt, now) + ", not today") : "the nightly record was not read"],
+      ["Nightly run", meta && meta.generatedAt ? (nightlyToday ? num(meta.apiCalls) : null) : null, meta && meta.generatedAt ? (nightlyToday ? "attempts including retries, session " + dayOf(meta.sessionDate) : "the last run landed " + trt(meta.generatedAt, now) + ", not today") : "the nightly record was not read"],
       ["Tier 1 (Worker)", own ? own.tier1 : null, own ? (own.tier1 === null ? "the ledger column is not written yet" : "two reads a tick, counted at the tick") : "no ledger day"],
       ["Focus (Worker)", own ? own.focus : null, own ? (own.focus === null ? "the ledger column is not written yet" : "one read a tick") : "no ledger day"],
       ["Tier 2 (Actions)", own ? own.tier2 : null, own ? "logical reads; retries inside the pipeline's client are not counted" : "no ledger day"],
@@ -234,6 +234,12 @@
       h("p", { class: "st-foot" }, "The eight most-called registered operations of the run that landed " + trt(meta.generatedAt, now) + ", counted per attempt including retries; the rest are not listed."));
   }
 
+  function mixTable(meta) {
+    const v = meta && meta.vendor, mix = v && Array.isArray(v.mix) ? v.mix.filter((x) => x && num(x.n) !== null) : [];
+    if (!mix.length) return [line(mixLine(meta))];
+    return [mini("Nightly calls by operation", ["Nightly operation", "Calls", "Of the run", "Not answered"], mix.map((x) => [String(x.op), whole(x.n), num(v.n) > 0 ? pctText(x.n / v.n) : DASH, whole(x.bad)]), "operations")];
+  }
+
   function sumVendor(now) {
     const host = $("cVendor");
     const ops = okBody("ops");
@@ -254,7 +260,7 @@
       }),
       bar("Rail, this minute", calls ? calls.minuteTotal : null, calls ? calls.perMinute : null, { format: whole, unit: "calls", unread: "the rail was not read: " + whyOf("rail") }),
       rows.length ? mini("Feed calls today by caller", ["Caller", "Calls today"], rows, "callers") : line(DASH + " no ledger day, so the engines' own counts are not read"),
-      line(mixLine(okBody("meta"))),
+      ...mixTable(okBody("meta")),
       line("Cap: " + (!uw ? DASH + " the plan table has no line" : (uw.cap === null ? "no cap listed" : whole(uw.cap)) + " per " + uw.per + (uw.capFrom === "advisory" ? ", the working line" : "") + "; sources in Details")));
   }
 
@@ -271,6 +277,7 @@
     const surf = block && block.surfaces ? Object.values(block.surfaces) : [];
     const calls = surf.reduce((a, v) => a + (num(v.calls) || 0), 0);
     const bad = surf.reduce((a, v) => a + (num(v.calls) || 0) * (num(v.refusalRate) || 0), 0);
+    const spoke = block && block.surfaces ? Object.entries(block.surfaces).filter(([, v]) => num(v.calls) > 0) : [];
     fill(host,
       bar("Neurons today", neurons, cap ? cap.neurons : null, {
         format: whole, unit: "neurons", unread: "a model on the day has no configured rate, so the total is not worked",
@@ -278,8 +285,9 @@
       }),
       bar("Calls today", spend.calls, cap ? cap.calls : null, { format: whole, unit: "calls", unread: "the model day was not read" }),
       line("Beyond the free allowance: " + (over === null ? DASH : whole(over) + " neurons, about " + usd((over / 1000) * FREE_NEURONS_USD_PER_1000)) +
-        (cap ? " · readings stop at " + whole(cap.readsStopAt) : "") + " · model day " + String(spend.day || DASH)),
-      line(block ? "Wording refusals today: " + (calls ? whole(Math.round(bad)) + " of " + whole(calls) + " calls" : "no call recorded") : "Refusals: " + DASH + " the outcome block was not read"));
+        (cap ? " · readings stop at " + whole(cap.readsStopAt) : "") + " · model day " + dayOf(spend.day)),
+      line(block ? "Wording refusals today: " + (calls ? whole(Math.round(bad)) + " of " + whole(calls) + " calls" : "no call recorded") : "Refusals: " + DASH + " the outcome block was not read"),
+      spoke.length ? mini("Model calls by surface", ["Surface", "Calls", "Mean", "Longest"], spoke.map(([k, v]) => [k, whole(v.calls), span(v.msAvg), span(v.msMax)]), "surfaces") : null);
   }
 
   function sumPlatform(now) {
@@ -294,7 +302,7 @@
     fill(host,
       mini("Platform meters", ["Meter", "Allowance", "Used"], rows, "meters"),
       line(DASH + " Used: Cloudflare reports none to the Worker, and the analytics read-back is not built; the fuse is the 503 store_quota answer."),
-      day ? line(day.day + ": Tier 1 " + whole(day.tier1.ok) + " ok, " + whole(day.tier1.fail) + " failed · focus " + whole(day.focus.ok) + " · Tier 2 " + count(day.tier2.passes, "pass", "passes"))
+      day ? line(dayOf(day.day) + ": Tier 1 " + whole(day.tier1.ok) + " ok, " + whole(day.tier1.fail) + " failed · focus " + whole(day.focus.ok) + " · Tier 2 " + count(day.tier2.passes, "pass", "passes"))
         : line("Cron ticks: " + DASH + " no ledger day yet"));
   }
 

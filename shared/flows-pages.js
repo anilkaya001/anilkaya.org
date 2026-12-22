@@ -1933,8 +1933,7 @@ export function statusPage({ username = "" } = {}) {
       <header class="st-ch"><h2 id="${id}T">${title}</h2><span class="st-asof" id="${host}Asof"></span>${parts.length ? `<button type="button" class="st-more" data-dlg="${id}Dlg" aria-haspopup="dialog" aria-label="Details, ${title}">Details</button>` : ""}</header>
       <div class="st-cb" id="${host}">${wait}</div>
     </section>${parts.length ? dlg(id, title, parts) : ""}`;
-  const tile = (id, label) => `
-    <div class="st-tile" id="${id}"><span class="st-tile-l">${label}</span><span class="st-tile-v">—</span><span class="st-tile-s">Reading…</span></div>`;
+  const detail = (id, word) => `<button type="button" class="ui-more st-more" data-dlg="${id}Dlg" aria-haspopup="dialog">${word}</button>`;
   const panel = (view, hidden, cards) => `
   <div class="st-panel" id="stPanel-${view}" role="tabpanel" aria-labelledby="stTab-${view}" data-view="${view}"${hidden ? " hidden" : ""}>
     <div class="st-grid st-grid-${view}">${cards}
@@ -1945,26 +1944,37 @@ export function statusPage({ username = "" } = {}) {
     description: "Owner view of site health, capacity against the plan, feed latency and data coverage, read from routes the site already serves.",
     active: "status", chrome: false, username,
     styles: ["/assets/css/flows-status.css"],
-    scripts: ["/assets/js/flows-status.js"],
+    scripts: ["/assets/js/flows-status.js", "/assets/js/flows-status-worry.js"],
     body: `
-  <div id="stMain" class="st">
+  <div id="stMain" class="st ow">
   <header class="st-title" data-fx-hero>
     <h1 id="fxTitle">Status</h1>
     ${brandMark(null)}
     <p class="st-stamp" id="stMeta"></p>
     <div class="st-act"><p class="st-note" id="stNote" role="status">Reading the status…</p><button type="button" class="st-again" id="stAgain">Read again</button></div>
   </header>
-  <div class="st-ready"><p id="stReady" role="status">Reading readiness…</p><button type="button" class="st-more" id="stWhy" data-dlg="stReadyDlg" aria-haspopup="dialog" hidden>Blockers</button></div>
+  <div class="ow-top st-ready"><p class="ow-say" id="stSay">Reading…</p><div class="ow-aside"><p id="stReady" role="status">Reading readiness…</p><button type="button" class="ui-more st-more" id="stWhy" data-dlg="stReadyDlg" aria-haspopup="dialog" hidden>Blockers</button></div></div>
   <dialog class="st-dlg" id="stReadyDlg" aria-labelledby="stReadyDT"><header class="st-dh"><h2 id="stReadyDT">Readiness blockers</h2><button type="button" class="st-x" data-close>Close</button></header><div class="st-db" id="stReadyBody"></div></dialog>
-  <div class="st-tiles" id="stTiles" role="group" aria-label="Headline figures">${tile("stTilePx", "Prices")}${tile("stTileFl", "Flagged alerts")}${tile("stTileUw", "Feed calls today")}${tile("stTileAi", "Model neurons today")}
-  </div>
   <div class="st-tabs" id="stTabs"></div>
   <div class="st-sub" id="stSub"></div>
   <div class="st-stage">${panel("health", false, `
-${card("hEng", "Engines", "Engines", wait, [["stEng", "Engine detail"]])}
-${card("hRail", "Real-time rail", "Rail", wait, [["stRail", "Rail detail"]])}
-${card("hNight", "Nightly run", "Nightly", wait, [["stNight", "Nightly stage ledger"]])}
-${card("hSw", "Switches", "Switches", wait, [["stSw", "All switches"]])}`)}${panel("capacity", true, `
+    <section class="ui-card ui-mod st-card sw-card is-on" id="hWorryCard" data-short="Worry" aria-labelledby="hWorryT">
+      <header class="ui-mod-h"><h2 class="ui-mod-t" id="hWorryT">In order of worry</h2><span class="lx-meta" id="swMeta"></span><span class="ui-mod-sp"></span>${detail("hEng", "Engines")}${detail("hRail", "Rail")}${detail("hSw", "Switches")}</header>
+      <ul class="sw-needs" id="swNeeds" hidden></ul>
+      <div class="pw-host" id="swHost"></div>
+      <button type="button" class="ui-more pw-more" id="swMore" aria-haspopup="dialog" hidden></button>
+    </section>
+    <section class="ui-card ui-mod st-card sw-card" id="hNightCard" data-short="Nightly" aria-labelledby="hNightT">
+      <header class="ui-mod-h"><h2 class="ui-mod-t" id="hNightT">Nightly run</h2><span class="lx-meta" id="swNightMeta"></span><span class="ui-mod-sp"></span>${detail("hNight", "Details")}</header>
+      <div class="sw-strip" id="swStrip" role="img" aria-label="The run from its first stage to its last, each as wide as it was long and as bright as it read the feed"></div>
+      <p class="sw-facts" id="swFacts"></p>
+      <div class="pw-host" id="hNight"></div>
+      <span class="ui-more pw-more" id="swNightMore" hidden></span>
+    </section>
+    <section class="ui-card ui-mod st-card sw-card" id="hDaysCard" data-short="Sessions" aria-labelledby="hDaysT">
+      <header class="ui-mod-h"><h2 class="ui-mod-t" id="hDaysT">Last sessions</h2><span class="lx-meta" id="swDaysMeta"></span><span class="ui-mod-sp"></span></header>
+      <div class="pw-host" id="swDays"></div>
+    </section>${dlg("hEng", "Engines", [["stEng", "Engine detail"]])}${dlg("hRail", "Real-time rail", [["stRail", "Rail detail"]])}${dlg("hNight", "Nightly run", [["stNight", "Nightly stage ledger"]])}${dlg("hSw", "Switches", [["stSw", "All switches"]])}`)}${panel("capacity", true, `
 ${card("cVendor", "Feed API", "Feed", later, [["stConsumers", "Feed calls by consumer"], ["stMix", "Nightly calls by operation"]])}
 ${card("cAi", "Model day", "Model", later, [["stAi", "Model spend by model"], ["stOutcomes", "Model outcomes"]])}
 ${card("cPlat", "Platform meters", "Platform", later, [["stMeters", "All meters"]])}

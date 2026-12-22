@@ -1532,7 +1532,7 @@ string and run fine, and a suite can need a server without naming it. Each
 entry below was run and timed.
 
 <!-- gen:suites-local -->
-`tests/suites/` registers 373 suites: 282 that need only Node (N), 77 that also
+`tests/suites/` registers 372 suites: 281 that need only Node (N), 77 that also
 need Playwright's Chromium (C) and 14 that boot workerd (W). The class is derived from
 each suite's import closure, so this list cannot drift from it. A name is the
 `test:<name>` script in `tests/package.json`: run one with `npm run test:<name>` or
@@ -1602,16 +1602,16 @@ flows-tide-later-render   flows-time                flows-transport           fl
 flows-universe            flows-unusual             flows-variation           flows-vendor-budget
 flows-vendor-extras       flows-verdict             flows-vol                 flows-voldesk
 flows-voldesk-render      flows-volmap              flows-warnings            flows-weight
-flows-write-batch         flows-ws-probe            flows2-render             lab-write
-launch-readiness          markets                   mastery                   math-browser
-math-darkpool             math-dealer               math-duplicates           math-flow
-math-format               math-print                math-short                math-sigma
-math-site                 math-time                 math-units                math-vol
-pipeline                  route-matrix              server-ai                 server-desk
-server-desk-sc            server-flowlab            server-identity           server-ingest
-server-kernel             server-log                server-macro              server-ops
-server-oracle             server-pages              server-router             server-rt
-server-voldesk            staging
+flows-write-batch         flows-ws-probe            lab-write                 launch-readiness
+markets                   mastery                   math-browser              math-darkpool
+math-dealer               math-duplicates           math-flow                 math-format
+math-print                math-short                math-sigma                math-site
+math-time                 math-units                math-vol                  pipeline
+route-matrix              server-ai                 server-desk               server-desk-sc
+server-flowlab            server-identity           server-ingest             server-kernel
+server-log                server-macro              server-ops                server-oracle
+server-pages              server-router             server-rt                 server-voldesk
+staging
 ```
 
 Confirmed to run with no server but with Chromium (C; set `PLAYWRIGHT_BROWSERS_PATH`):
