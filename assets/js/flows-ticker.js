@@ -2440,7 +2440,7 @@
     const make = window.FlowsUI.tickerVol;
     if (make) { volOf = volOf || make({ $, DASH, F, MINUS, OK, RAMP_OPACITY, SEP, ST, STATE, T, breaksOf, cap, clamp, cssVar, curveOf, dashKey, day, engineOf, fadeG, freshNote, fx, h, heightFor, info, isoOk, ivRankOf, keyOf, leadOf, legend, metric, mets, mod, num, okOf, panelSt, reasonOf, richnessBand, s, sgn, stOf, tone, viewer, volPts, vwSt, xSt }); volOf(card); return; }
     mod({ id: "m-vol", title: "Volatility", span: [12, 6], index: 6, body: [mute(ST("pending", "Loading the volatility module."), "Volatility", 240)] }).dataset.wait = "1";
-    UI.defer("volread", { when: "idle", el: $("m-vol"), label: "Volatility" }).then(() => { if (window.FlowsUI.tickerVol && $("m-vol")) buildVol(STATE.card); });
+    UI.defer("volread", { when: "idle", el: $("m-vol"), label: "Volatility" }).then(() => { if (window.FlowsUI.tickerVol && $("m-vol")) { buildVol(STATE.card); datedOlder(); } });
   }
 
   function buildFlow(card) {
@@ -2989,6 +2989,11 @@
     paintDock();
   }
 
+  function datedOlder() {
+    for (const [x, ids] of [[STATE.cardX, ["gamma","hedge","vol","flow","pos","tape"]], [STATE.hist, ["gamma","flow"]]]) if (x.off && x.status !== "absent")
+      for (const id of ids) { const t = document.querySelector("#m-" + id + " .ui-mod-t"); if (t && !t.textContent.includes(day(x.off))) t.append(tag(day(x.off))); }
+  }
+
   function renderModules(card) {
     showGrid();
     parkVerdict();
@@ -2997,8 +3002,7 @@
     for (const b of builders) {
       try { b(card); } catch (e) { console.error("flows-ticker: " + b.name + " failed", e); }
     }
-    for (const [x, ids] of [[STATE.cardX, ["gamma","hedge","vol","flow","pos","tape"]], [STATE.hist, ["gamma","flow"]]]) if (x.off && x.status !== "absent")
-      for (const id of ids) { const t = document.querySelector("#m-" + id + " .ui-mod-t"); if (t && !t.textContent.includes(day(x.off))) t.append(tag(day(x.off))); }
+    datedOlder();
     if (STATE.all && STATE.glance) for (const id of DRESSED) dress(id);
   }
 
