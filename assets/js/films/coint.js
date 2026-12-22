@@ -308,7 +308,7 @@
     },
   };
 
-  const film = { title: "Cointegration and state space", poster: "tied", make, pictures: [walks, tied, gap, pull, hidden, found], pure };
+  const film = { title: "Cointegration and state space", poster: "walks", make, pictures: [walks, tied, gap, pull, hidden, found], pure };
   if (typeof document === "undefined") { globalThis.__FilmTest = film; return; }
   L.film("coint", film);
 })();
