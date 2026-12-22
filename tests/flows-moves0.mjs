@@ -147,7 +147,7 @@ const SQRT252 = 15.874507866387544;
       const beyond = clean.filter((m) => m > 2 || m < -2).length;
       return { name, total: g.length, measured, n: clean.length, median, beyond: clean.length ? beyond : null };
     });
-    out.sort((a, b) => (a.median === null) - (b.median === null) || (a.median === null ? 0 : b.median - a.median) || (a.name < b.name ? -1 : 1));
+    out.sort((a, b) => (a.name === "No sector") - (b.name === "No sector") || (a.median === null) - (b.median === null) || (a.median === null ? 0 : b.median - a.median) || (a.name < b.name ? -1 : 1));
     return out;
   };
   let worlds = 0, sectors = 0, empties = 0;
