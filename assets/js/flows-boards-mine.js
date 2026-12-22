@@ -73,7 +73,6 @@
     if (r.today !== null && r.net !== null && Math.sign(r.today) === -Math.sign(r.net) && Math.min(Math.abs(r.today), Math.abs(r.net)) >= 1e6) say("net", "Net premium " + usdS(r.today) + " after " + usdS(r.net), toneOf(r.today));
     if (v.entering) say("report", cap(v.entering.replace(/\s*\u00b7.*$/, "")));
     else if (x.ahead !== null && x.ahead !== undefined && x.ahead >= 0 && x.ahead <= 5) say("report", (x.ahead === 0 ? "Reports today" : "Reports in " + times(x.ahead, "session")) + (r.report ? ", " + F.day(r.report) : ""));
-    if (r.flip !== null && Math.abs(r.flip) <= 0.01) say("flip", F.pct(Math.abs(r.flip), 1) + (r.flip > 0 ? " below" : " above") + " the dealers' flip");
     if (!out.length) say("none", now !== null ? (was === null ? "Score " + F.signed(now) : "Steady at " + F.signed(now)) : num(r.z) === null ? "Not scored tonight" : "Moved " + F.px(Math.abs(r.z), 1) + " of its implied day");
     return out;
   }
@@ -97,7 +96,7 @@
         if (v === null || P.mins[i] === null) { pts.push(null); return; }
         const px = x(P.mins[i]), py = y(v), k = Math.min(1, Math.abs(py - mid) / (H / 2));
         pts.push([px, py]);
-        if (v) by[v > 0 ? "up" : "down"][k > 0.55 ? 2 : k > 0.22 ? 1 : 0] += `M${Math.round(px) + 0.5} ${mid}V${f1(py)}`;
+        if (v) by[toneOf(v)][k > 0.55 ? 2 : k > 0.22 ? 1 : 0] += `M${Math.round(px) + 0.5} ${mid}V${f1(py)}`;
       });
       for (const side of ["up", "down"]) by[side].forEach((d, i) => { if (d) s("path", { d, stroke: hue(side), "stroke-width": 1, "stroke-opacity": [0.3, 0.5, 0.8][i], fill: "none" }, svg); });
       const parts = runs(pts).filter((q) => q.length), d = parts.filter((q) => q.length > 1).map(smooth).join(""), end = parts.length ? parts[parts.length - 1][parts[parts.length - 1].length - 1] : null;
@@ -179,8 +178,8 @@
         { k: "td", t: "Net premium " + (today ? "today" : "that day"), l: true, min: 150, w: "minmax(150px, 0.9fr)", p: 3, by: (r) => { const own = P.at(r.t), list = own ? own.net.filter((v) => v !== null) : []; return list.length ? list[list.length - 1] : null; }, said: "Calls less puts, summed since the open, on one square-root scale", f: net },
         { k: "s", t: "Score", min: 56, w: "56px", p: 1, by: (r) => r.s, f: score },
         { k: "hs", t: "42 sessions", l: true, min: 88, w: wide ? "168px" : "88px", p: 2, said: "The score at each of the last 42 sessions", f: o.paint.history },
-        { k: "fm", t: "F P D O V", l: true, min: 66, w: "66px", p: 5, said: "Flow, positioning, path, quality, volatility", f: o.paint.family },
-        wide ? { k: "g", t: "To flip", min: 84, w: "84px", p: 6, said: "Dealer gamma, and how far price is from where their book turns", by: (r) => r.flip, f: o.paint.gamma } : null,
+        { k: "fm", t: o.paint.drivers(), l: true, min: 66, w: "66px", p: 5, said: "Drivers of the score: flow, positioning, path, quality, volatility", f: o.paint.family },
+        wide ? { k: "g", t: "Dealers", min: 56, w: "56px", p: 6, said: "The sign of the dealers' gamma, on the feed's convention", f: o.paint.gamma } : null,
         wide ? T.cell.share((r) => ({ v: r.ivr === null ? r.ivp : r.ivr, text: r.ivr === null && r.ivp === null ? undefined : String(Math.round((r.ivr === null ? r.ivp : r.ivr) * 100)), why: "No year of implied volatility" }), { k: "iv", t: "IV rank", l: true, min: 100, w: "100px", room: 28, p: 7 }) : null,
         { k: "wh", t: o.head(), l: true, min: 226, w: "minmax(226px, 1.05fr)", p: 0, f: (n, r, c) => news(n, r, c, clamp(Math.floor((c.h - 8) / 18), 1, 4)) },
       ];
@@ -188,7 +187,7 @@
 
     const room = (n) => { const left = o.host.clientHeight - 54 - 104 * n; return !phone() && n > 0 && left >= 240 ? Math.min(460, left - 4) : 0; };
     const grid = T.table(o.host, {
-      label: "Your names", key: (r) => r.t, href: (r) => o.href(r.t), scroll: true, sorts: true, sort: "z", fill: { 0: 52, get 1() { return room(count) ? 104 : 200; } }, spare: 28, cols: columns,
+      label: "Your names", key: (r) => r.t, href: (r) => o.href(r.t), scroll: true, rove: true, sorts: true, sort: "z", fill: { 0: 52, get 1() { return room(count) ? 104 : 200; } }, spare: 28, cols: columns,
       said: (r) => [r.t, r.s === null ? "not scored" : "score " + F.signed(Math.round(r.s)), r.chg === null ? null : F.pct(r.chg, 2, true) + " today"].concat(o.lines(r).slice(0, 2).map((q) => q.text)).filter(Boolean).join(", ") + ". Open its page.",
       on: o.on, peek: o.peek, pick: o.pick, mark: o.mark, fit: () => axis(),
     });

@@ -56,6 +56,7 @@ const MIME = { ".js": "text/javascript", ".css": "text/css", ".woff2": "font/wof
 const PAGE_HTML = FLOWS_PAGES.tickerPage({ username: "test" });
 const WEEKS_LATER = 47 * 864e5;
 
+const after = (...want) => async (trace) => { for (let i = 0; i < 400 && !want.every(([k, ph]) => trace.some((x) => x[0] === k && x[1] === ph)); i++) await new Promise((r) => setTimeout(r, 25)); };
 async function mount(page, card, o = {}) {
   const ticker = o.ticker === undefined ? card && card.ticker : o.ticker;
   const api = {
@@ -88,7 +89,7 @@ async function mount(page, card, o = {}) {
       const key = u.pathname.slice("/api/flows/".length);
       requested.push(key + u.search);
       if (o.trace) o.trace.push([key, "asked", performance.now()]);
-      if (o.delay && o.delay[key]) await new Promise((r) => setTimeout(r, o.delay[key]));
+      if (o.delay && o.delay[key]) await o.delay[key](o.trace);
       let body = key === "board" ? (o.boards && o.boards[u.searchParams.get("side")]) || { status: "pending", rows: [] } : api[key];
       let headers = o.headers && o.headers[key];
       if (typeof body === "function") ({ body, headers } = body(requested.filter((k) => k.split("?")[0] === key).length));
@@ -107,6 +108,7 @@ async function mount(page, card, o = {}) {
   const query = o.query !== undefined ? o.query : ticker ? "?t=" + encodeURIComponent(ticker) : "";
   await page.goto("https://example.test/flows/ticker/" + query + (o.hash ? "#" + o.hash : ""));
   await page.waitForFunction(() => { const s = document.getElementById("ftStatus"); return s && s.textContent !== "Loading the name…"; }, null, { timeout: 15000 });
+  await page.waitForFunction(() => !document.querySelector("#m-vol[data-wait]"), null, { timeout: 15000 }).catch(() => {});
   await page.evaluate(() => document.fonts && document.fonts.ready);
   await page.waitForTimeout(o.settle || 250);
   if (!o.glance) {
@@ -2255,7 +2257,7 @@ try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
     const errors = [];
     page.on("pageerror", (e) => errors.push(String(e)));
-    await mount(page, full, { trace, delay: { card: 300, "card-x": 900, hist: 900 } });
+    await mount(page, full, { trace, delay: { card: after(["card-x", "asked"], ["hist", "asked"], ["summary", "asked"]), "card-x": after(["tape", "asked"]), hist: after(["tape", "asked"]) } });
     const when = (k, ph) => { const e = trace.find((x) => x[0] === k && x[1] === ph); return e ? e[2] : Infinity; };
     ok(["card", "card-x", "hist", "summary", "tape"].every((k) => when(k, "asked") < Infinity), `the full page asks for the card, its two companions, the Neuron summary and the tape (${trace.map((x) => x[0] + ":" + x[1]).join(" ")})`);
     ok(when("card-x", "asked") < when("card", "answered") && when("hist", "asked") < when("card", "answered") && when("summary", "asked") < when("card", "answered"),
@@ -2280,7 +2282,7 @@ try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
     const errors = [];
     page.on("pageerror", (e) => errors.push(String(e)));
-    await mount(page, lite, { neuron: { status: "unavailable" }, cardX: { status: "absent" }, hist: { status: "absent" }, tape, at, trace, delay: { "card-x": 600, hist: 600 } });
+    await mount(page, lite, { neuron: { status: "unavailable" }, cardX: { status: "absent" }, hist: { status: "absent" }, tape, at, trace, delay: { "card-x": after(["tape", "answered"]), hist: after(["tape", "answered"]) } });
     const when = (k, ph) => { const e = trace.find((x) => x[0] === k && x[1] === ph); return e ? e[2] : Infinity; };
     ok(when("tape", "asked") > when("card", "answered") && when("tape", "answered") < when("card-x", "answered"), "on a lite card the tape is asked after the card and answers before the companions do");
     const got = await page.evaluate(() => ({ mods: [...document.querySelectorAll("#ftGrid > section")].map((m) => m.id).filter((id) => id !== "m-ideas"), flows: document.querySelectorAll("#m-flow").length }));
@@ -2708,7 +2710,7 @@ try {
       ok(/IV 30d\s*\n?\s*32\.2%/.test(none.chip || "") && /32\.2%/.test(none.mod || ""), `with no cone both fall back to the screener's 32.2% (${(none.chip || "").replace(/\s+/g, " ").slice(0, 160)})`);
       const plant = await read(cxOf(coneOk), [["numOr((okOf((STATE.cardX || {}).cone) || {}).iv30, pm.iv30)", "pm.iv30"]]);
       ok(!/IV 30d\s*\n?\s*39\.0%/.test(plant.chip || ""), "the planted build that reads the screener's figure for the chip fails the assertion");
-      const tickerJs = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../assets/js/flows-ticker.js"), "utf8");
+      const tickerJs = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../assets/js/flows-ticker-vol.js"), "utf8");
       const popTakesCone = (src) => src.includes('facts: [["IV 30d", F.pct(iv30)]');
       ok(popTakesCone(tickerJs), "the Volatility module's information popover prints the same IV 30d as the module's own metric");
       ok(!popTakesCone(tickerJs.replace('facts: [["IV 30d", F.pct(iv30)]', 'facts: [["IV 30d", F.pct(pm.iv30)]')), "the planted build whose popover reads the screener's figure fails the check");

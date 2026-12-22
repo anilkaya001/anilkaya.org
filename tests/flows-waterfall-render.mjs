@@ -206,7 +206,8 @@ async function battery(browser, served = {}) {
   const rest = (k) => n(left.find(([q]) => q === k)[1]);
   want(JSON.stringify(scene.gates) === JSON.stringify([n(read_), rest("extended"), rest("fund"), rest("small"), rest("not-bought"), rest("not-otm"), rest("tenor"), rest("seasoned"), n(fun.pass), n(lv.flag.n + lv.strong.n), n(lv.strong.n)]), "cascade");
   want(scene.names.length > 0 && JSON.stringify([...scene.names].sort()) === JSON.stringify(listed.filter((c) => c.s >= FALL_RULE.strongAt).map((c) => c.ck).sort()), "lights");
-  want(scene.say === n(read_) + " prints read so far; " + n(fun.pass) + " passed every gate and " + n(lv.strong.n) + " scored strong.", "sentence");
+  const strongs = listed.filter((c) => c.s >= FALL_RULE.strongAt).length;
+  want(scene.say === n(read_) + " prints read so far; " + n(fun.pass) + " passed and " + n(strongs) + (strongs === 1 ? " cluster" : " clusters") + " scored strong.", "sentence");
   want(await tap("#wfFoot .wf-more"), "clusters");
   await page.waitForSelector("dialog.wf-every[open] .lx-tb .lx-tr", { timeout: 4000 }).catch(() => {});
   const ROWS = "dialog.wf-every .lx-tb .lx-tr";
@@ -413,7 +414,7 @@ const PLANTS = [
   { id: "arrivals-unmarked", why: "arrival", t: [["        S.born.set(r.id, at);\n", ""]] },
   { id: "lag-reversed", why: "lag", t: [["S.lag.push(change.at - r.ts);", "S.lag.push(r.ts - change.at);"]] },
   { id: "side-filter-ignored", why: "filters", t: [["    if (f.right && row.r !== f.right) return false;\n", ""]] },
-  { id: "sentence-counts-the-flagged", why: "sentence", t: [["strong = lv.strong ? F.int(lv.strong.n) : null", "strong = lv.flag ? F.int(lv.flag.n) : null"]] },
+  { id: "sentence-counts-the-flagged", why: "sentence", t: [["b((made ? F.int(made) : \"no\")", "b((made ? F.int(lv.flag.n) : \"no\")"]] },
   { id: "every-cluster-lit", why: "lights", t: [["cascade: cascadeOf(src), clusters: src.clusters.filter((c) => c.s >= STRONG_AT), none })", "cascade: cascadeOf(src), clusters: src.clusters.slice(1).filter((c) => c.s >= STRONG_AT), none })"]] },
   { id: "funnel-gate-dropped", why: "funnel", t: [["    [\"duplicate\", \"Seen before\"],\n", ""]] },
   { id: "flagged-without-strong", why: "strip", t: [["{ n: lv.flag.n + lv.strong.n, pc: lv.flag.pc + lv.strong.pc }", "{ n: lv.flag.n, pc: lv.flag.pc }"]] },
@@ -463,6 +464,8 @@ const PLANTS = [
 
 const only = process.env.WF_PLANT ? new RegExp(process.env.WF_PLANT) : null;
 const mine = PLANTS.filter((p, k) => k % PART.n === PART.i - 1 && (!only || only.test(p.id)));
+const still = (page) => page.evaluate(() => Promise.all(document.getAnimations({ subtree: true }).filter((a) => a.effect && a.effect.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => null))).then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))));
+
 const browser = await chromium.launch(process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {});
 try {
   if (!only) eq(await battery(browser), [], "THE SHIPPED PAGE passes every probe: order, fit, count, segments, levels, premium, side, strip, notes, funnel, filters, detail, text, fda, news, arrival, announce, lag, freeze, keys, closed, off and link");
@@ -483,6 +486,7 @@ try {
     if (width < 900) {
       await o.page.click("#wfList .wf-rb");
       await o.page.waitForSelector("#wfCardDlg[open] .wf-comp", { timeout: 4000 });
+      await still(o.page);
       const card = await o.page.evaluate(() => { const r = document.getElementById("wfCardDlg").getBoundingClientRect(); return { inside: r.left >= -0.5 && r.right <= innerWidth + 0.5 && Math.abs(r.bottom - innerHeight) < 1.5, comps: document.querySelectorAll("#wfCardDlg .wf-comp").length }; });
       eq(card, { inside: true, comps: 5 }, `a tap on a print opens its card from the bottom at ${width}x${height}`);
       await o.page.click("#wfCardX");
@@ -496,8 +500,11 @@ try {
     const w = world();
     const o = await W.openWaterfall(browser, { viewport: { width: 390, height: 844 }, rows: w.rows, meta: w.meta, touch: true });
     await o.page.waitForFunction(() => document.querySelectorAll("#wfList .wf-r").length > 0, null, { timeout: 15000 });
-    const h = await o.page.evaluate(() => ["#wfView", "#wfLevel", "#wfRight"].map((s) => [...document.querySelectorAll(s + " .ui-seg-i")].map((b) => Math.round(b.getBoundingClientRect().height))));
-    ok(h.every((r) => r.length > 0 && r.every((x) => x >= 44)), "a coarse pointer: the view switch and the filters are 44 px tall (" + JSON.stringify(h) + ")");
+    const h = await o.page.evaluate(() => {
+      const reach = (b) => { const a = getComputedStyle(b, "::after"); return Math.round(Math.max(b.getBoundingClientRect().height, a.content !== "none" && a.position === "absolute" && a.pointerEvents !== "none" ? parseFloat(a.height) || 0 : 0)); };
+      return ["#wfView", "#wfLevel", "#wfRight"].map((s) => [...document.querySelectorAll(s + " .ui-seg-i")].map(reach));
+    });
+    ok(h.every((r) => r.length > 0 && r.every((x) => x >= 44)), "a coarse pointer: a finger reaches the view switch and the filters over 44 px (" + JSON.stringify(h) + ")");
     await o.ctx.close();
   }
 

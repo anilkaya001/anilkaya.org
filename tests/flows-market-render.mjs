@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { launch } from "./lib/browser.mjs";
-import { build, openPage, SECTORS, gate, turns, portrait, parted, places, shifts } from "./lib/bench-world.mjs";
+import { build, openPage, SECTORS, gate, turns, portrait, parted, places, shifts, cutRings } from "./lib/bench-world.mjs";
 import { luxRead, readWith, luxFaults, settled } from "./lib/lux-audit.mjs";
 import { audit, focusAudit } from "./lib/design2-audit.mjs";
 
@@ -62,6 +62,9 @@ async function flagged(page, t) {
   t(at("SPY") && close(at("SPY").cells.pr, of((a) => a.t === "SPY")) && at("SPX") && close(at("SPX").cells.pr, of((a) => a.t === "SPXW" || a.t === "SPX")), "a flagged class adds its own windows, and a weekly root counts under its parent", [at("SPY") && at("SPY").cells.pr, at("SPX") && at("SPX").cells.pr]);
   t(SECTORS.every((s) => { const r = at(nice(s)); return !r || close(r.cells.pr, sector(s)); }) && SECTORS.filter((s) => at(nice(s))).length >= 5, "a sector adds the windows of its names");
   t(/basis=flagged/.test(page.url()), "the choice of premium stands in the address", page.url());
+  const lead = rows.findIndex((r) => SECTORS.some((s) => nice(s) === r.name)), kids = [];
+  for (let j = lead + 1; j < rows.length && T.name.has(rows[j].name); j++) kids.push(rows[j]);
+  t(page.viewportSize().width < 1280 || (kids.length > 1 && kids.every((r, i) => nice(T.name.get(r.name).sector) === rows[lead].name && close(r.cells.pr, of((a) => a.t === r.name)) && (!i || amount(kids[i - 1].cells.pr) >= amount(r.cells.pr) * 0.994))), "with room to spare the largest sector opens on its largest names", [rows[lead] && rows[lead].name, kids.map((r) => [r.name, r.cells.pr])]);
 }
 
 async function opened(page, t) {
@@ -150,10 +153,43 @@ async function flow(page, t) {
   t(await page.locator("#mkNet .nb-tag").count() >= 8 && (await page.locator("#mkNet canvas").count()) > 0, "the network names its nodes");
 }
 
+async function based(page, t) {
+  const seen = await page.evaluate(() => [...document.querySelectorAll("#mkFloorS .ui-seg button")].map((n) => { const b = n.getBoundingClientRect(); return [n.textContent, Math.round(b.width), Math.round(b.height), b.left >= 0 && b.right <= innerWidth]; })), was = await titleOf(page, "Floor");
+  t(seen.map((x) => x[0]).join() === "Flagged,Session,Premium,Volume,Net lean" && seen.every((x) => x[1] >= 44 && x[2] >= 43 && x[3]), "on a phone both of the Floor's switches stand in sight, a thumb wide", seen);
+  await page.locator("#mkFloorS .ui-seg button", { hasText: /^Flagged$/ }).tap();
+  await page.waitForTimeout(400);
+  const now = await titleOf(page, "Floor");
+  t(/flagged/.test(now) && now !== was, "one tap turns the Floor to the flagged windows", now);
+}
+
+async function backed(page, t) {
+  await page.locator("#mkBooksB .lx-tb .lx-tr").filter({ has: page.locator(".lx-tk", { hasText: /^0DTE$/ }) }).locator(".lx-go").click();
+  await page.evaluate(() => { document.querySelector("#mkTide .ui-mod-h").style.maxWidth = "250px"; dispatchEvent(new Event("resize")); });
+  await page.waitForTimeout(500);
+  const g = await page.evaluate(() => { const n = document.querySelector("#mkTide .lx-meta"), way = n.querySelector(".mk-back"); return [n.scrollWidth > n.clientWidth, getComputedStyle(way).visibility]; });
+  t(g[0] && g[1] === "visible", "a note that holds the way back stays in sight however narrow its pane", g);
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+async function shares(page, t) {
+  const rows = await tableOf(page, "mkFundsB"), by = W.body.regime.fundFlows.byEtf, day = (d) => MONTHS[Number(d.slice(5, 7)) - 1] + " " + Number(d.slice(8));
+  t(rows.map((r) => r.name).join() === "SPY,QQQ,IWM" && rows.every((r) => close(r.cells.u, by[r.name].changeUsd) && (!r.cells.c || close(r.cells.c, by[r.name].cum20Usd)) && close(r.cells.net, T.live.get(r.name).net)), "what was created in each fund stands beside its own options' premium", rows.map((r) => r.cells));
+  t(rows.every((r) => r.cells.t.endsWith(day(by[r.name].date))), "each fund carries the day its shares were counted", rows.map((r) => r.cells.t));
+  t(rows.every((r) => !r.tones.u && !r.tones.c) && await titleOf(page, "Funds") === "$6.02B of SPY was redeemed, $3.43B of IWM created.", "created is not a direction, so it takes no colour, and the title says the largest two", await titleOf(page, "Funds"));
+}
+
+async function scale(page, t) {
+  const g = await page.evaluate(() => { const n = document.getElementById("mkCorr"), svg = n.querySelector(".mk-corr svg"), ends = [...svg.querySelectorAll("text")].map((x) => x.getBBox()); return { seen: n.getClientRects().length > 0, v: [...svg.querySelectorAll(".lx-tx-1")].map((x) => x.textContent), say: svg.getAttribute("aria-label"), l: Math.min(...ends.map((b) => b.x)), r: Math.max(...ends.map((b) => b.x + b.width)), w: svg.viewBox.baseVal.width, tags: [...svg.querySelectorAll("text")].filter((x) => x.childElementCount).map((x) => x.getBBox()).sort((a, b) => a.x - b.x).map((b) => [b.x, b.x + b.width]) }; }), title = await titleOf(page, "Corr");
+  t(g.seen && g.v.join() === "0.25,0.39,0.51" && /Nasdaq-100/.test(title), "correlation is one scale at every size, implied against realised, and names its index", [g.v, title]);
+  t(g.l >= -0.5 && g.r <= g.w + 0.5 && g.tags.every((b, i) => !i || b[0] >= g.tags[i - 1][1] - 0.5), "its labels stand inside the pane and clear of each other", [g.l, g.r, g.w, g.tags]);
+}
+
 const laws = async (page, t) => {
   await settled(page, { tries: 8, gap: 250 });
   const seen = await page.evaluate(luxRead, readWith()), base = await page.evaluate(audit), focus = await page.evaluate(focusAudit, 14), bad = luxFaults(seen, base).concat(focus.bad.map((x) => "NO FOCUS RING: " + x));
   t(bad.length === 0, "the design's rules hold", bad.slice(0, 4));
+  const cut = await cutRings(page, "#mk");
+  t(cut.length === 0, "a focus ring is drawn whole inside its pane", cut.slice(0, 4));
 };
 
 async function moved(page, t) {
@@ -217,12 +253,13 @@ const STEPS = [
   { id: "tablet", o: { size: "tablet" }, steps: [each("tablet")] },
   { id: "phone", o: { size: "phone" }, steps: [each("phone")] },
   { id: "floor", o: {}, steps: [read, floor, measured, async (page) => { await page.locator("#mkFloorS .ui-seg button", { hasText: /^Premium$/ }).click(); }, flagged, opened] },
-  { id: "tide", hash: "#view=tide", view: "tide", o: {}, steps: [tide, books] },
+  { id: "tide", hash: "#view=tide", view: "tide", o: {}, steps: [tide, books, shares, backed] },
   { id: "sectors", hash: "#view=sectors", view: "sectors", o: {}, steps: [sectors] },
-  { id: "volatility", hash: "#view=volatility", view: "volatility", o: {}, steps: [volatility] },
+  { id: "volatility", hash: "#view=volatility", view: "volatility", o: {}, steps: [volatility, scale] },
+  ...["wide", "phone"].map((size) => ({ id: "scale-" + size, hash: "#view=volatility", view: "volatility", o: { size }, steps: [scale] })),
   { id: "flow", hash: "#view=flow", view: "flow", o: {}, steps: [flow] },
-  { id: "phone-floor", o: { size: "phone" }, steps: [read, floor] },
-  { id: "phone-tide", hash: "#view=tide", view: "tide", o: { size: "phone" }, steps: [tide] },
+  { id: "phone-floor", o: { size: "phone" }, steps: [read, floor, based] },
+  { id: "phone-tide", hash: "#view=tide", view: "tide", o: { size: "phone" }, steps: [tide, shares] },
   { id: "addresses", o: {}, steps: [sparing, moved, walked] },
   { id: "arrival", o: () => ({ hold: gate(/./), wait: false }), steps: [arrived] },
   { id: "arrival-phone", o: () => ({ size: "phone", hold: gate(/./), wait: false }), steps: [arrived] },
@@ -246,13 +283,20 @@ async function run(job, patch) {
 const A = "/assets/js/flows-market", PLANTED = [
   ["a floor that is never attached", A + "-floor.js", "    body.append(plot, side);\n", "", "", "floor", [floor], /the floor is drawn/],
   ["flagged and session premium the same", A + "-floor.js", "model3 = make(S.basis);", 'model3 = make("session");', "", "floor", [flagged], /how much was flagged/],
-  ["a class that keeps its names to itself", A + "-floor.js", "S.sel = S.sel === r.id ? null : r.id; refresh(); return true; },\n      peek", "return true; },\n      peek", "", "floor", [flagged, opened], /shows its names/],
+  ["a class that keeps its names to itself", A + "-floor.js", "S.sel = S.sel === r.id ? null : r.id; S.chose = true; refresh(); return true; },\n      peek", "S.chose = true; refresh(); return true; },\n      peek", "", "floor", [flagged, opened], /shows its names/],
+  ["a flagged floor that leaves its room empty", A + "-floor.js", "(seats = seatsOf()) - list.length", "0", "", "floor", [flagged], /opens on its largest names/],
   ["IWM's cell read from QQQ", A + "-model.js", "const f = fund(D, T);", 'const f = fund(D, T === "IWM" ? "QQQ" : T);', "", "floor", [read], /its own options/],
   ["calls and puts under each other's name", A + "-tide.js", '[{ y: e.c, k: "Calls", v: end.c }, { y: e.p, k: "Puts", v: end.p }', '[{ y: e.p, k: "Calls", v: end.c }, { y: e.c, k: "Puts", v: end.p }', "#view=tide", "tide", [tide], /larger leg stands higher/],
   ["a crosshair three readings late", A + "-tide.js", "const q = pts[i], w = P[i]", "const q = pts[Math.max(0, i - 3)], w = P[i]", "#view=tide", "tide", [tide], /arrow keys read/],
   ["a figure against the pane's edge", A + "-tide.js", "const wide = W >= 560, gut = wide ? 117 : 92, x1 = W - gut, foot = 22", "const wide = W >= 560, gut = wide ? 74 : 60, x1 = W - gut, foot = 22", "#view=tide", "tide", [tide], /clear of the pane's edge/],
   ["the dearest list upside down", A + "-vol.js", "(side ? a.ratio - b.ratio : b.ratio - a.ratio)", "(side ? b.ratio - a.ratio : a.ratio - b.ratio)", "#view=volatility", "volatility", [volatility], /dearest name leads/],
   ["windows without their minute", A + "-flow.js", "(r.at ? F.time(r.at, false) : null)", "(r.at ? F.time(Date.parse(r.at) + 36e5, false) : null)", "#view=flow", "flow", [flow], /premium and their minute/],
+  ["a report counted without the live session", A + "-vol.js", "if (night || day !== aged) {", "if (night) {", "#view=volatility", "volatility", [either("volatility", true)], /whichever read lands last/, () => ({ size: "wide", hold: turns(true), wait: false })],
+  ["a focus ring cut at the foot of a list", "/assets/css/flows-lux-market.css", ".mk-more:focus-visible { outline-offset: -2px; }", ".mk-more:focus-visible { outline-offset: 2px; }", "#view=flow", "flow", [laws], /ring is drawn whole/],
+  ["a note hidden with the way back it holds", A + ".js", "cut && !(way && way.offsetWidth)", "cut", "#view=tide", "tide", [backed], /holds the way back/],
+  ["a switch the phone cannot see", "/assets/css/flows-lux-market.css", "  #mkFloorS > .ui-seg { flex: 2 1 0; }", "  #mkFloorS > .ui-seg:first-child { display: none; }", "", "floor", [based], /both of the Floor's switches/, { size: "phone" }],
+  ["a month's shares under the day's heading", A + "-tide.js", "F.money(r.usd, true), { k: \"u\"", "F.money(r.sum, true), { k: \"u\"", "#view=tide", "tide", [shares], /beside its own options/],
+  ["correlation labels over each other", A + "-vol.js", "      tags.forEach((t, i) => { t.at = Math.max(t.at, i ? tags[i - 1].at + tags[i - 1].w + gap : x0); });\n      for (let i = tags.length - 1, lim = x1; i >= 0; i--) { tags[i].at = Math.max(x0, Math.min(tags[i].at, lim - tags[i].w)); lim = tags[i].at - gap; }", "", "#view=volatility", "volatility", [scale], /inside the pane/, { size: "wide" }],
   ["old addresses forgotten", A + ".js", "return MOVED.get(word) || word;", "return word;", "", "floor", [moved], /old address/],
   ["a failure with no way back", A + ".js", "      head.append(again);\n", "", "", "floor", [quiet("quiet", "The flagged windows could not be read.", true)], /one way to ask again/, { fail: /./, wait: false }],
   ["a pane that never leaves its rest", A + "-floor.js", "      kit.back(body);\n", "", "", "floor", [floor], /the floor is drawn/, { wait: false, settle: 6000 }],
@@ -269,7 +313,7 @@ try {
   let caught = 0;
   for (const [name, file, from, to, hash, view, steps, want, o] of PLANTED) {
     if (ONLY && !ONLY.test("planted " + name)) continue;
-    const { settle, ...rest } = o || {}, own = settle ? [async (page) => page.waitForTimeout(settle), ...steps] : steps, bad = await run({ hash, view, steps: own, o: rest }, { [file]: [[from, to]] });
+    const { settle, ...rest } = (typeof o === "function" ? o() : o) || {}, own = settle ? [async (page) => page.waitForTimeout(settle), ...steps] : steps, bad = await run({ hash, view, steps: own, o: rest }, { [file]: [[from, to]] });
     if (ONLY) console.log((bad.some((x) => want.test(x)) ? "caught " : "MISSED ") + name + "\n  " + bad.join("\n  "));
     else assert.ok(bad.some((x) => want.test(x)), "PLANTED WRONG BUILD NOT CAUGHT: " + name + " \u2014 " + JSON.stringify(bad));
     caught++;

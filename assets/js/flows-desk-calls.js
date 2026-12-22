@@ -202,6 +202,11 @@
     return r.__nk;
   }
 
+  function upside(r, leg, T) {
+    const iv = isNum(r.ivMid) === null ? (leg ? isNum(leg.iv) : null) : r.ivMid, to = r.strike + r.bid;
+    return r.__spot > 0 && to > 0 && iv > 0 && T > 0 ? Math.log(to / r.__spot) / (iv * Math.sqrt(T)) : null;
+  }
+
   function annotate(rows, buyingPower) {
     for (const r of rows) {
       const eng = engFor(r);
@@ -223,7 +228,7 @@
       const range = r.br && fit && terms.cv !== "shares" && !eeCall ? Q.winRange(r.br, { profit: "below", D: fit.forward.D }) : null;
       const outside = range && popQ !== null ? Q.outsideRange(popQ, range, { side: r.br.s, D: fit.forward.D }) : false;
       r.__sc = Object.assign(line, {
-        delta, eng, spot: r.__spot, netDelta: nd, popQ, popP: eng && !dash ? eng.prob.popP : null, range, outside, eeCall,
+        delta, eng, spot: r.__spot, netDelta: nd, cushion: terms.cv === "shares" ? isNum(r.cushionSigmas) : upside(r, leg, eng ? eng.T : null), popQ, popP: eng && !dash ? eng.prob.popP : null, range, outside, eeCall,
         evN: eng && isNum(eng.ev.p) !== null && line.n !== null ? eng.ev.p * line.n : null,
         early: { div, tv: tvShare, watch: div > 0 && tvShare !== null && tvShare < div, deep: delta !== null && delta >= 0.9 },
       });
@@ -238,7 +243,7 @@
     ratio: (r) => (r.__sc ? r.__sc.ratio : null),
     premiumRatio: (r) => (r.__sc && r.__sc.ok && r.__sc.m1C > 0 ? r.__sc.bidC / r.__sc.m1C : null),
     premium: (r) => r.premium,
-    cushionSigmas: (r) => r.cushionSigmas,
+    cushionSigmas: (r) => (r.__sc ? r.__sc.cushion : null),
     collectible: (r) => (r.__sc && r.__sc.ok && r.__sc.timeValueC !== null ? r.__sc.timeValueC : null),
     edge: (r) => (r.__sc ? r.__sc.evN : null),
   };
@@ -260,7 +265,7 @@
   };
 
   function head() {
-    return h("div", { class: "dk-head", "aria-hidden": "true" }, ["", "Line", "Expires", "Prem. ÷ coll.", "Ann.", "Premium", "Collateral", "Net delta", "Win, options", "Average", "Report", ""].map((x) => h("span", { "data-c": x }, x)));
+    return h("div", { class: "dk-head", "aria-hidden": "true" }, ["", "Line", "Expires", "Prem. ÷ coll.", "Ann.", "Premium", "Collateral", "Net delta", "Win, options", "Average", "Report", ""].map((x) => h("span", { "data-c": x }, x === "Report" ? null : x)));
   }
 
   function cellOf(cls, label, text, tone, title, sub) {
@@ -280,8 +285,8 @@
     const evOn = ev !== null && sc.n > 0;
     const premium = sc.premiumC === null ? cellOf("dk-prem", "Premium", DASH, "silent", bad || T("sc-premium"))
       : sc.n === 0 ? cellOf("dk-prem is-unaffordable", "Premium", "$0", "silent", T("col-no", { c: usdC(sc.m1C), b: K.fmtMoney(st.buyingPower) }), sc.limited ? groupN(sc.n) + " of " + groupN(sc.asked) + " · cash" : null)
-        : cellOf("dk-prem", "Premium", usdC(sc.premiumC), "up", (sc.limited ? "Buying power limits this line to " + groupN(sc.n) + " of " + groupN(sc.asked) + " contracts. " : "") + T("sc-premium"), sc.limited ? groupN(sc.n) + " of " + groupN(sc.asked) + " · cash" : "bid " + fmt2(r.bid));
-    const collat = sc.ok ? cellOf("dk-collat", "Collateral", usdC(sc.collateralC), null, T("t-collat"), collateralSub(sc)) : cellOf("dk-collat", "Collateral", DASH, "silent", bad);
+        : cellOf("dk-prem", "Premium", usdC(sc.premiumC), "up", (sc.limited ? "Buying power limits this line to " + groupN(sc.n) + " of " + groupN(sc.asked) + " contracts. " : "") + T("sc-premium"), sc.limited ? [groupN(sc.n) + " of " + groupN(sc.asked), h("span", { class: "dk-less" }, " · cash")] : "bid " + fmt2(r.bid));
+    const collat = sc.ok ? cellOf("dk-collat", "Collateral", usdC(sc.collateralC), null, T("t-collat"), sc.binding === "delta" && terms.cv === "delta" ? [h("span", { class: "dk-more" }, "delta "), collateralSub(sc).slice(6)] : collateralSub(sc)) : cellOf("dk-collat", "Collateral", DASH, "silent", bad);
     const nd = sc.netDelta;
     const band = r.__band && r.__band.band === "pm" ? " ± " + fmt2(r.__band.half) : "";
     const ndTitle = K.dashed(r) ? K.bandNote(r) : nd === null ? noEng : [T("sc-frontier-x"), band ? K.bandNote(r) : null].filter(Boolean).join(" ");
@@ -355,7 +360,7 @@
         ["Forward", K.forwardText(r)],
         ["Delta-equivalent exposure", sc.deltaDollarsC === null || sc.deltaDollarsC === undefined ? DASH : money(sc.deltaDollarsC)],
         ["Distance", m === null ? DASH : Math.abs(m) < 5e-5 ? "at the money" : fmtPct(Math.abs(m), 1) + " " + (m < 0 ? "below" : "above") + " spot" + (S === null ? "" : " of " + fmt2(S))],
-        ["Cushion", fmtSd(r.cushionSigmas)],
+        ["Cushion", fmtSd(sc.cushion)],
         ["Earnings", K.reportLong(K.reportOf(r), r)],
         ["Chance of profit", e ? (K.dashed(r) ? DASH + " " + K.bandNote(r) : fmtPct(e.prob.popQ, 1) + " implied · " + (e.prob.popP === null ? DASH : fmtPct(e.prob.popP, 1)) + " real world" + (K.bandNote(r) ? " · " + K.bandNote(r) : "")) : DASH],
         ["Neighbouring quotes", rangeLine(r, sc)],
@@ -436,7 +441,7 @@
   const word = () => (terms.cv === "shares" ? "covered call" : "short call");
   const reading = (r) => {
     const sc = r.__sc || {}, some = (v) => (v === undefined ? null : v);
-    return { y: sc.ok ? sc.ratio : null, win: some(sc.popQ), winP: some(sc.popP), nd: some(sc.netDelta), eng: sc.eng || null, struct: structFor(r), premiumC: some(sc.bidC), collateralC: sc.ok ? sc.m1C : null, ann: sc.ok ? sc.annRatio : null, on: "its collateral" };
+    return { y: sc.ok ? sc.ratio : null, win: some(sc.popQ), winP: some(sc.popP), nd: some(sc.netDelta), eng: sc.eng || null, struct: structFor(r), premiumC: some(sc.bidC), collateralC: sc.ok ? sc.m1C : null, ann: sc.ok ? sc.annRatio : null, cushion: some(sc.cushion), on: "its collateral" };
   };
 
   function drawScatter(host, w) {
@@ -459,11 +464,11 @@
       keys: terms.cv === "regt" ? [["--label-2", "dot", "20% rule sets collateral"], ["--label-2", "dia", "10% floor sets collateral"]] : terms.cv === "shares" ? [] : [["--label-2", "dot", "Delta sets collateral"], ["--label-2", "dia", "Floor sets collateral"]],
       notes: [groupN(terms.n) + " contracts · collateral: " + convText() + " · premium = the bid", ...(noDelta ? [T("sc-no-delta-all")] : [])],
       read: (p) => {
-        const r = p.r, sc = r.__sc;
+        const r = p.r, sc = r.__sc, one = pcOf(sc) === fmtRatio(sc.ratio);
         return {
           say: r.ticker + " " + kf(r.strike) + ", " + fmtRatio(sc.ratio) + " return on cash over " + r.days + " days, time value over collateral, not annualised, premium over collateral " + pcOf(sc),
-          parts: [C.part(r.ticker + " " + kf(r.strike) + " call", null), C.part(F.day(r.expiry), "k"), C.part(pcOf(sc) + " of collateral", "k"),
-            h("b", null, fmtRatio(sc.ratio)), C.part("over " + r.days + "d", "k"), C.part(axis === 0 ? "Net Δ " + signedD(sc.netDelta) : "Win " + fmtPct(p.x, 0), "k")],
+          parts: [C.part(r.ticker + " " + kf(r.strike) + " call", null), C.part(F.day(r.expiry), "k"),
+            ...(one ? [] : [h("b", null, fmtRatio(sc.ratio)), C.part("time value,", "k")]), C.part(pcOf(sc) + " of collateral", one ? null : "k"), C.part("over " + r.days + "d", "k"), C.part(axis === 0 ? "net delta " + signedD(sc.netDelta).replace("0.", ".") : fmtPct(p.x, 0) + " win", "k")],
         };
       },
     });
@@ -567,7 +572,7 @@
       for (const i of [n.input, hh.input, ff.input]) { i.dataset.dirty = "0"; setError(i, "", false); }
       commit();
     });
-    const dlg = h("dialog", { class: "ui-card tl-dlg dk-sc-dialog", id: "dkScDialog", "aria-labelledby": "dkScTitle" },
+    const dlg = h("dialog", { class: "tl-dlg dk-sc-dialog", id: "dkScDialog", "aria-labelledby": "dkScTitle" },
       h("div", { class: "dk-sc-body" },
         h("h2", { id: "dkScTitle" }, "Short-call terms"),
         n.node, hint,

@@ -25,7 +25,7 @@ The rules every page follows:
 
 Kept from the owner's earlier directions: Home's bento to within one per cent, physically based glass and curvature-continuous corners, falling snow in Flows only, no rail at rest, the name page's candles, strike rail, surface, reading and cards, and a Neuron of clear glass. Removed as additions nobody asked for: the garland, the firs, the snow caps and the sill.
 
-The parts are in `assets/js/flows-lux.js` and `assets/css/flows-lux.css`; `node scripts/build-flows-lux.mjs` writes the glass rims.
+The guide is `docs/flows-light.md`; the parts are in `assets/js/flows-lux.js` and `assets/css/flows-lux.css`, and `node scripts/build-flows-lux.mjs` writes the glass rims.
 
 ## The instruments
 
@@ -71,15 +71,15 @@ The daily ceiling of 30,000 neurons stands. No reader's list, question or positi
 | Part | Branch | State |
 |---|---|---|
 | Reading, live note, plain names | `claude/flows-plain-neuron` | Release 2.75.0. |
-| Market brief | `claude/flows-day-brief` | Release 2.76.0. The argued market reading that goes behind it is specified, not begun. |
-| Design | `claude/ov-lux` | Joined with the above, on release 2.74.2. |
-| Every page in the new design | `claude/ov-p-home`, `-name`, `-market`, `-macro`, `-tools`, `-shell` | Being built, each then reviewed. |
-| Pressure field | `claude/ov-press` | Built, under review. |
-| Why it moved, days like this one | `claude/ov-days` | Being built. |
-| Probability field, Screener, Field | `claude/ov-odds`, `claude/ov-screen`, `claude/ov-field` | Being built. |
-| Draw your view, one bar | `claude/ov-view`, `claude/ov-neuron` | Being built. |
-| Book, judge | `claude/ov-book`, `claude/ov-judge` | Being built. |
-| Day in a minute, standing questions | `claude/ov-min`, `claude/ov-stand` | Built. They join once Home and the Screener are final. |
+| Market brief | `claude/flows-day-brief` | Release 2.76.0. The argued market reading goes behind it. |
+| Design, every page, the day in a minute, instant page changes | `claude/ov-lux`, joined from `claude/ov-p-home`, `-name`, `-market`, `-macro`, `-tools`, `-tools2`, `-shell` and `claude/ov-min` | Release 2.77.0. |
+| One compiled sheet a page | `claude/ov-sheets` | Built and proved equal on every page; it follows as a performance release if its measure says it is worth its bytes. |
+| Volatility curves inside their quotes | `claude/ov-curve` | Being built, chosen by held-out quotes against the present fit. |
+| Probability field, Screener, Field | `claude/ov-odds`, `claude/ov-screen`, `claude/ov-field` | Built and reviewed; being repaired and joined to the design. |
+| Pressure field, why it moved, days like this one | `claude/ov-press2`, `claude/ov-days` | Built. The first is being finished, the second reviewed. |
+| Draw your view, one bar, Book, judge of headlines | `claude/ov-view`, `claude/ov-neuron`, `claude/ov-book`, `claude/ov-judge` | Built, under review. |
+| Standing questions | `claude/ov-stand` | Built. They join once the Screener and the bar are final. |
+| The argued market reading behind the brief | `claude/ov-market-read` | Being built. |
 | Workspace: panes a reader arranges | none yet | Specified. |
 
-Order of release: 2.75.0 is the reading, the live note and plain names, and 2.76.0 the market brief, none of which depends on the design. The design for every member is next. The instruments follow in groups: the name page, finding, the bar, the reader's own view and Book, then the workspace. A performance release then gives each page only the styles it uses.
+Order of release: 2.75.0 was the reading, the live note and plain names, 2.76.0 the market brief, 2.77.0 the design for every member. The instruments follow in groups: the name page, finding, the bar, the reader's own view and Book, then the workspace.

@@ -3,7 +3,7 @@ import fs from "node:fs";
 import { chromium } from "playwright";
 import * as P from "../shared/flows-premium.js";
 import { carryOf, deltaBand } from "../shared/flows-quant-forward.js";
-import { syxChain, NODE_Q, REPO, openDesk, showView } from "./desk-fixtures.mjs";
+import { syxChain, NODE_Q, REPO, openDesk, showView, landed } from "./desk-fixtures.mjs";
 import { ratioTextExact, dollarsTextExact, ratioMicroExact } from "./lib/pc-oracle.mjs";
 
 let checks = 0;
@@ -225,7 +225,7 @@ try {
       if (pm ? !(r.cells.pq.startsWith(pq + " ± ") && /^\d+%$/.test(r.cells.pq.slice(pq.length + 3))) : r.cells.pq !== pq) bad++;
       if (w.e && w.e.ev.p !== null && l.n > 0) {
         const ev = w.e.ev.p * l.n;
-        const txt = (ev < 0 ? "−" : ev > 0 ? "+" : "") + "$" + Math.abs(Math.round(ev)).toLocaleString("en-US");
+        const txt = (ev < 0 ? "−" : ev > 0 ? "+" : "") + "$" + Math.round(Math.abs(ev)).toLocaleString("en-US");
         if (r.cells.ev !== txt) bad++;
       }
       if (Math.abs(Number(r.ratio) - l.ratio) > 1e-6) bad++;
@@ -442,7 +442,7 @@ try {
     await ready(page, 48);
     eq(await page.$eval("#dkTerms", (n) => n.textContent.trim()), "250 × · Reg-T style", "the URL carries the terms and the pill reads them");
     await page.locator("#dkTerms").click();
-    await page.waitForSelector("#dkScDialog[open]");
+    await landed(page, "#dkScDialog[open]");
     eq(await page.$eval("#dkScN", (n) => n.value), "250", "the dialog shows contracts");
     eq(await page.$eval("#dkScCv-regt", (n) => n.checked), true, "and the convention");
     eq(await page.$eval("#dkTerms", (n) => getComputedStyle(n, "::before").content), '"Terms: "', "the pill is labelled Terms by generated content");
@@ -579,10 +579,12 @@ try {
       SYX101: { ...payloads.SYX101, cut: cutOf({}) },
       SYX102: { ...payloads.SYX102, cut: cutOf({ nRaw: 960, nIn: 700, truncated: true }) },
     };
+    const priced = (page) => page.waitForFunction(() => !/^Pricing/.test(document.getElementById("deskStatus").textContent), null, { timeout: 15000 });
     const statusOf = (page) => page.$eval("#deskStatus", (n) => ({ hidden: n.classList.contains("visually-hidden"), text: n.textContent.replace(/\s+/g, " ").trim(), height: n.getBoundingClientRect().height }));
     {
       const page = await openDesk(browser, { payloads: served, query: "?t=SYX101,SYX102&strategy=sc", errors });
       await ready(page, 48);
+      await priced(page);
       const st = await statusOf(page);
       ok(!st.hidden && st.height > 0, "the note on how the list was cut is on the page, not only in the screen-reader footnote");
       ok(st.text.includes("Ranked from 4,210 eligible calls; 48 sent.") && !st.text.includes("Top 25 exact"), `a ranked chain says how many eligible calls were read and how many were sent, in one short line (${st.text.slice(0, 160)})`);
@@ -605,6 +607,7 @@ try {
       const one = { ...payloads, SYX101: { ...payloads.SYX101, cut: cutOf({ nRaw: 7, truncated: true, shed: [{ why: "budget" }] }) } };
       const page = await openDesk(browser, { payloads: one, query: "?t=SYX101&strategy=sc", errors });
       await ready(page, 24);
+      await priced(page);
       const st = await statusOf(page);
       ok(st.text.includes("Partial chain: the site's market-data budget ran out after 7 contracts; ranking covers these only and is not exact."), `a chain the feed budget cut short says so and names the contracts read (${st.text.slice(0, 160)})`);
       ok(!/SYX101: Partial/.test(st.text), "one name carries no symbol prefix");
@@ -633,7 +636,7 @@ try {
       ["Ann. hover keeps the yield wording", CALLS, [["T(\"t-ann-sc\")", "T(\"t-ann\")"]], "rows"],
       ["delta shown to two places", CALLS, [["Math.max(sc.delta, SC_DELTA_FLOOR).toFixed(3)", "sc.delta.toFixed(2)"]], "rows"],
       ["EV cell has no contracts sub-line", CALLS, [[", evOn ? \"on \" + groupN(sc.n) : null)),", ")),"]], "rows"],
-      ["limited line keeps the cut sub-line", CALLS, [[" · cash\" : \"bid \" + fmt2(r.bid)", " · limited by buying power\" : \"bid \" + fmt2(r.bid)"]], "bp"],
+      ["limited line keeps the cut sub-line", CALLS, [[" · cash\")] : \"bid \" + fmt2(r.bid)", " · limited by buying power\")] : \"bid \" + fmt2(r.bid)"]], "bp"],
       ["Next best Earns unlabelled", CALLS, [["h(\"b\", { title: \"Earns: time value\" }, h(\"span\", { class: \"visually-hidden\" }, \"Earns \"), usdC(r.__sc.timeValueC))", "h(\"b\", null, usdC(r.__sc.timeValueC))"]], "alts"],
       ["Next best ratio without the in-the-money clause", CALLS, [[" + (r.__sc.premiumC > r.__sc.timeValueC ? \", incl. \" + usdC(r.__sc.premiumC - r.__sc.timeValueC) + \" in the money\" : \"\")", ""]], "alts"],
       ["Next best heading unchanged", CALLS, [["\"Next best, by Earns\"", "\"Next best\""]], "alts"],
@@ -670,7 +673,7 @@ try {
           if (!text.includes("Expected profit per contract sold into the bid, per share times 100")) bad.push("no ev definition");
         } else {
           await page.locator("#dkTerms").click();
-          await page.waitForSelector("#dkScDialog[open]");
+          await landed(page, "#dkScDialog[open]");
           if (!flat(await page.locator("#dkScFormula").textContent()).endsWith("The floor is a share of 100 × spot.")) bad.push("no floor sentence");
         }
         await page.close();

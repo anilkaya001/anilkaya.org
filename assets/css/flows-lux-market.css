@@ -34,6 +34,8 @@
 .mk-rd i { margin-right: 5px; font-style: normal; }
 .mk-rd b { color: var(--tone, var(--label-1)); font-weight: 500; }
 .ui-mod-h[data-read] > .ui-mod-t, .ui-mod-h[data-read] > .lx-meta { visibility: hidden; }
+.mk-lead { stroke: var(--label-3); stroke-width: 1; fill: none; }
+.mk-over { paint-order: stroke; stroke: var(--lx-void); stroke-width: 3px; stroke-linejoin: round; }
 .mk-xl { stroke: var(--label-3); stroke-width: 1; fill: none; }
 .mk-xd { stroke: var(--lx-void); stroke-width: 1.5; }
 .mk [role="group"]:focus-visible { outline: var(--focus-ring); outline-offset: -2px; border-radius: var(--lx-r-cell); }
@@ -48,6 +50,7 @@
 .lx-st-n > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .lx-st-n i { flex: none; margin-left: 5px; font: var(--lx-f-micro); }
 .lx-st-v { flex: none; color: var(--tone, var(--label-1)); font: var(--lx-f-m); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lx-st-v:empty::before { content: "\2060"; }
 .lx-st-i { display: block; }
 .lx-st-f { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; height: 13px; min-width: 0; overflow: hidden; font: var(--lx-f-micro); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .lx-st-l { flex: 0 0 auto; }
@@ -56,16 +59,18 @@
 .lx-st-v[data-chg="b"] { animation-name: lx-tock; }
 
 @media (min-width: 900px) {
+  .flows-body[data-lux="1"] .mk-meta, .flows-body[data-lux="1"] .mk-meta:empty { display: block; min-width: 200px; }
   .flows-body[data-flows-page="market"] .flows-main { height: 100dvh; padding-bottom: 12px; overflow: hidden; }
   .mk-stage { position: relative; }
   .mk-panel { position: absolute; inset: 0; }
-  #mkP-tide { grid-template: minmax(0, 1.42fr) minmax(0, 1fr) / minmax(0, 1.7fr) minmax(0, 1fr); grid-template-areas: "tide breadth" "tide books"; }
-  #mkP-volatility { grid-template: minmax(0, 0.84fr) minmax(0, 1fr) / minmax(0, 1.36fr) minmax(0, 1fr); grid-template-areas: "vol term" "vol dear"; }
+  #mkP-tide { grid-template: minmax(0, 1.7fr) minmax(0, 1fr) 146px / minmax(0, 1.7fr) minmax(0, 1fr); grid-template-areas: "tide breadth" "tide books" "tide funds"; }
+  #mkP-volatility { grid-template: minmax(0, 1.2fr) minmax(0, 1fr) 108px / minmax(0, 1.36fr) minmax(0, 1fr); grid-template-areas: "vol term" "vol dear" "corr dear"; }
   #mkP-flow { grid-template: minmax(0, 1.3fr) minmax(0, 1fr) / repeat(4, minmax(0, 1fr)); grid-template-areas: "net net net net" "big win days oi"; }
 }
 #mkTide { grid-area: tide; }
 #mkBreadth { grid-area: breadth; }
 #mkBooks { grid-area: books; }
+#mkFunds { grid-area: funds; }
 #mkNames { grid-area: names; }
 #mkVol { grid-area: vol; }
 #mkTerm { grid-area: term; }
@@ -77,9 +82,14 @@
 #mkDays { grid-area: days; }
 #mkOi { grid-area: oi; }
 .mk-pane.is-wide { display: none; }
+.mk-corr { position: relative; flex: none; height: 58px; }
+.mk-corr[hidden] { display: none; }
+@media (min-width: 900px) and (max-width: 1999.98px) {
+  #mkCorrS, #mkCorrB > .mk-plot, #mkCorrB > .mk-list, #mkCorrB > .mk-more { display: none; }
+}
 @media (min-width: 2000px) {
   .mk-pane.is-wide { display: flex; }
-  #mkP-tide { grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr) minmax(0, 0.86fr); grid-template-areas: "tide breadth names" "tide books names"; }
+  #mkP-tide { grid-template-rows: minmax(0, 1.4fr) minmax(0, 1fr) 176px; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr) minmax(0, 0.86fr); grid-template-areas: "tide breadth names" "tide books names" "tide funds names"; }
   #mkP-volatility { grid-template: minmax(0, 0.72fr) minmax(0, 1fr) / minmax(0, 1.5fr) minmax(0, 0.8fr) minmax(0, 0.54fr); grid-template-areas: "vol term term" "vol dear corr"; }
 }
 
@@ -92,9 +102,10 @@
 .mk-list { flex: 1; min-width: 0; min-height: 0; }
 .mk-more { flex: none; align-self: flex-end; min-height: 18px; margin-bottom: -8px; }
 .mk-more[hidden] { display: none; }
+.flows-body[data-lux="1"] .mk-more { padding: 0 6px; margin-right: -4px; }
+.flows-body[data-lux="1"] .mk-more:focus-visible { outline-offset: -2px; }
 .mk-ind { flex: none; width: 8px; }
 .lx-tk.is-kid { color: var(--label-2); font-weight: 400; }
-.mk-basis { display: none; margin-left: 6px; }
 .mk-rd-t { color: var(--label-1); font: var(--lx-f-s); }
 .lx-tb .lx-tc[data-k="wh"] { color: var(--label-3); word-spacing: 5px; }
 @media (min-width: 2000px) {
@@ -102,8 +113,8 @@
   .mk-plot.mk-bench { flex-grow: 1.12; }
 }
 @media (min-width: 900px) and (max-width: 1199.98px) {
-  #mkP-volatility { grid-template-rows: minmax(0, 1.12fr) minmax(0, 1fr); }
-  #mkP-tide { grid-template-rows: minmax(0, 1.76fr) minmax(0, 1fr); }
+  #mkP-volatility { grid-template-rows: minmax(0, 1.9fr) minmax(0, 1fr) 108px; }
+  #mkP-tide { grid-template-rows: minmax(0, 1fr) 54px 146px; grid-template-areas: "tide breadth" "tide books" "funds books"; }
   .lx-strip { height: 86px; }
   .lx-st { grid-template-rows: 40px minmax(0, 1fr); padding: 9px 11px 10px; }
   .lx-st-h { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 3px; }
@@ -150,7 +161,6 @@
 .mk-term-t { display: flex; flex: none; flex-direction: column; height: 118px; margin-top: 6px; }
 #mkCorrB > .mk-plot { flex: none; height: auto; aspect-ratio: 1.02; }
 .mk-cell-t { fill: var(--label-1); font: var(--lx-f-micro); font-variant-numeric: tabular-nums; }
-.lx-tx-0 { fill: var(--lx-void); font: var(--lx-f-micro); }
 
 .mk-net { position: relative; flex: 1; min-height: 0; margin: 0 -4px -6px; }
 .mk-ct { font-variant-numeric: tabular-nums; }
@@ -192,7 +202,7 @@
 .mk-crowd-l a:hover { color: var(--white-hot); }
 @media (min-width: 2000px) and (min-height: 1100px) {
   .mk-crowd { display: flex; flex: 1; flex-direction: column; gap: 8px; min-height: 0; margin-bottom: 12px; }
-  #mkBreadthB > .mk-list { flex: 0 0 416px; }
+  #mkBreadthB > .mk-list { flex: 0 0 calc(24px + 35.6px * var(--n, 11)); }
 }
 .mk-back { margin-left: 8px; color: var(--label-2); }
 .lx-rug[data-n="2"] { stroke-opacity: 0.4; }
@@ -202,9 +212,10 @@
 @media (max-width: 899px) {
   .flows-body[data-lux="1"] .mk-panel .lx-tag.is-net { font-size: 15px; }
   .flows-body[data-lux="1"] .mk-meta { display: none; }
-  .mk-basis { display: inline; min-height: 0; color: var(--label-2); }
   .flows-body[data-lux="1"] .mk-out { display: none; }
-  #mkFloorS > .ui-seg:first-child { display: none; }
+  #mkFloorS > .ui-seg { flex: 2 1 0; }
+  #mkFloorS > .ui-seg + .ui-seg { flex-grow: 3; }
+  .flows-body[data-lux="1"] #mkFloorS > .ui-seg button { padding-inline: 2px; }
   .mk-panel { display: flex; flex-direction: column; }
   .mk-body, .mk-list { flex: none; }
   .mk-pane[data-state="wait"] > .mk-body { min-height: 220px; overflow: hidden; }
@@ -221,7 +232,8 @@
   .mk-net { flex: none; height: 440px; margin: 0 -8px; }
   #mkCorr { display: flex; }
   .mk-more { min-height: 44px; margin: 0; }
-  .mk-facts { height: auto; }
+  .mk-facts { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 8px 14px; height: auto; }
+  .mk-facts b { display: block; }
   #mkFloorB { flex-direction: column; gap: 6px; }
   .mk-plot.mk-bench { flex: none; height: 150px; margin: 0 -12px; }
   .mk-fl-foot { display: none; }
@@ -234,8 +246,11 @@
   .mk-pane { padding: 12px; }
   .mk-pane > .ui-mod-h { flex-wrap: wrap; gap: 6px 8px; }
   .mk-pane > .ui-mod-h > .ui-mod-t { flex: 1 1 100%; overflow: visible; white-space: normal; }
+  .mk-pane[data-state="wait"]:first-child > .ui-mod-h > .ui-mod-t { min-height: 33px; }
+  .mk-pane[data-state="wait"]:first-child > .ui-mod-h > .lx-meta:empty { display: block; flex: 1 1 100%; min-height: 16px; }
   .mk-pane > .ui-mod-h > .ui-mod-sp { display: none; }
   .mk-seg { flex: 1 1 100%; }
+  .mk-pane[data-state="wait"]:first-child > .ui-mod-h > .mk-seg:empty { display: flex; min-height: 48px; }
   .mk-seg > .ui-seg { flex: 1; }
-  .mk-seg > .ui-seg button { min-height: 40px; }
+  .flows-body[data-lux="1"] .mk-seg > .ui-seg button, .flows-body[data-lux="1"] .nb-seg .ui-seg button { min-height: 44px; }
 }

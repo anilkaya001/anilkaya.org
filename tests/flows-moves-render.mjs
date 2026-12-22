@@ -522,7 +522,7 @@ async function pageBlock(browser, js, P, same) {
     await check("every name");
     await page.keyboard.press("Escape");
     if (phone) {
-      const small = await page.evaluate(() => Array.from(document.querySelectorAll("#mv .ui-seg-i, #mv .ui-more, #mv .mv-ibtn, #mv select, #mvNow .lx-tr"), (b) => { const r = b.getBoundingClientRect(); return r.width && Math.min(r.width, r.height) < 39.5 ? (b.id || b.className) + ":" + b.textContent.slice(0, 12) + ":" + Math.round(r.width) + "x" + Math.round(r.height) : null; }).filter(Boolean));
+      const small = await page.evaluate(() => Array.from(document.querySelectorAll("#mv .ui-seg-i, #mv .ui-more, #mv .mv-ibtn, #mv select, #mvNow .lx-tb .lx-tr"), (b) => { const r = b.getBoundingClientRect(), a = getComputedStyle(b, "::after"), grow = a.content !== "none" && a.position === "absolute" ? -parseFloat(a.top || 0) * 2 : 0; return r.width && Math.min(r.width + grow, r.height + grow) < 39.5 ? (b.id || b.className) + ":" + b.textContent.slice(0, 12) + ":" + Math.round(r.width) + "x" + Math.round(r.height) : null; }).filter(Boolean));
       P(small.length === 0, "a thumb's controls are 40 px and more: " + small.join(" | "));
       await pickRow(page, ranked[2].t);
       await page.waitForSelector("#mvCardDlg[open]", { timeout: 4000 }).catch(() => {});
@@ -544,7 +544,8 @@ async function pageBlock(browser, js, P, same) {
   P(!/UTC|GMT/.test(await page.locator("body").innerText()), "no other zone is named");
   P(!FORBID.test(text) && !NOT_BUILT.test(text), "no forbidden word in the rendered text");
   P(!/(^|[\s(])-\d/.test(text) && !/NaN|undefined|\bnull\b/.test(text), "no hyphen for a minus, no NaN, undefined or null");
-  P(await page.evaluate(() => document.getAnimations().length) === 0, "reduced motion: nothing animates");
+  const moving = await page.evaluate(() => document.getAnimations().map((a) => (a.animationName || a.transitionProperty || "?") + " on " + (a.effect && a.effect.target ? a.effect.target.id || a.effect.target.className.baseVal || a.effect.target.className || a.effect.target.tagName : "?") + (a.effect && a.effect.pseudoElement ? a.effect.pseudoElement : "")));
+  P(moving.length === 0, "reduced motion: nothing animates" + (moving.length ? ": " + moving.slice(0, 5).join(", ") : ""));
   await page.click("#mvInfoBtn");
   const info = await txt(page, "mvInfoB");
   P([M.X_LINE, M.Y_LINE, M.SIZE_LINE, M.REF_LINE, ...M.PARTS_SENTENCES, ...SIG.SIG_INFO_SENTENCES].every((l) => info.includes(l)), "the reading dialog holds the leaf's reading, parts and test sentences");
@@ -558,7 +559,7 @@ async function fieldBlock(browser, js, P, same) {
   for (const [w, h, extra] of [[1440, 820, {}], [2560, 1440, {}], [390, 844, PHONE]]) {
     const tag = w + " wide", { ctx, page, errors } = await mount(browser, w, h, { context: extra, js, now: NOW });
     P((await txt(page, "mvSay")) === (day.over + day.under) + " of " + day.n + " names moved past two implied days; options priced " + Math.round(day.n * TWO) + ".", tag + ": the first line counts the names past two implied days against the bell's own count: " + await txt(page, "mvSay"));
-    same(await facts(page), { "Against priced": day.rms.toFixed(2) + "\u00d7", "Beyond three": day.far + (day.n * THREE < 1 ? "" : " of " + Math.round(day.n * THREE)), Median: sgn1(day.median), Rose: String(day.up), Fell: String(day.down) }, tag + ": the five figures are the day's own");
+    same(await facts(page), { "Against priced": day.rms.toFixed(2) + "\u00d7", "Beyond three": day.far + (day.n * THREE < 1 ? "" : ", priced " + Math.round(day.n * THREE)), Median: sgn1(day.median), Rose: String(day.up), Fell: String(day.down) }, tag + ": the five figures are the day's own");
     const g = await page.evaluate(() => {
       const f = window.__field.geo, host = document.getElementById("mvField"), b = host.getBoundingClientRect(), svg = host.querySelectorAll("svg"), fill = svg[0].querySelector('path[fill^="url"]');
       return { ...{ lim: f.lim, U: f.U, cx: f.cx, p: f.p, step: f.step, base: f.base, head: f.head, W: f.W, H: f.H, narrow: f.narrow, n: f.n }, lights: f.lights.map((l) => [l.id, l.x, l.y, l.q.z, l.q.event, l.q.lit]), box: [b.width, b.height],
@@ -575,7 +576,7 @@ async function fieldBlock(browser, js, P, same) {
     same(g.hairs, [-2, 2].map((z) => Math.round(g.cx + z * g.U) + 0.5), tag + ": the two lines stand at two implied days");
     same(g.tails.map((q) => [q[0], q[1], q[2]]), [[String(day.under), "down", ["fell more than two", "options priced " + Math.round(day.n * TWO / 2)]], [String(day.over), "up", ["rose more than two", "options priced " + Math.round(day.n * TWO / 2)]]], tag + ": the corners count each tail beside the half of the bell's count");
     P(g.flags.every((f) => Math.abs(byT.get(f[0]).m) > 2 && f[1].startsWith(f[0])), tag + ": only names past two are named");
-    const flagSaid = (f) => { const x = byT.get(f[0]), full = rarityFull(x), how = x.a > g.lim || full === null ? sgn1(x.m) + "\u00d7" : chipOf(full, x); return [f[0], f[0] + " " + pctT(x.chg), f[0] + " " + pctT(x.chg) + " " + how]; }, wrong = g.flags.filter((f) => !flagSaid(f).includes(f[1]));
+    const flagSaid = (f) => { const x = byT.get(f[0]), full = rarityFull(x), off = x.a > g.lim, times = sgn1(x.m) + "\u00d7", how = off || full === null ? times : chipOf(full, x); return [f[0], f[0] + " " + (off ? times : pctT(x.chg)), f[0] + " " + pctT(x.chg) + " " + how]; }, wrong = g.flags.filter((f) => !flagSaid(f).includes(f[1]));
     P(wrong.length === 0, tag + ": with the day's change and how often: " + wrong.map((f) => f[1] + " is not " + flagSaid(f)[2]).join(" | "));
     for (const s of [1, -1]) { const far = M0.all.filter((x) => x.m * s > 2).sort(byA)[0]; P(g.flags.some((f) => f[0] === far.t), tag + ": the furthest " + (s > 0 ? "riser" : "faller") + " is named (" + far.t + ")"); }
     P(g.flags.every((f, i) => f[2] >= -0.6 && f[4] <= g.box[0] + 0.6 && g.flags.every((k, j) => j <= i || f[2] >= k[4] - 0.5 || k[2] >= f[4] - 0.5 || f[3] >= k[5] - 2.5 || k[3] >= f[5] - 2.5)), tag + ": no name stands on another or leaves the picture");
@@ -1271,7 +1272,7 @@ const MUTANTS = [
   ["page", "the typical day defined as a robust scale", "A typical day is the name's ordinary daily move over 252 sessions. It uses the median, so one wild day barely moves it.", "A typical day is a robust one-day scale from the last 252 sessions."],
   ["field", "the first line counts one tail", 'F.int(d.two.up + d.two.down) + " of "', 'F.int(d.two.up) + " of "'],
   ["field", "the first line prices one tail", "b(F.int(d.two.want))", "b(F.int(d.two.want / 2))"],
-  ["field", "the priced count beside three left out", '(d.three.want < 1 ? "" : " of " + F.int(d.three.want))', '""'],
+  ["field", "the priced count beside three left out", '(d.three.want < 1 ? "" : ", priced " + F.int(d.three.want))', '""'],
   ["field", "the filter left out of the picture", "lit: match(x), move: pct(x.chg)", "lit: true, move: pct(x.chg)"],
   ["field", "the picture in typical days", "z: x.m, cap: x.cap, event: x.event === true, lit: match(x)", "z: x.z || 0, cap: x.cap, event: x.event === true, lit: match(x)"],
   ["field", "a light read without its name's day", "readField(id) {\n    const x = id && S.model ? S.model.by.get(id) : null", "readField(id) {\n    const x = null"],

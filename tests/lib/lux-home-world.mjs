@@ -22,7 +22,11 @@ export function luxHomeWorld({ off = [] } = {}) {
   ev.history = { ...ev.history };
   ev.rows.slice(0, 12).forEach((r, i) => {
     const day = ev.earningsCalendar.sessions.find((s) => s.date === r.d), late = i % 2 === 1, part = day && day[late ? "afterhours" : "premarket"];
-    if (i % 3 === 2 || !part) return;
+    if (i === 1) {
+      ev.history[r.t] = { ...ev.history[r.t], status: "ok", mv: 0.0612 };
+      for (const half of ["premarket", "afterhours"]) if (day && day[half]) day[half].rows = (day[half].rows || []).filter((q) => q.t !== r.t);
+    }
+    if (i === 1 || i % 3 === 2 || !part) return;
     part.rows = (part.rows || []).filter((q) => q.t !== r.t).concat({ t: r.t, d: r.d, when: late ? "postmarket" : "premarket", em: 0.031 + i * 0.0043 });
     if (i % 4 !== 1) ev.history[r.t] = { ...ev.history[r.t], status: "ok", mv: 0.022 + i * 0.003 };
   });
@@ -36,7 +40,8 @@ export function luxHomeWorld({ off = [] } = {}) {
   for (const k of ["breadth", "strips", "strips:series", "vol", "news", "alerts"]) live[k] = read("live-" + k);
   for (const t of off) delete live.strips.rows[t];
   const points = read("pulse").tide.points.filter((p) => Date.parse(p.t) <= LIVE_NOW - 180000);
-  live.market = { v: 1, key: "live:market", session: MON, fresh: { ...live.breadth.fresh, readAt: MON + "T15:22:00.000Z", cadenceS: 300 }, tide: { status: "ok", date: MON, t: points.map((p) => p.t), ncp: points.map((p) => p.callPrem), npp: points.map((p) => p.putPrem), net: points.map((p) => p.callPrem - p.putPrem) } };
+  live.market = { v: 1, key: "live:market", session: MON, fresh: { ...live.breadth.fresh, readAt: MON + "T15:22:00.000Z", cadenceS: 300 }, tide: { status: "ok", date: MON, t: points.map((p) => p.t), ncp: points.map((p) => p.callPrem), npp: points.map((p) => p.putPrem), net: points.map((p) => p.callPrem - p.putPrem) },
+    sectors: { status: "ok", reason: null, rows: Object.values(live.breadth.sectors.rows).map((r, i) => ({ etf: r.etf, chg: i === 3 ? -0.0002 : i === 7 ? null : Math.round((i - 4.5) * 31) / 1e4 })) } };
   return { night, live };
 }
 

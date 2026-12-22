@@ -6,7 +6,7 @@
     { k: "whole", label: "Single leg", tiny: "One leg", out: ["unshaped", "other-day", "leg", "adjusted", "extended"], gone: "were spread legs, crosses or adjusted contracts" },
     { k: "stock", label: "Stocks", out: ["fund"], gone: "were on funds or indexes" },
     { k: "size", label: "Over $25K", tiny: "$25K+", long: "Over $25,000", out: ["small"], gone: "were under $25,000" },
-    { k: "bought", label: "Bought", long: "Bought at the ask", out: ["not-bought"], gone: "were not bought on the ask side" },
+    { k: "bought", label: "Bought", long: "Bought on the ask side", out: ["not-bought"], gone: "were not bought on the ask side" },
     { k: "otm", label: "OTM", long: "Out of the money", out: ["not-otm"], gone: "were not out of the money" },
     { k: "tenor", label: "1 to 60 days", tiny: "60 days", out: ["tenor"], gone: "had under 1 or over 60 days left" },
     { k: "fresh", label: "Volume > OI", tiny: "Vol > OI", long: "Volume above OI", out: ["seasoned"], gone: "had volume at or under open interest" },
@@ -97,7 +97,7 @@
   const UI = window.FlowsUI, L = UI && UI.lux;
   if (!L || UI.fallScene) return;
   const { h, s, F } = UI;
-  const { f1, hue, hot, ink, rgba, beam, point, stage, svgIn } = L;
+  const { f1, f3, hue, hot, ink, rgba, beam, point, stage, svgIn } = L;
   const HUES = Object.freeze({ up: "--up", down: "--down" });
   const CALM = matchMedia("(prefers-reduced-motion: reduce)");
   const money = (cents) => (Number.isFinite(cents) ? F.money(cents / 100) : UI.DASH);
@@ -250,7 +250,7 @@
     const g = s("g", { class: "wf-lights" }, svg);
     for (const q of items) {
       const up = q.p.r === "c", tone = up ? "up" : "down", a = q.size, k = 0.25 + 0.75 * q.k;
-      for (const [m, o] of [[3.2, 0.08], [1.9, 0.18]]) s("circle", { class: "lx-halo", cx: f1(q.x), cy: f1(q.y), r: f1(a * m), fill: hue(tone), "fill-opacity": (o * k).toFixed(3) }, g);
+      for (const [m, o] of [[3.2, 0.08], [1.9, 0.18]]) s("circle", { class: "lx-halo", cx: f1(q.x), cy: f1(q.y), r: f1(a * m), fill: hue(tone), "fill-opacity": f3(o * k) }, g);
       s("path", { d: up ? `M${f1(q.x)} ${f1(q.y - a)}l${f1(a)} ${f1(a * 1.7)}h${f1(-2 * a)}z` : `M${f1(q.x)} ${f1(q.y + a)}l${f1(a)} ${f1(-a * 1.7)}h${f1(-2 * a)}z`, fill: k > 0.6 ? hot(tone) : hue(tone), "data-ck": q.id }, g);
     }
     for (const t of placeLabels(items, { x: x0 - 2, y: top - 8, w: span + 2, h: base - top + 4 })) s("text", { class: "lx-tx-2", x: f1(t.x), y: f1(t.y), "text-anchor": t.anchor, text: t.text }, svg);
@@ -288,9 +288,10 @@
       water(g, dpr, c, { at, y, n, live, floor, from: 0, W, H, items: S.marks });
       c.rows.forEach((r, i) => {
         s("path", { class: "lx-rule-m", d: `M${f1(at[i].x)} ${y[i] + 1.5}h${f1(at[i].len)}` }, svg);
-        const low = y[i] + 34 > H + 4, ly = low ? y[i] - 24 : y[i] + 17;
+        const paid = Number.isFinite(r.pc) && wide ? F.money(r.pc / 100) : null, low = y[i] + (paid ? 48 : 34) > H + 4, ly = low ? y[i] - (paid ? 38 : 24) : y[i] + 17;
         s("text", { class: "wf-n", x: f1(at[i].x), y: ly, text: wide || r.n < 1e5 ? F.int(r.n) : plain(r.n) }, svg);
         s("text", { class: "lx-tx-3", x: f1(at[i].x), y: ly + 14, text: wide ? r.label : r.tiny || r.label }, svg);
+        if (paid) s("text", { class: "lx-tx-3 wf-paid", x: f1(at[i].x), y: ly + 28, text: paid }, svg);
         S.gates.push({ i, x0: at[i].x - 4, x1: at[i].x + at[i].pitch - 4, y: y[i], r, lip: at[i].x + at[i].len });
       });
       field(svg, S, box, S.marks);
@@ -305,6 +306,7 @@
         if (i) s("path", { class: "lx-hair", d: `M14 ${Math.round(y[i] - row / 2) + 0.5}H${W - 14}` }, svg);
         s("text", { class: "wf-g", x: 14, y: f1(y[i] + 4), text: r.long }, svg);
         s("text", { class: "wf-n", x: W - 14, y: f1(y[i] + 4.5), "text-anchor": "end", text: F.int(r.n) }, svg);
+        if (Number.isFinite(r.pc)) s("text", { class: "lx-tx-3 wf-paid", x: f1(W - 22 - [...F.int(r.n)].reduce((q, ch) => q + (ch === "," ? 3.6 : 7.8), 0)), y: f1(y[i] + 4), "text-anchor": "end", text: F.money(r.pc / 100) }, svg);
         S.gates.push({ i, x0: 0, x1: W, y: y[i], r, tall: row });
       });
       const from = top + row * n, box = { x0: 36, x1: W - 14, base: H - 22, top: from + 46 };

@@ -84,6 +84,7 @@
       s("path", { class: "lx-rule-m", d: `M${x} ${y + 1}v${z % 2 ? 3 : 5}` }, svg);
       if (o.text !== false && !(o.sparse && z % 2)) s("text", { class: "lx-tx-3", x, y: y + 17, "text-anchor": "middle", text: z > 0 ? "+" + z : minus(z) }, svg);
     }
+    for (const k of o.ends || []) s("text", { class: "lx-tx-3 mv-end", x: f1(g.cx + k * g.lim * g.U), y: y + 17, "text-anchor": "middle", text: (k > 0 ? "\u2265 +" : "\u2264 \u2212") + F.px(g.lim, 1) }, svg);
   }
 
   function field(host, o) {
@@ -106,7 +107,7 @@
       lights(cv, G.lights, base, G.p, top);
       const svg = svgIn(el, W, H, "");
       beam(svg, line, { tone: "ice", w: 1.3, k: 0.5 });
-      axis(svg, G, W, base, { sparse: narrow });
+      axis(svg, G, W, base, { sparse: narrow, ends: narrow ? [-1, 1].filter((k) => S.rows.some((q) => q.z * k > lim)) : [] });
       const median = S.ends ? S.ends.median : null;
       if (median !== null) {
         const x = Math.round(X(median)) + 0.5;
@@ -153,17 +154,17 @@
       for (const side of [1, -1]) {
         const want = g.lights.filter((l) => l.q.z * side > 2 && l.q.lit !== false).sort((a, b) => Math.abs(b.q.z) - Math.abs(a.q.z)).slice(0, g.narrow ? 7 : 60);
         const items = want.map((l) => {
-          const a = l.q.id, b = " " + l.q.move, c = g.narrow ? "" : " " + l.q.how, one = widthOf(a, 500) + 8, two = one + widthOf(b, 500) + 1, r = coreOf(l.q.cap, 0, g.p) + 5;
-          return { id: l.id, x: l.x, y: Math.min(g.base - l.y - r, g.topOf(l.col) - 5), foot: g.base - l.y - r + 2, w: [two + (c ? widthOf(c, 400) + 2 : 0), two, one], a, b, c };
+          const off = Math.abs(l.q.z) > g.lim && l.q.mult, a = l.q.id, b = " " + (off ? l.q.mult : l.q.move), c = g.narrow ? "" : " " + (off ? l.q.move : l.q.how), one = widthOf(a, 500) + 8, two = one + widthOf(b, 500) + 1, r = coreOf(l.q.cap, 0, g.p) + 5;
+          return { id: l.id, x: l.x, y: Math.min(g.base - l.y - r, g.topOf(l.col) - 5), foot: g.base - l.y - r + 2, w: [two + (c ? widthOf(c, 400) + 2 : 0), two, one], a, b, c, off };
         });
         const placed = flags(items, { side, row: 14, top: g.narrow ? 74 : 4, x0: 0, x1: g.W, keep });
         for (const f of placed) {
-          const q = items.find((i) => i.id === f.id), tone = side > 0 ? "up" : "down";
+          const q = items.find((i) => i.id === f.id), tone = toneOf(side);
           s("path", { d: `M${f1(f.x)} ${f1(f.foot)}V${f1(f.y - 9)}`, stroke: hue(tone), "stroke-opacity": 0.42, "stroke-width": 1, fill: "none" }, out);
           const t = s("text", { class: "lx-tx-1 mv-flag", x: f1(f.x + side * 4), y: f1(f.y - 1), "text-anchor": side > 0 ? "start" : "end", "data-t": f.id }, out);
           s("tspan", { text: q.a }, t);
-          if (f.cut < 2) s("tspan", { class: "is-" + tone, text: q.b }, t);
-          if (f.cut < 1 && q.c) s("tspan", { class: "is-how", text: q.c }, t);
+          const after = f.cut < 1 && q.c ? (q.off ? [q.c, q.b] : [q.b, q.c]) : f.cut < 2 ? [q.b] : [];
+          after.forEach((text, i) => s("tspan", { class: i ? "is-how" : "is-" + tone, text }, t));
           taken.push({ x0: f.x0 - 3, x1: f.x1 + 3, y0: f.y - 14, y1: f.y + 2 }, { x0: f.x - 3, x1: f.x + 3, y0: f.y - 9, y1: f.foot });
         }
       }

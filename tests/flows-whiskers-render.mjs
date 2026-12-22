@@ -77,17 +77,20 @@ async function boot(card, o = {}) {
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, name + ".png") }); };
 
 const smileFacts = (page, scope) => page.evaluate((scope) => {
-  const root = document.querySelector(scope), svgs = root ? [root, ...root.querySelectorAll("svg")].filter((n) => n.tagName === "svg") : [], svg = svgs.find((n) => n.querySelector("path.ftg-wk, circle.ftg-qd, polyline.ftg-sm, line.ftg-nf"));
+  const root = document.querySelector(scope), svgs = root ? [root, ...root.querySelectorAll("svg")].filter((n) => n.tagName === "svg") : [], svg = svgs.find((n) => n.querySelector("path.ftg-wk, circle.ftg-qd, polyline.ftg-sm, .ftg-nf"));
   if (!svg) return null;
   const all = (q) => [...svg.querySelectorAll(q)], a = (n, k) => +n.getAttribute(k), box = (n) => { const b = n.getBBox(); return [b.x, b.y, b.x + b.width, b.y + b.height]; };
-  const wk = svg.querySelector("path.ftg-wk"), sm = svg.querySelector("polyline.ftg-sm"), said = svg.querySelector("text.ftg-in"), sig = svg.querySelector("rect.ftg-sig"), order = [...(sm ? sm.parentNode : svg).children];
+  const wk = svg.querySelector("path.ftg-wk"), sm = svg.querySelector("polyline.ftg-sm") || svg.querySelector('path[stroke-width="1.5"]:not([class])'), said = svg.querySelector("text.ftg-in"), sig = svg.querySelector(".ftg-sig"), order = [...(sm ? sm.parentNode : svg).children];
+  const beam = (n) => { const len = n.getTotalLength(); return Array.from({ length: 241 }, (v, i) => { const q = n.getPointAtLength(len * i / 240); return [q.x, q.y]; }); };
+  const band = (n) => { if (n.tagName === "rect") return { x: a(n, "x"), y: a(n, "y"), w: a(n, "width"), h: a(n, "height") }; const [x, y, r, b] = /^M(\S+) (\S+)H(\S+)V([^HVMZ]+)/.exec(n.getAttribute("d")).slice(1).map(Number); return { x, y, w: r - x, h: b - y }; };
   return {
+    label: svg.getAttribute("aria-label") || "",
     d: wk ? wk.getAttribute("d") : null, n: wk ? +wk.dataset.n : 0, width: wk ? getComputedStyle(wk).strokeWidth : null, paint: wk ? getComputedStyle(wk).stroke : null, under: wk && sm ? order.indexOf(wk) < order.indexOf(sm) : null,
-    dots: all("circle.ftg-qd").length, curve: sm ? sm.getAttribute("points").trim().split(" ").map((p) => p.split(",").map(Number)) : [],
+    dots: all("circle.ftg-qd").length, curve: !sm ? [] : sm.tagName === "path" ? beam(sm) : sm.getAttribute("points").trim().split(" ").map((p) => p.split(",").map(Number)),
     said: said ? [...said.querySelectorAll("tspan")].map((n) => n.textContent.trim()).join(" ") : null, title: said && said.querySelector("title") ? said.querySelector("title").textContent : null, saidBox: said ? box(said) : null, size: said ? parseFloat(getComputedStyle(said).fontSize) : null,
-    pct: all("text.ftg-xt-t").filter((n) => /^\d+%$/.test(n.textContent)).map((n) => [parseInt(n.textContent, 10) / 100, a(n, "x"), a(n, "y")]), grid: all("path.ftg-grid").pop() ? all("path.ftg-grid").pop().getAttribute("d") : "",
+    pct: all("text").filter((n) => n !== said && /^\d+%$/.test(n.textContent)).map((n) => [parseInt(n.textContent, 10) / 100, a(n, "x"), a(n, "y")]), grid: all("path.ftg-grid").pop() ? all("path.ftg-grid").pop().getAttribute("d") : all("path.lx-hair").map((n) => n.getAttribute("d").replace(/M(\S+) (\S+)H/, "M$1,$2H")).join(""),
     price: all("text.ftg-tx").filter((n) => n.getAttribute("text-anchor") === "end" && /^\d+(\.\d+)?$/.test(n.textContent) && a(n, "x") < 60).map((n) => [+n.textContent, a(n, "y") - 3.5]),
-    sig: sig ? { x: a(sig, "x"), y: a(sig, "y"), w: a(sig, "width"), h: a(sig, "height") } : null, heads: all("text.ftg-rh, text.ftg-cap").map((n) => n.childNodes[0].nodeValue), others: all("text").filter((n) => n !== said && n.textContent.trim()).map((n) => [n.childNodes[0].nodeValue, box(n)]),
+    sig: sig ? band(sig) : null, heads: all("text.ftg-rh, text.ftg-cap").map((n) => n.childNodes[0].nodeValue), others: all("text").filter((n) => n !== said && n.textContent.trim()).map((n) => [n.childNodes[0].nodeValue, box(n)]),
     vb: [svg.viewBox.baseVal.width || a(svg, "width"), svg.viewBox.baseVal.height || a(svg, "height")],
     desc: svg.getAttribute("aria-describedby") ? document.getElementById(svg.getAttribute("aria-describedby")).textContent : "",
   };
@@ -99,7 +102,7 @@ const hit = (a, b) => a[0] < b[2] - 0.5 && b[0] < a[2] - 0.5 && a[1] < b[3] - 0.
 const onCurve = (f, b) => f.curve.some(([x, y], i) => { const [u, v] = f.curve[Math.max(0, i - 1)]; for (let j = 0; j <= 8; j++) { const px = u + (x - u) * j / 8, py = v + (y - v) * j / 8; if (px > b[0] - 2 && px < b[2] + 2 && py > b[1] && py < b[3]) return true; } return false; });
 const onQuotes = (f, b, across) => segs(f.d || "", across).some((g) => (across === "H" ? hit([g.p, g.at - 0.75, g.r, g.at + 0.75], b) : hit([g.at - 0.75, Math.min(g.p, g.r), g.at + 0.75, Math.max(g.p, g.r)], b)));
 const clearWords = (f, across) => !!f && !!f.saidBox && !onCurve(f, f.saidBox) && !onQuotes(f, f.saidBox, across) && f.others.every(([, b]) => !hit(b, f.saidBox)) && f.saidBox[0] >= 0 && f.saidBox[2] <= f.vb[0] && f.size >= 10.5;
-const where = (f) => JSON.stringify(f && [f.said, f.saidBox, f.saidBox && onCurve(f, f.saidBox) ? "on the curve" : "", f.saidBox && onQuotes(f, f.saidBox, "H") ? "on a quote" : "", f.saidBox ? f.others.filter(([, b]) => hit(b, f.saidBox)).map((v) => v[0]) : []]);
+const whereIs = (f) => JSON.stringify(f && [f.said, f.saidBox, f.saidBox && onCurve(f, f.saidBox) ? "on the curve" : "", f.saidBox && onQuotes(f, f.saidBox, "H") ? "on a quote" : "", f.saidBox ? f.others.filter(([, b]) => hit(b, f.saidBox)).map((v) => v[0]) : []]);
 
 function axisOf(f, card, expiry, strikeAt, across) {
   const e = byDay(card, expiry), slice = sliceFromSummary(e), h = across === "H", sum = (a) => a.reduce((x, y) => x + y, 0);
@@ -145,7 +148,7 @@ const WORLDS = {
     say(f.under === true, "rail: the curve is drawn over them");
     say(f.said === "95% of quotes inside", "rail: THE SHARE INSIDE IS SAID IN WORDS, never rounded up: " + f.said);
     say(/^\d+ of 24 two-sided quotes drawn, each from bid to ask$/.test(f.title || ""), "rail: and its title says how many: " + f.title);
-    say(clearWords(f, "H"), "rail: the words stand clear of the curve, of the quotes and of every other label: " + where(f));
+    say(clearWords(f, "H"), "rail: the words stand clear of the curve, of the quotes and of every other label: " + whereIs(f));
     say(/The curve passes inside 95% of its 24 two-sided quotes\./.test(f.desc), "rail: the description says the same");
     await page.evaluate((d) => window.FlowsUI && document.querySelector('.ftg-xt[data-expiry="' + d + '"]').dispatchEvent(new MouseEvent("click", { bubbles: true })), HELD);
     await page.waitForTimeout(150);
@@ -171,7 +174,7 @@ const WORLDS = {
     const e = byDay(CARD, OPEN), sd = e.smile.atmIv * Math.sqrt(e.T), x = line([[S * Math.exp(-sd), f.sig.x], [S * Math.exp(sd), f.sig.x + f.sig.w]]), back = line([[f.sig.x, S * Math.exp(-sd)], [f.sig.x + f.sig.w, S * Math.exp(sd)]]);
     const r = judgeSmile(say, f, CARD, OPEN, "phone", { across: "V", strike: x, strikeAt: back, lo: back(8), hi: back(f.vb[0] - 8) });
     say(r.crossed === r.want && r.want >= 7, `phone: the curve drawn passes through the quotes it lies inside (${r.crossed} of ${r.want})`);
-    say(f.said === "95% of quotes inside" && clearWords(f, "V"), "phone: the share is said beside the title, clear of it: " + where(f));
+    say(f.said === "95% of quotes inside" && clearWords(f, "V"), "phone: the share is said beside the title, clear of it: " + whereIs(f));
     say(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "phone: nothing runs past the screen");
     await page.context().close();
   },
@@ -179,7 +182,7 @@ const WORLDS = {
     const page = await boot(CARD, { ...o, html: NEW }), f = await smileFacts(page, ".ftg-svg");
     await shot(page, "design");
     say(f && f.n >= 8 && f.width === "1.5px" && f.dots === 0 && f.said === "95% of quotes inside", "in the new design the rail beside the candles draws the same marks and says the same share: " + JSON.stringify(f && [f.n, f.width, f.dots, f.said]));
-    say(clearWords(f, "H"), "with its words clear of the curve, the quotes and the labels: " + where(f));
+    say(clearWords(f, "H"), "with its words clear of the curve, the quotes and the labels: " + whereIs(f));
     say(page.__errors.length === 0, "design: no page error: " + page.__errors[0]);
     await page.context().close();
   },
@@ -189,9 +192,52 @@ WORLDS.wings = async (say, o) => {
   const page = await boot(WINGS, { ...o, html: NEW }), f = await smileFacts(page, ".ftg-svg");
   await shot(page, "wings");
   say(f && f.curve.length > 20 && f.curve[0][0] > f.curve[Math.floor(f.curve.length / 2)][0] + 30 && f.curve[f.curve.length - 1][0] > f.curve[Math.floor(f.curve.length / 2)][0] + 30, "wings: the smile rises on both sides, so neither top corner is free");
-  say(f && /^\d+% of quotes inside$/.test(f.said || "") && clearWords(f, "H"), "wings: A SMILE THAT FILLS BOTH CORNERS KEEPS ITS WORDS BESIDE IT, clear of the curve, the quotes and the labels: " + where(f));
+  say(f && /^\d+% of quotes inside$/.test(f.said || "") && clearWords(f, "H"), "wings: A SMILE THAT FILLS BOTH CORNERS KEEPS ITS WORDS BESIDE IT, clear of the curve, the quotes and the labels: " + whereIs(f));
   const deltas = f ? f.others.filter(([t]) => /^25Δ[pc]$/.test(t)) : [];
   say(deltas.length === 2 && deltas.every(([, b]) => !onQuotes(f, b, "H")), "wings: and a delta label stands past the quote on its row: " + JSON.stringify(deltas));
+  await page.context().close();
+};
+
+function judgeStrikes(say, f, where) {
+  if (!f || !f.d || !f.sig) { say(false, where + ": the quotes are drawn"); return; }
+  const e = byDay(CARD, OPEN), sd = e.smile.atmIv * Math.sqrt(e.T), ends = [[S * Math.exp(-sd), f.sig.x], [S * Math.exp(sd), f.sig.x + f.sig.w]], x = line(ends), back = line(ends.map(([a, b]) => [b, a])), xs = f.curve.map((p) => p[0]);
+  const r = judgeSmile(say, f, CARD, OPEN, where, { across: "V", strike: x, strikeAt: back, lo: back(Math.min(...xs) - 0.5), hi: back(Math.max(...xs) + 0.5) });
+  say(r.crossed === r.want && r.want >= 7, `${where}: the curve drawn passes through the quotes it lies inside (${r.crossed} of ${r.want})`);
+  say(f.under === true, where + ": the curve is drawn over them");
+  say(f.said === "95% of quotes inside" && clearWords(f, "V"), where + ": THE SHARE IS SAID CLEAR OF THE CURVE, THE QUOTES AND THE LABELS: " + whereIs(f));
+  say(/^\d+ of 24 two-sided quotes drawn, each from bid to ask$/.test(f.title || "") && /The curve passes inside 95% of its 24 two-sided quotes\./.test(f.label), where + ": the words' title and the drawing's name say the same: " + f.label);
+}
+WORLDS.pocket = async (say, o) => {
+  const page = await boot(CARD, { ...o, html: NEW, vp: { width: 390, height: 844 }, touch: true });
+  await page.waitForSelector(".ln-strikes svg", { timeout: 15000 }).catch(() => null);
+  const f = await smileFacts(page, ".ln-strikes");
+  await page.evaluate(() => { const n = document.querySelector(".ln-strikes"); if (n) n.scrollIntoView({ block: "center" }); });
+  await shot(page, "pocket");
+  judgeStrikes(say, f, "phone, new design");
+  say(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "phone, new design: nothing runs past the screen");
+  say(page.__errors.length === 0, "phone, new design: no page error: " + page.__errors[0]);
+  await page.context().close();
+};
+WORLDS.surface = async (say, o) => {
+  const page = await boot(CARD, { ...o, html: NEW });
+  await page.locator("#ftGTabs button", { hasText: "Surface" }).first().click();
+  await page.waitForSelector(".ftsf-smile .ln-strikes svg", { timeout: 20000 }).catch(() => null);
+  await page.waitForTimeout(300);
+  const f = await smileFacts(page, ".ftsf-smile");
+  await shot(page, "surface");
+  judgeStrikes(say, f, "Surface view");
+  say(page.__errors.length === 0, "Surface view: no page error: " + page.__errors[0]);
+  await page.context().close();
+};
+WORLDS.valley = async (say, o) => {
+  const page = await boot(WINGS, { ...o, html: NEW });
+  await page.locator("#ftGTabs button", { hasText: "Surface" }).first().click();
+  await page.waitForSelector(".ftsf-smile .ln-strikes svg", { timeout: 20000 }).catch(() => null);
+  await page.waitForTimeout(300);
+  const f = await smileFacts(page, ".ftsf-smile"), low = f && f.curve.length ? Math.max(...f.curve.map((p) => p[1])) : 0;
+  await shot(page, "valley");
+  say(f && f.curve.length > 20 && f.curve[0][1] < low - 30 && f.curve[f.curve.length - 1][1] < low - 30, "valley: the smile rises at both ends of the Surface view");
+  say(f && /^\d+% of quotes inside$/.test(f.said || "") && clearWords(f, "V"), "valley: ITS WORDS STAND BETWEEN THE WINGS OR UNDER THEM, clear of the curve, the quotes and the labels: " + whereIs(f));
   await page.context().close();
 };
 
@@ -241,9 +287,9 @@ async function judge(names, o = {}) {
   return out;
 }
 const run = (names) => names.filter((n) => !ONLY || ONLY.test(n));
-eq(await judge(run(["rail", "dots", "phone", "design", "wings", "map"])), [], "EACH QUOTE IS DRAWN FROM ITS BID TO ITS ASK, with the curve through them and the share inside in words");
+eq(await judge(run(["rail", "dots", "phone", "design", "wings", "pocket", "surface", "valley", "map"])), [], "EACH QUOTE IS DRAWN FROM ITS BID TO ITS ASK, with the curve through them and the share inside in words");
 
-const GL = "/assets/js/flows-ticker-glance.js", VM = "/assets/js/flows-ticker-volmap.js", CSS = "/assets/css/flows-ticker.css";
+const GL = "/assets/js/flows-ticker-glance.js", LN = "/assets/js/flows-lux-name.js", VM = "/assets/js/flows-ticker-volmap.js", CSS = "/assets/css/flows-ticker.css";
 const PLANTS = [
   ["the dots kept beside the quotes", "rail", GL, "      if (!wk.n) for (const [K, v] of row.quotes) if (K >= m.y0", "      for (const [K, v] of row.quotes) if (K >= m.y0"],
   ["a quote drawn from its middle to its ask", "rail", GL, "let p = at(Math.max(b.lo, dm.lo)), r", "let p = at(Math.max((b.lo + b.hi) / 2, dm.lo)), r"],
@@ -255,7 +301,11 @@ const PLANTS = [
   ["the curve drawn under its quotes", "rail", GL, "if (wk.n) s(\"path\", { d: wk.d, class: \"ftg-wk\", \"data-n\": wk.n }, G.rail);", "if (wk.n) setTimeout(() => G.rail.append(s(\"path\", { d: wk.d, class: \"ftg-wk\", \"data-n\": wk.n }, null)), 0);"],
   ["the quotes three pixels wide", "rail", CSS, ".ftg-wk { fill: none; stroke: var(--label-1); stroke-width: 1.5;", ".ftg-wk { fill: none; stroke: var(--label-1); stroke-width: 3;"],
   ["the phone's quotes at the wrong strikes", "phone", GL, "(K, a, b) => \"M\" + f1(X(K)) + \",\" + a + \"V\" + b", "(K, a, b) => \"M\" + f1(X(K) + 4) + \",\" + a + \"V\" + b"],
-  ["the phone's share printed over its title", "phone", GL, "{ lines: [said], x: W - PR, y: 10, end: true }", "{ lines: [said], x: PL, y: 10, end: false }"],
+  ["the phone's share printed over its title", "phone", GL, "{ lines: [said], x: W - PR, y: 10, anchor: \"end\" }", "{ lines: [said], x: PL, y: 10, anchor: \"start\" }"],
+  ["the new phone's smile left with dots", "pocket", LN, "wk = d.quoted(X, Y);", "wk = { n: 0, d: \"\", ends: [] };"],
+  ["the new phone's quotes at the wrong strikes", "pocket", LN, "wk = d.quoted(X, Y);", "wk = d.quoted((K) => X(K) + 4, Y);"],
+  ["the new drawing's quotes over its curve", "pocket", LN, "if (wk.n) s(\"path\", { class: \"ftg-wk\", d: wk.d, \"data-n\": wk.n }, svg);", "if (wk.n) setTimeout(() => s(\"path\", { class: \"ftg-wk\", d: wk.d, \"data-n\": wk.n }, svg), 0);"],
+  ["the Surface view's words set down without looking", "valley", LN, "shut: wk.ends.map(([K, a, b]) => [X(K) - 3, a - 3, X(K) + 3, b + 3]).concat(", "run: [], shut: [].concat("],
   ["the map's quotes of the first expiry whatever is read", "map", VM, "if (L.strip) smile(L, at ? at[0] : m.rows.indexOf(restRow(m, api.want ? api.want() : null)));", "if (L.strip) smile(L, 0);"],
   ["the map's share rounded up", "map", VM, "F.pct(whole(q.share), 0) + \" of quotes inside\"", "F.pct(q.share, 0) + \" of quotes inside\""],
   ["the map's column counting one-sided quotes beside the words", "map", VM, "(r.smile && r.smile.two !== null ? {", "(false ? {"],

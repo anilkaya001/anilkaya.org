@@ -1924,7 +1924,7 @@
     ["lean", "sector-premium"], ["news", "news"], ["pulse", "pulse"], ...(LX ? [["days", "tide-daily", true], ["strip", "macro?part=strip", true]] : [["regime", "regime", true]]), ["focus", "focus"]]) P[k] = loadRegion("/api/flows/" + path, soon);
   for (const k in P) P[k] = P[k].then((v) => (R[k] = v));
 
-  if (LX) LX.wire({ S, R, FOCUS, ans, focusRows, ranked, poolCount, stampFor, pageDay, heroState, capOf, capHeld, capShown, capCover, CAP_COPY, openSheet });
+  if (LX) LX.wire({ S, R, FOCUS, ans, focusRows, ranked, poolCount, stampFor, pageDay, heroState, capOf, capHeld, capShown, capCover, CAP_COPY, openSheet, net: () => netNow });
 
   const fail = (error) => {
     statusEl.textContent = "The session could not be loaded. Refresh to try again." + (error && error.message ? " (" + error.message + ")" : "");
@@ -2181,7 +2181,7 @@
 
   const netHost = $("hmNetHost");
   let netNow = null, netIn, netMode = null, netTimer = 0, netTok = 0;
-  const NET_3D = { w: 640, h: 340 }, NETMAP_MIN = { w: 260, h: 180 }, NET_CHROME = 44;
+  const NET_3D = { w: 640, h: 340 }, NETMAP_MIN = { w: 260, h: 180 }, NET_CHROME = 44, BEAM_H = 112;
   const netSend = () => {
     if (!netNow || netIn === undefined) return;
     const rows = netIn && Array.isArray(netIn.rows) ? netIn.rows : null;
@@ -2199,7 +2199,7 @@
     const sheeted = Boolean(netHost.closest("[data-sheet]")), flat = fitOf() === "flat";
     if (!sheeted && fitNow === "s" && netCard.dataset.page !== page) return null;
     if (!sheeted && fitGlance(netCard)) return "glance";
-    if (LX) return netHost.clientWidth >= NETMAP_MIN.w && netHost.clientHeight >= NETMAP_MIN.h - NET_CHROME ? "beam" : "glance";
+    if (LX) return netHost.clientWidth >= NETMAP_MIN.w && netHost.clientHeight >= BEAM_H ? "beam" : "glance";
     const w = sheeted || flat ? netHost.clientWidth : netCard.clientWidth;
     const hh = sheeted || flat ? netHost.clientHeight : netCard.clientHeight - NET_CHROME;
     if (w >= NET_3D.w && (flat || hh >= NET_3D.h)) return "3d";

@@ -7,6 +7,7 @@
   const { stage, svgIn, beam, point, smooth, runs, toneOf, f1, ink, rgba } = L;
   const { num, usdS, short, times } = M;
   const FUNDS = ["SPY", "QQQ", "IWM", "DIA"], INDEX = "Index funds";
+  const listed = (all) => (all.length > 1 ? all.slice(0, -1).join(", ") + " and " + all[all.length - 1] : all.join(""));
   const ETF = Object.freeze({ Technology: "XLK", "Consumer Cyclical": "XLY", "Consumer Defensive": "XLP", "Communication Services": "XLC", "Financial Services": "XLF", Healthcare: "XLV", Industrials: "XLI", Energy: "XLE", "Basic Materials": "XLB", Utilities: "XLU", "Real Estate": "XLRE" });
 
   function rowsOf(D) {
@@ -26,23 +27,22 @@
       out.push({ name, t, net, last: M.lastOf(net), prem: c ? c.cp + c.pp : null, top: c && Array.isArray(c.top) ? c.top : [], then: n && n.date && day && n.date < day ? num(n.net) : null, thenDay: n ? n.date : null });
     }
     if (S && S.cols && S.cols.net && Array.isArray(S.t) && M.dayOf(S) === day) {
-      const k = S.scale ? num(S.scale.net) || 1 : 1, net = S.t.map((_, j) => { let sum = 0, any = false; for (const f of FUNDS) { const v = S.cols.net[f] ? num(S.cols.net[f][j]) : null; if (v !== null) { sum += v * k; any = true; } } return any ? sum : null; });
+      const k = S.scale ? num(S.scale.net) || 1 : 1, who = FUNDS.filter((f) => M.known(M.nums(S.cols.net[f] || [])).length), net = S.t.map((_, j) => { let sum = 0, any = false; for (const f of who) { const v = S.cols.net[f] ? num(S.cols.net[f][j]) : null; if (v !== null) { sum += v * k; any = true; } } return any ? sum : null; });
       const f = P && Array.isArray(P.fields) ? P.fields : [], cp = f.indexOf("cp"), pp = f.indexOf("pp"), held = P && P.rows ? FUNDS.map((t) => P.rows[t]).filter((r) => Array.isArray(r) && num(r[cp]) !== null && num(r[pp]) !== null) : [];
-      if (M.known(net).length > 1) out.push({ name: INDEX, funds: true, t: S.t, net, last: M.lastOf(net), prem: held.length ? held.reduce((a, r) => a + r[cp] + r[pp], 0) : null, top: [], then: null, thenDay: null });
+      if (M.known(net).length > 1) out.push({ name: INDEX, funds: true, who: listed(who), t: S.t, net, last: M.lastOf(net), prem: held.length ? held.reduce((a, r) => a + r[cp] + r[pp], 0) : null, top: [], then: null, thenDay: null });
     }
     const by = new Map(M.sectorBreadth(D.universe).map((b) => [b.name, b]));
-    for (const r of out) { r.size = r.prem ? r.last / r.prem : null; r.b = by.get(r.name) || null; r.etf = r.funds ? "SPY" : ETF[r.name] || null; r.day = moved.has(r.etf) ? moved.get(r.etf) : null; r.mins = r.t.map((x) => F.axis(x, day)); }
+    for (const r of out) { r.size = r.prem ? r.last / r.prem : null; r.b = by.get(r.name) || null; r.etf = r.funds ? "SPY" : ETF[r.name] || null; r.day = moved.has(r.etf) ? moved.get(r.etf) : null; r.mins = r.t.map((x) => F.axis(x, day)); r.step = M.median(r.mins.slice(1).map((m, i) => (m === null || r.mins[i] === null ? null : m - r.mins[i])).filter((v) => v > 0)); }
     return { rows: out, day, at: M.readAt(B), live: Boolean(live) };
   }
 
   function said(rows, mode) {
     const own = rows.filter((r) => !r.funds), of = (r) => (mode === "size" ? r.size : r.last), list = own.filter((r) => of(r) !== null).sort((a, b) => of(b) - of(a));
     if (list.length < 2) return null;
-    const up = list[0], down = list[list.length - 1], full = (r) => short(r.name);
-    if (mode === "size") return full(up) + " leans most for its size, " + F.pct(of(up), 0, true) + "; " + full(down) + " least, " + F.pct(of(down), 0, true) + ".";
-    if (of(up) <= 0) return "Every sector was sold; " + full(down) + " most, " + usdS(of(down)) + ".";
-    if (of(down) >= 0) return "Every sector was bought; " + full(up) + " most, " + usdS(of(up)) + ".";
-    return full(down) + " was sold most, " + usdS(of(down)) + "; " + full(up) + " bought most, " + usdS(of(up)) + ".";
+    const up = list[0], down = list[list.length - 1], full = (r) => short(r.name), size = mode === "size", put = (r) => (size ? F.pct(of(r), 1, true) : usdS(of(r))), many = (r) => /s$/.test(full(r)), was = (r) => (many(r) ? " were" : " was"), most = (r) => (size ? " most for " + (many(r) ? "their" : "its") + " size, " : " most, ");
+    if (of(up) <= 0) return "Every sector was sold; " + full(down) + most(down) + put(down) + ".";
+    if (of(down) >= 0) return "Every sector was bought; " + full(up) + most(up) + put(up) + ".";
+    return full(down) + was(down) + " sold" + most(down) + put(down) + "; " + full(up) + " bought most, " + put(up) + ".";
   }
 
   const steps = (net) => net.map((v, i) => { if (num(v) === null) return null; for (let j = i - 1; j >= 0; j--) if (num(net[j]) !== null) return v - net[j]; return v; });
@@ -82,7 +82,7 @@
       for (const [gy, text] of marks) s("text", { class: "lx-tx-3 mk-in", x: x0 + 12, y: gy - 5, text }, svg);
       M.spread(tags, Math.min(15, (yB - yT) / Math.max(1, tags.length)), yT + 6, yB - 4);
       for (const t of tags) {
-        s("path", { class: "lx-hair", d: `M${f1(t.x + 5)} ${f1(t.y0)}L${f1(x1 + 12)} ${f1(t.y)}` }, svg);
+        s("path", { d: `M${f1(t.x + 5)} ${f1(t.y0)}L${f1(x1 + 12)} ${f1(t.y)}`, fill: "none", stroke: L.hue(t.tone), "stroke-width": 1, "stroke-opacity": t.on ? 0.9 : 0.42 }, svg);
         const g = s("g", { class: "mk-sec-tag", "data-on": t.on ? "1" : null }, svg);
         s("text", { class: t.on ? "lx-tx-1" : "lx-tx-2", x: f1(x1 + 15), y: f1(t.y + 3.5), text: short(t.r.name) }, g);
         g.addEventListener("click", () => o.pick(t.r.name));
@@ -105,13 +105,16 @@
     const dpr = Math.min(3, window.devicePixelRatio || 1), hh = c.coarse ? 18 : Math.max(10, c.h - 7), cv = h("canvas", { class: "mk-heat", width: Math.round(c.w * dpr), height: Math.round(hh * dpr), style: { width: c.w + "px", height: hh + "px" }, "aria-hidden": "true" }), g = cv.getContext("2d");
     node.replaceChildren(cv);
     if (!g || r.mins.some((m) => m === null)) return;
-    const up = ink("--up"), down = ink("--down"), upHot = ink("--up-hot"), downHot = ink("--down-hot"), X = (m) => (m - o.lo) / ((o.hi - o.lo) || 1) * cv.width, d = steps(r.net);
+    const up = ink("--up"), down = ink("--down"), upHot = ink("--up-hot"), downHot = ink("--down-hot"), half = cv.height / 2, X = (m) => (m - o.lo) / ((o.hi - o.lo) || 1) * cv.width, d = steps(r.net);
     r.mins.forEach((m, i) => {
       if (d[i] === null) return;
       const from = i ? X(r.mins[i - 1]) : X(m) - (r.mins.length > 1 ? X(r.mins[1]) - X(m) : 4), a = Math.max(0, from), w = Math.max(1, X(m) - a - Math.max(1, dpr * 0.75)), k = Math.min(1, Math.sqrt(Math.abs(d[i]) / o.top));
       if (X(m) <= 0) return;
-      g.fillStyle = rgba(k > 0.86 ? (d[i] >= 0 ? upHot : downHot) : d[i] >= 0 ? up : down, 0.07 + 0.93 * k * k);
-      g.fillRect(a, 0, w, cv.height);
+      const bought = d[i] >= 0, tall = Math.max(dpr, (0.3 + 0.7 * k) * (half - dpr / 2));
+      g.fillStyle = rgba(bought ? up : down, 0.05 + 0.1 * k);
+      g.fillRect(a, bought ? 0 : half + dpr / 2, w, half - dpr / 2);
+      g.fillStyle = rgba(k > 0.86 ? (bought ? upHot : downHot) : bought ? up : down, 0.16 + 0.84 * k * k);
+      g.fillRect(a, bought ? half - dpr / 2 - tall : half + dpr / 2, w, tall);
     });
   }
 
@@ -133,15 +136,15 @@
       cols(w, coarse) {
         const wide = w >= 1800, slim = w < 700;
         return [
-          { k: "t", t: "Sector", l: true, lead: true, min: 106, w: slim ? "110px" : "106px", p: 0, f(n, r) { if (n.mkL === r.name) return; n.mkL = r.name; n.replaceChildren(...[n.querySelector(".lx-go"), h("b", { class: "lx-tk" }, short(r.name))].filter(Boolean)); n.title = r.funds ? "SPY, QQQ, IWM and DIA, their own options" : r.name; } },
-          { k: "heat", t: coarse || slim ? "Session" : "Net premium added every five minutes", l: true, min: 90, w: "minmax(90px, 1fr)", p: 0, f: (n, r, c) => heat(n, r, c, scale) },
-          T.cell.money((r) => r.last, { k: "net", t: "Net", min: 80, w: "80px", p: 0 }),
-          T.cell.range((r) => ({ v: r.size, why: "No premium total for this sector", said: "Net premium over all premium traded in the sector" }), { k: "sz", t: "Of its premium", min: 96, w: wide ? "150px" : "96px", p: 2, half: 0.25 }),
+          { k: "t", t: "Sector", l: true, lead: true, min: 106, w: slim ? "110px" : "106px", p: 0, f(n, r) { if (n.mkL === r.name) return; n.mkL = r.name; n.replaceChildren(...[n.querySelector(".lx-go"), h("b", { class: "lx-tk" }, short(r.name))].filter(Boolean)); n.title = (r.funds ? r.who + ", their own options" : r.name) + (r.step ? ". One cell is " + times(r.step, "minute") + "." : ""); } },
+          { k: "heat", t: coarse || slim ? "Session" : "Net premium added through the session", l: true, min: 90, w: "minmax(90px, 1fr)", p: 0, f: (n, r, c) => heat(n, r, c, scale) },
+          T.cell.money((r) => r.last, { k: "net", t: "Net tide", min: 80, w: "80px", p: 0, said: "The feed's own running total, after its filter" }),
+          T.cell.range((r) => ({ v: r.size, why: "No premium total for this sector", said: "Net tide over all premium traded in the sector" }), { k: "sz", t: "Of its premium", min: 96, w: wide ? "150px" : "96px", p: 2, half: 0.25 }),
           T.cell.text((r) => (r.size === null ? null : F.pct(r.size, 1, true)), { k: "sv", t: "", min: 44, w: "44px", p: 1, by: (r) => r.size, tone: true }),
           T.cell.money((r) => r.then, { k: "then", t: model && model.then ? model.then : "Before", min: 64, w: "64px", p: 3, said: "The sector's net at the previous close" }),
           wide ? T.cell.bar((r) => ({ v: r.prem === null ? null : r.prem / model.most, text: r.prem === null ? null : F.money(r.prem), said: "All premium traded in the sector" }), { k: "pr", t: "Premium", min: 150, w: "150px", room: 62, p: 6 }) : null,
           { k: "dy", t: "ETF day", min: 56, w: "56px", p: 4, by: (r) => r.day, said: "The sector fund's move today", f(n, r) { T.put(n, r.day === null ? null : F.pct(r.day, 2, true), toneOf(r.day)); T.why(n, r.day === null ? "No price for its fund" : r.etf); } },
-          T.cell.text((r) => (r.b ? F.pct(r.b.share, 0) : "\u2060"), { k: "bt", t: "Bought", min: 48, w: "48px", p: 5, by: (r) => (r.b ? r.b.share : null), said: "Share of the sector's names with positive net premium at the last close" }),
+          T.cell.text((r) => (r.b ? F.pct(r.b.share, 0) : "\u2060"), { k: "bt", t: model && model.night ? model.night + " bought" : "Bought", min: 62, w: "62px", p: 5, by: (r) => (r.b ? r.b.share : null), said: "Share of the sector's names with positive net premium at the last close" }),
           wide ? T.cell.text((r) => (r.b && r.b.iv !== null ? F.pct(r.b.iv, 0) : "\u2060"), { k: "iv", t: "IV", min: 34, w: "34px", p: 7, by: (r) => (r.b ? r.b.iv : null) }) : null,
         ];
       },
@@ -180,7 +183,7 @@
       const r = model.rows.find((q) => q.name === S.on);
       if (!r) return;
       const m = members(r), when = m.day && m.day !== model.day ? M.weekday(m.day) : null;
-      head.replaceChildren(h("h3", null, r.funds ? "SPY, QQQ, IWM and DIA" : r.name), h("b", { "data-tone": toneOf(r.last) }, usdS(r.last)));
+      head.replaceChildren(h("h3", null, r.funds ? r.who : r.name), h("b", { "data-tone": toneOf(r.last) }, usdS(r.last)));
       lead.hidden = sp.hidden = m.tilts.length < 5 || (!kit.phone() && card.clientHeight < 250);
       if (!sp.hidden) {
         lead.replaceChildren(h("span", null, h("b", { "data-tone": "down" }, F.int(r.b.sold)), " sold"), h("span", null, times(m.tilts.length, "name") + (when ? ", " + when : "")), h("span", null, "bought ", h("b", { "data-tone": "up" }, F.int(r.b.bought))));
@@ -210,9 +213,11 @@
       model.most = Math.max(1, ...model.rows.map((r) => r.prem || 0));
       const before = model.rows.find((r) => r.thenDay && r.then !== null), moves = model.rows.filter((r) => !r.funds).flatMap((r) => steps(r.net).slice(1)).filter((v) => num(v) !== null).map(Math.abs).sort((a, b) => a - b);
       model.then = before ? M.weekday(before.thenDay) : null;
+      model.night = D.universe && D.universe.sessionDate !== model.day ? M.weekday(D.universe.sessionDate) : null;
       scale = { lo: Math.min(...model.rows.map((r) => r.mins[0])), hi: Math.max(...model.rows.map((r) => r.mins[r.mins.length - 1])), top: moves[Math.floor(0.985 * (moves.length - 1))] || 1 };
       if (!S.on || !model.rows.some((r) => r.name === S.on)) S.on = model.rows.filter((r) => !r.funds).sort((a, b) => Math.abs(b.last) - Math.abs(a.last))[0].name;
-      kit.note("Sectors", (model.day ? F.day(model.day) : "") + (model.at && F.time(model.at) !== DASH ? ", " + F.time(model.at) : model.live ? "" : " close"));
+      const stamp = (model.day ? F.day(model.day) : "") + (model.at && F.time(model.at) !== DASH ? ", " + F.time(model.at) : model.live ? "" : " close");
+      kit.note("Sectors", [stamp + "; the feed's tide, not the Floor's count of every sided print", stamp + "; the feed's tide", stamp]);
       arrange();
       detail();
     }

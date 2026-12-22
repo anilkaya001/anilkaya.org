@@ -78,11 +78,12 @@ const boardRows = () => page.evaluate(() => [...document.querySelectorAll("#bdBo
   return { t: tr.querySelector(".lx-tk").textContent, link: go.tagName === "A" ? go.getAttribute("href") : null, aria: go.getAttribute("aria-label"), fm: at("fm"), ag: at("ag"), mv: at("mv"), cells: [...tr.querySelectorAll(".lx-tc")].map((c) => c.innerText.replace(/\s+/g, " ").trim()) };
 }));
 const boardWords = () => page.evaluate(() => ({ title: document.getElementById("bdHeroT").textContent, status: document.getElementById("bdStatus").textContent, badge: (document.querySelector('[data-rail-count="long"]') || { textContent: "" }).textContent, all: document.getElementById("bd").innerText }));
-const openBoard = async (query = "") => { await page.goto(url("/flows/long/" + query), { waitUntil: "networkidle" }); await page.waitForSelector(ROW); };
+const boardState = () => page.evaluate(() => { const b = document.getElementById("bdBody"), t = document.getElementById("bdHeroT"); return b ? { at: location.pathname, state: b.dataset.state, says: t && t.textContent, holds: b.innerHTML.slice(0, 300) } : { at: location.pathname, title: document.title }; });
+const openBoard = async (query = "") => { await page.goto(url("/flows/long/" + query), { waitUntil: "networkidle" }); await page.waitForSelector(ROW).catch(async () => { const held = await Promise.race([boardState(), new Promise((done) => setTimeout(done, 5000, { page: "gives no answer" }))]); throw new Error("the board draws no row from a legacy payload: " + JSON.stringify({ errors, ...held })); }); };
 
 await openBoard();
 const v1Rows = await boardRows();
-await page.setViewportSize({ width: 2000, height: 1000 });
+await page.setViewportSize({ width: 2560, height: 1440 });
 await page.waitForSelector('#bdBody .lx-tb [data-k="ag"]');
 const v1Wide = await boardRows();
 const v1Words = await boardWords();

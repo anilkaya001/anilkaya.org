@@ -4,7 +4,7 @@
   if (!UI || UI.floor) return;
   const { h, F, DASH } = UI;
   const LEAN_WHY = { none: "None of its premium carries a side, so no lean is read.", rest: "The feed reports this remainder only as a total, with no side." };
-  const SWEEP_ETFS = "Other ETFs", SWEEP_INDICES = "Other indices", REST_LABEL = "Not read";
+  const SWEEP_ETFS = "Other ETFs", SWEEP_INDICES = "Other indices", REST_LABEL = "The rest";
   const MEASURES = [
     { id: "premium", label: "Premium", noun: "flagged premium", nounS: "whole-session premium" },
     { id: "volume", label: "Volume", noun: "flagged contracts", nounS: "whole-session contracts" },
@@ -20,7 +20,7 @@
     { id: "other", label: "Other funds" },
     { id: "stocks", label: "Stocks by sector" },
     { id: "etf", label: "Sector ETFs" },
-    { id: "rest", label: "Not read" },
+    { id: "rest", label: "The rest" },
   ];
   const FUNDS = ["SPY", "QQQ", "IWM", "DIA"];
   const SECTOR_ETFS = [["XLK", "Tech"], ["XLC", "Comms"], ["XLY", "Cyclicals"], ["XLF", "Financials"], ["XLV", "Health care"], ["XLI", "Industrials"], ["XLP", "Staples"], ["XLE", "Energy"], ["XLB", "Materials"], ["XLU", "Utilities"], ["XLRE", "Real estate"]];
@@ -298,7 +298,7 @@
   const L = window.FlowsUI.lux, T = window.FlowsUI.luxTable, K = window.FlowsUI.marketKit;
   if (!L || !T || !K) return;
   const { ink, rgba } = L;
-  const DEG = Math.PI / 180, COLS = 12, GAP = 0.6, FLOOR = 0.07, FULL_LEAN = 0.4, SIDE = 0.5, HEAD = 18;
+  const DEG = Math.PI / 180, COLS = 12, GAP = 0.6, FLOOR = 0.07, FULL_LEAN = 0.4, SIDE = 0.5, HEAD = 18, inset = (W) => (W < 480 ? 12 : 14);
   const ROWS = [["stocks"], ["index", "funds"], ["other", "rest"], ["etf"]];
   const FONT = "\"Google Sans\", system-ui, sans-serif";
   const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t].map(Math.round);
@@ -320,30 +320,44 @@
     return { part, hi, lo };
   };
 
-  function skyline(M, measure, W, H, scale) {
-    const list = M.tiles.map((t) => ({ t, v: valueOf(t, measure) })).filter((q) => isNum(q.v) && q.v !== 0).sort((a, b) => Math.abs(b.v) - Math.abs(a.v));
-    if (!list.length) return null;
-    const R = ranker(list.map((q) => q.v), scale), top = Math.max(1e-9, ...M.tiles.map((t) => t.share || 0)), base = H - 8, room = H - 34, step = W / list.length;
-    const tiles = list.map((q, i) => { const hgt = room * R.part(q.v), x = step * (i + 0.5); return { id: q.t.id, group: q.t.group, label: q.t.label, v: q.v, k: (q.t.share || 0) / top, px: x, py: base - hgt, bx: x, by: base, pw: Math.max(3, step * 0.62), box: [x - step / 2, 0, x + step / 2, H] }; });
-    return { flat: true, W, H, tiles };
+  const total = (M, measure) => (measure === "premium" ? M.total : M.tiles.reduce((a, t) => a + Math.max(0, valueOf(t, measure) || 0), 0));
+
+  function bands(M, past, measure, W, H) {
+    const list = M.tiles.map((t) => ({ t, v: valueOf(t, measure) })).filter((q) => q.v > 0).sort((a, b) => b.v - a.v), sum = total(M, measure);
+    if (!list.length || !(sum > 0)) return null;
+    const old = past ? [...past.values()] : [], before = old.reduce((a, t) => a + Math.max(0, valueOf(t, measure) || 0), 0), then = (t) => { const q = past && past.get(t.id), v = q ? valueOf(q, measure) : null; return v > 0 && before > 0 ? v / before : 0; };
+    const gap = 1, room = W - gap * (list.length - 1), top = Math.max(1e-9, ...M.tiles.map((t) => t.share || 0)), held = list.reduce((a, q) => a + q.v, 0), was = list.reduce((a, q) => a + then(q.t), 0), y0 = 17, y1 = H - 62, thick = 25;
+    let x = 0, u = 0;
+    const tiles = list.map((q) => { const w = room * q.v / held, w0 = was > 0 ? room * then(q.t) / was : w, s = { id: q.t.id, group: q.t.group, label: q.t.label, v: q.v, part: q.v / sum, was: before > 0 ? then(q.t) : null, k: (q.t.share || 0) / top, x, w, u, w0, px: x + w / 2, box: [x, 0, x + w + gap, H] }; x += w + gap; u += w0 + gap; return s; });
+    return { kind: "bands", W, H, y0, y1, thick, old: before > 0, tiles };
   }
 
-  function bench(M, measure, W, H, scale) {
-    if (W < 640 || H < 320) return skyline(M, measure, W, H, scale);
+  function leans(M, measure, W, H) {
+    const list = M.tiles.map((t) => ({ t, v: valueOf(t, measure) })).filter((q) => isNum(q.v) && q.v !== 0).sort((a, b) => b.v - a.v);
+    if (!list.length) return null;
+    const up = Math.max(0, list[0].v), down = Math.max(0, -list[list.length - 1].v), top = Math.max(1e-9, ...M.tiles.map((t) => t.share || 0)), room = H - 44, mid = 22 + room * up / ((up + down) || 1), step = W / list.length;
+    return { kind: "leans", W, H, mid, tiles: list.map((q, i) => { const px = step * (i + 0.5); return { id: q.t.id, group: q.t.group, label: q.t.label, v: q.v, k: (q.t.share || 0) / top, px, py: mid - room * q.v / ((up + down) || 1), pw: Math.max(3, step * 0.62), box: [px - step / 2, 0, px + step / 2, H] }; }) };
+  }
+
+  function bench(M, past, measure, W, H, scale) {
+    if (W < 640 || H < 320) return measure === "lean" ? leans(M, measure, W, H) : bands(M, past, measure, W, H);
     const by = new Map(M.groups.map((g) => [g.id, g])), rows = ROWS.map((ids) => ids.map((id) => by.get(id)).filter(Boolean)).filter((r) => r.length);
     if (!rows.length) return null;
-    const R = ranker(M.tiles.map((t) => valueOf(t, measure)), scale), pitch = 30 * DEG, dist = 120, m = { l: 2, r: 2, t: 14, b: 4 }, xr = COLS / 2, sin = Math.sin(pitch), cos = Math.cos(pitch);
-    const S = (W - m.l - m.r) / (COLS + 0.5), LAB = 48 + SIDE * 0.25 * S;
-    const geo = (pz) => {
-      const hm = Math.max(24 / S, (pz * sin - (LAB + 18) / S - SIDE * 0.5 * sin) / cos), z = rows.map((_, i) => pz * ((rows.length - 1) / 2 - i)), far = z[0] + pz * 0.3, near = z[z.length - 1] - LAB / S / sin;
-      const pts = [[-xr, 0, near], [xr, 0, near], [xr, 0, far], [-xr, 0, far], [-xr, hm, z[0]], [xr, hm, z[0]]], b = boxOf(pts, pitch, dist);
-      return { hm, z, far, near, b, sw: (W - m.l - m.r) / (b.x1 - b.x0), sh: (H - m.t - m.b) / (b.y1 - b.y0) };
+    const R = ranker(M.tiles.map((t) => valueOf(t, measure)), scale), pitch = 30 * DEG, dist = 120, m = { l: 2, r: 2, t: 16, b: 4 }, xr = COLS / 2, sin = Math.sin(pitch), cos = Math.cos(pitch);
+    const S = (W - m.l - m.r) / (COLS + 0.5), LAB = 48 + SIDE * 0.25 * S, was = (t) => { const q = measure === "premium" && past && past.get(t.id); return q && q.share > 0 && M.total > 0 ? q.share * M.total : null; };
+    const tops = rows.map((segs) => Math.max(0, ...segs.flatMap((g) => g.tiles.map((t) => Math.max(R.part(valueOf(t, measure)), R.part(was(t)))))));
+    const geo = (T) => {
+      const own = [0];
+      for (let i = 1; i < rows.length; i++) own.push(own[i - 1] - ((LAB + HEAD) / S + T * tops[i] * cos) / sin - SIDE * 0.5);
+      const back = own[0] + SIDE, front = own[own.length - 1] - LAB / S / sin, c = (back + front) / 2, z = own.map((v) => v - c), far = back - c, near = front - c;
+      const b = boxOf([[-xr, 0, near], [xr, 0, near], [xr, 0, far], [-xr, 0, far], [-xr, T * tops[0], z[0]], [xr, T * tops[0], z[0]]], pitch, dist);
+      return { z, far, near, b, sw: (W - m.l - m.r) / (b.x1 - b.x0), sh: (H - m.t - m.b) / (b.y1 - b.y0) };
     };
-    let lo = 1, hi = 12;
-    for (let i = 0; i < 26; i++) { const mid = (lo + hi) / 2, g = geo(mid); if (g.sh >= g.sw) lo = mid; else hi = mid; }
+    let lo = 0, hi = 60;
+    for (let i = 0; i < 30; i++) { const mid = (lo + hi) / 2, g = geo(mid); if (g.sh >= g.sw) lo = mid; else hi = mid; }
     const G = geo(lo), at = Math.min(G.sw, G.sh), cam = camera({ cx: m.l + (W - m.l - m.r) / 2 - (G.b.x0 + G.b.x1) / 2 * at, cy: m.t + (H - m.t - m.b) / 2 - (G.b.y0 + G.b.y1) / 2 * at, scale: at, pitch, dist });
     const line = G.z.map((z) => Math.max(G.near, z - (LAB - 8) / (cam(0, 0, z).k * at * sin))), lid = SIDE / 2;
-    const tall = G.hm * Math.min(1, ...G.z.slice(1).map((z, i) => { const foot = cam(0, 0, z + lid).y; return (foot - cam(0, 0, line[i]).y - HEAD) / (foot - cam(0, G.hm, z + lid).y); }));
+    const tall = lo * Math.min(1, ...G.z.slice(1).map((z, i) => { const foot = cam(0, 0, z + lid).y, high = foot - cam(0, lo * tops[i + 1], z + lid).y; return high < 1 ? 1 : (foot - cam(0, 0, line[i]).y - HEAD) / high; })), least = 2 / at;
     const top = Math.max(1e-9, ...M.tiles.map((t) => t.share || 0)), tiles = [], heads = [];
     rows.forEach((segs, ri) => {
       const n = segs.reduce((a, g) => a + g.tiles.length, 0), step = COLS / (n + (segs.length - 1) * GAP);
@@ -351,14 +365,15 @@
       segs.forEach((g, k) => {
         heads.push({ id: g.id, ri, x: x0 + (k ? step * 0.1 : 0) });
         g.tiles.forEach((t, i) => {
-          const x = x0 + step * (i + 0.5), z = G.z[ri], v = valueOf(t, measure), h = R.part(v) * tall, b = cam(x, 0, z), q = cam(x, h, z), u = b.k * at, half = Math.max(16, step * u * 0.46);
-          tiles.push({ id: t.id, group: g.id, label: t.label, x, z, v, h, k: (t.share || 0) / top, px: q.x, py: q.y, bx: b.x, by: b.y, pz: b.z, unit: u, room: step * u, box: [b.x - half, Math.min(q.y, b.y - 20) - 6, b.x + half, b.y + 36] });
+          const x = x0 + step * (i + 0.5), z = G.z[ri], v = valueOf(t, measure), h = isNum(v) && v !== 0 ? Math.max(least, R.part(v) * tall) : 0, then = was(t), b = cam(x, 0, z), q = cam(x, h, z), u = b.k * at, half = Math.max(16, step * u * 0.46);
+          tiles.push({ id: t.id, group: g.id, label: t.label, x, z, v, h, was: then === null ? null : R.part(then) * tall, k: (t.share || 0) / top, px: q.x, py: q.y, bx: b.x, by: b.y, pz: b.z, unit: u, room: step * u, box: [b.x - half, Math.min(q.y, b.y - 20) - 6, b.x + half, b.y + 36] });
         });
         x0 += step * g.tiles.length + step * GAP;
       });
     });
-    return { W, H, cam, xr, z: G.z, line, near: G.near, far: G.far, sin, tiles, order: tiles.slice().sort((a, b) => b.pz - a.pz), heads };
+    return { kind: "bench", W, H, cam, xr, z: G.z, line, near: G.near, far: G.far, sin, tiles, order: tiles.slice().sort((a, b) => b.pz - a.pz), heads };
   }
+  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { floor: Object.freeze({ ...window.FlowsUI.floor, bench }) }));
 
   const glows = new Map();
   function glow(c) {
@@ -377,36 +392,94 @@
   const lampOf = (t) => { const slate = ink("--s-gray"); return !t || !t.lean || t.lean.cat === "level" ? slate : mix(slate, ink(t.lean.cat === "up" ? "--up" : "--down"), 0.35 + 0.65 * Math.sqrt(Math.min(1, Math.abs(t.lean.ratio) / FULL_LEAN))); };
   const lit = (k) => 0.14 + 0.86 * Math.pow(Math.min(1, Math.max(0, k)), 0.42);
 
-  function paintSkyline(ctx, SC, tileOf, on) {
-    const hotW = ink("--white-hot"), white = ink("--white");
-    ctx.strokeStyle = rgba(white, 0.16);
-    ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(0, SC.tiles[0].by + 0.5); ctx.lineTo(SC.W, SC.tiles[0].by + 0.5); ctx.stroke();
-    let edge = -99, n = 0;
+  function tags(ctx, list, W, y, on) {
+    let edge = -99;
+    ctx.textAlign = "left";
+    for (const q of list) {
+      const w = Math.max(...q.text.map((x) => ctx.measureText(x).width)), at = Math.max(inset(W), Math.min(W - inset(W) - w, q.x - w / 2)), x = Math.max(at, edge + 8);
+      if (x - at > 12 || x + w > W - 4) continue;
+      q.text.forEach((x0, i) => { ctx.fillStyle = UI.cssVar(i ? "--label-3" : on && on !== q.id ? "--label-3" : "--label-1"); ctx.fillText(x0, x, y + 13 * i); });
+      edge = x + w;
+    }
+  }
+
+  function paintBands(ctx, SC, tileOf, on, say) {
+    const hotW = ink("--white-hot"), white = ink("--white"), { y0, y1, thick, W } = SC, bar = 7, mid = (y0 + bar + y1) / 2, duo = SC.tiles.slice(0, 2), font = (w, n) => { ctx.font = w + " " + n + "px " + FONT; };
+    const edge = (a, b, down) => ctx.bezierCurveTo(down ? a : b, mid, down ? b : a, mid, down ? b : a, down ? y1 : y0 + bar);
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
     for (const s of SC.tiles) {
-      const c = lampOf(tileOf(s.id)), hot = mix(c, hotW, 0.66), k = lit(s.k), dim = on && on !== s.id ? 0.35 : 1, x = s.px - s.pw / 2, Q = s.pw * (1 + 1.6 * k);
+      const c = lampOf(tileOf(s.id)), hot = mix(c, hotW, 0.66), k = lit(s.k), dim = on && on !== s.id ? 0.3 : 1;
+      ctx.globalAlpha = dim;
+      if (SC.old) { ctx.fillStyle = rgba(white, 0.12 + 0.34 * k); ctx.fillRect(s.u, y0, Math.max(0.6, s.w0), bar); }
+      ctx.beginPath();
+      ctx.moveTo(s.u, y0 + bar); edge(s.u, s.x, true); ctx.lineTo(s.x + s.w, y1); edge(s.u + s.w0, s.x + s.w, false); ctx.closePath();
+      const g = ctx.createLinearGradient(0, y0, 0, y1);
+      g.addColorStop(0, rgba(white, SC.old ? 0.035 : 0)); g.addColorStop(1, rgba(c, 0.08 + 0.3 * k));
+      ctx.fillStyle = g;
+      ctx.fill();
+      const slab = ctx.createLinearGradient(0, y1, 0, y1 + thick);
+      slab.addColorStop(0, rgba(c, 0.2 + 0.5 * k)); slab.addColorStop(1, rgba(c, 0.05 + 0.13 * k));
+      ctx.fillStyle = slab;
+      ctx.fillRect(s.x, y1, Math.max(0.6, s.w), thick);
+      const Q = Math.min(s.w, 120) * 0.7 + 8;
+      ctx.globalAlpha = (0.1 + 0.4 * k) * dim;
+      ctx.drawImage(glow(c), s.px - Q, y1 - Q * 0.42, Q * 2, Q * 0.84);
+      ctx.globalAlpha = dim;
+      ctx.fillStyle = rgba(hot, 0.4 + 0.6 * k);
+      ctx.fillRect(s.x, y1 - 0.8, Math.max(0.6, s.w), 1.8);
+    }
+    ctx.restore();
+    if (SC.old && duo.length === 2 && !on) {
+      const from = duo[1].u + duo[1].w0 + 0.5, to = duo[1].x + duo[1].w + 0.5, then = duo[0].was + duo[1].was, now = duo[0].part + duo[1].part;
+      ctx.strokeStyle = rgba(hotW, 0.85);
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(from, y0); ctx.lineTo(from, y0 + bar); edge(from, to, true); ctx.lineTo(to, y1 + thick); ctx.stroke();
+      font(500, 12);
+      const a = F.pct(then, 0), b = F.pct(now, 0), side = to + 8 + ctx.measureText(b).width < W ? 1 : -1;
+      ctx.fillStyle = UI.cssVar("--label-2"); ctx.textAlign = "right"; ctx.fillText(a, from - 6, y0 - 5);
+      ctx.fillStyle = UI.cssVar("--label-1"); ctx.textAlign = side > 0 ? "left" : "right"; ctx.fillText(b, to + 7 * side, y1 - 7);
+    }
+    font(400, 11);
+    if (SC.old) { ctx.fillStyle = UI.cssVar("--label-3"); ctx.textAlign = "left"; ctx.fillText(say.when, inset(W), y0 - 5); }
+    font(500, 12);
+    const own = on && SC.tiles.find((s) => s.id === on), tag = (s) => ({ id: s.id, x: s.px, text: [s.label, s.part < 0.005 ? "<1%" : F.pct(s.part, 0)] });
+    tags(ctx, (own ? [tag(own)] : SC.tiles.filter((s) => s.part >= 0.02).map(tag)), W, y1 + thick + 15, on);
+  }
+
+  function paintLeans(ctx, SC, tileOf, on, say) {
+    const hotW = ink("--white-hot"), white = ink("--white");
+    ctx.strokeStyle = rgba(white, 0.2);
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(0, Math.round(SC.mid) + 0.5); ctx.lineTo(SC.W, Math.round(SC.mid) + 0.5); ctx.stroke();
+    for (const s of SC.tiles) {
+      const c = lampOf(tileOf(s.id)), hot = mix(c, hotW, 0.66), k = lit(s.k), dim = on && on !== s.id ? 0.3 : 1, x = s.px - s.pw / 2, y = Math.min(SC.mid, s.py), tall = Math.max(1, Math.abs(s.py - SC.mid));
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
       ctx.globalAlpha = dim;
-      const g = ctx.createLinearGradient(0, s.py, 0, s.by);
-      g.addColorStop(0, rgba(c, 0.16 + 0.5 * k));
-      g.addColorStop(1, rgba(c, 0.03));
+      const g = ctx.createLinearGradient(0, s.py, 0, SC.mid);
+      g.addColorStop(0, rgba(c, 0.3 + 0.45 * k)); g.addColorStop(1, rgba(c, 0.05));
       ctx.fillStyle = g;
-      ctx.fillRect(x, s.py, s.pw, s.by - s.py);
-      ctx.globalAlpha = (0.2 + 0.7 * k) * dim;
-      ctx.drawImage(glow(c), s.px - Q, s.py - Q * 0.7, Q * 2, Q * 1.4);
-      ctx.globalAlpha = dim;
+      ctx.fillRect(x, y, s.pw, tall);
       ctx.fillStyle = rgba(hot, 0.45 + 0.55 * k);
-      ctx.fillRect(x, s.py - 0.8, s.pw, 1.8);
+      ctx.fillRect(x, s.py - 0.9, s.pw, 1.8);
       ctx.restore();
-      ctx.font = "400 11px " + FONT;
-      const tw = ctx.measureText(s.label).width, tx = Math.max(0, Math.min(x, SC.W - tw));
-      if (on ? on === s.id : tx > edge + 12 && n < 5) { ctx.textAlign = "left"; ctx.fillStyle = UI.cssVar(on ? "--label-1" : "--label-2"); ctx.fillText(s.label, tx, s.py - 8); edge = tx + tw; n++; }
+    }
+    ctx.font = "500 12px " + FONT;
+    const all = SC.tiles, own = on && all.find((s) => s.id === on), pad = inset(SC.W), put = [], bars = all.map((s) => [s.px - s.pw / 2, Math.min(SC.mid, s.py), s.px + s.pw / 2, Math.max(SC.mid, s.py)]);
+    ctx.textAlign = "left";
+    for (const s of own ? [own] : all.slice().sort((a, b) => Math.abs(b.v) - Math.abs(a.v)).slice(0, 10)) {
+      const text = s.label + " " + say.value(s.v), w = ctx.measureText(text).width, up = s.v > 0, x = Math.max(pad, Math.min(SC.W - pad - w, s.px - (up ? s.pw / 2 : w - s.pw / 2))), y = up ? s.py - 7 : s.py + 15, b = [x - 6, y - 11, x + w + 6, y + 3];
+      if (!own && put.concat(bars).some((q) => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1])) continue;
+      put.push(b);
+      ctx.fillStyle = UI.cssVar(put.length < 3 ? "--label-1" : "--label-2");
+      ctx.fillText(text, x, y);
     }
   }
 
   function paintBench(ctx, SC, M, tileOf, on, text) {
-    if (SC.flat) return paintSkyline(ctx, SC, tileOf, on);
+    if (SC.kind === "bands") return paintBands(ctx, SC, tileOf, on, text);
+    if (SC.kind === "leans") return paintLeans(ctx, SC, tileOf, on, text);
     const cam = SC.cam, white = ink("--white"), hotW = ink("--white-hot"), one = UI.cssVar("--label-1"), two = UI.cssVar("--label-2"), three = UI.cssVar("--label-3"), group = on ? on.split(":")[0] : null;
     const write = (str, x, y, font, fill, align) => { ctx.font = font; ctx.textAlign = align || "center"; ctx.fillStyle = fill; ctx.fillText(str, x, y); return ctx.measureText(str).width; };
     const line = (a, b, style, w) => { ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.strokeStyle = style; ctx.lineWidth = w || 1; ctx.stroke(); };
@@ -436,6 +509,7 @@
     });
     const quad = (p, fill) => { ctx.beginPath(); p.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y))); ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); };
     const ramp = (y0, y1, stops) => { const g = ctx.createLinearGradient(0, y0, 0, y1); for (const [p, css] of stops) g.addColorStop(p, css); return g; };
+    const ghosts = [];
     for (const s of SC.order) {
       const c = lampOf(tileOf(s.id)), hot = mix(c, hotW, 0.66), dim = on && on !== s.id ? 0.3 : 1, k = lit(s.k), d = Math.min(SIDE, s.room / s.unit * 0.52) / 2;
       const P = (x, y, z) => cam(s.x + x * d, y, s.z + z * d), a0 = P(-1, 0, -1), b0 = P(1, 0, -1), c0 = P(1, 0, 1), d0 = P(-1, 0, 1);
@@ -467,7 +541,17 @@
       line({ x: a1.x + 0.5, y: a1.y }, { x: a0.x + 0.5, y: a0.y }, ramp(a1.y, a0.y, [[0, rgba(hotW, 0.16 + 0.4 * k)], [1, rgba(white, 0.03)]]));
       line(a1, b1, rgba(hot, 0.45 + 0.55 * k), on === s.id ? 2.6 : 1.8);
       ctx.restore();
+      if (s.was !== null && Math.abs(P(0, s.was, -1).y - a1.y) > 5) {
+        const p0 = P(-1.35, s.was, -1), p1 = P(1.35, s.was, -1), far = Math.abs(p0.y - a1.y) > 24;
+        line(p0, p1, rgba(white, (far ? 0.8 : 0.45) * dim), 1);
+        if (far) line({ x: s.px, y: p0.y + 1 }, { x: s.px, y: a1.y - (s.was > s.h ? 6 : -6) }, rgba(white, 0.22 * dim));
+        if (far && !on) ghosts.push(p1);
+      }
     }
+    const taken = SC.tiles.filter((s) => s.v !== null).map((s) => { const half = Math.min(SIDE, s.room / s.unit * 0.52) / 2, x0 = cam(s.x - half, s.h, s.z - half), x1 = cam(s.x + half, 0, s.z + half); return [x0.x - 6, Math.min(x0.y, x1.y) - 8, x1.x + 6, x1.y + 4]; });
+    ctx.font = f2;
+    const long = ctx.measureText(text.when + "'s share").width;
+    for (const p of ghosts) { const x = p.x + 7, y = p.y + 4; if (!taken.some((b) => x < b[2] && x + long > b[0] && y - 9 < b[3] && y + 2 > b[1])) write(text.when + "'s share", x, y, f2, three, "left"); }
     for (const s of SC.tiles) {
       const y = s.by + s.unit * SIDE * 0.5 * SC.sin + 14;
       ctx.font = f1;
@@ -479,10 +563,11 @@
     }
   }
 
+  const HOLD_MS = 1200;
   const WEEK = { Mon: "Monday", Tue: "Tuesday", Wed: "Wednesday", Thu: "Thursday", Fri: "Friday" };
 
   K.view("floor", (panel, kit) => {
-    const { D, M: base } = kit, S = { basis: "session", measure: "premium", scale: "log", sel: null, over: null, picked: false }, body = kit.body("Floor");
+    const { D, M: base } = kit, S = { basis: "session", measure: "premium", scale: "linear", sel: null, over: null, picked: false }, body = kit.body("Floor");
     const plot = h("div", { class: "mk-plot mk-bench" }), cv = h("canvas", { class: "lx-cv", role: "img" }), foot = h("div", { class: "mk-fl-foot" }), side = h("div", { class: "mk-fl-side" });
     plot.append(cv, foot);
     body.append(plot, side);
@@ -491,14 +576,14 @@
     let model3 = null, SC = null, table = null, W = 0, H = 0, bases = null, past = null, when = null;
 
     const kind = () => MEASURES.find((q) => q.id === S.measure), money0 = (v) => (S.measure === "volume" ? F.num(v) : S.measure === "lean" ? moneyS(v) : F.money(v));
-    const text = { value: money0, group: (g) => (S.measure === "volume" ? (g.vol === null ? "" : F.num(g.vol)) : F.money(g.prem) + (g.share === null ? "" : "  " + (g.share < 0.005 ? "<1%" : F.pct(g.share, 0)))) };
+    const text = { value: money0, get when() { return when; }, group: (g) => (S.measure === "volume" ? (g.vol === null ? "" : F.num(g.vol)) : F.money(g.prem) + (g.share === null ? "" : "  " + (g.share < 0.005 ? "<1%" : F.pct(g.share, 0)))) };
     const tileOf = (id) => model3.tiles.find((t) => t.id === id);
 
     function draw() {
       const w = plot.clientWidth, hh = plot.clientHeight, dpr = Math.min(3, window.devicePixelRatio || 1);
       if (!model3 || w < 8 || hh < 8) return;
       if (w !== W || hh !== H || cv.width !== Math.round(w * dpr)) { W = w; H = hh; cv.width = Math.round(w * dpr); cv.height = Math.round(hh * dpr); SC = null; }
-      if (!SC) SC = bench(model3, S.measure, w, hh - (foot.offsetHeight || 0), S.scale);
+      if (!SC) SC = bench(model3, past, S.measure, w, hh - (foot.offsetHeight || 0), S.scale);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, hh);
       if (SC) paintBench(ctx, SC, model3, tileOf, S.over || S.sel, text);
@@ -508,25 +593,32 @@
       const list = t.basis === "session" && t.sess ? t.sess.tickers.filter((x) => x.r && isNum(x.prem)).map((x) => ({ t: x.t, prem: x.prem, net: x.net, sided: x.gross })) : (t.nameList || []).map((x) => ({ t: x.t, prem: x.prem, net: x.net, sided: x.up + x.down }));
       return list.sort((a, b) => b.prem - a.prem).slice(0, 8);
     }
+    let seats = 0;
+    const seatsOf = () => (side.clientWidth >= 420 && side.clientHeight > 200 && plot.clientHeight > 240 ? Math.floor((side.clientHeight - 26) / 25) : 0);
     function build() {
       top = Math.max(1e-9, ...model3.tiles.map((t) => t.share || 0));
       const of = (t) => valueOf(t, S.measure), out = [];
-      const list = model3.tiles.filter((t) => isNum(of(t))).sort((a, b) => Math.abs(of(b)) - Math.abs(of(a)));
+      const list = model3.tiles.filter((t) => isNum(of(t))).sort((a, b) => Math.abs(of(b)) - Math.abs(of(a))), own = (t, who) => who.length && !(who.length === 1 && who[0].t === t.label);
+      let left = S.sel || S.chose || model3.basis === "session" ? 0 : (seats = seatsOf()) - list.length;
       for (const t of list) {
         const net = netOf(t), prem = valueOf(t, "premium"), who = names(t), b = boundsOf(t);
         const was = past && past.get(t.id);
-        out.push({ id: t.id, t, label: t.group === "etf" ? t.label : fullOf(t), small: t.group === "etf" || t.group === "index" ? t.sub : t.group === "rest" ? "the rest" : "", rest: t.group === "rest", was: was && isNum(was.share) ? was.share : null, prem, vol: valueOf(t, "volume"), share: t.share, rel: t.share === null ? null : t.share / top, net, lean: isNum(net) && prem > 0 ? net / prem : null, b, who: who.length === 1 && who[0].t === t.label ? "" : who.map((x) => x.t).join("  "), why: whyNull(t, "lean") });
-        if (S.sel === t.id && who.length && !(who.length === 1 && who[0].t === t.label)) for (const x of who) { const nb = leanBounds(x.net, x.prem, x.sided); out.push({ id: t.id + "/" + x.t, child: x.t, prem: x.prem, vol: null, share: x.prem / model3.total, rel: x.prem / model3.total / top, net: x.net, lean: isNum(x.net) && x.prem > 0 ? x.net / x.prem : null, b: nb, who: "" }); }
+        out.push({ id: t.id, t, label: t.group === "etf" ? t.label : fullOf(t), small: t.group === "etf" || t.group === "index" ? t.sub : t.group === "rest" ? "only a total" : "", rest: t.group === "rest", was: was && isNum(was.share) ? was.share : null, prem, vol: valueOf(t, "volume"), share: t.share, rel: t.share === null ? null : t.share / top, net, lean: isNum(net) && prem > 0 ? net / prem : null, b, who: who.length === 1 && who[0].t === t.label ? "" : who.map((x) => x.t).join("  "), why: whyNull(t, "lean") });
+        const shown = !own(t, who) ? [] : S.sel === t.id ? who : left > 1 ? who.slice(0, left) : [];
+        if (S.sel !== t.id) left -= shown.length;
+        for (const x of shown) { const nb = leanBounds(x.net, x.prem, x.sided); out.push({ id: t.id + "/" + x.t, child: x.t, prem: x.prem, vol: null, share: x.prem / model3.total, rel: x.prem / model3.total / top, net: x.net, lean: isNum(x.net) && x.prem > 0 ? x.net / x.prem : null, b: nb, who: "" }); }
       }
       return out;
     }
 
-    const label = (n, r) => {
-      const was = n.mkL;
-      if (was === (r.child || r.label)) return;
-      n.mkL = r.child || r.label;
+    const label = (n, r, c) => {
+      const small = r.small && (!r.rest || c.w > 128) ? r.small : "", key = (r.child || r.label) + "|" + small;
+      if (n.mkL === key) return;
+      n.mkL = key;
+      n.title = r.rest ? "The feed gives this part only as a total, with no class and no side." : "";
       const go = n.querySelector(".lx-go"), A = window.FlowsUI.asset;
-      n.replaceChildren(...[go, r.child ? h("span", { class: "mk-ind", "aria-hidden": "true" }) : null, r.child && A ? A.mark(r.child, { size: 16 }) : null, h("b", { class: "lx-tk" + (r.child || r.rest ? " is-kid" : "") }, r.child || r.label), r.small ? h("small", { class: "lx-tf" }, r.small) : null].filter(Boolean));
+      if (r.child && A) A.load().catch(() => null);
+      n.replaceChildren(...[go, r.child ? h("span", { class: "mk-ind", "aria-hidden": "true" }) : null, r.child && A ? A.mark(r.child, { size: 16 }) : null, h("b", { class: "lx-tk" + (r.child || r.rest ? " is-kid" : "") }, r.child || r.label), small ? h("small", { class: "lx-tf" }, small) : null].filter(Boolean));
     };
     let top = 1;
     const cols = (w, coarse) => [
@@ -536,33 +628,33 @@
       when ? T.cell.text((r) => (isNum(r.was) && isNum(r.share) ? (Math.abs(r.share - r.was) < 0.0005 ? "0.0" : F.signed((r.share - r.was) * 100, 1)) : r.child ? "\u2060" : null), { k: "pv", t: "vs " + when.slice(0, 3), min: 46, p: 4, by: (r) => (isNum(r.was) && isNum(r.share) ? r.share - r.was : null), said: "Change in share since " + when + ", in points" }) : null,
       T.cell.range((r) => ({ v: r.lean, lo: r.b && r.b[0], hi: r.b && r.b[1], why: r.why }), { t: "Lean, \u00b150%", min: 92, w: "minmax(92px, 1.1fr)", p: 3, half: 0.5, said: "Bullish less bearish premium over all premium, by convention; the bracket allows for premium with no stated side" }),
       T.cell.text((r) => (isNum(r.lean) ? F.pct(r.lean, 0, true) : r.child ? "" : null), { k: "ln", t: w < 420 ? "Lean" : "", min: 40, p: 1, by: (r) => r.lean, tone: true }),
-      T.cell.money((r) => r.net, { k: "nt", t: "Net", min: 66, p: 5 }),
-      T.cell.text((r) => (isNum(r.vol) ? F.num(r.vol) : r.child ? "" : null), { k: "vl", t: "Contracts", min: 62, p: 6, by: (r) => r.vol }),
+      T.cell.money((r) => r.net, { k: "nt", t: "Net lean", min: 66, p: 5, said: "Bullish less bearish premium, by convention. The tide's net is calls less puts." }),
+      T.cell.text((r) => (isNum(r.vol) ? F.num(r.vol) : r.child ? "\u2060" : null), { k: "vl", t: "Contracts", min: 62, p: 6, by: (r) => r.vol }),
       { k: "wh", t: "Largest names", min: 190, w: "minmax(190px, 1.1fr)", l: true, p: 7, f(n, r, c) { const all = r.who ? r.who.split(/\s+/) : [], out = []; let left = c.w; for (const t of all) { left -= 8 * t.length + 8; if (left < 0) break; out.push(t); } T.put(n, out.length ? out.join("  ") : "\u2060"); T.why(n, all.length > out.length ? all.join(", ") : null); } },
     ];
     table = kit.list(side, {
       label: "Classes by premium, share and lean", cols, key: (r) => r.id, fill: [24, 30],
       href: (r) => (r.child ? kit.open(r.child) : null),
       said: (r) => (r.child ? r.child + ", premium " + F.money(r.prem) + ". Open its page." : r.label + ", premium " + (isNum(r.prem) ? F.money(r.prem) : "not read") + (r.share === null ? "" : ", " + F.pct(r.share, 0) + " of all") + (r.lean === null ? "" : ", lean " + F.pct(r.lean, 0, true)) + ". Show its names."),
-      pick(r) { if (r.child) return false; S.sel = S.sel === r.id ? null : r.id; refresh(); return true; },
+      pick(r) { if (r.child) return false; S.sel = S.sel === r.id ? null : r.id; S.chose = true; refresh(); return true; },
       peek(r) { S.over = r && !r.child ? r.id : null; draw(); }, on: (r) => r.id === S.sel,
     }, { few: 12, word: "smaller", title: "Every class" });
 
-    const scale = h("button", { type: "button", class: "ui-more", onclick: () => { S.scale = S.scale === "log" ? "linear" : "log"; SC = null; words(); draw(); } });
-    foot.append(h("span", { class: "mk-key", "data-tone": "down" }, "bearish"), h("span", { class: "mk-key", "data-tone": "up" }, "bullish, by convention"), h("span", { class: "ui-mod-sp" }), scale);
-    const words = () => { scale.textContent = S.scale === "log" ? "Ranked heights" : "True heights"; scale.title = S.scale === "log" ? "Heights rank the classes on a log scale. Press for heights in proportion." : "Heights are in proportion. Press for a log scale that shows the small classes."; };
+    const scale = h("button", { type: "button", class: "ui-more", onclick: () => { S.scale = S.scale === "log" ? "linear" : "log"; SC = null; words(); draw(); } }), drawnAs = h("span");
+    foot.append(h("span", { class: "mk-key", "data-tone": "down" }, "bearish"), h("span", { class: "mk-key", "data-tone": "up" }, "bullish, by convention"), h("span", { class: "ui-mod-sp" }), drawnAs, scale);
+    const words = () => { const log = S.scale === "log"; drawnAs.textContent = log ? "Heights are logarithms" : "Heights in proportion"; scale.textContent = log ? "Draw in proportion" : "Use a log scale"; scale.title = log ? "" : "A log scale tells the small classes apart."; };
     words();
 
     const hit = (e) => { const b = cv.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top; return SC ? [...(SC.order || SC.tiles)].reverse().find((s) => x >= s.box[0] && x <= s.box[2] && y >= s.box[1] && y <= s.box[3]) || null : null; };
     cv.addEventListener("pointermove", (e) => { if (e.pointerType === "touch") return; const s = hit(e), id = s ? s.id : null; if (id === S.over) return; S.over = id; cv.style.cursor = id ? "pointer" : ""; draw(); note(); });
     cv.addEventListener("pointerleave", () => { if (S.over) { S.over = null; draw(); note(); } });
-    cv.addEventListener("click", (e) => { const s = hit(e); S.sel = s && S.sel !== s.id ? s.id : null; refresh(); });
+    cv.addEventListener("click", (e) => { const s = hit(e); S.sel = s && S.sel !== s.id ? s.id : null; S.chose = true; refresh(); });
 
     function note() {
       const t = S.over || S.sel ? tileOf(S.over || S.sel) : null;
       if (!t) { kit.read("Floor", null); return; }
       const net = netOf(t), prem = valueOf(t, "premium"), vol = valueOf(t, "volume");
-      kit.read("Floor", [h("b", { class: "mk-rd-t" }, fullOf(t)), isNum(prem) ? kit.pair("premium", F.money(prem)) : h("span", { class: "mk-rd" }, whyNull(t, S.measure)), t.share === null ? null : kit.pair("share", F.pct(t.share, 1)), isNum(net) ? kit.pair("net", moneyS(net), base.toneOf(net)) : null, isNum(vol) ? kit.pair("contracts", F.num(vol)) : null]);
+      kit.read("Floor", [h("b", { class: "mk-rd-t" }, fullOf(t)), isNum(prem) ? kit.pair("premium", F.money(prem)) : h("span", { class: "mk-rd" }, whyNull(t, S.measure)), t.share === null ? null : kit.pair("share", F.pct(t.share, 1)), isNum(net) ? kit.pair("net lean", moneyS(net), base.toneOf(net)) : null, isNum(vol) ? kit.pair("contracts", F.num(vol)) : null]);
     }
 
     function refresh() { table.set(build()); draw(); note(); }
@@ -596,13 +688,24 @@
       if (S.sel && !tileOf(S.sel)) S.sel = null;
       kit.say("Floor", answer(model3, S.measure, past, when));
       const sess = model3.basis === "session", f = model3.funds, day = sess ? f.session : model3.session, at = sess ? f.readAt : base.readAt(alerts) || (alerts && alerts.generatedAt);
-      kit.note("Floor", (day ? F.day(day) : "") + (at && F.time(at) !== DASH ? ", " + F.time(at) : ""), h("button", { type: "button", class: "ui-more mk-basis", onclick: () => { S.basis = sess ? "flagged" : "session"; S.picked = true; bases.pick(sess ? 0 : 1); remake(); address(); } }, sess ? "whole session" : "flagged windows"));
+      const stamp = (day ? F.day(day) : "") + (at && F.time(at) !== DASH ? ", " + F.time(at) : "");
+      kit.note("Floor", S.measure === "lean" ? [stamp + "; every print with a stated side, not the feed's tide", stamp + "; every sided print", stamp] : stamp);
       cv.setAttribute("aria-label", "The trading floor: one block for each class, height by " + kind().noun + ". The table beside it holds the same figures.");
       SC = null;
       refresh();
     }
-    if (window.ResizeObserver) new ResizeObserver(() => { if (plot.clientWidth !== W || plot.clientHeight !== H) draw(); }).observe(plot);
+    if (window.ResizeObserver) new ResizeObserver(() => { if (plot.clientWidth !== W || plot.clientHeight !== H) draw(); if (model3 && model3.basis !== "session" && !S.chose && seatsOf() !== seats) table.set(build()); }).observe(plot);
     kit.need("funds");
-    return { paint(changed) { if (!model3 || ["alerts", "market", "funds", "universe"].some((k) => changed.has(k))) remake(); }, leave() { S.over = null; kit.read("Floor", null); } };
+    const PARTS = ["alerts", "market", "funds", "universe"];
+    let held = 0;
+    return {
+      paint(changed) {
+        const late = !model3 && PARTS.some((k) => D[k] === undefined);
+        if (late) { if (!held && PARTS.some((k) => D[k] !== undefined)) held = setTimeout(remake, HOLD_MS); return; }
+        clearTimeout(held);
+        if (!model3 || PARTS.some((k) => changed.has(k))) remake();
+      },
+      leave() { S.over = null; kit.read("Floor", null); },
+    };
   });
 })();

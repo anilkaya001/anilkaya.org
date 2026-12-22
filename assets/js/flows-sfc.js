@@ -34,8 +34,8 @@
     keyShort: "Minus (−) means paid. Plus (+) means received.",
     sideKey: "Plus (+): takers bought. The Ledger shows it as minus (−).",
     leanNone: "Waiting for the first held window.",
-    by: { all: "By tilt", sector: "By premium", name: "By premium" },
-    names: (n) => n + " names by premium",
+    by: { all: "by tilt, exposure against market-cap share", sector: "by premium", name: "by premium" },
+    names: (n, shown) => (shown < n ? "largest " + shown + " of " + grouped(n) + " by premium" : grouped(n) + " names by premium"),
     none: (list) => "No held windows: " + list + ".",
     openSession: (label) => "Open the " + label,
     paidHead: { all: "Sector", sector: "Name", name: "Contract" },
@@ -58,7 +58,7 @@
     group: { held: "Held", noside: "Side unknown", outside: "Outside" },
     proof: { up: ["▲", "Sign holds for any split"], down: ["▼", "Sign holds for any split"], open: ["◇", "Sign undecided: side unknown is as large"], even: ["=", "Net is zero"] },
     strip: {
-      held: (h, t) => (t === null ? h + " held, shed count not recorded" : t > h ? h + " of " + grouped(t) : h + " held"),
+      held: (h, t) => (t === null ? h + " held, total not recorded" : t > h ? h + " of " + grouped(t) : h + " held"),
       tide: (at) => (at ? "as of " + at : "no sector tide"),
       windows: (at) => (at ? "as of " + at : "no window time"),
       unreadable: "not readable",
@@ -168,6 +168,7 @@
     S.scope = h.scope;
     S.period = h.period;
     S.w = h.w;
+    if (/[#&]view=books(&|$)/.test(location.hash)) S.tab = "ledger";
   }
 
   function writeHash() {
@@ -609,9 +610,9 @@
   function ray(svg, x0, x1, y, w, side, k) {
     if (x1 - x0 < 0.4) return;
     const x = K.f1(x0), width = K.f1(x1 - x0), glow = w + 24;
-    s("rect", { class: "lx-halo", x, width, y: K.f1(y - glow / 2), height: K.f1(glow), fill: "url(#sfG" + side + ")", opacity: (0.35 + 0.65 * k).toFixed(2) }, svg);
+    s("rect", { class: "lx-halo", x, width, y: K.f1(y - glow / 2), height: K.f1(glow), fill: "url(#sfG" + side + ")", opacity: K.f3(0.35 + 0.65 * k) }, svg);
     if (w >= 3) s("rect", { x, width, y: K.f1(y - w / 2), height: K.f1(w), fill: "url(#sfC" + side + ")" }, svg);
-    else s("path", { d: "M" + x + " " + K.f1(y) + "h" + width, stroke: K.hot(side === "a" ? "ice" : "amber"), "stroke-width": K.f1(w), "stroke-opacity": (0.55 + 0.45 * k).toFixed(2), fill: "none" }, svg);
+    else s("path", { d: "M" + x + " " + K.f1(y) + "h" + width, stroke: K.hot(side === "a" ? "ice" : "amber"), "stroke-width": K.f1(w), "stroke-opacity": K.f3(0.55 + 0.45 * k), fill: "none" }, svg);
   }
 
   function drawBeam(n, r, c, top, cap) {
@@ -738,10 +739,11 @@
     P.rows = d.paid.rows.map((r) => (r.kind === "name" ? { ...r, t: r.key } : r));
     P.topName = P.names.length ? P.names[0].T : 0;
     put($("sfPaidT"), WORDS.view[kind]);
-    put($("sfPaidCap"), WORDS.by[kind]);
+    put($("sfPaidCap"), WORDS.by[small() ? "sector" : kind]);
+    if (small() && kind === "all") P.rows = P.rows.slice().sort((a, b) => b.T - a.T);
     data(root, "names", P.names.length ? "1" : "0");
     put($("sfPaidNone"), d.paid.empty.length ? WORDS.none(d.paid.empty.join(", ")) : "");
-    put($("sfNamesCap"), P.names.length ? WORDS.names(grouped(d.paid.of)) : "");
+    put($("sfNamesCap"), P.names.length ? WORDS.names(d.paid.of, P.names.length) : "");
     const tree = kind === "all" && WALL.matches && P.names.length > 0;
     P.flat = tree || (kind !== "all" && !small());
     setList(listOn("paid", $("sfPaidList"), mainCols, $("sfPaidAll")), tree ? treeOf(P.rows, P.names, 4) : P.rows, 24, P.flat ? [24, 34] : [32, 84]);

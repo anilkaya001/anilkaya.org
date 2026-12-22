@@ -418,7 +418,7 @@
     const prev = MAPS.get(host);
     if (prev) prev.destroy();
     const S = prev ? prev.state : { view: null, ink: "level", levels: true, gamma: true, sel: null, hover: null };
-    const api = { state: S, model: null, layout: null, want: typeof raw.expiry === "function" ? raw.expiry : null, destroy() { S.dead = true; if (api.ro) api.ro.disconnect(); host.removeAttribute("aria-busy"); }, ro: null };
+    const api = { state: S, model: null, layout: null, want: typeof raw.expiry === "function" ? raw.expiry : null, quotes: raw.card && raw.card.engine ? raw.card.engine.quotes : null, destroy() { S.dead = true; if (api.ro) api.ro.disconnect(); host.removeAttribute("aria-busy"); }, ro: null };
     S.dead = false;
     MAPS.set(host, api);
     host.setAttribute("aria-busy", "true");
@@ -478,7 +478,8 @@
     const checked = c && c.checked !== null ? "Arbitrage checks ran on " + c.checked + " strike and calendar pairs: " + (c.violations === 0 ? "none broken" : c.violations + " broken") + (c.repaired ? ", " + c.repaired + " " + (c.repaired === 1 ? "expiry" : "expiries") + " repaired" : "") + (c.flat ? ", " + c.flat + " left as one level" : "") + "." : null;
     const lastDay = m.rows.length ? m.rows[m.rows.length - 1].expiry : null;
     const eventLine = m.event.expiry === null || m.event.shown ? null : lastDay !== null && m.event.expiry < lastDay ? "The expiry holding the report, " + F.day(m.event.expiry) + ", is not mapped." : "The next report falls after the last expiry mapped.";
-    const foot = h("p", { class: "vm-foot" }, [checked, eventLine, m.more > 0 ? m.more + " later " + (m.more === 1 ? "expiry is" : "expiries are") + " not mapped." : null].filter(Boolean).join(" "));
+    const q = api.quotes, at = q && q.basis === "preclose" && q.at ? "Quotes read " + F.day(String(q.at).slice(0, 10)) + " " + F.time(q.at) + ", spot " + F.px(q.px) + "." : null;
+    const foot = h("p", { class: "vm-foot" }, [at, checked, eventLine, m.more > 0 ? m.more + " later " + (m.more === 1 ? "expiry is" : "expiries are") + " not mapped." : null].filter(Boolean).join(" "));
 
     wrap.append(bar, read, stage, keys, tiles, foot, twin, desc);
     host.replaceChildren(wrap);
@@ -563,8 +564,22 @@
       }
       if (L.spot !== null) s("text", { class: "vm-spot-t", x: L.spot, y: GEO.TOP - 10, "text-anchor": "middle", text: "Spot " + F.px(m.spot, 2) }, gAxis);
       if (UI.lux && S.levels && L.levels.length) {
-        const used = L.spot === null ? [] : [[L.spot - 36, L.spot + 36]];
-        for (const l of L.levels) { const run = l.runs[0], x = run && run[0] ? run[0][0] : null, t = l.label.replace(/ wall$/i, "").replace(/^Gamma flip$/i, "Flip") + " " + F.px(l.strike, l.strike % 1 ? 2 : 0), w = t.length * 5.6; if (x === null) continue; for (const [at, edge] of [[x - 4, "end"], [x + 4, "start"]]) { const a = edge === "end" ? at - w : at, b = a + w; if (a < 0 || b > L.width || used.some((u) => a < u[1] + 6 && b > u[0] - 6)) continue; used.push([a, b]); s("text", { class: "vm-level-t", "data-level": l.id, x: at, y: GEO.TOP - 10, "text-anchor": edge, text: t }, gAxis); break; } }
+        const spot = gAxis.querySelector(".vm-spot-t"), put = spot ? [{ a: L.spot - 36, b: L.spot + 36, el: spot, edge: "middle" }] : [], wait = [];
+        const free = (a, b, but) => a >= 0 && b <= L.width && !put.some((u) => u !== but && a < u.b + 6 && b > u.a - 6);
+        for (const l of L.levels) {
+          const run = l.runs[0], x = run && run[0] ? run[0][0] : null, t = l.label.replace(/ wall$/i, "").replace(/^Gamma flip$/i, "Flip").replace(/^Max pain$/i, "Pain") + " " + F.px(l.strike, l.strike % 1 ? 2 : 0), w = t.length * 5.6;
+          if (x === null) continue;
+          const at = [["end", x - 4 - w, x - 4], ["start", x + 4, x + 4 + w]].find((q) => free(q[1], q[2], null));
+          if (!at) { wait.push({ l, x, t, w }); continue; }
+          const el = s("text", { class: "vm-level-t", "data-level": l.id, x: at[0] === "end" ? at[2] : at[1], y: GEO.TOP - 10, "text-anchor": at[0], text: t }, gAxis);
+          put.push({ a: at[1], b: at[2], el, edge: at[0] });
+        }
+        for (const q of wait) {
+          const by = put.map((u) => { const g = q.w + 8; return { u, a: u.edge === "end" ? u.a - g : u.edge === "middle" ? u.a - g / 2 : u.a, b: u.edge === "start" ? u.b + g : u.edge === "middle" ? u.b + g / 2 : u.b }; }).filter((c) => free(c.a, c.b, c.u)).sort((c, d) => Math.abs((c.u.a + c.u.b) / 2 - q.x) - Math.abs((d.u.a + d.u.b) / 2 - q.x))[0];
+          if (!by) continue;
+          by.u.el.append(s("tspan", { class: "vm-level-t", "data-level": q.l.id, dx: 8, text: q.t }));
+          Object.assign(by.u, { a: by.a, b: by.b });
+        }
       }
       if (L.rail) {
         const [xa, xr, xf] = L.railX;

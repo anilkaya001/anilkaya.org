@@ -28,10 +28,11 @@ const REASONS = {
 
 const ALLOWED = [
   ["assets/js/flows-ask.js", 1, "month"],
-  ["assets/js/flows-market-vol.js", 2, "month"],
-  ["assets/js/flows-macro.js", 1, "month"],
-  ["assets/js/flows-moves.js", 4, "chart"],
-  ["assets/js/flows-pos.js", 1, "age"],
+  ["assets/js/flows-lux-name.js", 4, "month"],
+  ["assets/js/flows-market-vol.js", 1, "month"],
+  ["assets/js/flows-macro.js", 6, "month"],
+  ["assets/js/flows-macro-views.js", 4, "month"],
+  ["assets/js/flows-rotation.js", 1, "month"],
   ["assets/js/flows-strategy.js", 1, "dte"],
   ["assets/js/flows-ticker-volmap.js", 2, "month"],
   ["assets/js/flows-ticker.js", 1, "chart"],
@@ -60,6 +61,8 @@ const ALLOWED = [
   ["shared/flows-macro.js", 1, "month"],
   ["shared/flows-neuron-screen.js", 1, "month"],
   ["shared/flows-neuron.js", 6, "month"],
+  ["shared/flows-about-art.js", 3, "chart"],
+  ["shared/flows-atlas.js", 4, "chart"],
   ["shared/flows-pages.js", 1, "glyph"],
   ["shared/flows-pos-short.js", 2, "age"],
   ["shared/flows-quant-structures.js", 13, "dte"],
@@ -148,7 +151,7 @@ const plant = (name, f, transform, expect) => {
 
 plant("a horizon constant in a page", "assets/js/flows-boards.js", (t) => t.replace("const hz = model.hz", "const hz = 21").replace("hz = model.hz", "hz = 21"), /literal 21/);
 plant("a horizon constant in a leaf", "shared/flows-moves0.js", (t) => t.replace("export const EVENT_SESSIONS = HORIZON_SESSIONS;", "export const EVENT_SESSIONS = 21;"), /literal 21/);
-plant("the horizon in copy", "shared/flows-pages.js", (t) => t.replace("Earnings within ${HORIZON_SESSIONS} sessions", "Earnings within 21 sessions"), /literal 21/);
+plant("the horizon in copy", "shared/flows-pages.js", (t) => `${t}\nexport const SAID = "Earnings within 21 sessions";\n`, /literal 21/);
 plant("the horizon in a comparison", "shared/flows-oracle.js", (t) => t.replace("sessions <= HORIZON_SESSIONS", "sessions <= 21"), /literal 21/);
 plant("another window in a comparison", "shared/flows-oracle.js", (t) => t.replace("sessions <= HORIZON_SESSIONS", "sessions <= 30").replace("inWindow: fin(sessions) && 30", "inWindow: fin(sessions) && 30"), null);
 plant("a distance to a report compared with a number", "assets/js/flows-overview.js", (t) => `${t}\nconst late = v.ed <= 30;\n`, /compared with a number/);

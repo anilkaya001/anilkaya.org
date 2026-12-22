@@ -17,11 +17,16 @@
   }
 
   function spread(tags, gap, top, floor) {
-    const t = tags.slice().sort((a, b) => a.y - b.y || (a.o || 0) - (b.o || 0));
-    if (!t.length) return t;
-    t[0].y = Math.max(top, t[0].y);
-    for (let i = 1; i < t.length; i++) t[i].y = Math.max(t[i].y, t[i - 1].y + gap);
-    if (t[t.length - 1].y > floor) for (let i = t.length - 1; i >= 0; i--) t[i].y = Math.min(t[i].y, floor - gap * (t.length - 1 - i));
+    const t = tags.slice().sort((a, b) => a.y - b.y || (a.o || 0) - (b.o || 0)), last = Math.max(top, floor - gap * (t.length - 1)), pools = [];
+    t.forEach((q, i) => {
+      pools.push([q.y - gap * i, 1]);
+      for (let k = pools.length - 1; k > 0 && pools[k - 1][0] > pools[k][0]; k--) {
+        const [a, m] = pools[k - 1], [b, n] = pools[k];
+        pools.splice(k - 1, 2, [(a * m + b * n) / (m + n), m + n]);
+      }
+    });
+    let i = 0;
+    for (const [z, n] of pools) for (let k = 0; k < n; k++, i++) if (n > 1 || z < top || z > last) t[i].y = clampTo(z, top, last) + gap * i;
     return t;
   }
 
@@ -30,8 +35,8 @@
     return v.map((x) => (known(x) && b ? x / b - 1 : null));
   }
 
-  function curved(pts) {
-    const n = pts.length, at = (p) => (Math.round(p[0] * 10) / 10) + " " + (Math.round(p[1] * 10) / 10);
+  function curved(pts, f = String) {
+    const n = pts.length, at = (p) => f(p[0]) + " " + f(p[1]);
     if (n < 2) return "";
     if (n === 2) return "M" + at(pts[0]) + "L" + at(pts[1]);
     let d = "M" + at(pts[0]);
@@ -52,7 +57,7 @@
   const U = window.FlowsUI, L = U && U.lux, T = U && U.luxTable;
   if (!L || !T || U.bench) return;
   const { h, s, F, DASH } = U, { beam, point, pathOf, smooth, runs, svgIn, stage, f1 } = L;
-  const PHONE = matchMedia("(max-width: 899.98px)"), WIDE = matchMedia("(min-width: 2000px)");
+  const PHONE = matchMedia("(max-width: 899.98px)"), WIDE = matchMedia("(min-width: 2000px)"), ROOM = matchMedia("(min-width: 1200px)"), roomy = () => ROOM.matches;
   const $ = (id) => document.getElementById(id);
 
   async function json(url) {
@@ -94,32 +99,30 @@
   let dlg = null;
   function sheet(title, note, fill) {
     if (!dlg) {
-      const x = h("button", { type: "button", class: "lx-ib", "aria-label": "Close", onclick: () => dlg.close() }, U.glyph("x"));
-      dlg = h("dialog", { class: "bx-sheet", "aria-labelledby": "bxSheetT" }, h("header", { class: "ui-mod-h" }, h("h2", { class: "ui-mod-t", id: "bxSheetT" }), h("span", { class: "lx-meta" }), h("span", { class: "ui-mod-sp" }), x), h("div", { class: "bx-sheet-b", tabindex: "0", role: "region", "aria-labelledby": "bxSheetT" }));
-      dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
-      ($("flowsMain") || document.body).append(dlg);
+      dlg = L.sheet({ id: "bxSheet", title });
+      for (const [k, v] of [["tabindex", "0"], ["role", "region"], ["aria-labelledby", dlg.title.id]]) dlg.body.setAttribute(k, v);
     }
-    const body = dlg.lastChild;
-    dlg.querySelector("h2").textContent = title;
-    dlg.querySelector(".lx-meta").textContent = note || "";
-    body.replaceChildren();
-    if (!dlg.open) dlg.showModal();
-    body.scrollTop = 0;
-    fill(body);
-    return dlg;
+    dlg.title.textContent = title;
+    dlg.meta.textContent = note || "";
+    dlg.body.replaceChildren();
+    if (dlg.el.open) dlg.title.focus({ preventScroll: true }); else dlg.open();
+    dlg.body.scrollTop = 0;
+    fill(dlg.body);
+    return dlg.el;
   }
 
   const span = (a, b) => (a && b ? F.day(F.trtDay(a)) + " " + F.time(a, false) + " to " + F.day(F.trtDay(b)) + " " + F.time(b) : "");
   const more = (text, onclick, label) => h("button", { type: "button", class: "ui-more", "aria-haspopup": "dialog", "aria-label": label || null, onclick }, text);
-  const shut = () => { if (dlg && dlg.open) dlg.close(); };
+  const shut = () => { if (dlg) dlg.close(); };
+  const hang = (pane, go) => { const to = flow() ? pane : pane.querySelector(".ui-mod-h"); if (go.parentNode !== to) to.append(go); };
   function whole(id, title, note, make, rows, host) {
     const go = more("", () => sheet(title, typeof note === "function" ? note() : note, (body) => make(body, null).set(rows())));
     const pane = $(id);
     go.hidden = true;
     if (pane.bxMore) pane.bxMore.remove();
     pane.bxMore = go;
-    pane.querySelector(".ui-mod-h").append(go);
-    return make(host || $(id + "B"), (shown, n) => { go.hidden = shown >= n; go.textContent = "+" + (n - shown) + " more"; go.setAttribute("aria-label", n - shown + " more: " + title); });
+    hang(pane, go);
+    return make(host || $(id + "B"), (shown, n) => { hang(pane, go); go.hidden = shown >= n; go.textContent = "+" + (n - shown) + " more"; go.setAttribute("aria-label", n - shown + " more: " + title); });
   }
 
   function say(id, text, right, again) {
@@ -261,6 +264,7 @@
   }
 
   const tall = (coarse) => coarse || flow();
+  const under = (o = {}) => ({ ...T.cell.name(o), f(n, r, c) { n.classList.add("is-over"); T.cell.name(o).f(n, r, c); } });
   function headScale(host, key, sig, draw) {
     const c = host.querySelector('.lx-th [data-k="' + key + '"]'), w = c ? c.clientWidth : 0;
     if (!w || c.bxSig === w + "|" + sig) return;
@@ -311,9 +315,10 @@
   }
   const markets = (odds) => new Map((odds && Array.isArray(odds.events) ? odds.events : []).filter((e) => e.markets && e.markets.length).map((e) => [e.at + "|" + e.event, e.markets[0]]));
   const marketSaid = (m) => (m.outcome ? m.outcome + ": " : "") + m.question + (m.thin ? " Thin market." : "");
-  const marketPx = (m) => F.pct(m.price, 0) + (m.thin ? " \u25cb" : "");
+  const chance = (p) => (p >= 0.9995 && p < 1 ? ">" + F.pct(0.999, 1) : F.pct(p, p > 0 && p < 1 && (p > 0.99 || p < 0.01) ? 1 : 0));
+  const marketPx = (m) => chance(m.price) + (m.thin ? " \u25cb" : "");
   const upNext = (rows, now) => { const n = rows.find((r) => Date.parse(r.at) > now); return n ? [h("span", null, "Next"), h("b", null, n.name), h("span", null, F.day(n.day) + " " + F.time(n.at))] : null; };
 
-  const flow = () => PHONE.matches;
-  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { bench: Object.freeze({ ...pure, $, known, json, views, sheet, shut, more, whole, span, say, rest, read, absent, present, wait, scrub, months, scale, trace, lastOf, lines, stacked, tall, headScale, weekday, dated, releases, markets, marketSaid, marketPx, upNext, flow, PHONE, WIDE }) }));
+  const flow = () => PHONE.matches, few = (n) => (flow() ? n || 12 : undefined);
+  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { bench: Object.freeze({ ...pure, curved: (pts) => curved(pts, f1), $, known, json, views, sheet, shut, more, hang, whole, span, say, rest, read, absent, present, wait, scrub, months, scale, trace, lastOf, lines, stacked, tall, under, roomy, headScale, weekday, dated, releases, markets, marketSaid, marketPx, chance, upNext, flow, few, PHONE, WIDE }) }));
 })();

@@ -4,9 +4,9 @@
   const UI = window.FlowsUI, L = UI && UI.lux, T = UI && UI.luxTable, K = UI && UI.marketKit, M = UI && UI.marketModel;
   if (!L || !T || !K || !M) return;
   const { h, s, F, DASH } = UI;
-  const { stage, svgIn, beam, point, smooth, nextId, f1, ink, rgba, hot, hue } = L;
+  const { stage, svgIn, beam, point, smooth, nextId, f1, f3, ink, rgba, hot, hue } = L;
   const { num, times } = M;
-  const FUNDS = ["SPY", "QQQ", "IWM", "DIA"], LARGE = 5e10, MONTH = 21, HALF = Math.log(2) * 1.5;
+  const FUNDS = ["SPY", "QQQ", "IWM", "DIA"], LARGE = 5e10, HALF = Math.log(2) * 1.5;
   const TENORS = [["v1", 1], ["v5", 5], ["v7", 7], ["v14", 14], ["v30", 30], ["v60", 60], ["v90", 90], ["v180", 180], ["v365", 365]];
   const pct = (v, dp = 0) => F.pct(v, dp), pts = (v) => (num(v) === null ? null : F.signed(v * 100, 1)), times2 = (v) => F.px(v, 2) + "\u00d7";
 
@@ -15,13 +15,13 @@
     if (!U || !Array.isArray(U.t)) return null;
     const c = {};
     for (const k of ["iv30", "rv20", "ivp", "dIv1d", "vrpPost", "mcap", "ed"]) c[k] = M.column(U, k);
-    const at = (k, i) => num(c[k][i]), rows = [];
+    const at = (k, i) => num(c[k][i]), rows = [], S = M.okFeed(D.strips), hz = F.horizon(U.hz) ? U.hz : null, gone = F.elapsed(U.sessionDate, U.ahead || [], M.dayOf(S) || U.sessionDate);
     U.t.forEach((t, i) => {
-      const iv = at("iv30", i), rv = at("rv20", i);
-      if (iv > 0 && rv > 0) rows.push({ t, iv, rv, ratio: iv / rv, ivp: at("ivp", i), d1: at("dIv1d", i), post: at("vrpPost", i), mcap: at("mcap", i), ed: at("ed", i) });
+      const iv = at("iv30", i), rv = at("rv20", i), ed = at("ed", i), left = ed === null || gone === null || ed < gone ? null : ed - gone;
+      if (iv > 0 && rv > 0) rows.push({ t, iv, rv, ratio: iv / rv, ivp: at("ivp", i), d1: at("dIv1d", i), post: at("vrpPost", i), mcap: at("mcap", i), ed, left, soon: hz !== null && left !== null && left <= hz });
     });
-    const funds = FUNDS.map((t) => { const st = N && N.ivrv && N.ivrv[t] ? N.ivrv[t].stats : null; return st && num(st.iv) > 0 && num(st.rv) > 0 ? { t, fund: true, iv: st.iv, rv: st.rv, ratio: st.iv / st.rv, ivp: null, d1: null, post: null, mcap: null, ed: null } : null; }).filter(Boolean);
-    return { rows, funds, day: U.sessionDate, dear: rows.filter((r) => r.iv > r.rv).length, cheap: rows.filter((r) => r.iv < r.rv).length, iv: M.median(rows.map((r) => r.iv)), rv: M.median(rows.map((r) => r.rv)) };
+    const funds = FUNDS.map((t) => { const st = N && N.ivrv && N.ivrv[t] ? N.ivrv[t].stats : null; return st && num(st.iv) > 0 && num(st.rv) > 0 ? { t, fund: true, iv: st.iv, rv: st.rv, ratio: st.iv / st.rv, ivp: null, d1: null, post: null, mcap: null, ed: null, left: null, soon: false } : null; }).filter(Boolean);
+    return { rows, funds, day: U.sessionDate, hz, dear: rows.filter((r) => r.iv > r.rv).length, cheap: rows.filter((r) => r.iv < r.rv).length, iv: M.median(rows.map((r) => r.iv)), rv: M.median(rows.map((r) => r.rv)) };
   }
 
   const cloudSaid = (m) => {
@@ -52,6 +52,7 @@
     let mark = () => {};
     stage(host, (el, W, H) => {
       const small = W < 560, left = small ? 44 : 52, right = 12, top = 8, foot = 34, base = H - foot, ih = base - top, iw = W - left - right, LO = 0.1, oct = Math.min(ih / Math.log2(1.3 / LO), iw / Math.log2(2.2 / LO)), HI = LO * Math.pow(2, ih / oct), XHI = LO * Math.pow(2, iw / oct);
+      const past = (r) => [r.rv < LO ? -1 : r.rv > XHI ? 1 : 0, r.iv < LO ? 1 : r.iv > HI ? -1 : 0], off = all.filter((r) => past(r).some(Boolean)), low = (k) => off.some((r) => r[k] < LO);
       const X = (v) => left + Math.log2(Math.max(LO, Math.min(XHI, v)) / LO) * oct, Y = (v) => base - Math.log2(Math.max(LO, Math.min(HI, v)) / LO) * oct;
       const dpr = Math.min(3, window.devicePixelRatio || 1), cv = h("canvas", { class: "lx-cv mk-cloud", width: Math.round(W * dpr), height: Math.round(H * dpr), "aria-hidden": "true" }), g = cv.getContext("2d");
       const under = svgIn(el, W, H, ""), defs = s("defs", null, under), clip = nextId("v");
@@ -59,8 +60,8 @@
       el.append(cv);
       const svg = svgIn(el, W, H, cloudSaid(m));
       for (const v of [0.1, 0.2, 0.4, 0.8, 1.6, 3.2]) {
-        if (v <= XHI) { const px = Math.round(X(v)) + 0.5; s("path", { class: "lx-hair", d: `M${px} ${top}V${base}` }, under); s("text", { class: "lx-tx-3", x: px, y: H - 6, "text-anchor": v === LO ? "start" : "middle", text: pct(v) }, under); }
-        if (v <= HI) { const py = Math.round(Y(v)) + 0.5; s("path", { class: "lx-hair", d: `M${left} ${py}H${W - right}` }, under); s("text", { class: "lx-tx-3", x: left - 14, y: py + 3.5, "text-anchor": "end", text: pct(v) }, under); }
+        if (v <= XHI) { const px = Math.round(X(v)) + 0.5; s("path", { class: "lx-hair", d: `M${px} ${top}V${base}` }, under); s("text", { class: "lx-tx-3", x: px, y: H - 6, "text-anchor": v === LO ? "start" : "middle", text: (v === LO && low("rv") ? "\u2264" : "") + pct(v) }, under); }
+        if (v <= HI) { const py = Math.round(Y(v)) + 0.5; s("path", { class: "lx-hair", d: `M${left} ${py}H${W - right}` }, under); s("text", { class: "lx-tx-3", x: left - 14, y: py + 3.5, "text-anchor": "end", text: (v === LO && low("iv") ? "\u2264" : "") + pct(v) }, under); }
       }
       const line = (k) => { const x0 = Math.max(LO, LO / k), x1 = Math.min(XHI, HI / k); return x1 > x0 ? [X(x0), base - Math.log2(x0 * k / LO) * oct, X(x1), base - Math.log2(x1 * k / LO) * oct] : null; };
       for (const [k, text] of [[2, "twice"], [0.5, "half"]]) {
@@ -85,8 +86,14 @@
         const ice = ink("--ice"), lit = ink("--ice-hot"), white = ink("--white-hot"), glow = (c) => { const q = h("canvas", { width: 64, height: 64 }), t = q.getContext("2d"), r = t.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, rgba(c, 0.55)); r.addColorStop(0.35, rgba(c, 0.16)); r.addColorStop(1, rgba(c, 0)); t.fillStyle = r; t.fillRect(0, 0, 64, 64); return q; };
         const halo = glow(ice), haloW = glow(white), cap = Math.max(...m.rows.map((r) => r.mcap || 0)) || 1, grow = small ? 0.75 : W > 1200 ? 1.35 : 1;
         for (const r of all.slice().sort((a, b) => (a.fund ? 1 : 0) - (b.fund ? 1 : 0) || Math.abs(Math.log(a.ratio)) - Math.abs(Math.log(b.ratio)))) {
-          const x = X(r.rv), y = Y(r.iv), k = Math.min(1, Math.abs(Math.log(r.ratio)) / 0.9), rad = (r.fund ? 3 : 1.35 + 3.2 * Math.sqrt((r.mcap || 0) / cap)) * grow, hr = rad * (r.fund ? 5 : 3 + 3 * k), soon = r.ed !== null && r.ed >= 0 && r.ed <= MONTH;
+          const x = X(r.rv), y = Y(r.iv), k = Math.min(1, Math.abs(Math.log(r.ratio)) / 0.9), rad = (r.fund ? 3 : 1.35 + 3.2 * Math.sqrt((r.mcap || 0) / cap)) * grow, hr = rad * (r.fund ? 5 : 3 + 3 * k), soon = r.soon, [dx, dy] = past(r);
           pos.set(r.t, { x, y, rad, r });
+          if (dx || dy) {
+            const len = Math.hypot(dx, dy), ux = dx / len, uy = dy / len, sx = x - 3 * ux, sy = y - 3 * uy;
+            g.beginPath(); g.moveTo(sx + 4 * ux, sy + 4 * uy); g.lineTo(sx - 2 * ux - 3 * uy, sy - 2 * uy + 3 * ux); g.lineTo(sx - 2 * ux + 3 * uy, sy - 2 * uy - 3 * ux); g.closePath();
+            g.fillStyle = rgba(r.fund ? white : ice, 0.75); g.fill();
+            continue;
+          }
           g.globalAlpha = r.fund ? 0.9 : 0.12 + 0.75 * k;
           g.drawImage(r.fund ? haloW : halo, x - hr, y - hr, hr * 2, hr * 2);
           g.globalAlpha = 1;
@@ -97,28 +104,41 @@
         }
       }
 
-      const boxes = [], count = (n, word, sign) => {
-        const v = small ? 0.235 : W > 1200 ? 0.13 : 0.15, x = X(v) + sign * 14, y = Y(v) + (sign > 0 ? 14 : -4), w = 74 + (sign > 0 ? 74 : 0), q = s("text", { class: "lx-tx-3", x: f1(x), y: f1(y), "text-anchor": sign > 0 ? "start" : "end" }, svg);
+      const boxes = [], count = (n, word, over) => {
+        const x = over ? left + 10 : W - right - 8, y = over ? top + 28 : base - 26, w = 34 + 6.2 * word.length, q = s("text", { class: "lx-tx-3", x: f1(x), y: f1(y), "text-anchor": over ? "start" : "end" }, svg);
         s("tspan", { class: "lx-tx-1 mk-n", text: F.int(n) }, q);
         s("tspan", { dx: 5, text: word }, q);
-        boxes.push(sign > 0 ? [x, y - 14, x + w, y + 4] : [x - w, y - 14, x, y + 4]);
+        boxes.push([over ? x : x - w, y - 12, over ? x + w : x, y + 4]);
       };
-      count(m.dear, "dearer", -1);
-      count(m.cheap, W > 1200 ? "cheaper than they moved" : "cheaper", 1);
+      count(m.dear, "dearer", true);
+      count(m.cheap, "cheaper", false);
       s("text", { class: "lx-tx-3", x: left + 10, y: top + 11, text: "Implied, next 30 days" }, svg);
       s("text", { class: "lx-tx-3", x: W - right - 8, y: base - 9, "text-anchor": "end", text: "Realised, last 20 sessions" }, svg);
       boxes.push([left, top, left + 130, top + 16], [W - right - 150, base - 22, W - right, base]);
       const hit = (b) => boxes.some((q) => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]) || b[0] < left || b[2] > W - right || b[1] < top || b[3] > base;
-      const bigs = m.rows.filter((r) => r.mcap >= LARGE), far = bigs.slice().sort((a, b) => Math.abs(Math.log(b.ratio)) - Math.abs(Math.log(a.ratio))), mega = bigs.slice().sort((a, b) => b.mcap - a.mcap), pickN = small ? 6 : W > 1200 ? 34 : 18, want = [];
-      for (let i = 0; want.length < pickN && i < bigs.length; i++) for (const r of [mega[i], far[i]]) if (r && !want.includes(r)) want.push(r);
-      for (const r of m.funds.concat(want.slice(0, pickN))) {
+      const bigs = m.rows.filter((r) => r.mcap >= LARGE), far = bigs.slice().sort((a, b) => Math.abs(Math.log(b.ratio)) - Math.abs(Math.log(a.ratio))), mega = bigs.slice().sort((a, b) => b.mcap - a.mcap), pickN = small ? 7 : W > 1200 ? 34 : 18, want = [], lights = [...pos.values()];
+      for (let i = 0; want.length < 4 * pickN && i < bigs.length; i++) for (const r of [mega[i], far[i]]) if (r && !want.includes(r)) want.push(r);
+      const lit = (b, own) => lights.reduce((n, q) => n + (q !== own && q.x > b[0] - 2 && q.x < b[2] + 2 && q.y > b[1] - 1 && q.y < b[3] + 2 ? 1 : 0), 0);
+      const WAYS = [[0.8, 0.6], [0.5, 0.87], [0.95, 0.3], [-0.87, -0.5], [-0.6, -0.8], [0, 1], [-0.95, 0.3], [0, -1]], apart = (p, w) => {
+        for (let d = 20; d <= 92; d += 12) for (const [ax, ay] of WAYS) {
+          const ex = p.x + ax * d, ey = p.y + ay * d, x = ax > 0.3 ? ex + 3 : ax < -0.3 ? ex - w - 3 : ex - w / 2, y = ay > 0.8 ? ey + 11 : ay < -0.7 ? ey - 3 : ey + 4, b = [x - 1, y - 10, x + w + 1, y + 2];
+          const way = [0.35, 0.5, 0.65, 0.8, 0.95].map((t) => [p.x + ax * d * t, p.y + ay * d * t]);
+          if (!hit(b) && !lit(b, p) && !boxes.some((q) => way.some(([u, v]) => u > q[0] && u < q[2] && v > q[1] && v < q[3]))) return [x, y, 0, `M${f1(p.x + ax * (p.rad + 2))} ${f1(p.y + ay * (p.rad + 2))}L${f1(ex)} ${f1(ey)}`, way];
+        }
+        return null;
+      };
+      let left2 = pickN;
+      for (const r of m.funds.concat(want)) {
         const p = pos.get(r.t);
-        if (!p) continue;
+        if (!p || (!r.fund && left2 <= 0)) continue;
         const w = 7.4 * r.t.length, gap = p.rad + 4, spots = [[p.x + gap, p.y + 4, 0], [p.x - gap - w, p.y + 4, 0], [p.x - w / 2, p.y - gap - 2, 0], [p.x - w / 2, p.y + gap + 10, 0]];
-        const spot = spots.find(([x, y]) => !hit([x - 1, y - 10, x + w + 1, y + 2]));
+        const open = spots.map((q) => [q[0], q[1], lit([q[0] - 1, q[1] - 10, q[0] + w + 1, q[1] + 2], p)]).filter(([x, y]) => !hit([x - 1, y - 10, x + w + 1, y + 2])).sort((a, b) => a[2] - b[2]), near = open[0] && open[0][2] <= (r.fund ? 9 : small ? 2 : 0) ? open[0] : null;
+        const spot = near || (!small && mega.indexOf(r) < 10 ? apart(p, w) : null);
         if (!spot) continue;
+        if (!r.fund) left2 -= 1;
+        if (spot[3]) { s("path", { class: "mk-lead", d: spot[3] }, svg); for (const [u, v] of spot[4]) boxes.push([u - 2, v - 2, u + 2, v + 2]); }
         boxes.push([spot[0] - 1, spot[1] - 10, spot[0] + w + 1, spot[1] + 2], [p.x - 3, p.y - 3, p.x + 3, p.y + 3]);
-        s("text", { class: r.fund ? "lx-tx-1" : "lx-tx-2", x: f1(spot[0]), y: f1(spot[1]), text: r.t }, svg);
+        s("text", { class: (r.fund ? "lx-tx-1" : "lx-tx-2") + " mk-over", x: f1(spot[0]), y: f1(spot[1]), text: r.t }, svg);
         p.named = true;
       }
 
@@ -209,6 +229,36 @@
     return out.sort((x, y) => Math.abs(y.now - y.year) - Math.abs(x.now - x.year));
   }
 
+  const moved = (q) => {
+    if (num(q.implied) === null || num(q.realized21) === null) return null;
+    const d = q.realized21 - q.implied;
+    return Math.abs(d) < 0.02 ? "The Nasdaq-100 moved together as its options imply." : "The Nasdaq-100 moved together " + (d > 0 ? "more" : "less") + " than its options imply.";
+  };
+
+  function together(host, q) {
+    const marks = [["implied, 30 days", q.implied, "white"], ["realised, 21 sessions", q.realized21, "ice"], ["63 sessions", q.realized63, "ice"]].filter((r) => num(r[1]) !== null).map(([k, v, tone], i) => ({ k, few: k.replace(/, 30 days$|^realised, /, ""), v, tone, i }));
+    if (marks.length < 2) { host.hidden = true; return; }
+    host.hidden = false;
+    stage(host, (el, W, H) => {
+      const lo = Math.min(0, ...marks.map((r) => r.v)), x0 = 6, x1 = W - 6, x = (v) => x0 + (v - lo) / (1 - lo) * (x1 - x0), y = Math.round(H * 0.56) + 0.5, svg = svgIn(el, W, H, "Correlation between the Nasdaq-100's members: " + marks.map((r) => r.k + " " + F.px(r.v, 2)).join(", ") + ".");
+      s("path", { class: "lx-rule-l", d: `M${x0} ${y}H${x1}` }, svg);
+      for (const v of [0, 0.25, 0.5, 0.75, 1]) { const px = Math.round(x(v)) + 0.5; s("path", { class: "lx-rule-l", d: `M${px} ${y}v5` }, svg); s("text", { class: "lx-tx-3", x: px, y: y + 17, "text-anchor": v === 0 && lo === 0 ? "start" : v === 1 ? "end" : "middle", text: v === 0 ? "0" : v === 1 ? "1" : F.px(v, 2) }, svg); }
+      const a = marks.find((r) => r.tone === "white"), b = marks.find((r) => r.tone === "ice");
+      if (a && b) beam(svg, `M${f1(x(a.v))} ${y}H${f1(x(b.v))}`, { tone: "ice", w: 1.6, k: 0.6, cap: "butt" });
+      const small = W < 430, gap = 10, tags = marks.map((r) => { const say = small ? r.few : r.k; return { ...r, say, w: 5.9 * (say.length + 5) + 2 }; }).sort((p, q2) => p.v - q2.v);
+      tags.forEach((t, i) => { const px = x(t.v); t.at = i === 0 ? px - t.w + 8 : px - 2; });
+      tags.forEach((t, i) => { t.at = Math.max(t.at, i ? tags[i - 1].at + tags[i - 1].w + gap : x0); });
+      for (let i = tags.length - 1, lim = x1; i >= 0; i--) { tags[i].at = Math.max(x0, Math.min(tags[i].at, lim - tags[i].w)); lim = tags[i].at - gap; }
+      for (const t of tags) {
+        const px = Math.round(x(t.v)) + 0.5, first = t.i < 2;
+        beam(svg, `M${px} ${y}V${y - (first ? 13 : 8)}`, { tone: t.tone, w: first ? 2 : 1.4, k: first ? 1 : 0.4, cap: "butt" });
+        const g = s("text", { class: "lx-tx-3", x: f1(t.at), y: y - 19 }, svg);
+        s("tspan", { text: t.say + " " }, g);
+        s("tspan", { class: "lx-tx-1", text: F.px(t.v, 2) }, g);
+      }
+    });
+  }
+
   function matrix(host, m) {
     stage(host, (el, W, H) => {
       const n = m.t.length, left = 40, foot = 18, c = Math.min(46, Math.floor((W - left) / (n - 1)), Math.floor((H - foot) / (n - 1))), svg = svgIn(el, W, H, "Correlation of daily moves between " + m.t.join(", ") + ".");
@@ -217,8 +267,8 @@
         for (let j = 0; j < i; j++) {
           const v = m.v[i][j], x = left + j * c, y = (i - 1) * c;
           if (v === null) continue;
-          s("rect", { x: x + 1, y: y + 1, width: c - 2, height: c - 2, rx: 3, fill: v > 0 ? hue("ice") : "none", "fill-opacity": v > 0 ? f1(0.05 + 0.75 * v * v) : null, stroke: v > 0 ? "none" : hue("ice"), "stroke-opacity": v > 0 ? null : f1(0.15 + 0.6 * Math.abs(v)) }, svg);
-          if (c >= 26) s("text", { class: v > 0.75 ? "lx-tx-0" : "mk-cell-t", x: f1(x + c / 2), y: f1(y + c / 2 + 4), "text-anchor": "middle", text: F.signed(v, 2).replace(/^\+/, "").replace(/0\./, ".") }, svg);
+          s("rect", { x: x + 1, y: y + 1, width: c - 2, height: c - 2, rx: 3, fill: v > 0 ? hue("ice") : "none", "fill-opacity": v > 0 ? f3(0.04 + 0.46 * v * v) : null, stroke: v > 0 ? "none" : hue("ice"), "stroke-opacity": v > 0 ? null : f3(0.15 + 0.6 * Math.abs(v)) }, svg);
+          if (c >= 26) s("text", { class: "mk-cell-t", x: f1(x + c / 2), y: f1(y + c / 2 + 4), "text-anchor": "middle", text: F.signed(v, 2).replace(/^\+/, "").replace(/0\./, ".") }, svg);
         }
       }
       for (let j = 0; j < n - 1; j++) s("text", { class: "lx-tx-2", x: f1(left + j * c + c / 2), y: (n - 1) * c + 14, "text-anchor": "middle", text: m.t[j] }, svg);
@@ -234,7 +284,7 @@
 
     const read = (r, aloud) => {
       if (!r) { kit.read("Vol", null); return; }
-      const parts = [kit.pair("", r.t), kit.pair("implied", pct(r.iv)), kit.pair("realised", pct(r.rv)), kit.pair("ratio", times2(r.ratio)), r.ivp === null ? null : kit.pair("of its year", M.nth(r.ivp)), r.ed === null || r.ed < 0 ? null : kit.pair("report in", times(r.ed, "session"))];
+      const parts = [kit.pair("", r.t), kit.pair("implied", pct(r.iv)), kit.pair("realised", pct(r.rv)), kit.pair("ratio", times2(r.ratio)), r.ivp === null ? null : kit.pair("of its year", M.nth(r.ivp)), r.left === null ? null : kit.pair("report", r.left ? "in " + times(r.left, "session") : "today")];
       if (kit.phone()) parts.push(h("a", { class: "ui-more", href: kit.open(r.t) }, "Open"));
       kit.read("Vol", parts);
       if (aloud) UI.announce(r.t + ", implied " + pct(r.iv) + ", realised " + pct(r.rv));
@@ -246,7 +296,7 @@
     const funds = kit.list(tgrid, {
       label: "Index funds, implied volatility", key: (r) => r.t, href: (r) => kit.open(r.t), said: (r) => r.t + ", 30-day implied " + pct(r.iv30, 1) + ". Open its page.", fill: [24, 30],
       cols: () => [
-        { ...who, min: 84, w: "minmax(84px, 1fr)", f(n, r, c) { who.f(n, r, c); const say = r.held ? M.weekday(r.day) + " close" : ""; if (n.mkL === say) return; n.mkL = say; const old = n.querySelector(".lx-tf"); if (old) old.remove(); if (say) n.append(h("small", { class: "lx-tf" }, say)); } },
+        { ...who, min: 84, w: "minmax(84px, 1fr)", f(n, r, c) { who.f(n, r, c); const say = r.held ? M.weekday(r.day) : ""; T.why(n, r.held ? "From the " + F.day(r.day) + " close" : null); if (n.mkL === say) return; n.mkL = say; const old = n.querySelector(".lx-tf"); if (old) old.remove(); if (say) n.append(h("small", { class: "lx-tf" }, say)); } },
         T.cell.text((r) => (r.iv30 === null ? null : pct(r.iv30, 1)), { k: "iv", t: "30 days", min: 46, by: (r) => r.iv30 }),
         T.cell.text((r) => (r.was === null ? null : pts(r.iv30 - r.was)), { k: "d", t: "Change", min: 46, p: 2, by: (r) => r.was, said: "Points since the last close", why: (r) => (r.was === null ? "No live curve for this fund" : null) }),
         T.cell.share((r) => ({ v: r.place, text: "\u2060", why: "No year of history", said: r.lo === null || r.hi === null ? null : "Between " + pct(r.lo, 1) + " and " + pct(r.hi, 1) + " over a year" }), { k: "yr", t: "In its year", l: true, min: 80, w: "minmax(80px, 1fr)", room: 0, p: 1 }),
@@ -259,20 +309,20 @@
       label: "Implied against realised, by name", key: (r) => r.t, href: (r) => kit.open(r.t), said: (r) => r.t + ", implied " + pct(r.iv) + " against " + pct(r.rv) + " realised. Open its page.", fill: [24, 28],
       peek: (r) => { if (!drawn) return; const at = drawn.mark(r ? r.t : null); read(r ? at : null); },
       cols: (w, coarse) => [
-        T.cell.name({ min: w > 600 ? 138 : coarse ? 96 : 76, fr: w > 600 || coarse ? 1.2 : 0.5, firm: w > 600 || coarse }),
+        T.cell.name({ min: w > 640 ? 160 : w > 600 ? 138 : coarse ? 96 : 76, fr: w > 600 || coarse ? 1.2 : 0.5, firm: w > 600 || coarse }),
         T.cell.text((r) => pct(r.iv), { k: "iv", t: "Implied", min: 46, by: (r) => r.iv }),
         T.cell.text((r) => pct(r.rv), { k: "rv", t: "Realised", min: 52, p: 1, by: (r) => r.rv }),
         T.cell.range((r) => ({ v: Math.log(r.ratio), said: times2(r.ratio) + " the last month's realised" }), { k: "ra", t: "Ratio", min: 70, w: "minmax(70px, 1fr)", half: HALF, tone: "ice", p: 2 }),
         T.cell.text((r) => times2(r.ratio), { k: "rx", t: "", min: 42, by: (r) => r.ratio }),
         T.cell.text((r) => (r.d1 === null ? null : pts(r.d1)), { k: "d1", t: "Day", min: 40, p: 5, by: (r) => r.d1, said: "Change in implied volatility at the last close, points" }),
         T.cell.share((r) => ({ v: r.ivp === null ? null : r.ivp / 100, text: r.ivp === null ? undefined : String(r.ivp), why: "No year of history" }), { k: "yr", t: "In its year", l: true, min: 78, w: "minmax(78px, 0.9fr)", room: 26, p: 4 }),
-        T.cell.text((r) => (r.ed === null || r.ed < 0 ? null : String(r.ed)), { k: "ed", t: "Report in", min: 54, p: 3, by: (r) => r.ed, said: "Trading sessions to the next report", why: (r) => (r.ed === null || r.ed < 0 ? "No report date" : null) }),
+        T.cell.text((r) => (r.left === null ? null : r.left ? String(r.left) : "today"), { k: "ed", t: "Report, ses.", min: 60, p: 3, by: (r) => r.left, first: "asc", said: "Trading sessions to the next report", why: (r) => (r.left === null ? "No report date" : times(r.left, "trading session") + " to its report") }),
         w > 700 ? T.cell.text((r) => (r.post === null ? null : pts(r.post)), { k: "po", t: "Last month", min: 62, p: 6, by: (r) => r.post, said: "Implied a month ago less the volatility that followed, points" }) : null,
       ],
     }, { title: "Implied against realised", word: "more names", few: 10 });
 
-    const corr = kit.body("Corr"), cfacts = h("div", { class: "mk-factrow" }), cplot = h("div", { class: "mk-plot" });
-    corr.append(cfacts, cplot);
+    const corr = kit.body("Corr"), scale = h("div", { class: "mk-corr" }), cplot = h("div", { class: "mk-plot" });
+    corr.append(scale, cplot);
     const turned = kit.list(corr, {
       label: "Pairs whose correlation moved most", key: (r) => r.k, fill: [23, 28],
       cols: () => [
@@ -297,12 +347,12 @@
 
     function pairs() {
       const N = M.okFeed(D.voldesk), m = matrixOf(D, months ? "1Y" : "3M"), q = N && N.site ? N.site : {};
-      if (!m) { kit.gone(corr, "voldesk", "Correlations"); if (N) kit.hush(corr, "Too few pairs were returned", "voldesk"); return; }
+      if (!m && num(q.implied) === null) { kit.gone(corr, "voldesk", "Correlations"); if (N) kit.hush(corr, "Too few pairs were returned", "voldesk"); return; }
       kit.back(corr);
-      if (num(q.implied) !== null && num(q.realized21) !== null) kit.say("Corr", "Realised correlation is " + (q.realized21 > q.implied ? "above" : "below") + " implied.");
-      cfacts.replaceChildren(h("div", { class: "mk-facts" }, [["Implied", q.implied], ["realised, 21 sessions", q.realized21], ["63 sessions", q.realized63]].filter((r) => num(r[1]) !== null).map(([k, v]) => h("span", { class: "lx-pair" }, k + " ", h("b", null, F.px(v, 2))))));
-      matrix(cplot, m);
-      turned.set(shifts(D));
+      kit.say("Corr", moved(q) || "Correlation of daily moves", moved(q) ? "Nasdaq-100: " + (q.realized21 > q.implied ? "more" : "less") + " correlated than implied." : null, "Correlation, implied and realised");
+      together(scale, q);
+      if (m) matrix(cplot, m);
+      turned.set(m ? shifts(D) : []);
     }
 
     function paintCloud() {
@@ -310,7 +360,8 @@
       if (!m || !m.rows.length) { kit.gone(body, "universe", "Implied and realised volatility"); return; }
       kit.back(body);
       kit.say("Vol", cloudSaid(m));
-      kit.note("Vol", (m.day ? F.day(m.day) + " close, " : "") + "medians " + pct(m.iv, 1) + " and " + pct(m.rv, 1) + (kit.phone() ? "" : "; rings report within " + MONTH + " sessions"));
+      const close = m.day ? F.day(m.day) + " close" : "Last close", rings = m.hz === null ? "" : "; rings report within " + times(m.hz, "session");
+      kit.note("Vol", [close + ", medians " + pct(m.iv, 1) + " and " + pct(m.rv, 1) + rings, close + rings, close]);
       drawn = cloud(plot, m, { read });
     }
 
@@ -326,14 +377,17 @@
     }
 
     kit.need("voldesk");
+    let aged = null;
     return {
       paint(changed) {
-        if (changed.has("universe") || changed.has("voldesk")) { paintCloud(); ranks(); pairs(); }
+        const night = changed.has("universe") || changed.has("voldesk"), day = M.dayOf(M.okFeed(D.strips));
+        if (night || day !== aged) { aged = day; paintCloud(); ranks(); }
+        if (night) pairs();
         if (changed.has("vol") || changed.has("voldesk")) paintTerm();
       },
       leave() { kit.read("Vol", null); kit.read("Term", null); if (drawn) drawn.mark(null); },
     };
   });
 
-  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { marketVol: Object.freeze({ cloudOf, cloudSaid, curvesOf, curveSaid, matrixOf, shifts }) }));
+  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { marketVol: Object.freeze({ cloudOf, cloudSaid, curvesOf, curveSaid, matrixOf, shifts, moved }) }));
 })();

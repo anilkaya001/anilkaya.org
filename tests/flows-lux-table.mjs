@@ -32,6 +32,7 @@ function judgePure(T) {
     t(T.rowsThatFit(H, 18, row, 999) === n && T.rowsThatFit(H, 18, row, 3) === Math.min(3, n), "as many rows as the box holds and no more");
   }
   for (let n = 1; n < 40; n++) { const h = T.rowHeight(500, 18, n, 22, 40); t(h >= 22 && h <= 40 && (h === 22 || 18 + n * h <= 500) && (h === 40 || 18 + n * (h + 1) > 500), "rows grow to fill the box inside their bounds"); }
+  t(T.rowHeight(280, 18, 37, 24, 30) === 26 && T.rowHeight(280, 18, 10, 24, 30) === 26 && T.rowHeight(280, 18, 11, 24, 30) === 26 && T.rowHeight(30, 18, 37, 24, 30) === 24, "a list longer than its box still ends at the edge of the box");
   for (let k = 0; k < 120; k++) {
     const rows = Array.from({ length: 30 }, (_, i) => ({ i, v: r() < 0.2 ? null : Math.round(6 * r()), s: "abcde"[Math.floor(5 * r())] })), was = JSON.stringify(rows);
     for (const first of ["asc", "desc"]) {
@@ -42,6 +43,10 @@ function judgePure(T) {
       t(words.every((q, i) => !i || (first === "asc" ? q.s >= words[i - 1].s : q.s <= words[i - 1].s)), "words sort as words");
     }
     t(JSON.stringify(rows) === was, "the rows handed in are not reordered");
+  }
+  for (const [now, was, want] of [["axycbd", "abcd", "axybcd"], ["xab", "ab", "xab"], ["bza", "ab", "abz"], ["abc", "cba", "cba"], ["pq", "", "pq"], ["aklbm", "ab", "aklbm"]]) {
+    const at = new Map([...was].map((c, i) => [c, i]));
+    t(T.keepOrder([...now], (c) => at.get(c)).join("") === want, "kept rows keep their places and a new row stands under the one it follows: " + now + " after " + was);
   }
   for (const w of [72, 96, 140]) {
     const c = (w - 1) / 2, a = T.impliedDay(w, 0.02, 0.02), b = T.impliedDay(w, -0.01, 0.02), d = T.impliedDay(w, 0.09, 0.02);
@@ -73,7 +78,7 @@ async function mount(o = {}) {
     window.said = [];
     window.T = table(document.getElementById("host"), {
       label: "Rows", sorts: true, key: (r) => r.t, href: (r) => "#" + r.t, said: (r) => "Open " + r.t, scroll: !!how.scroll, fill: how.fill || null, peek: (r) => window.said.push(r ? r.t : null),
-      cols: [{ ...C.rank(), p: 5 }, C.name({ min: 130 }), C.spark((r) => ({ values: r.cl, tone: r.chg >= 0 ? "up" : "down" }), { p: 3 }), C.price(), C.day(), C.implied((r) => ({ v: r.chg, im: r.im }), { p: 2 }), C.money((r) => r.net, { p: 1 }), C.share((r) => ({ v: r.q }), { k: "q", t: "Rank", p: 4 }), C.score()],
+      cols: [{ ...C.rank(), p: 5 }, C.name({ min: 130 }), C.spark((r) => ({ values: r.cl, tone: r.chg >= 0 ? "up" : "down" }), { p: 3 }), C.price(), C.day(), C.implied((r) => ({ v: r.chg, im: r.im }), { p: 2 }), C.money((r) => r.net, { p: 1 }), C.share((r) => ({ v: r.q }), { k: "q", t: "Rank", p: 4, l: true, room: 26 }), C.score()],
     });
     window.T.set(rows);
   }, [o.rows || rowsOf(3), { scroll: o.scroll, fill: o.fill }]);
@@ -87,7 +92,7 @@ async function judgePage(o = {}) {
     const got = await page.evaluate(() => {
       const host = document.getElementById("host").getBoundingClientRect(), root = document.querySelector(".lx-table"), head = [...root.querySelectorAll("[role=columnheader]")], body = [...root.querySelectorAll(".lx-tb > [role=row]")], R = (e) => { const b = e.getBoundingClientRect(); return [b.left, b.right, b.top, b.bottom]; };
       return { sorts: [...root.querySelectorAll(".lx-ts")].map((e) => e.getBoundingClientRect().height), role: root.getAttribute("role"), label: root.getAttribute("aria-label"), groups: root.querySelectorAll("[role=rowgroup]").length, heads: head.map((e) => [e.dataset.k, e.textContent, ...R(e)]), n: body.length, host: [host.left, host.right, host.top, host.bottom],
-        rows: body.map((e) => ({ box: R(e), over: e.scrollWidth - e.clientWidth, go: e.querySelector(".lx-go").getAttribute("aria-label"), href: e.querySelector(".lx-go").getAttribute("href"), hit: R(e.querySelector(".lx-go")), cells: [...e.querySelectorAll("[role=cell]")].map((c) => [c.dataset.k, c.textContent, ...R(c), c.scrollWidth - c.clientWidth]) })), shown: window.T.shown };
+        rows: body.map((e) => ({ box: R(e), over: e.scrollWidth - e.clientWidth, go: e.querySelector(".lx-go").getAttribute("aria-label"), href: e.querySelector(".lx-go").getAttribute("href"), hit: R(e.querySelector(".lx-go")), cells: [...e.querySelectorAll("[role=cell]")].map((c) => [c.dataset.k, c.textContent, ...R(c), c.scrollWidth - c.clientWidth, c.querySelector("svg") ? c.querySelector("svg").getBoundingClientRect().left : null]) })), shown: window.T.shown };
     });
     const T = pureOf(), meant = T.fitColumns([{ k: "i", p: 5, min: 18 }, { k: "t", min: 130 }, { k: "sp", p: 3, min: 72 }, { k: "px", min: 56 }, { k: "chg", min: 54 }, { k: "z", p: 2, min: 72 }, { k: "net", p: 1, min: 72 }, { k: "q", p: 4, min: 76 }, { k: "s", min: 40 }], w).map((c) => c.k);
     const rh = touch ? 44 : 24;
@@ -97,6 +102,7 @@ async function judgePage(o = {}) {
     t(got.n === T.rowsThatFit(h, 24, rh, 40) && got.shown === got.n, `${w}: the rows that fit (${got.n})`);
     t(got.rows.every((q) => q.box[3] <= got.host[3] + 1 && q.over <= WASH && q.box[1] <= got.host[1] + 0.5), `${w}: nothing leaves the box`);
     t(got.rows.every((q) => q.cells.every((c, j) => Math.abs(c[2] - got.heads[j][2]) < 0.6 && Math.abs(c[3] - got.heads[j][3]) < 0.6)), `${w}: every cell stands under its heading`);
+    t(got.rows.every((q) => q.cells.every((c) => c[7] === null || c[7] >= c[2] - 0.6)), `${w}: no picture starts left of its column`);
     t(got.rows.every((q) => Math.abs(q.box[3] - q.box[2] - rh) < 0.6 && q.hit[3] - q.hit[2] >= (touch ? 43.5 : 23.5) && Math.abs(q.hit[0] - q.box[0] + WASH) < 0.6 && Math.abs(q.hit[1] - q.box[1] - WASH) < 0.6), `${w}: one row height, and the whole row is the target`);
     got.rows.forEach((q, i) => {
       const r = rows[i], cell = Object.fromEntries(q.cells.map((c) => [c[0], c[1]]));
@@ -138,11 +144,13 @@ async function judgePage(o = {}) {
     t((await page.evaluate(() => { const c = getComputedStyle(document.activeElement); return c.outlineStyle !== "none" && parseFloat(c.outlineWidth) >= 2; })), "the row in focus shows it");
     t((await page.evaluate(() => window.said.slice(-1)[0])) === "SYT100", "and is the row the page previews");
     const order = async () => page.evaluate(() => ({ t: [...document.querySelectorAll(".lx-tk")].map((e) => e.textContent), s: [...document.querySelectorAll("[role=columnheader]")].map((e) => [e.dataset.k, e.getAttribute("aria-sort")]).filter((q) => q[1]), f: document.activeElement.closest("[role=columnheader]") ? document.activeElement.closest("[role=columnheader]").dataset.k : null }));
+    const reported = () => page.evaluate(() => window.T.rows.map((r) => r.t).join());
     const by = (first) => rows.map((r, i) => [r.t, r.net, i]).sort((a, b) => (a[1] === null) - (b[1] === null) || (first === "asc" ? a[1] - b[1] : b[1] - a[1]) || a[2] - b[2]).map((q) => q[0]);
     for (const [say, want] of [["descending", by("desc")], ["ascending", by("asc")], [null, NAMES]]) {
       await page.click('[role=columnheader][data-k="net"] button');
       const q = await order();
       t(q.t.join() === want.slice(0, q.t.length).join() && (say ? q.s.join() === "net," + say : !q.s.length) && q.f === "net", "a heading sorts the whole list, " + (say || "then lets go") + ", and keeps the focus");
+      t((await reported()) === want.join(), "and the table reports every row in the order it shows them, " + (say || "as handed in"));
     }
     await page.evaluate(() => { document.getElementById("host").style.width = "430px"; });
     await page.waitForFunction(() => document.querySelectorAll("[role=columnheader]").length < 6);
@@ -158,13 +166,19 @@ async function judgePage(o = {}) {
     await page.hover(".lx-tb > .lx-tr:nth-child(4)");
     await page.evaluate((x) => window.T.set(x), turned);
     t((await names()) === was && (await page.evaluate(() => document.querySelector('.lx-tb [data-k="net"]').textContent[0])) === "\u2212", "rows keep their places while the pointer rests on them, and their figures still turn");
+    const [one] = was.split(","), guest = { ...turned[0], t: "SYZ900", net: 1e12 };
+    await page.evaluate((x) => window.T.set(x), turned.flatMap((q) => (q.t === one ? [q, guest] : [q])));
+    const under = (await names()).split(",");
+    t(under[0] === "SYZ900" || under[1] === "SYZ900", "a row that joins them stands beside its neighbour, not at the end");
+    await page.evaluate((x) => window.T.set(x), turned);
     await page.mouse.move(2, 2);
     await page.waitForTimeout(120);
     const now = await names();
     t(now !== was && now === best(turned).slice(0, now.split(",").length).join(), "and take the new order when it leaves");
     await page.hover(".lx-tb > .lx-tr:nth-child(2)");
-    await page.evaluate((x) => window.T.set(x), Array.from({ length: 9 }, (_, i) => ({ ...rows[i], t: "SYZ" + (900 + i), net: 1e6 * i })));
-    t((await names()).startsWith("SYZ908,SYZ907"), "another list is another order, pointer or no");
+    const [p, q] = (await names()).split(",");
+    await page.evaluate((x) => window.T.set(x), Array.from({ length: 9 }, (_, i) => ({ ...rows[i], t: i === 0 ? p : i === 1 ? q : "SYZ" + (900 + i), net: 1e6 * i })));
+    t((await names()) === ["SYZ908", "SYZ907", "SYZ906", "SYZ905", "SYZ904", "SYZ903", "SYZ902", q, p].join(), "another list is another order, pointer or no");
     await context.close();
   }
   for (const calm of [false, true]) {
@@ -196,13 +210,27 @@ async function judgePage(o = {}) {
     await context.close();
   }
   {
-    const row = { px: 1, chg: 0, im: 0.01, net: 0, s: 0, cl: [1, 2], q: 0.5 }, { page, context } = await mount({ ...o, w: 1220, rows: [{ t: "SYT100", ...row }, { t: "SYT101", name: "Orbel International Inc", ...row }, { t: "SYT102", ...row }, { t: "SYT103", ...row }], served: { SYT100: ["Vale Group, Inc.", "Vale Group"], SYT101: ["Orbel Inc.", "Orbel Works"], SYT103: ["Orla Harbor Semiconductors, Inc.", "Orla Harbor Semiconductors"] }, calm: true });
-    const names = () => page.evaluate(() => [...document.querySelectorAll(".lx-tf")].map((e) => e.textContent).join("|")), wide = "Vale Group|Orbel||Orla Harbor Semiconductors";
+    const row = { px: 1, chg: 0, im: 0.01, net: 0, s: 0, cl: [1, 2], q: 0.5 }, { page, context } = await mount({ ...o, w: 1220, rows: [{ t: "SYT100", ...row }, { t: "SYT101", name: "Orbel International Inc", ...row }, { t: "SYT102", ...row }, { t: "SYT103", ...row }, { t: "SYT104", ...row }, { t: "SYT105", ...row }], served: { SYT104: ["Orbel N.V. Semiconductors", "Orbel N.V. Semiconductors"], SYT105: ["Applied Harbor Instruments", "Applied Harbor Instruments"], SYT100: ["Vale Group, Inc.", "Vale Group"], SYT101: ["Orbel Inc.", "Orbel Works"], SYT103: ["Orla Harbor Semiconductors, Inc.", "Orla Harbor Semiconductors"] }, calm: true });
+    const names = () => page.evaluate(() => [...document.querySelectorAll(".lx-tf")].map((e) => e.textContent).join("|")), wide = "Vale Group|Orbel||Orla Harbor Semiconductors|Orbel N.V. Semiconductors|Applied Harbor Instruments";
     const at = async (w, want) => { await page.evaluate((x) => { document.getElementById("host").style.width = x + "px"; }, w); await page.waitForFunction((x) => [...document.querySelectorAll(".lx-tf")].map((e) => e.textContent).join("|") === x, want, { timeout: 4000 }).catch(() => {}); return names(); };
     await page.waitForFunction(() => document.querySelector(".lx-tf").textContent).catch(() => {});
     t((await names()) === wide, "a name the list serves is printed as it is served, a row's own is made plain, and an unknown one is left out");
-    const tight = await at(430, "Vale Group|Orbel||Orla Harbor");
-    t(tight === "Vale Group|Orbel||Orla Harbor" && (await page.evaluate(() => [...document.querySelectorAll(".lx-tf")].every((e) => e.scrollWidth <= e.clientWidth))), "where the served name would be cut its plain form stands instead, whole: " + tight);
+    const fits = () => page.evaluate(() => {
+      const e = [...document.querySelectorAll(".lx-tf")][5], held = e.textContent, probe = document.createElement("span"), long = (x) => { probe.textContent = x; return probe.getBoundingClientRect().width; };
+      e.textContent = "Applied Harbor Instruments ".repeat(4).trim();
+      const room = e.getBoundingClientRect().width;
+      e.textContent = held;
+      Object.assign(probe.style, { position: "absolute", whiteSpace: "nowrap", font: getComputedStyle(e).font, letterSpacing: getComputedStyle(e).letterSpacing });
+      document.body.append(probe);
+      const words = held && "Applied Harbor Instruments".split(" ");
+      let n = words.length;
+      while (n > 2 && long(words.slice(0, n).join(" ")) > room + 0.05) n--;
+      probe.remove();
+      return words.slice(0, n).join(" ");
+    });
+    const tight = await at(430, "Vale Group|Orbel||Orla Harbor|Orbel|" + await (async () => { await page.evaluate(() => { document.getElementById("host").style.width = "430px"; }); await page.waitForTimeout(300); return fits(); })()), last = tight.split("|").pop();
+    t(tight.startsWith("Vale Group|Orbel||Orla Harbor|Orbel|") && (await page.evaluate(() => [...document.querySelectorAll(".lx-tf")].slice(0, 5).every((e) => e.scrollWidth <= e.clientWidth))), "where the served name would be cut its plain form stands instead, whole: " + tight);
+    t(last === (await fits()) && last !== "Applied Harbor Instruments", "a name with no plainer form is cut between its words, and not to one loose word: " + last);
     t((await at(1220, wide)) === wide, "and the served name returns with the room");
     t((await page.evaluate(() => window.FlowsUI.luxTable.firm("SYT100") + "|" + window.FlowsUI.luxTable.firm("SYT102"))) === "Vale Group|", "and a page that asks reads the same name");
     await context.close();
@@ -217,9 +245,10 @@ const PURE = [
   ["an absent figure sorted as zero", [["if (x || y) return x && y ? a[2] - b[2] : x ? 1 : -1;", ""]]],
   ["an absent figure first when the column turns", [["x ? 1 : -1;", "(x ? 1 : -1) * up;"]]],
   ["ties in the wrong order", [["return d ? d * up : a[2] - b[2];", "return d ? d * up : b[2] - a[2];"]]],
-  ["the bracket at half its distance", [["u = c / 2, z = v / im;", "u = c / 4, z = v / im;"], ["lo: c - u, hi: c + u", "lo: c - c / 2, hi: c + c / 2"]]],
+  ["the bracket at half its distance", [["u = c / lim, z = v / im;", "u = c / (2 * lim), z = v / im;"], ["lo: c - u, hi: c + u", "lo: c - c / lim, hi: c + c / lim"]]],
   ["a missing implied move read as zero", [["if (!known(v) || !known(im) || im <= 0) return null;", "if (!known(v)) return null;"]]],
   ["a past fall drawn as nothing", [["x(Math.abs(past))", "x(past)"]]],
+  ["new rows sent to the end", [["if (at === undefined) return [after, ++i, r];", "if (at === undefined) return [Infinity, ++i, r];"]]],
 ];
 const PAGE = [
   ["every cell rewritten on each set", [["if (was === t) return;", ""]]],
@@ -232,16 +261,20 @@ const PAGE = [
   ["no words for an absent implied day", [['d.why || "No implied volatility for this name"', '""']]],
   ["the arrow keys unheard", [['go.addEventListener("keydown", (e) => step(e, go));', ""]]],
   ["a served name cut a second time", [["n.lxF = firm(n.dataset.t);", "n.lxF = plainName(firm(n.dataset.t));"]]],
-  ["a name cut where its plain form fits", [["if (cut[i]) n.textContent = plainName(n.lxF);", ""]]],
-  ["the plain form kept where there is room", [["if (cut[i]) n.textContent = plainName(n.lxF);", "n.textContent = plainName(n.lxF);"]]],
+  ["a name cut where its plain form fits", [["for (const n of over(long)) n.textContent = plainName(n.lxF);", ""]]],
+  ["the plain form kept where there is room", [["for (const n of over(long)) n.textContent = plainName(n.lxF);", "for (const n of long) n.textContent = plainName(n.lxF);"]]],
+  ["a name cut inside a word", [["for (let pass = 0; pass < 5 && open.length; pass++) {", "for (let pass = 0; pass < 0; pass++) {"]]],
   ["columns that never adapt", [["const key = next.map((c) => c.k + \":\" + (c.w || c.min) + \":\" + (c.t || \"\")).join(\"|\")", "const key = \"one\""]]],
   ["rows that move under the pointer", [["(over || Boolean(body.querySelector(\":focus-visible\")))", "false"]]],
   ["rows that jump to their new place", [["if (from) glide(list, from, H);", ""]]],
   ["rows that travel for a reader who asked for stillness", [["if (CALM.matches || !made.size) return null;", "if (!made.size) return null;"]]],
   ["rows that start on the wrong side", [["was - m.el.offsetTop", "m.el.offsetTop - was"]]],
+  ["rows that start where the others left a gap", [["const keep = new Set(list.map(o.key)), from = places(list);", "const keep = new Set(list.map(o.key));"], ["      list.forEach((r, i) => {\n        const k = o.key(r);\n        let m = made.get(k);", "      const from = places(list);\n      list.forEach((r, i) => {\n        const k = o.key(r);\n        let m = made.get(k);"]]],
   ["every row built again on a sort", [["if (key !== sig) {", "if (key !== sig || mark !== said) {"]]],
   ["an order never taken back", [["if (over) { over = false; ask(); }", ""]]],
-  ["another list in the old one's order", [["!at || now.filter((r) => at.has(o.key(r))).length * 2 < now.length", "!at"], ["held.length + i, r]", "-i, r]"]]],
+  ["another list in the old one's order", [["!at || now.filter((r) => at.has(o.key(r))).length * 2 < now.length", "!at"]]],
+  ["a ruler wider than its column", [["const w = Math.max(16, c.w - Math.max(ROOM, o.room || 0))", "const w = Math.max(16, c.w - (o.room || ROOM))"]]],
+  ["rows reported in the order they were handed in", [["get rows() { return inOrder(); }", "get rows() { return rows; }"]]],
   ["a list cut at a heading", [["while (n > 1 && n < sorted.length && sorted[n - 1].band !== undefined) n--;", ""]]],
 ];
 

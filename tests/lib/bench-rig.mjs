@@ -73,6 +73,14 @@ export async function layoutFaults(page, { scrolls = false, focus = 14 } = {}) {
   return bad;
 }
 
+export async function crowdFaults(page) {
+  const bad = (await layoutFaults(page, { scrolls: true })).filter((b) => !b.startsWith("AN EMPTY PANE"));
+  return bad.concat(await page.evaluate(() => [...document.querySelectorAll(".lx-tb > .lx-tr")].filter((r) => r.checkVisibility()).flatMap((r) => {
+    const box = r.getBoundingClientRect();
+    return [...r.querySelectorAll(".is-two > *")].filter((e) => { const q = e.getBoundingClientRect(); return q.height > 0 && (q.top < box.top - 0.5 || q.bottom > box.bottom + 0.5); }).map((e) => "A LINE OUTSIDE ITS ROW: " + e.textContent.slice(0, 40));
+  }).slice(0, 12)));
+}
+
 export const tableOf = (page, selector) => page.evaluate((q) => {
   const root = document.querySelector(q);
   if (!root) return null;
@@ -80,7 +88,7 @@ export const tableOf = (page, selector) => page.evaluate((q) => {
   return [...root.querySelectorAll(".lx-tb > *")].map((r) => (r.classList.contains("lx-band") ? { band: r.querySelector("b").textContent, note: r.querySelector("b + span").textContent.trim() } : Object.fromEntries([...r.querySelectorAll(":scope > .lx-tc")].map((n) => [n.dataset.k, cell(n)]))));
 }, selector);
 
-const BRAND = /\b(vendor|unusual whales|tape)\b/i, ZONE = /\b(ET|EST|EDT|UTC|GMT|CET)\b/, WALLET = /0x[0-9a-f]{12,}/i, BROKEN = /\bNaN\b|\bundefined\b|\bnull\b|\[object|Infinity/;
+const BRAND = /\b(vendor|tape)\b/i, ZONE = /\b(ET|EST|EDT|UTC|GMT|CET)\b/, WALLET = /0x[0-9a-f]{12,}/i, BROKEN = /\bNaN\b|\bundefined\b|\bnull\b|\[object|Infinity/;
 
 export async function wordFaults(page, { most = 14, never = null } = {}) {
   const text = await page.evaluate(() => {

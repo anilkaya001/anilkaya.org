@@ -9,7 +9,16 @@
     for (const f of list) { const flip = f.x + f.w > (f.x1 || x1); if (!at(f, flip)) at(f, !flip); }
     return out;
   }
-  if (typeof document === "undefined") { globalThis.__EventsTest = Object.freeze({ rootOf, flags }); return; }
+  function often(list) {
+    const n = list.length, k = list.filter((q) => q.ratio > 1).length, by = new Map(), z2 = 1.959964 ** 2;
+    if (!n) return null;
+    const p = k / n;
+    for (const q of list) by.set(q.t, (by.get(q.t) || 0) + (q.ratio > 1 ? 1 : 0) - p);
+    const G = by.size, v = G > 1 ? [...by.values()].reduce((a, e) => a + e * e, 0) / (n * n) * G / (G - 1) : 0, m = v > 0 ? Math.min(n, p * (1 - p) / v) : n;
+    const d = 1 + z2 / m, mid = (p + z2 / (2 * m)) / d, half = Math.sqrt(z2 * (p * (1 - p) / m + z2 / (4 * m * m))) / d;
+    return { n, k, p, names: G, lo: Math.max(0, mid - half), hi: Math.min(1, mid + half) };
+  }
+  if (typeof document === "undefined") { globalThis.__EventsTest = Object.freeze({ rootOf, flags, often }); return; }
 
   const U = window.FlowsUI, B = U && U.bench, root = document.getElementById("ev");
   if (!root) return;
@@ -38,7 +47,8 @@
     };
   }
 
-  const past = () => ((S.risk && S.risk.risk && S.risk.risk.rows) || []).flatMap((r) => (r.ev || []).filter((e) => e[1] > 0 && known(e[2])).map((e) => Math.abs(e[2]) / e[1]));
+  const pastRows = () => ((S.risk && S.risk.risk && S.risk.risk.rows) || []).flatMap((r) => (r.ev || []).filter((e) => e[1] > 0 && known(e[2])).map((e) => ({ t: r.t, sec: r.sec || null, d: e[0], im: e[1], v: e[2], ratio: Math.abs(e[2]) / e[1] })));
+  const past = () => pastRows().map((q) => q.ratio);
 
   const KIND = [[/^PDUFA date$/i, "PDUFA"], [/^provided update$/i, "update"], [/^data$/i, "data"]];
   function kindSaid(cat) {
@@ -158,11 +168,17 @@
         const a = X(q.a) - col / 2, b = X(q.b) + col / 2, y = Y(q.move);
         if (was !== null) beam(g, `M${f1(a)} ${f1(was)}V${f1(y)}`, { tone, w: lead ? 1.2 : 1, k: 0, a: lead ? 0.8 : null, cap: "butt" });
         beam(g, `M${f1(a)} ${f1(y)}H${f1(b)}`, { tone, w: lead ? 1.8 : 1, k: lead ? (q.move - lo) / ((peak - lo) || 1) : 0, cap: "butt" });
-        if (lead && (b - a >= 36 || q === M.most || q === M.least)) {
-          const above = FUNDS.slice(1).map(([o]) => (M.days[q.a].move || {})[o]).filter((o) => o && known(o.move) && o.move > q.move).map((o) => Y(o.move)), tight = b - a < 36, up = !tight && q === M.most && y - Math.max(0, ...above) > 20, low = tight ? Math.max(...line.filter((o) => known(o.move) && o.b >= q.a - 1 && o.a <= q.b + 1).map((o) => Y(o.move))) : y;
-          s("text", { class: slim ? (q === M.most ? "lx-tx-1" : "lx-tx-2") : q === M.most ? "bx-n1" : "bx-n2", x: f1(clamp((a + b) / 2, gl + 16, W - 16)), y: f1(up ? y - 6 : low + 15), "text-anchor": "middle", text: F.pct(q.move, 2) + (q.n > 1 && !slim && b - a > 110 ? " each session" : "") }, g);
-        }
         was = y;
+      }
+      const set = [], rank = (q) => (q === M.most ? 0 : q === M.least ? 1 : 2);
+      for (const q of lead ? line.filter((o) => known(o.move)).sort((o, p) => rank(o) - rank(p) || o.a - p.a) : []) {
+        const a = X(q.a) - col / 2, b = X(q.b) + col / 2, y = Y(q.move), tight = b - a < 36;
+        if (tight && rank(q) > 1) continue;
+        const above = FUNDS.slice(1).map(([o]) => (M.days[q.a].move || {})[o]).filter((o) => o && known(o.move) && o.move > q.move).map((o) => Y(o.move)), up = !tight && q === M.most && y - Math.max(0, ...above) > 20, low = tight ? Math.max(...line.filter((o) => known(o.move) && o.b >= q.a - 1 && o.a <= q.b + 1).map((o) => Y(o.move))) : y;
+        const text = F.pct(q.move, 2) + (q.n > 1 && !slim && b - a > 110 ? " each session" : ""), half = text.length * (slim ? 2.9 : 3.4) + 2, x = clamp((a + b) / 2, gl + 16, W - 16), at = up ? y - 6 : low + 15;
+        if (set.some((o) => Math.abs(o.x - x) < o.half + half && Math.abs(o.at - at) < 13)) continue;
+        set.push({ x, at, half });
+        s("text", { class: slim ? (q === M.most ? "lx-tx-1" : "lx-tx-2") : q === M.most ? "bx-n1" : "bx-n2", x: f1(x), y: f1(at), "text-anchor": "middle", text }, g);
       }
       if (line.length) { const e = line[line.length - 1]; if (known(e.move)) tags.push({ t, y: Y(e.move) + 4, v: e.move, o: lead ? 0 : 1, x: X(e.b) + col / 2 }); }
     }
@@ -279,10 +295,10 @@
   const agendaCols = (w) => [
     { k: "h", t: "TRT", l: true, min: 36, f: (n, r) => { put(n, r.type === "release" ? F.time(r.at, false) : r.type === "fda" ? "FDA" : r.type === "list" ? "lists" : r.type === "none" ? "\u2060" : r.at ? F.time(r.at, false) : WHEN[r.when] || null); T.why(n, r.type === "report" && !r.at ? (r.when === "premarket" ? "Before the open" : r.when === "postmarket" ? "After the close" : "The report's time is not stated") : null); } },
     { k: "t", t: "What", l: true, lead: true, min: 120, w: "minmax(120px, 1.15fr)", f: what },
-    { k: "p", t: "Prior or priced", min: 78, f: (n, r) => { put(n, r.type === "release" ? r.prior[0] || null : r.type === "report" ? (r.priced === null ? null : both(r.priced, 1)) : "\u2060"); T.why(n, r.type === "release" ? r.prior.join(", ") || "The feed states no prior figure" : r.type === "report" ? reportSaid(r) : r.said || null);} },
+    { k: "p", t: "Prior or \u00b1", said: "A release's prior figure, or the move priced for a report", min: 66, f: (n, r) => { put(n, r.type === "release" ? r.prior[0] || null : r.type === "report" ? (r.priced !== null ? both(r.priced, 1) : r.past !== null ? "past " + F.pct(r.past, 1) : null) : "\u2060"); T.why(n, r.type === "release" ? r.prior.join(", ") || "The feed states no prior figure" : r.type === "report" ? reportSaid(r) : r.said || null);} },
     reportCell({ k: "g", t: "Its last 12 reports", min: w < 380 ? 84 : 110, w: "minmax(" + (w < 380 ? 84 : 110) + "px, 0.85fr)", p: 1 }),
   ];
-  const agendaOf = (host, fit) => T.table(host, { label: "Agenda", key: (r) => r.key, href: (r) => (r.t ? "/flows/ticker/?t=" + encodeURIComponent(r.t) : null), said: (r) => (r.t ? r.t + (r.type === "report" ? ", " + reportSaid(r) : ", " + (r.said || "")) : null), get scroll() { return !fit || B.flow(); }, cols: agendaCols, fit });
+  const agendaOf = (host, fit) => T.table(host, { label: "Agenda", key: (r) => r.key, href: (r) => (r.t ? "/flows/ticker/?t=" + encodeURIComponent(r.t) : null), said: (r) => (r.t ? r.t + (r.type === "report" ? ", " + reportSaid(r) : ", " + (r.said || "")) : null), get scroll() { return !fit || B.flow(); }, get most() { return fit ? B.few(16) : undefined; }, cols: agendaCols, fit });
   let agenda = null, all = null;
   function agendaSheet() { B.sheet("Agenda", "times in TRT", (body) => agendaOf(body, null).set(agendaRows(S.model.days[0].d))); }
   function paintAgenda() {
@@ -291,8 +307,7 @@
     B.present(host);
     if (!agenda) {
       all = B.more("All", agendaSheet, "The whole agenda");
-      $("evAg").querySelector(".ui-mod-h").append(all);
-      agenda = agendaOf(host, (shown, n) => { all.textContent = shown < n ? "+" + (n - shown) + " more" : "All"; });
+      agenda = agendaOf(host, (shown) => { const n = agenda ? agenda.rows.slice(shown).filter((r) => !r.band).length : 0; B.hang($("evAg"), all); all.hidden = !n && B.flow(); all.textContent = n ? "+" + n + " more" : "All"; });
     }
     agenda.set(agendaRows(S.day));
     B.rest($("evAgM"), "from " + F.day(S.day) + ", times in TRT");
@@ -375,7 +390,7 @@
   function retry() { if (S.pending) return; S.refocus = true; load(); }
 
   window.FlowsUI = Object.freeze({ ...window.FlowsUI, events: Object.freeze({
-    state: () => S, kit: Object.freeze({ ENOUGH, flags, past, moves, reportCell, reportSaid, both, WHEN, tabs, middle, blank }),
+    state: () => S, kit: Object.freeze({ ENOUGH, flags, past, pastRows, often, moves, reportCell, reportSaid, both, WHEN, tabs, middle, blank }),
     attach(extra) { S.extra = extra; if (S.view !== "ahead") paint(); },
   }) });
 

@@ -1,15 +1,17 @@
 import assert from "node:assert/strict";
 import { launch } from "./lib/browser.mjs";
 import { AHEAD, EXPECTED, NOW, OWN, PAST, RELEASES, ROUTES, SESSION, eventsWorld, loadedEvents, openEvents } from "./lib/events-world.mjs";
-import { DASH, clock, day, layoutFaults, money, patched, pct, px, signed, still, tableOf, trt, wordFaults } from "./lib/bench-rig.mjs";
+import { DASH, clock, crowdFaults, day, layoutFaults, money, patched, pct, px, signed, still, tableOf, trt, wordFaults } from "./lib/bench-rig.mjs";
 import { KEEPER_PATH } from "./lib/inert-keeper.mjs";
 import { eventsPage } from "../shared/flows-pages.js";
 import { mulberry32 } from "../shared/flows-stats.js";
 import vm from "node:vm";
 
 let checks = 0;
-const ok = (c, m) => { assert.ok(c, m); checks++; };
-const eq = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
+const misses = [];
+const ok = (c, m) => { checks++; if (!c) misses.push(m); };
+const eq = (a, b, m) => { checks++; try { assert.deepEqual(a, b, m); } catch (e) { misses.push(e.message); } };
+process.on("exit", () => { if (misses.length) { console.error(misses.join("\n\n") + `\n\n${misses.length} of ${checks} assertions failed`); process.exitCode = 1; } });
 const PAGE = "/assets/js/flows-events.js", VIEWS = "/assets/js/flows-events-views.js", HELP = "/assets/js/flows-lux-macro.js", UI = "/assets/js/flows-ui.js", CSS = "/assets/css/flows-lux-macro.css";
 const TABS = ["ahead", "reports", "reaction", "more"], FUNDS = ["SPY", "QQQ", "IWM"], ENOUGH = 6, MID = " \u00b7 ";
 const NEVER = /\b(will|should|buy|sell|conviction)\b/i;
@@ -47,7 +49,7 @@ function agendaOf(w, from) {
     const own = [];
     for (const r of RELEASES.filter((q) => q.day === d)) if (!own.some((q) => q.key === r.at + TIDY[r.event])) own.push({ key: r.at + TIDY[r.event], h: clock(r.at), name: TIDY[r.event], p: r.prevRaw === null ? DASH : r.event.includes("Y/Y") ? r.prevRaw + " y/y" : r.prevRaw });
     own.sort((a, b) => (a.h < b.h ? -1 : a.h > b.h ? 1 : 0));
-    const reports = names(w).filter((r) => r.d === d).sort((a, b) => (b.priced ?? b.past ?? 0) - (a.priced ?? a.past ?? 0)).map((r) => ({ h: { premarket: "open", postmarket: "close" }[r.when] || DASH, name: r.t, p: r.priced === null ? DASH : both(r.priced, 1), report: r }));
+    const reports = names(w).filter((r) => r.d === d).sort((a, b) => (b.priced ?? b.past ?? 0) - (a.priced ?? a.past ?? 0)).map((r) => ({ h: { premarket: "open", postmarket: "close" }[r.when] || DASH, name: r.t, p: r.priced !== null ? both(r.priced, 1) : r.past !== null ? "past " + pct(r.past, 1) : DASH, report: r }));
     const fda = w.events.fda.rows.filter((r) => r.tgt.p === "day" && r.tgt.from === d).map((r) => ({ h: "FDA", name: r.t, p: "", sub: "PDUFA, " + r.drug })), ipo = w.eventrisk ? w.eventrisk.issues.ipos.rows.filter((r) => r.d === d).map((r) => ({ h: "lists", name: r.t, p: "" })) : [];
     const rows = [...own, ...reports, ...fda, ...ipo];
     if (rows.length) out.push({ band: d === "2026-11-09" ? "Today" : dated(d), note: pricedNote(w, d) }, ...rows);
@@ -100,6 +102,7 @@ async function horizon(o, w = W) {
   const all = names(w), lights = S.dots.filter((q) => q.r === 2.6 && !q.c.includes("lx-halo")), across = (re) => S.paths.filter((p) => re.test(p.c)).map((p) => /^M([\d.]+) ([\d.]+)h([\d.]+)$/.exec(p.d)).filter(Boolean).map((m) => ({ x: Number(m[1]) + Number(m[3]) / 2, y: Number(m[2]) }));
   const ticks = across(/^ev-tick$/), mids = across(/^ev-tick is-mid$/), spines = S.paths.filter((p) => p.c === "ev-spine").map((p) => /^M([\d.]+) ([\d.]+)V([\d.]+)$/.exec(p.d).slice(1).map(Number)), poles = S.paths.filter((p) => p.c === "ev-pole").map((p) => Number(/^M([\d.]+)/.exec(p.d)[1]));
   bad.is([lights.length, ticks.length, mids.length, spines.length], [all.filter((r) => r.priced !== null).length, all.reduce((a, r) => a + r.moves.length, 0), all.filter((r) => r.past !== null).length, all.length], "a light for each priced report, a tick for each past move, a thick one for each median, a spine for each name");
+  let flown = 0;
   AHEAD.forEach((d, i) => {
     const own = all.filter((r) => r.d === d).sort((a, b) => (b.priced ?? b.past ?? 0) - (a.priced ?? a.past ?? 0)), stems = spines.filter((q) => q[0] > edge(i) && q[0] < edge(i + 1)).sort((a, b) => a[0] - b[0]);
     bad.is(stems.length, own.length, d + " holds its own reports and no other");
@@ -111,11 +114,17 @@ async function horizon(o, w = W) {
       bad.that(Math.abs(stems[k][1] - Z(sizes[0])) < 1.2 && Math.abs(stems[k][2] - Z(Math.max(sizes[sizes.length - 1], r.priced || 0))) < 1.2, r.t + "'s spine runs from its smallest move to its largest or the priced one");
       const lit = lights.filter((q) => Math.abs(q.x - at) < 0.35);
       bad.that(r.priced === null ? !lit.length : lit.length === 1 && Math.abs(lit[0].y - Z(r.priced)) < 1.2, r.t + "'s light stands at the move priced for it, or there is none");
-      if (r.priced !== null) bad.that(poles.some((x) => Math.abs(x - at) < 0.35) && S.text.some((t) => t.s === r.t + " " + both(r.priced, 1) && t.c === "lx-tx-1" && Math.abs(Math.abs(t.x - at) - 4) < 0.35), r.t + " is named with its priced move, on a pole over its light");
+      if (r.priced !== null) {
+        const flag = poles.some((x) => Math.abs(x - at) < 0.35) && S.text.some((t) => t.s === r.t + " " + both(r.priced, 1) && t.c === "lx-tx-1" && Math.abs(Math.abs(t.x - at) - 4) < 0.35);
+        if (flag) flown++;
+        else if (all.filter((q) => q.priced !== null).length < 10) bad.that(false, r.t + " is named with its priced move, on a pole over its light");
+      }
     });
   });
+  const priced = all.filter((r) => r.priced !== null).length;
+  bad.that(flown >= Math.min(priced, 10), "the priced moves are named while there is room for them: " + flown + " of " + priced);
   const marks = S.text.map((t) => t.s);
-  for (const s of ["18:00 Consumer confidence", "16:30 Consumer price index +1", "22:00 FOMC minutes", "SYF301 FDA", "SYL390 lists", "SYE109 report", "SYE113 report"]) bad.that(marks.includes(s), "the row of marks holds " + s + ": " + marks.filter((q) => / /.test(q)).join(" | "));
+  for (const s of ["18:00 Consumer confidence", "16:30 Consumer price index +1", "22:00 FOMC minutes", "SYF301 FDA", "SYL390 lists", ...["SYE109", "SYE113"].filter((t) => all.find((r) => r.t === t).priced === null).map((t) => t + " report")]) bad.that(marks.includes(s), "the row of marks holds " + s + ": " + marks.filter((q) => / /.test(q)).join(" | "));
   bad.that(marks.includes("last expiry read, " + day(AHEAD[18])), "the page says how far the priced sessions reach");
   return bad.list;
 }
@@ -172,7 +181,8 @@ async function reports(o, w = W) {
     bad.is([r.d.text, r.h.text, r.p.text], [day(x.d), { premarket: "open", postmarket: "close" }[x.when] || DASH, x.priced === null ? DASH : both(x.priced, 1)], x.t + " prints its day, its hour and its priced move");
     bad.is([r.b.text, r.a.text], [x.beat === null ? DASH : `${x.beat} of ${x.moves.length}`, x.mean === null ? DASH : px(x.mean, 2) + "\u00d7"], x.t + " counts its own past reports");
     if (x.mean === null) bad.that(/^Fewer than 6 past reports/.test(r.b.title), x.t + " says why it counts nothing");
-    else bad.is(r.q.title, `Past moves averaged ${px(x.mean, 2)}\u00d7 of implied, 95% interval ${px(Math.exp(hist.get(x.t).lo), 2)} to ${px(Math.exp(hist.get(x.t).hi), 2)}`, x.t + " gives its interval");
+    else bad.is(r.b.title, `${x.beat} of ${x.moves.length} moved more than implied; 95% interval ${pct(hist.get(x.t).beatLo, 0)} to ${pct(hist.get(x.t).beatHi, 0)}`, x.t + " says how sure its count is");
+    if (x.mean !== null) bad.is(r.q.title, `Past moves averaged ${px(x.mean, 2)}\u00d7 of implied, 95% interval ${px(Math.exp(hist.get(x.t).lo), 2)} to ${px(Math.exp(hist.get(x.t).hi), 2)}`, x.t + " gives its interval");
     bad.that(x.priced === null ? /^No move is priced for this report yet/.test(r.p.title) : r.p.title.startsWith("Priced " + both(x.priced, 1)) && r.p.title.includes(OWN[x.t] !== undefined ? "from its own surface" : "the feed's expected move"), x.t + " says where its priced move comes from: " + r.p.title);
   });
   const geo = await o.page.evaluate(() => ({ head: [...document.querySelectorAll('#evRepB .lx-th [data-k="q"] text')].map((t) => [Number(t.textContent.replace("\u00d7", "")), Number(t.getAttribute("x"))]), rows: [...document.querySelectorAll("#evRepB .lx-tr:not(.lx-th)")].map((r) => { const g = r.querySelector('[data-k="q"] svg'), c = [...g.querySelectorAll("circle")].pop(), line = g.querySelector(".ev-stem"), band = g.querySelector(".ev-col"); return { t: r.querySelector(".lx-tk").textContent, x: c ? Number(c.getAttribute("cx")) : null, ends: line ? /^M([\d.]+) [\d.]+H([\d.]+)/.exec(line.getAttribute("d")).slice(1).map(Number) : null, band: band ? [Number(band.getAttribute("x")), Number(band.getAttribute("width"))] : null }; }) }));
@@ -212,13 +222,21 @@ async function reaction(o, w = W) {
   const foot = new Map(S.text.filter((t) => t.y === S.h - 4 && /^<?[\d.]+\u00d7$/.test(t.s)).map((t) => [Number(t.s.replace(/[<\u00d7]/g, "")), t.x])), one = foot.get(1), half = foot.get(0.5);
   bad.that(one > 0 && half > 0, "the scale is labelled at one and at half of the implied move");
   if (!(one > 0 && half > 0)) return bad.list;
-  const X = (v) => one + Math.log(Math.max(v, 0.05)) * (one - half) / Math.log(2), dots = S.dots.filter((q) => /^ev-dot/.test(q.c)).sort((a, b) => a.x - b.x), cols = [...new Set(dots.map((q) => q.x))], cell = Math.min(...cols.slice(1).map((x, i) => x - cols[i]));
+  const LEAST = 0.1, X = (v) => one + Math.log(Math.max(v, LEAST)) * (one - half) / Math.log(2), dots = S.dots.filter((q) => /^ev-dot/.test(q.c)).sort((a, b) => a.x - b.x), few = past.filter((q) => q < LEAST).length, cols = [...new Set(dots.map((q) => q.x))], main = [...new Set(dots.slice(few).map((q) => q.x))], cell = Math.min(...main.slice(1).map((x, i) => x - main[i]));
   bad.is([dots.length, dots.filter((q) => q.c === "ev-dot is-over").length], [past.length, more], "one dot for each past report, bright past the implied move");
-  if (dots.length === past.length) bad.that(dots.every((q, i) => Math.abs(q.x - X(past[i])) <= cell / 2 + 0.3), "each dot stands in the column of its own ratio");
+  if (dots.length === past.length) {
+    bad.that(dots.slice(few).every((q, i) => Math.abs(q.x - X(past[few + i])) <= cell / 2 + 0.3), "each dot stands in the column of its own ratio");
+    bad.that((past.length < 40 || few > 6) && dots.slice(0, few).every((q) => q.x < X(LEAST) - 4) && foot.get(LEAST) < X(LEAST), "the reports under a tenth of the implied move stand apart, left of the scale: " + few);
+  }
   const heaps = cols.map((x) => dots.filter((q) => q.x === x).map((q) => q.y).sort((a, b) => b - a)), base = heaps[0][0], step = Math.max(...heaps.flatMap((h) => h.slice(1).map((y, i) => h[i] - y)));
   bad.that(heaps.every((h) => Math.abs(h[0] - base) < 0.2 && h.slice(1).every((y, i) => Math.abs(h[i] - y - step) < 0.2)), "every column is a heap from the same floor, one step a report");
+  const line = S.paths.filter((p) => p.sw === 1.2 && !p.c.includes("lx-halo") && /^M[\d.]+ [\d.]+C/.test(p.d)).map((p) => [...p.d.matchAll(/(?:^M|[ ,C])([\d.]+)[ ,]([\d.]+)(?=C|$)/g)].map((m) => [Number(m[1]), Number(m[2])]))[0] || [];
+  const mass = line.slice(1).reduce((a, q, i) => a + (q[0] - line[i][0]) * (2 * (base + step / 2) - q[1] - line[i][1]) / 2, 0) / (cell * step), inside = past.length - few;
+  if (inside < 40) bad.is(line.length, 0, "too few reports draw no line");
+  else bad.that(line.length > 60 && Math.abs(mass / inside - 1) < 0.03, "the line holds as many reports as the dots under it: " + mass.toFixed(1) + " for " + inside);
   bad.is(S.text.filter((t) => t.c === "lx-tag is-net").map((t) => t.s), [pct(1 - more / past.length, 0), pct(more / past.length, 0)], "both sides are counted");
-  bad.that(S.text.some((t) => t.s === "median " + px(mid(past), 2) + "\u00d7" && Math.abs(t.x - X(mid(past))) < 0.6), "the median is marked where it stands");
+  const label = S.text.find((t) => t.s.startsWith("median "));
+  bad.that(X(mid(past)) < one - 150 ? Boolean(label) && label.s === "median " + px(mid(past), 2) + "\u00d7" && Math.abs(label.x - X(mid(past))) < 0.6 : !label, "the median is marked where it stands, or left out where the two shares stand over it");
   const lights = S.dots.filter((q) => q.r === 3.4).sort((a, b) => b.x - a.x);
   bad.is(lights.length, own.length, "a light for each reporter with an implied move");
   if (lights.length === own.length) own.forEach((r, i) => bad.that(Math.abs(lights[i].x - X(r[3])) < 0.6, r[0] + " stands at its own ratio: " + lights[i].x + " for " + X(r[3]).toFixed(1)));
@@ -249,6 +267,27 @@ async function after(o, w = W) {
   return bad.list;
 }
 
+function oftenOf(list) {
+  const n = list.length, k = list.filter((q) => q[1] > 1).length, p = k / n, own = [...new Set(list.map((q) => q[0]))], z2 = 1.959964 ** 2;
+  const spread = own.reduce((a, t) => a + list.filter((q) => q[0] === t).reduce((e, q) => e + (q[1] > 1 ? 1 : 0) - p, 0) ** 2, 0) / n ** 2 * own.length / (own.length - 1), m = own.length > 1 && spread > 0 ? Math.min(n, p * (1 - p) / spread) : n;
+  const a = 1 + z2 / m, b = 2 * p + z2 / m, root = Math.sqrt(b * b - 4 * a * p * p);
+  return { n, k, lo: (b - root) / (2 * a), hi: (b + root) / (2 * a), names: own.length };
+}
+async function split(o, w = W) {
+  const bad = new Bad(), rows = await tableOf(o.page, "#evSplB"), all = w.eventrisk.risk.rows.flatMap((r) => r.ev.filter((e) => e[1] > 0).map((e) => ({ t: r.t, d: e[0], v: e[2], q: Math.abs(e[2]) / e[1] })));
+  const want = (own) => { const g = oftenOf(own.map((x) => [x.t, x.q])); return [String(g.n), pct(g.k / g.n, 0), `${g.k} of ${g.n} moved more than implied; 95% interval ${pct(g.lo, 0)} to ${pct(g.hi, 0)}, counted by ${g.names} names`]; };
+  const got = (name) => { const r = rows.find((q) => q.s && q.s.text === name); return r ? [r.n.text, r.p.text, r.g.title.replace(name + ": ", "")] : null; };
+  bad.is(got("All of them"), want(all), "every past report is counted once, with an interval that knows a name's reports are not independent");
+  const each = await o.page.evaluate(() => Object.fromEntries([...document.querySelectorAll("#evSplB .lx-tb .lx-tr")].map((r) => [r.querySelector('[data-k="s"]').textContent, [...r.querySelectorAll(".ev-each")].map((p) => ((p.getAttribute("d") || "").match(/M/g) || []).length)])));
+  bad.is(rows.filter((r) => r.s && !r.band).map((r) => each[r.s.text]), rows.filter((r) => r.s && !r.band).map((r) => { const k = Number(/^(\d+) of/.exec(r.g.title.split(": ")[1])[1]); return [Number(r.n.text) - k, k]; }), "each group draws every one of its reports, those past the implied move apart");
+  bad.is([got("Moved up"), got("Moved down")], [want(all.filter((x) => x.v > 0)), want(all.filter((x) => x.v < 0))], "the ups and the downs");
+  for (const y of new Set(all.map((x) => x.d.slice(0, 4)))) { const own = all.filter((x) => x.d.startsWith(y)); if (own.length >= 24 && got(y)) bad.is(got(y), want(own), y + "'s own reports"); }
+  const at = rows.findIndex((r) => r.band === "By implied move"), sizes = rows.slice(at + 1, at + 5), sum = (f) => sizes.reduce((a, r) => a + f(r), 0);
+  bad.is([sizes.length, sum((r) => Number(r.n.text)), sum((r) => Number(/^(\d+) of/.exec(r.g.title.split(": ")[1])[1]))], [4, all.length, oftenOf(all.map((x) => [x.t, x.q])).k], "the four sizes hold every report once");
+  bad.that(/^(no group can be told from the whole|\d+ of \d+ groups differ from the whole)$/.test(await o.page.textContent("#evSplM")), "and the pane says whether any group differs");
+  return bad.list;
+}
+
 async function rest(o, w = W) {
   const bad = new Bad(), key = (r) => [r.t, r.drug, r.cat, r.tgt.from, r.tgt.to].join("|"), rows = [...new Map(w.events.fda.rows.map((r) => [key(r), r])).values()], fixed = rows.filter((r) => r.tgt.p === "day");
   const got = await tableOf(o.page, "#evFdaB");
@@ -260,6 +299,16 @@ async function rest(o, w = W) {
   const geo = await o.page.evaluate(() => [...document.querySelectorAll("#evFdaB .lx-tr:not(.lx-th)")].map((r) => { const g = r.querySelector('[data-k="g"] svg'), span = g.querySelector(".ev-span"), dot = [...g.querySelectorAll("circle")].pop(); return { t: r.querySelector(".lx-tk").textContent, d: r.querySelector('[data-k="d"]').textContent, w: Number(g.getAttribute("width")), span: span ? /^M([\d.]+) [\d.]+H([\d.]+)/.exec(span.getAttribute("d")).slice(1).map(Number) : null, dot: dot ? Number(dot.getAttribute("cx")) : null }; }));
   const from = Date.parse(SESSION + "T00:00:00Z") / 864e5, at = (g, d) => 3 + Math.max(0, Math.min(1, (Date.parse(d + "T00:00:00Z") / 864e5 - from) / 120)) * (g.w - 6);
   for (const g of geo) { const x = rows.find((q) => q.t === g.t && said[q.tgt.p](q.tgt) === g.d); bad.that(x && (x.tgt.p === "day" ? g.span === null && Math.abs(g.dot - at(g, x.tgt.from)) < 0.2 : g.dot === null && Math.abs(g.span[0] - at(g, x.tgt.from)) < 0.2 && Math.abs(g.span[1] - at(g, x.tgt.to)) < 0.2), g.t + "'s window is drawn from its first day to its last: " + JSON.stringify(g)); }
+  const due = await o.page.evaluate(() => { const svg = document.querySelector("#evFdaB .ev-due svg"), num = (e, k) => Number(e.getAttribute(k)); return { w: num(svg, "width"), text: [...svg.querySelectorAll("text")].map((t) => [t.textContent, num(t, "x"), num(t, "y")]), dots: [...svg.querySelectorAll("circle")].filter((c) => num(c, "r") === 3.6).map((c) => [num(c, "cx"), num(c, "cy")]), lines: [...svg.querySelectorAll(".ev-due-w")].map((p) => /^M([\d.]+) ([\d.]+)H([\d.]+)/.exec(p.getAttribute("d")).slice(1).map(Number)) }; });
+  const tens = due.text.filter((t) => /^\$10{0,2}[MBT]$/.test(t[0])).map((t) => [{ M: 6, B: 9, T: 12 }[t[0].slice(-1)] + t[0].length - 3, t[2] - 4]), year = Number(SESSION.slice(0, 4)), firsts = due.text.filter((t) => /^[A-Z][a-z]{2}$/.test(t[0])).map((t) => { const m = "JanFebMarAprMayJunJulAugSepOctNovDec".indexOf(t[0]) / 3; return [Date.UTC(year + (m < Number(SESSION.slice(5, 7)) ? 1 : 0), m, 1) / 864e5, t[1] - 4]; });
+  bad.that(tens.length > 1 && firsts.length > 1, "the FDA picture has both its scales: " + due.text.map((t) => t[0]).join(" "));
+  if (tens.length > 1 && firsts.length > 1) {
+    const [p0, y0] = tens[0], [p1, y1] = tens[tens.length - 1], [d0, x0] = firsts[0], [d1, x1] = firsts[firsts.length - 1], Y = (m) => y0 + (Math.log10(m) - p0) * (y1 - y0) / (p1 - p0), X = (d) => Math.max(44, Math.min(due.w - 1, x0 + (Date.parse(d + "T00:00:00Z") / 864e5 - d0) * (x1 - x0) / (d1 - d0))), near = (a, b, by = 1.8) => Math.abs(a - b) < by, held = rows.filter((r) => r.mcap > 0);
+    bad.is([due.dots.length, due.lines.length], [held.filter((r) => r.tgt.p === "day").length, held.filter((r) => r.tgt.p !== "day").length], "a light for each named day and a line for each window, for each company with a value");
+    for (const r of held) bad.that(r.tgt.p === "day" ? due.dots.some(([x, y]) => near(x, X(r.tgt.from)) && near(y, Y(r.mcap))) : due.lines.some(([a, y, b]) => near(a, X(r.tgt.from)) && near(b, X(r.tgt.to)) && near(y, Y(r.mcap))), r.t + " stands at its date and its company's value");
+    const told = held.filter((r) => r.tgt.p === "day" && due.text.some((t) => t[0].startsWith(r.t))).length;
+    bad.that(told >= Math.ceil(0.7 * due.dots.length), "nearly every light is named: " + told + " of " + due.dots.length);
+  }
   bad.is((await sayOf(o.page))[0], `${fixed.length} of ${rows.length} FDA dates name a day; the next is ${day(fixed[0].tgt.from)}.`, "the sentence counts them");
   if (w.eventrisk && (await o.page.$("#evIss"))) {
     const iss = await tableOf(o.page, "#evIssB"), q = w.eventrisk.issues, funds = q.listed.rows.filter((r) => r.kind === "etf").length;
@@ -305,10 +354,17 @@ for (const [size, scrolls] of Object.entries(process.env.PLANTS_ONLY ? {} : SIZE
   eq(o.requests.filter((r) => r.startsWith("/api/flows/e") || r.startsWith("/api/flows/a") || r.startsWith("/api/flows/c")).map((r) => r.split("?")[0]).sort(), [ROUTES.ahead, ROUTES.closes, ROUTES.eventrisk, ROUTES.events], `${size}: each of its four reads is made once`);
   await o.close();
 }
+if (!process.env.PLANTS_ONLY) {
+  const o = await openEvents(browser, { size: [720, 3000] });
+  await loadedEvents(o.page);
+  for (const tab of TABS) { await o.page.evaluate((t) => document.getElementById("evT-" + t).click(), tab); await loadedEvents(o.page, tab); eq(await crowdFaults(o.page), [], `a narrow window with a mouse, ${tab}: two lines never share one line's height`); }
+  await o.close();
+}
 
+async function resized(o, w = W) { await o.page.setViewportSize({ width: 1400, height: 1000 }); await o.page.waitForTimeout(300); await still(o.page); return reports(o, w); }
 const HOLD = {
-  odds: [{ odds: true }, "ahead", odds], horizon: [{}, "ahead", horizon], agenda: [{}, "ahead", agenda], answers: [{}, "ahead", answers],
-  reports: [{}, "reports", reports], single: [{}, "reports", single], reaction: [{}, "reaction", reaction], after: [{}, "reaction", after], rest: [{}, "more", rest], flows: [{ size: "w" }, "more", flows],
+  resized: [{}, "reports", resized], odds: [{ odds: true }, "ahead", odds], horizon: [{}, "ahead", horizon], agenda: [{}, "ahead", agenda], answers: [{}, "ahead", answers],
+  reports: [{}, "reports", reports], single: [{}, "reports", single], reaction: [{}, "reaction", reaction], after: [{ size: [1440, 1200] }, "reaction", after], split: [{ size: "w" }, "reaction", split], rest: [{}, "more", rest], flows: [{ size: "w" }, "more", flows],
 };
 async function judged([opts, view, judge], patch = {}, extra = {}) {
   const world = extra.world || opts.world || W, o = await openEvents(browser, { ...opts, ...extra, world, patch, hash: extra.hash || opts.hash || (view === "ahead" ? "" : "#view=" + view) });
@@ -378,9 +434,9 @@ async function onPhone(o) {
   bad.is(await page.evaluate(() => document.getElementById("evOne").checkVisibility()), false, "a phone keeps the second pane for a tap");
   await page.tap('#evRepB .lx-tr:has(.lx-tk:text-is("SYE107")) .lx-go');
   await still(page);
-  const S = await svgOf(page, "dialog.bx-sheet[open]");
+  const S = await svgOf(page, "#bxSheet[open]");
   bad.that(Boolean(S) && S.dots.filter((q) => q.r === 2.8).length === 12, "a tap opens the name's twelve reports in a sheet");
-  bad.is(await page.evaluate(() => { const a = document.querySelector("dialog.bx-sheet[open] a.ui-more"); return a && a.getAttribute("href"); }), "/flows/ticker/?t=SYE107", "with the way to its page");
+  bad.is(await page.evaluate(() => { const a = document.querySelector("#bxSheet[open] a.ui-more"); return a && a.getAttribute("href"); }), "/flows/ticker/?t=SYE107", "with the way to its page");
   bad.list.push(...await layoutFaults(page, { scrolls: true, focus: 4 }));
   return bad.list;
 }
@@ -390,7 +446,7 @@ async function short(o) {
   const q = W.eventrisk.issues, all = q.ipos.rows.length + q.listed.rows.length + q.delisted.rows.length;
   bad.is(await more(), ["+18 more", `+${all - 6} more`, "+14 more"], "a phone shows the head of each list and says how many are left");
   await o.page.tap("#evIss .ui-more");
-  bad.is(await o.page.$$eval("dialog.bx-sheet[open] .lx-tr:not(.lx-th)", (a) => a.length), all, "and the rest is one tap away");
+  bad.is(await o.page.$$eval("#bxSheet[open] .lx-tr:not(.lx-th)", (a) => a.length), all, "and the rest is one tap away");
   return bad.list;
 }
 eq(await judged([{ size: "m" }, "more", short]), [], "the lists of a phone are short and whole");
@@ -398,11 +454,11 @@ eq(await judged([{ size: "m" }, "more", short]), [], "the lists of a phone are s
 async function table(o) {
   const bad = new Bad(), { page } = o;
   await page.click("#evHz .ui-more");
-  const rows = await page.$$eval("dialog.bx-sheet[open] tbody tr", (a) => a.map((r) => [...r.children].map((c) => c.textContent)));
+  const rows = await page.$$eval("#bxSheet[open] tbody tr", (a) => a.map((r) => [...r.children].map((c) => c.textContent)));
   bad.is(rows.map((r) => r.slice(0, 4)), AHEAD.map((d) => [dated(d), ...FUNDS.map((t) => { const v = moveOn(W, t, d); return v === null ? DASH : both(v, 2); })]), "the horizon has a table with every session, a dash where nothing is priced");
   bad.is(rows[1][4], [many(1, "release"), many(3, "report"), many(1, "other date")].join(", "), "and what is scheduled");
   await page.keyboard.press("Escape");
-  bad.is(await page.evaluate(() => [document.querySelector("dialog.bx-sheet").open, document.activeElement.textContent]), [false, "Table"], "Escape closes it and focus returns to its button");
+  bad.is(await page.evaluate(() => [document.querySelector("#bxSheet").open, document.activeElement.textContent]), [false, "Table"], "Escape closes it and focus returns to its button");
   return bad.list;
 }
 eq(await judged([{}, "ahead", table]), [], "the picture has a table a keyboard can open and leave");
@@ -441,7 +497,7 @@ async function unscored(o) {
 eq(await judged([only("eventrisk", CASES[503]), "reports", unscored]), [], "the reports stand without their history");
 async function riskless(o) { const bad = new Bad(), t = await lines(o.page); bad.is(t.panes.slice(1), [DASH + " This part could not be read just now.", DASH + " This part could not be read just now."], "the parts that need event risk say that it was not read"); return bad.list; }
 eq(await judged([only("eventrisk", CASES[503]), "more", riskless]), [], "the FDA dates stand without event risk");
-async function closesGone(o) { const bad = new Bad(); await still(o.page); const rows = await tableOf(o.page, "#evJstB"); bad.is([rows[0].sp.text, rows[0].sp.title, rows[0].v.text !== DASH], [DASH, "Its closes could not be read", true], "a path that could not be read is a dash with its reason, and the move stays"); return bad.list; }
+async function closesGone(o) { const bad = new Bad(); await still(o.page); const rows = await tableOf(o.page, "#evJstB"); bad.is([rows.some((r) => r.sp), rows[0].v.text !== DASH, await o.page.textContent("#evJstM")], [false, true, "five sessions to " + day(SESSION) + MID + "their closes could not be read"], "closes that could not be read leave their column out and say so, and the moves stay"); return bad.list; }
 eq(await judged([only("closes", CASES[503]), "reaction", closesGone]), [], "the reaction stands without the closes");
 const alone = async (o) => { const bad = new Bad(); bad.is(o.requests.filter((r) => r.startsWith(ROUTES.eventrisk)), [], "with event risk closed the page never asks for it"); bad.list.push(...await rest(o, { ...W, eventrisk: null })); return bad.list; };
 eq(await judged([{ eventrisk: false }, "more", alone]), [], "the FDA view stands alone when event risk is closed");
@@ -530,6 +586,21 @@ for (const [name, list] of [
   ["a scale that is not a root", [["Math.sqrt(Math.max(0, Math.min(v, top)) / top)", "Math.max(0, Math.min(v, top)) / top"]]],
 ]) ok(flagFaults(pureOf(list)).length > 0, "PLANTED WRONG BUILD caught: " + name);
 
+function oftenFaults(P) {
+  const bad = [], r = mulberry32(11);
+  for (let i = 0; i < 400; i++) {
+    const list = Array.from({ length: 2 + Math.floor(12 * r()) }, (_, t) => { const own = r(); return Array.from({ length: 1 + Math.floor(12 * r()) }, () => ({ t: "n" + t, ratio: r() < own ? 1.4 : 0.4 })); }).flat(), a = P.often(list), b = oftenOf(list.map((q) => [q.t, q.ratio]));
+    checks++;
+    if (!(a.n === b.n && a.k === b.k && Math.abs(a.lo - Math.max(0, b.lo)) < 1e-9 && Math.abs(a.hi - Math.min(1, b.hi)) < 1e-9)) bad.push([a, b]);
+  }
+  return bad.concat(P.often([]) === null ? [] : ["nothing has no share"]);
+}
+eq(oftenFaults(pureOf()), [], "the interval of a share counts names and not reports");
+for (const [name, list] of [
+  ["the reports of one name counted as independent", [["m = v > 0 ? Math.min(n, p * (1 - p) / v) : n;", "m = n;"]]],
+  ["an interval centred on the share", [["mid = (p + z2 / (2 * m)) / d", "mid = p"]]],
+]) ok(oftenFaults(pureOf(list)).length > 0, "PLANTED WRONG BUILD caught: " + name);
+
 const second = structuredClone(W);
 second.eventrisk.v = 2;
 eq(await judged([{ world: second }, "ahead", horizon]), [], "a record of the second version prices every report it states a move for");
@@ -578,7 +649,11 @@ const PLANTS = [
   ["the holiday drawn as a session", HOLD.horizon, { [PAGE]: [['.split(",").filter(Boolean);\n  const FUNDS', '.split(",").filter(Boolean).flatMap((d) => (d === "2026-11-27" ? ["2026-11-26", d] : d));\n  const FUNDS']] }],
   ["the release's hour in another zone", HOLD.agenda, { [PAGE]: [['put(n, r.type === "release" ? F.time(r.at, false)', 'put(n, r.type === "release" ? F.time(Date.parse(r.at) - 288e5, false)']] }],
   ["two readings of one release on two rows", HOLD.agenda, { [HELP]: [['name = tidy(String(r.event).replace(RATE, ""))', "name = tidy(String(r.event))"]] }],
-  ["an unpriced report printed as zero", HOLD.agenda, { [PAGE]: [["(r.priced === null ? null : both(r.priced, 1))", "both(r.priced ?? 0, 1)"]] }],
+  ["an unpriced report printed as zero", HOLD.agenda, { [PAGE]: [["(r.priced !== null ? both(r.priced, 1) : r.past !== null", "(true ? both(r.priced ?? 0, 1) : r.past !== null"]] }],
+  ["a past move printed as the priced one", HOLD.agenda, { [PAGE]: [['"past " + F.pct(r.past, 1)', "both(r.past, 1)"]] }],
+  ["a group's share over every report", HOLD.split, { [VIEWS]: [["...K.often(q), each: q.map((x) => x.ratio) }", "...K.often(q), p: K.often(q).k / whole.n, each: q.map((x) => x.ratio) }"]] }],
+  ["a report at its implied move or under drawn as past it", HOLD.split, { [VIEWS]: [["draw(r.each.filter((v) => v > 1))", "draw(r.each.filter((v) => v > 0.8))"]] }],
+  ["ups counted as downs", HOLD.split, { [VIEWS]: [['["Moved up", all.filter((q) => q.v > 0)]', '["Moved up", all.filter((q) => q.v < 0)]']] }],
   ["a past move drawn without its sign", HOLD.agenda, { [PAGE]: [["d: `M${f1(X(m))} ${f1(y - tall + 1)}V${f1(y + tall - 1)}`", "d: `M${f1(X(Math.abs(m)))} ${f1(y - tall + 1)}V${f1(y + tall - 1)}`"]] }],
   ["the bracket drawn at half its size", HOLD.agenda, { [PAGE]: [["M${f1(X(-d.im) + 3)}", "M${f1(X(-d.im / 2) + 3)}"]] }],
   ["the day's price left out of its heading", HOLD.agenda, { [PAGE]: [["note: x.move && x.move.SPY && known(x.move.SPY.move) ? \"SPY \" + both(x.move.SPY.move) : \"\" });", "note: \"\" });"]] }],
@@ -587,7 +662,7 @@ const PLANTS = [
   ["the beaten count taken from the wrong share", HOLD.reports, { [VIEWS]: [["Math.round(r.hist.beat * r.hist.n)", "Math.round((1 - r.hist.beat) * r.hist.n)"]] }],
   ["an average of logs left as a log", HOLD.reports, { [VIEWS]: [["(enough(r) ? Math.exp(r.hist.meanLog) : null)", "(enough(r) ? 1 + r.hist.meanLog : null)"]] }],
   ["the interval's ends swapped for the average", HOLD.reports, { [VIEWS]: [["d: `M${f1(X(Math.exp(r.hist.lo)))} ${y}H${f1(X(Math.exp(r.hist.hi)))}` }, svg);\n        point", "d: `M${f1(X(mean(r)))} ${y}H${f1(X(mean(r)))}` }, svg);\n        point"]] }],
-  ["the ratio's axis labelled for another scale", HOLD.reports, { [HELP]: [["if (!w || c.bxSig === w + \"|\" + sig) return;", "if (!w || c.bxSig) return;"]] }],
+  ["the ratio's axis labelled for another scale", HOLD.resized, { [HELP]: [["if (!w || c.bxSig === w + \"|\" + sig) return;", "if (!w || c.bxSig) return;"]] }],
   ["the feed's figure called the name's own", HOLD.reports, { [PAGE]: [['from: known(own) ? "own" : feed !== null ? "feed" : null', 'from: "own"']] }],
   ["the reports of a name newest first", HOLD.single, { [VIEWS]: [[".slice(0, 12).reverse();", ".slice(0, 12);"]] }],
   ["what was implied then replaced by what is priced now", HOLD.single, { [VIEWS]: [["const x = X(i), im = e[1], v = e[2]", "const x = X(i), im = r.priced, v = e[2]"]] }],
@@ -597,6 +672,8 @@ const PLANTS = [
   ["a usual share from a handful of reports", [{ world: sparse }, "reaction", reaction], { [PAGE]: [["base.length >= 40", "base.length >= 1"]] }],
   ["a heap on the wrong side of the implied move", HOLD.reaction, { [VIEWS]: [["k < 0 ? \"ev-dot\"", "k < 1 ? \"ev-dot\""]] }],
   ["dots thrown out of their columns", HOLD.reaction, { [VIEWS]: [["cx: f1(one + (k + 0.5) * cell)", "cx: f1(one + (k + 2.5) * cell)"]] }],
+  ["a line that holds a tenth too many reports", HOLD.reaction, { [VIEWS]: [["o.base - v * k * o.step", "o.base - 1.1 * v * k * o.step"]] }],
+  ["the smallest moves left out of the pile", HOLD.reaction, { [VIEWS]: [["for (let i = 0; i < under; i++) s(", "for (let i = 1; i < under; i++) s("]] }],
   ["a reporter lit at its move instead of its ratio", HOLD.reaction, { [VIEWS]: [["x: X(q.ratio), text:", "x: X(Math.abs(q.v) * 10), text:"]] }],
   ["the two shares swapped", HOLD.reaction, { [VIEWS]: [["[[past.length - over, -1, \"moved less than implied\"], [over, 1, \"moved more\"]]", "[[over, -1, \"moved less than implied\"], [past.length - over, 1, \"moved more\"]]"]] }],
   ["a range drawn where none was implied", HOLD.after, { [VIEWS]: [["im: known(im) && im > 0 ? im : null", "im: known(im) && im > 0 ? im : 0.05"]] }],
@@ -608,6 +685,9 @@ const PLANTS = [
   ["the drift since counted from before the report", HOLD.after, { [VIEWS]: [["c[c.length - 1] / c[c.length - 1 - r.ago] - 1; };", "c[c.length - 1] / c[c.length - 2 - r.ago] - 1; };"]] }],
   ["an FDA date read twice shown twice", HOLD.rest, { [PAGE]: [["return !seen.has(k) && seen.add(k); })", "return seen.add(k); })"]] }],
   ["a window's end a quarter early", HOLD.rest, { [VIEWS]: [["H${f1(X(b))}` }, svg);\n        if (b <=", "H${f1(X((a + b) / 2))}` }, svg);\n        if (b <="]] }],
+  ["a company's value on a straight scale", HOLD.rest, { [VIEWS]: [["(hi - Math.log10(m)) / (hi - lo) * (y1 - 8)", "(10 ** hi - m) / (10 ** hi - 10 ** lo) * (y1 - 8)"]] }],
+  ["a stated window drawn to its middle", HOLD.rest, { [VIEWS]: [["H${f1(q.b)}` + (q.cut", "H${f1((q.a + q.b) / 2)}` + (q.cut"]] }],
+  ["a company with no value drawn at the least one", HOLD.rest, { [VIEWS]: [["S.model.fda.filter((r) => r.tgt && known(r.mcap) && r.mcap > 0)", "S.model.fda.filter((r) => r.tgt).map((r) => ({ ...r, mcap: r.mcap || 1e8 }))"]] }],
   ["a range that is not stated printed as zero", HOLD.rest, { [VIEWS]: [['v: r.lo > 0 && r.hi > 0 ? "$"', 'v: true ? "$"']] }],
   ["a second column that skips a row", HOLD.flows, { [VIEWS]: [["b.set(onwards(pane.evRows, a.shown))", "b.set(pane.evRows.slice(a.shown + 1))"]] }],
   ["a failed read worded as unpublished", [only("events", CASES[500]), "ahead", failed], { [PAGE]: [['S.bad = !e.body || e.body.status === "unreadable";', "S.bad = false;"]] }],
@@ -618,7 +698,7 @@ const PLANTS = [
   ["a routine entry read as policy", HOLD.rest, { [VIEWS]: [["due = plan.filter((r) => !ROUTINE.test(r.text))", "due = plan.slice()"]] }],
   ["a post on nothing the market trades", HOLD.rest, { [VIEWS]: [["meant = posts.filter((r) => (r.tags || []).length || (r.tickers || []).length)", "meant = posts.slice()"]] }],
   ["odds given to every release of the hour", HOLD.odds, { [HELP]: [["x.market || priced.get(r.at + \"|\" + r.event) || null", "x.market || [...priced].filter((q) => q[0].startsWith(r.at)).map((q) => q[1])[0] || null"]] }],
-  ["a thin market drawn solid", HOLD.odds, { [HELP]: [['F.pct(m.price, 0) + (m.thin ? " \\u25cb" : "")', "F.pct(m.price, 0)"]] }],
+  ["a thin market drawn solid", HOLD.odds, { [HELP]: [['chance(m.price) + (m.thin ? " \\u25cb" : "")', "chance(m.price)"]] }],
   ["odds with no question behind them", HOLD.odds, { [PAGE]: [["said: B.marketSaid(r.market)", "said: null"]] }],
   ["a chosen day the agenda ignores", [{}, "ahead", choosing], { [PAGE]: [["agenda.set(agendaRows(S.day));", "agenda.set(agendaRows(S.model.days[0].d));"]] }],
   ["a chosen name the pane ignores", [{}, "reports", choosesName], { [VIEWS]: [["reports.paint(); paintOne(); U.announce(reportSaid(r));", "reports.paint(); U.announce(reportSaid(r));"]] }],
@@ -643,4 +723,4 @@ for (const [name, patch, size, view] of [
 ]) ok((await layoutPlant(patch, size, view)).length > 0, "PLANTED WRONG BUILD caught: " + name);
 
 await browser.close();
-console.log(`\u2713 flows-events-render: ${checks} assertions: Events' four views at four sizes, every figure against the stored calendar, its states and its keys, ${PLANTS.length + 13} planted wrong builds caught`);
+if (!misses.length) console.log(`\u2713 flows-events-render: ${checks} assertions: Events' four views at four sizes, every figure against the stored calendar, its states and its keys, ${PLANTS.length + 13} planted wrong builds caught`);

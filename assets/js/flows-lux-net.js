@@ -57,7 +57,7 @@
     if (!host) return null;
     const was = HOSTS.get(host);
     if (was) was.destroy();
-    const S = { rows: [], st: { state: "pending", reason: "Reading the flagged windows." }, session: null };
+    const S = { rows: [], st: { state: "pending", reason: "Reading the flagged windows." }, session: null, cut: false };
     const U = { map: null, state: "wait" };
     let mode = "lean", M = null, G = null, W = 0, H = 0, sel = null, hot = null, raf = 0, dead = false, lit = false, full = null;
     const cv = h("canvas", { class: "lx-cv", role: "img" });
@@ -67,7 +67,7 @@
     host.replaceChildren(box);
     const head = host.closest(".ui-mod") && host.closest(".ui-mod").querySelector(":scope > .ui-mod-h");
     const meta = h("span", { class: "hm-count nb-meta", role: "status" });
-    const seg = UI.segmented("Where the flow ends", [{ label: "Lean" }, { label: "Expiry" }], (i) => { mode = i ? "dte" : "lean"; sel = null; build(); }, 0);
+    const seg = UI.segmented("Where the flow ends", [{ label: "Lean" }, { label: "Expiry" }], (i) => { mode = i ? "dte" : "lean"; sel = null; build(); tell(); }, 0);
     const segBox = h("div", { class: "hm-seg nb-seg" }, seg);
     const open = opts.open ? h("button", { type: "button", class: "lx-ib", "aria-label": "Open the flow network", "aria-haspopup": "dialog", title: "Open", onclick: opts.open }, UI.glyph("expand")) : null;
     if (head) {
@@ -76,6 +76,7 @@
       head.append(segBox);
       if (open) head.append(open);
     }
+    const tell = () => { if (typeof opts.on === "function") opts.on(sel, mode); };
     const secFn = () => (U.state === "ok" ? (t) => (U.map.has(t) ? U.map.get(t) : null) : () => undefined);
     const font = (w) => w + " 12px " + (getComputedStyle(host).fontFamily || "sans-serif");
     const widthOf = (n) => {
@@ -103,6 +104,7 @@
         }
       }
       if (!G) { quiet({ state: "quiet", reason: "There is no room to draw the network here." }); return; }
+      if (sel && !G.nodes.has(sel)) sel = null;
       box.removeAttribute("data-empty");
       say();
       label();
@@ -126,7 +128,7 @@
       const n = byId(hot || sel);
       meta.toggleAttribute("data-rest", !n);
       const parts = (...list) => meta.replaceChildren(...list.filter(Boolean).map((t) => h("span", null, t + " ")));
-      if (!n) { parts(money(M.total) + " sided", "of " + money(M.flagged) + " flagged"); return; }
+      if (!n) { parts(money(M.total) + " sided", "of " + money(M.flagged) + " flagged", S.cut && "\u00b7 " + S.rows.length + " largest windows"); return; }
       const flow = M.edges[n.layer ? n.layer - 1 : 0].filter((e) => (n.layer ? e.b : e.a) === n.id).sort((a, b) => b.v - a.v)[0];
       const other = flow ? byId(n.layer ? flow.a : flow.b) : null;
       parts(nameOf(n) + " " + money(n.v), share(n.share), other && "most " + (n.layer ? "from " : "to ") + nameOf(other));
@@ -298,11 +300,12 @@
       say();
       label();
       paint(false);
+      tell();
     });
     tags.addEventListener("keydown", (e) => {
       const b = e.target.closest(".nb-tag");
       if (!b || !G) return;
-      if (e.key === "Escape") { if (sel || hot) { e.preventDefault(); sel = null; hot = null; say(); label(); paint(false); } return; }
+      if (e.key === "Escape") { if (sel || hot) { e.preventDefault(); sel = null; hot = null; say(); label(); paint(false); tell(); } return; }
       const q = G.nodes.get(b.dataset.id), vert = G.vert;
       const dir = { ArrowUp: vert ? [-1, 0] : [0, -1], ArrowDown: vert ? [1, 0] : [0, 1], ArrowLeft: vert ? [0, -1] : [-1, 0], ArrowRight: vert ? [0, 1] : [1, 0] }[e.key];
       if (!dir) return;
@@ -329,6 +332,7 @@
         S.rows = ok ? alerts.rows : [];
         S.st = st || { state: "pending", reason: "Reading the flagged windows." };
         S.session = ok && typeof alerts.sessionDate === "string" ? alerts.sessionDate : null;
+        S.cut = ok && alerts.shed > 0;
         if (U.state === "wait" && S.rows.length) return;
         build();
       },
@@ -339,6 +343,12 @@
         } else { U.map = new Map(); U.state = "fail"; }
         if (S.rows.length) build();
       },
+      select(id) {
+        if (!G || (id !== null && !G.nodes.has(id))) return false;
+        if (sel !== id) { sel = id; hot = null; say(); label(); paint(false); }
+        return true;
+      },
+      look: (id) => look(id !== null && G && G.nodes.has(id) ? id : null),
       model: () => M,
       scene: () => G,
       selected: () => sel,

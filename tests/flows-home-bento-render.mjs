@@ -152,8 +152,8 @@ try {
     }
     const builds = [
       ["the N's height left to the SVG's default", { patch: { [NN]: [["inline-size: 70%; block-size: auto; aspect-ratio: 1;", "inline-size: 70%; block-size: 70%;"]] } }, /past the .* square|off the circle's centre/],
-      ["the N sized from --s while a rule shrinks the box (the build the owner saw)", { patch: { [NN]: [["inline-size: 70%; block-size: auto; aspect-ratio: 1;", "inline-size: calc(var(--s) * 0.7); block-size: calc(var(--s) * 0.7);"]], [HOME]: [["> #hmVerdict .hm-verdict-g { --s: 22px; grid-area: g; margin-top: 4px; }", "> #hmVerdict .hm-verdict-g { --s: 44px; width: 22px; height: 22px; grid-area: g; margin-top: 4px; }"]] } }, /past the .* square/],
-      ["the bento's orb drawn at a size its --s does not say", { patch: { [HOME]: [["> #hmVerdict .hm-verdict-g { --s: 22px; grid-area: g; margin-top: 4px; }", "> #hmVerdict .hm-verdict-g { --s: 30px; width: 22px; height: 22px; grid-area: g; margin-top: 4px; }"]] } }, /--s says/],
+      ["the N sized from --s while a rule shrinks the box (the build the owner saw)", { patch: { [NN]: [["inline-size: 70%; block-size: auto; aspect-ratio: 1;", "inline-size: calc(var(--s) * 0.7); block-size: calc(var(--s) * 0.7);"]], [HOME]: [["> #hmVerdict .hm-verdict-g { --s: 22px; grid-area: g; margin-top: 7px; }", "> #hmVerdict .hm-verdict-g { --s: 44px; width: 22px; height: 22px; grid-area: g; margin-top: 4px; }"]] } }, /past the .* square/],
+      ["the bento's orb drawn at a size its --s does not say", { patch: { [HOME]: [["> #hmVerdict .hm-verdict-g { --s: 22px; grid-area: g; margin-top: 7px; }", "> #hmVerdict .hm-verdict-g { --s: 30px; width: 22px; height: 22px; grid-area: g; margin-top: 7px; }"]] } }, /--s says/],
       ["the N off the circle's centre", { patch: { [NN]: [["inline-size: 70%; block-size: auto; aspect-ratio: 1;", "inline-size: 70%; block-size: auto; aspect-ratio: 1; left: 3px;"]] } }, /off the circle's centre/],
     ];
     for (const [title, opts, want] of builds) {
@@ -273,21 +273,22 @@ try {
     const at = (iso) => ({ createdAt: iso, createdAtMs: Date.parse(iso) });
     const NEWS = {
       v: 2, generatedAt: "2026-08-24T21:45:00.000Z", sessionDate: "2026-08-24", readAt: "2026-08-24T21:45:00.000Z", returned: 4, requested: 100, rows: [
-        { headline: "A screened name raises its outlook", source: "Daily Ledger", ...at("2026-08-24T21:40:00.000Z"), major: true, sentiment: "positive", tickers: ["NVDA"], tags: [] },
-        { headline: "Rates hold as the committee meets", source: "Daily Ledger", ...at("2026-08-24T21:30:00.000Z"), major: true, sentiment: "neutral", tickers: [], tags: [] },
+        { headline: "NVIDIA raises its outlook", source: "Daily Ledger", ...at("2026-08-24T21:40:00.000Z"), major: true, sentiment: "positive", tickers: ["NVDA"], tags: [] },
+        { headline: "Treasury yields hold as the committee meets", source: "Daily Ledger", ...at("2026-08-24T21:30:00.000Z"), major: true, sentiment: "neutral", tickers: ["NVDA"], tags: [] },
         { headline: "A company announces a new facility", source: "PR Newswire", ...at("2026-08-24T21:20:00.000Z"), major: false, sentiment: "neutral", tickers: [], tags: [] },
         { headline: "SHAREHOLDER ALERT: a law firm announces a class action lawsuit", source: "GlobeNewswire", ...at("2026-08-24T21:10:00.000Z"), major: false, sentiment: "negative", tickers: [], tags: [] },
         ...Array.from({ length: 8 }, (_, i) => ({ headline: `Notice ${i + 1}: a law firm files an older class action`, source: "GlobeNewswire", ...at(new Date(Date.parse("2026-08-24T20:00:00.000Z") - i * 60000).toISOString()), major: false, sentiment: "neutral", tickers: [], tags: [] })),
       ],
     };
-    const { context, page, errors } = await bento(browser, { viewport: { width: 1672, height: 941 }, overrides: { news: NEWS }, rich: false });
+    const { context, page, errors } = await bento(browser, { viewport: { width: 1672, height: 941 }, overrides: { news: NEWS, names: { v: 1, status: "ok", t: ["NVDA"], nm: ["NVIDIA Corporation"], sn: ["NVIDIA"], lg: [0] } }, rich: false });
     await settle(page);
-    await page.waitForFunction(() => document.querySelectorAll("#hmNewsB li").length >= 3, null, { timeout: 15000 });
-    const rows = () => page.evaluate(() => [...document.querySelectorAll("#hmNewsB li")].map((li) => ({ head: li.querySelector(".hx-n-h").title, kind: li.dataset.kind, logo: li.querySelector(".ui-logo") ? li.querySelector(".ui-logo").dataset.t : null, word: (li.querySelector(".hx-n-s") || {}).textContent || null, img: li.querySelectorAll("img:not(.ui-logo img)").length, link: li.firstElementChild.getAttribute("href") })));
+    await page.waitForFunction(() => document.querySelectorAll("#hmNewsB li").length >= 3 && document.querySelector("#hmNewsB li .ui-logo"), null, { timeout: 15000 });
+    const rows = () => page.evaluate(() => [...document.querySelectorAll("#hmNewsB li")].map((li) => ({ head: li.querySelector(".hx-n-h").title, kind: li.dataset.kind, logo: li.querySelector(".ui-logo[data-t]") ? li.querySelector(".ui-logo").dataset.t : null, sign: li.querySelector(".ui-logo[data-topic]") ? li.querySelector(".ui-logo").dataset.topic : null, word: (li.querySelector(".hx-n-s") || {}).textContent || null, img: li.querySelectorAll("img:not(.ui-logo img)").length, link: li.firstElementChild.getAttribute("href") })));
     const news = await rows();
-    eq(news.map((r) => r.head), NEWS.rows.slice(0, news.length).map((r) => r.headline), "the tile's headlines are the stored ones, the newest first");
-    eq([news[0].kind, news[0].logo, news[0].link], ["newsroom", "NVDA", "/flows/ticker/?t=NVDA&s=signal&from=overview"], "A HEADLINE THAT NAMES A SCREENED ASSET CARRIES THAT ASSET'S MARK and opens its page");
-    ok(news.slice(1).every((r) => r.logo === null && r.link === null) && news.every((r) => r.img === 0), "a row that names none carries no mark, and no row a photograph");
+    eq(news.slice(0, -1).map((r) => r.head), NEWS.rows.slice(0, news.length - 1).map((r) => r.headline), "the tile's headlines are the stored ones, the newest first");
+    ok(NEWS.rows.findIndex((r) => r.headline === news[news.length - 1].head) >= news.length - 1, "and the last line holds the next one that is whole on it");
+    eq([news[0].kind, news[0].logo, news[0].link], ["newsroom", "NVDA", "/flows/ticker/?t=NVDA&s=signal&from=overview"], "A HEADLINE THAT NAMES AN ASSET CARRIES THAT ASSET'S MARK and opens its page");
+    ok(news[1].sign === "economy" && news.slice(1).every((r) => r.logo === null && r.sign !== null && r.link === null) && news.every((r) => r.img === 0), "a row that names none carries the sign of its subject, whatever the feed tagged it with, and no row a photograph " + JSON.stringify(news));
     const count = () => page.evaluate(() => document.getElementById("hmNewsM").textContent.trim());
     ok(news.length >= 4 && news.length < 12, `the tile holds as many rows as it has room for (${news.length})`);
     eq(await count(), news.length + " of 12", "and its count says the rows it shows of the rows stored");
@@ -297,7 +298,7 @@ try {
     await page.waitForFunction(() => document.querySelectorAll("dialog[open] #hmNewsB li").length === 12, null, { timeout: 5000 });
     const all = await rows();
     eq([await count(), all.map((r) => r.kind).join()], ["12", "newsroom,newsroom,wire" + ",notice".repeat(9)], "the sheet holds all twelve and says what each row is");
-    eq([...new Set(all.map((r) => r.kind + ":" + r.word))], ["newsroom:null", "wire:release", "notice:notice"], "in a word beside the headline, and nothing beside a newsroom's");
+    eq([...new Set(all.map((r) => r.kind + ":" + r.word))], ["newsroom:NVDA", "newsroom:Economy", "wire:release", "notice:notice"], "in a word beside the headline: its asset, its subject, or that it is a release or a notice");
     await page.keyboard.press("Escape");
     await page.waitForFunction((n) => !document.querySelector("dialog[open]") && document.querySelectorAll("#hmNewsB li").length === n, news.length, { timeout: 5000 });
     eq(await count(), news.length + " of 12", "Escape returns the tile and its own count");
@@ -327,7 +328,7 @@ try {
       return got;
     };
     eq(await words(null), { whole: true, day: true }, "A FIGURE OF ANOTHER DAY SAYS ITS DAY AND LEAVES ITS TITLE WHOLE");
-    const back = await words({ [HOME]: [['.hm-kpi-s { display: none; color', '.hm-kpi-s { display: inline; color'], ['.hm-kpi-l { grid-area: l; display: flex; flex-wrap: wrap; gap: 0 6px; min-width: 0; height: 16px; overflow: hidden;', '.hm-kpi-l { grid-area: l; display: flex; flex-direction: row-reverse; justify-content: flex-end; gap: 0 30px; min-width: 0; height: 16px; overflow: hidden;']] });
+    const back = await words({ [HOME]: [['.hm-kpi-s { display: none; }', '.hm-kpi-s { display: inline; color: var(--label-3); font: var(--lx-f-micro); }'], ['.hm-kpi-l { grid-area: l; display: flex; flex-wrap: wrap; gap: 0 6px; min-width: 0; height: 16px; overflow: hidden;', '.hm-kpi-l { grid-area: l; display: flex; flex-direction: row-reverse; justify-content: flex-end; gap: 0 30px; min-width: 0; height: 16px; overflow: hidden;']] });
     ok(!back.whole, "THE PLANTED BUILD WITH THE DAY BACK IN THE TITLE'S LINE CUTS THE TITLE");
   }
 

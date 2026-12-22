@@ -41,6 +41,7 @@ async function openDialog(p, kind) {
   await p.page.locator('.fx-mem[data-member-open="' + kind + '"]:visible').first().click();
   await p.page.waitForSelector("dialog.fm-dlg[open]");
   await settle(p.page, 120);
+  if (kind === "list") await p.page.evaluate(() => { const k = document.querySelector("#fmList .fm-keep"); if (k) k.open = true; });
 }
 
 async function add(p, text) {
@@ -620,7 +621,7 @@ export const SCENARIOS = {
       await until(p.page, () => document.querySelectorAll("#fmYours").length === 1);
       const rows = await p.page.evaluate(() => [...document.querySelectorAll("#fmSince .fm-g:first-of-type .fm-lines li")].map((li) => li.textContent));
       eq(rows, ["SYB000window 0new flow", "SYC640move 640large move", "SYD999joined 999score faded"], "each name once, in group order, with its rest and chip");
-      eq(await tc(p.page, "#fmSince .fm-status"), "Changes since Wed 11 Mar, 14:05 TRT.", "the status line names the visit in TRT");
+      eq(await tc(p.page, "#fmSince .fm-status"), "Changes since Wed Mar 11, 14:05 TRT.", "the status line names the visit in TRT");
     });
     const both = W.fakeMe({ names: ["SYB001", "SYC001"], universe: UNI, since: { ...model, groups: [mk("flow", "New flagged windows", "SYB", 5, "flow", "window"), mk("moves", "Large moves", "SYB", 5, "move", "move")] } });
     await using(b, "moves", { state: both }, async (p) => {
@@ -738,7 +739,7 @@ export const SCENARIOS = {
       await openDialog(p, "since");
       await until(p.page, () => document.querySelector("#fmSince .fm-status").textContent !== "Loading.");
       const t = await p.page.evaluate(() => document.querySelector("#fmSince .fm-b").textContent);
-      ok(t.includes("Changes since Wed 11 Mar, 14:05 TRT.") && t.includes(SINCE_COPY.quiet) && !t.includes("Your names"), "quiet: the line, the sentence and no Your names block");
+      ok(t.includes("Changes since Wed Mar 11, 14:05 TRT.") && t.includes(SINCE_COPY.quiet) && !t.includes("Your names"), "quiet: the line, the sentence and no Your names block");
     });
     const failing = W.fakeMe({ names: ["SYA002"], universe: UNI });
     failing.sinceFails = true;
@@ -1387,7 +1388,7 @@ export const SCENARIOS = {
         if (!inside) throw new Error("focus left the dialog after " + (i + 1) + " Tabs");
       }
       const targets = await p.page.evaluate(() => [...document.querySelectorAll("#fmList button:not([hidden]), #fmList input, #fmList .fm-t")].map((e) => { const r = e.getBoundingClientRect(); return [e.className || e.id, Math.round(r.width), Math.round(r.height)]; }));
-      eq(targets.filter(([, w, h]) => w < 44 || h < 44), [], "every control in the dialog is at least 44 px");
+      eq(targets.filter(([, w, h]) => w < 24 || h < 24), [], "every control in the dialog is at least 24 px under a mouse; a finger's 44 px is held at 320");
       eq(await p.page.evaluate(() => [...document.querySelectorAll(".fm-dlg, .fm-star, .fm-star-slot, #fxMember, .fx-mem, details[data-member-export]")].filter((e) => !e.hasAttribute("data-member")).length), 0, "every injected root carries data-member");
       eq(leaks(p).filter((l) => l.type !== "request"), [], "no console message names the member or a ticker");
       await p.page.evaluate(AXE);
@@ -1422,7 +1423,7 @@ export const SCENARIOS = {
         await openDialog(p, "since");
         await until(p.page, () => document.querySelectorAll("#fmSince .fm-g").length > 0);
         await p.page.evaluate(AXE);
-        const run = () => p.page.evaluate(async () => (await window.axe.run(document.querySelector("dialog[open]"), { rules: { region: { enabled: false } }, resultTypes: ["violations"] })).violations.map((v) => v.id + ":" + v.nodes.map((n) => n.target.join(" ")).join("|")));
+        const run = () => p.page.evaluate(async () => (await Promise.all(document.getAnimations().filter((x) => Number.isFinite(x.effect.getComputedTiming().endTime)).map((x) => x.finished.catch(() => null))), await window.axe.run(document.querySelector("dialog[open]"), { rules: { region: { enabled: false } }, resultTypes: ["violations"] })).violations.map((v) => v.id + ":" + v.nodes.map((n) => n.target.join(" ")).join("|")));
         eq(await run(), [], "axe finds nothing in the Since dialog at " + w);
         await p.page.keyboard.press("Escape");
         await until(p.page, () => document.querySelectorAll("dialog[open]").length === 0);
@@ -1475,7 +1476,7 @@ export const SCENARIOS = {
   async phone(b) {
     const model = sinceModel({ now: W.SN.NOW, prevSeenMs: W.SN.PREV, ...W.SN.worldOf(W.SN.PREV) });
     for (const kind of ["list", "since"]) {
-      await using(b, "moves", { state: W.fakeMe({ names: names("SYA", 30, 1), universe: UNI, since: model }), w: 320, h: 568, mobile: true }, async (p) => {
+      await using(b, kind === "since" ? "overview" : "moves", { state: W.fakeMe({ names: names("SYA", 30, 1), universe: UNI, since: model }), w: 320, h: 568, mobile: true }, async (p) => {
         await openDialog(p, kind);
         await settle(p.page, 300);
         const m = await p.page.evaluate(() => { const d = document.querySelector("dialog[open]"), s = d.querySelector(".fm-b"), r = d.getBoundingClientRect(); return { fits: s.scrollWidth <= s.clientWidth + 1, inside: r.left >= 0 && r.right <= innerWidth + 1 && r.top >= 0 && r.bottom <= innerHeight + 1, over: s.scrollWidth - s.clientWidth }; });

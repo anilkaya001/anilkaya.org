@@ -129,6 +129,7 @@ export function build({ seed = 1, session = "2026-12-08", open = "14:30", reads 
   const curve = (a, b) => ({ status: "ok", date: last, tenors: [1, 5, 7, 14, 30, 60, 90, 180, 365], iv: [0, 0.2, 0.3, 0.45, 0.6, 0.75, 0.82, 0.93, 1].map((q) => Math.round((a + (b - a) * q) * 1e4) / 1e4), ts: 0.1, fs: 0.1, steep: 1.2, shape: "contango", frontInverted: false, ivp: 40, rv20: 0.3, close: 700 });
   const regime = {
     v: 1, status: "ok", generatedAt, sessionDate: last, volCurve: { status: "ok", byIndex: { SPY: curve(0.1, 0.19), QQQ: curve(0.14, 0.26), IWM: curve(0.12, 0.24) } }, zeroDte: { status: "ok" }, etfTide: { status: "ok", byEtf: {} }, impliedCorrelation: { status: "ok", byIndex: {} },
+    fundFlows: { status: "ok", byEtf: Object.fromEntries([["SPY", -6016716875, -29102609889, -2.82, 255, -2], ["QQQ", 0, 2631968265, -0.07, 195, -2], ["IWM", 3426844750, 3232624338, 1.7, 223, -3]].map(([t, usd, sum, z, n, back]) => [t, { status: "ok", date: addSessions(last, back), sameSession: false, changeShares: Math.sign(usd) * 1e6, changeUsd: usd, fomc: false, cum20Usd: sum, z20: z, n, reason: null, window: 20 }])) },
     sectors: { status: "ok", rows: SECTORS.map((q) => ({ sector: q, status: "ok", date: last, sameSession: true, ncp: 3e6, npp: 1e6, net: Math.round(2e7 * gauss(r)), dir: 1, vol: 1, points: 390 })) },
   };
   const tickers = ["SPY", "QQQ", "IWM", "DIA", "XLK", "XLE", "XLF"];
@@ -177,7 +178,7 @@ export async function pageHtml(pathname, env = {}) {
   return res.text();
 }
 export const SIZE = Object.freeze({ desk: { width: 1440, height: 900 }, wide: { width: 2560, height: 1440 }, tablet: { width: 1024, height: 768 }, phone: { width: 390, height: 844 } });
-export async function openPage(browser, world, pathname, { size = "desk", reduced = true, ...rest } = {}) {
+export async function openPage(browser, world, pathname, { size = "desk", reduced = true, env = {}, ...rest } = {}) {
   const phone = size === "phone", context = await browser.newContext({ viewport: SIZE[size], hasTouch: phone, isMobile: phone, reducedMotion: reduced ? "reduce" : "no-preference", timezoneId: "Asia/Tokyo" }), page = await context.newPage(), errors = [], seen = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   page.asked = [];
@@ -185,8 +186,8 @@ export async function openPage(browser, world, pathname, { size = "desk", reduce
   await page.clock.install({ time: world.now });
   if (rest.hold && rest.hold.patient) await page.addInitScript(() => { const own = window.setTimeout; window.setTimeout = (f, ms, ...a) => (ms >= 15000 ? -1 : own(f, ms, ...a)); });
   const kept = new Map(), first = pathname.replace(/[?#].*$/, "");
-  await serve(page, world, async (u) => { if (!kept.has(u.pathname)) kept.set(u.pathname, await pageHtml(u.pathname)); return kept.get(u.pathname); }, { ...rest, seen });
-  kept.set(first, await pageHtml(first));
+  await serve(page, world, async (u) => { if (!kept.has(u.pathname)) kept.set(u.pathname, await pageHtml(u.pathname, env)); return kept.get(u.pathname); }, { ...rest, seen });
+  kept.set(first, await pageHtml(first, env));
   await page.goto("https://bench.test" + pathname, { waitUntil: "load" });
   return { context, page, errors, seen, async done() { await context.close(); } };
 }
@@ -256,8 +257,32 @@ export function parted(a, b) {
   return null;
 }
 export const places = (page, ids) => page.evaluate((list) => Object.fromEntries(list.map((id) => { const r = document.getElementById(id).getBoundingClientRect(); return [id, [Math.round(r.top + scrollY), Math.round(r.left), Math.round(r.width)]]; })), ids);
+export const cutRings = (page, root) => page.evaluate((sel) => {
+  const kinds = new Map(), out = [], seen = (e) => { const r = e.getBoundingClientRect(); return r.width > 2 && r.height > 2 && r.bottom > 0 && r.top < innerHeight && e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && !e.closest("[inert]"); };
+  for (const e of document.querySelector(sel).querySelectorAll("button, a[href], input, summary, [tabindex='0']")) {
+    if (e.disabled || !seen(e)) continue;
+    const k = e.tagName + "." + e.className + ">" + (e.closest(".mk-pane, .bd-hero, .bd-body, .bd-tools") || {}).id, own = kinds.get(k);
+    if (own) own[1] = e; else kinds.set(k, [e, e]);
+  }
+  for (const [k, pair] of kinds) for (const e of new Set(pair)) {
+    e.focus({ preventScroll: true });
+    const c = getComputedStyle(e), wide = c.outlineStyle === "none" ? 0 : parseFloat(c.outlineWidth) || 0, by = wide + (parseFloat(c.outlineOffset) || 0), r = e.getBoundingClientRect();
+    for (let p = e.parentElement; wide && p && p !== document.body; p = p.parentElement) {
+      const s = getComputedStyle(p);
+      if (s.overflowX === "visible" && s.overflowY === "visible") continue;
+      const q = p.getBoundingClientRect(), L = q.left + p.clientLeft, T = q.top + p.clientTop, R = L + p.clientWidth, B = T + p.clientHeight;
+      if (r.left < L - 0.6 || r.right > R + 0.6 || r.top < T - 0.6 || r.bottom > B + 0.6) break;
+      const over = Math.max(L - r.left + by, T - r.top + by, r.right + by - R, r.bottom + by - B);
+      if (over > 0.6) { out.push(k + " " + e.textContent.trim().slice(0, 20) + " by " + Math.round(over * 10) / 10 + " px"); break; }
+    }
+  }
+  if (document.activeElement) document.activeElement.blur();
+  return out;
+}, root);
 export const shifts = (page) => page.evaluate(() => new Promise((done) => {
-  const out = [], watch = new PerformanceObserver((l) => { for (const e of l.getEntries()) out.push([Math.round(e.value * 1e4) / 1e4, (e.sources || []).map((q) => (q.node ? q.node.id || q.node.className || q.node.nodeName : "?")).join("+").slice(0, 80)]); });
+  const drawn = (n) => (n && n.nodeName.startsWith("::") ? n.parentNode : n), said = (n) => (n ? (drawn(n) && drawn(n) !== n ? (drawn(n).id || drawn(n).className || drawn(n).nodeName) + n.nodeName : n.id || n.className || n.nodeName) : "?");
+  const inBar = (e) => (e.sources || []).length > 0 && e.sources.every((q) => { const n = drawn(q.node); return n instanceof Element && Boolean(n.closest("#fxBar")); });
+  const out = [], watch = new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!inBar(e)) out.push([Math.round(e.value * 1e4) / 1e4, (e.sources || []).map((q) => said(q.node)).join("+").slice(0, 80)]); });
   watch.observe({ type: "layout-shift", buffered: true });
   setTimeout(() => { watch.disconnect(); done(out); }, 250);
 }));

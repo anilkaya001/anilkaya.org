@@ -48,7 +48,7 @@ function judge({ M, B, F }) {
       t(facts[0].v === said(Math.round(mid)), "the median is the middle score");
       t(near(facts[1].tone, prem.reduce((a, b) => a + b, 0), 1) && facts[1].of === `${prem.length} name${prem.length === 1 ? "" : "s"}`, "net premium sums the rows that state one and says how many");
       t(facts[2].v === String(truth.filter((q) => Math.sign(q.tilt) === -side).length), "premium against the score counts the opposite sign");
-      t(facts[3].v === String(known.filter((q) => q.row.gRegime === "short").length) && facts[3].of === "of " + known.length, "short gamma counts the names whose book is short");
+      t(facts[3].v === String(known.filter((q) => q.row.gRegime === "short").length) && facts[3].of === "of " + known.length + " books", "short gamma counts the names whose book is short");
       const lo = side > 0 ? 12 : -60, hi = side > 0 ? 40 : -9, cut = M.pick(m, view, { range: [lo, hi] });
       t(cut.length === truth.filter((q) => q.score >= lo && q.score <= hi).length && cut.every((r) => r.s >= lo && r.s <= hi), "a range keeps both of its ends");
       t(M.pick(m, view, { q: "sy" }).every((r) => r.t.startsWith("SY")) && M.pick(m, view, { q: "tech" }).every((r) => r.sector === "Technology") && M.pick(m, view, { q: "house", firm: (x) => (x === "NVDA" ? "Quiet House" : "") }).every((r) => r.t === "NVDA"), "a search reads the ticker, the sector and the company");

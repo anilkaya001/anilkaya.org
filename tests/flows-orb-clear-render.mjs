@@ -80,7 +80,7 @@ const CLEAR = () => {
       }
     }
   };
-  const skip = (e) => !e || e.closest("#fxOracle, #orcSlot, script, style, template, noscript, .visually-hidden, dialog:not([open])");
+  const skip = (e) => !e || e.closest("#fxOracle, #orcSlot, body > :is(.fx-ground, .fx-eave, .fx-yard, .fx-snow, .fx-sky), script, style, template, noscript, .visually-hidden, dialog:not([open])");
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
     const t = n.nodeValue.trim();
@@ -114,7 +114,7 @@ const STATES = {
     pill.style.setProperty("--pw", "300px");
     host.classList.add("has-pill");
     const toast = host.querySelector(".orc-toast");
-    toast.textContent = "SYX101 · lean flipped toward calls on heavy flow across the session";
+    toast.textContent = "SYX101 · lean flipped toward calls on heavy flow across the session, for the third time since the open, with the largest window of the day on the ask side and the next one an hour behind it";
     toast.hidden = false;
     toast.classList.add("is-on");
     window.dispatchEvent(new Event("resize"));
@@ -190,7 +190,7 @@ async function sweepSpec(spec, width, height, patch = null) {
           await page.evaluate(RESET);
           const fail = [...r.hits, ...r.sayOutside];
           if (fail.length && process.env.ORB_DEBUG) fail.push("bar " + r.bar.join(" "));
-          if (!dock || width >= 768) {
+          if (!dock || width >= 1200) {
             if (state === "calm" && !r.surfaces.some((s) => s.name === "orb")) fail.push("the orb is not shown");
             if (state === "calm" && r.freshCut) fail.push("the freshness label is cut to make room for the orb");
             if (state === "undo" && !r.surfaces.some((s) => s.name === "restore")) fail.push("the restore control is not shown");

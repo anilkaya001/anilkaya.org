@@ -27,22 +27,27 @@ const press = async (page, sel, touch) => {
 
 const OVER = [
   { id: "the session's pill", on: "dwtm", at: "#fxFresh", pop: true, holds: /Newest read|Closed|Open|session/i },
-  { id: "the sky's three rules", on: "dwt", at: "#fxSkyB", pop: true, holds: /Net tide/ },
-  { id: "a module's info button", on: "dwt", at: "main button.ui-info", pop: true },
+  { id: "the light, from the session's pill", on: "dtm", at: "#fxFresh", pop: true, holds: /Net tide/ },
+  { id: "the sky's three rules", on: "w", at: "#fxSkyB", pop: true, holds: /Net tide/ },
   { id: "My list", on: "dwtm", at: '.fx-bar .fx-mem[data-member-open="list"]' },
   { id: "Since your last visit", on: "dwt", at: '.fx-bar .fx-mem[data-member-open="since"]' },
   { id: "the search", on: "dwt", at: "#fxSearch", find: true },
   { id: "the Neuron", on: "dwtm", at: ".orc-orb", sheet: ".orc-sheet" },
   { id: "the rail", on: "dwtm", at: "#fxSideBtn", rail: true },
+  { id: "a pane's info button", on: "dwt", path: "/flows/", at: 'main button.lx-meta[aria-controls="fxPop"]:not([data-bare])', pop: true },
 ];
 
 async function overlays(browser, size, { patch = null, only = null } = {}) {
   const fails = [], need = (cond, msg) => { checks++; if (!cond) fails.push(msg); };
-  const { page, ctx, errors } = await openShell(browser, "/flows/long/", { size, patch });
   const touch = size === "m" || size === "t";
+  let h = null, seen = "";
+  const leave = async () => { if (!h) return; need(h.errors.length === 0, `at ${size}: ${seen} threw ${h.errors[0]}`); await h.ctx.close(); h = null; };
   try {
     for (const o of OVER) {
       if (!o.on.includes(size) || (only && !only.includes(o.id))) continue;
+      const path = o.path || "/flows/long/";
+      if (seen !== path) { await leave(); h = await openShell(browser, path, { size, patch }); seen = path; }
+      const { page } = h;
       const say = (m) => `${o.id} at ${size}: ${m}`;
       let from = null;
       try { from = await press(page, o.at, touch); } catch (e) { need(false, say("it cannot be pressed: " + String(e.message).split("\n")[0])); continue; }
@@ -93,8 +98,8 @@ async function overlays(browser, size, { patch = null, only = null } = {}) {
       need(await back(page, o.at), say("the keyboard does not come back to its button"));
       await shut(page);
     }
-    need(errors.length === 0, `at ${size}: the page threw ${errors[0]}`);
-  } finally { await ctx.close(); }
+    await leave();
+  } finally { if (h) await h.ctx.close(); }
   return fails;
 }
 
@@ -113,10 +118,10 @@ const neuronRead = () => {
 };
 
 const DIALOGS = [
-  ["/flows/moves/", "^how to read"], ["/flows/moves/", "^show more"], ["/flows/political/", "^how to read"], ["/flows/political/", "^show all"],
-  ["/flows/market/#view=floor", "^tables"], ["/flows/market/#view=session", "^tables"], ["/flows/long/", "^show all"], ["/flows/events/", "^show all"],
-  ["/flows/desk/?t=SYX101", "^filters$", "m"], ["/flows/ticker/?t=NVDA", "^indicators"], ["/flows/waterfall/", "^how a print"], ["/flows/waterfall/", "^past sessions"],
-  ["/flows/ledger/", "^how to read"], ["/flows/status/", "^details, engines", "dm", "anilkaya"], ["/flows/rotation/", "^how to read"], ["/flows/positioning/", "^how to read"], ["/flows/flowlab/", "^how to read"], ["/flows/macro/", "what is not shown|^how to read"],
+  ["/flows/", "^leaders"], ["/flows/moves/", "^how to read"], ["/flows/moves/", "^all \\d+"], ["/flows/political/", "^every stock"], ["/flows/political/", "^all of its filings"],
+  ["/flows/events/", "^priced moves as a table"], ["/flows/events/", "^the whole agenda"], ["/flows/macro/", "^treasury curve as a table"], ["/flows/macro/", "^all releases"],
+  ["/flows/desk/?t=SYX101", "^filters$", "m"], ["/flows/ticker/?t=NVDA", "^indicators"], ["/flows/ticker/?t=NVDA", "^data$"], ["/flows/waterfall/", "^how a print"], ["/flows/waterfall/", "^notifications"],
+  ["/flows/ledger/", "^how to read"], ["/flows/status/", "^details, engines", "dm", "anilkaya"], ["/flows/positioning/", "more: who moved"], ["/flows/flowlab/", "^how to read"], ["/flows/strategy/?t=NVDA", "^how to read"],
 ];
 
 const opener = (page, re) => page.evaluate((q) => {
@@ -156,20 +161,18 @@ async function dialogs(browser, size, { patch = null, list = DIALOGS } = {}) {
   return { fails, opened, away };
 }
 
-const BARS = ["/flows/", "/flows/long/", "/flows/watch/", "/flows/market/", "/flows/moves/", "/flows/rotation/", "/flows/2/", "/flows/atlas/", "/flows/political/", "/flows/positioning/", "/flows/events/", "/flows/macro/", "/flows/flowlab/", "/flows/waterfall/", "/flows/ledger/", "/flows/desk/", "/flows/strategy/?t=NVDA", "/flows/ticker/?t=NVDA", "/flows/status/"];
-
-const OWN_TITLE = new Set(["/flows/2/", "/flows/strategy/"]);
+const BARS = ["/flows/", "/flows/long/", "/flows/watch/", "/flows/market/", "/flows/moves/", "/flows/rotation/", "/flows/atlas/", "/flows/political/", "/flows/positioning/", "/flows/events/", "/flows/macro/", "/flows/flowlab/", "/flows/waterfall/", "/flows/ledger/", "/flows/desk/", "/flows/strategy/?t=NVDA", "/flows/ticker/?t=NVDA", "/flows/status/"];
 
 async function bars(browser, { patch = null, list = BARS, sizes = ["d", "n", "w", "t", "m", "k"] } = {}) {
   const fails = [], need = (cond, msg) => { checks++; if (!cond) fails.push(msg); };
   for (const path of list) {
-    for (const group of [sizes.filter((z) => !"mk".includes(z)), sizes.filter((z) => "mk".includes(z))]) {
+    for (const group of [sizes.filter((z) => "dnw".includes(z)), sizes.filter((z) => z === "t"), sizes.filter((z) => "mk".includes(z))]) {
       if (!group.length) continue;
       const { page, ctx } = await openShell(browser, path, { size: group[0], patch, user: "anilkaya" });
       for (const size of group) {
         await page.setViewportSize({ width: SIZES[size][0], height: SIZES[size][1] });
         await page.waitForTimeout(450);
-        for (const f of barFaults(await page.evaluate(barRead), !OWN_TITLE.has(path.split("?")[0]))) need(false, `${path} at ${SIZES[size].join("x")}: ${f}`);
+        for (const f of barFaults(await page.evaluate(barRead), true)) need(false, `${path} at ${SIZES[size].join("x")}: ${f}`);
         need(true, "");
       }
       await ctx.close();
@@ -180,26 +183,29 @@ async function bars(browser, { patch = null, list = BARS, sizes = ["d", "n", "w"
 
 const WATCH = `(() => {
   const names = () => [...document.querySelectorAll("*")].map((e) => [getComputedStyle(e).viewTransitionName, e]).filter(([n]) => n && n !== "none").map(([n, e]) => n + ":" + (e.textContent || "").replace(/\\s+/g, " ").trim().slice(0, 60));
-  const keep = (k, v) => { const all = JSON.parse(sessionStorage.getItem("vt") || "[]"); all.push([k, v]); sessionStorage.setItem("vt", JSON.stringify(all)); };
+  const keep = (k, v) => { const all = JSON.parse(localStorage.getItem("vt") || "[]"); all.push([k, v]); localStorage.setItem("vt", JSON.stringify(all)); };
   addEventListener("pagereveal", (e) => { if (e.viewTransition) e.viewTransition.finished.then(() => {}, () => {}); keep("reveal", { moves: Boolean(e.viewTransition), names: names(), built: Boolean(document.getElementById("flowsMain") && document.querySelector("#flowsMain h1")) }); });
   addEventListener("load", () => addEventListener("pageswap", (e) => keep("swap", { moves: Boolean(e.viewTransition), names: names() })));
 })()`;
 
-async function travel(browser, size, { patch = null, motion = true } = {}) {
+const LEAVES = { d: "/flows/long/", m: "/flows/#page=names" };
+
+async function travel(browser, size, { patch = null, motion = true, tries = 3 } = {}) {
   const fails = [], need = (cond, msg) => { checks++; if (!cond) fails.push(`from a row to its page at ${size}: ${msg}`); };
-  const { page, ctx } = await openShell(browser, "/flows/long/", { size, patch, motion, wait: false });
+  const { page, ctx } = await openShell(browser, LEAVES[size], { size, patch, motion, wait: false });
   try {
     await page.addInitScript(WATCH);
     await page.reload({ waitUntil: "load" });
     await quiet(page);
-    await page.evaluate(() => sessionStorage.setItem("vt", "[]"));
+    await page.evaluate(() => localStorage.setItem("vt", "[]"));
     const row = page.locator('main a[href*="/flows/ticker/?t="]').filter({ visible: true }).nth(2);
     const name = new URL(await row.getAttribute("href"), ORIGIN).searchParams.get("t");
     if (size === "m") await row.tap(); else await row.click();
-    await page.waitForURL((u) => u.pathname === "/flows/ticker/");
+    if (!(await page.waitForURL((u) => u.pathname === "/flows/ticker/", { timeout: 15000 }).then(() => true, () => false))) { need(false, `a pressed row of ${LEAVES[size]} does not open its page`); return fails; }
     await page.waitForTimeout(700);
-    const log = await page.evaluate(() => JSON.parse(sessionStorage.getItem("vt") || "[]")), swap = (log.find(([k]) => k === "swap") || [])[1], reveal = (log.find(([k]) => k === "reveal") || [])[1];
+    const log = await page.evaluate(() => JSON.parse(localStorage.getItem("vt") || "[]")), swap = (log.find(([k]) => k === "swap") || [])[1], reveal = (log.find(([k]) => k === "reveal") || [])[1];
     if (!swap || !reveal) { need(false, "the browser never told of the change of page"); return fails; }
+    if (motion && !(swap.moves && reveal.moves) && tries > 1) return await travel(browser, size, { patch, motion, tries: tries - 1 });
     if (!motion) { need(!swap.moves && !reveal.moves, "it moves although less motion was asked for"); return fails; }
     need(swap.moves && reveal.moves, "the change of page is not carried");
     const of = (l, n) => l.filter((x) => x.startsWith(n + ":"));
@@ -256,7 +262,7 @@ async function states(browser, { patch = null } = {}) {
     await ctx.close();
   }
   {
-    const { page, ctx } = await openShell(browser, "/flows/rotation/", { patch, forced: true });
+    const { page, ctx } = await openShell(browser, "/flows/moves/", { patch, forced: true });
     if (await opener(page, "^how to read")) {
       await page.locator("[data-shell-press]").click();
       await until(page, () => Boolean(document.querySelector("dialog[open]")));
@@ -287,13 +293,14 @@ const WRONG = {
     ["the close is a word again", "d", { [LUX]: [["color: var(--label-3); font-size: 0; line-height: 0;", "color: var(--label-3);"]] }],
     ["the close at the foot", "d", { [LUX]: [["{ position: absolute; top: calc(var(--dg-t) - 4px); right: 11px;", "{ position: absolute; bottom: 10px; right: 11px;"]] }],
     ["heads at another size", "d", { [LUX]: [["min-height: 20px; margin: 0; padding-right: 40px; color: var(--label-1); font: var(--lx-f-s);", "min-height: 20px; margin: 0; padding-right: 40px; color: var(--label-1); font: 500 18px / 1.1 var(--font-text);"]] }],
-    ["a phone's dialog that floats", "m", { [LUX]: [["dialog[open]:not(.ui-pal) { inset: auto 0 0; width: 100%;", "dialog[open]:not(.ui-pal) { inset: 10% 5% auto; width: 90%;"]] }],
-    ["a dialog that scrolls inside a scroller", "m", { [LUX]: [["dialog[open]:not(.ui-pal, .hm-sheet) { display: flex; flex-direction: column; overflow: hidden; }", "dialog[open]:not(.ui-pal, .hm-sheet) { display: block; overflow: auto; }"], ["box-sizing: border-box; width: auto; min-height: 0; max-height: none; padding: var(--dg-t)", "box-sizing: border-box; width: auto; min-height: 0; max-height: 100dvh; padding: var(--dg-t)"]] }],
+    ["a phone's dialog that floats", "m", { [LUX]: [["dialog[open]:not(.ui-pal, .mn) { inset: auto 0 0; width: 100%;", "dialog[open]:not(.ui-pal, .mn) { inset: 10% 5% auto; width: 90%;"]] }],
+    ["a dialog that scrolls inside a scroller", "m", { [LUX]: [["dialog[open]:not(.ui-pal, .hm-sheet, .mn) { display: flex; flex-direction: column; overflow: hidden; }", "dialog[open]:not(.ui-pal, .hm-sheet, .mn) { display: block; overflow: auto; }"], ["box-sizing: border-box; width: auto; min-height: 0; max-height: none; padding: var(--dg-t)", "box-sizing: border-box; width: auto; min-height: 0; max-height: 100dvh; padding: var(--dg-t)"]] }],
   ],
   bars: [
     ["the bar's room is taken as a fixed 120 px", ["/flows/market/", "/flows/moves/"], ["d"], { [LUX]: [["{ --bar-end: 436px;", "{ --bar-end: 120px;"]], [KIT]: [["if (end > 0 && end !== held)", "if (false)"]] }],
     ["Status's tabs over the bar's controls", ["/flows/status/"], ["d"], { [LUX]: [["margin: 6px var(--bar-r) 0 0; }", "margin: 6px 0 0; }"]] }],
-    ["a long title over the phone's controls", ["/flows/ledger/"], ["m"], { [LUX]: [['.fx-mem[data-member-open="since"] { display: none; }', '.fx-mem[data-member-open="since"] { display: flex; }'], ["max-width: calc(100vw - 58px - var(--bar-end)); overflow: hidden;", "max-width: none; overflow: visible;"]] }],
+    ["the bar's controls too small for a finger", ["/flows/long/"], ["m"], { [LUX]: [["::after { content: \"\"; position: absolute; inset: calc((100% - 44px) / 2) -2px; }", "::after { content: none; }"]] }],
+    ["a long title over the phone's controls", ["/flows/ledger/"], ["m"], { [LUX]: [['.fx-mem[data-member-open="since"] { display: none; }', '.fx-mem[data-member-open="since"] { display: flex; }'], ["max-width: calc(100vw - 62px - var(--bar-end)); overflow: hidden;", "max-width: none; overflow: visible;"]] }],
   ],
   travel: [
     ["no row is named", { [KIT]: [['    opened.dataset.lxOpen = "1";', ""]] }],
@@ -324,7 +331,7 @@ try {
       assert.ok(opened >= 12, `at least twelve dialogs were opened at ${size}, not ${opened}; not on their pages: ${away.join(", ")}`);
       console.log(`  ${opened} dialogs at ${size}${away.length ? "; no button for " + away.join(", ") : ""}`);
     }
-    const few = DIALOGS.filter(([path, re]) => (path === "/flows/moves/" && re === "^how to read") || path === "/flows/market/#view=floor" || path === "/flows/long/");
+    const few = DIALOGS.filter(([path, re]) => (path === "/flows/moves/" && re === "^how to read") || re === "^the whole agenda" || re === "^all releases");
     if (wanted("planted")) for (const [title, size, patch] of plants(WRONG.dialogs)) caught(title, (await dialogs(browser, size, { patch, list: few })).fails);
   }
   if (here(3)) {

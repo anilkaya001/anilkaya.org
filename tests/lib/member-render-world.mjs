@@ -16,9 +16,9 @@ export const VIEWPORTS = [[1920, 1080], [1440, 820], [1024, 768], [390, 844]];
 const MIME = { ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".json": "application/json" };
 
 export const PAGE_HTML = {
-  overview: (u) => PAGES.overviewPage({ username: u }),
-  watch: (u) => PAGES.designShell(PAGES.watchPage({ username: u }), true),
-  ticker: (u) => PAGES.tickerPage({ username: u }),
+  overview: (u) => PAGES.overviewPage({ username: u, design: true }),
+  watch: (u) => PAGES.watchPage({ username: u }),
+  ticker: (u) => PAGES.tickerPage({ username: u, design: true }),
   moves: (u) => PAGES.movesPage({ username: u }),
   unusual: (u) => PAGES.unusualPage({ username: u }),
   events: (u) => PAGES.eventsPage({ username: u }),
@@ -28,7 +28,7 @@ export const PAGE_HTML = {
 
 export function htmlOf(slug, { shell = true, exportOpen = false, exportsOn = exportOpen, username = MEMBER, shellFn = memberShell } = {}) {
   const raw = PAGE_HTML[slug](username);
-  return shell ? shellFn(raw, { slug, on: true, exportOpen, exportsOn }) : raw;
+  return PAGES.designShell(shell ? shellFn(raw, { slug, on: true, exportOpen, exportsOn }) : raw, true);
 }
 
 export function mutateText(text, transforms, label) {

@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { FX, SESSION, CONTRACT, open, launch, until, settle, memberBody, nightlyBodies } from "./lib/flowlab-world.mjs";
 import { HttpError } from "../server/http.js";
-import { LABELS, NOTES, STATES } from "../shared/flows-flowlab-copy.js";
+import { HEADS, LABELS, NOTES, STATES } from "../shared/flows-flowlab-copy.js";
 
 const W = FX.worlds.normal;
-const CHART_JS = "flows-chart.js";
+const SCENE_JS = "flows-lux-lab.js";
 const tagged = (e, kind, extra = {}) => Object.assign(e, { cause: { kind, status: null, bytes: null, cap: null, ms: 7, ...extra } });
 const status503 = () => tagged(Object.assign(new HttpError(502, "chain_upstream", "x"), { upstream: 503 }), "status", { status: 503 });
 const tooBig = () => tagged(new HttpError(502, "chain_too_large", "x"), "too_large", { bytes: 2283112 });
@@ -13,26 +13,34 @@ const trtHM = (ms) => { const d = new Date(ms + 3 * 3600000); return String(d.ge
 let checks = 0;
 const ok = (c, m) => { assert.ok(c, m); checks++; };
 
-const FLOWLAB_JS = "flows-flowlab.js";
+const FLOWLAB_JS = "flows-flowlab.js", FLOWLAB_CSS = "flows-flowlab.css";
 const DRILL_JS = "flows-drill.js";
 
 const CHECKS = {};
+const ROWS = "#flScreenB .lx-tb .lx-tr[data-c]";
+const rowsIn = (page) => until(page, () => !!document.querySelector("#flScreenB .lx-tb .lx-tr[data-c]"));
 
 CHECKS["screen-order"] = async (browser, mutate) => {
   const bad = [];
-  const s = await open(browser, { mutate });
-  await until(s.page, () => !!document.querySelector("#flScreenB tbody tr"));
+  const s = await open(browser, { mutate, width: 1920, height: 1080 });
+  await rowsIn(s.page);
   const body = await memberBody("/api/flows/flowlab/screen?preset=premium", W);
   const rows = body.x.rows;
-  const key = { premium: (r) => r.premC, voi: (r) => r.ratios.voi, nameShare: (r) => r.ratios.nameShare, askLo: (r) => r.ratios.askLo, sweepShare: (r) => r.ratios.sweepShare };
+  const key = { "": (r) => r.premC, voi: (r) => r.ratios.voi, name: (r) => r.ratios.nameShare, ask: (r) => r.ratios.askLo, sweep: (r) => r.ratios.sweepShare, prem: (r) => r.premC };
+  await settle(s.page, 400);
   for (const k of Object.keys(key)) {
-    await s.page.evaluate((id) => document.querySelector('#flRank [data-rank="' + id + '"]').click(), k);
-    await settle(s.page, 200);
-    const got = await s.page.evaluate(() => [...document.querySelectorAll("#flScreenB tbody tr")].map((r) => r.getAttribute("data-c")));
+    if (k) {
+      const there = await s.page.evaluate((id) => { const b = document.querySelector('#flScreenB .lx-th [data-k="' + id + '"] button'); if (b) b.click(); return !!b; }, k);
+      if (!there) { bad.push("the list has no " + k + " column to sort by"); continue; }
+      await settle(s.page, 200);
+      const said = await s.page.evaluate((id) => document.querySelector('#flScreenB .lx-th [data-k="' + id + '"]').getAttribute("aria-sort"), k);
+      if (said !== "descending") bad.push(k + " is sorted " + said);
+    }
+    const got = await s.page.evaluate((q) => [...document.querySelectorAll(q)].map((r) => r.getAttribute("data-c")), ROWS);
     const have = rows.filter((r) => typeof key[k](r) === "number").sort((a, b) => key[k](b) - key[k](a) || b.premC - a.premC || (a.c < b.c ? -1 : 1));
     const lack = rows.filter((r) => typeof key[k](r) !== "number").sort((a, b) => b.premC - a.premC || (a.c < b.c ? -1 : 1));
     const want = have.concat(lack).map((r) => r.c);
-    if (JSON.stringify(got) !== JSON.stringify(want)) bad.push("order by " + k + ": " + got.join() + " not " + want.join());
+    if (JSON.stringify(got) !== JSON.stringify(want)) bad.push("order by " + (k || "nothing pressed") + ": " + got.join() + " not " + want.join());
   }
   if (s.log.errors.length) bad.push("page errors " + s.log.errors[0]);
   await s.close();
@@ -42,12 +50,13 @@ CHECKS["screen-order"] = async (browser, mutate) => {
 CHECKS["ask-range"] = async (browser, mutate) => {
   const bad = [];
   const s = await open(browser, { mutate });
-  await until(s.page, () => !!document.querySelector("#flScreenB tbody tr"));
+  await rowsIn(s.page);
+  await settle(s.page, 300);
   const body = await memberBody("/api/flows/flowlab/screen?preset=premium", W);
-  const got = await s.page.evaluate(() => Object.fromEntries([...document.querySelectorAll("#flScreenB tbody tr")].map((r) => [r.getAttribute("data-c"), (r.querySelector(".c-ask .fl-rng-t") || {}).textContent || "none"])));
+  const got = await s.page.evaluate((q) => Object.fromEntries([...document.querySelectorAll(q)].map((r) => [r.getAttribute("data-c"), (r.querySelector('.lx-tc[data-k="ask"]') || {}).textContent || "none"])), ROWS);
   for (const r of body.x.rows) {
     const x = r.ratios;
-    if (x.askLo === null || x.askHi === null) { if (got[r.c] !== "none") bad.push("unbounded ask drawn for " + r.c); continue; }
+    if (x.askLo === null || x.askHi === null) { if (got[r.c] !== "—") bad.push("unbounded ask of " + r.c + " printed as " + got[r.c]); continue; }
     const lo = Math.floor(Number((x.askLo * 100).toFixed(6)));
     const hi = Math.ceil(Number((x.askHi * 100).toFixed(6)));
     const want = lo === hi ? lo + "%" : lo + "–" + hi + "%";
@@ -60,51 +69,81 @@ CHECKS["ask-range"] = async (browser, mutate) => {
 CHECKS["null-ratio"] = async (browser, mutate) => {
   const bad = [];
   const s = await open(browser, { mutate });
-  await until(s.page, () => !!document.querySelector("#flScreenB tbody tr"));
+  await rowsIn(s.page);
+  await settle(s.page, 300);
   const body = await memberBody("/api/flows/flowlab/screen?preset=premium", W);
   const nulls = body.x.rows.filter((r) => r.ratios.voi === null).map((r) => r.c);
   if (!nulls.length) bad.push("fixture has no null ratio");
-  const got = await s.page.evaluate((list) => list.map((c) => (document.querySelector('#flScreenB tr[data-c="' + c + '"] .c-voi') || {}).textContent), nulls);
-  got.forEach((t, i) => { if (t !== "—") bad.push("null ratio of " + nulls[i] + " printed as " + t); });
+  const got = await s.page.evaluate((list) => list.map((c) => { const n = document.querySelector('#flScreenB .lx-tr[data-c="' + c + '"] .lx-tc[data-k="voi"]'); return n ? { t: n.textContent, title: n.title } : {}; }), nulls);
+  got.forEach((q, i) => { if (q.t !== "—") bad.push("null ratio of " + nulls[i] + " printed as " + q.t); if (!q.title) bad.push("the dash of " + nulls[i] + " has no reason"); });
   await s.close();
   return bad;
 };
 
 CHECKS["failed-state"] = async (browser, mutate) => {
   const bad = [];
-  const s = await open(browser, { mutate, failing: ["screen"] });
+  const none = { "nightly:screen": { body: { status: "pending" } } };
+  const s = await open(browser, { mutate, failing: ["screen"], responses: none });
   await until(s.page, () => !document.querySelector("#flScreenB .fl-wait"));
   await settle(s.page, 200);
-  const r = await s.page.evaluate(() => ({ chip: !!document.querySelector('#flScreenB .fl-state[data-code="failed"] .ds-st'), table: !!document.querySelector("#flScreenB table tbody tr"), text: document.querySelector("#flScreenB").textContent }));
-  if (!r.chip) bad.push("a failed read shows no state chip");
-  if (r.table) bad.push("a failed read still draws rows");
+  const r = await s.page.evaluate((q) => ({ chip: !!document.querySelector('#flScreenB .fl-state[data-code="failed"] .ds-st'), field: !!document.querySelector('#flScatterB .fl-state[data-code="failed"]'), rows: document.querySelectorAll(q).length, lead: document.getElementById("flSay").textContent }), ROWS);
+  if (!r.chip || !r.field) bad.push("a failed read shows no state: " + JSON.stringify(r));
+  if (r.rows) bad.push("a failed read still draws rows");
+  if (r.lead !== STATES.failed) bad.push("the sentence of a failed read is " + r.lead);
   await s.close();
+  return bad;
+};
+
+CHECKS["stored-screen"] = async (browser, mutate) => {
+  const bad = [];
+  const kept = (await nightlyBodies(W))["flowlab-screen"].presets.premium.rows;
+  if (!kept || !kept.length) bad.push("fixture stores no screen");
+  for (const [name, world, failing, word] of [["failed", W, ["screen"], STATES.failed], ["empty", W, [], "no rows"]]) {
+    const s = await open(browser, { mutate, world, failing, responses: failing.length ? {} : { screen: { body: { why: "empty", asOf: "2026-10-23T19:45:00.000Z" } } } });
+    await rowsIn(s.page);
+    await until(s.page, () => !!document.querySelector('#flScreenB .fl-state-top[data-code="stored"]'), 20);
+    const r = await s.page.evaluate((q) => ({ rows: document.querySelectorAll(q).length, top: (document.querySelector('#flScreenB .fl-state-top[data-code="stored"]') || {}).textContent || "", n: document.getElementById("flScreenS").textContent, field: document.querySelectorAll("#flField .fl-dot").length }), ROWS);
+    if (r.rows !== kept.length || r.n !== String(kept.length)) bad.push(name + ": the stored screen has " + r.rows + " rows and says " + r.n + ", not " + kept.length);
+    if (!r.top.includes("Oct 23") || !r.top.includes(word)) bad.push(name + ": stored rows do not say what they are and why: " + r.top);
+    if (!r.field) bad.push(name + ": the field is empty over stored rows");
+    await s.close();
+  }
   return bad;
 };
 
 CHECKS["hash"] = async (browser, mutate) => {
   const bad = [];
   const s = await open(browser, { mutate });
-  await until(s.page, () => !!document.querySelector("#flScreenB tbody tr"));
+  await rowsIn(s.page);
   await s.page.evaluate(() => document.querySelector('.fl-tab[data-view="strikes"]').click());
   await settle(s.page, 200);
   const h = await s.page.evaluate(() => location.hash);
   if (!/view=strikes/.test(h)) bad.push("tab not written to the address: " + h);
-  const t = await open(browser, { mutate, url: "/flows/flowlab/#view=greeks&t=SYX101" });
-  await until(t.page, () => !!document.querySelector("#flGreeksB svg"));
-  const v = await t.page.evaluate(() => ({ input: document.getElementById("flT").value, on: document.querySelector(".fl-panel[data-on]").getAttribute("data-view") }));
-  if (v.input !== "SYX101" || v.on !== "greeks") bad.push("address not read back: " + JSON.stringify(v));
   await s.close();
-  await t.close();
+  for (const [view, on, t0] of [["strikes", "strikes", "SYX101"], ["greeks", "strikes", "SYX101"], ["ladders", "strikes", "SYX101"], ["relations", "screen", ""], ["groups", "groups", ""]]) {
+    const t = await open(browser, { mutate, url: "/flows/flowlab/#view=" + view + (t0 ? "&t=" + t0 : "") });
+    await until(t.page, () => !document.querySelector(".fl-panel[data-on] .fl-wait"));
+    const v = await t.page.evaluate(() => ({ input: document.getElementById("flT").value, on: document.querySelector(".fl-panel[data-on]").getAttribute("data-view"), tab: document.querySelector('.fl-tab[aria-selected="true"]').getAttribute("data-view") }));
+    if (v.input !== t0 || v.on !== on || v.tab !== on) bad.push("#view=" + view + " opens " + JSON.stringify(v));
+    await t.close();
+  }
   return bad;
 };
 
 CHECKS["drill-focus"] = async (browser, mutate) => {
   const bad = [];
   const s = await open(browser, { mutate });
-  await until(s.page, () => !!document.querySelector("#flScreenB .fl-link"));
-  await s.page.focus("#flScreenB .fl-link");
-  const first = await s.page.evaluate(() => document.activeElement.getAttribute("data-c"));
+  await rowsIn(s.page);
+  await settle(s.page, 300);
+  const second = await s.page.evaluate((q) => { const r = document.querySelectorAll(q)[1]; r.querySelector(".lx-go").focus(); return r.getAttribute("data-c"); }, ROWS);
+  await s.page.keyboard.press("Enter");
+  await settle(s.page, 200);
+  const one = await s.page.evaluate((q) => ({ open: !!document.querySelector(".dr-sheet[open]"), on: [...document.querySelectorAll(q)].filter((r) => r.hasAttribute("data-on")).map((r) => r.getAttribute("data-c")), pick: document.getElementById("flPickT").textContent }), ROWS);
+  if (one.open || one.on.join() !== second || !/^SYX202 Nov 13 45 call$/.test(one.pick)) bad.push("a first press does not choose the row: " + JSON.stringify(one));
+  await s.page.evaluate((q) => document.querySelector(q + " .lx-go").focus(), ROWS);
+  const first = await s.page.evaluate(() => document.activeElement.closest(".lx-tr").getAttribute("data-c"));
+  await s.page.keyboard.press("Enter");
+  await settle(s.page, 200);
   await s.page.keyboard.press("Enter");
   await until(s.page, () => !!document.querySelector(".dr-sheet[open] tbody tr"));
   const title = await s.page.evaluate(() => document.getElementById("drT").textContent);
@@ -113,9 +152,11 @@ CHECKS["drill-focus"] = async (browser, mutate) => {
   if (!trap) bad.push("focus not inside the sheet");
   await s.page.keyboard.press("Escape");
   await settle(s.page, 200);
-  const back = await s.page.evaluate(() => ({ open: !!document.querySelector(".dr-sheet[open]"), c: document.activeElement.getAttribute("data-c") }));
+  const back = await s.page.evaluate(() => ({ open: !!document.querySelector(".dr-sheet[open]"), c: (document.activeElement.closest(".lx-tr") || document.body).getAttribute("data-c") }));
   if (back.open) bad.push("Escape left the sheet open");
   if (back.c !== first) bad.push("focus did not return to " + first + ", it is on " + back.c);
+  await s.page.click("#flPrints");
+  if (!(await until(s.page, () => !!document.querySelector(".dr-sheet[open]"), 20))) bad.push("Prints does not open the chosen contract");
   await s.close();
   return bad;
 };
@@ -162,15 +203,73 @@ CHECKS["drill-tabs"] = async (browser, mutate) => {
 CHECKS["screen-lean"] = async (browser, mutate) => {
   const bad = [];
   const s = await open(browser, { mutate });
-  await until(s.page, () => !!document.querySelector("#flScreenB tbody tr"));
+  await rowsIn(s.page);
+  await settle(s.page, 300);
   const body = await memberBody("/api/flows/flowlab/screen?preset=premium", W);
-  const got = await s.page.evaluate(() => Object.fromEntries([...document.querySelectorAll("#flScreenB tbody tr")].map((r) => { const g = r.querySelector(".c-ask .ds-sg"); return [r.getAttribute("data-c"), g ? g.getAttribute("data-dir") + ":" + g.textContent : "none"]; })));
+  const got = await s.page.evaluate((q) => Object.fromEntries([...document.querySelectorAll(q)].map((r) => { const c = r.querySelector('.lx-tc[data-k="ask"]'), m = c && c.querySelector("path.pt"); return [r.getAttribute("data-c"), { mark: m ? m.getAttribute("class") : "none", title: c ? c.title : "" }]; })), ROWS);
+  const field = await s.page.evaluate(() => Object.fromEntries([...document.querySelectorAll("#flField .fl-dot")].map((g) => [g.getAttribute("data-c"), g.firstElementChild.getAttribute("class")])));
   const undecided = body.x.rows.filter((r) => r.ratios.lean === 0);
   if (!undecided.length) bad.push("fixture has no undecided row");
   for (const r of body.x.rows) {
-    const want = r.ratios.lean === null ? "none" : r.ratios.lean === 0 ? "und:Undecided" : r.ratios.lean === 1 ? "up:Up" : "down:Down";
-    if (got[r.c] !== want) bad.push("lean of " + r.c + " drawn " + got[r.c] + " not " + want);
+    const lean = r.ratios.lean, g = got[r.c] || {};
+    const want = lean === null ? "none" : lean === 0 ? "pt hol" : lean === 1 ? "pt up" : "pt dn";
+    const word = lean === null ? "" : lean === 0 ? STATES["lean-undecided"] : lean === 1 ? LABELS.up : LABELS.down;
+    if (g.mark !== want) bad.push("lean of " + r.c + " drawn " + g.mark + " not " + want);
+    if (!g.title || !g.title.startsWith(word)) bad.push("lean of " + r.c + " says " + g.title);
+    const dot = lean === null ? "pt fl" : want;
+    if (field[r.c] !== undefined && field[r.c] !== dot) bad.push("the field draws " + r.c + " as " + field[r.c] + " not " + dot);
   }
+  if (!Object.keys(field).length) bad.push("the field draws nothing");
+  await s.close();
+  return bad;
+};
+
+CHECKS["field"] = async (browser, mutate) => {
+  const bad = [];
+  const s = await open(browser, { mutate });
+  await rowsIn(s.page);
+  await settle(s.page, 400);
+  const rows = (await memberBody("/api/flows/flowlab/screen?preset=premium", W)).x.rows;
+  const shown = rows.filter((r) => r.premC > 0 && (r.ratios.voi > 0 || (r.oi === 0 && r.vol > 0)));
+  const at = await s.page.evaluate(() => { const box = document.getElementById("flField").getBoundingClientRect(); return { dots: Object.fromEntries([...document.querySelectorAll("#flField .fl-dot")].map((g) => { const b = g.getBoundingClientRect(); return [g.getAttribute("data-c"), { x: b.left + b.width / 2 - box.left, y: b.top + b.height / 2 - box.top }]; })), text: [...document.querySelectorAll("#flField svg text")].map((t) => t.textContent) }; });
+  const under = await s.page.evaluate(() => { const box = (n) => n.getBoundingClientRect(), ticks = [...document.querySelectorAll("#flField svg text.lx-tx-3[x='0']")].map(box), tags = [...document.querySelectorAll("#flField .fl-tag")]; return { ticks: ticks.length, tags: tags.length, over: tags.filter((n) => { const b = box(n); return ticks.some((t) => b.left < t.right - 0.5 && t.left + 0.5 < b.right && b.top < t.bottom - 2 && t.top + 2 < b.bottom); }).map((n) => n.textContent) }; });
+  if (!under.ticks || !under.tags || under.over.length) bad.push("the field names " + under.tags + " contracts over " + under.ticks + " figures, these on a figure: " + under.over.join("|"));
+  if (Object.keys(at.dots).sort().join() !== shown.map((r) => r.c).sort().join()) bad.push("the field draws " + Object.keys(at.dots).join() + " not " + shown.map((r) => r.c).join());
+  const near = (a, b) => Math.abs(a - b) <= 3;
+  for (const a of shown) for (const b of shown) {
+    const p = at.dots[a.c], q = at.dots[b.c];
+    if (!p || !q || a === b) continue;
+    if (a.premC > b.premC && !(p.y < q.y + 3)) bad.push(a.c + " has more premium than " + b.c + " and stands lower");
+    if (a.ratios.voi !== null && b.ratios.voi !== null && a.ratios.voi > b.ratios.voi && !(p.x > q.x - 3)) bad.push(a.c + " turned over more than " + b.c + " and stands left of it");
+    if (a.ratios.voi === null && b.ratios.voi !== null && !(p.x > q.x)) bad.push("a contract with nothing open stands among those with open interest");
+  }
+  const ratios = shown.filter((r) => r.ratios.voi !== null).sort((a, b) => a.ratios.voi - b.ratios.voi), [l, h] = [ratios[0], ratios[ratios.length - 1]], lg = Math.log10;
+  for (const r of ratios) {
+    const want = at.dots[l.c].x + ((lg(r.ratios.voi) - lg(l.ratios.voi)) / (lg(h.ratios.voi) - lg(l.ratios.voi))) * (at.dots[h.c].x - at.dots[l.c].x);
+    if (!near(at.dots[r.c].x, want)) bad.push(r.c + " stands at " + at.dots[r.c].x + " not " + want + " on a logarithmic axis");
+  }
+  const prem = shown.slice().sort((a, b) => a.premC - b.premC), [low, top] = [prem[0], prem[prem.length - 1]];
+  for (const r of prem) {
+    const want = at.dots[low.c].y + ((lg(r.premC) - lg(low.premC)) / (lg(top.premC) - lg(low.premC))) * (at.dots[top.c].y - at.dots[low.c].y);
+    if (!near(at.dots[r.c].y, want)) bad.push(r.c + " stands at the height " + at.dots[r.c].y + " not " + want + " by its premium");
+  }
+  const past = rows.filter((r) => r.oi !== null && r.vol !== null && r.vol > r.oi).length;
+  for (const want of [rows.length - past + " " + HEADS.within, past + " " + HEADS.past]) if (!at.text.includes(want)) bad.push("the field does not count " + want + ": " + at.text.join("|"));
+  await s.page.focus("#flField");
+  await s.page.keyboard.press("Home");
+  const left = shown.slice().sort((a, b) => at.dots[a.c].x - at.dots[b.c].x)[0];
+  const read = await s.page.evaluate(() => document.getElementById("flScatterS").textContent);
+  if (!read.startsWith(left.t + " ") || !read.includes(String(left.k))) bad.push("Home reads " + read + " not " + left.c);
+  await s.page.keyboard.press("Enter");
+  await settle(s.page, 200);
+  const pick = await s.page.evaluate(() => document.getElementById("flPickT").textContent);
+  if (!pick.startsWith(left.t + " ") || !pick.includes(String(left.k))) bad.push("Enter on the field chooses " + pick);
+  await s.page.evaluate(() => document.getElementById("flField").blur());
+  await s.page.hover(ROWS + ":nth-child(2)");
+  await settle(s.page, 100);
+  const over = await s.page.evaluate((q) => { const r = document.querySelectorAll(q)[1]; return [document.getElementById("flScatterS").textContent, r.querySelector(".lx-tk").textContent]; }, ROWS);
+  if (!over[0].startsWith(over[1] + " ")) bad.push("a row under the pointer is not read in the field: " + over[0]);
+  if (s.log.errors.length) bad.push("page errors " + s.log.errors[0]);
   await s.close();
   return bad;
 };
@@ -178,7 +277,7 @@ CHECKS["screen-lean"] = async (browser, mutate) => {
 CHECKS["strike-cells"] = async (browser, mutate) => {
   const bad = [];
   const s = await open(browser, { mutate, url: "/flows/flowlab/#view=strikes&t=SYX101" });
-  await until(s.page, () => !!document.querySelector("#flStrikesB svg rect"));
+  await until(s.page, () => !!document.querySelector("#flMap .fl-cells rect"));
   await settle(s.page, 300);
   const body = await memberBody("/api/flows/flowlab/name?t=SYX101&view=strikes", W);
   const map = body.x.map.x;
@@ -186,12 +285,13 @@ CHECKS["strike-cells"] = async (browser, mutate) => {
   let filled = 0;
   map.cells.forEach((line, i) => line.forEach((v, j) => { if (v === null || v === 0) return; if (map.decided[i][j]) filled++; else und++; }));
   const r = await s.page.evaluate(() => {
-    const rects = [...document.querySelectorAll("#flStrikesB svg rect")];
-    return { und: rects.filter((q) => q.getAttribute("class") === "und").length, filled: rects.filter((q) => q.hasAttribute("fill-opacity")).length };
+    const rects = [...document.querySelectorAll("#flMap .fl-cells rect")];
+    return { und: rects.filter((q) => q.getAttribute("class") === "und" && !q.hasAttribute("fill")).length, filled: rects.filter((q) => q.hasAttribute("fill-opacity")).length, all: rects.length };
   });
   if (und === 0 || filled === 0) bad.push("fixture lacks decided or undecided cells");
-  if (r.und !== und) bad.push("undecided cells drawn hollow " + r.und + " not " + und);
+  if (r.und !== und) bad.push("undecided cells drawn without colour " + r.und + " not " + und);
   if (r.filled !== filled) bad.push("coloured cells " + r.filled + " not " + filled);
+  if (r.all !== und + filled) bad.push("the map draws " + r.all + " cells where " + (und + filled) + " have a reading");
   const note = await s.page.evaluate(() => document.getElementById("flStrikesN").textContent);
   if (!note.includes(NOTES.strikeCell) || !note.includes(NOTES.strikeMap)) bad.push("the map does not say what a cell holds: " + note);
   if (!note.includes(NOTES.strikeVoid) || note.includes(NOTES.strikeLater)) bad.push("a read at the last bucket says later hours are unread: " + note);
@@ -205,11 +305,11 @@ CHECKS["strike-later"] = async (browser, mutate) => {
   const body = await memberBody("/api/flows/flowlab/name?t=SYX101&view=strikes", W, earlier);
   for (const [width, height] of [[1440, 820], [1024, 768], [390, 844]]) {
     const s = await open(browser, { mutate, width, height, url: "/flows/flowlab/#view=strikes&t=SYX101", responses: { "name:strikes": { body } } });
-    await until(s.page, () => !!document.querySelector("#flStrikesB svg rect"));
+    await until(s.page, () => !!document.querySelector("#flMap .fl-cells rect"));
     await settle(s.page, 300);
     const r = await s.page.evaluate(() => { const n = document.getElementById("flStrikesN"); return { text: n.textContent, clipped: n.scrollHeight > n.clientHeight + 1, stamp: document.getElementById("flStrikesS").textContent }; });
     if (!r.text.includes(NOTES.strikeLater)) bad.push(width + ": an earlier read does not say later quarter hours are unread: " + r.text);
-    if (r.text.includes(NOTES.strikeVoid + " ") || r.text.split(NOTES.strikeVoid).length > 2) bad.push(width + ": both dashed-cell sentences printed: " + r.text);
+    if (r.text.includes(NOTES.strikeVoid + " ") || r.text.split(NOTES.strikeVoid).length > 2) bad.push(width + ": both blank-cell sentences printed: " + r.text);
     if (!r.text.includes(NOTES.strikeMap) || !r.text.includes(NOTES.strikeCell)) bad.push(width + ": the map note lost its sentences: " + r.text);
     if (r.clipped) bad.push(width + ": the map note is cut off by its box");
     if (!r.stamp.includes(trtHM(earlier))) bad.push(width + ": the module stamp does not read the earlier read time " + trtHM(earlier) + ": " + r.stamp);
@@ -220,7 +320,7 @@ CHECKS["strike-later"] = async (browser, mutate) => {
 
 CHECKS["strike-rail"] = async (browser, mutate) => {
   const bad = [];
-  const s = await open(browser, { mutate, url: "/flows/flowlab/#view=strikes&t=SYX101" });
+  const s = await open(browser, { mutate, height: 900, url: "/flows/flowlab/#view=strikes&t=SYX101" });
   await until(s.page, () => document.querySelectorAll("#flStrikeRailB g.fl-rail").length > 0);
   await settle(s.page, 300);
   const body = await memberBody("/api/flows/flowlab/name?t=SYX101&view=strikes", W);
@@ -232,7 +332,7 @@ CHECKS["strike-rail"] = async (browser, mutate) => {
     if (!g) { bad.push("strike " + q.k + " not drawn"); continue; }
     if (g.dir !== want) bad.push("strike " + q.k + " drawn " + g.dir + " not " + want);
     const mark = want === "und" ? "pt hol" : want === "up" ? "pt up" : want === "down" ? "pt dn" : null;
-    if (mark && g.mark && g.mark !== mark) bad.push("strike " + q.k + " mark " + g.mark + " not " + mark);
+    if (mark && g.mark !== mark) bad.push("strike " + q.k + " mark " + g.mark + " not " + mark);
   }
   if (!rail.some((q) => q.decided === false)) bad.push("fixture has no undecided strike");
   await s.close();
@@ -262,18 +362,18 @@ CHECKS["recent-net"] = async (browser, mutate) => {
   const bad = [];
   const rows = W["flow-per-expiry"].map((q, i) => (i === 1 ? { ...q, call_premium: "1.00" } : q));
   const world = { ...W, "flow-per-expiry": rows };
-  const s = await open(browser, { mutate, world, url: "/flows/flowlab/#view=greeks&t=SYX101" });
-  await until(s.page, () => !!document.querySelector("#flRecentB tbody tr"));
+  const s = await open(browser, { mutate, world, width: 1440, height: 1200, url: "/flows/flowlab/#view=strikes&t=SYX101" });
+  await until(s.page, () => !!document.querySelector("#flRecentB .lx-tr[data-e]"));
   await settle(s.page, 200);
   const body = await memberBody("/api/flows/flowlab/name?t=SYX101&view=recent", world);
-  const got = await s.page.evaluate(() => Object.fromEntries([...document.querySelectorAll("#flRecentB tbody tr")].map((r) => { const c = r.querySelector("td.c-net"); return [r.getAttribute("data-e"), { dir: c.getAttribute("data-dir"), sg: !!c.querySelector(".ds-sg"), text: c.textContent, title: c.getAttribute("title") || "" }]; })));
+  const got = await s.page.evaluate(() => Object.fromEntries([...document.querySelectorAll("#flRecentB .lx-tr[data-e]")].map((r) => { const c = r.querySelector(".c-net"); return [r.getAttribute("data-e"), { dir: c.getAttribute("data-dir"), sg: !!c.querySelector("path.pt"), text: c.textContent, title: c.getAttribute("title") || "" }]; })));
   const nul = body.x.rows.find((q) => q.netC === null);
   if (!nul) bad.push("fixture has no row without a net");
   for (const q of body.x.rows) {
     const g = got[q.e];
-    if (!g) continue;
+    if (!g) { bad.push("expiry " + q.e + " is not listed"); continue; }
     if (q.netC === null) {
-      if (g.sg || g.text !== "—" || !g.title) bad.push("a row with no net draws " + JSON.stringify(g));
+      if (g.dir !== "none" || g.sg || g.text !== "—" || !g.title) bad.push("a row with no net draws " + JSON.stringify(g));
       continue;
     }
     const want = !q.decided ? "und" : q.netC > 0 ? "up" : "down";
@@ -288,7 +388,7 @@ CHECKS["recent-net"] = async (browser, mutate) => {
 
 CHECKS["greek-after-failure"] = async (browser, mutate) => {
   const bad = [];
-  const s = await open(browser, { mutate, url: "/flows/flowlab/#view=greeks&t=SYX101", responses: { "name:recent": { status: 502, body: { error: { code: "chain_upstream", message: "x" }, read: { ...readOf("status_5xx", { status: 503 }), op: "flow-per-expiry" } } } } });
+  const s = await open(browser, { mutate, url: "/flows/flowlab/#view=strikes&t=SYX101", responses: { "name:recent": { status: 502, body: { error: { code: "chain_upstream", message: "x" }, read: { ...readOf("status_5xx", { status: 503 }), op: "flow-per-expiry" } } } } });
   await until(s.page, () => !document.querySelector("#flRecentB .fl-wait") && !document.querySelector("#flGreeksB .fl-wait"));
   await settle(s.page, 300);
   const r = await s.page.evaluate(() => ({ code: (document.querySelector("#flGreeksB .fl-state") || {}).getAttribute ? document.querySelector("#flGreeksB .fl-state").getAttribute("data-code") : null, text: document.getElementById("flGreeks").textContent }));
@@ -300,7 +400,7 @@ CHECKS["greek-after-failure"] = async (browser, mutate) => {
 
 CHECKS["greek-no-expiry"] = async (browser, mutate) => {
   const bad = [];
-  const s = await open(browser, { mutate, url: "/flows/flowlab/#view=greeks&t=SYX101", responses: { "name:recent": { body: { why: "empty", asOf: "2026-10-23T22:25:00.000Z" } } } });
+  const s = await open(browser, { mutate, url: "/flows/flowlab/#view=strikes&t=SYX101", responses: { "name:recent": { body: { why: "empty", asOf: "2026-10-23T22:25:00.000Z" } } } });
   await until(s.page, () => !document.querySelector("#flRecentB .fl-wait") && !document.querySelector("#flGreeksB .fl-wait"));
   await settle(s.page, 300);
   const r = await s.page.evaluate(() => ({ text: document.getElementById("flGreeksB").textContent, stamp: document.getElementById("flGreeksS").textContent }));
@@ -316,23 +416,26 @@ CHECKS["greek-ticks"] = async (browser, mutate) => {
   const base = Date.UTC(2026, 9, 23, 13, 30);
   const rows = W["greek-flow-expiry"].data.map((q, i) => ({ ...q, timestamp: new Date(base + (i < 30 ? i : 30 + (i - 30) * 40) * 60000).toISOString().replace(".000", "") }));
   const world = { ...W, "greek-flow-expiry": { data: rows } };
-  const s = await open(browser, { mutate, world, url: "/flows/flowlab/#view=greeks&t=SYX101" });
+  const s = await open(browser, { mutate, world, width: 1920, height: 1080, url: "/flows/flowlab/#view=strikes&t=SYX101" });
   await until(s.page, () => !!document.querySelector("#flGreeksB svg text.tick"));
   await settle(s.page, 300);
   const body = await memberBody("/api/flows/flowlab/name?t=SYX101&view=greek&exp=2026-11-20", world);
   const t0 = body.x.t[0];
   const t1 = body.x.t[body.x.t.length - 1];
   const r = await s.page.evaluate(() => {
-    const svg = document.querySelector("#flGreeksB svg");
-    return { w: Number(svg.getAttribute("width")), ticks: [...svg.querySelectorAll("text.tick")].map((q) => ({ x: Number(q.getAttribute("x")), text: q.textContent })) };
+    const svg = document.querySelector("#flGreeksB svg"), box = svg.getBoundingClientRect();
+    const line = svg.querySelector("path.ln.a").getBBox();
+    return { x0: line.x, x1: line.x + line.width, ticks: [...svg.querySelectorAll("text.tick")].map((q) => { const b = q.getBoundingClientRect(); return { x: Number(q.getAttribute("x")), left: b.left - box.left, right: b.right - box.left, text: q.textContent }; }) };
   });
   if (r.ticks.length < 3) bad.push("fewer than three time ticks");
-  for (const q of r.ticks) {
-    const at = t0 + ((q.x - 8) / (r.w - 16)) * (t1 - t0);
-    const label = q.text.replace(" TRT", "");
-    const near = [-60000, 0, 60000].some((d) => trtHM(at + d) === label);
-    if (!near) bad.push("tick " + q.text + " stands where the time is " + trtHM(at));
+  const clock = (q) => q.text.replace(" TRT", ""), ends = [r.ticks[0], r.ticks[r.ticks.length - 1]];
+  if (clock(ends[0]) !== trtHM(t0) || clock(ends[1]) !== trtHM(t1)) bad.push("the ends read " + ends.map((q) => q.text).join(" and ") + " not " + trtHM(t0) + " and " + trtHM(t1));
+  if (!(ends[1].left <= r.x1 + 1 && ends[1].right >= r.x1 - 1)) bad.push("the last label does not stand under the last reading");
+  for (const q of r.ticks.slice(1, -1)) {
+    const at = t0 + ((q.x - r.x0) / (r.x1 - r.x0)) * (t1 - t0);
+    if (![-4, -3, -2, -1, 0, 1, 2, 3, 4].some((d) => trtHM(at + d * 30000) === clock(q))) bad.push("tick " + q.text + " stands where the time is " + trtHM(at));
   }
+  for (let i = 1; i < r.ticks.length; i++) if (r.ticks[i].left < r.ticks[i - 1].right) bad.push("time ticks overlap: " + r.ticks[i - 1].text + " " + r.ticks[i].text);
   await s.close();
   return bad;
 };
@@ -340,7 +443,7 @@ CHECKS["greek-ticks"] = async (browser, mutate) => {
 CHECKS["levels-halves"] = async (browser, mutate) => {
   const bad = [];
   const world = { ...W, "darkpool-levels": () => { throw status503(); } };
-  const s = await open(browser, { mutate, world, url: "/flows/flowlab/#view=ladders&t=SYX101" });
+  const s = await open(browser, { mutate, world, url: "/flows/flowlab/#view=strikes&t=SYX101" });
   await until(s.page, () => !!document.querySelector("#flLadderB svg"));
   await settle(s.page, 300);
   const note = await s.page.evaluate(() => document.getElementById("flLadderN").textContent);
@@ -353,14 +456,17 @@ CHECKS["levels-halves"] = async (browser, mutate) => {
 CHECKS["routing-codes"] = async (browser, mutate) => {
   const bad = [];
   const s = await open(browser, { mutate, url: "/flows/flowlab/#view=routing" });
-  await until(s.page, () => !document.querySelector("#flCodesB .fl-wait") && !!document.querySelector("#flRouteB table"));
+  await until(s.page, () => !!document.querySelector("#flRouteB .lx-tr[data-t]"));
   await settle(s.page, 200);
-  const r = await s.page.evaluate(() => document.getElementById("flCodesB").textContent);
-  if (!r.includes(STATES["choose-ticker-codes"])) bad.push("trade codes with no ticker do not ask for one: " + r.slice(0, 80));
+  const r = await s.page.evaluate(() => ({ codes: document.getElementById("flCodes").offsetParent !== null, title: document.getElementById("flRouteT").textContent, names: [...document.querySelectorAll("#flRouteB .lx-tr[data-t]")].map((x) => x.getAttribute("data-t")) }));
+  if (r.codes) bad.push("with no ticker an empty card of trade codes stands beside the matrix");
+  const all = (await nightlyBodies(W))["flowlab-venues"].tickers.slice().sort((a, b) => b.total - a.total).map((q) => q.t);
+  if (r.names.join() !== all.join()) bad.push("the matrix lists " + r.names.join() + " not " + all.join());
   const t = await open(browser, { mutate, url: "/flows/flowlab/#view=routing&t=SYX101" });
-  await until(t.page, () => !!document.querySelector("#flCodesB tbody tr"));
-  const q = await t.page.evaluate(() => ({ codes: [...document.querySelectorAll("#flCodesB tbody tr")].map((x) => x.getAttribute("data-code")) }));
-  if (!q.codes.length) bad.push("a ticker's codes are not drawn");
+  await until(t.page, () => !!document.querySelector("#flCodesB .lx-tr[data-code]"));
+  const q = await t.page.evaluate(() => ({ shown: document.getElementById("flCodes").offsetParent !== null, codes: [...document.querySelectorAll("#flCodesB .lx-tr[data-code]")].map((x) => x.getAttribute("data-code")), venues: [...document.querySelectorAll("#flRouteB .lx-tr[data-x]")].map((x) => x.getAttribute("data-x")) }));
+  if (!q.codes.length || !q.shown) bad.push("a ticker's codes are not drawn");
+  if (!q.venues.length) bad.push("a ticker's exchanges are not drawn");
   const asked = t.log.requests.filter((u) => u.startsWith("/api/flows/flowlab/"));
   if (asked.some((u) => u.includes("nightly?k=venues"))) bad.push("a ticker's routing still reads the whole universe: " + asked.join());
   if (asked.filter((u) => u.startsWith("/api/flows/flowlab/venues?t=SYX101")).length !== 1) bad.push("one read serves exchanges and codes: " + asked.join());
@@ -372,29 +478,17 @@ CHECKS["routing-codes"] = async (browser, mutate) => {
 CHECKS["lit-title"] = async (browser, mutate) => {
   const bad = [];
   const s = await open(browser, { mutate, url: "/flows/flowlab/#view=lit" });
-  await until(s.page, () => !!document.querySelector("#flLitMarketB tbody tr"));
+  await until(s.page, () => !!document.querySelector("#flLitMarketB .lx-tb .lx-tr"));
   const r = await s.page.evaluate(() => ({ title: document.getElementById("flLitMarketT").textContent, note: document.getElementById("flLitMarketN").textContent }));
   if (r.title !== LABELS.litMarket) bad.push("lit title " + r.title);
   if (!/newest/.test(r.note) || !/\$500K/.test(r.note)) bad.push("lit note does not say what was read: " + r.note);
   if (!r.note.includes("across all names")) bad.push("lit note does not say the read covers all names: " + r.note);
   await s.page.fill("#flT", "SYX101");
   await s.page.press("#flT", "Enter");
-  await until(s.page, () => !!document.querySelector("#flLitTickerB tbody tr"));
+  await until(s.page, () => !!document.querySelector("#flLitTickerB .lx-tb .lx-tr"));
   const t = await s.page.evaluate(() => ({ side: document.getElementById("flLitTickerT").textContent, main: document.getElementById("flLitMarketT").textContent }));
   if (t.side !== "Newest prints for this ticker") bad.push("side lit title " + t.side);
   if (t.main !== LABELS.litMarket || !/all names/.test(t.main)) bad.push("main lit title with a ticker set " + t.main);
-  await s.close();
-  return bad;
-};
-
-CHECKS["relations-off"] = async (browser, mutate) => {
-  const bad = [];
-  const s = await open(browser, { mutate, url: "/flows/flowlab/#view=relations" });
-  await until(s.page, () => !document.querySelector("#flRelB .fl-wait"));
-  await settle(s.page, 200);
-  const r = await s.page.evaluate(() => ({ code: (document.querySelector("#flRelB .fl-state") || {}).getAttribute ? document.querySelector("#flRelB .fl-state").getAttribute("data-code") : null, text: document.getElementById("flRelB").textContent }));
-  if (r.code !== "off" || !r.text.includes(STATES.off)) bad.push("relations off reads " + r.code + ": " + r.text.slice(0, 80));
-  if (/has not landed/.test(r.text)) bad.push("relations off says the read has not landed");
   await s.close();
   return bad;
 };
@@ -403,15 +497,15 @@ CHECKS["banners"] = async (browser, mutate) => {
   const bad = [];
   const body = await memberBody("/api/flows/flowlab/lit", W);
   const s = await open(browser, { mutate, url: "/flows/flowlab/#view=lit", responses: { lit: { status: 200, headers: { "X-Fresh-State": "stale", "X-Fresh-Reason": "too_large", "X-Chain-Age": "600" }, body } } });
-  await until(s.page, () => !!document.querySelector("#flLitMarketB tbody tr"));
+  await until(s.page, () => !!document.querySelector("#flLitMarketB .lx-tb .lx-tr"));
   const r = await s.page.evaluate(() => (document.querySelector('#flLitMarketB .fl-state-top[data-code="kept"]') || {}).textContent || "");
   if (!r.includes("The latest read failed") || !r.includes(STATES.too_large)) bad.push("a kept copy does not say why: " + r);
   await s.close();
   const nightly = await nightlyBodies(W);
   const t = await open(browser, { mutate, nightly, held: { groups: "chain_upstream" }, url: "/flows/flowlab/#view=groups" });
-  await until(t.page, () => document.querySelectorAll(".fl-tile").length === 25);
+  await until(t.page, () => document.querySelectorAll("#flGroupsB .lx-tr[data-g]").length > 19);
   const q = await t.page.evaluate(() => (document.querySelector('#flGroupsB .fl-state-top[data-code="earlier"]') || {}).textContent || "");
-  if (!q.includes("From the " + SESSION + " session") || !q.includes(STATES.failed)) bad.push("an earlier copy is not named: " + q);
+  if (!q.includes("From the Oct 23 session") || !q.includes(STATES.failed)) bad.push("an earlier copy is not named: " + q);
   await t.close();
   return bad;
 };
@@ -430,6 +524,21 @@ CHECKS["drill-classes"] = async (browser, mutate) => {
   const t = await s.page.evaluate(() => document.querySelector(".dr-b").textContent);
   const n = W["multi-leg"].data.length;
   if (!t.includes("None of the " + n + " packages read matched this contract.")) bad.push("an empty structure does not count the packages read: " + t.slice(0, 80));
+  await s.close();
+  return bad;
+};
+
+CHECKS["drill-profile"] = async (browser, mutate) => {
+  const bad = [], x = (await memberBody("/api/flows/flowlab/contract?c=" + CONTRACT, W)).x.profile.x;
+  const s = await open(browser, { mutate, width: 1440, height: 900, url: "/flows/flowlab/#view=screen&c=" + CONTRACT });
+  await until(s.page, () => !!document.querySelector(".dr-sheet[open] tbody tr"));
+  await s.page.evaluate(() => document.querySelector('.dr-sheet [data-view="profile"]').click());
+  await until(s.page, () => !!document.querySelector(".dr-sheet svg rect.bar"));
+  await settle(s.page, 300);
+  const cents = (c) => "$" + (c / 100).toFixed(2), said = new Set(x.levels.map((q) => cents(q.px)));
+  const got = await s.page.evaluate(() => ({ axis: [...document.querySelectorAll(".dr-b svg text")].map((n) => n.textContent), note: document.querySelector(".dr-n").textContent }));
+  if (got.axis.length < 2 || !got.axis.every((t) => said.has(t)) || new Set(got.axis).size !== got.axis.length) bad.push("the profile's prices read " + got.axis.join(" "));
+  if (got.note !== "Point of control " + cents(x.poc) + ". Volume-weighted price " + cents(x.vwapC) + ". Value area " + cents(x.valueArea.lo) + " to " + cents(x.valueArea.hi) + ".") bad.push("the profile's note reads " + got.note);
   await s.close();
   return bad;
 };
@@ -522,22 +631,14 @@ CHECKS["drill-minutes"] = async (browser, mutate) => {
 CHECKS["screen-foot"] = async (browser, mutate) => {
   const bad = [];
   for (const [width, height] of [[1440, 820], [390, 844]]) {
-    const s = await open(browser, { mutate, width, height });
-    await until(s.page, () => !!document.querySelector("#flScreenB tbody tr"));
+    const s = await open(browser, { mutate, width, height, touch: width < 900 });
+    await rowsIn(s.page);
     await settle(s.page, 200);
-    const r = await s.page.evaluate(() => {
-      const n = document.getElementById("flScreenN");
-      const spans = [...n.children].filter((c) => c.tagName === "SPAN");
-      return { brs: n.querySelectorAll("br").length, text: n.textContent, tops: spans.map((q) => ({ t: q.textContent, top: Math.round(q.getBoundingClientRect().top) })), clipped: n.scrollHeight > n.clientHeight + 1 };
-    });
+    const r = await s.page.evaluate(() => { const n = document.getElementById("flScreenN"); return { text: n.textContent, clipped: n.scrollHeight > n.clientHeight + 1, seen: n.offsetParent !== null }; });
     const tag = width + ": ";
-    const a = r.tops.find((q) => q.t === STATES["min-volume"]);
-    const b = r.tops.find((q) => q.t === (r.tops.length ? r.tops[r.tops.length - 1].t : ""));
-    if (r.brs !== 1) bad.push(tag + "the foot has " + r.brs + " line breaks");
-    if (!r.text.includes(STATES["min-volume"])) bad.push(tag + "the volume floor is not said: " + r.text);
+    if (!r.seen || r.text.split(STATES["min-volume"]).length !== 2) bad.push(tag + "the volume floor is not said once: " + r.text);
     if (!/By convention/.test(r.text)) bad.push(tag + "the convention is missing: " + r.text);
     if (/contracts with 200 or more contracts/.test(r.text)) bad.push(tag + "the repeated-word sentence is back");
-    if (!a || !b || a === b || b.top <= a.top) bad.push(tag + "the convention is not on its own line: " + JSON.stringify(r.tops));
     if (r.clipped) bad.push(tag + "the foot is cut off by its box");
     await s.close();
   }
@@ -548,138 +649,143 @@ CHECKS["groups"] = async (browser, mutate) => {
   const bad = [];
   const nightly = await nightlyBodies(W);
   nightly["flowlab-groups"].groups.uranium = { status: "plan" };
-  const s = await open(browser, { mutate, nightly, url: "/flows/flowlab/#view=groups" });
-  await until(s.page, () => document.querySelectorAll(".fl-tile").length === 25);
-  const r = await s.page.evaluate(() => ({ n: document.querySelectorAll(".fl-tile").length, u: (() => { const t = document.querySelector('.fl-tile[data-g="uranium"]'); return t ? { chip: !!t.querySelector(".ds-st"), figure: !!t.querySelector(".ds-sg"), text: t.textContent, name: t.getAttribute("aria-label"), title: t.title } : null; })() }));
-  if (r.n !== 25) bad.push("tiles " + r.n);
+  const listed = () => document.querySelectorAll("#flGroupsB .lx-tr[data-g]").length === 25;
+  const s = await open(browser, { mutate, nightly, height: 900, url: "/flows/flowlab/#view=groups" });
+  await until(s.page, listed);
+  const r = await s.page.evaluate(() => ({ n: document.querySelectorAll("#flGroupsB .lx-tr[data-g]").length, last: [...document.querySelectorAll("#flGroupsB .lx-tr[data-g]")].pop().getAttribute("data-g"), u: (() => { const t = document.querySelector('#flGroupsB .lx-tr[data-g="uranium"]'); return t ? { chip: !!t.querySelector(".ds-st"), figure: !!t.querySelector('[data-k="net"] .lx-tv'), text: t.textContent, name: t.querySelector(".lx-go").getAttribute("aria-label"), title: t.querySelector('[data-k="g"]').title } : null; })() }));
+  if (r.n !== 25) bad.push("groups listed " + r.n);
+  if (r.last !== "uranium") bad.push("a group with no reading is ranked among the others, before " + r.last);
   if (!r.u || !r.u.chip || r.u.figure) bad.push("a refused group shows a figure or no state: " + JSON.stringify(r.u));
-  if (r.u && /\$0|0\.00/.test(r.u.text)) bad.push("a refused group prints a zero");
+  if (r.u && /\$0|0\.00|NaN/.test(r.u.text)) bad.push("a refused group prints a zero");
   if (r.u && (!/Not covered/.test(r.u.text) || r.u.name !== "Uranium, Not covered")) bad.push("a refused group is not named as not covered: " + JSON.stringify(r.u));
   if (r.u && /plan/i.test(r.u.text + " " + r.u.name + " " + r.u.title)) bad.push("a refused group names a plan: " + JSON.stringify(r.u));
   if (s.log.errors.length) bad.push("page errors " + s.log.errors[0]);
   await s.close();
-  const t = await open(browser, { mutate, url: "/flows/flowlab/#view=groups" });
-  await until(t.page, () => document.querySelectorAll(".fl-tile").length === 25);
+  const t = await open(browser, { mutate, height: 900, url: "/flows/flowlab/#view=groups" });
+  await until(t.page, listed);
+  await settle(t.page, 300);
   const q = await t.page.evaluate(() => {
-    const wrap = document.querySelector("#flGroupsB .fl-groups");
-    return { first: wrap && wrap.firstElementChild ? wrap.firstElementChild.className + ":" + wrap.firstElementChild.textContent : null, second: wrap && wrap.children[1] ? wrap.children[1].className : null, glyphs: document.querySelectorAll("#flGroupsB .fl-tile .ds-sg").length, note: document.getElementById("flGroupsN").textContent };
+    const L = window.FlowsUI.lux, side = [L.hue("up"), L.hot("up"), L.hue("down"), L.hot("down")];
+    const drawn = [...document.querySelectorAll("#flP-groups svg *")].filter((e) => side.includes(e.getAttribute("stroke")) || side.includes(e.getAttribute("fill")) || /\bpt (up|dn)\b/.test(e.getAttribute("class") || "")).length;
+    return { read: document.getElementById("flGroupsS").textContent, drawn, marks: document.querySelectorAll('#flGroupsB [data-k="net"] svg path').length, note: document.getElementById("flGroupsN").textContent };
   });
-  if (!q.first || !/^fl-read:Read from the feed at \d\d:\d\d TRT\./.test(q.first) || q.second !== "fl-tiles") bad.push("groups do not open with the reading line: " + JSON.stringify(q));
-  if (q.glyphs) bad.push("a group tile draws a direction from a net with no sided share (" + q.glyphs + ")");
+  if (!/^Read from the feed at \d\d:\d\d TRT\./.test(q.read)) bad.push("groups do not open with the reading line: " + q.read);
+  if (q.drawn) bad.push("a group draws a direction from a net with no sided share (" + q.drawn + ")");
+  if (q.marks < 25) bad.push("the group nets are not drawn: " + q.marks);
   if (!q.note.includes(NOTES.groupSided)) bad.push("the groups note does not say no sided share is sent: " + q.note);
+  await t.page.evaluate(() => document.querySelector('#flGroupsB .lx-tr[data-g="mag7"] .lx-go').click());
+  await settle(t.page, 200);
   const asked = t.log.requests.filter((u) => u.startsWith("/api/flows/flowlab/group?"));
-  await t.page.evaluate(() => document.querySelector('.fl-tile[data-g="mag7"]').click());
-  await until(t.page, () => !!document.querySelector("#flAllB svg path.ln"));
-  const d = await t.page.evaluate(() => ({ glyphs: document.querySelectorAll("#flAllB .ds-sg").length, open: document.getElementById("flAll").open }));
-  if (!d.open || d.glyphs) bad.push("the group dialog does not open, or draws a direction: " + JSON.stringify(d));
   if (asked.length) bad.push("a group was read before its dialog opened");
-  const k = await t.page.evaluate(() => ({ note: document.querySelector("#flAllB .fl-note").textContent, label: document.querySelector("#flAllB svg").getAttribute("aria-label"), a: !!document.querySelector("#flAllB path.ln.a"), b: !!document.querySelector("#flAllB path.ln.b") }));
+  if ((await t.page.evaluate(() => document.getElementById("flGroupT").textContent)) !== "Mag 7") bad.push("a pressed group is not the one read beside the list");
+  await t.page.click("#flMinutes");
+  await until(t.page, () => !!document.querySelector("#flAllB svg path.ln"));
+  const read = () => ({ open: document.getElementById("flAll").open, title: document.getElementById("flAllT").textContent, note: document.querySelector("#flAllB .fl-note").textContent, label: document.querySelector("#flAllB svg").getAttribute("aria-label"), a: !!document.querySelector("#flAllB path.ln.a"), b: !!document.querySelector("#flAllB path.ln.b"), ends: [...document.querySelectorAll("#flAllB .fl-end")].map((e) => e.textContent).sort().join() });
+  const k = await t.page.evaluate(read);
+  if (!k.open || k.title !== "Mag 7") bad.push("the group dialog does not open: " + JSON.stringify(k));
   if (/\.:/.test(k.note) || !/as the feed sends it: [+\u2212-]?\$/.test(k.note)) bad.push("the group note's figure is not a clean sentence: " + k.note);
-  if (k.a !== /Solid: delta flow\./.test(k.note)) bad.push("the key for the solid line does not follow the drawn line: " + k.note);
-  if (k.b !== /Dashed: vega flow\./.test(k.note)) bad.push("the key for the dashed line does not follow the drawn line: " + k.note);
-  if (!k.a || !k.b) bad.push("the fixture group draws only one line");
-  if (!/delta flow \(solid\)/.test(k.label) || !/vega flow \(dashed\)/.test(k.label)) bad.push("the chart label names one series only: " + k.label);
+  if (!k.a || !k.b || k.ends !== "delta,vega") bad.push("the two lines are not drawn and named at their ends: " + JSON.stringify(k));
+  if (!/delta flow and vega flow/.test(k.label)) bad.push("the chart label names one series only: " + k.label);
   await t.close();
-  const one = await open(browser, { mutate, url: "/flows/flowlab/#view=groups", extraRoutes: async (route, u) => {
+  const one = await open(browser, { mutate, height: 900, url: "/flows/flowlab/#view=groups", extraRoutes: async (route, u) => {
     if (u.pathname !== "/api/flows/flowlab/group") return false;
     const body = await memberBody(u.pathname + u.search, W);
     body.x.rel.dirVega = null;
     return route.fulfill({ contentType: "application/json", body: JSON.stringify(body) });
   } });
-  await until(one.page, () => document.querySelectorAll(".fl-tile").length === 25);
-  await one.page.evaluate(() => document.querySelector('.fl-tile[data-g="mag7"]').click());
+  await until(one.page, listed);
+  await settle(one.page, 200);
+  await one.page.click("#flMinutes");
   const drawn = await until(one.page, () => !!document.querySelector("#flAllB svg path.ln"));
   if (!drawn) bad.push("the one-line group chart was not drawn");
-  const lone = await one.page.evaluate(() => ({ note: document.querySelector("#flAllB .fl-note").textContent, label: document.querySelector("#flAllB svg").getAttribute("aria-label"), a: !!document.querySelector("#flAllB path.ln.a"), b: !!document.querySelector("#flAllB path.ln.b") }));
-  if (!lone.a || lone.b) bad.push("the fixture with no vega series does not draw one line: " + JSON.stringify(lone));
-  if (!/delta flow \(solid\)/.test(lone.label) || /vega|dashed/.test(lone.label)) bad.push("the chart label names a line that is not drawn: " + lone.label);
-  if (/Dashed/.test(lone.note)) bad.push("the key names a line that is not drawn: " + lone.note);
+  const lone = await one.page.evaluate(read);
+  if (!lone.a || lone.b || lone.ends !== "delta") bad.push("the fixture with no vega series does not draw one line: " + JSON.stringify(lone));
+  if (!/delta flow/.test(lone.label) || /vega/.test(lone.label)) bad.push("the chart label names a line that is not drawn: " + lone.label);
   await one.close();
   return bad;
 };
 
 CHECKS["preset-counts"] = async (browser, mutate) => {
   const bad = [];
-  const counts = (page) => page.evaluate(() => Object.fromEntries([...document.querySelectorAll(".fl-pre-n[data-n]")].map((e) => [e.getAttribute("data-n"), { t: e.textContent, on: e.closest(".fl-pre").getAttribute("aria-checked") === "true" }])));
-  const must = async (page, fn, what) => { if (!(await until(page, fn))) bad.push("never settled: " + what); };
-  const activeIs = (text) => `(() => { const n = document.querySelector('.fl-pre[aria-checked="true"] .fl-pre-n'); return !!n && n.textContent === ${JSON.stringify(text)}; })()`;
+  const count = (page) => page.evaluate(() => document.getElementById("flScreenS").textContent);
+  const must = async (page, want, what) => { if (!(await until(page, "document.getElementById('flScreenS').textContent === " + JSON.stringify(want)))) bad.push(what + " reads " + JSON.stringify(await count(page)) + " not " + JSON.stringify(want)); };
   let release = () => {};
   const gate = new Promise((res) => { release = res; });
-  const w = await open(browser, { mutate, extraRoutes: async (route, u) => { if (u.pathname === "/api/flows/flowlab/screen") await gate; return false; } });
-  await must(w.page, () => document.getElementById("flPresetB").getAttribute("role") === "radiogroup" && document.querySelectorAll(".fl-pre-n").length > 1, "the preset row");
-  const born = await w.page.evaluate(() => [...document.querySelectorAll(".fl-pre-n")].map((n) => n.textContent));
-  if (born.some((t) => t !== "")) bad.push("a preset prints '" + born.find((t) => t !== "") + "' before its read lands");
+  const w = await open(browser, { mutate, extraRoutes: async (route, u) => { if (u.pathname === "/api/flows/flowlab/screen" || u.search.includes("k=screen")) await gate; return false; } });
+  await until(w.page, () => document.querySelectorAll("#flPreset option").length > 1);
+  const born = await count(w.page);
+  if (born !== "") bad.push("the list prints '" + born + "' before its read lands");
   release();
   await w.close();
   const e = await open(browser, { mutate, world: FX.worlds.empty });
-  await must(e.page, activeIs("none") + " && !document.querySelector('#flScreenB .fl-wait')", "the empty read");
-  let c = await counts(e.page);
-  for (const [id, v] of Object.entries(c)) {
-    const want = v.on ? "none" : "";
-    if (v.t !== want) bad.push("empty world preset " + id + " prints '" + v.t + "' not '" + want + "'");
-  }
-  const second = await e.page.evaluate(() => document.querySelectorAll(".fl-pre")[1].getAttribute("data-p"));
-  await e.page.evaluate(() => document.querySelectorAll(".fl-pre")[1].click());
-  await must(e.page, () => document.querySelectorAll(".fl-pre")[1].getAttribute("aria-checked") === "true" && document.querySelectorAll(".fl-pre-n")[1].textContent === "none", "the second preset's read");
-  c = await counts(e.page);
-  const on = Object.keys(c).filter((id) => c[id].t === "none");
-  if (on.length !== 2 || !on.includes(second)) bad.push("after a second preset both read none: " + JSON.stringify(c));
-  if (Object.values(c).some((v) => v.t === "0" || v.t === "—")) bad.push("an empty read printed a zero or a dash");
+  await must(e.page, "none", "an empty read");
+  const second = await e.page.evaluate(() => { const q = document.getElementById("flPreset"); q.selectedIndex = 1; q.dispatchEvent(new Event("change")); return q.value; });
+  await settle(e.page, 300);
+  await must(e.page, "none", "the second list's empty read");
+  if (!e.log.requests.some((u) => u.includes("screen?preset=" + second))) bad.push("choosing " + second + " asks for nothing");
+  if (!(await e.page.evaluate(() => location.hash)).includes("p=" + second)) bad.push("the chosen list is not in the address");
   await e.close();
-  const f = await open(browser, { mutate, failing: ["screen"] });
-  await must(f.page, activeIs("\u2014") + " && !document.querySelector('#flScreenB .fl-wait')", "the failed read");
-  c = await counts(f.page);
-  for (const [id, v] of Object.entries(c)) {
-    const want = v.on ? "—" : "";
-    if (v.t !== want) bad.push("failed read preset " + id + " prints '" + v.t + "' not '" + want + "'");
-  }
+  const f = await open(browser, { mutate, failing: ["screen"], responses: { "nightly:screen": { body: { status: "pending" } } } });
+  await must(f.page, "—", "a failed read");
   await f.close();
   const n = await open(browser, { mutate });
   const body = await memberBody("/api/flows/flowlab/screen?preset=premium", W);
-  await must(n.page, activeIs(String(body.x.n)) + " && !!document.querySelector('#flScreenB tbody tr')", "the normal read");
-  c = await counts(n.page);
-  for (const [id, v] of Object.entries(c)) {
-    const want = v.on ? String(body.x.n) : "";
-    if (v.t !== want) bad.push("normal world preset " + id + " prints '" + v.t + "' not '" + want + "'");
-  }
+  await must(n.page, String(body.x.n), "a normal read");
   await n.close();
   return bad;
 };
 
 CHECKS["dialog-width"] = async (browser, mutate) => {
   const bad = [];
-  for (const [width, height] of [[1440, 820], [390, 844]]) {
-    const s = await open(browser, { mutate, width, height });
+  for (const [width, height] of [[1440, 900], [390, 844]]) {
+    const s = await open(browser, { mutate, width, height, touch: width < 900 });
     await until(s.page, () => !!document.getElementById("flInfo"));
     await s.page.evaluate(() => document.getElementById("flInfo").click());
     await until(s.page, () => document.getElementById("flInfoDlg").open);
-    const r = await s.page.evaluate(() => { const b = document.getElementById("flInfoDlg").getBoundingClientRect(); return { w: b.width, l: b.left, r: b.right, iw: innerWidth }; });
-    const want = Math.min(860, width - 24);
+    const look = (id) => s.page.evaluate((q) => { const b = document.getElementById(q).getBoundingClientRect(); return { w: b.width, l: b.left, r: b.right, b: b.bottom, iw: document.documentElement.clientWidth, ih: innerHeight }; }, id);
+    const phone = width < 900, r = await look("flInfoDlg"), want = phone ? width : 720;
     if (Math.abs(r.w - want) > 1) bad.push("info dialog at " + width + " is " + r.w + " wide, not " + want);
-    if (r.l < 11.5 || r.r > r.iw - 11.5) bad.push("info dialog at " + width + " leaves less than 12 px at a side: " + JSON.stringify(r));
+    if (phone ? Math.abs(r.b - r.ih) > 1 : r.l < 11.5 || r.r > r.iw - 11.5) bad.push("info dialog at " + width + " does not stand where a dialog of its size stands: " + JSON.stringify(r));
     await s.page.evaluate(() => document.getElementById("flInfoDlg").close());
-    await s.page.evaluate(() => { const g = document.querySelector('.fl-tab[data-view="groups"]'); if (g) g.click(); });
-    await until(s.page, () => !!document.querySelector(".fl-tile"));
-    await s.page.evaluate(() => document.querySelector(".fl-tile").click());
+    await s.page.evaluate(() => document.querySelector('.fl-tab[data-view="groups"]').click());
+    await until(s.page, () => !!document.getElementById("flMinutes"));
+    await s.page.evaluate(() => document.getElementById("flMinutes").click());
     await until(s.page, () => document.getElementById("flAll").open);
-    const g = await s.page.evaluate(() => { const b = document.getElementById("flAll").getBoundingClientRect(); return { w: b.width, l: b.left, r: b.right, iw: innerWidth }; });
-    if (Math.abs(g.w - want) > 1 || g.l < 11.5 || g.r > g.iw - 11.5) bad.push("group dialog at " + width + ": " + JSON.stringify(g));
+    const g = await look("flAll"), wide = phone ? width : 1080;
+    if (Math.abs(g.w - wide) > 1 || (phone ? Math.abs(g.b - g.ih) > 1 : g.l < 11.5 || g.r > g.iw - 11.5)) bad.push("group dialog at " + width + " is not " + wide + " wide: " + JSON.stringify(g));
     await s.close();
   }
   return bad;
 };
 
-CHECKS["phone-modules"] = async (browser, mutate) => {
+CHECKS["phone-column"] = async (browser, mutate) => {
   const bad = [];
-  const s = await open(browser, { mutate, width: 390, height: 844 });
-  await until(s.page, () => !!document.querySelector("#flScreenB tbody tr"));
-  const r = await s.page.evaluate(() => ({ vis: [...document.querySelectorAll(".fl-panel[data-on] .fl-mod")].filter((m) => m.offsetParent !== null).map((m) => m.id), tabs: document.querySelectorAll("#flMods [role=tab]").length }));
-  if (r.vis.length !== 1) bad.push("modules visible at 390: " + r.vis.join());
-  if (r.tabs !== 3) bad.push("module tabs " + r.tabs);
-  await s.page.evaluate(() => document.querySelectorAll("#flMods [role=tab]")[2].click());
-  await settle(s.page, 200);
-  const v = await s.page.evaluate(() => [...document.querySelectorAll(".fl-panel[data-on] .fl-mod")].filter((m) => m.offsetParent !== null).map((m) => m.id));
-  if (v.join() !== "flScatter") bad.push("the third module did not show: " + v.join());
+  const s = await open(browser, { mutate, width: 390, height: 844, touch: true });
+  await rowsIn(s.page);
+  await settle(s.page, 300);
+  const r = await s.page.evaluate((q) => {
+    const mods = [...document.querySelectorAll(".fl-panel[data-on] .fl-mod")].map((m) => { const b = m.getBoundingClientRect(); return { id: m.id, l: b.left, r: b.right, t: b.top, b: b.bottom }; });
+    const own = (e, x, y) => { const at = document.elementFromPoint(x, y); return y > innerHeight - 60 || (!!at && (at === e || e.contains(at))); };
+    const small = [...document.querySelectorAll(".fl button, .fl select, .fl input, .fl .lx-go")].filter((e) => e.offsetParent !== null && !e.closest(".lx-th") && e.getAttribute("aria-selected") !== "true").map((e) => { const b = e.getBoundingClientRect(), row = e.closest(".lx-tb .lx-tr"), y = b.top + b.height / 2, x = b.left + b.width / 2; return { id: e.id || e.className, h: row ? row.getBoundingClientRect().height : b.height, wide: own(e, x, y - 21) && own(e, x, y + 21) }; }).filter((e) => e.h < 43.5 && !e.wide);
+    return { mods, small, rows: document.querySelectorAll(q).length };
+  }, ROWS);
+  if (r.mods.map((m) => m.id).join() !== "flScatter,flScreen,flPick") bad.push("the phone shows " + r.mods.map((m) => m.id).join());
+  r.mods.forEach((m, i) => { if (m.l < 15 || m.r > 375 || (i && m.t < r.mods[i - 1].b + 7)) bad.push(m.id + " does not stand in one column: " + JSON.stringify(m)); });
+  if (r.rows !== 5) bad.push("the phone lists " + r.rows + " of 5 contracts");
+  if (r.small.length) bad.push("controls too small for a finger: " + JSON.stringify(r.small.slice(0, 4)));
+  await s.close();
+  return bad;
+};
+
+CHECKS["opens-on-a-name"] = async (browser, mutate) => {
+  const bad = [];
+  const s = await open(browser, { mutate, url: "/flows/flowlab/#view=strikes" });
+  await until(s.page, () => !!document.querySelector("#flMap .fl-cells rect"));
+  const r = await s.page.evaluate(() => ({ field: document.getElementById("flT").value, hash: location.hash, lead: document.getElementById("flSay").textContent, stamp: document.getElementById("flStrikesS").textContent }));
+  const asked = s.log.requests.filter((u) => u.includes("/flowlab/name?"));
+  if (!asked.length || asked.some((u) => !u.includes("t=SYX101&"))) bad.push("Strikes with no ticker reads " + asked.join());
+  if (!r.stamp.startsWith("SYX101") || !r.lead.startsWith("SYX101 ")) bad.push("the name it opened on is not said: " + JSON.stringify(r));
+  if (r.field !== "" || /t=/.test(r.hash.replace("view=strikes", ""))) bad.push("a name the reader did not type stands in the field or the address: " + JSON.stringify(r));
   await s.close();
   return bad;
 };
@@ -687,7 +793,7 @@ CHECKS["phone-modules"] = async (browser, mutate) => {
 CHECKS["ticker-field"] = async (browser, mutate) => {
   const bad = [];
   const s = await open(browser, { mutate });
-  await until(s.page, () => !!document.querySelector("#flScreenB tbody tr"));
+  await rowsIn(s.page);
   await s.page.fill("#flT", "bad ticker!");
   await s.page.press("#flT", "Enter");
   await settle(s.page, 200);
@@ -699,63 +805,80 @@ CHECKS["ticker-field"] = async (browser, mutate) => {
 };
 
 const MUTANTS = [
-  [75, "screen-lean", FLOWLAB_JS, 'const dir = x.lean === 1 ? "up" : x.lean === -1 ? "down" : "und";', 'const dir = x.lean === 1 ? "up" : x.lean === -1 ? "down" : "flat";'],
-  [76, "strike-cells", CHART_JS, "if (open(r, c)) {", "if (false) {"],
-  [77, "strike-cells", FLOWLAB_JS, "undecided: map.decided.map((line) => line.map((d) => d === false)), ", ""],
-  [78, "strike-rail", FLOWLAB_JS, "class: q.decided ? (q.net > 0 ? \"bar up\" : \"bar dn\") : \"bar und\" }, g);", "class: q.net > 0 ? \"bar up\" : \"bar dn\" }, g);\n        q.decided = true;"],
+  [75, "screen-lean", FLOWLAB_JS, 'else if (lean === 0) s("path", { class: "pt hol",', 'else if (lean === 0) s("path", { class: "pt up",'],
+  [76, "strike-cells", SCENE_JS, "if (map.decided[i][j] !== true) {", "if (false) {"],
+  [77, "strike-cells", SCENE_JS, "          if (!known(v) || v === 0) return;\n", "          if (!known(v)) return;\n"],
+  [78, "strike-rail", SCENE_JS, '!q.decided ? "und" : q.net > 0 ? "up"', 'q.net > 0 ? "up"'],
   [79, "strike-classes", FLOWLAB_JS, "    if (read && CLASSES[read.class]) return { error: CLASSES[read.class], read, body: null };\n    if (code && ERRS[code]) return { error: ERRS[code], read, body: null };", ""],
   [80, "strike-classes", FLOWLAB_JS, "    if (p.read && CLASSES[p.read.class]) return CLASSES[p.read.class];", ""],
   [81, "recent-net", FLOWLAB_JS, "    if (num(r.netC) === null) {", "    if (false) {"],
-  [82, "greek-after-failure", FLOWLAB_JS, "      put(\"flGreeks\", blockOf(DATA[key]), h(\"span\", null, NOTES.greekNeeds));", "      tickerNeeded(\"flGreeks\");"],
-  [83, "greek-ticks", FLOWLAB_JS, [["const ticks = timeTicks(t0, t1);", "const ticks = [t0, x.t[Math.floor(x.t.length / 2)], t1];"], ["x: geo(at(t)), y: H - 24", "x: geo(L + (i / 2) * (W - L - R)), y: H - 24"]]],
+  [82, "greek-after-failure", FLOWLAB_JS, "    say(\"flGreeks\", blockOf(DATA[key]));\n    note(\"flGreeks\", h(\"span\", null, NOTES.greekNeeds));", "    say(\"flGreeks\", emptyBlock(STATES[\"choose-ticker\"]));"],
+  [83, "greek-ticks", SCENE_JS, "for (const t of inner) s(\"text\", { class: \"lx-tx-3 tick\", x: f1(X(t)),", "for (const t of inner) s(\"text\", { class: \"lx-tx-3 tick\", x: f1(x0 + ((inner.indexOf(t) + 1) / (inner.length + 1)) * (x1 - x0)),"],
   [84, "levels-halves", FLOWLAB_JS, "    const notes = [halfLine(\"Option levels\", reads.options), halfLine(\"Stock levels\", reads.stock),", "    const notes = ["],
-  [85, "routing-codes", FLOWLAB_JS, "    put(\"flCodes\", emptyBlock(STATES[\"choose-ticker-codes\"]), \"\");\n", ""],
-  [86, "relations-off", FLOWLAB_JS, "if (b.status === \"off\") {", "if (b.status === \"offline\") {"],
+  [85, "routing-codes", "flows-flowlab.css", ".fl:not([data-one]) .fl-codes, .fl-panel[data-alone]", ".fl-panel[data-alone]"],
+  [86, "hash", FLOWLAB_JS, "    const v = OLD[q.get(\"view\")] || q.get(\"view\");", "    const v = q.get(\"view\");"],
   [87, "banners", FLOWLAB_JS, "    else if (rec.stale) top.push(topBlock(\"kept\", fill(STATES.kept, { TRT: at }) + reasonText(rec.stale)));\n", "\n"],
-  [88, "banners", FLOWLAB_JS, "    if (rec.held) top.push(topBlock(\"earlier\", fill(STATES.earlier, { date: sessionOf(rec.body) }) + reasonText(rec.held)));\n", ""],
+  [88, "banners", FLOWLAB_JS, " : topBlock(\"earlier\", fill(STATES.earlier, { date: sessionOf(rec.body) }) + reasonText(rec.held)));", " : topBlock(\"stored\", fill(STATES.stored, { date: sessionOf(rec.body) })));"],
+  [91, "groups", FLOWLAB_JS, "{ tone: \"white\", w: 2.4, k: Math.abs(v) / max(), cap: \"butt\" }", "{ tone: v > 0 ? \"up\" : \"down\", w: 2.4, k: Math.abs(v) / max(), cap: \"butt\" }"],
+  [113, "groups", SCENE_JS, "{ tone: \"white\", w: Math.min(3, cw * 0.3), k: Math.abs(q) / max, cap: \"butt\" }", "{ tone: q > 0 ? \"up\" : \"down\", w: Math.min(3, cw * 0.3), k: Math.abs(q) / max, cap: \"butt\" }"],
+  [92, "groups", FLOWLAB_JS, "    meta(\"flGroups\", groupLine(rec));", "    meta(\"flGroups\", \"\");"],
+  [33, "screen-order", FLOWLAB_JS, "have.sort((a, b) => (rankValue(b, k) - rankValue(a, k))", "have.sort((a, b) => (rankValue(a, k) - rankValue(b, k))"],
+  [114, "screen-order", FLOWLAB_JS, "by: (r) => num(r.ratios.voi), f: ratioCell }", "by: (r) => -num(r.ratios.voi), f: ratioCell }"],
+  [34, "ask-range", FLOWLAB_JS, "Math.ceil(x.askHi * 100 - 1e-9)", "Math.floor(x.askHi * 100 - 1e-9)"],
+  [35, "null-ratio", FLOWLAB_JS, 'put(slim(n, "is-ratio"), x.voi === null ? DASH : times(x.voi));', 'put(slim(n, "is-ratio"), times(x.voi || 0));'],
+  [36, "failed-state", FLOWLAB_JS, "    const kept = held && held.body && held.body.presets && held.body.presets[S.preset];\n", "    const kept = { rows: [{ c: \"SYX101261120C00120000\", t: \"SYX101\", e: \"2026-11-20\", k: 120, cp: \"c\", premC: 1, vol: 1, oi: 1, flags: {}, ratios: { voi: 1, askLo: null, askHi: null, lean: null } }] };\n"],
+  [115, "stored-screen", FLOWLAB_JS, "if (v.stored && live && why(live)) slotOf(id)", "if (false) slotOf(id)"],
+  [116, "stored-screen", FLOWLAB_JS, "    if (why(res)) await nightly(\"screen\");\n", ""],
+  [39, "groups", FLOWLAB_JS, 'state = e ? groupState(e.status) : "failed";', 'state = e && e.status === "failed" ? "failed" : null;'],
+  [40, "hash", FLOWLAB_JS, "function writeHash() {", "function writeHash() { return;"],
+  [124, "phone-column", FLOWLAB_CSS, "position: absolute; inset: -10px -8px; }", "position: absolute; inset: 0; }"],
+  [41, "phone-column", FLOWLAB_CSS, "  .fl-host { flex: none; padding: 0; }\n", "  .fl-host { padding: 0; }\n"],
+  [100, "greek-no-expiry", FLOWLAB_JS, "    if (why(DATA[key]) === \"quiet\") { say(\"flGreeks\", emptyBlock(NOTES.greekNone)); return; }\n", ""],
+  [93, "preset-counts", FLOWLAB_JS, 'meta(id, why(live) === "quiet" ? "none" : DASH);', 'meta(id, DASH);'],
+  [94, "dialog-width", "flows-lux-tools.css", "dialog.tl-dlg { width: min(720px, calc(100vw - 24px)); ", "dialog.tl-dlg { "],
+  [95, "groups", FLOWLAB_JS, 'NOTES.groupNet.replace(/\\.$/, "")', 'NOTES.groupNet'],
+  [96, "groups", FLOWLAB_JS, '{ name: "vega", tone: "ice", dash: "4 3", v: x.rel.dirVega }', '{ name: "", tone: "ice", dash: "4 3", v: x.rel.dirVega }'],
+  [97, "groups", FLOWLAB_JS, 'label: titleCase(g) + " " + named + ", relative shape only"', 'label: titleCase(g) + " delta flow, relative shape only"'],
+  [98, "preset-counts", FLOWLAB_JS, '    meta("flScreen", "");\n    lead("screen", [STATES.loading], []);', '    meta("flScreen", "0");\n    lead("screen", [STATES.loading], []);'],
+  [99, "groups", FLOWLAB_JS, 'label: titleCase(g) + " " + named + ", relative shape only"', 'label: titleCase(g) + " delta flow and vega flow, relative shape only"'],
+  [101, "strike-later", FLOWLAB_JS, "Date.parse(rec.body.asOf) < map.buckets[map.buckets.length - 1] ? NOTES.strikeLater", "Date.parse(rec.body.asOf) > map.buckets[map.buckets.length - 1] ? NOTES.strikeLater"],
+  [102, "strike-cells", FLOWLAB_JS, ", h(\"span\", null, Date.parse(rec.body.asOf) < map.buckets[map.buckets.length - 1] ? NOTES.strikeLater : NOTES.strikeVoid)", ""],
+  [109, "screen-foot", FLOWLAB_JS, 'const parts = [STATES["min-volume"], " ", COPY.convention || ""];', 'const parts = [STATES["min-volume"]];'],
+  [110, "screen-foot", FLOWLAB_JS, 'const parts = [STATES["min-volume"], " ",', 'const parts = ["The feed returns contracts with 200 or more contracts only.", " ",'],
+  [111, "strike-later", "flows-flowlab.css", ".fl-note { flex: none; ", ".fl-note { flex: none; max-height: 16px; overflow: hidden; "],
+  [117, "field", FLOWLAB_JS, ".concat(fresh.map((r) => ({ r, x: xs.hi })))", ""],
+  [118, "field", FLOWLAB_JS, "({ id: r.c, x, y: r.premC,", "({ id: r.c, x, y: r.oi || 1,"],
+  [119, "field", FLOWLAB_JS, "left: F.int(rows.length - past)", "left: F.int(rows.length)"],
+  [120, "field", SCENE_JS, "const to = { ArrowRight: from + 1, ArrowUp: from + 1, ArrowLeft: from - 1, ArrowDown: from - 1, PageUp: from + 10, PageDown: from - 10, Home: 0,", "const to = { ArrowRight: from + 1, ArrowUp: from + 1, ArrowLeft: from - 1, ArrowDown: from - 1, PageUp: from + 10, PageDown: from - 10, Home: 1,"],
+  [121, "field", SCENE_JS, "      select(id) { if (S.sel === id) return; S.sel = id; mark(); },\n      look,\n", "      select(id) { if (S.sel === id) return; S.sel = id; mark(); },\n"],
+  [122, "opens-on-a-name", FLOWLAB_JS, "    if (S.auto) return S.auto;\n    await nightly(\"screen\");", "    return \"\";\n    await nightly(\"screen\");"],
+  [123, "drill-focus", FLOWLAB_JS, "pick: (r) => { if (S.sel === r.c || NARROW.matches) openContract(r.c); else select(r.c); }", "pick: (r) => { openContract(r.c); }"],
   [89, "drill-classes", DRILL_JS, "    if (p.ok === false) return { st: partState(p) || \"failed\", vars: varsOf(p) };", "    if (p.ok === false) return { st: p.why === \"empty\" ? \"quiet\" : p.why === \"plan\" ? \"plan\" : \"unshaped\" };"],
   [90, "drill-classes", DRILL_JS, "fill(d.noStructure, { n: F.num(res.body.x.searched) })", "d.noStructure"],
-  [91, "groups", FLOWLAB_JS, "b.append(svg, h(\"span\", { class: \"fl-tile-v\" }, money(net, true)));", "b.append(svg, h(\"span\", { class: \"ds-sg\", \"data-dir\": net > 0 ? \"up\" : \"down\" }, h(\"i\"), money(net, true)));"],
-  [92, "groups", FLOWLAB_JS, "    const wrap = h(\"div\", { class: \"fl-groups\" }, groupLine(rec), grid);", "    const wrap = h(\"div\", { class: \"fl-groups\" }, grid, groupLine(rec));"],
-  [33, "screen-order", FLOWLAB_JS, "have.sort((a, b) => (rankValue(b, k) - rankValue(a, k))", "have.sort((a, b) => (rankValue(a, k) - rankValue(b, k))"],
-  [34, "ask-range", FLOWLAB_JS, "Math.ceil(x.askHi * 100 - 1e-9)", "Math.floor(x.askHi * 100 - 1e-9)"],
-  [35, "null-ratio", FLOWLAB_JS, 'x.voi === null ? DASH : F.px(x.voi, 2) + "x"', 'x.voi === null ? "0.00x" : F.px(x.voi, 2) + "x"'],
-  [36, "failed-state", FLOWLAB_JS, "    const st = why(rec);\n    if (st) {\n      put(id, blockOf(rec), \"\");", "    const st = null;\n    if (st) {\n      put(id, blockOf(rec), \"\");"],
   [37, "drill-focus", DRILL_JS, "if (dlg.showModal && !dlg.open) dlg.showModal();\n      select(\"prints\");", "dlg.setAttribute(\"open\", \"\");\n      select(\"prints\");"],
   [38, "drill-prints", DRILL_JS, "p.canceled ? d.cancelled : sgn(p.side)", "sgn(p.side)"],
-  [39, "groups", FLOWLAB_JS, 'const st = entry ? groupState(entry.status) : "failed";', 'const st = entry && entry.status === "failed" ? "failed" : null;'],
-  [40, "hash", FLOWLAB_JS, "function writeHash() {", "function writeHash() { return;"],
-  [41, "phone-modules", FLOWLAB_JS, "mods.forEach((m, i) => m.classList.toggle(\"is-on\", i === idx));", ""],
-  [100, "greek-no-expiry", FLOWLAB_JS, "      if (none) { put(\"flGreeks\", emptyBlock(NOTES.greekNone), \"\"); return; }\n", ""],
-  [93, "preset-counts", FLOWLAB_JS, 'ok ? String(rec.body.x.n) : !rec ? "" : why(rec) === "quiet" ? "none" : DASH', 'ok ? String(rec.body.x.n) : DASH'],
-  [94, "dialog-width", "flows-flowlab.css", "dialog { width: min(860px, calc(100vw - 24px)); ", "dialog { "],
-  [95, "groups", FLOWLAB_JS, 'NOTES.groupNet.replace(/\\.$/, "")', 'NOTES.groupNet'],
-  [96, "groups", FLOWLAB_JS, '(key ? " " + key : "")', '""'],
-  [97, "groups", FLOWLAB_JS, '" " + named + ", relative shape only"', '" delta flow, relative shape only"'],
-  [98, "preset-counts", FLOWLAB_JS, 'h("span", { class: "fl-pre-n", "data-n": id }))));', 'h("span", { class: "fl-pre-n", "data-n": id }, DASH))));'],
-  [99, "groups", FLOWLAB_JS, '"aria-label": titleCase(g) + " " + named + ", relative shape only" }', '"aria-label": titleCase(g) + " delta flow (solid) and vega flow (dashed), relative shape only" }'],
-  [101, "strike-later", FLOWLAB_JS, "Date.parse(rec.body.asOf) < map.buckets[map.buckets.length - 1] ? NOTES.strikeLater", "Date.parse(rec.body.asOf) > map.buckets[map.buckets.length - 1] ? NOTES.strikeLater"],
-  [102, "strike-cells", FLOWLAB_JS, "h(\"span\", null, Date.parse(rec.body.asOf) < map.buckets[map.buckets.length - 1] ? NOTES.strikeLater : NOTES.strikeVoid), ", ""],
   [103, "drill-minutes", DRILL_JS, "net \" + F.num(x.cum[i], true)", "net \" + F.num(x.cum[i + 1], true)"],
   [104, "drill-minutes", DRILL_JS, "\" \\u00b7 net \" + F.num(x.cum[i], true)", "\"\""],
+  [125, "drill-profile", DRILL_JS, "text: price(q.px), \"text-anchor\"", "text: money(q.px), \"text-anchor\""],
   [105, "drill-minutes", DRILL_JS, "W < 520 ? 7200000 : 3600000)", "W < 520 ? 7200000 : 36000000)"],
   [106, "drill-minutes", DRILL_JS, "    note(\"Cumulative ask side minus bid side, in contracts.\");\n  }", "    note(\"Cumulative ask side minus bid side contracts. \" + ((copy().states || {})[\"no-unit\"] || \"\"));\n  }"],
   [107, "drill-minutes", DRILL_JS, "role: \"group\", tabindex: \"0\", ", "role: \"group\", "],
   [108, "drill-minutes", DRILL_JS, "      s(\"text\", { x: 4, y: py(0) + 4, text: \"0\" }, svg);\n", ""],
-  [109, "screen-foot", FLOWLAB_JS, "h(\"span\", null, STATES[\"min-volume\"]), h(\"br\"), h(\"span\"", "h(\"span\", null, STATES[\"min-volume\"]), \" \", h(\"span\""],
-  [110, "screen-foot", FLOWLAB_JS, "h(\"span\", null, STATES[\"min-volume\"]), h(\"br\")", "h(\"span\", null, \"The feed returns contracts with 200 or more contracts only.\"), h(\"br\")"],
-  [111, "strike-later", "flows-flowlab.css", "  .fl-note { max-height: 8.5em; }", "  .fl-note { max-height: 5.2em; }"],
-  [112, "drill-minutes", "flows-flowlab.css", ".dr-b svg:focus-visible { outline-offset: -2px; }\n", ""],
-  [42, "ticker-field", FLOWLAB_JS, 'if (v && !TICKER_RE.test(v)) { $("flStatus").textContent = "Unknown ticker"; return false; }', ""],
+  [112, "drill-minutes", "flows-flowlab.css", ".dr-b svg:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }\n", ""],
+  [42, "ticker-field", FLOWLAB_JS, 'if (v && !TICKER_RE.test(v)) { $("flStatus").textContent = "Unknown ticker"; $("flT").setAttribute("aria-invalid", "true"); return false; }', ""],
 ];
 
+const ONLY = process.env.FLOWLAB_ONLY ? new RegExp(process.env.FLOWLAB_ONLY) : null;
 const browser = await launch();
 try {
   for (const name of Object.keys(CHECKS)) {
+    if (ONLY && !ONLY.test(name)) continue;
     const bad = await CHECKS[name](browser, {});
-    ok(bad.length === 0, name + ": " + bad.join("; "));
+    if (ONLY && bad.length) console.log(name + ": " + bad.join("; "));
+    else ok(bad.length === 0, name + ": " + bad.join("; "));
   }
   for (const [n, check, file, from, to] of MUTANTS) {
+    if (ONLY && !ONLY.test(String(n)) && !ONLY.test(check + "!")) continue;
     const parts = {};
     const pairs = Array.isArray(from) ? from : [[from, to]];
     parts[file] = (src) => {
