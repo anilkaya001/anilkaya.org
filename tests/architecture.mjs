@@ -391,7 +391,7 @@ function floor(tree) {
   return { problems, seen };
 }
 
-const GLOBAL_PROOF = "every global a script under assets/js creates is on the handbook's allowlist";
+const GLOBAL_PROOF = "every global a script under assets/js creates is on the AGENTS.md allowlist";
 
 function run(tree) {
   const g = graph(tree);
@@ -421,6 +421,7 @@ const real = run(realTree);
   deep(real.leaf, [], "the declared leaves import exactly their declared set");
   const dynamicLiteral = real.g.nodes.filter((f) => (real.g.edges.get(f) || []).some((e) => e.dynamic));
   ok(dynamicLiteral.length >= 1, `${dynamicLiteral.length} modules use a literal dynamic import(), and the cycle walk follows them`);
+  deep(parseImports('export const STAGES = [{"title":"Choose the year to measure from","skillIds":[]}];\nexport { a } from "./a.js";', "x").map((i) => i.spec), ["./a.js"], "a title that ends in from is a lesson's name and no import");
 }
 
 {
@@ -439,8 +440,8 @@ const real = run(realTree);
   eq(FLOORS.flows.safari, 17, "the Flows floor is Safari 17 (the Popover API)");
   eq(FEATURES.find((f) => f.id === "Popover API").min.safari, 17, "and the table lists the Popover API at 17");
   eq(FEATURES.find((f) => f.id === "regex lookbehind").min.safari, 16.4, "and the lookbehind at 16.4, the Lab floor");
-  expect(moduleSource("tests/contracts.mjs"), GLOBAL_PROOF, { min: 1, why: "contracts.mjs holds the global allowlist against the handbook" });
-  expect(moduleSource("docs/handbook.md"), "This list is an ALLOWLIST", { min: 1, why: "docs/handbook.md states the allowlist the contract reads" });
+  expect(moduleSource("tests/contracts.mjs"), GLOBAL_PROOF, { min: 1, why: "contracts.mjs holds the global allowlist against AGENTS.md" });
+  expect(moduleSource("AGENTS.md"), "This list is an ALLOWLIST", { min: 1, why: "AGENTS.md states the allowlist the contract reads" });
 }
 
 const bad = (list) => list.length > 0;

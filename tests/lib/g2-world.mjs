@@ -134,7 +134,7 @@ export const collect = ({ owner, exempt = [], boxes: BOXES }) => {
       const box = pseudo ? { width: parseFloat(s.width) || 0, height: parseFloat(s.height) || 0 } : el.getBoundingClientRect();
       const width = pseudo ? box.width + (s.boxSizing === "border-box" ? 0 : (parseFloat(s.paddingLeft) || 0) + (parseFloat(s.paddingRight) || 0) + (parseFloat(s.borderLeftWidth) || 0) + (parseFloat(s.borderRightWidth) || 0)) : el.offsetWidth || box.width;
       const height = pseudo ? box.height + (s.boxSizing === "border-box" ? 0 : (parseFloat(s.paddingTop) || 0) + (parseFloat(s.paddingBottom) || 0) + (parseFloat(s.borderTopWidth) || 0) + (parseFloat(s.borderBottomWidth) || 0)) : el.offsetHeight || box.height;
-      items.push({ el, pseudo, exempt: Boolean(spared) && el.matches(spared), covered: covered(el, pseudo, width, height), sized: !pseudo && (el.style.width !== "" || el.style.inlineSize !== ""), on: radii(s), shape: shapeOf(s), clip: s.clipPath, w: width, h: height, paints: s.backgroundColor !== "rgba(0, 0, 0, 0)" || s.backgroundImage !== "none" || s.boxShadow !== "none" || parseFloat(s.borderTopWidth) > 0 || s.backdropFilter !== "none" || /hidden|clip|auto|scroll/.test(s.overflowX + s.overflowY) });
+      items.push({ el, pseudo, exempt: Boolean(spared) && el.matches(spared), covered: covered(el, pseudo, width, height), sized: !pseudo && (el.style.width !== "" || el.style.inlineSize !== ""), door: !pseudo && el.matches(".fx-doc-actions > *, .flows-auth__card .flows-submit"), on: radii(s), shape: shapeOf(s), clip: s.clipPath, w: width, h: height, paints: s.backgroundColor !== "rgba(0, 0, 0, 0)" || s.backgroundImage !== "none" || s.boxShadow !== "none" || parseFloat(s.borderTopWidth) > 0 || s.backdropFilter !== "none" || /hidden|clip|auto|scroll/.test(s.overflowX + s.overflowY) });
     }
   }
   const hush = () => {
@@ -166,7 +166,7 @@ export const collect = ({ owner, exempt = [], boxes: BOXES }) => {
     const name = it.el.tagName.toLowerCase() + (it.el.id ? "#" + it.el.id : "") + [...it.el.classList].map((c) => "." + c).join("") + it.pseudo;
     const key = [name, it.on.join("|"), it.base.join("|"), it.shape, Math.round(it.w), Math.round(it.h), it.clip.length].join("§");
     if (seen.has(key)) { seen.get(key).n++; continue; }
-    const rec = { name, pseudo: it.pseudo, exempt: it.exempt, covered: it.covered, sized: it.sized, on: it.on, base: it.base, shape: it.shape, baseShape: it.baseShape, clip: it.clip, baseClip: it.baseClip, by: it.by, w: it.w, h: it.h, paints: it.paints, n: 1 };
+    const rec = { name, pseudo: it.pseudo, exempt: it.exempt, covered: it.covered, sized: it.sized, door: it.door, on: it.on, base: it.base, shape: it.shape, baseShape: it.baseShape, clip: it.clip, baseClip: it.baseClip, by: it.by, w: it.w, h: it.h, paints: it.paints, n: 1 };
     seen.set(key, rec);
     out.push(rec);
   }
@@ -238,8 +238,10 @@ export function judge(rec, tier) {
   const mine = (rec.by || []).filter((by) => by === "design").length;
   if (mine > 0 && mine < 4) say(`HALF OF ITS CORNERS ARE THE DESIGN'S AND HALF AN OLDER RULE'S (${rec.by.join(" | ")})`);
   if (mine === 4) {
-    if (pill) say(`A CAPSULE IN THE DESIGN'S OWN RULES, WHICH REGISTER NONE (${rec.base[0]})`);
-    if (tier === 1 && !shapeName(k).test(rec.shape)) say(`THE CORNER IS NOT THE REGISTERED SUPERELLIPSE: corner-shape ${rec.shape || "none"}, registered superellipse(${k}) for the design's own corners`);
+    const site = pill && rec.door;
+    if (pill && !site) say(`A CAPSULE IN THE DESIGN'S OWN RULES, WHICH REGISTER NONE (${rec.base[0]})`);
+    if (site) { if (tier === 1 && !shapeName(1).test(rec.shape)) say(`THE SITE'S OWN PILL ON THE SIGNED-OUT DOOR IS NOT ROUND: corner-shape ${rec.shape}`); }
+    else if (tier === 1 && !shapeName(k).test(rec.shape)) say(`THE CORNER IS NOT THE REGISTERED SUPERELLIPSE: corner-shape ${rec.shape || "none"}, registered superellipse(${k}) for the design's own corners`);
     if (tier === 2 && clipped) say(`THE DESIGN'S OWN CORNER IS CLIPPED TO AN OLDER PATH: ${rec.clip.slice(0, 40)}`);
     const own = (v) => (tier === 2 && DESIGN_BOXES.some((b) => Math.abs(b - v) < 0.01) ? v / r.scale : v);
     on.forEach((o, i) => { if (Math.abs(px(o[0], rec.w) - own(px(base[i][0], rec.w))) > 0.02 || Math.abs(px(o[1], rec.h) - own(px(base[i][1], rec.h))) > 0.02) say(`THE ${CORNER_NAMES[i].toUpperCase()} CORNER IS ${rec.on[i]} WHERE THE DESIGN STATES ${rec.base[i]}: its own radii are final in both tiers`); });

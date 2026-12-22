@@ -24,26 +24,22 @@ const payloadOf = (map, key) => {
   return row && typeof row.payload === "string" ? parseJson(row.payload) : null;
 };
 
-const OFF_CODES = Object.freeze({ FLOWS_EXPORTS: "exports_off", FLOWS_BOOK: "book_off" });
-
-export const memberGate = (isOwner) => async (ctx, { limiter, flag, write }) => {
-  const { request, env, session } = ctx;
-  const id = memberId(session);
-  if (id === null || !MEMBER_ID_RE.test(id)) throw HttpError.of("unauthorized");
-  requireSameOrigin(request);
-  if (write && request.headers.get("Origin") === null && request.headers.get("Sec-Fetch-Site") === null) throw HttpError.of("forbidden", "Same-origin request required");
-  const mode = modeOf(env[flag]);
-  if (mode === "off") throw HttpError.of(OFF_CODES[flag] || "member_state_off");
-  if (mode === "owner" && !isOwner(env, id)) throw HttpError.of("forbidden");
-  if (!(await memberAllowed(env[limiter], session))) throw HttpError.of("rate_limited", undefined, { "Retry-After": String(MEMBER_PERIOD_S) });
-  if (!env.DB) throw HttpError.of("store_unreadable");
-  return id;
-};
-
 export function flowsMeRows(deps) {
   const { store: memberStore, flowsStore, readLiveRows, isOwner, now = Date.now } = deps;
 
-  const gate = memberGate(isOwner);
+  const gate = async (ctx, { limiter, flag, write }) => {
+    const { request, env, session } = ctx;
+    const id = memberId(session);
+    if (id === null || !MEMBER_ID_RE.test(id)) throw HttpError.of("unauthorized");
+    requireSameOrigin(request);
+    if (write && request.headers.get("Origin") === null && request.headers.get("Sec-Fetch-Site") === null) throw HttpError.of("forbidden", "Same-origin request required");
+    const mode = modeOf(env[flag]);
+    if (mode === "off") throw HttpError.of(flag === "FLOWS_EXPORTS" ? "exports_off" : "member_state_off");
+    if (mode === "owner" && !isOwner(env, id)) throw HttpError.of("forbidden");
+    if (!(await memberAllowed(env[limiter], session))) throw HttpError.of("rate_limited", undefined, { "Retry-After": String(MEMBER_PERIOD_S) });
+    if (!env.DB) throw HttpError.of("store_unreadable");
+    return id;
+  };
 
   const secretsOf = (env) => [env.MEMBER_STATE_KEY, env.MEMBER_STATE_KEY_PREV];
 

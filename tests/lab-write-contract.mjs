@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
+import vm from "node:vm";
 import { signSession } from "../shared/session.js";
 import { easternInstant } from "../shared/flows-freshness.js";
 import { SKILL_BY_ID } from "../shared/skill-manifest.js";
@@ -263,6 +264,119 @@ for (const m of MUTATIONS) {
   const s = await call(env, { path: "/api/v2/attempt", body: attempt(1) });
   eq(s.res.status, 200, "a database that predates the academy tables creates them on first use");
   eq(f.db.prepare("SELECT name FROM sqlite_master WHERE type='index' AND name='skill_attempts_by_received'").all().length, 1, "the first-use schema creates the received_at index for the skill ledger");
+}
+
+{
+  const CLIENT = ["course-catalog", "stage-catalog", "skill-catalog", "review-catalog", "project-catalog", "storage", "mastery", "skill-mastery", "gamify", "auth"];
+  const SOURCE = Object.fromEntries(CLIENT.map((name) => [name, readFileSync(new URL(`../assets/js/${name}.js`, import.meta.url), "utf8")]));
+  const TODAY = new Date().toISOString().slice(0, 10), CHOSEN = { activePathId: "causal", sessionMinutes: 45, weeklyGoalMinutes: 300 }, PLAIN = { activePathId: "complete-core", sessionMinutes: 20, weeklyGoalMinutes: 120 };
+  const site = () => { const f = fakeD1(), LAB_WRITE = limiter(30); return { f, LAB_WRITE, env: { DB: f.D1, SESSION_SECRET, LAB_WRITE, ASSETS: { fetch: async () => new Response("", { status: 404 }) } } }; };
+  const lit = (records) => Object.values(records).filter((m) => m.level > 0).length;
+  async function visit(place, disk, sub = null, { edits = {}, mute = null, say = null } = {}) {
+    const cookie = sub ? "session=" + (await tokenFor(sub)) : "", doc = new EventTarget(), bus = new EventTarget(), sent = [], shown = [];
+    const el = () => ({ style: {}, dataset: {}, classList: { add() {}, remove() {}, toggle() {} }, setAttribute() {}, append() {}, appendChild() {}, addEventListener() {} });
+    Object.assign(doc, { visibilityState: "visible", hidden: false, readyState: "complete", body: el(), documentElement: el(), createElement: el, getElementById: () => null, querySelector: () => null, querySelectorAll: () => [] });
+    const box = vm.createContext({ console, Intl, Date, URL, Event, CustomEvent, EventTarget, setTimeout, clearTimeout, setInterval, clearInterval, queueMicrotask, crypto: globalThis.crypto, TextEncoder, TextDecoder, document: doc, location: new URL(ORIGIN + "/lab/"), navigator: { onLine: true, language: "en" }, matchMedia: () => ({ matches: false, addEventListener() {} }),
+      localStorage: { getItem: (k) => (disk.has(k) ? disk.get(k) : null), setItem: (k, v) => { disk.set(k, String(v)); }, removeItem: (k) => { disk.delete(k); }, key: (i) => [...disk.keys()][i] ?? null, get length() { return disk.size; } },
+      addEventListener: bus.addEventListener.bind(bus), removeEventListener: bus.removeEventListener.bind(bus), dispatchEvent: bus.dispatchEvent.bind(bus),
+      fetch: async (url, o = {}) => {
+        const method = o.method || "GET", headers = new Headers(o.headers || {});
+        if (method === "PUT") shown.push({ lit: lit(box.IEWTStorage.skillMastery()), known: lit(box.IEWTStorage.mastery()) });
+        if (mute && mute(method, url)) throw new TypeError("no line");
+        if (cookie) headers.set("cookie", cookie);
+        headers.set("Origin", ORIGIN); headers.set("Sec-Fetch-Site", "same-origin");
+        const res = await worker.fetch(new Request(ORIGIN + url, { method, headers, body: o.body }), place.env, { waitUntil: (p) => Promise.resolve(p).catch(() => {}) });
+        sent.push([method, url, res.status].join(" "));
+        return say ? say(url, res) : res;
+      } });
+    box.window = box.self = box;
+    for (const name of CLIENT) vm.runInContext((edits[name] || []).reduce((src, [from, to]) => { assert.equal(src.split(from).length, 2, `the planted change needs exactly one ${JSON.stringify(from)} in ${name}.js`); return src.replace(from, () => to); }, SOURCE[name]), box, { filename: name + ".js" });
+    await box.Auth.whenReady();
+    const S = box.IEWTStorage, plain = (v) => JSON.parse(JSON.stringify(v));
+    shown.push({ lit: lit(S.skillMastery()), known: lit(S.mastery()) });
+    return { box, S, sent, shown, has: () => ({ lessons: Object.values(S.progress()).reduce((n, c) => n + c.done.length, 0), lit: lit(S.skillMastery()), known: lit(S.mastery()), choice: plain(S.preferences()), placed: !!S.placement(), streak: box.Gamify.get().streak }), waits: () => S.skillOutbox().length + S.masteryOutbox().length };
+  }
+  const row = (place, sub) => { const r = place.f.db.prepare("SELECT active_path_id AS activePathId, session_minutes AS sessionMinutes, weekly_goal_minutes AS weeklyGoalMinutes FROM learning_preferences WHERE user_id=?").get(sub); return r ? { ...r } : null; };
+  const stored = (place, sub) => ({ skills: place.f.db.prepare("SELECT COUNT(*) AS n FROM skill_mastery WHERE user_id=?").get(sub).n, reviews: place.f.db.prepare("SELECT COUNT(*) AS n FROM mastery WHERE user_id=?").get(sub).n, lessons: place.f.db.prepare("SELECT done_json FROM progress WHERE user_id=?").all(sub).reduce((n, r) => n + JSON.parse(r.done_json).length, 0) });
+  async function reader(place, share, courses, reviews = 0) {
+    const disk = new Map(), d = await visit(place, disk);
+    d.S.setProgress(Object.fromEntries(Object.entries(share).map(([id, n]) => [id, { done: Array.from({ length: n }, (_, i) => i) }])));
+    d.S.setPreferences(CHOSEN);
+    if (courses.length) {
+      d.S.setGamify({ points: 1, streak: 9, last: TODAY });
+      d.S.setPlacement({ band: "applied", score: 9, total: 15, completedDay: "2026-12-02", recommendedTopic: "did" });
+    }
+    for (const k of d.box.SKILL_CATALOG.filter((s) => courses.includes(s.courseId))) await d.box.Auth.recordSkillAttempt(k.id, k.id + ":v1", { correct: true, hinted: false });
+    for (const it of REVIEW_ITEMS.slice(0, reviews)) await d.box.Auth.recordMasteryAttempt(it.id, { correct: true, hinted: false });
+    return { disk, own: d.has() };
+  }
+  const MANY = [{ foundations: 32, ols: 20, iv2sls: 31, did: 14, panel: 10 }, ["foundations", "ols", "iv2sls", "did", "panel"], 6];
+
+  const WORLDS = {
+    async "the first sign-in of a reader with 107 lessons"(o = {}) {
+      const place = site(), { disk, own } = await reader(place, ...MANY), first = await visit(place, disk, "g_many", o);
+      assert.ok(own.lessons === 107 && own.lit === 35 && own.known === 6, `the reader has something to lose (${JSON.stringify(own)})`);
+      assert.deepEqual(first.has(), own, "after the first sign-in the page shows what it showed before it");
+      assert.ok(first.shown.every((s) => s.lit === own.lit && s.known === own.known), `and at every moment of it: what waits to be sent stays lit (${[...new Set(first.shown.map((s) => `${s.lit} and ${s.known}`))].join(", ")} of ${own.lit} and ${own.known})`);
+      assert.deepEqual(row(place, "g_many"), CHOSEN, "the choices of the reader are stored in the first minute");
+      assert.equal(first.sent.filter((s) => s.startsWith("PUT /api/v2/progress")).length, 0, "lessons the account has just taken are not sent again one by one");
+      place.LAB_WRITE.reset();
+      const next = await visit(place, disk, "g_many", o);
+      assert.deepEqual([next.has(), next.waits()], [own, 0], "a minute later nothing waits any more");
+      assert.deepEqual([stored(place, "g_many"), row(place, "g_many")], [{ skills: 35, reviews: 6, lessons: 107 }, CHOSEN], "and the account holds every lesson, every answer and the choices");
+    },
+    async "a second device that is only opened"(o = {}) {
+      const place = site(), { disk, own } = await reader(place, { ols: 8 }, ["ols"]), far = new Map();
+      await visit(place, disk, "g_two", o); place.LAB_WRITE.reset();
+      const other = await visit(place, far, "g_two", o);
+      assert.deepEqual(row(place, "g_two"), CHOSEN, "what an account holds is never overwritten by a device that has just met it");
+      assert.deepEqual(other.has().choice, CHOSEN, "the second device takes the choices over");
+      assert.deepEqual((await visit(place, disk, "g_two", o)).has(), own, "and the first one keeps them");
+    },
+    async "choices made before the first lesson"(o = {}) {
+      const place = site(), { disk } = await reader(place, {}, []), first = await visit(place, disk, "g_new", o);
+      assert.deepEqual([first.has().choice, row(place, "g_new")], [CHOSEN, CHOSEN], "a reader who has only chosen a path keeps it when he signs in");
+    },
+    async "a first sign-in whose line breaks at the choices"(o = {}) {
+      const place = site(), { disk } = await reader(place, { ols: 8 }, ["ols"]);
+      await visit(place, disk, "g_line", { ...o, mute: (method, url) => method === "PUT" && url === "/api/v2/preferences" });
+      await visit(place, new Map(), "g_line", o);
+      assert.equal(row(place, "g_line"), null, "a device with nothing chosen stores no choice");
+      assert.deepEqual([(await visit(place, disk, "g_line", o)).has().choice, row(place, "g_line")], [CHOSEN, CHOSEN], "the choices go up at the next visit");
+    },
+    async "an account that refuses every write for a while"(o = {}) {
+      const place = site(), { disk, own } = await reader(place, ...MANY);
+      place.LAB_WRITE.limit = async () => ({ success: false });
+      const shut = await visit(place, disk, "g_shut", o);
+      assert.ok(shut.sent.some((s) => s.endsWith(" 429")), "the account did refuse");
+      assert.deepEqual(shut.has(), own, "the page shows everything it showed before");
+      assert.deepEqual((await visit(place, disk, "g_shut", o)).has(), own, "and so it does at the next visit");
+      Object.assign(place.LAB_WRITE, limiter(1000));
+      assert.deepEqual((await visit(place, disk, "g_shut", o)).has(), own, "once it takes them again nothing is missing");
+      assert.deepEqual([stored(place, "g_shut"), row(place, "g_shut")], [{ skills: 35, reviews: 6, lessons: 107 }, CHOSEN], "on either side");
+    },
+  };
+  for (const [name, world] of Object.entries(WORLDS)) { await world(); checks++; }
+
+  const quiet = { say: async (url, res) => { if (url !== "/api/v2/bootstrap") return res; const { preferencesStored, ...rest } = await res.json(); assert.equal(typeof preferencesStored, "boolean", "the Worker says whether an account holds choices"); return Response.json(rest); } };
+  const [many, second, early, line, shut] = Object.keys(WORLDS);
+  let caught = 0;
+  for (const [what, name, o] of [
+    ["a device that trusts itself before the account", second, { edits: { auth: [['stored = typeof payload.preferencesStored === "boolean" ? payload.preferencesStored : accountScopeExisted;', "stored = accountScopeExisted;"]] } }],
+    ["a Worker that does not say whether choices are stored", second, quiet],
+    ["a device that stores the choices it was never given", line, { edits: { auth: [["const settled = stored || Object.keys(own).every(", "const settled = stored || [0].some("]] } }],
+    ["a sky that goes dark until its answers are taken", many, { edits: { auth: [['    keepWaiting("skills", known);\n    for (', "    store.setSkillMastery(known);\n    for ("]] } }],
+    ["reviews that are forgotten until they are taken", shut, { edits: { auth: [['    keepWaiting("mastery", known);\n    for (', "    store.setMastery(known);\n    for ("]] } }],
+    ["one answer taken that puts the others out", many, { edits: { auth: [['        known[event.skillId] = payload.record;\n        store.removeSkillAttempt(event.attemptId);\n        keepWaiting("skills", known);', "        known[event.skillId] = payload.record;\n        store.removeSkillAttempt(event.attemptId);\n        store.setSkillMastery(known);"]] } }],
+    ["lessons sent one by one after they were taken together", many, { edits: { auth: [["|| carried(courseId, stageId)) continue;", ") continue;"]] } }],
+    ["choices left behind when there is no lesson yet", early, { edits: { storage: [["} else if (JSON.stringify(anonymousPreferences) !== JSON.stringify(cleanPreferences({}))) {", "} else if (false) {"]] } }],
+  ]) {
+    let error = null;
+    try { await WORLDS[name](o); } catch (e) { error = e; }
+    ok(error && error.code === "ERR_ASSERTION" && !/planted change/.test(error.message), `a planted wrong build fails: ${what}${error ? ` (${error.message.split("\n")[0]})` : " (nothing failed)"}`);
+    caught++;
+  }
+  console.log(`  the account: ${Object.keys(WORLDS).length} worlds, ${caught} planted wrong builds caught`);
 }
 
 console.log(`✓ lab-write: ${checks} checks`);

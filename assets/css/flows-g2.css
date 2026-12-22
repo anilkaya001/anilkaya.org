@@ -107,7 +107,6 @@
     .ds-st[data-s="quota"] > i { corner-shape: superellipse(1.6); border-radius: 1.3px; }
     .ds-st[data-s="held"] > i { corner-shape: round; border-radius: 0px; }
     .ds-btn { corner-shape: superellipse(1.6); border-radius: 13px; }
-    .bk-b[data-on] .bk-b-pick b::before { corner-shape: round; border-radius: 50%; }
     .dk-dot { corner-shape: round; border-radius: 50%; }
     .dk-go .ui-badge { corner-shape: superellipse(1.6); border-radius: 5.2px; }
     &.flows-body .fd-pill { corner-shape: superellipse(1.25); border-radius: 1298.7px / 999px; }
@@ -260,7 +259,7 @@
     .wf-dot { corner-shape: round; border-radius: 50%; }
     .wf-live-at > i { corner-shape: round; border-radius: 50%; }
     @media (max-width: 899px) {
-      #wfCardIn > .wf-card { corner-shape: round; border-radius: 0px; }
+      &.flows-body .flows-main > .wf-cardd .wf-card { corner-shape: round; border-radius: 0px; }
     }
     .ak-greet .ak-a-g { corner-shape: superellipse(1.6); border-radius: 11.7px; }
     .ak-compose.ui-card .ak-ask-row { corner-shape: superellipse(1.6); border-radius: 33.8px; }
@@ -407,15 +406,6 @@
     }
     &.flows-body[data-design="2"] #fxSideBtn { corner-shape: superellipse(1.6); border-radius: 13px; }
     &.flows-body[data-design="2"] .fx-pin { corner-shape: superellipse(1.6); border-radius: 13px; }
-    .bk-box { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
-    .bk-add { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
-    .bk-try { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
-    .bk-read { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
-    .bk-near { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
-    .bk-sel select { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
-    .bk-card summary:focus-visible { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
-    .bk-in { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
-    .bk-area { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
     .dk-find { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
     .desk-chip { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
     .dk .dk-chip-t { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
@@ -568,7 +558,7 @@
     @media (max-width: 767.98px) {
       &.flows-body[data-lux="1"] .ft-sheet { corner-shape: superellipse(1.6); border-radius: var(--lx-r) var(--lx-r) 0 0; }
       &.flows-body[data-lux="1"] .ft-dock { corner-shape: superellipse(1.6); border-radius: var(--lx-r); }
-      &.flows-body[data-lux="1"] .ft-dock-b, &.flows-body[data-lux="1"] .ft-dock-b[data-mod]:first-of-type { corner-shape: round; border-radius: 0; }
+      &.flows-body[data-lux="1"] .ft-dock-b, &.flows-body[data-lux="1"] .ft-dock-b:first-of-type { corner-shape: round; border-radius: 0; }
     }
     &.flows-body[data-lux="1"] .am-t { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
     &.flows-body[data-lux="1"] .st .st-again, &.flows-body[data-lux="1"] .st .st-more { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
@@ -616,10 +606,6 @@
     @media (max-width: 899px) {
       &.flows-body[data-lux="1"] .flows-main > .tl-sheet .ui-card { corner-shape: round; border-radius: 0; }
     }
-    .vw-find { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
-    .vw .vw-cell { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
-    .vw-h > i { corner-shape: round; border-radius: 50%; }
-    .vw .vw-names a { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
     &.flows-body[data-lux="1"] .lw-r { corner-shape: superellipse(1.6); border-radius: 3px; }
     &.flows-body[data-lux="1"] .lw-more { corner-shape: superellipse(1.6); border-radius: 3px; }
     &.flows-body[data-lux="1"] .ak-compose.is-docked .ak-ask-row { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
@@ -632,16 +618,19 @@
     &.flows-body[data-lux="1"] .ak-fact { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
     &.flows-body[data-lux="1"] .flows-auth__card { corner-shape: superellipse(1.6); border-radius: var(--lx-r); }
     &.flows-body[data-lux="1"] .flows-form input { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
-    &.flows-body[data-lux="1"] .flows-auth__card .flows-submit { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
+    &.flows-body[data-lux="1"] .flows-auth__card .flows-submit { corner-shape: round; border-radius: 999px; }
     &.flows-body[data-lux="1"] .flows-auth__card .flows-alert { corner-shape: round; border-radius: 0; }
     &.flows-body[data-lux="1"] .fx-still { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
+    &.flows-body[data-lux="1"] .pill { corner-shape: round; border-radius: 0; }
+    &.flows-body[data-lux="1"] .pill a { corner-shape: round; border-radius: 0; }
+    &.flows-body[data-lux="1"] .pill__here { corner-shape: round; border-radius: 50%; }
     &.flows-body[data-lux="1"] .fx-doc[data-doc="about"] > section { corner-shape: superellipse(1.6); border-radius: var(--lx-r); }
     &.flows-body[data-lux="1"] .fx-doc[data-doc="about"] kbd { corner-shape: superellipse(1.6); border-radius: 3px; }
     &.flows-body[data-lux="1"] .fx-doc[data-doc="about"] .fx-film video { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
     &.flows-body[data-lux="1"] .fx-doc > section.fx-tools > ul > li { corner-shape: superellipse(1.6); border-radius: var(--lx-r); }
     &.flows-body[data-lux="1"] .fx-door-ctl { corner-shape: superellipse(1.6); border-radius: var(--lx-r); }
     &.flows-body[data-lux="1"] .fx-door-s input:focus-visible { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
-    &.flows-body[data-lux="1"] .fx-doc-actions :is(a, .flows-submit) { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
+    &.flows-body[data-lux="1"] .fx-doc .fx-doc-actions :is(a, .flows-submit) { corner-shape: round; border-radius: 999px; }
     &.flows-body[data-lux="1"] .fx-doc[data-doc="card"] { corner-shape: superellipse(1.6); border-radius: var(--lx-r); }
     &.flows-body[data-lux="1"] .fld .mc-meta[data-kind="live"]::before { corner-shape: round; border-radius: 50%; }
     &.flows-body[data-lux="1"] .fld-find { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
@@ -812,10 +801,6 @@
     .ds-st[data-s="held"] > i { border-radius: 0px; --g2-k: initial; --g2-f: initial; }
     .ds-btn { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
     .ds-btn:focus-visible { --g2-o: 2px; }
-    &.flows-body[data-flows-page="book"] .bk-field:has(.bk-plot:focus-visible) { --g2-o: 2px; }
-    .bk-sel select:focus-visible { --g2-o: 2px; }
-    .bk-b[data-on] .bk-b-pick b::before { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
-    .bk-area:focus-visible { --g2-o: -2px; }
     .dk-find:has(input:focus-visible) { --g2-o: 0px; }
     .dk-dot { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
     .dk .dk-chip-t:focus-visible, .dk .dk-chip-x:focus-visible { --g2-o: -2px; }
@@ -1042,7 +1027,7 @@
     .wf-live-at > i { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
     .wf-nn:focus-visible { --g2-o: -2px; }
     @media (max-width: 899px) {
-      #wfCardIn > .wf-card { border-radius: 0px; --g2-k: initial; --g2-f: initial; }
+      &.flows-body .flows-main > .wf-cardd .wf-card { border-radius: 0px; --g2-k: initial; --g2-f: initial; }
     }
     .ak-greet .ak-a-g { border-radius: 8.1649px; --g2-k: initial; --g2-f: initial; }
     .ak-compose.ui-card .ak-ask-row { border-radius: min(23.5873px, 34.8925%); --g2-k: var(--g2-s3380); --g2-f: -2px; }
@@ -1255,15 +1240,6 @@
     @media (max-width: 599.98px) {
       &.flows-body[data-design="2"] .fx-bar .ui-fresh { border-radius: min(24.6858px, 43.1569%) / min(18.9891px, 43.1569%); --g2-k: var(--g2-p4400); --g2-f: -2px; }
     }
-    .bk-box { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
-    .bk-add { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
-    .bk-try { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
-    .bk-read { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
-    .bk-near { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
-    .bk-sel select { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
-    .bk-card summary:focus-visible { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
-    .bk-in { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
-    .bk-area { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
     .dk-find { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
     .desk-chip { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
     .dk .dk-chip-t { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
@@ -1416,7 +1392,7 @@
     @media (max-width: 767.98px) {
       &.flows-body[data-lux="1"] .ft-sheet { border-radius: var(--lx-r) var(--lx-r) 0 0; --g2-k: initial; --g2-f: initial; }
       &.flows-body[data-lux="1"] .ft-dock { border-radius: var(--lx-r); --g2-k: initial; --g2-f: initial; }
-      &.flows-body[data-lux="1"] .ft-dock-b, &.flows-body[data-lux="1"] .ft-dock-b[data-mod]:first-of-type { border-radius: 0; --g2-k: initial; --g2-f: initial; }
+      &.flows-body[data-lux="1"] .ft-dock-b, &.flows-body[data-lux="1"] .ft-dock-b:first-of-type { border-radius: 0; --g2-k: initial; --g2-f: initial; }
     }
     &.flows-body[data-lux="1"] .am-t { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .st .st-again, &.flows-body[data-lux="1"] .st .st-more { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
@@ -1464,10 +1440,6 @@
     @media (max-width: 899px) {
       &.flows-body[data-lux="1"] .flows-main > .tl-sheet .ui-card { border-radius: 0; --g2-k: initial; --g2-f: initial; }
     }
-    .vw-find { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
-    .vw .vw-cell { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
-    .vw-h > i { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
-    .vw .vw-names a { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .lw-r { border-radius: 3px; --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .lw-more { border-radius: 3px; --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .ak-compose.is-docked .ak-ask-row { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
@@ -1480,16 +1452,19 @@
     &.flows-body[data-lux="1"] .ak-fact { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .flows-auth__card { border-radius: var(--lx-r); --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .flows-form input { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
-    &.flows-body[data-lux="1"] .flows-auth__card .flows-submit { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .flows-auth__card .flows-submit { border-radius: 999px; --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .flows-auth__card .flows-alert { border-radius: 0; --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .fx-still { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .pill { border-radius: 0; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .pill a { border-radius: 0; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .pill__here { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .fx-doc[data-doc="about"] > section { border-radius: var(--lx-r); --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .fx-doc[data-doc="about"] kbd { border-radius: 3px; --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .fx-doc[data-doc="about"] .fx-film video { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .fx-doc > section.fx-tools > ul > li { border-radius: var(--lx-r); --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .fx-door-ctl { border-radius: var(--lx-r); --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .fx-door-s input:focus-visible { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
-    &.flows-body[data-lux="1"] .fx-doc-actions :is(a, .flows-submit) { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .fx-doc .fx-doc-actions :is(a, .flows-submit) { border-radius: 999px; --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .fx-doc[data-doc="card"] { border-radius: var(--lx-r); --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .fld .mc-meta[data-kind="live"]::before { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .fld-find { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
@@ -1527,7 +1502,6 @@
     &.flows-body[data-lux="1"] .orc-pref-b { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .orc-pill, &.flows-body[data-lux="1"] .orc-toast, &.flows-body[data-lux="1"] .orc[data-room="1"] .orc-restore.is-undo { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .orc-badge { border-radius: 8px; --g2-k: initial; --g2-f: initial; }
-    .bk-card summary:focus-visible { --g2-o: 2px; }
     .dk .tl-scrub:focus-visible { --g2-o: -2px; }
     .dk .dk-step:focus-visible { --g2-o: -2px; }
     .fl-plot:focus-visible { --g2-o: 2px; }
@@ -1577,15 +1551,11 @@
       .sc-t tbody tr[aria-selected="true"] { --g2-o: -2px; }
     }
     &.flows-body[data-lux="1"] .ls svg:focus-visible { --g2-o: 2px; }
-    .vw-find:focus-within { --g2-o: 0px; }
-    .vw :is(.vw-presets > button, .vw-exp, .vw-other):focus-visible { --g2-o: -2px; }
-    .vw .vw-h:focus-visible > i { --g2-o: 5px; }
-    .vw .vw-names a:focus-visible { --g2-o: -2px; }
     &.flows-body[data-lux="1"] .lw-r:focus-visible, &.flows-body[data-lux="1"] .lw-ch:focus-visible, &.flows-body[data-lux="1"] .lw-more:focus-visible { --g2-o: -2px; }
-    &.flows-body[data-lux="1"] .bk-total .lx-ts:focus-visible { --g2-o: -2px; }
     &.flows-body[data-lux="1"] .ak-compose.is-docked .ak-ask-row:focus-within { --g2-o: 0px; }
     &.flows-body[data-lux="1"] .flows-auth__card .flows-submit:focus-visible { --g2-o: 3px; }
     &.flows-body[data-lux="1"] .fx-still:focus-visible { --g2-o: 1px; }
+    &.flows-body[data-lux="1"] .pill a:focus-visible { --g2-o: -2px; }
     &.flows-body[data-lux="1"] .fx-door-s input:focus-visible { --g2-o: 2px; }
     &.flows-body[data-lux="1"] .fld-find:focus-within { --g2-o: 0px; }
     &.flows-body[data-lux="1"] .fld-cur:focus-visible { --g2-o: 2px; }
@@ -1632,21 +1602,6 @@
     .ds-btn { --g2-k: initial !important; --g2-f: initial !important; }
     .ds-sg[data-dir="up"] > i { clip-path: polygon(50% 0, 100% 100%, 0 100%) !important; }
     .ds-sg[data-dir="down"] > i { clip-path: polygon(0 0, 100% 0, 50% 100%) !important; }
-    .bk-drv-r i { --g2-k: initial !important; --g2-f: initial !important; }
-    .bk-drv-r em { --g2-k: initial !important; --g2-f: initial !important; }
-    .bk-drv-r em { --g2-k: initial !important; --g2-f: initial !important; }
-    .bk-drv-r i[data-off] em { --g2-k: initial !important; --g2-f: initial !important; }
-    .bk-moved i::after { --g2-k: initial !important; --g2-f: initial !important; }
-    @media (pointer: coarse) {
-      .bk-pick { --g2-k: initial !important; --g2-f: initial !important; }
-    }
-    @media (max-width: 899px) {
-      .bk-pick { --g2-k: initial !important; --g2-f: initial !important; }
-      .bk-try, .bk-add { --g2-k: initial !important; --g2-f: initial !important; }
-    }
-    @media (max-width: 599px) {
-      .bk-long { clip-path: inset(50%) !important; }
-    }
     .dk .dk-risk { --g2-k: initial !important; --g2-f: initial !important; }
     .dk-bp-l { clip-path: inset(50%) !important; }
     .dk-earn-t { clip-path: inset(50%) !important; }
