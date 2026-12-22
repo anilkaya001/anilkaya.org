@@ -512,7 +512,7 @@
 @media (min-width: 768px) {
   .flows-body[data-design="2"] .ak-dock { right: 8px; bottom: 12px; }
 }
-@media (min-width: 60rem) {
+@media (min-width: 1200px) {
   .flows-body[data-design="2"].has-dock-open > .flows-main { padding-right: calc(min(420px, 100vw) + 8px + max(var(--gutter), var(--safe-r))); }
 }
 @media (max-width: 767.98px) {

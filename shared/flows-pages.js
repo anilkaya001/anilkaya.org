@@ -325,7 +325,7 @@ const dock = (active) => (active === "ask" ? "" : `
     <div class="ak-dock-head nn-host" id="askDockHead" data-nn="off">
       <i class="nn-edge is-line" aria-hidden="true"><i></i><i></i><i></i><i></i></i>
       <p class="ak-dock-title">${glyph("neuron")}Ask</p>
-      <button type="button" class="ak-dock-close" aria-label="Close the assistant">${glyph("x")}</button>
+      <button type="button" class="ak-dock-close lx-x" aria-label="Close the assistant">${glyph("x")}</button>
     </div>
     <p class="visually-hidden" id="askStatus" role="status"></p>
     <div id="askApp" data-mode="dock"></div>

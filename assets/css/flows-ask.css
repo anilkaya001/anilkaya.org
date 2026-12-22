@@ -340,3 +340,60 @@
 @media (prefers-reduced-motion: reduce) {
   .ak-typing > i, .ak-silence[data-empty="pending"] .ui-g { animation: none; }
 }
+
+.flows-body[data-lux="1"] #askApp[data-mode="dock"] { display: flex; flex-direction: column; gap: 12px; padding: 2px var(--dg-x) 12px; scrollbar-width: thin; scrollbar-color: var(--fill-1) transparent; }
+.flows-body[data-lux="1"] .ak-compose.is-docked { gap: 6px; }
+.flows-body[data-lux="1"] .ak-compose.is-docked .ak-ask-row { align-items: center; gap: 8px; padding: 4px 4px 4px 12px; border-radius: var(--lx-r-ctl); corner-shape: superellipse(1.6); background: var(--fill-3); box-shadow: none; }
+.flows-body[data-lux="1"] .ak-compose.is-docked .ak-ask-row:focus-within { outline: 2px solid var(--ice); outline-offset: 0; }
+.flows-body[data-lux="1"] .ak-compose.is-docked .ak-ask-in { min-height: 32px; padding: 6px 0; font: var(--lx-f-body); font-size: 15px; line-height: 20px; letter-spacing: -0.01em; }
+.flows-body[data-lux="1"] .ak-compose.is-docked .ak-ask-go { width: 32px; height: 32px; border-radius: var(--lx-r-cell); corner-shape: superellipse(1.6); background: var(--white); color: var(--on-accent); }
+.flows-body[data-lux="1"] .ak-compose.is-docked .ak-ask-go:hover { background: var(--white-hot); }
+.flows-body[data-lux="1"] .ak-compose.is-docked .ak-ask-in:placeholder-shown ~ .ak-ask-go { background: var(--fill-3); color: var(--label-2); }
+.flows-body[data-lux="1"] .ak-compose.is-docked .ak-ask-go .ui-g { font-size: var(--lx-g-s); stroke-width: 2; }
+.flows-body[data-lux="1"] .ak-compose.is-docked .ak-examples { gap: 0 16px; }
+.flows-body[data-lux="1"] .ak-compose.is-docked :is(.ak-example, .ak-onpage-go) { position: relative; min-height: 24px; padding: 0; border-radius: var(--lx-r-cell); background: none; color: var(--label-3); font: var(--lx-f-label); }
+.flows-body[data-lux="1"] .ak-compose.is-docked :is(.ak-example, .ak-onpage-go):hover { color: var(--label-1); }
+.flows-body[data-lux="1"] .ak-compose.is-docked .ak-onpage { color: var(--label-3); font: var(--lx-f-label); }
+.flows-body[data-lux="1"] .ak-foot { min-height: 24px; margin: auto 0 0; padding-top: 10px; border-top: 1px solid var(--sep); }
+.flows-body[data-lux="1"] .ak-meter { gap: 6px; font: var(--lx-f-label); }
+.flows-body[data-lux="1"] .ak-meter .ui-gchip-g { display: none; }
+.flows-body[data-lux="1"] :is(.ak-meter-v, .ak-meter-v .ak-meter-n) { color: var(--label-2); font: var(--lx-f-label); font-weight: 500; }
+.flows-body[data-lux="1"] :is(.ak-meter-of, .ak-meter-l) { color: var(--label-3); font: var(--lx-f-label); }
+.flows-body[data-lux="1"] .ak-answer { gap: 6px; padding-top: 12px; border-top: 1px solid var(--sep); }
+.flows-body[data-lux="1"] .ak-turn { justify-content: flex-start; }
+.flows-body[data-lux="1"] .ak-asked { max-width: none; padding: 0; border-radius: 0; background: none; color: var(--label-3); font: var(--lx-f-body); }
+.flows-body[data-lux="1"] .ak-typing { padding: 8px 0; border-radius: 0; background: none; }
+.flows-body[data-lux="1"] .ak-typing > i { width: 5px; height: 5px; }
+.flows-body[data-lux="1"] :is(.ak-a, .ak-compose.is-docked ~ .ak-answer .ak-a) { gap: 8px; padding: 0; border-radius: 0; border-image: none; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.flows-body[data-lux="1"] .ak-a-h { order: 1; gap: 0 12px; }
+.flows-body[data-lux="1"] .ak-a-h > .ak-a-g { display: none; }
+.flows-body[data-lux="1"] :is(.ak-a-h, .ak-silences) .ui-tag { position: relative; height: auto; min-height: 24px; padding: 0; border-radius: var(--lx-r-cell); background: none; color: var(--label-3); font: var(--lx-f-label); }
+.flows-body[data-lux="1"] :is(.ak-a-h, .ak-silences) button.ui-tag:hover { color: var(--label-1); }
+.flows-body[data-lux="1"] :is(.ak-a-h, .ak-silences) .ui-tag[data-tone="warn"] { color: var(--warn); }
+.flows-body[data-lux="1"] .ak-verdict { color: var(--label-1); font: var(--lx-f-s); line-height: 21px; letter-spacing: -0.01em; }
+.flows-body[data-lux="1"] .ak-more-b { align-self: flex-start; margin: 0; }
+.flows-body[data-lux="1"] .ak-more { gap: 8px; font: var(--lx-f-body); line-height: 19px; }
+.flows-body[data-lux="1"] .ak-a > :not(.ak-a-h, .ak-verdict, .ak-more-b, .ak-more) { order: 2; }
+.flows-body[data-lux="1"] .ak-facts { grid-template-columns: minmax(0, 1fr); gap: 0; border-top: 1px solid var(--sep); }
+.flows-body[data-lux="1"] .ak-fact-li { border-bottom: 1px solid var(--sep); }
+.flows-body[data-lux="1"] .ak-fact-li[hidden] { display: none; }
+.flows-body[data-lux="1"] .ak-fact { flex-direction: row; align-items: center; gap: 8px; min-height: 28px; padding: 0; border-radius: var(--lx-r-cell); background: none; }
+.flows-body[data-lux="1"] .ak-fact:hover { background: none; }
+.flows-body[data-lux="1"] .ak-fact:hover :is(.ak-fact-l, .ak-fact-w) { color: var(--label-1); }
+.flows-body[data-lux="1"] .ak-fact-t { flex: none; order: 0; min-height: 0; color: var(--label-1); font: var(--lx-f-row); }
+.flows-body[data-lux="1"] .ak-fact-l { flex: none; order: 1; color: var(--label-2); font: var(--lx-f-body); }
+.flows-body[data-lux="1"] .ak-fact-s { flex: 0 1 auto; order: 2; min-width: 0; color: var(--label-3); font: var(--lx-f-label); }
+.flows-body[data-lux="1"] :is(.ak-fact-v, .ak-fact-v.is-word) { flex: 0 1 auto; order: 3; min-width: 0; margin-left: auto; font: var(--lx-f-row); letter-spacing: 0; }
+.flows-body[data-lux="1"] .ak-fact.is-told { padding: 7px 0; }
+.flows-body[data-lux="1"] .ak-fact-w { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; color: var(--label-3); font: var(--lx-f-label); line-height: 17px; }
+.flows-body[data-lux="1"] .ak-fact-w b { display: block; color: var(--label-1); font-weight: 500; }
+.flows-body[data-lux="1"] .ak-rest { align-self: flex-start; }
+.flows-body[data-lux="1"] .ak-name-t b { font: var(--lx-f-m); letter-spacing: -0.02em; }
+.flows-body[data-lux="1"] .ak-name-t span { font: var(--lx-f-body); }
+.flows-body[data-lux="1"] .ak-empty { font: var(--lx-f-body); }
+@media (pointer: coarse) {
+  .flows-body[data-lux="1"] .ak-compose.is-docked .ak-ask-in { font-size: 16px; }
+  .flows-body[data-lux="1"] .ak-compose.is-docked .ak-ask-go { width: 44px; height: 44px; }
+  .flows-body[data-lux="1"] .ak-compose.is-docked :is(.ak-example, .ak-onpage-go), .flows-body[data-lux="1"] :is(.ak-a-h, .ak-silences) button.ui-tag, .flows-body[data-lux="1"] .ak-fact, .flows-body[data-lux="1"] :is(.ak-more-b, .ak-rest) { min-height: 44px; }
+  .flows-body[data-lux="1"] .ak-foot { min-height: 44px; padding-top: 0; }
+}
