@@ -3,7 +3,7 @@ import { CURVE_FORM, codeOf, knotIndex, knotZ } from "./flows-quant-curve.js";
 import { curveSpline, fitStatsOf, gatheralG, sliceAt, sliceTotalVariance, twoSidedOf } from "./flows-quant-smile.js";
 
 export const CURVE_LINES = Object.freeze({
-  MIN_QUOTES: 8,
+  MIN_QUOTES: 6,
   CORE: 4,
   PAD: 0.5,
   PULL: 1,

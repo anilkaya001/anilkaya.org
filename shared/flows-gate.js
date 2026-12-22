@@ -1,7 +1,7 @@
 export const SMILE_GATE = Object.freeze({
   KINK_OVER_SPACING: 0.45,
   SIGMA_EDGE: 0.00505,
-  MIN_QUOTES: Object.freeze({ svi: 7, "svi-repaired": 7, ssvi: 4, mixture: 6, essvi: 3, "essvi-interp": 0, "svi-af": 7, curve: 8 }),
+  MIN_QUOTES: Object.freeze({ svi: 7, "svi-repaired": 7, ssvi: 4, mixture: 6, essvi: 3, "essvi-interp": 0, "svi-af": 7, curve: 6 }),
   RMSE_PTS: 3,
   RMSE_OF_LEVEL: 0.08,
   WIDE_RMSE_PTS: 8,
@@ -46,6 +46,14 @@ function kinked(smile) {
   if (width === null) return false;
   const gap = quoteGap(smile);
   return gap === null ? smile.method !== "ssvi" && width <= SMILE_GATE.SIGMA_EDGE : width < SMILE_GATE.KINK_OVER_SPACING * gap;
+}
+
+export const OWN_CURVE_QUOTES = 8;
+
+export function ownFit(smile) {
+  if (!smile) return false;
+  if (smile.method !== "curve") return smile.method === "svi";
+  return smile.base === "svi" || fin(smile.twoSided) >= OWN_CURVE_QUOTES;
 }
 
 export function missLine(smile) {

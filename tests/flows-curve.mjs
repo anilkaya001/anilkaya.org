@@ -167,7 +167,7 @@ function battery(M, stopAtFirst = false) {
   {
     const T = 0.1, sd = 0.25 * Math.sqrt(T), smooth = (k) => sd * sd * (1 - 0.15 * k / sd + 0.05 * (k / sd) ** 2), e = (points, slice = flat(T, 0.25)) => ({ T, points, slice });
     const only = (x) => M.curveChain([x])[0], good = quotesOf(smooth, T, zs(-2, 1.6, 20), sd, 0.002);
-    rule("SEVEN QUOTES KEEP THE SLICE, EIGHT MAY TAKE THE CURVE", only(e(good.filter((_, i) => i % 3 === 0))).why === "few" && only(e(quotesOf(smooth, T, zs(-2, 1.6, 8), sd, 0.002))).mode === "curve");
+    rule("FIVE QUOTES KEEP THE SLICE, SIX MAY TAKE THE CURVE", only(e(good.filter((_, i) => i % 4 === 0))).why === "few" && only(e(quotesOf(smooth, T, zs(-2, 1.6, 6), sd, 0.002))).mode === "curve");
     rule("A SLICE INSIDE EVERY QUOTE IS KEPT", only(e(quotesOf((k) => sd * sd, T, zs(-2, 1.6, 20), sd, 0.004))).why === "inside");
     let seed = 11;
     const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
@@ -231,7 +231,7 @@ const PLANTS = [
   ["a bent wing free to leave its slice", { [FIT]: [["own = wing ? sliceTotalVariance(base, q.k) / w0 : q.mid;", "own = wing ? 1.1 * sliceTotalVariance(base, q.k) / w0 : q.mid;"]] }],
   ["any curve taken, better or not", { [CHAIN]: [["if (wing ? s.inside < row.score.inside : s.inside <= row.score.inside) return { why: \"share\" };", ""], ["why: score.inside === score.n ? \"inside\" : null", "why: null"]] }],
   ["no curve asked to predict", { [CHAIN]: [["return !!row.held && row.held.rmse <= row.score.rmse;", "return true;"]] }],
-  ["a curve on any number of quotes", { [FIT]: [["  MIN_QUOTES: 8,", "  MIN_QUOTES: 3,"]] }],
+  ["a curve on any number of quotes", { [FIT]: [["  MIN_QUOTES: 6,", "  MIN_QUOTES: 3,"]] }],
   ["the curve fitted to a slice the reader does not have", { [CHAIN]: [["params: storedParams(own), raw: undefined", "params: own.params, raw: undefined"]] }],
   ["the reader's slice rounded to four places", { [SMILE]: [["const PARAM_PLACES = 8;", "const PARAM_PLACES = 4;"]] }],
   ["the slices beside the curves looked at over their quotes alone", { "shared/flows-quant-engine.js": [["settled = settleSlices(list, drawn);", "settled = settleSlices(list, false);"]] }],

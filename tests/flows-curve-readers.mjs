@@ -127,6 +127,8 @@ function battery(M, B, stopAtFirst = false) {
     rule("THE VOLATILITY MAP DRAWS IT", map.rows.length === 8 && map.rows.every((r, i) => r.state === "sound" && r.iv.every((v, j) => v === null || Math.abs(v - Math.sqrt(refs[i].w(map.z[j] * r.sd) / list[i].T)) < 1e-9) && r.iv.filter((v) => v !== null).length >= 12));
     rule("THE GATE PASSES IT, AND THE ENGINE AND THE PAGE GIVE ONE VERDICT", list.every((e, i) => M.smileGate(e.smile).sound && M.sliceGate(sya.fits[i].slice) === M.smileGate(e.smile)));
     rule("AN IDEA MAY STAND ON IT WITH THE TOP FIT GRADE", sya.fits.every((f) => M.fitGrade(f.slice, true).g === 3) && B.SYA103.off.fits.some((f) => M.fitGrade(f.slice, true).g < 3));
+    const graded = (twoSided, base = "essvi") => M.engineFacts({ built: [{ ...sya.fits[3], slice: { ...sya.fits[3].slice, base, twoSided } }], spot: sya.spot, asOfDay: WORLD.SYA103.from }).find((f) => f.id.startsWith("move.mad.")).g;
+    rule("A FACT READ OFF A CURVE HAS THE TOP GRADE FROM EIGHT TWO-SIDED QUOTES, AND THE SECOND ON FEWER UNLESS THE SLICE BENEATH IS THE EXPIRY'S OWN", graded(8) === 3 && graded(7) === 2 && graded(7, "svi") === 3);
     const two = B.SYA102.on.fits[1].slice, straddle = (on) => {
       const b = B.SYA102[on], expiry = b.stored.expiries[1].expiry, leg = (type) => ({ type, K: 180, side: 1, qty: 1, expiry });
       const setup = M.labSetup({ asOfMs: b.asOfMs, spot: 180, facts: [], state: null, pLaw: null, levels: null, event: { date: WORLD.SYA102.event, moves: [0.05, -0.04, 0.06, 0.03, -0.07, 0.02, 0.05, -0.03] }, books: [{ fit: b.fits[1], rows: b.rows[1].rows }] });
@@ -210,7 +212,8 @@ const PLANTS = [
   ["options priced on the slice", { [SMILE]: [["  return black76(s.F, 1, K, volOf(s, Math.log(K / s.F)), s.T, \"C\");", "  return black76(s.F, 1, K, volOf(curveBase(s) || s, Math.log(K / s.F)), s.T, \"C\");"]] }],
   ["the curve's slope is its slice's", { [SMILE]: [["  if (s.method === \"curve\") { const sp = curveSpline(s); return sp ? splineAt(sp, k, out) : null; }\n", "  if (s.method === \"curve\") { const sp = curveSpline(s); if (!sp) return null; splineAt(sp, k, out); const v = out[0], p = sliceSvi(curveBase(s)); if (p) sviAt(p, k, out); out[0] = v; return out; }\n"]] }],
   ["the local volatility with a slope of zero", { [DUPIRE]: [["{ w: v.w, w1: v.w1, w2: v.w2 }", "{ w: v.w, w1: 0, w2: v.w2 }"]] }],
-  ["the gate does not know the curve", { [GATE]: [["\"svi-af\": 7, curve: 8 }", "\"svi-af\": 7 }"]] }],
+  ["a fact on any curve has the top grade", { [CARD]: [["  if (ownFit(slice) && !slice.why &&", "  if ((slice.method === \"svi\" || slice.method === \"curve\") && !slice.why &&"]] }],
+  ["the gate does not know the curve", { [GATE]: [["\"svi-af\": 7, curve: 6 }", "\"svi-af\": 7 }"]] }],
   ["the desk loses the expiries that hold a curve", { [PREMIUM]: [["const method = smile && smile.method === \"curve\" ? smile.base : smile && smile.method;", "const method = smile && smile.method;"]] }],
   ["a live contract finds no shape beside a curve", { [CARD]: [["if (!smile || !isRawSvi(shapeOf(smile)) || !smile.params) return null;", "if (!smile || !isRawSvi(smile.method) || !smile.params) return null;"]] }],
   ["the nearest smile skips the expiries that hold a curve", { [CARD]: [["!e.smile || !isRawSvi(shapeOf(e.smile))) continue;", "!e.smile || !isRawSvi(e.smile.method)) continue;"]] }],

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { SMILE_GATE, GATE_STATES, OPEN_WINDOW, smileGate, kinkWidth, quoteGap, openingExpiry, pathClock, insideWideQuotes, missLine } from "../shared/flows-gate.js";
+import { SMILE_GATE, GATE_STATES, OPEN_WINDOW, smileGate, kinkWidth, quoteGap, openingExpiry, pathClock, insideWideQuotes, missLine, ownFit, OWN_CURVE_QUOTES } from "../shared/flows-gate.js";
 import { SMILE_LINES, quoteSpacing, sigmaFloor, ssviPhi, fitStats, twoSidedOf } from "../shared/flows-quant-smile.js";
 import { ENGINE_LINES } from "../shared/flows-quant-engine.js";
 import { loadMutated, ROOT } from "./truth/mutants.mjs";
@@ -55,7 +55,10 @@ function battery(G) {
   say(st(svi({ method: "svi-repaired", n: 7 })) === "sound" && st(svi({ method: "svi-repaired", n: 6 })) === "thin", "so does a repaired one");
   say(st({ method: "ssvi", n: 4, params: { rho: 0 } }) === "sound" && st({ method: "ssvi", n: 3, params: { rho: 0 } }) === "thin", "an SSVI curve needs four");
   say(st({ method: "mixture", n: 6, params: {} }) === "sound" && st({ method: "mixture", n: 5, params: {} }) === "thin", "a mixture needs six");
-  say(st({ method: "curve", base: "essvi", n: 8, rmseIvPts: 0.2, atmIv: 0.15, dk: 0.02, kq: [-0.2, 0.1], params: { sigma: 0.0001 } }) === "sound" && st({ method: "curve", base: "essvi", n: 7, rmseIvPts: 0.2, atmIv: 0.15, params: { sigma: 0.3 } }) === "thin", "A QUOTED CURVE NEEDS EIGHT, and the corner of the slice beneath it is not its own: it is read at its knots");
+  say(st({ method: "curve", base: "essvi", n: 6, rmseIvPts: 0.2, atmIv: 0.15, dk: 0.02, kq: [-0.2, 0.1], params: { sigma: 0.0001 } }) === "sound" && st({ method: "curve", base: "essvi", n: 5, rmseIvPts: 0.2, atmIv: 0.15, params: { sigma: 0.3 } }) === "thin", "A QUOTED CURVE NEEDS SIX, and the corner of the slice beneath it is not its own: it is read at its knots");
+  const own = (o) => G.ownFit({ method: "curve", base: "essvi", twoSided: 8, ...o });
+  say(own() === true && own({ twoSided: 7 }) === false && own({ twoSided: null }) === false && own({ twoSided: undefined }) === false, "A CURVE IS THE EXPIRY'S OWN FIT FROM EIGHT TWO-SIDED QUOTES: on six or seven it is drawn, and still leans on the slice its neighbours shaped");
+  say(own({ base: "svi", twoSided: 7 }) === true && G.ownFit(svi()) === true && ["essvi", "essvi-interp", "svi-af", "svi-repaired", "mixture", "flat"].every((method) => G.ownFit({ method, twoSided: 40 }) === false) && G.ownFit(null) === false, "as an SVI fitted to its quotes alone is, with a curve on it or without, and as no borrowed, repaired or mixed fit is");
   const at = (level, rmse) => st(svi({ atmIv: level, rmseIvPts: rmse }));
   say(at(0.6, 3) === "sound" && at(0.6, 3.001) === "loose", "a fit more than three volatility points from its quotes is loose");
   say(at(0.15, 1.2) === "sound" && at(0.15, 1.201) === "loose", "AND SO IS ONE THAT MISSES BY MORE THAN EIGHT PER CENT OF ITS LEVEL: at fifteen per cent of volatility the line is 1.2 points, where three would be a fifth of the level");
@@ -104,7 +107,7 @@ function battery(G) {
   return out;
 }
 
-eq(battery({ smileGate, kinkWidth, quoteGap, openingExpiry, pathClock, insideWideQuotes, missLine }), [], "the gate holds every line from both sides");
+eq(battery({ smileGate, kinkWidth, quoteGap, openingExpiry, pathClock, insideWideQuotes, missLine, ownFit }), [], "the gate holds every line from both sides");
 eq(GATE_STATES.slice().sort(), ["bound", "flat", "loose", "none", "sound", "thin"], "six states, and no other");
 ok(Object.isFrozen(SMILE_GATE) && Object.isFrozen(SMILE_GATE.MIN_QUOTES) && Object.isFrozen(OPEN_WINDOW), "the lines are frozen");
 eq([OPEN_WINDOW.FROM, OPEN_WINDOW.TO], [7, 60], "the opening window is seven to sixty days");
@@ -154,8 +157,10 @@ const PLANTS = [
   ["the wider of the two lines", [["? Math.min(SMILE_GATE.RMSE_PTS, 100", "? Math.max(SMILE_GATE.RMSE_PTS, 100"]]],
   ["the level read as points", [["100 * SMILE_GATE.RMSE_OF_LEVEL * level", "SMILE_GATE.RMSE_OF_LEVEL * level"]]],
   ["a level of zero withholds everything", [["level !== null && level > 0 ?", "level !== null ?"]]],
-  ["a quoted curve on seven quotes", [["\"svi-af\": 7, curve: 8 }", "\"svi-af\": 7, curve: 7 }"]]],
-  ["a quoted curve is not known", [["\"svi-af\": 7, curve: 8 }", "\"svi-af\": 7 }"]]],
+  ["a quoted curve on five quotes", [["\"svi-af\": 7, curve: 6 }", "\"svi-af\": 7, curve: 5 }"]]],
+  ["a curve on six quotes is the expiry's own fit", [["fin(smile.twoSided) >= OWN_CURVE_QUOTES", "fin(smile.twoSided) >= 6"]]],
+  ["a card that stores no count passes as its own fit", [["fin(smile.twoSided) >= OWN_CURVE_QUOTES", "!Number.isInteger(smile.twoSided) || smile.twoSided >= OWN_CURVE_QUOTES"]]],
+  ["a quoted curve is not known", [["\"svi-af\": 7, curve: 6 }", "\"svi-af\": 7 }"]]],
   ["a quoted curve is held to the corner of its slice", [["if (method === \"svi\" || method === \"svi-repaired\"", "if (method === \"curve\" || method === \"svi\" || method === \"svi-repaired\""]]],
   ["a wide fit is never drawn", [[" && !insideWideQuotes(smile)) return verdicts.loose;", ") return verdicts.loose;"]]],
   ["a fit inside any share of its spreads is drawn", [["share >= SMILE_GATE.WIDE_IN_SPREAD", "share >= 0"]]],
