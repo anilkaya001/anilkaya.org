@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
-import { ORIGIN, SIZES, SKY, carriesPages, openShell, quiet } from "./lib/shell-world.mjs";
+import { ORIGIN, SIZES, SKY, carriesPages, openShell, quiet, NO_SKY } from "./lib/shell-world.mjs";
 import { barFaults, barRead, dialogFaults, dialogRead, popFaults, popRead } from "./lib/shell-audit.mjs";
 import { low, measureText } from "./lib/glass-world.mjs";
 import { launch, walking } from "./lib/browser.mjs";
@@ -264,13 +264,13 @@ async function states(browser, { patch = null } = {}) {
     need(await until(page, () => /Net tide/.test((document.querySelector(":popover-open") || { innerText: "" }).innerText)), "Home's line does not open the three rules");
     await ctx.close();
   }
-  {
-    const { page, ctx, errors } = await openShell(browser, "/flows/", { patch, sky: false, api: refuse((r) => r === "sky") });
+  for (const [how, api] of [["refused", refuse((r) => r === "sky")], ["withheld", async (r) => (r === "sky" ? NO_SKY : undefined)]]) {
+    const { page, ctx, errors } = await openShell(browser, "/flows/", { patch, sky: false, api });
     const r = await page.evaluate(() => ({ line: (() => { const e = document.getElementById("fxSkyL"); return Boolean(e && !e.hidden && e.checkVisibility()); })(), lit: getComputedStyle(document.body).getPropertyValue("--sky-x") }));
-    need(!r.line, "with no reading Home still says a line about the market");
+    need(!r.line, `with the reading ${how} Home still says a line about the market`);
     await page.locator("#fxFresh").click();
-    need(await until(page, () => Boolean(document.querySelector(":popover-open"))), "with no reading the session's pill does not open");
-    need(errors.length === 0, "with no reading the page threw " + errors[0]);
+    need(await until(page, () => Boolean(document.querySelector(":popover-open"))), `with the reading ${how} the session's pill does not open`);
+    need(errors.length === 0, `with the reading ${how} the page threw ${errors[0]}`);
     await ctx.close();
   }
   for (const [kind, title] of [["list", "My list"], ["since", "Since your last visit"]]) {
@@ -350,7 +350,8 @@ const WRONG = {
     ["an early press opens the older words", { [KIT]: [["if (held || window.FlowsUI.sky) return;", "return;"]] }],
   ],
 };
-const caught = (title, fails) => { assert.ok(fails.length > 0, "PLANTED WRONG BUILD FAILS: " + title); planted++; if (PLANT) console.log(`  ${title}: ${fails[0].slice(0, 180)}`); };
+const missed = [];
+const caught = (title, fails) => { planted++; if (!fails.length) missed.push(title); if (PLANT) console.log(`  ${title}: ${(fails[0] || "nothing was reported").slice(0, 180)}`); };
 let planted = 0;
 
 const browser = await chromium.launch();
@@ -390,5 +391,7 @@ try {
     if (wanted("states")) assert.deepEqual(await states(browser), [], "THE SHELL SAYS WHAT IT KNOWS, AND SAYS SO WHEN IT DOES NOT");
     if (wanted("planted")) for (const [title, patch] of plants(WRONG.states)) caught(title, await states(browser, { patch }));
   }
+  checks++;
+  assert.deepEqual(missed, [], "EVERY PLANTED WRONG BUILD FAILS");
 } finally { await browser.close(); }
 console.log(`✓ flows-shell-render${parts ? ` ${part}/${parts}` : ""}: ${checks} checks, ${planted} planted wrong builds caught`);
