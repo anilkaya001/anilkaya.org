@@ -28,6 +28,7 @@
 },
 "raises":[
 {"on":"2.76.0","why":"Status says in a sentence what each of its switches does; twenty-four printed a bare dash.","pages":{"status":{"js":[1726,483],"css":[369,65],"later":[78,17],"html":[-330,-82]}}},
-{"on":"2.76.0","why":"The sheet that Flagged now, the Flow network, Status and All pages share gained Status's one column under 900 px and the phone's touch areas.","pages":{"network":{"css":[1087,169],"later":[22,3]},"now":{"css":[1087,169],"later":[22,3]},"atlas":{"css":[1087,169],"later":[22,3]}}}
+{"on":"2.76.0","why":"The sheet that Flagged now, the Flow network, Status and All pages share gained Status's one column under 900 px and the phone's touch areas.","pages":{"network":{"css":[1087,169],"later":[22,3]},"now":{"css":[1087,169],"later":[22,3]},"atlas":{"css":[1087,169],"later":[22,3]}}},
+{"on":"2.76.0","why":"Macro, Rotation, Positioning, Events and Political gained their second reading: the FDA field, the season's hill, the sessions behind Rotation, the split of past reports and a company's name on every phone row.","pages":{"rotation":{"js":[2829,992],"css":[1776,274],"later":[22,3],"laterCss":[139,11],"html":[0,1]},"macro":{"js":[1092,466],"css":[1776,274],"later":[5308,1447],"laterCss":[139,11],"html":[0,-5]},"events":{"js":[1335,546],"css":[1776,274],"later":[9535,2995],"laterCss":[139,11],"html":[311,54]},"political":{"js":[529,248],"css":[1776,274],"later":[22,3],"laterCss":[139,11],"html":[0,1]},"positioning":{"js":[734,276],"css":[1776,274],"later":[230,76],"laterCss":[139,11],"html":[0,2]}}}
 ]
 }

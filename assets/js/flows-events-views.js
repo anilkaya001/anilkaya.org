@@ -437,7 +437,14 @@
   let due = null;
   function fdaHost() {
     const host = hostOf("evFdaB");
-    if (!due || due.parentNode !== host) { due = h("div", { class: "lx-plot ev-due", "aria-hidden": "true" }); host.replaceChildren(due, h("div", { class: "bx-b ev-due-l" })); }
+    if (!due || due.parentNode !== host) {
+      due = h("div", { class: "lx-plot ev-due", "aria-hidden": "true" });
+      const under = (e) => { const b = due.getBoundingClientRect(); return due.evAt ? due.evAt(e.clientX - b.left, e.clientY - b.top) : null; };
+      due.addEventListener("pointermove", (e) => { if (e.pointerType === "touch") return; const r = under(e); due.style.cursor = r ? "pointer" : ""; B.read($("evFdaM"), r ? fdaSaid(r) + ", " + F.money(r.mcap) : null); });
+      due.addEventListener("pointerleave", () => B.read($("evFdaM"), null));
+      due.addEventListener("click", (e) => { const r = under(e); if (r) location.assign(openName(r)); });
+      host.replaceChildren(due, h("div", { class: "bx-b ev-due-l" }));
+    }
     const list = due.nextElementSibling, need = Math.ceil(S.model.fda.length / 2) * 26 + 28;
     list.style.flex = B.WIDE.matches ? "0 0 " + Math.max(180, Math.min(need, host.clientHeight - 300)) + "px" : "";
     return list;
@@ -456,14 +463,15 @@
       s("path", { class: "ev-due-w", d: `M${f1(q.a)} ${f1(q.y)}H${f1(q.b)}` + (q.cut ? "" : `M${f1(q.b)} ${f1(q.y - 3)}v6`) }, g);
       lines.push([q.a, q.y - 2, q.b + 1, q.y + 2]);
     }
+    el.evAt = (x, y) => { let best = null, near = 13; for (const q of at) { const d = q.r.fixed ? Math.hypot(q.a - x, q.y - y) - 3 : Math.hypot(Math.max(q.a - x, 0, x - q.b), q.y - y); if (d < near) { near = d; best = q.r; } } return best; };
     for (const q of at) {
-      const drug = q.r.fixed && !slim && q.r.drug && q.r.drug.length < 22 ? "  " + q.r.drug : "", w = q.r.t.length * 7.8 + drug.length * 5.9, right = (q.r.fixed ? q.a : q.b) + 9, id = q.r.t + Math.round(q.y);
+      const drug = q.r.fixed && !slim && q.r.drug && q.r.drug.length < 22 ? "  " + q.r.drug : "", w = (q.r.t.length * 7.8 + drug.length * 5.9) * (slim ? 1.18 : 1), right = (q.r.fixed ? q.a : q.b) + 9, id = q.r.t + Math.round(q.y);
       if (told.has(id)) continue;
       const spots = [[right, q.y - 6], ...(q.r.fixed ? [[q.a - 9 - w, q.y - 6], [q.a - w / 2, q.y - 22], [q.a - w / 2, q.y + 9]] : [])], clear = (over) => spots.find(([x, y]) => x > x0 && x + w < x1 && y > 0 && y + 12 < y1 && !over.some((b) => x < b[2] && x + w > b[0] && y < b[3] && y + 12 > b[1])), hit = clear(taken.concat(lines)) || (q.r.fixed ? clear(taken) : null);
       if (!hit) continue;
       told.add(id);
       taken.push([hit[0], hit[1], hit[0] + w, hit[1] + 12]);
-      const line = s("text", { class: q.r.fixed ? "bx-n1 is-over-line" : "lx-tx-3", x: f1(hit[0]), y: f1(hit[1] + 10) }, g);
+      const line = s("text", { class: q.r.fixed ? "bx-n1 is-over-line" : "lx-tx-3", x: f1(hit === spots[1] ? hit[0] + w : hit[0]), y: f1(hit[1] + 10), "text-anchor": hit === spots[1] ? "end" : null }, g);
       line.append(q.r.t);
       if (drug) s("tspan", { class: "lx-tx-3", dx: 6, text: drug.trim() }, line);
     }

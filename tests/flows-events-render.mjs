@@ -306,6 +306,11 @@ async function rest(o, w = W) {
     const [p0, y0] = tens[0], [p1, y1] = tens[tens.length - 1], [d0, x0] = firsts[0], [d1, x1] = firsts[firsts.length - 1], Y = (m) => y0 + (Math.log10(m) - p0) * (y1 - y0) / (p1 - p0), X = (d) => Math.max(44, Math.min(due.w - 1, x0 + (Date.parse(d + "T00:00:00Z") / 864e5 - d0) * (x1 - x0) / (d1 - d0))), near = (a, b, by = 1.8) => Math.abs(a - b) < by, held = rows.filter((r) => r.mcap > 0);
     bad.is([due.dots.length, due.lines.length], [held.filter((r) => r.tgt.p === "day").length, held.filter((r) => r.tgt.p !== "day").length], "a light for each named day and a line for each window, for each company with a value");
     for (const r of held) bad.that(r.tgt.p === "day" ? due.dots.some(([x, y]) => near(x, X(r.tgt.from)) && near(y, Y(r.mcap))) : due.lines.some(([a, y, b]) => near(a, X(r.tgt.from)) && near(b, X(r.tgt.to)) && near(y, Y(r.mcap))), r.t + " stands at its date and its company's value");
+    const box = await o.page.locator("#evFdaB .ev-due").boundingBox(), first = held.find((r) => r.tgt.p === "day"), rest = await o.page.textContent("#evFdaM");
+    await o.page.mouse.move(box.x + X(first.tgt.from), box.y + Y(first.mcap));
+    bad.is(await o.page.textContent("#evFdaM"), `${first.t}, PDUFA, ${day(first.tgt.from)}, ${money(first.mcap)}`, "the pointer reads the light it is on");
+    await o.page.mouse.move(box.x + 4, box.y + box.height + 60);
+    bad.is(await o.page.textContent("#evFdaM"), rest, "and leaves the note as it was");
     const told = held.filter((r) => r.tgt.p === "day" && due.text.some((t) => t[0].startsWith(r.t))).length;
     bad.that(told >= Math.ceil(0.7 * due.dots.length), "nearly every light is named: " + told + " of " + due.dots.length);
   }
