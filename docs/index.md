@@ -480,7 +480,7 @@ Committed, generated `schemaVersion: 2` payloads. The course page fetches the ma
 | `assets/data/courses/var/var-granger-forecasting.json` |  | lab-source |
 | `assets/data/courses/var/var-irf-fevd.json` |  | lab-source |
 
-### `assets/data/review-bank.json`
+### `assets/data/review-bank**`
 
 Generated question bank of the Daily Mastery Review: plain text with maths in Unicode, and `promptHtml`, `choicesHtml`, `whyHtml`, `hintHtml`, `explainHtml` where there is set maths. Above 60 KB compressed it becomes `{ schemaVersion, courses }` with one file a course beside it.
 
@@ -701,7 +701,7 @@ Generated whole-course payloads, one per course, kept beside the split per-modul
 | `assets/data/courses/panel.json` |  | lab-source |
 | `assets/data/courses/var.json` |  | lab-source |
 
-### `assets/data/challenge-bank.json`, `assets/data/skill-graph.json`
+### `assets/data/challenge-bank**`, `assets/data/skill-graph.json`
 
 Generated skill-challenge bank (split by course like the review bank once it is heavy) and the skill graph.
 

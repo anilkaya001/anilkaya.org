@@ -53,13 +53,14 @@ async function proveStage(py, stage, say, note) {
   const space = stage.id, entry = { h: codeHash(stage) };
   const bad = (n, text) => { entry.bad = true; say(stage, n, text); };
   const timed = (ms, n, said = "") => { if (ms > TOO_SLOW) bad(n, `the code takes ${(ms / 1000).toFixed(1)} s${said}: two seconds is the most`); else if (ms > SLOW) note(`${stage.id}: ${(ms / 1000).toFixed(1)} s${said}, two seconds is the most on a desk`); };
-  const drawn = (figs, n) => { if (figs.length > 1) bad(n, `the code draws ${figs.length} figures: one is the most`); if (figs.some((f) => f[0] !== "{")) note(`${stage.id}: its figure could not be drawn as a vector and falls back to pixels`); };
+  const drawn = (r, n, said = "") => { if (r.figs.length > 1) bad(n, `the code draws ${r.figs.length} figures: one is the most`); inks(r, n, said); };
+  const inks = (r, n, said = "") => { if (r.slip) bad(n, `the page cannot give this figure its own look${said} and would show pixels instead: ${r.slip}${/truth value of an array/.test(r.slip) ? " (one alpha for each scatter: draw two)" : ""}`); };
   const keep = (r) => { entry.out = r.out; entry.ms = Math.round(r.ms); if (r.figs.length) { entry.figs = r.figs.length; entry.fig = sha(r.figs[0]); entry.figBytes = r.figs[0].length; } };
   const made = { figs: [] };
   if (stage.code) {
     const r = await py.run(space, stage.code.v, { draw: true, warm: warm(stage) });
     if (!r.ok) bad(lineOf(r.error, stage.code.n), `the code stops: ${lastOf(r.error)}`);
-    else { keep(r); timed(r.ms, stage.code.n); drawn(r.figs, stage.code.n); if (!r.out && !r.figs.length) bad(stage.code.n, "the code prints nothing and draws nothing"); made.figs = r.figs; }
+    else { keep(r); timed(r.ms, stage.code.n); drawn(r, stage.code.n); if (!r.out && !r.figs.length) bad(stage.code.n, "the code prints nothing and draws nothing"); made.figs = r.figs; }
   }
   if (stage.template) {
     entry.at = 0;
@@ -67,7 +68,8 @@ async function proveStage(py, stage, say, note) {
       const own = entry.at ? `${space}/${entry.at}` : space;
       const r = await py.run(own, fill(stage.template.v, values), { draw: true, warm: warm(stage) });
       if (!r.ok) bad(lineOf(r.error, stage.template.n), `the code stops ${said}: ${lastOf(r.error)}`);
-      else if (!entry.at) { keep(r); drawn(r.figs, stage.template.n); if (!r.out && !r.figs.length) bad(stage.template.n, "the code prints nothing and draws nothing"); made.figs = r.figs; }
+      else if (!entry.at) { keep(r); drawn(r, stage.template.n); if (!r.out && !r.figs.length) bad(stage.template.n, "the code prints nothing and draws nothing"); made.figs = r.figs; }
+      if (r.ok && entry.at) inks(r, stage.template.n, ` ${said}`);
       if (r.ok) timed(r.ms, stage.template.n, ` ${said}`);
       entry.at++;
       if (own !== space) await py.drop(own);
@@ -80,7 +82,7 @@ async function proveStage(py, stage, say, note) {
     if (stage.solution) {
       const r = await py.run(space, `${stage.solution.v}${GRADER}${tests}`, { draw: true });
       if (!r.ok) { const line = lineOf(r.error, 1), own = stage.solution.v.split("\n").length; bad(line <= own ? stage.solution.n + line - 1 : stage.tests.n + line - own - 3, `the solution does not pass: ${lastOf(r.error)}`); }
-      else { keep(r); timed(r.ms, stage.solution.n); if (!r.out) bad(stage.tests.n, "the tests pass in silence: print one line that states the result"); }
+      else { keep(r); timed(r.ms, stage.solution.n); inks(r, stage.solution.n); if (!r.out) bad(stage.tests.n, "the tests pass in silence: print one line that states the result"); }
     }
   }
   for (const [i, check] of (stage.checks || []).entries()) {
