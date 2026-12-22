@@ -3,7 +3,7 @@ import * as R from "../shared/flows-rotation.js";
 import { loadMutated } from "./truth/mutants.mjs";
 import { rotationSeries, rotationCard, rotationFlow } from "./lib/rotation-fixture.mjs";
 import zlib from "node:zlib";
-import { rotationBody } from "../server/routes/flows-rotation.js";
+import { ROTATION_BODY, flowsRotationRows, rotationBody } from "../server/routes/flows-rotation.js";
 
 let checks = 0;
 const ok = (c, m) => { assert.ok(c, m); checks++; };
@@ -96,6 +96,29 @@ eq(detect(R), null, "THE CORRECT BUILD PASSES EVERY CHECK OF THE DETECTOR");
   const body = JSON.stringify(rotationBody(new Map(Object.entries(S).map(([t, s]) => [t, rotationCard(s)])), rotationFlow()));
   ok(body.length < 56 * 1024 && zlib.gzipSync(body).length < 20 * 1024, `the answer of twelve funds and their flow stays under 56 KiB, 20 compressed: ${body.length}, ${zlib.gzipSync(body).length}`);
   ok(Object.keys(R.ROTATION_WHY).every((k) => R.ROTATION_WHY[k].endsWith(".")), "every absence reason is a sentence");
+}
+
+async function deployDetect(rows) {
+  const S = rotationSeries(), kept = new Map(), had = globalThis.caches;
+  const stored = new Map(Object.entries(S).map(([t, s]) => ["card:" + t, { payload: JSON.stringify(rotationCard(s)) }]));
+  globalThis.caches = { default: { match: async (r) => { const at = kept.get(r.url); return at ? new Response(at, { headers: { "Content-Type": "application/json" } }) : undefined; }, put: async (r, res) => { kept.set(r.url, await res.text()); } } };
+  kept.set("https://flows-rotation.internal/plane", JSON.stringify({ v: ROTATION_BODY - 1, status: "ok", funds: [] }));
+  try {
+    const [row] = rows({ store: { readMany: async () => stored }, isOwner: () => true }), waits = [];
+    const ask = async () => { const r = await row.handler({ env: { FLOWS_ROTATION: "on" }, ctx: { waitUntil: (p) => waits.push(p) }, session: { username: "m" } }); await Promise.all(waits); return { how: r.headers.get("X-Rotation-Cache"), body: await r.json() }; };
+    const first = await ask(), second = await ask();
+    if (first.body.v !== ROTATION_BODY || first.how !== "miss") return "DEPLOY: the copy of the previous release's shape was served";
+    if (second.how !== "hit" || second.body.v !== ROTATION_BODY) return "KEPT: the second reader was not served the kept copy";
+    return null;
+  } finally {
+    globalThis.caches = had;
+  }
+}
+
+eq(await deployDetect(flowsRotationRows), null, "a copy kept by the previous release is not served after a deploy, and the new one is kept");
+{
+  const old = await loadMutated("server/routes/flows-rotation.js", [['internalKey("rotation", "plane/" + ROTATION_BODY)', 'internalKey("rotation", "plane")']]);
+  ok(/DEPLOY/.test(await deployDetect(old.flowsRotationRows)), "THE PLANTED KEY WITHOUT ITS VERSION FAILS");
 }
 
 const MUTANTS = [
