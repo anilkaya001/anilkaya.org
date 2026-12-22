@@ -37,7 +37,7 @@
 
   const sky = document.getElementById("roomSky");
   soon(sky, () => inTurn(["course-catalog.js", "skill-catalog.js", "storage.js", "lab-sky.js"]).then(() => {
-    const S = window.IEWTStorage, courses = window.TOPIC_META || [], skills = window.SKILL_CATALOG || [], view = window.Lab.sky(sky, { box: (W, H) => (W / H > 1.15 ? { x: W * 0.02, y: H * 0.11, w: W * 0.92, h: H * 0.74 } : { x: 14, y: 6, w: W - 28, h: H - 12 }) }), note = document.getElementById("roomSkyNote");
+    const S = window.IEWTStorage, courses = window.TOPIC_META || [], skills = window.SKILL_CATALOG || [], small = matchMedia("(max-width: 767.98px)"), view = window.Lab.sky(sky, { kind: () => (small.matches ? "tall" : "wide"), box: (W, H) => (small.matches ? { x: 14, y: 20, w: W - 28, h: H - 28 } : { x: W * 0.03, y: H * 0.08, w: W * 0.94, h: H * 0.84 }) }), note = document.getElementById("roomSkyNote");
     let progress = S ? S.progress() : {}, mastery = S && S.skillMastery ? S.skillMastery() : {};
     const now = new Date(), own = Object.values(progress).some((c) => c && c.done && c.done.length) || Object.values(mastery).some((m) => m && m.level > 0);
     if (!own) {

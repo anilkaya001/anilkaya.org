@@ -731,8 +731,8 @@ void main() {
   if (say.grip) {
     say.grip.addEventListener("keydown", (e) => {
       const step = e.shiftKey ? 0.4 : 0.1, by = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] }[e.key];
-      if (by) { S.aim = null; S.keyed = true; S.goal = [clamp(S.goal[0] + by[0], -S.edge, S.edge), clamp(S.goal[1] + by[1], -REACH_Y, REACH_Y)]; }
-      else if (e.key === " " || e.key === "Enter") { S.held = true; pin.dataset.met = "1"; }
+      if (by) { S.aim = null; S.keyed = S.touched = true; S.goal = [clamp(S.goal[0] + by[0], -S.edge, S.edge), clamp(S.goal[1] + by[1], -REACH_Y, REACH_Y)]; }
+      else if (e.key === " " || e.key === "Enter") { S.held = S.touched = true; pin.dataset.met = "1"; }
       else return;
       e.preventDefault();
       S.moved = performance.now();
@@ -799,7 +799,7 @@ void main() {
 
   const handle = cv.field = Object.freeze({
     seek(sec) { S.manual = true; cancelAnimationFrame(raf); raf = 0; if (sec < S.age) { S.age = 0; S.fell = 0; D[0] = 0.3; D[1] = D[2] = 0; V.fill(0); } while (S.age < sec) advance(Math.min(1 / 60, sec - S.age)); paint(); return this.state(); },
-    aim(x, y) { S.aim = x === null ? null : [x, y]; S.grip = 1; },
+    aim(x, y) { S.aim = x === null ? null : [x, y]; S.grip = 1; S.touched = S.touched || x !== null; },
     hold(on) { S.held = !!on; },
     run(sec) { S.manual = true; for (let t = 0; t < sec; t += 1 / 60) advance(1 / 60); paint(); return this.state(); },
     free() { S.manual = false; wake(); },
