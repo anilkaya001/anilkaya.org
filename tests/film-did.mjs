@@ -61,7 +61,7 @@ const PLANTS = [
   ["leads against the first quarter", "twice((s) => s.y[t] - s.y[LAW - 1])", "twice((s) => s.y[t] - s.y[0])"],
   ["a dashed path without its gap", "b.map((v, t) => v + gap + (t >= LAW", "b.map((v, t) => v + 0.8 * gap + (t >= LAW"],
   ["a drift that arrives at once", "bend * (t - LAW + 1) / (T - LAW) : 0", "bend : 0"],
-  ["the gain of region B printed as A's", "Its shops gain \" + fixed(s.q.gainA, 1)", "Its shops gain \" + fixed(s.q.gainB, 1)"],
+  ["the gain of region B printed as A's", "A's shops gain \" + fixed(s.q.gainA, 1)", "A's shops gain \" + fixed(s.q.gainB, 1)"],
   ["a lifted B whose rungs stay", "y0 = c.Y(q.b[t] + up), y1 = c.Y(q.a[t]);", "y0 = c.Y(q.b[t]), y1 = c.Y(q.a[t]);"],
   ["leads that all hold zero whatever they are", "held: leads.filter((q) => q.lo <= 0 && q.hi >= 0).length", "held: 4"],
   ["a shop drawn from another seed", "SEED = \"did 40\"", "SEED = \"did 41\""],

@@ -47,8 +47,11 @@
     };
   }
 
-  const make = () => { const rows = world(); return { rows, q: study(rows) }; };
   const STEEP = 4, SEG = 96;
+  const make = () => {
+    const rows = world(), q = study(rows);
+    return { rows, q, rise: Array.from({ length: SEG + 1 }, (_, i) => height(rows, STEEP * i / SEG, q.logit.mid)) };
+  };
 
   function seats(s, box) {
     const pitch = small(box) ? 5.4 : box.W > 2000 ? 18 : 11.6, cols = Math.max(20, Math.round(box.w / pitch)), full = new Map(), out = [];
@@ -61,8 +64,10 @@
     return out;
   }
 
+  const frame = (box, tight) => (tight ? [1.03, -0.03] : [small(box) ? 1.55 : 1.42, -0.3]);
+  const spot = (h, v, box) => { const [hi, lo] = frame(box); return [box.x + h / MOST * box.w, box.y + (hi - v) / (hi - lo) * box.h]; };
   function scene(p, s, box, tight) {
-    const hi = tight ? 1.03 : 1.42, lo = tight ? -0.03 : -0.3, H = box.h * (tight ? 0.64 : 1), X = (h) => box.x + h / MOST * box.w, Y = (v) => box.y + (hi - v) / (hi - lo) * H,
+    const [hi, lo] = frame(box, tight), H = box.h * (tight ? 0.64 : 1), X = (h) => box.x + h / MOST * box.w, Y = (v) => box.y + (hi - v) / (hi - lo) * H,
       deep = box.y + box.h;
     p.as("rail").hairline(box.x, Y(1), box.x + box.w, Y(1), { k: 0.3 }).hairline(box.x, Y(0), box.x + box.w, Y(0), { k: 0.3 });
     if (!tight) { p.label("one", box.x, Y(1) + (small(box) ? 7 : 9), "passed, 100%"); p.label("nil", box.x + box.w, Y(0) + (small(box) ? 7 : 9), "failed, 0%", { align: "r" }); }
@@ -131,8 +136,7 @@
     },
     touch: {
       ...student("Move the student"), text: (s) => clock(s.h) + ", " + pct(s.v),
-      at: (s, box) => { const c = { hi: 1.42, lo: -0.3 }; return [box.x + s.h / MOST * box.w, box.y + (c.hi - s.v) / (c.hi - c.lo) * box.h]; },
-      of: reach,
+      at: (s, box) => spot(s.h, s.v, box), of: reach,
     },
   };
 
@@ -163,7 +167,7 @@
       p.me(c.X(s.h), c.Y(s.v));
     },
     touch: {
-      ...student("Move the student"), text: (s) => clock(s.h) + ", " + pct(s.v, 1), at: (s, box) => [box.x + s.h / MOST * box.w, box.y + (1.42 - s.v) / 1.72 * box.h], of: reach,
+      ...student("Move the student"), text: (s) => clock(s.h) + ", " + pct(s.v, 1), at: (s, box) => spot(s.h, s.v, box), of: reach,
     },
   };
 
@@ -186,7 +190,7 @@
         p.beam(x, c.Y(q.y ? 0 : 1), x, c.Y(v), { tone: low ? "amber" : "white", w: low ? w * 1.7 : w, k: low ? 0.8 : 0.13 + 0.3 * g });
       });
       trace(p, (h) => curve(s.b * (h - mid)), c.X, c.Y, { k: 0.95 });
-      const pts = Array.from({ length: SEG + 1 }, (_, i) => { const b = STEEP * i / SEG; return [z.X(b), z.Y(height(s.rows, b, mid))]; });
+      const pts = s.rise.map((l, i) => [z.X(STEEP * i / SEG), z.Y(l)]);
       p.as("hill", { from: null }).path(pts, { tone: "ice", k: 0.5, w: small(box) ? 0.9 : 1.1 });
       p.as("fall", { from: null }).area(pts, box.y + box.h, { tone: "ice", core: 0.05, glow: 0.01 });
       p.label("flat", box.x, box.foot, "flat");
@@ -222,7 +226,7 @@
       p.as("fall").area(bell, base, { tone: "ice", core: 0.05, glow: 0.01 });
       p.as("mean", { from: null }).dash(box.x, V(s.q.mean), box.x + box.w, V(s.q.mean), { tone: "ice", k: 0.4 });
       p.label("mean", box.x, V(s.q.mean) - 5, "average " + fixed(100 * s.q.mean, 1), { up: true, tone: "ice" });
-      const x = c.X(s.h), y = c.Y(s.v), far = small(box) ? 1.7 : 1.5, dx = far / MOST * box.w, dy = c.Y(s.v + s.m * far) - y;
+      const x = c.X(s.h), y = c.Y(s.v), run = box.w / MOST, up = c.Y(s.v + s.m) - y, far = Math.min(small(box) ? 1.7 : 1.5, (small(box) ? 58 : 170 * p.z) / Math.hypot(run, up)), dx = far * run, dy = far * up;
       p.as("touch", { from: "curve" }).beam(x - dx, y - dy, x + dx, y + dy, { w: small(box) ? 1.2 : 1.6, k: 0.95 });
       p.as("drop", { from: null }).beam(x, V(s.m), x, y, { w: 0.7, k: 0.3 });
       p.me(x, y);

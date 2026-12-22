@@ -138,7 +138,10 @@
     start: { show: 1 }, drive: { show: [[200, 0], [2600, 1, "line"]], go: [[3000, 0], [6000, 1]] },
     at(s) { if (s.lag === undefined) s.lag = s.best * s.go; s.k = Math.round(clamp(s.lag, 0, 12)); s.near = clamp(s.held ? 1 : s.go * 1.6, 0, 1); },
     figure: (s) => fixed(s.echoes[s.k], 2),
-    say: (s) => (s.held && s.k !== s.best ? "Here the two correlate " + fixed(s.echoes[s.k], 2) + "." : "The rate follows output: they fit best " + s.best + " quarters apart."),
+    say(s) {
+      if (s.k === s.best) return `The rate follows output: they fit best ${s.best} quarters apart.`;
+      return s.held ? `Here the two correlate ${fixed(s.echoes[s.k], 2)}.` : "Three series of one economy. Slide the rate until it fits.";
+    },
     note: () => "Correlation of output with the later rate. Simulated: 160 quarters, three series.",
     lane(s, box, i) {
       const u = ease(s.near);
@@ -193,7 +196,7 @@
       const back = small(box) ? 4 : 6, on = small(box) ? 2 : 4, open = small(box) ? 5 : 3.4, n = back + on + 1, u = box.w / (n - 1 + open + 0.8), q = clamp(s.q, 1, T - 1),
         from = clamp(clamp(s.spot - back, Math.floor(q) + 2 - n, Math.ceil(q) - 1), 0, T - n), seen = [0];
       for (let t = from; t < from + n; t++) { seen.push(s.rows[t][0]); if (t > from) seen.push(next(s.est, s.y, t, 0)); }
-      const hi = Math.max(...seen), lo = Math.min(...seen) - 0.25, head = 52;
+      const hi = Math.max(...seen), lo = Math.min(...seen) - 0.25, head = small(box) ? 52 : 64;
       return {
         from, n, u, open, X: (t) => box.x + u * (0.4 + t - from + open * clamp(t - q + 1, 0, 1)), Y: (v) => box.y + head + (hi - v) / (hi - lo) * (box.h - head),
         of: (x) => clamp(from + (x - box.x) / u - 0.4 - open, from + 1, from + n - 1),
@@ -225,9 +228,9 @@
         for (let j = 0; j < n; j++) p.mark(x + size * (2 * j / (n - 1) - 1), ya, x + size * (2 * j / (n - 1) - 1), yb, (small(box) ? 0.8 : 1) * p.z, u ? 0.5 : 0, u ? 0.05 : 0, 0, L.TONE[TONE[i]], 0);
         p.beam(x - size, yb, x + size, yb, { w: 1, k: u ? 0.9 : 0, tone: TONE[i] });
         p.hairline(x + size, yb, i < 2 ? bar(i + 1) - size : c.X(s.t) - r * 1.7 * wide(box), yb, { k: u === 1 ? 0.4 : 0 });
-        const at = x + (i - 1) * Math.max(0, 47 * wide(box) - gap * 0.29);
-        p.label("v" + i, at, box.y + 18, signed(s.sum[i + 1] - s.sum[i], 2), { up: true, align: "c", fig: true, tone: TONE[i], k: u });
-        p.label("k" + i, at, box.y + 22, small(box) ? ["output", "prices", "rate"][i] : ["its own past", "past prices", "past rate"][i], { align: "c", tone: TONE[i], k: u });
+        const at = x + (i - 1) * Math.max(0, 47 * wide(box) - gap * 0.29), row = box.y + (small(box) ? 18 : 28);
+        p.label("v" + i, at, row, signed(s.sum[i + 1] - s.sum[i], 2), { up: true, align: "c", fig: true, tone: TONE[i], k: u });
+        p.label("k" + i, at, row + 4, small(box) ? ["output", "prices", "rate"][i] : ["its own past", "past prices", "past rate"][i], { align: "c", tone: TONE[i], k: u });
       }
       for (let t = c.from; t <= end; t++) if (!small(box) || t === s.t || t === c.from || (t === end && s.t < end - 1)) p.label("t" + t, c.X(t), box.foot, (t === s.t ? "quarter " : "") + (t + 1), { align: "c", hot: t === s.t });
       const legs = [[x0, c.Y(s.rows[s.t - 1][0])], [bar(0), c.Y(s.sum[0])], [bar(0), c.Y(s.sum[1])], [bar(1), c.Y(s.sum[1])], [bar(1), c.Y(s.sum[2])], [bar(2), c.Y(s.sum[2])], [bar(2), c.Y(s.sum[3])], [c.X(s.t), c.Y(s.sum[3])], [c.X(s.t), c.Y(s.now)]],
@@ -289,23 +292,28 @@
 
   const theBand = {
     id: "band", kind: (s) => (s.held ? "Output, " + s.h + (s.h === 1 ? " quarter on" : " quarters on") : "Histories re-made and refitted"), hold: 9500,
-    drive: { go: [[700, -1], [1900, 0], [2900, 1], [3700, 2], [4500, 3], [5200, 4], [6000, 5]] },
+    drive: { ready: [[0, 25], [5100, 1000]], go: [[700, -1], [1900, 0], [2900, 1], [3700, 2], [4500, 3], [5200, 4], [6000, 5]] },
     at(s) {
       s.m = clamp(Math.floor(s.go + 1e-6), -1, 5);
       s.n = s.m < 0 ? 0 : MARKS[s.m];
+      s.draws(s.n === 1000 ? 1000 : s.ready);
       if (s.q === undefined) s.q = s.low;
       s.h = Math.round(clamp(s.q, 0, H));
+      if (s.n < 1000) return;
       const f = s.fan(5);
       s.lo = f[s.h * FAN];
       s.hi = f[s.h * FAN + FAN - 1];
     },
     figure: (s) => (s.held ? { text: signed(s.R[s.h * 9 + 2], 2), tone: s.hi < 0 ? "down" : s.lo > 0 ? "up" : "" } : fixed(s.n)),
-    say: (s) => (s.held ? "95% of the refits lie between " + fixed(s.lo, 2) + " and " + fixed(s.hi, 2) + "." : "For " + s.agree() + " quarters the whole 95% band stays below zero."),
-    note: (s) => (s.n === 1000 ? "Between two neighbouring lines lie 25 refits. " : "") + "They show how the method scatters, not where the truth is.",
+    say(s) {
+      if (s.n < 1000) return "Redraw the surprises, replay history, refit.";
+      return s.held ? `95% of the refits lie between ${fixed(s.lo, 2)} and ${fixed(s.hi, 2)}.` : `For ${s.agree()} quarters the whole 95% band stays below zero.`;
+    },
+    note: (s) => (s.n === 1000 ? "Quarter by quarter, 25 refits lie between two lines. " : "") + "The spread shows how the method scatters, not where the truth is.",
     draw(p, s, box) {
       const c = neck(box, Math.abs(s.R[8]) * 1.02), a = s.go < 0 ? null : s.fan(clamp(Math.floor(s.go), 0, 5)), b = s.fan(clamp(Math.ceil(s.go), 0, 5)),
         u = s.go < 0 ? ease(s.go + 1) : ease(s.go - Math.floor(s.go)), w = small(box) ? 0.5 : 0.6;
-      frets(p, box, c, (i) => 6 + Math.max(0, s.fan(5)[(i * (H + 1) + H) * FAN + FAN - 1], s.fan(5)[(i * (H + 1) + H - 2) * FAN + FAN - 1]) * c.K);
+      frets(p, box, c, (i) => 6 + (Math.max(0, s.R[H * 9 + i * 3 + 2], s.R[(H - 2) * 9 + i * 3 + 2]) + 0.17) * c.K);
       for (let i = 0; i < 3; i++) {
         const v = (h, q) => { const at = (i * (H + 1) + h) * FAN + q; return mix(a ? a[at] : s.R[h * 9 + i * 3 + 2], b[at], u); };
         p.as("fan" + i, { from: "veil" + i });
@@ -330,8 +338,8 @@
     drive: { grow: [[400, 0], [3400, 1, "line"]], go: [[3400, 0], [5600, 1]] },
     at(s) { if (s.q === undefined) s.q = mix(1, 12, s.go); s.h = Math.round(clamp(s.q, 1, H)); s.v = [0, 1, 2].map((j) => s.S[(s.h - 1) * 9 + j]); },
     figure: (s) => ({ text: pct(s.v[2]), tone: "amber" }),
-    say: (s) => (s.h === 1 ? "None of it comes from the rate: the assumed order forbids it." : "That much of it comes from surprises in the rate."),
-    note: (s) => "Its own surprises make " + pct(s.v[0]) + ", those in prices " + pct(s.v[1]) + ". Every column adds to 100%.",
+    say: (s) => (s.h === 1 ? "None of it comes from the rate yet." : "That much of it comes from surprises in the rate."),
+    note: (s) => (s.h === 1 ? "The assumed order forbids it for one quarter. " : "Its own surprises make " + pct(s.v[0]) + ", those in prices " + pct(s.v[1]) + ". ") + "Every column adds to 100%.",
     wall(box) { const c = neck(box, 1); return { X: (h, i) => c.X((h - 1) / (H - 1) * H, i), base: (i) => box.y + box.h * (0.34 + 0.29 * i), tall: Math.min(box.h * 0.215, box.h * 0.29 - 17) }; },
     draw(p, s, box) {
       const c = this.wall(box), gap = small(box) ? 3 : 5.4 * wide(box), rise = (h) => ease(clamp(s.grow * 1.7 - (h - 1) / (H - 1) * 0.7, 0, 1)),

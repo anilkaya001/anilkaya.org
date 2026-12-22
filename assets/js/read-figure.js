@@ -49,6 +49,7 @@
   hand.setAttribute("role", "slider");
   hand.setAttribute("aria-label", "The bright observation, moved with the arrow keys");
   host.prepend(svg, hand);
+  const GLOW = 8, SOFT = 5;
   let W = 0, H = 0, parts = null;
   const px = (v) => ((v - X0) / (X1 - X0)) * W, py = (v) => H - ((v - Y0) / (Y1 - Y0)) * H;
   const said = (v, d = 2) => (v < 0 ? "\u2212" : "") + Math.abs(v).toFixed(d);
@@ -59,7 +60,8 @@
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
     svg.setAttribute("height", H);
     svg.replaceChildren();
-    const beam = (cls) => [put("line", { class: "lv-glow " + cls }), put("line", { class: "lv-line " + cls })];
+    const soft = window.innerWidth < 2000 ? SOFT : SOFT * 1.6;
+    const beam = (cls) => [...Array.from({ length: GLOW }, (_, k) => put("line", { class: "lv-glow " + cls, "stroke-width": (2 * soft * Math.sqrt(2 * Math.log(GLOW / (k + 0.5)))).toFixed(1) })), put("line", { class: "lv-line " + cls })];
     parts = { was: beam("is-was"), now: beam("is-now"), drop: beam("is-drop"), tags: [put("text", { class: "lv-tag is-was" }), put("text", { class: "lv-tag is-now", "text-anchor": "end" })] };
     for (let i = 0; i < N; i++) put("circle", { cx: px(X[i]).toFixed(1), cy: py(Y[i]).toFixed(1), r: 2.6, class: "lv-dot" });
     draw();
@@ -93,6 +95,7 @@
   let held = null;
   hand.addEventListener("pointerdown", (e) => { if (e.button) return; const b = host.getBoundingClientRect(); held = { dx: e.clientX - b.left - px(one.x), dy: e.clientY - b.top - py(one.y) }; hand.setPointerCapture(e.pointerId); });
   hand.addEventListener("pointermove", (e) => { if (!held) return; const b = host.getBoundingClientRect(); put2(X0 + ((e.clientX - b.left - held.dx) / W) * (X1 - X0), Y0 + ((H - (e.clientY - b.top - held.dy)) / H) * (Y1 - Y0)); });
+  hand.addEventListener("touchmove", (e) => { if (held) e.preventDefault(); }, { passive: false });
   for (const k of ["pointerup", "pointercancel"]) hand.addEventListener(k, () => { held = null; });
   hand.addEventListener("keydown", (e) => { const step = e.shiftKey ? 0.5 : 0.1, m = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] }[e.key]; if (!m) return; e.preventDefault(); put2(one.x + m[0], one.y + m[1]); });
   build();

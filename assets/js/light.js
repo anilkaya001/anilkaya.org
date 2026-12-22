@@ -1027,10 +1027,12 @@ void main() {
       const t = this.run.pic.touch, k = e.key, dx = k === "ArrowRight" ? 1 : k === "ArrowLeft" ? -1 : 0,
         dy = k === "ArrowUp" ? 1 : k === "ArrowDown" ? -1 : 0;
       if (!t || !this.run.s || e.altKey || e.ctrlKey || e.metaKey) return;
+      const now = { ...this.run.s, ...this.run.own };
       if (k === "Home" || k === "End") this.run.hold(k === "Home" ? t.min : t.max);
       else if (!dx && !dy) return;
-      else if (t.step2 && dy) this.run.hold({ [t.key]: this.run.s[t.key], [t.key2]: this.run.s[t.key2] + dy * t.step2 });
-      else this.run.hold(t.key2 ? { [t.key]: this.run.s[t.key] + (dx || dy) * t.step, [t.key2]: this.run.s[t.key2] } : this.run.s[t.key] + (dx || dy) * t.step);
+      else if (t.step2 && dy) this.run.hold({ [t.key]: now[t.key], [t.key2]: now[t.key2] + dy * t.step2 });
+      else if (t.key2) this.run.hold({ [t.key]: now[t.key] + (dx || dy) * t.step, [t.key2]: now[t.key2] });
+      else this.run.hold(now[t.key] + (dx || dy) * t.step);
       e.preventDefault(); e.stopPropagation();
       this.el.dataset.used = "1";
       this.run.air.lastN = 0;

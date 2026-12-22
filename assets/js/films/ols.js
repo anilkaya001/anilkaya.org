@@ -83,8 +83,11 @@
 
   const squares = {
     id: "squares", kind: "Sum of squares", enter: 1200, hold: 9600, after: 900,
-    drive: { tilt: [[700, -0.95], [2500, 0.62], [3900, -0.24], [5000, 0]] },
-    at(s) { s.sum = ssrAt(s, -s.tilt * s.best.mx, s.tilt); s.slope = s.best.b + s.tilt; s.rest = Math.abs(s.tilt) < 0.004; },
+    drive: { tilt: [[700, -0.95], [2500, 0.62], [3900, -0.24], [5000, 0]], found: [[4900, 0], [5000, 1, "line"]] },
+    at(s) {
+      s.sum = ssrAt(s, -s.tilt * s.best.mx, s.tilt); s.slope = s.best.b + s.tilt;
+      s.rest = Math.abs(s.tilt) < 0.004 && (s.held || s.found > 0.5);
+    },
     figure: (s) => ({ text: fixed(s.sum, 1), tone: s.rest ? "" : "amber" }),
     say: (s) => (s.rest ? "No other straight line leaves a smaller sum." : `Slope ${fixed(s.slope, 2)} leaves ${fixed(s.sum - s.best.ssr, 1)} more than the best line.`),
     note: (s) => `Each miss, squared, is a square. The best slope is ${fixed(s.best.b, 2)}.`,

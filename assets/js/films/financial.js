@@ -348,7 +348,7 @@
       if (beside) p.label("luck", side + 8, under, luckText, { mid: true, tone: "ice", k: s.count });
       else p.label("luck", side, under + 5, luckText, { align: "r", tone: "ice", k: s.count });
       const room = Math.ceil((b.phone ? 66 : big ? 112 : 82) / b.w * DAYS), spot = free(s, room, Math.ceil(24 / b.w * DAYS));
-      const deep = Y(-s.z * Math.max(...s.sigma.subarray(Math.max(0, spot - room), spot + 1)));
+      const deep = Math.max(...each(room + 1, (i) => Y(Math.min(-s.z * s.sigma[spot - i], s.r[spot - i]))));
       p.label("line", X(spot), deep + 7, "the " + levelText(s.level) + " line", { align: "r", tone: "ice", k: s.open });
       ends(p, b, "day 1", "day " + fixed(DAYS));
     },

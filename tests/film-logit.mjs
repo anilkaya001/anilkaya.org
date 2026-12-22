@@ -64,7 +64,7 @@ const PLANTS = [
   ["a marginal effect without the curve", "const slope = (h) => logit.b * at(h) * (1 - at(h));", "const slope = (h) => logit.b * at(h);"],
   ["the effect at the average student for the average effect", "mean: math.mean(rows.map((q) => slope(q.h)))", "mean: slope(line.mx)"],
   ["promises counted beyond 100% alone", "straight(q.h) > 1 || straight(q.h) < 0).length", "straight(q.h) > 1).length"],
-  ["a touching line that is too steep", "dy = c.Y(s.v + s.m * far) - y;", "dy = c.Y(s.v + 1.2 * s.m * far) - y;"],
+  ["a touching line that is too steep", "up = c.Y(s.v + s.m) - y,", "up = c.Y(s.v + 1.2 * s.m) - y,"],
   ["a line that is not turned about the means", "f = (h) => s.q.line.my + s.q.line.b * s.turn * (h - s.q.line.mx)", "f = (h) => s.q.line.a + s.q.line.b * s.turn * h + 0.02"],
   ["the probit's distance read at one point", "apart = Math.max(apart, Math.abs(at(i / 100) - too(i / 100)));", "apart = Math.abs(at(6) - too(6));"],
   ["students drawn from another seed", "SEED = \"logit 43\"", "SEED = \"logit 44\""],

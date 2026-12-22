@@ -272,12 +272,12 @@ const STEPS = {
     await page.evaluate(() => document.getElementById("poster").scrollIntoView());
     await page.waitForFunction(() => document.getElementById("poster").dataset.film === "on" && document.getElementById("fig").dataset.film === "on", null, { timeout: 30000 });
     await page.waitForFunction(() => { const g = document.querySelector("#fig .fm-grip"); return g && g.classList.contains("is-on"); }, null, { timeout: 60000 });
-    await page.waitForFunction((f) => document.querySelector("#fig .fm-figline b").textContent === f, OWN.ols.text("squares").figure, { timeout: 60000 });
-    const boxes = await page.evaluate(() => { document.getElementById("poster").scrollIntoView(); const r = (id) => { const q = document.querySelector(id).getBoundingClientRect(); return { x: q.left, y: q.top, width: q.width, height: q.height }; }; return { poster: r("#poster .fm-room"), fig: r("#fig .fm-room"), text: document.getElementById("poster").textContent, say: document.querySelector("#fig .fm-figline span").textContent }; });
+    await page.waitForFunction((f) => document.querySelector("#fig .fm-figline span").textContent === f, OWN.ols.text("squares").say, { timeout: 60000 });
+    const boxes = await page.evaluate(() => { document.getElementById("poster").scrollIntoView(); const r = (id) => { const q = document.querySelector(id).getBoundingClientRect(); return { x: q.left, y: q.top, width: q.width, height: q.height }; }; return { poster: r("#poster .fm-room"), fig: r("#fig .fm-room"), text: document.getElementById("poster").textContent, figure: document.querySelector("#fig .fm-figline b").textContent }; });
     t(Math.abs(boxes.poster.width / boxes.poster.height - 1.6) < 0.01 && boxes.text === "", "a poster is sixteen by ten and says nothing");
     const a = await lit(page, boxes.poster), b = await lit(page, boxes.fig);
     t(a > 150 && b > 400, `both are drawn: ${a} and ${b} lit points`);
-    t(boxes.say === OWN.ols.text("squares").say, "a figure in a page says its sentence: " + boxes.say);
+    t(boxes.figure === OWN.ols.text("squares").figure, "a figure in a page prints its number beside its sentence: " + boxes.figure);
     const g = await page.evaluate(() => { const q = document.querySelector("#fig .fm-grip").getBoundingClientRect(); return [q.left + 24, q.top + 24]; });
     await page.mouse.move(...g); await page.mouse.down(); await page.mouse.move(g[0], g[1] + 25); await page.mouse.move(g[0], g[1] + 40);
     await page.waitForFunction((f) => document.querySelector("#fig .fm-figline b").textContent !== f, OWN.ols.text("squares").figure, { timeout: 20000 }).catch(() => null);
