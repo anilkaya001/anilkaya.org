@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { launch, walking } from "./lib/browser.mjs";
 import * as S from "./lib/site-shell.mjs";
 import { COURSE_TOPICS } from "../shared/course-seo.js";
+import { LISTS, filmed, ideas as ideaRows, line as lineRows, stale } from "../scripts/build-site-lists.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.join(HERE, "..");
 const ORIGIN = "https://example.test";
@@ -56,7 +57,7 @@ function markup() {
     ["no room lit", [[" class=\"is-active\" aria-current=\"page\"", ""]]],
     ["no way past the bar", [["<a class=\"skip\" href=\"#main\">", "<a href=\"#main\">"]]],
     ["a main the skip link cannot reach", [[" tabindex=\"-1\" class=\"ideas\"", " class=\"ideas\""]]],
-    ["a second h1", [["<h2 id=\"ideas-t\">Twelve ideas, one minute each</h2>", "<h1 id=\"ideas-t\">Twelve ideas, one minute each</h1>"]]],
+    ["a second h1", [["<h2 id=\"ideas-t\">Ideas to play, one minute each</h2>", "<h1 id=\"ideas-t\">Ideas to play, one minute each</h1>"]]],
     ["no foot", [["<p>In Econometrics We Trust</p>", ""]]],
   ];
   for (const [title, edits] of wrong) caught("markup: " + title, S.problems(once(sample, edits, "articles/index.html"), room));
@@ -179,6 +180,34 @@ function notFound() {
   }
 }
 
+const GROWN = [...COURSE_TOPICS, ...[["design", "experiments-discontinuities-synthetic-controls", "Experiments, Discontinuities & Synthetic Controls"], ["causalml", "causal-machine-learning", "Causal Machine Learning"], ["bayes", "bayesian-econometrics", "Bayesian Econometrics"], ["implied", "what-option-prices-know", "What Option Prices Know"]].map(([id, slug, name]) => ({ id, slug, name, description: "A course that is still to come, with a sentence as long as the others have." }))];
+const grown = (own = {}) => Object.fromEntries(Object.keys(LISTS).map((f) => [f, [[read(f), LISTS[f](read(f), GROWN, () => true)]]]).concat(Object.entries(own)));
+
+function listFaults(edits = {}) {
+  const out = [];
+  for (const f of Object.keys(LISTS)) {
+    const text = once(read(f), edits[f] || [], f);
+    if (LISTS[f](text, COURSE_TOPICS, filmed) !== text) out.push(`${f} does not list what the site has`);
+  }
+  return out;
+}
+function lists() {
+  eq(stale(), [], "WHAT THE PAGES LIST AND COUNT IS WRITTEN FROM THE CATALOGUE: node scripts/build-site-lists.mjs");
+  eq(listFaults(), [], "both lists are the generator's, to the letter");
+  eq(ideaRows().map((r) => r.id).sort(), COURSE_TOPICS.map((t) => t.id).filter(filmed).sort(), "an idea stands in the list when its film exists, and only then");
+  const some = ideaRows(GROWN, (id) => id !== "bayes"), all = lineRows(GROWN);
+  eq([some.length, some.some((r) => r.id === "bayes"), all.length], [GROWN.length - 1, false, lineRows().length + 4], "four more courses come after the ones that are there, a course without a film only on the line");
+  eq(some.slice(0, ideaRows(COURSE_TOPICS, () => true).length).map((r) => r.id), ideaRows(COURSE_TOPICS, () => true).map((r) => r.id), "the order of the ideas holds when the Lab grows");
+  const wide = LISTS["404.html"](read("404.html"), GROWN);
+  ok(wide.includes("Discontinuities &amp; Synthetic") && wide.includes(`--pages:${all.length};`) && LISTS["articles/index.html"](read("articles/index.html"), GROWN, () => true).includes(`--ideas:${GROWN.length}"`), "a grown list writes its own count and sets its names as text");
+  ok(!/\b(twelve|sixteen|\d+) (ideas|courses|lessons|pages)\b/i.test(read("articles/index.html") + read("404.html")), "no total is typed into the words");
+  for (const [title, edits] of [
+    ["a course gone from the line", { "404.html": [["          <li style=\"--i:9\"><a href=\"/lab/difference-in-differences/\" data-also=\"did\"><span>Difference-in-Differences</span></a></li>\n", ""]] }],
+    ["a line that miscounts its pages", { "404.html": [["--pages:23;", "--pages:22;"]] }],
+    ["an idea in words of its own", { "articles/index.html": [["The line of best fit, how it's computed", "The line of best fit, how it is computed"]] }],
+  ]) caught("lists: " + title, listFaults(edits));
+}
+
 const FIX = JSON.parse(readFileSync(path.join(HERE, "fixtures-read.json"), "utf8"));
 function figure(edits = []) {
   const box = vm.createContext({});
@@ -223,9 +252,10 @@ async function route(page, patch, asked) {
   });
 }
 
+const nameOf = (browser) => browser.browserType().name();
 async function open(browser, url, { size = "d", patch = null, motion = false, touch = size === "m" || size === "s", script = true, contrast = null, forced = false, opaque = false } = {}) {
   const [width, height] = SIZES[size] || size;
-  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, hasTouch: touch, isMobile: touch, reducedMotion: motion ? "no-preference" : "reduce", javaScriptEnabled: script, forcedColors: forced ? "active" : "none", contrast });
+  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, hasTouch: touch, ...(nameOf(browser) === "firefox" ? {} : { isMobile: touch }), reducedMotion: motion ? "no-preference" : "reduce", javaScriptEnabled: script, forcedColors: forced ? "active" : "none", contrast });
   const page = await ctx.newPage(), errors = [], asked = [];
   page.on("pageerror", (e) => errors.push(String(e.message)));
   page.on("console", (m) => { if (m.type() === "error" && !/404|Failed to load resource/.test(m.text())) errors.push(m.text()); });
@@ -316,6 +346,25 @@ async function layout(browser, { patch = null, sizes = Object.keys(SIZES), list 
   return fails;
 }
 
+const roomRead = () => {
+  const out = [], H = innerHeight, W = innerWidth, rows = [...document.querySelectorAll(".ideas__t")].map((a) => a.getBoundingClientRect()), dots = [...document.querySelectorAll(".ol-pages a")].map((a) => a.getBoundingClientRect());
+  if (rows.length && document.documentElement.scrollHeight > H + 1) out.push(`the list needs ${document.documentElement.scrollHeight - H} px more than the window has`);
+  rows.forEach((b, i) => { if (i && b.top < rows[i - 1].bottom - 0.5) out.push(`titles ${i} and ${i + 1} overlap`); if (b.height < 24) out.push(`title ${i + 1} is ${b.height.toFixed(0)} px high`); });
+  dots.forEach((b, i) => { const x = b.left + b.width / 2; if (x < 6 || x > W - 6) out.push(`page ${i + 1} stands outside the window`); if (i && x - dots[i - 1].left - dots[i - 1].width / 2 < 9) out.push(`pages ${i} and ${i + 1} touch`); });
+  return out;
+};
+async function room(browser, { patch = null } = {}) {
+  const fails = [];
+  for (const [url, size, courses] of [["/articles/", "d", 12], ["/articles/", [1440, 830], 12], ["/articles/", [1280, 720], 12], ["/articles/", [1920, 1080], 12], ["/articles/", "d", 16], ["/articles/", [1440, 800], 16], ["/articles/", "t", 16], ["/articles/", "w", 16], ["/nope", "d", 16], ["/nope", "m", 16], ["/nope", "s", 16], ["/nope", "w", 16]]) {
+    const { page, ctx } = await open(browser, url, { size, patch: courses === 16 ? grown(patch || {}) : patch, touch: size === "m" || size === "s" });
+    await page.waitForTimeout(120);
+    checks++;
+    for (const f of await page.evaluate(roomRead)) fails.push(`${url} with ${courses} courses at ${size}: ${f}`);
+    await ctx.close();
+  }
+  return fails;
+}
+
 async function outlierPage(browser, { patch = null, sizes = ["d", "m", "s", "w"] } = {}) {
   const fails = [], need = (cond, msg) => { checks++; if (!cond) fails.push(msg); }, line = LINE(), T = outlier();
   for (const size of sizes) for (const asked of ["/nope", "/lab/panel-data/", "/lab/financial-econometric/", "/lab/ordinary-least-square/"]) {
@@ -331,7 +380,7 @@ async function outlierPage(browser, { patch = null, sizes = ["d", "m", "s", "w"]
     need(got.near === page0.href, `${at}: the beam stands on ${got.near}`);
     need(got.lead === T.said(page0.said, best).join(" "), `${at}: "${got.lead}"`);
     need(Math.hypot(got.foot[0] - got.dot[0], got.foot[1] - got.dot[1]) < 1.5, `${at}: the beam misses its page by ${Math.hypot(got.foot[0] - got.dot[0], got.foot[1] - got.dot[1]).toFixed(1)} px`);
-    need(Math.hypot(got.you[0] - got.foot[0], got.you[1] + 7 - got.top) < 1.5, `${at}: the point does not stand at the head of its beam`);
+    need(Math.hypot(got.you[0] - got.foot[0], (got.you[1] + got.you[2]) / 2 - got.top) < 1.5, `${at}: the point does not stand at the head of its beam`);
     need(got.top < got.dot[1] - 60, `${at}: the point is not far from the line`);
     need(got.letters.every(([c]) => rest.includes(c)) && got.letters.length >= Math.min(rest.length, 4), `${at}: the letters on the beam are ${got.letters.map(([c]) => c).join("")}`);
     need(got.letters.every(([, y], i, all) => !i || y - all[i - 1][1] >= 18), `${at}: two letters on the beam touch`);
@@ -356,6 +405,7 @@ async function outlierPage(browser, { patch = null, sizes = ["d", "m", "s", "w"]
   await ctx.close();
   const plain = await open(browser, "/nope", { patch, script: false });
   need((await plain.page.locator(".ol-pages a").count()) === 23 && (await plain.page.locator(".ol .btns a").count()) === 2 && (await plain.page.locator(".ol .lead").textContent()).trim().length > 10, "without a script the page offers no way on");
+  if (nameOf(browser) !== "firefox") need(await plain.page.evaluate(() => { const [a, z] = [...document.querySelectorAll(".ol-pages li")].filter((x, i, all) => !i || i === all.length - 1).map((x) => x.getBoundingClientRect()); return Math.abs(Number.parseFloat(getComputedStyle(document.querySelector(".ol-line")).rotate) - Math.atan2(z.top - a.top, z.left - a.left) * 180 / Math.PI) < 0.3; }), "without a script the line does not run through its pages");
   await plain.ctx.close();
   return fails;
 }
@@ -399,7 +449,7 @@ async function ideas(browser, { patch = null } = {}) {
   const fails = [], need = (cond, msg) => { checks++; if (!cond) fails.push(msg); };
   const { page, ctx, asked } = await open(browser, "/articles/", { patch });
   const rows = await page.evaluate(() => [...document.querySelectorAll(".ideas__list > li")].map((li) => ({ id: li.dataset.idea, plays: [...li.querySelectorAll("[data-play]")].map((a) => a.dataset.play), hrefs: [...li.querySelectorAll("a")].map((a) => a.getAttribute("href")) })));
-  need(rows.length === 12 && new Set(rows.map((r) => r.id)).size === 12, `${rows.length} ideas stand on the page`);
+  need(rows.length === ideaRows().length && new Set(rows.map((r) => r.id)).size === rows.length, `${rows.length} ideas stand on the page`);
   for (const r of rows) { const t = COURSE_TOPICS.find((x) => x.id === r.id), href = t && `/lab/${t.slug}/`; need(t && r.plays.every((p) => p === r.id) && r.hrefs.every((h) => h === href || h === href + "#play") && r.hrefs.includes(href), `${r.id} leads to ${r.hrefs}`); }
   need(await page.evaluate(() => /No article is published yet\./.test(document.querySelector(".ideas__h").textContent)), "the page does not say that no article is published");
   const lit = () => page.evaluate(() => [...document.querySelectorAll(".ideas__list > li")].filter((li) => getComputedStyle(li.querySelector(".ideas__more")).visibility === "visible").map((li) => li.dataset.idea));
@@ -471,6 +521,28 @@ async function steady(browser, { patch = null } = {}) {
   return fails;
 }
 
+async function flick(browser, { patch = null, list = ["/nope", "/articles/_template/"] } = {}) {
+  const fails = [];
+  for (const url of list) {
+    const { page, ctx } = await open(browser, url, { size: "m", patch }), cdp = await ctx.newCDPSession(page), hand = url === "/nope" ? ".ol-you button" : ".lv-hand", link = url === "/nope" ? ".ol .btns a:last-child" : ".topbar__brand";
+    const send = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] }), mid = (sel) => page.evaluate((s) => { const b = document.querySelector(s).getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; }, sel);
+    await page.evaluate(() => { window.__clicks = 0; document.addEventListener("click", (e) => { e.preventDefault(); window.__clicks++; }, true); window.__moves = []; addEventListener("touchmove", (e) => window.__moves.push(e.defaultPrevented), { passive: true }); });
+    for (let i = 0; i < 4; i++) {
+      const [x, y] = await mid(hand), away = url === "/nope" ? [0, -90] : [i % 2 ? 60 : -60, -30], tap = await mid(link);
+      await send("touchStart", x, y);
+      for (let k = 1; k <= 5; k++) { await send("touchMove", x + away[0] * k / 5, y + away[1] * k / 5); await page.waitForTimeout(12); }
+      await send("touchEnd"); await page.waitForTimeout(100);
+      await send("touchStart", ...tap); await page.waitForTimeout(20); await send("touchEnd"); await page.waitForTimeout(260);
+    }
+    checks += 2;
+    const [got, moves] = await page.evaluate(() => [window.__clicks, window.__moves]);
+    if (got !== 4) fails.push(`${url}: of four taps right after a quick drag ${got} counted`);
+    if (moves.length < 4 || !moves.every(Boolean)) fails.push(`${url}: ${moves.filter((m) => !m).length} of ${moves.length} moves of a held point are left to the browser, which flings the page nobody sees`);
+    await ctx.close();
+  }
+  return fails;
+}
+
 async function modes(browser, { patch = null } = {}) {
   const fails = [], need = (cond, msg) => { checks++; if (!cond) fails.push(msg); };
   const ratio = () => { const probe = document.createElement("canvas").getContext("2d"), over = (c) => { probe.fillStyle = "#07080b"; probe.fillRect(0, 0, 1, 1); probe.fillStyle = c; probe.fillRect(0, 0, 1, 1); const d = probe.getImageData(0, 0, 1, 1).data, l = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * l(d[0]) + 0.7152 * l(d[1]) + 0.0722 * l(d[2]); }, r = getComputedStyle(document.documentElement), at = (n) => (over(r.getPropertyValue(n)) + 0.05) / (over("#07080b") + 0.05); return [at("--label-1"), at("--label-2"), at("--label-3")]; };
@@ -493,24 +565,27 @@ const CSS = "assets/css/site.css", READ = "assets/css/site-read.css";
 const WRONG = {
   bar: [["a page that begins a pixel further in", { [CSS]: [["@media (min-width: 768px) { :root { --gutter: 28px;", "@media (min-width: 768px) { :root { --gutter: 29px;"]] }], ["a letter inside its box", { [CSS]: [["  margin-left: calc(var(--eps-box) * -0.27);\n", ""]] }], ["the tile again", { [CSS]: [["  border-radius: 9px;\n  color: var(--label-1);", "  border-radius: 9px;\n  background: var(--surface-2);\n  color: var(--label-1);"]] }], ["a letter without light", { [CSS]: [["  background: radial-gradient(closest-side, var(--label-1) 30%, transparent) 115% 150%", "  background: var(--label-1);\n  --was: radial-gradient(closest-side, var(--label-1) 30%, transparent) 115% 150%"]] }]],
   layout: [["a tab bar trapped in the bar", { [CSS]: [["  height: calc(var(--bar-h) + var(--safe-t));\n  padding: var(--safe-t)", "  height: calc(var(--bar-h) + var(--safe-t));\n  transform: translateZ(0);\n  padding: var(--safe-t)"]] }], ["a point nobody sees", { [CSS]: [["  width: 5px;\n  height: 5px;\n  margin-left: -2.5px;", "  width: 2px;\n  height: 2px;\n  margin-left: -1px;"]] }], ["a foot behind the tab bar", { [CSS]: [["  body { padding-bottom: var(--foot-room); }\n", ""]] }], ["rooms too low for a finger", { [CSS]: [["gap: 5px; height: auto; min-height: 44px; padding: 0;", "gap: 1px; height: 20px; min-height: 0; padding: 0;"]] }]],
-  outlier: [["a beam beside its page", { [READ]: [[".ol-fall { position: absolute; left: var(--px);", ".ol-fall { position: absolute; left: calc(var(--px) + 6px);"]] }], ["a line that leans too much", { [READ]: [["--turn: atan2(calc(-1 * var(--dy)), var(--dx));", "--turn: atan2(calc(-1.2 * var(--dy)), var(--dx));"]] }], ["an address that runs out of the window", { "assets/js/outlier.js": [["if (over > 0) label.style.left", "if (over > 9999) label.style.left"]] }], ["a point that stays where it is let go", { "assets/js/outlier.js": [["    root.dataset.free = \"1\";\n    sky.style.setProperty(\"--pull\", 0);", "    root.dataset.free = \"1\";"]] }]],
+  room: [["rows that do not shrink", { [READ]: [["--row: clamp(28px, calc((100svh - 290px - 5.4vw) / var(--ideas)), 76px);", "--row: clamp(38px, 5.1svh, 64px);"]] }], ["pages at a fixed step", { [READ]: [["--dx: calc(54cqw / (var(--pages) - 1));", "--dx: 2.45cqw;"]] }]],
+  outlier: [["a beam beside its page", { [READ]: [[".ol-fall { position: absolute; left: var(--px);", ".ol-fall { position: absolute; left: calc(var(--px) + 6px);"]] }], ["a line that leans too much", { [READ]: [["--turn: atan2(calc(-1 * var(--dy)), var(--dx));", "--turn: atan2(calc(-1.2 * var(--dy)), var(--dx));"]] }], ["a line turned too far by the script", { "assets/js/outlier.js": [["Math.atan2(z.top - a.top, z.left - a.left)", "Math.atan2(1.2 * (z.top - a.top), z.left - a.left)"]] }], ["an address that runs out of the window", { "assets/js/outlier.js": [["if (over > 0) label.style.left", "if (over > 9999) label.style.left"]] }], ["a point that stays where it is let go", { "assets/js/outlier.js": [["    root.dataset.free = \"1\";\n    sky.style.setProperty(\"--pull\", 0);", "    root.dataset.free = \"1\";"]] }]],
   reading: [["a number typed into the text", { "articles/_template/index.html": [["Without it the slope is <output data-out=\"without\"></output>.", "Without it the slope is <output data-out=\"without\">0.6</output>."], ["src=\"/assets/js/read-figure.js", "src=\"/assets/js/none.js"]] }], ["text as wide as the window", { [READ]: [[".read { --text: 544px;", ".read { --text: 760px;"]] }], ["a beam that starts half read", { [READ]: [["@keyframes read-down { from { transform: scaleY(0); }", "@keyframes read-down { from { transform: scaleY(0.5); }"]] }], ["the furthest note lights", { "assets/js/read.js": [["if (d < least) { least = d; best = x; }", "if (d > 1) { best = notes[0]; }"]] }]],
   ideas: [["a title that leads elsewhere", { "articles/index.html": [['<a class="ideas__t" href="/lab/logit-probit/#play" data-play="logit">', '<a class="ideas__t" href="/lab/logit/#play" data-play="logit">']] }], ["every title crossed is chosen", { "assets/js/ideas.js": [["const STAY = 90;", "const STAY = 0;"]] }]],
   travel: [["no leave in the head", { "articles/index.html": [[S.MOVE, ""]] }], ["a point without a name", { [CSS]: [["  .pill__here { view-transition-name: site-here; }\n", ""]] }], ["a bar without a name", { [CSS]: [["  .topbar { view-transition-name: lx-bar; }\n", ""]] }]],
   steady: [["two clocks", { [CSS]: [["::view-transition-old(lx-bar), ::view-transition-new(lx-bar), ::view-transition-old(lx-tabs), ::view-transition-new(lx-tabs) { animation-duration: 240ms; animation-timing-function: linear; }", "::view-transition-old(lx-bar) { animation-duration: 120ms; } ::view-transition-new(lx-bar) { animation-duration: 240ms; }"]] }]],
+  flick: [["a drag that eats the next tap", { "assets/js/outlier.js": [["  hand.addEventListener(\"touchmove\", (e) => { if (from) e.preventDefault(); }, { passive: false });\n", ""]] }], ["a figure that eats the next tap", { "assets/js/read-figure.js": [["  hand.addEventListener(\"touchmove\", (e) => { if (held) e.preventDefault(); }, { passive: false });\n", ""]] }]],
   modes: [["quiet ink too quiet", { [CSS]: [["--lx-ink-3: rgba(224, 230, 243, 0.76);", "--lx-ink-3: rgba(224, 230, 243, 0.5);"]] }]],
 };
 
 if (wanted("markup")) markup();
 if (wanted("sheet")) { sheet(); icons(); }
-if (wanted("line")) notFound();
+if (wanted("line")) { notFound(); lists(); }
 if (wanted("statistics")) statistics();
-const parts = ["bar", "layout", "outlier", "reading", "ideas", "modes", "travel"].filter(wanted), plants = !only.includes("noplants");
+const run = { bar: sameBar, layout, room, outlier: outlierPage, reading, ideas, flick, modes };
+const ENGINES = (process.env.SHELL_ENGINES || "").split(",").filter(Boolean);
+const parts = ["bar", "layout", "room", "outlier", "reading", "ideas", "flick", "modes", "travel"].filter(wanted), plants = !only.includes("noplants");
 if (parts.length) {
   const browser = await launch();
   try {
-    const run = { bar: sameBar, layout, outlier: outlierPage, reading, ideas, modes };
-    const WORDS = { bar: "THE MARK STANDS WHERE THE PAGE BEGINS, LIT FROM ITS FOOT, IN NO BOX, AND THE BAR AND THE TAB BAR ARE FLOWS' OWN TO THE PIXEL", layout: "AT SIX WIDTHS NOTHING LEAVES THE WINDOW, EVERY ROOM IS A FULL TARGET AND THE FIRST TAB LEADS PAST THE BAR", outlier: "THE POINT STANDS OVER ITS PAGE, THE BEAM IS MADE OF THE LETTERS THAT DO NOT FIT, AND THE HAND CAN BRING IT HOME", reading: "THE READING PAGE SAYS WHAT ITS FIGURE SHOWS, LIGHTS THE NOTE BEING READ AND KEEPS THE READER'S PLACE", ideas: "TWELVE IDEAS LEAD WHERE THEY SAY AND ONE PICTURE IS SHOWN AT A TIME", modes: "THE DISPLAY MODES ARE KEPT" };
+    const WORDS = { flick: "A TAP RIGHT AFTER A QUICK DRAG OF THE POINT COUNTS, ON BOTH PAGES WHOSE POINT CAN BE TAKEN", room: "THE LISTS HAVE ROOM FOR SIXTEEN COURSES: THE IDEAS FIT ONE SCREEN AND EVERY PAGE STANDS ON THE LINE INSIDE THE WINDOW", bar: "THE MARK STANDS WHERE THE PAGE BEGINS, LIT FROM ITS FOOT, IN NO BOX, AND THE BAR AND THE TAB BAR ARE FLOWS' OWN TO THE PIXEL", layout: "AT SIX WIDTHS NOTHING LEAVES THE WINDOW, EVERY ROOM IS A FULL TARGET AND THE FIRST TAB LEADS PAST THE BAR", outlier: "THE POINT STANDS OVER ITS PAGE, THE BEAM IS MADE OF THE LETTERS THAT DO NOT FIT, AND THE HAND CAN BRING IT HOME", reading: "THE READING PAGE SAYS WHAT ITS FIGURE SHOWS, LIGHTS THE NOTE BEING READ AND KEEPS THE READER'S PLACE", ideas: "TWELVE IDEAS LEAD WHERE THEY SAY AND ONE PICTURE IS SHOWN AT A TIME", modes: "THE DISPLAY MODES ARE KEPT" };
     const SMALL = { layout: { sizes: ["m"], list: ["/articles/"] }, bar: { sizes: ["d"] }, outlier: { sizes: ["m"] } };
     for (const part of parts) {
       if (!run[part]) continue;
@@ -534,6 +609,13 @@ if (parts.length) {
       }
     } finally { await moving.close(); }
   }
+}
+for (const name of ENGINES) {
+  const other = await (await import("playwright"))[name].launch();
+  try {
+    for (const part of ["layout", "room", "outlier", "reading", "ideas"].filter(wanted)) eq(await run[part](other), [], `${name} ${other.version()}, ${part}: THE SAME PAGE IN EVERY ENGINE`);
+    console.log(`  ${name} ${other.version()}: the shell's pages hold`);
+  } finally { await other.close(); }
 }
 checks++;
 assert.deepEqual(missed, [], "EVERY PLANTED WRONG BUILD FAILS");
