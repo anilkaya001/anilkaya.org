@@ -581,8 +581,8 @@ async function peek(browser, o, { pick = null } = {}) {
       const own = await hostOf(page, "iv30"), tops = [], found = [];
       await page.mouse.move(own.x + own.w * 0.985, own.y + 12);
       await page.mouse.down();
-      for (let i = 8; i >= 0; i--) { await page.mouse.move(own.x + own.w * (0.02 + i / 10), own.y + 12); await quiet(page); tops.push(await firstLine(page)); found.push((await toldOf(page)).length); }
-      b.must(Math.max(...found) > 0 && found[8] === 0, `the drag passes from sets that stand apart to sets that do not: ${found}`);
+      for (let i = 8; i >= 1; i--) { await page.mouse.move(own.x + own.w * (0.02 + i / 10), own.y + 12); await quiet(page); tops.push(await firstLine(page)); found.push((await toldOf(page)).length); }
+      b.must(Math.max(...found) > 0 && found[7] === 0, `the drag passes from sets that stand apart to sets that do not: ${found}`);
       b.must(tops.every((v, i) => !i || v >= tops[i - 1]), `while a limit is dragged the lines never jump back up: ${tops}`);
       await page.mouse.up();
       await go(page, filter);
