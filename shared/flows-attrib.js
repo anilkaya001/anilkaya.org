@@ -206,12 +206,12 @@ export function splitMove(view, { move, market, others = null } = {}) {
   }
   const k = members.length, K = k + blind.length, grouped = Boolean(view.by) && fin(view.loading) && k >= (view.least || ATTRIB.OTHERS);
   const q = grouped ? reliability(view.shared, K, k) : 1, mean = grouped ? at(members.reduce((a, x) => a + x.beyond, 0) / k, 0) : null, load = grouped ? at(view.loading * q, 2) : null;
-  const group = grouped ? timesHundredths(load, mean) : 0, own = R - wide - group, typical = grouped || alone ? typicalAt(view.typical, heldOf(view), q) : null;
-  const spanM = fin(view.betaSe) ? ATTRIB.SPAN * view.betaSe * Math.abs(M) : null, spanG = grouped && fin(view.loadingSe) ? ATTRIB.SPAN * view.loadingSe * Math.abs(mean) : 0;
+  const held = grouped ? heldOf(view) : 0, group = grouped ? timesHundredths(load, mean) : 0, own = R - wide - group, typical = grouped || alone ? typicalAt(view.typical, held, q) : null;
+  const spanM = fin(view.betaSe) ? ATTRIB.SPAN * view.betaSe * Math.abs(M) : null, spanL = grouped && fin(view.loadingSe) ? ATTRIB.SPAN * view.loadingSe * Math.abs(mean) : 0;
   const part = (id, v, span) => ({ id, v, span: span === null ? null : at(span, 0), sure: span === null ? null : Math.abs(v) > span });
   return {
     move: R, market: M, beta: view.beta, loading: load === null ? null : load / 100, mean, priced: k, of: K, members, left,
-    parts: [part("market", wide, spanM)].concat(grouped ? [part("group", group, spanG)] : [], [part(grouped || alone ? "own" : "rest", own, spanM === null ? null : Math.hypot(spanM, spanG))]),
+    parts: [part("market", wide, spanM)].concat(grouped ? [part("group", group, spanM === null ? null : Math.hypot(spanL, spanM * Math.sqrt(held * q)))] : [], [part(grouped || alone ? "own" : "rest", own, spanM === null ? null : Math.hypot(spanL, spanM * Math.sqrt(1 - held * q)))]),
     missing: grouped || alone ? null : fitted ? "few" : "unfitted",
     typical, times: typical ? own / 1e4 / typical : null,
   };
@@ -238,6 +238,7 @@ export function ownColumns(payload, { market = null, change = null, elapsed = 0 
   const own = new Array(T).fill(null), z = new Array(T).fill(null), span = new Array(T).fill(null);
   for (let i = 0; i < T; i++) {
     if (chg[i] === null) continue;
+    const held = heldOf({ share: { market: r2[i] / 100, group: s.gs[i] / 100 } });
     let group = 0, side = 0, q = 1;
     if (s.by[i]) {
       const g = total(i), counted = !reacted[i], k = g.n - (counted ? 1 : 0), K = g.of - (counted ? 1 : 0);
@@ -248,8 +249,8 @@ export function ownColumns(payload, { market = null, change = null, elapsed = 0 
       side = (ATTRIB.SPAN * s.ls[i] * Math.abs(mean)) / 1000;
     }
     own[i] = chg[i] - wide[i] - group;
-    span[i] = at(Math.hypot((ATTRIB.SPAN * s.bs[i] * Math.abs(M)) / 1000, side), 0);
-    const typical = typicalAt(s.os[i] === null ? null : s.os[i] / 1e5, heldOf({ share: { market: r2[i] / 100, group: s.gs[i] / 100 } }), q);
+    span[i] = at(Math.hypot(((ATTRIB.SPAN * s.bs[i] * Math.abs(M)) / 1000) * Math.sqrt(1 - held * q), side), 0);
+    const typical = typicalAt(s.os[i] === null ? null : s.os[i] / 1e5, held, q);
     z[i] = typical ? at(own[i] / 1e4 / typical, 2) : null;
   }
   return { market: { t: payload.basis.market, chg: M }, t: payload.t.slice(), chg: chg.slice(0, N), own: own.slice(0, N), z: z.slice(0, N), span: span.slice(0, N), o2: s.o2.slice(0, N), o3: s.o3.slice(0, N), n: payload.n.slice(), year: Array.isArray(s.yr) ? s.yr.slice() : null, reacted: Array.from(reacted.subarray(0, N), (v, i) => (v ? i : -1)).filter((i) => i >= 0) };

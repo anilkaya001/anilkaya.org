@@ -233,7 +233,8 @@ def one(x, by_name, move, market, moves, elapsed):
         day = x["typical"] / 1e5 * math.sqrt((1 - held * kept) / (1 - held))
         span_g = SPAN * x["loadingSe"] / 1000 * abs(mean)
         own = R - wide - group
-        return {**e, "parts": [told(wide, span_m), told(group, span_g), told(own, math.hypot(span_m, span_g))], "missing": None, "loading": load, "mean": mean, "times": own / 1e4 / day}
+        tied = held * kept
+        return {**e, "parts": [told(wide, span_m), told(group, math.hypot(span_g, span_m * math.sqrt(tied))), told(own, math.hypot(span_g, span_m * math.sqrt(1 - tied)))], "missing": None, "loading": load, "mean": mean, "times": own / 1e4 / day}
     rest = R - wide
     return {**e, "parts": [told(wide, span_m), told(rest, span_m)], "missing": "few" if x["by"] else None, "loading": None, "mean": None, "times": None if x["by"] else rest / 1e4 / (x["typical"] / 1e5)}
 
