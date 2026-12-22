@@ -29,6 +29,11 @@ const beams = (page) => page.$$eval("#sfPaidList .lx-tb .lx-tr, #sfNamesList .lx
   const cell = r.querySelector('[data-k="b"]'), svg = cell && cell.querySelector("svg");
   return svg ? [Math.round(cell.getBoundingClientRect().width), Math.round(svg.getBoundingClientRect().width), svg.querySelectorAll("path, rect").length] : [0, 0, 0];
 }));
+const whole = (page) => page.$$eval(".sf-st tbody th", (a) => a.length > 0 && a.every((th) => {
+  const range = document.createRange();
+  range.selectNodeContents(th);
+  return range.getBoundingClientRect().right <= th.getBoundingClientRect().right + 0.5;
+}));
 const lit = (list) => list.length > 1 && list.every(([cell, svg, marks]) => cell >= 60 && Math.abs(cell - svg) <= 2 && marks > 1);
 const SIZES = [[1920, 1080], [1920, 940], [1440, 820], [1024, 768], [390, 844], [390, 664]];
 const STATIC_DIALOG = /<dialog[\s\S]*?<\/dialog>/g;
@@ -223,6 +228,7 @@ const expected = (w, url) => respondWith(w)(new URL("https://x.test" + url));
   const m = await booked(browser, 1440, 820);
   const view = expected(world, "/api/flows/ledger?scope=all");
   const rows = await tableCells(m.page, ".sf-lt");
+  ok(await whole(m.page), "every sector's name stands whole inside its cell");
   const L = view.ledger;
   eq(rows.length, 12, "the ledger shows ten entries, net before balancing and the balancing entry");
   eq(rows.map((r) => r.cells[0].t), [...L.rows.slice(0, 10).map((r) => r.short), L.net.label, L.rows[10].label], "row labels in order, net before balancing above the balancing entry");
@@ -807,7 +813,7 @@ const DEEP_ROWS = respondWith(DEEP)(new URL("https://x.test/api/flows/ledger?sco
     ["an undecided sign left silent for a screen reader", "js", [["'</span><span class=\"visually-hidden\">, ' + esc(pf[1].toLowerCase()) + \"</span>\" : \"\") + \"</td>\";", "'</span>' : \"\") + \"</td>\";"]], async (page) => (await page.$$eval(".sf-st td.c-taker .visually-hidden", (a) => a.length)) > 0],
     ["the ledger slot scrolls but tells no keyboard", "js", [['attr(mat, "tabindex", "0");', 'mat.removeAttribute("tabindex");']], async (page) => { await page.setViewportSize({ width: 1000, height: 540 }); await page.waitForTimeout(300); return (await page.$eval("#sfMatrix", (e) => e.scrollHeight > e.clientHeight + 1 && e.getAttribute("tabindex") === "0")); }],
     ["the label column squeezed", "css", [["@media (min-width: 1280.01px) {\n  .sf-lt .gr > td:first-child, .sf-lt .corner { width: 30%; }", "@media (min-width: 1280.01px) {\n  .sf-lt .gr > td:first-child, .sf-lt .corner { width: 6%; }"]], async (page) => (await audit(page)).length === 0],
-    ["the sector column squeezed", "css", [[".sf-st th:first-child { width: 25%; }", ".sf-st th:first-child { width: 6%; }"], [".sf-st th:first-child { width: 28%; }", ".sf-st th:first-child { width: 6%; }"]], async (page) => (await audit(page)).length === 0],
+    ["the sector column squeezed", "css", [[".sf-st th:first-child { width: 25%; }", ".sf-st th:first-child { width: 6%; }"], [".sf-st th:first-child { width: 28%; }", ".sf-st th:first-child { width: 6%; }"]], (page) => whole(page)],
     ["the sign key left out of the Sectors caption", "js", [['kind === "all" && !asFlow ? capList.map(', 'false ? capList.map(']], async (page) => (await page.textContent("#sfSideCap")).startsWith("Plus (+)")],
     ["a period that is not kept drawn as an unreadable feed", "js", [['const bad = !d || d.status === "failed";', 'const bad = !d || d.status === "failed" || d.status === "unavailable";']], async (page) => (await page.$eval('#sfStrip [data-k="windows"]', (e) => e.dataset.s)) === "withheld", "#period=five"],
     ["the verdict word removed from the tilt cell on a narrow panel", "css", [["  .sf-st td.tl .vd em { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }", "  .sf-st td.tl .vd em { display: none; }"]], async (page) => { const w = await page.$$eval(".sf-st td.tl .vd em", (a) => a.map((e) => getComputedStyle(e).display)); return w.length > 0 && w.every((d) => d !== "none") && (await page.$$eval(".sf-st td.tl", (a) => a.some((e) => /share|band/i.test(e.innerText)))); }, "", { mount: { world: tight } }],
