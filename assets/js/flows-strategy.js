@@ -439,9 +439,9 @@
     if (!many && P.cost !== null) exp = [...new Set([lo, hi, ...ks, ...(P.be || [])])].filter((x) => x >= lo && x <= hi).sort((a, b) => a - b).map((x) => [x, Q.payoffValue(norm, x) * LOT - P.cost]);
     else if (c) exp = c.x.map((x, i) => [x, c.expiry[i]]);
     if (!exp || exp.length < 2) return null;
-    const past = laws ? [Math.min(lo, laws.far[0]), Math.max(hi, laws.far[1])] : null, w = isNum(P.popP) === null ? P.popQ : P.popP, win = isNum(w) === null ? null : Math.round(w * 100), other = isNum(P.popP) === null || isNum(P.popQ) === null ? "" : ", options say " + chance(P.popQ);
+    const past = laws ? [Math.min(lo, laws.far[0]), Math.max(hi, laws.far[1])] : null, w = isNum(P.popP) === null ? P.popQ : P.popP, win = isNum(w) === null ? null : Math.round(w * 100), other = isNum(P.popP) === null || isNum(P.popQ) === null ? "" : NARROW.matches ? ", options " + chance(P.popQ) : "; options say " + chance(P.popQ);
     return {
-      odds: win === null ? null : { win: chance(w), lose: win === 0 || win === 100 ? chance(1 - w) : 100 - win + "%", winSaid: (NARROW.matches ? "in profit" : "end in profit") + (isNum(P.popP) === null ? ", by the options' odds" : NARROW.matches ? other.replace("say ", "") : other), loseSaid: NARROW.matches ? "at a loss" : "end at a loss" },
+      odds: win === null ? null : { win: chance(w), lose: win === 0 || win === 100 ? chance(1 - w) : 100 - win + "%", winSaid: "in profit" + other, loseSaid: "at a loss, " + (isNum(P.popP) === null ? "market" : "model") + "-implied" },
       lo, hi, exp, now: c ? c.x.map((x, i) => [x, c.t0[i]]) : null, q: laws ? bell(laws.q, past[0], past[1], 240) : null, p: laws && laws.p ? bell(laws.p, past[0], past[1], 240) : null,
       spot: S, be: (P.be || []).filter((b) => b >= lo && b <= hi), legs: legs.filter((l) => l.type !== "S").map((l) => ({ K: l.K, text: flagText(l) })),
       mp: P.maxP, ml: P.maxL, pu: P.pu, lu: P.lu, edit: st.mode === "build",
@@ -877,6 +877,7 @@
   function paint() {
     const f = st.mode === "build" && !st.loading ? failure() : null;
     if (f && night.state === "ok") { st.mode = "ideas"; st.fell = f; seg(0); }
+    if (st.fell && st.mode === "ideas" && night.sel) loadCard(night.sel);
     root.dataset.mode = st.mode;
     stamp();
     if (st.mode === "ideas") paintIdeas(); else paintBuild();
@@ -1067,7 +1068,8 @@
     if (body.sessionDate) UI.freshness({ sessionDate: body.sessionDate, generatedAt: body.generatedAt, source: "payoffs" });
     const known = (t) => body.rows.some((r) => r.t === t);
     if (!known(night.sel)) { night.sel = body.rows.length ? body.rows[0].t : null; night.pinned = false; }
-    if (st.mode === "ideas") { paint(); if (night.sel) loadCard(night.sel); }
+    if (st.mode === "ideas" || (!st.loading && failure())) paint();
+    if (st.mode === "ideas" && night.sel) loadCard(night.sel);
   }
 
   async function loadCard(t) {

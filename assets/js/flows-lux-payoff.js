@@ -134,9 +134,9 @@
     if (!many && P.cost !== null) exp = [...new Set([lo, hi, ...ks, ...(P.be || [])])].filter((x) => x >= lo && x <= hi).sort((a, b) => a - b).map((x) => [x, Q.payoffValue(norm, x) * LOT - P.cost]);
     else if (c) exp = c.x.map((x, i) => [x, c.expiry[i]]);
     if (!exp || exp.length < 2) return null;
-    const past = laws ? [Math.min(lo, laws.far[0]), Math.max(hi, laws.far[1])] : null, w = finite(P.popP) ? P.popP : P.popQ, win = finite(w) ? Math.round(w / 0.01) : null, other = !o.brief && finite(P.popP) && finite(P.popQ) ? ", options say " + o.chance(P.popQ) : "";
+    const past = laws ? [Math.min(lo, laws.far[0]), Math.max(hi, laws.far[1])] : null, w = finite(P.popP) ? P.popP : P.popQ, win = finite(w) ? Math.round(w / 0.01) : null, other = !o.brief && finite(P.popP) && finite(P.popQ) ? (o.narrow ? ", options " : "; options say ") + o.chance(P.popQ) : "";
     return {
-      odds: win === null ? null : { win: o.chance(w), lose: win === 0 || win === 100 ? o.chance(1 - w) : 100 - win + "%", winSaid: (o.narrow ? "in profit" : "end in profit") + (finite(P.popP) ? (o.narrow ? other.replace("say ", "") : other) : ", by the options' odds"), loseSaid: o.narrow ? "at a loss" : "end at a loss" },
+      odds: win === null ? null : { win: o.chance(w), lose: win === 0 || win === 100 ? o.chance(1 - w) : 100 - win + "%", winSaid: "in profit" + other, loseSaid: "at a loss, " + (finite(P.popP) ? "model" : "market") + "-implied" },
       lo, hi, exp, now: c ? c.x.map((x, i) => [x, c.t0[i]]) : null, q: laws ? bell(laws.q, past[0], past[1], 240) : null, p: laws && laws.p ? bell(laws.p, past[0], past[1], 240) : null,
       spot: S, be: (P.be || []).filter((b) => b >= lo && b <= hi), legs: legs.filter((l) => l.type !== "S").map((l) => ({ K: l.K, text: o.flag(l) })),
       mp: P.maxP, ml: P.maxL, pu: P.pu, lu: P.lu, edit: Boolean(o.edit),
