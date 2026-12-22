@@ -108,10 +108,23 @@ const plainNum = (s) => Number(String(s).replace(/[$,]/g, ""));
 const UNIT = /^(?:day|days|session|sessions|week|weeks|month|months|year|years|name|names|stock|stocks|x|times|minutes|hours|shares|contracts|contract|delta|deltas|dte|typical|standard|sigma|sigmas|sd|ticker|tickers|things|bps|bp|basis)$/;
 const SPELLED = Object.freeze({ two: 2, three: 3, four: 4, five: 5 });
 
+const UNITS = /^(?:shares?|shs|contracts?|lots?)$/, OWNING = /^(?:my|own|have|holding|bought|buying|sold|selling|short|long|about|around)$/, COSTS = /^(?:bought|sold|paid|cost|basis|average|avg|entry|entered|own|holding|long|short|got)$/, ASIDE = /^(?:chance|chances|odds|probability|finish|finishes|close|closes|end|ends|above|below|over|under|gamma|hits|touches|call|calls|put|puts)$/;
+
+function owned(toks, i, taken) {
+  const w = (k) => (k >= 0 && k < toks.length ? toks[k].w : ""), sided = (k) => /^(?:c|p|calls?|puts?|strike)$/.test(w(k));
+  if (UNITS.test(w(i + 1)) || UNITS.test(w(i + 2)) && taken(i + 1)) return true;
+  if (OWNING.test(w(i - 1)) && taken(i + 1) && !sided(i + 2) && !/^(?:%|percent|pct)$/.test(w(i + 1))) return true;
+  if (/^(?:avg|average|basis|paid|entry)$/.test(w(i - 1)) && !sided(i + 1)) return true;
+  if (!/^(?:at|of|is|for|was|@)$/.test(w(i - 1)) || sided(i + 1)) return false;
+  for (let k = i - 2; k >= Math.max(0, i - 8) && !/[,;?!]/.test(toks[k].stop || ""); k--) { if (ASIDE.test(w(k))) return false; if (COSTS.test(w(k))) return w(k) !== "got" || w(k + 1) === "in"; }
+  return false;
+}
+
 export function numbersIn(toks, taken = () => false) {
   const out = [], n = toks.length;
   for (let i = 0; i < n; i++) {
     if (taken(i)) continue;
+    if (/^\$?\d[\d,]*(?:\.\d+)?(?:k|m)?$/.test(toks[i].raw.toLowerCase()) && owned(toks, i, taken)) { out.push({ i, j: i + 1, kind: "held" }); continue; }
     const raw = toks[i].raw.toLowerCase(), next = i + 1 < n && !taken(i + 1) ? toks[i + 1].w : "", prev = i > 0 ? toks[i - 1].w : "", put = (o, j = i + 1) => { out.push({ i, j, ...o }); i = j - 1; };
     let m = /^(\d{1,3}(?:\.\d{1,2})?)%?$/.exec(raw);
     const end = m && /^(?:to|and)$/.test(next) && i + 2 < n && !taken(i + 2) ? /^(\d{1,3}(?:\.\d{1,2})?)(%?)$/.exec(toks[i + 2].raw) : null, spelt = end && !end[2] && i + 3 < n && /^(?:%|percent|pct|percents)$/.test(toks[i + 3].w);
