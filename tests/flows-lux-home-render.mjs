@@ -20,6 +20,9 @@ function wanted({ night, live }) {
   const track = night.scoretrack, points = track.names.filter((n) => n.d1 && known(n.last) && known(n.d1.v)).map((n) => ({ t: n.t, was: n.last - n.d1.v, now: n.last, flip: n.d1.cross === "flipped" }));
   const last = (a) => a.filter(known).pop() ?? null, tide = live.market.tide, led = night["tide-daily"], iN = led.cols.indexOf("net"), nets = led.days.map((r) => r[iN]).filter(known), now = last(tide.net);
   const now0 = track.sessions.length - 1, scored = track.names.filter((n) => known(n.last) && n.lastAt === now0), ev = night.events, inside = night["board?side=watch"].rows.slice().sort((a, b) => a.r - b.r).map((r) => ({ t: r.t, s: r.s, word: "inside" })), held = new Set(inside.map((r) => r.t));
+  const priced = new Map(), cal = ev.earningsCalendar;
+  for (const [day, part] of [[ev.sessionDate, cal.tonight], ...cal.sessions.flatMap((s) => [[s.date, s.premarket], [s.date, s.afterhours]])]) for (const r of (part && part.rows) || []) if (known(r.em) && r.em > 0) priced.set(r.t + "@" + (r.d || day), r.em);
+  const reports = ev.rows.filter((r) => r.d >= MON).map((r) => ({ t: r.t, d: r.d, em: priced.get(r.t + "@" + r.d) ?? null, im: r.im })), days = [...new Set(reports.map((r) => r.d))].sort();
   return {
     boards: { hmBull: side("long"), hmBear: side("short") }, cleared: { hmBull: night["board?side=long"].cleared ?? night["board?side=long"].rows.length, hmBear: night["board?side=short"].cleared ?? night["board?side=short"].rows.length },
     leaders: lead.map((t) => ({ t, px: field(t, "px"), chg: field(t, "chg"), net: field(t, "net"), iv: field(t, "iv30") })),
@@ -27,8 +30,8 @@ function wanted({ night, live }) {
     funds: ["SPY", "QQQ", "IWM"].map((t) => ({ t, px: field(t, "px"), chg: field(t, "chg") })), strip: night["macro?part=strip"].strip,
     sectors: Object.entries(live.breadth.sectors.rows).map(([name, r]) => ({ name, etf: r.etf, v: r.status === "ok" ? last(r.net) : null })).sort((a, b) => (b.v ?? -Infinity) - (a.v ?? -Infinity)),
     ratios: night["sector-premium"].sectors.map((r) => ({ etf: r.etf, v: r.leanRatio })), vol: live.vol.index, points, flips: points.filter((p) => p.flip).sort((a, b) => Math.abs(b.now - b.was) - Math.abs(a.now - a.was)), crossings: track.change.crossings,
-    reports: ev.rows.filter((r) => known(r.im)), past: ev.history || {}, scores: scored.map((n) => n.last), near: inside.concat(scored.filter((n) => !held.has(n.t)).sort((a, b) => Math.abs(a.last) - Math.abs(b.last)).map((n) => ({ t: n.t, s: n.last, word: "just past" }))),
-    tide: { now, call: last(tide.ncp), put: last(tide.npp), below: nets.filter((v) => v < now).length / nets.length, prev: nets[nets.length - 1], share: led.follow.sameSign.share, zero: last(live.breadth.dte.zero.net), cap: live.breadth.cap.value },
+    reports: days.flatMap((d) => { const of = reports.filter((r) => r.d === d); return of.filter((r) => r.em !== null).sort((a, b) => b.em - a.em).concat(of.filter((r) => r.em === null)); }), scores: scored.map((n) => n.last), near: inside.concat(scored.filter((n) => !held.has(n.t)).sort((a, b) => Math.abs(a.last) - Math.abs(b.last)).map((n) => ({ t: n.t, s: n.last, word: "just past" }))),
+    tide: { now, call: last(tide.ncp), put: last(tide.npp), below: nets.filter((v) => v < now).length / nets.length, prev: nets[nets.length - 1], share: led.follow.sameSign.share, index: led.index.symbol, zero: last(live.breadth.dte.zero.net), cap: live.breadth.cap.value },
   };
 }
 
@@ -82,7 +85,7 @@ const judge = (page, want) => page.evaluate((w) => {
   t(plot.querySelectorAll(".hx-calm").length === 1 && plot.querySelector(".hx-calm").getAttribute("d").split("M").length - 1 === w.points.length - w.flips.length, "every other name is a quiet point");
   t($("hmChgM").getAttribute("aria-label").includes(", " + w.crossings.flipped + ", Fri"), "What changed counts " + $("hmChgM").getAttribute("aria-label"));
 
-  table("hmEvents").forEach((r, i) => { const q = w.reports[i], c = r.cells; t(c.t.text === q.t && c.v.text === "\u00b1" + F.pct(q.im, 1) && (i && w.reports[i - 1].d === q.d ? c.d.text === "\u2060" : c.d.text === F.day(q.d)), `report ${i + 1} reads ${c.d.text} ${c.t.text} ${c.v.text} for ${q.d} ${q.t} ${q.im}`); });
+  table("hmEvents").forEach((r, i) => { const q = w.reports[i], c = r.cells; t(c.t.text === q.t && c.v.text === (q.em === null ? DASH : "\u00b1" + F.pct(q.em, 1)) && (i && w.reports[i - 1].d === q.d ? c.d.text === "\u2060" : c.d.text === F.day(q.d)), `report ${i + 1} reads ${c.d.text} ${c.t.text} ${c.v.text} for ${q.d} ${q.t} ${q.em}`); });
   const heaps = [...document.querySelectorAll("#hmWatchB .hx-near-p svg path")].filter((p) => p.getAttribute("stroke-opacity") === "0.72").map((p) => ({ n: p.getAttribute("d").split("M").length - 1, x: [...p.getAttribute("d").matchAll(/M([\d.]+) /g)].map((m) => Number(m[1])) })), half = document.querySelector("#hmWatchB .hx-near-p").clientWidth / 2;
   t(heaps.reduce((s, h) => s + h.n, 0) === w.scores.length, "the line of scores does not hold every score once");
   t(heaps.reduce((s, h) => s + h.x.filter((x) => x < half - 1).length, 0) === w.scores.filter((v) => v < 0).length, "a score stands on the wrong side of zero");
@@ -91,7 +94,7 @@ const judge = (page, want) => page.evaluate((w) => {
 
   const f = Object.fromEntries([...document.querySelectorAll("#hmTideF .lx-fact-k")].map((k) => [k.textContent, k.nextElementSibling.textContent])), T = w.tide, nth = (n) => n + { one: "st", two: "nd", few: "rd", other: "th" }[new Intl.PluralRules("en", { type: "ordinal" }).select(n)];
   t($("hmTideV").textContent === usd(T.now) && $("hmTideV").dataset.tone === tone(T.now), `the tide reads ${$("hmTideV").textContent} for ${T.now}`);
-  t(f.Percentile === nth(Math.max(1, Math.round(100 * T.below))) && f.Fri === usd(T.prev) && f["0DTE"] === usd(T.zero) && f["Cap-weighted"] === F.pct(T.cap, 1, true) && f["QQQ agrees"] === F.pct(T.share, 0), "the tide's facts read " + JSON.stringify(f) + " for " + JSON.stringify(T));
+  t(f.Percentile === nth(Math.max(1, Math.round(100 * T.below))) && f.Fri === usd(T.prev) && f["0DTE"] === usd(T.zero) && f["Cap-weighted"] === F.pct(T.cap, 1, true) && f[T.index + " agrees"] === F.pct(T.share, 0), "the tide's facts read " + JSON.stringify(f) + " for " + JSON.stringify(T));
   const ends = [...document.querySelectorAll("#hmTide svg text")].map((x) => x.textContent);
   t(["net " + usd(T.now), "calls " + usd(T.call), "puts " + usd(T.put)].every((q) => ends.includes(q)), "the lines end at " + ends.join(", "));
   t($("fxTitle").textContent === "Today" && $("ccMetaDate").textContent === "Monday, Aug 24", "the page is dated " + $("ccMetaDate").textContent);
@@ -237,7 +240,8 @@ try {
       ["sectors in the order they arrive", [[".sort((x, y) => (y.v ?? -Infinity) - (x.v ?? -Infinity))", ""]], /from the most bought/],
       ["volatility of the week called the month's", [["iv = (top.p.find((p) => p[0] === 30) || top.p[0])[1]", "iv = (top.p.find((p) => p[0] === 7) || top.p[0])[1]"]], /volatility reads/],
       ["the field with its axes changed over", [["point(g, X(p.was), Y(p.now)", "point(g, X(p.now), Y(p.was)"]], /is not lit at its score before/],
-      ["the past move printed as the implied one", [['said = cell.text((r) => "\\u00b1" + F.pct(r.im, 1)', 'said = cell.text((r) => "\\u00b1" + F.pct(r.mv ?? r.im * 0.8, 1)']], /report \d+ reads/],
+      ["the past move printed as the implied one", [['said = cell.text((r) => (r.em === null ? null : "\\u00b1" + F.pct(r.em, 1))', 'said = cell.text((r) => (r.em === null ? null : "\\u00b1" + F.pct(r.mv ?? r.em * 0.8, 1))']], /report \d+ reads/],
+      ["the feed's 30-day move beside a report", [['em: null, at: null, ...own.get(r.t + " " + r.d)', 'at: null, em: r.im']], /report \d+ reads/],
       ["a date on every row", [['put(n, r.first ? when(r.d) : "\\u2060")', "put(n, when(r.d))"]], /report \d+ reads/],
       ["scores dropped from the line", [["for (const v of scores) bins", "for (const v of scores.slice(3)) bins"]], /every score once/],
       ["zero counted as sold", [["bins[clamp(Math.floor((v + 100) / 200 * n), 0, n - 1)]++", "bins[clamp(Math.ceil((v + 100) / 200 * n) - 1, 0, n - 1)]++"]], /wrong side of zero/],
@@ -264,4 +268,4 @@ try {
 } finally {
   await browser.close();
 }
-console.log(`\u2713 flows-lux-home-render: ${checks} assertions: every figure on Home against its payload on a Monday that mixes live reads with ${FRI}'s boards (${MON}), the sheets, the readings, loading, failed and unwritten pages, ten sizes under the design's audit and twenty-one planted wrong builds`);
+console.log(`\u2713 flows-lux-home-render: ${checks} assertions: every figure on Home against its payload on a Monday that mixes live reads with ${FRI}'s boards (${MON}), the sheets, the readings, loading, failed and unwritten pages, ten sizes under the design's audit and twenty-two planted wrong builds`);
