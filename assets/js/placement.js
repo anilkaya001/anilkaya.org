@@ -62,9 +62,8 @@
   }
 
   function normalizedText(value) {
-    let text = String(value == null ? "" : value).trim().replace(/\s+/g, " ").toLocaleLowerCase("en");
-    if (typeof text.normalize === "function") text = text.normalize("NFKC");
-    return text.replace(/[‐‑‒–—−]/g, "-");
+    return String(value == null ? "" : value).normalize("NFKC").toLocaleLowerCase("en").replace(/[\u2010-\u2015\u2212]/g, "-").replace(/[{}]/g, "").trim().replace(/\s+/g, " ")
+      .replace(/^[\s"'(]+|[\s"'.,;:!?)]+$/g, "").replace(/^the\s+/, "");
   }
 
   function numericValue(value) {
@@ -221,6 +220,12 @@
   }
 
   const byId = (id) => document.getElementById(id);
+  const quiz = byId("quizFrame") && byId("quizFrame").frame;
+  const GROUPS = Object.freeze({ foundation: "Foundation", applied: "Applied", advanced: "Advanced" });
+  let film = null;
+  let bars = null;
+  let replay = null;
+  let methods = null;
 
   function el(tag, className, text) {
     const node = document.createElement(tag);
@@ -228,19 +233,14 @@
     if (text != null) node.textContent = String(text);
     return node;
   }
+  function plain(node, text) { if (quiz) quiz.typeset(node, text); else node.textContent = text; return node; }
+  function said(node, item, key, at) { return quiz ? quiz.say(node, item, key, at) : plain(node, at === undefined ? item[key] : item[key][at]); }
 
   function announce(message, tone = "") {
     const status = byId("placementStatus");
     if (!status) return;
-    status.className = `placement-status${tone ? ` placement-status--${tone}` : ""}`;
+    status.className = `q-status placement-status${tone ? ` placement-status--${tone}` : ""}`;
     status.textContent = message || "";
-  }
-
-  function revealApp() {
-    const app = byId("placementApp");
-    if (!app) return;
-    const top = app.getBoundingClientRect().top;
-    if (top < 0 || top > window.innerHeight * 0.5) app.scrollIntoView({ block: "start" });
   }
 
   function focusHeading(heading) {
@@ -250,6 +250,11 @@
     requestAnimationFrame(() => {
       if (heading.isConnected && document.activeElement !== heading) heading.focus({ preventScroll: true });
     });
+  }
+
+  function mode(on) {
+    document.body.dataset.story = on ? "on" : "off";
+    scrollTo(0, 0);
   }
 
   function placementStore() {
@@ -324,20 +329,6 @@
     return bankPromise;
   }
 
-  function renderRouteList(band, recommendedTopic, compact = false) {
-    const list = el("ol", compact ? "placement-mini-route" : "placement-route");
-    courseRoute(band, recommendedTopic).forEach((topic, index) => {
-      const course = COURSES[topic];
-      const item = document.createElement("li");
-      const step = el("span", "placement-route__number", String(index + 1).padStart(2, "0"));
-      const link = el("a", "", course.title);
-      link.href = course.href;
-      item.append(step, link);
-      list.append(item);
-    });
-    return list;
-  }
-
   function formatCompletedDay(day) {
     if (!validDay(day)) return day;
     const [year, month, date] = day.split("-").map(Number);
@@ -352,77 +343,116 @@
     return "Advanced econometrician";
   }
 
+  function routeRows(band, recommendedTopic) {
+    const list = el("ol", "q-route placement-route");
+    courseRoute(band, recommendedTopic).forEach((topic, index) => {
+      const course = COURSES[topic], item = document.createElement("li"), link = el("a", "", course.title);
+      link.href = course.href;
+      item.append(el("span", "q-route__n", String(index + 1)), link);
+      list.append(item);
+    });
+    return list;
+  }
+
+  function privacy() {
+    const note = el("p", "note placement-privacy", "No points are awarded. Your answers stay on this page and are never stored or sent. Only the ");
+    note.append(el("span", "q-nb", "five-field"), " placement summary is saved.");
+    return note;
+  }
+
+  function methodMap() {
+    methods = byId("placementMethods") || methods || el("div", "q-map");
+    return methods;
+  }
+
+  function drawMap(cut, fetchBank) {
+    if (!film) return;
+    const paint = (questions, still) => {
+      const app = byId("placementApp");
+      if (session || replay || !app || app.dataset.view !== "cover") return;
+      film.show((box) => quiz.art.map(box, { total: QUESTION_COUNT, topics: TOPIC_ORDER, marks: questions.map((question, i) => ({ i, topic: question.topic, state: "wait" })) }), { cut: still });
+    };
+    paint([], cut);
+    if (fetchBank || bankPromise) loadBank().then((questions) => paint(questions, false)).catch(() => {});
+  }
+
+  function clearButton() {
+    const clear = el("button", "btn btn--quiet", "Clear saved result");
+    clear.type = "button";
+    clear.dataset.plain = "";
+    clear.addEventListener("click", async () => {
+      clear.disabled = true;
+      announce("Clearing the saved result…");
+      if (await clearSavedResult()) {
+        renderIntro("Saved placement result cleared.", { cleared: true });
+        announce("Saved placement result cleared.", "success");
+      } else {
+        clear.disabled = false;
+        announce("The saved result could not be cleared. Nothing changed; please try again.", "error");
+      }
+    });
+    return clear;
+  }
+
   function renderIntro(message = introMessage, options = {}) {
     session = null;
+    replay = null;
     introMessage = message || "";
     const live = byId("placementLive");
     const app = byId("placementApp");
     if (!live || !app) return;
+    app.dataset.view = "cover";
     app.setAttribute("aria-busy", "false");
     app.setAttribute("aria-labelledby", "placementAppTitle");
     app.setAttribute("aria-describedby", "placementAppDescription");
 
     const saved = readSavedResult();
-    const wrap = el("div", "placement-intro");
-    wrap.append(el("p", "placement-eyebrow", saved ? "Your last checkpoint" : "Your starting line"));
-    const heading = el("h2", "", saved ? `${resultBandTitle(saved.band)} · ${saved.score}/${saved.total}` : "A diagnostic, not an exam.");
+    if (saved) {
+      renderSaved(saved, message, options);
+      return;
+    }
+    const wrap = el("div", "q-cover placement-intro");
+    const words = el("div", "q-cover__say");
+    const heading = el("h2", "lead", "A diagnostic, not an exam.");
     heading.id = "placementAppTitle";
-    wrap.append(heading);
-    const description = el("p", "", saved ?
-      `Completed ${formatCompletedDay(saved.completedDay)}. Retake whenever your coursework has moved on.` :
-      "Move through one concise question at a time. The mix covers interpretation, identification, calculation, and model choice from foundation through advanced practice.");
+    const description = el("p", "q-cover__more", "Fifteen questions over seven methods find your first course.");
     description.id = "placementAppDescription";
-    wrap.append(description);
-
-    if (saved) {
-      const recommendation = el("div", "placement-saved-route");
-      recommendation.append(el("span", "", "Recommended next"));
-      const first = COURSES[saved.recommendedTopic];
-      const link = el("a", "", first.title);
-      link.href = first.href;
-      recommendation.append(link, renderRouteList(saved.band, saved.recommendedTopic, true));
-      wrap.append(recommendation);
-    } else {
-      const formats = el("div", "placement-format-strip");
-      formats.setAttribute("aria-label", "Question formats");
-      ["Choice", "True / false", "Select all", "Numeric", "Fill in"].forEach((label) => formats.append(el("span", "", label)));
-      wrap.append(formats);
-    }
-
-    const actions = el("div", "placement-intro__actions");
-    const start = el("button", "btn btn--gold placement-primary", saved ? "Retake diagnostic" : "Start 15-question diagnostic");
+    const actions = el("div", "btns placement-intro__actions"), start = el("button", "btn btn--big placement-primary", "Begin"), courses = el("a", "btn btn--quiet", "Browse courses");
     start.type = "button";
-    start.addEventListener("click", () => {
-
-      void startDiagnostic(start);
-    });
-    actions.append(start);
-
-    if (saved) {
-      const clear = el("button", "btn btn--ghost", "Clear saved result");
-      clear.type = "button";
-      clear.addEventListener("click", async () => {
-        clear.disabled = true;
-        announce("Clearing the saved result…");
-        if (await clearSavedResult()) {
-          renderIntro("Saved placement result cleared.");
-          announce("Saved placement result cleared.", "success");
-        } else {
-          clear.disabled = false;
-          announce("The saved result could not be cleared. Nothing changed; please try again.", "error");
-        }
-      });
-      actions.append(clear);
-    }
-
-    const courses = el("a", "btn btn--ghost", "Browse courses");
+    start.addEventListener("click", () => { void startDiagnostic(start); });
     courses.href = "/lab/";
-    actions.append(courses);
-    wrap.append(actions);
-    wrap.append(el("p", "placement-privacy", "No points are awarded. Answers stay only in this page session for review and are never stored or sent; only your five-field placement summary persists."));
-
+    actions.append(start, courses);
+    words.append(heading, description, actions, privacy());
+    wrap.append(words, methodMap());
     live.replaceChildren(wrap);
+    mode(false);
+    drawMap(options.focus === false, options.cleared !== true);
     announce(message || "");
+    if (options.focus !== false) focusHeading(heading);
+  }
+
+  function renderSaved(saved, message, options) {
+    const app = byId("placementApp"), course = COURSES[saved.recommendedTopic], route = courseRoute(saved.band, saved.recommendedTopic);
+    methodMap();
+    app.dataset.view = "end";
+    const wrap = el("div", "q-end placement-intro"), words = el("div", "q-end__say");
+    const heading = el("h2", "", `${resultBandTitle(saved.band)} · ${saved.score}/${saved.total}`);
+    heading.id = "placementAppTitle";
+    const description = el("p", "q-end__line", `Completed ${formatCompletedDay(saved.completedDay)}. Retake it when your coursework has moved on.`);
+    description.id = "placementAppDescription";
+    const actions = el("div", "btns placement-intro__actions"), go = startLink(course), start = el("button", "btn btn--quiet", "Retake diagnostic");
+    start.type = "button";
+    start.dataset.plain = "";
+    start.addEventListener("click", () => { void startDiagnostic(start); });
+    actions.append(go, start, clearButton());
+    words.append(heading, description, routeRows(saved.band, saved.recommendedTopic), actions);
+    const picture = el("div", "q-pic q-pic--sky");
+    picture.setAttribute("aria-hidden", "true");
+    wrap.append(words, picture);
+    byId("placementLive").replaceChildren(wrap);
+    mode(false);
+    announce(message || "");
+    if (film) film.sky(picture, (of) => ({ progress: window.IEWTStorage.progress(), after: window.IEWTStorage.skillMastery ? window.IEWTStorage.skillMastery() : {}, today: localDay(), route, first: of(route[0])[0] }));
     if (options.focus !== false) focusHeading(heading);
   }
 
@@ -435,6 +465,8 @@
     try {
       const questions = await loadBank();
       session = { questions, responses: new Array(questions.length), index: 0, completed: false };
+      replay = null;
+      bars = quiz ? quiz.bars(questions.length, questions.map((q, i) => i > 0 && q.difficulty !== questions[i - 1].difficulty)) : null;
       announce("");
       renderQuestion();
     } catch {
@@ -448,78 +480,70 @@
     return session.responses.reduce((count, value) => count + (value !== undefined ? 1 : 0), 0);
   }
 
-  function renderSkillRail(question) {
-    const rail = el("aside", "placement-skill-rail");
-    rail.setAttribute("aria-label", "Diagnostic coverage and progress");
-    const top = el("div", "placement-skill-rail__top");
-    top.append(el("span", "", `Question ${session.index + 1} of ${session.questions.length}`),
-      el("strong", "", `${currentAnsweredCount()} answered`));
-    const progress = document.createElement("progress");
-    progress.max = session.questions.length;
-    progress.value = currentAnsweredCount();
-    progress.setAttribute("aria-label", "Questions answered");
-    rail.append(top, progress);
-
-    const list = document.createElement("ol");
-    TOPIC_ORDER.forEach((topic) => {
-      const course = COURSES[topic];
-      const indexes = session.questions.map((item, index) => item.topic === topic ? index : -1).filter((index) => index >= 0);
-      const answered = indexes.filter((index) => session.responses[index] !== undefined).length;
-      const item = document.createElement("li");
-      if (question.topic === topic) item.classList.add("is-current");
-      if (answered === indexes.length) item.classList.add("is-complete");
-      const mark = el("span", "placement-skill-rail__mark", answered === indexes.length ? "✓" : String(answered));
-      mark.setAttribute("aria-hidden", "true");
-      item.append(mark, el("span", "", course.short), el("small", "", `${answered}/${indexes.length}`));
-      list.append(item);
-    });
-    rail.append(list);
-    return rail;
+  function storyTop(total, at, marks, leave, label) {
+    const top = el("header", "q-top"), head = el("div", "q-head"), progress = document.createElement("progress");
+    progress.className = "visually-hidden";
+    progress.max = total;
+    progress.value = label === "Questions answered" ? currentAnsweredCount() : at + 1;
+    progress.setAttribute("aria-label", label);
+    if (bars) { bars.set(at, marks); top.append(bars.host); }
+    const out = el("button", "iconbtn iconbtn--close");
+    out.type = "button";
+    out.setAttribute("aria-label", leave[0]);
+    out.addEventListener("click", leave[1]);
+    top.append(progress, head);
+    return { top, head, out };
   }
 
-  function makeOptionFields(question, response) {
-    const fieldset = el("fieldset", `placement-options${question.type === "boolean" ? " placement-options--boolean" : ""}`);
-    const legend = el("legend", "visually-hidden", question.type === "multi" ? "Select every correct answer" : "Choose one answer");
-    fieldset.append(legend);
-    const choices = question.type === "boolean" ? ["True", "False"] : question.choices;
-    choices.forEach((choice, index) => {
+  function makeRows(question, response, key, still) {
+    const fieldset = el("fieldset", `q-rows placement-options${question.type === "boolean" ? " q-rows--two" : ""}`);
+    fieldset.append(el("legend", "visually-hidden", question.type === "multi" ? "Select every correct answer" : "Choose one answer"));
+    const own = question.type === "boolean" ? { choices: ["True", "False"] } : question;
+    own.choices.forEach((_, index) => {
       const value = question.type === "boolean" ? index === 0 : index;
-      const id = `placement-answer-${session.index}-${index}`;
-      const label = el("label", "placement-option");
-      label.htmlFor = id;
+      const id = `placement-answer-${key}-${index}`;
+      const row = el("label", "q-row placement-option");
+      row.htmlFor = id;
+      row.style.setProperty("--i", String(4 + index));
       const input = document.createElement("input");
       input.id = id;
       input.name = "placement-answer";
       input.type = question.type === "multi" ? "checkbox" : "radio";
       input.value = String(value);
-      if (question.type === "multi") input.checked = Array.isArray(response) && response.includes(index);
-      else input.checked = response === value;
-      label.append(input, el("span", "placement-option__letter", String.fromCharCode(65 + index)), el("span", "", choice));
-      fieldset.append(label);
+      input.checked = question.type === "multi" ? Array.isArray(response) && response.includes(index) : response === value;
+      input.disabled = !!still;
+      const dot = el("i", "q-at"), tap = el("span", "q-key", String(index + 1));
+      dot.setAttribute("aria-hidden", "true");
+      tap.setAttribute("aria-hidden", "true");
+      row.append(input, dot, said(el("span", "q-txt"), own, "choices", index), tap);
+      row.classList.toggle("is-on", input.checked);
+      fieldset.append(row);
     });
     return fieldset;
   }
 
-  function makeWrittenField(question, response) {
-    const wrap = el("div", "placement-written");
-    const id = `placement-answer-${session.index}`;
-    const label = el("label", "visually-hidden", question.type === "numeric" ? "Numeric answer" : "Answer for the blank");
-    label.htmlFor = id;
-    const input = document.createElement("input");
+  function makeWritten(question, response, key) {
+    const id = `placement-answer-${key}`, input = document.createElement("input");
     input.id = id;
     input.name = "placement-answer";
-    input.className = "placement-input";
     input.type = "text";
     input.autocomplete = "off";
     input.value = response === undefined ? "" : String(response);
-    if (question.type === "numeric") input.inputMode = "decimal";
-    else {
-      input.spellcheck = false;
-      input.setAttribute("autocapitalize", "none");
+    input.setAttribute("aria-label", question.type === "numeric" ? "Numeric answer" : "Answer for the blank");
+    if (question.type === "numeric") {
+      input.placeholder = "?";
+      const wrap = el("div", "q-write placement-written"), dot = el("i", "q-at");
+      input.className = "q-input placement-input";
+      input.inputMode = "decimal";
+      dot.setAttribute("aria-hidden", "true");
+      wrap.append(dot, input);
+      if (hasText(question.unit)) wrap.append(el("span", "q-unit placement-input__unit", question.unit));
+      return { wrap, input };
     }
-    wrap.append(label, input);
-    if (question.type === "numeric" && hasText(question.unit)) wrap.append(el("span", "placement-input__unit", question.unit));
-    return wrap;
+    input.className = "q-blank placement-input";
+    input.spellcheck = false;
+    input.setAttribute("autocapitalize", "none");
+    return { wrap: null, input };
   }
 
   function readResponse(form, question) {
@@ -539,12 +563,43 @@
 
   function showQuestionError(form) {
     const error = form.querySelector(".placement-question__error");
-    if (error) {
-      error.hidden = false;
-      error.textContent = "Choose or enter an answer before continuing.";
+    if (!error) return;
+    error.hidden = false;
+    error.textContent = `${wanted(form)} first.`;
+  }
+
+  const wanted = (form) => (form.querySelector("input[type='text']") ? "Enter an answer" : "Choose an answer");
+
+  function promptLine(question, blank) {
+    const prompt = el("div", "q-line placement-question__prompt");
+    prompt.id = "placementQuestionPrompt";
+    if (!blank) return said(prompt, question, "prompt");
+    if (quiz) return quiz.gap(prompt, question, "prompt", blank);
+    const [before, ...after] = question.prompt.split("___");
+    prompt.append(before, blank, after.join("___"));
+    return prompt;
+  }
+
+  function wordsFor(question, blank) {
+    const words = el("div", "q-say"), spec = quiz && quiz.art.OWN[question.id];
+    if (spec && spec.figure) words.append(quiz.big(question, spec.figure));
+    const prompt = promptLine(question, blank);
+    prompt.classList.toggle("is-lone", !words.firstChild);
+    words.append(prompt);
+    return words;
+  }
+
+  function spot(form, question) {
+    if (!film) return;
+    if (question.type === "numeric" || question.type === "fill") {
+      const input = form.elements.namedItem("placement-answer"), wrap = form.querySelector(".q-write"), filled = !!input.value.trim();
+      if (wrap) { wrap.classList.toggle("is-on", filled); film.sit(filled ? wrap.querySelector(".q-at") : null); }
+      return;
     }
-    const first = form.querySelector("input");
-    if (first) first.focus();
+    const rows = [...form.querySelectorAll(".q-row")], on = rows.filter((row) => row.querySelector("input").checked);
+    rows.forEach((row) => row.classList.toggle("is-on", on.includes(row)));
+    const last = on.find((row) => row.contains(document.activeElement)) || on[on.length - 1];
+    film.sit(last ? last.querySelector(".q-at") : null);
   }
 
   function renderQuestion() {
@@ -552,68 +607,83 @@
     const app = byId("placementApp");
     const live = byId("placementLive");
     if (!app || !live) return;
+    const question = session.questions[session.index], last = session.index === session.questions.length - 1;
+    app.dataset.view = "ask";
     app.setAttribute("aria-busy", "false");
     app.setAttribute("aria-labelledby", "placementQuestionTitle");
     app.setAttribute("aria-describedby", "placementQuestionPrompt");
-    const question = session.questions[session.index];
-    const shell = el("div", "placement-question-shell");
-    shell.append(renderSkillRail(question));
 
-    const card = el("article", "placement-question");
-    const meta = el("div", "placement-question__meta");
-    meta.append(el("span", `placement-difficulty placement-difficulty--${question.difficulty}`, question.difficulty),
-      el("span", "", question.topicTitle), el("span", "", FORMAT_LABEL[question.type]));
     const heading = el("h2", "", `Question ${session.index + 1}`);
     heading.id = "placementQuestionTitle";
-    const prompt = el("p", "placement-question__prompt", question.prompt);
-    prompt.id = "placementQuestionPrompt";
-    card.append(meta, heading, prompt);
+    const { top, head, out } = storyTop(session.questions.length, session.index, session.responses.map((v, i) => (v !== undefined && i !== session.index ? "done" : "")), ["Leave the diagnostic", () => renderIntro("")], "Questions answered");
+    head.append(heading, el("p", "", question.topicTitle), out);
 
-    const form = el("form", "placement-form");
+    const form = el("form", "q-ask placement-form is-new");
+    form.noValidate = true;
     form.setAttribute("aria-labelledby", heading.id);
-    form.setAttribute("aria-describedby", prompt.id);
-    const prior = session.responses[session.index];
-    form.append(question.type === "choice" || question.type === "boolean" || question.type === "multi" ?
-      makeOptionFields(question, prior) : makeWrittenField(question, prior));
-    const error = el("p", "placement-question__error");
+    form.setAttribute("aria-describedby", "placementQuestionPrompt");
+    const prior = session.responses[session.index], rows = question.type === "choice" || question.type === "boolean" || question.type === "multi";
+    const written = rows ? null : makeWritten(question, prior, session.index);
+    form.append(wordsFor(question, question.type === "fill" ? written.input : null));
+    const picture = el("div", "q-pic");
+    picture.setAttribute("aria-hidden", "true");
+    form.append(picture);
+    const answers = el("div", "q-ans");
+    if (rows) answers.append(makeRows(question, prior, session.index));
+    else if (written.wrap) answers.append(written.wrap);
+    const error = el("p", "visually-hidden placement-question__error");
     error.hidden = true;
     error.setAttribute("role", "alert");
-    form.append(error);
+    answers.append(error);
+    form.append(answers);
 
-    const actions = el("div", "placement-question__actions");
-    const back = el("button", "btn btn--ghost", "Back");
+    const actions = el("div", "q-acts placement-question__actions");
+    const next = el("button", "btn placement-primary");
+    next.type = "submit";
+    const back = el("button", "btn btn--quiet q-back");
     back.type = "button";
+    back.setAttribute("aria-label", "Back");
     back.disabled = session.index === 0;
-    back.addEventListener("click", () => {
+    const goBack = () => {
+      if (session.index === 0) return;
       const draft = readResponse(form, question);
       if (draft.answered) session.responses[session.index] = draft.value;
       session.index -= 1;
       renderQuestion();
-    });
-    const next = el("button", "btn btn--gold placement-primary", session.index === session.questions.length - 1 ? "Finish & see my route" : "Continue");
-    next.type = "submit";
-    actions.append(back, next);
+    };
+    back.addEventListener("click", goBack);
+    session.back = goBack;
+    back.hidden = session.index === 0;
+    actions.append(next, back);
     form.append(actions);
+    const name = () => { const on = readResponse(form, question).answered; next.classList.toggle("btn--soft", !on); next.textContent = !on ? wanted(form) : last ? "Find my level" : "Continue"; };
+    const lit = () => { name(); error.hidden = true; spot(form, question); };
+    form.addEventListener("input", lit);
+    form.addEventListener("change", lit);
     form.addEventListener("submit", (event) => {
       event.preventDefault();
+      if (session.completed) return;
       const answer = readResponse(form, question);
       if (!answer.answered) {
         showQuestionError(form);
         return;
       }
       session.responses[session.index] = answer.value;
-      if (session.index < session.questions.length - 1) {
+      if (!last) {
         session.index += 1;
         renderQuestion();
       } else {
         void finishDiagnostic(next);
       }
     });
-    card.append(form);
-    shell.append(card);
-    live.replaceChildren(shell);
+    if (film) quiz.fade(app);
+    live.replaceChildren(top, form);
+    mode(true);
     announce(`Question ${session.index + 1} of ${session.questions.length}. ${question.topicTitle}.`, "quiet");
-    revealApp();
+    name();
+    if (quiz) quiz.room(form);
+    if (film) film.show(quiz.art.specFor(question));
+    if (prior !== undefined) spot(form, question);
     focusHeading(heading);
   }
 
@@ -633,54 +703,121 @@
     return question.displayAnswer;
   }
 
-  function renderExplanations(outcome) {
-    const section = el("section", "placement-explanations");
-    const head = el("div", "placement-results__section-head");
-    head.append(el("p", "placement-eyebrow", "Answer review"), el("h2", "", "Turn every miss into a method."));
-    section.append(head, el("p", "placement-explanations__intro", "Incorrect answers are expanded first. Every explanation remains available for review."));
+  function renderMarked() {
+    const app = byId("placementApp"), live = byId("placementLive");
+    if (!replay || !app || !live) return;
+    const { list, at, outcome } = replay, detail = list[at], question = detail.question, number = outcome.details.indexOf(detail) + 1;
+    app.dataset.view = "ask";
+    const heading = el("h2", "", `Answer ${number}`);
+    heading.id = "placementQuestionTitle";
+    app.setAttribute("aria-labelledby", heading.id);
+    app.setAttribute("aria-describedby", "placementQuestionPrompt");
+    const { top, head, out } = storyTop(list.length, at, list.map((d, i) => (i < at ? (d.correct ? "on" : "off") : "")), ["Back to the result", () => showResult()], "Answers read");
+    head.append(heading, el("p", "", question.topicTitle), out);
+    const page = el("div", "q-ask is-new is-marked");
+    page.append(wordsFor(question, question.type === "fill" ? el("em", "q-filled", question.displayAnswer.split(",")[0]) : null));
+    const picture = el("div", "q-pic");
+    picture.setAttribute("aria-hidden", "true");
+    page.append(picture);
+    const answers = el("div", "q-ans"), rows = question.type === "choice" || question.type === "boolean" || question.type === "multi";
+    if (rows) {
+      const set = makeRows(question, detail.response, "r" + number, true);
+      const right = question.type === "multi" ? question.answers : question.type === "boolean" ? [question.answer ? 0 : 1] : [question.answer];
+      const chosen = question.type === "multi" ? detail.response || [] : question.type === "boolean" ? [detail.response ? 0 : 1] : [detail.response];
+      [...set.querySelectorAll(".q-row")].forEach((row, i) => { row.classList.toggle("is-right", right.includes(i)); row.classList.toggle("is-miss", chosen.includes(i) && !right.includes(i)); });
+      answers.append(set);
+    } else {
+      const told = el("p", "q-told");
+      told.append(el("span", detail.correct ? "" : "is-off", responseText(question, detail.response)));
+      if (!detail.correct) told.append(" ", el("b", "", correctAnswerText(question)));
+      answers.append(told);
+    }
+    const why = whyBlock(detail);
+    page.classList.toggle("has-why", !!why.querySelector(".q-because"));
+    answers.append(why);
+    page.append(answers);
+    const actions = el("div", "q-acts"), next = el("button", "btn", at === list.length - 1 ? "Back to the result" : "Next"), back = el("button", "btn btn--quiet q-back");
+    next.type = back.type = "button";
+    back.setAttribute("aria-label", "Back");
+    back.hidden = at === 0;
+    replay.go = () => { if (replay.at === list.length - 1) showResult(); else { replay.at += 1; renderMarked(); } };
+    replay.back = () => { if (replay.at > 0) { replay.at -= 1; renderMarked(); } };
+    next.addEventListener("click", replay.go);
+    back.addEventListener("click", replay.back);
+    actions.append(next, back);
+    page.append(actions);
+    if (film) quiz.fade(app);
+    live.replaceChildren(top, page);
+    mode(true);
+    if (film) { film.show(quiz.art.specFor(question)); setTimeout(() => { if (page.isConnected) film.verdict(detail.correct); }, quiz.reduced() ? 0 : 1150); }
+    focusHeading(heading);
+  }
+
+  function whyBlock(detail) {
+    const why = el("div", "q-why is-new"), { question } = detail, item = { why: question.why, whyHtml: question.whyHtml, explain: question.explanation, explainHtml: question.explanationHtml };
+    why.append(el("strong", "", detail.correct ? "Correct." : "Not quite."));
+    const own = quiz && question.type === "choice" ? quiz.reasons(item, detail.response, question.answer) : [];
+    why.append(...own, ...(quiz ? quiz.tell(item, own.length > 0) : [el("p", "", question.explanation)]));
+    return why;
+  }
+
+  function showResult() {
+    const { outcome, result } = replay;
+    replay.list = null;
+    renderResults(outcome, result);
+  }
+
+  function openAnswers(outcome, result, list, at = 0) {
+    replay = { outcome, result, list, at };
+    bars = quiz ? quiz.bars(list.length) : null;
+    renderMarked();
+  }
+
+  function renderExplanations(outcome, result) {
+    const section = el("section", "q-below placement-explanations"), title = el("h2", "", "Your fifteen answers");
+    title.id = "placementAnswers";
+    section.setAttribute("aria-labelledby", title.id);
+    section.append(title, renderTopicProfile(outcome, result));
     outcome.details.forEach((detail, index) => {
       const disclosure = document.createElement("details");
       disclosure.className = `placement-explanation ${detail.correct ? "is-correct" : "is-review"}`;
-      disclosure.open = !detail.correct;
       const summary = document.createElement("summary");
-      summary.append(el("span", "placement-explanation__number", String(index + 1).padStart(2, "0")),
-        el("span", "placement-explanation__topic", detail.question.topicTitle),
-        el("strong", "", detail.correct ? "Correct" : "Review"));
+      summary.append(el("span", "placement-explanation__number", String(index + 1)),
+        plain(el("span", "placement-explanation__topic"), detail.question.prompt.replace(/___\.?/, "…")),
+        el("strong", "", detail.correct ? "Correct" : "Missed"));
       const body = el("div", "placement-explanation__body");
-      body.append(el("p", "placement-explanation__prompt", detail.question.prompt));
+      body.append(said(el("div", "placement-explanation__prompt"), detail.question, "prompt"));
       const answers = el("dl", "placement-explanation__answers");
-      const yourTerm = el("dt", "", "Your answer");
-      const yourAnswer = el("dd", "", responseText(detail.question, detail.response));
-      const correctTerm = el("dt", "", "Correct answer");
-      const correctAnswer = el("dd", "", correctAnswerText(detail.question));
-      answers.append(yourTerm, yourAnswer, correctTerm, correctAnswer);
-      body.append(answers, el("p", "", detail.question.explanation));
+      answers.append(el("dt", "", "Your answer"), detail.question.type === "choice" && Number.isInteger(detail.response) ? said(el("dd"), detail.question, "choices", detail.response) : plain(el("dd"), responseText(detail.question, detail.response)),
+        el("dt", "", "Correct answer"), detail.question.type === "choice" ? said(el("dd"), detail.question, "choices", detail.question.answer) : plain(el("dd"), correctAnswerText(detail.question)));
+      body.append(answers, said(el("p"), detail.question, "explanation"));
       disclosure.append(summary, body);
       section.append(disclosure);
     });
     return section;
   }
 
-  function renderTopicProfile(outcome) {
-    const section = el("section", "placement-topic-profile");
-    const heading = el("h2", "", "Your method profile");
-    section.append(el("p", "placement-eyebrow", "Coverage map"), heading);
-    const list = document.createElement("ul");
+  function renderTopicProfile(outcome, result) {
+    const list = el("ul", "q-profile placement-topic-profile"), total = outcome.details.length;
+    list.setAttribute("aria-label", "Correct answers by method");
     TOPIC_ORDER.forEach((topic) => {
-      const stats = outcome.topicStats[topic];
-      const percent = stats.total ? Math.round((stats.correct / stats.total) * 100) : 0;
-      const item = document.createElement("li");
-      const label = el("div", "");
-      label.append(el("span", "", COURSES[topic].short), el("strong", "", `${stats.correct}/${stats.total}`));
-      const meter = el("span", "placement-topic-profile__meter");
-      const fill = el("span", "");
-      fill.style.width = `${percent}%`;
-      meter.append(fill);
-      item.append(label, meter);
+      const stats = outcome.topicStats[topic], item = document.createElement("li"), road = el("div", "q-road"), own = outcome.details.map((detail, i) => [detail, i]).filter(([detail]) => detail.question.topic === topic);
+      road.style.setProperty("--got", String(stats.correct / stats.total));
+      own.forEach(([detail, i], n) => {
+        const at = (i + 0.5) / total, from = n ? (own[n - 1][1] + i + 1) / 2 / total : 0, to = n < own.length - 1 ? (own[n + 1][1] + i + 1) / 2 / total : 1;
+        const open = el("button", `q-shot ${detail.correct ? "is-on" : "is-off"}`), dot = el("i");
+        open.type = "button";
+        open.setAttribute("aria-label", `Answer ${i + 1}, ${detail.correct ? "correct" : "missed"}. Read why.`);
+        open.style.cssText = `left:${(from * 100).toFixed(3)}%;width:${((to - from) * 100).toFixed(3)}%`;
+        dot.style.left = `${((at - from) / (to - from) * 100).toFixed(3)}%`;
+        open.append(dot);
+        open.addEventListener("click", () => openAnswers(outcome, result, outcome.details, i));
+        road.append(open);
+      });
+      item.append(el("span", "", COURSES[topic].short), road, el("strong", "", `${stats.correct}/${stats.total}`));
       list.append(item);
     });
-    section.append(list);
-    return section;
+    return list;
   }
 
   async function finishDiagnostic(button) {
@@ -699,108 +836,100 @@
     announce("Your route is ready. Saving the five-field placement summary…");
     const save = await persistResult(result);
     if (!save.saved) announce("Your route is ready, but this browser could not save the summary. Your course progress is unchanged.", "error");
-    else if (save.synced) announce("Placement complete. Your result is saved to your learning profile.", "success");
-    else announce("Placement complete. Your result is saved on this device.", "success");
+    else if (save.synced) announce("Saved to your learning profile.", "success");
+    else announce("Saved on this device.", "success");
   }
 
   function coverageSentence(outcome) {
-    if (outcome.band === "foundation") return "OLS is the prerequisite base for every route. Build it first, then connect it to nonlinear outcomes and causal design.";
+    if (outcome.band === "foundation") return "Every route rests on least squares. Build it first, then binary outcomes and causal design.";
     const rate = (topic) => (outcome.topicStats[topic].total ? outcome.topicStats[topic].correct / outcome.topicStats[topic].total : 1);
     const lowest = Math.min(...TOPIC_ORDER.map(rate));
-    if (lowest === 1) return "Every method scored full marks, so the route starts at the most advanced course and moves toward synthesis.";
-    if (outcome.recommendedTopic !== outcome.weakestTopic) {
-      return `${COURSES[outcome.weakestTopic].short} showed your lowest coverage; ${COURSES[outcome.recommendedTopic].short} is its prerequisite, so it comes first.`;
-    }
+    if (lowest === 1) return "Full marks in every method. The route starts at the most advanced course.";
+    if (outcome.recommendedTopic !== outcome.weakestTopic) return `${COURSES[outcome.weakestTopic].short} is your weakest method. It rests on ${COURSES[outcome.recommendedTopic].short}, so that comes first.`;
     const tied = TOPIC_ORDER.filter((topic) => rate(topic) === lowest).map((topic) => COURSES[topic].short);
-    if (tied.length > 1) {
-      const others = tied.slice(1);
-      const list = others.length > 1 ? `${others.slice(0, -1).join(", ")} and ${others[others.length - 1]}` : others[0];
-      return `Your lowest coverage is shared with ${list}; the route starts with the earliest of them in the curriculum.`;
-    }
-    return "Your lowest relative coverage points here. Follow it with the two connected methods in your route.";
+    if (tied.length === 1) return `${tied[0]} is your weakest method, so the route starts there.`;
+    const others = tied.slice(1), list = others.length > 1 ? `${others.slice(0, -1).join(", ")} and ${others[others.length - 1]}` : others[0];
+    return `${tied[0]} shares your lowest score with ${list}. The earliest comes first.`;
+  }
+
+  function startLink(course) {
+    const link = el("a", "btn btn--big placement-primary"), text = el("span", "", `Start ${course.short}`);
+    link.href = course.href;
+    text.append(el("span", "q-wide", ", lesson 1"));
+    link.append(text);
+    return link;
   }
 
   function renderResults(outcome, result) {
     const live = byId("placementLive");
     const app = byId("placementApp");
     if (!live || !app) return;
+    app.dataset.view = "end";
     app.setAttribute("aria-busy", "false");
     app.setAttribute("aria-labelledby", "placementResultTitle");
     app.removeAttribute("aria-describedby");
-    const wrap = el("div", "placement-results");
+    replay = { outcome, result, list: null, at: 0 };
+    const wrap = el("div", "q-end placement-results"), words = el("div", "q-end__say");
 
-    const summary = el("header", "placement-results__hero");
-    const score = el("div", "placement-score");
-    score.style.setProperty("--placement-score", `${(outcome.score / outcome.total) * 360}deg`);
+    const score = el("p", "q-score placement-score");
     score.setAttribute("aria-label", `${outcome.score} correct out of ${outcome.total}`);
-    const scoreInner = el("span", "");
-    scoreInner.append(el("strong", "", outcome.score), document.createTextNode(` / ${outcome.total}`));
-    score.append(scoreInner);
-    const copy = el("div", "placement-results__copy");
-    copy.append(el("p", "placement-eyebrow", `${outcome.band} placement`));
+    score.setAttribute("role", "img");
+    score.append(el("strong", "", outcome.score), el("span", "", `of ${outcome.total} correct`));
     const heading = el("h2", "", resultBandTitle(outcome.band));
     heading.id = "placementResultTitle";
-    copy.append(heading, el("p", "", outcome.band === "foundation" ?
-      "Build a reliable regression base, then layer causal design and nonlinear outcomes on top." :
-      outcome.band === "applied" ?
-        "Your core reasoning is working. Strengthen the weakest method, then connect it to the next design." :
-        "You are ready for advanced work. Begin at the edge that showed the most friction and move toward synthesis."));
-    summary.append(score, copy);
-    wrap.append(summary);
-
     const course = COURSES[outcome.recommendedTopic];
-    const route = el("section", "placement-recommendation");
-    const routeCopy = el("div", "placement-recommendation__copy");
-    routeCopy.append(el("p", "placement-eyebrow", "Recommended first course"));
-    const courseHeading = el("h2", "", course.title);
-    routeCopy.append(courseHeading, el("p", "", coverageSentence(outcome)));
-    const start = el("a", "btn btn--gold placement-primary", "Start this course →");
-    start.href = course.href;
-    routeCopy.append(start);
-    const routePlan = el("div", "placement-recommendation__path");
-    routePlan.append(el("p", "placement-eyebrow", "Your three-step route"), renderRouteList(outcome.band, outcome.recommendedTopic));
-    route.append(routeCopy, routePlan);
-    wrap.append(route, renderTopicProfile(outcome));
+    words.append(score, heading, el("p", "q-end__line", coverageSentence(outcome)), routeRows(outcome.band, outcome.recommendedTopic));
+    const actions = el("div", "btns placement-results__actions");
+    actions.append(startLink(course));
+    const missed = outcome.details.filter((detail) => !detail.correct);
+    const see = el("button", "btn btn--quiet", missed.length ? `See the ${missed.length === 1 ? "one" : missed.length} missed` : "See all fifteen");
+    see.type = "button";
+    see.addEventListener("click", () => openAnswers(outcome, result, missed.length ? missed : outcome.details));
+    actions.append(see);
+    words.append(actions);
+    const picture = el("div", "q-pic q-pic--sky");
+    picture.setAttribute("aria-hidden", "true");
+    wrap.append(words, picture);
 
-    const actions = el("div", "placement-results__actions");
-    const retake = el("button", "btn btn--ghost", "Retake diagnostic");
+    const more = el("div", "q-more"), retake = el("button", "btn btn--quiet", "Retake diagnostic"), lab = el("a", "btn btn--quiet", "Return to the Lab");
     retake.type = "button";
-    retake.addEventListener("click", () => {
-
-      void startDiagnostic(retake);
-    });
-    const clear = el("button", "btn btn--ghost", "Clear saved result");
-    clear.type = "button";
-    clear.addEventListener("click", async () => {
-      clear.disabled = true;
-      announce("Clearing the saved result…");
-      if (await clearSavedResult()) {
-        renderIntro("Saved placement result cleared.");
-        announce("Saved placement result cleared.", "success");
-      } else {
-        clear.disabled = false;
-        announce("The saved result could not be cleared. Nothing changed; please try again.", "error");
-      }
-    });
-    const lab = el("a", "btn btn--ghost", "Return to the Lab");
+    retake.dataset.plain = "";
+    lab.dataset.plain = "";
     lab.href = "/lab/";
-    actions.append(retake, clear, lab);
-    wrap.append(actions, el("p", "placement-results__no-points", "Diagnostic results do not award points, complete lessons, or change the Daily Mastery queue."), renderExplanations(outcome));
+    retake.addEventListener("click", () => { void startDiagnostic(retake); });
+    more.append(retake, clearButton(), lab);
 
-    live.replaceChildren(wrap);
-    revealApp();
+    const answers = renderExplanations(outcome, result);
+    answers.append(more);
+    answers.append(el("p", "note placement-results__no-points", "The result awards no points, completes no lesson and leaves the review queue as it is."));
+    live.replaceChildren(wrap, answers);
+    mode(false);
+    if (film) film.sky(picture, (of) => {
+      const route = courseRoute(outcome.band, outcome.recommendedTopic), after = {};
+      TOPIC_ORDER.forEach((topic) => { const stats = outcome.topicStats[topic], own = of(topic); own.slice(0, Math.round(own.length * stats.correct / stats.total)).forEach((id) => { after[id] = { level: 3, dueDay: null }; }); });
+      return { after, route, first: of(route[0])[0] };
+    });
     focusHeading(heading);
   }
 
   function init() {
-
+    const app = byId("placementApp");
+    if (quiz && app) {
+      film = quiz.stage(app);
+      quiz.hands(app, {
+        live: () => document.body.dataset.story === "on",
+        go() { if (replay && replay.list) { replay.go(); return; } const form = app.querySelector("form.placement-form"); if (form) form.requestSubmit(); },
+        back() { if (replay && replay.list) replay.back(); else if (session && session.back) session.back(); },
+        pick(n) { const form = app.querySelector("form.placement-form"); return !!form && quiz.pick(form, n); },
+        walk(step, target) { const form = app.querySelector("form.placement-form"); return !!form && quiz.walk(form, step, target); },
+      });
+    }
     renderIntro("", { focus: false });
-    if (!readSavedResult()) loadBank().catch(() => {});
     document.addEventListener("iewt:auth-ready", () => {
-      if (!session) renderIntro(introMessage, { focus: false });
+      if (!session && !replay) renderIntro(introMessage, { focus: false });
     });
     document.addEventListener("iewt:owner-changed", () => {
-      if (!session) renderIntro("", { focus: false });
+      if (!session && !replay) renderIntro("", { focus: false });
     });
   }
 

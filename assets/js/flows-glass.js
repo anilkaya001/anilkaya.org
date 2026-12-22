@@ -563,8 +563,9 @@
     const B = document.body, fine = matchMedia("(hover: hover) and (pointer: fine) and (min-width: 1025px)"), edge = document.createElement("i");
     const pinned = () => B.dataset.rail === "pin", has = (name) => B.classList.contains(name);
     const side = (on, p) => { const ui = window.FlowsUI; if (ui && ui.shell && ui.shell.side) ui.shell.side(on, p); };
-    let openT = 0, shutT = 0;
-    const want = () => { clearTimeout(openT); if (fine.matches && !pinned() && !has("has-side-open")) openT = setTimeout(() => side(true, true), 240); };
+    let openT = 0, shutT = 0, spot = null;
+    const at = (e) => spot && Math.abs(e.clientX - spot[0]) < 1 && Math.abs(e.clientY - spot[1]) < 1;
+    const want = (e) => { clearTimeout(openT); if (at(e)) return; spot = null; if (fine.matches && !pinned() && !has("has-side-open")) openT = setTimeout(() => side(true, true), 240); };
     const shut = () => {
       clearTimeout(openT);
       clearTimeout(shutT);
@@ -574,6 +575,7 @@
     edge.setAttribute("aria-hidden", "true");
     B.append(edge);
     for (const n of [railB, edge]) { n.addEventListener("pointerenter", want); n.addEventListener("pointerleave", shut); }
+    railB.addEventListener("click", (e) => { spot = [e.clientX, e.clientY]; });
     railS.addEventListener("pointerenter", () => clearTimeout(shutT));
     railS.addEventListener("pointerleave", shut);
     railP.addEventListener("click", () => {
@@ -589,7 +591,7 @@
   if (!c) return;
   const e = document.getElementById("fxEave"), y = document.getElementById("fxYard");
   const body = document.body;
-  const able = typeof Worker === "function" && typeof c.transferControlToOffscreen === "function";
+  const able = typeof Worker === "function" && typeof c.transferControlToOffscreen === "function" && !/^Apple/.test(navigator.vendor || "");
   const NONE = ["(prefers-reduced-transparency: reduce)", "(prefers-contrast: more)", "(forced-colors: active)"].map((q) => matchMedia(q));
   const STILL = matchMedia("(prefers-reduced-motion: reduce)");
   const LATE_MS = 140;
@@ -733,9 +735,9 @@
       return probe() ? "" : "probe";
     };
     const matOf = (cs) => {
-      const m = /\(([^)]+)\)/.exec(cs.backgroundColor), v = m ? m[1].split(/[\s,/]+/).map(Number) : [0, 0, 0, 0], f = cs.backdropFilter || cs.webkitBackdropFilter || "none";
+      const c = cs.backgroundColor, unit = c.startsWith("color(srgb "), m = /^(?:rgba?\(|color\(srgb )([^)]+)\)/.exec(c), v = m ? m[1].split(/[\s,/]+/).map(Number) : [0, 0, 0, 0], f = cs.backdropFilter || cs.webkitBackdropFilter || "none";
       const num = (re) => { const q = re.exec(f); return q ? Number(q[1]) / (q[2] ? 100 : 1) : 1; };
-      return { tint: [v[0] / 255, v[1] / 255, v[2] / 255], alpha: v.length > 3 ? v[3] : 1, sat: num(/saturate\(([\d.]+)(%?)\)/), bright: num(/brightness\(([\d.]+)(%?)\)/), frost: f !== "none" };
+      return { tint: v.slice(0, 3).map((x) => (unit ? x : x / 255)), alpha: v.length > 3 ? v[3] : 1, sat: num(/saturate\(([\d.]+)(%?)\)/), bright: num(/brightness\(([\d.]+)(%?)\)/), frost: f !== "none" };
     };
     const boxOf = (k, node, d) => {
       if (pinned[k]) return pinned[k].map((v) => v * d);

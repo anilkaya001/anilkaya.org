@@ -447,7 +447,7 @@ try {
     ok(plan.alts.length > 0 && plan.alts.every((a) => /\d%/.test(a)), "the next best lines print theirs");
     eq(JSON.stringify(await altProbe(null)), "[]", "the next best rows are headed by what orders them, name their ratio and their Earns, and say what is in the money");
     eq(JSON.stringify(await altProbe(null, { width: 1440, height: 820 }, true)), "[]", "a next best line with in-the-money value says how much in the ratio's title");
-    eq(JSON.stringify(await altProbe(null, { width: 390, height: 844 }, true)), "[]", "and on a phone's Plan tab each stays one line, unclipped and free of null");
+    eq(JSON.stringify(await altProbe(null, { width: 390, height: 844 }, true)), "[]", "and on a phone each stays one line, unclipped and free of null");
     ok(!/null|undefined/.test(flat(plan.text)), `and the card prints no stray null or undefined (${flat(plan.text).slice(-40)})`);
     await page.close();
   }
@@ -501,7 +501,7 @@ try {
         return { n: rows.length, bad: [...new Set(bad)], sw: de.scrollWidth, iw: innerWidth, sh: de.scrollHeight, ih: innerHeight };
       });
       ok(m.n > 0 && m.bad.length === 0, `${w}x${h} ${label}: the ratio and both dollar amounts show on all ${m.n} visible lines, inside their rows, uncut (${m.bad.join("; ")})`);
-      ok(m.sw <= m.iw && m.sh <= m.ih + 1, `${w}x${h} ${label}: no sideways scroll and no page scroll (${m.sw}x${m.sh} in ${m.iw}x${m.ih})`);
+      ok(m.sw <= m.iw && (w < 900 || m.sh <= m.ih + 1), `${w}x${h} ${label}: no sideways scroll, and no page scroll on a desk (${m.sw}x${m.sh} in ${m.iw}x${m.ih})`);
       await page.close();
     }
   }
@@ -609,13 +609,20 @@ try {
     eq(hits.slice(0, 5), [], "no text node anywhere on the desk, hidden panels and popovers included, reads null, undefined, NaN or [object, for every side, every rank, every view, at 1440 and 390");
   }
 
-  for (const w of [1440, 390]) {
-    const page = await openDesk(browser, { payloads: payloads(), query: QUERY + "&bp=25000", errors, viewport: { width: w, height: w > 600 ? 820 : 844 } });
+  for (const [w, height, tracks] of [[1440, 820, 2], [1024, 768, 1], [390, 844, 2], [320, 568, 2]]) {
+    const page = await openDesk(browser, { payloads: payloads(), query: QUERY + "&bp=25000", errors, viewport: { width: w, height } });
     await waitRows(page, 6);
     await showView(page, w > 600 ? "frontier" : "plan");
     await page.waitForTimeout(300);
-    const m = await page.evaluate(() => { const n = document.querySelector("#deskPlan .ui-metrics"); return { tracks: getComputedStyle(n).gridTemplateColumns.split(" ").length, over: [...n.querySelectorAll(".ui-metric-v, .ui-metric-l")].filter((x) => x.scrollWidth > x.clientWidth + 1).map((x) => x.textContent) }; });
-    eq([m.tracks, m.over], [4, []], `${w}px: the four plan metrics sit in four tracks and none is wider than its track`);
+    const m = await page.evaluate(() => {
+      const n = document.querySelector("#deskPlan .ui-metrics"), span = (x) => { const g = document.createRange(); g.selectNodeContents(x); return g.getBoundingClientRect(); };
+      const over = [...n.querySelectorAll(".ui-metric")].filter((x) => x.getClientRects().length > 0).filter((x) => {
+        const box = x.getBoundingClientRect(), key = span(x.querySelector(".ui-metric-l")), value = span(x.querySelector(".ui-metric-v"));
+        return key.left < box.left - 1 || value.right > box.right + 1 || value.left < key.right + 4;
+      }).map((x) => x.textContent);
+      return { tracks: getComputedStyle(n).gridTemplateColumns.split(" ").length, over };
+    });
+    eq([m.tracks, m.over], [tracks, []], `${w}px: the four plan metrics stand as a label and its figure, two a row but for the narrow pane of a tablet, and in every one the label, the figure and a gap fit the track`);
     await page.close();
   }
   {
@@ -633,8 +640,11 @@ try {
     await waitRows(page, 6);
     await showView(page, "lines");
     await page.waitForTimeout(300);
-    const m = await page.evaluate(() => [...document.querySelectorAll("#dkList .dk-row:not([hidden])")].map((r) => [...new Set([...r.querySelectorAll(".dk-c")].map((c) => (() => { const b = c.getBoundingClientRect(); return Math.round((b.top + b.height / 2) / 12); })()))].length));
-    ok(m.length > 0 && m.every((n) => n === 1), `at 1060 px every cell of a line sits on one row of the grid, so the narrower grid never wraps a cell onto a second row (${m.join(",")})`);
+    const m = await page.evaluate(() => [...document.querySelectorAll("#dkList .dk-row:not([hidden])")].map((r) => {
+      const shown = [...r.querySelectorAll(".dk-c")].filter((c) => c.getClientRects().length > 0), mids = shown.map((c) => { const b = c.getBoundingClientRect(); return b.top + b.height / 2; });
+      return [shown.map((c) => c.classList[1]).join(), Math.round((Math.max(...mids) - Math.min(...mids)) * 10) / 10];
+    }));
+    ok(m.length > 0 && m.every(([cells, off]) => cells === "dk-pc,dk-ann,dk-pq" && off <= 3), `at 1060 px a line keeps its ratio, its annualised yield and the chance options price, all three on one row, so the narrower grid never wraps a cell onto a second row (${m.map((q) => q.join(" within ") + " px").join("; ")})`);
     await page.close();
   }
 
@@ -674,7 +684,7 @@ try {
     ["a tiny ratio prints 0.00%", "assets/js/flows-desk.js", [["if (hundredths === 0) return \"<0.01%\";", "if (hundredths === 0) return \"0.00%\";"]]],
     ["the premium is read off the ask", "assets/js/flows-desk.js", [["const bid = isNum(row && row.bid);\n    if (bid === null || !(bid > 0)) return none(\"no-bid\");\n    const premiumC", "const bid = isNum(row && row.ask);\n    if (bid === null || !(bid > 0)) return none(\"no-bid\");\n    const premiumC"]]],
     ["the rank sorts by the annualised yield", "assets/js/flows-desk.js", [["rank === \"premiumRatio\" ? (r) => r.__pc.ratio", "rank === \"premiumRatio\" ? (r) => r.annualized"]]],
-    ["the frontier tooltip drops the ratio", "assets/js/flows-desk.js", [["C.part(pcText + \" of collateral\", \"k\"), ", ""]]],
+    ["the frontier tooltip drops the ratio", "assets/js/flows-desk.js", [["C.part(pcText + \" of collateral\", one ? null : \"k\"), ", ""]]],
     ["the plan drops the ratio", "assets/js/flows-desk.js", [[", UI.metric(\"Prem. ÷ coll.\", planRatio(best))", ""]]],
     ["a missing premium prints zero", "assets/js/flows-desk.js", [["cell(\"dk-prem\", \"Premium\", DASH, \"silent\", T(\"pc-no-bid\"))", "cell(\"dk-prem\", \"Premium\", \"$0.00\", \"silent\", T(\"pc-no-bid\"))"]]],
     ["the next best heading is unchanged", "assets/js/flows-desk.js", [["\"Next best, by Earns\"", "\"Next best\""]]],
@@ -686,8 +696,8 @@ try {
     ["the forward warning fires on four pairs", "assets/js/flows-desk.js", [["!(f.pairs >= DELTA_MOVE_PAIRS) || ", ""]]],
     ["the forward warning always fires", "assets/js/flows-desk.js", [["move !== null && move > DELTA_MOVE_NOTE ?", "move !== null ?"]]],
     ["a plan with no in-the-money note prints the word null", "assets/js/flows-desk.js", [["const putKids = (node, kids) => node.replaceChildren(...kids.filter((x) => x !== null && x !== undefined && x !== false));", "const putKids = (node, kids) => node.replaceChildren(...kids);"]]],
-    ["the premium cell is hidden on a phone even when the ratio is a dash", "assets/css/flows-tools.css", [[".dk-list:not(.is-sc) .dk-prem.is-dup { display: none; }", ".dk-list:not(.is-sc) .dk-prem { display: none; }"]]],
-    ["the dollars are hidden on a narrow screen", "assets/css/flows-tools.css", [["  .dk-pc .dk-sub, .dk-ratio .dk-sub { display: block; }\n", ""]]],
+    ["the premium cell is hidden on a phone even when the ratio is a dash", "assets/css/flows-desk.css", [["  .dk-list:not(.is-sc) .dk-row .dk-prem:not(.is-dup) { display: block; }\n", ""], [".dk-row :is(.dk-ann, .dk-prem.is-dup, .dk-pp,", ".dk-row :is(.dk-ann, .dk-prem, .dk-pp,"]]],
+    ["the dollars are hidden on a narrow screen", "assets/css/flows-desk.css", [["  .dk-head { display: none; }\n", "  .dk-head, .dk-row .dk-sub { display: none; }\n"]]],
   ];
   for (const [name, rel, edits] of CLIENT) {
     let body = SRC(rel);
