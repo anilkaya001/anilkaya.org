@@ -5,6 +5,13 @@ export const NOW_INTRADAY = Date.parse("2026-10-23T15:00:00Z");
 
 export const NOW_AFTER = Date.parse("2026-10-24T01:00:00Z");
 
+const FIRMS = ["Harbor Lantern Foods", "Quiet River Systems", "Northfield Optics", "Amber Coast Energy", "Juniper"];
+
+export function namesFor(world) {
+  const t = world.universe.t.filter((x) => /\d/.test(x));
+  return { v: 1, t, nm: t.map((x, i) => FIRMS[i % FIRMS.length]), lg: t.map(() => 0) };
+}
+
 const stamps = (end, count = 8) => Array.from({ length: count }, (_, i) => new Date(end - (count - 1 - i) * 300000).toISOString());
 
 export function breadthFor(world, { date = world.session, last = null, status = "ok", end = NOW_INTRADAY - 300000 } = {}) {
