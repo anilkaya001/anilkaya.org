@@ -391,7 +391,7 @@
   const coarse = () => matchMedia("(pointer: coarse)").matches;
   function room(host, o, beside, most) {
     if (!getComputedStyle(host).contain.includes("size")) return Math.min(most, o.rows || 8);
-    return clamp(Math.floor((host.clientHeight - beside) / (coarse() ? 44 : 24)), 3, Math.min(most, o.rows && o.most ? o.rows : most));
+    return clamp(Math.floor((host.clientHeight - beside) / (parseFloat(getComputedStyle(host).getPropertyValue("--qv-h")) || (coarse() ? 44 : 24))), 3, Math.min(most, o.rows && o.most ? o.rows : most));
   }
   const heads = (cls, cells) => h("p", { class: "qv-th " + cls, "aria-hidden": "true" }, cells.map((c) => h("span", null, c)));
   const signed = (q, big, open) => h("i", { class: "qv-z", "aria-hidden": "true" }, num(q) === null ? null : h("i", { "data-tone": tone(q), "data-open": open ? "1" : null, style: { "--w": clamp(Math.abs(q) / (big || 1), 0, 1) } }));
@@ -399,7 +399,7 @@
   const day = (q, dp) => h("span", { class: "qv-n", "data-ask": "chg", "data-tone": num(q) === null ? null : tone(q) }, num(q) === null ? DASH : F.pct(q, dp === undefined ? 1 : dp, true));
 
   function movesBody(v, host, o) {
-    const n = room(host, o, v.dist ? 76 : 22, 20), rows = list(v.rows).slice(0, n), big = Math.max(...rows.map((r) => Math.abs(r[2])), v.k || 2) * 1.02, out = [];
+    const n = room(host, o, v.dist ? 76 : 22, 34), rows = list(v.rows).slice(0, n), big = Math.max(...rows.map((r) => Math.abs(r[2])), v.k || 2) * 1.02, out = [];
     if (v.dist) { const strip = h("div", { class: "qv-c is-hist" }); mount(strip, histogram(v, { label: "Every name's move in typical days", on: (m) => Math.abs(m) >= v.k, color: (m) => tone(m) || "dim", marks: [{ v: -v.k, text: F.signed(-v.k, 0) }, { v: 0, text: "0 typical days" }, { v: v.k, text: F.signed(v.k, 0) }] })); out.push(strip); }
     out.push(rows.length ? h("ol", { class: "qv-rows is-mv" }, rows.map((r) => h("li", null, nameLink(r[0]), h("span", { class: "qv-k" }, r[3] ? "report" : ""), signed(r[2], big), h("b", { class: "qv-n", "data-ask": "days" }, F.px(Math.abs(r[2]), 1) + TIMES), day(r[1])))) : quiet(v.line));
     return out;
@@ -409,7 +409,7 @@
   const PRICED = /^(?:iv|move|value|vrp|dIv|ts)/;
 
   function screenBody(v, host, o) {
-    const value = v.column === "value", board = v.column === "score", beside = (v.dist ? 60 : 0) + (value ? 18 : 0) + (v.mark ? 26 : 0), rows = list(v.rows).slice(0, room(host, o, beside, 20)), vals = rows.map((r) => r[1]).concat(v.mark ? [v.mark.v] : []), lo = v.full ? v.full[0] : Math.min(0, ...vals), hi = v.full ? v.full[1] : Math.max(0, ...vals), at = (q) => (hi - lo ? (q - lo) / (hi - lo) : 0), f = { dp: v.dp, signed: v.signed }, k = value ? "ivp" : v.column, out = [];
+    const value = v.column === "value", board = v.column === "score", beside = (v.dist ? 60 : 0) + (value ? 18 : 0) + (v.mark ? 26 : 0), rows = list(v.rows).slice(0, room(host, o, beside, 34)), vals = rows.map((r) => r[1]).concat(v.mark ? [v.mark.v] : []), lo = v.full ? v.full[0] : Math.min(0, ...vals), hi = v.full ? v.full[1] : Math.max(0, ...vals), at = (q) => (hi - lo ? (q - lo) / (hi - lo) : 0), f = { dp: v.dp, signed: v.signed }, k = value ? "ivp" : v.column, out = [];
     const line = (t, q, i, on, m) => h("li", { "data-on": on ? "1" : null }, h("span", { class: "qv-i" }, String(i)), nameLink(t), upto(at(Math.min(0, q)), at(Math.max(0, q)), v.dir ? tone(q) : PRICED.test(v.column) ? "ice" : null), board ? h("small", { class: "qv-mv", title: placesSaid(m) }, m === "new" ? "new" : num(m) ? [glyph(tone(m)), String(Math.abs(m)), h("span", { class: "visually-hidden" }, m > 0 ? " places higher" : " places lower")] : null) : null, h("b", { class: "qv-n", "data-ask": k, "data-tone": v.dir ? tone(q) : null }, say(v.unit, q, f)), value ? h("span", { class: "qv-n", "data-ask": "vrp" }, num(m) === null ? DASH : F.pts(m, 1) + " pts") : null);
     if (value) out.push(heads("is-va", ["", "", "Place in its year", "", "Less realised"]));
     out.push(h("ol", { class: "qv-rows " + (board ? "is-bd" : value ? "is-va" : "is-sc") }, rows.map((r, i) => line(r[0], r[1], i + 1, v.t === r[0], r[2])), v.mark ? line(v.mark.t, v.mark.v, v.mark.n, true, v.mark.gap) : null));

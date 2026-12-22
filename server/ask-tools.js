@@ -147,6 +147,13 @@ function placed(c, data) {
   return typeof v === "number" ? { ...c, price: v } : { ...c, lost: c.ticker + " has no stored level for " + WALL_SAID[c.at] + "." };
 }
 
+function held(calls, data) {
+  const two = calls.filter((c) => c.name === "board" && c.ticker && !c.lost);
+  if (two.length < 2) return calls;
+  const off = (c) => { const v = runTools([c], data).views[0]; return v && v.t === c.ticker ? 0 : 1; }, order = two.map((c) => [off(c), c]).sort((a, b) => a[0] - b[0]);
+  return calls.map((c) => (two.includes(c) ? order.shift()[1] : c));
+}
+
 export async function lookUp({ question, read, subject = null, page = null, names, plan = null, gather, step = null, signal = null }) {
   const pointed = Boolean(page && page.sel), gone = () => Boolean(signal && signal.aborted), done = new Set(), out = { ran: [], facts: [], silences: [], views: [], lead: [] }, seen = new Set();
   const own = pointed ? { lead: [], beside: [], calls: [] } : planOfRead(read, names), here = pointed || pointsAtPage(question) || !own.calls.length ? pagePlan(question, subject, names, page) : [];
@@ -158,14 +165,14 @@ export async function lookUp({ question, read, subject = null, page = null, name
     keys.forEach((k) => done.add(k));
     if (keys.length) data = merged(data, await gather(keys));
     if (gone()) return;
-    const sure = calls.map((c) => placed(c, data)), got = runTools(sure.filter((c) => !c.lost), pointed ? { ...data, sel: page.sel } : data);
+    const sure = held(calls.map((c) => placed(c, data)), data), got = runTools(sure.filter((c) => !c.lost), pointed ? { ...data, sel: page.sel } : data);
     got.silences.unshift(...sure.filter((c) => c.lost).map((c) => c.lost));
     for (const c of sure) if (c.at && !c.lost) for (const v of got.views) if (v.kind === "odds" && v.read && v.read.t === c.ticker) v.read.at = c.price;
     for (const f of got.facts) if (!seen.has(f.id)) { seen.add(f.id); out.facts.push(f); }
     out.ran.push(...got.ran);
     out.silences.push(...got.silences);
     out.views.push(...got.views);
-    if (first && own.lead.length) out.lead = answers(own.lead).slice(0, 3);
+    if (first && own.lead.length) out.lead = answers(held(own.lead, data)).slice(0, 3);
     if (step && (got.views.length || got.silences.length) && !gone()) step({ views: got.views, ran: got.ran, silences: got.silences, ...(first ? { lead: out.lead } : {}) });
   };
   if (read.stop && !pointed) { if (read.stop.fund) await run([{ name: "name", ticker: read.stop.fund }]); return { by: "site", guard: null, stop: read.stop, also: [], ...out }; }

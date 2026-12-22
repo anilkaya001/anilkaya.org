@@ -323,7 +323,8 @@ async function dated(browser, S, t) {
 }
 
 async function four(browser, S, t, { sizes = [[1440, 900], [2560, 1440]] } = {}) {
-  const views = B.viewsOf("tide", "sectors", "flagged", "moves");
+  const views = B.viewsOf("tide", "sectors", "flagged", "moves"), moved = views.find((v) => v.kind === "moves");
+  moved.rows = Array.from({ length: 34 }, (_, i) => [...moved.rows[i % moved.rows.length]]);
   S.ask = async (body, res, { object }) => object(res, B.answerOf(views));
   for (const [width, height] of sizes) {
     const { page, errors, close } = await B.open(browser, S, { width, height }), at = width + " px: ";
@@ -331,7 +332,8 @@ async function four(browser, S, t, { sizes = [[1440, 900], [2560, 1440]] } = {})
     await until(page, () => window.FlowsUI.barAsk && window.FlowsUI.barAsk.stats().state === "done" && document.querySelectorAll("#fxPalA .qb-v").length === 4 && document.querySelector('#fxPalA .qb-v[data-kind="flagged"] li'));
     await page.waitForTimeout(200);
     await shot(page, "four-" + width);
-    const got = await page.evaluate(() => { const v = document.querySelector(".qb-views"), box = v.getBoundingClientRect(), cards = [...v.querySelectorAll(".qb-v")].map((n) => { const r = n.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), r.bottom <= box.bottom + 1.5, n.scrollHeight <= n.clientHeight + 1]; }); return { over: v.scrollHeight - v.clientHeight, cards }; });
+    const got = await page.evaluate(() => { const v = document.querySelector(".qb-views"), box = v.getBoundingClientRect(), cards = [...v.querySelectorAll(".qb-v")].map((n) => { const r = n.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), r.bottom <= box.bottom + 1.5, n.scrollHeight <= n.clientHeight + 1]; }), low = [...v.querySelectorAll(".qb-v")].flatMap((n) => { const foot = n.querySelector(".qb-vb").getBoundingClientRect().bottom, L = [...n.querySelectorAll(".qb-vb li")].filter((x) => x.getBoundingClientRect().height > 0); return L.filter((x) => x.getBoundingClientRect().bottom > foot + 1.5).map((x) => n.dataset.kind + " " + x.textContent.slice(0, 12)); }); return { over: v.scrollHeight - v.clientHeight, cards, low, rows: v.querySelectorAll('.qb-v[data-kind="moves"] li').length }; });
+    t.eq([got.low, got.rows >= (width < 2000 ? 5 : 9)], [[], true], at + "EVERY ROW STANDS ABOVE ITS OWN FOOT, and as many as there is room for (" + got.rows + ")");
     t.ok(got.over <= 1 && got.cards.every((c) => c[2] && c[3]), at + "HOW IS THE MARKET fits one screen, nothing under the fold (" + got.over + " px over; " + JSON.stringify(got.cards) + ")");
     t.eq([new Set(got.cards.map((c) => c[0])).size, new Set(got.cards.map((c) => c[1])).size], [2, 2], at + "two by two");
     t.eq(errors, [], at + "no error");
@@ -537,14 +539,13 @@ async function press(browser, S, t) {
   await page.locator("#fxPalX").click();
   await until(page, () => window.FlowsUI.define);
   await linked(page, "s");
-  const at = await page.evaluate(() => { const n = [...document.querySelectorAll('#bdBody .lx-tc[data-k="s"]')].find((x) => { const r = x.getBoundingClientRect(); return /\d/.test(x.textContent) && r.width > 0 && r.top > 80 && r.bottom < 760; }), r = n.getBoundingClientRect(); window.__cell = n; window.__clicks = 0; window.addEventListener("click", () => { window.__clicks += 1; }, true); return [r.left + r.width / 2, r.top + r.height / 2]; });
+  const at = await page.evaluate(() => { const n = [...document.querySelectorAll('#bdBody .lx-tc[data-k="s"]')].find((x) => { const r = x.getBoundingClientRect(); return /\d/.test(x.textContent) && r.width > 0 && r.top > 80 && r.bottom < 760; }), r = n.getBoundingClientRect(); window.__cell = n; return [r.left + r.width / 2, r.top + r.height / 2]; });
   const cdp = await ctx.newCDPSession(page), touch = (type, points) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points });
   await touch("touchStart", [{ x: at[0], y: at[1] }]);
   await page.waitForTimeout(700);
   await touch("touchEnd", []);
   t.ok(await until(page, () => document.querySelector("#fxPop:popover-open .qd")), "ON A PHONE a long press explains the figure under the finger");
-  await page.waitForTimeout(120);
-  await page.evaluate(() => { if (!window.__clicks) window.__cell.querySelector("a").click(); }).catch(() => null);
+  await page.evaluate(() => window.__cell.querySelector("a").click()).catch(() => null);
   await page.waitForTimeout(300);
   t.eq(new URL(page.url()).pathname, "/flows/long/", "and letting go does not follow the link it stands in, in a browser that sends the click as well");
   await shot(page, "phone-explained");
@@ -587,12 +588,13 @@ const PLANTS = [
   ["the field on top on a phone", phone, { "flows.css": [["  .flows-body dialog.ui-pal.qb[open] { flex-direction: column-reverse; }", ""]] }],
   ["a box that jumps when its files land", cold, { "flows-bar.css": [[".qb-send { display: none; }", ".qb-send { display: none; } .flows-body dialog.ui-pal.qb { height: 560px; }"]] }],
   ["the closing key that loses the answer", onward, { "flows-bar.js": [["const returned = () => S.mode === \"find\"", "const returned = () => S.mode === \"never\""]] }],
+  ["rows counted by the height of a smaller screen", four, { "flows-bar-views.js": [["parseFloat(getComputedStyle(host).getPropertyValue(\"--qv-h\")) || ", ""]] }],
   ["the follow-up sent without being asked", light, { "flows-bar-define.js": [["UI.shell.openPalette(q); }", "UI.shell.openPalette(q); window.FlowsUI.bar.ask(q); }"]] }],
   ["the row's link followed when a figure is asked about", light, { "flows-bar.js": [["const [x, y, n] = [e.clientX, e.clientY, e.target];\n      e.preventDefault();\n      e.stopPropagation();", "const [x, y, n] = [e.clientX, e.clientY, e.target];"]] }],
   ["the place among names turned round", light, { "flows-bar-define.js": [["among = p.pct + \"% of \"", "among = (100 - p.pct) + \"% of \""]] }],
   ["a live volatility given the close's share of its year", readings, { "flows-bar.js": [["[was ? F.pct(q.moved, 1) + \" at \" + F.day(S.session) : null, ", "[null, "]] }],
   ["a figure ranked by another day's reading", light, { "flows-bar-define.js": [["moved = day && p.said !== null && digits(printed(hit.el)) !== digits(p.said)", "moved = false"]] }],
-  ["the long press that also opens the row", press, { "flows-bar.js": [["if (P.held) { P.held = false; e.preventDefault(); e.stopPropagation(); return; }", ""], ["P.held = window.FlowsUI.define.at(n);", "P.held = false; window.FlowsUI.define.at(n);"]] }],
+  ["the long press that also opens the row", press, { "flows-bar.js": [["if (P.held) { e.preventDefault(); e.stopPropagation(); return; }", ""]] }],
 ];
 
 const CASES = [["finder", FINDER], ["answer", ANSWER], ["explain", EXPLAIN], ["kinds", [["kinds", kinds], ["dated", dated], ["four", four]]]], half = Math.ceil(PLANTS.length / 2);

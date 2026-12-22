@@ -276,7 +276,7 @@
     UI.defer("bar-ask", { when: "now", el: body, label: "The Neuron" }).then(() => { const a = window.FlowsUI.barAsk; if (a) a.ask(said); });
   }
 
-  const ASKED = "#flowsMain, #fxPalA", P = { alt: false, timer: 0, x: 0, y: 0, held: false };
+  const ASKED = "#flowsMain, #fxPalA", P = { alt: false, timer: 0, x: 0, y: 0, held: false, n: 0 }, AFTER_MS = 600;
   const define = () => (document.querySelector('i[data-defer="define"]') ? UI.defer("define", { when: "now", el: document.getElementById("flowsMain"), label: "Definitions" }).then(() => window.FlowsUI.define) : Promise.resolve(null));
   const under = (e) => { const D = window.FlowsUI.define; return D ? D.under(e.clientX, e.clientY, e.target) : null; };
   const hold = (on) => document.documentElement.classList.toggle("qb-press", on);
@@ -301,7 +301,7 @@
     document.addEventListener("keyup", (e) => { if (e.key === "Alt") dark(); }, true);
     window.addEventListener("blur", dark);
     document.addEventListener("click", (e) => {
-      if (P.held) { P.held = false; e.preventDefault(); e.stopPropagation(); return; }
+      if (P.held) { e.preventDefault(); e.stopPropagation(); return; }
       if (!e.altKey || e.button > 0 || !(e.target instanceof Element) || !e.target.closest(ASKED)) return;
       const [x, y, n] = [e.clientX, e.clientY, e.target];
       e.preventDefault();
@@ -310,6 +310,7 @@
     }, true);
     document.addEventListener("pointerdown", (e) => {
       P.held = false;
+      P.n += 1;
       if (e.pointerType !== "touch" || !e.isPrimary || !(e.target instanceof Element)) return;
       const n = under(e);
       if (!n) return;
@@ -319,7 +320,8 @@
       P.timer = setTimeout(() => { lift(); P.held = window.FlowsUI.define.at(n); if (P.held && navigator.vibrate) navigator.vibrate(8); }, 480);
     }, { passive: true });
     document.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse" && e.altKey !== P.alt) (e.altKey ? lamp : dark)(); if (P.timer && Math.hypot(e.clientX - P.x, e.clientY - P.y) > 9) lift(); }, { passive: true });
-    for (const t of ["pointerup", "pointercancel"]) document.addEventListener(t, lift, { passive: true });
+    const done = () => { lift(); if (P.held) setTimeout((n) => { if (P.n === n) P.held = false; }, AFTER_MS, P.n); };
+    for (const t of ["pointerup", "pointercancel"]) document.addEventListener(t, done, { passive: true });
     document.addEventListener("scroll", () => { if (P.timer) lift(); }, { passive: true, capture: true });
     document.addEventListener("contextmenu", (e) => { if (P.timer || P.held) e.preventDefault(); });
     if (window.matchMedia("(pointer: coarse)").matches) define();

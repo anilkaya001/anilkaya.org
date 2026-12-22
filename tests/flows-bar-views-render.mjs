@@ -147,7 +147,7 @@ const PLANTS = [
   ["a day of reports with no moves", FILE, [["alone && moved ? went(r) : null", "null"]], { sizes: [{ w: 495 }], keys: ["traded"] }],
   ["five empty days above the answer", FILE, [["const grid = days.some((d) => d.n > 0) ||", "const grid = days.length > 0 ||"]], { sizes: [{ w: 374 }], keys: ["quiet"] }],
   ["the first six days whatever was asked", FILE, [["near = window9(all, on, 6);", "near = all.slice(0, 6);"]], { sizes: [{ w: 374 }], keys: ["late"] }],
-  ["every row the view holds, room or not", FILE, [["return clamp(Math.floor((host.clientHeight - beside) / (coarse() ? 44 : 24)), 3,", "return clamp(99, 3,"]], { sizes: [{ w: 495, h: 420 }], keys: ["moves", "rank", "flagged"] }],
+  ["every row the view holds, room or not", FILE, [["return clamp(Math.floor((host.clientHeight - beside) / (parseFloat(getComputedStyle(host).getPropertyValue(\"--qv-h\")) || (coarse() ? 44 : 24))), 3,", "return clamp(99, 3,"]], { sizes: [{ w: 495, h: 420 }], keys: ["moves", "rank", "flagged"] }],
   ["calls and puts in green and red figures", FILE, [["const FLAT = new Set([\"from\", \"netCalls\", \"netPuts\"]);", "const FLAT = new Set();"]], { sizes: [{ w: 495 }], keys: ["tide"] }],
   ["two figures of one size", SHEET, [[".qb-vf .is-lead dd b {", ".qb-vf .is-none dd b {"]], { sizes: [{ w: 495 }], keys: ["name", "vol"] }],
 ];
