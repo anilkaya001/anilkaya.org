@@ -146,7 +146,7 @@ function lineFaults(s, r, tag) {
 }
 
 async function open(browser, o = {}) {
-  const page = await openDesk(browser, { payloads: o.payloads || world(), query: o.query || Q + "&risk=d30", errors: o.errors || [], viewport: o.viewport || { width: 1440, height: 900 }, onChain: o.onChain || null, before: o.build ? (p) => p.route(new RegExp("/" + o.build.rel.replace(/[.]/g, "\\.") + "(\\?.*)?$"), (r) => r.fulfill({ contentType: "text/javascript", body: o.build.text })) : null });
+  const page = await openDesk(browser, { payloads: o.payloads || world(), query: o.query || Q + "&risk=d30", errors: o.errors || [], viewport: o.viewport || { width: 1440, height: 900 }, touch: o.touch === true, onChain: o.onChain || null, before: o.build ? (p) => p.route(new RegExp("/" + o.build.rel.replace(/[.]/g, "\\.") + "(\\?.*)?$"), (r) => r.fulfill({ contentType: o.build.rel.endsWith(".css") ? "text/css" : "text/javascript", body: o.build.text })) : null });
   if (!o.raw) await page.waitForFunction(() => window.FlowsUI && window.FlowsUI.deskKit && document.querySelectorAll(".desk-chip.is-ok").length === document.querySelectorAll(".desk-chip").length && document.querySelector("#dkScatter svg"), null, { timeout: 45000 });
   await page.waitForTimeout(250);
   return page;
@@ -334,9 +334,25 @@ const BLOCKS = {
     await page.close();
     return bad;
   },
+
+  async finger(browser, build, errors = []) {
+    const bad = [], page = await open(browser, { build, errors, touch: true, viewport: { width: 390, height: 844 }, payloads: { SYX101: syxChain("SYX101", { spot: 100 }) }, query: "?t=SYX101&strategy=sc&risk=d30" });
+    try {
+      await page.waitForSelector("#dkTerms:not([hidden])", { timeout: 30000 });
+      await calm(page);
+      const s = await page.evaluate(() => { const n = document.getElementById("dkTerms"), c = getComputedStyle(n, "::before"), b = n.getBoundingClientRect(), y = b.top + b.height / 2, hit = (dy) => { const e = document.elementFromPoint(b.left + 30, y + dy); return !!e && n.contains(e); }; return { coarse: matchMedia("(pointer: coarse)").matches, word: c.content, place: c.position, wide: Number.parseFloat(c.width), over: hit(-20), under: hit(20) }; });
+      if (!s.coarse) bad.push("the page was not opened with a finger");
+      if (s.word !== '"Terms: "' || s.place !== "static" || !(s.wide > 20)) bad.push(`the terms control reads ${s.word}, ${s.place}, ${s.wide} px wide`);
+      if (!s.over || !s.under) bad.push("the terms control is under 40 px tall to a finger");
+    } catch (e) { bad.push("stopped: " + String(e.message).split("\n")[0]); }
+    await page.close();
+    return bad;
+  },
 };
 
 const MUT = [
+  ["finger", "a terms control that loses its word under a finger", "assets/css/flows-desk.css", [["  .flows-body[data-lux] .dk .dk-terms::before { content: \"Terms: \"; position: static; }\n", ""]]],
+  ["finger", "a terms control that cuts its own touch area", "assets/css/flows-desk.css", [["max-width: none; overflow: visible;", "max-width: none; overflow: hidden;"]]],
   ["risk", "a list that ignores the accepted risk", DESK, [["v.shown = v.all.filter(inRisk);", "v.shown = v.all;"]]],
   ["risk", "a drag that is never written down", DESK, [["n.classList.remove(\"is-drag\"); setRisk(from(e), true); };", "n.classList.remove(\"is-drag\"); setRisk(from(e), false); };"]]],
   ["risk", "lights outside the risk left at full strength", SCENE, [["      if (off) m.setAttribute(\"data-off\", \"\");\n", ""]]],
@@ -364,7 +380,7 @@ try {
   for (const [i, name] of names.entries()) {
     if ((only && !only.has(name)) || i % of !== at - 1) continue;
     const errors = [], bad = await BLOCKS[name](browser, null, errors);
-    eq(bad, [], `THE DESK, ${name}: ${{ risk: "the list, the lights, the count and the address hold exactly the lines inside the accepted delta or chance, by the keys and by the pointer", choice: "the sentence, the figures, the picture and the lit row are one line, the first inside the risk or the reader's own", cash: "with a balance the line named is the one whose time value earns the most on it", reads: "a failed read says so with a Retry that works, and one on its way is never called quiet", short: "a short call is named, limited and drawn by the same rules", unset: "with no line inside the usual limit and none set by the reader, the desk opens on the nearest eight and says the limit it took" }[name]}`);
+    eq(bad, [], `THE DESK, ${name}: ${{ risk: "the list, the lights, the count and the address hold exactly the lines inside the accepted delta or chance, by the keys and by the pointer", choice: "the sentence, the figures, the picture and the lit row are one line, the first inside the risk or the reader's own", cash: "with a balance the line named is the one whose time value earns the most on it", reads: "a failed read says so with a Retry that works, and one on its way is never called quiet", short: "a short call is named, limited and drawn by the same rules", unset: "with no line inside the usual limit and none set by the reader, the desk opens on the nearest eight and says the limit it took", finger: "under a finger the terms control keeps its word and a full target" }[name]}`);
     eq(errors, [], `${name}: no page error`);
     for (const [, what, rel, edits] of MUT.filter((m) => m[0] === name)) {
       const caught = await BLOCKS[name](browser, { rel, text: patched(rel, edits, what) });

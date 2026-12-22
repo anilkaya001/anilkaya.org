@@ -232,6 +232,8 @@ CHECKS["field"] = async (browser, mutate) => {
   const rows = (await memberBody("/api/flows/flowlab/screen?preset=premium", W)).x.rows;
   const shown = rows.filter((r) => r.premC > 0 && (r.ratios.voi > 0 || (r.oi === 0 && r.vol > 0)));
   const at = await s.page.evaluate(() => { const box = document.getElementById("flField").getBoundingClientRect(); return { dots: Object.fromEntries([...document.querySelectorAll("#flField .fl-dot")].map((g) => { const b = g.getBoundingClientRect(); return [g.getAttribute("data-c"), { x: b.left + b.width / 2 - box.left, y: b.top + b.height / 2 - box.top }]; })), text: [...document.querySelectorAll("#flField svg text")].map((t) => t.textContent) }; });
+  const under = await s.page.evaluate(() => { const box = (n) => n.getBoundingClientRect(), ticks = [...document.querySelectorAll("#flField svg text.lx-tx-3[x='0']")].map(box), tags = [...document.querySelectorAll("#flField .fl-tag")]; return { ticks: ticks.length, tags: tags.length, over: tags.filter((n) => { const b = box(n); return ticks.some((t) => b.left < t.right - 0.5 && t.left + 0.5 < b.right && b.top < t.bottom - 2 && t.top + 2 < b.bottom); }).map((n) => n.textContent) }; });
+  if (!under.ticks || !under.tags || under.over.length) bad.push("the field names " + under.tags + " contracts over " + under.ticks + " figures, these on a figure: " + under.over.join("|"));
   if (Object.keys(at.dots).sort().join() !== shown.map((r) => r.c).sort().join()) bad.push("the field draws " + Object.keys(at.dots).join() + " not " + shown.map((r) => r.c).join());
   const near = (a, b) => Math.abs(a - b) <= 3;
   for (const a of shown) for (const b of shown) {

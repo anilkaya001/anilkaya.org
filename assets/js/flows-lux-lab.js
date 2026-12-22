@@ -25,6 +25,8 @@
 
   const meets = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
   const hugs = (m, b) => m.y0 < b.y1 && b.y0 < m.y1 && ((b.anchor !== "start" && m.x1 <= b.x0 && b.x0 - m.x1 < 12) || (b.anchor !== "end" && m.x0 >= b.x1 && m.x0 - b.x1 < 12));
+  const figuresOf = (ticks, at, wide) => ticks.map((t) => { const y = Math.round(at(t.v)); return { x0: 0, x1: wide(t.text), y0: y - 14, y1: y }; });
+
   function placeTags(items, o) {
     const out = [], taken = (o.keep || []).slice(), marks = items.map((q) => ({ id: q.id, x0: q.x - q.r, x1: q.x + q.r, y0: q.y - q.r, y1: q.y + q.r }));
     for (const q of items) {
@@ -54,7 +56,7 @@
     return out;
   }
 
-  const pure = Object.freeze({ scaleOf, logEnds, logTicks, placeTags, rowsOf, inkOf, triangle, timeTicks });
+  const pure = Object.freeze({ scaleOf, logEnds, logTicks, figuresOf, placeTags, rowsOf, inkOf, triangle, timeTicks });
   if (typeof document === "undefined") { globalThis.__LabSceneTest = pure; return; }
 
   const UI = window.FlowsUI, L = UI && UI.lux;
@@ -100,7 +102,7 @@
         s("path", { class: "lx-rule-m", d: `M${x} ${base + 1}v4` }, back);
         s("text", { class: "lx-tx-3", x, y: base + 17, "text-anchor": x - w < 0 ? "start" : "middle", text: t.text }, back);
       }
-      const keep = [];
+      const keep = figuresOf(d.y.ticks, Y, widthOf);
       if (d.guide && d.guide.v > d.x.lo && d.guide.v < d.x.hi) {
         const x = Math.round(X(d.guide.v)) + 0.5;
         s("path", { class: "lx-rule-r", d: `M${x} ${y0 - 10}V${base}` }, back);
