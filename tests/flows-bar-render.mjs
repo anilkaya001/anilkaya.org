@@ -343,7 +343,7 @@ async function today(browser, S, t) {
   await shot(page, "today");
   const got = await page.evaluate(() => {
     const svg = document.querySelector('#fxPalA .qb-v[data-kind="tide"] .qb-vc svg'), base = svg.querySelector("line.base:not([y1='" + svg.querySelectorAll("line.base")[0].getAttribute("y1") + "'])") || svg.querySelectorAll("line.base")[0], net = svg.querySelector("path.ln.draw"), pts = net.getAttribute("d").slice(1).split("L").map((q) => q.split(" ").map(Number)), dot = svg.querySelector("circle.ring");
-    const bars = [...document.querySelectorAll('#fxPalA .qb-v[data-kind="sectors"] .qb-rows > li')].map((li) => { const z = li.querySelector(".qb-z"), i = z.querySelector("i"), a = z.getBoundingClientRect(), b = i.getBoundingClientRect(); return { on: li.hasAttribute("data-on"), name: li.querySelector("b").textContent, half: a.width / 2, w: b.width, side: b.left + b.width / 2 >= a.left + a.width / 2 ? 1 : -1, said: li.children[2].textContent, cut: li.querySelector("b").scrollWidth > li.querySelector("b").clientWidth + 1 }; });
+    const bars = [...document.querySelectorAll('#fxPalA .qb-v[data-kind="sectors"] .qb-rows > li')].map((li) => { const z = li.querySelector(".qb-z"), i = z.querySelector("i"), a = z.getBoundingClientRect(), b = i.getBoundingClientRect(); return { on: li.hasAttribute("data-on"), name: li.querySelector("b").textContent, half: a.width / 2, w: b.width, side: b.left + b.width / 2 >= a.left + a.width / 2 ? 1 : -1, said: li.children[2].textContent, hollow: /^rgba\(0, 0, 0, 0\)$/.test(getComputedStyle(i).backgroundColor) && getComputedStyle(i).boxShadow !== "none", hue: li.children[2].dataset.tone || null, cut: li.querySelector("b").scrollWidth > li.querySelector("b").clientWidth + 1 }; });
     return { pts, dot: [Number(dot.getAttribute("cx")), Number(dot.getAttribute("cy"))], zero: [...svg.querySelectorAll("line.base")].map((l) => Number(l.getAttribute("y1"))), wide: Number(svg.querySelector("line.base").getAttribute("x2")), fills: [...svg.querySelectorAll("path.fade")].length, words: [...svg.querySelectorAll("text")].map((x) => x.textContent), bars };
   });
   const P = tide.points, n = P.length, hi = P.reduce((b, p, i) => (p[1] > P[b][1] ? i : b), 0), lo = P.reduce((b, p, i) => (p[1] < P[b][1] ? i : b), 0), yOf = (v) => got.pts[hi][1] + ((P[hi][1] - v) / (P[hi][1] - P[lo][1])) * (got.pts[lo][1] - got.pts[hi][1]);
@@ -355,6 +355,8 @@ async function today(browser, S, t) {
   const big = Math.max(...sec.rows.map((r) => Math.abs(r[2])));
   t.ok(got.bars.length === 11 && got.bars.every((b, i) => b.name === sec.rows[i][1] && Math.abs(b.w - (Math.abs(sec.rows[i][2]) / big) * b.half) < 1.1 && b.side === Math.sign(sec.rows[i][2])), "THE SECTORS: each bar as long as its lean, on its own side (" + got.bars.filter((b, i) => Math.abs(b.w - (Math.abs(sec.rows[i][2]) / big) * b.half) >= 1.1).map((b) => b.name) + ")");
   t.eq([got.bars.filter((b) => b.on).map((b) => b.name), got.bars.filter((b) => b.cut).length], [["Information Technology"], 0], "the one asked about is marked, and no name is cut");
+  const slim = sec.rows.filter((r) => r[5] !== null && r[5] < sec.floor).map((r) => r[1]);
+  t.eq([slim.length, got.bars.filter((b) => b.hollow).map((b) => b.name), got.bars.filter((b) => b.hue === null).map((b) => b.name), got.bars.filter((b) => / on \$[\d.]+K of premium$/.test(b.said)).map((b) => b.name)], [2, slim, slim, slim], "a lean on little premium is hollow, wears no hue and is spoken with its amount");
   t.eq(errors, [], "no error");
   await close();
 }
@@ -624,6 +626,7 @@ const PLANTS = [
   ["the place among names turned round", light, { "flows-bar-define.js": [["among = p.pct + \"% of \"", "among = (100 - p.pct) + \"% of \""]] }],
   ["contracts squeezed out by their side bars", (b, S, t) => four(b, S, t, { sizes: [[2560, 1440]] }), { "flows-bar-ask.css": [["  .qb-pair.is-fl .qb-side { display: none; }\n", ""], ["  .qb-pair.is-fl .qb-rows > li { grid-template-columns: 78px minmax(0, 1fr) 60px; }\n", ""]] }],
   ["a tide that fills the whole width before the close", today, { "flows-bar-views.js": [["to = Math.max(num(v.to) ?? last[0], last[0]), x = C.lin(from, to, 2, w - right);", "to = last[0], x = C.lin(from, to, 2, w - right);"]] }],
+  ["a lean on a few thousand dollars drawn as firm", today, { "flows-bar-views.js": [["num(r[5]) < (num(v.floor) ?? 0)", "false"]] }],
   ["every sector's bar on the bullish side", today, { "flows-bar-ask.css": [[".qb-z > i[data-tone=\"down\"] { right: 50%; left: auto;", ".qb-z > i[data-tone=\"down\"] { "]] }],
   ["a live reading drawn at the close's height", dated, { "flows-bar-views.js": [["cy: fx(y(now)), r: 4", "cy: fx(y(thirty.iv)), r: 4"]] }],
   ["a comparison that hides which row is live", dated, { "flows-bar-views.js": [["r.key === \"chg\" && v.moved ? F.time(v.moved) : DASH", "DASH"]] }],

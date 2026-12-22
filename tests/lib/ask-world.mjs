@@ -99,7 +99,7 @@ export function market({ n = 20, seed = 11, start = 1.76e7, drift = -9e6, turn =
   let c = start, p = -4e6;
   for (let i = 0; i < n; i++) { t.push(new Date(open + i * 3e5).toISOString()); ncp.push(Math.round(c)); npp.push(Math.round(p)); c += (i >= n - 1 - turn ? 1.4e7 : drift) + 2.4e7 * (rnd() - 0.5); p += 1.1e7 * (rnd() - 0.5); }
   return { v: 1, key: "live:market", session: TODAY, fresh: { readAt: new Date(NOW).toISOString() }, tide: { status: "ok", date: TODAY, basis: "cumulative", t, ncp, npp, net: ncp.map((v, i) => v - npp[i]) },
-    sectors: { status: "ok", rows: FUNDS.map(([etf, name, lean, net, chg]) => ({ etf, name, lean, net, chg })) } };
+    sectors: { status: "ok", rows: FUNDS.map(([etf, name, lean, net, chg]) => { const all = net === null ? null : Math.round(Math.abs(net / lean)); return { etf, name, lean, net, chg, bull: all === null ? null : (all + net) / 2, bear: all === null ? null : (all - net) / 2 }; }) } };
 }
 
 export const board = (side = "long") => ({ side, status: "ok", sessionDate: DAY, generatedAt: BUILT, rows: Array.from({ length: 26 }, (_, i) => ({ t: "SY" + (side === "long" ? "L" : "S") + String(100 + i), r: i + 1, s: (side === "long" ? 1 : -1) * (92 - 2 * i), nw: i % 6 === 2, dr: i % 6 === 2 ? null : [3, 0, -2, 7, -1][i % 5] })) });

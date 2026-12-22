@@ -1,8 +1,9 @@
-import { count, dayOf, envelope, fact, figure, fin, kept, money, nothing, pct, round, shortDay, str } from "./flows-ask-kit.js";
+import { dayOf, envelope, fact, figure, fin, kept, money, nothing, pct, round, shortDay, str } from "./flows-ask-kit.js";
+import { CLASSIFIED_FLOOR_CENTS } from "./flows-sides.js";
 import { boundaries, clock, instantOf } from "./flows-time.js";
 
 const HOUR = 36e5;
-export const DAY_VIEW = Object.freeze({ points: 90, least: 2, sectors: 11, level: 0.0005 });
+export const DAY_VIEW = Object.freeze({ points: 90, least: 2, floor: CLASSIFIED_FLOOR_CENTS / 100 });
 
 export const SECTOR_FUND = Object.freeze({ XLK: "Technology", XLC: "Communication Services", XLY: "Consumer Cyclical", XLP: "Consumer Defensive", XLF: "Financial Services", XLV: "Healthcare", XLI: "Industrials", XLE: "Energy", XLB: "Basic Materials", XLU: "Utilities", XLRE: "Real Estate" });
 
@@ -41,27 +42,29 @@ export function tideLook(doc) {
 export function sectorRows(doc) {
   const S = doc && doc.sectors;
   return (S && S.status === "ok" && Array.isArray(S.rows) ? S.rows : []).filter((r) => r && typeof r.etf === "string" && Object.hasOwn(SECTOR_FUND, r.etf) && fin(r.lean) !== null)
-    .map((r) => ({ t: r.etf, name: str(r.name) || SECTOR_FUND[r.etf], lean: r.lean, net: fin(r.net), chg: fin(r.chg) })).sort((a, b) => b.lean - a.lean || (a.t < b.t ? -1 : 1));
+    .map((r) => ({ t: r.etf, name: str(r.name) || SECTOR_FUND[r.etf], lean: r.lean, net: fin(r.net), chg: fin(r.chg), gross: fin(r.bull) === null || fin(r.bear) === null ? null : r.bull + r.bear })).sort((a, b) => b.lean - a.lean || (a.t < b.t ? -1 : 1));
 }
 
 const way = (v) => (v > 0 ? "bullish" : v < 0 ? "bearish" : "level");
+const thin = (r) => r.gross !== null && r.gross < DAY_VIEW.floor;
 const lined = (rows, key, dp) => rows.map((r) => r.name + " (" + r.t + ") " + pct(r[key], dp, true)).join(", ");
 
 export function sectorsLook(doc, { sector = null } = {}) {
   const rows = sectorRows(doc), day = dayOf(doc && doc.session), at = readOf(doc), when = instantOf(at);
   if (rows.length < DAY_VIEW.least || !day) return nothing("No sector tides are stored for the session.");
-  const S = doc.sectors.rows, index = S.find((r) => r && r.etf === "SPY" && fin(r.lean) !== null) || null, up = rows.filter((r) => r.lean > 0).length, first = rows[0], last = rows[rows.length - 1], mine = sector ? rows.findIndex((r) => SECTOR_FUND[r.t] === sector) : -1, own = mine < 0 ? null : rows[mine];
+  const S = doc.sectors.rows, index = S.find((r) => r && r.etf === "SPY" && fin(r.lean) !== null) || null, up = rows.filter((r) => r.lean > 0).length, slight = rows.filter(thin), told = rows.length - slight.length < DAY_VIEW.least ? rows : rows.filter((r) => !thin(r)), first = told[0], last = told[told.length - 1], under = "under " + money(DAY_VIEW.floor), mine = sector ? rows.findIndex((r) => SECTOR_FUND[r.t] === sector) : -1, own = mine < 0 ? null : rows[mine];
   const stamp = (when === null ? "" : " at " + clock(when)) + " on " + day, moved = rows.filter((r) => r.chg !== null).sort((a, b) => b.chg - a.chg), n = rows.length;
   const facts = [
     fact("sectors/lean", "By net over gross option premium" + stamp + " the sector funds lean, most bullish first: " + lined(rows, "lean", 1) + ".", "sectors", at, rows.map((r) => r.t)),
     moved.length > 1 ? fact("sectors/day", "On the day" + stamp + " the sector funds moved, best first: " + lined(moved, "chg", 2) + ".", "sectors", at, rows.map((r) => r.t)) : null,
+    slight.length ? fact("sectors/thin", "Only " + under + " of option premium stands behind these leans: " + slight.map((r) => r.name + " (" + r.t + ")").join(", ") + ".", "sectors", at, slight.map((r) => r.t)) : null,
     index ? fact("sectors/index", "The S&P 500 fund (SPY) leans " + way(index.lean) + " by the same measure, " + pct(index.lean, 1, true) + ".", "sectors", at, ["SPY"]) : null,
     own ? fact("sectors/" + own.t, own.name + " ranks number " + (mine + 1) + " of " + n + " sector funds by that lean, at " + pct(own.lean, 1, true) + (own.chg === null ? "" : ", and is " + pct(own.chg, 2, true) + " on the day") + ".", "sectors", at, [own.t]) : null,
   ].filter(Boolean);
   const pair = first.lean > 0 && last.lean < 0 ? first.name + " leans most bullish, " + pct(first.lean, 1, true) + "; " + last.name + " most bearish, " + pct(last.lean, 1, true) + "." : first.lean > 0 ? first.name + " leans most bullish, " + pct(first.lean, 1, true) + "; " + last.name + " least, " + pct(last.lean, 1, true) + "." : last.name + " leans most bearish, " + pct(last.lean, 1, true) + "; " + first.name + " least, " + pct(first.lean, 1, true) + ".";
   return { facts, used: rows.length, view: envelope("sectors", "Sector tides", { at, session: day, live: true, sub: "Net over gross option premium, " + shortDay(day), open: [["SECT", null], ["TIDE", null]],
-    rows: rows.map((r) => [r.t, r.name, round(r.lean, 6), r.net, kept(r.chg)]), mark: own ? own.t : null,
-    note: up + " of " + count(n, "sector fund") + (up === 1 ? " leans" : " lean") + " bullish" + (index ? "; the S&P 500 fund, " + pct(index.lean, 1, true) : "") + ".",
-    line: own ? own.name + " leans " + way(own.lean) + ", " + pct(own.lean, 1, true) + ", number " + (mine + 1) + " of " + n + " sector funds." : pair,
+    floor: DAY_VIEW.floor, rows: rows.map((r) => [r.t, r.name, round(r.lean, 6), r.net, kept(r.chg), r.gross]), mark: own ? own.t : null,
+    note: up + " of " + n + (up === 1 ? " leans" : " lean") + " bullish" + (index ? "; the S&P 500 fund, " + pct(index.lean, 1, true) : "") + "." + (slight.length ? " Hollow: " + under + " of premium." : ""),
+    line: own ? own.name + " leans " + way(own.lean) + ", " + pct(own.lean, 1, true) + (thin(own) ? ", on only " + money(own.gross) + " of premium." : ", number " + (mine + 1) + " of " + n + " sector funds.") : pair,
   }) };
 }

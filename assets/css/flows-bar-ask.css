@@ -107,6 +107,7 @@
 .qb-z > i { position: absolute; inset-block: 0; left: 50%; width: calc(var(--w) * 50%); border-radius: 0 3px 3px 0; background: var(--up-mark); }
 .qb-z > i[data-tone="down"] { right: 50%; left: auto; border-radius: 3px 0 0 3px; background: var(--down-mark); }
 .qb-z > i[data-open] { background: none; box-shadow: inset 0 0 0 1.5px var(--s-gray); }
+.qb-rows [data-thin] { color: var(--label-2); font-weight: 400; }
 .qb-hb > i { position: absolute; inset-block: 0; left: calc(var(--a) * 100%); width: max(2px, calc((var(--b) - var(--a)) * 100%)); border-radius: 0 3px 3px 0; background: var(--s-blue); }
 .qb-hb > i[data-tone="up"] { background: var(--up-mark); }
 .qb-hb > i[data-tone="down"] { background: var(--down-mark); }

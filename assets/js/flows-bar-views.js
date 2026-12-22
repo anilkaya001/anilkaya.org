@@ -267,9 +267,9 @@
   }
 
   function sectorsBody(v) {
-    const rows = list(v.rows), big = Math.max(...rows.map((r) => Math.abs(num(r[2]) ?? 0)), 0.01);
+    const rows = list(v.rows), big = Math.max(...rows.map((r) => Math.abs(num(r[2]) ?? 0)), 0.01), thin = (r) => num(r[5]) !== null && num(r[5]) < (num(v.floor) ?? 0);
     return [h("p", { class: "qb-th is-sec", "aria-hidden": "true" }, h("span", null, "Sector fund"), h("span", { class: "qb-ways" }, h("span", null, "Bearish"), h("span", null, "Bullish")), h("span", null, "Lean"), h("span", null, "Net"), h("span", null, "Day")),
-      h("ol", { class: "qb-rows is-sec" }, rows.map((r) => h("li", { "data-on": v.mark === r[0] ? "1" : null }, h("span", { title: r[1] + ", " + r[0] }, h("b", null, r[1]), h("small", null, r[0])), zBar(r[2], big), h("b", { class: "qb-n", "data-ask": "sector", "data-tone": tone(r[2]) }, F.pct(r[2], 1, true)), h("span", { class: "qb-n" }, num(r[3]) === null ? DASH : F.money(r[3], true)), h("span", { class: "qb-n", "data-ask": "chg", "data-tone": tone(num(r[4]) ?? 0) }, num(r[4]) === null ? DASH : F.pct(r[4], 1, true)))))];
+      h("ol", { class: "qb-rows is-sec" }, rows.map((r) => h("li", { "data-on": v.mark === r[0] ? "1" : null }, h("span", { title: r[1] + ", " + r[0] }, h("b", null, r[1]), h("small", null, r[0])), zBar(r[2], big, thin(r)), h("b", { class: "qb-n", "data-ask": "sector", "data-tone": thin(r) ? null : tone(r[2]), "data-thin": thin(r) ? "1" : null }, F.pct(r[2], 1, true), thin(r) ? h("span", { class: "visually-hidden" }, " on " + F.money(r[5]) + " of premium") : null), h("span", { class: "qb-n" }, num(r[3]) === null ? DASH : F.money(r[3], true)), h("span", { class: "qb-n", "data-ask": "chg", "data-tone": tone(num(r[4]) ?? 0) }, num(r[4]) === null ? DASH : F.pct(r[4], 1, true)))))];
   }
 
   const steps = (lo, hi) => { const out = [], from = Math.floor(Math.log10(lo)); for (let k = from; k <= Math.log10(hi); k++) for (const m of hi / lo > 20 ? [1, 2.5, 5] : [1, 1.5, 2, 3, 5, 7]) { const q = m * 10 ** k; if (q >= lo && q <= hi) out.push(q); } return out; };
@@ -288,7 +288,7 @@
     };
   }
 
-  const zBar = (z, big) => h("i", { class: "qb-z", "aria-hidden": "true" }, h("i", { "data-tone": tone(z), style: { "--w": clamp(Math.abs(z) / big, 0, 1) } }));
+  const zBar = (z, big, open) => h("i", { class: "qb-z", "aria-hidden": "true" }, h("i", { "data-tone": tone(z), "data-open": open ? "1" : null, style: { "--w": clamp(Math.abs(z) / big, 0, 1) } }));
 
   function movesBody(v, n) {
     const rows = list(v.rows).slice(0, n), big = Math.max(...rows.map((r) => Math.abs(r[2])), v.k || 2) * 1.02, out = [];
@@ -385,7 +385,7 @@
     partners: (v) => ({ head: ["Name", "Rank correlation", "Day"], rows: list(v.rows).map((r) => [r[0], F.px(r[1], 2), num(r[2]) === null ? DASH : F.pct(r[2], 1, true)]) }),
     ledger: (v) => ({ head: ["Sector", "Premium", "Bought less sold", "Side unknown"], rows: list(v.rows).map((r) => [r[0], F.money(r[1]), num(r[2]) === null ? DASH : F.money(r[2], true), F.money(r[3])]) }),
     tide: (v) => ({ head: ["Time", "Tide", "Net calls", "Net puts"], rows: list(v.points).filter((p, i, P) => i === P.length - 1 || Math.round((p[0] - v.from) / 6e4) % 30 === 0).map((p) => [F.time(p[0], false), ...p.slice(1).map((q) => F.money(q, true))]).reverse() }),
-    sectors: (v) => ({ head: ["Sector", "Fund", "Lean", "Net premium", "Day change"], rows: list(v.rows).map((r) => [r[1], r[0], F.pct(r[2], 1, true), num(r[3]) === null ? DASH : F.money(r[3], true), num(r[4]) === null ? DASH : F.pct(r[4], 2, true)]) }),
+    sectors: (v) => ({ head: ["Sector", "Fund", "Lean", "Net", "Premium", "Day"], rows: list(v.rows).map((r) => [r[1], r[0], F.pct(r[2], 1, true), num(r[3]) === null ? DASH : F.money(r[3], true), num(r[5]) === null ? DASH : F.money(r[5]), num(r[4]) === null ? DASH : F.pct(r[4], 2, true)]) }),
     compare: (v) => ({ head: ["Measure", ...v.names], rows: list(v.rows).map((r) => [cap(r.label) + (r.key === "chg" && v.moved ? ", " + F.time(v.moved) : ""), ...r.v.map((q) => say(r.unit, q, r))]) }),
   };
 

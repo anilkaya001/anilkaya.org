@@ -24,7 +24,7 @@ export function rankLook(universe, { column = "iv30", order = "high", sector = n
   if (dist) facts.push(fact(slug + "/median", "The median name" + where + " by " + m.say + " stood at " + said(m.unit, dist.median, m) + ".", "universe", at));
   return { facts, used: top.length, view: envelope("screen", (order === "low" ? m.low : m.high) + " " + m.label + (si < 0 ? "" : ", " + sector), { at, session: day, live: Boolean(universe.live), sub: count(rows.length, "name"), note: m.say.toLowerCase() === m.label.toLowerCase() ? null : capital(m.say) + ".", open: [["SCRN", null], column === "gexAdv" ? ["GEX", top[0].t] : column === "chg" ? ["EXTR", null] : [VOL_MEASURES.includes(column) ? "VOL" : order === "low" && m.dir ? "BEAR" : "BULL", null]],
     column, unit: m.unit, dp: m.dp, signed: m.signed, dir: m.dir, order, sector: si < 0 ? null : sector, of: rows.length, rows: top.map((x) => [x.t, kept(x.v)]), dist, mark: i0 >= VIEW.rank ? { t: mark, v: kept(rows[i0].v), n: i0 + 1 } : null,
-    line: i0 >= 0 ? mark + "'s " + m.label + " is " + said(m.unit, rows[i0].v, m) + ", number " + (i0 + 1) + " of " + rows.length + "." : capital(m.label) + ": " + top[0].t + (order === "low" ? " is lowest at " + said(m.unit, top[0].v, m) + "." : " leads at " + said(m.unit, top[0].v, m) + (dist ? ", the median name " + said(m.unit, dist.median, m) + "." : ".")) }) };
+    line: i0 >= 0 ? mark + "'s " + m.label + (m.day ? " on " + shortDay(day) + " was " : " is ") + said(m.unit, rows[i0].v, m) + ", number " + (i0 + 1) + " of " + rows.length + "." : capital(m.label) + (m.day ? " on " + shortDay(day) : "") + ": " + top[0].t + (order === "low" ? " is lowest at " + said(m.unit, top[0].v, m) + "." : " leads at " + said(m.unit, top[0].v, m) + (dist ? ", the median name " + said(m.unit, dist.median, m) + "." : ".")) }) };
 }
 
 const BOARD = Object.freeze({ up: Object.freeze(["Bullish", "BULL"]), down: Object.freeze(["Bearish", "BEAR"]) });
@@ -94,7 +94,7 @@ export function movesView(universe, { k = 2, side = "both" } = {}) {
   return envelope("moves", "Moves beyond " + word + (side === "both" ? "" : ", " + side), { at: str(universe.generatedAt), session: session(universe), live, sub: count(all.length, "name") + (live ? " with a live price" : ""), open: [["MOVES", null], ["ROT", null]],
     figures: [figure("Beyond " + word, String(hits.length), "text", { note: pct(hits.length / all.length, 1) + " of names" }), side === "both" ? figure("Up and down", up + " and " + down, "text") : null, figure("With a report", String(hits.filter((h) => h[3]).length), "text", { note: "in its reaction session" })].filter(Boolean),
     k, side, of: hits.length, rows: hits.slice(0, VIEW.moves), dist: { lo: -edge, hi: edge, counts, n: all.length },
-    line: first ? first[0] + " moved the furthest, " + pct(first[1], 1, true) + ", or " + formatFixed(Math.abs(first[2]), { dp: 1 }) + " of its typical days." : "No name moved that far in this session." });
+    line: first ? "On " + shortDay(session(universe)) + " " + first[0] + " moved the furthest, " + pct(first[1], 1, true) + ", or " + formatFixed(Math.abs(first[2]), { dp: 1 }) + " of its typical days." : "No name moved that far in this session." });
 }
 
 const SLOT = Object.freeze({ premarket: "bmo", afterhours: "amc" });

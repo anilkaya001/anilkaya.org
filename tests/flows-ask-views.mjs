@@ -179,6 +179,9 @@ function marketBattery(M) {
     const vals = W.cellsOf(U, "si").map((x, i) => [U.t[i], x]).filter((x) => x[1] !== null).sort((x, y) => y[1] - x[1]), one = vals[30][0], got = M.rankLook(U, { column: "si" }, { mark: one });
     same([got.view.mark.t, got.view.mark.n], [one, 31], "a name asked about is placed even when it is not among the first");
     check(got.view.line.startsWith(one + "'s short interest"), "and the line is about it");
+    const told = (column, more, mark) => M.rankLook(U, { column, ...more }, { mark }).view.line, when = "Dec " + Number(DAY.slice(8));
+    for (const c of ["chg", "dIv1d", "tilt", "dDelta", "rvol"]) check(told(c).includes(" on " + when + ": ") && told(c, { order: "low" }).includes(" on " + when + ": ") && told(c, {}, A).includes(" on " + when + " was "), c + " belongs to one session, so its sentence says which (" + told(c) + ")");
+    for (const c of ["iv30", "si", "mcap", "sig", "ts"]) check(!told(c).includes(when), c + " is a state, not a session's move (" + told(c) + ")");
     same(M.rankLook(U, { column: "nope" }).view, undefined, "a column the site does not measure is not ranked");
     same(M.rankLook({ ...U, status: "pending" }, { column: "si" }).view, undefined, "nor is a night that is not published");
     same(M.rankLook(U, { column: "tilt", order: "low" }).view.open[1][0], "BEAR", "the most negative flow opens the Bearish board");
@@ -221,7 +224,9 @@ function marketBattery(M) {
       same([v.of, v.dist.n, v.dist.counts.reduce((a, b) => a + b, 0)], [hit.length, z.length, z.length], at + "every name with a move and a typical day is counted");
       check(v.rows.every((r, i) => r[0] === hit[i][0] && near(r[2], hit[i][2], 1e-7) && near(r[1], hit[i][1], 1e-7) && r[3] === (hit[i][3] ? 1 : 0)), at + "the furthest first, in typical days, with its report marked");
     }
-    same(M.movesView(KIT.overlayLive(U, LIVE), { k: 0, side: "both" }).session, TODAY, "a live session is read as its own");
+    const now = M.movesView(KIT.overlayLive(U, LIVE), { k: 0, side: "both" }), then = M.movesView(U, { k: 2, side: "both" });
+    same(now.session, TODAY, "a live session is read as its own");
+    same([then.line.split(" ").slice(0, 3), now.line.split(" ").slice(0, 3)], [["On", "Dec", String(Number(DAY.slice(8)))], ["On", "Dec", String(Number(TODAY.slice(8)))]], "and the furthest move is told with the day it was made (" + then.line + " / " + now.line + ")");
     same(M.movesView({ ...U, cols: { ...U.cols, sig: undefined } }, {}), null, "without typical days nothing is counted");
   });
 
@@ -301,8 +306,23 @@ function dayBattery(M) {
   step("sectors", () => {
     const { view: v, facts } = M.sectorsLook(D), funds = D.sectors.rows.filter((r) => r.etf !== "SPY").sort((a, b) => b.lean - a.lean);
     same(v.rows.map((r) => r[0]), funds.map((r) => r.etf), "eleven sector funds, the most bullish first, and the index fund is not one of them");
-    same(v.rows.map((r) => r.slice(2)), funds.map((r) => [r.lean, r.net, r.chg]), "each with its lean, its net premium and its day, a missing one left missing");
-    check(v.note.startsWith(funds.filter((r) => r.lean > 0).length + " of 11 sector funds lean bullish") && says(v.note.split("; ")[1].replace("S&P 500", ""), 0.0164), "how many lean bullish, beside the index fund (" + v.note + ")");
+    same(v.rows.map((r) => r.slice(2)), funds.map((r) => [r.lean, r.net, r.chg, r.bull === null ? null : r.bull + r.bear]), "each with its lean, its net premium, its day and the premium behind the lean, a missing one left missing");
+    check(v.rows.filter((r) => r[5] !== null).every((r) => Math.abs(r[3] / r[5] - r[2]) < 1e-4), "and each lean is its net over that premium");
+    check(v.note.startsWith(funds.filter((r) => r.lean > 0).length + " of 11 lean bullish") && says(v.note.split("; ")[1].split(". ")[0].replace("S&P 500", ""), 0.0164), "how many lean bullish, beside the index fund (" + v.note + ")");
+    const slim = v.rows.filter((r) => r[5] !== null && r[5] < 250000).map((r) => r[0]);
+    same([slim, v.floor, / Hollow: under \$250K of premium\.$/.test(v.note)], [["XLRE", "XLB"], 250000, true], "a lean on less than $250K of premium is named as such");
+    const wild = structuredClone(D), tiny = wild.sectors.rows.find((r) => r.etf === "XLRE");
+    Object.assign(tiny, { lean: 0.97, bull: 19700, bear: 300, net: 19400 });
+    const w = M.sectorsLook(wild);
+    check(w.view.rows[0][0] === "XLRE" && w.view.line.startsWith("Health Care leans most bullish"), "and it ranks where it falls but never leads the sentence (" + w.view.line + ")");
+    check(facts.some((f) => f.id.endsWith("sectors/thin") && f.say.includes("(XLRE)") && f.say.includes("(XLB)") && !f.say.includes("(XLK)") && f.say.includes("$250K")), "the model is told which leans are that thin");
+    same(M.sectorsLook(D, { sector: "Real Estate" }).view.line, "Real Estate leans bullish, +17.4%, on only $15.5K of premium.", "one asked about says how little stands behind it");
+    const calm = structuredClone(D);
+    calm.sectors.rows.forEach((r) => { if (r.bull !== null) { r.bull *= 40; r.bear *= 40; } });
+    check(!/Hollow/.test(M.sectorsLook(calm).view.note) && !M.sectorsLook(calm).facts.some((f) => f.id.endsWith("sectors/thin")), "with none that thin nothing is said of it");
+    const dawn = structuredClone(D);
+    dawn.sectors.rows.forEach((r) => { if (r.bull !== null) { r.bull /= 1000; r.bear /= 1000; } });
+    check(/^Health Care leans most bullish/.test(M.sectorsLook(dawn).view.line), "when all are that thin, as just after the open, the ends are still named");
     check(v.line.startsWith("Health Care leans most bullish, +38.7%") && v.line.endsWith("Consumer Discretionary most bearish, \u221238.6%."), "the two ends are named (" + v.line + ")");
     check(funds.every((r) => facts[0].say.includes(r.name + " (" + r.etf + ") " + KIT.pct(r.lean, 1, true))) && facts[0].say.indexOf("Health Care") < facts[0].say.indexOf("Consumer Discretionary"), "the model is told all eleven in that order");
     check(facts[1].say.indexOf("Communication Services") < facts[1].say.indexOf("Consumer Staples") && !facts[1].say.includes("XLRE"), "and their day, best first, without the fund whose day is not stored");
@@ -427,6 +447,8 @@ const NAME_PLANTS = [
   ["the second name's figures under the first", [["names.map((t, i) => (rowOf(universe, t) || (() => null))(key) ?? own[i])", "names.map((t, i) => (rowOf(universe, names[0]) || (() => null))(key) ?? own[i])"]]],
 ];
 const MARKET_PLANTS = [
+  ["a session's measure told without its day", [["(m.day ? \" on \" + shortDay(day) : \"\")", "\"\""]]],
+  ["the furthest move told without its day", [["\"On \" + shortDay(session(universe)) + \" \" + first[0]", "first[0]"]]],
   ["the ranking turned round", [["rows.sort((a, b) => (order === \"low\" ? a.v - b.v : b.v - a.v)", "rows.sort((a, b) => (order === \"low\" ? b.v - a.v : a.v - b.v)"]]],
   ["the sector ignored", [["inside = (i) => si < 0 || (Array.isArray(universe.sec) && universe.sec[i] === si)", "inside = () => true"]]],
   ["a name asked about but not placed", [["i0 = mark ? rows.findIndex((x) => x.t === mark) : -1", "i0 = -1"]]],
@@ -458,6 +480,9 @@ const DAY_PLANTS = [
   ["the index fund among the sectors", [["Object.hasOwn(SECTOR_FUND, r.etf) && ", ""]]],
   ["the most bearish sector first", [["b.lean - a.lean ||", "a.lean - b.lean ||"]]],
   ["another sector marked", [["SECTOR_FUND[r.t] === sector", "SECTOR_FUND[r.t] !== sector"]]],
+  ["a sector that leads on a few thousand dollars", [["told = rows.length - slight.length < DAY_VIEW.least ? rows : rows.filter((r) => !thin(r))", "told = rows"]]],
+  ["thin leans that are never named", [["r.gross < DAY_VIEW.floor", "false"]]],
+  ["an unknown premium taken for a thin one", [["r.gross !== null && r.gross < DAY_VIEW.floor", "(r.gross ?? 0) < DAY_VIEW.floor"]]],
   ["a fund with no lean ranked at zero", [["&& fin(r.lean) !== null)\n", ")\n"], ["lean: r.lean, net", "lean: fin(r.lean) ?? 0, net"]]],
 ];
 const TOOL_PLANTS = [
