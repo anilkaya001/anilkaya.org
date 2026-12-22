@@ -99,8 +99,9 @@ Browser ──► Cloudflare edge
   `/lab/course?m=<id>` and `/lab/lesson?m=<id>` forms receive a 308 redirect;
   missing or invalid IDs redirect to `/lab/` instead of exposing a soft 404.
 - `.assetsignore` excludes Worker code, `server/`, `shared/`, `docs/` (the 1 MB
-  vendor OpenAPI specification), tests, authoring-only combined
-  curriculum scripts, the private article template, `CNAME`, local secrets,
+  vendor OpenAPI specification), tests, the lessons' source (`/courses/`, tied
+  to the root, so that the payloads under `assets/data/courses/` are served),
+  the private article template, `CNAME`, local secrets,
   schema, Markdown, dotfiles, and configuration from the Cloudflare static
   bundle. `tests/contracts.mjs` holds `servedFiles()` equal to a declared list of
   pages and asset directories, so a new top-level file is declared or ignored.
@@ -269,8 +270,8 @@ The file map is `docs/file-map.md` (one line per module) and `docs/index.md` (ev
 
 <!-- gen:courses -->
 `window.TOPIC_META` in the lightweight `course-catalog.js` holds 12 courses
-(365 stages in all, which `tests/contracts.mjs` and `tests/academy-contract.mjs`
-pin):
+(365 stages in all; `tests/lab-source.mjs` holds the first 365 where they are, and
+every other count is a floor):
 
 ```text
 ols 20 · iv2sls 31 · did 29 · var 30 · panel 30 · logit 32 · gmm 33
@@ -283,28 +284,36 @@ Courses by module count, each module owning ordered stages: 4 modules: `ols`,
 The generated review bank holds 106 items, the skill graph 84 skills,
 the challenge bank 252 variants, and `LEARNING_PATHS` 5 guided paths.
 <!-- /gen:courses -->
-The canonical authoring inputs remain `curriculum.js`, `curriculum-data.js`, and
-`curriculum-questions.js`; neither the catalogue nor the course page downloads
-those heavyweight combined sources. Run this after any authored course change:
+The source of every course is text: `courses/<course>/`, one file a module, with
+`course.md`, `skills.md` and `refs.md` beside them. `docs/lab-press.md` is the
+format, the author's check and the rules. Nothing under `assets/` or `shared/`
+that the generator writes is edited by hand, the browser catalogues included.
+After any change to a lesson:
 
 ```bash
+node scripts/lab/check.mjs <course> [module]
+LAB_PYTHON=<pyodide 0.26.4, full> node scripts/lab/check.mjs <course> --run
 node scripts/generate-course-payloads.mjs
+node scripts/gen-docs.mjs
 ```
 
-Commit all changed generated course payloads plus `assets/data/review-bank.json`,
-`assets/js/review-catalog.js`, and `shared/review-manifest.js`. The generator
-adds `schemaVersion: 2` and stable per-module stage IDs. Review IDs are globally
-namespaced as `<course-id>:<stage-id>`. Current course progress is still stored
-by flattened stage index, so inserting or reordering stages changes the meaning
-of existing progress; append stages or ship an explicit progress migration.
+Commit the text, `maths.json` and `proof.json` beside it, and every file the
+generator changed. The generator adds `schemaVersion: 2`; every stage's ID is
+written down in the text. Review IDs are globally namespaced as
+`<course-id>:<stage-id>`. Course progress is stored by flattened stage index, so
+the place of a stage never changes: new stages stand in new modules at the end of
+a course, and `scripts/lab/moved.json` holds the 365 of the first edition to their
+ID, type, place, module and points for ever.
 
-Stage schemas:
+Stage schemas (a field that carries typeset maths has a twin with `Html` behind
+its name, such as `choicesHtml`; the plain field is always there):
 
-- `read`: `{ type, title, html }`
-- `code`: `{ type, title, code, note?/html? }`
-- `interactive`: `{ type, title, note, params, template }`; template uses
+- `read`: `{ type, title, html, figure? }`
+- `code`: `{ type, title, code, note?/html?, after? }`
+- `interactive`: `{ type, title, note, params, template, after? }`; template uses
   `{{paramName}}` placeholders.
-- `quiz`: `{ type, title, prompt, choices, answer, hint?, explain?, points? }`
+- `codechallenge`: `{ type, title, prompt, starter, tests, hints[], solution?, success? }`
+- `quiz`: `{ type, title, prompt, choices, answer, why?, hint?, explain?, points? }`
 - `truefalse`: boolean `answer`
 - `multi`: `choices` plus integer-index `answers[]`
 - `numeric`: finite `answer`, non-negative `tol` and/or `rtol`, optional `unit`
@@ -312,10 +321,11 @@ Stage schemas:
 
 Default rewards are read 5, code 10, interactive 10, and quiz 15. Authored
 question rewards override defaults: true/false 10, fill-blank 15, numeric 20,
-and multi-select 20. `tests/contracts.mjs` proves that authored curricula,
-generated payloads, the browser manifest, and `shared/course-points.js` remain
-identical. It also requires unique generated stage IDs and caps every module
-file at 6,144 bytes gzip.
+and multi-select 20. `tests/lab-source.mjs` proves that what is committed is what
+`courses/` generates, and `tests/contracts.mjs` that the payloads, the browser
+manifest and `shared/course-points.js` agree. A module file is at most
+`MODULE_CAP` bytes gzip (`scripts/lab/build.mjs`); a question bank over `BANK_CAP`
+is written in one part a course.
 
 Both client and server derive points from unique completed stages. This repairs
 legacy local under-counts and stale/tampered totals. Client-submitted point
@@ -1211,14 +1221,14 @@ npm test
 
 The suites prove:
 
-- all twelve curricula (four or five modules each), every stage schema, exact generated
+- every course and every stage schema, exact generated
   per-course payloads and IDs, deterministic review artefacts, the
   balanced 15-item placement bank and sanitized result contract,
   browser/server mastery-scheduler parity, payload-size budgets, scoring
   manifests, owner-scoped v2 migration/reset behavior, local asset
   existence/versioning, and hardened sessions;
-- real Worker-first routing, canonical redirects, all twelve crawlable metadata
-  and syllabus variants,
+- real Worker-first routing, canonical redirects, the crawlable metadata and
+  syllabus of every course,
   response-cloned asset byte integrity, conditional caching, security headers,
   JSON API errors, OAuth and POST-only logout behavior, D1 user isolation,
   concurrent progress union, owner-header and same-origin enforcement, mastery
@@ -1534,7 +1544,7 @@ string and run fine, and a suite can need a server without naming it. Each
 entry below was run and timed.
 
 <!-- gen:suites-local -->
-`tests/suites/` registers 374 suites: 290 that need only Node (N), 73 that also
+`tests/suites/` registers 394 suites: 310 that need only Node (N), 73 that also
 need Playwright's Chromium (C) and 11 that boot workerd (W). The class is derived from
 each suite's import closure, so this list cannot drift from it. A name is the
 `test:<name>` script in `tests/package.json`: run one with `npm run test:<name>` or
@@ -1544,7 +1554,10 @@ Confirmed to run with no server and no browser (N):
 
 ```
 contracts                 run                       academy                   approval-frames
-architecture              ci-affected               docs                      fixture-guard
+architecture              ci-affected               docs                      film-coint
+film-did                  film-financial            film-forecast             film-foundations
+film-gmm                  film-iv2sls               film-logit                film-mle
+film-ols                  film-panel                film-var                  fixture-guard
 flows                     flows-about-art           flows-ahead               flows-ai-broker
 flows-ai-meter            flows-ai-salvage          flows-alert-grid          flows-alerts
 flows-ask-tools           flows-atlas               flows-bars                flows-bars-chart
@@ -1606,8 +1619,10 @@ flows-targets             flows-tide-daily          flows-tide-later-render   fl
 flows-transport           flows-truth               flows-universe            flows-unusual
 flows-variation           flows-vendor-budget       flows-vendor-extras       flows-verdict
 flows-vol                 flows-voldesk             flows-volmap              flows-warnings
-flows-weight              flows-write-batch         flows-ws-probe            lab-write
-launch-readiness          markets                   mastery                   math-browser
+flows-weight              flows-write-batch         flows-ws-probe            lab-bench
+lab-bench-render          lab-home-render           lab-sky                   lab-source
+lab-write                 launch-readiness          light                     light-render
+mark                      markets                   mastery                   math-browser
 math-darkpool             math-dealer               math-duplicates           math-flow
 math-format               math-print                math-short                math-sigma
 math-site                 math-time                 math-units                math-vol
@@ -1639,7 +1654,7 @@ flows-shell-render-d      flows-side-keep-render    flows-status-render       fl
 flows-surface-render      flows-ticker              flows-ticker-age-render   flows-ticker-firstpaint-render
 flows-volmap-render       flows-waterfall-render-a  flows-waterfall-render-b  flows-waterfall-render-c
 flows-wide-render         landing-motion            market-ticker             placement
-site-ground-render
+site-shell-render
 ```
 <!-- /gen:suites-local -->
 
@@ -1957,7 +1972,8 @@ ceiling or a rule lives in the commit that set it (`git log -p` on the line)
 and in `docs/`, never inline. Do not add comments, banners or doc blocks;
 write the argument in the commit message. Generated files
 (`assets/js/lab-suite.bundle.js`, `assets/js/review-catalog.js`,
-`assets/js/stage-catalog.js`, `shared/review-manifest.js`,
+`assets/js/stage-catalog.js`, `assets/js/course-catalog.js`,
+`assets/js/skill-catalog.js`, `shared/review-manifest.js`,
 `shared/stage-manifest.js`, `shared/skill-manifest.js`,
 `shared/course-points.js`, `shared/course-seo.js`) are written by
 `scripts/generate-course-payloads.mjs` without banners; edit the generator,
@@ -1981,7 +1997,7 @@ invoke it; it can be retired once that dashboard field is confirmed clear.
   `REVIEW_ITEMS`, `TOPIC_META`, `TOPIC_BY_ID`, `COURSE_STAGE_POINTS`,
   `LEARNING_PATHS`, `toast`, `COURSE_STAGE_IDS`, `COURSE_SKILLS`,
   `SKILL_CATALOG`, `SKILL_BY_ID`, `SkillMasteryScheduler`, `PROJECT_CATALOG`,
-  `PROJECT_BY_ID`, `FlowsUI`, and `FlowsQuant`.
+  `PROJECT_BY_ID`, `FlowsUI`, `FlowsQuant`, and `Light`.
   <!-- /gen:globals --> The rail's browser
   half is `FlowsUI.rt` (`connect`, `on`, `transport` and the adapters), added to
   the existing global rather than a new one, and the flow network is
