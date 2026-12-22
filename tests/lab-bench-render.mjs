@@ -1,0 +1,277 @@
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { extname } from "node:path";
+import { launch } from "./lib/browser.mjs";
+
+const ROOT = new URL("../", import.meta.url), HOST = "https://lab.test";
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".csv": "text/csv", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png", ".webmanifest": "application/manifest+json" };
+const read = (path) => readFileSync(new URL(path, ROOT));
+let checks = 0;
+const ok = (value, message) => { checks++; assert.ok(value, message); };
+const same = (a, b, message) => { checks++; assert.deepEqual(a, b, message); };
+const course = (id, i) => `/lab/course.html?m=${id}#s${i}`;
+
+const browser = await launch();
+
+function python() {
+  window.__runs = [];
+  window.loadPyodide = async (config = {}) => {
+    const loadedPackages = Object.fromEntries((config.packages || []).map((name) => [name, "default channel"]));
+    let out = () => {};
+    return {
+      loadedPackages, loadPackage: async (names) => { for (const name of [].concat(names)) loadedPackages[name] = "default channel"; },
+      setStdout: (to) => { out = to ? to.batched : () => {}; }, setStderr: () => {},
+      runPythonAsync: async (code) => {
+        window.__runs.push(code);
+        if (code === "_grab_figs()") return { toJs: () => window.__figs || [], destroy: () => {} };
+        if (window.__gate && !/matplotlib\.use/.test(code)) await window.__gate;
+        if (/BREAK/.test(code)) throw new Error('Traceback (most recent call last):\n  File "<exec>", line 2, in <module>\nNameError: name \'BREAK\' is not defined');
+        for (const [, text] of code.matchAll(/^print\("([^"]*)"\)$/gm)) out(text);
+        return undefined;
+      },
+    };
+  };
+}
+
+async function open(path, { width = 1440, height = 900, touch = false, motion = false, edits = {}, mocks = {}, api = true } = {}) {
+  const context = await browser.newContext({ viewport: { width, height }, isMobile: touch, hasTouch: touch, deviceScaleFactor: 1, reducedMotion: motion ? "no-preference" : "reduce" });
+  await context.addInitScript(python);
+  const page = await context.newPage(), errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.route("**/*", (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin !== HOST) return route.abort();
+    if (url.pathname.startsWith("/api/")) return api ? route.fulfill({ status: 200, contentType: "application/json", body: '{"user":null}' }) : route.abort();
+    const file = decodeURIComponent(url.pathname).replace(/^\//, "").replace(/\/$/, "/index.html");
+    if (mocks[file]) return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(mocks[file]) });
+    if (!existsSync(new URL(file, ROOT))) return route.fulfill({ status: 404, contentType: "text/plain", body: "none" });
+    let body = read(file);
+    for (const [from, to] of edits[file] || []) { const text = body.toString("utf8"); assert.equal(text.split(from).length, 2, `the planted build no longer applies exactly once to ${file}: ${from}`); body = Buffer.from(text.replace(from, () => to)); }
+    return route.fulfill({ status: 200, contentType: TYPES[extname(file)] || "application/octet-stream", body });
+  });
+  await page.goto(HOST + path, { waitUntil: "load" });
+  await page.waitForFunction(() => (document.querySelector("#cPos") ? /\d/.test(document.querySelector("#cPos").textContent) : !document.querySelector("#course") && document.querySelector("#projectTasks input")));
+  return { page, errors, close: () => context.close() };
+}
+const at = (page, position) => page.waitForFunction((want) => document.querySelector("#cPos").textContent.trim() === want, position, { timeout: 5000 });
+const done = (page) => page.evaluate(() => window.IEWTStorage.progress());
+
+async function spine(edits) {
+  const { page, errors, close } = await open(course("ols", 0), { edits });
+  try {
+    same(await page.locator(".spine__seg").count(), 20, "one segment stands for each lesson");
+    same(await page.locator('.spine__seg[tabindex="0"]').count(), 1, "the spine is one tab stop");
+    await page.locator('.spine__seg[data-i="7"]').hover();
+    ok(/^8\s+Check/.test((await page.locator(".spine__say").innerText()).trim()) && await page.locator(".spine.is-reading").count() === 1, "a segment under the pointer is read out");
+    await page.locator('.spine__seg[data-i="7"]').click();
+    await at(page, "8 / 20");
+    same(await page.locator('.spine__seg[aria-current="true"]').getAttribute("data-i"), "7", "the lesson that is open is the one marked");
+    await page.locator('.spine__seg[data-i="7"]').focus();
+    await page.keyboard.press("ArrowRight"); await page.keyboard.press("ArrowRight");
+    same(await page.evaluate(() => document.activeElement.dataset.i), "9", "arrows walk along the spine without turning the page");
+    same(await page.locator("#cPos").innerText(), "8 / 20", "walking along the spine opens nothing");
+    const box = await page.locator("#cNav").boundingBox();
+    await page.mouse.move(box.x + 30, box.y + 12); await page.mouse.down(); await page.mouse.move(box.x + box.width * 0.5, box.y + 12, { steps: 6 }); await page.mouse.move(box.x + box.width - 4, box.y + 12, { steps: 6 }); await page.mouse.up();
+    await at(page, "20 / 20");
+    same(await done(page), {}, "looking at a lesson completes nothing");
+    same(errors, [], "the spine raises no error");
+  } finally { await close(); }
+}
+
+async function keys(edits) {
+  const { page, errors, close } = await open(course("ols", 3), { edits });
+  try {
+    await page.keyboard.press("3");
+    ok(await page.locator('.quiz__choice input[value="2"]').isChecked(), "a digit chooses its answer");
+    await page.keyboard.press("Enter");
+    ok(await page.locator(".quiz.is-solved").count() === 1 && /^Correct\./.test(await page.locator(".quiz__feedback").innerText()), "Enter checks the answer");
+    same(await done(page), { ols: { done: [3] } }, "a right answer completes its lesson and no other");
+    ok(await page.locator('.spine__seg[data-i="3"].is-done').count() === 1, "its segment is lit");
+    const frames = await page.evaluate(() => new Promise((resolve) => {
+      let n = 0;
+      const watch = () => { n++; if (document.querySelector("#cPos").textContent.trim() === "5 / 20" || n > 60) resolve(n); else requestAnimationFrame(watch); };
+      document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); requestAnimationFrame(watch);
+    }));
+    ok(frames <= 2, `the next lesson stands ${frames} frames after the key, not two`);
+    await page.keyboard.press("Alt+ArrowLeft"); await at(page, "4 / 20");
+    await page.keyboard.press("ArrowRight"); await page.waitForTimeout(60);
+    same(await page.locator("#cPos").innerText(), "4 / 20", "a bare arrow turns no page");
+    await page.keyboard.press("Alt+ArrowRight"); await at(page, "5 / 20");
+    same(errors, [], "the keys raise no error");
+  } finally { await close(); }
+}
+
+async function editor(edits) {
+  const { page, errors, close } = await open(course("ols", 1), { edits });
+  try {
+    const area = page.locator(".cell__editor");
+    await area.fill("for k in range(3):"); await area.press("End"); await area.press("Enter"); await page.keyboard.type("a = 1"); await area.press("Enter"); await page.keyboard.type("b = 2");
+    same(await area.inputValue(), "for k in range(3):\n    a = 1\n    b = 2", "a block is indented for the reader");
+    await area.press("Shift+Tab");
+    same(await area.inputValue(), "for k in range(3):\n    a = 1\nb = 2", "Shift and Tab step back out of the block");
+    same(await page.locator(".cell__hl .ln").count(), 3, "every line has its number");
+    await area.press("Escape"); await area.press("Tab");
+    ok(await page.evaluate(() => document.activeElement !== document.querySelector(".cell__editor")), "Escape, then Tab, leaves the editor");
+    await area.fill('print("one")\nprint("two")');
+    await page.evaluate(() => { window.__gate = new Promise((go) => { window.__go = go; }); });
+    await page.locator(".cell__run").click();
+    await page.waitForFunction(() => document.querySelector(".cell").classList.contains("is-running"));
+    ok(await page.locator('.cell__run[aria-busy="true"]').isDisabled(), "a cell that runs says so and cannot be run twice");
+    await page.evaluate(() => { window.__go(); window.__gate = null; });
+    await page.waitForFunction(() => document.querySelector(".cell").classList.contains("is-ran"));
+    same((await page.locator(".cell__stream").textContent()).trim(), "one\ntwo", "each printed line stands on its own line");
+    same(await done(page), { ols: { done: [1] } }, "a run that ends completes the lesson");
+    await area.fill("a = 1\nBREAK"); await page.locator(".cell__run").click();
+    await page.locator(".err").waitFor();
+    same(await page.locator(".err").count(), 1, "one error is one message");
+    ok(/NameError on line 2/.test(await page.locator(".err__what").innerText()) && /does not know BREAK/.test(await page.locator(".err__say").innerText()), "an error names the reader's line and says what to do");
+    ok(await page.locator(".ln").nth(1).evaluate((node) => node.classList.contains("is-bad")), "that line is marked in the editor");
+    same(errors, [], "the editor raises no error");
+  } finally { await close(); }
+}
+
+const SVG = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 100 50" onload="window.__bad=1"><script>window.__bad=2</script><defs><path id="dot" d="M0 0L1 1"/><path id="spare" d="M0 0"/></defs><foreignObject><div>x</div></foreignObject><a href="javascript:window.__bad=3"><path d="M0 0L5 5"/></a><path d="M0 0L9 9" style="stroke: #8dbbff; background: url(https://evil.test/x)" onclick="window.__bad=4"/><path d="M1 1L2 2" style="fill: none; stroke: #8dbbff"/><use xlink:href="#dot" x="3" y="4"/><use xlink:href="https://evil.test/a.svg#b"/><image xlink:href="https://evil.test/p.png"/></svg>';
+async function figures(edits) {
+  const { page, errors, close } = await open(course("ols", 1), { edits });
+  try {
+    const seen = await page.evaluate((svg) => {
+      const item = JSON.stringify({ svg, w: 100, h: 50, title: "<img src=x onerror=window.__bad=5>", keys: [["the line", "line", "#8dbbff"]], x: "hours", y: "score" }), host = document.createElement("div");
+      document.body.append(host); window.Lab.renderFigs(host, [item, item]);
+      const all = [...host.querySelectorAll("*")], ids = [...host.querySelectorAll("[id]")].map((node) => node.id);
+      return { names: [...new Set(all.map((node) => node.localName))].sort(), on: all.flatMap((node) => [...node.attributes]).filter((a) => /^on/i.test(a.name) || /evil|javascript/i.test(a.value)).map((a) => a.name + "=" + a.value), ids, links: [...host.querySelectorAll("use")].map((node) => node.getAttribute("xlink:href")), title: host.querySelector(".plot__title").textContent, label: host.querySelector("svg").getAttribute("aria-label"), stroke: host.querySelectorAll("path[style]")[0].getAttribute("style") };
+    }, SVG);
+    await page.waitForTimeout(50);
+    ok(!seen.names.some((name) => ["script", "foreignobject", "foreignObject", "a", "image", "iframe"].includes(name)) || !seen.on.length && !seen.names.includes("script") && !seen.names.includes("foreignObject"), `only drawing gets through, not ${seen.names}`);
+    same(seen.on, [], "no handler and no foreign address gets through");
+    same(await page.evaluate(() => window.__bad), undefined, "nothing in a figure runs");
+    same(new Set(seen.ids).size, seen.ids.length, "two figures on one page share no id");
+    ok(seen.links.filter(Boolean).every((href) => seen.ids.includes(href.slice(1))), "a figure's own links still point into it");
+    same(seen.title, "<img src=x onerror=window.__bad=5>", "a title is text");
+    ok(/across: hours. up: score. shown: the line/.test(seen.label), "a figure says in words what it shows");
+    ok(/var\(--ice/.test(seen.stroke), "a figure takes its colours from the page");
+    same(errors, [], "a hostile figure raises no error");
+  } finally { await close(); }
+}
+
+async function wires(edits) {
+  const { page, errors, close } = await open(course("foundations", 5), { edits });
+  try {
+    const left = (i) => page.locator(".match-lab__left").nth(i), right = (i) => page.locator(".match-lab__right").nth(i);
+    const ends = () => page.evaluate(() => [...document.querySelectorAll(".match-lab__wires path.is-on")].map((path) => { const o = path.ownerSVGElement.getBoundingClientRect(), a = path.getPointAtLength(0), b = path.getPointAtLength(path.getTotalLength()), near = (p) => Math.min(...[...document.querySelectorAll(".match-lab__pin")].map((pin) => { const r = pin.getBoundingClientRect(); return Math.hypot(r.left + r.width / 2 - o.left - p.x, r.top + r.height / 2 - o.top - p.y); })); return [near(a), near(b)]; }));
+    await left(0).click(); await right(0).click();
+    same(await page.locator("select").nth(0).inputValue(), await right(0).innerText(), "a line drawn is an answer chosen");
+    const one = await ends();
+    ok(one.length === 1 && one[0].every((gap) => gap < 1), `a line ends on its two points, not ${JSON.stringify(one)} px away`);
+    await left(1).click(); await right(0).click();
+    same([await page.locator("select").nth(0).inputValue(), (await ends()).length], ["", 1], "one piece of evidence serves one role");
+    const from = await left(2).boundingBox(), to = await right(1).boundingBox();
+    await page.mouse.move(from.x + 20, from.y + 30); await page.mouse.down(); await page.mouse.move(to.x + 40, to.y + 30, { steps: 8 });
+    ok(await page.locator(".match-lab__wires .is-loose[d]").count() === 1, "a line follows the hand while it is drawn");
+    await page.mouse.up();
+    same(await page.locator("select").nth(2).inputValue(), await right(1).innerText(), "a line can be drawn in one pull");
+    await page.locator("select").nth(0).selectOption({ index: 3 });
+    same((await ends()).length, 3, "a choice made with the keyboard draws its line too");
+    await page.getByRole("button", { name: "Check map" }).click();
+    const out = await page.locator(".match-lab__left.is-out").count();
+    ok(out > 0 && await page.locator(".match-lab__wires .is-out").count() === out, "lines in the wrong place are shown to be so");
+    same(await done(page), {}, "a wrong map completes nothing");
+    const pairs = await page.evaluate(async () => (await (await fetch("/assets/data/courses/foundations/probability.json")).json()).module.stages[5].pairs.map((pair) => pair.right));
+    for (let i = 0; i < pairs.length; i++) await page.locator("select").nth(i).selectOption({ label: pairs[i] });
+    await page.getByRole("button", { name: "Check map" }).click();
+    same(await done(page), { foundations: { done: [5] } }, "a right map completes its lesson");
+    same(errors, [], "the map raises no error");
+  } finally { await close(); }
+}
+
+const LONG = () => {
+  const payload = JSON.parse(read("assets/data/courses/ols/ols-line.json")), glyph = (w) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}ex" height="2ex" viewBox="0 0 ${w * 10} 20" style="vertical-align:-0.4ex"><path d="M0 0H${w * 10}V20H0Z"/></svg>`;
+  payload.module.stages[0].html = `<h2>Long</h2><p id="line">Write it as <span class="mx">${glyph(9)}</span> with care <a class="cite" href="#ref-one">[1]</a>.</p><div class="mx mx--d">${glyph(90)}<span class="mx__n">(1)</span></div><section class="bk bk--statement"><h4 class="bk__t">Claim</h4><p>True.</p></section><details class="bk bk--proof"><summary>Why</summary><p>Because.</p></details>`;
+  payload.module.refs = [{ key: "one", n: 1, html: "A first reference." }];
+  payload.module.stages[1].proof = { out: "slope 0.84", figs: [] };
+  return payload;
+};
+async function long(edits) {
+  const { page, errors, close } = await open(course("ols", 0), { edits, width: 390, height: 844, touch: true, mocks: { "assets/data/courses/ols/ols-line.json": LONG() } });
+  try {
+    const line = await page.evaluate(() => { const p = document.querySelector("#line"), mx = p.querySelector("svg").getBoundingClientRect(), r = document.createRange(); r.setStart(p.firstChild, 0); r.setEnd(p.firstChild, 5); const w = r.getBoundingClientRect(); return Math.abs(mx.top + mx.height / 2 - w.top - w.height / 2); });
+    ok(line < 14, `a formula stands in its line, not ${line.toFixed(1)} px away`);
+    const wide = await page.evaluate(() => { const box = document.querySelector(".mx--d"); return { fit: Number(box.style.getPropertyValue("--fit")), page: document.documentElement.scrollWidth - innerWidth, room: box.getBoundingClientRect().right <= innerWidth }; });
+    ok(wide.fit >= 0.72 && wide.fit < 1 && wide.page <= 0 && wide.room, `a formula wider than the phone is scaled to it: ${JSON.stringify(wide)}`);
+    ok(await page.locator(".bk--proof p").isHidden(), "a proof is folded until it is asked for");
+    await page.locator(".bk--proof summary").click();
+    ok(await page.locator(".bk--proof p").isVisible(), "and opens in place");
+    await page.locator(".cite").click();
+    same(await page.locator(".cite__note").innerText(), "A first reference.", "a citation opens its reference where it stands");
+    await page.locator(".cite").click();
+    same(await page.locator(".cite__note").count(), 0, "and closes it again");
+    await page.locator("#cNext").click(); await at(page, "2 / 20");
+    ok(/slope 0\.84/.test(await page.locator(".cell__stream").innerText()) && await page.evaluate(() => window.__runs.length) === 0, "a first result stands before Python has started");
+    same(errors, [], "a long lesson raises no error");
+  } finally { await close(); }
+}
+
+async function project(edits) {
+  const { page, errors, close } = await open("/lab/projects/fx-volatility-risk/", { edits });
+  try {
+    await page.waitForFunction(() => /2025/.test(document.querySelector(".fm-figline")?.textContent || ""));
+    same(await page.locator(".task.is-open").getAttribute("data-task"), "build-returns", "the first open task turns the figure");
+    await page.locator('[data-task="forecast-var"] .task__open').click();
+    await page.waitForFunction(() => /5 of 539/.test(document.querySelector(".fm-figline").textContent));
+    const grip = page.locator(".fm-grip"); await grip.focus();
+    const before = await page.locator(".fm-figline b").innerText();
+    for (let i = 0; i < 8; i++) await page.keyboard.press("ArrowLeft");
+    ok(await page.locator(".fm-figline b").innerText() !== before && /^\d+ of 539$/.test(await page.locator(".fm-figline b").innerText()), "the line can be moved with the keyboard, and the count follows");
+    await page.locator('[data-task="build-returns"] input').check();
+    ok(await page.locator('[data-task="build-returns"].is-done').count() === 1 && /1 of 6 done/.test(await page.locator("#projectProgressText").innerText()), "a task that is done is lit and counted");
+    same(await page.evaluate(() => window.IEWTStorage.projects()["fx-volatility-risk"]), { mode: "guided", done: ["build-returns"] }, "and kept");
+    await page.getByRole("button", { name: "Unguided" }).click();
+    same(await page.locator("#projectTasks small").count(), 0, "unguided leaves the names alone");
+    same(await page.locator(".task.is-open").getAttribute("data-task"), "forecast-var", "and keeps the task that is open");
+    same(errors, [], "the project raises no error");
+  } finally { await close(); }
+}
+
+async function fits() {
+  for (const [width, height, touch] of [[320, 640, true], [390, 844, true], [768, 1024, true], [1024, 768, true], [1440, 900, false], [2560, 1440, false]]) {
+    for (const path of [course("ols", 0), course("ols", 1), course("ols", 2), course("var", 20), course("ols", 13), course("foundations", 4), course("financial", 30), "/lab/projects/factor-pricing-lab/"]) {
+      const { page, errors, close } = await open(path, { width, height, touch });
+      const seen = await page.evaluate((touch) => {
+        const small = [...document.querySelectorAll("main button, main input:not([type=range]), main select, main a.btn")].filter((node) => { const r = node.getBoundingClientRect(), s = getComputedStyle(node); return r.width && s.visibility !== "hidden" && !node.closest(".visually-hidden, [hidden]") && !node.matches(".spine__seg") && (r.width < (touch ? 44 : 24) - 0.5 || r.height < (touch ? 44 : 24) - 0.5) && !(node.closest("label") && node.closest("label").getBoundingClientRect().height >= 44); }).map((node) => (node.className || node.id || node.tagName) + " " + Math.round(node.getBoundingClientRect().width) + "x" + Math.round(node.getBoundingClientRect().height));
+        const levels = [...document.querySelectorAll("h1,h2,h3,h4")].filter((node) => node.getClientRects().length).map((node) => Number(node.tagName[1]));
+        return { over: document.documentElement.scrollWidth - innerWidth, small: [...new Set(small)], h1: levels.filter((n) => n === 1).length, skip: levels.some((n, i) => i && n > levels[i - 1] + 1), running: document.getAnimations().filter((a) => a.playState === "running" && a.effect.getTiming().iterations === Infinity).length };
+      }, touch);
+      same(seen, { over: 0, small: [], h1: 1, skip: false, running: 0 }, `${path} at ${width}: no sideways scroll, no small target, one h1, no skipped heading, nothing turning at rest`);
+      same(errors, [], `${path} at ${width} raises no error`);
+      await close();
+    }
+  }
+}
+
+const PARTS = { spine, keys, editor, figures, wires, long, project };
+const only = process.env.LAB_ONLY;
+for (const [name, run] of Object.entries(PARTS)) if (!only || only === name) await run({});
+if (!only || only === "fits") await fits();
+
+const COURSE = "assets/js/lab-course.js", CORE = "assets/js/lab-core.js", CSS = "assets/css/site-course.css", DESK = "assets/js/project.js";
+const PLANTED = [
+  ["the spine opens what it reads", "spine", { [COURSE]: [["seg.tabIndex = -1; next.tabIndex = 0; next.focus();", "seg.tabIndex = -1; next.tabIndex = 0; next.focus(); go(+next.dataset.i);"]] }],
+  ["every segment is a tab stop", "spine", { [COURSE]: [["seg.tabIndex = i === current ? 0 : -1;", "seg.tabIndex = 0;"]] }],
+  ["Enter goes on without a check", "keys", { [COURSE]: [["if (check) check.click(); else nextBtn.click();", "nextBtn.click();"]] }],
+  ["a bare arrow turns the page", "keys", { [COURSE]: [["if (e.altKey && !field) {", "if (!field) {"]] }],
+  ["printed lines run together", "editor", { [CORE]: [['write(s.endsWith("\\n") ? s : s + "\\n")', "write(s)"]] }],
+  ["the editor keeps the keyboard", "editor", { [CORE]: [['if (e.key === "Escape") { free = true; return; }', 'if (e.key === "Escape") return;']] }],
+  ["a handler rides in on a figure", "figures", { [CORE]: [["if (/^on/i.test(name)) node.removeAttribute(name);", "if (false) node.removeAttribute(name);"]] }],
+  ["figures share their ids", "figures", { [CORE]: [['const mark = "f" + (++drawn) + "-"', 'const mark = "f-"']] }],
+  ["evidence serves two roles", "wires", { [COURSE]: [["if (k !== index && rights.indexOf(select.value) === to)", "if (false)"]] }],
+  ["lines end beside their points", "wires", { [COURSE]: [["a.left + a.width / 2 - o.left", "a.left - o.left - 9"]] }],
+  ["a formula breaks its line", "long", { [CSS]: [[".mx svg { display: inline-block; max-width: none; }", ".mx svg { display: block; max-width: none; }"]] }],
+  ["a wide formula pushes the page", "long", { [COURSE]: [['if (have && need > have + 1) box.style.setProperty', 'if (false) box.style.setProperty']] }],
+  ["a task leaves the figure alone", "project", { [DESK]: [["const picture = desk.shows[taskId];", "const picture = desk.shows[project.tasks[0].id];"]] }],
+];
+if (!only || only === "planted") for (const [name, part, edits] of PLANTED) {
+  let failed = false;
+  try { await PARTS[part](edits); } catch (error) { if (error.code !== "ERR_ASSERTION" && error.name !== "TimeoutError") throw error; if (/no longer applies/.test(error.message)) throw error; failed = true; }
+  ok(failed, `the planted build "${name}" passes`);
+}
+await browser.close();
+console.log(`lab-bench-render: ${checks} checks, ${PLANTED.length} planted builds failed as they must`);

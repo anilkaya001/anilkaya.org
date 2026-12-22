@@ -112,6 +112,7 @@
       const firstIndex = stages.findIndex((stage) => stage.mi === mi);
       payload.module.stages.forEach((stage, si) => { stages[firstIndex + si] = { ...stage, mi, si, mTitle: payload.module.title, mId: moduleId, first: si === 0 }; });
       topic.modules[mi] = { ...payload.module, _loaded: true };
+      ink(payload.module.glyphs);
     })();
     modulePromises.set(mi, promise);
     try { await promise; }
@@ -130,7 +131,17 @@
   const TOUCH = Object.freeze({
     ols: ["squares", "bowl", "intervals", "bell"],
   });
-  const pictureOf = (st) => { if (typeof st.figure === "string" && /^[a-z0-9]+\/[a-z0-9-]+$/.test(st.figure)) return st.figure.split("/"); const mine = (TOUCH[topic.id] || [])[st.mi]; return Array.isArray(mine) ? mine[Math.min(mine.length - 1, stages.filter((s) => s.mi === st.mi && s.type === "read" && s.si < st.si).length)] : mine; };
+  const rich = (of, key, k) => { const twin = of[key + "_html"], html = k === undefined ? twin : twin && twin[k]; return html || esc((k === undefined ? of[key] : of[key][k]) || ""); };
+  const para = (html) => (/^\s*<(?:p|div|section|details|table|ul|ol|pre|h\d)\b/i.test(html) ? html : "<p>" + html + "</p>").replace(/<p>\s*<\/p>/g, "");
+  const SVG = "http://www.w3.org/2000/svg";
+  let glyphs = null;
+  function ink(set) {
+    if (!set) return;
+    if (!glyphs) { glyphs = document.createElementNS(SVG, "svg"); glyphs.setAttribute("class", "mx-glyphs"); glyphs.setAttribute("aria-hidden", "true"); document.body.append(glyphs); }
+    for (const [id, d] of Object.entries(set)) if (!glyphs.querySelector("#" + CSS.escape(id))) { const path = document.createElementNS(SVG, "path"); path.id = id; path.setAttribute("d", d); glyphs.append(path); }
+  }
+  const named = (figure) => { const pair = typeof figure === "string" ? figure.split("/") : figure ? [figure.film, figure.picture] : []; return pair.length === 2 && pair.every((part) => /^[a-z0-9-]+$/.test(part)) ? pair : null; };
+  const pictureOf = (st) => { const own = named(st.figure); if (own) return own; const mine = (TOUCH[topic.id] || [])[st.mi]; return Array.isArray(mine) ? mine[Math.min(mine.length - 1, stages.filter((s) => s.mi === st.mi && s.type === "read" && s.si < st.si).length)] : mine; };
   const filmOf = (st) => { const found = st.type === "read" && window.Light ? pictureOf(st) : null; return found ? (Array.isArray(found) ? found : [topic.id, found]) : null; };
   const all = () => store.progress();
   const doneSet = () => new Set((all()[topic.id] || {}).done || []);
@@ -338,20 +349,31 @@
   function referencesOf(mi) {
     const refs = refsOf(mi);
     if (!refs.length) return [];
-    const box = el("section", "refs", "<h3>References</h3><ol>" + refs.map((ref) => '<li value="' + Number(ref.n) + '">' + ref.html + "</li>").join("") + "</ol>");
-    return [box];
+    return [el("section", "refs", "<h2>References</h2><ol>" + refs.map((ref, k) => '<li value="' + (Number(ref.n) || k + 1) + '">' + workOf(ref) + "</li>").join("") + "</ol>")];
+  }
+  const workOf = (ref) => ref.html || esc(ref.authors) + " (" + esc(ref.year) + "). " + (/^https:/.test(ref.href || "") ? '<a href="' + esc(ref.href) + '" rel="noopener">' + esc(ref.title) + "</a>" : esc(ref.title)) + ". <i>" + esc(ref.where || "") + "</i>.";
+  function unfold(link, html) {
+    const open = link.getAttribute("aria-expanded") === "true", block = link.closest("p, li, td, th, blockquote, .bk__t, summary") || link.parentElement, home = block.closest(".tablewrap") || block;
+    stageEl.querySelectorAll(".cite__note").forEach((node) => node.remove());
+    stageEl.querySelectorAll('[aria-expanded="true"]:is(.cite, .mx-ref)').forEach((node) => node.setAttribute("aria-expanded", "false"));
+    if (open) return;
+    link.setAttribute("aria-expanded", "true");
+    const note = el("div", "cite__note", html); note.setAttribute("role", "note");
+    if (home.matches("li")) home.append(note); else home.after(note);
+    fitMaths();
   }
   function cite(link) {
-    const open = link.getAttribute("aria-expanded") === "true", block = link.closest("p, li, td, blockquote") || link.parentElement;
-    const old = block.nextElementSibling && block.nextElementSibling.classList.contains("cite__note") ? block.nextElementSibling : null;
-    if (old) old.remove();
-    stageEl.querySelectorAll('.cite[aria-expanded="true"]').forEach((node) => node.setAttribute("aria-expanded", "false"));
-    if (open) return;
-    const key = (link.getAttribute("href") || "").replace(/^#ref-/, ""), ref = refsOf(stages[shown].mi).find((item) => item.key === key);
-    if (!ref) return;
-    link.setAttribute("aria-expanded", "true");
-    const note = el(block.matches("li") ? "div" : "p", "cite__note", ref.html); note.setAttribute("role", "note");
-    if (block.matches("li, td")) block.append(note); else block.after(note);
+    const key = link.dataset.ref || (link.getAttribute("href") || "").replace(/^#ref-/, ""), ref = refsOf(stages[shown].mi).find((item) => item.key === key);
+    if (ref) unfold(link, workOf(ref));
+    return Boolean(ref);
+  }
+  function recall(link) {
+    const key = link.dataset.eq || (link.getAttribute("href") || "").replace(/^#eq-/, ""), box = [...stageEl.querySelectorAll(".mx--d")].find((node) => node.dataset.eq === key && !node.closest(".cite__note"));
+    if (!box) return true;
+    const r = box.getBoundingClientRect();
+    if (link.getAttribute("aria-expanded") !== "true" && r.height && r.top > 64 && r.bottom < innerHeight - 84) { box.classList.remove("is-lit"); void box.offsetWidth; box.classList.add("is-lit"); }
+    else unfold(link, box.outerHTML);
+    return true;
   }
   const narrow = matchMedia("(max-width: 999.98px)");
   function seat(body, host) {
@@ -376,13 +398,34 @@
     }
     const title = '<h2 class="stage__h2">' + esc(st.title || "Question") + "</h2>";
     if (st.type === "fillblank") return title + (st.lead ? '<p class="quiz__prompt">' + st.lead + "</p>" : "");
-    if (QUESTION[st.type]) return title + '<p class="quiz__prompt">' + st.prompt + "</p>";
-    return title + (st.note ? "<p>" + st.note + "</p>" : "");
+    if (QUESTION[st.type]) return title + (/^\s*<(?:p|div|table|pre|ul|ol)\b/i.test(st.prompt) ? '<div class="quiz__prompt">' + para(st.prompt) + "</div>" : '<p class="quiz__prompt">' + st.prompt + "</p>");
+    return title + (st.note ? para(st.note) : "");
+  }
+
+  function wordsAfter(st, i) {
+    if (!st.after) return null;
+    const words = dress(el("div", "stage__text stage__after", para(st.after)));
+    words.hidden = !doneSet().has(i);
+    return words;
+  }
+  function arrive(words) { if (words && words.hidden) { words.hidden = false; words.classList.add("is-new"); fitMaths(); } }
+  function dress(node) {
+    typeset(node);
+    node.querySelectorAll("pre.py > code").forEach((code) => { code.innerHTML = window.Lab.highlight(code.textContent); });
+    return node;
+  }
+  function reasons(rows, st) {
+    if (!st.why && !st.why_html) return;
+    rows.forEach((row, k) => { const html = rich(st, "why", k); if (html) row.append(typeset(el("span", "quiz__why", html))); });
   }
 
   function buildWork(st, i, figsEl) {
     if (st.type === "code") {
-      return window.Lab.makeCell({ code: st.code, title: (st.title || "python").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") + ".py", said: st.note, first: st.proof || null, onRun: (el) => mark(i, el), figsEl }).el;
+      const words = wordsAfter(st, i);
+      const cell = window.Lab.makeCell({ code: st.code, title: (st.title || "python").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") + ".py", said: st.note, first: st.proof || null, onRun: (node) => { mark(i, node); arrive(words); }, figsEl }).el;
+      if (!words) return cell;
+      const both = el("div", "told"); both.append(cell, words);
+      return both;
     }
     if (st.type === "interactive") return buildInteractive(st, i, figsEl);
     if (st.type === "conceptlab") return buildConceptLab(st, i);
@@ -418,7 +461,7 @@
       onResult: (ok, button) => {
         recordSkills(st, ok, hinted);
         feedback.className = "quiz__feedback " + (ok ? "ok" : "err");
-        feedback.innerHTML = ok ? "<b>Correct.</b> " + esc(st.success) : "Not yet. Read the message, change one line, run again.";
+        feedback.innerHTML = ok ? "<b>Correct.</b> " + rich(st, "success") : "Not yet. Read the message, change one line, run again.";
         if (ok) { mark(i, button); hint.disabled = true; } else tries++;
         if (ask && (ok || tries >= 3)) ask.hidden = false;
       },
@@ -427,7 +470,7 @@
       hinted = true;
       const hints = st.hints || [];
       feedback.className = "quiz__feedback hint";
-      feedback.textContent = "Hint: " + (hints[hintIndex] || "Compare each required variable with the task statement.");
+      feedback.innerHTML = "Hint: " + (hints[hintIndex] ? rich(st, "hints", hintIndex) : "Compare each required variable with the task statement."); typeset(feedback);
       hintIndex = Math.min(hints.length, hintIndex + 1);
       hint.textContent = hintIndex < hints.length ? `Reveal hint ${hintIndex + 1}` : "All hints shown";
       if (hintIndex >= hints.length) hint.disabled = true;
@@ -465,27 +508,31 @@
   const choiceRow = (inner, n) => '<kbd aria-hidden="true">' + n + "</kbd>" + inner;
 
   function buildCase(st, i) {
-    const box = el("div", "case-study");
+    const box = el("div", "case-study"), past = el("ol", "case-study__past"), now = el("div", "case-study__now");
     let step = 0, clean = true;
+    past.hidden = true; box.append(past, now);
     const renderStep = () => {
       const current = st.steps[step];
-      box.innerHTML = '<p class="case-study__step">Decision ' + (step + 1) + " of " + st.steps.length + "</p><h3>" + esc(current.prompt) + '</h3><div class="quiz__choices">' + current.choices.map((choice, index) => '<button class="quiz__choice case-study__choice" type="button" data-answer="' + index + '">' + choiceRow("<span>" + esc(choice) + "</span>", index + 1) + "</button>").join("") + '</div><div class="quiz__feedback" role="status"></div>';
+      now.innerHTML = '<p class="case-study__step">Decision ' + (step + 1) + " of " + st.steps.length + "</p><h3>" + rich(current, "prompt") + '</h3><div class="quiz__choices">' + current.choices.map((choice, index) => '<button class="quiz__choice case-study__choice" type="button" data-answer="' + index + '">' + choiceRow("<span>" + rich(current, "choices", index) + "</span>", index + 1) + "</button>").join("") + '</div><div class="quiz__feedback" role="status"></div>';
+      typeset(now);
       let settled = false;
-      box.querySelectorAll("button").forEach((button) => button.addEventListener("click", () => {
+      now.querySelectorAll("button").forEach((button) => button.addEventListener("click", () => {
         if (settled) return;
-        const ok = Number(button.dataset.answer) === current.answer;
+        const picked = Number(button.dataset.answer), ok = picked === current.answer;
         if (!ok) clean = false;
-        const fb = box.querySelector(".quiz__feedback"); fb.className = "quiz__feedback " + (ok ? "ok" : "err"); fb.textContent = ok ? current.explain : "That action is not defensible here. Choose again.";
+        const fb = now.querySelector(".quiz__feedback"); fb.className = "quiz__feedback " + (ok ? "ok" : "err"); fb.innerHTML = ok ? rich(current, "explain") : (current.why || current.why_html) && rich(current, "why", picked) || "That action is not defensible here. Choose again."; typeset(fb);
         if (!ok) { button.classList.add("is-out"); recordSkills(st, false, false); return; }
         settled = true;
         const held = box.contains(document.activeElement);
         box.classList.add("is-solved"); button.classList.add("is-correct");
-        box.querySelectorAll("button").forEach((other) => { other.disabled = true; });
+        now.querySelectorAll("button").forEach((other) => { other.disabled = true; });
         setTimeout(() => {
           step++;
           box.classList.remove("is-solved");
-          if (step < st.steps.length) { renderStep(); if (held && (document.activeElement === document.body || !document.activeElement)) box.querySelector("button").focus({ preventScroll: true }); }
-          else { recordSkills(st, true, !clean); mark(i, button); box.innerHTML = '<div class="case-study__complete"><h3>Case resolved</h3><p>' + esc(current.explain) + "</p></div>"; }
+          past.hidden = false;
+          past.append(typeset(el("li", "", '<p class="case-study__asked">' + rich(current, "prompt") + '</p><p class="case-study__chose">' + rich(current, "choices", current.answer) + '</p><p class="case-study__so">' + rich(current, "explain") + "</p>")));
+          if (step < st.steps.length) { renderStep(); if (held && (document.activeElement === document.body || !document.activeElement)) now.querySelector("button").focus({ preventScroll: true }); }
+          else { recordSkills(st, true, !clean); mark(i, button); now.innerHTML = '<div class="case-study__complete" role="status"><h3>Case resolved</h3></div>'; }
         }, 620);
       }));
     };
@@ -493,15 +540,15 @@
   }
 
   function buildMatch(st, i) {
-    const box = el("div", "match-lab"), rights = st.pairs.map((pair) => pair.right).slice().reverse();
+    const box = el("div", "match-lab"), rights = st.pairs.map((pair) => pair.right).slice().reverse(), shows = new Map(st.pairs.map((pair) => [pair.right, rich(pair, "right")]));
     const choices = '<option value="">Choose the evidence</option>' + rights.map((right) => '<option value="' + esc(right) + '">' + esc(right) + "</option>").join("");
     box.innerHTML = '<div class="match-lab__rows">' + st.pairs.map((pair, index) =>
-      '<label class="match-lab__left"><span>' + esc(pair.left) + '</span><em class="match-lab__said" aria-hidden="true">Choose the evidence</em><select data-match="' + index + '">' + choices + '</select><i class="match-lab__pin" aria-hidden="true"></i></label>' +
-      '<div class="match-lab__right" data-right="' + index + '" aria-hidden="true"><i class="match-lab__pin"></i><span>' + esc(rights[index]) + "</span></div>").join("") +
+      '<label class="match-lab__left"><span>' + rich(pair, "left") + '</span><em class="match-lab__said" aria-hidden="true">Choose the evidence</em><select data-match="' + index + '">' + choices + '</select><i class="match-lab__pin" aria-hidden="true"></i></label>' +
+      '<div class="match-lab__right" data-right="' + index + '" aria-hidden="true"><i class="match-lab__pin"></i><span>' + shows.get(rights[index]) + "</span></div>").join("") +
       '<svg class="match-lab__wires" aria-hidden="true"></svg></div><div class="quiz__actions"><button class="btn" type="button">Check map</button></div><div class="quiz__feedback" role="status"></div>';
     const field = box.querySelector(".match-lab__rows"), wires = box.querySelector(".match-lab__wires"), selects = [...box.querySelectorAll("select")], ends = [...box.querySelectorAll(".match-lab__right")];
     const rowOf = (index) => selects[index].closest("label"), landed = (index) => rights.indexOf(selects[index].value);
-    const NS = "http://www.w3.org/2000/svg", lines = selects.map(() => { const path = document.createElementNS(NS, "path"); path.setAttribute("pathLength", "1"); wires.append(path); return path; }), loose = document.createElementNS(NS, "path");
+    const lines = selects.map(() => { const path = document.createElementNS(SVG, "path"); path.setAttribute("pathLength", "1"); wires.append(path); return path; }), loose = document.createElementNS(SVG, "path");
     loose.setAttribute("class", "is-loose"); wires.append(loose);
     const pin = (host) => { const a = host.querySelector(".match-lab__pin").getBoundingClientRect(), o = field.getBoundingClientRect(); return [a.left + a.width / 2 - o.left, a.top + a.height / 2 - o.top]; };
     const bend = (a, b) => { const pull = Math.max(24, Math.abs(b[0] - a[0]) * 0.46); return "M" + a.map((v) => v.toFixed(1)).join(" ") + "C" + (a[0] + pull).toFixed(1) + " " + a[1].toFixed(1) + " " + (b[0] - pull).toFixed(1) + " " + b[1].toFixed(1) + " " + b.map((v) => v.toFixed(1)).join(" "); };
@@ -537,7 +584,7 @@
       if (meet(armed, hit)) return;
       armed = { ...hit, at: where(e), pulled: true }; paint();
     });
-    box.addEventListener("pointermove", (e) => { if (!armed) return; armed.at = where(e); paint(); });
+    box.addEventListener("pointermove", (e) => { if (!armed) return; const over = under(e); armed.at = over && over.side !== armed.side ? pin(over.side === "left" ? rowOf(over.index) : ends[over.index]) : where(e); paint(); });
     box.addEventListener("pointerup", (e) => { if (!armed || !armed.pulled) return; armed.pulled = false; meet(armed, under(e)); });
     box.addEventListener("keydown", (e) => { if (e.key === "Escape" && armed) { armed = null; paint(); } });
     new ResizeObserver(paint).observe(field);
@@ -562,7 +609,7 @@
     const controls = el("div", "interactive__controls");
     const out = el("div", "cell__out"), figs = figsEl || el("div", "cell__figs");
     st.params.forEach((p) => {
-      const row = el("label", "control", '<span class="control__label">' + esc(p.label) + ' <b class="control__val"></b></span>' +
+      const row = el("label", "control", '<span class="control__label"><span>' + rich(p, "label") + '</span> <b class="control__val"></b></span>' +
         '<input class="control__range" type="range" min="' + p.min + '" max="' + p.max + '" step="' + p.step + '" value="' + p.value + '">');
       const range = row.querySelector(".control__range"), val = row.querySelector(".control__val"), places = decimals(p.step);
       const paint = () => { val.textContent = Number(range.value).toFixed(places).replace("-", "\u2212"); range.style.setProperty("--v", ((range.value - p.min) / (p.max - p.min)).toFixed(4)); };
@@ -570,8 +617,8 @@
       range.addEventListener("input", () => { params[p.name] = parseFloat(range.value); paint(); schedule(); });
       controls.appendChild(row);
     });
-    const stand = el("div", "interactive__stand"); stand.append(figs, bar);
-    cell.append(controls, stand, out);
+    const stand = el("div", "interactive__stand"), words = wordsAfter(st, i); stand.append(figs, bar);
+    cell.append(controls, stand, out); if (words) cell.append(words);
     const runBtn = bar.querySelector(".cell__run");
     let launched = false, running = false, pending = false;
     const render = () => st.template.replace(/\{\{(\w+)\}\}/g, (_, k) => params[k]);
@@ -583,7 +630,7 @@
       if (first) { runBtn.disabled = false; runBtn.textContent = "Launch"; runBtn.removeAttribute("aria-busy"); cell.classList.remove("is-running"); }
       if (refocus && document.activeElement === document.body) runBtn.focus();
       running = false;
-      if (ok && !launched) { launched = true; cell.classList.add("is-live"); runBtn.className = "cell__run cell__again"; runBtn.textContent = "Re-run"; mark(i, runBtn); }
+      if (ok && !launched) { launched = true; cell.classList.add("is-live"); runBtn.className = "cell__run cell__again"; runBtn.textContent = "Re-run"; mark(i, runBtn); arrive(words); }
       if (pending) { pending = false; requestAnimationFrame(() => setTimeout(() => { if (!running) exec(); })); }
     }
     function schedule() { if (!launched) return; if (running) { pending = true; return; } if (schedule.held) return; schedule.held = true; requestAnimationFrame(() => setTimeout(() => { schedule.held = false; if (running) pending = true; else exec(); })); }
@@ -640,7 +687,7 @@
   }
   function wrongMsg(st, r) {
     if (r.invalid) return "That is not a number yet. Use digits, with a point or a comma.";
-    if (st.why && r.sel && st.why[+r.sel.value]) return esc(st.why[+r.sel.value]);
+    if ((st.why || st.why_html) && r.sel && rich(st, "why", +r.sel.value)) return rich(st, "why", +r.sel.value);
     if (st.type === "multi") return "Some are right, some are not. Try again.";
     return "Not quite. Try again.";
   }
@@ -656,10 +703,10 @@
     const name = "q_" + topic.id + "_" + i;
     const rows = (items) => '<fieldset class="quiz__fieldset"><legend class="visually-hidden">' + esc(st.title || "Question") + ' answer choices</legend><div class="quiz__choices">' +
       items.map((it, k) => '<label class="quiz__choice"><input type="' + (st.type === "multi" ? "checkbox" : "radio") +
-        '" name="' + name + '" value="' + it.v + '">' + choiceRow("<span>" + esc(it.label) + "</span>", k + 1) + "</label>").join("") + "</div></fieldset>";
+        '" name="' + name + '" value="' + it.v + '">' + choiceRow("<span>" + it.html + "</span>", k + 1) + "</label>").join("") + "</div></fieldset>";
     let inputHTML = "";
-    if (st.type === "quiz" || st.type === "multi") inputHTML = rows(st.choices.map((c, k) => ({ v: k, label: c })));
-    else if (st.type === "truefalse") inputHTML = rows([{ v: "true", label: "True" }, { v: "false", label: "False" }]);
+    if (st.type === "quiz" || st.type === "multi") inputHTML = rows(st.choices.map((c, k) => ({ v: k, html: rich(st, "choices", k) })));
+    else if (st.type === "truefalse") inputHTML = rows([{ v: "true", html: "True" }, { v: "false", html: "False" }]);
     else if (st.type === "numeric") inputHTML = '<div class="q-numwrap"><input class="q-num" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" size="4" placeholder="0" aria-label="Your numeric answer">' + (st.unit ? '<span class="q-unit">' + esc(st.unit) + "</span>" : "") + "</div>";
     else if (st.type === "fillblank") { const parts = String(st.prompt).split("___"); inputHTML = '<p class="q-fill">' + (parts[0] || "") + '<input class="q-blank" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="Fill in the blank">' + (parts.slice(1).join("___")) + "</p>"; }
 
@@ -668,9 +715,13 @@
       '<div class="quiz__feedback" role="status"></div>';
     const fb = q.querySelector(".quiz__feedback");
     const checkBtn = q.querySelector(".quiz__check");
-    let hinted = false;
-    if (st.hint) q.querySelector(".quiz__hint").addEventListener("click", () => { hinted = true; fb.className = "quiz__feedback hint"; fb.textContent = st.hint; typeset(fb); });
-    else q.querySelector(".quiz__hint").remove();
+    let hinted = false, given = 0;
+    const hintBtn = q.querySelector(".quiz__hint"), hints = (st.hints || []).length ? st.hints.map((_, k) => rich(st, "hints", k)) : st.hint ? [rich(st, "hint")] : [];
+    if (hints.length) hintBtn.addEventListener("click", () => {
+      hinted = true; fb.className = "quiz__feedback hint"; fb.innerHTML = hints[Math.min(given, hints.length - 1)]; typeset(fb);
+      given++; if (given < hints.length) hintBtn.textContent = "Another hint"; else if (hints.length > 1) hintBtn.textContent = "Last hint again";
+    });
+    else hintBtn.remove();
     q.querySelectorAll('input[type="text"]').forEach((inp) => {
       inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); if (q.classList.contains("is-solved")) nextBtn.click(); else checkBtn.click(); } });
       const fit = () => { inp.style.width = inp.classList.contains("q-num") ? Math.max(1.4, inp.value.length + 0.15).toFixed(2) + "ch" : Math.max(9, inp.value.length + 1) + "ch"; };
@@ -691,7 +742,7 @@
       if (typeof r.ok === "boolean") recordSkills(st, r.ok, hinted);
       if (r.ok) {
         fb.className = "quiz__feedback ok"; fb.innerHTML = "<p><b>Correct.</b> " + (st.explain || "") + "</p>"; typeset(fb);
-        q.classList.add("is-solved"); markCorrect(st, q, name);
+        q.classList.add("is-solved"); markCorrect(st, q, name); reasons(q.querySelectorAll(".quiz__choice"), st);
         mark(i, checkBtn);
       } else {
         fb.className = "quiz__feedback err"; fb.innerHTML = wrongMsg(st, r); typeset(fb);
@@ -700,6 +751,16 @@
       }
     });
     return q;
+  }
+
+  let pinned = null;
+  function pin(node) {
+    if (pinned) pinned.end();
+    pinned = null;
+    if (!node) return;
+    const place = () => node.style.setProperty("--pin", Math.round(Math.min(96, innerHeight - node.offsetHeight - 108)) + "px"), watch = new ResizeObserver(place);
+    node.classList.add("is-pinned"); watch.observe(node); addEventListener("resize", place);
+    pinned = { end: () => { watch.disconnect(); removeEventListener("resize", place); } };
   }
 
   function wireResize(splitEl, handle) {
@@ -789,7 +850,7 @@
     const guide = el("div", "stage__guide step--read");
     guide.append(kicker);
     guide.insertAdjacentHTML("beforeend", '<div class="stage__text">' + guideHTML(st) + "</div>");
-    typeset(guide.lastElementChild);
+    dress(guide.lastElementChild);
     if (figsEl && st.type !== "interactive") guide.appendChild(figsEl);
     body.appendChild(guide);
     if (work) {
@@ -809,6 +870,7 @@
     if (host) { body.classList.add("has-touch"); seat(body, host); }
     stageEl.appendChild(body);
     if (st.si === topic.modules[st.mi].stages.length - 1) stageEl.append(...referencesOf(st.mi));
+    pin(bench ? body.querySelector(st.type === "interactive" ? ".interactive__stand" : ".stage__guide") : null);
     fitMaths();
     if (host) {
       alive = window.Light.touch(host, film[0], film[1]);
@@ -915,7 +977,10 @@
     }
   });
 
-  stageEl.addEventListener("click", (e) => { const link = e.target.closest(".cite"); if (link) { e.preventDefault(); cite(link); } });
+  stageEl.addEventListener("click", (e) => {
+    const link = e.target.closest(".cite, .mx-ref");
+    if (link && !e.metaKey && !e.ctrlKey && !e.shiftKey && (link.matches(".cite") ? cite(link) : recall(link))) e.preventDefault();
+  });
   let fitting = 0;
   addEventListener("resize", () => { cancelAnimationFrame(fitting); fitting = requestAnimationFrame(fitMaths); });
 
