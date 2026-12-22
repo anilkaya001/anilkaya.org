@@ -270,9 +270,9 @@ const lookSurface = (page) => page.evaluate(() => {
     if (boxes.length < 4) bad.push("a picture of the Surface view names its axes, not " + labels.join(", "));
     boxes.forEach((a, i) => boxes.slice(i + 1).forEach((b, k) => { if (a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]) bad.push("labels on the Surface view touch: " + labels[i] + " and " + labels[i + k + 1]); }));
   }
-  const words = (face.dataset.labels || "") + "|" + (face.dataset.dropped || ""), told = /Report ([A-Z][a-z]{2} \d+)/.exec(words), own = [...document.querySelectorAll("#ftGlanceCards > *")].find((n) => n.textContent.trim().startsWith("Earnings"));
-  if (!told || !own) bad.push("the surface marks the day of the report and a card says it: " + words + " / " + (own ? own.textContent.slice(0, 60) : "no card"));
-  else if (!own.textContent.includes(told[1])) bad.push("the report has one date on the page, not " + told[1] + " on the surface and another on its card: " + own.textContent.slice(0, 60));
+  const words = (face.dataset.labels || "") + "|" + (face.dataset.dropped || ""), told = /Report ([A-Z][a-z]{2} \d+)/.exec(words), own = [...document.querySelectorAll(".ftg-card")].find((n) => n.querySelector("h3") && n.querySelector("h3").textContent.trim() === "Earnings");
+  if (!told || !own) bad.push("the surface marks the day of the report and a card says it: " + words + " / " + (own ? own.innerText.replace(/\s+/g, " ").slice(0, 80) : "no card"));
+  else if (!own.textContent.includes(told[1])) bad.push("the report has one date on the page, not " + told[1] + " on the surface and another on its card: " + own.innerText.replace(/\s+/g, " ").slice(0, 80));
   const t = say ? say.textContent.trim() : "";
   if (!/^[A-Z].*\.$/.test(t) || t.length < 30) bad.push("the Surface view opens with what the options say: " + t);
   if (say && !phone && say.scrollWidth > say.clientWidth + 1) bad.push("the Surface view\u2019s sentence is cut: " + t);
@@ -361,12 +361,14 @@ const WRONG = [
   ["the chosen expiry opens out of sight", /outside its row/, GLANCE, "row.scrollLeft = left === null ? a - (room - on.offsetWidth) / 2 : clamp(left, a + on.offsetWidth - room, a);", "", (o) => first("phone", o)],
 ];
 let caught = 0;
+const alive = [];
 for (const [name, , file, from] of WRONG) assert.equal(fs.readFileSync(path.join(ROOT, "assets", file.endsWith(".css") ? "css" : "js", file), "utf8").split(from).length, 2, "the anchor of a planted build stands once: " + name);
 for (const [name, want, file, from, to, run] of ONLY && !ONLY.test("planted") ? [] : WRONG.slice(Number(process.env.NAME_FROM) || 0).filter(([n]) => PLANT.test(n))) {
   const found = await run({ patch: [[file, from, to]] });
-  assert.ok(found.some((m) => want.test(m)), "planted: " + name + " must fail " + want + ", found " + JSON.stringify(found));
+  if (!found.some((m) => want.test(m))) { alive.push("planted: " + name + " must fail " + want + ", found " + JSON.stringify(found)); continue; }
   caught++;
   console.log("  caught " + name);
 }
+assert.deepEqual(alive, [], "planted wrong builds that passed");
 await browser.close();
 console.log("\u2713 flows-lux-name-render: " + checks + " readings of the name page, " + caught + " planted wrong builds caught");

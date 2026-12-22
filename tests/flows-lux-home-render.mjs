@@ -5,7 +5,7 @@ import { FRI, MON, drawn, luxHomeWorld, openLuxHome } from "./lib/lux-home-world
 import { luxFaults, luxRead, readWith, settled } from "./lib/lux-audit.mjs";
 import { audit, focusAudit } from "./lib/design2-audit.mjs";
 
-const PARTS = [["figures", "sheets", "linked", "states"], ["fit", "brief"], ["planted"]], PART = /^--part=(\d+)\/(\d+)$/.exec(process.argv[2] || "");
+const PARTS = [["sheets", "brief"], ["figures", "linked", "states", "fit"], ["planted"]], PART = /^--part=(\d+)\/(\d+)$/.exec(process.argv[2] || "");
 if (PART && (Number(PART[2]) !== PARTS.length || !PARTS[Number(PART[1]) - 1])) throw new Error(`this suite runs in ${PARTS.length} parts: --part=1/${PARTS.length} to ${PARTS.length}/${PARTS.length}`);
 assert.deepStrictEqual([...readFileSync(new URL(import.meta.url), "utf8").matchAll(/\bif \(on\("(\w+)"\)\)/g)].map((m) => m[1]).sort(), PARTS.flat().sort(), "every block of this suite belongs to one of its parts");
 const ONLY = process.env.HOME_ONLY ? new RegExp(process.env.HOME_ONLY) : null, spent = { name: null, at: 0 };
