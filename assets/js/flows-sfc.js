@@ -34,7 +34,7 @@
     keyShort: "Minus (−) means paid. Plus (+) means received.",
     sideKey: "Plus (+): takers bought. The Ledger shows it as minus (−).",
     leanNone: "Waiting for the first held window.",
-    by: { all: "By tilt", sector: "By premium", name: "By premium" },
+    by: { all: "by tilt, exposure against market-cap share", sector: "by premium", name: "by premium" },
     names: (n, shown) => (shown < n ? "largest " + shown + " of " + grouped(n) + " by premium" : grouped(n) + " names by premium"),
     none: (list) => "No held windows: " + list + ".",
     openSession: (label) => "Open the " + label,
@@ -58,7 +58,7 @@
     group: { held: "Held", noside: "Side unknown", outside: "Outside" },
     proof: { up: ["▲", "Sign holds for any split"], down: ["▼", "Sign holds for any split"], open: ["◇", "Sign undecided: side unknown is as large"], even: ["=", "Net is zero"] },
     strip: {
-      held: (h, t) => (t === null ? h + " held, shed count not recorded" : t > h ? h + " of " + grouped(t) : h + " held"),
+      held: (h, t) => (t === null ? h + " held, total not recorded" : t > h ? h + " of " + grouped(t) : h + " held"),
       tide: (at) => (at ? "as of " + at : "no sector tide"),
       windows: (at) => (at ? "as of " + at : "no window time"),
       unreadable: "not readable",
@@ -739,7 +739,8 @@
     P.rows = d.paid.rows.map((r) => (r.kind === "name" ? { ...r, t: r.key } : r));
     P.topName = P.names.length ? P.names[0].T : 0;
     put($("sfPaidT"), WORDS.view[kind]);
-    put($("sfPaidCap"), WORDS.by[kind]);
+    put($("sfPaidCap"), WORDS.by[small() ? "sector" : kind]);
+    if (small() && kind === "all") P.rows = P.rows.slice().sort((a, b) => b.T - a.T);
     data(root, "names", P.names.length ? "1" : "0");
     put($("sfPaidNone"), d.paid.empty.length ? WORDS.none(d.paid.empty.join(", ")) : "");
     put($("sfNamesCap"), P.names.length ? WORDS.names(d.paid.of, P.names.length) : "");

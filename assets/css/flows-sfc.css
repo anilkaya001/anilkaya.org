@@ -362,8 +362,9 @@
   .sf-title .sf-tabs { order: 1; }
   .sf-title .sf-seg { order: 2; }
   .sf .sf-title .sf-ibtn { order: 3; margin-left: auto; }
-  .sf-title .sf-stamp { order: 4; flex: 1 1 200px; }
-  .sf .sf-title .lv { order: 5; }
+  .sf-title .sf-stamp { order: 4; flex: 1 1 200px; margin-top: 8px; }
+  .sf .sf-title .lv { order: 5; margin-top: 8px; }
+  .sf .sf-title .lv :is(.lv-v, .lv-x) { display: none; }
   .sf-hero { gap: 0; padding: 14px 14px 8px; }
   .hr-top { display: contents; }
   .hr-s { font-size: 20px; }
