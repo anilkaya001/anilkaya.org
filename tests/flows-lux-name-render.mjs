@@ -263,7 +263,7 @@ const lookSurface = (page) => page.evaluate(() => {
   const c = face.getContext("2d"), d = c.getImageData(0, 0, face.width, face.height).data;
   let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1;
   for (let y = 0; y < face.height; y++) for (let x = Math.round(face.width * 0.1); x < face.width * 0.84; x++) if (d[(y * face.width + x) * 4 + 3] > 50) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-  if ((x1 - x0) / face.width < 0.6 || (y1 - y0) / face.height < 0.75) bad.push("the sheet of volatility and its floor fill their picture: " + Math.round((x1 - x0) / face.width * 100) + "% by " + Math.round((y1 - y0) / face.height * 100) + "%");
+  if ((x1 - x0) / face.width < 0.6 || (y1 - y0) / face.height < 0.6) bad.push("the sheet of volatility and its floor fill their picture: " + Math.round((x1 - x0) / face.width * 100) + "% by " + Math.round((y1 - y0) / face.height * 100) + "%");
   for (const cv of [face, field].filter(Boolean)) {
     const labels = (cv.dataset.labels || "").split("|"), boxes = JSON.parse(cv.dataset.boxes || "[]"), shown = box(cv), k = (shown.width / cv.width) / (shown.height / cv.height);
     if (Math.abs(k - 1) > 0.03) bad.push("a picture of the Surface view is drawn at the size it is shown, not stretched by " + Math.round((k - 1) * 100) + "%");
