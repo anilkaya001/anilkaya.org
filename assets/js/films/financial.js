@@ -268,7 +268,7 @@
       p.label("next", x1 + arm + 5, y1, word, { mid: true, tone: "ice", k: s.open * clamp(1 - 4 * aside, 0, 1) });
       p.label("after", b.x + b.w, y1 + 30, word, { tone: "ice", align: "r", k: clamp(4 * aside - 3, 0, 1) });
       p.label("left", b.x, b.foot, "day " + fixed(s.from + 1));
-      p.label("right", b.x + b.w, mix(b.foot, end + (b.phone ? 36 : 10), s.lift), "day " + fixed(last), { align: "r" });
+      p.label("right", b.x + b.w, mix(b.foot, end + (b.phone ? 0.097 * b.h : 10), s.lift), "day " + fixed(last), { align: "r" });
     },
     touch: {
       key: "value", min: -0.12, max: 0.12, step: 0.005, back: true, after: 7900, label: "The worst day\u2019s return", hint: "Take the worst day and pull it",
