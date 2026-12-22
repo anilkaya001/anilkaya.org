@@ -176,7 +176,7 @@
       const n = b.ms.length;
       const beyond = b.ms.filter((m) => Math.abs(m) > SECTOR_BEYOND).length;
       return { name: b.name, key: b.key, total: b.total, measured: b.measured, n, apart: b.measured - n - b.unplaced, median: n ? med(b.ms) : null, beyond: n ? beyond : null, share: n ? beyond / n : null, why: n ? null : b.measured === 0 ? WHY_NO_IV : b.unplaced > 0 ? WHY_UNPLACED : allEvent(hz) };
-    }).sort((a, b) => (a.median === null) - (b.median === null) || (b.median === null ? 0 : b.median) - (a.median === null ? 0 : a.median) || cmp(a.name, b.name));
+    }).sort((a, b) => (a.key === "__none") - (b.key === "__none") || (a.median === null) - (b.median === null) || (b.median === null ? 0 : b.median) - (a.median === null ? 0 : a.median) || cmp(a.name, b.name));
   }
   function shareText(beyond, n) {
     if (!(n > 0) || !Number.isInteger(beyond) || beyond < 0 || beyond > n) return null;
@@ -219,9 +219,12 @@
 
   function closesOf(card) {
     const P = card && card.panels && typeof card.panels === "object" ? card.panels : {};
-    const pick = (rows, day, close) => rows.filter((r) => r && typeof day(r) === "string" && num(close(r)) !== null).map((r) => [day(r), close(r)]).slice(-21);
+    const pick = (rows, day, close) => rows.filter((r) => r && typeof day(r) === "string" && num(close(r)) !== null).map((r) => [day(r), close(r)]).slice(-SESSIONS);
     const bars = P.context && Array.isArray(P.context.candles) ? pick(P.context.candles.filter(Array.isArray), (k) => k[0], (k) => k[4]) : [];
-    if (bars.length >= 2) return bars;
+    if (bars.length >= 2) {
+      const cuts = new Set((Array.isArray(P.context.breaks) ? P.context.breaks : []).map((b) => b && b.date));
+      return bars.slice(bars.reduce((from, r, i) => (cuts.has(r[0]) ? i : from), 0));
+    }
     return P.scoreOverlay && Array.isArray(P.scoreOverlay.rows) ? pick(P.scoreOverlay.rows, (r) => r.d, (r) => r.close) : [];
   }
 
@@ -234,12 +237,27 @@
   const statusEl = document.getElementById("mvStatus");
   if (!UI || !statusEl) return;
   const { F } = UI;
+  const L = UI.lux || null, T = UI.luxTable || null, SCENE = UI.movesScene || null;
   const $ = (id) => document.getElementById(id);
-  const mobile = () => matchMedia("(max-width:899px)").matches;
-  const coarse = () => matchMedia("(pointer:coarse)").matches;
-  const plural = (n, a, b) => n + " " + (n === 1 ? a : b);
+  const NARROW = matchMedia("(max-width: 899px)"), WIDE = matchMedia("(min-width: 2000px) and (min-height: 1100px)");
+  const coarse = () => matchMedia("(pointer: coarse)").matches;
+  const plural = (n, a, b) => F.int(n) + " " + (n === 1 ? a : b);
+  const el = (tag, cls, text) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined && text !== null) e.textContent = String(text);
+    return e;
+  };
+  const link = (text, title, run) => {
+    const b = el("button", "ui-more", text);
+    b.type = "button";
+    if (title) b.title = title;
+    b.addEventListener("click", run);
+    return b;
+  };
 
-  const S = { rows: null, known: new Map(), day: null, generatedAt: null, live: null, frozen: false, frozenAt: null, listHeld: false, listView: "names", dirty: false, model: null, sel: null, dir: null, earn: false, sector: "", hit: [], geo: null, topN: 6, hz: null, ahead: null, rdOn: false };
+  const VIEWS = Object.freeze(["field", "scales", "sectors"]);
+  const S = { rows: null, known: new Map(), day: null, generatedAt: null, live: null, frozen: false, frozenAt: null, held: [], listHeld: false, dirty: false, model: null, sel: null, view: "field", dir: null, earn: false, sector: "", hit: [], geo: null, hz: null, ahead: null, rdOn: false };
   const EARN_EVENT = Object.freeze({ reaction: true, unstated: true, after: true, ahead: true, clear: false, undated: false });
   const earn = (r, hz, j) => {
     const st = hz == null || !Number.isInteger(j) ? null : F.earn(r, hz, j);
@@ -247,10 +265,11 @@
     return { state: event === null ? null : st, event };
   };
   const tagText = (x) => (x.state === "unstated" ? "Report time not stated" : x.state === "reaction" ? "Reaction session" : x.state === "after" ? "Reacted one session ago" : "Earnings in " + x.away + (x.away === 1 ? " session" : " sessions"));
+  const tagShort = (x) => (x.event !== true ? null : x.state === "unstated" ? "time unstated" : x.state === "reaction" ? "reaction day" : x.state === "after" ? "day after" : "in " + x.away + (x.away === 1 ? " session" : " sessions"));
   const eventSaid = (x) => (x.state === "unstated" ? "report time not stated, so it may not have come out yet" : x.state === "reaction" ? "reacted to its report in this session" : x.state === "after" ? "reacted to its report one session ago" : "earnings within " + sessionsText(S.hz));
   const eventNote = (x) => (x.state === "unstated" ? UNSTATED_APART : x.state === "reaction" || x.state === "after" ? REPORTED_APART : W ? W.apart : NO_HORIZON);
-  const cards = new Map();
-  let cardTimer = 0;
+  const cards = new Map(), closes = new Map();
+  let cardTimer = 0, closeTimer = 0;
 
   function uniRows(u) {
     if (!u || u.status !== "ok" || !Array.isArray(u.t) || !u.cols || !u.units) return null;
@@ -276,7 +295,7 @@
     if (ci < 0 || ii < 0) return null;
     const pick = (t, k) => (S.known.has(t) ? S.known.get(t)[k] : null);
     const j = S.hz === null ? null : F.elapsed(S.day, S.ahead, s.session);
-    return { session: s.session, j, rows: Object.keys(s.rows).map((t) => { const r = { t, chg: num(s.rows[t][ci]), iv: (S.held || []).includes(t) ? null : num(s.rows[t][ii]), ed: pick(t, "ed"), rd: pick(t, "rd"), rdMax: pick(t, "rdMax"), edMax: pick(t, "edMax"), sector: pick(t, "sector"), cap: pick(t, "cap"), sig: pick(t, "sig"), f2: pick(t, "f2"), f3: pick(t, "f3") }; return Object.assign(r, earn(r, S.hz, j)); }) };
+    return { session: s.session, j, rows: Object.keys(s.rows).map((t) => { const r = { t, chg: num(s.rows[t][ci]), iv: S.held.includes(t) ? null : num(s.rows[t][ii]), ed: pick(t, "ed"), rd: pick(t, "rd"), rdMax: pick(t, "rdMax"), edMax: pick(t, "edMax"), sector: pick(t, "sector"), cap: pick(t, "cap"), sig: pick(t, "sig"), f2: pick(t, "f2"), f3: pick(t, "f3") }; return Object.assign(r, earn(r, S.hz, j)); }) };
   }
 
   function points(rows, j) {
@@ -303,7 +322,7 @@
     const pins = plotted.filter((x) => PINS.includes(x.t));
     const sg = sigRun(all, SIG_Q);
     all.forEach((x, i) => { x.sg = sg.items[i]; });
-    return { live, j, sg, rows: rows || [], sectors: sectorStats(rows || [], S.hz), all, plotted, pins, dom: domainOf(plotted), capMax: Math.max(0, ...plotted.filter((x) => !PINS.includes(x.t)).map((x) => x.cap || 0)) };
+    return { live, j, sg, rows: rows || [], sectors: sectorStats(rows || [], S.hz), all, by: new Map(all.map((x) => [x.t, x])), plotted, pins, dom: domainOf(plotted), day: SCENE ? SCENE.reading(all.map((x) => x.m)) : null, capMax: Math.max(0, ...plotted.filter((x) => !PINS.includes(x.t)).map((x) => x.cap || 0)) };
   }
 
   function lists(M) {
@@ -314,38 +333,105 @@
 
   const fday = (s) => F.day(s);
   const pct = (v) => F.pct(v, 1, true);
+  const filtered = () => Boolean(S.dir || S.earn || S.sector);
+  const secName = (k) => (k === "__none" ? NO_SECTOR : k);
 
   function paintHead(M) {
     const readAt = S.generatedAt;
     const read = readAt && F.trtDay(readAt) ? fday(F.trtDay(readAt)) + " " + F.time(readAt) : DASH;
-    const parts = M.live ? [["Live roster, session "], [fday(M.live.session), true]] : [["Nightly, session "], [S.day ? fday(S.day) : DASH, true], [" · read " + read]];
-    parts.push([" · " + M.plotted.length + " of " + M.all.length + " names with a typical day"]);
-    if (S.frozen) parts.push([" · "], ["Frozen at " + F.time(S.frozenAt), true], [" · " + FROZEN_LINE]);
+    const text = (M.live ? "Live roster, session " + fday(M.live.session) : "Session " + (S.day ? fday(S.day) : DASH) + " · read " + read) + (S.frozen ? " · Frozen at " + F.time(S.frozenAt) : "");
     const stamp = $("mvStamp");
-    stamp.replaceChildren(...parts.map(([text, bold]) => {
-      if (!bold) return document.createTextNode(text);
-      const b = document.createElement("b");
-      b.textContent = text;
-      return b;
-    }));
-    statusEl.textContent = M.all.length ? "Measured " + M.all.length + " names; " + M.plotted.length + " drawn." : "No name could be measured.";
+    if (stamp.textContent !== text) stamp.textContent = text;
+    stamp.title = S.frozen ? FROZEN_LINE : "";
+    statusEl.textContent = M.all.length ? "Measured " + M.all.length + " names." + (S.frozen ? " " + FROZEN_LINE : "") : "No name could be measured.";
+  }
+
+  function paintLead(M) {
+    const d = M.day, say = $("mvSay"), b = (t) => el("b", "", t);
+    const bits = !d ? ["No name could be measured."]
+      : [b(F.int(d.two.up + d.two.down) + " of " + F.int(d.n) + " names"), " moved past two implied days; options priced ", b(F.int(d.two.want)), "."];
+    const text = bits.map((x) => (typeof x === "string" ? x : x.textContent)).join("");
+    if (say.textContent !== text) say.replaceChildren(...bits);
+    const box = $("mvFacts");
+    box.hidden = !d;
+    if (!d) return;
+    const rows = [
+      ["Against priced", F.px(d.rms, 2) + "×", "Root mean square of every move in implied days; 1.00 is what options priced"],
+      ["Beyond three", F.int(d.three.up + d.three.down) + (d.three.want < 1 ? "" : ", priced " + F.int(d.three.want)), "Names more than three implied days from flat, against the count options priced"],
+      ["Median", signed(d.median), "The middle name, in implied days"],
+      ["Rose", F.int(d.up), "Names up on the day"],
+      ["Fell", F.int(d.down), "Names down on the day"],
+    ];
+    const key = JSON.stringify(rows);
+    if (box.dataset.key === key) return;
+    box.dataset.key = key;
+    box.replaceChildren(...rows.map(([k, v, why]) => { const r = el("div", "mv-fact"); r.title = why; r.append(el("dt", "", k), el("dd", "", v)); return r; }));
   }
 
   function paintFilters(M) {
-    for (const b of $("mvDir").children) b.setAttribute("aria-pressed", String(S.dir === b.dataset.dir));
-    $("mvEarn").setAttribute("aria-pressed", String(S.earn));
-    $("mvFreeze").setAttribute("aria-pressed", String(S.frozen));
-    $("mvFreeze").textContent = S.frozen ? "Resume" : "Freeze";
+    if (S.seg.dir) S.seg.dir.pick(S.dir === "up" ? 1 : S.dir === "down" ? 2 : 0);
+    if (S.seg.earn) S.seg.earn.pick(S.earn ? 1 : 0);
+    if (S.seg.view) S.seg.view.pick(VIEWS.indexOf(S.view));
+    const fr = $("mvFreeze");
+    fr.setAttribute("aria-pressed", String(S.frozen));
+    fr.textContent = S.frozen ? "Resume" : "Freeze";
     const sel = $("mvSector");
     const names = [...new Set(M.all.map((x) => x.sector || "__none"))].sort((a, b) => (a === "__none") - (b === "__none") || cmp(a, b));
     const sig = names.join("|") + "#" + S.sector;
     if (sel.dataset.sig !== sig) {
       sel.dataset.sig = sig;
-      sel.replaceChildren(...[["", "All sectors"], ...names.map((n) => [n, n === "__none" ? "No sector" : n])].map(([v, l]) => { const o = document.createElement("option"); o.value = v; o.textContent = l; return o; }));
+      sel.replaceChildren(...[["", "All sectors"], ...names.map((n) => [n, secName(n)])].map(([v, l]) => { const o = document.createElement("option"); o.value = v; o.textContent = l; return o; }));
     }
     sel.value = S.sector;
-    const any = S.dir || S.earn || S.sector;
-    $("mvClear").hidden = !any;
+    $("mvClear").hidden = !filtered();
+  }
+
+  const howOf = (x) => { const r = rarityParts(x); return r ? r.short : null; };
+  const lightSaid = (x) => x.t + " " + SHAPE[dirOf(x.m)] + " " + pct(x.chg) + " · " + signed(x.m) + " implied days" + (howOf(x) ? " · " + howOf(x) + " sessions" : "") + (x.event ? " · " + tagShort(x) : "");
+
+  let field = null;
+  function readField(id) {
+    const x = id && S.model ? S.model.by.get(id) : null, m = $("mvHeroM"), text = x ? lightSaid(x) : LEGEND();
+    if (m.textContent !== text) m.textContent = text;
+    m.classList.toggle("is-read", Boolean(x));
+    if (x && document.activeElement === $("mvField")) $("mvFieldSaid").textContent = text;
+  }
+  const LEGEND = () => (NARROW.matches ? (S.view === "field" ? (filtered() ? "" : "curve: what options priced") : S.view === "scales" ? "up: implied days" : "") : S.view === "scales" ? "typical days across, implied days up" : S.view === "sectors" ? "a light a name; hollow ones report soon and are not counted" : "a light a name, larger by market value" + (W ? "; hollow, a report within " + W.n + " sessions" : ""));
+
+  function paintHero(M) {
+    const v = S.view;
+    $("mv").dataset.view = v;
+    for (const [id, on] of [["mvField", "field"], ["mvPlot", "scales"], ["mvSecBox", "sectors"]]) $(id).hidden = v !== on;
+    $("mvHeroT").textContent = v === "scales" ? "Two scales" : v === "sectors" ? "Sectors" : "Every name";
+    readField(null);
+    const lit = filtered() ? M.all.filter(match).length : M.all.length, one = S.sector && v !== "scales" ? M.sectors.find((r) => r.key === S.sector) : null;
+    $("mvCount").textContent = v === "scales" ? M.plotted.filter(match).length + " of " + M.plotted.length + " shown" : filtered() ? F.int(lit) + " of " + plural(M.all.length, "name", "names") + " lit" + (one && one.median !== null ? " · median " + signed(flatten(one.median)) : "") : plural(M.all.length, "name", "names");
+    if (v === "field") {
+      if (!SCENE) return;
+      if (!field) field = SCENE.field($("mvField"), { read: readField, pick: (id) => select(id, { now: true, open: true }) });
+      field.set(M.all.map((x) => ({ id: x.t, z: x.m, cap: x.cap, event: x.event === true, lit: match(x), move: pct(x.chg), mult: signed(x.m) + "×", how: howOf(x) || signed(x.m) + "×" })), M.day);
+      field.select(S.sel);
+    } else if (v === "scales") drawPlot();
+    else paintSectors();
+    if (v !== "sectors") { $("mvSecNote").textContent = ""; $("mvSecMore").hidden = true; }
+    paintFoot(M);
+  }
+
+  function paintFoot(M) {
+    const off = M.all.length - M.plotted.length, notes = [];
+    if (S.view === "scales") {
+      const { xmax, ymax } = M.dom, clipped = M.plotted.filter((x) => Math.abs(x.z) > xmax || x.a > ymax).length;
+      if (off > 0) notes.push(plural(off, "name has", "names have") + " no typical day and " + (off === 1 ? "is" : "are") + " listed only.");
+      if (clipped > 0) notes.push(plural(clipped, "name is", "names are") + " beyond the axis, drawn at the edge.");
+      if (!(M.capMax > 0)) notes.push("No market cap is published, so every dot is the smallest size.");
+    }
+    if (S.held.length) notes.push(plural(S.held.length, "name is", "names are") + " left out for a doubtful previous-close IV: " + S.held.slice(0, 5).join(", ") + (S.held.length > 5 ? " and " + (S.held.length - 5) + " more" : "") + ".");
+    if (S.hz === null) notes.push(NO_HORIZON);
+    else if (M.j === null) notes.push(STALE_HORIZON);
+    else if (!S.rdOn) notes.push(NO_RD);
+    notes.push(M.sg.m ? "Corrected for " + F.int(M.sg.m) + " names, " + M.sg.flagged + " of " + plural(M.sg.tested, "large move", "large moves") + (M.sg.flagged === 1 ? " stands out." : " stand out.") : SIG_FOOT_NONE);
+    const f = $("mvFnote"), text = notes.join(" ");
+    if (f.textContent !== text) f.textContent = text;
   }
 
   function geometry() {
@@ -353,7 +439,7 @@
     const W = host.clientWidth, H = host.clientHeight;
     if (!(W > 40) || !(H > 40)) return null;
     const compact = W < 560;
-    return { W, H, L: compact ? 34 : 44, R: 12, T: 10, B: compact ? 30 : 34, compact };
+    return { W, H, L: compact ? 40 : 56, R: 16, T: 14, B: compact ? 30 : 34, compact };
   }
 
   function drawPlot() {
@@ -376,19 +462,17 @@
     dots.sort((a, b) => a.on - b.on || b.r - a.r);
     const xstep = xmax <= 6 ? 1 : 2, ystep = ymax <= 4 ? 1 : 2;
     let s = '<svg class="mv-svg" id="mvSvg" viewBox="0 0 ' + W + " " + H + '" role="group" aria-label="' + esc("Scatter of " + M.plotted.length + " names. Across: move in typical days, from " + MINUS + xmax + " to +" + xmax + ". Up: move as a multiple of the implied day, from 0 to " + ymax + ". Arrow keys move between the largest moves. Enter opens the ticker page.") + '" data-xmax="' + xmax + '" data-ymax="' + ymax + '" data-l="' + L + '" data-t="' + T + '" data-w="' + iw + '" data-h="' + ih + '">';
-    s += '<line class="axis" x1="' + L + '" y1="' + (T + ih) + '" x2="' + (L + iw) + '" y2="' + (T + ih) + '"/><line class="axis" x1="' + L + '" y1="' + T + '" x2="' + L + '" y2="' + (T + ih) + '"/><line class="axis" x1="' + px(0) + '" y1="' + T + '" x2="' + px(0) + '" y2="' + (T + ih) + '"/>';
+    s += '<line class="axis" x1="' + L + '" y1="' + (T + ih) + '" x2="' + (L + iw) + '" y2="' + (T + ih) + '"/><line class="axis" x1="' + px(0) + '" y1="' + T + '" x2="' + px(0) + '" y2="' + (T + ih) + '"/>';
     for (let v = -xmax; v <= xmax; v += xstep) if (v % xstep === 0) s += '<text x="' + px(v) + '" y="' + (T + ih + 14) + '" text-anchor="middle">' + (v < 0 ? MINUS + -v : v > 0 ? "+" + v : "0") + "</text>";
-    for (let v = 0; v <= ymax; v += ystep) s += '<text x="' + (L - 6) + '" y="' + (py(v) + 3.5) + '" text-anchor="end">' + v + "×</text>";
+    for (let v = 0; v <= ymax; v += ystep) s += '<text x="' + (L - (compact ? 14 : 20)) + '" y="' + (py(v) + 3.5) + '" text-anchor="end">' + v + "×</text>";
     for (const v of [-3, -2, 2, 3]) if (Math.abs(v) < xmax) s += '<line class="ref" data-ref="x' + v + '" x1="' + px(v) + '" y1="' + T + '" x2="' + px(v) + '" y2="' + (T + ih) + '"/>';
     s += '<line class="ref" data-ref="y1" x1="' + L + '" y1="' + py(1) + '" x2="' + (L + iw) + '" y2="' + py(1) + '"/>';
-    s += '<text class="ttl" x="' + (L + iw / 2) + '" y="' + (H - 3) + '" text-anchor="middle">' + (compact ? "Typical days" : "Move in typical days") + "</text>";
-    s += '<text class="ttl" transform="translate(11 ' + (T + ih / 2) + ') rotate(-90)" text-anchor="middle">' + (compact ? "× implied" : "Move × implied day") + "</text>";
+    s += '<text class="ttl" x="' + (L + iw / 2) + '" y="' + (H - 3) + '" text-anchor="middle">Move in typical days</text>';
+    if (!compact) s += '<text class="ttl" transform="translate(11 ' + (T + ih / 2) + ') rotate(-90)" text-anchor="middle">Move × implied day</text>';
     const hit = [];
-    let nInter = 0;
     for (const d of dots) {
       const x = d.x, dir = dirOf(x.m), isI = inter.has(x.t) && d.on;
       const R0 = dir === "fl" ? d.r : d.r * TRI;
-      if (isI) nInter++;
       const label = x.t + ", " + (dir === "up" ? "up" : dir === "dn" ? "down" : "flat") + ", " + signed(x.z) + " typical days, " + x.a.toFixed(1) + " times implied" + (x.event ? ", " + eventSaid(x) : "");
       if (x.event) s += '<circle class="ring' + (d.on ? "" : " off") + '" data-ring="' + esc(x.t) + '" cx="' + d.px.toFixed(2) + '" cy="' + d.py.toFixed(2) + '" r="' + (R0 + 3).toFixed(2) + '" aria-hidden="true"/>';
       if (isI) s += '<g class="hit" data-t="' + esc(x.t) + '" role="button" tabindex="-1" aria-label="' + esc(label) + '"><circle class="hz" cx="' + d.px.toFixed(2) + '" cy="' + d.py.toFixed(2) + '" r="22.5"/>';
@@ -398,7 +482,7 @@
     }
     for (const x of M.pins) {
       const cx = px(x.z), cy = py(x.a), dir = dirOf(x.m);
-      s += '<g class="hit" data-t="' + esc(x.t) + '" role="button" tabindex="-1" aria-label="' + esc(x.t + ", pinned, " + signed(x.z) + " typical days, " + x.a.toFixed(1) + " times implied") + '"><circle class="hz" cx="' + cx.toFixed(2) + '" cy="' + cy.toFixed(2) + '" r="22.5"/><rect class="pt pin ' + dir + '" data-pin="1" data-t="' + esc(x.t) + '" data-x="' + cx.toFixed(2) + '" data-y="' + cy.toFixed(2) + '" x="' + (cx - 4.5).toFixed(2) + '" y="' + (cy - 4.5).toFixed(2) + '" width="9" height="9"'+(S.sel === x.t ? " data-sel" : "") + "/></g>";
+      s += '<g class="hit" data-t="' + esc(x.t) + '" role="button" tabindex="-1" aria-label="' + esc(x.t + ", pinned, " + signed(x.z) + " typical days, " + x.a.toFixed(1) + " times implied") + '"><circle class="hz" cx="' + cx.toFixed(2) + '" cy="' + cy.toFixed(2) + '" r="22.5"/><rect class="pt pin ' + dir + '" data-pin="1" data-t="' + esc(x.t) + '" data-x="' + cx.toFixed(2) + '" data-y="' + cy.toFixed(2) + '" x="' + (cx - 4.5).toFixed(2) + '" y="' + (cy - 4.5).toFixed(2) + '" width="9" height="9"' + (S.sel === x.t ? " data-sel" : "") + "/></g>";
       hit.push({ t: x.t, x: cx, y: cy });
     }
     s += '<g id="mvLabels"></g></svg>';
@@ -409,20 +493,6 @@
     const cur = host.querySelector('.hit[data-t="' + CSS.escape(S.sel || "") + '"]');
     if (cur) cur.tabIndex = 0; else if (first) first.tabIndex = 0;
     paintLabels();
-    const shown = lt.ok.filter((x) => x.z !== null).length;
-    $("mvCount").textContent = shown + " of " + M.plotted.length + " shown";
-    const off = M.all.length - M.plotted.length;
-    const clipped = M.plotted.filter((x) => Math.abs(x.z) > xmax || x.a > ymax).length;
-    const notes = [];
-    if (off > 0) notes.push(plural(off, "name has", "names have") + " no typical day and " + (off === 1 ? "is" : "are") + " listed only.");
-    const held = S.held || [];
-    if (held.length) notes.push(plural(held.length, "name is", "names are") + " left out for a doubtful previous-close IV: " + held.slice(0, 5).join(", ") + (held.length > 5 ? " and " + (held.length - 5) + " more" : "") + ".");
-    if (clipped > 0) notes.push(plural(clipped, "name is", "names are") + " beyond the axis, drawn at the edge.");
-    if (S.hz === null) notes.push(NO_HORIZON);
-    else if (M.j === null) notes.push(STALE_HORIZON);
-    else if (!S.rdOn) notes.push(NO_RD);
-    $("mvFnote").textContent = [M.capMax > 0 ? "" : "No market cap is published, so every dot is the smallest size.", ...notes, M.sg.m ? M.sg.flagged + " of " + M.sg.tested + " tested " + (M.sg.flagged === 1 ? "name is" : "names are") + " beyond the usual, among " + M.sg.m + " counted." : SIG_FOOT_NONE].filter(Boolean).join(" ");
-    $("mvLegend").innerHTML = '<span><i class="u">▲</i>up</span><span><i class="d">▼</i>down</span><span><i>◆</i>flat</span><span><i>◌</i>' + esc(ringText()) + '</span><span><i>■</i>pinned index fund</span>';
   }
 
   function paintLabels() {
@@ -436,108 +506,166 @@
     add(M.plotted.find((x) => x.t === S.sel));
     for (const x of M.pins) add(x);
     for (const x of M.plotted.filter((y) => okSet.has(y.t)).sort(byA)) add(x);
-    const boxes = [];
+    const boxes = [], dots = M.plotted.map((x) => [px(x.z), py(x.a), x.t]);
+    const over = (t, x0, x1, y0, y1) => dots.some(([x, y, id]) => id !== t && x > x0 - 3 && x < x1 + 3 && y > y0 - 1 && y < y1 + 1);
     let out = "";
     let n = 0;
-    const cap = compact ? 4 : 7;
+    const cap = compact ? 4 : W > 1600 ? 24 : 14;
     for (const x of order) {
       const pin = PINS.includes(x.t), selected = x.t === S.sel;
       if (!selected && !pin && n >= cap) continue;
-      const text = x.t + " " + SHAPE[dirOf(x.m)] + " " + pct(x.chg);
+      const text = x.t + " " + pct(x.chg);
       const w = text.length * 6.4 + 4, h = 13;
       const cx = px(x.z), cy = py(x.a);
-      const rr = pin ? 6 : radiusOf(x.cap, M.capMax, geo.rMax) * TRI + 4;
-      let bx = cx + rr, anchor = "start";
-      if (bx + w > W - R) { bx = cx - rr; anchor = "end"; }
-      const x0 = anchor === "start" ? bx : bx - w, y0 = cy - h / 2 - 1;
-      const hitBox = boxes.some((b) => x0 < b.x1 && x0 + w > b.x0 && y0 < b.y1 && y0 + h > b.y0);
-      if (hitBox && !selected && !pin) continue;
+      const rr = pin ? 7 : radiusOf(x.cap, M.capMax, geo.rMax) * TRI + (x.event ? 8 : 4);
+      const y0 = cy - h / 2 - 1, sides = [["start", cx + rr, cx + rr], ["end", cx - rr, cx - rr - w]].filter((q) => (q[0] === "start" ? q[2] + w <= W - R : q[2] >= L || cx + rr + w > W - R));
+      const clear = sides.find((q) => !boxes.some((b) => q[2] < b.x1 && q[2] + w > b.x0 && y0 < b.y1 && y0 + h > b.y0) && !over(x.t, q[2], q[2] + w, y0, y0 + h));
+      if (!clear && !selected && !pin) continue;
+      const [anchor, bx, x0] = clear || sides[0];
       boxes.push({ x0, x1: x0 + w, y0, y1: y0 + h });
       if (!selected && !pin) n++;
-      out += '<text class="lab' + (selected ? " sel" : "") + '" data-lab="' + esc(x.t) + '" x="' + Math.max(L, bx).toFixed(1) + '" y="' + (cy + 4).toFixed(1) + '" text-anchor="' + anchor + '" aria-hidden="true">' + esc(text) + "</text>";
+      out += '<text class="lab' + (selected ? " sel" : "") + '" data-lab="' + esc(x.t) + '" x="' + Math.max(L, bx).toFixed(1) + '" y="' + (cy + 4).toFixed(1) + '" text-anchor="' + anchor + '" aria-hidden="true">' + esc(x.t) + ' <tspan class="' + dirOf(x.m) + '">' + esc(pct(x.chg)) + "</tspan></text>";
     }
     host.innerHTML = out;
   }
 
-  const rhOf = () => (mobile() || coarse() ? 44 : 36);
-  const ASSET = document.body.dataset.design === "2" && UI.asset && typeof UI.asset.mark === "function" ? UI.asset : null;
+  const nameSaid = (x) => {
+    const dir = dirOf(x.m), rr = rarityParts(x);
+    return x.t + " " + (dir === "up" ? "up" : dir === "dn" ? "down" : "flat") + " " + signed(x.m) + " implied days, " + pct(x.chg) + " on the day. " + (rr ? "Days like this: " + rr.text + "." : rarityWhy(x)) + (x.event ? " " + tagText(x) + "." : "");
+  };
+  const lineOf = (t) => { const c = closes.get(t); return c && c.c ? { values: c.c.slice(-42) } : null; };
 
-  function named(box) {
-    if (!ASSET || !box) return;
-    for (const b of box.querySelectorAll(".mv-row[data-t]")) {
-      const t = b.dataset.t, tk = b.querySelector(".mv-tk");
-      if (tk && !tk.querySelector(".ui-logo")) { tk.prepend(ASSET.mark(t, { size: 16 })); b.classList.add("mv-nm"); }
-      const nm = ASSET.name(t);
-      if (!nm || b.dataset.co === nm) continue;
-      if (b.dataset.co === undefined) { b.dataset.how = b.title; b.dataset.lab = b.getAttribute("aria-label") || ""; }
-      b.dataset.co = nm;
-      b.title = nm + " \u00b7 " + b.dataset.how;
-      b.setAttribute("aria-label", t + ", " + nm + ". " + b.dataset.lab.slice(t.length + 1));
-    }
-    const head = box.querySelector(".mv-rhead[data-t]");
-    if (!head) return;
-    const t = head.dataset.t, big = head.querySelector(".big"), why = head.querySelector(".why");
-    if (big && !head.querySelector(".ui-logo")) big.before(ASSET.mark(t, { size: 24 }));
-    const nm = ASSET.name(t);
-    if (nm && why && !why.querySelector(".mv-co")) { const co = document.createElement("b"); co.className = "mv-co"; co.textContent = nm; co.title = nm; why.prepend(co, " \u00b7 "); }
+  const nameCols = (all) => (w) => {
+    const { cell, put, why } = T;
+    const sided = (k, t, min, p, get, o = {}) => ({ k, t, min, p, by: (r) => (num(get(r)) === null ? null : Math.abs(get(r))), f: (n, r) => { const v = num(get(r)); put(n, v === null ? null : signed(v), v === null ? null : toneOf(dirOf(v))); why(n, v === null ? o.none : null); }, ...o });
+    return [
+      { k: "i", t: "", min: all ? 32 : 20, w: all ? "32px" : "20px", p: 6, f: (n, r, c) => put(n, String(c.i + 1)) },
+      w < 290 ? cell.name({ min: 76, fr: 1.7, firm: false }) : cell.name({ min: 132, fr: 1.7 }),
+      all ? null : cell.spark((r) => lineOf(r.t), { t: "42 sessions", p: 5, min: 84, fr: 1 }),
+      { k: "chg", t: "Day", min: 58, by: (r) => num(r.chg), f: (n, r) => put(n, pct(r.chg), toneOf(dirOf(r.chg))) },
+      cell.implied((r) => ({ v: r.chg, im: r.iv / SQRT_YEAR }), { t: "In its implied day", min: 92, p: 3, w: "minmax(92px, 0.9fr)", lim: 5 }),
+      { ...sided("m", "Implied days", 66, 0, (r) => r.m), said: "The move over the move options priced for one day" },
+      sided("td", "Typical days", 66, 4, (r) => r.z, { none: "No typical day is published for this name.", said: "The move over the name's own ordinary daily move" }),
+      { k: "how", t: "How often", min: 102, p: 1, by: (r) => { const q = rarityParts(r); return q ? q.hits : null; }, first: "asc", said: "Sessions like this in the last year, for this name", f: (n, r) => { const q = rarityParts(r); put(n, q ? q.short : DASH + " " + whyShort(r)); n.classList.toggle("is-none", !q); why(n, q ? q.text : rarityWhy(r)); } },
+      { k: "ev", t: "Report", min: 84, p: 2, by: (r) => (r.away === null ? null : r.away), first: "asc", f: (n, r) => { put(n, tagShort(r) || "clear"); n.classList.toggle("is-none", r.event !== true); why(n, r.event === true ? tagText(r) : W ? "No report within " + W.n + " sessions" : NO_HORIZON); } },
+      { k: "sec", t: "Sector", l: true, min: 150, p: 7, by: (r) => r.sector, first: "asc", f: (n, r) => put(n, r.sector || NO_SECTOR) },
+    ].filter((c) => c && (c.k !== "ev" || S.earn));
+  };
+
+  const made = { table: null, sig: "" };
+  function note(msg) {
+    const e = $("mvEmpty");
+    e.hidden = !msg;
+    if (msg && e.textContent !== msg) e.textContent = msg;
   }
 
-  function rowHtml(x, i) {
-    const dir = dirOf(x.m);
-    const rr = rarityParts(x);
-    const how = rr ? rr.text : rarityWhy(x);
-    const label = x.t + " " + (dir === "up" ? "up" : dir === "dn" ? "down" : "flat") + " " + signed(x.m) + " IV-days, " + pct(x.chg) + " on the day. " + (rr ? "Days like this: " + rr.text + "." : how);
-    return '<button type="button" class="mv-row" data-t="' + esc(x.t) + '" tabindex="-1" aria-label="' + esc(label) + '" title="' + esc(rr ? rr.text : how) + '"><span class="mv-rk" aria-hidden="true">' + (i + 1) + '</span><span class="mv-tk"><span class="gl ' + toneOf(dir) + '-t">' + SHAPE[dir] + "</span>" + esc(x.t) + '</span><span class="mv-v" data-k="m">' + signed(x.m) + '</span><span class="mv-chg" data-k="chg">' + pct(x.chg) + '</span><span class="mv-chip2" data-k="how">' + (x.event ? (x.state === "reaction" ? "Reaction day" : x.state === "after" ? "Day after" : x.state === "unstated" ? "Time unstated" : "") : rr ? rr.short : DASH + " " + whyShort(x)) + "</span></button>";
-  }
-
-  function paintLists() {
-    const M = S.model;
+  function paintNames() {
+    const M = S.model, host = $("mvNow");
     if (!M) return;
-    if (S.listView === "sectors") { paintSectors(); return; }
-    const lt = lists(M);
-    const rh = rhOf();
-    const apartBox = $("mvApart");
-    const nApart = Math.min(3, lt.apart.length);
-    $("mvApartH").textContent = W ? "Earnings within " + W.n + " sessions" : "Earnings window not stated";
-    apartBox.setAttribute("aria-label", "Largest moves among names reporting within " + sessionsText(S.hz));
-    apartBox.style.height = (nApart ? nApart * rh : 40) + "px";
-    apartBox.innerHTML = nApart ? lt.apart.slice(0, nApart).map((x, i) => rowHtml(x, i)).join("") : '<p class="mv-empty">' + (S.earn || !M.all.some((x) => x.event) ? "No name matches that reports within " + sessionsText(S.hz) + "." : "No name with a move matches the filters.") + "</p>";
-    $("mvApartNote").textContent = lt.apart.length ? Math.min(3, lt.apart.length) + " of " + lt.apart.length : "";
-    $("mvApart").parentNode.hidden = S.earn;
-    $("mvNowH").textContent = S.earn ? "Earnings, IV-days" : "Large now, IV-days";
-    const nowBox = $("mvNow");
-    const room = Math.floor(nowBox.clientHeight / rh);
-    const n = Math.max(1, Math.min(lt.now.length, room || 1));
-    S.topN = n;
-    nowBox.innerHTML = lt.now.length ? lt.now.slice(0, n).map((x, i) => rowHtml(x, i)).join("") : '<p class="mv-empty">' + (S.earn ? "No name matches that reports within " + sessionsText(S.hz) + "." : "No name matches the filters.") + "</p>";
-    $("mvNowNote").textContent = S.listHeld && S.dirty ? "Order held while you read." : lt.now.length ? n + " of " + lt.now.length : "";
-    $("mvMore").hidden = lt.now.length <= n;
-    named(apartBox);
-    named(nowBox);
-    syncRows();
+    const rows = lists(M).now, sig = [S.earn, WIDE.matches].join();
+    $("mvNowH").textContent = S.earn ? "Around a report" : "Largest moves";
+    note(rows.length ? "" : S.earn ? "No name matches that reports within " + sessionsText(S.hz) + "." : "No name matches the filters.");
+    host.hidden = !rows.length;
+    host.style.height = NARROW.matches && rows.length ? 24 + 44 * Math.min(rows.length, 8) + "px" : "";
+    if (!T) {
+      host.replaceChildren(...rows.slice(0, 12).map((x) => { const p = el("p", "mv-plain", nameSaid(x)); p.dataset.t = x.t; return p; }));
+      return;
+    }
+    if (!made.table || made.sig !== sig) {
+      host.replaceChildren();
+      made.sig = sig;
+      made.table = T.table(host, {
+        label: "Largest moves in implied days", cols: nameCols(false), key: (r) => r.t, sorts: true, said: nameSaid, on: (r) => r.t === S.sel,
+        pick: (r) => select(r.t, { now: true, open: true }), peek: (r) => { if (field && S.view === "field") field.look(r ? r.t : null); },
+        fit: footer,
+      });
+    }
+    made.table.set(rows);
+    wantCloses(rows.slice(0, made.table.shown));
+  }
+
+  function footer(shown, total) {
+    const f = $("mvNowNote");
+    f.replaceChildren(el("span", "", S.listHeld && S.dirty ? "Order held while you read." : "Showing " + F.int(shown) + " of " + F.int(total)));
+    if (total > shown) f.append(link("All " + F.int(total), "Every name in this list", openAll));
+  }
+
+  function openAll() {
+    const rows = lists(S.model).now, dlg = el("dialog", "mv-dlg tl-dlg is-wide mv-every"), box = el("div", "dg"), h2 = el("h2", "", (S.earn ? "Around a report, " : "Largest moves, ") + F.int(rows.length)), host = el("div", "mv-every-t tl-scroll"), x = el("div", "x"), close = el("button", "link", "Close");
+    h2.id = "mvEveryT";
+    h2.tabIndex = -1;
+    h2.autofocus = true;
+    dlg.id = "mvEvery";
+    dlg.setAttribute("aria-labelledby", "mvEveryT");
+    close.type = "button";
+    close.addEventListener("click", () => dlg.close());
+    x.append(close);
+    box.append(h2, host, x);
+    dlg.append(box);
+    dlg.addEventListener("close", () => dlg.remove());
+    document.querySelector(".flows-main").append(dlg);
+    dlg.showModal();
+    T.table(host, { label: "Every name in this list", cols: nameCols(true), key: (r) => r.t, sorts: true, scroll: true, said: nameSaid, pick: (r) => { dlg.close(); select(r.t, { now: true, open: true }); } }).set(rows);
+  }
+
+  function wantCloses(rows) {
+    const need = rows.map((r) => r.t).filter((t) => !closes.has(t)).slice(0, 30);
+    clearTimeout(closeTimer);
+    if (!need.length) return;
+    closeTimer = setTimeout(() => {
+      for (const t of need) closes.set(t, null);
+      get("/api/flows/closes?t=" + need.map(encodeURIComponent).join(",")).then((b) => {
+        if (!b || !b.names) return;
+        for (const t of need) if (b.names[t]) closes.set(t, b.names[t]);
+        if (made.table) made.table.paint();
+      }).catch(() => {});
+    }, 160);
   }
 
   const flatten = (m) => ((m < 0 ? -1 : 1) * Math.round(Math.abs(m) * 10)) / 10 + 0;
   const secLabel = (r) => r.name + ", " + (r.median === null ? "no median. " + r.why : r.n + " of " + r.total + " names measured, median " + signed(flatten(r.median)) + " IV-days, " + r.beyond + " beyond 2, " + shareText(r.beyond, r.n));
 
-  function secRowHtml(r) {
-    const shown = r.median === null ? null : flatten(r.median);
-    const dir = shown === null ? null : dirOf(shown);
-    const sub = r.median === null ? r.why : r.n === r.total ? plural(r.total, "name", "names") : r.n + " of " + plural(r.total, "name", "names");
-    return '<button type="button" class="mv-srow" data-sector="' + esc(r.key) + '" aria-pressed="' + (S.sector === r.key) + '"' + (r.measured ? "" : " disabled") + ' tabindex="-1" aria-label="' + esc(secLabel(r)) + '" title="' + esc(r.median === null ? r.why : secLabel(r)) + '"><span class="mv-sn"><b>' + esc(r.name) + '</b><span class="sub">' + esc(sub) + '</span></span><span class="mv-sm ' + (dir ? toneOf(dir) + "-t" : "mut-t") + '" data-k="median">' + (dir ? SHAPE[dir] + " " + signed(shown) : DASH) + '</span><span class="mv-sb" data-k="beyond">' + (r.median === null ? DASH : r.beyond + " · " + shareText(r.beyond, r.n)) + "</span></button>";
+  function secRow(r) {
+    const shown = r.median === null ? null : flatten(r.median), dir = shown === null ? null : dirOf(shown);
+    const b = el("button", "mv-srow"), name = el("span", "mv-sn"), plot = el("span", "mv-ss lx-plot"), mid = el("span", "mv-sm", dir ? signed(shown) : DASH), far = el("span", "mv-sb", r.median === null ? DASH : r.beyond + " · " + shareText(r.beyond, r.n));
+    b.type = "button";
+    b.dataset.sector = r.key;
+    b.tabIndex = -1;
+    b.disabled = !r.measured;
+    b.setAttribute("aria-pressed", String(S.sector === r.key));
+    b.setAttribute("aria-label", secLabel(r));
+    b.title = r.median === null ? r.why : secLabel(r);
+    name.append(el("b", "", r.name), el("span", "sub", r.median === null ? r.why : r.n === r.total ? plural(r.total, "name", "names") : r.n + " of " + plural(r.total, "name", "names")));
+    mid.dataset.k = "median";
+    if (dir && dir !== "fl") mid.dataset.tone = toneOf(dir);
+    far.dataset.k = "beyond";
+    plot.setAttribute("aria-hidden", "true");
+    b.append(name, plot, mid, far);
+    b.fill = (o) => { if (SCENE && plot.clientWidth) SCENE.strip(plot, S.model.all.filter((x) => (x.sector || "__none") === r.key && !PINS.includes(x.t)).map((x) => ({ id: x.t, z: x.m, cap: x.cap, event: x.event === true, lit: !S.dir || (S.dir === "up" ? x.m > 0 : x.m < 0) })), { ...o, median: r.median }); };
+    return b;
+  }
+
+  function secFill(box, rows) {
+    const inner = rows.map(secRow), top = S.model.all.reduce((m, x) => Math.max(m, x.cap || 0), 0);
+    box.replaceChildren(...inner);
+    requestAnimationFrame(() => {
+      if (!inner[0] || !inner[0].isConnected) return;
+      const high = inner[0].querySelector(".mv-ss").clientHeight;
+      for (const b of inner) b.fill({ top, pitch: Math.max(3, Math.min(6, high / 5)) });
+    });
   }
 
   function paintSectors() {
     const M = S.model;
     if (!M) return;
-    const rows = M.sectors;
-    const box = $("mvSec");
-    const rh = rhOf();
-    const room = Math.floor(box.clientHeight / rh);
-    const n = Math.max(1, Math.min(rows.length, room || 1));
-    box.innerHTML = rows.length ? rows.slice(0, n).map(secRowHtml).join("") : '<p class="mv-empty">No sector could be listed.</p>';
+    const rows = M.sectors, box = $("mvSec"), floor = NARROW.matches || coarse() ? 44 : 24;
+    const n = NARROW.matches ? rows.length : Math.max(1, Math.min(rows.length, Math.floor(box.clientHeight / floor) || 1));
+    box.style.setProperty("--mv-srow", (NARROW.matches ? 44 : Math.max(floor, Math.min(innerWidth < 2000 ? 46 : 60, Math.floor(box.clientHeight / Math.max(1, n))))) + "px");
+    secFill(box, rows.slice(0, n));
+    if (!rows.length) box.append(el("p", "mv-empty", "No sector could be listed."));
     $("mvSecNote").textContent = S.listHeld && S.dirty ? "Order held while you read." : rows.length ? n + " of " + rows.length : "";
     $("mvSecMore").hidden = rows.length <= n;
+    if (SCENE) SCENE.scale($("mvSecAxis"));
     syncSecRows();
   }
 
@@ -547,30 +675,22 @@
     for (const b of rows) b.tabIndex = b === cur ? 0 : -1;
   }
 
-  function applyListView() {
-    const sec = S.listView === "sectors";
-    for (const b of document.querySelectorAll("#mvLists .mv-box-now, #mvLists .mv-box-apart")) b.hidden = sec;
-    $("mvSecBox").hidden = !sec;
-    for (const b of $("mvListSeg").children) b.setAttribute("aria-pressed", String(b.dataset.lv === S.listView));
-  }
-
   function pickSector(key) {
     S.sector = S.sector === key ? "" : key;
+    const had = document.activeElement && document.activeElement.closest("#mvSec") !== null;
     redraw();
+    if (had) { const b = $("mvSec").querySelector('.mv-srow[data-sector="' + CSS.escape(key) + '"]'); if (b) b.focus(); }
   }
 
-  function syncRows() {
-    for (const box of [$("mvNow"), $("mvApart")]) {
-      const rows = [...box.querySelectorAll(".mv-row")];
-      let any = false;
-      for (const b of rows) {
-        const on = b.dataset.t === S.sel;
-        if (on) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current");
-        b.tabIndex = on ? 0 : -1;
-        any = any || on;
-      }
-      if (!any && rows[0]) rows[0].tabIndex = 0;
-    }
+  function openSectors() {
+    const rows = S.model.sectors, dlg = $("mvSecDlg");
+    $("mvSecT").textContent = "Sectors, " + rows.length;
+    $("mvSecP").textContent = [SECTORS_LINE, MEDIAN_NOTE, BEYOND_NOTE, SHARE_NOTE, leftOutText(), PINS_NOTE].join(" ");
+    dlg.showModal();
+    secFill($("mvSecG"), rows);
+    for (const b of $("mvSecG").children) b.tabIndex = 0;
+    const f = $("mvSecG").querySelector('[aria-pressed="true"]') || $("mvSecG").firstElementChild;
+    if (f) f.focus();
   }
 
   function cardFields(c) {
@@ -580,7 +700,6 @@
     const track = c.panels.premiumTrack && Array.isArray(c.panels.premiumTrack.rows) ? c.panels.premiumTrack.rows : [];
     let last = null;
     for (const r of track) if (r && num(r.p) !== null) last = r;
-    const closes = closesOf(c);
     const cap1 = (s) => (typeof s === "string" && s ? s[0].toUpperCase() + s.slice(1) : null);
     return {
       conviction: num(c.conviction),
@@ -588,7 +707,7 @@
       gammaBook: reg ? cap1(reg.label) : null,
       flowP: last ? last.p : null,
       asOf: typeof c.sessionDate === "string" ? c.sessionDate : null,
-      closes,
+      closes: closesOf(c),
     };
   }
 
@@ -617,39 +736,50 @@
     if (now) run(); else cardTimer = setTimeout(() => { if (S.sel === t) run(); }, 220);
   }
 
-  function spark(cf, x) {
-    const c = cf.closes;
-    if (c.length < 2) return '<p class="sub">The card holds fewer than two closes.</p>';
-    const W = 200, H = 70, pad = 6;
-    const vs = c.map((r) => r[1]);
-    const lo = Math.min(...vs), hi = Math.max(...vs), span = hi - lo || 1;
-    const X = (i) => pad + (i / (c.length - 1)) * (W - 2 * pad);
-    const Y = (v) => pad + (1 - (v - lo) / span) * (H - 2 * pad - 8);
-    const pts = c.map((r, i) => X(i).toFixed(1) + "," + Y(r[1]).toFixed(1)).join(" ");
-    const lastI = c.length - 1;
-    const label = "Closes for " + x.t + " over " + c.length + " sessions, from " + vs[0].toFixed(2) + " to " + vs[lastI].toFixed(2) + ".";
-    return '<div class="mv-spark" role="img" aria-label="' + esc(label) + '"><svg viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none"><polyline class="ln" points="' + pts + '"/><circle class="dot ' + dirOf(x.m) + '" cx="' + X(lastI).toFixed(1) + '" cy="' + Y(vs[lastI]).toFixed(1) + '" r="3"/></svg></div><div class="mv-dates"><span>' + esc(fday(c[0][0])) + "</span><span>" + esc(fday(c[lastI][0])) + "</span></div>";
+  function yearPlot(host, x, cf) {
+    const c = cf.closes, vs = c.map((r) => r[1]), last = vs[vs.length - 1], prev = vs[vs.length - 2], day = x.iv / SQRT_YEAR, tone = toneOf(dirOf(x.m));
+    const own = S.live === null && cf.asOf === S.day, lo0 = own ? prev * (1 - day) : null, hi0 = own ? prev * (1 + day) : null;
+    host.dataset.n = c.length;
+    host.setAttribute("role", "img");
+    host.setAttribute("aria-label", "Closes for " + x.t + " over " + c.length + " sessions, from " + F.px(vs[0]) + " to " + F.px(last) + (own ? "; options priced the last day from " + F.px(lo0) + " to " + F.px(hi0) : "") + ".");
+    if (!L) return;
+    L.stage(host, (box, W, H) => {
+      const svg = L.svgIn(box, W, H, ""), foot = 15, right = 58, all = vs.concat(own ? [lo0, hi0] : []), lo = Math.min(...all), hi = Math.max(...all), span = hi - lo || 1;
+      const X = (i) => (i / (c.length - 1)) * (W - right), Y = (v) => 8 + ((hi - v) / span) * (H - foot - 16), s = UI.s, e = [X(c.length - 1), Y(last)], line = L.pathOf(vs.map((v, i) => [X(i), Y(v)]));
+      for (const v of [hi, lo]) s("path", { class: "lx-hair", d: "M0 " + (Math.round(Y(v)) + 0.5) + "H" + (W - right) }, svg);
+      const peak = Math.max(...vs), deep = Math.min(...vs);
+      for (const v of [peak, deep]) if (Math.abs(Y(v) - e[1]) > 13) s("text", { class: "lx-tx-3", x: W, y: L.f1(Y(v) + 4), "text-anchor": "end", text: F.px(v) }, svg);
+      s("path", { d: line + "V" + (H - foot) + "H0Z", fill: L.fade(svg, "white", 0.1, 0, L.nextId("y")) }, svg);
+      L.beam(svg, line, { tone: "white", w: 1.2, k: 0.35 });
+      if (own) s("path", { d: "M" + L.f1(e[0] + 12) + " " + L.f1(Y(hi0)) + "h-4V" + L.f1(Y(lo0)) + "h4", fill: "none", stroke: L.hue("--label-2"), "stroke-width": 1.2 }, svg);
+      if (c.length > 1) L.beam(svg, "M" + L.f1(X(c.length - 2)) + " " + L.f1(Y(prev)) + "L" + L.f1(e[0]) + " " + L.f1(e[1]), { tone, w: 1.8, k: 1 });
+      L.point(svg, e[0], e[1], { tone, r: 2.6, k: 1 });
+      s("text", { class: "lx-tx-1", x: W, y: L.f1(e[1] + 4), "text-anchor": "end", text: F.px(last) }, svg);
+      s("text", { class: "lx-tx-3", x: 0, y: H - 2, text: fday(c[0][0]) }, svg);
+      s("text", { class: "lx-tx-3", x: W - right, y: H - 2, "text-anchor": "end", text: fday(c[c.length - 1][0]) }, svg);
+    });
   }
 
-  const kv = (k, v) => '<div class="kv"><span>' + esc(k) + "</span><b>" + esc(v) + "</b></div>";
   const dashWhy = (why) => DASH + " " + why;
-
   const signedTenths = (k) => (k < 0 ? MINUS : k > 0 ? "+" : "") + Math.abs(k / 10).toFixed(1) + "%";
-  function partsHtml(P) {
-    if (!P) return "";
-    const sub = (p) => {
-      if (p.key === "peers") return P.peers.n + " peers";
-      if (p.key === "name" && P.peers && P.peers.z !== null) return Math.abs(P.peers.z).toFixed(1) + "× peer spread";
-      return "";
-    };
-    const items = P.parts.map((p) => {
-      const cut = p.label.indexOf(" ");
-      const head = cut < 0 ? p.label : p.label.slice(0, cut), tail = cut < 0 ? "" : p.label.slice(cut);
-      const note = sub(p);
-      return '<span class="mv-pt" data-k="' + p.key + '" title="' + esc(p.label + " " + signedTenths(p.tenths) + (note ? ", " + note : "")) + '"><i>' + esc(head) + (tail ? '<span class="x">' + esc(tail) + "</span>" : "") + '</i><b class="' + toneOf(dirOf(p.tenths)) + '-t">' + signedTenths(p.tenths) + "</b>" + (note ? '<em class="' + (p.key === "peers" ? "n" : "z") + '">' + esc(note) + "</em>" : "") + "</span>";
-    }).join("");
-    const note = P.peers ? "" : '<span class="mv-pn" data-k="why">' + esc(P.peerWhy) + "</span>";
-    return '<span class="mv-parts" role="group" aria-label="Parts of the move" title="' + esc(PARTS_SENTENCES[5]) + '">' + items + note + "</span>";
+  function partsBox(P) {
+    if (!P) return null;
+    const box = el("div", "mv-parts");
+    box.setAttribute("role", "group");
+    box.setAttribute("aria-label", "Parts of the move");
+    box.title = PARTS_SENTENCES[5];
+    for (const p of P.parts) {
+      const extra = p.key === "peers" ? P.peers.n + " peers" : p.key === "name" && P.peers && P.peers.z !== null ? Math.abs(P.peers.z).toFixed(1) + "× peer spread" : "";
+      const c = el("span", "lx-cell mv-pt"), v = el("b", "", signedTenths(p.tenths));
+      c.dataset.k = p.key;
+      c.title = p.label + " " + signedTenths(p.tenths) + (extra ? ", " + extra : "");
+      v.dataset.tone = toneOf(dirOf(p.tenths));
+      c.append(el("span", "", p.label), v);
+      if (extra) c.append(el("em", "", extra));
+      box.append(c);
+    }
+    if (!P.peers) { const w = el("span", "mv-pn", P.peerWhy); w.dataset.k = "why"; box.append(w); }
+    return box;
   }
 
   function sigLine(x) {
@@ -658,52 +788,117 @@
     if (g.state === "event") return x.state === "unstated" ? UNSTATED_UNTESTED : x.state === "reaction" || x.state === "after" ? REPORTED_UNTESTED : untestedText();
     return SIG_REASONS[g.state];
   }
-  const sigKv = (x) => (x.sg.state === "tested" ? kv("p, own rate", x.sg.p.toFixed(3)) + kv("p, adjusted", x.sg.adj.toFixed(3)) : "");
+
+  function pairs(rows) {
+    const box = el("dl", "mv-kvs");
+    for (const [k, v, why, id] of rows.filter(Boolean)) {
+      const r = el("div", "kv"), dash = String(v).startsWith(DASH);
+      if (id) r.dataset.k = id;
+      r.append(el("dt", "", k), el("dd", dash ? "is-none" : "", v));
+      if (why) r.title = why;
+      box.append(r);
+    }
+    return box;
+  }
+
+  function cardHead(x) {
+    const head = $("mvCardH"), h2 = $("mvCardT"), bits = [];
+    if (head.dataset.t === x.t && head.dataset.st === tagText(x) + x.event) return;
+    head.dataset.t = x.t;
+    head.dataset.st = tagText(x) + x.event;
+    h2.textContent = x.t;
+    if (UI.asset && typeof UI.asset.mark === "function") bits.push(UI.asset.mark(x.t, { size: 20 }));
+    const co = el("span", "lx-meta mv-co", ""), sec = el("span", "lx-meta mv-cs", x.sector || NO_SECTOR);
+    bits.push(h2, co, sec);
+    if (UI.asset && typeof UI.asset.name === "function") {
+      const put = () => { const n = UI.asset.name(x.t); if (n && head.dataset.t === x.t) { co.textContent = n; co.title = n; } };
+      put();
+      UI.asset.load().then(put).catch(() => {});
+    }
+    if (x.event) { const tag = el("span", "mv-st ev", tagText(x)); tag.title = eventNote(x); bits.push(tag); }
+    const side = el("span", "mv-go"), open = el("a", "ui-more mv-open", "Open");
+    if (document.getElementById("fxFlowlab")) { const f = el("a", "ui-more", "Flow Lab"); f.href = "/flows/flowlab/#view=screen&t=" + encodeURIComponent(String(x.t).toUpperCase().replace(/[^A-Z0-9.\-]/g, "")); side.append(f); }
+    open.href = tickerHref(x.t);
+    open.title = "Open " + x.t;
+    side.append(open);
+    bits.push(side);
+    head.replaceChildren(...bits);
+  }
 
   function renderSel() {
-    const box = $("mvRail");
-    const M = S.model;
-    const x = M && S.sel ? M.all.find((y) => y.t === S.sel) : null;
-    if (!x) { box.innerHTML = '<p class="mv-empty">Select a name to read its move.</p>'; return; }
-    const dir = dirOf(x.m);
-    const rr = rarityParts(x);
-    const iday = x.iv > 0 ? x.iv / SQRT_YEAR : null;
-    const e = cards.get(x.t);
-    const cf = e && e.state === "ok" ? e.cf : null;
-    let h = '<div class="mv-rhead" data-t="' + esc(x.t) + '"><span class="big">' + esc(x.t) + '</span><span class="mv-st ' + dir + '">' + SHAPE[dir] + " " + pct(x.chg) + '</span>' + (x.event ? '<span class="mv-st ev">' + esc(tagText(x)) + "</span>" : "") + '<span class="why">' + esc(x.sector || "No sector") + " · " + esc(CAPTION) + "</span>" + partsHtml(peerParts(M.rows, x.t)) + '<a class="mv-open" href="' + tickerHref(x.t) + '">Open ticker ↗</a>' + (document.getElementById("fxFlowlab") ? '<a class="mv-open" href="/flows/flowlab/#view=screen&t=' + encodeURIComponent(String(x.t).toUpperCase().replace(/[^A-Z0-9.\-]/g, "")) + '">Open in Flow Lab ↗</a>' : "") + "</div>";
-    h += '<div class="mv-rc first"><h3>Against its day</h3>' + kv("Move", SHAPE[dir] + " " + pct(x.chg)) + kv("Typical day", x.sig !== null ? pctText(x.sig) : dashWhy("none")) + kv("In typical days", x.z !== null ? signed(x.z) : dashWhy("none")) + kv("Implied day", iday !== null ? pctText(iday) : DASH) + kv("IV-days", signed(x.m)) + "</div>";
-    h += '<div class="mv-rc"><h3>How often</h3><span class="say" data-k="say">' + esc(rr ? rr.text.charAt(0).toUpperCase() + rr.text.slice(1) + "." : rarityWhy(x)) + "</span>" + kv("Past 2 typical", x.f2 !== null ? x.f2 + " of 252" : DASH) + kv("Past 3 typical", x.f3 !== null ? x.f3 + " of 252" : DASH) + "</div>";
-    if (!e || e.state === "pending") {
-      h += '<div class="mv-rc chart"><h3>21 sessions</h3><span class="sub">Reading the Flows card…</span></div><div class="mv-rc"><h3>Flows card</h3><span class="sub">Reading the Flows card…</span></div>';
-    } else if (e.state === "failed") {
-      h += '<div class="mv-rc chart wide"><h3>21 sessions</h3><span class="sub c">' + esc(e.reason) + '</span><button type="button" class="mv-retry" id="mvRetry">Retry</button></div><div class="mv-rc"><h3>Flows card</h3><span class="sub">' + DASH + "</span></div>";
-    } else if (e.state === "absent") {
-      h += '<div class="mv-rc chart"><h3>21 sessions</h3><span class="sub c">' + esc(x.t) + ' has no Flows card, so no closes or context are shown.</span></div><div class="mv-rc"><h3>Flows card</h3>' + kv("Conviction", dashWhy("no card")) + kv("IV percentile", dashWhy("no card")) + "</div>";
-    } else {
-      h += '<div class="mv-rc chart"><h3>21 sessions <span class="tx">' + esc(cf.asOf ? "card " + fday(cf.asOf) : "") + "</span></h3>" + spark(cf, x) + "</div>";
-      h += '<div class="mv-rc"><h3>Flows card</h3>' + kv("Conviction", cf.conviction === null ? dashWhy("not ranked") : cf.conviction + " /100") + kv("IV percentile", cf.ivRank === null ? dashWhy("not published") : String(cf.ivRank)) + kv("Dealer γ book", cf.gammaBook || dashWhy("not published")) + kv("Latest flow", cf.flowP === null || cf.flowP === undefined ? dashWhy("not ranked") : F.money(cf.flowP, true)) + "</div>";
+    const box = $("mvDetail"), M = S.model, x = M && S.sel ? M.by.get(S.sel) : null;
+    if (!x) { $("mvCardH").replaceChildren($("mvCardT")); $("mvCardT").textContent = "The name"; delete $("mvCardH").dataset.t; box.replaceChildren(el("p", "mv-empty", "Select a name to read its move.")); return; }
+    const rr = rarityParts(x), iday = x.iv > 0 ? x.iv / SQRT_YEAR : null, e = cards.get(x.t), cf = e && e.state === "ok" ? e.cf : null, tone = toneOf(dirOf(x.m));
+    const key = JSON.stringify([x.t, x.chg, x.iv, x.sig, x.f2, x.f3, x.state, x.sg.state, x.sg.adj, x.sg.flag, e ? e.state : 0, S.live ? S.live.session : "", M.sg.m]);
+    if (box.dataset.key === key) return;
+    box.dataset.key = key;
+    cardHead(x);
+    const lead = el("div", "mv-dl"), n = el("span", "mv-ds");
+    n.append(L ? L.fig(pct(x.chg), { size: "l", tone: tone === "mut" ? null : tone }) : el("b", "", pct(x.chg)));
+    const both = el("span", "mv-dn"), imp = el("span", "lx-pair"), typ = el("span", "lx-pair"), parts = partsBox(peerParts(M.rows, x.t));
+    imp.append(el("b", "", signed(x.m)), " implied days");
+    typ.append(el("b", "", x.z !== null ? signed(x.z) : DASH), x.z !== null ? " typical days" : " no typical day");
+    both.append(imp, typ);
+    lead.append(n, both);
+    if (parts) lead.append(parts);
+    const chart = el("div", "mv-year lx-plot"), out = [lead, chart];
+    chart.classList.toggle("is-none", Boolean(e && e.state !== "pending" && !(cf && cf.closes.length >= 2)));
+    if (!e || e.state === "pending") chart.append(el("p", "mv-wait", "Reading the year."));
+    else if (e.state === "failed") { const p = el("p", "mv-wait", e.reason + " "), b = link("Retry", null, () => { cards.delete(x.t); loadCard(x.t, true); renderSel(); }); b.id = "mvRetry"; p.append(b); chart.append(p); }
+    else if (e.state === "absent") chart.append(el("p", "mv-wait", x.t + " has no Flows card, so no closes or context are shown."));
+    else if (cf.closes.length < 2) chart.append(el("p", "mv-wait", "The card holds fewer than two closes."));
+    const none = !e || e.state === "pending" ? "reading" : e.state === "failed" ? "not read" : "no card";
+    out.push(pairs([
+      ["Implied day", iday !== null ? pctText(iday) : DASH, "Prior-close 30-day IV over the square root of 252. " + CAPTION],
+      ["Typical day", x.sig !== null ? pctText(x.sig) : dashWhy("none"), "1.4826 times the median distance of the year's daily moves from their median"],
+      ["Agreement", cf ? (cf.conviction === null ? dashWhy("not ranked") : cf.conviction + " of 100") : dashWhy(none), "How far the score's families agree", "agr"],
+      ["IV percentile", cf ? (cf.ivRank === null ? dashWhy("not published") : String(cf.ivRank)) : dashWhy(none), "Where the 30-day level stood in the past year"],
+      ["Dealer γ book", cf ? cf.gammaBook || dashWhy("not published") : dashWhy(none), "On the feed's convention: dealers long calls, short puts", "book"],
+      ["Latest flow", cf ? (cf.flowP === null ? dashWhy("not ranked") : F.money(cf.flowP, true)) : dashWhy(none), "Net option premium of the last ranked session"],
+    ]));
+    const words = el("div", "mv-words"), say = el("p", "", rr ? rr.text.charAt(0).toUpperCase() + rr.text.slice(1) + "." : rarityWhy(x)), sig = el("p", "", sigLine(x) + (x.sg.state === "tested" ? " p " + x.sg.p.toFixed(3) + ", adjusted " + x.sg.adj.toFixed(3) + "." : ""));
+    say.dataset.k = "say";
+    sig.dataset.k = "sig";
+    words.append(say, sig);
+    out.push(words);
+    box.replaceChildren(...out);
+    if (cf && cf.closes.length >= 2) yearPlot(chart, x, cf);
+    fitCard();
+  }
+
+  function fitCard() {
+    const box = $("mvDetail");
+    if (NARROW.matches) return;
+    for (const p of [...box.querySelectorAll(".mv-words p")].reverse()) {
+      if (box.scrollHeight <= box.clientHeight + 1) return;
+      p.hidden = true;
     }
-    h += '<div class="mv-rc"><h3>How this is tested</h3><span class="sub c" data-k="sig">' + esc(sigLine(x)) + "</span>" + sigKv(x) + (x.event ? '<span class="sub c">' + esc(eventNote(x)) + "</span>" : "") + "</div>";
-    box.innerHTML = h;
-    named(box);
-    const retry = $("mvRetry");
-    if (retry) retry.addEventListener("click", () => { cards.delete(x.t); loadCard(x.t, true); renderSel(); });
+  }
+
+  function openCard() {
+    const dlg = $("mvCardDlg");
+    if (!dlg || dlg.open || !NARROW.matches) return;
+    $("mvCardIn").append($("mvRail"));
+    dlg.showModal();
+    delete $("mvDetail").dataset.key;
+    renderSel();
   }
 
   function select(t, o = {}) {
     S.sel = t;
     keep({ t });
-    const host = $("mvPlot");
-    for (const el of host.querySelectorAll(".pt")) {
-      const on = el.dataset.t === t;
-      if (on) el.setAttribute("data-sel", ""); else el.removeAttribute("data-sel");
+    if (S.view === "scales") {
+      const host = $("mvPlot");
+      for (const n of host.querySelectorAll(".pt")) { if (n.dataset.t === t) n.setAttribute("data-sel", ""); else n.removeAttribute("data-sel"); }
+      for (const n of host.querySelectorAll(".hit")) n.tabIndex = n.dataset.t === t ? 0 : -1;
+      if (!host.querySelector(".hit[tabindex='0']")) { const f = host.querySelector(".hit"); if (f) f.tabIndex = 0; }
+      paintLabels();
     }
-    for (const el of host.querySelectorAll(".hit")) el.tabIndex = el.dataset.t === t ? 0 : -1;
-    if (!host.querySelector(".hit[tabindex='0']")) { const f = host.querySelector(".hit"); if (f) f.tabIndex = 0; }
-    paintLabels();
-    syncRows();
+    if (field) field.select(t);
+    if (made.table) made.table.paint();
     renderSel();
     loadCard(t, o.now);
+    if (o.open) openCard();
   }
 
   const go = (t) => { location.href = tickerHref(t); };
@@ -718,7 +913,7 @@
     const host = $("mvPlot");
     const cur = S.hit.find((p) => p.t === from);
     if (!cur) return null;
-    const cand = [...host.querySelectorAll(".hit")].map((el) => S.hit.find((p) => p.t === el.dataset.t)).filter(Boolean);
+    const cand = [...host.querySelectorAll(".hit")].map((n) => S.hit.find((p) => p.t === n.dataset.t)).filter(Boolean);
     let best = null, bs = Infinity;
     for (const p of cand) {
       if (p.t === cur.t) continue;
@@ -733,14 +928,14 @@
   }
 
   function focusPoint(t) {
-    const el = $("mvPlot").querySelector('.hit[data-t="' + CSS.escape(t) + '"]');
-    if (el) { for (const o of $("mvPlot").querySelectorAll(".hit")) o.tabIndex = -1; el.tabIndex = 0; el.focus(); }
+    const n = $("mvPlot").querySelector('.hit[data-t="' + CSS.escape(t) + '"]');
+    if (n) { for (const o of $("mvPlot").querySelectorAll(".hit")) o.tabIndex = -1; n.tabIndex = 0; n.focus(); }
   }
 
   function setView(v) {
-    $("mvStage").dataset.view = v;
-    for (const b of $("mvSeg5").children) b.setAttribute("aria-selected", String(b.dataset.v === v));
-    requestAnimationFrame(() => { if (v === "field") drawPlot(); else if (v === "lists") paintLists(); else renderSel(); });
+    S.view = v;
+    keep({ view: v === "field" ? "" : v });
+    if (S.model) { paintFilters(S.model); paintHero(S.model); }
   }
 
   function holding() { return S.frozen || S.listHeld; }
@@ -748,22 +943,23 @@
   function paint() {
     S.model = model();
     const M = S.model;
-    if (!S.sel || !M.all.some((x) => x.t === S.sel)) {
+    if (!S.sel || !M.by.has(S.sel)) {
       const L = lists(M), top = L.now.find((x) => x.z !== null) || L.apart.find((x) => x.z !== null) || M.plotted[0] || L.now[0] || L.apart[0] || null;
       S.sel = top ? top.t : null;
     }
     S.dirty = false;
     paintHead(M);
+    paintLead(M);
     paintFilters(M);
-    drawPlot();
-    paintLists();
+    paintHero(M);
+    paintNames();
     renderSel();
     if (S.sel) loadCard(S.sel);
     $("mv").dataset.ready = "1";
   }
 
   function request() {
-    if (holding()) { S.dirty = true; if (S.listHeld) { $("mvNowNote").textContent = "Order held while you read."; $("mvSecNote").textContent = "Order held while you read."; } return; }
+    if (holding()) { S.dirty = true; if (S.listHeld) { const f = $("mvNowNote").firstChild; if (f) f.textContent = "Order held while you read."; if (S.view === "sectors") $("mvSecNote").textContent = "Order held while you read."; } return; }
     paint();
   }
 
@@ -778,73 +974,56 @@
     if (!S.model) return;
     keep({ dir: S.dir, earn: S.earn ? "1" : "", sector: S.sector });
     paintFilters(S.model);
-    drawPlot();
-    paintLists();
+    paintHero(S.model);
+    paintNames();
     renderSel();
-    const cur = S.model.all.find((x) => x.t === S.sel);
+    const cur = S.model.by.get(S.sel);
     if (cur && !match(cur)) {
       const L = lists(S.model), top = [...L.now, ...L.apart].find((x) => x.z !== null) || L.ok[0];
       if (top) { const pinned = /(^|&)t=/.test(location.hash.slice(1)); select(top.t); if (!pinned) keep({ t: "" }); }
     }
   }
 
-  function openMore() {
-    const lt = lists(S.model);
-    const cols = mobile() ? 2 : 3;
-    const room = Math.max(1, Math.floor((innerHeight - 24 - 170) / 44));
-    const n = Math.min(lt.now.length, cols * room);
-    $("mvMoreT").textContent = "Largest " + n + " of " + lt.now.length + ", in IV-days";
-    $("mvMoreP").textContent = "Choose one to read it. " + (n < lt.now.length ? "As many as fit; filter for the rest. " : "") + CAPTION;
-    $("mvMoreG").innerHTML = lt.now.slice(0, n).map((x) => '<button type="button" data-t="' + esc(x.t) + '" aria-pressed="' + (x.t === S.sel) + '"><b>' + esc(x.t) + "</b><span class=\"" + toneOf(dirOf(x.m)) + '-t">' + SHAPE[dirOf(x.m)] + " " + signed(x.m) + "</span></button>").join("");
-    $("mvMoreDlg").showModal();
-    const f = $("mvMoreG").querySelector('[aria-pressed="true"]') || $("mvMoreG").firstElementChild;
-    if (f) f.focus();
-  }
-
-  function openSectors() {
-    const rows = S.model.sectors;
-    const rh = rhOf();
-    const n = Math.min(rows.length, Math.max(1, Math.floor((innerHeight - 24 - 230) / rh)));
-    $("mvSecT").textContent = n === rows.length ? "Sectors, " + rows.length : "Largest " + n + " of " + rows.length + " sectors";
-    $("mvSecP").textContent = [SECTORS_LINE, MEDIAN_NOTE, BEYOND_NOTE, SHARE_NOTE, leftOutText(), PINS_NOTE].join(" ");
-    $("mvSecG").innerHTML = rows.slice(0, n).map(secRowHtml).join("");
-    for (const b of $("mvSecG").children) b.tabIndex = 0;
-    $("mvSecDlg").showModal();
-    const f = $("mvSecG").querySelector('[aria-pressed="true"]') || $("mvSecG").firstElementChild;
-    if (f) f.focus();
-  }
-
   function openInfo() {
-    $("mvInfoB").innerHTML = [
-      "Across: the move in the name's own typical days. A typical day is the name's ordinary daily move over 252 sessions. It uses the median, so one wild day barely moves it.",
-      "Up: the move as a multiple of the implied day. The implied day is prior-close 30-day IV over the square root of 252.",
-      "IV-days is the move divided by the implied day. Up is its size without the sign. The lists rank by it.",
-      SIZE_LINE + " A triangle points the way the name moved. A ring marks earnings within " + sessionsText(S.hz) + ", or a report just made. Those names are ranked apart.",
+    $("mvInfoB").replaceChildren(...[
+      "Implied days, also written IV-days: the move divided by the implied day. The implied day is prior-close 30-day IV over the square root of 252. " + LINE,
+      "The curve is the bell options would give if every move were one draw from its own implied day. Lights above it are more names than options priced. Names move together, so one day can sit far from the curve.",
+      "Typical days: the move over the name's ordinary daily move. A typical day is the name's ordinary daily move over 252 sessions. It uses the median, so one wild day barely moves it.",
+      X_LINE + " " + Y_LINE + " " + SIZE_LINE + " " + REF_LINE,
       "How often counts days in the last year beyond that many typical days. It is never a model probability.",
-      REF_LINE,
+      "Names with earnings within " + sessionsText(S.hz) + ", or a report just made, are listed apart.",
       SIG_INFO_SENTENCES.join(" "),
       PARTS_SENTENCES.join(" "),
-      SECTORS_LINE,
-      "Not built yet: flow clusters and replay.",
-    ].map((t, i, a) => '<p' + (i === a.length - 1 ? ' class="q"' : "") + ">" + esc(t) + "</p>").join("");
+      "Sectors: each one's median move in implied days, and its names past two.",
+    ].map((t) => el("p", "", t)));
     $("mvInfoDlg").showModal();
     $("mvInfoX").focus();
   }
 
+  function seg(host, label, items, start, on) {
+    const b = UI.segmented(label, items, on, start);
+    host.replaceChildren(b);
+    return b;
+  }
+
   function wire() {
+    S.seg = {
+      view: seg($("mvView"), "Picture", [{ label: "Field" }, { label: "Two scales" }, { label: "Sectors" }], 0, (i) => setView(VIEWS[i])),
+      dir: seg($("mvDir"), "Direction", [{ label: "Both", title: "Up and down" }, { label: "▲", title: "Up only" }, { label: "▼", title: "Down only" }], 0, (i) => { S.dir = [null, "up", "down"][i]; redraw(); }),
+      earn: seg($("mvEarn"), "Reports", [{ label: "No report", title: "Names with no report near" }, { label: "Report near", title: "Names with a report near, ranked apart" }], 0, (i) => { S.earn = i === 1; redraw(); }),
+    };
+    for (const b of $("mvDir").querySelectorAll("button")) b.setAttribute("aria-label", b.title);
     const plot = $("mvPlot");
     plot.addEventListener("click", (e) => {
       const p = nearestTo(e.clientX - plot.getBoundingClientRect().left, e.clientY - plot.getBoundingClientRect().top, coarse() ? 22 : 14);
-      if (!p) return;
-      select(p.t, { now: true });
-      if (mobile()) setView("detail");
+      if (p) select(p.t, { now: true, open: true });
     });
     plot.addEventListener("pointermove", (e) => {
-      if (e.pointerType !== "mouse" || mobile()) return;
-      const r = plot.getBoundingClientRect();
-      const p = nearestTo(e.clientX - r.left, e.clientY - r.top, 14);
-      if (p && p.t !== S.sel) select(p.t);
+      if (e.pointerType !== "mouse" || NARROW.matches) return;
+      const r = plot.getBoundingClientRect(), p = nearestTo(e.clientX - r.left, e.clientY - r.top, 14);
+      if (S.over !== (p ? p.t : null)) { S.over = p ? p.t : null; readField(S.over); }
     });
+    plot.addEventListener("pointerleave", () => { S.over = null; readField(null); });
     plot.addEventListener("keydown", (e) => {
       const b = e.target.closest(".hit");
       if (!b) return;
@@ -854,65 +1033,25 @@
       const n = neighbour(b.dataset.t, e.key);
       if (n) { select(n.t); focusPoint(n.t); }
     });
-    const listKeys = (root) => root.addEventListener("keydown", (e) => {
-      const b = e.target.closest(".mv-row");
-      if (!b) return;
-      const all = [...document.querySelectorAll("#mvNow .mv-row, #mvApart .mv-row")], i = all.indexOf(b);
-      const mv = (n) => { if (n) { n.focus(); select(n.dataset.t); n.focus(); } };
-      if (e.key === "ArrowDown") { e.preventDefault(); mv(all[i + 1]); }
-      else if (e.key === "ArrowUp") { e.preventDefault(); mv(all[i - 1]); }
-      else if (e.key === "Home") { e.preventDefault(); mv(all[0]); }
-      else if (e.key === "End") { e.preventDefault(); mv(all[all.length - 1]); }
-      else if (e.key === "Enter") { e.preventDefault(); go(b.dataset.t); }
-    });
-    listKeys($("mvNow"));
-    listKeys($("mvApart"));
-    const click = (e) => { const b = e.target.closest(".mv-row"); if (!b) return; select(b.dataset.t, { now: true }); if (mobile()) setView("detail"); };
-    $("mvNow").addEventListener("click", click);
-    $("mvApart").addEventListener("click", click);
-    $("mvMore").addEventListener("click", openMore);
     $("mvSecMore").addEventListener("click", openSectors);
     $("mvSecX").addEventListener("click", () => $("mvSecDlg").close());
     $("mvSecG").addEventListener("click", (e) => { const b = e.target.closest(".mv-srow"); if (!b) return; $("mvSecDlg").close(); pickSector(b.dataset.sector); });
-    $("mvSecG").addEventListener("keydown", (e) => {
-      const bs = [...$("mvSecG").children], i = bs.indexOf(document.activeElement);
-      const d = i < 0 ? 0 : { ArrowDown: 1, ArrowUp: -1 }[e.key];
-      if (!d || !bs[i + d]) return;
-      e.preventDefault();
-      bs[i + d].focus();
-    });
-    $("mvListSeg").addEventListener("click", (e) => {
-      const b = e.target.closest("button");
-      if (!b || b.dataset.lv === S.listView) return;
-      S.listView = b.dataset.lv;
-      applyListView();
-      paintLists();
-    });
     $("mvSec").addEventListener("click", (e) => { const b = e.target.closest(".mv-srow"); if (b) pickSector(b.dataset.sector); });
-    $("mvSec").addEventListener("keydown", (e) => {
-      const bs = [...$("mvSec").querySelectorAll(".mv-srow")], i = bs.indexOf(e.target.closest(".mv-srow"));
+    const walk = (host) => host.addEventListener("keydown", (e) => {
+      const bs = [...host.querySelectorAll(".mv-srow:not(:disabled)")], i = bs.indexOf(e.target.closest(".mv-srow"));
       if (i < 0) return;
       const to = { ArrowDown: bs[i + 1], ArrowUp: bs[i - 1], Home: bs[0], End: bs[bs.length - 1] }[e.key];
       if (to === undefined) return;
       e.preventDefault();
-      if (to) { for (const b of bs) b.tabIndex = b === to ? 0 : -1; to.focus(); }
+      if (to) { if (host.id === "mvSec") for (const b of bs) b.tabIndex = b === to ? 0 : -1; to.focus(); }
     });
-    $("mvMoreG").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; $("mvMoreDlg").close(); select(b.dataset.t, { now: true }); if (mobile()) setView("detail"); });
-    $("mvMoreG").addEventListener("keydown", (e) => {
-      const bs = [...$("mvMoreG").children], i = bs.indexOf(document.activeElement);
-      if (i < 0) return;
-      const cols = getComputedStyle($("mvMoreG")).gridTemplateColumns.split(" ").length;
-      const d = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: cols, ArrowUp: -cols }[e.key];
-      if (!d) return;
-      e.preventDefault();
-      if (bs[i + d]) bs[i + d].focus();
-    });
-    $("mvMoreX").addEventListener("click", () => $("mvMoreDlg").close());
+    walk($("mvSec"));
+    walk($("mvSecG"));
     $("mvInfoBtn").addEventListener("click", openInfo);
     $("mvInfoX").addEventListener("click", () => $("mvInfoDlg").close());
+    $("mvCardX").addEventListener("click", () => $("mvCardDlg").close());
+    $("mvCardDlg").addEventListener("close", () => { $("mv").append($("mvRail")); delete $("mvDetail").dataset.key; renderSel(); });
     for (const d of document.querySelectorAll(".mv-dlg")) d.addEventListener("click", (e) => { if (e.target === d) d.close(); });
-    $("mvDir").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; S.dir = S.dir === b.dataset.dir ? null : b.dataset.dir; redraw(); });
-    $("mvEarn").addEventListener("click", () => { S.earn = !S.earn; redraw(); });
     $("mvSector").addEventListener("change", (e) => { S.sector = e.target.value; redraw(); });
     $("mvClear").addEventListener("click", () => { S.dir = null; S.earn = false; S.sector = ""; const s = $("mvSector"); s.dataset.sig = ""; redraw(); });
     $("mvFreeze").addEventListener("click", () => {
@@ -920,81 +1059,67 @@
       S.frozenAt = S.frozen ? Date.now() : null;
       if (!S.frozen && S.dirty) paint(); else { paintHead(S.model); paintFilters(S.model); }
     });
-    const lp = $("mvLists");
+    const lp = $("mvNow");
     const syncHold = (v) => { S.listHeld = v; if (!v && S.dirty && !S.frozen) paint(); };
-    lp.addEventListener("pointerenter", () => syncHold(true));
-    lp.addEventListener("pointerleave", () => syncHold(lp.matches(":focus-within")));
-    lp.addEventListener("focusin", () => syncHold(true));
-    lp.addEventListener("focusout", () => setTimeout(() => syncHold(lp.matches(":hover, :focus-within")), 0));
-    for (const b of $("mvSeg5").children) b.addEventListener("click", () => setView(b.dataset.v));
-    $("mvSeg5").addEventListener("keydown", (e) => {
-      const bs = [...$("mvSeg5").children], i = bs.findIndex((b) => b.getAttribute("aria-selected") === "true");
-      if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
-        e.preventDefault();
-        const n = bs[(i + (e.key === "ArrowRight" ? 1 : bs.length - 1)) % bs.length];
-        n.click();
-        n.focus();
-      }
-    });
+    for (const host of [lp, $("mvSec")]) {
+      host.addEventListener("pointerenter", () => syncHold(true));
+      host.addEventListener("pointerleave", () => syncHold(host.matches(":focus-within")));
+      host.addEventListener("focusin", () => syncHold(true));
+      host.addEventListener("focusout", () => setTimeout(() => syncHold(host.matches(":hover, :focus-within")), 0));
+    }
     let rz = 0;
-    const ro = new ResizeObserver(() => {
-      clearTimeout(rz);
-      rz = setTimeout(() => {
-        if (!S.model) return;
-        const v = $("mvStage").dataset.view;
-        if (!mobile() || v === "field") drawPlot();
-        if (!mobile() || v === "lists") paintLists();
-        if (!mobile() || v === "detail") renderSel();
-      }, 60);
-    });
-    ro.observe($("mvStage"));
-    ro.observe($("mvPlot"));
-    ro.observe($("mvNow"));
-    ro.observe($("mvSec"));
+    const again = () => { clearTimeout(rz); rz = setTimeout(() => { if (!S.model) return; if (S.view === "scales") drawPlot(); else if (S.view === "sectors") paintSectors(); paintNames(); delete $("mvDetail").dataset.key; renderSel(); }, 60); };
+    const ro = new ResizeObserver(again);
+    for (const id of ["mv", "mvPlot", "mvSec", "mvRail"]) ro.observe($(id));
+    NARROW.addEventListener("change", () => { if (!NARROW.matches && $("mvCardDlg").open) $("mvCardDlg").close(); again(); });
   }
 
-  function fail(kind, text) {
+  function fail(kind, text, retry) {
     statusEl.textContent = text;
     statusEl.dataset.empty = kind;
-    $("mvStage").hidden = true;
-    $("mvSeg5").hidden = true;
     const box = $("mvNote");
+    $("mv").dataset.empty = kind;
     box.hidden = false;
-    box.textContent = text;
+    box.replaceChildren(text + " ");
     box.dataset.empty = kind;
+    if (retry) box.append(link("Retry", null, () => { box.hidden = true; delete $("mv").dataset.empty; read(); }));
     $("mv").dataset.ready = "1";
   }
 
+  function read() {
+    get("/api/flows/universe?cols=t,sec,chg,iv30p,sig,f2,f3,ed,rd,mcap").then((u) => {
+      if (!u) return;
+      const got = uniRows(u);
+      if (!got) return fail("pending", "The universe is not published yet, so there is nothing to draw.");
+      S.rows = got.rows;
+      S.hz = got.hz;
+      S.ahead = got.ahead;
+      S.rdOn = got.rdOn;
+      W = F.horizon(got.hz);
+      S.known = new Map(got.rows.map((r) => [r.t, r]));
+      S.held = Array.isArray(u.iv30pHeld) ? u.iv30pHeld.filter((t) => typeof t === "string").slice(0, 40) : [];
+      S.day = u.sessionDate || null;
+      S.generatedAt = typeof u.generatedAt === "string" ? u.generatedAt : null;
+      UI.freshness({ sessionDate: u.sessionDate, generatedAt: u.generatedAt, updatedAt: u.__updatedAt, source: "universe" });
+      const hq = new URLSearchParams(location.hash.slice(1)), hs = hq.get("sector"), ht = (hq.get("t") || "").toUpperCase();
+      S.dir = ["up", "down"].includes(hq.get("dir")) ? hq.get("dir") : null;
+      S.earn = hq.get("earn") === "1";
+      S.view = VIEWS.includes(hq.get("view")) ? hq.get("view") : "field";
+      S.sector = hs && S.rows.some((r) => (r.sector || "__none") === hs) ? hs : "";
+      if (S.known.has(ht)) S.sel = ht;
+      paint();
+      const rt = UI.rt && UI.rt.connect({ topics: ["px"] });
+      if (rt) {
+        rt.on("px", () => {
+          const l = liveRows();
+          if (!l && !S.live) return;
+          S.live = l;
+          request();
+        });
+      }
+    }).catch((error) => fail("unreadable", "The universe could not be loaded. (" + error.message + ")", true));
+  }
+
   wire();
-  get("/api/flows/universe?cols=t,sec,chg,iv30p,sig,f2,f3,ed,rd,mcap").then((u) => {
-    if (!u) return;
-    const got = uniRows(u);
-    if (!got) return fail("pending", "The universe is not published yet, so there is nothing to draw.");
-    S.rows = got.rows;
-    S.hz = got.hz;
-    S.ahead = got.ahead;
-    S.rdOn = got.rdOn;
-    W = F.horizon(got.hz);
-    S.known = new Map(got.rows.map((r) => [r.t, r]));
-    S.held = Array.isArray(u.iv30pHeld) ? u.iv30pHeld.filter((t) => typeof t === "string").slice(0, 40) : [];
-    S.day = u.sessionDate || null;
-    S.generatedAt = typeof u.generatedAt === "string" ? u.generatedAt : null;
-    UI.freshness({ sessionDate: u.sessionDate, generatedAt: u.generatedAt, updatedAt: u.__updatedAt, source: "universe" });
-    const hq = new URLSearchParams(location.hash.slice(1)), hs = hq.get("sector"), ht = (hq.get("t") || "").toUpperCase();
-    S.dir = ["up", "down"].includes(hq.get("dir")) ? hq.get("dir") : null;
-    S.earn = hq.get("earn") === "1";
-    S.sector = hs && S.rows.some((r) => (r.sector || "__none") === hs) ? hs : "";
-    if (S.known.has(ht)) S.sel = ht;
-    paint();
-    if (ASSET) ASSET.load().then(() => { named($("mvApart")); named($("mvNow")); named($("mvRail")); }).catch(() => {});
-    const rt = UI.rt && UI.rt.connect({ topics: ["px"] });
-    if (rt) {
-      rt.on("px", () => {
-        const l = liveRows();
-        if (!l && !S.live) return;
-        S.live = l;
-        request();
-      });
-    }
-  }).catch((error) => fail("unreadable", "The universe could not be loaded. Refresh to try again. (" + error.message + ")"));
+  read();
 })();

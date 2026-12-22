@@ -1,0 +1,1 @@
+{"name": "page-look-2", "class": "C", "group": "shard", "timing": false, "medianS": 60, "timeoutS": 900, "shard": 1, "command": "node page-look.mjs --part=2", "files": ["page-look.mjs"], "covers": []}

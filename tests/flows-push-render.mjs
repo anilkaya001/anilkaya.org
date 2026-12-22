@@ -122,7 +122,8 @@ const press = async (page, id) => {
 const SCENES = [
   ["no bell when the switch does not admit the member", { push: false }, async ({ page }, want) => {
     const html = await page.content();
-    want(!(await page.$("#wfPushBtn")) && !(await page.$("#wfPushDlg")) && !html.includes('data-defer="fall-push"') && !(await page.$('link[rel="manifest"]')), "OFF: a page the switch does not admit carries no bell, no dialog, no deferred control and no app manifest");
+    want(!(await page.$("#wfPushBtn")) && !(await page.$("#wfPushDlg")) && !html.includes('data-defer="fall-push"'), "OFF: a page the switch does not admit carries no bell, no dialog and no deferred control");
+    want(Boolean(await page.$('link[rel="manifest"]')), "and it still installs as an app, as every page does");
   }],
   ["turn on, test, turn off", {}, async ({ page, calls }, want) => {
     const btn = await page.$("#wfPushBtn");

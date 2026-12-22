@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { makeWorld } from "./sfc-world.mjs";
-import { storedInput, NOW_INTRADAY } from "./sfc-stored.mjs";
+import { storedInput, namesFor, NOW_INTRADAY } from "./sfc-stored.mjs";
 import { runProduction } from "./sfc-run.mjs";
 import { mulberry32 } from "./sfc-rng.mjs";
 import { ledgerView, parseScope } from "../../shared/flows-sfc-view.js";
@@ -12,7 +12,11 @@ import { dropKeeper } from "./inert-keeper.mjs";
 
 export const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
-export const HTML = PAGES.ledgerPage({ username: "test" });
+const served = (over = {}) => PAGES.designShell(PAGES.assetShell(PAGES.ledgerPage({ username: "test", ...over }), true), true);
+
+export const HTML = served();
+
+export const BOOKS = served({ books: true });
 
 export const JS = fs.readFileSync(path.join(ROOT, "assets/js/flows-sfc.js"), "utf8");
 
@@ -65,6 +69,8 @@ export function respondWith(world, overrides = {}) {
   };
 }
 
+export const BOXES = ["#sfTabs", "#sfPeriod", "#sfInfoBtn", ".sf-ctl", "#sfHero", ".sf-checkrow", "#sfStage", "#sfPaid", "#sfNames", "#sfLedger", "#sfSide", "#sfFlow", "#sfRead", "#sfStrip"];
+
 export const SAMPLER = `(() => {
   const out = (window.__fp = { frames: [], styled: [], t0: performance.now() });
   const sized = /(^|;|\\s)(min-|max-)?(height|block-size)\\s*:/;
@@ -72,7 +78,7 @@ export const SAMPLER = `(() => {
     for (const r of list) { const v = r.target.getAttribute("style") || ""; if (sized.test(v)) out.styled.push(r.target.tagName + "." + String(r.target.className) + " " + v); }
   }).observe(document, { attributes: true, attributeFilter: ["style"], subtree: true });
   const rect = (el) => { const b = el.getBoundingClientRect(); return [b.left, b.top, b.width, b.height]; };
-  const boxes = [".sf-title", ".sf-ctl", "#sfHero", ".sf-checkrow", "#sfStage", "#sfLedger", "#sfSide", "#sfRead", "#sfStrip"];
+  const boxes = ${JSON.stringify(BOXES)};
   const tick = () => {
     const sf = document.getElementById("sf");
     const lt = document.querySelector("#sfMatrix table");
@@ -132,6 +138,7 @@ export async function mount(browser, w, h, o = {}) {
       return r.fulfill({ contentType: "application/json", body: JSON.stringify(body), headers: { "X-Payload-Updated": String(NOW_INTRADAY) } });
     }
     if (u.pathname === "/api/flows/now") return r.fulfill({ contentType: "application/json", body: JSON.stringify({ serverNow: NOW_INTRADAY, phase: o.phase || null, keys: {} }) });
+    if (u.pathname === "/api/flows/names") return r.fulfill({ contentType: "application/json", body: JSON.stringify(namesFor(world)) });
     if (u.pathname === "/api/flows/meta") return r.fulfill({ contentType: "application/json", body: JSON.stringify({ status: "pending" }) });
     if (u.pathname.startsWith("/api/")) return r.fulfill({ status: 404, contentType: "application/json", body: "{}" });
     return r.fulfill({ contentType: "text/html; charset=utf-8", body: o.html || HTML });
