@@ -152,7 +152,7 @@ dialog.fm:focus-visible { outline: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .fm[open], .fm-last, .fm-grip::before { animation: none; }
-  :is(.fm, .fm-fig-host) :is(.fm-say > *, .fm-tag, .fm-grip, .fm-top, .fm-hint) { transition: none !important; }
+  :is(.fm, .fm-fig-host) :is(.fm-say > *, .fm-tag, .fm-grip, .fm-top, .fm-hint, a, button) { transition: none !important; }
 }
 @media (forced-colors: active) {
   .fm-bar i { background: CanvasText; }

@@ -1314,8 +1314,8 @@ void main() {
     const p = S.press, held = S.held;
     if (!p) return;
     release();
-    if (held) { wake(); return; }
     const dx = e.clientX - p.x, dy = e.clientY - p.y;
+    if (held && Math.max(Math.abs(dx), Math.abs(dy)) <= SWIPE) { wake(); return; }
     if (Math.abs(dy) > SWIPE && Math.abs(dy) > Math.abs(dx) * 1.4) { if (dy > 0) close(); return; }
     if (Math.abs(dx) > SWIPE) { go(S.i + (dx < 0 ? 1 : -1)); return; }
     go(S.i + (e.clientX < S.c.W * 0.33 ? -1 : 1));
