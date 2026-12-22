@@ -35,6 +35,7 @@
 .day__marks { display: flex; justify-content: space-between; margin-top: 10px; color: var(--grey-2); font: var(--t-12); }
 .day__rows { position: relative; margin-top: 14px; padding: 0; list-style: none; }
 .day__rows::before { content: ""; position: absolute; left: var(--now, 0%); top: -40px; bottom: 0; width: 1px; background: linear-gradient(var(--white), var(--label-4) 60%); opacity: 0.55; }
+.market__city, .market__status, .tk { position: relative; background: var(--lx-void); box-shadow: -6px 0 var(--lx-void), 6px 0 var(--lx-void); }
 .market { position: relative; height: 30px; font: var(--t-13); }
 .market__bar { position: absolute; left: var(--a, 0%); width: calc(var(--b, 0%) - var(--a, 0%)); top: 50%; height: 3px; margin-top: -1.5px; background: var(--label-4); }
 .market__done { position: absolute; inset: 0; background: var(--white-hot); transform: scaleX(0); transform-origin: 0 50%; }
@@ -44,6 +45,7 @@
 .market[data-side="before"] .market__text { right: calc(100% - var(--a) + 16px); flex-direction: row-reverse; }
 .market__city { color: var(--label-1); font: 500 15px / 30px var(--font-text); }
 .market__status { color: var(--grey-2); }
+.market__status i { font-style: normal; }
 .market__status b { color: var(--grey); font-weight: 400; }
 .market[data-open="true"] .market__status b { color: var(--label-1); font-weight: 500; }
 .tk { color: var(--grey); }
@@ -68,14 +70,22 @@
 .disclaimer__body p + p { margin-top: 10px; }
 .disclaimer__body strong { color: var(--label-1); font-weight: 500; }
 
-.room { position: relative; display: grid; grid-template-columns: minmax(280px, 0.62fr) 1fr; align-items: center; min-height: 100vh; min-height: 100svh; padding: 0 var(--home-x); overflow: clip; }
-.room__say { position: relative; z-index: 1; }
+.room { position: relative; display: flex; align-items: center; min-height: 100vh; min-height: 100svh; padding: 0 var(--home-x); overflow: clip; }
+.room__say { position: relative; z-index: 1; flex: none; width: 30%; pointer-events: none; }
+.room__say a { pointer-events: auto; }
 .room__t { font: 400 clamp(44px, 2.6vw + 30px, 96px) / 1.04 var(--font-text); letter-spacing: -0.036em; }
-.room__p { max-width: 22em; margin-top: 16px; color: var(--grey); font: var(--t-20); text-wrap: balance; }
+.room__p { max-width: 20em; margin-top: 16px; color: var(--grey); font: var(--t-20); text-wrap: balance; }
 .room .btns { margin-top: 24px; }
-.room__see { position: absolute; inset: 0; }
-.room__cv { position: absolute; inset: 0; width: 100%; height: 100%; }
+.room__see { position: absolute; }
+.room__sky { inset: 4% 0 4% 32%; }
+.room__surface { inset: 0 -14% 0 14%; }
+.room__surface canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .room__note { position: absolute; right: var(--home-x); bottom: 32px; color: var(--grey-2); font: var(--t-13); }
+.ideas { flex: 1; columns: 2; column-gap: var(--s-48); margin-left: 6%; padding: 0; list-style: none; }
+.ideas a { display: flex; align-items: center; min-height: clamp(48px, 8.4vh, 96px); color: var(--grey-2); font: 400 clamp(22px, 1.75vw + 5px, 48px) / 1.1 var(--font-text); letter-spacing: -0.025em; text-decoration: none; transition: color 200ms linear; }
+.ideas a:hover, .ideas a:focus-visible { color: var(--label-1); }
+.ideas a::after { content: ""; width: 0.42em; height: 0.42em; margin-left: 0.5em; background: currentColor; opacity: 0; -webkit-mask: var(--g-play) center / contain no-repeat; mask: var(--g-play) center / contain no-repeat; transition: opacity 200ms linear; }
+.ideas a:hover::after, .ideas a:focus-visible::after { opacity: 1; }
 
 @media (min-width: 768px) { .hero__fold { display: none; } }
 @media (min-width: 2000px) {
@@ -87,23 +97,43 @@
 }
 @media (max-width: 767.98px) {
   .hero { top: calc(var(--safe-t) + 72px); }
-  .hero__title { font-size: clamp(42px, 13.4vw, 60px); }
+  .hero__title { font-size: clamp(42px, 14.3vw, 62px); }
   .hero__lede { font-size: 17px; line-height: 25px; }
-  .truth { left: var(--home-x); right: var(--home-x); bottom: calc(var(--peek) + 12px); }
+  .truth { left: var(--home-x); right: var(--home-x); bottom: calc(var(--peek) + 18px); }
   .truth__free, .truth__held { min-width: 0; font: 400 17px / 25px var(--font-text); }
-  .day { padding-bottom: calc(12px + var(--foot-room)); }
+  .you { --peek: calc(86px + var(--foot-room)); }
+  .day { padding-bottom: calc(8px + var(--foot-room)); }
   .day__zone { display: none; }
-  .day__top { flex-wrap: wrap; }
-  .market { height: 50px; }
-  .market__text, .market[data-side] .market__text { position: static; display: grid; grid-template-columns: auto 1fr; grid-template-rows: 20px 16px; gap: 0 12px; height: auto; line-height: 20px; }
-  .market__city { font: 500 15px / 20px var(--font-text); }
-  .market__status { grid-row: 2; font: var(--t-12); }
-  .market__quote { grid-column: 2; grid-row: 1 / 3; text-align: right; }
+  .day__say { line-height: 20px; }
+  .day__say span { display: block; }
+  .disclaimer { position: static; }
+  .disclaimer__summary { font: var(--t-12); }
+  .disclaimer__body { left: 0; right: 0; width: auto; }
+  .day__rows { margin-top: 10px; }
+  .day__rows::before { opacity: 0.3; }
+  .market { height: 49px; }
+  .market__text, .market[data-side] .market__text { position: static; display: flex; flex-flow: row wrap; justify-content: space-between; gap: 0; height: auto; line-height: 20px; }
+  .market__text::after { content: ""; order: 2; flex-basis: 100%; }
+  .market__city, .market__status, .tk { background: none; box-shadow: none; }
+  .market__city { order: 1; font: 500 15px / 20px var(--font-text); }
+  .market__quote, .tk:not(.tk--note) { display: contents; }
+  .tk__now { order: 1; }
+  .market__status, .tk__asof { order: 3; font: var(--t-12); }
   .tk__cur { display: none; }
-  .tk__asof { display: block; font: var(--t-12); }
   .market__bar { top: auto; bottom: 5px; }
-  .room { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; padding-top: 88px; }
-  .room__note { bottom: calc(16px + var(--foot-room)); }
+  .day__foot { font: var(--t-12); flex-wrap: nowrap; }
+  .room { flex-direction: column; align-items: stretch; justify-content: flex-start; padding-top: calc(var(--safe-t) + 84px); }
+  .room__say { width: auto; }
+  .room__p { font: 400 17px / 25px var(--font-text); }
+  .room__sky { inset: 250px 0 calc(var(--foot-room) + 8px); }
+  .room__surface { inset: 200px -30% var(--foot-room) -30%; }
+  .room__note { right: auto; left: var(--home-x); bottom: calc(16px + var(--foot-room)); }
+  .ideas { flex: none; columns: 1; margin: 28px 0 0; }
+  .ideas a { min-height: 44px; font-size: 22px; }
+  .ideas a::after { opacity: 0.6; margin-left: auto; font-size: 26px; }
 }
-@media (prefers-reduced-motion: reduce) { .truth, .you__me { transition: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .truth, .you__me { transition: none; }
+  .day::before { content: ""; position: absolute; inset: 40px 0 0; z-index: -1; background: linear-gradient(transparent, var(--lx-void) 40px); }
+}
 @media (forced-colors: active) { .day__line i, .market__done, .day__at::before { background: Highlight; forced-color-adjust: none; } .market__bar { background: CanvasText; } }

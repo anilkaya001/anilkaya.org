@@ -141,7 +141,7 @@
       } else {
         const day = istWeekday.format(s.openMs), today = istWeekday.format(now);
         c.row.dataset.open = "false";
-        c.status.replaceChildren("opens in ", Object.assign(document.createElement("b"), { textContent: hoursMinutes(s.openMs - now) }), " \u00b7 " + (day === today ? "" : day + " ") + istHM.format(s.openMs));
+        c.status.replaceChildren(Object.assign(document.createElement("i"), { textContent: "opens " }), "in ", Object.assign(document.createElement("b"), { textContent: hoursMinutes(s.openMs - now) }), " \u00b7 " + (day === today ? "" : day + " ") + istHM.format(s.openMs));
       }
     }
     sumLine(spans);

@@ -3,7 +3,7 @@
 
   const DESK = 1400, PHONE = 600, BEAMS = 40, SHARE = 0.1, SEED = 0x1e3a5c7b;
   const WIDE = 0.8, EDGE_X = 1.95, DEEP = 0.5, EDGE_Z = 1.2, TRUE_B = 0.4, TRUE_C = 0.12, SD = 0.19, WILD = 0.4, WILD_SHARE = 0.16;
-  const REST = Object.freeze([1.08, 1.02]), REST_TALL = Object.freeze([0.66, 0.98]), REACH_Y = 1.7;
+  const REST = Object.freeze([1.08, 1.02]), REST_TALL = Object.freeze([-0.62, 0.44]), REACH_Y = 1.7;
   const LAND = 0.62, FALL = 1.35, ARRIVED = 1.6;
   const D0 = 6, PITCH = 0.25, PITCH_TALL = 0.3, BREATH = 0.05, BREATH_S = 17;
 
@@ -110,7 +110,7 @@
   const home = tall ? REST_TALL : REST;
   const S = {
     W: 0, H: 0, roll: 0, dpr: 1, unit: 1, f: 1, cx: 0, cy: 0, foot: 0, age: 0, t: 0, yaw: 0, pitch: PITCH, dip: 0, dipTo: 0, dipV: 0,
-    me: home.slice(), goal: home.slice(), want: home.slice(), up: 0, dim: 1, k: 1, at: null, edge: EDGE_X, high: REACH_Y, deepest: -REACH_Y, pull: 0, grip: 0, spread: 1, spreadV: 0, squash: 1, manual: false, held: false, touched: false, r2: 0, from: 0, to: 0, front: 9, on: false, live: null, frames: 0, zones: [], kept: false,
+    me: home.slice(), goal: home.slice(), want: home.slice(), up: 0, dim: 1, k: 1, at: null, edge: EDGE_X, high: REACH_Y, deepest: -REACH_Y, pull: 0, grip: 0, spread: 1, spreadV: 0, squash: 1, manual: false, held: false, touched: false, sea: 1e5, lift: 0, r2: 0, from: 0, to: 0, front: 9, on: false, live: null, frames: 0, zones: [], kept: false,
   };
   const cam = { c: [0, 0, 0], r: [1, 0, 0], u: [0, 1, 0], f: [0, 0, 1] };
   let qx = 0, qy = 0, qd = 1;
@@ -157,15 +157,15 @@
   function geometry() {
     strokes = 0;
     const show = (x) => soft((S.front - x) / 0.5), low = varAt(inv, 0, 0), [x0, y0] = S.me, foot = D[0] + D[1] * x0, h = y0 - foot, tallLamp = 0.3 + Math.abs(h) * 0.6;
-    const here = S.pull * S.dim, m = S.k, glow = S.dim;
+    const here = S.pull * S.dim, m = S.k, glow = S.dim, apart = here * S.squash, held = S.r2 * S.r2 * 2.3;
     let px = 0, py = 0, gx = 0, gy = 0, lx = 0, ly = 0;
     for (let i = 0; i <= SEG; i++) {
-      const x = -SHEET.x + 2 * SHEET.x * i / SEG, sure = low / varAt(inv, x, 0), lit = sure * S.r2 * 1.5 + here * 1.5 * (1 + (x - x0) * (x - x0) / (tallLamp * tallLamp)) ** -1.5;
+      const x = -SHEET.x + 2 * SHEET.x * i / SEG, sure = low / varAt(inv, x, 0), lit = sure * held + here * 1.5 * (1 + (x - x0) * (x - x0) / (tallLamp * tallLamp)) ** -1.5;
       shot(x, D[0] + D[1] * x, 0);
       if (i) rod(px, py, qx, qy, 1.15 * m, (0.12 + 1.7 * lit) * show(x) * glow, 0.3 * lit * show(x) * glow, 2);
       px = qx; py = qy;
       shot(x, F0[0] + F0[1] * x, 0);
-      const seen = show(x) * Math.sqrt(sure) * here;
+      const seen = show(x) * Math.sqrt(sure) * apart;
       if (i) rod(gx, gy, qx, qy, 0.5 * m, 0.34 * seen, 0, 0);
       if (i) {
         const wide = Math.abs(qx - gx), rungs = Math.max(1, Math.round(wide / (4.4 * m)));
@@ -277,7 +277,7 @@ void main() {
 }`;
   const FULL = HEAD + "out vec2 vU; void main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); vU = p; gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }";
   const MIX = HEAD + `
-in vec2 vU; uniform sampler2D uCore; uniform sampler2D uGlow; uniform vec3 uVoid; uniform vec4 uRoom; uniform vec4 uPix; uniform vec4 uZ[6]; uniform float uK[6]; out vec4 o;
+in vec2 vU; uniform sampler2D uCore; uniform sampler2D uGlow; uniform vec3 uVoid; uniform vec4 uRoom; uniform vec4 uPix; uniform vec4 uZ[10]; uniform float uK[10]; uniform float uSea; out vec4 o;
 float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 vec3 glow(vec2 u) {
   vec2 s = vec2(textureSize(uGlow, 0)), x = u * s - 0.5, f = fract(x), i = floor(x) + 0.5;
@@ -291,17 +291,19 @@ void main() {
   vec3 c = 1.0 - (1.0 - texture(uCore, vU).rgb) * exp(-glow(vU) - wall);
   c = mix(12.92 * c, 1.055 * pow(max(c, vec3(1e-6)), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
   vec2 p = vec2(gl_FragCoord.x, uPix.y - gl_FragCoord.y) / uPix.z;
-  for (int i = 0; i < 6; i++) {
+  for (int i = 0; i < 10; i++) {
     if (uK[i] <= 0.0) continue;
     vec2 h = (uZ[i].zw - uZ[i].xy) * 0.5, q = abs(p - uZ[i].xy - h) - h;
     float m = smoothstep(uPix.w, 0.0, length(max(q, 0.0))), t = max(c.r, max(c.g, c.b)) / uK[i];
     c *= mix(1.0, pow(1.0 + t * t * t * t, -0.25), m);
   }
-  o = vec4(c + (ign(gl_FragCoord.xy) - 0.5) / 255.0, 1.0);
+  float under = smoothstep(uSea, uSea + 22.0, p.y), hold = 1.0 - smoothstep(uSea + 4.0, uSea + 84.0, p.y);
+  c = max(c * (1.0 - 0.9 * under) + (ign(gl_FragCoord.xy) - 0.5) / 255.0, vec3(0.0));
+  o = vec4(c * hold, hold);
 }`;
 
   function glow() {
-    const gl = cv.getContext("webgl2", { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: "high-performance", failIfMajorPerformanceCaveat: want !== "gl" });
+    const gl = cv.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: "high-performance", failIfMajorPerformanceCaveat: want !== "gl" });
     if (!gl) return null;
     const program = (vs, fs) => {
       const p = gl.createProgram();
@@ -337,6 +339,7 @@ void main() {
     const linear = (rgb) => rgb.map(toLinear);
     const white = linear(inkOf(["--white"], "#dfe6f5")), hot = linear(inkOf(["--white-hot"], "#ffffff")), ice = linear(inkOf(["--ice"], "#8dbbff")), iceHot = linear(inkOf(["--ice-hot"], "#d5e6ff")), dark = linear(inkOf(["--lx-void"], VOID));
     const INK = new Float32Array([...white, ...white, ...ice]), HOT = new Float32Array([...hot, ...hot, ...iceHot]);
+    const Z = new Float32Array(40), K = new Float32Array(10);
     let A = null, B = null, stale = true;
     const target = (w, h, format) => {
       const tex = gl.createTexture(), fb = gl.createFramebuffer();
@@ -383,7 +386,7 @@ void main() {
       gl.uniformMatrix3fv(u.uN, false, [1, 0, 0, 0, 0.5, 0, 0, 0, 0.3]);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       gl.uniform3f(u.uD, D[0], D[1], D[2]); gl.uniform2f(u.uE, SHEET.x, SHEET.z);
-      gl.uniform4f(u.uG, SHEET.dx, SHEET.dz, 0.62 * S.r2 * S.dim, S.front);
+      gl.uniform4f(u.uG, SHEET.dx, SHEET.dz, 0.98 * S.r2 * S.r2 * S.dim, S.front);
       gl.uniform4f(u.uL, x0, 0, 0.3 + 0.6 * h, 0.9 * S.pull * S.dim / (0.5 + h));
       gl.uniform4f(u.uT, SHEET.x, SHEET.z, 0.05, S.dpr);
       gl.uniformMatrix3fv(u.uN, false, [inv[0], inv[1], inv[2], inv[1], inv[3], inv[4], inv[2], inv[4], inv[5]].map((v) => v / low));
@@ -418,9 +421,9 @@ void main() {
       gl.uniform3fv(u.uVoid, dark);
       gl.uniform4f(u.uRoom, S.cx / S.W, 1 - S.cy / S.H, S.W / S.H, 1);
       gl.uniform4f(u.uPix, cv.width, cv.height, S.dpr, 44);
-      const Z = new Float32Array(24), K = new Float32Array(6);
-      S.zones.slice(0, 6).forEach((z, i) => { Z.set(z.r, i * 4); K[i] = z.cap; });
-      gl.uniform4fv(u.uZ, Z); gl.uniform1fv(u.uK, K);
+      Z.fill(0); K.fill(0);
+      S.zones.forEach((z, i) => { const y = z.day ? S.sea : 0; Z[i * 4] = z.r[0]; Z[i * 4 + 1] = z.r[1] + y; Z[i * 4 + 2] = z.r[2]; Z[i * 4 + 3] = z.r[3] + y; K[i] = z.cap; });
+      gl.uniform4fv(u.uZ, Z); gl.uniform1fv(u.uK, K); gl.uniform1f(u.uSea, S.sea);
       gl.bindVertexArray(bare);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       return true;
@@ -429,7 +432,7 @@ void main() {
   }
 
   function brush() {
-    const g = cv.getContext("2d", { alpha: false });
+    const g = cv.getContext("2d");
     if (!g) return null;
     const css = (rgb, a) => "rgba(" + rgb.join(",") + "," + Math.max(0, Math.min(1, a)).toFixed(3) + ")";
     const white = inkOf(["--white"], "#dfe6f5"), ice = inkOf(["--ice"], "#8dbbff"), iceHot = inkOf(["--ice-hot"], "#d5e6ff"), dark = inkOf(["--lx-void"], VOID), hot = [255, 255, 255];
@@ -480,6 +483,7 @@ void main() {
     function draw() {
       g.setTransform(S.dpr, 0, 0, S.dpr, 0, 0);
       g.globalAlpha = 1;
+      g.globalCompositeOperation = "source-over";
       g.fillStyle = css(dark, 1);
       g.fillRect(0, 0, S.W, S.H);
       const room = g.createRadialGradient(S.cx, S.cy, 0, S.cx, S.cy, Math.max(S.W, S.H) * 0.6);
@@ -488,7 +492,7 @@ void main() {
       g.fillRect(0, 0, S.W, S.H);
       const [x0, y0] = S.me, h = Math.abs(y0 - D[0] - D[1] * x0), low = varAt(inv, 0, 0), up = y0 - FLOOR.y;
       plate([FLOOR.y, 0, 0], FLOOR.x, FLOOR.z, FLOOR.step, FLOOR.step, 0.05 * S.dim, [1, 0, 0, 0.5, 0, 0.3], [x0, 0.5 * up, 0.55 * S.pull * S.dim / Math.max(1, up * up)], 99, ice, 0.7);
-      plate(D, SHEET.x, SHEET.z, SHEET.dx, SHEET.dz * 1.5, 0.62 * S.r2 * S.dim, Array.from(inv, (v) => v / low), [x0, 0.3 + 0.6 * h, 0.9 * S.pull * S.dim / (0.5 + h)], S.front, ice, 0.8);
+      plate(D, SHEET.x, SHEET.z, SHEET.dx, SHEET.dz * 1.5, 0.98 * S.r2 * S.r2 * S.dim, Array.from(inv, (v) => v / low), [x0, 0.3 + 0.6 * h, 0.9 * S.pull * S.dim / (0.5 + h)], S.front, ice, 0.8);
       const at = (i) => { const fit = F[0] + F[1] * xs[i] + F[2] * zs[i], y = fit + S.spread * (ys[i] - fit), on = D[0] + D[1] * xs[i] + D[2] * zs[i]; return [y, on, (y - on) / sigma]; };
       const beams = bins();
       for (let i = 0; i < BEAMS; i++) {
@@ -525,7 +529,14 @@ void main() {
       for (const [x, y, r, a] of glow) { g.globalAlpha = a; g.drawImage(orb, x - r, y - r, 2 * r, 2 * r); }
       g.globalAlpha = 1;
       g.globalCompositeOperation = "darken";
-      for (const z of S.zones) veil(z);
+      for (const z of S.zones) veil(z.day ? { r: [z.r[0], z.r[1] + S.sea, z.r[2], z.r[3] + S.sea], cap: z.cap } : z);
+      if (S.sea < S.H) {
+        const deep = g.createLinearGradient(0, S.sea, 0, S.sea + 84);
+        g.globalCompositeOperation = "destination-out";
+        deep.addColorStop(0, css(dark, 0)); deep.addColorStop(0.26, css(dark, 0.86)); deep.addColorStop(1, css(dark, 1));
+        g.fillStyle = deep;
+        g.fillRect(0, S.sea, S.W, S.H - S.sea);
+      }
       g.globalCompositeOperation = "source-over";
       return true;
     }
@@ -644,11 +655,14 @@ void main() {
     S.f = S.unit * D0;
     S.cx = W * 0.5;
     S.edge = Math.min(EDGE_X, (W / 2 - 18) / S.unit);
-    const zones = [...pin.querySelectorAll("[data-cap]")].filter((el) => el.getClientRects().length);
-    S.zones = zones.map((el) => ({ r: box(el), cap: Number(el.dataset.cap) }));
+    const seen = (list) => [...list].filter((el) => el.getClientRects().length), line = scene.querySelector(".day__line"), top = line ? line.getBoundingClientRect().top - pin.getBoundingClientRect().top : 0;
+    S.zones = seen(pin.querySelectorAll("[data-cap]")).map((el) => ({ r: box(el), cap: Number(el.dataset.cap) }));
+    if (W >= 768) for (const el of seen(document.querySelectorAll(".topbar .pill, .topbar__social"))) { const q = el.getBoundingClientRect(); S.zones.push({ r: [q.left - 6, q.top - 40, q.right + 6, q.bottom], cap: 0.16 }); }
+    for (const el of seen(scene.querySelectorAll(".day__say, .day__zone, .disclaimer__summary"))) { const q = box(el, 4); if (q[3] < top + 2) S.zones.push({ r: [q[0], q[1] - top, q[2], Math.min(q[3], top - 6) - top], cap: 0.2, day: true }); }
+    S.zones.length = Math.min(10, S.zones.length);
     const hero = pin.querySelector(".hero"), foot = say.box && !say.box.hidden ? box(say.box, 0)[1] : H * 0.86;
     S.cyRest = tall && hero ? (box(hero, 0)[3] + foot) / 2 + H * 0.01 : H * 0.575;
-    const day = scene.querySelector(".day"), line = scene.querySelector(".day__line");
+    const day = scene.querySelector(".day");
     S.cyFold = day && line ? H - day.offsetHeight + line.offsetTop + line.offsetHeight / 2 + S.lift : H * 0.62;
   }
 
@@ -719,10 +733,16 @@ void main() {
     say.grip.setAttribute("aria-valuetext", S.held ? "Every observation lies on the plane. R squared 1.000." : "At " + minus(S.goal[0], 1) + " across and " + minus(S.goal[1], 1) + " up you move the slope from " + minus(S.from, 3) + " to " + minus(S.to, 3) + ".");
   }
 
+  function sea() {
+    const line = scene.querySelector(".day__line");
+    S.sea = line ? line.getBoundingClientRect().top - pin.getBoundingClientRect().top + 2 : S.H + 200;
+  }
   function scrolled() {
     const run = scene.offsetHeight - pin.offsetHeight, y = -scene.getBoundingClientRect().top;
     S.dipTo = run > 8 ? clamp(y / run, 0, 1) : 0;
     pin.style.setProperty("--gone", soft(S.dipTo * 3.2).toFixed(3));
+    sea();
+    if (S.kept && !STILL.matches) redraw();
     if (awake()) wake();
   }
 
@@ -738,15 +758,16 @@ void main() {
     cv.dataset.light = S.light.kind;
     tell();
     place();
+    sea();
     if (STILL.matches) finish();
     S.fresh = STILL.matches;
     advance(0);
     if (!STILL.matches) { D[0] = 0.3; D[1] = 0; D[2] = 0; V.fill(0); }
     paint();
     let t = 0;
-    const sized = () => { clearTimeout(t); t = setTimeout(() => { place(); scrolled(); redraw(); }, 90); };
+    const sized = () => { clearTimeout(t); t = setTimeout(() => { place(); sea(); scrolled(); redraw(); }, 90); };
     new ResizeObserver(sized).observe(pin);
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { place(); redraw(); });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { place(); sea(); redraw(); });
     if ("IntersectionObserver" in window) new IntersectionObserver((es) => { S.on = es[es.length - 1].isIntersecting; if (S.on) wake(); }).observe(scene); else { S.on = true; wake(); }
     addEventListener("scroll", scrolled, { passive: true });
     document.addEventListener("visibilitychange", wake);

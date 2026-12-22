@@ -23,6 +23,7 @@
   <script src="/assets/js/site-field.js?v=546" defer></script>
   <script src="/assets/js/market-clock.js?v=546" defer></script>
   <script src="/assets/js/market-ticker.js?v=546" defer></script>
+  <script src="/assets/js/site-home.js?v=546" defer></script>
 
   <meta property="og:type" content="website">
   <meta property="og:title" content="Anıl Kaya | Econometrics Lab &amp; Interactive Courses">
@@ -132,7 +133,7 @@
         <p class="room__p">Twelve courses, 365 lessons, 84 skills. Each one you learn lights a star.</p>
         <p class="btns"><a class="btn btn--quiet" href="/lab/">Open the Lab</a></p>
       </div>
-      <div class="room__see"><canvas class="room__cv" id="roomSky" aria-hidden="true"></canvas></div>
+      <div class="room__see room__sky" id="roomSky" aria-hidden="true"></div>
     </section>
     <section class="room room--flows" id="roomFlows" aria-labelledby="roomFlowsT">
       <div class="room__say">
@@ -140,7 +141,8 @@
         <p class="room__p">A terminal for the options market, by invitation.</p>
         <p class="btns"><a class="btn btn--quiet" href="/flows/">Enter Flows</a></p>
       </div>
-      <div class="room__see"><canvas class="room__cv" id="roomSurface" aria-hidden="true"></canvas><p class="room__note">Drawn from a formula, not market data.</p></div>
+      <div class="room__see room__surface"><canvas class="fx-door" id="roomSurface" aria-hidden="true" data-vol="0.24" data-rho="-0.55" data-day="45" data-move="0.07"></canvas></div>
+      <p class="room__note">Drawn from a formula, not market data.</p>
     </section>
     <section class="room room--read" id="roomRead" aria-labelledby="roomReadT">
       <div class="room__say">
@@ -148,7 +150,20 @@
         <p class="room__p">Nothing is published yet. Until then: twelve ideas, a minute each.</p>
         <p class="btns"><a class="btn btn--quiet" href="/articles/">Open Articles</a></p>
       </div>
-      <div class="room__see" id="roomIdeas"></div>
+      <ul class="ideas" id="roomIdeas" aria-label="Twelve ideas, a minute each">
+        <li><a href="/lab/statistical-foundations-simulation-asymptotics/#play" data-play="foundations">Foundations</a></li>
+        <li><a href="/lab/ordinary-least-squares/#play" data-play="ols">Least squares</a></li>
+        <li><a href="/lab/instrumental-variables-2sls/#play" data-play="iv2sls">Instruments</a></li>
+        <li><a href="/lab/difference-in-differences/#play" data-play="did">Difference in differences</a></li>
+        <li><a href="/lab/panel-fixed-random-effects/#play" data-play="panel">Panel data</a></li>
+        <li><a href="/lab/logit-probit/#play" data-play="logit">Logit and probit</a></li>
+        <li><a href="/lab/generalized-method-of-moments/#play" data-play="gmm">Method of moments</a></li>
+        <li><a href="/lab/maximum-likelihood-numerical-econometrics/#play" data-play="mle">Maximum likelihood</a></li>
+        <li><a href="/lab/univariate-time-series-forecasting/#play" data-play="forecast">Forecasting</a></li>
+        <li><a href="/lab/vector-autoregression/#play" data-play="var">Vector autoregression</a></li>
+        <li><a href="/lab/cointegration-vecm-state-space/#play" data-play="coint">Cointegration</a></li>
+        <li><a href="/lab/financial-econometrics-risk-factor-models/#play" data-play="financial">Risk</a></li>
+      </ul>
     </section>
   </main>
   <footer class="site-footer">

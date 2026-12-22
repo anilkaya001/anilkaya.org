@@ -65,7 +65,9 @@
     const el = part("tk", "");
     el.dataset.dir = dir;
     el.title = q.label + " " + priceFmt.format(Number(q.price)) + " " + q.currency + (based ? ", " + change + " " + basis : ", no previous close to compare with") + (stamp ? "; " + stamp.full : "");
-    el.append(part("tk__name", q.label), " ", part("tk__price", priceFmt.format(Number(q.price))), " ", part("tk__cur", q.currency), " ", part("tk__chg", based ? arrow + " " + change : "\u2014"));
+    const now = part("tk__now", "");
+    now.append(part("tk__name", q.label), " ", part("tk__price", priceFmt.format(Number(q.price))), " ", part("tk__cur", q.currency), " ", part("tk__chg", based ? arrow + " " + change : "\u2014"));
+    el.append(now);
     if (stamp) { const at = part("tk__asof", stamp.text); at.dataset.closed = stamp.closed; el.append(" ", at); }
     return el;
   }
