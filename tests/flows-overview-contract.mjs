@@ -195,8 +195,8 @@ const closesFor = (request) => {
   });
   return body;
 };
-const closesRoute = (delayMs = 0, onSent = null) => async (route) => {
-  if (delayMs) await new Promise((r) => setTimeout(r, delayMs));
+const closesRoute = (until = null, onSent = null) => async (route) => {
+  if (until) await until;
   if (onSent) onSent();
   await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(closesFor(route.request())) });
 };
@@ -871,10 +871,10 @@ try {
   }
 
   {
-    const HOLD_MS = 2000;
-    let released = 0;
+    let released = 0, answer;
+    const held = new Promise((r) => { answer = r; });
     const hold = async (route) => {
-      await new Promise((r) => setTimeout(r, HOLD_MS));
+      await held;
       released = Date.now();
       await route.continue();
     };
@@ -891,13 +891,14 @@ try {
       status: document.getElementById("flowsStatus").textContent.trim(),
     }));
     eq(released, 0,
-       `with Headlines and Sectors held ${HOLD_MS} ms, the boards filled at ${filled} ms, before either answered`);
+       `with Headlines and Sectors held until the test lets them go, the boards filled at ${filled} ms, before either answered`);
     eq(early.news, 0, "and Headlines had not painted yet");
     eq(early.lean, 0, "nor Sectors");
     ok(early.bear > 0, `both boards filled together (${early.bear} bearish rows)`);
     ok(!/^Loading/.test(early.status), `and the status line already reads the boards (${early.status})`);
-    await page.waitForSelector("#ccVerdict [data-chip]", { timeout: 1000 });
+    await page.waitForSelector("#ccVerdict [data-chip]", { timeout: 10000 });
     eq(released, 0, "the verdict chips, whose inputs had all answered, painted without waiting for them either");
+    answer();
     await page.waitForSelector("#ccNews > *", { timeout: 15000 });
     await page.waitForSelector("#ccLean > *", { timeout: 15000 });
     ok(released > 0, "and the held modules still painted once they answered");
@@ -917,14 +918,14 @@ try {
     await page.waitForSelector("#ccEvents > *", { timeout: 15000 });
     const whole = await tally();
 
-    const HOLD_MS = 2000;
-    let released = 0;
+    let released = 0, answer;
+    const held = new Promise((r) => { answer = r; });
     const hold = async (route) => {
-      await new Promise((r) => setTimeout(r, HOLD_MS));
+      await held;
       released = Date.now();
       await route.continue();
     };
-    const heldCloses = closesRoute(HOLD_MS, () => { released = Date.now(); });
+    const heldCloses = closesRoute(held, () => { released = Date.now(); });
     await page.route("**/api/flows/scoretrack*", hold);
     await page.route("**/api/flows/closes*", heldCloses);
     await page.route("**/api/flows/events*", hold);
@@ -947,6 +948,7 @@ try {
        `every strip cell waits marked busy (${early.busy} of ${early.cells})`);
     eq(early.text, "", "and none shows the dash that means no stored closes, because nothing has been read yet");
     ok(early.focused, "a ranked row takes keyboard focus while the track is out");
+    answer();
 
     await page.waitForSelector("#spinePlot svg", { timeout: 15000 });
     await page.waitForSelector("#ccEvents > *", { timeout: 15000 });
@@ -2399,10 +2401,10 @@ try {
        "in words that are not the mismatched-halves sentence");
 
     {
-      const HOLD_MS = 2000;
-      let released = 0;
+      let released = 0, answer;
+      const held = new Promise((r) => { answer = r; });
       const hold = async (route) => {
-        await new Promise((r) => setTimeout(r, HOLD_MS));
+        await held;
         released = Date.now();
         await route.continue();
       };
@@ -2420,6 +2422,7 @@ try {
       eq(s.body, true, "and the document was already marked stale when they did");
       eq(s.pill, true, "with the stale pill beside them");
       ok(date.length > 0 && !/unavailable/.test(date), `and the session date, which reads only the boards (${date})`);
+      answer();
       await page.waitForFunction(() => document.getElementById("ccMetaScreened").textContent.trim() !== "", null, { timeout: 15000 });
       ok(released > 0, "the screened count arrived with the market read");
       eq(await pillAt(), x0, "and did not move the stale pill when it did");
