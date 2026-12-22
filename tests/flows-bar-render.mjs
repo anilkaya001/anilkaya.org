@@ -103,6 +103,31 @@ async function find(browser, S, t) {
   await close();
 }
 
+const beside = (page) => page.evaluate(() => Object.fromEntries([...document.querySelectorAll("#fxPalP .qb-fig")].map((n) => [n.querySelector("dt").textContent, { v: n.querySelector("dd").firstChild.textContent, note: (n.querySelector("small") || {}).textContent || null, ink: getComputedStyle(n.querySelector("dd")).color }])));
+async function readings(browser, S, t) {
+  const cell = (k) => B.U.cols[k][0] / B.U.units[k][1], day = (d) => ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][Number(d.slice(5, 7)) - 1] + " " + Number(d.slice(8)), pc = (v) => (v * 100).toFixed(1) + "%", year = "above " + Math.round(cell("ivp")) + "% of its year";
+  for (const live of [false, true]) {
+    S.api.lk = live ? B.STRIPS : null;
+    const { page, errors, close } = await B.open(browser, S);
+    await page.keyboard.press("/");
+    await opened(page);
+    await priced(page);
+    await page.keyboard.type(A.toLowerCase());
+    await until(page, () => document.querySelectorAll("#fxPalP .qb-fig").length >= 3);
+    const got = await beside(page), foot = await page.evaluate(() => document.getElementById("fxPalF").textContent), iv = got["30-day implied"], move = got["Implied, 5 days"];
+    await shot(page, live ? "pane-live" : "pane-close");
+    if (!live) { t.eq([iv.v, iv.note, move.ink], [pc(cell("iv30")), year, iv.ink], "beside a name stand its figures at the close, the volatility with its place in its own year"); t.ok(foot.includes("Prices at the " + day(B.SESSION.close) + " close"), "dated once, at the foot (" + foot + ")"); }
+    else {
+      t.eq([iv.v, iv.note], ["30.0%", pc(cell("iv30")) + " at " + day(B.SESSION.close) + ", " + year], "A LIVE VOLATILITY stands beside the close it is counted from, and the share of the year stays with that close");
+      t.ok(/^Live|Live \d\d:\d\d TRT, grey at the/.test(foot) && move.ink !== iv.ink, "and what is still the close's is grey, as the foot says (" + foot.slice(-46) + "; " + move.ink + " against " + iv.ink + ")");
+      const sig = cell("sig"), z = Math.log(1 - 11 / 400) / sig;
+      t.eq(got["Move in typical days"].v, "\u2212" + Math.abs(z).toFixed(1), "the live move is counted in typical days");
+    }
+    t.eq(errors, [], "no error");
+    await close();
+  }
+}
+
 async function speed(browser, S, t) {
   const { page, close } = await B.open(browser, S);
   await page.keyboard.press("/");
@@ -173,7 +198,7 @@ async function hostile(browser, S, t) {
   await close();
 }
 
-const FINDER = [["cold", cold], ["cold on a phone", (b, S, t) => cold(b, S, t, { width: 390, height: 844 })], ["find", find], ["speed", speed], ["phone", phone], ["manners", manners], ["hostile", hostile]];
+const FINDER = [["cold", cold], ["cold on a phone", (b, S, t) => cold(b, S, t, { width: 390, height: 844 })], ["find", find], ["two readings", readings], ["speed", speed], ["phone", phone], ["manners", manners], ["hostile", hostile]];
 
 const until2 = async (f, ms = 15000) => { const end = Date.now() + ms; for (;;) { const v = await f(); if (v) return v; if (Date.now() > end) return null; await new Promise((r) => setTimeout(r, 40)); } };
 const cards = (page) => page.evaluate(() => [...document.querySelectorAll("#fxPalA .qb-v")].map((n) => { const r = n.getBoundingClientRect(); return { kind: n.dataset.kind, title: n.querySelector("h3").textContent, x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) }; }));
@@ -249,6 +274,30 @@ async function kinds(browser, S, t, { width = 1440, height = 900, list = KINDS }
   }
   t.eq(errors, [], at + "no error");
   await close();
+}
+
+async function dated(browser, S, t) {
+  const views = B.viewsLive("compare", "vol", "name"), [cmp, vol, name] = views, close = /close of ([A-Z][a-z]{2} \d+)$/;
+  S.ask = async (body, res, { object }) => object(res, B.answerOf(views));
+  const { page, errors, close: shut } = await B.open(browser, S);
+  await askFor(page, "compare and explain");
+  await until(page, () => window.FlowsUI.barAsk && window.FlowsUI.barAsk.stats().state === "done" && document.querySelectorAll("#fxPalA .qb-v svg.qb-spark, #fxPalA .qb-v .qb-vc svg").length >= 3);
+  await shot(page, "dated");
+  const got = await page.evaluate(() => [...document.querySelectorAll("#fxPalA .qb-v")].map((n) => ({ kind: n.dataset.kind, sub: n.querySelector(".qb-vh p").textContent, lead: (n.querySelector(".qb-vh p > span[title]") || {}).title || null, figs: [...n.querySelectorAll(".qb-vf > div")].map((d) => [d.querySelector("dt").textContent, d.querySelector("dd").textContent]), keys: [...n.querySelectorAll(".qb-lg > span")].map((x) => x.textContent), rows: [...n.querySelectorAll("table.is-cmp tbody tr")].map((r) => [...r.cells].map((c) => c.textContent)) })));
+  const said = Object.fromEntries(got.map((g) => [g.kind, g])), at = / (\d\d:\d\d TRT)/.exec(said.name.sub)[1], shutOn = close.exec(said.vol.sub)[1];
+  t.ok(said.name.sub.endsWith("read " + at + ", options at " + shutOn) && said.name.lead === "Synthetic Works", "A LIVE PRICE dates itself, and says which close its options are from (" + said.name.sub + ")");
+  t.ok(close.test(said.vol.sub) && close.test(said.compare.sub), "what was read at the close says so (" + said.vol.sub + " / " + said.compare.sub + ")");
+  t.eq(said.compare.rows.filter((r) => r[1].includes("TRT")).map((r) => [r[0], r[1]]), [["Day change", at]], "in a comparison the one live row carries its own time");
+  t.ok(said.vol.figs.some(([k, v]) => k === "30-day implied, " + at && v.startsWith("30.0%")) && said.vol.keys.includes("At " + at), "and the live volatility stands beside the close with its time");
+  const ring = await page.evaluate(() => { const v = document.querySelector('#fxPalA .qb-v[data-kind="vol"]'), dots = [...v.querySelectorAll("svg circle.ring")].map((c) => [Number(c.getAttribute("cx")), Number(c.getAttribute("cy"))]), open = [...v.querySelectorAll("svg circle:not(.ring)")].filter((c) => c.getAttribute("stroke")).map((c) => [Number(c.getAttribute("cx")), Number(c.getAttribute("cy"))]); return { dots, open }; });
+  const T = vol.tenors, hi = T.reduce((b, x, i) => (x.iv > T[b].iv ? i : b), 0), lo = T.reduce((b, x, i) => (x.iv < T[b].iv ? i : b), 0), at30 = T.findIndex((x) => x.d === 30), want = ring.dots[lo][1] + ((vol.now.v - T[lo].iv) / (T[hi].iv - T[lo].iv)) * (ring.dots[hi][1] - ring.dots[lo][1]);
+  t.ok(ring.open.length === 1 && Math.abs(ring.open[0][0] - ring.dots[at30][0]) < 0.6 && Math.abs(ring.open[0][1] - want) < 0.8, "drawn at thirty days, at its own height on the scale of the rest (" + ring.open + " for " + want.toFixed(1) + ")");
+  for (const [kind, first] of [["vol", "30, at " + at], ["compare", "Day change, " + at]]) {
+    await page.locator('#fxPalA .qb-v[data-kind="' + kind + '"] .qb-flip').click();
+    t.ok(await until(page, ([k, f]) => [...document.querySelectorAll('#fxPalA .qb-v[data-kind="' + k + '"] table tbody tr')].some((r) => r.cells[0].textContent === f), [kind, first]), "and its table says it in words (" + first + ")");
+  }
+  t.eq(errors, [], "no error");
+  await shut();
 }
 
 async function onward(browser, S, t) {
@@ -370,6 +419,8 @@ async function grown(browser, S, t) {
 const ANSWER = [["steps", steps], ["guarded", guarded], ["onward", onward], ["failing", failing], ["late", late], ["grown", grown], ["answer manners", answerManners]];
 
 async function light(browser, S, t) {
+  const night = B.U.cols.chg[1] / B.U.units.chg[1];
+  S.api.board = { ...B.BOARD, rows: B.BOARD.rows.map((r, i) => (i === 1 ? { ...r, chg: night } : r)) };
   const { page, errors, close } = await B.open(browser, S);
   await page.locator("#flowsMain .bd-px").first().waitFor();
   const asks = S.asks.length, gone = [];
@@ -392,7 +443,9 @@ async function light(browser, S, t) {
   const pop = await page.evaluate(() => { const p = document.getElementById("fxPop"), r = p.getBoundingClientRect(); return { text: p.innerText, value: p.querySelector(".qd-h b").textContent, name: p.querySelector(".qd-h span:not(.ui-logo *)") && p.querySelector(".qd-h").innerText, q: p.querySelector(".qd-q").innerText.trim(), svg: p.querySelector(".qd-s").getAttribute("aria-label"), in: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight }; });
   const col = B.U.cols.chg.map((v) => (v === null ? null : v)), v = col[0], have = col.filter((x) => x !== null), place = Math.round((100 * (have.filter((x) => x < v).length + have.filter((x) => x === v).length / 2)) / have.length);
   t.ok(pop.text.includes(DEFS.chg.title) && pop.text.includes(DEFS.chg.what) && pop.text.includes(DEFS.chg.how) && pop.value === at[2], "in two sentences, with the figure it was asked about (" + pop.value + ")");
-  t.ok(pop.text.includes("Above " + place + "% of " + have.length + " names"), "and where it stands among every name, counted here a second time (" + place + "%, " + pop.svg + ")");
+  const ranked = /([+\u2212]?)([\d.]+)% at the ([A-Z][a-z]{2} \d+) close, above (\d+)% of (\d+) names\./.exec(pop.text), stored = v / B.U.units.chg[1];
+  t.ok(ranked && Number(ranked[4]) === place && Number(ranked[5]) === have.length, "and where it stands among every name, counted here a second time (" + place + "%, " + pop.svg + ")");
+  t.ok(ranked && Math.abs((ranked[1] === "\u2212" ? -1 : 1) * Number(ranked[2]) - stored * 100) <= 0.0501, "THE FIGURE THAT WAS RANKED is named when the one on the page has moved since (" + (ranked && ranked[0]) + ")");
   t.ok(pop.in, "inside the window");
   t.eq(S.asks.length, asks, "WITHOUT ASKING A MODEL");
   await page.locator("#fxPop .qd-q").click();
@@ -405,6 +458,20 @@ async function light(browser, S, t) {
   const held = await page.evaluate(() => document.activeElement.getAttribute("href"));
   await page.keyboard.press("?");
   t.ok(await until(page, () => document.querySelector("#fxPop:popover-open .qd")), "FROM THE KEYBOARD a question mark explains the row in focus");
+  await page.keyboard.press("Escape");
+  await until(page, () => !document.querySelector("#fxPop:popover-open"));
+  await page.keyboard.down("Alt");
+  await until(page, () => document.querySelectorAll("[data-ask]").length > 8);
+  const still = await page.evaluate((nm) => { const row = [...document.querySelectorAll("#flowsMain .bd-row")].find((r) => r.textContent.includes(nm)), n = row && row.querySelector(".bd-chg"), r = n && n.getBoundingClientRect(); return r ? [r.left + r.width / 2, r.top + r.height / 2] : null; }, B.U.t[1]);
+  if (still) await page.mouse.click(still[0], still[1]);
+  await page.keyboard.up("Alt");
+  await until(page, () => document.querySelector("#fxPop:popover-open .qd-s"));
+  t.ok(/(^|\n)Above \d+% of \d+ names at the [A-Z][a-z]{2} \d+ close\./.test(await page.evaluate(() => document.getElementById("fxPop").innerText)), "and is not said twice when it is the same figure");
+  await page.keyboard.press("Escape");
+  await until(page, () => !document.querySelector("#fxPop:popover-open"));
+  await page.locator("#flowsMain .bd-row a, #flowsMain a.bd-row, #flowsMain a[href*='ticker']").first().focus();
+  await page.keyboard.press("?");
+  await until(page, () => document.querySelector("#fxPop:popover-open .qd"));
   const others = await page.evaluate(() => document.querySelectorAll("#fxPop .qd-o button").length);
   t.ok(others >= 3, "with its other figures one press away (" + others + ")");
   const title = await page.evaluate(() => document.querySelector("#fxPop .ui-lead").textContent);
@@ -476,11 +543,15 @@ const PLANTS = [
   ["the closing key that loses the answer", onward, { "flows-bar.js": [["const returned = () => S.mode === \"find\"", "const returned = () => S.mode === \"never\""]] }],
   ["the follow-up sent without being asked", light, { "flows-bar-define.js": [["UI.shell.openPalette(q); }", "UI.shell.openPalette(q); window.FlowsUI.bar.ask(q); }"]] }],
   ["the row's link followed when a figure is asked about", light, { "flows-bar.js": [["const [x, y, n] = [e.clientX, e.clientY, e.target];\n      e.preventDefault();\n      e.stopPropagation();", "const [x, y, n] = [e.clientX, e.clientY, e.target];"]] }],
-  ["the place among names turned round", light, { "flows-bar-define.js": [["\"Above \" + p.pct + \"% of \"", "\"Above \" + (100 - p.pct) + \"% of \""]] }],
+  ["the place among names turned round", light, { "flows-bar-define.js": [["among = p.pct + \"% of \"", "among = (100 - p.pct) + \"% of \""]] }],
+  ["a live reading drawn at the close's height", dated, { "flows-bar-views.js": [["cy: fx(y(now)), r: 4", "cy: fx(y(thirty.iv)), r: 4"]] }],
+  ["a comparison that hides which row is live", dated, { "flows-bar-views.js": [["r.key === \"chg\" && v.moved ? F.time(v.moved) : DASH", "DASH"]] }],
+  ["a live volatility given the close's share of its year", readings, { "flows-bar.js": [["[was ? F.pct(q.moved, 1) + \" at \" + F.day(S.session) : null, ", "[null, "]] }],
+  ["a figure ranked by another day's reading", light, { "flows-bar-define.js": [["moved = day && p.said !== null && digits(printed(hit.el)) !== digits(p.said)", "moved = false"]] }],
   ["the long press that also opens the row", press, { "flows-bar.js": [["if (P.held) { P.held = false; e.preventDefault(); e.stopPropagation(); return; }", ""], ["P.held = window.FlowsUI.define.at(n);", "P.held = false; window.FlowsUI.define.at(n);"]] }],
 ];
 
-const CASES = [["finder", FINDER], ["answer", ANSWER], ["explain", EXPLAIN], ["kinds", [["kinds", kinds]]]], half = Math.ceil(PLANTS.length / 2);
+const CASES = [["finder", FINDER], ["answer", ANSWER], ["explain", EXPLAIN], ["kinds", [["kinds", kinds], ["dated", dated]]]], half = Math.ceil(PLANTS.length / 2);
 const want = PART === 0 ? CASES.flatMap((x) => x[1]) : PART <= CASES.length ? CASES[PART - 1][1] : [], planted = PART === 0 ? PLANTS : PART === 5 ? PLANTS.slice(0, half) : PART === 6 ? PLANTS.slice(half) : [];
 const browser = await B.browserFor(), lost = [];
 try {

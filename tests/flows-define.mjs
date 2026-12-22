@@ -18,7 +18,8 @@ const words = (s) => s.trim().split(/\s+/).length;
 const U = W.universe({ n: 120, seed: 17 });
 
 const PRINTED = [["Net calls", "netCalls"], ["Net puts", "netPuts"], ["0DTE", "odte"], ["Flow bias", "bias"], ["Breadth", "breadth"], ["Put/Call", "pc"], ["30-day implied", "iv30"], ["IV percentile", "ivp"], ["IV rank", "ivrank"], ["Max pain", "pain"], ["Call wall", "callWall"], ["Put wall", "putWall"], ["Gamma flip", "flip"], ["Dealer \u03b3", "gex"], ["Short interest", "si"],
-  ["Next report", "report"], ["Relative volume", "rvol"], ["Market value", "mcap"], ["Implied less realised", "vrp"], ["25\u0394 put less call", "skew"], ["At the money", "atm"], ["Move, in typical days", "days"], ["Score", "score"], ["Agreement", "agr"], ["Conviction", "agr"], ["Side unknown", "noSide"], ["Bought, ask side", "askShare"], ["Sold, bid side", "bidSide"], ["Win % (implied)", "win"], ["Premium \u00f7 collateral", "ratio"], ["  RSI : ", "rsi"], ["MAX PAIN.", "pain"]];
+  ["Next report", "report"], ["Relative volume", "rvol"], ["Market value", "mcap"], ["Implied less realised", "vrp"], ["25\u0394 put less call", "skew"], ["At the money", "atm"], ["Move, in typical days", "days"], ["Score", "score"], ["Agreement", "agr"], ["Conviction", "agr"], ["Side unknown", "noSide"], ["Bought, ask side", "askShare"], ["Sold, bid side", "bidSide"], ["Win % (implied)", "win"], ["Premium \u00f7 collateral", "ratio"], ["  RSI : ", "rsi"], ["MAX PAIN.", "pain"],
+  ["Next report, not confirmed", "report"], ["30-day implied, 23:16 TRT", "iv30"], ["Implied, 5 days", "move"], ["Implied, 9 sessions", "move"], ["Day change, 23:16 TRT", "chg"]];
 
 function battery(D) {
   const fails = [], check = (c, m) => { if (!c) fails.push(m); }, same = (a, b, m) => { try { assert.deepEqual(a, b); } catch { fails.push(m + " (got " + JSON.stringify(a) + ", wanted " + JSON.stringify(b) + ")"); } };

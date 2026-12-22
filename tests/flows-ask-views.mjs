@@ -42,11 +42,19 @@ function namesBattery(M) {
     check(v.gaps.length === 125 && v.gaps.every((g, i) => g === (Date.parse(CARD.panels.context.candles[74 + i + 1][0]) - Date.parse(CARD.panels.context.candles[74 + i][0])) / 864e5), "and it knows how many days lie between them");
     same(v.levels, { call: 225, put: 200, pain: 212.5, flip: CARD.zeroGamma }, "its walls, its flip and max pain are the card's");
     check(near(v.band.lo, S * 0.914, 1e-3) && near(v.band.hi, S * 1.0941, 1e-3) && v.band.n === 10, "the priced range is the card's");
-    same([fig(v, "30-day implied"), v.figures[0].rail, fig(v, "Implied, 10 sessions"), fig(v, "Dealer gamma per 1%"), fig(v, "Next report"), v.figures[4].note], [0.4512, 81, 0.0899, 18.4e6, "Dec 16", "7 sessions, not confirmed"], "its five figures");
+    same([fig(v, "30-day implied"), v.figures[0].rail, fig(v, "Implied, 10 sessions"), fig(v, "Dealer gamma per 1%"), fig(v, "Next report, not confirmed"), v.figures[4].note], [0.4512, 81, 0.0899, 18.4e6, "Dec 16", "7 sessions"], "its five figures");
+    same([v.figures[0].note, v.base], ["above 81% of its year", null], "the share of its year stands beside the figure it was counted for");
     check(near(fig(v, "Move, in typical days"), Math.log(1 + chg) / cell("sig"), 1e-9), "the move in typical days is the log move over the typical day");
     check(facts.length === 5 && says(facts[0].say.replace(A, ""), S) && facts[4].say.includes("2026-12-16") && facts[4].say.includes("not confirmed"), "the model is told the same figures");
     const live = M.nameLook(CARD, { ticker: A }, { universe: U, strips: LIVE, cardX: CARDX }).view;
-    same([live.px, live.chg, live.live, live.session, live.at], [220.5, -11 / 400, true, TODAY, new Date(NOW).toISOString()], "a live price of a later session takes its place, with its own time");
+    same([live.px, live.chg, live.live, live.session, live.at, live.base], [220.5, -11 / 400, true, TODAY, new Date(NOW).toISOString(), DAY], "a live price of a later session takes its place, with its own time, and the close the rest was read at");
+    same([live.figures[0].value, live.figures[0].rail, live.figures[0].note], [0.3, 81, "45.1% at " + KIT.shortDay(DAY) + ", above 81% of its year"], "A LIVE VOLATILITY is not given the close's share of its year: the close's own figure stands beside that share");
+    const told = M.nameLook(CARD, { ticker: A }, { universe: U, strips: LIVE, cardX: CARDX }).facts.filter((f) => f.id.includes("/iv")).map((f) => f.say.replaceAll(A, "X"));
+    check(told.length === 2 && told[0].includes("45.1% at the close of " + DAY + ", above 81%") && told[1].includes("read 30.0% at ") && told[1].includes(" on " + TODAY + ", 15.1 points under that close"), "and the model is told both, each with its time (" + told.join(" | ") + ")");
+    const evening = M.nameLook({ ...CARD, sessionDate: TODAY }, { ticker: A }, { universe: U, strips: LIVE, cardX: CARDX }).view;
+    same([evening.figures[0].value, evening.figures[0].note, evening.base], [0.4512, "above 81% of its year", null], "once that session's own close is stored, the close's reading stands");
+    const thin = M.nameLook(null, { ticker: B }, { universe: U, strips: LIVE }).view;
+    same([thin.figures[0].value, thin.figures[0].note.startsWith(KIT.pct(cell("iv30", B)) + " at " + KIT.shortDay(DAY)), thin.base], [0.3, true, DAY], "a name with no card says the same");
     same(M.nameLook(CARD, { ticker: A }, { universe: U, strips: { ...LIVE, session: "2026-12-04" }, cardX: CARDX }).view.live, false, "a live price of an earlier session does not");
     const row = M.nameLook(null, { ticker: B }, { universe: U, strips: null });
     check(row.view.closes.length === 0 && near(row.view.px, cell("px", B), 1e-9) && row.view.note !== null, "a name with no card is read from the night's row, and says no line is drawn");
@@ -63,6 +71,12 @@ function namesBattery(M) {
     same(M.volLook({ ...CARD, x: { vol: { ...CARD.x.vol, iv30Pct: 0.2 } } }, { ticker: A }, {}).view.line.includes("cheap"), true, "under a quarter, cheap");
     same(M.volLook({ ...CARD, panels: { ...CARD.panels, pricedMove: { ...CARD.panels.pricedMove, rvForwardGrade: 0 } } }, { ticker: A }, {}).view.model, null, "a model reading of no grade is not shown");
     check(says(facts[1].say.replace(A, "").replace(/\d+ sessions/, ""), 0.3345) && facts[1].say.includes("11.7 points over"), "the sentence says how far apart, in points (" + facts[1].say + ")");
+    same([v.now, v.live, v.session], [null, false, DAY], "read at the close, with no live reading it says so");
+    const { view: l, facts: heard } = M.volLook(CARD, { ticker: A }, { cardX: CARDX, strips: LIVE });
+    same([l.now, l.live, l.session, l.iv], [{ v: 0.3, at: new Date(NOW).toISOString() }, false, DAY, 0.4512], "a live reading is carried beside the close, not in its place");
+    same([l.figures[0].value, l.figures[0].note, l.figures[1].label.startsWith("30-day implied, ") && l.figures[1].label.endsWith(" TRT"), l.figures[1].value, l.figures[1].note], [0.4512, "above 81% of its year", true, 0.3, "\u221215.1 points since"], "with its own time and how far it has come since");
+    check(heard.length === facts.length + 1 && heard[1].id.endsWith("/now") && heard[1].at === l.now.at, "and one more fact, stamped with the time it was read");
+    same(M.volLook(CARD, { ticker: A }, { cardX: CARDX, strips: { ...LIVE, session: DAY } }).view.now, null, "a live reading of the close's own session adds nothing");
   });
 
   step("smile", () => {
@@ -137,6 +151,10 @@ function namesBattery(M) {
     }
     check(v.series.every((s) => s.length === 63 && s[0] === 0) && near(v.series[1][62], second.engine.spot / second.panels.context.candles[200 - 63][4] - 1, 1e-5), "both lines start level and count from there");
     check(out.facts.some((f) => f.say.includes("rank correlation of 0.71")), "and the model is told how closely they move together");
+    const day = M.compareLook(cards, { tickers: [A, B] }, { universe: U, strips: LIVE, relations: rel }), moved = day.view.rows.find((r) => r.key === "chg");
+    same([day.view.live, day.view.session, day.view.at, day.view.moved], [false, DAY, U.generatedAt, new Date(NOW).toISOString()], "ONE LIVE ROW does not date the rest: the comparison is the close's, and its day change carries its own time");
+    same([moved.v[0], moved.p[0], day.view.rows.find((r) => r.key === "iv30").v[0], v.moved], [-11 / 400, null, 0.4512, null], "that row alone is live, and is not placed among closes");
+    check(day.facts.find((f) => f.id.endsWith("/chg")).at === day.view.moved && day.facts.filter((f) => !f.id.endsWith("/chg")).every((f) => f.at !== day.view.moved), "and so are its facts");
     same(M.compareLook(new Map(), { tickers: [A, "SYZ999"] }, { universe: U }).view, undefined, "one stored name out of two is not a comparison");
     same(M.compareLook(cards, { tickers: [A, B, U.t[2], U.t[3], U.t[4]] }, { universe: U }).view.names.length, 4, "at most four stand side by side");
   });
@@ -322,7 +340,7 @@ function hostileBattery(N, M, rounds) {
 }
 
 deep(namesBattery(NAMES), [], "ONE NAME: the price, volatility, smile, gamma, odds and comparison views equal an independent reading of the same card");
-checks += 58;
+checks += 74;
 deep(marketBattery(MARKET), [], "THE MARKET: rankings, boards, flagged windows, moves, reports, partners, the ledger and the calendar equal independent sums over the same rows");
 checks += 96;
 deep(frameBattery(TOOLS), [], "EVERY INSTRUMENT: a title, a time, short sentences, small enough to send, ways on that resolve, and facts the guard lets through");
@@ -333,9 +351,14 @@ checks += 14 * 90 + 112;
 const NAME_PLANTS = [
   ["the change against the first close", [["prev = kept.length > 1 ? kept[kept.length - 2] : null", "prev = kept.length > 1 ? kept[0] : null"]]],
   ["a move in per cent called typical days", [["z = sig > 0 && q.chg !== null && q.chg > -1 ? Math.log(1 + q.chg) / sig : null;\n  const gamma", "z = sig > 0 && q.chg !== null && q.chg > -1 ? 100 * q.chg : null;\n  const gamma"]]],
+  ["the close's share of its year beside a live volatility", [["note: [now && iv !== null ? pct(iv) + \" at \" + shortDay(day) : null, ofYear(own)]", "note: [ofYear(own)]"]]],
+  ["a live volatility of a session already closed", [["s.at && s.session && day && s.session > day ? s : null", "s.at ? s : null"]]],
+  ["the levels dated by the live price", [["...stamped(card, q), base: q.live && day !== q.session ? day : null,", "...stamped(card, q), base: null,"]]],
+  ["a comparison dated by its one live row", [["{ at, session, live: false, moved: moving ? moving.at : null,", "{ at: moving ? moving.at : at, session, live: Boolean(moving), moved: moving ? moving.at : null,"]]],
+  ["the live volatility in the close's place", [["    impliedFigure(iv, own, null, day),\n    now ?", "    impliedFigure(iv, own, now, day),\n    now ?"]]],
   ["an old live price over a newer close", [["if (live && (!day || !live.session || live.session >= day))", "if (live)"]]],
   ["the gap turned round", [["const gap = rv === null ? null : iv - rv,", "const gap = rv === null ? null : rv - iv,"]]],
-  ["a model reading of no grade", [["fin(pm.rvForwardGrade) >= 1 ? fin(pm.rvForward) : null;", "fin(pm.rvForward);"]]],
+  ["a model reading of no grade", [["fin(pm.rvForwardGrade) >= 1 ? fin(pm.rvForward) : null,", "fin(pm.rvForward),"]]],
   ["a kinked fit drawn", [["&& smileGate(e.smile).sound && sliceFromSummary(e)", "&& sliceFromSummary(e)"]]],
   ["the curve past its quotes", [["const k = kq[0] + ((kq[1] - kq[0]) * i) / (VIEW.curve - 1);", "const k = 2 * kq[0] + ((2 * kq[1] - 2 * kq[0]) * i) / (VIEW.curve - 1);"]]],
   ["the chance below for the chance above", [["const flip = (above) => (below ? 1 - above : above),", "const flip = (above) => (below ? above : 1 - above),"]]],

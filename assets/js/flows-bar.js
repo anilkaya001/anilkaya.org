@@ -90,7 +90,7 @@
     const streamed = UI.rt && typeof UI.rt.strips === "function" ? UI.rt.strips() : null;
     if (streamed) takeStrips(streamed);
     const night = S.q.get(t) || null, live = S.live && S.live.rows.get(t);
-    return live ? { ...night, ...live, live: true } : night;
+    return live ? { ...night, ...live, iv30: live.iv30 ?? (night ? night.iv30 : null), moved: live.iv30 !== null && night ? num(night.iv30) : null, live: true } : night;
   };
 
   const kbd = (text, cls) => h("kbd", { class: "qb-key" + (cls ? " " + cls : "") }, text);
@@ -179,16 +179,16 @@
     return n;
   }
 
-  const figure = (label, value, pct, note) => h("div", { class: "qb-fig" }, h("dt", null, label), h("dd", null, value, pct === null || pct === undefined ? null : h("i", { class: "qb-rail", "aria-hidden": "true" }, h("i", { style: { left: UI.clamp(pct, 0, 100) + "%" } })), note ? h("small", null, note) : null));
+  const figure = (label, value, pct, note, shut) => h("div", { class: "qb-fig", "data-shut": shut ? "1" : null }, h("dt", null, label), h("dd", null, value, pct === null || pct === undefined ? null : h("i", { class: "qb-rail", "aria-hidden": "true" }, h("i", { style: { left: UI.clamp(pct, 0, 100) + "%" } })), note ? h("small", null, note) : null));
 
   function namePane(t) {
     const q = quoteOf(t), nm = S.index.at.has(t) ? S.index.nm[S.index.at.get(t)] : null, c = S.closes.get(t);
     const px = q ? q.px : null, chg = q ? q.chg : null, days = q && q.sig && chg !== null ? Math.log(1 + chg) / q.sig : null;
-    const figs = [];
-    if (q && q.iv30 !== null) figs.push(figure("30-day implied", F.pct(q.iv30, 0), q.ivp, q.ivp === null || q.ivp === undefined ? null : "above " + F.int(q.ivp) + "% of its year"));
-    if (q && q.im5) figs.push(figure("Implied, 5 sessions", "\u00b1" + F.pct(q.im5, 1), null, null));
+    const figs = [], shut = Boolean(q && q.live), was = shut && num(q.moved) !== null;
+    if (q && num(q.iv30) !== null) figs.push(figure("30-day implied", F.pct(q.iv30, 1), num(q.ivp), [was ? F.pct(q.moved, 1) + " at " + F.day(S.session) : null, num(q.ivp) === null ? null : "above " + F.int(q.ivp) + "% of its year"].filter(Boolean).join(", "), shut && !was));
+    if (q && q.im5) figs.push(figure("Implied, 5 days", "\u00b1" + F.pct(q.im5, 1), null, null, shut));
     if (days !== null) figs.push(figure("Move in typical days", F.signed(days, 1), null, null));
-    if (q && q.mcap) figs.push(figure("Market value", F.money(q.mcap), null, q.sec));
+    if (q && q.mcap) figs.push(figure("Market value", F.money(q.mcap), null, q.sec, shut));
     const gone = S.live ? F.elapsed(S.session, S.ahead, S.live.session) : 0, due = q && num(q.ed) !== null && gone !== null ? q.ed - gone : null;
     if (due !== null && due >= 0 && S.hz !== null && due <= S.hz) figs.push(figure("Next report", due === 0 ? "this session" : "in " + F.int(due) + (due === 1 ? " session" : " sessions"), null, null));
     return [h("header", { class: "qb-ph" }, markOf(t, 40), h("div", null, h("b", null, t), h("span", null, nm || ""))),

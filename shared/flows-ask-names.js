@@ -40,70 +40,76 @@ const priced = (q) => (q.live ? " at " + clock(q.at) + (q.session ? " on " + q.s
 const missing = (t) => nothing("No card is stored for " + t + ", so nothing about it was drawn.");
 const stamped = (card, q = null) => (q && q.live ? { at: q.at, session: q.session, live: true } : { at: str(card.generatedAt), session: dayOf(card.sessionDate), live: false });
 const ofYear = (p) => (p === null ? null : "above " + pct(p, 0) + " of its year");
+const gapSaid = (gap) => points(Math.abs(gap)) + " points " + (gap >= 0 ? "over" : "under");
+const ivSince = (strips, t, day) => { const s = stripOf(strips, t); return s && s.iv30 > 0 && s.at && s.session && day && s.session > day ? s : null; };
+const impliedFigure = (iv, own, now, day) => figure("30-day implied", now ? now.iv30 : iv, "pct", { rail: own === null ? null : round(own * 100, 0), note: [now && iv !== null ? pct(iv) + " at " + shortDay(day) : null, ofYear(own)].filter(Boolean).join(", ") || null });
+const impliedFacts = (id, t, iv, own, now, day, source, at, place = "") => [
+  iv === null ? null : fact(id, t + "'s 30-day implied volatility was " + pct(iv) + (now ? " at the close of " + day : "") + (own === null ? "" : ", above " + pct(own, 0) + " of its past year") + place + ".", source, at, [t]),
+  now ? fact(id + "/now", t + "'s 30-day implied volatility read " + pct(now.iv30) + " at " + clock(now.at) + " on " + now.session + (iv === null ? "" : Math.abs(now.iv30 - iv) < 5e-4 ? ", level with that close" : ", " + gapSaid(now.iv30 - iv) + " that close") + ".", "strips", now.at, [t]) : null,
+].filter(Boolean);
 
 function nameFromRow(t, row, universe, strips) {
-  const live = stripOf(strips, t), px = live ? live.px : row("px"), chg = live ? live.chg : row("chg"), iv = row("iv30"), own = row("ivp"), im5 = row("im5"), sig = row("sig"), ed = row("ed"), at = str(universe.generatedAt), day = dayOf(universe.sessionDate), q = { px, chg, live: Boolean(live), at: live ? live.at : at, session: live ? live.session : day };
+  const live = stripOf(strips, t), px = live ? live.px : row("px"), chg = live ? live.chg : row("chg"), iv = row("iv30"), own = row("ivp") === null ? null : row("ivp") / 100, im5 = row("im5"), sig = row("sig"), ed = row("ed"), at = str(universe.generatedAt), day = dayOf(universe.sessionDate), now = ivSince(strips, t, day), q = { px, chg, live: Boolean(live), at: live ? live.at : at, session: live ? live.session : day };
   if (px === null) return nothing("No price is stored for " + t + ".");
   const z = sig > 0 && chg !== null && chg > -1 ? Math.log(1 + chg) / sig : null, facts = [fact("name/" + t, t + " traded at " + price(px) + priced(q) + (chg === null ? "" : ", " + pct(chg, 2, true) + " on the day") + ".", live ? "strips" : "universe", q.at, [t])];
-  if (iv !== null) facts.push(fact("name/" + t + "/iv", t + "'s 30-day implied volatility was " + pct(iv) + (own === null ? "" : ", above " + formatFixed(own, { dp: 0 }) + "% of its past year") + ".", "universe", at, [t]));
+  facts.push(...impliedFacts("name/" + t + "/iv", t, iv, own, now, day, "universe", at));
   if (im5 !== null) facts.push(fact("name/" + t + "/move", "Options priced a move of " + pct(im5) + " either way in " + t + " over 5 days.", "universe", at, [t]));
-  return { facts, used: facts.length, view: envelope("name", t + ", price and key figures", { at: q.at, session: q.session, live: q.live, t, open: [["PRICE", t]], px: round(px, 4), chg: kept(chg), closes: [], first: null, last: null, gaps: null, levels: {}, asked: null, band: null, note: "No card is stored, so no price line is drawn.",
-    figures: [iv === null ? null : figure("30-day implied", iv, "pct", { rail: own === null ? null : round(own, 0), note: own === null ? null : "above " + formatFixed(own, { dp: 0 }) + "% of its year" }), im5 === null ? null : figure("Implied, 5 days", im5, "pm"), z === null ? null : figure("Move, in typical days", z, "num", { signed: true, dp: 1 }), ed === null ? null : figure("Next report", count(ed, "session"), "text", { note: "after " + shortDay(day) })].filter(Boolean),
+  return { facts, used: facts.length, view: envelope("name", t + ", price and key figures", { at: q.at, session: q.session, live: q.live, base: q.live && day !== q.session ? day : null, t, open: [["PRICE", t]], px: round(px, 4), chg: kept(chg), closes: [], first: null, last: null, gaps: null, levels: {}, asked: null, band: null, note: "No card is stored, so no price line is drawn.",
+    figures: [iv === null && !now ? null : impliedFigure(iv, own, now, day), im5 === null ? null : figure("Implied, 5 days", im5, "pm"), z === null ? null : figure("Move, in typical days", z, "num", { signed: true, dp: 1 }), ed === null ? null : figure("Next report", count(ed, "session"), "text", { note: "after " + shortDay(day) })].filter(Boolean),
     line: t + " is at " + price(px) + (chg === null ? "." : ", " + pct(chg, 2, true) + " on the day.") }) };
 }
 
 export function nameLook(card, { ticker: t, price: asked = null } = {}, { universe = null, strips = null, cardX = null } = {}) {
   if (!card || !card.panels) { const row = rowOf(universe, t); return row ? nameFromRow(t, row, universe, strips) : missing(t); }
-  const q = quoteOf(card, strips, t), lv = levelsOf(card), P = card.panels, vol = card.x && card.x.vol, row = rowOf(universe, t), at = str(card.generatedAt);
+  const q = quoteOf(card, strips, t), lv = levelsOf(card), P = card.panels, vol = card.x && card.x.vol, row = rowOf(universe, t), at = str(card.generatedAt), day = dayOf(card.sessionDate), now = ivSince(strips, t, day);
   if (q.px === null) return nothing("No price is stored for " + t + ".");
   const pm = P.pricedMove && P.pricedMove.status === "ok" && fin(P.pricedMove.impliedMove) !== null && Number.isInteger(P.pricedMove.sessions) ? P.pricedMove : null, next = cardX && cardX.earnings && cardX.earnings.next;
   const iv = fin(vol && vol.iv30), own = fin(vol && vol.iv30Pct), sig = row ? row("sig") : null, z = sig > 0 && q.chg !== null && q.chg > -1 ? Math.log(1 + q.chg) / sig : null;
   const gamma = fin(P.levels && P.levels.zeroGamma && P.levels.zeroGamma.atSpot), days = next && Number.isInteger(next.sessions) && dayOf(next.d) ? next.sessions : null, sure = next && next.confirmed === true;
   const figures = [
-    iv === null ? null : figure("30-day implied", iv, "pct", { rail: own === null ? null : round(own * 100, 0), note: ofYear(own) }),
+    iv === null && !now ? null : impliedFigure(iv, own, now, day),
     pm ? figure("Implied, " + count(pm.sessions, "session"), pm.impliedMove, "pm") : null,
     z === null ? null : figure("Move, in typical days", z, "num", { signed: true, dp: 1 }),
     gamma === null ? null : figure("Dealer gamma per 1%", gamma, "money", { signed: true, hue: "gamma" }),
-    days === null ? null : figure("Next report", shortDay(next.d), "text", { note: count(days, "session") + (sure ? "" : ", not confirmed") }),
+    days === null ? null : figure("Next report" + (sure ? "" : ", not confirmed"), shortDay(next.d), "text", { note: count(days, "session") }),
   ].filter(Boolean);
   const facts = [fact("name/" + t, t + " traded at " + price(q.px) + priced(q) + (q.chg === null ? "" : ", " + pct(q.chg, 2, true) + " on the day") + ".", q.live ? "strips" : "card", q.at || at, [t])];
-  if (iv !== null) facts.push(fact("name/" + t + "/iv", t + "'s 30-day implied volatility was " + pct(iv) + (own === null ? "" : ", above " + pct(own, 0) + " of its past year") + ".", "card", at, [t]));
+  facts.push(...impliedFacts("name/" + t + "/iv", t, iv, own, now, day, "card", at));
   if (pm) facts.push(fact("name/" + t + "/move", "Options priced a move of " + pct(pm.impliedMove) + " either way in " + t + " over " + count(pm.sessions, "session") + (fin(pm.impliedLow) !== null && fin(pm.impliedHigh) !== null ? ", from " + price(pm.impliedLow) + " to " + price(pm.impliedHigh) : "") + ".", "card", at, [t]));
   const walls = levelSaid(lv);
   if (walls.length) facts.push(fact("name/" + t + "/levels", t + "'s stored levels are " + listed(walls) + ".", "card", at, [t]));
   if (days !== null) facts.push(fact("name/" + t + "/report", t + "'s next report is dated " + next.d + ", " + count(days, "session") + " after " + card.sessionDate + (sure ? "" : ", a date the feed has not confirmed") + ".", "card", at, [t]));
   return { facts, used: facts.length, view: envelope("name", t + ", price and levels", {
-    ...stamped(card, q), t, sub: str(card.nm), open: [["PRICE", t]], figures,
+    ...stamped(card, q), base: q.live && day !== q.session ? day : null, t, sub: str(card.nm), open: [["PRICE", t]], figures,
     px: round(q.px, 4), chg: kept(q.chg), closes: q.closes.c || [], first: q.closes.first || null, last: q.closes.d || null, gaps: q.closes.c ? gapsOf(card, q.closes.c.length) : null, levels: lv, asked: fin(asked),
     band: pm && fin(pm.impliedLow) !== null && fin(pm.impliedHigh) !== null ? { lo: round(pm.impliedLow, 4), hi: round(pm.impliedHigh, 4), n: pm.sessions } : null,
     line: t + " is at " + price(q.px) + (q.chg === null ? "" : ", " + pct(q.chg, 2, true) + " on the day") + (walls.length ? "; " + walls[0].replace(/^the /, "") + "." : "."),
   }) };
 }
 
-const gapSaid = (gap) => points(Math.abs(gap)) + " points " + (gap >= 0 ? "over" : "under");
-
-export function volLook(card, { ticker: t } = {}, { cardX = null } = {}) {
+export function volLook(card, { ticker: t } = {}, { cardX = null, strips = null } = {}) {
   if (!card || !card.x || !card.x.vol) return missing(t);
   const v = card.x.vol, cone = cardX && cardX.cone && cardX.cone.status === "ok" && Array.isArray(cardX.cone.tenors) ? cardX.cone.tenors : [], at = str(card.generatedAt), P = card.panels || {}, pm = P.pricedMove && P.pricedMove.status === "ok" ? P.pricedMove : null;
-  const iv = fin(v.iv30), own = fin(v.iv30Pct), rv = fin(v.rv21), rvp = fin(v.rv21Pct), model = pm && fin(pm.rvForwardGrade) >= 1 ? fin(pm.rvForward) : null;
+  const iv = fin(v.iv30), own = fin(v.iv30Pct), rv = fin(v.rv21), rvp = fin(v.rv21Pct), model = pm && fin(pm.rvForwardGrade) >= 1 ? fin(pm.rvForward) : null, day = dayOf(card.sessionDate), now = ivSince(strips, t, day);
   if (iv === null) return nothing("No implied volatility is stored for " + t + ".");
   const tenors = cone.filter((x) => x && fin(x.days) !== null && fin(x.iv) !== null && fin(x.median) !== null)
     .map((x) => ({ d: x.days, iv: kept(x.iv), lo: kept(x.min), q1: kept(x.q1), md: kept(x.median), q3: kept(x.q3), hi: kept(x.max), p: fin(x.pct) === null ? null : round(x.pct * 100, 0) })).sort((a, b) => a.d - b.d);
   const gap = rv === null ? null : iv - rv, vs = model === null ? null : iv - model;
   const figures = [
-    figure("30-day implied", iv, "pct", { rail: own === null ? null : round(own * 100, 0), note: ofYear(own) }),
+    impliedFigure(iv, own, null, day),
+    now ? figure("30-day implied, " + clock(now.at), now.iv30, "pct", { note: Math.abs(now.iv30 - iv) < 5e-4 ? "level since the close" : points(now.iv30 - iv, 1, true) + " points since" }) : null,
     rv === null ? null : figure("Realised, 21 sessions", rv, "pct", { rail: rvp === null ? null : round(rvp * 100, 0), note: ofYear(rvp) }),
     gap === null ? null : figure("Implied less realised", gap, "pts", { signed: true }),
-    model === null ? null : figure("Site's model, 30 days", model, "pct", { note: "implied " + gapSaid(vs) }),
+    model === null ? null : figure("Site's model, 30 days", model, "pct", { note: "implied " + gapSaid(vs), spare: true }),
   ].filter(Boolean);
   const place = own === null ? "" : own >= 0.75 ? ", high for its own range" : own <= 0.25 ? ", low for its own range" : ", inside its usual range";
-  const facts = [fact("vol/" + t, t + "'s 30-day implied volatility was " + pct(iv) + (own === null ? "" : ", above " + pct(own, 0) + " of its past year") + place + ".", "card", at, [t])];
+  const facts = impliedFacts("vol/" + t, t, iv, own, now, day, "card", at, place);
   if (rv !== null) facts.push(fact("vol/" + t + "/realised", t + " realised a volatility of " + pct(rv) + " over the last 21 sessions, and the implied stood " + gapSaid(gap) + " it.", "card", at, [t]));
   if (model !== null) facts.push(fact("vol/" + t + "/model", "The site's model puts " + t + "'s volatility over the next 30 days at " + pct(model) + ", and the implied stood " + gapSaid(vs) + " it.", "card", at, [t]));
   const near = tenors[0], far = tenors[tenors.length - 1];
   if (near && far && near !== far) facts.push(fact("vol/" + t + "/term", t + "'s implied volatility runs from " + pct(near.iv) + " at " + near.d + " days to " + pct(far.iv) + " at " + far.d + " days.", "card-x", at, [t]));
   const word = own === null ? null : own >= 0.75 ? "rich" : own <= 0.25 ? "cheap" : "ordinary";
-  return { facts, used: facts.length, view: envelope("vol", t + " implied volatility against its own year", { ...stamped(card), t, sub: tenors.length ? "By days to expiry, " + pct(near.iv, 0) + " to " + pct(far.iv, 0) : null, open: [["VOL", t], ["MAP", t]], figures, tenors, iv: kept(iv), rv: kept(rv), model: kept(model),
+  return { facts, used: facts.length, view: envelope("vol", t + " implied volatility against its own year", { ...stamped(card), t, sub: tenors.length ? "By days to expiry, " + pct(near.iv, 0) + " to " + pct(far.iv, 0) : null, open: [["VOL", t], ["MAP", t]], figures, tenors, iv: kept(iv), rv: kept(rv), model: kept(model), now: now ? { v: kept(now.iv30), at: now.at } : null,
     line: word === null ? t + "'s 30-day implied volatility is " + pct(iv) + "." : t + "'s volatility is " + word + " for its year" + (gap === null ? "." : Math.abs(gap) < 0.005 ? ", and level with what it realised." : ", and " + count(Math.round(Math.abs(gap) * 100), "point") + " " + (gap >= 0 ? "over" : "under") + " what it realised.") }) };
 }
 
@@ -206,8 +212,8 @@ export function compareLook(cards, { tickers = [] } = {}, { universe = null, str
   const quotes = names.map((t) => {
     const card = cards.get(t), row = rowOf(universe, t);
     return card ? quoteOf(card, strips, t, VIEW.pair) : { px: stripOf(strips, t) ? stripOf(strips, t).px : null, chg: row("chg"), live: false, closes: {} };
-  });
-  const at = str(universe && universe.generatedAt), session = dayOf(universe && universe.sessionDate), n = universeOk(universe) ? universe.t.length : 0;
+  }), moving = quotes.find((q) => q.live && q.at) || null, first = names.map((t) => cards.get(t)).find((c) => c && dayOf(c.sessionDate)) || null;
+  const at = str(universe && universe.generatedAt) ?? str(first && first.generatedAt), session = dayOf(universe && universe.sessionDate) ?? dayOf(first && first.sessionDate), n = universeOk(universe) ? universe.t.length : 0;
   const rows = COMPARED.map((key) => {
     const m = MEASURES[key], col = n ? columnOf(universe, key) : null;
     const own = names.map((t) => cardMeasure(cards.get(t), key)), v = key === "chg" ? quotes.map((q) => q.chg) : own.every((x) => x !== null) ? own : names.map((t, i) => (rowOf(universe, t) || (() => null))(key) ?? own[i]);
@@ -216,12 +222,13 @@ export function compareLook(cards, { tickers = [] } = {}, { universe = null, str
   const rel = names.length === 2 && relations ? relations(names[0]) : null, pair = (rel && Array.isArray(rel.partners) ? rel.partners : []).find((p) => p && p.t === names[1] && fin(p.r) !== null) || null, slug = names.join("-"), facts = [];
   for (const r of rows) {
     if (r.v.filter((x) => x !== null).length < 2) continue;
-    facts.push(fact("compare/" + slug + "/" + r.key, (r.key === "chg" && quotes.some((q) => q.live) ? "By the move on the day" : "By " + MEASURES[r.key].say) + ": " + listed(names.map((t, i) => (r.v[i] === null ? null : t + " " + said(r.unit, r.v[i], r))).filter(Boolean)) + ".", "universe", at, names));
+    const day = r.key === "chg" && moving;
+    facts.push(fact("compare/" + slug + "/" + r.key, (day ? "By the move on the day at " + clock(moving.at) : "By " + MEASURES[r.key].say) + ": " + listed(names.map((t, i) => (r.v[i] === null ? null : t + " " + said(r.unit, r.v[i], r))).filter(Boolean)) + ".", day ? "strips" : "universe", day ? moving.at : at, names));
   }
   if (pair) facts.push(fact("compare/" + slug + "/r", names[0] + " and " + names[1] + " move together beyond the market, with a rank correlation of " + formatFixed(pair.r, { dp: 2 }) + ".", "relations", at, names));
   const series = names.map((_, i) => { const c = quotes[i].closes.c; return c && c.length > 1 ? c.slice(-VIEW.pair) : null; }), days = Math.min(...series.filter(Boolean).map((c) => c.length)), ivp = rows.find((r) => r.key === "ivp"), full = ivp && ivp.v.every((x) => x !== null);
   const order = full ? names.map((t, i) => [t, ivp.v[i]]).sort((a, b) => b[1] - a[1]) : null, whole = (x) => formatFixed(x, { dp: 0 }) + "%";
-  return { facts, used: facts.length, view: envelope("compare", listed(names) + " side by side", { ...(quotes.some((q) => q.live) ? { at: quotes.find((q) => q.live).at, session: quotes.find((q) => q.live).session, live: true } : { at, session, live: false }), sub: n ? "Placed among " + n + " names" : null, open: names.map((t) => ["PRICE", t]), names, rows, r: pair ? pair.r : null,
+  return { facts, used: facts.length, view: envelope("compare", listed(names) + " side by side", { at, session, live: false, moved: moving ? moving.at : null, sub: n ? "Placed among " + n + " names" : null, open: names.map((t) => ["PRICE", t]), names, rows, r: pair ? pair.r : null,
     quotes: quotes.map((q) => ({ px: round(q.px, 4), chg: kept(q.chg), live: Boolean(q.live) })), days: Number.isFinite(days) ? days : 0, series: series.map((c) => (c ? c.slice(-days).map((x, _, a) => round(x / a[0] - 1, 5)) : null)),
     line: order ? order[0][0] + "'s volatility is above " + whole(order[0][1]) + " of its year, " + order[order.length - 1][0] + "'s above " + whole(order[order.length - 1][1]) + "." : null }) };
 }

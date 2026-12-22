@@ -97,11 +97,13 @@
     return svg;
   }
 
+  const digits = (t) => String(t || "").replace(/[^\d.\u2212]/g, "");
+
   function place(host, hit, body) {
     const p = body ? kit.placed(hit.k, body, hit.t) : null, d = kit.DEFS[hit.k];
     if (!p || !p.dist) { host.remove(); return; }
-    const day = typeof body.sessionDate === "string" ? F.day(body.sessionDate) + " close" : "";
-    host.append(...[strip(p, hit.t), h("p", null, p.pct === null ? "The median of " + F.int(p.n) + " names is " + p.median + "." : "Above " + p.pct + "% of " + F.int(p.n) + " names" + (day ? " at the " + day : "") + "."),
+    const day = typeof body.sessionDate === "string" ? " at the " + F.day(body.sessionDate) + " close" : "", among = p.pct + "% of " + F.int(p.n) + " names", moved = day && p.said !== null && digits(printed(hit.el)) !== digits(p.said);
+    host.append(...[strip(p, hit.t), h("p", null, p.pct === null ? "The median of " + F.int(p.n) + " names is " + p.median + "." : moved ? p.said + day + ", above " + among + "." : "Above " + among + day + "."),
       p.year === null || p.pct === null ? null : h("i", { class: "qb-rail", "aria-hidden": "true" }, h("i", { style: { left: clamp(p.year, 0, 100) + "%" } })), p.year === null || p.pct === null ? null : h("p", null, "Above " + p.year + "% of its own year.")].filter(Boolean));
     host.dataset.k = d.col;
   }

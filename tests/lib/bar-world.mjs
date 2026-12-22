@@ -28,7 +28,10 @@ export const CALLS = Object.freeze({
   ledger: { name: "ledger" }, name: { name: "name", ticker: W.A }, vol: { name: "vol", ticker: W.A }, smile: { name: "smile", ticker: W.A }, gamma: { name: "gamma", ticker: W.A }, odds: { name: "odds", ticker: W.A, price: 230, dir: "above" }, compare: { name: "compare", tickers: [W.A, W.B] },
 });
 export const viewsOf = (...keys) => recast(runTools(keys.map((k) => CALLS[k]), DATA).views);
+export const viewsLive = (...keys) => recast(runTools(keys.map((k) => CALLS[k]), { ...DATA, strips: W.strips(RAW) }).views);
 export const answerOf = (views, o = {}) => ({ step: "answer", question: "q", answer: "The implied stands above most of its year.", llm: true, model: "@cf/zai-org/glm-4.7-flash", guard: { ok: true }, matched: true, facts: [{ id: "tool:x", say: A + " traded at 214.36.", at: W.BUILT }], tools: { by: "site", ran: views.map((v) => ({ name: v.kind === "screen" ? "rank" : v.kind === "partners" ? "relations" : v.kind, ticker: v.t || "", facts: 1 })), silences: [] }, views, spend: { neurons: 41 }, ...o });
+
+export const STRIPS = recast(W.strips(RAW)), SESSION = { close: W.DAY, live: W.TODAY };
 
 const ROW = (t, i) => ({ t, r: i + 1, s: 92 - 3 * i, cnv: 80 - i, px: 40 + 11.5 * i, chg: (i % 2 ? -1 : 1) * 0.0123 * (1 + i), purity: 0.02, sector: "Technology", gRegime: "long", gFlipDist: -0.1, netPrem: 1.2e7 - 1e6 * i, fam: { F: 10, P: 20, D: 30, V: 40, O: 50 }, edte: 20, ivr: 0.61, rvol: 1.4 });
 export const BOARD = { side: "long", status: "ok", generatedAt: W.BUILT, sessionDate: W.DAY, universe: 264, enriched: 60, rows: U.t.slice(0, 14).map(ROW) };

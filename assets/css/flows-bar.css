@@ -55,6 +55,7 @@
 .qb-fig dt { color: var(--label-2); font: var(--t-footnote); }
 .qb-fig dd { display: contents; margin: 0; font: var(--t-callout); font-weight: 600; font-variant-numeric: tabular-nums; }
 .qb-fig small { grid-column: 1 / -1; font-weight: 400; }
+.qb-fig[data-shut] dd { color: var(--label-2); }
 .qb-rail { position: relative; grid-column: 1 / -1; height: 3px; margin: 7px 0 5px; border-radius: 2px; background: var(--fill-2); }
 .qb-rail > i { position: absolute; top: 50%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: var(--label-1); }
 .qb-says { margin: var(--sp-4) 0 0; color: var(--label-2); font: var(--t-footnote); }

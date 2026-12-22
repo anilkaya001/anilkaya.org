@@ -602,7 +602,7 @@ export function ledgerFacts(view) {
 
 const KEYS = Object.freeze({
   flagged: (c) => (c.sector ? ["alerts", "universe"] : ["alerts"]), moves: () => ["universe", "strips"], screen: () => ["universe"], rank: () => ["universe"], board: (c) => ["board:" + (c.side === "down" ? "short" : "long")], reports: () => ["universe"], relations: () => ["relations", "strips", "universe"], neuron: () => ["neuron"], waterfall: () => ["waterfall"], events: () => ["events"], ledger: () => ["ledger"],
-  name: (c) => ["card:" + c.ticker, "card-x:" + c.ticker, "strips", "universe"], vol: (c) => ["card:" + c.ticker, "card-x:" + c.ticker], smile: (c) => ["card:" + c.ticker], gamma: (c) => ["card:" + c.ticker, "strips"], odds: (c) => ["card:" + c.ticker, "strips"],
+  name: (c) => ["card:" + c.ticker, "card-x:" + c.ticker, "strips", "universe"], vol: (c) => ["card:" + c.ticker, "card-x:" + c.ticker, "strips"], smile: (c) => ["card:" + c.ticker], gamma: (c) => ["card:" + c.ticker, "strips"], odds: (c) => ["card:" + c.ticker, "strips"],
   compare: (c) => [...c.tickers.map((t) => "card:" + t), "relations", "strips", "universe"],
 });
 

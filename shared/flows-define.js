@@ -106,7 +106,11 @@ export const PLACES = Object.freeze([
   ["#ftPxV, #ftLast", "px"], [".ftg-card[data-card=\"signal\"] .ftg-f", "score"], [".ftg-fv", "family"], [".bd-chg", "chg"], [".bd-px", "px"], [".mv-v", "ivdays"], [".mv-chg", "chg"], [".mv-chip2", "rare"], [".fin-recl", "rating"],
 ].map((x) => Object.freeze(x)));
 
-export const keyOfLabel = (text) => BY_NAME.get(tidy(text)) || null;
+const QUALIFIED = /^(.+), [^,]{1,24}$/;
+export function keyOfLabel(text) {
+  const own = tidy(text), cut = QUALIFIED.exec(own);
+  return BY_NAME.get(own) || (cut && BY_NAME.get(cut[1])) || null;
+}
 const BY_COLUMN = new Map(Object.entries(DEFS).flatMap(([k, d]) => (d.col ? [[d.col, k]] : [])));
 export const keyOf = (id) => (Object.hasOwn(DEFS, id) ? id : BY_COLUMN.get(id) || null);
 

@@ -97,7 +97,7 @@
     return (el, w, animate) => {
       if (T.length < 2) { el.append(quiet("No term of implied volatility is stored.")); return; }
       const H = tall(el), right = 96, top = 10, bot = 20, x = C.scale("log", T[0].d, T[T.length - 1].d, 14, w - right - 8);
-      const all = T.flatMap((t) => [t.lo, t.hi, t.iv]).filter((q) => num(q) !== null);
+      const now = v.now && num(v.now.v) !== null && T[0].d <= 30 && T[T.length - 1].d >= 30 ? v.now.v : null, all = T.flatMap((t) => [t.lo, t.hi, t.iv]).concat(now).filter((q) => num(q) !== null);
       let lo = Math.min(...all), hi = Math.max(...all);
       const room = hi - lo, refs = [["rv", "realised", "--s-orange"], ["model", "site's model", "--s-purple"]].filter(([k]) => num(v[k]) !== null).map(([k, label, color]) => ({ k, v: v[k], label, color, off: v[k] > hi + room * 0.6 ? 1 : v[k] < lo - room * 0.6 ? -1 : 0 }));
       for (const r of refs) if (!r.off) { lo = Math.min(lo, r.v); hi = Math.max(hi, r.v); }
@@ -112,7 +112,8 @@
       for (const r of refs) if (!r.off) line(svg, 0, y(r.v), w - right, y(r.v), null, { stroke: ink(r.color), "stroke-dasharray": "5 4", "stroke-opacity": 0.9 });
       s("path", { d: C.monoPath(T.map((t) => [x(t.d), y(t.iv)])), class: "ln draw", stroke: ink("--s-blue"), "stroke-width": 2, pathLength: 1 }, svg);
       for (const t of T) s("circle", { cx: fx(x(t.d)), cy: fx(y(t.iv)), r: 4, fill: ink("--s-blue"), class: "ring" }, svg);
-      const end = T[T.length - 1];
+      const thirty = T.find((t) => t.d === 30), end = T[T.length - 1];
+      if (now !== null) { if (thirty) line(svg, x(30), y(thirty.iv), x(30), y(now), null, { stroke: ink("--s-blue"), "stroke-width": 1.5 }); s("circle", { cx: fx(x(30)), cy: fx(y(now)), r: 4, fill: ink("--mat-opaque"), stroke: ink("--s-blue"), "stroke-width": 1.75 }, svg); }
       gutterLabels(svg, [{ y: y(end.iv), text: F.pct(end.iv, 0) + " implied", color: "--s-blue", cls: "tx-1 tx-b" }, { y: y(end.md), text: F.pct(end.md, 0) + " median", color: "--label-3" }, ...refs.map((r) => ({ y: r.off ? (r.off > 0 ? top + 4 : H - bot) : y(r.v), text: F.pct(r.v, 0) + " " + r.label + (r.off > 0 ? " \u2191" : r.off < 0 ? " \u2193" : ""), color: r.color }))], w - right + 4, top + 4, H - bot);
       xLabels(svg, T.map((t) => ({ x: x(t.d), text: t.d + "d" })), H - 5, 0, w - right + 8);
       C.scrub(el, svg, { xs: T.map((t) => x(t.d)), top, bottom: H - bot, label: v.t + " implied volatility by tenor", onMove: (i) => { const t = T[i]; return { parts: [C.part(t.d + " days", "k"), h("b", null, F.pct(t.iv, 1)), t.p === null ? null : C.part("above " + F.int(t.p) + "% of its year", "k")], dots: [{ x: x(t.d), y: y(t.iv), color: "--s-blue" }] }; } });
@@ -331,7 +332,7 @@
     const chart = h("div", { class: "qb-vc" }), n = v.names.length;
     mount(chart, drawCompare(v));
     const head = h("tr", null, h("th", { scope: "col" }, "Measure"), h("th", { scope: "col" }, "Among all names"), v.names.map((t, i) => h("th", { scope: "col", class: "qb-n" }, h("i", { class: "qb-sw", style: { "--c": "var(" + SERIES[i] + ")" }, "aria-hidden": "true" }), t)));
-    const row = (r) => h("tr", null, h("th", { scope: "row" }, cap(r.label)), h("td", null, r.p.some((p) => num(p) !== null) ? h("i", { class: "qb-pl", role: "img", "aria-label": v.names.map((t, i) => (num(r.p[i]) === null ? null : t + " above " + r.p[i] + "% of names")).filter(Boolean).join(", ") }, r.p.map((p, i) => (num(p) === null ? null : h("i", { style: { "--p": p / 100, "--c": "var(" + SERIES[i] + ")" } })))) : h("span", { class: "qb-k" }, r.key === "chg" ? "live" : DASH)), r.v.map((q) => h("td", { class: "qb-n" }, say(r.unit, q, r))));
+    const row = (r) => h("tr", null, h("th", { scope: "row" }, cap(r.label)), h("td", null, r.p.some((p) => num(p) !== null) ? h("i", { class: "qb-pl", role: "img", "aria-label": v.names.map((t, i) => (num(r.p[i]) === null ? null : t + " above " + r.p[i] + "% of names")).filter(Boolean).join(", ") }, r.p.map((p, i) => (num(p) === null ? null : h("i", { style: { "--p": p / 100, "--c": "var(" + SERIES[i] + ")" } })))) : h("span", { class: "qb-k" }, r.key === "chg" && v.moved ? F.time(v.moved) : DASH)), r.v.map((q) => h("td", { class: "qb-n" }, say(r.unit, q, r))));
     return [h("div", { class: "qb-pair" }, chart, h("div", { class: "qb-tw" }, h("table", { class: "qb-t is-cmp", "data-n": n }, h("thead", null, head), h("tbody", null, list(v.rows).map(row)))))];
   }
 
@@ -339,7 +340,7 @@
 
   const TABLE = {
     name: (v) => { const d = datesOf(v); return { head: ["Session", "Close"], rows: list(v.closes).map((c, i) => [d ? F.day(d[i]) : String(i + 1), F.px(c)]).reverse() }; },
-    vol: (v) => ({ head: ["Days", "Implied", "Low", "Lower quarter", "Median", "Upper quarter", "High", "Above"], rows: list(v.tenors).map((t) => [String(t.d), ...["iv", "lo", "q1", "md", "q3", "hi"].map((k) => (num(t[k]) === null ? DASH : F.pct(t[k], 1))), num(t.p) === null ? DASH : t.p + "%"]) }),
+    vol: (v) => ({ head: ["Days", "Implied", "Low", "Lower quarter", "Median", "Upper quarter", "High", "Above"], rows: list(v.tenors).map((t) => [String(t.d), ...["iv", "lo", "q1", "md", "q3", "hi"].map((k) => (num(t[k]) === null ? DASH : F.pct(t[k], 1))), num(t.p) === null ? DASH : t.p + "%"]).concat(v.now ? [["30, at " + F.time(v.now.at), F.pct(v.now.v, 1), DASH, DASH, DASH, DASH, DASH, DASH]] : []) }),
     smile: (v) => ({ head: ["Strike", "Fitted volatility"], rows: list(v.curve).map((p) => [F.px(p[0], 1), F.pct(p[1], 1)]) }),
     gamma: (v) => ({ head: ["Strike", "All expiries", v.front ? F.day(v.front) : "First expiry"], rows: list(v.rows).map((r) => [F.strike(r[0]), num(r[1]) === null ? DASH : F.money(r[1], true), num(r[2]) === null ? DASH : F.money(r[2], true)]).reverse() }),
     odds: (v) => ({ head: ["Price", v.dir === "below" ? "Market, below" : "Market, at or above", "Site's model"], rows: list(v.curve).filter((_, i) => i % 3 === 0).map((p, i) => { const m = list(v.model)[i * 3], f = (q) => (v.dir === "below" ? 1 - q : q); return [F.px(p[0], 1), F.pct(f(p[1]), 1), m ? F.pct(f(m[1]), 1) : DASH]; }) }),
@@ -350,7 +351,7 @@
     events: (v) => ({ head: ["Day", "Time", "Event", "Previous"], rows: list(v.days).flatMap((d) => d.rows.map((r) => (r[0] === "macro" ? [F.day(d.d), F.time(r[1], false), r[2] + (r[3] ? " " + MID + " " + r[3] : ""), r[4] || DASH] : [F.day(d.d), DASH, r[2] + ", " + [r[3], r[4]].filter(Boolean).join(", "), DASH]))) }),
     partners: (v) => ({ head: ["Name", "Rank correlation", "Day"], rows: list(v.rows).map((r) => [r[0], F.px(r[1], 2), num(r[2]) === null ? DASH : F.pct(r[2], 1, true)]) }),
     ledger: (v) => ({ head: ["Sector", "Premium", "Bought less sold", "Side unknown"], rows: list(v.rows).map((r) => [r[0], F.money(r[1]), num(r[2]) === null ? DASH : F.money(r[2], true), F.money(r[3])]) }),
-    compare: (v) => ({ head: ["Measure", ...v.names], rows: list(v.rows).map((r) => [cap(r.label), ...r.v.map((q) => say(r.unit, q, r))]) }),
+    compare: (v) => ({ head: ["Measure", ...v.names], rows: list(v.rows).map((r) => [cap(r.label) + (r.key === "chg" && v.moved ? ", " + F.time(v.moved) : ""), ...r.v.map((q) => say(r.unit, q, r))]) }),
   };
 
   const DRAW = { name: drawName, vol: drawVol, smile: drawSmile, gamma: drawGamma, odds: drawOdds, flagged: drawFlagged };
@@ -359,12 +360,12 @@
     odds: (v) => [["line", "--s-blue", "Market"], ...(v.model ? [["dash", "--s-orange", "Site's model"]] : [])],
     flagged: () => [["dot", "--s-gray", "Calls"], ["dia", "--s-gray", "Puts"], ["dot", "--up-mark", "Bullish side"], ["dot", "--down-mark", "Bearish side"]],
     smile: (v) => [["line", "--s-blue", "Fitted curve"], ...(list(v.quotes).length ? [["ring", "--label-2", "Quotes"]] : []), ...(wings(v) ? [["dia", "--s-orange", wings(v)]] : [])],
-    vol: () => [["line", "--s-blue", "Implied now"], ["band", "--label-1", "Its year, middle half darker"]],
+    vol: (v) => [["line", "--s-blue", "Implied"], ...(v.now ? [["ring", "--s-blue", "At " + F.time(v.now.at)]] : []), ["band", "--label-1", "Its year, middle half darker"]],
   };
   const BODY = { moves: movesBody, screen: screenBody, reports: reportsBody, events: eventsBody, partners: partnersBody, ledger: ledgerBody, compare: compareBody };
   const KINDS = Object.freeze([...Object.keys(DRAW), ...Object.keys(BODY)]);
 
-  const figures = (v) => list(v.figures).map((f) => h("div", null, h("dt", null, f.label), h("dd", null, h("b", { "data-tone": f.hue === "gamma" ? { up: "long", down: "short" }[tone(num(f.value) ?? 0)] : f.signed && (f.unit === "pct" || f.unit === "money" || f.unit === "num") ? tone(num(f.value) ?? 0) : null }, say(f.unit, f.value, f)), num(f.rail) === null ? null : h("i", { class: "qb-rail", "aria-hidden": "true" }, h("i", { style: { left: clamp(f.rail, 0, 100) + "%" } })), f.note ? h("small", null, f.note) : null)));
+  const figures = (v) => list(v.figures).map((f) => h("div", null, h("dt", null, f.label), h("dd", null, h("b", { "data-tone": f.hue === "gamma" ? { up: "long", down: "short" }[tone(num(f.value) ?? 0)] : f.signed && (f.unit === "pct" || f.unit === "money" || f.unit === "num") ? tone(num(f.value) ?? 0) : null }, say(f.unit, f.value, f)), num(f.rail) === null ? null : h("i", { class: "qb-rail", "aria-hidden": "true" }, h("i", { style: { left: clamp(f.rail, 0, 100) + "%" } })), f.note ? h("small", { "data-spare": f.spare ? "1" : null }, f.note) : null)));
 
   function tableOf(v) {
     const t = TABLE[v.kind](v);

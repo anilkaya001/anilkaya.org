@@ -26,7 +26,7 @@
 
   const nn = (state) => { UI.nn(head, state, "ask"); UI.nn(read, state); };
 
-  const when = (v) => (v.live && v.at ? "read " + F.time(v.at) : v.session ? "close of " + F.day(v.session) : "");
+  const when = (v) => (v.live && v.at ? "read " + F.time(v.at) + (v.base ? ", options at " + F.day(v.base) : "") : v.session ? "close of " + F.day(v.session) : "");
 
   function openLink(v) {
     const codes = bar.codes();
@@ -39,11 +39,16 @@
 
   const company = (t) => { const x = bar.names(), i = t ? x.at.get(t) : undefined; return i === undefined ? null : x.nm[i]; };
 
+  function under(v) {
+    const what = v.kind === "name" ? company(v.t) : v.sub, at = when(v);
+    return h("p", null, what ? h("span", { title: what }, what + (at ? " " : "")) : null, at ? h("span", null, (what ? MID + " " : "") + at) : null);
+  }
+
   function card(v, i) {
     const id = "fxPv" + S.seq + "-" + i, host = h("div", { class: "qb-vb" }), figs = V.figures(v);
     const flip = h("button", { type: "button", class: "qb-flip", "aria-pressed": "false", title: "Show as a table", "aria-label": v.title + " as a table" }, glyph("list"));
     const el = h("article", { class: "qb-v", "data-kind": v.kind, "data-ticker": v.t || null, "data-fit": FITS[v.kind] ? "1" : null, "aria-labelledby": id },
-      h("header", { class: "qb-vh" }, UI.asset ? (v.t ? [v.t] : v.names || []).slice(0, 4).map((t) => UI.asset.mark(t, { size: 28 })) : null, h("div", null, h("h3", { id }, v.title), h("p", null, [v.kind === "name" ? company(v.t) : v.sub, when(v)].filter(Boolean).join(" " + MID + " "))), flip, openLink(v)),
+      h("header", { class: "qb-vh" }, UI.asset ? (v.t ? [v.t] : v.names || []).slice(0, 4).map((t) => UI.asset.mark(t, { size: 28 })) : null, h("div", null, h("h3", { id }, v.title), under(v)), flip, openLink(v)),
       figs.length ? h("dl", { class: "qb-vf" }, figs) : null, host, v.note ? h("p", { class: "qb-vn" }, v.note) : null);
     const c = { v, el, host, drawn: null, table: false };
     flip.addEventListener("click", () => { c.table = !c.table; flip.setAttribute("aria-pressed", String(c.table)); paint(c); });
