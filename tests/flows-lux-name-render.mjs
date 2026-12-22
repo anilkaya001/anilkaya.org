@@ -270,6 +270,9 @@ const lookSurface = (page) => page.evaluate(() => {
     if (boxes.length < 4) bad.push("a picture of the Surface view names its axes, not " + labels.join(", "));
     boxes.forEach((a, i) => boxes.slice(i + 1).forEach((b, k) => { if (a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]) bad.push("labels on the Surface view touch: " + labels[i] + " and " + labels[i + k + 1]); }));
   }
+  const says = (face.dataset.labels || "").split("|"), places = JSON.parse(face.dataset.boxes || "[]"), scale = Math.max(...places.filter((b, i) => /^\d+%$/.test(says[i])).map((b) => b[2] + 9)), over = says.filter((t, i) => /^(Call|Put|Pain|Flip) /.test(t) && places[i][0] < scale);
+  if (!(scale > 0)) bad.push("the scale of volatility carries its figures: " + says.join(", "));
+  if (over.length) bad.push("a level\u2019s name stands on the scale of volatility: " + over.join(", "));
   const words = (face.dataset.labels || "") + "|" + (face.dataset.dropped || ""), told = /Report ([A-Z][a-z]{2} \d+)/.exec(words), own = [...document.querySelectorAll(".ftg-card")].find((n) => n.querySelector("h3") && n.querySelector("h3").textContent.trim() === "Earnings");
   if (!told || !own) bad.push("the surface marks the day of the report and a card says it: " + words + " / " + (own ? own.innerText.replace(/\s+/g, " ").slice(0, 80) : "no card"));
   else if (!own.textContent.includes(told[1])) bad.push("the report has one date on the page, not " + told[1] + " on the surface and another on its card: " + own.innerText.replace(/\s+/g, " ").slice(0, 80));
@@ -292,6 +295,7 @@ async function surfaceView(size, o = {}) {
     await p.page.waitForFunction(() => Boolean(document.querySelector(".ftsf-touch-g .ftsf-touch-r")), null, { timeout: 90000 }).catch(() => null);
     await frames();
     await shot(p.page, "surface-" + size);
+    if (o.flip && !(await p.page.evaluate(() => /(^|\|)Flip /.test(document.querySelector(".ftsf-cv > canvas").dataset.labels || "")))) return ["the surface names a flip near its lowest strike"].concat(p.errors);
     const first = await lookSurface(p.page), moved = await p.page.evaluate(() => {
       const table = document.querySelector(".ftsf-touch-g"), tall = () => [...document.querySelectorAll(".ftsf-cv")].map((e) => e.clientHeight), was = tall();
       if (!table) return -1;
@@ -313,6 +317,12 @@ async function surfaceView(size, o = {}) {
   } finally { await p.close(); }
 }
 
+const LOW = (r) => {
+  if (r !== "card") return null;
+  const card = rd("card-AAPL"), ks = card.panels.surface.strikes.filter(Number.isFinite), lo = Math.min(...ks), px = Math.round((lo + 0.02 * (Math.max(...ks) - lo)) * 100) / 100, L = card.panels.levels;
+  return { body: { ...card, panels: { ...card.panels, levels: { ...L, levels: L.levels.map((l) => (l.kind === "zero_gamma" ? { ...l, px } : l)) } } } };
+};
+
 let checks = 0;
 const clean = async (name, run) => { if (ONLY && !ONLY.test(name)) return; assert.deepEqual(await run(), [], name); checks++; console.log("  ok " + name); };
 await clean("first screen, desk", () => first("desk"));
@@ -325,6 +335,7 @@ await clean("first screen, phone", () => first("phone"));
 await clean("the Gamma view, desk", () => gammaView("desk"));
 await clean("the Gamma view, tablet", () => gammaView("tablet"));
 await clean("the Surface view, desk", () => surfaceView("desk"));
+await clean("a flip at the lowest strike, desk", () => surfaceView("desk", { api: LOW, flip: true }));
 await clean("the Surface view, tablet", () => surfaceView("tablet"));
 await clean("the Surface view, phone", () => surfaceView("phone"));
 await clean("every sheet, desk", () => dock("desk", { keys: true }));
@@ -364,6 +375,7 @@ const WRONG = [
   ["the gamma stands before the surface", /first and largest picture/, SURFACE, "colsEl.append(...(LX ? [vCol, sCol, gCol] : [gCol, vCol, sCol]));", "colsEl.append(...(LX ? [gCol, sCol, vCol] : [gCol, vCol, sCol]));", (o) => surfaceView("desk", o)],
   ["the sheet of volatility is drawn at half its box", /fill their picture/, SURFACE, "const scale = view.zoom * Math.min(iw / Math.max(x1 - x0, 1e-6), ih / Math.max(y1 - y0, 1e-6));\n    return camera({ cx: pad.l", "const scale = 0.5 * view.zoom * Math.min(iw / Math.max(x1 - x0, 1e-6), ih / Math.max(y1 - y0, 1e-6));\n    return camera({ cx: pad.l", (o) => surfaceView("desk", o)],
   ["the surface dates the report by the chain and the card by the company", /one date on the page/, SURFACE, "(iso(nx && nx.d) || iso(ev.date))", "iso(ev.date)", (o) => surfaceView("desk", o)],
+  ["a level's name is printed over the scale of volatility", /stands on the scale of volatility/, SURFACE, "Math.max(2, o.from) + half", "half + 2", (o) => surfaceView("desk", { ...o, api: LOW, flip: true })],
   ["the surface says nothing", /opens with what the options say/, SURFACE, "if (LX) sayEl.textContent = (M && M.mode === \"lv\" ? localSay(sm) : null) || surfaceSay(sm, cardNow, input.cardX, FQ);", "", (o) => surfaceView("desk", o)],
   ["a picture is stretched when the table beside it arrives", /drawn at the size it is shown/, SURFACE, "[host].concat(LX ? stages.map((st) => st.wrap) : [])", "[host]", (o) => surfaceView("desk", o)],
   ["the expiries take a row of their own", /share the row of the views/, SURFACE, "if (head) head.append(ctlEl); else root.append(ctlEl);", "root.append(ctlEl);", (o) => surfaceView("desk", o)],
