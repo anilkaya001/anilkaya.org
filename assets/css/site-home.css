@@ -72,7 +72,7 @@
 
 .room { position: relative; scroll-margin-top: -72px; display: flex; align-items: center; min-height: 100vh; min-height: 100svh; padding: 0 var(--home-x); overflow: clip; }
 .room__say { position: relative; z-index: 1; flex: none; width: max(30%, 372px); pointer-events: none; }
-.room__say a { pointer-events: auto; }
+.room__say :is(a, button) { pointer-events: auto; }
 .room__t { font: 400 clamp(44px, 2.6vw + 30px, 96px) / 1.04 var(--font-text); letter-spacing: -0.036em; }
 .room__p { max-width: 20em; margin-top: 16px; color: var(--grey); font: var(--t-20); text-wrap: balance; }
 .room .btns { margin-top: 24px; }
