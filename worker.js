@@ -54,6 +54,7 @@ import { flowsLedgerRows, ledgerReader } from "./server/routes/flows-ledger.js";
 import { flowsRotationRows } from "./server/routes/flows-rotation.js";
 import { flowsAheadRows } from "./server/routes/flows-ahead.js";
 import { flowsClosesRows } from "./server/routes/flows-closes.js";
+import { flowsPayoffsRows } from "./server/routes/flows-payoffs.js";
 import { flowsSkyRows } from "./server/routes/flows-sky.js";
 import { flowsFallRows } from "./server/routes/flows-fall.js";
 import { flowsPushRows } from "./server/routes/flows-push.js";
@@ -3522,6 +3523,7 @@ flowsLedgerRows({ store: FLOWS_STORE, ensureFlowsTables, readLiveRows: FLOWS_LIV
 flowsRotationRows({ store: FLOWS_STORE, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
 flowsClosesRows({ store: FLOWS_STORE }),
 flowsAheadRows({ store: FLOWS_STORE }),
+flowsPayoffsRows({ store: FLOWS_STORE }),
 flowsSkyRows({ store: FLOWS_STORE, readLiveRows: FLOWS_LIVE.readLiveRows }),
 flowsFallRows({ ensureFlowsTables, readRepeat: readFallRepeat, readDays: readFallDays, readDay: async (env, d) => withOutcomes(env, await readFallDayDoc(env, d)), readRecord: readFallRecord, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
 flowsPushRows({ isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),

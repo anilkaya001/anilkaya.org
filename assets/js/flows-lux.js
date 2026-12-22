@@ -127,6 +127,43 @@
   let serial = 0;
   const nextId = (p) => "lx" + p + ++serial;
 
+  function canvasIn(host, W, H) {
+    const dpr = Math.min(3, window.devicePixelRatio || 1), cv = h("canvas", { class: "lx-cv", width: Math.round(W * dpr), height: Math.round(H * dpr), "aria-hidden": "true" });
+    host.append(cv);
+    const g = cv.getContext("2d");
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return g;
+  }
+
+  const LIGHTS = new Map();
+  function sprite(name) {
+    const tone = HUE[name] && name !== "flat" ? name : "white", a = ink(HUE[tone]), b = ink(HOT[tone]), key = tone + a + b;
+    if (LIGHTS.has(key)) return LIGHTS.get(key);
+    const cv = document.createElement("canvas"), n = 104, g = cv.getContext("2d");
+    cv.width = cv.height = n;
+    const f = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2);
+    for (const [at, c, k] of [[0, b, 1], [0.2, b, 0.96], [0.34, a, 0.92], [0.4, a, 0.3], [0.66, a, 0.09], [1, a, 0]]) f.addColorStop(at, rgba(c, k));
+    g.fillStyle = f;
+    g.fillRect(0, 0, n, n);
+    LIGHTS.set(key, cv);
+    return cv;
+  }
+
+  function light(g, x, y, r, o = {}) {
+    const tone = o.tone || "white";
+    g.save();
+    g.globalCompositeOperation = "lighter";
+    g.globalAlpha = o.k === undefined ? 1 : clamp(o.k, 0, 1);
+    if (o.hollow) {
+      g.strokeStyle = rgba(ink(HOT[tone] && tone !== "flat" ? HOT[tone] : HOT.white), 1);
+      g.lineWidth = Math.max(0.9, r * 0.3);
+      g.beginPath();
+      g.arc(x, y, r * 0.98, 0, 2 * Math.PI);
+      g.stroke();
+    } else g.drawImage(sprite(tone), x - r * 2.9, y - r * 2.9, r * 5.8, r * 5.8);
+    g.restore();
+  }
+
   function clip(svg, x, y, w, hh) {
     const id = nextId("c"), defs = svg.querySelector("defs") || s("defs", null, svg);
     s("rect", { x, y, width: Math.max(0, w), height: Math.max(0, hh) }, s("clipPath", { id }, defs));
@@ -446,7 +483,7 @@
   addEventListener("load", lampSoon);
   if (window.MutationObserver) new MutationObserver(lampSoon).observe(document.getElementById("flowsMain") || document.body, { childList: true, subtree: true });
 
-  const lux = Object.freeze({ stage, sheet, svgIn, pathOf, smooth, runs, halo, beam, point, fade, clip, nextId, fig, rule, rugBins, shareBelow, median, facts, spark, spectrum, emission, fam, unpack, toneOf, hue, hot, ink, rgba, clamp, f1, f3 });
+  const lux = Object.freeze({ stage, svgIn, pathOf, smooth, runs, halo, beam, point, fade, clip, nextId, sheet, canvasIn, light, fig, rule, rugBins, shareBelow, median, facts, spark, spectrum, emission, fam, unpack, toneOf, hue, hot, ink, rgba, clamp, f1, f3 });
   window.FlowsUI = Object.freeze(Object.assign({}, UI, { lux }));
 
   if (document.getElementById("fxSky")) {

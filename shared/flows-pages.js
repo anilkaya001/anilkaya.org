@@ -55,6 +55,7 @@ export const FIRST_READS = Object.freeze({
   watch: reads(...MINE_READS),
   market: reads("flowalerts", "market", "pulse", "regime", "universe", "tide-daily", "lk?k=market,breadth,vol,strips,strips:series"),
   moves: reads("universe?cols=t,sec,chg,iv30p,sig,f2,f3,ed,rd,mcap"),
+  strategy: reads("payoffs"),
   ticker: reads("card?t={t}", "summary?t={t}", "card-x?t={t}", "hist?t={t}"),
 });
 const early = (key) => (FIRST_READS[key] ? `<script id="fxEarly" src="${v("/assets/js/flows-early.js")}" data-reads="${FIRST_READS[key].join(" ")}"></script>\n` : "");
@@ -827,46 +828,64 @@ export function deskPage({ username = "" } = {}) {
     title: "Premium desk",
     description: "Option sales across your names, priced by the engine and ranked on a frontier.",
     active: "desk", username, chart: true, chrome: false,
-    styles: ["/assets/css/flows-tools.css", "/assets/css/flows-desk.css"],
-    scripts: ["/assets/js/flows-quant.bundle.js", "/assets/js/flows-export.js", "/assets/js/flows-desk.js"],
+    styles: ["/assets/css/flows-desk.css"],
+    scripts: ["/assets/js/flows-quant.bundle.js", "/assets/js/flows-export.js", "/assets/js/flows-lux-payoff.js", "/assets/js/flows-lux-desk.js", "/assets/js/flows-desk.js"],
     body: `
-  <div class="tl dk" id="dkMain">
+  <div class="dk" id="dkMain">
     <div class="dk-top">
       <header class="flows-head dk-head1"><h1 id="fxTitle">Premium desk</h1></header>
-      <div class="dk-tabs" role="tablist" aria-label="Desk views" id="dkTabs">
+      <div class="dk-tabs" role="tablist" aria-label="Desk views" id="dkTabs" hidden>
         <button type="button" role="tab" id="dkT-frontier" aria-controls="dkP-frontier" aria-selected="true" data-tab="frontier">Frontier</button>
-        <button type="button" role="tab" id="dkT-lines" aria-controls="dkP-lines" aria-selected="false" tabindex="-1" data-tab="lines">Lines</button>
         <button type="button" role="tab" id="dkT-smile" aria-controls="dkP-smile" aria-selected="false" tabindex="-1" data-tab="smile" hidden>Smile</button>
-        <button type="button" role="tab" id="dkT-plan" aria-controls="dkP-plan" aria-selected="false" tabindex="-1" data-tab="plan" hidden>Plan</button>
       </div>
     </div>
-    <section class="ui-card dk-bar" aria-label="Desk controls">
-      <div class="dk-row1">
-        <form class="tl-find dk-find" id="deskEntry" role="search" autocomplete="off">
-          <label class="visually-hidden" for="deskInput">Add symbols</label>
-          ${glyph("search")}
-          <input id="deskInput" name="tickers" type="text" inputmode="latin" autocapitalize="characters" autocorrect="off"
-                 spellcheck="false" placeholder="Add symbols" enterkeyhint="go">
-          <button type="submit" class="desk-add">Add</button>
-        </form>
-        <div class="tl-stripw dk-chipw"><div class="dk-chips" id="deskList" role="group" aria-label="Watchlist"></div></div>
-        <div class="dk-acts">
-          <label class="dk-all" title="Show every symbol in the list"><input type="checkbox" id="deskAll"><span>All symbols</span></label>
-          <button type="button" class="dk-pill" id="deskRefresh">Refresh</button>
-          <button type="button" class="dk-pill" id="deskClear">Remove all</button>
-          <button type="button" class="dk-pill dk-filter-btn" id="dkFilterBtn" aria-haspopup="dialog">Filters</button>
-        </div>
+    <div class="dk-lead"><p class="dk-say" id="dkSay">Which contract pays the most for the risk you accept?</p><dl class="dk-facts" id="dkFacts"></dl></div>
+    <p class="dk-note visually-hidden" id="deskStatus" role="status">Add a symbol to begin.</p>
+    <section class="dk-bar" aria-label="Desk controls">
+      <form class="dk-find" id="deskEntry" role="search" autocomplete="off">
+        <label class="visually-hidden" for="deskInput">Add symbols</label>
+        <input id="deskInput" name="tickers" type="text" inputmode="latin" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Add symbols" enterkeyhint="go">
+        <button type="submit" class="desk-add">Add</button>
+      </form>
+      <div class="dk-chipw"><div class="dk-chips" id="deskList" role="group" aria-label="Watchlist"></div></div>
+      <div class="dk-acts">
+        <label class="dk-all" title="Show every symbol in the list"><input type="checkbox" id="deskAll"><span>All</span></label>
+        <button type="button" class="ui-more" id="deskRefresh">Refresh</button>
+        <button type="button" class="ui-more" id="deskClear">Remove all</button>
       </div>
-      <div class="dk-row2" id="dkFilters"></div>
-      <p class="dk-note visually-hidden" id="deskStatus" role="status">Add a symbol to begin.</p>
+      <div class="dk-filters" id="dkFilters"></div>
     </section>
-    <div class="dk-stage dk-grid" id="dkGrid" data-view="frontier">
-      <div class="dk-panel" role="tabpanel" id="dkP-frontier" aria-labelledby="dkT-frontier" data-panel="frontier"></div>
-      <div class="dk-panel" role="tabpanel" id="dkP-lines" aria-labelledby="dkT-lines" data-panel="lines" inert></div>
-      <div class="dk-panel" role="tabpanel" id="dkP-smile" aria-labelledby="dkT-smile" data-panel="smile" inert></div>
-      <div class="dk-panel" role="tabpanel" id="dkP-plan" aria-labelledby="dkT-plan" data-panel="plan" inert></div>
+    <div class="dk-grid" id="dkGrid" data-view="frontier">
+      <div class="dk-panel dk-four" role="tabpanel" id="dkP-frontier" aria-labelledby="dkT-frontier">
+        <section class="ui-card ui-mod dk-hero" id="dkFrontierM" aria-labelledby="dkFrontierT">
+          <header class="ui-mod-h"><h2 class="ui-mod-t" id="dkFrontierT">Frontier</h2><span class="lx-meta" id="dkFrontierS"></span><span class="dk-right"></span></header>
+          <div class="dk-scload" id="dkScLoad"></div>
+          <div class="dk-stage"><div class="dk-scatter" id="dkScatter"></div><div class="dk-rail" id="dkRail"></div></div>
+          <div class="dk-legend" id="dkLegend"></div>
+        </section>
+        <section class="ui-card ui-mod dk-read" id="dkReadM" aria-labelledby="dkReadT">
+          <header class="ui-mod-h"><h2 class="ui-mod-t" id="dkReadT">The line</h2><span class="lx-meta" id="dkReadS"></span><span class="dk-right"></span></header>
+          <div class="dk-pay" id="dkPay"></div>
+          <dl class="dk-pairs" id="dkPairs"></dl>
+        </section>
+        <section class="ui-card ui-mod dk-lines" id="dkLinesM" aria-labelledby="dkLinesT">
+          <header class="ui-mod-h"><h2 class="ui-mod-t" id="dkLinesT">Lines</h2><span class="lx-meta" id="dkLinesS"></span><span class="dk-right"></span></header>
+          <div class="dk-rep" id="dkReport" role="note" hidden></div>
+          <div class="dk-list" id="dkList" role="list" aria-label="Sellable lines"></div>
+        </section>
+        <section class="ui-card ui-mod dk-sizing" id="dkSizingM" aria-labelledby="dkSizingT">
+          <header class="ui-mod-h"><h2 class="ui-mod-t" id="dkSizingT">Sizing</h2><span class="dk-right"></span></header>
+          <div class="dk-size"></div>
+        </section>
+      </div>
+      <div class="dk-panel" role="tabpanel" id="dkP-smile" aria-labelledby="dkT-smile" inert>
+        <section class="ui-card ui-mod" id="deskSurface" aria-labelledby="deskSurfaceT" hidden>
+          <header class="ui-mod-h"><h2 class="ui-mod-t" id="deskSurfaceT">Smile</h2><span class="dk-right"></span></header>
+          <div class="dk-smile" id="dkSmile"></div>
+          <div class="dk-legend" id="dkSmileKey"></div>
+        </section>
+      </div>
     </div>
-    <dialog class="dk-sc-dialog" id="dkFilterDlg" aria-labelledby="dkFilterT"><div class="dk-sc-body"><h2 id="dkFilterT">Filters</h2><div class="dk-filter-slot" id="dkFilterSlot"></div><div class="dk-sc-act"><span></span><button type="button" class="dk-pill dk-pill-main" id="dkFilterDone">Done</button></div></div></dialog>
     <p class="visually-hidden" id="deskFoot" role="note"></p>
   </div>
   <div id="dkCopy" hidden>
@@ -1000,11 +1019,19 @@ export function deskPage({ username = "" } = {}) {
       <p data-k="plan-no">{bp} does not cover a single contract here.</p>
       <p data-k="plan-min">The cheapest line ties up {c}.</p>
       <p data-k="plan-tv0">{a} lines fit inside {bp}, but none has time value left at these quotes, so none earns anything.</p>
+      <p data-k="t-worst">Mean of the worst twentieth of outcomes under the card's own model, for one contract.</p>
+      <p data-k="say-open">Finding the name with tonight's tightest option quotes.</p>
+      <p data-k="say-wait">Reading the option chain of {who}.</p>
+      <p data-k="pay-none">The line you choose is drawn here.</p>
+      <p data-k="pay-wait">Waiting for its quotes.</p>
+      <p data-k="pay-empty">No line to draw.</p>
+      <p data-k="say-fail">The option chain of {who} did not come back: {why}.</p>
+      <p data-k="e-risk">No line on the desk sits at {x}. Drag the mark on the picture to accept more.</p>
       <p data-k="bp-ask">Enter a balance to size every line.</p>
       <p data-k="e-win">No line on the desk expires inside this window.</p>
       <p data-k="e-sel">Select a symbol to see its lines.</p>
       <p data-k="e-none">No sellable line for the selected symbols at these quotes.</p>
-      <p data-k="e-add">Add a symbol to see its option sales.</p>
+      <p data-k="e-add">Add a symbol to see what selling its options pays.</p>
       <p data-k="col-none">This line has no quotable collateral or premium to size against.</p>
       <p data-k="col-no">One contract ties up {c}, which is more than {b}. Nothing to collect here.</p>
       <p data-k="col-ok">{n} contract{s} at {p} each. Deploys {d} of {b}, leaving {i} idle — a return of {y} in time value on the capital actually committed, the figure the Earns column shows in dollars.</p>
@@ -1037,8 +1064,12 @@ export function deskPage({ username = "" } = {}) {
       <p data-k="rs-unknown">Whether {sym}&#39;s next report is inside the expiry ({exp}) is not known: {why}. Treat the cushion with that in mind.</p>
       <p data-k="rb-unknown">{who}: report inside the expiry? Not known — {why}.</p>
       <p data-k="rb-fund">{who}: no earnings report — a fund ({issue}) reports none, so no report is inside the expiry.</p>
-      <p data-k="rb-dated">{who} reports {md}: {parts}.</p>
-      <p data-k="rb-dated0">{who} reports {md}; no line is listed to place it against.</p>
+      <p data-k="rb-one">reports</p>
+      <p data-k="rb-many">report</p>
+      <p data-k="rb-dated">{who} {says} {md}: {parts}.</p>
+      <p data-k="rb-after">{who} {says} {md}, after every line here expires.</p>
+      <p data-k="rb-after1">{who} {says} {md}, after its one line expires.</p>
+      <p data-k="rb-dated0">{who} {says} {md}; no line is listed to place it against.</p>
       <p data-k="stale-q">Quotes are older than this desk will call a price, so treat the list as a record of the market rather than one you can trade.</p>
       <p data-k="stale-r">Refresh requotes it.</p>
       <p data-k="kept-throttled">{who} is shown from the copy kept at {at}: the rate limit refused a fresh read, so Refresh returns the same copy until it lifts.</p>
@@ -1195,59 +1226,57 @@ export function eventsPage({ username = "", eventrisk = false, halts = false, od
 export function movesPage({ username = "" } = {}) {
   return flowsDocument({
     title: "Moves",
-    description: "Every name's move today against its own typical day and its options-implied day, with earnings names ringed and no error rate claimed.",
+    description: "Every name's move today in its own implied days, against the curve options priced, with how often each name moves that far.",
     active: "moves", first: "moves",
     username,
     chrome: false,
     styles: ["/assets/css/flows-moves.css"],
-    scripts: ["/assets/js/flows-fresh.js", "/assets/js/flows-rt.js", "/assets/js/flows-moves.js"],
+    scripts: ["/assets/js/flows-fresh.js", "/assets/js/flows-rt.js", "/assets/js/flows-lux-moves.js", "/assets/js/flows-moves.js"],
     body: `
   <p class="visually-hidden" id="mvStatus" role="status">Loading the universe\u2026</p>
-  <div class="mv" id="mv">
+  <div class="mv" id="mv" data-view="field">
     <div class="mv-title" data-fx-hero>
-      <h1 id="fxTitle">Large moves</h1>
+      <h1 id="fxTitle">Moves</h1>
+      <div class="mv-view" id="mvView"></div>
       <div class="mv-stamp" id="mvStamp"></div>
-      <button type="button" class="mv-ibtn" id="mvInfoBtn" aria-label="How to read this page" aria-haspopup="dialog">${glyph("info")}</button>
+      <div class="mv-tools">
+        <button type="button" class="ui-more mv-hold" id="mvFreeze" aria-pressed="false" title="Hold the scores as they stand">Freeze</button>
+        <span class="mv-export" id="mvExportSlot"></span>
+        <button type="button" class="lx-ib mv-ibtn" id="mvInfoBtn" aria-label="How to read this page" title="How to read this page" aria-haspopup="dialog">${glyph("info")}</button>
+      </div>
     </div>
     <p class="mv-note" id="mvNote" hidden></p>
-    <div class="mv-seg5" role="tablist" aria-label="Panels" id="mvSeg5">
-      <button type="button" role="tab" aria-selected="true" aria-controls="mvMain" data-v="field">Field</button><button type="button" role="tab" aria-selected="false" aria-controls="mvLists" data-v="lists">Lists</button><button type="button" role="tab" aria-selected="false" aria-controls="mvRail" data-v="detail">Detail</button>
+    <div class="mv-lead">
+      <p class="mv-say" id="mvSay">Reading every name.</p>
+      <dl class="mv-facts" id="mvFacts" hidden></dl>
     </div>
-    <div class="mv-stage" id="mvStage" data-view="field">
-      <section class="mv-panel" id="mvMain" aria-label="Every name, this snapshot">
-        <div class="mv-ph">
-          <div class="mv-seg" role="group" aria-label="Direction" id="mvDir"><button type="button" data-dir="up" aria-pressed="false">\u25b2 Up</button><button type="button" data-dir="down" aria-pressed="false">\u25bc Down</button></div>
-          <button type="button" class="mv-tog" id="mvEarn" aria-pressed="false">Earnings soon</button>
-          <label class="mv-sel"><span class="visually-hidden">Sector</span><select id="mvSector" aria-label="Sector"><option value="">All sectors</option></select></label>
-          <button type="button" class="link" id="mvClear">Clear</button>
-          <div class="r"><span class="mv-count" id="mvCount"></span><button type="button" class="mv-tog" id="mvFreeze" aria-pressed="false">Freeze</button></div>
-        </div>
-        <div class="mv-plot" id="mvPlot"></div>
-        <div class="mv-foot"><div class="mv-lg" id="mvLegend"></div><span class="mv-fnote" id="mvFnote"></span></div>
-      </section>
-      <section class="mv-panel mv-lists" id="mvLists" aria-label="Largest moves">
-        <div class="mv-lh"><div class="mv-seg" role="group" aria-label="List" id="mvListSeg"><button type="button" data-lv="names" aria-pressed="true">Names</button><button type="button" data-lv="sectors" aria-pressed="false">Sectors</button></div></div>
-        <div class="mv-box mv-box-now">
-          <div class="mv-bh"><h2 id="mvNowH">Large now, IV-days</h2><span class="note" id="mvNowNote"></span><button type="button" class="link" id="mvMore" aria-haspopup="dialog">Show more</button></div>
-          <div class="mv-listbox" id="mvNow" role="group" aria-label="Largest moves in IV-days"></div>
-        </div>
-        <div class="mv-box mv-box-apart">
-          <div class="mv-bh"><h2 id="mvApartH">Earnings within ${HORIZON_SESSIONS} sessions</h2><span class="note" id="mvApartNote"></span></div>
-          <div class="mv-listbox" id="mvApart" role="group" aria-label="Largest moves among names reporting within ${HORIZON_SESSIONS} sessions"></div>
-        </div>
-        <div class="mv-box mv-box-sec" id="mvSecBox" hidden>
-          <div class="mv-bh"><h2>Sectors</h2><span class="note" id="mvSecNote"></span><button type="button" class="link" id="mvSecMore" aria-haspopup="dialog">Show all</button></div>
-          <p class="mv-sline">Each sector&#39;s median move, and its names beyond 2 IV-days.</p>
-          <div class="mv-sh" aria-hidden="true"><span>Sector</span><span>Median</span><span>Beyond 2</span></div>
-          <div class="mv-listbox" id="mvSec" role="group" aria-label="Sectors by median move in IV-days"></div>
-        </div>
-      </section>
-      <section class="mv-panel mv-rail" id="mvRail" aria-label="Selected name"></section>
-    </div>
+    <section class="ui-card ui-mod mv-hero" id="mvMain" aria-labelledby="mvHeroT">
+      <header class="ui-mod-h"><h2 class="ui-mod-t" id="mvHeroT">Every name</h2><span class="lx-meta" id="mvHeroM"></span><span class="mv-count" id="mvCount"></span></header>
+      <div class="mv-field lx-plot" id="mvField" tabindex="0" role="group" aria-label="Every name along one axis of implied days, stacked where they crowd, under the curve options priced. Arrow keys move from name to name, Enter reads one."></div>
+      <div class="mv-plot" id="mvPlot" hidden></div>
+      <div class="mv-secs" id="mvSecBox" hidden>
+        <div class="mv-sh" aria-hidden="true"><span>Sector</span><span class="mv-sax lx-plot" id="mvSecAxis"></span><span>Median</span><span>Beyond 2</span></div>
+        <div class="mv-seclist" id="mvSec" role="group" aria-label="Sectors by median move in implied days"></div>
+      </div>
+      <footer class="mv-foot"><span class="mv-fnote" id="mvFnote"></span><span class="mv-secnote" id="mvSecNote"></span><button type="button" class="ui-more" id="mvSecMore" aria-haspopup="dialog" hidden>Show all</button></footer>
+      <p class="visually-hidden" id="mvFieldSaid" aria-live="polite"></p>
+    </section>
+    <section class="ui-card ui-mod mv-names" id="mvLists" aria-labelledby="mvNowH">
+      <header class="ui-mod-h"><h2 class="ui-mod-t" id="mvNowH">Largest moves</h2>
+        <div class="mv-ctl"><div id="mvEarn"></div><div id="mvDir"></div><label class="mv-sel"><span class="visually-hidden">Sector</span><select id="mvSector" aria-label="Sector"><option value="">All sectors</option></select></label><button type="button" class="ui-more" id="mvClear" hidden>Clear</button></div>
+      </header>
+      <div class="mv-table" id="mvNow"></div>
+      <p class="mv-empty" id="mvEmpty" hidden></p>
+      <footer class="mv-foot" id="mvNowNote"></footer>
+    </section>
+    <section class="ui-card ui-mod mv-card" id="mvRail" aria-labelledby="mvCardT">
+      <header class="ui-mod-h mv-chead" id="mvCardH"><h2 class="ui-mod-t mv-ct" id="mvCardT">The name</h2></header>
+      <div class="mv-detail" id="mvDetail"></div>
+    </section>
   </div>
-  <dialog class="mv-dlg" id="mvMoreDlg" aria-labelledby="mvMoreT"><div class="dg"><h2 id="mvMoreT"></h2><p id="mvMoreP"></p><div class="mv-grid3" id="mvMoreG"></div><div class="x"><button type="button" class="link" id="mvMoreX">Close</button></div></div></dialog>
-  <dialog class="mv-dlg" id="mvSecDlg" aria-labelledby="mvSecT"><div class="dg"><h2 id="mvSecT"></h2><p id="mvSecP"></p><div class="mv-secg" id="mvSecG"></div><div class="x"><button type="button" class="link" id="mvSecX">Close</button></div></div></dialog>
-  <dialog class="mv-dlg" id="mvInfoDlg" aria-labelledby="mvInfoT"><div class="dg"><h2 id="mvInfoT">How to read this page</h2><div class="body" id="mvInfoB"></div><div class="x"><button type="button" class="link" id="mvInfoX">Close</button></div></div></dialog>
+  <dialog class="mv-dlg tl-dlg is-wide" id="mvSecDlg" aria-labelledby="mvSecT"><div class="dg"><h2 id="mvSecT"></h2><p id="mvSecP"></p><div class="mv-secg" id="mvSecG"></div><div class="x"><button type="button" class="link" id="mvSecX">Close</button></div></div></dialog>
+  <dialog class="mv-dlg tl-dlg" id="mvInfoDlg" aria-labelledby="mvInfoT"><div class="dg"><h2 id="mvInfoT">How to read this page</h2><div class="body" id="mvInfoB"></div><div class="x"><button type="button" class="link" id="mvInfoX">Close</button></div></div></dialog>
+  <dialog class="mv-dlg tl-dlg tl-sheet mv-sheet" id="mvCardDlg" aria-labelledby="mvCardT"><div class="dg"><div id="mvCardIn"></div><div class="x"><button type="button" class="link" id="mvCardX">Close</button></div></div></dialog>
 `,
   });
 }
@@ -1315,67 +1344,74 @@ export function waterfallPage({ username = "", push = false } = {}) {
     username,
     chrome: false,
     styles: ["/assets/css/flows-waterfall.css"],
-    scripts: ["/assets/js/flows-fresh.js", "/assets/js/flows-rt.js", "/assets/js/flows-waterfall.js"],
+    scripts: ["/assets/js/flows-fresh.js", "/assets/js/flows-rt.js", "/assets/js/flows-lux-fall.js", "/assets/js/flows-waterfall.js"],
     body: `
   <p class="visually-hidden" id="wfStatus" role="status">Connecting to the prints…</p>
-  <div class="wf" id="wf">
+  <div class="wf" id="wf" data-source="none">
     <div class="wf-title" data-fx-hero>
       <h1 id="fxTitle">Waterfall</h1>
-      <span class="wf-sub">Option prints scored as they print</span>
       <div class="wf-stamp" id="wfStamp"><span class="wf-dot" data-state="pending" aria-hidden="true"></span><span id="wfStampT">Connecting</span></div>
+      <div class="wf-tools">${bell ? `
+        <button type="button" class="lx-ib wf-ibtn" id="wfPushBtn" aria-label="Notifications" aria-haspopup="dialog" title="Notifications">${glyph("bell")}</button>` : ""}
+        <button type="button" class="lx-ib wf-ibtn" id="wfInfoBtn" aria-label="How a print is scored" aria-haspopup="dialog" title="How a print is scored">${glyph("info")}</button>
+      </div>
     </div>
-    <dl class="wf-strip" id="wfStrip">
-      <div class="wf-k"><dt><span class="wf-kl">Prints read</span><span class="wf-ks" aria-hidden="true">Read</span></dt><dd id="wfRead">—</dd></div>
-      <div class="wf-k"><dt><span class="wf-kl">Passed every gate</span><span class="wf-ks" aria-hidden="true">Passed</span></dt><dd id="wfPass">—</dd></div>
-      <div class="wf-k"><dt><span class="wf-kl">Flagged</span><span class="wf-ks" aria-hidden="true">Flagged</span></dt><dd id="wfFlag">—</dd></div>
-      <div class="wf-k"><dt><span class="wf-kl">Strong</span><span class="wf-ks" aria-hidden="true">Strong</span></dt><dd id="wfStrong">—</dd></div>
-      <div class="wf-k"><dt><span class="wf-kl">Clusters</span><span class="wf-ks" aria-hidden="true">Clusters</span></dt><dd id="wfClu">—</dd></div>
-      <div class="wf-k"><dt><span class="wf-kl">Behind the print</span><span class="wf-ks" aria-hidden="true">Behind</span></dt><dd id="wfLag">—</dd></div>
-    </dl>
-    <div class="wf-seg3" id="wfSeg3"></div>
-    <div class="wf-stage" id="wfStage" data-view="prints">
-      <section class="ui-card ui-mod wf-main" id="wfMain" aria-labelledby="wfMainT">
-        <header class="ui-mod-h wf-ph">
-          <h2 class="ui-mod-t" id="wfMainT">Prints</h2>
-          <div class="wf-ctl" id="wfLevel"></div>
-          <div class="wf-ctl" id="wfRight"></div>
-          <label class="wf-find"><span class="visually-hidden">Show one ticker</span><input id="wfFind" type="search" placeholder="Ticker" autocomplete="off" spellcheck="false" maxlength="10" inputmode="text"></label>
-        </header>
-        <section class="wf-live" id="wfLive" data-state="pending" aria-labelledby="wfLiveT">
-          <span class="wf-live-g" aria-hidden="true">${glyph("neuron")}</span>
-          <div class="wf-live-b">
-            <div class="wf-live-h"><h3 class="wf-live-t" id="wfLiveT">Neuron live read</h3><span class="wf-live-at" id="wfLiveAt"><i aria-hidden="true"></i><span>Waiting for the first read</span></span></div>
-            <p class="wf-live-x" id="wfLiveX">The Neuron reads the windows the feed flags every five minutes in the session and writes what it sees here.</p>
-          </div>
-          <button type="button" class="wf-btn wf-live-more" id="wfLiveMore" aria-haspopup="dialog" disabled>Reads</button>
-        </section>
-        <div class="wf-held" id="wfHeld" hidden><button type="button" class="wf-held-b" id="wfResume"></button></div>
+    <div class="wf-lead">
+      <p class="wf-say" id="wfSay">Reading the last session.</p>
+      <span class="wf-days-k" id="wfDaysK" hidden>Strong clusters<br>by session</span>
+      <ol class="wf-days" id="wfDays" aria-label="Sessions"></ol>
+    </div>
+    <section class="ui-card ui-mod wf-hero" id="wfHero" aria-labelledby="wfHeroT">
+      <header class="ui-mod-h wf-hh"><h2 class="ui-mod-t" id="wfHeroT">Gates</h2><span class="lx-meta" id="wfHeroM">prints left, log scale</span></header>
+      <header class="ui-mod-h wf-hh is-field"><h2 class="ui-mod-t" id="wfFieldT">Strong clusters</h2><span class="lx-meta" id="wfFieldM">by time and score</span><span class="wf-sides" id="wfSides"><span class="wf-side is-up" title="Clusters of calls bought, with their premium"></span><span class="wf-side is-down" title="Clusters of puts bought, with their premium"></span></span></header>
+      <div class="wf-scene lx-plot lx-bleed" id="wfScene" tabindex="0" role="group" aria-roledescription="chart" aria-label="Prints left after each gate, then the strong clusters by time. Arrow keys read each one."></div>
+      <dl class="wf-strip" id="wfStrip">
+        <div class="wf-k" data-k="read"><dt>Read</dt><dd id="wfRead">—</dd></div>
+        <div class="wf-k" data-k="pass"><dt>Passed</dt><dd id="wfPass">—</dd></div>
+        <div class="wf-k" data-k="flag"><dt>Flagged</dt><dd id="wfFlag">—</dd></div>
+        <div class="wf-k" data-k="strong"><dt>Strong</dt><dd id="wfStrong">—</dd></div>
+        <div class="wf-k" data-k="clu"><dt>Clusters</dt><dd id="wfClu">—</dd></div>
+        <div class="wf-k" data-k="lag"><dt>Behind the print</dt><dd id="wfLag">—</dd></div>
+      </dl>
+      <div class="visually-hidden"><p id="wfSceneSaid" role="status"></p><table id="wfFunnel"><caption>Where every print stopped</caption><thead><tr><th scope="col">Gate</th><th scope="col">Prints</th><th scope="col">Share</th></tr></thead><tbody></tbody></table></div>
+    </section>
+    <section class="ui-card ui-mod wf-main" id="wfMain" aria-labelledby="wfMainT">
+      <header class="ui-mod-h wf-ph">
+        <h2 class="ui-mod-t" id="wfMainT">Clusters</h2>
+        <div class="wf-ctl" id="wfView" hidden></div>
+        <div class="wf-ctl" id="wfLevel" hidden></div>
+        <div class="wf-ctl" id="wfRight"></div>
+        <label class="wf-find"><span class="visually-hidden">Show one ticker</span><input id="wfFind" type="search" placeholder="Ticker" autocomplete="off" spellcheck="false" maxlength="10" inputmode="text"></label>
+      </header>
+      <div class="wf-held" id="wfHeld" hidden><button type="button" class="wf-held-b" id="wfResume"></button></div>
+      <div class="wf-clu" id="wfClusters"></div>
+      <div class="wf-prints" id="wfPrints" hidden>
         <div class="wf-cols" aria-hidden="true"><span>Time</span><span>Contract</span><span class="n">Premium</span><span class="n">Size</span><span class="n">Vol ÷ OI</span><span>Score</span></div>
-        <ol class="wf-list" id="wfList" aria-labelledby="wfMainT"></ol>
-        <div class="wf-empty" id="wfEmpty" hidden></div>
-        <div class="wf-footrow"><div class="wf-foot" id="wfFoot"></div><div class="wf-tools">
-      <button type="button" class="wf-ibtn" id="wfPastBtn" aria-label="Past sessions" aria-haspopup="dialog" title="Past sessions">${glyph("cal")}</button>${bell ? `
-      <button type="button" class="wf-ibtn" id="wfPushBtn" aria-label="Notifications" aria-haspopup="dialog" title="Notifications">${glyph("bell")}</button>` : ""}
-      <button type="button" class="wf-ibtn" id="wfInfoBtn" aria-label="How a print is scored" aria-haspopup="dialog" title="How a print is scored">${glyph("info")}</button>
-        </div></div>
+        <ol class="wf-list" id="wfList" aria-label="Prints"></ol>
+      </div>
+      <div class="wf-empty" id="wfEmpty" hidden></div>
+      <div class="wf-foot" id="wfFoot"></div>
+    </section>
+    <section class="ui-card ui-mod wf-card" id="wfCard" aria-labelledby="wfCardT">
+      <header class="ui-mod-h wf-ph" id="wfCardH"><h2 class="ui-mod-t" id="wfCardT">The cluster</h2></header>
+      <div class="wf-detail" id="wfDetail" aria-live="polite"></div>
+    </section>
+    <section class="ui-card ui-mod wf-aside" id="wfAside" aria-label="The Neuron and the record">
+      <section class="wf-live" id="wfLive" data-state="pending" aria-labelledby="wfLiveT">
+        <header class="ui-mod-h wf-live-h"><h2 class="ui-mod-t" id="wfLiveT">Neuron live read</h2><span class="lx-meta wf-live-at" id="wfLiveAt"><i aria-hidden="true"></i><span>Waiting for the first read</span></span><button type="button" class="ui-more wf-live-more" id="wfLiveMore" aria-haspopup="dialog" disabled>Reads</button></header>
+        <p class="wf-live-x" id="wfLiveX">The Neuron reads the flagged windows every five minutes in the session.</p>
       </section>
-      <section class="ui-card ui-mod wf-aside" id="wfAside" aria-labelledby="wfAsideT">
-        <header class="ui-mod-h wf-ph"><h2 class="ui-mod-t visually-hidden" id="wfAsideT">The session</h2><div class="wf-ctl" id="wfTabs"></div></header>
-        <div class="wf-nns" id="wfNotes"></div>
-        <div class="wf-clu" id="wfClusters" hidden></div>
-        <div class="wf-fun" id="wfFunnel" hidden></div>
-        <div class="wf-rec" id="wfRecord" hidden></div>
+      <div class="wf-nns" id="wfNotes" hidden></div>
+      <section class="wf-recs" aria-labelledby="wfRecT">
+        <header class="ui-mod-h"><h2 class="ui-mod-t" id="wfRecT">The record</h2><div class="wf-ctl wf-rec-c" id="wfRecM"></div></header>
+        <div class="wf-rec" id="wfRecord"></div>
       </section>
-      <section class="ui-card ui-mod wf-card" id="wfCard" aria-labelledby="wfCardT">
-        <header class="ui-mod-h wf-ph"><h2 class="ui-mod-t" id="wfCardT">The print</h2></header>
-        <div class="wf-detail" id="wfDetail" aria-live="polite"></div>
-      </section>
-    </div>
+    </section>
   </div>
   <dialog class="wf-dlg" id="wfInfoDlg" aria-labelledby="wfInfoT"><div class="dg"><h2 id="wfInfoT">How a print is scored</h2><div class="body" id="wfInfoB"></div><div class="x"><button type="button" class="link" id="wfInfoX">Close</button></div></div></dialog>
   <dialog class="wf-dlg" id="wfLiveDlg" aria-labelledby="wfLiveDlgT"><div class="dg"><h2 id="wfLiveDlgT">The Neuron's reads this session</h2><ol class="wf-lives" id="wfLiveList"></ol><div class="x"><button type="button" class="link" id="wfLiveDlgX">Close</button></div></div></dialog>
-  <dialog class="wf-dlg wf-past" id="wfPastDlg" aria-labelledby="wfPastT"><div class="dg"><h2 id="wfPastT">Past sessions</h2><div class="wf-pb" id="wfPastB"><p class="wf-pmsg" role="status">Reading the kept sessions…</p></div><div class="x"><button type="button" class="link" id="wfPastCsv" disabled>Download CSV</button><button type="button" class="link" id="wfPastX">Close</button></div></div></dialog>
-  <i hidden data-defer="fall-past" data-src="${v("/assets/js/flows-export.js")}" data-css="${v("/assets/css/flows-waterfall-past.css")}"></i>
+  <dialog class="wf-dlg wf-cardd" id="wfCardDlg" aria-labelledby="wfCardT"><div class="dg"><div id="wfCardIn"></div><div class="x"><button type="button" class="link" id="wfCardX">Close</button></div></div></dialog>
+  <i hidden data-defer="fall-past" data-src="${v("/assets/js/flows-export.js")}"></i>
   <i hidden data-defer="fall-past" data-src="${v("/assets/js/flows-waterfall-past.js")}"></i>${bell ? `
   <dialog class="wf-dlg wf-push" id="wfPushDlg" aria-labelledby="wfPushT"><div class="dg"><h2 id="wfPushT">Notifications</h2><div class="body"><p class="wf-pmsg" id="wfPushMsg" role="status">Reading this device.</p><p>When a cluster turns strong in the session, this device is told its ticker, side, score, premium and time in TRT. The message is encrypted for this device and passes through its browser's push service.</p></div><div class="x"><button type="button" class="link" id="wfPushRetry" hidden>Try again</button><button type="button" class="link" id="wfPushOn" hidden>Turn on</button><button type="button" class="link" id="wfPushOff" hidden>Turn off</button><button type="button" class="link" id="wfPushTest" hidden>Send a test</button><button type="button" class="link" id="wfPushX">Close</button></div></div></dialog>
   <i hidden data-defer="fall-push" data-src="${v("/assets/js/flows-waterfall-push.js")}"></i>` : ""}
@@ -1396,7 +1432,7 @@ export function flowlabPage({ username = "" } = {}) {
   });
 }
 
-export function ledgerPage({ username = "", live = false } = {}) {
+export function ledgerPage({ username = "", live = false, books = false } = {}) {
   const deferred = live ? `<i hidden data-defer="ledger-live" data-src="${v("/assets/js/flows-rt.js")}" data-css="${v("/assets/css/flows-sfc-live.css")}"></i>
   <i hidden data-defer="ledger-live" data-src="${v("/assets/js/flows-ledger.bundle.js")}"></i>
   <i hidden data-defer="ledger-live" data-src="${v("/assets/js/flows-sfc-live.js")}"></i>` : "";
@@ -1408,7 +1444,7 @@ export function ledgerPage({ username = "", live = false } = {}) {
     chrome: false,
     styles: LEDGER_STYLES,
     scripts: LEDGER_SCRIPTS,
-    body: ledgerBody(glyph, deferred),
+    body: ledgerBody(glyph, deferred, books),
   });
 }
 
@@ -1590,117 +1626,94 @@ export function politicalPage({ username = "", now = Date.now() } = {}) {
 export function strategyPage({ username = "" } = {}) {
   return flowsDocument({
     title: "Strategy",
-    description: "Price any listed option structure on the smile, with the same engine as the server.",
-    active: "strategy", username, chrome: false, chart: true,
-    styles: ["/assets/css/flows-tools.css"],
-    scripts: ["/assets/js/flows-quant.bundle.js", "/assets/js/flows-strategy.js"],
+    description: "Tonight's structures and any you build, drawn as profit and loss over the outcomes the options and the name's own model expect.",
+    active: "strategy", username, chrome: false, first: "strategy",
+    styles: ["/assets/css/flows-strategy.css"],
+    scripts: ["/assets/js/flows-quant.bundle.js", "/assets/js/flows-lux-payoff.js", "/assets/js/flows-strategy.js"],
     body: `
-  <div class="tl" id="sgMain">
-    <header class="tl-hero" id="sgHero" data-fx-hero>
-      <div class="tl-id">
-        <h1 class="tl-t"><span id="sgTitle" data-fx-title>Strategy</span><span class="tl-sub" id="sgSub"></span></h1>
-        <div class="tl-px" id="sgPx"></div>
+  <p class="visually-hidden" id="sgStatus" role="status">Reading tonight's ideas.</p>
+  <div class="sg" id="sgMain" data-mode="ideas" data-empty="1">
+    <div class="sg-title" data-fx-hero>
+      <h1 id="sgTitle" data-fx-title>Strategy</h1>
+      <div class="sg-views" id="sgViews"></div>
+      <span class="sg-stamp" id="sgStamp"></span>
+      <div class="sg-tools">
+        <form class="sg-find" id="sgEntry" role="search" autocomplete="off" action="/flows/strategy/" method="get">
+          <label class="visually-hidden" for="sgTicker">Symbol</label>
+          <input id="sgTicker" name="t" type="text" inputmode="latin" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Symbol" enterkeyhint="go" maxlength="10">
+          <button type="submit" class="sg-load">Load</button>
+        </form>
+        <button type="button" class="lx-ib" id="sgInfo" aria-label="How to read this page" title="How to read this page" aria-haspopup="dialog">${glyph("info")}</button>
       </div>
-      <form class="tl-find" id="sgEntry" role="search" autocomplete="off" action="/flows/strategy/" method="get">
-        <label class="visually-hidden" for="sgTicker">Symbol</label>
-        ${glyph("search")}
-        <input id="sgTicker" name="t" type="text" inputmode="latin" autocapitalize="characters" autocorrect="off"
-               spellcheck="false" placeholder="Symbol" enterkeyhint="go">
-        <button type="submit" class="sg-load">Load</button>
-      </form>
-    </header>
-    <p class="visually-hidden" id="sgStatus" role="status">Enter a symbol to begin.</p>
-    <section class="ui-card tl-build" id="sgPick" aria-labelledby="sgPickH" hidden>
-      <h2 class="visually-hidden" id="sgPickH">Structure and expiry</h2>
+    </div>
+    <div class="sg-lead">
+      <p class="sg-say" id="sgSay">Reading tonight's ideas.</p>
+      <dl class="sg-facts" id="sgFacts"></dl>
+    </div>
+    <p class="sg-note" id="sgNote" hidden></p>
+    <section class="ui-card ui-mod sg-pay" id="sgPay" aria-labelledby="sgPayT">
+      <header class="ui-mod-h"><h2 class="ui-mod-t" id="sgPayT">Payoff</h2><span class="lx-meta" id="sgPayM"></span><span class="sg-acts" id="sgActs"></span></header>
+      <div class="sg-stage">
+        <div class="sg-rail" id="sgRail" role="group" aria-label="Strikes" hidden></div>
+        <div class="sg-scene lx-plot" id="sgPayoff" tabindex="0" role="img" aria-label="Payoff"></div>
+      </div>
     </section>
-    <div class="ui-grid tl-grid" id="sgGrid"></div>
+    <section class="ui-card ui-mod sg-pick" id="sgPick" aria-labelledby="sgPickT">
+      <header class="ui-mod-h"><h2 class="ui-mod-t" id="sgPickT">Tonight's ideas</h2><span class="lx-meta" id="sgPickM"></span><span class="sg-right"><span id="sgDirC" hidden></span><button type="button" class="ui-more" id="sgAll" aria-haspopup="dialog" hidden>All</button></span></header>
+      <div class="sg-exp" id="sgExp" role="radiogroup" aria-label="Expiry" hidden></div>
+      <div class="sg-list" id="sgList"></div>
+      <div class="sg-tiles" id="sgTiles" role="radiogroup" aria-label="Structure" hidden></div>
+    </section>
+    <section class="ui-card ui-mod sg-pos" id="sgPos" aria-labelledby="sgPosT">
+      <header class="ui-mod-h"><h2 class="ui-mod-t" id="sgPosT">The position</h2><span class="lx-meta" id="sgPosM"></span><span class="sg-right"><span id="sgBasisC" hidden></span><button type="button" class="ui-more" id="sgMore" aria-haspopup="dialog" title="Every figure of this position">All figures</button></span></header>
+      <div class="sg-body" id="sgPosB"></div>
+    </section>
   </div>
   <section id="sgRefusePanel" hidden aria-labelledby="sgRefuseH">
-    <h2 id="sgRefuseH">What this page will not tell you</h2>
-    <dl class="sg-refuse">
+    <h2 id="sgRefuseH">What this page leaves out</h2>
+    <dl>
       <dt>Buying power reduction</dt>
-      <dd>Refused. It is a broker&#39;s number, not the market&#39;s: the same short put reduces buying power by
-        different amounts at two brokers on the same afternoon, and by different amounts again in a
-        portfolio-margin account. Nothing in the feed&#39;s specification mentions buying power, margin or
-        collateral anywhere in its 28,755 lines. The capital shown here is the maximum loss of a defined-risk
-        position, or the exchange&#39;s Reg-T minimum formula for an uncovered one, and it is labelled as such.</dd>
-      <dt>Conditional value at risk</dt>
-      <dd>Published only under the real-world law. A tail expectation is an average over a distribution; this page
-        takes it over the GARCH law the name&#39;s card publishes, at expiry, and prints nothing when no card
-        carries one. It never takes a tail over the risk-neutral density, which prices risk rather than
-        forecasting it.</dd>
+      <dd>It is a broker&#39;s number and differs between two brokers on one afternoon. Capital here is the most a defined
+        position can lose, or the exchange&#39;s minimum formula for an uncovered one, and says which.</dd>
+      <dt>A tail under the options&#39; own odds</dt>
+      <dd>The mean of the worst 5% is taken under the name&#39;s own model and is a dash when no card carries one. Option
+        prices weigh risk; they do not forecast it.</dd>
       <dt>Beta-weighted delta</dt>
-      <dd>Published, with its terms stated. It is not delta times beta. It is delta &#215; beta &#215; (this
-        stock&#39;s price &#247; the index&#39;s price), so it needs a reference index and that index&#39;s live
-        price, and it is a different number against a different index. When either is missing the reading is an
-        em dash, never a zero.</dd>
+      <dd>It is delta &#215; beta &#215; (this stock&#39;s price &#247; the index&#39;s price), so it needs a live index price.
+        Without one it is a dash, never a zero.</dd>
       <dt>A share leg</dt>
-      <dd>Offered. A covered call and a collar carry 100 shares per lot, valued at spot, so their payoff and their
-        capital include the stock.</dd>
+      <dd>A covered call and a collar carry 100 shares a lot at the price now, so their payoff and capital include the stock.</dd>
     </dl>
-    <p>The expiry line is model-free. At expiry an option is worth its intrinsic value, so the solid line is
-      arithmetic on the strikes, the premiums and the underlying: no volatility, no interest rate, no dividend
-      and no distribution. The maximum profit, the maximum loss and the breakevens are read off that line and are
-      exact to the quotes they were built from. A position with unbounded loss reports unbounded rather than a
-      large number, because there is no number there to report.</p>
-    <p>The today line re-prices every leg on this expiry&#39;s fitted smile with Black-76 against a put-call parity
-      forward, so the dividend is implied by the book rather than assumed, and the rate is the card&#39;s. It
-      holds the smile sticky in moneyness as spot moves. It is least accurate where the smile is extrapolated,
-      beyond the last quoted strike, and it is only as good as the fit grade beside it.</p>
-    <p>Options can lose their entire premium, and a short call&#39;s loss has no upper bound. This is a
-      calculator, not advice.</p>
   </section>
   <div id="sgCopy" hidden>
-      <p data-k="ctx-dash">An em dash for beta means the feed has none, never a beta of zero.</p>
-      <p data-k="ctx-earn">A contract that outlives an earnings report is a different trade at the same premium.</p>
-      <p data-k="about">Pick a name and a structure; the engine chooses each strike by delta on this expiry&#39;s fitted smile and prices the position exactly as the server does. Drag a strike and everything re-prices in the page.</p>
-      <p data-k="struct">Twenty-two structures from the engine&#39;s catalogue. Each chooses its expiry inside its own window of days to expiry and its strikes by forward delta on the fitted smile, snapped to a listed, two-sided strike.</p>
-      <p data-k="struct-risk">A tile marked with the slashed shield sells an option no other leg of it covers. Its capital is the exchange&#39;s Reg-T formula rather than a maximum loss, its grade is capped at 2, and a short call among its legs can lose without limit.</p>
-      <p data-k="struct-picks">Numbered tiles are the engine&#39;s own ranking on this expiry, by expected value under the real-world law per dollar of capital, among structures graded at least 1.</p>
-      <p data-k="struct-nopick">The engine ranked nothing on this expiry, so no tile is numbered.</p>
-      <p data-k="exp">Each chip is one listed expiry, with its calendar days to expiry from the session and a bar for how many contracts it lists. Chips inside the structure&#39;s window are underlined. The book is read one expiry at a time.</p>
-      <p data-k="exp-oi">The list came from open interest rather than the session&#39;s activity, so no expiry carries its contract count.</p>
-      <p data-k="payoff">Profit and loss per lot against the underlying. The white line is the payoff at expiry; the blue line is the position&#39;s value today on the fitted smile.</p>
-      <p data-k="payoff-exact">The expiry line is model-free and it is exact: at expiry an option is worth its intrinsic value, so nothing on that line needs a volatility, a rate or a distribution. Profit is above the zero rule and loss below it; the sign is carried by position, never by colour alone, and the green columns mark where the position ends in profit.</p>
-      <p data-k="payoff-today">The today line re-prices every leg on the fitted smile with Black-76 against a put-call parity forward, holding the smile sticky in moneyness as spot moves. It is least accurate where the smile is extrapolated, beyond the last quoted strike.</p>
-      <p data-k="payoff-pu">The position is net long calls, so its profit rises without limit as the underlying rises. There is no number there, so none is printed.</p>
-      <p data-k="payoff-lu">The position is net short calls. A share has no upper bound, so neither does this loss, which is why it is reported as unbounded and not as a large number.</p>
-      <p data-k="payoff-put">A share cannot trade below zero, so this loss is bounded: the &#39;unlimited downside&#39; often said of a naked short put is not what the arithmetic says.</p>
-      <p data-k="payoff-drag">Drag a strike handle, or focus it and use the arrow keys, to move a leg to the next listed strike with a two-sided quote. Everything on the page re-prices in the browser, with the same engine code the server runs.</p>
-      <p data-k="odds">The chance the position ends in profit at expiry, under the market&#39;s own risk-neutral density read off the smile (implied) and under the real-world law simulated from this name&#39;s GARCH model (real world). The gap between them is the edge the position carries if the model is right.</p>
-      <p data-k="odds-ev">Discounted expectation of the payoff under each law, less the position&#39;s cost at the chosen basis, per lot. Under the implied density a position bought at its model value is worth zero by construction, so a negative implied EV is the spread you pay to trade.</p>
-      <p data-k="odds-grade">The weakest of five parts: the smile fit, the legs&#39; liquidity, the real-world model, whether the edge keeps its sign under three laws, and how an earnings date inside the expiry is handled.</p>
-      <p data-k="greeks">Dollar greeks of the whole position per lot, from Black-Scholes at each leg&#39;s own smile volatility with the carry the parity forward implies. Theta and charm are per calendar day.</p>
-      <p data-k="greeks-bw">Withheld. It needs the position delta, this name&#39;s beta and a live price for the reference index, and at least one of those is absent. It is NOT delta times beta, so there is no cheaper version of it to print instead.</p>
-      <p data-k="greeks-ror">Expected value under the real-world law divided by the capital the position ties up: the engine&#39;s own ranking key.</p>
-      <p data-k="scen">Profit and loss per lot if spot moves by a multiple of the expiry&#39;s at-the-money sigma, at four points in time, with implied volatility shifted in parallel by the control above.</p>
-      <p data-k="scen-method">Every cell re-prices every leg on the fitted smile, sticky in moneyness, at the chosen basis. The ringed cell is today at spot with volatility unchanged, which equals the today line at spot.</p>
-      <p data-k="legs">One row per leg. Buy and Sell switch a leg&#39;s side, the stepper sets how many contracts, and editing any of these turns the structure into a custom position.</p>
-      <p data-k="legs-mid">Halfway between bid and ask; no one is obliged to trade there</p>
-      <p data-k="legs-fill">Mid plus a quarter of the spread, the engine&#39;s execution assumption</p>
-      <p data-k="legs-nat">The ask on every buy and the bid on every sell: what crossing the spread costs</p>
+      <p data-k="about">Ideas are the structures the engine kept tonight, one for each name, on the quotes stored with the name&#39;s card. Build reads a name&#39;s book now and lets you move every strike.</p>
+      <p data-k="pic">The thick line is profit or loss a lot at expiry. It is arithmetic on strikes and premiums, so it is exact to the quotes.</p>
+      <p data-k="lights">Each light is one outcome in 200 under the name&#39;s own model of its moves, green where the position gains. The pale curve holds as many outcomes as options priced.</p>
+      <p data-k="today">The dashed line is the position&#39;s value today, every leg priced again on the fitted smile. It is least sure beyond the last quoted strike.</p>
+      <p data-k="drag">In Build, drag a strike or focus it and use the arrow keys. It stops at listed strikes with a two-sided quote.</p>
+      <p data-k="rule">Best grade first, then the average outcome for each dollar at risk. The average is under the name&#39;s own model, at the fill.</p>
+      <p data-k="band">The bar shows how far that average moves when the model is changed. A bar that crosses zero has no settled sign.</p>
+      <p data-k="grade">The grade is the weakest of five parts: the smile&#39;s fit, the legs&#39; liquidity, the model, whether the edge keeps its sign, and how a report inside the expiry is handled.</p>
+      <p data-k="fill">Fill is the mid plus a quarter of the spread. Mid is halfway; natural is the ask on every buy and the bid on every sale.</p>
+      <p data-k="link">A link to a built position carries its contracts and never their prices, so tomorrow it reads the book again.</p>
+      <p data-k="not">Options can lose their whole premium, and a short call&#39;s loss has no upper bound. This is a calculator, not advice.</p>
+      <p data-k="payoff-pu">Net long calls, so its profit rises as long as the stock does. There is no number there to print.</p>
+      <p data-k="payoff-lu">Net short calls, and a share has no upper bound, so neither does this loss.</p>
+      <p data-k="greeks-bw">Beta-weighted delta needs this name&#39;s beta and a live index price, and at least one is absent.</p>
       <p data-k="no-legs">No listed strikes on {d} reach the deltas a {s} is built from.</p>
-      <p data-k="why-jade">These strikes no longer make a jade lizard: the credit does not cover the call spread&#39;s width, so the position carries upside risk the structure exists to remove.</p>
-      <p data-k="why-quote">A leg has no two-sided quote on the book the engine read, so the position has no mid to price from.</p>
-      <p data-k="ctx">every reading on this page is measured from. Re-loading the symbol re-reads it; picking another expiry does not, because a second read per pick would spend a shared feed quota to re-learn a number the page already holds and can date.</p>
-      <p data-k="exp-q">{n} of {m} contracts read at {d} carry a two-sided quote. Strike handles snap only to those.</p>
-      <p data-k="exp-cut">{w} of this expiry is CUT OFF: the provider caps a page at {n} contracts and this page reads {p} of them per side, so strikes beyond those are not listed here at all.</p>
-      <p data-k="exp-off">the provider returned belonged to a different expiry or option type and were dropped, so treat the strike list as incomplete.</p>
+      <p data-k="why-jade">The credit no longer covers the call spread&#39;s width, so these strikes do not make a jade lizard.</p>
+      <p data-k="why-quote">A leg has no two-sided quote on this book, so the position has no mid to price from.</p>
       <p data-k="no-back">No listed expiry sits in a {s}&#39;s back-month window behind {d}.</p>
-      <p data-k="st-fail">Nothing below was read — this is the request failing, not the market being quiet.</p>
-      <p data-k="st-list">the expiry list did not come back, so there is nothing to pick from. The price above was read; this one request was not.</p>
-      <p data-k="st-none">was read and lists no option expiries. That is a reading about the name, not a failure of this page.</p>
-      <p data-k="st-book">Nothing is priced because nothing was read, which is not the same as this expiry being empty.</p>
-      <p data-k="no-q">The engine bundle did not load, so nothing on the smile can be computed in this page.</p>
+      <p data-k="st-fail">The request failed; it says nothing about the market.</p>
+      <p data-k="st-list">the expiry list did not come back. The price was read; this one request was not.</p>
+      <p data-k="st-none">was read and lists no option expiries.</p>
+      <p data-k="st-book">Nothing is priced because nothing was read.</p>
       <p data-k="no-fit">No smile could be fitted to this expiry&#39;s quotes, so no leg can be priced on it.</p>
-      <p data-k="bad-read">did not come back. Nothing here is computed from a partial position.</p>
-      <p data-k="bad-gone">is no longer listed at that expiry. The contract was read for and is not in the book, so remove the leg.</p>
-      <p data-k="bad-quote">A position with one unpriced leg has an unknown cost, not a smaller one.</p>
-      <p data-k="law-none">no card with a GARCH law is published for {t} this session, so there is no real-world distribution to take a probability over</p>
-      <p data-k="pts">Profit and loss at expiry at each turning point; between two rows it is a straight line.</p>
-      <p data-k="bad-sym">That is not a symbol this page accepts: one to ten characters, starting with a letter.</p>
-      <p data-k="empty">No symbol yet. Enter one above and the lab reads its option book, fits the smile and prices the structure you pick on it.</p>
-      <p data-k="legs-link">A link to this page carries the legs as contracts with signed quantities and never their prices: a quote is a fact about a moment, and a link opened tomorrow re-reads the book.</p>
+      <p data-k="bad-read">did not come back, and a part of a position is never priced.</p>
+      <p data-k="bad-gone">is not in the book at that expiry any more, so remove the leg.</p>
+      <p data-k="bad-quote">With one leg unpriced the cost is unknown.</p>
+      <p data-k="bad-sym">That is not a symbol: one to ten characters, starting with a letter.</p>
+      <p data-k="empty">The page reads its book, fits the smile and prices the structure you pick.</p>
   </div>`,
   });
 }
