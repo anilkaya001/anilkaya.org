@@ -1515,7 +1515,7 @@
     dockEl.replaceChildren(h("span", { class: "ft-dock-l" }, "Open in place"),
       ...mods.map(([m, label]) => { const b = h("button", { class: "ft-dock-b", type: "button", "data-mod": m, "aria-pressed": "false" }, label); b.addEventListener("click", () => openSheet(m, b)); return b; }),
       ...gone.map(([m, label]) => { const why = DOCK_WHY[m] || "Not built for this name."; return h("button", { class: "ft-dock-b", type: "button", "aria-disabled": "true", "data-mod": m, title: why, "aria-label": label + ": " + why, onclick: () => { const w = dockEl.querySelector(".ft-dock-why"); if (w) w.textContent = label + ": " + why; } }, label); }),
-      ...(drawHref() ? [h("a", { class: "ft-dock-go", href: drawHref() }, "Draw your view")] : []),
+      ...(drawHref() ? [h("a", { class: "ft-dock-go", href: drawHref(), "aria-label": "Draw your view" }, "Draw", h("span", null, "\u00a0your view"))] : []),
       h("span", { class: "ft-dock-why", role: "status" }),
       h("span", { class: "ft-dock-sp" }),
       h("a", { class: "ft-dock-a", href: "#ftGrid", "aria-expanded": String(!!STATE.all), onclick: (e) => { e.preventDefault(); closeSheet(true); STATE.all = !STATE.all; showGrid(); paintDock(); if (STATE.all) enterGrid(); else window.scrollTo({ top: 0, behavior: "instant" }); } }, STATE.all ? "Back to one screen" : "Every module, as one page"));

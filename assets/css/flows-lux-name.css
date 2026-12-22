@@ -196,6 +196,7 @@
 .flows-body[data-lux="1"] .ft-dock-a:hover { color: var(--label-1); }
 .flows-body[data-lux="1"] .ft-dock-go { display: inline-flex; align-items: center; height: 28px; padding: 0 11px; border-radius: var(--lx-r-ctl); color: var(--label-1); font: 500 13px / 1 var(--font-text); text-decoration: none; }
 .flows-body[data-lux="1"] .ft-dock-go:hover { background: var(--fill-3); }
+@media (min-width: 900px) and (max-width: 999.98px) { .flows-body[data-lux="1"] .ft-dock-go span { display: none; } }
 .flows-body[data-lux="1"] .ftsf-chip { min-height: 0; height: 28px; flex-direction: row; align-items: center; justify-content: flex-start; gap: 6px; padding: 0 9px; border-radius: var(--lx-r-cell); background: none; box-shadow: none; color: var(--label-2); font: 400 12px / 1 var(--font-text); }
 .flows-body[data-lux="1"] .ftsf-chip b { font: inherit; }
 .flows-body[data-lux="1"] .ftsf-chip .ftsf-fit { overflow: hidden; color: var(--label-3); font: var(--lx-f-micro); text-transform: lowercase; text-overflow: ellipsis; white-space: nowrap; }
@@ -444,6 +445,7 @@
   .flows-body[data-lux="1"] .ft-dock-b::before { content: "\203A" / ""; order: 2; color: var(--label-3); font: 400 15px / 1 var(--font-text); }
   .flows-body[data-lux="1"] .ft-dock-go { justify-content: space-between; height: 48px; padding: 0; border-radius: 0; box-shadow: 0 1px 0 var(--sep); font-weight: 400; }
   .flows-body[data-lux="1"] .ft-dock-go:hover { background: none; }
+  .flows-body[data-lux="1"] .ft-dock-go span { margin-right: auto; }
   .flows-body[data-lux="1"] .ft-dock-go::after { content: "\203A" / ""; color: var(--label-3); font: 400 15px / 1 var(--font-text); }
   .flows-body[data-lux="1"] .ft-dock-a { grid-column: 1 / -1; justify-content: space-between; min-height: 48px; font: 400 13px / 1 var(--font-text); }
 }
