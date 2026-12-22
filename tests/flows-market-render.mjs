@@ -5,7 +5,7 @@ import { luxRead, readWith, luxFaults, settled } from "./lib/lux-audit.mjs";
 import { audit, focusAudit } from "./lib/design2-audit.mjs";
 
 const ONLY = process.env.MK_ONLY ? new RegExp(process.env.MK_ONLY) : null, MINUS = "\u2212", VIEWS = ["floor", "tide", "sectors", "volatility", "flow"];
-const MOVED = { session: "tide", context: "tide", indices: "sectors", voldesk: "volatility", network: "flow", prints: "flow", extremes: "flow", relations: "flow" };
+const MOVED = { session: "tide", context: "tide", indices: "sectors", voldesk: "volatility", network: "flow", prints: "flow", extremes: "flow" };
 const W = build({ seed: 3 }), T = W.truth, names = [...T.name.values()], alerts = W.body.flowalerts.rows, END = (list) => list[list.length - 1], sum = (list) => list.reduce((a, b) => a + b, 0);
 const NICE = { "Consumer Cyclical": "Cyclicals", "Consumer Defensive": "Defensives", "Communication Services": "Communications", "Financial Services": "Financials", "Basic Materials": "Materials", "Real Estate": "Real estate", Healthcare: "Health care" }, nice = (s) => NICE[s] || s;
 const amount = (text) => { const m = /([+\u2212]?)\$?([\d.,]+)([KMB]?)/.exec(String(text).trim()); return m ? (m[1] === MINUS ? -1 : 1) * Number(m[2].replace(/,/g, "")) * ({ K: 1e3, M: 1e6, B: 1e9 }[m[3]] || 1) : null; };
@@ -202,6 +202,12 @@ async function moved(page, t) {
   }
 }
 
+async function outward(page, t) {
+  const went = page.waitForRequest((r) => new URL(r.url()).pathname === "/flows/field/", { timeout: 6000 }).then(() => true, () => false);
+  await page.evaluate(() => { location.hash = "#view=relations"; });
+  t(await went, "the address that showed how names relate opens the Field");
+}
+
 async function sparing(page, t) {
   const first = await files(page);
   t(first.includes("flows-market-floor.js") && !first.some((f) => /-(?:tide|sectors|vol|flow)\.js|-net\.js/.test(f)), "a view's own code is read when the view is asked for", first);
@@ -261,7 +267,7 @@ const STEPS = [
   { id: "flow", hash: "#view=flow", view: "flow", o: {}, steps: [flow] },
   { id: "phone-floor", o: { size: "phone" }, steps: [read, floor, based] },
   { id: "phone-tide", hash: "#view=tide", view: "tide", o: { size: "phone" }, steps: [tide, shares] },
-  { id: "addresses", o: {}, steps: [sparing, moved, walked] },
+  { id: "addresses", o: {}, steps: [sparing, moved, walked, outward] },
   { id: "arrival", o: () => ({ hold: gate(/./), wait: false }), steps: [arrived] },
   { id: "arrival-phone", o: () => ({ size: "phone", hold: gate(/./), wait: false }), steps: [arrived] },
   ...[false, true].flatMap((back) => VIEWS.map((id) => inTurn(id, back))),
@@ -299,6 +305,7 @@ const A = "/assets/js/flows-market", PLANTED = [
   ["a month's shares under the day's heading", A + "-tide.js", "F.money(r.usd, true), { k: \"u\"", "F.money(r.sum, true), { k: \"u\"", "#view=tide", "tide", [shares], /beside its own options/],
   ["correlation labels over each other", A + "-vol.js", "      tags.forEach((t, i) => { t.at = Math.max(t.at, i ? tags[i - 1].at + tags[i - 1].w + gap : x0); });\n      for (let i = tags.length - 1, lim = x1; i >= 0; i--) { tags[i].at = Math.max(x0, Math.min(tags[i].at, lim - tags[i].w)); lim = tags[i].at - gap; }", "", "#view=volatility", "volatility", [scale], /inside the pane/, { size: "wide" }],
   ["old addresses forgotten", A + ".js", "return MOVED.get(word) || word;", "return word;", "", "floor", [moved], /old address/],
+  ["relations kept on a page that no longer draws them", A + ".js", 'if (word === "relations") {', 'if (word === "relation") {', "", "floor", [outward], /opens the Field/],
   ["a failure with no way back", A + ".js", "      head.append(again);\n", "", "", "floor", [quiet("quiet", "The flagged windows could not be read.", true)], /one way to ask again/, { fail: /./, wait: false }],
   ["a pane that never leaves its rest", A + "-floor.js", "      kit.back(body);\n", "", "", "floor", [floor], /the floor is drawn/, { wait: false, settle: 6000 }],
 ];

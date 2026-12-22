@@ -95,6 +95,21 @@ function moves() {
   return level(82) + line([[80, 5], [80, 82]], "e") + line([[40, 5], [40, 82]], "h") + line([[120, 5], [120, 82]], "h") + dots(all.filter((p) => Math.abs(p[0] - 80) < 24), "d1") + dots(all.filter((p) => { const a = Math.abs(p[0] - 80); return a >= 24 && a < 40; }), "d2") + dots(all.filter((p) => Math.abs(p[0] - 80) >= 40), "d3");
 }
 
+function screen() {
+  const next = dice(19), bars = (y, h, peak, wide) => range(18, (i) => { const u = (i - peak) / wide; return [6 + i * 2.6, y, h * Math.exp(-u * u / 2) * (0.75 + 0.35 * next())]; });
+  const own = [bars(24, 17, 5, 4), bars(49, 17, 11, 4.4), bars(74, 17, 8, 3.2)], held = [[2, 8], [11, 17], [0, 9]];
+  const all = range(96, () => { const u = next(), v = next() + next() + next() - 1.5; return [66 + 88 * u, 44 - (u - 0.45) * 26 + v * 26]; });
+  const inside = (p) => p[0] < 104 && p[1] < 40;
+  return own.map((list, k) => lines(list.filter((_, i) => i < held[k][0] || i > held[k][1]).map(([x, y, h]) => [[x, y], [x, y - h]]), "r") + lines(list.filter((_, i) => i >= held[k][0] && i <= held[k][1]).map(([x, y, h]) => [[x, y], [x, y - h]]), "c") + level(list[0][1] + 1.5, "e", 4, 53)).join("")
+    + line([[60, 6], [60, 84]], "e") + dots(all.filter((p) => !inside(p)), "d1") + dots(all.filter(inside), "d3") + lines([[[64, 6], [104, 6]], [[104, 6], [104, 40]], [[104, 40], [64, 40]]], "h");
+}
+
+function field() {
+  const next = dice(29), near = () => (next() + next() + next() - 1.5) / 1.5, seat = range(11, (i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / 11; return [80 + 56 * Math.cos(a), 45 + 31 * Math.sin(a)]; });
+  const all = seat.flatMap(([x, y]) => range(15, () => [x + 17 * near(), Math.min(86, Math.max(4, y + 12 * near()))])), hub = [118, 27], own = range(5, (i) => { const a = 0.5 + i * 1.26; return [hub[0] + 15 * Math.cos(a), hub[1] + 10 * Math.sin(a)]; });
+  return lines(own.map((p) => [hub, p]), "b") + dots(all.filter((_, i) => i % 5), "d1") + dots(all.filter((_, i) => i % 5 === 0), "d2") + dots([...own, [34, 62], [78, 78], [48, 20]], "d2") + dots([hub, [36, 60], [80, 80]], "d3");
+}
+
 function name() {
   const close = [70, 66, 69, 61, 55, 58, 50, 53, 46, 39, 43, 35, 38, 30, 34, 41, 37, 44, 40, 34, 37].map((y, i) => [6 + i * 4.1, y]), next = dice(14), last = close[20];
   const body = [], wick = [];
@@ -156,6 +171,7 @@ const GROUPS = Object.freeze([
     ["Rotation", "/flows/rotation/", "Which funds lead and fade", rotation, "hasRotation"],
   ]],
   ["Which names stand out?", [
+    ["Screener", "/flows/screen/", "Every name, every measure", screen, "hasScreen"],
     ["Bullish", "/flows/long/", "Names that lean up, ranked", () => board(1)],
     ["Bearish", "/flows/short/", "Names that lean down, ranked", () => board(-1)],
     ["Watchlist", "/flows/watch/", "Names close to a side", watch],
@@ -171,18 +187,19 @@ const GROUPS = Object.freeze([
     ["Political", "/flows/political/", "What Congress disclosed", political],
   ]],
   ["How would I trade it?", [
-    ["Strategy", "/flows/strategy/", "Structures against your view", strategy],
+    ["Strategy", "/flows/strategy/", "Structures for your view", strategy],
     ["Premium desk", "/flows/desk/", "What selling premium pays", desk],
   ]],
   ["What does it add up to?", [
     ["Home", "/flows/", "The session on one screen, with the Neuron's brief", home],
+    ["Field", "/flows/field/", "Every name as one light", field, "hasField"],
   ], "rest"],
   ["Is it working?", [
     ["Status", "/flows/status/", "Freshness and limits", status, "owner"],
   ]],
 ]);
 
-const COLUMNS = 7;
+const COLUMNS = 8;
 
 export function atlasGroups(access = {}) {
   const open = GROUPS.map(([ask, tools, rest]) => ({ ask, rest: rest === "rest", tools: tools.filter((t) => !t[4] || access[t[4]] === true) })).filter((g) => g.tools.length);
@@ -213,7 +230,7 @@ export function atlasBody(access = {}) {
     <nav class="am-map" aria-label="Every page, by question">${groups.map((g, i) => `
       <section class="ui-card ui-mod am-q" data-n="${g.tools.length}" data-span="${g.span}" aria-labelledby="am-q${i}">
         <h2 id="am-q${i}">${g.ask}</h2>
-        <ul>${g.tools.map((t) => tool(t, g.rest ? g.span : 1)).join("")}
+        <ul>${g.tools.map((t, k) => tool(t, g.rest && !k ? g.span - g.tools.length + 1 : 1)).join("")}
         </ul>
       </section>`).join("")}
     </nav>
