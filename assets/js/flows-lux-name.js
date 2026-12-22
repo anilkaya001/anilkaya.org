@@ -313,7 +313,8 @@
     n.append(n.lnl, n.lnv, n.lnr, n.lnn);
     n.dataset.info = UI.info(() => {
       const c = n.lnc || {}, info = n.parentNode && n.parentNode.lnInfo, own = info && typeof info[id] === "function" ? info[id]() || {} : {};
-      return { asOf: c.live && NOW.row ? F.time(NOW.row.at) : null, title: own.title || c.label + (c.unit ? " " + c.unit : ""), lead: own.lead || c.lead || null, facts: (own.facts || []).concat(c.facts || []), notes: (own.notes || []).concat(own.lead && c.lead ? [c.lead] : []) };
+      if (c.split && c.split.info) return c.split.info(c);
+      return { asOf: c.live && NOW.row ? F.time(NOW.row.at) : null, title: own.title || c.label + (c.unit ? " " + c.unit : ""), lead: own.lead || [c.lack, c.lead].filter(Boolean).join(" ") || null, facts: (own.facts || []).concat(c.facts || []), notes: (own.notes || []).concat(own.lead && c.lead ? [c.lead] : []) };
     });
     return n;
   }
@@ -325,7 +326,8 @@
       open = open.filter((n) => n.lnl.scrollWidth > n.lnl.clientWidth);
       for (const n of open) { const alt = SHORT[n.lnc.id] || []; put(n.lnu, ""); if (k >= 0) put(n.lnk, alt[Math.min(k, alt.length - 1)] || n.lnc.label); }
     }
-    const said = [...row.children].filter((n) => n.lnc && n.lnn && n.lnc.note);
+    for (const n of row.children) if (n.lnt && n.lnc && n.lnc.split) for (const t of n.lnc.split.lines) { put(n.lnt, t); if (n.lnn.scrollWidth <= n.lnn.clientWidth) break; }
+    const said = [...row.children].filter((n) => n.lnc && n.lnn && n.lnc.note && !n.lnt);
     for (const n of said) put(n.lnn, n.lnc.note);
     const over = () => said.filter((q) => q.lnn.scrollWidth > q.lnn.clientWidth);
     for (const n of over()) put(n.lnn, n.lnc.brief || n.lnc.note.replace(/ of \d+$/, ""));
@@ -359,7 +361,21 @@
   }
   const follow = (wake, card) => { NOW.wake = wake; if (card && !NOW.card) NOW.card = card; read(); };
 
-  const TOTAL = { v: null };
+  const TOTAL = { v: null }, SPLIT = { ticker: null, v: null, last: null };
+  function split(ticker, v) {
+    SPLIT.ticker = ticker;
+    SPLIT.v = v;
+    if (NOW.card) { if (NOW.paint && NOW.card.ticker === ticker) NOW.paint(); } else if (SPLIT.last && SPLIT.last[0].isConnected) paintCells(...SPLIT.last);
+  }
+  function marks(list) {
+    const W = 6, H = 13, mid = H / 2, svg = s("svg", { class: "ln-m", viewBox: "0 0 " + (list.length * W + 1) + " " + H, width: list.length * W + 1, height: H, "aria-hidden": "true" });
+    s("path", { class: "ln-m-0", d: "M0 " + mid + "H" + (list.length * W + 1) }, svg);
+    list.forEach((m, i) => {
+      const len = Math.max(1, Math.abs(m.v) * (mid - 0.5)), hollow = !m.sure && len > 2;
+      s("rect", { class: "ln-m-b", "data-tone": m.tone, "data-sure": m.sure ? "1" : "0", x: 1 + i * W + (hollow ? 0.5 : 0), y: f1((m.v >= 0 ? mid - len : mid) + (hollow ? 0.5 : 0)), width: W - 2 - (hollow ? 1 : 0), height: f1(len - (hollow ? 1 : 0)) }, svg);
+    });
+    return svg;
+  }
   function paintStrip(host, card, cardX, hist, info) {
     NOW.card = card;
     NOW.paint = () => paintStrip(host, card, cardX, hist, info);
@@ -369,6 +385,9 @@
     ask();
   }
   function paintCells(host, cells, info, label) {
+    const day = SPLIT.v && (!NOW.card || NOW.card.ticker === SPLIT.ticker) ? cells.find((c) => c.id === "day") : null;
+    if (day) { day.split = SPLIT.v.marks ? SPLIT.v : null; day.lack = SPLIT.v.note || null; }
+    SPLIT.last = [host, cells, info, label];
     let row = host.querySelector(":scope > .ln-strip");
     if (!row) { row = h("div", { class: "ln-strip", role: "group" }); host.replaceChildren(row); }
     row.setAttribute("aria-label", label);
@@ -383,8 +402,10 @@
       by.delete(c.id);
       n.lnc = c;
       if (row.children[i] !== n) row.insertBefore(n, row.children[i] || null);
-      put(n.lnv, c.fig || ""); put(n.lnn, c.note || "");
-      n.setAttribute("aria-label", [c.label + (c.unit ? " " + c.unit : ""), c.fig || "loading", c.note].filter(Boolean).join(", "));
+      put(n.lnv, c.fig || "");
+      if (c.split) { n.lnt = n.lnt || h("span", null); n.lnn.replaceChildren(marks(c.split.marks), n.lnt); put(n.lnt, c.split.lines[0]); } else { n.lnt = null; put(n.lnn, c.note || ""); }
+      n.toggleAttribute("data-split", !!c.split);
+      n.setAttribute("aria-label", [c.label + (c.unit ? " " + c.unit : ""), c.fig || "loading", c.split ? c.split.say : c.note].filter(Boolean).join(", "));
       n.toggleAttribute("data-wait", !!c.wait && !c.fig);
       n.toggleAttribute("data-was", !!c.was);
       n.lnv.dataset.tone = c.fig && c.tone !== "white" ? c.tone : "";
@@ -810,5 +831,5 @@
   document.addEventListener("oracle:pill", ask);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(ask);
 
-  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { luxName: Object.freeze({ total: () => TOTAL.v, card, deck, strip: paintStrip, cells: paintCells, now, take, follow, beat: read, held, trace, strikes, claims, cited, runs, spans, fitReading, say, model }) }));
+  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { luxName: Object.freeze({ total: () => TOTAL.v, card, deck, strip: paintStrip, split, cells: paintCells, now, take, follow, beat: read, held, trace, strikes, claims, cited, runs, spans, fitReading, say, model }) }));
 })();

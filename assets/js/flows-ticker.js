@@ -67,7 +67,7 @@
   const behind = (card) => isoOk(card.sessionDate) && card.sessionDate < UI.freshness.market().expected;
   const etDay = (t) => { const d = new Date(t || NaN); return isNaN(d) ? null : d.toLocaleDateString("en-CA", { timeZone: "America/New_York" }); };
   function joined(x, card) {
-    if (!x || typeof x !== "object") return { status: "absent" };
+    if (!x || typeof x !== "object") return { status: "absent", failed: true };
     if (!isoOk(x.sessionDate) || !isoOk(card.sessionDate) || x.sessionDate === card.sessionDate) return x;
     return x.sessionDate < card.sessionDate ? { ...x, off: x.sessionDate } : { status: "absent", off: x.sessionDate, earnings: x.earnings };
   }
@@ -429,12 +429,16 @@
     renderChips(card, pm);
   }
 
-  const SPLIT = { api: null };
+  const SPLIT = { api: null, card: null };
   function seatWhy(card) {
-    const el = $("ftWhy");
-    if (!el || !UI.defer) return;
-    el.hidden = card.ticker === "SPY";
-    if (!el.hidden) UI.defer("why").then(() => { const W = window.FlowsUI.tickerWhy; if (W) SPLIT.api = W.mount(el, { card, point: () => pricePoint(card) }); });
+    if (!UI.defer || SPLIT.card === card || !document.querySelector('i[data-defer="why"]')) return;
+    SPLIT.card = card;
+    if (SPLIT.api) SPLIT.api.stop();
+    SPLIT.api = null;
+    UI.defer("why").then(() => {
+      const W = window.FlowsUI.tickerWhy;
+      if (W && SPLIT.card === card) SPLIT.api = W.mount({ card, cardX: () => STATE.cardX, sessions: candlesOf(card).length, days: () => { if ($("m-days")) openSheet("m-days", document.querySelector('#ftChips [data-cell="day"]')); } });
+    });
   }
 
   function kindTag(card) {
@@ -529,7 +533,6 @@
     const slots = last.querySelectorAll("[data-c]");
     cells.forEach((c, i) => put(slots[i], c));
     if (mode === "read" && slots[1].dataset.tone !== dTone) slots[1].dataset.tone = dTone;
-    if (SPLIT.api) SPLIT.api.update();
   }
 
   function renderChips(card, pm) {
@@ -1419,7 +1422,7 @@
     return true;
   }
 
-  const DRESSED = ["m-ideas", "m-worlds", "m-hedge", "m-tape", "m-movelab", "m-network", "m-volmap", "m-fin", "m-private"];
+  const DRESSED = ["m-ideas", "m-worlds", "m-hedge", "m-tape", "m-movelab", "m-days", "m-network", "m-volmap", "m-fin", "m-private"];
   function sheetOf(card) {
     const eng = engineOf(card), entries = shownIdeas(card, STATE.neuron).filter((e) => e.kind === "engine");
     return { card, eng, cardX: STATE.cardX || {}, hist: STATE.hist || {}, tape: STATE.tape || null, spot: spotOf(card), closes: candlesOf(card).map((r) => [r.d, r.c]), ideas: entries, levels: levelsOf(card), expiry: GLANCE.expiry || null, quotes: eng ? quotesSaid(eng) : "", grade: vettedGrade, copy: T };
@@ -2974,15 +2977,11 @@
     UI.defer("volmap", { when: "visible", el: host, label: "The volatility map" }).then(() => { const f = window.FlowsUI.volMap; if (f) f.mount(host, raw); });
   }
 
-  const DAYS = { host: null };
 
   function buildDays(card) {
-    if (!UI.defer || !$("ftDays") || !candlesOf(card).length) return;
-    const host = DAYS.host || (DAYS.host = h("div", { class: "is-slot" }, UI.silent(ST("quiet", "The comparison loads when this module comes into view.", "Loading"), "Days like this", 140)));
-    const raw = { card, hist: STATE.hist };
-    mod({ id: "m-days", title: "Days like this", span: [12, 12], st: OK, body: [host], index: 4,
+    if (!UI.defer || !$("ftDays") || !document.querySelector('i[data-defer="sheets"]') || !candlesOf(card).length) return;
+    mod({ id: "m-days", title: "Days like this", span: [12, 12], st: OK, body: [UI.silent(ST("quiet", "The comparison loads when this module comes into view.", "Loading"), "Days like this", 140)], index: 4,
       info: () => { const f = window.FlowsUI.daysLike; return f ? f.info() : { lead: "The comparison loads when this module comes into view." }; } });
-    UI.defer("days", { when: "visible", el: host, label: "The comparison" }).then(() => { const f = window.FlowsUI.daysLike; if (f) f.mount(host, raw); });
   }
 
   const VERDICT_HOME = { parent: verdictEl.parentNode, before: verdictEl.nextSibling };
@@ -3150,6 +3149,7 @@
       info("this name", () => ({ title: card.ticker + (card.nm ? SEP + card.nm : ""), asOf: "Session " + card.sessionDate, lead: card.depth === "quote" ? "One read of the feed\u2019s screener row for this name." : "No option chain was read for this name this session.",
         facts: [["Sector", card.sector], ["Type", card.type], ["Size", card.rank ? "#" + card.rank + " of " + card.n : null], ["No card because", card.why === "gated" ? "the earnings gate" : card.why === "pending" ? "it publishes with tonight\u2019s run" : "outside this session\u2019s coverage"]] })));
     paintPrice(card, true);
+    seatWhy(card);
     parkVerdict();
     gridEl.hidden = true;
     if (dockEl) dockEl.hidden = true;

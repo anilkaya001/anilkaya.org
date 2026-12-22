@@ -799,8 +799,9 @@
   }
 
   const skin = (m) => { m.classList.add("ls", "is-skin"); return true; };
-  const LAZY = { "m-movelab": "movelab", "m-network": "network" };
-  const PAINT = { "m-volmap": skin, "m-fin": skin, "m-private": skin, "m-movelab": movelab, "m-network": network, "m-ideas": ideas, "m-worlds": worlds, "m-hedge": hedging, "m-tape": tape };
+  const LAZY = { "m-movelab": "movelab", "m-network": "network", "m-days": "days" };
+  const days = (m, x) => window.FlowsUI.daysLike.sheet(m, x, { frame });
+  const PAINT = { "m-volmap": skin, "m-fin": skin, "m-private": skin, "m-movelab": movelab, "m-days": days, "m-network": network, "m-ideas": ideas, "m-worlds": worlds, "m-hedge": hedging, "m-tape": tape };
   function paint(id, m, x) {
     const fn = PAINT[id];
     if (!fn || !m || !x.card || !x.card.panels) return Promise.resolve(false);

@@ -1,116 +1,92 @@
 (() => {
   "use strict";
 
-  const WHY = Object.freeze({ OTHERS: 3, SHOWN: 12, FULL: 0.01, SLACK_MS: 20 * 60 * 1000, AGAIN_MS: 5 * 60 * 1000, RAIL_MS: 2500 });
+  const WHY = Object.freeze({ SHOWN: 7, PHONE: 5, MOST: 0.5, OFFSET: 0.5, CADENCE_MS: 15 * 60 * 1000, SLACK_MS: 60 * 1000, LATE_MS: 45 * 60 * 1000, AGAIN_MS: 5 * 60 * 1000, RETRY_MS: 60 * 1000 });
   const fin = (v) => typeof v === "number" && Number.isFinite(v);
-
-  function reliability(shared, K, k) {
-    const c = fin(shared) ? shared : 0, now = c + (1 - c) / k;
-    return k >= K || !(now > 0) ? 1 : (c + (1 - c) / K) / now;
-  }
-
-  function splitMove(view, { move, market, others = null } = {}) {
-    if (!view || !fin(view.beta) || !fin(move) || !fin(market) || move <= -1 || market <= -1) return null;
-    const r = Math.log1p(move), m = view.beta * Math.log1p(market), listed = Array.isArray(view.others) ? view.others : [], members = [];
-    for (const [t, b] of listed) {
-      const v = others ? others(t) : null;
-      if (fin(v) && v > -1 && fin(b)) members.push({ t, move: v, after: Math.log1p(v) - b * Math.log1p(market) });
-    }
-    const K = listed.length, k = members.length, fitted = view.by !== undefined, alone = fitted && !view.by;
-    const grouped = Boolean(view.by) && fin(view.loading) && k >= WHY.OTHERS;
-    const q = grouped ? reliability(view.shared, K, k) : 1, mean = grouped ? members.reduce((a, x) => a + x.after, 0) / k : null;
-    const g = grouped ? view.loading * q * mean : 0, own = r - m - g, print = Math.abs(r) > 1e-9 ? move / r : 1;
-    const left = view.share ? 1 - view.share.market : 0, held = left > 0 ? Math.min(0.99, view.share.group / left) : 0;
-    const typical = (grouped || alone) && fin(view.typical) && view.typical > 0 ? view.typical * Math.sqrt((1 - held * q) / (1 - held)) : null;
-    return {
-      move, market, beta: view.beta, loading: grouped ? view.loading * q : null, mean, priced: k, of: K, members,
-      parts: [{ id: "market", v: m * print }].concat(grouped ? [{ id: "group", v: g * print }] : [], [{ id: grouped || alone ? "own" : "rest", v: own * print }]),
-      missing: grouped || alone ? null : fitted ? "few" : "unfitted",
-      typical, times: typical ? own / typical : null,
-    };
-  }
-
-  function unitsOf(v, dp, F) {
-    const m = /^(\d+)(?:\.(\d+))?%$/.exec(F.pct(Math.abs(v), dp));
-    return m ? (v < 0 ? -1 : 1) * Number(m[1] + (m[2] || "")) : 0;
-  }
-
-  function footed(values, total, dp, F) {
-    const scale = 10 ** (dp + 2), out = values.map((v) => Math.floor(v * scale + 1e-9));
-    const left = unitsOf(total, dp, F) - out.reduce((a, b) => a + b, 0);
-    values.map((v, i) => [v * scale - out[i], i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, Math.max(0, left)).forEach(([, i]) => { out[i]++; });
-    return out.map((v) => (v === 0 ? 0 : v / scale));
-  }
-
-  function changeOf(strips, t) {
-    const row = strips && strips.rows && strips.rows[t], at = strips && Array.isArray(strips.fields) ? (k) => strips.fields.indexOf(k) : null;
-    if (!Array.isArray(row) || !at) return null;
-    const px = row[at("px")], prev = row[at("prev")], chg = row[at("chg")];
-    return fin(px) && fin(prev) && prev > 0 ? px / prev - 1 : fin(chg) ? chg : null;
-  }
-
-  function choose({ ticker, read, point, strips, cardDay }) {
-    if (!read || !point) return null;
-    const view = read.split || (fin(read.beta) ? { beta: read.beta } : null);
-    if (!view) return null;
-    const fund = view.market ? view.market.t : (read.basis && read.basis.market) || "SPY", own = fin(point.px) && fin(point.prev) && point.prev > 0 ? point.px / point.prev - 1 : null;
-    const late = point.live && strips && strips.fresh && Date.parse(point.readAt) - Date.parse(strips.fresh.readAt) > WHY.SLACK_MS;
-    const wide = late ? null : changeOf(strips, fund), today = fin(wide) ? strips.session : null, shown = point.live ? today : point.day || cardDay;
-    const mine = today !== null && shown === today && fin(own) ? own : today !== null ? changeOf(strips, ticker) : null;
-    const now = fin(mine) ? { day: today, live: true, at: strips.fresh ? strips.fresh.readAt : null, move: mine, market: wide, others: (t) => changeOf(strips, t) } : null;
-    const last = view.others ? new Map(view.others.map((o) => [o[0], o[2]])) : null;
-    const night = last && fin(view.last) ? { day: view.day, live: false, at: null, move: view.day === shown && fin(own) ? own : Math.expm1(view.last), market: Math.expm1(view.market.last), others: (t) => (fin(last.get(t)) ? Math.expm1(last.get(t)) : null) } : null;
-    const pick = night && night.day === shown ? night : now && (now.day === shown || !night || now.day > night.day) ? now : night;
-    return pick ? { view, fund, ...pick, named: pick.day !== shown } : null;
-  }
-
-  const soft = (label) => (typeof label !== "string" || !label ? null : /[A-Z]{2}/.test(label) ? label : label.toLowerCase());
-  const NAMES = Object.freeze({ market: "market", own: "own", rest: "rest" });
   const SHORT = Object.freeze({
-    semiconductors: "chips", technology: "tech", "financial services": "finance", "consumer cyclical": "consumer", "consumer defensive": "staples", "communication services": "media",
-    healthcare: "health", industrials: "industry", "basic materials": "materials", "drug manufacturers": "drugs", "aerospace & defense": "defense", biotechnology: "biotech",
-    "internet content & information": "internet", "medical devices": "devices", "metals funds": "metals", "oil & gas integrated": "oil & gas",
+    semiconductors: "chips", technology: "tech", "financial services": "finance", "consumer cyclical": "consumer", "consumer defensive": "staples", "communication services": "media", healthcare: "health",
+    industrials: "industry", "basic materials": "materials", "drug manufacturers": "drugs", "aerospace & defense": "defense", biotechnology: "biotech", "internet content & information": "internet",
+    "medical devices": "devices", "oil & gas integrated": "oil & gas", "real estate": "property", "software": "software", "computer hardware": "hardware",
   });
+  const soft = (label) => (typeof label !== "string" || !label ? null : /[A-Z]{2}/.test(label) ? label : label.toLowerCase());
+  const nameOf = (s, id, short) => {
+    const label = soft(s.label);
+    if (id === "market") return "the market";
+    if (id === "group") return !label ? "its group" : short ? SHORT[label] || label : label;
+    if (id === "rest") return "beyond the market";
+    return s.named ? s.named.toLowerCase() + " itself" : "its own";
+  };
 
-  function wordings(split, label, day, F) {
-    const cut = footed(split.parts.map((p) => p.v), split.move, 1, F);
-    const say = (group) => { const s = split.parts.map((p, i) => (p.id === "group" ? group : NAMES[p.id]) + " " + F.pct(cut[i], 1, true)).join(", "); return (day ? day + ": " + s : s[0].toUpperCase() + s.slice(1)); };
-    return split.parts.length === 3 && label ? [...new Set([label, SHORT[label] || label, "group"])].map(say) : [say("group")];
+  function wordings(s) {
+    const ps = s.parts.slice().sort((a, b) => Math.abs(b.v) - Math.abs(a.v)), all = ps.reduce((a, p) => a + Math.abs(p.v), 0), top = ps[0], next = ps[1];
+    if (!(all > 0)) return ["no move to split", "no move"];
+    if (s.parts.every((p) => p.sure === false)) return ["no part decided", "undecided"];
+    const say = (id) => [nameOf(s, id, false), nameOf(s, id, true)], bare = (t) => t.replace(/^(the|its) /, ""), out = [];
+    if (next && top.v * next.v < 0 && Math.abs(s.move) < WHY.OFFSET * Math.abs(top.v)) for (const k of [0, 1]) out.push(say(top.id)[k] + " against " + say(next.id)[k], bare(say(top.id)[k]) + " against " + bare(say(next.id)[k]), bare(say(top.id)[1]) + " v " + bare(say(next.id)[1]));
+    else if (Math.abs(top.v) >= WHY.MOST * all || !next) for (const k of [0, 1]) out.push((top.id === "rest" ? "" : "mostly ") + say(top.id)[k]);
+    else for (const k of [0, 1]) out.push(say(top.id)[k] + " and " + say(next.id)[k], bare(say(top.id)[k]) + " and " + bare(say(next.id)[k]));
+    out.push(say(top.id)[1]);
+    return [...new Set(out)].sort((a, b) => b.length - a.length);
   }
 
   function waterfall(parts) {
     let at = 0;
-    const steps = parts.map((p) => { const from = at; at += p.v; return [from, at]; }), all = [0, ...steps.flat()], lo = Math.min(...all), hi = Math.max(...all), span = hi - lo || 1;
+    const steps = parts.map((p) => { const from = at; at += p.v; return [from, at, p.span || 0]; }), all = [0, ...steps.flatMap(([a, b, e]) => [a, b, b - e, b + e])], lo = Math.min(...all), hi = Math.max(...all), span = hi - lo || 1;
     const place = (v) => (v - lo) / span;
-    return { zero: place(0), steps: steps.map(([a, b]) => [place(Math.min(a, b)), place(Math.max(a, b))]), total: [place(Math.min(0, at)), place(Math.max(0, at))] };
+    return { zero: place(0), steps: steps.map(([a, b, e]) => ({ a: place(Math.min(a, b)), b: place(Math.max(a, b)), end: place(b), lo: place(b - e), hi: place(b + e) })), total: { a: place(Math.min(0, at)), b: place(Math.max(0, at)) } };
   }
 
-  const made = (split, fund, F) => split.parts.map((p) => (p.id === "market" ? "Beta " + F.px(split.beta, 2) + ", " + fund + " " + F.pct(split.market, 2, true)
-    : p.id === "group" ? "Loading " + F.px(split.loading, 2) + ", others beyond the market " + F.pct(Math.expm1(split.mean), 2, true)
-      : split.times === null ? null : F.px(Math.abs(split.times), 1) + " times its usual day"));
+  const bp = (F, v, sign) => F.pct(v / 1e4, 2, sign !== false);
+  const made = (s, F) => s.parts.map((p) => (p.id === "market" ? "Beta " + F.px(s.beta, 2) + " \u00d7 " + s.fund + " " + bp(F, s.market)
+    : p.id === "group" ? F.px(s.loading, 2) + " \u00d7 the others\u2019 " + bp(F, s.mean) + " beyond the market"
+      : !fin(s.times) ? null : F.px(Math.abs(s.times), 1) + " \u00d7 its usual day alone, " + F.pct(s.typical, 2)));
 
-  function told(split, view, ticker, F) {
-    const out = [], label = soft(view.label);
-    if (split.missing === "few") out.push("Only " + split.priced + " of its " + split.of + " group names are priced now.");
-    if (split.missing === "unfitted") out.push("The group's part appears after the next nightly run.");
-    if (split.missing === null && !view.by) out.push(ticker + " follows no group closely enough to split further.");
-    if (view.by === "industry" || view.by === "sector") out.push("It belongs to no group, so " + (view.by === "industry" ? "its line of business, " : "its sector, ") + label + ", stands in.");
+  function told(s, ticker, F) {
+    const out = [], label = soft(s.label);
+    if (s.missing === "few") out.push("Only " + s.priced + " of its " + s.of + " " + (s.by === "group" ? "group" : label || "group") + " names " + (s.live ? "are priced now." : "closed on this day."));
+    if (s.missing === null && !s.by && !s.named) out.push(ticker + " follows no group closely enough to split further.");
+    if (s.by === "industry" || s.by === "sector") out.push("In no group, so " + (s.by === "industry" ? "its line of business" : "its sector") + " stands in.");
+    if (s.unpriced) out.push("No price for " + F.day(s.unpriced) + ", so this is " + F.day(s.day) + ".");
     return out;
   }
 
+  const LACK = Object.freeze({
+    market: (t) => t + " is the market here: every other name is split against it.", absent: () => "Not in tonight\u2019s relations.", short: () => "Its split needs 120 sessions on record.", thin: () => "Tonight\u2019s relations could not be read.",
+    unreadable: () => "Tonight\u2019s relations could not be read.", pending: () => "The split appears after the next nightly run.", unsplit: () => "The split appears after the next nightly run.", unpriced: () => "No close for this session, so nothing to split.", failed: () => "The split could not be read.",
+  });
+  function lackOf(body, sessions) {
+    if (!body) return "failed";
+    if (body.split) return body.split.status === "ok" ? null : "unpriced";
+    if (body.status === "ok") return "unsplit";
+    return body.status === "absent" && fin(sessions) && sessions < 121 ? "short" : Object.hasOwn(LACK, body.status) ? body.status : "failed";
+  }
+
+  function due(s, now, open) {
+    if (!open) return null;
+    if (!s || !s.live) return WHY.AGAIN_MS;
+    const at = Date.parse(s.readAt);
+    return Number.isFinite(at) ? Math.max(WHY.RETRY_MS, at + WHY.CADENCE_MS + WHY.SLACK_MS - now) : WHY.AGAIN_MS;
+  }
+
+  function lines(s, o) {
+    const words = wordings(s), late = s.live && o.open && o.now - Date.parse(s.readAt) > WHY.CADENCE_MS + WHY.SLACK_MS, day = s.day === o.day ? null : o.short(s.day);
+    if (day) return words.map((w) => day + ": " + w);
+    if (late) return words.map((w) => o.clock(s.readAt) + ": " + w);
+    return s.live ? words.map((w) => w + " \u00b7 " + o.clock(s.readAt)).concat(words).sort((a, b) => b.length - a.length) : words;
+  }
+
   if (typeof document === "undefined") {
-    globalThis.__WhyTest = Object.freeze({ WHY, reliability, splitMove, unitsOf, footed, changeOf, choose, wordings, waterfall, made, told, soft });
+    globalThis.__WhyTest = Object.freeze({ WHY, wordings, waterfall, made, told, soft, nameOf, lackOf, due, lines, LACK });
     return;
   }
 
   const UI = window.FlowsUI;
   if (!UI) return;
-  const { h, s, F, tone } = UI;
+  const { h, s: svgEl, F, tone, DASH } = UI;
   const holder = document.querySelector('i[data-defer="why"][data-css]');
   const href = holder ? holder.getAttribute("data-css") : null;
   const styled = new Promise((done) => {
-    if (!href) { done(false); return; }
-    if (document.querySelector('link[rel="stylesheet"][href="' + href + '"]')) { done(true); return; }
+    if (!href || document.querySelector('link[rel="stylesheet"][href="' + href + '"]')) { done(true); return; }
     document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href, onload: () => done(true), onerror: () => done(false) }));
   });
   const READS = new Map();
@@ -120,108 +96,86 @@
     return READS.get(ticker);
   }
 
-  function bars(split) {
-    const W = 9, H = 20, mid = H / 2, full = Math.max(WHY.FULL, ...split.parts.map((p) => Math.abs(p.v)));
-    const svg = s("svg", { class: "wy-bars", viewBox: "0 0 " + (W * split.parts.length + 2) + " " + H, width: W * split.parts.length + 2, height: H, "aria-hidden": "true" });
-    split.parts.forEach((p, i) => {
-      const len = Math.max(1, (Math.abs(p.v) / full) * (mid - 1));
-      s("rect", { class: "wy-bar", "data-tone": tone(p.v), x: 2 + i * W, y: p.v >= 0 ? mid - len : mid, width: W - 3, height: len, rx: 1 }, svg);
-    });
-    s("line", { class: "wy-zero", x1: 0, x2: W * split.parts.length + 2, y1: mid, y2: mid }, svg);
-    return svg;
+  const wide = matchMedia("(min-width: 768px)");
+  const pct = (v, sign) => bp(F, v, sign);
+
+  function panel(s, ticker, ctx) {
+    const fall = waterfall(s.parts), how = made(s, F), own = s.reacted && ctx.report ? "Its own, after the report" : s.named ? s.named + " itself" : "Its own", label = s.label || (s.by ? "Its group" : null);
+    const name = (id) => (id === "market" ? "The market" : id === "group" ? label : id === "own" ? own : "Beyond the market");
+    const row = (p, i) => h("div", { class: "wy-row", "data-part": p.id }, h("dt", null, name(p.id)), h("dd", { class: "wy-fig" }, h("b", { "data-tone": p.sure === false ? null : tone(p.v) }, pct(p.v)), p.span === null ? null : h("span", null, "\u00b1 " + F.px(p.span / 100, 2))),
+      h("dd", { class: "wy-track", "aria-hidden": "true", style: { "--z": String(fall.zero) } }, h("i", { "data-tone": tone(p.v), "data-sure": p.sure === false ? "0" : "1", style: { "--a": String(fall.steps[i].a), "--b": String(fall.steps[i].b) } }), p.span === null ? null : h("u", { style: { "--a": String(fall.steps[i].lo), "--b": String(fall.steps[i].hi) } })),
+      how[i] || (p.id === "own" && ctx.report && s.reacted) ? h("dd", { class: "wy-how" }, [p.id === "own" && s.reacted && ctx.report ? ctx.report : null, how[i]].filter(Boolean).join(" ")) : null);
+    const list = h("dl", { class: "wy-fall" }, s.parts.map(row), h("div", { class: "wy-row is-total" }, h("dt", null, ticker), h("dd", { class: "wy-fig" }, h("b", { "data-tone": tone(s.move) }, pct(s.move)), ctx.size ? h("span", null, ctx.size) : null),
+      h("dd", { class: "wy-track", "aria-hidden": "true", style: { "--z": String(fall.zero) } }, h("i", { "data-tone": tone(s.move), "data-sure": "1", style: { "--a": String(fall.total.a), "--b": String(fall.total.b) } }))));
+    const open = s.parts.some((p) => p.sure === false), says = told(s, ticker, F), late = s.live && ctx.open && Date.now() - Date.parse(s.readAt) > WHY.LATE_MS;
+    if (late) says.unshift("No newer prices since " + F.time(s.readAt) + ".");
+    const left = h("section", { class: "wy-c" }, list, open ? h("p", { class: "wy-key" }, h("i", { "aria-hidden": "true" }), "Hollow: the range holds zero, so the sign is not decided.") : null, says.length ? h("p", { class: "wy-say" }, says.join(" ")) : null);
+
+    const usual = [["market", "the market", s.share.market], ["group", soft(label), s.share.group], ["own", s.named ? s.named.toLowerCase() : "its own", s.share.own]].filter((x) => x[0] !== "group" || s.by);
+    left.append(h("div", { class: "wy-usual" }, h("h4", null, "What usually moves it"), h("span", { class: "wy-share", "aria-hidden": "true" }, usual.map((x) => h("i", { "data-part": x[0], style: { "--v": String(Math.max(0, x[2])) } }))),
+      h("ul", null, usual.map((x) => h("li", null, h("i", { "data-part": x[0], "aria-hidden": "true" }), h("b", null, F.pct(x[2] / 100, 0)), " ", x[1])))));
+
+    const mates = s.members.slice().sort((a, b) => Math.abs(b.beyond) - Math.abs(a.beyond) || (a.t < b.t ? -1 : 1)), most = wide.matches ? WHY.SHOWN : WHY.PHONE, top = Math.max(1, ...mates.map((m) => Math.abs(m.beyond)));
+    const right = mates.length ? h("section", { class: "wy-c" }, h("header", { class: "wy-h" }, h("h4", null, label || "Its group"), h("span", null, s.priced + " of " + s.of + " others")),
+      h("table", { class: "wy-tb" }, h("caption", { class: "visually-hidden" }, "The others in " + (soft(label) || "its group")), h("thead", null, h("tr", null, h("th", { scope: "col" }, "Name"), h("th", { scope: "col" }, "Day"), h("th", { scope: "col" }, "Beyond the market"))),
+        h("tbody", null, mates.slice(0, most).map((m) => h("tr", null, h("th", { scope: "row" }, h("a", { href: "/flows/ticker/?t=" + encodeURIComponent(m.t) }, m.t)), h("td", null, pct(m.move)),
+          h("td", null, h("span", { class: "wy-side", "aria-hidden": "true" }, h("i", { "data-tone": tone(m.beyond), style: { "--v": String(m.beyond / top) } })), h("b", { "data-tone": tone(m.beyond) }, pct(m.beyond))))))),
+      mates.length > most ? h("p", { class: "wy-key" }, "The largest; " + (mates.length - most) + " more are in the mean.") : null,
+      s.left.length ? h("p", { class: "wy-say" }, "Left out, on a report day: " + s.left.slice(0, 3).map((m) => m.t + " " + pct(m.move)).join(", ") + (s.left.length > 3 ? " and " + (s.left.length - 3) + " more" : "") + ".") : null) : null;
+
+    const go = h("p", { class: "wy-go" }, h("a", { href: "/flows/moves/#view=own" }, "Every name on its own"), h("a", { href: "/flows/market/#view=relations" }, "All groups"), ctx.days ? h("button", { type: "button", onclick: () => { UI.closeInfo(); ctx.days(); } }, "Days like this") : null);
+    return h("div", { class: "wy-pop", "data-one": right ? null : "1" }, left, right, go);
   }
 
-  function panel(state, ticker) {
-    const { split, view } = state, dp = 2, cut = footed(split.parts.map((p) => p.v), split.move, dp, F), fall = waterfall(split.parts), label = view.label || (view.by ? "Its group" : null);
-    const name = (id) => (id === "market" ? "Market" : id === "group" ? label : id === "own" ? "Its own" : "The rest");
-    const row = (text, note, [a, b], v, cls) => h("div", { class: "wy-row" + (cls || "") }, h("dt", null, text), h("dd", null,
-      h("span", { class: "wy-track", "aria-hidden": "true", style: "--z:" + fall.zero }, h("i", { "data-tone": tone(v), style: "--a:" + a + ";--b:" + b })), h("b", { class: "ui-tnum" }, F.pct(v, dp, true))), note ? h("dd", { class: "wy-how ui-tnum" }, note) : null);
-    const how = made(split, state.fund, F), list = h("dl", { class: "wy-fall" }, split.parts.map((p, i) => row(name(p.id), how[i], fall.steps[i], cut[i])), row(ticker, null, fall.total, split.move, " is-total"));
-    const says = told(split, view, ticker, F).join(" "), node = h("div", { class: "wy-pop" }, list, says ? h("p", null, says) : null);
-
-    if (view.share) {
-      const shares = [["market", "market", view.share.market], ["group", soft(label), view.share.group], ["own", "its own", view.share.own]].filter((x) => x[0] !== "group" || view.by);
-      node.append(h("h4", null, "What usually moves it"), h("div", { class: "wy-share", "aria-hidden": "true" }, shares.map((x) => h("i", { "data-part": x[0], style: "--v:" + Math.max(0, x[2]) }))),
-        h("ul", { class: "wy-keys" }, shares.map((x) => h("li", null, h("i", { "data-part": x[0], "aria-hidden": "true" }), x[1], h("b", { class: "ui-tnum" }, F.pct(x[2], 0))))));
-    }
-    const members = split.members.slice().sort((a, b) => Math.abs(b.move) - Math.abs(a.move) || (a.t < b.t ? -1 : 1)), over = members.length - WHY.SHOWN;
-    if (members.length) node.append(h("h4", null, (label || "Group") + ": " + split.priced + " of " + split.of + " others " + (state.live ? "priced" : "read")),
-      h("ul", { class: "wy-names" }, members.slice(0, WHY.SHOWN).map((m) => h("li", null, h("a", { href: "/flows/ticker/?t=" + encodeURIComponent(m.t) }, h("span", null, m.t), h("b", { class: "ui-tnum", "data-tone": tone(m.move) }, F.pct(m.move, 1, true)))))),
-      over > 0 ? h("p", { class: "wy-more" }, "The largest moves; " + over + " more are counted.") : "");
-    const lab = document.getElementById("m-movelab");
-    node.append(h("p", { class: "wy-go" }, h("a", { href: "/flows/market/#view=relations" }, "All groups"), lab ? h("a", { href: "#m-movelab" }, "Move lab") : null));
-    node.addEventListener("click", (e) => { if (e.target instanceof Element && e.target.closest('a[href^="#"]')) UI.closeInfo(); });
-    return node;
+  function reportOf(cardX, s) {
+    const E = cardX && cardX.earnings, evs = E && Array.isArray(E.events) ? E.events : [], next = E && E.next && E.next.d <= s.day ? E.next : null, past = evs.filter((e) => Array.isArray(e) && e[0] <= s.day).sort((a, b) => (a[0] < b[0] ? 1 : -1))[0];
+    if (!next && !past) return null;
+    const row = next && (!past || next.d > past[0]) ? { d: next.d, when: next.when, move: null } : { d: past[0], when: past[1], move: fin(past[2]) && past[2] > 0 ? past[2] : null };
+    if ((Date.parse(s.day) - Date.parse(row.d)) / 864e5 > 5) return null;
+    return "Reported " + F.day(row.d) + (/post|amc/i.test(String(row.when)) ? ", after the close." : /pre|bmo/i.test(String(row.when)) ? ", before the open." : ".") + (row.move === null ? "" : " Options had priced \u00b1" + F.pct(row.move, 1) + ".");
   }
 
-  function mount(slot, raw) {
-    const prev = slot.__why, ticker = raw.card.ticker, api = { dead: false, state: null, read: null, strips: null };
-    if (prev) prev.stop();
-    slot.__why = api;
-    let asked = 0, waiting = null, shown = null, size = null, off = null;
-    const say = (text, retry) => {
-      const was = slot.firstElementChild;
-      shown = null;
-      api.state = null;
-      if (was && was.classList.contains("is-quiet") && was.textContent === text) return;
-      slot.replaceChildren(retry ? h("button", { class: "wy-line is-quiet", type: "button", onclick: () => { asked = 0; load(); } }, text) : h("p", { class: "wy-line is-quiet" }, text));
-    };
-    const strips = () => { const held = UI.rt && UI.rt.strips ? UI.rt.strips() : null; return held || api.strips; };
+  function mount(raw) {
+    const ticker = raw.card.ticker, api = { dead: false, body: null, state: null, lack: null, ticker };
+    let timer = null, asked = 0, failed = false;
+    const market = () => UI.freshness.market();
+    const isOpen = () => { const m = market(); return Boolean(m.open); };
+    const cellDay = () => { const n = raw.card.lite ? null : window.FlowsUI.luxName && window.FlowsUI.luxName.now ? window.FlowsUI.luxName.now(raw.card) : null; return n ? n.session : raw.card.sessionDate; };
 
-    function ask() {
-      if (waiting || Date.now() - asked < WHY.AGAIN_MS) return;
-      const go = () => { waiting = null; if (api.dead || (UI.rt && UI.rt.strips && UI.rt.strips())) { if (!api.dead) paint(); return; } asked = Date.now(); getJSON("/api/flows/lk?k=strips").then((b) => { api.strips = b && b.rows ? b : null; if (!api.dead) paint(); }).catch(() => { if (!api.dead) paint(true); }); };
-      const railed = UI.rt && UI.rt.transport && UI.rt.transport() !== "off";
-      waiting = setTimeout(go, railed && !asked ? WHY.RAIL_MS : 0);
+    function paint() {
+      const L = window.FlowsUI.luxName;
+      if (api.dead || !L || !L.split) return;
+      const s = api.body && api.body.split && api.body.split.status === "ok" ? api.body.split : null, lack = s ? null : lackOf(api.body, raw.sessions);
+      api.state = s;
+      api.lack = lack;
+      const top = s ? Math.max(1, ...s.parts.map((p) => Math.abs(p.v))) : 1;
+      L.split(ticker, s ? {
+        marks: s.parts.map((p) => ({ v: p.v / top, sure: p.sure !== false, tone: tone(p.v) })),
+        lines: lines(s, { now: Date.now(), open: isOpen(), day: cellDay(), clock: (t) => F.time(t, false), short: (d) => F.day(d) }),
+        say: "Why " + ticker + " moved " + pct(s.move) + " on " + F.day(s.day) + (s.live ? " at " + F.time(s.readAt) : "") + ": " + s.parts.map((p) => nameOf(s, p.id, false) + " " + pct(p.v)).join(", "),
+        info: (cell) => ({ title: "Why " + ticker + " moved", asOf: F.day(s.day) + (s.live ? ", " + F.time(s.readAt) : ", at the close"), node: panel(s, ticker, { open: isOpen(), report: s.reacted ? reportOf(raw.cardX(), s) : null, days: raw.days || null, size: s.day === cellDay() && cell && !cell.was && /implied days/.test(cell.note) ? cell.note : null }) }),
+      } : { note: LACK[lack](ticker), retry: lack === "failed" ? () => load(true) : null });
     }
 
-    function fit() {
-      const b = slot.firstElementChild, t = b && b.querySelector(".wy-t");
-      if (!t || !shown) return;
-      for (const text of shown.concat("Why it moved")) { t.textContent = text; if (b.scrollWidth <= slot.clientWidth + 0.5) break; }
-    }
-
-    function paint(failed) {
-      const read = api.read;
-      if (!read) return;
-      if (!read.split && !fin(read.beta)) { say(read.status === "pending" ? "The market's part appears after tonight's run." : "Its market split needs 120 sessions on record."); return; }
-      const point = raw.point(), body = strips(), got = choose({ ticker, read, point, strips: body, cardDay: raw.card.sessionDate });
-      const wantLive = point.live || (got ? got.named : !read.split);
-      if (wantLive && (!body || (point.live && got && !got.live))) ask();
-      if (!got) {
-        if (failed) say("The split could not be read. Try again.", true);
-        else if (!waiting && asked) say("No split: no market price for this session.");
-        return;
-      }
-      const split = splitMove(got.view, got);
-      if (!split) { say("No split: no change to split."); return; }
-      api.state = { ...got, split };
-      const words = wordings(split, soft(got.view.label), got.named ? F.day(got.day) : null, F), label = "Why " + ticker + " moved " + F.pct(split.move, 2, true) + " on " + F.day(got.day) + ". " + words[0] + ".";
-      let b = slot.firstElementChild;
-      if (!b || b.tagName !== "BUTTON" || b.classList.contains("is-quiet")) {
-        b = h("button", { class: "wy-line", type: "button", "aria-haspopup": "dialog", "aria-expanded": "false" }, bars(split), h("span", { class: "wy-t" }));
-        b.addEventListener("click", () => { const st = slot.__why.state; if (st) UI.openInfo(b, { title: "Why " + ticker + " moved", asOf: F.day(st.day) + (st.live && st.at ? ", " + F.time(st.at) : ""), node: panel(st, ticker) }); });
-        slot.replaceChildren(b);
-      } else b.replaceChild(bars(split), b.firstChild);
-      if (b.getAttribute("aria-label") !== label) b.setAttribute("aria-label", label);
-      if (!shown || shown.join() !== words.join()) { shown = words; fit(); }
+    function plan() {
+      clearTimeout(timer);
+      if (api.dead || document.hidden) return;
+      const wait = failed ? WHY.RETRY_MS : due(api.state, Date.now(), isOpen());
+      if (wait !== null && (failed || !api.lack || api.lack === "unpriced")) timer = setTimeout(() => load(true), wait);
     }
 
     function load(again) {
-      relations(ticker, again).then((body) => { if (api.dead) return; api.read = body; if (body && body.status === "market") { slot.hidden = true; return; } paint(); }).catch(() => { if (!api.dead) say("The split could not be read. Try again.", true); });
+      asked = Date.now();
+      return relations(ticker, again).then((body) => { if (api.dead) return; failed = false; api.body = body; paint(); plan(); }, () => { if (api.dead) return; failed = true; paint(); plan(); });
     }
 
-    api.update = () => { if (!api.dead) paint(); };
-    api.stop = () => { api.dead = true; clearTimeout(waiting); if (size) size.disconnect(); if (typeof off === "function") off(); };
-    styled.then((ok) => {
-      if (api.dead || !ok) return;
-      size = new ResizeObserver(fit);
-      size.observe(slot);
-      if (UI.rt && UI.rt.on) off = UI.rt.on("px", api.update);
-      load(prev && prev.read && prev.read.sessionDate !== raw.card.sessionDate);
-    });
+    const back = () => { if (api.dead) return; if (document.hidden) { clearTimeout(timer); return; } const wait = due(api.state, Date.now(), isOpen()); if (failed || (wait !== null && Date.now() - asked >= Math.min(wait, WHY.AGAIN_MS) && (!api.state || !api.state.live || Date.now() - Date.parse(api.state.readAt) > WHY.CADENCE_MS + WHY.SLACK_MS))) load(true); else { paint(); plan(); } };
+    api.update = paint;
+    api.stop = () => { api.dead = true; clearTimeout(timer); document.removeEventListener("visibilitychange", back); };
+    document.addEventListener("visibilitychange", back);
+    styled.then(() => { if (!api.dead) load(false); });
     return api;
   }
 
-  window.FlowsUI = Object.freeze(Object.assign({}, UI, { tickerWhy: Object.freeze({ mount, relations, ready: styled, choose, splitMove, footed, wordings, waterfall }) }));
+  window.FlowsUI = Object.freeze(Object.assign({}, UI, { tickerWhy: Object.freeze({ mount, relations, panel, ready: styled, wordings, waterfall, lackOf, due, lines, svg: svgEl, DASH }) }));
 })();
