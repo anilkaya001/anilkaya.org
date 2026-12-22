@@ -27,7 +27,7 @@ function judge(M) {
     t(s && s.figure.v === 78e6 + 39e6 && s.tone === "up", "the net is calls less puts at the last reading");
     t(s && s.say === "Calls less puts." && s.year === null, "with no year held it claims no rank");
     t(m.done === true && m.day === DAY && m.said === "Wednesday Mar 18", "the day is named and closed");
-    t(M.figureText(s.figure) === "$117M", "the figure is printed by the site's own rule");
+    t(M.figureText(s.figure) === "+$117.0M", "the net tide is printed in the digits Home prints it in");
     const mid = M.model({ ...BARE, live: TIDE(DAY, FLAT.slice(0, 30)) }, MID);
     t(mid.done === false && /so far\.$/.test(by(mid, "tide").say), "a running session says so far");
     t(M.model({ ...BARE, live: TIDE(DAY, FLAT.slice(0, 5)) }, MID).scenes.length === 0, "five readings are too few");

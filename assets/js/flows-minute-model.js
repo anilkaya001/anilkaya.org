@@ -48,14 +48,16 @@
     return { days, above: days.filter((r) => r.net > last).length, under: days.filter((r) => r.net < last).length, n: days.length };
   }
 
+  const tideUsd = F.unit.of("moneyCompact", { dp: "short", signed: true });
+
   function sceneTide(p, ctx) {
     const tide = ctx.tide, last = tide.pts[tide.pts.length - 1], year = yearOf(p.ledger, tide);
     const less = year && year.above >= year.under, share = year ? (less ? year.above : year.under) / year.n : null;
     return {
       id: "tide", kind: "Net premium", href: "/flows/market/#view=tide", place: "Market", tide, year, at: last.m,
-      figure: { unit: "money", v: last.net }, tone: last.net > 0 ? "up" : last.net < 0 ? "down" : "white",
+      figure: { unit: "money", short: true, v: last.net }, tone: last.net > 0 ? "up" : last.net < 0 ? "down" : "white",
       say: (year ? `${less ? "Below" : "Above"} ${F.pct(share, 0)} of the year\u2019s sessions` : "Calls less puts") + (ctx.done ? "." : ", so far."), share, less,
-      note: `Calls ${F.money(last.call, true)}, puts ${F.money(last.put, true)}, ask side less bid side.`,
+      note: `Calls ${tideUsd(last.call)}, puts ${tideUsd(last.put)}, ask side less bid side.`,
     };
   }
 
@@ -239,7 +241,7 @@
 
   function figureText(f) {
     if (!f) return F.money(null);
-    if (f.unit === "money") return F.money(f.v, f.v < 0);
+    if (f.unit === "money") return f.short ? tideUsd(f.v) : F.money(f.v, f.v < 0);
     if (f.unit === "pct") return F.pct(f.v, f.dp, !!f.signed);
     if (f.unit === "move") return "\u00b1" + F.pct(f.v, f.dp);
     return F.int(f.v);

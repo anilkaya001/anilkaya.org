@@ -257,17 +257,18 @@ async function orbTitle(mutate) {
   await w.close();
 }
 
-for (const [name, key, wantState, wantWord] of [["calm", "SYO002", "calm", "No view"], ["signal", "SYO001", "signal", "Leaning"], ["conflict", "SYO003", "conflict", "Mixed"], ["stale", "SYO004", "stale", "Leaning"], ["building", "SYO005", "calm", "No view"]]) {
+for (const [name, key, wantState, wantWord] of [["calm", "SYO002", "calm", null], ["signal", "SYO001", "signal", "Leaning"], ["conflict", "SYO003", "conflict", "Mixed"], ["stale", "SYO004", "stale", "Leaning"], ["building", "SYO005", "calm", null]]) {
   const w = await boot(browser, { url: TICKER_URL(key), slug: "ticker", html: harnessHtml({ mode: "on", slug: "ticker", active: "ticker" }) });
   await w.page.evaluate(() => { window.__flState.state = "closed"; window.FlowsUI.oracle.mount({}).update(); });
   await w.page.evaluate(() => window.FlowsUI.oracle.open());
   await sleep(500);
-  const st = await w.page.evaluate(() => ({ s: document.getElementById("fxOracle").dataset.state, chip: document.querySelector(".orc-sec[aria-label] .orc-chip") && document.querySelector(".orc-sec .orc-chip").textContent }));
+  const st = await w.page.evaluate((t) => { const chip = document.querySelector(`.orc-sec[aria-label="${t}"] .orc-chip`); return { s: document.getElementById("fxOracle").dataset.state, chip: chip && chip.textContent }; }, key);
   if (name !== "stale" && name !== "building") eq(st.s, wantState, `${name} state`);
-  ok(st.chip && st.chip.includes(wantWord), `${name} chip says ${wantWord}`);
+  ok(wantWord === null ? st.chip === null : st.chip && st.chip.includes(wantWord), wantWord === null ? `${name} has no view, so no chip stands for one (${st.chip})` : `${name} chip says ${wantWord}`);
   const body = await w.page.evaluate(() => document.querySelector(".orc-list").innerText);
   if (name === "calm") ok(body.includes("Nothing stands out."), "a calm name says so");
-  if (name === "building") ok(body.includes("There is no card for this name yet") && body.includes("thin-norm: Too little history") || body.includes("norm: Too little history for this name."), "a building name says what is missing");
+  if (name === "calm") ok(/A usual flagged window\s+\$600K\s+One in ten is above\s+\$4\.00M\s+Windows counted\s+40/.test(body), `and prints what is usual for it: the median flagged window, the one in ten above it and how many were counted (${body.slice(0, 260)})`);
+  if (name === "building") ok(body.includes("There is no card for this name yet") && !/A usual flagged window|Inputs graded|\bnorm\b/.test(body), "a building name says what is missing, with no usual figure and no key of ours");
   if (name === "conflict") ok(body.includes("disagree"), "a conflict names the disagreement");
   if (SHOTS) await w.page.screenshot({ path: path.join(SHOTS, `state-${name}-1440.png`) });
   await w.close();
@@ -505,8 +506,8 @@ async function sheetFit(mutate) {
     });
     need(m.list <= m.content + 8, `${width}: the sheet is sized to what it holds, with no empty band (list ${Math.round(m.list)} px for ${Math.round(m.content)} px of content)`);
     need(m.sheet <= m.vh * 0.7 + 1, `${width}: and never taller than its cap`);
-    need(m.label === "Show the Neuron as" && m.labelledBy === "orcPrefL" && m.inSheet, `${width}: the preference control carries a visible label that names what it sets: ${m.label}`);
-    need(JSON.stringify(m.buttons) === JSON.stringify(["Pill", "Count", "Hidden"]), `${width}: its three choices read as answers to that label: ${m.buttons.join(", ")}`);
+    need(m.label === "Signals in the bar" && m.labelledBy === "orcPrefL" && m.inSheet, `${width}: the preference control carries a visible label that names what it sets: ${m.label}`);
+    need(JSON.stringify(m.buttons) === JSON.stringify(["Words", "Count", "Hidden"]), `${width}: its three choices read as answers to that label: ${m.buttons.join(", ")}`);
     await w.close();
   }
   return fails;
@@ -516,8 +517,85 @@ async function sheetFit(mutate) {
   eq(await sheetFit({}), [], "the resting sheet fits its content at 390 and 1440 and its preference control is labelled");
   for (const [name, mutate] of [
     ["a fixed-height phone sheet", { "flows-oracle.css": (t) => t.replace("    max-height: 70dvh;\n    padding-bottom", "    height: 70dvh;\n    max-height: 70dvh;\n    padding-bottom") }],
-    ["a preference with no visible label", { "flows-oracle.js": (t) => t.replace('h("span", { class: "orc-pref-l", id: "orcPrefL" }, "Show the Neuron as"), ', "") }],
+    ["a preference with no visible label", { "flows-oracle.js": (t) => t.replace('h("span", { class: "orc-pref-l", id: "orcPrefL" }, "Signals in the bar"), ', "") }],
   ]) ok((await sheetFit(mutate)).length > 0, `planted wrong build "${name}" is caught`);
+}
+
+async function pillRoom(mutate) {
+  const fails = [], need = (c, m) => { if (!c) fails.push(m); };
+  const w = await open(browser, { url: TICKER_URL("SYO001"), slug: "ticker", html: harnessHtml({ mode: "on", slug: "ticker", active: "ticker" }), records: {}, topBody: FX.top(), mutate });
+  await waitOracle(w.page);
+  await settle(w.page, 400);
+  const seen = () => w.page.evaluate(() => { const o = document.getElementById("fxOracle"); return { room: parseFloat(document.body.style.getPropertyValue("--orc-pill-w")) || 0, drawn: o.classList.contains("has-pill") && o.dataset.room === "1", told: window.__told, wide: document.querySelector(".orc-pill").getBoundingClientRect().width }; });
+  await w.page.evaluate(() => { window.__told = 0; document.addEventListener("oracle:pill", () => { window.__told += 1; }); });
+  need((await seen()).room === 0, "with no pill the page keeps its room");
+  await flow(w.page, surgeRows("SYO001"));
+  await sleep(500);
+  const loud = await seen();
+  need(loud.drawn && loud.room >= loud.wide && loud.told === 1, `a drawn pill tells the page once how wide it stands (${JSON.stringify(loud)})`);
+  await w.page.setViewportSize({ width: 700, height: 820 });
+  await sleep(500);
+  const tight = await seen();
+  need(tight.drawn ? tight.room > 0 : tight.room === 0, `and where the bar has no room for it, it takes none (${JSON.stringify(tight)})`);
+  await w.page.setViewportSize({ width: 1440, height: 820 });
+  await sleep(500);
+  await w.page.evaluate(() => window.FlowsUI.oracle.open());
+  await sleep(400);
+  need((await seen()).room === 0, "an open panel has no pill, so the room is given back");
+  await w.close();
+  return fails;
+}
+
+{
+  eq(await pillRoom({}), [], "THE PILL ASKS THE PAGE FOR THE ROOM IT STANDS IN, SO A NAME'S SENTENCE NEVER LIES UNDER IT");
+  for (const [name, from, to] of [
+    ["a pill that tells nobody", 'document.dispatchEvent(new CustomEvent("oracle:pill"));', ""],
+    ["a pill that keeps its room when it is gone", 'S.pillW = showPill ? ', "S.pillW = hl ? "],
+    ["a width short of the pill", 'Math.ceil(w) + 12 + "px"', '"40px"'],
+  ]) {
+    let hit = false;
+    const fails = await pillRoom({ "flows-oracle.js": (t) => { hit = t.split(from).length === 2; return t.replace(from, () => to); } });
+    ok(hit, `the planted build "${name}" finds its line`);
+    ok(fails.length > 0, `planted wrong build "${name}" is caught`);
+  }
+}
+
+async function noteRead(mutate) {
+  const fails = [], asked = [], need = (c, m) => { if (!c) fails.push(m); };
+  const note = { status: "ok", summary: "The 2026-10-13 session saw 151 names scored. The bullish side was led by SYO001 at +81 with conviction 67.", generatedAt: "2026-10-14T14:45:00.000Z", llm: true };
+  const w = await open(browser, { url: TICKER_URL("SYO001"), slug: "ticker", html: harnessHtml({ mode: "on", slug: "ticker", active: "ticker" }), records: RECORDS, topBody: FX.top(), mutate,
+    extraRoutes: (route, u) => { if (u.pathname !== "/api/flows/summary") return false; asked.push(u.search); return route.fulfill({ contentType: "application/json", body: JSON.stringify(note) }); } });
+  await waitOracle(w.page);
+  await settle(w.page, 400);
+  need(asked.length === 0, "the note is read when the panel opens, never before");
+  await w.page.evaluate(() => window.FlowsUI.oracle.open());
+  await sleep(600);
+  const text = await w.page.evaluate(() => { const n = document.querySelector(".orc-sec[aria-label='Its last note']"); return n ? n.innerText.replace(/\s+/g, " ") : ""; });
+  need(text.includes("The Oct 13 session saw 151 names scored.") && !/20\d\d-\d\d/.test(text), `the stored note stands in the panel with its dates in words (${text})`);
+  need(text.includes("agreement 67") && !/conviction/i.test(text), "in the site's own word for the figure");
+  need(text.includes("17:45 TRT") && text.includes("Model wording"), "with its hour and who worded it");
+  await w.page.keyboard.press("Escape");
+  await sleep(400);
+  await w.page.evaluate(() => window.FlowsUI.oracle.open());
+  await sleep(400);
+  need(JSON.stringify(asked) === '[""]', `one read of the market's note, never of a name's, which could wake a model (${JSON.stringify(asked)})`);
+  await w.close();
+  return fails;
+}
+
+{
+  eq(await noteRead({}), [], "the panel opens on the note already stored");
+  for (const [name, from, to] of [
+    ["the name's own summary", 'get("/api/flows/summary")', 'get("/api/flows/summary?t=" + ticker())'],
+    ["a read on every opening", "Date.now() - S.noteAt < 120000", "Date.now() - S.noteAt < 0"],
+    ["a read before the panel opens", "  function wantContext(rows) {", "  setTimeout(loadNote, 0);\n  function wantContext(rows) {"],
+    ["dates as they are stored", "function (d) { return U.F.day(d); }).replace(", "function (d) { return d; }).replace("],
+  ]) {
+    let hit = false;
+    const fails = await noteRead({ "flows-oracle.js": (t) => { hit = t.split(from).length === 2; return t.replace(from, () => to); } });
+    ok(hit, `the planted build "${name}" finds its line`);
+    ok(fails.length > 0, `planted wrong build "${name}" is caught`);
+  }
 }
 
 async function oneRead(mutate) {

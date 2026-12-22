@@ -439,9 +439,9 @@
     if (!many && P.cost !== null) exp = [...new Set([lo, hi, ...ks, ...(P.be || [])])].filter((x) => x >= lo && x <= hi).sort((a, b) => a - b).map((x) => [x, Q.payoffValue(norm, x) * LOT - P.cost]);
     else if (c) exp = c.x.map((x, i) => [x, c.expiry[i]]);
     if (!exp || exp.length < 2) return null;
-    const past = laws ? [Math.min(lo, laws.far[0]), Math.max(hi, laws.far[1])] : null, w = isNum(P.popP) === null ? P.popQ : P.popP, win = isNum(w) === null ? null : Math.round(w * 100), other = isNum(P.popP) === null || isNum(P.popQ) === null ? "" : ", options say " + chance(P.popQ);
+    const past = laws ? [Math.min(lo, laws.far[0]), Math.max(hi, laws.far[1])] : null, w = isNum(P.popP) === null ? P.popQ : P.popP, win = isNum(w) === null ? null : Math.round(w * 100), other = isNum(P.popP) === null || isNum(P.popQ) === null ? "" : NARROW.matches ? ", options " + chance(P.popQ) : "; options say " + chance(P.popQ);
     return {
-      odds: win === null ? null : { win: chance(w), lose: win === 0 || win === 100 ? chance(1 - w) : 100 - win + "%", winSaid: (NARROW.matches ? "in profit" : "end in profit") + (isNum(P.popP) === null ? ", by the options' odds" : NARROW.matches ? other.replace("say ", "") : other), loseSaid: NARROW.matches ? "at a loss" : "end at a loss" },
+      odds: win === null ? null : { win: chance(w), lose: win === 0 || win === 100 ? chance(1 - w) : 100 - win + "%", winSaid: "in profit" + other, loseSaid: "at a loss, " + (isNum(P.popP) === null ? "market" : "model") + "-implied" },
       lo, hi, exp, now: c ? c.x.map((x, i) => [x, c.t0[i]]) : null, q: laws ? bell(laws.q, past[0], past[1], 240) : null, p: laws && laws.p ? bell(laws.p, past[0], past[1], 240) : null,
       spot: S, be: (P.be || []).filter((b) => b >= lo && b <= hi), legs: legs.filter((l) => l.type !== "S").map((l) => ({ K: l.K, text: flagText(l) })),
       mp: P.maxP, ml: P.maxL, pu: P.pu, lu: P.lu, edit: st.mode === "build",
@@ -877,6 +877,7 @@
   function paint() {
     const f = st.mode === "build" && !st.loading ? failure() : null;
     if (f && night.state === "ok") { st.mode = "ideas"; st.fell = f; seg(0); }
+    if (st.fell && st.mode === "ideas" && night.sel) loadCard(night.sel);
     root.dataset.mode = st.mode;
     stamp();
     if (st.mode === "ideas") paintIdeas(); else paintBuild();
@@ -990,7 +991,7 @@
     const rail = $("sgRail"), on = st.mode === "build" && el.X && shown && shown.kind === "build";
     rail.hidden = !on;
     if (!on) { rail.replaceChildren(); return; }
-    const have = new Map([...rail.children].map((n) => [n.dataset.leg, n])), keep = new Set(), lanes = [];
+    const have = new Map([...rail.children].map((n) => [n.dataset.leg, n])), keep = new Set(), now = isNum(shown.S) === null ? null : Math.max(34, Math.min(el.W - 34, el.X(shown.S))), lanes = now === null ? [] : [[[now - 34, now + 34]]];
     for (const o of st.legs.map((l, i) => ({ l, i })).filter((q) => q.l.type !== "S").sort((a, b) => a.l.K - b.l.K || a.i - b.i)) {
       const key = String(o.i), l = o.l, ks = strikesFor(l), txt = flagText(l);
       keep.add(key);
@@ -1010,8 +1011,8 @@
       const w = b.offsetWidth || txt.length * 7 + 16, at = Math.max(w / 2, Math.min(el.W - w / 2, el.X(l.K)));
       if (!(st.drag && st.drag.b === b)) b.style.setProperty("--x", at.toFixed(1) + "px");
       let lane = 0;
-      while (lanes[lane] !== undefined && at - w / 2 < lanes[lane] + 6) lane++;
-      lanes[lane] = at + w / 2;
+      while ((lanes[lane] || []).some((q) => at - w / 2 < q[1] + 6 && at + w / 2 > q[0] - 6)) lane++;
+      (lanes[lane] ||= []).push([at - w / 2, at + w / 2]);
       b.style.setProperty("--lane", String(lane));
     }
     for (const [k, n] of have) if (!keep.has(k)) n.remove();
@@ -1067,7 +1068,8 @@
     if (body.sessionDate) UI.freshness({ sessionDate: body.sessionDate, generatedAt: body.generatedAt, source: "payoffs" });
     const known = (t) => body.rows.some((r) => r.t === t);
     if (!known(night.sel)) { night.sel = body.rows.length ? body.rows[0].t : null; night.pinned = false; }
-    if (st.mode === "ideas") { paint(); if (night.sel) loadCard(night.sel); }
+    if (st.mode === "ideas" || (!st.loading && failure())) paint();
+    if (st.mode === "ideas" && night.sel) loadCard(night.sel);
   }
 
   async function loadCard(t) {
@@ -1133,7 +1135,7 @@
     const g = P.greeks, p = P.prob || {}, c = st.mode === "build" ? st.ctx || {} : {}, beta = isNum(c.beta), idx = c.index ? isNum(c.index.spot) : null, sh = g && P.S ? g.delta$ / P.S : null, bw = sh !== null && beta !== null && idx > 0 ? sh * beta * (P.S / idx) : null, name = (c.index && c.index.symbol) || "the index", some = (v, f) => (isNum(v) === null ? DASH : f(v));
     sheet(P.t + " " + lower(P.id) + ", every figure", [
       h("h3", null, P.cost < 0 ? "Paid to you for a lot" : "Price of a lot"), pairs([["Mid", "mid"], ["Fill, mid plus a quarter of the spread", "fill"], ["Natural, ask on buys and bid on sales", "natural"], ["On the smile", "model"]].map(([k, v]) => [k, P.price ? some(P.price[v], (x) => usd(P.cost < 0 ? -x * LOT : x * LOT)) : DASH])),
-      h("h3", null, "Odds"), pairs([["In profit, model", some(P.popP, (v) => pct(v, 1))], ["In profit, options", some(P.popQ, (v) => pct(v, 1))], ["Reaches its most, model", P.pu ? "no cap" : some(p.pMaxProfitP, (v) => pct(v, 1))], ["Reaches its worst, model", P.lu ? "no floor" : some(p.pMaxLossP, (v) => pct(v, 1))], ["Short strike touched, options", (p.touchShortQ || []).filter((v) => isNum(v) !== null).map((v) => pct(v, 0)).join(", ") || DASH]]),
+      h("h3", null, "Odds"), pairs([["In profit, model", some(P.popP, (v) => pct(v, 1))], ["In profit, options", some(P.popQ, (v) => pct(v, 1))], ["Reaches its most, model", P.pu ? "no cap" : some(p.pMaxProfitP, (v) => pct(v, 1))], ["Reaches its worst, model", P.lu ? "no floor" : some(p.pMaxLossP, (v) => pct(v, 1))], ...((p.touchShortQ || []).some((v) => isNum(v) !== null) ? [["Short strike touched, options", p.touchShortQ.filter((v) => isNum(v) !== null).map((v) => pct(v, 0)).join(", ")]] : [])]),
       h("h3", null, "Average outcome of a lot"), pairs([["Under the model", some(P.evP, (v) => usd(v, true)), toneOf(P.evP)], ["Across the models tried", P.band ? usd(P.band[0], true) + " to " + usd(P.band[1], true) : DASH], ["Under the options' own odds", some(P.evQ, (v) => usd(v, true)), toneOf(P.evQ)], ["At the natural price", some(P.evNat, (v) => usd(v, true)), toneOf(P.evNat)], ["Mean of the worst 5%", P.tail ? some(P.tail.cvar5P, (v) => usd(v, true)) : DASH]]),
       h("h3", null, "How it moves"), pairs(g ? [["Delta", usd(g.delta$, true) + (sh === null ? "" : ", like " + sg(sh) + Math.abs(sh).toFixed(1) + " shares")], ["Beta-weighted delta", bw === null ? DASH : sg(bw) + Math.abs(bw).toFixed(1) + " " + name + " shares"], ["Gamma, for a 1% move", usd(g.gamma$1pct, true)], ["Vega, for a volatility point", usd(g.vegaPt, true)], ["Theta, for a day", usd(g.thetaDay, true)], ["Vanna, for a volatility point", usd(g.vannaPt$, true)], ["Charm, for a day", usd(g.charmDay$, true)]] : [["Greeks", DASH]]),
       ...(turning(P) || []),
