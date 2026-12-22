@@ -1,6 +1,6 @@
 import { HttpError } from "../http.js";
 
-const FILM_PATH = "/assets/img/flows-walkthrough-v2.mp4";
+const FILM_PATH = "/assets/img/flows-walkthrough-v3.mp4";
 const RANGE = /^bytes=(\d*)-(\d*)$/;
 
 export function flowsFilmRows() {

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 800 420" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="39.8" y="26.2" width="756" height="347.6"/></clipPath>
+<marker id="c" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#ffb35a" d="m0 3.16c.84 0 1.64 -.33 2.24 -.92 .59 -.6 .92 -1.4 .92 -2.24 0 -.84 -.33 -1.64 -.92 -2.24 -.6 -.59 -1.4 -.92 -2.24 -.92 -.84 0 -1.64 .33 -2.24 .92 -.59 .6 -.92 1.4 -.92 2.24 0 .84 .33 1.64 .92 2.24 .6 .59 1.4 .92 2.24 .92z"/></marker>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m39.8 364h756"/><path d="m39.8 282h756"/><path d="m39.8 200h756"/><path d="m39.8 118h756"/><path d="m39.8 36h756"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="74.188" y="391.918">−6</text><text x="188.729" y="391.918">−4</text><text x="303.271" y="391.918">−2</text><text x="417.813" y="391.918">0</text><text x="532.354" y="391.918">2</text><text x="646.896" y="391.918">4</text><text x="761.438" y="391.918">6</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="795.8" y="410.532">x</text><text x="30.825" y="368.521">0.00</text><text x="30.825" y="286.54">0.25</text><text x="30.825" y="204.559">0.50</text><text x="30.825" y="122.578">0.75</text><text x="30.825" y="40.597">1.00</text></g>
+<defs><path id="b" d="m74.2 363.9 64.3 -.2 32.2 -.2 23 -.5 16.1 -.4 13.8 -.7 11.5 -.7 11.5 -.9 9.2 -1 9.2 -1.2 6.9 -1.2 6.9 -1.3 6.8 -1.6 6.9 -1.9 4.6 -1.5 4.6 -1.6 4.6 -1.8 4.6 -2 4.6 -2.3 4.6 -2.5 4.6 -2.8 4.6 -3 4.6 -3.4 4.6 -3.8 4.6 -4 4.6 -4.5 4.6 -4.9 4.6 -5.3 4.6 -5.8 4.6 -6.2 4.6 -6.7 4.6 -7.1 4.6 -7.6 4.6 -8 4.6 -8.4 4.6 -8.7 6.9 -13.8 6.9 -14.3 11.5 -24.6 11.5 -24.4 6.8 -14.2 6.9 -13.5 4.6 -8.6 4.6 -8.2 4.6 -7.8 4.6 -7.3 4.6 -6.9 4.6 -6.5 4.6 -5.9 4.6 -5.6 4.6 -5.1 4.6 -4.7 4.6 -4.2 4.6 -4 4.6 -3.5 4.6 -3.2 4.6 -2.9 4.6 -2.7 4.6 -2.4 4.6 -2.1 4.6 -1.9 4.6 -1.7 4.6 -1.6 6.9 -2 6.9 -1.7 6.9 -1.4 6.9 -1.2 6.9 -1 9.2 -1.1 9.1 -.9 11.5 -.9 11.5 -.6 13.8 -.5 18.4 -.5 23 -.3 32.2 -.3 52.8 -.1 4.6 0"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#8dbbff;stroke-width:16.8;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#8dbbff;stroke-width:7.68;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2.4;stroke-linecap:round" xlink:href="#b"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:5.55,2.4;stroke:#9aa1b0;stroke-width:1.5" d="m74.2 396.8 250.5 0 2.3 -1.9 181.6 -389.8 2.3 -1.9 250.5 0 0 0"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m39.8 373.8h756"/>
+<text x="39.825" y="14.704" style="fill:#a4a9b4;font-size:12px">P(y=1)</text>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#c)" d="m417.8 200h0"/>
+</svg>

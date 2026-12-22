@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 800 420" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="20.8" y="26.2" width="775" height="367.6"/></clipPath>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m20.8 393.8h775"/><path d="m20.8 285.7h775"/><path d="m20.8 177.6h775"/><path d="m20.8 69.4h775"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="156.697" y="411.918">pooled</text><text x="408.313" y="411.918">RE</text><text x="659.928" y="411.918">FE</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="11.825" y="398.359">0</text><text x="11.825" y="290.241">1</text><text x="11.825" y="182.124">2</text><text x="11.825" y="74.006">3</text></g>
+<path clip-path="url(#a)" style="fill:#f3f5f9;fill-opacity:.13" d="m56.1 393.8h201.2v-223.6h-201.2z"/>
+<path clip-path="url(#a)" style="fill:#8dbbff;fill-opacity:.13" d="m307.7 393.8h201.3v-228.2h-201.3z"/>
+<path clip-path="url(#a)" style="fill:#ffb35a;fill-opacity:.13" d="m559.3 393.8h201.3v-228.6h-201.3z"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#f3f5f9;stroke-width:15" d="m56.1 170.2h201.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#f3f5f9;stroke-width:8" d="m56.1 170.2h201.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#f3f5f9;stroke-width:2.4" d="m56.1 170.2h201.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#8dbbff;stroke-width:15" d="m307.7 165.6h201.3"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:8" d="m307.7 165.6h201.3"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2.4" d="m307.7 165.6h201.3"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#ffb35a;stroke-width:15" d="m559.3 165.2h201.3"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:8" d="m559.3 165.2h201.3"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:2.4" d="m559.3 165.2h201.3"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:7.4,3.2;stroke:#9aa1b0;stroke-width:2" d="m20.8 177.6h775"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m20.8 393.8h775"/>
+<text x="20.825" y="14.704" style="fill:#a4a9b4;font-size:12px">estimated beta1</text>
+</svg>

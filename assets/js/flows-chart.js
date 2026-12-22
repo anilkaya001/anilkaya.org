@@ -274,6 +274,7 @@
     return out.filter((t) => xAt(t.i) > left + 14 && xAt(t.i) < right - 14);
   }
 
+  const glow = (g, d, tone, k, clip) => { if (window.FlowsUI.lux && typeof tone === "string" && tone.startsWith("--")) window.FlowsUI.lux.halo(g, d, { tone, w: 1.5, k, clip }); };
   function drawLine(host, w, animate, o) {
     const series = (o.series || []).filter((sr) => Array.isArray(sr.values));
     const X = Array.isArray(o.x) ? o.x : series.length ? series[0].values.map((_, i) => i) : [];
@@ -281,7 +282,7 @@
     const phone = w < 600;
     const H = heightFor(o.height, w, [200, 220, 240]);
     const top = 14, bot = o.xAxis === false ? 8 : 24, left = 2;
-    const right = o.gutter ?? (phone ? 54 : 62);
+    const right = o.gutter ?? (phone ? 54 : 62) + (window.FlowsUI.lux ? 6 : 0);
     const isDate = o.xType ? o.xType === "date" : X.length > 0 && xDate(X[0]);
     const isNumX = o.xType === "number";
     if (!N || !series.length) return gone(host, o, "Nothing to draw.", "Chart", H);
@@ -327,6 +328,8 @@
           const cu = clipRect(svg, 0, 0, w, zy), cd = clipRect(svg, 0, zy, w, H);
           s("path", { d: ar, fill: paint("--up-mark"), "fill-opacity": 0.2, "clip-path": cu, class: "fade" }, g);
           s("path", { d: ar, fill: paint("--down-mark"), "fill-opacity": 0.2, "clip-path": cd, class: "fade" }, g);
+          glow(g, d, "--up", 0.7, cu);
+          glow(g, d, "--down", 0.7, cd);
           s("path", { d, class: "ln draw", stroke: paint("--up"), pathLength: 1, "clip-path": cu }, g);
           s("path", { d, class: "ln draw", stroke: paint("--down"), pathLength: 1, "clip-path": cd }, g);
           continue;
@@ -336,6 +339,7 @@
           const ar = d + `L${fx1(seg[seg.length - 1][0])} ${fx1(base)}L${fx1(seg[0][0])} ${fx1(base)}Z`;
           s("path", { d: ar, fill: vGrad(svg, color, sr.fill ?? 0.18, 0), ...fade("250ms") }, g);
         }
+        if (si === 0 && !sr.dash) glow(g, d, sr.color || "--accent", 0.7);
         s("path", {
           d, class: "ln draw", stroke: color, pathLength: 1, "stroke-width": sr.width || null,
           "stroke-dasharray": sr.dash ? "3 3" : null, style: { "--delay": si * 120 + "ms" },
@@ -424,6 +428,7 @@
     const color = paint(o.color || "--accent");
     const P = pts.map((p) => [x(p[0]), y(p[1])]);
     if (o.area) s("path", { d: monoPath(P) + `L${fx1(P[P.length - 1][0])} ${H}L${fx1(P[0][0])} ${H}Z`, fill: vGrad(svg, color, 0.2, 0) }, svg);
+    glow(svg, monoPath(P), o.color || "--accent", 0.45);
     s("path", { d: monoPath(P), class: "ln", stroke: color }, svg);
     const e = P[P.length - 1];
     s("circle", { cx: e[0], cy: e[1], r: 2.5, fill: color }, svg);

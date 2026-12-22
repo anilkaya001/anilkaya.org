@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 360 236" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="20.8" y="26.2" width="335" height="183.6"/></clipPath>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m20.8 209.8h335"/><path d="m20.8 155.8h335"/><path d="m20.8 101.8h335"/><path d="m20.8 47.8h335"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="103.723" y="227.918">pooled</text><text x="272.902" y="227.918">fixed effects</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="11.825" y="214.359">0</text><text x="11.825" y="160.362">1</text><text x="11.825" y="106.365">2</text><text x="11.825" y="52.367">3</text></g>
+<path clip-path="url(#a)" style="fill:#8dbbff;fill-opacity:.13" d="m36.1 209.8h135.3v-156.6h-135.3z"/>
+<path clip-path="url(#a)" style="fill:#ffb35a;fill-opacity:.13" d="m205.2 209.8h135.4v-116.3h-135.4z"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#8dbbff;stroke-width:15" d="m36.1 53.2h135.3"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:8" d="m36.1 53.2h135.3"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2.4" d="m36.1 53.2h135.3"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#ffb35a;stroke-width:15" d="m205.2 93.5h135.4"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:8" d="m205.2 93.5h135.4"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:2.4" d="m205.2 93.5h135.4"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:7.4,3.2;stroke:#9aa1b0;stroke-width:2" d="m20.8 101.8h335"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m20.8 209.8h335"/>
+<text x="20.825" y="14.704" style="fill:#a4a9b4;font-size:12px">estimated beta1</text>
+</svg>

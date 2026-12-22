@@ -54,23 +54,24 @@ agentsEdit("review count 106 to 96", (t) => t.replace(/review bank holds \d+ ite
 agentsEdit("a course count", (t) => t.replace(/holds \d+ courses/, "holds 7 courses"));
 agentsEdit("a global dropped from the allowlist", (t) => t.replace("`Lab`, ", ""));
 agentsEdit("a suite name dropped from the list", (t) => t.replace(/^contracts( +)run/m, "run"));
+const HOME = JSON.parse(disk("docs/modules.json")).find((row) => row.paths.includes("index.html")), HOME_ROW = JSON.stringify(HOME.role).slice(1, -1);
 const mapEdit = (label, edit) => {
   const text = edit(disk("docs/file-map.md"));
   ok(text !== disk("docs/file-map.md"), `${label}: the edit changed docs/file-map.md`);
   ok(overlay({}).fileMap !== text, `${label}: a hand edit to the generated file map is not left standing`);
 };
 mapEdit("a file-map row removed", (t) => t.replace(/^\| `index\.html` \|.*\n/m, ""));
-mapEdit("a file-map role reworded", (t) => t.replace("Landing page and particle-field hero.", "The landing page."));
+mapEdit("a file-map role reworded", (t) => t.replace(HOME.role, () => "The landing page."));
 agentsEdit("a suite count", (t) => t.replace(/registers \d+ suites/, "registers 100 suites"));
 agentsEdit("a region marker deleted", (t) => t.replace("<!-- gen:courses -->", ""));
 agentsEdit("a region duplicated", (t) => t.replace("<!-- /gen:globals -->", "<!-- /gen:globals -->\n<!-- gen:globals --><!-- /gen:globals -->"));
 
-inputMoves("a course renamed", "assets/js/course-catalog.js", (t) => t.replace("id: \"ols\"", "id: \"olsx\""));
-inputMoves("a review item dropped", "assets/data/review-bank.json", (t) => { const j = JSON.parse(t); j.items.pop(); return JSON.stringify(j); });
+inputMoves("a course renamed", "assets/js/course-catalog.js", (t) => t.replace("\"id\":\"ols\"", "\"id\":\"olsx\""));
+inputMoves("a review item dropped", "assets/data/review-bank.json", (t) => { const j = JSON.parse(t); (j.items || j.courses).pop(); return JSON.stringify(j); });
 inputMoves("a suite reclassified", "tests/suites/contracts.json", (t) => t.replace('"name": "contracts", "class": "N"', '"name": "contracts", "class": "W"'));
 inputMoves("a global added", "docs/globals.json", (t) => t.replace('"Lab"', '"Lab","Zed"'));
-inputMoves("a role reworded", "docs/modules.json", (t) => t.replace("Landing page and particle-field hero.", "Home page."), "index");
-inputMoves("a file moved to another domain", "docs/modules.json", (t) => t.replace('"role":"Landing page and particle-field hero.","domain":"site"', '"role":"Landing page and particle-field hero.","domain":"lab"'), "index");
+inputMoves("a role reworded", "docs/modules.json", (t) => t.replace(HOME_ROW, () => "Home page."), "index");
+inputMoves("a file moved to another domain", "docs/modules.json", (t) => t.replace(`"role":"${HOME_ROW}","domain":"${HOME.domain}"`, () => `"role":"${HOME_ROW}","domain":"${HOME.domain === "lab" ? "site" : "lab"}"`), "index");
 
 {
   const stray = overlay({}, { tracked: [...tracked, "shared/flows-stray.js"], withIndex: true });
@@ -153,9 +154,11 @@ inputMoves("a file moved to another domain", "docs/modules.json", (t) => t.repla
 {
   const idx = real.index;
   const all = [...new Set([...tracked, "docs/index.md", "docs/file-map.md"])];
-  for (const f of all) ok(idx.includes(`| \`${f}\` |`), `the index lists ${f}`);
+  const modules = JSON.parse(disk("docs/modules.json")), { best } = assign(modules, new Set(all)), together = all.filter((f) => modules[best.get(f).row].together);
+  for (const f of all) if (!together.includes(f)) ok(idx.includes(`| \`${f}\` |`), `the index lists ${f}`);
   const rows = idx.split("\n").filter((l) => l.startsWith("| `"));
-  eq(rows.length, all.length, "the index lists every file once");
+  eq(rows.length, all.length - together.length, "the index lists every file once");
+  ok(together.length > 0 && together.every((f) => /^assets\/data\/courses\/[\w-]+\/first\/[a-f0-9]{12}\b/.test(f)) && idx.includes(`| ${together.length} files |`), "and counts the pictures that are named by a hash in one line");
   ok(idx.includes("`shared/flows-rt-hub.js#RtHub`"), "an export is an anchor of the form file#symbol");
   const hubLine = idx.split("\n").find((l) => l.startsWith("| `assets/js/flows-fresh.js` |"));
   ok(/\| [^|]*\bflows-freshness\b[^|]*\|$/.test(hubLine), "the suites column names the suite that reaches assets/js/flows-fresh.js");

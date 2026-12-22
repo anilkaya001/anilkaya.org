@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 800 420" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="20.8" y="26.2" width="775" height="347.6"/></clipPath>
+<marker id="b" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#f3f5f9;stroke:#f3f5f9" d="m3 0h-6"/></marker>
+<marker id="c" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#8dbbff;stroke:#8dbbff" d="m0 2.5c.66 0 1.3 -.26 1.77 -.73 .47 -.47 .73 -1.11 .73 -1.77 0 -.66 -.26 -1.3 -.73 -1.77 -.47 -.47 -1.11 -.73 -1.77 -.73 -.66 0 -1.3 .26 -1.77 .73 -.47 .47 -.73 1.11 -.73 1.77 0 .66 .26 1.3 .73 1.77 .47 .47 1.11 .73 1.77 .73z"/></marker>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m20.8 332.2h775"/><path d="m20.8 202.5h775"/><path d="m20.8 72.8h775"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="56.051" y="391.918">0</text><text x="156.697" y="391.918">1</text><text x="257.343" y="391.918">2</text><text x="357.989" y="391.918">3</text><text x="458.636" y="391.918">4</text><text x="559.282" y="391.918">5</text><text x="659.928" y="391.918">6</text><text x="760.574" y="391.918">7</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="795.8" y="410.532">period</text><text x="11.825" y="336.76">0</text><text x="11.825" y="207.063">2</text><text x="11.825" y="77.367">4</text></g>
+<g clip-path="url(#a)" style="fill:none;stroke:#f3f5f9;stroke-width:2"><path d="m56.1 354.7v-95.9"/><path d="m156.7 356.1v-95.9"/><path d="m257.3 358v-95.9"/><path d="m358 332.2h0"/><path d="m458.6 167.6v-95.9"/><path d="m559.3 152.3v-96"/><path d="m659.9 163v-96"/><path d="m760.6 137.9v-95.9"/></g>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#b)" marker-mid="url(#b)" marker-end="url(#b)" d="m56.1 354.7 100.6 1.4 100.6 1.9 100.7 -25.8 100.6 -164.6 100.7 -15.3 100.6 10.7 100.7 -25.1 -704.5 120.9 100.6 1.4 100.6 1.9 100.7 70.1 100.6 -260.5 100.7 -15.4 100.6 10.7 100.7 -25"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#9aa1b0;stroke-linecap:round" d="m20.8 332.2h775"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:7.4,3.2;stroke:#ffb35a;stroke-width:2" d="m408.3 373.8v-347.6"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2;stroke-linecap:round" d="m56.1 306.7 100.6 1.5 100.6 1.8 100.7 22.2 100.6 -212.6 100.7 -15.3 100.6 10.7 100.7 -25"/>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#c)" marker-mid="url(#c)" marker-end="url(#c)" d="m56.1 306.7 100.6 1.5 100.6 1.8 100.7 22.2 100.6 -212.6 100.7 -15.3 100.6 10.7 100.7 -25"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m20.8 373.8h775"/>
+<text x="20.825" y="14.704" style="fill:#a4a9b4;font-size:12px">treated - control gap</text>
+</svg>
