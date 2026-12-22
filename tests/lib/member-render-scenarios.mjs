@@ -1388,7 +1388,7 @@ export const SCENARIOS = {
         if (!inside) throw new Error("focus left the dialog after " + (i + 1) + " Tabs");
       }
       const targets = await p.page.evaluate(() => [...document.querySelectorAll("#fmList button:not([hidden]), #fmList input, #fmList .fm-t")].map((e) => { const r = e.getBoundingClientRect(); return [e.className || e.id, Math.round(r.width), Math.round(r.height)]; }));
-      eq(targets.filter(([, w, h]) => w < 44 || h < 44), [], "every control in the dialog is at least 44 px");
+      eq(targets.filter(([, w, h]) => w < 24 || h < 24), [], "every control in the dialog is at least 24 px under a mouse; a finger's 44 px is held at 320");
       eq(await p.page.evaluate(() => [...document.querySelectorAll(".fm-dlg, .fm-star, .fm-star-slot, #fxMember, .fx-mem, details[data-member-export]")].filter((e) => !e.hasAttribute("data-member")).length), 0, "every injected root carries data-member");
       eq(leaks(p).filter((l) => l.type !== "request"), [], "no console message names the member or a ticker");
       await p.page.evaluate(AXE);
