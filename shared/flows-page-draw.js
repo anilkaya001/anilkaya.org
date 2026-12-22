@@ -50,7 +50,7 @@ export function drawBody(glyph, name = "") {
     <p class="vw-note" id="vwNote" hidden></p>
     <section class="ui-card ui-mod vw-stage" id="vwStage" aria-labelledby="vwStageT">
       <header class="ui-mod-h" id="vwTop"><h2 class="ui-mod-t" id="vwStageT">Price by expiry</h2><p class="lx-meta vw-say" id="vwSay"><span data-k="market"><i></i>options <b>\u2014</b></span><span data-k="view"><i></i><em>you</em> <b>\u2014</b></span><span data-k="note" title="Eight in ten outcomes lie between">eight in ten outcomes</span></p><p class="lx-meta vw-read" id="vwRead" hidden></p>
-        <div class="vw-presets" id="vwPresets" role="group" aria-label="Views to try">${DRAW_PRESETS.map(([id, label, title]) => `<button type="button" data-p="${id}" aria-pressed="false" title="${esc(title)}">${esc(label)}</button>`).join("")}</div></header>
+        <div class="vw-presets" id="vwPresets" role="group" aria-label="Views to try">${DRAW_PRESETS.map(([id, label, title]) => `<button type="button" class="vw-cell" data-p="${id}" aria-pressed="false" title="${esc(title)}">${esc(label)}</button>`).join("")}</div></header>
       <div class="vw-plot lx-plot" id="vwPlot">
         <canvas id="vwCanvas" role="img" aria-label="The market's distribution"></canvas>
         ${grip(0, "Your 10% price")}${grip(1, "Your middle price")}${grip(2, "Your 90% price")}

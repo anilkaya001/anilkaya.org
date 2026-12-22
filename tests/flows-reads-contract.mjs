@@ -807,6 +807,7 @@ const PRAGMA_RE = /^PRAGMA table_info\(flows_(clock|ledger)\)/;
   f.put("political", { ...NIGHTLY, window: { from: "2026-06-27", to: "2026-09-25" }, assets: { status: "ok", rows: Array.from({ length: TRAIL.namesMax + 20 }, (_, i) => ({ t: "PAD" + i, buys: 3, sells: 1, filers: 2 })) } });
   f.put("card-x:NVDA", { ...NIGHTLY, ticker: "NVDA", engine: { v: 1 }, ps: { v: 1, status: "ok", parts: { ftd: { at: 1, rv: 1, x: { rows: [["2026-10-01", 100, 1000]] } } } } });
   f.put("positioning", { v: 1, ...NIGHTLY, rotation: { status: "quiet" } });
+  for (const [key, session] of [["quotes:NVDA", "2026-12-18"], ["quotes-prev:NVDA", SESSION]]) f.put(key, { v: 1, ticker: "NVDA", sessionDate: session, generatedAt: session + "T19:45:00.000Z", px: 100, n: 1, twoSided: 1, q: [["NVDA261016C00100000", 1, 1.1]] });
   f.put("brief", { v: 1, ...NIGHTLY, facts: [], silences: { pending: [], unreadable: [], quiet: [], unavailable: [] } });
   const realFetch = globalThis.fetch;
   globalThis.fetch = async (input, init) => {
@@ -841,6 +842,7 @@ const PRAGMA_RE = /^PRAGMA table_info\(flows_(clock|ledger)\)/;
     ["/api/flows/card?t=NVDA", 2], ["/api/flows/hist?t=IDX", 3], ["/api/flows/summary?t=NVDA", 20], ["/api/flows/summary?t=LITE", names.length + 70], ["/api/flows/summary?t=ZZZZ", names.length + 70],
     ["/api/flows/meta", 1], ["/api/flows/universe", 1], ["/api/flows/universe?cols=t,sec,chg,iv30p,ed", 1], ["/api/flows/roster", 1], ["/api/flows/ideas", 3], ["/api/flows/movers", 1],
     ["/api/flows/sectors", 1], ["/api/flows/political", 1], ["/api/flows/political?part=trail", 1 + TRAIL.namesMax], ["/api/flows/unusual", 1], ["/api/flows/record", 1], ["/api/flows/calib", 1], ["/api/flows/dispersion", 1], ["/api/flows/relations", 1], ["/api/flows/relations?t=NVDA", 1], ["/api/flows/tide-daily", 1],
+    ["/api/flows/quotes?t=NVDA&exp=2026-10-16", 1], [`/api/flows/quotes?t=NVDA&exp=2026-10-16&session=${SESSION}`, 2], ["/api/flows/quotes?t=ZZZZ&exp=2026-10-16", 1],
     ["/api/flows/card-x?t=NVDA", 2], ["/api/flows/card-x?t=ZZZZ", 3], ["/api/flows/brief", 7], ["/api/flows/ai-usage", 4], ["/api/flows/neuron-live", 2],
     ["/api/flows/ask", 9, { init: ASK({ question: "what is the market doing" }) }],
     ["/api/flows/ask", 28, { init: ASK({ question: "what about NVDA", subject: "NVDA" }) }],

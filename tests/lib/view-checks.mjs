@@ -103,7 +103,7 @@ export async function numbers(page, want, kind, label = kind, { pick = 0, slim =
   const seen = await page.evaluate(() => window.FlowsUI.view.stage.texts.filter((t) => t.id.startsWith("odds") || t.id === "breakeven" || t.id === "best" || t.id === "worst").map((t) => [t.id, t.text, t.x0])), win = chanceOf((x) => viewCdf(law, view, x), law.F, own), theirs = chanceOf(law.cdf, law.F, own), big = (id) => (seen.find((t) => t[0] === id) || [])[1];
   close("the chance of profit", String(big("odds-up")).replace(/[<>]/, ""), win * 100); close("the chance of a loss", String(big("odds-down")).replace(/[<>]/, ""), (1 - win) * 100);
   const who = seen.filter((t) => t[0] === "odds-said").map((t) => t[1]).join("; ");
-  if (!who.includes(`in profit, ${kind === "site" ? "the site's law" : "your view"}; options say ${odds(theirs)}`) || !who.includes("at a loss")) out.push(`${label}: the chances are said as ${JSON.stringify(who)}, options say ${odds(theirs)}`);
+  if (!who.replace(/[;,] /g, " ").includes(`in profit ${kind === "site" ? "the site's law" : "your view"} options say ${odds(theirs)}`) || !who.includes("at a loss")) out.push(`${label}: the chances are said as ${JSON.stringify(who)}, options say ${odds(theirs)}`);
   for (const t of seen.filter((v) => v[0] === "breakeven")) if (!own.turns.some((b) => px(b) === t[1])) out.push(`${label}: ${t[1]} is marked as a breakeven`);
   for (const [id, v] of [["best", own.best], ["worst", own.worst]]) { const t = big(id); if (t && t !== (v === null ? "no cap" : money(v))) out.push(`${label}: the picture calls ${t} its ${id}`); }
   return out;
@@ -148,6 +148,19 @@ export const clear = (page, label) => page.evaluate((name) => {
     }
   });
   if (!all.length) out.push(name + ": nothing is labelled");
+  if (s.frame.ideal > 0.5 && !all.some((a) => a.id === "ideal")) out.push(name + ": the ideal's line has no name");
+  const cv = document.getElementById("vwCanvas"), k = cv.width / L.W, img = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data, one = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  const solid = (css, over) => { one.fillStyle = "rgb(" + over.join() + ")"; one.fillRect(0, 0, 1, 1); one.fillStyle = css; one.fillRect(0, 0, 1, 1); return [...one.getImageData(0, 0, 1, 1).data].slice(0, 3); }, lum = (c) => { const [r, g, b] = c.map((v) => { const x = v / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  for (const e of [...document.querySelectorAll(".vw-h > b"), ...document.querySelectorAll(".vw-svg .vw-texts text")]) {
+    if (getComputedStyle(e).visibility === "hidden" || e.closest("[hidden]")) continue;
+    const r = e.getBoundingClientRect(), css = getComputedStyle(e), ink = e.tagName === "B" ? css.color : css.fill, big = parseFloat(css.fontSize) >= 18.66, x0 = Math.max(0, Math.round((r.left - box.left) * k)), x1 = Math.min(cv.width, Math.round((r.right - box.left) * k)), y0 = Math.max(0, Math.round((r.top - box.top + 2) * k)), y1 = Math.min(cv.height, Math.round((r.bottom - box.top - 2) * k));
+    let top = null, high = -1;
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = 4 * (y * cv.width + x), a = img[i + 3] / 255, c = [0, 1, 2].map((j) => img[i + j] * a + [16, 17, 22][j] * (1 - a)), v = lum(c); if (v > high) { high = v; top = c; } }
+    if (!top) continue;
+    const veil = e.tagName !== "B" && css.stroke !== "none" && css.paintOrder.startsWith("stroke") ? parseFloat(css.strokeOpacity) : 0, under = veil ? solid(css.stroke, top).map((v, j) => v * veil + top[j] * (1 - veil)) : top;
+    const a = lum(solid(ink, under.map(Math.round))), b = lum(under), ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    if (ratio < (big ? 3 : 4.5)) out.push(`${name}: "${e.textContent}" stands on a line, ${ratio.toFixed(2)}:1`);
+  }
   return out;
 }, label);
 

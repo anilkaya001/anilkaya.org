@@ -90,7 +90,7 @@
     el.replaceChildren(...(rest.length ? [h("h3", null, pick ? "The others" : "Next nearest"), ...rest.map(([c, i]) => {
       const spark = h("span", { class: "vw-mini", "aria-hidden": "true" }), svg = svgIn(spark, 72, 32, "");
       mini(svg, K.payPoints(c, span[0], span[1]), 72, 32, { pu: c.best === null, spot });
-      return h("button", { type: "button", class: "vw-other", "data-i": String(i) }, spark, h("span", null, h("b", null, c.name), h("small", null, c.legs.map((l) => mark(l.qty) + (Math.abs(l.qty) > 1 ? Math.abs(l.qty) + "\u00d7" : "") + F.strike(l.K) + (l.type === "C" ? " call" : " put")).join(", "))), h("span", { class: "vw-of" }, h("b", null, F.pct(c.fit, 0)), h("small", null, (c.cost < 0 ? "pays " : "costs ") + dollars(c.cost))));
+      return h("button", { type: "button", class: "vw-other vw-cell", "data-i": String(i) }, spark, h("span", null, h("b", null, c.name), h("small", null, c.legs.map((l) => mark(l.qty) + (Math.abs(l.qty) > 1 ? Math.abs(l.qty) + "\u00d7" : "") + F.strike(l.K) + (l.type === "C" ? " call" : " put")).join(", "))), h("span", { class: "vw-of" }, h("b", null, F.pct(c.fit, 0)), h("small", null, (c.cost < 0 ? "pays " : "costs ") + dollars(c.cost))));
     })] : []));
   }
 

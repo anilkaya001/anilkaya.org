@@ -61,7 +61,7 @@ if (runs("open")) {
     eq((await texts(m.page)).pressed, [id], `PRESET ${id}: is the one pressed`);
     if (id !== "market") continue;
     const e = await texts(m.page), law = t.law, below = (S) => law.cdf(Math.log(S / law.F)), two = (law.at(0.84) - law.at(0.16)) / 2;
-    eq([e.why, e.guide.length, e.figs], ["Your view is the market's.", 3, { "Two in three outcomes, within": ["\u00b1" + (two * 100).toFixed(1) + "%", ""], [`Above the call wall, ${WALLS.call}`]: [odds(1 - below(WALLS.call)), ""], [`Below the put wall, ${WALLS.put}`]: [odds(below(WALLS.put)), ""], "Up 10% or more": [odds(1 - below(SPOT * 1.1)), ""], "Down 10% or more": [odds(below(SPOT * 0.9)), ""] }], "with the market's own view it says how to draw and what options imply, at the same walls");
+    eq([e.why, e.guide.length, e.figs], ["Your view is the market's.", 3, { "Two in three outcomes, within": ["\u00b1" + (two * 100).toFixed(1) + "%", ""], [`Above the call wall, ${WALLS.call}`]: [odds(1 - below(WALLS.call)), ""], [`Below the put wall, ${WALLS.put}`]: [odds(below(WALLS.put)), ""], ["Up 10%, above " + px(SPOT * 1.1)]: [odds(1 - below(SPOT * 1.1)), ""], ["Down 10%, below " + px(SPOT * 0.9)]: [odds(below(SPOT * 0.9)), ""] }], "with the market's own view it says how to draw and what options imply, at the same walls");
   }
   await press(m.page, "site");
   await after(m.page, () => m.page.click("#vwOthers button"));
@@ -98,6 +98,14 @@ if (runs("open")) {
   eq([moved.note, new URLSearchParams(moved.url).get("e")], [null, DAYS.month], "until the reader acts");
   await g.ctx.close();
 
+  const ring = (page) => page.evaluate(() => { const c = getComputedStyle(document.querySelector('.vw-h[data-h="1"] > i')); return c.animationName === "none" ? null : [c.animationName, c.animationIterationCount]; }), again = async (m) => { const seen = [await ring(m.page)]; await m.page.reload(); await settled(m.page); seen.push(await ring(m.page)); return seen; };
+  const first = await W.open({ motion: "no-preference" });
+  eq(await again(first), [["vw-ring", "2"], null], "A FIRST VISIT: the middle grip rings twice, so it shows what can be taken hold of, and never again");
+  await first.ctx.close();
+  const calm = await W.open();
+  eq(await ring(calm.page), null, "nor at all for a reader who asked for less motion");
+  await calm.ctx.close();
+
   const rich = await W.open({ api: { quotes: (u) => quotes(u.searchParams.get("exp"), { off: 0.04 }) } });
   await press(rich.page, "higher");
   clean(await numbers(rich.page, truth(DAYS.month, "higher", { rows: quoteRows(DAYS.month, { off: 0.04 }) }), "mine", "dear quotes"), "DEAR QUOTES: the same holds where the quotes stand above the curve");
@@ -132,6 +140,7 @@ if (runs("open")) {
     ["the live price is lost when an expiry is pressed", swap(VIEWJS, [["if (own !== st.opened || !s.ok) return;", "if (turn !== st.asked || !s.ok) return;"]]), lands, { api: slow }],
     ["a view past its expiry is dropped", swap(VIEWJS, [["openExpiry(at, { p, turn });", "openExpiry(at, { p: asked < 0 ? null : p, turn });"]]), async (m) => ((await texts(m.page)).grips[1].text === "104.00" ? [] : ["the shared prices are gone"]), { search: `?t=${NAME}&e=2026-12-18&p=90.5,104,121.25` }],
     ["a view past its expiry rewrites its address", swap(VIEWJS, [["if (!st.dead && next !== location.pathname + location.search)", "if (next !== location.pathname + location.search)"]]), async (m) => ((await texts(m.page)).url.includes("e=2026-12-18") ? [] : ["the address was rewritten"]), { search: `?t=${NAME}&e=2026-12-18&p=90.5,104,121.25` }],
+    ["the grip rings at every visit", swap(VIEWJS, [["if (!/(?:^|; )fx_name=/.test(document.cookie)) root.dataset.first", "root.dataset.first"]]), async (m) => ((await again(m))[1] ? ["it rings again"] : []), { motion: "no-preference" }],
     ["the market's own curve is called a view", swap(VIEWJS, [['const kind = () => (st.preset === "market" ? "market" : ', "const kind = () => ("]]), judge("market", "market")],
   ]);
 }
@@ -268,9 +277,17 @@ if (runs("hand")) {
   await after(thumb.page, async () => { await touch("touchStart", [[120, at[1]], [260, at[1]]]); for (let i = 1; i <= 6; i++) await touch("touchMove", [[120 - 8 * i, at[1]], [260 + 8 * i, at[1]]]); await touch("touchEnd", []); });
   ok((await state(thumb.page)).view.sL > mid.view.sL * 1.2, "PHONE: a pinch widens it");
   await thumb.ctx.close();
+  const held = async (page, ctx) => {
+    const by = await ctx.newCDPSession(page), send = (type, pts) => by.send("Input.dispatchTouchEvent", { type, touchPoints: pts.map(([tx, ty], id) => ({ x: tx, y: ty, id })) }), pull = async ([x0, y0], dx) => { await send("touchStart", [[x0, y0]]); for (let i = 1; i <= 10; i++) { await send("touchMove", [[x0 + dx * i / 10, y0 - 12 * i]]); await page.waitForTimeout(16); } await send("touchEnd", []); await page.waitForTimeout(500); return page.evaluate(() => scrollY); };
+    const grip = await page.evaluate(() => { const r = document.querySelector('.vw-h[data-h="2"] i').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }), on = await pull(grip, 40), off = await page.evaluate(() => { scrollTo(0, 0); const r = document.getElementById("vwPlot").getBoundingClientRect(); return [r.x + 24, r.y + r.height * 0.5]; }), away = await pull(off, 0);
+    return [...(on === 0 ? [] : [`the page scrolled ${on} px while a grip was held`]), ...(away > 40 ? [] : [`a thumb moving up beside the curve scrolls the page ${away} px`])];
+  }, palm = await W.open({ width: 390, height: 844, touch: true, dpr: 2 });
+  clean(await held(palm.page, palm.ctx), "PHONE: the page holds still while a grip is held, and scrolls from anywhere else on the picture");
+  await palm.ctx.close();
 
   const by = (f) => (m) => f(m.page), sent = async (page) => { await press(page, "lower"); const q = new URLSearchParams((await texts(page)).url); return q.get("p") && q.get("e") ? [] : ["the address loses the view"]; };
   await plants([
+    ["the page scrolls under a held grip", swap(CSS, [["background: none; color: var(--label-1); cursor: ew-resize; touch-action: none; }", "background: none; color: var(--label-1); cursor: ew-resize; touch-action: pan-y; }"]]), (m) => held(m.page, m.ctx), { width: 390, height: 844, touch: true, dpr: 2 }],
     ["an end drags the whole curve", swap(VIEWJS, [["whole: i < 0 || i === 1 };", "whole: true };"]]), by(handles)],
     ["the 10% grip moves the 90% price", swap(VIEWJS, [["const i = grip ? Number(grip.dataset.h)", "const i = grip ? 2 - Number(grip.dataset.h)"]]), by(handles)],
     ["a drag is not written to the address", swap(VIEWJS, [["p: st.user ? V.pricesOf", "p: st.user && st.preset ? V.pricesOf"]]), by(handles)],
@@ -387,18 +404,20 @@ if (runs("sad")) {
 }
 
 if (runs("fit")) {
-  const sizes = (rows) => rows.filter(([w, h]) => flag("size").test(`${w}x${h}`));
+  const sizes = (rows) => rows.filter(([w, h]) => flag("size").test(`${w}x${h}`)), height = (page) => page.evaluate(() => document.getElementById("vwPlot").clientHeight);
   for (const [w, h] of sizes([[2560, 1440], [1920, 1080], [1440, 900], [1024, 768]])) {
     const m = await W.open({ width: w, height: h, api: { lk: () => strips() } });
     clean([...await fits(m.page, `${w}x${h}`), ...await clear(m.page, `${w}x${h}`)], `${w}x${h}: one screen, nothing clipped, no small target, the card and its table show all of themselves`);
-    for (const id of ["quiet", "wild", "lower", "market"]) { await press(m.page, id); clean([...await fits(m.page, `${w}x${h} ${id}`), ...await clear(m.page, `${w}x${h} ${id}`)], `${w}x${h}: and with the ${id} view`); }
+    const tall = [await height(m.page)];
+    for (const id of ["quiet", "wild", "lower", "market"]) { await press(m.page, id); tall.push(await height(m.page)); clean([...await fits(m.page, `${w}x${h} ${id}`), ...await clear(m.page, `${w}x${h} ${id}`)], `${w}x${h}: and with the ${id} view`); }
+    eq(tall.filter((x) => x !== tall[0]), [], `${w}x${h}: THE PICTURE KEEPS ONE HEIGHT whatever the view, so nothing moves under the hand`);
     if (w === 2560) ok(await m.page.locator("#vwTable").isVisible() && await m.page.locator("#vwRows tbody tr").count() >= 10, "2560x1440: the table stands beside every view");
     await m.ctx.close();
   }
   for (const [w, h] of sizes([[390, 844], [360, 640], [320, 568]])) {
     const m = await W.open({ width: w, height: h, touch: true, dpr: 2 });
     clean([...await fits(m.page, `${w}x${h}`, { scrolls: true }), ...await clear(m.page, `${w}x${h}`)], `PHONE ${w}x${h}: no sideways scroll, nothing clipped or cut short`);
-    const seen = await m.page.evaluate(() => { const bar = document.getElementById("fxTabs"), low = bar && bar.getClientRects().length ? bar.getBoundingClientRect().top : innerHeight, up = (id) => document.getElementById(id).getBoundingClientRect().bottom <= low + 0.5; return { trade: up("vwTrade"), plot: up("vwPlot"), exps: up("vwExps"), presets: up("vwPresets"), low: [...document.querySelectorAll("#vwExps button, #vwPresets button, #vwOthers button, #vwLab, #vwInfo, #vwShare, #vwFind")].filter((e) => { const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; return r.height < 44 && getComputedStyle(e, "::after").content === "none"; }).map((e) => e.id || e.textContent) }; });
+    const seen = await m.page.evaluate(() => { const bar = document.getElementById("fxTabs"), low = bar && bar.getClientRects().length ? bar.getBoundingClientRect().top : innerHeight, up = (id) => document.getElementById(id).getBoundingClientRect().bottom <= low + 0.5; return { trade: up("vwTrade"), plot: up("vwPlot"), exps: up("vwExps"), presets: up("vwPresets"), low: [...document.querySelectorAll("#vwExps button, #vwPresets button, #vwOthers button, #vwLab, #vwInfo, #vwShare, #vwFind")].filter((e) => { const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; return (r.height < 44 || r.width < 44) && getComputedStyle(e, "::after").content === "none"; }).map((e) => e.id || e.textContent) }; });
     if (h >= 844) eq(seen, { trade: true, plot: true, exps: true, presets: true, low: [] }, `PHONE ${w}x${h}: the structure's name, cost and fit, both curves, the expiries and the presets are all above the tab bar, each target 44 px tall`);
     const d = await texts(m.page), t = truth(DAYS.month), c = t.cards[0], fit = worth(t.law, t.view, c.legs).fit;
     ok(d.trade && d.trade[0] === c.name && d.trade[1].startsWith("costs " + money(crossed(c.legs) * 100, false) + ", fit ") && near(Number(/fit (\d+)%$/.exec(d.trade[1])[1]), fit * 100, 0.55), `PHONE ${w}x${h}: the first screen names the trade: ${d.trade}`);
@@ -428,6 +447,35 @@ if (runs("fit")) {
   clean(await sunk(deep.page), "THE IDEAL'S LOSSES stand inside the picture");
   await deep.ctx.close();
 
+  const resized = async (page) => {
+    await page.evaluate(() => { const c = document.getElementById("vwCanvas"), lit = () => { const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 64) if (d[i] > 8) n++; return n; }; window.lit = []; new ResizeObserver(() => window.lit.push(lit())).observe(document.getElementById("vwPlot")); });
+    await page.setViewportSize({ width: 1300, height: 820 });
+    await page.waitForFunction(() => window.lit.length > 1);
+    const seen = await page.evaluate(() => window.lit);
+    return seen.some((n) => n < 500) ? [`in the step that changed its size the picture held ${Math.min(...seen)} lit points`] : [];
+  };
+  const broken = async (page) => {
+    await press(page, "higher");
+    return page.evaluate(() => {
+      const s = window.FlowsUI.view.stage, L = s.layout, c = document.getElementById("vwCanvas"), k = c.width / L.W, o = s.frame, x = L.W * 0.36, out = [];
+      for (const [name, ys, most] of [["the options' curve", s.market, 0], ["your curve", s.yours, 0.6]]) {
+        const y = s.at(ys, x), q = { x0: x - 20, x1: x + 20, y0: y - 7, y1: y + 6 }, hot = (labels) => { s.draw({ ...o, labels }); const d = c.getContext("2d").getImageData(Math.round(q.x0 * k), Math.round(q.y0 * k), Math.round(40 * k), Math.round(13 * k)).data; let n = 0; for (let i = 0; i < d.length; i += 4) if ((0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) * d[i + 3] / 255 > 200) n++; return n; };
+        const whole = hot([]), cut = hot([q]);
+        if (!(whole > 20)) out.push(`${name} is not where it should be`);
+        if (cut > whole * most) out.push(`${name} runs through a grip's price: ${cut} of ${whole} bright points`);
+      }
+      s.draw(o);
+      return out;
+    });
+  }, gap = await W.open();
+  clean(await broken(gap.page), "A CURVE IS BROKEN UNDER A GRIP'S PRICE, so the figure is read on the ground and not on the line");
+  await gap.ctx.close();
+
+  const wider = await W.open();
+  clean(await resized(wider.page), "A CHANGED SIZE is drawn in the same step, so no empty picture is ever shown");
+  clean(await fits(wider.page, "1300x820"), "and the page still stands as one screen");
+  await wider.ctx.close();
+
   const small = { width: 1024, height: 768 }, phone = { width: 390, height: 844, touch: true, dpr: 2 }, stand = (o, id) => async (m) => { if (id) await press(m.page, id); return [...await fits(m.page, "plant", o), ...await clear(m.page, "plant")]; };
   await plants([
     ["the page scrolls on a desk", swap(CSS, [["height: 100vh; height: 100dvh; min-height: 680px; overflow: hidden;", "height: 108dvh; min-height: 680px; overflow: hidden;"]]), stand()],
@@ -436,6 +484,10 @@ if (runs("fit")) {
     ["the presets run off a phone", swap(CSS, [[".vw #vwTop > .vw-presets { order: 3; margin: 0 -14px -8px; padding: 0 6px; }", ".vw #vwTop > .vw-presets { order: 3; margin: 0; overflow: visible; }"]]), stand({ scrolls: true }), phone],
     ["the card is cut at 1024 by 768", swap(CSS, [[".vw-stake { flex: 1 1 0; display: flex; flex-direction: column; min-height: 168px; }", ".vw-stake { flex: none; display: flex; flex-direction: column; min-height: 420px; }"]]), stand({}, "quiet"), small],
     ["a phone does not name the trade first", swap(CSS, [[".vw-trade:not([hidden]) { display: flex;", ".vw-trade:not([hidden]) { display: none;"]]), async (m) => ((await texts(m.page)).trade ? [] : ["no trade is named"]), phone],
+    ["a changed size leaves the picture empty until the next frame", swap(VIEWJS, [["goals(); paintCard(); ease(0); paint(); last = 0; wake();", "goals(); paintCard(); last = 0; wake();"]]), (m) => resized(m.page)],
+    ["a grip's price stands on the options' curve", swap(STAGE, [["past(market, o.labels, () => {", "past(market, [], () => {"]]), (m) => broken(m.page)],
+    ["a grip's price stands on your curve", swap(STAGE, [["past(yours, o.labels,", "past(yours, [],"]]), (m) => broken(m.page)],
+    ["the four figures push the picture down", swap(CSS, [["  .vw-lead { flex-wrap: wrap; align-content: flex-start; min-height: 67px; }", "  .vw-lead { flex-wrap: wrap; }"]]), async (m) => { const a = await height(m.page); await press(m.page, "market"); const b = await height(m.page); return a === b ? [] : [`the picture is ${a} px tall with a trade and ${b} px without`]; }, small],
     ["the ideal's losses fall out of the picture", swap(VIEWJS, [["floor = Math.min(lo, Math.max(deep, 2 * lo));", "floor = lo;"]]), (m) => sunk(m.page)],
   ]);
 }

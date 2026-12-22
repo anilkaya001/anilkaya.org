@@ -37,7 +37,7 @@ Each reads only what the site already stores, makes no new read of the feed whil
 | Pressure field | Where dealers' hedging would damp a move or feed it, over price and the sessions ahead. | Black-Scholes gamma of the whole chain at 41 prices and nine closes, on the feed's sign convention, with the range of answers under other conventions. |
 | Why it moved | How much of a move was the market, the group and the name itself. | A two-step regression with leave-one-out groups. The three parts add to the move exactly. |
 | Days like this one | What followed the sessions that most resembled today. | The nearest twenty sessions by Mahalanobis distance with a shrunk covariance, against every session of the year as the base rate. A difference is claimed only when a block permutation test puts it past the 5% line. |
-| Draw your view | Which listed structure comes nearest to the reader's own distribution. | The growth-optimal payoff of the reader's law against the market's, projected onto four listed legs at real quotes. |
+| Draw your view | Which listed structure comes nearest to the reader's own distribution. | The growth-optimal payoff of the reader's law against the market's, projected onto four listed legs at the stored quotes. The stake is held to a quarter of wealth, and what it loses if the market is right stands beside what it gains. |
 | Screener | Which names meet a rule, typed as a sentence or dragged on histograms. | A crossfilter over 33 stored measures, with a grammar that prints the rule it understood. |
 | Field | Where the day happened, on a map where names that move together live together. | A stable layout of the residual correlations. |
 | Book | What the reader's own positions can do to them, as one probability field of profit and loss. | Filtered historical simulation, joint across the names, every leg revalued on every path. Positions stay on the device unless the reader chooses a sealed copy. |
@@ -86,3 +86,9 @@ The daily ceiling of 30,000 neurons stands. No reader's list, question or positi
 | Workspace: panes a reader arranges | `claude/ov-work` | Its layout engine is built and proved. Panes and page follow the bar. |
 
 Order of release: 2.75.0 was the reading, the live note and plain names, 2.76.0 the market brief, 2.77.0 the design for every member. The instruments follow in groups: the name page, finding, the bar, the reader's own view and Book, then the workspace.
+
+## What comes next
+
+| Part | What it is |
+|---|---|
+| A kept view, scored | Draw your view keeps nothing yet. A view kept and scored at expiry by ln(p(S)/q(S)), the reader's density over the market's where the price ended, is exactly the growth the ideal payoff would have made. Kept over time it is a reader's own record in the page's own unit. |

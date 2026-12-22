@@ -99,9 +99,18 @@
       g.restore();
     }
 
-    const hits = (q, wall) => lineBox(market, q) || lineBox(yours, q) || (wall !== null && wall > q.x0 - 3 && wall < q.x1 + 3);
+    const wider = (q, d) => ({ x0: q.x0 - d, x1: q.x1 + d, y0: q.y0 - d, y1: q.y1 + d });
+    const meets = (q, t) => q.x0 < t.x1 + 5 && t.x0 < q.x1 + 5 && q.y0 < t.y1 + 1 && t.y0 < q.y1 + 1;
+    const toll = (q, wall, said = []) => (q.x0 < -1 || q.x1 > L.W + 1 ? 16 : 0) + (said.some((t) => meets(q, boxOf(t))) ? 8 : 0) + (lineBox(yours, q) ? 4 : 0) + (lineBox(market, q) ? 2 : 0) + (wall !== null && wall > q.x0 - 3 && wall < q.x1 + 3 ? 1 : 0);
     const lineBox = (ys, q) => { const a = Math.max(ys === ideal ? seen[0] : 0, Math.floor(q.x0 / L.W * n)), b = Math.min(ys === ideal ? seen[1] : n, Math.ceil(q.x1 / L.W * n)); for (let i = a; i <= b; i++) { const y = ys[i], z = ys[Math.min(n, i + 1)]; if (Math.max(y, z) > q.y0 && Math.min(y, z) < q.y1) return true; } return false; };
-    const boxOf = (t) => { const w = t.w, x0 = t.anchor === "start" ? t.x : t.anchor === "end" ? t.x - w : t.x - w / 2, h = t.font === "m" ? 13 : 11; return { x0, x1: x0 + w, y0: t.y - h + 1, y1: t.y + 3 }; };
+    const boxOf = (t) => { const w = t.w, x0 = t.anchor === "start" ? t.x : t.anchor === "end" ? t.x - w : t.x - w / 2, h = t.big || (t.font === "m" ? 13 : 11); return { x0, x1: x0 + w, y0: t.y - h + 1, y1: t.y + 3 }; };
+    function chances(odds) {
+      const size = L.phone ? 22 : 34, y = L.top + (L.phone ? 6 : 8);
+      return (odds || []).flatMap((q) => {
+        const left = q.side === "left", at = { x: left ? 0 : L.W, anchor: left ? "start" : "end" }, lines = L.phone ? q.said.split(L.W < 300 ? /[;,] / : "; ") : [q.said];
+        return [{ ...at, text: q.text, y, cls: "vw-n is-" + q.tone + (L.phone ? " is-s" : ""), id: "odds-" + q.tone, w: q.text.length * size * 0.56, big: size }, ...lines.map((text, i) => ({ ...at, text, y: y + 16 + 14 * i, cls: "lx-tx-3", id: "odds-said", w: wide(text) }))];
+      });
+    }
 
     function fall(x, y0, y1, gaps) {
       let d = "", y = y0;
@@ -111,7 +120,7 @@
 
     function words(o) {
       const list = [], rules = [], taken = [];
-      const free = (q, lines) => q.x0 > -1 && q.x1 < L.W + 1 && !taken.some((t) => q.x0 < t.x1 + 5 && t.x0 < q.x1 + 5 && q.y0 < t.y1 + 1 && t.y0 < q.y1 + 1) && !(lines || []).some((ys) => lineBox(ys, q));
+      const free = (q, lines) => q.x0 > -1 && q.x1 < L.W + 1 && !taken.some((t) => meets(q, t)) && !(lines || []).some((ys) => lineBox(ys, wider(q, 2)));
       const put = (t, lines, spots) => {
         const w = wide(t.text, t.font);
         for (const spot of spots || [{}]) { const m = { anchor: "middle", ...t, ...spot, w }, q = boxOf(m); if (!t.sure && !free(q, lines)) continue; taken.push(q); list.push(m); return m; }
@@ -139,13 +148,7 @@
         put({ text: F.strike(v), x: clamp(x, half, L.W - half), y: L.foot + 17, cls: "lx-tx-3", id: "tick" });
       }
 
-      if (o.odds) for (const q of o.odds) {
-        const left = q.side === "left", x = left ? 0 : L.W, size = L.phone ? 22 : 34, y = L.top + (L.phone ? 6 : 8);
-        const big = { text: q.text, x, y, anchor: left ? "start" : "end", cls: "vw-n is-" + q.tone + (L.phone ? " is-s" : ""), id: "odds-" + q.tone, w: q.text.length * size * 0.56, big: size };
-        list.push(big);
-        taken.push({ x0: left ? 0 : L.W - big.w, x1: left ? big.w : L.W, y0: y - size, y1: y + 4 });
-        (L.phone ? q.said.split("; ") : [q.said]).forEach((line, i) => put({ text: line, x, y: y + 16 + 14 * i, anchor: big.anchor, cls: "lx-tx-3", id: "odds-said", sure: true }));
-      }
+      for (const t of chances(o.odds)) { list.push(t); taken.push(boxOf(t)); }
 
       if (o.shown > 0.5 || o.ideal > 0.5) {
         const beamAt = o.flags.find((f) => f.now), wall = beamAt ? xOf(beamAt.at) : -99;
@@ -168,9 +171,9 @@
           put({ text: o.unit(v), x: L.W, y: y - 4, anchor: "end", cls: "lx-tx-3", id: "dollar" }, both, [{}, { y: y + 12 }]);
         }
         if (o.ideal > 0.5) {
-          const spots = [];
-          for (const u of [0.14, 0.86, 0.22, 0.78, 0.3, 0.7, 0.38, 0.62, 0.06, 0.94]) { const x = u * L.W, y = at(ideal, x); if (y < L.payTop + 6 || y > L.payBot) continue; spots.push({ x, y: y - 8 }, { x, y: y + 16 }); }
-          put({ text: "ideal payoff", cls: "lx-tx-2", id: "ideal" }, both, spots.map((q) => ({ ...q, x: clamp(q.x, 34, L.W - 34) })));
+          const spots = [], inline = [], name = { text: "ideal payoff", cls: "lx-tx-2", id: "ideal" }, held = (q) => ({ ...q, x: clamp(q.x, 34, L.W - 34) });
+          for (const [up, down] of [[8, 16], [14, 22], [22, 30]]) for (const u of [0.14, 0.86, 0.22, 0.78, 0.3, 0.7, 0.38, 0.62, 0.06, 0.94]) { const x = u * L.W, y = at(ideal, x); if (y < L.payTop + 6 || y > L.payBot) continue; for (const v of [y - up, y + down]) if (v > L.payTop + 6 && v < L.payBot + 5) spots.push({ x, y: v }); if (up === 8) inline.push({ x, y: y + 4 }); }
+          if (!put(name, both, spots.map(held))) put(name, o.shown > 0.5 ? [pay] : null, inline.map(held));
         }
       }
       for (const [side, count] of [["left", o.set.below], ["right", o.set.above]]) {
@@ -201,16 +204,25 @@
       for (const [cls, all] of own) for (let i = used.get(cls) || 0; i < all.length; i++) if (!all[i].had.away) { all[i].setAttribute("visibility", "hidden"); all[i].had.away = true; }
     }
 
+    function past(ys, labels, paint) {
+      g.save();
+      for (const q of labels) if (lineBox(ys, wider(q, 2))) { g.beginPath(); g.rect(0, 0, L.W, L.H); g.rect(q.x0 - 3, q.y0 - 2, q.x1 - q.x0 + 6, q.y1 - q.y0 + 4); g.clip("evenodd"); }
+      paint();
+      g.restore();
+    }
+
     function draw(o) {
       last = o;
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.clearRect(0, 0, L.W, L.H);
       o.set = lights(o);
       const i0 = clamp(Math.ceil(xOf(o.quoted[0]) / L.W * n), 0, n), i1 = clamp(Math.floor(xOf(o.quoted[1]) / L.W * n), 0, n);
-      if (i0 > 0) beam(trace(market, 0, i0), "ice", 1.3, 0, 0.45);
-      if (i1 < n) beam(trace(market, i1, n), "ice", 1.3, 0, 0.45);
-      if (i1 > i0) beam(trace(market, i0, i1), "ice", 1.3, 0.5);
-      beam(trace(yours), "white", 1.8, 1, o.own);
+      past(market, o.labels, () => {
+        if (i0 > 0) beam(trace(market, 0, i0), "ice", 1.3, 0, 0.45);
+        if (i1 < n) beam(trace(market, i1, n), "ice", 1.3, 0, 0.45);
+        if (i1 > i0) beam(trace(market, i0, i1), "ice", 1.3, 0.5);
+      });
+      past(yours, o.labels, () => beam(trace(yours), "white", 1.8, 1, o.own));
       seen = [i0, i1];
       words(o);
       payoff(o, i0, i1);
@@ -218,7 +230,7 @@
     }
 
     return Object.freeze({
-      resize, range, draw, split(k) { if (k !== part) { part = k; L = layout(L.W, L.H, k); } }, xOf, priceAt, at, wide, hits,
+      resize, range, draw, split(k) { if (k !== part) { part = k; L = layout(L.W, L.H, k); } }, xOf, priceAt, at, wide, toll, chances,
       get layout() { return L; }, get count() { return n; }, get prices() { return S; }, get span() { return [lo, hi]; },
       get market() { return market; }, get yours() { return yours; }, get pay() { return pay; }, get ideal() { return ideal; },
       get texts() { return texts.filter((t) => !t.dot).map((t) => ({ text: t.text, id: t.id, cls: t.cls, ...boxOf(t) })); }, get frame() { return last; },

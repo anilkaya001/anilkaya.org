@@ -54,7 +54,7 @@
     $("vwCard").setAttribute("aria-busy", "false");
     put($("vwSum"), word + ".");
     $("vwNote").before(h("div", { class: "vw-off", id: "vwOff" }, h("p", null, lead), h("div", { class: "vw-acts" }, retry ? h("button", { type: "button", class: "lx-btn", onclick: retry }, "Retry") : null,
-      st.t ? h("a", { class: "lx-btn", href: K.strategyHref(st.t) }, "Open " + st.t + " in Strategy") : null), retry ? null : h("p", { class: "vw-names" }, "Names with a curve", KNOWN.filter((t) => t !== st.t).map((t) => h("a", { href: "/flows/draw/?t=" + t }, UI.asset ? UI.asset.mark(t, { size: 20 }) : null, t)))));
+      st.t ? h("a", { class: "lx-btn", href: K.strategyHref(st.t) }, "Open " + st.t + " in Strategy") : null), retry ? null : h("p", { class: "vw-names" }, "Names with a curve", KNOWN.filter((t) => t !== st.t).map((t) => h("a", { class: "lx-btn", href: "/flows/draw/?t=" + t }, UI.asset ? UI.asset.mark(t, { size: 20 }) : null, t)))));
     UI.announce(word + ". " + lead);
   }
 
@@ -169,7 +169,7 @@
       old.forEach((b, i) => { b.setAttribute("aria-checked", String(i === st.at)); b.tabIndex = i === st.at ? 0 : -1; });
     } else {
       const ev = st.card.engine.event, first = ev && K.DAY.test(String(ev.date)) ? st.list.findIndex((x) => x.expiry >= ev.date) : -1;
-      box.replaceChildren(...st.list.map((x, i) => h("button", { type: "button", class: "vw-exp", role: "radio", "aria-checked": String(i === st.at), tabindex: i === st.at ? "0" : "-1", "data-e": x.expiry, title: i === first ? "The first expiry after the " + F.day(ev.date) + " reaction" : null }, h("b", null, F.day(x.expiry)), h("span", null, (Number.isInteger(x.row.dte) ? x.row.dte : x.days) + "d"), i === first ? h("i", { class: "vw-rep" }) : null)));
+      box.replaceChildren(...st.list.map((x, i) => h("button", { type: "button", class: "vw-exp vw-cell", role: "radio", "aria-checked": String(i === st.at), tabindex: i === st.at ? "0" : "-1", "data-e": x.expiry, title: i === first ? "The first expiry after the " + F.day(ev.date) + " reaction" : null }, h("b", null, F.day(x.expiry)), h("span", null, (Number.isInteger(x.row.dte) ? x.row.dte : x.days) + "d"), i === first ? h("i", { class: "vw-rep" }) : null)));
     }
     const on = box.children[st.at];
     if (on && box.scrollWidth > box.clientWidth) box.scrollLeft = on.offsetLeft - box.offsetLeft - (box.clientWidth - on.offsetWidth) / 2;
@@ -353,15 +353,16 @@
   }
 
   function paint() {
-    const L = stage.layout, c = card(), law = st.law, prices = V.pricesOf(law, st.view), m = st.mix, o = m < 1 ? st.old : null, [lo, hi] = stage.span, room = L.base - L.top, keep = [];
+    const L = stage.layout, c = card(), law = st.law, prices = V.pricesOf(law, st.view), m = st.mix, o = m < 1 ? st.old : null, [lo, hi] = stage.span, room = L.base - L.top, keep = [], labels = [], said = stage.chances(st.odds);
     const flags = flagsOf(), main = flags.find((f) => f.now), wall = main ? stage.xOf(main.at) : null;
     const both = (f, g) => (x) => { const S = stage.priceAt(x); return o ? m * f(Math.log(S / law.F)) + (1 - m) * g(Math.log(S / o.law.F)) : f(Math.log(S / law.F)); };
     grips.forEach((b, i) => {
       const x = clamp(stage.xOf(prices[i]), 6, L.W - 6), y = clamp(stage.at(stage.yours, x), 8, L.base), own = F.px(prices[i]), w = stage.wide(own, "m");
-      const mid = { x0: x - w / 2, x1: x + w / 2, y0: y - 24, y1: y - 11 }, east = { x0: x + 8, x1: x + 8 + w, y0: y - 19, y1: y - 6 }, west = { x0: x - 8 - w, x1: x - 8, y0: y - 19, y1: y - 6 }, side = i === 1 ? (!stage.hits(mid, wall) ? "" : !stage.hits(east, wall) ? "right" : !stage.hits(west, wall) ? "left" : "") : (i === 0) !== (x < w + 12) && !(i === 2 && x > L.W - w - 12) ? "left" : "right";
+      const mid = { x0: x - w / 2, x1: x + w / 2, y0: y - 24, y1: y - 11 }, east = { x0: x + 8, x1: x + 8 + w, y0: y - 19, y1: y - 6 }, west = { x0: x - 8 - w, x1: x - 8, y0: y - 19, y1: y - 6 }, side = i === 1 ? [["", mid], ["right", east], ["left", west]].map(([id, q]) => [stage.toll(q, wall, said), id]).reduce((a, b) => (b[0] < a[0] ? b : a))[1] : (i === 0) !== (x < w + 12) && !(i === 2 && x > L.W - w - 12) ? "left" : "right";
       b.style.transform = `translate(${x}px, ${y}px)`;
       put(b.lastElementChild, own);
       attr(b, "data-side", side);
+      labels.push(side === "" ? mid : side === "left" ? west : east);
       keep.push(side === "" ? mid : side === "left" ? { x0: x - w - 12, x1: x, y0: y - 20, y1: y - 2 } : { x0: x, x1: x + w + 12, y0: y - 20, y1: y - 2 });
       attr(b, "aria-valuemin", K.cents(lo)); attr(b, "aria-valuemax", K.cents(hi)); attr(b, "aria-valuenow", K.cents(prices[i]));
       attr(b, "aria-valuetext", own + ", the market's is " + F.px(st.market[i]));
@@ -369,7 +370,7 @@
     stage.draw({
       count: st.count, pitch: Math.sqrt(room * (L.W / (hi - lo)) / (st.count * st.tall)), unit: c ? P.whole : (v) => K.times(v + 1), mine: both((x) => V.viewCdf(law, st.view, x), (x) => V.viewCdf(o.law, o.view, x)), market: both(law.cdf, (x) => o.law.cdf(x)),
       flags, zero: st.zero, shown: st.shown, ideal: st.ideal, own: kind() === "market" && !st.tween && !st.drag ? 0 : 1, idle: kind() === "market" ? "ice" : "white", value: (S) => (c ? K.payAt(c, S) : 0), big: st.big, levelY,
-      evens: c ? c.breakevens.map((b) => ({ at: b, up: K.payAt(c, b * 1.0002) > K.payAt(c, b * 0.9998) })) : [], tags: c ? tagsOf(c) : [], dollars: st.dollars, odds: st.odds, hover: st.drag ? null : st.hover, keep,
+      evens: c ? c.breakevens.map((b) => ({ at: b, up: K.payAt(c, b * 1.0002) > K.payAt(c, b * 0.9998) })) : [], tags: c ? tagsOf(c) : [], dollars: st.dollars, odds: st.odds, hover: st.drag ? null : st.hover, keep, labels,
       quoted: [law.F * Math.exp(law.lo), law.F * Math.exp(law.hi)],
     });
     const say = $("vwSay").children;
@@ -408,7 +409,7 @@
   function implied() {
     const law = st.law, S = st.card.engine.spot, below = (p) => law.cdf(Math.log(p / law.F)), out = [["Two in three outcomes, within", "\u00b1" + F.pct(law.half, 1)]];
     for (const f of flagsOf()) if (f.id === "call_wall") out.push(["Above the call wall, " + F.strike(f.at), K.odds(1 - below(f.at))]); else if (f.id === "put_wall") out.push(["Below the put wall, " + F.strike(f.at), K.odds(below(f.at))]);
-    out.push(["Up 10% or more", K.odds(1 - below(S * 1.1))], ["Down 10% or more", K.odds(below(S * 0.9))]);
+    out.push(["Up 10%, above " + F.px(S * 1.1), K.odds(1 - below(S * 1.1))], ["Down 10%, below " + F.px(S * 0.9), K.odds(below(S * 0.9))]);
     return out;
   }
   function outcomes(count) {
@@ -606,7 +607,7 @@
     st.fresh = true; st.count = 0;
     if (st.axis) stage.range(st.axis[0], st.axis[1]);
     for (const id of ["vwExps", "vwPresets"]) more($(id));
-    if (st.ready && st.out) { goals(); paintCard(); last = 0; wake(); }
+    if (st.ready && st.out) { goals(); paintCard(); ease(0); paint(); last = 0; wake(); }
   }
   new ResizeObserver(size).observe(plot);
   const place = () => { const f = $("vwFacts"); if (slim.matches) $("vwWhy").before(f); else $("vwSum").parentNode.append(f); };
@@ -621,6 +622,7 @@
     size();
     if (UI.asset) UI.asset.load();
     const a = K.readAddress(location.search), kept = root.dataset.t;
+    if (!/(?:^|; )fx_name=/.test(document.cookie)) root.dataset.first = "";
     if (a.t) { openName(a.t, a); return; }
     if (kept && K.TICKER.test(kept)) { openName(kept); return; }
     const [ideas, long, short] = await Promise.all(["/api/flows/ideas", "/api/flows/board?side=long", "/api/flows/board?side=short"].map((p) => get(p).then((r) => (r.ok ? r.body : null)).catch(() => null)));
