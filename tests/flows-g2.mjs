@@ -3,8 +3,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as G from "../shared/flows-g2.js";
-import { buildGlass, parseRules, nestSelector, scopeSelector, outerShadow, specificity, spreadIs, cutList as cutListOf, G2_OUT, G2_PREFIX, G2_TIER1, G2_TIER2, G2_SCOPE } from "../scripts/build-flows-glass.mjs";
+import { buildGlass, parseRules, nestSelector, scopeSelector, outerShadow, specificity, spreadIs, cutList as cutListOf, G2_OUT, G2_PREFIX, G2_FINAL, G2_TIER1, G2_TIER2, G2_SCOPE } from "../scripts/build-flows-glass.mjs";
 import { evalShape } from "./lib/g2-world.mjs";
+import { loadMutated } from "./truth/mutants.mjs";
+import * as PAGES from "../shared/flows-pages.js";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 let checks = 0;
@@ -170,11 +172,12 @@ const { css, report } = await buildGlass();
   ok(!/\/\*/.test(css), "the generated sheet carries no comment");
   const sheets = report.files.map((f) => [f, fs.readFileSync(path.join(ROOT, "assets/css", f), "utf8")]);
   const old = (r) => r.ctx.some((c) => /^@supports\s*\(\s*corner-shape/.test(c));
+  const settled = (r) => r.selectors.every((s) => s.includes(G2_FINAL));
   let declared = 0;
   const radiiOf = new Map();
   for (const [f, text] of sheets) {
     for (const r of parseRules(text, f)) {
-      if (!r.decls.has("border-radius") || old(r)) continue;
+      if (!r.decls.has("border-radius") || old(r) || settled(r)) continue;
       declared += r.selectors.length;
       for (const s of r.selectors) { if (!radiiOf.has(s)) radiiOf.set(s, new Set()); radiiOf.get(s).add(r.decls.get("border-radius").replace(/\s*!important$/, "")); }
     }
@@ -333,17 +336,42 @@ const { css, report } = await buildGlass();
   ok(kept.length > 10 && kept.every((r) => /^clip-path: (?!none)[^;]+ !important;$/.test(r.body)), "a clip path the page's own sheets set is restated above every radius rule, so it is never replaced");
   eq(kept.reduce((n, r) => n + r.selectors.length, 0), report.clips, `all ${report.clips} of them`);
   let rings = 0;
-  for (const [f, text] of sheets) for (const r of parseRules(text, f)) if (r.decls.has("outline-offset") && !old(r)) rings += r.selectors.length;
+  for (const [f, text] of sheets) for (const r of parseRules(text, f)) if (r.decls.has("outline-offset") && !old(r) && !settled(r)) rings += r.selectors.length;
   eq(report.rings, rings, `every outline-offset of the Flows sheets is mirrored for the ring fallback (${rings} selectors)`);
   ok(mirror.filter((r) => /^--g2-o: /.test(r.body)).length > 80, "as rules of the path tier's mirror");
+
+  const finals = new Map();
+  for (const f of [...report.files, ...fs.readdirSync(path.join(ROOT, "assets/css")).filter((x) => /^flows-lux[\w-]*\.css$/.test(x))]) for (const r of parseRules(fs.readFileSync(path.join(ROOT, "assets/css", f), "utf8"), f)) {
+    if (!settled(r) || old(r) || !r.decls.has("border-radius")) continue;
+    for (const sel of r.selectors) finals.set(r.ctx.join(" ") + "\n" + sel, sel);
+  }
+  const faults = (built) => {
+    const bad = [], one = built.css.indexOf("@supports " + G2_TIER1 + " {"), two = built.css.indexOf("@supports " + G2_TIER2 + " {");
+    if (built.css.slice(one, two).includes(G2_FINAL)) bad.push("the native tier scales a radius that is already a corner box");
+    const lines = rulesOf(built.css.slice(two)).filter((r) => r.selectors.some((s) => s.includes(G2_FINAL)));
+    if (lines.some((r) => /border-radius|clip-path/.test(r.body))) bad.push("the path tier recuts one");
+    const free = new Set(lines.filter((r) => r.body === "--g2-k: initial; --g2-f: initial;").flatMap((r) => r.selectors.map(unnest)));
+    const left = [...finals.values()].filter((s) => !free.has(s));
+    if (left.length) bad.push("an old clip still cuts " + left.slice(0, 3).join(" and "));
+    return bad;
+  };
+  ok(finals.size > 60, `the design's own rules state ${finals.size} radii`);
+  eq([faults({ css, report }), report.final], [[], finals.size], "THE DESIGN'S OWN RADII ARE FINAL: they are corner boxes already, so the native tier leaves them alone and the path tier takes the older clip off exactly the elements they restyle");
+  for (const [name, swap] of [["a final radius scaled like a design radius", [["const final = (r) => r.selectors.every((s) => s.includes(G2_FINAL));", "const final = () => false;"]]], ["an older clip left on a final radius", [['emit(t2, ctx, [...list], "--g2-k: initial; --g2-f: initial;");', ""]]]]) {
+    const wrong = await loadMutated("scripts/build-flows-glass.mjs", [...swap, ['path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")', JSON.stringify(ROOT)], ["if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {", "if (false) {"]]);
+    ok(faults(await wrong.buildGlass({ root: ROOT })).length > 0, "PLANTED WRONG BUILD FAILS: " + name);
+  }
 
   const defs = new Map([["--edge", new Set(["inset 0 0 0 1px red"])], ["--lift", new Set(["0 8px 24px black"])], ["--both", new Set(["var(--edge), var(--lift)"])], ["--loop", new Set(["var(--loop)"])]]);
   eq([outerShadow("inset 0 1px 0 red, inset 0 0 0 1px blue", defs), outerShadow("none", defs), outerShadow("var(--edge)", defs), outerShadow("var(--lift)", defs), outerShadow("var(--edge), var(--both)", defs), outerShadow("0 0 0 2px red", defs), outerShadow("var(--loop)", defs), outerShadow("var(--unknown)", defs)], [false, false, false, true, true, true, false, false], "an outer shadow is one layer that is not inset, read through the tokens the sheets define");
 }
 
 {
-  const pages = fs.readFileSync(path.join(ROOT, "shared/flows-pages.js"), "utf8");
-  ok(/flows-d2\.css"\)\}">\\n<link rel="stylesheet" href="\$\{v\("\/assets\/css\/flows-g2\.css"\)\}">\\n<link rel="stylesheet" href="\$\{v\("\/assets\/css\/flows-glass\.css"\)\}">\\n<\/head>/.test(pages), "the design switch links the generated sheet after the design sheet, so the mirror of a design rule follows the rule, and the glass sheet last");
+  const order = (html) => [...html.matchAll(/<link rel="stylesheet" href="\/assets\/css\/([\w.-]+)\.css\?v=\d+"/g)].map((m) => m[1]);
+  const judge = (list) => { const at = list.indexOf("flows-d2"); return at > 0 && list.slice(at, at + 5).join(" ") === "flows-d2 flows-g2 flows-glass flows-lux-glass flows-lux" && !list.slice(0, at).some((f) => /^flows-(?:g2|glass|lux)/.test(f)); };
+  const home = order(PAGES.designShell(PAGES.overviewPage({ username: "g2", net: true, design: true }), true)), door = order(PAGES.designShell(PAGES.loginPage(), true));
+  ok(judge(home) && judge(door), "the design links its generated sheet after the design sheet, so the mirror of a design rule follows the rule, then the glass, and the sheet whose radii are final after them all: " + home.join(", "));
+  ok(!judge(home.filter((f) => f !== "flows-g2").toSpliced(1, 0, "flows-g2")) && !judge(home.filter((f) => f !== "flows-lux").toSpliced(home.indexOf("flows-g2"), 0, "flows-lux")), "PLANTED WRONG BUILD FAILS: a mirror before the rules it mirrors, or final radii before the mirror");
   const leaf = fs.readFileSync(path.join(ROOT, "shared/flows-g2.js"), "utf8");
   ok(!/^import /m.test(leaf) && !/\bDate\b|\bdocument\b|\bwindow\b|Math\.random/.test(leaf), "the leaf imports nothing and reads no clock, no document and no random number");
 }

@@ -65,9 +65,9 @@ function judgeMath(rows) {
 }
 
 const browser = await launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
-async function open(html, { w = 1280, h = 800, dpr = 1, motion = false, script = DOOR, plain = false, before = null, media = null } = {}) {
+async function open(html, { w = 1280, h = 800, dpr = 1, motion = false, script = DOOR, sheet = SHEET, plain = false, before = null, media = null } = {}) {
   const c = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, reducedMotion: motion ? "no-preference" : "reduce", ...(media || {}) });
-  const p = await c.newPage(), errors = [];
+  const p = await c.newPage(), errors = [], sent = [];
   p.on("pageerror", (e) => errors.push(e.message));
   await p.addInitScript(() => { const G = WebGL2RenderingContext.prototype, d = G.drawElements; globalThis.__drawn = 0; G.drawElements = function (...a) { globalThis.__drawn++; return d.apply(this, a); }; });
   if (before) await p.addInitScript(before);
@@ -76,13 +76,15 @@ async function open(html, { w = 1280, h = 800, dpr = 1, motion = false, script =
     if (u.origin !== ORIGIN) return route.abort();
     if (u.pathname === "/flows/page/") return route.fulfill({ contentType: "text/html; charset=utf-8", body: plain ? html.replace('class="fx-door" ', 'class="fx-door" data-plain ') : html });
     if (u.pathname.endsWith("/flows-door.js")) return route.fulfill({ contentType: "text/javascript", body: script });
+    if (u.pathname.endsWith("/flows-door.css")) return route.fulfill({ contentType: "text/css", body: sheet });
+    if (u.pathname === "/flows/login") { sent.push(new URLSearchParams(route.request().postData() || "").toString()); return route.fulfill({ contentType: "text/html", body: "<title>sent</title>" }); }
     const f = path.join(ROOT, u.pathname);
     if (!u.pathname.startsWith("/assets/") || !fs.existsSync(f)) return route.fulfill({ status: 404, body: "" });
     return route.fulfill({ contentType: MIME[path.extname(f)] || "application/octet-stream", body: fs.readFileSync(f) });
   });
   await p.goto(ORIGIN + "/flows/page/", { waitUntil: "load" });
   await p.waitForFunction(() => document.documentElement.dataset.door || document.querySelector("canvas.fx-door")?.hidden);
-  return { p, errors, close: () => c.close() };
+  return { p, errors, sent, close: () => c.close() };
 }
 
 const mathRows = (p) => p.evaluate(([sets, dates]) => {
@@ -220,6 +222,72 @@ for (const [w, h] of [[2560, 1440], [1440, 900], [1024, 768], [390, 844], [320, 
   await hc.close();
 }
 
+const REFUSED = PAGES.designShell(PAGES.loginPage({ error: "Those credentials were not recognised.", name: "a.reader" }), true);
+const formAt = (p) => p.evaluate(() => {
+  const box = (q) => { const r = document.querySelector(q).getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); }, seen = (q) => { const e = document.querySelector(q); let o = 1; for (let n = e; n; n = n.parentElement) o *= Number(getComputedStyle(n).opacity); return o > 0.99; };
+  const card = document.querySelector(".flows-auth__card").getBoundingClientRect(), u = document.getElementById("u").getBoundingClientRect();
+  return { card: box(".flows-auth__card"), send: box(".flows-submit"), field: box("#p"), name: box("#u"), u: seen("label[for=u]"), p: seen("#p") && seen("label[for=p]"), corner: u.top - card.top < 40 && card.right - u.right < 40, on: document.activeElement.id };
+});
+async function judgeSteps({ html = SIGN_IN, ...o } = {}) {
+  const bad = [], need = (c, m) => { if (!c) bad.push(m); };
+  const { p, sent, errors, close } = await open(html, { w: 1280, h: 800, ...o });
+  const settle = () => p.waitForTimeout(420);
+  const rest = await formAt(p);
+  need(rest.u && !rest.p, "at rest the card does not ask for the name alone");
+  await p.focus("#u");
+  await p.keyboard.press("Enter");
+  need((await formAt(p)).on === "u" && sent.length === 0, "Enter with no name moved on");
+  await p.keyboard.type("a.reader");
+  await p.keyboard.press("Enter");
+  await settle();
+  const two = await formAt(p);
+  need(two.on === "p" && two.p && !two.u, "Enter after the name does not ask for the password: " + JSON.stringify(two));
+  need(two.corner && (await p.inputValue("#u")) === "a.reader", "the name does not stand in the card's corner");
+  need(JSON.stringify(two.card) === JSON.stringify(rest.card) && JSON.stringify(two.send) === JSON.stringify(rest.send) && two.field[1] === rest.name[1], "the card moved between the two steps");
+  need(sent.length === 0, "the form was sent with no password");
+  await p.keyboard.type("secret");
+  await p.click("#u");
+  await settle();
+  const back = await formAt(p);
+  need(back.on === "u" && back.u && !back.p && JSON.stringify(back.card) === JSON.stringify(rest.card), "a click on the name does not bring it back");
+  await p.keyboard.press("Tab");
+  await settle();
+  need((await formAt(p)).p && (await p.inputValue("#p")) === "secret", "the password typed is gone");
+  await p.keyboard.press("Enter");
+  await p.waitForTimeout(200);
+  need(sent.length === 1 && sent[0] === "username=a.reader&password=secret", "Enter on the password does not send both fields: " + sent.join(" "));
+  need(errors.length === 0, "a page error: " + errors.join(" "));
+  await close();
+  return bad;
+}
+{
+  eq(await judgeSteps(), [], "THE CARD ASKS FOR ONE THING AT A TIME: the name, then the password in the same place, with the name kept in the corner and nothing moving");
+  const click = await open(SIGN_IN, { w: 390, h: 844 });
+  await click.p.fill("#u", "a.reader");
+  await click.p.click(".flows-submit");
+  eq([(await formAt(click.p)).on, click.sent.length], ["p", 0], "the button after the name asks for the password");
+  await click.p.keyboard.type("secret");
+  await click.p.click(".flows-submit");
+  await click.p.waitForTimeout(200);
+  eq(click.sent, ["username=a.reader&password=secret"], "and then sends both");
+  await click.close();
+  const no = await open(REFUSED, { w: 1280, h: 800 });
+  const at = await formAt(no.p);
+  ok(at.p && at.corner && !at.u && at.on === "p", "a refused sign-in opens on the password with the name kept");
+  eq(no.errors, [], "with no page error");
+  await no.close();
+  const bare = await browser.newContext({ viewport: { width: 1280, height: 800 }, javaScriptEnabled: false }), q = await bare.newPage();
+  await q.route("**/*", (route) => { const u = new URL(route.request().url()), f = path.join(ROOT, u.pathname); return u.pathname === "/flows/page/" ? route.fulfill({ contentType: "text/html; charset=utf-8", body: SIGN_IN }) : fs.existsSync(f) && u.pathname.startsWith("/assets/") ? route.fulfill({ contentType: MIME[path.extname(f)] || "application/octet-stream", body: fs.readFileSync(f) }) : route.fulfill({ status: 404, body: "" }); });
+  await q.goto(ORIGIN + "/flows/page/", { waitUntil: "load" });
+  await q.focus("#u");
+  await q.keyboard.type("a.reader");
+  await q.keyboard.press("Tab");
+  await q.waitForTimeout(420);
+  const shown = await q.locator("#p").evaluate((e) => [document.activeElement === e, getComputedStyle(e.parentElement).opacity]).catch(() => null);
+  ok(shown === null || (shown[0] && shown[1] === "1"), "with scripts off the password shows when the reader tabs to it");
+  await bare.close();
+}
+
 const once = (from, to) => { assert.equal(DOOR.split(from).length, 2, `a planted build's anchor occurs once: ${from.slice(0, 60)}`); return DOOR.replace(from, () => to); };
 const PLANTED = [
   ["the skew bends the other way on screen", once("pow(1.0 + th, uP.w - 1.0), rho = uP.y,", "pow(1.0 + th, uP.w - 1.0), rho = -uP.y,"), judgeLight],
@@ -237,5 +305,14 @@ for (const [name, script, judge] of PLANTED) {
   ok(bad.length > 0, `PLANTED WRONG BUILD caught: ${name}`);
   await close();
 }
+const css = (from, to) => { assert.ok(SHEET.includes(from), `a planted sheet's anchor is in the sheet: ${from.slice(0, 60)}`); return SHEET.replaceAll(from, () => to); };
+const STEPS = [
+  ["the password never shows", { sheet: css("> .fx-f.is-p { opacity: 1;", "> .fx-f.is-p { opacity: 0;") }],
+  ["both fields are asked for at once", { sheet: css("> .fx-f { grid-area: 1 / 1; display: grid;", "> .fx-f { display: grid;") }],
+  ["the name is left out of the corner", { sheet: css("#u { position: absolute;", "#u { opacity: 0; position: absolute; left: 0;") }],
+  ["Enter after the name does nothing", { script: once('u.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) next(e); });', 'u.addEventListener("keydown", (e) => { if (e.key === "Enter") e.preventDefault(); });') }],
+  ["the password is cleared on the way back", { script: once('u.addEventListener("focus", () => { met = false; });', 'u.addEventListener("focus", () => { met = false; p.value = ""; });') }],
+];
+for (const [name, build] of STEPS) ok((await judgeSteps(build)).length > 0, `PLANTED WRONG BUILD caught: ${name}`);
 await browser.close();
-console.log(`✓ flows-door: ${checks} assertions — the model surface on the sign-in page, About and the not-found page: its caption, its density against an independent Black price, its pixels against the formula, motion, pause and stills, five sizes, the sentence on About, and ${PLANTED.length} planted wrong builds`);
+console.log(`✓ flows-door: ${checks} assertions — the model surface on the sign-in page, About and the not-found page: its caption, its density against an independent Black price, its pixels against the formula, motion, pause and stills, five sizes, the sentence on About, the two steps of the sign-in card, and ${PLANTED.length + STEPS.length} planted wrong builds`);

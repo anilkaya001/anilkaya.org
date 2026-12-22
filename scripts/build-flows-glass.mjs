@@ -13,6 +13,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const G2_OUT = "assets/css/flows-g2.css";
 export const G2_DESIGN = "assets/css/flows-d2.css";
 export const G2_PREFIX = '.flows-body[data-design="2"]';
+export const G2_FINAL = '[data-lux="1"]';
 export const G2_SCOPE = `@scope (${G2_PREFIX}) to (svg > *)`;
 export const G2_TIER1 = "(corner-shape: superellipse(2))";
 export const G2_TIER2 = "(not (corner-shape: superellipse(2))) and (clip-path: shape(from 0 min(1px, 50%), curve to 1px 0 with 0 0 / 0 0, hline to calc(100% - 1px), close))";
@@ -39,7 +40,7 @@ const PILL_VALUE = /^(?:var\(--r-pill\)|9{2,}px|100vmax|100vh|1e\dpx)$/;
 const ZERO_VALUE = /^0(?:px|%|em|rem)?$/;
 const KEYWORD = /^(?:inherit|unset|revert|revert-layer)$/;
 const INITIAL = /^initial$/;
-const SKIP_AT = /^@(?:keyframes|font-face|property|position-try|counter-style|page|font-feature-values)\b/;
+const SKIP_AT = /^@(?:view-transition|keyframes|font-face|property|position-try|counter-style|page|font-feature-values)\b/;
 const GROUP_AT = /^@(?:media|supports|container|layer|scope|starting-style)\b/;
 const OLD_TIER = /^@supports\s*\(\s*corner-shape\b/;
 const ENGINE_PART = /::-(?:webkit|moz|ms)-/;
@@ -297,7 +298,10 @@ export async function buildGlass({ root = ROOT, circles = G2_CIRCLES, heights = 
     }
   }
   const files = sheetOrder(root, pages);
-  const rules = files.flatMap((f) => parseRules(readFileSync(path.join(root, "assets/css", f), "utf8"), f));
+  const read = (f) => parseRules(readFileSync(path.join(root, "assets/css", f), "utf8"), f);
+  const final = (r) => r.selectors.every((s) => s.includes(G2_FINAL));
+  const parsed = files.flatMap(read), rules = parsed.filter((r) => !final(r));
+  const finals = [...parsed.filter(final), ...readdirSync(path.join(root, "assets/css")).filter((f) => /^flows-lux[\w-]*\.css$/.test(f)).sort().flatMap(read)];
 
   const bySelector = new Map();
   for (const r of rules) for (const s of r.selectors) { if (!bySelector.has(s)) bySelector.set(s, []); bySelector.get(s).push(r); }
@@ -371,7 +375,7 @@ export async function buildGlass({ root = ROOT, circles = G2_CIRCLES, heights = 
   const scaled = (value) => { const px = known(value); return px === null ? `calc(${value} * ${num(corner.scale)})` : `${n4(px * corner.scale)}px`; };
   const boxOf = (value) => `min(calc(${value} * ${num(corner.scale)}), 50%)`;
 
-  const report = { files, radius: 0, zero: 0, pill: 0, round: 0, corners: 0, own: 0, inherit: 0, arcs: 0, tight: 0, paths: 0, loose: 0, cornerArcs: 0, pillArcs: 0, pillPaths: 0, pillLoose: 0, pillPlain: 0, heights: 0, clips: 0, rings: 0, reach: 0, lifted: 0, floor, pillFloor, unclipped: new Set(ownClip), pillSelectors: [...pillSelectors].filter((s) => !roundSelectors.has(s)).sort(), roundSelectors: [...roundSelectors].sort(), unmeasured: [], skipped: [], shapes: [] };
+  const report = { files, radius: 0, zero: 0, pill: 0, round: 0, corners: 0, own: 0, inherit: 0, final: 0, arcs: 0, tight: 0, paths: 0, loose: 0, cornerArcs: 0, pillArcs: 0, pillPaths: 0, pillLoose: 0, pillPlain: 0, heights: 0, clips: 0, rings: 0, reach: 0, lifted: 0, floor, pillFloor, unclipped: new Set(ownClip), pillSelectors: [...pillSelectors].filter((s) => !roundSelectors.has(s)).sort(), roundSelectors: [...roundSelectors].sort(), unmeasured: [], skipped: [], shapes: [] };
 
   const sized = new Map();
   const lengthOf = (r, props) => {
@@ -548,6 +552,14 @@ export async function buildGlass({ root = ROOT, circles = G2_CIRCLES, heights = 
     if (tall) emit(t2, entry.ctx || [], [entry.selector], pillBody(tall, ""));
   }
   for (const s of ownClip) emit(x2, [], [s], "--g2-k: initial !important; --g2-f: initial !important;");
+  const freed = new Map();
+  for (const r of finals) {
+    if (r.ctx.some((c) => OLD_TIER.test(c))) continue;
+    if (r.decls.has("border-radius")) { const key = JSON.stringify(r.ctx); if (!freed.has(key)) freed.set(key, { ctx: r.ctx, list: new Set() }); for (const sel of r.selectors) freed.get(key).list.add(sel); }
+    const ring = r.decls.has("outline-offset") ? important(r.decls.get("outline-offset"))[0] : null;
+    if (ring !== null && LENGTH.test(ring)) emit(t2, r.ctx, r.selectors, `--g2-o: ${ring};`);
+  }
+  for (const { ctx, list } of freed.values()) { emit(t2, ctx, [...list], "--g2-k: initial; --g2-f: initial;"); report.final += list.size; }
   report.unmeasured = [...missing].sort();
   report.unclipped = [...report.unclipped].sort();
   report.shapes = [...shapes.keys()];
