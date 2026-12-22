@@ -245,7 +245,7 @@ const PURE = [
   ["an absent figure sorted as zero", [["if (x || y) return x && y ? a[2] - b[2] : x ? 1 : -1;", ""]]],
   ["an absent figure first when the column turns", [["x ? 1 : -1;", "(x ? 1 : -1) * up;"]]],
   ["ties in the wrong order", [["return d ? d * up : a[2] - b[2];", "return d ? d * up : b[2] - a[2];"]]],
-  ["the bracket at half its distance", [["u = c / 2, z = v / im;", "u = c / 4, z = v / im;"], ["lo: c - u, hi: c + u", "lo: c - c / 2, hi: c + c / 2"]]],
+  ["the bracket at half its distance", [["u = c / lim, z = v / im;", "u = c / 4, z = v / im;"], ["lo: c - u, hi: c + u", "lo: c - c / 2, hi: c + c / 2"]]],
   ["a missing implied move read as zero", [["if (!known(v) || !known(im) || im <= 0) return null;", "if (!known(v)) return null;"]]],
   ["a past fall drawn as nothing", [["x(Math.abs(past))", "x(past)"]]],
   ["new rows sent to the end", [["if (at === undefined) return [after, ++i, r];", "if (at === undefined) return [Infinity, ++i, r];"]]],
