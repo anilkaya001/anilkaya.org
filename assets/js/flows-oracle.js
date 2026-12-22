@@ -853,7 +853,7 @@
 
   function rowEnd(left) {
     var main = document.getElementById("flowsMain"), bar = document.getElementById("fxBar").getBoundingClientRect(), end = left;
-    if (main) main.querySelectorAll('h1, h1 ~ *, [role="tablist"], nav').forEach(function (el) {
+    if (main) main.querySelectorAll('h1, h1 ~ *, [data-fx-row] > *, [role="tablist"], nav').forEach(function (el) {
       var b = el.getBoundingClientRect();
       if (b.width > 1 && b.bottom > bar.top + 4 && b.top < bar.bottom - 4 && b.right > end && getComputedStyle(el).visibility !== "hidden") end = b.right + 8;
     });

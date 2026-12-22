@@ -28,6 +28,7 @@ const REASONS = {
 
 const ALLOWED = [
   ["assets/js/flows-ask.js", 1, "month"],
+  ["assets/js/flows-field.js", 1, "month"],
   ["assets/js/flows-lux-name.js", 4, "month"],
   ["assets/js/flows-market-vol.js", 1, "month"],
   ["assets/js/flows-macro.js", 6, "month"],
@@ -56,6 +57,7 @@ const ALLOWED = [
   ["shared/flows-fact-ids.js", 10, "month"],
   ["shared/flows-garch.js", 1, "month"],
   ["shared/flows-rotation.js", 1, "month"],
+  ["shared/flows-screen-measures.js", 2, "month"],
   ["shared/flows-rotation-flow.js", 1, "month"],
   ["shared/flows-live-worker.js", 1, "clock"],
   ["shared/flows-macro.js", 1, "month"],

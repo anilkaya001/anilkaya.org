@@ -114,9 +114,10 @@
         }
       }
       if (s.other > 0.5) {
-        const side = !small(box), x = c.X(LAW - 1) + (side ? 26 : 0);
-        p.label("a", x, c.Y(q.a[LAW - 1]) - (side ? 0 : 14), "region A", { align: side ? "l" : "r", mid: side, up: !side, hot: true });
-        p.label("b", x - (side ? 0 : 26), c.Y(q.b[LAW - 1] + up) + (side ? 0 : 12), "region B", { align: side ? "l" : "r", mid: side });
+        const side = !small(box), ya = c.Y(q.a[LAW - 1]), yb = c.Y(q.b[LAW - 1] + up), over = yb < ya ? -1 : 1, push = side ? Math.max(0, 11 * p.z - Math.abs(yb - ya) / 2) : 13,
+          tag = (id, y, way, x, name, hot) => p.label(id, x, y + way * push, name, { align: side ? "l" : "r", mid: side, up: !side && way < 0, hot });
+        tag("a", ya, -over, c.X(LAW - 1) + (side ? 26 : 0), "region A", true);
+        tag("b", yb, over, c.X(LAW - 1) + (side ? 26 : -26), "region B", false);
       }
       p.me(c.X(s.walk), c.Y(mix(at(me, s.walk), at(q.a, s.walk), s.join)));
     },
@@ -129,26 +130,36 @@
   const theLaw = {
     id: "law", kind: "Region A, after less before",
     drive: { span: [[200, LAW], [1500, T]], law: [[1100, 0], [1700, 1]], go: [[1600, LAW - 1], [4200, T - 1, "line"]], level: [[4100, 0], [5200, 1]] },
-    figure: (s) => {
-      const n = Math.floor(s.go + 1e-6), v = n < LAW ? 0 : mean(s.q.a.slice(LAW, n + 1)) - mean(s.q.a.slice(0, LAW));
-      return { text: signed(v, 1), tone: v > 0.05 ? "up" : "" };
+    at(s) {
+      s.n = Math.min(T - 1, Math.floor(s.go + 1e-6));
+      s.up = [s.q.a, s.q.b].map((y) => (s.n < LAW ? 0 : mean(y.slice(LAW, s.n + 1)) - mean(y.slice(0, LAW))));
     },
-    say: (s) => (s.go < T - 1.001 ? "A law passes in region A, and only there." : "Region A's shops gain " + fixed(s.q.gainA, 1) + " staff on average."),
-    note: (s) => (s.go < T - 1.001 ? "Six quarters before the law, six after it." : "Region B passed no law, and its shops gained " + fixed(s.q.gainB, 1) + " as well."),
+    figure: (s) => ({ text: signed(s.up[0], 1), tone: s.up[0] > 0.05 ? "up" : "" }),
+    say(s) {
+      if (s.n === T - 1) return "Region A's shops gain " + fixed(s.q.gainA, 1) + " staff on average.";
+      if (!s.held) return "A law passes in region A, and only there.";
+      return `${s.n === LAW ? "One quarter" : s.n - LAW + 1 + " quarters"} into the law, region A's shops gained ${fixed(s.up[0], 1)}.`;
+    },
+    note: (s) => (s.held || s.n === T - 1 ? `Region B passed no law, and its shops gained ${fixed(s.up[1], 1)} as well.` : "Six quarters before the law, six after it."),
     draw(p, s, box) {
       const c = plane(box, s.span), q = s.q;
       quartersAt(p, box, c, s.span > 11.5 ? T : LAW);
       threads(p, s, c, s.go, 0.1, "threadA", 1); threads(p, s, c, s.go, 0.08, "threadB", 0);
       means(p, s, c, s.go);
       if (s.law > 0) law(p, box, (c.X(LAW - 1) + c.X(LAW)) / 2, s.law);
-      if (s.level > 0) for (const [y, g, name, tone] of [[q.a, q.gainA, "A", "up"], [q.b, q.gainB, "B", "white"]]) {
-        const y0 = mean(y.slice(0, LAW)), y1 = mean(y.slice(LAW)), x0 = c.X(-0.3), xm = (c.X(LAW - 1) + c.X(LAW)) / 2, x1 = c.X(T - 0.7);
+      if (s.level > 0) for (const [y, g, name, tone] of [[q.a, s.up[0], "A", "up"], [q.b, s.up[1], "B", "white"]]) {
+        const y0 = mean(y.slice(0, LAW)), y1 = y0 + g, x0 = c.X(-0.3), xm = (c.X(LAW - 1) + c.X(LAW)) / 2, x1 = c.X(T - 0.7);
         p.as("level" + name, { from: null }).hairline(x0, c.Y(y0), mix(x0, x1, s.level), c.Y(y0), { k: 0.34 }).hairline(xm, c.Y(y1), mix(xm, x1, s.level), c.Y(y1), { k: 0.34 });
         const x = c.X(T - 0.72);
         p.as("gain" + name, { from: null }).beam(x, c.Y(y0), x, mix(c.Y(y0), c.Y(y1), s.level), { tone, w: small(box) ? 1.6 : 2.4, k: name === "A" ? 0.85 : 0.5 });
         p.label("gain" + name, x - (small(box) ? 7 : 12), (c.Y(y0) + c.Y(y1)) / 2, signed(g, 1), { align: "r", mid: true, fig: true, tone, k: s.level });
       }
       p.me(c.X(s.go), c.Y(at(q.a, s.go)));
+    },
+    touch: {
+      key: "go", min: LAW, max: T - 1, step: 1, after: 5300, label: "Quarters with the law", hint: "Walk through the quarters",
+      text: (s) => "quarter " + (s.n + 1) + ", gain " + signed(s.up[0], 1), at: (s, box) => { const c = plane(box); return [c.X(s.go), c.Y(at(s.q.a, s.go))]; },
+      of: (x, y, s, box) => (x - box.x) / box.w * T - 0.5,
     },
   };
 

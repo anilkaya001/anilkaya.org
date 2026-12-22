@@ -99,9 +99,8 @@ Browser ──► Cloudflare edge
   `/lab/course?m=<id>` and `/lab/lesson?m=<id>` forms receive a 308 redirect;
   missing or invalid IDs redirect to `/lab/` instead of exposing a soft 404.
 - `.assetsignore` excludes Worker code, `server/`, `shared/`, `docs/` (the 1 MB
-  vendor OpenAPI specification), tests, the lessons' source (`/courses/`, tied
-  to the root, so that the payloads under `assets/data/courses/` are served),
-  the private article template, `CNAME`, local secrets,
+  vendor OpenAPI specification), tests, authoring-only combined
+  curriculum scripts, the private article template, `CNAME`, local secrets,
   schema, Markdown, dotfiles, and configuration from the Cloudflare static
   bundle. `tests/contracts.mjs` holds `servedFiles()` equal to a declared list of
   pages and asset directories, so a new top-level file is declared or ignored.
@@ -284,36 +283,28 @@ Courses by module count, each module owning ordered stages: 4 modules: `ols`,
 The generated review bank holds 106 items, the skill graph 84 skills,
 the challenge bank 252 variants, and `LEARNING_PATHS` 5 guided paths.
 <!-- /gen:courses -->
-The source of every course is text: `courses/<course>/`, one file a module, with
-`course.md`, `skills.md` and `refs.md` beside them. `docs/lab-press.md` is the
-format, the author's check and the rules. Nothing under `assets/` or `shared/`
-that the generator writes is edited by hand, the browser catalogues included.
-After any change to a lesson:
+The canonical authoring inputs remain `curriculum.js`, `curriculum-data.js`, and
+`curriculum-questions.js`; neither the catalogue nor the course page downloads
+those heavyweight combined sources. Run this after any authored course change:
 
 ```bash
-node scripts/lab/check.mjs <course> [module]
-LAB_PYTHON=<pyodide 0.26.4, full> node scripts/lab/check.mjs <course> --run
 node scripts/generate-course-payloads.mjs
-node scripts/gen-docs.mjs
 ```
 
-Commit the text, `maths.json` and `proof.json` beside it, and every file the
-generator changed. The generator adds `schemaVersion: 2`; every stage's ID is
-written down in the text. Review IDs are globally namespaced as
-`<course-id>:<stage-id>`. Course progress is stored by flattened stage index, so
-the place of a stage never changes: new stages stand in new modules at the end of
-a course, and `scripts/lab/moved.json` holds the 365 of the first edition to their
-ID, type, place, module and points for ever.
+Commit all changed generated course payloads plus `assets/data/review-bank.json`,
+`assets/js/review-catalog.js`, and `shared/review-manifest.js`. The generator
+adds `schemaVersion: 2` and stable per-module stage IDs. Review IDs are globally
+namespaced as `<course-id>:<stage-id>`. Current course progress is still stored
+by flattened stage index, so inserting or reordering stages changes the meaning
+of existing progress; append stages or ship an explicit progress migration.
 
-Stage schemas (a field that carries typeset maths has a twin with `Html` behind
-its name, such as `choicesHtml`; the plain field is always there):
+Stage schemas:
 
-- `read`: `{ type, title, html, figure? }`
-- `code`: `{ type, title, code, note?/html?, after? }`
-- `interactive`: `{ type, title, note, params, template, after? }`; template uses
+- `read`: `{ type, title, html }`
+- `code`: `{ type, title, code, note?/html? }`
+- `interactive`: `{ type, title, note, params, template }`; template uses
   `{{paramName}}` placeholders.
-- `codechallenge`: `{ type, title, prompt, starter, tests, hints[], solution?, success? }`
-- `quiz`: `{ type, title, prompt, choices, answer, why?, hint?, explain?, points? }`
+- `quiz`: `{ type, title, prompt, choices, answer, hint?, explain?, points? }`
 - `truefalse`: boolean `answer`
 - `multi`: `choices` plus integer-index `answers[]`
 - `numeric`: finite `answer`, non-negative `tol` and/or `rtol`, optional `unit`
@@ -321,11 +312,10 @@ its name, such as `choicesHtml`; the plain field is always there):
 
 Default rewards are read 5, code 10, interactive 10, and quiz 15. Authored
 question rewards override defaults: true/false 10, fill-blank 15, numeric 20,
-and multi-select 20. `tests/lab-source.mjs` proves that what is committed is what
-`courses/` generates, and `tests/contracts.mjs` that the payloads, the browser
-manifest and `shared/course-points.js` agree. A module file is at most
-`MODULE_CAP` bytes gzip (`scripts/lab/build.mjs`); a question bank over `BANK_CAP`
-is written in one part a course.
+and multi-select 20. `tests/contracts.mjs` proves that authored curricula,
+generated payloads, the browser manifest, and `shared/course-points.js` remain
+identical. It also requires unique generated stage IDs and caps every module
+file at 6,144 bytes gzip.
 
 Both client and server derive points from unique completed stages. This repairs
 legacy local under-counts and stale/tampered totals. Client-submitted point
@@ -1221,14 +1211,14 @@ npm test
 
 The suites prove:
 
-- every course and every stage schema, exact generated
+- all twelve curricula (four or five modules each), every stage schema, exact generated
   per-course payloads and IDs, deterministic review artefacts, the
   balanced 15-item placement bank and sanitized result contract,
   browser/server mastery-scheduler parity, payload-size budgets, scoring
   manifests, owner-scoped v2 migration/reset behavior, local asset
   existence/versioning, and hardened sessions;
-- real Worker-first routing, canonical redirects, the crawlable metadata and
-  syllabus of every course,
+- real Worker-first routing, canonical redirects, all twelve crawlable metadata
+  and syllabus variants,
   response-cloned asset byte integrity, conditional caching, security headers,
   JSON API errors, OAuth and POST-only logout behavior, D1 user isolation,
   concurrent progress union, owner-header and same-origin enforcement, mastery
@@ -1544,7 +1534,7 @@ string and run fine, and a suite can need a server without naming it. Each
 entry below was run and timed.
 
 <!-- gen:suites-local -->
-`tests/suites/` registers 394 suites: 310 that need only Node (N), 73 that also
+`tests/suites/` registers 426 suites: 333 that need only Node (N), 82 that also
 need Playwright's Chromium (C) and 11 that boot workerd (W). The class is derived from
 each suite's import closure, so this list cannot drift from it. A name is the
 `test:<name>` script in `tests/package.json`: run one with `npm run test:<name>` or
@@ -1573,64 +1563,70 @@ flows-early-render        flows-engine-budget       flows-er-leaves           fl
 flows-er-route            flows-er-rt               flows-er-switch           flows-essvi
 flows-events              flows-events-render       flows-evt                 flows-fact-ids
 flows-fall-day            flows-fall-debrief        flows-fall-note           flows-fall-out
-flows-feed-catalog        flows-feed-spec-refresh   flows-film                flows-fin-render
-flows-floor-funds         flows-floor-funds-live    flows-flow-below-render   flows-flow-registry
-flows-flowlab             flows-flowlab-nightly     flows-flowlab-onescreen   flows-flowlab-render
-flows-focus-ring-render   flows-focus-ring-sweep    flows-forward             flows-forward-lab
-flows-freshness           flows-g2                  flows-garch               flows-gate
-flows-gate-render         flows-glass-render        flows-guard-lexicon       flows-headline-mark
-flows-home-below-render   flows-home-bento-render   flows-home-net-render     flows-home-news-render
-flows-home-onescreen      flows-home-reporting-render flows-horizon             flows-horizon-lint
-flows-identity            flows-lab-scene           flows-lean                flows-ledger
-flows-ledger-book         flows-ledger-live         flows-ledger-live-plants-a flows-ledger-live-plants-b
-flows-ledger-live-render  flows-ledger-live-render-b flows-legs                flows-light
-flows-live                flows-lsv                 flows-lux                 flows-lux-home
-flows-lux-home-render     flows-lux-home-render-b   flows-lux-home-render-c   flows-lux-name
-flows-lux-name-render     flows-lux-table           flows-macro               flows-macro-render
-flows-market              flows-market-render       flows-market-views        flows-member-export
-flows-member-mutants      flows-member-onescreen    flows-member-render       flows-member-shell
-flows-member-since        flows-member-state        flows-member-worker       flows-meter-worker
-flows-mint                flows-minute              flows-minute-render       flows-moves-render
-flows-moves-render-b      flows-moves-render-c      flows-moves-sig           flows-names-render
-flows-net-map-render      flows-neuron              flows-neuron-night        flows-neuron-now
-flows-neuron-screen       flows-news                flows-night-render        flows-nn-render
-flows-now-render          flows-optics              flows-oracle              flows-oracle-core
-flows-oracle-fall-render  flows-oracle-home-render  flows-oracle-live         flows-oracle-render
-flows-oracle-restore-render flows-overlay             flows-payload-shape       flows-payoffs
-flows-permits             flows-pipeline-chaos      flows-pipeline-mutants    flows-plain-names
-flows-plan-facts          flows-political           flows-political-render    flows-political-trail
-flows-popout-render       flows-pos-leaves          flows-pos-nightly         flows-pos-plan
-flows-pos-render          flows-pos-route           flows-pos-switch          flows-positioning
-flows-preclose            flows-premium-rank        flows-private-render      flows-probe
-flows-public              flows-pulse               flows-push                flows-quant
-flows-quant-audit         flows-quant-card          flows-read-failures       flows-readers
-flows-reading             flows-reading-slots       flows-reading-terminal    flows-reading-truth
-flows-reading-worker      flows-reads               flows-ready               flows-rebuild
-flows-record              flows-registry-contract   flows-relations           flows-release
-flows-reports             flows-rotation            flows-rotation-flow       flows-rotation-render
-flows-round               flows-rt                  flows-rt-fall             flows-rt-gamma
-flows-rt-netflow          flows-rt-prints           flows-scores              flows-sfc
-flows-sfc-render          flows-sfc-route           flows-sfc-view            flows-sheets
-flows-sheets-render       flows-sides               flows-sign                flows-sky
-flows-smile-floor         flows-snow                flows-snow-render         flows-speculate
-flows-starts              flows-stats               flows-stock               flows-strategy-render-a
-flows-strategy-render-b   flows-strategy-render-c   flows-sweep               flows-tape-stats
-flows-targets             flows-tide-daily          flows-tide-later-render   flows-time
-flows-transport           flows-truth               flows-universe            flows-unusual
-flows-variation           flows-vendor-budget       flows-vendor-extras       flows-verdict
-flows-vol                 flows-voldesk             flows-volmap              flows-warnings
-flows-weight              flows-write-batch         flows-ws-probe            lab-bench
-lab-bench-render          lab-home-render           lab-sky                   lab-source
-lab-write                 launch-readiness          light                     light-render
-mark                      markets                   mastery                   math-browser
-math-darkpool             math-dealer               math-duplicates           math-flow
-math-format               math-print                math-short                math-sigma
-math-site                 math-time                 math-units                math-vol
-pipeline                  route-matrix              server-ai                 server-desk
-server-desk-sc            server-flowlab            server-identity           server-ingest
-server-kernel             server-log                server-macro              server-ops
-server-oracle             server-pages              server-router             server-rt
-server-voldesk            staging
+flows-feed-catalog        flows-feed-spec-refresh   flows-field-layout        flows-field-map
+flows-field-model         flows-field-read          flows-field-render        flows-field-render-b
+flows-field-render-c      flows-field-render-d      flows-field-render-e      flows-film
+flows-fin-render          flows-floor-funds         flows-floor-funds-live    flows-flow-below-render
+flows-flow-registry       flows-flowlab             flows-flowlab-nightly     flows-flowlab-onescreen
+flows-flowlab-render      flows-focus-ring-render   flows-focus-ring-sweep    flows-forward
+flows-forward-lab         flows-freshness           flows-g2                  flows-garch
+flows-gate                flows-gate-render         flows-glass-render        flows-guard-lexicon
+flows-headline-mark       flows-home-below-render   flows-home-bento-render   flows-home-net-render
+flows-home-news-render    flows-home-onescreen      flows-home-reporting-render flows-horizon
+flows-horizon-lint        flows-identity            flows-lab-scene           flows-lean
+flows-ledger              flows-ledger-book         flows-ledger-live         flows-ledger-live-plants-a
+flows-ledger-live-plants-b flows-ledger-live-render  flows-ledger-live-render-b flows-legs
+flows-light               flows-live                flows-lsv                 flows-lux
+flows-lux-home            flows-lux-home-render     flows-lux-home-render-b   flows-lux-home-render-c
+flows-lux-name            flows-lux-name-render     flows-lux-table           flows-macro
+flows-macro-render        flows-market              flows-market-render       flows-market-views
+flows-member-export       flows-member-mutants      flows-member-onescreen    flows-member-render
+flows-member-shell        flows-member-since        flows-member-state        flows-member-worker
+flows-meter-worker        flows-mint                flows-minute              flows-minute-render
+flows-moves-render        flows-moves-render-b      flows-moves-render-c      flows-moves-sig
+flows-names-render        flows-net-map-render      flows-neuron              flows-neuron-night
+flows-neuron-now          flows-neuron-screen       flows-news                flows-night-render
+flows-nn-render           flows-now-render          flows-odds                flows-odds-draw
+flows-odds-draw-b         flows-odds-log            flows-odds-render         flows-optics
+flows-oracle              flows-oracle-core         flows-oracle-fall-render  flows-oracle-home-render
+flows-oracle-live         flows-oracle-render       flows-oracle-restore-render flows-overlay
+flows-payload-shape       flows-payoffs             flows-permits             flows-pipeline-chaos
+flows-pipeline-mutants    flows-plain-names         flows-plan-facts          flows-political
+flows-political-render    flows-political-trail     flows-popout-render       flows-pos-leaves
+flows-pos-nightly         flows-pos-plan            flows-pos-render          flows-pos-route
+flows-pos-switch          flows-positioning         flows-preclose            flows-premium-rank
+flows-private-render      flows-probe               flows-public              flows-pulse
+flows-push                flows-quant               flows-quant-audit         flows-quant-card
+flows-read-failures       flows-readers             flows-reading             flows-reading-slots
+flows-reading-terminal    flows-reading-truth       flows-reading-worker      flows-reads
+flows-ready               flows-rebuild             flows-record              flows-registry-contract
+flows-relations           flows-release             flows-reports             flows-rotation
+flows-rotation-flow       flows-rotation-render     flows-round               flows-rt
+flows-rt-fall             flows-rt-gamma            flows-rt-netflow          flows-rt-prints
+flows-scores              flows-screen              flows-screen-night        flows-screen-page-a
+flows-screen-page-b       flows-screen-page-c       flows-screen-query        flows-screen-source
+flows-sfc                 flows-sfc-render          flows-sfc-route           flows-sfc-view
+flows-sheets              flows-sheets-render       flows-sides               flows-sign
+flows-sky                 flows-smile-floor         flows-snow                flows-snow-render
+flows-speculate           flows-starts              flows-stats               flows-stock
+flows-strategy-render-a   flows-strategy-render-b   flows-strategy-render-c   flows-sweep
+flows-tape-stats          flows-targets             flows-tide-daily          flows-tide-later-render
+flows-time                flows-transport           flows-truth               flows-universe
+flows-unusual             flows-variation           flows-vendor-budget       flows-vendor-extras
+flows-verdict             flows-vol                 flows-voldesk             flows-volmap
+flows-warnings            flows-weight              flows-write-batch         flows-ws-probe
+lab-bench                 lab-bench-render          lab-home-render           lab-sky
+lab-source                lab-write                 launch-readiness          light
+light-render              mark                      markets                   mastery
+math-browser              math-darkpool             math-dealer               math-duplicates
+math-flow                 math-format               math-print                math-short
+math-sigma                math-site                 math-time                 math-units
+math-vol                  pipeline                  route-matrix              server-ai
+server-desk               server-desk-sc            server-field              server-flowlab
+server-identity           server-ingest             server-kernel             server-log
+server-macro              server-odds               server-ops                server-oracle
+server-pages              server-router             server-rt                 server-voldesk
+staging
 ```
 
 Confirmed to run with no server but with Chromium (C; set `PLAYWRIGHT_BROWSERS_PATH`):
@@ -1649,12 +1645,14 @@ flows-optics-render       flows-orb-clear-render-a  flows-orb-clear-render-b  fl
 flows-orb-clear-render-d  flows-pages-render        flows-preclose-cards-a    flows-preclose-cards-b
 flows-preclose-cards-c    flows-push-render         flows-readers-render      flows-reading-render
 flows-render              flows-response-render     flows-rim-render          flows-rt-client
+flows-screen-plants-a     flows-screen-plants-b     flows-screen-plants-c     flows-screen-plants-d
+flows-screen-plants-e     flows-screen-render-a     flows-screen-render-b     flows-screen-render-c
 flows-sfc-firstpaint      flows-shell-render-a      flows-shell-render-b      flows-shell-render-c
 flows-shell-render-d      flows-side-keep-render    flows-status-render       flows-strip
-flows-surface-render      flows-ticker              flows-ticker-age-render   flows-ticker-firstpaint-render
-flows-volmap-render       flows-waterfall-render-a  flows-waterfall-render-b  flows-waterfall-render-c
-flows-wide-render         landing-motion            market-ticker             placement
-site-shell-render
+flows-surface-render      flows-tap-render          flows-ticker              flows-ticker-age-render
+flows-ticker-firstpaint-render flows-volmap-render       flows-waterfall-render-a  flows-waterfall-render-b
+flows-waterfall-render-c  flows-wide-render         landing-motion            market-ticker
+placement                 site-shell-render
 ```
 <!-- /gen:suites-local -->
 
@@ -1972,8 +1970,7 @@ ceiling or a rule lives in the commit that set it (`git log -p` on the line)
 and in `docs/`, never inline. Do not add comments, banners or doc blocks;
 write the argument in the commit message. Generated files
 (`assets/js/lab-suite.bundle.js`, `assets/js/review-catalog.js`,
-`assets/js/stage-catalog.js`, `assets/js/course-catalog.js`,
-`assets/js/skill-catalog.js`, `shared/review-manifest.js`,
+`assets/js/stage-catalog.js`, `shared/review-manifest.js`,
 `shared/stage-manifest.js`, `shared/skill-manifest.js`,
 `shared/course-points.js`, `shared/course-seo.js`) are written by
 `scripts/generate-course-payloads.mjs` without banners; edit the generator,

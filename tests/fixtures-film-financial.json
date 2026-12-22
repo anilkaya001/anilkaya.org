@@ -1,7 +1,7 @@
 {
  "provenance": {
   "generator": "tests/gen-films-c-fixtures.py financial",
-  "generator_sha256": "7b5734e761af335f202eb4c41cfb275ba42230cf17039960121aad3753f96175",
+  "generator_sha256": "cbd89a7083b7229480edb56e4a46d84e6c11665f71e362936a1d85bfa4067561",
   "numpy": "2.4.6",
   "scipy": "1.17.1",
   "statsmodels": "0.15.0",

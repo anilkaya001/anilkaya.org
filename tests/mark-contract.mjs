@@ -58,7 +58,7 @@ ok(spots.length === 9 && spots.every((p) => p.every(Number.isInteger)), "nine pl
 
 const held = (text) => [...text.matchAll(/--eps:\s*(url\("[^"]*"\))/g)].map((m) => m[1]);
 const sheets = SHEETS.filter((f) => existsSync(path.join(ROOT, f)) && held(readFileSync(path.join(ROOT, f), "utf8")).length);
-ok(sheets.length >= 2, "the mark stands in Flows' sheet and in the site's");
+ok(sheets.length >= 1 && !held(readFileSync(path.join(ROOT, "assets/css/flows-lux.css"), "utf8")).length, "the mark is stated once for the pages that share base.css");
 for (const f of sheets) { const h = held(readFileSync(path.join(ROOT, f), "utf8")); ok(h.length === 1 && h[0] === markUri(), f + " carries the mark as stated"); }
 const lux = readFileSync(path.join(ROOT, "assets/css/flows-lux.css"), "utf8"), frames = lux.match(/@keyframes lx-eps \{([\s\S]*?)\n\}/)[1];
 spots.forEach(([x, y]) => ok(frames.includes(`background-position: ${x}% ${y}%`), `the light passes ${x}% ${y}% of the stroke`));
@@ -78,4 +78,4 @@ const wrong = [
 for (const [name, pen] of wrong) ok(judge(pen, markPath(pen)).length > 0, "planted and caught: " + name);
 ok(judge(PEN, markPath(PEN, 5)).length > 0, "planted and caught: too few pieces");
 ok(judge(PEN, markPath(wrong[2][1])).length > 0, "planted and caught: the path of another pen");
-console.log(`✓ mark: ${checks} checks. An ε whose pen turns by three normal curves, one path in ${sheets.length} sheets and the favicon, no box; 6 planted wrong builds caught`);
+console.log(`✓ mark: ${checks} checks. An ε whose pen turns by three normal curves, one path in ${sheets.length === 1 ? "one sheet" : sheets.length + " sheets"} and the favicon, no box; 6 planted wrong builds caught`);

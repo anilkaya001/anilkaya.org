@@ -28,6 +28,8 @@ const KINDS = {
   watch: { url: "/flows/watch/", html: () => served(P.watchPage({ username: "test" })), reads: FIRST.watch },
   market: { url: "/flows/market/", html: () => served(P.marketPage({ username: "test", scenes: true })), reads: FIRST.market },
   moves: { url: "/flows/moves/", html: () => served(P.movesPage({ username: "test" })), reads: FIRST.moves },
+  screen: { url: "/flows/screen/", html: () => served(PAGES.assetShell(P.screenPage({ username: "test" }), true)), reads: FIRST.screen },
+  field: { url: "/flows/field/", html: () => served(P.fieldPage({ username: "test" })), reads: FIRST.field },
   strategy: { url: "/flows/strategy/", html: () => served(P.strategyPage({ username: "test" })), reads: FIRST.strategy },
   ticker: { url: "/flows/ticker/?t=AAPL", html: () => served(P.tickerPage({ username: "test", design: true })), reads: FIRST.ticker.map((u) => u.replace("{t}", "AAPL")) },
 };

@@ -19,11 +19,12 @@ const PAGE_OF = {
   overview: PAGES.overviewPage, long: (o) => PAGES.sidePage({ ...o, side: "long" }), short: (o) => PAGES.sidePage({ ...o, side: "short" }), watch: PAGES.watchPage,
   market: PAGES.marketPage, network: PAGES.networkPage, now: PAGES.nowPage, desk: PAGES.deskPage, strategy: PAGES.strategyPage, ticker: PAGES.tickerPage,
   moves: PAGES.movesPage, unusual: PAGES.unusualPage, ledger: PAGES.ledgerPage, events: PAGES.eventsPage, political: PAGES.politicalPage,
+  screen: PAGES.screenPage,
 };
 const htmlOf = (slug) => String(PAGE_OF[slug]({ username: "tester" }));
 
 function shellBattery(S) {
-  eq([...S.MEMBER_SLUGS].sort(), Object.keys(PAGE_OF).sort(), "the allowlist is exactly the fifteen member pages");
+  eq([...S.MEMBER_SLUGS].sort(), Object.keys(PAGE_OF).sort(), "the allowlist is exactly the sixteen member pages");
   for (const slug of S.MEMBER_SLUGS) {
     const raw = htmlOf(slug);
     eq(S.memberShell(raw, { slug, on: false }), raw, slug + ": with the switch off the page is the same string");
