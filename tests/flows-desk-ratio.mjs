@@ -686,7 +686,7 @@ try {
     ["the forward warning fires on four pairs", "assets/js/flows-desk.js", [["!(f.pairs >= DELTA_MOVE_PAIRS) || ", ""]]],
     ["the forward warning always fires", "assets/js/flows-desk.js", [["move !== null && move > DELTA_MOVE_NOTE ?", "move !== null ?"]]],
     ["a plan with no in-the-money note prints the word null", "assets/js/flows-desk.js", [["const putKids = (node, kids) => node.replaceChildren(...kids.filter((x) => x !== null && x !== undefined && x !== false));", "const putKids = (node, kids) => node.replaceChildren(...kids);"]]],
-    ["the premium cell is hidden on a phone even when the ratio is a dash", "assets/css/flows-desk.css", [[".dk-row :is(.dk-ann, .dk-prem.is-dup, .dk-pp,", ".dk-row :is(.dk-ann, .dk-prem, .dk-pp,"]]],
+    ["the premium cell is hidden on a phone even when the ratio is a dash", "assets/css/flows-desk.css", [["  .dk-list:not(.is-sc) .dk-row .dk-prem:not(.is-dup) { display: block; }\n", ""], [".dk-row :is(.dk-ann, .dk-prem.is-dup, .dk-pp,", ".dk-row :is(.dk-ann, .dk-prem, .dk-pp,"]]],
     ["the dollars are hidden on a narrow screen", "assets/css/flows-desk.css", [["  .dk-head { display: none; }\n", "  .dk-head, .dk-row .dk-sub { display: none; }\n"]]],
   ];
   for (const [name, rel, edits] of CLIENT) {

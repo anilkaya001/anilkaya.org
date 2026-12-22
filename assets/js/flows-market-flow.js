@@ -89,7 +89,7 @@
         const at = (key, t, min, fr, get) => ({ k: key, t, l: true, min, w: `minmax(${min}px, ${fr}fr)`, by: get, first: "asc", f(n, r) { T.put(n, get(r)); } });
         T.table(box, { label: "Paths of the flow network", scroll: true, sorts: true, key: (r) => r.k, cols: () => [
           { ...at("c", "Name", 70, 1, (r) => r.c), lead: true }, at("a", "Sector", 90, 1.2, (r) => r.a), at("b", "Side", 96, 1, (r) => r.b), at("d", last, 66, 0.8, (r) => r.d),
-          { k: "v", t: "Premium", min: 70, by: (r) => r.v, f(n, r) { T.put(n, usd(r.v), r.tone ? (r.tone > 0 ? "up" : "down") : null); } },
+          { k: "v", t: "Premium", min: 70, by: (r) => r.v, f(n, r) { T.put(n, usd(r.v), r.tone ? L.toneOf(r.tone) : null); } },
           T.cell.text((r) => F.pct(r.v / m.total, 1), { k: "s", t: "Share", min: 48, by: (r) => r.v }),
         ] }).set(rows);
       });
@@ -112,7 +112,7 @@
         T.cell.name({ min: w > 440 ? 150 : 78, fr: 1.2, firm: w > 440 || coarse }),
         T.cell.text((r) => usd(r.prem), { k: "pr", t: "Flagged", min: 56, by: (r) => r.prem }),
         lean(),
-        w > 440 ? T.cell.money((r) => r.net, { k: "net", t: "Net", min: 66, p: 3 }) : null,
+        w > 440 ? T.cell.money((r) => r.net, { k: "net", t: "Net lean", min: 66, p: 3, said: "Bullish less bearish premium, by convention" }) : null,
         w > 440 ? T.cell.text((r) => count(r.size), { k: "sz", t: "Contracts", min: 58, p: 4, by: (r) => r.size }) : null,
         T.cell.text((r) => String(r.n), { k: "n", t: "Windows", min: 48, p: 2, by: (r) => r.n }),
       ],
@@ -138,7 +138,7 @@
         T.cell.day((r) => r.chg, { p: 0 }),
         T.cell.implied((r) => ({ v: r.chg, im: r.im }), { l: true, t: "Implied day", min: 64, w: "minmax(64px, 1fr)", p: 1 }),
         T.cell.text((r) => F.px(Math.abs(r.z), 1) + "\u00d7", { k: "zx", t: "", min: 34, p: 0, by: (r) => Math.abs(r.z) }),
-        w > 440 ? T.cell.text((r) => REPORT[r.state] || (r.left === null ? null : String(r.left)), { k: "rp", t: "Report in", min: 88, p: 3, by: (r) => (REPORT[r.state] ? 0 : r.left), first: "asc", said: "Trading sessions to the next report", why: (r) => (REPORT[r.state] || r.left !== null ? null : "No dated report") }) : null,
+        w > 440 ? T.cell.text((r) => REPORT[r.state] || (r.left === null ? null : times(r.left, "session")), { k: "rp", t: "Report in", min: 88, p: 3, by: (r) => (REPORT[r.state] ? 0 : r.left), first: "asc", said: "Trading sessions to the next report", why: (r) => (REPORT[r.state] || r.left !== null ? null : "No dated report") }) : null,
       ],
       mark: (el, r) => T.attr(el, "data-apart", r.apart ? "1" : null),
     }, { title: "Moves against the implied day", word: () => apart, few: 6 });

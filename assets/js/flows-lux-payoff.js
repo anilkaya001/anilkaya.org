@@ -134,7 +134,7 @@
     if (!many && P.cost !== null) exp = [...new Set([lo, hi, ...ks, ...(P.be || [])])].filter((x) => x >= lo && x <= hi).sort((a, b) => a - b).map((x) => [x, Q.payoffValue(norm, x) * LOT - P.cost]);
     else if (c) exp = c.x.map((x, i) => [x, c.expiry[i]]);
     if (!exp || exp.length < 2) return null;
-    const past = laws ? [Math.min(lo, laws.far[0]), Math.max(hi, laws.far[1])] : null, w = finite(P.popP) ? P.popP : P.popQ, win = finite(w) ? Math.round(w * 100) : null, other = !o.brief && finite(P.popP) && finite(P.popQ) ? ", options say " + o.chance(P.popQ) : "";
+    const past = laws ? [Math.min(lo, laws.far[0]), Math.max(hi, laws.far[1])] : null, w = finite(P.popP) ? P.popP : P.popQ, win = finite(w) ? Math.round(w / 0.01) : null, other = !o.brief && finite(P.popP) && finite(P.popQ) ? ", options say " + o.chance(P.popQ) : "";
     return {
       odds: win === null ? null : { win: o.chance(w), lose: win === 0 || win === 100 ? o.chance(1 - w) : 100 - win + "%", winSaid: (o.narrow ? "in profit" : "end in profit") + (finite(P.popP) ? (o.narrow ? other.replace("say ", "") : other) : ", by the options' odds"), loseSaid: o.narrow ? "at a loss" : "end at a loss" },
       lo, hi, exp, now: c ? c.x.map((x, i) => [x, c.t0[i]]) : null, q: laws ? bell(laws.q, past[0], past[1], 240) : null, p: laws && laws.p ? bell(laws.p, past[0], past[1], 240) : null,
@@ -148,9 +148,9 @@
   const UI = window.FlowsUI, L = UI && UI.lux;
   if (!L || UI.payoffScene) return;
   const { s, F } = UI;
-  const { f1, beam, point, stage, svgIn, fade, clip, nextId, canvasIn, light, hue, pathOf, smooth } = L;
-  const whole = (v) => (Math.abs(v) >= 1e5 ? F.money(v, true) : (v < 0 ? UI.MINUS : v > 0 ? "+" : "") + (v !== 0 && Math.abs(v) < 0.5 ? "<$1" : "$" + Math.round(Math.abs(v)).toLocaleString("en-US")));
-  const price = (v) => String(+(+v).toFixed(2));
+  const { f1, beam, point, stage, svgIn, fade, clip, nextId, canvasIn, light, hue, pathOf, smooth, toneOf } = L;
+  const whole = (v) => { const n = F.int(Math.abs(v)); return Math.abs(v) >= 1e5 ? F.money(v, true) : (v < 0 ? UI.MINUS : v > 0 ? "+" : "") + (n[0] === "<" ? "<$" + n.slice(1) : "$" + n); };
+  const price = (v) => (v > 0 ? F.strike(+v) : "0");
   const pen = document.createElement("canvas").getContext("2d");
   const wide = (text, weight = 400, size = 11) => { pen.font = weight + " " + size + "px " + getComputedStyle(document.body).fontFamily; return pen.measureText(text).width; };
 
@@ -173,7 +173,7 @@
       }
       const box = clip(back, 0, top - 8, W, floor - top + 16);
       for (const r of runs) {
-        const line = pathOf(r.pts.map((p) => [X(p[0]), Y(p[1])])), tone = r.sign > 0 ? "up" : "down", x0 = f1(X(r.pts[0][0])), x1 = f1(X(r.pts[r.pts.length - 1][0]));
+        const line = pathOf(r.pts.map((p) => [X(p[0]), Y(p[1])])), tone = toneOf(r.sign), x0 = f1(X(r.pts[0][0])), x1 = f1(X(r.pts[r.pts.length - 1][0]));
         s("path", { d: line + `L${x1} ${zero}L${x0} ${zero}Z`, fill: r.sign > 0 ? fade(back, tone, 0.34, 0.05, nextId("f")) : fade(back, tone, 0.03, 0.16, nextId("f")), "clip-path": box }, back);
       }
       s("path", { class: "lx-rule-l", d: `M0 ${zero}H${W}` }, back);
@@ -201,14 +201,10 @@
         s("path", { class: "lx-rule-m", d: `M${Math.round(x) + 0.5} ${base + 1}v4` }, svg);
         if (x > 14 && x < W - 14) s("text", { class: "lx-tx-3", x: f1(x), y: base + 17, "text-anchor": "middle", text: price(v) }, svg);
       }
-      for (const v of ticksOf(v0, v1, 4)) {
-        const y = Y(v);
-        if (v === 0 || y < top + 6 || y > floor - (d.lu ? 24 : 4)) continue;
-        s("path", { class: "lx-hair", d: `M0 ${Math.round(y) + 0.5}H${W}` }, svg);
-        s("text", { class: "lx-tx-3 po-y", x: W - 2, y: f1(y - 4), "text-anchor": "end", text: whole(v) }, svg);
-      }
+      const grid = ticksOf(v0, v1, hold(Math.floor((floor - top) / 30), 1, 4)).filter((v) => v !== 0 && Y(v) >= top + 6 && Y(v) <= floor - (d.lu ? 24 : 4));
+      for (const v of grid) s("path", { class: "lx-hair", d: `M0 ${Math.round(Y(v)) + 0.5}H${W}` }, svg);
       if (d.now && d.now.length > 1) beam(svg, smooth(d.now.filter((p) => p[0] >= d.lo && p[0] <= d.hi).map((p) => [X(p[0]), Y(p[1])])), { tone: "ice", w: 1.2, k: 0.25, clip: cut, dash: "1 4" });
-      for (const r of runs) beam(svg, pathOf(r.pts.map((p) => [X(p[0]), Y(p[1])])), { tone: r.sign > 0 ? "up" : "down", w: 2, k: r.sign > 0 ? 1 : 0.7, clip: cut });
+      for (const r of runs) beam(svg, pathOf(r.pts.map((p) => [X(p[0]), Y(p[1])])), { tone: toneOf(r.sign), w: 2, k: r.sign > 0 ? 1 : 0.7, clip: cut });
 
       const flags = [];
       if (finite(d.spot) && d.spot >= d.lo && d.spot <= d.hi) flags.push({ x: X(d.spot), w: wide("now " + F.px(d.spot), 500) + 6, spot: true, text: "now " + F.px(d.spot) });
@@ -240,9 +236,15 @@
         else put(text, (a + b) / 2, y, "middle", cls);
       };
       if (d.pu) { const q = pts.find((p, i) => i && p[1] >= v1 && pts[i - 1][1] < v1) || null, out = q ? q[0] : d.hi, i = pts.findIndex((p) => p[0] === out), a = pts[Math.max(0, i - 1)], b = pts[i], x = a && b && b[1] > a[1] ? a[0] + ((v1 - a[1]) / (b[1] - a[1])) * (b[0] - a[0]) : out; const at = X(x); if (W - at > 110) put("no cap", at + 12, Y(v1) + 8, "start", "is-up"); else put("no cap", Math.max(40, at - 10), Y(v1) + 8, "end", "is-up"); }
-      else if (finite(d.mp)) label(d.mp, whole(d.mp), d.mp > 0 ? "is-up" : "is-down", -8);
+      else if (finite(d.mp)) label(d.mp, whole(d.mp), "is-" + toneOf(d.mp), -8);
       if (d.lu) put("no floor", W - 2, Y(v0) - 6, "end", "is-down");
-      else if (finite(d.ml)) label(d.ml, whole(d.ml), d.ml < 0 ? "is-down" : "is-up", -8);
+      else if (finite(d.ml)) label(d.ml, whole(d.ml), "is-" + toneOf(d.ml), -8);
+      for (const v of grid) {
+        const text = whole(v), q = { x0: W - 2 - wide(text), x1: W - 2, y0: Y(v) - 14, y1: Y(v) - 1 };
+        if (tags.some((t) => q.x0 < t.x1 + 4 && t.x0 < q.x1 + 4 && q.y0 < t.y1 && t.y0 < q.y1)) continue;
+        tags.push(q);
+        s("text", { class: "lx-tx-3 po-y", x: W - 2, y: f1(Y(v) - 4), "text-anchor": "end", text }, svg);
+      }
       const free = [];
       for (const b of d.be || []) {
         if (b < d.lo || b > d.hi) continue;
@@ -260,7 +262,10 @@
           (narrow ? under.split(", ") : [under]).forEach((line, i) => s("text", { class: "lx-tx-3", x, y: y + 16 + 14 * i, "text-anchor": anchor, text: line }, g));
         }
       }
-      if (pile && hl >= 92) for (const [n0, side] of [[pile.below, "left"], [pile.above, "right"]]) if (n0) s("text", { class: "lx-tx-3 po-past", x: side === "left" ? 2 : W - 2, y: base - 2 * Math.ceil(pile.step) - 6, "text-anchor": side === "left" ? "start" : "end", text: side === "left" ? "\u2190 " + n0 + " more" : n0 + " more \u2192" }, svg);
+      if (pile && hl >= 92) for (const [n0, side] of [[pile.below, "left"], [pile.above, "right"]]) if (n0) {
+        const text = side === "left" ? "\u2190 " + n0 + " more" : n0 + " more \u2192", w = wide(text) + 8, rise = pile.lights.reduce((m, l) => ((side === "left" ? l.x < w : l.x > W - w) ? Math.max(m, l.y + pile.step / 2) : m), 2 * Math.ceil(pile.step));
+        if (base - rise - 17 > base - hl + 54) s("text", { class: "lx-tx-3 po-past", x: side === "left" ? 2 : W - 2, y: f1(base - rise - 6), "text-anchor": side === "left" ? "start" : "end", text }, svg);
+      }
       over = s("g", { class: "po-over" }, svg);
       const scale = (v) => X(v);
       scale.inv = (px) => d.lo + (px / W) * (d.hi - d.lo);
@@ -322,7 +327,7 @@
     s("path", { class: "lx-rule-l", d: `M0 ${zero}H${W}` }, svg);
     if (finite(o.spot) && o.spot > lo && o.spot < hi) s("path", { class: "lx-rule-m", d: `M${Math.round(X(o.spot)) + 0.5} 3V${H - 3}` }, svg);
     for (const r of split(pts)) {
-      const line = pathOf(r.pts.map((p) => [X(p[0]), Y(p[1])])), tone = r.sign > 0 ? "up" : "down";
+      const line = pathOf(r.pts.map((p) => [X(p[0]), Y(p[1])])), tone = toneOf(r.sign);
       s("path", { d: line + `L${f1(X(r.pts[r.pts.length - 1][0]))} ${zero}L${f1(X(r.pts[0][0]))} ${zero}Z`, fill: hue(tone), "fill-opacity": r.sign > 0 ? 0.16 : 0.09, "clip-path": box }, svg);
       beam(svg, line, { tone, w: 1.4, k: r.sign > 0 ? 0.7 : 0.35, clip: box });
     }

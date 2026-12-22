@@ -75,7 +75,7 @@
         ["Last session", r.prev === null ? "not scored" : F.signed(Math.round(r.prev)), r.prev],
         r.run ? ["On this side", times(r.run, "session"), null] : null,
         m && m.lo !== null && m.hi !== null ? ["Implied, " + m.span + " days", F.px(m.lo, 2) + " to " + F.px(m.hi, 2), null] : null,
-        r.report ? ["Reports", F.day(r.report) + (r.days !== null && r.days >= 0 ? ", " + times(r.days, "day") : ""), null] : r.ed !== null ? ["Reports in", times(r.ed, "session"), null] : null,
+        r.report || r.ahead !== null ? ["Reports", [r.report ? F.day(r.report) : null, r.ahead === null ? null : r.ahead ? "in " + times(r.ahead, "session") : "today"].filter(Boolean).join(", "), null] : null,
         r.agree === null ? null : ["Agreement", String(Math.round(r.agree)), null],
       ].filter(Boolean);
       facts.replaceChildren(...pairs.map(([k, v, tone]) => h("span", null, h("i", null, k), h("b", { "data-tone": tone === null || toneOf(tone) === "flat" ? null : toneOf(tone) }, v))));

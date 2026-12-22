@@ -13,6 +13,7 @@
 .mv-export { display: none; }
 .mv-tools .ui-exp .ui-exp-b { min-height: 24px; padding: 0; border: 0; background: none; box-shadow: none; color: var(--label-2); font: var(--lx-f-label, var(--t-caption)); }
 .mv-tools .ui-exp .ui-exp-b:hover, .mv-tools .ui-exp[open] .ui-exp-b { color: var(--label-1); }
+@media (any-pointer: coarse) { .mv-tools .ui-exp .ui-exp-b { min-width: 44px; min-height: 44px; justify-content: center; } }
 .mv-lead { display: flex; align-items: center; justify-content: space-between; gap: 8px 24px; min-width: 0; min-height: 48px; margin-bottom: 12px; }
 .mv-say { margin: 0; color: var(--label-2); font: 400 20px / 1.25 var(--font-text); letter-spacing: -0.015em; text-wrap: balance; }
 .mv-say b { color: var(--label-1); font-weight: 500; }
@@ -139,6 +140,7 @@
 @media (max-width: 899px) {
   .mv { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .mv-title { justify-content: space-between; min-height: 32px; }
+  .mv-view .ui-seg { grid-auto-columns: auto; }
   .mv-stamp { display: none; }
   .mv-lead { display: grid; gap: 12px; min-height: 0; margin: 0; }
   .mv-facts { justify-content: space-between; gap: 8px; }
@@ -167,7 +169,6 @@
   .mv-kvs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; }
 }
 @media (pointer: coarse) {
-  .flows-body .mv .ui-seg button { min-height: 40px; }
   .mv-sel select { height: 44px; }
   .mv-hold, .mv .mv-ibtn, .mv-foot .ui-more, .mv-go .ui-more, .mv #mvClear { min-width: 44px; min-height: 44px; }
 }

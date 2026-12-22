@@ -164,8 +164,10 @@ refraction, until they ship a `url()` backdrop filter and the glass suite has
 proved it on them. Neither engine can be run by this repository's tests, so
 nothing is claimed about them beyond the plain blur they are given.
 
-`tests/flows-glass-render.mjs` renders the real segmented knob over a hairline
-grid and measures where the lines land with and without the lens: at least
+While this material shipped, `tests/flows-glass-render.mjs` rendered the real
+segmented knob over a hairline grid; the suite now holds the display modes, and
+`tests/flows-optics-render.mjs` holds the computed lens. It measured where the
+lines land with and without the lens: at least
 2 px of displacement within 10 px of the knob's edge and under 0.5 px at its
 centre. It requires that its own engine bends the backdrop, so the gate names
 an engine the run has proved. It then opens the same page as an engine with no
@@ -203,8 +205,9 @@ which engines are sent a computed lens.
 
 ### Contrast budget
 
-Worked from the tokens; `tests/flows-glass-render.mjs` measures the same
-figures from pixels on four pages at three viewports and is the authority. The
+Worked from the tokens of the first glass. Contrast is read from pixels:
+`tests/flows-glass-render.mjs` in every display mode and
+`tests/flows-design2-render.mjs` on every page are the authority. The
 brightest backdrop under any tile is the aurora's blue peak over the overlay,
 about rgb(40, 55, 95) after saturate and brightness.
 

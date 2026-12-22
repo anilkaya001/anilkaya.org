@@ -22,7 +22,7 @@ const throws = (f, type, m) => { assert.throws(f, type, m); checks++; };
 
 {
   const stepLabels = [0, 1, 2, 3, 4, 5, 6, 7].map((e) => unitFor(Number("1" + "0".repeat(e + 4)) * 100 / 10).stepLabel);
-  eq(stepLabels, ["$1", "$10", "$100", "$1k", "$10k", "$100k", "$1M", "$10M"], "the step reads $1 up to $10M, one digit at a time");
+  eq(stepLabels, ["$1", "$10", "$100", "$1K", "$10K", "$100K", "$1M", "$10M"], "the step reads $1 up to $10M, one digit at a time");
   const u = (c) => unitFor(c);
   eq([u(99900).e, u(999999).e, u(1000000).e, u(99999999).e, u(100000000).e, u(2e14).e], [0, 0, 1, 2, 3, 7], "unit exponent follows the digits of the largest dollar figure");
   eq([u(100000000).scaleName, u(1000000000).scaleName, u(100000000000).scaleName, u(1e12).scaleName], ["USD thousands", "USD millions", "USD millions", "USD billions"], "scale names");
@@ -32,13 +32,13 @@ const throws = (f, type, m) => { assert.throws(f, type, m); checks++; };
   eq([cellText(0, 0, u(1e8)), cellText(40, 0, u(1e8)), cellText(40, 3, u(1e8)), cellText(-4000000, -4, u(1e8))], ["0", "~0", "3", `${MINUS}4`], "zero, rounds-to-zero and a figure");
   eq([exactDollars(0), exactDollars(5), exactDollars(-123456789), exactDollars(100000)], ["$0.00", "$0.05", `${MINUS}$1,234,567.89`, "$1,000.00"], "exact dollars carry cents and the typographic minus");
   eq([exactCents(-1234), exactCents(0)], [`${MINUS}1,234 ¢`, "0 ¢"], "exact cents");
-  eq([moneyShort(0), moneyShort(99900), moneyShort(123400), moneyShort(-4500000), moneyShort(250000000), moneyShort(12000000000000)], ["$0", "$999", "$1.2k", `${MINUS}$45.0k`, "$2.50M", "$120.00B"], "short money");
+  eq([moneyShort(0), moneyShort(99900), moneyShort(123400), moneyShort(-4500000), moneyShort(250000000), moneyShort(12000000000000)], ["$0", "$999", "$1.2K", `${MINUS}$45.0K`, "$2.50M", "$120.00B"], "short money");
   eq(caption(unitFor(5000)), "USD, to $1, so totals foot. Hover for exact.", "caption at dollar unit");
-  eq(caption(unitFor(1e9), "delta"), "Delta-dollars, USD millions, to $10k, so totals foot. Hover for exact.", "caption for delta-dollars");
+  eq(caption(unitFor(1e9), "delta"), "Delta-dollars, USD millions, to $10K, so totals foot. Hover for exact.", "caption for delta-dollars");
   eq([niceScale(0), niceScale(1), niceScale(99), niceScale(100), niceScale(101), niceScale(250), niceScale(500), niceScale(501), niceScale(4999999), niceScale(-1234567)], [100, 1, 100, 100, 200, 500, 500, 1000, 5000000, 2000000], "the tilt scale rounds up to 1, 2 or 5 times a power of ten, by the absolute value");
   throws(() => niceScale(1.5), RangeError, "a scale of a non-integer is refused");
   throws(() => niceScale(9e15), RangeError, "and one that would leave the safe integers");
-  eq([scaleText(5000000000), scaleText(200000000), scaleText(50000), scaleText(500), scaleText(100), scaleText(2000000)], ["$50M", "$2M", "$500", "$5", "$1", "$20k"], "the scale is printed short: $50M, $2M, $500, $5");
+  eq([scaleText(5000000000), scaleText(200000000), scaleText(50000), scaleText(500), scaleText(100), scaleText(2000000)], ["$50M", "$2M", "$500", "$5", "$1", "$20K"], "the scale is printed short: $50M, $2M, $500, $5");
   eq(DASH, "—", "the absent mark is an em dash");
   eq(roundGrid([], unitFor(0)), { cells: [], rowTotals: [], colTotals: [], total: 0 }, "an empty grid rounds to nothing");
 }
@@ -302,19 +302,20 @@ const throws = (f, type, m) => { assert.throws(f, type, m); checks++; };
   ok(!single.checks.items.find((i) => i.id === "sectors").text.startsWith("—"), "and it does not open with a table-cell dash");
   eq(views.get("name").checks.items.find((i) => i.id === "sectors").text, single.checks.items.find((i) => i.id === "sectors").text, "a name's view says the same");
   {
-    const feet = [...views].filter(([, v]) => v.status === "ok" && v.tilt && typeof v.tilt.footer === "string").map(([id, v]) => [id, v.tilt.footer]);
+    const feet = [...views].filter(([, v]) => v.status === "ok" && v.tilt && typeof v.tilt.footer === "string").map(([id, v]) => [id, v.tilt.footer, v.tilt.rows]);
     ok(feet.length >= 3, "several views carry a tilt footer");
-    for (const [id, f] of feet) {
+    for (const [id, f, rows] of feet) {
+      eq([/(^| · )Over \+/.test(f), /(^| · )Under −/.test(f)], ["above", "below"].map((x) => rows.some((r) => r.verdict === x)), `${id}: the foot sums each side that has a sector on it and names no other (${f})`);
       ok(f.endsWith(" · tilts sum to 0"), `${id}: the tilt footer ends by naming what sums to zero (${f})`);
       ok(!/\bbars\b/.test(f), `${id}: and never calls the tilts bars`);
     }
-    ok(feet.some(([, f]) => /^Over \+/.test(f)), "a view with sectors over or under their share prints both sums");
+    ok(feet.some(([, f]) => /^Over \+/.test(f)), "a view with sectors over their share prints their sum");
     ok(feet.some(([, f]) => f === "Every sector is within its band · tilts sum to 0"), "a view with none beyond its band says every sector is within it");
   }
   eq(views.get("all").checks.items.find((i) => i.id === "stock").text, "Not checked: open interest is not stored.", "the stock identity is neutral wording, not a pass");
   ok(/^Windows and tide are both from Fri 23 Oct\. Tide at \d\d:\d\d TRT, windows at \d\d:\d\d TRT\.$/.test(views.get("all").checks.items.find((i) => i.id === "session").text), "the session check names both stamps");
   ok(/^Rows foot over 11 rows, exactly and as displayed\.$/.test(views.get("all").checks.items[0].text), "rows foot exactly and as displayed");
-  ok(/^Defined balancing entries close all 6 columns; the largest is \$[\d.,]+[kMB]?\.$/.test(views.get("all").checks.items[1].text), "the columns check names the largest balancing entry");
+  ok(/^Defined balancing entries close all 6 columns; the largest is \$[\d.,]+[KMB]?\.$/.test(views.get("all").checks.items[1].text), "the columns check names the largest balancing entry");
   ok(/^Defined balancing entries close 4 of 6 columns\. The outside columns are absent\.$/.test(views.get("no-tide").checks.items[1].text), "and says so when the outside columns are absent");
   ok(/^Bought \+ sold \+ side unknown = total premium, over \d+ windows\.$/.test(views.get("all").checks.items[2].text), "sides name the number of windows");
 }
@@ -464,7 +465,7 @@ const failClosedTilt = (V, input) => {
   };
   const fine = [
     "Takers bought 63% of premium with a stated side; bounds 34–80%.", "Rows foot: largest row sum 0 ¢ over 11 rows.", "The ledger records no entries between sectors.",
-    "Each sector closes on itself.", "Tilt is exposure, not cash.", "Held-window premium by sector, with the outside remainder.", "Net call premium +$451.9k; net put premium −$98.1k.",
+    "Each sector closes on itself.", "Tilt is exposure, not cash.", "Held-window premium by sector, with the outside remainder.", "Net call premium +$451.9K; net put premium −$98.1K.",
     "Fri 23 May", "Sector tide for 11 of 13 groups.", "Columns on the left list the holders.", "Click the left column to sort.", "A table on the left side of the page.", "Window includes a floor trade",
     "Not a forecast.", "No forecast is made.", "Sector tide ends at 18:25 TRT, before the close.", "Index & ETF has no market-cap weight.", "Technology is above its share.",
     "Money is booked once as paid and once as received.", "Provider premium equals taker premium.", "Side unknown: between quotes", "Premium whose side is unknown is booked both ways.", "Above share", "Below share", "The tape-free design.".replace("tape-free", "design"),
@@ -600,17 +601,17 @@ const lintAll = (V) => {
   eq(moneyOut(-99999999, "down"), `${MINUS}$1.00M`, "T12 money: and so does a negative one");
   eq(moneyOut(12345, "down"), "$123", "T12 money: dollars floor");
   eq(moneyOut(12345, "up"), "$124", "T12 money: dollars ceil");
-  eq(moneyOut(123456, "down"), "$1.2k", "T12 money: thousands floor to a tenth");
-  eq(moneyOut(123456, "up"), "$1.3k", "T12 money: thousands ceil to a tenth");
+  eq(moneyOut(123456, "down"), "$1.2K", "T12 money: thousands floor to a tenth");
+  eq(moneyOut(123456, "up"), "$1.3K", "T12 money: thousands ceil to a tenth");
   eq(moneyOut(1e11, "up"), "$1.00B", "T12 money: billions");
   throws(() => moneyOut(1.5, "up"), RangeError, "T12 money: a fraction of a cent is refused");
   throws(() => moneyOut(5, "nearest"), RangeError, "T12 money: only down and up are known");
   const rnd = mulberry32(2718281);
   const value = (t) => {
-    const m = /^([−+]?)\$([\d,]+(?:\.\d+)?)([kMB]?)$/.exec(t);
+    const m = /^([−+]?)\$([\d,]+(?:\.\d+)?)([KMB]?)$/.exec(t);
     if (!m) return null;
     const [w, f = ""] = m[2].replace(/,/g, "").split(".");
-    const scale = { "": 0, k: 3, M: 6, B: 9 }[m[3]];
+    const scale = { "": 0, K: 3, M: 6, B: 9 }[m[3]];
     return (m[1] === MINUS ? -1n : 1n) * BigInt(w + f) * 10n ** BigInt(Math.max(0, scale + 2 - f.length));
   };
   for (let i = 0; i < 4000; i++) {

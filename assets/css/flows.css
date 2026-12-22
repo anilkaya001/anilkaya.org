@@ -570,7 +570,7 @@ td.c-num { white-space: nowrap; }
 .flows-body .flows-submit,
 .flows-body .btn--gold { color: #08101f; }
 
-@media (min-width: 60rem) {
+@media (min-width: 1200px) {
   .flows-body.has-dock-open > .flows-main { padding-right: calc(min(30rem, 92vw) + max(var(--gutter), var(--safe-r))); }
 }
 
@@ -1981,9 +1981,11 @@ a.ui-row:hover { background: var(--fill-4); }
 }
 .ui-pal-opt[aria-selected="true"] { background: var(--accent-fill); }
 .ui-pal-opt b { font: var(--t-headline); }
-.ui-pal-opt span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--label-2); font: var(--t-footnote); }
+.ui-pal-opt > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--label-2); font: var(--t-footnote); }
 .ui-pal-opt .ui-num { text-align: right; font: var(--t-callout); font-weight: 600; }
 .ui-pal-opt .ui-pal-px { text-align: right; color: var(--label-2); font: var(--t-footnote); }
+.ui-pal-opt i { font-style: normal; }
+.ui-pal-opt > :is(.ui-pal-n, .ui-logo) { display: none; }
 .ui-pal-empty { padding: var(--sp-6) var(--sp-5); color: var(--label-3); font: var(--t-footnote); text-align: center; }
 @media (max-width: 599.98px) {
   .ui-pal { margin: calc(8px + var(--safe-t)) auto auto; max-height: calc(100dvh - 16px - var(--safe-t)); }

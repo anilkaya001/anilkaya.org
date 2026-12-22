@@ -566,7 +566,7 @@
     $("mvNowH").textContent = S.earn ? "Around a report" : "Largest moves";
     note(rows.length ? "" : S.earn ? "No name matches that reports within " + sessionsText(S.hz) + "." : "No name matches the filters.");
     host.hidden = !rows.length;
-    host.style.height = NARROW.matches && rows.length ? 20 + 44 * Math.min(rows.length, 8) + "px" : "";
+    host.style.height = NARROW.matches && rows.length ? 24 + 44 * Math.min(rows.length, 8) + "px" : "";
     if (!T) {
       host.replaceChildren(...rows.slice(0, 12).map((x) => { const p = el("p", "mv-plain", nameSaid(x)); p.dataset.t = x.t; return p; }));
       return;
@@ -660,7 +660,7 @@
     if (!M) return;
     const rows = M.sectors, box = $("mvSec"), floor = NARROW.matches || coarse() ? 44 : 24;
     const n = NARROW.matches ? rows.length : Math.max(1, Math.min(rows.length, Math.floor(box.clientHeight / floor) || 1));
-    box.style.setProperty("--mv-srow", (NARROW.matches ? 44 : Math.max(floor, Math.min(46, Math.floor(box.clientHeight / Math.max(1, n))))) + "px");
+    box.style.setProperty("--mv-srow", (NARROW.matches ? 44 : Math.max(floor, Math.min(innerWidth < 2000 ? 46 : 60, Math.floor(box.clientHeight / Math.max(1, n))))) + "px");
     secFill(box, rows.slice(0, n));
     if (!rows.length) box.append(el("p", "mv-empty", "No sector could be listed."));
     $("mvSecNote").textContent = S.listHeld && S.dirty ? "Order held while you read." : rows.length ? n + " of " + rows.length : "";

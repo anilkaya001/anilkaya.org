@@ -152,8 +152,8 @@ try {
     }
     const builds = [
       ["the N's height left to the SVG's default", { patch: { [NN]: [["inline-size: 70%; block-size: auto; aspect-ratio: 1;", "inline-size: 70%; block-size: 70%;"]] } }, /past the .* square|off the circle's centre/],
-      ["the N sized from --s while a rule shrinks the box (the build the owner saw)", { patch: { [NN]: [["inline-size: 70%; block-size: auto; aspect-ratio: 1;", "inline-size: calc(var(--s) * 0.7); block-size: calc(var(--s) * 0.7);"]], [HOME]: [["> #hmVerdict .hm-verdict-g { --s: 22px; grid-area: g; margin-top: 4px; }", "> #hmVerdict .hm-verdict-g { --s: 44px; width: 22px; height: 22px; grid-area: g; margin-top: 4px; }"]] } }, /past the .* square/],
-      ["the bento's orb drawn at a size its --s does not say", { patch: { [HOME]: [["> #hmVerdict .hm-verdict-g { --s: 22px; grid-area: g; margin-top: 4px; }", "> #hmVerdict .hm-verdict-g { --s: 30px; width: 22px; height: 22px; grid-area: g; margin-top: 4px; }"]] } }, /--s says/],
+      ["the N sized from --s while a rule shrinks the box (the build the owner saw)", { patch: { [NN]: [["inline-size: 70%; block-size: auto; aspect-ratio: 1;", "inline-size: calc(var(--s) * 0.7); block-size: calc(var(--s) * 0.7);"]], [HOME]: [["> #hmVerdict .hm-verdict-g { --s: 22px; grid-area: g; margin-top: 7px; }", "> #hmVerdict .hm-verdict-g { --s: 44px; width: 22px; height: 22px; grid-area: g; margin-top: 4px; }"]] } }, /past the .* square/],
+      ["the bento's orb drawn at a size its --s does not say", { patch: { [HOME]: [["> #hmVerdict .hm-verdict-g { --s: 22px; grid-area: g; margin-top: 7px; }", "> #hmVerdict .hm-verdict-g { --s: 30px; width: 22px; height: 22px; grid-area: g; margin-top: 7px; }"]] } }, /--s says/],
       ["the N off the circle's centre", { patch: { [NN]: [["inline-size: 70%; block-size: auto; aspect-ratio: 1;", "inline-size: 70%; block-size: auto; aspect-ratio: 1; left: 3px;"]] } }, /off the circle's centre/],
     ];
     for (const [title, opts, want] of builds) {
@@ -327,7 +327,7 @@ try {
       return got;
     };
     eq(await words(null), { whole: true, day: true }, "A FIGURE OF ANOTHER DAY SAYS ITS DAY AND LEAVES ITS TITLE WHOLE");
-    const back = await words({ [HOME]: [['.hm-kpi-s { display: none; color', '.hm-kpi-s { display: inline; color'], ['.hm-kpi-l { grid-area: l; display: flex; flex-wrap: wrap; gap: 0 6px; min-width: 0; height: 16px; overflow: hidden;', '.hm-kpi-l { grid-area: l; display: flex; flex-direction: row-reverse; justify-content: flex-end; gap: 0 30px; min-width: 0; height: 16px; overflow: hidden;']] });
+    const back = await words({ [HOME]: [['.hm-kpi-s { display: none; }', '.hm-kpi-s { display: inline; color: var(--label-3); font: var(--lx-f-micro); }'], ['.hm-kpi-l { grid-area: l; display: flex; flex-wrap: wrap; gap: 0 6px; min-width: 0; height: 16px; overflow: hidden;', '.hm-kpi-l { grid-area: l; display: flex; flex-direction: row-reverse; justify-content: flex-end; gap: 0 30px; min-width: 0; height: 16px; overflow: hidden;']] });
     ok(!back.whole, "THE PLANTED BUILD WITH THE DAY BACK IN THE TITLE'S LINE CUTS THE TITLE");
   }
 

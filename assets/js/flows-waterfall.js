@@ -780,7 +780,7 @@
     note(clustersEmpty(src, rows));
     if (src.kind === "kept" && src.doc === null && !empty.querySelector("button")) empty.append(" ", retry(() => { S.docs.delete(src.session); readDoc(src.session); paint(); }));
     clu.hidden = !rows.length;
-    clu.style.height = NARROW.matches && rows.length ? 20 + rowHeight(clu, "--wf-crow", 44) * Math.min(rows.length, S.more ? rows.length : 8) + "px" : "";
+    clu.style.height = NARROW.matches && rows.length ? 24 + rowHeight(clu, "--wf-crow", 44) * Math.min(rows.length, S.more ? rows.length : 8) + "px" : "";
     if (!T) {
       clu.replaceChildren(...rows.map((c) => el("p", "wf-cr", c.t + " " + rightWord(c.r) + " " + F.day(c.e) + " · " + moneyOf(c.pc) + " · " + c.s)));
       return;

@@ -57,6 +57,10 @@ function pureFaults(D) {
   const tight = plain(D.tightest(rows));
   want(tight && tight.t === "SYA102" && Math.abs(tight.spread - 0.2 / 4.1) < 1e-12, `the name with the tightest worst leg is ${JSON.stringify(tight)}: SYA102, whose wider leg is 0.10 on 2.05`);
   want(D.tightest([]) === null && D.tightest(null) === null && D.tightest([rows[3]]) === null, "nothing quoted has no tightest name");
+  const net = [0.55, null, 0.42, 0.61, NaN, 0.47, 0.72, 0.49, 0.9, 0.66, 0.58, 0.52];
+  want(D.reach([0.3, 0.8], 0, 0.3) === 0.3 && D.reach([], 0, 0.3) === 0.3 && D.reach([null, NaN], 1, 0.7) === 0.7 && D.reach([0.1, 0.7], 1, 0.7) === 0.7, "a limit that holds a line, or a desk with none to read, stays where it is");
+  want(D.reach(net, 0, 0.3) === 0.7 && D.reach([0.42, 0.44], 0, 0.3) === 0.45 && D.reach([0.35], 0, 0.3) === 0.35 && D.reach([0.999, 0.98], 0, 0.3) === 0.99, "with none inside, the limit is the first step of .05 that holds eight lines, or all of them");
+  want(D.reach([0.2, 0.35, 0.41, 0.05], 1, 0.7) === 0.05 && D.reach([0.62, 0.66], 1, 0.7) === 0.6 && D.reach(net.map((v) => (v > 0.6 ? null : v)), 1, 0.7) === 0.4, "and a chance steps down the same way");
   const f = D.linear(0, 0.8, 40, 440);
   want(f(0) === 40 && f(0.8) === 440 && Math.abs(f.inv(240) - 0.4) < 1e-12 && D.linear(1, 1, 5, 9)(3) === 5, "the scale and its inverse");
   return bad;
@@ -71,6 +75,8 @@ if (at === 1) {
     ["labels pushed out of the picture", [["    for (let k = out.length - 1; k >= 0; k--) out[k].y = Math.min(out[k].y, k === out.length - 1 ? hi : out[k + 1].y - gap);\n", ""]]],
     ["labels left on top of each other", [["    for (let k = 1; k < out.length; k++) out[k].y = Math.max(out[k].y, out[k - 1].y + gap);\n", ""]]],
     ["the best leg taken for the worst", [["const worst = quoted.length ? Math.max(...quoted)", "const worst = quoted.length ? Math.min(...quoted)"]]],
+    ["a limit that reaches past eight lines to the last", [["const at = v[Math.min(few, v.length) - 1];", "const at = v[v.length - 1];"]]],
+    ["a limit that stops short of the line it was moved for", [["Math.ceil(at * 20 - 1e-9) / 20", "Math.floor(at * 20 + 1e-9) / 20"]]],
     ["a delta of nought accepted", [["n >= 1 && n <= 99", "n >= 0 && n <= 100"]]],
   ]) { const bad = pureFaults(load(patched(SCENE, edits, name))); ok(bad.length > 0, `PLANTED WRONG BUILD IS CAUGHT: ${name}`); planted++; }
 }
@@ -257,6 +263,33 @@ const BLOCKS = {
     return bad;
   },
 
+  async unset(browser, build, errors = []) {
+    const deep = bothChain("SYX101", { spot: 100, facts: FACTS, steps: [0.88, 0.92, 1.02, 1.05, 1.08, 1.12] });
+    const sold = (q) => ({ ...deep, rows: deep.rows.filter((r) => (q.get("strategy") === "cc" ? r.type === "C" && r.strike > 100 : r.type === "P")) });
+    const bad = [], page = await open(browser, { build, errors, payloads: { SYX101: sold }, query: "?t=SYX101&strategy=cc&risk=unset" });
+    try {
+      await calm(page);
+      let s = await read(page);
+      const at = (l) => Number(l.slider.text.replace("accept ", "")), kept = s.all.filter((r) => net(r) !== null && net(r) <= at(s) + 1e-9), least = Math.min(...s.all.map(net).filter((v) => v !== null));
+      if (!(least > 0.3)) bad.push(`the world's covered calls start at ${least}, inside the usual limit, so nothing is asked of the desk`);
+      if (!s.pick || !s.shown.length || s.shown.length !== kept.length || !(kept.length >= Math.min(8, s.all.length)) || !/ earns /.test(s.say)) bad.push(`with no risk in the address the desk opens on "${s.say}" and keeps ${s.shown.length} of ${s.all.length}`);
+      if (!s.count.endsWith(`at ${s.slider.text.replace("accept ", "")} delta or less`)) bad.push("the count says " + s.count);
+      if (s.risk !== null) bad.push("a limit the reader never set is written in the address as " + s.risk);
+      await page.locator("#dkSide .ui-seg-i, .dk-side .ui-seg-i, .ui-seg-i").filter({ hasText: /^Puts$/ }).first().click();
+      await page.waitForFunction(() => window.FlowsUI.deskKit.st().side === "csp" && document.querySelectorAll("#dkList .dk-row[data-strategy='csp']").length > 0, null, { timeout: 30000 });
+      await calm(page);
+      s = await read(page);
+      if (s.slider.text !== "accept .30") bad.push(`on puts the mark still reads ${s.slider.text}`);
+      await page.locator("#dkRisk").focus();
+      await page.keyboard.press("Home");
+      await calm(page);
+      s = await read(page);
+      if (s.risk !== "d1" || s.shown.length || !/^No line on the desk sits at \.01 delta or less\./.test(s.say)) bad.push(`a limit the reader set is moved: ${s.risk}, "${s.say}"`);
+    } catch (e) { bad.push("stopped: " + String(e.message).split("\n")[0]); }
+    await page.close();
+    return bad;
+  },
+
   async short(browser, build, errors = []) {
     const bad = [], page = await open(browser, { build, errors, payloads: { SYX101: syxChain("SYX101", { spot: 100 }) }, query: "?t=SYX101&strategy=sc&risk=d30" });
     try {
@@ -279,6 +312,8 @@ const MUT = [
   ["risk", "a drag that is never written down", DESK, [["n.classList.remove(\"is-drag\"); setRisk(from(e), true); };", "n.classList.remove(\"is-drag\"); setRisk(from(e), false); };"]]],
   ["risk", "lights outside the risk left at full strength", SCENE, [["      if (off) m.setAttribute(\"data-off\", \"\");\n", ""]]],
   ["risk", "a win chance read off the model instead of the options", DESK, [["return dc ? dc.risk(r, axis) : axis === 0 ? netOf(r) : popQ(r); };", "return dc ? dc.risk(r, axis) : axis === 0 ? netOf(r) : popP(r); };"]]],
+  ["unset", "a desk that opens on nothing when no line is inside the usual limit", DESK, [["    if (!ownRisk) limit[axis] = DS.reach(v.all.map(riskX), axis, LIMIT[axis]);\n", ""]]],
+  ["unset", "a limit that moves although the reader set it", DESK, [["    if (!ownRisk) limit[axis] =", "    limit[axis] ="]]],
   ["choice", "a sentence that counts in-the-money value as income", DESK, [["return { y: isNum(r.yieldOnCollateral), win: popQ(r)", "return { y: pc.premiumC / pc.collateralC, win: popQ(r)"]]],
   ["choice", "a picture that breaks even where the engine's dividend puts it", DESK, [["be: plain.breakevens,", "be: e.breakevens,"]]],
   ["choice", "a chosen line that cannot be let go", DESK, [["picked = picked === k ? null : k;", "picked = k;"]]],
@@ -296,7 +331,7 @@ try {
   for (const [i, name] of names.entries()) {
     if ((only && !only.has(name)) || i % of !== at - 1) continue;
     const errors = [], bad = await BLOCKS[name](browser, null, errors);
-    eq(bad, [], `THE DESK, ${name}: ${{ risk: "the list, the lights, the count and the address hold exactly the lines inside the accepted delta or chance, by the keys and by the pointer", choice: "the sentence, the figures, the picture and the lit row are one line, the first inside the risk or the reader's own", cash: "with a balance the line named is the one whose time value earns the most on it", reads: "a failed read says so with a Retry that works, and one on its way is never called quiet", short: "a short call is named, limited and drawn by the same rules" }[name]}`);
+    eq(bad, [], `THE DESK, ${name}: ${{ risk: "the list, the lights, the count and the address hold exactly the lines inside the accepted delta or chance, by the keys and by the pointer", choice: "the sentence, the figures, the picture and the lit row are one line, the first inside the risk or the reader's own", cash: "with a balance the line named is the one whose time value earns the most on it", reads: "a failed read says so with a Retry that works, and one on its way is never called quiet", short: "a short call is named, limited and drawn by the same rules", unset: "with no line inside the usual limit and none set by the reader, the desk opens on the nearest eight and says the limit it took" }[name]}`);
     eq(errors, [], `${name}: no page error`);
     for (const [, what, rel, edits] of MUT.filter((m) => m[0] === name)) {
       const caught = await BLOCKS[name](browser, { rel, text: patched(rel, edits, what) });

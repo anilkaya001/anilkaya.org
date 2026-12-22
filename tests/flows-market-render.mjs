@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { launch } from "./lib/browser.mjs";
-import { build, openPage, SECTORS, gate, turns, portrait, parted, places, shifts } from "./lib/bench-world.mjs";
+import { build, openPage, SECTORS, gate, turns, portrait, parted, places, shifts, cutRings } from "./lib/bench-world.mjs";
 import { luxRead, readWith, luxFaults, settled } from "./lib/lux-audit.mjs";
 import { audit, focusAudit } from "./lib/design2-audit.mjs";
 
@@ -154,6 +154,8 @@ const laws = async (page, t) => {
   await settled(page, { tries: 8, gap: 250 });
   const seen = await page.evaluate(luxRead, readWith()), base = await page.evaluate(audit), focus = await page.evaluate(focusAudit, 14), bad = luxFaults(seen, base).concat(focus.bad.map((x) => "NO FOCUS RING: " + x));
   t(bad.length === 0, "the design's rules hold", bad.slice(0, 4));
+  const cut = await cutRings(page, "#mk");
+  t(cut.length === 0, "a focus ring is drawn whole inside its pane", cut.slice(0, 4));
 };
 
 async function moved(page, t) {
@@ -253,6 +255,8 @@ const A = "/assets/js/flows-market", PLANTED = [
   ["a figure against the pane's edge", A + "-tide.js", "const wide = W >= 560, gut = wide ? 117 : 92, x1 = W - gut, foot = 22", "const wide = W >= 560, gut = wide ? 74 : 60, x1 = W - gut, foot = 22", "#view=tide", "tide", [tide], /clear of the pane's edge/],
   ["the dearest list upside down", A + "-vol.js", "(side ? a.ratio - b.ratio : b.ratio - a.ratio)", "(side ? b.ratio - a.ratio : a.ratio - b.ratio)", "#view=volatility", "volatility", [volatility], /dearest name leads/],
   ["windows without their minute", A + "-flow.js", "(r.at ? F.time(r.at, false) : null)", "(r.at ? F.time(Date.parse(r.at) + 36e5, false) : null)", "#view=flow", "flow", [flow], /premium and their minute/],
+  ["a report counted without the live session", A + "-vol.js", "if (night || day !== aged) {", "if (night) {", "#view=volatility", "volatility", [either("volatility", true)], /whichever read lands last/, () => ({ size: "wide", hold: turns(true), wait: false })],
+  ["a focus ring cut by its note", "/assets/css/flows-lux-market.css", ":is(.mk-more, .mk-basis):focus-visible { outline-offset: -2px; }", ":is(.mk-more, .mk-basis):focus-visible { outline-offset: 2px; }", "", "floor", [laws], /ring is drawn whole/, { size: "phone" }],
   ["old addresses forgotten", A + ".js", "return MOVED.get(word) || word;", "return word;", "", "floor", [moved], /old address/],
   ["a failure with no way back", A + ".js", "      head.append(again);\n", "", "", "floor", [quiet("quiet", "The flagged windows could not be read.", true)], /one way to ask again/, { fail: /./, wait: false }],
   ["a pane that never leaves its rest", A + "-floor.js", "      kit.back(body);\n", "", "", "floor", [floor], /the floor is drawn/, { wait: false, settle: 6000 }],
@@ -269,7 +273,7 @@ try {
   let caught = 0;
   for (const [name, file, from, to, hash, view, steps, want, o] of PLANTED) {
     if (ONLY && !ONLY.test("planted " + name)) continue;
-    const { settle, ...rest } = o || {}, own = settle ? [async (page) => page.waitForTimeout(settle), ...steps] : steps, bad = await run({ hash, view, steps: own, o: rest }, { [file]: [[from, to]] });
+    const { settle, ...rest } = (typeof o === "function" ? o() : o) || {}, own = settle ? [async (page) => page.waitForTimeout(settle), ...steps] : steps, bad = await run({ hash, view, steps: own, o: rest }, { [file]: [[from, to]] });
     if (ONLY) console.log((bad.some((x) => want.test(x)) ? "caught " : "MISSED ") + name + "\n  " + bad.join("\n  "));
     else assert.ok(bad.some((x) => want.test(x)), "PLANTED WRONG BUILD NOT CAUGHT: " + name + " \u2014 " + JSON.stringify(bad));
     caught++;

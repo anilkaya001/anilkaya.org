@@ -80,7 +80,7 @@
   const tone = (token) => X.ink(token);
   const lamp = (l) => {
     if (!inks) inks = { white: tone("--white"), whiteHot: tone("--white-hot"), up: tone("--up"), upHot: tone("--up-hot"), down: tone("--down"), downHot: tone("--down-hot") };
-    const side = l.hue < 0 ? "down" : "up", k = Math.abs(l.hue);
+    const side = l.hue < 0 ? "down" : l.hue > 0 ? "up" : "white", k = Math.abs(l.hue);
     return { ink: mix(inks.white, inks[side], k), hot: mix(inks.whiteHot, inks[side + "Hot"], k), reach: l.reach, calm: l.calm, power: l.power };
   };
 
@@ -213,7 +213,7 @@
     if (reads.length) {
       const newest = Math.min(...reads.map((r) => r.age)), line = h("span", { class: "lx-ses-c" });
       box.append(h("p", { class: "lx-ses-k" }, h("span", null, "Newest read"), h("b", null, age(newest))), line);
-      X.rule(line, { lo: 0, hi: lg(432000), rug: reads.map((r) => lg(r.age)), rugTall: 10, v: lg(newest), tone: m.state === "live" ? "up" : m.state === "stale" ? "amber" : "white", tall: 16, refs: [[60, "1 min"], [3600, "1 h"], [86400, "1 day"]].map(([s, text]) => ({ v: lg(s), tall: 4, text })), ends: ["now", "5 days"], label: "How old each payload on this page is" });
+      X.rule(line, { lo: 0, hi: lg(432000), rug: reads.map((r) => lg(r.age)), rugTall: 10, v: lg(newest), tone: m.state === "live" ? "up" : m.state === "stale" ? "amber" : "white", tall: 16, refs: [[60, "1 min"], [3600, "1 h"], [86400, "1 day"]].map(([s, text]) => ({ v: lg(s), tall: 4, text })), ends: ["now", "5 days"], label: "How old each read on this page is" });
     }
     const row = (dot, k, v) => h("li", null, h("i", { "data-state": dot, "aria-hidden": "true" }), h("span", null, k), h("b", null, v));
     const streams = reads.filter((r) => r.klass !== "nightly").sort((a, b) => a.age - b.age), on = streams.filter((r) => r.state === "live"), off = streams.filter((r) => r.state !== "live");
@@ -221,8 +221,8 @@
     box.append(h("ul", { class: "lx-ses-l" },
       on.length ? row("live", on.length === 1 ? on[0].name : on.length + " live reads", one === last ? one : one + " to " + last) : null,
       off.slice(0, 5).map((r) => row(r.state, r.name, age(r.age))),
-      whole ? row(m.session < m.expected ? "stale" : "fresh", whole + (whole === 1 ? " nightly payload" : " nightly payloads"), F.day(m.session)) : null,
-      late.slice(0, 4).map(([k, d]) => row("stale", k, F.day(d)))));
+      whole ? row(m.session < m.expected ? "stale" : "fresh", whole + (whole === 1 ? " nightly read" : " nightly reads"), F.day(m.session)) : null,
+      late.slice(0, 4).map(([k, d]) => row("stale", k + ", nightly", F.day(d)))));
     if (m.built) box.append(h("p", { class: "lx-ses-n" }, "Built " + F.when(m.built, now)));
     if (![btn, told].some((e) => e && e.offsetWidth)) box.append(h("p", { class: "lx-ses-h" }, title()), keepFull(h("div", { class: "lx-sky" })));
     return { title: state, node: box };

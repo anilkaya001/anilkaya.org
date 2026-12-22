@@ -1,3 +1,4 @@
+import { alertKey } from "./flows-alerts.js";
 import {
   SECTORS, COLUMNS, FUNDS_COLUMN, NO_SECTOR, TIDE_ETFS, readUniverse, bookWindows, sumBooks, emptyTotals, outsideOf, outsideAll, buildMatrix,
   matrixSums, tiltOf, tiltCoverage, drillSector, deltaMicroOf, unsidedOf, safe,
@@ -153,7 +154,11 @@ function tiltView(columns, uni, shed) {
   return {
     ...base, status: "ok", unit, caption: caption(unit, "delta"), rows: out, unweighted, sum, sumText: formatUnits(rounded.total, unit), coverage,
     footer: overRows.length || underRows.length
-      ? `Over +${formatUnits(Math.round(over / unit.unitCents), unit)} · Under ${MINUS}${formatUnits(Math.abs(Math.round(under / unit.unitCents)), unit)} · tilts sum to 0`
+      ? [
+        overRows.length ? `Over +${formatUnits(Math.round(over / unit.unitCents), unit)}` : null,
+        underRows.length ? `Under ${MINUS}${formatUnits(Math.abs(Math.round(under / unit.unitCents)), unit)}` : null,
+        "tilts sum to 0",
+      ].filter(Boolean).join(" · ")
       : "Every sector is within its band · tilts sum to 0",
   };
 }
@@ -296,8 +301,8 @@ const byPremium = (p, q) => (q.T - p.T) || rank(p.key, q.key);
 
 function paidView({ scope, books, columns, accepted, tilt }) {
   if (scope.kind === "name") {
-    const rows = accepted.filter((a) => a.row.t === scope.name).map((w, i) => paidLine({
-      key: String(i), kind: "window", label: `${w.row.exp || DASH} ${w.row.k ?? DASH}${w.right}`, short: `${w.row.k ?? DASH}${w.right}`, sub: `${trtStamp(Date.parse(w.row.spanStart))}–${trtStamp(Date.parse(w.row.spanEnd || w.row.spanStart))}`,
+    const rows = accepted.filter((a) => a.row.t === scope.name).map((w) => paidLine({
+      key: alertKey(w.row), kind: "window", label: `${w.row.exp || DASH} ${w.row.k ?? DASH}${w.right}`, short: `${w.row.k ?? DASH}${w.right}`, sub: `${trtStamp(Date.parse(w.row.spanStart))}–${trtStamp(Date.parse(w.row.spanEnd || w.row.spanStart))}`,
     }, { T: w.entry.T, A: w.entry.A, B: w.entry.B, U: w.entry.T - w.entry.A - w.entry.B, n: 1 })).sort(byPremium);
     return { rows, names: [], empty: [], top: rows.length ? rows[0].T : 0 };
   }
