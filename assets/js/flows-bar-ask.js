@@ -97,11 +97,13 @@
       h("div", null, quiet.map((q) => h("p", null, q)), h("ul", null, facts.map((f) => h("li", null, f.say, f.at && F.stamp(f.at) ? h("small", null, F.stamp(f.at)) : null)))));
   }
 
+  const ONE = /([\u2212+\u00b1]\$[\d.,]*\d[KMBT]?|\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}\b|\d\d:\d\d TRT)/;
+  const whole = (x) => String(x).split(ONE).map((q, i) => (i % 2 ? h("span", { class: "qb-nb" }, q) : q)).filter(Boolean);
   const speak = (...lines) => {
     const kept = lines.filter(Boolean);
     if (S.lead.length > 1 && kept[1] === S.lead[1]) said.dataset.n = String(kept.length);
     else delete said.dataset.n;
-    said.replaceChildren(...kept.map((x) => h("p", null, x)));
+    said.replaceChildren(...kept.map((x) => h("p", null, whole(x))));
   };
   const headline = () => (S.lead.length ? S.lead : [S.lines[0] || S.quiet[0] || ""]);
   const WORDY = /[a-z]{2,}/g, SMALL = new Set("best worst good time with from that this what when will should could would have does than then them they your is are was the and for how why who buy sell month last now next say way name price side market all any".split(" "));

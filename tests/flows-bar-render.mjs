@@ -334,6 +334,7 @@ async function four(browser, S, t, { sizes = [[1440, 900], [2560, 1440]] } = {})
     await page.waitForTimeout(200);
     await shot(page, "four-" + width);
     const got = await page.evaluate(() => { const v = document.querySelector(".qb-views"), box = v.getBoundingClientRect(), cards = [...v.querySelectorAll(".qb-v")].map((n) => { const r = n.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), r.bottom <= box.bottom + 1.5, n.scrollHeight <= n.clientHeight + 1]; }), low = [...v.querySelectorAll(".qb-v")].flatMap((n) => { const foot = n.querySelector(".qb-vb").getBoundingClientRect().bottom, L = [...n.querySelectorAll(".qb-vb li")].filter((x) => x.getBoundingClientRect().height > 0); return L.filter((x) => x.getBoundingClientRect().bottom > foot + 1.5).map((x) => n.dataset.kind + " " + x.textContent.slice(0, 12)); }); return { over: v.scrollHeight - v.clientHeight, cards, low, rows: v.querySelectorAll('.qb-v[data-kind="moves"] li').length }; });
+    t.eq(await page.evaluate(() => { const n = [...document.querySelectorAll(".qb-sent .qb-nb")]; return [n.length > 0, n.every((x) => x.getClientRects().length === 1)]; }), [true, true], at + "A SIGN STAYS WITH ITS FIGURE and a day with its month, wherever the line breaks");
     t.eq([got.low, got.rows >= (width < 2000 ? 5 : 9)], [[], true], at + "EVERY ROW STANDS ABOVE ITS OWN FOOT, and as many as there is room for (" + got.rows + ")");
     t.ok(got.over <= 1 && got.cards.every((c) => c[2] && c[3]), at + "HOW IS THE MARKET fits one screen, nothing under the fold (" + got.over + " px over; " + JSON.stringify(got.cards) + ")");
     t.eq([new Set(got.cards.map((c) => c[0])).size, new Set(got.cards.map((c) => c[1])).size], [2, 2], at + "two by two");
@@ -590,6 +591,7 @@ const PLANTS = [
   ["a box that jumps when its files land", cold, { "flows-bar.css": [[".qb-send { display: none; }", ".qb-send { display: none; } .flows-body dialog.ui-pal.qb { height: 560px; }"]] }],
   ["the closing key that loses the answer", onward, { "flows-bar.js": [["const returned = () => S.mode === \"find\"", "const returned = () => S.mode === \"never\""]] }],
   ["a silence said as often as it was met", steps, { "flows-bar-ask.js": [["if (x && x.say && !S.quiet.includes(x.say)) S.quiet.push(x.say);", "if (x && x.say) S.quiet.push(x.say);"], ["quiet = [...new Set(S.quiet)].filter(", "quiet = S.quiet.filter("]] }],
+  ["a minus left alone at the end of its line", four, { "flows-bar-ask.js": [["kept.map((x) => h(\"p\", null, whole(x)))", "kept.map((x) => h(\"p\", null, x))"]] }],
   ["rows counted by the height of a smaller screen", four, { "flows-bar-views.js": [["parseFloat(getComputedStyle(host).getPropertyValue(\"--qv-h\")) || ", ""]] }],
   ["the follow-up sent without being asked", light, { "flows-bar-define.js": [["UI.shell.openPalette(q); }", "UI.shell.openPalette(q); window.FlowsUI.bar.ask(q); }"]] }],
   ["the row's link followed when a figure is asked about", light, { "flows-bar.js": [["const [x, y, n] = [e.clientX, e.clientY, e.target];\n      e.preventDefault();\n      e.stopPropagation();", "const [x, y, n] = [e.clientX, e.clientY, e.target];"]] }],
