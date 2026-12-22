@@ -234,7 +234,7 @@
         const X = x(m);
         if (X < left + 18 || X > right - 18) continue;
         g.fillStyle = css("--sep-strong"); g.fillRect(Math.round(X), base - 3, 1, 3);
-        text(g, F.tick(m), X, ly, { a: "center", px, halo: false });
+        text(g, F.tick(m), X, ly, { a: "center", px, c: "--label-2" });
       }
       if (!o.quiet) {
         const zx = Math.min(right - 6, x(o.close) - 6);

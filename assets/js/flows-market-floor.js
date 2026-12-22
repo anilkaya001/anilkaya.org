@@ -609,7 +609,7 @@
       if (!M.fundsOn) return "";
       if (M.basis === "flagged") return "Flagged windows";
       if (!M.funds) return "";
-      const read = M.funds.readAt && F.when(M.funds.readAt, Date.now()) ? MID + "read " + F.when(M.funds.readAt, Date.now()) : "";
+      const at = M.funds.readAt, on = ICE && at ? F.trtDay(at) : null, said = on ? (on === M.funds.session ? "" : F.day(on) + " ") + F.time(at) : at ? F.when(at, Date.now()) : null, read = said ? MID + "read " + said : "";
       return (M.funds.previous ? "Previous session" : "Session") + MID + (ICE ? F.day(M.funds.session) : M.funds.session) + read;
     };
     const srcText = (x) => x.src.map((k) => SRC_WORD[k] || k).join(" and ");
@@ -684,7 +684,7 @@
 
     const iceSaid = () => {
       const l = leader();
-      return SC.tiles.length + " classes as sheets of ice, " + (measure === "volume" ? F.num(SC.total) + " contracts" : money(SC.total)) + " in all. Area is " + (M.basis === "session" ? meas().nounS : meas().noun) + (l ? "; the largest is " + l.label : "") + ". Cracks mark the largest names. The tables list every class.";
+      return SC.count + " classes as sheets of ice, " + (measure === "volume" ? F.num(SC.total) + " contracts" : money(SC.total) + (measure === "lean" ? " of net lean, signs ignored," : "")) + " in all. Area is " + (M.basis === "session" ? meas().nounS : meas().noun) + (l ? "; the largest is " + l.label : "") + ". " + (measure === "premium" ? "Cracks mark the largest names. " : "") + "The tables list every class.";
     };
     function describe() {
       if (M && M.basis === "session") {
@@ -1119,10 +1119,10 @@
       if (!M) return;
       size();
       wide = wrap.clientWidth >= 860;
-      SC = ICE ? ICE.layout(M, measure, W, H, { phone: W < 640 }) : layout(M, measure, W, H, { phone: W < 640, yaw, pitch, scale: scaleId });
+      SC = ICE ? ICE.layout(M, measure, W, H, { phone: W < 640, from: SC }) : layout(M, measure, W, H, { phone: W < 640, yaw, pitch, scale: scaleId });
       canvas.setAttribute("aria-label", ICE ? iceSaid() : describe());
       if (ICE) {
-        legend.querySelector(".mk-fl-heights").textContent = W < 640 ? "Area is " + (measure === "volume" ? "contracts" : measure === "lean" ? "net lean" : "premium") : "Area is " + (M.basis === "session" ? meas().nounS : meas().noun) + ". Light is net lean, by convention.";
+        legend.querySelector(".mk-fl-heights").textContent = W < 640 ? "Area is " + (measure === "volume" ? "contracts" : measure === "lean" ? "net lean" : "premium") : measure === "lean" ? "Area is net lean in dollars. Light is the same as a share, by convention." : "Area is " + (M.basis === "session" ? meas().nounS : meas().noun) + ". Light is net lean, by convention.";
         paint(); placeHits(); paintSide(0); paintRead();
         return;
       }
@@ -1141,7 +1141,7 @@
       const sessionOk = M.basis === "session" && M.count > 0;
       wrap.dataset.state = sessionOk ? "ok" : !S.st || S.st.state !== "ok" ? S.st.state : M.count ? "ok" : "quiet";
       const live = wrap.dataset.state === "ok";
-      if (subEl && M.fundsOn) subEl.textContent = M.basis === "session" ? stampText() : "Flagged windows" + (M.session ? MID + M.session : "");
+      if (subEl && M.fundsOn) subEl.textContent = M.basis === "session" ? stampText() : "Flagged windows" + (M.session ? MID + (ICE ? F.day(M.session) : M.session) : "");
       empty.hidden = live;
       main.hidden = !live;
       details.hidden = !live;
@@ -1156,12 +1156,14 @@
         SC = null;
         return;
       }
-      const fundsNote = !M.fundsOn ? "" : M.funds ? [M.funds.previous ? "These figures are from the previous session (" + M.funds.session + "), not today's." : "", M.funds.fallback ? "Only the sector fund row could be read; each other fund says why." : ""].filter(Boolean).join(" ")
+      const fundsNote = !M.fundsOn ? "" : M.funds ? [M.funds.previous ? (ICE ? "These are the previous session's figures, " + F.day(M.funds.session) + "." : "These figures are from the previous session (" + M.funds.session + "), not today's.") : "", M.funds.fallback ? "Only the sector fund row could be read; each other fund says why." : ""].filter(Boolean).join(" ")
         : M.fundsWhy === "off" ? FUND_WHY.off : M.fundsWhy === "unavailable" ? "Whole-session activity was not read tonight." : "Whole-session activity has not been published yet.";
       const closing = M.basis !== "session" ? "" : !M.sweep ? "Stocks are not drawn: the market sweep was not read for this session." : M.over !== null ? "The classes read add to " + money(M.over) + " more than the feed's own market total, so no remainder is drawn." : M.market === null ? "The feed's own market total was not read, so the floor cannot say what it leaves out." : "Every dollar: the classes drawn hold " + money(M.drawn) + " of the market's " + money(M.market) + (M.rest ? "; the other " + money(M.rest) + " is in names no class read." : ".");
-      note.dataset.plain = String(ICE !== null && M.basis === "session" && Boolean(M.sweep) && M.over === null && M.market !== null && !fundsNote);
-      note.textContent = [M.basis === "session" ? closing : M.uniOk ? "" : "The universe has not published, so stocks are not split by sector.", fundsNote].filter(Boolean).join(" ");
-      if (M.basis === "session") fullNote.textContent = "One pillar for each index fund, index option root, sector ETF and other fund class, the ETFs and index roots outside those tables, every stock by its sector, and a last pillar for what no class read, so the floor adds to the feed's own market total for the session. The classes come from one sweep of every name the feed screens, ordered by premium. Height is the measure chosen above: by default the log of it, scaled from the smallest pillar to the largest so small classes stay visible; the linear scale keeps heights in proportion. A contract's size differs by product, so the volume heights count contracts and do not compare notionals. Colour is lean by convention: calls bought on the ask side and puts on the bid side read bullish, the reverse bearish. The lean is the net of the premium that carries a side, as a share of it, and the tint grows with it; slate only where no premium carries a side. The readout gives the share of premium that carries a side and the range of the lean if the rest went either way. The white stripe at each base is the class's share of the market's premium. Session figures are never added to flagged premium or drawn on its scale.";
+      const whole = Boolean(ICE && M.sweep) && M.over === null && M.market !== null;
+      note.textContent = [M.basis === "session" ? (whole ? "" : closing) : M.uniOk ? "" : "The universe has not published, so stocks are not split by sector.", fundsNote].filter(Boolean).join(" ");
+      note.dataset.plain = String(Boolean(ICE) && !note.textContent);
+      if (ICE) fullNote.textContent = ["Each sheet of ice is one class. Its area is the measure you chose, on one scale.", "Cracks mark the largest names. Light is net lean, as a share of premium with a side.", "Calls on the ask side and puts on the bid side read bullish, by convention.", "Classes too small for the field stand under the lens.", M.basis === "session" ? "The hatched sheet is premium in names no class read." : "Session and flagged figures are never added together.", M.dropped ? M.dropped + " rows without a premium are not drawn." : ""].filter(Boolean).join(" ");
+      else if (M.basis === "session") fullNote.textContent = "One pillar for each index fund, index option root, sector ETF and other fund class, the ETFs and index roots outside those tables, every stock by its sector, and a last pillar for what no class read, so the floor adds to the feed's own market total for the session. The classes come from one sweep of every name the feed screens, ordered by premium. Height is the measure chosen above: by default the log of it, scaled from the smallest pillar to the largest so small classes stay visible; the linear scale keeps heights in proportion. A contract's size differs by product, so the volume heights count contracts and do not compare notionals. Colour is lean by convention: calls bought on the ask side and puts on the bid side read bullish, the reverse bearish. The lean is the net of the premium that carries a side, as a share of it, and the tint grows with it; slate only where no premium carries a side. The readout gives the share of premium that carries a side and the range of the lean if the rest went either way. The white stripe at each base is the class's share of the market's premium. Session figures are never added to flagged premium or drawn on its scale.";
       else fullNote.textContent = "One pillar for each class: the index option roots, the four index funds, the eleven sector ETFs, any other fund class that was flagged, and single stocks grouped by sector. Height is the measure chosen above on one scale across every class. Colour is lean by convention: calls on the ask side and puts on the bid side read bullish, the reverse bearish; the lean is the net of the premium that carries a side, as a share of it, the tint grows with it, and slate means no premium carried a side. Height is by default the log of the measure, scaled from the smallest pillar to the largest so small classes stay visible; the linear scale keeps heights in proportion. The white stripe at each base is the class's share of all flagged premium, the longest being the largest. A dashed tile had no flagged window." + (M.dropped ? " " + M.dropped + " rows without a premium are not drawn." : "") + (M.fundsOn ? " A fund with no flagged window also prints its whole-session premium under its name. Flagged and session figures are never added together or drawn on one scale." : "");
       relayout();
       paintTables();

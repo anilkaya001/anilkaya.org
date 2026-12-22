@@ -4,7 +4,7 @@
   if (!UI || !UI.lux || UI.floes) return;
   const { h, F, clamp } = UI, LUX = UI.lux, { css, heat } = LUX;
   const DASH = UI.DASH, MID = " " + UI.MID + " ", TAU = Math.PI * 2;
-  const SMALL = 1000, WATER = 2.5, SHORE = 2.5, THICK = 5, FULL = 0.4, NAMES = 6, ROUNDS = 40, SETTLED = 0.0004, SETTLES = 5;
+  const SMALL = 1000, WATER = 2.5, SHORE = 2.5, THICK = 5, FULL = 0.4, NAMES = 6, ROUNDS = 40, SETTLED = 0.0004, SETTLES = 5, RESTS = 1, KEPT = 0.7, SLIM = 5, LONG = 28;
   const CORNER = { p: 0.73621, q: 0.40879, m: 0.204396 };
   const isNum = (v) => typeof v === "number" && Number.isFinite(v);
 
@@ -120,17 +120,19 @@
     }
     return out;
   }
-  function pack(region, values) {
+  const slimOf = (P) => { if (P.length < 3) return 0; const b = boxOf(P); return Math.max(b[2] - b[0], b[3] - b[1]) ** 2 / Math.max(areaOf(P), 1e-6); };
+  function pack(region, values, seats) {
     const n = values.length, sum = values.reduce((a, v) => a + v, 0);
     if (n === 1) return [region];
     const A = areaOf(region), T = values.map((v) => Math.max(v / sum, 1e-6) * A), b = boxOf(region), mid = centreOf(region), E = edges(region);
-    const S = squarify(values.map((v) => v / sum), b[0], b[1], b[2] - b[0], b[3] - b[1]).map(([x, y], i) => {
+    const S = squarify(values.map((v) => v / sum), b[0], b[1], b[2] - b[0], b[3] - b[1]).map((first, i) => {
+      const [x, y] = (seats && seats[i]) || first;
       let k = 1;
       while (k > 0.05 && !holds(E, mid[0] + (x - mid[0]) * k, mid[1] + (y - mid[1]) * k, 0.5)) k *= 0.86;
       return [mid[0] + (x - mid[0]) * k + (i % 3) * 0.01, mid[1] + (y - mid[1]) * k + (i % 2) * 0.01];
     });
     let got = weigh(S, T, region);
-    for (let r = 0; r < SETTLES; r++) {
+    for (let r = 0, most = seats && seats.every(Boolean) ? RESTS : SETTLES; r < most || (r < LONG && got.C.some((P) => slimOf(P) > SLIM && areaOf(P) > 400)); r++) {
       const next = got.C.map((P, i) => (P.length > 2 ? centreOf(P) : S[i])), tried = weigh(next, T, region);
       if (!(tried.gap <= Math.max(got.gap, SETTLED * 4 * A))) break;
       for (let i = 0; i < n; i++) S[i] = next[i];
@@ -169,27 +171,32 @@
   function layout(M, measure, W, H, o = {}) {
     const val = (t) => { const v = window.FlowsUI.floor.valueOf(t, measure); return isNum(v) ? Math.abs(v) : 0; };
     const groups = M.groups.map((g) => { const tiles = g.tiles.filter((t) => val(t) > 0).sort((a, b) => val(b) - val(a)); return { id: g.id, tiles, v: tiles.reduce((a, t) => a + val(t), 0) }; }).filter((g) => g.v > 0).sort((a, b) => b.v - a.v);
-    const total = groups.reduce((a, g) => a + g.v, 0), field = [[0, 0], [W, 0], [W, H], [0, H]], tiles = [];
+    const total = groups.reduce((a, g) => a + g.v, 0), field = [[0, 0], [W, 0], [W, H], [0, H]], tiles = [], lost = [];
     const ring = (area, d) => area + 3.9 * Math.sqrt(area) * d + 4 * d * d, land = (g, c) => g.tiles.reduce((a, t) => a + ring(val(t) * c, WATER), 0);
     let lo = 0, hi = W * H / Math.max(total, 1e-9);
     for (let k = 0; k < 40; k++) { const c = (lo + hi) / 2; if (groups.reduce((a, g) => a + ring(land(g, c), SHORE), 0) > W * H) hi = c; else lo = c; }
-    const per = (lo + hi) / 2, limit = neat(SMALL / per), lands = groups.length ? pack(field, groups.map((g) => ring(land(g, per), SHORE))) : [];
+    const ids = groups.flatMap((g) => g.tiles.map((t) => t.id)), was = o.from, same = was && was.seats && was.basis === M.basis && was.measure === measure && ids.filter((id) => was.seats.has(id)).length >= ids.length * KEPT;
+    const old = same ? was : null, held = (id) => { const p = old && old.seats.get(id); return p ? [p[0] * W / old.W, p[1] * H / old.H] : null; }, seats = new Map();
+    const per = (lo + hi) / 2, limit = neat(SMALL / per), lands = groups.length ? pack(field, groups.map((g) => ring(land(g, per), SHORE)), groups.map((g) => held("land " + g.id))) : [];
     groups.forEach((g, gi) => {
       const land2 = inset(lands[gi], SHORE);
       if (land2.length < 3) return;
-      const need = g.tiles.map((t) => ring(val(t) * per, WATER));
-      let cells = pack(land2, need);
+      seats.set("land " + g.id, centreOf(lands[gi]));
+      const need = g.tiles.map((t) => ring(val(t) * per, WATER)), sat = g.tiles.map((t) => held(t.id));
+      let cells = pack(land2, need, sat);
       if (g.tiles.length > 1) {
         const seen = cells.map((P) => { const q = P.length > 2 ? inset(P, WATER) : []; return q.length > 2 ? areaOf(q) : 0; });
-        cells = pack(land2, need.map((v, i) => { const want = val(g.tiles[i]) * per; return want < 60 ? v : v + clamp(want - seen[i], -0.35 * want, 0.6 * want); }));
+        cells = pack(land2, need.map((v, i) => { const want = val(g.tiles[i]) * per; return want < 60 ? v : v + clamp(want - seen[i], -0.35 * want, 0.6 * want); }), sat);
       }
       g.tiles.forEach((t, i) => {
         const cell = cells[i], true_ = val(t) * per, P = cell && cell.length > 2 ? tidy(inset(cell, WATER), 3) : [];
-        if (P.length < 3 || areaOf(P) < 6) return;
-        const [cx, cy] = centreOf(P), r = clamp(Math.sqrt(areaOf(P)) * 0.13, 2, 18), s = { id: t.id, label: t.label, t, group: g.id, v: val(t), share: val(t) / total, poly: P, edge: edges(P), box: boxOf(P), pz: -cy, cx, cy, r, area: true_, small: val(t) < limit, plates: [], lean: t.lean ? t.lean.ratio : null };
-        const nm = t.group === "rest" ? { rows: [], many: 0 } : namesOf(t, measure), keep = o.phone ? (true_ > 9000 ? 3 : 0) : true_ > 5200 ? NAMES : 0;
+        const base = { id: t.id, label: t.label, t, group: g.id, v: val(t), share: val(t) / total, area: true_, small: val(t) < limit, plates: [], cut: [], lean: t.lean ? t.lean.ratio : null };
+        if (P.length < 3 || areaOf(P) < 6) { lost.push(base); return; }
+        const [cx, cy] = centreOf(P), r = clamp(Math.sqrt(areaOf(P)) * 0.13, 2, 18), s = { ...base, poly: P, edge: edges(P), box: boxOf(P), pz: -cy, cx, cy, r };
+        const nm = t.group === "rest" ? { rows: [], many: 0 } : namesOf(t, measure), keep = measure !== "premium" ? 0 : o.phone ? (true_ > 9000 ? 3 : 0) : true_ > 5200 ? NAMES : 0;
         const top = nm.rows.slice(0, keep), left = s.v - top.reduce((a, r2) => a + r2.v, 0);
         s.many = nm.many;
+        s.lead = measure === "lean" && nm.many > 1 ? nm.rows.reduce((a, r2) => (isNum(r2.net) && (!a || Math.abs(r2.net) > Math.abs(a.net)) ? r2 : a), null) : null;
         if (top.length > 1 || (top.length && left > 0)) {
           const items = top.map((r2) => ({ name: r2.t, v: r2.v, prem: r2.prem, lean: leanOf(r2.net, r2.sided), row: r2 }));
           if (left > s.v * 0.004) {
@@ -197,22 +204,25 @@
             items.push({ name: null, v: left, more: nm.many - top.length, lean: leanOf(x.net - top.reduce((a, r2) => a + (r2.net || 0), 0), x.gross - top.reduce((a, r2) => a + (r2.sided || 0), 0)) });
           }
           items.sort((a, b) => b.v - a.v);
-          const cut = pack(P, items.map((i2) => i2.v));
-          s.plates = items.map((it, k) => ({ ...it, poly: cut[k], edge: cut[k].length > 2 ? edges(cut[k]) : [] })).filter((p) => p.poly.length > 2);
+          const cut = pack(P, items.map((i2) => i2.v), items.map((i2) => held(t.id + " " + (i2.name || ""))));
+          items.forEach((i2, k) => { if (cut[k].length > 2) seats.set(t.id + " " + (i2.name || ""), centreOf(cut[k])); });
+          s.cut = items.map((it, k) => ({ ...it, poly: cut[k], edge: cut[k].length > 2 ? edges(cut[k]) : [] })).filter((p) => p.poly.length > 2);
         }
+        seats.set(t.id, [cx, cy]);
         tiles.push(s);
       });
     });
-    const small = tiles.filter((s) => s.small).sort((a, b) => b.v - a.v);
+    if (old && tiles.some((s) => s.area > 400 && slimOf(s.poly) > SLIM * 1.5)) return layout(M, measure, W, H, { ...o, from: null });
+    const small = tiles.filter((s) => s.small).concat(lost).sort((a, b) => b.v - a.v);
     const at = (x, y) => { const s = tiles.find((q) => holds(q.edge, x, y, 0)); return s ? { tile: s, plate: s.plates.find((p) => holds(p.edge, x, y, 0)) || null } : null; };
-    return { tiles, small, total, per, limit, W, H, at, view: { yaw: 0, pitch: 0 }, scale: "linear", measure };
+    return { tiles, small, count: tiles.length + lost.length, seats, before: old && old.seats, total, per, limit, W, H, at, view: { yaw: 0, pitch: 0 }, scale: "linear", measure, basis: M.basis };
   }
 
   const strength = (r) => Math.pow(clamp(Math.abs(r) / FULL, 0, 1), 0.72);
   const tone = (r) => (r === null || !r ? ["--lx-ice", 0, 0.1] : [r > 0 ? "--lx-jade" : "--lx-ember", strength(r), 0.14 + 0.62 * strength(r)]);
   const glow = (g, P, r) => {
-    const [cx, cy] = centreOf(P), b = boxOf(P), R = Math.max(b[2] - b[0], b[3] - b[1]) * 0.62, [c, t, a] = tone(r), q = g.createRadialGradient(cx, cy, 0, cx, cy, R);
-    q.addColorStop(0, heat(c, t, a)); q.addColorStop(0.55, heat(c, t * 0.72, a * 0.76)); q.addColorStop(1, heat(c, t * 0.3, a * 0.46));
+    const [cx, cy] = centreOf(P), R = P.reduce((m, p) => Math.max(m, Math.hypot(p[0] - cx, p[1] - cy)), 1), [c, t, a] = tone(r), q = g.createRadialGradient(cx, cy, 0, cx, cy, R);
+    q.addColorStop(0, heat(c, t * 0.3, a * 0.5)); q.addColorStop(0.4, heat(c, t * 0.4, a * 0.58)); q.addColorStop(0.75, heat(c, t * 0.72, a * 0.8)); q.addColorStop(1, heat(c, t, a));
     return q;
   };
   const shape = (P) => { const p = new Path2D(); P.forEach((v, i) => (i ? p.lineTo(v[0], v[1]) : p.moveTo(v[0], v[1]))); p.closePath(); return p; };
@@ -273,56 +283,65 @@
     for (const [x, y] of tries) if (ok(x, y)) return [x, y];
     return null;
   }
-  function write(g, P, E, sets, pad = 7) {
+  function room(g, P, E, sets, pad = 7) {
     const b = boxOf(P), [cx, cy] = centreOf(P);
     for (const lines of sets) {
       let w = 0, tall = 0;
-      for (const l of lines) { g.font = LUX.font(l.px, l.w || 400); l.wide = g.measureText(l.s).width; w = Math.max(w, l.wide); tall += l.px * (l.lh || 1.24); }
-      const at = seat(E, b, cx, cy, w, tall, pad);
-      if (!at) continue;
-      let y = at[1] - tall / 2;
-      for (const l of lines) { const hh = l.px * (l.lh || 1.24); LUX.text(g, l.s, at[0], y + hh / 2 + l.px * 0.35, { px: l.px, w: l.w, a: "center", c: l.c || "--label-1", k: l.k }); y += hh; }
-      return true;
+      for (const l of lines) { g.font = LUX.font(l.px, l.w || 400); w = Math.max(w, g.measureText(l.s).width); tall += l.px * (l.lh || 1.24); }
+      const at = seat(E, b, cx, cy, w, tall, lines.length > 1 ? pad : Math.min(pad, 3));
+      if (at) return { lines, at, tall };
     }
-    return false;
+    return null;
+  }
+  function write(g, P, E, sets, pad) {
+    const got = room(g, P, E, sets, pad);
+    if (!got) return false;
+    let y = got.at[1] - got.tall / 2;
+    for (const l of got.lines) { const hh = l.px * (l.lh || 1.24); LUX.text(g, l.s, got.at[0], y + hh / 2 + l.px * 0.35, { px: l.px, w: l.w, a: "center", c: l.c || "--label-1", k: l.k }); y += hh; }
+    return true;
   }
   const pctOf = (v) => (v < 0.01 ? "<1%" : F.pct(v, 0));
   const amount = (measure, v) => (measure === "volume" ? F.num(v) : F.money(v));
+  const figure = (measure, s) => (measure === "lean" ? F.money(s.lean < 0 ? -s.v : s.v, true) : amount(measure, s.v));
   function classSets(s, measure, extra) {
-    const fig = amount(measure, s.v), share = pctOf(s.share), more = extra ? extra : share + " of the total";
+    const fig = figure(measure, s), share = pctOf(s.share), more = extra ? extra : share + " of the total";
     const n = (px, w, c, lh) => ({ s: s.label, px, w, c, lh }), f = (px, w, c) => ({ s: fig, px, w, c, lh: 1.12 });
     return [
-      [n(15, 600, "--label-1", 1.5), f(44, 500), { s: extra ? share + MID + more : more, px: 12, c: "--label-2", lh: 1.7 }],
-      [n(15, 600, "--label-1", 1.4), f(28, 500), { s: extra ? share + MID + more : more, px: 12, c: "--label-2", lh: 1.6 }],
-      [n(13, 600), f(20, 500), { s: share, px: 11, c: "--label-2", lh: 1.5 }],
-      [n(12, 600), { s: fig + MID + share, px: 11, c: "--label-2", lh: 1.4 }],
-      [n(12, 600), { s: fig, px: 11, c: "--label-2", lh: 1.3 }],
+      [n(15, 600, "--label-1", 1.5), f(44, 500), { s: extra ? share + MID + more : more, px: 12, k: 0.86, lh: 1.7 }],
+      [n(15, 600, "--label-1", 1.4), f(28, 500), { s: extra ? share + MID + more : more, px: 12, k: 0.86, lh: 1.6 }],
+      [n(13, 600), f(20, 500), { s: share, px: 11, k: 0.86, lh: 1.5 }],
+      [n(12, 600), { s: fig + MID + share, px: 11, k: 0.86, lh: 1.4 }],
+      [n(12, 600), { s: fig, px: 11, k: 0.86, lh: 1.3 }],
       [n(11, 500)],
     ];
   }
   const nameSets = (p, measure) => {
-    const fig = amount(measure, p.v), l = isNum(p.lean) && Math.abs(p.lean) >= 0.2 ? F.pct(p.lean, 0, true) : "", c = p.lean > 0 ? "--up" : "--down";
-    const n = (px, w, lh) => ({ s: p.name, px, w, lh }), out = [];
-    if (l) out.push([n(20, 600), { s: fig, px: 13, c: "--label-2" }, { s: l, px: 13, w: 500, c }], [n(13, 600), { s: fig, px: 11, c: "--label-2" }, { s: l, px: 11, w: 500, c }]);
-    out.push([n(20, 600), { s: fig, px: 13, c: "--label-2" }], [n(15, 600), { s: fig, px: 12, c: "--label-2" }], [n(12, 600), { s: fig, px: 11, c: "--label-2" }], [n(11, 500)]);
+    const fig = amount(measure, p.v), l = isNum(p.lean) && Math.abs(p.lean) >= 0.2 ? F.pct(p.lean, 0, true) : "";
+    const n = (px, w) => ({ s: p.name, px, w }), f = (px) => ({ s: fig, px, k: 0.86 }), out = [];
+    if (l) out.push([n(20, 600), f(13), { s: l, px: 13, w: 500 }], [n(13, 600), f(11), { s: l, px: 11, w: 500 }]);
+    out.push([n(20, 600), f(13)], [n(15, 600), f(12)], [n(12, 600), f(11)], [n(11, 500)]);
     return out;
   };
-
+  const restSets = (s, p, measure) => classSets(s, measure, F.num(p.more) + " more names").slice(0, 5);
+  const headSets = (s, p, measure) => {
+    const all = s.label + " " + figure(measure, s), head = (str, px) => ({ s: str, px, w: 500, k: 0.86, lh: 1.8 });
+    return nameSets(p, measure).filter((set) => set.length > 1).flatMap((set) => [[head(all + MID + pctOf(s.share), 12), ...set], [head(all, 11), ...set]]).concat([[head(s.label, 11), { s: p.name, px: 12, w: 600 }]]);
+  };
+  const moreSets = (p, measure) => {
+    const n = F.num(p.more), f = (px) => ({ s: amount(measure, p.v), px, k: 0.8 }), t = (str, px) => ({ s: str, px, w: 500, k: 0.86 });
+    return [[t(n + " more names", 13), f(12)], [t(n + " more", 12), f(11)], [t(n + " more", 11)]];
+  };
+  function name(g, s, measure) {
+    const big = s.cut.reduce((a, p) => (areaOf(p.poly) > areaOf(a.poly) ? p : a)), own = big.name === s.label;
+    s.host = own ? null : big;
+    s.plates = own || room(g, big.poly, big.edge, big.name ? headSets(s, big, measure) : restSets(s, big, measure)) ? s.cut : [];
+  }
   function labels(g, s, measure) {
     if (s.group === "rest") { write(g, s.poly, s.edge, [[{ s: s.label, px: 13, w: 500, c: "--label-2" }, { s: amount(measure, s.v), px: 20, w: 500, c: "--label-2" }, { s: pctOf(s.share) + MID + "names in no class", px: 11, lh: 1.5, c: "--label-3" }], ...classSets(s, measure, "").slice(2)]); return; }
-    if (!s.plates.length) { write(g, s.poly, s.edge, classSets(s, measure, s.many > 1 ? F.num(s.many) + " names" : "")); return; }
-    const rest = s.plates.find((p) => !p.name), big = s.plates.reduce((a, p) => (areaOf(p.poly) > areaOf(a.poly) ? p : a));
-    let done = Boolean(rest) && write(g, rest.poly, rest.edge, classSets(s, measure, F.num(rest.more) + " more names").slice(0, 5));
+    if (!s.plates.length) { write(g, s.poly, s.edge, classSets(s, measure, s.lead ? s.lead.t + " " + F.money(s.lead.net, true) : s.many > 1 ? F.num(s.many) + " names" : "")); return; }
     for (const p of s.plates) {
-      if (!p.name) continue;
-      if (!done && p === big) {
-        const own = nameSets(p, measure), cls = classSets(s, measure, "");
-        done = write(g, p.poly, p.edge, [[...cls[2].slice(0, 2), { s: p.name + " " + amount(measure, p.v), px: 11, c: "--label-2", lh: 1.7 }], [cls[3][0], { s: amount(measure, s.v), px: 11, c: "--label-2", lh: 1.3 }], [cls[5][0]]]);
-        if (done) continue;
-        write(g, p.poly, p.edge, own);
-        continue;
-      }
-      write(g, p.poly, p.edge, nameSets(p, measure), 5);
+      if (p === s.host) write(g, p.poly, p.edge, p.name ? headSets(s, p, measure) : restSets(s, p, measure));
+      else write(g, p.poly, p.edge, p.name ? nameSets(p, measure) : moreSets(p, measure), 5);
     }
   }
 
@@ -342,7 +361,8 @@
     g.setTransform(k, 0, 0, k, 0, 0);
     g.clearRect(0, 0, W, H);
     water(g, W, H, L);
-    const order = SC.tiles.slice().sort((a, b) => a.cy - b.cy);
+    const order = SC.tiles.slice().sort((a, b) => a.cy - b.cy), type = !document.fonts || document.fonts.status === "loaded" ? "own" : "stand-in";
+    if (SC.type !== type) { SC.type = type; for (const s of order) if (s.cut.length) name(g, s, SC.measure); }
     for (const s of order) ice(g, s, { ...L, W, H, on, dim: Boolean(o.sel) && o.sel !== s.id });
     for (const s of order) if (!s.small) labels(g, s, SC.measure);
   }
@@ -352,7 +372,13 @@
     canvas.width = canvas.height = Math.round(D * k);
     g.setTransform(k, 0, 0, k, 0, 0);
     if (!items.length) return null;
-    const ring = Array.from({ length: 48 }, (_, i) => [c + Math.cos(i / 48 * TAU) * R, c + Math.sin(i / 48 * TAU) * R]), cells = pack(ring, items.map((s) => s.v)), sum = items.reduce((a, s) => a + s.v, 0);
+    if (!SC.loupe || SC.loupe.D !== D) {
+      const ring = Array.from({ length: 48 }, (_, i) => [c + Math.cos(i / 48 * TAU) * R, c + Math.sin(i / 48 * TAU) * R]);
+      const cut = pack(ring, items.map((s) => s.v), items.map((s) => { const p = SC.before && SC.before.get("lens " + s.id); return p ? [p[0] * D, p[1] * D] : null; }));
+      items.forEach((s, i) => { if (cut[i].length > 2) { const q = centreOf(cut[i]); SC.seats.set("lens " + s.id, [q[0] / D, q[1] / D]); } });
+      SC.loupe = { D, cells: cut };
+    }
+    const cells = SC.loupe.cells, sum = items.reduce((a, s) => a + s.v, 0);
     const disc = new Path2D(); disc.arc(c, c, R, 0, TAU);
     g.save(); g.clip(disc);
     g.fillStyle = css("--lx-sky-0", 0.86); g.fillRect(0, 0, D, D);
@@ -369,7 +395,7 @@
     g.lineWidth = 2; g.strokeStyle = rim; g.stroke(disc);
     g.lineWidth = 1; g.strokeStyle = css("--lx-land-2", 0.16); g.beginPath(); g.arc(c, c, R - 4, 0, TAU); g.stroke();
     g.lineCap = "round"; g.lineWidth = 1.4; g.strokeStyle = css("--lx-white", 0.34); g.beginPath(); g.arc(c, c, R - 6, Math.PI * 1.08, Math.PI * 1.3); g.stroke();
-    return { times: (Math.PI * R * R / sum) / SC.per, at: (x, y) => tiles.find((s) => holds(s.edge, x, y, 0)) || null, sum, most: items[0].share };
+    return { times: (Math.PI * R * R / sum) / SC.per, at: (x, y) => tiles.find((s) => holds(s.edge, x, y, 0)) || null, sum, most: items[0].share, drawn: tiles.length };
   }
 
   function sided(M, n) {
@@ -381,7 +407,7 @@
   }
 
   function side(host, SC, M, o) {
-    const wrap = h("div", { class: "fo-side" }), room = host.clientHeight || 560, D = Math.min(host.clientWidth || 252, room > 900 ? 300 : 226), withLens = SC.small.length > 1 && room >= 470, free = room - 92 - 30 - (withLens ? D + 44 : 0), n = clamp(Math.floor((free + 6) / 24), 4, 40);
+    const wrap = h("div", { class: "fo-side" }), room = host.clientHeight || 560, D = Math.min(host.clientWidth || 252, room > 900 ? 300 : 226), withLens = SC.small.length > 1 && room >= 470, free = room - 92 - 30 - (withLens ? D + 60 : 0), n = clamp(Math.floor((free + 6) / 24), 4, 40);
     const own = o.sel ? namesOf(o.sel, "premium").rows.filter((r) => isNum(r.net)).slice(0, n).map((r) => ({ t: r.t, net: r.net, prem: r.prem, lean: leanOf(r.net, r.sided) })) : null;
     const { up, down } = own ? { up: own, down: [] } : sided(M, n), most = Math.max(1, ...up.concat(down).map((r) => Math.abs(r.net)));
     const row = (r) => h("a", { class: "fo-row", href: "/flows/ticker/?t=" + encodeURIComponent(r.t), "data-tone": r.net > 0 ? "up" : "down", title: r.t + ": net " + F.money(r.net, true) + " of " + F.money(r.prem) + ", " + (r.lean === null ? "no side read" : F.pct(r.lean, 0, true) + " of the premium with a side") },
@@ -398,8 +424,8 @@
       const draw = (id) => lens(cv, SC, { hover: id });
       const got = draw(null);
       if (got) {
-        cap.textContent = "Classes under " + amount(SC.measure, SC.limit) + (SC.measure === "volume" ? " contracts" : "") + ", drawn " + Math.round(got.times) + " times larger";
-        cv.setAttribute("aria-label", "The " + SC.small.length + " smallest classes, drawn " + Math.round(got.times) + " times larger than the field: " + SC.small.slice(0, 6).map((s) => s.label + " " + amount(SC.measure, s.v)).join(", "));
+        cap.textContent = "Classes under " + amount(SC.measure, SC.limit) + (SC.measure === "volume" ? " contracts" : "") + ", drawn " + Math.round(got.times) + " times larger" + (got.drawn < SC.small.length ? "; " + (SC.small.length - got.drawn) + " more in the table" : "");
+        cv.setAttribute("aria-label", "The " + SC.small.length + " smallest classes, drawn " + Math.round(got.times) + " times larger than the field: " + SC.small.slice(0, 6).map((s) => s.label + " " + figure(SC.measure, s)).join(", "));
         let last = null;
         pickLens = (ev) => { const r = cv.getBoundingClientRect(), s = got.at(ev.clientX - r.left, ev.clientY - r.top); const id = s ? s.id : null; if (id === last) return; last = id; draw(id); o.hover(s ? s.t : null); };
         cv.addEventListener("pointermove", pickLens);
@@ -416,12 +442,12 @@
     const bar = (k, v, tn) => h("span", { class: "fo-kv", "data-tone": tn || null }, h("span", null, k), h("b", null, v));
     if (!t) {
       const names = M.sweep && M.sweep.total ? M.sweep.total.n : null;
-      el.replaceChildren(h("span", { class: "fo-k" }, M.basis === "session" ? "All option premium" : "All flagged premium"), h("b", { class: "fo-f" }, amount(SC.measure, SC.total)),
-        h("p", { class: "fo-kvs" }, names ? bar("Names", F.num(names)) : bar("Windows", F.num(M.count)), bar("Classes", String(SC.tiles.length)), o && o.stamp ? bar("Read", o.stamp) : null));
+      el.replaceChildren(h("span", { class: "fo-k" }, SC.measure === "lean" ? "Net leans, signs ignored" : (M.basis === "session" ? "All option " : "All flagged ") + (SC.measure === "volume" ? "contracts" : "premium")), h("b", { class: "fo-f" }, amount(SC.measure, SC.total)),
+        h("p", { class: "fo-kvs" }, names ? bar("Names", F.num(names)) : bar("Windows", F.num(M.count)), bar("Classes", String(SC.count)), o && o.stamp ? bar("Read", o.stamp) : null));
       return;
     }
-    const at = plate && plate.name ? plate : null, s = SC.tiles.find((q) => q.id === t.id), lean = at ? at.lean : t.lean ? t.lean.ratio : null, cover = !at && t.lean && isNum(t.lean.cover) ? t.lean.cover : null;
-    el.replaceChildren(h("span", { class: "fo-k" }, at ? at.name + MID + t.label : t.label + (t.sub && t.sub !== t.label ? MID + t.sub : "")), h("b", { class: "fo-f" }, at ? amount(SC.measure, at.v) : s ? amount(SC.measure, s.v) : DASH),
+    const at = plate && plate.name ? plate : null, s = SC.tiles.concat(SC.small).find((q) => q.id === t.id), lean = at ? at.lean : t.lean ? t.lean.ratio : null, cover = !at && t.lean && isNum(t.lean.cover) ? t.lean.cover : null;
+    el.replaceChildren(h("span", { class: "fo-k" }, at ? at.name + MID + t.label : t.label + (t.sub && t.sub !== t.label ? MID + t.sub : "")), h("b", { class: "fo-f" }, at || s ? figure(SC.measure, at || s) : DASH),
       h("p", { class: "fo-kvs" }, bar("Share", s ? (at ? F.pct(at.v / SC.total, 1) : F.pct(s.share, 1)) : DASH), bar("Net lean", lean === null ? DASH : F.pct(lean, 1, true), lean === null ? null : lean > 0 ? "up" : "down"), cover !== null ? bar("Sided", F.pct(cover, 0)) : null));
   }
 
