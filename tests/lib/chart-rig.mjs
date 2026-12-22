@@ -58,11 +58,11 @@ function pen(canvas) {
     beginPath() { path = []; rects = []; }, moveTo(x, y) { path.push([[x, y]]); }, lineTo(x, y) { if (!path.length) path.push([]); path[path.length - 1].push([x, y]); }, closePath() {}, arc() {}, roundRect(x, y, w, h) { rects.push([x, y, w, h]); }, rect(x, y, w, h) { rects.push([x, y, w, h]); },
     clip() { const [x, y, w, h] = rects[rects.length - 1]; const a = st.clip || [-1e9, -1e9, 1e9, 1e9]; st.clip = [Math.max(a[0], x), Math.max(a[1], y), Math.min(a[2], x + w), Math.min(a[3], y + h)]; },
     fill() { for (const r of rects) put({ t: "rect", r, c: st.fillStyle }); for (const p of path) put({ t: "shape", p, c: st.fillStyle }); }, stroke() { for (const p of path) if (p.length > 1) put({ t: "line", p: p.slice(), c: st.strokeStyle, w: st.lineWidth, dash: st.dash }); },
-    clearRect() { canvas.ink = []; canvas.clears = (canvas.clears || 0) + 1; }, fillRect(x, y, w, h) { put({ t: "rect", r: [x, y, w, h], c: st.fillStyle }); if (canvas.width === 1 || canvas.probe !== undefined) canvas.probe = st.fillStyle; canvas.probe = st.fillStyle; },
+    clearRect() { canvas.ink = []; canvas.clears = (canvas.clears || 0) + 1; }, fillRect(x, y, w, h) { put({ t: "rect", r: [x, y, w, h], c: st.fillStyle, op: st.globalCompositeOperation }); if (canvas.width === 1 || canvas.probe !== undefined) canvas.probe = st.fillStyle; canvas.probe = st.fillStyle; },
     fillText(text, x, y) { const w = c.measureText(text).width; put({ t: "text", text: String(text), x: st.textAlign === "right" ? x - w : st.textAlign === "center" ? x - w / 2 : x, y, w, c: st.fillStyle }); }, strokeText(text, x, y) { const w = c.measureText(text).width; put({ t: "halo", text: String(text), x: st.textAlign === "right" ? x - w : st.textAlign === "center" ? x - w / 2 : x, y, w, c: st.strokeStyle, lw: st.lineWidth }); },
     measureText(text) { return { width: String(text).length * size() * 0.51 }; },
     drawImage(img, ...a) { put({ t: "image", img, a }); }, createImageData(w, h) { return { width: w, height: h, data: new Uint8ClampedArray(4 * w * h) }; }, putImageData(d) { canvas.image = d; canvas.puts = (canvas.puts || 0) + 1; },
-    getImageData() { const [r, g, b] = rgb(canvas.probe || st.fillStyle); return { data: Uint8ClampedArray.of(r, g, b, 255) }; }, createLinearGradient() { return { addColorStop() {} }; },
+    getImageData() { const [r, g, b] = rgb(canvas.probe || st.fillStyle); return { data: Uint8ClampedArray.of(r, g, b, 255) }; }, createLinearGradient(...at) { const stops = []; return { at, stops, addColorStop(o, c) { stops.push([o, c]); } }; },
   };
   return new Proxy(c, { get: (o, k) => (k in o ? o[k] : st[k]), set: (o, k, v) => { st[k] = v; return true; } });
 }

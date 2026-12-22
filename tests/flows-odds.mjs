@@ -272,6 +272,12 @@ function battery(M, bad = []) {
       for (const p of M.ODDS.LINES) back = Math.max(back, Math.abs(M.above(m, 32, M.quantile(m, 32, 1 - p)) - p));
     }
     rule("AN EXPIRY FITTED WITH TWO OUTCOMES ANSWERS FOR ITS OWN DAY WITH THE ENGINE'S OWN DISTRIBUTION", m.twos.length === 1 && gap < 1e-12 && near(mass, 1, 1e-6) && back < 1e-12 && m.left.map((q) => q.code).join() === "mixture");
+    const near2 = world("report"), g = near2.engine.expiries, own = { J: 0.12, sigmaD: 0.26 };
+    g.splice(1, 0, { ...curve("2027-01-15", 18, 391.2, {}), T: 28 / 365 });
+    g[1].smile = { method: "mixture", params: own, n: 21, dk: 0.02, rmseIvPts: 0.4, kq: [-0.4, 0.3] };
+    const inner = model(near2), plain = model(world("report")), K = Float64Array.from({ length: 400 }, (_, i) => 230 * Math.pow(2.6, i / 399)), lit = (z, t) => M.glow(z, t, K, new Float64Array(400)), worst = (a, f) => a.reduce((most, v, i) => Math.max(most, Math.abs(v - f(K[i], i))), 0);
+    rule("ON THAT DAY THE LIGHT IS THOSE TWO OUTCOMES' OWN DENSITY, WITH TWO HUMPS", inner.twos.length === 1 && worst(lit(inner, 18), (v) => M.density(inner, 18, v) * v) < 1e-12 && (() => { const a = lit(inner, 18), top = a.indexOf(Math.max(...a)), mid = K.findIndex((v) => v > Math.exp(inner.twos[0].lnF)); return a[top] > 1.2 * a[mid] && Math.abs(top - mid) > 20; })());
+    rule("IT ARRIVES THERE THROUGH THAT SESSION AND IS GONE WITH THE NEXT", worst(lit(inner, 17.5), (v, i) => 0.5 * lit(plain, 17.5)[i] + 0.5 * M.density(inner, 18, v) * v) < 1e-12 && [16.9, 17, 18.01, 19].every((t) => worst(lit(inner, t), (_, i) => lit(plain, t)[i]) < 1e-15) && [17.3, 18].every((t) => { const n = 12000, x = Float64Array.from({ length: n }, (_, i) => 20 * Math.pow(400, (i + 0.5) / n)); return Math.abs(M.glow(inner, t, x, new Float64Array(n)).reduce((a, v) => a + v, 0) * (Math.log(400) / n) - 1) < 1e-6; }));
     rule("AND FOR NO OTHER: THE FIELD BESIDE IT IS WHAT IT WAS", M.reachOf(m, null) === 27 && M.above(m, 31, 390) === null && M.above(m, 33, 390) === null && M.horizonOf(m, "2027-02-05").expiry === "2027-01-29" && M.datesOf(m).map((q) => q.expiry).join() === "2027-01-08,2027-01-22,2027-01-29,2027-02-05");
   }
 
@@ -284,7 +290,7 @@ function battery(M, bad = []) {
         const at = (x) => (lo ? (1 - L) * sviAt(lo.p, x) : 0) + L * sviAt(m.knots[j].p, x), F = Math.exp(m.lnF[s - 1] + f * (m.lnF[s] - m.lnF[s - 1])), call = (K) => { const k = Math.log(K / F), sd = Math.sqrt(at(k)); return F * normCdf(-k / sd + sd / 2) - K * normCdf(-k / sd - sd / 2); };
         for (const u of [0.94, 1, 1.05]) { const K = F * u, h = K * 2e-4, second = (call(K + h) - 2 * call(K) + call(K - h)) / (h * h), got = M.glow(m, t, Float64Array.of(K), new Float64Array(1))[0] / K; worst = Math.max(worst, Math.abs(got / second - 1)); }
       }
-      for (const s of [1, 2, m.last]) for (const u of [0.92, 1, 1.06]) { const K = Math.exp(m.lnF[s]) * u; if (m.twos.some((q) => q.s === s)) continue; meets = Math.max(meets, Math.abs(M.glow(m, s, Float64Array.of(K), new Float64Array(1))[0] / (M.density(m, s, K) * K) - 1)); }
+      for (const s of [1, 2, m.last]) for (const u of [0.92, 1, 1.06]) { const K = Math.exp(m.lnF[s]) * u; meets = Math.max(meets, Math.abs(M.glow(m, s, Float64Array.of(K), new Float64Array(1))[0] / (M.density(m, s, K) * K) - 1)); }
     }
     rule("THE LIGHT IS THE DENSITY, THE SECOND DERIVATIVE OF THE BLACK PRICE, ALSO INSIDE A SESSION", worst < 2e-3);
     rule("AND AT A CLOSE IT IS THE PRINTED FIELD'S OWN DENSITY", meets < 1e-12);
@@ -414,6 +420,8 @@ const PLANTS = [
   ["quotes held to today's price without the move back", [["K * Math.exp(-model.read.move)", "K"]]],
   ["yesterday's quotes held to today's odds", [["model && model.ok && model.asOf === model.read.asOf && fin(K)", "model && model.ok && fin(K)"]]],
   ["withheld stretches lost after a carry", [["held: faults(m.knots, m.L) }", "held: readers.now ? m.knots.map(() => null) : faults(m.knots, m.L) }"]]],
+  ["two outcomes in the words and one in the light", [["const s = Math.ceil(t), q = whole(model, s) && t > 0 ? twoAt(model, s) : null,", "const s = Math.ceil(t), q = null,"]]],
+  ["two outcomes lit through the whole of their session", [["const own = c ? t - (s - 1) : 1;", "const own = 1;"]]],
   ["two outcomes read with d1", [["pairAbove = (q, k) => q.parts.reduce((a, c) => a + c.w * normCdf(-(k - c.x) / q.sd - q.sd / 2), 0)", "pairAbove = (q, k) => q.parts.reduce((a, c) => a + c.w * normCdf(-(k - c.x) / q.sd + q.sd / 2), 0)"]]],
   ["a joined expiry listed among the fitted", [["used: model.knots.filter((q) => !q.joined)", "used: model.knots.filter((q) => q.s > 0)"]]],
   ["the farthest expiry for the horizon", [["Math.abs(q.s - ODDS.TARGET) < Math.abs(best.s - ODDS.TARGET)", "Math.abs(q.s - ODDS.TARGET) > Math.abs(best.s - ODDS.TARGET)"]]],
@@ -473,6 +481,7 @@ function pageBattery(P, C) {
   rule("THE BEAM DIMS AS IT WIDENS, AND ITS CREST AT THE DATE READ IS HALF LIT", () => { const crest = (x) => { const ks = Float64Array.from({ length: 400 }, (_, i) => leaf.quantile(m, x, 0.02 + (0.96 * i) / 399)); return leaf.glow(m, x, ks, new Float64Array(400)).reduce((a, v) => Math.max(a, v), 0); }, far = crest(27), light = (x) => P.tone(crest(x) / far); return light(1) > light(5) && light(5) > light(14) && light(14) > light(27) && Math.abs(light(27) - 0.5) < 0.03 && light(1) > 0.9; });
   const ends = [{ s: 8, lo: -0.4, hi: 0.3 }, { s: 18, lo: -0.2, hi: 0.1 }, { s: 41, lo: -0.6, hi: 0.5 }];
   rule("BETWEEN TWO EXPIRIES THE QUOTED RANGE RUNS FROM ONE TO THE OTHER", () => same(P.quoteAt(ends, 18), [-0.2, 0.1]) && P.quoteAt(ends, 13).every((v, i) => Math.abs(v - [-0.3, 0.2][i]) < 1e-12) && same(P.quoteAt(ends, 2), [-0.4, 0.3]) && same(P.quoteAt(ends, 60), [-0.6, 0.5]) && P.quoteAt([], 5) === null);
+  rule("THE LIGHT'S EDGE IS THE WIDEST THAT STAYS INSIDE THE QUOTES AND TURNS NO FASTER THAN ITS LIMIT", () => { let z = 7; const roll = () => { z = (z * 1103515245 + 12345) % 2147483648; return z / 2147483648; }; for (let k = 0; k < 300; k++) { let at = 0; const own = Array.from({ length: 1 + Math.floor(24 * roll()) }, () => ({ s: (at += 1 + Math.floor(3 * roll() * roll())), lo: -4 * roll(), hi: 4 * roll() })), turn = 0.02 + 0.5 * roll(), kept = JSON.stringify(own), out = P.hem(own, turn); if (JSON.stringify(own) !== kept || out.length !== own.length) return false; for (let i = 0; i < own.length; i++) { const hi = Math.min(...own.map((q) => q.hi + turn * Math.abs(q.s - own[i].s))), lo = Math.max(...own.map((q) => q.lo - turn * Math.abs(q.s - own[i].s))); if (Math.abs(out[i].hi - hi) > 1e-12 || Math.abs(out[i].lo - lo) > 1e-12 || out[i].s !== own[i].s) return false; } } return P.hem([], 1).length === 0; });
   rule("LIGHT IS WHOLE INSIDE THE QUOTES, FALLS SOFTLY PAST THEM AND NEVER TO NOTHING", () => { const q = [-0.2, 0.1], at = (k) => P.lit(k, q, 0.08); let before = at(0.1); if (at(-0.2) !== 1 || before !== 1 || at(0) !== 1) return false; for (let k = 0.101; k < 0.3; k += 0.001) { const v = at(k); if (!(v < before) && v > P.LOOK.FAINT + 1e-6) return false; if (before - v > 0.06) return false; before = v; } return Math.abs(at(0.3) - P.LOOK.FAINT) < 1e-3 && Math.abs(at(-0.4) - P.LOOK.FAINT) < 1e-3 && P.LOOK.FAINT > 0.1 && P.LOOK.FAINT < 0.5 && P.lit(0, null, 0.08) === 0; });
   rule("THE LIGHT IS WHOLE TO THE DATE READ AND GONE AT ITS END", () => P.fade(18, 18, 30) === 1 && P.fade(30, 18, 30) === 0 && P.fade(24, 18, 30) > 0 && P.fade(24, 18, 30) < 1 && P.fade(27, 27, 27) === 1 && P.fade(20, 5, 30) === 1);
   rule("A LINE IS DRAWN ONLY WHERE IT RUNS UNBROKEN TO THE DATE READ", () => P.runTo([1, 2, 3, 4], 3) === 0 && P.runTo([1, null, 3, 4], 3) === 2 && P.runTo([1, 2, 3, null], 3) === 4 && P.runTo([null, 2, 3, 4], 2) === 1);
@@ -536,6 +545,9 @@ const WORN = [
   ["light past whole", PAGE, [["(v > 0 ? Math.pow(1 - Math.exp(-LOOK.GAIN * v), LOOK.HARD) : 0)", "(v > 0 ? LOOK.GAIN * v : 0)"]]],
   ["light too faint to be an object", PAGE, [["GAIN: 1,", "GAIN: 0.4,"]]],
   ["the quoted range of the next expiry at every date before it", PAGE, [["f = b.s > a.s ? (t - a.s) / (b.s - a.s) : 0;", "f = 1;"]]],
+  ["an edge that only looks back", PAGE, [["for (let i = out.length - 2; i >= 0; i--) hold(out[i], out[i + 1]);", ""]]],
+  ["an edge that looks one expiry each way", PAGE, [["hold = (q, by) => {", "hold = (q, z) => { const by = ends.find((x) => x.s === z.s);"]]],
+  ["an edge wider than the quotes", PAGE, [["q.hi = Math.min(q.hi, by.hi + d)", "q.hi = Math.max(q.hi, by.hi - d)"]]],
   ["light cut dead at the last quote", PAGE, [["return LOOK.FAINT + (1 - LOOK.FAINT) * Math.exp(-off * off);", "return off > 0 ? 0 : 1;"]]],
   ["light past the last quote as bright as inside", PAGE, [["return LOOK.FAINT + (1 - LOOK.FAINT) * Math.exp(-off * off);", "return 1;"]]],
   ["a field that stops at a wall", PAGE, [["u <= from || end <= from ? 1 : Math.max(0, 1 - (u - from) / (end - from))", "1"]]],

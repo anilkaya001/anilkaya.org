@@ -355,8 +355,16 @@ export function column(model, session, prices, out) {
 }
 
 export function glow(model, t, prices, out) {
-  const c = sliceWithin(model, t), n = prices.length;
-  if (!c) { for (let i = 0; i < n; i++) out[i] = NaN; return out; }
+  const s = Math.ceil(t), q = whole(model, s) && t > 0 ? twoAt(model, s) : null, c = sliceWithin(model, t), n = prices.length;
+  if (c) shine(c, prices, out); else for (let i = 0; i < n; i++) out[i] = NaN;
+  if (!q) return out;
+  const own = c ? t - (s - 1) : 1;
+  for (let i = 0; i < n; i++) out[i] = (own < 1 ? (1 - own) * out[i] : 0) + (prices[i] > 0 ? own * pairDensity(q, Math.log(prices[i]) - q.lnF) : 0);
+  return out;
+}
+
+function shine(c, prices, out) {
+  const n = prices.length;
   const { a, b, rho, m, sigma } = c.hi, L = c.L, M = c.lo ? 1 - L : 0, lnF = c.lnF, v = sigma * sigma;
   const g = c.lo || c.hi, ga = g.a, gb = g.b, gr = g.rho, gm = g.m, gv = g.sigma * g.sigma, root = 0.3989422804014327;
   for (let i = 0; i < n; i++) {
@@ -368,7 +376,6 @@ export function glow(model, t, prices, out) {
     const s = Math.sqrt(w), z = k / s + s / 2, h = 1 - (k * d) / (2 * w), f = ((h * h - ((d * d) / 4) * (1 / w + 0.25) + e / 2) * root * Math.exp((-z * z) / 2)) / s;
     out[i] = f > 0 ? f : 0;
   }
-  return out;
 }
 
 export const spreadAt = (model, session) => { const c = sliceAt(model, session); return c ? Math.sqrt(mix(c.lo, c.hi, c.L, sviW, 0)) : null; };

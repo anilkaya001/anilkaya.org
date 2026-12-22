@@ -2,7 +2,7 @@
   "use strict";
 
   const LINES = Object.freeze([0.05, 0.25, 0.5, 0.75, 0.95]);
-  const LOOK = Object.freeze({ LAG: 2, WAIT: 250, GAIN: 1, HARD: 1.5, LIGHT: 0.9, EDGE: 0.3, FAINT: 0.28, SLICE: 0.3, PAD: 0.05, SNAP: 4, OPEN: 420, ROOMY: 600, GAP: 14, MARGIN: 0.25, RIDGE: 0.05, COVER: 0.6, BEYOND: 0.35, APART: 6, CLEAR: 11, WHOLE: 0.5, AGAIN: 30000 });
+  const LOOK = Object.freeze({ LAG: 2, WAIT: 250, GAIN: 1, HARD: 1.5, LIGHT: 0.9, EDGE: 0.3, TURN: 0.1, SOFT: 20, FAINT: 0.28, SLICE: 0.3, PAD: 0.05, SNAP: 4, OPEN: 420, ROOMY: 600, GAP: 14, MARGIN: 0.25, RIDGE: 0.05, COVER: 0.6, BEYOND: 0.35, APART: 6, CLEAR: 11, WHOLE: 0.5, AGAIN: 30000 });
   const DAY = 86400;
   const fin = (v) => typeof v === "number" && Number.isFinite(v);
   const secs = (iso) => Date.parse(iso + "T00:00:00Z") / 1000;
@@ -35,6 +35,12 @@
     if (!ends.length) return null;
     const j = ends.findIndex((q) => q.s >= t), b = j < 0 ? ends[ends.length - 1] : ends[j], a = j > 0 ? ends[j - 1] : b, f = b.s > a.s ? (t - a.s) / (b.s - a.s) : 0;
     return [a.lo + (b.lo - a.lo) * f, a.hi + (b.hi - a.hi) * f];
+  }
+  function hem(ends, turn) {
+    const out = ends.map((q) => ({ ...q })), hold = (q, by) => { const d = turn * Math.abs(q.s - by.s); q.hi = Math.min(q.hi, by.hi + d); q.lo = Math.max(q.lo, by.lo - d); };
+    for (let i = 1; i < out.length; i++) hold(out[i], out[i - 1]);
+    for (let i = out.length - 2; i >= 0; i--) hold(out[i], out[i + 1]);
+    return out;
   }
   function lit(k, ends, sd) {
     if (!ends || !(sd > 0)) return 0;
@@ -102,7 +108,7 @@
   }
   const rangeSaid = (w) => (!w || (w.lo <= 0 && w.hi >= 100) ? "" : w.lo === w.hi ? "quotes " + w.lo : "quotes " + w.lo + " to " + w.hi);
 
-  const pure = Object.freeze({ LINES, LOOK, slotsOf, slotAt, lastOf, timeAt, quoteAt, lit, fade, runTo, tone, place, clear, nice, snap, pinIn, pinTo, words, rangeSaid, weekOf });
+  const pure = Object.freeze({ LINES, LOOK, slotsOf, slotAt, lastOf, timeAt, quoteAt, hem, lit, fade, runTo, tone, place, clear, nice, snap, pinIn, pinTo, words, rangeSaid, weekOf });
   if (typeof document === "undefined") { globalThis.__FlowsOddsTest = pure; return; }
 
   const UI = window.FlowsUI, FQ = window.FlowsQuant;
@@ -166,7 +172,7 @@
       const gone = (((base || {}).engine || {}).expiries || []).map((e) => e.expiry).filter((e) => model.read && e > model.read.asOf && e <= model.asOf);
       return Q.reasons(model).left.filter((q) => !gone.includes(q.expiry)).map((q) => [q.expiry, q.why]).concat(gone.map((e) => [e, SAY.begun]));
     };
-    const between = (s) => !Q.datesOf(model).some((q) => q.s === s) && model.left.some((q) => q.expiry === model.dates[s]);
+    const listed = (s) => model.twos.some((q) => q.s === s) || model.knots.some((q) => q.s === s && !q.joined);
     const put = (p) => (p === null ? UI.DASH : share(p));
 
     function ahead() {
@@ -231,9 +237,10 @@
       const prices = Float64Array.from({ length: R }, (_, r) => top - ((r + 0.5) * (top - low)) / R), P = new Float64Array(R), sheet = document.createElement("canvas"), g = sheet.getContext("2d");
       sheet.width = cols; sheet.height = R;
       const img = g.createImageData(cols, R), white = ink("--white"), logs = prices.map(Math.log);
-      const ends = Q.datesOf(model).filter((q) => Q.drawn(model, q.s)).map((q) => ({ s: q.s, k: Q.quoted(model, q.s) })).filter((q) => q.k).map((q) => ({ s: q.s, lo: Math.log(q.k[0]), hi: Math.log(q.k[1]) }));
       Q.glow(model, H.s, prices, P);
-      const peak = P.reduce((a, v) => (v > a ? v : a), 0) || 1, sds = slots.map((s) => Q.spreadAt(model, s));
+      const peak = P.reduce((a, v) => (v > a ? v : a), 0) || 1, sds = slots.map((s) => Q.spreadAt(model, s)), quotes = [];
+      for (let s = 1; s <= slots[slots.length - 1]; s++) { const q = Q.quoted(model, s), sd = Q.spreadAt(model, s), F = model.lnF[s]; if (q && sd > 0) quotes.push({ s, F, sd, lo: (Math.log(q[0]) - F) / sd, hi: (Math.log(q[1]) - F) / sd }); }
+      const ends = hem(quotes, LOOK.TURN).map((q) => ({ s: q.s, lo: q.F + q.lo * q.sd, hi: q.F + q.hi * q.sd }));
       for (let c = 0; c < cols; c++) {
         const u = ((c + 0.5) * slots.length) / cols, t = timeAt(slots, u, start), q = quoteAt(ends, t), sd = sds[clamp(Math.ceil(u) - 1, 0, slots.length - 1)], after = fade(u, cut + 1, slots.length);
         Q.glow(model, t, prices, P);
@@ -266,6 +273,9 @@
       ctx.beginPath(); ctx.rect(L.x0, y0, (grown === 1 ? L.x1 + 1 : Math.min(L.x1, upto)) - L.x0, y1 - y0); ctx.clip();
       ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
       ctx.drawImage(f.sheet, 0, sy, f.cols, sh, x0, y0, x1 - x0, y1 - y0);
+      ctx.globalCompositeOperation = "destination-out";
+      for (const [edge, side] of [[y0, 1], [y1, -1]]) { const shade = ctx.createLinearGradient(0, edge, 0, edge + side * LOOK.SOFT); shade.addColorStop(0, C.ink); shade.addColorStop(1, "transparent"); ctx.fillStyle = shade; ctx.fillRect(x0, Math.min(edge, edge + side * LOOK.SOFT), x1 - x0, LOOK.SOFT); }
+      ctx.globalCompositeOperation = "source-over";
       ctx.lineWidth = 1; ctx.lineJoin = "round";
       LINES.forEach((_, k) => {
         ctx.globalAlpha = k === 2 ? 0.95 : k % 4 ? 0.6 : 0.42; ctx.strokeStyle = C.ink; ctx.beginPath();
@@ -277,12 +287,17 @@
       const slice = (a, b, alpha) => { ctx.globalAlpha = alpha; ctx.strokeStyle = C.ink; ctx.beginPath(); ctx.moveTo(Math.round(xc) + 0.5, a); ctx.lineTo(Math.round(xc) + 0.5, b); ctx.stroke(); };
       slice(y0, y1, LOOK.SLICE);
       if (rungs.length > 1) slice(G.Y(rungs[0].px), G.Y(rungs[rungs.length - 1].px), 0.9);
-      if (rep >= 0) {
-        const x = Math.round((Xs(G, rep) + Xs(G, rep + 1)) / 2) + 0.5;
-        if (Math.abs(x - xc) >= LOOK.APART) { ctx.globalAlpha = 0.7; ctx.strokeStyle = UI.cssVar("--lvl-flip"); ctx.setLineDash([1, 3]); ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, y1); ctx.stroke(); ctx.setLineDash([]); }
-      }
       if (pin !== null) { const y = Math.round(G.Y(pin)) + 0.5; if (y >= y0 && y <= y1) { ctx.globalAlpha = 0.9; ctx.strokeStyle = C.ink; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(L.x1, y); ctx.stroke(); } }
       ctx.restore();
+    }
+
+    function dots(ctx, G, xc, boxes) {
+      const { L } = G, x = Math.round((Xs(G, rep) + Xs(G, rep + 1)) / 2) + 0.5, rows = boxes.filter((b) => x > b[0] - 4 && x < b[2] + 4).sort((a, b) => a[1] - b[1]);
+      if (Math.abs(x - xc) < LOOK.APART || x < L.x0 || x > L.x1) return;
+      ctx.globalAlpha = 0.7; ctx.strokeStyle = UI.cssVar("--lvl-flip"); ctx.setLineDash([1, 3]);
+      let from = L.price.y0;
+      for (const [, top, , foot] of rows.concat([[0, L.price.y1, 0, L.price.y1]])) { if (top > from) { ctx.beginPath(); ctx.moveTo(x, from); ctx.lineTo(x, top); ctx.stroke(); } from = Math.max(from, foot); }
+      ctx.setLineDash([]); ctx.globalAlpha = 1;
     }
 
     function halo(ctx, G, text, x, y, color) {
@@ -301,15 +316,18 @@
       ctx.save();
       ctx.font = G.font; ctx.textBaseline = "middle";
       const roomy = L.W >= LOOK.ROOMY, title = "Implied finish at or above", s = aimed(), when = day(s === H.s ? H.expiry : model.dates[s]), y = roomy ? 8 : 24, x0 = Xs(G, 0);
-      ctx.textAlign = "right"; ctx.fillStyle = C.ink; ctx.fillText(when, L.W - 1, y); ctx.fillStyle = C.faint; ctx.fillText(title, L.W - 1 - wide(when) - 6, y);
+      ctx.textAlign = "right"; ctx.fillStyle = C.ink; ctx.fillText(when, L.W - 1, y); ctx.fillStyle = C.faint; ctx.fillText(title, L.W - 14 - wide(when), y); ctx.fillText("·", L.W - 6 - wide(when), y);
       if (picked && picked !== H.expiry) { ctx.fillStyle = UI.cssVar("--warn"); ctx.fillText(day(picked) + ": no sound curve", L.W - 1, y + 14); }
+      const boxes = [];
+      let set = () => {};
       if (grown === 1 && xc <= L.x1 + 1 && xc > L.x0) {
         const end = rungs.length - 1, odds = rungs.map((r) => share(r.p)), wing = Math.max(...odds.map(wide)), side = Math.max(x1 - xc, LOOK.COVER * (xc - x0)), room = (list) => Math.max(...list.map(wide)) + wing + 20 <= side;
         const names = [rungs.map((r) => money(r.px))].concat(G.fr.dom[1] - G.fr.dom[0] >= LOOK.WHOLE * (L.price.y1 - L.price.y0) ? [rungs.map((r) => F.px(r.px, 0))] : []).find(room) || null, tight = !names;
         const wideAs = tight ? wing : Math.max(...names.map(wide)) + 10 + wing, right = x1 - xc >= wideAs + 10, edge = right ? xc + 7 + wideAs : xc - 6, note = "last quote", told = (right ? x1 - xc : LOOK.COVER * (xc - x0)) >= wide(note) + 10;
         const out = (i) => (told && rungs[i].last ? 13 : 0), at = rungs.map((r) => G.Y(r.px) + (right ? 0 : r.p > 0.505 ? 8 : -8)), kept = clear(rungs, at), ys = place(kept.map((i) => at[i]), LOOK.GAP, L.price.y0 + 8 + out(0), L.price.y1 - 8 - out(end));
         const hand = mark !== null && mark >= G.n ? G.X(mark) : null, over = hand !== null && hand > edge - wideAs - ridgeOf(L) - 8 && hand < edge + 8;
-        if (!over) kept.forEach((i, j) => {
+        if (!over) kept.forEach((i, j) => { const up = out(i) && !i, down = out(i) && i; boxes.push([edge - wideAs, ys[j] - (up ? 21 : 8), edge, ys[j] + (down ? 21 : 8)]); });
+        if (!over) set = () => kept.forEach((i, j) => {
           ctx.textAlign = "right";
           if (!tight) halo(ctx, G, names[i], edge - wing - 10, ys[j], C.ink);
           halo(ctx, G, odds[i], edge, ys[j], C.ink);
@@ -318,6 +336,8 @@
           halo(ctx, G, note, right ? xc + 7 : edge, ys[j] + (i ? 13 : -13), C.soft);
         });
       }
+      if (rep >= 0 && grown === 1) dots(ctx, G, xc, boxes);
+      set();
       let row = 0;
       const note = (j, lines, ink) => {
         const x = (Xs(G, j) + Xs(G, j + 1)) / 2, left = Math.min(x + 6, L.x1 - Math.max(...lines.map(wide)));
@@ -393,18 +413,19 @@
       if (!m) return null;
       const bit = (text, cls) => h("span", { class: cls || "fb-ohlc" }, text), out = [bit(day(m.iso), "fb-t"), bit(span(m.n), "fb-ohlc fb-wide fb-soft")];
       if (m.p !== null) {
-        out.push(h("b", { class: "fb-hot" + (own ? "" : " fb-wide") }, money(m.v)), h("span", null, h("b", { class: "fb-hot" }, share(m.p)), h("span", { class: "fb-soft" }, " finish at or above" + beside(m))));
+        out.push(h("b", { class: "fb-hot" + (own ? "" : " fb-wide") }, money(m.v)), h("span", null, h("b", { class: "fb-hot" }, share(m.p)), h("span", { class: "fb-soft" }, " finish at or above")));
       } else if (!m.drawn) out.push(bit("no sound curve on this date"));
       else if (m.v !== null) out.push(h("b", { class: "fb-hot" }, money(m.v)), bit("past the last quoted strike"));
       else { const j = own ? at - S.b.n : cut; if (fan[1][j] !== null && fan[3][j] !== null) out.push(h("span", null, "half within ", h("b", { class: "fb-hot" }, money(fan[3][j]) + " to " + money(fan[1][j])))); }
       if (own && at - S.b.n === rep) out.push(bit((weekly() ? "report week" : filed().after ? "after the report" : "report day") + [].concat(lone()).map((t) => ", " + t).join(""), "fb-ohlc fb-soft"));
       if (own && at - S.b.n === paid) out.push(bit(weekly() ? "ex-dividend week" : "ex-dividend", "fb-ohlc fb-soft"));
+      if (m.p !== null && beside(m)) out.push(bit(beside(m), "fb-ohlc fb-soft"));
       if (own && m.p !== null && ![rep, paid].includes(at - S.b.n)) out.push(bit(rest(m.p) + " below", "fb-ohlc fb-wide fb-soft"));
       if (!own) out.push(h("button", { class: "fb-x fb-unpin", type: "button", "aria-label": "Clear the pinned price", onclick: () => { setPin(null); canvas.focus(); } }, "×"));
       return out;
     }
-    const beside = (m) => { const range = rangeSaid(rangeOf(m.s, m.v)); return range ? ", " + range : between(m.s) ? ", interpolated" : ""; };
-    const spoken = (i) => { const m = point(i); return !m ? "" : day(m.iso) + ", " + span(m.n) + " ahead. " + (m.p !== null ? money(m.v) + ": " + share(m.p) + " finish at or above" + beside(m) + ". " + rest(m.p) + " below." : !m.drawn ? "No sound curve on this date." : m.v !== null ? money(m.v) + " is past the last quoted strike." : ""); };
+    const beside = (m) => rangeSaid(rangeOf(m.s, m.v)) || (listed(m.s) ? "" : "interpolated");
+    const spoken = (i) => { const m = point(i); return !m ? "" : day(m.iso) + ", " + span(m.n) + " ahead. " + (m.p !== null ? money(m.v) + ": " + share(m.p) + " finish at or above" + (beside(m) && ", " + beside(m)) + ". " + rest(m.p) + " below." : !m.drawn ? "No sound curve on this date." : m.v !== null ? money(m.v) + " is past the last quoted strike." : ""); };
 
     function levels() {
       return S.levels.map((lv) => ({ label: lv.label, px: lv.px, p: chanceAt(H.s, lv.px) }));
