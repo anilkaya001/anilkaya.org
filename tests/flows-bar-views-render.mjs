@@ -48,9 +48,10 @@ function measure() {
     for (const p of lines) { const m = p.getCTM(), n = Math.ceil(p.getTotalLength() / 3), hit = new Set(); for (let i = 0; i <= n; i++) { const q = p.getPointAtLength((p.getTotalLength() * i) / n), x = q.x * m.a + m.e + o[0], y = q.y * m.d + m.f + o[1]; for (const t of T) if (x > t.b[0] + 1 && x < t.b[2] - 1 && y > t.b[1] + 2 && y < t.b[3] - 3) hit.add(t.t); } through.push(...hit); }
     const names = [...host.querySelectorAll(".qv-rows.is-sec > li > b:first-child")].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent);
     const out = [...card.querySelectorAll("svg text, h3, dt, dd, li, p, a, b, span, small")].filter((e) => { const b = R(e); return seen(e) && !e.closest(".visually-hidden") && (b[0] < own[0] - 1.5 || b[2] > own[2] + 1.5); }).slice(0, 3).map((e) => e.textContent.slice(0, 40));
+    const edge = R(host)[2], past = [...host.querySelectorAll(".qv-th > span, .qv-rows > li > *")].filter((e) => { if (!seen(e) || e.closest(".visually-hidden")) return false; const r = document.createRange(); r.selectNodeContents(e); const b = r.getBoundingClientRect(); return b.width > 0 && b.right > edge + 0.6; }).slice(0, 3).map((e) => "past the edge: " + e.textContent.slice(0, 40));
     const cut = [...host.querySelectorAll("li b, li span, li small, dd, dt")].filter((e) => seen(e) && !e.closest(".visually-hidden") && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== "visible" && getComputedStyle(e).textOverflow !== "ellipsis").slice(0, 3).map((e) => e.textContent.slice(0, 40));
     const clip = (p) => { const m = /#([^)"]+)/.exec(p.getAttribute("clip-path") || ""), r = m && document.getElementById(m[1])?.querySelector("rect"); return r ? [Number(r.getAttribute("x")), Number(r.getAttribute("x")) + Number(r.getAttribute("width"))] : null; }, li = [...host.querySelectorAll("ol.qv-rows > li")], hb = R(host), table = card.nextElementSibling && card.nextElementSibling.classList.contains("pv-t") ? card.nextElementSibling.querySelector("table") : null;
-    return { k: card.dataset.k, kind: card.dataset.kind, broken: /\b(?:NaN|undefined|null|Infinity)\b|\[object/.test(card.innerText), text: host.innerText.length, w: svg ? svg.clientWidth : 0, cross, through, out, cut: cut.concat(names), cal: host.querySelectorAll(".qv-cal").length, asks: host.querySelector(".qv-by") ? [...host.querySelectorAll(".qv-by li")].filter(seen).map((n) => n.dataset.on === "1") : null, said: svgs.every((x) => (x.getAttribute("aria-label") || "").length > 12 || x.getAttribute("aria-hidden") === "true" || x.closest("[aria-hidden=true]")), drawn: svgs.length + host.querySelectorAll("li, table, i, b").length,
+    return { k: card.dataset.k, kind: card.dataset.kind, broken: /\b(?:NaN|undefined|null|Infinity)\b|\[object/.test(card.innerText), text: host.innerText.length, w: svg ? svg.clientWidth : 0, cross, through, out: out.concat(past), cut: cut.concat(names), cal: host.querySelectorAll(".qv-cal").length, asks: host.querySelector(".qv-by") ? [...host.querySelectorAll(".qv-by li")].filter(seen).map((n) => n.dataset.on === "1") : null, said: svgs.every((x) => (x.getAttribute("aria-label") || "").length > 12 || x.getAttribute("aria-hidden") === "true" || x.closest("[aria-hidden=true]")), drawn: svgs.length + host.querySelectorAll("li, table, i, b").length,
       figs: [...card.querySelectorAll(".qb-vf > div")].map((d) => ({ label: d.querySelector("dt").textContent, said: d.querySelector("dd b").textContent, tone: d.querySelector("dd b").dataset.tone || null, ask: d.querySelector("dd b").dataset.ask, size: parseFloat(getComputedStyle(d.querySelector("dd b")).fontSize) })),
       labels: svg ? T.map((x) => ({ t: x.t, x: (x.b[0] + x.b[2]) / 2 - o[0], y: (x.b[1] + x.b[3]) / 2 - o[1], left: x.b[0] - o[0] })) : [], asked: svg ? [...svg.querySelectorAll("path.is-asked")].map(clip) : [], rects: svg ? [...svg.querySelectorAll("rect[fill-opacity]")].map((r) => ({ x: Number(r.getAttribute("x")) + Number(r.getAttribute("width")) / 2, y: Number(r.getAttribute("y")), h: Number(r.getAttribute("height")), o: Number(r.getAttribute("fill-opacity")), fill: r.getAttribute("fill") })) : [], holes: svg ? svg.querySelectorAll(".is-null").length : 0, words: host.innerText, dots: svg ? [...svg.querySelectorAll("circle.qv-at")].map((c) => [Number(c.getAttribute("cx")), Number(c.getAttribute("cy"))]) : [], ends: lines.length ? (lines[0].getAttribute("d").match(/-?\d+(?:\.\d+)?/g) || []).map(Number) : [],
       rows: li.length, room: li.length ? [Math.max(...li.map((n) => R(n)[3])) - hb[3], hb[3] - hb[1]] : null, tones: li.map((n) => { const b = n.querySelector("b[data-tone]"); return b ? b.dataset.tone : null; }),
@@ -106,7 +107,8 @@ function judge(got, { w, h }) {
   return bad;
 }
 
-const SIZES = [{ w: 495 }, { w: 990 }, { w: 374 }, { w: 495, h: 420 }, { w: 374, h: 380 }];
+const TALL = { w: 660, h: 540, page: { width: 2560, height: 1440 } };
+const SIZES = [{ w: 495 }, { w: 990 }, { w: 374 }, { w: 495, h: 420 }, { w: 374, h: 380 }, TALL];
 async function run(browser, { patch = {}, sizes = SIZES, keys = ALL } = {}) {
   const S = await B.serve({ patch }), bad = [];
   try {
@@ -122,6 +124,7 @@ async function run(browser, { patch = {}, sizes = SIZES, keys = ALL } = {}) {
     for (const size of sizes) {
       const list = keys.filter((k) => !size.h || LISTS.includes(k)).map((k) => [k, VIEW[k]]);
       if (!list.length) continue;
+      if (size.page) await page.setViewportSize(size.page);
       await page.evaluate(setup, { list, w: size.w, h: size.h || 0 });
       await page.waitForTimeout(260);
       bad.push(...judge(await page.evaluate(measure), size));
@@ -147,7 +150,9 @@ const PLANTS = [
   ["a day of reports with no moves", FILE, [["alone && moved ? went(r) : null", "null"]], { sizes: [{ w: 495 }], keys: ["traded"] }],
   ["five empty days above the answer", FILE, [["const grid = days.some((d) => d.n > 0) ||", "const grid = days.length > 0 ||"]], { sizes: [{ w: 374 }], keys: ["quiet"] }],
   ["the first six days whatever was asked", FILE, [["near = window9(all, on, 6);", "near = all.slice(0, 6);"]], { sizes: [{ w: 374 }], keys: ["late"] }],
-  ["every row the view holds, room or not", FILE, [["return clamp(Math.floor((host.clientHeight - beside) / (coarse() ? 44 : 24)), 3,", "return clamp(99, 3,"]], { sizes: [{ w: 495, h: 420 }], keys: ["moves", "rank", "flagged"] }],
+  ["a column narrower than its own heading", SHEET, [["54px 30px 50px; gap: 0 5px; }", "54px 30px 46px; gap: 0 5px; }"]], { sizes: [{ w: 374 }], keys: ["sectors"] }],
+  ["a wide screen's rows counted at a laptop's height", FILE, [["(parseFloat(css.getPropertyValue(\"--qv-h\")) || 24)", "24"]], { sizes: [TALL], keys: ["moves"] }],
+  ["every row the view holds, room or not", FILE, [["return clamp(Math.floor((host.clientHeight - beside) / (parseFloat(css.getPropertyValue(\"--qv-h\")) || 24)), 3,", "return clamp(99, 3,"]], { sizes: [{ w: 495, h: 420 }], keys: ["moves", "rank", "flagged"] }],
   ["calls and puts in green and red figures", FILE, [["const FLAT = new Set([\"from\", \"netCalls\", \"netPuts\"]);", "const FLAT = new Set();"]], { sizes: [{ w: 495 }], keys: ["tide"] }],
   ["two figures of one size", SHEET, [[".qb-vf .is-lead dd b {", ".qb-vf .is-none dd b {"]], { sizes: [{ w: 495 }], keys: ["name", "vol"] }],
 ];

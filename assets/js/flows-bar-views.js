@@ -388,10 +388,10 @@
     };
   }
 
-  const coarse = () => matchMedia("(pointer: coarse)").matches;
   function room(host, o, beside, most) {
-    if (!getComputedStyle(host).contain.includes("size")) return Math.min(most, o.rows || 8);
-    return clamp(Math.floor((host.clientHeight - beside) / (coarse() ? 44 : 24)), 3, Math.min(most, o.rows && o.most ? o.rows : most));
+    const css = getComputedStyle(host);
+    if (!css.contain.includes("size")) return Math.min(most, o.rows || 8);
+    return clamp(Math.floor((host.clientHeight - beside) / (parseFloat(css.getPropertyValue("--qv-h")) || 24)), 3, Math.min(most, o.rows && o.most ? o.rows : most));
   }
   const heads = (cls, cells) => h("p", { class: "qv-th " + cls, "aria-hidden": "true" }, cells.map((c) => h("span", null, c)));
   const signed = (q, big, open) => h("i", { class: "qv-z", "aria-hidden": "true" }, num(q) === null ? null : h("i", { "data-tone": tone(q), "data-open": open ? "1" : null, style: { "--w": clamp(Math.abs(q) / (big || 1), 0, 1) } }));
