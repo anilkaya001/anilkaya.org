@@ -90,8 +90,8 @@
       const vc = okOf(P.volContext);
       const sk = okOf(P.skewTerm);
       const g = P.context && okOf(P.context.garch);
-      const termRows = term ? term.expiries.filter((r) => num(r.dte) !== null && num(r.iv) !== null && r.dte > 0).map((r) => ({ d: r.dte, v: r.iv, e: r.expiry, f: num(r.fwd), ev: r.eventFirst || r.event, kink: r.kink, pct: r.pct }))
-        : vc && vc.term && vc.term.status === "ok" ? vc.term.rows.filter((r) => num(r.dte) !== null && num(r.vol) !== null && r.dte > 0).map((r) => ({ d: r.dte, v: r.vol, e: r.expiry, f: null, m: r.impliedMovePerc }))
+      const termRows = term && Array.isArray(term.expiries) ? term.expiries.filter((r) => num(r.dte) !== null && num(r.iv) !== null && r.dte > 0).map((r) => ({ d: r.dte, v: r.iv, e: r.expiry, f: num(r.fwd), ev: r.eventFirst || r.event, kink: r.kink, pct: r.pct }))
+        : vc && vc.term && vc.term.status === "ok" && Array.isArray(vc.term.rows) ? vc.term.rows.filter((r) => num(r.dte) !== null && num(r.vol) !== null && r.dte > 0).map((r) => ({ d: r.dte, v: r.vol, e: r.expiry, f: null, m: r.impliedMovePerc }))
           : sk && Array.isArray(sk.points) ? sk.points.filter((p) => num(p.atmIv) !== null && p.days > 0).map((p) => ({ d: p.days, v: p.atmIv, e: p.expiry, f: null })) : [];
       termRows.sort((a, b) => a.d - b.d);
       const smile = smileSeries(card);
