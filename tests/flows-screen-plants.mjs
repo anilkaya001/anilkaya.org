@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { chromium } from "playwright";
 import { ROOT } from "./lib/screen-page.mjs";
-import { SCENARIOS, failedSoFar } from "./lib/screen-scenarios.mjs";
+import { SCENARIOS, failedSoFar, patience } from "./lib/screen-scenarios.mjs";
 import { applyTransforms } from "./truth/mutants.mjs";
 
 const PART = (() => { const m = /^--part=(\d+)\/(\d+)$/.exec(process.argv[2] || ""); return m ? [Number(m[1]) - 1, Number(m[2])] : [0, 1]; })();
@@ -92,6 +92,7 @@ const PLANTS = [
   ["forced colours lose the bars", "sheet", [["  .sc { --sc-all: GrayText; --sc-on: CanvasText; --sc-pick: Highlight;", "  .sc { --sc-all: Canvas; --sc-on: Canvas; --sc-pick: Canvas;"]], "access", { pick: ["forced"] }],
 ];
 
+patience.ms = 5000;
 const browser = await chromium.launch(), missed = [];
 let ran = 0;
 for (let i = 0; i < PLANTS.length; i++) {
