@@ -11,7 +11,7 @@ export const eventsTabs = (eventrisk) => [["ahead", "Ahead"], ["reports", "Repor
 const panes = (eventrisk) => ({
   ahead: [["evHz", "Priced for each session"], ["evAg", "Agenda"]],
   reports: [["evRep", "Reports ahead"], ["evOne", "Report by report"]],
-  reaction: [["evRea", "Move against what was implied"], ["evJst", "After the report"]],
+  reaction: [["evRea", "Move against what was implied"], ["evJst", "After the report"], ["evSpl", "How often a report beat its implied move", "bx-wide"]],
   more: [["evFda", "FDA dates"], ...(eventrisk ? [["evIss", "New issues"], ["evPol", "Policy"], ["evHal", "Halts"]] : [])],
 });
 
@@ -22,7 +22,7 @@ export function eventsBody({ eventrisk = false, halts = false, odds = false, ses
     ${benchTop({ id: "ev", title: "Events", tabs, label: "Event views" })}
     ${benchSay("ev")}
     <div class="bx-stage">
-${tabs.map(([key], i) => benchView("ev", key, own[key].map(([id, title]) => benchPane(id, title, { off: id === "evHal" })), i === 0)).join("\n")}
+${tabs.map(([key], i) => benchView("ev", key, own[key].map(([id, title, cls]) => benchPane(id, title, { cls, off: id === "evHal" })), i === 0)).join("\n")}
     </div>
     ${benchStatus("ev", "Loading the calendar\u2026")}
     <i hidden id="evCal" data-sessions="${sessions.join(",")}" data-past="${past.slice(-12).join(",")}"></i>
