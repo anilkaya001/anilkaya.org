@@ -523,6 +523,21 @@ CHECKS["drill-classes"] = async (browser, mutate) => {
   return bad;
 };
 
+CHECKS["drill-profile"] = async (browser, mutate) => {
+  const bad = [], x = (await memberBody("/api/flows/flowlab/contract?c=" + CONTRACT, W)).x.profile.x;
+  const s = await open(browser, { mutate, width: 1440, height: 900, url: "/flows/flowlab/#view=screen&c=" + CONTRACT });
+  await until(s.page, () => !!document.querySelector(".dr-sheet[open] tbody tr"));
+  await s.page.evaluate(() => document.querySelector('.dr-sheet [data-view="profile"]').click());
+  await until(s.page, () => !!document.querySelector(".dr-sheet svg rect.bar"));
+  await settle(s.page, 300);
+  const cents = (c) => "$" + (c / 100).toFixed(2), said = new Set(x.levels.map((q) => cents(q.px)));
+  const got = await s.page.evaluate(() => ({ axis: [...document.querySelectorAll(".dr-b svg text")].map((n) => n.textContent), note: document.querySelector(".dr-n").textContent }));
+  if (got.axis.length < 2 || !got.axis.every((t) => said.has(t)) || new Set(got.axis).size !== got.axis.length) bad.push("the profile's prices read " + got.axis.join(" "));
+  if (got.note !== "Point of control " + cents(x.poc) + ". Volume-weighted price " + cents(x.vwapC) + ". Value area " + cents(x.valueArea.lo) + " to " + cents(x.valueArea.hi) + ".") bad.push("the profile's note reads " + got.note);
+  await s.close();
+  return bad;
+};
+
 CHECKS["drill-minutes"] = async (browser, mutate) => {
   const bad = [];
   const BASE = "Cumulative ask side minus bid side, in contracts.";
@@ -839,6 +854,7 @@ const MUTANTS = [
   [38, "drill-prints", DRILL_JS, "p.canceled ? d.cancelled : sgn(p.side)", "sgn(p.side)"],
   [103, "drill-minutes", DRILL_JS, "net \" + F.num(x.cum[i], true)", "net \" + F.num(x.cum[i + 1], true)"],
   [104, "drill-minutes", DRILL_JS, "\" \\u00b7 net \" + F.num(x.cum[i], true)", "\"\""],
+  [125, "drill-profile", DRILL_JS, "text: price(q.px), \"text-anchor\"", "text: money(q.px), \"text-anchor\""],
   [105, "drill-minutes", DRILL_JS, "W < 520 ? 7200000 : 3600000)", "W < 520 ? 7200000 : 36000000)"],
   [106, "drill-minutes", DRILL_JS, "    note(\"Cumulative ask side minus bid side, in contracts.\");\n  }", "    note(\"Cumulative ask side minus bid side contracts. \" + ((copy().states || {})[\"no-unit\"] || \"\"));\n  }"],
   [107, "drill-minutes", DRILL_JS, "role: \"group\", tabindex: \"0\", ", "role: \"group\", "],
