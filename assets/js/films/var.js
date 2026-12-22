@@ -195,7 +195,7 @@
       s.miss = s.now - s.sum[3]; s.leg = Math.min(7, Math.floor(s.ride)); s.part = ease(s.ride - s.leg);
     },
     figure: (s) => signed(s.ride >= 7 ? s.miss * s.part : s.leg % 2 ? mix(s.sum[(s.leg - 1) / 2], s.sum[(s.leg + 1) / 2], s.part) : s.leg ? s.sum[s.leg / 2] : s.rows[s.t - 1][0], 2),
-    say: (s) => (s.ride < 7 ? "Last quarter's three values, each with its weight, add up to a forecast." : "The past promised " + fixed(s.sum[3], 2) + ". Output came in at " + fixed(s.now, 2) + "."),
+    say: (s) => (s.ride < 7 ? "Last quarter's values, weighted, make a forecast." : "The past promised " + fixed(s.sum[3], 2) + ". Output came in at " + fixed(s.now, 2) + "."),
     note: (s) => `A constant of ${signed(s.est.c[0], 2)} and the three parts make the promise. In all, the past explains ${pct(s.known[0])} of output's variance.`,
     stand(s, box) {
       const back = small(box) ? 4 : 6, on = small(box) ? 2 : 4, open = small(box) ? 5 : 3.4, n = back + on + 1, u = box.w / (n - 1 + open + 0.8),
@@ -323,7 +323,7 @@
       if (!s.done) return "Redraw the surprises, replay history, refit.";
       return s.held ? `95% of the refits lie between ${fixed(s.lo, 2)} and ${fixed(s.hi, 2)}.` : `For ${s.agree()} quarters the whole 95% band stays below zero.`;
     },
-    note: (s) => (s.done ? "Quarter by quarter, 25 refits lie between two lines. " : "") + "The spread shows how the method scatters, not where the truth is.",
+    note: (s) => (s.done ? "At each quarter, 25 refits lie between two lines. " : "") + "This is how the method scatters, not where the truth is.",
     draw(p, s, box) {
       const c = neck(box, Math.abs(s.R[8]) * 1.02), a = s.go < 0 ? null : s.fan(clamp(Math.floor(s.go), 0, 5)), b = s.fan(clamp(Math.ceil(s.go), 0, 5)),
         u = s.go < 0 ? ease(s.go + 1) : ease(s.go - Math.floor(s.go)), w = small(box) ? 0.5 : 0.6;
