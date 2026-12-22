@@ -208,7 +208,7 @@
     const q = window.FlowsQuant;
     return q && typeof q.sliceFromSummary === "function" && typeof q.sliceVolK === "function" && typeof q.skewMetrics === "function" && typeof q.smileGate === "function" ? q : null;
   };
-  const MSTATE = { "svi-af": ["fit", "SVI, ARB-FREE"], essvi: ["fit", "ESSVI"], "essvi-interp": ["fit", "ESSVI, INTERPOLATED"], svi: ["fit", "FITTED SVI"], "svi-repaired": ["repaired", "SVI, REPAIRED"], ssvi: ["fit", "FITTED SSVI"], mixture: ["fit", "FITTED MIXTURE"], flat: ["none", "NO FIT"] };
+  const MSTATE = { curve: ["fit", "QUOTED CURVE"], "svi-af": ["fit", "SVI, ARB-FREE"], essvi: ["fit", "ESSVI"], "essvi-interp": ["fit", "ESSVI, INTERPOLATED"], svi: ["fit", "FITTED SVI"], "svi-repaired": ["repaired", "SVI, REPAIRED"], ssvi: ["fit", "FITTED SSVI"], mixture: ["fit", "FITTED MIXTURE"], flat: ["none", "NO FIT"] };
   const QUOTE_SPAN = [0.4, 1.8];
   const HELD = { bound: "KINKED FIT", thin: "FEW QUOTES", loose: "LOOSE FIT", flat: "NO FIT", none: "NO FIT" };
   const fitSaid = (r) => (r.state === "none" ? r.label.toLowerCase() : "fitted");
@@ -283,7 +283,7 @@
         if (c >= 0) ivs.iv.forEach((r, ri) => { const v = num(r && r[c]), K = num(ivs.strike[ri] && ivs.strike[ri][c]); if (v !== null && v > 0 && K !== null) quotes.push([K, v]); });
       }
       rows.push({
-        j: rows.length, col: gj, expiry: d, dte, sessions, T, atm, F: e && e.forward ? num(e.forward.F) : null, method: sm ? sm.method : null, q: sm && sm.q && typeof sm.q === "object" ? sm.q : null, state: st[0], label: st[1], gate: gate ? gate.state : null, sound: !!(gate && gate.sound), held: st[0] === "none" ? st[1].toLowerCase() : null, heldWhy: gate && !gate.sound ? gate.why : null,
+        j: rows.length, col: gj, expiry: d, dte, sessions, T, atm, F: e && e.forward ? num(e.forward.F) : null, method: sm ? sm.method : null, shape: sm ? sm.base || sm.method : null, q: sm && sm.q && typeof sm.q === "object" ? sm.q : null, state: st[0], label: st[1], gate: gate ? gate.state : null, sound: !!(gate && gate.sound), held: st[0] === "none" ? st[1].toLowerCase() : null, heldWhy: gate && !gate.sound ? gate.why : null,
         slice: q && e && st[0] !== "none" ? q.sliceFromSummary(e) : null,
         sd: atm !== null && T !== null ? atm * Math.sqrt(T) : null,
         gamma: cells && gj >= 0 ? strikes.map((_, i) => num(cells[i] && cells[i][gj])) : null,

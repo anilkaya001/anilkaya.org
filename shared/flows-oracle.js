@@ -87,7 +87,7 @@ function callFrom(s, block, ctx) {
   if (!isObj(l) || (l.type !== "C" && l.type !== "P") || !fin(l.k)) return { skip: "shape" };
   const ex = Array.isArray(block.expiries) ? block.expiries.find((e) => e && e.expiry === s.expiry) : null;
   if (!ex || !isObj(ex.smile) || !isObj(ex.forward)) return { skip: "no-slice" };
-  if (ex.smile.method !== "svi") return { skip: "fit" };
+  if (ex.smile.method !== "svi" && ex.smile.method !== "curve") return { skip: "fit" };
   if (ex.smile.checks && ex.smile.checks.ok === false) return { skip: "fit" };
   if (!fin(s.dte) || s.dte < T.minDte) return { skip: "dte" };
   const edge = isObj(s.ev) ? s.ev.edge : null;
