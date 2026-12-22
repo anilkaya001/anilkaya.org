@@ -4427,7 +4427,7 @@ The performance lab, a tool and not a suite: it gates nothing, because a wall-cl
 
 ### `tests/lib/virtual-clock.mjs`
 
-A virtual frame clock for the Chromium suites, installed into a page that is at rest: it replaces `requestAnimationFrame`, `cancelAnimationFrame` and `performance.now` with a queue stepped by the test (`advance`, `until`, `restore`) and dispatches pointer events carrying an explicit `timeStamp` (`pointer`, `flick`), so a glide, a flick velocity, a tween or an auto-rotate delay is measured in frame time and never in wall milliseconds. `flows-surface-render` drives the camera, presets, tweens, hover count-up and auto-rotate through it; a gate that must stay on real time is held as a ratio to a reference workload (`tests/lib/cpu-budget.mjs`).
+A virtual frame clock for the Chromium suites, installed into a page that is at rest: it replaces `requestAnimationFrame`, `cancelAnimationFrame` and `performance.now` with a queue stepped by the test (`advance`, `until`, `restore`) and dispatches pointer events carrying an explicit `timeStamp` (`pointer`, `flick`), so a glide, a flick velocity, a tween or an auto-rotate delay is measured in frame time and never in wall milliseconds. `flows-surface-render` drives the camera, presets, tweens, hover count-up and auto-rotate through it; a gate that must stay on real time is held as a ratio to a reference workload (`tests/lib/cpu-budget.mjs`). `stepper` moves a page's installed clock in pieces of at most ten seconds and waits for the reads the page has open, so a jump of minutes never crosses the page's own twenty second deadline.
 
 | File | Exports | Suites |
 |---|---|---|
