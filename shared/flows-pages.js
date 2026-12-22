@@ -8,6 +8,7 @@ import { etDayOf, isSession, shiftDay } from "./flows-quant-time.js";
 import { ledgerBody, LEDGER_DESCRIPTION, LEDGER_STYLES, LEDGER_SCRIPTS } from "./flows-page-ledger.js";
 import { positioningBody, POSITIONING_DESCRIPTION, POSITIONING_STYLES, POSITIONING_SCRIPTS } from "./flows-page-positioning.js";
 import { HORIZON_SESSIONS } from "./flows-horizon.js";
+import { eventsBody, EVENTS_DESCRIPTION, EVENTS_SCRIPTS, EVENTS_DEFER } from "./flows-page-events.js";
 import { macroBody, MACRO_DESCRIPTION, MACRO_STYLES, MACRO_SCRIPTS, MACRO_DEFER } from "./flows-page-macro.js";
 import { COPY as VD_COPY } from "./flows-voldesk-copy.js";
 import { flowlabBody, FLOWLAB_DESCRIPTION, FLOWLAB_STYLES, FLOWLAB_SCRIPTS } from "./flows-page-flowlab.js";
@@ -1312,45 +1313,18 @@ const feedHead = (key, title, meta = "") => `
     <p class="fd-meta" id="${key}Meta">${meta}</p>
   </header>`;
 
-const ER_CHIP = `<span class="er-chip" title="The Risk, New issues, Policy and Halts views"><svg class="ui-g er-vg" aria-hidden="true" focusable="false"><use href="#g-live"/></svg>Event risk</span>`;
-
-const ER_TABS = Object.freeze([["week", "Week", "evWeekCard"], ["earn", "Earnings", "evEarnCard"], ["risk", "Risk", "erRiskCard"], ["macro", "Macro", "evMacroCard"], ["fda", "FDA", "evFdaCard"], ["issues", "New issues", "erIssuesCard"], ["policy", "Policy", "erPolicyCard"], ["halts", "Halts", "erHaltsCard"], ["react", "Reaction", "evReactCard"]]);
-
-const erSkeleton = (n, what) => `<p class="er-load" data-er-load>${what}</p>${Array.from({ length: n }, () => `<div class="er-sk" aria-hidden="true"><i></i><i></i><i></i></div>`).join("")}`;
-
-export function eventsPage({ username = "", eventrisk = false, halts = false, odds = false } = {}) {
-  return `${head("Flows — Events", "What reports next, what is priced into it, and what else is on the calendar.", FEEDS_CSS)}
-${shell("Events", "events", username, `${feedHead("ev", "Events", eventrisk ? ER_CHIP : "")}
-  <p class="visually-hidden" id="evStatus" role="status">Loading the calendar…</p>
-  <div class="fd-about" id="evAbout" hidden>
-    <p>What the screened universe reports next, what the option market is charging for it,
-    and what else is scheduled: economic prints and FDA dates.</p>
-    <p>Gated: the board was FORBIDDEN from scoring a name that reports inside the gate window.
-    It is not a low score. There is no score under it at all.</p>
-    <p>Every day count is measured from the run&#39;s own session date; every price is the last
-    completed session&#39;s close. Nothing here is a forecast.</p>
-  </div>
-  <div class="fd-chips" id="evChips"></div>
-${feedTabs(eventrisk ? ER_TABS : [["week", "Week", "evWeekCard"], ["earn", "Earnings", "evEarnCard"], ["macro", "Macro", "evMacroCard"], ["fda", "FDA", "evFdaCard"], ["react", "Reaction", "evReactCard"]])}
-  <div class="fd-stage" id="fdStage" data-view="week">
-${feedModule("evWeekCard", "Week ahead", `<div class="fd-body" id="evWeek"></div>`, { tab: "week" })}
-${feedModule("evEarnCard", "Earnings", `<div class="fd-body" id="evEarn"></div>`, { tab: "earn" })}${eventrisk ? feedModule("erRiskCard", "Report risk", `<div class="fd-body er-body" id="erRisk">${erSkeleton(1, "Loading the event-risk read.")}</div>`, { tab: "risk" }) : ""}
-${feedModule("evMacroCard", "Macro", `<div class="fd-body" id="evMacro"></div>`, { tab: "macro" }).replace('id="evMacroCard"', odds ? 'id="evMacroCard" data-odds="on"' : 'id="evMacroCard"')}
-${feedModule("evFdaCard", "FDA", `<div class="fd-body" id="evFda"></div>`, { tab: "fda" })}${eventrisk ? `
-${feedModule("erIssuesCard", "New issues", `<div class="fd-body er-body" id="erIssues">${erSkeleton(1, "Loading the event-risk read.")}</div>`, { tab: "issues" })}
-${feedModule("erPolicyCard", "Policy calendar", `<div class="fd-body er-body" id="erPolicy">${erSkeleton(1, "Loading the event-risk read.")}</div>`, { tab: "policy" })}
-${feedModule("erHaltsCard", "Halts", `<div class="fd-body er-body" id="erHalts">${erSkeleton(1, "Loading the event-risk read.")}</div>`, { tab: "halts" })}` : ""}
-${feedModule("evReactCard", "Reaction", `<div class="fd-body" id="evReact"></div>`, { tab: "react" })}
-  </div>
-`, { chrome: false })}${eventrisk ? `
-<dialog class="er-sheet" id="erDrill" aria-labelledby="erDrillT"><div class="er-sheet-in"><header><h2 id="erDrillT">Detail</h2><button type="button" class="er-x" data-er-close>Close</button></header><div class="er-sheet-b" id="erDrillB"></div></div></dialog>
-${halts ? `<i hidden data-defer="er" data-src="${v("/assets/js/flows-rt.js")}"></i>
-` : ""}<i hidden data-defer="er" data-src="${v("/assets/js/flows-er.js")}" data-css="${v("/assets/css/flows-er.css")}" id="erDefer" data-halts="${halts ? "on" : "off"}"></i>` : ""}
-${UI_SCRIPT}
-<script src="${v("/assets/js/flows-feed-os.js")}" defer></script>
-<script src="${v("/assets/js/flows-events.js")}" defer></script>
-</body>
-</html>`;
+export function eventsPage({ username = "", eventrisk = false, halts = false, odds = false, now = Date.now() } = {}) {
+  return flowsDocument({
+    title: "Events",
+    description: EVENTS_DESCRIPTION,
+    active: "events",
+    username,
+    chrome: false,
+    scripts: EVENTS_SCRIPTS,
+    body: eventsBody({ eventrisk, halts, odds, sessions: sessionCalendar(now), past: pastSessions(now) }) + (eventrisk && halts ? `
+  <i hidden data-defer="ev-halts" data-src="${v("/assets/js/flows-rt.js")}"></i>` : "") + `
+  <i hidden data-defer="events-views" data-src="${v(EVENTS_DEFER)}"></i>`,
+  });
 }
 
 export function movesPage({ username = "" } = {}) {
