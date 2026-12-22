@@ -248,7 +248,7 @@ const HOLD = { split: [{ hash: "#d=" + SPLIT }, list, { on: SPLIT }], plane: [{}
 const PLANTS = [
   ["the speed not brought to a week", HOLD.fast, { [PAGE]: [["(gap[k] - gap[k - vel]) * WEEK / vel", "(gap[k] - gap[k - vel])"]] }],
   ["the slow norm whatever is chosen", HOLD.fast, { [PAGE]: [["const p = pointOf(fund.gap[norm], k, vel, warm);", "const p = pointOf(fund.gap[126], k, vel, warm);"]] }],
-  ["gaining told by the gap and not by its speed", HOLD.plane, { [PAGE]: [["const tone = (r) => (r.now.y >= 0 ? \"up\" : \"down\");", "const tone = (r) => (r.now.x >= 0 ? \"up\" : \"down\");"]] }],
+  ["gaining told by the gap and not by its speed", HOLD.plane, { [PAGE]: [["const tone = (r) => L.toneOf(r.now.y);", "const tone = (r) => L.toneOf(r.now.x);"]] }],
   ["a light filled where the windows disagree", HOLD.plane, { [PAGE]: [["if (d.r.now.firm) point(", "if (d) point("]] }],
   ["the plane upside down", HOLD.plane, { [PAGE]: [["Y = (v) => y0 + (my - v) / (2 * my) * (y1 - y0)", "Y = (v) => y0 + (my + v) / (2 * my) * (y1 - y0)"]] }],
   ["the windows counted against the other norm", HOLD.split, { [PAGE]: [["held = all.filter((o) => o && quadOf(o) === q).length", "held = all.filter((o) => o && quadOf(o) === quadOf(all[3])).length"]] }],
