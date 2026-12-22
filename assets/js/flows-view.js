@@ -201,6 +201,8 @@
     if (!st.edge || st.edge.law !== law) st.edge = { law, a: law.F * Math.exp(Math.max(law.lo - 0.1 * law.half, law.at(0.008))), b: law.F * Math.exp(Math.min(law.hi + 0.35 * law.half, law.at(0.992))) };
     let { a, b } = st.edge;
     if (v) { const [x, y] = drawn(v); a = Math.min(a, x); b = Math.max(b, y); }
+    const p = v ? V.pricesOf(law, v) : st.market, low = Math.min(p[0], st.market[0]), high = Math.max(p[2], st.market[2]), wide = high - low;
+    a = Math.max(a, low - wide); b = Math.min(b, high + wide);
     const pad = (b - a) * 0.03;
     st.goal = [Math.max(0.01, a - pad), b + pad];
     if (now || !st.axis) st.axis = st.goal.slice();

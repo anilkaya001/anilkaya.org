@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
-import { ROOT, NAME, OTHER, DAYS, GONE, LIVE, SPOT, WALLS, card, quotes, quoteRows, strips, truth, worth, crossed, payOf, world, settled, after, state, thin, thinLaw } from "./lib/view-world.mjs";
+import { ROOT, NAME, OTHER, DAYS, GONE, LIVE, SPOT, WALLS, card, quotes, quoteRows, strips, truth, worth, crossed, payOf, world, settled, after, state, thin, thinLaw, HEAVY } from "./lib/view-world.mjs";
 import { texts, numbers, picture, clear, fits, drag, sentence, px, odds, bounded, money, MINUS, DASH } from "./lib/view-checks.mjs";
 import { VIEW, presetView, viewCdf, ratioAt, pricesOf } from "../shared/flows-quant-view.js";
 import { focusAudit } from "./lib/design2-audit.mjs";
@@ -122,6 +122,10 @@ if (runs("open")) {
   eq(await ring(calm.page), null, "nor at all for a reader who asked for less motion");
   await calm.ctx.close();
 
+  const roomy = async (page, rest = 0.3) => page.evaluate((least) => { const s = window.FlowsUI.view.state(), [a, b] = window.FlowsUI.view.stage.span, ends = [Math.min(s.prices[0], s.market[0]), Math.max(s.prices[2], s.market[2])], share = (ends[1] - ends[0]) / (b - a); return share >= least && ends[0] > a && ends[1] < b ? [] : [`eight in ten outcomes take ${Math.round(100 * share)}% of the picture's width`]; }, rest);
+  const fat = { api: { card: () => card(HEAVY), quotes: () => ({ status: "absent", ticker: NAME, rows: [], expiries: [] }) } }, tail = await W.open(fat);
+  for (const id of ["market", "higher", "wild", "site"]) { await press(tail.page, id); clean([...await roomy(tail.page), ...await clear(tail.page, `a heavy tail, ${id}`)], `A HEAVY TAIL, ${id}: eight in ten outcomes still take a third of the picture, and what lies past its edges is counted there`); }
+  await tail.ctx.close();
   const lone = await W.open({ api: thin() });
   clean(await few(lone.page), "FEW STRIKES: past the last one that is quoted the page says what the quotes bound and nothing finer, in the card, the legend and the table");
   clean(await clear(lone.page, "few strikes"), "FEW STRIKES: and the ideal's name stands at the short piece of line that is drawn");
@@ -153,6 +157,7 @@ if (runs("open")) {
     ["the lights that gain are red", swap(STAGE, [['v > 0 ? "up" : "down", k = v === null', 'v > 0 ? "down" : "up", k = v === null']]), site],
     ["the lights are the options' and not the view's", swap(STAGE, [["top = Math.ceil(c.has - 0.04);", "top = Math.ceil(c.had - 0.04);"], ["g.globalAlpha = k * clamp(c.has - r, 0, 1);", "g.globalAlpha = k * clamp(c.had - r, 0, 1) * 0;"]]), site],
     ["a chance past the quotes is printed as if it were priced", swap(KIT, [["x < law.lo ? most(law.left) : x > law.hi ? least(1 - law.right) : odds(law.cdf(x))", "odds(law.cdf(x))"]]), (m) => few(m.page), { api: thin() }],
+    ["a heavy tail takes the picture's width", swap(VIEWJS, [["    a = Math.max(a, low - wide); b = Math.min(b, high + wide);\n", ""]]), async (m) => { await press(m.page, "market"); return roomy(m.page); }, fat],
     ["the ideal's name stands where its line is not drawn", swap(STAGE, [["const x = a + (b - a) * u,", "const x = u * L.W,"]]), (m) => clear(m.page, "plant"), { api: thin() }],
     ["two in three are placed past the quotes", swap(KIT, [["const low = law.left > 0.16, high = law.right > 0.16;", "const low = false, high = false;"]]), (m) => few(m.page), { api: thin() }],
     ["a figure stands on another", swap(STAGE, [["const row = lanes.findIndex((r) => r.every(([a, b]) => left + w + 6 < a || left - 6 > b));", "const row = 0;"]]), (m) => clear(m.page, "plant"), { api: live, width: 390, height: 844, touch: true }],
