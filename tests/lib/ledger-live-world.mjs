@@ -17,11 +17,13 @@ export const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "../
 
 export const NOW = NOW_INTRADAY;
 
-export const HTML = PAGES.ledgerPage({ username: "test", live: true, books: true });
+export const served = (over = {}) => PAGES.designShell(PAGES.ledgerPage({ username: "test", ...over }), true);
 
-export const HTML_PAID = PAGES.ledgerPage({ username: "test", live: true });
+export const HTML = served({ live: true, books: true });
 
-export const HTML_OFF = PAGES.ledgerPage({ username: "test", live: false });
+export const HTML_PAID = served({ live: true });
+
+export const HTML_OFF = served({ live: false });
 
 const MIME = { ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".json": "application/json" };
 

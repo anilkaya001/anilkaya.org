@@ -12,9 +12,11 @@ import { dropKeeper } from "./inert-keeper.mjs";
 
 export const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
-export const HTML = PAGES.ledgerPage({ username: "test" });
+const served = (over = {}) => PAGES.designShell(PAGES.ledgerPage({ username: "test", ...over }), true);
 
-export const BOOKS = PAGES.ledgerPage({ username: "test", books: true });
+export const HTML = served();
+
+export const BOOKS = served({ books: true });
 
 export const JS = fs.readFileSync(path.join(ROOT, "assets/js/flows-sfc.js"), "utf8");
 

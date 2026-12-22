@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { FX, SESSION, CONTRACT, open, launch, until, settle, memberBody, nightlyBodies } from "./lib/flowlab-world.mjs";
+import { FX, SESSION, CONTRACT, open, launch, until, settle, landed, memberBody, nightlyBodies } from "./lib/flowlab-world.mjs";
 import { HttpError } from "../server/http.js";
 import { HEADS, LABELS, NOTES, STATES } from "../shared/flows-flowlab-copy.js";
 
@@ -742,17 +742,22 @@ CHECKS["dialog-width"] = async (browser, mutate) => {
     await until(s.page, () => !!document.getElementById("flInfo"));
     await s.page.evaluate(() => document.getElementById("flInfo").click());
     await until(s.page, () => document.getElementById("flInfoDlg").open);
-    const look = (id) => s.page.evaluate((q) => { const b = document.getElementById(q).getBoundingClientRect(); return { w: b.width, l: b.left, r: b.right, b: b.bottom, iw: document.documentElement.clientWidth, ih: innerHeight }; }, id);
+    const look = async (id) => {
+      await landed(s.page, id);
+      return s.page.evaluate((q) => { const d = document.getElementById(q), b = d.getBoundingClientRect(), t = d.querySelector(".body"), cs = getComputedStyle(t); return { w: b.width, l: b.left, r: b.right, t: b.top, b: b.bottom, iw: document.documentElement.clientWidth, ih: innerHeight, held: t.scrollHeight <= t.clientHeight + 1 || /auto|scroll/.test(cs.overflowY), under: t.getBoundingClientRect().bottom - b.bottom }; }, id);
+    };
     const phone = width < 900, r = await look("flInfoDlg"), want = phone ? width : 720;
+    const stands = (q) => q.t >= (phone ? 23.5 : 11.5) && q.held && q.under <= 0.5 && (phone ? Math.abs(q.b - q.ih) <= 1 : q.l >= 11.5 && q.r <= q.iw - 11.5 && q.b <= q.ih - 11.5);
     if (Math.abs(r.w - want) > 1) bad.push("info dialog at " + width + " is " + r.w + " wide, not " + want);
-    if (phone ? Math.abs(r.b - r.ih) > 1 : r.l < 11.5 || r.r > r.iw - 11.5) bad.push("info dialog at " + width + " does not stand where a dialog of its size stands: " + JSON.stringify(r));
+    if (!stands(r)) bad.push("info dialog at " + width + " does not stand where a dialog of its size stands: " + JSON.stringify(r));
     await s.page.evaluate(() => document.getElementById("flInfoDlg").close());
     await s.page.evaluate(() => document.querySelector('.fl-tab[data-view="groups"]').click());
     await until(s.page, () => !!document.getElementById("flMinutes"));
     await s.page.evaluate(() => document.getElementById("flMinutes").click());
-    await until(s.page, () => document.getElementById("flAll").open);
+    if (!(await until(s.page, () => document.getElementById("flAll").open && !!document.querySelector("#flAllB svg path.ln")))) bad.push("the group dialog at " + width + " draws no line");
     const g = await look("flAll"), wide = phone ? width : 1080;
-    if (Math.abs(g.w - wide) > 1 || (phone ? Math.abs(g.b - g.ih) > 1 : g.l < 11.5 || g.r > g.iw - 11.5)) bad.push("group dialog at " + width + " is not " + wide + " wide: " + JSON.stringify(g));
+    if (Math.abs(g.w - wide) > 1) bad.push("group dialog at " + width + " is not " + wide + " wide: " + JSON.stringify(g));
+    if (!stands(g)) bad.push("group dialog at " + width + " does not stand where a dialog of its size stands: " + JSON.stringify(g));
     await s.close();
   }
   return bad;
