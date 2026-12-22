@@ -775,7 +775,7 @@ export function buildExpiry(input) {
   if (!slice) return null;
   return expiryFromFit({
     expiry, T, dte: calendarDays(asOfDay, expiry), sessions: sessionsBetween(asOfDay, expiry), hSessions: remainingSessions(asOfMs, expiry),
-    monthly: isMonthly(expiry), forward: fwd, slice, points: prepared.points, rows: clean,
+    monthly: isMonthly(expiry), forward: fwd, slice, points: prepared.points, rows: clean, firstAfter: !!(input.event && input.event.firstAfter),
   });
 }
 
@@ -829,8 +829,14 @@ function settleSlices(list) {
   return { list: next, surface: next.length < 2 ? null : surface, clean };
 }
 
-function takeCurves({ list, surface, clean }, curve) {
-  const got = curve(list.map((e) => ({ slice: e.slice, points: e.points }))), taken = new Map();
+const sliceWithout = (list) => (i) => (f, folds) => {
+  const e = list[i], points = e.points.filter((_, j) => j % folds !== f), event = e.firstAfter ? { firstAfter: true, sigmaD: null } : null;
+  const slice = fitSlice({ F: e.F, D: e.D, T: e.T, points, prev: i ? list[i - 1].slice : null, event });
+  return slice ? settleSlices(list.map((x, j) => (j === i ? { ...e, points, slice } : x))).list[i].slice : null;
+};
+
+function takeCurves({ list, surface, clean }, curve, raw) {
+  const got = curve(list.map((e) => ({ slice: e.slice, points: e.points })), { refit: sliceWithout(raw) }), taken = new Map();
   const next = list.map((e, i) => {
     const slice = got[i] && got[i].slice;
     if (!slice) return e;
@@ -845,7 +851,7 @@ function takeCurves({ list, surface, clean }, curve) {
 export function settleExpiries(list, { curve = null } = {}) {
   if (!Array.isArray(list) || !list.length) return { list, surface: null };
   const settled = settleSlices(list);
-  return typeof curve === "function" ? takeCurves(settled, curve) : { list: settled.list, surface: settled.surface };
+  return typeof curve === "function" ? takeCurves(settled, curve, list) : { list: settled.list, surface: settled.surface };
 }
 
 export function expiryFit(e) {
@@ -863,7 +869,7 @@ export function expiryFromFit(input) {
   const quoteCache = new Map();
   return {
     expiry, T, dte: input.dte, sessions: input.sessions, hSessions: fin(input.hSessions) ? input.hSessions : input.sessions, monthly: input.monthly,
-    F: fwd.F, D: fwd.D, r: fwd.r, qImpl: fwd.q, forward: fwd, slice,
+    F: fwd.F, D: fwd.D, r: fwd.r, qImpl: fwd.q, forward: fwd, slice, firstAfter: input.firstAfter === true,
     points: Array.isArray(input.points) ? input.points : { length: fin(input.points) ? input.points : 0 }, rows: clean,
     callStrikes: listedStrikes(clean, "C"), putStrikes: listedStrikes(clean, "P"),
     quoteOf: (type, K) => {
@@ -1142,7 +1148,8 @@ export function runEngine(input) {
 }
 
 function bandsOf(e, curve) {
-  const bands = curve ? packBands(e.points, Math.sqrt(sliceTotalVariance(e.slice, 0) || 0)) : null;
+  const missed = (p) => { const iv = sliceVolK(e.slice, p.k); return !(iv >= p.ivBid - 1e-12 && iv <= p.ivAsk + 1e-12); };
+  const bands = curve ? packBands(e.points, Math.sqrt(sliceTotalVariance(e.slice, 0) || 0), missed) : null;
   return bands ? { bands } : {};
 }
 

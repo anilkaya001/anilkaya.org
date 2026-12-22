@@ -19,12 +19,12 @@ export function curveKeeper(solve = curveChain) {
   const held = new Map(), tally = { chains: 0, again: 0, failed: 0, ms: 0 };
   return {
     tally,
-    chain(list) {
+    chain(list, help) {
       const key = chainKey(list), kept = held.get(key);
       if (kept) { tally.again++; return kept; }
       const from = process.cpuUsage();
       let got;
-      try { got = solve(list); } catch { tally.failed++; got = list.map(() => ({ slice: null, mode: "slice", why: "solver" })); }
+      try { got = solve(list, help); } catch { tally.failed++; got = list.map(() => ({ slice: null, mode: "slice", why: "solver" })); }
       const used = process.cpuUsage(from);
       tally.ms += (used.user + used.system) / 1000;
       tally.chains++;

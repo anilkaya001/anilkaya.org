@@ -61,6 +61,10 @@ function battery(M, stopAtFirst = false) {
     try { got = [fit(keeper.chain), fit(keeper.chain)]; } catch { got = null; }
     const plain = fit(null), of = (b) => JSON.stringify(b.built.map((e) => e.slice));
     rule("A CHAIN THAT CANNOT BE SOLVED KEEPS ITS SLICES, IS COUNTED ONCE AND IS NOT TRIED AGAIN", got !== null && of(got[0]) === of(plain) && of(got[1]) === of(plain) && keeper.tally.failed === 1 && calls === 1);
+    let refit = null;
+    fit(M.curveKeeper((list, help) => { refit = help && help.refit; return list.map(() => ({ slice: null })); }).chain);
+    const without = typeof refit === "function" ? refit(3) : null, left = without && [0, 1, 2, 3, 4].map((f) => without(f, 5));
+    rule("THE SOLVER CAN ASK FOR ANY SLICE AS IT WOULD BE WITHOUT A FIFTH OF ITS QUOTES", !!left && left.every((s) => s && s.T === plain.built[3].slice.T && JSON.stringify(s.params) !== JSON.stringify(plain.built[3].slice.params)) && new Set(left.map((s) => JSON.stringify(s.params))).size === 5);
   }
   {
     const shares = M.emptyShares(), smile = (method, twoSided, fitInTwoSided) => ({ smile: { method, twoSided, fitInTwoSided } });
@@ -111,7 +115,8 @@ const PLANTS = [
   ["a chain known without its slices", { [CURVES]: [["...Object.keys(slice.params).sort().map((k) => quoted(slice.params[k]))", ""]] }],
   ["a chain known without its slices' kinds", { [CURVES]: [["words.push(slice ? slice.method : \"none\");", "words.push(\"slice\");"]] }],
   ["a chain known by the order its parameters were written in", { [CURVES]: [["Object.keys(slice.params).sort().map(", "Object.keys(slice.params).map("]] }],
-  ["a chain that fails stops the night", { [CURVES]: [["try { got = solve(list); } catch { tally.failed++; got = list.map(() => ({ slice: null, mode: \"slice\", why: \"solver\" })); }", "got = solve(list);"]] }],
+  ["a chain that fails stops the night", { [CURVES]: [["try { got = solve(list, help); } catch { tally.failed++; got = list.map(() => ({ slice: null, mode: \"slice\", why: \"solver\" })); }", "got = solve(list);"]] }],
+  ["the solver not told how to rebuild a slice", { [CURVES]: [["got = solve(list, help); } catch", "got = solve(list); } catch"]] }],
   ["a failure not counted", { [CURVES]: [["catch { tally.failed++; got =", "catch { got ="]] }],
   ["the share counted from any expiry", { [CURVES]: [["if (s.twoSided >= 20 && ", "if ("]] }],
   ["a slice with a bent wing counted as a curve", { [CURVES]: [["s.method === \"curve\" && s.bent !== true", "s.method === \"curve\""]] }],

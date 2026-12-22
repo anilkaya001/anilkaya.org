@@ -1,4 +1,4 @@
-import { CURVE_LINES, curveSlice, fitCurve, hasDensity, heldOutScore, isTwoSided, quoteScore } from "./flows-quant-curve-fit.js";
+import { CURVE_LINES, curveSlice, fitCurve, hasDensity, heldOutScore, isTwoSided, leftOutScore, quoteScore } from "./flows-quant-curve-fit.js";
 import { curveSpline, pava, sliceSvi, sliceTotalVariance, storedParams } from "./flows-quant-smile.js";
 
 export const CURVE_WHY = Object.freeze({
@@ -7,7 +7,7 @@ export const CURVE_WHY = Object.freeze({
   inside: "its parametric slice already lies inside every quote",
   solver: "the programme did not settle",
   share: "the curve is not inside more quotes than the slice",
-  held: "the curve predicts held-out quotes worse than the slice fits them",
+  held: "the curve predicts left-out quotes worse than its slice does",
   density: "the stored curve has a negative density",
   calendar: "the curve crosses a neighbouring expiry",
 });
@@ -60,46 +60,64 @@ function boundary(rows, i, side) {
   };
 }
 
-export function curveChain(list) {
-  const L = CURVE_LINES;
-  const rows = list.map((e) => {
-    const own = e && e.slice ? e.slice : null, points = e && Array.isArray(e.points) ? e.points : [], two = points.filter(isTwoSided);
-    const base = own && own.method !== "curve" ? { ...own, params: storedParams(own), raw: undefined } : null;
-    const row = { own, points, base, why: null, mode: "slice", slice: own, free: null, held: null, score: null, gain: 0, firm: 1, bends: false, whole: true, kLo: Infinity, kHi: -Infinity };
-    if (!base || !(sliceTotalVariance(base, 0) > 0)) return { ...row, why: "slice" };
-    if (two.length < L.MIN_QUOTES) return { ...row, why: "few" };
-    const score = quoteScore(base, points);
-    return { ...row, score, bends: true, whole: hasDensity(base), why: score.inside === score.n ? "inside" : null, kLo: two[0].k, kHi: two[two.length - 1].k };
-  });
-  const drop = (row, why) => { if (row.mode === "curve") row.why = why; row.mode = "slice"; row.slice = row.own; row.bends = false; };
-  const drawn = (row, floor, cap, firm) => {
-    const wing = row.mode === "wing", fit = fitCurve({ points: row.points, T: row.base.T, base: row.base, floor, cap, firm, wing });
-    const slice = fit.ok ? curveSlice(row.base, row.points, fit.knots, wing) : null, s = slice ? quoteScore(slice, row.points) : null;
-    if (!s) return { why: "solver" };
-    if (wing ? s.inside < row.score.inside : s.inside <= row.score.inside) return { why: "share" };
-    return slice.checks.ok ? { why: null, slice, gain: s.inside - row.score.inside, floor, cap, firm, held: null } : { why: "density" };
-  };
-  const draw = (row, floor, cap) => { const { why, ...got } = drawn(row, floor, cap, row.firm); if (!why) Object.assign(row, got); return why; };
-  const predicts = (row) => {
-    if (row.mode === "wing") return true;
-    if (!row.held) row.held = heldOutScore({ points: row.points, T: row.base.T, base: row.base, floor: row.floor, cap: row.cap, firm: row.firm });
-    return !!row.held && row.held.rmse <= row.score.rmse;
-  };
-  for (const row of rows) {
-    if (row.why) continue;
+function rowOf(e) {
+  const L = CURVE_LINES, own = e && e.slice ? e.slice : null, points = e && Array.isArray(e.points) ? e.points : [], two = points.filter(isTwoSided);
+  const base = own && own.method !== "curve" ? { ...own, params: storedParams(own), raw: undefined } : null;
+  const row = { own, points, base, why: null, mode: "slice", slice: own, free: null, held: null, score: null, gain: 0, firm: 1, bends: false, whole: true, kLo: Infinity, kHi: -Infinity };
+  if (!base || !(sliceTotalVariance(base, 0) > 0)) return { ...row, why: "slice" };
+  const score = quoteScore(base, points), whole = hasDensity(base);
+  if (two.length < L.MIN_QUOTES) return { ...row, score, whole, why: "few" };
+  return { ...row, score, bends: true, whole, why: score.inside === score.n ? "inside" : null, kLo: two[0].k, kHi: two[two.length - 1].k };
+}
+
+const drop = (row, why) => { if (row.mode === "curve") row.why = why; row.mode = "slice"; row.slice = row.own; row.bends = false; };
+const bend = (row) => { if (row.mode === "slice" && row.bends) { row.mode = "wing"; row.bends = false; } };
+
+function drawn(row, floor, cap, firm, { shape = null, yields = false } = {}) {
+  const wing = row.mode === "wing", fit = fitCurve({ points: yields ? [] : row.points, T: row.base.T, base: row.base, floor, cap, firm, wing, shape });
+  const slice = fit.ok ? curveSlice(row.base, row.points, fit.knots, wing) : null, s = slice ? quoteScore(slice, row.points) : null;
+  if (!s) return { why: "solver" };
+  if (!yields && (wing ? s.inside < row.score.inside : s.inside <= row.score.inside)) return { why: "share" };
+  return slice.checks.ok ? { why: null, slice, gain: s.inside - row.score.inside, floor, cap, firm, held: null } : { why: "density" };
+}
+
+function draw(row, floor, cap) {
+  const { why, ...got } = drawn(row, floor, cap, row.firm);
+  if (!why) Object.assign(row, got);
+  return why;
+}
+
+function predicts(row) {
+  if (row.mode === "wing") return true;
+  if (!row.held) row.held = heldOutScore({ points: row.points, T: row.base.T, base: row.base, floor: row.floor, cap: row.cap, firm: row.firm });
+  if (!row.held) return false;
+  if (row.held.rmse <= row.score.rmse) return true;
+  const own = row.without ? leftOutScore(row.points, row.without) : null;
+  return !!own && row.held.near <= own.near;
+}
+
+function alone(row) {
+  if (!row.why) {
     row.mode = "curve";
     const why = draw(row, null, null) || (predicts(row) ? null : "held");
     if (why) { drop(row, why); row.bends = why === "held"; } else row.free = row.slice;
   }
-  const chain = rows.filter((row) => row.own), tied = new Set(), bend = (row) => { if (row.mode === "slice" && row.bends) { row.mode = "wing"; row.bends = false; } };
-  for (const row of chain) if (row.mode === "slice" && row.bends && !row.whole) {
+  if (row.mode === "slice" && row.bends && !row.whole) {
     bend(row);
     if (draw(row, null, null)) drop(row); else row.free = row.slice;
   }
+  return row;
+}
+
+const clear = (chain, i, slice) => (i === 0 || calendarRoom(chain[i - 1].slice, slice) >= 0) && (i + 1 === chain.length || calendarRoom(slice, chain[i + 1].slice) >= 0);
+const crossed = (chain) => chain.map((row, i) => i).filter((i) => i > 0 && (chain[i - 1].mode !== "slice" || chain[i].mode !== "slice") && calendarRoom(chain[i - 1].slice, chain[i].slice) < 0);
+const wallOf = (slice, other) => (other ? wall(other.slice, calendarReach(slice, other.slice)) : null);
+
+function settle(chain) {
+  const L = CURVE_LINES, tied = new Set();
   for (let i = 1; i < chain.length; i++) if (calendarRoom(chain[i - 1].slice, chain[i].slice) < 0) { bend(chain[i - 1]); bend(chain[i]); }
-  const crossed = () => chain.map((row, i) => i).filter((i) => i > 0 && (chain[i - 1].mode !== "slice" || chain[i].mode !== "slice") && calendarRoom(chain[i - 1].slice, chain[i].slice) < 0);
   for (let pass = 0; pass < 8 * chain.length; pass++) {
-    const bad = crossed();
+    const bad = crossed(chain);
     if (!bad.length) {
       const poor = [...tied].filter((i) => chain[i].mode !== "slice" && !predicts(chain[i]));
       if (!poor.length) break;
@@ -116,21 +134,48 @@ export function curveChain(list) {
     }
     for (const i of tied) if (chain[i].mode !== "slice" && draw(chain[i], boundary(chain, i, -1), boundary(chain, i, 1))) drop(chain[i], "calendar");
   }
-  const clear = (i, slice) => (i === 0 || calendarRoom(chain[i - 1].slice, slice) >= 0) && (i + 1 === chain.length || calendarRoom(slice, chain[i + 1].slice) >= 0);
-  chain.forEach((row, i) => { if (row.mode === "wing" && row.whole && clear(i, row.own)) drop(row); });
+  chain.forEach((row, i) => { if (row.mode === "wing" && row.whole && clear(chain, i, row.own)) drop(row); });
   const redrawn = (row, i) => {
-    const curve = row.mode === "curve", mode = curve ? "curve" : "wing";
-    if (!row.score || row.mode === "wing" || (curve ? row.gain === row.score.n - row.score.inside : clear(i, row.slice))) return false;
-    const [floor, cap] = [chain[i - 1], chain[i + 1]].map((other) => (other ? wall(other.slice, calendarReach(row.slice, other.slice)) : null));
-    for (let firm = 1; firm <= L.CAL_FIRMEST; firm *= L.CAL_FIRMER) {
-      const { why, ...got } = drawn({ ...row, mode }, floor, cap, firm), next = { ...row, mode, ...got };
-      if (why || (curve && !(next.gain > row.gain))) return false;
-      if (clear(i, next.slice)) return predicts(next) && !!Object.assign(row, next);
-    }
-    return false;
+    const [floor, cap] = [chain[i - 1], chain[i + 1]].map((other) => wallOf(row.slice, other)), more = row.mode === "curve" && row.gain < row.score.n - row.score.inside;
+    const modes = row.mode === "slice" ? [row.why === "calendar" ? "curve" : null, clear(chain, i, row.slice) ? null : "wing"] : [more ? "curve" : null];
+    return modes.filter(Boolean).some((mode) => {
+      for (let firm = 1; firm <= L.CAL_FIRMEST; firm *= L.CAL_FIRMER) {
+        const { why, ...got } = drawn({ ...row, mode }, floor, cap, firm), next = { ...row, mode, ...got };
+        if (why || (more && !(next.gain > row.gain))) return false;
+        if (clear(chain, i, next.slice)) return predicts(next) && !!Object.assign(row, next, { why: mode === "curve" ? null : row.why });
+      }
+      return false;
+    });
   };
   for (let pass = 0; pass < L.SWEEPS && chain.map(redrawn).some(Boolean); pass++);
-  for (let bad = crossed(); bad.length; bad = crossed()) for (const i of bad) for (const j of [i - 1, i]) drop(chain[j], "calendar");
+  for (let bad = crossed(chain); bad.length; bad = crossed(chain)) for (const i of bad) for (const j of [i - 1, i]) drop(chain[j], "calendar");
+}
+
+function timeBetween(row, before, after) {
+  if (!after) return (k) => sliceTotalVariance(row.base, k);
+  const from = before ? before.slice.T : 0, share = (row.base.T - from) / (after.slice.T - from);
+  return (k) => { const a = before ? sliceTotalVariance(before.slice, k) : 0; return a + (sliceTotalVariance(after.slice, k) - a) * share; };
+}
+
+function seat(row, before, after) {
+  const L = CURVE_LINES, beside = [before, row, after].filter(Boolean), i = beside.indexOf(row);
+  if (row.whole && clear(beside, i, row.own)) return;
+  const shape = timeBetween(row, before, after), next = { ...row, mode: "wing" };
+  for (const yields of [false, true]) for (let firm = 1; firm <= L.CAL_FIRMEST; firm *= L.CAL_FIRMER) {
+    const { why, ...got } = drawn(next, wallOf(row.own, before), wallOf(row.own, after), firm, { shape, yields });
+    if (!why && clear(beside, i, got.slice)) return void Object.assign(row, next, got);
+  }
+}
+
+export function curveChain(list, { refit = null } = {}) {
+  const rows = list.map((e, i) => alone({ ...rowOf(e), without: refit ? refit(i) : null })), chain = rows.filter((row) => row.own);
+  const thin = chain.filter((row) => row.why === "few"), done = new Set(chain.filter((row) => !thin.includes(row)));
+  settle([...done]);
+  for (const row of thin.sort((a, b) => b.score.n - a.score.n)) {
+    const at = chain.indexOf(row);
+    seat(row, chain.slice(0, at).filter((x) => done.has(x)).pop() || null, chain.slice(at + 1).find((x) => done.has(x)) || null);
+    done.add(row);
+  }
   const beside = (row) => { const i = chain.indexOf(row), room = [[i - 1, i], [i, i + 1]].filter(([a, b]) => a >= 0 && b < chain.length).map(([a, b]) => calendarRoom(chain[a].slice, chain[b].slice)); return room.length ? { ok: true, worstGap: Math.min(...room) } : null; };
   return rows.map((row) => ({
     slice: row.mode === "slice" ? null : { ...row.slice, checks: { ...row.slice.checks, calendar: beside(row) } },

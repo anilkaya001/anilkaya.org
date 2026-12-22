@@ -27,6 +27,7 @@ export const CURVE_LINES = Object.freeze({
   SETTLED: 1e-3,
   NEARLY: 3e-2,
   FOLDS: 5,
+  FAR: 3,
   DENSITY_POINTS: 2000,
   DENSITY_REACH: 1.5,
   SLICE_REACH: 8,
@@ -191,8 +192,11 @@ function readQuotes(points, T, variance) {
 
 const second = (i) => [[i - 1, 1], [i, -2], [i + 1, 1]];
 
+const MIN_ALONE = 3;
+
 function pullToQuotes(job, quotes, wing) {
   const L = CURVE_LINES, { fixed, rows, base, w0 } = job, at = job.ladder.rows(quotes.map((q) => q.k / job.sd));
+  if (!quotes.length) for (let i = 0; i < job.ladder.n; i++) { fixed.blend(job.ladder.knots, "w", i, 1 / job.prior[i]); fixed.square(L.PULL, 1); }
   quotes.forEach((q, i) => {
     const scale = 1 / q.half, own = wing ? sliceTotalVariance(base, q.k) / w0 : q.mid;
     fixed.blend(at, "w", i, scale);
@@ -279,16 +283,16 @@ const densityAt = (table, r, y, sd) => {
   return w > 0 ? densityOn(table.x[r], w, evalRow(table, "p", r, y), evalRow(table, "q", r, y), sd) : -1;
 };
 
-export function fitCurve({ points, T, base, floor = null, cap = null, firm = 1, wing = false }) {
+export function fitCurve({ points, T, base, floor = null, cap = null, firm = 1, wing = false, shape = null }) {
   const L = CURVE_LINES, fail = (why) => ({ ok: false, why, knots: null, rounds: 0 });
   const w0 = base ? sliceTotalVariance(base, 0) : null;
   if (!(w0 > 0) || !(T > 0)) return fail("slice");
   const sd = Math.sqrt(w0), quotes = readQuotes(points || [], T, w0);
-  if (quotes.length < 3) return fail("few");
-  const zq = quotes.map((q) => q.k / sd), zLo = Math.min(...zq), zHi = Math.max(...zq);
+  if (quotes.length < (shape ? 0 : MIN_ALONE)) return fail("few");
+  const zq = quotes.length ? quotes.map((q) => q.k / sd) : [0], zLo = Math.min(...zq), zHi = Math.max(...zq);
   const { j0, n } = ladderRange(zLo, zHi), ladder = ladderFor(j0, n), { z, knots, checks } = ladder;
-  const prior = Float64Array.from(z, (x) => sliceTotalVariance(base, x * sd) / w0);
-  if (!prior.every((v) => fin(v) && v > 0)) return fail("slice");
+  const own = Float64Array.from(z, (x) => sliceTotalVariance(base, x * sd) / w0), prior = shape ? Float64Array.from(z, (x) => shape(x * sd) / w0) : own;
+  if (![own, prior].every((list) => list.every((v) => fin(v) && v > 0))) return fail("slice");
   const job = { ladder, base, sd, w0, prior, fixed: normalEquations(n), rows: rowStore(2 * quotes.length + 3 * checks.m + n + 8, 4) };
   pullToQuotes(job, quotes, wing);
   keepSmooth(job, zLo, zHi);
@@ -309,7 +313,7 @@ export function fitCurve({ points, T, base, floor = null, cap = null, firm = 1, 
     for (let r = 0; r < checks.m; r++) lowest = Math.min(lowest, densityAt(checks, r, y, sd));
     if (lowest >= L.G_OK && move < (round > 1 ? L.NEARLY : L.SETTLED)) break;
   }
-  const ratios = Float64Array.from(z, (_, i) => evalRow(knots, "w", i, y) / prior[i]);
+  const ratios = Float64Array.from(z, (_, i) => evalRow(knots, "w", i, y) / own[i]);
   return ratios.every(fin) ? { ok: true, why: null, knots: codeOf(j0, ratios), rounds: round } : fail("solver");
 }
 
@@ -321,29 +325,39 @@ export function curveSlice(base, points, knots, bent = false) {
 }
 
 export function quoteScore(slice, points) {
-  let n = 0, inside = 0, sum = 0;
+  const L = CURVE_LINES;
+  let n = 0, inside = 0, sum = 0, near = 0;
   for (const p of points) {
     if (!isTwoSided(p)) continue;
-    const w = sliceTotalVariance(slice, p.k), iv = w > 0 ? Math.sqrt(w / slice.T) : 0;
+    const w = sliceTotalVariance(slice, p.k), iv = w > 0 ? Math.sqrt(w / slice.T) : 0, miss = Math.abs(iv - p.iv);
+    const most = L.FAR * Math.max((p.ivAsk - p.ivBid) / 2, L.WIDTH_FLOOR);
     n++;
     if (iv >= p.ivBid - 1e-12 && iv <= p.ivAsk + 1e-12) inside++;
-    sum += (iv - p.iv) * (iv - p.iv);
+    sum += miss * miss;
+    near += Math.min(miss, most) ** 2;
   }
-  return { n, inside, share: n ? inside / n : null, rmse: n ? Math.sqrt(sum / n) : null };
+  return { n, inside, share: n ? inside / n : null, rmse: n ? Math.sqrt(sum / n) : null, near: n ? Math.sqrt(near / n) : null };
+}
+
+export function leftOutScore(points, sliceWithout) {
+  const F = CURVE_LINES.FOLDS;
+  let n = 0, inside = 0, sum = 0, near = 0;
+  for (let f = 0; f < F; f++) {
+    const slice = sliceWithout(f, F);
+    if (!slice) return null;
+    const s = quoteScore(slice, points.filter((_, i) => i % F === f));
+    if (!s.n) continue;
+    n += s.n; inside += s.inside; sum += s.rmse * s.rmse * s.n; near += s.near * s.near * s.n;
+  }
+  return n ? { n, inside, share: inside / n, rmse: Math.sqrt(sum / n), near: Math.sqrt(near / n) } : null;
 }
 
 export function heldOutScore({ points, T, base, floor = null, cap = null, firm = 1 }) {
-  const F = CURVE_LINES.FOLDS;
-  let n = 0, inside = 0, sum = 0;
-  for (let f = 0; f < F; f++) {
+  return leftOutScore(points, (f, F) => {
     const fit = fitCurve({ points: points.filter((_, i) => i % F !== f), T, base, floor, cap, firm });
     const slice = fit.ok ? { ...base, method: "curve", base: base.method, knots: fit.knots } : null;
-    if (!slice || !curveSpline(slice)) return null;
-    const s = quoteScore(slice, points.filter((_, i) => i % F === f));
-    if (!s.n) continue;
-    n += s.n; inside += s.inside; sum += s.rmse * s.rmse * s.n;
-  }
-  return n ? { n, inside, share: inside / n, rmse: Math.sqrt(sum / n) } : null;
+    return slice && curveSpline(slice) ? slice : null;
+  });
 }
 
 const AT = new Float64Array(3);
