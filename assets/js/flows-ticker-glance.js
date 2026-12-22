@@ -436,7 +436,7 @@
     const rows = m.xp ? m.xp.rows : [];
     const gW = clamp(Math.round(W * 0.15), 80, 150), sW = clamp(Math.round(W * 0.2), 104, 230), RG = 8, LW = 64;
     const railW = LW + gW + sW + 2 * RG + 6;
-    const rail = rows.length > 0 && !narrow && W - railW - 44 >= RAIL_PLOT_MIN;
+    const rail = rows.length > 0 && !narrow && W - railW - 44 >= (window.FlowsUI.lux ? 196 : RAIL_PLOT_MIN);
     const stack = rows.length > 0 && !rail;
     const phone = narrow || stack;
     const hasProf = !phone && !rail && !cdl && m.bars.length > 0;

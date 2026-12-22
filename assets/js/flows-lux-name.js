@@ -757,7 +757,10 @@
   const roomy = matchMedia("(min-width: 1800px)");
   function measure() {
     if (!idEl || !gap) return;
-    const a = idEl.getBoundingClientRect(), g = gap.getBoundingClientRect(), fixed = getComputedStyle(idEl).position === "fixed", was = parseFloat(gap.style.marginLeft) || 0;
+    delete idEl.dataset.tight;
+    const g = gap.getBoundingClientRect(), fixed = getComputedStyle(idEl).position === "fixed", was = parseFloat(gap.style.marginLeft) || 0;
+    if (fixed && idEl.getBoundingClientRect().right + 12 > g.right) idEl.dataset.tight = "";
+    const a = idEl.getBoundingClientRect();
     const want = fixed ? bound(Math.round(a.right + 16 - g.left + was), 0, Math.floor(g.right - g.left + was)) : 0;
     if (want !== was) gap.style.marginLeft = want ? want + "px" : "";
     const line = sayEl && sayEl.querySelector(".ft-strip-line");
