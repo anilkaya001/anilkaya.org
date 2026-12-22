@@ -173,6 +173,8 @@ const { css, report } = await buildGlass();
   const sheets = report.files.map((f) => [f, fs.readFileSync(path.join(ROOT, "assets/css", f), "utf8")]);
   const old = (r) => r.ctx.some((c) => /^@supports\s*\(\s*corner-shape/.test(c));
   const settled = (r) => r.selectors.every((s) => s.includes(G2_FINAL));
+  const kitOf = new Set(fs.readdirSync(path.join(ROOT, "assets/css")).filter((f) => /^flows-lux[\w-]*\.css$/.test(f)).flatMap((f) => parseRules(fs.readFileSync(path.join(ROOT, "assets/css", f), "utf8"), f)).filter((r) => r.decls.has("border-radius")).flatMap((r) => r.selectors));
+  const designs = (r) => r.selectors.some((s) => s.includes(G2_FINAL) || kitOf.has(unnest(s)));
   let declared = 0;
   const radiiOf = new Map();
   for (const [f, text] of sheets) {
@@ -195,10 +197,10 @@ const { css, report } = await buildGlass();
 
   ok(!/--g2-/.test(tier1) && !/var\(--g2/.test(tier1), "THE NATIVE TIER DECLARES NO CUSTOM PROPERTY OF ITS OWN: an element is matched by the mirror of its radius rule and takes two declarations, nothing is computed for it");
   ok(!tier1.includes("@scope") && !/!important; border-radius[^;]*;\s*\}/.test(tier1.replace(/corner-shape: [^;]+ !important; border-radius: [^;]+ !important;/g, "")), "and no scope and no keyed list: a rule carries !important only where its source did");
-  const native = rulesOf(tier1);
+  const whole = rulesOf(tier1), native = whole.filter((r) => !designs(r));
   eq(native.reduce((n, r) => n + r.selectors.length, 0), declared, `the native tier holds one rule for every mirrored selector (${declared})`);
   const FORM = /^corner-shape: (superellipse\(1\.6\)|superellipse\(1\.25\)|round|inherit|unset|revert|revert-layer)( !important)?; border-radius: ([^;]+?)( !important)?;$/;
-  ok(native.every((r) => FORM.test(r.body)), "each native rule is corner-shape and border-radius together, so a later rule never keeps half of an earlier one");
+  ok(whole.every((r) => FORM.test(r.body)), "each native rule is corner-shape and border-radius together, so a later rule never keeps half of an earlier one");
   const k = (role) => `superellipse(${role.k})`;
   const scale = G.G2_ROLES.pane.scale;
   let literal = 0, capsules = 0, squares = 0;
@@ -345,9 +347,18 @@ const { css, report } = await buildGlass();
     if (!(kit(f) || settled(r)) || old(r) || !r.decls.has("border-radius")) continue;
     for (const sel of r.selectors) finals.set(r.ctx.join(" ") + "\n" + sel, sel);
   }
+  const stated = new Set([...report.files, ...fs.readdirSync(path.join(ROOT, "assets/css")).filter(kit)].flatMap((f) => parseRules(fs.readFileSync(path.join(ROOT, "assets/css", f), "utf8"), f)).filter((r) => r.decls.has("border-radius")).map((r) => r.decls.get("border-radius")));
   const faults = (built) => {
     const bad = [], one = built.css.indexOf("@supports " + G2_TIER1 + " {"), two = built.css.indexOf("@supports " + G2_TIER2 + " {");
-    if (built.css.slice(one, two).includes(G2_FINAL)) bad.push("the native tier scales a radius that is already a corner box");
+    const native = rulesOf(built.css.slice(one, two)), first = native.findIndex(designs), box = (r) => /border-radius: ([^;]+);/.exec(r.body)[1];
+    const said = native.filter(designs);
+    if (said.some((r) => /calc\(|px \/ |var\(--g2/.test(r.body)) || said.some((r) => !stated.has(box(r)))) bad.push("the native tier scales a radius that is already a corner box");
+    if (first < 0 || native.slice(first).some((r) => !designs(r))) bad.push("an older radius stands after the design's own");
+    if (said.some((r) => /var\(--lx-r/.test(box(r)) && !/^corner-shape: superellipse\(1\.6\);/.test(r.body))) bad.push("a corner of the design is left round");
+    const told = new Set(said.flatMap((r) => r.selectors.map(unnest))), lost = [...finals.values()].filter((s) => !told.has(s));
+    if (lost.length) bad.push("an older radius still wins on " + lost.slice(0, 3).join(" and "));
+    const lead = said.findIndex((r) => r.selectors.map(unnest).includes('.flows-body[data-lux="1"] .ui-card')), page = said.findIndex((r) => r.selectors.map(unnest).some((s) => s.includes(".hm-stage")));
+    if (!(lead >= 0 && lead < page)) bad.push("a page's radius stands before the kit's");
     const all = rulesOf(built.css.slice(two)), lines = all.filter((r) => r.selectors.some((s) => s.includes(G2_FINAL)));
     if (lines.some((r) => /border-radius|clip-path/.test(r.body))) bad.push("the path tier recuts one");
     const free = new Set(all.filter((r) => r.body === "--g2-k: initial; --g2-f: initial;").flatMap((r) => r.selectors.map(unnest)));
@@ -356,8 +367,8 @@ const { css, report } = await buildGlass();
     return bad;
   };
   ok(finals.size > 60, `the design's own rules state ${finals.size} radii`);
-  eq([faults({ css, report }), report.final], [[], finals.size], "THE DESIGN'S OWN RADII ARE FINAL: they are corner boxes already, so the native tier leaves them alone and the path tier takes the older clip off exactly the elements they restyle");
-  for (const [name, swap] of [["a final radius scaled like a design radius", [["const final = (r) => r.selectors.every((s) => s.includes(G2_FINAL));", "const final = () => false;"]]], ["an older clip left on a final radius", [['emit(t2, ctx, [...list], "--g2-k: initial; --g2-f: initial;");', ""]]]]) {
+  eq([faults({ css, report }), report.final], [[], finals.size], "THE DESIGN'S OWN RADII ARE FINAL: they are corner boxes already, so the native tier restates them unscaled, last and at the weight of the mirror it would otherwise lose to, and the path tier takes the older clip off exactly the elements they restyle");
+  for (const [name, swap] of [["a final radius scaled like a design radius", [["const final = (r) => r.selectors.every((s) => s.includes(G2_FINAL));", "const final = () => false;"]]], ["a final radius left to a lighter rule than the mirror of the old one", [["    emit(t1, r.ctx, r.selectors, d1(shape, value, bang));", "    if (false) emit(t1, r.ctx, r.selectors, d1(shape, value, bang));"]]], ["a final radius scaled once more", [["emit(t1, r.ctx, r.selectors, d1(shape, value, bang));", "emit(t1, r.ctx, r.selectors, d1(shape, scaled(value), bang));"]]], ["a page's radius before the kit's", [["layer(a.file) - layer(b.file)", "layer(b.file) - layer(a.file)"]]], ["a corner of the design left round", [["/var\\(--lx-r/.test(value) ? `superellipse(${num(corner.k)})`", "/var\\(--lx-r/.test(value) ? \"round\""]]], ["an older clip left on a final radius", [['emit(t2, ctx, [...list], "--g2-k: initial; --g2-f: initial;");', ""]]]]) {
     const wrong = await loadMutated("scripts/build-flows-glass.mjs", [...swap, ['path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")', JSON.stringify(ROOT)], ["if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {", "if (false) {"]]);
     ok(faults(await wrong.buildGlass({ root: ROOT })).length > 0, "PLANTED WRONG BUILD FAILS: " + name);
   }
