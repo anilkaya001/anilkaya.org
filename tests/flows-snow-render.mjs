@@ -25,11 +25,17 @@ const HOME = PAGES.overviewPage({ username: "anilkaya", net: true, design: true 
 }
 
 const browser = await launch();
-async function open(html, { viewport = { width: 1440, height: 820 }, reduced = false, forced = false, contrast = false, opaque = false, patch = null, cookie = null, wait = true } = {}) {
+async function open(html, { viewport = { width: 1440, height: 820 }, reduced = false, forced = false, contrast = false, opaque = false, patch = null, cookie = null, apple = false, wait = true } = {}) {
   const ctx = await browser.newContext({ viewport, reducedMotion: reduced ? "reduce" : "no-preference", forcedColors: forced ? "active" : "none" });
   if (cookie) await ctx.addCookies([{ name: cookie[0], value: cookie[1], url: ORIGIN + "/flows/" }]);
   const page = await ctx.newPage(), asked = [], errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
+  if (apple) await page.addInitScript(() => {
+    Object.defineProperty(navigator, "vendor", { get: () => "Apple Computer, Inc." });
+    const made = window.snowMade = { workers: 0, moved: 0 }, Old = window.Worker, give = HTMLCanvasElement.prototype.transferControlToOffscreen;
+    window.Worker = function (...a) { if (/snow/.test(String(a[0]))) made.workers++; return new Old(...a); };
+    HTMLCanvasElement.prototype.transferControlToOffscreen = function () { if (this.id === "fxSnow") made.moved++; return give.call(this); };
+  });
   if (contrast) await page.emulateMedia({ contrast: "more" });
   if (opaque) await (await ctx.newCDPSession(page)).send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-transparency", value: "reduce" }] });
   await page.routeWebSocket(/\/api\/rt\/ws/, (ws) => ws.close({ code: 4011, reason: "off" }));
@@ -93,6 +99,25 @@ const STEPS = {
     await kept.ctx.close();
     return bad;
   },
+  async apple(o) {
+    const bad = [], t = (c, m) => { checks++; if (!c) bad.push(m); }, { ctx, page, errors, asked } = await open(dress(HOME), { ...o, apple: true });
+    const lit = () => page.evaluate(() => { const c = document.getElementById("fxSnow"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return { n, made: window.snowMade, w: c.width, h: c.height }; });
+    const a = await stats(page), first = await lit();
+    t(first.made.workers === 0 && first.made.moved === 0 && asked.filter((q) => q === "flows-snow-worker.js").length === 1, "in Safari the page draws the scene itself, from the same file, asked for once");
+    t(a && a.running && a.w === 1440 && a.h === 820 && first.w === 1440 && first.n > 60, "the flakes are the window's and stand on the page's own canvas");
+    await page.setViewportSize({ width: 900, height: 700 });
+    await page.waitForFunction(() => document.getElementById("fxSnow").width === 900, null, { timeout: 4000 }).catch(() => null);
+    t((await stats(page)).w === 900, "a new window size reaches it");
+    await page.evaluate(() => document.getElementById("fxSnowB").click());
+    const off = await stats(page), blank = await lit();
+    t(!off.running && blank.n === 0 && (await page.evaluate(() => document.body.dataset.snow)) === "off", "the switch stops it and clears the canvas");
+    await page.evaluate(() => document.getElementById("fxSnowB").click());
+    await page.waitForTimeout(200);
+    t((await stats(page)).running && (await page.evaluate(() => document.body.dataset.snow)) === "on", "and starts it again");
+    t(!errors.length, "no error: " + errors.slice(0, 2).join(" "));
+    await ctx.close();
+    return bad;
+  },
   async quiet(o) {
     const bad = [], t = (c, m) => { checks++; if (!c) bad.push(m); };
     for (const [name, how] of [["less motion", { reduced: true }], ["more contrast", { contrast: true }], ["forced colours", { forced: true }], ["less transparency", { opaque: true }]]) {
@@ -109,7 +134,10 @@ const P = "/assets/js/flows-snow.js", C = "/assets/css/flows-d2.css";
 const PLANTS = [
   ["snow over the page", "ground", { [C]: [["  z-index: -1;\n  width: 100%;\n  height: 100%;\n  pointer-events: none;", "  z-index: 99;\n  width: 100%;\n  height: 100%;\n  pointer-events: none;"]] }],
   ["snow that takes the pointer", "ground", { [C]: [["  z-index: -1;\n  width: 100%;\n  height: 100%;\n  pointer-events: none;", "  z-index: -1;\n  width: 100%;\n  height: 100%;"]] }],
-  ["a size never told", "ground", { [P]: [["...size() }, [off]);", "w: 300, h: 150, dpr: 1 }, [off]);"]] }],
+  ["a size never told", "ground", { [P]: [["...size() }, near ? [] : [off]);", "w: 300, h: 150, dpr: 1 }, near ? [] : [off]);"]] }],
+  ["a second drawing worker in Safari", "apple", { [P]: [["/^Apple/.test(navigator.vendor || \"\")", "false"]] }],
+  ["what the page said before the scene had loaded, lost", "apple", { "/assets/js/flows-snow-worker.js": [[" page.kept.forEach(told);", ""]] }],
+  ["a scene that never answers the page", "apple", { "/assets/js/flows-snow-worker.js": [["page ? page.hear : ", ""]] }],
   ["a choice forgotten", "choice", { [P]: [["    keep(wanted);\n", ""]] }],
   ["a switch that only looks off", "choice", { [P]: [["on: on && !document.hidden", "on: !document.hidden"]] }],
   ["a hidden tab that draws", "choice", { [P]: [["on: on && !document.hidden", "on"]] }],
@@ -121,7 +149,7 @@ try {
   const alive = [];
   for (const [name, step, patch] of PLANTS) if (!(await STEPS[step]({ patch }).catch((e) => [String(e.message)])).length) alive.push(name);
   eq(alive, [], "planted wrong builds that passed");
-  console.log(`\u2713 flows-snow-render: ${checks} assertions \u2014 the snow lies behind every page, asks nothing of a reader who wants stillness, contrast or no transparency, keeps the reader's choice, rests in a hidden tab, ${PLANTS.length} planted wrong builds caught`);
+  console.log(`\u2713 flows-snow-render: ${checks} assertions \u2014 the snow lies behind every page, asks nothing of a reader who wants stillness, contrast or no transparency, keeps the reader's choice, rests in a hidden tab, is drawn by the page itself in Safari, ${PLANTS.length} planted wrong builds caught`);
 } finally {
   await browser.close();
 }

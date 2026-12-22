@@ -53,6 +53,8 @@ function faults(L) {
     want(tags.every((t) => items.every((q) => q.id === t.id || !meet(t, { x0: q.x - q.r, x1: q.x + q.r, y0: q.y - q.r, y1: q.y + q.r }))), "a label covers another mark");
     want(tags.every((t) => items.every((q) => q.id === t.id || q.y + q.r <= t.y0 || q.y - q.r >= t.y1 || ((t.anchor === "start" || q.x + q.r > t.x0 || t.x0 - q.x - q.r >= 12) && (t.anchor === "end" || q.x - q.r < t.x1 || q.x - q.r - t.x1 >= 12)))), "a label's free end touches a mark that is not its own");
     want(tags.every((t) => { const q = items.find((p) => p.id === t.id); return near(t.x1 - t.x0, q.w, 1e-6) && (near(t.x0, q.x + q.r + 5, 1e-6) || near(t.x1, q.x - q.r - 5, 1e-6) || near((t.x0 + t.x1) / 2, q.x, 1e-6)); }), "a label stands away from its own mark");
+    const ticks = [0.2, 0.5, 0.8].map((v, i) => ({ v, text: "$" + 10 ** i + "M" })), figures = plain(L.figuresOf(ticks, (v) => H * v, (t) => t.length * 7)), clear = plain(L.placeTags(items, { keep: figures, most, x0: 0, x1: W, y0: 6, y1: H - 2, over: 0 }));
+    want(figures.length === 3 && ticks.every((t, i) => clear.every((q) => !meet(q, { x0: 0, x1: t.text.length * 7, y0: Math.round(H * t.v) - 12, y1: Math.round(H * t.v) - 2 })) && figures[i].x0 === 0), "a label covers a figure of the axis");
     const at = tags.map((t) => Number(t.id.slice(1)));
     want(at.every((v, i) => i === 0 || v > at[i - 1]), "labels are given out of order");
     const alone = [{ id: "a", x: W / 2, y: H / 2, r: 4, w: 60 }], one = plain(L.placeTags(alone, { most: 3, x0: 0, x1: W, y0: 0, y1: H, over: 0 }));
@@ -98,6 +100,7 @@ const PLANTS = [
   ["labels out of the picture", [["b.x0 >= o.x0 && b.x1 <= o.x1 && ", ""]]],
   ["more labels than allowed", [["if (out.length >= o.most) break;", ""]]],
   ["the line's own room not kept", [["taken = (o.keep || []).slice()", "taken = []"]]],
+  ["a figure of the axis not kept clear", [["x1: wide(t.text), y0: y - 14, y1: y", "x1: 0, y0: y, y1: y"]]],
   ["a label far from its mark", [["const g = q.r + 5, spots", "const g = q.r + 25, spots"]]],
   ["strikes lowest first", [["].sort((a, b) => b - a);", "].sort((a, b) => a - b);"]]],
   ["a strike listed twice", [["[...new Set([...(map ? map.strikes : []), ...(rail ? rail.strikes.map((q) => q.k) : [])])]", "[...(map ? map.strikes : []), ...(rail ? rail.strikes.map((q) => q.k) : [])]"]]],

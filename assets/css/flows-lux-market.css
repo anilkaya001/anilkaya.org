@@ -34,6 +34,7 @@
 .mk-rd i { margin-right: 5px; font-style: normal; }
 .mk-rd b { color: var(--tone, var(--label-1)); font-weight: 500; }
 .ui-mod-h[data-read] > .ui-mod-t, .ui-mod-h[data-read] > .lx-meta { visibility: hidden; }
+.mk-lead { stroke: var(--label-3); stroke-width: 1; fill: none; }
 .mk-over { paint-order: stroke; stroke: var(--lx-void); stroke-width: 3px; stroke-linejoin: round; }
 .mk-xl { stroke: var(--label-3); stroke-width: 1; fill: none; }
 .mk-xd { stroke: var(--lx-void); stroke-width: 1.5; }

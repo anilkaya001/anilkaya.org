@@ -544,7 +544,8 @@ async function pageBlock(browser, js, P, same) {
   P(!/UTC|GMT/.test(await page.locator("body").innerText()), "no other zone is named");
   P(!FORBID.test(text) && !NOT_BUILT.test(text), "no forbidden word in the rendered text");
   P(!/(^|[\s(])-\d/.test(text) && !/NaN|undefined|\bnull\b/.test(text), "no hyphen for a minus, no NaN, undefined or null");
-  P(await page.evaluate(() => document.getAnimations().length) === 0, "reduced motion: nothing animates");
+  const moving = await page.evaluate(() => document.getAnimations().map((a) => (a.animationName || a.transitionProperty || "?") + " on " + (a.effect && a.effect.target ? a.effect.target.id || a.effect.target.className.baseVal || a.effect.target.className || a.effect.target.tagName : "?") + (a.effect && a.effect.pseudoElement ? a.effect.pseudoElement : "")));
+  P(moving.length === 0, "reduced motion: nothing animates" + (moving.length ? ": " + moving.slice(0, 5).join(", ") : ""));
   await page.click("#mvInfoBtn");
   const info = await txt(page, "mvInfoB");
   P([M.X_LINE, M.Y_LINE, M.SIZE_LINE, M.REF_LINE, ...M.PARTS_SENTENCES, ...SIG.SIG_INFO_SENTENCES].every((l) => info.includes(l)), "the reading dialog holds the leaf's reading, parts and test sentences");

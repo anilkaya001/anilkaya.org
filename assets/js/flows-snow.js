@@ -3,7 +3,8 @@
   const c = document.getElementById("fxSnow");
   if (!c) return;
   const b = document.getElementById("fxSnowB"), body = document.body, root = document.documentElement;
-  const able = typeof Worker === "function" && typeof c.transferControlToOffscreen === "function";
+  const near = /^Apple/.test(navigator.vendor || "");
+  const able = near || (typeof Worker === "function" && typeof c.transferControlToOffscreen === "function");
   const NONE = ["(prefers-reduced-motion: reduce)", "(prefers-reduced-transparency: reduce)", "(prefers-contrast: more)", "(forced-colors: active)"].map((q) => matchMedia(q));
   const none = () => NONE.some((m) => m.matches);
   const keep = (v) => {
@@ -33,17 +34,26 @@
     if (px >= 0) { w.postMessage({ t: "ptr", x: px, y: py }); px = -1; }
   };
   const ask = () => { if (!framed) { framed = true; requestAnimationFrame(frame); } };
+  const hear = (m) => {
+    if (m.t === "live") { ready = true; if (wanted && !none()) body.dataset.snow = "on"; }
+    else if (m.t === "stop") { gave = true; body.dataset.snow = "off"; paint(); }
+    else if (m.t === "stats") c.dispatchEvent(new CustomEvent("snow:stats", { detail: m }));
+  };
+  const lost = () => { gave = true; body.dataset.snow = "off"; paint(); };
   const begin = () => {
-    const off = c.transferControlToOffscreen();
-    w = new Worker(c.dataset.src);
-    w.onmessage = (e) => {
-      const m = e.data || {};
-      if (m.t === "live") { ready = true; if (wanted && !none()) body.dataset.snow = "on"; }
-      else if (m.t === "stop") { gave = true; body.dataset.snow = "off"; paint(); }
-      else if (m.t === "stats") c.dispatchEvent(new CustomEvent("snow:stats", { detail: m }));
-    };
-    w.onerror = () => { gave = true; body.dataset.snow = "off"; paint(); };
-    w.postMessage({ t: "init", canvas: off, snow: ink("var(--label-1)"), still: held, govern: c.dataset.govern !== "off", seed: Number(c.dataset.seed) || (Date.now() >>> 0), ...size() }, [off]);
+    const off = near ? c : c.transferControlToOffscreen();
+    if (near) {
+      const s = document.createElement("script"), kept = [];
+      w = c.scene = { kept, hear, postMessage: (m) => kept.push(m) };
+      s.onerror = lost;
+      s.src = c.dataset.src;
+      document.head.append(s);
+    } else {
+      w = new Worker(c.dataset.src);
+      w.onmessage = (e) => hear(e.data || {});
+      w.onerror = lost;
+    }
+    w.postMessage({ t: "init", canvas: off, snow: ink("var(--label-1)"), still: held, govern: c.dataset.govern !== "off", seed: Number(c.dataset.seed) || (Date.now() >>> 0), ...size() }, near ? [] : [off]);
   };
   const sync = (fresh) => {
     const on = able && wanted && !none();

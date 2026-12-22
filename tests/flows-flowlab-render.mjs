@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { FX, SESSION, CONTRACT, open, launch, until, settle, memberBody, nightlyBodies } from "./lib/flowlab-world.mjs";
+import { FX, SESSION, CONTRACT, open, launch, until, settle, landed, memberBody, nightlyBodies } from "./lib/flowlab-world.mjs";
 import { HttpError } from "../server/http.js";
 import { HEADS, LABELS, NOTES, STATES } from "../shared/flows-flowlab-copy.js";
 
@@ -108,6 +108,23 @@ CHECKS["stored-screen"] = async (browser, mutate) => {
     if (!r.field) bad.push(name + ": the field is empty over stored rows");
     await s.close();
   }
+  return bad;
+};
+
+CHECKS["stored-late"] = async (browser, mutate) => {
+  const bad = [];
+  const kept = (await nightlyBodies(W))["flowlab-screen"].presets.premium.rows;
+  let free = () => {};
+  const held = new Promise((res) => { free = res; });
+  const s = await open(browser, { mutate, failing: ["screen"], extraRoutes: async (route, u) => {
+    if (u.pathname === "/api/flows/flowlab/screen") setTimeout(free, 200);
+    if (u.search.includes("k=screen")) await held;
+    return false;
+  } });
+  await rowsIn(s.page);
+  const r = await s.page.evaluate((q) => ({ rows: document.querySelectorAll(q).length, top: (document.querySelector('#flScreenB .fl-state-top[data-code="stored"]') || {}).textContent || "" }), ROWS);
+  if (r.rows !== kept.length || !r.top.includes("Oct 23")) bad.push("a stored list that arrives after the live read has failed is not drawn: " + JSON.stringify(r));
+  await s.close();
   return bad;
 };
 
@@ -232,6 +249,8 @@ CHECKS["field"] = async (browser, mutate) => {
   const rows = (await memberBody("/api/flows/flowlab/screen?preset=premium", W)).x.rows;
   const shown = rows.filter((r) => r.premC > 0 && (r.ratios.voi > 0 || (r.oi === 0 && r.vol > 0)));
   const at = await s.page.evaluate(() => { const box = document.getElementById("flField").getBoundingClientRect(); return { dots: Object.fromEntries([...document.querySelectorAll("#flField .fl-dot")].map((g) => { const b = g.getBoundingClientRect(); return [g.getAttribute("data-c"), { x: b.left + b.width / 2 - box.left, y: b.top + b.height / 2 - box.top }]; })), text: [...document.querySelectorAll("#flField svg text")].map((t) => t.textContent) }; });
+  const under = await s.page.evaluate(() => { const box = (n) => n.getBoundingClientRect(), ticks = [...document.querySelectorAll("#flField svg text.lx-tx-3[x='0']")].map(box), tags = [...document.querySelectorAll("#flField .fl-tag")]; return { ticks: ticks.length, tags: tags.length, over: tags.filter((n) => { const b = box(n); return ticks.some((t) => b.left < t.right - 0.5 && t.left + 0.5 < b.right && b.top < t.bottom - 2 && t.top + 2 < b.bottom); }).map((n) => n.textContent) }; });
+  if (!under.ticks || !under.tags || under.over.length) bad.push("the field names " + under.tags + " contracts over " + under.ticks + " figures, these on a figure: " + under.over.join("|"));
   if (Object.keys(at.dots).sort().join() !== shown.map((r) => r.c).sort().join()) bad.push("the field draws " + Object.keys(at.dots).join() + " not " + shown.map((r) => r.c).join());
   const near = (a, b) => Math.abs(a - b) <= 3;
   for (const a of shown) for (const b of shown) {
@@ -245,6 +264,19 @@ CHECKS["field"] = async (browser, mutate) => {
   for (const r of ratios) {
     const want = at.dots[l.c].x + ((lg(r.ratios.voi) - lg(l.ratios.voi)) / (lg(h.ratios.voi) - lg(l.ratios.voi))) * (at.dots[h.c].x - at.dots[l.c].x);
     if (!near(at.dots[r.c].x, want)) bad.push(r.c + " stands at " + at.dots[r.c].x + " not " + want + " on a logarithmic axis");
+  }
+  const prem = shown.slice().sort((a, b) => a.premC - b.premC), [low, top] = [prem[0], prem[prem.length - 1]];
+  for (const r of prem) {
+    const want = at.dots[low.c].y + ((lg(r.premC) - lg(low.premC)) / (lg(top.premC) - lg(low.premC))) * (at.dots[top.c].y - at.dots[low.c].y);
+    if (!near(at.dots[r.c].y, want)) bad.push(r.c + " stands at the height " + at.dots[r.c].y + " not " + want + " by its premium");
+  }
+  const cents = (t) => { const m = /^\$([\d.]+)([KMB]?)$/.exec(t); return m ? Number(m[1]) * { "": 1, K: 1e3, M: 1e6, B: 1e9 }[m[2]] * 100 : null; };
+  const lines = await s.page.evaluate(() => [...document.querySelectorAll("#flField svg text.lx-tx-3[x='0']")].map((t) => [t.textContent, Number(t.getAttribute("y")) + 4]));
+  const axis = lines.map(([t, y]) => [cents(t), y]).filter(([v]) => v > 0).sort((a, b) => a[0] - b[0]), [foot, head] = [axis[0], axis[axis.length - 1]];
+  if (axis.length < 2 || !(foot[1] - head[1] > 40)) bad.push("the field's axis has no two premiums to read a height by: " + JSON.stringify(lines));
+  else for (const r of prem) {
+    const want = foot[1] + ((lg(r.premC) - lg(foot[0])) / (lg(head[0]) - lg(foot[0]))) * (head[1] - foot[1]);
+    if (!near(at.dots[r.c].y, want)) bad.push(r.c + " stands at the height " + at.dots[r.c].y.toFixed(1) + " where its axis has its premium at " + want.toFixed(1));
   }
   const past = rows.filter((r) => r.oi !== null && r.vol !== null && r.vol > r.oi).length;
   for (const want of [rows.length - past + " " + HEADS.within, past + " " + HEADS.past]) if (!at.text.includes(want)) bad.push("the field does not count " + want + ": " + at.text.join("|"));
@@ -366,7 +398,7 @@ CHECKS["recent-net"] = async (browser, mutate) => {
     const g = got[q.e];
     if (!g) { bad.push("expiry " + q.e + " is not listed"); continue; }
     if (q.netC === null) {
-      if (g.sg || g.text !== "—" || !g.title) bad.push("a row with no net draws " + JSON.stringify(g));
+      if (g.dir !== "none" || g.sg || g.text !== "—" || !g.title) bad.push("a row with no net draws " + JSON.stringify(g));
       continue;
     }
     const want = !q.decided ? "und" : q.netC > 0 ? "up" : "down";
@@ -517,6 +549,21 @@ CHECKS["drill-classes"] = async (browser, mutate) => {
   const t = await s.page.evaluate(() => document.querySelector(".dr-b").textContent);
   const n = W["multi-leg"].data.length;
   if (!t.includes("None of the " + n + " packages read matched this contract.")) bad.push("an empty structure does not count the packages read: " + t.slice(0, 80));
+  await s.close();
+  return bad;
+};
+
+CHECKS["drill-profile"] = async (browser, mutate) => {
+  const bad = [], x = (await memberBody("/api/flows/flowlab/contract?c=" + CONTRACT, W)).x.profile.x;
+  const s = await open(browser, { mutate, width: 1440, height: 900, url: "/flows/flowlab/#view=screen&c=" + CONTRACT });
+  await until(s.page, () => !!document.querySelector(".dr-sheet[open] tbody tr"));
+  await s.page.evaluate(() => document.querySelector('.dr-sheet [data-view="profile"]').click());
+  await until(s.page, () => !!document.querySelector(".dr-sheet svg rect.bar"));
+  await settle(s.page, 300);
+  const cents = (c) => "$" + (c / 100).toFixed(2), said = new Set(x.levels.map((q) => cents(q.px)));
+  const got = await s.page.evaluate(() => ({ axis: [...document.querySelectorAll(".dr-b svg text")].map((n) => n.textContent), note: document.querySelector(".dr-n").textContent }));
+  if (got.axis.length < 2 || !got.axis.every((t) => said.has(t)) || new Set(got.axis).size !== got.axis.length) bad.push("the profile's prices read " + got.axis.join(" "));
+  if (got.note !== "Point of control " + cents(x.poc) + ". Volume-weighted price " + cents(x.vwapC) + ". Value area " + cents(x.valueArea.lo) + " to " + cents(x.valueArea.hi) + ".") bad.push("the profile's note reads " + got.note);
   await s.close();
   return bad;
 };
@@ -720,17 +767,22 @@ CHECKS["dialog-width"] = async (browser, mutate) => {
     await until(s.page, () => !!document.getElementById("flInfo"));
     await s.page.evaluate(() => document.getElementById("flInfo").click());
     await until(s.page, () => document.getElementById("flInfoDlg").open);
-    const look = (id) => s.page.evaluate((q) => { const b = document.getElementById(q).getBoundingClientRect(); return { w: b.width, l: b.left, r: b.right, b: b.bottom, iw: document.documentElement.clientWidth, ih: innerHeight }; }, id);
+    const look = async (id) => {
+      await landed(s.page, id);
+      return s.page.evaluate((q) => { const d = document.getElementById(q), b = d.getBoundingClientRect(), t = d.querySelector(".body"), cs = getComputedStyle(t); return { w: b.width, l: b.left, r: b.right, t: b.top, b: b.bottom, iw: document.documentElement.clientWidth, ih: innerHeight, held: t.scrollHeight <= t.clientHeight + 1 || /auto|scroll/.test(cs.overflowY), under: t.getBoundingClientRect().bottom - b.bottom }; }, id);
+    };
     const phone = width < 900, r = await look("flInfoDlg"), want = phone ? width : 720;
+    const stands = (q) => q.t >= (phone ? 23.5 : 11.5) && q.held && q.under <= 0.5 && (phone ? Math.abs(q.b - q.ih) <= 1 : q.l >= 11.5 && q.r <= q.iw - 11.5 && q.b <= q.ih - 11.5);
     if (Math.abs(r.w - want) > 1) bad.push("info dialog at " + width + " is " + r.w + " wide, not " + want);
-    if (phone ? Math.abs(r.b - r.ih) > 1 : r.l < 11.5 || r.r > r.iw - 11.5) bad.push("info dialog at " + width + " does not stand where a dialog of its size stands: " + JSON.stringify(r));
+    if (!stands(r)) bad.push("info dialog at " + width + " does not stand where a dialog of its size stands: " + JSON.stringify(r));
     await s.page.evaluate(() => document.getElementById("flInfoDlg").close());
     await s.page.evaluate(() => document.querySelector('.fl-tab[data-view="groups"]').click());
     await until(s.page, () => !!document.getElementById("flMinutes"));
     await s.page.evaluate(() => document.getElementById("flMinutes").click());
-    await until(s.page, () => document.getElementById("flAll").open);
+    if (!(await until(s.page, () => document.getElementById("flAll").open && !!document.querySelector("#flAllB svg path.ln")))) bad.push("the group dialog at " + width + " draws no line");
     const g = await look("flAll"), wide = phone ? width : 1080;
-    if (Math.abs(g.w - wide) > 1 || (phone ? Math.abs(g.b - g.ih) > 1 : g.l < 11.5 || g.r > g.iw - 11.5)) bad.push("group dialog at " + width + " is not " + wide + " wide: " + JSON.stringify(g));
+    if (Math.abs(g.w - wide) > 1) bad.push("group dialog at " + width + " is not " + wide + " wide: " + JSON.stringify(g));
+    if (!stands(g)) bad.push("group dialog at " + width + " does not stand where a dialog of its size stands: " + JSON.stringify(g));
     await s.close();
   }
   return bad;
@@ -806,10 +858,10 @@ const MUTANTS = [
   [35, "null-ratio", FLOWLAB_JS, 'put(slim(n, "is-ratio"), x.voi === null ? DASH : times(x.voi));', 'put(slim(n, "is-ratio"), times(x.voi || 0));'],
   [36, "failed-state", FLOWLAB_JS, "    const kept = held && held.body && held.body.presets && held.body.presets[S.preset];\n", "    const kept = { rows: [{ c: \"SYX101261120C00120000\", t: \"SYX101\", e: \"2026-11-20\", k: 120, cp: \"c\", premC: 1, vol: 1, oi: 1, flags: {}, ratios: { voi: 1, askLo: null, askHi: null, lean: null } }] };\n"],
   [115, "stored-screen", FLOWLAB_JS, "if (v.stored && live && why(live)) slotOf(id)", "if (false) slotOf(id)"],
-  [116, "stored-screen", FLOWLAB_JS, "    if (why(res)) await nightly(\"screen\");\n", ""],
+  [116, "stored-late", FLOWLAB_JS, "    if (why(res)) await nightly(\"screen\");\n", ""],
   [39, "groups", FLOWLAB_JS, 'state = e ? groupState(e.status) : "failed";', 'state = e && e.status === "failed" ? "failed" : null;'],
   [40, "hash", FLOWLAB_JS, "function writeHash() {", "function writeHash() { return;"],
-  [124, "phone-column", FLOWLAB_CSS, "position: absolute; inset: -10px -8px; }", "position: absolute; inset: 0; }"],
+  [124, "phone-column", "flows-lux.css", '.lx-ib::after { content: ""; position: absolute; inset: -10px; }', '.lx-ib::after { content: ""; position: absolute; inset: 0; }'],
   [41, "phone-column", FLOWLAB_CSS, "  .fl-host { flex: none; padding: 0; }\n", "  .fl-host { padding: 0; }\n"],
   [100, "greek-no-expiry", FLOWLAB_JS, "    if (why(DATA[key]) === \"quiet\") { say(\"flGreeks\", emptyBlock(NOTES.greekNone)); return; }\n", ""],
   [93, "preset-counts", FLOWLAB_JS, 'meta(id, why(live) === "quiet" ? "none" : DASH);', 'meta(id, DASH);'],
@@ -825,7 +877,7 @@ const MUTANTS = [
   [110, "screen-foot", FLOWLAB_JS, 'const parts = [STATES["min-volume"], " ",', 'const parts = ["The feed returns contracts with 200 or more contracts only.", " ",'],
   [111, "strike-later", "flows-flowlab.css", ".fl-note { flex: none; ", ".fl-note { flex: none; max-height: 16px; overflow: hidden; "],
   [117, "field", FLOWLAB_JS, ".concat(fresh.map((r) => ({ r, x: xs.hi })))", ""],
-  [118, "field", FLOWLAB_JS, "({ id: r.c, x, y: r.premC,", "({ id: r.c, x, y: r.vol || 1,"],
+  [118, "field", FLOWLAB_JS, "({ id: r.c, x, y: r.premC,", "({ id: r.c, x, y: r.oi || 1,"],
   [119, "field", FLOWLAB_JS, "left: F.int(rows.length - past)", "left: F.int(rows.length)"],
   [120, "field", SCENE_JS, "const to = { ArrowRight: from + 1, ArrowUp: from + 1, ArrowLeft: from - 1, ArrowDown: from - 1, PageUp: from + 10, PageDown: from - 10, Home: 0,", "const to = { ArrowRight: from + 1, ArrowUp: from + 1, ArrowLeft: from - 1, ArrowDown: from - 1, PageUp: from + 10, PageDown: from - 10, Home: 1,"],
   [121, "field", SCENE_JS, "      select(id) { if (S.sel === id) return; S.sel = id; mark(); },\n      look,\n", "      select(id) { if (S.sel === id) return; S.sel = id; mark(); },\n"],
@@ -837,6 +889,7 @@ const MUTANTS = [
   [38, "drill-prints", DRILL_JS, "p.canceled ? d.cancelled : sgn(p.side)", "sgn(p.side)"],
   [103, "drill-minutes", DRILL_JS, "net \" + F.num(x.cum[i], true)", "net \" + F.num(x.cum[i + 1], true)"],
   [104, "drill-minutes", DRILL_JS, "\" \\u00b7 net \" + F.num(x.cum[i], true)", "\"\""],
+  [125, "drill-profile", DRILL_JS, "text: price(q.px), \"text-anchor\"", "text: money(q.px), \"text-anchor\""],
   [105, "drill-minutes", DRILL_JS, "W < 520 ? 7200000 : 3600000)", "W < 520 ? 7200000 : 36000000)"],
   [106, "drill-minutes", DRILL_JS, "    note(\"Cumulative ask side minus bid side, in contracts.\");\n  }", "    note(\"Cumulative ask side minus bid side contracts. \" + ((copy().states || {})[\"no-unit\"] || \"\"));\n  }"],
   [107, "drill-minutes", DRILL_JS, "role: \"group\", tabindex: \"0\", ", "role: \"group\", "],

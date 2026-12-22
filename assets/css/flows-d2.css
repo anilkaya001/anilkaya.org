@@ -466,7 +466,7 @@
 @media (forced-colors: active) {
   .flows-body[data-design="2"] .ui-card, .flows-body[data-design="2"] .fv2-destination { border: 1px solid CanvasText; }
 }
-.flows-body[data-design="2"] :is(.ui-card, .ft-rail, .ft-gchart, .f2-pane, .flows-auth__card, .fv2-destination, .ffx-panel, .ffx-ib-panel, .fx-doc-term, .fx-doc > section, .fx-doc:not(:has(> section, > .fx-doc-list)), .mv-panel, .pl-panel, .rt-panel) { border-image: var(--gl-rim-pane-22, none); }
+.flows-body[data-design="2"] :is(.ui-card, .ft-rail, .ft-gchart, .f2-pane, .flows-auth__card, .fv2-destination, .ffx-panel, .ffx-ib-panel, .fx-doc-term, .fx-doc > section, .fx-doc:not(:has(> section, > .fx-doc-list)), .mv-panel, .pl-panel, .rt-panel) { border-image: var(--gl-rim-pane-14, none); }
 .flows-body[data-design="2"] :is(:is(.bd-hero, .fd-chips) .ui-chips, .hm-stage .hm-hero-chips .ui-gchip, .mc-hero, .mk-hero, .pos-hero, .st-tiles, .ftg-card) { border-image: var(--gl-rim-pane-14, none); }
 .flows-body[data-design="2"] .fx-side, .flows-body[data-design="2"] .fx-tabs, .flows-body[data-design="2"] .fx-index, .flows-body[data-design="2"] .fx-bar::before { -webkit-backdrop-filter: var(--gl-frost-chrome, var(--mat-blur)); backdrop-filter: var(--gl-frost-chrome, var(--mat-blur)); }
 .flows-body[data-design="2"] .fx-tabs { border-image: var(--gl-rim-chrome-top, none); -webkit-backdrop-filter: var(--gl-back-chrome-top, var(--mat-blur)); backdrop-filter: var(--gl-back-chrome-top, var(--mat-blur)); }

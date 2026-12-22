@@ -580,9 +580,9 @@ ${doorHero()}
   <section aria-labelledby="aFilm">
     <h2 id="aFilm">The walkthrough</h2>
     <figure class="fx-film">
-      <video controls preload="none" playsinline poster="/assets/img/flows-walkthrough-v2.jpg" width="1920" height="1080">
+      <video controls preload="none" playsinline poster="/assets/img/flows-walkthrough-v3.jpg" width="1920" height="1080">
         <source src="/flows/about/film.mp4" type="video/mp4">
-        <track kind="captions" srclang="en" label="English" src="/assets/img/flows-walkthrough-v2.vtt" default>
+        <track kind="captions" srclang="en" label="English" src="/assets/img/flows-walkthrough-v3.vtt">
       </video>
       <figcaption>Real pages, rendered from sample data. Figures are invented.</figcaption>
     </figure>

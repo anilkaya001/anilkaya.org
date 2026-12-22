@@ -467,7 +467,7 @@ ok(compared >= 5000, "every path, query, method and member was compared with the
     eq(FLOWS_TABS.map((t) => t.label), ["Home", "Boards", "Search", "Market", "Watch"], "the phone tab bar is five slots, the one bar for names, codes and questions in the middle");
     eq(FLOWS_TABS.filter((t) => t.search).map((t) => [t.label, t.glyph]), [["Search", "neuron"]], "and that one slot opens the bar");
     eq(FLOWS_TABS.find((t) => t.label === "Market").keys, groupOf("railMarket"), "the Market tab stands for exactly the sidebar's Market group, Positioning included");
-    eq(FLOWS_TABS.find((t) => t.label === "Boards").keys, [...groupOf("railBoards"), "watch"], "and the Boards tab for the Boards group and the reader's own list, the third view of the same page");
+    eq(FLOWS_TABS.find((t) => t.label === "Boards").keys, groupOf("railBoards"), "and the Boards tab for the Boards group, since the reader's own list has the fifth slot");
     for (const key of groupOf("railTools")) eq(tabOf(key), [], key + ": a Tools page has no tab, because the Tools group has none; the drawer is its way in");
     ok(!FLOWS_NAV.some((g) => g.items.some((i) => i.key === "fire")) && groupOf("railMarket").includes("positioning"), "Positioning is a Market page, and the retired Fire page is in no group");
     const lit = (html) => { const bar = html.slice(html.indexOf('<nav class="fx-tabs"'), html.indexOf("</nav>", html.indexOf('<nav class="fx-tabs"'))); return [...bar.matchAll(/<a href="([^"]+)"[^>]*aria-current="true"/g)].map((m) => m[1]); };

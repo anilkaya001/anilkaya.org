@@ -375,7 +375,7 @@ export async function buildGlass({ root = ROOT, circles = G2_CIRCLES, heights = 
   const scaled = (value) => { const px = known(value); return px === null ? `calc(${value} * ${num(corner.scale)})` : `${n4(px * corner.scale)}px`; };
   const boxOf = (value) => `min(calc(${value} * ${num(corner.scale)}), 50%)`;
 
-  const report = { files, radius: 0, zero: 0, pill: 0, round: 0, corners: 0, own: 0, inherit: 0, final: 0, arcs: 0, tight: 0, paths: 0, loose: 0, cornerArcs: 0, pillArcs: 0, pillPaths: 0, pillLoose: 0, pillPlain: 0, heights: 0, clips: 0, rings: 0, reach: 0, lifted: 0, floor, pillFloor, unclipped: new Set(ownClip), pillSelectors: [...pillSelectors].filter((s) => !roundSelectors.has(s)).sort(), roundSelectors: [...roundSelectors].sort(), unmeasured: [], skipped: [], shapes: [] };
+  const report = { files, radius: 0, zero: 0, pill: 0, round: 0, corners: 0, own: 0, inherit: 0, final: 0, restated: 0, arcs: 0, tight: 0, paths: 0, loose: 0, cornerArcs: 0, pillArcs: 0, pillPaths: 0, pillLoose: 0, pillPlain: 0, heights: 0, clips: 0, rings: 0, reach: 0, lifted: 0, floor, pillFloor, unclipped: new Set(ownClip), pillSelectors: [...pillSelectors].filter((s) => !roundSelectors.has(s)).sort(), roundSelectors: [...roundSelectors].sort(), unmeasured: [], skipped: [], shapes: [] };
 
   const sized = new Map();
   const lengthOf = (r, props) => {
@@ -552,6 +552,14 @@ export async function buildGlass({ root = ROOT, circles = G2_CIRCLES, heights = 
     if (tall) emit(t2, entry.ctx || [], [entry.selector], pillBody(tall, ""));
   }
   for (const s of ownClip) emit(x2, [], [s], "--g2-k: initial !important; --g2-f: initial !important;");
+  const layer = (f) => (f === "flows-lux.css" ? 0 : /^flows-lux[\w-]*\.css$/.test(f) ? 1 : 2);
+  for (const r of [...finals].sort((a, b) => layer(a.file) - layer(b.file))) {
+    if (!r.decls.has("border-radius") || r.ctx.some((c) => OLD_TIER.test(c))) continue;
+    const [value, bang] = important(r.decls.get("border-radius"));
+    const shape = r.decls.has("corner-shape") ? important(r.decls.get("corner-shape"))[0] : /var\(--lx-r/.test(value) ? `superellipse(${num(corner.k)})` : "round";
+    emit(t1, r.ctx, r.selectors, d1(shape, value, bang));
+    report.restated += r.selectors.length;
+  }
   const freed = new Map();
   for (const r of finals) {
     if (r.ctx.some((c) => OLD_TIER.test(c))) continue;

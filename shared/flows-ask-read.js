@@ -34,7 +34,7 @@ function clausesOf(toks, items) {
   return cuts.map((a, i) => [a, i + 1 < cuts.length ? cuts[i + 1] : n]).filter(([a, b]) => b > a);
 }
 
-const BROAD = new Set(["event", "drug", "tide", "sectors", "moved", "board", "ledger", "notes"]), OWN = new Set(["wall", "gamma", "iv", "smile", "flow", "report", "partners", "measure", "beta", "expected"]);
+const BROAD = new Set(["event", "drug", "tide", "sectors", "moved", "board", "ledger", "notes", "market"]), OWN = new Set(["wall", "gamma", "iv", "smile", "flow", "report", "partners", "measure", "beta", "expected"]);
 const VOLS = new Set(["iv30", "ivp", "rv20", "vrp", "ts", "dIv1d", "dIv1w"]), HINGE = /^(?:after|before|into|through|around|during|until|till|post|pre|on)$/, LINK = /^(?:and|also|plus|then)$/;
 
 function topicOf(x) {

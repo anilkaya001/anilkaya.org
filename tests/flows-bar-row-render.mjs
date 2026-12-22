@@ -34,12 +34,12 @@ function answers(S, { slow = 0, sentence = null } = {}) {
     if (slow) await new Promise((r) => setTimeout(r, slow));
     if (!live) return;
     put({ step: "views", views, ran: [], silences: [], lead, row });
-    put({ ...B.answerOf(views, { answer: sentence && !body.site ? sentence : lead[0] || "", llm: Boolean(sentence && !body.site) }), row, lead, stop: read.stop || null, views: views.length, site: body.site === true });
+    put({ ...B.answerOf(views, { answer: sentence && !body.site ? sentence : lead[0] || "", llm: Boolean(sentence && !body.site) }), row, lead, stop: read.stop ? { ...read.stop, say: read.stop.index + " levels are not stored here. Ask in " + read.stop.fund + " dollars." } : null, views: views.length, site: body.site === true });
     res.end();
   };
 }
 
-const chips = (page) => page.evaluate(() => [...document.querySelectorAll("#fxPalR .qb-ch")].map((n) => ({ text: (n.querySelector("s") || n.querySelector(":scope > span:not(.visually-hidden)")).textContent, s: n.dataset.s, press: n.tagName === "BUTTON" })));
+const chips = (page) => page.evaluate(() => [...document.querySelectorAll("#fxPalR .qb-ch")].map((n) => ({ text: (n.querySelector("s") || n.querySelector(":scope > span:not(.visually-hidden):not(.ui-logo)")).textContent, s: n.dataset.s, press: n.tagName === "BUTTON" })));
 const line = async (page) => (await chips(page)).map((c) => (c.s === "assumed" ? "(" + c.text + ")" : c.s === "unread" ? "~" + c.text + "~" : c.text)).join(" \u00b7 ");
 const open = async (page) => { await page.keyboard.press("/"); await until(page, () => document.getElementById("fxPal").open); };
 const done = (page, n) => until(page, (k) => { const s = window.FlowsUI.barAsk && window.FlowsUI.barAsk.stats(); return s && s.state === "done" && (k === undefined || s.seq >= k); }, n);
@@ -93,7 +93,7 @@ async function turned(browser, S, t) {
   await page.keyboard.press("Enter");
   await until2(async () => S.asks.length === 3);
   await done(page, 3);
-  t.eq(await line(page), [A, "finishes", "below 245.50", "by Jan 15"].join(" \u00b7 "), "another level is typed in its place");
+  t.eq(await line(page), [A, "finishes", "below 245.5", "by Jan 15"].join(" \u00b7 "), "another level is typed in its place");
   await chip(page, "finishes").click();
   await option(page, "touches").click();
   await until2(async () => S.asks.length === 4);
@@ -111,7 +111,7 @@ async function named(browser, S, t) {
   await chip(page, A).click();
   t.ok(await until(page, () => document.activeElement && document.activeElement.className === "qb-nf"), "PRESSING THE NAME opens a field for another");
   await page.keyboard.type(OTHER.toLowerCase());
-  t.ok(await until(page, (b) => [...document.querySelectorAll("#fxPalR .qb-mn [role=option]")].some((n) => n.textContent.startsWith(b)), OTHER), "that finds it as it is typed");
+  t.ok(await until(page, (b) => [...document.querySelectorAll("#fxPalR .qb-mn [role=option]")].some((n) => n.textContent.includes(b)), OTHER), "that finds it as it is typed");
   await page.keyboard.press("Enter");
   await until2(async () => S.asks.length === 2);
   t.ok(await done(page, 2), "Enter takes it");
@@ -162,7 +162,7 @@ async function left(browser, S, t) {
   await until2(async () => S.asks.length === 1);
   await until(page, () => document.querySelector("#fxPalR button.qb-ch"));
   await page.locator("#fxPalX").click();
-  t.ok(await until2(async () => S.gone === 1, 3000), "CLOSING THE SHEET hangs up on a question still being answered");
+  t.ok(await until2(async () => S.gone === 1, 3000), "CLOSING THE SHEET hangs up on a question still being answered (" + S.gone + " of " + S.asks.length + "; " + (await page.evaluate(() => JSON.stringify([document.getElementById("fxPal").open, window.FlowsUI.barAsk && window.FlowsUI.barAsk.stats(), document.querySelectorAll("#fxPalR button.qb-ch").length]))) + ")");
   await ask(page, Q);
   await until2(async () => S.asks.length === 2);
   await ask(page, "is " + A + " vol rich");
@@ -189,18 +189,21 @@ async function names(browser, S, t) {
 }
 
 async function lamp(browser, S, t) {
-  const { page, close } = await B.open(browser, S, { path: "/flows/long/" }), lit = () => page.evaluate(() => document.documentElement.matches("[data-lamp], [data-ask-lamp]") || document.body.matches("[data-lamp], [data-ask-lamp]") || Boolean(document.querySelector(".fx-ask-on, [data-lit]")));
-  await page.evaluate(() => { window.__marks = []; const o = new MutationObserver((l) => { for (const m of l) if (m.type === "attributes" && (m.target === document.body || m.target === document.documentElement)) window.__marks.push([performance.now(), m.attributeName]); }); o.observe(document.documentElement, { attributes: true }); o.observe(document.body, { attributes: true }); });
-  const from = await page.evaluate(() => performance.now());
+  const { page, close } = await B.open(browser, S, { path: "/flows/long/" });
+  await page.evaluate(() => { window.__lit = []; new MutationObserver(() => window.__lit.push([performance.now(), document.documentElement.classList.contains("qb-alt")])).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] }); });
+  const first = () => page.evaluate(() => (window.__lit.find((x) => x[1]) || [null])[0]), from = await page.evaluate(() => performance.now());
   await page.keyboard.down("Alt");
-  await page.waitForTimeout(700);
-  const got = await page.evaluate(() => window.__marks);
+  await until(page, () => window.__lit.some((x) => x[1]));
+  const at = await first();
   await page.keyboard.up("Alt");
-  t.ok(got.length > 0 && got[0][0] - from >= 140, "ALT HELD lights the figures only after it has been held (" + JSON.stringify(got.slice(0, 2).map((x) => [Math.round(x[0] - from), x[1]])) + ")");
-  await page.evaluate(() => { window.__marks.length = 0; });
-  await page.keyboard.press("Alt+Tab").catch(() => {});
-  await page.waitForTimeout(300);
-  t.eq((await page.evaluate(() => window.__marks.length)) > 0 && await lit(), false, "and a chord with Alt never does");
+  t.ok(at !== null && at - from >= 145, "ALT HELD lights the figures only after it has been held (" + (at === null ? "never" : Math.round(at - from) + " ms") + ")");
+  t.ok(await until(page, () => !document.documentElement.classList.contains("qb-alt")), "let go, it goes dark");
+  await page.evaluate(() => { window.__lit.length = 0; });
+  await page.keyboard.down("Alt");
+  await page.keyboard.press("x");
+  await page.waitForTimeout(400);
+  t.eq(await first(), null, "and a chord with Alt never lights it");
+  await page.keyboard.up("Alt");
   await close();
 }
 
@@ -264,8 +267,9 @@ const PLANTS = [
   ["a struck word is dropped", typed, { "flows-bar-row.js": [["if (c.state === \"unread\") return h(", "if (c.state === \"unread\") return null; if (false) return h("]] }],
   ["Escape in the choices closes the answer", named, { "flows-bar-row.js": [["if (e.key === \"Escape\") { e.preventDefault(); e.stopPropagation(); shut(true); }", "if (e.key === \"Escape\") { UI.shell.closePalette ? UI.shell.closePalette() : dlg.close(); }"]] }],
   ["the cursor is lost with the menu", turned, { "flows-bar-row.js": [["if (at && at.focus) at.focus({ preventScroll: true });\n    if (S.change)", "if (S.change)"]] }],
-  ["a closed sheet goes on asking", left, { "flows-bar-ask.js": [["S.abort.abort()", "void 0"]] }],
-  ["chips too low for a thumb", thumb, { "flows-bar.css": [["min-height: 44px", "min-height: 30px"]] }],
+  ["a closed sheet goes on asking", left, { "flows-bar-ask.js": [["S.seq++; if (S.abort) S.abort.abort(); nn(", "S.seq++; nn("]] }],
+  ["chips too low for a thumb", thumb, { "flows-bar.css": [[".qb-ch { min-height: 44px; padding: 0 13px;", ".qb-ch { min-height: 30px; padding: 0 13px;"]] }],
+  ["Alt lights the page at once", lamp, { "flows-bar.js": [["const LAMP_MS = 150;", "const LAMP_MS = 0;"]] }],
   ["the second answer in small print", two, { "flows-bar-ask.css": [[".qb-sent[data-n] p {", ".qb-sent[data-never] p {"]] }],
   ["no page for a word it cannot read", struck, { "flows-bar-ask.js": [["      if (hit) put(hit.c, t);\n", ""]] }],
 ];

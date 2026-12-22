@@ -50,7 +50,7 @@ async function cold(browser, S, t, { width = 1440, height = 900 } = {}) {
 
 async function find(browser, S, t) {
   const { page, errors, close } = await B.open(browser, S);
-  await page.focus("#flowsMain [data-info]");
+  await page.evaluate(() => { const n = [...document.querySelectorAll("#flowsMain a[href], #flowsMain button")].find((x) => x.getBoundingClientRect().height > 0); if (n) n.focus(); });
   t.eq(S.reads.filter((r) => r.startsWith("universe?cols=t,px")).length, 0, "the page reads nothing for the bar until it is opened");
   await page.keyboard.press("Control+k");
   await opened(page);
@@ -114,9 +114,9 @@ async function readings(browser, S, t) {
     await priced(page);
     await page.keyboard.type(A.toLowerCase());
     await until(page, () => document.querySelectorAll("#fxPalP .qb-fig").length >= 3);
-    const got = await beside(page), foot = await page.evaluate(() => document.getElementById("fxPalF").textContent), iv = got["30-day implied"], move = got["Implied, 5 days"];
+    const got = await beside(page), foot = await page.evaluate(() => document.getElementById("fxPalF").textContent), iv = got["30-day implied"], move = got["One deviation, 5 sessions"];
     await shot(page, live ? "pane-live" : "pane-close");
-    if (!live) { t.eq([iv.v, iv.note, move.ink], [pc(cell("iv30")), year, iv.ink], "beside a name stand its figures at the close, the volatility with its place in its own year"); t.ok(foot.includes("Prices at the " + day(B.SESSION.close) + " close"), "dated once, at the foot (" + foot + ")"); }
+    if (!live) { t.eq([iv.v, iv.note, move.ink], [pc(cell("iv30")), year, iv.ink], "beside a name stand its figures at the close, the volatility with its place in its own year"); t.eq(move.v, "\u00b1" + (cell("iv30") * Math.sqrt(5 / 252) * 100).toFixed(1) + "%", "one deviation over five sessions is counted from the same volatility"); t.ok(foot.includes("Prices at the " + day(B.SESSION.close) + " close"), "dated once, at the foot (" + foot + ")"); }
     else {
       t.eq([iv.v, iv.note], ["30.0%", pc(cell("iv30")) + " at " + day(B.SESSION.close) + ", " + year], "A LIVE VOLATILITY stands beside the close it is counted from, and the share of the year stays with that close");
       t.ok(/^Live|Live \d\d:\d\d TRT, grey at the/.test(foot) && move.ink !== iv.ink, "and what is still the close's is grey, as the foot says (" + foot.slice(-46) + "; " + move.ink + " against " + iv.ink + ")");
@@ -242,15 +242,16 @@ async function steps(browser, S, t) {
   await askFor(page, "is " + A + " vol rich");
   t.ok(await until(page, () => document.querySelectorAll("#fxPalA .qb-v svg").length >= 2), "THE INSTRUMENTS ARE DRAWN before the sentence has come");
   const waiting = await page.evaluate(() => ({ said: document.querySelector(".qb-sent").textContent, nn: document.getElementById("fxPalN").dataset.nn, status: document.getElementById("fxPalS").textContent, cost: window.FlowsUI.barAsk.stats() }));
-  t.ok(waiting.said === "Writing a sentence." && waiting.nn === "think" && waiting.cost.state === "asking", "and the Neuron is seen to be writing (" + JSON.stringify(waiting) + ")");
+  const told = B.viewsOf("vol")[0].line;
+  t.ok(waiting.said === told && waiting.nn === "think" && waiting.cost.state === "asking", "with the site's own line over them, while the Neuron is seen to be writing (" + JSON.stringify(waiting) + ")");
   t.eq((await cards(page)).map((c) => c.kind), ["vol", "smile"], "two of them, in the order they were read");
   await until2(async () => go);
   go();
-  t.ok(await until(page, () => /^The implied stands above most of its year\./.test(document.querySelector(".qb-sent").textContent)), "THEN THE SENTENCE takes its place");
+  t.ok(await until(page, () => /The implied stands above most of its year\./.test(document.querySelector(".qb-sent").textContent)), "THEN THE SENTENCE joins it");
   const done = await page.evaluate(() => ({ by: document.querySelector(".qb-by2").textContent, status: document.getElementById("fxPalS").textContent, n: document.querySelectorAll("#fxPalA .qb-v").length, next: document.querySelectorAll(".qb-nx").length, facts: document.querySelector(".qb-src summary").textContent, nn: document.getElementById("fxPalN").dataset.nn }));
-  t.ok(/^Worded by .+; figures by the site\.$/.test(done.by), "it says whose words they are (" + done.by + ")");
+  t.eq(done.by, "Second sentence by the Neuron", "it says whose words they are");
   t.eq([done.n, done.next, done.facts], [2, 3, "1 fact behind it"], "no instrument is drawn twice, three questions follow and the facts can be read");
-  t.ok(done.status === "2 instruments. The implied stands above most of its year. It was high all week.", "a screen reader hears it once (" + done.status + ")");
+  t.ok(done.status === "2 instruments. " + told + " The implied stands above most of its year. It was high all week.", "a screen reader hears it once (" + done.status + ")");
   t.eq(S.asks.map((a) => [a.question, a.subject, a.page]), [["is " + A + " vol rich", null, "long"]], "one request, with the question and the page it was asked from");
   await shot(page, "answer");
   t.eq(errors, [], "no error");
@@ -412,23 +413,23 @@ async function failing(browser, S, t) {
   await askFor(page, "one");
   await until(page, () => window.FlowsUI.barAsk && window.FlowsUI.barAsk.stats().state === "failed");
   t.eq(await said(), "Ten questions a minute is the limit. Ask again shortly. | Try again", "PAST THE LIMIT it says so in the site's words, with a way to try again");
+  reply(S, "vol");
+  await page.locator(".qb-again").click();
+  t.ok(await until(page, () => window.FlowsUI.barAsk.stats().state === "done"), "and trying again finishes it");
   let cut = null;
   S.ask = async (body, res, { lines }) => { lines()({ step: "views", views: B.viewsOf("vol"), ran: [], silences: [] }); cut = () => res.destroy(); };
   await page.fill("#fxPalQ", "two");
   await page.keyboard.press("Control+Enter");
   await until(page, () => window.FlowsUI.barAsk.stats().q === "two" && window.FlowsUI.barAsk.stats().n === 1);
   cut();
-  await until(page, () => window.FlowsUI.barAsk.stats().state === "failed");
-  t.eq([await said(), (await cards(page)).length], ["The sentence did not arrive; the instruments stand. | Try again", 1], "WHEN THE LINE BREAKS after the instruments they stay, and it says what is missing");
-  reply(S, "vol");
-  await page.locator(".qb-again").click();
-  t.ok(await until(page, () => window.FlowsUI.barAsk.stats().state === "done"), "and trying again finishes it");
-  S.ask = async (body, res, { object }) => object(res, B.answerOf([], { llm: false, answer: "", matched: false, lead: "ZZQX is not among the names the site covers.", facts: [] }));
+  t.ok(await until(page, () => window.FlowsUI.barAsk.stats().state === "done"), "WHEN THE LINE BREAKS after the instruments the answer is whole without a sentence");
+  t.eq([await said(), (await cards(page)).length], [B.viewsOf("vol")[0].line + " | ", 1], "the site's own line stands over them and nothing says it failed");
+  S.ask = async (body, res, { object }) => object(res, B.answerOf([], { llm: false, answer: "", matched: false, stop: { say: "ZZQX is not among the names the site covers." }, facts: [] }));
   await page.fill("#fxPalQ", "what is unusual in ZZQX");
   await page.keyboard.press("Control+Enter");
   await until(page, () => window.FlowsUI.barAsk.stats().q.includes("ZZQX") && window.FlowsUI.barAsk.stats().state === "done");
   const none = await box(page, "#fxPal");
-  t.eq([await said(), (await cards(page)).length], ["ZZQX is not among the names the site covers. | The site\u2019s own words.", 0], "A NAME THE SITE DOES NOT COVER is said, and nothing is drawn in its place");
+  t.eq([await said(), (await cards(page)).length], ["ZZQX is not among the names the site covers. | ", 0], "A NAME THE SITE DOES NOT COVER is said, and nothing is drawn in its place");
   t.ok(none[3] < 460, "in a small sheet, not an empty screen (" + none[3] + " px)");
   S.ask = async (body, res, { object }) => object(res, B.answerOf(B.viewsOf("name").map((v) => ({ ...v, title: "<b>x</b>", note: '<img src=x onerror="window.__hit=1">', line: "<script>1</script>" })), { llm: true, answer: '<img src=x onerror="window.__hit=1"> plain' }));
   await page.fill("#fxPalQ", "three");
@@ -466,7 +467,7 @@ async function late(browser, S, t) {
   await until(page, () => window.FlowsUI.barAsk.stats().q === "quick" && window.FlowsUI.barAsk.stats().state === "done");
   slow();
   await page.waitForTimeout(300);
-  t.eq([(await cards(page)).map((c) => c.kind), await page.evaluate(() => document.querySelector(".qb-sent").textContent), S.asks.length], [["name"], "Said of quick.", 2], "AN ANSWER THAT COMES LATE does not replace the question asked after it");
+  t.eq([(await cards(page)).map((c) => c.kind), await page.evaluate(() => (document.querySelector(".qb-sent").textContent.match(/Said of \w+\./g) || []).join(" ")), S.asks.length], [["name"], "Said of quick.", 2], "AN ANSWER THAT COMES LATE does not replace the question asked after it");
   await page.keyboard.press("Control+Enter");
   await page.waitForTimeout(300);
   t.eq(S.asks.length, 2, "the same question asked again at once is not sent twice");
