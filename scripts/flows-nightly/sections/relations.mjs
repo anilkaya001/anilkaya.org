@@ -26,7 +26,7 @@ export async function runRelationsStage(ctx) {
       pool: runPooled, width: poolWidth(2).width, cap: CALL_COST.relations, stop: () => Date.now() > deadline,
     });
     const basis = (built.payload && built.payload.basis) || {}, reads = basis.reads || {}, split = built.payload && built.payload.split, days = built.payload && built.payload.days;
-    stages.detail({ names: num(basis.names, 0), groups: num(basis.groups, 0), split: split ? split.by.filter(Boolean).length : 0, days: days ? days.read : 0, daysNamed: days ? Object.keys(days.named).length : 0, read: num(reads.read, 0), left: num(reads.left, 0) });
+    stages.detail({ names: num(basis.names, 0), groups: num(basis.groups, 0), split: split ? split.by.filter(Boolean).length : 0, days: days ? days.read : 0, read: num(reads.read, 0), left: num(reads.left, 0) });
     (built.state === "published" ? console.log : console.warn)(built.line);
   }, (error) => {
     console.warn(`  relations: ${error.message} — the stored row stands`);
