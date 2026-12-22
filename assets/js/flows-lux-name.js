@@ -743,7 +743,7 @@
     const more = others(cd, x && x.cardX), out = [];
     for (const c of list) if (!c.missing) out.push(c); else if (more.length) out.push(more.shift());
     while (out.length < room && more.length) out.splice(Math.min(2, out.length), 0, more.shift());
-    if (room > 6 && out.length && yearly(cd)) out.push({ id: "days", title: "Days like this", sub: "", fig: { text: "", tone: "flat" }, unit: "", cells: [["Priced", ""], ["Separate", ""], ["On a report", ""]], foot: "" });
+    if (room > 6 && out.length && yearly(cd)) out.push({ id: "days", title: "Days like this", sub: "", fig: { text: "", tone: "flat" }, unit: "", cells: [["Priced", ""], ["To hold", ""], ["On a report", ""]], foot: "" });
     const t = now(cd);
     if (t) {
       const cal = document.getElementById("ftCal"), by = cal ? passed([cal.dataset.past, cal.dataset.sessions].join(",").split(","), cd.sessionDate, t.session) : 0;

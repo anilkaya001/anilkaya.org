@@ -33,6 +33,7 @@ function battery(M) {
     rule(`${key}: the measures used and the ones left out`, q.measures.join() === e.measures.join() && q.left.join() === e.left.join() && near(q.typical, e.typical));
     if (!e.fan) continue;
     rule(`${key}: today's state, raw and scaled, equals numpy's`, same(q.today.state, e.state) && same(q.today.scaled, e.scaled) && same(q.today.path, e.path));
+    rule(`${key}: HOW FAR EACH OF TODAY'S MEASURES STANDS FROM THE YEAR is said without the limit the distance is held to`, same(q.today.off, e.off) && q.today.off.every((v, j) => v === null ? q.today.scaled[j] === null : near(q.today.scaled[j], Math.max(-4, Math.min(4, v)))));
     rule(`${key}: the shrinkage equals scikit-learn's Ledoit and Wolf`, near(q.shrink, e.shrink));
     rule(`${key}: the sessions matched against run from the same first day to the same last day`, q.from === e.from && q.to === e.to);
     rule(`${key}: the cases are the same sessions`, q.cases.map((c) => c.day).join() === e.cases.map((c) => c.day).join());
@@ -193,7 +194,10 @@ const PLANTS = [
   ["a window across a split is counted", [["|| cut.has(days[k])) whole = false", ") whole = false"], ["let whole = !cut.has(days[i])", "let whole = true"]]],
   ["a window that starts on its report counts it", [["if (k > i && told.has(days[k])) report = true;", "if (told.has(days[k])) report = true;"]]],
   ["only rises are asked to stay inside", [["const within = Math.abs(w.move) <= move;", "const within = w.move <= move;"]]],
-  ["overlapping windows are said to be separate", [["Math.max(1, Math.floor(out.windows / sessions))", "out.windows"]]],
+  ["overlapping windows are said to be separate", [["if (w.at - sessions >= free) { out.separate++; free = w.at; }", "out.separate++;"]]],
+  ["the separate windows are the count over the length, which loses the last of them", [["  out.share = out.inside / out.windows;", "  out.share = out.inside / out.windows;\n  out.separate = Math.max(1, Math.floor(out.windows / sessions));"]]],
+  ["separate windows are said to share a day", [["if (w.at - sessions >= free)", "if (w.at - sessions > free)"]]],
+  ["today is said to stand no further from the year than the limit", [["return k < 0 ? null : (X[j][T] - scale[k][0]) / scale[k][1]; }", "return k < 0 ? null : cols[k][T]; }"]]],
   ["the window is a session short", [["move: closes[i + sessions] / closes[i] - 1", "move: closes[i + sessions - 1] / closes[i] - 1"]]],
   ["the observed answer is left out of its own share", [["return c / N; };", "return (c - 1) / (N - 1); };"]]],
   ["distance ignores how the measures move together", [["i === j ? shrink * m : 0", "0"], ["(1 - shrink) * S[i * p + j] +", "(i === j ? S[i * p + j] : 0) +"]]],

@@ -167,7 +167,7 @@ def reference(w):
         return {"status": "thin", "eligible": 0}
     if priced[-1] != T:
         return {"status": "unread", "eligible": 0}
-    used, left, Z = [], [], []
+    used, left, Z, far = [], [], [], []
     for j, name in enumerate(MEASURES):
         have = [t for t in priced if not math.isnan(X[j, t])]
         v = X[j, have]
@@ -176,7 +176,9 @@ def reference(w):
             left.append(name)
             continue
         used.append(name)
-        Z.append(np.clip((X[j] - np.median(v)) / spread(v), -CLIP, CLIP))
+        off = (X[j] - np.median(v)) / spread(v)
+        far.append(float(off[T]))
+        Z.append(np.clip(off, -CLIP, CLIP))
     Z = np.array(Z)
     rows = [t for t in priced if not np.isnan(Z[:, t]).any()]
     el = [t for t in rows if t + 10 <= T and not np.isnan(r[t + 1: t + 11]).any()]
@@ -206,6 +208,7 @@ def reference(w):
     out.update({
         "shrink": float(shrink), "from": w["days"][el[0]], "to": w["days"][el[-1]],
         "state": [number(v) for v in X[:, T]], "scaled": [float(Z[used.index(m), T]) if m in used else None for m in MEASURES],
+        "off": [far[used.index(m)] if m in used else None for m in MEASURES],
         "path": [float(v) for v in path(T, 0)],
         "fan": [[float(v) for v in np.quantile(ways, q, axis=0)] for q in BANDS],
         "far": [float(math.sqrt(v / (2 * p))) for v in d2],
@@ -305,7 +308,9 @@ def inside(days, closes, breaks, reports, sessions, move):
     moved = np.array([c[i + sessions] / c[i] - 1 for i in kept])
     told = np.array([any(d in reports for d in days[i + 1: i + sessions + 1]) for i in kept], bool)
     near = np.abs(moved) <= move
-    return {"sessions": sessions, "move": move, "windows": len(kept), "separate": max(1, len(kept) // sessions), "inside": int(near.sum()),
+    runs = np.split(np.array(kept, int), np.nonzero(np.diff(kept) > 1)[0] + 1) if kept else []
+    alone = sum(1 + (int(r[-1] - r[0])) // sessions for r in runs)
+    return {"sessions": sessions, "move": move, "windows": len(kept), "separate": alone, "inside": int(near.sum()),
             "share": float(near.mean()), "held": int(told.sum()), "heldInside": int((near & told).sum())}
 
 
