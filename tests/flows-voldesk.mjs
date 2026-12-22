@@ -688,11 +688,13 @@ eq(MUTANTS.length, 33, "thirty-three planted wrong builds, the package's twenty-
 {
   const scan = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
   const served = fs.readdirSync(path.join(ROOT, "assets/js")).filter((f) => /\.js$/.test(f)).map((f) => "assets/js/" + f).concat(["shared/flows-pages.js", "server/routes/flows-voldesk.js"]);
+  const POP = /["']pop["']|\b(?:row|r|o|x|it|item|opt|rec)\.pop\b(?!\()/, readsPop = (text) => POP.test(text.replaceAll('UI.glyph("pop")', ""));
+  ok(readsPop('put(node, row["pop"])') && readsPop("const p = r.pop;") && !readsPop('h("button", null, UI.glyph("pop"))') && !readsPop("list.pop()"), "the scan sees a read of the field and lets the icon of that name and an array's own method pass");
   for (const f of served) {
     const text = scan(f);
     ok(!text.includes("voldesk-stance"), `${f}: never names the stance store`);
     ok(!/fit_score/.test(text), `${f}: never reads fit_score`);
-    ok(!/["']pop["']|\b(?:row|r|o|x|it|item|opt|rec)\.pop\b(?!\()/.test(text), `${f}: never reads pop`);
+    ok(!readsPop(text), `${f}: never reads pop`);
   }
 }
 

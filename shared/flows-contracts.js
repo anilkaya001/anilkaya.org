@@ -234,6 +234,21 @@ function namesRules(payload, structural) {
 
 const TIDE_COLS = Object.freeze(["d", "netCall", "netPut", "net", "close", "open"]);
 
+const MARKET_PACKETS = Object.freeze(["index", "breadth", "funds", "tide", "vol", "dealers", "sectors", "flagged", "groups", "boards", "rates", "calendar"]);
+
+function marketRules(payload, structural) {
+  if (payload.v !== 1) structural.push({ code: CODES.schemaVersion, path: "v" });
+  if (payload.session !== payload.sessionDate) structural.push({ code: CODES.keySession, path: "session" });
+  const packets = isObject(payload.packets) ? payload.packets : {};
+  for (const kind of MARKET_PACKETS) {
+    const p = packets[kind];
+    if (!isObject(p) || p.kind !== kind || !["ok", "partial", "withheld"].includes(p.status) || !Array.isArray(p.facts)) { structural.push({ code: CODES.badShape, path: "packets." + kind }); continue; }
+    if (p.status === "withheld" ? p.facts.length > 0 || typeof p.reason !== "string" : p.facts.length === 0) structural.push({ code: CODES.badShape, path: "packets." + kind + ".status" });
+    const at = p.facts.findIndex((f) => !isObject(f) || typeof f.k !== "string" || typeof f.label !== "string" || typeof f.display !== "string" || !f.display || ![1, 2, 3].includes(f.grade) || (typeof f.v !== "string" && !Number.isFinite(f.v)));
+    if (at >= 0) structural.push({ code: CODES.badShape, path: "packets." + kind + ".facts." + at });
+  }
+}
+
 function tideRules(payload, structural) {
   if (payload.v !== 1) structural.push({ code: CODES.schemaVersion, path: "v" });
   if (!Array.isArray(payload.cols) || payload.cols.length !== TIDE_COLS.length || payload.cols.some((c, i) => c !== TIDE_COLS[i])) structural.push({ code: CODES.badShape, path: "cols" });
@@ -349,6 +364,7 @@ export function validate(key, payload, ctx = {}) {
     } else if (p.id.startsWith("flowlab-")) flowlabRules(p.id, payload, structural);
     else if (p.id === "names") namesRules(payload, structural);
     else if (p.id === "tide-daily") tideRules(payload, structural);
+    else if (p.id === "market-dossier") marketRules(payload, structural);
     else if (p.id === "rotation-flow") rotationFlowRules(payload, structural);
     else if (p.id === "universe") universeRules(payload, structural, flags);
     else if (p.id === "roster") rosterRules(payload, structural);

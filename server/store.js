@@ -5,7 +5,7 @@ import { errorText } from "../shared/flows-log.js";
 
 export const DATED_ARCHIVE_KEY_RE = /^(board:(long|short)|scores):\d{4}-\d{2}-\d{2}$/;
 
-export const INGEST_VIEW_KEY_RE = /^board:(long|short|watch)$|^board:(long|short):\d{4}-\d{2}-\d{2}$|^scores:\d{4}-\d{2}-\d{2}$|^scoretrack$|^calib$|^dispersion$|^relations$|^tide-daily$|^rotation-flow$|^voldesk$|^voldesk-stance$|^deepen$|^reports$|^oracle-top$|^oracle-norm$|^flowlab-roots$|^flowlab-venues$|^flowlab-screen$|^flowlab-groups$|^flowlab-corr$|^eventrisk$|^er-sectors$|^flowalerts$|^pulse$|^political$|^positioning$|^record$|^movers$|^market$|^unusual$|^events$|^macro$|^pm$|^sector:trix$|^sector:premium$|^news$|^brief$|^meta$|^universe$|^regime$|^ideas$|^ideas(-out)?:\d{4}-\d{2}-\d{2}(:r\d+)?$|^focus$|^roster$|^names$/;
+export const INGEST_VIEW_KEY_RE = /^board:(long|short|watch)$|^board:(long|short):\d{4}-\d{2}-\d{2}$|^scores:\d{4}-\d{2}-\d{2}$|^scoretrack$|^calib$|^dispersion$|^relations$|^tide-daily$|^market-dossier$|^rotation-flow$|^voldesk$|^voldesk-stance$|^deepen$|^reports$|^oracle-top$|^oracle-norm$|^flowlab-roots$|^flowlab-venues$|^flowlab-screen$|^flowlab-groups$|^flowlab-corr$|^eventrisk$|^er-sectors$|^flowalerts$|^pulse$|^political$|^positioning$|^record$|^movers$|^market$|^unusual$|^events$|^macro$|^pm$|^sector:trix$|^sector:premium$|^news$|^brief$|^meta$|^universe$|^regime$|^ideas$|^ideas(-out)?:\d{4}-\d{2}-\d{2}(:r\d+)?$|^focus$|^roster$|^names$/;
 
 export const INGEST_META_KEYS_MAX = 96;
 export const INGEST_LIST_KINDS = Object.freeze(["card", "card-x", "hist", "oracle", "quotes", "logo"]);
@@ -44,6 +44,12 @@ const DOOR_TUPLE_SQL =
   "SELECT id, chash, session, quality, epoch, asof, rev, length(payload) AS bytes FROM flows_payload WHERE id IN (";
 
 const UNIVERSE_NAMES_SQL = "SELECT json_extract(payload, '$.t') AS names FROM flows_payload WHERE id = 'universe'";
+
+const PICKED = Object.freeze({ expiries: "$.engine.expiries", event: "$.engine.event", congress: "$.panels.congress" });
+
+const pickSql = (path, n) =>
+  "SELECT id, CASE WHEN json_valid(payload) THEN json_extract(payload, '$.sessionDate') END AS session, " +
+  "CASE WHEN json_valid(payload) THEN json_extract(payload, '" + path + "') END AS part FROM flows_payload WHERE id IN (" + marks(n) + ")";
 
 const HAVE_SQL = "SELECT id, chash FROM flows_payload WHERE id IN (";
 
@@ -98,6 +104,11 @@ export const NIGHT_BOARDS_SQL = Object.freeze([
   "SELECT payload FROM flows_payload WHERE id = 'board:short'",
   "SELECT payload FROM flows_payload WHERE id = 'universe'",
 ]);
+
+export const MARKET_STAMP_SQL = "SELECT json_extract(payload, '$.session') AS session, json_extract(payload, '$.generatedAt') AS built, " +
+  "json_extract(payload, '$.print') AS print FROM flows_payload WHERE id = 'market-dossier' AND json_valid(payload)";
+
+export const MARKET_DOSSIER_SQL = "SELECT payload FROM flows_payload WHERE id = 'market-dossier'";
 
 export const NAME_LIST_MAX_NAMES = 1000;
 
@@ -164,6 +175,17 @@ export function createFlowsStore({ ensureFlowsTables }) {
       const rows = await env.DB.prepare(sql).bind(...keys).all().catch(() => null);
       if (!rows) return null;
       return new Map((rows.results || []).map((r) => [r.id, storedFrom(r)]));
+    },
+
+    async pick(env, keys, part) {
+      if (!env.DB) return null;
+      const path = PICKED[part];
+      if (!path) throw new RangeError("no such part of a card: " + part);
+      await ensureFlowsTables(env);
+      const statements = chunks(keys, NAME_LIST_CHUNK).map((g) => env.DB.prepare(pickSql(path, g.length)).bind(...g));
+      const results = await env.DB.batch(statements).catch(() => null);
+      if (!results) return null;
+      return new Map(results.flatMap((r) => (r && r.results) || []).map((r) => [r.id, { session: r.session || null, part: r.part === undefined ? null : r.part }]));
     },
 
     async metadata(env, asked) {

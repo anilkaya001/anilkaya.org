@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { DESIGNS, SETTLED, FREEZE, htmlAt, extra, memberPage, mount, dropEmit, specs } from "./lib/sweep-world.mjs";
+import { SHIPPED, SETTLED, FREEZE, htmlAt, extra, memberPage, mount, dropEmit, specs } from "./lib/sweep-world.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ONLY = process.env.FOCUS_RESIZE_ONLY ? new RegExp(process.env.FOCUS_RESIZE_ONLY) : null;
@@ -17,12 +17,16 @@ const VIEWS = [
   { tag: "desk", width: 1440, height: 820, drop: 80 },
   { tag: "phone", width: 390, height: 844, drop: 30 },
 ];
-const COMBOS = DESIGNS.flatMap((design) => VIEWS.map((view) => ({ design, view, name: `${design.tag}, ${view.tag}` })));
+const DROPS = { desk: { market: 230 } };
+const COMBOS = VIEWS.map((view) => ({ view, name: view.tag }));
 const part = (process.argv.find((a) => a.startsWith("--part=")) || "").slice(7);
 const chosen = part ? [COMBOS[Number(part.split("/")[0]) - 1]] : COMBOS;
 assert.ok(chosen.every(Boolean), "an unknown part: " + part);
 
-const REBUILDS = ["market", "moves", "political", "political-layers", "rotation", "ticker"];
+const REBUILDS = {
+  desk: ["desk", "flowlab", "market", "moves", "network", "now", "overview", "strategy", "ticker"],
+  phone: ["desk", "flowlab", "market", "moves", "network", "now", "rotation", "strategy", "ticker"],
+};
 
 let checks = 0;
 const ok = (cond, msg) => {
@@ -64,7 +68,7 @@ async function resize(raw, width, height) {
 }
 
 async function sweep(spec, combo, patch = null) {
-  const { design, view } = combo;
+  const { view } = combo, drop = (DROPS[view.tag] || {})[spec.id] || view.drop;
   const ctx = await browser.newContext({ viewport: { width: view.width, height: view.height }, deviceScaleFactor: 1, reducedMotion: "reduce" });
   const raw = await ctx.newPage();
   const page = memberPage(raw);
@@ -72,7 +76,7 @@ async function sweep(spec, combo, patch = null) {
   raw.on("pageerror", (e) => rec.errors.push(String(e).slice(0, 120)));
   try {
     const [pathname, search = ""] = spec.url.split("?");
-    const first = await htmlAt(design.env, pathname, search ? "?" + search : "");
+    const first = await htmlAt(SHIPPED, pathname, search ? "?" + search : "");
     await mount(page, first ? first.text : "", spec.url, patch, extra);
     await raw.addStyleTag({ content: FREEZE });
     await raw.waitForFunction(SETTLED, null, { timeout: 60000 });
@@ -85,8 +89,8 @@ async function sweep(spec, combo, patch = null) {
     const before = await raw.evaluate(COLLECT);
     rec.n = before.length;
     if (!rec.kernel) return rec;
-    await resize(raw, view.width - view.drop, view.height);
-    if (REBUILDS.includes(spec.id)) {
+    await resize(raw, view.width - drop, view.height);
+    if (REBUILDS[view.tag].includes(spec.id)) {
       await raw.waitForFunction(() => window.__cand.some((o) => !o.el.isConnected), null, { timeout: WAIT_REBUILD }).catch(() => {});
       await raw.waitForFunction(SETTLED, null, { timeout: 30000 });
     }
@@ -114,7 +118,7 @@ async function sweep(spec, combo, patch = null) {
         return document.activeElement === o.el;
       }, sig);
       if (!focused) { rec.untouched++; continue; }
-      await raw.setViewportSize({ width: view.width - view.drop, height: view.height });
+      await raw.setViewportSize({ width: view.width - drop, height: view.height });
       const rebuilt = await raw.waitForFunction(() => !window.__first.isConnected, null, { timeout: WAIT_REBUILD }).then(() => true, () => false);
       if (!rebuilt) { rec.untouched++; await resize(raw, view.width, view.height); continue; }
       await raw.waitForFunction(() => document.activeElement && document.activeElement !== document.body, null, { timeout: WAIT_FOCUS }).catch(() => {});
@@ -151,14 +155,14 @@ async function sweep(spec, combo, patch = null) {
 }
 
 const PLANTS = [
-  ["a keeper that never repairs a lost focus", ["moves", "political"], { "/assets/js/flows-focus-keep.js": [['on("focusout", lost);', ""]] }],
+  ["a keeper that never repairs a lost focus", ["flowlab", "overview"], { "/assets/js/flows-focus-keep.js": [['on("focusout", lost);', ""]] }],
 ];
 
 const jobs = [];
 if (!PLANTS_ONLY) for (const combo of chosen) for (const spec of specs) if (!ONLY || ONLY.test(spec.id)) jobs.push({ spec, combo });
 const planted = [];
-if (!ONLY && (PLANTS_ONLY || chosen.some((c) => c.name === "design 2, desk"))) {
-  const combo = COMBOS.find((c) => c.name === "design 2, desk");
+if (!ONLY && (PLANTS_ONLY || chosen.some((c) => c.name === "desk"))) {
+  const combo = COMBOS.find((c) => c.name === "desk");
   for (const [name, ids, patch] of PLANTS) for (const id of ids) planted.push({ spec: specs.find((s) => s.id === id), combo, name, patch });
 }
 
@@ -197,7 +201,7 @@ try {
     ok(rec.n >= 3, `${tag}: only ${rec.n} focusable controls were found`);
     ok(rec.lost.length === 0, `${tag}: focus fell to the page after a resize for ${rec.lost.length} of ${rec.tested} controls: ${rec.lost.slice(0, 4).join(" ; ")}`);
     ok(rec.wrong.length === 0, `${tag}: focus was put on another control after a resize: ${rec.wrong.slice(0, 3).join(" ; ")}`);
-    const floor = REBUILDS.includes(spec.id) ? 1 : 0;
+    const floor = REBUILDS[combo.name].includes(spec.id) ? 1 : 0;
     ok(rec.tested >= floor, `${tag}: the resize rebuilt no control that could be tested (${rec.tested} tested, ${rec.untouched} not rebuilt); the page no longer repaints on a resize, so update REBUILDS`);
   }
   const byPlant = new Map();
