@@ -477,7 +477,7 @@ async function legible(page, what, list = WORDS) {
       out.push({ sel, ink: mine, rects: [...r.getClientRects()].filter((q) => q.width > 2 && q.height > 2).map((q) => [q.left, q.top, q.width, q.height]) });
     }
     const s = document.createElement("style");
-    s.id = "lmInk"; s.textContent = ".you, .you * { transition: none !important; } .you :is(h1, p, b, span, a, summary, li) { color: transparent !important; } .you a::after { opacity: 0 !important; } .btn--big { visibility: hidden !important; } .day__line, .day__marks { opacity: 0 !important; }";
+    s.id = "lmInk"; s.textContent = ".you, .you * { transition: none !important; } .you :is(h1, p, b, span, a, summary, li) { color: transparent !important; } .you a::after { opacity: 0 !important; } .btn--big { visibility: hidden !important; } .day__line { opacity: 0 !important; }";
     document.head.append(s);
     return out;
   }, list);
