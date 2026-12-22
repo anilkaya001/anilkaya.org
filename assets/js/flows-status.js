@@ -235,7 +235,8 @@
     const rows = stages.map((st) => [String(st.id), String(st.status), span(st.ms), whole(st.calls), whole(st.keys), st.why ? String(st.why) : DASH]);
     fill(host.night,
       facts([
-        ["Written", trt(m.generatedAt, now) + " (" + ago(Date.parse(m.generatedAt), now) + ")"],
+        ["Began", trt(m.generatedAt, now)],
+        ["Landed", landing().at === null ? DASH + " neither the ledger nor the store says when" : trt(landing().at, now) + " (" + ago(landing().at, now) + ")"],
         ["Session", dayOf(m.sessionDate)],
         ["Universe", whole(m.universe) + " names"],
         ["Cards", cardsLine(m)],
@@ -312,6 +313,16 @@
   const okBody = (key) => (S.D[key] && S.D[key].ok ? S.D[key].body : null);
   const whyOf = (key) => (S.D[key] ? S.D[key].reason || "not read" : "no read yet");
 
+  function landing() {
+    const m = okBody("meta"), ops = okBody("ops"), cover = okBody("cover"), began = m ? Date.parse(m.generatedAt) : NaN;
+    if (!Number.isFinite(began)) return null;
+    const day = ops && ops.ledger && Array.isArray(ops.ledger.days) ? ops.ledger.days.find((d) => d && d.day === m.sessionDate) : null;
+    const key = cover && cover.coverage && Array.isArray(cover.coverage.keys) ? cover.coverage.keys.find((k) => k && k.key === "meta" && k.present) : null;
+    const at = [day && day.nightly ? Date.parse(day.nightly.at) : NaN, key ? num(key.updatedAt) : NaN].find((t) => Number.isFinite(t) && t >= began);
+    return { began, at: at === undefined ? null : at };
+  }
+  const landedSaid = (now) => { const l = landing(); return !l ? DASH : l.at === null ? "began " + trt(l.began, now) : "landed " + trt(l.at, now); };
+
   const sumKnown = (list) => (list.every((x) => num(x) !== null) ? list.reduce((a, b) => a + num(b), 0) : null);
   const vendorWindow = () => {
     const o = okBody("ops"), w = o && o.vendor && o.vendor.window;
@@ -349,7 +360,8 @@
       const ms = sumKnown(stages.map((x) => x.ms));
       const cpu = stages.length && stages.every((x) => num(x.cpu) !== null) ? stages.reduce((a, x) => a + x.cpu, 0) : null;
       nightlyState = meta.health && num(meta.health.failures) > 0 ? chip("stale", "failures") : chip("live", "landed");
-      nightlyLines.push("Landed " + trt(meta.generatedAt, now) + ", " + ago(Date.parse(meta.generatedAt), now));
+      const said = landedSaid(now), l = landing();
+      nightlyLines.push(said.charAt(0).toUpperCase() + said.slice(1) + ", " + ago(l.at === null ? l.began : l.at, now));
       nightlyLines.push("Run time " + (stages.length ? span(ms) : DASH + " (no stage ledger)") + (stages.length ? ", CPU " + (cpu === null ? DASH + " (not recorded)" : span(cpu)) : ""));
       nightlyLines.push("Feed calls " + whole(meta.apiCalls));
       if (full && meta.callStats && typeof meta.callStats === "object") {
@@ -525,7 +537,7 @@
   const kit = {
     h, DASH, num, whole, count, viaWord, cardsOf, cardsLine, clock, clockSec, trt, span, ago, share, bytes, usd, median, chip, stateChip, table, facts, why, fill, unread,
     lagOf, lagReason, engineCards, engineData, paintAi, mini, rest, line, capOf, vendorReading, vendorTurn, vendorWindow, sameDay, okBody, whyOf, EVENT, BASIS, TOPIC_NAME, SWITCH_EFFECT, DISPATCH,
-    dayOf, names: NAMES, badOf, state: () => S, panels: {},
+    dayOf, landing, landedSaid, names: NAMES, badOf, state: () => S, panels: {},
     attach(panels) {
       Object.assign(kit.panels, panels);
       paint();
