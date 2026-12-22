@@ -234,7 +234,7 @@
       + " knows only the days before it.",
     draw(p, s, b) {
       const { at, X } = bandBox(s, b), last = s.from + VIEW, w = (b.phone ? 0.55 : clamp(b.w / VIEW * 0.16, 0.8, 1.5)) * p.z;
-      const line = { tone: "ice", k: mix(0.78, 0.34, s.lift), w: (b.phone ? 0.95 : 1.25) * mix(1, 0.7, s.lift), upto: s.open }, low = mix(1, 0.7, s.lift);
+      const line = { tone: "ice", k: mix(0.78, 0.34, s.lift), w: (b.phone ? 0.95 : 1.25) * mix(1, 0.7, s.lift), upto: s.open }, low = mix(1, b.small ? 0.5 : 0.7, s.lift);
       const on = (t, z, sig) => at(X(t), z * sig[t], bell(z) * s.calm / sig[t]), edge = (q, sig) => each(VIEW, (i) => on(s.from + i, q * WIDE, sig));
       p.as("axis", { from: "rail" }).hairline(...at(b.x, 0), ...at(b.x + b.w, 0));
       p.as("days");
@@ -248,11 +248,11 @@
       p.as("up", { from: null }).path(edge(1, s.sig), line);
       p.as("low", { from: null }).path(edge(-1, s.sig), line);
       p.as("veil", { from: null });
-      const step = b.small ? 2.5 : 1, rows = b.small ? 18 : 22, zs = each(rows + 1, (j) => REACH * (2 * j / rows - 1)), high = zs.map(bell);
+      const step = b.small ? 2.5 : 1, bright = b.small ? 2 * WEEK : WEEK, rows = b.small ? 18 : 22, zs = each(rows + 1, (j) => REACH * (2 * j / rows - 1)), high = zs.map(bell);
       const haze = zs.map((z) => (Math.abs(z - REACH / rows) < WIDE ? 0.085 : 0)), body = zs.map((z) => bell(z - REACH / rows));
       for (let i = 0; i < VIEW / step; i++) {
         const t = s.from + Math.floor(i * step), sd = s.sig[t], x = X(t), k = i * step <= VIEW * s.open ? 1 : 0;
-        const week = i * step % WEEK ? 0.2375 : 1.425, sure = week * (0.25 + 0.75 * Math.min(1, s.calm / sd));
+        const week = i * step % bright ? 0.2375 : 1.425, sure = week * (0.25 + 0.75 * Math.min(1, s.calm / sd));
         let from = at(x, zs[0] * sd, high[0] * s.calm / sd);
         for (let j = 1; j <= rows; j++) {
           const to = at(x, zs[j] * sd, high[j] * s.calm / sd), core = k * mix(haze[j], sure * body[j], s.lift);
