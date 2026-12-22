@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { apart } from "./lib/film-apart.mjs";
 import { bootFilm, digest, lint, near, SIZES } from "./lib/film-boot.mjs";
 
 const FILM = "mle";
@@ -84,4 +85,5 @@ const PLANTS = [
 const alive = [];
 for (const [name, from, to] of PLANTS) { let bad; try { bad = judge(bootFilm(FILM, [[from, to]])); } catch (e) { if (e.code === "ERR_ASSERTION" && /no longer applies/.test(e.message)) throw e; bad = [String(e.message)]; } if (!bad.length) alive.push(name); }
 assert.deepEqual(alive, [], "planted wrong builds that passed");
-console.log(`\u2713 film-mle: ${checks} assertions \u2014 heights, products, steps and intervals are those of scipy and mpmath for the bags on the screen, ${PLANTS.length} planted wrong builds caught`);
+const rooms = apart(FILM, [["grams that crowd each other on the ground", "b[0] - a[0] < 84 && b[1] - a[1] < 17", "false"]]);
+console.log(`\u2713 film-mle: ${checks} assertions \u2014 heights, products, steps and intervals are those of scipy and mpmath for the bags on the screen, ${PLANTS.length + 1} planted wrong builds caught, no word meets another in ${rooms} rooms`);

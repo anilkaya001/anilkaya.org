@@ -791,7 +791,9 @@
       if (r.ok) {
         fb.className = "quiz__feedback ok"; fb.innerHTML = "<p><b>Correct.</b> " + (st.explain || "") + "</p>"; typeset(fb);
         q.classList.add("is-solved"); markCorrect(st, q, name); reasons(q.querySelectorAll(".quiz__choice"), st);
-        checkBtn.textContent = "Checked"; fb.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+        checkBtn.textContent = "Checked";
+        const foot = nextBtn.closest(".course-foot"), way = foot.getBoundingClientRect().bottom - fb.getBoundingClientRect().top;
+        (matchMedia("(max-width: 767.98px)").matches && way < innerHeight - 140 ? foot : fb).scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
         mark(i, checkBtn);
       } else {
         fb.className = "quiz__feedback err"; fb.innerHTML = wrongMsg(st, r); typeset(fb);

@@ -32,7 +32,8 @@
 .day__line i[style*="--k: 0.000"], .day__line i[style*="--k:0.000"] { display: none; }
 .day__at { position: absolute; left: var(--now, 0%); bottom: 0; width: 0; height: 0; font-size: 0; }
 .day__at::before { content: ""; position: absolute; left: -4px; top: -5.5px; width: 8px; height: 8px; border-radius: 50%; background: var(--white-hot); box-shadow: 0 0 6px 2px rgba(255, 255, 255, 0.7), 0 0 26px 8px rgba(223, 230, 245, 0.42); }
-.day__marks { display: flex; justify-content: space-between; margin-top: 10px; color: var(--grey-2); font: var(--t-12); }
+.day__marks { position: relative; z-index: 1; display: flex; justify-content: space-between; margin-top: 10px; color: var(--grey-2); font: var(--t-12); }
+.day__marks span { background: var(--lx-void); box-shadow: 0 0 4px 2px var(--lx-void); }
 .day__rows { position: relative; margin-top: 14px; padding: 0; opacity: var(--come, 1); list-style: none; }
 .day__rows::before { content: ""; position: absolute; left: var(--now, 0%); top: -40px; bottom: 0; width: 1px; background: linear-gradient(var(--white), var(--label-4) 60%); opacity: 0.55; }
 .market__city, .market__status, .tk { position: relative; background: var(--lx-void); box-shadow: -6px 0 var(--lx-void), 6px 0 var(--lx-void); }
@@ -83,6 +84,10 @@
 .room__surface canvas { position: absolute; inset: 0; width: 100%; height: 100%; -webkit-mask-image: linear-gradient(90deg, transparent 4%, var(--white) 38%), linear-gradient(transparent, var(--white) 24%, var(--white) 86%, transparent); -webkit-mask-composite: source-in; mask-image: linear-gradient(90deg, transparent 4%, var(--white) 38%), linear-gradient(transparent, var(--white) 24%, var(--white) 86%, transparent); mask-composite: intersect; }
 .room__note { max-width: 24em; min-height: 44px; margin-top: 28px; color: var(--grey-2); font: var(--t-15); text-wrap: balance; }
 .room__idea { left: 36%; right: 0; top: 50%; max-width: 160vh; transform: translateY(-50%); mix-blend-mode: screen; }
+@media (max-width: 1399.98px) and (min-aspect-ratio: 1/1) {
+  .room__surface { inset: 0 -24% 0 24%; }
+  .room__surface canvas { -webkit-mask-image: linear-gradient(90deg, transparent calc(400px - 24vw), var(--white) calc(400px + 4vw)), linear-gradient(transparent, var(--white) 24%, var(--white) 86%, transparent); mask-image: linear-gradient(90deg, transparent calc(400px - 24vw), var(--white) calc(400px + 4vw)), linear-gradient(transparent, var(--white) 24%, var(--white) 86%, transparent); }
+}
 
 @media (min-width: 2000px) {
   .hero__lede { font-size: 26px; line-height: 36px; }
@@ -124,7 +129,7 @@
   .room__sky { position: relative; inset: auto; flex: 1 1 0; min-height: 420px; margin: 8px calc(-1 * var(--home-x)) calc(var(--foot-room) + 12px); }
   .room__surface { position: relative; inset: auto; flex: 1 1 0; min-height: 420px; margin: -28px calc(-1 * var(--home-x) - 30vw) var(--foot-room); }
   .room__surface canvas { -webkit-mask-image: linear-gradient(transparent, var(--white) 26%); mask-image: linear-gradient(transparent, var(--white) 26%); }
-  .room__idea { left: 0; right: 0; top: auto; bottom: calc(var(--foot-room) + 11vh); transform: none; }
+  .room__idea { position: relative; inset: auto; flex: none; margin: auto calc(-1 * var(--home-x)) calc(var(--foot-room) + 11vh); padding-top: 16px; transform: none; }
 }
 @media (max-width: 767.98px) {
   .hero { top: calc(var(--safe-t) + 72px); }

@@ -175,8 +175,10 @@ html {
   text-size-adjust: 100%;
   scroll-padding-top: calc(var(--bar-h) + var(--safe-t) + var(--s-16));
   scrollbar-color: var(--fill-1) transparent;
+  scrollbar-gutter: stable;
   tab-size: 2;
 }
+@media (pointer: fine) { html:has(dialog.fm[open]) { overflow: hidden; scrollbar-gutter: auto; } }
 body {
   display: flex;
   flex-direction: column;
@@ -304,6 +306,7 @@ a:hover { text-decoration-color: currentColor; }
   position: relative;
   display: flex;
   align-items: center;
+  justify-content: center;
   height: 32px;
   padding: 0 12px;
   color: var(--label-3);
@@ -381,10 +384,10 @@ a:hover { text-decoration-color: currentColor; }
   body { padding-bottom: var(--foot-room); }
   .site-footer { padding-bottom: var(--s-24); }
 }
-.pill a[href="/"] { --g: var(--g-home); }
-.pill a[href="/lab/"] { --g: var(--g-lab); }
-.pill a[href="/flows/"] { --g: var(--g-flows); }
-.pill a[href="/articles/"] { --g: var(--g-articles); }
+.pill a[href="/"] { --g: var(--g-home); min-width: 60.2px; }
+.pill a[href="/lab/"] { --g: var(--g-lab); min-width: 46px; }
+.pill a[href="/flows/"] { --g: var(--g-flows); min-width: 58.7px; }
+.pill a[href="/articles/"] { --g: var(--g-articles); min-width: 70.4px; }
 
 .page { padding: calc(var(--bar-h) + var(--safe-t) + var(--s-48)) var(--page-r) var(--s-96) var(--page-l); }
 @media (max-width: 767.98px) { .page { padding-top: calc(var(--bar-h) + var(--safe-t) + var(--s-24)); padding-bottom: var(--s-64); } }
