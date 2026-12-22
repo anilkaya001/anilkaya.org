@@ -202,14 +202,14 @@ const STEPS = {
   },
 };
 
-const only = process.env.MN_ONLY ? process.env.MN_ONLY.split(",") : null;
+const plant = process.env.MN_PLANT ? new RegExp(process.env.MN_PLANT) : null, only = process.env.MN_ONLY ? process.env.MN_ONLY.split(",") : null;
 try {
   {
     const count = (html) => (html.match(/data-minute/g) || []).length;
     assert.equal(count(PAGES.overviewPage({ username: "t", design: true, summary: { text: "The day closed. It was quiet." } })), 2, "a control in the title line and one in the Neuron's tile"); checks++;
     assert.equal(count(PAGES.overviewPage({ username: "t" })), 0, "and none on the other"); checks++;
   }
-  const names = only || Object.keys(STEPS);
+  const names = only || (plant ? [] : Object.keys(STEPS));
   const lanes = async (n, work) => { await Promise.all(Array.from({ length: n }, async () => { while (work.length) await work.shift()(); })); };
   const found = {};
   await lanes(2, names.map((n) => async () => { found[n] = await STEPS[n]({}); }));
@@ -233,7 +233,7 @@ try {
     ["two reports on one line", "fit", { [A]: [["Math.abs(q.y - ty) < LINE)) ty -= LINE;", "false)) ty -= LINE;"]] }],
     ["the past month over the year's end", "fit", { [A]: [["Math.abs(a - b) >= LINE ? b :", "true ? b :"]] }],
     ["a pile that climbs into the words", "fit", { [A]: [[", ...full.values()));", "));"]] }],
-  ];
+  ].filter(([title]) => !plant || plant.test(title));
   for (const [name, , patch] of PLANTS) for (const [file, edits] of Object.entries(patch)) for (const [from] of edits) assert.ok(readFileSync(new URL(".." + file, import.meta.url), "utf8").includes(from), `the planted build "${name}" no longer applies to ${file}: ${from}`);
   const alive = [];
   await lanes(2, PLANTS.map(([name, step, patch]) => async () => { const bad = await STEPS[step]({ patch, sizes: ["phone"] }).catch((e) => [String(e.message)]); if (!bad.length) alive.push(name); }));
