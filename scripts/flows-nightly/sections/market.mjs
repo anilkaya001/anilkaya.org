@@ -204,8 +204,10 @@ export async function runMarket(ctx) {
   if (marketLegs) {
     if (sigmaBasis) marketLegs.universe = { ...marketLegs.universe, sigmaBasis };
     if (sigmaLedger) marketLegs.regime = { ...marketLegs.regime, sigmaLedger };
+    await stages.run("market-previous", () => keepUniverse({ read: readStored, publish, sessionDate }), (error) => {
+      console.warn(`  universe-prev: ${error.message} — tonight's universe is published regardless`);
+    });
     await stages.run("market-universe", async () => {
-      await keepUniverse({ read: readStored, publish, sessionDate });
       await publish("universe", marketLegs.universe);
       if (reportsWritable && marketLegs.reports) await publish("reports", marketLegs.reports.payload);
       else console.warn(`  reports: the ledger was not written (${reportsWritable ? "none was built" : "the previous one could not be read"}) and stays as it was`);

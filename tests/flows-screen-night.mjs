@@ -111,7 +111,7 @@ for (const [name, plants] of [
 ]) ok((await keeping(await loadMutated("scripts/flows-legs/screen.mjs", plants))).length > 0, "a planted wrong build survived: " + name);
 
 {
-  const market = readFileSync(path.join(ROOT, "scripts/flows-nightly/sections/market.mjs"), "utf8"), a = market.indexOf("await keepUniverse({ read: readStored, publish, sessionDate });"), b = market.indexOf('await publish("universe", marketLegs.universe);');
+  const market = readFileSync(path.join(ROOT, "scripts/flows-nightly/sections/market.mjs"), "utf8"), a = market.indexOf('await stages.run("market-previous", () => keepUniverse({ read: readStored, publish, sessionDate }), (error) => {'), b = market.indexOf('await publish("universe", marketLegs.universe);');
   ok(a > 0 && b > a && !/uw\(|vendor/.test(market.slice(a, b)), "the stored universe is kept before tonight's is written, with no read of the feed");
   const entry = readFileSync(path.join(ROOT, "scripts/flows-pipeline.mjs"), "utf8"), section = readFileSync(path.join(ROOT, "scripts/flows-nightly/sections/screen.mjs"), "utf8"), at = (s) => entry.indexOf(s);
   ok(at("await runFocus(ctx);") > 0 && at("await runScreenStage(ctx);") > at("await runFocus(ctx);"), "the second table is built once the detail records are written");
