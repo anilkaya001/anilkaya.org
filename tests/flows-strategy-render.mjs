@@ -124,6 +124,14 @@ const cut = (page) => page.evaluate(() => {
   }
   return out;
 });
+const met = (page) => page.evaluate(() => {
+  const all = Array.from(document.querySelectorAll("#sgPayoff svg text"), (n) => { const r = n.getBoundingClientRect(), y = Number(n.getAttribute("y")), size = parseFloat(getComputedStyle(n).fontSize); return { t: n.textContent, r: { left: r.left, right: r.right, width: r.width, top: y - 0.72 * size, bottom: y + 0.2 * size } }; }).filter((q) => q.t && q.r.width), out = [];
+  for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
+    const a = all[i].r, b = all[j].r, w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+    if (w > 1 && h > 0.5) out.push(all[i].t + " on " + all[j].t);
+  }
+  return out;
+});
 const fit = (page) => page.evaluate(() => { const s = document.scrollingElement, m = document.querySelector(".flows-main"); return { down: s.scrollHeight - innerHeight, side: s.scrollWidth - innerWidth, main: m.scrollHeight - m.clientHeight }; });
 
 function engineOf(t) {
@@ -150,6 +158,7 @@ async function nightBlock(o, P, same) {
     if (r.end) P(r.end.filter(([x]) => x > d.lo && x < d.hi).every(([x, v]) => Math.abs(value(x) - v) < Math.max(3, 0.03 * r.cost * LOT)), tag + ": with two expiries the line is the stored value at the first of them");
     else P(Array.from({ length: 41 }, (_, i) => d.lo + ((d.hi - d.lo) * i) / 40).every((x) => Math.abs(value(x) - want(x)) < 0.02), tag + ": the line is arithmetic on its strikes and its cost");
     P(Math.abs(d.X[0]) < 1e-6 && Math.abs(d.X[2] - d.W) < 1e-6 && Math.abs(d.X[1] - ((r.px - d.lo) / (d.hi - d.lo)) * d.W) < 1e-6 && d.Y[1] < d.Y[0] && d.Y[2] > d.Y[0], tag + ": prices run across, profit up");
+    same(await met(page), [], tag + ": no label of the picture stands on another");
     same([d.spot, d.be.length, d.rings], [r.px, r.be.filter((b) => b >= d.lo && b <= d.hi).length, d.be.length], tag + ": the price now and a ring at each breakeven");
     const w = r.p === null ? r.q : r.p;
     same([d.win, d.lose], [[chance(w)], [100 - Math.round(w * 100) + "%"]], tag + ": the two corners hold the chance of profit and the rest");
@@ -358,11 +367,13 @@ async function editBlock(o, P, same) {
 }
 
 async function fitBlock(o, P, same) {
-  for (const [w, h] of [[1440, 900], [1440, 820], [2560, 1440], [1024, 768], [390, 844], [320, 640]]) for (const at of ["#idea=SYX203", "?t=" + STRATEGY_TICKER + "&s=iron-condor"]) {
-    const { ctx, page, errors } = await mount(w, h, { ...o, at }), tag = w + "x" + h + (at[0] === "?" ? " lab" : " ideas"), f = await fit(page), c = await cut(page);
+  for (const [w, h] of [[1440, 900], [1440, 820], [2560, 1440], [1024, 768], [390, 844], [320, 640]]) for (const at of ["#idea=SYX203", "#idea=" + rowsOf.find((r) => r.end).t, "?t=" + STRATEGY_TICKER + "&s=iron-condor"]) {
+    const { ctx, page, errors } = await mount(w, h, { ...o, at }), tag = w + "x" + h + (at[0] === "?" ? " lab" : " " + at.slice(6)), f = await fit(page), c = await cut(page);
     P(f.side <= 0 && (w < 900 || (f.down <= 0 && f.main <= 1)), tag + ": one screen on a desk and never sideways " + JSON.stringify(f));
     P(c.length === 0, tag + ": no text is cut or leaves its pane: " + c.slice(0, 4).join(" | "));
     P((await drawn(page)).pile.lights.length > 150, tag + ": the picture is drawn");
+    same(await met(page), [], tag + ": no label of the picture stands on another");
+    if (at[0] === "#") { const r = by.get(at.slice(6)), said = await page.evaluate(() => Array.from(document.querySelectorAll("#sgPayoff .po-tag"), (n) => n.textContent)); P(said.includes(usd(r.mp)), tag + ": and the best case is named on it: " + said.join(", ")); }
     const text = await page.evaluate(() => document.getElementById("sgMain").innerText);
     P(!/NaN|undefined|\bnull\b|UTC|GMT/.test(text) && !/(^|[\s(])-\d/.test(text) && !SAID.test(text), tag + ": no broken figure, no hyphen for a minus, no other clock");
     const rows = await page.evaluate(() => { const b = document.getElementById("sgPosB"), t = b.querySelector(".sg-heat"); return [b.scrollHeight - b.clientHeight, t.querySelectorAll("tbody tr:last-child td").length, t.getBoundingClientRect().bottom <= document.getElementById("sgPos").getBoundingClientRect().bottom]; });
@@ -429,7 +440,8 @@ const MUTANTS = [
 const PIC_MUTANTS = [
   ["night", "a loss lit as a gain", 'tone: v > 0 ? "up" : v < 0 ? "down" : "white", k: 0.62', 'tone: "up", k: 0.62', false],
   ["night", "outcomes past the ends not said", "if (pile && hl >= 92) for", "if (false) for", true],
-  ["night", "profit drawn downward", "const X = (v) => ((v - d.lo) / (d.hi - d.lo)) * W, Y = (v) => floor - (", "const X = (v) => ((v - d.lo) / (d.hi - d.lo)) * W, Y = (v) => top + (", true],
+  ["night", "profit drawn downward", "      const Y = (v) => floor - (", "      const Y = (v) => top + (", true],
+  ["fit", "no room kept for the names of the legs", "Math.max(narrow || d.edit ? 32 : 30, (deep + 23 - HEAD * floor) / (1 - HEAD))", "(narrow || d.edit ? 32 : 30)", true],
   ["night", "a breakeven left out", "for (const b of d.be || []) {", "for (const b of (d.be || []).slice(1)) {", true],
   ["choose", "the keys walk the wrong way", "Home: d.lo, End: d.hi", "Home: d.hi, End: d.lo", true],
 ];
