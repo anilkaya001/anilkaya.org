@@ -13,12 +13,13 @@
     if (!body || body.v !== 1 || !Array.isArray(body.t) || !Array.isArray(body.nm) || !Array.isArray(body.lg)) return out;
     if (body.nm.length !== body.t.length || body.lg.length !== body.t.length) return out;
     var fr = Array.isArray(body.fr) && body.fr.length === body.t.length ? body.fr : null;
+    var sn = Array.isArray(body.sn) && body.sn.length === body.t.length ? body.sn : null;
     for (var i = 0; i < body.t.length; i++) {
       var t = body.t[i];
       if (typeof t !== "string" || !TICKER.test(t)) continue;
       var nm = typeof body.nm[i] === "string" && body.nm[i] ? body.nm[i] : null;
       var lg = Number.isInteger(body.lg[i]) && body.lg[i] > 0 ? body.lg[i] : 0;
-      out.set(t, [nm, lg, lg > 0 && fr !== null && fr[i] === 1 ? 1 : 0]);
+      out.set(t, [nm, lg, lg > 0 && fr !== null && fr[i] === 1 ? 1 : 0, sn !== null && typeof sn[i] === "string" && sn[i] ? sn[i] : nm]);
     }
     return out;
   }
@@ -26,6 +27,11 @@
   function name(t) {
     var e = S.at.get(t);
     return e ? e[0] : null;
+  }
+
+  function short(t) {
+    var e = S.at.get(t);
+    return e ? e[3] : null;
   }
 
   function version(t) {
@@ -119,6 +125,7 @@
   var api = Object.freeze({
     load: load,
     name: name,
+    short: short,
     version: version,
     has: function (t) { return version(t) > 0; },
     framed: framed,

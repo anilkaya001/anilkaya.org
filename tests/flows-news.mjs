@@ -352,7 +352,7 @@ const PLANTS = [
   ["the old shaper ranks too", [["  const ranked = majorRaw !== undefined || names !== null;", "  const ranked = true;"]]],
   ["a list of names alone does not rank", [["  const ranked = majorRaw !== undefined || names !== null;", "  const ranked = majorRaw !== undefined;"]]],
   ["the duplicate key forgets the time", [["export const newsKey = (row) => (row.createdAtMs === null ? \"u\" : row.createdAtMs) + \"|\" + row.headline.slice(0, 80);", "export const newsKey = (row) => row.headline.slice(0, 80);"]]],
-  ["the provider's name printed as it came", [["    source: newsSource(row.source),", "    source: text(row.source),"]]],
+  ["the provider's name printed as it came", [["    source: newsFromWire(row) ? newsSource(row.source) : said.outlet || newsSource(row.source),", "    source: text(row.source),"]]],
   ["the provider's name matched only in one spelling", [["newsSourceKey(source).includes(OWN_KEY)", "source === OWN_KEY"]]],
   ["every source called the feed", [["source !== null && newsSourceKey(source).includes(OWN_KEY) ? NEWS_OWN_SOURCE : source", "source !== null ? NEWS_OWN_SOURCE : source"]]],
   ["the duplicate key is the whole headline", [["+ \"|\" + row.headline.slice(0, 80);", "+ \"|\" + row.headline;"]]],
