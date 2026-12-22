@@ -255,8 +255,8 @@
       p.as("mean", { from: null }).dash(box.x, V(s.q.mean), box.x + box.w, V(s.q.mean), { tone: "ice", k: 0.4 });
       p.label("mean", box.x, V(s.q.mean) - 5, "average " + fixed(100 * s.q.mean, 1), { up: true, tone: "ice" });
       const x = c.X(s.h), y = c.Y(s.v), run = box.w / MOST, up = c.Y(s.v + s.m) - y,
-        far = Math.min(small(box) ? 1.7 : 1.5, (small(box) ? 58 : 170 * p.z) / Math.hypot(run, up)), dx = far * run, dy = far * up;
-      p.as("touch", { from: "curve" }).beam(x - dx, y - dy, x + dx, y + dy, { w: small(box) ? 1.2 : 1.6, k: 0.95 });
+        far = Math.min(small(box) ? 1.7 : 1.5, (small(box) ? 58 : 170 * p.z) / Math.hypot(run, up)), on = Math.min(far, (box.y + 2 - y) / up);
+      p.as("touch", { from: "curve" }).beam(x - far * run, y - far * up, x + on * run, y + on * up, { w: small(box) ? 1.2 : 1.6, k: 0.95 });
       p.as("drop", { from: null }).beam(x, V(s.m), x, y, { w: 0.7, k: 0.3 });
       p.me(x, y);
     },
