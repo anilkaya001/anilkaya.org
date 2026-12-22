@@ -224,7 +224,7 @@
     at(s) { s.z = zOf(s.level); s.out = crossed(s.r, s.sigma, s.z); s.luck = luck(DAYS, s.level); },
     figure: (s) => ({ text: days(s.out.length), tone: "amber" }),
     say: (s) => "The line allows " + count(DAYS * s.level) + (count(DAYS * s.level) === "1" ? " day" : " days") + " in 1,000. " + (s.out.length || "None") + " crossed it.",
-    note: (s) => "Luck alone gives " + s.luck[0] + " to " + s.luck[1] + ". The line assumes normal shocks.",
+    note: (s) => "95% of the time luck alone gives " + s.luck[0] + " to " + s.luck[1] + ". The line assumes normal shocks.",
     draw(p, s, b) {
       const X = dayX(b), { zero, Y } = lineBox(s, b), hit = new Uint8Array(DAYS), step = Math.max(1, Math.floor(DAYS / (b.w / 2)));
       for (const t of s.out) hit[t] = 1;

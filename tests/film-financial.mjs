@@ -71,7 +71,7 @@ function judge(own, t) {
     const s = own.at("line", undefined, { level }), l = own.text("line", undefined, { level });
     t(near(s.z, z, 1e-8), `the quantile of ${level} is scipy's`);
     t(s.out.length === crossed && l.figure === (crossed === 1 ? "1 day" : `${crossed} days`), `at ${level} the reference counts ${crossed} crossings, the film ${s.out.length}`);
-    t(s.luck[0] === lo && s.luck[1] === hi && l.note.startsWith(`Luck alone gives ${lo} to ${hi}.`), `luck at ${level} is the binomial range ${lo} to ${hi}, the film says ${s.luck}`);
+    t(s.luck[0] === lo && s.luck[1] === hi && l.note.startsWith(`95% of the time luck alone gives ${lo} to ${hi}.`), `luck at ${level} is the binomial range ${lo} to ${hi}, the film says ${s.luck}`);
   }
   t(own.text("line").kind === "Below the 1% line" && w.lines.some(([level, , crossed]) => near(level, 0.01) && own.text("line").figure === `${crossed} days`), "the line rests at one in a hundred");
   {
