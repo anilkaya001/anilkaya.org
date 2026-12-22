@@ -358,9 +358,17 @@ function calendarRules(T) {
     same(v.total, pool.filter((x) => x[1] <= 5).length, "and none is left out of the count");
     check(v.days.flatMap((d) => d.rows).concat(v.later).every((r) => r[2] === null || Number.isInteger(r[2])) && !/%/.test(v.line), "NO MOVE OF THE FEED'S OWN STANDS BESIDE A REPORT");
     const jan = { from: "2026-12-14", to: "2026-12-31" }, r = look({ name: "reports", days: 5, when: jan }), want = pool.filter((x) => x[3] >= jan.from && x[3] <= jan.to).sort((a, b) => b[2] - a[2]);
-    check(r.view.total === want.length && r.view.line === want[0][0] + " is the largest, trading its report on " + KIT.shortDay(want[0][3]) + "." && r.view.days.every((d) => d.d >= jan.from && d.d <= jan.to) && r.view.later.every((x) => x[1] >= jan.from && x[1] <= jan.to), "THE DATES ASKED FOR ARE THE DATES ANSWERED (" + r.view.line + ")");
+    check(r.view.total === want.length && want.length > 4 && r.view.line === want.length + " screened names report from Dec 14 to Dec 31. " + want[0][0] + " is the largest, on " + KIT.shortDay(want[0][3]) + "." && r.view.days.every((d) => d.d >= jan.from && d.d <= jan.to) && r.view.later.every((x) => x[1] >= jan.from && x[1] <= jan.to), "THE DATES ASKED FOR ARE THE DATES ANSWERED (" + r.view.line + ")");
     const alone = pool.filter((x) => pool.filter((y) => y[3] === x[3]).length === 1)[0], one = alone && look({ name: "reports", days: 5, when: { from: alone[3], to: alone[3] } }).view;
     check(!alone || (one.line === alone[0] + " is the only screened name reporting on " + KIT.shortDay(alone[3]) + "." && one.sub === null), "A LIST OF ONE IS NOT CALLED THE LARGEST (" + (one && one.line) + ")");
+    const big = U.t.map((t, i) => ({ t, i, m: cap[i] })).filter((x) => x.m !== null).sort((a, b) => b.m - a.m).map((x) => x.i), only = (at, rd = {}) => ({ ...U, edUnstated: {}, cols: { ...U.cols, ed: U.t.map((_, i) => at[i] ?? null), rd: U.t.map((_, i) => rd[i] ?? null) } }), N = (k) => U.t[big[k]], week = { from: W.AHEAD[0], to: W.AHEAD[4] }, D = (n) => KIT.shortDay(trading(n));
+    const who = (at, call = {}, rd) => look({ name: "reports", days: 5, when: week, ...call }, DATA({ universe: only(Object.fromEntries(at.map(([k, n]) => [big[k], n])), rd && Object.fromEntries(rd.map(([k, n]) => [big[k], n]))) })).view.line;
+    same(who([[0, 1], [1, 2], [2, 1]]), N(0) + " and " + N(2) + " report on " + D(1) + ", " + N(1) + " on " + D(2) + ".", "WHO REPORTS IS ANSWERED WITH WHO: up to four names, each with its day");
+    same(who([[0, 1], [1, 2], [2, 3], [3, 4]]), N(0) + ", " + N(1) + ", " + N(2) + " and " + N(3) + " report from " + D(1) + " to " + D(4) + ".", "four days are said as one stretch, so that the sentence stays short");
+    same(who([[0, 3], [1, 3], [2, 3]]), N(0) + ", " + N(1) + " and " + N(2) + " report on " + D(3) + ".", "one day is said once");
+    same(who([[0, 1], [1, 2], [2, 3], [3, 4], [4, 2]]), "5 screened names report from " + D(1) + " to " + D(5) + ". " + N(0) + " is the largest, on " + D(1) + ".", "with more than four the count leads and the largest is named");
+    same(who([[0, 2]], { when: { from: DAY, to: W.AHEAD[4] } }, [[1, 0], [2, 0]]), N(0) + " reports on " + D(2) + ". 2 names already traded theirs.", "and those that have traded are not said to be coming");
+    same(who([[8, 7]], { when: { from: DAY, to: DAY } }, [[0, 0], [1, 0], [2, 0]]).replace(/, \S+ that day\.$/, "."), N(0) + ", " + N(1) + " and " + N(2) + " traded reports on Dec 7. " + N(0) + " is the largest.", "nor is a day gone by told without its names");
     const crowd = { ...U, cols: { ...U.cols, ed: ed.map((x, i) => (i % 3 ? 1 : x)) } }, busy = look({ name: "reports", days: 5, when: { from: TODAY, to: TODAY } }, DATA({ universe: crowd })).view, wide = look({ name: "reports", days: 5 }, DATA({ universe: crowd })).view;
     same([busy.days[0].n > 20, busy.days[0].rows.length, Math.max(...wide.days.map((d) => d.rows.length))], [true, 20, 9], "ONE DAY ASKED ABOUT IS LISTED DEEPER than a week of them");
     const none = look({ name: "reports", days: 5, when: { from: "2027-05-03", to: "2027-05-04" } }).view;
@@ -432,12 +440,16 @@ function dayRules(T) {
     const xlv = v.rows.find((x) => x[0] === "Healthcare"), f = D.sectors.rows.find((x) => x.etf === "XLV");
     same([xlv[2], xlv[3], xlv[4]], ["XLV", KIT.round(f.lean, 6), f.chg], "and its fund's own options stand in a column under the fund's name");
     const low = sums[10], top = sums[0];
-    check(low[1] < 0 && v.line === "Premium leans most bearish in " + low[0] + ", " + KIT.money(low[1], true) + ". " + (top[1] > 0 ? "Most bullish is " : "Least is ") + top[0] + ", " + KIT.money(top[1], true) + ".", "the two ends are named in dollars (" + v.line + ")");
+    const said = (x, verb) => x[0] + " " + verb + ", " + KIT.money(x[1], true), ends = low[1] < 0 && top[1] > 0 ? ["leads", "trails"] : ["stands highest", "stands lowest"], weak = look({ name: "sectors", sector: null, order: "low" }).view;
+    check(v.line === said(top, ends[0]) + " of net premium. " + said(low, ends[1]) + ".", "THE LIST BEGINS WITH THE HIGHEST AND SO DOES ITS SENTENCE, both ends in dollars (" + v.line + ")");
+    check(weak.line === said(low, ends[1]) + " of net premium. " + said(top, ends[0]) + ".", "and the weakest asked about is the first named (" + weak.line + ")");
+    const sunk = look({ name: "sectors", sector: null }, DATA({ breadth: { ...Bd, sectors: { ...Bd.sectors, rows: Object.fromEntries(Object.entries(Bd.sectors.rows).map(([k, r]) => [k, { ...r, ncp: r.ncp.map((q) => (q === null ? null : q - 9e9)) }])) } } })).view.line;
+    check(/^\S.* stands highest, \u2212\S+ of net premium\. .* stands lowest, \u2212/.test(sunk) && !/leads/.test(sunk), "where every sector is below zero none of them leads (" + sunk + ")");
     same([fig(v, "sectorNet"), fig(v, "Below zero")], [sums.reduce((a, x) => a + x[1], 0), sums.filter((x) => x[1] < 0).length + " of 11"], "with their sum and how many stand below zero");
     const one = look({ name: "sectors", sector: "Healthcare" }).view, i = sums.findIndex((x) => x[0] === "Healthcare");
     check(one.mark === "Healthcare" && one.line === "Healthcare names stand at " + KIT.money(sums[i][1], true) + ", number " + (i + 1) + " of 11." && fig(one, "XLV's own options") === f.lean, "one asked about is spoken of first (" + one.line + ")");
     const past = look({ name: "sectors", sector: null }, DATA({ now: NEXT })).view, other = look({ name: "sectors", sector: null }, DATA({ market: { ...D, session: DAY } })).view;
-    check(past.live === false && /^On Dec 8 premium leaned /.test(past.line), "another session's is named and past (" + past.line + ")");
+    check(past.live === false && new RegExp("^On Dec 8 " + top[0] + " (?:led|stood highest), ").test(past.line), "another session's is named and past (" + past.line + ")");
     check(other.rows.every((x) => x[3] === null && x[4] === null) && /another session/.test(other.note), "FUNDS READ IN ANOTHER SESSION ARE LEFT OUT, not set beside these");
     const only = look({ name: "sectors", sector: null }, DATA({ breadth: null })), lean = D.sectors.rows.filter((x) => x.etf !== "SPY" && (x.bull === null || x.bull + x.bear >= 25e4)).sort((a, b) => b.lean - a.lean)[0];
     check(only.view.line.startsWith(lean.etf + "'s options lean most bullish, ") && / names in the sector\.$/.test(only.view.note) && only.silence.length > 10, "WITHOUT THE NAMES' PREMIUM THE FUND IS CALLED THE FUND (" + only.view.line + ")");
@@ -658,6 +670,12 @@ const PLANTS = [
   [frameRules, f("tools"), "one broken row taking the answer down", [["try { out = RUN[c.name](d, c); } catch { out = { facts: [], silence: \"A stored row was broken, so that part was not read.\", broken: true }; }", "out = RUN[c.name](d, c);"]]],
   [frameRules, f("tools"), "two instruments under one id", [["return n < 2 ? id : id + \"~\" + n;", "return id;"]]],
   [frameRules, f("tools"), "a chance with no quotes beside it", [["odds: (c) => [...CARDS(c.ticker), \"quotes:\" + c.ticker, \"strips\"]", "odds: (c) => [...CARDS(c.ticker), \"strips\"]"]]],
+  [calendarRules, f("calendar"), "who reports answered with the largest alone", [["  if (named) return named + before;\n", ""]]],
+  [calendarRules, f("calendar"), "every name on the first day", [["\" on \" + shortDay(d); }).join(\", \")", "\" on \" + shortDay(on[0]); }).join(\", \")"]]],
+  [calendarRules, f("calendar"), "reports that have traded left out of the sentence", [["before = !traded.length ? \"\"", "before = true ? \"\""]]],
+  [dayRules, f("day"), "the weakest sector first whatever was asked", [["order === \"low\" ? [ends[1], ends[0]] : ends", "[ends[1], ends[0]]"]]],
+  [dayRules, f("day"), "the weakest asked about and the strongest said", [["order === \"low\" ? [ends[1], ends[0]] : ends", "ends"]]],
+  [dayRules, f("day"), "a sector below zero that leads", [["apart = first.net > 0 && low.net < 0", "apart = true"]]],
   [marketRules, f("tools"), "the bearish board's rows for the bullish", [["d.boards.get(c.side === \"down\" ? \"short\" : \"long\")", "d.boards.get(c.side === \"down\" ? \"long\" : \"none\")"]]],
   [frameRules, f("kit"), "figures without their places", [["put: put.filter(Boolean) })", "put: null })"]]],
 ];
