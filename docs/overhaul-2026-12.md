@@ -75,9 +75,9 @@ The daily ceiling of 30,000 neurons stands. No reader's list, question or positi
 | Reading, live note, plain names | `claude/flows-plain-neuron` | Release 2.75.0. |
 | Market brief | `claude/flows-day-brief` | Release 2.76.0. The argued market reading goes behind it. |
 | Design, every page, the day in a minute, instant page changes | `claude/ov-lux`, joined from `claude/ov-p-home`, `-name`, `-market`, `-macro`, `-tools`, `-tools2`, `-shell` and `claude/ov-min` | Release 2.77.0. |
-| One compiled sheet a page | `claude/ov-sheets` | Built and proved equal on every page; it follows as a performance release if its measure says it is worth its bytes. |
+| One compiled sheet a page | `claude/flows-sheets` | Release 2.77.1. `scripts/build-flows-sheets.mjs` writes the sheets; `FLOWS_SHEETS` is the way back. |
 | Volatility curves inside their quotes | `claude/ov-curve` | Built, chosen by held-out quotes against the present fit; under its last check. |
-| Probability field, Screener, Field | `claude/ov-odds`, `claude/ov-screen`, `claude/ov-field` | Repaired after their reviews and joined to the design; under a second check. |
+| Probability field, Screener, Field | `claude/ov-odds`, `claude/ov-screen`, `claude/ov-field` | Release 2.78.0, each after a review, its repair and a second check by a fresh pair of eyes. |
 | Pressure field | `claude/ov-press2` | Built and reviewed. It opens for the owner first. |
 | Why it moved, days like this one | `claude/ov-days` | Reviewed; being repaired and joined to the design. |
 | Draw your view, one bar, Book, judge of headlines | `claude/ov-view`, `claude/ov-neuron`, `claude/ov-book`, `claude/ov-judge` | Reviewed; being repaired and joined to the design. |
@@ -85,4 +85,4 @@ The daily ceiling of 30,000 neurons stands. No reader's list, question or positi
 | The argued market reading behind the brief | `claude/ov-market-read` | Being built. |
 | Workspace: panes a reader arranges | `claude/ov-work` | Its layout engine is built and proved. Panes and page follow the bar. |
 
-Order of release: 2.75.0 was the reading, the live note and plain names, 2.76.0 the market brief, 2.77.0 the design for every member. The instruments follow in groups: the name page, finding, the bar, the reader's own view and Book, then the workspace.
+Order of release: 2.75.0 was the reading, the live note and plain names, 2.76.0 the market brief, 2.77.0 the design for every member, 2.78.0 the odds, the Screener and the Field. The rest follow in groups: the hedging map with days like this one, the bar, the reader's own view and Book, then the workspace.

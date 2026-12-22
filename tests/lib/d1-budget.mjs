@@ -66,7 +66,7 @@ export function firingCounts(crons = cronStrings()) {
 }
 
 export const ENGINE_CEILINGS = Object.freeze({
-  rth: Object.freeze({ trips: 3, read: 13, written: 5 }),
+  rth: Object.freeze({ trips: 3, read: 14, written: 5 }),
   focus: Object.freeze({ trips: 2, read: 650, written: 2 }),
   funds: Object.freeze({ trips: 2, read: 2, written: 1 }),
   summary: Object.freeze({ trips: 2, read: 5, written: 1 }),
@@ -82,11 +82,11 @@ export const COLD_START = Object.freeze({
 
 export const TIER2 = Object.freeze({
   passesPerWeekday: 84,
-  pass: Object.freeze({ trips: 11, read: 0, written: 13 }),
-  storedReadsPerPass: 5,
+  pass: Object.freeze({ trips: 13, read: 0, written: 14 }),
+  storedReadsPerPass: 6,
   runReadsPerWeekday: 8,
   watchReadsPerWeekday: 520,
-  source: "W02 section 2.5: 84 passes a weekday; scripts/flows-legs/live.mjs reads board:long, board:short, board:watch, focus and live:heartbeat once a pass, and the universe once a run for the cap-weighted tide's ticker list (a weekday is five runs; priced at eight); watch.mjs at most 5 reads a 5-minute tick in session. The native owner also budgets one clock lookup per RTH firing, one slot claim per pass and reads of universe, held alerts, strips series and funds per pass. The alternatives are both priced as a conservative ceiling",
+  source: "W02 section 2.5: 84 passes a weekday; scripts/flows-legs/live.mjs reads board:long, board:short, board:watch, focus, relations and live:heartbeat once a pass, and the universe once a run for the cap-weighted tide's ticker list (a weekday is five runs; priced at eight); watch.mjs at most 5 reads a 5-minute tick in session. The native owner also budgets one clock lookup per RTH firing, one slot claim per pass and reads of universe, held alerts, strips series and funds per pass. The alternatives are both priced as a conservative ceiling",
 });
 
 export const NIGHTLY = Object.freeze({
@@ -109,6 +109,8 @@ export const MEMBERS = Object.freeze({
 
 export const PLANNED = Object.freeze([
   Object.freeze({ id: "oracle.nightly", row: "oracle", written: 1730, read: 1730, source: "docs/oracle.md: one oracle row for each of the 856 carded names, oracle-top and oracle-norm, each post adding one manifest row through the door trigger (written 862 x 2) and, in warn mode, reading two rows for its tuple" }),
+  Object.freeze({ id: "odds.nightly", row: "odds", written: 2, read: 2, source: "docs/file-map.md, the probability field: one row a session, odds-log:<date>, written once, with its manifest row through the door trigger" }),
+  Object.freeze({ id: "odds.read", row: "odds", written: 0, read: 480, source: "docs/file-map.md, the probability field: two rows a miss of GET /api/flows/odds (the name's stored quotes and the first record's key), none inside five minutes; twelve members at twenty names a day" }),
   Object.freeze({ id: "flowlab.nightly", row: "WP2", written: 10, read: 10, source: "docs/packages/WP2-flow-intelligence.md 7.3: five nightly keys, each post adding one manifest row through the door trigger (written 5 x 2) and, in warn mode, reading two rows for its tuple" }),
   Object.freeze({ id: "flowlab.nightly-read", row: "WP2", written: 0, read: 600, source: "docs/packages/WP2-flow-intelligence.md 7.3: one row a read of the nightly route; twelve members at fifty reads a day" }),
   Object.freeze({ id: "observer", row: "P1-25", written: 4, read: 672, source: "PLAN.final.md 5.3: transitions only; 48 firings of a 14-row batch" }),

@@ -1,7 +1,16 @@
 import { num } from "../../shared/flows-features.js";
-import { RELATIONS, buildRelations, relationsBytes } from "../../shared/flows-relations.js";
+import { RELATIONS, buildRelations, fitRelations, relationsBytes } from "../../shared/flows-relations.js";
+import { ATTRIB, buildSplit, industryLabel } from "../../shared/flows-attrib.js";
+import { HORIZON_SESSIONS, earningsState, laterCandidate } from "../../shared/flows-horizon.js";
 
 export const RELATIONS_READS = 60;
+
+const fundSet = (set, holds, tickers) => tickers.map((t) => Object.freeze({ t, set, holds }));
+
+export const SPLIT_FUNDS = Object.freeze([
+  ...fundSet("Gold", true, ["GLD", "IAU"]), ...fundSet("Silver", true, ["SLV"]), ...fundSet("Copper", true, ["CPER"]),
+  ...fundSet("Miners", false, ["GDX", "GDXJ", "SIL", "SILJ", "COPX"]), ...fundSet(null, false, ["QQQ", "IWM"]),
+]);
 
 const usable = (got) => Boolean(got && Array.isArray(got.bars) && got.bars.length);
 
@@ -12,6 +21,11 @@ export function cardBars(card) {
   const bars = [];
   for (const k of list) if (Array.isArray(k) && k[0]) bars.push({ d: String(k[0]), c: num(k[4], null) });
   return { bars, breaks: (Array.isArray(context.breaks) ? context.breaks : []).map((b) => b && b.date).filter(Boolean) };
+}
+
+export function cardIndustry(cardX) {
+  const parts = cardX && cardX.dx && cardX.dx.parts, profile = parts && parts.profile;
+  return industryLabel(profile && profile.x && profile.x.industry);
 }
 
 export function universeNames(universe) {
@@ -27,9 +41,21 @@ export function universeNames(universe) {
   return out;
 }
 
+export function reactsOf(universe) {
+  const u = universe && typeof universe === "object" ? universe : {}, cols = u.cols && typeof u.cols === "object" ? u.cols : {};
+  if (!Array.isArray(u.t) || !Array.isArray(cols.ed) || !Array.isArray(cols.rd)) return null;
+  const old = (u.rdBasis && u.rdBasis.unstated) || {}, at = new Map(u.t.map((t, i) => [t, i])), whole = (v) => (Number.isInteger(v) ? v : null);
+  return (ticker, j) => {
+    const i = at.get(ticker);
+    if (i === undefined || !Number.isInteger(j) || j < 0 || j > ATTRIB.AHEAD) return false;
+    const ed = whole(cols.ed[i]);
+    return earningsState({ ed, rd: whole(cols.rd[i]), rdMax: whole(old[ticker]), edMax: laterCandidate(u.edUnstated, u.edUnstatedThrough, ticker, ed) }, HORIZON_SESSIONS, j) === "reaction";
+  };
+}
+
 export async function runRelations({
   sessionDate, generatedAt, universe = [], barsFor = null, fetchBars = null, publish, pool = null, width = 1,
-  cap = RELATIONS_READS, stop = () => false, always = false,
+  cap = RELATIONS_READS, stop = () => false, always = false, industryOf = null, funds = SPLIT_FUNDS, reacts = null, days = null,
 } = {}) {
   const market = RELATIONS.MARKET;
   const seen = new Set([market]);
@@ -71,10 +97,21 @@ export async function runRelations({
     if (always) await publish("relations", payload);
     return { state: "thin", payload, line: `  relations: nothing published, the stored row stands — ${payload.reason} (${read})` };
   }
+  const extra = [];
+  for (const f of funds) {
+    const held = bars.get(f.t) || (barsFor ? await barsFor(f.t) : null);
+    if (usable(held)) extra.push({ ...f, bars: held.bars, breaks: held.breaks });
+  }
+  const names = [];
+  for (const t of payload.t) names.push({ t, industry: industryOf ? await industryOf(t) : null, bars: of(t).bars, breaks: of(t).breaks });
+  const split = buildSplit({ payload, market: { t: market, bars: of(market).bars, breaks: of(market).breaks }, names, funds: extra, reacts });
+  if (split) payload.split = split;
+  if (days) payload.days = days;
+  if (split || days) fitRelations(payload);
   await publish("relations", payload);
   return {
     state: "published", payload,
     line: `  relations: ${b.names} of ${b.universe} name(s) over ${b.window} sessions to ${b.to}; ${b.held} pair(s) held of ${b.tested} tested, ` +
-      `${b.groups} group(s) of ${b.grouped} name(s); ${read}; ${relationsBytes(payload)} bytes`,
+      `${b.groups} group(s) of ${b.grouped} name(s); ${split ? split.by.filter(Boolean).length + " with a group part" : "no split"}; ${read}; ${relationsBytes(payload)} bytes`,
   };
 }
