@@ -1,0 +1,1 @@
+{"name":"zz-perf-bullish","class":"C","group":"shard","timing":false,"medianS":60,"timeoutS":900,"shard":4,"files":["zz-perf.mjs"],"covers":[],"command":"node zz-perf.mjs bullish"}

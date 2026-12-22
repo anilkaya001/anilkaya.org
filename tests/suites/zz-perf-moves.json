@@ -1,0 +1,1 @@
+{"name":"zz-perf-moves","class":"C","group":"shard","timing":false,"medianS":60,"timeoutS":900,"shard":6,"files":["zz-perf.mjs"],"covers":[],"command":"node zz-perf.mjs moves"}

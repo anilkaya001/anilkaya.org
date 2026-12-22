@@ -1,0 +1,10 @@
+import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+const page = process.argv[2], dir = os.tmpdir(), out = path.join(dir, page + ".json"), md = path.join(dir, page + ".md");
+const r = spawnSync(process.execPath, ["--disable-warning=ExperimentalWarning", "perf/lab.mjs", "--pages", page, "--profiles", "desk,phone", "--modes", "cold,warm", "--runs", "5", "--out", out, "--md", md], { encoding: "utf8", maxBuffer: 1 << 26, env: Object.fromEntries(Object.entries(process.env).filter(([k]) => k !== "FLOWS_EMIT_DIR")) });
+console.log((r.stdout || "").slice(-1500)); console.log((r.stderr || "").slice(-1500));
+console.log("PERFMD\n" + readFileSync(md, "utf8"));
+console.log("PERFJSON " + JSON.stringify(JSON.parse(readFileSync(out, "utf8"))).slice(0, 200000));
+if (r.status) process.exit(1);

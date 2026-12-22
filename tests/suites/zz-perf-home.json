@@ -1,0 +1,1 @@
+{"name":"zz-perf-home","class":"C","group":"shard","timing":false,"medianS":60,"timeoutS":900,"shard":1,"files":["zz-perf.mjs"],"covers":[],"command":"node zz-perf.mjs home"}
