@@ -43,8 +43,8 @@
  },
  "flows-lux.css": {
   "colour": 0,
-  "size": 9,
-  "radius": 1,
+  "size": 0,
+  "radius": 0,
   "important": 0,
   "comment": 0
  }

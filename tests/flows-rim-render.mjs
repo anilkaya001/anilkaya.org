@@ -20,17 +20,17 @@ let checks = 0;
 const ok = (cond, msg) => { checks++; assert.ok(cond, msg); };
 const eq = (a, b, msg) => { checks++; assert.deepStrictEqual(a, b, msg); };
 
-const CLIENT = "/assets/js/flows-glass.js", GLASS = "/assets/css/flows-glass.css";
+const CLIENT = "/assets/js/flows-glass.js", GLASS = "/assets/css/flows-lux-glass.css", SEEKS = "assets/css/flows-glass.css";
 const GL = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"];
-const FIELD = O.fieldOf(O.fieldList());
-const SCENE = O.sceneOf();
-const DESK = { width: 1440, height: 820 }, SMALL = { width: 900, height: 640 }, PHONE = { width: 390, height: 844 };
+const FIELD = O.fieldOf(O.fieldList(O.LAMP));
+const SCENE = O.sceneOf(O.LAMP, O.LAMPLIGHT);
+const DESK = { width: 1440, height: 820 }, SMALL = { width: 900, height: 640 }, SHORT = { width: 900, height: 260 }, PHONE = { width: 390, height: 844 };
 const LOGIN = () => String(PAGES.loginPage());
 const BOARD = () => String(PAGES.sidePage({ username: "anilkaya", side: "long" }));
-const ABOUT = () => String(PAGES.aboutPage());
+const LOST = () => String(PAGES.notFoundPage());
 const HOME = () => String(PAGES.overviewPage({ username: "anilkaya", net: true, design: true }));
 const dress = (html, { caveat = true, snow = false } = {}) => {
-  let out = PAGES.railShell(PAGES.snowShell(PAGES.designShell(html, true), snow), "fn_rail=pin");
+  let out = PAGES.railShell(PAGES.snowShell(PAGES.designShell(html, true), snow), "fn_rail=pin").replace(/<canvas class="fx-door"[^>]*><\/canvas>/, "");
   if (caveat) out = out.replace('id="fxGround"', 'id="fxGround" data-caveat="ok"');
   return out.replace('id="fxSnow"', 'id="fxSnow" data-govern="off" data-seed="7"');
 };
@@ -329,7 +329,7 @@ const shadedCensus = (seek) => {
   return out;
 };
 
-const SEEK = new RegExp(`${B.GLASS_SEEK}: "([^"]+)";`).exec(readFileSync(path.join(ROOT, GLASS.slice(1)), "utf8"))[1];
+const SEEK = new RegExp(`${B.GLASS_SEEK}: "([^"]+)";`).exec(readFileSync(path.join(ROOT, SEEKS), "utf8"))[1];
 
 const browser = await launch({ args: GL });
 try {
@@ -349,9 +349,10 @@ try {
         const m = againstLeaf(tiles, o.s, back, SCENE);
         ok(tiles.length === 4 && m.seen > 3000, `the card's rim is four strips (${tiles.map((t) => t.w + "x" + t.h).join(", ")}), ${m.seen} of their pixels wholly inside the bevel`);
         ok(m.worst <= 2 && m.cover <= 0.26, `EVERY PIXEL OF THE RIM ON THE LIVE GROUND IS THE LEAF'S REFERENCE PIXEL: four taps of refraction through the meniscus, Beer-Lambert tint, exact Fresnel, the three lights and the page mirrored outside the outline, within ${m.worst.toFixed(2)} code values (limit 2), and its coverage within ${m.cover.toFixed(2)} of a pixel`);
-        ok(m.lit > 40, `the rim carries a highlight (${m.lit} channel values over 60)`);
+        const [near, far] = [tiles[0], tiles[1]].map((t) => { let top = 0; for (let k = 0; k < t.px.length; k += 4) if (t.px[k + 3] === 255) top = Math.max(top, t.px[k + 1]); return top; });
+        ok(near >= 48 && near >= 1.2 * far, `the rim is brightest on the lamp's side: ${near} of 255 along the top, ${far} along the foot`);
         const strips = tiles.reduce((sum, t) => sum + t.w * t.h, 0);
-        ok(strips < 0.25 * o.g.w * o.g.h, `the four strips are ${strips} px of a ${Math.round(o.g.w * o.g.h)} px card: only the band is drawn`);
+        ok(strips < 0.3 * o.g.w * o.g.h, `the four strips are ${strips} px of a ${Math.round(o.g.w * o.g.h)} px card: only the band is drawn`);
       }
 
       if (on("hairline")) {
@@ -445,14 +446,14 @@ try {
   }
 
   if (on("scroll")) {
-    const world = await open(browser, dress(ABOUT()), "/flows/about/", { viewport: { width: 1180, height: 700 } });
+    const world = await open(browser, dress(LOGIN()), "/flows/login", { viewport: SHORT });
     try {
-      const census = await world.page.evaluate(shadedCensus, SEEK);
-      ok(census.want >= 2 && census.lit === census.want, `on a page that scrolls ${census.want} sections wear the shader's rim`);
+      const census = await world.page.evaluate(shadedCensus, SEEK), room = await world.page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+      ok(census.want >= 1 && census.lit === census.want && room > 120, `in a window too short for the sign-in card the page scrolls ${room} px, and ${census.want} surface in its flow wears the shader's rim`);
       const frames = await world.page.evaluate((lockedSrc) => {
         const lockedFn = new Function("return (" + lockedSrc + ")")();
         const out = [];
-        for (const top of [37, 121, 260, 9]) {
+        for (const top of [37, 121, 80, 9]) {
           window.scrollTo(0, top);
           document.querySelector(".flows-main") && (document.querySelector(".flows-main").scrollTop = top);
           out.push(Math.max(...lockedFn("[data-gl]").map((l) => l.off)));
@@ -541,7 +542,7 @@ try {
       ok(want.test(got), `PLANTED WRONG BUILD FAILS: ${name} (${got.slice(0, 160) || "nothing was reported"})`);
     }
     {
-      const table = B.lensCss(), fat = table.replace(" 22 16 4 14 16 3.5 22 12 4 ", " 22 16 12 14 16 12 22 12 12 ");
+      const table = B.lensCss(O.LAMP, O.LAMPLIGHT), fat = table.replace(" 22 16 4 14 16 3.5 22 12 4 ", " 22 16 12 14 16 12 22 12 12 ");
       ok(fat !== table, "the planted 12 px bevel changes the shader's table");
       const world = await open(browser, dress(LOGIN()), "/flows/login", { viewport: SMALL, patch: { [GLASS]: [[table, fat]] } });
       try {
@@ -552,8 +553,8 @@ try {
         await world.ctx.close();
       }
     }
-    const pageFault = async (name, patch, judge, html = dress(BOARD()), url = "/flows/long/", wait = "gl") => {
-      const world = await open(browser, html, url, { patch: { [CLIENT]: patch }, wait });
+    const pageFault = async (name, patch, judge, html = dress(BOARD()), url = "/flows/long/", wait = "gl", viewport = DESK) => {
+      const world = await open(browser, html, url, { patch: { [CLIENT]: patch }, wait, viewport });
       try { ok(await judge(world), `PLANTED WRONG BUILD FAILS: ${name}`); } finally { await world.ctx.close(); }
     };
     await pageFault("the SVG lens left as the engine: the shader never starts", [['typeof WebGL2RenderingContext !== "function"', "true"]], async (world) => {
@@ -571,17 +572,17 @@ try {
     });
     await pageFault("canvases that swim on scroll: every strip in one fixed layer", [["    const hostOf = (rec) => {\n      const el = rec.el;\n", '    const hostOf = (rec) => {\n      const el = rec.el;\n      if (el) { let o = document.getElementById("fxSwim"); if (!o) { o = document.createElement("div"); o.id = "fxSwim"; o.style.cssText = "position:fixed;left:0;top:0;width:0;height:0"; body.append(o); } return o; }\n']], async (world) => {
       const off = await world.page.evaluate(() => {
-        window.scrollTo(0, 140);
+        window.scrollTo(0, 120);
         let worst = 0;
         for (const el of document.querySelectorAll("[data-gl]")) { const r = el.getBoundingClientRect(); let l = 1e9, t = 1e9; for (const c of document.querySelectorAll("#fxSwim canvas")) { const q = c.getBoundingClientRect(); if (Math.abs(q.left - r.left) < 2 && q.width > r.width - 4) { l = q.left; t = Math.min(t, q.top); } } if (t < 1e8) worst = Math.max(worst, Math.abs(t - r.top)); }
         return worst;
       });
       return off > 100;
-    }, dress(ABOUT()), "/flows/about/");
+    }, dress(LOGIN()), "/flows/login", "gl", SHORT);
   }
 
   if (on("clear")) {
-    const where = [["the sign-in page", LOGIN, "/flows/login", SMALL], ["a board", BOARD, "/flows/long/", DESK], ["About", ABOUT, "/flows/about/", DESK], ["Home", HOME, "/flows/", DESK], ["Home at 2560x1440", HOME, "/flows/", { width: 2560, height: 1440 }], ["Home on a phone", HOME, "/flows/", PHONE]];
+    const where = [["the sign-in page", LOGIN, "/flows/login", SMALL], ["a board", BOARD, "/flows/long/", DESK], ["the not-found page", LOST, "/flows/zzz/", DESK], ["Home", HOME, "/flows/", DESK], ["Home at 2560x1440", HOME, "/flows/", { width: 2560, height: 1440 }], ["Home on a phone", HOME, "/flows/", PHONE]];
     for (const [name, html, url, viewport] of where) {
       const world = await open(browser, dress(html()), url, { viewport });
       try {

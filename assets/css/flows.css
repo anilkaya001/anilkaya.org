@@ -312,6 +312,8 @@
   gap: 0.4rem;
 }
 
+.fx-f { display: contents; }
+.flows-form input::placeholder { color: transparent; }
 .flows-form label {
   font-family: var(--font-figure);
   font-size: var(--fs-label);

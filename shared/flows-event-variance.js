@@ -1,5 +1,16 @@
 const fin = (v) => typeof v === "number" && Number.isFinite(v);
 
+export const STRADDLE_SHARE = 0.85 * Math.sqrt(2 / Math.PI);
+export const MOVE_SPAN = Object.freeze({ days: 30, from: 26, to: 34 });
+
+export function moveSpan(move, vol) {
+  if (!fin(move) || !fin(vol) || !(move > 0) || !(vol > 0)) return null;
+  const days = 365 * (move / (STRADDLE_SHARE * vol)) ** 2;
+  return days >= MOVE_SPAN.from && days <= MOVE_SPAN.to ? MOVE_SPAN.days : Math.max(1, Math.round(days));
+}
+
+export const spanSaid = (days) => (days === null ? null : days === MOVE_SPAN.days ? "the next 30 days" : "about " + days + (days === 1 ? " day" : " days"));
+
 export function eventTerms(front, back) {
   const s1 = front ? front.vol : null, t1 = front ? front.T : null;
   const s2 = back ? back.vol : null, t2 = back ? back.T : null;

@@ -8,6 +8,7 @@ import { positioningMode, positioningWord } from "../../shared/flows-pos-switch.
 import { eventRiskOpen, eventRiskHalts } from "../../shared/flows-er-switch.js";
 import { flowlabMode } from "../../shared/flows-flowlab.js";
 import { flowlabShell } from "../../shared/flows-flowlab-shell.js";
+import { skyShell } from "../../shared/flows-sky-shell.js";
 import { floorFundsMode } from "../../shared/flows-floor-funds.js";
 import { TICKER_RE } from "../../shared/flows-live.js";
 import { barsMode } from "../../shared/flows-bars.js";
@@ -118,7 +119,7 @@ const html = (body) => new Response(body, { status: 200, headers: { "Content-Typ
 const slashed = (slug) => "/flows/" + (slug === "" ? "" : slug + "/");
 
 export function flowsPageRows(deps) {
-  const { currentFlowsUser, readFlowsSummary, isOwner, scenesOn = () => false, voldeskOn = () => false, macroOn = () => false, macroLiveOn = () => false } = deps;
+  const { currentFlowsUser, readFlowsSummary, isOwner, scenesOn = () => false, voldeskOn = () => false, macroOn = () => false, macroLiveOn = () => false, now = Date.now } = deps;
   const rows = [];
 
   rows.push({
@@ -170,7 +171,7 @@ export function flowsPageRows(deps) {
         const shelled = macroOn(env, owner) ? macroNav(shown) : shown;
         const railed = assetShell(fallNav(positioningNav(shelled, positioningMode(env, owner), slug), fallOpen(env, owner), slug), assetsOn(env));
         const cookie = request.headers.get("Cookie");
-        return html(railShell(dressed(sideShell(owner ? ownerNav(railed) : railed, cookie), env, owner), cookie));
+        return html(skyShell(railShell(dressed(sideShell(owner ? ownerNav(railed) : railed, cookie), env, owner), cookie), cookie, now()));
       },
     });
     if (page.slug !== "") {

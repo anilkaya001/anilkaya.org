@@ -284,13 +284,23 @@
     if (!rows.length) return say(host, "No report is dated in the window ahead.");
     const box = el("div", "f2-rows");
     box.dataset.of = all.length;
+    const priced = pricedReports(e);
     for (const r of rows) {
       const row = el("a", "f2-row c3"); row.href = tickerHref(r.t);
-      row.append(el("b", "", r.t), el("span", "m", F.day(r.d)), el("span", "n", num(r.im) === null ? DASH : "±" + pct(r.im, 1)));
+      const em = priced.get(r.t + " " + r.d);
+      row.append(el("b", "", r.t), el("span", "m", F.day(r.d)), el("span", "n", em === undefined ? DASH : "±" + pct(em, 1)));
       box.append(row);
     }
     host.replaceChildren(box);
-    $("f2nextS").textContent = "Date and implied move";
+    $("f2nextS").textContent = "Date and priced move";
+  }
+
+  function pricedReports(e) {
+    const out = new Map(), cal = (e && e.earningsCalendar) || {};
+    const put = (part, day) => { for (const r of part && Array.isArray(part.rows) ? part.rows : []) if (r && num(r.em) !== null && r.em > 0) out.set(r.t + " " + (r.d || day), r.em); };
+    put(cal.tonight, e && e.sessionDate);
+    for (const s of Array.isArray(cal.sessions) ? cal.sessions : []) if (s) { put(s.premarket, s.date); put(s.afterhours, s.date); }
+    return out;
   }
 
   for (const b of $("f2Seg").querySelectorAll("button")) b.addEventListener("click", () => {
@@ -398,7 +408,7 @@
     const med = median(withD.map((r) => Math.abs(r.d)));
     const b = el("div", "f2-big", med === null ? DASH : F.pct(med, 1)); b.append(el("small", "", "median distance to the crossing"));
     const inside = withD.filter((r) => r.im !== null && Math.abs(r.d) < r.im).length;
-    st.append(a, b, el("div", "f2-note", `${withD.length} of ${rows.length} board names carry a crossing; ${inside} sit inside their implied move`));
+    st.append(a, b, el("div", "f2-note", `${withD.length} of ${rows.length} board names carry a crossing; ${inside} sit inside their 30-day move`));
     levelList($("f2lnear"), withD.slice().sort((x, y) => Math.abs(x.d) - Math.abs(y.d) || (x.t < y.t ? -1 : 1)).slice(0, 12),
       (r) => [[r.px === null ? DASH : F.px(r.px, 2)], [crossSaid(r)], [r.g ? GAMMA_SAID[r.g] : DASH, r.g === "short" ? " f2-warn" : ""], [moveSaid(r)]],
       ["Name", "Price", "Crossing", "Gamma", "Move"], "No board name carries a crossing for this session.");
