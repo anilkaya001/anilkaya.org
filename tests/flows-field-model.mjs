@@ -255,12 +255,12 @@ function inspect(UI) {
     let over = 0, out = 0, order = 0, kept = 0;
     const cross = (a, b, g = 0) => a.x < b.x + b.w + g && b.x < a.x + a.w + g && a.y < b.y + b.h + g && b.y < a.y + a.h + g;
     for (let q = 0; q < 12; q++) {
-      const items = Array.from({ length: 160 }, (_, k) => { const x = R() * 900, y = R() * 560, w = 20 + R() * 90, h = 12 + R() * 22; return { key: "k" + k, w, h, at: [[x, y], [x - w, y], [x, y + h]] }; }), blocked = Array.from({ length: 14 }, (_, k) => ({ x: R() * 800, y: R() * 500, w: 30 + R() * 90, h: 14 + R() * 60, ...(k % 3 ? {} : { of: "k" + k }) })), got = M.declutter(items, blocked, 900, 560);
+      const items = Array.from({ length: 160 }, (_, k) => { const x = R() * 900, y = R() * 560, w = 20 + R() * 90, h = 12 + R() * 22; return { key: "k" + k, w, h, at: [[x, y], [x - w, y], [x, y + h]] }; }), blocked = Array.from({ length: 14 }, (_, k) => ({ x: R() * 800, y: R() * 500, w: 30 + R() * 90, h: 14 + R() * 60, ...(k % 3 ? {} : { of: "k" + k }) })), [ex, ey] = q % 2 ? [14, 8] : [2, 2], got = M.declutter(items, blocked, 900, 560, 3, Infinity, ex, ey);
       kept += got.length;
-      got.forEach((a, i) => { if (a.x < 2 || a.y < 2 || a.x + a.w > 898 || a.y + a.h > 558) out++; for (const b of got.slice(i + 1)) if (cross(a, b, 2.99)) over++; for (const b of blocked) if (b.of !== a.key && cross(a, b, 2.99)) over++; });
+      got.forEach((a, i) => { if (a.x < ex || a.y < ey || a.x + a.w > 900 - ex || a.y + a.h > 560 - ey) out++; for (const b of got.slice(i + 1)) if (cross(a, b, 2.99)) over++; for (const b of blocked) if (b.of !== a.key && cross(a, b, 2.99)) over++; });
       const place = new Map(items.map((it, k) => [it.key, k]));
       if (got.some((a, i) => i && place.get(got[i - 1].key) > place.get(a.key))) order++;
-      const first = items.find((it) => !blocked.some((b) => b.of !== it.key && cross({ x: it.at[0][0], y: it.at[0][1], w: it.w, h: it.h }, b, 3)) && it.at[0][0] > 2 && it.at[0][1] > 2 && it.at[0][0] + it.w < 898 && it.at[0][1] + it.h < 558);
+      const first = items.find((it) => !blocked.some((b) => b.of !== it.key && cross({ x: it.at[0][0], y: it.at[0][1], w: it.w, h: it.h }, b, 3)) && it.at[0][0] > ex && it.at[0][1] > ey && it.at[0][0] + it.w < 900 - ex && it.at[0][1] + it.h < 560 - ey);
       if (first === items[0] && got[0].key !== "k0") order++;
     }
     say(over === 0 && out === 0 && order === 0 && kept > 400, "labels: none meets another, a control or the edge, the first come first: " + [over, out, order, kept]);
@@ -346,7 +346,8 @@ const wrong = [
   ["labels allowed to touch", [["r.x < o.x + o.w + g && o.x < r.x + r.w + g", "r.x < o.x + o.w - 9 && o.x < r.x + r.w - 9"]], /labels/],
   ["a sector's name among another's lights", [["190 * (1 - own / near)", "0"], ["price = far * (small ? 1.9 : 1.1 * Math.min(1, 0.9 / view.k))", "price = far * 0.2"]], /lights around a sector's name|stands by its own names/],
   ["two labels read as one string", [["const g = o.word && it.soft ? WORD_GAP : gap;", "const g = gap;"]], /labels: two on one line/],
-  ["labels off the edge", [["if (r.x < 2 || r.y < 2 || r.x + r.w > W - 2 || r.y + r.h > H - 2 || hits(r, it, over)) continue;", "if (hits(r, it, over)) continue;"]], /labels/],
+  ["labels off the edge", [["if (r.x < ex || r.y < ey || r.x + r.w > W - ex || r.y + r.h > H - ey || hits(r, it, over)) continue;", "if (hits(r, it, over)) continue;"]], /labels/],
+  ["a name in the map's fading edge", [["if (r.x < ex || r.y < ey || r.x + r.w > W - ex || r.y + r.h > H - ey || hits", "if (r.x < 2 || r.y < 2 || r.x + r.w > W - 2 || r.y + r.h > H - 2 || hits"]], /labels/],
   ["a name over a control", [["(o.of === undefined || (o.of !== it.key && !over))", "(o.of !== undefined && o.of !== it.key && !over)"]], /labels/],
   ["a sector's name lost behind a light", [["|| (it.must && seat(it, true))", ""]], /nowhere else/],
   ["a name over the brightest neighbour", [["const cost = over ? hidden(r, it) : 0;", "const cost = over ? -hidden(r, it) : 0;"]], /covers least/],

@@ -20,7 +20,7 @@
     return w;
   }
 
-  const SHIFTS = [[0, 0], [12, 0], [-12, 0], [0, 9], [0, -9], [12, 9], [-12, 9], [12, -9], [-12, -9], [26, 0], [-26, 0], [0, 18], [0, -18], [26, 18], [-26, 18], [26, -18], [-26, -18], [0, 28], [0, -28], [48, 0], [-48, 0], [30, 30], [-30, 30], [30, -30], [-30, -30], [0, 42], [0, -42]], AIR = 8;
+  const SHIFTS = [[0, 0], [12, 0], [-12, 0], [0, 9], [0, -9], [12, 9], [-12, 9], [12, -9], [-12, -9], [26, 0], [-26, 0], [0, 18], [0, -18], [26, 18], [-26, 18], [26, -18], [-26, -18], [0, 28], [0, -28], [48, 0], [-48, 0], [30, 30], [-30, 30], [30, -30], [-30, -30], [0, 42], [0, -42]], AIR = 8, RIM = [14, 8];
   const levels = (z) => ({ far: 1 - soft(1.7, 2.6, z), near: soft(4.2, 6, z) });
 
   function toneInk(S, lens, v) {
@@ -90,7 +90,7 @@
       const spots = [];
       for (const dx of [0, -w * 0.3, w * 0.3, -w * 0.5, w * 0.5]) spots.push([x - w / 2 + dx, up - h], [x - w / 2 + dx, dn]);
       for (const dy of [14, 28, 44]) spots.push([x - w / 2, up - h - dy], [x - w / 2, dn + dy]);
-      items.push({ key: "g" + p.k, kind: "group", k: p.k, text: p.name + " " + p.said + (p.part ? " " + p.part : ""), must: true, w, h, at: spots.map(([a, q]) => [clamp(a, 4, Math.max(4, W - w - 4)), q]), paint: (o) => {
+      items.push({ key: "g" + p.k, kind: "group", k: p.k, text: p.name + " " + p.said + (p.part ? " " + p.part : ""), must: true, w, h, at: spots.map(([a, q]) => [clamp(a, RIM[0], Math.max(RIM[0], W - w - RIM[0])), q]), paint: (o) => {
         const a = kin ? 0.4 : 1;
         say(o.x + AIR, o.y + h - 5, p.name, head, S.ink.l1, a, 4);
         say(o.x + AIR + w1 + 7, o.y + h - 5, p.said, head, toneInk(S, lens, p.v), a, 4);
@@ -121,7 +121,7 @@
     queue.sort((a, b) => b[0] - a[0] || a[1] - b[1]);
     queue.forEach(([, i], k) => { if (k < want * 3 || R(i) > 12) items.push(ticker(i, true)); });
 
-    const placed = M.declutter(items, blocked, W, H, 3, want);
+    const placed = M.declutter(items, blocked, W, H, 3, want, ...RIM);
     S.stay = new Set(placed.filter((o) => o.kind === "name").map((o) => o.i));
     if (L.near > 0.02 && S.coin) for (let i = 0; i < f.n; i++) {
       const r = R(i);

@@ -366,7 +366,7 @@
   }
 
   const WORD_GAP = 11;
-  function declutter(items, blocked, W, H, gap = 3, cap = Infinity) {
+  function declutter(items, blocked, W, H, gap = 3, cap = Infinity, ex = 2, ey = 2) {
     const cell = 72, cols = Math.ceil(W / cell) + 2, grid = new Map(), out = [];
     const each = (r, fn) => {
       const x0 = Math.floor(r.x / cell), x1 = Math.floor((r.x + r.w) / cell), y0 = Math.floor(r.y / cell), y1 = Math.floor((r.y + r.h) / cell);
@@ -386,7 +386,7 @@
       let best = null, least = Infinity;
       for (let q = 0; q < it.at.length; q++) {
         const r = { x: it.at[q][0], y: it.at[q][1], w: it.w, h: it.h };
-        if (r.x < 2 || r.y < 2 || r.x + r.w > W - 2 || r.y + r.h > H - 2 || hits(r, it, over)) continue;
+        if (r.x < ex || r.y < ey || r.x + r.w > W - ex || r.y + r.h > H - ey || hits(r, it, over)) continue;
         const cost = over ? hidden(r, it) : 0;
         if (cost < least) { least = cost; best = { ...it, ...r, side: q, hid: cost }; }
         if (least === 0) break;

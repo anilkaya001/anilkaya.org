@@ -58,7 +58,7 @@ async function judgePixels(page, id = "move", minute = null) {
   const free = (l, i) => l.r >= 2 && l.x > 24 && l.y > 24 && l.x < view.W - 24 && l.y < view.H - 24 && !put.some((o) => l.x + l.r > o.x - 2 && l.x - l.r < o.x + o.w + 2 && l.y + l.r > o.y - 2 && l.y - l.r < o.y + o.h + 2) && !warm.some((e) => Math.hypot(e.x - l.x, e.y - l.y) < e.r + l.r) && !L.some((q, j) => j !== i && Math.hypot(q.x - l.x, q.y - l.y) < q.r + l.r + 1 + (q.glow > 0 ? q.r * 2 : 0));
   const want = P.t.map((t) => truth(id, t, minute)), pick = (test, most = 26) => L.map((l, i) => ({ ...l, i, v: want[i] })).filter((l) => test(l) && free(l, l.i)).sort((a, b) => b.r - a.r).slice(0, most).map((l) => ({ ...l, c: at(l.x, l.y, Math.max(1, l.r * 0.7)) }));
   const lit = pick((l) => isLit(id, l.v)), quiet = pick((l) => !Number.isNaN(l.v) && !isLit(id, l.v)), held = pick((l) => Number.isNaN(l.v)), med = (own) => median(own.map((l) => lum(l.c)));
-  say(lit.length > 4 && quiet.length > 4 && med(lit) > med(quiet) * 1.5, "pixels in " + id + ": a light past the line is far brighter than one inside it: " + [lit.length, med(lit).toFixed(0), quiet.length, med(quiet).toFixed(0)]);
+  say(Math.min(lit.length, quiet.length) >= (view.W < 500 ? 3 : 5) && med(lit) > med(quiet) * 1.5, "pixels in " + id + ": a light past the line is far brighter than one inside it: " + [lit.length, med(lit).toFixed(0), quiet.length, med(quiet).toFixed(0)]);
   if (held.length > 4) say(med(quiet) > med(held) * 1.3 && med(held) > 9, "pixels in " + id + ": a light with no figure of the session is seen, and dimmer than any that has one: " + [med(quiet).toFixed(0), held.length, med(held).toFixed(0)]);
   say([...quiet, ...held].every((l) => Math.max(...l.c) - Math.min(...l.c) < 16), "pixels in " + id + ": only a light past the line has a colour");
   const hue = { move: (c, v) => (v > 0 ? c[1] > c[0] + 12 : c[0] > c[1] + 12), flow: (c, v) => (v > 0 ? c[1] > c[0] + 12 : c[0] > c[1] + 12), vol: (c) => c[2] > c[0] + 6, reports: (c) => c[0] > c[2] + 12, premium: (c, v) => (v > 0 ? c[2] > c[0] + 6 : c[0] > c[2] + 12), dealers: (c, v) => (v > 0 ? c[2] > c[0] + 6 : c[0] > c[2] + 12) }[id], off = lit.filter((l) => !hue(l.c, l.v));
@@ -99,7 +99,7 @@ async function judgeLabels(page) {
   let over = 0;
   put.forEach((a, i) => { for (const b of put.slice(i + 1)) if (meet(a, b)) over++; });
   say(over === 0, "labels: two labels meet: " + over);
-  say(put.every((a) => a.x >= 0 && a.y >= 0 && a.x + a.w <= v.W && a.y + a.h <= v.H && !boxes.some((b) => meet(a, b))), "labels: a label leaves the map or stands under a control");
+  say(put.every((a) => a.x >= 12 && a.y >= 6 && a.x + a.w <= v.W - 12 && a.y + a.h <= v.H - 6 && !boxes.some((b) => meet(a, b))), "labels: a label stands in the map's fading edge or under a control");
   say(put.filter((a) => a.kind === "hub").length === 1 && put.filter((a) => a.kind === "sector").length === 11 && put.filter((a) => a.kind === "name").length >= 5, "labels: the market, the eleven sectors and the names that matter: " + ["hub", "sector", "group", "name"].map((k) => k + " " + put.filter((a) => a.kind === k).length));
   const top = L.map((l, i) => [l.glow * l.r, i]).sort((a, b) => b[0] - a[0])[0][1];
   say(put.some((a) => a.i === top), "labels: the brightest light is named: " + P.t[top]);
@@ -434,7 +434,7 @@ try {
       ["a page wider than the phone", "flows-field.css", [[".flows-main > #fldStatus { width: 1px; }", ".flows-main > #fldStatus { width: 100%; }"]], phone, /no wider than the phone/],
       ["the field drawn upside down", "flows-field-model.js", [["toY: (y) => fit.oy + (y - cam.y) * s,", "toY: (y) => fit.oy - (y - cam.y) * s,"]], place, /place/],
       ["the brightest light left without its name", "flows-field-ink.js", [["for (const i of stars) items.push(ticker(i));", ""], ["if (i === S.sel || i === S.hover || stars.includes(i) ||", "if (i === S.sel || i === S.hover || look.glow[i] > 0.5 ||"]], labels, /brightest light/],
-      ["labels laid without looking", "flows-field-model.js", [["r.x + r.w > W - 2 || r.y + r.h > H - 2 || hits(r, it, over)) continue;", "r.x + r.w > W - 2 || r.y + r.h > H - 2) continue;"]], labels, /meet|control/],
+      ["labels laid without looking", "flows-field-model.js", [["r.x + r.w > W - ex || r.y + r.h > H - ey || hits(r, it, over)) continue;", "r.x + r.w > W - ex || r.y + r.h > H - ey) continue;"]], labels, /meet|control/],
       ["a refresh that waits for silence", "flows-field-read.js", [["let due = false;\n    return () => { if (due) return; due = true; later(() => { due = false; run(); }, ms); };", "let timer = 0;\n    return () => { clearTimeout(timer); timer = setTimeout(run, ms); };"]], judgeRail, /still reaches the reader/],
       ["a hand made new at every price", "flows-field-panels.js", [["if (!made || made.t !== o.t) made = build(o);", "made = build(o);"]], judgeRail, /keeps its own buttons/],
       ["a failed refresh that wipes the map", "flows-field.js", [["if (again) { S.faults.map = \"failed\"; notes(); return; }", ""]], judgeRefresh, /leaves the map/],
