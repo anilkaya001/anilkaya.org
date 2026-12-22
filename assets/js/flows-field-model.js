@@ -379,7 +379,7 @@
     const hidden = (r, it) => {
       const met = new Set();
       each(near(r), (c) => { for (const o of grid.get(c) || []) if (o.of !== undefined && o.of !== it.key && touch(r, o, it)) met.add(o); return false; });
-      return [...met].reduce((a, o) => a + (Math.min(r.x + r.w, o.x + o.w) - Math.max(r.x, o.x) + gap) * (Math.min(r.y + r.h, o.y + o.h) - Math.max(r.y, o.y) + gap), 0);
+      return [...met].reduce((a, o) => a + (o.dear || 1) * (Math.min(r.x + r.w, o.x + o.w) - Math.max(r.x, o.x) + gap) * (Math.min(r.y + r.h, o.y + o.h) - Math.max(r.y, o.y) + gap), 0);
     };
     for (const b of blocked) put(b);
     const seat = (it, over) => {

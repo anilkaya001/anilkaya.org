@@ -39,7 +39,7 @@
 .flows-body[data-lux="1"] .fld-notes { position: absolute; top: 0; left: 2px; display: flex; flex-wrap: wrap; gap: 0 14px; max-width: calc(100% - 4px); margin: 0; color: var(--label-2); font: var(--lx-f-label); line-height: 24px; }
 .flows-body[data-lux="1"] .fld-notes[hidden] { display: none; }
 .flows-body[data-lux="1"] .fld-notes span { display: inline-flex; align-items: center; gap: 6px; }
-.flows-body[data-lux="1"] .fld-notes .ui-more { color: var(--label-1); }
+.flows-body[data-lux="1"] .fld-notes .ui-more { display: inline-flex; align-items: center; color: var(--label-1); }
 .flows-body[data-lux="1"] .fld-zoom { position: absolute; bottom: 0; left: 0; display: flex; gap: 2px; }
 .flows-body[data-lux="1"] .fld-zoom .lx-ib { width: 28px; height: 28px; margin: 0; font: 400 20px / 1 var(--font-text); }
 .flows-body[data-lux="1"] .fld-zoom button:disabled { opacity: 0.35; cursor: default; }

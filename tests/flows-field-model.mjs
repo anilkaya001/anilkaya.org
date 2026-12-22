@@ -299,6 +299,11 @@ function inspect(UI) {
     }
   });
 
+  attempt("light and words", () => {
+    const seat = (dear) => M.declutter([{ key: "q", kind: "group", over: true, must: true, w: 40, h: 16, at: [[40, 40], [140, 40]] }], [{ x: 44, y: 40, w: 20, h: 16, of: "a", ...dear }, { x: 140, y: 40, w: 30, h: 16, of: "b" }], 400, 200)[0].side;
+    say(seat({}) === 0 && seat({ dear: 4 }) === 1, "labels: a word that must lie over a light takes the dark one before the lit: " + [seat({}), seat({ dear: 4 })]);
+  });
+
   attempt("address", () => {
     const full = { lens: "vol", v: "list", z: 3.25, c: [120, -44], s: "SYA101", m: 1201, f: [12.5, 80] }, text = M.writeHash(full);
     say(text === "#lens=vol&v=list&z=3.25&c=120,-44&s=SYA101&m=1201&f=12.5,80", "address: written: " + text);
@@ -393,6 +398,7 @@ const wrong = [
   ["embers that keep the last window's lean", [["e.up += r.up; e.dn += r.dn;", "e.up = r.up; e.dn = r.dn;"]], /ember/],
   ["embers that never go out", [["heat = 1 - soft(FLARE_MIN, FLARE_MIN + EMBER_MIN, minute - r.m);", "heat = 1;"]], /ember/],
   ["index windows left out", [["r.hub ? field.n : -1", "-1"]], /ember/],
+  ["a lit light no dearer than a dark one", [["(o.dear || 1) * (Math.min(", "(Math.min("]], /the dark one before the lit/],
   ["a line drawn over the market", [["if (!(a > 0) || d <= 0) return", "if (a >= 0) return"]], /behind the market/],
   ["only the near half of a line kept", [["if (t1 < 1 - 1e-9) out.push", "if (t1 < 0) out.push"]], /behind the market/],
   ["a neighbour's line lost under the market", [["Math.min(reach, Math.hypot(x0, y0), Math.hypot(x1, y1))", "reach"]], /behind the market/],

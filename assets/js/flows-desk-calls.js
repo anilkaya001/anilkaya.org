@@ -277,7 +277,7 @@
     const st = K.st();
     const m = isNum(r.moneyness);
     const atm = m !== null && Math.abs(m) < 5e-5;
-    const away = m === null ? "" : atm ? "at the money" : fmtPct(Math.abs(m), 1) + " " + (m > 0 ? "OTM" : "ITM");
+    const away = m === null ? "" : atm ? "ATM" : fmtPct(Math.abs(m), 1) + " " + (m > 0 ? "OTM" : "ITM");
     const earn = K.reportOf(r).state;
     const bad = sc.ok ? null : whyText(sc.why);
     const noEng = sc.eng ? null : r.__why || T("sc-no-delta");
@@ -513,10 +513,11 @@
   }
 
   let pill = null, dialog = null, ui = null;
+  const sayTerms = () => { pill.replaceChildren(h("span", { class: "dk-terms-v" }, termsSummary())); pill.setAttribute("aria-label", "Terms: " + termsSummary()); };
 
   function commit() {
     writeTerms();
-    if (pill) pill.textContent = termsSummary();
+    if (pill) sayTerms();
     if (ui) refreshDialog();
     K.render();
     K.recutTerms();
@@ -594,12 +595,13 @@
   function sync(side) {
     if (!pill) return;
     pill.hidden = side !== "sc";
-    pill.textContent = termsSummary();
+    sayTerms();
   }
 
   function attach() {
     readTerms();
-    pill = h("button", { type: "button", class: "ui-more dk-terms", id: "dkTerms", "aria-haspopup": "dialog", title: "Contracts sold and the collateral convention" }, termsSummary());
+    pill = h("button", { type: "button", class: "ui-more dk-terms", id: "dkTerms", "aria-haspopup": "dialog", title: "Contracts sold and the collateral convention" });
+    sayTerms();
     dialog = buildDialog();
     refreshDialog();
     pill.addEventListener("click", () => { refreshDialog(); if (dialog.showModal) dialog.showModal(); else dialog.setAttribute("open", ""); });

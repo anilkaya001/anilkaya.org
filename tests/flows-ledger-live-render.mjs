@@ -9,7 +9,7 @@ import { fingerprintOf } from "../shared/flows-ledger-book.js";
 import { parseScope } from "../shared/flows-sfc-view.js";
 import { mulberry32, between } from "./lib/sfc-rng.mjs";
 import { expectedHeld, project } from "./lib/ledger-stream.mjs";
-import { mountLive, liveWorld, serverBook, streamRow, HTML, HTML_OFF, HTML_PAID, NOW, ROOT } from "./lib/ledger-live-world.mjs";
+import { mountLive, liveWorld, serverBook, streamRow, served, HTML, HTML_OFF, HTML_PAID, NOW, ROOT } from "./lib/ledger-live-world.mjs";
 import { lintText, htmlToText } from "./lib/copy-lint.mjs";
 import { MINUS, DASH, SIZES, COLOUR_LITERAL, LIVE_JS, CTL_JS, LIVE_CSS, once, PERF_HOOK, statusOf, mount, mountHooked, shownLedger, expectedLedger, num, audit, expected, Sim } from "./lib/ledger-live-rig.mjs";
 
@@ -26,7 +26,7 @@ const browser = await launch();
   ok(/<i hidden data-defer="ledger-live" data-src="\/assets\/js\/flows-rt\.js\?v=\d+" data-css="\/assets\/css\/flows-sfc-live\.css\?v=\d+"><\/i>/.test(HTML), "a live page declares the rail first, with the strip's sheet riding on it");
   const order = [...HTML.matchAll(/data-defer="ledger-live" data-src="([^"?]+)/g)].map((x) => x[1]);
   eq(order, ["/assets/js/flows-rt.js", "/assets/js/flows-ledger.bundle.js", "/assets/js/flows-sfc-live.js"], "then the bundle, then the glue: the group runs in this order");
-  ok(!/ledger-live/.test(HTML_OFF) && HTML_OFF === PAGES.ledgerPage({ username: "test" }), "a page with the switch off carries none of it and is the page it always was");
+  ok(!/ledger-live/.test(HTML_OFF) && HTML_OFF === served(), "a page with the switch off carries none of it and is the page it always was");
   ok(!COLOUR_LITERAL.test(LIVE_CSS), "the live sheet holds no colour literal: tokens only");
   ok(!/\/\*|(^|[^:"'`])\/\/\s/.test(LIVE_CSS + LIVE_JS), "and no comment in the sheet or the script");
   ok(!/\btape\b/i.test(LIVE_JS + LIVE_CSS), "the word tape is nowhere in them");

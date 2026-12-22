@@ -260,7 +260,7 @@ for (const [title, mutate] of HELPER_PLANTS) {
   ok((await helperBattery(mutate)).length > 0, "PLANTED WRONG BUILD in the helper, " + title + ": a rule fails");
 }
 const TICKER_PLANTS = [
-  ["the head never repaints its name", { [TICKER]: (s) => once(s, "      sub.replaceChildren(...[heroName(card), kindTag(card)].filter(Boolean));\n    });", "    });") }],
+  ["the head never repaints its name", { [TICKER]: (s) => once(s, "      sub.replaceChildren(...[heroName(card), kindTag(card)].filter(Boolean)); sub.title = heroName(card);\n    });", "    });") }],
   ["the head draws no mark", { [TICKER]: (s) => once(s, "      if (old) old.replaceWith(logo); else head.before(logo);", "") }],
   ["the head's mark is the wrong size", { [TICKER]: (s) => once(s, "A.mark(card.ticker, { size: 40 })", "A.mark(card.ticker, { size: 18 })") }],
   ["the head keeps the card's name when the list has one", { [TICKER]: (s) => once(s, "(UI.asset && UI.asset.name(card.ticker)) || card.nm", "card.nm") }],

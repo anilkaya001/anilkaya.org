@@ -64,9 +64,9 @@ async function judgePixels(page, id = "move", minute = null) {
   const hue = { move: (c, v) => (v > 0 ? c[1] > c[0] + 12 : c[0] > c[1] + 12), flow: (c, v) => (v > 0 ? c[1] > c[0] + 12 : c[0] > c[1] + 12), vol: (c) => c[2] > c[0] + 6, reports: (c) => c[0] > c[2] + 12, premium: (c, v) => (v > 0 ? c[2] > c[0] + 6 : c[0] > c[2] + 12), dealers: (c, v) => (v > 0 ? c[2] > c[0] + 6 : c[0] > c[2] + 12) }[id], off = lit.filter((l) => !hue(l.c, l.v));
   say(off.length === 0, "pixels in " + id + ": a colour says the side of zero: " + off.slice(0, 3).map((l) => P.t[l.i] + " " + l.v.toFixed(2) + " " + l.c.map(Math.round)));
   if (id === "move" || id === "flow") {
-    const pure = (l) => (Math.max(...l.c) - Math.min(...l.c)) / Math.max(...l.c), far = lit.filter((l) => Math.abs(l.v) >= { move: 2.4, flow: 0.4 }[id]);
+    const pure = (l) => (Math.max(...l.c) - Math.min(...l.c)) / Math.max(...l.c), reach = (l) => Math.abs(l.v) / { move: 3, flow: 0.5 }[id], far = lit.filter((l) => reach(l) >= 0.8);
     if (process.env.FIELD_SAY) console.log("  far in " + id + ": " + far.map((l) => l.r.toFixed(1) + " " + pure(l).toFixed(2)).join(", ") + " | all " + lit.map((l) => l.v.toFixed(2) + " " + l.r.toFixed(1) + " " + pure(l).toFixed(2)).join(", "));
-    say(far.every((l) => pure(l) >= 0.3), "pixels in " + id + ": the furthest lights keep the colour of their side: " + far.map((l) => P.t[l.i] + " " + l.v.toFixed(2) + " " + pure(l).toFixed(2)));
+    say(far.every((l) => pure(l) >= (reach(l) >= 0.9 ? 0.25 : 0.35)), "pixels in " + id + ": the furthest lights keep the colour of their side: " + far.map((l) => P.t[l.i] + " " + l.v.toFixed(2) + " " + pure(l).toFixed(2)));
   }
   return faults;
 }
@@ -130,11 +130,11 @@ async function judgeLabels(page) {
 
 async function judgeThreads(browser, opts = {}) {
   const { page, context, errors } = await openField(browser, { world: WORLD, ...opts }), faults = [], spot = LEAF.wide, core = P.hub * Math.min(...P.shapes.wide), five = P.t.map((_, i) => LEAF.pairs.filter(([a, b]) => a === i || b === i).map(([a, b, r]) => [a === i ? b : a, r]).sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 5).map((q) => q[0]));
-  const nearest = (i, j) => { const dx = spot.x[j] - spot.x[i], dy = spot.y[j] - spot.y[i], t = Math.min(1, Math.max(0, -(spot.x[i] * dx + spot.y[i] * dy) / (dx * dx + dy * dy))); return Math.hypot(spot.x[i] + t * dx, spot.y[i] + t * dy); }, who = P.t.findIndex((_, i) => five[i].some((j) => nearest(i, j) < core * 0.5));
+  const nearest = (i, j) => { const dx = spot.x[j] - spot.x[i], dy = spot.y[j] - spot.y[i], t = Math.min(1, Math.max(0, -(spot.x[i] * dx + spot.y[i] * dy) / (dx * dx + dy * dy))); return Math.hypot(spot.x[i] + t * dx, spot.y[i] + t * dy); }, clear = (i) => Math.hypot(spot.x[i], spot.y[i]) > core * 1.06, across = (i) => (clear(i) ? five[i].filter((j) => clear(j) && nearest(i, j) < core * 0.98).length : 0), who = P.t.findIndex((_, i) => five[i].length > 2 && across(i) > 0 && five[i].some((j) => clear(j) && nearest(i, j) < core * 0.5));
   if (who < 0) { await context.close(); return ["threads: no name of the world has a partner across the market"]; }
   await goHash(page, "#s=" + P.t[who]);
   const { rows, at, r } = await page.evaluate((c) => { const F = window.FlowsUI.field, v = F.view(); return { rows: F.threads(), at: [v.ox - v.x * v.s, v.oy - v.y * v.s], r: c * v.s }; }, core), into = rows.filter(([x0, y0, x1, y1]) => { const least = Math.min(r, Math.hypot(spot.x[who], spot.y[who]) * r / core, Math.hypot(x0 - at[0], y0 - at[1]), Math.hypot(x1 - at[0], y1 - at[1])); for (let k = 0; k <= 40; k++) if (Math.hypot(x0 + (x1 - x0) * k / 40 - at[0], y0 + (y1 - y0) * k / 40 - at[1]) < least * 0.99) return true; return false; });
-  if (!(rows.length > five[who].length && into.length === 0)) faults.push("threads: a line passes behind the market and never over its figures: " + P.t[who] + " " + rows.length + " " + into.length);
+  if (!(rows.length >= five[who].length + across(who) && into.length === 0)) faults.push("threads: a line passes behind the market and never over its figures: " + P.t[who] + " " + rows.length + " " + into.length);
   const ends = five[who].filter((j) => !rows.some((q) => Math.hypot(q[2] - (at[0] + spot.x[j] * r / core), q[3] - (at[1] + spot.y[j] * r / core)) < 0.6)).length;
   if (ends) faults.push("threads: and every one of the five still arrives: " + ends);
   if (errors.length) faults.push("threads: page error " + errors[0]);

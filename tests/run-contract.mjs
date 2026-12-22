@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import {
   DEFAULT_DIR, TIMEOUT_FLOOR_S, SLOW_FACTOR, SLOW_MARGIN_S, overMedian, KILL_GRACE_MS, TAIL_LINES, TAIL_LINE_CHARS, REPEAT_WINDOW_MS, MAX_TIMER_MS,
   loadManifest, timeoutFor, timerDelayMs, exitCodeFor, interrupt, countAssertions, parseArgs, selectSuites, UsageError, tailCollector,
-  packShards, chooseSuites, needsBrowser, groupOf, CHROMIUM_SETUP_S, MAX_SHARDS,
+  packShards, seatBrowsers, chooseSuites, needsBrowser, groupOf, CHROMIUM_SETUP_S, MAX_SHARDS,
   CI_SHARDS, CI_JOBS, SHARD_BALANCE, SUITES_DIR, shardBalance, shardWall, formatSuite,
 } from "./run.mjs";
 import { checkQuarantine, readQuarantine, recordedFor, dayMs, MAX_QUARANTINE_DAYS } from "./lib/quarantine.mjs";
@@ -688,6 +688,11 @@ const clearMarks = (...names) => { for (const n of names) rmSync(mark(n), { forc
   ok(!fast.some((s) => s.class !== "N"), "the fast job holds no browser or workerd suite and installs no Chromium");
   ok(needsBrowser([{ class: "N", files: [["approval", "frames.mjs"].join("-")] }]), "a Node-class suite that launches Chromium through the launcher still makes its shard install it");
   ok(!needsBrowser([{ class: "N", files: [["flows", "time.mjs"].join("-")] }]), "a Node suite that never reaches the launcher does not");
+  {
+    const n = (name, medianS) => ({ name, medianS, class: "N", files: [["flows", "time.mjs"].join("-")] }), c = (name, medianS) => ({ name, medianS, class: "C", files: [] }), seat = (bins) => seatBrowsers(bins).map((b) => b.map((s) => s.name).join());
+    deep(seat([[n("a", 9)], [c("b", 5), c("d", 2), n("e", 1)], [c("f", 1)]]), ["a,d", "b,e", "f"], "a shard with no browser suite is given the shortest one of a shard that has two");
+    deep(seat([[n("a", 9)], [c("b", 5)]]), ["a", "b"], "and none is taken from a shard that has one alone");
+  }
   ok(fast.every((s) => s.class === "N"), "every fast suite is a Node suite");
 
   const wf = readFileSync(path.join(HERE, "..", ".github", "workflows", "regression.yml"), "utf8");

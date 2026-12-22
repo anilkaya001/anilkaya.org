@@ -89,12 +89,15 @@
   const at = { say: $("stSay"), needs: $("swNeeds"), more: $("swMore"), meta: $("swMeta"), strip: $("swStrip"), facts: $("swFacts"), nmore: $("swNightMore"), nmeta: $("swNightMeta"), night: $("hNight"), days: $("swDays") };
 
   const gauge = T.cell.bar((m) => ({ v: Math.min(1, m.v / 1.2), mark: 1 / 1.2, text: F.pct(m.v, m.v < 0.095 ? 1 : 0), tone: m.v >= 1 ? "down" : m.v >= NEAR ? "amber" : null, said: F.pct(m.v, 1) + " of its limit" }), { k: "sh", t: "Share of its limit", l: true, min: 120, w: "minmax(120px, 1.8fr)", p: 0, room: 44, by: (m) => m.v });
-  const columns = () => [
-    { k: "nm", t: "Measure", l: true, lead: true, min: 124, w: "minmax(124px, 1.1fr)", p: 0, by: (m) => m.name, first: "asc", f(n, m) { if (n.swK === m.id) return; n.swK = m.id; n.replaceChildren(h("b", null, m.name), h("small", null, m.kind)); } },
-    gauge,
-    T.cell.text((m) => said(m, m.at), { k: "at", t: "Now", min: 62, p: 0, by: (m) => m.at }),
-    T.cell.text((m) => said(m, m.of), { k: "of", t: "Limit", min: 62, p: 2, by: (m) => m.of }),
-  ];
+  const columns = (w) => {
+    const g = Math.min(120, Math.max(72, w - 210)), n = Math.min(124, w - g - 86);
+    return [
+      { k: "nm", t: "Measure", l: true, lead: true, min: n, w: "minmax(" + n + "px, 1.1fr)", p: 0, by: (m) => m.name, first: "asc", f(c, m) { if (c.swK === m.id) return; c.swK = m.id; c.replaceChildren(h("b", null, m.name), h("small", null, m.kind)); } },
+      { ...gauge, min: g, w: "minmax(" + g + "px, 1.8fr)" },
+      T.cell.text((m) => said(m, m.at), { k: "at", t: "Now", min: 62, p: 0, by: (m) => m.at }),
+      T.cell.text((m) => said(m, m.of), { k: "of", t: "Limit", min: 62, p: 2, by: (m) => m.of }),
+    ];
+  };
   let all = [];
   const list = T.table($("swHost"), { label: "Every measure against its own limit, the nearest first", key: (m) => m.id, cols: columns, fill: [24, 28],
     fit(shown, total) {
@@ -137,9 +140,9 @@
 
   const DAY_ROWS = [["Tier 1 writes", (d) => d.tier1 && d.tier1.ok, whole], ["Focus writes", (d) => d.focus && d.focus.ok, whole], ["Tier 2 passes", (d) => d.tier2 && d.tier2.passes, whole], ["Longest gap", (d) => d.tier1 && d.tier1.okGapMs, span, 1], ["Failed reads", (d) => (d.tier1 ? (num(d.tier1.fail) || 0) + (num(d.focus && d.focus.fail) || 0) + (num(d.tier2 && d.tier2.failedCalls) || 0) : null), whole, 1], ["Feed calls by the close", (d) => d.vendor && d.vendor.dailyMax, F.num]];
   const days = T.table(at.days, { label: "The last sessions, engine by engine", key: (r) => r.name, fill: [24, 34],
-    cols: () => [
+    cols: (w) => [
       T.cell.text((r) => r.name, { k: "nm", t: "Engine", l: true, min: 132, w: "minmax(132px, 1fr)", p: 0, why: (r) => (r.name === "Feed calls by the close" ? "The feed's own counter at the last live tick; the night's run comes after it" : null) }),
-      { k: "dy", t: "Sessions", l: true, min: 90, w: "minmax(90px, 1fr)", p: 0, f(n, r) { if (n.swK === r.sig) return; n.swK = r.sig; n.replaceChildren(h("i", { class: "sw-days", "aria-hidden": "true" }, ...r.list.map((x, i) => h("i", { style: { "--h": String(x.v === null ? 0 : Math.round((x.v / r.top) * 100) / 100) }, "data-on": i === r.list.length - 1 ? "" : null, "data-none": x.v === null ? "" : null, title: x.day + ", " + r.say(x.v) })))); } },
+      { k: "dy", t: "Sessions", l: true, min: Math.min(90, Math.max(48, w - 212)), w: "minmax(" + Math.min(90, Math.max(48, w - 212)) + "px, 1fr)", p: 0, f(n, r) { if (n.swK === r.sig) return; n.swK = r.sig; n.replaceChildren(h("i", { class: "sw-days", "aria-hidden": "true" }, ...r.list.map((x, i) => h("i", { style: { "--h": String(x.v === null ? 0 : Math.round((x.v / r.top) * 100) / 100) }, "data-on": i === r.list.length - 1 ? "" : null, "data-none": x.v === null ? "" : null, title: x.day + ", " + r.say(x.v) })))); } },
       T.cell.text((r) => r.say(r.last), { k: "nw", t: "Today", min: 56, p: 0 }),
       T.cell.text((r) => r.say(r.mid), { k: "md", t: "Median", min: 56, p: 1, said: "Median of the earlier sessions shown" }),
     ] });

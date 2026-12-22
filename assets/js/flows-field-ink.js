@@ -111,7 +111,7 @@
       if (!(look.glow[i] > 0.02 && r > 1.6) && r < 6) continue;
       if (!within(i, 40)) continue;
       const q = i === S.sel ? r + 7 : r * 0.82;
-      blocked.push({ x: X(i) - q, y: Y(i) - q, w: q * 2, h: q * 2, of: "t" + i });
+      blocked.push({ x: X(i) - q, y: Y(i) - q, w: q * 2, h: q * 2, of: "t" + i, dear: 1 + 3 * look.glow[i] });
     }
 
     const room = small ? 9 : big ? 40 : 24, want = Math.min(small ? 30 : 220, Math.round(room * Math.pow(v.z, 1.5))), queue = [];

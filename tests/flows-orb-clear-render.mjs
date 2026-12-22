@@ -49,8 +49,8 @@ const CLEAR = () => {
   const sp = document.querySelector("#fxBar .fx-bar-sp");
   if (sp) { const r = sp.getBoundingClientRect(); out.room = { x: r.left, y: r.top, r: r.right, b: r.bottom }; }
   out.bar = [...document.getElementById("fxBar").children].map((c) => (c.id || c.className.split(" ")[0]) + ":" + Math.round(c.getBoundingClientRect().left) + "-" + Math.round(c.getBoundingClientRect().right));
-  const fl = document.querySelector("#fxBar.has-hero:not(.is-scrolled) .fx-fresh-l");
-  out.freshCut = !!fl && fl.getClientRects().length > 0 && fl.scrollWidth > fl.clientWidth;
+  const fl = document.querySelector("#fxBar .fx-fresh-l");
+  out.freshCut = !!fl && fl.getClientRects().length > 0 && fl.scrollWidth > fl.clientWidth ? fl.scrollWidth + " in " + fl.clientWidth : "";
   if (!out.surfaces.length) return out;
   const clipOf = (el, self) => {
     let box = { x: 0, y: 0, r: innerWidth, b: innerHeight };
@@ -192,7 +192,7 @@ async function sweepSpec(spec, width, height, patch = null) {
           if (fail.length && process.env.ORB_DEBUG) fail.push("bar " + r.bar.join(" "));
           if (!dock || width >= 1200) {
             if (state === "calm" && !r.surfaces.some((s) => s.name === "orb")) fail.push("the orb is not shown");
-            if (state === "calm" && r.freshCut) fail.push("the freshness label is cut to make room for the orb");
+            if (state === "calm" && r.freshCut) fail.push("the freshness label is cut to make room for the orb: " + r.freshCut + " px");
             if (state === "undo" && !r.surfaces.some((s) => s.name === "restore")) fail.push("the restore control is not shown");
           }
           out.push({ tag, view: v || "-", dock, state, fail, surfaces: r.surfaces.map((s) => s.name) });
@@ -292,13 +292,13 @@ try {
       ["the toast is not held to the free span", "events", 1440, 820, { "/assets/css/flows-oracle.css": [["  max-width: var(--say-w, 0px);\n", "  max-width: none;\n"]] }],
       ["the room check lets a message into a span too narrow for it", "events", 390, 844, { "/assets/js/flows-oracle.js": [["host.setAttribute(\"data-room\", r && w >= need ? \"1\" : \"0\");", "host.setAttribute(\"data-room\", \"1\");"], ["host.style.setProperty(\"--say-w\", Math.max(0, w) + \"px\");", "host.style.setProperty(\"--say-w\", Math.max(160, w) + \"px\");"]] }],
       ["the Undo control spreads left from the slot over the bar", "watch", 1024, 768, { "/assets/css/flows-oracle.css": [[".orc-pill, .orc-toast, .orc[data-room=\"1\"] .orc-restore.is-undo {", ".orc-pill, .orc-toast {"]] }],
-      ["the hidden bar title keeps its width and the freshness label is cut", "overview", 390, 844, { "/assets/css/flows.css": [[".fx-bar.has-hero:has(.orc-slot):not(.is-scrolled) .fx-bar-t { flex-basis: 0; }", ""]] }],
+      ["Home's title keeps three fifths of a phone's bar and the freshness label is cut", "overview", 390, 844, { "/assets/css/flows-lux-home.css": [["gap: 2px; min-width: 0; height: auto; margin-left: 4px; }", "gap: 2px; min-width: 60%; height: auto; margin-left: 4px; }"]] }, /the freshness label is cut/],
       ["the Undo label is cut when the bar is narrower than the control", "rotation", 390, 844, { "/assets/js/flows-oracle.js": [["      need = Math.max(96, restore.scrollWidth + 2);\n", ""]] }],
       ["the orb stays on top of an open Ask dock on a phone", "overview", 390, 844, { "/assets/css/flows-oracle.css": [["  .has-dock-open .orc:not(.is-open) { visibility: hidden; }\n", "  .has-dock-open .orc:not(.is-open) { top: auto; bottom: 120px; }\n"]] }],
     ];
-    for (const [name, id, w, h, patch] of MUTANTS.filter((m, i) => mine(i))) {
+    for (const [name, id, w, h, patch, want = /./] of MUTANTS.filter((m, i) => mine(i))) {
       const seen = await sweepSpec(byId(id), w, h, patch);
-      const caught = seen.some((e) => e.fail.length && !e.fail.some((f) => /^fatal/.test(f)));
+      const caught = seen.some((e) => e.fail.some((f) => want.test(f)) && !e.fail.some((f) => /^fatal/.test(f)));
       ok(true, name);
       if (!caught) uncaught.push(name + " " + JSON.stringify(seen.filter((e) => e.fail.length).slice(0, 2)));
     }
