@@ -462,13 +462,13 @@
     return { x: part(spot.x, 0.5), y: part(spot.y, 0.5), x0: part(spot.x, 0.25), x1: part(spot.x, 0.75), y0: part(spot.y, 0.25), y1: part(spot.y, 0.75) };
   }
 
-  function behind(x0, y0, x1, y1, r) {
-    const dx = x1 - x0, dy = y1 - y0, a = dx * dx + dy * dy, b = x0 * dx + y0 * dy, c = x0 * x0 + y0 * y0 - r * r, d = b * b - a * c;
+  function behind(x0, y0, x1, y1, reach) {
+    const r = Math.min(reach, Math.hypot(x0, y0), Math.hypot(x1, y1)), dx = x1 - x0, dy = y1 - y0, a = dx * dx + dy * dy, b = x0 * dx + y0 * dy, c = x0 * x0 + y0 * y0 - r * r, d = b * b - a * c;
     if (!(a > 0) || d <= 0) return [[x0, y0, x1, y1]];
     const q = Math.sqrt(d), t0 = (-b - q) / a, t1 = (-b + q) / a, at = (t) => [x0 + dx * t, y0 + dy * t], out = [];
-    if (t0 >= 1 || t1 <= 0) return [[x0, y0, x1, y1]];
-    if (t0 > 0) out.push([x0, y0, ...at(t0)]);
-    if (t1 < 1) out.push([...at(t1), x1, y1]);
+    if (t0 >= 1 - 1e-9 || t1 <= 1e-9) return [[x0, y0, x1, y1]];
+    if (t0 > 1e-9) out.push([x0, y0, ...at(t0)]);
+    if (t1 < 1 - 1e-9) out.push([...at(t1), x1, y1]);
     return out;
   }
 

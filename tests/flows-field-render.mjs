@@ -63,6 +63,11 @@ async function judgePixels(page, id = "move", minute = null) {
   say([...quiet, ...held].every((l) => Math.max(...l.c) - Math.min(...l.c) < 16), "pixels in " + id + ": only a light past the line has a colour");
   const hue = { move: (c, v) => (v > 0 ? c[1] > c[0] + 12 : c[0] > c[1] + 12), flow: (c, v) => (v > 0 ? c[1] > c[0] + 12 : c[0] > c[1] + 12), vol: (c) => c[2] > c[0] + 6, reports: (c) => c[0] > c[2] + 12, premium: (c, v) => (v > 0 ? c[2] > c[0] + 6 : c[0] > c[2] + 12), dealers: (c, v) => (v > 0 ? c[2] > c[0] + 6 : c[0] > c[2] + 12) }[id], off = lit.filter((l) => !hue(l.c, l.v));
   say(off.length === 0, "pixels in " + id + ": a colour says the side of zero: " + off.slice(0, 3).map((l) => P.t[l.i] + " " + l.v.toFixed(2) + " " + l.c.map(Math.round)));
+  if (id === "move" || id === "flow") {
+    const pure = (l) => (Math.max(...l.c) - Math.min(...l.c)) / Math.max(...l.c), far = lit.filter((l) => Math.abs(l.v) >= { move: 2.4, flow: 0.4 }[id]);
+    if (process.env.FIELD_SAY) console.log("  far in " + id + ": " + far.map((l) => l.r.toFixed(1) + " " + pure(l).toFixed(2)).join(", ") + " | all " + lit.map((l) => l.v.toFixed(2) + " " + l.r.toFixed(1) + " " + pure(l).toFixed(2)).join(", "));
+    say(far.every((l) => pure(l) >= 0.3), "pixels in " + id + ": the furthest lights keep the colour of their side: " + far.map((l) => P.t[l.i] + " " + l.v.toFixed(2) + " " + pure(l).toFixed(2)));
+  }
   return faults;
 }
 
@@ -84,16 +89,21 @@ async function judgePlace(page) {
 
 async function judgeWords(page, id, minute = null) {
   const faults = [], say = (c, m) => { if (!c) faults.push(m); }, want = P.t.map((t) => truth(id, t, minute)), read = want.filter((v) => !Number.isNaN(v)), up = read.filter((v) => v > 0).length, dn = read.filter((v) => v < 0).length, swift = id === "move" || id === "flow", by = minute === null ? "" : "By " + tick(Math.floor(minuteOf(SE.t[lastRead(minute)]))) + ", ";
-  const first = { move: by + whole(up) + " of " + whole(read.length) + " names read are up.", flow: by + read.filter((v) => v > 0.05).length + " lean bullish, " + read.filter((v) => v < -0.05).length + " bearish, " + read.filter((v) => Math.abs(v) <= 0.05).length + " near zero.", vol: "Half the names sit at or below percentile " + Math.round(median(read)) + ".", premium: "Implied is below realised in " + whole(dn) + " of " + whole(read.length) + " names.", dealers: "Dealers are short gamma in " + whole(dn) + " of " + whole(read.length) + " names, on the feed's convention.", reports: whole(read.filter((v) => v <= 21).length) + " names report within 21 sessions." }[id];
+  const first = { move: by + whole(up) + " of " + whole(read.length) + " names read are up.", flow: minute === null ? read.filter((v) => v > 0.05).length + " lean bullish, " + read.filter((v) => v < -0.05).length + " bearish, " + read.filter((v) => Math.abs(v) <= 0.05).length + " near zero." : by + up + " of " + read.length + " names are net bullish, " + dn + " net bearish.", vol: "Half the names sit at or below percentile " + Math.round(median(read)) + ".", premium: "Implied is below realised in " + whole(dn) + " of " + whole(read.length) + " names.", dealers: "Dealers are short gamma in " + whole(dn) + " of " + whole(read.length) + " names, on the feed's convention.", reports: whole(read.filter((v) => v <= 21).length) + " names report within 21 sessions." }[id];
   const said = await text(page, "fldSaid"), rows = await keyRows(page), lit = read.filter((v) => isLit(id, v)).length, stamp = await text(page, "fldStamp"), rest = P.n - read.length;
   say(said.startsWith(first), "words in " + id + ": the sentence counts the names read: " + said + " | " + first);
   say(rows[0][1] === lit && rows[1][1] === read.length - lit && (rest ? rows.length === 3 && rows[2][1] === rest && (swift ? /Dec 18/.test(rows[2][0]) : /No figure/.test(rows[2][0])) : rows.length === 2), "words in " + id + ": the key counts the lit, the quiet and the rest: " + JSON.stringify(rows) + " " + [lit, read.length - lit, rest]);
-  say(minute !== null ? stamp.startsWith("Replay, read at " + by.slice(3, 8) + " TRT") : swift ? stamp.startsWith(whole(read.length) + " names read at 23:16 TRT, Dec 21") : stamp === whole(read.length) + " names, close of Dec 18", "words in " + id + ": the stamp says when it was read: " + stamp);
+  say(swift && minute !== null ? stamp.startsWith("Replay, read at " + by.slice(3, 8) + " TRT") : swift ? stamp.startsWith(whole(read.length) + " names read at 23:16 TRT, Dec 21") : stamp === whole(read.length) + (id === "reports" ? " names, counted from Dec 21" : " names, close of Dec 18"), "words in " + id + ": the stamp says when it was read: " + stamp);
+  const title = await text(page, "fldKeyT"), told = await text(page, "fldStatus");
+  say(/so far, share of the day's/.test(title) === (id === "flow" && minute !== null), "words in " + id + ": the key says what a net so far is a share of: " + title);
+  say(told.endsWith(said), "words in " + id + ": what is read aloud is what is shown: " + told + " | " + said);
   const hub = await page.evaluate(() => window.FlowsUI.field.labels().filter((l) => l.kind === "hub").map((l) => l.text).join()), size = await page.evaluate(() => document.querySelector("#fldKey .fld-key-n").textContent), least = Math.max(...P.t.map((t) => cell("mcap", t)).filter((v) => !Number.isNaN(v))) * (Math.min(...LEAF.r) / Math.max(...LEAF.r)) ** 2;
   say(/Dec 21/.test(hub) === !swift, "words in " + id + ": the market's changes carry their own day where the rest is of the last close: " + hub);
   say(size.startsWith(id === "flow" ? "Area is the session's option premium." : "Area is market value; the smallest light is $" + Math.round(least / 1e9) + "B or less."), "words in " + id + ": what the area is, and where it stops: " + size + " | " + (least / 1e9).toFixed(1));
-  const packs = await page.evaluate(() => window.FlowsUI.field.labels().filter((l) => l.kind === "group").map((l) => l.text)), lead = said.slice(first.length).trim();
-  if (id !== "reports" && packs.length) say(packs.some((q) => lead.startsWith(q.split(/ [+\u2212\d]/)[0])), "words in " + id + ": the group the sentence names stands on the map: " + lead + " | " + packs);
+  const packs = await page.evaluate(() => window.FlowsUI.field.labels().filter((l) => l.kind === "group").map((l) => l.text)), lead = said.slice(first.length).trim(), some = await page.evaluate(() => innerWidth < 900);
+  const stand = P.groups.map((g, k) => { const own = P.t.map((_, i) => i).filter((i) => P.g[i] === k), at = own.filter((i) => !Number.isNaN(want[i])), v = median(at.map((i) => want[i])); return { v, of: own.length, n: at.length, by: at.sort((a, b) => (cell("mcap", P.t[b]) || 0) - (cell("mcap", P.t[a]) || 0) || a - b).slice(0, 2).map((i) => P.t[i]).join(", ") }; }).filter((g) => g.n >= 3 && (g.n >= 5 || g.n * 2 >= g.of) && isLit(id, g.v)).sort((a, b) => (id === "reports" ? a.v - b.v : id === "vol" ? b.v - a.v : Math.abs(b.v) - Math.abs(a.v)) || b.n - a.n).slice(0, some ? 2 : 3);
+  say(packs.length === stand.length && stand.every((g) => packs.some((q) => q.startsWith(g.by + " and peers ") && (g.n === g.of ? !/ of /.test(q) : q.includes(g.n + " of " + g.of)))), "words in " + id + ": the groups named on the map are those past the line, with how many were read: " + packs + " | " + stand.map((g) => g.by + " " + g.v.toFixed(3) + " " + g.n + "/" + g.of));
+  if (id !== "reports") say(stand.length ? lead.startsWith(stand[0].by + " and peers") : !/ and peers/.test(lead), "words in " + id + ": and the sentence names the first of them, or none: " + lead);
   const top = await page.evaluate(() => { const p = document.getElementById("fldTop"); return p && p.checkVisibility() ? { title: document.getElementById("fldTopT").textContent, bands: p.querySelectorAll(".lx-band").length, rows: [...p.querySelectorAll(".lx-tr:not(.lx-th)")].map((r) => r.querySelector(".lx-tk").textContent) } : null; });
   if (top) {
     const two = id !== "vol" && id !== "reports", order = (test, way) => P.t.map((t, i) => [t, want[i], LEAF.r[i], i]).filter((q) => !Number.isNaN(q[1]) && test(q[1])).sort((a, b) => (b[1] - a[1]) * way || b[2] - a[2] || a[3] - b[3]).map((q) => q[0]), sets = two ? [order((v) => v > 0, 1), order((v) => v < 0, -1)] : [order(() => true, id === "reports" ? -1 : 1), []], n = top.rows.length, cut = top.rows.findIndex((t) => !sets[0].includes(t)), k = cut < 0 ? n : cut;
@@ -113,6 +123,38 @@ async function judgeLabels(page) {
   say(put.some((a) => a.i === top), "labels: the brightest light is named: " + P.t[top]);
   const adrift = put.filter((a) => a.kind === "name" && Math.hypot(Math.max(a.x - L[a.i].x, 0, L[a.i].x - a.x - a.w), Math.max(a.y - L[a.i].y, 0, L[a.i].y - a.y - a.h)) > L[a.i].r + 16);
   say(adrift.length === 0, "labels: a ticker stands by its own light: " + adrift.map((a) => P.t[a.i]));
+  const half = (own) => { const s = own.sort((a, b) => a - b); return [s[Math.floor((s.length - 1) * 0.25)], s[Math.ceil((s.length - 1) * 0.75)]]; }, lost = put.filter((a) => a.kind === "group").map((a) => { const own = L.filter((_, i) => P.g[i] === a.k), [x0, x1] = half(own.map((l) => l.x)), [y0, y1] = half(own.map((l) => l.y)); return [a.text, Math.round(Math.hypot(Math.max(0, x0 - a.x - a.w, a.x - x1), Math.max(0, y0 - a.y - a.h, a.y - y1)))]; });
+  say(lost.every(([, gap]) => gap <= 48), "labels: a group's name stands by the middle of its own lights: " + lost.map((q) => q.join(" ")));
+  return faults;
+}
+
+async function judgeThreads(browser, opts = {}) {
+  const { page, context, errors } = await openField(browser, { world: WORLD, ...opts }), faults = [], spot = LEAF.wide, core = P.hub * Math.min(...P.shapes.wide), five = P.t.map((_, i) => LEAF.pairs.filter(([a, b]) => a === i || b === i).map(([a, b, r]) => [a === i ? b : a, r]).sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 5).map((q) => q[0]));
+  const nearest = (i, j) => { const dx = spot.x[j] - spot.x[i], dy = spot.y[j] - spot.y[i], t = Math.min(1, Math.max(0, -(spot.x[i] * dx + spot.y[i] * dy) / (dx * dx + dy * dy))); return Math.hypot(spot.x[i] + t * dx, spot.y[i] + t * dy); }, who = P.t.findIndex((_, i) => five[i].some((j) => nearest(i, j) < core * 0.5));
+  if (who < 0) { await context.close(); return ["threads: no name of the world has a partner across the market"]; }
+  await goHash(page, "#s=" + P.t[who]);
+  const { rows, at, r } = await page.evaluate((c) => { const F = window.FlowsUI.field, v = F.view(); return { rows: F.threads(), at: [v.ox - v.x * v.s, v.oy - v.y * v.s], r: c * v.s }; }, core), into = rows.filter(([x0, y0, x1, y1]) => { const least = Math.min(r, Math.hypot(spot.x[who], spot.y[who]) * r / core, Math.hypot(x0 - at[0], y0 - at[1]), Math.hypot(x1 - at[0], y1 - at[1])); for (let k = 0; k <= 40; k++) if (Math.hypot(x0 + (x1 - x0) * k / 40 - at[0], y0 + (y1 - y0) * k / 40 - at[1]) < least * 0.99) return true; return false; });
+  if (!(rows.length > five[who].length && into.length === 0)) faults.push("threads: a line passes behind the market and never over its figures: " + P.t[who] + " " + rows.length + " " + into.length);
+  const ends = five[who].filter((j) => !rows.some((q) => Math.hypot(q[2] - (at[0] + spot.x[j] * r / core), q[3] - (at[1] + spot.y[j] * r / core)) < 0.6)).length;
+  if (ends) faults.push("threads: and every one of the five still arrives: " + ends);
+  if (errors.length) faults.push("threads: page error " + errors[0]);
+  await context.close();
+  return faults;
+}
+
+async function judgeSheet(browser, opts = {}) {
+  const faults = [], say = (c, m) => { if (!c) faults.push(m); }, pc = (v) => Math.round(v * 100) + "%";
+  for (const apart of [true, false]) {
+    const world = apart ? WORLD : { ...WORLD, relations: { ...WORLD.relations, a: undefined } }, own = buildField(world), { page, context, errors } = await openField(browser, { world, ...opts });
+    await page.click("#fldInfoBtn");
+    await page.waitForTimeout(250);
+    const said = await page.evaluate(() => document.querySelector("dialog[open]").textContent.replace(/\s+/g, " ")), t = own.truth;
+    say(/kept apart/.test(said) === apart && /pairs that move against each other/.test(said) === apart, "sheet: names are said to be kept apart only where the night knows which: " + apart + " " + t.apart);
+    say(said.includes(pc(t.wide.near) + "of a name's partners are among its 12 nearest lights. By sector alone it would be " + pc(t.sector) + ", by chance " + pc(t.chance) + ".") && said.includes(pc(t.wide.top) + "for the 50 largest names.") && said.includes(pc(t.wide.home) + "of names stand in their own sector's part."), "sheet: the map's own measures, beside what it would be by sector and by chance: " + said.slice(0, 420));
+    say(/In a replay, over the whole day's\./.test(said) && /One more where its time is not stated\./.test(said) && /place among the names read/.test(said), "sheet: what a replayed share, a report and the mark under a figure are");
+    if (errors.length) faults.push("sheet: page error " + errors[0]);
+    await context.close();
+  }
   return faults;
 }
 
@@ -183,6 +225,8 @@ async function judgeReplay(browser, opts = {}) {
   say(!once.includes("flowalerts") && ["field", "universe"].every((k) => once.filter((u) => u === k).length === 1), "replay: the night's windows are not asked for while the live ones are there, and nothing is asked for twice: " + once);
   await settle(page);
   faults.push(...await judgeWords(page, "move", 1237), ...await judgePixels(page, "move", 1237));
+  for (const id of ["flow", "vol", "reports"]) { await lens(page, id); faults.push(...await judgeWords(page, id, 1237)); }
+  await lens(page, "move");
   const kept = FLAGS.slice(0, 180), by = (m) => kept.filter((r) => r.m <= m), sum = (m) => money(by(m).reduce((a, r) => a + r.p, 0)) + " by " + tick(m) + ", in " + by(m).length + " of the day's 180 largest windows";
   say((await text(page, "fldSum")) === sum(1237) && (await text(page, "fldClock")) === "20:37 TRT", "replay: the counter holds the windows so far: " + (await text(page, "fldSum")) + " | " + sum(1237));
   const full = await page.evaluate(() => window.FlowsUI.field.flares().filter((f) => f.age > 0.8 && f.i >= 0).map((f) => f.r));
@@ -285,6 +329,8 @@ async function judgeList(browser, opts = {}) {
   say(got.length === P.n && got.slice(0, read.length).every((r) => !r.old) && got.slice(read.length).every((r) => r.old), "list: every name is in it, those read first: " + [got.length, read.length]);
   say(got.slice(0, 12).every((r, k) => near(read[k].v, truth("move", r.t), 1e-9)), "list: the largest figure first: " + got.slice(0, 4).map((r) => r.t + " " + r.v));
   const dim = (c) => { const m = c.match(/[\d.]+/g).map(Number); return lum(m) * (m[3] === undefined ? 1 : m[3]); };
+  const older = want.filter((w) => Number.isNaN(w.v) && !Number.isNaN(days(cell("chg", w.t), w.t))).length, meta = await page.evaluate(() => document.querySelector("#fldList .lx-meta").textContent);
+  say(older < P.n - read.length && meta === whole(P.n) + " names by typical days; " + whole(older) + " of them at the close of Dec 18", "list: only a name that has an older figure is said to have one: " + meta + " | " + older + " of " + (P.n - read.length));
   say(dim(got[read.length + 3].c) < dim(got[read.length >> 1].c) * 0.8 && /Dec 18/.test(await text(page, "fldList")), "list: an older figure is dim, and dated: " + [got[read.length + 3].c, got[read.length >> 1].c]);
   await page.evaluate(() => document.querySelector("#fldList .lx-tb .lx-tr .lx-go, #fldList .lx-tb .lx-tr a").click());
   await page.waitForTimeout(300);
@@ -401,10 +447,12 @@ try {
     await rule("SMALL PHONE", () => opened(all(judgePlace, (page) => judgeCut(page, 360), (page) => judgeAxe(page, 360)), { width: 360, height: 740, touch: true, dpr: 2 })(browser));
   }
   if (mine(2)) {
-    await rule("LENSES", () => opened(async (page) => { const out = []; for (const id of LENSES) { if (id !== "move") await lens(page, id); out.push(...await judgeWords(page, id), ...await judgePixels(page, id)); } return out; })(browser));
+    await rule("LENSES", () => opened(async (page) => { const out = []; for (const id of LENSES) { if (id !== "move") await lens(page, id); out.push(...await judgeWords(page, id), ...await judgePixels(page, id), ...(await judgeLabels(page)).map((f) => "in " + id + ", " + f)); } return out; })(browser));
     await rule("LIST", () => judgeList(browser));
     await rule("ADDRESS", () => judgeAddress(browser));
     await rule("KEYS", () => judgeKeys(browser));
+    await rule("THREADS", () => judgeThreads(browser));
+    await rule("SHEET", () => judgeSheet(browser));
   }
   if (mine(3)) {
     await rule("REPLAY", () => judgeReplay(browser));
@@ -443,6 +491,7 @@ try {
 
   if (mine(5) || mine(4) || mine(2)) {
     const kindOf = (file) => (file.endsWith(".css") ? "assets/css/" : "assets/js/"), planted = async (file, edits, judge) => { const body = applyTransforms(fs.readFileSync(path.join(ROOT, kindOf(file), file), "utf8"), edits, file); return judge(browser, { serve: (p) => (p === "/" + kindOf(file) + file ? body : null) }); };
+    const inLens = (...ids) => opened(async (p) => { const out = []; for (const id of ids) { await lens(p, id); out.push(...await judgeWords(p, id), ...await judgePixels(p, id), ...await judgeLabels(p)); } return out; });
     const move = opened(all((p) => judgeWords(p, "move"), (p) => judgePixels(p, "move"))), place = opened(judgePlace), labels = opened(judgeLabels), hand = opened(judgeHand), phone = opened(async (p) => judgeHand(p, { phone: true }), { width: 390, height: 844, touch: true, dpr: 2 });
     const wrong = [
       ["an older figure drawn like a quiet one", "flows-field.js", [["st === HELD ? 0.2 : 0.14", "st === HELD ? 0.5 : 0.5"], ["t.ring[i] = st === READ && !(sized && !(S.m.prem[i] > 0)) ? 0 : 1;", "t.ring[i] = 0;"]], move, /dimmer than any/],
@@ -472,7 +521,15 @@ try {
       ["the address forgets the name", "flows-field.js", [["s: S.sel >= 0 ? S.field.t[S.sel] : S.want || null,", "s: null,"]], judgeAddress, /written as they were read/],
       ["a loop that never rests", "flows-field.js", [["if (jobs.size) wake();\n  }", "wake();\n  }"]], judgeStill, /nothing is painted/],
       ["the ranking the wrong way round", "flows-field-model.js", [["(values[b] - values[a]) * way || size[b] - size[a]", "(values[a] - values[b]) * way || size[b] - size[a]"]], move, /listed in order/],
-      ["a status that speaks at every price", "flows-field.js", [["if (first) status.textContent = \"The field: \"", "status.textContent = \"The field: \""]], judgeRail, /read aloud/],
+      ["a status that speaks at every price", "flows-field.js", [["    wait(null);\n    notes();", "    wait(null);\n    tell();\n    notes();"]], judgeRail, /read aloud/],
+      ["groups inside the line named on the map", "flows-field-read.js", [["judged(R).filter((g) => past(R, g.v))", "judged(R)"]], move, /past the line/],
+      ["how many were read left off the map", "flows-field.js", [["part: Q.part(g, S.small)", "part: \"\""]], inLens("flow"), /with how many were read/],
+      ["a group's name far from its lights", "flows-field-ink.js", [["for (const gap of [6, 14, 24, 36])", "for (const gap of [66, 80, 94])"]], inLens("premium", "dealers"), /middle of its own lights/],
+      ["the furthest lights burnt to white", "flows-field.js", [["SIDE_HOT = 0.35", "SIDE_HOT = 1"]], move, /colour of their side/],
+      ["a line over the market's figures", "flows-field-model.js", [["if (!(a > 0) || d <= 0) return", "if (a >= 0) return"]], judgeThreads, /never over its figures/],
+      ["opposites said to be apart on a night without any", "flows-field.js", [["(t && t.apart > 0 ? \"Names that move against each other are kept apart. \" : \"\")", "\"Names that move against each other are kept apart. \""]], judgeSheet, /only where the night knows/],
+      ["the resting view read aloud over a shared minute", "flows-field.js", [["begun = true; obey(true); dawn();", "begun = true; tell(\"The field: \"); obey(true); dawn();"], [" tell(\"The field: \" + Q.names(S.field.n) + \". \"); wake();", " wake();"], ["setMinute(m, { ms: 0 }); tell(); }", "setMinute(m, { ms: 0 }); }"]], judgeReplay, /read aloud is what is shown/],
+      ["a name without any figure called older", "flows-field-panels.js", [["const old = rows.filter((r) => R.state[r.i] === Q.HELD).length;", "const old = rows.filter((r) => R.state[r.i] !== Q.READ).length;"]], judgeList, /only a name that has an older figure/],
       ["a place among another minute's names", "flows-field.js", [["S.reads.clear(); S.ranks.clear();", "S.reads.clear();"]], judgeRank, /same minute's names/],
     ];
     let held = 0;

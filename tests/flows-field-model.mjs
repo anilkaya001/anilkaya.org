@@ -248,6 +248,16 @@ function inspect(UI) {
     const wide2 = f.t.map((_, i) => i).filter((i) => { const x = v.toX(f.wide.x[i]), y = v.toY(f.wide.y[i]), r = f.r[i] * v.k; return x + r >= box.x && x - r <= box.x + box.w && y + r >= box.y && y - r <= box.y + box.h; });
     say(wide2.length > want.length && JSON.stringify(M.within(v, f.wide, box, f.r)) === JSON.stringify(wide2), "standing out: with their sizes given, a light that reaches into the box is in it: " + wide2.length);
     const ink = [[0, 0], [1, 0], [0.5, 60], [0.5, 150], [0.9, 600]].map(([r, d]) => M.linkInk(r, d));
+    let torn = 0, two = 0, lost = 0;
+    for (let k = 0; k < 400; k++) {
+      const end = () => { const a = R() * 2 * Math.PI, d = 40 + 260 * R(); return [Math.cos(a) * d, Math.sin(a) * d]; }, [x0, y0] = end(), [x1, y1] = end(), r = Math.min(66, Math.hypot(x0, y0), Math.hypot(x1, y1)), parts = M.behind(x0, y0, x1, y1, 66), L2 = Math.hypot(x1 - x0, y1 - y0), on = (t) => parts.some(([a, b, c, d]) => { const s = ((a - x0) * (x1 - x0) + (b - y0) * (y1 - y0)) / L2 / L2, e = ((c - x0) * (x1 - x0) + (d - y0) * (y1 - y0)) / L2 / L2; return t >= s && t <= e; });
+      if (parts.length === 2) two++;
+      if (!parts.length) lost++;
+      for (let q = 1; q < 60; q++) { const t = q / 60, d = Math.hypot(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t); if (Math.abs(d - r) > 0.01 && on(t) !== d > r) torn++; }
+    }
+    say(torn === 0 && lost === 0 && two > 40, "standing out: a line is whole but for its way behind the market's circle, which ends where the nearer name stands: " + [torn, lost, two]);
+    const heap = { x: Array.from({ length: 41 }, () => R() * 400 - 200), y: Array.from({ length: 41 }, () => R() * 200 - 100) }, own = Array.from({ length: 13 }, (_, k) => k * 3), nth = (from, k) => own.map((i) => from[i]).sort((a, b) => a - b)[k], core = M.coreOf(heap, own), pair = M.coreOf({ x: [0, 8], y: [4, 0] }, [0, 1]);
+    say(near(core.x, nth(heap.x, 6)) && near(core.y, nth(heap.y, 6)) && near(core.x0, nth(heap.x, 3)) && near(core.x1, nth(heap.x, 9)) && near(core.y0, nth(heap.y, 3)) && near(core.y1, nth(heap.y, 9)) && near(pair.x, 4) && near(pair.x0, 2) && near(pair.y1, 3), "standing out: the middle of a group is its median and the box that holds its inner half: " + JSON.stringify([core, pair]));
     say(near(ink[0], 0.1) && near(ink[1], 0.4) && near(ink[3], 0.175 * (0.15 + 0.425)) && ink[2] > ink[3] && ink[4] < 0.34 * 0.21, "standing out: a line is stronger with its correlation and fades with its length: " + ink.map((x) => x.toFixed(3)));
   });
 
@@ -383,6 +393,10 @@ const wrong = [
   ["embers that keep the last window's lean", [["e.up += r.up; e.dn += r.dn;", "e.up = r.up; e.dn = r.dn;"]], /ember/],
   ["embers that never go out", [["heat = 1 - soft(FLARE_MIN, FLARE_MIN + EMBER_MIN, minute - r.m);", "heat = 1;"]], /ember/],
   ["index windows left out", [["r.hub ? field.n : -1", "-1"]], /ember/],
+  ["a line drawn over the market", [["if (!(a > 0) || d <= 0) return", "if (a >= 0) return"]], /behind the market/],
+  ["only the near half of a line kept", [["if (t1 < 1 - 1e-9) out.push", "if (t1 < 0) out.push"]], /behind the market/],
+  ["a neighbour's line lost under the market", [["Math.min(reach, Math.hypot(x0, y0), Math.hypot(x1, y1))", "reach"]], /behind the market/],
+  ["a group's middle taken from its outliers", [["x0: part(spot.x, 0.25), x1: part(spot.x, 0.75)", "x0: part(spot.x, 0), x1: part(spot.x, 1)"]], /inner half/],
   ["a half day drawn as a whole one", [["close = open + length,", "close = open + 390,"]], /half day/],
 ];
 for (const [name, patches, expect] of wrong) {

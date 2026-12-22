@@ -655,7 +655,7 @@
     const col = (...kids) => h("div", null, kids.filter(Boolean));
     dlg.body.replaceChildren(h("div", { class: "fld-dg" }, col(
       head("Where a light stands"),
-      p("Names whose daily moves track each other, beyond the market, sit close together. Names that move against each other are kept apart. Only a light's nearest neighbours say something; farther off, distance means nothing."),
+      p("Names whose daily moves track each other, beyond the market, sit close together. " + (t && t.apart > 0 ? "Names that move against each other are kept apart. " : "") + "Only a light's nearest neighbours say something; farther off, distance means nothing."),
       own && real(own.near) ? rows([
         [pc(own.near), "of a name's partners are among its " + t.k + " nearest lights. By sector alone it would be " + pc(t.sector) + ", by chance " + pc(t.chance) + "."],
         real(own.top) ? [pc(own.top), "for the " + t.largest + " largest names."] : null,
@@ -670,10 +670,11 @@
     ), col(
       head("What the colour says"),
       rows([
-        ["Move", "The move since the last close, in the name's own typical days."], ["Flow", "Calls bought less sold, minus puts bought less sold, over all premium."], ["Volatility", "Implied volatility against its own past year."],
-        ["Vol premium", "Implied volatility less the last 21 sessions' realised. One large day in them can carry this figure."], ["Dealers", "Dealer gamma for a 1% move, over daily dollar volume, on the feed's convention."], ["Reports", "Trading sessions to the next earnings report" + (S.m && S.m.day ? ", from " + F.day(S.m.day) + "." : ".")],
+        ["Move", "The move since the last close, in the name's own typical days."], ["Flow", "Calls bought less sold, minus puts bought less sold, over all premium. In a replay, over the whole day's."], ["Volatility", "Implied volatility against its own past year."],
+        ["Vol premium", "Implied volatility less the last 21 sessions' realised. One large day in them can carry this figure."], ["Dealers", "Dealer gamma for a 1% move, over daily dollar volume, on the feed's convention."], ["Reports", "Trading sessions to the next earnings report" + (S.m && S.m.day ? ", from " + F.day(S.m.day) : "") + ". One more where its time is not stated."],
       ]),
-      p("A light carries colour once it passes the line in the key. The figure by a group is the median of its names read now. It needs five of them, or half."),
+      p("A light carries colour once it passes the line in the key. A group is named on the map when its median passes it too. The median is of its names read now: five of them, or half."),
+      p("The mark under a figure in the hand is its place among the names read."),
       p(sizeSaid() + " A dim ring keeps an older figure, with its date."),
       head("Getting around"),
       p("Drag to pan, scroll or pinch to zoom, double-click to dive. Type a ticker to fly to it. Space plays the session."),
@@ -814,7 +815,7 @@
       state: () => ({ lens: S.lens, view: S.view, sel: S.sel >= 0 ? S.field.t[S.sel] : null, minute: S.minute, playing: S.playing, cam: { ...S.cam }, filter: S.filter, paints: S.paints, inks: S.inks, moving: jobs.size, painter: S.painter ? S.painter.kind : null, shape: S.shape, faults: { ...S.faults }, session: S.session ? { open: S.session.open, close: S.session.close, end: S.session.end, stop: S.session.stop } : null }),
       view: () => (S.v ? { s: S.v.s, k: S.v.k, x: S.v.x, y: S.v.y, z: S.v.z, ox: S.v.ox, oy: S.v.oy, W: S.W, H: S.H, s0: S.fit.s0 } : null),
       light: (t) => { const i = S.field ? S.field.at.get(t) : undefined; return i === undefined || !S.v ? null : { i, x: S.v.toX(S.spot.x[i]), y: S.v.toY(S.spot.y[i]), r: Math.max(S.min, S.look.rad[i] * S.v.k), rgb: Array.from(S.look.rgb.slice(i * 3, i * 3 + 3)), glow: S.look.glow[i], alpha: S.look.alpha[i], ring: S.look.ring[i], value: S.R.values[i], state: S.R.state[i] }; },
-      labels: () => S.placed.slice(), flares: () => S.flares.slice(), embers: () => S.warm.map((e) => ({ x: S.v.toX(e.x), y: S.v.toY(e.y), r: e.r })), boxes: () => boxes(), read: (x, y) => S.painter.read(x, y, S.dpr), repaint: (kind) => { painterFor(kind); measure(); refit(0); paint(performance.now()); return S.painter.kind; }, frame: () => paint(performance.now()),
+      threads: () => { const t = S.ties, out = []; if (t) for (let k = 0; k < t.n; k++) out.push([S.v.toX(t.seg[k * 4]), S.v.toY(t.seg[k * 4 + 1]), S.v.toX(t.seg[k * 4 + 2]), S.v.toY(t.seg[k * 4 + 3])]); return out; }, labels: () => S.placed.slice(), flares: () => S.flares.slice(), embers: () => S.warm.map((e) => ({ x: S.v.toX(e.x), y: S.v.toY(e.y), r: e.r })), boxes: () => boxes(), read: (x, y) => S.painter.read(x, y, S.dpr), repaint: (kind) => { painterFor(kind); measure(); refit(0); paint(performance.now()); return S.painter.kind; }, frame: () => paint(performance.now()),
     }),
   }));
 })();
