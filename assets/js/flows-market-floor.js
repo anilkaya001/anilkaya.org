@@ -593,15 +593,20 @@
       const list = t.basis === "session" && t.sess ? t.sess.tickers.filter((x) => x.r && isNum(x.prem)).map((x) => ({ t: x.t, prem: x.prem, net: x.net, sided: x.gross })) : (t.nameList || []).map((x) => ({ t: x.t, prem: x.prem, net: x.net, sided: x.up + x.down }));
       return list.sort((a, b) => b.prem - a.prem).slice(0, 8);
     }
+    let seats = 0;
+    const seatsOf = () => (side.clientWidth >= 420 && side.clientHeight > 200 && plot.clientHeight > 240 ? Math.floor((side.clientHeight - 26) / 25) : 0);
     function build() {
       top = Math.max(1e-9, ...model3.tiles.map((t) => t.share || 0));
       const of = (t) => valueOf(t, S.measure), out = [];
-      const list = model3.tiles.filter((t) => isNum(of(t))).sort((a, b) => Math.abs(of(b)) - Math.abs(of(a)));
+      const list = model3.tiles.filter((t) => isNum(of(t))).sort((a, b) => Math.abs(of(b)) - Math.abs(of(a))), own = (t, who) => who.length && !(who.length === 1 && who[0].t === t.label);
+      let left = S.sel || S.chose || model3.basis === "session" ? 0 : (seats = seatsOf()) - list.length;
       for (const t of list) {
         const net = netOf(t), prem = valueOf(t, "premium"), who = names(t), b = boundsOf(t);
         const was = past && past.get(t.id);
         out.push({ id: t.id, t, label: t.group === "etf" ? t.label : fullOf(t), small: t.group === "etf" || t.group === "index" ? t.sub : t.group === "rest" ? "only a total" : "", rest: t.group === "rest", was: was && isNum(was.share) ? was.share : null, prem, vol: valueOf(t, "volume"), share: t.share, rel: t.share === null ? null : t.share / top, net, lean: isNum(net) && prem > 0 ? net / prem : null, b, who: who.length === 1 && who[0].t === t.label ? "" : who.map((x) => x.t).join("  "), why: whyNull(t, "lean") });
-        if (S.sel === t.id && who.length && !(who.length === 1 && who[0].t === t.label)) for (const x of who) { const nb = leanBounds(x.net, x.prem, x.sided); out.push({ id: t.id + "/" + x.t, child: x.t, prem: x.prem, vol: null, share: x.prem / model3.total, rel: x.prem / model3.total / top, net: x.net, lean: isNum(x.net) && x.prem > 0 ? x.net / x.prem : null, b: nb, who: "" }); }
+        const shown = !own(t, who) ? [] : S.sel === t.id ? who : left > 1 ? who.slice(0, left) : [];
+        if (S.sel !== t.id) left -= shown.length;
+        for (const x of shown) { const nb = leanBounds(x.net, x.prem, x.sided); out.push({ id: t.id + "/" + x.t, child: x.t, prem: x.prem, vol: null, share: x.prem / model3.total, rel: x.prem / model3.total / top, net: x.net, lean: isNum(x.net) && x.prem > 0 ? x.net / x.prem : null, b: nb, who: "" }); }
       }
       return out;
     }
@@ -631,7 +636,7 @@
       label: "Classes by premium, share and lean", cols, key: (r) => r.id, fill: [24, 30],
       href: (r) => (r.child ? kit.open(r.child) : null),
       said: (r) => (r.child ? r.child + ", premium " + F.money(r.prem) + ". Open its page." : r.label + ", premium " + (isNum(r.prem) ? F.money(r.prem) : "not read") + (r.share === null ? "" : ", " + F.pct(r.share, 0) + " of all") + (r.lean === null ? "" : ", lean " + F.pct(r.lean, 0, true)) + ". Show its names."),
-      pick(r) { if (r.child) return false; S.sel = S.sel === r.id ? null : r.id; refresh(); return true; },
+      pick(r) { if (r.child) return false; S.sel = S.sel === r.id ? null : r.id; S.chose = true; refresh(); return true; },
       peek(r) { S.over = r && !r.child ? r.id : null; draw(); }, on: (r) => r.id === S.sel,
     }, { few: 12, word: "smaller", title: "Every class" });
 
@@ -643,7 +648,7 @@
     const hit = (e) => { const b = cv.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top; return SC ? [...(SC.order || SC.tiles)].reverse().find((s) => x >= s.box[0] && x <= s.box[2] && y >= s.box[1] && y <= s.box[3]) || null : null; };
     cv.addEventListener("pointermove", (e) => { if (e.pointerType === "touch") return; const s = hit(e), id = s ? s.id : null; if (id === S.over) return; S.over = id; cv.style.cursor = id ? "pointer" : ""; draw(); note(); });
     cv.addEventListener("pointerleave", () => { if (S.over) { S.over = null; draw(); note(); } });
-    cv.addEventListener("click", (e) => { const s = hit(e); S.sel = s && S.sel !== s.id ? s.id : null; refresh(); });
+    cv.addEventListener("click", (e) => { const s = hit(e); S.sel = s && S.sel !== s.id ? s.id : null; S.chose = true; refresh(); });
 
     function note() {
       const t = S.over || S.sel ? tileOf(S.over || S.sel) : null;
@@ -689,7 +694,7 @@
       SC = null;
       refresh();
     }
-    if (window.ResizeObserver) new ResizeObserver(() => { if (plot.clientWidth !== W || plot.clientHeight !== H) draw(); }).observe(plot);
+    if (window.ResizeObserver) new ResizeObserver(() => { if (plot.clientWidth !== W || plot.clientHeight !== H) draw(); if (model3 && model3.basis !== "session" && !S.chose && seatsOf() !== seats) table.set(build()); }).observe(plot);
     kit.need("funds");
     const PARTS = ["alerts", "market", "funds", "universe"];
     let held = 0;

@@ -211,12 +211,13 @@
         if (left <= 0) break;
         const w = 7 * p.r.t.length + 2, up = p.dir >= 0, y0 = tip(p), box = (x, y) => [x - w / 2 - 2, y - 9, x + w / 2 + 2, y + 2], over = clamp(p.x, w / 2 + 2, W - w / 2 - 2);
         const ways = [0, 1, 2, 3].map((i) => [over, up ? y0 - 5 - 12 * i : y0 + 13 + 12 * i, i]);
-        const free = (list, loose) => list.find(([x, y]) => { const b = box(x, y); return !hit(b) && !covers(b) && (loose || !cuts(b, p)); }), at = free(ways) || (mine ? free([[over, up ? mid + 13 : mid - 5, 0]]) || free(ways, true) : null);
+        const way = (y) => (up ? [p.x - 1.5, y + 3, p.x + 1.5, y0 - 4] : [p.x - 1.5, y0 + 4, p.x + 1.5, y - 10]), clear = (b) => !boxes.some((q) => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]);
+        const free = (list, loose) => list.find(([x, y, step]) => { const b = box(x, y); return !hit(b) && !covers(b) && (!step || clear(way(y))) && (loose || !cuts(b, p)); }), at = free(ways) || (mine ? free([[over, up ? mid + 13 : mid - 5, 0]]) || free(ways, true) : null);
         if (!at) continue;
         const [x, y, step] = at;
         boxes.push(box(x, y));
         left -= 1;
-        if (step) s("path", { class: "bd-lead", d: `M${f1(p.x)} ${f1(up ? y0 - 4 : y0 + 4)}V${f1(up ? y + 3 : y - 10)}` }, svg);
+        if (step) { boxes.push(way(y)); s("path", { class: "bd-lead", d: `M${f1(p.x)} ${f1(up ? y0 - 4 : y0 + 4)}V${f1(up ? y + 3 : y - 10)}` }, svg); }
         s("text", { class: "lx-tx-1", x: f1(x), y: f1(y), "text-anchor": "middle", text: p.r.t }, svg);
       }
       if (S.range) { const a = X(S.range[0]), b = X(S.range[1]); s("path", { class: "bd-edge", d: `M${f1(a)} 5V${H - foot}M${f1(b)} 5V${H - foot}` }, svg); }
