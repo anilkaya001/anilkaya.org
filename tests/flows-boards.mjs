@@ -53,6 +53,10 @@ function judge({ M, B, F }) {
       t(cut.length === truth.filter((q) => q.score >= lo && q.score <= hi).length && cut.every((r) => r.s >= lo && r.s <= hi), "a range keeps both of its ends");
       t(M.pick(m, view, { q: "sy" }).every((r) => r.t.startsWith("SY")) && M.pick(m, view, { q: "tech" }).every((r) => r.sector === "Technology") && M.pick(m, view, { q: "house", firm: (x) => (x === "NVDA" ? "Quiet House" : "") }).every((r) => r.t === "NVDA"), "a search reads the ticker, the sector and the company");
     }
+    const stream = new Map(m.up.map((q, i) => [q.t, (i % 2 ? -1 : 1) * (1e6 + 1000 * i)])), wet = M.collect({ ...D, running: (x, day) => (day === w.last && stream.has(x) ? stream.get(x) : null) }), part = M.collect({ ...D, running: (x) => (x === m.up[0].t ? 5e6 : null) });
+    t(wet.flows === true && wet.up.every((q) => q.today === stream.get(q.t) && q.flowing) && wet.down.every((q) => !q.flowing && q.today === (w.truth.live.has(q.t) ? w.truth.live.get(q.t).net : null)), "the feed's running total stands for today where it streams, the last read elsewhere");
+    t(M.facts(wet, "long")[1].k === "Net premium today" && near(M.facts(wet, "long")[1].tone, [...stream.values()].reduce((a, b) => a + b, 0), 1) && M.facts(wet, "short")[1].k === "Net premium", "a side sums today only when every name on it streams");
+    t(part.flows === true && M.facts(part, "long")[1].k === "Net premium" && part.up.every((q) => q.net === w.truth.name.get(q.t).row?.netPrem || q.net === null), "one name streaming never mixes two sessions in one sum");
     const edge = m.up[m.up.length - 1];
     t(M.pick(m, "long", { range: [edge.s, edge.s] }).some((r) => r.t === edge.t), "a range of one score holds that score");
     t(M.pick(m, "watch", { names: ["NVDA", "GLD", "SYZ999"] }).map((r) => r.t).join() === "NVDA,GLD,SYZ999", "a list keeps its order and every name in it");
@@ -121,7 +125,9 @@ const PLANTED = [
   ["a range that loses its end", { [MODEL]: [["r.s <= o.range[1]", "r.s < o.range[1]"]] }],
   ["sessions to a report not aged", { [MODEL]: [["ed < gone ? null : ed - gone", "ed < gone ? null : ed"]] }],
   ["a missing row read as a zero", { [MODEL]: [["agree: row ? num(row.cnv) : null", "agree: row ? num(row.cnv) : 0"]] }],
-  ["live premium for a name with no live row", { [MODEL]: [["today: on ? S.get(t, \"net\") : null", "today: on ? S.get(t, \"net\") : 0"]] }],
+  ["live premium for a name with no live row", { [MODEL]: [["today: flow !== null ? flow : on ? S.get(t, \"net\") : null", "today: flow !== null ? flow : on ? S.get(t, \"net\") : 0"]] }],
+  ["a stream nobody listens to", { [MODEL]: [["today: flow !== null ? flow : on", "today: on"]] }],
+  ["a sum over the names that happen to stream", { [MODEL]: [["run = own.length > 0 && own.every((r) => r.flowing)", "run = own.length > 0 && own.some((r) => r.flowing)"]] }],
   ["a path without its base price", { [MINE]: [["base + v * (scale.px || 0.01)", "v * (scale.px || 0.01)"]] }],
   ["a path measured from the first read", { [MINE]: [["v / prev - 1", "v / base - 1"]] }],
   ["a missing read drawn as the base price", { [MINE]: [["px.map((v) => (num(v) === null ? null", "px.map((v) => (false ? null"]] }],

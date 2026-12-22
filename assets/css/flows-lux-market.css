@@ -18,8 +18,18 @@
 .mk-seg { display: flex; flex: none; align-items: center; gap: 8px; }
 .mk-seg:empty { display: none; }
 .mk-body { position: relative; display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
-.mk-hush { margin: 0; padding: 10px 0; color: var(--label-3); font: var(--lx-f-body); }
-.mk-hush .ui-more { margin-left: 8px; color: var(--label-2); }
+.mk-pane[data-state] > .mk-body > * { visibility: hidden; }
+.mk-pane[data-state] > .mk-body::before { content: ""; position: absolute; inset: 0; pointer-events: none; }
+.mk-pane[data-state][data-rest="rows"] > .mk-body::before { background: repeating-linear-gradient(transparent 0 23px, var(--sep) 23px 24px); mask-image: linear-gradient(var(--lx-void), transparent 88%); }
+.mk-pane[data-state][data-rest="plot"] > .mk-body::before { background: repeating-linear-gradient(transparent 0 calc(20% - 1px), var(--sep) calc(20% - 1px) 20%); mask-image: linear-gradient(100deg, var(--lx-void), transparent 92%); }
+.mk-pane[data-state][data-rest="floor"] > .mk-body::before { background: linear-gradient(var(--sep-strong), var(--sep-strong)) 0 72% / 59% 1px no-repeat, repeating-linear-gradient(transparent 0 23px, var(--sep) 23px 24px) 100% 0 / 38% 100% no-repeat; mask-image: linear-gradient(var(--lx-void) 40%, transparent 96%); }
+.mk-pane[data-state="quiet"] > .ui-mod-h > .ui-mod-t { color: var(--label-2); }
+.mk-pane[data-state="quiet"] > .ui-mod-h > :is(.mk-seg, .nb-seg, .nb-meta, .lx-ib) { display: none; }
+#mkFloor[data-state="quiet"] > .ui-mod-h > .mk-seg { display: flex; }
+#mkFloor[data-state="quiet"] .ui-seg + .ui-seg { display: none; }
+.mk-pane:has(.mk-again) ~ .mk-pane .mk-again { display: none; }
+.mk-again { flex: none; order: 3; color: var(--label-1); }
+.lx-st-i[data-rest] { background: repeating-linear-gradient(90deg, var(--label-4) 0 1px, transparent 1px 8px) 0 100% / 100% 5px no-repeat; }
 .mk-read { position: absolute; inset: 0 auto 0 0; display: flex; align-items: center; gap: 14px; max-width: 100%; margin: 0; overflow: hidden; color: var(--label-3); font: var(--lx-f-label); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mk-rd i { margin-right: 5px; font-style: normal; }
 .mk-rd b { color: var(--tone, var(--label-1)); font-weight: 500; }
@@ -194,6 +204,10 @@
   #mkFloorS > .ui-seg:first-child { display: none; }
   .mk-panel { display: flex; flex-direction: column; }
   .mk-body, .mk-list { flex: none; }
+  .mk-pane[data-state="wait"] > .mk-body { min-height: 220px; overflow: hidden; }
+  .mk-pane[data-state="quiet"] > .mk-body { display: none; }
+  .mk-pane[data-state][data-rest="floor"] > .mk-body::before { background: repeating-linear-gradient(transparent 0 43px, var(--sep) 43px 44px); }
+  .mk-again { min-height: 44px; padding: 0; }
   .mk-plot { flex: none; height: 330px; }
   .mk-year { flex: none; height: 116px; }
   .mk-sec { display: flex; flex-direction: column; gap: 12px; }

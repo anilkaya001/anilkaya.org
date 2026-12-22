@@ -483,6 +483,7 @@
     const { D, M: base } = kit, S = { basis: "session", measure: "premium", scale: "log", sel: null, over: null, picked: false }, body = kit.body("Floor");
     const plot = h("div", { class: "mk-plot mk-bench" }), cv = h("canvas", { class: "lx-cv", role: "img" }), foot = h("div", { class: "mk-fl-foot" }), side = h("div", { class: "mk-fl-side" });
     plot.append(cv, foot);
+    body.append(plot, side);
     panel.querySelector(".mk-pane").classList.add("is-lead");
     const ctx = cv.getContext("2d");
     let model3 = null, SC = null, table = null, W = 0, H = 0, bases = null, past = null, when = null;
@@ -512,7 +513,7 @@
       for (const t of list) {
         const net = netOf(t), prem = valueOf(t, "premium"), who = names(t), b = boundsOf(t);
         const was = past && past.get(t.id);
-        out.push({ id: t.id, t, label: t.group === "etf" ? t.label : fullOf(t), small: t.group === "etf" || t.group === "index" ? t.sub : t.group === "rest" ? "outside these classes" : "", rest: t.group === "rest", was: was && isNum(was.share) ? was.share : null, prem, vol: valueOf(t, "volume"), share: t.share, rel: t.share === null ? null : t.share / top, net, lean: isNum(net) && prem > 0 ? net / prem : null, b, who: who.length === 1 && who[0].t === t.label ? "" : who.map((x) => x.t).join("  "), why: whyNull(t, "lean") });
+        out.push({ id: t.id, t, label: t.group === "etf" ? t.label : fullOf(t), small: t.group === "etf" || t.group === "index" ? t.sub : t.group === "rest" ? "the rest" : "", rest: t.group === "rest", was: was && isNum(was.share) ? was.share : null, prem, vol: valueOf(t, "volume"), share: t.share, rel: t.share === null ? null : t.share / top, net, lean: isNum(net) && prem > 0 ? net / prem : null, b, who: who.length === 1 && who[0].t === t.label ? "" : who.map((x) => x.t).join("  "), why: whyNull(t, "lean") });
         if (S.sel === t.id && who.length && !(who.length === 1 && who[0].t === t.label)) for (const x of who) { const nb = leanBounds(x.net, x.prem, x.sided); out.push({ id: t.id + "/" + x.t, child: x.t, prem: x.prem, vol: null, share: x.prem / model3.total, rel: x.prem / model3.total / top, net: x.net, lean: isNum(x.net) && x.prem > 0 ? x.net / x.prem : null, b: nb, who: "" }); }
       }
       return out;
@@ -589,7 +590,7 @@
         if (!wait) kit.hush(body, base.unread(D.alerts) ? "The flagged windows could not be read" : "No class has a figure yet", "alerts");
         return;
       }
-      if (!plot.isConnected) body.replaceChildren(plot, side);
+      kit.back(body);
       if (S.sel && !tileOf(S.sel)) S.sel = null;
       kit.say("Floor", answer(model3, S.measure, past, when));
       const sess = model3.basis === "session", f = model3.funds, day = sess ? f.session : model3.session, at = sess ? f.readAt : base.readAt(alerts) || (alerts && alerts.generatedAt);

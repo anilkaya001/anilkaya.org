@@ -152,7 +152,7 @@ export function build({ seed = 1, session = "2026-12-08", open = "14:30", reads 
       pricedMove: { status: "ok", low: Math.round(q.px * 0.93 * 100) / 100, high: Math.round(q.px * 1.07 * 100) / 100, movePerc: 0.07 },
     } };
   };
-  const assets = { v: 1, status: "ok", t: [...names, ...INDEXES, ...METAL_FUNDS], nm: [...names, ...INDEXES, ...METAL_FUNDS].map((k) => (/^SY[A-J]\d/.test(k) ? "Fixture House " + k.slice(3) : k + " fixture")), lg: [...names, ...INDEXES, ...METAL_FUNDS].map(() => 0), d: [] };
+  const assets = { v: 1, status: "ok", t: [...names, ...INDEXES, ...METAL_FUNDS], nm: [...names, ...INDEXES, ...METAL_FUNDS].map((k) => (k === "SYB107" ? "Fixture <img src=x> House" : /^SY[A-J]\d/.test(k) ? "Fixture House " + k.slice(3) : k + " fixture")), lg: [...names, ...INDEXES, ...METAL_FUNDS].map(() => 0), d: [] };
 
   return {
     truth, now, session, last,

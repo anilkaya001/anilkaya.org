@@ -70,7 +70,7 @@
     const names = new Map();
     for (const p of m.paths) if (p.ids[0] === top.id && p.ids[2] !== "n:~") names.set(p.ids[2], (names.get(p.ids[2]) || 0) + p.v);
     const lead = [...names].sort((a, b) => b[1] - a[1])[0], bull = top.bull / (top.v || 1), word = bull >= 0.6 ? "bullish" : bull <= 0.4 ? "bearish" : "mixed";
-    return short(top.full || top.label) + " takes " + F.pct(top.v / m.total, 0) + " of the sided premium, " + word + (lead && m.layers[0].length > 1 ? "; " + lead[0].slice(2) + " leads it." : ".");
+    return short((top.full || top.label).split(":")[0]) + " took " + F.pct(top.v / m.total, 0) + " of the sided premium, " + word + (lead && m.layers[0].length > 1 ? "; " + lead[0].slice(2) + " led it." : ".");
   }
 
   K.view("flow", (panel, kit) => {
@@ -102,7 +102,7 @@
     const big = kit.list(kit.body("Big"), {
       label: "Largest flagged names", key: (r) => r.t, href: (r) => kit.open(r.t), said: (r) => r.t + ", " + usd(r.prem) + " flagged in " + times(r.n, "window") + ". Open its page.", fill: [24, 28],
       cols: (w, coarse) => [
-        T.cell.name({ min: w > 440 ? 150 : 72, fr: 1.2, firm: w > 440 || coarse }),
+        T.cell.name({ min: w > 440 ? 150 : 78, fr: 1.2, firm: w > 440 || coarse }),
         T.cell.text((r) => usd(r.prem), { k: "pr", t: "Flagged", min: 56, by: (r) => r.prem }),
         lean(),
         w > 440 ? T.cell.money((r) => r.net, { k: "net", t: "Net", min: 66, p: 3 }) : null,
@@ -114,8 +114,8 @@
     const win = kit.list(kit.body("Win"), {
       label: "Largest flagged windows", key: (r) => r.k, href: (r) => kit.open(r.t), said: (r) => r.t + " " + r.what + ", " + usd(r.prem) + ". Open its page.", fill: [24, 28],
       cols: (w) => [
-        T.cell.name({ min: 66, fr: 0.7, firm: false }), what(w),
-        T.cell.text((r) => usd(r.prem), { k: "pr", t: "Premium", min: 56, by: (r) => r.prem }),
+        T.cell.name({ min: 78, fr: 0.7, firm: false }), what(w),
+        T.cell.text((r) => usd(r.prem), { k: "pr", t: "Premium", min: 50, by: (r) => r.prem }),
         w > 440 ? T.cell.range((r) => ({ v: r.prem ? r.net / r.prem : null, lo: (r.net - r.none) / r.prem, hi: (r.net + r.none) / r.prem }), { min: 70, w: "minmax(70px, 0.8fr)", half: 1, p: 3 }) : null,
         w > 440 ? T.cell.text((r) => (r.size === null ? null : count(r.size)), { k: "sz", t: "Contracts", min: 58, p: 4 }) : null,
         T.cell.text((r) => (r.at ? F.time(r.at, false) : null), { k: "at", t: "TRT", min: 36, p: 2, by: (r) => r.at }),
@@ -125,7 +125,7 @@
     const days = kit.list(kit.body("Days"), {
       label: "Moves against the implied day", key: (r) => r.t, href: (r) => kit.open(r.t), said: (r) => r.t + ", " + F.px(Math.abs(r.z), 1) + " implied days. Open its page.", fill: [24, 28],
       cols: (w, coarse) => [
-        T.cell.name({ min: w > 440 ? 150 : 72, fr: 1.2, firm: w > 440 || coarse }),
+        T.cell.name({ min: w > 440 ? 150 : 78, fr: 1.2, firm: w > 440 || coarse }),
         w > 440 ? T.cell.price((r) => r.px, { p: 4 }) : null,
         T.cell.day((r) => r.chg, { p: 0 }),
         T.cell.implied((r) => ({ v: r.chg, im: r.im }), { l: true, t: "Implied day", min: 64, w: "minmax(64px, 1fr)", p: 1 }),
@@ -136,7 +136,7 @@
     const oi = kit.list(kit.body("Oi"), {
       label: "Open interest added", key: (r) => r.k, href: (r) => kit.open(r.t), said: (r) => r.t + " " + r.what + ", " + count(r.diff) + " contracts added. Open its page.", fill: [24, 28],
       cols: (w) => [
-        T.cell.name({ min: 66, fr: 0.7, firm: false }), what(w),
+        T.cell.name({ min: 78, fr: 0.7, firm: false }), what(w),
         T.cell.text((r) => "+" + count(r.diff), { k: "df", t: "Added", min: 48, by: (r) => r.diff }),
         w > 440 ? T.cell.text((r) => (r.vol === null ? null : count(r.vol)), { k: "vl", t: "Volume", min: 48, p: 4 }) : null,
         w > 440 ? T.cell.text((r) => (r.px === null ? null : F.px(r.px, 2)), { k: "px", t: "Average price", min: 80, p: 5 }) : null,
@@ -150,15 +150,17 @@
       const A = M.okFeed(D.alerts);
       beam.take(A, A ? null : { state: M.unread(D.alerts) ? "failed" : "pending", reason: M.unread(D.alerts) ? "The flagged windows could not be read." : D.alerts === undefined ? "Reading the flagged windows." : "No window has been published yet." });
       if (st) beam.sectors(M.okFeed(D.universe));
-      const said = netSaid(beam.model());
-      kit.say("Net", said || "Flow network");
+      const net = beam.model();
+      if (!net || !net.total) { if (D.alerts !== undefined && !kit.gone(nbody, "alerts", "The flagged windows")) kit.hush(nbody, "Nothing was flagged in this read"); return; }
+      kit.back(nbody);
+      kit.say("Net", netSaid(net) || "Flow network");
     }
 
     function flagged() {
       const W = windowsOf(D);
-      if (!W || !W.rows.length) { for (const id of ["Big", "Win"]) if (!kit.gone(kit.body(id), "alerts", "Flagged windows")) kit.hush(kit.body(id), "Nothing flagged in this read"); return; }
-      kit.back(kit.body("Big"), big);
-      kit.back(kit.body("Win"), win);
+      if (!W || !W.rows.length) { for (const [id, what] of [["Big", "The names"], ["Win", "The windows"]]) if (!kit.gone(kit.body(id), "alerts", what)) kit.hush(kit.body(id), "Nothing to list"); return; }
+      kit.back(kit.body("Big"));
+      kit.back(kit.body("Win"));
       const names = namesOf(W), a = names[0], b = W.rows[0], when = F.day(W.day);
       kit.say("Big", a.t + " took " + F.pct(a.prem / W.total, 0) + " of " + usd(W.total) + " flagged.");
       kit.note("Big", when);
@@ -170,8 +172,8 @@
 
     function moved() {
       const m = daysOf(D);
-      if (!m) { if (D.strips !== undefined && D.universe !== undefined) kit.gone(kit.body("Days"), M.unread(D.universe) ? "universe" : "strips", "Moves against the implied day"); return; }
-      kit.back(kit.body("Days"), days);
+      if (!m) { if (D.strips !== undefined && D.universe !== undefined) kit.gone(kit.body("Days"), M.unread(D.universe) ? "universe" : "strips", "The day's moves"); return; }
+      kit.back(kit.body("Days"));
       const a = m.rows[0];
       kit.say("Days", a.t + (a.chg >= 0 ? " rose " : " fell ") + F.px(Math.abs(a.z), 1) + " implied days.");
       kit.note("Days", F.int(m.rows.length) + " names, " + F.day(m.day));
@@ -181,7 +183,7 @@
     function added() {
       const m = addedOf(D);
       if (!m || !m.rows.length) { if (!kit.gone(kit.body("Oi"), "pulse", "Open interest")) kit.hush(kit.body("Oi"), "No contract gained open interest"); return; }
-      kit.back(kit.body("Oi"), oi);
+      kit.back(kit.body("Oi"));
       const a = m.rows[0];
       kit.say("Oi", a.t + " $" + F.strike(a.strike) + " " + kind(a.cp) + " added " + count(a.diff) + " contracts.");
       kit.note("Oi", F.day(m.day) + " close");

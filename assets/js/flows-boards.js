@@ -14,7 +14,7 @@
     long: "board?side=long", short: "board?side=short", track: "scoretrack", uni: "universe?cols=t,sec,px,chg,iv30p,ivp,si,vrp,tilt,ed", strips: "lk?k=strips", watch: "board?side=watch", ideas: "ideas",
   });
   const OWN = Object.freeze({ series: "lk?k=strips:series", flags: "flowalerts" });
-  const D = {}, S = { view: root.dataset.view in M.VIEWS ? root.dataset.view : "long", range: null, q: "", mine: null, ready: null, open: null, since: null, auto: "", rows: [], seen: 0 };
+  const D = {}, S = { view: root.dataset.view in M.VIEWS ? root.dataset.view : "long", range: null, q: "", mine: null, ready: null, open: null, since: null, auto: "", rows: [], seen: 0, at: null, anchor: null, held: false };
   let model = null, raf = 0;
 
   function read(path) {
@@ -54,7 +54,7 @@
   };
 
   const bare = (n, w, H, why) => { T.why(n, why); T.box(n, w, H, "none" + w + "|" + H, (svg) => s("path", { class: "lx-hair", d: `M0 ${Math.round(H / 2) + 0.5}H${w}` }, svg)); };
-  function history(n, r, c) {
+  function trail(n, r, c) {
     const v = r.hist, key = [c.w, c.h, v.join()].join("|");
     if (!v.some((x) => num(x) !== null)) { bare(n, c.w, c.h, "No scored session in 42"); return; }
     T.why(n, r.run ? times(r.run, "session") + " in a row on this side" : null);
@@ -111,10 +111,10 @@
   const plain = (k, t, min, get, o = {}) => T.cell.text(get, { k, t, min, ...o });
 
   function columns(w, coarse) {
-    const wide = w >= 1900, live = Boolean(model && model.live), mine = S.view === "watch";
+    const wide = w >= 1900, live = Boolean(model && model.live), flows = live || Boolean(model && model.flows), mine = S.view === "watch";
     if (w < 620) return [
       T.cell.name({ min: 96, size: 26 }),
-      { k: "hs", t: "42 sessions", l: true, min: 88, w: "88px", p: 1, f: history },
+      { k: "hs", t: "42 sessions", l: true, min: 88, w: "88px", p: 1, f: trail },
       T.cell.score((r) => r.s, { k: "s", t: "Score", min: 38 }),
       T.cell.day((r) => r.chg, { t: "Day", min: 58 }),
     ];
@@ -124,7 +124,7 @@
       T.cell.name({ min: 150, fr: wide ? 1.6 : 2 }),
       wide ? plain("sec", "Sector", 104, (r) => (r.sector ? M.short(r.sector) : BLANK), { l: true, p: 12, by: (r) => r.sector, first: "asc" }) : null,
       T.cell.bar((r) => ({ v: r.s === null ? null : Math.abs(r.s) / 100, tone: r.side > 0 ? "up" : r.side < 0 ? "down" : "white", text: r.s === null ? null : F.signed(Math.round(r.s)), why: "Not scored tonight" }), { k: "s", t: "Score", min: 104, w: wide ? "150px" : "104px", room: 34, by: (r) => (r.s === null ? null : mine ? r.s : Math.abs(r.s)) }),
-      { k: "hs", t: "42 sessions", l: true, min: 86, w: wide ? "130px" : "86px", p: 2, said: "The score at each of the last 42 sessions", f: history },
+      { k: "hs", t: "42 sessions", l: true, min: 86, w: wide ? "130px" : "86px", p: 2, said: "The score at each of the last 42 sessions", f: trail },
       wide ? plain("rn", "Run", 34, (r) => (r.run === null ? null : String(r.run)), { p: 11, by: (r) => r.run, said: "Sessions in a row on this side" }) : null,
       { k: "fm", t: "F P D O V", l: true, min: 66, w: "66px", p: 3, said: "Flow, positioning, path, quality, volatility", f: family },
       wide ? plain("ag", "Agree", 40, (r) => (r.agree === null ? null : String(Math.round(r.agree))), { p: 10, by: (r) => r.agree, said: "How far the measures agree, 0 to 100" }) : null,
@@ -132,8 +132,8 @@
       { k: "px", t: "Last", min: 54, p: 1, by: (r) => r.px, f(n, r) { T.put(n, r.px === null ? null : F.px(r.px, 2)); T.attr(n, "data-held", r.lit || !live ? null : "1"); T.why(n, r.lit || !live ? null : "At the last close"); } },
       { k: "chg", t: "Day", min: 54, p: 0, by: (r) => r.chg, f(n, r) { T.put(n, r.chg === null ? null : F.pct(r.chg, 2, true), r.lit || !live ? toneOf(r.chg) : "flat"); T.attr(n, "data-held", r.lit || !live ? null : "1"); } },
       T.cell.implied((r) => (live && !r.lit ? { why: "No live price for this name" } : { v: r.chg, im: r.im }), { k: "z", t: "Implied day", l: true, min: 72, w: wide ? "110px" : "72px", p: 6 }),
-      T.cell.money((r) => r.net, { k: "net", t: model && model.day && live ? M.weekday(model.day).slice(0, 3) + " net" : "Net premium", min: 66, p: 1, said: "Net premium of the ranking session" }),
-      live ? T.cell.money((r) => r.today, { k: "td", t: "Today", min: 66, p: 4, said: "Net premium so far today" }) : null,
+      T.cell.money((r) => r.net, { k: "net", t: model && model.day && flows ? M.weekday(model.day).slice(0, 3) + " net" : "Net premium", min: 66, p: 1, said: "Net premium of the ranking session" }),
+      flows ? T.cell.money((r) => r.today, { k: "td", t: "Today", min: 66, p: 4, said: "Net premium so far today, the feed's running total where it streams the name" }) : null,
       wide ? T.cell.range((r) => ({ v: r.share, why: "No premium share for this name" }), { k: "sh", t: "Of its premium", min: 96, w: "96px", half: 0.5, p: 9 }) : null,
       plain("hm", "Implied", 48, (r) => (r.hm === null ? null : "\u00b1" + F.pct(r.hm, 1)), { p: 6, by: (r) => r.hm, said: "The move options imply over " + ((model && model.horizon) || 10) + " sessions" }),
       { k: "g", t: "To flip", min: 72, w: "72px", p: 5, said: "Dealer gamma, and how far price is from where their book turns", by: (r) => r.flip, f: gamma },
@@ -156,9 +156,12 @@
   }
   const pair = (k, v, tone) => h("span", { class: "bd-rd" }, k ? h("i", null, k) : null, h("b", { "data-tone": tone && tone !== "flat" ? tone : null }, v));
 
-  let pointAt = () => null;
+  let pointAt = () => null, drawn = "";
   function field() {
     if (!model.scored.length) return;
+    const key = [S.view, (S.range || []).join(), model.day, model.scored.length, D.track && D.track.generatedAt, S.view === "watch" ? (S.names || []).join() : ""].join("|");
+    if (key === drawn) return;
+    drawn = key;
     const m = model, side = M.VIEWS[S.view], mine = S.view === "watch" ? new Set(S.names || []) : null, all = m.scored.slice(), lim = Math.max(50, Math.ceil(Math.max(...all.map((r) => Math.abs(r.s))) / 10) * 10), top = Math.max(0.2, ...all.map((r) => Math.abs(r.share || 0)));
     stage(plotHost, (el, W, H) => {
       const foot = 17, pad = 14, mid = Math.round((H - foot) / 2) + 0.5, half = (H - foot) / 2 - 13, X = (v) => pad + (v + lim) / (2 * lim) * (W - 2 * pad), cell = (W - 2 * pad) / (2 * lim);
@@ -223,7 +226,7 @@
       el.setAttribute("aria-label", "Every scored name. Arrow keys read names, Shift with the arrows selects a range of scores, Enter opens a name.");
       const line = spots.slice().sort((a, b) => a.x - b.x), S0 = (x) => clamp((x - pad) / (W - 2 * pad) * 2 * lim - lim, -lim, lim), xOf = (e) => e.clientX - cv.getBoundingClientRect().left;
       const near = (e) => { const b = cv.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top; let best = null, d = 30; for (const p of line) { const q = Math.abs(p.x - x) + 0.25 * Math.abs((p.y === undefined ? mid : p.y) - y); if (q < d) { d = q; best = p; } } return best; };
-      let drag = null, at = -1, anchor = null;
+      let drag = null, at = line.findIndex((p) => p.r.t === S.at), anchor = S.anchor ? line.findIndex((p) => p.r.t === S.anchor) : -1;
       const select = (a, b) => { const lo = Math.round(Math.min(a, b)), hi = Math.round(Math.max(a, b)); S.range = hi - lo < 2 ? null : [lo, hi]; paintAll(); };
       el.addEventListener("pointerdown", (e) => { if (e.button) return; drag = { x: xOf(e), id: e.pointerId, moved: false }; }, on);
       el.addEventListener("pointermove", (e) => {
@@ -238,16 +241,27 @@
       el.addEventListener("pointerup", done, on);
       el.addEventListener("pointercancel", done, on);
       el.addEventListener("pointerleave", () => { if (!drag) show(null); }, on);
-      el.addEventListener("blur", () => { at = -1; anchor = null; show(null); }, on);
+      el.addEventListener("blur", () => { if (S.held) return; at = anchor = -1; S.at = S.anchor = null; show(null); }, on);
       el.addEventListener("keydown", (e) => {
         const last = line.length - 1, to = e.key === "ArrowRight" ? Math.min(last, at < 0 ? 0 : at + 1) : e.key === "ArrowLeft" ? Math.max(0, at < 0 ? last : at - 1) : e.key === "Home" ? 0 : e.key === "End" ? last : null;
-        if (e.key === "Escape") { if (S.range) { S.range = null; paintAll(); } else show(null); return; }
+        if (e.key === "Escape") { S.anchor = null; if (S.range) { S.range = null; paintAll(); } else show(null); return; }
         if (e.key === "Enter" && at >= 0) { location.assign(href(line[at].r.t)); return; }
         if (to === null) return;
         e.preventDefault();
-        if (e.shiftKey) { if (anchor === null) anchor = at < 0 ? to : at; at = to; S.range = [Math.min(line[anchor].r.s, line[at].r.s), Math.max(line[anchor].r.s, line[at].r.s)]; paintAll(); el.focus({ preventScroll: true }); UI.announce("Score " + F.signed(S.range[0]) + " to " + F.signed(S.range[1])); return; }
-        anchor = null;
+        const own = line[to].r;
+        if (e.shiftKey) {
+          const start = line[anchor >= 0 ? anchor : at >= 0 ? at : to].r;
+          S.anchor = start.t; S.at = own.t; S.held = true;
+          S.range = [Math.min(start.s, own.s), Math.max(start.s, own.s)];
+          paintAll();
+          el.focus({ preventScroll: true });
+          S.held = false;
+          UI.announce("Score " + F.signed(S.range[0]) + " to " + F.signed(S.range[1]));
+          return;
+        }
+        anchor = -1;
         at = to;
+        S.at = own.t; S.anchor = null;
         show(line[at], true);
       }, on);
     });
@@ -264,8 +278,10 @@
     pick(r, e) { if (e && (e.metaKey || e.ctrlKey || e.shiftKey)) return false; if (PHONE.matches) { peek(r.t); return true; } return false; },
     mark(el, r) { if (el.bdPeek) return; el.bdPeek = true; el.append(h("button", { type: "button", class: "bd-more", "aria-expanded": "false", "aria-label": "Look at " + r.t, onclick: (e) => { e.stopPropagation(); peek(r.t, e.currentTarget); } }, UI.glyph("chev"))); },
   };
+  const KEPT = /(?:^|;\s*)fx_board=([a-z]+)\.(asc|desc)/.exec(document.cookie);
+  const keepOrder = (key, first) => { document.cookie = "fx_board=" + (key ? key + "." + first : "") + "; Path=/flows; SameSite=Lax; Max-Age=" + (key ? 31536000 : 0); };
   const grid = T.table(bodyHost, {
-    label: "Names", key: (r) => r.t, href: (r) => href(r.t), scroll: true, sorts: true, cols: columns, ...ways,
+    label: "Names", key: (r) => r.t, href: (r) => href(r.t), scroll: true, sorts: true, sort: KEPT ? KEPT[1] : null, first: KEPT ? KEPT[2] : null, sorted: keepOrder, cols: columns, ...ways,
     said: (r) => [r.t, r.s === null ? "not scored" : "score " + F.signed(Math.round(r.s)), r.chg === null ? null : F.pct(r.chg, 2, true) + " today"].filter(Boolean).join(", ") + ". Open its page.",
   });
 
@@ -276,7 +292,7 @@
     const B = window.FlowsUI.boardMine;
     if (own || !B) return own;
     own = B.create({
-      host: bodyHost, phone: () => PHONE.matches, href, firm, read: readOut, pair, lines: linesOf, paint: { history, family, gamma }, ...ways,
+      host: bodyHost, phone: () => PHONE.matches, href, firm, read: readOut, pair, lines: linesOf, paint: { history: trail, family, gamma }, ...ways,
       today: isToday, at: (i) => (D.series && D.series.t ? D.series.t[i] : null),
       head: () => (visit.size ? "Since your last visit" : "What changed"),
     });
@@ -430,11 +446,15 @@
     UI.defer("member", { when: "now", label: "Your list" }).then(() => {
       const kit = window.FlowsUI.memberKit;
       if (!kit) return;
-      const adopt = () => { S.mine = { names: kit.S.names.slice() }; if (chosen === null || chosen === "own" || !S.mine.names.length) chosen = S.mine.names.length ? "own" : chosen; if (S.view === "watch" && model) paintAll(); };
+      const adopt = () => { S.mine = { names: kit.S.names.slice() }; tally("watch", S.mine.names.length || null); if (chosen === null || chosen === "own" || !S.mine.names.length) chosen = S.mine.names.length ? "own" : chosen; if (S.view === "watch" && model) paintAll(); };
       kit.listeners.add(adopt);
       kit.ensure().then(adopt, () => null);
       kit.call("GET", "/api/me/since").then((r) => { if (r && r.ok && r.json) { S.since = r.json; if (S.view === "watch" && model) paintAll(); } }, () => null);
     }).catch(() => null);
+  }
+
+  function tally(key, n) {
+    for (const slot of document.querySelectorAll('[data-rail-count="' + key + '"]')) { slot.textContent = n === null ? "" : F.int(n); slot.hidden = n === null; }
   }
 
   function meta() {
@@ -467,6 +487,7 @@
     $("bdHeroT").textContent = text;
     if (!wait) $("bdStatus").textContent = text;
     stand();
+    drawn = "";
     stage(plotHost, (el, W, H) => {
       const svg = svgIn(el, W, H, ""), mid = Math.round((H - 17) / 2) + 0.5, X = (v) => 14 + (v + 90) / 180 * (W - 28);
       for (let v = -80; v <= 80; v += W < 560 ? 40 : 20) { const px = Math.round(X(v)) + 0.5; s("path", { class: "lx-hair", d: `M${px} 6V${H - 17}` }, svg); s("text", { class: "lx-tx-3", x: px, y: H - 4, "text-anchor": "middle", text: v === 0 ? "0" : F.signed(v) }, svg); }
@@ -480,14 +501,28 @@
     bodyHost.replaceChildren();
   }
 
+  let quiet = null, hush = 0;
+  D.running = (t, day) => {
+    const n = UI.rt && typeof UI.rt.netFlow === "function" ? UI.rt.netFlow(t) : null, f = n && n.fresh, end = f ? Date.parse(f.staleAt) : NaN, on = n ? F.etDay(n.at) : null;
+    if (!f || (f.state !== "live" && f.state !== "fresh") || !(Date.now() < end) || num(n.net) === null || !on || !day || on <= day) return null;
+    quiet = quiet === null ? end : Math.min(quiet, end);
+    return Math.round(n.net);
+  };
+  const again = () => { if (!raf) raf = requestAnimationFrame(paint); };
+
   const fills = () => Boolean(model && (model.scored.length || (S.view === "watch" && M.ok(D.strips))));
   function paint() {
     raf = 0;
+    quiet = null;
     model = M.collect(D);
+    clearTimeout(hush);
+    if (quiet !== null) hush = setTimeout(again, Math.max(250, quiet - Date.now() + 50));
     if (!fills()) { silent(); return; }
     if (bodyHost.dataset.state !== "ready") bodyHost.dataset.state = "ready";
     buildTools();
     meta();
+    tally("long", model.up.length);
+    tally("short", model.down.length);
     paintAll();
     const b = M.ok(D[S.view === "short" ? "short" : "long"]) || M.ok(D.track);
     if (b) UI.freshness({ sessionDate: b.sessionDate, generatedAt: b.generatedAt, updatedAt: b.__updatedAt, source: "board" });
@@ -538,6 +573,10 @@
       if (keys.includes("board")) for (const k of Object.keys(FEEDS)) take(k);
     } });
   }
-  const rail = UI.rt && UI.rt.connect({ topics: ["px"] });
-  if (rail) rail.on("px", () => { const next = UI.rt.strips(); if (next && next.status === "ok") land("strips", next); });
+  const rail = UI.rt && UI.rt.connect({ topics: ["px", "nf"] });
+  if (rail) {
+    let due = 0;
+    rail.on("px", () => { const next = UI.rt.strips(); if (next && next.status === "ok") land("strips", next); });
+    rail.on("nf", () => { if (!due) due = setTimeout(() => { due = 0; again(); }, 1000); });
+  }
 })();

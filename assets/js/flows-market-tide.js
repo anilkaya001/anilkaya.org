@@ -12,7 +12,7 @@
     if (pts.length < 2) return false;
     const axis = M.hourTicks(b);
     stage(host, (el, W, H) => {
-      const wide = W >= 560, gut = wide ? 104 : 86, x1 = W - gut, foot = 22, price = o.price && o.price.length > 1 ? Math.min(110, Math.round(H * 0.2)) : 0, yT = price + 12, yB = H - foot - 4;
+      const wide = W >= 560, gut = wide ? 117 : 92, x1 = W - gut, foot = 22, price = o.price && o.price.length > 1 ? Math.min(110, Math.round(H * 0.2)) : 0, yT = price + 12, yB = H - foot - 4;
       const flat = pts.flatMap((q) => [q.c, q.p]).concat(0), hi0 = Math.max(...flat), lo0 = Math.min(...flat), pad = (hi0 - lo0) * 0.05 || 1, hi = hi0 + pad, lo = lo0 - pad;
       const X = axis.x, x = (v) => (v - X[0]) / ((X[X.length - 1] - X[0]) || 1) * x1, y = (v) => yT + (hi - v) / (hi - lo) * (yB - yT);
       const svg = svgIn(el, W, H, o.label);
@@ -96,7 +96,7 @@
     host.hidden = rows.length < 20;
     if (host.hidden) return;
     stage(host, (el, W, H) => {
-      const wide = W >= 560, gut = wide ? 104 : 86, x1 = W - gut, top = 12, foot = 18, svg = svgIn(el, W, H, "Net tide of the last " + rows.length + " sessions, " + F.day(rows[0].d) + " to " + F.day(at.d) + ".");
+      const wide = W >= 560, gut = wide ? 117 : 92, x1 = W - gut, top = 12, foot = 18, svg = svgIn(el, W, H, "Net tide of the last " + rows.length + " sessions, " + F.day(rows[0].d) + " to " + F.day(at.d) + ".");
       const pitch = Math.max(2, (x1 - 14) / rows.length), shown = rows.slice(-Math.floor((x1 - 14) / pitch)), bw = pitch >= 7 ? 4 : pitch >= 4.4 ? 3 : pitch >= 3 ? 2 : 1, x0 = x1 - shown.length * pitch, x = (i) => Math.round(x0 + i * pitch);
       const nets = rows.map((r) => r.net), hi = Math.max(0, ...nets), lo = Math.min(0, ...nets), y = (v) => Math.round(top + (hi - v) / ((hi - lo) || 1) * (H - foot - top)) + 0.5, zero = y(0);
       const strong = nets.map(Math.abs).sort((a, b) => a - b)[Math.floor(0.98 * (nets.length - 1))] || 1, bins = new Map();
@@ -157,7 +157,6 @@
     });
     const crowd = { p: h("div", { class: "lx-plot mk-crowd-p" }), h: h("div", { class: "mk-crowd-l" }), f: h("div", { class: "mk-crowd-l" }) };
     kit.body("Breadth").prepend(h("div", { class: "mk-crowd" }, crowd.h, crowd.p, crowd.f));
-    sectors.nodes.unshift(kit.body("Breadth").firstChild);
     const names = kit.list(kit.body("Names"), {
       label: "Names with the largest net premium", key: (r) => r.t, href: (r) => kit.open(r.t), said: (r) => r.t + ", net premium " + usdS(r.net) + ". Open its page.", fill: [24, 30],
       cols: () => [
@@ -181,13 +180,14 @@
 
     function paint() {
       const t = M.tideNow(D);
-      if (!t.market) { if (D.live !== undefined || D.pulse !== undefined) kit.gone(body, M.unread(D.live) ? "live" : "pulse", "The session's tide"); return; }
-      if (!plot.isConnected) body.replaceChildren(line, plot, ledger);
+      if (!t.market) { if (D.live !== undefined || D.pulse !== undefined) { const key = M.unread(D.live) ? "live" : "pulse"; kit.gone(body, key, "The session's tide"); kit.gone(kit.body("Books"), key, "The books"); } impact(); breadth(); return; }
       const all = [["market", "Whole market", "Every listed option", t.market], ["zero", "0DTE", "Options that expire today", t.zero], ["week", "This week", "Options that expire inside a week", t.week], ["SPY", "S&P 500 names", "The stocks SPY holds, not SPY's own options", t.held.SPY], ["QQQ", "Nasdaq-100 names", "The stocks QQQ holds, not QQQ's own options", t.held.QQQ], ["IWM", "Russell names", "The stocks IWM holds, not IWM's own options", t.held.IWM], ["DIA", "Dow names", "The stocks DIA holds, not DIA's own options", t.held.DIA]];
       list = all.filter(([, , , b]) => b && b.n >= 2).map(([k, name, note, b]) => ({ k, name, note, b, call: M.lastOf(b.call), put: M.lastOf(b.put), net: M.lastOf(b.net) }));
       const now = list.find((r) => r.k === pick) || list[0];
-      if (!now) { kit.hush(body, "The session has one reading so far"); return; }
+      if (!now) { for (const id of ["Tide", "Books"]) kit.hush(kit.body(id), id === "Tide" ? "The session has one reading so far" : "No book has a line yet"); return; }
       pick = now.k;
+      kit.back(body);
+      kit.back(kit.body("Books"));
       books.set(list);
       kit.say("Books", M.booksSaid(list) || "Tide by book");
       const whole = now.k === "market", span = M.known(now.b.net), at = now.b.at;
@@ -196,17 +196,22 @@
       line.replaceChildren(facts(whole ? [t.prev ? [weekday(t.prev.d), usdS(t.prev.net), toneOf(t.prev.net)] : null, t.mid === null ? null : ["median", usdS(t.mid)], ["high", usdS(t.hi)], ["low", usdS(t.lo)], t.zero ? ["0DTE", usdS(M.lastOf(t.zero.net)), toneOf(M.lastOf(t.zero.net))] : null, t.stand ? ["percentile", M.nth(t.stand.pct) + " of " + t.stand.n] : null]
         : [["high", usdS(Math.max(...span))], ["low", usdS(Math.min(...span))]]));
       const twin = t.held.QQQ, own = twin && twin.px && twin.t.length === now.b.t.length && twin.day === now.b.day ? twin.px : null, strip = own ? null : pathFor(D, now.b);
-      const ok = chart(plot, now.b, { label: now.name + ": net premium in calls and puts through the session.", price: own || strip, priceName: "QQQ" });
-      if (!ok) kit.hush(plot, "Two readings are needed for a line");
+      chart(plot, now.b, { label: now.name + ": net premium in calls and puts through the session.", price: own || strip, priceName: "QQQ" });
       if (whole) year(ledger, t); else ledger.hidden = true;
-      const n = nets(), top = Math.max(1, ...n.rows.map((r) => Math.abs(r.net)));
+      impact();
+      breadth();
+    }
+
+    function impact() {
+      const n = nets(), top = Math.max(1, ...n.rows.map((r) => Math.abs(r.net))), box = kit.body("Names");
+      if (!n.rows.length) { if (D.strips !== undefined && D.pulse !== undefined) kit.gone(box, M.unread(D.strips) ? "strips" : "pulse", "Net premium by name"); return; }
+      kit.back(box);
       for (const r of n.rows) r.top = top;
       n.rows.sort((a, b) => Math.abs(b.net) - Math.abs(a.net));
       names.set(n.rows);
       const best = n.rows.filter((r) => r.net > 0)[0], worst = n.rows.filter((r) => r.net < 0)[0];
       kit.say("Names", best && worst ? best.t + " was bought most, " + worst.t + " sold most." : "Largest net premium");
       kit.note("Names", (n.day ? F.day(n.day) : "") + (n.live ? ", " + n.rows.length + " names followed live" : ""));
-      breadth();
     }
 
     function pathFor(D2, b) {
@@ -220,7 +225,7 @@
     function breadth() {
       const m = M.okFeed(D.market), rows = M.sectorBreadth(D.universe), b = kit.body("Breadth");
       if (!rows.length) { if (D.universe !== undefined) kit.gone(b, "universe", "Breadth"); return; }
-      kit.back(b, sectors);
+      kit.back(b);
       sectors.set(rows);
       const U = D.universe, tilt = M.column(U, "tilt"), size = M.column(U, "mcap"), big = U.t.map((t, i) => ({ t, v: tilt[i], m: size[i] })).filter((r) => num(r.v) !== null && r.m >= 5e10).sort((a, b) => a.v - b.v), b0 = m && m.breadth;
       const ends = (list) => h("span", { title: "Largest net premium for their own premium, among companies worth over $50B" }, list.flatMap((r) => [h("a", { href: kit.open(r.t) }, r.t), " " + F.pct(r.v, 0, true) + "  "]));

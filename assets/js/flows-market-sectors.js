@@ -205,7 +205,7 @@
     function paint() {
       const next = rowsOf(D);
       if (!next.rows.filter((r) => !r.funds).length) { if (D.breadth !== undefined && D.regime !== undefined) kit.gone(body, M.unread(D.breadth) ? "breadth" : "regime", "The sectors' tide"); return; }
-      if (!plot.isConnected) body.replaceChildren(plot, card, grid);
+      kit.back(body);
       model = next;
       model.most = Math.max(1, ...model.rows.map((r) => r.prem || 0));
       const before = model.rows.find((r) => r.thenDay && r.then !== null), moves = model.rows.filter((r) => !r.funds).flatMap((r) => steps(r.net).slice(1)).filter((v) => num(v) !== null).map(Math.abs).sort((a, b) => a - b);

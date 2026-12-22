@@ -100,7 +100,7 @@
     const body = h("div", { class: "lx-tb", role: "rowgroup" }), head = h("div", { class: "lx-tr lx-th", role: "row" });
     const root = h("div", { class: "lx-table", role: "table", "aria-label": o.label || null }, h("div", { class: "lx-tg", role: "rowgroup" }, head), body);
     host.append(root);
-    const made = new Map(), order = { key: o.sort || null, first: null };
+    const made = new Map(), order = { key: o.sort || null, first: o.first || null };
     let rows = [], cols = [], sig = "", raf = 0, shown = 0;
 
     const heads = () => cols.map((c) => {

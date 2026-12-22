@@ -56,6 +56,11 @@
     return run;
   }
 
+  function retry() {
+    const lost = Object.keys(D).filter((k) => M.unread(D[k])), air = lost.filter((k) => LIVE[k]);
+    return Promise.all([...lost.filter((k) => NIGHT[k]).map((k) => need(k, true)), air.length ? live(air) : null]);
+  }
+
   const strip = $("mkHero"), cells = new Map();
 
   const DRAW = {
@@ -87,11 +92,12 @@
     return n;
   }
 
-  const said = (c) => c.said || (c.title || c.name) + ": " + (c.none ? c.none : [c.v, c.left, c.right].filter(Boolean).join(", ") + (c.day ? ", from " + c.day : "")) + ".";
+  const said = (c) => c.said || (c.title || c.name) + ": " + (c.none === "" ? "not read yet" : c.none ? c.none : [c.v, c.left, c.right].filter(Boolean).join(", ") + (c.day ? ", from " + c.day : "")) + ".";
 
   const room = () => { for (const n of cells.values()) n.r.style.visibility = n.r.offsetTop > n.l.offsetTop + 6 ? "hidden" : ""; };
   function paintStrip() {
     const model = M.strip(D);
+    let why = null;
     model.cells.forEach((c, i) => {
       const n = cell(c), waits = c.none === "";
       n.c = c;
@@ -100,11 +106,13 @@
       n.el.setAttribute("aria-label", said(c));
       n.name.replaceChildren(c.name, c.sub ? h("i", null, c.sub) : "", c.day ? h("i", { title: "From the " + c.day + " session" }, c.day) : "");
       put(n.v, waits ? "" : c.none ? DASH : c.v, c.none ? null : c.tone);
-      put(n.l, c.none || c.left || "");
-      put(n.r, c.none ? "" : c.right || "", c.rightTone || null);
+      const quiet = c.none !== undefined && c.none !== null, again = quiet && c.none === why;
+      why = quiet ? c.none : null;
+      put(n.l, quiet ? (again ? "" : c.none) : c.left || "");
+      put(n.r, quiet ? "" : c.right || "", c.rightTone || null);
       n.el.dataset.src = c.src || "";
-      if (c.none !== undefined && c.none !== null) { n.i.hidden = true; return; }
-      n.i.hidden = false;
+      if (quiet) { if (!("rest" in n.i.dataset)) { n.i.dataset.rest = ""; n.i.replaceChildren(); n.key = null; } return; }
+      delete n.i.dataset.rest;
       const key = JSON.stringify([c.inst[0], c.v, c.inst[1].v, (c.inst[1].values || []).length, M.lastOf(c.inst[1].values || [])]);
       if (n.key === key) return;
       n.key = key;
@@ -176,8 +184,10 @@
   function fit(el) {
     const all = el.mkSay;
     if (all) for (const text of all) { if (el.textContent !== text) el.textContent = text; if (!over(el)) break; }
-    if (over(el)) el.title = all ? all[0] : el.textContent;
+    const cut = over(el);
+    if (cut) el.title = all ? all[0] : el.textContent;
     else if (el.title) el.removeAttribute("title");
+    if (!all) el.style.visibility = cut ? "hidden" : "";
   }
   let turn = 0;
   const refit = () => { room(); for (const el of root.querySelectorAll(".mk-panel:not([inert]) .ui-mod-h > :is(.ui-mod-t, .lx-meta)")) fit(el); };
@@ -190,15 +200,27 @@
     body: (id) => $("mk" + id + "B"),
     seg(id, label, items, pick, start) { const host = $("mk" + id + "S"), el = UI.segmented(label, items.map((x) => (typeof x === "string" ? { label: x } : x)), pick, start || 0); host.append(el); return el; },
     hush(host, reason, key) {
-      const again = key && M.unread(D[key]) ? h("button", { type: "button", class: "ui-more", onclick: () => need(key, true) }, "Try again") : null;
-      host.replaceChildren(h("p", { class: "mk-hush", role: "status" }, h("span", { "aria-hidden": "true" }, DASH + " "), reason + ".", again));
+      const pane = host.closest(".mk-pane"), head = pane.querySelector(".ui-mod-h"), id = pane.id.slice(2), lost = Boolean(key && M.unread(D[key]));
+      let again = head.querySelector(":scope > .mk-again");
+      pane.dataset.state = "quiet";
+      kit.read(id, null);
+      kit.note(id);
+      kit.say(id, reason + ".");
+      if (!lost) { if (again) again.remove(); return; }
+      if (again) return;
+      again = h("button", { type: "button", class: "ui-more mk-again", onclick() { again.disabled = true; again.textContent = "Reading"; retry().then(() => { again.disabled = false; again.textContent = "Try again"; }); } }, "Try again");
+      head.append(again);
     },
-    back(host, own) { if (host.querySelector(":scope > .mk-hush")) host.replaceChildren(...own.nodes); },
+    back(host) {
+      const pane = host.closest(".mk-pane"), again = pane.querySelector(":scope > .ui-mod-h > .mk-again");
+      delete pane.dataset.state;
+      if (again) again.remove();
+    },
     gone(host, key, what) {
       const f = D[key];
       if (f === undefined) return true;
       if (M.okFeed(f)) return false;
-      kit.hush(host, M.unread(f) ? what + " could not be read" : what + " is not published yet", key);
+      kit.hush(host, M.unread(f) ? what + " could not be read" : what + (/s$/.test(what) ? " are" : " is") + " not published yet", key);
       return true;
     },
     read(id, nodes) {

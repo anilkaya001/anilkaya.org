@@ -16,22 +16,22 @@ export const MARKET_GROUPS = Object.freeze({
   flow: ["/assets/js/flows-net.js", "/assets/js/flows-lux-net.js", "/assets/js/flows-market-flow.js"],
 });
 
-export const MARKET_CELLS = 8;
+export const MARKET_CELLS = Object.freeze(["Net tide", "Cap-weighted", "Breadth", "Put to call", "SPY", "QQQ", "IWM", "Median IV"]);
 
-const pane = (key, title, { seg = "", cls = "", body = "" } = {}) => `
-      <section class="ui-card ui-mod mk-pane${cls ? " " + cls : ""}" id="mk${key}" aria-labelledby="mk${key}T">
+const pane = (key, title, { seg = "", cls = "", rest = "rows" } = {}) => `
+      <section class="ui-card ui-mod mk-pane${cls ? " " + cls : ""}" id="mk${key}" data-state="wait" data-rest="${rest}" aria-labelledby="mk${key}T">
         <header class="ui-mod-h"><h2 class="ui-mod-t" id="mk${key}T">${title}</h2><span class="lx-meta" id="mk${key}M"></span><span class="ui-mod-sp"></span>${seg}</header>
-        ${body || `<div class="mk-body" id="mk${key}B"></div>`}
+        <div class="mk-body" id="mk${key}B"></div>
       </section>`;
 
 const seg = (key) => `<div class="mk-seg" id="mk${key}S"></div>`;
 
 const PANELS = Object.freeze({
-  floor: () => pane("Floor", "Trading floor", { seg: seg("Floor") }),
-  tide: () => pane("Tide", "Net tide", { seg: seg("Tide") }) + pane("Breadth", "Breadth") + pane("Books", "Tide by book") + pane("Names", "Largest net premium", { cls: "is-wide" }),
-  sectors: () => pane("Sectors", "Net premium by sector", { seg: seg("Sectors") }),
-  volatility: () => pane("Vol", "Implied against realised", { seg: seg("Vol") }) + pane("Term", "Term structure") + pane("Dear", "Furthest from realised", { seg: seg("Dear") }) + pane("Corr", "Correlation", { seg: seg("Corr"), cls: "is-wide" }),
-  flow: () => pane("Net", "Flow network", { seg: seg("Net") }) + pane("Big", "Largest names") + pane("Win", "Largest windows") + pane("Days", "Against the implied day") + pane("Oi", "Open interest added"),
+  floor: () => pane("Floor", "Trading floor", { seg: seg("Floor"), rest: "floor" }),
+  tide: () => pane("Tide", "Net tide", { seg: seg("Tide"), rest: "plot" }) + pane("Breadth", "Breadth") + pane("Books", "Tide by book") + pane("Names", "Largest net premium", { cls: "is-wide" }),
+  sectors: () => pane("Sectors", "Net premium by sector", { seg: seg("Sectors"), rest: "plot" }),
+  volatility: () => pane("Vol", "Implied against realised", { seg: seg("Vol"), rest: "plot" }) + pane("Term", "Term structure", { rest: "plot" }) + pane("Dear", "Furthest from realised", { seg: seg("Dear") }) + pane("Corr", "Correlation", { seg: seg("Corr"), cls: "is-wide" }),
+  flow: () => pane("Net", "Flow network", { seg: seg("Net"), rest: "plot" }) + pane("Big", "Largest names") + pane("Win", "Largest windows") + pane("Days", "Against the implied day") + pane("Oi", "Open interest added"),
 });
 
 export function marketBody(v, { funds = false } = {}) {
@@ -51,7 +51,7 @@ export function marketBody(v, { funds = false } = {}) {
       <div class="mk-tabs" role="tablist" aria-label="Market views" id="mkTabs">${tabs}</div>
     </div>
     <p class="visually-hidden" id="mktStatus" role="status">Loading the session…</p>
-    <section class="mk-hero lx-strip" id="mkHero" aria-label="The market at a glance">${'<span class="lx-st is-wait" aria-hidden="true"></span>'.repeat(MARKET_CELLS)}</section>
+    <section class="mk-hero lx-strip" id="mkHero" aria-label="The market at a glance">${MARKET_CELLS.map((name) => `<span class="lx-st is-wait" aria-hidden="true"><span class="lx-st-h"><span class="lx-st-n">${name}</span></span><span class="lx-plot lx-st-i" data-rest></span></span>`).join("")}</section>
     <div class="mk-stage" id="mkStage" data-view="floor">
     ${panels}
     </div>

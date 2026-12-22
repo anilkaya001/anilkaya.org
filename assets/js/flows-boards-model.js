@@ -63,19 +63,19 @@
     const track = new Map(), n = T && Array.isArray(T.sessions) ? T.sessions.length : 0, fits = Boolean(T && n && T.sessionDate === day);
     for (const x of (T && Array.isArray(T.names) ? T.names : [])) if (x && x.t) track.set(String(x.t).toUpperCase(), x);
     const live = Boolean(S.day && day && S.day > day), scored = [], gone = ok(D.uni) ? F.elapsed(D.uni.sessionDate, D.uni.ahead, live ? S.day : D.uni.sessionDate) : null;
-    const names = new Set(rows.keys());
+    const running = typeof D.running === "function" ? D.running : () => null, names = new Set(rows.keys());
     if (fits) for (const [t, x] of track) if (x.lastAt === n - 1 && num(x.last) !== null) names.add(t);
 
     function build(t) {
       const row = rows.get(t) || null, x = track.get(t) || null, hist = x && Array.isArray(x.s) ? x.s.map(num) : [], now = fits && x && x.lastAt === n - 1 ? num(x.last) : null;
       const s = row && num(row.s) !== null ? row.s : now, prev = fits && hist.length === n && n > 1 ? hist[n - 2] : null, side = sideOf(s, band);
-      const on = live && S.has(t), px = on ? S.get(t, "px") : null, iv = on ? S.get(t, "iv30p") : U.at(t, "iv30p"), idea = row && row.idea ? row.idea : ideas.get(t) || null, ed = U.at(t, "ed");
+      const on = live && S.has(t), px = on ? S.get(t, "px") : null, iv = on ? S.get(t, "iv30p") : U.at(t, "iv30p"), idea = row && row.idea ? row.idea : ideas.get(t) || null, ed = U.at(t, "ed"), flow = num(running(t, day));
       const chg = px !== null ? S.get(t, "chg") : row && num(row.chg) !== null ? row.chg : U.at(t, "chg"), im = iv !== null && iv > 0 ? iv / YEAR : null;
       return {
         t, s, prev, side, hist, crossed: side !== 0 && fits && sideOf(prev, band) !== side, run: runOf(hist, band), row, rank: null,
         isNew: row ? row.nw === true : null, dr: row ? num(row.dr) : null,
         lit: px !== null, px: px !== null ? px : row && num(row.px) !== null ? row.px : U.at(t, "px"), chg,
-        im, z: chg === null || im === null || (live && px === null) ? null : chg / im, today: on ? S.get(t, "net") : null, net: row ? num(row.netPrem) : null, share: U.day === day ? U.at(t, "tilt") : null,
+        im, z: chg === null || im === null || (live && px === null) ? null : chg / im, today: flow !== null ? flow : on ? S.get(t, "net") : null, flowing: flow !== null, net: row ? num(row.netPrem) : null, share: U.day === day ? U.at(t, "tilt") : null,
         fam: row && row.fam && typeof row.fam === "object" ? row.fam : null, agree: row ? num(row.cnv) : null, breadth: row ? num(row.bth) : null,
         hm: row ? num(row.hm) : null, hr: row ? num(row.hr) : null, regime: row && (row.gRegime === "short" || row.gRegime === "long") ? row.gRegime : null, flip: row ? num(row.gFlipDist) : null,
         ivr: row && num(row.ivr) !== null ? row.ivr : null, ivp: U.at(t, "ivp") === null ? null : U.at(t, "ivp") / 100, si: U.pct(t, "si"), siRaw: U.at(t, "si"), vrp: U.pct(t, "vrp"),
@@ -89,7 +89,7 @@
     const up = scored.filter((r) => r.side > 0), down = scored.filter((r) => r.side < 0).sort((a, b) => a.s - b.s || order(a) - order(b) || (a.t < b.t ? -1 : 1));
     up.forEach((r, i) => { r.rank = i + 1; });
     down.forEach((r, i) => { r.rank = i + 1; });
-    return { day, band, scored, up, down, inside: scored.filter((r) => r.side === 0), fits, sessions: n, prevDay: fits && n > 1 && T.sessions[n - 2] ? T.sessions[n - 2].d : null, live, liveDay: S.day, liveAt: S.at, horizon: first && num(first.horizonSessions), uni: U, build, at: first ? first.generatedAt : null, days: T && Array.isArray(T.sessions) ? T.sessions.map((q) => q.d) : [] };
+    return { day, band, flows: scored.some((r) => r.flowing), scored, up, down, inside: scored.filter((r) => r.side === 0), fits, sessions: n, prevDay: fits && n > 1 && T.sessions[n - 2] ? T.sessions[n - 2].d : null, live, liveDay: S.day, liveAt: S.at, horizon: first && num(first.horizonSessions), uni: U, build, at: first ? first.generatedAt : null, days: T && Array.isArray(T.sessions) ? T.sessions.map((q) => q.d) : [] };
   }
   const order = (r) => (r.row && num(r.row.r) !== null ? r.row.r : 1e6);
 
@@ -111,10 +111,10 @@
 
   function facts(m, view) {
     const own = view === "long" ? m.up : m.down, known = own.filter((r) => r.regime), short = known.filter((r) => r.regime === "short").length, prem = own.filter((r) => r.net !== null), against = own.filter((r) => r.share !== null && Math.sign(r.share) === -r.side).length, shares = own.filter((r) => r.share !== null).length;
-    const net = prem.reduce((a, r) => a + r.net, 0), mid = median(own.map((r) => r.s));
+    const net = prem.reduce((a, r) => a + r.net, 0), mid = median(own.map((r) => r.s)), run = own.length > 0 && own.every((r) => r.flowing), sum = run ? own.reduce((a, r) => a + r.today, 0) : null;
     return [
       { k: "Median score", v: mid === null ? null : F.signed(Math.round(mid)), of: null, tone: mid },
-      { k: "Net premium", v: prem.length ? usdS(net) : null, of: prem.length ? times(prem.length, "name") : null, tone: prem.length ? net : null, why: "No net premium on this board" },
+      run ? { k: "Net premium today", v: usdS(sum), of: prem.length ? weekday(m.day).slice(0, 3) + " " + usdS(net) : null, tone: sum } : { k: "Net premium", v: prem.length ? usdS(net) : null, of: prem.length ? times(prem.length, "name") : null, tone: prem.length ? net : null, why: "No net premium on this board" },
       { k: "Premium against the score", v: shares ? F.int(against) : null, of: shares ? "of " + F.int(shares) : null, why: "No premium share for these names" },
       { k: "Dealers short gamma", v: known.length ? F.int(short) : null, of: known.length ? "of " + F.int(known.length) : null, why: "No dealer book for these names" },
     ];

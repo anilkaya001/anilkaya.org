@@ -3,7 +3,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { launch } from "./lib/browser.mjs";
-import { openMarket, alertsFixture, universeFixture, NAMES } from "./lib/market-fixtures.mjs";
+import * as PAGES from "../shared/flows-pages.js";
+import { alertsFixture, universeFixture, NAMES } from "./lib/market-fixtures.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 let checks = 0;
@@ -243,6 +244,37 @@ async function focusFaults(page, id, viewport) {
 }
 
 const browser = await launch();
+const MIME = { ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png" };
+const HOST = [['id="pnNetHost"', 'id="mkNet"'], ['$("pnNetHost")', '$("mkNet")']];
+
+async function openMap(browser, { viewport = { width: 1440, height: 820 }, coarse = false, alerts = alertsFixture(), universe = universeFixture(), alertsStatus = 200, patch = null } = {}) {
+  const context = await browser.newContext({ viewport, hasTouch: coarse, isMobile: coarse, reducedMotion: "no-preference" }), page = await context.newPage(), errors = [], json = (route, body, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+  page.on("pageerror", (e) => errors.push(String(e)));
+  const html = PAGES.networkPage({ username: "test" });
+  if (html.split(HOST[0][0]).length !== 2) throw new Error("the pop-out's host moved");
+  await page.routeWebSocket(/\/api\/rt\/ws/, (ws) => ws.close({ code: 4011, reason: "off" }));
+  await page.route("**/*", async (route) => {
+    const u = new URL(route.request().url());
+    if (u.pathname.startsWith("/assets/")) {
+      const f = path.join(ROOT, u.pathname);
+      if (!fs.existsSync(f)) return route.fulfill({ status: 404, body: "" });
+      const edits = ((patch && patch[u.pathname]) || []).concat(u.pathname.endsWith("/flows-popout.js") ? [HOST[1]] : []);
+      if (!edits.length) return route.fulfill({ path: f, contentType: MIME[path.extname(f)] || "application/octet-stream" });
+      let src = fs.readFileSync(f, "utf8");
+      for (const [from, to] of edits) { if (!src.includes(from)) throw new Error("mutant anchor missing: " + from); src = src.replaceAll(from, to); }
+      return route.fulfill({ body: src, contentType: MIME[path.extname(f)] });
+    }
+    if (u.pathname.startsWith("/api/rt/")) return json(route, { error: { code: "rt_off", message: "off" } }, 404);
+    if (u.pathname === "/api/flows/flowalerts") return json(route, alertsStatus === 200 ? alerts : {}, alertsStatus);
+    if (u.pathname === "/api/flows/universe") return json(route, universe);
+    if (u.pathname.startsWith("/api/")) return json(route, { status: "pending", rows: [] });
+    if (u.pathname.startsWith("/flows/")) return route.fulfill({ contentType: "text/html; charset=utf-8", body: html.replace(...HOST[0]) });
+    return route.fulfill({ status: 404, body: "" });
+  });
+  await page.goto("https://example.test/flows/network/");
+  await page.waitForFunction(() => { const own = window.FlowsUI && window.FlowsUI.netMap && window.FlowsUI.netMap.of(document.getElementById("mkNet")); return own && document.querySelector("#mkNet .nm-chip, #mkNet .nm-empty"); }, null, { timeout: 20000 });
+  return { context, page, errors };
+}
 const ALERTS = alertsFixture({ n: 170, seed: 23 });
 const EXP = expectedOf(ALERTS);
 const TOP_NAME = [...EXP.byName.entries()].sort((a, b) => b[1] - a[1])[0][0];
@@ -684,8 +716,7 @@ async function stable(page) {
 }
 
 async function open(opts = {}) {
-  const r = await openMarket(browser, { alerts: ALERTS, ...opts });
-  await r.page.click("#mkT-network");
+  const r = await openMap(browser, { alerts: ALERTS, ...opts });
   await r.page.waitForSelector("#mkNet .nm-chip, #mkNet .nm-empty", { timeout: 20000 });
   await r.page.waitForTimeout(400);
   return r;
@@ -867,8 +898,7 @@ for (const [w, h] of [[1440, 820], [1024, 768]]) {
     [{ alerts: { ...ALERTS, rows: [] } }, /Nothing flagged/, /quiet market/, "an empty read"],
   ];
   for (const [opts, a, b, name] of cases) {
-    const { context, page } = await openMarket(browser, opts);
-    await page.click("#mkT-network");
+    const { context, page } = await openMap(browser, opts);
     await page.waitForSelector("#mkNet .nm-empty", { timeout: 15000 });
     const said = await page.evaluate(() => document.querySelector("#mkNet .nm-empty").textContent);
     ok(a.test(said) && b.test(said), `${name} says what it is, with its reason: ${said.slice(0, 80)}`);
@@ -940,9 +970,8 @@ NEW_MUTANTS.push(
 );
 
 async function mutantFails(name, edits) {
-  const { context, page } = await openMarket(browser, { alerts: ALERTS, patch: { [MAP]: edits } });
+  const { context, page } = await openMap(browser, { alerts: ALERTS, patch: { [MAP]: edits } });
   try {
-    await page.click("#mkT-network");
     await page.waitForSelector("#mkNet .nm-chip, #mkNet .nm-empty", { timeout: 20000 });
     await page.waitForTimeout(400);
     const bad = await audit(page, EXP, name);
@@ -981,8 +1010,7 @@ for (const [name, edits] of [
   ["the Show all dialog has no auto margin", [[".nm-dlg { margin: auto; ", ".nm-dlg { "]]],
   ["the Show all dialog is translucent", [["background: var(--mat-opaque); color: var(--label-1); padding: 0; }", "background: var(--fill-1); color: var(--label-1); padding: 0; }"]]],
 ]) {
-  const { context, page } = await openMarket(browser, { alerts: ALERTS, patch: { "/assets/css/flows-net-map.css": edits } });
-  await page.click("#mkT-network");
+  const { context, page } = await openMap(browser, { alerts: ALERTS, patch: { "/assets/css/flows-net-map.css": edits } });
   await page.waitForSelector("#mkNet .nm-chip", { timeout: 20000 });
   await page.click("#mkNet .nm-seg button[data-view='table']");
   await page.click("#mkNet .nm-stage .nm-link");
@@ -992,9 +1020,8 @@ for (const [name, edits] of [
 }
 
 for (const [name, edits, fn] of NEW_MUTANTS) {
-  const { context, page } = await openMarket(browser, { alerts: ALERTS, patch: { [MAP]: edits } });
+  const { context, page } = await openMap(browser, { alerts: ALERTS, patch: { [MAP]: edits } });
   try {
-    await page.click("#mkT-network");
     await page.waitForSelector("#mkNet .nm-chip", { timeout: 20000 });
     await stable(page);
     let bad;
@@ -1010,9 +1037,8 @@ for (const [name, edits] of [
   ["the name's flagged total includes another ticker", [["r.t.trim().toUpperCase() === n.ticker && ", ""]]],
   ["a fully sided name prints a flagged clause", [["fl > n.v * 1.000001", "fl > n.v * 0"]]],
 ]) {
-  const { context, page } = await openMarket(browser, { alerts: ONLY_ALERTS, patch: { [MAP]: edits } });
+  const { context, page } = await openMap(browser, { alerts: ONLY_ALERTS, patch: { [MAP]: edits } });
   try {
-    await page.click("#mkT-network");
     await page.waitForSelector("#mkNet .nm-chip", { timeout: 20000 });
     await stable(page);
     const bad = await onlyFaults(page);
@@ -1030,9 +1056,8 @@ const FORCED_CSS = [
   ["the band swatch is forced to the canvas", [[".nm-sw.s-band { background: CanvasText; opacity: 1; }", ""]]],
 ];
 for (const [name, edits] of FORCED_CSS) {
-  const { context, page } = await openMarket(browser, { alerts: ALERTS, patch: { "/assets/css/flows-net-map.css": edits } });
+  const { context, page } = await openMap(browser, { alerts: ALERTS, patch: { "/assets/css/flows-net-map.css": edits } });
   try {
-    await page.click("#mkT-network");
     await page.waitForSelector("#mkNet .nm-chip", { timeout: 20000 });
     await stable(page);
     const bad = await forcedFaults(page);
@@ -1053,9 +1078,8 @@ for (const [name, edits] of [
   ["the model carries no feed name for a sector", { "/assets/js/flows-net.js": [[", secFull: p.g.short !== undefined || /^x:/.test(p.g.k) ? p.g.full : undefined", ""]] }],
   ["a folded sector falls back to the model's short name", { [MAP]: [["if (full) return full;", ""]] }],
 ]) {
-  const { context, page } = await openMarket(browser, { alerts: FOLD_ALERTS, viewport: { width: 1440, height: 440 }, patch: edits });
+  const { context, page } = await openMap(browser, { alerts: FOLD_ALERTS, viewport: { width: 1440, height: 440 }, patch: edits });
   try {
-    await page.click("#mkT-network");
     await page.waitForSelector("#mkNet .nm-chip", { timeout: 20000 });
     const bad = await foldedSectorFaults(page);
     ok(bad.length > 0, `PLANTED WRONG BUILD FAILS ITS OWN CHECK: ${name} (${bad[0] || "not caught"})`);
@@ -1066,9 +1090,8 @@ for (const [name, edits] of [
 
 {
   const edits = [["@media (pointer: coarse) { .nm-tbl td a { min-height: 44px; min-width: 44px; } }\n", ""]];
-  const { context, page } = await openMarket(browser, { alerts: ALERTS, viewport: { width: 390, height: 844 }, coarse: true, patch: { "/assets/css/flows-net-map.css": edits } });
+  const { context, page } = await openMap(browser, { alerts: ALERTS, viewport: { width: 390, height: 844 }, coarse: true, patch: { "/assets/css/flows-net-map.css": edits } });
   try {
-    await page.click("#mkT-network");
     await page.waitForSelector("#mkNet .nm-chip", { timeout: 20000 });
     const bad = await linkCoarseFaults(page);
     ok(bad.length > 0, `PLANTED WRONG BUILD FAILS THE COARSE LINK CHECK: the ticker links keep their desktop size on a touch screen (${bad[0] || "not caught"})`);
@@ -1080,9 +1103,8 @@ for (const [name, edits] of [
 for (const [name, edits] of [
   ["the fold button has no coarse target", [[".nm-seg button, .nm-link, .nm-find, .nm-tbl .nm-fold { min-height: 44px; }", ".nm-seg button, .nm-link, .nm-find { min-height: 44px; }"]]],
 ]) {
-  const { context, page } = await openMarket(browser, { alerts: ALERTS, viewport: { width: 390, height: 844 }, coarse: true, patch: { "/assets/css/flows-net-map.css": edits } });
+  const { context, page } = await openMap(browser, { alerts: ALERTS, viewport: { width: 390, height: 844 }, coarse: true, patch: { "/assets/css/flows-net-map.css": edits } });
   try {
-    await page.click("#mkT-network");
     await page.waitForSelector("#mkNet .nm-chip", { timeout: 20000 });
     const bad = await foldCoarseFaults(page);
     ok(bad.length > 0, `PLANTED WRONG BUILD FAILS THE COARSE FOLD CHECK: ${name} (${bad[0] || "not caught"})`);
@@ -1093,9 +1115,8 @@ for (const [name, edits] of [
 
 {
   const edits = [["@media (pointer: coarse) { .nm-ctl .ui-info { width: 44px; height: 44px; margin: 0; } }", ""]];
-  const { context, page } = await openMarket(browser, { alerts: ALERTS, viewport: { width: 390, height: 844 }, coarse: true, patch: { "/assets/css/flows-net-map.css": edits } });
+  const { context, page } = await openMap(browser, { alerts: ALERTS, viewport: { width: 390, height: 844 }, coarse: true, patch: { "/assets/css/flows-net-map.css": edits } });
   try {
-    await page.click("#mkT-network");
     await page.waitForSelector("#mkNet .nm-chip", { timeout: 20000 });
     const bad = await infoFaults(page, true);
     ok(bad.length > 0, `PLANTED WRONG BUILD FAILS THE COARSE INFORMATION BUTTON CHECK: the button keeps its 26 px size on a touch screen (${bad[0] || "not caught"})`);
@@ -1107,9 +1128,8 @@ for (const [name, edits] of [
 for (const [name, edits] of [
   ["the fold ring is not inset", [[".nm-tbl .nm-fold:focus-visible { outline-offset: -2px; }", ""]]],
 ]) {
-  const { context, page } = await openMarket(browser, { alerts: ALERTS, patch: { "/assets/css/flows-net-map.css": edits } });
+  const { context, page } = await openMap(browser, { alerts: ALERTS, patch: { "/assets/css/flows-net-map.css": edits } });
   try {
-    await page.click("#mkT-network");
     await page.waitForSelector("#mkNet .nm-chip", { timeout: 20000 });
     const bad = await foldFaults(page);
     ok(bad.some((m) => /focus ring/.test(m)), `PLANTED WRONG BUILD FAILS THE FOLD RING CHECK: ${name} (${bad[0] || "not caught"})`);
@@ -1119,9 +1139,8 @@ for (const [name, edits] of [
 }
 
 {
-  const { context, page } = await openMarket(browser, { alerts: ALERTS, viewport: { width: 390, height: 844 }, coarse: true, patch: { [MAP]: [["const costOf = () => (tall ? 45 : 30);", "const costOf = () => 30;"], ["btn = tall ? 44 : 28;", "btn = 28;"]] } });
+  const { context, page } = await openMap(browser, { alerts: ALERTS, viewport: { width: 390, height: 844 }, coarse: true, patch: { [MAP]: [["const costOf = () => (tall ? 45 : 30);", "const costOf = () => 30;"], ["btn = tall ? 44 : 28;", "btn = 28;"]] } });
   try {
-    await page.click("#mkT-network");
     await page.waitForSelector("#mkNet .nm-chip", { timeout: 20000 });
     const bad = await foldCoarseFaults(page);
     ok(bad.length > 0, `PLANTED WRONG BUILD FAILS THE COARSE FOLD CHECK: the phone table is budgeted at the desktop row and button heights (${bad[0] || "not caught"})`);

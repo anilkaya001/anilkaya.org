@@ -286,8 +286,8 @@
 
     function ranks() {
       const m = cloudOf(D);
-      if (!m) { kit.gone(kit.body("Dear"), "universe", "Implied and realised volatility"); return; }
-      kit.back(kit.body("Dear"), large);
+      if (!m) { kit.gone(kit.body("Dear"), "universe", "The names"); return; }
+      kit.back(kit.body("Dear"));
       const rows = m.rows.filter((r) => r.mcap >= LARGE).sort((a, b) => (side ? a.ratio - b.ratio : b.ratio - a.ratio)), top = rows[0];
       kit.say("Dear", top ? top.t + " is " + (side ? "cheapest" : "dearest") + ": " + pct(top.iv) + " implied, " + pct(top.rv) + " realised." : "Implied against realised", top ? top.t + " is " + (side ? "cheapest." : "dearest.") : null);
       kit.note("Dear", rows.length + " names over $50B");
@@ -297,7 +297,7 @@
     function pairs() {
       const N = M.okFeed(D.voldesk), m = matrixOf(D, months ? "1Y" : "3M"), q = N && N.site ? N.site : {};
       if (!m) { kit.gone(corr, "voldesk", "Correlations"); if (N) kit.hush(corr, "Too few pairs were returned", "voldesk"); return; }
-      if (!cplot.isConnected) corr.replaceChildren(cfacts, cplot, ...turned.nodes);
+      kit.back(corr);
       if (num(q.implied) !== null && num(q.realized21) !== null) kit.say("Corr", "Realised correlation is " + (q.realized21 > q.implied ? "above" : "below") + " implied.");
       cfacts.replaceChildren(h("div", { class: "mk-facts" }, [["Implied", q.implied], ["realised, 21 sessions", q.realized21], ["63 sessions", q.realized63]].filter((r) => num(r[1]) !== null).map(([k, v]) => h("span", { class: "lx-pair" }, k + " ", h("b", null, F.px(v, 2))))));
       matrix(cplot, m);
@@ -307,7 +307,7 @@
     function paintCloud() {
       const m = cloudOf(D);
       if (!m || !m.rows.length) { kit.gone(body, "universe", "Implied and realised volatility"); return; }
-      if (!plot.isConnected) body.replaceChildren(plot);
+      kit.back(body);
       kit.say("Vol", cloudSaid(m));
       kit.note("Vol", (m.day ? F.day(m.day) + " close, " : "") + "medians " + pct(m.iv, 1) + " and " + pct(m.rv, 1) + (kit.phone() ? "" : "; rings report within " + MONTH + " sessions"));
       drawn = cloud(plot, m, { read });
@@ -316,7 +316,7 @@
     function paintTerm() {
       const cs = curvesOf(D);
       if (!cs.length) { if (D.vol !== undefined && D.voldesk !== undefined) kit.gone(tbody, M.unread(D.voldesk) ? "voldesk" : "vol", "The index curves"); return; }
-      if (!lines.isConnected) tbody.replaceChildren(lines, tgrid);
+      kit.back(tbody);
       const c = cs[0];
       kit.say("Term", curveSaid(cs) || "Implied volatility by expiry");
       kit.note("Term", c.now ? F.day(c.day) + (c.wasDay ? "; dotted, " + M.weekday(c.wasDay) : "") : c.day ? F.day(c.day) + " close" : "");
