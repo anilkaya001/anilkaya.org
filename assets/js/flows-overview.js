@@ -614,7 +614,8 @@
     el.replaceChildren();
     if (day) {
       el.setAttribute("datetime", day);
-      el.textContent = dayLong(day);
+      const said = dayLong(day), cut = said.indexOf(", ") + 2;
+      if (LX && cut > 1) el.append(h("span", { class: "hx-wd" }, said.slice(0, cut)), said.slice(cut)); else el.textContent = said;
       delete el.dataset.empty;
     } else if (LX) {
       el.removeAttribute("datetime");

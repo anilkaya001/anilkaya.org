@@ -244,7 +244,7 @@
     const right = slim ? [] : [
       zero,
       { k: capDay ? "Cap-wtd " + capDay.text : "Cap-weighted", v: cap && cap.value !== null ? pct(cap.value, 1) : null, tone: cap ? toneOf(cap.value) : null, why: (cap ? K.capShown(cap) + ". " : "") + K.CAP_COPY[0] },
-      share === null ? null : { k: "With QQQ", v: F.pct(share, 0), why: typeof follow.said === "string" ? follow.said : "Share of sessions in which both had the same sign" },
+      share === null ? null : { k: "QQQ agrees", v: F.pct(share, 0), why: typeof follow.said === "string" ? follow.said : "Share of sessions in which both had the same sign" },
     ];
     if (f1Host.children.length !== 2) f1Host.replaceChildren(h("span"), h("span"));
     facts(f1Host.firstChild, left);
@@ -424,7 +424,7 @@
     }
   }
 
-  const colsFor = (W, coarse, spec) => (coarse ? spec.touch : W >= 640 ? spec.wide : spec.fine);
+  const colsFor = (W, coarse, spec) => (coarse ? spec.touch : W >= 640 ? spec.wide : W >= 510 && spec.mid ? spec.mid : spec.fine);
   const quiet = (n, live) => attr(n, "data-old", live ? null : "1");
   const priced = (get, o) => { const c = cell.price(get, o), f = c.f; c.f = (n, r, x) => { f(n, r, x); quiet(n, r.live); }; return c; };
   const dayed = (get, o) => { const c = cell.day(get, o), f = c.f; c.f = (n, r, x) => { f(n, r, x); quiet(n, r.live); }; return c; };
@@ -437,6 +437,7 @@
 
   const SIDE = {
     fine: [ranks(), named({ size: 18, firm: false, min: 64 }), cell.spark((r) => ({ packed: r.spark, tone: r.end }), { t: "", said: "Daily close, 42 sessions", min: 48, w: "minmax(48px, 1.4fr)", p: 3 }), priced((r) => r.px, { min: 52, w: "52px" }), dayed((r) => r.chg, { min: 50, w: "50px" }), monied((r) => r.net, { t: "Net prem", min: 56, w: "56px", p: 1 }), cell.score((r) => r.s, { min: 30, w: "30px" })],
+    mid: [ranks(), named({ size: 18, min: 150, fr: 1.2 }), cell.spark((r) => ({ packed: r.spark, tone: r.end }), { t: "42 sessions", min: 84, w: "minmax(84px, 1fr)", p: 3 }), priced((r) => r.px, { min: 52, w: "52px" }), dayed((r) => r.chg, { min: 50, w: "50px" }), monied((r) => r.net, { t: "Net prem", min: 56, w: "56px", p: 1 }), cell.score((r) => r.s, { min: 30, w: "30px" })],
     wide: [ranks({ w: "18px" }), named({ size: 20, min: 150, fr: 1.5 }), cell.spark((r) => ({ packed: r.spark, tone: r.end }), { t: "42 sessions", min: 84, w: "minmax(84px, 1fr)", p: 3 }), priced((r) => r.px, { min: 60, w: "60px" }), dayed((r) => r.chg, { min: 56, w: "56px" }), cell.implied(inDay, { min: 76, w: "76px", p: 2 }), monied((r) => r.net, { min: 76, w: "76px", p: 1 }), cell.text((r) => (r.ivr === null ? null : F.pct(r.ivr, 0)), { k: "iv", t: "IV rank", min: 46, w: "46px", p: 4, by: (r) => r.ivr }), cell.score((r) => r.s, { min: 40, w: "40px" })],
     touch: [named({ size: 26, min: 98, fr: 1.3 }), cell.spark((r) => ({ packed: r.spark, tone: r.end }), { t: "42 sessions", min: 72, w: "minmax(72px, 0.8fr)", p: 3 }), stacked, cell.score((r) => r.s, { min: 36, w: "36px" })],
   };
@@ -790,7 +791,12 @@
     if (!ul || !NW.rows.length) return;
     const sheet = Boolean(host.closest("[data-sheet]")), rows = sheet ? NW.all : NW.rows;
     ul.replaceChildren(...rows.map(newsRow));
-    if (!sheet) { const H = host.clientHeight; while (ul.children.length > 1 && ul.lastChild.offsetTop + ul.lastChild.offsetHeight > H + 1) ul.lastChild.remove(); }
+    if (!sheet) {
+      const H = host.clientHeight, over = () => ul.lastChild.offsetTop + ul.lastChild.offsetHeight > H + 1;
+      while (ul.children.length > 1 && over()) ul.lastChild.remove();
+      const next = rows[ul.children.length];
+      if (next) { ul.append(newsRow(next)); ul.lastChild.firstChild.classList.add("is-one"); if (over()) ul.lastChild.remove(); }
+    }
     meta("hmNews", (sheet || ul.children.length === NW.all.length ? "" : ul.children.length + " of ") + NW.all.length);
   }
 

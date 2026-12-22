@@ -3,6 +3,9 @@
   .flows-body[data-lux="1"][data-flows-page="overview"] .flows-main { --hm-pad-b: calc(var(--tab-h) + var(--safe-b) + 6px); }
 }
 .flows-body[data-lux="1"] .hm[data-bento] { --hm-side: clamp(10px, 0.78vw, 22px); flex: 1; display: flex; flex-direction: column; width: auto; max-width: none; min-width: 0; min-height: 0; margin-inline: calc(var(--hm-side) - max(var(--gutter), var(--safe-l))) calc(var(--hm-side) - max(var(--gutter), var(--safe-r))); container: hm / size; }
+@media (max-width: 899px), (max-height: 619.98px) {
+  .flows-body[data-lux="1"] .hm[data-bento] { overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
+}
 .flows-body[data-lux="1"] .hm-stage[data-bento] { --hm-fit: flat; --hx-row: 24px; position: relative; flex: 1; display: grid; min-width: 0; min-height: 0; }
 .flows-body[data-lux="1"] .hm-stage[data-bento] > * { min-width: 0; min-height: 0; overflow: hidden; }
 .flows-body[data-lux="1"] .hm-stage[data-bento] > :is([hidden], i) { display: none; }
@@ -111,15 +114,15 @@
 .flows-body[data-lux="1"] .hx.is-p > .hx-b { padding: 0; }
 .flows-body[data-lux="1"] .hx.is-t > .ui-mod-h { position: relative; z-index: 2; pointer-events: none; }
 .flows-body[data-lux="1"] .hx.is-t > .ui-mod-h > * { pointer-events: auto; }
-.flows-body[data-lux="1"] .hx.is-t > .hx-b { margin-top: -19px; padding-bottom: 9px; }
-.flows-body[data-lux="1"] .hx.is-t .lx-tr.lx-th { box-sizing: border-box; height: 19px; padding-bottom: 11px; align-items: end; }
+.flows-body[data-lux="1"] .hx.is-t > .hx-b { margin-top: -22px; padding-bottom: 9px; }
+.flows-body[data-lux="1"] .hx.is-t .lx-tr.lx-th { box-sizing: border-box; height: 22px; padding-bottom: 14px; align-items: end; }
 .flows-body[data-lux="1"] .hx .lx-table { --lx-gap: 10px; }
 .flows-body[data-lux="1"] #hmEventsB .lx-table { --lx-gap: 8px; }
 .flows-body[data-lux="1"] .hx .lx-tc[data-old] { opacity: 0.58; }
 .flows-body[data-lux="1"] .hx-none { position: absolute; inset: 0; display: grid; place-content: center; margin: 0; padding: 0 20px; color: var(--label-3); font: var(--lx-f-body); text-align: center; text-wrap: balance; }
 .flows-body[data-lux="1"] .hx-none b { font-weight: 400; }
 .flows-body[data-lux="1"] .hx-b:empty { background-origin: content-box; background-clip: content-box; background-repeat: no-repeat; }
-.flows-body[data-lux="1"] .hx.is-t > .hx-b:empty { padding-top: 19px; background-image: repeating-linear-gradient(transparent 0 calc(var(--hx-row) - 1px), var(--sep) 0 var(--hx-row)); }
+.flows-body[data-lux="1"] .hx.is-t > .hx-b:empty { padding-top: 22px; background-image: repeating-linear-gradient(transparent 0 calc(var(--hx-row) - 1px), var(--sep) 0 var(--hx-row)); }
 .flows-body[data-lux="1"] #hmNewsB:empty { background-image: repeating-linear-gradient(transparent 0 47px, var(--sep) 0 48px); }
 .flows-body[data-lux="1"] #hmMetalsB:empty { background-image: linear-gradient(var(--sep), var(--sep)), linear-gradient(var(--sep), var(--sep)); background-position: 0 33.3%, 0 66.6%; background-size: 100% 1px; }
 .flows-body[data-lux="1"] .hx.is-p > .hx-b:empty { padding: 0 14px 20px; background-image: linear-gradient(var(--sep), var(--sep)); background-position: 0 100%; background-size: 100% 1px; }
@@ -233,11 +236,11 @@
 .flows-body[data-lux="1"] .nb-tag:focus-visible { outline: var(--focus-ring); outline-offset: 0; }
 .flows-body[data-lux="1"] .nb-tags[data-vert="no"] .nb-tag[data-i="0"] { flex-direction: column; align-items: flex-end; margin: 0 -4px; translate: 0 -50%; text-align: right; }
 .flows-body[data-lux="1"] .nb-tags[data-vert="no"] .nb-tag[data-i="3"] { flex-direction: column; margin-left: -4px; translate: 0 -50%; }
-.flows-body[data-lux="1"] .nb-tags[data-vert="no"] .nb-tag:is([data-i="1"], [data-i="2"]) { translate: -50% -100%; padding-block: 0; background: radial-gradient(closest-side, var(--lx-dim), var(--lx-dim) 55%, transparent); }
+.flows-body[data-lux="1"] .nb-tags[data-vert="no"] .nb-tag:is([data-i="1"], [data-i="2"]) { translate: -50% -100%; padding-block: 0; background: var(--lx-pane); box-shadow: 0 0 6px 3px var(--lx-pane); }
 .flows-body[data-lux="1"] .nb-tags[data-tight] .nb-tag[data-i="1"] span { display: none; }
 .flows-body[data-lux="1"] .nb-tags[data-vert=""] .nb-tag { flex-direction: column; align-items: center; translate: -50% -100%; }
 .flows-body[data-lux="1"] .nb-tags[data-vert=""] .nb-tag[data-i="3"] { translate: -50% 0; }
-.flows-body[data-lux="1"] .nb-tags[data-vert=""] .nb-tag:is([data-i="1"], [data-i="2"]) { background: var(--lx-dim); }
+.flows-body[data-lux="1"] .nb-tags[data-vert=""] .nb-tag:is([data-i="1"], [data-i="2"]) { background: var(--lx-pane); box-shadow: 0 0 5px 2px var(--lx-pane); }
 .flows-body[data-lux="1"] .nb-none { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 0 24px; color: var(--label-3); font: var(--lx-f-body); text-align: center; }
 
 .flows-body[data-lux="1"] #hmMetalsB { display: flex; flex-direction: column; padding-bottom: 6px; }
@@ -294,6 +297,7 @@
   .flows-body[data-lux="1"] .hx-m-x b { color: var(--label-2); font-weight: 400; }
   .flows-body[data-lux="1"] .hx > .ui-mod-h { height: 40px; padding: 12px 16px 8px; }
   .flows-body[data-lux="1"] .hx-b { padding: 0 16px 12px; }
+  .flows-body[data-lux="1"] .hx.is-t > .hx-b { margin-top: -23px; }
   .flows-body[data-lux="1"] .hx-fig { font-size: 56px; }
   .flows-body[data-lux="1"] .hx-hero-h { gap: 56px; padding: 4px 16px 14px; }
   .flows-body[data-lux="1"] .hx-f { gap: 48px; }
@@ -340,12 +344,6 @@
   .flows-body[data-lux="1"] .hx-nl > li:first-child .hx-n { padding-top: 0; }
   .flows-body[data-lux="1"] .hm-stage[data-bento] > #hmLeaders > .ui-mod-h { height: 32px; padding: 8px 14px 4px; }
   .flows-body[data-lux="1"] .hm-stage[data-bento] > #hmLeaders > .hx-b { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0 6px; margin-top: 0; padding: 0 10px 8px; }
-  .flows-body[data-lux="1"] .hm-stage[data-bento] > #hmMetals > .ui-mod-h { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .flows-body[data-lux="1"] .hm-stage[data-bento] #hmMetalsB { flex-direction: row; padding: 0; }
-  .flows-body[data-lux="1"] .hm-stage[data-bento] .hx-mt { grid-template: "b v" 16px "p p" minmax(0, 1fr) "s c" 14px / minmax(0, 1fr) auto; gap: 0 6px; padding: 8px 12px; }
-  .flows-body[data-lux="1"] .hm-stage[data-bento] .hx-mt + .hx-mt { background: linear-gradient(var(--sep), var(--sep)) 0 50% / 1px calc(100% - 20px) no-repeat; }
-  .flows-body[data-lux="1"] .hm-stage[data-bento] #hmVolB { position: static; }
-  .flows-body[data-lux="1"] .hm-stage[data-bento] .hx-vol-h { position: absolute; top: 8px; right: 14px; gap: 8px; padding: 0; }
   .flows-body[data-lux="1"] .hm-stage[data-bento] > #hmChg > .hx-b { padding: 0 12px 12px; }
   .flows-body[data-lux="1"] .hx-near-l { flex: 0 1 88px; min-height: 44px; }
   .flows-body[data-lux="1"] .hx-near-p { flex: 1 0 40px; }
@@ -374,7 +372,8 @@
   .flows-body[data-lux="1"] .hm-pager > button:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
 }
 @container hm (max-height: 539.98px) and (max-width: 959.98px) {
-  .flows-body[data-lux="1"] .hm-pager:not([hidden]) { position: sticky; bottom: 0; z-index: 3; background: var(--mat-side); }
+  .flows-body[data-lux="1"] .hm-stage[data-bento] { flex: 1 0 auto; }
+  .flows-body[data-lux="1"] .hm-pager:not([hidden]) { position: sticky; bottom: 0; z-index: 3; background: linear-gradient(var(--fill-4), var(--fill-4)), var(--surface-1); }
 }
 @container hm (min-width: 620px) and (max-width: 959.98px) and (max-height: 779.98px) {
   .flows-body[data-lux="1"] .hm-stage[data-bento] { min-height: 300px; }
@@ -392,9 +391,13 @@
   .flows-body[data-lux="1"] .hm-stage[data-bento] > #hmWatch { top: calc(50% + 4px); right: calc(33.3% + 3px); left: calc(33.4% + 3px); height: calc(50% - 4px); }
   .flows-body[data-lux="1"] .hm-stage[data-bento] > #hmEvents { left: calc(66.7% + 5px); height: 100%; }
 }
-@container hm (max-width: 339.98px) {
-  .flows-body[data-lux="1"] .hx-fig { font-size: 28px; }
-  .flows-body[data-lux="1"] .hx-f { gap: 10px; }
+@container hm (max-width: 619.98px) {
+  .flows-body[data-lux="1"] .hm-stage[data-bento] > #hmMetals > .ui-mod-h { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .flows-body[data-lux="1"] .hm-stage[data-bento] #hmMetalsB { flex-direction: row; padding: 0; }
+  .flows-body[data-lux="1"] .hm-stage[data-bento] .hx-mt { grid-template: "b v" 16px "p p" minmax(0, 1fr) "s c" 14px / minmax(0, 1fr) auto; gap: 0 6px; padding: 8px 12px; }
+  .flows-body[data-lux="1"] .hm-stage[data-bento] .hx-mt + .hx-mt { background: linear-gradient(var(--sep), var(--sep)) 0 50% / 1px calc(100% - 20px) no-repeat; }
+  .flows-body[data-lux="1"] .hm-stage[data-bento] #hmVolB { position: static; }
+  .flows-body[data-lux="1"] .hm-stage[data-bento] .hx-vol-h { position: absolute; top: 8px; right: 14px; left: 98px; justify-content: flex-end; padding: 0; }
 }
 
 .flows-body[data-lux="1"] .hm-sheet { width: min(880px, 92vw); max-width: none; height: fit-content; max-height: min(780px, 86dvh); margin: auto; padding: 0; overflow: hidden; border: 0; border-radius: var(--lx-r); corner-shape: superellipse(1.6); background: var(--surface-2); box-shadow: var(--d2-edge), var(--lift-3); -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--label-1); }
@@ -513,4 +516,17 @@
 }
 @container hx (max-width: 279.98px) {
   .flows-body[data-lux="1"] #hmLeanM { display: none; }
+}
+.flows-body[data-lux="1"] .hx-n.is-one .hx-n-h { display: block; white-space: nowrap; text-overflow: ellipsis; }
+@media (max-width: 359.98px) {
+  .flows-body[data-lux="1"] .hm-meta .hx-wd { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@container hm (max-width: 339.98px) {
+  .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-kpi { grid-template: "l l" auto "i i" minmax(0, 1fr) "v x" auto / auto minmax(0, 1fr); padding: 7px 9px; }
+  .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-kpi-x { justify-content: flex-end; }
+  .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-kpi-x > .is-c { display: none; }
+  .flows-body[data-lux="1"] #hmTideState .hx-stat { font-size: 0; }
+  .flows-body[data-lux="1"] .hx-fig { font-size: 28px; }
+  .flows-body[data-lux="1"] .hx-f { gap: 10px; }
+  .flows-body[data-lux="1"] .hm-stage[data-bento] .hx-mt { padding: 8px; }
 }
