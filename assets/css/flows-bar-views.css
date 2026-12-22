@@ -177,7 +177,7 @@
 @container qbv (max-width: 480px) {
   .qb-ans .qb-vf { gap: 8px 18px; }
   .qb-vf .is-lead .qv-g { width: 88px; }
-  :is(.qv-th, .qv-rows).is-sec { --cols: 150px minmax(24px, 1fr) 54px 30px 46px; gap: 0 5px; }
+  :is(.qv-th, .qv-rows).is-sec { --cols: 150px minmax(24px, 1fr) 54px 30px 50px; gap: 0 5px; }
   .qv-rows.is-sec > li { gap: 0 5px; }
   .qv-th.is-sec > :last-child, .qv-rows.is-sec > li > :last-child, .qv-ways > span { display: none; }
   .qv-rows.is-led > li, .qb-ans .qv-th.is-led { grid-template-columns: 118px minmax(40px, 1fr) 66px 52px; }

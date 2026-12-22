@@ -218,8 +218,8 @@ function marketRules(T) {
       if (v.dist) { const s = pool.map((x) => x[1]).sort((a, b) => a - b), mid = s.length / 2, med = s.length % 2 ? s[Math.floor(mid)] : (s[mid - 1] + s[mid]) / 2; check(near(v.dist.median, med, 1e-7 * Math.max(1, Math.abs(med))) && v.dist.counts.reduce((a, b) => a + b, 0) === s.length, at + "the median is the middle name and every name is in the strip"); }
       check(r.facts.length >= 8 && r.facts[0].put[0].p.startsWith(pool[0][0] + "."), at + "the first fact is the first name's");
     }
-    const vals = W.cellsOf(U, "si").map((x, i) => [U.t[i], x]).filter((x) => x[1] !== null).sort((x, y) => y[1] - x[1]), one = vals[40][0], got = rank({ column: "si", ticker: one }).view;
-    same([got.mark.t, got.mark.n, got.line.startsWith(one + "'s short interest")], [one, 41, true], "a name asked about is placed even when it is not among the first, and the line is about it");
+    const vals = W.cellsOf(U, "si").map((x, i) => [U.t[i], x]).filter((x) => x[1] !== null).sort((x, y) => y[1] - x[1]), one = vals[KIT.VIEW.rank + 6][0], got = rank({ column: "si", ticker: one }).view;
+    same([got.mark.t, got.mark.n, got.line.startsWith(one + "'s short interest")], [one, KIT.VIEW.rank + 7, true], "a name asked about is placed even when it is not among the first, and the line is about it");
     same([rank({ column: "ivp", order: "low" }).view.full, rank({ column: "si" }).view.full], [[0, 100], null], "A SHARE OF 100 IS DRAWN ON 0 TO 100");
     const day = rank({ column: "chg" }, DATA({ strips: LIVE })).view, night = rank({ column: "chg" }).view;
     const live = Object.entries(LIVE.rows).filter(([t, r]) => U.t.includes(t) && Array.isArray(r) && r[1] !== null).length;
@@ -370,7 +370,7 @@ function calendarRules(T) {
     same(who([[0, 2]], { when: { from: DAY, to: W.AHEAD[4] } }, [[1, 0], [2, 0]]), N(0) + " reports on " + D(2) + ". 2 names already traded theirs.", "and those that have traded are not said to be coming");
     same(who([[8, 7]], { when: { from: DAY, to: DAY } }, [[0, 0], [1, 0], [2, 0]]).replace(/, \S+ that day\.$/, "."), N(0) + ", " + N(1) + " and " + N(2) + " traded reports on Dec 7. " + N(0) + " is the largest.", "nor is a day gone by told without its names");
     const crowd = { ...U, cols: { ...U.cols, ed: ed.map((x, i) => (i % 3 ? 1 : x)) } }, busy = look({ name: "reports", days: 5, when: { from: TODAY, to: TODAY } }, DATA({ universe: crowd })).view, wide = look({ name: "reports", days: 5 }, DATA({ universe: crowd })).view;
-    same([busy.days[0].n > 20, busy.days[0].rows.length === Math.min(KIT.VIEW.rank, busy.days[0].n), Math.max(...wide.days.map((d) => d.rows.length))], [true, true, 9], "ONE DAY ASKED ABOUT IS LISTED DEEPER than a week of them");
+    same([busy.days[0].n > KIT.VIEW.rank, busy.days[0].rows.length, Math.max(...wide.days.map((d) => d.rows.length))], [true, KIT.VIEW.rank, 9], "ONE DAY ASKED ABOUT IS LISTED DEEPER than a week of them");
     const none = look({ name: "reports", days: 5, when: { from: "2027-05-03", to: "2027-05-04" } }).view;
     check(none.total === 0 && /^No screened name trades a report from May 3 to May 4\.$/.test(none.line), "a window with none says so (" + none.line + ")");
     const tech = U.sectors.indexOf("Technology"), far = { ...U, cols: { ...U.cols, ed: U.cols.ed.map((e, i) => (U.sec[i] === tech && e !== null && e <= 5 ? 9 : e)) } }, next = U.t.map((t, i) => ({ t, n: far.cols.ed[i], m: cap[i], s: U.sec[i] })).filter((x) => x.s === tech && x.n > 5 && x.n <= 21 && x.m !== null).sort((a, b) => b.m - a.m).slice(0, 12).sort((a, b) => a.n - b.n || b.m - a.m)[0], later = look({ name: "reports", days: 5, sector: "Technology" }, DATA({ universe: far })).view;
@@ -583,7 +583,7 @@ const PLANTS = [
   [nameRules, f("define"), "a rank out of one", [["formatFixed(100 * v, { dp: 0 }) + \" of 100\"", "formatFixed(v, { dp: 0 }) + \" of 100\""]]],
   [nameRules, f("beside"), "the lines not started together", [["round(x / a[0] - 1, 5)", "round(x / a[a.length - 1] - 1, 5)"]]],
   [nameRules, f("beside"), "two sessions under one day", [["one = quotes.every((q) => q.session === quotes[0].session)", "one = true"]]],
-  [nameRules, f("define"), "a figure in place of a meaning", [["place, next: askable(key, t || null), note: t && !has && ready ? \"No figure of its own is stored for \" + t + \".\" : null, line: d.what", "place, next: null, note: null, line: d.title + \".\""]]],
+  [nameRules, f("define"), "a figure in place of a meaning", [["place, next: askable(key, t || null) || askable(key, \"SPY\"), note: t && !has && ready ? \"No figure of its own is stored for \" + t + \".\" : null, line: d.what", "place, next: null, note: null, line: d.title + \".\""]]],
   [marketRules, f("market"), "the ranking turned round", [["rows.sort((a, b) => (order === \"low\" ? a.v - b.v : b.v - a.v)", "rows.sort((a, b) => (order === \"low\" ? b.v - a.v : a.v - b.v)"]]],
   [marketRules, f("market"), "an absent market value ranked as the smallest", [["&& (column !== \"mcap\" || v > 0)", ""]]],
   [marketRules, f("market"), "the day of a ranking never said", [["[lead + on + tail, lead + tail + \" That was\" + on + \".\"].find(", "[lead + tail, lead + tail].find("]]],
