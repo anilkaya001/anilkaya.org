@@ -5,6 +5,7 @@ middle number counts visual, feature and interface updates; the last number coun
 performance, latency, throughput and data-correctness updates since the last of those.
 `tests/flows-release.mjs` holds this log to `shared/flows-release.js`.
 
+## 2.78.0 · 2026-12-22 · feature · The odds on every name's chart, the Screener over every name and measure, and the Field
 ## 2.77.1 · 2026-12-22 · performance · Each page is sent one stylesheet holding only the rules it can use, and every change of page is carried
 ## 2.77.0 · 2026-12-22 · feature · Every page of Flows rebuilt in one design, for every member, on the desktop and the phone
 ## 2.76.0 · 2026-12-22 · feature · The Neuron's market brief says what the day did, what stands out and what is next
