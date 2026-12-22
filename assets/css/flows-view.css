@@ -66,6 +66,7 @@
 
 .vw-card { display: flex; min-width: 0; min-height: 0; padding: 0; overflow: clip; }
 .vw-flow { display: flex; flex-direction: column; flex: 1 1 auto; gap: 14px; min-width: 0; padding: 14px 16px 16px; overflow: auto; scrollbar-width: thin; }
+.vw-flow > * { flex: none; }
 .vw-ch { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; }
 .vw-ch h2 { margin: 0; white-space: nowrap; }
 .vw-at { margin: 0; overflow: hidden; color: var(--label-2); font: var(--t-caption); text-overflow: ellipsis; white-space: nowrap; }
@@ -109,12 +110,12 @@
 .vw[data-moving] .vw-others { opacity: 0.4; }
 .vw-others:empty { display: none; }
 .vw-others h3 { margin: 0; color: var(--label-3); font: var(--t-caption); }
-.vw-other { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 48px; padding: 6px 12px 6px 8px; border: 0; background: var(--fill-4); color: var(--label-1); text-align: left; cursor: pointer; }
+.vw-other { display: grid; grid-template-columns: 60px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 48px; padding: 6px 12px 6px 8px; border: 0; background: var(--fill-4); color: var(--label-1); text-align: left; cursor: pointer; }
 .vw-other:hover { background: var(--fill-3); }
 .vw-other b { display: block; overflow: hidden; font: 500 13px/1.3 var(--font-text); text-overflow: ellipsis; white-space: nowrap; }
-.vw-other small { display: block; overflow: hidden; color: var(--label-3); font: var(--t-caption); font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
+.vw-other small { display: block; color: var(--label-3); font: 400 11px/1.3 var(--font-text); font-variant-numeric: tabular-nums; }
 .vw-other strong { font: 500 15px/1 var(--font-text); font-variant-numeric: tabular-nums; }
-.vw-spark { width: 72px; height: 28px; fill: none; }
+.vw-spark { width: 60px; height: 28px; fill: none; }
 .vw-spark-0 { stroke: var(--sep-strong); stroke-width: 1; }
 .vw-spark-1 { stroke: var(--label-1); stroke-width: 1.5; stroke-linejoin: round; }
 .vw-in { display: none; }
@@ -163,7 +164,9 @@
   .vw-fit strong { font-size: 76px; }
   .vw-legs li { min-height: 36px; }
   .vw-figs { gap: 18px 20px; padding-top: 20px; }
-  .vw-other { min-height: 60px; }
+  .vw-other { grid-template-columns: 72px minmax(0, 1fr) auto; gap: 12px; min-height: 60px; }
+  .vw-other small { font: var(--t-caption); }
+  .vw-spark { width: 72px; }
   .vw-top { padding: 20px 22px 0; }
   .vw-end { padding-bottom: 18px; }
 }

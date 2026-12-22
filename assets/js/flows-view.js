@@ -246,8 +246,8 @@
       if (v < lo) lo = v;
     }
     if (!(hi > lo)) { hi = 1; lo = -1; }
-    const span = hi - lo;
-    st.want = { hi: Math.max(hi, 0.42 * span) * 1.1, lo: Math.min(lo, -0.24 * span) * 1.06 };
+    const span = hi - lo, L = stage.layout, floor = Math.min(lo, -0.24 * span) * 1.06, head = (L.crest + 13 - L.payTop) / (L.payBot - L.payTop);
+    st.want = { hi: Math.max(Math.max(hi, 0.42 * span) * 1.1, c && c.best !== null ? (hi - head * floor) / (1 - head) : 0), lo: floor };
     st.wantTall = 0;
     for (const f of [(x) => law.pdf(x), (x) => V.viewPdf(law, st.view, x)]) for (let i = 0; i <= n; i += 2) st.wantTall = Math.max(st.wantTall, f(Math.log(S[i] / law.F)) / S[i]);
   }
@@ -341,7 +341,7 @@
     if (el.hidden === on) el.hidden = !on;
     if (!on) return;
     const p = st.hover, x = Math.log(p / st.law.F), c = card(), v = c ? K.payAt(c, p) : null;
-    el.replaceChildren(h("b", null, F.px(p)), h("span", null, "Below it: market-implied " + F.pct(st.law.cdf(x), 0) + ", yours " + F.pct(V.viewCdf(st.law, st.view, x), 0)), v === null ? "" : h("span", { "data-tone": v > 0.5 ? "up" : v < -0.5 ? "down" : null }, usd(Math.round(v), true)));
+    el.replaceChildren(h("b", null, F.px(p)), h("span", null, "Below it: market-implied " + K.odds(st.law.cdf(x)) + ", yours " + K.odds(V.viewCdf(st.law, st.view, x))), v === null ? "" : h("span", { "data-tone": v > 0.5 ? "up" : v < -0.5 ? "down" : null }, usd(Math.round(v), true)));
   }
 
   const WHY = Object.freeze({
@@ -351,9 +351,9 @@
   });
   function implied() {
     const law = st.law, lv = st.card.engine.levels || {}, S = st.card.engine.spot, below = (p) => law.cdf(Math.log(p / law.F)), out = [["Market-implied by", F.day(st.list[st.at].expiry)], ["One standard deviation", "\u00b1" + F.pct(law.sd, 1)]];
-    if (lv.callWall > 0) out.push(["Above the call wall, " + F.strike(lv.callWall), F.pct(1 - below(lv.callWall), 0)]);
-    if (lv.putWall > 0) out.push(["Below the put wall, " + F.strike(lv.putWall), F.pct(below(lv.putWall), 0)]);
-    out.push(["Up 10% or more", F.pct(1 - below(S * 1.1), 0)], ["Down 10% or more", F.pct(below(S * 0.9), 0)]);
+    if (lv.callWall > 0) out.push(["Above the call wall, " + F.strike(lv.callWall), K.odds(1 - below(lv.callWall))]);
+    if (lv.putWall > 0) out.push(["Below the put wall, " + F.strike(lv.putWall), K.odds(below(lv.putWall))]);
+    out.push(["Up 10% or more", K.odds(1 - below(S * 1.1))], ["Down 10% or more", K.odds(below(S * 0.9))]);
     return out.map(([k, v]) => [k, v, null, null]);
   }
   const reason = () => (WHY[st.out && st.out.why] || [""])[0];
@@ -362,7 +362,7 @@
     const law = st.law, c = card(), [a, b] = st.goal, step = UI.viewStage.niceStep(b - a, count), rows = [];
     for (let p = Math.ceil(a / step) * step; p <= b + 1e-9; p += step) {
       const x = Math.log(p / law.F);
-      rows.push([F.px(p), F.pct(law.cdf(x), 0), F.pct(V.viewCdf(law, st.view, x), 0), F.px(V.ratioAt(law, st.view, x)) + "\u00d7", c ? usd(Math.round(K.payAt(c, p)), true) : DASH]);
+      rows.push([F.px(p), K.odds(law.cdf(x)), K.odds(V.viewCdf(law, st.view, x)), F.px(V.ratioAt(law, st.view, x)) + "\u00d7", c ? usd(Math.round(K.payAt(c, p)), true) : DASH]);
     }
     return [["Price", "Market below", "Yours below", "Ideal pays", "Structure"], rows];
   }

@@ -40,6 +40,10 @@ const BATTERY = {
     eq(K.labHref("SPY", "2027-01-15", []), "/flows/strategy/?view=lab&t=SPY&s=custom&expiry=2027-01-15", "and without");
   },
 
+  odds({ K }) {
+    eq([0.37, 0.005, 0.0049, 0, 0.9949, 0.995, 0.9999, 1].map(K.odds), ["37%", "1%", "<1%", "0%", "99%", ">99%", ">99%", "100%"], "a chance that is not certain is never printed as certain, nor one that is not nil as nil");
+  },
+
   opening({ K }) {
     const at = (days, monthlies = []) => K.openingOf(days.map((d) => ({ days: d, expiry: String(d) })), (e) => monthlies.includes(Number(e)));
     eq([at([2, 9, 31, 60]), at([10, 25, 32, 60], [25]), at([1, 2, 3]), at([2, 95]), at([2, 140]), at([])], [2, 1, 2, 1, 0, -1], "the expiry nearest thirty days, a monthly before a weekly nine days nearer, and one of this week only when nothing else is near");
@@ -178,6 +182,7 @@ const WRONG = [
   ["prices out of order are read", ["address"], KIT, [["p[0] < p[1] && p[1] < p[2]", "p[0] < p[2]"]]],
   ["a hole in the prices reads as zero", ["address"], KIT, [['(v.trim() === "" ? NaN : Number(v))', "Number(v)"], ["v > 0 && Number.isFinite(v)", "v >= 0 && Number.isFinite(v)"]]],
   ["the address keeps whole dollars", ["address"], KIT, [["UI.F.px(p)", "UI.F.px(p, 0)"]]],
+  ["a near certainty is printed as one", ["odds"], KIT, [["v >= 0.995 && v < 1 ? \">99%\" : ", ""]]],
   ["a weekly beats the monthly beside it", ["opening"], KIT, [["(monthly(r.expiry) ? 9 : 0)", "(monthly(r.expiry) ? 0 : 0)"]]],
   ["the page opens on tomorrow's expiry", ["opening"], KIT, [["(r.days < 5 ? 40 : 0)", "(r.days < 5 ? -40 : 0)"]]],
   ["the weakest idea opens", ["opening"], KIT, [["(b.grade || 0) - (a.grade || 0)", "(a.grade || 0) - (b.grade || 0)"]]],

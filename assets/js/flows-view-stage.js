@@ -51,8 +51,8 @@
 
   function layout(W, H, { head = 0, foot = 0 } = {}) {
     const phone = W < 620, axis = phone ? 40 : 46, top = head + (phone ? 38 : 46), payBot = H - foot - (phone ? 18 : 22);
-    const room = Math.max(120, payBot - top - axis), pay = Math.round(room * (phone ? 0.34 : 0.36)), base = payBot - pay - axis;
-    return { W, H, phone, x0: 0, x1: W, pad: phone ? 12 : 16, top, base, axis, payTop: base + axis, payBot, font: phone ? 11 : 12 };
+    const room = Math.max(120, payBot - top - axis), pay = Math.round(room * (phone ? 0.34 : 0.36)), base = payBot - pay - axis, ticks = base + (phone ? 30 : 34);
+    return { W, H, phone, x0: 0, x1: W, pad: phone ? 12 : 16, top, base, axis, ticks, crest: ticks + 14, payTop: base + axis, payBot, font: phone ? 11 : 12 };
   }
 
   function spread(items, gap, lo, hi) {
@@ -289,7 +289,7 @@
     }
 
     function axis(step, marks, say) {
-      const y1 = L.base + (L.phone ? 13 : 15), y2 = L.base + (L.phone ? 30 : 34), pill = L.phone ? 9 : 10;
+      const y1 = L.base + (L.phone ? 13 : 15), y2 = L.ticks, pill = L.phone ? 9 : 10;
       g.fillStyle = ink(P.one, 0.2); g.fillRect(L.x0, L.base, L.W, 1);
       const on = marks.filter((m) => m.at > lo && m.at < hi).map((m) => ({ ...m, x: xOf(m.at), w: measure(m.label, 500) + (m.main ? 14 : 0), pull: m.main ? 40 : 1 }));
       for (const m of on) if (!m.main) { g.fillStyle = ink(P[m.tone] || P.two, 1); g.fillRect(Math.round(m.x) - 0.5, L.base - 9, 1.5, 13); }
@@ -307,6 +307,7 @@
         if (x - w / 2 < L.pad || x + w / 2 > L.W - L.pad || x - w / 2 < last + (L.phone ? 12 : 18)) continue;
         last = x + w / 2;
         put(t, x, y2, ink(P.three, 1), { weight: 400 });
+        boxes.push({ a: x - w / 2, b: last, c: y2 - 6, d: y2 + 6, text: t });
       }
     }
 
@@ -338,8 +339,9 @@
       const soft = (x) => [-half, -half / 2, 0, half / 2, half].map((v) => at(idealY, x + v)), off = (x, h) => Math.min(...soft(x).map((v) => Math.abs(v - h)));
       if (off(mid, y) > 13) return [mid, y];
       const past = t.over ? Math.min(...soft(mid)) - 11 : Math.max(...soft(mid)) + 12;
-      if ((t.over ? y - past : past - y) <= 20 && past > L.payTop - 4 && past < L.payBot + 14) return [mid, past];
-      if (b > a) for (const k of [0.36, 0.64, 0.22, 0.78, 0.08, 0.92, 0, 1]) if (off(a + (b - a) * k, y) > 13) return [a + (b - a) * k, y];
+      if ((t.over ? y - past : past - y) <= 20 && past >= L.crest && past < L.payBot + 14) return [mid, past];
+      const inside = t.y + (t.over ? 14 : -13), rows = Math.abs(d.zero - t.y) > 30 ? [y, inside] : [y];
+      if (b > a) for (const h of rows) for (const k of [0.5, 0.36, 0.64, 0.22, 0.78, 0.08, 0.92, 0, 1]) if (off(a + (b - a) * k, h) > 13) return [a + (b - a) * k, h];
       return [mid, y];
     }
 

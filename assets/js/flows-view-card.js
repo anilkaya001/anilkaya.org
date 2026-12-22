@@ -63,10 +63,11 @@
   }
   function curve() {
     const box = $("vwStake"), [W, H] = room;
-    if (!held || W < 120 || H < 48) { delete box.dataset.key; box.replaceChildren(); return; }
+    if (!held || W < 120 || H < 28) { delete box.dataset.key; box.replaceChildren(); return; }
     const { data, card, kl, cap } = held, us = data.at, to = us[us.length - 1], vs = data.growth.map((v) => v / kl), low = Math.max(-0.45, Math.min(0, ...vs));
     if (same(box, [W, H, ...[kl * 1e7, card.share * 1e5, card.fit * 1e5, low * 1e3].map(Math.round)].join())) return;
-    const x = (u) => eighth(u / to * W), y = (v) => eighth(17 + (1 - v) / (1 - low) * (H - 35)), at = Math.min(card.share, cap), tall = y(low);
+    const slim = H < 56, w = slim ? Math.min(132, Math.round(W * 0.42)) : W, top = slim ? 5 : 17, foot = slim ? 5 : 18;
+    const x = (u) => eighth(u / to * w), y = (v) => eighth(top + (1 - v) / (1 - low) * (H - top - foot)), at = Math.min(card.share, cap), tall = y(low), stakeSaid = F.pct(at, 0) + " of wealth";
     const svg = s("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "If your view holds, growth peaks at " + gain(card.growth) + " with " + F.pct(card.share, 0) + " of wealth at risk. All your view is worth: " + gain(kl) + "." });
     const points = [];
     for (let i = 0; i < us.length; i++) {
@@ -77,16 +78,22 @@
     }
     const path = "M" + points.map(([u, v]) => x(u) + " " + y(v)).join("L"), end = x(points[points.length - 1][0]);
     s("path", { d: path + `L${end} ${y(0)}L0 ${y(0)}Z`, class: "vw-stake-a" }, svg);
-    s("path", { d: `M0 ${y(1)}H${W}`, class: "vw-stake-c" }, svg);
-    s("path", { d: `M0 ${y(0)}H${W}`, class: "vw-stake-0" }, svg);
+    s("path", { d: `M0 ${y(1)}H${w}`, class: "vw-stake-c" }, svg);
+    s("path", { d: `M0 ${y(0)}H${w}`, class: "vw-stake-0" }, svg);
     s("path", { d: `M${x(at)} ${y(card.fit)}V${tall}`, class: "vw-stake-c" }, svg);
     s("path", { d: path, class: "vw-stake-1" }, svg);
     s("circle", { cx: x(card.share), cy: y(card.fit), r: 3.5, class: "vw-stake-d" }, svg);
+    if (slim) {
+      s("text", { x: w + 14, y: H / 2 - 3, class: "vw-stake-n", text: "Growth peaks at " + gain(card.growth) }, svg);
+      s("text", { x: w + 14, y: H / 2 + 11, class: "vw-stake-t", text: (card.share > cap ? "capped at " : "with ") + stakeSaid }, svg);
+      box.replaceChildren(svg);
+      return;
+    }
     s("text", { x: 0, y: y(1) - 6, class: "vw-stake-t", text: "All your view is worth" }, svg);
     s("text", { x: W, y: y(1) - 6, class: "vw-stake-n", "text-anchor": "end", text: gain(kl) }, svg);
     const left = x(card.share) > W - 60;
     s("text", { x: x(card.share) + (left ? -9 : 9), y: y(card.fit) + 16, class: "vw-stake-n", "text-anchor": left ? "end" : "start", text: gain(card.growth) }, svg);
-    s("text", { x: x(at), y: H - 3, class: "vw-stake-n", "text-anchor": "middle", text: (card.share > cap ? "capped at " : "") + F.pct(at, 0) + " of wealth" }, svg);
+    s("text", { x: x(at), y: H - 3, class: "vw-stake-n", "text-anchor": "middle", text: (card.share > cap ? "capped at " : "") + stakeSaid }, svg);
     box.replaceChildren(svg);
   }
   new ResizeObserver(([e]) => { room = [Math.round(e.contentRect.width), Math.round(e.contentRect.height)]; curve(); }).observe($("vwStake"));
@@ -105,12 +112,12 @@
       ["Worst loss", usd(card.worst, true), "down"],
       card.best === null ? ["Best gain", "No cap"] : ["Best gain", usd(card.best, true), "up"],
       [be.length > 1 ? "Breakevens" : "Breakeven", be.length ? be.map((b) => F.px(b)).join(", ") : DASH],
-      ["Chance of profit", F.pct(card.chance.view, 0), null, "market-implied " + F.pct(card.chance.market, 0)],
+      ["Chance of profit", K.odds(card.chance.view), null, "market-implied " + K.odds(card.chance.market)],
       ["Growth-best stake", F.pct(Math.min(card.share, cap), 0), null, (card.share > cap ? "capped" : "arithmetic") + ", not advice"],
     ]);
     const rest = cards.map((c, i) => [c, i]).filter(([, i]) => i !== pick);
     if (settled && !same(others, rest.map(([c]) => c.name + legsSaid(c) + F.pct(c.fit, 0)).join("|") + span.join()))
-      others.replaceChildren(...(rest.length ? [h("h3", null, "Next nearest"), ...rest.map(([c, i]) => h("button", { type: "button", class: "vw-other", "data-i": String(i) }, spark(c, span), h("span", null, h("b", null, c.name), h("small", null, legsSaid(c))), h("strong", null, F.pct(c.fit, 0))))] : []));
+      others.replaceChildren(...(rest.length ? [h("h3", null, "Next nearest"), ...rest.map(([c, i]) => h("button", { type: "button", class: "vw-other", "data-i": String(i) }, spark(c, span), h("span", null, h("b", null, c.name), h("small", null, c.legs.map((l) => legWords(l).replace(/ /g, "\u00a0")).join(", "))), h("strong", null, F.pct(c.fit, 0))))] : []));
     stake(stakes, card, kl, cap);
     lab.hidden = false;
     if (lab.getAttribute("href") !== href) lab.setAttribute("href", href);

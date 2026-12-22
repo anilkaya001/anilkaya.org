@@ -9,7 +9,7 @@
     const p = String(q.get("p") || "").split(",").map((v) => (v.trim() === "" ? NaN : Number(v)));
     return { t: TICKER.test(t) ? t : null, e: DAY.test(e) ? e : null, p: p.length === 3 && p.every((v) => v > 0 && Number.isFinite(v)) && p[0] < p[1] && p[1] < p[2] ? p : null };
   }
-  const cents = (p) => String(Number(UI.F.px(p)));
+  const cents = (p) => String(Number(UI.F.px(p))), odds = (v) => (v >= 0.995 && v < 1 ? ">99%" : UI.F.pct(v, 0));
   function writeAddress({ t, e = null, p = null }) {
     const q = ["t=" + encodeURIComponent(t)];
     if (e) q.push("e=" + e);
@@ -64,6 +64,6 @@
   }
   const evens = (card) => card.breakevens.map((at) => ({ at, side: slopeAt(card, at) > 0 ? 1 : -1 }));
 
-  const viewKit = Object.freeze({ TICKER, DAY, LOT, readAddress, writeAddress, cents, labHref, openingOf, strongestOf, blend, glide, compare, payAt, slopeAt, corners, level, evens });
+  const viewKit = Object.freeze({ TICKER, DAY, LOT, readAddress, writeAddress, cents, odds, labHref, openingOf, strongestOf, blend, glide, compare, payAt, slopeAt, corners, level, evens });
   window.FlowsUI = Object.freeze(Object.assign({}, UI, { viewKit }));
 })();

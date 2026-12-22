@@ -13,12 +13,14 @@ const AXE = fs.readFileSync(createRequire(import.meta.url).resolve("axe-core/axe
 const NAMES = [["open", "hand", "look", "keys"], ["sad", "fit", "lab"], ["plants-a"], ["plants-b"]], argv = process.argv.join(" "), one = /--part=(\d)\/(\d)(?=\s|$)/.exec(argv), some = /--only=([\w,-]+)/.exec(argv);
 if (one) assert.ok(Number(one[2]) === NAMES.length && one[1] >= 1 && one[1] <= NAMES.length, `the parts are 1/${NAMES.length} to ${NAMES.length}/${NAMES.length}`);
 const RUNS = some ? some[1].split(",") : one ? NAMES[one[1] - 1] : NAMES.flat(), runs = (name) => RUNS.includes(name);
+const picked = (flag) => { const a = process.argv.find((v) => v.startsWith(flag + "=")); return new RegExp(a ? a.slice(flag.length + 1) : "."); }, sized = (rows) => rows.filter(([w, h]) => picked("--size").test(`${w}x${h}`));
 let checks = 0;
 const ok = (c, m) => { assert.ok(c, m); checks++; };
 const eq = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
 const clean = (faults, m) => { assert.deepEqual(faults, [], m); checks++; };
 const MINUS = "\u2212", DASH = "\u2014";
 const px = (v) => v.toFixed(2), pct = (v) => Math.round(v * 100) + "%";
+const odds = (v) => (v >= 0.995 && v < 1 ? ">99%" : v > 0 && v < 0.005 ? "<1%" : pct(v));
 const near = (a, b, tol) => Math.abs(a - b) <= tol;
 
 const texts = (page) => page.evaluate(() => {
@@ -96,6 +98,7 @@ const labelsClear = (page, label) => page.evaluate((name) => {
   const s = window.FlowsUI.view.stage, L = s.layout, all = s.labels, out = [];
   all.forEach((a, i) => {
     if (a.a < 0 || a.b > L.W || a.c < 0 || a.d > L.H) out.push(`${name}: "${a.text}" leaves the stage`);
+    if (a.text[0] === "+" && a.c < L.base + (L.phone ? 36 : 40) - 1) out.push(`${name}: "${a.text}" stands in the row of the axis`);
     for (const b of all.slice(i + 1)) if (Math.min(a.b, b.b) - Math.max(a.a, b.a) > 1 && Math.min(a.d, b.d) - Math.max(a.c, b.c) > 3) out.push(`${name}: "${a.text}" lies on "${b.text}"`);
   });
   if (!all.length) out.push(name + ": no label was drawn");
@@ -109,6 +112,7 @@ const fits = async (page, label, { scrolls = false } = {}) => {
   if (!scrolls && a.sh > a.ih) out.push(`${label}: the page scrolls ${a.sh - a.ih} px`);
   for (const c of a.clipped) out.push(`${label}: ${c}`);
   for (const s of a.small) out.push(`${label}: small target ${s}`);
+  out.push(...(await page.evaluate(() => ["vwLegs", "vwFigs", "vwOthers", "vwIn"].map((id) => document.getElementById(id)).filter((e) => e.getClientRects().length && e.scrollHeight - e.clientHeight > 1).map((e) => e.id + " spills " + (e.scrollHeight - e.clientHeight) + " px onto the row under it"))).map((m) => `${label}: ${m}`));
   const card = await page.evaluate(() => { const c = document.getElementById("vwFlow"), e = document.getElementById("vwEnd").getBoundingClientRect(), s = document.getElementById("vwStage").getBoundingClientRect(); return [getComputedStyle(c).overflowY === "auto" ? c.scrollHeight - c.clientHeight : 0, e.bottom - s.bottom]; });
   if (card[0] > 1) out.push(`${label}: the card hides ${card[0]} px`);
   if (card[1] > 1) out.push(`${label}: the presets leave the stage by ${card[1]} px`);
@@ -259,7 +263,7 @@ if (runs("look")) {
   const box = await m.page.locator("#vwPlot").boundingBox();
   await m.page.mouse.move(box.x + box.width * 0.7, box.y + box.height * 0.8);
   const h = await m.page.evaluate(() => [document.getElementById("vwRead").textContent, window.FlowsUI.view.state().hover]), v = await state(m.page), lawM = truth(DAYS.month).law, x = Math.log(h[1] / lawM.F);
-  eq(h[0], px(h[1]) + "Below it: market-implied " + pct(lawM.cdf(x)) + ", yours " + pct(viewCdf(lawM, v.view, x)) + whole(Math.round(pay(v.cards[0].legs, v.cards[0].cost, h[1]))), "HOVER: the price, both chances below it and the structure's result, in the title's place");
+  eq(h[0], px(h[1]) + "Below it: market-implied " + odds(lawM.cdf(x)) + ", yours " + odds(viewCdf(lawM, v.view, x)) + whole(Math.round(pay(v.cards[0].legs, v.cards[0].cost, h[1]))), "HOVER: the price, both chances below it and the structure's result, in the title's place");
   clean(m.errors, "nor here");
   await m.ctx.close();
 }
@@ -270,7 +274,7 @@ if (runs("keys")) {
   clean((await k.page.evaluate(focusAudit, 40)).bad, "every control shows its focus");
   await k.page.click("#vwTable");
   const rows = await k.page.evaluate(() => [...document.querySelectorAll("#vwRows tbody tr")].map((r) => [...r.children].map((c) => c.textContent))), c = await state(k.page), lawK = truth(DAYS.month).law;
-  ok(rows.length >= 8 && rows.every(([p, a, b, r, z]) => { const S = Number(p), y = Math.log(S / lawK.F); return a === pct(lawK.cdf(y)) && b === pct(viewCdf(lawK, c.view, y)) && r === px(ratioAt(lawK, c.view, y)) + "\u00d7" && z === whole(Math.round(pay(c.cards[0].legs, c.cards[0].cost, S))); }), "TABLE: the canvas has a twin in figures, each worked again here");
+  ok(rows.length >= 8 && rows.every(([p, a, b, r, z]) => { const S = Number(p), y = Math.log(S / lawK.F); return a === odds(lawK.cdf(y)) && b === odds(viewCdf(lawK, c.view, y)) && r === px(ratioAt(lawK, c.view, y)) + "\u00d7" && z === whole(Math.round(pay(c.cards[0].legs, c.cards[0].cost, S))); }), "TABLE: the canvas has a twin in figures, each worked again here");
   await k.page.keyboard.press("Escape");
   await k.page.click("#vwShare");
   await k.page.waitForFunction(() => document.getElementById("vwShare").textContent === "Copied");
@@ -317,14 +321,14 @@ if (runs("sad")) {
 }
 
 if (runs("fit")) {
-  for (const [w, h] of [[2560, 1440], [1920, 1080], [1440, 900], [1024, 768]]) {
+  for (const [w, h] of sized([[2560, 1440], [1920, 1080], [1440, 900], [1024, 768]])) {
     const m = await W.open({ width: w, height: h });
     clean(await fits(m.page, `${w}x${h}`), `${w}x${h}: one screen, nothing clipped, no small target, the card shows all of itself`);
     for (const id of ["quiet", "wild", "lower", "market"]) { await after(m.page, () => m.page.click(`#vwPresets [data-p="${id}"]`)); clean([...await fits(m.page, `${w}x${h} ${id}`), ...await labelsClear(m.page, `${w}x${h} ${id}`)], `${w}x${h}: and with the ${id} view`); }
     if (w === 2560) ok(await m.page.locator("#vwIn table").isVisible() && await m.page.locator("#vwIn tbody tr").count() >= 6, "2560x1440: the table stands in the card");
     await m.ctx.close();
   }
-  for (const [w, h] of [[390, 844], [360, 640], [320, 568]]) {
+  for (const [w, h] of sized([[390, 844], [360, 640], [320, 568]])) {
     const m = await W.open({ width: w, height: h, touch: true, dpr: 2 });
     clean(await fits(m.page, `${w}x${h}`, { scrolls: true }), `PHONE ${w}x${h}: no sideways scroll, nothing clipped`);
     clean(await labelsClear(m.page, `${w}x${h}`), `PHONE ${w}x${h}: labels clear`);
@@ -341,9 +345,10 @@ if (runs("fit")) {
       await after(m.page, async () => { await touch("touchStart", [[120, 420], [260, 420]]); for (let k = 1; k <= 6; k++) await touch("touchMove", [[120 - 8 * k, 420], [260 + 8 * k, 420]]); await touch("touchEnd", []); });
       ok((await state(m.page)).view.sL > now.view.sL * 1.2, "PHONE: a pinch widens it");
     }
+    for (const id of ["quiet", "wild", "lower"]) { await after(m.page, () => m.page.click(`#vwPresets [data-p="${id}"]`)); clean([...await fits(m.page, `${w}x${h} ${id}`, { scrolls: true }), ...await labelsClear(m.page, `${w}x${h} ${id}`)], `PHONE ${w}x${h}: and with the ${id} view`); }
     await m.ctx.close();
   }
-  for (const [w, h, touch] of [[1440, 900, false], [1024, 768, false], [390, 844, true]]) {
+  for (const [w, h, touch] of sized([[1440, 900, false], [1024, 768, false], [390, 844, true]])) {
     const m = await W.open({ width: w, height: h, touch, page: { design: false } });
     clean([...await fits(m.page, `${w}x${h}, the design switched off`, { scrolls: touch }), ...await labelsClear(m.page, `${w}x${h}`)], `${w}x${h}: and it stands as well where the new design is switched off`);
     clean(await headFaults(m.page, touch), `${w}x${h}: its title, name and switch stand on ${touch ? "two rows" : "one row"} there too`);
@@ -383,12 +388,13 @@ if (runs("plants-a") || runs("plants-b")) {
   const preset = (id, day = DAYS.month) => async (page) => { await after(page, () => page.click(`#vwPresets [data-p="${id}"]`)); return [...await readsAs(page, truth(day, id), id), ...await labelsClear(page, id)]; };
   const share = async (page) => { await after(page, () => page.click('#vwPresets [data-p="lower"]')); const q = new URLSearchParams((await texts(page)).url); return q.get("p") && q.get("e") ? [] : ["the address loses the view"]; };
   const sketch = async (page) => ((await texts(page)).at === "on the curve, before costs" ? [] : ["the card does not say it has no quotes"]);
+  const squeezed = async (page) => { await after(page, () => page.click('#vwPresets [data-p="quiet"]')); return [...await fits(page, "plant", { scrolls: true }), ...await labelsClear(page, "plant")]; };
   const PLANTS = [
     ["an expiry of today is offered", VIEWJS, [["if (!(days >= 1) ||", "if (!(days >= 0) ||"]], chips],
     ["a kinked curve is offered", VIEWJS, [["!V.smileGate(row.smile).sound || ", ""]], chips],
     ["the runner-up is printed as the winner", VIEWJS, [["const card = () => (st.out && st.out.cards[st.pick]) || null;", "const card = () => (st.out && (st.out.cards[1] || st.out.cards[0])) || null;"], ["pick: st.pick, span: st.goal", "pick: Math.min(1, st.out.cards.length - 1), span: st.goal"]], opened],
     ["a bought leg shows its bid", CARD, [["h(\"span\", null, F.px(l.qty > 0 ? l.ask : l.bid))", "h(\"span\", null, F.px(l.qty > 0 ? l.bid : l.ask))"]], opened],
-    ["the two chances are swapped", CARD, [["F.pct(card.chance.view, 0), null, \"market-implied \" + F.pct(card.chance.market, 0)", "F.pct(card.chance.market, 0), null, \"market-implied \" + F.pct(card.chance.view, 0)"]], opened],
+    ["the two chances are swapped", CARD, [["K.odds(card.chance.view), null, \"market-implied \" + K.odds(card.chance.market)", "K.odds(card.chance.market), null, \"market-implied \" + K.odds(card.chance.view)"]], opened],
     ["the stake is not capped", CARD, [["F.pct(Math.min(card.share, cap), 0), null", "F.pct(card.share, 0), null"]], preset("higher")],
     ["the lab link drops the sold side", KIT, [["l.sym + \"@\" + l.qty", "l.sym + \"@\" + Math.abs(l.qty)"]], opened],
     ["the two curves are swapped", VIEWJS, [["stage.market[i] = L.base - a;", "stage.market[i] = L.base - b;"], ["stage.yours[i] = L.base - b;", "stage.yours[i] = L.base - a;"]], picture],
@@ -409,11 +415,12 @@ if (runs("plants-a") || runs("plants-b")) {
     ["the page scrolls on a desk", CSS, [["height: 100dvh; min-height: 620px;", "height: 108dvh; min-height: 620px;"]], (page) => fits(page, "plant")],
     ["the header leans on the new design's sheet", CSS, [[".flows-body .flows-head.vw-head { display: flex; align-items: center; gap: 14px; padding: 0 0 10px; }", ""]], (page) => headFaults(page, false), { page: { design: false } }],
     ["the card is cut at 1024 by 768", CSS, [["@media (min-width: 900px) and (max-height: 859px) {", "@media (min-width: 9000px) {"]], (page) => fits(page, "plant"), { width: 1024, height: 768 }],
+    ["the legs lie on the figures", CSS, [[".vw-flow > * { flex: none; }", ""]], squeezed, { width: 1024, height: 768 }],
+    ["the best gain is written on the axis", VIEWJS, [["c && c.best !== null ? (hi - head * floor) / (1 - head) : 0", "0"]], squeezed, { width: 390, height: 844, touch: true }],
     ["the phone row runs off the side", CSS, [[".vw-presets { justify-content: flex-start; padding: 0 8px; overflow-x: auto; scrollbar-width: none; }", ".vw-stage { overflow: visible; } .vw-presets { justify-content: flex-start; padding: 0 8px; }"]], (page) => fits(page, "plant", { scrolls: true }), { width: 390, height: 844, touch: true }],
   ];
   const half = Math.ceil(PLANTS.length / 2), mine = [...(runs("plants-a") ? PLANTS.slice(0, half) : []), ...(runs("plants-b") ? PLANTS.slice(half) : [])];
-  const only = new RegExp((process.argv.find((v) => v.startsWith("--plant=")) || "--plant=.").slice(8));
-  for (const [name, file, pairs, judge, o = {}] of mine.filter(([n]) => only.test(n))) {
+  for (const [name, file, pairs, judge, o = {}] of mine.filter(([n]) => picked("--plant").test(n))) {
     const m = await W.open({ ...o, files: swap(file, pairs), settle: false });
     let faults;
     try { await settled(m.page); faults = await judge(m.page, true); } catch (e) { faults = [String(e.message).split("\n")[0]]; }
