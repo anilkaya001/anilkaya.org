@@ -1,0 +1,1 @@
+{"name": "lab-look-1", "class": "C", "group": "shard", "timing": false, "medianS": 60, "timeoutS": 600, "shard": 1, "command": "node lab-look.mjs --part=1", "files": ["lab-look.mjs"], "covers": []}

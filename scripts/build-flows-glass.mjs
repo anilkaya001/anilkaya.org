@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { deflateSync, inflateSync } from "node:zlib";
@@ -13,6 +13,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const G2_OUT = "assets/css/flows-g2.css";
 export const G2_DESIGN = "assets/css/flows-d2.css";
 export const G2_PREFIX = '.flows-body[data-design="2"]';
+export const G2_FINAL = '[data-lux="1"]';
 export const G2_SCOPE = `@scope (${G2_PREFIX}) to (svg > *)`;
 export const G2_TIER1 = "(corner-shape: superellipse(2))";
 export const G2_TIER2 = "(not (corner-shape: superellipse(2))) and (clip-path: shape(from 0 min(1px, 50%), curve to 1px 0 with 0 0 / 0 0, hline to calc(100% - 1px), close))";
@@ -26,9 +27,9 @@ export const G2_PILL_HEIGHTS = Object.freeze([
   Object.freeze({ selector: '.flows-body[data-design="2"] .fx-bar .ui-fresh', min: "44px", ctx: Object.freeze(["@media (max-width: 599.98px)"]) }),
 ]);
 
-export const G2_OWN_CLIP = Object.freeze([".mk-mt", ".mk-mt-b", ".mk-mt-d", ".mk-mt-f", ".mk-mt-u", ".mk-track", ".tl-pop-t", ".vd-bar", ".ftg-ft", ".ft-gchart"]);
+export const G2_OWN_CLIP = Object.freeze([".tl-pop-t", ".ftg-ft", ".ft-gchart"]);
 
-export const G2_TIGHT = Object.freeze([Object.freeze({ selector: ".mk-track .mk-bar", height: "18px" })]);
+export const G2_TIGHT = Object.freeze([]);
 
 const num = (n) => String(Number(n.toFixed(6)));
 const n4 = (n) => String(Number(n.toFixed(4)));
@@ -39,7 +40,7 @@ const PILL_VALUE = /^(?:var\(--r-pill\)|9{2,}px|100vmax|100vh|1e\dpx)$/;
 const ZERO_VALUE = /^0(?:px|%|em|rem)?$/;
 const KEYWORD = /^(?:inherit|unset|revert|revert-layer)$/;
 const INITIAL = /^initial$/;
-const SKIP_AT = /^@(?:keyframes|font-face|property|position-try|counter-style|page|font-feature-values)\b/;
+const SKIP_AT = /^@(?:view-transition|keyframes|font-face|property|position-try|counter-style|page|font-feature-values)\b/;
 const GROUP_AT = /^@(?:media|supports|container|layer|scope|starting-style)\b/;
 const OLD_TIER = /^@supports\s*\(\s*corner-shape\b/;
 const ENGINE_PART = /::-(?:webkit|moz|ms)-/;
@@ -238,7 +239,7 @@ function radiusOf(value) {
 
 function sheetOrder(root, pages) {
   const dir = path.join(root, "assets/css");
-  const all = readdirSync(dir).filter((f) => f.endsWith(".css") && (f === "base.css" || f.startsWith("flows")) && "assets/css/" + f !== G2_OUT && "assets/css/" + f !== GLASS_OUT).sort();
+  const all = readdirSync(dir).filter((f) => f.endsWith(".css") && (f === "base.css" || f.startsWith("flows")) && "assets/css/" + f !== G2_OUT && "assets/css/" + f !== GLASS_OUT && !f.startsWith("flows-lux")).sort();
   const before = new Map(all.map((f) => [f, new Set()]));
   for (const html of pages) {
     const seen = [...html.matchAll(/<link rel="stylesheet" href="\/assets\/css\/([\w.-]+\.css)\?v=\d+"/g)].map((m) => m[1]).filter((f) => before.has(f));
@@ -297,7 +298,17 @@ export async function buildGlass({ root = ROOT, circles = G2_CIRCLES, heights = 
     }
   }
   const files = sheetOrder(root, pages);
-  const rules = files.flatMap((f) => parseRules(readFileSync(path.join(root, "assets/css", f), "utf8"), f));
+  const read = (f) => parseRules(readFileSync(path.join(root, "assets/css", f), "utf8"), f);
+  const boxes = new Map();
+  if (existsSync(path.join(root, "assets/css/flows-lux.css"))) for (const r of read("flows-lux.css")) if (!r.ctx.length && r.selectors.includes(".flows-body" + G2_FINAL)) for (const [prop, value] of r.decls) if (/^--lx-r(?:-|$)/.test(prop)) boxes.set(value, `var(${prop})`);
+  const boxed = (r) => {
+    if (!r.decls.has("border-radius") || r.ctx.some((c) => OLD_TIER.test(c))) return false;
+    const [value] = important(r.decls.get("border-radius"));
+    return boxes.has(value) || /var\(--lx-r[-)]/.test(value) || r.decls.has("corner-shape");
+  };
+  const final = (r) => r.selectors.every((s) => s.includes(G2_FINAL)) || boxed(r);
+  const parsed = files.flatMap(read), rules = parsed.filter((r) => !final(r));
+  const finals = [...parsed.filter(final), ...readdirSync(path.join(root, "assets/css")).filter((f) => /^flows-lux[\w-]*\.css$/.test(f)).sort().flatMap(read)];
 
   const bySelector = new Map();
   for (const r of rules) for (const s of r.selectors) { if (!bySelector.has(s)) bySelector.set(s, []); bySelector.get(s).push(r); }
@@ -371,7 +382,7 @@ export async function buildGlass({ root = ROOT, circles = G2_CIRCLES, heights = 
   const scaled = (value) => { const px = known(value); return px === null ? `calc(${value} * ${num(corner.scale)})` : `${n4(px * corner.scale)}px`; };
   const boxOf = (value) => `min(calc(${value} * ${num(corner.scale)}), 50%)`;
 
-  const report = { files, radius: 0, zero: 0, pill: 0, round: 0, corners: 0, own: 0, inherit: 0, arcs: 0, tight: 0, paths: 0, loose: 0, cornerArcs: 0, pillArcs: 0, pillPaths: 0, pillLoose: 0, pillPlain: 0, heights: 0, clips: 0, rings: 0, reach: 0, lifted: 0, floor, pillFloor, unclipped: new Set(ownClip), pillSelectors: [...pillSelectors].filter((s) => !roundSelectors.has(s)).sort(), roundSelectors: [...roundSelectors].sort(), unmeasured: [], skipped: [], shapes: [] };
+  const report = { files, radius: 0, zero: 0, pill: 0, round: 0, corners: 0, own: 0, inherit: 0, final: 0, restated: 0, arcs: 0, tight: 0, paths: 0, loose: 0, cornerArcs: 0, pillArcs: 0, pillPaths: 0, pillLoose: 0, pillPlain: 0, heights: 0, clips: 0, rings: 0, reach: 0, lifted: 0, floor, pillFloor, unclipped: new Set(ownClip), pillSelectors: [...pillSelectors].filter((s) => !roundSelectors.has(s)).sort(), roundSelectors: [...roundSelectors].sort(), unmeasured: [], skipped: [], shapes: [] };
 
   const sized = new Map();
   const lengthOf = (r, props) => {
@@ -548,6 +559,27 @@ export async function buildGlass({ root = ROOT, circles = G2_CIRCLES, heights = 
     if (tall) emit(t2, entry.ctx || [], [entry.selector], pillBody(tall, ""));
   }
   for (const s of ownClip) emit(x2, [], [s], "--g2-k: initial !important; --g2-f: initial !important;");
+  const layer = (r) => (r.file === "flows-lux.css" ? 1 : /^flows-lux[\w-]*\.css$/.test(r.file) ? 2 : r.selectors.every((s) => s.includes(G2_FINAL)) ? 3 : 0);
+  const finalShape = (r, value) => {
+    if (r.decls.has("corner-shape")) return important(r.decls.get("corner-shape"))[0];
+    const { kind } = radiusOf(value);
+    return kind === "inherit" ? value : kind === "zero" || kind === "round" ? "round" : `superellipse(${num((kind === "pill" ? capsule : corner).k)})`;
+  };
+  const last = [...finals].sort((a, b) => layer(a) - layer(b)).filter((r) => !r.ctx.some((c) => OLD_TIER.test(c)));
+  const settled = new Set();
+  for (const r of last) {
+    if (!r.decls.has("border-radius")) continue;
+    const [stated, bang] = important(r.decls.get("border-radius")), value = boxes.get(stated) || stated;
+    emit(t1, r.ctx, r.selectors, d1(finalShape(r, value), value, bang));
+    emit(t2, r.ctx, r.selectors, d2(value, "none", false, bang));
+    report.restated += r.selectors.length;
+    for (const sel of r.selectors) settled.add(r.ctx.join(" ") + "\n" + sel);
+  }
+  report.final = settled.size;
+  for (const r of last) {
+    const ring = r.decls.has("outline-offset") ? important(r.decls.get("outline-offset"))[0] : null;
+    if (ring !== null && (ZERO_VALUE.test(ring) || LENGTH.test(ring))) emit(t2, r.ctx, r.selectors, `--g2-o: ${ZERO_VALUE.test(ring) ? "0px" : ring};`);
+  }
   report.unmeasured = [...missing].sort();
   report.unclipped = [...report.unclipped].sort();
   report.shapes = [...shapes.keys()];
