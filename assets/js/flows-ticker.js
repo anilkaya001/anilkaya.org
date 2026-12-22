@@ -545,7 +545,7 @@
       const spare = card.panels.levels && card.panels.levels.zeroGamma ? num(card.panels.levels.zeroGamma.atSpot) : null;
       UI.luxName.strip($("ftChips"), card, STATE.cardX, STATE.hist, {
         score: () => { const a = tell.score(), b = tell.agreement(); return { ...a, facts: a.facts.concat(b.facts), notes: a.notes.concat(b.notes) }; },
-        iv: () => { const a = tell.iv(); return { title: "Implied volatility, 30 days", facts: [["IV rank", ivr.v === null ? null : Math.round(ivr.v * 100) + " of 100"], ["Change on the day", a.facts[1][1]]] }; },
+        iv: () => { const a = tell.iv(); return { title: "Implied volatility, 30 days", facts: [["IV rank", ivr.v === null ? null : F.pct(ivr.v, 0).slice(0, -1) + " of 100"], ["Change on the day", a.facts[1][1]]] }; },
         gex: () => { const a = tell.gamma(); return { ...a, facts: [["Whole chain, the feed's figure", cx ? F.money(cx.usd1pct, true) : null], ["Strikes on this card", F.money(reg.bookGamma, true)], ["Chain re-priced at spot", spare === null ? null : F.money(spare, true)]].concat(a.facts.slice(1)) }; },
         flip: () => { const a = tell.gamma(); return { ...a, facts: [["Strikes on this card, per 1%", F.money(reg.bookGamma, true)], ["Chain re-priced at spot", spare === null ? null : F.money(spare, true)]].concat(a.facts.slice(1)) }; },
       });

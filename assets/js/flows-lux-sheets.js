@@ -176,7 +176,7 @@
   const UI = window.FlowsUI, L = UI && UI.lux;
   if (!L || UI.luxSheets) return;
   const { h, s, F, DASH, MINUS } = UI;
-  const { stage, svgIn, beam, point, smooth, pathOf, fade, clip, nextId, hue, toneOf, clamp, f1 } = L;
+  const { stage, svgIn, beam, point, smooth, pathOf, fade, clip, nextId, hue, toneOf, clamp, f1, f3 } = L;
   const DOT = " \u00b7 ";
   const phone = matchMedia("(max-width: 767.98px)");
   const put = (n, t) => { if (n.textContent !== t) n.textContent = t; };
@@ -187,16 +187,16 @@
     document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href, onload: done, onerror: done }));
   });
 
-  const lot = (v, sg) => (num(v) === null ? DASH : v === 0 ? "$0" : Math.abs(v) < 0.5 ? (v < 0 ? MINUS : "") + "<$1" : (v < 0 ? MINUS : sg ? "+" : "") + "$" + F.int(Math.abs(v)));
+  const lot = (v, sg) => F.int(v, sg).replace(/^([+\u2212]?<?)(?=\d)/, "$1$$");
   const odd = (v) => (num(v) === null ? DASH : v >= 0.995 ? ">99%" : v < 0.005 ? "<1%" : F.pct(v, 0));
   const word = (t) => { const x = String(t || "").replace(/-/g, " ").trim(); return x ? x[0].toUpperCase() + x.slice(1) : DASH; };
-  const strike = (k) => (num(k) === null ? DASH : Number.isInteger(k) ? String(k) : F.px(k, Math.abs(k * 10 - Math.round(k * 10)) < 1e-6 ? 1 : 2));
-  const legs = (st) => (st.legs || []).map((l) => (l.side > 0 ? "+" : MINUS) + (l.qty > 1 ? l.qty + "\u00d7" : "") + (l.type === "S" ? "stock" : strike(l.k) + l.type)).join(" ");
+  const strike = F.strike;
+  const legs = (st) => (st.legs || []).map((l) => (l.side > 0 ? "+" : l.side < 0 ? MINUS : "") + (l.qty > 1 ? l.qty + "\u00d7" : "") + (l.type === "S" ? "stock" : strike(l.k) + l.type)).join(" ");
   const txt = (svg, x, y, t, cls, anchor) => s("text", { class: cls || "lx-tx-3", x: f1(x), y: f1(y), "text-anchor": anchor || "start", text: t }, svg);
 
   function ticks(lo, hi, n) {
     const raw = (hi - lo) / Math.max(1, n), mag = 10 ** Math.floor(Math.log10(raw)), r = raw / mag, step = (r <= 1 ? 1 : r <= 2 ? 2 : r <= 2.5 ? 2.5 : r <= 5 ? 5 : 10) * mag, out = [];
-    for (let k = Math.ceil(lo / step - 1e-9); k * step <= hi + 1e-9 * step; k++) out.push(+(k * step).toFixed(8));
+    for (let k = Math.ceil(lo / step - 1e-9); k * step <= hi + 1e-9 * step; k++) out.push(Math.round(k * step * 1e8) / 1e8);
     return out;
   }
 
@@ -394,7 +394,7 @@
     const top = Math.max(1, ...cols.flatMap((c) => spots.map((v) => Math.abs(c.v.get(v) || 0))));
     host.replaceChildren(h("header", { class: "ls-ph" }, h("h3", null, "What it is worth"), h("span", null, "one lot"), seg),
       h("table", { class: "ls-heat" }, h("thead", null, h("tr", null, h("th", { scope: "col" }, "Price"), spots.map((v) => h("th", { scope: "col", "data-on": Math.abs(v / S - 1) < 0.001 ? "1" : null }, F.px(v, v < 20 ? 2 : 0), h("i", null, F.pct(v / S - 1, 0, true)))))),
-        h("tbody", null, cols.map((c) => h("tr", null, h("th", { scope: "row" }, c.t), spots.map((v) => { const q = num(c.v.get(v)); return h("td", { "data-tone": toneOf(q), style: q === null ? null : { "--a": (0.03 + 0.24 * Math.min(1, Math.abs(q) / top)).toFixed(3) } }, lot(q, true)); }))))));
+        h("tbody", null, cols.map((c) => h("tr", null, h("th", { scope: "row" }, c.t), spots.map((v) => { const q = num(c.v.get(v)); return h("td", { "data-tone": toneOf(q), style: q === null ? null : { "--a": f3(0.03 + 0.24 * Math.min(1, Math.abs(q) / top)) } }, lot(q, true)); }))))));
     return true;
   }
 
@@ -416,7 +416,7 @@
         h("div", null, h("span", null, "History implies"), h("b", null, w.sdP === null ? DASH : "\u00b1" + F.pct(w.sdP, 1)), h("i", null, w.sdP === null ? "no real-world law on this card" : "GARCH, not yet calibrated")),
         h("div", null, h("span", null, "Options against history"), h("b", null, gap === null ? DASH : F.pct(gap, 0, true)), h("i", null, gap === null ? "" : gap < 0 ? "narrower than history" : "wider than history"))),
       h("table", { class: "ls-tb ls-odds" }, h("caption", { class: "visually-hidden" }, "Chance of finishing beyond each level"), h("thead", null, h("tr", null, ["Finish", "Price", "Implied", "Real", "Gap, points"].map((t) => h("th", { scope: "col" }, t)))),
-        h("tbody", null, rows.map((r) => h("tr", { "data-side": r.above ? "up" : "down" }, h("th", { scope: "row" }, (r.above ? "Above " : "Below ") + (r.id.length > 2 ? r.label.toLowerCase() : r.label)), h("td", null, F.px(r.x)), h("td", { class: "ls-ice" }, F.pct(r.q, 1)), h("td", null, r.p === null ? DASH : F.pct(r.p, 1)), h("td", { class: "ls-gap" }, r.gap === null ? DASH : h("span", { style: { "--w": Math.min(1, Math.abs(r.gap) / 0.12).toFixed(3) }, "data-s": r.gap > 0 ? "more" : "less" }), r.gap === null ? null : F.signed(r.gap * 100, 1)))))));
+        h("tbody", null, rows.map((r) => h("tr", { "data-side": r.above ? "up" : "down" }, h("th", { scope: "row" }, (r.above ? "Above " : "Below ") + (r.id.length > 2 ? r.label.toLowerCase() : r.label)), h("td", null, F.px(r.x)), h("td", { class: "ls-ice" }, F.pct(r.q, 1)), h("td", null, r.p === null ? DASH : F.pct(r.p, 1)), h("td", { class: "ls-gap" }, r.gap === null ? DASH : h("span", { style: { "--w": f3(Math.min(1, Math.abs(r.gap) / 0.12)) }, "data-s": r.gap > 0 ? "more" : "less" }), r.gap === null ? null : F.signed(r.gap * 100, 1)))))));
       stage(pic, (el, W, H) => {
         const lo = Math.min(w.qq(0.004), w.pq ? w.pq(0.006) : Infinity), hi = Math.max(w.qq(0.996), w.pq ? w.pq(0.994) : 0), base = H - 40, top = 16, x0 = 6, xe = W - 6;
         const cells = w.cells(lo, hi, 96), peak = Math.max(...cells.map((c) => Math.max(c[1], c[2] || 0))) || 1, X = (v) => x0 + (v - lo) / (hi - lo) * (xe - x0), Y = (v) => base - v / peak * (base - top);
@@ -500,7 +500,7 @@
     const f = frame(m, { title: "Hedging grid", say: "What dealers would trade by the next close to stay hedged.", tools: null, body: [
       h("div", { class: "ls-c ls-hc" }, G ? pic : none("No scenario grid: it needs the open-interest book."), where ? h("section", { class: "ls-p" }, h("header", { class: "ls-ph" }, h("h3", null, "Where the book sits"), h("span", null, "share by expiry; dealers long calls, short puts")), where) : null),
       h("div", { class: "ls-c" }, h("div", { class: "ls-hrs" }, bars),
-        split.length ? pane("What moves it", "share of the variance", h("div", { class: "ls-split" }, split.map(([k, v]) => h("div", null, h("span", null, k), h("i", { "data-s": v < 0 ? "down" : "up", style: { "--w": (Math.abs(v) / big).toFixed(3) } }), h("b", null, F.pct(v, 0, true)))))) : null,
+        split.length ? pane("What moves it", "share of the variance", h("div", { class: "ls-split" }, split.map(([k, v]) => h("div", null, h("span", null, k), h("i", { "data-s": v < 0 ? "down" : "up", style: { "--w": f3(Math.abs(v) / big) } }), h("b", null, F.pct(v, 0, true)))))) : null,
         gp && Array.isArray(gp.g) ? pane("Through the session", "dealer gamma per 1%", clock) : null)] });
     if (G) stage(pic, (el, W, H) => {
       const rs = G.rows.map((r, i) => ({ ...r, i })).sort((a, b) => a.price - b.price), vals = G.cells.flat().filter(Boolean).map((c) => num(c.flow)).filter((v) => v !== null), hi = Math.max(0, ...vals), lo = Math.min(0, ...vals), y0 = 22, y1 = H - 34, x0 = 14, x1 = W - 118;
@@ -551,7 +551,7 @@
 
   const right = (cp) => h("span", { class: "ls-cp", "data-cp": cp, "aria-label": cp === "C" ? "Call" : "Put" }, cp);
   const contract = (k, cp, day) => h("th", { scope: "row" }, h("b", null, strike(k)), right(cp), h("i", null, F.day(day)));
-  const bar = (v, top, tone) =>  h("span", { class: "ls-bar", style: { "--w": top ? Math.min(1, Math.abs(v) / top).toFixed(3) : "0" }, "data-tone": tone || null, "aria-hidden": "true" });
+  const bar = (v, top, tone) =>  h("span", { class: "ls-bar", style: { "--w": top ? f3(Math.min(1, Math.abs(v) / top)) : "0" }, "data-tone": tone || null, "aria-hidden": "true" });
 
   const sc = (table) => { const el = h("div", { class: "ls-sc" }, table); requestAnimationFrame(() => whole(el)); return el; };
 
@@ -650,7 +650,7 @@
         do { step -= 0.5; laid = pile(near.map((q) => X(q.r) - mid), step); } while (step > 4 && Math.max(...laid.map((p) => p.lvl)) + 1.5 > (base - y0) / step);
         const R = step / 2 - Math.max(0.5, step * 0.08), svg = svgIn(el, W, H, "Daily moves of the past year at the price each would give"), at = near.map((q, i) => ({ q, x: mid + laid[i].col * step, y: base - (laid[i].lvl + 0.5) * step - 2 }));
         if (sig) {
-          for (const k of [1, 2, 3, 4]) for (const t of [1, -1]) { const px = X(t * k * sig); if (k * sig > lim) continue; s("path", { class: "lx-hair", d: `M${Math.round(px) + 0.5} ${y0 - 6}V${base}` }, svg); txt(svg, px, 13, (t > 0 ? "+" : MINUS) + k + "\u00d7", "lx-tx-2", "middle"); if (W > 560 || k % 2 === 0) { txt(svg, px, base + 17, price(S * Math.exp(t * k * sig)), "lx-tx-2", "middle"); txt(svg, px, base + 31, signed(Math.expm1(t * k * sig)), "lx-tx-3", "middle"); } }
+          for (const k of [1, 2, 3, 4]) for (const t of [1, -1]) { const px = X(t * k * sig); if (k * sig > lim) continue; s("path", { class: "lx-hair", d: `M${Math.round(px) + 0.5} ${y0 - 6}V${base}` }, svg); txt(svg, px, 13, F.signed(t * k) + "\u00d7", "lx-tx-2", "middle"); if (W > 560 || k % 2 === 0) { txt(svg, px, base + 17, price(S * Math.exp(t * k * sig)), "lx-tx-2", "middle"); txt(svg, px, base + 31, signed(Math.expm1(t * k * sig)), "lx-tx-3", "middle"); } }
           const bin = step / (mid - 12) * lim, curve = Array.from({ length: 97 }, (_, i) => { const z = -4 + i / 12, days252 = days.length * Math.exp(-z * z / 2) / Math.sqrt(2 * Math.PI) * bin / sig; return [X(z * sig), base - 2 - days252 * step]; });
           s("path", { d: smooth(curve), class: "ls-law" }, svg);
           const lip = curve[55]; if (W > 560) txt(svg, lip[0] + 12, lip[1] - 7, "a normal law", "lx-tx-3");
@@ -675,7 +675,7 @@
       const v = rel && rel.status === "ok" ? rel : null, basis = (rel && rel.basis) || {}, why = { pending: "The nightly writes this after the close.", absent: "Too little history: 120 of 126 sessions are needed.", market: "This is the market fund itself.", thin: "Too little history tonight.", failed: "The nightly relations could not be read." };
       kin.replaceChildren(h("header", { class: "ls-ph" }, h("h3", null, "Moves with"), h("span", null, v ? "beyond the market, " + basis.window + " sessions" : "")),
         !rel ? h("p", { class: "ls-none" }, "Reading\u2026") : !v ? h("p", { class: "ls-none" }, why[rel.status] || why.failed, rel.status === "failed" ? h("button", { type: "button", class: "ui-btn", onclick: () => { rel = null; drawKin(); readKin(); } }, "Retry") : null)
-          : v.partners.length ? h("ul", { class: "ls-kin" }, v.partners.map((q) => h("li", null, h("a", { href: "/flows/ticker/?t=" + encodeURIComponent(q.t) }, q.t), h("i", { "aria-hidden": "true", style: { "--w": Math.max(0, Math.min(1, q.r)).toFixed(3) } }), h("b", null, F.px(q.r, 2))))) : h("p", { class: "ls-none" }, "No name moves with it beyond the market."),
+          : v.partners.length ? h("ul", { class: "ls-kin" }, v.partners.map((q) => h("li", null, h("a", { href: "/flows/ticker/?t=" + encodeURIComponent(q.t) }, q.t), h("i", { "aria-hidden": "true", style: { "--w": f3(Math.max(0, Math.min(1, q.r))) } }), h("b", null, F.px(q.r, 2))))) : h("p", { class: "ls-none" }, "No name moves with it beyond the market."),
         v ? h("p", { class: "ls-key" }, "Beta ", h("b", null, F.px(v.beta, 2)), " to " + basis.market + ", which explains ", h("b", null, F.pct(v.r2, 0)), " of its days.") : null);
     }
     const readKin = () => ML.read.related(T).then((v) => { rel = v && typeof v.status === "string" ? v : { status: "failed" }; }, () => { rel = { status: "failed" }; }).then(() => { if (m.contains(kin)) drawKin(); });
@@ -708,7 +708,7 @@
       const btns = new Map(), narrow = W < 640;
       el.toggleAttribute("data-list", narrow);
       if (narrow) {
-        el.replaceChildren(...net.columns.map((c) => h("section", { class: "ls-nl" }, h("h4", null, c.title), c.nodes.map((n) => { const up = net.parts.filter((p) => p.nodes[c.index] === n.id && BOUGHT.has(p.nodes[0])).reduce((a, p) => a + p.v, 0), big = Math.max(...c.nodes.map((q) => q.v)); return h("div", null, h("span", null, n.label), h("i", { "aria-hidden": "true", style: { "--w": (n.v / big).toFixed(3), "--u": (up / n.v).toFixed(3) } }), h("b", null, money(n.v)), h("em", null, share(n))); }))));
+        el.replaceChildren(...net.columns.map((c) => h("section", { class: "ls-nl" }, h("h4", null, c.title), c.nodes.map((n) => { const up = net.parts.filter((p) => p.nodes[c.index] === n.id && BOUGHT.has(p.nodes[0])).reduce((a, p) => a + p.v, 0), big = Math.max(...c.nodes.map((q) => q.v)); return h("div", null, h("span", null, n.label), h("i", { "aria-hidden": "true", style: { "--w": f3(n.v / big), "--u": f3(up / n.v) } }), h("b", null, money(n.v)), h("em", null, share(n))); }))));
         return;
       }
       const label = 148, xs = net.columns.map((c, j) => Math.round(j * (W - label - 12) / Math.max(1, net.columns.length - 1))), g = river(net, { H: H - 6, top: 30, gap: 16, xs, bar: 7 });

@@ -35,7 +35,8 @@
   }
 
   const th = (n) => n + (n % 100 > 10 && n % 100 < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
-  const placed = (r) => (!r ? "" : r.top ? "highest of " + r.n : r.low ? "lowest of " + r.n : th(bound(Math.round(r.p * 100), 1, 99)) + " pct of " + r.n);
+  const centile = (p) => Math.floor(100 * p + 0.5 + 1e-9);
+  const placed = (r) => (!r ? "" : r.top ? "highest of " + r.n : r.low ? "lowest of " + r.n : th(bound(centile(r.p), 1, 99)) + " pct of " + r.n);
   const far = (r) => (r ? Math.abs(2 * r.p - 1) : 0.4);
 
   function unpack(series) {
@@ -283,7 +284,7 @@
   const UI = window.FlowsUI, L = UI && UI.lux;
   if (!L || UI.luxName) return;
   const { h, s, F, DASH } = UI;
-  const { stage, svgIn, beam, point, smooth, pathOf, rule, fam, toneOf, hue, f1, fade, nextId } = L;
+  const { stage, svgIn, beam, point, smooth, pathOf, rule, fam, toneOf, hue, f1, f3, fade, nextId } = L;
   const POP = { "aria-haspopup": "dialog", "aria-controls": "fxPop", "aria-expanded": "false" };
   const put = (n, t) => { if (n.textContent !== t) n.textContent = t; };
 
@@ -638,7 +639,7 @@
     stage(el, (host, W, H) => {
       const svg = svgIn(host, W, H, "The score over its last " + rows.length + " scored sessions"), zero = Math.round(H / 2) + 0.5, X = (i) => (i + 0.5) / rows.length * W, half = Math.max(1, Math.min(5, W / rows.length * 0.42));
       s("path", { class: "lx-rule-l", d: `M0 ${zero}H${W}` }, svg);
-      rows.forEach((r, i) => { const y = zero - r.score / 100 * (H / 2 - 2), on = i === rows.length - 1; if (on) beam(svg, `M${f1(X(i))} ${zero}V${f1(y)}`, { tone: toneOf(r.score), w: half * 1.6, k: 0.8, cap: "butt" }); else s("rect", { x: f1(X(i) - half / 2), y: f1(Math.min(y, zero)), width: f1(half), height: f1(Math.max(1, Math.abs(y - zero))), fill: hue(toneOf(r.score)), "fill-opacity": (0.28 + 0.5 * Math.abs(r.score) / 100).toFixed(2) }, svg); });
+      rows.forEach((r, i) => { const y = zero - r.score / 100 * (H / 2 - 2), on = i === rows.length - 1; if (on) beam(svg, `M${f1(X(i))} ${zero}V${f1(y)}`, { tone: toneOf(r.score), w: half * 1.6, k: 0.8, cap: "butt" }); else s("rect", { x: f1(X(i) - half / 2), y: f1(Math.min(y, zero)), width: f1(half), height: f1(Math.max(1, Math.abs(y - zero))), fill: hue(toneOf(r.score)), "fill-opacity": f3(0.28 + 0.5 * Math.abs(r.score) / 100) }, svg); });
     });
     return h("div", { class: "ln-sig" }, el, list);
   }

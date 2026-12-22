@@ -119,7 +119,7 @@
 
   const UI = window.FlowsUI, L = UI && UI.lux;
   if (!L || UI.luxWall) return;
-  const { h, F, DASH } = UI, { rule, toneOf } = L, $ = (id) => document.getElementById(id);
+  const { h, F, DASH } = UI, { rule, toneOf, f3 } = L, $ = (id) => document.getElementById(id);
   const src = document.querySelector('i[data-defer="wall"][data-css]');
   const styled = new Promise((done) => {
     if (!src) { done(true); return; }
@@ -145,7 +145,7 @@
     host.classList.add("lw");
     host.replaceChildren(h("header", { class: "lw-h" }, h("div", { class: "lw-t", id: "ftPickerT", role: "heading", "aria-level": "1" }, o.title), say, retry, back), box);
 
-    const line = (r, named) => { const a = h("a", { class: "lw-r" + (named ? " is-named" : ""), href: href(r.t), tabindex: "-1", "data-tone": r.chg === null ? null : toneOf(r.chg), style: { "--k": lit(r.m).toFixed(2) }, title: [nameOf(r.t), r.chg === null ? "its change is not in the screen" : ""].filter(Boolean).join(", ") || null, "aria-label": r.t + (nameOf(r.t) ? ", " + nameOf(r.t) : "") + ", " + (r.chg === null ? "its change is not in the screen" : pct(r.chg)) }, h("b", null, r.t), named ? h("span", null, nameOf(r.t)) : null, named ? h("em", null, r.cap === null ? "" : F.money(r.cap)) : null, named ? h("em", null, r.m === null ? "" : r.m !== 0 && Math.abs(r.m) < 0.05 ? "<0.1" : F.signed(r.m, 1)) : null, h("i", null, pct(r.chg))); a.lwr = r; return a; };
+    const line = (r, named) => { const a = h("a", { class: "lw-r" + (named ? " is-named" : ""), href: href(r.t), tabindex: "-1", "data-tone": r.chg === null ? null : toneOf(r.chg), style: { "--k": f3(lit(r.m)) }, title: [nameOf(r.t), r.chg === null ? "its change is not in the screen" : ""].filter(Boolean).join(", ") || null, "aria-label": r.t + (nameOf(r.t) ? ", " + nameOf(r.t) : "") + ", " + (r.chg === null ? "its change is not in the screen" : pct(r.chg)) }, h("b", null, r.t), named ? h("span", null, nameOf(r.t)) : null, named ? h("em", null, r.cap === null ? "" : F.money(r.cap)) : null, named ? h("em", null, r.m === null ? "" : r.m !== 0 && Math.abs(r.m) < 0.05 ? "<0.1" : F.signed(r.m, 1)) : null, h("i", null, pct(r.chg))); a.lwr = r; return a; };
     function block(p, phone) {
       const g = p.g, cut = S.open || (phone && S.all.has(g.name)) ? { list: g.rows, more: 0 } : shown(g, p), spread = known(g.rows.map((r) => r.m)), plot = spread.length > 5 || !phone ? h("span", { class: "lx-plot lw-m", "aria-hidden": "true" }) : null;
       const whole = !S.open && !cut.more && !S.all.has(g.name), press = whole || S.open ? { role: "heading", "aria-level": "2" } : { type: "button", tabindex: "-1", "aria-label": g.name + ", " + g.rows.length + " names" + (g.up === null ? "" : ", " + F.pct(g.up, 0) + " up") + (cut.more ? ", show them all" : ", show fewer"), onclick: () => (phone ? (S.all.has(g.name) ? S.all.delete(g.name) : S.all.add(g.name), draw(true)) : drill(g.name)) };
@@ -219,7 +219,7 @@
   async function partners(ticker) {
     if (!held.with.has(ticker)) held.with.set(ticker, get("/api/flows/relations?t=" + encodeURIComponent(ticker)));
     const r = await held.with.get(ticker), list = r && r.status === "ok" && Array.isArray(r.partners) ? r.partners.filter((p) => p && typeof p.t === "string" && num(p.r) !== null) : [];
-    return list.length ? panel({ title: "Moves with", sub: "beyond the market", body: list.slice(0, 5).map((p) => h("a", { class: "lw-q", role: "listitem", href: href(p.t) }, h("span", null, p.t), h("span", { class: "lw-bar", "aria-hidden": "true", style: { "--w": clamp(Math.abs(p.r), 0, 1).toFixed(3) } }), h("b", null, F.px(p.r, 2)))) }) : null;
+    return list.length ? panel({ title: "Moves with", sub: "beyond the market", body: list.slice(0, 5).map((p) => h("a", { class: "lw-q", role: "listitem", href: href(p.t) }, h("span", null, p.t), h("span", { class: "lw-bar", "aria-hidden": "true", style: { "--w": f3(clamp(Math.abs(p.r), 0, 1)) } }), h("b", null, F.px(p.r, 2)))) }) : null;
   }
 
   async function lite(card, hosts) {

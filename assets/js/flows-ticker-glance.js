@@ -1023,10 +1023,8 @@
   }
 
   function strikeView(m, row) {
-    const xp = m.xp, dom = domainOf(row, xp.q, m), span = m.y1 - m.y0, unit = 10 ** Math.floor(Math.log10(span / 4)), step = [1, 2, 2.5, 5, 10].map((k) => k * unit).find((k) => span / k <= 5) || 10 * unit;
-    const axis = [];
-    for (let K = Math.ceil(m.y0 / step) * step; K <= m.y1 + 1e-9; K += step) axis.push(+K.toFixed(4));
-    return { row, dom, lo: m.y0, hi: m.y1, spot: m.S, marks: m.levels, strikes: xp.strikes, axis, traded: xp.basis === "traded", ticks: dom.lo === null ? [] : ivTicks(dom.lo, dom.hi, 3), day: F.day(row.expiry), say: railReading(m, row), why: xp.why, word: (v) => (xp.basis === "traded" ? F.num(v) : F.money(v, true)) };
+    const xp = m.xp, dom = domainOf(row, xp.q, m);
+    return { row, dom, lo: m.y0, hi: m.y1, spot: m.S, marks: m.levels, strikes: xp.strikes, axis: niceTicks(m.y0, m.y1, 4), traded: xp.basis === "traded", ticks: dom.lo === null ? [] : ivTicks(dom.lo, dom.hi, 3), day: F.day(row.expiry), say: railReading(m, row), why: xp.why, word: (v) => (xp.basis === "traded" ? F.num(v) : F.money(v, true)) };
   }
 
   function miniRail(m, row, W, o) {
