@@ -304,6 +304,9 @@ for (const name of RT_STRIKES.routes) {
 const TICKER_STRIKES = { od: "DIR-2026-12-07-26", bytes: 2322, gzip: 797, deferredBytes: 1201, why: "the same direction on a name's page: flows-ticker.js asks the rail for gs (6 B eager), the glance draws the chosen expiry's gamma bars from the feed's live book when it covers four in five of the card's strikes and its scale is within a half and twice the nightly book's, and says live, when and how many strikes, or why the nightly book stands (2,316 B eager), and the deferred live layer hands it the live book and repaints the rail at most every five seconds" };
 CEILING_KIB.tickerPage += TICKER_STRIKES.bytes / 1024;
 GZIP_KIB.tickerPage += TICKER_STRIKES.gzip / 1024;
+const TICKER_VOL_SPLIT = { od: "OVERHAUL-9", bytes: 9700, gzip: 1900, deferBytes: 28560, why: "the overhaul: the Volatility module (the cone against its own year, the smile, the skew, the spread between implied and realised) leaves flows-ticker.js for the deferred group volread, because no first screen shows it: 296,940 to 270,410 B raw. The new name page's own wiring in flows-ticker.js and flows-ticker-glance.js had taken 13,600 B, so the page ends 26 KB lighter than with it and the ceiling falls by 9,700 B raw and 1,900 B gzip" };
+CEILING_KIB.tickerPage -= TICKER_VOL_SPLIT.bytes / 1024;
+GZIP_KIB.tickerPage -= TICKER_VOL_SPLIT.gzip / 1024;
 const RT_FALL = { od: "DIR-2026-12-07-30", bytes: 458, gzip: 90, routes: RT_HALTS.routes, why: "the owner's direction of 2026-12-07, item 30, a Waterfall of the option prints with the shape of informed buying: the rail client carries the tenth topic, wf (the flagged prints the hub's rule scores on the all-names prints channel), as an append ring of 500 with its grace, and the waterfall() reader the Waterfall page calls; flows-rt.js is eager on these nine routes, so each carries the same bytes (39,676 to 40,134 raw)" };
 for (const name of RT_FALL.routes) {
   CEILING_KIB[name] += RT_FALL.bytes / 1024;
@@ -535,7 +538,7 @@ const judge = (row, bases = BASES) => {
 
 
 const DEFERRED = {
-  tickerPage: { groups: { surface: ["/assets/js/flows-quant-lsv.bundle.js", "/assets/js/flows-ticker-surface.js"], movelab: "/assets/js/flows-ticker-movelab.js", network: "/assets/js/flows-ticker-network.js", live: "/assets/js/flows-ticker-live.js", private: "/assets/js/flows-ticker-private.js", "nn-orb": "/assets/js/flows-nn-orb.js", response: ["/assets/js/flows-research-model.bundle.js", "/assets/js/flows-ticker-response.js"], fin: "/assets/js/flows-ticker-fin.js", volmap: "/assets/js/flows-ticker-volmap.js", bars: ["/assets/js/flows-bars-ind.js", "/assets/js/flows-bars.js"] } },
+  tickerPage: { groups: { surface: ["/assets/js/flows-quant-lsv.bundle.js", "/assets/js/flows-ticker-surface.js"], movelab: "/assets/js/flows-ticker-movelab.js", network: "/assets/js/flows-ticker-network.js", live: "/assets/js/flows-ticker-live.js", volread: "/assets/js/flows-ticker-vol.js", private: "/assets/js/flows-ticker-private.js", "nn-orb": "/assets/js/flows-nn-orb.js", response: ["/assets/js/flows-research-model.bundle.js", "/assets/js/flows-ticker-response.js"], fin: "/assets/js/flows-ticker-fin.js", volmap: "/assets/js/flows-ticker-volmap.js", bars: ["/assets/js/flows-bars-ind.js", "/assets/js/flows-bars.js"] } },
   unusualPage: { groups: { net: "/assets/js/flows-net.js", netmap: "/assets/js/flows-net-map.js", "flow-below": "/assets/js/flows-unusual-below.js" }, modules: ["uaTimelineCard", "uaNamesCard", "uaUrgencyCard", "uaFeedCard", "uaSurpriseCard"] },
   marketPage: { groups: { "mk-floor": ["/assets/js/flows-market-floor.js"], "mk-tide": ["/assets/js/flows-market-tide.js"], "mk-sectors": ["/assets/js/flows-market-sectors.js"], "mk-volatility": ["/assets/js/flows-market-vol.js"], "mk-flow": ["/assets/js/flows-net.js", "/assets/js/flows-lux-net.js", "/assets/js/flows-market-flow.js"] } },
   sidePage: { groups: { "bd-peek": ["/assets/js/flows-boards-peek.js"], "bd-mine": ["/assets/js/flows-boards-mine.js"] } },
@@ -576,6 +579,7 @@ const DEFERRED_KIB = {
 };
 const DARK_POOL_TIME = { bytes: 107, why: "lane 2 math audit: the Market page's dark-pool list drops canceled prints, prints its times in TRT through F.time and its prices through F.px, and says how many canceled prints it left out, measured as 58,946 to 59,053 B raw in the deferred flows-market-below.js" };
 DEFERRED_KIB.marketPage += DARK_POOL_TIME.bytes / 1024;
+DEFERRED_KIB.tickerPage += TICKER_VOL_SPLIT.deferBytes / 1024;
 DEFERRED_KIB.tickerPage += TICKER_PRINTS.deferredBytes / 1024;
 DEFERRED_KIB.tickerPage += TICKER_NETFLOW.deferredBytes / 1024;
 DEFERRED_KIB.tickerPage += TICKER_STRIKES.deferredBytes / 1024;

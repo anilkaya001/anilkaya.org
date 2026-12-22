@@ -107,6 +107,7 @@ async function mount(page, card, o = {}) {
   const query = o.query !== undefined ? o.query : ticker ? "?t=" + encodeURIComponent(ticker) : "";
   await page.goto("https://example.test/flows/ticker/" + query + (o.hash ? "#" + o.hash : ""));
   await page.waitForFunction(() => { const s = document.getElementById("ftStatus"); return s && s.textContent !== "Loading the name…"; }, null, { timeout: 15000 });
+  await page.waitForFunction(() => !document.querySelector("#m-vol[data-wait]"), null, { timeout: 15000 }).catch(() => {});
   await page.evaluate(() => document.fonts && document.fonts.ready);
   await page.waitForTimeout(o.settle || 250);
   if (!o.glance) {

@@ -1589,6 +1589,7 @@ export function tickerPage({ username = "", scenes = false, privateLens = false,
     <p data-k="wh-pending" data-w="Pending">Publishes with tonight&#39;s run.</p>
     <p data-k="legacy-vo">This card was built before the volatility and quality readings became gauges, so they are withheld rather than redrawn under a meaning they did not have.</p>
   </div>
+  <i hidden data-defer="volread" data-src="${v("/assets/js/flows-ticker-vol.js")}"></i>
   <i hidden data-defer="movelab" data-src="${v("/assets/js/flows-ticker-movelab.js")}" id="ftMoveLab"></i>
   <i hidden data-defer="network" data-src="${v("/assets/js/flows-ticker-network.js")}" data-css="${v("/assets/css/flows-ticker-network.css")}" id="ftNetwork"></i>
   <i hidden data-defer="volmap" data-src="${v("/assets/js/flows-ticker-volmap.js")}" data-css="${v("/assets/css/flows-ticker-volmap.css")}" id="ftVolMap"></i>

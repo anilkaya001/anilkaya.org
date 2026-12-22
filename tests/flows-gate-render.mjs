@@ -121,7 +121,7 @@ const facts = (page, card) => page.evaluate(({ card }) => {
 
 async function lower(page) {
   await page.locator(".ft-dock-a").click();
-  await page.waitForSelector("#m-vol", { timeout: 10000 });
+  await page.waitForSelector("#m-vol:not([data-wait])", { timeout: 10000 });
   await page.waitForTimeout(250);
   return page.evaluate(async () => {
     const seg = (root) => [...root.querySelectorAll('[role="radio"], [role="tab"], .ui-seg button, .ui-seg-b')].map((b) => b.textContent.trim());
