@@ -79,7 +79,6 @@ const SHEETS = {
   popover: ["#fxFresh", ".ui-pop", ".ui-pop-x"],
   dialog: ['.fx-bar .fx-mem[data-member-open="list"]', "#fmList", ".fm-x"],
   neuron: [".orc-orb", ".orc-sheet", ".orc-close"],
-  ask: ["#fxTabAsk", ".ak-dock-panel", ".ak-dock-close"],
 };
 const stands = (q) => { const e = document.querySelector(q), r = e && e.getBoundingClientRect(); return Boolean(r && r.height > 60 && r.top < innerHeight - 60 && e.checkVisibility({ visibilityProperty: true })); };
 

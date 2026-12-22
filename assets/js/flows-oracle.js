@@ -272,7 +272,7 @@
 
   function setInert(on) {
     if (!on) { while (S.behind.length) S.behind.pop().inert = false; return; }
-    document.querySelectorAll("body > .flows-skip, #fxSide, #fxScrim, #fxBar, #flowsMain, #fxTabs, #askDock").forEach(function (n) {
+    document.querySelectorAll("body > .flows-skip, #fxSide, #fxScrim, #fxBar, #flowsMain, #fxTabs").forEach(function (n) {
       if (!n.inert) { n.inert = true; S.behind.push(n); }
     });
   }
@@ -620,11 +620,10 @@
   }
 
   function askBlock(t) {
-    var dock = document.getElementById("askDock"), tab = document.getElementById("askDockTab");
-    if (!dock || !tab) return null;
-    return h("button", { type: "button", class: "orc-ask", onclick: function () {
+    if (!document.getElementById("fxPal") || !U.shell) return null;
+    return h("button", { type: "button", class: "orc-ask", "aria-haspopup": "dialog", onclick: function () {
       setOpen(false);
-      if (!dock.classList.contains("is-open")) tab.click();
+      U.shell.openPalette(t ? t + " " : "");
     } }, spark(), h("span", null, t ? "Ask about " + t : "Ask about a name or the session"));
   }
 

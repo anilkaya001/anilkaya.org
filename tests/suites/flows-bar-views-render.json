@@ -1,0 +1,1 @@
+{"name": "flows-bar-views-render", "class": "C", "group": "shard", "timing": false, "medianS": 60, "timeoutS": 600, "shard": 12, "command": "node flows-bar-views-render.mjs", "files": ["flows-bar-views-render.mjs"], "covers": []}

@@ -26,6 +26,7 @@ export const ERRORS = Object.freeze({
   forbidden: entry(403, "Forbidden"),
   internal_error: entry(500, "Internal server error"),
   hash_mismatch: entry(400, "The body does not match its X-Content-Hash"),
+  headlines_off: entry(404, "The judged headlines are off"),
   health_off: entry(404, "The health check is off"),
   invalid_alert: entry(400, "Alert id must be a UUID"),
   invalid_book: entry(400, "The book could not be read"),

@@ -2,7 +2,7 @@
   "use strict";
 
   const NEAR = 0.8, GAP_KEYS = { tier1: "live:market", tier2: "live:breadth" };
-  const FEEDS = { market: "Market tide", focus: "Focus quotes", breadth: "Breadth", strips: "Quotes", "strips:series": "Quote series", vol: "Volatility", movers: "Movers", alerts: "Flagged windows", "alerts:head": "Largest windows", news: "News", funds: "Funds", heartbeat: "Tier 2 heartbeat" };
+  const FEEDS = { market: "Market tide", focus: "Focus quotes", breadth: "Breadth", strips: "Quotes", "strips:series": "Quote series", vol: "Volatility", movers: "Movers", changes: "Day changes", alerts: "Flagged windows", "alerts:head": "Largest windows", news: "News", funds: "Funds", heartbeat: "Tier 2 heartbeat" };
   const STORED = { "board:long": "Bullish board", "board:short": "Bearish board", "board:watch": "Watchlist", pulse: "Tide", flowalerts: "Flagged windows", meta: "Run record", scoretrack: "Score track", "sector-premium": "Sector premium", "tide-daily": "Daily tide", "rotation-flow": "Rotation flow", "oracle-top": "Neuron ranking", "oracle-norm": "Neuron norms", deepen: "Deep reads", plan: "Night plan", eventrisk: "Event risk", "er-sectors": "Event sectors", unusual: "Unusual screen", record: "Track record", calib: "Calibration", political: "Political filings", "sector:trix": "Sector momentum", events: "Events calendar", brief: "The brief" };
   const TOPICS = { px: "Rail prices", fl: "Rail windows", gx: "Rail gamma", mk: "Rail tide", nw: "Rail news" };
   const num = (v) => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
@@ -52,6 +52,8 @@
     if (missing.length) bad("feeds:missing", "Never written", joined(missing) + ".");
     const dispatch = ops && ops.clock ? ops.clock.dispatchWhy : null;
     if (typeof dispatch === "string" && (dispatch.startsWith("refused") || dispatch === "no-token")) bad("dispatch", "GitHub", dispatch === "no-token" ? "No dispatch token is set." : "GitHub refused the last dispatch (" + dispatch + ").");
+    const judge = ops ? ops.judge : null;
+    if (judge && judge.status === "stale") bad("judge", "Judge of headlines", (judge.wait === null ? "No firing for an hour" : "No answer for an hour") + ", so its marks left the pages.");
     const stale = ops && ops.ledger && ops.ledger.days && ops.ledger.days[0] ? ops.ledger.days[0].stale : null;
     if (stale && stale.key) near("stale:key", FEEDS[String(stale.key).slice(5)] || titled(stale.key), "Ran " + Math.round(num(stale.overS) / 60) + " min past its stale line on " + stale.ticks + (stale.ticks === 1 ? " tick" : " ticks") + " today.");
     if (meta && meta.generatedAt) {

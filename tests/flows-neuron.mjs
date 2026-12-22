@@ -846,7 +846,7 @@ const CARD = {
   const worker = workerSource();
   same(checkModelCalls(), [],
     "no call site reaches the binding directly: every one goes through askModels, so none can drop the thinking switch or the fallback");
-  eq(expect(worker, /await aiCall\(env, aiDeps\(env\)/, { min: 5, max: 5 }), 5, "and all five Worker call sites (summary, Neuron, Neuron over the engine, Ask and its lookup plan) go through the broker, each over the metered binding");
+  eq(expect(worker, /await aiCall\(env, aiDeps\(env\)/, { min: 5, max: 5 }), 5, "and all five Worker call sites (summary, Neuron, Neuron over the engine, Ask and its lookup plan; the bar's two lines ask no model) go through the broker, each over the metered binding");
   eq(expect(worker, /askModels\(deps\.ai\(\)/, { min: 1, max: 1 }), 1, "whose one askModels call is server/ai.js's, handed the capped binding");
   same(where(closure("worker.js"), /max_tokens/), [AI_HOME], "the only max_tokens literal the Worker runs is modelInput's, so no call site carries one of its own");
   ok(/if \(attempt > 0\) \{\s*if \(said\.failure\) refused = "unreachable:reparse:" \+ said\.failure\.why;\s*break;/.test(worker) &&
@@ -1254,9 +1254,9 @@ const CARD = {
   ok(report.files >= closure("worker.js").length && report.files > 40, `the guard reads ${report.files} modules, the closure of worker.js among them`);
   const outside = report.brokerSites.filter((c) => c.file !== AI_BROKER);
   ok(report.askSites.length === 1 && report.askSites[0].file === AI_BROKER && report.askSites[0].arg === "deps.ai()" && outside.length >= 5 &&
-    report.brokerDeps.length === 1 && report.cappedDeps.length === 5 &&
+    report.brokerDeps.length === 1 && report.cappedDeps.length === 6 &&
     report.metered.length === 1 && report.metered[0].args.length === 2 && report.cappedDeps.every((d) => d.args.length === 2),
-    `and the one askModels call site is the broker's, handed deps.ai(), which the Worker's one aiDeps builds over the metered binding, the reading's capped dep, the Waterfall note's, the live read's, the overnight read's or the market reading's, each built by cappedAi with env and a second argument that is not a null, undefined or void literal, with ${outside.length} aiCall sites over it (that it reads the day's spend is proved by driving worker.js past the cap in flows-reading-worker)`);
+    `and the one askModels call site is the broker's, handed deps.ai(), which the Worker's one aiDeps builds over the metered binding, the reading's capped dep, the Waterfall note's, the live read's, the overnight read's, the market reading's or the judge's, each built by cappedAi with env and a second argument that is not a null, undefined or void literal, with ${outside.length} aiCall sites over it (that it reads the day's spend is proved by driving worker.js past the cap in flows-reading-worker)`);
   const toml = readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8");
   ok(/FLOWS_AI_DAILY_CAP_NEURONS\s*=\s*"\d+"/.test(toml) && /FLOWS_AI_DAILY_CAP_CALLS\s*=\s*"\d+"/.test(toml),
     "and the cap is written down in wrangler.toml, where a deploy shows it");

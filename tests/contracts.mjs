@@ -1306,7 +1306,7 @@ assert(cookie("session", "a.b", { maxAge: 10 }).includes("Max-Age=10"), "cookie 
 }
 
 {
-  const DOC_KEY = /document\.addEventListener\(\s*["'`]key(?:down|press|up)["'`]/;
+  const DOC_KEY = /(?:document\.addEventListener|onDoc)\(\s*["'`]key(?:down|press|up)["'`]/;
 
   const BARE = /\.key\s*[!=]==\s*"([ -~])"/g;
   const jsFiles = execFileSync("git", ["ls-files", "-z", "--", "assets/js/*.js"],
@@ -1314,37 +1314,39 @@ assert(cookie("session", "a.b", { maxAge: 10 }).includes("Max-Age=10"), "cookie 
   const htmlFiles = execFileSync("git", ["ls-files", "-z", "--", "*.html"],
     { cwd: ROOT, encoding: "utf8" }).split("\0").filter(Boolean);
   const SHELL = "shared/flows-pages.js";
+  const BAR = "assets/js/flows-bar.js";
+  const OWNERS = ["assets/js/flows-ui.js", BAR];
   const shell = read(SHELL);
-  assert(shell.includes("assets/js/flows-dock.js"),
-    `${SHELL} no longer emits the dock. Either it moved, and this scan is now reading the ` +
-    `wrong file, or the dock is gone and flows-dock.js's header should go with it.`);
+  assert(shell.includes(BAR),
+    `${SHELL} no longer emits the bar. Either it moved, and this scan is now reading the ` +
+    `wrong file, or the bar is gone and the keys it owns with it.`);
   const documents = [
     { where: SHELL, loads: (file) => shell.includes(file) },
     ...htmlFiles
-      .filter((page) => read(page).includes("assets/js/flows-dock.js"))
+      .filter((page) => read(page).includes(BAR))
       .map((page) => ({ where: page, loads: (file) => read(page).includes(file) })),
   ];
   const listeners = jsFiles.filter((file) => DOC_KEY.test(read(file)));
-  assert(listeners.includes("assets/js/flows-dock.js"),
-    "the scan found no document-level key listener in flows-dock.js, so it is not reading " +
-    "what that file's header claims to have surveyed and would pass by seeing nothing");
+  assert(OWNERS.every((file) => listeners.includes(file)),
+    "the scan found no document-level key listener in the kernel or in the bar, so it is not reading " +
+    "the two files that own the slash and the question mark and would pass by seeing nothing");
   const contested = [];
   for (const file of listeners) {
-    if (file === "assets/js/flows-dock.js") continue;
+    if (OWNERS.includes(file)) continue;
     const keys = [...read(file).matchAll(BARE)].map((m) => m[1]);
     if (!keys.length) continue;
     const shared = documents.filter((doc) => doc.loads(file)).map((doc) => doc.where);
-    if (shared.length) contested.push(`${file} binds ${keys.join(", ")} — shared with the dock by ${shared.join(", ")}`);
+    if (shared.length) contested.push(`${file} binds ${keys.join(", ")} — shared with the bar by ${shared.join(", ")}`);
   }
   assert.deepEqual(contested, [],
-    `a file sharing a document with the dock binds a bare printable key: ${contested.join("; ")}. ` +
-    `flows-dock.js's header says "?" is free on the routes it mounts on; either that key is now ` +
-    `contested — two handlers, one keystroke, no error — or the header must stop saying so.`);
+    `a file sharing a document with the bar binds a bare printable key: ${contested.join("; ")}. ` +
+    `The slash and the question mark belong to the bar on every Flows page, so a second handler ` +
+    `would answer the same keystroke with no error.`);
 }
 
 {
   const flowsJs = readdirSync(path.join(ROOT, "assets/js"))
-    .filter((f) => f.startsWith("flows-") && f.endsWith(".js"))
+    .filter((f) => f.startsWith("flows-") && f.endsWith(".js") && !f.endsWith(".bundle.js"))
     .map((f) => path.join("assets/js", f));
 
   const LEAD = /el\("strong",\s*null,([\s\S]{0,240}?)\)\s*\)/g;

@@ -2,10 +2,12 @@ import { HttpError, fixtureRefused, json, requireSameOrigin, requireTicker, tick
 import { memberAllowed } from "../../shared/flows-access.js";
 import { TICKER_RE } from "../../shared/flows-live.js";
 
+const wantsSteps = (request) => (request.headers.get("Accept") || "").toLowerCase().includes("application/x-ndjson");
+
 const row = (name, methods, handler) => ({ id: "flows." + name, path: "/api/flows/" + name, methods, auth: "flows", handler });
 
 export function flowsAiRows(deps) {
-  const { askSpend, summaryResponse, readFlowsSummary, neuronProvenance, ensureFlowsTables, dossierResponse, askQuestion, askAnswer,
+  const { askSpend, summaryResponse, readFlowsSummary, neuronProvenance, ensureFlowsTables, dossierResponse, askQuestion, askAnswer, askSteps,
     readFlowsPayload, briefWithLive, askFloodPeriodS, aiCap, neuronLive } = deps;
 
   const aiUsage = async ({ env }) => json({ spend: await askSpend(env), cap: aiCap(env) });
@@ -40,26 +42,19 @@ export function flowsAiRows(deps) {
     return dossierResponse(env, ctx, ticker, url, session);
   };
 
-  const ask = async ({ request, env, ctx, session }) => {
-    requireSameOrigin(request);
-    const { question: asked, subject: onPage, page } = await askQuestion(request);
-    if (!(await memberAllowed(env.AI_ASK, session))) {
-      throw new HttpError(429, "rate_limited", "Too many questions in the last minute; ask again shortly.",
-        { "Retry-After": String(askFloodPeriodS) });
-    }
-
+  const briefing = async (env, asked) => {
     const trace = {};
     const stored = await readFlowsPayload(env, "brief", trace);
 
     if (stored === null) {
-      return json({ status: trace.failed ? "unreadable" : "pending", question: asked,
+      return { body: { status: trace.failed ? "unreadable" : "pending", question: asked,
         answer: null, llm: false, facts: [], guard: null, model: null,
         spend: await askSpend(env),
         note: trace.failed
           ? "The briefing could not be read from the store, so no answer is offered. " +
             "That is a fault on this site rather than a fact about the session."
           : "The briefing has not been published for this session yet, so there is " +
-            "nothing measured to answer from. Nothing is claimed about the market by that." });
+            "nothing measured to answer from. Nothing is claimed about the market by that." } };
     }
     let index;
     try {
@@ -69,7 +64,21 @@ export function flowsAiRows(deps) {
         "The briefing was published and could not be read, so no answer is offered. " +
         "That is a fault on this site rather than a fact about the session.");
     }
-    return askAnswer(asked, env, (await briefWithLive(env, index)).index, stored.updatedAt, onPage, ctx, session, page);
+    return { index: (await briefWithLive(env, index)).index, updatedAt: stored.updatedAt };
+  };
+
+  const ask = async ({ request, env, ctx, session }) => {
+    requireSameOrigin(request);
+    const { question: asked, subject: onPage, page, site } = await askQuestion(request), steps = Boolean(askSteps) && wantsSteps(request);
+    if (steps && site) return askSteps(asked, env, onPage, ctx, session, page, true);
+    if (!(await memberAllowed(env.AI_ASK, session))) {
+      throw new HttpError(429, "rate_limited", "Too many questions in the last minute; ask again shortly.",
+        { "Retry-After": String(askFloodPeriodS) });
+    }
+
+    if (steps) return askSteps(asked, env, onPage, ctx, session, page);
+    const brief = await briefing(env, asked);
+    return brief.body ? json(brief.body) : askAnswer(asked, env, brief.index, brief.updatedAt, onPage, ctx, session, page);
   };
 
   return [

@@ -9,6 +9,7 @@ import { riskNeutralCdf } from "../shared/flows-quant-density.js";
 import { sliceTotalVariance } from "../shared/flows-quant-smile.js";
 import { sliceFromSummary } from "../shared/flows-quant-card.js";
 import { normCdf } from "../shared/flows-quant-bs.js";
+import { mulberry32 } from "../shared/flows-stats.js";
 import { bootUI } from "./lib/ui-boot.mjs";
 import { buildQuantBundle, ODDS_BUNDLE_ENTRY, ODDS_BUNDLE_OUT, ODDS_GLOBAL } from "../scripts/build-flows-quant-bundle.mjs";
 
@@ -24,6 +25,27 @@ const sviAt = (p, k) => p.a + p.b * (p.rho * (k - p.m) + Math.sqrt((k - p.m) ** 
 const curve = (expiry, sessions, F, params, more = {}) => ({ expiry, sessions, forward: { F }, smile: { method: "essvi", params, n: 21, dk: 0.02, rmseIvPts: 0.4, kq: [-0.3, 0.25], ...more } });
 const LEVEL = { a: 0.002, b: 0.05, rho: -0.3, m: 0.01, sigma: 0.08 };
 const scaled = (p, by) => ({ ...p, a: p.a * by, b: p.b * by });
+const STEEP = { a: 0.0002, b: 0.012, rho: -0.5, m: 0.012, sigma: 0.02 };
+
+const walks = new Map();
+function walked(m, s, K, { paths = 16000, per = 6, read = (j, k) => sviAt(m.knots[j].p, k), id = m.knots.map((q) => q.p) } = {}) {
+  const key = JSON.stringify([m.spot, s, K, id, m.report && m.report.share]);
+  if (walks.has(key)) return walks.get(key);
+  const rnd = mulberry32(7), pull = () => { const r = Math.sqrt(-2 * Math.log(1 - rnd())), a = 2 * Math.PI * rnd(); return [r * Math.cos(a), r * Math.sin(a)]; };
+  const x = new Float64Array(paths).fill(Math.log(m.spot)), held = new Float64Array(paths).fill(1), B = Math.log(K), up = B > x[0], nodes = 181, reach = 0.9, v = new Float64Array(nodes);
+  for (let u = 1; u <= s; u++) {
+    const j = m.seg[u], L0 = u - 1 === (j ? m.knots[j - 1].s : 0) ? 0 : m.L[u - 1], leap = m.report && m.report.step && m.report.session === u ? m.report.share : 0, W = (L, k) => (j ? (1 - L) * read(j - 1, k) : 0) + L * read(j, k);
+    if (leap) for (let i = 0; i < paths; i += 2) { const z = pull()[0]; for (const [q, sign] of [[i, 1], [i + 1, -1]]) { const k = x[q] - m.lnF[u - 1], w = W(L0 + leap, k) - W(L0, k); x[q] += sign * z * Math.sqrt(w) - w / 2; if (up ? x[q] >= B : x[q] <= B) held[q] = 0; } }
+    for (let i = 0; i < per; i++) {
+      const at = (f) => L0 + leap + f * (m.L[u] - L0 - leap), a = at(i / per), b = at((i + 1) / per), mid = (a + b) / 2, F = m.lnF[u - 1] + ((i + 0.5) / per) * (m.lnF[u] - m.lnF[u - 1]), drift = (m.lnF[u] - m.lnF[u - 1]) / per, e = 5e-4;
+      for (let n = 0; n < nodes; n++) { const k = -reach + (2 * reach * n) / (nodes - 1), w = W(mid, k), d = (W(mid, k + e) - W(mid, k - e)) / (2 * e), c = (W(mid, k + e) - 2 * w + W(mid, k - e)) / (e * e); v[n] = (W(b, k) - W(a, k)) / Math.max(0.05, (1 - (k * d) / (2 * w)) ** 2 - ((d * d) / 4) * (1 / w + 0.25) + c / 2); }
+      for (let q = 0; q < paths; q += 2) { const z = pull()[0]; for (const [n, sign] of [[q, 1], [q + 1, -1]]) { const p = Math.min(nodes - 1.001, Math.max(0, ((x[n] - F + reach) / (2 * reach)) * (nodes - 1))), f = Math.floor(p), w = v[f] + (p - f) * (v[f + 1] - v[f]), to = x[n] + drift - w / 2 + sign * z * Math.sqrt(w), d0 = x[n] - B, d1 = to - B; held[n] *= d0 * d1 <= 0 ? 0 : 1 - Math.exp((-2 * d0 * d1) / w); x[n] = to; } }
+    }
+  }
+  const out = 1 - held.reduce((t, q) => t + q, 0) / paths;
+  walks.set(key, out);
+  return out;
+}
 
 ok(FIX.provenance.generatorSha256 === createHash("sha256").update(readFileSync(new URL("./gen-odds-fixtures.py", import.meta.url))).digest("hex"), "the fixture was written by the committed generator");
 ok(FIX.provenance.digits === 40 && /^\d+\.\d+/.test(FIX.provenance.mpmath), "the fixture names mpmath, its version and 40 digits");
@@ -123,8 +145,8 @@ function battery(M, bad = []) {
     rule("A REPORT USUALLY MADE AFTER THE CLOSE MOVES THE NEXT SESSION, NOT ITS OWN DAY", habit(P).report.session === 26 && habit(P).dates[26] === "2027-01-28" && near(atm(habit(P), 26) - atm(habit(P), 25), 0.06 ** 2, 1e-12) && atm(habit(P), 25) - atm(habit(P), 24) < 0.06 ** 2 / 2 && M.reasons(habit(P)).report.usual === P);
     rule("ONE USUALLY MADE BEFORE THE OPEN MOVES ITS OWN DAY", habit(A).report.session === 25 && habit(null).report.session === 25);
     const one = world("report");
-    one.engine.expiries.splice(2, 0, curve("2027-01-26", 24, 391.5, scaled(one.engine.expiries[1].smile.params, 1.06)));
-    one.engine.expiries.splice(3, 0, curve("2027-01-27", 25, 391.6, scaled(one.engine.expiries[1].smile.params, 1.5)));
+    one.engine.expiries.splice(2, 0, curve("2027-01-26", 24, 313.5, scaled(one.engine.expiries[1].smile.params, 1.06)));
+    one.engine.expiries.splice(3, 0, curve("2027-01-27", 25, 313.6, scaled(one.engine.expiries[1].smile.params, 1.5)));
     rule("A REPORT BETWEEN TWO EXPIRIES A SESSION APART IS ALREADY IN THEIR CURVES: NO FIGURE IS CLAIMED FOR IT", ((r) => r.report.step === false && r.report.code === "apart" && r.report.move === null && r.report.share === 1 && near(r.L[25], 1, 1e-15))(model(one)));
     const none = world("report");
     none.engine.event = null;
@@ -249,6 +271,10 @@ function battery(M, bad = []) {
       rule("A QUANTILE OF A CURVE IS WHERE ITS CHANCE IS THAT LINE", [18, 22, 27].every((s) => M.ODDS.LINES.every((p) => near(M.above(m, s, M.quantile(m, s, p)), 1 - p, 1e-9))));
       const on = M.oddsModel(card, { smileGate, term: null, now: { day: "2026-12-23", px: 101, at: null } }), off = M.oddsModel({ engine: { ...card.engine, expiries: card.engine.expiries.map((e) => ({ ...e, smile: { ...e.smile, method: "essvi" } })) } }, { smileGate, term: null, now: { day: "2026-12-23", px: 101, at: null } });
       rule("A CURVE IS CARRIED TO TODAY'S PRICE WITH ITS SPENT VARIANCE TAKEN OUT, AS A SLICE IS", on.ok && off.ok && on.last === off.last && near(M.spreadAt(on, on.last), M.spreadAt(off, off.last), 5e-3) && M.spreadAt(on, on.last) < M.spreadAt(m, 27) * 0.96);
+      const bent = { read: (j, k) => sliceTotalVariance(S[j], k), id: "stored curves" }, off18 = [86, 92, 108].map((K) => Math.abs(M.touch(m, 18, K) - walked(m, 18, K, bent))).concat(Math.abs(M.touch(m, 24, 90) - walked(m, 24, 90, bent)));
+      rule("TOUCHING A PRICE ON THE WAY IS WALKED ON THE STORED CURVES TOO (" + off18.map((q) => (100 * q).toFixed(1)).join(", ") + " points apart)", off18.every((q) => q < 0.013) && [86, 92, 108].some((K) => Math.abs(M.touch(m, 18, K) - M.touch(plain, 18, K)) > 5e-3));
+      const day = { day: "2027-01-15", px: 101, at: Date.UTC(2027, 0, 15, 18) }, ends = M.oddsModel(card, { smileGate, term: null, now: day }), share = (Date.UTC(2027, 0, 15, 21) - day.at) / 234e5, price = (K) => { const v = Math.sqrt(ends.today.share * sliceTotalVariance(S[0], Math.log(K / 101))), d = Math.log(101 / K) / v + v / 2; return 101 * normCdf(d) - K * normCdf(d - v); };
+      rule("WHAT IS LEFT OF TODAY IS READ FROM A STORED CURVE TOO", ends.today !== null && ends.today.share > 0 && ends.today.share < share && [96, 100, 101, 103, 107].every((K) => Math.abs(M.above(ends, 0, K) - (price(K * 0.99998) - price(K * 1.00002)) / (0.00004 * K)) < 2e-6));
       const broken = JSON.parse(JSON.stringify(card)); broken.engine.expiries[0].smile.knots = ["x"];
       rule("A CODE THAT CANNOT BE READ FALLS BACK TO THE SLICE", ((q) => q.ok && q.knots.length === 2 && near(M.above(q, 18, 101), M.above(plain, 18, 101), 1e-12))(model(broken)));
     }
@@ -284,7 +310,7 @@ function battery(M, bad = []) {
 
   {
     const w = world("report"), e = w.engine.expiries, params = { J: 0.061, sigmaD: 0.3 };
-    e.splice(3, 0, { ...curve("2027-02-05", 32, 391.9, {}), T: 49 / 365 });
+    e.splice(3, 0, { ...curve("2027-02-05", 32, 313.9, {}), T: 49 / 365 });
     e[3].smile = { method: "mixture", params, n: 21, dk: 0.02, rmseIvPts: 0.4, kq: [-0.4, 0.3] };
     const m = model(w), slice = sliceFromSummary(e[3]);
     let gap = 0, mass = 0, back = 0;
@@ -295,12 +321,12 @@ function battery(M, bad = []) {
     }
     rule("AN EXPIRY FITTED WITH TWO OUTCOMES ANSWERS FOR ITS OWN DAY WITH THE ENGINE'S OWN DISTRIBUTION", m.twos.length === 1 && gap < 1e-12 && near(mass, 1, 1e-6) && back < 1e-12 && m.left.map((q) => q.code).join() === "mixture");
     const near2 = world("report"), g = near2.engine.expiries, own = { J: 0.12, sigmaD: 0.26 };
-    g.splice(1, 0, { ...curve("2027-01-15", 18, 391.2, {}), T: 28 / 365 });
+    g.splice(1, 0, { ...curve("2027-01-15", 18, 313.2, {}), T: 28 / 365 });
     g[1].smile = { method: "mixture", params: own, n: 21, dk: 0.02, rmseIvPts: 0.4, kq: [-0.4, 0.3] };
     const inner = model(near2), plain = model(world("report")), K = Float64Array.from({ length: 400 }, (_, i) => 230 * Math.pow(2.6, i / 399)), lit = (z, t) => M.glow(z, t, K, new Float64Array(400)), worst = (a, f) => a.reduce((most, v, i) => Math.max(most, Math.abs(v - f(K[i], i))), 0);
     rule("ON THAT DAY THE LIGHT IS THOSE TWO OUTCOMES' OWN DENSITY, WITH TWO HUMPS", inner.twos.length === 1 && worst(lit(inner, 18), (v) => M.density(inner, 18, v) * v) < 1e-12 && (() => { const a = lit(inner, 18), top = a.indexOf(Math.max(...a)), mid = K.findIndex((v) => v > Math.exp(inner.twos[0].lnF)); return a[top] > 1.2 * a[mid] && Math.abs(top - mid) > 20; })());
     rule("IT ARRIVES THERE THROUGH THAT SESSION AND IS GONE WITH THE NEXT", worst(lit(inner, 17.5), (v, i) => 0.5 * lit(plain, 17.5)[i] + 0.5 * M.density(inner, 18, v) * v) < 1e-12 && [16.9, 17, 18.01, 19].every((t) => worst(lit(inner, t), (_, i) => lit(plain, t)[i]) < 1e-15) && [17.3, 18].every((t) => { const n = 12000, x = Float64Array.from({ length: n }, (_, i) => 20 * Math.pow(400, (i + 0.5) / n)); return Math.abs(M.glow(inner, t, x, new Float64Array(n)).reduce((a, v) => a + v, 0) * (Math.log(400) / n) - 1) < 1e-6; }));
-    rule("AND FOR NO OTHER: THE FIELD BESIDE IT IS WHAT IT WAS", M.reachOf(m, null) === 27 && M.above(m, 31, 390) === null && M.above(m, 33, 390) === null && M.horizonOf(m, "2027-02-05").expiry === "2027-01-29" && M.datesOf(m).map((q) => q.expiry).join() === "2027-01-08,2027-01-22,2027-01-29,2027-02-05");
+    rule("AND FOR NO OTHER: THE FIELD BESIDE IT IS WHAT IT WAS", M.reachOf(m, null) === 27 && M.above(m, 31, 312) === null && M.above(m, 33, 312) === null && M.horizonOf(m, "2027-02-05").expiry === "2027-01-29" && M.datesOf(m).map((q) => q.expiry).join() === "2027-01-08,2027-01-22,2027-01-29,2027-02-05");
   }
 
   {
@@ -318,7 +344,7 @@ function battery(M, bad = []) {
     rule("AND AT A CLOSE IT IS THE PRINTED FIELD'S OWN DENSITY", meets < 1e-12);
     const m = model(world("report")), wide = (t) => { const K = Float64Array.from({ length: 4000 }, (_, i) => 150 * Math.pow(6, i / 4000)), g = M.glow(m, t, K, new Float64Array(4000)); let a = 0, b = 0, c = 0; g.forEach((v, i) => { const k = Math.log(K[i]); a += v; b += v * k; c += v * k * k; }); return c / a - (b / a) ** 2; };
     rule("THE REPORT OPENS THE LIGHT AT THE START OF ITS SESSION, NOT ACROSS IT", wide(24.02) - wide(24) > 0.8 * 0.069 ** 2 && wide(25) - wide(24.02) < 0.3 * 0.069 ** 2);
-    rule("BEFORE THE FIRST CLOSE IT IS NARROWER THAN AT IT, AND IT STARTS FROM NOTHING", wide(0.25) < 0.4 * wide(1) && Number.isNaN(M.glow(m, 0, Float64Array.of(390), new Float64Array(1))[0]) && Number.isNaN(M.glow(m, m.last + 0.01, Float64Array.of(390), new Float64Array(1))[0]) && M.above(m, 1.5, 390) === null);
+    rule("BEFORE THE FIRST CLOSE IT IS NARROWER THAN AT IT, AND IT STARTS FROM NOTHING", wide(0.25) < 0.4 * wide(1) && Number.isNaN(M.glow(m, 0, Float64Array.of(312), new Float64Array(1))[0]) && Number.isNaN(M.glow(m, m.last + 0.01, Float64Array.of(312), new Float64Array(1))[0]) && M.above(m, 1.5, 312) === null);
     rule("EVERY COLUMN HOLDS THE SAME LIGHT: IT SPREADS, AND SO IT DIMS", [0.5, 4, 13, 24.5, 27].every((t) => { const n = 12000, K = Float64Array.from({ length: n }, (_, i) => 20 * Math.pow(400, (i + 0.5) / n)), g = M.glow(m, t, K, new Float64Array(n)); return Math.abs(g.reduce((a, v) => a + v, 0) * (Math.log(400) / n) - 1) < 1e-6; }));
     rule("ITS UNIT IS THE FAR END'S OWN DEVIATION", near(M.spreadAt(m, 27), Math.sqrt(sviAt(m.knots[2].p, 0)), 1e-14) && M.spreadAt(m, 0) === null);
   }
@@ -333,6 +359,33 @@ function battery(M, bad = []) {
     rule("A NAME WITH ONE SOUND EXPIRY DRAWS UP TO IT", single.last === 18 && M.horizonOf(single, null).expiry === "2027-01-15" && M.quantile(single, 9, 0.5) > 0);
     const r = M.reasons(model(world("report")));
     rule("THE REASONS NAME THE EXPIRIES USED AND THE REPORT", JSON.stringify(r.used) === JSON.stringify(["2027-01-08", "2027-01-22", "2027-01-29"]) && r.report.step === true && r.report.move === 0.069 && r.report.date === "2027-01-27" && r.report.why === null && r.left.length === 0 && r.why === null && r.joined.length === 0);
+  }
+
+  {
+    const w = FIX.worlds.find((x) => x.name === "open"), m = model(w.card, undefined, w.now), e = w.card.engine.expiries[0], S = w.now.px, left = (Date.UTC(2026, 11, 21, 21) - w.now.at) / 234e5;
+    const call = (K) => { const v = Math.sqrt(left * sviAt(e.smile.params, Math.log(K / S))), d = Math.log(S / K) / v + v / 2; return S * normCdf(d) - K * normCdf(d - v); }, slope = (K) => (call(K * 0.9999) - call(K * 1.0001)) / (0.0002 * K), Ks = [0.95, 0.98, 1, 1.01, 1.04].map((u) => u * S);
+    rule("WHAT IS LEFT OF TODAY IS READ FROM THE EXPIRY THAT ENDS TODAY, WITH THE MINUTES THAT ARE LEFT, FROM THE PRICE NOW", left > 0.2 && left < 0.9 && m.today !== null && m.today.expiry === "2026-12-21" && Ks.every((K) => Math.abs(M.above(m, 0, K) - slope(K)) < 2e-6));
+    rule("ITS QUANTILES ARE ITS OWN", FIX.lines.every((p) => near(M.above(m, 0, M.quantile(m, 0, p)), 1 - p, 1e-9)) && Math.abs(Math.log(M.quantile(m, 0, 0.95) / M.quantile(m, 0, 0.05))) < Math.abs(Math.log(M.quantile(m, 1, 0.95) / M.quantile(m, 1, 0.05))));
+    const later = { ...w.now, at: Date.UTC(2026, 11, 21, 20, 55) }, shut = { ...w.now, at: Date.UTC(2026, 11, 21, 21, 5) };
+    rule("IT NARROWS TO THE PRICE AS THE CLOSE COMES AND IS GONE WITH IT", M.above(model(w.card, undefined, later), 0, S * 1.01) < M.above(m, 0, S * 1.01) && model(w.card, undefined, shut).today === null && M.above(model(w.card, undefined, shut), 0, S) === null);
+    rule("A DAY WITH NO EXPIRY OF ITS OWN HAS NONE, NOR HAS THE NIGHT THE CURVES WERE READ", model(world("report"), undefined, { day: "2026-12-21", px: 313, at: w.now.at }).today === null && model(w.card).today === null && M.above(model(w.card), 0, S) === null);
+    const lone = copy(w.card);
+    lone.engine.expiries = lone.engine.expiries.slice(0, 1);
+    const end = model(lone, undefined, w.now);
+    rule("ON THE LAST EXPIRY'S OWN DAY THERE IS NO FIELD AHEAD, ONLY WHAT IS LEFT OF TODAY", end.ok === false && end.why === "past" && end.today !== null && near(M.above(end, 0, S * 1.01), M.above(m, 0, S * 1.01), 1e-12) && M.above(end, 1, S) === null);
+  }
+
+  {
+    const even = model({ engine: { asOf: "2026-12-18", spot: 100, expiries: [curve("2027-01-15", 18, 100, { a: 0.01, b: 0, rho: 0, m: 0, sigma: 0.1 })] } }), sd = 0.1, far = [0.8, 0.9, 0.95, 0.99, 1.01, 1.05, 1.1, 1.2];
+    const exact = (K) => { const d2 = Math.log(100 / K) / sd - sd / 2, d1 = d2 + sd; return K > 100 ? normCdf(d2) + (100 / K) * normCdf(d1) : normCdf(-d2) + (100 / K) * normCdf(-d1); };
+    rule("TOUCHING A PRICE ON THE WAY, ON A FLAT CURVE, IS THE REFLECTION OF A DRIFTLESS PATH WITHIN A TWENTIETH OF A POINT", far.every((u) => Math.abs(M.touch(even, 18, 100 * u) - exact(100 * u)) < 5e-4));
+    const steep = model({ engine: { asOf: "2026-12-18", spot: 700, expiries: [curve("2026-12-31", 8, 700.4, STEEP), curve("2027-01-15", 18, 701, { ...STEEP, a: 0.0005, b: 0.022, sigma: 0.03 })] } }), told = model(world("report")), wide = (q, n, z) => q.spot * Math.exp(z * M.spreadAt(q, n));
+    const apart = bad.length ? [] : [[steep, 8, -1.5], [steep, 8, 0.8], [steep, 18, -1.5], [told, 27, -1.2]].map(([q, n, z]) => Math.abs(M.touch(q, n, wide(q, n, z)) - walked(q, n, wide(q, n, z))));
+    rule("ON A STEEP CURVE, AND ACROSS A REPORT THAT IS A LEAP, IT IS WHAT WALKS ON THE CURVES' OWN LOCAL VOLATILITY DO (" + apart.map((q) => (100 * q).toFixed(1)).join(", ") + " points apart)", steep.ok && told.report.step && apart.every((q) => q < 0.013));
+    const m = model(world("skew")), S = m.spot, up = Array.from({ length: 30 }, (_, i) => S * (1 + 0.01 * i)), down = Array.from({ length: 30 }, (_, i) => S * (1 - 0.01 * i));
+    rule("IT IS CERTAIN AT THE PRICE AND FALLS WITH THE DISTANCE, EITHER WAY", [8, 13, 18, 41].every((s) => M.touch(m, s, S) === 1 && [up, down].every((side) => side.every((K, i) => i === 0 || (M.touch(m, s, K) <= M.touch(m, s, side[i - 1]) + 1e-12 && M.touch(m, s, K) > 0)))));
+    rule("IT IS NEVER LESS THAN THE CHANCE OF FINISHING THERE", [8, 13, 18, 41].every((s) => up.slice(1).every((K) => M.touch(m, s, K) >= M.above(m, s, K)) && down.slice(1).every((K) => M.touch(m, s, K) >= 1 - M.above(m, s, K))));
+    rule("NOTHING IS TOUCHED OUTSIDE THE FIELD", M.touch(m, 42, S) === null && M.touch(m, 0, S) === null && M.touch(m, 8, NaN) === null && M.touch(null, 8, S) === null);
   }
 
   {
@@ -382,7 +435,7 @@ const PLANTS = [
   ["a curve of its own left out", [["const p = e.smile.method === \"curve\" ? curveParams(e) : rawParams(e.smile);", "const p = rawParams(e.smile);"]]],
   ["a curve read as the slice under it", [["return sp ? { sp, c: 1 } : rawParams({ method: base, params });", "return rawParams({ method: base, params });"]]],
   ["a curve that cannot be read leaves nothing", [["return sp ? { sp, c: 1 } : rawParams({ method: base, params });", "return sp ? { sp, c: 1 } : null;"]]],
-  ["a curve's bend forgotten in its light", [["for (let i = 0; i < 3; i++) BLEND[i] += m * p.c * AT[i];", "for (let i = 0; i < 2; i++) BLEND[i] += m * p.c * AT[i];"]]],
+  ["a curve's bend forgotten in its light", [["for (let i = 0; i < 3; i++) BLEND[i] += m * AT[i];", "for (let i = 0; i < 2; i++) BLEND[i] += m * AT[i];"]]],
   ["a curve's near neighbour forgotten between two dates", [["[c.lo, c.lo ? 1 - c.L : 0]", "[c.lo, 0]"]]],
   ["a curve's spent variance kept", [["(p.sp ? { sp: p.sp, c: p.c * c } :", "(p.sp ? p :"]]],
   ["the curves left at the price they were read at", [["const move = Math.log(now.px) - base.lnF[s0]", "const move = 0"]]],
@@ -391,7 +444,7 @@ const PLANTS = [
   ["the variance of traded sessions kept", [["const move = Math.log(now.px) - base.lnF[s0], j0 = base.seg[s0 + 1], spent = spentBy(base, s0, now.at);", "const move = Math.log(now.px) - base.lnF[s0], j0 = base.seg[s0 + 1], spent = 0;"]]],
   ["an open session charged whole", [["left = fin(at) ? sessionFractionLeft(at, base.dates[s0]) : 0;", "left = 0;"]]],
   ["the traded report's move left in", [["const jump = left < 1 && r && r.share && r.session === s0 ? r.share * whole : 0;", "const jump = 0;"], ["return before + jump + (1 - left) * (today - jump);", "return r && r.share && r.session === s0 ? before : before + (1 - left) * today;"]]],
-  ["an expired card told that its curves failed", [["if (last < 1) return refuse(\"past\", base.left);", "if (last < 1) return refuse(\"none\", base.left);"]]],
+  ["an expired card told that its curves failed", [["if (last < 1) return Object.freeze({ ...refuse(\"past\", base.left), today });", "if (last < 1) return refuse(\"none\", base.left);"]]],
   ["a price carried any distance", [["if (Math.abs(move) > ODDS.FAR * Math.sqrt(atm(base, Math.max(1, s0)))) return refuse(\"moved\", base.left);", ""]]],
   ["the forward of the last bar's day forgotten", [["lnF[t] = base.lnF[u] + move;", "lnF[t] = base.lnF[u] - base.lnF[0] + Math.log(now.px);"]]],
   ["the first stretch's clock begun again", [["L[t] = seg[t] ? base.L[u] : (atm(base, u) - spent) / whole;", "L[t] = base.L[u];"]]],
@@ -452,6 +505,18 @@ const PLANTS = [
   ["two outcomes lit through the whole of their session", [["const own = c ? t - (s - 1) : 1;", "const own = 1;"]]],
   ["two outcomes read with d1", [["pairAbove = (q, k) => q.parts.reduce((a, c) => a + c.w * normCdf(-(k - c.x) / q.sd - q.sd / 2), 0)", "pairAbove = (q, k) => q.parts.reduce((a, c) => a + c.w * normCdf(-(k - c.x) / q.sd + q.sd / 2), 0)"]]],
   ["a joined expiry listed among the fitted", [["used: model.knots.filter((q) => !q.joined)", "used: model.knots.filter((q) => q.s > 0)"]]],
+  ["what is left of today read with a whole session", [["c = w > 0 ? 1 - spent / w : 0;", "c = w > 0 ? 1 : 0;"]]],
+  ["today read from the close before", [["lnF: q.lnF + move, share: c,", "lnF: q.lnF, share: c,"]]],
+  ["the next expiry called today", [["w = q && q.s === s0 ? varAt(q.p, 0) : 0", "w = q ? varAt(q.p, 0) : 0"]]],
+  ["touching taken for finishing", [["if (way !== null) return Math.min(1, Math.max(beyond, way));", "if (way !== null) return beyond;"]]],
+  ["touching taken for twice finishing", [["if (way !== null) return Math.min(1, Math.max(beyond, way));", "if (way !== null) return Math.min(1, 2 * beyond);"]]],
+  ["touching taken for the mean of two closed forms", [["if (way !== null) return Math.min(1, Math.max(beyond, way));", ""]]],
+  ["touching walked on a curve that never bends", [["w2 = L * AT[2]", "w2 = 0"]]],
+  ["today's rest of a curve read with the whole of it", [["share: c, p: scaledBy(q.p, c)", "share: c, p: q.p"]]],
+  ["touching walked at the money's volatility alone", [["(more * dL) / Math.max(PATH.LEAST, gatheralG(k, w, w1, w2))", "main"]]],
+  ["touching walked on the strike's own variance", [["(more * dL) / Math.max(PATH.LEAST, gatheralG(k, w, w1, w2))", "more * dL"]]],
+  ["a report walked instead of leapt", [["from: from + leap, to: model.L[s], leap, fall,", "from, to: model.L[s], leap: 0, fall,"]]],
+  ["a fall read as a rise", [["const up = K > S, over", "const up = true, over"]]],
   ["the farthest expiry for the horizon", [["Math.abs(q.s - ODDS.TARGET) < Math.abs(best.s - ODDS.TARGET)", "Math.abs(q.s - ODDS.TARGET) > Math.abs(best.s - ODDS.TARGET)"]]],
   ["a session count off the calendar accepted", [[" || (fin(e.sessions) && e.sessions !== s)", ""]]],
   ["a missing gate read as sound", [["if (typeof readers.smileGate !== \"function\") return refuse(\"gate\");", "if (typeof readers.smileGate !== \"function\") readers = { ...readers, smileGate: () => ({ state: \"sound\" }) };"]]],

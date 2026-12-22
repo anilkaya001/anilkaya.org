@@ -2,7 +2,7 @@
   "use strict";
 
   const NEEDS = 120;
-  const WHY = Object.freeze({ SHOWN: 7, PHONE: 5, MOST: 0.5, OFFSET: 0.5, CADENCE_MS: 15 * 60 * 1000, SLACK_MS: 60 * 1000, LATE_MS: 45 * 60 * 1000, AGAIN_MS: 5 * 60 * 1000, RETRY_MS: 60 * 1000 });
+  const WHY = Object.freeze({ SHOWN: 7, PHONE: 5, MOST: 0.5, OFFSET: 0.5, CADENCE_MS: 15 * 60 * 1000, SLACK_MS: 60 * 1000, LATE_MS: 45 * 60 * 1000, AGAIN_MS: 5 * 60 * 1000, RETRY_MS: 60 * 1000, REPORT_DAYS: 5 });
   const fin = (v) => typeof v === "number" && Number.isFinite(v);
   const SHORT = Object.freeze({
     semiconductors: "chips", technology: "tech", "financial services": "finance", "consumer cyclical": "consumer", "consumer defensive": "staples", "communication services": "media", healthcare: "health",
@@ -80,6 +80,14 @@
     return Number.isFinite(at) ? Math.max(WHY.RETRY_MS, at + WHY.CADENCE_MS + WHY.SLACK_MS - now) : WHY.AGAIN_MS;
   }
 
+  const daysOn = (d, day) => (Date.parse(day) - Date.parse(d)) / 864e5;
+  function nearReport(s, cardX) {
+    const E = cardX && cardX.earnings;
+    if (s.reacted || !cardX) return true;
+    return [E && E.next && E.next.d, ...(E && Array.isArray(E.events) ? E.events.map((e) => (Array.isArray(e) ? e[0] : null)) : [])].some((d) => typeof d === "string" && daysOn(d, s.day) >= 0 && daysOn(d, s.day) <= WHY.REPORT_DAYS);
+  }
+  const beyondOne = (cell) => Boolean(cell) && !cell.was && Array.isArray(cell.jaws) && fin(cell.v) && Math.abs(cell.v) > cell.jaws[1];
+
   function lines(s, o) {
     const words = wordings(s), late = s.live && o.open && o.now - Date.parse(s.readAt) > WHY.CADENCE_MS + WHY.SLACK_MS, day = s.day === o.day ? null : o.short(s.day);
     const dated = day || (late ? o.clock(s.readAt) : null);
@@ -93,7 +101,7 @@
   }
 
   if (typeof document === "undefined") {
-    globalThis.__WhyTest = Object.freeze({ WHY, wordings, waterfall, made, told, soft, nameOf, lackOf, priced, due, lines, standOf, LACK });
+    globalThis.__WhyTest = Object.freeze({ WHY, wordings, waterfall, made, told, soft, nameOf, lackOf, priced, due, lines, standOf, nearReport, beyondOne, LACK });
     return;
   }
 
@@ -151,7 +159,7 @@
     const E = cardX && cardX.earnings, evs = E && Array.isArray(E.events) ? E.events : [], next = E && E.next && E.next.d <= s.day ? E.next : null, past = evs.filter((e) => Array.isArray(e) && e[0] <= s.day).sort((a, b) => (a[0] < b[0] ? 1 : -1))[0];
     if (!next && !past) return null;
     const row = next && (!past || next.d > past[0]) ? { d: next.d, when: next.when, move: null } : { d: past[0], when: past[1], move: fin(past[2]) && past[2] > 0 ? past[2] : null };
-    if ((Date.parse(s.day) - Date.parse(row.d)) / 864e5 > 5) return null;
+    if (daysOn(row.d, s.day) > WHY.REPORT_DAYS) return null;
     return { d: row.d, when: /post|amc/i.test(String(row.when)) ? "after the close" : /pre|bmo/i.test(String(row.when)) ? "before the open" : null, move: row.move };
   }
 
@@ -160,7 +168,19 @@
     let timer = null, asked = 0, failed = false;
     const market = () => UI.freshness.market();
     const isOpen = () => { const m = market(); return Boolean(m.open); };
+    const judge = raw.card.judge, heard = raw.tells ? UI.defer("story").then(() => window.FlowsUI.story.styled) : null;
     const cellDay = () => { const n = raw.card.lite ? null : window.FlowsUI.luxName && window.FlowsUI.luxName.now ? window.FlowsUI.luxName.now(raw.card) : null; return n ? n.session : raw.card.sessionDate; };
+
+    function headline(node, s, cell) {
+      const put = () => {
+        const line = window.FlowsUI.story.beside(judge, { session: s.day, past: s.day === cellDay() && beyondOne(cell), report: nearReport(s, raw.cardX()), href: "#m-news" }), fall = node.querySelector(".wy-fall"), key = fall.nextElementSibling;
+        if (!line) return;
+        if (line.matches("a")) line.addEventListener("click", () => { UI.closeInfo(); if (location.hash === line.hash) dispatchEvent(new HashChangeEvent("hashchange")); });
+        (key && key.matches(".wy-key") ? key : fall).after(line);
+      };
+      if (heard && window.FlowsUI.story) put(); else if (heard) heard.then(put, () => {});
+      return node;
+    }
 
     function paint() {
       const L = window.FlowsUI.luxName;
@@ -173,7 +193,7 @@
         marks: s.parts.map((p) => ({ v: p.v / top, sure: p.sure !== false, tone: tone(p.v) })),
         lines: lines(s, { now: Date.now(), open: isOpen(), day: cellDay(), clock: (t) => F.time(t, false), short: (d) => F.day(d) }),
         say: "Why " + ticker + " moved " + pct(s.move) + " on " + F.day(s.day) + (s.live ? " at " + F.time(s.readAt) : "") + ": " + s.parts.map((p) => nameOf(s, p.id, false) + " " + pct(p.v)).join(", "),
-        info: (cell) => ({ title: "Why " + ticker + " moved", asOf: F.day(s.day) + (s.live ? ", " + F.time(s.readAt) : ", at the close"), node: panel(s, ticker, { open: isOpen(), report: reportOf(raw.cardX(), s), days: raw.days || null, size: s.day === cellDay() && cell && !cell.was && /implied days/.test(cell.note) ? cell.note : null, stand: s.day === cellDay() && cell && !cell.was ? standOf(cell.facts) : null }) }),
+        info: (cell) => ({ title: "Why " + ticker + " moved", asOf: F.day(s.day) + (s.live ? ", " + F.time(s.readAt) : ", at the close"), node: headline(panel(s, ticker, { open: isOpen(), report: reportOf(raw.cardX(), s), days: raw.days || null, size: s.day === cellDay() && cell && !cell.was && /implied days/.test(cell.note) ? cell.note : null, stand: s.day === cellDay() && cell && !cell.was ? standOf(cell.facts) : null }), s, cell) }),
       } : { note: LACK[lack](ticker), retry: lack === "failed" ? () => load(true) : null });
     }
 

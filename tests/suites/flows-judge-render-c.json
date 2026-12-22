@@ -1,0 +1,1 @@
+{"name": "flows-judge-render-c", "class": "N", "group": "shard", "timing": false, "medianS": 75, "shard": 23, "command": "node --disable-warning=ExperimentalWarning flows-judge-render.mjs --part=3/3", "files": ["flows-judge-render.mjs"], "covers": ["scripts/flows-pipeline.mjs","scripts/render-preview.fixtures.json","wrangler.toml"]}

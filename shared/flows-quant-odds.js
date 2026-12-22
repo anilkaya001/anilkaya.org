@@ -1,4 +1,4 @@
-import { normCdf, normPdf } from "./flows-quant-bs.js";
+import { normCdf, normInv, normPdf, touchProbability } from "./flows-quant-bs.js";
 import { sviW, sviW1, sviW2, gatheralG, ssviToSvi, isRawSvi, mixtureComponents, curveSpline } from "./flows-quant-smile.js";
 import { splineAt } from "./flows-quant-curve.js";
 import { parseDay, isSession, shiftDay, sessionsBetween, calendarDays, sessionFractionLeft, openUtcMs, etDayOf } from "./flows-quant-time.js";
@@ -22,6 +22,7 @@ export const ODDS = Object.freeze({
   W_TOL: 1e-12,
   MAX_SESSIONS: 400,
   FAR: 4,
+  LEAST: 1e-3,
 });
 
 export const ODDS_WHY = Object.freeze({
@@ -50,7 +51,7 @@ export const ODDS_WHY = Object.freeze({
 
 const fin = (v) => typeof v === "number" && Number.isFinite(v);
 const dayOf = (v) => (typeof v === "string" && parseDay(v) ? v.slice(0, 10) : null);
-const refuse = (why, left = []) => Object.freeze({ ok: false, why, knots: [], twos: [], left, dates: [], last: 0, report: null, ex: null });
+const refuse = (why, left = []) => Object.freeze({ ok: false, why, knots: [], twos: [], left, dates: [], last: 0, report: null, ex: null, today: null });
 const sessionOf = (from, day) => sessionsBetween(from, day) + (isSession(day) ? 0 : 1);
 
 export function sessionDays(from, to) {
@@ -64,6 +65,13 @@ const AT = new Float64Array(3), BLEND = new Float64Array(3);
 const varAt = (p, k) => (p.sp ? p.c * splineAt(p.sp, k, AT)[0] : sviW(p, k));
 const slopeAt = (p, k) => (p.sp ? p.c * splineAt(p.sp, k, AT)[1] : sviW1(p, k));
 const bendAt = (p, k) => (p.sp ? p.c * splineAt(p.sp, k, AT)[2] : sviW2(p, k));
+function threeAt(p, k, out) {
+  if (p.sp) { splineAt(p.sp, k, out); for (let i = 0; i < 3; i++) out[i] *= p.c; return; }
+  const x = k - p.m, v = p.sigma * p.sigma, r = Math.sqrt(x * x + v);
+  out[0] = p.a + p.b * (p.rho * x + r);
+  out[1] = p.b * (p.rho + x / r);
+  out[2] = (p.b * v) / (r * r * r);
+}
 const scaledBy = (p, c) => (p.sp ? { sp: p.sp, c: p.c * c } : { ...p, a: p.a * c, b: p.b * c });
 
 function curveParams({ smile, T }) {
@@ -213,12 +221,20 @@ function spentBy(base, s0, at) {
   return before + jump + (1 - left) * (today - jump);
 }
 
+function dayLeft(base, s0, move, spent) {
+  const q = s0 ? base.knots[base.seg[s0]] : null, w = q && q.s === s0 ? varAt(q.p, 0) : 0, c = w > 0 ? 1 - spent / w : 0;
+  if (!(c > ODDS.LEAST)) return null;
+  return { expiry: q.expiry, D: q.D, lnF: q.lnF + move, share: c, p: scaledBy(q.p, c), kq: q.kq && [q.kq[0] + Math.max(0, -move), q.kq[1] + Math.min(0, -move)] };
+}
+
 function carry(base, now) {
   const day = now ? dayOf(now.day) : null;
   if (!day || day < base.asOf || !fin(now.px) || !(now.px > 0)) return base;
   const s0 = sessionsBetween(base.asOf, day), last = base.last - s0;
-  if (last < 1) return refuse("past", base.left);
+  if (last < 0) return refuse("past", base.left);
   const move = Math.log(now.px) - base.lnF[s0], j0 = base.seg[s0 + 1], spent = spentBy(base, s0, now.at);
+  const today = dayLeft(base, s0, move, spent);
+  if (last < 1) return Object.freeze({ ...refuse("past", base.left), today });
   if (Math.abs(move) > ODDS.FAR * Math.sqrt(atm(base, Math.max(1, s0)))) return refuse("moved", base.left);
   const gone = calendarDays(base.asOf, base.dates[s0]), whole = atm(base, base.knots[j0].s) - spent, was = atm(base, base.knots[j0].s) - (j0 ? atm(base, base.knots[j0 - 1].s) : 0);
   const near = (kq) => kq && [kq[0] + Math.max(0, -move), kq[1] + Math.min(0, -move)], open = s0 && fin(now.at) ? sessionFractionLeft(now.at, base.dates[s0]) : 0;
@@ -237,7 +253,7 @@ function carry(base, now) {
   }
   const twos = base.twos.filter((q) => q.s > s0).map((q) => ({ ...q, s: q.s - s0, days: q.days - gone, F: q.F * Math.exp(move), lnF: q.lnF + move, sd: q.sd * Math.sqrt((q.s - s0 + open) / q.s), kq: near(q.kq) }));
   const report = r && r.session > s0 ? { ...r, session: r.session - s0, share: r.share && base.seg[r.session] === j0 ? (r.share * was) / whole : r.share } : null, ex = base.ex && base.ex.session > s0 ? { ...base.ex, session: base.ex.session - s0 } : null;
-  return { ...base, asOf: base.dates[s0], spot: now.px, knots, twos, dates: base.dates.slice(s0), last, seg, L, lnF, report, ex, read: { ...base.read, move } };
+  return { ...base, today, asOf: base.dates[s0], spot: now.px, knots, twos, dates: base.dates.slice(s0), last, seg, L, lnF, report, ex, read: { ...base.read, move } };
 }
 
 export function readsOf(cardX) {
@@ -278,14 +294,18 @@ export function oddsModel(card, readers = {}) {
       lnF[t] = i === n ? hi.lnF : fall < 0 ? f0 + (hi.r * gone) / 365 + (t >= x ? fall : 0) : f0 + (gone / over) * total;
     }
   });
-  const m = carry({ asOf, spot, knots, twos, left, dates, last, seg, L, lnF, report, ex, read: { asOf, spot, move: 0 } }, readers.now);
+  const m = carry({ asOf, spot, knots, twos, left, dates, last, seg, L, lnF, report, ex, today: null, read: { asOf, spot, move: 0 } }, readers.now);
   return m.why ? m : Object.freeze({ ok: true, why: null, ...m, held: faults(m.knots, m.L) });
 }
 
 const whole = (model, session) => !!model && model.ok && Number.isInteger(session) && session >= 1 && session <= model.last;
 const twoAt = (model, session) => (model && model.ok && model.twos.find((q) => q.s === session)) || null;
 
+const closing = (model, session) => (session === 0 && model && model.today ? model.today : null);
+
 function sliceAt(model, session) {
+  const now = closing(model, session);
+  if (now) return { lo: null, hi: now.p, L: 1, lnF: now.lnF };
   if (!whole(model, session)) return null;
   const j = model.seg[session], hi = model.knots[j], L = model.L[session];
   if (session !== hi.s && model.held[j]) return null;
@@ -357,11 +377,8 @@ function blendAt(c, k) {
   BLEND.fill(0);
   for (const [p, m] of [[c.hi, c.L], [c.lo, c.lo ? 1 - c.L : 0]]) {
     if (!(m > 0)) continue;
-    if (p.sp) { splineAt(p.sp, k, AT); for (let i = 0; i < 3; i++) BLEND[i] += m * p.c * AT[i]; continue; }
-    const x = k - p.m, v = p.sigma * p.sigma, r = Math.sqrt(x * x + v);
-    BLEND[0] += m * (p.a + p.b * (p.rho * x + r));
-    BLEND[1] += m * p.b * (p.rho + x / r);
-    BLEND[2] += (m * p.b * v) / (r * r * r);
+    threeAt(p, k, AT);
+    for (let i = 0; i < 3; i++) BLEND[i] += m * AT[i];
   }
   return BLEND;
 }
@@ -422,7 +439,8 @@ export const spreadAt = (model, session) => { const c = sliceAt(model, session);
 
 export function quoted(model, session) {
   const q = twoAt(model, session);
-  if (q) return q.kq ? [Math.exp(q.kq[0] + q.lnF), Math.exp(q.kq[1] + q.lnF)] : null;
+  const at = q || closing(model, session);
+  if (at) return at.kq && at.kq[1] >= at.kq[0] ? [Math.exp(at.kq[0] + at.lnF), Math.exp(at.kq[1] + at.lnF)] : null;
   const c = sliceAt(model, session);
   if (!c) return null;
   const j = model.seg[session], hi = model.knots[j], lo = session !== hi.s && j ? model.knots[j - 1] : null;
@@ -434,6 +452,58 @@ export function quoted(model, session) {
 export function inside(model, session, K) {
   const q = quoted(model, session);
   return !!q && fin(K) && K >= q[0] * (1 - ODDS.SLACK) && K <= q[1] * (1 + ODDS.SLACK);
+}
+
+const PATH = { STEPS: 64, NODES: 220, SMALL: 0.05, FAR: 4.5, SOFT: 4, LEAPS: 64, LEAST: 0.05, MOST: 25 };
+
+const stretch = (model, session, s) => {
+  if (session === 0) return { lo: null, hi: closing(model, 0).p, from: 0, to: 1, leap: 0, fall: 0, lnF0: model.today.lnF, lnF1: model.today.lnF };
+  const j = model.seg[s], hi = model.knots[j], first = j ? model.knots[j - 1].s : 0, r = model.report, x = model.ex, from = s - 1 === first ? 0 : model.L[s - 1], leap = r && r.share && r.session === s ? r.share : 0, fall = x && x.session === s ? x.fall : 0;
+  return model.held[j] ? null : { lo: j ? model.knots[j - 1].p : null, hi: hi.p, from: from + leap, to: model.L[s], leap, fall, lnF0: model.lnF[s - 1] + fall, lnF1: model.lnF[s] };
+};
+
+function onTheWay(model, session, lnS, lnK, sd) {
+  const up = lnK > lnS, far = Math.abs(lnK - lnS), nb = Math.max(3, Math.round(far / (PATH.SMALL * sd))), h = Math.max(far / nb, (PATH.FAR * sd) / PATH.NODES), n = Math.ceil((far + PATH.FAR * sd) / h), way = up ? -1 : 1, y = (i) => lnK + way * i * h;
+  const u = new Float64Array(n + 1), next = new Float64Array(n + 1), c = new Float64Array(n + 1), sessions = Math.max(1, session), sub = Math.ceil(PATH.STEPS / sessions);
+  const at = (q) => { const z = way * (q - lnK) / h, i = Math.floor(z); return z <= 0 ? 1 : i >= n ? 0 : u[i] + (z - i) * (u[i + 1] - u[i]); };
+  u[0] = 1;
+  for (let s = sessions, done = 0; s >= 1; s--) {
+    const q = stretch(model, session, s);
+    if (!q) return null;
+    const { lo, hi } = q, dL = (q.to - q.from) / sub, drift = (q.lnF1 - q.lnF0) / sub, over = (k) => varAt(hi, k) - (lo ? varAt(lo, k) : 0);
+    for (let j = sub - 1; j >= 0; j--, done++) {
+      const L = q.from + (j + 0.5) * dL, lnF = q.lnF0 + (j + 0.5) * drift, main = Math.max(1e-12, over(0) * dL), soft = done < PATH.SOFT ? 1 : 0.5;
+      c[0] = 0;
+      next[0] = 1;
+      for (let i = 1; i < n; i++) {
+        const k = y(i) - lnF;
+        threeAt(hi, k, AT);
+        let w = L * AT[0], w1 = L * AT[1], w2 = L * AT[2], more = AT[0];
+        if (lo) { const M = 1 - L; threeAt(lo, k, BLEND); w += M * BLEND[0]; w1 += M * BLEND[1]; w2 += M * BLEND[2]; more -= BLEND[0]; }
+        const v = Math.min(PATH.MOST * main, Math.max(main / PATH.MOST, (more * dL) / Math.max(PATH.LEAST, gatheralG(k, w, w1, w2)))), a = v / (2 * h * h), b = (way * (drift - v / 2)) / (2 * h), rest = 1 - soft;
+        const rhs = u[i] + rest * ((a - b) * u[i - 1] - 2 * a * u[i] + (a + b) * u[i + 1]), den = 1 + 2 * soft * a + soft * (b - a) * c[i - 1];
+        c[i] = (soft * (a + b)) / den;
+        next[i] = (rhs + soft * (a - b) * next[i - 1]) / den;
+      }
+      for (let i = n - 1; i >= 1; i--) u[i] = next[i] + c[i] * u[i + 1];
+    }
+    if (q.leap > 0 || q.fall) {
+      const leaps = Array.from({ length: PATH.LEAPS }, (_, i) => normInv((i + 0.5) / PATH.LEAPS));
+      for (let i = 1; i < n; i++) { const from = y(i) + q.fall, v = Math.max(0, q.leap * over(from - q.lnF0)), root = Math.sqrt(v); next[i] = v > 0 ? leaps.reduce((t, z) => t + at(from - v / 2 + root * z), 0) / PATH.LEAPS : at(from); }
+      for (let i = 1; i < n; i++) u[i] = next[i];
+    }
+  }
+  return at(lnS);
+}
+
+export function touch(model, session, K) {
+  const c = sliceAt(model, session), S = model && (session === 0 ? c && Math.exp(c.lnF) : model.spot);
+  if (!c || !fin(K) || !(K > 0) || !(S > 0)) return null;
+  if (K === S) return 1;
+  const up = K > S, over = above(model, session, K), beyond = up ? over : 1 - over, way = onTheWay(model, session, Math.log(S), Math.log(K), Math.sqrt(mix(c.lo, c.hi, c.L, varAt, 0)));
+  if (way !== null) return Math.min(1, Math.max(beyond, way));
+  const mid = above(model, session, Math.exp(c.lnF)), free = touchProbability({ S, level: K, vol: Math.sqrt(mix(c.lo, c.hi, c.L, varAt, Math.log(K) - c.lnF)), T: 1, r: c.lnF - Math.log(S), q: 0 });
+  return free ? Math.min(1, Math.max(beyond, (free.touch + Math.min(1, beyond / (up ? mid : 1 - mid))) / 2)) : null;
 }
 
 export function rungs(model, session) {

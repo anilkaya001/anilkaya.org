@@ -38,7 +38,7 @@
   function yardstick(r, id, room = Infinity) {
     const f = r.facts[id];
     if (!f) return "";
-    const old = olderSaid(r, f), tail = old ? " \u00b7 " + old : "", all = [f.label, f.note].filter(Boolean).join(" \u00b7 ");
+    const old = olderSaid(r, f), tail = old ? " \u00b7 " + old : "", all = [f.label, f.note ? f.note[0].toUpperCase() + f.note.slice(1) : ""].filter(Boolean).join(". ");
     if (room === Infinity) return whole(cap(all) + tail + ".");
     const fits = (t) => ART.wide(t + tail) <= room, says = f.note && !LIMIT.test(f.note) ? [f.note, f.label] : [f.label, f.note];
     return whole(cap(([all, ...says].filter(Boolean).find(fits) || says[0]) + tail));

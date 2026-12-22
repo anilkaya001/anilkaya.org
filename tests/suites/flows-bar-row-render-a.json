@@ -1,0 +1,1 @@
+{"name": "flows-bar-row-render-a", "class": "N", "group": "shard", "timing": false, "medianS": 60, "timeoutS": 300, "shard": 18, "command": "node flows-bar-row-render.mjs --part=1/2", "files": ["flows-bar-row-render.mjs"], "covers": []}

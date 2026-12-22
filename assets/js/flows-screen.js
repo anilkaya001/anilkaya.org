@@ -494,7 +494,7 @@
     e.preventDefault();
     $("scQ").focus();
     teach();
-  });
+  }, true);
 
   const parseSort = (text) => String(text || "").split(",").map((x) => x.split(":")).filter(([k, d]) => (K.measureOf(k) || Object.hasOwn(FIELDS, k)) && (d === "1" || d === "-1")).slice(0, 4).map(([k, d]) => ({ k, d: Number(d) }));
   const isFirst = () => state.sort.length === 1 && state.sort[0].k === "mcap" && state.sort[0].d === -1;

@@ -1,1 +1,1 @@
-{"name": "placement", "class": "C", "group": "shard", "timing": false, "medianS": 5.5, "shard": 3, "files": ["placement-contract.mjs"], "covers": ["assets/data/placement-bank.json","assets/js/placement.js","index.html","lab/placement/index.html"]}
+{"name": "placement", "class": "C", "group": "shard", "timing": false, "medianS": 5.5, "shard": 24, "files": ["placement-contract.mjs"], "covers": ["assets/data/placement-bank.json","assets/js/placement.js","index.html","lab/placement/index.html"]}

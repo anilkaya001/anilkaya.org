@@ -19,7 +19,7 @@ const MODEL = "@cf/zai-org/glm-4.7-flash";
 const FALLBACK = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const NOW = Date.parse("2026-10-07T15:00:00Z");
 
-eq(AI_SURFACES, ["board", "neuron", "ask", "read", "fall", "now", "plan", "night", "market"], "nine surfaces ask a model, the Waterfall's notes the fifth, the live read the sixth, the Ask box's lookup plan the seventh, the overnight read the eighth and the market reading the ninth");
+eq(AI_SURFACES, ["board", "neuron", "ask", "read", "fall", "now", "plan", "night", "market", "judge", "guard", "truth"], "twelve surfaces ask a model (the last three ask one that decides and never writes), the Waterfall's notes the fifth, the live read the sixth, the Ask box's lookup plan the seventh, the overnight read the eighth and the market reading the ninth");
 eq([guardOutcome({ llm: true, guard: "market:trimmed:2:forecast" }).outcome, guardOutcome({ llm: false, guard: "market:unparsable" }).outcome, guardOutcome({ llm: false, guard: "market:refused" }).outcome, guardOutcome({ llm: false, guard: "market:unsupported" }).outcome], ["trimmed", "unparsable", "refused", "refused"], "the market reading's guards are counted by name");
 eq(AI_OUTCOMES.length, 14, "fourteen outcomes");
 ok(new Set(AI_OUTCOMES).size === 14 && AI_OUTCOMES.every((o) => /^[a-z]+$/.test(o)), "each unique and a bare word");
@@ -230,17 +230,17 @@ const ring = (f) => f.db.prepare("SELECT surface, slot, at, model, reason, culpr
   const n0 = h.f.trips.length;
   const one = await readAiBlock(h.env, hOf, { days: 1 });
   const rowsNow = h.f.rowsRead(n0);
-  eq([h.f.trips.length - n0, one.days, one.today, Object.keys(one.surfaces)], [1, 1, "2026-10-07", ["ask", "board", "fall", "market", "neuron", "night", "now", "plan", "read"]], "THE OWNER'S AI BLOCK for today is one trip");
+  eq([h.f.trips.length - n0, one.days, one.today, Object.keys(one.surfaces)], [1, 1, "2026-10-07", ["ask", "board", "fall", "guard", "judge", "market", "neuron", "night", "now", "plan", "read", "truth"]], "THE OWNER'S AI BLOCK for today is one trip");
   eq(one.surfaces.ask.calls, 3 * AI_OUTCOMES.length * 3, "counting every row of today");
   const ringRows = h.f.db.prepare("SELECT count(*) AS n FROM flows_ai_reject").get().n;
   eq([rowsNow - ringRows, ringRows], [today, AI_SURFACES.length * AI_REJECT_SLOTS], "reading " + rowsNow + " rows: the day's " + today + " counters by key range and the ring, which is scanned whole to be ordered");
-  ok(today <= 378, "and a day with every surface, three models and every outcome counted is " + today + " counter rows, inside the ceiling of 378 (nine surfaces since the market reading)");
+  ok(today <= 546, "and a day with every surface, three models and every outcome counted is " + today + " counter rows, inside the ceiling of 546 (twelve surfaces since the market reading, the judge and the second readers)");
   ok(one.recent.length === AI_REJECT_SLOTS && one.recent[0].at >= one.recent[1].at, "with the fifty latest refusals, newest first");
   const n1 = h.f.trips.length;
   const week = await readAiBlock(h.env, hOf, { days: 7 });
   const rowsWeek = h.f.rowsRead(n1);
   eq([week.days, h.f.trips.length - n1], [7, 1], "SEVEN DAYS is one trip as well");
-  ok(rowsWeek > rowsNow && rowsWeek - ringRows <= 1068, "and reads " + rowsWeek + " rows, " + (rowsWeek - ringRows) + " of them counters, inside the ceiling of 1,068 for seven days");
+  ok(rowsWeek > rowsNow && rowsWeek - ringRows <= 1368, "and reads " + rowsWeek + " rows, " + (rowsWeek - ringRows) + " of them counters, inside the ceiling of 1,368 for seven days");
   eq((await readAiBlock(h.env, hOf, { days: 99 })).days, AI_RETAIN_DAYS - 1, "a longer span is cut to the days the table keeps");
   eq((await readAiBlock(h.env, hOf, { days: 0 })).days, 1, "and a shorter one to today");
   eq(await readAiBlock({ AI: h.env.AI }, hOf), null, "with no store there is no block");
@@ -269,7 +269,8 @@ const ring = (f) => f.db.prepare("SELECT surface, slot, at, model, reason, culpr
   eq(checkModelCalls(), [], "and the model-call guard reads the tree clean");
   eq(count(w, /await aiCall\(env, aiDeps\(env\)/), 5, "five Worker sites go through the broker: the board summary, the engine Neuron, the legacy Neuron, Ask and its lookup plan");
   eq(count(moduleSource("shared/flows-reading-worker.js"), /await deps\.call\(/), 1, "and the reading through the dependency the Worker hands it");
-  for (const surface of AI_SURFACES) ok(new RegExp('surface: "' + surface + '"').test(w + moduleSource("shared/flows-reading-worker.js")), "surface " + surface + " is asked for by name");
+  const judge = moduleSource("server/judge.js"), asksOf = { judge: [judge, /\bask\("judge",/] };
+  for (const surface of AI_SURFACES) ok(asksOf[surface] ? asksOf[surface][1].test(asksOf[surface][0]) : new RegExp('surface: "' + surface + '"').test(w + moduleSource("shared/flows-reading-worker.js")), "surface " + surface + " is asked for by name");
 }
 
 {

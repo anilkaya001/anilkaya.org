@@ -68,6 +68,20 @@ const callsOf = (file, text, pattern) => [...text.matchAll(pattern)].map((m) => 
   return { file, line: lineOf(text, m.index), args: callArgs(text, open).args };
 });
 
+export const RUNS_IN = Object.freeze(["cappedAi", "askModels", "decide"]);
+
+export function runOwners(text) {
+  const owners = [...text.matchAll(/^export (?:async )?function (\w+)\(/gm)].map((m) => ({ at: m.index, name: m[1] }));
+  return [...text.matchAll(/\bai\.run\(/g)].map((m) => {
+    const owner = owners.filter((o) => o.at < m.index).pop();
+    return { line: lineOf(text, m.index), owner: owner ? owner.name : "" };
+  });
+}
+
+const importsDecide = (text) => /import\s*\{[^}]*\bdecide\b[^}]*\}\s*from\s*["'][^"']*flows-ai\.js["']/.test(text);
+
+const wholeModule = (text) => [...text.matchAll(/import\s*\*\s*as\s+(\w+)\s*from\s*["'][^"']*flows-ai\.js["']/g)].map((m) => m[1]);
+
 export function modelCallReport(files = modelCallFiles(), read = moduleSource) {
   const { reads, tests } = bindingReads(files, read);
   const runs = files.map((file) => ({ file, n: count(read(file), /\bai\.run\(/) })).filter((r) => r.n > 0);
@@ -76,6 +90,9 @@ export function modelCallReport(files = modelCallFiles(), read = moduleSource) {
   const cappedDeps = [];
   const brokerSites = [];
   const brokerDeps = [];
+  const decideSites = [];
+  const decideCalls = [];
+  const homeOwners = files.includes(AI_HOME) ? runOwners(read(AI_HOME)) : [];
   const importErrors = [];
   for (const file of files) {
     const text = read(file);
@@ -87,9 +104,12 @@ export function modelCallReport(files = modelCallFiles(), read = moduleSource) {
     for (const c of callsOf(file, text, /\bconst meteredAi = \(env\) => cappedAi\(/g)) metered.push(c);
     for (const c of callsOf(file, text, /\bai: \(\) => cappedAi\(/g)) cappedDeps.push(c);
     for (const c of callsOf(file, text, /(?<!function\s+)\baiCall\(/g)) brokerSites.push(c);
+    for (const c of callsOf(file, text, /(?<!function\s+)\baiDecide\(/g)) decideCalls.push(c);
+    if (file !== AI_HOME && importsDecide(text)) for (const c of callsOf(file, text, /(?<!function\s+|\.)\bdecide\(/g)) decideSites.push(c);
+    for (const name of wholeModule(text)) for (const c of callsOf(file, text, new RegExp("\\b" + name + "\\.decide\\(", "g"))) decideSites.push(c);
     for (const m of text.matchAll(/\bconst aiDeps = \(env, ai\) => \(\{\s*ai: ai \|\| \(\(\) => meteredAi\(env\)\),/g)) brokerDeps.push({ file, line: lineOf(text, m.index) });
   }
-  return { files: files.length, reads, tests, runs, askSites, metered, cappedDeps, brokerSites, brokerDeps, importErrors };
+  return { files: files.length, reads, tests, runs, askSites, metered, cappedDeps, brokerSites, brokerDeps, decideSites, decideCalls, homeOwners, importErrors };
 }
 
 const NO_READER = /^\(*\s*(?:null|undefined|void\b[\s\S]*|false|true|0|NaN|""|''|``|\(\s*\))\s*\)*$/;
@@ -135,6 +155,19 @@ export function checkModelCalls(report = modelCallReport()) {
     const given = c.args && c.args.length > 1 ? c.args[1] : "";
     if (c.args === null || c.args[0] !== "env" || !/^aiDeps\(env(?:, deps\.ai)?\)$/.test(given)) {
       problems.push(`${c.file}:${c.line} calls aiCall( with ${(c.args || []).slice(0, 2).join(", ") || "nothing"}, not env and the broker's aiDeps(env)`);
+    }
+  }
+  for (const r of report.homeOwners || []) if (!RUNS_IN.includes(r.owner)) problems.push(`${AI_HOME}:${r.line} runs ai.run( in ${r.owner || "no exported function"}, not in ${RUNS_IN.join(", ")}`);
+  for (const c of report.decideSites || []) {
+    const arg = c.args && c.args.length ? c.args[0] : "";
+    if (c.file !== AI_BROKER) problems.push(`${c.file}:${c.line} asks a decision model with decide( outside ${AI_BROKER}; every decision is aiDecide(`);
+    else if (arg !== "deps.ai()") problems.push(`${c.file}:${c.line} hands decide ${arg || "(nothing)"}, not the capped binding deps.ai()`);
+  }
+  if (!(report.decideSites || []).some((c) => c.file === AI_BROKER)) problems.push("no decide( call site was found in " + AI_BROKER + ", so the scan reads the wrong tree");
+  for (const c of (report.decideCalls || []).filter((d) => d.file !== AI_BROKER)) {
+    const given = c.args && c.args.length > 1 ? c.args[1] : "";
+    if (c.args === null || c.args[0] !== "env" || !/^aiDeps\(env(?:, deps\.ai)?\)$/.test(given)) {
+      problems.push(`${c.file}:${c.line} calls aiDecide( with ${(c.args || []).slice(0, 2).join(", ") || "nothing"}, not env and the broker's aiDeps(env)`);
     }
   }
   return problems;

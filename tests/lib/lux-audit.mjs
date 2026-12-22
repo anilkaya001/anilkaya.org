@@ -45,7 +45,7 @@ export const luxRead = ({ scale, hero, empty, panes }) => {
   const cells = new Map(), G = 48;
   texts.forEach((x, i) => { for (let gx = Math.floor(x.l / G); gx <= Math.floor(x.r / G); gx++) for (let gy = Math.floor(x.t / G); gy <= Math.floor(x.b / G); gy++) { const key = gx + "," + gy; if (!cells.has(key)) cells.set(key, []); cells.get(key).push(i); } });
   const met = new Set();
-  const chrome = (x) => x.el.closest(".fx-tabs, .fx-bar, dialog, [popover], .orc, .ak-dock-panel");
+  const chrome = (x) => x.el.closest(".fx-tabs, .fx-bar, dialog, [popover], .orc");
   const front = (x) => { const hit = document.elementFromPoint((x.l + x.r) / 2, (x.t + x.b) / 2); return !hit || hit === x.el || x.el.contains(hit) || hit.contains(x.el) || x.svg || getComputedStyle(x.el).pointerEvents === "none"; };
   for (const list of cells.values()) for (let a = 0; a < list.length; a++) for (let b = a + 1; b < list.length; b++) {
     const i = Math.min(list[a], list[b]), j = Math.max(list[a], list[b]), key = i + ":" + j;
