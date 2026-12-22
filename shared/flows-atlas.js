@@ -1,5 +1,7 @@
+import { fixedHalfUp } from "./flows-display-round.js";
+
 const W = 160, H = 90;
-const n1 = (v) => String(Math.round(v * 10) / 10);
+const n1 = (v) => (v < 0 ? "-" : "") + fixedHalfUp(Math.abs(v), 1).replace(/\.0$/, "");
 const at = (p) => n1(p[0]) + " " + n1(p[1]);
 const range = (n, f) => Array.from({ length: n }, (_, i) => f(i));
 const path = (d, c) => `<path class="${c}" d="${d}"/>`;
@@ -182,8 +184,15 @@ const COLUMNS = 7;
 
 export function atlasGroups(access = {}) {
   const open = GROUPS.map(([ask, tools, rest]) => ({ ask, rest: rest === "rest", tools: tools.filter((t) => !t[4] || access[t[4]] === true) })).filter((g) => g.tools.length);
-  const used = open.reduce((n, g) => n + (g.rest ? 0 : g.tools.length), 0), left = COLUMNS - used % COLUMNS;
-  return open.map((g) => ({ ...g, span: g.rest ? left : g.tools.length }));
+  const rows = [];
+  for (const g of open) {
+    const row = rows[rows.length - 1], used = row ? row.reduce((n, x) => n + x.tools.length, 0) : COLUMNS;
+    if (used + g.tools.length > COLUMNS) rows.push([g]); else row.push(g);
+  }
+  return rows.flatMap((row) => {
+    const left = COLUMNS - row.reduce((n, g) => n + g.tools.length, 0), wide = row.find((g) => g.rest) || row.reduce((a, b) => (b.tools.length > a.tools.length ? b : a));
+    return row.map((g) => ({ ...g, span: g.tools.length + (g === wide ? left : 0) }));
+  });
 }
 
 function tool([label, href, line2, draw], span) {

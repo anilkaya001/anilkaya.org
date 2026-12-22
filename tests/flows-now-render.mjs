@@ -4,7 +4,7 @@ import { bootUI } from "./lib/ui-boot.mjs";
 import * as PAGES from "../shared/flows-pages.js";
 import { DAY, NOW, TOKEN, alertsOf, cutText, money, openWindow, peerOf, plant, split, trt, windowsOf } from "./lib/window-world.mjs";
 
-let checks = 0;
+let checks = 0, PLANTED = 0;
 const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
 const eq = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
 
@@ -80,6 +80,7 @@ const SAID = { bullish: "\u25b2", bearish: "\u25bc", mixed: "\u25c6", thin: "\u2
   for (const [name, from, to] of PLANTS) {
     ok(src.split(from).length === 2, "the plant's anchor occurs once: " + name);
     ok(problems(src.replace(from, () => to)).length > 0, "a planted wrong build is caught: " + name);
+    PLANTED++;
   }
 }
 
@@ -120,6 +121,10 @@ async function listProblems(opts = {}) {
     if (v.page[1] > 1) bad.push(tag + ": the page scrolls sideways by " + v.page[1]);
     if (!opts.coarse && v.page[0] > 1) bad.push(tag + ": the page scrolls by " + v.page[0]);
     if (!v.light) bad.push(tag + ": no light was drawn");
+    const tags = await w.page.evaluate(() => [...document.querySelectorAll('#pwHost .lx-tc[data-k="ct"] small')].map((n) => { const a = n.getBoundingClientRect(), b = n.closest(".lx-tc").getBoundingClientRect(); return [n.textContent, a.left >= b.left && a.right <= b.right + 0.5]; }));
+    if (tags.some((q) => !q[1])) bad.push(tag + ": a sweep or floor mark runs out of its cell");
+    const marked = want.slice(0, v.rows.length).filter((q) => q.sweep || q.floor).length;
+    if ((opts.size || [1440])[0] >= 1000 && tags.length !== marked) bad.push(tag + ": " + tags.length + " of " + marked + " sweeps and floor trades are marked");
     const cut = await w.page.evaluate(cutText, "#pw");
     if (cut.length) bad.push(tag + ": cut text " + cut.slice(0, 4).join(" | "));
     if (opts.coarse) { const small = await w.page.evaluate(() => [...document.querySelectorAll("#pwHost .lx-tb .lx-tr, #pwSeg [role=tab]")].filter((e) => { e.scrollIntoView({ block: "center" }); const b = e.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2; return b.height < 43.5 && [y - 21.5, y + 21.5].some((q) => { const at = document.elementFromPoint(x, q); return !at || !(e === at || e.contains(at)); }); }).length); if (small) bad.push(tag + ": " + small + " rows or tabs under 44 px"); }
@@ -217,6 +222,8 @@ try {
     ["times in UTC", listProblems, [[FILE, 'cell.text((r) => (r.at === null ? null : F.time(r.at, false)), { k: "at"', 'cell.text((r) => (r.at === null ? null : new Date(r.at).toISOString().slice(11, 16)), { k: "at"']]],
     ["the foot counts what is shown", listProblems, [[FILE, 'foot(at.more, total - shown, total - shown === 1 ? " more window"', 'foot(at.more, shown, total - shown === 1 ? " more window"']]],
     ["the order switch does nothing", (f) => listProblems({ deep: true, files: f }), [[FILE, 'S.by = i ? "large" : "new";', 'S.by = "new";']]],
+    ["a mark that does not fit is printed", (f) => listProblems({ size: [390, 844], coarse: true, files: f }), [[FILE, 'shown = tag && textWide(text, 13) + 8 + textWide(tag, 11) <= c.w', 'shown = Boolean(tag)']]],
+    ["sweeps are never marked", listProblems, [[FILE, 'r.sweep ? "sweep" : r.floor', 'r.floor']]],
     ["the cut read is not said", listProblems, [[FILE, 'return seen !== null && seen > held ?', 'return seen !== null && seen < held ?']]],
     ["the peer's choice is echoed", linkProblems, [[FILE, '      S.want = sel.value;\n', '      K.emit(OWNER, { kind: "ticker", value: sel.value, source: "now" });\n      S.want = sel.value;\n']]],
     ["a popped row leaves the page", linkProblems, [[FILE, 'const press = (r) => { if (!popped) return false;', 'const press = (r) => { if (popped) return false;']]],
@@ -224,6 +231,6 @@ try {
     ["the rail is not merged", railProblems, [[FILE, 'S.live.delete(k); S.live.set(k, row); }', 'S.live.delete(k); }']]],
     ["an arrival is counted twice", railProblems, [[FILE, 'held.set(r.key, was ? { ...r, i: was.i } : { ...r, i: 1e6 + r.i });', 'held.set(r.key + since, { ...r, i: 1e6 + r.i });']]],
   ];
-  for (const [name, run, edits] of PLANTS) { const files = plant(edits), got = run === listProblems ? await listProblems({ files }) : await run(files).catch((e) => [String(e.message).slice(0, 80)]); ok(got.length > 0, "a planted wrong build is caught: " + name); }
+  for (const [name, run, edits] of PLANTS) { const files = plant(edits), got = run === listProblems ? await listProblems({ files }) : await run(files).catch((e) => [String(e.message).slice(0, 80)]); ok(got.length > 0, "a planted wrong build is caught: " + name); PLANTED++; }
 } finally { await browser.close(); }
-console.log(`flows-now-render: ${checks} checks, 19 planted wrong builds caught`);
+console.log(`flows-now-render: ${checks} checks, ${PLANTED} planted wrong builds caught`);

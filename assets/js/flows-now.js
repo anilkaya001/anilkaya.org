@@ -21,7 +21,7 @@
     rows.forEach((r, i) => {
       if (!r || typeof r !== "object" || typeof r.t !== "string" || !r.t.trim()) return;
       const cp = sideOf(r.cp), prem = above(r.prem), sp = cp && prem ? F.askSplit(r) : null, stated = Boolean(sp && sp.askStated && sp.bidStated);
-      const ask = stated ? sp.ask : 0, bid = stated ? sp.bid : 0, up = cp === "C" ? ask : bid, down = cp === "C" ? bid : ask;
+      const ask = sp ? sp.ask : 0, bid = sp ? sp.bid : 0, up = cp === "C" ? ask : bid, down = cp === "C" ? bid : ask;
       const tag = stated ? F.askShare([r]) : null, word = !tag || tag.share === null ? null : tag.side === "thin" || tag.side === "mixed" ? tag.side : (cp === "C") === (tag.side === "ask") ? "bullish" : "bearish";
       const size = above(r.size), oi = num(r.oi), k = above(r.k), px = above(r.px);
       const w = {
@@ -117,6 +117,8 @@
   const popped = /(?:[#;=])w=[0-9a-f]{16}(?:;|$)/.test(location.hash || "");
   const S = { base: null, live: new Map(), list: [], day: null, by: "new", top: 0, want: null, lift: null, hot: null, G: null, since: 0, state: "pending", arrived: new Map() };
   const coarse = matchMedia("(pointer: coarse)");
+  const probe = document.createElement("canvas").getContext("2d");
+  const textWide = (text, size) => { probe.font = "500 " + (size || 11) + "px " + (getComputedStyle(document.body).fontFamily || "sans-serif"); return probe.measureText(text).width; };
 
   function expiry(exp) {
     if (!exp) return null;
@@ -125,13 +127,19 @@
   const contract = (r) => [expiry(r.exp), r.k === null ? DASH : F.strike(r.k) + (r.cp || "")].filter(Boolean).join(" ");
   const href = (t) => "/flows/ticker/?t=" + encodeURIComponent(t);
   const leanSaid = (r) => (r.word === null ? "no stated side" : r.word === "thin" ? "thinly sided" : r.word === "mixed" ? "mixed" : r.word + " by convention");
-  const said = (r) => r.t + " " + contract(r) + ", " + (r.prem === null ? "no premium" : F.money(r.prem)) + ", " + leanSaid(r) + (r.at === null ? "" : ", " + F.time(r.at));
+  const tagOf = (r) => (r.sweep ? "sweep" : r.floor ? "floor" : null);
+  const said = (r) => r.t + " " + contract(r) + (tagOf(r) ? ", " + tagOf(r) : "") + ", " + (r.prem === null ? "no premium" : F.money(r.prem)) + ", " + leanSaid(r) + (r.at === null ? "" : ", " + F.time(r.at));
   const days = (r) => (r.exp && S.day ? Math.round((Date.parse(r.exp) - Date.parse(S.day)) / 864e5) : null);
 
   const cell = T ? T.cell : null;
   const what = (w) => ({
     k: "ct", t: "Contract", l: true, min: w > 520 ? 148 : 104, w: w > 520 ? "148px" : "minmax(104px, 1fr)", p: 0,
-    f(n, r) { if (n.pwK === r.key) return; n.pwK = r.key; n.replaceChildren(...[h("span", { class: "pw-ct" }, contract(r)), r.sweep || r.floor ? h("small", null, r.sweep ? "sweep" : "floor") : null].filter(Boolean)); },
+    f(n, r, c) {
+      const tag = tagOf(r), text = contract(r), shown = tag && textWide(text, 13) + 8 + textWide(tag, 11) <= c.w, k = r.key + (shown ? "+" : "");
+      if (n.pwK === k) return;
+      n.pwK = k;
+      n.replaceChildren(...[h("span", { class: "pw-ct" }, text), shown ? h("small", null, tag) : null].filter(Boolean));
+    },
   });
   const SIGN = { bullish: ["\u25b2", "up"], bearish: ["\u25bc", "down"], mixed: ["\u25c6", null], thin: ["\u25c7", null] };
   const arrow = { k: "ar", t: "", min: 15, w: "15px", p: 1, by: (r) => (r.stated && r.prem ? r.net / r.prem : null), f(n, r) { const [mark, tone] = SIGN[r.word] || ["\u25c7", null]; T.put(n, mark, tone); T.why(n, leanSaid(r)); } };
@@ -203,8 +211,6 @@
     cols: () => [cell.name({ min: 110, fr: 1.4 }), cell.text((r) => F.money(r.prem), { k: "pr", t: "Flagged", min: 60, by: (r) => r.prem }), cell.range((r) => ({ v: r.lean, lo: r.lo, hi: r.hi }), { min: 70, half: 1 }), cell.text((r) => String(r.n), { k: "n", t: "Windows", min: 52, by: (r) => r.n })],
   }).set(names(S.list))));
 
-  const probe = document.createElement("canvas").getContext("2d");
-  const textWide = (text) => { probe.font = "500 11px " + (getComputedStyle(document.body).fontFamily || "sans-serif"); return probe.measureText(text).width; };
   let over = null;
   function drawSky(el, W, H) {
     const G = S.G = S.day ? scene(S.list, W, H, S.day, F) : null;
@@ -219,7 +225,7 @@
     for (const m of G.marks) { const dim = S.want !== null && !lit(m.r); L.light(g, m.x, m.y, m.s, { tone: m.tone, k: dim ? m.k * 0.22 : m.k, hollow: m.hollow }); }
     const top = L.svgIn(el, W, H, "");
     top.classList.add("pw-over");
-    for (const q of labels(S.want === null ? G.marks : G.marks.filter((m) => lit(m.r)), W, textWide, W > 1600 ? 12 : W > 700 ? 8 : 4)) s("text", { class: "lx-tx-2", x: L.f1(q.x), y: L.f1(q.y), text: q.m.r.t }, top);
+    for (const q of labels(S.want === null ? G.marks : G.marks.filter((m) => lit(m.r)), W, (t) => textWide(t, 11), W > 1600 ? 12 : W > 700 ? 8 : 4)) s("text", { class: "lx-tx-2", x: L.f1(q.x), y: L.f1(q.y), text: q.m.r.t }, top);
     over = s("g", null, top);
     aim(S.hot && G.marks.find((m) => m.r.key === S.hot) || null);
   }

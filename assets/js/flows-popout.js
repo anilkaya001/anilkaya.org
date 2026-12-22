@@ -5,7 +5,7 @@
   const num = (v) => { const x = typeof v === "number" ? v : typeof v === "string" && v.trim() ? Number(v) : NaN; return Number.isFinite(x) ? x : null; };
   const instant = (v) => { const n = num(v); if (n !== null) return n > 0 ? (n < 1e12 ? n * 1000 : n) : null; const t = typeof v === "string" ? Date.parse(v) : NaN; return Number.isFinite(t) ? t : null; };
   const keyOf = (r) => [r.oc || [r.t, r.cp, r.k, r.exp].join("/"), r.spanStart].join("|");
-  const SHORT = { "Consumer Discretionary": "Discretionary", "Communication Services": "Comms", "Information Technology": "Technology", "Consumer Staples": "Staples", "Basic Materials": "Materials", "Financial Services": "Financials", "Consumer Cyclical": "Cyclicals", "Consumer Defensive": "Defensives" };
+  const SHORT = { "Consumer Discretionary": "Discretionary", "Communication Services": "Comms", "Information Technology": "Technology", "Consumer Staples": "Staples", "Basic Materials": "Materials", "Financial Services": "Financials", "Consumer Cyclical": "Cyclical", "Consumer Defensive": "Defensive", "No sector in the universe": "No sector", "Sector not read yet": "Sector pending", "The universe could not be read": "Sector unread" };
   const ENDS = { bull: 1, bear: -1 };
 
   function ways(rows, build) {
@@ -40,8 +40,8 @@
     const out = [];
     for (const r of rows) {
       if (!r || typeof r.t !== "string" || r.t.trim().toUpperCase() !== t) continue;
-      const prem = num(r.prem), cp = r.cp === "C" || r.cp === "P" ? r.cp : null, sp = cp && prem > 0 ? F.askSplit(r) : null, stated = Boolean(sp && sp.askStated && sp.bidStated);
-      const up = stated ? (cp === "C" ? sp.ask : sp.bid) : 0, down = stated ? (cp === "C" ? sp.bid : sp.ask) : 0, none = prem > 0 ? Math.max(0, prem - up - down) : 0;
+      const prem = num(r.prem), cp = r.cp === "C" || r.cp === "P" ? r.cp : null, sp = cp && prem > 0 ? F.askSplit(r) : null;
+      const up = sp ? (cp === "C" ? sp.ask : sp.bid) : 0, down = sp ? (cp === "C" ? sp.bid : sp.ask) : 0, none = prem > 0 ? Math.max(0, prem - up - down) : 0;
       out.push({ key: keyOf(r), t, cp, k: num(r.k), exp: typeof r.exp === "string" && /^\d{4}-\d{2}-\d{2}/.test(r.exp) ? r.exp.slice(0, 10) : null, at: instant(r.spanStart), prem, lean: up + down > 0 ? (up - down) / prem : null, lo: prem > 0 ? (up - down - none) / prem : null, hi: prem > 0 ? (up - down + none) / prem : null });
     }
     return out.sort((a, b) => (b.prem || 0) - (a.prem || 0) || (a.key < b.key ? -1 : 1));

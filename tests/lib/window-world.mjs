@@ -25,6 +25,7 @@ export function windowsOf(n = 120, seed = 7) {
     const ask = kind < 0.4 ? 0.97 : kind < 0.75 ? 0.06 : kind < 0.85 ? 0.52 : 0.2, bid = kind < 0.4 ? 0.01 : kind < 0.75 ? 0.9 : kind < 0.85 ? 0.44 : 0.12;
     const r = { t, cp, k, exp, oc: t + "|" + exp + cp + k, spanStart: new Date(start).toISOString(), spanEnd: new Date(start + 9e4).toISOString(), prem, askPrem: Math.round(prem * ask), bidPrem: Math.round(prem * bid), size: 50 + Math.floor(next() * 9000), oi: Math.floor(next() * 12000), px: k * (0.8 + 0.4 * next()), ivStart: 0.4, ivEnd: 0.42 };
     if (kind > 0.95) { delete r.askPrem; delete r.bidPrem; }
+    if (i % 4 === 1) r.sweep = true; else if (i % 5 === 2) r.floor = true;
     out.push(r);
   }
   return out;
