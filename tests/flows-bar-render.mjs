@@ -508,7 +508,8 @@ async function light(browser, S, t) {
   if (still) await page.mouse.click(still[0], still[1]);
   await page.keyboard.up("Alt");
   await until(page, () => document.querySelector("#fxPop:popover-open .qd-s"));
-  t.ok(/(^|\n)Above \d+% of \d+ names at the [A-Z][a-z]{2} \d+ close\./.test(await page.evaluate(() => document.getElementById("fxPop").innerText)), "and is not said twice when it is the same figure");
+  const same = await page.evaluate(() => document.getElementById("fxPop").innerText);
+  t.ok(/(^|\n)Above \d+% of \d+ names at the [A-Z][a-z]{2} \d+ close\./.test(same), "and is not said twice when it is the same figure (" + JSON.stringify([still, night, same]) + ")");
   await page.keyboard.press("Escape");
   await until(page, () => !document.querySelector("#fxPop:popover-open"));
   await page.locator("#bdBody .lx-tb .lx-tr a[href]").first().focus();
