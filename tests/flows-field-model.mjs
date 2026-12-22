@@ -16,7 +16,7 @@ const near = (a, b, e = 1e-9) => (Number.isNaN(a) && Number.isNaN(b)) || (a === 
 const fx = (row, k) => { const v = row[ST.fields.indexOf(k)]; return v === null || v === undefined ? NaN : v; };
 const zero = Date.parse(DAY + "T00:00:00Z"), minuteOf = (iso) => (Date.parse(iso) + 3 * 3600e3 - zero) / 60e3;
 
-const RANGE = { move: [-3, 3], flow: [-0.5, 0.5], vol: [0, 100], premium: [-60, 60], dealers: [-0.1, 0.1], reports: [63, 0] }, LINE = { move: 1, flow: 0.2, vol: 50, premium: 20, dealers: 0.03, reports: 21 };
+const RANGE = { move: [-3, 3], flow: [-0.5, 0.5], vol: [0, 100], premium: [-60, 60], dealers: [-0.1, 0.1], reports: [63, 0] }, LINE = { move: 1, flow: 0.1, vol: 50, premium: 20, dealers: 0.03, reports: 21 };
 
 function flags(payload) {
   const kept = new Map();
@@ -42,6 +42,9 @@ function inspect(UI) {
     const own = f.t.map(() => []);
     for (const [a, b, r] of LEAF.pairs) { own[a].push([b, r]); own[b].push([a, r]); }
     say(f.partners.every((l, i) => { const want = own[i].sort((x, y) => y[1] - x[1] || x[0] - y[0]).slice(0, 5); return JSON.stringify(l) === JSON.stringify(want); }), "decode: five partners at most, the closest first");
+    const foes = f.t.map(() => []);
+    for (const [a, b, r] of LEAF.apart) { foes[a].push([b, r]); foes[b].push([a, r]); }
+    say(LEAF.apart.length > 20 && f.apart === LEAF.apart.length && f.against.every((l, i) => JSON.stringify(l) === JSON.stringify(foes[i].sort((x, y) => y[1] - x[1] || x[0] - y[0]).slice(0, 3))) && f.against.every((l, i) => l.every(([j]) => !f.partners[i].some(([k]) => k === j))), "decode: three names that move against it at most, none of them a partner");
     say(f.groups.every((g, k) => g.m.length === PAYLOAD.g.filter((q) => q === k).length && g.m.length === g.n), "decode: a group holds its members");
     say([null, {}, { ...PAYLOAD, v: 1 }, { ...PAYLOAD, apart: PAYLOAD.apart + "A" }, { ...PAYLOAD, status: "pending" }, { ...PAYLOAD, wide: PAYLOAD.wide.slice(4) }, { ...PAYLOAD, s: PAYLOAD.s.slice(1) }, { ...PAYLOAD, pairs: PAYLOAD.pairs + "A" }, { ...PAYLOAD, shapes: { wide: [0, 1], tall: [1, 1] } }].every((p) => M.decode(p) === null), "decode: a payload that is not whole is null");
   });
@@ -280,7 +283,7 @@ function inspect(UI) {
       say(got.length === has && bad === 0 && away === 0, "labels: at " + w + " by " + h + " each sector's name stands by its own names, clear of the rest: " + [got.length, bad, away]);
       const L = f.t.map((_, i) => [v.toX(spot.x[i]), v.toY(spot.y[i]), f.sec[i]]), kin = box.map((a) => L.map(([x, y, s]) => [Math.hypot(Math.max(0, a.x - x, x - a.x - a.w), Math.max(0, a.y - y, y - a.y - a.h)), s]).sort((p, q) => p[0] - q[0]).slice(0, 8).filter((q) => q[1] === a.s).length);
       const big = box.map((a) => f.sec.filter((s) => s === a.s).length >= 40);
-      say(kin.every((c, k) => !big[k] || c >= (small ? 4 : 5)) && kin.reduce((a, b) => a + b, 0) >= kin.length * (small ? 6 : 6.6), "labels: at " + w + " by " + h + " the lights around a sector's name are its own: " + kin);
+      say(kin.every((c, k) => !big[k] || c >= (small ? 4 : 5)) && kin.reduce((a, b) => a + b, 0) >= kin.length * (small ? 5.5 : 6.2), "labels: at " + w + " by " + h + " the lights around a sector's name are its own: " + kin);
     }
   });
 

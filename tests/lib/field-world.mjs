@@ -66,7 +66,7 @@ export function fieldWorld({ n = 850, seed = 20261221, live = true } = {}) {
   const relations = {
     v: 1, generatedAt: NIGHT + "T22:32:24.372Z", sessionDate: NIGHT, status: "ok", reason: null, basis: { market: "SPY", window: 126, names: rel.length }, fixture: true,
     t: rel.map((e) => e.t), sectors: relSectors, sec: rel.map((e) => (e.sec === null ? -1 : relSectors.indexOf(SECTOR_NAMES[e.sec]))), bm: rel.map(() => Math.round(100 * clamp(1 + 0.45 * gauss(R), 0.1, 3))), r2: rel.map(() => Math.round(100 * R() * 0.6)),
-    n: rel.map(() => 126), g: rel.map((e) => kept.findIndex((g) => g.m.includes(e))), p: own.map((l) => l.sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 5).flat()), a: against(R, rel, kept, ri),
+    n: rel.map(() => 126), g: rel.map((e) => kept.findIndex((g) => g.m.includes(e))), p: own.map((l) => l.sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 5).flat()), a: against(R, rel, kept, ri, own),
     groups: kept.map((g) => ({ m: g.m.map((e) => ri.get(e.t)), r: Math.round(g.base * 100), sec: relSectors.indexOf(SECTOR_NAMES[g.s]) })), pairs: [], cross: [],
   };
   const units = {
@@ -108,8 +108,8 @@ export function fieldWorld({ n = 850, seed = 20261221, live = true } = {}) {
   return { relations, universe, names: nameList, strips, series, alerts: { ...flagged(R, order, DAY, OPEN, 345), key: "live:alerts", session: DAY, fresh: fresh("2026-12-21T20:16:26.640Z"), readAt: "2026-12-21T20:16:26.640Z" }, night: flagged(R, order, NIGHT, Date.parse(NIGHT + "T14:30:00Z"), 300), roster: roster.map((e) => e.t) };
 }
 
-function against(R, rel, kept, ri) {
-  const own = rel.map(() => []), put = (i, j, r) => { if (i !== j && own[i].length < 3 && own[j].length < 3 && !own[i].some((e) => e[0] === j)) { own[i].push([j, r]); own[j].push([i, r]); } };
+function against(R, rel, kept, ri, kin) {
+  const own = rel.map(() => []), put = (i, j, r) => { if (i !== j && !kin[i].some((e) => e[0] === j) && !kin[j].some((e) => e[0] === i) && own[i].length < 3 && own[j].length < 3 && !own[i].some((e) => e[0] === j)) { own[i].push([j, r]); own[j].push([i, r]); } };
   for (let k = 0; k < kept.length; k++) { const a = kept[k], b = kept[(k + 1 + Math.floor(R() * (kept.length - 1))) % kept.length]; for (const x of a.m) put(ri.get(x.t), ri.get(b.m[Math.floor(R() * b.m.length)].t), -Math.round(30 + 25 * R())); }
   return own.map((l) => l.sort((a, b) => a[1] - b[1] || a[0] - b[0]).flat());
 }

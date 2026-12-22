@@ -73,7 +73,7 @@
 
   function gather() {
     const R = S.R = readingOf(S.lens), lens = S.lensNow = R.lens;
-    S.packs = S.filter ? [] : Q.standing(R, PACKS).map((g) => ({ k: g.k, name: Q.pack(R, g), said: lens.say(g.v), part: Q.part(g), v: g.v }));
+    S.packs = S.filter ? [] : Q.standing(R, S.small ? 2 : PACKS).map((g) => ({ k: g.k, name: Q.pack(R, g), said: lens.say(g.v), part: S.small ? "" : Q.part(g), v: g.v }));
     S.hub = Q.hubSaid(R, S.small);
     S.hubDay = R.live ? "" : F.day(S.m.day || "");
     S.tops = new Set(M.standouts(lens, R.values, (i) => R.state[i] === READ && inside(i), S.field.r, (M.signedKind(lens) ? 2 : 4) / (S.small ? 2 : 1)).flat());
@@ -306,8 +306,8 @@
     if (said.textContent !== a + (b ? " " + b : "")) said.replaceChildren(a, b ? h("span", null, " " + b) : "");
     if (!stamp.firstChild) stamp.append(h("span"), h("span", { class: "fld-rest" }));
     set(stamp.firstChild, st.text);
-    const c = R.count;
-    set(stamp.lastChild, !R.today || R.late ? "" : c.held ? ". " + F.int(c.held) + " dim, of " + nightly() : c.none ? ". " + F.int(c.none) + " without a reading" : "");
+    const rest = R.count.held + R.count.none;
+    set(stamp.lastChild, R.today && !R.late && rest ? ". " + F.int(rest) + " others dim" : "");
     stamp.dataset.kind = st.kind;
     stamp.title = st.text;
     if (next) wake2 = setTimeout(words, Math.min(next - now + 250, 600000));

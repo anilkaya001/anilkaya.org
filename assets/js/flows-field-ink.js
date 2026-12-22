@@ -28,7 +28,8 @@
     return lens.kind === "sign" ? (v > 0 ? S.ink.upInk : S.ink.downInk) : (v > 0) === (lens.kind === "gamma") ? S.ink.coolInk : S.ink.warmInk;
   }
 
-  const sectorSizes = (c, S) => S.field.sectors.map((name) => ({ w: width(c, S.font(400, S.big ? 15 : 13), sectorName(name)), h: S.big ? 20 : 17 }));
+  const sectorPx = (S) => (S.big ? 15 : S.small ? 11 : 13);
+  const sectorSizes = (c, S) => S.field.sectors.map((name) => ({ w: width(c, S.font(400, sectorPx(S)), sectorName(name)), h: S.big ? 20 : S.small ? 15 : 17 }));
 
   function draw(c, S) {
     const v = S.v, { W, H } = v, { small, big } = S, lens = S.lensNow, L = levels(v.z), items = [], blocked = S.rects.map((r) => ({ ...r })), f = S.field, spot = S.spot, look = S.sure, rad = S.look.rad, READ = S.READ;
@@ -45,11 +46,11 @@
       c.globalAlpha = 1;
     };
     const X = (i) => v.toX(spot.x[i]), Y = (i) => v.toY(spot.y[i]), R = (i) => Math.max(S.min, rad[i] * v.k), within = (i, pad) => { const x = X(i), y = Y(i); return x > -pad && y > -pad && x < W + pad && y < H + pad; };
-    const kin = S.sel >= 0 ? new Set([S.sel, ...f.partners[S.sel].map(([j]) => j)]) : null, quiet = (i) => (kin && !kin.has(i) ? 0.35 : 1);
+    const kin = S.sel >= 0 ? new Set([S.sel, ...f.partners[S.sel].map(([j]) => j)]) : null, quiet = (i) => (kin && !kin.has(i) ? 0.4 + 0.35 * soft(2, 5, v.z) : 1);
 
     const ticker = (i, soft_) => {
       const r = R(i), own = i === S.sel || i === S.hover, near = L.near > 0.5 || own, t = f.t[i], fs = near ? (big ? 14 : 13) : big ? 13 : small ? 11 : 12, head = S.font(500, fs), w0 = width(c, head, t), shown = near ? S.shown(i) : "", sub = S.font(400, fs - 1), w1 = shown ? width(c, sub, shown) : 0;
-      const w = Math.max(w0, w1), h = shown ? fs * 2 + 5 : fs + 3, x = X(i), y = Y(i), g = r + (own ? 9 : 4), inner = !near && w0 + 6 < r * 2, strong = own || look.glow[i] > 0.02 || S.held(i) === false;
+      const w = Math.max(w0, w1), h = shown ? fs * 2 + 5 : fs + 3, x = X(i), y = Y(i), g = r + (own ? 9 : 4), inner = !near && w0 + 6 < r * 2, strong = own || look.glow[i] > 0.02 || S.held(i) === false || (kin !== null && kin.has(i));
       return {
         key: "t" + i, kind: "name", i, text: t + (shown ? " " + shown : ""), w, h, soft: soft_ === true, must: own,
         at: inner ? [[x - w0 / 2, y - h / 2]] : [[x + g, y - h / 2], [x - g - w, y - h / 2], [x - w / 2, y + g], [x - w / 2, y - g - h], [x + g * 0.75, y + g * 0.5], [x + g * 0.75, y - g * 0.5 - h], [x - g * 0.75 - w, y + g * 0.5], [x - g * 0.75 - w, y - g * 0.5 - h]],
@@ -61,7 +62,7 @@
     };
 
     if (S.hub.length) {
-      const x = v.toX(0), y = v.toY(0), reach = f.hub * spot.A * v.s, head = S.font(400, big ? 13 : small ? 11 : 12), line = S.font(500, big ? 14 : small ? 11 : 12), lh = big ? 19 : small ? 14 : 16, rows = S.hub, top = [S.hubDay ? "Market, " + S.hubDay : "Market"], w = Math.max(width(c, head, top[0]), ...rows.map((r) => width(c, line, r.t + "  " + r.said))), h = lh * (rows.length + 1) + 2;
+      const x = v.toX(0), y = v.toY(0), reach = f.hub * spot.A * v.s, head = S.font(400, big ? 15 : small ? 11 : 12), line = S.font(500, big ? 17 : small ? 11 : 12), lh = big ? 24 : small ? 14 : 16, rows = S.hub, top = [S.hubDay ? "Market, " + S.hubDay : "Market"], w = Math.max(width(c, head, top[0]), ...rows.map((r) => width(c, line, r.t + "  " + r.said))), h = lh * (rows.length + 1) + 2;
       if (x > -reach && y > -reach && x < W + reach && y < H + reach) items.push({ key: "hub", kind: "hub", text: [top[0], ...rows.map((r) => r.t + " " + r.said)].join(" "), over: true, w, h, at: [[x - w / 2, y - h / 2]], paint: (o) => {
         const mid = o.x + w / 2, a = kin ? 0.45 : 1, tw = width(c, head, top[0]);
         say(mid - tw / 2, o.y + lh - 4, top[0], head, S.ink.l3, a);
@@ -80,8 +81,11 @@
       items.push({ key: "f" + e.key, kind: "flare", i: e.i, text: e.said, w, h: 14, at: [[x + g, y - 7], [x - g - w, y - 7], [x - w / 2, y - g - 14], [x - w / 2, y + g]], paint: (o) => say(o.x, o.y + 11.5, e.said, head, e.lean > 0 ? S.ink.upInk : e.lean < 0 ? S.ink.downInk : S.ink.l1, 1 - soft(0.45, 0.75, e.age)) });
     }
 
+    const stars = kin || L.near > 0.5 ? [] : Array.from(look.glow, (g, i) => [g * R(i), i]).filter(([q, i]) => q > 0.6 && i !== S.hover && within(i, 0)).sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, 3).map(([, i]) => i);
+    for (const i of stars) items.push(ticker(i));
+
     if (L.near < 0.5) S.packs.forEach((p) => {
-      const b = S.packAt[p.k], head = S.font(500, big ? 15 : 13), sub = S.font(400, big ? 13 : small ? 11 : 12), w1 = width(c, head, p.name), w2 = width(c, head, p.said), w3 = p.part ? width(c, sub, p.part) + 8 : 0, w = w1 + 7 + w2 + w3, x = v.toX(b.x), up = v.toY(b.y0) - 6 - b.r * v.k, dn = v.toY(b.y1) + 6 + b.r * v.k, h = big ? 20 : 17;
+      const b = S.packAt[p.k], head = S.font(500, big ? 16 : small ? 12 : 13), sub = S.font(400, big ? 14 : 12), w1 = width(c, head, p.name), w2 = width(c, head, p.said), w3 = p.part ? width(c, sub, p.part) + 8 : 0, w = w1 + 7 + w2 + w3, x = v.toX(b.x), up = v.toY(b.y0) - 6 - b.r * v.k, dn = v.toY(b.y1) + 6 + b.r * v.k, h = big ? 20 : 17;
       if (x < 0 || x > W || dn < 0 || up > H) return;
       const spots = [];
       for (const dx of [0, -w * 0.3, w * 0.3, -w * 0.5, w * 0.5]) spots.push([x - w / 2 + dx, up - h], [x - w / 2 + dx, dn]);
@@ -95,7 +99,7 @@
     });
 
     if (L.far > 0.02) for (const q of S.sectorAt) {
-      const name = sectorName(f.sectors[q.s]), head = S.font(400, big ? 15 : 13), { w, h } = q, x = v.toX(q.x) - w / 2, y = v.toY(q.y) - h / 2;
+      const name = sectorName(f.sectors[q.s]), head = S.font(400, sectorPx(S)), { w, h } = q, x = v.toX(q.x) - w / 2, y = v.toY(q.y) - h / 2;
       items.push({ key: "s" + q.s, kind: "sector", k: q.s, text: name, must: true, w, h, at: SHIFTS.map(([dx, dy]) => [x + dx, y + dy]), paint: (o) => say(o.x, o.y + h - 5, name, head, S.ink.l3, L.far * (kin ? 0.5 : 1)) });
     }
 
@@ -109,7 +113,7 @@
 
     const room = small ? 9 : big ? 40 : 24, want = Math.min(small ? 30 : 220, Math.round(room * Math.pow(v.z, 1.5))), queue = [];
     if (!kin || v.z > 3) for (let i = 0; i < f.n; i++) {
-      if (i === S.sel || i === S.hover || (kin && kin.has(i)) || !within(i, 0) || look.alpha[i] < 0.1) continue;
+      if (i === S.sel || i === S.hover || stars.includes(i) || (kin && kin.has(i)) || !within(i, 0) || look.alpha[i] < 0.1) continue;
       queue.push([look.glow[i] * 2.6 + Math.log(1 + R(i)) * 0.42 + soft(8, 17, R(i)) * 1.6 + (S.tops.has(i) ? 3 : 0) + (S.held(i) ? -0.9 : 0) + (S.stay.has(i) ? 0.12 : 0), i]);
     }
     queue.sort((a, b) => b[0] - a[0] || a[1] - b[1]);

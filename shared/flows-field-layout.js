@@ -12,7 +12,7 @@ export const FIELD_ARC = Object.freeze([
   [-0.197322, 0.980339], [-0.392982, 0.919546], [-0.604265, 0.796783], [-0.962937, 0.269727], [-0.867127, -0.498088],
 ].map((v) => Object.freeze(v)));
 
-export const FIELD_SHAPES = Object.freeze({ wide: Object.freeze([632, 395]), tall: Object.freeze([415, 602]) });
+export const FIELD_SHAPES = Object.freeze({ wide: Object.freeze([632, 395]), tall: Object.freeze([478, 523]) });
 
 export const FIELD = Object.freeze({
   NEAR: 12, PARTNERS: 5, OPPOSITES: 3, TOP: 50, NAMES: 1600, PER_NAME: 63, UNIT: 2,

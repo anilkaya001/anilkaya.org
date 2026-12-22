@@ -10,7 +10,8 @@
   const HALO_GAIN = 0.8, HALO_FALL = 3, HALO_REACH = 3.1, HALO_PAD = 18, HEART = 0.82, RING_FILL = 0.22, RIM = 1.25;
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-  const reachOf = (R, g) => R + (R * HALO_REACH + HALO_PAD) * Math.pow(g, 0.7);
+  const padOf = (R) => HALO_PAD * smooth(0, 13, R + 2.5);
+  const reachOf = (R, g) => R + (R * HALO_REACH + padOf(R)) * Math.pow(g, 0.7);
   const haloAt = (u) => Math.pow(1 - clamp(u, 0, 1), HALO_FALL);
   const hollowOf = (ring, R) => ring * smooth(2.1, 3.6, R);
   const orbAt = (u, R, g, a, hollow) => {
@@ -132,7 +133,7 @@ uniform float uMin;uniform int uHalo;
 out vec2 vD;flat out vec4 fC;flat out vec4 fK;flat out float fH;
 void main(){
   float R=max(uMin,aK.x*uV.w),g=aK.y,E=R+1.5;
-  if(uHalo==1){g*=aC.a;E=R+(R*${exact(HALO_REACH)}+${exact(HALO_PAD)})*pow(max(g,0.),.7);}
+  if(uHalo==1){g*=aC.a;E=R+(R*${exact(HALO_REACH)}+${exact(HALO_PAD)}*smoothstep(0.,13.,R+2.5))*pow(max(g,0.),.7);}
   if(uHalo==1&&g<.02)E=0.;
   vec2 s=seat(aP)+aQ*E;
   vD=aQ*E;fC=aC;fK=vec4(R,g,aK.z,E);fH=aK.w;

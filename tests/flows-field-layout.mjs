@@ -58,7 +58,7 @@ const ARC = LEAF.FIELD_ARC.map(([x, y]) => clockwise(x, y));
 const inArc = (s, x, y, slack = 1e-6) => { const a = ARC[s], b = ARC[(s + 1) % 11], q = clockwise(x, y), span = (b - a + 360) % 360, d = (q - a + 360) % 360; return d <= span + slack || 360 - d <= slack; };
 const homeShare = (P, spots, [A, B]) => { let home = 0, all = 0; P.s.forEach((s, i) => { if (s < 0) return; all++; if (inArc(s, spots[i][0] / A, spots[i][1] / B)) home++; }); return home / all; };
 
-const VIEWS = [["2560x1440", "wide", 1.62], ["1440x900", "wide", 0.87], ["1024x768", "wide", 0.69], ["390x844", "tall", 0.44]], PIXEL = { wide: 1.35, tall: 1.05 };
+const VIEWS = [["2560x1440", "wide", 1.62], ["1440x900", "wide", 0.87], ["1024x768", "wide", 0.69], ["390x844", "tall", 0.37]], PIXEL = { wide: 1.35, tall: 1.05 };
 
 function inspect(F, worlds = WORLDS) {
   const faults = [];

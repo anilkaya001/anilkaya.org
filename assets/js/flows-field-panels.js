@@ -10,7 +10,7 @@
   const toneOf = (lens, said) => (lens.kind !== "sign" ? null : said.startsWith(MINUS) ? "down" : said.startsWith("+") ? "up" : null);
   const ticker = (t) => "/flows/ticker/?t=" + encodeURIComponent(t);
 
-  const PAST = Object.freeze({ move: ["Past one typical day", "Inside it"], flow: ["A fifth or more on one side", "Less"], vol: ["Upper half of its year", "Lower half"], premium: ["20 points or more apart", "Closer"], dealers: ["3% of volume or more", "Less"], reports: ["Within 21 sessions", "Later"] });
+  const PAST = Object.freeze({ move: ["Past one typical day", "Inside it"], flow: ["A tenth or more on one side", "Less"], vol: ["Upper half of its year", "Lower half"], premium: ["20 points or more apart", "Closer"], dealers: ["3% of volume or more", "Less"], reports: ["Within 21 sessions", "Later"] });
 
   function keyPanel(host, on) {
     const title = h("h2", { class: "ui-mod-t", id: "fldKeyT" }), clear = h("button", { type: "button", class: "ui-more", hidden: true }, "Clear"), info = h("button", { type: "button", class: "lx-ib", id: "fldInfoBtn", "aria-label": "How to read the field", "aria-haspopup": "dialog", onclick: () => on.about(info) }, UI.glyph("info")), canvas = h("canvas", { "aria-hidden": "true" });
@@ -68,7 +68,7 @@
         host.style.setProperty("--k1", o.css(lens, lens.hi));
         let lit = 0;
         for (let i = 0; i < R.values.length; i++) if (R.state[i] === Q.READ && M.heatOf(lens, R.values[i]) > 0) lit++;
-        const held = R.count.held > 0, rest = held ? R.count.held : R.count.none, rows = [[PAST[lens.id][0], lit], [PAST[lens.id][1], R.count.read - lit], [held ? "Figure of " + F.day(R.night || "") : R.today && R.rep ? "No reading at this minute" : "No figure stored", rest]];
+        const held = R.count.held > 0, rest = R.count.held + R.count.none, rows = [[PAST[lens.id][0], lit], [PAST[lens.id][1], R.count.read - lit], [held ? "Figure of " + F.day(R.night || "") + (R.count.none ? ", or none" : "") : R.rep ? "No reading at this minute" : "No figure stored", rest]];
         kinds.forEach((x, k) => { x.text.textContent = rows[k][0]; put(x.n, F.int(rows[k][1])); x.el.hidden = k === 2 && !rest; });
         note.textContent = o.size;
         const W = box.clientWidth, H = box.clientHeight, n = Math.max(24, Math.round(W / 5)), bins = new Float64Array(n);

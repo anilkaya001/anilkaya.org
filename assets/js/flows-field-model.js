@@ -76,7 +76,7 @@
 
   const LENSES = Object.freeze([
     { id: "move", label: "Move", kind: "sign", lo: -3, hi: 3, line: 1, flat: 0.05, near: 0, unit: "typical days", key: "Move, in typical days", say: (v) => F.signed(v, 1), end: (v) => F.signed(v, 0) },
-    { id: "flow", label: "Flow", kind: "sign", lo: -0.5, hi: 0.5, line: 0.2, flat: 0.005, near: 0.05, unit: "net share of option premium", key: "Net share of option premium", say: (v) => F.pct(v, 0, true), end: (v) => F.pct(v, 0, true) },
+    { id: "flow", label: "Flow", kind: "sign", lo: -0.5, hi: 0.5, line: 0.1, flat: 0.005, near: 0.05, unit: "net share of option premium", key: "Net share of option premium", say: (v) => F.pct(v, 0, true), end: (v) => F.pct(v, 0, true) },
     { id: "vol", label: "Volatility", kind: "ice", lo: 0, hi: 100, line: 50, flat: 0, near: 0, unit: "percentile of its year", key: "Implied volatility, percentile of its year", say: (v) => F.int(v), end: (v) => F.int(v) },
     { id: "premium", label: "Vol premium", kind: "rich", lo: -60, hi: 60, line: 20, flat: 0.5, near: 0, unit: "points, implied less realised", key: "Implied less realised, in points", say: (v) => F.signed(v, 0), end: (v) => F.signed(v, 0) },
     { id: "dealers", label: "Dealers", kind: "gamma", lo: -0.1, hi: 0.1, line: 0.03, flat: 0.0005, near: 0, unit: "dealer gamma to daily volume", key: "Dealer gamma to daily volume", say: (v) => F.pct(v, 1, true), end: (v) => F.pct(v, 0, true) },

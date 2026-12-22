@@ -15,7 +15,7 @@ const median = (v) => { const s = v.slice().sort((a, b) => a - b); return s.leng
 const tick = (m) => String(Math.floor((m % 1440) / 60)).padStart(2, "0") + ":" + String(Math.floor(m % 60)).padStart(2, "0");
 const whole = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ",");
 const sign = (v, dp) => (Math.round(Math.abs(v) * 10 ** dp) === 0 ? "" : v > 0 ? "+" : MINUS) + Math.abs(v).toFixed(dp);
-const LINES = { move: [1, 3], flow: [0.2, 0.5], vol: [50, 100], premium: [20, 60], dealers: [0.03, 0.1], reports: [21, 0] };
+const LINES = { move: [1, 3], flow: [0.1, 0.5], vol: [50, 100], premium: [20, 60], dealers: [0.03, 0.1], reports: [21, 0] };
 
 function truth(world, field, lens, minute) {
   const U = world.universe, at = new Map(U.t.map((t, i) => [t, i])), cell = (k, t) => { const j = at.get(t), v = j === undefined ? null : U.cols[k][j]; return v === null || v === undefined ? NaN : v / U.units[k][1]; };
@@ -198,7 +198,7 @@ const wrong = [
   ["the streamed read kept after the rail falls", { [READ]: [["readOf(streamed) > readOf(polled) ? streamed : polled", "true ? streamed : polled"]] }, /newer one stands/],
   ["an old read replayed as a fresh one", { [READ]: [["minute - at > GAP_MIN", "false"]] }, /past twenty minutes/],
   ["the replay's minute given as the read's", { [READ]: [['"Replay, read at " + F.tick(R.at)', '"Replay, read at " + F.tick(R.minute)']] }, /time of its read/],
-  ["near zero counted on a side", { [MODEL]: [["line: 0.2, flat: 0.005, near: 0.05,", "line: 0.2, flat: 0.005, near: 0,"]] }, /count is its own|counts are/],
+  ["near zero counted on a side", { [MODEL]: [["line: 0.1, flat: 0.005, near: 0.05,", "line: 0.1, flat: 0.005, near: 0,"]] }, /count is its own|counts are/],
   ["ties to report dropped", { [READ]: [["if (v === first) next.push(i);", "if (v === first && !next.length) next.push(i);"]] }, /ties told/],
   ["partners said to be near that are not", { [READ]: [["near = new Set(M.nearestTo(spot, i, k))", "near = new Set(own)"]] }, /stand near it/],
   ["the end of the replay a view of its own", { [READ]: [["minute < session.end ? M.replayAt", "minute <= session.end ? M.replayAt"]] }, /resting view/],
