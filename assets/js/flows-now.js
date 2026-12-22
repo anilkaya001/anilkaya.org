@@ -154,7 +154,7 @@
     w > 520 ? cell.text((r) => (r.size === null ? null : F.num(r.size)), { k: "sz", t: "Contracts", min: 60, p: 4, by: (r) => r.size }) : null,
     w > 620 ? cell.text((r) => (r.of === null ? null : r.of === Infinity ? "new" : r.of < 0.05 ? "<0.1\u00d7" : F.px(r.of, 1) + "\u00d7"), { k: "of", t: "Of open", min: 52, p: 5, by: (r) => r.of, said: "Contracts in the window over the contracts open before the session" }) : null,
     w > 700 ? cell.text((r) => (days(r) === null ? null : F.int(days(r))), { k: "dy", t: "Days", min: 36, p: 5, by: days, first: "asc", said: "Calendar days to expiry" }) : null,
-    w > 760 ? cell.text((r) => (r.away === null ? null : F.pct(Math.abs(r.away), 1) + (r.away >= 0 ? " out" : " in")), { k: "aw", t: "Strike", min: 62, p: 6, by: (r) => r.away, said: "Strike against the stock at the time of the window" }) : null,
+    w > 760 ? cell.text((r) => (r.away === null ? null : F.pct(Math.abs(r.away), 1) + (r.away >= 0 ? " out" : " in")), { k: "aw", t: "Strike", min: 68, p: 6, by: (r) => r.away, said: "Strike against the stock at the time of the window" }) : null,
     w > 860 ? cell.text((r) => (r.px === null ? null : F.px(r.px, 2)), { k: "px", t: "Stock then", min: 64, p: 7, by: (r) => r.px }) : null,
     w > 940 ? cell.text((r) => (r.iv === null ? null : F.pct(r.iv, 1)), { k: "iv", t: "IV", min: 44, p: 8, by: (r) => r.iv }) : null,
   ];

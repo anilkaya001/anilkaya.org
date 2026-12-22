@@ -163,6 +163,9 @@ function worryProblems(edits = []) {
   const old = calmWorld();
   old["/api/flows/ops"].body.vendor.reading.window = { day: "2026-10-11", start: NOW - 1e8, end: NOW - 1000 };
   if (W.measures(heldOf(old), NOW).some((m) => m.id === "feed:day")) bad.push("a count from an earlier feed day is measured as today's");
+  const held = calmWorld();
+  held["/api/flows/ready"] = { body: { ...held["/api/flows/ready"].body, ok: false, blockers: [{ code: "tier1", sentence: "Tier 1 has not ticked in 11 minutes." }] } };
+  same(needs(held), [["bad", "Tier 1", "Tier 1 has not ticked in 11 minutes."]], "a readiness blocker, named in words");
   const due = calmWorld();
   due["/api/flows/ops"].body.plan.renewal = { state: "due", renews: "2026-10-30", through: "2026-10-29" };
   same(needs(due), [["near", "Workers plan", "Renews on Oct 30."]], "a plan about to renew");
