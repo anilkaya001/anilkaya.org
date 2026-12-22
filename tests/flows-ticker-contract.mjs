@@ -400,7 +400,7 @@ try {
     eq(r.rows["Strike-sum crossing"], "$101.25", "the strike-sum crossing under its own name");
     eq(r.rows["Zero-gamma level"], "$99.50", "and the zero-gamma level beside it, never merged with it");
     ok(!("Gamma flip" in r.rows), "no row is labelled with the ambiguous 'Gamma flip'");
-    eq(r.rows["Priced move to the end-of-week expiry"], "±7.3%", "the feed's priced move, labelled with the horizon it is quoted for");
+    eq(r.rows["Priced move over the next 30 days"], "±7.3%", "the feed's priced move, labelled with the span it is quoted for");
     eq(r.rows["IV rank"], "73.4% · 2026-08-28", "THE RANK IS PICKED BY DATE, NOT BY INDEX — 73.4 on 2026-08-28 is the newest of three shuffled rows");
 
     const edged = clone(base);

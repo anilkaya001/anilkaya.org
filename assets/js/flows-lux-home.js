@@ -151,21 +151,30 @@
     });
   }
 
+  function pricedReports(events) {
+    const out = new Map(), cal = (events && events.earningsCalendar) || {};
+    const put = (part, day) => { for (const r of part && Array.isArray(part.rows) ? part.rows : []) if (r && isNum(r.em) !== null && r.em > 0) out.set(r.t + " " + (r.d || day), r.em); };
+    put(cal.tonight, events && events.sessionDate);
+    for (const day of Array.isArray(cal.sessions) ? cal.sessions : []) if (day) { put(day.premarket, day.date); put(day.afterhours, day.date); }
+    return out;
+  }
+
   function reporting(mod, events, today) {
-    const rows = events && Array.isArray(events.rows) ? events.rows.filter((r) => r && r.t && isNum(r.im) !== null) : [];
+    const priced = pricedReports(events);
+    const rows = events && Array.isArray(events.rows) ? events.rows.filter((r) => r && r.t).map((r) => ({ t: r.t, d: r.d, em: priced.get(r.t + " " + r.d) ?? null })) : [];
     if (!mod || !rows.length) { plain(mod); return; }
-    const f = face(mod, "events"), top = Math.max(...rows.slice(0, 12).map((r) => r.im));
-    const list = h("div", { class: "hm-ap", role: "list", "aria-label": "Next reports with the move the options imply" });
+    const f = face(mod, "events"), top = Math.max(0.01, ...rows.slice(0, 12).map((r) => r.em || 0));
+    const list = h("div", { class: "hm-ap", role: "list", "aria-label": "Next reports with the move priced for each" });
     f.replaceChildren(list);
     let day = "";
     rows.slice(0, 14).forEach((r) => {
       const said = r.d === today ? "Today" : F.day(r.d), first = said !== day;
       day = said;
-      const w = clamp(r.im / top, 0.04, 1) * 100;
-      list.append(h("a", { class: "hm-ap-r", role: "listitem", href: "/flows/ticker/?t=" + encodeURIComponent(r.t), "aria-label": r.t + " reports " + said + ", options imply " + F.pct(r.im, 1) + " either way" },
+      const w = r.em === null ? 0 : clamp(r.em / top, 0.04, 1) * 100;
+      list.append(h("a", { class: "hm-ap-r", role: "listitem", href: "/flows/ticker/?t=" + encodeURIComponent(r.t), "aria-label": r.t + " reports " + said + (r.em === null ? ", no move priced for the report yet" : ", options price " + F.pct(r.em, 1) + " either way") },
         h("span", { class: "hm-ap-d" }, first ? said : ""), h("b", { class: "hm-ap-t" }, r.t),
-        h("span", { class: "hm-ap-b", "aria-hidden": "true" }, h("i", { style: { width: f1(w) + "%", "--k": f3(0.25 + 0.75 * r.im / top) } })),
-        h("span", { class: "hm-ap-v" }, "\u00b1" + F.pct(r.im, 1))));
+        h("span", { class: "hm-ap-b", "aria-hidden": "true" }, h("i", { style: { width: f1(w) + "%", "--k": f3(0.25 + 0.75 * (r.em || 0) / top) } })),
+        h("span", { class: "hm-ap-v", title: r.em === null ? "Priced from five sessions before the report" : null }, r.em === null ? "\u2014" : "\u00b1" + F.pct(r.em, 1))));
     });
   }
 

@@ -86,6 +86,10 @@ async function sweep(spec, combo, patch = null) {
     rec.n = before.length;
     if (!rec.kernel) return rec;
     await resize(raw, view.width - view.drop, view.height);
+    if (REBUILDS.includes(spec.id)) {
+      await raw.waitForFunction(() => window.__cand.some((o) => !o.el.isConnected), null, { timeout: WAIT_REBUILD }).catch(() => {});
+      await raw.waitForFunction(SETTLED, null, { timeout: 30000 });
+    }
     const gone = await raw.evaluate(() => window.__cand.filter((o) => !o.el.isConnected).map((o) => ({ sig: o.sig, where: o.where })));
     rec.replaced = gone.length;
     await resize(raw, view.width, view.height);

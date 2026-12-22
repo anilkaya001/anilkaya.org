@@ -277,11 +277,13 @@ try {
       eq(sel.href, "/flows/ticker/?t=" + top[0].t, "Enter would open the name's ticker page: the hit is a link");
       const held = await riverFocusRun(page);
       ok(riverFocusOk(held), `A REFRESH OF THE FLAGGED WINDOWS KEEPS FOCUS ON THE SAME WINDOW LINK AND THE SAME OPENED LANE (${JSON.stringify(held)})`);
+      await page.mouse.move(2, 2);
       await page.keyboard.press("Escape");
       await page.waitForFunction(() => document.activeElement && document.activeElement !== document.body, null, { timeout: 5000 });
       await page.evaluate(() => document.activeElement.blur());
-      await page.waitForFunction(() => document.querySelector(".mk-rv-read").textContent.startsWith("Largest window"), null, { timeout: 5000 });
-      ok((await page.evaluate(() => document.querySelector(".mk-rv-read").textContent)).startsWith("Largest window"), "Escape clears the selection: nothing but the largest window is read once focus leaves");
+      const rest = await page.waitForFunction(() => document.querySelector(".mk-rv-read").textContent.startsWith("Largest window"), null, { timeout: 5000 })
+        .then(() => "", () => page.evaluate(() => JSON.stringify({ read: document.querySelector(".mk-rv-read").textContent.slice(0, 90), over: [...document.querySelectorAll(".mk-rv-hit:hover, .mk-rv-lane:hover")].map((x) => x.className + " " + (x.dataset.t || x.dataset.lane)), focus: document.activeElement && (document.activeElement.className || document.activeElement.localName) })));
+      eq(rest, "", "Escape clears the selection: nothing but the largest window is read once focus leaves and the pointer is elsewhere");
       await page.click(".mk-rv-tb");
       const dlgState = await page.evaluate(() => { const d = document.querySelector(".mk-rv-dlg"); return { open: d.open, tables: d.querySelectorAll(".mk-rv-t").length, fits: d.getBoundingClientRect().height <= innerHeight + 1 }; });
       eq(dlgState, { open: true, tables: 2, fits: true }, "THE TABLES BUTTON OPENS THE TWIN IN A DIALOG THAT FITS THE SCREEN");

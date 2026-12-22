@@ -290,9 +290,11 @@
     return row;
   }
 
+  const ownMoves = (risk, v) => (v >= 2 || !risk || !Array.isArray(risk.rows) ? risk : { ...risk, rows: risk.rows.map((r) => ({ ...r, emNow: null, todayR: null, todayZ: null, ratioNatr: null })) });
+
   function paintRisk(d) {
     const host = hosts.risk;
-    const risk = d && d.risk;
+    const risk = ownMoves(d && d.risk, d && d.v);
     const st = sectionState(risk, "the report window");
     if (st.state !== "ok" || !risk.rows.length) {
       silence(host, risk && risk.status === "quiet" ? { state: "quiet", reason: "No name in the report window carries a record to set against." } : st, COPY.titles.risk);
