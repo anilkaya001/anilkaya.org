@@ -425,7 +425,7 @@ function frame(ctx, a, b, shared) {
   }
 
   const broken = negs.length > 0;
-  const steps = [contract, structure, odds, board, define, expected, pair, moves, rank, simple("ledger", ["ledger"], ["flow", "call", "put", "high"]), partners, gamma, smile, names.length && is("report") && !is("iv", "value", "measure") ? reports : () => false, vol, names.length ? () => false : events, reports, names.length ? events : () => false, simple("tide", ["tide"], ["market", "flow"]), is("market", "day") && is("flow") ? () => false : () => false, flagged, simple("notes", ["notes"], ["day"]), simple("sectors", ["sectors"], ["high", "low", "market", "up", "down", "flow", "mood", "lead", "gainers"], { sector: true }), sectorOnly, simple("market", ["market", "day"], ["mood", "up", "down", "new", "all", "move", "moved"]), plain];
+  const steps = [contract, structure, odds, board, define, expected, pair, moves, rank, simple("ledger", ["ledger"], ["flow", "call", "put", "high"]), partners, gamma, smile, names.length && is("report") && !is("iv", "value", "measure") ? reports : () => false, vol, names.length ? () => false : events, reports, simple("tide", ["tide"], ["market", "flow"]), is("market", "day") && is("flow") ? () => false : () => false, flagged, names.length ? events : () => false, simple("notes", ["notes"], ["day"]), simple("sectors", ["sectors"], ["high", "low", "market", "up", "down", "flow", "mood", "lead", "gainers"], { sector: true }), sectorOnly, simple("market", ["market", "day"], ["mood", "up", "down", "new", "all", "move", "moved"]), plain];
   for (const step of steps) {
     const before = new Set(used), n = asks.length;
     if (broken && ![contract, structure, odds].includes(step)) continue;
@@ -435,6 +435,7 @@ function frame(ctx, a, b, shared) {
   if (!asks.length) asks.push(ask("none", {}));
   if (sectorHit && SECTOR_PARTS.has(sectorHit.text)) for (const q of asks) if (q.sector === sector) q.part = sectorHit.text;
   const none = asks[0].kind === "none";
+  for (const n of none ? [] : names) if (n.i !== undefined && !asks.some((q) => q.names.some((x) => x.t === n.t))) for (const k of range(n.i, n.j)) used.delete(k);
   for (const m of marks) if (openNeg(m)) eat(m);
   const small = (k) => GLUE.has(toks[k].w) || QUIET.has(toks[k].w), whole = new Set();
   for (const m of marks) if (range(m.i, m.j).every((k) => !used.has(k)) && (range(m.i, m.j).some((k) => !small(k)) || tagsOf(m).includes("advice")) && !m.tags.every(([t]) => SOFT_TAGS.has(t))) for (const k of range(m.i, m.j)) whole.add(k);

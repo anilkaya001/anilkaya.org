@@ -8,7 +8,7 @@
   if (!dlg || !body || !head || !input || !decl) return;
 
   const READ_MS = 30000;
-  const S = { q: null, seq: 0, abort: null, cards: [], body: null, at: 0, first: null, done: null, state: "idle", site: false, stale: false, quiet: [], row: null };
+  const S = { q: null, seq: 0, abort: null, cards: [], body: null, at: 0, first: null, done: null, state: "idle", site: false, stale: false, quiet: [], lines: [], lead: [], row: null };
   const styled = Promise.all(String(decl.dataset.css || "").split(" ").filter(Boolean).map((href) => new Promise((ok) => {
     if (document.querySelector('link[href="' + href + '"]')) return ok();
     document.head.append(h("link", { rel: "stylesheet", href, onload: () => ok(), onerror: () => ok() }));
@@ -77,6 +77,7 @@
 
   function add(views) {
     if (S.stale && Array.isArray(views) && views.length) { S.stale = false; drop(); grid.replaceChildren(); delete grid.dataset.stale; }
+    for (const v of Array.isArray(views) ? views : []) if (v && typeof v.line === "string" && v.line && !S.lines.includes(v.line)) S.lines.push(v.line);
     const held = new Set(S.cards.map((c) => c.v.id)), fresh = (Array.isArray(views) ? views : []).filter((v) => v && V.KINDS.includes(v.kind) && !held.has(v.id));
     if (!fresh.length) return;
     bare(false);
@@ -98,7 +99,7 @@
   }
 
   const speak = (...lines) => said.replaceChildren(...lines.filter(Boolean).map((x) => h("p", null, x)));
-  const headline = () => S.cards.map((c) => c.v.line).filter(Boolean)[0] || S.quiet[0] || "";
+  const headline = () => (S.lead.length ? S.lead : [S.lines[0] || S.quiet[0] || ""]);
   const WORDY = /[a-z]{4,}/g, SMALL = new Set("best worst good time with from that this what when will should could would have does than then them they your".split(" "));
 
   function ways() {
@@ -114,8 +115,8 @@
   const NONE = kit.indexNames({ t: [], nm: [] });
 
   function voice(b) {
-    const model = b.llm === true && typeof b.answer === "string" ? b.answer.trim() : "", lead = b.stop && b.stop.say || headline(), list = ways();
-    speak(lead || (S.cards.length ? "" : "Nothing in that question matches what the site stores."), model && model !== lead ? model : "");
+    const model = b.llm === true && typeof b.answer === "string" ? b.answer.trim() : "", lead = b.stop && b.stop.say ? [b.stop.say] : headline(), list = ways();
+    speak(...(lead[0] ? lead : [S.cards.length ? "" : "Nothing in that question matches what the site stores."]), model && !lead.includes(model) ? model : "");
     by.replaceChildren(...(model ? [h("span", { title: b.model ? String(b.model).split("/").pop() : null }, "Second sentence by the Neuron")] : []));
     doors.hidden = !list.length && !(b.stop && b.stop.fund);
     doors.replaceChildren(...(b.stop && b.stop.fund ? [h("button", { type: "button", onclick: () => instead(b.stop) }, "Ask in " + b.stop.fund + " dollars")] : []), ...list.map((x) => h("a", { href: x.href }, h("span", null, x.title), h("span", { class: "qb-key" }, x.code))));
@@ -138,6 +139,7 @@
   }
 
   const quietly = (b) => { for (const x of (b.silences || []).concat(b.tools && b.tools.silences || [])) if (x && x.say && !S.quiet.includes(x.say)) S.quiet.push(x.say); };
+  const led = (b) => { if (Array.isArray(b.lead) && b.lead.length) S.lead = b.lead.filter((x) => typeof x === "string" && x); };
   const rowed = (row) => { S.row = row || S.row; const R = window.FlowsUI.barRow; if (R && row) R.paint(row); };
 
   function finish(b) {
@@ -145,6 +147,7 @@
     S.done = performance.now() - S.at;
     S.state = "done";
     quietly(b);
+    led(b);
     rowed(b.row);
     if (Array.isArray(b.views)) add(b.views);
     if (S.stale) { S.stale = false; drop(); delete grid.dataset.stale; }
@@ -196,7 +199,7 @@
     if (q === S.q && S.state === "done" && !again && performance.now() - S.at < 60000) { rowed(S.row); show(); return; }
     if (S.abort) S.abort.abort();
     const mine = ++S.seq, ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), READ_MS), kept = site && S.cards.length > 0 && !root.hidden;
-    Object.assign(S, { q, abort: ctl, body: null, at: performance.now(), first: null, done: null, state: "asking", site, quiet: [], row });
+    Object.assign(S, { q, abort: ctl, body: null, at: performance.now(), first: null, done: null, state: "asking", site, quiet: [], lines: [], lead: [], row });
     const [R] = await Promise.all([window.FlowsUI.barRow || bar.reader(), styled]);
     if (mine !== S.seq) return;
     if (R) { R.onchange((said2, next2) => ask(said2, { site: true, row: next2 })); if (!row) rowed(R.read(q)); }
@@ -214,7 +217,7 @@
     const take = (o) => {
       if (mine !== S.seq) return;
       if (o.step === "read") rowed(o.row);
-      else if (o.step === "views") { quietly(o); rowed(o.row); add(o.views); if (headline()) speak(headline()); }
+      else if (o.step === "views") { quietly(o); led(o); rowed(o.row); add(o.views); if (headline()[0]) speak(...headline()); }
       else if (o.step === "error") { got = true; fail(o.error && o.error.message || "The answer could not be finished.", true); }
       else { got = true; finish(o); }
     };

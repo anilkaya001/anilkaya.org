@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { FLOWS_COOKIE, sessionEpoch, signFlowsSession } from "../shared/flows-auth.js";
 import { OPEN_TOOLS, PLAN_SYSTEM } from "../shared/flows-ask-tools.js";
-import { readQuestion } from "../shared/flows-ask-parse.js";
+import { readQuestion } from "../shared/flows-ask-read.js";
+import { nameTable } from "../shared/flows-ask-read-names.js";
+import { sayPrompt } from "../shared/flows-ask-say.js";
 import * as LOOK from "../server/ask-tools.js";
 import * as STREAM from "../server/stream.js";
 import * as H from "./dossier-harness.mjs";
@@ -19,7 +21,7 @@ const { A, B } = W;
 deep(checkModelCalls(modelCallReport()), [], "THE MODEL GUARD: with the bar and its lookups in the tree, one capped place still reads the model binding");
 
 const restoreClock = H.shiftClock(new Date(W.NOW).toISOString()), cache = H.cacheFake(), feed = H.vendorStub();
-const PLANNER = PLAN_SYSTEM.split("\n")[0], U = W.universe();
+const PLANNER = PLAN_SYSTEM.split("\n")[0], SAYER = sayPrompt({ question: "q", line: "l", places: new Map(), told: "", refused: null }).system.split("\n")[0], U = W.universe();
 const READ = "@cf/deepseek-ai/deepseek-v4.1-flash-1017", ASK = "@cf/zai-org/glm-4.7-flash";
 const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 let instance = 0;
@@ -44,7 +46,7 @@ async function world({ plan = [], say = () => "Noted.", hold = null, fail = null
   const ai = { run: async (model, input) => {
     const sys = input.messages[0].content;
     if (sys.startsWith(PLANNER)) { log.plans++; return { response: JSON.stringify({ tools: plan.map((o) => ({ ticker: "", right: "both", k: 2, side: "both", column: "chg", order: "high", sector: "all", days: 5, ...o })) }), usage }; }
-    if (sys.startsWith("You answer questions")) { log.asks++; log.prompts.push(input.messages[1].content); if (hold) await hold; if (fail) throw fail; return { response: say(input.messages[1].content), usage }; }
+    if (sys.startsWith(SAYER) || sys.startsWith("You answer questions")) { log.asks++; log.prompts.push(input.messages[1].content); if (hold) await hold; if (fail) throw fail; return { response: say(input.messages[1].content), usage }; }
     return { response: "{}", usage };
   } };
   const who = FIXTURE_ROSTER[0];
@@ -76,82 +78,113 @@ function reader(res) {
 
 const all = async (res) => { const r = reader(res), out = []; for (let o = await r.next(); o && o !== "late"; o = await r.next()) out.push(o); return out; };
 
+const written = (text) => JSON.stringify({ say: text }), kinds = (o) => o.views.map((v) => v.kind);
+
 {
   let release;
-  const held = new Promise((r) => { release = r; }), w = await world({ hold: held, say: () => "The implied stood 11.7 points over what it realised." });
+  const held = new Promise((r) => { release = r; }), w = await world({ hold: held, say: () => written(A + " implies [[" + A + ".iv30]] a year.") });
   const res = await w.steps({ question: "Is " + A + " vol rich?", page: "overview" });
-  eq(res.status, 200, "THE TWO STEPS: the answer opens at once");
+  eq(res.status, 200, "THE STEPS: the answer opens at once");
   ok(/^application\/x-ndjson/.test(res.headers.get("Content-Type")) && res.headers.get("Cache-Control") === "no-store", "as lines, never stored");
   ok(res.headers.get("X-Content-Type-Options") === "nosniff" || res.headers.get("x-content-type-options") === "nosniff", "with the site's own headers");
-  const r = reader(res), first = await r.next();
-  deep([first.step, first.views.map((v) => v.kind)], ["views", ["vol", "smile", "name"]], "THE INSTRUMENTS COME FIRST, before the model has written a word");
+  const r = reader(res), read = await r.next(), first = await r.next();
+  deep([read.step, read.row.line, read.row.whole], ["read", A + " \u00b7 implied volatility \u00b7 rich or cheap?", true], "THE ROW COMES FIRST, before a figure is read");
+  deep([first.step, kinds(first), first.lead.length], ["views", ["vol", "smile", "name"], 1], "THEN THE INSTRUMENTS, before the model has written a word, with the line that answers the row");
   eq(w.log.plans, 0, "and with no plan asked for: the site read the question whole");
   eq(await r.next(120), "late", "nothing follows while the model is thinking");
   release();
-  const second = await r.next();
-  deep([second.step, second.llm, second.answer], ["answer", true, "The implied stood 11.7 points over what it realised."], "THEN THE SENTENCE, once it has passed the guard");
-  deep(second.views.map((v) => v.id), first.views.map((v) => v.id), "with the same instruments under the same names, so nothing is drawn twice");
+  const last = await r.next();
+  ok(last.step === "answer" && last.llm === true && new RegExp("^" + A + " implies [\\d.]+% a year\\.$").test(last.answer), "LAST THE SENTENCE, its place filled by the site (" + last.answer + ")");
+  ok(typeof last.views === "number" && last.views === first.views.length && !JSON.stringify(last).includes("\"figures\""), "and the instruments are not sent a second time");
   eq(await r.next(), null, "and the line closes");
   await w.settle();
   deep([w.log.plans, w.log.asks, feed.calls.length], [0, 1, 0], "one model call in all, and none to the feed");
-  ok(w.log.prompts[0].includes("11.7 points over"), "the model was given the site's own figures");
+  ok(w.log.prompts[0].includes("[[" + A + ".iv30]]") && w.log.prompts[0].includes("Already printed: " + first.lead[0]), "the model was given places and the line already printed");
   ok(first.views.every((v) => typeof v.title === "string" && v.at && v.session && Array.isArray(v.open)), "every instrument carries its title, its time and its way on");
 }
 
 {
-  const w = await world({ say: () => "The implied stood 42 points over what it realised." });
-  const [views, answer] = await all(await w.steps({ question: "Is " + A + " vol rich?" }));
-  eq(views.views.length, 3, "THE GUARD STANDS: the instruments are drawn whatever the model says");
-  deep([answer.llm, answer.guard && answer.guard.ok], [false, false], "a figure no fact states refuses the sentence");
-  ok(!String(answer.answer).includes("42 points"), "and it is never printed");
-}
-
-{
-  const w = await world({ say: () => "Noted." });
-  const q = { question: "What is unusual today?" };
-  const steps = await all(await w.steps(q)), plain = await (await w.post(q)).json(), last = steps[steps.length - 1];
-  deep(last.views.map((v) => [v.id, v.title, v.line]), plain.views.map((v) => [v.id, v.title, v.line]), "ONE ANSWER, TWO WAYS TO READ IT: a reader that takes only one body gets the same instruments");
-  deep([last.answer, last.facts.length, last.tools.ran.length], [plain.answer, plain.facts.length, plain.tools.ran.length], "the same words, facts and lookups");
-  ok(plain.step === undefined, "in the body it always had");
-}
-
-{
-  const w = await world({ plan: [{ name: "odds", ticker: "EVIL", column: "price; drop", order: "sideways" }, { name: "rank", column: "si", order: "high", sector: "Energy" }], say: () => "Noted." });
-  const steps = await all(await w.steps({ question: "should i hedge " + A + " because of the war" })), kinds = steps.flatMap((s) => (s.step === "views" ? s.views.map((v) => v.id) : []));
-  eq(w.log.plans, 1, "A QUESTION THE SITE CANNOT READ WHOLE asks the planner once");
-  ok(kinds.length >= 1 && !JSON.stringify(steps).includes("EVIL"), "a name the model made up is never looked up nor printed (" + kinds.join(" ") + ")");
-}
-
-for (const question of ["How is the market today?", "What happened today, and what stood out?"]) {
-  const w = await world({ plan: [{ name: "reports" }], say: () => "Noted." });
-  const [first, last] = await all(await w.steps({ question, page: "overview" })), tide = first.views[0], T = W.market().tide, end = T.net[T.net.length - 1];
+  let n = 0;
+  const w = await world({ say: () => written(++n === 1 ? A + " implies 42 points a year." : A + " implies [[" + A + ".iv30]] a year.") });
+  const answer = (await all(await w.steps({ question: "Is " + A + " vol rich?" }))).pop();
   await w.settle();
-  deep([first.step, first.views.map((v) => v.kind)], ["views", ["tide", "sectors", "flagged", "moves"]], "THE MARKET ITSELF: " + question + " is answered with the tide, the sectors, the flagged windows and the moves");
-  deep([w.log.plans, last.tools.ran.map((r) => r.name)], [0, ["tide", "sectors", "flagged", "moves"]], "with four lookups chosen the planner has nothing to add, so it is not asked");
-  ok(tide.figures[0].value === end && tide.session === W.TODAY && w.log.prompts[0].includes("The market tide, net call premium less net put premium, stood at "), "the live row is the one read, and the model is told its figures");
+  deep([w.log.asks, answer.llm], [2, true], "THE GUARD STANDS: a refused sentence is asked for once more");
+  ok(/used no place/.test(w.log.prompts[1]) && !answer.answer.includes("42 points"), "with the reason it was refused, and the refused one is never printed");
+}
+
+for (const [text, code] of [[A + " implies [[" + A + ".iv30]] and 42 more.", "number"], ["Buy " + A + ", it implies [[" + A + ".iv30]].", "advice"], ["Zorbly implies [[" + A + ".iv30]] a year.", "name"], ["Noted.", "place"]]) {
+  const w = await world({ say: () => written(text) });
+  const steps = await all(await w.steps({ question: "Is " + A + " vol rich?" })), answer = steps.pop(), views = steps.find((x) => x.step === "views");
+  await w.settle();
+  deep([w.log.asks, answer.llm, answer.answer, answer.guard && answer.guard.ok, answer.guard && answer.guard.why], [2, false, null, false, code], "twice refused for " + code + ", the site's own line stands alone");
+  ok(views.views.length === 3 && !JSON.stringify([steps, answer]).includes(text), "the instruments are drawn whatever the model says");
 }
 
 {
-  const w = await world({ say: () => "Never asked." });
-  const steps = await all(await w.steps({ question: "What is unusual in ZZQX?" })), answer = steps[steps.length - 1];
+  const w = await world({ say: () => { throw new Error("never asked"); }, extra: { AI_ASK: { limit: async () => { throw new Error("the limiter was asked"); } } } });
+  const t0 = performance.now(), steps = await all(await w.steps({ question: "chance " + A + " finishes below 90 by jan 15", site: true })), ms = performance.now() - t0, answer = steps.pop();
+  await w.settle();
+  deep([w.log.plans, w.log.asks, answer.step, answer.site, answer.answer], [0, 0, "answer", true, null], "A PRESSED CHIP asks no model, spends no question and still answers (" + ms.toFixed(0) + " ms)");
+  ok(steps[1].lead[0].includes("below 90"), "from the site's own rule: " + steps[1].lead[0]);
+}
+
+{
+  const w = await world({ plan: [{ name: "odds", ticker: "EVIL", column: "price; drop", order: "sideways" }, { name: "rank", column: "si", order: "high", sector: "Energy" }], say: () => written("Noted.") });
+  const steps = await all(await w.steps({ question: "should i hedge " + A + " because of the war" })), drawn = steps.flatMap((s) => (s.step === "views" ? s.views.map((v) => v.id) : []));
+  await w.settle();
+  eq(w.log.plans, 1, "A QUESTION THE SITE CANNOT READ WHOLE asks the planner once");
+  ok(drawn.length >= 1 && !JSON.stringify(steps).includes("EVIL"), "a name the model made up is never looked up nor printed (" + drawn.join(" ") + ")");
+  ok(steps[0].row.clauses.some((c) => c.chips.some((x) => x.state === "unread")), "and the words not read are on the row");
+}
+
+for (const question of ["How is the market today?"]) {
+  const w = await world({ plan: [{ name: "reports" }], say: () => written("Noted.") });
+  const steps = await all(await w.steps({ question, page: "overview" })), first = steps[1], tide = first.views[0], T = W.market().tide, end = T.net[T.net.length - 1];
+  await w.settle();
+  deep([first.step, kinds(first)[0], w.log.plans], ["views", "tide", 0], "THE MARKET ITSELF: " + question + " is answered with the tide first and no plan (" + kinds(first).join(" ") + ")");
+  ok(tide.figures[0].value === end && tide.session === W.TODAY, "from the live row");
+}
+
+{
+  const w = await world({ say: () => { throw new Error("never asked"); } });
+  const steps = await all(await w.steps({ question: "What is unusual in ZZQX?" })), answer = steps.pop();
   await w.settle();
   deep([w.log.plans, w.log.asks], [0, 0], "A NAME THE SITE DOES NOT COVER asks no model at all");
-  deep([answer.lead, answer.views.length, answer.llm], ["ZZQX is not among the names the site covers.", 0, false], "it is said, and nothing is drawn in its place");
+  deep([answer.stop.code, answer.stop.say, answer.views, answer.llm], ["lost", "ZZQX is not a name the site holds.", 0, false], "it is said, and nothing is drawn in its place");
+}
+
+{
+  const w = await world({ say: () => { throw new Error("never asked"); } });
+  const steps = await all(await w.steps({ question: "chance SPX finishes above 7000 by Friday" })), answer = steps.pop();
+  await w.settle();
+  deep([w.log.plans, w.log.asks, answer.stop.code], [0, 0, "index"], "AN INDEX LEVEL is refused before a model is asked");
+  ok(!JSON.stringify(steps).includes("\"kind\":\"odds\",\"title\""), "and no chance is drawn on the fund for it");
 }
 
 {
   const w = await world({ fail: new Error("secret-internal-host 10.0.0.7 refused") });
   const steps = await all(await w.steps({ question: "Is " + A + " vol rich?" })), answer = steps[steps.length - 1];
   await w.settle();
-  deep([steps[0].step, steps[0].views.length, answer.step, answer.llm], ["views", 3, "answer", false], "A MODEL THAT FAILS costs the sentence and never the instruments");
+  deep([steps[1].step, steps[1].views.length, answer.step, answer.llm], ["views", 3, "answer", false], "A MODEL THAT FAILS costs the sentence and never the instruments");
   ok(!JSON.stringify(steps).includes("secret-internal"), "and nothing of the failure's inside is sent");
+}
+
+{
+  let release;
+  const held = new Promise((r) => { release = r; }), w = await world({ hold: held, say: () => written(A + " implies 42 points a year.") });
+  const res = await w.steps({ question: "Is " + A + " vol rich?" }), rd = res.body.getReader();
+  await rd.read(); await rd.read();
+  await rd.cancel();
+  release();
+  await Promise.race([w.settle(), tick(3000)]);
+  ok(w.log.asks <= 1, "A READER WHO CLOSES THE BAR ends the work: no second sentence is asked for (" + w.log.asks + ")");
 }
 
 {
   const w = await world({ empty: true });
   const steps = await all(await w.steps({ question: "What is unusual today?" })), answer = steps[steps.length - 1];
   eq(answer.step, "answer", "WITH NOTHING STORED the answer still closes");
-  ok(answer.views.length === 0 && answer.tools.silences.length >= 1, "and says what could not be read");
+  ok(answer.views === 0 && answer.tools.silences.length >= 1, "and says what could not be read");
 }
 
 {
@@ -191,27 +224,47 @@ async function streamBattery(S) {
   check((await bad.next(500)) === null, "that ends the stream too");
   const gone = S.stepStream(async (step) => { for (let i = 0; i < 50; i++) { step({ i }); await tick(); } return {}; }, { ctx: { waitUntil: (p) => waits.push(p) } });
   await gone.body.cancel();
+  const told = S.stepStream(async (step, signal) => { await new Promise((ok) => { if (signal.aborted) ok(); else signal.addEventListener("abort", ok, { once: true }); }); return {}; }, { ctx: { waitUntil: (p) => waits.push(p) } }), watch = waits[waits.length - 1];
+  await told.body.cancel();
+  check(await Promise.race([Promise.resolve(watch).then(() => true), tick(900).then(() => false)]), "a reader who leaves is told to the work, which stops");
+  waits.pop();
   const left = await Promise.race([Promise.resolve(waits[waits.length - 1]).then(() => "ended", (x) => "threw " + x.message), tick(1500).then(() => "hung")]);
   check(left === "ended", "a reader who leaves stops nothing and breaks nothing (" + left + ")");
   return fails;
 }
+const CARDS = { cards: new Map([[A, { card: W.card(), cardX: W.cardX() }]]) };
 async function lookBattery(S) {
-  const fails = [], same = (a, b, m) => { try { assert.deepEqual(a, b); } catch { fails.push(m + " (got " + JSON.stringify(a) + ")"); } };
-  const ask = async (question, plan) => { let n = 0; const got = await S.lookUp({ question, parsed: readQuestion(question, { today: W.TODAY }), names: OPEN_TOOLS, plan: async () => { n++; return { plan }; }, gather: async () => ({ market: W.market(), universe: U, alerts: W.alerts({ u: U }) }) }); return [n, got.by, got.ran.map((r) => r.name)]; };
-  same(await ask("what happened today, and why", [{ name: "reports", days: 5 }]), [0, "site", ["tide", "sectors", "flagged", "moves"]], "four lookups leave the planner nothing to add");
-  same(await ask("why did the tide turn", [{ name: "reports", days: 5 }]), [1, "model", ["tide", "sectors", "flagged", "reports"]], "three leave it one, so it is asked");
-  same(await ask("why did the tide turn", [{ name: "sectors", sector: "Energy" }]), [1, "model", ["tide", "sectors", "flagged"]], "and the sectors are drawn once, whoever asks for them");
+  const fails = [], check = (c, m) => { if (!c) fails.push(m); };
+  const ask = async (question, { plan = null, signal = null, page = null } = {}) => { const log = { n: 0, plans: 0, steps: 0 }, table = nameTable({ t: U.t, nm: U.t.map(() => null) }); const got = await S.lookUp({ question, page, read: readQuestion(question, { table, today: W.TODAY }), names: OPEN_TOOLS, signal, plan: plan ? async () => { log.plans++; return { plan }; } : null, step: () => { log.steps++; }, gather: async () => { log.n++; return { market: W.market(), universe: U, alerts: W.alerts({ u: U }), strips: W.strips(U), ...CARDS }; } }); return { ...log, by: got.by, ran: got.ran.map((r) => r.name), first: got.ran[0], lead: got.lead, views: got.views, silences: got.silences }; };
+  const whole = await ask("is " + A + " vol rich", { plan: [{ name: "reports", days: 5 }] });
+  check(whole.plans === 0 && whole.by === "site" && whole.ran[0] === "vol", "a question read whole asks no planner (" + JSON.stringify([whole.plans, whole.ran]) + ")");
+  const part = await ask("is " + A + " vol rich after the zorbly", { plan: [{ name: "reports", days: 5 }] });
+  check(part.plans === 1 && part.ran[0] === "vol", "one with a word not read asks it once, and leads with what was read");
+  const wall = await ask("chance " + A + " touches its call wall"), lv = W.card().panels.levels.levels.find((x) => x.kind === "call_wall");
+  check(wall.first.price === lv.px && wall.views[0].read.at === lv.px, "a wall is the level the card stores (" + JSON.stringify(wall.first) + ")");
+  const two = await ask("is " + A + " vol rich and when does it report");
+  check(two.lead.length === 2 && two.lead[0] !== two.lead[1], "two questions have two lines (" + JSON.stringify(two.lead) + ")");
+  const shut = new AbortController();
+  shut.abort();
+  const gone = await ask("is " + A + " vol rich", { signal: shut.signal });
+  check(gone.n === 0 && gone.steps === 0, "a reader who has left reads nothing (" + gone.n + ")");
   return fails;
 }
-deep(await lookBattery(LOOK), [], "THE PLANNER is asked only when it can add something");
-checks += 2;
-ok((await lookBattery(await loadMutated("server/ask-tools.js", [["(parsed.whole === true || first.length >= PLAN.calls)", "(parsed.whole === true)"]]))).length > 0, "PLANTED (the lookups): a planner paid for a plan that is full must fail");
+deep(await lookBattery(LOOK), [], "THE LOOK-UP: the row leads, the planner only fills what was not read, walls are stored levels, two questions have two lines, and a reader who left is not read for");
+checks += 5;
+for (const [title, transforms] of [
+  ["a planner asked for a question read whole", [["const whole = read.whole && own.calls.length > 0", "const whole = false && own.calls.length > 0"]]],
+  ["a wall taken for another", [["levelsOf(card)[c.at]", "levelsOf(card).put"]]],
+  ["the second question's line dropped", [["answers(own.lead).slice(0, 2)", "answers(own.lead).slice(0, 1)"]]],
+  ["work that goes on after the reader left", [["const pointed = Boolean(page && page.sel), gone = () => Boolean(signal && signal.aborted)", "const pointed = Boolean(page && page.sel), gone = () => false"]]],
+]) ok((await lookBattery(await loadMutated("server/ask-tools.js", transforms))).length > 0, "PLANTED (the look-up): " + title + " must fail");
 
 deep(await streamBattery(STREAM), [], "THE STREAM: one line a step as it is made, a plain line for a failure, and a reader may leave");
 checks += 8;
 for (const [title, transforms] of [
-  ["the steps kept until the end", [["const body = await run((o) => { line({ step: \"views\", ...o }); });", "const held = []; const body = await run((o) => { held.push(o); }); for (const o of held) line({ step: \"views\", ...o });"]]],
+  ["the steps kept until the end", [["const body = await run((o) => { line({ step: \"views\", ...o }); }, gone.signal);", "const held = []; const body = await run((o) => { held.push(o); }, gone.signal); for (const o of held) line({ step: \"views\", ...o });"]]],
   ["the failure's own words sent", [["line({ step: \"error\", error: onError(error) });", "line({ step: \"error\", error: { message: error.message } });"]]],
+  ["a reader's leaving kept from the work", [["gone.abort();", ""]]],
   ["a stream that never ends", [["await writer.close().catch(() => {});", ""]]],
   ["the work dropped with the response", [["if (ctx && typeof ctx.waitUntil === \"function\") ctx.waitUntil(work);", ""]]],
 ]) ok((await streamBattery(await loadMutated("server/stream.js", transforms))).length > 0, "PLANTED (the stream): " + title + " must fail");
@@ -220,5 +273,5 @@ deep(feed.calls.length, 0, "IN ALL OF THIS THE FEED WAS NEVER CALLED");
 feed.restore();
 cache.restore();
 restoreClock();
-console.log(`\u2713 flows-ask-steps: ${checks} checks; the instruments leave before the sentence, the guard and the refusals stand, a name that is not covered asks no model, and 5 planted wrong builds fail`);
+console.log(`\u2713 flows-ask-steps: ${checks} checks; the instruments leave before the sentence, the guard and the refusals stand, a name that is not covered asks no model, and 9 planted wrong builds fail`);
 process.exit(0);

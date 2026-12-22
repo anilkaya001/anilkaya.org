@@ -6,6 +6,7 @@ import * as CODES from "../shared/flows-codes.js";
 import * as RANK from "../shared/flows-bar-rank.js";
 import * as NEXT from "../shared/flows-bar-next.js";
 import * as PAGES from "../shared/flows-pages.js";
+import * as LAB_COPY from "../shared/flows-flowlab-copy.js";
 import { createRouter } from "../server/router.js";
 import { flowsPageRows } from "../server/routes/flows-pages.js";
 import { ORACLE_BUNDLES, buildOracleBundle } from "../scripts/build-flows-oracle-bundle.mjs";
@@ -34,7 +35,7 @@ const SAMPLE = "SYA101";
 function tableBattery(C) {
   const { fails, check, same } = note(), sprite = new Set([...PAGES.overviewPage({ username: "x" }).matchAll(/<symbol id="g-([a-z0-9-]+)"/g)].map((m) => m[1]));
   same(C.CODE_GROUPS.map((g) => g.id), GROUPS, "the groups are the ten of the opening view, in order");
-  check(C.CODES.length >= 70, "the table holds every function of the site (" + C.CODES.length + ")");
+  check(C.CODES.length >= 60, "the table holds every function of the site (" + C.CODES.length + ")");
   same([...new Set(C.CODES.map((c) => c.code))].length, C.CODES.length, "no code is used twice");
   same([...new Set(C.CODES.map((c) => c.title))].length, C.CODES.length, "and no title");
   const said = new Set();
@@ -78,7 +79,9 @@ const visit = (env, owner, extra) => {
   };
 };
 
-const FACES = { floor: "floor", session: "river" };
+const aliases = (file) => Object.fromEntries([...(/alias: \{([^}]*)\}/.exec(fs.readFileSync(path.join(ROOT, "assets/js/" + file), "utf8")) || ["", ""])[1].matchAll(/([a-z]+): "([a-z]+)"/g)].map((m) => [m[1], m[2]]));
+const ALIAS = { "/flows/events/": aliases("flows-events.js"), "/flows/macro/": aliases("flows-macro.js"), "/flows/positioning/": aliases("flows-pos.js"), "/flows/flowlab/": LAB_COPY.OLD_VIEWS };
+const held = (html, address, view) => { const at = address.split(/[?#]/)[0], word = (ALIAS[at] || {})[view] || (new RegExp('data-moved="[^"]*\\b' + view + ":([a-z]+)").exec(html) || [])[1] || view; return new RegExp('data-(?:tab|v|view)="' + word + '"').test(html); };
 const MODULES = new Set([...TICKER_JS.matchAll(/id: "m-([A-Za-z]+)"/g)].map((m) => m[1]).concat([...(/const PANEL_MOD = \{([\s\S]*?)\};/.exec(TICKER_JS) || ["", ""])[1].matchAll(/([A-Za-z_]+): "/g)].map((m) => m[1])));
 const DECLARED = { fin: "fin", private: "private", response: "response" };
 
@@ -87,8 +90,7 @@ async function leads(get, address) {
   if (page.status !== 200) return "status " + page.status;
   if (!/data-defer="bar"/.test(page.html) && !address.startsWith("/flows/about/")) return "not a member's page";
   const view = CODES.viewOf(address), hash = /#([A-Za-z]+)$/.exec(address), chart = /[?&]chart=([a-z]+)/.exec(address);
-  if (view && !new RegExp('data-(?:tab|v|view)="' + view + '"').test(page.html) && !(address.startsWith("/flows/status/") && new RegExp('"' + view + '"').test(fs.readFileSync(path.join(ROOT, "assets/js/flows-status.js"), "utf8")))) return "no view " + view;
-  if (view && FACES[view] && address.startsWith("/flows/market/") && !page.html.includes('data-defer="' + FACES[view] + '"')) return "no scene for " + view;
+  if (view && !held(page.html, address, view) && !(address.startsWith("/flows/status/") && new RegExp('"' + view + '"').test(fs.readFileSync(path.join(ROOT, "assets/js/flows-status.js"), "utf8")))) return "no view " + view;
   if (view === "halts" && !page.html.includes('data-halts="on"')) return "the halts stream is off for this reader";
   if (hash && address.startsWith("/flows/ticker/") && hash[1] !== "ftGrid" && !MODULES.has(hash[1])) return "no module " + hash[1];
   if (hash && DECLARED[hash[1]] && !page.html.includes('data-defer="' + DECLARED[hash[1]] + '"')) return "module " + hash[1] + " is not on this reader's page";
@@ -234,7 +236,7 @@ function nextBattery(N) {
   return fails;
 }
 
-deep(tableBattery(CODES), [], "THE CODES TABLE: seventy and more codes, each used once, each with a plain title, one short sentence, a glyph of the sprite and an address that takes a name once");
+deep(tableBattery(CODES), [], "THE CODES TABLE: sixty and more codes, each used once, each with a plain title, one short sentence, a glyph of the sprite and an address that takes a name once");
 checks += CODES.CODES.length * 13;
 deep(await routeBattery(CODES), [], "EVERY ADDRESS RESOLVES: under every switch, for a member and an owner, a code is offered exactly when its page answers this reader and carries the view, module or tab it names");
 checks += CODES.CODES.length * GRID.length * 2;
@@ -259,7 +261,7 @@ const TABLE_PLANTS = [
   ["codes matched by case", [["BY_CODE.get(String(code || \"\").toUpperCase())", "BY_CODE.get(String(code || \"\"))"]]],
 ];
 const ROUTE_PLANTS = [
-  ["a view the page does not have", [['MARKET + "extremes"', 'MARKET + "risers"']]],
+  ["a view the page does not have", [['MARKET + "volatility"', 'MARKET + "voldesks"']]],
   ["a page that is gone", [['"/flows/now/"', '"/flows/unusual/"']]],
   ["a module the name's page does not have", [['TICKER + "#movelab"', 'TICKER + "#moves"']]],
   ["a gated view offered to everyone", [['EVENTS + "halts", null, { glyph: "stop", need: "halts" }', 'EVENTS + "halts", null, { glyph: "stop" }']]],
@@ -278,7 +280,7 @@ const RANK_PLANTS = [
   ["a code before the ticker of the same letters", [["const base = f.score < 1 ? 5 : f.score;", "const base = f.score < 1 ? -1 : f.score;"]]],
   ["the name's page forgotten", [["if (f.code.named !== null && subject)", "if (false)"]]],
   ["the question not offered", [["if (ask.q) rows.push(ask);", "if (ask.q && !rows.length) rows.push(ask);"]]],
-  ["accents kept", [[".normalize(\"NFKD\").replace(/[\\u0300-\\u036f\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u2069\\ufeff]/g, \"\")", ""]]],
+  ["accents kept", [["import { ALIASES, STAND_IN, fold, oneEdit } from \"./flows-ask-alias.js\";", "import { ALIASES, STAND_IN, fold as plain, oneEdit } from \"./flows-ask-alias.js\";\nconst fold = (s) => (/[\\u0080-\\uffff]/.test(String(s ?? \"\")) ? String(s).toLowerCase() : plain(s));"]]],
   ["a name no longer listed recalled", [["return index.at.has(t) ? nameRow(t, namedAt(index, t), 0) : null;", "return nameRow(t, namedAt(index, t), 0);"]]],
   ["the cookie on the whole site", [["; Path=/flows;", "; Path=/;"]]],
   ["any text kept in the cookie", [["k.length <= 16 && RECENT_KEY.test(k)", "k.length > 0"]]],

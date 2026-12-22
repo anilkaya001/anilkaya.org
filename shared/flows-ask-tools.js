@@ -95,9 +95,10 @@ const ARGS = Object.freeze({
 });
 const NEEDS = Object.freeze({
   flagged: ["ticker", "right"], moves: ["k", "side"], screen: ["column", "order"], reports: ["days"], relations: ["ticker"], neuron: [], waterfall: ["ticker"],
-  events: ["ticker", "days"], ledger: [], name: ["ticker"], vol: ["ticker"], smile: ["ticker"], gamma: ["ticker"], odds: ["ticker"], compare: ["ticker"], rank: ["column", "order", "sector"], board: ["side"], tide: [], sectors: ["sector"],
+  events: ["ticker", "days"], ledger: [], name: ["ticker"], vol: ["ticker"], smile: ["ticker"], gamma: ["ticker"], odds: ["ticker"], compare: ["ticker"], rank: ["column", "order", "sector"], board: ["side"], tide: [], sectors: ["sector"], move: ["ticker"],
 });
-const OF_ONE = Object.freeze(["relations", "name", "vol", "smile", "gamma", "odds"]);
+const OF_ONE = Object.freeze(["relations", "name", "vol", "smile", "gamma", "odds", "move"]);
+const plannable = (names) => allowedOf(names).filter((n) => Object.hasOwn(NEEDS, n));
 
 export const ASK_PAGES = Object.freeze({
   overview: "Home, the day at a glance",
@@ -169,7 +170,7 @@ const pageLine = (page, allowed) => {
 };
 
 export function planSchema(names) {
-  const allowed = allowedOf(names);
+  const allowed = plannable(names);
   const item = {
     type: "object",
     additionalProperties: false,
@@ -200,7 +201,7 @@ export const PLAN_SYSTEM = [
 ].join("\n");
 
 export function planPrompt(question, subject, names, page = null) {
-  const allowed = allowedOf(names);
+  const allowed = plannable(names);
   const lines = ["Lookups:"];
   for (const [name, about] of Object.entries(ASK_TOOLS).filter(([n]) => allowed.includes(n))) lines.push("- " + name + ": " + about + (NEEDS[name].length ? " (fields used: " + NEEDS[name].join(", ") + ")" : ""));
   lines.push("Columns for screen: " + Object.entries(SCREEN_COLUMNS).map(([k, v]) => k + " (" + v + ")").join(", ") + ".");
@@ -215,7 +216,7 @@ export function planPrompt(question, subject, names, page = null) {
 const tickersIn = (text) => [...new Set(String(text || "").split(/[\s,;/&]+/).map((t) => ARGS.ticker(t)).filter(Boolean))].slice(0, 4);
 
 export function normalizeCall(raw, names) {
-  if (!raw || typeof raw !== "object" || !Object.prototype.hasOwnProperty.call(ASK_TOOLS, raw.name) || !allowedOf(names).includes(raw.name)) return null;
+  if (!raw || typeof raw !== "object" || !Object.prototype.hasOwnProperty.call(ASK_TOOLS, raw.name) || !plannable(names).includes(raw.name)) return null;
   if (raw.name === "compare") {
     const tickers = tickersIn(Array.isArray(raw.tickers) ? raw.tickers.join(",") : raw.ticker);
     return tickers.length >= 2 ? { name: "compare", tickers } : null;

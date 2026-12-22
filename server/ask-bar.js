@@ -43,7 +43,7 @@ export function askBar({ question, site = false, ctx = null, read, look, speak, 
     const tools = await look(asked, { site, signal, step: (o) => { views.push(...o.views); row = settle(rowOut(asked.read), views); step({ ...o, row }); } });
     if (tools.also && tools.also.length) row = settle(rowOut(asked.read), views, askedBy(tools.also));
     const stop = asked.read.stop ? { ...asked.read.stop, say: stopSaid(asked.read.stop) } : null, line = lineOf(row.clauses), tickers = asked.read.asks.flatMap((q) => q.names.map((n) => n.t)).filter(Boolean);
-    const said = site || stop || !speak || signal.aborted ? null : await sentence({ question, line, facts: tools.facts, table: asked.table, tickers, told: views.map((v) => v.line).filter(Boolean)[0] || "", speak, signal });
-    return { row, stop, answer: said ? said.answer : null, llm: Boolean(said && said.answer), model: said ? said.model : null, guard: said ? said.guard : null, llmFailure: said ? said.failure : null, site, matched: tools.facts.length, facts: tools.facts.map(bare), tools: { by: tools.by, guard: tools.guard || null, ran: tools.ran, silences: tools.silences }, views: views.length };
+    const lead = tools.lead || [], said = site || stop || !speak || lead.length > 1 || signal.aborted ? null : await sentence({ question, line, facts: tools.facts, table: asked.table, tickers, told: lead[0] || views.map((v) => v.line).filter(Boolean)[0] || "", speak, signal });
+    return { row, stop, lead, answer: said ? said.answer : null, llm: Boolean(said && said.answer), model: said ? said.model : null, guard: said ? said.guard : null, llmFailure: said ? said.failure : null, site, matched: tools.facts.length, facts: tools.facts.map(bare), tools: { by: tools.by, guard: tools.guard || null, ran: tools.ran, silences: tools.silences }, views: views.length };
   }, { ctx, onError });
 }

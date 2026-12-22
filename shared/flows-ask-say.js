@@ -15,6 +15,8 @@ const MONTH = "(?:January|February|March|April|May|June|July|August|September|Oc
 const DATE = new RegExp("\\b(?:" + MONTH + " \\d{1,2}(?:, \\d{4})?|\\d{1,2} " + MONTH + ")\\b", "g");
 const CAPITAL = words("The|A|An|In|On|At|By|For|Of|Its|It|Their|This|That|These|Those|And|But|While|With|Both|Each|All|Options|Option|Implied|Dealer|Dealers|Net|Market|Call|Calls|Put|Puts|Among|From|Across|Against|One|Every|As|After|Before|Over|Since|Today|Premium|Volatility|Flow|Bullish|Bearish|Fed|Monday|Tuesday|Wednesday|Thursday|Friday|Session|Sector|Sectors|Technology|Communication|Services|Consumer|Cyclical|Defensive|Financial|Healthcare|Industrials|Energy|Basic|Materials|Utilities|Real|Estate|January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec|IV|CPI|PCE|PPI|GDP|FOMC|ETF|RSI|TRT|FDA|PDUFA");
 
+const OPENER = words("Realised|Realized|Relative|Open|Insider|Breadth|Tide|Skew|Compared|Meanwhile|Even|Still|Also|Yet|Here|There|Between|Within|Through|During|Under|Above|Below|Names|Stocks|Flagged|Report|Reports|Earnings|Trading|Shares|Price|Prices|Expiry|Expiries|Same|Other|Another|Half|Most|More|Higher|Lower|Short|Long|Last|Next|Only|Just|Beyond|Beside|Per|Up|Down|Rank|Ranked|Chance|Odds|Gamma|Delta|Vanna|Charm|Smile|Term|Wall|Walls|Interest|Volume|Value|Move|Moves|Year|Yearly|Daily|Weekly|Company|Companies|Fund|Funds|Index|Macro|Releases|Release");
+
 const LOOK = Object.freeze([
   ["place", { above: "above|over|past|exceeding", below: "below|under|beneath", between: "between|inside|within", outside: "outside" }],
   ["sign", { up: "up|rose|risen|rises|rising|gained|gains|gaining|climbed|advanced|green|positive|bullish|bought|buying|inflow|inflows", down: "down|fell|fallen|falls|falling|lost|loses|losing|dropped|slid|slipped|declined|red|negative|bearish|sold|selling|outflow|outflows" }],
@@ -107,7 +109,7 @@ function sentence(part, at, names, places) {
   if (count > SAY.words) return no("long", "a sentence held " + count + " words");
   for (const [i, x] of list.entries()) {
     if (x.place || x.join || x.t) continue;
-    if (i > 0 && /^[A-Z]/.test(x.raw) && !CAPITAL.has(x.raw.replace(/['\u2019]s$/, "")) || i === 0 && /^[A-Z]{2,}$/.test(x.raw) && !CAPITAL.has(x.raw)) return no("name", "\"" + x.raw + "\" is not in the list");
+    if (i > 0 && /^[A-Z]/.test(x.raw) && !CAPITAL.has(x.raw.replace(/['\u2019]s$/, "")) || i === 0 && /^[A-Z]/.test(x.raw) && !CAPITAL.has(x.raw.replace(/['\u2019]s$/, "")) && !OPENER.has(x.raw)) return no("name", "\"" + x.raw + "\" is not in the list");
   }
   const seats = list.filter((x) => x.place);
   for (const s of seats) {
