@@ -8,7 +8,7 @@ import { launch } from "./lib/browser.mjs";
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (p) => fs.readFileSync(path.join(ROOT, p), "utf8");
 const TABLE = read("assets/js/flows-lux-table.js"), UI = read("assets/js/flows-ui.js"), LUX = read("assets/js/flows-lux.js");
-const CSS = ["base", "flows", "flows-d2", "flows-lux", "flows-lux-table"].map((n) => read(`assets/css/${n}.css`)).join("\n").replace(/url\([^)]*\)/g, "none");
+const CSS = ["base", "flows", "flows-d2", "flows-lux"].map((n) => read(`assets/css/${n}.css`)).join("\n").replace(/url\([^)]*\)/g, "none");
 let checks = 0;
 const planted = (text, patch) => { let t = text; for (const [a, b] of patch) { assert.equal(t.split(a).length, 2, "anchor once: " + a.slice(0, 80)); t = t.replace(a, b); } return t; };
 const pureOf = (patch = []) => { const ctx = { globalThis: {} }; ctx.globalThis = ctx; vm.createContext(ctx); vm.runInContext(planted(TABLE, patch), ctx); return ctx.__LuxTableTest; };

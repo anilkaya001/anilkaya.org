@@ -1,3 +1,4 @@
+import { ordinal } from "./flows-reading-brief.js";
 import { vnum, isoDay, sessionsBetween } from "./flows-cross.js";
 import { median } from "./flows-stats.js";
 import { askShareRead } from "./flows-tape-stats.js";
@@ -236,7 +237,7 @@ export function showValue(v, unit, o = {}) {
     case "x": return plus + signed(v, Math.abs(v).toFixed(d ?? 1)) + "x";
     case "index100": return Math.abs(v).toFixed(d ?? 1) + " of 100";
     case "bp": return plus + signed(v, String(Math.abs(Math.round(v)))) + " bp";
-    case "pctile": return Math.round(v) + "th percentile";
+    case "pctile": return ordinal(v) + " percentile";
     case "sessions": return Math.round(v) + (Math.round(v) === 1 ? " session" : " sessions");
     case "days": return Math.round(v) + (Math.round(v) === 1 ? " day" : " days");
     case "shares": {
