@@ -174,7 +174,7 @@
       beam(svg, C.monoPath(K.map((p) => [x(p[0]), y(p[1])])), { tone: "ice", w: 1.6, k: 0.7 });
       const tops = [];
       if (num(v.spot) !== null && inside(v.spot)) { rule(svg, x(v.spot), top - 4, x(v.spot), H - bot, "lx-ref"); tops.push({ x: x(v.spot), text: spotName + " " + F.px(v.spot), cls: "lx-tx-1" }); }
-      for (const [k, word] of [[v.put25, "put"], [v.call25, "call"]]) if (num(k) !== null && inside(k)) { const m = volAt(K, k); dot(svg, x(k), y(m), { tone: "ice", r: 2.8, k: 0.9 }); tops.push({ x: x(k), text: "25" + DELTA + " " + word + " " + F.pct(m, 0), fill: "ice" }); }
+      for (const [k, word] of [[v.put25, "put"], [v.call25, "call"]]) if (num(k) !== null && inside(k)) { const m = volAt(K, k); if (y(m) > top + 8) path(svg, run(x(k), top - 2, x(k), y(m) - 6), { tone: "ice", w: 1, a: 0.45 }); dot(svg, x(k), y(m), { tone: "ice", r: 2.8, k: 0.9 }); tops.push({ x: x(k), text: "25" + DELTA + " " + word + " " + F.pct(m, 0), fill: "ice" }); }
       stack(tops, 0, w).draw(svg);
       along(svg, C.niceTicks(xs[0], last(xs), w < 420 ? 4 : 7).map((k) => ({ x: x(k), text: F.strike(k) })), H - 5, 0, edge + 6);
       cross(el, svg, { xs: xs.map((k) => x(k)), top, bottom: H - bot, label: v.t + " implied volatility by strike", onMove: (i) => { const near = Q.length ? Q.reduce((a, b) => (Math.abs(b[0] - xs[i]) < Math.abs(a[0] - xs[i]) ? b : a)) : null; return { parts: [key("strike " + F.px(xs[i], 1)), val(F.pct(K[i][1], 1)), near && Math.abs(near[0] - xs[i]) < (last(xs) - xs[0]) / 60 ? key(F.strike(near[0]) + " quoted " + F.pct(near[1], 1) + " to " + F.pct(near[2], 1)) : null], dots: [{ x: x(xs[i]), y: y(K[i][1]), color: token("ice"), r: 3 }] }; } });
@@ -304,12 +304,13 @@
     const P = list(v.past), sd = num(v.sd);
     return (el, w, animate) => {
       if (!P.length) { el.append(quiet("No past report is stored for " + v.t + ".")); return; }
-      const [svg, H] = plot(el, w, animate, v.t + ", its move at each of the last " + P.length + " reports" + (sd === null ? "" : ", against " + F.pct(sd, 1) + " priced now")), top = 18, bot = 34, right = sd === null ? 4 : 86, big = Math.max(...P.map((p) => Math.abs(p[1])), sd || 0) || 0.01, y = C.lin(-big, big, H - bot, top), step = (w - right) / P.length, x = (i) => step * (i + 0.5), bw = clamp(step * 0.3, 3, 12);
+      const [svg, H] = plot(el, w, animate, v.t + ", its move at each of the last " + P.length + " reports" + (sd === null ? "" : ", against " + F.pct(sd, 1) + " priced now")), top = 18, bot = 46, right = sd === null ? 4 : 86, big = Math.max(...P.map((p) => Math.abs(p[1])), sd || 0) || 0.01, y = C.lin(-big, big, H - bot, top), step = (w - right) / P.length, x = (i) => step * (i + 0.5), bw = clamp(step * 0.3, 3, 12);
       if (sd !== null) { s("rect", { x: 0, y: fx(y(sd)), width: fx(w - right), height: fx(y(-sd) - y(sd)), fill: ink("ice"), "fill-opacity": 0.1 }, svg); for (const q of [sd, -sd]) path(svg, run(0, y(q), w - right, y(q)), { tone: "ice", w: 1.2, a: 0.85 }); gutter(svg, [{ y: y(sd), text: PM + F.pct(sd, 1) + " now", cls: "lx-tx-1", fill: "ice" }], w - right + 8, top, H - bot); }
       s("path", { class: "lx-rule-l", d: run(0, y(0), w - right, y(0)) }, svg);
       const clear = (m) => { const up = m >= 0, at = up ? y(m) - 5 : y(m) + 12, line = sd === null ? null : y(up ? sd : -sd); return line !== null && line > at - 11 && line < at + 4 ? (up ? line - 4 : line + 12) : at; };
       P.forEach(([, m], i) => { const t = tone(m) || "dim"; s("rect", { x: fx(x(i) - bw / 2), y: fx(Math.min(y(0), y(m))), width: fx(bw), height: fx(Math.max(1, Math.abs(y(m) - y(0)))), rx: 1, fill: ink(t), "fill-opacity": sd !== null && Math.abs(m) > sd ? 1 : 0.55 }, svg); if (step > 42) text(svg, x(i), clear(m), F.pct(m, 1, true), "lx-tx-2", "middle"); });
-      along(svg, P.map((p, i) => ({ x: x(i), text: F.day(p[0]) })), H - 5, 0, w - right);
+      along(svg, P.map((p, i) => ({ x: x(i), text: F.day(p[0]) })), H - 18, 0, w - right);
+      along(svg, P.map((p, i) => ({ x: x(i), text: i && P[i - 1][0].slice(0, 4) === p[0].slice(0, 4) ? "" : p[0].slice(0, 4), cls: "lx-tx-2" })).filter((t) => t.text), H - 4, 0, w - right);
       cross(el, svg, { xs: P.map((_, i) => x(i)), top, bottom: H - bot, first: true, label: v.t + " past report moves", onMove: (i) => ({ parts: [key(F.day(P[i][0]) + ", " + P[i][0].slice(0, 4)), val(F.pct(P[i][1], 1, true), tone(P[i][1])), sd === null ? null : key(F.px(Math.abs(P[i][1]) / sd, 1) + TIMES + " what is priced now")] }) });
     };
   }
@@ -426,10 +427,10 @@
   const size = (q) => h("span", { class: "qv-n qv-k", "data-ask": "mcap" }, num(q) === null ? DASH : F.money(q));
 
   function reportsBody(v, host) {
-    const alone = list(v.days).length === 1, per = alone ? 20 : host.clientWidth && host.clientWidth < 700 ? 4 : 9, days = list(v.days).map((d) => ({ ...d, rows: list(d.rows).slice(0, per) })), moved = days.some((d) => d.rows.some((r) => num(r[2]) !== null)), later = list(v.later), rest = later.length ? h("ol", { class: "qv-rows is-later" }, later.map((r) => h("li", null, nameLink(r[0]), h("span", { class: "qv-n" }, F.day(r[1])), size(r[2])))) : null;
+    const alone = list(v.days).length === 1, per = alone ? 20 : host.clientWidth && host.clientWidth < 700 ? 4 : 9, days = list(v.days).map((d) => ({ ...d, rows: list(d.rows).slice(0, per) })), moved = days.some((d) => d.rows.some((r) => num(r[2]) !== null)), big = Math.max(0.02, ...days.flatMap((d) => d.rows.map((r) => Math.abs(num(r[2]) ?? 0)))), later = list(v.later), rest = later.length ? h("ol", { class: "qv-rows is-later" }, later.map((r) => h("li", null, nameLink(r[0]), h("span", { class: "qv-n" }, F.day(r[1])), size(r[2])))) : null;
     const grid = days.some((d) => d.n > 0) || days.length && !later.length, slot = (r) => h("small", { class: "qv-k", title: WHEN[r[3]] || null }, r[3] === "bmo" ? "open" : r[3] === "amc" ? "close" : ""), went = (r) => h("span", { class: "qv-n", "data-ask": "chg", "data-tone": num(r[2]) === null ? null : tone(r[2]) }, num(r[2]) === null ? DASH : F.pct(r[2], alone ? 2 : 1, true));
-    return [grid ? h("ol", { class: "qv-cal", style: { "--n": days.length } }, days.map((d) => h("li", null, h("p", null, h("b", null, weekday(d.d)), h("span", null, F.day(d.d)), h("em", null, d.n ? String(d.n) : DASH)),
-      h("ul", { class: "qv-rows " + (alone ? "is-one" : "is-rep"), "data-moved": alone && moved ? "1" : null }, d.rows.map((r) => h("li", null, nameLink(r[0]), slot(r), alone && moved ? went(r) : null, !alone && num(r[2]) !== null ? went(r) : size(r[1])))), d.n > list(d.rows).length ? h("p", { class: "qv-k" }, "and " + (d.n - d.rows.length) + " more") : null))) : null,
+    return [grid ? h("ol", { class: "qv-cal" + (alone ? " is-alone" : ""), style: { "--n": days.length } }, days.map((d) => h("li", null, h("p", null, h("b", null, weekday(d.d)), h("span", null, F.day(d.d)), h("em", null, d.n ? String(d.n) : DASH)),
+      h("ul", { class: "qv-rows " + (alone ? "is-one" : "is-rep"), "data-moved": alone && moved ? "1" : null, "data-few": alone && d.rows.length < 9 ? "1" : null }, d.rows.map((r) => h("li", null, nameLink(r[0]), slot(r), alone && moved ? signed(r[2], big) : null, alone && moved ? went(r) : null, !alone && num(r[2]) !== null ? went(r) : size(r[1])))), d.n > list(d.rows).length ? h("p", { class: "qv-k" }, "and " + (d.n - d.rows.length) + " more") : null))) : null,
     rest ? h("p", { class: "qv-cap" }, grid ? "Then, the largest by date" : "The largest, by date") : null, rest];
   }
 
@@ -489,8 +490,9 @@
       s("path", { class: "lx-rule-l", d: run(left, y(0), w - 6, y(0)) + run(x(0), top, x(0), H - bot) }, svg);
       along(svg, C.niceTicks(-bx, bx, w < 420 ? 3 : 6).filter((q) => Math.abs(q) < bx).map((q) => ({ x: x(q), text: pc(q) })), H - bot + 14, left, w - 6);
       text(svg, (left + w) / 2, H - 4, b + ", daily move", "lx-tx-3", "middle");
-      text(svg, left + 6, top + 9, a + ", daily move", "lx-tx-3");
-      const [c, m] = v.fit, ends = m ? [(-by - c) / m, (by - c) / m].sort((p, q) => p - q) : [-bx, bx], lo = Math.max(-bx, ends[0]), hi = Math.min(bx, ends[1]);
+      const [c, m] = v.fit;
+      text(svg, m < 0 ? w - 12 : left + 6, top + 9, a + ", daily move", "lx-tx-3", m < 0 ? "end" : null);
+      const ends = m ? [(-by - c) / m, (by - c) / m].sort((p, q) => p - q) : [-bx, bx], lo = Math.max(-bx, ends[0]), hi = Math.min(bx, ends[1]);
       if (hi > lo) path(svg, run(x(lo), y(c + m * lo), x(hi), y(c + m * hi)), { tone: "ice", w: 1.4, a: 0.9 });
       P.forEach((p, i) => s("circle", { cx: fx(x(p[1])), cy: fx(y(p[2])), r: 2.3, fill: ink("white"), "fill-opacity": i >= near ? 0.95 : 0.34 }, svg));
       const end = last(P);

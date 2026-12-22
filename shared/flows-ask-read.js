@@ -69,8 +69,9 @@ function topicCuts(toks, items, a, b) {
   }).map((c) => ({ ...c, group: parts.length > 1 ? a : null }));
 }
 
-function struckRanges(toks, a, b, marks, whens, hits) {
-  const out = [], has = (m, tag) => m.tags.some(([t]) => t === tag), supposed = range(a, b).find((k) => /^(?:do|does|mean|means|happen|happens)$/.test(toks[k].w) && k + 1 < b && /^(?:to|for)$/.test(toks[k + 1].w));
+const OWNED = /^(?:i|im|am|my|own|have|ive|hold|holding|bought|buying|sold|selling|short|long|about|around|avg|average|cost|basis|paid|entry|entered|got|in|at|of|is|for|was|@|the|a)$/;
+function struckRanges(toks, a, b, marks, whens, hits, held) {
+  const out = held.map((x) => { let i = x.i, j = x.j; const named = (k) => hits.some((h) => k >= h.i && k < h.j) || whens.some((w) => k >= w.i && k < w.j); while (i > a && OWNED.test(toks[i - 1].w) && !named(i - 1) && !/[,;?!]/.test(toks[i - 1].stop || "")) i--; if (j < b && /^(?:shares?|shs|contracts?|lots?)$/.test(toks[j].w)) j++; return [i, j, "held"]; }), has = (m, tag) => m.tags.some(([t]) => t === tag), supposed = range(a, b).find((k) => /^(?:do|does|mean|means|happen|happens)$/.test(toks[k].w) && k + 1 < b && /^(?:to|for)$/.test(toks[k + 1].w));
   if (supposed !== undefined && /^(?:what|how)$/.test(toks[a].w) && /^(?:would|will|could|might|does|do|did|can)$/.test(toks[a + 1] ? toks[a + 1].w : "") && supposed > a + 2) out.push([a, supposed + 1, "cond"]);
   for (const m of marks) {
     if (out.some(([x, y]) => m.i >= x && m.i < y)) continue;
@@ -92,7 +93,7 @@ const sessionsTo = (today, to) => { if (!covered(today) || !covered(to)) return 
 
 function frame(ctx, a, b, shared) {
   const { toks, today, subject, keyOf, titleOf } = ctx, inside = (x) => x.i >= a && x.j <= b;
-  const allMarks = ctx.marks.filter(inside), struck = struckRanges(toks, a, b, allMarks, ctx.whens.filter(inside), ctx.hits.filter(inside)), out = (x) => struck.some(([p, q]) => x.i >= p && x.j <= q);
+  const allMarks = ctx.marks.filter(inside), struck = struckRanges(toks, a, b, allMarks, ctx.whens.filter(inside), ctx.hits.filter(inside), ctx.nums.filter((x) => inside(x) && x.kind === "held")), out = (x) => struck.some(([p, q]) => x.i >= p && x.j <= q);
   const marks = allMarks.filter((m) => !out(m)), whens = ctx.whens.filter((x) => inside(x) && !out(x)), nums = ctx.nums.filter((x) => inside(x) && !out(x)), hits = ctx.hits.filter((x) => inside(x) && !out(x)), lost = ctx.lost.filter((x) => inside(x) && !out(x));
   const used = new Set(), eat = (x) => { if (x) { for (let k = x.i; k < x.j; k++) used.add(k); if (x.lead !== undefined) used.add(x.lead); } }, tagsOf = (m) => m.tags.map(([t]) => t), of = (...tags) => marks.filter((m) => m.tags.some(([t]) => tags.includes(t))), is = (...tags) => of(...tags).length > 0, val = (m, tag) => (m.tags.find(([t]) => t === tag) || [])[1];
   const word = (k) => (k >= a && k < b ? toks[k].w : ""), use = (...tags) => of(...tags).forEach(eat), openNeg = (m) => m.i === a && /^(?:isnt|arent|wont|doesnt|didnt|dont|cant|couldnt|wouldnt|shouldnt|hasnt|havent|aint)$/.test(word(a));
@@ -584,7 +585,7 @@ function frame(ctx, a, b, shared) {
     if (glued) last.j = k + 1; else unread.push({ i: k, j: k + 1, fixed });
   }
   if (none && !unread.length && !lost.length && b > a) unread.push({ i: a, j: b, fixed: true });
-  return { asks, lost, unread: unread.map((u) => { let i = u.i; const whole = u.fixed; if (!whole) for (const m of marks) if (m.i < i && m.j > i) i = m.i; return { i, j: u.j, text: clean(ctx.text.slice(toks[i].a, toks[u.j - 1].b)) }; }) };
+  return { asks, lost, held: struck.some((x) => x[2] === "held"), unread: unread.map((u) => { let i = u.i; const whole = u.fixed; if (!whole) for (const m of marks) if (m.i < i && m.j > i) i = m.i; return { i, j: u.j, text: clean(ctx.text.slice(toks[i].a, toks[u.j - 1].b)) }; }) };
 }
 
 function implied(toks, nums, marks) {
@@ -620,7 +621,7 @@ export function readQuestion(input, { table = EMPTY_TABLE, subject = null, today
     const end = c.group === null ? null : clauses.filter((x) => x.group === c.group).pop(), when = end && end !== c ? (end.asks.find((q) => q.when) || {}).when : null;
     if (when) for (const q of c.asks) if (!q.when && /^(?:reports?|events|moves|tide|sectors|market)$/.test(q.kind)) q.when = when;
   });
-  const live = clauses.filter((c) => c.asks.some((q) => q.kind !== "none")), parts = live.length ? live : clauses.slice(0, 1), idle = clauses.filter((c) => !parts.includes(c));
+  const told = clauses.filter((c) => c.held && c.asks.every((q) => q.kind === "name")), rest = clauses.filter((c) => !told.includes(c) && c.asks.some((q) => q.kind !== "none")), live = rest.length ? rest : clauses.filter((c) => c.asks.some((q) => q.kind !== "none")), parts = live.length ? live : clauses.slice(0, 1), idle = clauses.filter((c) => !parts.includes(c));
   if (parts.length) for (const c of idle) parts[parts.length - 1].unread.push(...c.unread);
   const asks = parts.flatMap((c) => c.asks.map((q, i) => ({ ...q, unread: i === c.asks.length - 1 ? c.unread : [], lost: i === 0 ? c.lost : [] }))).slice(0, 3);
   return Object.freeze({ text, today, ...rowOf(asks, { toks }) });
