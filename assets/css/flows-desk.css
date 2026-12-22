@@ -375,7 +375,7 @@
   .dk-pairs { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 767.98px) {
-  .flows-body[data-lux="1"] .dk-all-dlg > .dg > .dk-all-h { margin-top: -24px; padding-top: 26px; touch-action: none; }
+  .dk-all-h:has(#dkAllT) { margin-top: -24px; padding-top: 26px; touch-action: none; }
 }
 @media (max-width: 374.98px) {
   .dk-away { display: none; }

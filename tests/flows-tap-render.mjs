@@ -53,7 +53,7 @@ async function open(browser, patch, shell) {
     files[file] = readFileSync(path.join(ROOT, file), "utf8");
     for (const [from, to] of pairs) { assert.ok(files[file].includes(from), "the plant applies: " + from); files[file] = files[file].replaceAll(from, to); }
   }
-  const s = shell ? await openShell(browser, "/flows/long/", { size: "m", patch }) : await openScreen(browser, { world: WORLD, size: [390, 844], touch: true, files }), { page } = s, cdp = await s.ctx.newCDPSession(page);
+  const s = shell ? await openShell(browser, "/flows/long/", { size: shell, patch }) : await openScreen(browser, { world: WORLD, size: [390, 844], touch: true, files }), { page } = s, cdp = await s.ctx.newCDPSession(page);
   await page.evaluate(watch);
   const touch = (type, ...at) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: at.map(([x, y], id) => ({ x, y, id })) });
   const drag = async ([x, y], [dx, dy], { steps = 8, gap = 12 } = {}) => {
@@ -75,7 +75,7 @@ const opened = (page) => page.evaluate(() => [document.getElementById("scSheet")
 const consumed = (got, must, what) => { must(got.moves.length > 0 && got.moves.every(Boolean), `${what}: ${got.moves.filter(Boolean).length} of ${got.moves.length} moves were the page's`); must(got.cancels === 0, `${what}: the browser took the drag`); };
 
 const SHEETS = {
-  menu: ["#fxSideBtn", ".fx-side", "nav a", 36],
+  menu: ["#fxSideBtn", ".fx-side", "nav a", 35],
   popover: ["#fxFresh", ".ui-pop", ".ui-pop-x"],
   dialog: ['.fx-bar .fx-mem[data-member-open="list"]', "#fmList", ".fm-x"],
   neuron: [".orc-orb", ".orc-sheet", ".orc-close"],
@@ -221,10 +221,20 @@ const STEPS = {
     must(got.moves.length > 0 && got.moves.every((m) => !m), `two fingers on a stage are held: ${got.moves.filter(Boolean).length} of ${got.moves.length}`);
   },
   ...Object.fromEntries(Object.entries(SHEETS).map(([name, sheet]) => [name, pulled(sheet)])),
+  async short({ page, until }, must) {
+    await page.tap("#fxSideBtn");
+    await until(stands, ".fx-side");
+    await nap(400);
+    for (const down of [0, 30]) {
+      const at = await page.evaluate((y) => { const list = document.querySelector(".flows-rail"); list.scrollTop = y; return list.scrollTop; }, down);
+      must(at === down, `the menu's list does not scroll on a short phone: ${at}`);
+      for (const f of stripFaults(await page.evaluate(stripRead, [".fx-side", down ? 20 : 35]))) must(false, `its list ${down} px down: ${f}`);
+    }
+  },
 };
 
 async function run(browser, name, patch = {}) {
-  const bad = [], must = (ok, what) => { checks++; if (!ok) bad.push(`${name}: ${what}`); }, h = await open(browser, patch, name in SHEETS);
+  const bad = [], must = (ok, what) => { checks++; if (!ok) bad.push(`${name}: ${what}`); }, h = await open(browser, patch, name === "short" ? [390, 664] : name in SHEETS && "m");
   try { await STEPS[name](h, must); if (!Object.keys(patch).length) must(h.s.errors.length === 0, "the page threw " + h.s.errors[0]); } catch (e) { bad.push(`${name}: broke, ${String(e.message).split("\n")[0]}`); }
   await h.s.ctx.close();
   return bad;
@@ -238,6 +248,7 @@ const PLANTS = [
   ["a slider is held", { [KIT]: [['on.matches("input") ? "" : "auto"', '"auto"']] }, ["slider"]],
   ["a strip that scrolls is held", { [KIT]: [["!/auto|scroll/.test(c.overflow) && el.parentElement", "el.parentElement"]] }, ["strip"]],
   ["the sheets no longer keep the strip under their bar", { [LUX]: [["touch-action: none;", ""]] }, ["menu", "popover", "dialog"]],
+  ["the menu's strip lies over its list", { [LUX]: [["z-index: -1; height: 35px;", "z-index: 1; height: 35px;"]] }, ["short"]],
   ["the bar stops the finger", { [LUX]: [[" background: var(--fill-1); pointer-events: none; }", " background: var(--fill-1); }"]] }, ["dialog"]],
   ["a pull may start on a button", { [KIT]: [['!on.closest("button, a, input, select, textarea") && ', ""]] }, ["dialog"]],
 ];

@@ -228,10 +228,12 @@ function battery(M, bad = []) {
     const none = kq(-0.004, 0.004);
     none.engine.expiries[1].smile.kq = [-0.004, 0.004];
     rule("A NAME WITH NO CURVE LEFT HAS NO FIELD, AND ONE SENTENCE SAYS SO", ((q) => q.ok === false && q.why === "none" && q.left.length === 2 && M.horizonOf(q, null) === null && M.rungs(q, 18).length === 0)(model(none)));
-    const miss = (rmseIvPts, fitInTwoSided, atmIv = 0.14, gate = () => ({ state: "sound", sound: true })) => M.oddsModel(kq(-0.3, 0.25, { rmseIvPts, fitInTwoSided, atmIv }), { smileGate: gate }).left.map((q) => q.code).join();
+    const miss = (rmseIvPts, fitInTwoSided, atmIv = 0.14, gate = () => ({ state: "sound", sound: true }), form = {}) => M.oddsModel(kq(-0.3, 0.25, { rmseIvPts, fitInTwoSided, atmIv, ...form }), { smileGate: gate }).left.map((q) => q.code).join();
+    const bent = { method: "curve", base: "essvi", knots: [-11, ...Array(23).fill(0)] };
     rule("A CURVE THAT MISSES MOST OF ITS OWN TWO-SIDED QUOTES BY MORE THAN EIGHT HUNDREDTHS OF ITS LEVEL IS LEFT OUT", miss(1.84, 0.1) === "misses" && miss(1.13, 0.49) === "misses");
     rule("ONE THAT IS CLOSE FOR ITS LEVEL, OR INSIDE HALF OF THEM, STAYS, AND A CARD THAT STATES NEITHER FAILS NOTHING", miss(1.11, 0.1) === "" && miss(1.84, 0.5) === "" && miss(1.84, 0.1, 0.5) === "" && miss(1.84, undefined) === "" && miss(1.84, 0.1, null) === "");
-    rule("THE SITE'S OWN GATE WITHHOLDS SUCH A CURVE FIRST, BY THE SAME EIGHT HUNDREDTHS", miss(1.84, 0.1, 0.14, smileGate) === "loose" && miss(1.11, 0.1, 0.14, smileGate) === "" && miss(1.84, 0.1, 0.5, smileGate) === "");
+    rule("THE SITE'S OWN GATE WITHHOLDS SUCH A QUOTED CURVE FIRST, BY THE SAME EIGHT HUNDREDTHS", miss(1.84, 0.1, 0.14, smileGate, bent) === "loose" && miss(1.11, 0.1, 0.14, smileGate, bent) === "" && miss(1.84, 0.1, 0.5, smileGate, bent) === "");
+    rule("A SLICE IT JUDGES AS IT DID BEFORE THERE WERE CURVES, SO THE LINE OF THE ODDS LEAVES THAT ONE OUT", miss(1.84, 0.1, 0.14, smileGate) === "misses" && miss(1.11, 0.1, 0.14, smileGate) === "" && miss(3.1, 0.1, 0.5, smileGate) === "loose");
   }
 
   {
