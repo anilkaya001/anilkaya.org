@@ -125,7 +125,9 @@ async function judgeLabels(page) {
   say(put.filter((a) => a.kind === "hub").length === 1 && put.filter((a) => a.kind === "sector").length === 11 && put.filter((a) => a.kind === "name").length >= 5, "labels: the market, the eleven sectors and the names that matter: " + ["hub", "sector", "group", "name"].map((k) => k + " " + put.filter((a) => a.kind === k).length));
   const names = put.filter((a) => a.kind === "name"), run = names.flatMap((a, k) => names.slice(k + 1).filter((b) => a.y < b.y + b.h && b.y < a.y + a.h && a.x < b.x + b.w + 10.5 && b.x < a.x + a.w + 10.5).map((b) => a.text + " " + b.text));
   say(run.length === 0, "labels: two names on one line are read apart: " + run.slice(0, 4));
-  const top = L.map((l, i) => [l.glow * l.r, i]).sort((a, b) => b[0] - a[0])[0][1];
+  const top = L.map((l, i) => [l.glow * l.r, i]).sort((a, b) => b[0] - a[0])[0][1], far = L.reduce((a, l, i) => (typeof l.value === "number" && l.state === 2 && (a < 0 || Math.abs(l.value) > Math.abs(L[a].value)) ? i : a), -1), first = [top, (await state(page)).lens === "move" ? far : -1];
+  const beside = names.filter((a) => !first.includes(a.i) && Math.hypot(a.x + a.w / 2 - L[a.i].x, a.y + a.h / 2 - L[a.i].y) > L[a.i].r).flatMap((a) => L.flatMap((l, j) => { const q = l.r * 0.82, d = Math.max(a.x - l.x - q, l.x - q - a.x - a.w); return j !== a.i && l.glow > 0.08 && l.r > 1.8 && l.y + q > a.y + 1 && l.y - q < a.y + a.h - 1 && d < 10 ? [P.t[a.i] + " by " + P.t[j] + " " + d.toFixed(0)] : []; }));
+  say(beside.length === 0, "labels: a name does not stand against a light that is not its own: " + beside.slice(0, 4));
   say(put.some((a) => a.i === top), "labels: the brightest light is named: " + P.t[top]);
   const adrift = put.filter((a) => a.kind === "name" && Math.hypot(Math.max(a.x - L[a.i].x, 0, L[a.i].x - a.x - a.w), Math.max(a.y - L[a.i].y, 0, L[a.i].y - a.y - a.h)) > L[a.i].r + 16);
   say(adrift.length === 0, "labels: a ticker stands by its own light: " + adrift.map((a) => P.t[a.i]));
@@ -693,6 +695,7 @@ try {
       ["a note laid bare over the lights", "flows-field.css", [[":is(.fld-notes, .fld-idea) { background: color-mix(in srgb, var(--ground-base) 88%, transparent); }", ".fld-notes { opacity: 1; }"]], judgeNote, /read over any light/],
       ["a sector's name left as a ghost", "flows-field-ink.js", [["GHOST = 0.6", "GHOST = 0.02"]], judgeSectors, /to be read, or not at all/],
       ["groups in the order of the map", "flows-field-read.js", [["const listed = (R) => judged(R).sort(order(R.lens));", "const listed = (R) => judged(R);"]], judgeGroups, /furthest median first/],
+      ["a name between its own light and a brighter one", "flows-field-ink.js", [[", lit: look.glow[i] > 0.05 }", " }"]], inLens("vol", "reports"), /light that is not its own/],
       ["a group's median cut at the pane's edge", "flows-field-panels.js", [["min: 108, w: \"minmax(108px, 1fr)\"", "min: 130, w: \"minmax(130px, 1fr)\""], ["min: 58, p: 1 }", "min: 58 }"]], judgeGroups, /stands whole inside the pane/],
       ["a group's press that shows another place", "flows-field.js", [["if (to) fly(to); cursor.focus", "cursor.focus"]], judgeGroups, /group whole on the map/],
       ["a bar without its day", "flows-field.js", [["day: F.day(S.session.day) }", "day: \"\" }"]], judgeReplay, /which day it holds/],

@@ -381,7 +381,7 @@
       return false;
     };
     const put = (r) => each(r, (c) => { const own = grid.get(c); if (own) own.push(r); else grid.set(c, [r]); return false; });
-    const near = (r) => ({ x: r.x - WORD_GAP, y: r.y - gap, w: r.w + WORD_GAP * 2, h: r.h + gap * 2 }), touch = (r, o, it) => { const g = o.word && (it.soft || it.kind === "name") ? WORD_GAP : gap; return r.x < o.x + o.w + g && o.x < r.x + r.w + g && r.y < o.y + o.h + gap && o.y < r.y + r.h + gap; };
+    const near = (r) => ({ x: r.x - WORD_GAP, y: r.y - gap, w: r.w + WORD_GAP * 2, h: r.h + gap * 2 }), touch = (r, o, it) => { const g = (o.word && (it.soft || it.kind === "name")) || (o.lit && it.kind === "name") ? WORD_GAP : gap; return r.x < o.x + o.w + g && o.x < r.x + r.w + g && r.y < o.y + o.h + gap && o.y < r.y + r.h + gap; };
     const hits = (r, it, over) => each(near(r), (c) => (grid.get(c) || []).some((o) => (o.of === undefined || (o.of !== it.key && !over)) && touch(r, o, it)));
     const hidden = (r, it) => {
       const met = new Set();

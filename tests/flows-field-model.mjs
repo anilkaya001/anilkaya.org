@@ -318,6 +318,8 @@ function inspect(UI) {
   attempt("two names on one line", () => {
     const at = (x) => [[x, 40]], a = { key: "ta", kind: "name", must: true, w: 40, h: 16, at: at(40) }, b = (x) => ({ key: "tb", kind: "name", w: 40, h: 16, at: [[x, 40], [x, 90]] }), seat = (x) => M.declutter([a, b(x)], [], 400, 200).find((o) => o.key === "tb").side;
     say(seat(84) === 1 && seat(90) === 1 && seat(92) === 0, "two names on one line: they stand eleven pixels apart, or one goes to another line: " + [84, 90, 92].map(seat));
+    const beside = (gap, own) => M.declutter([{ key: "ta", kind: "name", w: 40, h: 16, at: [[40, 40], [40, 90]] }], [{ x: 80 + gap, y: 40, w: 16, h: 16, of: "tb", ...own }], 400, 200)[0].side;
+    say(beside(5, { lit: true }) === 1 && beside(10, { lit: true }) === 1 && beside(12, { lit: true }) === 0 && beside(5, {}) === 0 && beside(5, { lit: true, of: "ta" }) === 0, "two names on one line: nor does a name stand against another's lit light: " + [beside(5, { lit: true }), beside(12, { lit: true }), beside(5, {}), beside(5, { lit: true, of: "ta" })]);
   });
 
   attempt("address", () => {
@@ -378,8 +380,9 @@ const wrong = [
   ["an arrow that goes up for down", [["ArrowUp: [0, -1], ArrowDown: [0, 1]", "ArrowUp: [0, 1], ArrowDown: [0, -1]"]], /arrow|other way/],
   ["labels allowed to touch", [["r.x < o.x + o.w + g && o.x < r.x + r.w + g", "r.x < o.x + o.w - 9 && o.x < r.x + r.w - 9"]], /labels/],
   ["a sector's name among another's lights", [["190 * (1 - own / near)", "0"], ["price = far * (small ? 1.9 : 1.1 * Math.min(1, 0.9 / view.k))", "price = far * 0.2"]], /lights around a sector's name|stands by its own names/],
-  ["two labels read as one string", [["const g = o.word && (it.soft || it.kind === \"name\") ? WORD_GAP : gap;", "const g = gap;"]], /labels: two on one line/],
-  ["a partner's name run into the figure in hand", [["const g = o.word && (it.soft || it.kind === \"name\") ? WORD_GAP : gap;", "const g = o.word && it.soft ? WORD_GAP : gap;"]], /two names on one line/],
+  ["two labels read as one string", [["const g = (o.word && (it.soft || it.kind === \"name\")) || (o.lit && it.kind === \"name\") ? WORD_GAP : gap;", "const g = gap;"]], /labels: two on one line/],
+  ["a name between its own light and a brighter one", [["|| (o.lit && it.kind === \"name\") ? WORD_GAP", "? WORD_GAP"]], /another's lit light/],
+  ["a partner's name run into the figure in hand", [["const g = (o.word && (it.soft || it.kind === \"name\")) ||", "const g = (o.word && it.soft) ||"]], /two names on one line/],
   ["yesterday's windows under today's prices", [["|| (since && day < since)) return out;", ") return out;"]], /not replayed under today's/],
   ["the largest index window for all of them", [["e.p += r.p * left;", "e.p = Math.max(e.p, r.p * left);"]], /one ring at the market/],
   ["a ring that keeps what has faded", [["const left = 1 - age;", "const left = 1;"]], /one ring at the market/],
