@@ -72,9 +72,9 @@
     },
   };
 
-  const wide = (n) => LONG * n ** -0.25;
+  const SPAN = 12;
   function bell(s, box) {
-    const c = line(box, 0, wide(s.n)), g = s.size - 1, v = s.ranked[g], sd = MEAN / Math.sqrt(s.size), pitch = clamp(Math.sqrt(box.h * 0.86 * MEAN / Math.sqrt(EACH) * box.w / wide(EACH) * 2.5066 / LOTS), 6, 22), cols = Math.max(12, Math.round(box.w / pitch)), pile = math.pile(v, 0, c.hi, cols), pw = box.w / cols, dy = Math.min(pitch, box.h * 0.97 / pile.most), top = LOTS * pw / c.ppu * dy;
+    const c = line(box, 0, SPAN), g = s.size - 1, v = s.ranked[g], sd = MEAN / Math.sqrt(s.size), pitch = clamp(Math.sqrt(box.h * 0.86 * MEAN / Math.sqrt(EACH) * box.w / SPAN * 2.5066 / LOTS), 6, 22), cols = Math.max(12, Math.round(box.w / pitch)), pile = math.pile(v, 0, c.hi, cols), pw = box.w / cols, dy = Math.min(pitch, box.h * 0.97 / pile.most), top = LOTS * pw / c.ppu * dy;
     let own = 0;
     while (own < LOTS - 1 && v[own] < s.means[g][0]) own++;
     return { c, g, v, sd, pw, dy, pile, top, own, x: (k) => box.x + (pile.col[k] + 0.5) * pw, y: (k) => c.base - (pile.row[k] + 0.5) * dy };
@@ -90,7 +90,8 @@
       const g = bell(s, box), { c } = g, o = { r: Math.min(g.pw, Math.max(4, g.dy)) * 0.34, k: 0.5, glow: 0.015 }, phone = box.small, cap = (q) => Math.min(box.h * 1.03, q);
       p.as("axis").hairline(box.x, c.base + 1, box.x + box.w, c.base + 1, { k: 0.2 });
       p.as("mean", { from: "draw", lag: 1, curl: 0.12 });
-      for (let i = 0; i < LOTS; i++) { const k = s.rank[i]; o.k = k === g.own ? 0 : 0.5; p.point(g.x(k), g.y(k), o); }
+      let beyond = 0;
+      for (let i = 0; i < LOTS; i++) { const k = s.rank[i], out = g.v[k] >= SPAN; if (out) beyond++; o.k = out || k === g.own ? 0 : 0.5; o.glow = o.k ? 0.015 : 0; p.point(g.x(k), g.y(k), o); }
       const law = lawOf(s.size), exact = shape(box, c, g.top, law), peak = Math.max(...exact.map((q) => c.base - q[1])), normal = [];
       for (let i = 0; i <= 90; i++) { const v = c.hi * i / 90, on = i % 2 === 0 && i / 90 <= s.grow; normal.push(on ? [c.X(v), c.base - cap(math.pdf((v - MEAN) / g.sd) / g.sd * g.top), c.X(v + c.hi / 90 * 0.9), c.base - cap(math.pdf((v + c.hi / 90 * 0.9 - MEAN) / g.sd) / g.sd * g.top)] : null); }
       p.as("normal", { from: null });
@@ -99,12 +100,13 @@
       const e = c.X(MEAN + g.sd), h = c.base - cap(law(MEAN + g.sd) * g.top);
       p.as("edge", { from: null }).beam(c.X(MEAN), h, mix(c.X(MEAN), e, s.grow), h, { w: 0.8, k: 0.75 * s.grow });
       p.me(g.x(g.own), g.y(g.own), { r: Math.max(o.r * 1.2, 3) });
-      ticks(p, box, c, s.n > 12 ? [0, 2, 4, 6, 8, 10] : s.n > 3 ? [0, 5, 10, 15] : [0, 5, 10, 15, 20, 25], "min");
+      ticks(p, box, c, [0, 2, 4, 6, 8, 10], "min");
+      if (beyond) p.label("beyond", box.x + box.w, c.base - 10, `${beyond} beyond ${SPAN}`, { align: "r", up: true });
     },
     touch: {
       key: "n", min: 1, max: EACH, step: 1, back: true, after: 5000, label: "Waits in each average", hint: "Pull the edge of the bell out",
       at(s, box) { const g = bell(s, box); return [g.c.X(MEAN + g.sd), g.c.base - Math.min(box.h * 1.03, lawOf(s.size)(MEAN + g.sd) * g.top)]; },
-      of(x, y, s, box) { const u = clamp((x - box.x) / box.w, 0, 1); let lo = 1, hi = EACH; for (let i = 0; i < 40; i++) { const n = (lo + hi) / 2; if ((MEAN + MEAN / Math.sqrt(n)) / wide(n) > u) lo = n; else hi = n; } return (lo + hi) / 2; },
+      of: (x, y, s, box) => (MEAN / Math.max(0.2, line(box, 0, SPAN).back(x) - MEAN)) ** 2,
       text: (s) => `averages of ${s.size}, spread ${fixed(s.sd, 2)} minutes`,
     },
   };
@@ -195,7 +197,7 @@
       p.me(X(0), g.floor - r - 3, { r: phone ? 2.8 : 4.2 });
       ticks(p, box, c, [0, 5, 10, 15, 20], "min");
       p.label("one", box.x + box.w, g.floor - 7, "our sample", { align: "r", up: true, hot: true });
-      p.label("all", box.x + box.w, g.stage + 8, phone ? "redrawn, last ten" : `the last ${g.rows} redrawn samples`, { align: "r", tone: "ice" });
+      p.label("all", box.x + box.w, g.stage + 8, phone ? `redrawn, last ${g.rows}` : `the last ${g.rows} redrawn samples`, { align: "r", tone: "ice" });
       p.label("pile", box.x + box.w, g.stage - 8, "their averages", { align: "r", up: true, tone: "ice", hot: true });
       if (lit > 0.98) p.label("dash", c.X(MEAN + 1.5), g.stage - g.top * LAW(MEAN) * 0.72, phone ? "truth" : "dashed: how averages of thirty truly spread", {});
     },

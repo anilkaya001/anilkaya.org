@@ -105,7 +105,6 @@
       p.me(c.X(s.x[s.mine]), c.Y(s.y[s.mine]));
       if (phone) p.label("sum", box.x, c.row + 14, "their sum", {}).label("least", base + least, c.row + 14, "least", { align: "c", hot: !s.rest });
       else p.label("sum", c.col, box.foot, "their sum", { align: "c" }).label("least", c.col - wide - 14, base - least, "least", { align: "r", mid: true, hot: !s.rest });
-      p.label("slope", c.X(phone ? 2.4 : 3), c.Y(a + (phone ? 2.4 : 3) * b) - 12, "slope " + fixed(b, 2), { align: "r", up: true, tone: "ice", hot: true });
     },
     touch: {
       key: "tilt", min: -1.7, max: 1, step: 0.05, back: true, label: "Slope of the line", hint: "Take the line and tilt it",

@@ -6,7 +6,7 @@ import { bootFilm, digest, lint, near, SIZES } from "./lib/film-boot.mjs";
 const FILM = "panel";
 if (process.argv.includes("--dump")) {
   const d = bootFilm(FILM).film.data;
-  process.stdout.write(JSON.stringify({ x: [...d.x], y: [...d.y], own: d.own, mine: d.mine }));
+  await new Promise((done) => process.stdout.write(JSON.stringify({ x: [...d.x], y: [...d.y], own: d.own, mine: d.mine }), done));
   process.exit(0);
 }
 const want = JSON.parse(readFileSync(new URL("fixtures-film-panel.json", import.meta.url), "utf8"));
@@ -40,7 +40,7 @@ function judge(own) {
     t(e.every((i) => sl(i) * sl(l) < 0), size + ": at the start they slope against each other");
     for (const [name, key, values] of [["slide", "pull", [0.1, 0.5, 0.9]], ["levels", "lift", [-1, 0.5, 3]], ["within", "move", [-2, 0.4, 1]], ["dial", "u", [0.3, 0.62, 0.9]]]) for (const v of values) { const touch = own.pic(name).touch, s = own.at(name, undefined, { [key]: v }), [x, y] = touch.at(s, box); t(near(touch.of(x, y, s, box), v, 1e-6), `${size}, ${name}: the finger gives back the number it was drawn from (${v})`); }
   }
-  bad.push(...lint(own));
+  if (!bad.length) bad.push(...lint(own));
   checks++;
   return bad;
 }

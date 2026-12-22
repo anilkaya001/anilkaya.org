@@ -6,7 +6,7 @@ import { bootFilm, digest, lint, near } from "./lib/film-boot.mjs";
 const FILM = "ols";
 if (process.argv.includes("--dump")) {
   const own = bootFilm(FILM), d = own.film.data;
-  process.stdout.write(JSON.stringify({ x: [...d.x], y: [...d.y], mine: d.mine, slopes100: [...d.slopes[d.here]], slopes300: [...d.slopes[d.grid.indexOf(300)]], sxx: [...d.sxx], grid: [...d.grid] }));
+  await new Promise((done) => process.stdout.write(JSON.stringify({ x: [...d.x], y: [...d.y], mine: d.mine, slopes100: [...d.slopes[d.here]], slopes300: [...d.slopes[d.grid.indexOf(300)]], sxx: [...d.sxx], grid: [...d.grid] }), done));
   process.exit(0);
 }
 
@@ -53,7 +53,7 @@ function judge(own) {
   for (const tilt of [-1, -0.2, 0.5]) { const s = own.at("squares", undefined, { tilt }), [x, y] = line.at(s, box); t(near(line.of(x, y, s, box), tilt, 1e-9), "the finger on the line gives the tilt it was drawn from"); }
   const ball = own.pic("bowl").touch;
   for (const push of [-0.7, 0.1, 0.8]) { const s = own.at("bowl", undefined, { push }), [x, y] = ball.at(s, { ...box, top: 78 }); t(near(ball.of(x, y, s, { ...box, top: 78 }), push, 1e-5), "the finger on the ball gives its slope"); }
-  bad.push(...lint(own));
+  if (!bad.length) bad.push(...lint(own));
   checks++;
   return bad;
 }
