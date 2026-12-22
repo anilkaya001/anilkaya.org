@@ -176,7 +176,7 @@
       const n = b.ms.length;
       const beyond = b.ms.filter((m) => Math.abs(m) > SECTOR_BEYOND).length;
       return { name: b.name, key: b.key, total: b.total, measured: b.measured, n, apart: b.measured - n - b.unplaced, median: n ? med(b.ms) : null, beyond: n ? beyond : null, share: n ? beyond / n : null, why: n ? null : b.measured === 0 ? WHY_NO_IV : b.unplaced > 0 ? WHY_UNPLACED : allEvent(hz) };
-    }).sort((a, b) => (a.median === null) - (b.median === null) || (b.median === null ? 0 : b.median) - (a.median === null ? 0 : a.median) || cmp(a.name, b.name));
+    }).sort((a, b) => (a.key === "__none") - (b.key === "__none") || (a.median === null) - (b.median === null) || (b.median === null ? 0 : b.median) - (a.median === null ? 0 : a.median) || cmp(a.name, b.name));
   }
   function shareText(beyond, n) {
     if (!(n > 0) || !Number.isInteger(beyond) || beyond < 0 || beyond > n) return null;
@@ -357,7 +357,7 @@
     if (!d) return;
     const rows = [
       ["Against priced", F.px(d.rms, 2) + "×", "Root mean square of every move in implied days; 1.00 is what options priced"],
-      ["Beyond three", F.int(d.three.up + d.three.down) + (d.three.want < 1 ? "" : " of " + F.int(d.three.want)), "Names more than three implied days from flat, against the count options priced"],
+      ["Beyond three", F.int(d.three.up + d.three.down) + (d.three.want < 1 ? "" : ", priced " + F.int(d.three.want)), "Names more than three implied days from flat, against the count options priced"],
       ["Median", signed(d.median), "The middle name, in implied days"],
       ["Rose", F.int(d.up), "Names up on the day"],
       ["Fell", F.int(d.down), "Names down on the day"],
@@ -396,7 +396,7 @@
     m.classList.toggle("is-read", Boolean(x));
     if (x && document.activeElement === $("mvField")) $("mvFieldSaid").textContent = text;
   }
-  const LEGEND = () => (NARROW.matches ? (S.view === "field" ? (filtered() ? "" : "curve: what options priced") : S.view === "scales" ? "up: implied days" : "") : S.view === "scales" ? "typical days across, implied days up" : S.view === "sectors" ? "each light a name, each row a sector" : "a light a name, larger by market value" + (W ? "; hollow, a report within " + W.n + " sessions" : ""));
+  const LEGEND = () => (NARROW.matches ? (S.view === "field" ? (filtered() ? "" : "curve: what options priced") : S.view === "scales" ? "up: implied days" : "") : S.view === "scales" ? "typical days across, implied days up" : S.view === "sectors" ? "a light a name; hollow ones report soon and are not counted" : "a light a name, larger by market value" + (W ? "; hollow, a report within " + W.n + " sessions" : ""));
 
   function paintHero(M) {
     const v = S.view;
@@ -409,7 +409,7 @@
     if (v === "field") {
       if (!SCENE) return;
       if (!field) field = SCENE.field($("mvField"), { read: readField, pick: (id) => select(id, { now: true, open: true }) });
-      field.set(M.all.map((x) => ({ id: x.t, z: x.m, cap: x.cap, event: x.event === true, lit: match(x), move: pct(x.chg), how: x.a > SCENE.LIM ? signed(x.m) + "×" : howOf(x) || signed(x.m) + "×" })), M.day);
+      field.set(M.all.map((x) => ({ id: x.t, z: x.m, cap: x.cap, event: x.event === true, lit: match(x), move: pct(x.chg), mult: signed(x.m) + "×", how: howOf(x) || signed(x.m) + "×" })), M.day);
       field.select(S.sel);
     } else if (v === "scales") drawPlot();
     else paintSectors();
@@ -506,7 +506,8 @@
     add(M.plotted.find((x) => x.t === S.sel));
     for (const x of M.pins) add(x);
     for (const x of M.plotted.filter((y) => okSet.has(y.t)).sort(byA)) add(x);
-    const boxes = [];
+    const boxes = [], dots = M.plotted.map((x) => [px(x.z), py(x.a), x.t]);
+    const over = (t, x0, x1, y0, y1) => dots.some(([x, y, id]) => id !== t && x > x0 - 3 && x < x1 + 3 && y > y0 - 1 && y < y1 + 1);
     let out = "";
     let n = 0;
     const cap = compact ? 4 : W > 1600 ? 24 : 14;
@@ -517,11 +518,10 @@
       const w = text.length * 6.4 + 4, h = 13;
       const cx = px(x.z), cy = py(x.a);
       const rr = pin ? 7 : radiusOf(x.cap, M.capMax, geo.rMax) * TRI + (x.event ? 8 : 4);
-      let bx = cx + rr, anchor = "start";
-      if (bx + w > W - R) { bx = cx - rr; anchor = "end"; }
-      const x0 = anchor === "start" ? bx : bx - w, y0 = cy - h / 2 - 1;
-      const hitBox = boxes.some((b) => x0 < b.x1 && x0 + w > b.x0 && y0 < b.y1 && y0 + h > b.y0);
-      if (hitBox && !selected && !pin) continue;
+      const y0 = cy - h / 2 - 1, sides = [["start", cx + rr, cx + rr], ["end", cx - rr, cx - rr - w]].filter((q) => (q[0] === "start" ? q[2] + w <= W - R : q[2] >= L || cx + rr + w > W - R));
+      const clear = sides.find((q) => !boxes.some((b) => q[2] < b.x1 && q[2] + w > b.x0 && y0 < b.y1 && y0 + h > b.y0) && !over(x.t, q[2], q[2] + w, y0, y0 + h));
+      if (!clear && !selected && !pin) continue;
+      const [anchor, bx, x0] = clear || sides[0];
       boxes.push({ x0, x1: x0 + w, y0, y1: y0 + h });
       if (!selected && !pin) n++;
       out += '<text class="lab' + (selected ? " sel" : "") + '" data-lab="' + esc(x.t) + '" x="' + Math.max(L, bx).toFixed(1) + '" y="' + (cy + 4).toFixed(1) + '" text-anchor="' + anchor + '" aria-hidden="true">' + esc(x.t) + ' <tspan class="' + dirOf(x.m) + '">' + esc(pct(x.chg)) + "</tspan></text>";
@@ -543,7 +543,7 @@
       cell.name({ min: 132, fr: 1.7 }),
       all ? null : cell.spark((r) => lineOf(r.t), { t: "42 sessions", p: 5, min: 84, fr: 1 }),
       { k: "chg", t: "Day", min: 58, by: (r) => num(r.chg), f: (n, r) => put(n, pct(r.chg), toneOf(dirOf(r.chg))) },
-      cell.implied((r) => ({ v: r.chg, im: r.iv / SQRT_YEAR }), { t: "In its implied day", min: 92, p: 3, w: "minmax(92px, 0.9fr)" }),
+      cell.implied((r) => ({ v: r.chg, im: r.iv / SQRT_YEAR }), { t: "In its implied day", min: 92, p: 3, w: "minmax(92px, 0.9fr)", lim: 5 }),
       { ...sided("m", "Implied days", 66, 0, (r) => r.m), said: "The move over the move options priced for one day" },
       sided("td", "Typical days", 66, 4, (r) => r.z, { none: "No typical day is published for this name.", said: "The move over the name's own ordinary daily move" }),
       { k: "how", t: "How often", min: 102, p: 1, by: (r) => { const q = rarityParts(r); return q ? q.hits : null; }, first: "asc", said: "Sessions like this in the last year, for this name", f: (n, r) => { const q = rarityParts(r); put(n, q ? q.short : DASH + " " + whyShort(r)); n.classList.toggle("is-none", !q); why(n, q ? q.text : rarityWhy(r)); } },
@@ -986,7 +986,7 @@
 
   function openInfo() {
     $("mvInfoB").replaceChildren(...[
-      "Implied days, also written IV-days: the move divided by the implied day. The implied day is prior-close 30-day IV over the square root of 252.",
+      "Implied days, also written IV-days: the move divided by the implied day. The implied day is prior-close 30-day IV over the square root of 252. " + LINE,
       "The curve is the bell options would give if every move were one draw from its own implied day. Lights above it are more names than options priced. Names move together, so one day can sit far from the curve.",
       "Typical days: the move over the name's ordinary daily move. A typical day is the name's ordinary daily move over 252 sessions. It uses the median, so one wild day barely moves it.",
       X_LINE + " " + Y_LINE + " " + SIZE_LINE + " " + REF_LINE,
@@ -994,8 +994,7 @@
       "Names with earnings within " + sessionsText(S.hz) + ", or a report just made, are listed apart.",
       SIG_INFO_SENTENCES.join(" "),
       PARTS_SENTENCES.join(" "),
-      SECTORS_LINE,
-      LINE,
+      "Sectors: each one's median move in implied days, and its names past two.",
     ].map((t) => el("p", "", t)));
     $("mvInfoDlg").showModal();
     $("mvInfoX").focus();

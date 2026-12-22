@@ -188,7 +188,7 @@ const MUTANTS = [
   ["the limit line not tied to the items", "flows-export.js", [["i.limited && remote.quota ? noteId : null", "null"]], ["menu"]],
   ["the history row for every member", "flows-member.js", [["const hist = EXPORTS ? button(", "const hist = true ? button("]], ["historyRow"]],
   ["the history row for no member", "flows-member.js", [["const hist = EXPORTS ? button(", "const hist = false ? button("]], ["historyRow"]],
-  ["a cut group's name with no reason", "flows-member.js", [['first ? first.line.rest : DASH + " detail not kept (list cut)"', 'first ? first.line.rest : ""']], ["partial"]],
+  ["a cut group's name with no reason", "flows-member.js", [['h("span", { class: "fm-rest" }, DASH + " detail not kept (list cut)")', 'h("span", { class: "fm-rest" }, "")']], ["partial"]],
   ["the column names left out of the log", "flows-member.js", [['h("p", null, cols.join(", "))', 'h("p", null, "")']], ["history"]],
   ["a log row with no columns left blank", "flows-member.js", [['DASH + " not recorded"', '""']], ["history"]],
   ["an unreadable ticker list called a failed save", "flows-member.js", [['    if (code === "universe_unreadable") return { ok: false, text: TEXT.cannotCheck, retry: true };\n', ""]], ["uncheckable"]],

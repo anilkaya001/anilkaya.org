@@ -42,7 +42,7 @@
     return !WIRES.includes(sourceKey(row.source)) ? (about ? 0 : 1) : NOTICE.test(row.headline) ? 4 : about ? 2 : 3;
   }
   const credit = (text) => { const m = /^(.*\S)(\s[-\u2013\u2014]\s\S.{0,23})$/.exec(text); return m && m[2].trim().split(/\s+/).length <= 4 ? [m[1], m[2]] : [text, ""]; };
-  const tidy = (text) => String(text).replace(/\s+/g, " ").replace(/(?:\s+(?:https?:\/\/|www\.)\S*)+$/i, "").replace(/\s+[-\u2013\u2014|:]+$/, "").trim() || String(text).trim();
+  const tidy = (text) => String(text).replace(/&amp;/g, "&").replace(/\s+/g, " ").replace(/(?:\s+(?:https?:\/\/|www\.)\S*)+$/i, "").replace(/\s+[-\u2013\u2014|:]+$/, "").trim() || String(text).trim();
   const opening = (text) => String(text).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(" ").slice(0, 5).join(" ");
   function newsPick(rows, names, most) {
     const seen = new Set(), at = (r) => (known(r.createdAtMs) ? r.createdAtMs : -1);
@@ -64,7 +64,7 @@
     put(cal.tonight, events && events.sessionDate);
     for (const s of Array.isArray(cal.sessions) ? cal.sessions : []) if (s) { days.add(s.date); put(s.premarket, s.date); put(s.afterhours, s.date); }
     return (events && Array.isArray(events.rows) ? events.rows : []).filter((r) => r && typeof r.t === "string" && typeof r.d === "string" && !(today && r.d < today))
-      .map((r, i) => ({ t: r.t, d: r.d, i, em: null, at: null, ...own.get(r.t + " " + r.d), mv: hist[r.t] && known(hist[r.t].mv) ? hist[r.t].mv : null, soon: days.has(r.d) }))
+      .map((r, i) => ({ t: r.t, d: r.d, i, em: null, at: null, ...own.get(r.t + " " + r.d), mv: hist[r.t] && known(hist[r.t].mv) ? hist[r.t].mv : null, soon: days.has(r.d), left: Number.isInteger(r.sdte) && r.sdte > 0 ? r.sdte : null }))
       .sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : (b.em ?? -1) - (a.em ?? -1) || a.i - b.i)).slice(0, most);
   }
 
@@ -93,6 +93,7 @@
     if (A.name(t)) say(); else { attr(a, "title", null); A.load().then(() => { if (a.hxT === t) say(); }).catch(() => {}); }
   }
   const list = (x) => (Array.isArray(x) ? x : []);
+  const counted = (n, one, many) => n + " " + (n === 1 ? one : many);
   const nums = (x) => list(x).filter(known);
   const dated = (d) => F.day(d) + (d.slice(0, 4) === UI.freshness.market().today.slice(0, 4) ? "" : ", " + d.slice(0, 4));
   let K = null;
@@ -184,7 +185,7 @@
     if (bare) bare.remove();
     if (!shown.length && asked("strip") && asked("lk")) none(host, missing(K.R.strip) || "unavailable", "The strip of markets");
     host.style.setProperty("--n", String(shown.length || 1));
-    const grew = cells.size;
+    const grew = cells.size, lost = [...cells].some(([k, c]) => !shown.includes(k) && c.root === document.activeElement);
     for (const [k, c] of cells) if (!shown.includes(k)) { c.root.remove(); cells.delete(k); }
     shown.forEach((k, i) => {
       const fund = funds.get(k), m = by.get(k);
@@ -215,10 +216,11 @@
         stage(c.p, (el, W, H) => span(el, W, H, isNum(m.ago), isNum(m.was), m.v));
         c.p.title = "Now " + value + ", a month before " + F.px(m.was, 2) + "%, a year before " + F.px(m.ago, 2) + "%";
       } else spark(c.p, spread ? m.curve : m.sp, { tone: "white", w: 1.1, k: 0.22, endTone: spread ? "white" : toneOf(m.chg), r: 1.7, right: 6, top: 4, bottom: 4 });
-      const path = nums(m.sp), run = path.length > 1 ? path[path.length - 1] / path[0] - 1 : null;
-      c.x.replaceChildren(...(yieldRow && isNum(m.ago) !== null ? [says("a year before", F.px(m.ago, 2) + "%")] : spread && nums(m.curve).length ? [says("3 months to 30 years", "")] : run === null ? [] : [says(path.length + " sessions", pct(run, 1))]));
+      const path = nums(m.sp), run = path.length > 1 ? path[path.length - 1] / path[0] - 1 : null, spanned = k === "BTC" ? " days" : " sessions";
+      c.x.replaceChildren(...(yieldRow && isNum(m.ago) !== null ? [says("a year before", F.px(m.ago, 2) + "%")] : spread && nums(m.curve).length ? [says("3 months to 30 years", "")] : run === null ? [] : [says(path.length + spanned, pct(run, 1))]));
       attr(c.root, "aria-label", STRIP_SAID[k] + " " + value + (moved ? ", " + moved : "") + (st ? ", " + st.said : ""));
     });
+    if (lost && shown.length) cells.get(shown[shown.length - 1]).root.focus({ preventScroll: true });
     if (cells.size !== grew && !host.hxOwn) host.scrollLeft = 0;
   }
 
@@ -463,7 +465,7 @@
       const { now, mean, sd, z, run } = o.pc, seen = nums(run).concat(nums([now, mean]));
       const lo = Math.min(...seen, mean !== null && sd !== null ? mean - 2 * sd : Infinity), hi = Math.max(...seen, mean !== null && sd !== null ? mean + 2 * sd : -Infinity), pad = (hi - lo || 0.2) * 0.04;
       rule(pc.d, { lo: lo - pad, hi: hi + pad, v: now, tone: "white", k: 0.9, tall, band: mean !== null && sd !== null ? [mean - sd, mean + sd] : null, rug: nums(run).length ? nums(run) : null, rugTall, refs: mean === null ? [] : [{ v: mean, tall: big ? 14 : 7 }], label: "Put to call volume " + F.px(now) + (mean === null ? "" : " against a year's mean of " + F.px(mean)) });
-      words(pc.x, nums(run).length ? nums(run).length + " sessions" : "", z === null ? "" : F.signed(z, 1) + " sd");
+      words(pc.x, "", z === null ? "" : F.signed(z, 1) + " sd of its year", z === null ? "" : F.signed(z, 1) + " sd");
     }
   }
 
@@ -473,7 +475,7 @@
   const dayed = (get, o) => { const c = cell.day(get, o), f = c.f; c.f = (n, r, x) => { f(n, r, x); quiet(n, r); }; return c; };
   const monied = (get, o) => { const c = cell.money(get, o), f = c.f; c.f = (n, r, x) => { f(n, r, x); quiet(n, r); }; return c; };
   const both = (n, r) => { if (!n.firstChild) n.append(h("span"), h("small")); put(n.firstChild, r.px === null ? null : F.px(r.px)); put(n.lastChild, r.chg === null ? null : pct(r.chg), toneOf(r.chg)); quiet(n, r); };
-  const stacked = { k: "pc", t: "Last", min: 72, w: "72px", f: both };
+  const stacked = { k: "pc", t: "Last", min: 58, w: "58px", f: both };
   const inDay = (r) => ({ v: r.chg, im: r.day1 });
   const named = (o) => { const c = cell.name(o), f = c.f; return { ...c, t: "", own: o, f: (n, r, x) => { f(n, r, x); if (!r.band) called(n.querySelector(".lx-go"), r.t); } }; };
   const ranks = (o = {}) => ({ k: "i", t: "", min: 12, w: "12px", f: (n, r, c) => put(n, String(r.r || c.i + 1)), ...o });
@@ -482,13 +484,13 @@
     fine: [ranks(), named({ size: 18, firm: false, min: 64 }), cell.spark((r) => ({ packed: r.spark, tone: r.end }), { t: "", said: "Daily close, 42 sessions", min: 44, w: "minmax(44px, 1.4fr)", p: 3 }), priced((r) => r.px, { min: 52, w: "52px" }), dayed((r) => r.chg, { min: 50, w: "50px" }), monied((r) => r.net, { t: "Net prem", min: 56, w: "56px", p: 1 }), cell.score((r) => r.s, { min: 30, w: "30px" })],
     mid: [ranks(), named({ size: 18, min: 150, fr: 1.2 }), cell.spark((r) => ({ packed: r.spark, tone: r.end }), { t: "42 sessions", min: 84, w: "minmax(84px, 1fr)", p: 3 }), priced((r) => r.px, { min: 52, w: "52px" }), dayed((r) => r.chg, { min: 50, w: "50px" }), monied((r) => r.net, { t: "Net prem", min: 56, w: "56px", p: 1 }), cell.score((r) => r.s, { min: 30, w: "30px" })],
     wide: [ranks({ w: "18px" }), named({ size: 20, min: 150, fr: 1.5 }), cell.spark((r) => ({ packed: r.spark, tone: r.end }), { t: "42 sessions", min: 84, w: "minmax(84px, 1fr)", p: 3 }), priced((r) => r.px, { min: 60, w: "60px" }), dayed((r) => r.chg, { min: 56, w: "56px" }), cell.implied(inDay, { min: 76, w: "76px", p: 2 }), monied((r) => r.net, { min: 76, w: "76px", p: 1 }), cell.text((r) => (r.ivr === null ? null : F.pct(r.ivr, 0)), { k: "iv", t: "IV rank", min: 46, w: "46px", p: 4, by: (r) => r.ivr }), cell.score((r) => r.s, { min: 40, w: "40px" })],
-    touch: [named({ size: 26, min: 98, fr: 1.3 }), cell.spark((r) => ({ packed: r.spark, tone: r.end }), { t: "42 sessions", min: 72, w: "minmax(72px, 0.8fr)", p: 3 }), stacked, cell.score((r) => r.s, { min: 36, w: "36px" })],
+    touch: [named({ size: 26, min: 126, fr: 1.2 }), cell.spark((r) => ({ packed: r.spark, tone: r.end }), { t: "42 sessions", min: 66, w: "minmax(66px, 1fr)", p: 3 }), stacked, cell.score((r) => r.s, { min: 32, w: "32px" })],
   };
   const LEAD = {
     slim: [named({ size: 18, firm: false, min: 64 }), cell.spark((r) => ({ values: r.path, ref: r.ref, tone: toneOf(r.chg) }), { t: "", said: "Today's path against the previous close", min: 44, w: "minmax(44px, 1.4fr)", p: 2 }), priced((r) => r.px, { min: 52, w: "52px" }), dayed((r) => r.chg, { min: 50, w: "50px" }), monied((r) => r.net, { t: "Net prem", min: 58, w: "58px", p: 1 })],
     fine: [named({ size: 18, firm: false, min: 76 }), cell.spark((r) => ({ values: r.path, ref: r.ref, tone: toneOf(r.chg) }), { t: "", said: "Today's path against the previous close", min: 56, w: "minmax(56px, 1.1fr)", p: 3 }), priced((r) => r.px, { min: 52, w: "52px" }), dayed((r) => r.chg, { min: 50, w: "50px" }), cell.implied(inDay, { t: "Implied day", min: 66, w: "66px", p: 2 }), monied((r) => r.net, { t: "Net prem", min: 58, w: "58px", p: 1 }), cell.text((r) => (r.iv === null ? null : F.pct(r.iv, 1)), { k: "iv", t: "IV", min: 40, w: "40px", p: 4, by: (r) => r.iv })],
-    wide: [named({ size: 20, min: 150, fr: 1.4 }), cell.spark((r) => ({ values: r.path, ref: r.ref, tone: toneOf(r.chg) }), { t: "Today", min: 96, w: "minmax(96px, 1.2fr)", p: 3 }), priced((r) => r.px, { min: 60, w: "60px" }), dayed((r) => r.chg, { min: 56, w: "56px" }), cell.implied(inDay, { min: 88, w: "88px", p: 2 }), monied((r) => r.net, { min: 76, w: "76px", p: 1 }), cell.text((r) => (r.iv === null ? null : F.pct(r.iv, 1)), { k: "iv", t: "IV 30d", min: 48, w: "48px", p: 4, by: (r) => r.iv }), cell.text((r) => (r.rank === null ? null : F.pct(r.rank, 0)), { k: "ir", t: "IV rank", min: 46, w: "46px", p: 5, by: (r) => r.rank })],
-    touch: [named({ size: 26, min: 104, fr: 1.3 }), cell.spark((r) => ({ values: r.path, ref: r.ref, tone: toneOf(r.chg) }), { t: "Today", min: 72, w: "minmax(72px, 0.8fr)", p: 3 }), stacked, monied((r) => r.net, { t: "Net prem", min: 60, w: "60px" })],
+    wide: [named({ size: 20, min: 168, fr: 1.4 }), cell.spark((r) => ({ values: r.path, ref: r.ref, tone: toneOf(r.chg) }), { t: "Today", min: 96, w: "minmax(96px, 1.2fr)", p: 3 }), priced((r) => r.px, { min: 60, w: "60px" }), dayed((r) => r.chg, { min: 56, w: "56px" }), cell.implied(inDay, { min: 88, w: "88px", p: 2 }), monied((r) => r.net, { min: 76, w: "76px", p: 1 }), cell.text((r) => (r.iv === null ? null : F.pct(r.iv, 1)), { k: "iv", t: "IV 30d", min: 48, w: "48px", p: 4, by: (r) => r.iv }), cell.text((r) => (r.rank === null ? null : F.pct(r.rank, 0)), { k: "ir", t: "IV rank", min: 46, w: "46px", p: 5, by: (r) => r.rank })],
+    touch: [named({ size: 26, min: 122, fr: 1.8 }), cell.spark((r) => ({ values: r.path, ref: r.ref, tone: toneOf(r.chg) }), { t: "Today", min: 60, w: "minmax(60px, 1fr)", p: 3 }), stacked, monied((r) => r.net, { t: "Net prem", min: 60, w: "60px" })],
   };
   const tables = {}, made = {}, LONG = {}, pen = document.createElement("canvas").getContext("2d");
   const widest = (rows) => { pen.font = "500 13px " + getComputedStyle(document.body).fontFamily; return Math.ceil(Math.max(20, ...rows.map((r) => (r.band ? 0 : pen.measureText(r.t).width)))); };
@@ -518,11 +520,15 @@
       held = key;
       const first = [...th.children].find((c) => c.textContent.trim()), box = document.createRange();
       if (first) box.selectNodeContents(first);
-      head.style.paddingRight = first && !o.scroll ? Math.ceil(head.getBoundingClientRect().right - box.getBoundingClientRect().left + 10) + "px" : "";
+      head.style.paddingRight = first && !o.scroll ? Math.ceil(head.getBoundingClientRect().right - box.getBoundingClientRect().left + 20) + "px" : "";
     };
     room();
     new ResizeObserver(() => { room(); t.ask(); }).observe(host);
     return t;
+  }
+  function rankOf(t) {
+    const st = K.FOCUS.strips, at = st && st.rows && Array.isArray(st.fields) ? st.fields.indexOf("ivRank") : -1, v = at < 0 || !st.rows[t] ? null : isNum(st.rows[t][at]);
+    return v === null ? null : v / 100;
   }
   const day1 = (v) => (v && v.iv30p !== null && v.iv30p > 0 ? v.iv30p / Math.sqrt(252) : null);
 
@@ -538,10 +544,10 @@
       if (!ranked.length) { delete tables[id]; meta(id, "0"); none(host, "empty", "The " + word.toLowerCase() + " board"); continue; }
       const past = Boolean(K.stampFor(p.sessionDate)), rows = ranked.slice(0, 24).map((r) => {
         const v = K.focusRows([String(r.t)])[0], live = Boolean(v && v.src === "live"), path = nums(unpack(r.spark));
-        return { t: String(r.t), r: isNum(r.r), s: isNum(r.s), spark: r.spark, end: path.length > 1 ? toneOf(path[path.length - 1] - path[0]) : "white", old: past && !live, px: live && v.px !== null ? v.px : isNum(r.px), chg: live && v.chg !== null ? v.chg : isNum(r.chg), net: live && v.net !== null ? v.net : isNum(r.netPrem), day1: day1(v), ivr: isNum(r.ivr) };
+        return { t: String(r.t), r: isNum(r.r), s: isNum(r.s), spark: r.spark, end: path.length > 1 ? toneOf(path[path.length - 1] - path[0]) : "white", old: past && !live, px: live && v.px !== null ? v.px : isNum(r.px), chg: live && v.chg !== null ? v.chg : isNum(r.chg), net: live && v.net !== null ? v.net : isNum(r.netPrem), day1: day1(v), ivr: (live ? rankOf(String(r.t)) : null) ?? isNum(r.ivr) };
       });
       fill(id, { label: word + " candidates, ranked", cols: (W, coarse) => colsFor(W, coarse, SIDE), key: (r) => r.t, href: (r) => nameHref(r.t), said: (r) => plain(r) + ", score " + fmtSigned(r.s) }, rows);
-      meta(id, String(K.poolCount(p) ?? ranked.length), day(p.sessionDate));
+      meta(id, counted(K.poolCount(p) ?? ranked.length, "name", "names"), day(p.sessionDate));
     }
   }
 
@@ -552,12 +558,12 @@
     if (!host || !asked("focus")) return;
     const f = K.ans(K.FOCUS.focus), have = GROUPS.map(([id, label]) => [label, list((list(f && f.groups).find((g) => g && g.id === id) || {}).tickers)]).filter(([, tickers]) => tickers.length);
     if (!have.length) { delete tables.hmLeaders; none(host, missing(K.FOCUS.focus) || "unavailable", "The leaders list"); return; }
-    const open = inSheet("hmLeaders"), slim = phone() && !open, rank = K.FOCUS.strips && K.FOCUS.strips.rows, at = rank ? K.FOCUS.strips.fields.indexOf("ivRank") : -1, seen = new Set();
+    const open = inSheet("hmLeaders"), slim = phone() && !open, seen = new Set();
     define("hmLeaders", () => ({ title: "Leaders", lead: "The Magnificent Seven, then the rest of the ten largest in the Nasdaq-100.", facts: [["Implied day", "30-day IV over the root of 252"], ["Net prem", "net call less net put premium"]] }));
     const rows = have.flatMap(([label, tickers]) => {
       const own = K.focusRows(tickers).filter((v) => v.src && !seen.has(v.t)).map((v) => { seen.add(v.t); return v; });
       if (!LD.src || seen.size === own.length) LD.src = own[0] || null;
-      return (open && own.length ? [{ band: label, t: "band:" + label }] : []).concat(own.map((v) => ({ t: v.t, old: v.src !== "live" && Boolean(K.stampFor(v.day)), px: v.px, chg: v.chg, net: v.net, iv: v.iv30, rank: at >= 0 && rank[v.t] ? (isNum(rank[v.t][at]) === null ? null : rank[v.t][at] / 100) : null, path: v.spark, ref: v.intraday ? v.prev : null, day1: day1(v) })));
+      return (open && own.length ? [{ band: label, t: "band:" + label }] : []).concat(own.map((v) => ({ t: v.t, old: v.src !== "live" && Boolean(K.stampFor(v.day)), px: v.px, chg: v.chg, net: v.net, iv: v.iv30, rank: rankOf(v.t), path: v.spark, ref: v.intraday ? v.prev : null, day1: day1(v) })));
     });
     sheets("hmLeaders", () => { delete tables.hmLeaders; leaders(); });
     if (slim) { delete tables.hmLeaders; leadBand(host, rows.slice(0, 7)); meta("hmLeaders", have[0][0], LD.src ? day(LD.src.day) : null, late(LD.src && LD.src.s)); return; }
@@ -585,7 +591,7 @@
     const rows = groups.map((g) => { const t = g.tickers.includes(g.lead) ? g.lead : g.tickers[0]; return { g, v: K.focusRows([t])[0] }; });
     if (host.children.length !== rows.length || !host.querySelector(".hx-mt")) host.replaceChildren(...rows.map(({ g, v }) => h("a", { class: "hx-mt", href: nameHref(v.t), "data-t": v.t }, h("b", null, g.label || v.t), h("small", null, v.t), h("span", { class: "hx-mt-p lx-plot" }), h("span", { class: "hx-mt-v" }), h("span", { class: "hx-mt-c" }), h("span", { class: "hx-mt-x" }))));
     const flat = !phone() && (host.clientHeight - 4) / rows.length < 32 && host.clientWidth >= 170;
-    attr(host, "data-flat", flat ? (host.clientWidth < 226 ? "bare" : "path") : null);
+    attr(host, "data-flat", flat ? (host.clientWidth < 226 ? "bare" : "path") : !phone() && host.clientWidth < 140 ? "tight" : null);
     if (!host.hxRo) { host.hxRo = new ResizeObserver(() => { if (host.querySelector(".hx-mt")) metals(); }); host.hxRo.observe(host); }
     rows.forEach(({ g, v }, i) => {
       const a = host.children[i], [, , p, px, c, x] = a.children;
@@ -610,8 +616,9 @@
     if (SE.by === null || (!SE.own && !live !== (SE.by === 1))) { SE.by = live ? 0 : 1; SE.seg.pick(SE.by); }
     $("hmLeanS").hidden = !live && !night.length;
     define("hmLean", () => ({ title: "Sectors", lead: "Net call less net put premium, by sector.",
-      facts: [["Today", "whole sectors, in millions of dollars, live"], ["Ratio", "bullish less bearish over both, on the sector's fund"], ["Contracts", "calls less puts on the fund, in thousands"]] }));
-    const rows = (SE.by === 0 ? Object.entries(live || {}).map(([k, r]) => ({ name: SHORT[k] || k, full: k, etf: r && r.etf, v: r && r.status === "ok" ? lastOf(list(r.net)) : null }))
+      facts: [["Today", "whole sectors, in millions of dollars, from the open to the last read"], ["Per cent", "the sector fund's own move on the day"], ["Ratio", "bullish less bearish over both, on the sector's fund"], ["Contracts", "calls less puts on the fund, in thousands"]] }));
+    const mk = K.ans(K.S.liveMkt), funds = new Map(b && mk && mk.session === b.session ? list(mk.sectors && mk.sectors.rows).filter(Boolean).map((r) => [r.etf, isNum(r.chg)]) : []);
+    const rows = (SE.by === 0 ? Object.entries(live || {}).map(([k, r]) => ({ name: SHORT[k] || k, full: k, etf: r && r.etf, day: funds.get(r && r.etf) ?? null, v: r && r.status === "ok" ? lastOf(list(r.net)) : null, run: r && r.status === "ok" ? list(r.net).map(isNum) : null }))
       : night.map((r) => ({ name: SHORT[r.sector] || r.sector, full: r.sector, etf: r.etf, v: SE.by === 2 ? (isNum(r.callVolume) === null || isNum(r.putVolume) === null ? null : r.callVolume - r.putVolume) : isNum(r.leanRatio) })))
       .sort((x, y) => (y.v ?? -Infinity) - (x.v ?? -Infinity));
     if (!rows.some((r) => r.v !== null)) { none(host, SE.by === 0 ? missing(K.S.liveBreadth) || "unavailable" : missing(K.R.lean) || "unavailable", SE.by === 0 ? "The live sector read" : "The sector read"); meta("hmLean"); return; }
@@ -619,11 +626,15 @@
     const long = SE.by === 0 ? usdS : SE.by === 2 ? (v) => F.int(v, true) + " contracts" : (v) => pct(v, 1);
     if (host.querySelector(".hx-none")) host.replaceChildren();
     stage(host, (el, W, H) => ((H - 8) / rows.length >= (phone() ? 15 : (W - 28) / rows.length < 26 ? 12.4 : Infinity) ? ladder : waterline)(el, W, H, rows, say, long, SE.by === 0 ? usdS : null));
-    meta("hmLean", SECT[SE.by][1] || null, SE.by === 0 ? day(b.session) : day(p && p.sessionDate), SE.by === 0 ? late(b) : null);
+    meta("hmLean", phone() && SE.by === 0 ? null : SECT[SE.by][1] || null, SE.by === 0 ? day(b.session) : day(p && p.sessionDate), SE.by === 0 ? late(b) : null);
   }
 
   const sectorSaid = (rows, long) => "By sector, highest first. " + rows.filter((r) => r.v !== null).map((r) => r.full + " " + long(r.v)).join(", ") + ".";
-  const sectorTitle = (r, long) => r.full + (r.etf ? " (" + r.etf + ")" : "") + (r.v === null ? ": not read" : ": " + long(r.v));
+  const sectorTitle = (r, long) => r.full + (r.etf ? " (" + r.etf + ")" : "") + (r.v === null ? ": not read" : ": " + long(r.v)) + (known(r.day) ? ", fund " + pct(r.day) + " on the day" : "");
+  function fund(g, v, dp, at) {
+    const text = v === null ? DASH : Math.abs(v) < 0.5 * 10 ** -(dp + 2) ? "flat" : pct(v, dp);
+    s("text", { class: "lx-tx-" + (v === null ? "3" : text === "flat" ? "2" : toneOf(v)), "data-fund": "1", ...at, text }, g);
+  }
   function glow(svg, tone, k, x, y) {
     const id = nextId("s"), defs = svg.querySelector("defs") || s("defs", null, svg), lg = s("linearGradient", { id, x1: x < 0 ? 1 : 0, x2: x > 0 ? 1 : 0, y1: y < 0 ? 1 : 0, y2: y > 0 ? 1 : 0 }, defs);
     s("stop", { offset: 0, "stop-color": hue(tone), "stop-opacity": 0.02 }, lg);
@@ -632,7 +643,7 @@
   }
   function ladder(el, W, H, rows, say, long, unit) {
     const have = rows.filter((r) => r.v !== null), svg = svgIn(el, W, H, sectorSaid(rows, long)), hi = Math.max(0, ...have.map((r) => r.v)), lo = Math.min(0, ...have.map((r) => r.v)), top = Math.max(hi, -lo) || 1;
-    const x0 = 84, x1 = W - 66, zero = Math.round(x0 - lo / ((hi - lo) || 1) * (x1 - x0)) + 0.5, per = (x1 - x0) / ((hi - lo) || 1), pitch = (H - 8) / rows.length;
+    const funds = W >= 320 && rows.some((r) => known(r.day)), x0 = funds ? 138 : 84, x1 = W - 66, zero = Math.round(x0 - lo / ((hi - lo) || 1) * (x1 - x0)) + 0.5, per = (x1 - x0) / ((hi - lo) || 1), pitch = (H - 8) / rows.length;
     s("path", { class: "lx-rule-l", d: `M${zero} 0V${f1(H - 8)}` }, svg);
     rows.forEach((r, i) => {
       const cy = pitch * (i + 0.5), g = s("g", null, svg), tone = toneOf(r.v), k = Math.abs(r.v) / top;
@@ -640,6 +651,7 @@
       s("rect", { x: 0, y: f1(cy - pitch / 2), width: W, height: f1(pitch), fill: "transparent" }, g);
       s("text", { class: "lx-tx-2", x: inset(), y: f1(cy + 4), text: r.name }, g);
       s("text", { class: "lx-tx-" + (r.v === null ? "3" : tone === "flat" ? "2" : tone), x: W - inset(), y: f1(cy + 4), "text-anchor": "end", text: r.v === null ? DASH : unit ? unit(r.v) : say(r.v) }, g);
+      if (funds) fund(g, r.day ?? null, 2, { x: x0 - 10, y: f1(cy + 4), "text-anchor": "end" });
       if (r.v === null) return;
       const at = zero + r.v * per, tall = Math.min(8, pitch - 5);
       if (Math.abs(at - zero) > 1.5) s("rect", { x: f1(Math.min(at, zero)), y: f1(cy - tall / 2), width: f1(Math.abs(at - zero)), height: f1(tall), fill: glow(svg, tone, k, r.v, 0) }, g);
@@ -647,18 +659,29 @@
     });
   }
 
+  function course(g, svg, run, o) {
+    const pts = run.map((v, i) => [o.x + o.w * i / (run.length - 1), v === null ? null : o.zero - v * o.per]), solid = pts.filter((p) => p[1] !== null), end = solid[solid.length - 1], reach = solid.map((p) => p[1]);
+    s("path", { d: `M${f1(solid[0][0])} ${o.zero}` + solid.map((p) => "L" + f1(p[0]) + " " + f1(p[1])).join("") + `L${f1(end[0])} ${o.zero}Z`, fill: glow(svg, o.tone, 0.45 + 0.9 * o.k, 0, o.up ? -1 : 1) }, g);
+    beam(g, broken(pts), { tone: o.tone, w: 1.3, k: 0.1 + 0.6 * o.k, cap: "round" });
+    point(g, end[0], end[1], { tone: o.tone, r: 1.7, k: 0.3 + 0.7 * o.k });
+    s("text", { class: "lx-tx-" + (o.tone === "flat" ? "2" : o.tone), x: f1(o.cx), y: f1(Math.min(o.zero, ...reach) - 6), "text-anchor": "middle", text: o.say }, g);
+  }
+
   function waterline(el, W, H, rows, say, long) {
     const have = rows.filter((r) => r.v !== null), svg = svgIn(el, W, H, sectorSaid(rows, long));
-    const n = rows.length, x0 = inset(), pitch = (W - 2 * x0) / n, wide = pitch >= 60, tight = pitch < 29, bw = Math.min(wide ? 38 : 24, pitch * 0.64), hi = Math.max(0, ...have.map((r) => r.v)), lo = Math.min(0, ...have.map((r) => r.v)), top = Math.max(hi, -lo) || 1;
-    const y0 = hi > 0 ? 15 : 4, y1 = H - 20 - (lo < 0 ? 15 : 2), zero = Math.round(y0 + hi / ((hi - lo) || 1) * (y1 - y0)) + 0.5, per = (y1 - y0) / ((hi - lo) || 1);
+    const n = rows.length, x0 = inset(), pitch = (W - 2 * x0) / n, wide = pitch >= 60, tight = pitch < 29, run = (r) => (r.run && nums(r.run).length > 3 ? r.run : null), live = have.some(run), funds = pitch >= 35 && rows.some((r) => known(r.day)), foot = funds ? 33 : 20, bw = live ? Math.min(46, pitch * 0.68) : Math.min(wide ? 38 : 24, pitch * 0.64);
+    const seen = have.flatMap((r) => (run(r) ? nums(r.run) : [r.v])), hi = Math.max(0, ...seen), lo = Math.min(0, ...seen), top = Math.max(hi, -lo) || 1;
+    const y0 = hi > 0 || live ? 17 : 4, y1 = H - foot - (lo < 0 && !live ? 15 : 4), zero = Math.round(y0 + hi / ((hi - lo) || 1) * (y1 - y0)) + 0.5, per = (y1 - y0) / ((hi - lo) || 1);
     s("path", { class: "lx-rule-l", d: `M${x0} ${zero}H${W - x0}` }, svg);
     rows.forEach((r, i) => {
       const cx = x0 + pitch * (i + 0.5), g = s("g", null, svg);
       s("title", { text: sectorTitle(r, long) }, g);
       s("rect", { x: f1(cx - pitch / 2), y: 0, width: f1(pitch), height: H, fill: "transparent" }, g);
-      s("text", { class: "lx-tx-3", x: f1(cx), y: H - 6, "text-anchor": "middle", text: wide ? r.name : r.etf || r.name.slice(0, 4) }, g);
+      s("text", { class: "lx-tx-3", x: f1(cx), y: H - foot + 14, "text-anchor": "middle", text: wide ? r.name : r.etf || r.name.slice(0, 4) }, g);
+      if (funds) fund(g, r.day ?? null, pitch < 46 ? 1 : 2, { x: f1(cx), y: H - 6, "text-anchor": "middle" });
       if (r.v === null) { s("text", { class: "lx-tx-3", x: f1(cx), y: f1(zero - 6), "text-anchor": "middle", text: DASH }, g); return; }
       const tone = toneOf(r.v), y = zero - r.v * per, k = Math.abs(r.v) / top, up = r.v >= 0;
+      if (live) { course(g, svg, run(r) || [r.v, r.v], { x: cx - bw / 2, w: bw, zero, per, tone, k, up, say: say(r.v, tight), cx }); return; }
       if (Math.abs(y - zero) > 1.5) s("rect", { x: f1(cx - bw / 2), y: f1(Math.min(y, zero)), width: f1(bw), height: f1(Math.abs(y - zero)), fill: glow(svg, tone, k, 0, -r.v) }, g);
       beam(g, `M${f1(cx - bw / 2)} ${f1(y)}H${f1(cx + bw / 2)}`, { tone, w: 1.6, k: 0.25 + 0.75 * k, cap: "butt" });
       s("text", { class: "lx-tx-" + (tone === "flat" ? "2" : tone), x: f1(cx), y: f1(up ? y - 5 : y + 13), "text-anchor": "middle", text: say(r.v, tight) }, g);
@@ -689,7 +712,7 @@
       const X = (d) => x0 + (Math.log(d + 2) - Math.log(3)) / (Math.log(367) - Math.log(3)) * (x1 - x0), Y = (v) => y1 - (v - lo) / ((hi - lo) || 1) * (y1 - y0);
       for (const [d, t] of [[1, "1d"], [7, "7"], [30, "30"], [90, "90"], [365, "1y"]]) {
         s("path", { class: "lx-hair", d: `M${Math.round(X(d)) + 0.5} ${y0 - 4}V${H - 18}` }, svg);
-        s("text", { class: "lx-tx-3", x: f1(X(d)), y: H - 6, "text-anchor": "middle", text: t }, svg);
+        if (d !== 90 || X(90) - X(30) >= 26) s("text", { class: "lx-tx-3", x: f1(X(d)), y: H - 6, "text-anchor": "middle", text: t }, svg);
       }
       for (const r of rows.slice().reverse()) {
         beam(svg, smooth(r.p.map((p) => [X(p[0]), Y(p[1])])), { tone: r.tone, w: r.k > 0.5 ? 1.6 : 1.1, k: r.k * 0.7, a: r.tone === "flat" ? 0.9 : null });
@@ -727,7 +750,7 @@
     stage(plot, (el, W, H) => field(el, W, H, pts, flips));
     CH.flips = flips;
     sheets("hmChg", (open) => flipTable(host, open ? CH.flips : null));
-    meta("hmChg", String(isNum(cr.flipped) ?? flips.length), day(c && c.session));
+    meta("hmChg", counted(isNum(cr.flipped) ?? flips.length, "name", "names"), day(c && c.session));
   }
   function flipTable(host, flips) {
     const old = host.querySelector(".hx-flips");
@@ -757,19 +780,45 @@
       point(g, X(p.was), Y(p.now), { tone: toneOf(p.now), r: named.includes(p) ? 2 : 1.3, k: named.includes(p) ? 1 : clamp(Math.abs(p.now - p.was) / 160, 0.1, 0.7) });
     }
     const spots = named.map((p) => ({ p, x: X(p.was), y: Y(p.now) }));
-    const placed = { names: placeNames(spots, W, H, (q) => q.p.t.length * 7 + 3, 12, spots.map((q) => ({ x: q.x - 3, y: q.y - 3, w: 6, h: 6 })), flips.map((p) => ({ x: X(p.was), y: Y(p.now) }))), axis: [] };
-    const clear = (b) => placed.names.every((q) => b.x + b.w <= q.x || q.x + q.w <= b.x || b.y + b.h <= q.y || q.y + q.h <= b.y);
+    const turned = [["up", flips.filter((p) => p.now > 0).length], ["down", flips.filter((p) => p.now < 0).length]].filter(([, n]) => n && zx > 60 && zy > 40).map(([tone, n]) => ({ tone, n, x: tone === "up" ? 6 : W - 6, y: tone === "up" ? 6 : H - 6 }));
+    const corners = turned.map((c) => ({ x: c.tone === "up" ? 0 : W - 38, y: c.tone === "up" ? 0 : H - 20, w: 38, h: 20 }));
+    const placed = { names: placeNames(spots, W, H, (q) => q.p.t.length * 7 + 3, 12, spots.map((q) => ({ x: q.x - 3, y: q.y - 3, w: 6, h: 6 })).concat(corners), flips.map((p) => ({ x: X(p.was), y: Y(p.now) }))), axis: [] };
+    for (const c of turned) {
+      const up = c.tone === "up", g = s("g", null, svg);
+      s("path", { d: up ? `M${c.x} ${c.y + 8}h8l-4 -7z` : `M${c.x - 8} ${c.y - 8}h8l-4 7z`, fill: hue(c.tone) }, g);
+      s("text", { class: "lx-tx-" + c.tone, x: up ? c.x + 12 : c.x - 12, y: up ? c.y + 9 : c.y, "text-anchor": up ? "start" : "end", text: String(c.n) }, g);
+    }
+    const clear = (b) => placed.names.concat(corners).every((q) => b.x + b.w <= q.x || q.x + q.w <= b.x || b.y + b.h <= q.y || q.y + q.h <= b.y);
     if (clear({ x: W - 42, y: H - 14, w: 42, h: 14 })) placed.axis.push({ x: W - 4, y: H - 5, end: true, text: "before" });
     if (clear({ x: zx, y: 0, w: 30, h: 14 })) placed.axis.push({ x: zx + 5, y: 12, text: "now" });
     for (const b of placed.names) s("text", { class: "lx-tx-1", x: f1(b.x + 1.5), y: f1(b.y + 10), text: b.p.p.t }, svg);
     for (const a of placed.axis) s("text", { class: "lx-tx-3", x: a.x, y: a.y, "text-anchor": a.end ? "end" : "start", text: a.text }, svg);
     aim(el, pts.map((p) => ({ p, x: X(p.was), y: Y(p.now) })));
   }
+  const ROWS = ".lx-tb .lx-tr, .hx-n, .hx-near-r, .hx-mt, .hx-lb", LIT = { t: null };
+  const rowName = (r) => { const go = r && (r.matches("a") ? r : r.querySelector("a[href]")), m = go && /[?&]t=([^&#]+)/.exec(go.getAttribute("href")); return m ? decodeURIComponent(m[1]) : null; };
+  function light(t, from) {
+    if (t === LIT.t) return;
+    LIT.t = t;
+    for (const r of $("hmStage").querySelectorAll(ROWS)) r.toggleAttribute("data-lit", t !== null && rowName(r) === t);
+    const net = K.net(), field = $("hmChgB") && $("hmChgB").querySelector(".hx-field");
+    if (net && net.look && from !== "net" && from !== "keys") net.look(t === null ? null : "n:" + t);
+    if (field && field.hxLit && from !== "field") field.hxLit(t);
+  }
+  function linked(st) {
+    const name = (e) => { const tag = e.target.closest(".nb-tag"); return tag ? (/^n:[^~]/.test(tag.dataset.id) ? tag.dataset.id.slice(2) : null) : rowName(e.target.closest(ROWS)); };
+    st.addEventListener("pointerover", (e) => { if (e.pointerType === "mouse" && !e.target.closest(".hx-field")) light(name(e), e.target.closest(".nb-tag") ? "net" : null); });
+    st.addEventListener("pointerleave", () => light(null));
+    st.addEventListener("focusin", (e) => { if (e.target.matches(":focus-visible")) light(name(e), "keys"); });
+    st.addEventListener("focusout", (e) => { if (!st.contains(e.relatedTarget)) light(null, "keys"); });
+  }
+
   function aim(host, spots) {
     const held = host.hxAim;
     host.hxAim = spots;
     if (held) return;
     let on = null;
+    host.hxLit = (t) => show(t === null ? null : host.hxAim.find((q) => q.p.t === t) || null);
     const show = (q) => {
       if (q === on) return;
       on = q;
@@ -788,13 +837,14 @@
       for (const q of host.hxAim) { const d = (q.x - x) ** 2 + (q.y - y) ** 2; if (d < at) { at = d; best = q; } }
       return best;
     };
-    host.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") show(find(e)); });
-    host.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") show(null); });
+    const aimed = (q) => { show(q); light(q ? q.p.t : null, "field"); };
+    host.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") aimed(find(e)); });
+    host.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") aimed(null); });
     host.addEventListener("click", (e) => { const q = find(e); if (q && q === on) { location.href = nameHref(q.p.t); return; } show(q); });
     document.addEventListener("pointerdown", (e) => { if (on && !host.contains(e.target)) show(null); }, { passive: true });
   }
 
-  const EV = { today: null, slim: null, only: false }, repWide = () => (EV.only ? 180 : 160);
+  const EV = { today: null, slim: null, only: false, far: false }, repWide = () => (EV.only ? 180 : 160);
   function reporting(today) {
     const host = $("hmEventsB"), p = K.R.events, ev = K.ans(p);
     if (!host || !asked("events")) return;
@@ -802,13 +852,13 @@
     const rows = nextReports(ev, today, 24);
     if (!rows.length) { delete tables.hmEvents; none(host, missing(p) || "empty", "The report calendar"); meta("hmEvents"); return; }
     define("hmEvents", () => ({ title: "Reporting", lead: "The next reports, with the move the options price for the report itself.", facts: [["In the window", isNum(ev.inWindow) === null ? null : String(ev.inWindow)], ["Window", isNum(ev.windowSessions) === null ? null : ev.windowSessions + " sessions"], ["Bracket", "priced move"], ["Bar", "median past move"]], notes: ["A dash until a report is within five sessions, or where the calendar states no move."] }));
-    const top = Math.max(0.01, ...rows.slice(0, 14).map((r) => Math.max(r.em || 0, r.mv || 0))), only = EV.only = rows.slice(0, 14).some((r) => r.em === null && r.mv !== null), when = (d) => (d === today ? "Today" : F.day(d)), slim = EV.slim = host.clientWidth < repWide();
+    const top = Math.max(0.01, ...rows.slice(0, 14).map((r) => Math.max(r.em || 0, r.mv || 0))), only = EV.only = rows.slice(0, 14).some((r) => r.em === null && r.mv !== null), far = EV.far = rows.slice(0, 14).some((r) => r.em === null && r.mv === null && r.left !== null), when = (d) => (d === today ? "Today" : F.day(d)), slim = EV.slim = host.clientWidth < repWide();
     const held = rows.flatMap((r, i) => {
       const first = !i || rows[i - 1].d !== r.d, row = { ...r, first, near: r.d === today };
       return slim && first ? [{ band: when(r.d), t: "band:", d: r.d }, row] : [row];
     });
     const past = cell.report((r) => ({ im: r.em, past: r.mv }), () => top, { t: "", min: 24, w: "minmax(24px, 2fr)", p: 1 }), bracket = past.f;
-    const said = (dp, min) => { const c = cell.text((r) => (r.em !== null ? "\u00b1" + F.pct(r.em, 1) : r.mv !== null ? "past " + F.pct(r.mv, dp) : null), { k: "v", t: EV.slim ? "" : "Implied", said: "The move options price for the report, either way", min, w: min + "px", why: (r) => (r.em !== null ? null : (r.soon ? "The calendar states no move for it" : "Priced from five sessions before the report") + (r.mv === null ? "." : "; the median past move was " + F.pct(r.mv, 1) + ".")) }), put1 = c.f; c.f = (n, r, x) => { put1(n, r, x); attr(n, "data-old", r.em === null ? "1" : null); }; return c; };
+    const said = (dp, min, far) => { const c = cell.text((r) => (r.em !== null ? "\u00b1" + F.pct(r.em, 1) : r.mv !== null ? "past " + F.pct(r.mv, dp) : far && r.left !== null ? counted(r.left, "session", "sessions") : null), { k: "v", t: EV.slim ? "" : "Implied", said: "The move options price for the report, either way", min, w: min + "px", why: (r) => (r.em !== null ? null : (r.soon ? "The calendar states no move for it" : "Priced from five sessions before the report") + (r.mv === null ? "." : "; the median past move was " + F.pct(r.mv, 1) + ".")) }), put1 = c.f; c.f = (n, r, x) => { put1(n, r, x); attr(n, "data-old", r.em === null ? "1" : null); }; return c; };
     past.f = (n, r, c) => {
       if (r.em !== null) return bracket(n, r, c);
       attr(n, "title", null);
@@ -822,7 +872,7 @@
     const date = { k: "d", t: "", l: true, min: 38, w: "38px", f: (n, r) => { put(n, r.first ? when(r.d) : "\u2060"); attr(n, "data-near", r.near ? "1" : null); } };
     fill("hmEvents", { label: "Next reports with the move priced for each", key: (r) => r.t + r.d, href: (r) => (r.band ? null : nameHref(r.t)), said: (r) => r.t + " reports " + F.day(r.d) + (r.at === "premarket" ? " before the open" : r.at === "postmarket" ? " after the close" : "") + (r.em === null ? ", no move priced for it yet" : ", options price " + F.pct(r.em, 1) + " either way") + (r.mv === null ? "" : ", past median " + F.pct(r.mv, 1)),
       fit: () => { if ((host.clientWidth < repWide()) !== EV.slim) requestAnimationFrame(() => reporting(EV.today)); },
-      cols: (W, coarse) => (EV.slim || W < 130 ? [named({ mark: W >= (LONG.hmEvents || 40) + (coarse ? 84 : 78) + (EV.only ? 10 : 0), size: coarse ? 22 : 16, firm: false, min: 36 }), said(0, EV.only ? 50 : 42)] : coarse && W < 260 ? [date, named({ mark: W >= 170, size: 22, firm: false, min: 40 }), said(1, EV.only ? 62 : 42)] : [date, coarse ? named({ size: 26, min: 108 }) : named(W >= 420 ? { size: 18, min: 120 } : W >= 260 ? { size: 18, firm: false, min: 72 } : { mark: false, firm: false, min: 36 }), past, said(1, EV.only ? 62 : 42)]) }, held);
+      cols: (W, coarse) => (EV.slim || W < 130 ? [named({ mark: W >= (LONG.hmEvents || 40) + (coarse ? 84 : 78) + (EV.only ? 10 : 0), size: coarse ? 22 : 16, firm: false, min: 36 }), said(0, EV.only ? 50 : 42)] : coarse && W < 260 ? [date, named({ mark: W >= 170, size: 22, firm: false, min: 40 }), said(1, EV.only ? 62 : 42)] : [date, coarse ? named({ size: 26, min: 116 }) : named(W >= 420 ? { size: 18, min: 120 } : W >= 260 ? { size: 18, firm: false, min: 72 } : { mark: false, firm: false, min: 36 }), past, said(1, EV.far ? 68 : EV.only ? 62 : 42, true)]) }, held);
     meta("hmEvents", day(ev.sessionDate));
   }
 
@@ -844,7 +894,7 @@
     fill();
     if (!box.hxRo) { box.hxRo = new ResizeObserver(() => box.hxFill()); box.hxRo.observe(box); }
     box.hxFill = fill;
-    meta("hmWatch", w ? String(inside.length) : null, day((w && w.sessionDate) || (track && track.sessionDate)));
+    meta("hmWatch", w ? inside.length + " inside" : null, day((w && w.sessionDate) || (track && track.sessionDate)));
   }
 
   function spread(el, W, H, scores, band) {
@@ -861,13 +911,15 @@
   }
 
   const ago = (ms) => { const m = Math.max(0, Math.round((Date.now() - ms) / 60000)); return m < 60 ? m + "m" : m < 1440 ? Math.floor(m / 60) + "h" : Math.floor(m / 1440) + "d"; };
-  const NW = { rows: [], all: [] };
+  const NW = { all: [], rank: [] };
   const KIND = ["newsroom", "newsroom", "wire", "wire", "notice"], KIND_SAID = { wire: "release", notice: "notice" };
   function newsRow({ r, tier }) {
-    const kind = KIND[tier], wire2 = KIND_SAID[kind];
-    const names = K.FOCUS.names || new Set(), t = list(r.tickers).find((x) => names.has(x)) || list(r.tickers)[0] || null, at = known(r.createdAtMs) ? r.createdAtMs : null;
-    const said = tidy(r.headline), [line, from] = credit(said);
-    const inside = [h("span", { class: "hx-n-a" }, at === null ? DASH : h("time", { datetime: new Date(at).toISOString(), title: F.time(at) }, ago(at))), h("span", { class: "hx-n-h", title: said }, line, from ? h("span", { class: "hx-n-f" }, from) : null), wire2 ? h("small", { class: "hx-n-s" }, wire2) : null, t ? h("span", { class: "hx-n-m", title: t }, mark(t, 20) || h("b", null, t)) : null];
+    const kind = KIND[tier], A = window.FlowsUI.asset, N = window.FlowsUI.headline, said = tidy(r.headline), [line, from] = credit(said), at = known(r.createdAtMs) ? r.createdAtMs : null;
+    const t = N ? N.about(said, r.tickers) : null, about = N ? N.topic(said) : null;
+    const inside = [h("span", { class: "hx-n-m", title: t ? T.firm(t) || t : about ? about.said : null }, t ? A.mark(t, { size: 20 }) : about ? N.sign(about.k, { size: 20 }) : null),
+      h("span", { class: "hx-n-w" }, h("span", { class: "hx-n-h", title: said }, line, from ? h("span", { class: "hx-n-f" }, from) : null),
+        h("span", { class: "hx-n-s" }, KIND_SAID[kind] || (t ? h("b", null, t) : about ? about.said : ""))),
+      h("span", { class: "hx-n-a" }, at === null ? DASH : h("time", { datetime: new Date(at).toISOString(), title: F.time(at) }, ago(at)))];
     return h("li", { "data-kind": kind }, t ? h("a", { class: "hx-n", href: nameHref(t) }, inside) : h("div", { class: "hx-n" }, inside));
   }
   function news() {
@@ -875,9 +927,9 @@
     if (!host || !asked("news")) return;
     const names = K.FOCUS.names || new Set();
     NW.all = newsPick(body && body.rows, names, 60);
-    NW.rows = newsPick(body && body.rows, names, 24);
-    if (!NW.rows.length) { none(host, missing(p) || "empty", "The news wire"); meta("hmNews"); return; }
-    define("hmNews", () => ({ title: "Headlines", lead: "Newsroom rows first, releases after them, law-firm notices last; the newest of those on top.", facts: [["Held", String(list(body.rows).length)], ["Read", body.readAt ? F.time(body.readAt) : null]] }));
+    NW.rank = NW.all.slice().sort((a, b) => (a.tier - b.tier) || (a.i - b.i));
+    if (!NW.all.length) { none(host, missing(p) || "empty", "The news wire"); meta("hmNews"); return; }
+    define("hmNews", () => ({ title: "Headlines", lead: "The newsroom's major rows and the names screened here first; the newest on top.", facts: [["Held", String(list(body.rows).length)], ["Read", body.readAt ? F.time(body.readAt) : null]] }));
     let ul = host.querySelector("ul");
     if (!ul) { host.replaceChildren(ul = h("ul", { class: "hx-nl" })); new ResizeObserver(() => newsFit()).observe(host); }
     sheets("hmNews", () => requestAnimationFrame(newsFit));
@@ -885,20 +937,24 @@
   }
   function newsFit() {
     const host = $("hmNewsB"), ul = host && host.querySelector("ul");
-    if (!ul || !NW.rows.length) return;
-    const sheet = Boolean(host.closest("[data-sheet]")), rows = sheet ? NW.all : NW.rows;
-    ul.replaceChildren(...rows.map(newsRow));
-    if (!sheet) {
+    if (!ul || !NW.all.length) return;
+    const sheet = Boolean(host.closest("[data-sheet]"));
+    if (sheet) ul.replaceChildren(...NW.all.map(newsRow));
+    else {
       const H = host.clientHeight, over = () => ul.lastChild.offsetTop + ul.lastChild.offsetHeight > H + 1;
-      while (ul.children.length > 1 && over()) ul.lastChild.remove();
-      const next = rows[ul.children.length];
-      if (next) { ul.append(newsRow(next)); ul.lastChild.firstChild.classList.add("is-one"); if (over()) ul.lastChild.remove(); }
+      const draw = (n, one) => ul.replaceChildren(...NW.rank.slice(0, n).concat(one || []).sort((a, b) => a.i - b.i).map((x) => { const li = newsRow(x); if (x === one) li.firstChild.classList.add("is-one"); return li; }));
+      const long = (l) => l.scrollHeight > l.clientHeight + 1 || l.scrollWidth > l.clientWidth, trim = (at) => { for (const f of ul.querySelectorAll(at + " .hx-n-f")) f.hidden = long(f.parentNode); };
+      const cut = () => { trim(".is-one"); const line = ul.querySelector(".is-one .hx-n-h"); return line && long(line); };
+      let n = Math.min(NW.rank.length, Math.max(1, Math.ceil(H / 28)));
+      for (draw(n); n > 1 && over(); draw(n)) n--;
+      if (!NW.rank.slice(n, n + 12).some((x) => { draw(n, x); return !over() && !cut(); })) draw(n);
+      trim("li");
     }
     meta("hmNews", (sheet || ul.children.length === NW.all.length ? "" : ul.children.length + " of ") + NW.all.length);
   }
 
   const ISO = /\b20\d\d-\d\d-\d\d\b/g, LEAD_MOST = 64;
-  const bound = (text) => text.replace(ISO, dated).replace(/\u2212(?=[$\u20ac\u00a3])/g, "\u2212\u2060").replace(/\b(S&P|Nasdaq) (?=\d)/g, "$1\u00a0").replace(/(\d\d:\d\d) (?=TRT\b)/g, "$1\u00a0");
+  const bound = (text) => text.replace(ISO, dated).replace(/\b([Cc])onviction\b/g, (_, c) => (c === "C" ? "Agreement" : "agreement")).replace(/\u2212(?=[$\u20ac\u00a3])/g, "\u2212\u2060").replace(/\b(S&P|Nasdaq) (?=\d)/g, "$1\u00a0").replace(/(\d\d:\d\d) (?=TRT\b)/g, "$1\u00a0");
   const sentences = (text) => String(text).match(/[^.!?]+(?:[.!?](?!\s|$)[^.!?]*)*[.!?]*\s*/g) || [text];
   let saying = false;
   function verdict() {
@@ -909,7 +965,7 @@
     for (let n = walk.nextNode(); n; n = walk.nextNode()) { const t = bound(n.data); if (t !== n.data) n.data = t; }
     const line = box.querySelector(".hm-verdict-line"), rest = box.querySelector(".hm-verdict-rest"), wrap = box.querySelector(".hm-verdict-text");
     if (line && wrap) {
-      if (rest && ![...rest.children].some((c) => c.classList.contains("hx-s"))) rest.replaceChildren(...sentences(rest.textContent).filter((t) => t.trim()).map((t) => h("span", { class: "hx-s" }, t)));
+      if (rest && ![...rest.children].some((c) => c.classList.contains("hx-s"))) rest.replaceChildren(...sentences(rest.textContent).filter((t) => t.trim()).map((t, i) => h("span", { class: "hx-s" }, (i ? " " : "") + t.trim())));
       const parts = rest ? [...rest.children] : [], lead = parts.length > 0 && line.textContent.trim().length <= LEAD_MOST;
       const mark = (at) => { for (const p of [line, ...parts]) p.toggleAttribute("data-etc", p === at); };
       for (const p of parts) p.hidden = false;
@@ -947,6 +1003,8 @@
       box.addEventListener("click", (e) => { if (box.hasAttribute("data-more") && e.target.closest(".hm-verdict-text") && getSelection().isCollapsed && $("hmNeuronMore")) $("hmNeuronMore").click(); });
     }
     const host = $("hmStrip");
+    linked($("hmStage"));
+    if (window.FlowsUI.asset) UI.defer("home-headline", { when: "now" }).then(() => window.FlowsUI.headline.read()).then(newsFit).catch(() => {});
     if (host) {
       new ResizeObserver(strip).observe(host);
       for (const e of ["pointerdown", "wheel", "keydown"]) host.addEventListener(e, () => { host.hxOwn = true; }, { passive: true });

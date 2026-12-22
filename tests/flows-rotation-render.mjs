@@ -39,11 +39,12 @@ function priceTruth() {
 const TRUTH = priceTruth();
 const NAMES = Object.fromEntries(BODY.funds.concat(BODY.absent).map((f) => [f.t, f.group]));
 const QUADS = ["Above its norm, gaining", "Above its norm, losing", "Below its norm, losing", "Below its norm, gaining"];
+const sent = (v) => { const c = Math.trunc(v * 1000); return (c % 5 === 0 ? c + Math.sign(v) : c) / 1000; };
 const cornerOf = (x, y) => (x >= 0 ? (y >= 0 ? 0 : 1) : y >= 0 ? 3 : 2);
 
 function wanted({ lens = "prices", norm = 126, vel = 10, on = null } = {}) {
   const D = lens === "flows" ? BODY.flow : BODY, days = D.days, k = on === null ? days.length - 1 : days.indexOf(on);
-  const gapOf = lens === "flows" ? (t, half, i) => D.funds.find((f) => f.t === t).gap[half][i] : (t, half, i) => Number(TRUTH.gap[t][half][TRUTH.days.indexOf(days[i])].toFixed(2));
+  const gapOf = lens === "flows" ? (t, half, i) => D.funds.find((f) => f.t === t).gap[half][i] : (t, half, i) => sent(TRUTH.gap[t][half][TRUTH.days.indexOf(days[i])]);
   const rows = D.funds.map((f) => {
     const x = gapOf(f.t, norm, k), y = (x - gapOf(f.t, norm, k - vel)) * 5 / vel;
     const held = [126, 63].flatMap((h) => [10, 5, 21].map((v) => cornerOf(gapOf(f.t, h, k), gapOf(f.t, h, k) - gapOf(f.t, h, k - v)))).filter((q) => q === cornerOf(x, y)).length;
@@ -57,6 +58,7 @@ class Bad {
   is(got, want, what) { checks++; if (JSON.stringify(got) !== JSON.stringify(want)) this.list.push(`${what}: ${JSON.stringify(got)} for ${JSON.stringify(want)}`.slice(0, 420)); }
   that(cond, what) { checks++; if (!cond) this.list.push(what); }
 }
+const named = (s) => s.replace(/ [+\u2212][\d.]+%?$/, "");
 const amount = (v, flows) => (v > 0 ? "+" : v < 0 ? MINUS : "") + (flows ? px(Math.abs(v), 2) : pct(Math.abs(v) / 100, 1));
 
 const plotOf = (page) => page.evaluate(() => {
@@ -66,6 +68,7 @@ const plotOf = (page) => page.evaluate(() => {
     w: num(svg, "width"), h: num(svg, "height"), text: [...svg.querySelectorAll("text")].map((t) => ({ s: t.textContent, x: num(t, "x"), y: num(t, "y"), c: t.getAttribute("class"), a: t.getAttribute("text-anchor") })),
     zero: svg.querySelector(".rt-zero").getAttribute("d"), dots: [...svg.querySelectorAll("circle")].filter((c) => !/lx-halo|po-ring|rt-week/.test(c.getAttribute("class") || "")).map((c) => ({ x: num(c, "cx"), y: num(c, "cy"), r: num(c, "r"), hollow: c.hasAttribute("stroke"), up: [window.FlowsUI.lux.hue("up"), window.FlowsUI.lux.hot("up")].includes(c.getAttribute("stroke") || c.getAttribute("fill")) })),
     ring: svg.querySelectorAll(".po-ring").length, weeks: svg.querySelectorAll(".rt-week").length,
+    line: [...svg.querySelectorAll(".rt-usual")].map((e) => ["cx", "cy", "rx", "ry"].map((k) => num(e, k)))[0] || null, dust: [...svg.querySelectorAll(".rt-dust")].flatMap((e) => [...(e.getAttribute("d") || "").matchAll(/M([\d.]+) ([\d.]+)h/g)].map((m) => [Number(m[1]), Number(m[2])])),
   };
 });
 
@@ -83,10 +86,20 @@ async function plane(o, view = {}) {
     const d = dots.slice().sort((a, b) => Math.hypot(a.x - X(r.x), a.y - Y(r.y)) - Math.hypot(b.x - X(r.x), b.y - Y(r.y)))[0];
     bad.that(Boolean(d) && Math.abs(d.x - X(r.x)) < 2.2 && Math.abs(d.y - Y(r.y)) < 2.2, `${r.t} stands at its gap and its speed: ${d && [d.x, d.y]} for ${[X(r.x).toFixed(1), Y(r.y).toFixed(1)]}`);
     if (d) bad.is([d.hollow, d.up], [r.held < 6, r.y >= 0], r.t + " is hollow where the windows disagree, green where it gains");
-    const name = S.text.filter((t) => t.s.split(", ").includes(r.t));
+    const name = S.text.filter((t) => named(t.s).split(", ").includes(r.t));
     bad.that(name.length <= 1 && (!name.length || Math.hypot(name[0].x - X(r.x), name[0].y - Y(r.y)) < 90), r.t + " is named once, beside its light");
   }
-  bad.that(S.text.filter((t) => W.rows.some((r) => t.s.split(", ").includes(r.t))).flatMap((t) => t.s.split(", ")).length >= W.rows.length - 2, "nearly every light is named");
+  bad.that(S.text.filter((t) => W.rows.some((r) => named(t.s).split(", ").includes(r.t))).flatMap((t) => named(t.s).split(", ")).length >= W.rows.length - 2, "nearly every light is named");
+  const { norm = 126, vel = 10 } = view, past = W.D.funds.flatMap((f) => f.gap[norm].map((x, i, g) => [x, (x - g[i - vel]) * 5 / vel]).slice(W.D.warm)), px2 = past.map(([x, y]) => [X(x), Y(y)]), inside = ([x, y]) => x > 2 && x < S.w - 2 && y > 4 && y < S.h - 18, [cx, cy, rx, ry] = S.line || [0, 0, 1, 1], out = ([x, y]) => Math.hypot((x - cx) / rx, (y - cy) / ry), root2 = (k) => Math.sqrt(past.reduce((a, p) => a + p[k] ** 2, 0) / past.length);
+  bad.that(S.line && Math.abs(cx - zx) < 1.1 && Math.abs(cy - zy) < 1.1, "the dashed line stands about the norm");
+  bad.that(Math.abs(px2.filter((p) => out(p) <= 1).length / px2.length - 0.9) < 0.012, `the dashed line holds nine sessions in ten: ${(px2.filter((p) => out(p) <= 1).length / px2.length).toFixed(3)}`);
+  bad.that(Math.abs(rx / kx[0] / (ry / ky[0]) / (root2(0) / root2(1)) - 1) < 0.05, "each way by the spread of that way");
+  bad.that(Math.abs(S.dust.length - px2.filter(inside).length) <= 6, `a grain for each stored session in view: ${S.dust.length} for ${px2.filter(inside).length}`);
+  bad.that(px2.filter(inside).every(([x, y], i) => i % 7 || S.dust.some(([a, b]) => Math.abs(a - x) < 2.4 && Math.abs(b - y) < 2.4)), "and each grain where that session stood");
+  for (const r of W.rows) {
+    const t = S.text.find((q) => named(q.s) === r.t), far = out([X(r.x), Y(r.y)]);
+    if (t && Math.abs(far - 1) > 0.04) bad.is(t.s, r.t + (far > 1 ? " " + (flows ? amount(r.x, true) : (r.x > 0 ? "+" : MINUS) + pct(Math.abs(r.x) / 100, 0)) : ""), r.t + " prints its gap only outside the line");
+  }
   const slim = S.w < 480;
   bad.is(S.text.filter((t) => t.c === "lx-tx-2").map((t) => [t.s, t.x > zx, t.y < zy]).sort(), QUADS.map((q, i) => [slim ? q.replace(" its norm", "") : q, i < 2, i === 0 || i === 3]).sort(), "each corner says what it means, in its own corner");
   bad.is(await o.page.textContent("#rtPlB .rt-when"), day(W.day), "the slider names the session shown");
@@ -101,7 +114,7 @@ async function list(o, view = {}) {
   rows.slice(0, W.rows.length).forEach((r, i) => {
     const q = W.rows[i], tone = (v) => (v > 0 ? "up" : v < 0 ? "down" : null);
     bad.is([r.g.text, r.y.text, r.h ? r.h.text : q.held + " of 6"], [amount(q.x, flows), signed(q.y, flows ? 2 : 1), q.held + " of 6"], q.t + " prints its gap, its speed and how many windows agree");
-    bad.is([r.g.tone, r.y.tone], [tone(Number(q.x.toFixed(flows ? 3 : 2))), tone(q.y)], q.t + "'s tones follow the signs");
+    bad.is([r.g.tone, r.y.tone], [tone(q.x), tone(q.y)], q.t + "'s tones follow the signs");
     bad.is(r.t.parts.filter(Boolean)[1], NAMES[q.t], q.t + " says what it holds");
     bad.is(r.b.marks, 1, q.t + " draws its gap by session");
   });
@@ -137,7 +150,10 @@ async function open({ size = "d", hash = "", body = BODY, patch = {}, api = null
   await still(o.page);
   return o;
 }
-const all = async (o, view = {}) => [...await plane(o, view), ...await list(o, view), ...await bands(o, view), ...await said(o, view)];
+const all = async (o, view = {}) => {
+  await o.page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  return [...await plane(o, view), ...await list(o, view), ...await bands(o, view), ...await said(o, view)];
+};
 
 for (const [size, scrolls] of Object.entries(process.env.PLANTS_ONLY ? {} : SIZES)) for (const lens of ["prices", "flows"]) {
   const o = await open({ size, hash: lens === "flows" ? "#lens=flows" : "" });
@@ -148,6 +164,7 @@ for (const [size, scrolls] of Object.entries(process.env.PLANTS_ONLY ? {} : SIZE
   else {
     eq([...await plane(o, { lens }), ...await said(o, { lens })], [], `m ${lens}: the plane and the sentence are the stored series'`);
     const rows = await tableOf(o.page, "#rtBaB"), W = wanted({ lens });
+    eq(rows.slice(0, W.rows.length).map((r) => r.t.parts.filter(Boolean)), W.rows.map((r) => [r.t, NAMES[r.t]]), `m ${lens}: a phone row says what the fund holds under its ticker`);
     eq(rows.slice(0, W.rows.length).map((r) => r.g.parts), W.rows.map((r) => [amount(r.x, lens === "flows"), signed(r.y, lens === "flows" ? 2 : 1) + " a week"]), `m ${lens}: a row says its gap over its speed`);
   }
   eq(o.requests.filter((r) => r.startsWith("/api/flows/")).filter((r) => !/names|rotation|now|sky|meta/.test(r)), [], size + " " + lens + ": it reads one route of its own");
@@ -198,7 +215,7 @@ const CROWD = "2026-09-25", FUNDS = BODY.funds.map((f) => f.t).sort();
 for (const size of ["d", "m"]) {
   const o = await open({ size, hash: "#d=" + CROWD });
   eq(await layoutFaults(o.page, { scrolls: SIZES[size] }), [], size + ": the names stay apart on the session that crowds them most");
-  eq(await o.page.evaluate((all) => { const said = [...document.querySelectorAll("#rtPl svg text")].flatMap((t) => t.textContent.split(", ")); return all.filter((t) => !said.includes(t)); }, FUNDS), [], size + ": and every fund is still named");
+  eq(await o.page.evaluate((all) => { const said = [...document.querySelectorAll("#rtPl svg text")].flatMap((t) => t.textContent.replace(/ [+\u2212][\d.]+%?$/, "").split(", ")); return all.filter((t) => !said.includes(t)); }, FUNDS), [], size + ": and every fund is still named");
   await o.close();
 }
 
@@ -257,6 +274,9 @@ const PLANTS = [
   ["flows printed as a percentage", HOLD.flows, { [PAGE]: [["(flows() ? F.px(Math.abs(v), 2) : F.pct(Math.abs(v) / 100, 1));", "F.pct(Math.abs(v) / 100, 1);"]] }],
   ["an early session told as the last", HOLD.early, { [PAGE]: [["(last ? \" stands \" : \" stood \")", "\" stands \""]] }],
   ["the last session shown under another date", HOLD.early, { [PAGE]: [["const D = lens(), k = at();\n    return D.funds", "const D = lens(), k = D.days.length - 1;\n    return D.funds"]] }],
+  ["a line that holds eight sessions in ten", HOLD.plane, { [PAGE]: [["const USUAL = 0.9;", "const USUAL = 0.8;"]] }],
+  ["the dust of the slow norm whatever is chosen", HOLD.fast, { [PAGE]: [["const p = pointOf(f.gap[S.norm], i, S.vel, D.warm);", "const p = pointOf(f.gap[126], i, S.vel, D.warm);"]] }],
+  ["a figure on a fund that stands where funds usually do", HOLD.plane, { [PAGE]: [["Math.hypot(d.r.now.x / past.rx, d.r.now.y / past.ry) > 1, more", "Math.hypot(d.r.now.x / past.rx, d.r.now.y / past.ry) > 0, more"]] }],
   ["the ends of the sentence swapped", HOLD.said, { [PAGE]: [["a = rows[0], b = rows[rows.length - 1], last", "b = rows[0], a = rows[rows.length - 1], last"]] }],
 ];
 for (const [name, [opts, judge, view], patch] of PLANTS) { const o = await open({ ...opts, patch }); const bad = await judge(o, view).catch((e) => [String(e)]); await o.close(); ok(bad.length > 0, "PLANTED WRONG BUILD caught: " + name); }

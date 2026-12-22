@@ -134,9 +134,9 @@
     if (!many && P.cost !== null) exp = [...new Set([lo, hi, ...ks, ...(P.be || [])])].filter((x) => x >= lo && x <= hi).sort((a, b) => a - b).map((x) => [x, Q.payoffValue(norm, x) * LOT - P.cost]);
     else if (c) exp = c.x.map((x, i) => [x, c.expiry[i]]);
     if (!exp || exp.length < 2) return null;
-    const past = laws ? [Math.min(lo, laws.far[0]), Math.max(hi, laws.far[1])] : null, w = finite(P.popP) ? P.popP : P.popQ, win = finite(w) ? Math.round(w / 0.01) : null, other = !o.brief && finite(P.popP) && finite(P.popQ) ? ", options say " + o.chance(P.popQ) : "";
+    const past = laws ? [Math.min(lo, laws.far[0]), Math.max(hi, laws.far[1])] : null, w = finite(P.popP) ? P.popP : P.popQ, win = finite(w) ? Math.round(w / 0.01) : null, other = !o.brief && finite(P.popP) && finite(P.popQ) ? (o.narrow ? ", options " : "; options say ") + o.chance(P.popQ) : "";
     return {
-      odds: win === null ? null : { win: o.chance(w), lose: win === 0 || win === 100 ? o.chance(1 - w) : 100 - win + "%", winSaid: (o.narrow ? "in profit" : "end in profit") + (finite(P.popP) ? (o.narrow ? other.replace("say ", "") : other) : ", by the options' odds"), loseSaid: o.narrow ? "at a loss" : "end at a loss" },
+      odds: win === null ? null : { win: o.chance(w), lose: win === 0 || win === 100 ? o.chance(1 - w) : 100 - win + "%", winSaid: "in profit" + other, loseSaid: "at a loss, " + (finite(P.popP) ? "model" : "market") + "-implied" },
       lo, hi, exp, now: c ? c.x.map((x, i) => [x, c.t0[i]]) : null, q: laws ? bell(laws.q, past[0], past[1], 240) : null, p: laws && laws.p ? bell(laws.p, past[0], past[1], 240) : null,
       spot: S, be: (P.be || []).filter((b) => b >= lo && b <= hi), legs: legs.filter((l) => l.type !== "S").map((l) => ({ K: l.K, text: o.flag(l) })),
       mp: P.maxP, ml: P.maxL, pu: P.pu, lu: P.lu, edit: Boolean(o.edit),
@@ -230,7 +230,8 @@
         const q = at(want);
         if (!q) return;
         const a = X(q[0]), b = X(q[1]), y = Y(want) + dy;
-        if (a <= 1 && b >= W - 1) put(text, 2, y, "start", cls);
+        if (dy > 0) { const half = wide(text, 500, 13) / 2 + 2; put(text, hold((Math.max(0, a) + Math.min(W, b)) / 2, half, W - half), y, "middle", cls); }
+        else if (a <= 1 && b >= W - 1) put(text, 2, y, "start", cls);
         else if (a <= 1) put(text, 2, y, "start", cls);
         else if (b >= W - 1) put(text, W - 2, y, "end", cls);
         else put(text, (a + b) / 2, y, "middle", cls);
@@ -238,7 +239,7 @@
       if (d.pu) { const q = pts.find((p, i) => i && p[1] >= v1 && pts[i - 1][1] < v1) || null, out = q ? q[0] : d.hi, i = pts.findIndex((p) => p[0] === out), a = pts[Math.max(0, i - 1)], b = pts[i], x = a && b && b[1] > a[1] ? a[0] + ((v1 - a[1]) / (b[1] - a[1])) * (b[0] - a[0]) : out; const at = X(x); if (W - at > 110) put("no cap", at + 12, Y(v1) + 8, "start", "is-up"); else put("no cap", Math.max(40, at - 10), Y(v1) + 8, "end", "is-up"); }
       else if (finite(d.mp)) label(d.mp, whole(d.mp), "is-" + toneOf(d.mp), -8);
       if (d.lu) put("no floor", W - 2, Y(v0) - 6, "end", "is-down");
-      else if (finite(d.ml)) label(d.ml, whole(d.ml), "is-" + toneOf(d.ml), -8);
+      else if (finite(d.ml) && !narrow) label(d.ml, whole(d.ml), "is-" + toneOf(d.ml), 16);
       for (const v of grid) {
         const text = whole(v), q = { x0: W - 2 - wide(text), x1: W - 2, y0: Y(v) - 14, y1: Y(v) - 1 };
         if (tags.some((t) => q.x0 < t.x1 + 4 && t.x0 < q.x1 + 4 && q.y0 < t.y1 && t.y0 < q.y1)) continue;
@@ -255,11 +256,11 @@
         s("text", { class: "lx-tx-1 po-be", x: f1(x0 + w / 2), y: zero + 17, "text-anchor": "middle", text }, svg);
       }
       if (d.odds && dens) {
-        const at = sides(runs, d.lo, d.hi), gain = d.odds, y = base - hl + (narrow ? 26 : 34);
+        const at = sides(runs, d.lo, d.hi), gain = d.odds, y = base - hl + (narrow ? 18 : 34);
         for (const [side, text, under, cls] of [[at, gain.win, gain.winSaid, "is-up"], [at === "left" ? "right" : "left", gain.lose, gain.loseSaid, "is-down"]]) {
           const g = s("g", { class: "po-odds " + cls }, svg), x = side === "left" ? 2 : W - 2, anchor = side === "left" ? "start" : "end";
           s("text", { class: "po-n", x, y, "text-anchor": anchor, text }, g);
-          (narrow ? under.split(", ") : [under]).forEach((line, i) => s("text", { class: "lx-tx-3", x, y: y + 16 + 14 * i, "text-anchor": anchor, text: line }, g));
+          (narrow ? under.split(", ").slice(0, hl < 72 ? 1 : 2) : [under]).forEach((line, i) => s("text", { class: "lx-tx-3", x, y: y + 16 + 14 * i, "text-anchor": anchor, text: line }, g));
         }
       }
       if (pile && hl >= 92) for (const [n0, side] of [[pile.below, "left"], [pile.above, "right"]]) if (n0) {

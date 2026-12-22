@@ -183,7 +183,7 @@ try {
     ["the page claims a negative over a cut session", [["      if (rep.cut > 0) return null;\n", ""]]],
     ["the page drops the floor", [["(rep.cut > 0 ? \"at least \" : \"\")", "\"\""]]],
     ["the chip left off the row", [["peersChip(c), againChip(c)].filter(Boolean)", "peersChip(c)].filter(Boolean)"]]],
-    ["the detail line left out", [["      if (again) notes.append(note(again));\n", ""]]],
+    ["the detail line left out", [["    if (again) past.append(el(\"p\", \"\", again));\n", ""]]],
   ];
   for (const [name, edits] of PAGE_PLANTS) {
     let src = PAGE;

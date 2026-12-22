@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import vm from "node:vm";
 import { chromium } from "playwright";
 import { hasNoEarnings } from "../shared/flows-premium.js";
-import { openDesk, showView, chain, syxChain, engineBlock, nvdaAfter, REPO } from "./desk-fixtures.mjs";
+import { openDesk, showView, chain, syxChain, engineBlock, nvdaAfter, REPO, landed } from "./desk-fixtures.mjs";
 
 const require = createRequire(import.meta.url);
 const AXE = fs.readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
@@ -255,7 +255,7 @@ try {
       ok(f.sideways <= 0, "and the page does not scroll sideways");
       ok((await readMarks(page)).every((m) => m.state === "unknown" && m.text === UNREAD_MARK), "every line under it says the same, a dash and its reason");
       await page.locator("#dkShowAll").click();
-      await page.waitForSelector(".dk-all-dlg[open]");
+      await landed(page, ".dk-all-dlg[open]");
       const dlg = await page.evaluate(() => {
         const d = document.querySelector(".dk-all-dlg").getBoundingClientRect(), n = document.querySelector(".dk-all-dlg .dk-row:not([hidden]) .dk-earn"), q = (n.querySelector("svg") || n).getBoundingClientRect();
         return { says: document.getElementById("dkAllReport").textContent.replace(/\s+/g, " ").trim(), mark: n.textContent.replace(/\s+/g, " ").trim(), state: n.dataset.state, seen: q.top >= d.top && q.bottom <= d.bottom && q.bottom <= innerHeight && q.height > 0, count: document.querySelectorAll(".dk-all-dlg .dk-row").length };

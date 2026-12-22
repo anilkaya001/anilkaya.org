@@ -355,7 +355,7 @@ CHECKS["recent-net"] = async (browser, mutate) => {
   const bad = [];
   const rows = W["flow-per-expiry"].map((q, i) => (i === 1 ? { ...q, call_premium: "1.00" } : q));
   const world = { ...W, "flow-per-expiry": rows };
-  const s = await open(browser, { mutate, world, url: "/flows/flowlab/#view=strikes&t=SYX101" });
+  const s = await open(browser, { mutate, world, width: 1440, height: 1200, url: "/flows/flowlab/#view=strikes&t=SYX101" });
   await until(s.page, () => !!document.querySelector("#flRecentB .lx-tr[data-e]"));
   await settle(s.page, 200);
   const body = await memberBody("/api/flows/flowlab/name?t=SYX101&view=recent", world);
@@ -796,7 +796,7 @@ const MUTANTS = [
   [85, "routing-codes", "flows-flowlab.css", ".fl:not([data-one]) .fl-codes, .fl-panel[data-alone]", ".fl-panel[data-alone]"],
   [86, "hash", FLOWLAB_JS, "    const v = OLD[q.get(\"view\")] || q.get(\"view\");", "    const v = q.get(\"view\");"],
   [87, "banners", FLOWLAB_JS, "    else if (rec.stale) top.push(topBlock(\"kept\", fill(STATES.kept, { TRT: at }) + reasonText(rec.stale)));\n", "\n"],
-  [88, "banners", FLOWLAB_JS, "    if (rec.held) top.push(topBlock(\"earlier\", fill(STATES.earlier, { date: sessionOf(rec.body) }) + reasonText(rec.held)));\n", ""],
+  [88, "banners", FLOWLAB_JS, " : topBlock(\"earlier\", fill(STATES.earlier, { date: sessionOf(rec.body) }) + reasonText(rec.held)));", " : topBlock(\"stored\", fill(STATES.stored, { date: sessionOf(rec.body) })));"],
   [91, "groups", FLOWLAB_JS, "{ tone: \"white\", w: 2.4, k: Math.abs(v) / max(), cap: \"butt\" }", "{ tone: v > 0 ? \"up\" : \"down\", w: 2.4, k: Math.abs(v) / max(), cap: \"butt\" }"],
   [113, "groups", SCENE_JS, "{ tone: \"white\", w: Math.min(3, cw * 0.3), k: Math.abs(q) / max, cap: \"butt\" }", "{ tone: q > 0 ? \"up\" : \"down\", w: Math.min(3, cw * 0.3), k: Math.abs(q) / max, cap: \"butt\" }"],
   [92, "groups", FLOWLAB_JS, "    meta(\"flGroups\", groupLine(rec));", "    meta(\"flGroups\", \"\");"],

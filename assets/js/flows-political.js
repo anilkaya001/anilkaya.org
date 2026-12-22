@@ -57,7 +57,7 @@
     s("path", { d: `M${f1(e - r)} ${f1(y - up * r * 0.7)}H${f1(e + r)}L${f1(e)} ${f1(y + up * r)}Z`, fill: on ? L.hot(tone) : L.hue(tone) }, g);
   }
   function streaks(svg, w, H, xs, o) {
-    const P = S.P, a = at(o.from || P.window.from), b = at(P.window.to), X = (d) => 2 + clamp((at(d) - a) / (b - a), 0, 1) * (w - 9), hits = [], mid = H / 2, g = s("g", null, svg), room = H / 2 - (H > 60 ? 6 : 3);
+    const P = S.P, a = at(o.from || P.window.from), b = at(P.window.to), X = (d) => 2 + clamp((at(d) - a) / (b - a), 0, 1) * (w - 9), hits = [], mid = H / 2, g = s("g", null, svg), room = H / 2 - (H > 60 ? 6 : 4.5);
     if (P.delay) s("rect", { class: "pl-dark", x: f1(2 + (b - P.delay - a) / (b - a) * (w - 9)), y: 0, width: f1(P.delay / (b - a) * (w - 9) + 7), height: H }, g);
     if (xs.length) s("path", { class: "lx-hair", d: `M0 ${Math.round(mid) + 0.5}H${w}` }, g);
     for (const way of [1, -1]) {
@@ -77,7 +77,7 @@
     f(n, r, c) {
       box(n, c.w, c.h, [c.w, c.h, S.P.window.to, r.t, r.x.length].join("|"), (svg) => {
         n.plHit = streaks(svg, c.w, c.h, r.x, {}).hits;
-        if (!r.x.length) s("text", { class: "lx-tx-3", x: 4, y: f1(c.h / 2 + 4), text: r.read ? "none filed in the window" : "its dates are not stored" }, svg);
+        if (!r.x.length) s("text", { class: "lx-tx-3", x: 4, y: f1(c.h / 2 + 4), text: r.read ? "none filed in the window" : F.int(r.b) + " bought, " + F.int(r.s) + " sold; dates not stored" }, svg);
       });
     },
   });
@@ -94,7 +94,7 @@
     },
   });
   const cols = (w, coarse) => (w < 560 && B.tall(coarse) ? [
-    cell.name({ min: 66, fr: 0.01, firm: false, size: 16 }), trailCell({ min: 150 }), { k: "f", t: "Filers", min: 34, by: (r) => r.f, f: (n, r) => put(n, F.int(r.f)) },
+    B.under({ min: w < 320 ? 84 : 100, fr: 0.01 }), trailCell({ min: 140, w: "minmax(140px, 1fr)" }), { k: "f", t: "Filers", min: 34, by: (r) => r.f, f: (n, r) => put(n, F.int(r.f)) },
   ] : [
     cell.name({ min: 150, fr: 0.26 }), trailCell({ min: w > 1100 ? 520 : w > 760 ? 400 : 240 }), netCell(),
     { k: "nt", t: "Least to most", l: false, min: 128, p: 3, by: (r) => r.hi, f: (n, r) => put(n, r.lo === null ? null : net(r.lo) + " to " + net(r.hi)) },
@@ -153,7 +153,8 @@
       const P = S.P, a = at(P.window.from), b = at(P.window.to), g0 = s("g", { transform: `translate(0 ${f1(top + 4)})` }, svg), band = streaks(g0, W - tag, low, r.x, { on: true }), X = band.X, g = s("g", null, svg);
       if (dates && dates.length > 2) {
         const c = q.c.slice(-dates.length), pts = c.map((v, i) => [X(dates[i]), v]).filter((p, i) => at(dates[i]) >= a), lo = Math.min(...pts.map((p) => p[1])), hi = Math.max(...pts.map((p) => p[1])), Y = (v) => 12 + (hi - v) / ((hi - lo) || 1) * (top - 26), line = pts.map((p) => [p[0], Y(p[1])]), e = line[line.length - 1];
-        for (const v of B.ticks(lo, hi, 2).at) { const y = Math.round(Y(v)) + 0.5; s("path", { class: "lx-hair", d: `M0 ${y}H${W - tag}` }, g); B.scale(g, y, F.px(v, v >= 1000 ? 0 : 2), line, top); }
+        const t = B.ticks(lo, hi, 2);
+        for (const v of t.at) { const y = Math.round(Y(v)) + 0.5; s("path", { class: "lx-hair", d: `M0 ${y}H${W - tag}` }, g); B.scale(g, y, F.px(v, t.by >= 1 ? 0 : 2), line, top); }
         B.trace(g, line, { tone: "white", w: 1.5, k: 0.6, base: top, under: L.fade(svg, "white", 0.1, 0, L.nextId("p")) });
         point(g, e[0], e[1], { tone: "white", r: 2.2 });
         s("text", { class: "lx-tx-1", x: W, y: f1(e[1] + 4), "text-anchor": "end", text: F.px(c[c.length - 1], 2) }, g);
@@ -232,8 +233,8 @@
   }
 
   const newCols = (w, coarse) => (w < 560 && B.tall(coarse) ? [
-    cell.name({ min: 84, firm: false }),
-    { k: "d", t: "Traded for", l: true, min: 118, w: "minmax(118px, 1fr)", f: (n, r) => sided(n, r.side, r.lo, r.hi) },
+    B.under({ min: 92 }),
+    { k: "d", t: "Traded for", l: true, min: 110, w: "minmax(110px, 0.6fr)", f: (n, r) => sided(n, r.side, r.lo, r.hi) },
     { k: "g", t: "Days", min: 40, f: (n, r) => put(n, known(r.lag) ? F.int(r.lag) : null) },
     { k: "b", t: "Filed", min: 48, f: (n, r) => put(n, r.filed ? F.day(r.filed) : null) },
   ] : [
@@ -253,10 +254,11 @@
     B.rest($("plNewM"), P.unlisted ? P.unlisted + " others name no stock" : "to " + F.day(P.latest));
   }
 
+  const lead = (P) => P.rows.reduce((a, r) => (!a || r.f > a.f ? r : a), null);
   function sentence() {
     const P = S.P;
     if (!P || P.status !== "ok") return P && P.status === "quiet" ? "No filing in the window names a stock." : lack();
-    const top = P.rows.reduce((a, r) => (!a || r.f > a.f ? r : a), null);
+    const top = lead(P);
     return top ? top.t + " drew " + F.int(top.f) + (top.f === 1 ? " filer; " : " filers; ") + (known(P.delay) ? "the typical trade was " + F.px(P.delay, 0) + " days old when filed." : "no filing states its delay.") : "No filing in the window names a stock.";
   }
   function paint() {
@@ -265,7 +267,7 @@
     $("plMeta").textContent = S.P && S.P.session ? F.day(S.P.session) + " close" : "";
     if (!ok) { list = one = fresh = null; for (const id of ["plTrB", "plOneB", "plNewB"]) { const n = $(id); if (S.pending) B.wait(n); else B.absent(n, S.bad ? "not read" : "nothing to show"); } return; }
     S.top = Math.max(1, ...S.P.rows.flatMap((r) => [Math.abs(r.lo || 0), Math.abs(r.hi || 0)]));
-    if (!S.P.rows.some((r) => r.t === S.one)) { const asked = new URLSearchParams(location.hash.slice(1)).get("t"); S.one = (S.P.rows.find((r) => r.t === asked) || S.P.rows.find((r) => r.x.length > 1) || S.P.rows[0]).t; }
+    if (!S.P.rows.some((r) => r.t === S.one)) { const asked = new URLSearchParams(location.hash.slice(1)).get("t"); S.one = (S.P.rows.find((r) => r.t === asked) || [lead(S.P), ...S.P.rows].find((r) => r.x.length > 1) || S.P.rows[0]).t; }
     paintTrail();
     paintOne();
     paintNew();

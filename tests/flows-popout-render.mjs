@@ -12,7 +12,8 @@ const eq = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
 
 const FILE = "assets/js/flows-popout.js", BEAM = "assets/js/flows-lux-net.js";
 const HTML = PAGES.networkPage({ username: "test" });
-const ROWS = windowsOf(120, 7);
+const SIDELESS = "SYB950";
+const ROWS = windowsOf(120, 7).map((r, i, all) => (i === 3 ? { ...r, t: SIDELESS, oc: SIDELESS + "|" + r.oc, askPrem: null, bidPrem: null } : r));
 const SECTOR = new Map(NAMES);
 const near = (a, b) => Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(a), Math.abs(b));
 const sum = (list, f) => list.reduce((a, r) => a + f(r), 0);
@@ -128,7 +129,7 @@ async function pageProblems(opts = {}) {
     if (v.rows.some((r) => r.sector !== null && r.sector !== SECTOR.get(r.t))) bad.push(tag + ": a path names another sector");
     if (v.count !== v.rows.length + " of " + PATHS.length || v.more !== "+" + (PATHS.length - v.rows.length) + " more paths") bad.push(tag + ": the count says " + v.count + " and the foot " + v.more);
     if (v.say !== SENTENCE || v.last !== RANGE) bad.push(tag + ": the answer is " + v.say + " " + v.last);
-    if (!v.meta.includes(ROWS.length + " windows") || !v.meta.includes(new Set(PATHS.map((p) => p.t)).size + " names")) bad.push(tag + ": the meta says " + v.meta);
+    if (!v.meta.includes(ROWS.length + " windows") || !v.meta.includes(new Set(ROWS.map((r) => r.t)).size + " names")) bad.push(tag + ": the meta says " + v.meta);
     bad.push(...pictureProblems(v, tag, SIDED));
     if (JSON.stringify(v.h1) !== '["Flow network"]') bad.push(tag + ": headings " + v.h1.join("|"));
     if (v.page[1] > 1 || (!opts.coarse && v.page[0] > 1)) bad.push(tag + ": the page scrolls by " + v.page.join(", "));
@@ -246,6 +247,7 @@ try {
   eq(await railProblems(), [], "a window that arrives is merged once and lights its own path, with no second read");
   const PLANTS = [
     ["the foot counts what is shown", pageProblems, [[FILE, 'at.more.textContent = "+" + F.int(n)', 'at.more.textContent = "+" + F.int(shown)']]],
+    ["a flagged name with no stated side is not counted", pageProblems, [[FILE, "names = new Set(S.rows.filter((r) => r && typeof r.t", "names = new Set(S.rows.filter((r) => r && (r.askPrem || r.bidPrem) && typeof r.t"]]],
     ["bearish premium printed with a rise", pageProblems, [[FILE, 'r.tone < 0 ? "\\u25bc " : "")', 'r.tone < 0 ? "\\u25b2 " : "")']]],
     ["a chosen name leaves every path", (f) => pageProblems({ deep: true, files: f }), [[FILE, "own = through(S.ways, S.node, m.layers)", "own = through(S.ways, null, m.layers)"]]],
     ["the expiry switch does not reach the list", (f) => pageProblems({ deep: true, files: f }), [[FILE, "if (turned) paint(); else rows();", "rows();"]]],

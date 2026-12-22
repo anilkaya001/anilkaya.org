@@ -25,6 +25,9 @@
         s("text", { class: "lx-tx-3", x: f1(px), y: H - 8, "text-anchor": "middle", text: t.label }, svg);
       }
       const P = pts.map((q, i) => ({ x: x(X[q.i]), c: y(q.c), p: y(q.p), net: q.c - q.p, gap: i > 0 && q.i !== pts[i - 1].i + 1 }));
+      const e = P[P.length - 1], end = pts[pts.length - 1], net = end.c - end.p, tn = toneOf(net);
+      const tags = [{ y: e.c, k: "Calls", v: end.c }, { y: e.p, k: "Puts", v: end.p }, { y: (e.c + e.p) / 2, k: "Net", v: net, net: true }];
+      M.spread(tags, 40, yT + 12, yB - 14);
       const each = (get) => runs(P.flatMap((q) => (q.gap ? [null, get(q)] : [get(q)]))).filter((run) => run.length > 1);
       for (const v of M.ticks(lo, hi, H > 420 ? 5 : 3)) {
         const gy = Math.round(y(v)) + 0.5;
@@ -33,6 +36,7 @@
         const text = v === 0 ? "0" : usdS(v).replace(/\.0(?=\D*$)/, ""), wideText = 14 + 6.2 * text.length;
         const crossed = P.some((q, i) => i && P[i - 1].x < wideText && ["c", "p"].some((k) => Math.min(P[i - 1][k], q[k]) < gy + 1 && Math.max(P[i - 1][k], q[k]) > gy - 16));
         if (!crossed) s("text", { class: "lx-tx-3", x: 14, y: gy - 5, text }, svg);
+        else if (tags.every((t) => Math.abs(t.y - gy) > 25)) s("text", { class: "lx-tx-3", x: x1 + 13, y: gy + 3, text }, svg);
       }
       const fill = { up: "", down: "", flat: "" }, rays = { up: [], down: [], flat: [] }, big = Math.max(...P.map((q) => Math.abs(q.net))) || 1, poly = (list) => "M" + list.map((q) => f1(q[0]) + " " + f1(q[1])).join("L") + "Z";
       for (let i = 1; i < P.length; i++) {
@@ -53,14 +57,11 @@
       }
       P.forEach((q, i) => { if (i === P.length - 1) return; const tone = toneOf(q.net), k = Math.min(3, Math.floor(4 * Math.abs(q.net) / big)); (rays[tone][k] = rays[tone][k] || []).push(`M${f1(q.x)} ${f1(q.c)}V${f1(q.p)}`); });
       for (const tone of ["up", "down"]) rays[tone].forEach((d, k) => { if (d) s("path", { d: d.join(""), stroke: hue(tone), "stroke-width": 1, "stroke-opacity": [0.1, 0.18, 0.28, 0.4][k], fill: "none" }, svg); });
-      const e = P[P.length - 1], end = pts[pts.length - 1], net = end.c - end.p, tn = toneOf(net);
       for (const run of each((q) => [q.x, q.c])) beam(svg, pathOf(run), { tone: "up", w: 1.7, k: 0.7 });
       for (const run of each((q) => [q.x, q.p])) beam(svg, pathOf(run), { tone: "down", w: 1.7, k: 0.7 });
       beam(svg, `M${f1(e.x)} ${f1(e.c)}V${f1(e.p)}`, { tone: tn, w: 2.2, k: 1, cap: "butt" });
       point(svg, e.x, e.c, { tone: "up", r: 3, k: 1 });
       point(svg, e.x, e.p, { tone: "down", r: 3, k: 1 });
-      const tags = [{ y: e.c, k: "Calls", v: end.c }, { y: e.p, k: "Puts", v: end.p }, { y: (e.c + e.p) / 2, k: "Net", v: net, net: true }];
-      M.spread(tags, 40, yT + 12, yB - 14);
       for (const t of tags) {
         const g = s("g", null, svg);
         s("text", { class: "lx-tx-2", x: x1 + 13, y: f1(t.y - 6), text: t.k }, g);
@@ -74,7 +75,7 @@
         for (const run of runs(ps.flatMap((q, i) => (i && q[0] !== ps[i - 1][0] + 1 ? [null, line.get(q[0])] : [line.get(q[0])])))) if (run.length > 1) beam(svg, pathOf(run), { tone: "white", w: 1.2, k: 0.25 });
         point(svg, z[0], z[1], { tone: "white", r: 2, k: 0.6 });
         s("text", { class: "lx-tx-2", x: x1 + 13, y: f1(z[1] - 2), text: o.priceName }, svg);
-        s("text", { class: "lx-tag", x: x1 + 13, y: f1(z[1] + 13), text: F.px(ps[ps.length - 1][1], 2) }, svg);
+        s("text", { class: "lx-tag", x: x1 + 13, y: f1(z[1] + 13), text: F.px(num(o.last) === null ? ps[ps.length - 1][1] : o.last, 2) }, svg);
         s("path", { class: "lx-hair", d: `M0 ${price + 0.5}H${x1}` }, svg);
       }
       K.trace(el, svg, {
@@ -144,6 +145,17 @@
       on: (r) => r.k === pick,
       pick(r) { pick = r.k; paint(); if (kit.phone()) panel.scrollIntoView({ block: "start" }); return true; },
     }, { title: "The session's tide by book", word: "more books" });
+    const funds = kit.list(kit.body("Funds"), {
+      label: "Fund shares created and redeemed", key: (r) => r.t, href: (r) => kit.open(r.t), fill: [24, 40],
+      said: (r) => r.t + ", " + F.day(r.day) + ", " + (r.usd === 0 ? "none created or redeemed" : usdS(r.usd) + (r.usd > 0 ? " created" : " redeemed")) + ". Open its page.",
+      cols: () => [
+        { k: "t", t: "Fund", l: true, lead: true, min: 90, w: "minmax(90px, 0.6fr)", p: 0, f(n, r) { const key = r.t + r.day; if (n.mkL === key) return; n.mkL = key; n.replaceChildren(...[n.querySelector(".lx-go"), h("b", { class: "lx-tk" }, r.t), h("small", { class: "lx-tf" }, r.day ? F.day(r.day) : DASH)].filter(Boolean)); } },
+        T.cell.text((r) => F.money(r.usd, true), { k: "u", t: "Created", min: 66, p: 0, said: "Value of the fund's shares created on that day; below zero, redeemed" }),
+        T.cell.text((r) => (r.sum === null ? null : F.money(r.sum, true)), { k: "c", t: "20 sessions", min: 68, p: 1, said: "The same, summed over 20 sessions" }),
+        T.cell.range((r) => ({ v: r.z, lo: -1, hi: 1, said: r.z === null ? null : F.px(Math.abs(r.z), 1) + " standard deviations " + (r.z < 0 ? "under" : "over") + " its earlier 20-session sums, " + r.n + " of them", why: "Too few earlier sums to place it" }), { k: "z", t: "Against its past", min: 84, w: "minmax(84px, 1fr)", p: 3, half: 3, tone: "white", said: "Its 20-session sum against its earlier ones; brackets are one standard deviation" }),
+        T.cell.money((r) => r.net, { k: "net", t: "Options net", min: 68, p: 0, said: "Net premium in the fund's own options in the live session" }),
+      ],
+    }, { title: "Fund shares created and redeemed", word: "more funds" });
     const sectors = kit.list(kit.body("Breadth"), {
       label: "Breadth by sector", key: (r) => r.name, fill: [24, 40], sorts: true,
       cols: () => [
@@ -180,8 +192,9 @@
 
     function paint() {
       const t = M.tideNow(D);
+      moved();
       if (!t.market) { if (D.live !== undefined || D.pulse !== undefined) { const key = M.unread(D.live) ? "live" : "pulse"; kit.gone(body, key, "The session's tide"); kit.gone(kit.body("Books"), key, "The books"); } impact(); breadth(); return; }
-      const all = [["market", "Whole market", "Every listed option", t.market], ["zero", "0DTE", "Options that expire today", t.zero], ["week", "This week", "Options that expire inside a week", t.week], ["SPY", "S&P 500 names", "The stocks SPY holds, not SPY's own options", t.held.SPY], ["QQQ", "Nasdaq-100 names", "The stocks QQQ holds, not QQQ's own options", t.held.QQQ], ["IWM", "Russell names", "The stocks IWM holds, not IWM's own options", t.held.IWM], ["DIA", "Dow names", "The stocks DIA holds, not DIA's own options", t.held.DIA]];
+      const all = [["market", "Whole market", "The feed's running total across listed options, after its own filter", t.market], ["zero", "0DTE", "Options that expire today", t.zero], ["week", "This week", "Options that expire inside a week", t.week], ["SPY", "S&P 500 names", "The stocks SPY holds, not SPY's own options", t.held.SPY], ["QQQ", "Nasdaq-100 names", "The stocks QQQ holds, not QQQ's own options", t.held.QQQ], ["IWM", "Russell names", "The stocks IWM holds, not IWM's own options", t.held.IWM], ["DIA", "Dow names", "The stocks DIA holds, not DIA's own options", t.held.DIA]];
       list = all.filter(([, , , b]) => b && b.n >= 2).map(([k, name, note, b]) => ({ k, name, note, b, call: M.lastOf(b.call), put: M.lastOf(b.put), net: M.lastOf(b.net) }));
       const now = list.find((r) => r.k === pick) || list[0];
       if (!now) { for (const id of ["Tide", "Books"]) kit.hush(kit.body(id), id === "Tide" ? "The session has one reading so far" : "No book has a line yet"); return; }
@@ -195,11 +208,19 @@
       kit.note("Tide", now.b.day ? F.day(now.b.day) + (at && F.time(at) !== DASH ? ", " + F.time(at) : "") : "", whole ? null : h("button", { type: "button", class: "ui-more mk-back", onclick: () => { pick = "market"; paint(); } }, "Whole market"));
       line.replaceChildren(facts(whole ? [["Session high", usdS(t.hi)], ["low", usdS(t.lo)], t.zero ? ["0DTE", usdS(M.lastOf(t.zero.net)), toneOf(M.lastOf(t.zero.net))] : null, t.prev ? [weekday(t.prev.d) + " close", usdS(t.prev.net), toneOf(t.prev.net)] : null, t.mid === null ? null : [t.past.length > 240 ? "year's median" : "median of " + t.past.length, usdS(t.mid)], t.stand ? ["percentile", M.nth(t.stand.pct) + " of " + t.stand.n] : null]
         : [["Session high", usdS(Math.max(...span))], ["low", usdS(Math.min(...span))]]));
-      const twin = t.held.QQQ, own = twin && twin.px && twin.t.length === now.b.t.length && twin.day === now.b.day ? twin.px : null, strip = own ? null : pathFor(D, now.b);
-      chart(plot, now.b, { label: now.name + ": net premium in calls and puts through the session.", price: own || strip, priceName: "QQQ" });
+      const twin = t.held.QQQ, own = twin && twin.px && twin.t.length === now.b.t.length && twin.day === now.b.day ? twin.px : null, strip = own ? null : pathFor(D, now.b), Q = M.fund(D, "QQQ");
+      chart(plot, now.b, { label: now.name + ": net premium in calls and puts through the session.", price: own || strip, priceName: "QQQ", last: Q.day === now.b.day ? Q.px : null });
       if (whole) year(ledger, t); else ledger.hidden = true;
       impact();
       breadth();
+    }
+
+    function moved() {
+      const rows = M.created(D), box = kit.body("Funds");
+      if (!rows.length) { if (D.regime !== undefined) { if (M.okFeed(D.regime)) kit.hush(box, "The feed returned no fund flows"); else kit.gone(box, "regime", "Fund shares"); } return; }
+      kit.back(box);
+      funds.set(rows);
+      kit.say("Funds", M.createdSaid(rows), "Shares created and redeemed");
     }
 
     function impact() {
@@ -226,11 +247,12 @@
       const m = M.okFeed(D.market), rows = M.sectorBreadth(D.universe), b = kit.body("Breadth");
       if (!rows.length) { if (D.universe !== undefined) kit.gone(b, "universe", "Breadth"); return; }
       kit.back(b);
+      b.style.setProperty("--n", rows.length);
       sectors.set(rows);
       const U = D.universe, tilt = M.column(U, "tilt"), size = M.column(U, "mcap"), big = U.t.map((t, i) => ({ t, v: tilt[i], m: size[i] })).filter((r) => num(r.v) !== null && r.m >= 5e10).sort((a, b) => a.v - b.v), b0 = m && m.breadth;
       const ends = (list) => h("span", { title: "Largest net premium for their own premium, among companies worth over $50B" }, list.flatMap((r) => [h("a", { href: kit.open(r.t) }, r.t), " " + F.pct(r.v, 0, true) + "  "]));
       if (b0) crowd.h.replaceChildren(h("span", null, h("b", { "data-tone": "down" }, F.int(b0.bear)), " sold"), h("span", null, "bought ", h("b", { "data-tone": "up" }, F.int(b0.bull))));
-      if (big.length > 12) crowd.f.replaceChildren(ends(big.slice(0, 4)), ends(big.slice(-4).reverse()));
+      if (big.length > 12) for (const n of [4, 3, 2]) { crowd.f.replaceChildren(ends(big.slice(0, n)), ends(big.slice(-n).reverse())); if (crowd.f.scrollWidth <= crowd.f.clientWidth) break; }
       L.spectrum(crowd.p, tilt, { label: "Every screened name by net premium over its own premium, most sold first." });
       const told = M.breadthSaid(m, rows);
       kit.say("Breadth", told || "Breadth by sector", told ? told.replace(/;.*$/, ".") : null);

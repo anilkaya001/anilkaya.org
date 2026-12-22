@@ -38,8 +38,10 @@ function market() {
 }
 
 function flagged() {
-  const next = dice(11), all = range(58, (i) => [6 + 126 * ((i + next()) / 58), 76 - 58 * next() ** 2.2, next()]);
-  return level(82) + lines(range(6, (i) => [[6 + i * 25, 82], [6 + i * 25, 79]]), "e") + line([[134, 6], [134, 82]], "h") + dots(all.filter((p) => p[1] > 54), "d1") + dots(all.filter((p) => p[1] <= 54 && p[1] > 32), "d2") + dots([...all.filter((p) => p[1] <= 32), [130, 48], [126, 61]], "d3");
+  const next = dice(11), pins = range(44, (i) => [8 + 122 * ((i + next()) / 44), next() < 0.46 ? 1 : -1, 3 + 15 * next() ** 3]).concat([[52, 1, 32], [38, -1, 20], [112, -1, 17]]).sort((a, b) => a[0] - b[0]);
+  let at = 68;
+  const run = pins.map(([x, side, h]) => [x, (at = Math.max(60, Math.min(84, at - side * h * 0.3)))]), tall = pins.filter((p) => p[2] > 16), rest = pins.filter((p) => p[2] <= 16);
+  return level(36) + lines(rest.map(([x, side, h]) => [[x, 36], [x, 36 - side * h]]), "b") + lines(tall.map(([x, side, h]) => [[x, 36], [x, 36 - side * h]]), "k") + dots(rest.map(([x, side, h]) => [x, 36 - side * h]), "d1") + dots(tall.map(([x, side, h]) => [x, 36 - side * h]), "d3") + line(run.flatMap(([x, y], i) => (i ? [[x, run[i - 1][1]], [x, y]] : [[x, y]])), "c") + line([[134, 4], [134, 86]], "h");
 }
 
 function network() {

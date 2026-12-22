@@ -145,7 +145,7 @@ async function battery(browser, served = {}) {
     const read = Object.values(FUNNEL).reduce((a, b) => a + b, 0), stops = [];
     FALL_FUNNEL.reduce((rest, k) => { if (k !== "pass") rest -= FUNNEL[k]; stops.push([k, rest]); return rest; }, read);
     const after = (k) => int(stops.find(([q]) => q === k)[1]);
-    want(s.say === "Of " + formatScaled(read, compactDp, "") + " prints on Dec 4, 410 passed every gate and 9 scored strong." && s.stamp === "Stored session", "SENTENCE: the session in one line (" + s.say + " | " + s.stamp + ")");
+    want(s.say === "Of " + formatScaled(read, compactDp, "") + " prints on Dec 4, 410 passed and 3 clusters scored strong." && s.stamp === "Stored session", "SENTENCE: the session in one line (" + s.say + " | " + s.stamp + ")");
     want(JSON.stringify(s.gates) === JSON.stringify([int(read), after("extended"), after("fund"), after("small"), after("not-bought"), after("not-otm"), after("tenor"), after("seasoned"), "410", "49", "9"]), "CASCADE: what is left after each gate, then the flagged and the strong (" + s.gates.join(" ") + ")");
     want(JSON.stringify([...s.lit].sort()) === JSON.stringify(DOC.clusters.map((c) => c.id).sort()), "LIGHTS: one for each strong cluster (" + s.lit.join(" ") + ")");
     want(JSON.stringify(s.tiles) === JSON.stringify(["410 \u00b7 " + money(1450000000), "49 \u00b7 " + money(550000000), "9 \u00b7 " + money(150000000), "3"]), "PREMIUM: what passed, was flagged and was strong, and the clusters (" + s.tiles.join(" | ") + ")");
@@ -157,23 +157,23 @@ async function battery(browser, served = {}) {
     ]), "CLUSTERS: in the archive's order, with side, expiry, prints, premium, when strong in TRT, the last measured close and score (" + JSON.stringify(s.rows) + ")");
     want(s.foot.startsWith("Showing 3 of 3 \u00b7 2 weaker not kept"), "CUT: the clusters not kept are counted (" + s.foot + ")");
     const a = await page.evaluate(() => ({ t: document.getElementById("wfCardT").textContent, meta: document.querySelector("#wfCardH .lx-meta").textContent, go: document.querySelector("#wfCardH .wf-go a").getAttribute("href"), lead: document.querySelector(".wf-dl").textContent,
-      out: [...document.querySelectorAll("#wfDetail .wf-out .lx-cell")].map((c) => [c.firstChild.textContent, c.querySelector("b").textContent, c.title]), by: (document.querySelector(".wf-note-by span") || {}).textContent, note: (document.querySelector(".wf-dnnt") || {}).textContent }));
+      out: [...document.querySelectorAll("#wfDetail .wf-out .lx-cell")].map((c) => [c.firstChild.textContent, c.querySelector("b").textContent, c.title]), by: (document.querySelector(".wf-note-by span") || {}).textContent, when: (document.querySelector(".wf-note-by small") || {}).textContent, note: (document.querySelector(".wf-dnnt") || {}).textContent }));
     const f = await page.evaluate(figsOf);
     want(a.t === "SYX303 calls" && a.meta === "Jan 15 \u00b7 $142.5" && a.go === "/flows/ticker/?t=SYX303" && a.lead === "91strong " + hm(c0.ss) + " TRT" + money(c0.pc), "CARD: the strongest cluster opens, its expiry, best strike, score, time and premium (" + JSON.stringify(a) + ")");
     want(f.Prints === "5 at 3 strikes" && f.Contracts === "900" && f.Sweeps === "2" && f.Distance === "2.4 typical moves" && f["IV vs 30-day"] === M + "3.2 pts" && f["IV percentile"] === "8" && f["Stock then"] === "$123.45" && f["First print"] === hm(c0.first) + " TRT" && f["Headlines before"] === "none", "FIGURES: the best print against the name's own past, the stock then, the first print in TRT (" + JSON.stringify(f) + ")");
     want(JSON.stringify(a.out) === JSON.stringify([["By the close", "+1.42" + X, "+1.42 typical moves; +0.90 beyond the market"], ["Next close", M + "0.37" + X, M + "0.37 typical moves; " + M + "0.52 beyond the market"], ["Fifth close", "\u2014", "This close is not in yet"]]), "OUTCOME: signed the flagged way at each close measured, and beyond the market (" + JSON.stringify(a.out) + ")");
-    want(a.by === "Rule" && a.note === c0.note.text, "NOTE: the rule's note, as text (" + a.by + ": " + a.note + ")");
+    want(a.by === "Rule" && a.when === "written " + hm(c0.ss) + " TRT, as it turned strong" && a.note === c0.note.text, "NOTE: the rule's note, as text, dated to the moment it was written (" + a.by + ": " + a.note + ")");
     await page.click("#wfClusters .lx-tb .lx-tr:nth-child(2) .lx-go");
     await page.waitForFunction(() => document.getElementById("wfCardT").textContent === "SYX202 puts", null, { timeout: 4000 }).catch(() => {});
     const b = await page.evaluate(() => ({ t: document.getElementById("wfCardT").textContent, meta: document.querySelector("#wfCardH .lx-meta").textContent, none: (document.querySelector("#wfDetail .wf-out-n") || {}).textContent, note: !!document.querySelector("#wfDetail .wf-note"), on: document.querySelectorAll("#wfScene .wf-over circle").length }));
     const fb = await page.evaluate(figsOf);
-    want(b.t === "SYX202 puts" && b.meta === "Dec 11" && b.none === "Not measured: no price or typical move." && b.note === false && b.on === 1 && fb.Distance === "\u2014" && fb["Stock then"] === "\u2014" && fb.Sweeps === "none", "ABSENT: a put with no strike, norm, price or note says so and is ringed in the picture (" + JSON.stringify([b, fb]) + ")");
+    want(b.t === "SYX202 puts" && b.meta === "Dec 11" && b.none === "Not measured: no price or typical move." && b.note === false && b.on === 1 && fb.Distance === "\u2014 no typical day" && fb["IV percentile"] === "\u2014 not known" && fb["Stock then"] === "\u2014" && fb.Sweeps === "none", "ABSENT: a put with no strike, norm, price or note says so and is ringed in the picture (" + JSON.stringify([b, fb]) + ")");
     await page.click("#wfClusters .lx-tb .lx-tr:nth-child(3) .lx-go");
     await page.waitForFunction(() => document.getElementById("wfCardT").textContent === "SYX101 calls", null, { timeout: 4000 }).catch(() => {});
     want(await page.evaluate(() => (document.querySelector(".wf-note-by span") || {}).textContent) === "Neuron", "the Neuron's note is marked as the Neuron's");
 
     const strip = await page.evaluate(() => ({ state: document.querySelector("#wfLive").dataset.state, t: document.querySelector("#wfLiveT").textContent, at: document.querySelector("#wfLiveAt").textContent, x: document.querySelector("#wfLiveX").textContent, title: document.querySelector("#wfLiveX").title, more: document.querySelector("#wfLiveMore").textContent, off: document.querySelector("#wfLiveMore").disabled }));
-    want(strip.state === "debrief" && strip.t === "Neuron debrief" && strip.at === "Dec 4" && strip.x === DOC.debrief.text, "DEBRIEF: the session's own debrief (" + JSON.stringify(strip) + ")");
+    want(strip.state === "debrief" && strip.t === "Neuron debrief" && strip.at === "" && strip.x === DOC.debrief.text, "DEBRIEF: the session's own debrief, under the session the page already names (" + JSON.stringify(strip) + ")");
     want(strip.title.startsWith("Model wording") && strip.title.endsWith(DOC.debrief.record) && strip.more === "Whole debrief" && strip.off === false, "with its source and the record in its title (" + strip.title + ")");
     await page.click("#wfLiveMore");
     await page.waitForSelector("#wfLiveDlg[open] .wf-lv1", { timeout: 8000 }).catch(() => {});
@@ -299,6 +299,8 @@ function sceneBattery(src) {
     want(c.rows[8].n === funnel.pass && c.rows[9].n === flag && c.rows[10].n === strong, "passed, flagged and strong are the rule's own counts");
     want(c.rows[8].pc === 3210 && c.rows[9].pc === 210 && c.rows[10].pc === 10, "with their premium");
     const live = plain(T.survivors(c.rows.map((x) => x.n), T.LINES));
+    const odd = plain(T.survivors([100000, 40, 9000, 0, 5], T.LINES));
+    if (!(odd[2] <= odd[1] && odd[3] === 0 && odd[4] === 0)) bad.push("a thread that has fallen comes back: " + odd.join(" "));
     want(live[0] === T.LINES && live.every((v, i) => (i === 0 || v <= live[i - 1]) && (c.rows[i].n > 0 ? v >= 1 : v === 0)), "threads never grow, and a ledge with prints keeps at least one");
   }
   want(plain(T.STEPS.flatMap((g) => g.out).concat("pass").sort()).join() === [...FALL_FUNNEL].sort().join(), "every gate of the rule is one ledge's, once");

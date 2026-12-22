@@ -14,9 +14,9 @@
     B.present(host);
     if (!list) {
       list = B.whole("mcIns", "Instruments", "pick one", (at, fit) => T.table(at, {
-        label: "Instruments", key: (r) => (r.band ? "=" + r.band : r.k), fill: fit ? [22, 34] : null, get scroll() { return !fit || B.flow(); }, fit, said: K.said, on: (r) => r.k === S.pick,
+        label: "Instruments", key: (r) => (r.band ? "=" + r.band : r.k), get fill() { return fit && !B.flow() ? [22, 34] : null; }, get scroll() { return !fit || B.flow(); }, fit, said: K.said, on: (r) => r.k === S.pick,
         pick: (r) => { if (!fit) B.shut(); S.pick = r.k; K.tabs.set("i", r.k); span = "days"; paint("markets"); K.loadLive(K.needed().filter((p) => p !== "board")); if (B.flow()) $("mcOne").scrollIntoView({ block: "start" }); },
-        cols: (w, coarse) => (w < 520 && B.tall(coarse) ? [K.COL.name(112, 1), K.COL.path({ min: 84, w: "84px" }), K.COL.two] : w < 380 ? [K.COL.name(130, 1), K.COL.last, K.COL.day] : [K.COL.name(130, 1.2), K.COL.last, K.COL.day, K.COL.typical({ p: 3 }), K.COL.q1(1), K.COL.rug({ p: 4 }), K.COL.path({ p: 2, min: 70, w: "minmax(70px, 0.7fr)" })]),
+        cols: (w, coarse) => (w < 520 && B.tall(coarse) ? [K.COL.name(112, 1), K.COL.path({ min: 84, w: "84px" }), K.COL.two] : w < 380 ? [K.COL.name(130, 1), K.COL.last, K.COL.day] : [K.COL.name(152, 1.2), K.COL.last, K.COL.day, K.COL.typical({ p: 3 }), K.COL.q1(1), K.COL.rug({ p: 4 }), K.COL.path({ p: 2, min: 70, w: "minmax(70px, 0.7fr)" })]),
       }), () => K.grouped(S.rows, false));
     }
     list.set(K.grouped(S.rows, host.clientWidth < 400));
@@ -121,7 +121,7 @@
     goodsRows = [...(day.length ? [{ band: "Spot, by day", note: at(day) ? F.day(at(day)) : "" }, ...day] : []), ...(month.length ? [{ band: "By month", note: at(month) ? LONG[F.day(at(month)).slice(0, 3)] : "" }, ...month] : [])];
     if (!goods) {
       goods = B.whole("mcGds", "Goods", "last price and change", (to, fit) => T.table(to, {
-        label: "Goods, last price and change", key: (r) => (r.band ? "=" + r.band : r.k), fill: fit ? [21, 42] : null, get scroll() { return !fit || B.flow(); }, fit,
+        label: "Goods, last price and change", key: (r) => (r.band ? "=" + r.band : r.k), get fill() { return fit && !B.flow() ? [21, 42] : null; }, get scroll() { return !fit || B.flow(); }, fit,
         cols: () => [
           { k: "t", t: "Name", l: true, min: 104, w: "minmax(104px, 1fr)", f: (n, r) => { put(n, r.name); T.why(n, r.none || (r.unit ? "In " + r.unit : null)); } },
           { k: "px", t: "Last", min: 62, f: (n, r) => { put(n, r.px); T.why(n, r.none || (r.unit ? "In " + r.unit : null)); } },
@@ -136,41 +136,68 @@
     B.rest($("mcGdsM"), C.brentWti && known(C.brentWti.value) ? "Brent less WTI " + F.px(C.brentWti.value, 2) : "");
   }
 
-  function drawContracts(every) {
-    return (el, W, H) => contracts(every.slice(0, W < 330 ? 2 : 3), el, W, H);
-  }
-  function contracts(set, el, W, H) {
-    const rel = set.map((c) => c.pts.map((p) => p[2] / c.pts[0][2] - 1)), all = rel.flat(), lo = Math.min(0, ...all), hi = Math.max(0, ...all), short = (l) => K.contract(l).replace(/^([A-Z][a-z]{2}) 20(\d{2})$/, "$1 \u2019$2");
-    const svg = L.svgIn(el, W, H, set.map((c) => c.name + ": " + c.pts.map((p) => K.contract(p[1]) + " " + K.px(p[2], c.dp)).join(", ")).join(". ")), gap = 24, w = (W - gap * (set.length - 1)) / set.length;
-    const most = Math.max(...set.map((q) => q.pts.length)), deep = H > 380 ? 26 * (most + 1) + 22 : 0, D = H - deep, Y = (v) => 30 + (hi - v) / ((hi - lo) || 1) * (D - 62);
-    set.forEach((c, i) => {
-      const x0 = i * (w + gap), n = c.pts.length, X = (j) => x0 + 3 + j / Math.max(1, n - 1) * (w - 6), g = s("g", null, svg), zero = Math.round(Y(0)) + 0.5, P = c.pts.map((p, j) => [X(j), Y(rel[i][j])]), e = rel[i][n - 1];
-      s("text", { class: "lx-tx-2", x: f1(x0), y: 9, text: c.name }, g);
-      s("text", { class: "lx-tx-1", x: f1(x0 + w), y: 9, "text-anchor": "end", text: F.pct(e, 1, true) }, g);
-      s("path", { class: "lx-ref", d: `M${f1(x0)} ${zero}H${f1(x0 + w)}` }, g);
-      beam(g, L.smooth(P), { tone: "white", w: 1.5, k: 0.55 });
-      P.forEach((p, j) => (c.pts[j][6] ? s("circle", { class: "bx-open", cx: f1(p[0]), cy: f1(p[1]), r: 2.4 }, g) : point(g, p[0], p[1], { tone: "white", r: 1.9, k: 0.5 })));
-      s("text", { class: "lx-tx-3", x: f1(x0), y: D - 4, text: short(c.pts[0][1]) }, g);
-      s("text", { class: "lx-tx-3", x: f1(x0 + w), y: D - 4, "text-anchor": "end", text: short(c.pts[n - 1][1]) }, g);
-      s("text", { class: "lx-tx-2", x: f1(x0), y: f1(P[0][1] + (e >= 0 ? 15 : -8)), text: K.px(c.pts[0][2], c.dp) }, g);
-      if (Math.abs(P[n - 1][1] - P[0][1]) > 4 || w > 110) s("text", { class: "lx-tx-2", x: f1(x0 + w), y: f1(P[n - 1][1] + (e >= 0 ? -8 : 15)), "text-anchor": "end", text: K.px(c.pts[n - 1][2], c.dp) }, g);
-      if (deep) [["Contract", "Settled", "Open"], ...c.pts.map((p) => [short(p[1]), K.px(p[2], c.dp), known(p[5]) ? F.num(p[5]) : U.DASH])].forEach((cells, j) => {
-        const y = D + 34 + j * 26;
-        s("path", { class: "lx-hair", d: `M${f1(x0)} ${Math.round(y + 8) + 0.5}H${f1(x0 + w)}` }, g);
-        [[x0, "start"], [x0 + w * 0.66, "end"], [x0 + w, "end"]].forEach(([x, a], q) => s("text", { class: j === 0 ? "lx-tx-3" : q === 1 ? "bx-n1" : "bx-n2", x: f1(x), y, "text-anchor": a, text: cells[q] }, g));
-      });
-    });
+  const monthAt = (label) => { const m = /^([A-Z][a-z]{2}) (\d{4})$/.exec(K.contract(label)); return m ? Number(m[2]) * 12 + Object.keys(LONG).indexOf(m[1]) : null; };
+  function drawContracts(set) {
+    return (el, W, H) => {
+      const short = (l) => K.contract(l).replace(/^([A-Z][a-z]{2}) 20(\d{2})$/, "$1 \u2019$2"), names = new Map(set.flatMap((c) => c.pts.map((p) => [monthAt(p[1]), p[1]]))), months = [...names.keys()].sort((a, b) => a - b), from = months[0], to = months[months.length - 1];
+      const rows = set.map((c) => ({ ...c, rel: c.pts.map((p) => p[2] / c.pts[0][2] - 1) })), all = rows.flatMap((c) => c.rel), lo = Math.min(0, ...all), hi = Math.max(0, ...all), deep = H > 380 ? 26 * (months.length + 1) + 12 : 0, D = H - deep, gl = 38, x1 = W - 62;
+      const X = (m) => gl + 3 + (m - from) / Math.max(1, to - from) * (x1 - gl - 6), Y = (v) => 12 + (hi - v) / ((hi - lo) || 1) * (D - 66);
+      const svg = L.svgIn(el, W, H, ""), g = s("g", null, svg);
+      const t = B.ticks(lo, hi, D > 220 ? 5 : 2);
+      for (const v of t.at) { const y = Math.round(Y(v)) + 0.5; s("path", { class: v ? "lx-hair" : "lx-ref", d: `M${gl} ${y}H${f1(x1)}` }, g); s("text", { class: "lx-tx-3", x: gl - 8, y: y + 4, "text-anchor": "end", text: v ? F.pct(v, t.by < 0.01 ? 1 : 0, true) : "0" }, g); }
+      let held = -99;
+      for (const m of rows[0].pts.map((p) => monthAt(p[1]))) { const x = X(m), first = m === from; if (x - (first ? 0 : 19) < held + 8) continue; held = x + (first ? 38 : 19); s("text", { class: "lx-tx-3", x: f1(x), y: D - 5, "text-anchor": m === from ? "start" : "middle", text: short(names.get(m)) }, g); }
+      const ends = rows.map((c, o) => { const v = c.rel[c.rel.length - 1]; return { c, o, v, x: X(monthAt(c.pts[c.pts.length - 1][1])), y: Y(v) + (v < 0 ? 15 : 3) }; }).sort((a, b) => a.x - b.x), columns = [];
+      for (const q of ends) { const last = columns[columns.length - 1]; if (last && q.x - last[0].x < 62) last.push(q); else columns.push([q]); }
+      for (const q of columns.flatMap((own) => B.spread(own, 28, 13, D - 32))) {
+        s("text", { class: "bx-n1", x: f1(q.x + 9), y: f1(q.y), text: F.pct(q.v, 1, true) }, g);
+        s("text", { class: "lx-tx-3", x: f1(q.x + 9), y: f1(q.y + 14), text: q.c.name }, g);
+      }
+      for (const c of rows) {
+        const P = c.pts.map((p, j) => [X(monthAt(p[1])), Y(c.rel[j])]);
+        beam(g, L.smooth(P), { tone: "white", w: 1.5, k: 0.55 });
+        P.forEach((p, j) => (c.pts[j][6] ? s("circle", { class: "bx-open", cx: f1(p[0]), cy: f1(p[1]), r: 2.4 }, g) : point(g, p[0], p[1], { tone: "white", r: 1.9, k: 0.5 })));
+      }
+      if (deep) {
+        const w = (W - 74) / rows.length, line = (j) => D + 24 + j * 26, put2 = (x, y, cls, text) => s("text", { class: cls, x: f1(x), y, "text-anchor": "end", text }, g);
+        s("text", { class: "lx-tx-3", x: 0, y: line(0), text: "Contract" }, g);
+        months.forEach((m, j) => { s("path", { class: "lx-hair", d: `M0 ${Math.round(line(j) + 8) + 0.5}H${W}` }, g); s("text", { class: "bx-n2", x: 0, y: line(j + 1), text: short(names.get(m)) }, g); });
+        rows.forEach((c, i) => {
+          const xr = 74 + (i + 1) * w, xp = xr - Math.min(64, w * 0.36);
+          put2(xp, line(0), "lx-tx-2", c.name);
+          put2(xr, line(0), "lx-tx-3", "open");
+          for (const p of c.pts) { const y = line(months.indexOf(monthAt(p[1])) + 1); put2(xp, y, "bx-n1", K.px(p[2], 2)); put2(xr, y, "bx-n2", known(p[5]) ? F.num(p[5]) : U.DASH); }
+        });
+      }
+      const cross = s("g", { "aria-hidden": "true" }, svg);
+      el.setAttribute("aria-label", "Futures prices against the first contract. " + rows.map((c) => c.name + ": " + c.pts.map((p) => K.contract(p[1]) + " " + K.px(p[2], 2)).join(", ")).join(". ") + ". Arrow keys read each contract month.");
+      el.bxAt = {
+        n: months.length, near: (x) => months.reduce((a, m, i) => (Math.abs(X(m) - x) < Math.abs(X(months[a]) - x) ? i : a), 0),
+        at(i) {
+          cross.replaceChildren();
+          if (i === null) { B.read($("mcCtrM"), null); return null; }
+          const m = months[i], x = Math.round(X(m)) + 0.5, got = rows.map((c) => ({ c, p: c.pts.find((p) => monthAt(p[1]) === m) })).filter((q) => q.p), text = short(names.get(m)) + "  " + got.map((q) => q.c.name + " " + K.px(q.p[2], 2)).join("  ");
+          s("path", { class: "lx-rule-r", d: `M${x} 0V${D - 18}` }, cross);
+          for (const q of got) point(cross, X(m), Y(q.p[2] / q.c.pts[0][2] - 1), { tone: "white", r: 2.8 });
+          B.read($("mcCtrM"), text);
+          return text;
+        },
+      };
+    };
   }
   function paintContracts() {
     const host = $("mcCtrB"), C = (S.macro && S.macro.futures && S.macro.futures.curves) || {};
-    const set = [["ES", "S&P 500", 0], ["CL", "Crude oil", 2], ["ZN", "10-year note", 2]].map(([k, name, dp]) => ({ k, name, dp, x: C[k] })).filter((c) => c.x && c.x.status === "ok" && Array.isArray(c.x.points) && c.x.points.length > 1).map((c) => ({ ...c, pts: c.x.points, spread: K.num(c.x.spread12), state: c.x.state }));
+    const set = [["ES", "S&P 500"], ["CL", "Crude oil"], ["ZN", "10-year"]].map(([k, name]) => ({ k, name, x: C[k] })).filter((c) => c.x && c.x.status === "ok" && Array.isArray(c.x.points)).map((c) => ({ ...c, pts: c.x.points.filter((p) => p[2] > 0 && monthAt(p[1]) !== null) })).filter((c) => c.pts.length > 1);
     if (!set.length) return B.absent(host, "Withheld: too few contracts were read.");
     B.present(host);
     let plot = host.querySelector(".lx-plot");
-    if (!plot) host.append(plot = h("div", { class: "lx-plot bx-fill" }));
+    if (!plot) {
+      host.append(plot = h("div", { class: "lx-plot bx-fill" }));
+      B.scrub(plot, { label: "Contract months", count: () => (plot.bxAt ? plot.bxAt.n : 0), near: (x) => (plot.bxAt ? plot.bxAt.near(x) : null), at: (i) => (plot.bxAt ? plot.bxAt.at(i) : null) });
+    }
     L.stage(plot, drawContracts(set));
     const days = [...new Set(set.flatMap((c) => c.pts.map((p) => p[3])).filter(Boolean))].sort();
-    B.rest($("mcCtrM"), "settled " + [...new Set([days[0], days[days.length - 1]])].map((d) => F.day(d)).join(" to ") + (host.clientWidth < 330 ? "" : MID + "against the first contract"));
+    B.rest($("mcCtrM"), "settled " + [...new Set([days[0], days[days.length - 1]])].map((d) => F.day(d)).join(" to ") + (B.roomy() || B.flow() ? MID + "against the first" : ""));
   }
 
   let prints = null;
@@ -182,7 +209,7 @@
     return { rows, lg };
   }
   const printCols = () => [
-    { k: "t", t: "Contract", l: true, min: 100, w: "minmax(100px, 1fr)", f: (n, r) => { if (n.bxK === r.k) return; n.bxK = r.k; n.replaceChildren(h("b", { class: "lx-tk bx-code is-s" }, r.k), h("small", { class: "lx-tf" }, r.name)); } },
+    { k: "t", t: "Contract", l: true, min: 100, w: "minmax(100px, 1fr)", f: K.nameCell },
     { k: "n", t: "Prints", min: 40, p: 1, f: (n, r) => put(n, F.int(r.n)) },
     { k: "c", t: "Contracts", min: 58, f: (n, r) => put(n, F.num(r.size)) },
     cell.share((r) => ({ v: r.bought, mark: 0.5, text: known(r.bought) ? F.pct(r.bought, 0) : null, why: "No side is stated", said: F.int(r.sides.buy[1]) + " bought, " + F.int(r.sides.sell[1]) + " sold, " + F.int(r.sides.none[1]) + " with no side" }), { k: "b", t: "Bought", min: 96, w: "minmax(96px, 1fr)", said: "Share of the contracts whose side is stated; the tick is half" }),
@@ -204,10 +231,10 @@
     if (!prints) {
       const all = B.more("", printSheet, "All large futures prints");
       $("mcPrn").querySelector(".ui-mod-h").append(all);
-      prints = T.table(host, { label: "Large futures prints by contract", key: (r) => r.k, get scroll() { return B.flow(); }, fill: [24, 32], cols: printCols, fit: (shown, n) => { all.textContent = shown < n ? "+" + (n - shown) + " more" : "All"; } });
+      prints = T.table(host, { label: "Large futures prints by contract", key: (r) => r.k, get scroll() { return B.flow(); }, get fill() { return B.flow() ? null : [24, 32]; }, cols: printCols, fit: (shown, n) => { all.textContent = shown < n ? "+" + (n - shown) + " more" : "All"; } });
     }
     prints.set(rows);
-    B.rest($("mcPrnM"), lg.window ? [...new Set(lg.window.map((t) => F.day(F.trtDay(t))))].join(" to ") : "");
+    B.rest($("mcPrnM"), lg.window ? [...new Set(lg.window.map((t) => F.day(F.trtDay(t))))].slice(B.roomy() || B.flow() ? 0 : -1).join(" to ") : "");
   }
 
   function interval(get, o) {
@@ -240,15 +267,48 @@
     const wide = B.WIDE.matches, axis = "\u2212" + F.pct(seasonTop, 0) + ", 0, +" + F.pct(seasonTop, 0);
     seasonRows = rows;
     const basis = B.flow() ? "past years, 95% interval" : "first open to last close, past years, 95% interval";
-    season = season || B.whole("mcSea", "Seasonality", "first open to last close, past years, 95% interval", (at, fit) => T.table(at, {
-      label: "Share of past years in which each fund rose in the month", key: (r) => r.t, href: (r) => "/flows/ticker/?t=" + encodeURIComponent(r.t), fill: fit ? [26, 46] : null, get scroll() { return !fit || B.flow(); }, fit,
+    if (!season) {
+      const plot = h("div", { class: "lx-plot mc-luck", role: "img" }), list = h("div", { class: "bx-grow" });
+      host.append(plot, list);
+      season = { plot, t: B.whole("mcSea", "Seasonality", "first open to last close, past years, 95% interval", (at, fit) => T.table(at, {
+      label: "Share of past years in which each fund rose in the month", key: (r) => r.t, href: (r) => "/flows/ticker/?t=" + encodeURIComponent(r.t), get fill() { return fit && !B.flow() ? [26, 46] : null; }, get scroll() { return !fit || B.flow(); }, fit,
       said: (r) => r.t + (r.a ? ": up in " + r.a.k + " of " + r.a.n + " years in " + one : ": too few years"),
-      cols: () => (B.flow() ? [{ ...cell.name({ firm: false, min: 72 }), w: "72px" }, interval((r) => r.a, { k: "a", t: one + ", 0 to 100%", min: 96 }), { k: "ak", t: "Up", min: 54, f: (n, r) => put(n, r.a ? r.a.k + " of " + r.a.n : null) }]
+      cols: () => (B.flow() ? [{ ...B.under({ min: 114 }), w: "114px" }, interval((r) => r.a, { k: "a", t: one + ", 0 to 100%", min: 96 }), { k: "ak", t: "Up", min: 54, f: (n, r) => put(n, r.a ? r.a.k + " of " + r.a.n : null) }]
         : [{ ...cell.name({ min: 150, fr: 0.5 }) }, interval((r) => r.a, { k: "a", t: one + ": 0%, coin flip, 100%" }), { k: "ak", t: "Up", min: 54, f: (n, r) => put(n, r.a ? r.a.k + " of " + r.a.n : null) }, wide ? averages((r) => r.a, { k: "aa", t: one + ", average return: " + axis }) : null, { k: "am", t: "Average", min: 52, p: 1, f: (n, r) => { put(n, mean(r.a)); T.why(n, range(r.a)); } },
           interval((r) => r.b, { k: "b", t: two + ": 0%, coin flip, 100%", p: 1 }), { k: "bk", t: "Up", min: 54, p: 1, f: (n, r) => put(n, r.b ? r.b.k + " of " + r.b.n : null) }, wide ? averages((r) => r.b, { k: "ba", t: two + ", average return: " + axis, p: 1 }) : null, { k: "bm", t: "Average", min: 52, p: 1, f: (n, r) => { put(n, mean(r.b)); T.why(n, range(r.b)); } }]),
-    }), () => seasonRows);
-    season.set(rows);
+    }), () => seasonRows, list) };
+    }
+    const piles = [[one, (r) => r.a], [two, (r) => r.b]].slice(0, B.flow() ? 1 : 2).map(([month, get]) => ({ month, own: rows.filter((r) => get(r)).map((r) => ({ t: r.t, ...get(r) })) })).filter((p) => p.own.length > 2);
+    season.plot.hidden = !piles.length;
+    if (piles.length) {
+      season.plot.setAttribute("aria-label", piles.map((p) => p.month + ", years up: " + p.own.map((r) => r.t + " " + r.k + " of " + r.n).join(", ")).join(". ") + ".");
+      L.stage(season.plot, drawLuck(piles));
+    }
+    season.t.set(rows);
     B.rest($("mcSeaM"), basis);
+  }
+
+  const mode = (v) => v.slice().sort((a, b) => v.filter((x) => x === b).length - v.filter((x) => x === a).length || b - a)[0];
+  function drawLuck(piles) {
+    return (el, W, H) => {
+      const svg = L.svgIn(el, W, H, ""), gap = 32, w = (W - gap * (piles.length - 1)) / piles.length, line = H > 150 ? 15 : 13, base = Math.round(H - 18) + 0.5;
+      piles.forEach((p, i) => {
+        const g = s("g", null, svg), n = mode(p.own.map((r) => r.n)), at = (r) => Math.round(r.k / r.n * n), half = Math.max(...p.own.map((r) => Math.abs(at(r) - n / 2))) + (w < 360 ? 1.6 : 3), mid = i * (w + gap) + w / 2, X = (k) => mid + (k - n / 2) / half * (w / 2), held = new Map();
+        const due = (k) => p.own.reduce((a, r) => a + Math.exp(-((k / n - 0.5) ** 2) * 2 * r.n) * Math.sqrt(2 * r.n / Math.PI), 0) / n, hill = Array.from({ length: 49 }, (_, j) => { const k = n / 2 + (j / 24 - 1) * half; return [X(k), base - due(k) * line]; });
+        s("path", { d: L.smooth(hill) + `L${f1(hill[48][0])} ${base}L${f1(hill[0][0])} ${base}Z`, fill: L.fade(svg, "white", 0.42, 0.04, L.nextId("lk")) }, g);
+        beam(g, L.smooth(hill), { tone: "white", w: 1, k: 0, a: 0.34 });
+        s("path", { class: "lx-rule-l", d: `M${f1(mid - w / 2)} ${base}H${f1(mid + w / 2)}` }, g);
+        s("path", { class: "lx-ref", d: `M${Math.round(mid) + 0.5} 16V${base}` }, g);
+        s("text", { class: "lx-tx-1", x: f1(mid - w / 2), y: 10, text: p.month }, g);
+        if (!i) s("text", { class: "lx-tx-3", x: f1(mid + w / 2), y: 10, "text-anchor": "end", text: w < 360 ? "light: what coins give" : "the light is what fair coins would give" }, g);
+        for (const q of [0.25, 0.5, 0.75]) { const x = X(q * n); if (Math.abs(x - mid) < w / 2 - 14) s("text", { class: "lx-tx-3", x: f1(x), y: H - 3, "text-anchor": "middle", text: q === 0.5 ? "half the years" : F.pct(q, 0) }, g); }
+        for (const r of p.own.slice().sort((a, b) => (a.t < b.t ? 1 : -1))) {
+          const k = at(r), up = held.get(k) || 0, told = r.lo > 0.5 || r.hi < 0.5;
+          held.set(k, up + 1);
+          s("text", { class: told ? "bx-n1" : "lx-tx-1", "data-tone": told ? (r.lo > 0.5 ? "up" : "down") : null, x: f1(X(k)), y: f1(base - 5 - up * line), "text-anchor": "middle", text: r.t }, g);
+        }
+      });
+    };
   }
 
   function averages(get, o) {
@@ -307,8 +367,8 @@
       const list = h("div", { class: "bx-grow" }), foot = h("p", { class: "bx-foot" });
       host.append(list, foot);
       screens.set(id, { foot, t: B.whole(id, "Names the feed picked", month, (at, fit) => T.table(at, {
-        label: "Names the feed picked for the month", key: (r) => r[0], href: (r) => "/flows/ticker/?t=" + encodeURIComponent(r[0]), get scroll() { return !fit || B.flow(); }, fill: fit ? [24, 46] : null, fit, said: (r) => r[0] + ": up in " + r[3] + " of " + r[2] + " years",
-        cols: (w) => [{ ...cell.name({ min: 72, fr: 0.6 }), f: (n, r) => T.cell.name({ firm: w > 420 }).f(n, { t: r[0] }) }, interval((r) => ({ n: r[2], k: r[3], lo: r[4], hi: r[5] }), { k: "a", t: "0%, coin flip, 100%", min: 96, plain: true }), { k: "ak", t: "Up", min: 54, f: (n, r) => put(n, r[3] + " of " + r[2]) }],
+        label: "Names the feed picked for the month", key: (r) => r[0], href: (r) => "/flows/ticker/?t=" + encodeURIComponent(r[0]), get scroll() { return !fit || B.flow(); }, get fill() { return fit && !B.flow() ? [24, 46] : null; }, fit, said: (r) => r[0] + ": up in " + r[3] + " of " + r[2] + " years",
+        cols: (w) => [B.flow() ? { ...B.under({ min: 118 }), w: "118px", by: null, f: (n, r, c) => B.under().f(n, { t: r[0] }, c) } : { ...cell.name({ min: 72, fr: 0.6 }), f: (n, r) => T.cell.name({ firm: w > 420 }).f(n, { t: r[0] }) }, interval((r) => ({ n: r[2], k: r[3], lo: r[4], hi: r[5] }), { k: "a", t: "0%, coin flip, 100%", min: 96, plain: true }), { k: "ak", t: "Up", min: 54, f: (n, r) => put(n, r[3] + " of " + r[2]) }],
       }), () => S.macro.seasonality.performers[slot].rows, list) });
     }
     const own = screens.get(id);

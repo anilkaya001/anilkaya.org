@@ -877,6 +877,11 @@ const byId = (id) => INDEX.facts.find((f) => f.id === id);
      "a read that shaped every row says so with a measured 0 rather than by leaving " +
      "the clause out — Number(null) is 0 and this one was counted");
 
+  const dayLong = buildFactIndex({ flowalerts: { ...ALERTS, seen: 943, shed: 763, cap: 180, rows: Array.from({ length: 180 }, () => ALERTS.rows[0]), record: { date: "2026-12-21", reads: 68, union: 943, entered: 763, everEntered: 37513 } } }).facts.find((f) => f.id === "flowalerts/coverage");
+  eq(dayLong.say, "The feed flagged 37,513 windows today across 68 reads. The page holds the 180 largest by premium.",
+     "a record of many reads states what the feed flagged all day, never the 943 that met in its last read");
+  eq([dayLong.n.flaggedToday, dayLong.n.reads, dayLong.n.keptAlerts].join(), "37513,68,180", "and pins the three figures it says");
+
   const uncounted = buildFactIndex({ flowalerts: { ...ALERTS, unusable: null } });
   const quietOn = uncounted.facts.find((f) => f.id === "flowalerts/coverage");
   ok(!/could not read/.test(quietOn.say),

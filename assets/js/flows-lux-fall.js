@@ -288,9 +288,10 @@
       water(g, dpr, c, { at, y, n, live, floor, from: 0, W, H, items: S.marks });
       c.rows.forEach((r, i) => {
         s("path", { class: "lx-rule-m", d: `M${f1(at[i].x)} ${y[i] + 1.5}h${f1(at[i].len)}` }, svg);
-        const low = y[i] + 34 > H + 4, ly = low ? y[i] - 24 : y[i] + 17;
+        const paid = Number.isFinite(r.pc) && wide ? F.money(r.pc / 100) : null, low = y[i] + (paid ? 48 : 34) > H + 4, ly = low ? y[i] - (paid ? 38 : 24) : y[i] + 17;
         s("text", { class: "wf-n", x: f1(at[i].x), y: ly, text: wide || r.n < 1e5 ? F.int(r.n) : plain(r.n) }, svg);
         s("text", { class: "lx-tx-3", x: f1(at[i].x), y: ly + 14, text: wide ? r.label : r.tiny || r.label }, svg);
+        if (paid) s("text", { class: "lx-tx-3 wf-paid", x: f1(at[i].x), y: ly + 28, text: paid }, svg);
         S.gates.push({ i, x0: at[i].x - 4, x1: at[i].x + at[i].pitch - 4, y: y[i], r, lip: at[i].x + at[i].len });
       });
       field(svg, S, box, S.marks);
@@ -305,6 +306,7 @@
         if (i) s("path", { class: "lx-hair", d: `M14 ${Math.round(y[i] - row / 2) + 0.5}H${W - 14}` }, svg);
         s("text", { class: "wf-g", x: 14, y: f1(y[i] + 4), text: r.long }, svg);
         s("text", { class: "wf-n", x: W - 14, y: f1(y[i] + 4.5), "text-anchor": "end", text: F.int(r.n) }, svg);
+        if (Number.isFinite(r.pc)) s("text", { class: "lx-tx-3 wf-paid", x: f1(W - 22 - [...F.int(r.n)].reduce((q, ch) => q + (ch === "," ? 3.6 : 7.8), 0)), y: f1(y[i] + 4), "text-anchor": "end", text: F.money(r.pc / 100) }, svg);
         S.gates.push({ i, x0: 0, x1: W, y: y[i], r, tall: row });
       });
       const from = top + row * n, box = { x0: 36, x1: W - 14, base: H - 22, top: from + 46 };
