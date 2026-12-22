@@ -1035,7 +1035,7 @@
     const xp = m.xp, q = xp.q, S = m.S;
     const box = h("div", { class: "ftg-mini" });
     if (!row) return box;
-        const lo = m.y0, hi = m.y1, PL = 8, PR = 8, wd = W - PL - PR;
+        const lo = m.y0, hi = m.y1, PL = LUX ? 34 : 8, PR = 8, TL = LUX ? 2 : PL, wd = W - PL - PR;
     const X = (K) => PL + (K - lo) / (hi - lo) * wd;
     const vis = [];
     xp.strikes.forEach((K, i) => { if (K !== null && K >= lo && K <= hi) vis.push(i); });
@@ -1048,7 +1048,7 @@
     const gv = s("svg", { class: "ftg-msvg", viewBox: "0 0 " + W + " " + gh, width: "100%", height: gh, role: "img", "aria-label": "Gamma by strike for the " + F.day(row.expiry) + " expiry" });
     const hid = "ftgmh" + ++uid;
     s("rect", { width: 2, height: 4, class: "ftg-hatch" }, s("pattern", { id: hid, width: 4, height: 4, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" }, s("defs", null, gv)));
-    s("text", { x: PL, y: 10, class: "ftg-tx ftg-cap", text: o.titles === false ? "Gamma by strike, " + (xp.basis === "traded" ? "traded" : "$ per 1% move") : "Gamma by strike" + MID + F.day(row.expiry) }, gv);
+    s("text", { x: TL, y: 10, class: "ftg-tx ftg-cap", text: o.titles === false ? "Gamma by strike, " + (xp.basis === "traded" ? "traded" : "$ per 1% move") : "Gamma by strike" + MID + F.day(row.expiry) }, gv);
     s("line", { x1: PL, x2: W - PR, y1: gz, y2: gz, class: "ftg-axis" }, gv);
     if (!row.gamma || !vis.length || mx === 0) s("text", { x: W / 2, y: gh / 2 + 4, "text-anchor": "middle", class: "ftg-tx ftg-cap", text: row.gamma ? "No gamma here" : DASH + " no gamma" }, gv);
     else {
@@ -1058,12 +1058,12 @@
         const hh = Math.max(1, Math.abs(g) / mx * gs);
         s("rect", { x: X(K) - th / 2, y: g >= 0 ? gz - hh : gz, width: th, height: hh, class: g >= 0 ? "ftg-gl" : "ftg-gs", fill: g >= 0 ? null : "url(#" + hid + ")" }, gv);
       }
-      s("text", { x: PL, y: gh - 3, class: "ftg-tx ftg-xt-t", text: "±" + gammaWord(xp, mx) }, gv);
+      s("text", { x: TL, y: gh - 3, class: "ftg-tx ftg-xt-t", text: "±" + gammaWord(xp, mx) }, gv);
     }
     if (S !== null) s("line", { x1: X(S), x2: X(S), y1: 14, y2: gh - 14, class: "ftg-spotline" }, gv);
     const sh = o.sh || 118, ST = o.titles === false ? 8 : 18, SB = sh - 16;
     const sv = s("svg", { class: "ftg-msvg", viewBox: "0 0 " + W + " " + sh, width: "100%", height: sh, role: "img", "aria-label": "Volatility smile for the " + F.day(row.expiry) + " expiry" });
-    if (o.titles !== false) s("text", { x: PL, y: 10, class: "ftg-tx ftg-cap", text: (row.state === "none" && row.quotes.length ? "Quotes" : "Smile") + MID + F.day(row.expiry) + (row.state === "none" && row.held ? MID + row.held : "") }, sv);
+    if (o.titles !== false) s("text", { x: TL, y: 10, class: "ftg-tx ftg-cap", text: (row.state === "none" && row.quotes.length ? "Quotes" : "Smile") + MID + F.day(row.expiry) + (row.state === "none" && row.held ? MID + row.held : "") }, sv);
     const dm = domainOf(row, q, m);
     if (dm.lo === null) s("text", { x: W / 2, y: sh / 2, "text-anchor": "middle", class: "ftg-tx ftg-cap", text: xp.why.smile || "No smile at this expiry" }, sv);
     else {
@@ -1071,7 +1071,7 @@
       if (row.sd !== null && S !== null) s("rect", { x: X(S * Math.exp(-row.sd)), y: ST, width: Math.max(0, X(S * Math.exp(row.sd)) - X(S * Math.exp(-row.sd))), height: SB - ST, class: "ftg-sig" }, sv);
       const ticks = ivTicks(dm.lo, dm.hi, 3);
       s("path", { d: ticks.map((v) => "M" + PL + "," + f1(Y(v)) + "H" + (W - PR)).join(""), class: "ftg-grid" }, sv);
-      for (const v of ticks) s("text", { x: PL + 2, y: Y(v) - 2 > (o.titles === false ? 9 : 20) ? Y(v) - 2 : Y(v) + 10, class: "ftg-tx ftg-xt-t", text: fmtPct(v) }, sv);
+      for (const v of ticks) s("text", { x: LUX ? TL : PL + 2, y: LUX ? Y(v) + 3.5 : Y(v) - 2 > (o.titles === false ? 9 : 20) ? Y(v) - 2 : Y(v) + 10, class: "ftg-tx ftg-xt-t", text: fmtPct(v) }, sv);
       const run = dm.pts.filter((p) => p[1] !== null);
       if (run.length > 1) s("polyline", { points: poly(run.map((p) => [X(p[0]), clamp(Y(p[1]), ST, SB)])), class: "ftg-sm" }, sv);
       else if (row.atm !== null) s("line", { x1: PL, x2: W - PR, y1: Y(row.atm), y2: Y(row.atm), class: "ftg-nf" }, sv);

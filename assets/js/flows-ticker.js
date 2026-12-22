@@ -908,7 +908,7 @@
     return items.slice(0, 4).map(([list, it], i) => ({ it, list, id: String(i + 1) }));
   }
 
-  const citeText = (c) => c.label + " " + (c.untrusted === true ? "“" + c.display + "”" : c.display);
+  const citeText = (c) => c.label + " " + (c.untrusted === true ? "“" + c.display + "”" : typo(c.display));
   const nums = (it, idx) => citesOf(it).map((c) => idx.at.get(c.id));
   const sup = (list) => (list.length ? h("sup", { "aria-label": "sources " + list.join(", ") }, list.join(" ")) : null);
 
@@ -984,7 +984,7 @@
     let next;
     if (claim) {
       next = h("ul", { class: "ft-foot-cs ft-foot-body", "data-claim": claim.id },
-        citesOf(claim.it).map((c) => h("li", { title: citeText(c) }, h("span", { class: "ft-foot-n" }, String(idx.at.get(c.id))), h("span", { class: "ft-foot-t" }, citeText(c)))));
+        citesOf(claim.it).map((c) => h("li", { title: citeText(c) }, h("span", { class: "ft-foot-n" }, String(idx.at.get(c.id))), window.FlowsUI.lux && c.untrusted !== true ? [h("span", { class: "ft-foot-t" }, c.label), h("b", { class: "ft-foot-v" }, typo(String(c.display)))] : h("span", { class: "ft-foot-t" }, citeText(c)))));
       if (!citesOf(claim.it).length) next = h("p", { class: "ft-foot-body" }, "This claim cites no figure.");
     } else {
       const sec = read.sections || {};
@@ -1007,6 +1007,7 @@
       }
     }
     if (old) old.replaceWith(next); else foot.prepend(next);
+    if (!claim) railEl.style.setProperty("--foot-rest", foot.offsetHeight + "px");
     if (keep && !claim && !foot.contains(keep)) foot.append(keep);
   }
 
@@ -1032,7 +1033,8 @@
   function fitClaims() {
     const ol = railEl && railEl.querySelector(".ft-claims");
     if (!ol || railEl.hidden || !railEl.clientHeight) return;
-    const ts = [...ol.querySelectorAll(".ft-claim-t")], lux = document.body.dataset.lux === "1" ? window.FlowsUI.lux : null;
+    const lux = document.body.dataset.lux === "1" ? window.FlowsUI.lux : null, all = [...ol.querySelectorAll(".ft-claim-t")], opened = (el) => Boolean(lux) && el.closest(".ft-claim").dataset.open === "1", ts = all.filter((el) => !opened(el));
+    for (const el of all.filter(opened)) { el.querySelector(".lx-rest")?.remove(); el.firstChild.data = CLAIM.get(el.firstChild) || el.firstChild.data; }
     const said = lux ? [...ts, railEl.querySelector(".orc-gl-t"), stripEl && stripEl.querySelector(".ft-strip-line")].filter((el) => el && el.firstChild && el.firstChild.nodeType === 3) : [];
     for (const el of said) {
       const n = el.firstChild;
@@ -1048,6 +1050,10 @@
       el.firstChild.data = CLAIM.get(el.firstChild);
       growLines([el]);
       trim([el], true);
+    }
+    for (const el of lux ? all : []) {
+      const b = el.closest(".ft-claim");
+      if (opened(el) || el.querySelector(".lx-rest")) b.setAttribute("aria-expanded", String(opened(el))); else b.removeAttribute("aria-expanded");
     }
   }
 
@@ -1159,6 +1165,13 @@
         b.addEventListener("mouseleave", () => emitFocus(null, "claim"));
         b.addEventListener("focus", () => emitFocus(c.id, "claim"));
         b.addEventListener("blur", () => emitFocus(null, "claim"));
+        b.addEventListener("click", () => {
+          if (!b.hasAttribute("aria-expanded")) return;
+          const was = b.dataset.open === "1";
+          for (const o of ol.querySelectorAll(".ft-claim[data-open]")) delete o.dataset.open;
+          if (!was) b.dataset.open = "1";
+          fitClaims();
+        });
         ol.append(h("li", null, b));
       }
       railEl.append(ol);
