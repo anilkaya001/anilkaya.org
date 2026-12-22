@@ -1,5 +1,5 @@
-export const COVER = 0.9, GUTTER = 8, EMPTY = 0.15, ROOM = 4;
-export const MODULES = ".ui-card, .ui-mod, .ft-gchart, .ft-rail, .ftg-card, .ft-strip, .ft-verdict, .ft-dock, .mc-hero, .mk-hero, .flows-head, .fx-tabs";
+export const COVER = 0.9, GUTTER = 8, EMPTY = 0.15, ROOM = 4, BAND = 48;
+export const MODULES = ".ui-card, .ui-mod, .ft-gchart, .ft-rail, .ftg-card, .ft-strip, .ft-verdict, .ft-dock, .mc-hero, .mk-hero, .flows-head, .ft-hero, .fx-tabs, .sc-top, #hmStrip";
 
 export const wideRead = ({ modules, gutter }) => {
   const main = document.getElementById("flowsMain") || document.querySelector(".flows-main");
@@ -21,7 +21,13 @@ export const wideRead = ({ modules, gutter }) => {
   }
   let lit = 0;
   for (const v of grid) lit += v;
-  const bodyOf = (mod) => mod.querySelector(":scope > .hm-body, :scope > .mk-body") || null;
+  const band = { h: 0, at: 0 };
+  for (let y = 0, from = 0; y <= rows; y++) {
+    if (y < rows && !grid.subarray(y * cols, (y + 1) * cols).includes(1)) continue;
+    if ((y - from) * cell > band.h) { band.h = (y - from) * cell; band.at = Math.round(area.t + from * cell); }
+    from = y + 1;
+  }
+  const bodyOf = (mod) => mod.querySelector(":scope > .hm-body, :scope > .mk-body, :scope > .hx-b") || null;
   const inkBottom = (body) => {
     let low = body.getBoundingClientRect().top;
     const walk = document.createTreeWalker(body, NodeFilter.SHOW_ELEMENT);
@@ -43,13 +49,13 @@ export const wideRead = ({ modules, gutter }) => {
     if (!body) continue;
     const br = body.getBoundingClientRect();
     let count = 0, rowH = 0;
-    for (const list of body.querySelectorAll(".ui-list, .hm-qlist, ul, ol, tbody, [role=list]")) {
+    for (const list of body.querySelectorAll(".ui-list, .hm-qlist, ul, ol, tbody, [role=list], .lx-tb")) {
       if (list.closest("[hidden]") || getComputedStyle(list).display === "none") continue;
       const vis = [...list.children].filter((c) => !c.hidden && c.tagName !== "BUTTON" && c.getBoundingClientRect().height > 1);
       if (vis.length > count) { count = vis.length; rowH = vis[vis.length - 1].getBoundingClientRect().height; }
     }
     const all = mod.querySelector(":scope > .ui-mod-h > :is(.hm-all, .mk-all)");
-    const said = mod.querySelector(":scope > .ui-mod-h .hm-count");
+    const said = mod.querySelector(":scope > .ui-mod-h :is(.hm-count, .lx-meta)");
     const nums = said ? (said.textContent.match(/\d+/g) || []).map(Number) : [];
     const free = br.bottom - Math.min(br.bottom, inkBottom(body));
     lists.push({ id: mod.id, rows: count, rowH, free, cut: Boolean(all && !all.hidden && getComputedStyle(all).display !== "none"), total: nums.length ? Math.max(...nums) : 0, tall: br.height });
@@ -68,12 +74,19 @@ export const wideRead = ({ modules, gutter }) => {
     if (body) { const br = body.getBoundingClientRect(); share = r.width * r.height / Math.max(1, br.width * br.height); spare = (br.bottom - Math.min(br.bottom, inkBottom(body))) / Math.max(1, br.height); }
     charts.push({ id: name(mod || el.closest("[id]") || el), kind: el.tagName.toLowerCase(), w: Math.round(r.width), h: Math.round(r.height), fill, share, spare });
   }
-  return { cover: lit / grid.length, area: [Math.round(area.r - area.l), Math.round(area.b - area.t)], lists, charts };
+  for (const host of main.querySelectorAll(".lx-plot")) {
+    const q = host.getBoundingClientRect(), pictures = [...host.querySelectorAll("svg, canvas")];
+    if (!shown(host) || !pictures.length || q.width * q.height < 9000 || q.height < 36) continue;
+    const over = (r) => Math.max(0, Math.min(r.right, q.right) - Math.max(r.left, q.left)) * Math.max(0, Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top)) / (q.width * q.height);
+    charts.push({ id: name(host.closest(".ui-mod") || host.closest("[id]") || host), kind: "plot", w: Math.round(q.width), h: Math.round(q.height), fill: Math.max(...pictures.map((p) => over(p.getBoundingClientRect()))), share: 0, spare: 0 });
+  }
+  return { cover: lit / grid.length, band, area: [Math.round(area.r - area.l), Math.round(area.b - area.t)], lists, charts };
 };
 
 export function faultsOf(read, desk = null) {
   const bad = [];
   if (read.cover < COVER) bad.push(`MODULES COVER ${(read.cover * 100).toFixed(1)}% of the ${read.area.join(" x ")} content area, under ${COVER * 100}%`);
+  if (read.band && read.band.h > BAND) bad.push(`AN EMPTY BAND ${read.band.h} px TALL LIES ACROSS THE PAGE at ${read.band.at} px, over the ${BAND} px a row of controls takes`);
   for (const l of read.lists) {
     if (l.rows < 1 || l.rowH < 1) continue;
     if (l.cut && l.free >= l.rowH + ROOM) bad.push(`${l.id}: A LIST IS CUT with room for another row (${l.rows} rows of ${Math.round(l.rowH)} px shown, ${Math.round(l.free)} px free under it)`);
