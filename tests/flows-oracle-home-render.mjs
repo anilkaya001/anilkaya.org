@@ -31,7 +31,7 @@ async function sheetText(page) {
   const text = await page.evaluate(() => {
     const s = document.querySelector("#fxOracle .orc-sheet");
     const sec = (label) => { const n = s.querySelector(`[aria-label="${label}"]`); return n ? n.textContent : null; };
-    return { now: sec("Right now"), top: sec("Strongest today"), links: [...s.querySelectorAll('[aria-label="Right now"] a')].map((a) => a.getAttribute("href")) };
+    return { now: s.querySelector(".orc-sub").textContent, live: sec("Right now"), top: sec("Strongest calls") };
   });
   await page.keyboard.press("Escape");
   await settle(page, 300);
@@ -47,7 +47,7 @@ try {
     ok(/Resting\. No view is published yet\./.test(home.text), `and Home says no view is published (${home.text})`);
     ok(!/clears the bar/.test(home.text), "never that no call cleared the bar, which claims an evaluation that never ran");
     const sheet = await sheetText(w.page);
-    ok(/Neuron is resting\. No view is published yet\./.test(sheet.top), `the sheet's Strongest today says the same (${sheet.top})`);
+    ok(/Neuron is resting\. No view is published yet\./.test(sheet.top), `the sheet's strongest calls say the same (${sheet.top})`);
     ok(!/tonight/.test(sheet.top + home.text), "and nothing says tonight");
     eq(w.state.oracle, "ok", "the route answered 200, so the resting state comes from the body's own pending status");
     await w.close();
@@ -66,25 +66,22 @@ try {
   {
     const w = await boot(browser, { topBody: EMPTY_TOP, rt: false, time: "2026-10-14T15:30:00Z" });
     const sheet = await sheetText(w.page);
-    ok(/Live flow is not reaching this page\./.test(sheet.now), `IN THE REGULAR SESSION WITH NO STREAM ON HOME, RIGHT NOW SAYS SO (${sheet.now})`);
-    ok(!/or the session is closed/.test(sheet.now), "instead of guessing between two reasons");
-    eq(sheet.links, [], "and does not point the reader to the page they are on");
+    eq(sheet.now, "Not watching flow on this page", "IN THE REGULAR SESSION WITH NO FLOW STREAM ON HOME, THE LINE UNDER THE TITLE SAYS SO");
+    eq(sheet.live, null, "in that one line, with no block of excuses under it");
     await w.close();
   }
 
   {
     const w = await boot(browser, { topBody: EMPTY_TOP, rt: false, time: "2026-10-14T15:30:00Z", url: "/flows/rotation/", slug: "rotation", html: harnessHtml({ slug: "rotation", body: HOME_BODY, active: "rotation" }) });
     const sheet = await sheetText(w.page);
-    ok(/This page does not stream flow\./.test(sheet.now), `ON A PAGE THAT STREAMS NO FLOW, RIGHT NOW SAYS SO (${sheet.now})`);
-    eq(sheet.links, ["/flows/"], "and points to Home, which watches it live");
+    eq([sheet.now, sheet.live], ["Not watching flow on this page", null], "ON A PAGE THAT STREAMS NO FLOW IT SAYS THE SAME, ONCE");
     await w.close();
   }
 
   {
     const w = await boot(browser, { topBody: EMPTY_TOP, rt: false, time: "2026-10-17T15:30:00Z" });
     const sheet = await sheetText(w.page);
-    ok(/The regular session is closed\./.test(sheet.now), `ON A SATURDAY RIGHT NOW SAYS THE SESSION IS CLOSED (${sheet.now})`);
-    eq(sheet.links, [], "with no link to a feed that is not running");
+    eq([sheet.now, sheet.live], ["The session is closed", null], "ON A SATURDAY IT SAYS THE SESSION IS CLOSED");
     await w.close();
   }
 
@@ -94,11 +91,11 @@ try {
     await w.page.evaluate(() => { window.__flState = { state: "stale" }; });
     await settle(w.page, 400);
     const sheet = await sheetText(w.page);
-    ok(/The flow feed is not live right now\./.test(sheet.now), `ON THE FLOW PAGE, WHICH STREAMS FLOW, A FEED THAT IS NOT LIVE IS SAID AS SUCH (${sheet.now})`);
+    eq(sheet.now, "The flow feed is not live", "ON THE FLOW PAGE, WHICH STREAMS FLOW, A FEED THAT IS NOT LIVE IS SAID AS SUCH");
     await w.page.evaluate(() => { window.__flState = { state: "live" }; });
     await settle(w.page, 400);
     const live = await sheetText(w.page);
-    ok(/Watching live\./.test(live.now), `and a live feed is watched (${live.now})`);
+    eq(live.now, "Watching flow live", "and a live feed is watched");
     await w.close();
   }
 
