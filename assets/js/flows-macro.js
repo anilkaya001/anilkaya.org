@@ -21,8 +21,9 @@
   const PAIRS = Object.freeze([["EURUSD", "Euro", 4], ["USDJPY", "Yen", 2], ["GBPUSD", "Sterling", 4], ["USDCHF", "Swiss franc", 4], ["AUDUSD", "Australian dollar", 4], ["USDCAD", "Canadian dollar", 4], ["USDCNY", "Yuan", 2], ["USDTRY", "Lira", 2]]);
   const COINS = Object.freeze([["BTC", "Bitcoin", 0, "BTC-USD"], ["ETH", "Ether", 0, "ETH-USD"], ["SOL", "Solana", 2, "SOL-USD"]]);
   const SAID = Object.freeze({ ES: "the S&P 500", NQ: "the Nasdaq-100", RTY: "the Russell 2000", YM: "the Dow", ZT: "the 2-year note", ZN: "the 10-year note", ZB: "the long bond", CL: "crude oil", NG: "natural gas", GC: "gold", SI: "silver", HG: "copper", EURUSD: "the euro", USDJPY: "the yen", GBPUSD: "sterling", USDCHF: "the Swiss franc", AUDUSD: "the Australian dollar", USDCAD: "the Canadian dollar", USDCNY: "the yuan", USDTRY: "the lira", BTC: "Bitcoin", ETH: "Ether", SOL: "Solana" });
+  const BRIEF = Object.freeze({ NQ: "Nasdaq", RTY: "Russell", ZT: "2-year", ZN: "10-year", ZB: "Long bond", CL: "Crude", NG: "Gas" });
   const TENORS = Object.freeze({ "3month": ["3M", 0.25], "2year": ["2Y", 2], "5year": ["5Y", 5], "7year": ["7Y", 7], "10year": ["10Y", 10], "30year": ["30Y", 30] });
-  const SERIES = Object.freeze([["cpi", "Consumer prices"], ["unemployment", "Unemployment"], ["payrolls", "Payrolls"], ["retail-sales", "Retail sales"], ["durables", "Durable goods"], ["gdp", "GDP"], ["gdp-per-capita", "GDP per head"], ["inflation", "Inflation, annual"]]);
+  const SERIES = Object.freeze([["cpi", "Consumer prices"], ["unemployment", "Unemployment"], ["payrolls", "Payrolls"], ["retail-sales", "Retail sales"], ["durables", "Durable goods"], ["gdp", "GDP, one quarter"], ["gdp-per-capita", "GDP per head"], ["inflation", "Inflation, annual"]]);
 
   const S = {
     macro: null, events: null, pending: true, bad: false, view: "overview", group: "eq", lead: null, pick: "ES", rows: [], refocus: false,
@@ -66,10 +67,10 @@
   const grouped = (rows, brief) => GROUPS.flatMap(([g, title]) => { const own = rows.filter((r) => r.g === g); return own.length ? [{ band: title, note: noteOf(g, own, brief), g }, ...own] : []; });
 
   function nameCell(n, r, c) {
-    const tight = c.w < 176, key = [r.k, r.name, tight ? "" : r.sub].join("|");
+    const code = r.name === r.k ? "" : c.w >= 170 && r.sub ? r.k + MID + r.sub : r.name.length * 5.8 + 10 + r.k.length * 7.6 <= c.w ? r.k : "", key = r.name + "|" + code;
     if (n.bxK === key) return;
     n.bxK = key;
-    n.replaceChildren(...[n.querySelector(".lx-go"), h("b", { class: "lx-tk bx-code" }, r.k), h("small", { class: "lx-tf" }, r.name + (r.sub && !tight ? MID + r.sub : ""))].filter(Boolean));
+    n.replaceChildren(...[n.querySelector(".lx-go"), h("b", { class: "lx-tk" }, r.name), code ? h("small", { class: "lx-tf" }, code) : null].filter(Boolean));
   }
   const pctCol = (k, t, get, dp, min, o = {}) => ({ k, t, min, ...o, by: (r) => num(get(r)), f: (n, r) => { const v = get(r); put(n, known(v) ? F.pct(v, dp, true) : null, o.tone ? L.toneOf(v) : undefined); if (r.none) T.why(n, r.none); } });
   const COL = {
@@ -112,7 +113,7 @@
   let compare = null, five = null, seg = null;
   const feed = (g, short) => {
     const own = S.rows.filter((r) => r.g === g && r.sp.length > 1), long = own.reduce((a, r) => (r.dates.length > a.length ? r.dates : a), []);
-    return { label: GROUPS.find((x) => x[0] === g)[1] + " over 63 sessions", dates: long, top: g === "bond" ? "ZN" : null, series: own.map((r) => ({ k: r.k, name: short ? r.k : r.name, v: r.sp })) };
+    return { label: GROUPS.find((x) => x[0] === g)[1] + " over 63 sessions", dates: long, top: g === "bond" ? "ZN" : null, series: own.map((r) => ({ k: r.k, name: !short ? r.name : g === "fx" ? r.k : BRIEF[r.k] || r.name, v: r.sp })) };
   };
   function paintCompare() {
     const host = $("mcCmpB"), wide = B.WIDE.matches;
@@ -304,12 +305,13 @@
   }
   const moveSaid = (r, v) => (known(v) ? (r.pt ? F.signed(v, 2) + " pt" : F.pct(v, 1, true)) : null);
   const fresh = () => { const all = economy(); return { rows: all.filter((r) => r.none || r.age <= OLD_DAYS), old: all.filter((r) => !r.none && r.age > OLD_DAYS) }; };
-  const econNote = () => { const o = fresh().old; return o.length ? o.map((r) => r.name.split(",")[0] + " was last read for " + r.d.slice(0, 4)).join(", ") + "; left out" : "24 readings each"; };
+  const econNote = () => "jobs, sales and GDP keep their season; read the year";
+  const econOld = () => fresh().old.map((r) => r.name.split(",")[0] + " was last read for " + r.d.slice(0, 4) + " and is left out.").join(" ");
   const econCols = () => [
     { k: "t", t: "Series", l: true, min: 104, w: "minmax(104px, 1fr)", f: (n, r) => { put(n, r.name); T.why(n, r.none || (r.unit ? "Unit: " + r.unit : null)); } },
     { k: "px", t: "Last", min: 62, f: (n, r) => { put(n, r.v); T.why(n, r.none); } },
-    { k: "c", t: "Change", min: 62, said: "Against the reading before it", f: (n, r) => put(n, moveSaid(r, r.ch)) },
-    { k: "y", t: "Year", min: 58, p: 1, said: "Against the same reading a year before", f: (n, r) => put(n, moveSaid(r, r.yr)) },
+    { k: "y", t: "Year", min: 58, said: "Against the same reading a year before", f: (n, r) => put(n, moveSaid(r, r.yr)) },
+    { k: "c", t: "On the last", min: 62, p: 1, said: "Against the reading before it", f: (n, r) => put(n, moveSaid(r, r.ch)) },
     cell.rug((r) => ({ values: r.sp, why: r.none }), { k: "rg", t: "24 readings", said: "Each reading from the lowest to the highest, the last one lit", min: 84, w: "minmax(84px, 0.8fr)", p: 3, of: "readings" }),
     cell.spark((r) => ({ values: r.sp }), { k: "sp", t: "Path", min: 64, w: "minmax(64px, 0.6fr)", p: 2 }),
     { k: "x", t: "For", min: 34, f: (n, r) => { put(n, r.of); T.why(n, r.d ? "Dated " + F.day(r.d) + ", " + r.age + " days before the session" : null); } },
@@ -337,7 +339,7 @@
     host.replaceChildren(...good.map((r, i) => {
       const lead = i === 0 && r.k === "cpi" && r.sp.length > 20, plot = h("div", { class: "lx-plot" }), vs = lead ? yearly(r) : r.sp, last = vs[vs.length - 1];
       const n = h("div", { class: "bx-cell" + (lead ? " is-lead" : "") }, h("p", { class: "bx-sub" }, h("b", null, r.name), h("span", { class: "lx-meta" }, lead ? "year on year, " + r.of : r.of)),
-        h("p", { class: "bx-cell-v" }, L.fig(lead ? F.pct(last, 1, true) : r.v, { size: lead ? "l" : "m" }), h("span", { class: "lx-pair" }, step(r, r.ch), " on the last"), lead ? h("span", { class: "lx-pair" }, "index ", h("b", null, r.v)) : h("span", { class: "lx-pair" }, step(r, r.yr), " a year")), plot);
+        h("p", { class: "bx-cell-v" }, L.fig(lead ? F.pct(last, 1, true) : r.v, { size: lead ? "l" : "m" }), lead ? h("span", { class: "lx-pair" }, "index ", h("b", null, r.v)) : h("span", { class: "lx-pair" }, step(r, r.yr), " a year"), h("span", { class: "lx-pair" }, step(r, r.ch), " on the last")), plot);
       queueMicrotask(() => L.stage(plot, drawSeries(r, vs, lead ? r.dates.slice(12) : r.dates, lead ? (v) => F.pct(v, 1, true) : r.show)));
       return n;
     }));
@@ -347,6 +349,7 @@
     if (!S.macro) return blank(host);
     B.present(host);
     B.rest($(id + "M"), econNote());
+    if (econOld()) $(id + "M").title = econNote() + ". " + econOld();
     if (id === "mcRec" && B.WIDE.matches) { econs.delete(id); return paintGrid(host, fresh().rows); }
     if (host.classList.contains("is-grid")) { host.classList.remove("is-grid"); host.replaceChildren(); econs.delete(id); }
     if (!econs.has(id)) econs.set(id, B.whole(id, "The economy", econNote, (at, fit) => T.table(at, { label: "Economic series, latest reading and change", key: (r) => r.k, get fill() { return fit && !B.flow() ? [26, 46] : null; }, get scroll() { return !fit || B.flow(); }, fit, cols: econCols }), () => fresh().rows));
@@ -472,7 +475,7 @@
   B.PHONE.addEventListener("change", paint);
 
   window.FlowsUI = Object.freeze({ ...window.FlowsUI, macro: Object.freeze({
-    state: () => S, kit: Object.freeze({ GROUPS, SAID, COL, num, px, bp, contract, closes, datesOf, back, withheld, lack, blank, grouped, said, releases, dated, whenCols, moveSaid, economy, needed, loadLive, tabs, MONTHS }),
+    state: () => S, kit: Object.freeze({ GROUPS, SAID, COL, nameCell, num, px, bp, contract, closes, datesOf, back, withheld, lack, blank, grouped, said, releases, dated, whenCols, moveSaid, economy, needed, loadLive, tabs, MONTHS }),
     attach(extra) { S.extra = extra; if (S.view === "markets" || S.view === "odds") paint(); },
   }) });
 

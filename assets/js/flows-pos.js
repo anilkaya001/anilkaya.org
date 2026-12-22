@@ -17,7 +17,7 @@
   }
 
   const CASED = Object.freeze({ BLACKROCK: "BlackRock", JPMORGAN: "JPMorgan", ALLIANCEBERNSTEIN: "AllianceBernstein", CLEARBRIDGE: "ClearBridge", AQR: "AQR", UBS: "UBS", GMO: "GMO", TCI: "TCI", BNY: "BNY", TIAA: "TIAA", OF: "of", AND: "and" });
-  const ALIAS = Object.freeze([[/^PRICE T\.? ROWE\b.*/i, "T. Rowe Price"], [/^FMR\b.*/i, "Fidelity, FMR"]]);
+  const ALIAS = Object.freeze([[/^CAPITAL RESEARCH GLOBAL\b.*/i, "Capital Research"], [/^PRICE T\.? ROWE\b.*/i, "T. Rowe Price"], [/^FMR\b.*/i, "Fidelity, FMR"]]);
   const LEGAL = /[\s,]+(?:INC|INCORPORATED|CORP|CORPORATION|CO|COMPANY|LLC|L\.?L\.?C|LP|L\.P|LLP|LTD|LIMITED(?: PARTNERSHIP)?|AG|PLC|S\.?A|N\.?V|N\.?A|GROUP|INTERNATIONAL|& TECHNOLOGIES)\.?$/i;
   const KIND = /\s+(?:MANAGEMENT|INVESTORS|ADVISORS|ADVISERS|ASSOCIATES|INVESTMENTS)$/i, FIELD = /\s+(?:ASSET|CAPITAL|INVESTMENT|PORTFOLIO|FUND)$/i;
   function filer(raw) {
@@ -90,11 +90,12 @@
   const whoIs = () => (S.who && S.model ? S.model.filers.find((f) => f.key === S.who) || null : null);
   const nowOf = (r) => { const w = whoIs(); return w ? w.w[0][r.i] : r.now; }, wasOf = (r) => { const w = whoIs(); return w ? w.w[1][r.i] : r.was; }, moveOf = (r) => { const w = whoIs(); return w ? w.d[r.i] : r.d; };
 
+  const join = (g, x, q) => s("path", { class: "lx-hair", d: `M${f1(x - 3)} ${f1(q.y0)}L${f1(x - 10)} ${f1(q.y - 4)}` }, g);
   function drawSlope(el, W, H) {
     const M = S.model, rows = M.sectors, phone = B.flow(), who = whoIs(), svg = L.svgIn(el, W, H, ""), g = s("g", null, svg), at = new Map();
     if (!phone) for (const n of el.parentNode.querySelectorAll(".lx-tb > .lx-tr")) at.set(n.poS, n.offsetTop + n.offsetHeight / 2 - el.offsetTop);
     const all = rows.flatMap((r) => [wasOf(r), nowOf(r)]).filter((v) => v > 0), hi = Math.log(Math.max(...all) * 1.02), lo = Math.log(Math.max(0.15, Math.min(...all) * 0.97)), top = 30, base = H - 14;
-    const Y = (v) => top + (hi - clamp(Math.log(Math.max(v, 1e-3)), lo, hi)) / ((hi - lo) || 1) * (base - top), x0 = 44, x1 = phone ? W - 150 : W - clamp(W * 0.3, 64, 170), big = Math.max(0.01, ...rows.map((r) => Math.abs(moveOf(r))));
+    const Y = (v) => top + (hi - clamp(Math.log(Math.max(v, 1e-3)), lo, hi)) / ((hi - lo) || 1) * (base - top), x0 = 48, x1 = phone ? W - 150 : W - clamp(W * 0.3, 64, 170), big = Math.max(0.01, ...rows.map((r) => Math.abs(moveOf(r))));
     for (const [x, d, a] of [[x0, M.quarter.prior, "start"], [x1, M.quarter.now, phone ? "start" : "middle"]]) {
       s("path", { class: "lx-hair", d: `M${Math.round(x) + 0.5} 20V${H - 4}` }, g);
       s("text", { class: "lx-tx-3", x: f1(a === "start" ? x - (x === x0 ? 0 : 4) : x), y: 11, "text-anchor": a, text: F.day(d) }, g);
@@ -106,7 +107,10 @@
       s("circle", { cx: f1(x0), cy: f1(y0), r: 1.7, fill: L.hue("flat") }, g);
       point(g, x1, y1, { tone, r: 2 + k, k: dim ? 0 : 0.25 + 0.75 * k });
     }
-    for (const q of B.spread(rows.map((r, i) => ({ r, y: Y(wasOf(r)) + 4, o: i })), 13, 32, H - 4)) s("text", { class: S.hot === q.r.s ? "lx-tx-1" : "lx-tx-3", x: x0 - 9, y: f1(q.y), "text-anchor": "end", text: wt(wasOf(q.r)) }, g);
+    for (const q of B.spread(rows.map((r, i) => ({ r, y: Y(wasOf(r)) + 4, y0: Y(wasOf(r)), o: i })), 13, 32, H - 4)) {
+      join(g, x0, q);
+      s("text", { class: S.hot === q.r.s ? "lx-tx-1" : "lx-tx-3", x: x0 - 13, y: f1(q.y), "text-anchor": "end", text: wt(wasOf(q.r)) }, g);
+    }
     if (phone) for (const q of B.spread(rows.map((r, i) => ({ r, y: Y(nowOf(r)) + 4, y0: Y(nowOf(r)), o: i })), 15, 32, H - 4)) {
       s("path", { class: "lx-hair", d: `M${f1(x1 + 5)} ${f1(q.y0)}L${f1(x1 + 13)} ${f1(q.y - 4)}` }, g);
       s("text", { class: "lx-tx-1", x: f1(x1 + 17), y: f1(q.y), text: q.r.name }, g);
@@ -371,7 +375,7 @@
     return null;
   }
   function drawShares(el, W, H) {
-    const Q = S.flows, rows = [Q.all, ...Q.rows].filter((r) => r.was.v !== null && r.now.v !== null), svg = L.svgIn(el, W, H, ""), g = s("g", null, svg), ends = rows.flatMap((r) => [r.was.v, r.now.v]), top = Math.max(0.52, ...ends), low = Math.min(...ends), x0 = 40, x1 = W - Math.min(150, W * 0.42), Y = (v) => 34 + (top - v) / ((top - low) || 1) * (H - 62), big = Math.max(0.01, ...rows.map((r) => Math.abs(r.now.v - r.was.v)));
+    const Q = S.flows, rows = [Q.all, ...Q.rows].filter((r) => r.was.v !== null && r.now.v !== null), svg = L.svgIn(el, W, H, ""), g = s("g", null, svg), ends = rows.flatMap((r) => [r.was.v, r.now.v]), top = Math.max(0.52, ...ends), low = Math.min(...ends), x0 = 42, x1 = W - Math.min(150, W * 0.42), Y = (v) => 34 + (top - v) / ((top - low) || 1) * (H - 62), big = Math.max(0.01, ...rows.map((r) => Math.abs(r.now.v - r.was.v)));
     for (const [x, t, a] of [[x0, "Before", "start"], [x1, "Last " + LATE + " days", "middle"]]) { s("path", { class: "lx-hair", d: `M${Math.round(x) + 0.5} 20V${H - 6}` }, g); s("text", { class: "lx-tx-3", x: f1(x), y: 11, "text-anchor": a, text: t }, g); }
     s("path", { class: "lx-ref", d: `M${x0} ${Math.round(Y(0.5)) + 0.5}H${f1(x1)}` }, g);
     const lane = clearOf(rows.map((r) => [Y(r.was.v), Y(r.now.v)]), Y(0.5), x0, x1);
@@ -381,7 +385,10 @@
       beam(g, `M${x0} ${f1(Y(r.was.v))}L${f1(x1)} ${f1(Y(r.now.v))}`, { tone: k < 0.15 && !r.all ? "flat" : tone, w: r.all ? 2.2 : 1 + 1.2 * k, k: r.all ? 0.7 : k < 0.2 ? 0 : k, a: 0.55 + 0.45 * (r.all ? 1 : k), dash: r.all ? "5 4" : null });
       point(g, x1, Y(r.now.v), { tone, r: 2 + k, k: 0.25 + 0.75 * k });
     }
-    for (const q of B.spread(rows.map((r, i) => ({ r, y: Y(r.was.v) + 4, o: i })), 13, 32, H - 4)) s("text", { class: "lx-tx-3", x: x0 - 8, y: f1(q.y), "text-anchor": "end", text: F.pct(q.r.was.v, 0) }, g);
+    for (const q of B.spread(rows.map((r, i) => ({ r, y: Y(r.was.v) + 4, y0: Y(r.was.v), o: i })), 13, 32, H - 4)) {
+      join(g, x0, q);
+      s("text", { class: "lx-tx-3", x: x0 - 13, y: f1(q.y), "text-anchor": "end", text: F.pct(q.r.was.v, 0) }, g);
+    }
     for (const q of B.spread(rows.map((r, i) => ({ r, y0: Y(r.now.v), y: Y(r.now.v) + 4, o: i })), 15, 32, H - 4)) {
       s("path", { class: "lx-hair", d: `M${f1(x1 + 5)} ${f1(q.y0)}L${f1(x1 + 12)} ${f1(q.y - 4)}` }, g);
       s("text", { class: q.r.all ? "lx-tx-1" : "lx-tx-2", x: f1(x1 + 16), y: f1(q.y), text: q.r.name }, g);

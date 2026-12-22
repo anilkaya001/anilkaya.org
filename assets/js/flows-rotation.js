@@ -22,7 +22,12 @@
     return out;
   }
 
-  const pure = Object.freeze({ NORMS, VELS, QUADS, pointOf, quadOf, stand, groups });
+  function usual(pts, share) {
+    const rms = (k) => Math.sqrt(pts.reduce((a, p) => a + p[k] * p[k], 0) / pts.length) || 1, sx = rms("x"), sy = rms("y"), far = pts.map((p) => Math.hypot(p.x / sx, p.y / sy)).sort((a, b) => a - b), r = far[Math.max(0, Math.ceil(share * far.length) - 1)];
+    return { rx: r * sx, ry: r * sy };
+  }
+
+  const pure = Object.freeze({ NORMS, VELS, QUADS, pointOf, quadOf, stand, groups, usual });
   if (typeof document === "undefined") { globalThis.__RotationTest = pure; return; }
 
   const U = window.FlowsUI, B = U && U.bench, root = document.getElementById("rt");
@@ -42,13 +47,23 @@
   const amount = (v, signed) => (flows() ? F.px(Math.abs(v), 1) + (signed ? "" : " typical days") : F.pct(Math.abs(v) / 100, 1));
   const gapSaid = (v) => (v > 0 ? "+" : v < 0 ? "\u2212" : "") + (flows() ? F.px(Math.abs(v), 2) : F.pct(Math.abs(v) / 100, 1));
   const speedSaid = (v) => F.signed(v, flows() ? 2 : 1);
-  const ROOM = matchMedia("(min-width: 1200px)");
+  const MID = " \u00b7 ", ROOM = matchMedia("(min-width: 1200px)");
 
   function rowsOf() {
     const D = lens(), k = at();
     return D.funds.map((f) => ({ t: f.t, name: f.group, key: f.t, f, now: stand(f, k, S.norm, S.vel, D.warm) })).filter((r) => r.now).sort((a, b) => b.now.x - a.now.x);
   }
   const rowSaid = (r) => r.t + ": " + amount(r.now.x) + (r.now.x >= 0 ? " above" : " below") + " its norm, " + (r.now.y >= 0 ? "gaining" : "losing") + " " + (flows() ? F.px(Math.abs(r.now.y), 2) : F.px(Math.abs(r.now.y), 1)) + " a week; " + r.now.held + " of " + r.now.of + " windows agree";
+
+  const USUAL = 0.9;
+  function history() {
+    const D = lens(), key = [S.lens, S.norm, S.vel, D.asOf].join("|");
+    if (S.past && S.past.key === key) return S.past;
+    const pts = [];
+    for (const f of D.funds) for (let i = D.warm; i < D.days.length; i++) { const p = pointOf(f.gap[S.norm], i, S.vel, D.warm); if (p) pts.push({ t: f.t, x: p.x, y: p.y }); }
+    const most = (k) => { const v = pts.map((p) => Math.abs(p[k])).sort((a, b) => a - b); return v.length ? v[Math.ceil(0.99 * v.length) - 1] : 0; };
+    return (S.past = { key, pts, mx: most("x"), my: most("y"), ...(pts.length > 60 ? usual(pts, USUAL) : { rx: 0, ry: 0 }) });
+  }
 
   function comet(g, pts, tone, on) {
     if (pts.length < 2) return;
@@ -59,11 +74,19 @@
   function drawPlane(el, W, H) {
     const D = lens(), k = at(), rows = rowsOf(), slim = W < 480, svg = L.svgIn(el, W, H, ""), g = s("g", null, svg), foot = 18, x0 = 2, x1 = W - 2, y0 = 4, y1 = H - foot;
     const path = (r, n) => { const out = []; for (let i = k - n; i <= k; i += WEEK) { const p = pointOf(r.f.gap[S.norm], i, S.vel, D.warm); if (p) out.push(p); } return out; };
-    const tails = new Map(rows.map((r) => [r.t, path(r, TAIL)])), all = [...tails.values()].flat(), mx = Math.max(flows() ? 1 : 4, ...all.map((p) => Math.abs(p.x))) * 1.14, my = Math.max(flows() ? 0.2 : 1, ...all.map((p) => Math.abs(p.y))) * 1.16;
+    const tails = new Map(rows.map((r) => [r.t, path(r, TAIL)])), all = [...tails.values()].flat(), past = history(), mx = Math.max(flows() ? 1 : 4, past.mx, ...all.map((p) => Math.abs(p.x))) * 1.12, my = Math.max(flows() ? 0.2 : 1, past.my, ...all.map((p) => Math.abs(p.y))) * 1.12;
     const X = (v) => x0 + (v + mx) / (2 * mx) * (x1 - x0), Y = (v) => y0 + (my - v) / (2 * my) * (y1 - y0), zx = Math.round(X(0)) + 0.5, zy = Math.round(Y(0)) + 0.5;
     for (const v of B.ticks(-mx, mx, slim ? 4 : 6).at) if (v) { const x = Math.round(X(v)) + 0.5; if (x < 20 || x > W - 20) continue; s("path", { class: "lx-hair", d: `M${x} ${y0}V${y1}` }, g); s("text", { class: "lx-tx-3", x, y: H - 4, "text-anchor": "middle", text: flows() ? F.signed(v, Math.abs(v) < 1 ? 1 : 0) : F.pct(v / 100, 0, true) }, g); }
     let unit = " a week";
     for (const v of B.ticks(-my, my, 5).at.slice().reverse()) if (v) { const y = Math.round(Y(v)) + 0.5; if (y < 32 || y > y1 - 22) continue; s("path", { class: "lx-hair", d: `M${x0} ${y}H${x1}` }, g); s("text", { class: "lx-tx-3", x: x0 + 2, y: y - 4, text: F.signed(v, Math.abs(v) < 1 ? 1 : 0) + unit }, g); unit = ""; }
+    const dust = (own) => past.pts.filter((p) => own === (p.t === S.pick)).map((p) => [X(p.x), Y(p.y)]).filter(([x, y]) => x > x0 && x < x1 && y > y0 && y < y1).map(([x, y]) => `M${f1(x)} ${f1(y)}h.01`).join("");
+    s("path", { class: "rt-dust", d: dust(false) || null, "stroke-width": slim ? 1.6 : W > 900 ? 2.8 : 2.1 }, g);
+    if (S.pick) s("path", { class: "rt-dust is-own", d: dust(true) || null, "stroke-width": slim ? 2 : W > 900 ? 3.2 : 2.6 }, g);
+    if (past.rx) {
+      const rx = X(past.rx) - X(0), ry = Y(0) - Y(past.ry), t = -0.72 * Math.PI / 2, lx = X(0) + rx * Math.cos(t), ly = Y(0) - ry * Math.sin(t);
+      s("ellipse", { class: "rt-usual", cx: f1(X(0)), cy: f1(Y(0)), rx: f1(rx), ry: f1(ry), "clip-path": L.clip(svg, x0, y0, x1 - x0, y1 - y0) }, g);
+      s("text", { class: "lx-tx-3", x: f1(lx + 6), y: f1(ly + 12), text: slim ? "9 in 10" : "9 sessions in 10" }, g);
+    }
     s("path", { class: "rt-zero", d: `M${zx} ${y0}V${y1}M${x0} ${zy}H${x1}` }, g);
     s("text", { class: "lx-tx-3", x: zx, y: H - 4, "text-anchor": "middle", text: "its norm" }, g);
     for (const [q, x, y, a] of [[3, x0 + 2, y0 + 10, "start"], [0, x1 - 2, y0 + 10, "end"], [2, x0 + 2, y1 - 6, "start"], [1, x1 - 2, y1 - 6, "end"]]) s("text", { class: "lx-tx-2", x, y, "text-anchor": a, text: slim ? QUADS[q].replace(" its norm", "") : QUADS[q] }, g);
@@ -84,13 +107,13 @@
     }
     const taken = dots.map((d) => { const q = d.on ? 11 : 6; return [d.x - q, d.y - q, d.x + q, d.y + q]; }).concat([[zx - 24, y1 - 2, zx + 24, H]], picked ? path(picked, PATH).map((p) => [X(p.x) - 3, Y(p.y) - 3, X(p.x) + 3, Y(p.y) + 3]) : []), free = (b) => b[0] > x0 && b[2] < x1 && b[1] > y0 + 14 && b[3] < y1 - 16 && !taken.some((q) => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]);
     for (const d of groups(dots.slice().sort((a, b) => b.on - a.on), 9)) {
-      const w = d.name.length * 7.6, out = d.on ? 13 : 8, spots = [];
+      const far = d.all.length === 1 && past.rx > 0 && Math.hypot(d.r.now.x / past.rx, d.r.now.y / past.ry) > 1, more = far ? " " + (flows() ? gapSaid(d.r.now.x) : F.pct(d.r.now.x / 100, 0, true)) : "", w = (d.name + more).length * (far ? 7.8 : 7.6), out = d.on ? 13 : 8, spots = [];
       for (const r of [0, 10, 20]) spots.push([d.x + out, d.y - 6 - r, "start"], [d.x + out, d.y - 6 + r, "start"], [d.x - out - w, d.y - 6 - r, "end"], [d.x - out - w, d.y - 6 + r, "end"], [d.x - w / 2, d.y - out - 13 - r, "middle"], [d.x - w / 2, d.y + out + r, "middle"]);
       const hit = spots.find(([x, y]) => free([x, y, x + w, y + 12]));
       if (!hit) continue;
       taken.push([hit[0], hit[1], hit[0] + w, hit[1] + 12]);
       const x = hit[2] === "start" ? hit[0] : hit[2] === "end" ? hit[0] + w : d.x;
-      s("text", { class: d.on ? "bx-n1" : "lx-tx-1", x: f1(x), y: f1(hit[1] + 10), "text-anchor": hit[2], text: d.name }, g);
+      s("text", { class: d.on || far ? "bx-n1" : "lx-tx-1", x: f1(x), y: f1(hit[1] + 10), "text-anchor": hit[2], text: d.name + more }, g);
     }
     el.rtAt = (x, y) => { let best = null; for (const d of dots) { const q = Math.hypot(d.x - x, d.y - y); if (q < 24 && (!best || q < best.q)) best = { q, d }; } return best ? best.d.r : null; };
   }
@@ -195,7 +218,7 @@
     slide.setAttribute("aria-valuetext", F.day(D.days[k]));
     when.textContent = F.day(D.days[k]);
     const p = rows.find((r) => r.t === S.pick);
-    B.rest(read, p ? rowSaid(p) + "; the line is its last eight weeks" : "tails are two weeks; hollow where the windows disagree");
+    B.rest(read, p ? rowSaid(p) + "; the line is its last eight weeks" : B.flow() ? "dust: every session since " + F.day(D.days[D.warm]) + MID + "hollow: not certain" : "tails are two weeks" + MID + "hollow where the windows disagree" + MID + "dust: every fund, each session since " + F.day(D.days[D.warm]));
     if (!bands) bands = T.table($("rtBaB"), { label: "Each fund's gap from its own norm", key: (r) => r.key, get fill() { return B.flow() ? null : [28, 120]; }, sorts: true, cols, get scroll() { return B.flow(); }, said: (r) => (r.none ? r.t + ": " + r.none : rowSaid(r)), href: (r) => "/flows/ticker/?t=" + encodeURIComponent(r.t), on: (r) => r.t === S.pick, pick(r, e) { if (e.metaKey || e.ctrlKey || e.shiftKey || r.none) return false; choose(S.pick === r.t ? null : r.t, false); return true; }, fit: () => axis($("rtBaB")) });
     bands.set(rows.concat((D.absent || []).map((a) => ({ t: a.t, name: a.group, key: a.t, none: a.say || "Not stored." }))));
     B.rest($("rtBaM"), !ROOM.matches ? "one scale, since " + F.day(D.days[D.warm]) : (flows() ? "typical days of premium, " : "price against the others, ") + F.day(D.days[D.warm]) + " to " + F.day(D.days[n - 1]) + ", one scale");
