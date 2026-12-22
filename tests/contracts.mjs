@@ -1347,7 +1347,7 @@ assert(cookie("session", "a.b", { maxAge: 10 }).includes("Max-Age=10"), "cookie 
 
 {
   const flowsJs = readdirSync(path.join(ROOT, "assets/js"))
-    .filter((f) => f.startsWith("flows-") && f.endsWith(".js"))
+    .filter((f) => f.startsWith("flows-") && f.endsWith(".js") && !f.endsWith(".bundle.js"))
     .map((f) => path.join("assets/js", f));
 
   const LEAD = /el\("strong",\s*null,([\s\S]{0,240}?)\)\s*\)/g;
