@@ -35,5 +35,5 @@ export function defineLook(card, { ticker: t = "", key = "" } = {}, { universe =
   const place = p && p.dist && p.pct !== null ? { pct: p.pct, n: p.n, dist: p.dist, v: kept(p.value) } : null;
   return { facts, used: facts.length, view: envelope("define", d.title, { at: (t || whole) && has ? at : null, session: (t || whole) && has ? day : null, live: false, t: t || null, sub: null, open: [], key, what: d.what, how: d.how,
     figures: (t || whole) && has ? [figure(t ? t + ", " + low(about) : "On " + shortDay(day), text, "text", { k: Object.hasOwn(measured, "see") ? null : see, note: p && p.year !== null && p.year !== undefined && !own ? ofYear(p.year) : place ? "above " + place.pct + "% of " + place.n + " names" : null, rail: own ? own.rail ?? null : p && p.year !== null && p.year !== undefined ? p.year : place ? place.pct : null })] : [],
-    place, next: askable(key, t || null) || askable(key, "SPY"), note: t && !has && ready ? "No figure of its own is stored for " + t + "." : null, line: d.what }) };
+    place, next: askable(key, t || null), note: t && !has && ready ? "No figure of its own is stored for " + t + "." : null, line: d.what }) };
 }
