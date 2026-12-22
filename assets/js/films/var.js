@@ -289,23 +289,28 @@
 
   const theBand = {
     id: "band", kind: (s) => (s.held ? "Output, " + s.h + (s.h === 1 ? " quarter on" : " quarters on") : "Histories re-made and refitted"), hold: 9500,
-    drive: { go: [[700, -1], [1900, 0], [2900, 1], [3700, 2], [4500, 3], [5200, 4], [6000, 5]] },
+    drive: { ready: [[0, 25], [5100, 1000]], go: [[700, -1], [1900, 0], [2900, 1], [3700, 2], [4500, 3], [5200, 4], [6000, 5]] },
     at(s) {
       s.m = clamp(Math.floor(s.go + 1e-6), -1, 5);
       s.n = s.m < 0 ? 0 : MARKS[s.m];
+      s.draws(s.n === 1000 ? 1000 : s.ready);
       if (s.q === undefined) s.q = s.low;
       s.h = Math.round(clamp(s.q, 0, H));
+      if (s.n < 1000) return;
       const f = s.fan(5);
       s.lo = f[s.h * FAN];
       s.hi = f[s.h * FAN + FAN - 1];
     },
     figure: (s) => (s.held ? { text: signed(s.R[s.h * 9 + 2], 2), tone: s.hi < 0 ? "down" : s.lo > 0 ? "up" : "" } : fixed(s.n)),
-    say: (s) => (s.held ? "95% of the refits lie between " + fixed(s.lo, 2) + " and " + fixed(s.hi, 2) + "." : "For " + s.agree() + " quarters the whole 95% band stays below zero."),
-    note: (s) => (s.n === 1000 ? "Between two neighbouring lines lie 25 refits. " : "") + "They show how the method scatters, not where the truth is.",
+    say(s) {
+      if (s.n < 1000) return "Draw old surprises at random, replay history, refit: one more ripple.";
+      return s.held ? `95% of the refits lie between ${fixed(s.lo, 2)} and ${fixed(s.hi, 2)}.` : `For ${s.agree()} quarters the whole 95% band stays below zero.`;
+    },
+    note: (s) => (s.n === 1000 ? "Quarter by quarter, 25 refits lie between two lines. " : "") + "The spread shows how the method scatters, not where the truth is.",
     draw(p, s, box) {
       const c = neck(box, Math.abs(s.R[8]) * 1.02), a = s.go < 0 ? null : s.fan(clamp(Math.floor(s.go), 0, 5)), b = s.fan(clamp(Math.ceil(s.go), 0, 5)),
         u = s.go < 0 ? ease(s.go + 1) : ease(s.go - Math.floor(s.go)), w = small(box) ? 0.5 : 0.6;
-      frets(p, box, c, (i) => 6 + Math.max(0, s.fan(5)[(i * (H + 1) + H) * FAN + FAN - 1], s.fan(5)[(i * (H + 1) + H - 2) * FAN + FAN - 1]) * c.K);
+      frets(p, box, c, (i) => 6 + (Math.max(0, s.R[H * 9 + i * 3 + 2], s.R[(H - 2) * 9 + i * 3 + 2]) + 0.17) * c.K);
       for (let i = 0; i < 3; i++) {
         const v = (h, q) => { const at = (i * (H + 1) + h) * FAN + q; return mix(a ? a[at] : s.R[h * 9 + i * 3 + 2], b[at], u); };
         p.as("fan" + i, { from: "veil" + i });

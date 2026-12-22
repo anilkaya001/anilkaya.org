@@ -47,8 +47,11 @@
     };
   }
 
-  const make = () => { const rows = world(); return { rows, q: study(rows) }; };
   const STEEP = 4, SEG = 96;
+  const make = () => {
+    const rows = world(), q = study(rows);
+    return { rows, q, rise: Array.from({ length: SEG + 1 }, (_, i) => height(rows, STEEP * i / SEG, q.logit.mid)) };
+  };
 
   function seats(s, box) {
     const pitch = small(box) ? 5.4 : box.W > 2000 ? 18 : 11.6, cols = Math.max(20, Math.round(box.w / pitch)), full = new Map(), out = [];
@@ -186,7 +189,7 @@
         p.beam(x, c.Y(q.y ? 0 : 1), x, c.Y(v), { tone: low ? "amber" : "white", w: low ? w * 1.7 : w, k: low ? 0.8 : 0.13 + 0.3 * g });
       });
       trace(p, (h) => curve(s.b * (h - mid)), c.X, c.Y, { k: 0.95 });
-      const pts = Array.from({ length: SEG + 1 }, (_, i) => { const b = STEEP * i / SEG; return [z.X(b), z.Y(height(s.rows, b, mid))]; });
+      const pts = s.rise.map((l, i) => [z.X(STEEP * i / SEG), z.Y(l)]);
       p.as("hill", { from: null }).path(pts, { tone: "ice", k: 0.5, w: small(box) ? 0.9 : 1.1 });
       p.as("fall", { from: null }).area(pts, box.y + box.h, { tone: "ice", core: 0.05, glow: 0.01 });
       p.label("flat", box.x, box.foot, "flat");
