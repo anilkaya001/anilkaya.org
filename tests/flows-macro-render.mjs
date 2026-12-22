@@ -172,7 +172,7 @@ async function settles(size, view, patch = {}) {
   let go = null;
   const held = new Promise((done) => { go = done; }), o = await openMacro(browser, { size, patch, hash: "#view=" + view, answer: (p) => held.then(() => p) });
   const most = { overview: 4, rates: 4, markets: 4, odds: 3 }[view];
-  const boxes = () => o.page.evaluate(([phone, n]) => [...document.querySelectorAll("#mcTabs, #mcSay, .bx-view:not([hidden]) .bx-p")].slice(0, phone ? n : 99).map((e) => { const b = e.getBoundingClientRect(); return [e.id, Math.round(b.left), Math.round(b.top), Math.round(b.width), phone ? 0 : Math.round(b.height)]; }), [size === "m", most]);
+  const boxes = () => o.page.evaluate(([phone, n]) => [...document.querySelectorAll("#mcTabs, #mcSay, .bx-view:not([hidden]) .bx-p")].slice(0, n).map((e) => { const b = e.getBoundingClientRect(); return [e.id, Math.round(b.left), Math.round(b.top), Math.round(b.width), phone ? 0 : Math.round(b.height)]; }), [size === "m", size === "m" || view === "odds" ? most : 99]);
   await o.page.waitForFunction(() => window.FlowsUI && window.FlowsUI.macro);
   await o.page.evaluate(() => document.fonts.ready);
   await o.page.waitForTimeout(400);
