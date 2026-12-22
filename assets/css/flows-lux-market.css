@@ -235,8 +235,12 @@
   .mk-pane { padding: 12px; }
   .mk-pane > .ui-mod-h { flex-wrap: wrap; gap: 6px 8px; }
   .mk-pane > .ui-mod-h > .ui-mod-t { flex: 1 1 100%; overflow: visible; white-space: normal; }
+  .mk-pane[data-state="wait"]:first-child > .ui-mod-h > .ui-mod-t { min-height: 33px; }
+  .mk-pane[data-state="wait"]:first-child > .ui-mod-h > .lx-meta:empty { display: block; flex: 1 1 100%; min-height: 16px; }
+  #mkFloor[data-state="wait"] > .ui-mod-h > .lx-meta:empty { min-height: 24px; }
   .mk-pane > .ui-mod-h > .ui-mod-sp { display: none; }
   .mk-seg { flex: 1 1 100%; }
+  .mk-pane[data-state="wait"]:first-child > .ui-mod-h > .mk-seg:empty { display: flex; min-height: 48px; }
   .mk-seg > .ui-seg { flex: 1; }
   .flows-body[data-lux="1"] .mk-seg > .ui-seg button, .flows-body[data-lux="1"] .nb-seg .ui-seg button { min-height: 44px; }
 }

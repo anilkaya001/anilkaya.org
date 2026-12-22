@@ -238,7 +238,7 @@
     body.addEventListener("focusout", ask);
     return Object.freeze({
       root, set(next) { rows = Array.isArray(next) ? next : []; paint(); }, paint, ask,
-      get shown() { return shown; }, get rows() { return rows; }, order: () => ({ ...order }),
+      get shown() { return shown; }, get rows() { return inOrder(); }, order: () => ({ ...order }),
       sortBy(k, first) { order.key = k; order.first = first || null; held = null; paint(); },
     });
   }

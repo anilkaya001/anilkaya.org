@@ -15,7 +15,8 @@
   });
   const OWN = Object.freeze({ series: "lk?k=strips:series", flags: "flowalerts" });
   const D = {}, S = { view: root.dataset.view in M.VIEWS ? root.dataset.view : "long", range: null, q: "", mine: null, ready: null, open: null, since: null, auto: "", rows: [], seen: 0, at: null, anchor: null, held: false };
-  let model = null, raf = 0;
+  const LEAD = Object.freeze(["long", "short", "track"]), HOLD_MS = 1200;
+  let model = null, raf = 0, waited = 0, late = false;
 
   function read(path) {
     return fetch("/api/flows/" + path, { credentials: "same-origin", headers: { Accept: "application/json" } }).then((r) => {
@@ -30,6 +31,7 @@
   function land(key, body) {
     if (body === null || (M.unread(body) && M.ok(D[key]))) return;
     D[key] = body;
+    if (!waited && LEAD.includes(key)) waited = setTimeout(() => { late = true; again(); }, HOLD_MS);
     if (!raf) raf = requestAnimationFrame(paint);
   }
   const take = (key) => read(FEEDS[key] || OWN[key]).catch((e) => ({ __unreadable: true, __reason: String(e && e.message) })).then((b) => land(key, b));
@@ -294,6 +296,9 @@
     said: (r) => [r.t, r.s === null ? "not scored" : "score " + F.signed(Math.round(r.s)), r.chg === null ? null : F.pct(r.chg, 2, true) + " today"].filter(Boolean).join(", ") + ". Open its page.",
   });
 
+  const named = () => { bodyHost.dataset.named = "1"; };
+  if (UI.asset) UI.asset.load().then(named, named); else named();
+
   let own = null, flagged = new Map(), visit = new Map();
   const isToday = (day) => day === F.trtDay(Date.now()), when = (day) => (!day ? null : isToday(day) ? "today" : "on " + M.weekday(day));
   const linesOf = (r) => { const B = window.FlowsUI.boardMine; return B ? B.changed(r, { flag: flagged.get(r.t) || null, visit: visit.get(r.t) || null, ahead: r.ahead, scored: when(model.day), traded: when(model.live ? model.liveDay : model.day) }) : []; };
@@ -493,7 +498,7 @@
 
   const LABELS = Object.freeze({ long: ["Median score", "Net premium", "Premium against the score", "Dealers short gamma"], watch: ["Bullish", "Bearish", "Median day", "Reports ahead"] });
   function silent() {
-    const keys = ["long", "short", "track"], wait = keys.some((k) => D[k] === undefined), bad = !wait && keys.some((k) => M.unread(D[k]));
+    const wait = LEAD.some((k) => D[k] === undefined), bad = !wait && LEAD.some((k) => M.unread(D[k]));
     const text = wait ? "Every scored name" : bad ? "The boards could not be read." : "The boards publish after the next close.";
     $("bdHeroT").textContent = text;
     if (!wait) $("bdStatus").textContent = text;
@@ -523,7 +528,7 @@
   const streams = () => Boolean(UI.rt && UI.rt.feeds("px"));
   const covered = () => { const own = streams() ? UI.rt.strips() : null; return Boolean(own && model && !model.scored.some((r) => !own.rows[r.t])); };
 
-  const fills = () => Boolean(model && (model.scored.length || (S.view === "watch" && M.ok(D.strips))));
+  const fills = () => Boolean(model && (late || LEAD.every((k) => D[k] !== undefined)) && (model.scored.length || (S.view === "watch" && M.ok(D.strips))));
   function paint() {
     raf = 0;
     quiet = null;

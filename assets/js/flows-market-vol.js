@@ -4,7 +4,7 @@
   const UI = window.FlowsUI, L = UI && UI.lux, T = UI && UI.luxTable, K = UI && UI.marketKit, M = UI && UI.marketModel;
   if (!L || !T || !K || !M) return;
   const { h, s, F, DASH } = UI;
-  const { stage, svgIn, beam, point, smooth, nextId, f1, ink, rgba, hot, hue } = L;
+  const { stage, svgIn, beam, point, smooth, nextId, f1, f3, ink, rgba, hot, hue } = L;
   const { num, times } = M;
   const FUNDS = ["SPY", "QQQ", "IWM", "DIA"], LARGE = 5e10, HALF = Math.log(2) * 1.5;
   const TENORS = [["v1", 1], ["v5", 5], ["v7", 7], ["v14", 14], ["v30", 30], ["v60", 60], ["v90", 90], ["v180", 180], ["v365", 365]];
@@ -97,14 +97,14 @@
         }
       }
 
-      const boxes = [], count = (n, word, sign) => {
-        const v = small ? 0.235 : W > 1200 ? 0.13 : 0.15, x = X(v) + sign * 14, y = Y(v) + (sign > 0 ? 14 : -4), w = 74 + (sign > 0 ? 74 : 0), q = s("text", { class: "lx-tx-3", x: f1(x), y: f1(y), "text-anchor": sign > 0 ? "start" : "end" }, svg);
+      const boxes = [], count = (n, word, over) => {
+        const x = over ? left + 10 : W - right - 8, y = over ? top + 28 : base - 26, w = 34 + 6.2 * word.length, q = s("text", { class: "lx-tx-3", x: f1(x), y: f1(y), "text-anchor": over ? "start" : "end" }, svg);
         s("tspan", { class: "lx-tx-1 mk-n", text: F.int(n) }, q);
         s("tspan", { dx: 5, text: word }, q);
-        boxes.push(sign > 0 ? [x, y - 14, x + w, y + 4] : [x - w, y - 14, x, y + 4]);
+        boxes.push([over ? x : x - w, y - 12, over ? x + w : x, y + 4]);
       };
-      count(m.dear, "dearer", -1);
-      count(m.cheap, W > 1200 ? "cheaper than they moved" : "cheaper", 1);
+      count(m.dear, "dearer", true);
+      count(m.cheap, "cheaper", false);
       s("text", { class: "lx-tx-3", x: left + 10, y: top + 11, text: "Implied, next 30 days" }, svg);
       s("text", { class: "lx-tx-3", x: W - right - 8, y: base - 9, "text-anchor": "end", text: "Realised, last 20 sessions" }, svg);
       boxes.push([left, top, left + 130, top + 16], [W - right - 150, base - 22, W - right, base]);
@@ -217,7 +217,7 @@
         for (let j = 0; j < i; j++) {
           const v = m.v[i][j], x = left + j * c, y = (i - 1) * c;
           if (v === null) continue;
-          s("rect", { x: x + 1, y: y + 1, width: c - 2, height: c - 2, rx: 3, fill: v > 0 ? hue("ice") : "none", "fill-opacity": v > 0 ? (0.04 + 0.46 * v * v).toFixed(3) : null, stroke: v > 0 ? "none" : hue("ice"), "stroke-opacity": v > 0 ? null : (0.15 + 0.6 * Math.abs(v)).toFixed(3) }, svg);
+          s("rect", { x: x + 1, y: y + 1, width: c - 2, height: c - 2, rx: 3, fill: v > 0 ? hue("ice") : "none", "fill-opacity": v > 0 ? f3(0.04 + 0.46 * v * v) : null, stroke: v > 0 ? "none" : hue("ice"), "stroke-opacity": v > 0 ? null : f3(0.15 + 0.6 * Math.abs(v)) }, svg);
           if (c >= 26) s("text", { class: "mk-cell-t", x: f1(x + c / 2), y: f1(y + c / 2 + 4), "text-anchor": "middle", text: F.signed(v, 2).replace(/^\+/, "").replace(/0\./, ".") }, svg);
         }
       }

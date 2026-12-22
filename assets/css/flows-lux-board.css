@@ -113,7 +113,7 @@
 .bd-none { margin: 0; padding: 18px 0; color: var(--label-3); font: var(--lx-f-body); }
 
 .bd-tools.is-few .bd-find { display: none; }
-.flows-body[data-lux="1"] .bd-body .lx-tb .lx-tc[data-k="t"]:has(> .lx-tf:empty) > .lx-tk { grid-row: 1 / 3; align-self: center; }
+.flows-body[data-lux="1"] .bd-body[data-named] .lx-tb .lx-tc[data-k="t"]:has(> .lx-tf:empty) > .lx-tk { grid-row: 1 / 3; align-self: center; }
 @media (any-pointer: coarse) { .flows-body[data-lux="1"] .bd-lists > .ui-more { min-height: 44px; } }
 
 @media (min-width: 900px) {
@@ -144,6 +144,7 @@
   .bd-fact { flex-direction: column; gap: 3px; padding: 7px 0; }
   .bd-fact:nth-child(2) { border-top: 0; }
   .bd-tools { position: static; height: auto; min-height: 44px; flex-wrap: wrap; }
+  .flows-body[data-flows-page="watch"] .bd-tools { min-height: 48px; }
   .flows-body[data-lux="1"] .bd-lists > .ui-seg button { min-height: 44px; }
   .bd-find { flex: 1; height: 44px; font-size: 15px; }
   .bd-q { font-size: 16px; }

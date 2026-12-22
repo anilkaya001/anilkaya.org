@@ -479,6 +479,7 @@
     }
   }
 
+  const HOLD_MS = 1200;
   const WEEK = { Mon: "Monday", Tue: "Tuesday", Wed: "Wednesday", Thu: "Thursday", Fri: "Friday" };
 
   K.view("floor", (panel, kit) => {
@@ -605,6 +606,16 @@
     }
     if (window.ResizeObserver) new ResizeObserver(() => { if (plot.clientWidth !== W || plot.clientHeight !== H) draw(); }).observe(plot);
     kit.need("funds");
-    return { paint(changed) { if (!model3 || ["alerts", "market", "funds", "universe"].some((k) => changed.has(k))) remake(); }, leave() { S.over = null; kit.read("Floor", null); } };
+    const PARTS = ["alerts", "market", "funds", "universe"];
+    let held = 0;
+    return {
+      paint(changed) {
+        const late = !model3 && PARTS.some((k) => D[k] === undefined);
+        if (late) { if (!held && PARTS.some((k) => D[k] !== undefined)) held = setTimeout(remake, HOLD_MS); return; }
+        clearTimeout(held);
+        if (!model3 || PARTS.some((k) => changed.has(k))) remake();
+      },
+      leave() { S.over = null; kit.read("Floor", null); },
+    };
   });
 })();
