@@ -74,7 +74,7 @@
   "structure": 0,
   "overflowPx": 0,
   "targetsUnder24": 0,
-  "targetsUnder44": 4
+  "targetsUnder44": 5
  },
  "long@390": {
   "contrast": 0,
@@ -82,7 +82,7 @@
   "structure": 0,
   "overflowPx": 0,
   "targetsUnder24": 0,
-  "targetsUnder44": 4
+  "targetsUnder44": 5
  },
  "long@1440": {
   "contrast": 0,
@@ -97,7 +97,7 @@
   "structure": 0,
   "overflowPx": 0,
   "targetsUnder24": 0,
-  "targetsUnder44": 4
+  "targetsUnder44": 5
  },
  "short@390": {
   "contrast": 0,
@@ -105,7 +105,7 @@
   "structure": 0,
   "overflowPx": 0,
   "targetsUnder24": 0,
-  "targetsUnder44": 4
+  "targetsUnder44": 5
  },
  "short@1440": {
   "contrast": 0,
@@ -120,7 +120,7 @@
   "structure": 0,
   "overflowPx": 0,
   "targetsUnder24": 0,
-  "targetsUnder44": 2
+  "targetsUnder44": 3
  },
  "watch@390": {
   "contrast": 0,
@@ -128,7 +128,7 @@
   "structure": 0,
   "overflowPx": 0,
   "targetsUnder24": 0,
-  "targetsUnder44": 2
+  "targetsUnder44": 3
  },
  "watch@1440": {
   "contrast": 0,
@@ -298,6 +298,29 @@
   "overflowPx": 0,
   "targetsUnder24": 0
  },
+ "field@320": {
+  "contrast": 0,
+  "names": 0,
+  "structure": 0,
+  "overflowPx": 0,
+  "targetsUnder24": 0,
+  "targetsUnder44": 12
+ },
+ "field@390": {
+  "contrast": 0,
+  "names": 0,
+  "structure": 0,
+  "overflowPx": 0,
+  "targetsUnder24": 0,
+  "targetsUnder44": 12
+ },
+ "field@1440": {
+  "contrast": 0,
+  "names": 0,
+  "structure": 0,
+  "overflowPx": 0,
+  "targetsUnder24": 0
+ },
  "rotation@320": {
   "contrast": 0,
   "names": 0,
@@ -315,6 +338,29 @@
   "targetsUnder44": 0
  },
  "rotation@1440": {
+  "contrast": 0,
+  "names": 0,
+  "structure": 0,
+  "overflowPx": 0,
+  "targetsUnder24": 0
+ },
+ "screen@320": {
+  "contrast": 0,
+  "names": 0,
+  "structure": 0,
+  "overflowPx": 0,
+  "targetsUnder24": 0,
+  "targetsUnder44": 1
+ },
+ "screen@390": {
+  "contrast": 0,
+  "names": 0,
+  "structure": 0,
+  "overflowPx": 0,
+  "targetsUnder24": 0,
+  "targetsUnder44": 0
+ },
+ "screen@1440": {
   "contrast": 0,
   "names": 0,
   "structure": 0,

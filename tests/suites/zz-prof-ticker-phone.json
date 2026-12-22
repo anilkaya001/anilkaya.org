@@ -1,0 +1,1 @@
+{"name": "zz-prof-ticker-phone", "class": "C", "group": "shard", "timing": false, "medianS": 60, "timeoutS": 900, "shard": 1, "files": ["zz-prof.mjs"], "covers": [], "command": "for i in 1 2 3 4 5 6 7; do BRIEF=1 node --disable-warning=ExperimentalWarning zz-prof.mjs ticker phone 3500; done"}
