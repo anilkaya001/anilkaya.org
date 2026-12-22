@@ -875,8 +875,8 @@
     return wide;
   }
   function roomFor(said, [x0, y0, x1, y1], shut, into) {
-    const cut = said.indexOf(" "), sized = (lines) => ({ lines, w: widthOf(lines, into), h: 12 * lines.length });
-    const full = [[said], [said.slice(0, cut), said.slice(cut + 1)]].map(sized), short = [[said.slice(0, cut) + " inside"]].map(sized);
+    const cut = said.indexOf(" "), n = said.slice(0, cut), sized = (lines) => ({ lines, w: widthOf(lines, into), h: 12 * lines.length });
+    const full = [[said], [n, said.slice(cut + 1)]].map(sized), short = [[n + " inside"], [n, "inside"]].map(sized);
     const free = (a) => shut.every((b) => a[0] >= b[2] || b[0] >= a[2] || a[1] >= b[3] || b[1] >= a[3]);
     for (const forms of [full, short]) for (let y = y0; y + 12 <= y1; y += 4) for (const { lines, w, h } of forms) {
       if (w > x1 - x0 || y + h > y1) continue;

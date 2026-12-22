@@ -188,6 +188,14 @@ const WORLDS = {
   },
 };
 
+WORLDS.tablet = async (say, o) => {
+  const page = await boot(CARD, { ...o, html: NEW, vp: { width: 1024, height: 768 } }), f = await smileFacts(page, ".ftg-svg");
+  await shot(page, "tablet");
+  say(f && f.n >= 8 && /^95% (of quotes )?inside$/.test(f.said || "") && clearWords(f, "H"), "tablet: a rail too narrow for the sentence still says the share, clear of all it draws: " + whereIs(f));
+  say(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "tablet: nothing runs past the screen");
+  await page.context().close();
+};
+
 WORLDS.wings = async (say, o) => {
   const page = await boot(WINGS, { ...o, html: NEW }), f = await smileFacts(page, ".ftg-svg");
   await shot(page, "wings");
@@ -215,6 +223,10 @@ WORLDS.pocket = async (say, o) => {
   await shot(page, "pocket");
   judgeStrikes(say, f, "phone, new design");
   say(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "phone, new design: nothing runs past the screen");
+  await page.evaluate((d) => document.querySelector('.ftg-xchip[data-expiry="' + d + '"]').click(), HELD);
+  await page.waitForTimeout(150);
+  const h = await smileFacts(page, ".ln-strikes");
+  say(h && h.n > 6 && h.curve.length === 0 && h.said === null && h.others.some(([t]) => t === "Quotes · " + day(HELD) + " · few quotes") && !/passes inside/.test(h.label), "phone, new design: an expiry whose curve is withheld keeps its quotes and claims no share: " + JSON.stringify(h && [h.n, h.curve.length, h.said, h.others.slice(0, 3).map((v) => v[0])]));
   say(page.__errors.length === 0, "phone, new design: no page error: " + page.__errors[0]);
   await page.context().close();
 };
@@ -237,7 +249,7 @@ WORLDS.valley = async (say, o) => {
   const f = await smileFacts(page, ".ftsf-smile"), low = f && f.curve.length ? Math.max(...f.curve.map((p) => p[1])) : 0;
   await shot(page, "valley");
   say(f && f.curve.length > 20 && f.curve[0][1] < low - 30 && f.curve[f.curve.length - 1][1] < low - 30, "valley: the smile rises at both ends of the Surface view");
-  say(f && /^\d+% of quotes inside$/.test(f.said || "") && clearWords(f, "V"), "valley: ITS WORDS STAND BETWEEN THE WINGS OR UNDER THEM, clear of the curve, the quotes and the labels: " + whereIs(f));
+  say(f && /^\d+% (of quotes )?inside$/.test(f.said || "") && clearWords(f, "V"), "valley: ITS WORDS STAND BETWEEN THE WINGS OR UNDER THEM, clear of the curve, the quotes and the labels: " + whereIs(f));
   await page.context().close();
 };
 
@@ -287,7 +299,7 @@ async function judge(names, o = {}) {
   return out;
 }
 const run = (names) => names.filter((n) => !ONLY || ONLY.test(n));
-eq(await judge(run(["rail", "dots", "phone", "design", "wings", "pocket", "surface", "valley", "map"])), [], "EACH QUOTE IS DRAWN FROM ITS BID TO ITS ASK, with the curve through them and the share inside in words");
+eq(await judge(run(["rail", "dots", "phone", "design", "tablet", "wings", "pocket", "surface", "valley", "map"])), [], "EACH QUOTE IS DRAWN FROM ITS BID TO ITS ASK, with the curve through them and the share inside in words");
 
 const GL = "/assets/js/flows-ticker-glance.js", LN = "/assets/js/flows-lux-name.js", VM = "/assets/js/flows-ticker-volmap.js", CSS = "/assets/css/flows-ticker.css";
 const PLANTS = [
@@ -297,6 +309,7 @@ const PLANTS = [
   ["the share rounded up", "rail", GL, "F.pct(Math.floor(100 * r.share + 1e-6) / 100, 0) + \" of quotes inside\"", "F.pct(r.share, 0) + \" of quotes inside\""],
   ["a share claimed for a curve that is withheld", "rail", GL, "const insideSaid = (r) => (r.state === \"none\" || !r.slice || !(r.bands || []).length || r.share === null ? null", "const insideSaid = (r) => (!(r.bands || []).length || r.share === null ? null"],
   ["the words set down without looking", "wings", GL, "const free = (a) => shut.every((b) => a[0] >= b[2] || b[0] >= a[2] || a[1] >= b[3] || b[1] >= a[3]);", "const free = () => true;"],
+  ["the share left out where one line does not fit", "tablet", GL, "short = [[n + \" inside\"], [n, \"inside\"]].map(sized);", "short = [[n + \" inside\"]].map(sized);"],
   ["a delta label printed over the quote on its row", "wings", GL, "(dir > 0 ? Math.max(v, b + 4) : Math.min(v, a - 4))", "v"],
   ["the curve drawn under its quotes", "rail", GL, "if (wk.n) s(\"path\", { d: wk.d, class: \"ftg-wk\", \"data-n\": wk.n }, G.rail);", "if (wk.n) setTimeout(() => G.rail.append(s(\"path\", { d: wk.d, class: \"ftg-wk\", \"data-n\": wk.n }, null)), 0);"],
   ["the quotes three pixels wide", "rail", CSS, ".ftg-wk { fill: none; stroke: var(--label-1); stroke-width: 1.5;", ".ftg-wk { fill: none; stroke: var(--label-1); stroke-width: 3;"],
