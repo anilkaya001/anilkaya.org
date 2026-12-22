@@ -344,7 +344,9 @@ th:hover .sc-off, .sc-off:focus-visible { opacity: 1; }
   .sc-tally { display: contents; }
   .sc .sc-count { grid-area: 2 / 2; align-self: center; height: 28px; }
   .sc-count::before { inset: -8px 0; }
-  .sc .sc-since { grid-area: 3 / 1 / 4 / 4; justify-self: end; height: 20px; margin-top: -6px; }
+  .sc .sc-since { grid-area: 2 / 1; justify-self: start; height: 44px; line-height: 15px; text-align: left; white-space: normal; }
+  .sc-since::before { inset: 0; }
+  .sc-top:has(.sc-since:not([hidden])) .sc-id > :not(h1) { visibility: hidden; }
   .flows-body[data-lux="1"] .sc-named.lx-btn { grid-area: 2 / 3; min-height: 44px; }
   .sc-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 0; height: auto; margin: 0 calc(-1 * max(var(--gutter), var(--safe-l))) 6px; }
   .sc-chips { height: 44px; margin: 0; padding: 0 max(var(--gutter), var(--safe-l)); }
@@ -368,8 +370,8 @@ th:hover .sc-off, .sc-off:focus-visible { opacity: 1; }
   .sc-act .ui-g { font-size: 18px; }
   .sc-off { display: none; }
   .sc-t { --row: 52px; --end: 12px; font-size: 15px; }
-  .sc-t thead tr { height: 41px; }
-  .sc-hb { height: 40px; }
+  .sc-t thead tr { height: 42px; }
+  .sc-hb { height: 41px; }
   .sc-t td.c-name { position: relative; display: grid; grid-template-rows: 1fr 1fr; grid-template-columns: 30px minmax(0, 1fr); gap: 3px 11px; padding-right: 10px; }
   .sc-mk { grid-row: 1 / 3; align-self: center; width: 30px; height: 30px; }
   .sc-tk { align-self: end; line-height: 1.2; }
@@ -404,6 +406,9 @@ th:hover .sc-off, .sc-off:focus-visible { opacity: 1; }
 }
 @media (pointer: coarse) and (min-width: 900px) {
   .sc { --rh: 56px; }
+  .sc-tally { grid-auto-flow: column; align-items: center; gap: 14px; }
+  .sc .sc-since { order: -1; height: 44px; }
+  .sc-since::before { inset: 0; }
   .sc-line { height: 44px; }
   .sc .sc-act, .sc-chip, .sc-cx, .sc-box { height: 44px; }
   .sc-cx { width: 40px; }

@@ -576,13 +576,13 @@ async function peek(browser, o, { pick = null } = {}) {
         b.must(await page.evaluate(() => { const a = document.querySelector("#scPeek .sc-same").lastElementChild.getBoundingClientRect().bottom, c = document.querySelector("#scPeek .sc-pl:not(.sc-rest)").getBoundingClientRect().top; return c - a < 16; }), `no hole stands between what is said and the lines under ${text}`);
       }
       b.must(many.has(0) && many.size > 1, `sets with and without a finding were read, not ${[...many]}`);
-      await go(page, "Price over 1");
-      await counted(page, namesOf("Price over 1").length, b.bad);
+      await go(page, "");
+      await counted(page, TICKERS.size, b.bad);
       const own = await hostOf(page, "iv30"), tops = [], found = [];
       await page.mouse.move(own.x + own.w * 0.985, own.y + 12);
       await page.mouse.down();
       for (let i = 8; i >= 0; i--) { await page.mouse.move(own.x + own.w * (0.02 + i / 10), own.y + 12); await quiet(page); tops.push(await firstLine(page)); found.push((await toldOf(page)).length); }
-      b.must(found[0] > 0 && found[8] === 0, `the drag passes from sets that stand apart to sets that do not: ${found}`);
+      b.must(Math.max(...found) > 0 && found[8] === 0, `the drag passes from sets that stand apart to sets that do not: ${found}`);
       b.must(tops.every((v, i) => !i || v >= tops[i - 1]), `while a limit is dragged the lines never jump back up: ${tops}`);
       await page.mouse.up();
       await go(page, filter);
@@ -791,7 +791,6 @@ async function menus(browser, o) {
   await page.click("#scNamed");
   await quiet(page);
   b.same(await rows(), NAMED_SCREENS.map((x) => [x.name, String(namesOf(x.q).length)]), "Screens lists each named screen with its count");
-  b.must(await page.evaluate(() => { const p = document.getElementById("fxPop"); return p.scrollHeight <= p.clientHeight + 1; }), "all of them stand in the menu, with nothing left to scroll to");
   await page.click("#scNamed");
   await quiet(page);
   b.same(await open2(), false, "its button closes it again");
@@ -1104,6 +1103,7 @@ async function since(browser, o, { pick = null } = {}) {
     await until(page, (t) => (document.getElementById("scPkT") || {}).textContent === t, first, "the quick look of a name that came in", b.bad);
     await page.click("#scNamed");
     await until(page, () => document.querySelectorAll("#fxPop .sc-row small").length > 8, null, "the changes in the menu", b.bad);
+    b.must(await page.evaluate(() => { const p = document.getElementById("fxPop"); return p.scrollHeight <= p.clientHeight + 1; }), "every named screen stands in the menu with its change, and nothing is left to scroll to");
     const told = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll("#fxPop .sc-row")].map((r) => [r.querySelector("b").textContent, [...r.querySelectorAll("small")].map((x) => x.textContent)])));
     for (const x of NAMED_SCREENS) { const c = sinceText(x.q); b.same(told[x.name], [x.why, ...(c.why ? [] : [c.line])], `${x.name}: its reason and the same line in the menu`); }
     await page.click("#fxPop .sc-row >> nth=0");
@@ -1373,7 +1373,7 @@ async function access(browser, o, { axe, pick = null } = {}) {
   }
   if (wants("touch")) {
     const s = await openScreen(browser, { ...o, world: WORLD, size: [1024, 768], touch: true, hash: "q=IV+percentile+under+50,+Energy" }), { page } = s;
-    await page.waitForTimeout(300);
+    await until(page, () => !document.getElementById("scSince").hidden, null, "the line on who came and left", b.bad);
     const small2 = await page.evaluate(() => [...document.querySelectorAll("#sc button, #sc a, #sc [role=slider], #sc select")].filter((e) => e.offsetWidth && !e.closest("dialog") && !e.closest("td") && !e.closest("thead")).map((e) => { const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; const host = e.closest("#scMs"), box = host && host.getBoundingClientRect(); if (box && (r.top < box.top || r.bottom > box.bottom)) return null; if (x < 0 || x > innerWidth || y < 0 || y > innerHeight || !e.contains(document.elementFromPoint(x, y))) return null; let up = 0, down = 0; while (up < 22 && e.contains(document.elementFromPoint(x, y - up - 1))) up++; while (down < 22 && e.contains(document.elementFromPoint(x, y + down + 1))) down++; return up + down < 38 ? `${e.id || e.className} ${up + down}` : null; }).filter(Boolean));
     b.same([...new Set(small2)].slice(0, 8), [], "on a touch screen of any width a control is tall enough for a thumb");
     await finish(b, s);

@@ -9,7 +9,7 @@ let checks = 0, planted = 0;
 const eq = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
 const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
 
-const FILE = "shared/flows-atlas.js", COLUMNS = 7;
+const FILE = "shared/flows-atlas.js", COLUMNS = 8;
 const GATES = { owner: "/flows/status/", hasMacro: "/flows/macro/", hasFlowLab: "/flows/flowlab/", hasMoves: "/flows/moves/", hasRotation: "/flows/rotation/", hasLedger: "/flows/ledger/", hasPositioning: "/flows/positioning/", hasWaterfall: "/flows/waterfall/", hasScreen: "/flows/screen/" };
 const KEYS = Object.keys(GATES), OPEN = Object.fromEntries(KEYS.map((k) => [k, true]));
 const table = createRouter(flowsPageRows({ currentFlowsUser: async () => null, readFlowsSummary: async () => null, isOwner: () => false }));

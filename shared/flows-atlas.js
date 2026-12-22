@@ -192,7 +192,7 @@ const GROUPS = Object.freeze([
   ]],
 ]);
 
-const COLUMNS = 7;
+const COLUMNS = 8;
 
 export function atlasGroups(access = {}) {
   const open = GROUPS.map(([ask, tools, rest]) => ({ ask, rest: rest === "rest", tools: tools.filter((t) => !t[4] || access[t[4]] === true) })).filter((g) => g.tools.length);

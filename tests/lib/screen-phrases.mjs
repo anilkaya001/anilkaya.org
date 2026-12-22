@@ -163,6 +163,7 @@ export const UNDERSTOOD = [
   ["insiders selling over $250k", [lt("insd", -250e3)]],
   ["insider net dollars under -$2m", [lt("insd", -2e6)]],
   ["insiders buying over 1 bp", [gt("ins3m", 1)]],
+  ["insiders buying over 0.07%", [gt("ins3m", 7)]],
   ["iv rank under 20", [lt("ivr", 20)]],
   ["ivr <= 20", [le("ivr", 20)]],
   ["skew under 5", [lt("skew", 5)]],

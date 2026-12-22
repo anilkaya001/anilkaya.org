@@ -5,7 +5,15 @@ import { HORIZON_SESSIONS } from "./flows-horizon.js";
 export const WEEK = 5;
 
 const book = (table) => phraseBook(Object.entries(table).flatMap(([value, words]) => words.map((w) => [w, value])));
-const clean = (x) => Number(x.toPrecision(12)) + 0;
+const whole = (x) => {
+  const [m, e = "0"] = String(x).split("e"), [a, b = ""] = m.split(".");
+  return [Number(a + b), Number(e) - b.length];
+};
+const times = (x, y) => {
+  const [a, p] = whole(x), [b, q] = whole(y);
+  return Number.isSafeInteger(a * b) ? Number(`${a * b}e${p + q}`) : x * y;
+};
+const less = (v) => 0 - v;
 
 const DAY_NOTE = "Days are counted as trading sessions.";
 const WEEK_NOTE = "A week is counted as 5 sessions.";
@@ -153,9 +161,9 @@ export const filterId = (f) => (f.kind === "sector" ? "sector" : f.kind === "nea
 const byOp = (op, v) => (op === "gt" ? [v, null, true, false] : op === "ge" ? [v, null, false, false] : op === "lt" ? [null, v, false, true] : op === "le" ? [null, v, false, false] : [v, v, false, false]);
 
 function sided(k, side, op, v) {
-  if (op === "gt" || op === "ge") return side > 0 ? range(k, v, null, op === "gt") : range(k, null, clean(-v), false, op === "gt");
-  if (op === "eq") return range(k, clean(side * v), clean(side * v));
-  return side > 0 ? range(k, 0, v, true, op === "lt") : range(k, clean(-v), 0, op === "lt", true);
+  if (op === "gt" || op === "ge") return side > 0 ? range(k, v, null, op === "gt") : range(k, null, less(v), false, op === "gt");
+  if (op === "eq") return range(k, side > 0 ? v : less(v), side > 0 ? v : less(v));
+  return side > 0 ? range(k, 0, v, true, op === "lt") : range(k, less(v), 0, op === "lt", true);
 }
 
 function reader(T, text, tickers) {
@@ -178,11 +186,11 @@ function reader(T, text, tickers) {
     const u = UNITS[kind].at(T, n.next), other = u ? null : ANY_UNIT.at(T, n.next);
     if (n.usd && kind !== "usd" && kind !== "cap" && kind !== "cash") return { bad: fail(`${label} is not in dollars, say ${EXAMPLE[kind]}.`, i) };
     if (other) return { bad: fail(`${label} takes another unit, say ${EXAMPLE[kind]}.`, i) };
-    const v = clean(n.v * (u ? u.value.mul : 1)), bare = (kind === "cap" || (kind === "cash" && !n.usd)) && (!u || u.value.mul === 1) && Math.abs(n.v) < 1e6 && n.v !== 0;
+    const v = times(n.v, u ? u.value.mul : 1), bare = (kind === "cap" || (kind === "cash" && !n.usd)) && (!u || u.value.mul === 1) && Math.abs(n.v) < 1e6 && n.v !== 0;
     return { v, raw: n.v, next: u ? u.next : n.next, unit: Boolean(u), mul: u ? u.value.mul : 1, note: u ? u.value.note : null, bare, word: n.word };
   }
 
-  const inherit = (a, b, kind) => ((kind === "cap" || kind === "cash") && a.bare && b.unit ? { ...a, v: clean(a.raw * b.mul), bare: false } : a);
+  const inherit = (a, b, kind) => ((kind === "cap" || kind === "cash") && a.bare && b.unit ? { ...a, v: times(a.raw, b.mul), bare: false } : a);
   const loose = (v, m) => (v.bare ? fail(`${m.label} needs a size, say ${EXAMPLE[m.kind]}.`, null) : null);
 
   function span(i, m, join) {
@@ -271,7 +279,7 @@ function reader(T, text, tickers) {
       const at = w(i) === "between" ? i + 1 : i;
       for (const [key, kind] of kinds) {
         const s = span(at, { ...measureOf(key), kind }, ["and", "to", "-", "through"]);
-        if (s && !s.bad && s.lo >= 0 && (s.unit || kinds.length === 1)) return { f: side < 0 ? range(key, clean(-s.hi), clean(-s.lo)) : range(key, s.lo, s.hi), next: s.next, notes: s.notes };
+        if (s && !s.bad && s.lo >= 0 && (s.unit || kinds.length === 1)) return { f: side < 0 ? range(key, less(s.hi), less(s.lo)) : range(key, s.lo, s.hi), next: s.next, notes: s.notes };
       }
     }
     if (!op && !(T[from] && figure(from))) return null;
@@ -543,7 +551,7 @@ export function parseQuery(text, { tickers = null, strict = false } = {}) {
 
 const MINUS = "−";
 const trimmed = (v) => {
-  const s = String(clean(Math.round(Math.abs(v) * 1e6) / 1e6));
+  const s = String(Math.round(Math.abs(v) * 1e6) / 1e6);
   return (v < 0 && s !== "0" ? MINUS : "") + s;
 };
 

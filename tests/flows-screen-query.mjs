@@ -173,7 +173,8 @@ for (const [name, id, q] of [["Short gamma asks for long gamma", "short", "deale
 const PLANTS = [
   ["over lets the figure in", { "flows-screen-query.js": [["op === \"gt\" ? [v, null, true, false]", "op === \"gt\" ? [v, null, false, false]"]] }],
   ["at most is read as under", { "flows-screen-query.js": [["op === \"le\" ? [null, v, false, false]", "op === \"le\" ? [null, v, false, true]"]] }],
-  ["down keeps the sign", { "flows-screen-query.js": [["range(k, null, clean(-v), false, op === \"gt\")", "range(k, null, clean(v), false, op === \"gt\")"]] }],
+  ["down keeps the sign", { "flows-screen-query.js": [["range(k, null, less(v), false, op === \"gt\")", "range(k, null, v, false, op === \"gt\")"]] }],
+  ["a size is scaled with the noise of a float", { "flows-screen-query.js": [["times(n.v, u ? u.value.mul : 1)", "n.v * (u ? u.value.mul : 1)"]] }],
   ["or is read as and", { "flows-screen-query.js": [["if (or >= 0 && any) {", "if (or >= 0 && any && false) {"]] }],
   ["a bare size is taken as dollars", { "flows-screen-query.js": [["Math.abs(n.v) < 1e6 && n.v !== 0", "false"]] }],
   ["a wrong unit is ignored", { "flows-screen-query.js": [["other = u ? null : ANY_UNIT.at(T, n.next)", "other = null"]] }],
