@@ -213,7 +213,7 @@ for (const size of ["d", "w", "m"]) eq(await moves(size), [], size + ": nothing 
 const HOLD = { trail: [{}, trail], first: [{}, first], newest: [{}, newest], asked: [{ hash: "#t=" + KEPT }, asked], unknown: [{ answer: () => UNTOLD }, unknown], failed: [{ answer: () => ({ httpStatus: 500, body: "{}" }) }, failed] };
 const PLANTS = [
   ["a streak that ends a fixed way after the trade", HOLD.trail, [["comet(svg, g, X(x[3]), X(x[4]), y, tall,", "comet(svg, g, X(x[3]), X(x[3]) + 40, y, tall,"]]],
-  ["a sale drawn as a purchase", HOLD.trail, [["y, tall, way > 0 ? \"up\" : \"down\",", "y, tall, way > 0 ? \"down\" : \"up\","]]],
+  ["a sale drawn as a purchase", HOLD.trail, [["y, tall, L.toneOf(way),", "y, tall, L.toneOf(-way),"]]],
   ["purchases under the line", HOLD.trail, [["const y = mid - way * (", "const y = mid + way * ("]]],
   ["the shade at the wrong end", HOLD.trail, [["x: f1(2 + (b - P.delay - a) / (b - a) * (w - 9)), y: 0,", "x: f1(2 + P.delay / (b - a) * (w - 9)), y: 0,"]]],
   ["the net drawn on a scale of its own", HOLD.trail, [["wide(v, S.top) * (c.w / 2 - 3)", "wide(v, Math.max(Math.abs(r.lo), Math.abs(r.hi))) * (c.w / 2 - 3)"]]],
