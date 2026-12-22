@@ -7,11 +7,11 @@ const moveDef = (h, names = []) => def("Implied move, " + h + (h === 1 ? " sessi
 const DOING = "How is {t} doing?", RICH = "Is {t} vol rich?", GAMMA = "Where is dealer gamma for {t}?", SMILE = "What does the {t} smile look like?", FLOW = "What is unusual in {t}?", TODAY = "What is unusual today?", TAKERS = "Are takers buying or selling today?", TIDE = "How is the tide today?", LEAD = "Which sectors lead today?";
 
 export const DEFS = Object.freeze({
-  px: def("Price", "The name's last price on the feed.", "Live in the regular session, the official close outside it.", ["price", "last", "last print", "close", "session close", "spot"], { ask: DOING }),
-  chg: def("Day change", "The last price against the previous session's close.", "A simple percentage, before any dividend.", ["day", "day change", "change on the day", "today"], { col: "chg", ask: DOING, all: "What moved beyond its typical day?" }),
+  px: def("Price", "The name's last price on the feed.", "Live in the regular session, the official close outside it.", ["price", "last", "last price", "last print", "close", "session close", "spot"], { ask: DOING }),
+  chg: def("Day change", "The last price against the previous session's close.", "A simple percentage, before any dividend.", ["day", "day change", "change on the day"], { col: "chg", ask: DOING, all: "What moved beyond its typical day?" }),
   sig: def("Typical day", "The size of an ordinary daily move for this name.", "The median absolute log return of 252 sessions, scaled to a deviation.", ["typical day", "typical daily move"], { col: "sig", ask: DOING, all: "Which names have the largest typical day?" }),
   days: def("Move in typical days", "The day's move counted in the name's own typical days.", "The log return divided by the size of its typical day.", ["move, in typical days", "typical days", "move in typical days"], { ask: DOING, all: "What moved beyond its typical day?" }),
-  ivdays: def("Move in IV-days", "The day's move counted in the daily moves options had priced.", "Day change over the prior close's 30-day implied volatility for one day.", ["iv-days", "in iv-days", "move, in iv-days"], { ask: RICH, all: "What moved beyond its typical day?" }),
+  ivdays: def("Move in IV-days", "The day's move counted in the daily moves options had priced.", "Day change over the prior close's 30-day implied volatility for one day.", ["iv-days", "in iv-days", "move, in iv-days", "implied days"], { ask: RICH, all: "What moved beyond its typical day?" }),
   rare: def("How often", "How often this name moved at least as far in the past year.", "Counted on its own daily closes, never taken from a model.", ["how often", "this name's last year", "rarity"], { ask: DOING, all: "What moved beyond its typical day?" }),
   range52: def("Place in the 52-week range", "How far the price sits from the year's low towards its high.", "0% is the year's low and 100% its high.", ["52-week range", "52w", "52 weeks", "of the way to the high", "position in the 52-week range"], { ask: DOING }),
   mcap: def("Market value", "What all the company's shares are worth together.", "Shares outstanding times the price, as the feed reports it.", ["market value", "market cap", "mkt cap"], { col: "mcap", ask: DOING, all: "Which names have the largest market value?" }),
@@ -21,9 +21,9 @@ export const DEFS = Object.freeze({
   iv30: def("30-day implied volatility", "The yearly volatility options price for the next 30 days.", "The feed interpolates it across expiries to a fixed 30 days.", ["30-day implied", "iv 30d", "iv, 30 days", "30-day iv", "iv30", "30-day implied volatility", "implied volatility"], { col: "iv30", year: "ivp", ask: RICH, all: "Which names have the highest implied volatility?" }),
   ivp: def("IV percentile", "The share of the past year's days with a lower implied volatility.", "Today's 30-day reading ranked against its own daily history.", ["iv percentile", "iv pct", "percentile of its year"], { col: "ivp", ask: RICH, all: "Which names have the highest IV percentile?" }),
   ivrank: def("IV rank", "Where implied volatility sits between its one-year low and high.", "0 is the low and 100 the high; one old spike holds it down.", ["iv rank", "1y iv rank", "ivr", "iv rank median"], { ask: RICH, all: "Which names have the highest IV percentile?" }),
-  ivmed: def("Median implied volatility", "The middle 30-day implied volatility of the screened names.", "Half of the names sit above it and half below.", ["iv 30d median", "median iv"], { all: "Which names have the highest implied volatility?" }),
+  ivmed: def("Median implied volatility", "The middle 30-day implied volatility of the screened names.", "Half of the names sit above it and half below.", ["iv 30d median", "median iv", "iv 30d, every name"], { all: "Which names have the highest implied volatility?" }),
   rv: def("Realised volatility", "How much the price has moved over the past month, as a yearly rate.", "The deviation of daily log returns, times the root of 252.", ["realised, 21 sessions", "realised volatility", "realized volatility", "realised", "rv", "rv 21d", "rv 20d", "rv 30d"], { col: "rv20", ask: RICH, all: "Which names have the highest realised volatility?" }),
-  vrp: def("Implied less realised", "What options price less what the stock has delivered.", "30-day implied volatility less a month's realised, in volatility points.", ["implied less realised", "vrp", "iv - rv", "over realised"], { col: "vrp", ask: RICH, all: "Which names have the richest volatility?" }),
+  vrp: def("Implied less realised", "What options price less what the stock has delivered.", "30-day implied volatility less a month's realised, in volatility points.", ["implied less realised", "vrp", "iv - rv", "over realised", "vs realised"], { col: "vrp", ask: RICH, all: "Which names have the richest volatility?" }),
   model: def("The site's model volatility", "The site's own estimate of volatility over the next 30 days.", "Fitted each night to the name's own daily returns.", ["site's model, 30 days", "site's model", "real world"], { ask: RICH }),
   term: def("Term slope", "Whether near options cost more volatility than later ones.", "30-day over 90-day implied volatility, less one; above zero is inverted.", ["term", "term slope", "30/90"], { col: "ts", ask: RICH, all: "Which names have an inverted term structure?" }),
   skew: def("25-delta skew", "How much dearer downside options are than upside options.", "25-delta put volatility less 25-delta call volatility, in points.", ["skew", "25\u0394 put less call", "25-delta skew"], { ask: SMILE }),
@@ -31,7 +31,7 @@ export const DEFS = Object.freeze({
   atm: def("At-the-money volatility", "Implied volatility at a strike level with the forward price.", "Read from the curve fitted to that expiry's quotes.", ["at the money", "atm", "atm iv"], { ask: SMILE }),
   dIv1d: def("One-day IV change", "How far 30-day implied volatility moved in a day.", "Close to close, in volatility points.", ["one-day iv change", "iv change", "iv 1d"], { col: "dIv1d", ask: RICH, all: "Which names had the largest implied volatility change?" }),
   dIv1w: def("One-week IV change", "How far 30-day implied volatility moved in a week.", "Close to close, in volatility points.", ["one-week iv change", "iv 1w"], { col: "dIv1w", ask: RICH, all: "Which names had the largest implied volatility change this week?" }),
-  move1: moveDef(1),
+  move1: moveDef(1, ["implied day"]),
   move5: moveDef(5),
   move10: moveDef(10),
   move21: moveDef(21),
@@ -39,7 +39,7 @@ export const DEFS = Object.freeze({
   corr: def("Implied correlation", "How closely options price the index's members to move together.", "Backed out of the index's volatility and its members' volatilities.", ["correlation", "implied correlation"], {}),
   disp: def("Dispersion", "How much more volatility members carry than their index.", "The members' weighted implied volatility less the index's, in points.", ["dispersion"], {}),
 
-  tideHour: def("Last hour of the tide", "How far the tide moved over the last hour read.", "The last reading less the one an hour before it.", ["last hour read"], { all: TIDE }),
+  tideHour: def("Last hour of the tide", "How far the tide moved over the last hour read.", "The last reading less the one an hour before it.", ["last hour read", "last hour"], { all: TIDE }),
   tide: def("Market tide", "Net call premium less net put premium, across listed options.", "Ask-side premium adds and bid-side premium subtracts, through the session.", ["net tide", "market tide", "net", "tide"], { all: TIDE }),
   capTide: def("Cap-weighted tide", "Each name's premium tilt, averaged by market value.", "A name's tilt is its net premium over all its premium.", ["cap-weighted tide", "cap-weighted"], { all: TIDE }),
   netCalls: def("Net call premium", "Call premium on the ask side less call premium on the bid side.", "Summed by the feed over the session's trades.", ["net calls", "calls"], { all: TIDE }),
@@ -47,34 +47,34 @@ export const DEFS = Object.freeze({
   odte: def("0DTE net premium", "The part of the tide in options that expire today.", "Net calls less net puts, for that expiry alone.", ["0dte", "0dte net"], { all: TODAY }),
   odteShare: def("0DTE share", "How much of the session's premium sits in options expiring today.", "Their premium over the premium of every expiry.", ["0dte share"], { all: TODAY }),
   bias: def("Flow bias", "How one-sided the market's net premium is, by dollars.", "Net premium over the sum of each name's absolute net premium.", ["flow bias", "by dollars"], { all: TIDE }),
-  breadth: def("Breadth", "How many screened names were net bought against net sold.", "Each name counts once, whatever its size.", ["breadth", "bought", "sold", "level"], { all: "What moved beyond its typical day?" }),
+  breadth: def("Breadth", "How many screened names were net bought against net sold.", "Each name counts once, whatever its size.", ["breadth", "bought", "sold", "level", "share bought"], { all: "What moved beyond its typical day?" }),
   tiltAll: def("Breadth tilt", "Names net bought less names net sold, over names measured.", "Plus 1 is every name bought and minus 1 every name sold.", ["by names"], { all: TIDE }),
   topFive: def("Top five share", "How much of the net premium the five largest names hold.", "Measured on absolute net premium.", ["top five"], { all: TODAY }),
-  pc: def("Put to call volume", "Put contracts traded for each call contract.", "From the feed's daily totals; 1 is level.", ["put/call", "p/c", "p/c contracts", "put to call", "put to call volume"], { all: TODAY }),
-  pcPrem: def("Put to call premium", "Put premium traded for each dollar of call premium.", "Over the session's trades; 1 is level.", ["p/c premium", "put to call premium"], { all: TODAY }),
-  offer: def("Offer share", "How much of the sided volume traded on the ask side.", "Volume between the quotes has no side and is left out.", ["call offer share", "put offer share"], { all: TAKERS }),
-  prem: def("Net premium", "The name's net call premium less its net put premium.", "Ask-side premium adds and bid-side premium subtracts.", ["net premium", "premium", "net prem", "net prem.", "own net", "net by name"], { ask: FLOW, all: TODAY }),
+  pc: def("Put to call volume", "Put contracts traded for each call contract.", "From the feed's daily totals; 1 is level.", ["put/call", "p/c", "p/c contracts", "put to call", "put to call volume", "puts per call"], { all: TODAY }),
+  pcPrem: def("Put to call premium", "Put premium traded for each dollar of call premium.", "Over the session's trades; 1 is level.", ["p/c premium", "put to call premium", "put $ per call $"], { all: TODAY }),
+  offer: def("Offer share", "How much of the sided volume traded on the ask side.", "Volume between the quotes has no side and is left out.", ["call offer share", "put offer share", "calls lifted", "puts lifted"], { all: TAKERS }),
+  prem: def("Net premium", "The name's net call premium less its net put premium.", "Ask-side premium adds and bid-side premium subtracts.", ["net premium", "net prem", "net prem.", "own net", "net by name"], { ask: FLOW, all: TODAY }),
   tilt: def("Flow tilt", "How one-sided the name's option premium was.", "Net call less net put premium, over all its premium.", ["flow tilt", "tilt"], { col: "tilt", ask: FLOW, all: "Which names have the most bullish flow?" }),
   delta: def("Net delta", "The shares of stock the day's option flow stands for.", "Each trade's delta, signed by the side that crossed the spread.", ["net delta"], { ask: FLOW, all: TODAY }),
   dDelta: def("Flow delta", "The stock the day's option flow stands for, against volume.", "Its net delta over the day's share volume.", ["flow delta"], { col: "dDelta", ask: FLOW, all: "Which names have the largest flow delta?" }),
   nope: def("NOPE", "Net option delta against the stock's own volume.", "Call delta less put delta traded, over shares traded.", ["nope"], { ask: FLOW }),
   agg: def("Aggressor", "Contracts traded on the ask side less those on the bid side.", "Calls less puts, over the strikes of the chain.", ["aggressor"], { ask: FLOW }),
   askShare: def("Ask side", "How much of the sided premium traded on the ask side.", "Premium between the quotes has no side and is left out.", ["ask side", "ask share", "ask-side share"], { ask: FLOW, all: TAKERS }),
-  bought: def("Ask side premium", "Premium of the trades on the ask side.", "A buyer crossed the spread to trade them.", ["bought, ask side"], { all: TAKERS }),
-  bidSide: def("Bid side", "Premium of the trades on the bid side.", "A seller crossed the spread to trade them.", ["bid side", "sold, bid side"], { all: TAKERS }),
+  bought: def("Ask side premium", "Premium of the trades on the ask side.", "A buyer crossed the spread to trade them.", ["bought, ask side", "paid by takers"], { all: TAKERS }),
+  bidSide: def("Bid side", "Premium of the trades on the bid side.", "A seller crossed the spread to trade them.", ["bid side", "sold, bid side", "received by takers"], { all: TAKERS }),
   noSide: def("Side unknown", "Premium the feed could not place on either side.", "Trades between the quotes, spreads and crosses.", ["side unknown", "with no side"], { all: TAKERS }),
-  bull: def("Bullish less bearish", "Premium leaning up less premium leaning down.", "Calls bought and puts sold count as bullish, by convention.", ["bullish less bearish"], { ask: FLOW, all: TODAY }),
+  bull: def("Bullish less bearish", "Premium leaning up less premium leaning down.", "Calls bought and puts sold count as bullish, by convention.", ["bullish less bearish", "net lean"], { ask: FLOW, all: TODAY }),
   flagged: def("Flagged windows", "Bursts of trading in one contract that the feed picked out.", "A window's premium is the sum over its trades.", ["flagged windows", "alerts", "windows"], { ask: FLOW, all: TODAY }),
   callsAsk: def("Calls, ask side", "Call premium that traded on the ask side.", "Read as calls bought, over the flagged windows held.", ["calls, ask side"], { all: TAKERS }),
   callsBid: def("Calls, bid side", "Call premium that traded on the bid side.", "Read as calls sold, over the flagged windows held.", ["calls, bid side"], { all: TAKERS }),
   putsAsk: def("Puts, ask side", "Put premium that traded on the ask side.", "Read as puts bought, over the flagged windows held.", ["puts, ask side"], { all: TAKERS }),
   putsBid: def("Puts, bid side", "Put premium that traded on the bid side.", "Read as puts sold, over the flagged windows held.", ["puts, bid side"], { all: TAKERS }),
-  held: def("Premium in held windows", "Premium summed over the flagged windows the site holds.", "It holds the largest ones, so this is not the market's total.", ["premium in these", "held premium"], { all: TODAY }),
+  held: def("Premium in held windows", "Premium summed over the flagged windows the site holds.", "It holds the largest ones, so this is not the market's total.", ["premium in these", "held premium", "flagged"], { all: TODAY }),
   callShare: def("Share in calls", "How much of the held premium sits in calls.", "Call premium over all premium in the windows held.", ["in calls"], { all: TODAY }),
-  gross: def("Premium traded", "All the option premium traded, whichever side it was on.", "Calls and puts together, summed over the session.", ["premium traded", "gross premium"], { all: TODAY }),
+  gross: def("Premium traded", "All the option premium traded, whichever side it was on.", "Calls and puts together, summed over the session.", ["premium traded", "gross premium", "premium"], { all: TODAY }),
   sectorNet: def("Premium by sector", "Net option premium of every name in the sector, summed.", "Net call premium less net put premium, by the site's sectors.", ["all 11 sectors"], { all: LEAD }),
   sector: def("Sector lean", "How one-sided the options on the sector's fund were.", "The fund's net premium over all of its premium.", ["sector lean", "lean", "sector tides"], { all: LEAD }),
-  fundTide: def("Fund tide", "Net option premium in this fund over the session.", "Net call premium less net put premium.", ["spy", "qqq", "iwm", "dia"], { ask: FLOW }),
+  fundTide: def("Fund tide", "Net option premium in this fund over the session.", "Net call premium less net put premium.", ["spy net", "qqq net", "iwm net", "dia net", "options net"], { ask: FLOW }),
 
   gex: def("Dealer gamma", "The stock dealers trade to stay hedged after a 1% move.", "On the feed's convention: dealers hold long calls and short puts.", ["dealer \u03b3", "dealer gamma", "dealer gamma per 1%", "all expiries, per 1%", "dealer gamma, all expiries", "\u03b3", "short \u03b3"], { ask: GAMMA, all: "Which names have the most dealer gamma?" }),
   gexNear: def("Dealer gamma, nearest expiries", "The part of dealer gamma in the nearest expiries alone.", "The sum of the bars drawn, on the feed's convention.", ["nearest expiry, per 1%", "nearest 8, per 1%"], { ask: GAMMA }),
@@ -88,20 +88,20 @@ export const DEFS = Object.freeze({
   vanna: def("Hedge after a volatility move", "Stock dealers trade if volatility rises by one deviation.", "The book's vanna times an ordinary change in volatility.", ["vol +1 sd"], { ask: GAMMA }),
   gammaSd: def("Hedge after a price move", "Stock dealers trade if the price rises by one deviation.", "The book's gamma times an ordinary daily move.", ["spot +1 sd"], { ask: GAMMA }),
 
-  si: def("Short interest", "Shares sold short as a share of the float.", "Settled twice a month, so it can be two weeks old.", ["short interest", "short float", "si"], { col: "si", ask: "What is {t}'s short interest?", all: "Which names have the highest short interest?" }),
-  siP: def("Short interest, ranked", "Where the name's short interest ranks tonight.", "0 to 100: the share of screened names with less sold short.", ["si rank"], { ask: "What is {t}'s short interest?", all: "Which names have the highest short interest?" }),
+  si: def("Short interest", "Shares sold short as a share of the float.", "Settled twice a month, so it can be two weeks old.", ["short interest", "short float", "float short", "si"], { col: "si", ask: "What is {t}'s short interest?", all: "Which names have the highest short interest?" }),
+  siP: def("Short interest, ranked", "Where the name's short interest ranks tonight.", "0 to 100: the share of screened names with less sold short.", ["si rank", "short int."], { ask: "What is {t}'s short interest?", all: "Which names have the highest short interest?" }),
   svol: def("Short volume share", "How much of the last five sessions' volume was sold short.", "Its z compares that share with the sixty sessions before.", ["short vol", "short volume", "short volume share"], { ask: "What is {t}'s short interest?", all: "Which names have the highest short interest?" }),
   borrow: def("Borrow fee", "The yearly cost of borrowing the stock to sell it short.", "The feed's latest quoted fee.", ["borrow", "borrow fee"], { ask: "What is {t}'s short interest?" }),
   ins3m: def("Insider net buying", "Insiders' open-market buys less their sells.", "Over three months, against shares outstanding.", ["insider net buying", "insiders 90d", "insiders"], { col: "ins3m", ask: DOING, all: "Where are insiders buying?" }),
   rating: def("Analyst ratings", "How the firms that cover the name rate it now.", "Each firm's latest rating inside 90 days counts once.", [], { ask: DOING }),
-  report: def("Next report", "The next date the company is due to report.", "The calendar's date, estimated until the company confirms it.", ["next report", "in sessions"], { ask: DOING, all: "Who reports this week?" }),
+  report: def("Next report", "The next date the company is due to report.", "The calendar's date, estimated until the company confirms it.", ["next report", "in sessions", "report, ses."], { ask: DOING, all: "Who reports this week?" }),
   erImplied: def("Implied report move", "The move options price for the report alone.", "The extra variance of the expiry that spans it.", ["implied report move"], { ask: RICH, all: "Who reports this week?" }),
   erq: def("Report moves over implied", "How past report moves compare with what options had priced.", "The median ratio; above 1, the stock moved more than priced.", ["report moves over implied", "beat"], { col: "erq", ask: DOING, all: "Who reports this week?" }),
 
-  score: def("Score", "How strongly the options inputs lean, from \u2212100 to +100.", "Ranked against every scored name, with sector and size taken out.", ["score", "options score", "median", "change"], { ask: DOING, all: TODAY }),
+  score: def("Score", "How strongly the options inputs lean, from \u2212100 to +100.", "Ranked against every scored name, with sector and size taken out.", ["score", "options score", "median score"], { ask: DOING, all: TODAY }),
   family: def("Input group", "One group of the inputs behind the score, on its own.", "Flow, positioning and path are signed; volatility and quality are not.", [], { ask: DOING }),
   agr: def("Agreement", "How far the inputs behind a score point the same way.", "It also counts how much was measured and how long flow persisted.", ["conviction", "conv", "cnv", "agreement", "agr"], { ask: DOING }),
-  cleared: def("Cleared", "Names whose score is past the dead band on this side.", "Names inside the band reach neither board.", ["cleared", "bullish", "bearish", "scored"], { all: TODAY }),
+  cleared: def("Cleared", "Names whose score is past the dead band on this side.", "Names inside the band reach neither board.", ["cleared", "scored"], { all: TODAY }),
   fresh: def("New to this side", "Names on this board that were not on the last one.", "Compared with the previous session's board.", ["new"], { all: TODAY }),
   band: def("Distance to the band", "How far the score sits from joining a board.", "In score points, from the nearer edge of the dead band.", ["to band"], { ask: DOING }),
 
@@ -158,13 +158,34 @@ export const COLUMN_KEYS = Object.freeze({ s: "score", cnv: "agr", px: "px", net
 
 export const PLACES = Object.freeze([
   ["#hmTideV", "tide"], ["#hmTideCw", "capTide"], [".hm-prem", "prem"], [".hm-conv", "agr"], [".hm-score", "score"], [".hm-chg", "chg"], [".hm-qpx", "px"], [".hm-mpx-v", "px"], [".hm-qiv", "iv30"], [".hm-qd", "ivdays"], [".hm-cell-v", "sector"], ["#ccBullSub, #ccBearSub", "cleared"],
-  ["#ftPxV, #ftLast", "px"], [".ftg-card[data-card=\"signal\"] .ftg-f", "score"], [".ftg-fv", "family"], [".bd-chg", "chg"], [".bd-px", "px"], [".mv-v", "ivdays"], [".mv-chg", "chg"], [".mv-chip2", "rare"], [".fin-recl", "rating"],
+  [".hx-mt-v", "px"], [".hx-mt-c", "chg"], [".hx-vol-h .hx-m2", "iv30"], ["#ftPxV, #ftLast", "px"], [".ftg-card[data-card=\"signal\"] .ftg-f", "score"], [".ftg-fv, .lx-fam-v", "family"], [".fin-recl", "rating"],
 ].map((x) => Object.freeze(x)));
+
+const on = (...pages) => pages.map((p) => '[data-flows-page="' + p + '"]').join(", "), nets = Object.fromEntries(["mon", "tue", "wed", "thu", "fri"].map((d) => [d + " net", "prem"]));
+export const LOCAL = Object.freeze([
+  [".nb-tags", { "calls, ask side": "callsAsk", "calls, bid side": "callsBid", "puts, ask side": "putsAsk", "puts, bid side": "putsBid", "*": "held" }],
+  [".ln-strip", { implied30d: "iv30", realised21d: "rv", premium: "prem", "dealer \u03b31%": "gex", "dealer \u03b3/1%": "gex", "put/calllots": "pc" }],
+  [".ftg-card[data-card=\"earnings\"]", { typical: "pastMove", priced: "erImplied" }],
+  [".mk-sec", { "net tide": "sectorNet" }],
+  [on("overview"), { iv: "iv30" }],
+  [on("long", "short", "watch"), { ...nets, implied: "move10", today: "prem", "in its year": "range52", "of its premium": "tilt", run: null }],
+  [on("market"), { "30 days": "iv30", implied: "iv30", "in its year": "ivp", iv: "ivmed" }],
+  [on("moves"), { "latest flow": "prem" }],
+  [on("events"), { priced: "erImplied", implied: "erImplied", median: "pastMove" }],
+  [on("positioning"), { bought: null, sold: null }],
+  [on("ledger"), { premium: "held", tilt: null, calls: null, puts: null }],
+  [on("flowlab"), { calls: null, puts: null, net: null }],
+  [on("ticker"), { "at spot, per 1%": "gex" }],
+].map(([q, names]) => Object.freeze([q, Object.freeze(names)])));
 
 const QUALIFIED = /^(.+), [^,]{1,24}$/;
 const SPLITS = /,.*\b(?:side|sessions?|days?|expir\w+|rank\w*)\b/;
-export function keyOfLabel(text) {
+export function keyOfLabel(text, at = null) {
   const own = tidy(text), cut = QUALIFIED.exec(own);
+  for (const [q, names] of at && own ? LOCAL : []) {
+    const k = Object.hasOwn(names, own) ? own : names["*"] ? "*" : null;
+    if (k !== null && at(q)) return names[k];
+  }
   return BY_NAME.get(own) || (cut && !SPLITS.test(own) && BY_NAME.get(cut[1])) || null;
 }
 const BY_COLUMN = new Map(Object.entries(DEFS).flatMap(([k, d]) => (d.col && d.h === null ? [[d.col, k]] : [])));

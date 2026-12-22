@@ -19,8 +19,8 @@ export const lit = () => {
     for (const el of D.figures(root, 5000)) {
       const b = el.getBoundingClientRect();
       if (!b.width || !b.height || el.closest("[inert]") || getComputedStyle(el).visibility === "hidden") continue;
-      const hit = D.resolve(el);
-      out.push({ k: hit ? hit.k : null, text: D.printed(el), at: place(el), of: column(el) || near(el) });
+      const hit = D.resolve(el), r = D.read(el);
+      out.push({ k: hit ? hit.k : null, by: r.by, label: r.label, text: D.printed(el), at: place(el), of: column(el) || near(el) });
     }
   }
   return out;
@@ -36,6 +36,7 @@ export async function census(browser, id, { width = 1440, height = 900, patch = 
     const names = await page.evaluate(tabNames, TABLISTS[id] || "");
     await read(names[0] || "");
     for (let i = 1; i < names.length; i++) if (await page.evaluate(pressTab, i)) await read(names[i]);
+    if (!out.length) errors.push("no figure: " + JSON.stringify(await page.evaluate(() => { const m = document.querySelector("#flowsMain"), n = [...document.querySelectorAll("*")].filter((e) => !e.children.length && /\d/.test(e.textContent) && e.getClientRects().length); return { main: Boolean(m), box: m && m.getBoundingClientRect().height, define: Boolean(window.FlowsUI && window.FlowsUI.define), leaves: n.length, first: n.slice(0, 5).map((e) => e.className + ":" + e.textContent.slice(0, 20)), text: document.body.innerText.slice(0, 300) }; })));
   } finally { await ctx.close(); }
   return { rows: out, errors };
 }

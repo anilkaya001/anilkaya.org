@@ -64,7 +64,7 @@ export const fact = (id, say, source, at, tickers = [], put = []) => ({ id: "too
 export const put = (t, key, said, say, { v = null, side = null } = {}) => (said === null || said === undefined ? null : { p: (t ? t + "." : "") + key, t: t || null, said: String(said), say, v: fin(v), side });
 export const placesOf = (facts) => new Map((Array.isArray(facts) ? facts : []).flatMap((f) => (f && Array.isArray(f.put) ? f.put : [])).filter((x) => x && typeof x.p === "string").map((x) => [x.p, x]));
 export const signOf = (v) => (fin(v) === null ? null : v > 0 ? "up" : v < 0 ? "down" : null);
-export const nothing = (silence) => ({ facts: [], used: 0, silence });
+export const nothing = (silence, read = null) => ({ facts: [], used: 0, silence, ...(read ? { read } : {}) });
 export const envelope = (kind, title, o) => ({ v: VIEW.v, kind, title, sub: null, at: null, session: null, live: false, open: [], figures: [], line: null, note: null, ...o });
 export const figure = (label, value, unit, o = {}) => ({ label, value, unit, ...o });
 

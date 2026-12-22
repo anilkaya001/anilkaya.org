@@ -27,31 +27,35 @@
     return [...out];
   }
 
+  const LETTER = /[A-Za-z\u03b3]/, UNIT = /^(?:pts?|points|ses\.?|bp|x|usd|trt|per 1%|now|then|ago|names?)$/i;
+  const named = (el, text) => kit.keyOfLabel(text, (q) => Boolean(el.closest(q)));
+
   function labelNear(el) {
-    const own = printed(el);
-    for (let p = el, i = 0; p && i < 4 && !p.matches(ROOT); p = p.parentElement, i++) {
-      if (p === el) { const k = kit.keyOfLabel(own); if (k) return { k, box: p.parentElement, label: own }; continue; }
-      const rest = plain(p).replace(own, "").trim(), k = rest.length < 46 ? kit.keyOfLabel(rest) : null;
-      if (k) return { k, box: p, label: rest };
-      for (const c of p.children) {
-        if (c.contains(el) || c.matches(LEAVE)) continue;
-        for (const q of [c, ...c.children]) {
-          const t = (q.textContent || "").trim(), hit = t && t.length < 46 ? kit.keyOfLabel(t) || kit.keyOfLabel(plain(q)) : null;
-          if (hit && (q === c || !figures(c, 1).length)) return { k: hit, box: p, label: t };
-        }
+    const own = printed(el), self = named(el, own), none = (box, label) => ({ k: null, box, label });
+    if (self) return { k: self, box: el.parentElement, label: own };
+    for (let c = el, p = el.parentElement, i = 0; p && i < 4 && !p.matches(ROOT); c = p, p = p.parentElement, i++) {
+      const kids = [...p.childNodes], at = kids.indexOf(c);
+      for (const n of [...kids.slice(0, at).reverse(), ...kids.slice(at + 1)]) {
+        const node = n.nodeType === 1, t = (n.nodeType === 3 ? n.data : node && !n.matches(LEAVE) ? n.textContent : "").replace(/\s+/g, " ").trim();
+        if (!t || t.length > 45 || !LETTER.test(t) || UNIT.test(t) || FIGURE.test(t)) continue;
+        const k = named(el, t) || (node && named(el, plain(n))) || (node && !figures(n, 1).length && [...n.children].map((q) => named(el, plain(q))).find(Boolean)) || null;
+        if (k) return { k, box: p, label: t };
+        if (!node || !figures(n, 1).length) return none(p, t);
       }
-      if (p.matches(ROWS)) return null;
+      const rest = plain(p).replace(own, "").trim(), k = rest.length < 46 ? named(el, rest) : null;
+      if (k) return { k, box: p, label: rest };
+      if (p.matches(ROWS)) return none(p, null);
     }
-    return null;
+    return none(null, null);
   }
 
   function columnOf(el) {
     const cell = el.closest("td, [role=cell], [role=gridcell]");
     if (!cell) return null;
     const own = cell.dataset.col && kit.COLUMN_KEYS[cell.dataset.col];
-    if (own) return { k: own, box: cell };
-    const head = cell.tagName === "TD" && cell.closest("table"), row = head && head.tHead && head.tHead.rows[head.tHead.rows.length - 1], th = row && row.cells[cell.cellIndex], k = th && (kit.keyOfLabel(th.textContent) || kit.keyOfLabel(th.title));
-    return k ? { k, box: cell } : null;
+    if (own) return { k: own, box: cell, label: cell.dataset.col };
+    const lux = cell.dataset.k && cell.closest(".lx-table"), old = !lux && cell.tagName === "TD" && cell.closest("table"), row = old && old.tHead && old.tHead.rows[old.tHead.rows.length - 1], head = lux ? lux.querySelector('.lx-th > [data-k="' + cell.dataset.k + '"]') : row && row.cells[cell.cellIndex], label = head ? plain(head).replace(/\s+/g, " ").trim() : "";
+    return LETTER.test(label) ? { k: named(el, label), box: cell, label } : null;
   }
 
   const figureIn = (box, el) => (box === el || !box || isFigure(el) ? el : isFigure(box) ? box : figures(box, 1)[0] || box);
@@ -63,17 +67,21 @@
     return bar.subject();
   }
 
+  function read(from) {
+    const el = rolled(from), own = el.closest("[data-ask]");
+    if (own) return { by: "own", k: kit.keyOf(own.dataset.ask), box: own, label: null };
+    const at = kit.PLACES.find(([q]) => el.closest(q));
+    if (at) return { by: "place", k: at[1], box: el.closest(at[0]), label: at[0] };
+    const col = columnOf(el);
+    return col ? { by: "column", ...col } : { by: "near", ...labelNear(el) };
+  }
+
   function resolve(from) {
     if (!(from instanceof Element) || !from.closest(ROOT) || (from.closest(LEAVE) && !from.closest("[data-ask]"))) return null;
-    const el = rolled(from), own = el.closest("[data-ask]");
-    let k = own && kit.keyOf(own.dataset.ask), box = own, label = null;
-    if (own && !k) return null;
-    if (!k) {
-      const at = kit.PLACES.find(([q]) => el.closest(q)), col = at ? null : columnOf(el), near = at || col ? null : labelNear(el);
-      if (at) { k = at[1]; box = el.closest(at[0]); } else if (col) ({ k, box } = col); else if (near) ({ k, box, label } = near); else return null;
-    }
-    const d = kit.DEFS[k], fig = figureIn(box, el);
-    return { k, el: fig, label, t: k === "fundTide" && /^[A-Z]{2,5}$/.test(label || "") ? label : d.ask ? tickerOf(el) : null };
+    const { k, box, label } = read(from);
+    if (!k) return null;
+    const d = kit.DEFS[k], fig = figureIn(box, rolled(from));
+    return { k, el: fig, label, t: k === "fundTide" && /^[A-Z]{2,5} net$/.test(label || "") ? label.slice(0, -4) : d.ask ? tickerOf(rolled(from)) : null };
   }
 
   function beside(hit, from) {
@@ -163,5 +171,5 @@
     return lit.length;
   }
 
-  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { define: Object.freeze({ at, from, light, figures, printed, resolve, under, key: (el) => { const x = resolve(el); return x ? x.k : null; } }) }));
+  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { define: Object.freeze({ at, from, light, figures, printed, read, resolve, under, key: (el) => { const x = resolve(el); return x ? x.k : null; } }) }));
 })();

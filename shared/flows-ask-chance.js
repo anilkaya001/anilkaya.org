@@ -25,26 +25,26 @@ const missed = (model, from, to) => ((model && model.left) || []).filter((q) => 
 const spans = (report, expiry) => { const d = dayOf(report && report.d), w = String((report && report.when) || ""); return !d ? null : expiry > d || (expiry === d && /pre|before|bmo|open/i.test(w)); };
 
 export function pickDay(model, when = null, { t = "the name", today = null, report = null } = {}) {
-  const all = heldDays(model), last = all[all.length - 1] || null, no = (why) => ({ why });
+  const all = heldDays(model), last = all[all.length - 1] || null, no = (why, x = null) => ({ why, offer: x && { t, exp: x.expiry, dates: all.map((q) => ({ e: q.expiry, n: q.s })) } });
   if (!last) return no("No expiry of " + t + " has a curve that passed its checks.");
   const found = (x) => ({ s: x.s, day: x.expiry, joined: null, today: x.s === 0 || x.expiry === today });
   if (!when) { const h = horizonOf(model, null); return found(h ? { expiry: h.expiry, s: h.s } : last); }
   const one = when.kind === "today" || (when.from === when.to && when.to === today), asked = one ? today : when.from === when.to ? when.to : null;
-  if (one) { const x = all.find((q) => q.expiry === today); return x ? found(x) : no("No option of " + t + " with a sound curve expires today."); }
+  if (one) { const x = all.find((q) => q.expiry === today); return x ? found(x) : no("No option of " + t + " with a sound curve expires today.", all[0]); }
   if (when.kind === "report") {
     const before = when.how === "before", d = dayOf(report && report.d), x = !d ? null : before ? all.filter((q) => !spans(report, q.expiry)).pop() : all.find((q) => spans(report, q.expiry));
-    return x ? found(x) : no(!d ? "No report date is stored for " + t + "." : "No sound expiry of " + t + (before ? " comes before" : " follows") + " its report of " + shortDay(d) + ".");
+    return x ? found(x) : no(!d ? "No report date is stored for " + t + "." : "No sound expiry of " + t + (before ? " comes before" : " follows") + " its report of " + shortDay(d) + ".", d ? last : null);
   }
   const end = last.expiry;
   if (when.to < (model.today ? model.today.expiry : model.dates[1] || end)) return no("That date has passed.");
-  if (when.from > end) { const bad = missed(model, when.from, when.to)[0]; return no(bad ? "The " + shortDay(bad.expiry) + " curve of " + t + " did not pass its checks; the last that did is " + shortDay(end) + "." : "The stored curves of " + t + " end on " + shortDay(end) + "."); }
+  if (when.from > end) { const bad = missed(model, when.from, when.to)[0]; return no(bad ? "The " + shortDay(bad.expiry) + " curve of " + t + " did not pass its checks; the last that did is " + shortDay(end) + "." : "The stored curves of " + t + " end on " + shortDay(end) + ".", last); }
   const x = nearest(all.filter((q) => q.expiry >= when.from && q.expiry <= when.to), when.aim || when.to);
   if (x) return found(x);
   let s = 0;
   for (let i = 1; i <= model.last; i++) if (model.dates[i] <= when.to && model.dates[i] >= (asked ? model.dates[1] : when.from)) s = i;
   if (!s) return no("No session falls inside those dates.");
   const hi = model.knots.find((q) => q.s >= s), lo = model.knots.filter((q) => q.s < s).pop() || null;
-  if (above(model, s, model.spot) === null) return no("The curves on either side of " + shortDay(model.dates[s]) + " do not agree, so nothing is read there.");
+  if (above(model, s, model.spot) === null) return no("The curves on either side of " + shortDay(model.dates[s]) + " do not agree, so nothing is read there.", nearest(all, model.dates[s]));
   return { s, day: model.dates[s], joined: [lo ? lo.expiry : null, hi.expiry], today: false };
 }
 
