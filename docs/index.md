@@ -3168,7 +3168,7 @@ The Field (`/flows/field/`, behind `FLOWS_FIELD`; a sheet of its own, `flows-fie
 | `assets/js/flows-field-paint.js` |  | flows-design2-render, flows-field-render, flows-field-render-b, flows-field-render-c, flows-field-render-d, flows-field-render-e and 7 more |
 | `assets/js/flows-field-panels.js` |  | flows-design2-render, flows-field-render, flows-field-render-b, flows-field-render-c, flows-field-render-d, flows-field-render-e and 7 more |
 | `assets/js/flows-field-read.js` |  | flows-design2-render, flows-field-read, flows-field-render, flows-field-render-b, flows-field-render-c, flows-field-render-d and 8 more |
-| `assets/js/flows-field.js` |  | flows-design2-render, flows-field-render, flows-field-render-b, flows-field-render-c, flows-field-render-d, flows-field-render-e and 7 more |
+| `assets/js/flows-field.js` |  | flows-design2-render, flows-field-render, flows-field-render-b, flows-field-render-c, flows-field-render-d, flows-field-render-e and 8 more |
 | `shared/flows-page-field.js` | `shared/flows-page-field.js#FIELD_DESCRIPTION`, `shared/flows-page-field.js#FIELD_GLYPH`, `shared/flows-page-field.js#FIELD_LENSES`, `shared/flows-page-field.js#FIELD_SCRIPTS`, `shared/flows-page-field.js#FIELD_SHEET`, `shared/flows-page-field.js#FIELD_STYLES`, `shared/flows-page-field.js#FIELD_TITLE`, `shared/flows-page-field.js#fieldBody`, `shared/flows-page-field.js#halfDays` | contracts, flows, flows-about-art, flows-asset-render, flows-atlas, flows-bars and 156 more |
 | `tests/flows-field-model.mjs` |  | flows-field-model |
 | `tests/flows-field-read.mjs` |  | flows-field-read |
