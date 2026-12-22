@@ -155,7 +155,7 @@
     if (k <= 0) return;
     const line = (a, b) => { const q = c.put(...a), r = c.put(...b); p.hairline(q[0], q[1], r[0], r[1], { k: 0.3 * k }); };
     p.as("floor", { from: null }); line([-1, -1, 0], [1, -1, 0]); line([1, -1, 0], [1, 1, 0]);
-    const few = small(box) && room(s, box).w < 300;
+    const [a, b] = [500, 502].map((g) => c.put(c.U(g), -1, 0)), few = b[0] - a[0] < 84 && b[1] - a[1] < 17;
     for (const g of few ? [500, 504] : [500, 502, 504, 506]) {
       const u = c.U(g);
       if (u < -1.01 || u > 1.01) continue;
@@ -192,7 +192,7 @@
     return [c.M(at[0]), c.W(at[1])];
   }
   const room = (s, box) => {
-    const t = box.bare ? 1 : s.turn || 0, side = small(box) && !(box.w >= 340 && slim(box)) ? 30 * (1 - t) : 0;
+    const t = box.bare ? 1 : s.turn || 0, free = box.W - box.x - box.w - (box.small ? 8 : 16), side = Math.max(0, (box.small ? 62 : 68) - free) * (1 - t);
     return above(box) ? { ...box, y: box.y + box.h * 0.17 * (1 - t), w: box.w - side, h: box.h * (0.83 + 0.17 * t) } : {
       ...box, x: box.x + box.w * 0.25 * (1 - t), w: box.w * (0.75 + 0.25 * t) - side,
     };

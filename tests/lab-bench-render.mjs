@@ -101,6 +101,20 @@ async function keys(edits) {
   } finally { await close(); }
 }
 
+async function still(edits) {
+  const { page, errors, close } = await open(course("iv2sls", 0), { edits });
+  try {
+    same(await page.evaluate(() => getComputedStyle(document.documentElement).scrollbarGutter), "stable", "a long lesson takes no width for its scroll bar");
+    const where = () => page.evaluate(() => [".course-head", "#cNav", ".course-foot", ".stage__kicker"].map((q, k) => { const r = document.querySelector(q).getBoundingClientRect(); return [q, k < 3 ? Math.round(r.left) : 0, Math.round(r.top), Math.round(r.height)]; }));
+    const first = await where();
+    for (let i = 1; i < 31; i++) {
+      await page.keyboard.press("Alt+ArrowRight"); await at(page, `${i + 1} / 31`);
+      same(await where(), first, `lesson ${i + 1} stands where the one before it stood: the name, the spine, the first line and the foot`);
+    }
+    same(errors, [], "thirty-one lessons raise no error");
+  } finally { await close(); }
+}
+
 async function editor(edits) {
   const { page, errors, close } = await open(course("ols", 1), { edits });
   try {
@@ -213,7 +227,7 @@ const LONG = () => {
   payload.module.glyphs = { mA: "M0 0H3000V700H0Z" };
   payload.module.refs = [{ key: "one", n: 1, authors: "A. Reader", year: 1999, title: "A first reference", where: "A Journal 1(1)", href: "https://doi.org/10.1000/1" }];
   stages[0].figure = "ols/nobody-drew-this";
-  stages[0].html = `<p id="line">Write it as ${inline(3)} with care <a class="cite" href="https://doi.org/10.1000/1" data-ref="one">[1]</a> and <a class="mx-ref" id="near" href="#eq-a" data-eq="a">(1)</a>.</p>${shown(21, "a")}<div class="tablewrap"><table><thead><tr><th scope="col">F</th><th scope="col">Centre of the estimate</th><th scope="col">Share of the bias left</th><th scope="col">Its interval covers the truth</th></tr></thead><tbody><tr><td>1</td><td>0.80</td><td>all of it</td><td>0 %</td></tr></tbody></table></div><section class="bk bk--statement"><h3 class="bk__t">Claim</h3><p>True.</p></section><details class="bk bk--proof"><summary>Why</summary><p>Because.</p></details>${"<p>Words that go on and on, line after line, until the formula has left the screen for good.</p>".repeat(24)}<p>Read <a class="mx-ref" id="far" href="#eq-a" data-eq="a">(1)</a> again.</p>`;
+  stages[0].html = `<p id="line">Write it as ${inline(3)} with care <a class="cite" href="https://doi.org/10.1000/1" data-ref="one">[1]</a> and <a class="mx-ref" id="near" href="#eq-a" data-eq="a">(1)</a>.</p><ul><li>and in a line ${inline(28)}.</li></ul>${shown(21, "a")}<div class="tablewrap"><table><thead><tr><th scope="col">F</th><th scope="col">Centre of the estimate</th><th scope="col">Share of the bias left</th><th scope="col">Its interval covers the truth</th></tr></thead><tbody><tr><td>1</td><td>0.80</td><td>all of it</td><td>0 %</td></tr></tbody></table></div><section class="bk bk--statement"><h3 class="bk__t">Claim</h3><p>True.</p></section><details class="bk bk--proof"><summary>Why</summary><p>Because.</p></details>${"<p>Words that go on and on, line after line, until the formula has left the screen for good.</p>".repeat(24)}<p>Read <a class="mx-ref" id="far" href="#eq-a" data-eq="a">(1)</a> again.</p>`;
   stages[1].proof = { out: "slope 0.84", figs: [] };
   stages[1].after = "<p>Now you know why.</p>";
   stages[3].why = stages[3].choices.map((_, k) => "Reason " + k + ".");
@@ -350,22 +364,25 @@ async function project(edits) {
 }
 
 async function fits() {
+  const wrong = [], checked = [];
   for (const [width, height, touch] of [[320, 640, true], [390, 844, true], [768, 1024, true], [1024, 768, true], [1440, 900, false], [2560, 1440, false]]) {
-    for (const path of [course("ols", 0), course("ols", 1), course("ols", 2), course("var", 20), course("ols", 13), course("foundations", 4), course("financial", 30), "/lab/projects/factor-pricing-lab/"]) {
+    for (const path of [course("ols", 0), course("ols", 1), course("ols", 2), course("var", 20), course("ols", 14), course("foundations", 4), course("financial", 30), "/lab/projects/factor-pricing-lab/"]) {
       const { page, errors, close } = await open(path, { width, height, touch });
       const seen = await page.evaluate((touch) => {
-        const small = [...document.querySelectorAll("main button, main input:not([type=range]), main select, main a.btn")].filter((node) => { const r = node.getBoundingClientRect(), s = getComputedStyle(node); return r.width && s.visibility !== "hidden" && !node.closest(".visually-hidden, [hidden]") && !node.matches(".spine__seg") && (r.width < (touch ? 44 : 24) - 0.5 || r.height < (touch ? 44 : 24) - 0.5) && !(node.closest("label") && node.closest("label").getBoundingClientRect().height >= 44); }).map((node) => (node.className || node.id || node.tagName) + " " + Math.round(node.getBoundingClientRect().width) + "x" + Math.round(node.getBoundingClientRect().height));
+        const small = [...document.querySelectorAll("main button, main input:not([type=range]), main select, main a.btn")].filter((node) => { const r = node.getBoundingClientRect(), s = getComputedStyle(node); return r.width && s.visibility !== "hidden" && !node.closest(".visually-hidden, [hidden]") && !node.matches(".spine__seg") && (r.width < (touch ? 44 : 24) - 0.5 || r.height < (touch ? 44 : 24) - 0.5) && !(node.closest("label") && node.closest("label").getBoundingClientRect().height >= 44); }).map((node) => (node.className || node.id || node.tagName + " " + node.textContent.trim().slice(0, 24)) + " " + Math.round(node.getBoundingClientRect().width) + "x" + Math.round(node.getBoundingClientRect().height));
         const levels = [...document.querySelectorAll("h1,h2,h3,h4")].filter((node) => node.getClientRects().length).map((node) => Number(node.tagName[1]));
-        return { over: document.documentElement.scrollWidth - innerWidth, small: [...new Set(small)], h1: levels.filter((n) => n === 1).length, skip: levels.some((n, i) => i && n > levels[i - 1] + 1), running: document.getAnimations().filter((a) => a.playState === "running" && a.effect.getTiming().iterations === Infinity).length };
+        return { through: /\u2044\u221a/.test(document.body.innerText), over: document.documentElement.scrollWidth - Math.round(document.body.getBoundingClientRect().width), small: [...new Set(small)], h1: levels.filter((n) => n === 1).length, skip: levels.some((n, i) => i && n > levels[i - 1] + 1), running: document.getAnimations().filter((a) => a.playState === "running" && a.effect.getTiming().iterations === Infinity).length };
       }, touch);
-      same(seen, { over: 0, small: [], h1: 1, skip: false, running: 0 }, `${path} at ${width}: no sideways scroll, no small target, one h1, no skipped heading, nothing turning at rest`);
-      same(errors, [], `${path} at ${width} raises no error`);
+      checked.push([path, width]);
+      if (JSON.stringify(seen) !== JSON.stringify({ through: false, over: 0, small: [], h1: 1, skip: false, running: 0 }) || errors.length) wrong.push({ path, width, ...seen, errors });
       await close();
     }
   }
+  same(wrong, [], "at every size: no sideways scroll, no small target, one h1, no skipped heading, nothing turning at rest, no root drawn through its slash, no error");
+  same(checked.length, 48, "eight pages at six sizes were read");
 }
 
-const PARTS = { spine, keys, editor, result, figures, wires, long, figure, flick, decisions, project, phone };
+const PARTS = { spine, keys, still, editor, result, figures, wires, long, figure, flick, decisions, project, phone };
 const only = process.env.LAB_ONLY;
 for (const [name, run] of Object.entries(PARTS)) if (!only || only === name) await run({});
 if (!only || only === "fits") await fits();
@@ -376,6 +393,7 @@ const PLANTED = [
   ["every segment is a tab stop", "spine", { [COURSE]: [["seg.tabIndex = i === current ? 0 : -1;", "seg.tabIndex = 0;"]] }],
   ["Enter goes on without a check", "keys", { [COURSE]: [["if (check) check.click(); else nextBtn.click();", "nextBtn.click();"]] }],
   ["a bare arrow turns the page", "keys", { [COURSE]: [["if (e.altKey && !field) {", "if (!field) {"]] }],
+  ["the foot goes with the words", "still", { [CSS]: [[".course-foot { position: sticky; bottom: 0;", ".course-foot { position: relative; bottom: 0;"]] }],
   ["printed lines run together", "editor", { [CORE]: [['write(s.endsWith("\\n") ? s : s + "\\n")', "write(s)"]] }],
   ["a printed result stands under the editor", "result", { [COURSE]: [["const outEl = figsEl && !draws && st.type", "const outEl = false && st.type"]] }],
   ["a result below the fold is not announced", "result", { [CORE]: [["      lead([figs, out]);\n", ""]] }],
@@ -397,6 +415,7 @@ const PLANTED = [
   ["a formula is scaled with its number", "long", { [COURSE]: [["Math.floor(10000 * (have - rest) / (need - rest)) / 10000", "have / need"]] }],
   ["a decision disappears once it is made", "decisions", { [COURSE]: [["past.append(typeset(", "void (typeset("]] }],
   ["a wide formula pushes the page", "long", { [COURSE]: [['if (have && need > have + 1) box.style.setProperty', 'if (false) box.style.setProperty']] }],
+  ["a wide formula in a line pushes the page", "long", { [COURSE]: [["if (fits[i]) mx.style.fontSize", "if (false) mx.style.fontSize"]] }],
   ["a task leaves the figure alone", "project", { [DESK]: [["const picture = desk.shows[taskId];", "const picture = desk.shows[project.tasks[0].id];"]] }],
 ];
 if (!only || only === "planted") for (const [name, part, edits] of PLANTED) {
