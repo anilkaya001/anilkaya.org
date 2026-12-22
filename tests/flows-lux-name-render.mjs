@@ -257,7 +257,7 @@ async function gammaView(size, o = {}) {
 const lookSurface = (page) => page.evaluate(() => {
   const root = document.querySelector(".ftsf.is-lx"), bad = [];
   if (!root) return ["the Surface view is not the new one"];
-  const [face, field] = [...root.querySelectorAll(".ftsf-cv > canvas")], phone = innerWidth < 760, box = (e) => e.getBoundingClientRect(), v = box(face), g = field ? box(field) : null, say = root.querySelector(".ftsf-say"), ctl = document.querySelector(".ftsf-ctl");
+  const named = (what) => [...root.querySelectorAll(".ftsf-cv > canvas")].find((c) => what.test(c.getAttribute("aria-label"))) || null, face = named(/volatility surface/), field = named(/dealer gamma/), phone = innerWidth < 760, box = (e) => e.getBoundingClientRect(), v = box(face), g = field ? box(field) : null, say = root.querySelector(".ftsf-say"), ctl = document.querySelector(".ftsf-ctl");
   if (!g) bad.push("the Surface view shows the dealer gamma beside it");
   else if (v.width * v.height < (phone ? 0.9 : 1.6) * g.width * g.height || v.top > g.top + 1) bad.push("the surface is the first and largest picture: " + [v.width, v.height, g.width, g.height].map(Math.round).join(" "));
   const c = face.getContext("2d"), d = c.getImageData(0, 0, face.width, face.height).data;

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { lkMock } from "./lk-mock.mjs";
 import { readFileSync, readdirSync } from "node:fs";
 import { chromium } from "playwright";
-import { revealBelow } from "./lib/below-fold.mjs";
+import { BELOW_NOW, revealBelow } from "./lib/below-fold.mjs";
 import { startWorker, FLOWS_PASSWORD, FLOWS_TEST_USER } from "./worker-server.mjs";
 import { designShell } from "../shared/flows-pages.js";
 import { buildScoreTrack } from "../shared/flows-scores.js";
@@ -319,13 +319,16 @@ try {
   const lk = await stubNewKeys(page);
 
   let allowFetchFailure = false;
-  page.on("pageerror", (e) => errors.push(e.message));
-  page.on("console", (m) => {
-    if (m.type() !== "error") return;
-    const text = m.text();
-    if (allowFetchFailure && /Failed to load resource/.test(text)) return;
-    errors.push("console: " + text);
-  });
+  const listen = (pg) => {
+    pg.on("pageerror", (e) => errors.push(e.message));
+    pg.on("console", (m) => {
+      if (m.type() !== "error") return;
+      const text = m.text();
+      if (allowFetchFailure && /Failed to load resource/.test(text)) return;
+      errors.push("console: " + text);
+    });
+  };
+  listen(page);
 
   await signIn(page);
   await page.waitForSelector("#ccBull .hm-lrow", { timeout: 15000 });
@@ -1543,14 +1546,18 @@ try {
     ok(/^top 5 of 12 — /.test(onePop.bullLabel || ""), `in words to assistive tech (${onePop.bullLabel})`);
     eq(onePop.bearSub, "top 4 of 9", "on both sides");
 
-    await page.route(url("/flows/long/"), async (route) => {
+    const long = await page.context().newPage(), asked = [];
+    listen(long);
+    await long.addInitScript(BELOW_NOW);
+    await long.route(url("/flows/long/"), async (route) => {
       const got = await route.fetch();
       await route.fulfill({ response: got, body: designShell(await got.text(), true) });
     });
-    await page.route("**/api/flows/scoretrack*", (route) => route.fulfill({ contentType: "application/json", body: '{"status":"pending"}' }));
-    await page.goto(url("/flows/long/"), { waitUntil: "domcontentloaded" });
-    await page.waitForFunction(() => document.querySelectorAll("#bdBody .lx-tb .lx-tr").length === 5, null, { timeout: 15000 });
-    const onBoard = await page.evaluate(() => {
+    await long.route("**/api/flows/scoretrack*", (route) => route.fulfill({ contentType: "application/json", body: '{"status":"pending"}' }));
+    await long.routeWebSocket(/\/api\/rt\/ws/, (ws) => { asked.push(new URL(ws.url()).pathname); ws.close({ code: 4011, reason: "off" }); });
+    await long.goto(url("/flows/long/"), { waitUntil: "domcontentloaded" });
+    await long.waitForFunction(() => document.querySelectorAll("#bdBody .lx-tb .lx-tr").length === 5, null, { timeout: 15000 });
+    const onBoard = await long.evaluate(() => {
       const el = document.querySelector('[data-rail-count="long"]');
       return {
         badge: el ? el.textContent.trim() : null,
@@ -1563,8 +1570,10 @@ try {
        "two are the pair the rail puts a link between");
     eq(onBoard.status, "The strongest 5 of 12 names that lean bullish.",
        "and the board's own title and status line reconcile that pool against the rows it drew");
-    await page.unroute(url("/flows/long/"));
-    await page.unroute("**/api/flows/scoretrack*");
+    await long.waitForLoadState("load");
+    for (let i = 0; i < 100 && !asked.length; i++) await long.waitForTimeout(100);
+    deep([...new Set(asked)], ["/api/rt/ws"], "the board asks the rail once it has loaded, and is answered here: the test serves this document itself, so to the browser it has no address on this machine and may not dial one");
+    await long.close();
 
     await post("board:long", board("long", bullRows, SESSION, { deep: 4 }));
     await post("board:short", board("short", bearRows, SESSION, { deep: 4 }));
