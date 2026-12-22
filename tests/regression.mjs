@@ -298,7 +298,7 @@ try {
     const page = await context.newPage();
     await page.goto(BASE + "/lab/", { waitUntil: "load" });
     assert.equal(new URL(await page.locator("#heroPrimaryCta").getAttribute("href"), BASE).pathname, courseRoute("foundations"));
-    assert.match(await page.locator("#heroPrimaryCta").textContent(), /Start learning/);
+    assert.match(await page.locator("#heroPrimaryCta").textContent(), /^Start Foundations · lesson 1$/);
     assert.equal(new URL(await page.locator(".lab-hero__diagnostic").getAttribute("href"), BASE).pathname, "/lab/placement/");
     assert.equal(await page.locator("#labGrid .model-card").count(), 12, "no-JS course catalogue disappeared");
     await context.close();
@@ -751,7 +751,7 @@ try {
       owner: null,
       dashboardFocused: true,
     });
-    assert.match(await page.locator("#dashboardSummary").textContent(), /Begin with Foundations, lesson 1/);
+    assert.match(await page.locator("#dashboardSummary").textContent(), /Begin with Foundations, lesson\s1/);
     assert.match(await page.locator("#figLessons").textContent(), /^0 of 365$/);
     clean();
     await context.close();
