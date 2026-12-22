@@ -172,6 +172,7 @@
     if (held && $(held)) $(held).focus();
   }
 
+  const nameOf = (topic) => (window.Lab && window.Lab.sky && window.Lab.sky.NAMES[topic.id]) || topic.shortTitle || topic.title;
   const verb = (state) => (state.status === "completed" ? "Review" : state.status === "not-started" ? "Start" : "Continue");
 
   function starWords(skill, star) {
@@ -205,10 +206,9 @@
       const open = own.find((l) => !l.done) || own[0];
       text("skySay", skill.title);
       text("dashboardSummary", skill.practice);
-      note.replaceChildren(topic.shortTitle + ", " + skill.order + " of 7", el("span", star.due ? { "data-due": "1" } : null, starWords(skill, star)));
+      note.replaceChildren(nameOf(topic) + ", " + skill.order + " of 7", el("span", star.due ? { "data-due": "1" } : null, starWords(skill, star)));
       cta.href = star.due ? "/lab/challenge/" : hrefFor(topic, open.index);
       cta.textContent = star.due ? "Recall it now" : (own.every((l) => l.done) ? "Lesson " + (open.index + 1) + " again" : "Open lesson " + (open.index + 1));
-      cta.setAttribute("aria-label", cta.textContent + ", " + topic.title);
       return;
     }
     if (path) {
@@ -219,17 +219,15 @@
       text("dashboardSummary", path.blurb);
       note.replaceChildren(plural(path.courses.length, "course"), el("span", null, done + " of " + total + " lessons"));
       cta.href = hrefFor(next.topic, next.firstOpen);
-      cta.textContent = (done === 0 ? "Start with " : done === total ? "Review " : "Continue ") + next.topic.shortTitle;
-      cta.setAttribute("aria-label", cta.textContent + ", " + path.title);
+      cta.textContent = (done === 0 ? "Start with " : done === total ? "Review " : "Continue ") + nameOf(next.topic);
       return;
     }
-    const lit = Object.values(sky ? sky.light().stars : {}).filter((star) => star.lit).length, short = m.active.topic.shortTitle || m.active.topic.title, over = m.active.status === "completed";
+    const lit = Object.values(sky ? sky.light().stars : {}).filter((star) => star.lit).length, short = nameOf(m.active.topic), over = m.active.status === "completed";
     text("skySay", over ? (lit === SKILLS.length ? "Every star is lit." : "Every lesson is done.") : m.lessons && m.next ? "Next, " + within(m.next.title) + "." : "Nothing is lit yet.");
     text("dashboardSummary", m.placementGuided ? `Your ${m.placement.band} diagnostic result recommends ${short} first.`
       : over ? "Recall keeps them lit." : m.lessons && m.next ? wayTo(m) : `Begin with ${short}, lesson ${m.active.firstOpen + 1}. Python runs in the page.`);
     cta.href = hrefFor(m.active.topic, m.active.firstOpen);
     cta.textContent = `${verb(m.active)} ${short}${m.active.status === "completed" ? "" : ` · lesson ${m.active.firstOpen + 1}`}`;
-    cta.setAttribute("aria-label", `${verb(m.active)} ${m.active.topic.title}${m.active.status === "completed" ? "" : ` at lesson ${m.active.firstOpen + 1}`}`);
     if (fresh) note.replaceChildren("Since last time", ...fresh.map((part) => el("span", null, part)));
     aside.hidden = !m.due.due && m.lessons > 0;
     if (m.due.due) {
@@ -256,7 +254,7 @@
 
   function rows() {
     const m = model, focus = $("dashboardFocus");
-    if (focus) focus.replaceChildren(...m.steps.map(({ state, index, review }) => el("li", null, el("a", { href: hrefFor(state.topic, index) }, (review ? "Review lesson " : "Lesson ") + (index + 1), el("span", { class: "visually-hidden" }, ", " + (state.topic.shortTitle || state.topic.title))))));
+    if (focus) focus.replaceChildren(...m.steps.map(({ state, index, review }) => el("li", null, el("a", { href: hrefFor(state.topic, index) }, (review ? "Review lesson " : "Lesson ") + (index + 1), el("span", { class: "visually-hidden" }, ", " + nameOf(state.topic))))));
     const select = $("sessionMinutes");
     if (select) select.value = String(m.preferences.sessionMinutes);
     const challenge = $("dailyReviewCta");
@@ -276,7 +274,7 @@
     if ($("placementRow")) {
       $("placementRow").querySelector("span").firstChild.data = m.placement ? "Retake diagnostic" : "Find your level";
       text("placementCount", m.placement ? m.placement.score + " of " + m.placement.total : "");
-      text("placementSummary", m.placement ? `Your band is ${m.placement.band}. ${byId[m.placement.recommendedTopic].shortTitle} comes first.` : "Fifteen questions, then one place to begin.");
+      text("placementSummary", m.placement ? `Your band is ${m.placement.band}. ${nameOf(byId[m.placement.recommendedTopic])} comes first.` : "Fifteen questions, then one place to begin.");
     }
   }
 
@@ -304,26 +302,30 @@
     model = read();
     paintSky();
     paintPaths();
-    text("skySaid", path ? path.title + ": " + path.courses.map((id) => byId[id].shortTitle).join(", ") : "");
+    text("skySaid", path ? path.title + ": " + path.courses.map((id) => nameOf(byId[id])).join(", ") : "");
+  }
+
+  const pathRows = new Map();
+  function mountPaths(strip, root) {
+    for (const path of PATHS) {
+      const chip = strip && el("button", { type: "button" }, path.title), share = el("span");
+      const row = root && el("button", { class: "path-card", type: "button" }, el("span", null, path.title, el("small", { class: "path-sequence" }, path.courses.map((id) => nameOf(byId[id])).join(", "))), share);
+      if (chip) { chip.addEventListener("click", () => showPath(view.path === path ? null : path)); strip.append(chip); }
+      if (row) { row.addEventListener("click", () => { showPath(path); $("academyDashboard").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); }); root.append(el("li", null, row)); }
+      pathRows.set(path, { chip, row, share });
+    }
   }
 
   function paintPaths() {
     const strip = $("skyPaths"), root = $("learningPaths"), m = model;
-    if (strip) strip.replaceChildren(...PATHS.map((path) => {
-      const b = el("button", { type: "button", "aria-pressed": view.path === path ? "true" : "false" }, path.title);
-      b.addEventListener("click", () => { const again = view.path === path; showPath(again ? null : path); const next = $("skyPaths").children[PATHS.indexOf(path)]; if (next) next.focus({ preventScroll: true }); });
-      return b;
-    }));
-    if (!root) return;
-    root.replaceChildren(...PATHS.map((path) => {
-      const states = path.courses.map((id) => m.states.find((state) => state.topic.id === id)).filter(Boolean);
+    if (!pathRows.size) mountPaths(strip, root);
+    for (const [path, { chip, row, share }] of pathRows) {
+      const states = path.courses.map((id) => m.states.find((state) => state.topic.id === id)).filter(Boolean), on = view.path === path;
       const total = states.reduce((sum, state) => sum + state.topic.stages, 0), done = states.reduce((sum, state) => sum + state.done.length, 0);
-      const b = el("button", { class: "path-card", type: "button", "aria-pressed": view.path === path ? "true" : "false" },
-        el("span", null, path.title, el("small", { class: "path-sequence" }, states.map((state) => state.topic.shortTitle).join(", "))),
-        el("span", null, done ? Math.round(100 * done / total) + "%" : plural(path.courses.length, "course")));
-      b.addEventListener("click", () => { showPath(path); $("academyDashboard").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); });
-      return el("li", null, b);
-    }));
+      share.textContent = done ? Math.round(100 * done / total) + "%" : plural(path.courses.length, "course");
+      for (const b of [chip, row]) if (b) b.setAttribute("aria-pressed", String(on));
+      if (chip && on && strip.scrollWidth > strip.clientWidth) strip.scrollLeft = chip.offsetLeft - 24;
+    }
   }
 
   function matches(query) {
@@ -333,7 +335,7 @@
 
   function skillRow(skill) {
     const star = sky ? sky.light().stars[skill.id] : { level: 0, lit: false, due: false, done: 0, of: 0 };
-    const b = el("button", { class: "lb-star skill-chip", type: "button", "data-level": star.level, "data-due": star.due ? "1" : null, "data-done": star.done ? "1" : null }, el("i", { "aria-hidden": "true", style: "--k:" + (star.lit ? star.level / 5 : 0) }), el("span", null, skill.title), el("small", null, starWords(skill, star)));
+    const b = el("button", { class: "lb-star skill-chip", type: "button", "data-level": star.level, "data-due": star.due ? "1" : null, "data-done": star.done ? "1" : null }, el("i", { "aria-hidden": "true", style: "--k:" + (star.lit ? star.level / 5 : 0) }), el("span", null, skill.title), el("small", null, star.due ? "Due today" : starWords(skill, star)));
     b.addEventListener("click", () => { const dialog = $("skillsDialog"); if (dialog.open) dialog.close("skill"); pick(skill.id); $("academyDashboard").scrollIntoView({ block: "start" }); $("heroPrimaryCta").focus({ preventScroll: true }); });
     return b;
   }
@@ -348,7 +350,7 @@
       if (!skills.length) return null;
       matched += skills.length;
       const lit = skills.filter((skill) => sky && sky.light().stars[skill.id].lit).length;
-      return el("section", { class: "skill-course", "aria-label": topic.title }, el("h3", null, topic.shortTitle, el("small", null, lit + " of " + skills.length + " lit")), el("ul", null, ...skills.map((skill) => el("li", null, skillRow(skill)))));
+      return el("section", { class: "skill-course", "aria-label": topic.title }, el("h3", null, nameOf(topic), el("small", null, lit + " of " + skills.length + " lit")), el("ul", null, ...skills.map((skill) => el("li", null, skillRow(skill)))));
     }).filter(Boolean));
     if (query && !matched) root.replaceChildren(el("p", { class: "lb-none" }, "No skill matches \u201c" + query + "\u201d."));
     text("skillsTitle", query ? `${matched} of ${SKILLS.length} skills` : `${SKILLS.length} skills`);
@@ -461,7 +463,9 @@
     const skill = id && skillById[id];
     if (view.path) sky.path(null);
     view = { skill: skill ? skill.id : null, path: null };
-    if (skill) { sky.choose(skill.id); words(); } else { words(); sky.choose(null); sky.fit(); }
+    words();
+    sky.choose(skill ? skill.id : null);
+    if (!skill) sky.fit();
     paintPaths();
     text("skySaid", skill ? skill.title + ". " + byId[skill.courseId].title + ". " + starWords(skill, sky.light().stars[skill.id]) + "." : "Whole sky");
   }
@@ -480,7 +484,7 @@
       keep: () => { const e = edge(); return tall() ? null : { right: e.right - 40, bottom: e.bottom + 30 }; },
       free: (W, H) => { const e = edge(); return tall() ? { x: 18, y: 64, w: W - 36, h: Math.max(200, e.top - 76) } : { x: Math.max(e.right + 48, W * 0.36), y: 84, w: W - Math.max(e.right + 48, W * 0.36) - 56, h: e.foot - 112 }; },
       pick,
-      say: (skill, star) => `${skill.title}. ${byId[skill.courseId].shortTitle}, ${skill.order} of 7. ${starWords(skill, star)}`,
+      say: (skill, star) => `${skill.title}. ${nameOf(byId[skill.courseId])}, ${skill.order} of 7. ${starWords(skill, star)}`,
     });
   }
 
