@@ -13,8 +13,6 @@
  "assets/js/flows-overview-below.js": 5,
  "assets/js/flows-overview.js": 6,
  "assets/js/flows-sfc.js": 1,
- "assets/js/flows-status-capacity.js": 2,
- "assets/js/flows-status-coverage.js": 2,
  "assets/js/flows-status-latency.js": 2,
  "assets/js/flows-status.js": 8,
  "assets/js/flows-strategy.js": 15,
