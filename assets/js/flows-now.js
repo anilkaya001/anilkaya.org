@@ -184,10 +184,12 @@
   const press = (r) => { if (!popped) return false; pick(r.t, false); return true; };
   const table = T ? T.table(host, {
     label: "Flagged option windows", key: (r) => r.key, href: (r) => href(r.t), said: (r) => said(r) + (popped ? ". Shows it in the window that opened this one." : ". Opens its page."), pick: press, on: lit, mark, fill: [24, 28],
+    peek(r) { if (!coarse.matches) aim(r && S.G ? S.G.marks.find((m) => m.r.key === r.key) || null : null); },
     cols: columns, fit(shown, total) { foot(at.more, total - shown, total - shown === 1 ? " more window" : " more windows"); counted(shown, total); },
   }) : null;
   const people = T ? T.table(at.nhost, {
     label: "Flagged premium by name", key: (r) => r.t, said: (r) => r.t + ", " + F.money(r.prem) + " flagged in " + r.n + (r.n === 1 ? " window" : " windows") + ". Brings its windows to the top.", pick(r) { pick(S.want === r.t ? null : r.t, true); return true; }, on: lit, fill: [24, 28],
+    peek(r) { if (!coarse.matches) survey(r); },
     cols: (w) => [
       cell.name({ min: w > 440 ? 168 : 72, fr: w > 440 ? 1.2 : 0.7, firm: w > 440 }),
       cell.text((r) => F.money(r.prem), { k: "fl", t: "Flagged", min: 56, p: 0 }),
@@ -274,11 +276,26 @@
     S.hot = m ? m.r.key : null;
     at.read.replaceChildren(...(m ? [h("b", null, m.r.t), " " + contract(m.r) + ", " + F.money(m.r.prem) + ", " + leanSaid(m.r) + ", " + F.time(m.r.at)] : [REST[at.sky.clientWidth > 620 ? 0 : at.sky.clientWidth > 420 ? 1 : 2]]));
     at.read.toggleAttribute("data-on", Boolean(m));
+    near(m ? m.r.t : null, m ? m.r.key : null);
     if (!over || !S.G) return;
     over.replaceChildren();
     if (!m) return;
     s("path", { class: "lx-ref", d: "M" + L.f1(m.x) + " " + S.G.pad.t + "V" + (at.sky.clientHeight - S.G.pad.b) }, over);
     s("circle", { class: "pw-ring", cx: L.f1(m.x), cy: L.f1(m.y), r: L.f1(m.s + 4) }, over);
+  }
+  function near(t, key) {
+    const now = t === null ? null : t + "|" + (key || "");
+    if (now === S.near || !table) return;
+    S.near = now;
+    for (const [list, same] of [[table, (r) => (key ? r.key === key : r.t === t)], [people, (r) => r.t === t]]) { const rows = list.rows; list.root.querySelectorAll(".lx-tb > .lx-tr").forEach((el, i) => T.attr(el, "data-near", t !== null && rows[i] && same(rows[i]) ? "1" : null)); }
+  }
+  function survey(r) {
+    aim(null);
+    if (!r || !over || !S.G) return;
+    for (const m of S.G.marks) if (m.r.t === r.t) s("circle", { class: "pw-ring", cx: L.f1(m.x), cy: L.f1(m.y), r: L.f1(m.s + 3) }, over);
+    at.read.replaceChildren(h("b", null, r.t), " " + F.money(r.prem) + " in " + r.n + (r.n === 1 ? " window" : " windows") + ", " + (r.lo > 0 ? "bullish by convention" : r.hi < 0 ? "bearish by convention" : "no clear side"));
+    at.read.toggleAttribute("data-on", true);
+    near(r.t, null);
   }
   const nearest = (e, reach) => {
     if (!S.G) return null;

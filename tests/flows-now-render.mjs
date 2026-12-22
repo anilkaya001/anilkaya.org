@@ -157,6 +157,17 @@ async function listProblems(opts = {}) {
     if (opts.coarse) { const small = await w.page.evaluate(() => [...document.querySelectorAll("#pwHost .lx-tb .lx-tr, #pwSeg [role=tab]")].filter((e) => { e.scrollIntoView({ block: "center" }); const b = e.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2; return b.height < 43.5 && [y - 21.5, y + 21.5].some((q) => { const at = document.elementFromPoint(x, q); return !at || !(e === at || e.contains(at)); }); }).length); if (small) bad.push(tag + ": " + small + " rows or tabs under 44 px"); }
     if (w.errors.length) bad.push(tag + ": page errors " + w.errors.join(" | "));
     if (opts.deep) {
+      const joined = () => w.page.evaluate(() => ({ rings: document.querySelectorAll("#pwSky .pw-ring").length, read: document.getElementById("pwRead").textContent, rows: [...document.querySelectorAll("#pwHost .lx-tb .lx-tr")].map((r, i) => (r.hasAttribute("data-near") ? i : -1)).filter((i) => i >= 0), names: [...document.querySelectorAll("#pwNHost .lx-tb .lx-tr")].map((r, i) => (r.hasAttribute("data-near") ? i : -1)).filter((i) => i >= 0) }));
+      const first = v.names[0][0].slice(0, 6), mine = ROWS.filter((r) => r.t === first), seat = v.names.findIndex((n) => n[0].startsWith(want[2].t));
+      await w.page.hover("#pwNHost .lx-tb .lx-tr:nth-child(1)");
+      const led = await joined();
+      if (led.rings !== mine.length || !led.read.startsWith(first + " " + money(sum(mine, (r) => r.prem)) + " in " + mine.length + " window") || led.names.join() !== "0" || led.rows.join() !== want.slice(0, v.rows.length).map((r, i) => (r.t === first ? i : -1)).filter((i) => i >= 0).join()) bad.push(tag + ": a name pointed at does not light its own windows: " + JSON.stringify(led));
+      await w.page.hover("#pwHost .lx-tb .lx-tr:nth-child(3)");
+      const pin = await joined();
+      if (pin.rings !== 1 || !pin.read.startsWith(want[2].t + " ") || !pin.read.includes(money(want[2].prem)) || pin.rows.join() !== "2" || (seat >= 0 && pin.names.join() !== String(seat))) bad.push(tag + ": a window pointed at does not light its own pin: " + JSON.stringify(pin));
+      await w.page.mouse.move(2, 2);
+      const gone = await joined();
+      if (gone.rings || gone.rows.length || gone.names.length || !/^Above/.test(gone.read)) bad.push(tag + ": a light stays on after the pointer has left: " + JSON.stringify(gone));
       await w.page.click("#pwSeg [role=tab]:nth-of-type(2)");
       await w.page.waitForTimeout(250);
       if (!sameNames((await seen(w.page)).rows, largest(ROWS))) bad.push(tag + ": Largest does not put the largest first");
@@ -251,6 +262,8 @@ try {
     ["times in UTC", listProblems, [[FILE, 'cell.text((r) => (r.at === null ? null : F.time(r.at, false)), { k: "at"', 'cell.text((r) => (r.at === null ? null : new Date(r.at).toISOString().slice(11, 16)), { k: "at"']]],
     ["the foot counts what is shown", listProblems, [[FILE, 'foot(at.more, total - shown, total - shown === 1 ? " more window"', 'foot(at.more, shown, total - shown === 1 ? " more window"']]],
     ["the order switch does nothing", (f) => listProblems({ deep: true, files: f }), [[FILE, 'S.by = i ? "large" : "new";', 'S.by = "new";']]],
+    ["a name pointed at lights every window", (f) => listProblems({ deep: true, files: f }), [[FILE, "for (const m of S.G.marks) if (m.r.t === r.t) s(", "for (const m of S.G.marks) s("]]],
+    ["a window pointed at lights nothing", (f) => listProblems({ deep: true, files: f }), [[FILE, "S.G.marks.find((m) => m.r.key === r.key) || null : null); },", "null : null); },"]]],
     ["a mark that does not fit is printed", (f) => listProblems({ size: [390, 844], coarse: true, files: f }), [[FILE, 'shown = tag && textWide(text, 13) + 8 + textWide(tag, 11) <= c.w', 'shown = Boolean(tag)']]],
     ["the sign keeps the ink of the figure", listProblems, [["assets/css/flows-lux-own.css", '.lx-tb .lx-tc[data-k="pr"] { color: var(--tone, var(--label-1)); }', '.lx-tb .lx-tc[data-k="pr"] { color: var(--label-1); }']]],
     ["bullish and bearish change places by name", (f) => listProblems({ size: [2560, 1440], files: f }), [[FILE, 'cell.text((r) => F.money(r.up), { k: "bu"', 'cell.text((r) => F.money(r.down), { k: "bu"']]],
