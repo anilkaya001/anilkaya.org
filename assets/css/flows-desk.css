@@ -55,6 +55,10 @@
 .dk-cap ~ .dk-cap { margin-left: 8px; }
 .dk .dk-terms { max-width: 260px; overflow: hidden; color: var(--label-2); text-overflow: ellipsis; white-space: nowrap; }
 .dk .dk-terms::before { content: "Terms: "; color: var(--label-3); }
+@media (pointer: coarse) {
+  .flows-body[data-lux] .dk .dk-terms { max-width: none; overflow: visible; text-align: left; }
+  .flows-body[data-lux] .dk .dk-terms::before { content: "Terms: "; position: static; }
+}
 .dk-grid { position: relative; min-width: 0; min-height: 0; }
 .dk-panel { display: grid; gap: 12px; min-width: 0; min-height: 0; }
 .dk-grid[data-view="frontier"] > #dkP-smile, .dk-grid[data-view="smile"] > #dkP-frontier { display: none; }
