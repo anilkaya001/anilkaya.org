@@ -1,0 +1,1 @@
+{"name": "flows-curve", "class": "N", "group": "shard", "timing": false, "medianS": 60, "shard": 7, "files": ["flows-curve.mjs"], "covers": ["shared/flows-quant-curve.js", "shared/flows-quant-curve-fit.js", "shared/flows-quant-curve-chain.js", "tests/fixtures-curve.json", "tests/gen-curve-fixtures.py"], "command": "node flows-curve.mjs"}

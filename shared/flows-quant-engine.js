@@ -1,5 +1,5 @@
 import { black76, impliedVolB76, bsmGreeks, forwardOf, parityForward, touchProbability } from "./flows-quant-bs.js";
-import { asSlice, sliceVolK, sliceTotalVariance, sliceSkewSlope, prepareQuotes, fitSlice, skewMetrics, isRawSvi } from "./flows-quant-smile.js";
+import { asSlice, sliceVolK, sliceTotalVariance, sliceSkewSlope, prepareQuotes, fitSlice, skewMetrics, storedParams } from "./flows-quant-smile.js";
 import {
   lawFromSlice, lawLognormal, lawBinned, lawPdf, lawHinge, lawMean, lawQuantile, lawProb,
   binsAtHorizon, overlayJumps, binnedFromLognormal, gaussLegendre, MIN_HORIZON_SESSIONS,
@@ -1156,9 +1156,7 @@ export function smileSummary(slice) {
     method: slice.method, n: slice.n || null, fitInSpread: rpr(slice.fitInSpread),
     fitInTwoSided: rpr(slice.fitInTwoSided), twoSided: Number.isInteger(slice.twoSided) ? slice.twoSided : null, rmseIvPts: roundTo(slice.rmseIvPts, 3),
     atmIv: rv(sliceVolK(slice, 0)),
-    params: isRawSvi(slice.method)
-      ? Object.fromEntries(["a", "b", "rho", "m", "sigma"].map((k) => [k, roundTo(slice.params[k], 8)]))
-      : Object.fromEntries(Object.keys(slice.params).sort().map((k) => [k, roundTo(slice.params[k], 8)])),
+    params: storedParams(slice),
     rr25: sk ? rv(sk.rr25) : null, bf25: sk ? rv(sk.bf25) : null,
     checks: slice.checks && slice.checks.butterfly ? { ok: slice.checks.ok, minG: roundTo(slice.checks.butterfly.minG, 6) } : null,
     kq: fin(slice.kMin) && fin(slice.kMax) ? [roundTo(slice.kMin, 3), roundTo(slice.kMax, 3)] : null,
