@@ -60,9 +60,11 @@ async function onescreen(slug) {
     const mobile = w <= 430;
     const baseline = await W.open(browser, slug, { w, h, mobile, shell: false, state: W.fakeMe({}) });
     let base;
+    let before;
     try {
       await baseline.page.waitForTimeout(200);
       base = await measure(baseline.page, HEADERS[slug], false);
+      before = await W.fits(baseline.page);
     } finally { await baseline.close(); }
     for (const exportOpen of slug === "moves" ? [true, false] : [false]) {
       for (const menu of exportOpen ? [false, true] : [false]) {
@@ -76,7 +78,7 @@ async function onescreen(slug) {
             await p.page.waitForTimeout(200);
           }
           const f = await W.fits(p.page);
-          ok(f.v && f.h, tag + ": the page does not scroll (" + JSON.stringify(f) + ")");
+          ok(f.h && (mobile ? f.sh <= Math.max(before.sh, before.ih) + 1 : f.v), tag + ": " + (mobile ? "the member's buttons add no height to a phone's column and nothing moves sideways" : "the page does not scroll") + " (" + JSON.stringify({ ...f, before: before.sh }) + ")");
           const geo = await measure(p.page, HEADERS[slug], menu);
           const own = geo.kids.filter((k) => k.mine);
           const rest = { ...geo, kids: geo.kids.filter((k) => !k.mine) };

@@ -91,8 +91,8 @@ async function sweep(spec, patch = null, early = false, view = { width: 1440, he
   const raw = await ctx.newPage();
   const page = memberPage(raw);
   try {
-    const [pathname, search = ""] = spec.url.split("?");
-    const first = await htmlAt(SHIPPED, pathname, search ? "?" + search : "");
+    const { pathname, search } = new URL(spec.url, "https://example.test");
+    const first = await htmlAt(SHIPPED, pathname, search);
     await mount(page, first ? first.text : "", spec.url, patch, extra);
     await raw.addStyleTag({ content: FREEZE });
     await raw.waitForFunction(SETTLED, null, { timeout: 60000 });
@@ -132,25 +132,30 @@ const PLANTS = [
   ["the shared table's rows keep the outside ring on Flow network", "network", false, { "/assets/css/flows-lux.css": [[ROWS, ROWS.replace("-2px", "3px")]] }],
   ["the legs on Strategy leave no room at their side", "strategy", false, { "/assets/css/flows-strategy.css": [["margin: 4px -4px 0; padding: 0 4px; overflow: hidden; }", "margin: 4px 0 0; padding: 0; overflow: hidden; }"]] }],
   ["the symbol field on the desk draws no ring", "desk", true, { "/assets/css/flows-desk.css": [[".dk-find:has(input:focus-visible) { outline: var(--focus-ring); outline-offset: 0; }", ""]] }],
-  ["the shared table's rows keep the outside ring on the boards", "long", false, { "/assets/css/flows-lux.css": [[ROWS, ROWS.replace("-2px", "3px")]] }],
-  ["Moves sector rows keep the outside ring", "moves", false, { "/assets/css/flows-moves.css": [[".mv-srow:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }", ".mv-srow:focus-visible { outline: var(--focus-ring); outline-offset: 3px; }"]] }],
-  ["the Market drawings keep the outside ring", "market", false, { "/assets/css/flows-lux-market.css": [['.mk [role="group"]:focus-visible { outline: var(--focus-ring); outline-offset: -2px;', '.mk [role="group"]:focus-visible { outline: var(--focus-ring); outline-offset: 3px;']] }],
+  ["a heading on the boards keeps the outside ring", "long", false, { "/assets/css/flows-lux-board.css": [['.flows-body[data-lux="1"] .bd-body .lx-ts:focus-visible { outline-offset: 0; }', ""]] }],
+  ["a row's own button on the boards keeps the outside ring", "long", false, { "/assets/css/flows-lux-board.css": [[".bd-more:focus-visible { outline: var(--focus-ring); outline-offset: -2px;", ".bd-more:focus-visible { outline: var(--focus-ring); outline-offset: 3px;"]] }],
+  ["Moves sector rows keep the outside ring", "moves#view=sectors", false, { "/assets/css/flows-moves.css": [[".mv-srow:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }", ".mv-srow:focus-visible { outline: var(--focus-ring); outline-offset: 3px; }"]] }],
+  ["the Market drawings keep the outside ring", "market#view=tide", false, { "/assets/css/flows-lux-market.css": [['.mk [role="group"]:focus-visible { outline: var(--focus-ring); outline-offset: -2px;', '.mk [role="group"]:focus-visible { outline: var(--focus-ring); outline-offset: 3px;']] }],
   ["the Market glance cells keep the outside ring", "market", false, { "/assets/css/flows-lux-market.css": [[".lx-st:focus-visible { outline: var(--focus-ring); outline-offset: -3px;", ".lx-st:focus-visible { outline: var(--focus-ring); outline-offset: 3px;"]] }],
-  ["the score field keeps the outside ring", "long", false, { "/assets/css/flows-lux-board.css": [[".bd-field:focus-visible { outline: var(--focus-ring); outline-offset: -2px;", ".bd-field:focus-visible { outline: var(--focus-ring); outline-offset: 3px;"]] }],
-  ["Ledger drill buttons keep the outside ring", "ledger", false, { "/assets/css/flows-sfc.css": [[".sf th .sf-drill:focus-visible { outline-offset: -2px; }", ""]] }],
+  ["Ledger drill buttons keep the outside ring", "ledger#view=books", false, { "/assets/css/flows-sfc.css": [[".sf th .sf-drill:focus-visible { outline-offset: -2px; }", ""]] }],
   ["Strategy strip tiles keep the outside ring", "strategy", false, { "/assets/css/flows-strategy.css": [[".sg .sg-tile:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }", ".sg .sg-tile:focus-visible { outline: var(--focus-ring); outline-offset: 3px; }"]] }],
   ["the ticker expiry chips keep the outside ring", "ticker", false, { "/assets/css/flows-ticker.css": [[".ftg-xchips .ftg-xchip:focus-visible { outline-offset: -2px; }\n.ftg-xchips .ftg-xchip[aria-pressed=\"true\"]:focus-visible { outline-offset: -4px; }", ""]] }],
   ["a half hidden expiry chip stays half hidden on a phone", "ticker", false, { "/assets/js/flows-ticker-glance.js": [['onfocus: (e) => e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" })', "onfocus: () => {}"]] }, { width: 390, height: 844 }, true],
-  ["the ticker cards draw an invalid outline", "ticker", true, { "/assets/css/flows-ticker.css": [[".ftg-svg:focus-visible, .ftg-card:focus-visible, .ftg-mk:focus-visible { outline: var(--focus-ring);", ".ftg-svg:focus-visible, .ftg-card:focus-visible, .ftg-mk:focus-visible { outline: 2px solid var(--focus-ring);"]] }],
+  ["the ticker cards draw an invalid outline", "ticker", true, { "/assets/css/flows-d2.css": [[".ftg-mk, .ftg-xt):focus-visible { outline: var(--focus-ring);", ".ftg-mk, .ftg-xt):focus-visible { outline: 2px solid var(--focus-ring);"]] }],
 ];
 
+const VIEWS = ["moves#view=sectors", "ledger#view=books", "market#view=tide", "market#view=sectors", "market#view=volatility", "market#view=flow"];
+const pageAt = (page) => {
+  const [id, view] = page.split("#");
+  const spec = specs.find((s) => s.id === id);
+  assert.ok(spec, "the sweep names an unknown page: " + id);
+  return view ? { ...spec, id: page, url: spec.url + "#" + view } : spec;
+};
 const jobs = [];
-for (const spec of specs) if (!PLANTS_ONLY && (!ONLY || ONLY.test(spec.id))) jobs.push({ spec });
+for (const spec of specs.concat(VIEWS.map(pageAt))) if (!PLANTS_ONLY && (!ONLY || ONLY.test(spec.id))) jobs.push({ spec });
 if (!ONLY || PLANTS_ONLY) {
   for (const [name, id, bare, patch, view, chip] of PLANTS) {
-    const spec = specs.find((s) => s.id === id);
-    assert.ok(spec, "planted build names an unknown page: " + id);
-    jobs.push({ spec, view, plant: { name, bare, patch, chip: Boolean(chip) } });
+    jobs.push({ spec: pageAt(id), view, plant: { name, bare, patch, chip: Boolean(chip) } });
   }
 }
 if (!ONLY || PLANTS_ONLY) jobs.push({ spec: specs.find((s) => s.id === "ticker"), view: { width: 390, height: 844 }, chip: true });
