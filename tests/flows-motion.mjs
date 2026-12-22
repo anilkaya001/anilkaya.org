@@ -279,7 +279,7 @@ try {
       await page.goto(url(route), { waitUntil: "domcontentloaded" });
       const keys = await page.evaluate(() => [...document.querySelectorAll("[data-rail-count]")]
         .map((n) => n.getAttribute("data-rail-count")).sort());
-      assert.deepEqual(keys, ["events", "long", "short", "watch"],
+      assert.deepEqual(keys, ["events", "long", "market", "short", "watch"],
         `[${route}] the rail emits a badge slot for every key a renderer fills`);
       checks++;
     }

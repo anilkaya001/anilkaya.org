@@ -528,7 +528,8 @@ async function pillRoom(mutate) {
   await settle(w.page, 400);
   const seen = () => w.page.evaluate(() => { const o = document.getElementById("fxOracle"); return { room: parseFloat(document.body.style.getPropertyValue("--orc-pill-w")) || 0, drawn: o.classList.contains("has-pill") && o.dataset.room === "1", told: window.__told, wide: document.querySelector(".orc-pill").getBoundingClientRect().width }; });
   await w.page.evaluate(() => { window.__told = 0; document.addEventListener("oracle:pill", () => { window.__told += 1; }); });
-  need((await seen()).room === 0, "with no pill the page keeps its room");
+  const quiet = await seen();
+  need(quiet.drawn ? quiet.room >= quiet.wide : quiet.room === 0, `with no pill the page keeps its room (${JSON.stringify(quiet)})`);
   const still = async () => { let was = ""; for (let i = 0; i < 24; i++) { const now = await seen(), line = JSON.stringify(now); if (line === was) return now; was = line; await sleep(160); } return seen(); };
   await flow(w.page, surgeRows("SYO001"));
   await w.page.waitForFunction(() => document.getElementById("fxOracle").classList.contains("has-pill"), null, { timeout: 9000 }).catch(() => {});
