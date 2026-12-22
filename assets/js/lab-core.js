@@ -52,7 +52,7 @@ def _room():
 def _tall():
     try:
         import js
-        return min(520.0, max(236.0, float(js.Lab.sheet.tall)))
+        return min(720.0, max(236.0, float(js.Lab.sheet.tall)))
     except Exception:
         return 520.0
 
@@ -641,7 +641,7 @@ def _grab_figs():
       print();
       if (figs && ready.has("matplotlib")) {
         const wide = figs.clientWidth || (figs.parentElement && figs.parentElement.clientWidth) || 620;
-        window.Lab.sheet = { width: Math.round(Math.min(wide, 1100)), tall: innerHeight < 520 ? innerHeight - 150 : 520, warm: /\borange\b/i.test(els.said || "") };
+        window.Lab.sheet = { width: Math.round(Math.min(wide, innerWidth < 2000 ? 1100 : 1440)), tall: innerHeight < 520 ? innerHeight - 150 : innerWidth < 2000 ? 520 : innerHeight - 420, warm: /\borange\b/i.test(els.said || "") };
         const proxy = await py.runPythonAsync("_grab_figs()");
         const arr = proxy.toJs(); proxy.destroy();
         renderFigs(figs, arr);
