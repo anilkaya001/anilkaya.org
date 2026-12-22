@@ -269,8 +269,8 @@ The file map is `docs/file-map.md` (one line per module) and `docs/index.md` (ev
 
 <!-- gen:courses -->
 `window.TOPIC_META` in the lightweight `course-catalog.js` holds 12 courses
-(365 stages in all, which `tests/contracts.mjs` and `tests/academy-contract.mjs`
-pin):
+(365 stages in all; `tests/lab-source.mjs` holds the first 365 where they are, and
+every other count is a floor):
 
 ```text
 ols 20 · iv2sls 31 · did 29 · var 30 · panel 30 · logit 32 · gmm 33
@@ -1534,7 +1534,7 @@ string and run fine, and a suite can need a server without naming it. Each
 entry below was run and timed.
 
 <!-- gen:suites-local -->
-`tests/suites/` registers 406 suites: 314 that need only Node (N), 81 that also
+`tests/suites/` registers 425 suites: 332 that need only Node (N), 82 that also
 need Playwright's Chromium (C) and 11 that boot workerd (W). The class is derived from
 each suite's import closure, so this list cannot drift from it. A name is the
 `test:<name>` script in `tests/package.json`: run one with `npm run test:<name>` or
@@ -1544,7 +1544,10 @@ Confirmed to run with no server and no browser (N):
 
 ```
 contracts                 run                       academy                   approval-frames
-architecture              ci-affected               docs                      fixture-guard
+architecture              ci-affected               docs                      film-coint
+film-did                  film-financial            film-forecast             film-foundations
+film-gmm                  film-iv2sls               film-logit                film-mle
+film-ols                  film-panel                film-var                  fixture-guard
 flows                     flows-about-art           flows-ahead               flows-ai-broker
 flows-ai-meter            flows-ai-salvage          flows-alert-grid          flows-alerts
 flows-ask-tools           flows-atlas               flows-bars                flows-bars-chart
@@ -1612,16 +1615,17 @@ flows-time                flows-transport           flows-truth               fl
 flows-unusual             flows-variation           flows-vendor-budget       flows-vendor-extras
 flows-verdict             flows-vol                 flows-voldesk             flows-volmap
 flows-warnings            flows-weight              flows-write-batch         flows-ws-probe
-lab-write                 launch-readiness          mark                      markets
-mastery                   math-browser              math-darkpool             math-dealer
-math-duplicates           math-flow                 math-format               math-print
-math-short                math-sigma                math-site                 math-time
-math-units                math-vol                  pipeline                  route-matrix
-server-ai                 server-desk               server-desk-sc            server-field
-server-flowlab            server-identity           server-ingest             server-kernel
-server-log                server-macro              server-odds               server-ops
-server-oracle             server-pages              server-router             server-rt
-server-voldesk            staging
+lab-bench                 lab-bench-render          lab-home-render           lab-sky
+lab-write                 launch-readiness          light                     light-render
+mark                      markets                   mastery                   math-browser
+math-darkpool             math-dealer               math-duplicates           math-flow
+math-format               math-print                math-short                math-sigma
+math-site                 math-time                 math-units                math-vol
+pipeline                  route-matrix              server-ai                 server-desk
+server-desk-sc            server-field              server-flowlab            server-identity
+server-ingest             server-kernel             server-log                server-macro
+server-odds               server-ops                server-oracle             server-pages
+server-router             server-rt                 server-voldesk            staging
 ```
 
 Confirmed to run with no server but with Chromium (C; set `PLAYWRIGHT_BROWSERS_PATH`):
@@ -1644,10 +1648,10 @@ flows-screen-plants-a     flows-screen-plants-b     flows-screen-plants-c     fl
 flows-screen-plants-e     flows-screen-render-a     flows-screen-render-b     flows-screen-render-c
 flows-sfc-firstpaint      flows-shell-render-a      flows-shell-render-b      flows-shell-render-c
 flows-shell-render-d      flows-side-keep-render    flows-status-render       flows-strip
-flows-surface-render      flows-ticker              flows-ticker-age-render   flows-ticker-firstpaint-render
-flows-volmap-render       flows-waterfall-render-a  flows-waterfall-render-b  flows-waterfall-render-c
-flows-wide-render         landing-motion            market-ticker             placement
-site-ground-render
+flows-surface-render      flows-tap-render          flows-ticker              flows-ticker-age-render
+flows-ticker-firstpaint-render flows-volmap-render       flows-waterfall-render-a  flows-waterfall-render-b
+flows-waterfall-render-c  flows-wide-render         landing-motion            market-ticker
+placement                 site-shell-render
 ```
 <!-- /gen:suites-local -->
 
@@ -1989,7 +1993,7 @@ invoke it; it can be retired once that dashboard field is confirmed clear.
   `REVIEW_ITEMS`, `TOPIC_META`, `TOPIC_BY_ID`, `COURSE_STAGE_POINTS`,
   `LEARNING_PATHS`, `toast`, `COURSE_STAGE_IDS`, `COURSE_SKILLS`,
   `SKILL_CATALOG`, `SKILL_BY_ID`, `SkillMasteryScheduler`, `PROJECT_CATALOG`,
-  `PROJECT_BY_ID`, `FlowsUI`, and `FlowsQuant`.
+  `PROJECT_BY_ID`, `FlowsUI`, `FlowsQuant`, and `Light`.
   <!-- /gen:globals --> The rail's browser
   half is `FlowsUI.rt` (`connect`, `on`, `transport` and the adapters), added to
   the existing global rather than a new one, and the flow network is
