@@ -434,10 +434,10 @@
 
   function pairs(rows) {
     const box = el("dl", "wf-figs");
-    for (const [k, v, why] of rows) {
+    for (const [k, v, why, none] of rows) {
       if (v === undefined) continue;
-      const row = el("div", "wf-fig");
-      row.append(el("dt", "", k), el("dd", "", v === null ? DASH : v));
+      const row = el("div", "wf-fig" + (v === null ? " is-none" : ""));
+      row.append(el("dt", "", k), el("dd", "", v === null ? DASH + (none ? " " + none : "") : v));
       if (why) row.title = why;
       box.append(row);
     }
@@ -493,9 +493,9 @@
       ["Prints", F.int(c.n) + (finite(c.ks) ? " at " + F.int(c.ks) + (c.ks === 1 ? " strike" : " strikes") : "")],
       ["Contracts", finite(c.ct) ? F.int(c.ct) : null],
       ["Sweeps", finite(c.sw) ? (c.sw === 0 ? "none" : F.int(c.sw)) : null],
-      ["Distance", distanceOf(c.z), c.z === null ? "No typical move for this name in the nightly universe" : "From the price to the best print's strike"],
+      ["Distance", distanceOf(c.z), c.z === null ? "No typical move for this name in the nightly universe" : "From the price to the best print's strike", "no typical day"],
       ["IV vs 30-day", finite(c.ivg) ? F.signed(c.ivg, 1) + " pts" : null, "The best print's volatility less the name's 30-day level"],
-      ["IV percentile", finite(c.ivp) ? F.int(c.ivp) : null, "Where the 30-day level stood in the past year"],
+      ["IV percentile", finite(c.ivp) ? F.int(c.ivp) : null, "Where the 30-day level stood in the past year", "no history"],
       ["Stock then", !finite(c.ss) ? undefined : finite(c.ssp) ? "$" + F.px(c.ssp) : null, "The stock's price when the cluster turned strong"],
       ["First print", clock(c.first).slice(0, 5) + " TRT"],
       ["Headlines before", before, "In the two hours before the first print"],
@@ -513,7 +513,7 @@
       more.hidden = true;
       more.addEventListener("click", () => textSheet(c.t + " " + (c.r === "c" ? "calls" : "puts"), [nn.text], byText(nn)));
       const by = el("div", "wf-note-by");
-      by.append(nmark(), el("span", "", nn.by === "model" ? "Neuron" : "Rule"), more);
+      by.append(nmark(), el("span", "", nn.by === "model" ? "Neuron" : "Rule"), el("small", "", "as it turned strong" + (finite(c.ss) ? ", " + clock(c.ss).slice(0, 5) + " TRT" : "")), more);
       by.title = byText(nn);
       box.append(by, text);
       detail.append(box);
@@ -742,12 +742,12 @@
   };
   const lastOf = (doc) => { const d = doc && Array.isArray(doc.outH) ? doc.outH : []; return d.includes(5) ? 5 : d.includes(1) ? 1 : d.includes(0) ? 0 : null; };
 
-  function clusterCols(horizon) {
+  function clusterCols(horizon, all) {
     const { cell, put, why } = T, end = horizon === null ? null : HOURS.find(([k]) => k === horizon);
     const num = (k, t, min, p, get, show, o = {}) => ({ k, t, min, p, by: (r) => (finite(get(r)) ? get(r) : null), f: (n, r) => put(n, finite(get(r)) ? show(get(r)) : null), ...o });
     return [
       { k: "i", t: "", min: 18, w: "18px", p: 5, f: (n, r, c) => put(n, String(c.i + 1)) },
-      cell.name({ min: 62 }),
+      cell.name({ min: 62, firm: all === true || WIDE.matches }),
       { k: "side", t: "Side", l: true, min: 44, f: (n, r) => put(n, r.r === "c" ? "▲ Call" : "▼ Put", r.r === "c" ? "up" : "down") },
       { k: "e", t: "Expiry", min: 44, p: 1, by: (r) => r.e, first: "asc", f: (n, r) => put(n, F.day(r.e)) },
       num("bk", "Strike", 48, 7, (r) => (r.bk > 0 ? r.bk : null), (v) => F.strike(v), { said: "The best print's strike" }),
@@ -789,9 +789,9 @@
       clu.replaceChildren();
       made.sig = sig + WIDE.matches;
       made.clusters = T.table(clu, {
-        label: "Strong clusters", fill: WIDE.matches ? [26, 34] : null, cols: clusterCols(horizon), key: (r) => r.ck, sorts: true, said: clusterSaid, on: (r) => r.ck === S.ck,
+        label: "Strong clusters", fill: WIDE.matches ? [26, 34] : [24, 30], cols: clusterCols(horizon), key: (r) => r.ck, sorts: true, said: clusterSaid, on: (r) => r.ck === S.ck,
         pick: (r) => pickCluster(r.ck, true), peek: (r) => { if (scene) scene.select(r ? r.ck : S.ck); },
-        fit: (shown, total) => footer(shown, total, S.cut > 0 ? F.int(S.cut) + " weaker not kept" : "strongest first", allClusters, S.csv),
+        fit: (shown, total) => footer(shown, total, S.cut > 0 ? F.int(S.cut) + " weaker not kept" : "strongest first" + (horizon === null || NARROW.matches ? "" : ", moves in typical days"), allClusters, S.csv),
       });
     }
     made.clusters.set(rows);
@@ -811,7 +811,7 @@
     dlg.addEventListener("close", () => dlg.remove());
     document.querySelector(".flows-main").append(dlg);
     dlg.showModal();
-    T.table(host, { label: "Every strong cluster", cols: clusterCols(lastOf(src.doc)), key: (r) => r.ck, sorts: true, scroll: true, said: clusterSaid, pick: (r) => { dlg.close(); pickCluster(r.ck, true); } }).set(clustersShown(src));
+    T.table(host, { label: "Every strong cluster", cols: clusterCols(lastOf(src.doc), true), key: (r) => r.ck, sorts: true, scroll: true, said: clusterSaid, pick: (r) => { dlg.close(); pickCluster(r.ck, true); } }).set(clustersShown(src));
   }
 
   function pickCluster(ck, open) {
@@ -988,8 +988,8 @@
     const f = funnelOf(src), lv = levelsOf(src), b = (t) => el("b", "", t);
     if (src.kind === "none") return S.days === null ? ["Reading the last session."] : S.daysWhy ? [S.daysWhy + " ", retry(() => { S.days = null; readDays(); paint(); })] : [waiting()];
     if (!f) return ["Session of " + F.day(src.session) + ": the gates were not kept."];
-    const passed = F.int(f.rows[f.rows.length - 1].n), strong = lv.strong ? F.int(lv.strong.n) : null;
-    const rest = strong === null ? [" passed every gate."] : [" passed every gate and ", b(lv.strong.n ? strong : "none"), " scored strong."];
+    const passed = F.int(f.rows[f.rows.length - 1].n), made = src.kind === "kept" ? src.n : src.clusters.filter((c) => c.s >= STRONG_AT).length;
+    const rest = !lv.strong || !finite(made) ? [" passed every gate."] : [" passed every gate and formed ", b(made ? F.int(made) : "no"), made === 1 || !made ? " strong cluster." : " strong clusters."];
     return src.kind === "live" ? [b(F.num(f.read)), " prints read so far; ", b(passed), ...rest] : ["Of " + F.num(f.read) + " prints on ", b(F.day(src.session)), ", ", b(passed), ...rest];
   }
 
@@ -1116,7 +1116,7 @@
     if (kept && !brief) {
       liveBox.dataset.state = "pending";
       liveT.textContent = "Neuron debrief";
-      liveAt.lastChild.textContent = F.day(src.session);
+      liveAt.lastChild.textContent = "";
       liveText("Reading the debrief.");
       liveMore.disabled = true;
       return;
@@ -1124,7 +1124,7 @@
     if (brief) {
       liveBox.dataset.state = "debrief";
       if (liveT && liveT.textContent !== "Neuron debrief") liveT.textContent = "Neuron debrief";
-      const on = F.day(brief.session);
+      const on = kept && brief.session === src.session ? "" : F.day(brief.session);
       if (liveAt.lastChild.textContent !== on) liveAt.lastChild.textContent = on;
       liveText(brief.text);
       liveX.title = briefSource(brief) + "." + (brief.record ? " " + brief.record : "");
