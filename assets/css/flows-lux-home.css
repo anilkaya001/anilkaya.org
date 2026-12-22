@@ -568,7 +568,12 @@
 @container hx (max-width: 279.98px) {
   .flows-body[data-lux="1"] #hmLeanM { display: none; }
 }
+@container hx (max-width: 329.98px) {
+  .flows-body[data-lux="1"] :is(#hmBullM, #hmBearM) .hx-w > :not(.hx-day) { display: none; }
+}
 .flows-body[data-lux="1"] .hx-n.is-one .hx-n-h { display: block; white-space: nowrap; text-overflow: ellipsis; }
+.flows-body[data-lux="1"] .hx-n-m > [data-state="topic"] { background: var(--fill-3); color: var(--label-3); }
+.flows-body[data-lux="1"] .hx-n-m svg { width: 84%; height: 84%; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 @media (max-width: 359.98px) {
   .flows-body[data-lux="1"] .hm-meta :is(.hx-wd, .hx-said) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .flows-body[data-lux="1"] .hm-meta .hx-again { margin-left: 0; padding-left: 0; }

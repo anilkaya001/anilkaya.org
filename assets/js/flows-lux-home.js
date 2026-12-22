@@ -488,8 +488,8 @@
   const LEAD = {
     slim: [named({ size: 18, firm: false, min: 64 }), cell.spark((r) => ({ values: r.path, ref: r.ref, tone: toneOf(r.chg) }), { t: "", said: "Today's path against the previous close", min: 44, w: "minmax(44px, 1.4fr)", p: 2 }), priced((r) => r.px, { min: 52, w: "52px" }), dayed((r) => r.chg, { min: 50, w: "50px" }), monied((r) => r.net, { t: "Net prem", min: 58, w: "58px", p: 1 })],
     fine: [named({ size: 18, firm: false, min: 76 }), cell.spark((r) => ({ values: r.path, ref: r.ref, tone: toneOf(r.chg) }), { t: "", said: "Today's path against the previous close", min: 56, w: "minmax(56px, 1.1fr)", p: 3 }), priced((r) => r.px, { min: 52, w: "52px" }), dayed((r) => r.chg, { min: 50, w: "50px" }), cell.implied(inDay, { t: "Implied day", min: 66, w: "66px", p: 2 }), monied((r) => r.net, { t: "Net prem", min: 58, w: "58px", p: 1 }), cell.text((r) => (r.iv === null ? null : F.pct(r.iv, 1)), { k: "iv", t: "IV", min: 40, w: "40px", p: 4, by: (r) => r.iv })],
-    wide: [named({ size: 20, min: 150, fr: 1.4 }), cell.spark((r) => ({ values: r.path, ref: r.ref, tone: toneOf(r.chg) }), { t: "Today", min: 96, w: "minmax(96px, 1.2fr)", p: 3 }), priced((r) => r.px, { min: 60, w: "60px" }), dayed((r) => r.chg, { min: 56, w: "56px" }), cell.implied(inDay, { min: 88, w: "88px", p: 2 }), monied((r) => r.net, { min: 76, w: "76px", p: 1 }), cell.text((r) => (r.iv === null ? null : F.pct(r.iv, 1)), { k: "iv", t: "IV 30d", min: 48, w: "48px", p: 4, by: (r) => r.iv }), cell.text((r) => (r.rank === null ? null : F.pct(r.rank, 0)), { k: "ir", t: "IV rank", min: 46, w: "46px", p: 5, by: (r) => r.rank })],
-    touch: [named({ size: 26, min: 118, fr: 1.2 }), cell.spark((r) => ({ values: r.path, ref: r.ref, tone: toneOf(r.chg) }), { t: "Today", min: 60, w: "minmax(60px, 1fr)", p: 3 }), stacked, monied((r) => r.net, { t: "Net prem", min: 60, w: "60px" })],
+    wide: [named({ size: 20, min: 168, fr: 1.4 }), cell.spark((r) => ({ values: r.path, ref: r.ref, tone: toneOf(r.chg) }), { t: "Today", min: 96, w: "minmax(96px, 1.2fr)", p: 3 }), priced((r) => r.px, { min: 60, w: "60px" }), dayed((r) => r.chg, { min: 56, w: "56px" }), cell.implied(inDay, { min: 88, w: "88px", p: 2 }), monied((r) => r.net, { min: 76, w: "76px", p: 1 }), cell.text((r) => (r.iv === null ? null : F.pct(r.iv, 1)), { k: "iv", t: "IV 30d", min: 48, w: "48px", p: 4, by: (r) => r.iv }), cell.text((r) => (r.rank === null ? null : F.pct(r.rank, 0)), { k: "ir", t: "IV rank", min: 46, w: "46px", p: 5, by: (r) => r.rank })],
+    touch: [named({ size: 26, min: 122, fr: 1.8 }), cell.spark((r) => ({ values: r.path, ref: r.ref, tone: toneOf(r.chg) }), { t: "Today", min: 60, w: "minmax(60px, 1fr)", p: 3 }), stacked, monied((r) => r.net, { t: "Net prem", min: 60, w: "60px" })],
   };
   const tables = {}, made = {}, LONG = {}, pen = document.createElement("canvas").getContext("2d");
   const widest = (rows) => { pen.font = "500 13px " + getComputedStyle(document.body).fontFamily; return Math.ceil(Math.max(20, ...rows.map((r) => (r.band ? 0 : pen.measureText(r.t).width)))); };
@@ -615,8 +615,9 @@
     if (SE.by === null || (!SE.own && !live !== (SE.by === 1))) { SE.by = live ? 0 : 1; SE.seg.pick(SE.by); }
     $("hmLeanS").hidden = !live && !night.length;
     define("hmLean", () => ({ title: "Sectors", lead: "Net call less net put premium, by sector.",
-      facts: [["Today", "whole sectors, in millions of dollars, from the open to the last read"], ["Ratio", "bullish less bearish over both, on the sector's fund"], ["Contracts", "calls less puts on the fund, in thousands"]] }));
-    const rows = (SE.by === 0 ? Object.entries(live || {}).map(([k, r]) => ({ name: SHORT[k] || k, full: k, etf: r && r.etf, v: r && r.status === "ok" ? lastOf(list(r.net)) : null, run: r && r.status === "ok" ? list(r.net).map(isNum) : null }))
+      facts: [["Today", "whole sectors, in millions of dollars, from the open to the last read"], ["Per cent", "the sector fund's own move on the day"], ["Ratio", "bullish less bearish over both, on the sector's fund"], ["Contracts", "calls less puts on the fund, in thousands"]] }));
+    const mk = K.ans(K.S.liveMkt), funds = new Map(b && mk && mk.session === b.session ? list(mk.sectors && mk.sectors.rows).filter(Boolean).map((r) => [r.etf, isNum(r.chg)]) : []);
+    const rows = (SE.by === 0 ? Object.entries(live || {}).map(([k, r]) => ({ name: SHORT[k] || k, full: k, etf: r && r.etf, day: funds.get(r && r.etf) ?? null, v: r && r.status === "ok" ? lastOf(list(r.net)) : null, run: r && r.status === "ok" ? list(r.net).map(isNum) : null }))
       : night.map((r) => ({ name: SHORT[r.sector] || r.sector, full: r.sector, etf: r.etf, v: SE.by === 2 ? (isNum(r.callVolume) === null || isNum(r.putVolume) === null ? null : r.callVolume - r.putVolume) : isNum(r.leanRatio) })))
       .sort((x, y) => (y.v ?? -Infinity) - (x.v ?? -Infinity));
     if (!rows.some((r) => r.v !== null)) { none(host, SE.by === 0 ? missing(K.S.liveBreadth) || "unavailable" : missing(K.R.lean) || "unavailable", SE.by === 0 ? "The live sector read" : "The sector read"); meta("hmLean"); return; }
@@ -628,7 +629,11 @@
   }
 
   const sectorSaid = (rows, long) => "By sector, highest first. " + rows.filter((r) => r.v !== null).map((r) => r.full + " " + long(r.v)).join(", ") + ".";
-  const sectorTitle = (r, long) => r.full + (r.etf ? " (" + r.etf + ")" : "") + (r.v === null ? ": not read" : ": " + long(r.v));
+  const sectorTitle = (r, long) => r.full + (r.etf ? " (" + r.etf + ")" : "") + (r.v === null ? ": not read" : ": " + long(r.v)) + (known(r.day) ? ", fund " + pct(r.day) + " on the day" : "");
+  function fund(g, v, dp, at) {
+    const text = v === null ? DASH : Math.abs(v) < 0.5 * 10 ** -(dp + 2) ? "flat" : pct(v, dp);
+    s("text", { class: "lx-tx-" + (v === null ? "3" : text === "flat" ? "2" : toneOf(v)), "data-fund": "1", ...at, text }, g);
+  }
   function glow(svg, tone, k, x, y) {
     const id = nextId("s"), defs = svg.querySelector("defs") || s("defs", null, svg), lg = s("linearGradient", { id, x1: x < 0 ? 1 : 0, x2: x > 0 ? 1 : 0, y1: y < 0 ? 1 : 0, y2: y > 0 ? 1 : 0 }, defs);
     s("stop", { offset: 0, "stop-color": hue(tone), "stop-opacity": 0.02 }, lg);
@@ -637,7 +642,7 @@
   }
   function ladder(el, W, H, rows, say, long, unit) {
     const have = rows.filter((r) => r.v !== null), svg = svgIn(el, W, H, sectorSaid(rows, long)), hi = Math.max(0, ...have.map((r) => r.v)), lo = Math.min(0, ...have.map((r) => r.v)), top = Math.max(hi, -lo) || 1;
-    const x0 = 84, x1 = W - 66, zero = Math.round(x0 - lo / ((hi - lo) || 1) * (x1 - x0)) + 0.5, per = (x1 - x0) / ((hi - lo) || 1), pitch = (H - 8) / rows.length;
+    const funds = W >= 320 && rows.some((r) => known(r.day)), x0 = funds ? 138 : 84, x1 = W - 66, zero = Math.round(x0 - lo / ((hi - lo) || 1) * (x1 - x0)) + 0.5, per = (x1 - x0) / ((hi - lo) || 1), pitch = (H - 8) / rows.length;
     s("path", { class: "lx-rule-l", d: `M${zero} 0V${f1(H - 8)}` }, svg);
     rows.forEach((r, i) => {
       const cy = pitch * (i + 0.5), g = s("g", null, svg), tone = toneOf(r.v), k = Math.abs(r.v) / top;
@@ -645,6 +650,7 @@
       s("rect", { x: 0, y: f1(cy - pitch / 2), width: W, height: f1(pitch), fill: "transparent" }, g);
       s("text", { class: "lx-tx-2", x: inset(), y: f1(cy + 4), text: r.name }, g);
       s("text", { class: "lx-tx-" + (r.v === null ? "3" : tone === "flat" ? "2" : tone), x: W - inset(), y: f1(cy + 4), "text-anchor": "end", text: r.v === null ? DASH : unit ? unit(r.v) : say(r.v) }, g);
+      if (funds) fund(g, r.day ?? null, 2, { x: x0 - 10, y: f1(cy + 4), "text-anchor": "end" });
       if (r.v === null) return;
       const at = zero + r.v * per, tall = Math.min(8, pitch - 5);
       if (Math.abs(at - zero) > 1.5) s("rect", { x: f1(Math.min(at, zero)), y: f1(cy - tall / 2), width: f1(Math.abs(at - zero)), height: f1(tall), fill: glow(svg, tone, k, r.v, 0) }, g);
@@ -662,15 +668,16 @@
 
   function waterline(el, W, H, rows, say, long) {
     const have = rows.filter((r) => r.v !== null), svg = svgIn(el, W, H, sectorSaid(rows, long));
-    const n = rows.length, x0 = inset(), pitch = (W - 2 * x0) / n, wide = pitch >= 60, tight = pitch < 29, run = (r) => (r.run && nums(r.run).length > 3 ? r.run : null), live = have.some(run), bw = live ? Math.min(46, pitch * 0.68) : Math.min(wide ? 38 : 24, pitch * 0.64);
+    const n = rows.length, x0 = inset(), pitch = (W - 2 * x0) / n, wide = pitch >= 60, tight = pitch < 29, run = (r) => (r.run && nums(r.run).length > 3 ? r.run : null), live = have.some(run), funds = pitch >= 35 && rows.some((r) => known(r.day)), foot = funds ? 33 : 20, bw = live ? Math.min(46, pitch * 0.68) : Math.min(wide ? 38 : 24, pitch * 0.64);
     const seen = have.flatMap((r) => (run(r) ? nums(r.run) : [r.v])), hi = Math.max(0, ...seen), lo = Math.min(0, ...seen), top = Math.max(hi, -lo) || 1;
-    const y0 = hi > 0 || live ? 17 : 4, y1 = H - 20 - (lo < 0 && !live ? 15 : 4), zero = Math.round(y0 + hi / ((hi - lo) || 1) * (y1 - y0)) + 0.5, per = (y1 - y0) / ((hi - lo) || 1);
+    const y0 = hi > 0 || live ? 17 : 4, y1 = H - foot - (lo < 0 && !live ? 15 : 4), zero = Math.round(y0 + hi / ((hi - lo) || 1) * (y1 - y0)) + 0.5, per = (y1 - y0) / ((hi - lo) || 1);
     s("path", { class: "lx-rule-l", d: `M${x0} ${zero}H${W - x0}` }, svg);
     rows.forEach((r, i) => {
       const cx = x0 + pitch * (i + 0.5), g = s("g", null, svg);
       s("title", { text: sectorTitle(r, long) }, g);
       s("rect", { x: f1(cx - pitch / 2), y: 0, width: f1(pitch), height: H, fill: "transparent" }, g);
-      s("text", { class: "lx-tx-3", x: f1(cx), y: H - 6, "text-anchor": "middle", text: wide ? r.name : r.etf || r.name.slice(0, 4) }, g);
+      s("text", { class: "lx-tx-3", x: f1(cx), y: H - foot + 14, "text-anchor": "middle", text: wide ? r.name : r.etf || r.name.slice(0, 4) }, g);
+      if (funds) fund(g, r.day ?? null, pitch < 46 ? 1 : 2, { x: f1(cx), y: H - 6, "text-anchor": "middle" });
       if (r.v === null) { s("text", { class: "lx-tx-3", x: f1(cx), y: f1(zero - 6), "text-anchor": "middle", text: DASH }, g); return; }
       const tone = toneOf(r.v), y = zero - r.v * per, k = Math.abs(r.v) / top, up = r.v >= 0;
       if (live) { course(g, svg, run(r) || [r.v, r.v], { x: cx - bw / 2, w: bw, zero, per, tone, k, up, say: say(r.v, tight), cx }); return; }
@@ -886,9 +893,9 @@
   const NW = { all: [], rank: [] };
   const KIND = ["newsroom", "newsroom", "wire", "wire", "notice"], KIND_SAID = { wire: "release", notice: "notice" };
   function newsRow({ r, tier }) {
-    const kind = KIND[tier], A = window.FlowsUI.asset, said = tidy(r.headline), [line, from] = credit(said), at = known(r.createdAtMs) ? r.createdAtMs : null;
-    const t = A && A.about ? A.about(said, r.tickers) : null, about = A && A.topic ? A.topic(said) : null;
-    const inside = [h("span", { class: "hx-n-m", title: t ? T.firm(t) || t : about ? about.said : null }, t ? A.mark(t, { size: 20 }) : about ? A.sign(about.k, { size: 20 }) : null),
+    const kind = KIND[tier], A = window.FlowsUI.asset, N = window.FlowsUI.headline, said = tidy(r.headline), [line, from] = credit(said), at = known(r.createdAtMs) ? r.createdAtMs : null;
+    const t = N ? N.about(said, r.tickers) : null, about = N ? N.topic(said) : null;
+    const inside = [h("span", { class: "hx-n-m", title: t ? T.firm(t) || t : about ? about.said : null }, t ? A.mark(t, { size: 20 }) : about ? N.sign(about.k, { size: 20 }) : null),
       h("span", { class: "hx-n-w" }, h("span", { class: "hx-n-h", title: said }, line, from ? h("span", { class: "hx-n-f" }, from) : null),
         h("span", { class: "hx-n-s" }, KIND_SAID[kind] || (t ? h("b", null, t) : about ? about.said : ""))),
       h("span", { class: "hx-n-a" }, at === null ? DASH : h("time", { datetime: new Date(at).toISOString(), title: F.time(at) }, ago(at)))];
@@ -915,10 +922,12 @@
     else {
       const H = host.clientHeight, over = () => ul.lastChild.offsetTop + ul.lastChild.offsetHeight > H + 1;
       const draw = (n, one) => ul.replaceChildren(...NW.rank.slice(0, n).concat(one || []).sort((a, b) => a.i - b.i).map((x) => { const li = newsRow(x); if (x === one) li.firstChild.classList.add("is-one"); return li; }));
-      const cut = () => { const line = ul.querySelector(".is-one .hx-n-h"); return line && line.scrollWidth > line.clientWidth; };
+      const long = (l) => l.scrollHeight > l.clientHeight + 1 || l.scrollWidth > l.clientWidth, trim = (at) => { for (const f of ul.querySelectorAll(at + " .hx-n-f")) f.hidden = long(f.parentNode); };
+      const cut = () => { trim(".is-one"); const line = ul.querySelector(".is-one .hx-n-h"); return line && long(line); };
       let n = Math.min(NW.rank.length, Math.max(1, Math.ceil(H / 28)));
       for (draw(n); n > 1 && over(); draw(n)) n--;
       if (!NW.rank.slice(n, n + 12).some((x) => { draw(n, x); return !over() && !cut(); })) draw(n);
+      trim("li");
     }
     meta("hmNews", (sheet || ul.children.length === NW.all.length ? "" : ul.children.length + " of ") + NW.all.length);
   }
@@ -972,8 +981,8 @@
       new ResizeObserver(() => { saying = false; verdict(); }).observe(box);
       box.addEventListener("click", (e) => { if (box.hasAttribute("data-more") && e.target.closest(".hm-verdict-text") && getSelection().isCollapsed && $("hmNeuronMore")) $("hmNeuronMore").click(); });
     }
-    const host = $("hmStrip"), asset = window.FlowsUI.asset;
-    if (asset && asset.about) asset.load().then(newsFit).catch(() => {});
+    const host = $("hmStrip");
+    if (window.FlowsUI.asset) UI.defer("home-headline", { when: "now" }).then(() => window.FlowsUI.headline.read()).then(newsFit).catch(() => {});
     if (host) {
       new ResizeObserver(strip).observe(host);
       for (const e of ["pointerdown", "wheel", "keydown"]) host.addEventListener(e, () => { host.hxOwn = true; }, { passive: true });

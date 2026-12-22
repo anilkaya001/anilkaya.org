@@ -1403,8 +1403,6 @@ span.ui-fresh, span.ui-fresh:hover { color: var(--label-2); cursor: default; bac
 .ui-logo[data-wait] img { opacity: 0; }
 .ui-logo img { display: block; inline-size: 100%; block-size: 100%; object-fit: contain; padding: 8%; box-sizing: border-box; }
 .ui-logo[data-fit="full"] img { object-fit: cover; padding: 0; }
-.ui-logo[data-state="topic"] { background: var(--fill-3); color: var(--label-3); }
-.ui-logo svg { inline-size: 84%; block-size: 84%; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .ui-logo-mono { color: #fff; font: 600 calc(var(--logo) * 0.4) / 1 var(--font-text); letter-spacing: 0.02em; }
 .ui-logo[data-tint="0"] { --logo-hue: 0; } .ui-logo[data-tint="1"] { --logo-hue: 1; } .ui-logo[data-tint="2"] { --logo-hue: 2; } .ui-logo[data-tint="3"] { --logo-hue: 3; }
 .ui-logo[data-tint="4"] { --logo-hue: 4; } .ui-logo[data-tint="5"] { --logo-hue: 5; } .ui-logo[data-tint="6"] { --logo-hue: 6; } .ui-logo[data-tint="7"] { --logo-hue: 7; }
