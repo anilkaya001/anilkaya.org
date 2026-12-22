@@ -516,7 +516,7 @@
   .flows-body[data-lux="1"] .hm-stage[data-bento] > :is(.hx, .hm-verdict), .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-kpi { border: 1px solid CanvasText; }
   .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-kpi { border-color: ButtonText; }
   .flows-body[data-lux="1"] .hx-stat::before, .flows-body[data-lux="1"] .hx-late::before, .flows-body[data-lux="1"] .hm-live > i { background: CanvasText; forced-color-adjust: none; }
-  .flows-body[data-lux="1"] .hm-pager > button[aria-current="true"] { background: Highlight; color: HighlightText; }
+  .flows-body[data-lux="1"] .hm-pager > button[aria-current="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
 }
 @media (prefers-reduced-motion: reduce) {
   .flows-body[data-lux="1"] .hx-to .ui-g, .flows-body[data-lux="1"] .hx .lx-meta[data-bare] { transition: none; }
