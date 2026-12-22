@@ -8,8 +8,8 @@ import { ordinal } from "./flows-reading-brief.js";
 import { DAY_STORY, aheadRead, breadthRead, daySaid, indexRead, stocksOf, tideRead, weekdaySaid } from "./flows-day-story.js";
 
 export const MARKET = Object.freeze({
-  v: 1, capBytes: 24576,
-  ledger: 60, place: 20,
+  v: 1, capBytes: 30000,
+  ledger: 60, place: 20, shed: 10,
   returnsMin: DAY_STORY.returnsMin, curve: 41,
   sectorStocks: DAY_STORY.sectorStocks, sectorNet: 0.05, sectorMove: 0.0025,
   flaggedMin: 40, groupMin: 5, groupSide: 0.8, farCap: 1e10,
@@ -633,24 +633,29 @@ export function buildMarketDossier(inputs, { session, generatedAt = null } = {})
 }
 
 const SHED = Object.freeze([
-  (a) => { if (a.term) a.term = a.term.slice(0, 1); },
-  (a) => { delete a.groups; },
-  (a) => { if (a.gamma) a.gamma = a.gamma.slice(0, 1); },
-  (a) => { delete a.index; },
-  (a) => { if (a.tide) { delete a.tide.path; delete a.tide.t0; } },
+  ["two of the three term curves", (a) => (list(a.term).length > 1 ? ((a.term = a.term.slice(0, 1)), true) : false)],
+  ["the picture of the groups", (a) => a.groups !== undefined && delete a.groups],
+  ["the second gamma profile", (a) => (list(a.gamma).length > 1 ? ((a.gamma = a.gamma.slice(0, 1)), true) : false)],
+  ["the index's year", (a) => a.index !== undefined && delete a.index],
+  ["the session's premium path", (a) => obj(a.tide).path !== undefined && delete a.tide.path && delete a.tide.t0],
 ]);
 
 export function fitMarket(dossier, cap = MARKET.capBytes) {
   const size = (d) => new TextEncoder().encode(JSON.stringify(d)).length;
   if (size(dossier) <= cap) return dossier;
-  const art = structuredClone(dossier.art);
-  let next = { ...dossier, art };
-  for (const shed of SHED) {
-    shed(art);
-    next = { ...dossier, art };
-    if (size(next) <= cap) return next;
+  const art = structuredClone(dossier.art), cut = [], kept = (hist) => ({ ...dossier, art, hist, cut: [...cut, ...(hist === dossier.hist ? [] : ["the ledger's oldest " + (dossier.hist.d.length - hist.d.length) + " sessions"])] });
+  for (const [name, shed] of SHED) {
+    if (!shed(art)) continue;
+    cut.push(name);
+    if (size(kept(dossier.hist)) <= cap) return kept(dossier.hist);
   }
-  return { ...next, hist: { d: [] } };
+  let hist = dossier.hist;
+  while (hist.d.length > MARKET.place) {
+    const from = Math.min(MARKET.shed, hist.d.length - MARKET.place);
+    hist = Object.fromEntries(Object.entries(hist).map(([k, xs]) => [k, xs.slice(from)]));
+    if (size(kept(hist)) <= cap) break;
+  }
+  return kept(hist);
 }
 
 export const marketReady = (d) => obj(d).v === MARKET.v && isDay(obj(d).session) && MARKET_KINDS.every((k) => typeof obj(obj(obj(d).packets)[k]).status === "string");

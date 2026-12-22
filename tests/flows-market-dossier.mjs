@@ -1,4 +1,4 @@
-import { median } from "../shared/flows-stats.js";
+import { median, mulberry32 } from "../shared/flows-stats.js";
 import { SESSION_DAYS, addSessions, nextSession, previousSession, sessionIndex } from "../shared/flows-calendar.js";
 import { formatFixed } from "../shared/flows-display-round.js";
 import { aheadRead, breadthRead, indexRead, sectorRead, stocksOf, tideRead, volRead } from "../shared/flows-day-story.js";
@@ -216,12 +216,37 @@ function contractBattery(M) {
   const i = seen.length - 1, past = seen.slice(0, i).map((x) => Math.round(1000 * x[0])), now = Math.round(1000 * seen[i][0]);
   ok(near(seen[i][1].p, Math.round(1000 * (past.filter((x) => x < now).length + past.filter((x) => x === now).length / 2) / past.length) / 1000) && seen[i][1].n === past.length, "the place is the share of past sessions below it");
   ok(/of the past 30 sessions$/.test(f(last, "breadth.up").note), "and the note says so: " + f(last, "breadth.up").note);
-  let long = last;
-  for (let n = 0, x = nextSession(S); n < 45; n++, x = nextSession(x)) long = { ...long, session: x, hist: { ...long.hist, d: [...long.hist.d, x].slice(-60), ...Object.fromEntries(Object.entries(long.hist).filter(([k]) => k !== "d").map(([k, xs]) => [k, [...xs, 987].slice(-60)])) } };
-  const w = marketWorld({ session: nextSession(long.session), gamma: { at: 3.3e9 } }), full = D.buildMarketDossier({ ...w.input, prior: long }, { session: w.session }), size = new TextEncoder().encode(JSON.stringify(full)).length;
-  ok(full.hist.d.length === 60 && size <= D.MARKET.capBytes, "A FULL LEDGER AND EVERY PACKET FIT 24 KiB: " + size);
-  const small = D.fitMarket(full, 15000);
-  eq(small.packets, full.packets, "cut to size, the pictures go and no fact does");
+}
+
+const bytesOf = (d) => new TextEncoder().encode(JSON.stringify(d)).length;
+const WIDE = { up: [260, 740], down: [260, 740], five: [420, 540], lead: [120, 240], iv: [-180, 180], ivUp: [200, 800], slope: [50, 350], premium: [-1200, 600], corr: [200, 360], spread: [140, 360], against: [0, 3], flag5: [800, 900], flag1: [70, 150], flagDay: [15, 65], spyGap: [-260, 260], qqqGap: [-260, 260] };
+const wideWorld = (seed) => marketWorld({ seed, names: 796, index: -1.6, up: 0.38, tide: 0.12, gamma: { at: -4.31e9, flip: 1.012 } });
+function pastLedger(hist, n, rand) {
+  const d = [];
+  for (let day = previousSession(S); d.length < n; day = previousSession(day)) d.unshift(day);
+  return { hist: { d, ...Object.fromEntries(Object.keys(hist).filter((k) => k !== "d").map((k) => { const [lo, hi] = WIDE[k] || [-9999, 9999]; return [k, d.map(() => Math.round(lo + rand() * (hi - lo)))]; })) } };
+}
+function sizeBattery(M) {
+  const bad = [], rand = mulberry32(91), need = (c, m) => { if (!c && bad.length < 8) bad.push(m); };
+  for (let i = 0; i < 6; i++) {
+    const w = wideWorld(400 + i), one = M.buildMarketDossier(w.input, { session: S }), full = M.buildMarketDossier({ ...w.input, prior: pastLedger(one.hist, 59, rand) }, { session: S, generatedAt: "2026-12-18T22:30:00.000Z" });
+    need(Object.values(full.packets).every((p) => p.status !== "withheld"), "all twelve packets are read");
+    need(full.hist.d.length === 60 && !full.cut && bytesOf(full) <= 30000, "A FULL LEDGER AND TWELVE PACKETS OF 796 STOCKS FIT WITHOUT A CUT: " + full.hist.d.length + " sessions, " + bytesOf(full) + " bytes");
+    for (const cap of [26000, 22000, 19500, 18000, 16500, 9000]) {
+      const cut = M.fitMarket(full, cap), size = bytesOf(cut), n = cut.hist.d.length, lengths = new Set(Object.values(cut.hist).map((xs) => xs.length));
+      need(JSON.stringify(cut.packets) === JSON.stringify(full.packets), "no fact is cut");
+      need(n >= 20 && lengths.size === 1 && cut.hist.d[n - 1] === S && JSON.stringify(cut.hist.d) === JSON.stringify(full.hist.d.slice(-n)), "THE LEDGER KEEPS ITS NEWEST TWENTY SESSIONS AT LEAST: " + n + " at " + cap);
+      need(size <= cap || (n === 20 && !cut.art.groups && !cut.art.index && !cut.art.tide.path), "it is cut until it fits: " + size + " of " + cap);
+      need(n === 60 || (!cut.art.index && !cut.art.tide.path), "the pictures go before the memory");
+      need(size > 30000 || (Array.isArray(cut.cut) && cut.cut.length > 0 && (n === 60 || cut.cut.some((x) => x === "the ledger's oldest " + (60 - n) + " sessions"))), "and says what was cut: " + JSON.stringify(cut.cut));
+    }
+  }
+  return bad;
+}
+{
+  const bad = sizeBattery(D);
+  ok(!bad.length, "THE SIZE OF A REAL NIGHT: " + bad.join("; "));
+  checks += 6 * 32;
 }
 
 {
@@ -319,6 +344,14 @@ for (const [name, a, b] of PLANTS) {
   const bad = battery(await loadMutated("shared/flows-market-dossier.js", [[a, b]]));
   ok(bad.length > 0, "a planted wrong build passes: " + name);
 }
+const SIZE_PLANTS = [
+  ["the ledger goes whole", "xs.slice(from)]));", "[]]));"],
+  ["the newest sessions go first", "xs.slice(from)]));", "xs.slice(0, xs.length - from)]));"],
+  ["it stops at ten", "while (hist.d.length > MARKET.place) {\n    const from = Math.min(MARKET.shed, hist.d.length - MARKET.place);", "while (hist.d.length > 10) {\n    const from = Math.min(MARKET.shed, hist.d.length - 10);"],
+  ["nothing says what was cut", "    cut.push(name);\n", ""],
+  ["a cap a real night outgrows", "capBytes: 30000", "capBytes: 24576"],
+];
+for (const [name, a, b] of SIZE_PLANTS) ok(sizeBattery(await loadMutated("shared/flows-market-dossier.js", [[a, b]])).length > 0, "a planted wrong build passes: " + name);
 const LIVE_PLANTS = [
   ["funds are among the names", "filter((s) => !classOf(s.t)), n = names.length", "filter((s) => s.t !== \"SPY\"), n = names.length"],
   ["half a day is placed as a whole one", "{ grade: slot === \"close\" ? 3 : 1, ref: 0.5, note: \"over \"", "{ grade: 3, ref: 0.5, note: \"over \""],
@@ -337,4 +370,4 @@ for (const [name, a, b] of LIVE_PLANTS) {
 
 ok(formatFixed(1, { dp: 0 }) === "1" && SESSION_DAYS.includes(S), "the fixtures' own footing");
 if (fails.length) { console.error("✗ flows-market-dossier: " + fails.length + " of " + checks + " failed\n  " + fails.slice(0, 12).join("\n  ")); process.exit(1); }
-console.log(`✓ flows-market-dossier: ${checks} checks, ${PLANTS.length + LIVE_PLANTS.length + 1} planted wrong builds each failed: twelve packets of the whole market, every measure against its own recomputation and the brief's readers, its place in its own history from twenty sessions on, a packet withheld with its reason, no day after the session, and the live overlay that keeps last night's packets last night's`);
+console.log(`✓ flows-market-dossier: ${checks} checks, ${PLANTS.length + SIZE_PLANTS.length + LIVE_PLANTS.length + 1} planted wrong builds each failed: twelve packets of the whole market, every measure against its own recomputation and the brief's readers, its place in its own history from twenty sessions on, a packet withheld with its reason, no day after the session, and the live overlay that keeps last night's packets last night's`);

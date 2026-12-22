@@ -20,7 +20,7 @@ export async function marketNight({ sessionDate, generatedAt }, { store, read, p
   const whole = built.order.filter((k) => built.packets[k].status !== "withheld");
   if (whole.length < 2) return { why: "fewer than two packets hold tonight" };
   await put(MARKET_DOSSIER_KEY, built);
-  return { built, packets: whole.length, facts: whole.reduce((n, k) => n + built.packets[k].facts.length, 0), held: heldThemes(built).map((t) => t.code), ledger: built.hist.d.length, bytes: Buffer.byteLength(JSON.stringify(built)) };
+  return { built, packets: whole.length, facts: whole.reduce((n, k) => n + built.packets[k].facts.length, 0), held: heldThemes(built).map((t) => t.code), ledger: built.hist.d.length, cut: built.cut || [], bytes: Buffer.byteLength(JSON.stringify(built)) };
 }
 
 export async function runMarketDossierStage(ctx) {
@@ -36,6 +36,7 @@ export async function runMarketDossierStage(ctx) {
       return;
     }
     stages.detail({ packets: out.packets, facts: out.facts, held: out.held.length, ledger: out.ledger, bytes: out.bytes });
+    if (out.cut.length) console.warn(`  market dossier: cut to fit ${MARKET.capBytes} bytes: ${out.cut.join(", ")}`);
     console.log(`  market dossier: ${out.packets} of ${out.built.order.length} packets, ${out.bytes} of ${MARKET.capBytes} bytes, ${out.ledger} sessions in its ledger; holds ${out.held.join(", ") || "no pattern"}`);
   }, (error) => {
     if (error && error.fixtureLeak) throw error;
