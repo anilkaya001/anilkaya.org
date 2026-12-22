@@ -116,7 +116,7 @@
     if (last && (!next || last.next.closeMs < next.next.openMs)) return [first, (names.length === 1 ? "It" : last.m.city) + " closes in " + spell(last.next.closeMs - now) + "."];
     if (!next) return [first, ""];
     const far = next.next.openMs - now > 20 * 3600000;
-    return [first, next.m.city + " opens " + (far ? "on " + new Intl.DateTimeFormat("en-GB", { timeZone: IST, weekday: "long" }).format(next.next.openMs) + " at " + istHM.format(next.next.openMs) : "in " + spell(next.next.openMs - now)) + "."];
+    return [first, next.m.city + " opens " + (far ? new Intl.DateTimeFormat("en-GB", { timeZone: IST, weekday: "long" }).format(next.next.openMs) + " at " + istHM.format(next.next.openMs) : "in " + spell(next.next.openMs - now)) + "."];
   }
 
   function render() {
