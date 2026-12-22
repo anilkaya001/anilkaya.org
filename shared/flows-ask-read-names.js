@@ -10,7 +10,7 @@ export const BRANDS = Object.freeze(Object.fromEntries(("apple AAPL|amazon AMZN|
 const SAID_ONLY = wordSet("visa ford");
 export const INDEXES = Object.freeze({ ...STAND_IN, VIX: null, VIXW: null, VXN: null });
 const INDEX_WORDS = Object.freeze({ "s and p 500": "S&P 500", "s and p": "S&P 500", "s p 500": "S&P 500", sp500: "S&P 500", "sp 500": "S&P 500", "nasdaq 100": "Nasdaq 100", nasdaq: "Nasdaq", "russell 2000": "Russell 2000", russell: "Russell 2000", "dow jones": "Dow", dow: "Dow" });
-export const NOT_TICKERS = wordSet("IV IVS OI ETF ETFS RSI ATR ADX GEX VRP DTE ITM OTM ATM CPI GDP FOMC EPS PE YTD IPO AI USD US VS PM AM ET UTC TRT CEO CFO SEC FED FAQ OK TA IV30 PCE PPI FDA RV HV FX UK EU EOD EOW EOM EOY NFP ISM ER VIX OPEX PDUFA IVR WTF LOL IMO FYI TIA YOLO BTW CALL PUT CALLS PUTS JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC MON TUE WED THU FRI SAT SUN Q1 Q2 Q3 Q4 H1 H2 AND OR THE OF IN BY AT TO IF NOT BUY SELL");
+export const NOT_TICKERS = wordSet("iv ivs oi etf etfs rsi atr adx gex vrp dte itm otm atm cpi gdp fomc eps pe ytd ipo ai usd us vs pm am et utc trt ceo cfo sec fed faq ok ta iv30 pce ppi fda rv hv fx uk eu eod eow eom eoy nfp ism er vix opex pdufa ivr wtf lol imo fyi tia yolo btw call put calls puts jan feb mar apr may jun jul aug sep oct nov dec mon tue wed thu fri sat sun q1 q2 q3 q4 h1 h2 and or the of in by at to if not buy sell".toUpperCase());
 const SUFFIX = wordSet("inc corp corporation co company companies ltd limited plc nv sa se ag ab asa spa group holdings holding class adr ads lp llc trust etf fund shares common stock new");
 const FUNDS = new Set([...FLOOR_FUNDS.funds, ...FLOOR_FUNDS.etf, ...Object.entries(FLOOR_FUNDS.other).filter(([k]) => k !== "Index options").flatMap(([, v]) => v)]);
 

@@ -64,7 +64,7 @@ export const LEXICON = Object.freeze([
   E("event", "cpi", "cpi|consumer prices|consumer price index|inflation|inflation report|inflation data"),
   E("event", "pce", "pce|core pce|personal consumption"), E("event", "ppi", "ppi|producer prices"),
   E("event", "payrolls", "payrolls|payroll|nonfarm|non farm|nfp|jobs report|jobs data|jobs number|employment report"),
-  E("event", "fomc", "fomc|fed meeting|fed meetings|fed decision|rate decision|federal reserve|fed|the fed|powell|rate cut|rate hike"),
+  E("event", "fomc", "fomc|fed meeting|fed meetings|fed decision|rate decision|federal reserve|fed|powell|fed day|fomc meeting|rate cut|rate hike"),
   E("event", "gdp", "gdp|growth data"), E("event", "jobless", "jobless|jobless claims|claims|unemployment claims|initial claims"), E("event", "retail", "retail sales"),
   E("event", "ism", "ism|pmi|pmis"), E("event", "sentiment", "consumer confidence|consumer sentiment|michigan sentiment"), E("event", "housing", "housing starts|home sales|housing data|building permits"), E("event", "jolts", "jolts|job openings"),
   E("macro", 1, "macro|macro releases|macro calendar|macro data|economic releases|economic calendar|economic data|economic release|data releases|releases|economic|economy|calendar"),

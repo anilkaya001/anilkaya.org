@@ -147,10 +147,11 @@ function placed(c, data) {
 }
 
 export async function lookUp({ question, read, subject = null, page = null, names, plan = null, gather, step = null, signal = null }) {
-  const pointed = Boolean(page && page.sel), gone = () => Boolean(signal && signal.aborted), done = new Set(), out = { ran: [], facts: [], silences: [], views: [] }, seen = new Set();
+  const pointed = Boolean(page && page.sel), gone = () => Boolean(signal && signal.aborted), done = new Set(), out = { ran: [], facts: [], silences: [], views: [], lead: [] }, seen = new Set();
   const own = pointed ? { lead: [], beside: [], calls: [] } : planOfRead(read, names), here = pointed || pointsAtPage(question) || !own.calls.length ? pagePlan(question, subject, names, page) : [];
   let data = {};
-  const run = async (calls) => {
+  const answers = (calls) => [...new Set(calls.map((c) => placed(c, data)).map((c) => { if (c.lost) return c.lost; const got = runTools([c], data); return got.views.length ? got.views[0].line : got.silences.length ? got.silences[0].say : null; }).filter(Boolean))];
+  const run = async (calls, first = false) => {
     if (!calls.length || gone()) return;
     const keys = toolKeys(calls).filter((k) => !done.has(k));
     keys.forEach((k) => done.add(k));
@@ -163,13 +164,14 @@ export async function lookUp({ question, read, subject = null, page = null, name
     out.ran.push(...got.ran);
     out.silences.push(...got.silences);
     out.views.push(...got.views);
-    if (step && (got.views.length || got.silences.length) && !gone()) step({ views: got.views, ran: got.ran, silences: got.silences });
+    if (first && own.lead.length) out.lead = answers(own.lead).slice(0, 2);
+    if (step && (got.views.length || got.silences.length) && !gone()) step({ views: got.views, ran: got.ran, silences: got.silences, ...(first ? { lead: out.lead } : {}) });
   };
   if (read.stop && !pointed) { if (read.stop.fund) await run([{ name: "name", ticker: read.stop.fund }]); return { by: "site", guard: null, stop: read.stop, also: [], ...out }; }
   const whole = read.whole && own.calls.length > 0, first = whole ? own.calls : own.calls.length ? unionCalls([own.lead, own.beside.slice(0, 1)]) : here;
-  if (whole || !plan || (here.length && !own.calls.length)) { await run(first); return { by: "site", guard: null, also: [], ...out }; }
+  if (whole || !plan || (here.length && !own.calls.length)) { await run(first, true); return { by: "site", guard: null, also: [], ...out }; }
   const planning = plan().catch(() => ({ plan: null, guard: "unreachable" }));
-  await run(first);
+  await run(first, true);
   const chosen = gone() ? { plan: null, guard: "closed" } : await planning, more = chosen.plan ? fitted(chosen.plan.filter((c) => names.includes(c.name)), read, { subject, taken: first }) : [];
   await run(more);
   return { by: more.length ? "model" : "site", guard: chosen.guard || null, also: more, ...out };
