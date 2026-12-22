@@ -131,6 +131,11 @@ function battery(M, stopAtFirst = false) {
     own.points = quotesOf((k) => M.sliceTotalVariance(own.slice, k), T1, zs(-1.2, 1.2, 17), s1, 0.0015);
     const [c, d] = M.curveChain([own, after]), alone = M.curveChain([{ ...after }])[0];
     rule("A SLICE INSIDE ALL ITS QUOTES BENDS ONLY ITS UNQUOTED WING", !!alone.slice && M.calendarRoom(own.slice, alone.slice) < 0 && c.mode === "wing" && !!c.slice && inside(M, c.slice, own.points).hit === 17 && own.points.every((p) => Math.abs(Math.sqrt(M.sliceTotalVariance(c.slice, p.k) / T1) - p.iv) < 1e-3) && d.mode === "curve" && inside(M, d.slice, after.points).hit === 31 && lift(M, c.slice, d.slice) >= 0);
+    const rising = { method: "svi", T: 0.05, F: 100, D: 1, params: { a: 0.0044, b: 0.06, rho: -0.1, m: 0, sigma: 0.06 } }, report = { method: "mixture", T: 0.07, F: 100, D: 1, params: { J: 0.08, sigmaD: 0.35 } };
+    const week = [rising, report].map((slice) => { const w = (k) => M.sliceTotalVariance(slice, k); return { T: slice.T, slice, points: quotesOf(w, slice.T, zs(-1.2, 1.2, 12), Math.sqrt(w(0)), 0.004) }; }), bent = M.curveChain(week), stand = bent.map((g, i) => g.slice || week[i].slice);
+    rule("A REPORT WEEK'S TWO-PEAKED EXPIRY AND THE ONE BEFORE IT BEND THEIR UNQUOTED WINGS UNTIL NEITHER CROSSES, AND IT IS STILL READ AS A REPORT WEEK", lift(M, rising, report) < -0.03 && bent[1].mode === "wing" && M.shapeOf(stand[1]) === "mixture" && lift(M, stand[0], stand[1]) >= 0 && week.every((x, i) => inside(M, stand[i], x.points).hit === 12 && dense(M, stand[i]) >= -1e-6));
+    const quiet = M.curveChain([{ ...week[0], slice: flat(0.05, 0.25), points: quotesOf(() => 0.05 * 0.0625, 0.05, zs(-1.2, 1.2, 12), 0.25 * Math.sqrt(0.05), 0.004) }, week[1]]);
+    rule("AND KEEP THEIR SLICES WHERE THEY DO NOT CROSS", quiet.every((g) => g.slice === null && g.why === "inside"));
     const under = { T: T2, slice: flat(T2, 0.3), points: quotesOf((k) => 0.6 * tilt(s1, 0.12)(k), T2, zs(-1.2, 1.2, 21), s2, 0.0004) };
     const back = M.curveChain([near, under]);
     rule("TWO EXPIRIES WHOSE QUOTES CONTRADICT EACH OTHER NEVER BOTH TAKE A CURVE", !(back[0].slice && back[1].slice) && back.some((g) => g.why === "calendar") && [0, 1].every((i) => (back[i].slice === null) === (back[i].mode === "slice")));
@@ -193,6 +198,8 @@ const PLANTS = [
   ["quotes and wings weighed alike between two expiries", { [CHAIN]: [["return off <= 0 ? 1 : L.UNQUOTED * Math.exp(-L.FADE / firm * Math.min(off / widest, 20));", "return 1;"]] }],
   ["beyond both ranges the longer quoted expiry gives way as much as the shorter", { [CHAIN]: [["L.UNQUOTED * Math.exp(-L.FADE / firm * Math.min(off / widest, 20))", "L.UNQUOTED"]] }],
   ["the calendar priced above the density", { [FIT]: [["  DENSITY_FIRST: 10,", "  DENSITY_FIRST: 0.1,"]] }],
+  ["a report week left to cross the expiry before it", { [CHAIN]: [["if (pair.some((row) => row.own.method === \"mixture\") && ", "if (false && "]] }],
+  ["a report week bent whether it crosses or not", { [CHAIN]: [["&& calendarRoom(pair[0].slice, pair[1].slice) < 0) for (const row of pair)", "&& true) for (const row of pair)"], ["  chain.forEach((row, i) => { if (row.mode === \"wing\" && clear(i, row.own)) drop(row); });\n", ""]] }],
   ["an inside slice never bends its wing", { [CHAIN]: [["return { ...row, score, bends: true,", "return { ...row, score, bends: false,"]] }],
   ["a bent wing free to leave its slice", { [FIT]: [["own = wing ? sliceTotalVariance(base, q.k) / w0 : q.mid;", "own = wing ? 1.1 * sliceTotalVariance(base, q.k) / w0 : q.mid;"]] }],
   ["any curve taken, better or not", { [CHAIN]: [["if (wing ? s.inside < row.score.inside : s.inside <= row.score.inside) return \"share\";", ""], ["why: score.inside === score.n ? \"inside\" : null", "why: null"]] }],

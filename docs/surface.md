@@ -71,9 +71,11 @@ An expiry keeps its parametric slice unless all of this holds on its own quotes 
 4. a density that is nowhere negative, at 2,001 points out to one and a half times the ladder;
 5. no crossing with either neighbour, at 801 points out to one and a half times the longer ladder, which is six standard deviations at least.
 
-On the 891 expiries: 249 take a curve or a bent wing, 298 already have every quote inside, 312 have fewer than eight two-sided quotes, 32 are refused on left-out quotes and none on the calendar. Of the 32, 16 would pass if the slice were refitted on the same folds. No stored curve has a negative density at 4,000 points and none of the 295 pairs that hold one crosses within those six deviations.
+On the 891 expiries: 252 take a curve or a bent wing, 295 already have every quote inside, 312 have fewer than eight two-sided quotes, 32 are refused on left-out quotes and none on the calendar. Of the 32, 16 would pass if the slice were refitted on the same folds. No stored curve has a negative density at 4,000 points and none of the 299 pairs that hold one crosses within those six deviations.
 
-**The slices beside the curves.** `refineChain` checked an own fit over its quotes and half a unit of log-moneyness past them. Six slices, all at 178 days, were sound there and had a negative density further out, where a steep wing turns. With curves on, both of its arbitrage checks now reach eight standard deviations; 13 slices changed and none has a negative density out to there. With curves off nothing changes. One pair without a curve still crosses, nearly three deviations out: an expiry with a single quote, stored and said as one level.
+**The slices beside the curves.** `refineChain` checked an own fit over its quotes and half a unit of log-moneyness past them. Six slices, all at 178 days, were sound there and had a negative density further out, where a steep wing turns. With curves on, both of its arbitrage checks now reach eight standard deviations; 13 slices changed and none has a negative density out to there. With curves off nothing changes.
+
+**Report weeks.** The first expiry after a report may be fitted with two outcomes. That slice stands outside the parametric surface, and its flat wings crossed the expiry before it on six pairs, one to four deviations out and always past the quotes of one of the two. With curves on, such a pair bends its unquoted wings like any other. Three pairs are mended with every quote still inside, and the expiry is still read as a report week. Three stay as they were, because neither side has eight two-sided quotes. Of the pairs with no curve and no report one crosses, nearly three deviations out: an expiry with a single quote, stored and said as one level.
 
 ## The gate's line
 
@@ -85,7 +87,7 @@ A curve has no kink test, because its bends are its quotes', and needs eight quo
 
 ## The night
 
-`FLOWS_CURVE` is `on` in the nightly's workflow; a repository variable can say otherwise, and any other word keeps the parametric slices. The solver is handed to the engine by the pipeline and is in no import graph of the Worker or of a page. A chain is solved once a night however often it is fitted. On the 119 names the engine takes 15 to 18% more CPU over three runs: 0.6 to 0.9 ms an expiry at the median and 8.0 to 8.9 at the 90th percentile, the five folds included. The run record's `meta.curves` and one log line say how many expiries took a curve and how much of twenty quotes or more lies inside; a chain whose solver fails keeps its slices and is counted.
+`FLOWS_CURVE` is `on` in the nightly's workflow; a repository variable can say otherwise, and any other word keeps the parametric slices. The solver is handed to the engine by the pipeline and is in no import graph of the Worker or of a page. A chain is solved once a night however often it is fitted. On the 119 names the engine takes 14 to 18% more CPU over four runs: 0.6 to 0.9 ms an expiry at the median and 8 to 11 at the 90th percentile, the five folds included. The run record's `meta.curves` and one log line say how many expiries took a curve and how much of twenty quotes or more lies inside; a chain whose solver fails keeps its slices and is counted.
 
 The twelve carded funds are read before the close with the names, first in the list, and priced on that read.
 
@@ -96,7 +98,7 @@ Each quote is drawn from its bid to its ask, 1.5 px wide, with the curve through
 ## What it was held to
 
 - `tests/gen-curve-fixtures.py` (numpy, scipy, mpmath; versions and its own hash in the fixture) writes four worlds with known laws, sampled into quotes with a spread and a tick: a mixture of lognormals, a report with two peaks, and stochastic volatility with and without jumps from its characteristic function. Every quote of all 21 expiries ends inside; 16 of them take a curve or a bent wing. On the index-like world, eight expiries of 54 to 101 quotes, the slice held 3% to 57% of them. There the chance of finishing above a strike is out by at most 0.09 to 0.38 points an expiry, where the slice was out by 0.67 to 3.9, and an option on a 600-dollar index is mispriced by at most 0.3 to 1.4 cents, where it was 4 to 57.
-- On the 119 real names the surface still carries local volatility: none is missing where both expiries are quoted, and one point in 800 beyond the quotes, the same as before. The touch model accepts the same 115 of 116 surfaces, and its chance of touching one standard deviation moves by 0.05 points at the median and 0.8 at most.
+- On the 119 real names the surface still carries local volatility: none is missing where both expiries are quoted, and one point in 4,000 beyond the quotes, where it was one in 800, because three report weeks no longer cross. The touch model accepts the same 115 of 116 surfaces, and its chance of touching one standard deviation moves by 0.05 points at the median and 1.4 at most.
 - `tests/flows-quant-qp.mjs`, `flows-curve.mjs`, `flows-curve-readers.mjs`, `flows-curve-nightly.mjs` and `flows-whiskers-render.mjs` hold the solver, the curve, every reader, the nightly and the page, each with planted wrong builds.
 
 ## Limits
@@ -104,7 +106,7 @@ Each quote is drawn from its bid to its ask, 1.5 px wide, with the curve through
 - **The index funds are not measured on quotes read before the close.** None is stored yet; the first run with this change reads the first. The second table holds the names with quotes nearest to theirs.
 - **One session of quotes.** The names are many and the evening is one.
 - **Beyond the quotes a wing is an extrapolation**, the slice's wing scaled. On the index-like world the chance past the last quote is out by up to 0.8 points at four months and 2.8 at six, no better than the slice's wing it follows.
-- **Past six standard deviations two expiries are not compared.** Both wings are straight lines there, and 55 of the 295 pairs with a curve cross between the sixth and the twelfth. Holding their order at every strike was tried. It sent 25 curves back to their slices, the worst from all 26 quotes inside to 5, for strikes with no quote and no weight in any chance.
+- **Past six standard deviations two expiries are not compared.** Both wings are straight lines there, and 55 of the 299 pairs with a curve cross between the sixth and the twelfth. Holding their order at every strike was tried. It sent 25 curves back to their slices, the worst from all 26 quotes inside to 5, for strikes with no quote and no weight in any chance.
 - **The live chains keep the parametric slice.** The Strategy page and the desk price a chain as it stands, in the Worker, and the solver is not there. They take their shape from the card's slice, as before.
 - **The rule on left-out quotes is strict on purpose** and refuses some expiries that would gain.
 - **A two-peaked expiry** is fitted, and the touch model, which knows no jump on a date, misses it by about three points at the edge of its own line.

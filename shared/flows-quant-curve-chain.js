@@ -88,6 +88,10 @@ export function curveChain(list) {
     if (why) { drop(row, why); row.bends = why === "held"; } else row.free = row.slice;
   }
   const chain = rows.filter((row) => row.own), tied = new Set();
+  for (let i = 1; i < chain.length; i++) {
+    const pair = [chain[i - 1], chain[i]];
+    if (pair.some((row) => row.own.method === "mixture") && calendarRoom(pair[0].slice, pair[1].slice) < 0) for (const row of pair) if (row.mode === "slice" && row.bends) { row.mode = "wing"; row.bends = false; }
+  }
   const crossed = () => chain.map((row, i) => i).filter((i) => i > 0 && (chain[i - 1].mode !== "slice" || chain[i].mode !== "slice") && calendarRoom(chain[i - 1].slice, chain[i].slice) < 0);
   for (let pass = 0; pass < 8 * chain.length; pass++) {
     const bad = crossed();
