@@ -260,5 +260,6 @@
 
   const FILM = { title: "Vector autoregression", poster: 2, make, pictures };
   const PURE = { T, H, SEED, MARKS, FAN, world, fit, left, next, ripple, shares, redraw, echo, known };
-  if (typeof document === "undefined") globalThis.__FilmTest = Object.assign(PURE, FILM); else L.film("var", FILM);
+  if (typeof document === "undefined") { globalThis.__FilmTest = Object.assign(PURE, FILM); return; }
+  L.film("var", FILM);
 })();

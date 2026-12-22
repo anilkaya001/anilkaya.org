@@ -182,5 +182,6 @@
 
   const FILM = { title: "Logit and probit", poster: 3, make, pictures };
   const PURE = { N, MOST, world, study, climb, chance, height, curve };
-  if (typeof document === "undefined") globalThis.__FilmTest = Object.assign(PURE, FILM); else L.film("logit", FILM);
+  if (typeof document === "undefined") { globalThis.__FilmTest = Object.assign(PURE, FILM); return; }
+  L.film("logit", FILM);
 })();

@@ -177,5 +177,6 @@
 
   const FILM = { title: "Difference in differences", poster: 2, make, pictures };
   const PURE = { N, T, LAW, world, study };
-  if (typeof document === "undefined") globalThis.__FilmTest = Object.assign(PURE, FILM); else L.film("did", FILM);
+  if (typeof document === "undefined") { globalThis.__FilmTest = Object.assign(PURE, FILM); return; }
+  L.film("did", FILM);
 })();

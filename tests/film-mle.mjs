@@ -70,7 +70,7 @@ const PLANTS = [
   ["heights that forget the width", "/ (s * Math.sqrt(2 * Math.PI));", "/ (3.4 * Math.sqrt(2 * Math.PI));"],
   ["bags drawn from another seed", "SEED = \"mle 22\"", "SEED = \"mle 23\""],
   ["a hill kept from another number of bags", "s.mid, s.top0, s.wide, s.deep, s.near, s.turn, d.n].join();", "s.mid, s.wide, s.deep, s.near, s.turn].join();"],
-  ["lines that stick out of the hill at its feet", "const u = clamp(-1 + 2 * j / cols, from, to), z =", "const u = -1 + 2 * j / cols, z ="],
+  ["lines that stick out of the hill at its feet", "const u = mix(from, to, j / cols), z =", "const u = -1 + 2 * j / cols, z ="],
 ];
 const alive = [];
 for (const [name, from, to] of PLANTS) { let bad; try { bad = judge(bootFilm(FILM, [[from, to]])); } catch (e) { if (e.code === "ERR_ASSERTION" && /no longer applies/.test(e.message)) throw e; bad = [String(e.message)]; } if (!bad.length) alive.push(name); }

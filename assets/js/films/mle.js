@@ -80,8 +80,8 @@
     const rows = box.phone ? 38 : 50, cols = box.phone ? 44 : 84, bins = Math.ceil(box.W / 2) + 2, sky = new Float32Array(bins).fill(1e9), X = new Float64Array(cols + 1), Y = new Float64Array(cols + 1), Z = new Float64Array(cols + 1), o = [0, 0], out = new Float32Array((rows + 1) * cols * 5);
     const bin = (x) => clamp(Math.round(x / 2), 0, bins - 1), band = Math.min(1, 1.6 * Math.sqrt((s.deep || DEEP) / d.n));
     for (let i = 0, q = 0; i <= rows; i++) {
-      const t = -1 + 2 * i / rows, v = mix(t, clamp(c.V(d.s) + t * band, -1, 1), s.near || 0), w = c.W(v), peak = c.z(hill(d, d.m, w)), bend = peak - c.z(hill(d, d.m + 1, w)), foot = peak > 0 ? Math.sqrt(peak / bend) : 0, from = c.U(d.m - foot), to = c.U(d.m + foot);
-      for (let j = 0; j <= cols; j++) { const u = clamp(-1 + 2 * j / cols, from, to), z = Math.max(0, peak - bend * (c.M(u) - d.m) ** 2); c.put(u, v, z, o); X[j] = o[0]; Y[j] = o[1]; Z[j] = z; }
+      const t = -1 + 2 * i / rows, v = mix(t, clamp(c.V(d.s) + t * band, -1, 1), s.near || 0), w = c.W(v), peak = c.z(hill(d, d.m, w)), bend = peak - c.z(hill(d, d.m + 1, w)), foot = peak > 0 ? Math.sqrt(peak / bend) : 0, from = Math.max(-1, c.U(d.m - foot)), to = Math.min(1, c.U(d.m + foot));
+      for (let j = 0; j <= cols; j++) { const u = mix(from, to, j / cols), z = Math.max(0, peak - bend * (c.M(u) - d.m) ** 2); c.put(u, v, z, o); X[j] = o[0]; Y[j] = o[1]; Z[j] = z; }
       for (let j = 0; j < cols; j++, q += 5) {
         const z = (Z[j] + Z[j + 1]) / 2;
         if (z <= 0.002 || (Y[j] + Y[j + 1]) / 2 > sky[bin((X[j] + X[j + 1]) / 2)] + 0.6) continue;
@@ -224,8 +224,8 @@
         small(p, s, box, s.d.m, s.d.s, 1 - s.turn);
         ground(p, s, box, c, 1 - s.near);
         if (s.near > 0.5) for (const g of [500.5, 501, 501.5, 502, 502.5, 503, 503.5, 504]) { const u = c.U(g); if (Math.abs(u) <= 1) p.label("m" + g, c.put(u, -1, 0)[0], box.foot, g === 504 ? "504 grams" : g % 1 ? "" : String(g), { align: "c", k: s.near }); }
-        const pts = [], high = []; for (let i = 0; i <= SEG; i++) { const m = c.M(-1 + 2 * i / SEG), l = s.top0 + ridge(s.b, m); pts.push(c.spot(m, Math.sqrt(s.b.v + (s.b.m - m) ** 2), l)); high.push(c.z(l)); }
-        p.as("ridge", { from: null }).path(pts, { tone: "ice", w: box.phone ? 1.2 : 1.7, k: (i) => (Math.min(high[i], high[i + 1]) <= 0 ? 0 : s.turn * (0.3 + 0.62 * high[i])) });
+        const pts = [], high = [], foot = s.b.s * Math.sqrt(Math.exp(2 * s.deep / s.n) - 1), from = Math.max(-1, c.U(s.b.m - foot)), to = Math.min(1, c.U(s.b.m + foot)); for (let i = 0; i <= SEG; i++) { const m = c.M(mix(from, to, i / SEG)), l = s.top0 + ridge(s.b, m); pts.push(c.spot(m, Math.sqrt(s.b.v + (s.b.m - m) ** 2), l)); high.push(c.z(l)); }
+        p.as("ridge", { from: null }).path(pts, { tone: "ice", w: box.phone ? 1.2 : 1.7, k: (i) => s.turn * (0.3 + 0.62 * Math.max(0, high[i])) });
         const lo = s.b.m - s.e.half, hi = s.b.m + s.e.half, y = c.spot(s.b.m, s.b.s, s.top0 - CUT)[1], base = c.put(0, -1, 0)[1], xl = c.put(c.U(lo), -1, 0)[0], xh = c.put(c.U(hi), -1, 0)[0], xm = c.put(c.U(s.b.m), -1, 0)[0];
         if (s.cut > 0) {
           const l = mix(xm, xl, s.cut), r = mix(xm, xh, s.cut);
@@ -242,5 +242,6 @@
 
   const FILM = { title: "Maximum likelihood", poster: 3, make, pictures };
   const PURE = { N, MOST, LEAST, CUT, FROM, world, tall, sums, hill, zeros, step, climb, sure, ridge };
-  if (typeof document === "undefined") globalThis.__FilmTest = Object.assign(PURE, FILM); else L.film("mle", FILM);
+  if (typeof document === "undefined") { globalThis.__FilmTest = Object.assign(PURE, FILM); return; }
+  L.film("mle", FILM);
 })();
