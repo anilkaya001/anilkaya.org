@@ -31,7 +31,7 @@ const RICH = ["endogeneity", "instrument-relevance", "exclusion-restriction", "f
 });
 
 let browser;
-async function open(path, { size = DESK, touch = false, motion = false, edits = {}, missing = [], seed, banks = {} } = {}) {
+async function open(path, { size = DESK, touch = false, motion = false, edits = {}, missing = [], seed, banks = {}, api = {} } = {}) {
   const context = await browser.newContext({ viewport: { width: size[0], height: size[1] }, hasTouch: touch, isMobile: touch, reducedMotion: motion ? "no-preference" : "reduce" });
   if (seed) await context.addInitScript(seed);
   const page = await context.newPage(), asked = [], errors = [];
@@ -41,6 +41,7 @@ async function open(path, { size = DESK, touch = false, motion = false, edits = 
   await context.route("**/*", (route) => {
     const url = new URL(route.request().url());
     if (url.origin !== ORIGIN) return route.abort();
+    if (api[url.pathname]) return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(api[url.pathname](route.request())) });
     if (url.pathname.startsWith("/api/")) return route.fulfill({ status: 200, contentType: "application/json", body: SIGNED_OUT });
     const bank = banks[(/^\/assets\/data\/(.+)\.json$/.exec(url.pathname) || [])[1]];
     if (bank) return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(bank) });
@@ -121,8 +122,20 @@ const STEPS = {
     let p = await plate(page); beside(p.spot, p.slip || p.off, "a wrong try lies off the line"); assert(p.box.h >= 60);
     await page.locator(".q-row").nth(1).tap(); await go.click(); await page.locator(".review-feedback.is-correct").waitFor(); assert.equal(await page.locator(".q-row.is-right").count(), 1); assert.equal(await page.locator(".q-row:visible").count(), 1, "the other rows stay on a phone"); p = await plate(page); beside(p.spot, p.on, "a right answer lies on the line"); assert.equal((await film(page)).bars[0], "off"); assert(await seen(), "the reason lies under the bar");
     const next = page.locator("[data-next]"); await next.click(); await title(REVIEW[1].title); await page.locator(".q-row").first().tap(); await go.click(); await next.click(); await title(REVIEW[2].title); await page.locator(".q-row").nth(0).tap(); await page.locator(".q-row").nth(2).tap(); await go.click(); await next.click(); await title(REVIEW[3].title); await page.locator("input[name='review-answer']").fill("2.5"); await go.click(); await next.click(); await title(REVIEW[4].title); await page.locator("input[name='review-answer']").fill("Stationary"); await go.click(); await next.click();
-    await page.locator("#reviewSummaryTitle").waitFor(); assert.equal(await page.locator(".q-back-on li").count(), 5); assert.match(await page.locator(".q-back-on").textContent(), /returns/); await page.locator(".q-pic--sky[data-lit]").waitFor(); assert.equal((await film(page)).wide <= 0, true);
+    await page.locator("#reviewSummaryTitle").waitFor(); assert.deepEqual(await page.locator(".q-back-on small").allTextContents(), Array(5).fill("returns tomorrow")); assert.equal(await page.locator(".q-end__line").textContent(), "All 5 return tomorrow.", "the end says what its own list denies"); assert.equal(await page.locator(".q-back-on li").count(), 5); assert.match(await page.locator(".q-back-on").textContent(), /returns/); await page.locator(".q-pic--sky[data-lit]").waitFor(); assert.equal((await film(page)).wide <= 0, true);
     const order = await page.evaluate(() => [".q-pic--sky", ".q-stats", ".btns", ".q-back-on"].map((q) => document.querySelector(".review-summary " + q).getBoundingClientRect().top)); assert.deepEqual([...order].sort((a, b) => a - b), order, "the sky does not come first on a phone");
+    assert.deepEqual(errors, []); await close();
+  },
+  async returns(edits) {
+    const seed = () => { localStorage.setItem("iewt:progress", JSON.stringify({ ols: { done: [0, 1, 2, 3, 4] } })); }, { page, errors, close } = await open("/lab/review/", { seed, banks: { "review-bank": { schemaVersion: 2, items: REVIEW } }, edits });
+    await page.locator("#reviewQuestionTitle").waitFor(); await page.evaluate((ids) => { const d = new Date(), today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; window.IEWTStorage.setMastery(Object.fromEntries(ids.map((id, i) => [id, { level: 2, dueDay: today, attempts: 2, correct: 2, lastResult: true, lastAttemptId: "seed-" + i, updatedAt: 1 }]))); document.dispatchEvent(new Event("iewt:progress-reset")); }, REVIEW.map((q) => q.id));
+    let retried = -1; for (let n = 1; n <= 5; n++) {
+      await page.waitForFunction((want) => document.querySelector("#reviewPosition")?.textContent.startsWith("Question " + want) && !document.querySelector(".q-live [data-next]"), n); const name = await page.locator("#reviewQuestionTitle").textContent(), q = REVIEW.find((item) => item.title === name);
+      const say = async (rows) => { if (q.type === "numeric" || q.type === "fillblank") await page.locator("input[name='review-answer']").fill(String(q.accept ? q.accept[0] : q.answer)); else for (const row of rows) await page.keyboard.press(String(row + 1)); await page.keyboard.press("Enter"); };
+      if (q.type === "quiz") { retried = n - 1; await say([(q.answer + 1) % 3]); await page.locator(".review-feedback.is-wrong").waitFor(); }
+      await say(q.type === "truefalse" ? [q.answer ? 0 : 1] : q.type === "multi" ? q.answers : [q.answer]); await page.locator(".review-feedback.is-correct").waitFor(); await page.locator("[data-next]").waitFor(); await page.keyboard.press("Enter");
+    }
+    await page.locator("#reviewSummaryTitle").waitFor(); const days = await page.locator(".q-back-on small").allTextContents(), own = days.splice(retried, 1)[0]; assert.equal(new Set(days).size, 1); assert.notEqual(own, days[0]); assert.equal(await page.locator(".q-end__line").textContent(), "What needed another try returns sooner. The rest rests longer.", "the end hides what its own list shows");
     assert.deepEqual(errors, []); await close();
   },
   async challenge(edits) {
@@ -142,6 +155,9 @@ const STEPS = {
     const now = await page.evaluate(`(() => { ${press}.click(); const old = document.querySelector(".q-ghost"); return { stands: document.querySelector("#challengePosition").textContent, forms: document.querySelectorAll(".review-form").length, taken: document.querySelectorAll(".review-form input:checked").length, clear: Number(getComputedStyle(document.querySelector(".review-form .q-name")).opacity) < 0.1, old: old && [old.inert, old.getAttribute("aria-hidden"), old.querySelectorAll("[id], [name]").length, old.textContent.length > 20] }; })()`);
     assert.deepEqual(now, { stands: "Question 2 of 6", forms: 1, taken: 0, clear: true, old: [true, "true", 0, true] }, "the next question does not stand at once"); await page.waitForFunction(() => !document.querySelector(".q-ghost")); await page.keyboard.press("2"); assert.deepEqual((await film(page)).checked, ["1"]);
     assert.deepEqual(errors, []); await close();
+    const account = { user: { id: "g_quiz", name: "Quiz Reader", email: "" }, progress: {}, stats: { points: 0, streak: 0, last: null }, mastery: {}, placement: null, generation: 0, stableProgress: {}, skillMastery: {}, preferences: { activePathId: "balanced", sessionMinutes: 20, weeklyGoalMinutes: 100 }, projects: {} };
+    const own = await open("/lab/challenge/", { edits, api: { "/api/v2/bootstrap": () => account, "/api/v2/attempt": (request) => { const sent = JSON.parse(request.postData()); return { ok: true, duplicate: false, generation: 0, record: { level: sent.correct ? 1 : 0, dueDay: sent.day, attempts: 1, correct: sent.correct ? 1 : 0, lastResult: sent.correct, lastAttemptId: sent.attemptId, updatedAt: 1 } }; } } }), head = (want) => own.page.waitForFunction((text) => document.querySelector(".q-live .q-save")?.textContent === text, want);
+    await head("Account sync on"); await own.page.keyboard.press("1"); await own.page.keyboard.press("Enter"); await head("Saved to your account"); await own.page.waitForFunction(`!${press}.disabled`); await own.page.keyboard.press("Enter"); await own.page.waitForFunction(() => document.querySelector("#challengePosition").textContent === "Question 2 of 6"); assert.equal(await own.page.locator(".q-live .q-save").textContent(), "Account sync on", "a signed-in reader is told that nothing leaves the device"); assert.deepEqual(own.errors, []); await own.close();
   },
   async reasons(edits) {
     const { page, asked, errors, close } = await open("/lab/challenge/?course=iv2sls", { edits, banks: { "challenge-bank": { schemaVersion: 1, items: RICH, glyphs: OUTLINES } } }), text = (q) => page.locator(q).evaluateAll((all) => all.map((n) => n.textContent)); let held = null;
@@ -232,6 +248,9 @@ const PLANTED = [
   ["skills that go out again", "marks", { "quiz.js": [["level = held.mastery[id] ? held.mastery[id].level : 0,", "level = 0,"]] }],
   ["typesetting that loses a letter", "marks", { "quiz.js": [["? \"q-mean\" : \"q-hat\") : null, r.c);", "? \"q-mean\" : \"q-hat\") : null, r.c === \"x\" ? \"\" : r.c);"]] }],
   ["a wrong try shows the answer", "review", { "lab-review.js": [["state.missed.add(item.id);", "state.missed.add(item.id); rightRows(item).forEach((i) => chosen[i] && chosen[i].classList.add(\"is-right\"));"]] }],
+  ["an end that its own list denies", "review", { "lab-review.js": [["if (again.length && rest.length && again[again.length - 1] < rest[0])", "if (again.length)"]] }],
+  ["an end that hides what returns sooner", "returns", { "lab-review.js": [["again[again.length - 1] < rest[0]", "again[again.length - 1] > rest[0]"]] }],
+  ["a head that forgets the account", "turn", { "challenge.js": [["window.Auth?.isSignedIn?.() ? \"Account sync on\" : \"Saved on this device\"", "\"Saved on this device\""]] }],
   ["a missed question looks like a clean one", "review", { "lab-review.js": [["(state.missed.has(item.id) ? \"off\" : \"on\")", "\"on\""]] }],
   ["a phone keeps every row", "review", { "site-quiz.css": [[".is-marked .q-row:not(.is-right, .is-miss) { display: none; }", ""]] }],
   ["a challenge that marks the chosen row right", "challenge", { "challenge.js": [["row.classList.toggle(\"is-right\", index === item.answer);", "row.classList.toggle(\"is-right\", index === Number(selected.value));"]] }],

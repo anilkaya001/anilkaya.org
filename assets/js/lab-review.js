@@ -611,6 +611,15 @@
 
   function skillsOf(item) { return (item.skillIds || []).filter((id) => window.SKILL_BY_ID && window.SKILL_BY_ID[id]); }
 
+  function comesBack() {
+    const days = state.items.map((item) => ({ due: (state.mastery[item.id] || {}).dueDay, again: state.missed.has(item.id) })).filter((d) => d.due), all = days.map((d) => d.due).sort(), first = all[0], last = all[all.length - 1];
+    if (!first) return "";
+    const again = days.filter((d) => d.again).map((d) => d.due).sort(), rest = days.filter((d) => !d.again).map((d) => d.due).sort();
+    if (again.length && rest.length && again[again.length - 1] < rest[0]) return "What needed another try returns sooner. The rest rests longer.";
+    if (first !== last) return `The first returns ${dayName(first, state.today)}, the last ${dayName(last, state.today)}.`;
+    return all.length === 1 ? `It returns ${dayName(first, state.today)}.` : `All ${all.length} return ${dayName(first, state.today)}.`;
+  }
+
   function finishSession() {
     if (!state || state.solved !== state.items.length) return;
 
@@ -625,9 +634,7 @@
     const heading = el("h2", "", "Today’s retrieval work is done.");
     heading.id = "reviewSummaryTitle";
     heading.tabIndex = -1;
-    words.append(heading, el("p", "q-end__line review-summary__intro", state.firstTry === state.items.length ?
-      "Every concept came back at the first try. Each now rests longer before it returns." :
-      "What needed another try returns sooner. The rest rests longer."));
+    words.append(heading, el("p", "q-end__line review-summary__intro", [state.firstTry === state.items.length ? "Every concept came back at the first try." : "", comesBack()].filter(Boolean).join(" ")));
 
     const back = el("ul", "q-back-on");
     back.setAttribute("aria-label", "When each question returns");
