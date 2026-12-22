@@ -444,12 +444,14 @@ function frame(ctx, a, b, shared) {
     return true;
   }
 
+  const ownOf = (key) => (subject && !WIDE_TERMS.has(key) ? [{ t: subject, state: "assumed" }] : []);
+
   function termOnly() {
     if (names.length || lost.length || is("cause", "advice", "report", "event", "macro", "drug")) return false;
     const text = range(a, b).map((k) => toks[k].w).join(" "), hit = keyOf(text), rest = hit ? range(a, b).filter((k) => !hit.words.includes(toks[k].w) && !GLUE.has(toks[k].w) && !QUIET.has(toks[k].w) && !whens.some((x) => k >= x.i && k < x.j)) : [];
     if (!hit || !nothing && (rest.length || !WIDE_TERMS.has(hit.key))) return false;
     if (!rest.length) marks.forEach(eat); range(a, b).filter((k) => hit.words.includes(toks[k].w)).forEach((k) => used.add(k));
-    asks.push(ask("define", { key: hit.key, said: hit.title || hit.key, names: [], when: null }));
+    asks.push(ask("define", { key: hit.key, said: hit.title || hit.key, names: ownOf(hit.key), when: null }));
     return true;
   }
 
@@ -473,7 +475,7 @@ function frame(ctx, a, b, shared) {
     if (names.length && !on && !strong()) return false;
     marks.forEach((m) => { if (hit.words.some((w) => m.text.split(" ").includes(w))) eat(m); }); use("define", "all");
     range(a, b).forEach((k) => { if (hit.words.includes(toks[k].w)) used.add(k); });
-    asks.push(ask("define", { key, said: hit.title || key, names: names.length ? [on || names[0]] : [] }));
+    asks.push(ask("define", { key, said: hit.title || key, names: names.length ? [on || names[0]] : ownOf(key) }));
     return true;
   }
 
