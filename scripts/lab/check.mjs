@@ -43,6 +43,7 @@ const poor = course.skills.filter((skill) => !skill.variants.length);
 
 const mathsFile = path.join(dir, "maths.json"), maths = loadMaths(mathsFile);
 if (maths.torn) notes.push("maths.json was torn by a merge and is whole again");
+if (maths.lost) notes.push(`${maths.lost} formulas had lost letters in a merge and are set again`);
 const all = [...stages, ...course.skills.flatMap((s) => s.variants)];
 const wanted = all.flatMap((stage) => formulasOf(stage).map((f) => ({ ...f, file: stage.file })));
 const set = await setMissing(maths, wanted, (f, text) => problems.push({ file: f.file, line: f.n, text }));

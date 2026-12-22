@@ -11,6 +11,7 @@ const ROOT = new URL("../", import.meta.url).pathname, ORIGIN = "http://landing.
 const FIELD = readFileSync(join(ROOT, "assets/js/site-field.js"), "utf8");
 const HOME = readFileSync(join(ROOT, "assets/js/site-home.js"), "utf8");
 const SHEET = readFileSync(join(ROOT, "assets/css/site-home.css"), "utf8");
+const CLOCK = readFileSync(join(ROOT, "assets/js/market-clock.js"), "utf8");
 const fieldTest = (src) => { const box = vm.createContext({}); vm.runInContext(src, box); return box.__FieldTest; };
 const plant = (src, pairs, what) => pairs.reduce((out, [from, to]) => {
   assert.equal(out.split(from).length - 1, 1, `${what}: the planted change needs exactly one ${JSON.stringify(from)} in the source`);
@@ -550,7 +551,54 @@ const gather = () => {
   const faults = [];
   return { run: async (f) => { try { await f(); } catch (err) { if (err.code !== "ERR_ASSERTION") throw err; faults.push(err.message.split("\n")[0]); } }, end: () => assert.ok(!faults.length, faults.join(" | ")) };
 };
+function spoken(src) {
+  const box = vm.createContext({ Intl, Date, Math, Map, Set });
+  vm.runInContext(src, box);
+  const T = box.__MarketClockTest, first = new Set(), second = new Set();
+  for (const from of [Date.UTC(2026, 11, 22), Date.UTC(2026, 11, 26), Date.UTC(2026, 6, 7)]) for (let i = 0; i < 1440; i++) {
+    const now = from + i * 60000 + 20000, [a, b] = T.sentence(T.MARKETS.map((m) => ({ m, next: T.nextSession(m, now) })), now);
+    first.add(a); second.add(b);
+  }
+  return [[...first], [...second]];
+}
+async function unfolded(said, sizes) {
+  const faults = [];
+  for (const size of sizes) {
+    const { page, close } = await open({ size, touch: true, field: "" });
+    await page.waitForSelector("#dayLine i", { state: "attached" });
+    faults.push(...await page.evaluate(({ said, size }) => {
+      const both = [document.getElementById("daySaid"), document.getElementById("dayThen")], out = [], line = document.getElementById("dayLine").getBoundingClientRect(), long = ["", ""];
+      both.forEach((el, k) => {
+        if (getComputedStyle(el).display === "none") return;
+        let most = 0;
+        for (const text of said[k]) {
+          el.textContent = text;
+          const r = document.createRange(); r.selectNodeContents(el);
+          const q = r.getBoundingClientRect(), rows = new Set([...r.getClientRects()].map((c) => Math.round(c.top))).size;
+          if (rows > 1) out.push(`"${text}" folds at ${size[0]} px`);
+          if (q.width > most) { most = q.width; long[k] = text; }
+        }
+      });
+      both.forEach((el, k) => { el.textContent = long[k]; });
+      const r = document.createRange(); r.selectNodeContents(both[0].parentElement);
+      const words = r.getBoundingClientRect(), door = document.querySelector(".disclaimer__summary").getBoundingClientRect();
+      if (words.bottom > line.top + 1) out.push(`the day's words reach ${(words.bottom - line.top).toFixed(1)} px into its line at ${size[0]} px`);
+      if (words.right > door.left) out.push(`the day's words reach the disclaimer at ${size[0]} px`);
+      return out.slice(0, 3);
+    }, { said, size }));
+    await close();
+  }
+  assert.ok(!faults.length, faults.join("; "));
+}
+async function says() {
+  const said = spoken(CLOCK);
+  ok(said[0].length >= 5 && said[1].length > 700 && said.flat().every((s) => s.split(" ").length <= 8), `every minute of three days has its sentence (${said[0].length} and ${said[1].length} of them)`);
+  await unfolded(said, [[320, 568], [360, 740], [375, 812], [390, 844]]);
+  checks += 4;
+  await failsWith(() => unfolded(spoken(plant(CLOCK, [['"Only " + names[0] + " is open."', 'names[0] + " is open for another " + spell(last.next.closeMs - now) + "."']], "a sentence too long for a phone")), [[390, 844]]), "a sentence too long for a phone");
+}
 async function day() {
+  await says();
   let least = [99, ""];
   const all = gather();
   for (const [kind, size, touchy] of [["2d", [1440, 900], false], ["gl", [1440, 900], false], ["2d", [2560, 1440], false], ["2d", [1024, 768], false], ["2d", [390, 844], true], ["gl", [390, 844], true]]) {

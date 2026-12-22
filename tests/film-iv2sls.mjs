@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { bootFilm, digest, lint, near, SIZES } from "./lib/film-boot.mjs";
+import { meetings } from "./lib/film-apart.mjs";
 
 const FILM = "iv2sls";
 if (process.argv.includes("--dump")) {
@@ -69,4 +70,9 @@ const PLANTS = [
 const alive = [];
 for (const [name, from, to] of PLANTS) { let bad; try { bad = judge(bootFilm(FILM, [[from, to]])); } catch (e) { if (e.code === "ERR_ASSERTION" && /no longer applies/.test(e.message)) throw e; bad = [String(e.message)]; } if (!bad.length) alive.push(name); }
 assert.deepEqual(alive, [], "planted wrong builds that passed");
+const RAISED = /^weak in (desk|wide), held at \{[^}]*\}: "\+\d\.\d years" stands above its picture$/;
+const whole = (own) => ({ ...own, film: { ...own.film, pictures: own.film.pictures.map((p) => (p.touch ? p : { ...p, touch: { key: "none", min: 0, max: 0 } })) } });
+const crowd = (edits) => meetings(whole(bootFilm(FILM, edits))).bad.filter((b) => !RAISED.test(b));
+assert.deepEqual(crowd(), [], "words keep six pixels between them in every room, wherever a finger leaves the picture");
+assert.ok(crowd([["* g.ppu > 58)", "* g.ppu > 5)"]]).length, "planted: a film whose words meet, and nobody noticed");
 console.log(`\u2713 film-iv2sls: ${checks} assertions \u2014 the plain line, both stages, their error and a thousand estimates under a weak lottery are statsmodels' for the lights on the screen, ${PLANTS.length} planted wrong builds caught`);

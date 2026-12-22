@@ -62,7 +62,9 @@
   const G0 = 491, G1 = 514, TALL = 0.15, SEG = 120;
   const flat = (box) => ({ X: (g) => box.x + (g - G0) / (G1 - G0) * box.w, Y: (v) => box.y + box.h - v / TALL * box.h, w: small(box) ? 1.1 : 1.45 });
   const grams = (p, box) => {
-    for (const g of small(box) ? [495, 500, 505, 510] : [492, 496, 500, 504, 508, 512]) p.label("g" + g, box.x + (g - G0) / (G1 - G0) * box.w, box.foot, g === (small(box) ? 510 : 512) ? g + " grams" : String(g), { align: "c" });
+    for (const g of small(box) ? [495, 500, 505, 510] : [492, 496, 500, 504, 508, 512]) {
+      p.label("g" + g, box.x + (g - G0) / (G1 - G0) * box.w, box.foot, g === (small(box) ? 510 : 512) ? g + " grams" : String(g), { align: "c" });
+    }
   };
   function bell(p, s, c, box) {
     const pts = Array.from({ length: SEG + 1 }, (_, i) => { const g = G0 + (G1 - G0) * i / SEG; return [c.X(g), c.Y(tall(g, s.m, s.w))]; });
@@ -220,7 +222,8 @@
     drive: { go: [[600, 0], [2600, 1], [4700, 2]], show: [[200, 0], [1300, 1]] },
     at(s) { if (s.m === undefined) { s.m = s.go < 1 ? mix(496.5, s.x[0], s.go) : mix(s.x[0], 500, s.go - 1); s.w = 4; } s.v = tall(s.x[0], s.m, s.w); },
     figure: (s) => fixed(s.v, 3),
-    say: (s) => (s.held ? "Centred on " + fixed(s.m, 1) + " grams, " + fixed(s.w, 1) + " wide, it stands " + fixed(s.v, 3) + " tall here." : "The curve's height at " + fixed(s.x[0], 1) + " grams says how well it fits."),
+    say: (s) => (s.held ? "Centred on " + fixed(s.m, 1) + " grams, " + fixed(s.w, 1) + " wide, it stands " + fixed(s.v, 3) + " tall here."
+      : "The curve's height at " + fixed(s.x[0], 1) + " grams says how well it fits."),
     note: () => "One simulated bag, one normal curve. The height is a density, not a chance.",
     draw(p, s, box) {
       const c = flat(box), base = box.y + box.h, x = c.X(s.x[0]);
@@ -372,7 +375,9 @@
       surface(p, s, box, c, s.b, 1, mix(0.85, 0.5, s.near));
       inset(p, s, box, s.d.m, s.d.s, 1 - s.turn);
       ground(p, s, box, c, 1 - s.near);
-      if (s.near > 0.5) for (let g = Math.ceil(s.mid - s.wide), last = Math.floor(s.mid + s.wide); g <= last; g++) p.label("m" + g, c.put(c.U(g), -1, 0)[0], box.foot, g === last ? g + " grams" : String(g), { align: "c", k: s.near });
+      if (s.near > 0.5) for (let g = Math.ceil(s.mid - s.wide), last = Math.floor(s.mid + s.wide); g <= last; g++) {
+        p.label("m" + g, c.put(c.U(g), -1, 0)[0], box.foot, g === last ? g + " grams" : String(g), { align: "c", k: s.near });
+      }
       const pts = [], high = [], foot = s.b.s * Math.sqrt(Math.exp(2 * s.deep / s.n) - 1), from = Math.max(-1, c.U(s.b.m - foot)), to = Math.min(1, c.U(s.b.m + foot));
       for (let i = 0; i <= SEG; i++) {
         const m = c.M(mix(from, to, i / SEG)), l = s.top0 + ridge(s.b, m);
@@ -385,11 +390,12 @@
       if (s.cut > 0) {
         const fell = clamp(2.2 * s.cut, 0, 1), open = clamp(2 * s.cut - 1, 0, 1), l = mix(xm, xl, open), r = mix(xm, xh, open), foot = mix(y, base, open), deep = y - a[1],
           beside = 0.62 * (xh - xm) > 48 * p.z, clear = (xm - xl) * Math.sqrt(Math.min(1.4, 0.5 + 12 / deep)) + 5;
-        p.as("chord", { from: null }).beam(l, y, r, y, { w: small(box) ? 1.6 : 2.4, k: open ? 0.95 : 0 }).beam(l, y, l, foot, { w: 0.7, k: 0.34 }).beam(r, y, r, foot, { w: 0.7, k: 0.34 });
+        p.as("chord", { from: null }).beam(l, y, r, y, { w: small(box) ? 1.6 : 2.4, k: open ? 0.95 : 0 });
+        for (const x of [l, r]) p.beam(x, y, x, foot, { w: 0.7, k: 0.34 });
         p.as("fall", { from: null }).beam(a[0], a[1], a[0], mix(a[1], y, fell), { w: small(box) ? 0.7 : 0.9, k: 0.6 });
         const roomy = xh - xl > (small(box) ? 110 : 120 * p.z), ly = roomy ? y + 12 : base - 26, out = roomy ? -9 : 9;
-        p.label("lo", l - out, ly, fixed(lo, 1), { align: roomy ? "l" : "r", fig: true, k: open });
-        p.label("hi", r + out, ly, fixed(hi, 1), { align: roomy ? "r" : "l", fig: true, k: open });
+        p.label("lo", l - out, ly, fixed(lo, 1), { align: roomy ? "l" : "r", fig: true, k: clamp(4 * open - 3, 0, 1) });
+        p.label("hi", r + out, ly, fixed(hi, 1), { align: roomy ? "r" : "l", fig: true, k: clamp(4 * open - 3, 0, 1) });
         p.label("cut", beside ? xm + 9 : xm - clear, a[1] + deep / 2 + 4, "1.92", { align: beside ? "l" : "r", mid: true, fig: true, k: fell });
       }
       p.me(a[0], a[1]);

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { bootFilm, digest, lint, near, SIZES } from "./lib/film-boot.mjs";
+import { meetings } from "./lib/film-apart.mjs";
 
 const FILM = "foundations";
 if (process.argv.includes("--dump")) {
@@ -88,4 +89,8 @@ const PLANTS = [
 const alive = [];
 for (const [name, from, to] of PLANTS) { let bad; try { bad = judge(bootFilm(FILM, [[from, to]])); } catch (e) { if (e.code === "ERR_ASSERTION" && /no longer applies/.test(e.message)) throw e; bad = [String(e.message)]; } if (!bad.length) alive.push(name); }
 assert.deepEqual(alive, [], "planted wrong builds that passed");
+const whole = (own) => ({ ...own, film: { ...own.film, pictures: own.film.pictures.map((p) => (p.touch ? p : { ...p, touch: { key: "none", min: 0, max: 0 } })) } });
+const crowd = (edits) => meetings(whole(bootFilm(FILM, edits))).bad;
+assert.deepEqual(crowd(), [], "words keep six pixels between them in every room, wherever a finger leaves the picture");
+assert.ok(crowd([["&& c.X(v) < stop", ""]]).length, "planted: a film whose words meet, and nobody noticed");
 console.log(`\u2713 film-foundations: ${checks} assertions \u2014 nine thousand waits, their averages, the funnel and the bootstrap are what numpy and scipy give for the lights on the screen, under the finger too, ${PLANTS.length} planted wrong builds caught`);

@@ -100,8 +100,8 @@
     const w = clamp(pitch * 0.12, 0.45, 1), r = clamp(pitch * 0.27, 0.8, 3);
     p.as(NAME[j] + "pull", { from: null });
     for (let i = 0; i < N; i++) {
-      const q = Math.min(1, Math.abs(x[i] - at) / far);
-      p.beam(cut(X(at)), Y(i), cut(X(x[i])), Y(i), { w, core: k * (0.12 + 0.5 * q), glow: k * 0.05 * q, heat: 0 });
+      const q = Math.min(1, Math.abs(x[i] - at) / far), end = X(x[i]), out = Math.max(b.x - end, end - b.x - b.w, 0), on = k * clamp(1 - out / 90, 0.16, 1);
+      p.beam(cut(X(at)), Y(i), cut(end), Y(i), { w, core: on * (0.12 + 0.5 * q), glow: on * 0.05 * q, heat: 0 });
     }
     p.as(NAME[j], j ? { from: null } : undefined);
     for (let i = 0; i < N; i++) {
@@ -278,7 +278,8 @@
       p.as("rail", { from: null }).hairline(x0, ry, x1, ry, { k: b.bare ? 0 : 0.28 });
       p.hairline(middle, ry - 5 * p.z, middle, ry + 5 * p.z, { k: b.bare ? 0 : 0.6, tone: "ice" });
       const right = s.theta < TRUTH ? s.seen : 0;
-      p.label("truth", X(TRUTH) + 8, y - 2, "truth", { quiet: true, k: right }).label("true", X(TRUTH) - 8, y - 2, "truth", { quiet: true, align: "r", k: s.seen - right });
+      p.label("truth", X(TRUTH) + 8, y - 2, "truth", { quiet: true, k: right });
+      p.label("true", X(TRUTH) - 8, y - 2, "truth", { quiet: true, align: "r", k: s.seen - right });
       p.label("left", b.x, b.foot, "equal", { hot: s.trust < 0.25 });
       p.label("right", b.x + b.w, b.foot, b.phone ? "best" : "best alone", { align: "r", hot: s.trust > 0.75 });
     },

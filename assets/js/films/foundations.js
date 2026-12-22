@@ -40,9 +40,10 @@
 
   const LAW = lawOf(EACH);
   const line = (box, lo, hi) => ({ X: (v) => box.x + (v - lo) / (hi - lo) * box.w, ppu: box.w / (hi - lo), back: (x) => lo + (x - box.x) / box.w * (hi - lo), base: box.y + box.h, lo, hi });
-  function ticks(p, box, c, list, unit) {
+  function ticks(p, box, c, all, unit, stop = 1e9) {
+    const list = all.filter((v) => v >= c.lo && v <= c.hi * 0.985 && c.X(v) < stop);
     list.forEach((v) => {
-      if (v >= c.lo && v <= c.hi * 0.985) p.label("t" + v, c.X(v), box.foot, v === list[list.length - 1] || !box.small ? fixed(v) + (unit ? " " + unit : "") : fixed(v), { align: v === c.lo ? "l" : "c" });
+      p.label("t" + v, c.X(v), box.foot, v === list[list.length - 1] || !box.small ? fixed(v) + (unit ? " " + unit : "") : fixed(v), { align: v === c.lo ? "l" : "c" });
     });
   }
 
@@ -163,7 +164,7 @@
       const e = c.X(MEAN + g.sd), h = c.base - cap(law(MEAN + g.sd) * g.top);
       p.as("edge", { from: null }).beam(c.X(MEAN), h, mix(c.X(MEAN), e, s.grow), h, { w: 0.8, k: 0.75 * s.grow });
       p.me(g.x(g.own), g.y(g.own), { r: Math.max(o.r * 1.2, 3) });
-      ticks(p, box, c, box.small ? [0, 3, 6, 9] : [0, 2, 4, 6, 8, 10], "min");
+      ticks(p, box, c, box.small ? [0, 3, 6, 9] : [0, 2, 4, 6, 8, 10], "min", beyond ? box.x + box.w - 104 : 1e9);
       if (beyond) p.label("beyond", box.x + box.w, box.foot, `${beyond} over ${SPAN}`, { align: "r" });
     },
     touch: {

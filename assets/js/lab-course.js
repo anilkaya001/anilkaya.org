@@ -1046,6 +1046,7 @@
   });
   let fitting = 0;
   addEventListener("resize", () => { cancelAnimationFrame(fitting); fitting = requestAnimationFrame(() => { fitMaths(); stageEl.querySelectorAll(".cell__stream").forEach(window.Lab.snug); }); });
+  stageEl.addEventListener("toggle", fitMaths, true);
 
   const hashMatch = location.hash.match(/^#s(\d+)/);
   const firstOpen = stages.findIndex((_, index) => !doneSet().has(index));

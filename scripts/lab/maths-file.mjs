@@ -15,15 +15,22 @@ const uncrossed = (maths) => {
   maths.by = BY;
   return maths;
 };
-export const readMaths = (text) => {
+const lettered = (maths) => {
+  const lost = Object.keys(maths.formulas).filter((key) => glyphsIn(maths.formulas[key].svg).some((id) => !Object.hasOwn(maths.glyphs, id)));
+  for (const key of lost) delete maths.formulas[key];
+  if (lost.length) maths.lost = lost.length;
+  return maths;
+};
+export const readMaths = (text) => lettered(uncrossed(read(text)));
+function read(text) {
   if (torn(text)) {
     const rows = rowsIn(text), by = makersIn(text);
-    return uncrossed({ v: VERSION, torn: true, by: by.every((name) => name === BY || name === CROSSED) ? CROSSED : by.length === 1 ? by[0] : "", glyphs: Object.fromEntries(rows.filter(([, value]) => typeof value === "string")), formulas: Object.fromEntries(rows.filter(([, value]) => typeof value === "object")) });
+    return { v: VERSION, torn: true, by: by.every((name) => name === BY || name === CROSSED) ? CROSSED : by.length === 1 ? by[0] : "", glyphs: Object.fromEntries(rows.filter(([, value]) => typeof value === "string")), formulas: Object.fromEntries(rows.filter(([, value]) => typeof value === "object")) };
   }
   const got = JSON.parse(text);
   if (got.v !== VERSION || !got.glyphs || !got.formulas) throw new Error("maths.json is not of this version");
-  return uncrossed(got);
-};
+  return got;
+}
 export const loadMaths = (file) => (existsSync(file) ? readMaths(readFileSync(file, "utf8")) : { v: VERSION, by: "", glyphs: {}, formulas: {} });
 export const glyphsIn = (svg) => [...new Set([...svg.matchAll(/href="#([^"]+)"/g)].map((m) => m[1]))];
 

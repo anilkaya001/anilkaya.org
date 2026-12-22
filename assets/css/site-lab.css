@@ -18,7 +18,7 @@
 .lb-fig div { display: flex; flex-direction: column-reverse; }
 .lb-fig dt, .lb-fig i { font: var(--t-12); color: var(--label-3); }
 .lb-fig dd { font: 500 17px / 24px var(--font-text); white-space: nowrap; }
-.lb-w:is([data-view="skill"], [data-view="path"]) .lb-fig { visibility: hidden; }
+.lb-w:is([data-view="skill"], [data-view="path"]) .lb-fig, .lb-fig.is-zero { visibility: hidden; }
 @media (prefers-reduced-motion: no-preference) {
   .lb-w.is-new > :not(.eye) { animation: lb-in 420ms var(--ease) both; }
   .lb-w.is-new > :nth-child(3) { animation-delay: 40ms; }
