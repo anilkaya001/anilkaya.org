@@ -16,7 +16,8 @@
 
   function place(M, W, H, vert, widthOf) {
     const A = vert ? H : W, C = vert ? W : H;
-    const pad = vert ? { a0: 44, a1: 46, c0: 12, c1: 12 } : { a0: clamp(W * 0.195, 106, 176), a1: clamp(W * 0.13, 74, 132), c0: 24, c1: 16 };
+    const side = (l) => 8 * Math.ceil((Math.max(...l.map(widthOf)) + (W >= 900 ? 22 : 20)) / 8);
+    const pad = vert ? { a0: 44, a1: 46, c0: 12, c1: 12 } : { a0: side(M.layers[0]), a1: side(M.layers[3]), c0: 24, c1: 16 };
     const room = C - pad.c0 - pad.c1, gap = vert ? 12 : 6;
     const need = M.layers.map((l, i) => l.map((n) => (vert ? widthOf(n) : i === 0 || i === 3 ? 28 : 16)));
     const slot = (n, i, j, k) => (!vert && (i === 1 || i === 2) ? n.v * k + need[i][j] : Math.max(n.v * k, need[i][j]));
@@ -124,10 +125,11 @@
     function say() {
       const n = byId(hot || sel);
       meta.toggleAttribute("data-rest", !n);
-      if (!n) { meta.textContent = money(M.total) + " sided of " + money(M.flagged) + " flagged"; return; }
+      const parts = (...list) => meta.replaceChildren(...list.filter(Boolean).map((t) => h("span", null, t + " ")));
+      if (!n) { parts(money(M.total) + " sided", "of " + money(M.flagged) + " flagged"); return; }
       const flow = M.edges[n.layer ? n.layer - 1 : 0].filter((e) => (n.layer ? e.b : e.a) === n.id).sort((a, b) => b.v - a.v)[0];
       const other = flow ? byId(n.layer ? flow.a : flow.b) : null;
-      meta.textContent = nameOf(n) + " " + money(n.v) + ", " + share(n.share) + (other ? ", most " + (n.layer ? "from " : "to ") + nameOf(other) : "");
+      parts(nameOf(n) + " " + money(n.v), share(n.share), other && "most " + (n.layer ? "from " : "to ") + nameOf(other));
     }
 
     function linked(id) {
@@ -149,7 +151,7 @@
         const { n, i } = q, mid = (q.c0 + q.c1) / 2, tone = n.lean === "bull" ? "up" : n.lean === "bear" ? "down" : null;
         const style = vert
           ? { left: mid + "px", top: (i === 0 ? q.a - 8 : i === 3 ? q.a + 8 : q.a - 8) + "px" }
-          : i === 0 ? { left: "14px", top: mid + "px", width: q.a - 24 + "px" } : i === 3 ? { left: q.a + 10 + "px", top: mid + "px" } : { left: q.a + "px", top: q.c0 - 3 + "px" };
+          : i === 0 ? { right: W - q.a + 10 + "px", top: mid + "px" } : i === 3 ? { left: q.a + 10 + "px", top: mid + "px" } : { left: q.a + "px", top: q.c0 - 3 + "px" };
         return h("button", {
           type: "button", class: "nb-tag", "data-i": String(i), "data-id": n.id, "data-tone": tone, "data-off": on && !on.has(n.id) ? "" : null, style,
           tabindex: (focus || sel || G.first) === n.id ? "0" : "-1", "aria-pressed": String(sel === n.id),
@@ -339,6 +341,7 @@
       },
       model: () => M,
       scene: () => G,
+      selected: () => sel,
       destroy() { dead = true; cancelAnimationFrame(raf); cancelAnimationFrame(at); if (ro) ro.disconnect(); HOSTS.delete(host); meta.remove(); segBox.remove(); if (open) open.remove(); host.replaceChildren(); },
     };
     HOSTS.set(host, api);

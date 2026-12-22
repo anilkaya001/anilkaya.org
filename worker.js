@@ -52,8 +52,10 @@ import { flowsOracleRows } from "./server/routes/flows-oracle.js";
 import { flowsIdentityRows, keepsOwnCache } from "./server/routes/flows-identity.js";
 import { flowsLedgerRows, ledgerReader } from "./server/routes/flows-ledger.js";
 import { flowsRotationRows } from "./server/routes/flows-rotation.js";
+import { flowsAheadRows } from "./server/routes/flows-ahead.js";
 import { flowsClosesRows } from "./server/routes/flows-closes.js";
 import { flowsPayoffsRows } from "./server/routes/flows-payoffs.js";
+import { flowsSkyRows } from "./server/routes/flows-sky.js";
 import { flowsFallRows } from "./server/routes/flows-fall.js";
 import { flowsPushRows } from "./server/routes/flows-push.js";
 import { fallDayTick, readFallDayDoc, readFallDays, readFallRepeat } from "./server/fall-day.js";
@@ -3489,7 +3491,8 @@ async function buildMacroNow(env, vf, { part, pair, symbols }) {
 const ROUTER = createRouter(flowsReadRows({ readServed, readFlowsPayload, readWithOverlay, passthrough, recallLastGood, storeGone,
   absentKey, cardWithEngine, briefWithLive, briefFeedsAhead, nightlyFreshHeaders, splitEngineMark: SPLIT_ENGINE_MARK,
   positioningOpen: (env, session) => positioningMode(env, Boolean(session) && rtIsOwner(rtSwitches(env), session.username)),
-  erClosed: (env, session) => !eventRiskOpen(env, rtIsOwner(rtSwitches(env), session.username)) }),
+  erClosed: (env, session) => !eventRiskOpen(env, rtIsOwner(rtSwitches(env), session.username)),
+  pickCards: (env, keys, part) => FLOWS_STORE.pick(env, keys, part) }),
 flowsDeskRows({ scRefreshAllowed, vendorGate, serveCachedVendorRead, buildChainPayload, buildStrategyContext, buildStrategyExpiry, quoteResponse }),
 flowsBarsRows({ vendorGate, serveCachedVendorRead, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username), readClock: sessionClock, ttlFor: copyTtl, failTtlFor: failTtl, now: chainReadMs, flights: state.barsFlights }),
 flowsFlowlabRows({ vendorGate, serveCachedVendorRead, readServed, passthrough, builders: FLOWLAB_BUILDERS, now: chainReadMs, flights: state.flowlabFlights,
@@ -3519,7 +3522,9 @@ flowsVoldeskRows({ store: FLOWS_STORE, isOwner: (env, username) => rtIsOwner(rtS
 flowsLedgerRows({ store: FLOWS_STORE, ensureFlowsTables, readLiveRows: FLOWS_LIVE.readLiveRows, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
 flowsRotationRows({ store: FLOWS_STORE, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
 flowsClosesRows({ store: FLOWS_STORE }),
+flowsAheadRows({ store: FLOWS_STORE }),
 flowsPayoffsRows({ store: FLOWS_STORE }),
+flowsSkyRows({ store: FLOWS_STORE, readLiveRows: FLOWS_LIVE.readLiveRows }),
 flowsFallRows({ ensureFlowsTables, readRepeat: readFallRepeat, readDays: readFallDays, readDay: async (env, d) => withOutcomes(env, await readFallDayDoc(env, d)), readRecord: readFallRecord, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
 flowsPushRows({ isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
 flowsMeRows({ store: MEMBER_STORE, flowsStore: FLOWS_STORE, readLiveRows: FLOWS_LIVE.readLiveRows, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),

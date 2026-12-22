@@ -1,15 +1,21 @@
 export const ASSET_VERSION = "544";
 
 import { RELEASE } from "./flows-release.js";
+import { toolPlates } from "./flows-about-art.js";
 import { flowsV2AtlasBody } from "./flows-v2-atlas.js";
 import { RESET_SAID } from "./flows-ai.js";
 import { clock as trtClock, stamp as trtStamp } from "./flows-time.js";
 import { etDayOf, isSession, shiftDay } from "./flows-quant-time.js";
+import { lastCompletedSession, phaseAt } from "./flows-freshness.js";
 import { ledgerBody, LEDGER_DESCRIPTION, LEDGER_STYLES, LEDGER_SCRIPTS } from "./flows-page-ledger.js";
-import { positioningBody, POSITIONING_DESCRIPTION, POSITIONING_STYLES, POSITIONING_SCRIPTS } from "./flows-page-positioning.js";
+import { positioningBody, POSITIONING_DESCRIPTION, POSITIONING_SCRIPTS, POSITIONING_DEFER } from "./flows-page-positioning.js";
+import { politicalBody, POLITICAL_DESCRIPTION, POLITICAL_SCRIPTS } from "./flows-page-political.js";
+import { rotationPageBody, ROTATION_DESCRIPTION, ROTATION_SCRIPTS } from "./flows-page-rotation.js";
 import { HORIZON_SESSIONS } from "./flows-horizon.js";
+import { marketBody, MARKET_DESCRIPTION } from "./flows-page-market.js";
+import { boardsBody, BOARD_VIEWS, BOARDS_READS, MINE_READS } from "./flows-page-boards.js";
+import { eventsBody, EVENTS_DESCRIPTION, EVENTS_SCRIPTS, EVENTS_DEFER } from "./flows-page-events.js";
 import { macroBody, MACRO_DESCRIPTION, MACRO_STYLES, MACRO_SCRIPTS, MACRO_DEFER } from "./flows-page-macro.js";
-import { COPY as VD_COPY } from "./flows-voldesk-copy.js";
 import { flowlabBody, FLOWLAB_DESCRIPTION, FLOWLAB_STYLES, FLOWLAB_SCRIPTS } from "./flows-page-flowlab.js";
 import { NIGHT_GROUPS, changeTag, nightChip, nightSaid } from "./flows-neuron-night.js";
 
@@ -42,10 +48,12 @@ const reads = (...paths) => paths.map((path) => "/api/flows/" + path);
 export const FIRST_READS = Object.freeze({
   overview: reads("board?side=long", "board?side=short", "lk?k=market,vol,breadth,strips,strips:series,focus", "board?side=watch", "market", "flowalerts", "events", "scoretrack",
     "universe?cols=t,sec,chg,iv30p,ed,rd", "sector-premium", "news", "pulse", "regime", "focus"),
-  long: reads("board?side=long", "ideas"),
-  short: reads("board?side=short", "ideas"),
-  watch: reads("board?side=watch", "scoretrack"),
-  market: reads("flowalerts", "market", "sectors", "movers", "pulse", "board?side=long", "board?side=short", "regime", "universe", "lk?k=market,breadth,vol,strips"),
+  home: reads("board?side=long", "board?side=short", "lk?k=market,vol,breadth,strips,strips:series,focus", "board?side=watch", "market", "flowalerts", "events", "scoretrack",
+    "universe?cols=t,sec,chg,iv30p,ed,rd,tilt", "sector-premium", "news", "pulse", "tide-daily", "macro?part=strip", "focus"),
+  long: reads(...BOARDS_READS),
+  short: reads(...BOARDS_READS),
+  watch: reads(...MINE_READS),
+  market: reads("flowalerts", "market", "pulse", "regime", "universe", "tide-daily", "lk?k=market,breadth,vol,strips,strips:series"),
   moves: reads("universe?cols=t,sec,chg,iv30p,sig,f2,f3,ed,rd,mcap"),
   strategy: reads("payoffs"),
   ticker: reads("card?t={t}", "summary?t={t}", "card-x?t={t}", "hist?t={t}"),
@@ -92,6 +100,7 @@ const GLYPHS = {
   gamma: '<path d="M5 7c2.5 0 3.6 1.9 5 5.5L12 17l2-4.5C15.4 9 16.5 7 19 7"/><path d="M12 17c-1 1.4-1.1 3.1 0 3.4 1.1-.3 1-2 0-3.4"/>',
   vega: '<path d="M6 7l6 11c3.5-3 5.5-7 5.5-11"/>',
   expand: '<path d="M14 4h6v6M20 4l-6.5 6.5M10 20H4v-6M4 20l6.5-6.5"/>',
+  pop: '<path d="M13.5 5H19v5.5M19 5l-8 8M17.5 14v2.5a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2H10"/>',
   back: '<path d="M15 5l-7 7 7 7"/>',
   chev: '<path d="M6 9l6 6 6-6"/>',
   next: '<path d="M9 5l7 7-7 7"/>',
@@ -117,6 +126,7 @@ const GLYPHS = {
   market: '<path d="M5 19.5v-5M10 19.5V9M15 19.5v-7.5M20 19.5V5.5"/>',
   unusual: '<path d="M13.2 3 5.5 13.4h6L10.8 21l7.7-10.4h-6z"/>',
   flask: '<path d="M9.5 3.5h5M10.5 3.5v5.6L5.4 17.6A2 2 0 0 0 7.1 20.5h9.8a2 2 0 0 0 1.7-2.9l-5.1-8.5V3.5"/><path d="M7.6 14.5h8.8"/>',
+  payoff: '<path d="M3 17.5h3.4l3.4-9h4.4l3.4 9H21"/>',
   layers: '<path d="M12 4 3.5 8.4 12 12.8l8.5-4.4z"/><path d="M3.5 12.4 12 16.8l8.5-4.4"/><path d="M3.5 16.2 12 20.6l8.5-4.4"/>',
   bubble: '<path d="M6 5h12a2.5 2.5 0 0 1 2.5 2.5v7A2.5 2.5 0 0 1 18 17h-6.2l-4.3 3.4V17H6a2.5 2.5 0 0 1-2.5-2.5v-7A2.5 2.5 0 0 1 6 5z"/>',
   track: '<path d="M3 13h3.2l2.3-6 3.4 11 3.2-8.5 1.9 3.5H21"/>',
@@ -177,7 +187,7 @@ export const FLOWS_NAV = [
     { key: "short", href: "/flows/short/", label: "Bearish", glyph: "short", count: true },
   ] },
   { group: "Market", id: "railMarket", items: [
-    { key: "market", href: "/flows/market/", label: "Market", glyph: "market" },
+    { key: "market", href: "/flows/market/", label: "Market", glyph: "market", count: true },
     { key: "moves", href: "/flows/moves/", label: "Moves", glyph: "wave" },
     { key: "rotation", href: "/flows/rotation/", label: "Rotation", glyph: "quad" },
     { key: "flowlab", href: "/flows/flowlab/", label: "Flow Lab", glyph: "flask", ownerOnly: true },
@@ -188,7 +198,7 @@ export const FLOWS_NAV = [
     { key: "positioning", href: "/flows/positioning/", label: "Positioning", glyph: "stack", switched: true },
   ] },
   { group: "Tools", id: "railTools", items: [
-    { key: "strategy", href: "/flows/strategy/", label: "Strategy", glyph: "flask" },
+    { key: "strategy", href: "/flows/strategy/", label: "Strategy", glyph: "payoff" },
     { key: "desk", href: "/flows/desk/", label: "Premium desk", glyph: "layers" },
   ] },
 ];
@@ -201,7 +211,7 @@ const groupKeys = (id) => FLOWS_NAV.find((g) => g.id === id).items.map((it) => i
 
 export const FLOWS_TABS = Object.freeze([
   { href: "/flows/", label: "Home", glyph: "home", keys: ["overview"] },
-  { href: "/flows/long/", label: "Boards", glyph: "boards", group: "railBoards", keys: groupKeys("railBoards") },
+  { href: "/flows/long/", label: "Boards", glyph: "boards", group: "railBoards", keys: [...groupKeys("railBoards"), "watch"] },
   { href: "/flows/ticker/", label: "Search", glyph: "search", keys: ["ticker"], search: true },
   { href: "/flows/market/", label: "Market", glyph: "market", group: "railMarket", keys: groupKeys("railMarket") },
 ].map((tab) => Object.freeze({ ...tab, keys: Object.freeze(tab.keys) })));
@@ -264,7 +274,7 @@ const sidebar = (active, username) => {
   </div>
   <nav class="flows-rail" aria-label="Flows">${FLOWS_NAV.filter((g) => !g.only || g.only === active).map((g) => railGroup(g, active)).join("")}${RAIL_END}
     <nav class="fx-site" aria-label="Site">
-      <a href="/">Home</a><a href="/articles/">Articles</a><a href="/lab/">Lab</a><a href="/flows/" aria-current="true">Flows</a>
+      <a href="/">anilkaya.org</a><a href="/articles/">Articles</a><a href="/lab/">Lab</a><a href="/flows/" aria-current="true">Flows</a>
     </nav>
     <nav class="fx-site" aria-label="About Flows">
       <a href="/flows/atlas/">All pages</a><a href="/flows/2/">Flows 2</a><a href="/flows/about/">About</a>
@@ -457,7 +467,7 @@ function neuronVerdict(summary) {
 
 const pageHead = (title, active) => `
   <header class="flows-head${active === "ticker" ? " flows-head--quiet" : ""}"${active === "ticker" ? "" : " data-fx-hero"}>
-    <h1 id="fxTitle">${title}</h1>${["long", "short", "watch"].includes(active) ? '\n    <p class="bd-meta" id="bdMeta"></p>' : ""}
+    <h1 id="fxTitle">${title}</h1>
   </header>`;
 
 const UI_SCRIPT = `<script src="${v("/assets/js/flows-ui.js")}" defer></script>`;
@@ -497,12 +507,12 @@ ${sitePill()}
     <span class="fx-mark" aria-hidden="true">&#949;</span>
     <h1>Flows</h1>
     ${message}${name ? "<style>@supports selector(:user-invalid){.flows-auth__card:has(:user-invalid,:user-valid) .flows-alert{display:none}}</style>" : ""}
-    <form method="POST" action="/flows/login" class="flows-form">
-      <label for="u">Username</label>
-      <input id="u" name="username" type="text"${kept} autocomplete="username"
-             autocapitalize="none" autocorrect="off" spellcheck="false" required>
-      <label for="p">Password</label>
-      <input id="p" name="password" type="password" autocomplete="current-password"${focus} required>
+    <form method="POST" action="/flows/login" class="flows-form"${name ? " data-kept" : ""}>
+      <div class="fx-f is-u"><label for="u">Username</label>
+      <input id="u" name="username" type="text"${kept} placeholder="Username" autocomplete="username"
+             autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" required></div>
+      <div class="fx-f is-p"><label for="p">Password</label>
+      <input id="p" name="password" type="password" placeholder=" " enterkeyhint="go" autocomplete="current-password"${focus} required></div>
       <button type="submit" class="flows-submit">Sign in</button>
     </form>
     <p class="flows-auth__lede">By invitation. <a href="/flows/about/" style="display:inline-flex;align-items:center;min-height:24px">What Flows is</a></p>
@@ -538,11 +548,11 @@ const doorHero = () => `
     </div>
   </div>`;
 
-const doc = (title, description, body) => `${head(title, description, ["/assets/css/flows-public.css"])}
+const doc = (title, description, body, kind) => `${head(title, description, ["/assets/css/flows-public.css"])}
 <body class="flows-body">
 <a class="flows-skip" href="#docMain">Skip to content</a>
 ${sitePill()}
-<main class="fx-doc" id="docMain" tabindex="-1">
+<main class="fx-doc" data-doc="${kind}" id="docMain" tabindex="-1">
 ${body}
 </main>
 <script src="${v("/assets/js/nav.js")}" defer></script>
@@ -550,9 +560,15 @@ ${body}
 </html>`;
 
 export function aboutPage({ positioning = false, waterfall = false } = {}) {
+  const shown = { positioning, waterfall };
   return doc("Flows — About", "What Flows is: options-flow research for US equities, what it promises about its figures, and what it is not.", `
 ${doorHero()}
-  <p class="fx-doc-release" id="fxRelease">${brandMark(null)} <span><strong>Release ${RELEASE}.</strong> The middle number counts visual and feature updates; the last counts performance and data updates.</span></p>
+  <section class="fx-tools" aria-labelledby="aWhat">
+    <h2 id="aWhat">What it does</h2>
+    <ul>${toolPlates((id) => shown[id] !== false)}
+    </ul>
+    <p class="fx-tools-c">Drawings from stated formulas, not market data.</p>
+  </section>
   <section aria-labelledby="aFilm">
     <h2 id="aFilm">The walkthrough</h2>
     <figure class="fx-film">
@@ -560,29 +576,33 @@ ${doorHero()}
         <source src="/flows/about/film.mp4" type="video/mp4">
         <track kind="captions" srclang="en" label="English" src="/assets/img/flows-walkthrough-v2.vtt" default>
       </video>
-      <figcaption>A short walkthrough of real pages rendered from sample data. Figures are invented.</figcaption>
+      <figcaption>Real pages, rendered from sample data. Figures are invented.</figcaption>
     </figure>
   </section>
-  <section aria-labelledby="aWhat">
-    <h2 id="aWhat">What it does</h2>
+  <section aria-labelledby="aKeep">
+    <h2 id="aKeep">What it promises</h2>
     <ul>
-      <li><strong>Home.</strong> The session on one screen: the tide, the leaders on each side, what the feed flagged, what changed and who reports next.</li>${waterfall ? `
-      <li><strong>Waterfall.</strong> Option prints scored the moment they print, by a stated rule: bought on the ask side, out of the money, inside sixty days, larger than the open interest, on a single stock with no earnings report before it expires. A flag is a shape in the prints, not a claim about who traded or why. When a cluster of flags reaches the strong line, the Neuron writes a short note on it; the site prints every figure in it, and the note says whether a model or the rule worded it.</li>` : ""}
-      <li><strong>Boards.</strong> The names whose option flow leans bullish or bearish for the session, and the names that nearly qualified (the Watchlist).</li>
-      <li><strong>Market.</strong> The session tide, breadth, sectors, index ETFs, expiries and volatility, with the market-wide feeds.</li>
-      <li><strong>Moves.</strong> Every name's move today against its own typical day and against the day its options implied, with how often a move that size has happened in the last year, and each sector&#39;s median move beside the list of names.</li>
-      <li><strong>Rotation.</strong> Twelve funds placed by price against each other: how far each sits from its own norm and how fast that gap is moving, from stored daily closes. A state is named only when every window agrees.</li>
-      <li><strong>Flows 2.</strong> The first view of the next design: the whole session on one screen, from the same stored figures the other pages read.</li>
-      <li><strong>Flow Lab.</strong> The contracts behind a name's flow: a screener ranked by the site's own ratios, strike and Greek flow, price ladders, routing, lit prints and group flow, each with its unit or a dash and the reason.</li>
-      <li><strong>Ledger.</strong> The flagged option premium booked as a closed ledger: takers on one side, liquidity providers on the other, so every row and column sums to zero. It sets each sector's share against its market-cap share, with the bounds it can prove.</li>
-      <li><strong>Macro.</strong> Rates, currencies, commodities, crypto and futures on one screen, with prediction-market odds beside each scheduled release and seasonality shown with its intervals. A figure the feed does not carry is a dash with its reason.</li>
-      <li><strong>Events.</strong> Earnings, economic prints and FDA dates for the coming sessions, with the move each report is priced for.</li>
-      <li><strong>Political.</strong> Stocks that members of Congress disclosed buying or selling, in the dollar ranges the filings give, with how late each filing arrives.</li>${positioning ? `
-      <li><strong>Positioning.</strong> How a fixed set of 13F filers moved their book between sectors, what insiders did by sector, and where failures to deliver and short-sale volume sit.</li>` : ""}
-      <li><strong>Ticker.</strong> One name's dossier: price against the priced move, the dealer book, volatility, flow and positioning, and a written reading of how they fit together.</li>
-      <li><strong>Strategy, Premium desk and Ask.</strong> Option structures priced on the name's own smile, and questions answered from what has been published.</li>
-      <li><strong>All pages.</strong> Find each Flows tool available to your account.</li>
+      <li>Every figure carries its source and its age.</li>
+      <li>A figure that was not measured is withheld, never zero.</li>
+      <li>Each reading says whether a model or a template wrote it.</li>
+      <li>A sentence that adds a figure, a forecast or advice is refused.</li>
+      <li>Priced structures are a model&#39;s output, shown with its assumptions.</li>
     </ul>
+  </section>
+  <section aria-labelledby="aNot">
+    <h2 id="aNot">What it is not</h2>
+    <ul>
+      <li>Not investment advice, a recommendation or an offer, and not a broker.</li>
+      <li>Not a forecast. Past flow does not say what happens next.</li>
+      <li>Not real time unless a page says so.</li>
+      <li>Not free of error. Feed data can be late, revised or wrong.</li>
+      <li>Options can lose their whole value.</li>
+    </ul>
+  </section>
+  <section aria-labelledby="aFire">
+    <h2 id="aFire">Fire &amp; Forget&#8482;</h2>
+    <p>Fire &amp; Forget&#8482; is the part of Flows that runs without anyone choosing tickers. Each night it reads the options market for the whole universe. A live pass keeps the session&#39;s prices and alerts current.</p>
+    <p>A name it could not read is withheld, with the reason. It does not promise that every figure is fresh or right.</p>
   </section>
   <section aria-labelledby="aKeys">
     <h2 id="aKeys">Keyboard</h2>
@@ -592,32 +612,12 @@ ${doorHero()}
       <li>Tabs and switches take the arrow keys, <kbd>Home</kbd> and <kbd>End</kbd>.</li>
     </ul>
   </section>
-  <section aria-labelledby="aKeep">
-    <h2 id="aKeep">What it promises</h2>
-    <ul>
-      <li>Every figure carries its source and its age. A figure that was not measured is shown as withheld, never as zero.</li>
-      <li>Written readings are labelled as model wording or as a deterministic template. The model is asked to explain figures it was given; a sentence that adds a figure, a forecast or advice is refused.</li>
-      <li>Priced structures are the output of a model, shown with the assumptions behind them. They are not recommendations.</li>
-    </ul>
-  </section>
-  <section aria-labelledby="aFire">
-    <h2 id="aFire">Fire &amp; Forget&#8482;</h2>
-    <p>Fire &amp; Forget is the name for the part of Flows that runs without anyone choosing tickers. A nightly run reads the options market for the whole universe, a rotation gives each name a full card within a bounded number of nights, and a live pass keeps the session's prices and alerts current.</p>
-    <p>It promises that the work is scheduled, bounded and checked, and that a name it could not read is shown as withheld with the reason. It does not promise that every name is fresh at every moment, that the feed is never late, or that any figure is right.</p>
-  </section>
-  <section aria-labelledby="aNot">
-    <h2 id="aNot">What it is not</h2>
-    <ul>
-      <li>Not investment advice, a recommendation or an offer, and not a broker. It does not know your circumstances.</li>
-      <li>Not a forecast. Options can lose their whole value, and a reading of past flow does not say what happens next.</li>
-      <li>Not real time unless a page says so. Feed data can be late, revised or wrong.</li>
-    </ul>
-  </section>
   <section aria-labelledby="aAccess">
     <h2 id="aAccess">Access</h2>
     <p>Access is by assigned credential. To ask for one, use the contact links on the <a href="/">home page</a>.</p>
     <p class="fx-doc-actions"><a class="flows-submit" href="/flows/login/">Sign in</a></p>
-  </section>`);
+  </section>
+  <p class="fx-doc-release" id="fxRelease">${brandMark(null)} <span><strong>Release ${RELEASE}.</strong> The middle number counts features; the last counts fixes.</span></p>`, "about");
 }
 
 export function notFoundPage() {
@@ -625,9 +625,9 @@ export function notFoundPage() {
   <header class="fx-doc-h">
     <span class="fx-mark" aria-hidden="true">&#949;</span>
     <h1>Not found</h1>
-    <p class="fx-doc-lede">There is no Flows page at this address. It may have moved, been removed, or be open to the owner only.</p>
+    <p class="fx-doc-lede">There is no Flows page at this address. It may have moved, or be open to the owner only.</p>
   </header>
-  <p class="fx-doc-actions"><a href="/flows/">Flows home</a> <a href="/flows/about/">About Flows</a></p>`);
+  <p class="fx-doc-actions"><a href="/flows/">Home</a> <a href="/flows/about/">What Flows is</a></p>`, "card");
 }
 
 const homeBig = (id) => `<p class="hm-big" id="${id}N"><b class="hm-big-v ui-num" data-tone="silent">\u2014</b><span class="hm-big-c">not read yet</span></p>`;
@@ -650,22 +650,48 @@ const homeNetModule = (net) => net ? `
 
 const HOME_PAGES = [["now", "Now"], ["flow", "Flow"], ["names", "Names"], ["glance", "Glance"]];
 
+const playDay = (cls = "") => `<button type="button" class="hm-play${cls}" data-minute aria-haspopup="dialog"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><path d="M3 1.8v8.4L10 6z" fill="currentColor"/></svg><span>Play the day</span></button>`;
+
 const HOME_LEAD = `
   <div class="fx-bar-lead hm-head" id="hmHead">
     <h1 id="fxTitle">Session</h1>
     <p class="hm-meta"><time id="ccMetaDate"></time><span id="hmStale"></span><span id="ccMetaScreened" hidden></span></p>
+    ${playDay()}
   </div>`;
 
-const KPI_GLYPHS = {
-  bias: '<path d="M3 13h3.2l2.3-6 3.4 11 3.2-8.5 1.9 3.5H21"/>',
-  breadth: '<path d="M12 4 3.5 8.4 12 12.8l8.5-4.4z"/><path d="M3.5 12.4 12 16.8l8.5-4.4"/><path d="M3.5 16.2 12 20.6l8.5-4.4"/>',
-  pc: '<path d="M12 4.5v15M8 19.5h8M5.5 7.5h13"/><path d="M5.5 7.5 3 13.4a2.9 2.9 0 0 0 5 0zM18.5 7.5 16 13.4a2.9 2.9 0 0 0 5 0z"/>',
-};
-
 const homeKpi = (key, id, label) => `
-      <button type="button" class="hm-kpi" id="${id}" data-kpi="${key}" data-empty="pending" aria-haspopup="dialog" aria-controls="fxPop"><span class="hm-kpi-l"><svg class="ui-g" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${KPI_GLYPHS[key]}</svg><span class="hm-kpi-k">${label}</span></span><b class="hm-kpi-v" data-tone="silent">\u2014</b></button>`;
+      <button type="button" class="hm-kpi" id="${id}" data-kpi="${key}" data-empty="pending" aria-haspopup="dialog" aria-controls="fxPop"><span class="hm-kpi-l"><span class="hm-kpi-k">${label}</span></span><b class="hm-kpi-v" data-tone="silent">\u2014</b></button>`;
 
-function neuronBento(summary) {
+const homeTo = (title, href, said) => (href ? `<a class="hx-to" href="${href}" title="${said}">${title}${glyph("next")}</a>` : `<button type="button" class="hx-to" title="${said}" aria-haspopup="dialog">${title}${glyph("next")}</button>`);
+
+const homeMeta = (id, title) => `<button type="button" class="lx-meta" id="${id}M" data-bare aria-label="About ${title}" aria-haspopup="dialog" aria-controls="fxPop">${glyph("info")}</button>`;
+
+const homePane = (id, title, { page, kind, to = "", said, code = "", near = "", act = "" }) => `
+    <section class="ui-card ui-mod hx is-${kind}" id="${id}" data-page="${page}" aria-labelledby="${id}T">
+      <header class="ui-mod-h"${code ? ` data-code="${code}"` : ""}><h2 class="ui-mod-t" id="${id}T">${homeTo(title, to, said)}</h2>${near}${homeMeta(id, title)}<span class="ui-mod-sp"></span>${act}</header>
+      <div class="hx-b" id="${id}B"></div>
+    </section>`;
+
+const homeTide = `
+    <section class="ui-card ui-mod hx" id="hmHero" data-page="now" data-tide="session" aria-labelledby="hmHeroT">
+      <header class="ui-mod-h" data-code="TIDE"><h2 class="ui-mod-t" id="hmHeroT">${homeTo("Market tide", "/flows/market/#view=tide", "Open the market tide")}</h2>${homeMeta("hmHero", "Market tide")}<span class="hx-read" id="hmHeroR"></span><span class="ui-mod-sp"></span><div class="hx-seg" id="hmTideSeg"></div><span class="hx-when" id="hmTideState"></span></header>
+      <div class="hx-hero-h"><b class="hx-fig" id="hmTideV" data-tone="silent">\u2014</b><div class="hx-f" id="hmTideF"></div></div>
+      <div class="hx-hero-c"><div class="lx-plot hx-scrub" id="hmTide"></div><div class="lx-plot hx-scrub" id="hmTideD"></div></div>
+    </section>`;
+
+const homeBeams = (net) => net ? `
+    <section class="ui-card ui-mod hx" id="hmNet" data-page="flow" aria-labelledby="hmNetT">
+      <header class="ui-mod-h" data-code="NET"><h2 class="ui-mod-t" id="hmNetT">${homeTo("Flow network", "/flows/market/#view=network", "Open the flow network")}</h2><span class="ui-mod-sp"></span></header>
+      <div class="fn-host" id="hmNetHost"></div>
+      <i hidden data-defer="home-net" data-src="${v("/assets/js/flows-net.js")}"></i>
+      <i hidden data-defer="home-netbeam" data-src="${v("/assets/js/flows-lux-net.js")}"></i>
+    </section>` : "";
+
+const HOME_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const daysInWords = (text, year) => String(text).replace(/\b(20\d\d)-(\d\d)-(\d\d)\b/g, (iso, y, m, d) => (HOME_MONTHS[m - 1] ? HOME_MONTHS[m - 1] + " " + Number(d) + (y === year ? "" : ", " + y) : iso));
+const homeWord = (now) => { const p = phaseAt(now); return p && (p.phase === "rth" || lastCompletedSession(now) === p.day) ? "Today" : "Last session"; };
+
+function neuronBento(summary, year) {
   const has = Boolean(summary && typeof summary.text === "string" && summary.text.trim());
   const orb = `<span class="hm-verdict-g nn-orb nn-mirror is-44" aria-hidden="true"><i></i><i></i><i></i>${glyph("neuron")}</span>`;
   if (!has) {
@@ -681,12 +707,12 @@ function neuronBento(summary) {
       </div>
     </section>`;
   }
-  const text = String(summary.text).trim();
+  const text = daysInWords(String(summary.text).trim(), year);
   const cut = /^(.+?[.!?])(\s+[A-Z(\u2212+\-\d])/.exec(text);
   const headline = cut ? cut[1] : text;
   const rest = cut ? text.slice(cut[1].length).trim() : "";
   const at = typeof summary.generatedAt === "string" && summary.generatedAt ? summary.generatedAt : null;
-  const when = at ? `<time datetime="${escapeHTML(at)}">${escapeHTML(trtStamp(at) || "")}</time>` : "";
+  const when = at ? `<time datetime="${escapeHTML(at)}">${escapeHTML(daysInWords(trtStamp(at) || "", year))}</time>` : "";
   const night = nightShown(summary) ? nightParts(summary, { headline, rest, src: neuronProvenance(summary), at }) : null;
   const llm = night ? night.llm : summary.llm;
   const said = night ? night.more : rest;
@@ -700,64 +726,45 @@ function neuronBento(summary) {
         </div>
         <button class="hm-more" type="button" id="hmNeuronMore" aria-expanded="false" aria-controls="hmNeuronX" aria-haspopup="dialog" aria-label="More from the Neuron">${glyph("next")}</button>
       </div>
+      ${playDay(" is-tile")}
       <div class="hm-verdict-x" id="hmNeuronX" hidden>
         ${night ? night.list + night.src + night.tpl : `<p class="hm-verdict-src"${summary.llm && summary.model ? ` title="${escapeHTML(summary.model)}"` : ""}>${neuronProvenance(summary)}</p>`}
       </div>
     </section>`;
 }
 
-function homeBento({ username, summary, net }) {
-  return `${head("Flows \u2014 Home", "The market in one screen: the tide, the regime, both leaders, what changed and what reports next, every module at once.", net ? ["/assets/css/flows-home.css", "/assets/css/flows-nn.css", "/assets/css/flows-net.css", "/assets/css/flows-net-map.css"] : ["/assets/css/flows-home.css", "/assets/css/flows-nn.css"], "overview")}
-${shell("Session", "overview", username, `
+function homeBento({ username, summary, net, now }) {
+  const word = homeWord(now);
+  return `${head("Flows \u2014 Home", "The market in one screen: the tide, the regime, both leaders, what changed and what reports next, every module at once.", ["/assets/css/flows-nn.css"], "home")}
+${shell(word, "overview", username, `
   <div class="hm" id="hm" data-bento>
   <p class="visually-hidden" id="flowsStatus" role="status">Loading the latest session\u2026</p>
   <p class="visually-hidden" id="flowsStale" role="status" hidden></p>
+  <nav class="hx-strip" id="hmStrip" aria-label="Markets"></nav>
   <div class="hm-pager" id="hmPager" role="group" aria-label="Home pages" hidden>${HOME_PAGES.map(([k, t], i) => `<button type="button" data-page="${k}"${i === 0 ? ' aria-current="true"' : ""}>${t}</button>`).join("")}</div>
-  <div class="hm-stage" id="hmStage" data-page="now" data-bento${net ? " data-net" : ""}>
-    <section class="ui-card hm-hero" id="hmHero" data-page="now" data-tide="session" aria-labelledby="hmHeroT">
-      <header class="ui-mod-h hm-tide-h"><h2 class="ui-mod-t hm-hero-t" id="hmHeroT">Market tide</h2><span class="ui-mod-sp"></span><div class="hm-seg" id="hmTideSeg"></div><span id="hmTideState"></span></header>
-      <div class="hm-hero-in">
-        <div class="hm-hero-id">
-          <div class="hm-hero-v" id="hmTideV" data-tone="silent">\u2014</div>
-          <div class="hm-hero-sub"><div class="hm-hero-cap" id="hmTideCap"></div><p class="hm-cw" id="hmTideCw" hidden></p></div>
-          <div class="hm-hero-legs" id="hmTideLegs"></div>
-        </div>
-        <div class="hm-hero-chart" id="hmTide"></div>
-        <div class="hm-hero-chart hm-tide-d" id="hmTideD" hidden></div>
-      </div>
-    </section>
+  <div class="hm-stage" id="hmStage" data-page="now" data-bento${net ? " data-net" : ""}>${homeTide}
     <div class="hm-kpis" id="hmKpis" data-page="now" role="group" aria-label="Session readings">${homeKpi("bias", "hmKpiBias", "Flow bias")}${homeKpi("breadth", "hmKpiBreadth", "Breadth")}${homeKpi("pc", "hmKpiPc", "Put/Call")}
     </div>
-${neuronBento(summary)}
-    <i hidden data-defer="nn-orb" data-src="${v("/assets/js/flows-nn-orb.js")}"></i>
-${homeModule("hmNews", "Headlines", "ccNews", { page: "now", sub: `<span class="hm-count" id="ccNewsSub"></span>` })}
-${homeNetModule(net)}
-${homeModule("hmBull", "Bullish", "ccBull", { page: "names", big: true, sub: `<a class="hm-count cc-bull" href="/flows/long/" id="ccBullSub" hidden></a>` })}
-${homeModule("hmBear", "Bearish", "ccBear", { page: "names", big: true, sub: `<a class="hm-count cc-bear" href="/flows/short/" id="ccBearSub" hidden></a>` })}
-${homeModule("hmLeaders", "Leaders", "ccLeaders", { page: "glance", big: true, sub: `<span class="hm-when" id="ccLeadersWhen"></span>`, seg: `<div class="hm-seg" id="ccLeadSeg"></div>` })}
-${homeModule("hmLean", "Sectors", "ccLean", { page: "flow", big: true, nofit: true, sub: `<span class="hm-count" id="ccLeanSub"></span>`, seg: `<div class="hm-seg" id="ccLeanSeg"></div>` })}
-${homeModule("hmMetals", "Metals", "ccMetals", { page: "glance", sub: `<span class="hm-when" id="ccMetalsWhen"></span>` })}
-${homeModule("hmVol", "Volatility", "ccVol", { page: "glance" })}
-${homeModule("hmChg", "What changed", "ccChg", { page: "glance", sub: `<span class="hm-count" id="ccChgSub"></span>`,
-    body: `<div class="hm-body" id="ccChg"><div id="ccChgStats"></div><div class="hm-spine" id="spinePlot" data-more></div><div id="ccChgNote" data-more></div><div id="ccChgList" data-more></div></div>` })}
-${homeModule("hmEvents", "Reporting", "ccEvents", { page: "glance", big: true, sub: `<a class="hm-count" href="/flows/events/" id="ccEventsSub"></a>` })}
-${homeModule("hmWatch", "Nearly in", "ccWatch", { page: "glance", big: true, sub: `<a class="hm-count" href="/flows/watch/" id="ccWatchSub"></a>` })}
+${neuronBento(summary, etDayOf(now).slice(0, 4))}
+    <i hidden data-defer="nn-orb" data-src="${v("/assets/js/flows-nn-orb.js")}"></i>${homePane("hmNews", "Headlines", { page: "now", kind: "l", said: "Open every headline" })}${homeBeams(net)}${homePane("hmBull", "Bullish", { page: "names", kind: "t", code: "BULL", to: "/flows/long/", said: "Open the bullish board" })}${homePane("hmBear", "Bearish", { page: "names", kind: "t", code: "BEAR", to: "/flows/short/", said: "Open the bearish board" })}${homePane("hmLeaders", "Leaders", { page: "names", kind: "t", said: "Open every leader" })}${homePane("hmLean", "Sectors", { page: "flow", kind: "p", code: "SECT", to: "/flows/market/#view=sectors", said: "Open the sector tides", act: '<div class="hx-seg" id="hmLeanS"></div>' })}${homePane("hmMetals", "Metals", { page: "glance", kind: "l", code: "ROT", to: "/flows/rotation/", said: "Open the rotation of the metal funds" })}${homePane("hmVol", "Volatility", { page: "glance", kind: "p", code: "VOL", to: "/flows/market/#view=voldesk", said: "Open the volatility desk" })}${homePane("hmChg", "What changed", { page: "glance", kind: "p", said: "Open every name that changed side" })}${homePane("hmEvents", "Reporting", { page: "glance", kind: "t", code: "EARN", to: "/flows/events/", said: "Open the calendar of reports" })}${homePane("hmWatch", "Nearly in", { page: "glance", kind: "l", code: "WATCH", to: "/flows/watch/", said: "Open the watch board" })}
   </div>
   </div>
-
-  <i hidden data-defer="home-below" data-src="${v("/assets/js/flows-overview-below.js")}"></i>
-  <i hidden data-defer="home-tide" data-src="${v("/assets/js/flows-overview-tide.js")}"></i>
-`, { chrome: false, bar: HOME_LEAD })}
-${UI_CHART_SCRIPTS}
+  <i hidden data-defer="minute" data-src="${v("/assets/js/flows-light.js")}" data-css="${v("/assets/css/flows-minute.css")}" id="mnGroup"></i>
+  <i hidden data-defer="minute" data-src="${v("/assets/js/flows-minute-model.js")}"></i>
+  <i hidden data-defer="minute" data-src="${v("/assets/js/flows-minute-art.js")}"></i>
+  <i hidden data-defer="minute" data-src="${v("/assets/js/flows-minute.js")}"></i>
+`, { chrome: false, bar: HOME_LEAD.replace(">Session<", `>${word}<`) })}
+${UI_SCRIPT}
 <script src="${v("/assets/js/flows-fresh.js")}" defer></script>
 <script src="${v("/assets/js/flows-rt.js")}" defer></script>
 <script src="${v("/assets/js/flows-overview.js")}" defer></script>
+<script src="${v("/assets/js/flows-minute-boot.js")}" defer></script>
 </body>
 </html>`;
 }
 
-export function overviewPage({ username = "", summary = null, net = false, design = false } = {}) {
-  if (design === true) return homeBento({ username, summary, net });
+export function overviewPage({ username = "", summary = null, net = false, design = false, now = Date.now() } = {}) {
+  if (design === true) return homeBento({ username, summary, net, now });
   return `${head("Flows \u2014 Home", "The market in one screen: the tide, the regime, both leaders, what changed and what reports next, every module at once.", net ? ["/assets/css/flows-home.css", "/assets/css/flows-nn.css", "/assets/css/flows-net.css", "/assets/css/flows-net-map.css"] : ["/assets/css/flows-home.css", "/assets/css/flows-nn.css"], "overview")}
 ${shell("Session", "overview", username, `
   <div class="hm" id="hm">
@@ -807,63 +814,22 @@ ${UI_CHART_SCRIPTS}
 </html>`;
 }
 
-const SECTOR_GLYPHS = {
-  tech: '<rect x="7" y="7" width="10" height="10" rx="2.2"/><path d="M10 3.5v3M14 3.5v3M10 17.5v3M14 17.5v3M3.5 10h3M3.5 14h3M17.5 10h3M17.5 14h3"/>',
-  health: '<path d="M9.6 4h4.8v5.6H20v4.8h-5.6V20H9.6v-5.6H4V9.6h5.6z"/>',
-  fin: '<path d="M4 20h16M5.5 17h13M7 10.5V17M10.3 10.5V17M13.7 10.5V17M17 10.5V17M3.8 9.5 12 4.5l8.2 5z"/>',
-  disc: '<path d="M5.6 8.5h12.8l-1.1 11.5H6.7z"/><path d="M9 8.5V7a3 3 0 0 1 6 0v1.5"/>',
-  staples: '<path d="M4 9.5h16l-1.9 10H5.9z"/><path d="M8.5 9.5 11 4.5M15.5 9.5 13 4.5"/>',
-  ind: '<circle cx="12" cy="12" r="3.2"/><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3M6 6l2.1 2.1M15.9 15.9 18 18M6 18l2.1-2.1M15.9 8.1 18 6"/>',
-  energy: '<path d="M12 3.5c1 3.4 5 5.2 5 9.8a5 5 0 0 1-10 0c0-2.5 1.3-3.9 2.5-5.2.3 1.5 1 2.5 2.1 3C11.4 8.6 11 6.2 12 3.5z"/>',
-  mat: '<path d="M12 3.8 19.2 7.7v8.6L12 20.2l-7.2-3.9V7.7z"/><path d="M4.8 7.7 12 11.6l7.2-3.9M12 11.6v8.6"/>',
-  re: '<path d="M4 10.4 12 4l8 6.4V19a1.2 1.2 0 0 1-1.2 1.2H14.5v-5.4h-5v5.4H5.2A1.2 1.2 0 0 1 4 19z"/>',
-  util: '<path d="M9 3.5v4.5M15 3.5v4.5M6.5 8h11v3a5.5 5.5 0 0 1-11 0z"/><path d="M12 16.5v4"/>',
-  comm: '<circle cx="12" cy="12" r="1.8"/><path d="M8.6 8.6a4.8 4.8 0 0 0 0 6.8M15.4 8.6a4.8 4.8 0 0 1 0 6.8M5.7 5.7a8.9 8.9 0 0 0 0 12.6M18.3 5.7a8.9 8.9 0 0 1 0 12.6"/>',
-  none: '<circle cx="12" cy="12" r="3"/>',
-};
-
-const SECTOR_SPRITE = `<svg class="ui-sprite" aria-hidden="true" focusable="false" width="0" height="0">${
-  Object.entries(SECTOR_GLYPHS).map(([k, d]) => `<symbol id="g-sec-${k}" viewBox="0 0 24 24">${d}</symbol>`).join("")}</svg>`;
-
-const BOARD_SIDES = [
-  { key: "long", href: "/flows/long/", label: "Bullish", glyph: "long" },
-  { key: "short", href: "/flows/short/", label: "Bearish", glyph: "short" },
-  { key: "watch", href: "/flows/watch/", label: "Watch", glyph: "star" },
-];
-
-const boardBody = (key, { status, body, label }) => `
-  <nav class="bd-sides" aria-label="Boards">${BOARD_SIDES.map((b) =>
-    `<a href="${b.href}"${b.key === key ? ' aria-current="page"' : ""}>${glyph(b.glyph)}<span>${b.label}</span></a>`).join("")}</nav>
-  <div class="bd-hero" id="bdHero"><div class="ui-chips-w bd-hero-sk" aria-hidden="true"><div class="ui-chips"><span class="ui-gchip"><span class="ui-gchip-g"></span><span class="ui-chip-v">\u00a0</span><span class="ui-chip-l">\u00a0</span></span></div></div></div>
-  <section class="ui-card ui-mod bd-mod" id="bdMod" aria-labelledby="bdModT">
-    ${SECTOR_SPRITE}
-    <p class="visually-hidden" id="${status}" role="status">Loading the latest session\u2026</p>
-    <header class="ui-mod-h"><h2 class="ui-mod-t" id="bdModT">${key === "watch" ? "Near the edge" : "Names"}</h2><span class="ui-mod-sp"></span></header>
-    <div class="bd-tools" id="bdTools"></div>
-    <div class="bd-table" id="bdTable" data-board="${key === "watch" ? "watch" : "side"}" role="table" aria-label="${label}" aria-describedby="${status}">
-      <div class="bd-head" role="rowgroup"><div class="bd-row bd-hrow" role="row" id="bdHead"></div></div>
-      <div class="bd-body" role="rowgroup" id="${body}" aria-busy="true"></div>
-    </div>
-    ${key === "watch" ? "" : '<div class="bd-map" id="bdMap" hidden></div>'}
-    <div class="bd-empty" id="bdEmpty" hidden></div>
-  </section>
-`;
-
-export function sidePage({ username = "", side = "long" } = {}) {
-  const bear = side === "short";
-  const title = bear ? "Bearish candidates" : "Bullish candidates";
-  const lede = bear
-    ? "Names leaning bearish this session, ranked by score."
-    : "Names leaning bullish this session, ranked by score.";
-  return `${head("Flows \u2014 " + title, lede, ["/assets/css/flows-boards.css"], bear ? "short" : "long")}
-${shell(bear ? "Bearish" : "Bullish", bear ? "short" : "long", username,
-    boardBody(bear ? "short" : "long", { status: "flowsStatus", body: "flowsBody", label: "Ranked candidates" }))}
-${UI_CHART_SCRIPTS}
+const boardDocument = (view, username) => {
+  const b = BOARD_VIEWS.find((x) => x.key === view) || BOARD_VIEWS[0];
+  return `${head("Flows \u2014 " + b.title, b.description, [], b.key)}
+${shell(b.tab === "Mine" ? "Watchlist" : b.tab, b.key, username, boardsBody(v, b.key), { chrome: false })}
+${UI_SCRIPT}
+<script src="${v("/assets/js/flows-fresh.js")}" defer></script>
 <script src="${v("/assets/js/flows-rt.js")}" defer></script>
 <script src="${v("/assets/js/flows-export.js")}" defer></script>
-<script src="${v("/assets/js/flows-board.js")}" defer></script>
+<script src="${v("/assets/js/flows-boards-model.js")}" defer></script>
+<script src="${v("/assets/js/flows-boards.js")}" defer></script>
 </body>
 </html>`;
+};
+
+export function sidePage({ username = "", side = "long" } = {}) {
+  return boardDocument(side === "short" ? "short" : "long", username);
 }
 
 export function deskPage({ username = "" } = {}) {
@@ -1172,109 +1138,18 @@ export function deskPage({ username = "" } = {}) {
 }
 
 export function watchPage({ username = "" } = {}) {
-  const lede = "Scored names that did not clear the band on either side, " +
-    "ranked by how close they came. Nothing here is a candidate.";
-  return `${head("Flows \u2014 Watch", lede, ["/assets/css/flows-boards.css"], "watch")}
-${shell("Watchlist", "watch", username,
-    boardBody("watch", { status: "watchStatus", body: "watchBody", label: "Names inside the dead band" }))}
-${UI_CHART_SCRIPTS}
-<script src="${v("/assets/js/flows-rt.js")}" defer></script>
-<script src="${v("/assets/js/flows-export.js")}" defer></script>
-<script src="${v("/assets/js/flows-board.js")}" defer></script>
-</body>
-</html>`;
+  return boardDocument("watch", username);
 }
-
-const marketModule = (id, title, bodyId, { sub = "", seg = "", body = "", short = "" } = {}) => `
-    <section class="ui-card ui-mod mk-mod" id="${id}" aria-labelledby="${id}T"${short ? ` data-short="${short}"` : ""}>
-      <header class="ui-mod-h"><h2 class="ui-mod-t" id="${id}T">${title}</h2><span class="ui-mod-sp"></span>${sub}${seg}</header>
-      ${body || `<div class="mk-body" id="${bodyId}"></div>`}
-    </section>`;
-
-const dossier = (t) => `<a class="mk-dossier" href="/flows/ticker/?t=${t}">Dossier</a>`;
 
 const INDEX_NAV = `<nav class="fx-index" id="fxIndex" aria-label="On this page" hidden></nav>`;
 
-const MARKET_TABS = (scenes, voldesk = false) => [
-  ["floor", "Floor"], ["session", "Session"], ["tide", "Tide"], ["sectors", "Sectors"], ["indices", "Indices"], ...(voldesk ? [["voldesk", VD_COPY["title.tab"]]] : []), ["network", "Network"],
-  ["extremes", "Extremes"], ...(scenes ? [["relations", "Relations"]] : []), ["prints", "Prints"], ["context", "Context"],
-];
-
-export function marketPage({ username = "", owner = false, scenes = false, voldesk = false, funds = false } = {}) {
-  const tabs = MARKET_TABS(scenes, voldesk);
-  const panel = (key, body) => `
-    <div class="mk-panel" role="tabpanel" id="mkP-${key}" aria-labelledby="mkT-${key}" data-panel="${key}"${key === "floor" ? "" : " inert"}>${body}
-    </div>`;
-  return `${head("Flows \u2014 Market", "The market in one screen: the session tide, breadth, sectors, index ETFs, the flow network, extremes, relations and the market-wide feeds, each a tab.", ["/assets/css/flows-market.css", "/assets/css/flows-net-map.css", "/assets/css/flows-popout.css"], "market")}
-${shell("Market", "market", username, `
-  <div class="mk" id="mk"${funds ? ' data-funds="on"' : ""}>
-  <div class="mk-top">
-  <header class="flows-head mk-head" data-fx-hero>
-    <h1 id="fxTitle">Market</h1>
-    <p class="mk-meta" id="mkMeta"></p><span id="mkStalePill"></span>
-  </header>
-  <p class="visually-hidden" id="mktStatus" role="status">Loading the session\u2026</p>
-  <p class="visually-hidden" id="mktStale" role="status" hidden></p>
-  <p class="visually-hidden" id="mkPulseStamp"></p>
-  <div class="mk-tabs${voldesk ? " mk-dn" : ""}" role="tablist" aria-label="Market views" id="mkTabs">${tabs.map(([k, t], i) => `<button type="button" role="tab" id="mkT-${k}" aria-controls="mkP-${k}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}" data-tab="${k}">${t}</button>`).join("")}</div>
-  </div>
-  <section class="mk-hero" id="mkHero" aria-label="The market at a glance"></section>
-  <div class="mk-sub" id="mkSub" role="tablist" aria-label="Modules in this view" hidden></div>
-  <div class="mk-stage" id="mkStage" data-view="floor">
-${panel("floor", `
-${marketModule("mkFloorCard", "Trading floor", "mkFloor", { sub: `<span class="mk-fl-sub" id="mkFloorSub">Funds, sector ETFs, other classes</span>`, seg: `<div class="mk-segc" id="mkFloorSeg"></div>` })}`)}
-${panel("session", `
-${marketModule("mkRiverCard", "Session", "mkRiver", { sub: `<span class="mk-rv-sub" id="mkRiverSub">Flow by sector lane and minute</span>` })}`)}
-${panel("tide", `
-${marketModule("mkTideCard", "Tide", "mkTide", { seg: `<div class="mk-segc" id="mkTideSeg"></div>`, body: `<div class="mk-body"><div id="mkTideLegs"></div><div id="mkTide"></div></div>` })}
-${marketModule("mkBreadthCard", "Breadth", "", { body: `<div class="mk-body"><div id="mktTilt"></div><div id="mktBreadth"></div></div>` })}
-${marketModule("mkTapeCard", "Prints", "mktTape")}`)}
-${panel("sectors", `
-${marketModule("mkSecTidesCard", "Sector net tides", "mkSecTides", { short: "Net tides" })}
-${marketModule("mkSectorsCard", "Momentum", "mktSectors")}
-${marketModule("mkGroupsCard", "Groups", "mkGroups")}`)}
-${panel("indices", `
-${["SPY", "QQQ", "IWM"].map((t) => marketModule("mkEtf" + t + "Card", t, "mkEtf" + t, { sub: dossier(t) })).join("")}
-${marketModule("mkExpiryCard", "Expiry", "mkExpiry")}
-${marketModule("mkVolCard", "Volatility", "mkVol")}`)}${voldesk ? panel("voldesk", `
-${marketModule("mkVdTermCard", VD_COPY["title.term"], "mkVdTerm", { short: "Term", seg: `<div class="mk-segc" id="mkVdTermSeg"></div>` })}
-${marketModule("mkVdIvrvCard", VD_COPY["title.ivrv"], "mkVdIvrv", { short: "Implied" })}
-${marketModule("mkVdCorrCard", VD_COPY["title.matrix"], "mkVdCorr", { short: "Correlation", seg: `<div class="mk-segc" id="mkVdCorrSeg"></div>` })}
-${marketModule("mkVdCharCard", VD_COPY["title.character"], "mkVdChar", { short: "Character" })}`) : ""}
-${panel("network", `
-${marketModule("mkNetCard", "Flow network", "mkNet", { sub: `<button type="button" class="mk-pop" id="mkNetPop" aria-label="Pop out the flow network into its own window" hidden>Pop out</button>`, seg: `<div class="mk-segc" id="mkNetSeg"></div>` })}`)}
-${panel("extremes", `
-${marketModule("mkMoversCard", "Extremes", "mktMovers", { seg: `<div class="mk-segc mk-seg-phone" id="mkMoversSeg"></div>`,
-    body: `<div class="mk-body" id="mktMovers" data-lens="ivdays"></div>` })}
-${scenes ? marketModule("mkSkylineCard", "Move skyline", "mkSkyline") : ""}`)}${scenes ? panel("relations", `
-${marketModule("mkRelationsCard", "Relations", "mkRelations")}`) : ""}
-${panel("prints", `
-${marketModule("mkOiCard", "Open interest", "mkOi", { short: "Open int" })}
-${marketModule("mkDarkCard", "Dark pool", "mkDark")}
-${marketModule("mkImpactCard", "Net impact", "mkImpact")}
-${marketModule("mkVolumeCard", "Volume", "mkVolume", { seg: `<div class="mk-segc" id="mkVolumeSeg"></div>` })}`)}
-${panel("context", `
-${marketModule("mkAgainstCard", "Against the prints", "mktAgainst", { short: "Against" })}
-${marketModule("mkAdvCard", "Advancers", "mkAdv", { short: "Adv/Dec" })}
-${marketModule("mkRadarCard", "Radar", "mkRadar", { seg: `<div class="mk-segc" id="mkRadarSeg"></div>` })}
-${marketModule("mkInsidersCard", "Insiders", "mkInsiders")}
-${marketModule("mkSeasonCard", "Seasonality", "mkSeason", { short: "Season", seg: `<div class="mk-segc" id="mkSeasonSeg"></div>` })}`)}
-  </div>
-  </div>
-  <i hidden data-defer="floor" data-src="${v("/assets/js/flows-market-floor.js")}"></i>
-  <i hidden data-defer="river" data-src="${v("/assets/js/flows-market-river.js")}"></i>
-  <i hidden data-defer="market-below" data-src="${v("/assets/js/flows-market-below.js")}"></i>
-  <i hidden data-defer="net" data-src="${v("/assets/js/flows-net.js")}"></i>
-  <i hidden data-defer="netmap" data-src="${v("/assets/js/flows-net-map.js")}"></i>${voldesk ? `
-  <i hidden data-defer="voldesk" data-src="${v("/assets/js/flows-voldesk.js")}" data-css="${v("/assets/css/flows-voldesk.css")}"></i>` : ""}${scenes ? `
-  <i hidden data-defer="skyline" data-src="${v("/assets/js/flows-skyline.js")}"></i>
-  <i hidden data-defer="relations" data-src="${v("/assets/js/flows-relations.js")}"></i>` : ""}
-  <p class="visually-hidden" id="mkPulseFoot"></p>
-  <p class="visually-hidden" id="mktFoot"></p>
-`, { chrome: false })}
-${UI_CHART_SCRIPTS}
+export function marketPage({ username = "", funds = false } = {}) {
+  return `${head("Flows \u2014 Market", MARKET_DESCRIPTION, [], "market")}
+${shell("Market", "market", username, marketBody(v, { funds }), { chrome: false })}
+${UI_SCRIPT}
 <script src="${v("/assets/js/flows-fresh.js")}" defer></script>
 <script src="${v("/assets/js/flows-rt.js")}" defer></script>
+<script src="${v("/assets/js/flows-market-model.js")}" defer></script>
 <script src="${v("/assets/js/flows-market.js")}" defer></script>
 </body>
 </html>`;
@@ -1343,45 +1218,18 @@ const feedHead = (key, title, meta = "") => `
     <p class="fd-meta" id="${key}Meta">${meta}</p>
   </header>`;
 
-const ER_CHIP = `<span class="er-chip" title="The Risk, New issues, Policy and Halts views"><svg class="ui-g er-vg" aria-hidden="true" focusable="false"><use href="#g-live"/></svg>Event risk</span>`;
-
-const ER_TABS = Object.freeze([["week", "Week", "evWeekCard"], ["earn", "Earnings", "evEarnCard"], ["risk", "Risk", "erRiskCard"], ["macro", "Macro", "evMacroCard"], ["fda", "FDA", "evFdaCard"], ["issues", "New issues", "erIssuesCard"], ["policy", "Policy", "erPolicyCard"], ["halts", "Halts", "erHaltsCard"], ["react", "Reaction", "evReactCard"]]);
-
-const erSkeleton = (n, what) => `<p class="er-load" data-er-load>${what}</p>${Array.from({ length: n }, () => `<div class="er-sk" aria-hidden="true"><i></i><i></i><i></i></div>`).join("")}`;
-
-export function eventsPage({ username = "", eventrisk = false, halts = false, odds = false } = {}) {
-  return `${head("Flows — Events", "What reports next, what is priced into it, and what else is on the calendar.", FEEDS_CSS)}
-${shell("Events", "events", username, `${feedHead("ev", "Events", eventrisk ? ER_CHIP : "")}
-  <p class="visually-hidden" id="evStatus" role="status">Loading the calendar…</p>
-  <div class="fd-about" id="evAbout" hidden>
-    <p>What the screened universe reports next, what the option market is charging for it,
-    and what else is scheduled: economic prints and FDA dates.</p>
-    <p>Gated: the board was FORBIDDEN from scoring a name that reports inside the gate window.
-    It is not a low score. There is no score under it at all.</p>
-    <p>Every day count is measured from the run&#39;s own session date; every price is the last
-    completed session&#39;s close. Nothing here is a forecast.</p>
-  </div>
-  <div class="fd-chips" id="evChips"></div>
-${feedTabs(eventrisk ? ER_TABS : [["week", "Week", "evWeekCard"], ["earn", "Earnings", "evEarnCard"], ["macro", "Macro", "evMacroCard"], ["fda", "FDA", "evFdaCard"], ["react", "Reaction", "evReactCard"]])}
-  <div class="fd-stage" id="fdStage" data-view="week">
-${feedModule("evWeekCard", "Week ahead", `<div class="fd-body" id="evWeek"></div>`, { tab: "week" })}
-${feedModule("evEarnCard", "Earnings", `<div class="fd-body" id="evEarn"></div>`, { tab: "earn" })}${eventrisk ? feedModule("erRiskCard", "Report risk", `<div class="fd-body er-body" id="erRisk">${erSkeleton(1, "Loading the event-risk read.")}</div>`, { tab: "risk" }) : ""}
-${feedModule("evMacroCard", "Macro", `<div class="fd-body" id="evMacro"></div>`, { tab: "macro" }).replace('id="evMacroCard"', odds ? 'id="evMacroCard" data-odds="on"' : 'id="evMacroCard"')}
-${feedModule("evFdaCard", "FDA", `<div class="fd-body" id="evFda"></div>`, { tab: "fda" })}${eventrisk ? `
-${feedModule("erIssuesCard", "New issues", `<div class="fd-body er-body" id="erIssues">${erSkeleton(1, "Loading the event-risk read.")}</div>`, { tab: "issues" })}
-${feedModule("erPolicyCard", "Policy calendar", `<div class="fd-body er-body" id="erPolicy">${erSkeleton(1, "Loading the event-risk read.")}</div>`, { tab: "policy" })}
-${feedModule("erHaltsCard", "Halts", `<div class="fd-body er-body" id="erHalts">${erSkeleton(1, "Loading the event-risk read.")}</div>`, { tab: "halts" })}` : ""}
-${feedModule("evReactCard", "Reaction", `<div class="fd-body" id="evReact"></div>`, { tab: "react" })}
-  </div>
-`, { chrome: false })}${eventrisk ? `
-<dialog class="er-sheet" id="erDrill" aria-labelledby="erDrillT"><div class="er-sheet-in"><header><h2 id="erDrillT">Detail</h2><button type="button" class="er-x" data-er-close>Close</button></header><div class="er-sheet-b" id="erDrillB"></div></div></dialog>
-${halts ? `<i hidden data-defer="er" data-src="${v("/assets/js/flows-rt.js")}"></i>
-` : ""}<i hidden data-defer="er" data-src="${v("/assets/js/flows-er.js")}" data-css="${v("/assets/css/flows-er.css")}" id="erDefer" data-halts="${halts ? "on" : "off"}"></i>` : ""}
-${UI_SCRIPT}
-<script src="${v("/assets/js/flows-feed-os.js")}" defer></script>
-<script src="${v("/assets/js/flows-events.js")}" defer></script>
-</body>
-</html>`;
+export function eventsPage({ username = "", eventrisk = false, halts = false, odds = false, now = Date.now() } = {}) {
+  return flowsDocument({
+    title: "Events",
+    description: EVENTS_DESCRIPTION,
+    active: "events",
+    username,
+    chrome: false,
+    scripts: EVENTS_SCRIPTS,
+    body: eventsBody({ eventrisk, halts, odds, sessions: sessionCalendar(now), past: pastSessions(now) }) + (eventrisk && halts ? `
+  <i hidden data-defer="ev-halts" data-src="${v("/assets/js/flows-rt.js")}"></i>` : "") + `
+  <i hidden data-defer="events-views" data-src="${v(EVENTS_DEFER)}"></i>`,
+  });
 }
 
 export function movesPage({ username = "" } = {}) {
@@ -1487,41 +1335,12 @@ export function flows2Page({ username = "" } = {}) {
 export function rotationPage({ username = "" } = {}) {
   return flowsDocument({
     title: "Rotation",
-    description: "Each fund's price, or its option flow, against the other funds: how far it sits from its own norm and how fast that gap is moving.",
+    description: ROTATION_DESCRIPTION,
     active: "rotation",
     username,
     chrome: false,
-    styles: ["/assets/css/flows-rotation.css"],
-    scripts: ["/assets/js/flows-rotation.js"],
-    body: `
-  <p class="visually-hidden" id="rtStatus" role="status">Loading the stored closes\u2026</p>
-  <div class="rt" id="rt">
-    <div class="rt-title" data-fx-hero>
-      <h1 id="fxTitle">Rotation</h1>
-      <div class="rt-stamp" id="rtStamp"></div>
-      <div class="rt-chips"><span class="rt-chip">Funds vs each other \u00b7 not a forecast</span></div>
-      <button type="button" class="rt-ibtn" id="rtInfoBtn" aria-label="How to read this page" aria-haspopup="dialog">${glyph("info")}</button>
-    </div>
-    <div class="rt-seg3" role="tablist" aria-label="Panels" id="rtSeg3">
-      <button type="button" role="tab" aria-selected="true" aria-controls="rtMain" data-v="plane">Plane</button><button type="button" role="tab" aria-selected="false" aria-controls="rtList" data-v="funds">Funds</button><button type="button" role="tab" aria-selected="false" aria-controls="rtCard" data-v="detail">Detail</button>
-    </div>
-    <div class="rt-stage" id="rtStage" data-view="plane">
-      <section class="rt-panel rt-main" id="rtMain" aria-label="The plane">
-        <div class="rt-ph">
-          <div class="rt-ctl"><span id="rtLensL">Lens</span><div class="rt-seg" role="group" aria-labelledby="rtLensL" id="rtLens"><button type="button" data-lens="prices" aria-pressed="true">Prices</button><button type="button" data-lens="flows" aria-pressed="false" disabled title="Flows: loading the stored flow">Flows</button></div></div>
-          <div class="rt-ctl"><span id="rtNormL">Norm</span><div class="rt-seg" role="group" aria-labelledby="rtNormL" id="rtNorm"></div></div>
-          <div class="rt-ctl"><span id="rtVelL">Velocity</span><div class="rt-seg" role="group" aria-labelledby="rtVelL" id="rtVel"></div></div>
-          <div class="rt-ctl rt-wk"><span id="rtWkL">Week</span><button type="button" class="rt-step" id="rtPrev" aria-label="Earlier week">\u2039</button><input type="range" id="rtWeek" min="0" max="0" value="0" aria-labelledby="rtWkL"><button type="button" class="rt-step" id="rtNext" aria-label="Later week">\u203a</button><span class="rt-wkt" id="rtWkT"></span></div>
-        </div>
-        <div class="rt-plot" id="rtPlot"></div>
-        <div class="rt-foot" id="rtFoot"></div>
-      </section>
-      <section class="rt-panel rt-list" id="rtList" aria-label="Funds"></section>
-      <section class="rt-panel rt-card" id="rtCard" aria-label="Selected fund" aria-live="polite"></section>
-    </div>
-  </div>
-  <dialog class="rt-dlg" id="rtInfoDlg" aria-labelledby="rtInfoT"><div class="dg"><h2 id="rtInfoT">How to read this page</h2><div class="body" id="rtInfoB"></div><div class="x"><button type="button" class="link" id="rtInfoX">Close</button></div></div></dialog>
-`,
+    scripts: ROTATION_SCRIPTS,
+    body: rotationPageBody(),
   });
 }
 
@@ -1645,24 +1464,23 @@ export function macroPage({ username = "", live = false } = {}) {
     active: "macro",
     username,
     chrome: false,
-    chart: true,
     styles: MACRO_STYLES,
     scripts: MACRO_SCRIPTS,
-    body: macroBody(glyph, { live }) + `
-  <i hidden data-defer="macro-charts" data-src="${v(MACRO_DEFER)}"></i>`,
+    body: macroBody({ live }) + `
+  <i hidden data-defer="macro-views" data-src="${v(MACRO_DEFER)}"></i>`,
   });
 }
 
-export function positioningPage({ username = "", now = Date.now() } = {}) {
+export function positioningPage({ username = "" } = {}) {
   return flowsDocument({
     title: "Positioning",
     description: POSITIONING_DESCRIPTION,
     active: "positioning",
     username,
     chrome: false,
-    styles: POSITIONING_STYLES,
     scripts: POSITIONING_SCRIPTS,
-    body: positioningBody(glyph, sessionCalendar(now)),
+    body: positioningBody() + `
+  <i hidden data-defer="pos-short" data-src="${v(POSITIONING_DEFER)}"></i>`,
   });
 }
 
@@ -1802,59 +1620,18 @@ function escapeHTML(value) {
   })[c]);
 }
 
-export function politicalPage({ username = "", layers = false } = {}) {
+export function politicalPage({ username = "", now = Date.now() } = {}) {
   return flowsDocument({
     title: "Political",
-    description: "The stocks politicians disclosed buying and selling, with the range each filing stated, how many people filed, and the delay since the trade.",
+    description: POLITICAL_DESCRIPTION,
     active: "political",
     username,
     chrome: false,
-    styles: ["/assets/css/flows-political.css"],
-    scripts: ["/assets/js/flows-political.js"],
-    body: `
-  <p class="visually-hidden" id="plStatus" role="status">Loading the disclosure window\u2026</p>
-  <div class="pl" id="pl">
-    <div class="pl-title" data-fx-hero>
-      <h1 id="fxTitle">Political</h1>
-      <div class="pl-stamp" id="plStamp"></div>
-      <div class="pl-chips" id="plChips"><span class="pl-chip warn">Ranges, not amounts</span><span class="pl-chip mut opt"><span class="l">Not advice \u00b7 not positions</span><span class="s">Not advice</span></span><span class="pl-chip mut" title="The feed carries no party per filing, so no party split is shown or inferred.">No party in feed</span>${layers ? '<a class="pl-chip" id="plPosChip" href="/flows/positioning/">Positioning</a>' : ""}</div>
-      <button type="button" class="pl-ibtn" id="plInfoBtn" aria-label="How to read this page" aria-haspopup="dialog">${glyph("info")}</button>
-    </div>
-    <p class="pl-note" id="plNote" hidden></p>
-    <div class="pl-seg5" role="tablist" aria-label="Panels" id="plSeg5">
-      <button type="button" role="tab" aria-selected="true" aria-controls="plMain" data-v="stocks">Stocks</button><button type="button" role="tab" aria-selected="false" aria-controls="plFeed" data-v="feed">Filings</button><button type="button" role="tab" aria-selected="false" aria-controls="plRail" data-v="detail">Detail</button>
-    </div>
-    <div class="pl-stage" id="plStage" data-view="stocks">
-      <section class="pl-panel" id="plMain" aria-label="Stocks by disclosed net position">
-        <div class="pl-ph">
-          <div class="pl-seg" role="tablist" aria-label="Show stocks that are" id="plTabs"></div>
-          <div class="r">
-            <div class="pl-seg sm" role="group" aria-label="View" id="plViewSeg"><button type="button" data-view="map" aria-pressed="true">Map</button><button type="button" data-view="list" aria-pressed="false">List</button></div>
-            <div class="pl-seg sm" role="group" aria-label="Tile size" id="plSizeSeg"><button type="button" data-size="usd" aria-pressed="true">Dollars</button><button type="button" data-size="fil" aria-pressed="false">Filers</button></div>${layers ? '<div class="pl-seg sm" role="group" aria-label="Layer" id="plLayerSeg"><button type="button" data-layer="none" aria-pressed="true">None</button><button type="button" data-layer="late" aria-pressed="false">Late</button><button type="button" data-layer="unusual" aria-pressed="false">Unusual</button><button type="button" data-layer="money" aria-pressed="false">Money</button></div>' : ""}
-          </div>
-        </div>
-        <div class="pl-map" id="plMap" role="group" aria-label="Treemap of stocks. Arrow keys move, Enter opens the ticker page."></div>
-        <div class="pl-listview" id="plListView">
-          <div class="pl-bh pl-cols"><span aria-hidden="true">#</span><span aria-hidden="true">Stock</span><span aria-hidden="true" id="plAxis">Net, \u221a scale, low to high</span><button type="button" class="r" data-sort="net" aria-pressed="true">Net est.</button><button type="button" class="r" data-sort="filers" aria-pressed="false">Filers</button><span class="r hide-m hide-s" aria-hidden="true" style="text-align:right">B/S</span><button type="button" class="hide-m" data-sort="lag" aria-pressed="false">Still blind</button><span class="hide-m hide-s" aria-hidden="true">Flows card</span></div>
-          <div class="pl-listbox" id="plList" role="listbox" aria-label="Stocks"></div>
-        </div>
-        <button type="button" class="pl-selbar" id="plSelbar" aria-label="Open detail for the selected stock"></button>
-        <div class="pl-foot"><div class="pl-lg" id="plLegend"></div><span class="pl-fnote" id="plFnote"></span><span class="pl-acts"><button type="button" class="link q" id="plFundBtn" aria-pressed="false"></button><button type="button" class="link" id="plAllBtn" aria-haspopup="dialog"></button></span></div>
-      </section>
-      <section class="pl-panel" id="plFeed" aria-label="Newest filings">
-        <div class="pl-ph"><h2>Newest filings, all stocks</h2><span class="note" id="plFeedNote"></span></div>
-        <div class="pl-listbox" id="plFeedList" role="group" aria-label="Newest filings that name a stock"></div>
-        <div class="pl-foot"><span class="pl-fnote" id="plFeedFoot"></span><span class="pl-acts"><button type="button" class="link" id="plFeedAll" aria-haspopup="dialog"></button></span></div>
-      </section>
-      <section class="pl-panel pl-rail" id="plRail" aria-label="Selected stock"></section>
-    </div>
-  </div>
-  <dialog class="pl-dlg" id="plAllDlg" aria-labelledby="plAllT"><div class="dg"><h2 id="plAllT">All stocks</h2><p id="plAllP"></p><div class="pl-grid3" id="plAllG"></div><div class="x"><button type="button" class="link" id="plAllX">Close</button></div></div></dialog>
-  <dialog class="pl-dlg" id="plFeedDlg" aria-labelledby="plFeedT"><div class="dg"><h2 id="plFeedT">All filings</h2><p id="plFeedP"></p><ul class="pl-tl" id="plFeedL"></ul><div class="x"><button type="button" class="link" id="plFeedX">Close</button></div></div></dialog>
-  <dialog class="pl-dlg" id="plInfoDlg" aria-labelledby="plInfoT"><div class="dg"><h2 id="plInfoT">How to read this page</h2><div class="body" id="plInfoB"></div><div class="x"><button type="button" class="link" id="plInfoX">Close</button></div></div></dialog>
-`,
+    scripts: POLITICAL_SCRIPTS,
+    body: politicalBody({ past: pastSessions(now) }),
   });
 }
+
 export function strategyPage({ username = "" } = {}) {
   return flowsDocument({
     title: "Strategy",
@@ -2061,11 +1838,12 @@ const RAIL_PIN = '<button type="button" class="fx-pin" id="fxPin" aria-pressed="
 export function railShell(html, cookie) {
   if (typeof html !== "string" || !html.includes(' data-design="2"') || html.includes('id="fxPin"') || html.split(RAIL_TITLE).length !== 2) return html;
   const pinned = RAIL_PINNED.test(String(cookie || ""));
-  const out = html.replace(RAIL_TITLE, () => RAIL_TITLE + (pinned ? RAIL_PIN.replace('aria-pressed="false"', 'aria-pressed="true"') : RAIL_PIN));
+  const out = (pinned ? html : html.replace(/<body class="flows-body has-rail (?:has-side-open|is-side-collapsed)"/, '<body class="flows-body has-rail"')).replace(RAIL_TITLE, () => RAIL_TITLE + (pinned ? RAIL_PIN.replace('aria-pressed="false"', 'aria-pressed="true"') : RAIL_PIN));
   return pinned ? out.replace(' data-design="2"', () => ' data-design="2" data-rail="pin"') : out;
 }
 
 const DESIGN_BODY = /<body class="flows-body[^"]*"/;
+const DESIGN_WAIT = '<link rel="expect" href="#flowsMain" blocking="render">\n';
 const DESIGN_SHEET = `<link rel="stylesheet" href="${v("/assets/css/flows-d2.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-g2.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-glass.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-lux-glass.css")}">\n<link rel="stylesheet" href="${v("/assets/css/flows-lux.css")}">\n`;
 const LUX_CSS = Object.freeze({
   home: `<link rel="stylesheet" href="${v("/assets/css/flows-lux-home.css")}">\n`,
@@ -2083,16 +1861,9 @@ const LUX_SHEETS = Object.freeze({
 });
 const LUX_SCRIPT = `<script src="${v("/assets/js/flows-lux.js")}" defer></script>\n<script src="${v("/assets/js/flows-lux-table.js")}" defer></script>`;
 const LUX_HOME = `\n<script src="${v("/assets/js/flows-lux-home.js")}" defer></script>`;
-const LUX_NET = `<i hidden data-defer="home-netbeam" data-src="${v("/assets/js/flows-lux-net.js")}"></i>\n      `;
-const NET_MAP = `<i hidden data-defer="home-netmap"`;
-const FLOOR_MAP = `<i hidden data-defer="floor"`;
-const LUX_FLOOR = `<i hidden data-defer="floor" data-src="${v("/assets/js/flows-lux-floor.js")}"></i>\n  `;
-const LUX_NAME = `\n<script src="${v("/assets/js/flows-lux-name.js")}" defer></script>`;
-const LUX_MARKET = `\n<script src="${v("/assets/js/flows-lux-market.js")}" defer></script>`;
-const LUX_BOARD = `\n<script src="${v("/assets/js/flows-lux-board.js")}" defer></script>`;
+const LUX_NAME = `\n<script src="${v("/assets/js/flows-lux-name.js")}" defer></script>\n<i hidden data-defer="sheets" data-src="${v("/assets/js/flows-lux-sheets.js")}" data-css="${v("/assets/css/flows-lux-sheets.css")}"></i>\n<i hidden data-defer="wall" data-src="${v("/assets/js/flows-lux-wall.js")}" data-css="${v("/assets/css/flows-lux-wall.css")}"></i>`;
 const LUX_MACRO = `\n<script src="${v("/assets/js/flows-lux-macro.js")}" defer></script>`;
-const LUX_PAGE = Object.freeze({ overview: LUX_HOME, ticker: LUX_NAME, market: LUX_MARKET, macro: LUX_MACRO, long: LUX_BOARD, short: LUX_BOARD, watch: LUX_BOARD });
-const LUX_READS = "universe?cols=t,sec,chg,iv30p,ed,rd";
+const LUX_PAGE = Object.freeze({ overview: LUX_HOME, ticker: LUX_NAME, macro: LUX_MACRO, rotation: LUX_MACRO, positioning: LUX_MACRO, events: LUX_MACRO, political: LUX_MACRO });
 
 export const DESIGN_PAGES = Object.freeze([
   "flows2", "overview", "long", "short", "watch", "market", "events", "moves", "rotation", "political", "positioning", "ledger",
@@ -2122,11 +1893,8 @@ export function designOpen(html) {
 export function designShell(html, on) {
   if (on !== true || typeof html !== "string" || html.includes(' data-design="2"')) return html;
   if (html.split("</head>").length !== 2 || !DESIGN_BODY.test(html) || !DESIGN_PAGES.includes(designPageOf(html))) return html;
-  const marked = html.replace("</head>", () => DESIGN_SHEET + (LUX_SHEETS[designPageOf(html)] || "") + "</head>").replace(DESIGN_BODY, (m) => m + ' data-design="2" data-lux="1"').replace(UI_SCRIPT, () => UI_SCRIPT + "\n" + LUX_SCRIPT + (LUX_PAGE[designPageOf(html)] || ""))
-    .replace(NET_MAP, () => LUX_NET + NET_MAP)
-    .replace(FLOOR_MAP, () => LUX_FLOOR + FLOOR_MAP)
-    .replace('id="ftGlance" data-glance="off"', 'id="ftGlance" data-glance="on"')
-    .replace(LUX_READS + " ", () => LUX_READS + (designPageOf(html) === "overview" ? ",tilt " : " "));
+  const marked = html.replace("</head>", () => (html.includes('id="flowsMain"') ? DESIGN_WAIT : "") + DESIGN_SHEET + (LUX_SHEETS[designPageOf(html)] || "") + "</head>").replace(DESIGN_BODY, (m) => m + ' data-design="2" data-lux="1"').replace(UI_SCRIPT, () => UI_SCRIPT + "\n" + LUX_SCRIPT + (LUX_PAGE[designPageOf(html)] || ""))
+    .replace('id="ftGlance" data-glance="off"', 'id="ftGlance" data-glance="on"');
   if (marked.split("</body>").length !== 2 || !DESIGN_OPEN.test(marked)) return marked;
   const open = designOpen(html), door = open || html.includes('class="fx-door"');
   const lit = marked.replace(DESIGN_OPEN, (m) => m + "\n" + DESIGN_GROUND + (open ? "\n" + doorCanvas : "")).replace("</body>", () => (open ? DOOR_FOOT + "\n" : "") + DESIGN_BOOT);

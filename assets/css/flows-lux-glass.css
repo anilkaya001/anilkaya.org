@@ -19,4 +19,5 @@
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
   .flows-body[data-lux="1"] { --gl-ground: initial; --gl-field: initial; --gl-lens: initial; --lx-face: initial; --gl-rim-pane-22: initial; --gl-rim-pane-14: initial; --gl-rim-chrome-22: initial; --gl-rim-chrome-top: initial; --gl-rim-float-22: initial; --gl-rim-knob-6: initial; --gl-rim-knob-8: initial; --gl-rim-control-10: initial; }
+  :root:has(> .flows-body[data-lux="1"]) { --aur-1: transparent; --aur-2: transparent; --aur-3: transparent; }
 }

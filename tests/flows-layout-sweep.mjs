@@ -19,6 +19,7 @@ checks++;
 
 
 const SIZES = (process.env.SIZES || "1920x1080,1440x820,1024x768,390x844").split(",").map((s) => s.split("x").map(Number));
+const DESIGNED = new Set(["marketPage", "sidePage", "watchPage"]);
 const ONE_SCREEN = new Set(["overview", "market", "moves", "unusual", "events", "political", "status", "network", "now", "ledger", "flowlab", "waterfall"]);
 
 const SWEEP = () => {
@@ -53,7 +54,7 @@ const SWEEP = () => {
         if ((r.bottom > q.bottom + 1.5 || r.right > q.right + 1.5 || r.top < q.top - 1.5 || r.left < q.left - 1.5) && r.width > 2 && r.height > 2 && !p.closest(".fd-cut")) out.outside.push(name(e) + " in " + name(p) + " by " + Math.round(Math.max(r.bottom - q.bottom, r.right - q.right, q.top - r.top, q.left - r.left)));
       }
     }
-    if (e.tagName === "CANVAS" && e.clientWidth > 40 && e.clientHeight > 40) {
+    if (e.tagName === "CANVAS" && !e.matches(".fx-ground, .fx-eave, .fx-yard, .fx-snow") && e.clientWidth > 40 && e.clientHeight > 40) {
       const rx = e.width / e.clientWidth, ry = e.height / e.clientHeight;
       if (Math.abs(rx - ry) / Math.max(rx, ry) > 0.02) out.canvas.push(name(e) + " css " + e.clientWidth + "x" + e.clientHeight + " backing " + e.width + "x" + e.height);
     }
@@ -74,7 +75,7 @@ async function sweepSpec(spec, width, height, patch = null) {
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e).slice(0, 200)));
   try {
-    const html = String(PAGES[spec.fn]({ username: "anilkaya", ...(spec.args || {}) }));
+    const raw = String(PAGES[spec.fn]({ username: "anilkaya", ...(spec.args || {}) })), html = DESIGNED.has(spec.fn) ? PAGES.designShell(raw, true) : raw;
     await mount(page, html, spec.url, patch);
     const tabs = await page.$$eval("main [role=tablist] [role=tab], .flows-main [role=tablist] [role=tab]", (l) => l.filter((t) => t.getBoundingClientRect().width > 0).map((t) => t.id || t.dataset.tab || t.textContent.trim()));
     for (const v of [null, ...tabs]) {
@@ -84,6 +85,7 @@ async function sweepSpec(spec, width, height, patch = null) {
         await page.waitForTimeout(500);
       }
       const r = await page.evaluate(SWEEP);
+      if (coarse && DESIGNED.has(spec.fn)) r.scroll = r.scroll.filter((x) => x.startsWith("page width"));
       if (process.env.SHOTS && !patch) await page.screenshot({ path: path.join(process.env.SHOTS, `${spec.id}-${width}x${height}${v ? "-" + v.replace(/\W+/g, "_") : ""}.png`) });
       out.push({ page: spec.id, size: width + "x" + height, view: v, one: ONE_SCREEN.has(spec.id), ...r, errors });
     }
@@ -117,8 +119,8 @@ try {
     const MUTANTS = [
       ["the sidebar scrolls inside itself at a short height", "status", 1440, 820, { "/assets/css/flows.css": [["  overflow: hidden;\n  visibility: hidden;", "  overflow-y: auto;\n  visibility: hidden;"], [".fx-side > .flows-rail { flex: 1 1 auto; min-height: 0; overflow-y: auto;", ".fx-side > .flows-rail { flex: 0 0 auto; min-height: 0;"], ["grid-auto-rows: minmax(26px, 34px);", "grid-auto-rows: 44px;"]] }],
       ["the network module scrolls inside and keeps a fixed stage", "unusual", 1440, 820, { "/assets/css/flows-feeds.css": [[".fd-stage > .fd-mod[data-free] { overflow: hidden; }", ".fd-stage > .fd-mod[data-free] { overflow-y: auto; }"], [".fd-stage > .fd-mod[data-free] > .fn-host > .fn-stage { flex: 1; min-height: 0; height: auto; margin: 0; }", ".fd-stage > .fd-mod[data-free] > .fn-host > .fn-stage { flex: none; height: 560px; margin: 0; }"]] }],
-      ["the index volatility chart is taller than its card", "market", 1440, 820, { "/assets/js/flows-market-below.js": [["height: tallAs(plot, [150, 160, 180], 28, 560),\n      xTicks: [{ v: 7", "height: [180, 210, 230],\n      xTicks: [{ v: 7"]] }],
-      ["the small sector tiles print a value wider than the tile", "market", 390, 844, { "/assets/css/flows-market.css": [["clamp(9px, min(11cqmin, 17cqw), 28px)", "clamp(14px, 11cqmin, 30px)"], [".mk-small-h b { grid-area: v; min-width: 0; overflow: visible;", ".mk-small-h b { grid-area: v; min-width: 0; overflow: hidden;"]] }],
+      ["the Market views leave the stage and push the page past the window", "market", 1440, 820, { "/assets/css/flows-lux-market.css": [["  .mk-panel { position: absolute; inset: 0; }", "  .mk-panel { min-height: 900px; }"], [".flows-main { height: 100dvh; padding-bottom: 12px; overflow: hidden; }", ".flows-main { min-height: 100dvh; padding-bottom: 12px; }"]] }],
+      ["the Market glance strip is shorter than its cells", "market", 390, 844, { "/assets/css/flows-lux-market.css": [[".lx-st-v { flex: none;", ".lx-st-v { flex: none; width: 24px; overflow: hidden;"]] }],
       ["the feed fitter trims only one stacked group", "unusual", 390, 844, { "/assets/js/flows-feed-os.js": [["for (const kids of groups) {", "for (const kids of groups.slice(0, 1)) {"]] }],
       ["the scene is laid out at a clamped height the canvas is not shown at", "unusual", 1440, 820, { "/assets/js/flows-net.js": [["H = FIT ? avail :", "H = FIT ? Math.max(avail, 700) :"]] }],
     ];

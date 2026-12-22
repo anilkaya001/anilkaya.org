@@ -23,7 +23,7 @@ async function run(name, fn) {
 const rect = (page, sel) => page.evaluate((q) => { const e = document.querySelector(q); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, r: r.right, b: r.bottom }; }, sel);
 
 const HEADERS = {
-  moves: "#mvInfoBtn", unusual: "#uaAboutSlot", events: "#evAboutSlot", political: "#plInfoBtn", watch: "#bdModT",
+  moves: "#mvInfoBtn", unusual: "#uaAboutSlot", events: "#evAboutSlot", political: "#plInfoBtn", watch: "#bdHeroT",
 };
 
 const measure = (page, anchor, hasMenu) => page.evaluate(([sel, menu]) => {

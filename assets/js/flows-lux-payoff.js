@@ -148,7 +148,7 @@
   const UI = window.FlowsUI, L = UI && UI.lux;
   if (!L || UI.payoffScene) return;
   const { s, F } = UI;
-  const { f1, beam, point, stage, svgIn, fade, clip, nextId, sheet, light, hue, pathOf, smooth } = L;
+  const { f1, beam, point, stage, svgIn, fade, clip, nextId, canvasIn, light, hue, pathOf, smooth } = L;
   const whole = (v) => (Math.abs(v) >= 1e5 ? F.money(v, true) : (v < 0 ? UI.MINUS : v > 0 ? "+" : "") + (v !== 0 && Math.abs(v) < 0.5 ? "<$1" : "$" + Math.round(Math.abs(v)).toLocaleString("en-US")));
   const price = (v) => String(+(+v).toFixed(2));
   const pen = document.createElement("canvas").getContext("2d");
@@ -184,7 +184,7 @@
         pile = stack(xs, X, narrow ? 8 : 11, hl - 4);
         pile.below = all.filter((v) => v < d.lo).length;
         pile.above = all.filter((v) => v > d.hi).length;
-        const g = sheet(el, W, H), r = pile.p * 0.34, big = Math.max(1, Math.min(Math.max(...xs.map((v) => Math.abs(valueAt(d.exp, v))), 1), Math.max(Math.abs(v0), Math.abs(v1))));
+        const g = canvasIn(el, W, H), r = pile.p * 0.34, big = Math.max(1, Math.min(Math.max(...xs.map((v) => Math.abs(valueAt(d.exp, v))), 1), Math.max(Math.abs(v0), Math.abs(v1))));
         for (const l of pile.lights) { const v = valueAt(d.exp, l.v); light(g, l.x, base - l.y, r, { tone: v > 0 ? "up" : v < 0 ? "down" : "white", k: 0.62 + 0.38 * Math.min(1, Math.abs(v) / big) }); }
       }
       const svg = svgIn(el, W, H, ""), cut = clip(svg, 0, top - 8, W, floor - top + 16);

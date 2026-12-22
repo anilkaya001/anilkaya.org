@@ -1,734 +1,432 @@
 (() => {
   "use strict";
 
-  const UI = typeof window === "undefined" ? null : window.FlowsUI;
-  const DASH = "—";
-  const MINUS = "−";
-  const SECTORS = ["Basic Materials", "Communication Services", "Consumer Cyclical", "Consumer Defensive", "Energy", "Financial Services", "Healthcare", "Industrials", "Real Estate", "Technology", "Utilities"];
-  const HEAVY_SHARE = 0.005;
-  const CELL_MIN = 9;
-  const LABEL_W = 148;
-  const WHY = {
-    failed: "The feed did not answer tonight.",
-    plan: "The site's data plan does not include this.",
-    budget: "Tonight's read budget ran out before this.",
-    unit: "The feed states no unit for this figure.",
-    unread: "Not read yet; names are read in rotation.",
-    stale: "From an older session.",
-    absent: "No filing names this stock.",
-    calendar: "Outside the session calendar.",
-    rows: "Too many of the feed's rows could not be read, so it is withheld.",
-  };
-  const STATE = {
-    loading: "Loading the positioning read.",
-    pending: "The first positioning read lands after tonight's run.",
-    held: "No tracked filer has two quarters on record yet.",
-    quietRotation: "No filer had both quarters on file to compare.",
-    quietFilings: "No filing is on record in the window.",
-    quietInsiders: "No insider rows came back for any sector.",
-    quietShort: "No failure to deliver or short volume row came back.",
-  };
-  const FOOT = {
-    rotation: "Weights move with prices as well as trades; this is the book, not the buying.",
-    breadth: "Breadth tick: positions raised less cut, over positions held.",
-    shortVolume: "Short-sale volume is not short interest; a market maker's hedge is a short sale.",
-    ftd: "Failures to deliver are published with a lag of about two weeks.",
-    filings: "▲ raised, ▼ cut; dollars at the report-date price, else shares.",
-    heat: "Green: more buyers than sellers. Red: more sellers. Deeper is lopsided. Hatched: no row.",
-    ftdOver: "Over 100% means more shares failed than trade on an average day.",
-    showing: "Showing {n} of the top {m}.",
-  };
+  const ORDER = Object.freeze(["Basic Materials", "Communication Services", "Consumer Cyclical", "Consumer Defensive", "Energy", "Financial Services", "Healthcare", "Industrials", "Real Estate", "Technology", "Utilities"]);
+  const SHORT = Object.freeze({ "Basic Materials": "Materials", "Communication Services": "Communication", "Consumer Cyclical": "Cyclical", "Consumer Defensive": "Defensive", "Financial Services": "Financials", Healthcare: "Health care", "Real Estate": "Real estate" });
+  const WHY = Object.freeze({ failed: "The feed did not answer tonight.", plan: "The site's data plan does not include this.", unread: "Not read yet; names are read in rotation.", rows: "Too many of the feed's rows could not be read, so it is withheld.", window: "Outside the session calendar." });
+  const LATE = 10, FEW = 5;
+  const known = (v) => typeof v === "number" && Number.isFinite(v);
+  const short = (s) => SHORT[s] || s;
 
-  const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
-  const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
-
-  function fmtPts(v, plus) {
-    const n = num(v);
-    if (n === null) return DASH;
-    const c = Math.round(Math.abs(n) * 100);
-    const body = Math.floor(c / 100) + "." + String(c % 100).padStart(2, "0");
-    if (c === 0) return body;
-    return n < 0 ? MINUS + body : n > 0 ? (plus ? "+" : "") + body : body;
-  }
-  function fmtRatio(v, dp, plus) {
-    const n = num(v);
-    if (n === null) return DASH;
-    const scale = Math.pow(10, dp);
-    const c = Math.round(Math.abs(n) * 100 * scale);
-    const body = Math.floor(c / scale) + (dp > 0 ? "." + String(c % scale).padStart(dp, "0") : "") + "%";
-    if (c === 0) return body;
-    return n < 0 ? MINUS + body : n > 0 ? (plus ? "+" : "") + body : body;
-  }
-  function fmtNet(v) {
-    const n = num(v);
-    if (n === null) return DASH;
-    const c = Math.round(Math.abs(n) * 100);
-    const body = Math.floor(c / 100) + "." + String(c % 100).padStart(2, "0");
-    if (c === 0) return body;
-    return n < 0 ? MINUS + body : n > 0 ? "+" + body : body;
-  }
-  const money = (v) => (num(v) === null ? DASH : UI.F.money(v));
-  const grouped = (n) => (n < 0 ? "-" : "") + String(Math.abs(n)).replace(/\B(?=(\d{3})+$)/g, ",");
-  const whole = (v) => (num(v) === null ? DASH : grouped(Math.round(v)));
-  const cents = (c) => Math.floor(c / 100) + "." + String(c % 100).padStart(2, "0");
-  const shares = (v) => (num(v) === null ? DASH : UI.F.compact ? UI.F.compact(v) : whole(v));
-  const dayText = (d) => (typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : DASH);
-  const shape = (v) => (v > 0 ? "▲" : v < 0 ? "▼" : "◆");
-  const tone = (v) => (v > 0 ? "pos-up" : v < 0 ? "pos-down" : "pos-mut");
-
-  function quarterLabel(day) {
-    if (typeof day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
-    return "Q" + (Math.floor((Number(day.slice(5, 7)) - 1) / 3) + 1) + " " + day.slice(0, 4);
-  }
-  function quarterPair(q) {
-    if (!q || !q.now || !q.prior) return null;
-    const a = quarterLabel(q.now), b = quarterLabel(q.prior);
-    if (!a || !b) return null;
-    return a.slice(0, 2) + " vs " + b.slice(0, 2) + " " + a.slice(3);
-  }
-  function calendarList() {
-    const el = document.getElementById("ftCal");
-    return el && typeof el.dataset.sessions === "string" ? el.dataset.sessions.split(",").filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)) : [];
-  }
-  function expectedSession() {
-    const list = calendarList();
-    if (!list.length) return null;
-    const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(new Date()).map((x) => [x.type, x.value]));
-    const day = parts.year + "-" + parts.month + "-" + parts.day;
-    const cutoff = Number(parts.hour) * 60 + Number(parts.minute) >= 1260 ? day : new Date(Date.parse(day + "T12:00:00Z") - 864e5).toISOString().slice(0, 10);
-    const done = list.filter((d) => d <= cutoff);
-    return done.length ? done[done.length - 1] : null;
-  }
-  function sessionsBehind(session, expected) {
-    const iso = /^\d{4}-\d{2}-\d{2}$/;
-    if (!iso.test(session || "") || !iso.test(expected || "") || session >= expected) return 0;
-    const list = calendarList();
-    if (!list.length) return 0;
-    if (session < list[0]) return 99;
-    return list.filter((d) => d > session && d <= expected).length;
+  function book(e, quarter) {
+    if (!e || !quarter || !Array.isArray(e.qs) || e.qs[0] !== quarter.now || e.qs[1] !== quarter.prior) return null;
+    const v = [0, 1].map((q) => ORDER.map((s, i) => (e.rows || []).reduce((a, r) => a + (r[0] === i && r[1] === q ? r[2] : 0), 0))), sum = v.map((x) => x.reduce((a, b) => a + b, 0));
+    if (!(sum[0] > 0 && sum[1] > 0)) return null;
+    const w = v.map((x, q) => x.map((y) => 100 * y / sum[q])), d = w[0].map((x, i) => x - w[1][i]), now = (e.rows || []).filter((r) => r[1] === 0), add = (k, i) => now.reduce((a, r) => a + (i === undefined || r[0] === i ? r[k] : 0), 0), net = (i) => (add(3, i) > 0 ? (add(4, i) - add(5, i)) / add(3, i) : null);
+    return { w, d, value: sum[0], moved: d.reduce((a, x) => a + Math.abs(x), 0) / 2, breadth: net(), net: ORDER.map((x, i) => net(i)) };
   }
 
-  function heatTone(b, s) {
-    if (b === null || s === null) return "x";
-    if (b + s === 0) return "z";
-    const net = (b - s) / (b + s);
-    if (net === 0) return "z";
-    const a = Math.abs(net);
-    return (net > 0 ? "u" : "d") + (a < 0.15 ? 1 : a < 0.4 ? 2 : 3);
+  const CASED = Object.freeze({ BLACKROCK: "BlackRock", JPMORGAN: "JPMorgan", ALLIANCEBERNSTEIN: "AllianceBernstein", CLEARBRIDGE: "ClearBridge", AQR: "AQR", UBS: "UBS", GMO: "GMO", TCI: "TCI", BNY: "BNY", TIAA: "TIAA", OF: "of", AND: "and" });
+  const ALIAS = Object.freeze([[/^PRICE T\.? ROWE\b.*/i, "T. Rowe Price"], [/^FMR\b.*/i, "Fidelity, FMR"]]);
+  const LEGAL = /[\s,]+(?:INC|INCORPORATED|CORP|CORPORATION|CO|COMPANY|LLC|L\.?L\.?C|LP|L\.P|LLP|LTD|LIMITED(?: PARTNERSHIP)?|AG|PLC|S\.?A|N\.?V|GROUP|INTERNATIONAL|& TECHNOLOGIES)\.?$/i;
+  const KIND = /\s+(?:MANAGEMENT|INVESTORS|ADVISORS|ADVISERS|ASSOCIATES|INVESTMENTS)$/i, FIELD = /\s+(?:ASSET|CAPITAL|INVESTMENT|PORTFOLIO|FUND)$/i;
+  function filer(raw) {
+    const t = String(raw || "").replace(/\s*\/[^/]*\/\s*$/, "").replace(/\s+/g, " ").trim(), hit = ALIAS.find(([re]) => re.test(t));
+    if (hit) return [hit[1], hit[1]];
+    let n = t;
+    for (let i = 0; i < 4; i++) { const cut = n.replace(LEGAL, "").replace(/[\s,&]+$/, ""); if (cut === n || cut.length < 3) break; n = cut; }
+    const word = (w) => CASED[w.toUpperCase()] || (w !== w.toUpperCase() || w.length < 2 ? w : w[0] + w.slice(1).toLowerCase());
+    const full = n.split(" ").map(word).join(" ").replace(KIND, ""), cut = full.replace(FIELD, "");
+    return [cut.length >= 3 ? cut : full, full];
+  }
+  function named(raws) {
+    const all = raws.map(filer), times = new Map();
+    for (const [a] of all) times.set(a, (times.get(a) || 0) + 1);
+    return all.map(([a, b]) => (times.get(a) > 1 ? b : a));
   }
 
-  function axisOf(sectors) {
-    let max = 0;
-    for (const s of sectors) if (num(s.dW) !== null && Math.abs(s.dW) > max) max = Math.abs(s.dW);
-    return Math.max(0.5, Math.ceil(max * 2 - 1e-9) / 2);
-  }
-
-  function heroModel(p, expected) {
-    const cell = (v, sub, reason, toneName) => ({ v, sub, reason, tone: toneName || null });
-    const out = {};
-    const rot = p && p.rotation;
-    if (!rot || rot.status === "pending" || rot.status === "unavailable") {
-      const r = rot && rot.why ? WHY[rot.why] : STATE.pending;
-      out.filers = cell(DASH, null, r);
-      out.rotation = cell(DASH, null, r);
-    } else {
-      out.filers = rot.filers ? cell(rot.filers.compared + " of " + rot.filers.tracked, quarterPair(rot.quarter), rot.filers.compared ? null : STATE.quietRotation) : cell(DASH, null, STATE.quietRotation);
-      const live = (rot.sectors || []).filter((s) => s.n > 0 && num(s.dW) !== null);
-      if (!live.length) out.rotation = cell(DASH, null, STATE.quietRotation);
-      else {
-        const big = live.slice().sort((a, b) => (Math.abs(b.dW) - Math.abs(a.dW)) || cmp(a.s, b.s))[0];
-        out.rotation = cell(big.s + " " + fmtPts(big.dW, true), "Change in mean book weight, pp", null, big.dW > 0 ? "up" : big.dW < 0 ? "down" : null);
+  function swarm(xs, r, half) {
+    const put = [], order = xs.map((x, i) => i).sort((a, b) => xs[a] - xs[b]);
+    for (const i of order) {
+      const near = put.filter((q) => Math.abs(q.x - xs[i]) < 2 * r + 0.4);
+      let y = 0;
+      for (let k = 0; k < 80; k++) {
+        y = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (r * 0.9);
+        if (Math.abs(y) > half) { y = 0; break; }
+        if (near.every((q) => Math.hypot(q.x - xs[i], q.y - y) >= 2 * r + 0.4)) break;
       }
+      put.push({ i, x: xs[i], y });
     }
-    const ins = p && p.insiders;
-    if (!ins || ins.status === "pending" || ins.status === "unavailable" || !ins.sectors || !ins.sectors.length) {
-      out.insiders = cell(DASH, null, ins && ins.why ? WHY[ins.why] : STATE.pending);
-    } else {
-      let b = 0, s = 0;
-      for (const x of ins.sectors) { b += x.buyers; s += x.sellers; }
-      out.insiders = b + s === 0 ? cell(DASH, null, STATE.quietInsiders) : cell(fmtNet((b - s) / (b + s)), "Buyers against sellers, insider-days", null, b > s ? "up" : b < s ? "down" : null);
-    }
-    const sh = p && p.shorts;
-    if (!sh || sh.status === "pending" || sh.status === "unavailable" || !sh.ftd || !sh.ftd.names) {
-      out.fails = cell(DASH, null, sh && sh.why ? WHY[sh.why] : STATE.pending);
-    } else {
-      const n = (sh.ftd.sectors || []).reduce((a, x) => a + (num(x.heavy) || 0), 0);
-      out.fails = cell(n + (n === 1 ? " name" : " names"), "Failures at least 0.5% of average daily volume", null);
-    }
-    void expected;
+    const out = [];
+    for (const q of put) out[q.i] = q.y;
     return out;
   }
 
-  function el(tag, cls, text, attrs) {
-    const n = document.createElement(tag);
-    if (cls) n.className = cls;
-    if (text !== undefined && text !== null) n.textContent = text;
-    if (attrs) for (const k in attrs) if (attrs[k] !== null && attrs[k] !== undefined && attrs[k] !== false) n.setAttribute(k, attrs[k] === true ? "" : attrs[k]);
-    return n;
+  function shares(days, late) {
+    const add = (rows, k) => rows.reduce((a, r) => a + (known(r[k]) ? r[k] : 0), 0), part = (rows) => { const b = add(rows, 1), x = add(rows, 2); return { b, x, v: b + x > 0 ? b / (b + x) : null }; };
+    return { was: part(days.slice(0, -late)), now: part(days.slice(-late)) };
   }
-  const NS = "http://www.w3.org/2000/svg";
-  const sv = (tag, attrs) => {
-    const n = document.createElementNS(NS, tag);
-    for (const k in attrs) n.setAttribute(k, attrs[k]);
-    return n;
-  };
-  const $ = (id) => document.getElementById(id);
 
-  const S = { payload: null, expected: null, drill: new Map(), heatCur: null, shPane: "ftd" };
+  const pure = Object.freeze({ ORDER, SHORT, WHY, book, filer, named, swarm, shares, short });
+  if (typeof document === "undefined") { globalThis.__PositioningTest = pure; return; }
 
-  function stateBox(section, quiet) {
-    const box = el("div", "pos-state");
-    const st = section ? section.status : "pending";
-    if (st === "pending") box.append(el("b", null, section && section.filers && section.filers.tracked > 0 ? STATE.held : STATE.pending), el("span", null, WHY.unread));
-    else if (st === "unavailable") box.append(el("b", null, WHY[section.why] || WHY.failed));
-    else box.append(el("b", null, quiet));
-    return box;
+  const U = window.FlowsUI, B = U && U.bench, root = document.getElementById("po");
+  if (!root) return;
+  const status = document.getElementById("poStatus");
+  if (!B) { if (status) status.textContent = "This page needs the current design."; return; }
+  const { h, s, F } = U, L = U.lux, T = U.luxTable, { put, why, box, cell } = T, { $ } = B, { beam, point, f1, clamp } = L, MID = " \u00b7 ";
+
+  const S = { P: null, pending: true, bad: false, view: "books", model: null, who: null, hot: null, one: null, own: false, refocus: false };
+  const lack = () => (S.pending ? "" : S.bad ? "The filings could not be read just now." : "The first read lands after tonight's run.");
+  const blank = (host) => { if (S.pending) B.wait(host); else B.absent(host, S.bad ? "not read" : "not published yet"); };
+  const ready = (id) => { const n = $(id); B.present(n); return n; };
+  const pt = (v) => F.signed(v, 2), wt = (v) => F.px(v, 2), many = (n, w) => F.int(n) + " " + w + (n === 1 ? "" : "s");
+
+  function build() {
+    const P = S.P, R = P.rotation || {}, q = R.quarter, by = (list) => new Map((list || []).map((r) => [r.s, r])), held = [];
+    for (const [key, e] of Object.entries(P.filerLedger || {})) { const b = book(e, q); if (b) held.push({ key, raw: e.n, filed: e.f || null, ...b }); }
+    named(held.map((f) => f.raw)).forEach((n, i) => { held[i].name = n; });
+    const ins = by(P.insiders && P.insiders.sectors), sho = P.shorts || {}, ven = by(sho.venues && sho.venues.sectors), ftd = by(sho.ftd && sho.ftd.sectors);
+    const sectors = (R.sectors || []).map((r) => {
+      const i = ORDER.indexOf(r.s), own = held.map((f) => f.d[i]), v = ven.get(r.s), n = ins.get(r.s);
+      return { key: r.s, i, name: short(r.s), s: r.s, now: r.wNow, was: r.wPrior, d: r.dW, breadth: r.breadth, own, up: own.filter((x) => x > 0).length, down: own.filter((x) => x < 0).length, ins: n || null, ven: v && known(v.ratio) ? v : null, ftd: ftd.get(r.s) || null };
+    }).sort((a, b) => b.now - a.now);
+    held.sort((a, b) => b.moved - a.moved);
+    const most = Math.max(1, ...held.flatMap((f) => f.d.map(Math.abs)));
+    S.model = { sectors, filers: held, quarter: q, most, big: Math.max(0.01, ...sectors.map((r) => Math.abs(r.d))), people: Math.max(1, ...sectors.flatMap((r) => (r.ins ? [r.ins.buyers, r.ins.sellers] : []))), filed: held.map((f) => f.filed).filter(Boolean).sort().pop() || null };
+    if (S.who && !held.some((f) => f.key === S.who)) S.who = null;
   }
-  const usable = (section) => section && (section.status === "ok" || section.status === "partial");
 
-  function paintHero(m) {
-    const labels = { filers: "Filers compared", rotation: "Largest rotation", insiders: "Insider net, 60 days", fails: "Heavy fails" };
-    for (const id of Object.keys(labels)) {
-      const cellEl = document.querySelector('.pos-kpi[data-id="' + id + '"]');
-      const c = m[id];
-      if (!cellEl || !c) continue;
-      const v = cellEl.querySelector(".v");
-      v.replaceChildren(document.createTextNode(c.v));
-      if (c.reason) {
-        cellEl.title = c.reason;
-        v.append(el("span", "visually-hidden", ". " + c.reason));
-      } else if (c.sub) cellEl.title = c.sub;
-      if (c.sub) cellEl.querySelector(".s").textContent = c.sub;
-      if (c.tone) cellEl.dataset.tone = c.tone; else delete cellEl.dataset.tone;
+  const whoIs = () => (S.who && S.model ? S.model.filers.find((f) => f.key === S.who) || null : null);
+  const nowOf = (r) => { const w = whoIs(); return w ? w.w[0][r.i] : r.now; }, wasOf = (r) => { const w = whoIs(); return w ? w.w[1][r.i] : r.was; }, moveOf = (r) => { const w = whoIs(); return w ? w.d[r.i] : r.d; };
+
+  function drawSlope(el, W, H) {
+    const M = S.model, rows = M.sectors, phone = B.flow(), who = whoIs(), svg = L.svgIn(el, W, H, ""), g = s("g", null, svg), at = new Map();
+    if (!phone) for (const n of el.parentNode.querySelectorAll(".lx-tb > .lx-tr")) at.set(n.poS, n.offsetTop + n.offsetHeight / 2 - el.offsetTop);
+    const all = rows.flatMap((r) => [wasOf(r), nowOf(r)]).filter((v) => v > 0), hi = Math.log(Math.max(...all) * 1.02), lo = Math.log(Math.max(0.15, Math.min(...all) * 0.97)), top = 30, base = H - 14;
+    const Y = (v) => top + (hi - clamp(Math.log(Math.max(v, 1e-3)), lo, hi)) / ((hi - lo) || 1) * (base - top), x0 = 44, x1 = phone ? W - 150 : W - clamp(W * 0.3, 64, 170), big = Math.max(0.01, ...rows.map((r) => Math.abs(moveOf(r))));
+    for (const [x, d, a] of [[x0, M.quarter.prior, "start"], [x1, M.quarter.now, phone ? "start" : "middle"]]) {
+      s("path", { class: "lx-hair", d: `M${Math.round(x) + 0.5} 20V${H - 4}` }, g);
+      s("text", { class: "lx-tx-3", x: f1(a === "start" ? x - (x === x0 ? 0 : 4) : x), y: 11, "text-anchor": a, text: F.day(d) }, g);
     }
-  }
-
-  function paintStamp(p) {
-    const stamp = $("posStamp");
-    if (!p || !p.generatedAt) { stamp.textContent = DASH; return; }
-    const built = UI.F.stamp ? UI.F.stamp(Date.parse(p.generatedAt)) : null;
-    const behind = sessionsBehind(p.sessionDate, S.expected);
-    if (behind >= 2) {
-      stamp.dataset.stale = "1";
-      stamp.textContent = "From the " + p.sessionDate + " session";
-    } else {
-      delete stamp.dataset.stale;
-      stamp.textContent = (built ? "Built " + built : "Built") + " · session " + dayText(p.sessionDate);
+    for (const r of rows.slice().sort((a, b) => Math.abs(moveOf(a)) - Math.abs(moveOf(b)))) {
+      const d = moveOf(r), k = Math.abs(d) / big, y0 = Y(wasOf(r)), y1 = Y(nowOf(r)), tone = L.toneOf(d), hot = S.hot === r.s, dim = S.hot !== null && !hot, y2 = at.get(r.s);
+      if (y2 !== undefined) s("path", { class: hot ? "lx-rule-r" : "po-lead", d: `M${f1(x1)} ${f1(y1)}C${f1(x1 + (W - x1) * 0.5)} ${f1(y1)} ${f1(x1 + (W - x1) * 0.45)} ${f1(y2)} ${W} ${f1(y2)}` }, g);
+      beam(g, `M${f1(x0)} ${f1(y0)}L${f1(x1)} ${f1(y1)}`, { tone: k < 0.12 && !hot ? "flat" : tone, w: 1 + 1.4 * k + (hot ? 0.6 : 0), k: dim ? 0 : hot ? 1 : k < 0.2 ? 0 : k, a: dim ? 0.3 : 0.55 + 0.45 * k });
+      s("circle", { cx: f1(x0), cy: f1(y0), r: 1.7, fill: L.hue("flat") }, g);
+      point(g, x1, y1, { tone, r: 2 + k, k: dim ? 0 : 0.25 + 0.75 * k });
     }
-  }
-
-  function barRow(rowEl, s, axis) {
-    const bar = rowEl.querySelector(".bar");
-    const has = s && s.n > 0 && num(s.dW) !== null;
-    rowEl.querySelector(".now").textContent = has ? fmtPts(s.wNow).replace(/^/, "") + "%" : DASH;
-    rowEl.querySelector(".was").textContent = has ? fmtPts(s.wPrior) + "%" : DASH;
-    const chg = rowEl.querySelector(".chg");
-    chg.textContent = has ? shape(s.dW) + " " + fmtPts(s.dW, true) : DASH;
-    chg.className = "n chg " + (has ? tone(s.dW) : "pos-mut");
-    rowEl.querySelector(".brd").textContent = has && num(s.breadth) !== null ? fmtRatio(s.breadth, 1, true) : DASH;
-    rowEl.querySelector(".fil").textContent = s && s.n ? String(s.n) : DASH;
-    const reason = !has ? "No compared filer held it." : null;
-    rowEl.title = reason || "";
-    rowEl.setAttribute("aria-label", has
-      ? s.s + ": weight " + fmtPts(s.wNow) + " percent, was " + fmtPts(s.wPrior) + ", change " + fmtPts(s.dW, true) + " points, breadth " + fmtRatio(s.breadth, 1, true) + ", " + s.n + " filers"
-      : s.s + ": " + DASH + ", no compared filer held it");
-    bar.replaceChildren();
-    bar.title = has && num(s.breadth) !== null ? FOOT.breadth : "";
-    if (!has) return;
-    const svg = sv("svg", { "aria-hidden": "true", focusable: "false", preserveAspectRatio: "none" });
-    const w = (Math.abs(s.dW) / axis) * 50;
-    svg.append(sv("rect", { class: "b", x: "0", y: "74%", width: "100%", height: "16%" }));
-    svg.append(sv("rect", { class: s.dW >= 0 ? "p" : "m", x: (s.dW >= 0 ? 50 : 50 - w) + "%", y: "8%", width: w + "%", height: "52%" }));
-    svg.append(sv("line", { class: "z", x1: "50%", x2: "50%", y1: "0", y2: "100%" }));
-    if (num(s.breadth) !== null) {
-      const x = 50 + Math.max(-1, Math.min(1, s.breadth)) * 50;
-      svg.append(sv("line", { class: "bk", x1: x + "%", x2: x + "%", y1: "68%", y2: "96%" }));
+    for (const q of B.spread(rows.map((r, i) => ({ r, y: Y(wasOf(r)) + 4, o: i })), 13, 32, H - 4)) s("text", { class: S.hot === q.r.s ? "lx-tx-1" : "lx-tx-3", x: x0 - 9, y: f1(q.y), "text-anchor": "end", text: wt(wasOf(q.r)) }, g);
+    if (phone) for (const q of B.spread(rows.map((r, i) => ({ r, y: Y(nowOf(r)) + 4, y0: Y(nowOf(r)), o: i })), 15, 32, H - 4)) {
+      s("path", { class: "lx-hair", d: `M${f1(x1 + 5)} ${f1(q.y0)}L${f1(x1 + 13)} ${f1(q.y - 4)}` }, g);
+      s("text", { class: "lx-tx-1", x: f1(x1 + 17), y: f1(q.y), text: q.r.name }, g);
+      s("text", { class: "lx-tx-2", x: W, y: f1(q.y), "text-anchor": "end", text: wt(nowOf(q.r)) }, g);
     }
-    bar.append(svg);
+    el.setAttribute("role", "img");
+    el.setAttribute("aria-label", (who ? who.name : "The mean of " + M.filers.length + " books") + ", " + F.day(M.quarter.prior) + " to " + F.day(M.quarter.now) + ": " + rows.map((r) => r.name + " " + wt(wasOf(r)) + " to " + wt(nowOf(r)) + " percent").join(", ") + ".");
   }
 
-  function paintRotation(p) {
-    const body = $("posRotCardB");
-    const rot = p && p.rotation;
-    const rows = $("posRot");
-    const head = body.querySelector(".pos-rot-head");
-    const old = body.querySelector(".pos-state");
-    if (old) old.remove();
-    if (!usable(rot) || !rot.sectors || !rot.sectors.length) {
-      rows.hidden = true;
-      if (head) head.hidden = true;
-      body.append(stateBox(rot, STATE.quietRotation));
-      foot(body, null);
-      return;
-    }
-    rows.hidden = false;
-    if (head) head.hidden = false;
-    const axis = axisOf(rot.sectors);
-    const by = new Map(rot.sectors.map((s) => [s.s, s]));
-    for (const r of rows.querySelectorAll(".pos-row")) barRow(r, by.get(r.dataset.s) || null, axis);
-    const f = rot.filers;
-    foot(body, f ? f.compared + " filers compared · " + f.notFiled + " not yet filed for " + (quarterLabel(rot.quarter && rot.quarter.now) || "the quarter") + " · " + f.unread + " not read. " + FOOT.rotation + " " + FOOT.breadth : FOOT.rotation + " " + FOOT.breadth);
-    $("posRotCardS").textContent = "Mean book weight of the same filers, " + (quarterLabel(rot.quarter && rot.quarter.now) || "last quarter") + " against " + (quarterLabel(rot.quarter && rot.quarter.prior) || "the one before") + ".";
-  }
-
-  function foot(body, text) {
-    let f = body.querySelector(":scope > .pos-foot");
-    if (!text) { if (f) f.remove(); return; }
-    if (!f) { f = el("p", "pos-foot"); body.append(f); }
-    f.textContent = text;
-  }
-
-  function chipsOf(top) {
-    const wrap = el("div", "pos-chg");
-    for (const c of top || []) {
-      const dir = c.du > 0 ? "up" : "dn";
-      const label = c.dv !== null && c.dv !== undefined ? money(Math.abs(c.dv)) : shares(Math.abs(c.du)) + " sh";
-      const b = el("button", "pos-cp " + dir, null, { type: "button", "data-t": c.t, "aria-label": (c.du > 0 ? "Raised " : "Cut ") + c.t + " " + label, title: c.dv === null || c.dv === undefined ? "No price on the report date, so the change is in shares." : (c.du > 0 ? "Raised " : "Cut ") + shares(Math.abs(c.du)) + " shares" });
-      b.append(el("span", "a", c.du > 0 ? "▲" : "▼"), document.createTextNode(c.t + " " + label));
-      wrap.append(b);
-    }
-    return wrap;
-  }
-
-  function filerSheet(r) {
-    const body = $("posDrillB");
-    $("posDrillT").textContent = r.filer;
-    body.replaceChildren();
-    const sec = el("div", "pos-dsec");
-    sec.append(el("h3", null, "Largest changes in its latest report"));
-    if (!r.top || !r.top.length) sec.append(el("p", "pos-dline", r.top === null ? WHY.unread : "No change on record."));
-    else for (const c of r.top) sec.append(el("p", "pos-dline", c.t + " " + (c.du > 0 ? "▲ raised " : "▼ cut ") + shares(Math.abs(c.du)) + " shares" + (c.dv !== null && c.dv !== undefined ? ", " + money(Math.abs(c.dv)) : ", no price on the report date") + (c.sec ? " · " + c.sec : "")));
-    body.append(sec);
-    openDialog($("posDrill"));
-  }
-
-  function paintFilings(p) {
-    const body = $("posFilCardB");
-    const f = p && p.filings;
-    body.replaceChildren();
-    if (!usable(f) || !f.rows || !f.rows.length) {
-      body.append(stateBox(f, STATE.quietFilings));
-      return;
-    }
-    const list = el("div", "pos-fil");
-    const head = el("div", "pos-frow pos-fhead");
-    for (const t of ["Filer", "Filed", "Report", "Lag", "Largest changes"]) head.append(el("span", null, t, t === "Lag" ? { title: "Days from report to filing" } : null));
-    list.append(head);
-    for (const r of f.rows) {
-      const row = el("div", "pos-frow");
-      const who = el("span", "who");
-      const open = el("button", "pos-open", null, { type: "button", "aria-haspopup": "dialog" });
-      open.append(el("b", null, r.filer));
-      who.append(open);
-      if (r.hf) who.append(el("span", "pos-hf", "HF", { title: "Hedge fund, as the feed tags it", "aria-label": "Hedge fund, as the feed tags it" }));
-      open.addEventListener("click", () => filerSheet(r));
-      const lag = el("span", null, null);
-      if (r.lagD === null || r.lagD === undefined) lag.textContent = DASH;
-      else {
-        lag.append(document.createTextNode(r.lagD + " d"));
-        if (r.lagD > 45) lag.append(document.createTextNode(" "), el("span", "pos-late", "past 45"));
-      }
-      row.append(who, el("span", null, dayText(r.filed)), el("span", null, dayText(r.report)), lag);
-      if (r.top === null) row.append(el("span", "pos-mut", WHY.unread));
-      else if (!r.top.length) row.append(el("span", "pos-mut", "No change on record."));
-      else {
-        const chips = chipsOf(r.top);
-        chips.addEventListener("click", (ev) => { const b = ev.target.closest("button[data-t]"); if (b) drill(b.dataset.t, b); });
-        row.append(chips);
-      }
-      const chev = el("button", "pos-open pos-chev", "›", { type: "button", "aria-label": "Changes by " + r.filer, "aria-haspopup": "dialog" });
-      chev.addEventListener("click", () => filerSheet(r));
-      row.append(chev);
-      list.append(row);
-    }
-    body.append(list);
-    foot(body, (f.rows.some((r) => r.hf) ? "HF: hedge fund, as the feed tags it. " : "") + FOOT.filings);
-  }
-
-  function heatGrid(sectors, days, hostW) {
-    const grid = el("div", "pos-heatg", null, { role: "grid", "aria-label": "Insider buyers against sellers by sector and day" });
-    const total = sectors[0] ? sectors[0].days.length : 0;
-    const show = Math.max(1, Math.min(total, days));
-    const from = total - show;
-    S.heatCells = [];
-    sectors.forEach((s, ri) => {
-      const row = el("div", "pos-hrow", null, { role: "row" });
-      row.append(el("span", "nm", s.s));
-      const cells = el("div", "pos-cells", null);
-      cells.style.gridTemplateColumns = "repeat(" + show + ", minmax(0, 1fr))";
-      const line = [];
-      for (let i = from; i < total; i++) {
-        const d = s.days[i];
-        const t = heatTone(d[1], d[2]);
-        const c = el("span", "pos-hc", null, { "data-t": t, role: "gridcell" });
-        c.dataset.say = s.s + ", " + d[0] + ": " + (d[1] === null ? "no row" : d[1] + " buyers, " + d[2] + " sellers"); c.title = c.dataset.say;
-        cells.append(c);
-        line.push(c);
-      }
-      S.heatCells.push(line);
-      row.append(cells);
-      grid.append(row);
-      void ri;
-    });
-    void hostW;
-    return grid;
-  }
-
-  function heatPlace(heat, live) {
-    const rows = S.heatCells;
-    if (!rows || !rows.length) return;
-    if (!S.heatCur) S.heatCur = [0, rows[0].length - 1];
-    S.heatCur[0] = Math.max(0, Math.min(rows.length - 1, S.heatCur[0]));
-    S.heatCur[1] = Math.max(0, Math.min(rows[0].length - 1, S.heatCur[1]));
-    for (const r of rows) for (const c of r) c.removeAttribute("data-cur");
-    const c = rows[S.heatCur[0]][S.heatCur[1]];
-    c.setAttribute("data-cur", "");
-    live.textContent = c.dataset.say;
-    live.hidden = !heat.clientWidth;
-  }
-
-  function netList(sectors) {
-    const list = el("div", "pos-net");
-    const head = el("div", "pos-nrow pos-nhead");
-    const tip = { Net: "(Buyers - sellers) / (buyers + sellers), from -1 to +1", Trades: "Filed transactions, buys and sells" };
-    for (const t of ["Sector", "Buyers", "Sellers", "Net", "Trades"]) head.append(el("span", t === "Sector" ? null : "n", t, tip[t] ? { title: tip[t] } : null));
-    list.append(head);
-    for (const s of sectors) {
-      const row = el("div", "pos-nrow");
-      const net = num(s.net);
-      row.append(el("span", "nm", s.s), el("span", "n", whole(s.buyers)), el("span", "n", whole(s.sellers)),
-        el("span", "net " + (net === null ? "pos-mut" : tone(net)), net === null ? DASH : shape(net) + " " + fmtNet(net)),
-        el("span", "n", whole(s.buyTx + s.sellTx)));
-      list.append(row);
-    }
-    return list;
-  }
-
-  function paintInsiders() {
-    const p = S.payload;
-    const body = $("posInsCardB");
-    const ins = p && p.insiders;
-    body.replaceChildren();
-    if (!usable(ins) || !ins.sectors || !ins.sectors.length) {
-      body.append(stateBox(ins, STATE.quietInsiders));
-      return;
-    }
-    const wrap = el("div", "pos-ins");
-    const heat = el("div", "pos-heat", null, { tabindex: "0", "aria-label": "Insider heat strip. Arrow keys move between cells." });
-    const live = el("p", "pos-sub", "", { "aria-live": "polite" });
-    const host = el("div", null);
-    host.style.display = "contents";
-    heat.append(host);
-    wrap.append(heat, netList(ins.sectors));
-    body.append(wrap, live);
-    const note = (shown, total) => ins.window ? "Window " + ins.window.from + " to " + ins.window.to + " · " + ins.window.sessions + " sessions" + (shown < total ? ", strip shows last " + shown : "") + " · insider-days, so one insider can count twice. Net is (buyers - sellers) / (buyers + sellers); Trades counts filings." + (heat.clientWidth ? " " + FOOT.heat : "") : null;
-    const draw = () => {
-      const w = heat.clientWidth;
-      const days = Math.max(10, Math.min(60, Math.floor((w - LABEL_W - 8) / CELL_MIN)));
-      const grid = heatGrid(ins.sectors, days, w);
-      host.replaceChildren(grid);
-      const axis = el("div", "pos-axis");
-      const total = ins.sectors[0].days.length;
-      const shown = Math.min(total, days);
-      axis.append(el("span", null, ins.sectors[0].days[total - shown][0]), el("span", null, ins.sectors[0].days[total - 1][0]));
-      host.append(axis);
-      foot(body, note(shown, total));
-      S.heatCur = null;
-      heatPlace(heat, live);
-    };
-    draw();
-    heat.addEventListener("click", (ev) => {
-      const c = ev.target.closest(".pos-hc");
-      if (!c) return;
-      S.heatCells.forEach((r, i) => { const j = r.indexOf(c); if (j >= 0) S.heatCur = [i, j]; });
-      heatPlace(heat, live);
-    });
-    heat.addEventListener("keydown", (ev) => {
-      const d = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] }[ev.key];
-      if (!d || !S.heatCur) return;
-      ev.preventDefault();
-      S.heatCur = [S.heatCur[0] + d[0], S.heatCur[1] + d[1]];
-      heatPlace(heat, live);
-    });
-    if (typeof ResizeObserver === "function") {
-      let last = heat.clientWidth;
-      new ResizeObserver(() => { if (Math.abs(heat.clientWidth - last) > 24) { last = heat.clientWidth; draw(); } }).observe(heat);
-    }
-  }
-
-  function sectorBars(rows, valueOf, textOf, maxOf) {
-    const box = el("div", "pos-sec");
-    for (const s of rows) {
-      const row = el("div", "pos-srow");
-      const v = valueOf(s);
-      const tr = el("span", "tr", null);
-      if (v !== null && maxOf > 0) { const i = document.createElement("i"); i.style.width = Math.max(1, (v / maxOf) * 100) + "%"; tr.append(i); }
-      row.append(el("span", "nm", s.s), tr, el("span", "n", textOf(s)[0]), el("span", "n pos-mut", textOf(s)[1]));
-      box.append(row);
-    }
-    return box;
-  }
-
-  function topRows(list, cols, head, cls) {
-    const box = el("div", "pos-tops");
-    const h = el("div", "pos-trow pos-thead" + (cls ? " " + cls : ""));
-    for (const t of head) h.append(el("span", t === "Name" || t === "Sector" ? null : "n", t, t === "Of avg. day" ? { title: "Failed shares over 30-day average daily volume. " + FOOT.ftdOver } : null));
-    box.append(h);
-    for (const r of list) {
-      const row = el("div", "pos-trow" + (cls ? " " + cls : ""));
-      const nm = el("button", "t", r.t, { type: "button", "aria-haspopup": "dialog" });
-      nm.addEventListener("click", () => drill(r.t, nm));
-      row.append(nm, el("span", "sc", r.sec || DASH));
-      for (const c of cols(r)) row.append(el("span", "n", c));
-      box.append(row);
-    }
-    return box;
-  }
-
-  function ftdPane(sh) {
-    const pane = el("div", "pos-pane", null, { id: "posFtdPane" });
-    pane.append(el("h3", null, "Failures to deliver"));
-    const f = sh.ftd;
-    if (!f || !f.names) { pane.append(el("div", "pos-state", WHY.unread)); return pane; }
-    const max = Math.max(0, ...f.sectors.map((s) => (num(s.notional) === null ? 0 : s.notional)));
-    pane.append(sectorBars(f.sectors, (s) => (num(s.notional) === null ? null : s.notional),
-      (s) => (num(s.notional) === null ? [DASH, s.unpriced ? "no price" : "none read"] : [money(s.notional), s.heavy ? s.heavy + " heavy" : ""]), max));
-    pane.append(topRows(f.top, (r) => [dayText(r.date).slice(5), whole(r.q), fmtRatio(r.share, 2), r.notional === null ? DASH : money(r.notional)].slice(0, 4),
-      ["Name", "Sector", "Settled", "Shares", "Of avg. day", "Notional"], "ftd"));
-    const unread = f.sectors.reduce((a, s) => a + (s.unread || 0), 0);
-    pane.append(el("p", "pos-foot", unread + " names with no failure row in 21 days. " + FOOT.ftd));
-    return pane;
-  }
-
-  function volPane(sh) {
-    const pane = el("div", "pos-pane", null, { id: "posVolPane" });
-    const v = sh.venues;
-    pane.append(el("h3", null, "Short-sale volume" + (v && v.names ? " · to " + dayText(v.asOf) : "")));
-    if (!v || !v.names) { pane.append(el("div", "pos-state", WHY.unread)); return pane; }
-    const six = v.mix.slice(0, 6);
-    const other = v.mix.slice(6).reduce((a, m) => a + m.short, 0);
-    const total = six.reduce((a, m) => a + m.short, 0) + other;
-    const mix = el("div", "pos-mix", null, { role: "img", "aria-label": "Short volume by venue" });
-    const leg = el("div", "pos-leg");
-    const parts = [...six.map((m) => [m.x, m.short]), ...(other > 0 ? [["Other venues", other]] : [])];
-    parts.forEach(([name, val], i) => {
-      const seg = document.createElement("i");
-      seg.style.width = (total > 0 ? (val / total) * 100 : 0) + "%";
-      seg.title = name;
-      mix.append(seg);
-      leg.append(el("span", null, (i + 1) + " " + name + " " + fmtRatio(total > 0 ? val / total : null, 0)));
-    });
-    pane.append(mix, leg);
-    pane.append(sectorBars(v.sectors, (s) => (num(s.ratio) === null ? null : s.ratio), (s) => [fmtRatio(s.ratio, 1), num(s.ratio) === null ? "none read" : ""], Math.max(0, ...v.sectors.map((s) => (num(s.ratio) === null ? 0 : s.ratio)))));
-    pane.append(topRows(v.top, (r) => [fmtRatio(r.ratio, 1), fmtRatio(r.ratio10, 1), String(r.venues)], ["Name", "Sector", "Latest", "10 days", "Venues"], "vol"));
-    pane.append(el("p", "pos-foot", FOOT.shortVolume));
-    return pane;
-  }
-
-  function paintShort() {
-    const p = S.payload;
-    const body = $("posShCardB");
-    const sh = p && p.shorts;
-    body.replaceChildren();
-    if (!usable(sh)) { body.append(stateBox(sh, STATE.quietShort)); return; }
-    const wrap = el("div", "pos-sh", null, { id: "posSh" });
-    const seg = el("div", "pos-segw ui-seg", null, { role: "group", "aria-label": "Show" });
-    const a = el("button", "ui-seg-i", "Failures", { type: "button", "aria-pressed": "true", "data-pane": "ftd" });
-    const b = el("button", "ui-seg-i", "Volume", { type: "button", "aria-pressed": "false", "data-pane": "vol" });
-    seg.append(a, b);
-    const f = ftdPane(sh), v = volPane(sh);
-    wrap.append(f, v);
-    body.append(seg, wrap);
-    const pick = (which) => {
-      S.shPane = which;
-      a.setAttribute("aria-pressed", String(which === "ftd"));
-      b.setAttribute("aria-pressed", String(which === "vol"));
-      f.hidden = which !== "ftd" && narrow();
-      v.hidden = which !== "vol" && narrow();
-    };
-    const narrow = () => matchMedia("(max-width: 1023.98px)").matches;
-    a.addEventListener("click", () => pick("ftd"));
-    b.addEventListener("click", () => pick("vol"));
-    pick(S.shPane);
-    matchMedia("(max-width: 1023.98px)").addEventListener("change", () => pick(S.shPane));
-  }
-
-  function fitChips() {
-    for (const wrap of document.querySelectorAll(".pos-chg")) {
-      if (!wrap.clientWidth) continue;
-      const chips = [...wrap.querySelectorAll(".pos-cp")];
-      const old = wrap.querySelector(".more");
-      if (old) old.remove();
-      for (const c of chips) c.hidden = false;
-      let hidden = 0;
-      while (hidden < chips.length - 1 && wrap.scrollWidth > wrap.clientWidth + 1) {
-        chips[chips.length - 1 - hidden].hidden = true;
-        hidden++;
-      }
-      if (hidden) {
-        const more = el("span", "more", "+" + hidden, { "aria-label": hidden + " more changes" });
-        more.title = chips.slice(chips.length - hidden).map((c) => c.textContent).join(", ");
-        wrap.append(more);
-        while (hidden < chips.length - 1 && wrap.scrollWidth > wrap.clientWidth + 1) {
-          chips[chips.length - 1 - hidden].hidden = true;
-          hidden++;
-          more.textContent = "+" + hidden;
-          more.setAttribute("aria-label", hidden + " more changes");
-        }
-      }
-    }
-  }
-
-  function fitRows() {
-    for (const box of document.querySelectorAll(".pos-tops")) {
-      if (!box.clientHeight) continue;
-      const rows = [...box.querySelectorAll(".pos-trow:not(.pos-thead)")];
-      for (const r of rows) r.hidden = false;
-      const note = box.nextElementSibling;
-      const base = note.dataset.base || (note.dataset.base = note.textContent);
-      note.textContent = base;
-      let n = rows.length;
-      const cut = () => {
-        while (n > 1 && box.scrollHeight > box.clientHeight + 1) { rows[--n].hidden = true; }
-        note.textContent = (n < rows.length ? FOOT.showing.replace("{n}", n).replace("{m}", rows.length) + " " : "") + base;
-      };
-      cut();
-      cut();
-    }
-  }
-
-  function fitAll() { fitChips(); fitRows(); }
-
-  function openDialog(d) {
-    if (typeof d.showModal === "function") d.showModal();
-    else d.setAttribute("open", "");
-  }
-
-  function drillBody(t, got) {
-    const body = $("posDrillB");
-    body.replaceChildren();
-    const ps = got && got.ps;
-    const sec = (title) => { const s = el("div", "pos-dsec"); s.append(el("h3", null, title)); body.append(s); return s; };
-    const missing = (s, why) => s.append(el("p", "pos-dline", DASH + " " + (WHY[why] || why)));
-    const ftd = sec("Failures to deliver");
-    const fp = ps && ps.parts && ps.parts.ftd && ps.parts.ftd.x && ps.parts.ftd.x.rows ? ps.parts.ftd.x.rows : null;
-    if (!fp) missing(ftd, "unread");
-    else {
-      const rows = fp.slice().reverse();
-      const max = Math.max(1, ...rows.map((r) => r[1]));
-      const bars = el("div", "pos-dbars", null, { role: "img", "aria-label": "Shares failed by settlement date, " + rows.length + " dates" });
-      for (const r of rows) { const i = document.createElement("i"); i.style.height = Math.max(2, (r[1] / max) * 100) + "%"; i.title = r[0] + ": " + whole(r[1]) + " shares"; bars.append(i); }
-      ftd.append(bars, el("p", "pos-dline", "Newest " + dayText(fp[0][0]) + ": " + whole(fp[0][1]) + " shares" + (fp[0][2] ? " at $" + cents(Math.round(fp[0][2])) : ", no price in the row")));
-    }
-    const vol = sec("Short-sale volume");
-    const vp = ps && ps.parts && ps.parts.svx && ps.parts.svx.x ? ps.parts.svx.x : null;
-    if (!vp || !vp.days) missing(vol, "unread");
-    else {
-      const d0 = vp.days[0];
-      vol.append(el("p", "pos-dline", dayText(d0[0]) + ": " + fmtRatio(d0[2] > 0 ? d0[1] / d0[2] : null, 1) + " of volume was sold short, across " + vp.last.venues.length + " venues."));
-      const s10 = vp.days.reduce((a, d) => a + d[1], 0), t10 = vp.days.reduce((a, d) => a + d[2], 0);
-      vol.append(el("p", "pos-dline", vp.days.length + " days: " + fmtRatio(t10 > 0 ? s10 / t10 : null, 1) + "."));
-    }
-    const ib = sec("Insider filings");
-    const ip = ps && ps.parts && ps.parts.ibs && ps.parts.ibs.x && ps.parts.ibs.x.rows ? ps.parts.ibs.x.rows : null;
-    if (!ip) missing(ib, "unread");
-    else {
-      const pur = ip.reduce((a, r) => a + r[1], 0), sel = ip.reduce((a, r) => a + r[2], 0);
-      ib.append(el("p", "pos-dline", pur + " purchases and " + sel + " sales over " + ip.length + " filing dates."));
-    }
-    const pe = sec("Insiders on file");
-    const pp = ps && ps.parts && ps.parts.ins && ps.parts.ins.x && ps.parts.ins.x.total !== undefined ? ps.parts.ins.x : null;
-    if (!pp) missing(pe, "unread");
-    else pe.append(el("p", "pos-dline", pp.persons + " persons and " + pp.entities + " entities."));
-    const link = el("a", "link", "Open " + t, { href: "/flows/ticker/?t=" + encodeURIComponent(t) });
-    body.append(link);
-  }
-
-  function drill(t, from) {
-    $("posDrillT").textContent = t;
-    $("posDrill")._from = from || null;
-    const known = S.drill.get(t);
-    const open = () => openDialog($("posDrill"));
-    if (known && known.ok) { drillBody(t, known.body); open(); return; }
-    $("posDrillB").replaceChildren(el("p", "pos-dline", STATE.loading));
-    open();
-    fetch("/api/flows/positioning?t=" + encodeURIComponent(t), { credentials: "same-origin", headers: { Accept: "application/json" } })
-      .then((r) => { if (r.status === 401) { location.replace("/flows/"); return null; } if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
-      .then((body) => { if (!body) return; S.drill.set(t, { ok: true, body }); drillBody(t, body); })
-      .catch(() => {
-        const b = $("posDrillB");
-        b.replaceChildren(el("p", "pos-dline", WHY.failed));
-        const retry = el("button", "link", "Retry", { type: "button" });
-        retry.addEventListener("click", () => drill(t, from));
-        b.append(retry);
+  const root2 = (v, top) => Math.sign(v) * Math.sqrt(Math.min(1, Math.abs(v) / top));
+  const stripCell = (o) => ({
+    k: "each", t: "", said: "Each filer's own change in weight, points", min: 118, w: "minmax(118px, 1fr)", ...o,
+    f(n, r, c) {
+      const M = S.model, who = whoIs(), dots = r.own;
+      why(n, r.up + " of " + dots.length + " filers hold more of their book here, " + r.down + " less");
+      box(n, c.w, c.h, [c.w, c.h, S.who || "", M.quarter.now, dots.length].join("|"), (svg) => {
+        const X = (v) => c.w / 2 + root2(v, M.most) * (c.w / 2 - 5), y = Math.round(c.h / 2) + 0.5, xs = dots.map(X), mean = moveOf(r), room = c.h / 2 - 5, r0 = [3, 2.6, 2.2, 1.9, 1.6, 1.3].find((q) => Math.max(...swarm(xs, q, 1e3).map(Math.abs)) + q <= room) || 1.2, off = swarm(xs, r0, room - r0);
+        s("path", { class: "lx-rule-l", d: `M0 ${y}H${c.w}` }, svg);
+        s("path", { class: "lx-ref", d: `M${Math.round(c.w / 2) + 0.5} 3V${c.h - 3}` }, svg);
+        dots.forEach((v, i) => s("circle", { class: "po-dot", "data-tone": L.toneOf(v), cx: f1(xs[i]), cy: f1(y + off[i]), r: r0 }, svg));
+        const x = X(mean), tall = Math.min(14, c.h * 0.3);
+        beam(svg, `M${f1(x)} ${f1(y - tall)}V${f1(y + tall)}`, { tone: L.toneOf(mean), w: 2, k: 0.9, cap: "butt" });
+        if (who) { const i = M.filers.indexOf(who); s("circle", { class: "po-ring", cx: f1(xs[i]), cy: f1(y + off[i]), r: r0 + 2.4 }, svg); }
       });
+    },
+  });
+  const pairCell = (o) => ({
+    k: "ins", t: "Insiders: sold, bought", said: "Insiders who sold and who bought over the window, counted once a filing day", min: 104, w: "minmax(104px, 0.7fr)", ...o, by: (r) => (r.ins ? r.ins.net : null),
+    f(n, r, c) {
+      const q = r.ins, top = S.model.people;
+      why(n, q ? F.int(q.buyers) + " bought and " + F.int(q.sellers) + " sold, counted once a filing day" : "No insider row was read");
+      box(n, c.w, c.h, q ? [c.w, c.h, q.buyers, q.sellers, top].join("|") : "none" + c.w, (svg) => {
+        const mid = Math.round(c.w / 2) + 0.5, y = Math.round(c.h / 2) + (c.h > 34 ? 8.5 : 5.5), len = (v) => Math.sqrt(v / top) * (c.w / 2 - 1);
+        if (!q) { s("text", { class: "lx-tx-3", x: c.w, y: f1(c.h / 2 + 4), "text-anchor": "end", text: U.DASH }, svg); return; }
+        s("path", { class: "lx-rule-l", d: `M0 ${y}H${c.w}M${mid} ${y - 4}v8` }, svg);
+        beam(svg, `M${mid - 1} ${y}h${f1(-len(q.sellers))}`, { tone: "down", w: 2.4, k: q.sellers >= q.buyers ? 0.6 : 0, cap: "butt" });
+        beam(svg, `M${mid + 1} ${y}h${f1(len(q.buyers))}`, { tone: "up", w: 2.4, k: q.buyers > q.sellers ? 0.9 : 0, cap: "butt" });
+        s("text", { class: q.sellers >= q.buyers ? "lx-tx-1" : "lx-tx-2", x: f1(mid - 7), y: y - 8, "text-anchor": "end", text: F.int(q.sellers) }, svg);
+        s("text", { class: q.buyers > q.sellers ? "lx-tx-1" : "lx-tx-2", x: f1(mid + 7), y: y - 8, text: F.int(q.buyers) }, svg);
+      });
+    },
+  });
+  const amongCell = (get, o) => ({
+    min: 84, w: "minmax(84px, 0.42fr)", ...o, by: (r) => { const d = get(r); return d ? d.v : null; },
+    f(n, r, c) {
+      const d = get(r), vs = S.model.sectors.map(get).filter((x) => x && !x.thin).map((x) => x.v);
+      if (!n.lxS) { n.lxS = h("span", { class: "lx-tv" }); n.append(n.lxS); n.classList.add("is-pair"); }
+      put(n.lxS, d ? d.text : null, o.tone && d ? L.toneOf(d.v) : undefined);
+      why(n, d ? d.said : o.none);
+      const w = Math.max(16, c.w - 46), y = Math.round(c.h / 2) + 5.5;
+      box(n, w, c.h, d ? [w, c.h, d.v, vs.join()].join("|") : "none" + w, (svg) => {
+        if (!d) return;
+        const lo = Math.min(...vs, d.v), hi = Math.max(...vs, d.v), X = (v) => 1 + (v - lo) / ((hi - lo) || 1) * (w - 3);
+        s("path", { class: "lx-rule-l", d: `M0 ${y}H${w}` }, svg);
+        for (const v of vs) s("path", { class: "lx-rule-m", d: `M${Math.round(X(v)) + 0.5} ${y}v-6` }, svg);
+        beam(svg, `M${Math.round(X(d.v)) + 0.5} ${y}v-11`, { tone: "white", w: 2, k: d.thin ? 0 : 0.8, cap: "butt", a: d.thin ? 0.5 : null });
+      });
+    },
+  });
+  const raised = (r) => { const w = whoIs(), v = w ? w.net[r.i] : r.breadth; return known(v) ? { v, text: F.pct(v, 1, true), said: "Positions raised less positions cut, over positions held" } : null; };
+  const soldShort = (r) => (r.ven ? { v: r.ven.ratio, text: F.pct(r.ven.ratio, 0), thin: r.ven.n < FEW, said: F.pct(r.ven.ratio, 1) + " of volume was sold short, over " + many(r.ven.n, "name") + (r.ven.n < FEW ? ": too few to rank" : "") } : null);
+  const failed = (r) => (r.ftd && known(r.ftd.notional) ? { v: r.ftd.notional, text: F.money(r.ftd.notional), said: r.ftd.heavy + " of " + r.ftd.n + " names failed over half a percent of a day" } : null);
+
+  const bookCols = (w, coarse) => (w < 560 && B.tall(coarse) ? [
+    { k: "s", t: "Sector", l: true, min: 104, w: "minmax(104px, 1fr)", f: B.stacked((r) => ({ a: r.name, b: wt(wasOf(r)) + " \u2192 " + wt(nowOf(r)) })) },
+    { k: "d", t: "Change", min: 46, f: (n, r) => put(n, pt(moveOf(r)), L.toneOf(moveOf(r))) },
+    { k: "i", t: "Insiders, net", said: "Bought less sold, over both", min: 66, f: B.stacked((r) => ({ a: r.ins && known(r.ins.net) ? F.pct(r.ins.net, 0, true) : null, b: r.ins ? "of " + F.int(r.ins.buyers + r.ins.sellers) : "\u2060" })) },
+    { k: "v", t: "Sold short", min: 58, f: B.stacked((r) => ({ a: r.ven ? F.pct(r.ven.ratio, 0) : null, b: r.ven ? many(r.ven.n, "name") : "\u2060" })) },
+  ] : [
+    { k: "s", t: "Sector", l: true, lead: true, min: 104, w: "minmax(104px, 0.5fr)", by: (r) => r.name, first: "asc", f: (n, r) => put(n, r.name) },
+    { k: "w", t: "Weight, %", min: 52, by: nowOf, f: (n, r) => put(n, wt(nowOf(r))) },
+    { k: "d", t: "Change", said: "Change in weight between the two quarter ends, points", min: 50, by: moveOf, f: (n, r) => put(n, pt(moveOf(r)), L.toneOf(moveOf(r))) },
+    stripCell(),
+    amongCell(raised, { k: "b", t: "Net raised", said: "Positions raised less cut, over positions held", p: 2, none: "It holds no position here", tone: true }),
+    pairCell({ p: 1 }),
+    amongCell(soldShort, { k: "v", t: "Sold short", said: "Short sales as a share of volume; not short interest", p: 3, none: "No name of this sector was read" }),
+    amongCell(failed, { k: "f", t: "Failed", said: "Dollars of shares that failed to deliver", p: 5, none: "No fail was read", min: 96 }),
+  ]);
+
+  function headScale(host) {
+    const M = S.model;
+    B.headScale(host, "each", M.most + "|" + M.filers.length, (svg, w) => {
+      const X = (v) => w / 2 + root2(v, M.most) * (w / 2 - 5), at = [-4, -1, 0, 1, 4].filter((v) => Math.abs(v) < M.most);
+      let end = -9;
+      for (const v of at) { const t = v ? F.signed(v, 0) : "0", x = X(v); if (x - 8 < end) continue; end = x + 10; s("text", { class: "lx-tx-3", x: f1(x), y: 11, "text-anchor": "middle", text: t }, svg); }
+    });
   }
 
-  function wire() {
-    for (const [dlg, closeId] of [["posDrill", "posDrillX"], ["posInfoDlg", "posInfoX"]]) {
-      const d = $(dlg);
-      $(closeId).addEventListener("click", () => d.close());
-      d.addEventListener("click", (ev) => { if (ev.target === d) d.close(); });
-      d.addEventListener("close", () => { const f = d._from; if (f && f.isConnected) f.focus(); });
+  let books = null, crew = null, clear = null;
+  function paintBooks() {
+    const host = $("poSlB");
+    if (!S.P) { blank(host); return blank($("poFiB")); }
+    const M = S.model, R = S.P.rotation || {}, who = whoIs();
+    if (!M.sectors.length || !M.quarter) { books = crew = null; B.absent(host, WHY[R.why] || "No filer has both quarters on file."); B.absent($("poFiB"), "Nothing to compare yet."); return; }
+    ready("poSlB");
+    ready("poFiB");
+    if (!books) {
+      const slope = h("div", { class: "lx-plot po-slope" }), rows = h("div", { class: "po-rows" });
+      host.replaceChildren(h("div", { class: "po-books" }, slope, rows));
+      let stage = null;
+      const table = T.table(rows, {
+        label: "Eleven sectors: weight, each filer's change, insiders and short sales", key: (r) => r.key, sorts: true, fill: [36, 120], get scroll() { return B.flow(); }, cols: bookCols, on: (r) => r.s === S.hot,
+        mark: (el, r) => { el.poS = r.s; }, peek: (r) => { const to = r ? r.s : null; if (to === S.hot) return; S.hot = to; if (stage) stage.redraw(); },
+        fit: () => { headScale(rows); if (stage) stage.redraw(); }, sorted: () => { if (stage) stage.redraw(); },
+      });
+      books = { table, slope, draw() { table.set(S.model.sectors); stage = L.stage(slope, drawSlope); } };
+      clear = h("button", { type: "button", class: "ui-more", hidden: true, onclick: () => pickFiler(null, true) }, "All filers");
+      $("poSl").querySelector(".ui-mod-h").append(clear);
     }
-    $("posInfo").addEventListener("click", () => { $("posInfoDlg")._from = $("posInfo"); openDialog($("posInfoDlg")); });
+    $("poSlT").textContent = who ? who.name : "Weight in the books";
+    clear.hidden = !who;
+    B.rest($("poSlM"), who ? "points of its own book" + (who.filed ? ", filed " + F.day(who.filed) : "") : B.flow() ? "mean of " + M.filers.length + " filers" : "a dot is one of " + M.filers.length + " filers, its change in points" + MID + "prices move weights too");
+    books.draw();
+    if (!crew) crew = B.whole("poFi", "Who moved", "pick one", (at, fit) => T.table(at, {
+      label: "Filers by how far their book moved", key: (r) => r.key, sorts: true, sort: "m", fill: fit ? [24, 36] : null, cols: crewCols, on: (r) => r.key === S.who, said: crewSaid, get scroll() { return !fit || B.flow(); },
+      pick: (r) => { if (!fit) B.shut(); return pickFiler(S.who === r.key ? null : r.key, true); }, fit,
+    }), () => S.model.filers);
+    crew.set(M.filers);
+    B.rest($("poFiM"), M.filers.length + " filers, pick one");
+  }
+  function pickFiler(key, user) {
+    S.who = key;
+    views.set("who", key);
+    paintBooks();
+    if (!user) return;
+    U.announce(key ? sentence("books") : "All filers.");
+    if (B.flow()) $("poSl").scrollIntoView({ block: "start" });
   }
 
-  function paint(p) {
-    S.payload = p;
-    S.expected = expectedSession();
-    paintStamp(p);
-    paintHero(heroModel(p, S.expected));
-    paintRotation(p);
-    paintFilings(p);
-    paintInsiders();
-    paintShort();
-    fitAll();
-    $("pos").dataset.ready = "1";
-    $("posStatus").textContent = "Positioning read: " + (p && p.sessionDate ? "session " + p.sessionDate : "not built yet");
-  }
+  const ends = (f) => { const hi = f.d.indexOf(Math.max(...f.d)), lo = f.d.indexOf(Math.min(...f.d)); return { hi, lo }; };
+  const crewSaid = (f) => { const e = ends(f); return f.name + ", moved " + F.px(f.moved, 1) + " points: " + short(ORDER[e.hi]) + " " + pt(f.d[e.hi]) + ", " + short(ORDER[e.lo]) + " " + pt(f.d[e.lo]); };
+  const elevenCell = (o) => ({
+    k: "x", t: "Eleven sectors", said: "Its change in each sector, largest sector first", min: 96, w: "minmax(96px, 0.9fr)", ...o,
+    f(n, r, c) {
+      const M = S.model;
+      why(n, M.sectors.map((q) => q.name + " " + pt(r.d[q.i])).join(", "));
+      box(n, c.w, c.h, [c.w, c.h, M.most].join("|"), (svg) => {
+        const step = (c.w - 4) / 11, y = Math.round(c.h / 2) + 0.5, tall = c.h / 2 - 2;
+        s("path", { class: "lx-hair", d: `M0 ${y}H${c.w}` }, svg);
+        M.sectors.forEach((q, i) => { const v = r.d[q.i], x = Math.round(2 + (i + 0.5) * step) + 0.5, k = Math.abs(root2(v, M.most)); s("path", { d: `M${x} ${y}V${f1(y - Math.sign(v) * Math.max(1, k * tall))}`, stroke: L.hue(L.toneOf(v)), "stroke-width": Math.min(4, step * 0.4).toFixed(1), "stroke-opacity": (0.35 + 0.65 * k).toFixed(2), fill: "none" }, svg); });
+      });
+    },
+  });
+  const endCell = (which, t, p) => ({ k: which, t, l: true, min: 142, p, by: (f) => f.d[ends(f)[which]], first: which === "lo" ? "asc" : "desc", f: (n, f) => { const i = ends(f)[which]; if (n.poK === f.key) return; n.poK = f.key; n.replaceChildren(h("b", { class: "po-pt", "data-tone": L.toneOf(f.d[i]) }, pt(f.d[i])), " " + short(ORDER[i])); } });
+  const crewCols = (w) => [
+    { k: "t", t: "Filer", l: true, lead: true, min: w < 420 ? 118 : 134, w: "minmax(" + (w < 420 ? 118 : 134) + "px, 1fr)", by: (f) => f.name, first: "asc", f(n, f) { if (n.poK === f.key) return; n.poK = f.key; n.replaceChildren(...[n.querySelector(".lx-go"), h("b", { class: "po-name" }, f.name)].filter(Boolean)); why(n, f.raw + (f.filed ? ", filed " + F.day(f.filed) : "")); } },
+    { k: "m", t: "Moved", said: "Half the sum of its eleven changes, points of its book", min: 42, by: (f) => f.moved, f: (n, f) => put(n, F.px(f.moved, 1)) },
+    elevenCell(),
+    endCell("hi", "Most into", 3), endCell("lo", "Most out of", 4),
+    { k: "b", t: "Net raised", said: "Positions raised less cut, over positions held", min: 58, p: 2, by: (f) => f.breadth, f: (n, f) => put(n, known(f.breadth) ? F.pct(f.breadth, 0, true) : null, L.toneOf(f.breadth)) },
+    { k: "v", t: "Book", said: "Shares with a sector, at the quarter's end", min: 48, p: 1, by: (f) => f.value, f: (n, f) => put(n, F.money(f.value)) },
+  ];
 
-  function fail(text) {
-    const m = {};
-    for (const id of ["filers", "rotation", "insiders", "fails"]) m[id] = { v: DASH, sub: null, reason: text, tone: null };
-    paintHero(m);
-    for (const id of ["posRotCardB", "posFilCardB", "posInsCardB", "posShCardB"]) {
-      const b = $(id);
-      const keep = id === "posRotCardB" ? [b.querySelector(".pos-rot-head"), $("posRot")] : [];
-      for (const k of keep) if (k) k.hidden = true;
-      for (const k of [...b.children]) if (!keep.includes(k)) k.remove();
-      b.append(el("div", "pos-state", text));
+  const flowsOf = () => {
+    const I = S.P.insiders || {}, rows = (I.sectors || []).map((r) => ({ key: r.s, name: short(r.s), days: r.days, buyers: r.buyers, sellers: r.sellers, ...shares(r.days, LATE) }));
+    if (!rows.length) return null;
+    const days = rows[0].days.map((d) => d[0]), sum = days.map((d, i) => [d, rows.reduce((a, r) => a + (r.days[i][1] || 0), 0), rows.reduce((a, r) => a + (r.days[i][2] || 0), 0)]);
+    rows.sort((a, b) => b.buyers / (b.buyers + b.sellers || 1) - a.buyers / (a.buyers + a.sellers || 1));
+    const top = Math.max(1, ...rows.flatMap((r) => r.days.flatMap((d) => [d[1] || 0, d[2] || 0])));
+    return { rows, days, top, all: { key: "all", name: "All eleven", all: true, days: sum, buyers: sum.reduce((a, d) => a + d[1], 0), sellers: sum.reduce((a, d) => a + d[2], 0), top: Math.max(1, ...sum.flatMap((d) => [d[1], d[2]])), ...shares(sum, LATE) } };
+  };
+  const beamsCell = (o) => ({
+    k: "p", t: "", min: 150, w: "minmax(150px, 1fr)", ...o,
+    f(n, r, c) {
+      const top = r.top || S.flows.top;
+      box(n, c.w, c.h, [c.w, c.h, top, r.key, r.buyers, r.sellers].join("|"), (svg) => {
+        const N = r.days.length, step = c.w / N, y = Math.round(c.h * 0.5) + 0.5, up = y - 2, dn = c.h - y - 2, wide = clamp(step * 0.46, 1, 7), by = { up: ["", "", ""], down: ["", "", ""] };
+        r.days.forEach((d, i) => {
+          const x = f1((i + 0.5) * step);
+          if (d[1] === null) { s("path", { class: "lx-hair", d: `M${x} ${y - 3}v6` }, svg); return; }
+          for (const [k, v, side] of [["up", d[1], up], ["down", d[2], dn]]) if (v) { const q = Math.sqrt(v / top); by[k][q > 0.66 ? 2 : q > 0.33 ? 1 : 0] += `M${x} ${y}V${f1(y - (k === "up" ? 1 : -1) * Math.max(1, q * side))}`; }
+        });
+        s("path", { class: "lx-hair", d: `M0 ${y}H${c.w}` }, svg);
+        for (const k of ["up", "down"]) by[k].forEach((d, i) => { if (d) s("path", { d, stroke: i === 2 ? L.hot(k) : L.hue(k), "stroke-width": f1(wide), "stroke-opacity": [0.42, 0.68, 1][i], fill: "none" }, svg); });
+      });
+    },
+  });
+  const insCols = (w, coarse) => [
+    { k: "s", t: "Sector", l: true, min: w < 560 ? 84 : 104, f: (n, r) => { put(n, r.name); n.classList.toggle("po-all", !!r.all); } },
+    beamsCell({ min: w < 560 ? 120 : 150 }),
+    { k: "x", t: "Sold", min: 44, f: (n, r) => put(n, F.int(r.sellers)) },
+    { k: "b", t: "Bought", min: 44, f: (n, r) => put(n, F.int(r.buyers)) },
+    cell.share((r) => ({ v: r.buyers + r.sellers ? r.buyers / (r.buyers + r.sellers) : null, mark: 0.5, said: "Buyers over buyers and sellers, counted once a filing day; the tick is half" }), { k: "h", t: "Buyers", said: "Buyers' share of insiders who traded", min: 104, w: "104px", p: coarse ? 9 : 1 }),
+  ];
+
+  let table = null, cross = null;
+  function paintInsiders() {
+    const host = $("poInB"), side = $("poDoB");
+    if (!S.P) { blank(host); return blank(side); }
+    S.flows = flowsOf();
+    if (!S.flows) { table = null; const I = S.P.insiders || {}; B.absent(host, WHY[I.why] || "No insider row was read."); B.absent(side, "Nothing to compare yet."); return; }
+    ready("poInB");
+    ready("poDoB");
+    const Q = S.flows, W = S.P.insiders.window;
+    if (!table) {
+      const wrap = h("div", { class: "po-days" }), hand = h("div", { class: "po-hand" });
+      cross = h("i", { class: "po-cross", hidden: true, "aria-hidden": "true" });
+      host.replaceChildren(wrap);
+      const col = () => { const c = wrap.querySelector('.lx-th [data-k="p"]'); return c ? { x: c.offsetLeft, w: c.clientWidth } : null; };
+      table = T.table(wrap, { label: "Insiders who bought and sold by filing day", key: (r) => r.key, fill: [30, 110], get scroll() { return B.flow(); }, cols: insCols, fit: () => dayScale(wrap) });
+      wrap.append(cross, hand);
+      const rowAt = (y) => { let hit = null; for (const el of wrap.querySelectorAll(".lx-tb > .lx-tr")) if (y >= el.offsetTop && y < el.offsetTop + el.offsetHeight) hit = el; return hit ? [...wrap.querySelectorAll(".lx-tb > .lx-tr")].indexOf(hit) : 0; };
+      let row = 0;
+      wrap.addEventListener("pointermove", (e) => { row = rowAt(e.clientY - wrap.getBoundingClientRect().top); }, true);
+      B.scrub(wrap, {
+        label: "Filing days, " + F.day(W.from) + " to " + F.day(W.to) + ". Arrow keys read each day.", count: () => S.flows.days.length,
+        near: (x) => { const c = col(); return c ? Math.floor((x - c.x) / c.w * S.flows.days.length) : null; },
+        at(i) {
+          const c = col();
+          cross.hidden = i === null || !c;
+          if (i === null) { B.read($("poInM"), null); row = 0; return null; }
+          if (c) { cross.style.left = f1(c.x + (i + 0.5) / S.flows.days.length * c.w) + "px"; }
+          const r = table.rows[row] || S.flows.all, d = r.days[i], text = B.dated(d[0]) + ", " + (r.all ? "all eleven" : r.name) + ": " + (d[1] === null ? "no row" : d[1] + " bought, " + d[2] + " sold");
+          B.read($("poInM"), text);
+          return text;
+        },
+      });
     }
-    $("posStatus").textContent = text;
+    table.set([Q.all, ...Q.rows]);
+    B.rest($("poInM"), F.day(W.from) + " to " + F.day(W.to) + (B.flow() ? "" : MID + "one insider can count on several days"));
+    let plot = side.querySelector(".lx-plot");
+    if (!plot) side.append(plot = h("div", { class: "lx-plot bx-fill" }));
+    L.stage(plot, drawShares);
+    B.rest($("poDoM"), "the last " + LATE + " days against the " + (Q.days.length - LATE) + " before");
+  }
+  function dayScale(host) {
+    const D = S.flows.days;
+    B.headScale(host, "p", D[0] + D.length, (svg, w) => { let held = D[0].slice(0, 7); D.forEach((d, i) => { if (d.slice(0, 7) === held) return; held = d.slice(0, 7); s("text", { class: "lx-tx-3", x: f1(i / D.length * w), y: 11, text: F.day(d).slice(0, 3) }, svg); }); });
+  }
+  function drawShares(el, W, H) {
+    const Q = S.flows, rows = [Q.all, ...Q.rows].filter((r) => r.was.v !== null && r.now.v !== null), svg = L.svgIn(el, W, H, ""), g = s("g", null, svg), ends = rows.flatMap((r) => [r.was.v, r.now.v]), top = Math.max(0.52, ...ends), low = Math.min(...ends), x0 = 40, x1 = W - Math.min(150, W * 0.42), Y = (v) => 34 + (top - v) / ((top - low) || 1) * (H - 62), big = Math.max(0.01, ...rows.map((r) => Math.abs(r.now.v - r.was.v)));
+    for (const [x, t, a] of [[x0, "Before", "start"], [x1, "Last " + LATE + " days", "middle"]]) { s("path", { class: "lx-hair", d: `M${Math.round(x) + 0.5} 20V${H - 6}` }, g); s("text", { class: "lx-tx-3", x: f1(x), y: 11, "text-anchor": a, text: t }, g); }
+    s("path", { class: "lx-ref", d: `M${x0} ${Math.round(Y(0.5)) + 0.5}H${f1(x1)}` }, g);
+    s("text", { class: "lx-tx-3", x: f1((x0 + x1) / 2), y: f1(Y(0.5) - 5), "text-anchor": "middle", text: "as many bought as sold" }, g);
+    for (const r of rows.slice().sort((a, b) => Math.abs(a.now.v - a.was.v) - Math.abs(b.now.v - b.was.v))) {
+      const d = r.now.v - r.was.v, k = Math.abs(d) / big, tone = r.all ? "white" : L.toneOf(d);
+      beam(g, `M${x0} ${f1(Y(r.was.v))}L${f1(x1)} ${f1(Y(r.now.v))}`, { tone: k < 0.15 && !r.all ? "flat" : tone, w: r.all ? 2.2 : 1 + 1.2 * k, k: r.all ? 0.7 : k < 0.2 ? 0 : k, a: 0.55 + 0.45 * (r.all ? 1 : k), dash: r.all ? "5 4" : null });
+      point(g, x1, Y(r.now.v), { tone, r: 2 + k, k: 0.25 + 0.75 * k });
+    }
+    for (const q of B.spread(rows.map((r, i) => ({ r, y: Y(r.was.v) + 4, o: i })), 13, 32, H - 4)) s("text", { class: "lx-tx-3", x: x0 - 8, y: f1(q.y), "text-anchor": "end", text: F.pct(q.r.was.v, 0) }, g);
+    for (const q of B.spread(rows.map((r, i) => ({ r, y0: Y(r.now.v), y: Y(r.now.v) + 4, o: i })), 15, 32, H - 4)) {
+      s("path", { class: "lx-hair", d: `M${f1(x1 + 5)} ${f1(q.y0)}L${f1(x1 + 12)} ${f1(q.y - 4)}` }, g);
+      s("text", { class: q.r.all ? "lx-tx-1" : "lx-tx-2", x: f1(x1 + 16), y: f1(q.y), text: q.r.name }, g);
+      s("text", { class: "lx-tx-1", x: W, y: f1(q.y), "text-anchor": "end", text: F.pct(q.r.now.v, 0) }, g);
+    }
+    el.setAttribute("role", "img");
+    el.setAttribute("aria-label", "Buyers' share of insiders, before and over the last " + LATE + " filing days: " + rows.map((r) => r.name + " " + F.pct(r.was.v, 0) + " to " + F.pct(r.now.v, 0)).join(", ") + ".");
   }
 
-  function mount() {
-    if (!$("pos")) return;
-    wire();
-    if (typeof ResizeObserver === "function") new ResizeObserver(() => fitAll()).observe($("fdStage"));
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitAll);
-    document.addEventListener("click", (ev) => { if (ev.target.closest && ev.target.closest("#fdTabs")) requestAnimationFrame(fitAll); });
-    addEventListener("hashchange", () => requestAnimationFrame(fitAll));
-    fetch("/api/flows/positioning", { credentials: "same-origin", headers: { Accept: "application/json" } })
-      .then((r) => { if (r.status === 401) { location.replace("/flows/"); return null; } if (!r.ok) throw new Error("HTTP " + r.status); return r.json().then((body) => ({ body, at: Number(r.headers.get("X-Payload-Updated")) })); })
-      .then((res) => {
-        if (!res) return;
-        const p = res.body;
-        if (!p || p.status === "pending" || !p.sessionDate) { paint(null); return; }
-        if (UI.freshness) UI.freshness({ sessionDate: p.sessionDate, generatedAt: p.generatedAt, updatedAt: res.at > 0 ? res.at : null, source: "positioning" });
-        paint(p);
-      })
-      .catch(() => fail(WHY.failed));
+  function sentence(view) {
+    if (!S.P) return lack();
+    const M = S.model;
+    if (view === "books") {
+      const who = whoIs(), rows = M.sectors;
+      if (!rows.length) return "No filer has both quarters on file yet.";
+      if (who) { const e = ends(who); return who.name + " moved " + pt(who.d[e.hi]) + " points into " + short(ORDER[e.hi]) + ", " + pt(who.d[e.lo]) + " in " + short(ORDER[e.lo]) + "."; }
+      const up = rows.reduce((a, r) => (r.d > a.d ? r : a)), down = rows.reduce((a, r) => (r.d < a.d ? r : a)), n = M.filers.length;
+      return up.name + " gained weight in " + up.up + " of " + n + " large books; " + down.name + " lost it in " + down.down + ".";
+    }
+    if (view === "insiders") {
+      const Q = flowsOf();
+      if (!Q) return "No insider row was read tonight.";
+      const more = Q.rows.filter((r) => r.buyers > r.sellers).map((r) => r.name);
+      return more.length ? "Insider buyers outnumber sellers in " + more.length + " of " + Q.rows.length + " sectors" + (more.length <= 2 ? ": " + more.join(" and ") : "") + "." : "Insider sellers outnumber buyers in every sector.";
+    }
+    const top = S.P.shorts && S.P.shorts.ftd && (S.P.shorts.ftd.top || [])[0];
+    return top ? "Fails in " + top.t + " came to " + F.pct(top.share, 0) + " of a day's volume, the most of " + F.int(S.P.shorts.ftd.names) + " names." : "No failure to deliver was read tonight.";
+  }
+  function sayRight() {
+    if (!S.P) return null;
+    const M = S.model, X = S.P.shorts || {};
+    if (S.view === "books") return M.quarter ? [h("span", null, "Holdings of"), h("b", null, F.day(M.quarter.now)), h("span", null, M.filed ? "filed by " + F.day(M.filed) : "")] : null;
+    if (S.view === "insiders") return S.P.insiders && S.P.insiders.window ? [h("span", null, "Filed to"), h("b", null, F.day(S.P.insiders.window.to))] : null;
+    return X.ftd && X.ftd.asOf ? [h("span", null, "Fails settled to"), h("b", null, F.day(X.ftd.asOf)), h("span", null, X.venues && X.venues.asOf ? "short sales of " + F.day(X.venues.asOf) : "")] : null;
+  }
+  function paintSay() {
+    const again = !S.P && S.bad && !S.pending ? h("button", { type: "button", class: "ui-more", id: "poRetry", onclick: retry }, "Retry") : null;
+    B.say("po", sentence(S.view), again || sayRight(), !!again);
+    $("poMeta").textContent = S.P ? F.day(S.P.sessionDate) + " close" : "";
   }
 
-  const model = Object.freeze({ heroModel, heatTone, axisOf, sessionsBehind, quarterLabel, quarterPair });
-  const fmt = Object.freeze({ pts: fmtPts, ratio: fmtRatio, net: fmtNet });
-
-  if (typeof document === "undefined") {
-    globalThis.__PosTest = Object.freeze({ model, fmt, WHY, STATE, FOOT, HEAVY_SHARE });
-    return;
+  function paint() {
+    if (S.P) build();
+    paintSay();
+    if (S.view === "books") paintBooks();
+    else if (S.view === "insiders") paintInsiders();
+    else if (S.extra) S.extra.paint();
+    else for (const n of root.querySelectorAll("#poV-short .bx-b")) blank(n);
   }
-  if (!UI) return;
-  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { pos: Object.freeze({ mount, model, fmt }) }));
-  mount();
+
+  const views = B.views(root, {
+    alias: { rotation: "books", filings: "books", insider: "insiders", ftd: "short", venues: "short" },
+    show(to, asked, user) {
+      S.view = to;
+      if (to === "short") U.defer("pos-short", { when: "now" });
+      paint();
+      if (user) status.textContent = root.querySelector('[role="tab"][aria-selected="true"]').textContent;
+    },
+  });
+
+  async function load() {
+    S.pending = true;
+    S.bad = false;
+    const r = await B.json("/api/flows/positioning");
+    S.P = r.body && r.body.v === 1 ? r.body : null;
+    S.bad = !r.body;
+    S.pending = false;
+    const asked = views.param("who");
+    if (S.P && asked && S.who === null) S.who = asked;
+    paint();
+    status.textContent = S.P ? "Filings loaded." : lack();
+    if (S.refocus) { S.refocus = false; const to = $("poRetry"); if (to) to.focus(); else { status.tabIndex = -1; status.focus(); } }
+  }
+  function retry() { if (S.pending) return; S.refocus = true; load(); }
+
+  window.FlowsUI = Object.freeze({ ...window.FlowsUI, positioning: Object.freeze({ state: () => S, kit: Object.freeze({ short, many, blank, ready, views, WHY }), attach(extra) { S.extra = extra; if (S.view === "short") paint(); } }) });
+
+  B.PHONE.addEventListener("change", paint);
+  B.WIDE.addEventListener("change", paint);
+  if (window.FlowsUI.asset) window.FlowsUI.asset.load();
+  views.start();
+  load();
 })();

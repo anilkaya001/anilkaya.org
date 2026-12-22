@@ -316,6 +316,18 @@ void main() {
     }
   }
 
+  const form = document.querySelector(".flows-form"), u = document.getElementById("u"), p = document.getElementById("p");
+  if (form && u && p) {
+    const send = form.querySelector("[type=submit]");
+    let met = form.dataset.kept !== undefined || document.activeElement === p;
+    const next = (e) => { if (met || p.value || !u.value.trim()) return; e.preventDefault(); p.focus(); };
+    p.addEventListener("focus", () => { met = true; });
+    u.addEventListener("focus", () => { met = false; });
+    u.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) next(e); });
+    send.addEventListener("mousedown", (e) => e.preventDefault());
+    send.addEventListener("click", next);
+  }
+
   const start = () => {
     dpr = Math.min(2, window.devicePixelRatio || 1);
     if (PLAIN.some((m) => m.matches)) { cv.hidden = true; if (button) button.hidden = true; return; }

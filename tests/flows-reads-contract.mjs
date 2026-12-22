@@ -15,7 +15,9 @@ import { flowsPipelineRows, COVERAGE_ROW_CEILING } from "../server/routes/flows-
 import { flowsIngestRows } from "../server/routes/flows-ingest.js";
 import { flowsReadyRows } from "../server/routes/flows-ready.js";
 import { flowsOpsRows } from "../server/routes/flows-ops.js";
+import { flowsAheadRows, AHEAD_ROW_CEILING } from "../server/routes/flows-ahead.js";
 import { flowsLedgerRows, LEDGER_ROW_CEILING } from "../server/routes/flows-ledger.js";
+import { flowsSkyRows, SKY_ROW_CEILING } from "../server/routes/flows-sky.js";
 import { flowsVoldeskRows } from "../server/routes/flows-voldesk.js";
 import { flowsPositioningRows } from "../server/routes/flows-positioning.js";
 import { flowsEventRiskRows, EVENTRISK_ROW_CEILING } from "../server/routes/flows-eventrisk.js";
@@ -859,7 +861,9 @@ const PRAGMA_RE = /^PRAGMA table_info\(flows_(clock|ledger)\)/;
     ["/api/flows/fall-day?d=2026-12-04", FALL_DAY_ROW_CEILING, { owner: true }],
     ["/api/flows/fall-record", FALL_RECORD_ROW_CEILING, { owner: true }],
     ["/api/flows/fall-repeat", FALL_REPEAT_ROW_CEILING, { owner: true }],
+    ["/api/flows/ahead", AHEAD_ROW_CEILING],
     ["/api/flows/ledger", LEDGER_ROW_CEILING],
+    ["/api/flows/sky", SKY_ROW_CEILING],
     ["/api/flows/ledger?part=book&v=1", LEDGER_ROW_CEILING, { book: true }],
     ["/api/flows/ledger?scope=sector%3AEnergy&period=session", LEDGER_ROW_CEILING],
     ["/api/flows/positioning", 1, { pos: true }],
@@ -915,7 +919,7 @@ const PRAGMA_RE = /^PRAGMA table_info\(flows_(clock|ledger)\)/;
   const source = workerSource();
   expect(source, /path === "(\/api\/flows\/[a-z-]+)"/, { min: 3, why: "the Flows routes not yet in the table are declared in the Worker chain" });
   const stub = new Proxy({}, { get: () => () => null });
-  const routerPaths = createRouter(flowsReadRows(stub), flowsDeskRows(stub), flowsAiRows(stub), flowsIngestRows(stub), flowsReadyRows(stub), flowsPipelineRows(stub), flowsOpsRows(stub), flowsLedgerRows(stub), flowsVoldeskRows(stub), flowsFlowlabRows(stub), flowsPositioningRows(stub), flowsEventRiskRows(stub), flowsBarsRows(stub), flowsFallRows(stub), flowsPayoffsRows(stub))
+  const routerPaths = createRouter(flowsReadRows(stub), flowsDeskRows(stub), flowsAiRows(stub), flowsIngestRows(stub), flowsReadyRows(stub), flowsPipelineRows(stub), flowsOpsRows(stub), flowsLedgerRows(stub), flowsSkyRows(stub), flowsVoldeskRows(stub), flowsFlowlabRows(stub), flowsPositioningRows(stub), flowsEventRiskRows(stub), flowsBarsRows(stub), flowsAheadRows(stub), flowsFallRows(stub), flowsPayoffsRows(stub))
     .rows.map((r) => r.path).filter((path) => path.startsWith("/api/flows/"));
   ok(routerPaths.length >= 24 && routerPaths.every((path) => /^\/api\/flows\/[a-z-]+(?:\/[a-z-]+)?$/.test(path)), "the router table holds the flows-read, flows-desk, flows-ai, ingest, ready and ops families: " + routerPaths.length + " rows");
   ok(routerPaths.includes("/api/flows/ready") && routerPaths.includes("/api/flows/ops"), "and the ready and ops routes are among them, so neither can escape the enumeration");
