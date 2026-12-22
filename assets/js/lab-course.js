@@ -1,6 +1,51 @@
 (async () => {
   "use strict";
 
+  const esc = (s) => String(s).replace(/[&<>"]/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[m]));
+  const LOW = { "\u208a": "+", "\u208b": "\u2212", "\u208d": "(", "\u208e": ")", "\u1d62": "i", "\u2c7c": "j", "\u209c": "t", "\u2096": "k", "\u2099": "n", "\u209a": "p" };
+  const HIGH = { "\u2070": "0", "\u00b9": "1", "\u00b2": "2", "\u00b3": "3", "\u207a": "+", "\u207b": "\u2212", "\u207d": "(", "\u207e": ")", "\u1d40": "T", "\u1d56": "p", "\u02b0": "h", "\u207f": "n", "\u1d4f": "k", "\u1d57": "t" };
+  const lower = (c) => LOW[c] || String.fromCharCode(c.charCodeAt(0) - 0x2080 + 48), higher = (c) => HIGH[c] || String.fromCharCode(c.charCodeAt(0) - 0x2070 + 48);
+  const TYPE = /([\u2080-\u2089\u208a\u208b\u208d\u208e\u1d62\u2c7c\u209c\u2096\u2099\u209a]+)|([\u2070\u00b9\u00b2\u00b3\u2074-\u207b\u207d-\u207f\u1d40\u1d56\u02b0\u1d4f\u1d57]+)|_(FE|RE|\u03b5|\u03b1)(?![A-Za-z(])|\^([-\u2212]?\([^()]*\)|[-\u2212]?\d+(?:\.\d+)?|[A-Za-z\u03b1-\u03c9])|([\u0391-\u03c9])([\u0302\u0304])?|([A-Za-z]+)([\u0302\u0304])?|([\u0233\u1e21])/gu;
+  function setting(text, math) {
+    let out = "", at = 0;
+    const inner = (v) => setting(v, math), index = (v) => esc(v).replace(/[a-z]+/g, "<i>$&</i>");
+    for (const m of text.matchAll(TYPE)) {
+      const [all, low, high, tag, power, greek, over, word, accent, barred] = m, before = text[m.index - 1] || "";
+      let put = esc(all);
+      if (low) put = "<sub>" + index([...low].map(lower).join("")) + "</sub>";
+      else if (high) put = "<sup>" + index([...high].map(higher).join("")) + "</sup>";
+      else if (tag) put = /[\s_]|^$/.test(before) ? put : "<sub>" + inner(tag) + "</sub>";
+      else if (power) put = /\s|^$/.test(before) ? put : "<sup>" + inner(power.replace(/^\((.*)\)$/, "$1").replace("-", "\u2212")) + "</sup>";
+      else if (greek) {
+        const slant = math && /[\u03b1-\u03c9]/.test(greek), hat = over ? (over === "\u0302" ? "hat" : "hat hat--bar") + (/[\u03b2\u03b4\u03b8\u03bb\u03be\u03b6]/.test(greek) ? " hat--tall" : "") : "";
+        put = slant ? "<i" + (hat ? ' class="' + hat + '"' : "") + ">" + greek + "</i>" : hat ? '<span class="' + hat + '">' + greek + "</span>" : greek;
+      } else if (barred) put = (math ? "<i>" : "") + (barred === "\u0233" ? "y\u0304" : "g\u0304") + (math ? "</i>" : "");
+      else if (word && math && word.length === 1 && !(/[EP]/.test(word) && /^[[(]/.test(text.slice(m.index + all.length)))) put = "<i>" + word + (accent || "") + "</i>";
+      out += esc(text.slice(at, m.index)) + put;
+      at = m.index + all.length;
+    }
+    return out + esc(text.slice(at));
+  }
+  const spoken = (t) => (/~|"|\.\w+\(|\w\.\w/.test(t) ? false : /[\u0370-\u03ff\u1d00-\u1dbf\u2070-\u209f\u2200-\u22ff\u0300-\u036f\u00b2\u00b3\u00b9\u2212\u2032]/.test(t) || /^[A-Za-z]\d?(?: = \d)?$|^(?:Cov|Var|E|P)\(|\u00b7/.test(t));
+  if (typeof document === "undefined") { globalThis.__CourseTest = Object.freeze({ setting, spoken }); return; }
+
+  function typeset(root) {
+    for (const block of root.querySelectorAll(".katexish")) if (/\.\w+\(/.test(block.textContent)) block.classList.add("is-code");
+    for (const code of root.querySelectorAll("code")) if (!code.closest("pre, .is-code") && spoken(code.textContent)) code.classList.add("is-math");
+    const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), nodes = [];
+    while (walk.nextNode()) nodes.push(walk.currentNode);
+    for (const node of nodes) {
+      const code = node.parentElement.closest("pre, code, textarea, option, .is-code");
+      if (code && !code.classList.contains("is-math")) continue;
+      const math = Boolean(code || node.parentElement.closest(".katexish"));
+      if (!math && !/[\u0302\u0304\u0233\u1e21\u2070-\u209f\u1d40-\u1dbf\u2c7c\u02b0\u00b9\u00b2\u00b3^]|_(?:FE|RE|\u03b5|\u03b1)/.test(node.data)) continue;
+      const box = document.createElement("template");
+      box.innerHTML = setting(node.data, math);
+      node.replaceWith(box.content);
+    }
+    return root;
+  }
+
   const root = document.getElementById("course");
   if (!root) return;
   const slug = location.pathname.split("/").filter(Boolean).pop();
@@ -21,7 +66,6 @@
   }
 
   const el = (t, c, h) => { const n = document.createElement(t); if (c) n.className = c; if (h != null) n.innerHTML = h; return n; };
-  const esc = (s) => String(s).replace(/[&<>"]/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[m]));
 
   root.setAttribute("aria-busy", "true");
   root.innerHTML = '<section class="course-main"><header class="course-head"><div class="course-head__line"><h1>' + esc(meta.title) + '</h1></div></header><p class="course-loading" role="status">Loading the lessons…</p></section>';
@@ -85,6 +129,7 @@
   const TOUCH = Object.freeze({
     ols: ["squares", "bowl", "intervals", "bell"],
   });
+  const pictureOf = (st) => { const mine = (TOUCH[topic.id] || [])[st.mi]; return Array.isArray(mine) ? mine[Math.min(mine.length - 1, stages.filter((s) => s.mi === st.mi && s.type === "read" && s.si < st.si).length)] : mine; };
   const all = () => store.progress();
   const doneSet = () => new Set((all()[topic.id] || {}).done || []);
   const skillOf = (st) => (window.SKILL_BY_ID && (st.skillIds || []).map((id) => window.SKILL_BY_ID[id]).find(Boolean)) || null;
@@ -122,9 +167,9 @@
       '<header class="course-head">' +
         '<div class="course-head__line">' +
           "<h1>" + esc(topic.title) + "</h1>" +
-          (TOUCH[topic.id] ? '<button class="btn btn--quiet course-play" id="cPlay" type="button" data-play="' + esc(topic.id) + '">Play the idea</button>' : "") +
+          (TOUCH[topic.id] ? '<button class="btn btn--quiet course-play" id="cPlay" type="button" data-play="' + esc(topic.id) + '"><span>Play<i> the idea</i></span></button>' : "") +
           '<span class="course-head__side"><span class="gamify" data-gamify></span>' +
-          '<button class="course-list" id="cList" type="button" aria-haspopup="dialog"><span class="course-list__n" id="cPctL"></span>All lessons</button></span>' +
+          '<button class="course-list" id="cList" type="button" aria-haspopup="dialog"><span class="course-list__mod" id="cMod"></span><span class="course-list__n" id="cPctL"></span>All lessons</button></span>' +
         "</div>" +
         '<nav class="course-nav spine" id="cNav" aria-label="Lessons of this course"></nav>' +
         '<div class="progress visually-hidden" id="cProgress" role="progressbar" aria-label="Course completion" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="progress__bar" id="cBar"></div></div>' +
@@ -540,7 +585,7 @@
     const fb = q.querySelector(".quiz__feedback");
     const checkBtn = q.querySelector(".quiz__check");
     let hinted = false;
-    if (st.hint) q.querySelector(".quiz__hint").addEventListener("click", () => { hinted = true; fb.className = "quiz__feedback hint"; fb.textContent = st.hint; });
+    if (st.hint) q.querySelector(".quiz__hint").addEventListener("click", () => { hinted = true; fb.className = "quiz__feedback hint"; fb.textContent = st.hint; typeset(fb); });
     else q.querySelector(".quiz__hint").remove();
     q.querySelectorAll('input[type="text"]').forEach((inp) => {
       inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); if (q.classList.contains("is-solved")) nextBtn.click(); else checkBtn.click(); } });
@@ -561,11 +606,11 @@
       }
       if (typeof r.ok === "boolean") recordSkills(st, r.ok, hinted);
       if (r.ok) {
-        fb.className = "quiz__feedback ok"; fb.innerHTML = "<p><b>Correct.</b> " + (st.explain || "") + "</p>";
+        fb.className = "quiz__feedback ok"; fb.innerHTML = "<p><b>Correct.</b> " + (st.explain || "") + "</p>"; typeset(fb);
         q.classList.add("is-solved"); markCorrect(st, q, name);
         mark(i, checkBtn);
       } else {
-        fb.className = "quiz__feedback err"; fb.innerHTML = wrongMsg(st, r);
+        fb.className = "quiz__feedback err"; fb.innerHTML = wrongMsg(st, r); typeset(fb);
         if (r.sel) { const ch = r.sel.closest(".quiz__choice"); if (ch) ch.classList.add("is-out"); }
         if (window.FX) window.FX.wrong(q);
       }
@@ -655,14 +700,16 @@
 
     stageEl.innerHTML = "";
     stageEl.dataset.kind = st.type;
-    const kicker = el("div", "stage__kicker", '<span class="stage__mod">' + esc(st.mTitle) + "</span><span>Lesson " + (st.si + 1) + " of " + stages.filter((stage) => stage.mi === st.mi).length + "</span><span>" + KIND[st.type] + "</span>" + (st.estimatedMinutes ? "<span>" + st.estimatedMinutes + " min</span>" : ""));
+    const kicker = el("div", "stage__kicker", "<span>Lesson " + (st.si + 1) + " of " + stages.filter((stage) => stage.mi === st.mi).length + "</span><span>" + KIND[st.type] + "</span>" + (st.estimatedMinutes ? "<span>" + st.estimatedMinutes + " min</span>" : ""));
     const body = el("div", bench ? "stage__split" + (st.type === "interactive" ? " is-figure" : "") : work ? "stage__ask" : "stage__solo");
     const guide = el("div", "stage__guide step--read");
     guide.append(kicker);
     guide.insertAdjacentHTML("beforeend", '<div class="stage__text">' + guideHTML(st) + "</div>");
+    typeset(guide.lastElementChild);
     if (figsEl && st.type !== "interactive") guide.appendChild(figsEl);
     body.appendChild(guide);
     if (work) {
+      if (!bench) typeset(work);
       const w = el("div", "stage__work"); w.appendChild(work);
       if (bench) {
         const handle = el("div", "stage__handle");
@@ -674,11 +721,14 @@
       } else body.append(w);
     }
     if (alive) { alive.end(); alive = null; }
-    const picture = st.type === "read" && window.Light && TOUCH[topic.id] && TOUCH[topic.id][st.mi];
+    const picture = st.type === "read" && window.Light && pictureOf(st);
     const host = picture ? el("div", "stage__touch") : null;
     if (host) { body.classList.add("has-touch"); body.append(host); }
     stageEl.appendChild(body);
-    if (host) alive = window.Light.touch(host, topic.id, picture);
+    if (host) {
+      alive = window.Light.touch(host, topic.id, picture);
+      window.Light.warm(topic.id).catch(() => { host.remove(); body.classList.remove("has-touch"); });
+    }
     shown = i;
     seen = -1;
     requestAnimationFrame(() => requestAnimationFrame(() => { if (shown === i) seen = i; }));
@@ -686,6 +736,7 @@
     prevBtn.disabled = i === 0;
     paintNext();
     root.querySelector("#cPos").textContent = (i + 1) + " / " + N;
+    root.querySelector("#cMod").textContent = st.mTitle;
     renderNav(i);
     const following = stages[i + 1];
     if (following && following.mi !== st.mi) prefetchTimer = setTimeout(() => { ensureModule(following.mi).catch(() => {}); }, 1000);
