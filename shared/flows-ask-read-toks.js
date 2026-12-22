@@ -31,6 +31,8 @@ function pieces(chunk, at) {
   const tail = /[)"'\u201d\u2019\]}?!;:,.\u2026*]+$/.exec(s);
   if (tail) { s = s.slice(0, -tail[0].length); stop = tail[0]; }
   if (!s) return stop && out.length === 0 ? [{ raw: "", a, b: a, stop }] : out;
+  const prob = /^(p|pr|prob)\((?=[$A-Za-z])/i.exec(s);
+  if (prob) { out.push({ raw: prob[1], a, b: a + prob[1].length, as: "chance" }); s = s.slice(prob[0].length); a += prob[0].length; }
   const op = /^(\+\/?-|\u00b1|<=|>=|<|>|\u2264|\u2265|=|@|~)(.*)$/.exec(s);
   if (op) { push(op[1], a); s = op[2]; a += op[1].length; }
   const split = (re, f) => { const m = re.exec(s); if (!m) return false; let x = a; for (const part of f(m)) { const k = s.indexOf(part, x - a); push(part, a + k); x = a + k + part.length; } return true; };
@@ -67,7 +69,7 @@ export function tokenize(input, table = null) {
   for (const m of text.matchAll(/\S+/g)) {
     for (const p of pieces(m[0], m.index)) {
       if (p.raw === "") { if (toks.length) toks[toks.length - 1].stop = (toks[toks.length - 1].stop || "") + (p.stop || ""); continue; }
-      const w = wordOf(p.raw);
+      const own = p.as || wordOf(p.raw), w = /^ta[p]e$/.test(own) ? "market" : own;
       if (w !== "" || /[^\s\p{P}]/u.test(p.raw)) toks.push({ ...p, w: w || p.raw.toLowerCase(), cap: /^[$]?[A-Z]/.test(p.raw), stop: p.stop || "" });
     }
     if (toks.length >= READ.tokens) break;

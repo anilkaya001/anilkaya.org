@@ -15,6 +15,7 @@ const SOFT_TAGS = wordSet("all define wide new option price strike");
 const THEME = Object.freeze({ oil: "Energy", "natural gas": "Energy", gold: "Basic Materials", silver: "Basic Materials", "gold miners": "Basic Materials", "junior gold miners": "Basic Materials", "silver miners": "Basic Materials", "copper miners": "Basic Materials" });
 const VOL_KEYS = wordSet("dIv1d ivp vrp rv20 ts");
 const SUPER = /(?:est|most|top|least|leaders?|heavily|heaviest|max|maximum|min|minimum|leading)$/;
+const WILD = /^(?:crash|collapse|plunge|crater|tank|moon|soar|skyrocket|explode)/;
 const clean = (s) => String(s).replace(/\s+/g, " ").trim();
 const range = (a, b) => Array.from({ length: Math.max(0, b - a) }, (_, k) => a + k);
 
@@ -28,7 +29,7 @@ function clausesOf(toks, items) {
     if (next < 0 || next >= n || !content(last, k)) continue;
     const start = STARTS.has(toks[next].w) && !(w === "or" && /^(?:is|are|do|does)$/.test(toks[next].w) === false && toks[next].w !== "what");
     const rest = n;
-    if (start && content(next, rest) && items.some((x) => x.i >= last && x.j <= k && x.type !== "name" && x.type !== "when")) { cuts.push(next); continue; }
+    if (start && content(next, rest) && (/^(?:what|whats|explain|define|meaning)$/.test(toks[last].w) || items.some((x) => x.i >= last && x.j <= k && x.type !== "name" && x.type !== "when"))) { cuts.push(next); continue; }
     if (named(next) && level(last, k) && level(next, rest)) cuts.push(next);
   }
   return cuts.map((a, i) => [a, i + 1 < cuts.length ? cuts[i + 1] : n]).filter(([a, b]) => b > a);
@@ -67,7 +68,8 @@ function topicCuts(toks, items, a, b) {
 }
 
 function struckRanges(toks, a, b, marks, whens) {
-  const out = [], has = (m, tag) => m.tags.some(([t]) => t === tag);
+  const out = [], has = (m, tag) => m.tags.some(([t]) => t === tag), supposed = range(a, b).find((k) => /^(?:do|does|mean|means|happen|happens)$/.test(toks[k].w) && k + 1 < b && /^(?:to|for)$/.test(toks[k + 1].w));
+  if (supposed !== undefined && /^(?:what|how)$/.test(toks[a].w) && /^(?:would|will|could|might|does|do|did|can)$/.test(toks[a + 1] ? toks[a + 1].w : "") && supposed > a + 2) out.push([a, supposed + 1, "cond"]);
   for (const m of marks) {
     if (out.some(([x, y]) => m.i >= x && m.i < y)) continue;
     if (has(m, "cond")) {
@@ -186,8 +188,13 @@ function frame(ctx, a, b, shared) {
     const last = whens.find((x) => x.when.text === "yesterday" && !used.has(x.j - 1)), edge = last && marks.find((y) => y.j <= last.i && last.i - y.j <= 1 && sideOf(y));
     if (edge) { const at = sideOf(edge); eat(edge); eat(last); range(edge.j, last.j).forEach((k) => used.add(k)); eatNeg(); return { move: 0, dir: turn(at) }; }
     const dbl = of("double")[0], half = of("halve")[0];
-    if (dbl || half) { eat(dbl || half); eatNeg(); return { move: dbl ? 1 : -0.5, dir: turn(dbl ? "above" : "below") }; }
-    if (up.length !== down.length && (up.length === 0 || down.length === 0)) { up.concat(down).forEach(eat); eatNeg(); return { move: 0, dir: turn(up.length ? "above" : "below") }; }
+    const tri = of("triple")[0];
+    if (dbl || tri || half) { eat(dbl || tri || half); eatNeg(); return { move: tri ? 2 : dbl ? 1 : -0.5, dir: turn(half && !dbl && !tri ? "below" : "above") }; }
+    if (up.length !== down.length && (up.length === 0 || down.length === 0)) {
+      const wild = !flipped && up.concat(down).some((m) => WILD.test(m.text)), rise = up.length > 0;
+      up.concat(down).forEach(eat); eatNeg();
+      return wild ? { move: rise ? 0.1 : -0.1, dir: rise ? "above" : "below", guess: "level" } : { move: 0, dir: turn(rise ? "above" : "below") };
+    }
     return null;
   }
 
@@ -204,22 +211,23 @@ function frame(ctx, a, b, shared) {
   function odds() {
     const chance = is("chance"), sided = is("above", "below", "between", "outside", "within", "either"), walled = is("wall") && !priced.length && !pcts.length && (names.length > 0 || carried.length > 0) && !past && (chance || (future || is("finish")) && (sided || is("touch", "stay"))), measured = is("measure", "iv", "gamma", "shortgamma", "smile", "sig") && !chance && !walled, group = is("wide") && !chance && !names.length;
     if (measured || group || is("moved") && !chance) return false;
-    const price = priced.length > 0, pct = pcts.length > 0, market = is("market") && !names.length, who = names.length ? names : market ? [{ t: MARKET, state: "assumed" }] : carried.slice(0, 1);
+    const price = priced.length > 0, pct = pcts.length > 0, market = !names.length && !lost.length && (is("market") || chance && !priced.length && !carried.length && of("down").some((m) => WILD.test(m.text))), who = names.length ? names : market ? [{ t: MARKET, state: "assumed" }] : carried.slice(0, 1);
     const up2 = is("up"), down2 = is("down"), only = names.length === 1 && priced.length === 1 && priced[0].kind === "price" && marks.length === 0 && range(a, b).every((k) => used.has(k) || GLUE.has(toks[k].w) || k === priced[0].i || whens.some((w) => k >= w.i && k < w.j));
-    const level1 = price && (only || sided || is("touch", "stay", "finish", "up", "down") || chance || is("strike") || priced.some((x) => x.kind === "span" || word(x.i - 1) === "to")) || pct && (chance || sided || is("up", "down", "move", "double", "halve") || who.length);
+    const level1 = price && (only || sided || is("touch", "stay", "finish", "up", "down") || chance || is("strike") || priced.some((x) => x.kind === "span" || word(x.i - 1) === "to")) || pct && (chance || sided || is("up", "down", "move", "double", "triple", "halve") || who.length);
     const tint = names.length > 0 && !past && !/^(?:is|are|was|were|did|do|does|how|hows|why|what|whats)$/.test(word(a)) && of("up", "down").some((m) => /^(?:green|red)$/.test(m.text)) && !is("measure", "iv", "flow", "wide"), overnight = names.length > 0 && (future || chance || is("finish")) && sided && whens.some((x) => x.when.text === "yesterday");
     const swing = names.length > 0 && !past && (future || chance || whens.some((x) => x.when.from > today)) && (of("either").some((m) => /up or down|down or up/.test(m.text)) || up2 && down2) && !is("measure", "iv", "flow", "wide", "report", "move");
-    const toward = (future || chance) && is("up", "down", "double", "halve") && !past || tint || overnight || swing;
+    const ending = names.length > 0 && is("finish") && is("up", "down") && !past && !/^(?:how|hows|why|what|whats|where)$/.test(word(a)) && !is("measure", "iv", "flow", "wide");
+    const toward = (future || chance) && is("up", "down", "double", "triple", "halve") && !past || tint || overnight || swing || ending;
     if (!level1 && !toward && !walled || past && !chance && !overnight) return false;
-    if (chance && !price && !pct && is("report", "event", "macro", "drug") && !is("up", "down", "double", "halve")) return false;
+    if (chance && !price && !pct && is("report", "event", "macro", "drug") && !is("up", "down", "double", "triple", "halve")) return false;
     if (is("report") && !chance && !price && !pct) return false;
-    const l = walled ? atWall() : swing && !price && !pct ? (use("either", "up", "down"), { move: 0, dir: "above" }) : level();
+    const l = walled ? atWall() : swing && !price && !pct ? (use("either", "up", "down"), { move: 0, dir: null }) : level();
     if (!l) return false;
     use("chance", "finish", "strike", "price", "option", "market", "day"); of("define").forEach(eat);
     const report = of("report")[0]; let when = date();
     const edge = report ? /^(?:its|their|the|next|her|his)$/.test(word(report.i - 1)) ? word(report.i - 2) : word(report.i - 1) : "", near = /^(?:before|into|until|till|ahead|pre)$/.test(edge) || edge === "of" && word(report.i - 3) === "ahead";
     if (!when && report && (near || /^(?:after|on|over|through|by|post)$/.test(edge))) { eat(report); when = { kind: "report", from: today, to: null, aim: null, text: near ? "its report" : "after its report", how: near ? "before" : null }; range(Math.max(a, report.i - 3), report.i).filter((k) => /^(?:its|their|the|next|her|his|before|into|until|till|ahead|pre|of|after|on|over|through|by|post)$/.test(toks[k].w)).forEach((k) => used.add(k)); }
-    if (!when && (tint || overnight)) when = { kind: "today", from: today, to: today, aim: today, text: "today", how: null, guess: true };
+    if (!when && (tint || overnight || ending && !future && !chance)) when = { kind: "today", from: today, to: today, aim: today, text: "today", how: null, guess: true };
     const verb = l.stay ? (l.dir ? "stays" : "never touches") : l.touch ? "touches" : "finishes", said = l.touch || is("finish"), { also, ...one } = l;
     for (const n of who.length ? who : [null]) for (const price of also === undefined ? [one.price] : [one.price, also]) asks.push(ask("odds", { names: n ? [n] : [], when, verb, verbSaid: Boolean(said), ...one, ...(price === undefined ? {} : { price }) }));
     return true;
