@@ -108,7 +108,7 @@ dialog.fm:focus-visible { outline: none; }
 .fm-text-r p { grid-column: 1 / -1; margin: 0; font-size: 15px; line-height: 21px; max-width: 60ch; }
 .fm-sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .fm-poster, .fm-fig-host { position: relative; }
-.fm-room { position: relative; width: 100%; aspect-ratio: 16 / 10; overflow: hidden; }
+.fm-room { position: relative; width: 100%; aspect-ratio: var(--fm-ratio, 16 / 10); overflow: hidden; }
 .fm-fig-host .fm-room { touch-action: pan-y; }
 .fm-still { position: absolute; inset: 0; width: 100%; height: 100%; display: block; mix-blend-mode: screen; }
 .fm-figline { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font-size: 15px; line-height: 22px; color: var(--label-2); }
@@ -128,6 +128,9 @@ dialog.fm:focus-visible { outline: none; }
   .fm-hint { font-size: 19px; }
   .fm .fm-tag { font-size: 17px; line-height: 22px; }
   .fm .fm-tag.is-fig { font-size: 20px; }
+}
+@media (max-width: 699px) {
+  .fm-fig-host .fm-room { aspect-ratio: var(--fm-ratio, 1 / 1.06); }
 }
 @media (max-height: 519px) {
   .fm-say .fm-fig { font-size: 48px; }

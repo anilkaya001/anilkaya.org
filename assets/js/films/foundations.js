@@ -26,7 +26,7 @@
 
   const LAW = lawOf(EACH);
   const line = (box, lo, hi) => ({ X: (v) => box.x + (v - lo) / (hi - lo) * box.w, ppu: box.w / (hi - lo), back: (x) => lo + (x - box.x) / box.w * (hi - lo), base: box.y + box.h, lo, hi });
-  function ticks(p, box, c, list, unit) { list.forEach((v) => { if (v >= c.lo && v <= c.hi * 0.985) p.label("t" + v, c.X(v), box.foot, v === list[list.length - 1] || !box.phone ? fixed(v) + (unit ? " " + unit : "") : fixed(v), { align: v === c.lo ? "l" : "c" }); }); }
+  function ticks(p, box, c, list, unit) { list.forEach((v) => { if (v >= c.lo && v <= c.hi * 0.985) p.label("t" + v, c.X(v), box.foot, v === list[list.length - 1] || !box.small ? fixed(v) + (unit ? " " + unit : "") : fixed(v), { align: v === c.lo ? "l" : "c" }); }); }
 
   const law1 = lawOf(1);
   function shape(box, c, top, law = law1) { const n = 150, pts = []; for (let i = 0; i <= n; i++) { const v = c.lo + (c.hi - c.lo) * i / n; pts.push([c.X(v), c.base - Math.min(box.h * 1.04, law(v) * top)]); } return pts; }
@@ -40,7 +40,7 @@
     draw(p, s, box) {
       const c = line(box, 0, LONG), top = box.h * 0.94 / law1(0), pts = shape(box, c, top), x = c.X(s.wait[0]), h = law1(s.wait[0]) * top;
       p.as("axis").hairline(box.x, c.base + 1, box.x + box.w, c.base + 1, { k: 0.2 });
-      p.as("law", { from: null }).path(pts, { tone: "ice", w: box.phone ? 1 : 1.4, k: (i) => 0.3 + 0.6 * Math.sqrt(1 - i / 150), upto: s.show });
+      p.as("law", { from: null }).path(pts, { tone: "ice", w: box.small ? 1 : 1.4, k: (i) => 0.3 + 0.6 * Math.sqrt(1 - i / 150), upto: s.show });
       p.as("veil", { from: null }).area(pts, c.base, { tone: "ice", core: 0.075 * s.show, glow: 0.02 * s.show });
       p.as("drop", { from: null }).beam(x, c.base - h * 0.62, x, c.base, { w: 0.7, k: 0.5 * s.fall });
       p.me(x, mix(c.base - h * 0.62, c.base - 4, s.fall));
@@ -66,8 +66,8 @@
       for (let i = 0; i < N; i++) { const q = clamp((s.land - i) / AIR, 0, 1); o.core = i && q > 0 && s.wait[i] < LONG ? 0.8 + 0.6 * (1 - q) : 0; p.point(g.x(i), q < 1 ? mix(box.y, g.y(i), q * q) : g.y(i), o); }
       p.as("marks", { from: null });
       for (const [name, v, up] of [["median", s.median, 0.86], ["average", s.average, 0.7]]) { const x = c.X(v), y = c.base - box.h * up * s.mark; p.beam(x, c.base, x, y, { w: 0.9, k: 0.8 * s.mark, tone: "amber", glow: 0.2 * s.mark }); if (s.mark > 0.9) p.label(name, x + 8, y, name + " " + fixed(v, 1), { tone: "amber", hot: true }); }
-      p.me(g.x(0), g.y(0), { r: box.phone ? 2.6 : 3.4 });
-      ticks(p, box, c, box.phone ? [0, 5, 10, 15, 20] : [0, 5, 10, 15, 20, 25], "min");
+      p.me(g.x(0), g.y(0), { r: box.small ? 2.6 : 3.4 });
+      ticks(p, box, c, box.small ? [0, 5, 10, 15, 20] : [0, 5, 10, 15, 20, 25], "min");
       if (s.mark > 0.9) p.label("long", box.x + box.w, c.base - 10, `${s.long} waited over ${LONG}`, { align: "r", up: true });
     },
   };
@@ -87,7 +87,7 @@
     say: (s) => (s.size === EACH ? "Average thirty waits at a time: the lopsided shape stands up as a bell." : s.size === 1 ? "One at a time, the waits are as lopsided as ever." : `With ${s.size} in each average, some of the tilt is left.`),
     note: (s) => `Theory: a spread of ${fixed(MEAN / Math.sqrt(s.size), 2)} minutes. Dashed is the normal curve, solid the exact law.`,
     draw(p, s, box) {
-      const g = bell(s, box), { c } = g, o = { r: Math.min(g.pw, Math.max(4, g.dy)) * 0.34, k: 0.5, glow: 0.015 }, phone = box.phone, cap = (q) => Math.min(box.h * 1.03, q);
+      const g = bell(s, box), { c } = g, o = { r: Math.min(g.pw, Math.max(4, g.dy)) * 0.34, k: 0.5, glow: 0.015 }, phone = box.small, cap = (q) => Math.min(box.h * 1.03, q);
       p.as("axis").hairline(box.x, c.base + 1, box.x + box.w, c.base + 1, { k: 0.2 });
       p.as("mean", { from: "draw", lag: 1, curl: 0.12 });
       for (let i = 0; i < LOTS; i++) { const k = s.rank[i]; o.k = k === g.own ? 0 : 0.5; p.point(g.x(k), g.y(k), o); }
@@ -123,7 +123,7 @@
     say: (s) => `After ${fixed(s.count)} waits the average is ${Math.abs(s.now - MEAN) < 0.005 ? "at" : fixed(Math.abs(s.now - MEAN), 2) + " from"} the truth.`,
     note: (s) => `The funnel holds about 95% of averages at each point. Here: ${s.inside} of ${GHOSTS}.`,
     draw(p, s, box) {
-      const c = road(box), n = STOPS, phone = box.phone, X = Array.from(s.at, c.X), up = s.u * n;
+      const c = road(box), n = STOPS, phone = box.small, X = Array.from(s.at, c.X), up = s.u * n;
       p.as("axis").hairline(box.x, c.base + 1, box.x + box.w, c.base + 1, { k: 0.2 });
       p.as("truth", { from: null }).dash(box.x, c.Y(MEAN), box.x + box.w, c.Y(MEAN), { k: 0.45 });
       p.as("ghost", { from: "mean", lag: 0.5 });
@@ -150,7 +150,7 @@
 
   const FAR = 20.6;
   function theatre(s, box) {
-    const c = line(box, 0, FAR), floor = c.base, stage = box.y + box.h * 0.5, high = box.h * 0.49, p = clamp(Math.sqrt(high * 0.9 * 0.86 * c.ppu * 2.5066 / BOOT), 2.2, 13), cols = Math.max(30, Math.round(box.w / p)), pw = box.w / cols, pile = math.pile(s.list, 0, FAR, cols), dy = Math.min(p, high * 0.97 / pile.most), rows = box.phone ? 10 : 13, step = (floor - stage - 34) / rows;
+    const c = line(box, 0, FAR), floor = c.base, stage = box.y + box.h * 0.5, high = box.h * 0.49, p = clamp(Math.sqrt(high * 0.9 * 0.86 * c.ppu * 2.5066 / BOOT), 2.2, 13), cols = Math.max(30, Math.round(box.w / p)), pw = box.w / cols, pile = math.pile(s.list, 0, FAR, cols), dy = Math.min(p, high * 0.97 / pile.most), rows = box.phone ? 10 : box.small ? 7 : 13, step = (floor - stage - 34) / rows;
     return { c, floor, stage, high, pw, dy, pile, rows, step, top: BOOT * pw / c.ppu * dy, Y: (q) => floor - 22 - (q + 0.5) * step };
   }
   const bootstrap = {
@@ -169,7 +169,7 @@
     say: (s) => (s.done < 30 ? "One sample of thirty waits, drawn again with replacement." : s.held ? "The bootstrap knows the sample and nothing else." : "One sample, drawn again a thousand times, shows how far its average strays."),
     note: (s) => (s.done < BOOT ? (s.done < 2 ? "Redrawn once." : `Redrawn ${fixed(s.done)} times.`) : `Formula ${fixed(s.plain, 2)}, truth ${fixed(MEAN / Math.sqrt(EACH), 2)}. The ghosts gather around our average, not around 5.`),
     draw(p, s, box) {
-      const g = theatre(s, box), { c } = g, phone = box.phone, r = phone ? 2 : 3, X = (i) => c.X(i ? s.own[i] : s.first);
+      const g = theatre(s, box), { c } = g, phone = box.small, r = phone ? 2 : 3, X = (i) => c.X(i ? s.own[i] : s.first);
       p.as("axis").hairline(box.x, g.floor + 1, box.x + box.w, g.floor + 1, { k: 0.2 }).hairline(box.x, g.stage + 1, box.x + box.w, g.stage + 1, { k: 0.12 });
       const o = { r, k: 0.62, glow: 0.02 }, e = { r: r * 0.8, core: 0, glow: 0, heat: 0, tone: "ice" }, w = { w: phone ? 0.8 : 1, core: 0, glow: 0, tone: "ice", heat: 0.5 };
       p.as("sample", { from: "ghost" });
@@ -201,13 +201,13 @@
     },
     touch: {
       key: "far", min: 0, max: FAR - 0.4, step: 0.5, back: true, after: 7700, label: "Length of our wait", hint: "Take our wait and make it longer",
-      at(s, box) { const g = theatre(s, box); return [g.c.X(s.first), g.floor - (box.phone ? 4 : 6)]; },
+      at(s, box) { const g = theatre(s, box); return [g.c.X(s.first), g.floor - (box.small ? 4 : 6)]; },
       of: (x, y, s, box) => clamp(line(box, 0, FAR).back(x), 0, FAR - 0.4),
       text: (s) => `our wait ${min(s.first)}, bootstrap standard error ${fixed(s.se === null ? 0 : s.se, 2)} minutes`,
     },
   };
 
-  const film = { title: "Foundations", poster: "averages", make: () => { const d = make(), queue0 = new Array(BOOT); d.place.forEach((k, i) => { queue0[k] = i; }); return { ...d, queue0, at_: (i) => d.at[i] }; }, pictures: [one, many, averages, funnel, bootstrap], pure: { MEAN, EACH, LOTS, N, GHOSTS, BOOT, lawOf } };
+  const film = { title: "Foundations", poster: "funnel", make: () => { const d = make(), queue0 = new Array(BOOT); d.place.forEach((k, i) => { queue0[k] = i; }); return { ...d, queue0, at_: (i) => d.at[i] }; }, pictures: [one, many, averages, funnel, bootstrap], pure: { MEAN, EACH, LOTS, N, GHOSTS, BOOT, lawOf } };
   if (node) { globalThis.__FilmTest = film; return; }
   L.film("foundations", film);
 })();
