@@ -18,7 +18,7 @@
     mle: "11112222223333334455554456666776",
     forecast: "11112222223333334444445546666776",
     coint: "11112233332244445555556656666776",
-    financial: "11116622223333224444554466667766",
+    financial: "11116622223333332244445546666776",
   });
 
   const MINUTES = Object.freeze({
@@ -264,6 +264,8 @@
     said: "position:absolute;left:0;top:0;font:400 13px/18px var(--font-text);color:var(--label-3);white-space:nowrap",
     door: "position:absolute;left:-14px;top:-14px;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:none;pointer-events:none;outline-offset:0",
   });
+
+  const handles = new WeakMap();
 
   function sky(host, options = {}) {
     const courses = window.TOPIC_META || [], skills = window.SKILL_CATALOG || [], byId = window.SKILL_BY_ID || {};
@@ -706,7 +708,7 @@
     document.addEventListener("visibilitychange", shown);
     size();
 
-    return Object.freeze({
+    const handle = Object.freeze({
       element: host,
       update(next) {
         state = next || {};
@@ -760,8 +762,10 @@
       busy: () => !!(fly || run || birth || (fresh && fresh.until)),
       size,
       fit() { if (P && !focus && shape() !== laid) size(); },
-      end() { ended = true; if (watch) watch.disconnect(); document.removeEventListener("visibilitychange", shown); canvas.remove(); over.remove(); },
+      end() { ended = true; if (watch) watch.disconnect(); document.removeEventListener("visibilitychange", shown); canvas.remove(); over.remove(); handles.delete(host); },
     });
+    handles.set(host, handle);
+    return handle;
   }
 
   function still(host, courseId) {
@@ -794,5 +798,5 @@
     return canvas;
   }
 
-  window.Lab = Object.assign(window.Lab || {}, { sky: Object.assign(sky, API, { still }) });
+  window.Lab = Object.assign(window.Lab || {}, { sky: Object.assign(sky, API, { still, of: (host) => handles.get(host) || null }) });
 })();
