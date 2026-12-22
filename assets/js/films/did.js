@@ -126,7 +126,7 @@
         p.as("ghost", { from: "B" });
         const dash = c.on;
         for (let t = 0; t < T - 1; t++) { const xa = c.X(t), ya = c.Y(y(t)), xb = c.X(t + 1), yb = c.Y(y(t + 1)); p.dash(xa, ya, xb, yb, { on: dash, off: dash * 0.75, w: box.phone ? 1 : 1.5, tone: "ice", k: 0.85 }); }
-        if (s.lift > 0.9 && !s.held) p.label("ghost", c.X(T - 1), c.Y(y(T - 1)) + (box.phone ? 12 : 16), box.phone ? "without the law" : "region A without the law", { align: "r", tone: "ice" });
+        if (s.lift > 0.9 && !s.held) p.label("ghost", c.X(T - 1), c.Y(y(T - 1)) + (box.phone ? 26 : 18), box.phone ? "without the law" : "region A without the law", { align: "r", tone: "ice" });
         p.me(c.X(T - 1), c.Y(q.a[T - 1]));
       },
       touch: { key: "bend", min: -6, max: 7, step: 0.1, after: 2200, label: "Bend the path nobody saw", hint: "Bend the path nobody saw", text: (s) => "drift " + signed(s.bend, 1) + ", effect " + signed(s.e, 1), at: (s, box) => { const c = plane(box); return [c.X(T - 1), c.Y(s.q.path(s.bend)[T - 1])]; }, of: (x, y, s, box) => HI - (y - box.y) / box.h * (HI - LO) - s.q.path(0)[T - 1] },

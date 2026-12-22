@@ -89,7 +89,7 @@
     const echoes = Array.from({ length: 13 }, (_, k) => echo(rows, k)), best = echoes.indexOf(Math.max(...echoes)), top = Math.max(...y.map(Math.abs));
     let spot = 9;
     for (let t = 9; t < T - 6; t++) if (Math.abs(u[3 * t - 3]) > Math.abs(u[3 * spot - 3])) spot = t;
-    const near = rows.slice(spot - 8, spot + 7).map((v) => v[0]), reach = [Math.min(...near) - 0.7, Math.max(...near) + 0.7], peak = rows.reduce((m, v, t) => (t < T - 14 && v[0] > rows[m][0] ? t : m), 0);
+    const peak = rows.reduce((m, v, t) => (t < T - 14 && v[0] > rows[m][0] ? t : m), 0);
     const pick = L.rng(SEED + " again").int, held = [], fans = [];
     const draws = (n) => { while (held.length < n) held.push(redraw(y, est, u, pick)); return held; };
     const fan = (m) => {
@@ -99,10 +99,9 @@
       return (fans[m] = out);
     };
     const agree = () => { const f = fan(5); let h = 1; while (h <= H && f[h * FAN + FAN - 1] < 0) h++; return h - 1; };
-    return { rows, y, est, u, R, S, low, spot, reach, peak, echoes, best, top, draws, fan, agree, known: [0, 1, 2].map((i) => known(rows, u, i)) };
+    return { rows, y, est, u, R, S, low, spot, peak, echoes, best, top, draws, fan, agree, known: [0, 1, 2].map((i) => known(rows, u, i)) };
   };
 
-  const row = (box, i) => box.y + box.h * (i + 0.5) / 3;
   const thick = (box) => (box.phone ? 0.9 : 1.2), wide = (box) => (box.W > 1440 ? Math.min(1.7, box.W / 1440) : 1);
 
   function slope(v, h) { return h === 0 ? v[1] - v[0] : h === v.length - 1 ? v[h] - v[h - 1] : (v[h + 1] - v[h - 1]) / 2; }
@@ -111,11 +110,11 @@
     const lean = box.w * (box.phone ? 0.1 : 0.085), w = box.w - 2 * lean, K = box.h * 0.27 / most;
     return { K, X: (h, i) => box.x + (2 - i) * lean + h / H * w, base: (i) => box.y + box.h * (0.25 + 0.285 * i) };
   }
-  function frets(p, box, c, over = () => 5, k = 1) {
+  function frets(p, box, c, over, k = 1) {
     p.as("fret", { from: null });
     for (let i = 0; i < 3; i++) p.hairline(c.X(0, i), c.base(i), c.X(H, i), c.base(i), { k: 0.24 * k });
     for (let h = 0; h <= H; h += 4) { p.hairline(c.X(h, 0), c.base(0), c.X(h, 2), c.base(2), { k: 0.13 * k }); if (!box.phone || h === 0 || h === 8 || h === H) p.label("q" + h, c.X(h, 2), box.foot, h === H ? H + " quarters later" : String(h), { align: h === H ? "r" : "c" }); }
-    NAMES.forEach((n, i) => p.label("n" + i, c.X(H, i), c.base(i) - over(i), n, { align: "r", up: true, tone: TONE[i], hot: true }));
+    NAMES.forEach((n, i) => p.label("n" + i, c.X(H, i), c.base(i) - over(i), box.phone && i === 2 ? "rate" : n, { align: "r", up: true, tone: TONE[i] }));
   }
 
   const pictures = [
@@ -126,21 +125,22 @@
       figure: (s) => fixed(s.echoes[s.k], 2),
       say: (s) => (s.held && s.k !== s.best ? "Here the two correlate " + fixed(s.echoes[s.k], 2) + "." : "The rate follows output: they fit best " + s.best + " quarters apart."),
       note: () => "Correlation of output with the later rate. Simulated: 160 quarters, three series.",
+      lane(s, box, i) { const u = ease(s.near); return { y: box.y + box.h * mix((i + 0.5) / 3, [0.33, 0.86, 0.33][i], u), K: box.h / 6 * 0.92 / s.top * mix(1, [1.72, 0.74, 1.72][i], u) }; },
       draw(p, s, box) {
-        const X = (t) => box.x + t / (T - 1) * box.w, K = box.h / 6 * 0.92 / s.top, w = thick(box), o = {};
+        const X = (t) => box.x + t / (T - 1) * box.w, w = thick(box), o = {};
         for (let i = 0; i < 3; i++) {
-          p.as("base" + i).hairline(box.x, row(box, i), box.x + box.w, row(box, i), { k: 0.12 });
-          const slid = i === 2 ? s.lag : 0, up = i === 2 ? (row(box, 0) - row(box, 2)) * ease(s.near) : 0;
+          const { y, K } = this.lane(s, box, i), slid = i === 2 ? s.lag : 0;
+          p.as("base" + i).hairline(box.x, y, box.x + box.w, y, { k: 0.12 });
           o.w = w; o.tone = TONE[i];
           p.as("s" + i);
-          for (let t = 0; t < T - 1; t++) { const x0 = X(t - slid), x1 = X(t + 1 - slid); o.k = t / T > s.show || x1 < box.x - 1 ? 0 : i === 1 ? mix(0.62, 0.26, s.near) : 0.72; p.beam(Math.max(box.x, x0), row(box, i) + up - s.rows[t][i] * K, Math.max(box.x, x1), row(box, i) + up - s.rows[t + 1][i] * K, o); }
-          p.label("n" + i, i === 2 ? box.x + 90 * ease(s.near) : box.x, row(box, i) + up - box.h / 6 + (box.phone ? 2 : 6), NAMES[i], { tone: TONE[i], hot: true });
+          for (let t = 0; t < T - 1; t++) { const x0 = X(t - slid), x1 = X(t + 1 - slid); o.k = t / T > s.show || x1 < box.x - 1 ? 0 : i === 1 ? mix(0.62, 0.26, s.near) : 0.72; p.beam(Math.max(box.x, x0), y - s.rows[t][i] * K, Math.max(box.x, x1), y - s.rows[t + 1][i] * K, o); }
+          p.label("n" + i, i === 2 ? box.x + 70 * ease(s.near) : box.x, y - box.h * mix(1 / 6, [0.33, 0.13, 0.33][i], ease(s.near)) + (box.phone ? 0 : 4), box.phone && i === 2 ? "rate" : NAMES[i], { tone: TONE[i] });
         }
         for (const t of box.phone ? [0, 80, 159] : [0, 40, 80, 120, 159]) p.label("t" + t, X(t), box.foot, t === 159 ? "quarter 160" : String(t + 1), { align: t ? (t === 159 ? "r" : "c") : "l" });
-        const at = s.peak, u = Math.min(at, s.show * (T - 1)), v = s.rows[Math.floor(u)][0];
-        p.me(X(u), row(box, 0) - v * K);
+        const u = Math.min(s.peak, s.show * (T - 1)), { y, K } = this.lane(s, box, 0);
+        p.me(X(u), y - s.rows[Math.floor(u)][0] * K);
       },
-      touch: { key: "lag", min: 0, max: 12, step: 1, after: 6000, label: "Quarters the rate is slid back", hint: "Slide the rate over output", text: (s) => s.k + " quarters, correlation " + fixed(s.echoes[s.k], 2), at: (s, box) => [box.x + (T - 1 - s.lag) / (T - 1) * box.w, row(box, 0) - s.rows[T - 1][2] * box.h / 6 * 0.92 / s.top], near: (x, y, s, box) => Math.abs(y - row(box, 0)) < box.h / 7 && s.near > 0.9, of: (x, y, s, box) => (T - 1) * (1 - (x - box.x) / box.w) },
+      touch: { key: "lag", min: 0, max: 12, step: 1, after: 6000, label: "Quarters the rate is slid back", hint: "Slide the rate over output", text: (s) => s.k + " quarters, correlation " + fixed(s.echoes[s.k], 2), at: (s, box) => { const { y, K } = pictures[0].lane(s, box, 2); return [box.x + (T - 1 - s.lag) / (T - 1) * box.w, y - s.rows[T - 1][2] * K]; }, near: (x, y, s, box) => s.near > 0.9 && y > box.y && y < box.y + box.h * 0.66, of: (x, y, s, box) => (T - 1) * (1 - (x - box.x) / box.w) },
     },
     {
       id: "surprise", kind: (s) => (s.ride < 7 ? "Promised by the quarter before" : "Output's surprise, quarter " + (s.t + 1)), hold: 10500,
@@ -155,8 +155,9 @@
       say: (s) => (s.ride < 7 ? "Last quarter's three values, each with its weight, add up to a forecast." : "The past promised " + fixed(s.sum[3], 2) + ". Output came in at " + fixed(s.now, 2) + "."),
       note: (s) => "Over the whole sample the past explains " + pct(s.known[0]) + " of output's variance. The rest arrives as surprises.",
       stand(s, box) {
-        const back = box.phone ? 4 : 6, on = box.phone ? 2 : 4, open = box.phone ? 5 : 3.4, from = s.spot - back, n = back + on + 1, u = box.w / (n - 1 + open + 0.8), q = clamp(s.q, from + 1, from + n - 1);
-        return { from, n, u, open, X: (t) => box.x + u * (0.4 + t - from + open * clamp(t - q + 1, 0, 1)), Y: (v) => box.y + (s.reach[1] - v) / (s.reach[1] - s.reach[0]) * box.h, of: (x) => clamp(from + (x - box.x) / u - 0.4 - open, from + 1, from + n - 1) };
+        const back = box.phone ? 4 : 6, on = box.phone ? 2 : 4, open = box.phone ? 5 : 3.4, from = s.spot - back, n = back + on + 1, u = box.w / (n - 1 + open + 0.8), q = clamp(s.q, from + 1, from + n - 1), seen = [0]; for (let t = from; t < from + n; t++) seen.push(s.rows[t][0], next(s.est, s.y, t, 0));
+        const hi = Math.max(...seen), lo = Math.min(...seen) - 0.25, head = 52;
+        return { from, n, u, open, X: (t) => box.x + u * (0.4 + t - from + open * clamp(t - q + 1, 0, 1)), Y: (v) => box.y + head + (hi - v) / (hi - lo) * (box.h - head), of: (x) => clamp(from + (x - box.x) / u - 0.4 - open, from + 1, from + n - 1) };
       },
       draw(p, s, box) {
         const c = this.stand(s, box), r = box.phone ? 2.6 : 3.8, w = thick(box) * 1.15, end = c.from + c.n - 1, o = {}, x0 = c.X(s.t - 1), gap = c.X(s.t) - x0, bar = (i) => x0 + gap * (0.2 + 0.26 * i), wide0 = box.phone ? 6 : 13, came = s.leg === 7 ? s.part : 0;
@@ -191,7 +192,7 @@
       note: (s) => (s.held ? "That is " + fixed(Math.abs(s.pull), 1) + " standard deviations. Twice the pull, twice the ripple." : "One standard deviation. The order output, prices, rate is an assumption."),
       draw(p, s, box) {
         const c = neck(box, Math.abs(s.R[8]) * 1.02), w = thick(box) * 1.15, gap = box.phone ? 3 : 5.5 * wide(box), run = s.run;
-        frets(p, box, c);
+        frets(p, box, c, (i) => 6 + Math.max(0, ...s.v[i].slice(H - 4)) * c.K);
         for (let i = 0; i < 3; i++) {
           const v = s.v[i], base = c.base(i), f = (h) => wave(v, h) * (i === 2 && h === 0 ? s.lift : 1), n = Math.floor((c.X(H, i) - c.X(0, i)) / gap), seg = 159;
           p.as("veil" + i, { from: null });
@@ -230,12 +231,12 @@
       touch: { key: "q", min: 0, max: H, step: 1, after: 6000, label: "Quarters after the shock", hint: "Read the band at any quarter", text: (s) => s.h + " quarters on, " + fixed(s.lo, 2) + " to " + fixed(s.hi, 2), at: (s, box) => { const c = neck(box, Math.abs(s.R[8]) * 1.02); return [c.X(s.h, 0), c.base(0) - s.R[s.h * 9 + 2] * c.K]; }, of: (x, y, s, box) => { const c = neck(box, 1); return (x - c.X(0, 0)) / (c.X(H, 0) - c.X(0, 0)) * H; } },
     },
     {
-      id: "shares", kind: "Rate surprises in output's future", hold: 9500,
+      id: "shares", kind: (s) => "Output's forecast error, " + (s.h === 1 ? "one quarter ahead" : s.h + " quarters ahead"), hold: 9500,
       drive: { grow: [[400, 0], [3400, 1, "line"]], go: [[3400, 0], [5600, 1]] },
       at(s) { if (s.q === undefined) s.q = mix(1, 12, s.go); s.h = Math.round(clamp(s.q, 1, H)); s.v = [0, 1, 2].map((j) => s.S[(s.h - 1) * 9 + j]); },
       figure: (s) => ({ text: pct(s.v[2]), tone: "amber" }),
-      say: (s) => (s.h === 1 ? "One quarter ahead" : s.h + " quarters ahead") + ", that much of output's forecast error comes from rate surprises.",
-      note: (s) => "Its own surprises make " + pct(s.v[0]) + ", those of prices " + pct(s.v[1]) + ". Every column adds to 100%.",
+      say: (s) => (s.h === 1 ? "None of it comes from the rate: the assumed order forbids it." : "That much of it comes from surprises in the rate."),
+      note: (s) => "Its own surprises make " + pct(s.v[0]) + ", those in prices " + pct(s.v[1]) + ". Every column adds to 100%.",
       wall(box) { const c = neck(box, 1); return { X: (h, i) => c.X((h - 1) / (H - 1) * H, i), base: (i) => c.base(i) + box.h * 0.1, tall: box.h * 0.215 }; },
       draw(p, s, box) {
         const c = this.wall(box), gap = box.phone ? 3 : 5.4 * wide(box), rise = (h) => ease(clamp(s.grow * 1.7 - (h - 1) / (H - 1) * 0.7, 0, 1)), n = Math.floor((c.X(H, 0) - c.X(1, 0)) / gap), part = (h, i, j) => { const a = Math.min(H - 1, Math.floor(h)), u = h - a, at = (q) => s.S[(q - 1) * 9 + i * 3 + j]; return mix(at(a), at(a + 1), u); };
@@ -247,8 +248,8 @@
           for (let q = 0; q <= n; q++) { const h = 1 + (H - 1) * q / n, a = (j ? part(h, i, 0) : 0) + (j === 2 ? part(h, i, 1) : 0), b = a + part(h, i, j), up = rise(h), x = c.X(h, i); p.mark(x, c.base(i) - a * up * c.tall, x, c.base(i) - b * up * c.tall, (box.phone ? 0.7 : 0.9) * wide(box), i ? 0.24 : 0.42, i ? 0.01 : 0.03, 0, L.TONE[TONE[j]], 0); }
         }
         for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { const pts = []; for (let h = 1; h <= H; h++) pts.push([c.X(h, i), c.base(i) - (part(h, i, 0) + (j ? part(h, i, 1) : 0)) * rise(h) * c.tall]); p.as("edge" + i + j, { from: null }).path(pts, { tone: TONE[j], w: box.phone ? 0.8 : 1.1, k: i ? 0.42 : 0.7 }); }
-        NAMES.forEach((name, i) => p.label("n" + i, c.X(H, i), c.base(i) - c.tall - 3, "in " + name, { align: "r", up: true, hot: true }));
-        [["output surprises", "white"], ["price surprises", "ice"], ["rate surprises", "amber"]].forEach(([name, tone], j) => p.label("k" + j, box.x + (box.phone ? [0, 52, 100] : [0, 126, 240])[j], box.y + 6, box.phone ? name.split(" ")[0] : name, { hot: true, tone }));
+        NAMES.forEach((name, i) => p.label("n" + i, c.X(H, i), c.base(i) - c.tall - 3, "in " + (box.phone && i === 2 ? "rate" : name), { align: "r", up: true, tone: TONE[i] }));
+        [["output surprises", "white"], ["price surprises", "ice"], ["rate surprises", "amber"]].forEach(([name, tone], j) => p.label("k" + j, box.x + (box.phone ? [0, 52, 100] : [0, 126, 240])[j], box.y + 6, box.phone ? name.split(" ")[0] : name, { tone }));
         const x = c.X(s.h, 0), y0 = c.base(0), y = y0 - (s.v[0] + s.v[1]) * c.tall;
         p.as("cut", { from: null }).beam(x, y, x, y0 - c.tall, { tone: "amber", w: box.phone ? 1.8 : 2.8, k: 0.95 * clamp(s.grow * 3 - 2, 0, 1) }).beam(x, y0, x, y, { w: 0.7, k: 0.5 });
         p.me(x, y);

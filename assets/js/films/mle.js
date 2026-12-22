@@ -110,14 +110,14 @@
   }
   const find = (c, x, y, s, d) => { let best = 1e9, at = [d.m, d.s]; for (let i = 0; i <= 60; i++) for (let j = 0; j <= 60; j++) { const v = -1 + i / 30, u = -1 + j / 30, m = c.M(u), w = c.W(v), l = hill(d, m, w); if (c.z(l) <= 0) continue; const q = c.spot(m, w, l), e = (q[0] - x) ** 2 + (q[1] - y) ** 2 + 260 * ((m - s.m) / 4.7) ** 2 + 260 * Math.log(w / s.w) ** 2; if (e < best) { best = e; at = [m, w]; } } return at; };
   const WIDE = 4.7, DEEP = 88;
-  const room = (s, box) => { const t = s.turn || 0; return box.phone ? { ...box, y: box.y + box.h * 0.1 * (1 - t), h: box.h * (0.9 + 0.1 * t) } : { ...box, x: box.x + box.w * 0.25 * (1 - t), w: box.w * (0.75 + 0.25 * t) }; };
+  const room = (s, box) => { const t = s.turn || 0; return box.phone ? { ...box, y: box.y + box.h * 0.17 * (1 - t), h: box.h * (0.83 + 0.17 * t) } : { ...box, x: box.x + box.w * 0.25 * (1 - t), w: box.w * (0.75 + 0.25 * t) }; };
   const view = (s, box) => camera(s, room(s, box), s.wide || WIDE, s.deep || DEEP);
   function small(p, s, box, m, w, k = 1) {
-    const q = box.phone ? { x: box.x, y: box.y - 2, w: box.w * 0.44, h: box.h * 0.19 } : { x: box.x, y: box.y + box.h * 0.26, w: box.w * 0.23, h: box.h * 0.5 }, X = (g) => q.x + (g - G0) / (G1 - G0) * q.w, base = q.y + q.h, Y = (v) => base - Math.min(1.12, v / 0.17) * q.h, top = tall(m, m, w), o = { w: box.phone ? 0.45 : 0.6 };
+    const q = box.phone ? { x: box.x, y: box.y + 2, w: box.w * 0.42, h: box.h * 0.17 } : { x: box.x, y: box.y + box.h * 0.26, w: box.w * 0.23, h: box.h * 0.5 }, X = (g) => q.x + (g - G0) / (G1 - G0) * q.w, base = q.y + q.h, Y = (v) => base - Math.min(1.12, v / 0.17) * q.h, top = tall(m, m, w), o = { w: box.phone ? 0.45 : 0.6 };
     p.as("axis").hairline(q.x, base, q.x + q.w, base, { k: 0.3 * k });
     p.as("obs"); for (let i = 0; i < N; i++) { const h = tall(s.x[i], m, w); o.k = k * (0.1 + 0.4 * h / top); p.beam(X(s.x[i]), base, X(s.x[i]), Y(h), o); }
     p.as("curve").path(Array.from({ length: SEG + 1 }, (_, i) => { const g = G0 + (G1 - G0) * i / SEG; return [X(g), Y(tall(g, m, w))]; }), { tone: "ice", w: box.phone ? 0.8 : 1.1, k: 0.8 * k });
-    if (k > 0.02) p.label("its", q.x, base + (box.phone ? 5 : 11), "its curve, a hundred bags", { k });
+    if (k > 0.02) p.label("its", q.x, base + (box.phone ? 5 : 11), box.phone ? "its curve" : "its curve, a hundred bags", { k });
   }
 
   const pictures = [
