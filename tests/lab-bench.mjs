@@ -133,6 +133,7 @@ const SET = [
   ["a\u2081\u2082\u207d\u1d56\u207e", true, "<i>a</i><sub>12</sub><sup>(<i>p</i>)</sup>"],
   ["e^0.69\u22482, p_hat and posterior_mean", false, "e<sup>0.69</sup>\u22482, p_hat and posterior_mean"],
   ["Why \u03b1\u1d62 is dangerous", false, "Why \u03b1<sub><i>i</i></sub> is dangerous"],
+  ["If A = [[0.5, 0.4],[0.0, 1]] and A\u00b2", false, 'If A = <span class="mat" role="img" aria-label="a matrix with rows 0.5, 0.4; 0.0, 1"><span class="mat__r"><span>0.5</span><span>0.4</span></span><span class="mat__r"><span>0.0</span><span>1</span></span></span> and A<sup>2</sup>'],
   ["Is \u03b2\u0302 unbiased?", false, 'Is <span class="hat hat--tall">\u03b2</span> unbiased?'],
   ["a < b & \"c\"", false, "a &lt; b &amp; &quot;c&quot;"],
   ["A plain sentence, with 2 numbers and x.", false, "A plain sentence, with 2 numbers and x."],

@@ -5,14 +5,19 @@
   const LOW = { "\u208a": "+", "\u208b": "\u2212", "\u208d": "(", "\u208e": ")", "\u1d62": "i", "\u2c7c": "j", "\u209c": "t", "\u2096": "k", "\u2099": "n", "\u209a": "p" };
   const HIGH = { "\u2070": "0", "\u00b9": "1", "\u00b2": "2", "\u00b3": "3", "\u207a": "+", "\u207b": "\u2212", "\u207d": "(", "\u207e": ")", "\u1d40": "T", "\u1d56": "p", "\u02b0": "h", "\u207f": "n", "\u1d4f": "k", "\u1d57": "t" };
   const lower = (c) => LOW[c] || String.fromCharCode(c.charCodeAt(0) - 0x2080 + 48), higher = (c) => HIGH[c] || String.fromCharCode(c.charCodeAt(0) - 0x2070 + 48);
-  const TYPE = /([\u2080-\u2089\u208a\u208b\u208d\u208e\u1d62\u2c7c\u209c\u2096\u2099\u209a]+)|([\u2070\u00b9\u00b2\u00b3\u2074-\u207b\u207d-\u207f\u1d40\u1d56\u02b0\u1d4f\u1d57]+)|_(FE|RE|\u03b5|\u03b1)(?![A-Za-z(])|\^([-\u2212]?\([^()]*\)|[-\u2212]?\d+(?:\.\d+)?|[A-Za-z\u03b1-\u03c9])|([\u0391-\u03c9])([\u0302\u0304])?|([A-Za-z]+)([\u0302\u0304])?|([\u0233\u1e21])/gu;
+  const TYPE = /(\[\[[^\[\]]*\](?:,\s*\[[^\[\]]*\])+\])|([\u2080-\u2089\u208a\u208b\u208d\u208e\u1d62\u2c7c\u209c\u2096\u2099\u209a]+)|([\u2070\u00b9\u00b2\u00b3\u2074-\u207b\u207d-\u207f\u1d40\u1d56\u02b0\u1d4f\u1d57]+)|_(FE|RE|\u03b5|\u03b1)(?![A-Za-z(])|\^([-\u2212]?\([^()]*\)|[-\u2212]?\d+(?:\.\d+)?|[A-Za-z\u03b1-\u03c9])|([\u0391-\u03c9])([\u0302\u0304])?|([A-Za-z]+)([\u0302\u0304])?|([\u0233\u1e21])/gu;
+  function matrix(text, inner) {
+    const rows = text.slice(2, -2).split(/\],\s*\[/).map((row) => row.split(",").map((cell) => cell.trim()));
+    return '<span class="mat" role="img" aria-label="a matrix with rows ' + esc(rows.map((row) => row.join(", ")).join("; ")) + '">' + rows.map((row) => '<span class="mat__r">' + row.map((cell) => "<span>" + inner(cell) + "</span>").join("") + "</span>").join("") + "</span>";
+  }
   function setting(text, math) {
     let out = "", at = 0;
     const inner = (v) => setting(v, math), index = (v) => esc(v).replace(/[a-z]+/g, "<i>$&</i>");
     for (const m of text.matchAll(TYPE)) {
-      const [all, low, high, tag, power, greek, over, word, accent, barred] = m, before = text[m.index - 1] || "";
+      const [all, table, low, high, tag, power, greek, over, word, accent, barred] = m, before = text[m.index - 1] || "";
       let put = esc(all);
-      if (low) put = "<sub>" + index([...low].map(lower).join("")) + "</sub>";
+      if (table) put = matrix(table, inner);
+      else if (low) put = "<sub>" + index([...low].map(lower).join("")) + "</sub>";
       else if (high) put = "<sup>" + index([...high].map(higher).join("")) + "</sup>";
       else if (tag) put = /[\s_]|^$/.test(before) ? put : "<sub>" + inner(tag) + "</sub>";
       else if (power) put = /\s|^$/.test(before) ? put : "<sup>" + inner(power.replace(/^\((.*)\)$/, "$1").replace("-", "\u2212")) + "</sup>";
@@ -29,9 +34,11 @@
   const spoken = (t) => (/~|"|\.\w+\(|\w\.\w/.test(t) ? false : /[\u0370-\u03ff\u1d00-\u1dbf\u2070-\u209f\u2200-\u22ff\u0300-\u036f\u00b2\u00b3\u00b9\u2212\u2032]/.test(t) || /^[A-Za-z]\d?(?: = \d)?$|^(?:Cov|Var|E|P)\(|\u00b7/.test(t));
   if (typeof document === "undefined") { globalThis.__CourseTest = Object.freeze({ setting, spoken }); return; }
 
+  let pressed = false;
+  const named1 = /^[A-Za-z]\d?(?: = \d)?$/;
   function typeset(root) {
     for (const block of root.querySelectorAll(".katexish")) if (/\.\w+\(/.test(block.textContent)) block.classList.add("is-code");
-    for (const code of root.querySelectorAll("code")) if (!code.closest("pre, .is-code") && spoken(code.textContent)) code.classList.add("is-math");
+    for (const code of root.querySelectorAll("code")) if (!code.closest("pre, .is-code") && spoken(code.textContent) && !(pressed && named1.test(code.textContent))) code.classList.add("is-math");
     const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), nodes = [];
     while (walk.nextNode()) nodes.push(walk.currentNode);
     for (const node of nodes) {
@@ -39,7 +46,7 @@
       const code = node.parentElement.closest("pre, code, textarea, option, .is-code");
       if (code && !code.classList.contains("is-math")) continue;
       const math = Boolean(code || node.parentElement.closest(".katexish"));
-      if (!math && !/[\u0302\u0304\u0233\u1e21\u2070-\u209f\u1d40-\u1dbf\u2c7c\u02b0\u00b9\u00b2\u00b3^]|_(?:FE|RE|\u03b5|\u03b1)/.test(node.data)) continue;
+      if (!math && !/\[\[|[\u0302\u0304\u0233\u1e21\u2070-\u209f\u1d40-\u1dbf\u2c7c\u02b0\u00b9\u00b2\u00b3^]|_(?:FE|RE|\u03b5|\u03b1)/.test(node.data)) continue;
       const box = document.createElement("template");
       box.innerHTML = setting(node.data, math);
       node.replaceWith(box.content);
@@ -315,6 +322,7 @@
       setTimeout(() => { scrubbed = false; }, 60);
       if (land && seg) go(+seg.dataset.i);
     };
+    steady(navEl, () => Boolean(drag && drag.on));
     navEl.addEventListener("pointerup", (e) => drop(e, true));
     navEl.addEventListener("pointercancel", (e) => drop(e, false));
   }
@@ -395,8 +403,8 @@
   function fitMaths() {
     stageEl.querySelectorAll(".mx--d").forEach((box) => {
       box.style.removeProperty("--fit");
-      const need = box.scrollWidth, have = box.clientWidth;
-      if (have && need > have + 1) box.style.setProperty("--fit", Math.max(0.72, have / need).toFixed(4));
+      const need = box.scrollWidth, have = box.clientWidth, number = box.querySelector(".mx__n"), rest = number ? number.offsetWidth + (parseFloat(getComputedStyle(box).columnGap) || 0) : 0;
+      if (have && need > have + 1) box.style.setProperty("--fit", Math.max(0.72, Math.floor(10000 * (have - rest) / (need - rest)) / 10000).toFixed(4));
     });
   }
 
@@ -601,6 +609,8 @@
     });
     box.addEventListener("pointermove", (e) => { if (!armed) return; const over = under(e); armed.at = over && over.side !== armed.side ? pin(over.side === "left" ? rowOf(over.index) : ends[over.index]) : where(e); paint(); });
     box.addEventListener("pointerup", (e) => { if (!armed || !armed.pulled) return; armed.pulled = false; meet(armed, under(e)); });
+    box.addEventListener("pointercancel", () => { if (armed && armed.pulled) { armed = null; paint(); } });
+    steady(field, () => Boolean(armed && armed.pulled));
     box.addEventListener("keydown", (e) => { if (e.key === "Escape" && armed) { armed = null; paint(); } });
     new ResizeObserver(paint).observe(field);
     box.querySelector("button").addEventListener("click", (event) => {
@@ -769,6 +779,8 @@
     return q;
   }
 
+  const steady = (node, held) => node.addEventListener("touchmove", (e) => { if (held() && e.cancelable) e.preventDefault(); }, { passive: false });
+
   let pinned = null;
   function pin(node) {
     if (pinned) pinned.end();
@@ -812,6 +824,7 @@
     const move = (e) => { if (!dragging) return; lastX = e.clientX; if (!raf) raf = requestAnimationFrame(apply); };
     handle.addEventListener("pointerdown", (e) => { dragging = true; handle.classList.add("drag"); handle.setPointerCapture(e.pointerId); e.preventDefault(); });
     handle.addEventListener("pointermove", move);
+    steady(handle, () => dragging);
     const endDrag = (e) => {
       dragging = false; handle.classList.remove("drag");
       persist();
@@ -858,6 +871,7 @@
     if (!ready(stages[i].mi)) await ensureModule(stages[i].mi);
     if (seq !== renderSeq) return false;
     cur = i;
+    pressed = Boolean(topic.modules[stages[i].mi].glyphs);
     const st = stages[i], { figsEl, outEl, side, tail, work } = workFor(st, i);
     const bench = st.type === "code" || st.type === "codechallenge" || st.type === "interactive";
 

@@ -447,6 +447,8 @@
     '<aside class="desk__take"><h2>Take it with you</h2><p class="desk__links"><a class="btn btn--quiet" data-plain href="' + project.dataset + '" download>Dataset CSV</a><button class="btn btn--quiet" data-plain id="exportNotebook" type="button">Export .ipynb</button><button class="btn btn--quiet" data-plain id="exportReport" type="button">Export HTML report</button></p>' +
     '<p class="desk__from">' + esc(provenance ? `Synthetic data: ${provenance.rowCount} rows, ${provenance.frequency}, version ${provenance.version}.` : "The provenance record did not load.") + (provenance ? '<code title="SHA-256 of the data file">' + esc(provenance.sha256) + "</code>" : "") + "</p></aside></div>";
   const list = root.querySelector("#projectTasks"), see = root.querySelector("#projectSee");
+  const head = document.querySelector(".project-head");
+  if (head) new IntersectionObserver((seenAt) => see.classList.toggle("is-stuck", !seenAt[seenAt.length - 1].isIntersecting), { rootMargin: "-48px 0px 0px" }).observe(head);
   codeCell = window.Lab.makeCell({ code: project.code, title: id.replace(/-/g, "_") + ".py", said: "" });
   root.querySelector("#projectCode").append(codeCell.el);
 

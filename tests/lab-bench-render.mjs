@@ -261,10 +261,17 @@ async function long(edits) {
   } finally { await close(); }
 }
 
+const TALL = () => { const payload = JSON.parse(read("assets/data/courses/var/var-from-ar1-to-var.json")); payload.module.stages[0].html += "<p>Words that go on and on, line after line.</p>".repeat(40); return payload; };
 async function figure(edits) {
-  const { page, errors, close } = await open(course("var", 0), { edits });
+  const { page, errors, close } = await open(course("var", 0), { edits, mocks: { "assets/data/courses/var/var-from-ar1-to-var.json": TALL() } });
   try {
     await page.waitForFunction(() => document.querySelector(".stage__touch")?.dataset.film === "on" && document.querySelector(".fm-figline span")?.textContent);
+    const stand = () => page.evaluate(() => { const box = (q) => document.querySelector(q).getBoundingClientRect(), f = box(".stage__touch"); return { gap: Math.round(f.top - box(".stage__guide").top), top: Math.round(f.top), free: Math.round(box(".course-foot").top - f.bottom) }; });
+    const rest = await stand();
+    ok(Math.abs(rest.gap) <= 1 && rest.free >= 0, `the figure begins beside the first line and ends above the foot: ${JSON.stringify(rest)}`);
+    await page.evaluate(() => scrollTo(0, 700)); await page.waitForTimeout(80);
+    same((await stand()).top, 80, "it stays in sight while the words go by");
+    await page.evaluate(() => scrollTo(0, 0));
     const first = await page.evaluate(() => { document.querySelector(".stage__touch").dataset.me = "kept"; return document.querySelector(".fm-figline span").textContent; });
     await page.locator("#cNext").click(); await at(page, "2 / 30");
     ok(await page.locator('.stage__touch[data-me="kept"]').count() === 1, "between two readings the figure stays and only its picture turns");
@@ -287,6 +294,36 @@ async function decisions(edits) {
     ok(await page.locator(".case-study__complete").count() === 1, "and the case ends");
     same(await done(page), { foundations: { done: [4] } }, "a case that is decided completes its lesson");
     same(errors, [], "a case raises no error");
+  } finally { await close(); }
+}
+
+async function flick(edits) {
+  const { page, errors, close } = await open(course("ols", 1), { edits, width: 1024, height: 768, touch: true });
+  try {
+    const cdp = await page.context().newCDPSession(page), send = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+    const r = await page.locator(".stage__handle").boundingBox(), n = await page.locator("#cNext").boundingBox(), x = r.x + r.width / 2;
+    await send("touchStart", x, r.y + 140);
+    for (let k = 1; k <= 6; k++) await send("touchMove", x + 16 * k, r.y + 140);
+    await send("touchEnd");
+    await page.waitForTimeout(90);
+    ok((await page.locator(".stage__handle").boundingBox()).x > r.x + 40, "a finger moves the divider");
+    await send("touchStart", n.x + n.width / 2, n.y + n.height / 2); await send("touchEnd");
+    await at(page, "3 / 20");
+    ok(true, "and the tap that follows a quick drag counts");
+    same(errors, [], "a quick drag raises no error");
+  } finally { await close(); }
+}
+
+async function phone(edits) {
+  const { page, errors, close } = await open("/lab/projects/macro-forecasting-desk/", { edits, width: 390, height: 844, touch: true });
+  try {
+    await page.waitForFunction(() => /2024/.test(document.querySelector(".fm-figline")?.textContent || ""));
+    const stand = () => page.evaluate(() => { const box = (q) => document.querySelector(q).getBoundingClientRect(); return { under: Math.round(box(".project-tasks").top - Math.max(box(".desk__see").bottom, box(".fm-figline span").bottom)), over: Math.round(box(".desk__see").top - box(".project-head").bottom), top: Math.round(box(".desk__see").top), ground: getComputedStyle(document.querySelector(".desk__see"), "::before").opacity }; });
+    const rest = await stand();
+    ok(rest.under >= 0 && rest.over <= 8 && rest.ground === "0", `on a phone the figure stands between the name and the tasks and covers neither: ${JSON.stringify(rest)}`);
+    await page.evaluate(() => scrollTo(0, 420)); await page.waitForFunction(() => getComputedStyle(document.querySelector(".desk__see"), "::before").opacity === "1");
+    same((await stand()).top, 48, "and stays while the tasks go by");
+    same(errors, [], "a project on a phone raises no error");
   } finally { await close(); }
 }
 
@@ -327,7 +364,7 @@ async function fits() {
   }
 }
 
-const PARTS = { spine, keys, editor, result, figures, wires, long, figure, decisions, project };
+const PARTS = { spine, keys, editor, result, figures, wires, long, figure, flick, decisions, project, phone };
 const only = process.env.LAB_ONLY;
 for (const [name, run] of Object.entries(PARTS)) if (!only || only === name) await run({});
 if (!only || only === "fits") await fits();
@@ -353,6 +390,10 @@ const PLANTED = [
   ["a guess is lost", "long", { [COURSE]: [["if (words.told) words.told(); ", ""]] }],
   ["the reasons stay unsaid", "long", { [COURSE]: [["markCorrect(st, q, name); reasons(", "markCorrect(st, q, name); void ("]] }],
   ["every reading builds its figure anew", "figure", { [COURSE]: [["alive.film === film[0] && alive.host.dataset.film", "false && alive.host.dataset.film"]] }],
+  ["the film's own sheet lets the figure go", "figure", { [CSS]: [[".bench .stage__touch { position: sticky;", ".stage__touch { position: sticky;"]] }],
+  ["a project's figure lies on its tasks", "phone", { [CSS]: [[".bench .desk__see { position: sticky;", ".desk__see { position: sticky;"]] }],
+  ["a quick drag eats the next tap", "flick", { [COURSE]: [["    steady(handle, () => dragging);\n", ""]] }],
+  ["a formula is scaled with its number", "long", { [COURSE]: [["Math.floor(10000 * (have - rest) / (need - rest)) / 10000", "have / need"]] }],
   ["a decision disappears once it is made", "decisions", { [COURSE]: [["past.append(typeset(", "void (typeset("]] }],
   ["a wide formula pushes the page", "long", { [COURSE]: [['if (have && need > have + 1) box.style.setProperty', 'if (false) box.style.setProperty']] }],
   ["a task leaves the figure alone", "project", { [DESK]: [["const picture = desk.shows[taskId];", "const picture = desk.shows[project.tasks[0].id];"]] }],

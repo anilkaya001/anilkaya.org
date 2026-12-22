@@ -30,7 +30,8 @@ const stageRoute = (topic, index, nonce = index) => `${courseRoute(topic)}?test=
 function watch(page, ignored = () => false) {
   const errors = [];
   const issued = new WeakMap();
-  page.on("request", (request) => issued.set(request, page.url()));
+  let turns = 0;
+  page.on("request", (request) => { if (request.isNavigationRequest()) turns++; issued.set(request, turns); });
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (message) => {
     if (message.type() === "error" && !ignored(message.text())) errors.push("console: " + message.text());
@@ -42,7 +43,7 @@ function watch(page, ignored = () => false) {
       (target.pathname.startsWith("/assets/data/") || target.pathname.startsWith("/assets/fonts/") || target.pathname.startsWith("/api/"));
     const groundLeft = (reason === "net::ERR_ABORTED" || reason === "net::ERR_BLOCKED_BY_RESPONSE") && request.method() === "GET" &&
       target.origin === new URL(BASE).origin && (target.pathname === "/assets/js/flows-glass.js" || target.pathname === "/assets/css/film.css" || target.pathname.startsWith("/assets/js/films/")) &&
-      issued.has(request) && issued.get(request) !== page.url();
+      issued.has(request) && issued.get(request) < turns;
     const detail = `request failed: ${request.url()} (${reason})`;
     if (!navigationAborted && !groundLeft && !ignored(detail)) errors.push(detail);
   });
@@ -200,11 +201,11 @@ try {
     }
     const left = (reason, moved, target = BASE + "/assets/js/flows-glass.js?v=1") => {
       const handlers = {};
-      let at = BASE + "/lab/ordinary-least-squares/?test=1#s1";
-      const clean = watch({ on: (event, handler) => { handlers[event] = handler; }, url: () => at });
-      const request = { url: () => target, method: () => "GET", failure: () => ({ errorText: reason }) };
+      const clean = watch({ on: (event, handler) => { handlers[event] = handler; } });
+      const request = { url: () => target, method: () => "GET", isNavigationRequest: () => false, failure: () => ({ errorText: reason }) };
+      handlers.request({ isNavigationRequest: () => true });
       handlers.request(request);
-      if (moved) at = BASE + "/lab/ordinary-least-squares/?test=2#s2";
+      if (moved) handlers.request({ isNavigationRequest: () => true });
       handlers.requestfailed(request);
       try { clean(); return false; } catch { return true; }
     };
