@@ -20,14 +20,16 @@ const levelOf = (q) => ({ ...(q.range ? { range: q.range } : q.add !== undefined
 const tickerOf = (q) => (q.names.length ? q.names[0].t : null);
 const flaggedOf = (t = "", right = null, sector = null) => ({ name: "flagged", ticker: t || "", right: right || "both", ...(!t && sector ? { sector } : {}) });
 
-const sideBySide = (q) => ({ name: "compare", tickers: q.names.map((n) => n.t), ...(q.by || q.topic === "partners" ? { by: q.by || "partners" } : {}) });
+const VOL_LEAD = (q) => ({ ts: "term", rv20: "rv", vrp: "vrp" }[q.about] || (q.judged || q.about || q.guess === "topic" ? null : "iv"));
+const PAIR = (q) => q.names.length === 2 && /^(?:partners|beta)$/.test(q.topic || "");
+const sideBySide = (q) => ({ name: "compare", tickers: q.names.map((n) => n.t), ...(q.by ? { by: q.by } : q.topic === "partners" && q.names.length > 2 ? { by: "partners" } : q.topic ? {} : { by: "chg" }) });
 const each = (q) => (q.names.length !== 2 ? null : q.topic === "gamma" ? q.names.map((n) => ({ name: "gamma", ticker: n.t })) : q.topic === "flow" ? q.names.map((n) => flaggedOf(n.t, q.right === "C" ? "calls" : q.right === "P" ? "puts" : null)) : null);
 
 const LEAD = {
   odds: (q) => [{ name: "odds", ticker: tickerOf(q), ...levelOf(q), ...whenOf(q) }],
   contract: (q) => [{ name: "contract", ticker: tickerOf(q), right: q.right, strike: q.strike, ...(q.greek ? { greek: q.greek } : {}), ...(q.judged ? { judge: true } : {}), ...(q.end ? { end: q.end } : {}), ...whenOf(q) }],
   move: (q) => [{ name: "move", ticker: tickerOf(q), ...(q.report ? { report: true } : { sessions: q.h }) }],
-  vol: (q) => [{ name: "vol", ticker: tickerOf(q) }],
+  vol: (q) => [{ name: "vol", ticker: tickerOf(q), ...(VOL_LEAD(q) ? { lead: VOL_LEAD(q) } : {}) }],
   smile: (q) => [{ name: "smile", ticker: tickerOf(q), ...(q.iv ? { level: true } : {}), ...whenOf(q) }],
   gamma: (q) => [{ name: "gamma", ticker: tickerOf(q), ...(q.level ? { level: q.level } : {}) }],
   beta: (q) => [{ name: "relations", ticker: tickerOf(q), beta: true }],
@@ -35,10 +37,10 @@ const LEAD = {
   figure: (q) => [{ name: "rank", column: q.column, order: "high", sector: null, ticker: tickerOf(q) }],
   report: (q) => [{ name: "reports", ticker: tickerOf(q), ...whenOf(q) }],
   name: (q) => [{ name: "name", ticker: tickerOf(q), ...(q.when && q.when.kind !== "today" ? whenOf(q) : {}) }],
-  compare: (q) => (each(q) ? each(q) : [sideBySide(q)]),
+  compare: (q) => (PAIR(q) ? [{ name: "pair", tickers: q.names.map((n) => n.t), beta: q.topic === "beta" }] : each(q) || [sideBySide(q)]),
   flagged: (q) => [{ ...flaggedOf(tickerOf(q), q.right, q.sector), ...whenOf(q) }],
   rank: (q) => [{ name: "rank", column: q.column, order: q.order, sector: q.sector || null, ...(q.value ? { value: true } : {}), ...(q.move ? { move: q.move } : {}) }],
-  moves: (q) => [{ name: "moves", k: q.k, side: q.side, ...whenOf(q) }],
+  moves: (q) => [{ name: "moves", k: q.k, side: q.side, ...(q.count ? { count: true } : {}), ...whenOf(q) }],
   reports: (q) => [{ name: "reports", days: 5, ...(q.sector ? { sector: q.sector } : {}), ...(q.time ? { time: q.time } : {}), ...whenOf(q) }],
   events: (q) => [{ name: "events", ticker: tickerOf(q) || "", days: 5, ...(q.about ? { about: q.about } : {}), ...(q.event ? { event: q.event } : {}), ...whenOf(q) }],
   ledger: () => [{ name: "ledger" }],
@@ -63,7 +65,7 @@ const BESIDE = {
   figure: (q) => [{ name: "name", ticker: tickerOf(q) }],
   report: (q) => [{ name: "name", ticker: tickerOf(q) }, { name: "vol", ticker: tickerOf(q) }],
   name: (q) => [{ name: "vol", ticker: tickerOf(q) }, flaggedOf(tickerOf(q))],
-  compare: (q) => (each(q) ? [sideBySide(q)] : q.topic === "partners" ? [{ name: "relations", ticker: tickerOf(q) }] : q.names.length > 2 ? [] : q.names.map((n) => (q.topic === "vol" ? { name: "vol", ticker: n.t } : q.topic === "gamma" ? { name: "gamma", ticker: n.t } : q.topic === "smile" ? { name: "smile", ticker: n.t, ...whenOf(q) } : q.topic === "flow" ? flaggedOf(n.t, q.right === "C" ? "calls" : q.right === "P" ? "puts" : null) : { name: "name", ticker: n.t }))),
+  compare: (q) => (PAIR(q) ? [sideBySide(q), { name: "relations", ticker: tickerOf(q), beside: q.names[1].t }] : each(q) ? [sideBySide(q)] : q.names.length > 2 ? [] : q.names.map((n) => (q.topic === "vol" ? { name: "vol", ticker: n.t } : q.topic === "gamma" ? { name: "gamma", ticker: n.t } : q.topic === "smile" ? { name: "smile", ticker: n.t, ...whenOf(q) } : q.topic === "flow" ? flaggedOf(n.t, q.right === "C" ? "calls" : q.right === "P" ? "puts" : null) : { name: "name", ticker: n.t }))),
   flagged: (q) => (tickerOf(q) ? [{ name: "name", ticker: tickerOf(q) }, { name: "vol", ticker: tickerOf(q) }] : q.sector ? [{ name: "rank", column: "tilt", order: q.right === "puts" ? "low" : "high", sector: q.sector }] : [{ name: "moves", k: 2, side: "both" }, { name: "rank", column: "dIv1d", order: "high", sector: null }, { name: "neuron" }]),
   rank: (q) => { const other = PAIRED[q.column]; return Object.hasOwn(MEASURES, other || "") ? [{ name: "rank", column: other, order: other === q.column ? flip(q.order) : q.column === "rvol" || q.column === "mcap" || other === "rvol" ? "high" : q.order, sector: q.sector || null }] : []; },
   moves: () => [{ name: "rank", column: "rvol", order: "high", sector: null }],
@@ -95,6 +97,7 @@ export function fitted(calls, read, { subject = null, taken = [] } = {}) {
     if (!c || c.name === "odds" || c.name === "contract" || c.name === "define") continue;
     const t = own.includes(c.ticker) ? c.ticker : own.length === 1 ? own[0] : "";
     if (c.name === "compare") { if (said.length >= 2) out.push({ name: "compare", tickers: said.slice(0, 4) }); continue; }
+    if (c.name === "pair") { if (said.length >= 2) out.push({ name: "pair", tickers: said.slice(0, 2), beta: c.beta === true }); continue; }
     if (TICKED.has(c.name)) { if (t) out.push({ ...c, ticker: t, ...(c.name === "smile" && when ? whenOf({ when }) : {}) }); continue; }
     if (c.name === "flagged" || c.name === "events" || c.name === "waterfall") { out.push({ ...c, ticker: t && (c.ticker || said.length) ? t : "" }); continue; }
     if (c.name === "rank" || c.name === "sectors" || c.name === "screen") { out.push({ ...c, sector: sector || null }); continue; }
@@ -108,6 +111,7 @@ const ASKED = {
   name: (c) => ({ kind: "name" }), vol: () => ({ kind: "vol" }), smile: () => ({ kind: "smile" }), gamma: () => ({ kind: "gamma" }), relations: () => ({ kind: "partners" }), move: (c) => ({ kind: "move", report: c.report === true, h: c.sessions || 10 }),
   flagged: (c) => ({ kind: "flagged", right: c.right === "both" ? null : c.right, sector: c.sector || null }), rank: (c) => ({ kind: "rank", column: c.column, order: c.order, sector: c.sector || null, value: false }), screen: (c) => ({ kind: "rank", column: c.column, order: c.order, sector: null, value: false }),
   moves: (c) => ({ kind: "moves", k: c.k, side: c.side }), reports: () => ({ kind: "reports" }), events: (c) => ({ kind: "events", about: c.about || "macro", event: null }), ledger: () => ({ kind: "ledger" }), board: (c) => ({ kind: "board", side: c.side === "down" ? "down" : "up" }), tide: () => ({ kind: "tide" }), sectors: (c) => ({ kind: "sectors", sector: c.sector || null }), neuron: () => ({ kind: "notes" }),
+  pair: (c) => ({ kind: "compare", topic: c.beta === true ? "beta" : "partners", names: c.tickers.map((t) => ({ t, state: "read" })) }),
   compare: (c) => ({ kind: "compare", topic: null, names: c.tickers.map((t) => ({ t, state: "read" })) }),
 };
 
