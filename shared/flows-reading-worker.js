@@ -6,6 +6,7 @@ import {
   parseReading, askPick, ASK_QUOTE_RULE, SECTION_CAPS, readIndex, forReading,
 } from "./flows-reading.js";
 import { vetSlotted, readingSchema } from "./flows-reading-slots.js";
+import { truthRequest, applyTruth } from "./flows-reading-truth.js";
 import { emitFailure } from "./flows-log.js";
 import { KINDS } from "./flows-dossier.js";
 import { sessionsBetween } from "./flows-cross.js";
@@ -39,6 +40,7 @@ export const aiCapOf = (env) => {
 
 export const READ_COOLDOWN_MS = Object.freeze({
   "read:refused": 20 * 60 * 1000,
+  "read:unsupported": 20 * 60 * 1000,
   "read:unparsable": 20 * 60 * 1000,
   "read:overlong": 20 * 60 * 1000,
   "unreachable:budget": 30 * 60 * 1000,
@@ -72,6 +74,7 @@ export function cooldownMs(guard, at) {
 
 export const READ_REASONS = Object.freeze({
   "read:refused": "The model's last wording for this dossier did not pass the checks against its facts.",
+  "read:unsupported": "A second model did not find the last wording supported by its figures.",
   "read:unparsable": "The model's last reply could not be read as a reading.",
   "read:overlong": "The model's last reply was longer than the limit.",
   "unreachable:budget": "The site's daily model budget for readings is spent; it renews at 03:00 TRT.",
@@ -142,6 +145,7 @@ function fallbackProvenance(why, describe, guard) {
     case "store": return "Deterministic reading: assembled from templates over the dossier's facts. The store could not record a request for model wording, so none was made.";
     case "stalled": return "Deterministic reading: assembled from templates over the dossier's facts. The last request for model wording did not finish, so the next one waits a short while rather than ask again at once.";
     case "cooldown": {
+      if (guard === "read:unsupported") return "Deterministic reading: a second model did not find a model's wording supported by its figures, and the next attempt waits a short while.";
       if (guard === "read:refused") return "Deterministic reading: a model's wording for this dossier was refused by the checks against its facts, and the next attempt waits a short while.";
       if (guard === "read:unparsable") return "Deterministic reading: a model's reply could not be read as the required shape, and the next attempt waits a short while.";
       if (guard === "unreachable:spend") return "Deterministic reading: the day's model spend could not be read, so no model wording was asked for, and the next attempt waits a short while.";
@@ -174,6 +178,31 @@ export function cutAtLength(said) {
 
 const flights = new Map();
 
+async function checkSentences(deps, sections, dossier) {
+  const plain = { ok: true, sections, refused: [], checked: null };
+  if (typeof deps.decide !== "function") return plain;
+  const request = truthRequest(sections, dossier);
+  if (!request) return plain;
+  let said = null;
+  try { said = await deps.decide({ surface: "truth", state: request.state, questions: request.questions }); } catch { said = null; }
+  if (!said || said.ok !== true || !said.answers) return plain;
+  const t = applyTruth(sections, request, said.answers, dossier);
+  if (!t.read) return plain;
+  const name = deps.modelLabel ? deps.modelLabel(said.model) : said.model;
+  return { ok: t.ok, sections: t.sections, refused: t.refused, checked: { model: name || null, sentences: t.sentences, read: t.read, removed: t.removed } };
+}
+
+async function unsupported(said, store, truth) {
+  await said.call.settle({ llm: false, guard: "read:unsupported" }, truth.refused[0] ? truth.refused[0].detail : "");
+  await store("", null, false, said.model, "read:unsupported", truth.refused.slice(0, 16));
+}
+
+function checkedSaid(checked) {
+  if (!checked) return "";
+  const n = checked.read === checked.sentences ? "Every sentence was" : checked.read + " of " + checked.sentences + " sentences were";
+  return " " + n + " checked against its figures by a second model" + (checked.removed ? ", and " + checked.removed + (checked.removed === 1 ? " was" : " were") + " removed" : "") + ".";
+}
+
 async function generate({ env, deps, ticker, dossier, tags, fingerprint, startedAt, chain }) {
   const store = (summary, shape, llm, model, guard, refused) => deps.write((llm ? READ_SCOPE : READ_GEN_SCOPE) + ticker, fingerprint, summary,
     { v: 1, kind: "reading", shape, refused: refused || [] }, llm, model, guard, startedAt).catch(() => {});
@@ -203,7 +232,12 @@ async function generate({ env, deps, ticker, dossier, tags, fingerprint, started
   if (parsed === null && cutAtLength(said)) {
     const kept = salvageReading(said.text, dossier, tags, { shown: prompt.shown, rendered: prompt.user, slots: true });
     if (kept.ok && kept.salvaged && kept.guard) {
-      const sections = { ...kept.sections };
+      const truth = await checkSentences(deps, kept.sections, dossier);
+      if (!truth.ok) {
+        await unsupported(said, store, truth);
+        return { stored: "failed", guard: "read:unsupported", refused: truth.refused };
+      }
+      const sections = { ...truth.sections };
       if (sections.identity === null) {
         const fb = readingFallback(dossier, tags);
         if (fb.identity) sections.identity = { ...fb.identity, template: true };
@@ -211,14 +245,15 @@ async function generate({ env, deps, ticker, dossier, tags, fingerprint, started
       const model = billed || said.model;
       const cost = neuronCost(env, model, used);
       const label = deps.modelLabel ? deps.modelLabel(model) : model;
-      const refusedCount = kept.refused.filter((x) => x.section !== "tags").length;
+      const refusedAll = [...kept.refused, ...truth.refused];
+      const refusedCount = refusedAll.filter((x) => x.section !== "tags").length;
       const shape = readingShape({
         dossier, tags, sections, chosen: kept.tags, status: "ready", generated: true, model, modelLabel: label,
         neurons: cost ? cost.neurons : null, tokens: cost ? { in: cost.tokensIn, out: cost.tokensOut } : null,
-        provenance: readyProvenance(label, cost, refusedCount) + " " + SALVAGED_SENTENCE, generatedAt: startedAt, refused: kept.refused,
+        provenance: readyProvenance(label, cost, refusedCount) + checkedSaid(truth.checked) + " " + SALVAGED_SENTENCE, generatedAt: startedAt, refused: refusedAll, checked: truth.checked,
       });
       await said.call.settle({ llm: true, guard: kept.guard });
-      await store(kept.sections.identity ? kept.sections.identity.text : kept.sections.now.text, shape, true, model, kept.guard, kept.refused.slice(0, 16));
+      await store(sections.identity && !sections.identity.template ? sections.identity.text : sections.now.text, shape, true, model, kept.guard, refusedAll.slice(0, 16));
       return { stored: "ready", shape, salvaged: true };
     }
   }
@@ -234,22 +269,28 @@ async function generate({ env, deps, ticker, dossier, tags, fingerprint, started
     await store("", null, false, said.model, "read:refused", vet.refused.slice(0, 16));
     return { stored: "failed", guard: "read:refused", refused: vet.refused };
   }
-  const sections = { ...vet.sections };
+  const truth = await checkSentences(deps, vet.sections, dossier);
+  if (!truth.ok) {
+    await unsupported(said, store, truth);
+    return { stored: "failed", guard: "read:unsupported", refused: truth.refused };
+  }
+  const sections = { ...truth.sections };
   if (sections.identity === null) {
     const fb = readingFallback(dossier, tags);
     if (fb.identity) sections.identity = { ...fb.identity, template: true };
   }
   const cost = neuronCost(env, billed || said.model, used);
   const label = deps.modelLabel ? deps.modelLabel(billed || said.model) : billed || said.model;
-  const refusedCount = vet.refused.filter((x) => x.section !== "tags").length;
+  const refusedAll = [...vet.refused, ...truth.refused];
+  const refusedCount = refusedAll.filter((x) => x.section !== "tags").length;
   const shape = readingShape({
     dossier, tags, sections, chosen: vet.tags, status: "ready", generated: true, model: billed || said.model, modelLabel: label,
     neurons: cost ? cost.neurons : null, tokens: cost ? { in: cost.tokensIn, out: cost.tokensOut } : null,
-    provenance: readyProvenance(label, cost, refusedCount), generatedAt: startedAt, refused: vet.refused,
+    provenance: readyProvenance(label, cost, refusedCount) + checkedSaid(truth.checked), generatedAt: startedAt, refused: refusedAll, checked: truth.checked,
   });
   const guard = refusedCount ? "read:trimmed:" + refusedCount : null;
   await said.call.settle({ llm: true, guard });
-  await store(vet.sections.identity ? vet.sections.identity.text : vet.sections.now.text, shape, true, billed || said.model, guard, vet.refused.slice(0, 16));
+  await store(truth.sections.identity ? truth.sections.identity.text : truth.sections.now.text, shape, true, billed || said.model, guard, refusedAll.slice(0, 16));
   return { stored: "ready", shape };
 }
 

@@ -1,3 +1,4 @@
+import { ordinal } from "./flows-reading-brief.js";
 import { vnum, isoDay, sessionsBetween } from "./flows-cross.js";
 import { median } from "./flows-stats.js";
 import { askShareRead } from "./flows-tape-stats.js";
@@ -236,7 +237,7 @@ export function showValue(v, unit, o = {}) {
     case "x": return plus + signed(v, Math.abs(v).toFixed(d ?? 1)) + "x";
     case "index100": return Math.abs(v).toFixed(d ?? 1) + " of 100";
     case "bp": return plus + signed(v, String(Math.abs(Math.round(v)))) + " bp";
-    case "pctile": return Math.round(v) + "th percentile";
+    case "pctile": return ordinal(v) + " percentile";
     case "sessions": return Math.round(v) + (Math.round(v) === 1 ? " session" : " sessions");
     case "days": return Math.round(v) + (Math.round(v) === 1 ? " day" : " days");
     case "shares": {
@@ -828,9 +829,7 @@ export function buildEventsPacket(inp) {
   if (row && evGap < 2) {
     const g = gradeBySession(evGap);
     if (row.st === "gated") rec.fact("gated", "The board does not score this name", true, "bool", { grade: g, note: "names reporting inside the gate window are removed before scoring" });
-    rec.fact("impliedMove", "Move priced to the nearest weekly expiry (feed)", row.im, "fraction", { grade: g, silent: true });
-    rec.fact("benchmarkMove", "Constant-volatility benchmark for the same span", row.ev, "fraction", { grade: g, silent: true });
-    rec.fact("eventPremium", "Feed move over the benchmark", row.evp, "ratio", { grade: g, silent: true });
+    rec.fact("impliedMove", "Move priced over the next 30 days (feed), not for the report", row.im, "fraction", { grade: g, silent: true });
   }
   const macro = ev && isObj(ev.macro) && ev.macro.status === "ok" ? arr(ev.macro.rows) : null;
   if (macro && evGap < 2) {
