@@ -719,11 +719,11 @@ for (const name of Object.keys(DEFERRED_KIB)) if (DEFERRED[name] && JSON.stringi
 const EVENTS_POPOVERS = { od: "UX-2026-12-18c", gzip: -135, why: "the Earnings, Macro and FDA About popovers are shorter and the long notes sit behind one closed fold (flows-events.js 57,706 to 57,128 B raw, 16,241 to 16,106 B gzip)" };
 GZIP_KIB.eventsPage += EVENTS_POPOVERS.gzip / 1024;
 const ONE_BAR = {
-  od: "OVERHAUL-7", js: -8537, jsGzip: -2755, css: -3705, cssGzip: -352, kernelBytes: -3623, dockFile: 72975, slack: 1024,
+  od: "OVERHAUL-7", js: -8537, jsGzip: -2755, css: -3617, cssGzip: -338, kernelBytes: -3623, dockFile: 72975, slack: 1024,
   more: { overviewPage: { js: -488, jsGzip: -168, css: -734, cssGzip: -228 }, tickerPage: { js: 155, jsGzip: 50, css: -734, cssGzip: -228 } },
-  groups: { bar: { bytes: 53394, gzip: 19624 }, "bar-ask": { bytes: 58885, gzip: 18481 }, define: { bytes: 34319, gzip: 12501 } },
-  sheets: { "/assets/css/flows-bar.css": 11733, "/assets/css/flows-bar-ask.css": 18931 },
-  why: "one bar replaces the search palette and the Ask panel. Every route stops shipping flows-dock.js (4,914 B) and the palette in flows-ui.js (78,938 to 75,315 B), and the panel's rules leave flows.css (82,390 to 78,685 B), so each ceiling falls by what its page saved. What the bar needs loads after the page: the finder when the browser is idle, the answer when a question is asked, the definitions when a figure is asked about. They replace the panel's one deferred file, flows-ask.js (72,975 B). All figures measured on the branch, page by page, against the release it was cut from",
+  groups: { bar: { bytes: 53710, gzip: 19732 }, "bar-ask": { bytes: 59801, gzip: 18752 }, define: { bytes: 34601, gzip: 12621 } },
+  sheets: { "/assets/css/flows-bar.css": 11782, "/assets/css/flows-bar-ask.css": 19109 },
+  why: "one bar replaces the search palette and the Ask panel. Every route stops shipping flows-dock.js (4,914 B) and the palette in flows-ui.js (78,938 to 75,315 B), and the panel's rules leave flows.css (82,390 to 78,773 B), so each ceiling falls by what its page saved. What the bar needs loads after the page: the finder when the browser is idle, the answer when a question is asked, the definitions when a figure is asked about. They replace the panel's one deferred file, flows-ask.js (72,975 B). All figures measured on the branch, page by page, against the release it was cut from",
 };
 for (const name of Object.keys(CEILING_KIB)) {
   const own = ONE_BAR.more[name] || {}, kernel = !KERNEL_FREE.has(name);

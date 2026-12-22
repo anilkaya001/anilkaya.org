@@ -128,6 +128,37 @@ async function readings(browser, S, t) {
   }
 }
 
+async function picks(browser, S, t) {
+  const { page, errors, close } = await B.open(browser, S, { path: "/flows/waterfall/" }), sel = A + "|c|2027-01-15";
+  const mark = (id, label) => page.evaluate(([a, b]) => { const n = document.body; if (a) { n.setAttribute("data-ask-sel", a); n.setAttribute("data-ask-sel-label", b); } else { n.removeAttribute("data-ask-sel"); n.removeAttribute("data-ask-sel-label"); } }, [id, label]);
+  const chips = async () => (await rows(page)).filter((r) => r.kind === "ask").map((r) => r.text);
+  await mark(sel, A + " calls \u00b7 Jan 15");
+  await page.keyboard.press("/");
+  await opened(page);
+  await shot(page, "picked");
+  t.eq((await chips())[0], "Explain this cluster" + A + " calls \u00b7 Jan 15", "WITH A CLUSTER PICKED on the Waterfall the first question is about it, and says which");
+  t.ok(await page.evaluate(() => { const n = document.querySelector('#fxPalL [data-kind="ask"] .qb-s'), r = n && n.getBoundingClientRect(); return Boolean(r) && r.width > 60 && r.height > 8; }), "in words that can be seen");
+  await page.keyboard.press("Enter");
+  await until2(async () => S.asks.length === 1);
+  t.eq([S.asks[0].question, S.asks[0].page, S.asks[0].sel], ["Explain this cluster", "waterfall", sel], "and the question carries it");
+  await until(page, () => window.FlowsUI.barAsk && window.FlowsUI.barAsk.stats().state !== "asking");
+  await page.keyboard.press("Escape");
+  await until(page, () => !document.getElementById("fxPal").open);
+  await mark("<img src=x>", "x");
+  await page.evaluate(() => window.FlowsUI.bar.ask("what is this"));
+  await until2(async () => S.asks.length === 2);
+  t.eq(S.asks[1].sel, null, "a mark that is not a cluster is not sent");
+  await until(page, () => window.FlowsUI.barAsk.stats().state !== "asking");
+  await page.keyboard.press("Escape");
+  await until(page, () => !document.getElementById("fxPal").open);
+  await mark(null);
+  await page.evaluate(() => window.FlowsUI.bar.ask("what is unusual"));
+  await until2(async () => S.asks.length === 3);
+  t.eq([S.asks[2].sel, S.asks[2].page], [null, "waterfall"], "and with nothing picked only the page is told");
+  t.eq(errors, [], "no error");
+  await close();
+}
+
 async function speed(browser, S, t) {
   const { page, close } = await B.open(browser, S);
   await page.keyboard.press("/");
@@ -198,7 +229,7 @@ async function hostile(browser, S, t) {
   await close();
 }
 
-const FINDER = [["cold", cold], ["cold on a phone", (b, S, t) => cold(b, S, t, { width: 390, height: 844 })], ["find", find], ["two readings", readings], ["speed", speed], ["phone", phone], ["manners", manners], ["hostile", hostile]];
+const FINDER = [["cold", cold], ["cold on a phone", (b, S, t) => cold(b, S, t, { width: 390, height: 844 })], ["find", find], ["two readings", readings], ["picks", picks], ["speed", speed], ["phone", phone], ["manners", manners], ["hostile", hostile]];
 
 const until2 = async (f, ms = 15000) => { const end = Date.now() + ms; for (;;) { const v = await f(); if (v) return v; if (Date.now() > end) return null; await new Promise((r) => setTimeout(r, 40)); } };
 const cards = (page) => page.evaluate(() => [...document.querySelectorAll("#fxPalA .qb-v")].map((n) => { const r = n.getBoundingClientRect(); return { kind: n.dataset.kind, title: n.querySelector("h3").textContent, x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) }; }));

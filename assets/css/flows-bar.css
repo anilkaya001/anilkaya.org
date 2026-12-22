@@ -90,6 +90,7 @@
 .qb-g.is-chips .qb-row > :is(.ui-logo, .qb-tile, .nn-app) { display: inline-grid; --logo: 20px !important; flex: none; inline-size: 20px; block-size: 20px; border-radius: 6px; }
 .qb-g.is-chips .qb-tile .ui-g { font-size: 12px; }
 .qb-g.is-chips .qb-row[data-kind="name"] :is(.qb-s, .qb-px) { display: none; }
+.qb-g.is-chips .qb-row[data-kind="ask"] .qb-tt + .qb-s { display: block; color: var(--label-2); }
 .qb-g.is-chips .qb-row .qb-chg { min-width: 0; font: var(--t-footnote); }
 
 @media (min-width: 2000px) and (min-height: 1100px) {

@@ -108,7 +108,10 @@
     return [r.t ? markOf(r.t, 28) : tile(r.glyph), h("span", { class: "qb-m" }, r.t ? h("b", null, r.t) : null, h("span", { class: r.t ? "qb-s" : "qb-tt" }, r.title), r.needs ? h("span", { class: "qb-s" }, "type a name") : null), kbd(r.code)];
   }
 
-  const askCells = (r) => [h("span", { class: "nn-app", "aria-hidden": "true" }, glyph("neuron-s")), h("span", { class: "qb-m" }, h("span", { class: "qb-tt" }, S.opening ? r.q : "Ask the Neuron"), S.opening ? null : h("span", { class: "qb-s qb-q" }, r.q))];
+  const askCells = (r) => {
+    const picked = S.opening && r.q === kit.PICKED ? document.body.getAttribute("data-ask-sel-label") : null;
+    return [h("span", { class: "nn-app", "aria-hidden": "true" }, glyph("neuron-s")), h("span", { class: "qb-m" }, h("span", { class: "qb-tt" }, S.opening ? r.q : "Ask the Neuron"), S.opening ? (picked ? h("span", { class: "qb-s" }, picked) : null) : h("span", { class: "qb-s qb-q" }, r.q))];
+  };
 
   function rowOf(r, i) {
     const cells = r.kind === "name" ? nameCells(r) : r.kind === "code" ? codeCells(r) : askCells(r);

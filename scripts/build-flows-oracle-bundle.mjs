@@ -20,7 +20,7 @@ export const ORACLE_BUNDLES = Object.freeze([
   entry("assets/js/flows-oracle-words.bundle.js", "flows-oracle-words", ["STANCE_LINES", "MODEL_IMPLIED", "CONVICTION_WORDS", "callSay", "liveSay", "usd", "usdShort", "pct", "dayLabel", "leanWord", "BUILDING_LINES", "calmLine"]),
   kit("assets/js/flows-bar-kit.bundle.js", "barKit", [
     ["flows-codes", ["CODE_GROUPS", "openCodes", "codeOf", "addressOf"]],
-    ["flows-bar-rank", ["BAR", "indexNames", "rankBar", "askRow", "keyOf", "splitKey", "splitColumns", "readRecent", "nextRecent", "recentCookie"]],
+    ["flows-bar-rank", ["BAR", "PICKED", "indexNames", "rankBar", "askRow", "keyOf", "splitKey", "splitColumns", "readRecent", "nextRecent", "recentCookie"]],
     ["flows-bar-next", ["followUps"]],
   ]),
   kit("assets/js/flows-define.bundle.js", "defineKit", [
