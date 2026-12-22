@@ -25,7 +25,7 @@ export const DOSSIER_READS = Object.freeze({
     "short_long_term_debt_total", "total_shareholder_equity", "total_assets", "total_liabilities", "total_current_assets",
     "total_current_liabilities", "common_stock_shares_outstanding", "operating_cashflow", "capital_expenditures", "report_date",
     "reported_eps", "estimated_eps", "reported_currency"],
-  [VENDOR_OPS.breakdown]: ["rev_breakdown", "report_date", "rev_group", "members", "value", "field"],
+  [VENDOR_OPS.breakdown]: ["rev_breakdown", "report_date", "rev_group", "axis", "members", "value", "field"],
   [VENDOR_OPS.estimates]: ["estimates", "date", "horizon", "eps_estimate_average", "eps_estimate_high", "eps_estimate_low",
     "eps_estimate_analyst_count", "revenue_estimate_average", "revenue_estimate_analyst_count"],
   [VENDOR_OPS.analysts]: ["ticker", "timestamp", "firm", "action", "recommendation", "target"],
@@ -154,16 +154,20 @@ export function reduceFinancials(raw) {
 }
 
 export const BREAKDOWN_GROUPS = Object.freeze(["revenue", "rewards", "locations", "memberships", "product"]);
+export const BREAKDOWN_AXES = Object.freeze({ ProductOrServiceAxis: "product", StatementGeographicalAxis: "locations", StatementBusinessSegmentsAxis: "segments" });
+const axisGroup = (axis) => arr(axis).map((a) => (typeof a === "string" ? BREAKDOWN_AXES[a.split(":").pop().trim()] : undefined)).find(Boolean) || null;
+const sentAs = (v) => (v === undefined || v === null || v === "" ? "none" : typeof v === "string" && /^[A-Za-z][A-Za-z _-]{0,23}$/.test(v.trim()) ? v.trim().toLowerCase().replace(/ +/g, "_") : typeof v);
 
 export function reduceBreakdown(raw) {
   const d = unwrap(raw);
   if (!isObj(d)) return fail("unshaped");
   if (d.rev_breakdown !== undefined && d.rev_breakdown !== null && !Array.isArray(d.rev_breakdown)) return fail("unshaped");
   const listed = arr(d.rev_breakdown);
-  const read = listed.filter(isObj)
-    .map((r) => ({
+  const read = listed.filter(isObj).map((r) => [r, axisGroup(r.axis)])
+    .map(([r, axis]) => ({
       date: isoDay(typeof r.report_date === "string" ? r.report_date : ""),
-      group: pick(r.rev_group, BREAKDOWN_GROUPS),
+      group: pick(r.rev_group, BREAKDOWN_GROUPS) || axis,
+      sent: sentAs(r.rev_group),
       field: str(r.field, 120),
       member: arr(r.members).map((m) => cleanLabel(m, 40)).filter(Boolean).join(" / ") || null,
       value: vnum(r.value),
@@ -173,8 +177,9 @@ export function reduceBreakdown(raw) {
   if (!rows.length) {
     if (!listed.length) return fail("empty");
     if (read.length < listed.length) return fail("unshaped");
-    for (const [field, bad] of [["report_date", (r) => !r.date], ["rev_group", (r) => !r.group], ["value", (r) => r.value === null]]) {
-      if (read.some(bad)) return fail("type:" + field);
+    for (const [field, bad, how] of [["report_date", (r) => !r.date], ["rev_group", (r) => !r.group, (r) => "=" + r.sent], ["value", (r) => r.value === null]]) {
+      const row = read.find(bad);
+      if (row) return fail("type:" + field + (how ? how(row) : ""));
     }
     if (read.some((r) => !r.member && !r.whole)) return fail("type:members");
     return fail("empty");
