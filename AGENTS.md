@@ -13,15 +13,15 @@ This file is the short version and stays under 130 lines. The long one is `docs/
 ## Where we stand
 
 <!-- gen:state -->
-Newest release here: **2.83.0** (2026-12-22). The whole site in the design of Flows, and every idea in it can be played.
+Newest release here: **2.86.0** (2026-12-22). The judge: what a headline is about and how much it weighs, and what the price did around it, for the owner first.
 
+- 2.85.0 (2026-12-22): One bar for search, function codes and questions: an answer is a small page of live instruments, and any figure explains itself.
+- 2.84.0 (2026-12-22): The market in one argument: the claim, how often it held, its evidence, and what stands against it.
+- 2.83.0 (2026-12-22): The whole site in the design of Flows, and every idea in it can be played.
 - 2.82.0 (2026-12-22): Days like this one, why a name moved, and which moves are its own.
 - 2.81.0 (2026-12-22): The Book: your own positions as one picture of what can happen to them, day by day.
-- 2.80.0 (2026-12-22): Draw your view: bend the options' own curve by hand, and read what it is worth and the listed structure nearest to it.
-- 2.79.0 (2026-12-22): Every volatility curve passes inside its quotes and is drawn with them, the right to exercise early is priced, and a finger pulls any sheet shut.
-- 2.78.0 (2026-12-22): The odds on every name's chart, the Screener over every name and measure, the Field, and the mark without its box.
 
-467 test suites, 12 courses with 365 lessons.
+503 test suites, 12 courses with 365 lessons.
 <!-- /gen:state -->
 
 What is live can be older than `main`, because a weekday deploy waits for 21:35 UTC. Ask the site: `curl -s https://anilkaya.org/flows/about/ | grep -o 'Release [0-9.]*'`.
@@ -31,8 +31,7 @@ What is live can be older than `main`, because a weekday deploy waits for 21:35 
 | Work | State | Copy on the remote |
 |---|---|---|
 | The Lab, second edition: twelve courses written again and extended, four new ones | An author and a referee each. Goes out in slices, old lessons first. | `claude/wip/lab-<course>`, `claude/wip/lab-press` |
-| One bar for search and questions, the judge of headlines | Built and checked. Being joined, one release each. | `claude/wip/ov-neuron`, `ov-judge` |
-| Hedging map, the argued market reading, standing questions | Built. They join after the row above. | `claude/wip/ov-market-read`, `ov-stand` |
+| Hedging map, standing questions | Built. They join after the row above. | `claude/wip/ov-stand` |
 | The Workspace and Play a name | Being built. | None yet |
 
 Due next: everything merged is deployed at 21:36 UTC on 22 December, before the nightly of 22:30 UTC. That nightly writes the first quoted curves, the Field's map and the Screener's second table. Read them back the next morning.

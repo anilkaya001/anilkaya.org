@@ -7,6 +7,7 @@ import { flowsPageRows } from "../server/routes/flows-pages.js";
 import { launch } from "./lib/browser.mjs";
 import { BELOW_NOW } from "./lib/below-fold.mjs";
 import { openHome } from "./lib/home-fixtures.mjs";
+import { takeRoom } from "./lib/beside.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 let checks = 0;
@@ -310,17 +311,16 @@ try {
       window.__adds = { cv: 0, nm: 0 };
       new MutationObserver((list) => { for (const m of list) for (const n of m.addedNodes) { if (n.nodeType === 1) { window.__adds.cv += n.matches("canvas") || n.querySelector("canvas") ? 1 : 0; window.__adds.nm += n.matches(".nm") || n.querySelector(".nm") ? 1 : 0; } } }).observe(document.getElementById("hmNetHost"), { childList: true, subtree: true });
     });
-    await page.click("#askDockTab");
-    await page.waitForSelector(".ak-dock.is-open");
+    const taken = await takeRoom(page);
     await page.waitForFunction(() => document.getElementById("hmStage").dataset.fit === "l" && document.querySelector("#hmNetHost .nm") && !document.querySelector("#hmNetHost canvas"), null, { timeout: 20000 });
     await page.waitForTimeout(1200);
     const n = await page.evaluate(() => ({ adds: window.__adds, canvas: document.querySelectorAll("#hmNetHost canvas.fn-cv").length, map: document.querySelectorAll("#hmNetHost .nm").length, fits: document.querySelectorAll(".fn-stage").length }));
-    eq(n.adds.nm, 1, "OPENING THE ASK DOCK AT 1920 RE-FLOWS THE HOME TO THE L FIT AND REMOUNTS THE NETWORK AS THE MAP EXACTLY ONCE");
+    eq(n.adds.nm, 1, "A PANEL TAKING ROOM BESIDE THE HOME AT 1920 RE-FLOWS IT TO THE L FIT AND REMOUNTS THE NETWORK AS THE MAP EXACTLY ONCE");
     eq([n.canvas, n.map, n.fits], [0, 1, 0], "with no second scene left behind");
-    await page.click(".ak-dock-close");
+    await taken.evaluate((el) => el.remove());
     await page.waitForFunction(() => document.getElementById("hmStage").dataset.fit === "xl" && document.querySelector("#hmNetHost canvas") && !document.querySelector("#hmNetHost .nm"), null, { timeout: 20000 });
-    ok(true, "and closing it returns the scene");
-    eq(errors, [], "no page error across the dock's slide");
+    ok(true, "and giving the room back returns the scene");
+    eq(errors, [], "no page error while the room changes");
     await context.close();
   }
 } finally {

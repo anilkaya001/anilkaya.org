@@ -117,7 +117,7 @@ function judge(T) {
 
   for (const [text, want] of [
     ["Orbel raises its outlook https://example.test/a?b=1", "Orbel raises its outlook"], ["Orbel raises its outlook - www.example.test/x", "Orbel raises its outlook"], ["Orbel  raises\n its outlook ", "Orbel raises its outlook"],
-    ["Orbel raises its outlook | https://a.test https://b.test", "Orbel raises its outlook"], ["https://example.test/only", "https://example.test/only"], ["Up 3% - and holding", "Up 3% - and holding"], ["See https://a.test for more", "See https://a.test for more"],
+    ["Orbel raises its outlook | https://a.test https://b.test", "Orbel raises its outlook"], ["https://example.test/only", "https://example.test/only"], ["Up 3% - and holding", "Up 3% - and holding"], ["See https://a.test for more", "See https://a.test for more"], ["Orbel \u202eraises its\u200b outlook", "Orbel raises its outlook"],
   ]) t(T.tidy(text) === want, "a headline loses the address at its end and nothing else: " + want);
   for (const [text, want] of [
     ["Orbel seeks an extension - N12", ["Orbel seeks an extension", " - N12"]], ["Orbel seeks an extension \u2014 The Daily Ledger", ["Orbel seeks an extension", " \u2014 The Daily Ledger"]], ["Orbel's year-on-year sales rise", ["Orbel's year-on-year sales rise", ""]],

@@ -119,6 +119,36 @@ const withFallEntry = (page) => {
 const askedName = (url) => { const t = (url.searchParams.get("t") || "").trim().toUpperCase(); return /^[A-Z][A-Z0-9.-]{0,9}$/.test(t) ? t : ""; };
 const fallWord = (env) => { const w = word(env.FLOWS_FALL); return w === "on" || w === "off" ? w : "owner"; };
 
+const gateTaken = (value, owner) => { const w = String(value || "owner").trim().toLowerCase(); return w === "on" || (w !== "off" && owner); };
+const BAR_SLUGS = ["overview", "long", "short", "watch", "market", "network", "now", "desk", "strategy", ...ALONE, "ticker", { moves: "FLOWS_MOVES" }, { rotation: "FLOWS_ROTATION" },
+  { waterfall: "FLOWS_FALL" }, "flowlab", { ledger: "FLOWS_LEDGER" }, "events", "political", { positioning: "FLOWS_POSITIONING" }, "status", "atlas"];
+const barWords = (env, owner) => {
+  const lab = word(env.FLOWS_FLOWLAB);
+  const words = [];
+  for (const slug of BAR_SLUGS) {
+    if (slug.gate) { if (openTo(env, owner, slug)) words.push(slug.key); } else if (typeof slug === "object") {
+      const [[name, key]] = Object.entries(slug);
+      if (gateTaken(env[key], owner)) words.push(name);
+    } else if (slug === "flowlab" ? lab === "on" || (lab === "owner" && owner) : slug === "status" ? owner : true) words.push(slug);
+  }
+  if (word(env.FLOWS_FRONT_DOOR || "on") !== "off") words.push("about");
+  const risk = gateTaken(env.FLOWS_EVENTRISK, owner);
+  if (risk) words.push("eventrisk");
+  if (risk && word(env.FLOWS_EVENTRISK_HALTS) === "on") words.push("halts");
+  if (word(env.FLOWS_DESIGN) === "2" || (word(env.FLOWS_DESIGN) === "owner" && owner)) words.push("design");
+  const response = word(env.FLOWS_RESEARCH ?? "owner");
+  if (response === "on" || (response === "owner" && owner)) words.push("research");
+  return words;
+};
+const withBarWords = (page, env, owner) => {
+  const parts = page.split(/ data-open="[a-z0-9 ]*"/);
+  assert.ok(parts.length <= 2, "a page names what the bar may open once");
+  if (parts.length !== 2) return page;
+  const worded = parts[0] + ` data-open="${barWords(env, owner).join(" ")}"` + parts[1], own = worded.split("\n").filter((x) => x.includes("<script") && x.includes("/assets/js/flows-chart.js?v=")).length, later = worded.split("\n").filter((x) => x.startsWith('<i hidden data-defer="bar-ask"') && x.includes("/assets/js/flows-chart.js?v="));
+  assert.ok(own <= 1 && later.length === 1, "a page names the chart file once itself at most, and the bar names it once");
+  return own ? worded.split("\n").filter((x) => x !== later[0]).join("\n") : worded;
+};
+
 function oldChain(path, rc, d) {
   const { request, env, url } = rc;
   if (path === "/flows") {
@@ -196,7 +226,8 @@ function oldChain(path, rc, d) {
       const fallen = session && path !== "/flows/waterfall/" && (fallWord(env) === "on" || (fallWord(env) === "owner" && owner)) ? withFallEntry(placed) : placed;
       const railed = ALONE.reduce((html, p) => (session && path !== p.path && openTo(env, owner, p) ? withRow(html, p) : html), fallen);
       const page = bookShell(railed, path.slice(7, -1), Boolean(session) && openTo(env, owner, aloneAt("/flows/book/")));
-      const body = session && owner ? ownerNav(page) : page;
+      const barred = session ? withBarWords(page, env, owner) : page;
+      const body = session && owner ? ownerNav(barred) : barred;
       return new Response(body, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } });
     }
     if (path === "/flows/long" || path === "/flows/short" || path === "/flows/desk"
@@ -368,7 +399,10 @@ ok(compared >= 5000, "every path, query, method and member was compared with the
     const brand = /<a class="ff-brand" href="([^"]*)"/;
     ok((asOwner.match(brand) || [])[1] === "/flows/status/#view=coverage" && (asMember.match(brand) || [])[1] === "/flows/about/", path + ": the trade-mark opens data coverage for an owner and About for a member");
     if (slug === "political") continue;
-    const noBrand = (t) => t.replace(/<a class="ff-brand"[\s\S]*?<\/a>/, "");
+    const words = (t) => (t.match(/ data-open="([a-z0-9 ]*)"/) || ["", ""])[1].split(" ");
+    eq(words(asOwner).filter((w) => !words(asMember).includes(w)).sort(), ["eventrisk", "status"], path + ": the bar opens the Status page and the event-risk views for an owner alone");
+    eq(words(asMember).filter((w) => !words(asOwner).includes(w)), [], path + ": and opens nothing for a member that it does not open for an owner");
+    const noBrand = (t) => t.replace(/<a class="ff-brand"[\s\S]*?<\/a>/, "").replace(/ data-open="[a-z0-9 ]*"/, "");
     eq(noBrand(asOwner), noBrand(asMember), path + ": and is otherwise byte-identical to the member's");
   }
   const ledgerAs = async (user, env) => {
@@ -423,7 +457,7 @@ ok(compared >= 5000, "every path, query, method and member was compared with the
       for (const env of [{ ...navEnv, FLOWS_POSITIONING: "off" }, { ...navEnv, FLOWS_POSITIONING: "owner" }, navEnv, { ...navEnv, FLOWS_POSITIONING: "yes" }]) {
         const shut = await draw(member, env);
         ok(!shut.includes("data-pos-nav"), path + ": a member's sidebar has no Positioning entry while the page is not open to members (" + JSON.stringify(env.FLOWS_POSITIONING) + ")");
-        if (slug !== "political") eq(open.replace("\n      " + POSITIONING_ENTRY, ""), shut, path + ": and the entry is the only difference the switch makes");
+        if (slug !== "political") eq(open.replace("\n      " + POSITIONING_ENTRY, "").replace(/( data-open="[a-z0-9 ]*) positioning(?=[ "])/, "$1"), shut, path + ": the entry, and the same page in what the bar may open, are the only differences the switch makes");
       }
       const owner = { username: "anilkaya" };
       ok((await draw(owner, { ...navEnv, FLOWS_POSITIONING: "owner" })).includes(entry) && (await draw(owner, navEnv)).includes(entry), path + ": an owner's sidebar has it while the page is open to owners");
@@ -486,10 +520,11 @@ ok(compared >= 5000, "every path, query, method and member was compared with the
   {
     const groupOf = (id) => FLOWS_NAV.find((g) => g.id === id).items.map((i) => i.key);
     const tabOf = (key) => FLOWS_TABS.filter((t) => t.keys.includes(key)).map((t) => t.label);
-    eq(FLOWS_TABS.map((t) => t.label), ["Home", "Boards", "Search", "Market"], "the phone tab bar is four sections and Ask: five slots");
+    eq(FLOWS_TABS.map((t) => t.label), ["Home", "Boards", "Search", "Market", "Watch"], "the phone tab bar is five slots, the one bar for names, codes and questions in the middle");
+    eq(FLOWS_TABS.filter((t) => t.search).map((t) => [t.label, t.glyph]), [["Search", "neuron"]], "and that one slot opens the bar");
     const alone = (tab) => ALONE.filter((p) => p.tab === tab).map((p) => p.key);
     eq(FLOWS_TABS.find((t) => t.label === "Market").keys, [...groupOf("railMarket"), ...alone("Market")], "the Market tab stands for the sidebar's Market group, Positioning included, and for the Field, which is the market on one plane");
-    eq(FLOWS_TABS.find((t) => t.label === "Boards").keys, [...groupOf("railBoards"), "watch", ...alone("Boards")], "and the Boards tab for the Boards group, the reader's own list and the Screener: the three ways to a list of names");
+    eq(FLOWS_TABS.find((t) => t.label === "Boards").keys, [...groupOf("railBoards"), ...alone("Boards")], "and the Boards tab for the Boards group and the Screener, since the reader's own list has the fifth slot");
     for (const key of groupOf("railTools")) eq(tabOf(key), [], key + ": a Tools page has no tab, because the Tools group has none; the drawer is its way in");
     ok(!FLOWS_NAV.some((g) => g.items.some((i) => i.key === "fire")) && groupOf("railMarket").includes("positioning"), "Positioning is a Market page, and the retired Fire page is in no group");
     const lit = (html) => { const bar = html.slice(html.indexOf('<nav class="fx-tabs"'), html.indexOf("</nav>", html.indexOf('<nav class="fx-tabs"'))); return [...bar.matchAll(/<a href="([^"]+)"[^>]*aria-current="true"/g)].map((m) => m[1]); };

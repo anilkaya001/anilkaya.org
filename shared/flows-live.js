@@ -1423,8 +1423,8 @@ export function liveNewsWins(nightly, liveSession, liveReadAt) {
 
 export function newsWithLive(news, { session, readAt, cadenceS }) {
   if (!news || typeof news !== "object" || news.status !== "ok" || !Array.isArray(news.rows) || !news.rows.length) return null;
-  const at = new Date(readAt).toISOString();
-  return { ...news, sessionDate: session, generatedAt: at, readAt: at, readDay: easternDay(readAt), refreshed: "intraday",
+  const at = new Date(readAt).toISOString(), { rest, ...shown } = news;
+  return { ...shown, sessionDate: session, generatedAt: at, readAt: at, readDay: easternDay(readAt), refreshed: "intraday",
     cadenceMinutes: cadenceS / 60, live: { key: "live:news", session } };
 }
 

@@ -19,7 +19,7 @@ export const SPECS = [
   { id: "long", fn: "sidePage", args: { side: "long" }, url: "/flows/long/" },
   { id: "short", fn: "sidePage", args: { side: "short" }, url: "/flows/short/" },
   { id: "watch", fn: "watchPage", url: "/flows/watch/" },
-  { id: "market", fn: "marketPage", args: { voldesk: true, field: true }, url: "/flows/market/" },
+  { id: "market", fn: "marketPage", args: { voldesk: true, field: true, read: true }, url: "/flows/market/" },
   { id: "network", fn: "networkPage", url: "/flows/network/" },
   { id: "now", fn: "nowPage", url: "/flows/now/" },
 

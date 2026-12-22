@@ -303,7 +303,7 @@ const asked = (cases) => {
     ok(!files.includes("-live-funds.json") && !emitFiles(off).includes("-live-funds.json"), "live:funds is the Worker's funds tick's key, so the dry live pass writes it under neither setting");
     same(emitFiles(off), files, "every other file is written");
     const moved = emitFiles(off).filter((x) => hash(dir, x) !== hash(off, x));
-    same(moved.filter((x) => !x.startsWith("-live-") && x !== "-market.json" && x !== "-meta.json"), [], "no nightly payload but the market moved by a single byte");
+    same(moved.filter((x) => !x.startsWith("-live-") && !["-market.json", "-market-dossier.json", "-meta.json"].includes(x)), [], "no nightly payload but the market, and the reading's facts that are built from it, moved by a single byte");
     same(moved.filter((x) => x.startsWith("-live-")), [], "and no live key moved: the pass makes no fund read under either setting");
     const a = { ...emitRead(dir, "market") }, b = { ...emitRead(off, "market") };
     delete a.funds; delete b.funds;

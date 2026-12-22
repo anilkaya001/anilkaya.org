@@ -178,7 +178,11 @@
       if (PHONE.matches) { own.all = true; fill(); return; }
       const { fit, fill: stretch, peek, on, ...rest } = opts;
       void fit; void stretch; void peek; void on;
-      kit.sheet(o.title, o.title, own.rows.length + " rows", (body) => T.table(body, { ...rest, scroll: true }).set(own.rows));
+      kit.sheet(o.title, o.title, own.rows.length + " rows", (body) => {
+        const whole = T.table(body, { ...rest, scroll: true });
+        whole.set(own.rows);
+        if (o.learn) o.learn().then((more) => { if (more && body.isConnected) whole.set(own.rows); });
+      });
     });
     return { root: host, nodes: [inner, more], t, set(rows) { own.rows = rows; fill(); }, paint: () => t.paint() };
   }
@@ -197,11 +201,12 @@
   let turn = 0;
   const refit = () => { room(); for (const el of root.querySelectorAll(".mk-panel:not([inert]) .ui-mod-h > :is(.ui-mod-t, .lx-meta)")) fit(el); };
   addEventListener("resize", () => { clearTimeout(turn); turn = setTimeout(refit, 160); });
+  if (document.fonts) document.fonts.addEventListener("loadingdone", refit);
   const kit = {
     D, $, h, s, UI, L, F, M, MID, DASH, need, put,
     view(key, make) { makers.set(key, make); if (view === key) wake(key); },
     say(id, text, ...shorter) { const el = $("mk" + id + "T"); if (!el || !text) return; const all = [text, ...shorter.filter(Boolean)]; el.mkSay = all; fit(el); },
-    note(id, ...nodes) { const el = $("mk" + id + "M"); if (!el) return; el.mkSay = Array.isArray(nodes[0]) ? nodes[0].filter(Boolean) : null; el.replaceChildren(...(el.mkSay ? [el.mkSay[0]] : nodes.filter((x) => x !== null && x !== undefined && x !== ""))); fit(el); },
+    note(id, ...nodes) { const el = $("mk" + id + "M"); if (!el) return; el.mkSay = Array.isArray(nodes[0]) ? nodes[0].filter(Boolean) : null; el.replaceChildren(...(el.mkSay ? [el.mkSay[0]] : nodes.filter((x) => x !== null && x !== undefined && x !== ""))); fit($("mk" + id + "T")); fit(el); },
     body: (id) => $("mk" + id + "B"),
     seg(id, label, items, pick, start) { const host = $("mk" + id + "S"), el = UI.segmented(label, items.map((x) => (typeof x === "string" ? { label: x } : x)), pick, start || 0); host.append(el); return el; },
     hush(host, reason, key) {
@@ -345,6 +350,7 @@
   paintStrip();
   show(wanted(), false, true);
   addEventListener("hashchange", () => show(wanted(), false, true));
+  if ($("mkRead")) UI.defer("market-read", { el: $("mkReadB"), label: "The reading" }).then(() => window.FlowsUI.marketRead.column($("mkRead")));
 
   for (const key of FIRST_NIGHT) need(key);
   const first = live(FIRST_LIVE);

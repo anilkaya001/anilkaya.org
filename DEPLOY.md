@@ -3522,6 +3522,41 @@ surface beside the others.
 no model; `"off"` writes no note and the route answers `off`, which hides the Waterfall's band
 and leaves Home's tile on the session summary.
 
+#### The judge and the second readers
+
+**What changes.** After every session pass and every half-hourly pass the Worker asks two
+decision models about the headlines that are new (`server/judge.js`, `docs/neuron-ai.md`
+section 12): which names each is about, what kind of news it is and how much. The site then
+measures from the stored prices what each name's own part of the day did after it. It writes
+`flows_headline` and `flows_headline_name` (migration 0033, created at first use as well) and
+one row of `flows_neuron`, scope `headlines`, which is what every page reads.
+`GET /api/flows/headlines` is new; the news read and a name's card carry one `judge` block
+beside their own fields. It ships as `FLOWS_JUDGE = "owner"`: it reads for all and only the
+owner sees it. The second readers of the Neuron's sentences ship off (`FLOWS_GUARD = "off"`).
+
+**What it costs.** About 2,800 to 3,600 neurons a weekday for the judge, never more than
+4,500 (15% of the cap), and at most 7,500 with the second readers (a quarter of it). The
+store's rows are the `judge` line of `tests/lib/d1-budget.mjs`: 3,600 written and 30,000 read.
+
+**How to look, the first session after a deploy.** Read only, through the production store's
+query tool. `SELECT surface, model, outcome, reason, n FROM flows_ai_outcome WHERE day =
+'<UTC day>' AND surface IN ('judge', 'guard', 'truth')`: `clean` is an answer that was used. A
+day of `unparsable` means the binding's reply is not shaped as documented; each firing then
+stops after two calls and nothing of the day is lost. `budget` means the share is spent.
+`SELECT kind, level, count(*) FROM flows_headline WHERE day = '<day>' GROUP BY kind, level` is
+what it made of the day; a null is an answer the two asks did not agree on. After the close
+`SELECT t, line FROM flows_headline_name WHERE line IS NOT NULL ORDER BY at DESC LIMIT 20` is
+what the price did after each. `left` in the route's body counts the headlines still waiting.
+The Status page's Health tab says when the judge last answered, and the owner view's AI block
+(`/api/flows/ops?part=ai`) lists the three surfaces.
+
+**When to open it.** `FLOWS_JUDGE = "on"` once a session of the owner's own reading showed the
+kinds and names right. `FLOWS_GUARD` takes the surfaces one at a time (`"ask"`, then
+`"ask,now"`, or `on` for all): read the first refusals in `flows_ai_reject` before the next.
+
+**How to turn it off.** Anything but `on` or `owner` in `FLOWS_JUDGE` stops it, and every route
+answers as it did before. `FLOWS_GUARD = "off"` stops the second readers. The tables stay.
+
 ### 10.5m2 Ranking v2: the flag, what it changes, how to look
 
 The engine ranks priced structures by `score`, expected value per dollar of capital

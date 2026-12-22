@@ -220,16 +220,27 @@ const GROUPS = Object.freeze(ASKED.map(([ask, tools, rest]) => {
 
 const COLUMNS = 8;
 
+function rowsOf(groups) {
+  const best = [[0, 0, 0]];
+  for (let end = 1; end <= groups.length; end++) {
+    let used = 0;
+    for (let from = end - 1; from >= 0; from--) {
+      used += groups[from].tools.length;
+      if (used > COLUMNS) break;
+      const [rows, loose] = best[from], next = [rows + 1, loose + (COLUMNS - used) ** 2, from], held = best[end];
+      if (!held || next[0] < held[0] || (next[0] === held[0] && next[1] < held[1])) best[end] = next;
+    }
+  }
+  const rows = [];
+  for (let end = groups.length; end > 0; end = best[end][2]) rows.unshift(groups.slice(best[end][2], end));
+  return rows;
+}
+
 export function atlasGroups(access = {}) {
   const open = GROUPS.map(([ask, tools, rest]) => ({ ask, rest: rest === "rest", tools: tools.filter((t) => !t[4] || access[t[4]] === true) })).filter((g) => g.tools.length);
-  const rows = [];
-  for (const g of open) {
-    const row = rows[rows.length - 1], used = row ? row.reduce((n, x) => n + x.tools.length, 0) : COLUMNS;
-    if (used + g.tools.length > COLUMNS) rows.push([g]); else row.push(g);
-  }
-  return rows.flatMap((row) => {
-    const left = COLUMNS - row.reduce((n, g) => n + g.tools.length, 0), wide = row.find((g) => g.rest) || row.reduce((a, b) => (b.tools.length > a.tools.length ? b : a));
-    return row.map((g) => ({ ...g, span: g.tools.length + (g === wide ? left : 0) }));
+  return rowsOf(open).flatMap((row) => {
+    const held = row.reduce((n, g) => n + g.tools.length, 0), each = Math.floor(COLUMNS / held), left = COLUMNS - each * held, wide = row.find((g) => g.rest) || row.reduce((a, b) => (b.tools.length > a.tools.length ? b : a));
+    return row.map((g) => ({ ...g, span: g.tools.length * each + (g === wide ? left : 0) }));
   });
 }
 

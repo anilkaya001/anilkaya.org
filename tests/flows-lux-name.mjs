@@ -287,7 +287,8 @@ function judgeWall(W, N) {
   t(cells[0].fig === "+1.38%" && cells[0].note === F.px(0.0138 / (0.32 / YEAR), 1) + " implied days" && cells[1].note === N.placed(N.place(C.iv30, 0.3)) && cells[1].rug === C.iv30, "each percentile is counted on the names that are drawn");
   t(cells.every((c) => c.v >= c.lo && c.v <= c.hi), "the name lies on the screen\u2019s own scale");
   const deck = W.deck(card, C, M);
-  t(deck.length === 1 && deck[0].rows.length === 1 && deck[0].rows[0].fig === "40 sessions" && deck[0].rows[0].said === N.placed(N.place(C.ed, 40)), "a card holds only the rows it can fill");
+  t(deck.length === 2 && deck[1].rows.length === 1 && deck[1].rows[0].fig === "40 sessions" && deck[1].rows[0].said === N.placed(N.place(C.ed, 40)), "a card holds only the rows it can fill");
+  t(deck[0].rows.map((r) => r.fig).join() === [5, 21].map((n) => "\u00b1" + F.pct(0.3 * Math.sqrt(n / 252), 1)).join(), "the priced move is one deviation of the stored volatility, as everywhere on the site");
   return bad;
 }
 
@@ -356,6 +357,7 @@ const WRONG = [
   [SHEETS, /loses its last clause/, ['parts.slice(0, n).join("") + "."', 'parts.slice(0, n + 1).join("")']],
   [WALL, /the screen\u2019s own row/, ["[k, num(xs[i])]", "[k, num(xs[i + 1])]"]],
   [WALL, /units the screen states/, ["v / scale", "v * scale"]],
+  [WALL, /priced move is one deviation/, ["v * Math.sqrt(5 / 252)", "v * (5 / 252)"]],
   [WALL, /implied by the previous close/, ["chg / (iv / YEAR)", "chg / iv"]],
   [WALL, /on the wall once/, ["if (!seen.has(t) && ", "if ("]],
   [WALL, /index funds stand first/, ["first(a) - first(b) || ", ""]],

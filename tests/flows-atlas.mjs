@@ -19,6 +19,17 @@ const table = createRouter(flowsPageRows({ currentFlowsUser: async () => null, r
 const links = (html) => [...html.matchAll(/<a class="am-t" href="([^"]+)"/g)].map((m) => m[1]);
 const words = (s) => s.trim().split(/\s+/).length;
 
+const fewest = (sizes) => {
+  let best = null;
+  const lay = (i, rows, loose) => {
+    if (best && rows > best[0]) return;
+    if (i === sizes.length) { if (!best || rows < best[0] || loose < best[1]) best = [rows, loose]; return; }
+    for (let j = i, used = 0; j < sizes.length && (used += sizes[j]) <= COLUMNS; j++) lay(j + 1, rows + 1, loose + (COLUMNS - used) ** 2);
+  };
+  lay(0, 0, 0);
+  return best || [1, COLUMNS ** 2];
+};
+
 function problems(M) {
   const bad = [], say = (cond, msg) => { if (!cond) bad.push(msg); };
   const html = M.atlasBody(OPEN), all = links(html), want = FLOWS_PAGE_SLUGS.filter((s) => s !== "atlas").map((s) => "/flows/" + (s ? s + "/" : ""));
@@ -30,6 +41,9 @@ function problems(M) {
     if (got.some((h) => shut.includes(h)) || got.length !== want.length - shut.length) { bad.push("a closed tool is on the map, or an open one is not: " + shut.join(", ")); break; }
     if (!page.includes(">" + got.length + " tools, by the question each one answers<")) { bad.push("the count does not say " + got.length + " tools"); break; }
     let at = 0;
+    const sizes = M.atlasGroups(access).map((g) => g.tools.length), [least, loose] = fewest(sizes), rows = [[]];
+    for (const g of M.atlasGroups(access)) { if (rows.at(-1).reduce((n, x) => n + x.span, 0) >= COLUMNS) rows.push([]); rows.at(-1).push(g); }
+    if (rows.length !== least || rows.reduce((n, r) => n + (COLUMNS - r.reduce((m, g) => m + g.tools.length, 0)) ** 2, 0) !== loose) { bad.push(`the rows are not the fewest and the evenest there are with ${shut.join(", ")} closed: ${rows.map((r) => r.map((g) => g.tools.length).join("+")).join(", ")}`); break; }
     for (const g of M.atlasGroups(access)) {
       if (g.span < g.tools.length || at + g.span > COLUMNS) { bad.push("a question's tools do not fit its columns: " + g.ask + " with " + shut.join(", ") + " closed"); break; }
       at = (at + g.span) % COLUMNS;
@@ -52,7 +66,8 @@ const PLANTS = [
   ["a closed tool is shown", [["access[t[4]] === true", "access[t[4]] !== null"]]],
   ["a gate that is merely truthy opens", [["access[t[4]] === true", "Boolean(access[t[4]])"]]],
   ["a row ends in a hole", [["(g === wide ? left : 0)", "0"]]],
-  ["a question spills over its row", [["if (used + g.tools.length > COLUMNS)", "if (used + g.tools.length > COLUMNS + 2)"]]],
+  ["a question spills over its row", [["if (used > COLUMNS) break;", "if (used > COLUMNS + 2) break;"]]],
+  ["the last tool stands alone over a whole row", [["(COLUMNS - used) ** 2", "0"], ["next[1] < held[1]", "next[1] <= held[1]"]]],
   ["the count is of the questions", [["count = groups.reduce((n, g) => n + g.tools.length, 0)", "count = groups.length"]]],
   ["a tool leads nowhere", [['"/flows/moves/"', '"/flows/move/"']]],
   ["a page is missing", [['    ["Rotation", "/flows/rotation/", "Which funds lead and fade", rotation, "hasRotation"],\n', ""]]],

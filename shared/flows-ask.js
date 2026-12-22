@@ -567,7 +567,7 @@ function oneCard(t, card, at, st) {
 
     const n = { score, convictionOf100: conv, convictionScale: 100, regime: label };
     if (st !== null && st.rank !== null && st.rows !== null) {
-      say += " It sits at rank " + st.rank + " of " + st.rows + " on the " + st.side + " board.";
+      say += " It sits at rank " + st.rank + " of " + st.rows + " on the " + (st.side === "short" ? "Bearish" : "Bullish") + " board.";
       n.boardRank = st.rank; n.boardRows = st.rows; n.side = st.side;
     }
     out.push(f("card:" + t + "/standing", [t, "score", "conviction", "agreement", "rank", "regime"], say, n));
@@ -1183,7 +1183,7 @@ export function selectFacts(index, question, options) {
       (capped ? ", cut at the cap." : ".");
   }
 
-  return { picked, capped, why, withheld, subjectApplied: subject.length > 0 };
+  return { picked, capped, why, withheld, matched: matched.length, subjectApplied: subject.length > 0 };
 }
 
 const WORD_NUMBERS = new Map([
@@ -1220,6 +1220,10 @@ function whitelisted(token, allowSmall) {
   }
   return false;
 }
+
+const CLAIMED_THE_FUTURE = "The answer claimed the future, and this product states what was measured and what is already on the calendar";
+const GAVE_ADVICE = "The answer told the reader what to do, and this product states what was measured";
+const REFUSED_TAIL = ". The refused tokens are listed in `rejected`, and the deterministic reading is served in its place.";
 
 export function guardAnswer(answer, picked, options) {
   const o = options || {};
@@ -1266,14 +1270,17 @@ export function guardAnswer(answer, picked, options) {
     parts.push("The answer put a price next to the name of a level that price does not belong to");
   }
   if (verbs.length) {
-    parts.push("The answer claimed the future, and this product states what was " +
-      "measured and what is already on the calendar");
+    parts.push(CLAIMED_THE_FUTURE);
   }
 
   return { ok: false, rejected, numerals,
     invented: invented > 0, forecast: verbs.length > 0, mislabeled: mislabels.length > 0,
-    reason: parts.join(". ") + ". The refused tokens are listed in `rejected`, and the " +
-      "deterministic reading is served in its place." };
+    reason: parts.join(". ") + REFUSED_TAIL };
+}
+
+export function refusedTwice(verdict, flagged) {
+  const why = [...new Set(flagged.values())].map((does) => (does === "advice" ? GAVE_ADVICE : CLAIMED_THE_FUTURE));
+  return { ok: false, rejected: [...flagged.keys()], numerals: verdict.numerals || [], invented: false, forecast: [...flagged.values()].includes("forecast"), advice: ![...flagged.values()].includes("forecast"), mislabeled: false, reason: why.join(". ") + REFUSED_TAIL };
 }
 
 const ENGLISH_LETTERS = new Set(["i", "a"]);

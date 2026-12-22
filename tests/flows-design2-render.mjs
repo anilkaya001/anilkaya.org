@@ -51,8 +51,10 @@ const PIN = /<button type="button" class="fx-pin" id="fxPin"[\s\S]*?<\/button>/;
 const LEAD = /\s*<div class="fx-bar-lead hm-head" id="hmHead">[\s\S]*?<\/div>/;
 const SKY = [/\n<i class="fx-sky" id="fxSky"[^>]*><\/i>/, /<button type="button" class="fx-sky-b" id="fxSkyB"[\s\S]*?<\/button>\s*/, /\s*<div class="lx-line" id="fxSkyL"[\s\S]*?<\/div>/, /<i hidden data-defer="sky" data-src="[^"]+"><\/i>\n/];
 const PIECES = [/\n<script src="\/assets\/js\/flows-lux(?:-(?:table|home|name|macro))?\.js\?v=\d+" defer><\/script>/g, /<script src="\/assets\/js\/flows-(?:glass|door)\.js\?v=\d+" defer><\/script>\n/g, /<i hidden data-defer="(?:sheets|wall)" data-src="[^"]+" data-css="[^"]+"><\/i>\s*/g];
+const BAR_CHART = /<i hidden data-defer="bar-ask" data-src="\/assets\/js\/flows-chart\.js\?v=\d+"><\/i>\n/;
+const BAR_OPEN = /(<i hidden data-defer="bar" [^>]*data-open="[^"]*) design(?=[ "])/;
 const undo = (html) => {
-  let out = html.replace(LINK, "").replace(MOVE, "").replace(WAIT, "").replace(' data-design="2" data-lux="1"', "").replace(GROUND, "").replace(PIN, "").replace('data-glance="on"', 'data-glance="off"');
+  let out = html.replace(BAR_CHART, "").replace(BAR_OPEN, "$1").replace(LINK, "").replace(MOVE, "").replace(WAIT, "").replace(' data-design="2" data-lux="1"', "").replace(GROUND, "").replace(PIN, "").replace('data-glance="on"', 'data-glance="off"');
   for (const re of [...PIECES, ...SKY]) out = out.replace(re, "");
   return PAGES.designOpen(html) ? out.replace(DOOR, "").replace(FOOT, "") : out;
 };
@@ -93,7 +95,7 @@ const frame = (html) => { const i = html.indexOf("<main"), j = html.indexOf("</m
       eq([on.split('class="fx-door"').length - 1, scripts.filter((name) => name === "flows-door").length, mine.filter((name) => name === "flows-door").length], PAGES.designOpen(html) || spec.id === "about" ? [1, 1, 1] : [0, 0, 0], `${spec.id}: the front door's picture, its client and its sheet are on the public pages, once each, and on no other`);
       eq([on.includes(WAIT), scripts.filter((name) => name === "flows-lux").length], html.includes('id="flowsMain"') ? [true, 1] : [false, 0], `${spec.id}: a shell page paints once its main region is parsed and carries the kit once`);
       ok(on.split("@view-transition").length === 2 && on.includes(MOVE) && on.indexOf(MOVE) < on.indexOf("</head>"), `${spec.id}: the leave to carry a page change stands in the head itself, once: the browser asks for it when the body opens, before a linked sheet has arrived`);
-      eq(undo(on), html, `${spec.id}: THE SWITCH ADDS THE BODY'S MARK, THE DESIGN'S OWN FILES, THE GROUND AND, ON A PUBLIC PAGE, ITS PICTURE, AND NOTHING ELSE`);
+      eq(undo(on), html.replace(BAR_CHART, ""), `${spec.id}: THE SWITCH ADDS THE BODY'S MARK, THE DESIGN'S OWN FILES, THE GROUND AND, ON A PUBLIC PAGE, ITS PICTURE, AND NOTHING ELSE`);
       eq(designShell(on, true), on, `${spec.id}: applying the switch twice changes nothing`);
     } else {
       eq(on, html, `${spec.id}: a page that is not on DESIGN_PAGES stays in the current design with the switch on`);
@@ -157,9 +159,11 @@ async function routeFailures(rows) {
         if ((all !== base) !== listed) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 ${listed ? "left a listed page in the current design" : "changed a page that is not listed"}`);
         const bento = all.includes(" data-bento");
         if ((key === "overview" && all !== base) !== bento) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 ${bento ? "served the bento where Home is not" : "served Home without the bento"}`);
+        if (all.includes('id="fxPal"') && BAR_OPEN.test(all) !== listed) fails.push(`${pathname} as ${user}: the finder ${listed ? "is not told that the design's own pages are open" : "is told of pages that are not"}`);
         const fin = FIN.test(all);
         if ((key === "ticker" && all !== base) !== fin) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 ${fin ? "declared the financials group off a name's page" : "served a name's page without its financials group"}`);
-        if (bento ? homeFrame(undo(plain)) !== homeFrame(base) || plain.includes('id="hmAlerts"') || plain.includes('id="ccVerdict"') : undo(plain).replace(FIN, "") !== base) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 changed more than the attribute, the links, the rail's pin, on Home the stage, its title and its own files and, on a name's page, the financials group`);
+        if ((plain.match(/\/assets\/js\/flows-chart\.js/g) || []).length !== 1 && plain.includes('id="fxPal"')) fails.push(`${pathname} as ${user}: the chart file the bar draws with is not named exactly once`);
+        if (bento ? homeFrame(undo(plain)) !== homeFrame(base.replace(BAR_CHART, "")) || plain.includes('id="hmAlerts"') || plain.includes('id="ccVerdict"') : undo(plain).replace(FIN, "") !== base.replace(BAR_CHART, "")) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 changed more than the attribute, the links, the rail's pin, on Home the stage, its title and its own files and, on a name's page, the financials group`);
         for (const page of ALONE) {
           const { [page.gate]: _, ...others } = shut, one = await call(pathname, user, { ...OPEN, FLOWS_DESIGN: "2", ...others }), bare = (page.lends || []).includes(pathname) ? withoutLent(one) : one;
           const named = pathname === "/flows/about/" || (user !== null && (pathname === "/flows/atlas/" || (page.led || []).includes(pathname)));
@@ -186,9 +190,9 @@ async function routeFailures(rows) {
     ["owner opens the design to members", [['return mode === "2" || (mode === "owner" && owner === true);', 'return mode === "2" || mode === "owner";']]],
     ["an unset switch is read as owner, like the page gates", [['const mode = String((env && env.FLOWS_DESIGN) || "").trim().toLowerCase();', 'const mode = String((env && env.FLOWS_DESIGN) || "owner").trim().toLowerCase();']]],
     ["the sign-in page ignores the switch", [["handler: ({ env }) => html(dressed(FLOWS_PAGES.loginPage(), env, false)),", "handler: () => html(FLOWS_PAGES.loginPage()),"]]],
-    ["Home keeps the current stage under the switch", [["net: homeNet(env, owner), design: designOn(env, owner) })", "net: homeNet(env, owner), design: false })"]]],
+    ["Home keeps the current stage under the switch", [["net: homeNet(env, owner), design: designOn(env, owner), read:", "net: homeNet(env, owner), design: false, read:"]]],
     ["a name's page served without its financials group under the switch", [["research: researchOn(env, owner), design: designOn(env, owner), bars:", "research: researchOn(env, owner), design: false, bars:"]]],
-    ["the rail's pin is never served", [["railShell(dressed(sideShell(owner ? ownerNav(railed) : railed, cookie), env, owner), cookie)", "dressed(sideShell(owner ? ownerNav(railed) : railed, cookie), env, owner)"]]],
+    ["the rail's pin is never served", [["railShell(dressed(sideShell(owner ? ownerNav(barred) : barred, cookie), env, owner), cookie)", "dressed(sideShell(owner ? ownerNav(barred) : barred, cookie), env, owner)"]]],
     ["the rail names a page the current design does not have", [["const drawn = designOn(env, owner); return Object.fromEntries(", "const drawn = true; return Object.fromEntries("]]],
     ["a page the new design alone has is served in the current design", [["if (session && page.drawn && !designOn(env, isOwner(env, session.username))) throw HttpError.of(\"not_found\");", ""]]],
     ["the sky is served with the switch off", [["skyShell(railShell(", "((page) => page.replace('<button type=\"button\" class=\"ui-fresh\" id=\"fxFresh\"', '<i class=\"fx-sky\" id=\"fxSky\"></i><button type=\"button\" class=\"ui-fresh\" id=\"fxFresh\"'))(railShell("]]],

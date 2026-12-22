@@ -5,6 +5,9 @@ middle number counts visual, feature and interface updates; the last number coun
 performance, latency, throughput and data-correctness updates since the last of those.
 `tests/flows-release.mjs` holds this log to `shared/flows-release.js`.
 
+## 2.86.0 · 2026-12-22 · feature · The judge: what a headline is about and how much it weighs, and what the price did around it, for the owner first
+## 2.85.0 · 2026-12-22 · feature · One bar for search, function codes and questions: an answer is a small page of live instruments, and any figure explains itself
+## 2.84.0 · 2026-12-22 · feature · The market in one argument: the claim, how often it held, its evidence, and what stands against it
 ## 2.83.0 · 2026-12-22 · feature · The whole site in the design of Flows, and every idea in it can be played
 ## 2.82.0 · 2026-12-22 · feature · Days like this one, why a name moved, and which moves are its own
 ## 2.81.0 · 2026-12-22 · feature · The Book: your own positions as one picture of what can happen to them, day by day

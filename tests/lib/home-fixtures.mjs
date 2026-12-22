@@ -4,6 +4,7 @@ import * as PAGES_MOD from "../../shared/flows-pages.js";
 import { ROOT, alertsFixture, universeFixture, richAnswer, RICH_NOW } from "./market-fixtures.mjs";
 import { nightlyEmit, emitRead } from "./nightly-emit.mjs";
 import { memberShell } from "../../shared/flows-member-shell.js";
+import { takeRoom } from "./beside.mjs";
 
 const MIME = { ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json" };
 const FIX = JSON.parse(fs.readFileSync(path.join(ROOT, "scripts/render-preview.fixtures.json"), "utf8"));
@@ -36,7 +37,7 @@ function assertAnchors(patch) {
   }
 }
 
-export async function openHome(browser, { viewport = { width: 1440, height: 820 }, net = true, summary = FIX.summary, alerts = null, universe = null, reduced = false, coarse = false, hash = "", patch = null, overrides = {}, rich = false, dock = false, now = RICH_NOW, onRoute = null, shell = false, stale = null, design = false, cookie = "", mutate = null, clock = null } = {}) {
+export async function openHome(browser, { viewport = { width: 1440, height: 820 }, net = true, summary = FIX.summary, alerts = null, universe = null, reduced = false, coarse = false, hash = "", patch = null, overrides = {}, rich = false, beside = false, now = RICH_NOW, onRoute = null, shell = false, stale = null, design = false, read = false, cookie = "", mutate = null, clock = null } = {}) {
   assertAnchors(patch);
   const context = await browser.newContext({ viewport, reducedMotion: reduced ? "reduce" : "no-preference", hasTouch: coarse, isMobile: coarse });
   const page = await context.newPage();
@@ -48,7 +49,7 @@ export async function openHome(browser, { viewport = { width: 1440, height: 820 
   else if (Number.isFinite(clock)) await page.clock.install({ time: clock });
   const alertRows = alerts || (rich ? emitRead(dir, "flowalerts") : alertsFixture());
   const universeBody = universe || (rich ? emitRead(dir, "universe") : universeFixture());
-  const bare = PAGES_MOD.overviewPage({ username: "test", summary, net, design });
+  const bare = PAGES_MOD.overviewPage({ username: "test", summary, net, design, read });
   const worn = shell ? memberShell(PAGES_MOD.oracleShell(bare, "on", "overview"), { slug: "overview", on: true }) : bare;
   const dressed = design ? PAGES_MOD.railShell(PAGES_MOD.designShell(PAGES_MOD.assetShell(worn, true), true), cookie) : worn;
   const html = mutate ? mutate(dressed) : dressed;
@@ -95,18 +96,12 @@ export async function openHome(browser, { viewport = { width: 1440, height: 820 
     return route.fulfill({ status: 404, body: "" });
   });
   await page.goto("https://example.test/flows/" + hash);
-  if (dock) await openDock(page);
+  if (beside) await takeRoom(page);
   return { context, page, errors };
 }
 
-export async function openDock(page) {
-  await page.click("#askDockTab");
-  await page.waitForSelector(".ak-dock.is-open");
-  await page.evaluate(() => new Promise((done) => {
-    const panel = document.querySelector(".ak-dock-panel");
-    const end = () => done();
-    if (!panel || getComputedStyle(panel).transitionDuration === "0s") return done();
-    panel.addEventListener("transitionend", end, { once: true });
-    setTimeout(end, 700);
-  }));
+export async function openBar(page, text = "") {
+  await page.keyboard.press("Control+K");
+  await page.waitForSelector("#fxPal[open]");
+  if (text) await page.fill("#fxPalQ", text);
 }

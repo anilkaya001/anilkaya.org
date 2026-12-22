@@ -3,6 +3,8 @@ import vm from "node:vm";
 import { formatFixed } from "../shared/flows-display-round.js";
 import { launch } from "./lib/browser.mjs";
 import { CLOSED, DAY, DAY0, OPEN, PAGE, T, answerFor, changes, colour, emitted, file, openName, strips } from "./lib/name-page.mjs";
+import { storyShell } from "../shared/flows-pages.js";
+import { cardJudge, judgedDay } from "./lib/judge-day.mjs";
 import { bootUI } from "./lib/ui-boot.mjs";
 import { makeRng } from "./truth/rng.mjs";
 
@@ -69,6 +71,11 @@ function battery(W) {
   rule("rows are asked for again a minute after the next are due, and never more than once a minute", W.due(live(6), now, true) === 10 * 6e4 && W.due(live(15.5), now, true) === 6e4 && W.due(live(300), now, true) === 6e4);
   rule("in the session a night's split is asked again in five minutes, and nothing is asked once the market is closed", W.due({ live: false }, now, true) === 5 * 6e4 && W.due(null, now, true) === 5 * 6e4 && W.due(live(300), now, false) === null);
 
+  const near = (events, next, o = {}) => W.nearReport({ day: "2026-08-25", reacted: false, ...o }, { earnings: { events: events.map((d) => [d, "postmarket", 0.05]), next: next ? { d: next } : null } });
+  rule("a report counts from its day to five days after it, on record or due", near(["2026-08-25"]) && near(["2026-08-20"]) && near([], "2026-08-25") && !near(["2026-08-19"]) && !near(["2026-05-21"], "2026-08-26") && !near([]));
+  rule("A NAME ON ITS REPORT, OR ONE WITH NO COMPANION RECORD, counts as near one", near([], null, { reacted: true }) && W.nearReport({ day: "2026-08-25", reacted: false }, null) === true);
+  rule("past one implied day is past it, on the day the cell shows, and never where none is implied", W.beyondOne({ v: -0.0161, jaws: [-0.016, 0.016] }) === true && W.beyondOne({ v: 0.016, jaws: [-0.016, 0.016] }) === false && W.beyondOne({ v: 0.03, jaws: null }) === false && W.beyondOne({ v: 0.03, jaws: [-0.016, 0.016], was: "Aug 24" }) === false && W.beyondOne(null) === false);
+
   const TOLD = { market: "SPY is the market here: every other name is split against it.", absent: "Not in tonight\u2019s relations.", thin: "Tonight\u2019s split has too few sessions.", unreadable: "Tonight\u2019s relations could not be read.", pending: "The split appears after the next nightly run." };
   rule("EACH ABSENCE HAS ITS OWN SENTENCE", Object.entries(TOLD).every(([k, v]) => W.LACK[W.lackOf({ status: k, split: null }, 251)]("SPY") === v));
   rule("the hundred and twenty sessions are named only for a name that is short of them", W.lackOf({ status: "absent" }, 120) === "short" && W.lackOf({ status: "absent" }, 121) === "absent" && /120 sessions/.test(W.LACK.short("X")));
@@ -84,7 +91,7 @@ function battery(W) {
 {
   const bad = battery(load(PURE));
   assert.deepEqual(bad, [], "the page's own reading breaks a rule: " + bad.join(" | "));
-  checks += 27;
+  checks += 30;
 }
 for (const [name, from, to] of [
   ["the first part named, not the largest", "const ps = s.parts.slice().sort((a, b) => Math.abs(b.v) - Math.abs(a.v))", "const ps = s.parts.slice()"],
@@ -106,6 +113,10 @@ for (const [name, from, to] of [
   ["rows asked for all night", "if (!open) return null;", ""],
   ["EVERY ABSENCE TOLD AS A SHORT RECORD", 'body.status === "absent" && fin(sessions) && sessions <= NEEDS ? "short"', 'body.status === "absent" ? "short"'],
   ["an unreadable night told as a missing name", 'Object.hasOwn(LACK, body.status) ? body.status : "failed"', '"absent"'],
+  ["a report of last week forgotten", "daysOn(d, s.day) <= WHY.REPORT_DAYS)", "daysOn(d, s.day) <= 1)"],
+  ["a report still to come counted as one behind", "daysOn(d, s.day) >= 0 && ", ""],
+  ["a missing record read as no report", "if (s.reacted || !cardX) return true;", "if (s.reacted) return true;\n    if (!cardX) return false;"],
+  ["a fall never past its implied day", "Math.abs(cell.v) > cell.jaws[1]", "cell.v > cell.jaws[1]"],
   ["a count of names that leaves out who is missing", '"Only " + s.priced + " of its " + s.of', '"Only " + s.priced + " of its"'],
 ]) {
   let bad;
@@ -139,6 +150,7 @@ const pop = (page) => page.evaluate((rgbOf) => {
     title: p.querySelector("h3").textContent, when: q(".ui-pill").map(flat).join(), lead: q(".ui-lead").map(flat).join(" "), retry: q(".ui-more").map(flat), faint,
     rows: q(".wy-row").map((n) => { const track = n.querySelector(".wy-track"), t = track.getBoundingClientRect(), i = track.querySelector("i"), b = i.getBoundingClientRect(), u = track.querySelector("u"), s = u && u.getBoundingClientRect(), how = n.querySelector(".wy-how"); return { name: n.querySelector("dt").textContent, said: n.querySelector(".wy-fig b").textContent, tone: n.querySelector(".wy-fig b").dataset.tone || null, side: n.querySelector(".wy-fig span") ? n.querySelector(".wy-fig span").textContent : null, how: how ? flat(how) : null, sure: i.dataset.sure, hollow: getComputedStyle(i).backgroundImage === "none" && getComputedStyle(i).backgroundColor === "rgba(0, 0, 0, 0)", a: (b.left - t.left) / t.width, b: (b.right - t.left) / t.width, lo: s ? (s.left - t.left) / t.width : null, hi: s ? (s.right - t.left) / t.width : null, total: n.classList.contains("is-total") }; }),
     says: q(".wy-say").map(flat), keys: q(".wy-key").map(flat), shares: q(".wy-usual li").map(flat), widths: q(".wy-share i").map((n) => n.getBoundingClientRect().width), head: q(".wy-h").map(flat),
+    told: q(".hl, .hl-none").map((n) => { const by = n.previousElementSibling; return { words: flat(n), head: flat(n.querySelector(".hl-h") || n), href: n.getAttribute("href"), after: by ? by.className : null, left: n.parentElement === q(".wy-c")[0], size: getComputedStyle(n.querySelector(".hl-h") || n).fontSize, h: n.getBoundingClientRect().height }; }),
     names: q(".wy-tb tbody tr").map((n) => [n.querySelector("a").textContent, n.children[1].textContent, n.querySelector("td b").textContent, n.querySelector("a").getAttribute("href"), n.querySelector("a").getBoundingClientRect().height]), go: q(".wy-go > *").map((n) => [flat(n), n.getAttribute("href"), n.getBoundingClientRect().height]),
     inside: r.left >= -0.5 && r.right <= innerWidth + 0.5 && r.top >= -0.5 && r.bottom <= innerHeight + 0.5, side: p.scrollWidth - p.clientWidth, cut: q(".wy-pop *").filter((n) => n.scrollWidth > n.clientWidth + 1 && getComputedStyle(n).overflowX !== "visible" && !n.closest(".visually-hidden")).map((n) => flat(n).slice(0, 40)), box: [r.left, r.top, r.right, r.bottom].map(Math.round), focus: p.contains(document.activeElement), html: p.querySelectorAll("img, script").length,
   };
@@ -178,7 +190,70 @@ const live = (o = {}) => async (r, q, W) => {
 };
 const night = (body) => (r) => (r === "relations" ? { body } : null);
 
+const TELLS = storyShell(PAGE, true), LINE = "Corvane\u2019s largest buyer ends its order", STORY = "/assets/js/flows-story.js";
+const judged = (o = {}) => {
+  const now = o.now || OPEN, day = judgedDay({ now, session: o.session || null, names: { [T]: { prev: PX, beta: 1, usual: 0.012, own: (m) => (m < 40 ? 0 : -0.021) } }, headlines: o.quiet ? [] : [{ at: Date.parse("2026-08-25T14:08:00Z"), text: LINE, kind: "deal", level: "major", names: [T] }] }), J = cardJudge(day, T, now);
+  return o.quiet ? { ...J, moved: null, heads: [], count: 0, none: { since: at(900), upto: at(1), said: "No headline from Aug 24\u2019s close to 18:29 TRT names it." } } : J;
+};
+const withJudge = (judge, o = {}) => { const base = live(o); return async (r, q, W) => (r === "card" ? { body: { ...emitted("card-" + T), ...(judge ? { judge } : {}) } } : r === "card-x" && o.events ? { body: { ...emitted("card-x-" + T), earnings: { events: o.events.map((d) => [d, "postmarket", 0.05, null, null]), next: null } } } : base(r, q, W)); };
+const inside = (page) => page.evaluate(() => { const p = document.getElementById("fxPop"); return p && p.matches(":popover-open") ? p.querySelector(".wy-pop").innerHTML : null; });
+
 const WORLDS = {
+  async told(open, rule) {
+    const judge = judged(), w = await open({ now: OPEN, html: TELLS, api: withJudge(judge) });
+    if (!(await drawn(w))) { rule("the split is drawn", false); return w; }
+    await w.run(1200);
+    rule("the invented day has a headline the name moved after", Boolean(judge.moved) && judge.moved.h === LINE && judge.session === DAY);
+    const p = await press(w), said = p ? p.told : [];
+    rule("THE HEADLINE THE NAME MOVED AFTER STANDS UNDER THE SPLIT, once, in the split's own column", said.length === 1 && said[0].head === LINE && /^wy-(fall|key)$/.test(said[0].after) && said[0].left);
+    rule("with its kind, its time in TRT and the measured sentence", said.length === 1 && said[0].words.includes("17:08") && said[0].words.includes(judge.moved.line.said) && said[0].size === "13px");
+    panel(rule, p, FRESH.split, "with a headline: ");
+    rule("and leads to that headline on the name's own sheet", said.length === 1 && said[0].href === "#m-news=" + encodeURIComponent(judge.moved.id));
+    for (const again of [false, true]) {
+      await w.page.evaluate(() => document.querySelector("#fxPop .hl").click());
+      await w.run(900, 100);
+      const s = await w.page.evaluate(() => ({ pop: document.getElementById("fxPop").matches(":popover-open"), sheet: Boolean(document.querySelector(".ft-sheet #m-news")) }));
+      rule("A PRESS ON IT OPENS THAT SHEET and closes the split" + (again ? ", the second time too" : ""), s.sheet && !s.pop);
+      if (again) break;
+      await w.page.keyboard.press("Escape");
+      await w.run(600, 100);
+      await press(w);
+    }
+    return w;
+  },
+  async silence(open, rule) {
+    const seen = [], errors = [];
+    for (const [name, html, judge] of [["the switch off", PAGE, null], ["a name with no headline", TELLS, null], ["a headline of the session before", TELLS, { ...judged(), session: DAY0 }], ["a judge that has not answered", TELLS, { ...judged(), status: "stale" }]]) {
+      const w = await open({ now: OPEN, html, api: withJudge(judge) }), asked = [];
+      w.page.on("request", (r) => { if (r.url().includes(STORY)) asked.push(1); });
+      if (!(await drawn(w))) { rule("the split is drawn", false); return w; }
+      await w.run(1200);
+      const p = await press(w);
+      seen.push([name, await inside(w.page), p ? p.told.length : -1, asked.length]);
+      errors.push(...w.errors);
+      await w.close();
+    }
+    rule("WITH THE JUDGE'S SWITCH OFF NOTHING IS MISSING AND NOTHING IS SAID", seen[0][1] !== null && seen[0][2] === 0 && seen[0][3] === 0);
+    for (const [name, html, n] of seen.slice(1)) rule("AND THE SPLIT IS THE SAME, WORD FOR WORD, WITH " + name, n === 0 && html === seen[0][1]);
+    return { errors, close: async () => {} };
+  },
+  async unnamed(open, rule) {
+    const on = (v) => answerFor("SYA102", changes({ ...MOVES, SYA102: v }, 0.0052, at(6))), far = on(-0.045), judge = judged({ quiet: true }), errors = [], got = {};
+    for (const [name, o] of [["far", { read: far }], ["near", { read: on(-0.0243) }], ["report", { read: far, events: ["2026-08-21"] }]]) {
+      const w = await open({ now: OPEN, html: TELLS, api: withJudge(judge, { events: ["2026-05-21"], ...o, chg: o.read.split.move / 1e4 }) });
+      if (!(await drawn(w))) { rule("the split is drawn", false); return w; }
+      await w.run(1200);
+      const p = await press(w);
+      got[name] = p ? p.told : null;
+      errors.push(...w.errors);
+      await w.close();
+    }
+    rule("the invented name has no report of its own on the day", far.split.reacted !== true);
+    rule("PAST ONE IMPLIED DAY WITH NO HEADLINE THAT NAMES IT the split says so, in the judge's own sentence", got.far !== null && got.far.length === 1 && got.far[0].words === judge.none.said && got.far[0].href === null && got.far[0].left);
+    rule("on an ordinary day it does not", got.near !== null && got.near.length === 0);
+    rule("nor within five days of a report, which is the reason the split gives", got.report !== null && got.report.length === 0);
+    return { errors, close: async () => {} };
+  },
   async night(open, rule) {
     const w = await open({ api: night(NIGHT) });
     if (!(await drawn(w))) { rule("the split is drawn", false); return w; }
@@ -316,6 +391,13 @@ const WORLDS = {
     rule("AND IS FILLED WHEN IT ARRIVES, without another press", (await pop(w.page)) !== null && (await pop(w.page)).title === "Why " + T + " moved");
     return w;
   },
+  async coded(open, rule) {
+    const w = await open({ hash: "#why", api: night(NIGHT) });
+    await drawn(w);
+    await w.run(800);
+    rule("THE BAR'S CODE WHY OPENS THE SPLIT ITSELF, not the page alone", (await pop(w.page)) !== null && (await pop(w.page)).title === "Why " + T + " moved");
+    return w;
+  },
   async phone(open, rule) {
     const w = await open({ size: "phone", api: night(NIGHT) });
     if (!(await drawn(w))) { rule("the split is drawn", false); return w; }
@@ -353,7 +435,15 @@ const WORLDS = {
 };
 
 const PLANTS = [
+  ["A HEADLINE OF ANOTHER SESSION TOLD UNDER THIS ONE", ["silence"], { [SCRIPT]: (s) => once(s, "beside(judge, { session: s.day,", "beside(judge, { session: null,") }],
+  ["no headline said on an ordinary day", ["unnamed"], { [SCRIPT]: (s) => once(s, "past: s.day === cellDay() && beyondOne(cell),", "past: true,") }],
+  ["no headline said on a report day", ["unnamed"], { [SCRIPT]: (s) => once(s, "report: nearReport(s, raw.cardX()),", "report: false,") }],
+  ["the headline put at the foot, under what usually moves it", ["told"], { [SCRIPT]: (s) => once(s, '(key && key.matches(".wy-key") ? key : fall).after(line);', "node.append(line);") }],
+  ["the headline in the popover's own small print", ["told"], { [SHEET]: (s) => once(s, ".hl > .hl-h { color: var(--label-1); font: 400 13px / 17px var(--font-text); }", ".hl > .hl-h { color: var(--label-1); }") }],
+  ["the split left open over the sheet", ["told"], { [SCRIPT]: (s) => once(s, "UI.closeInfo(); if (location.hash === line.hash)", "if (location.hash === line.hash)") }],
+  ["a headline that opens once", ["told"], { [SCRIPT]: (s) => once(s, ' if (location.hash === line.hash) dispatchEvent(new HashChangeEvent("hashchange"));', "") }],
   ["two sentences run together and broken anywhere", ["report"], { [SHEET]: (s) => once(s, '.flows-body[data-lux="1"] .wy-pop .wy-how span { display: inline-block; }\n', "") }],
+  ["the bar's code opens the page and not the split", ["coded"], { ["/assets/js/flows-ticker.js"]: (s) => once(s, 'const HASH_CELL = { why: "day" };', "const HASH_CELL = {};") }],
   ["a narrow strip that cuts its words", ["mixed"], { [SCRIPT]: (s) => once(s, '.map((w) => dated + ": " + w).concat(dated)', '.map((w) => dated + ": " + w)') }],
   ["every bar drawn upward", ["night"], { [NAME]: (s) => once(s, "y: f1((m.v >= 0 ? mid - len : mid)", "y: f1((mid - len)") }],
   ["an undecided sign drawn as firmly as any", ["mixed"], { [SCRIPT]: (s) => once(s, 'sure: p.sure !== false, tone: tone(p.v)', "sure: true, tone: tone(p.v)") }],

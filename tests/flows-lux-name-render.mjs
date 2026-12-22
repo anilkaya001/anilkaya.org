@@ -132,7 +132,7 @@ const lookFirst = (page) => page.evaluate(() => {
   }
   const me = box(document.querySelector(".ft-id")), tools = all("#fxBar > *:not(.fx-bar-sp)").filter(shown).map(box).filter((b) => b.left > me.left + 60), heads = all(".ftg-rh").filter(shown).map(box);
   if (stacked) t(document.querySelector(".ft-id").scrollWidth <= document.querySelector(".ft-id").clientWidth + 1, "the name's line is wider than the page");
-  else t(tools.length > 2 && tools.every((b) => b.left >= me.right), "the name's line runs under the toolbar by " + Math.round(me.right - Math.min(...tools.map((b) => b.left))) + " px");
+  else t(tools.length > 1 && tools.every((b) => b.left >= me.right), "the name's line runs under the toolbar by " + Math.round(me.right - Math.min(...tools.map((b) => b.left))) + " px");
   t(heads.every((a, i) => heads.slice(i + 1).every((b) => a.right + 4 <= b.left || b.right + 4 <= a.left)), "the two headings of the strike rail meet");
   t(!/\bundefined\b|\bNaN\b|\bnull\b|Infinity|\[object/.test(document.body.innerText), "a broken value is printed");
   return bad;

@@ -3807,8 +3807,8 @@ const same = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
   const regJob = (id) => (new RegExp(`\\n {2}${id}:\\n((?: {4}.*\\n|\\s*\\n)+)`).exec(regression) || [])[1] || "";
   const [regFast, regShard, regTest] = ["fast", "shard", "test"].map(regJob);
   assert.deepEqual([regFast, regShard, regTest].map((job) => [...job.matchAll(/^ {4}timeout-minutes: (\S+)$/gm)].map((m) => m[1])),
-    [["10"], ["35"], ["5"]],
-    "THE CHAIN RUNS AS A FAST JOB AND SIX SHARDS, each with its own cap: fast 10 minutes, a shard 35 (its slowest " +
+    [["10"], ["37"], ["5"]],
+    "THE CHAIN RUNS AS A FAST JOB AND SIX SHARDS, each with its own cap: fast 10 minutes, a shard 37 (its slowest " +
     "suite's own run.mjs timeout plus setup, which run-contract holds), and the aggregate test 5"); checks++;
   ok(/^ {4}needs: \[reuse, plan, fast, shard\]$/m.test(regTest) && /^ {4}if: always\(\)$/m.test(regTest),
     "THE ONE REQUIRED CHECK KEEPS ITS NAME: test needs the reuse check, the plan, fast and every shard and runs if: always(), so a failed or " +
@@ -4597,7 +4597,7 @@ const same = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
   ok(compute.names > 0 && compute.names <= cardCount, "and with the Oracle registered it computes the carded names the run built");
   ok(cardCount > 0 && new RegExp(`compute: \\d+ of \\d+ deep name\\(s\\), ${COMPUTE_JOBS.length} job\\(s\\)`).test(log), "its log line counts the carded names it was offered and the jobs it ran for each");
   ok(meta.stages.every((r) => Number.isInteger(r.cpu) && r.cpu >= 0), "every stage record carries whole-number CPU milliseconds");
-  ok(JSON.stringify(meta.stages).length < 4900, `and the records add under 4.7 KB to meta, the positioning stage naming the books it read and those with one quarter (22 bytes), the Vol desk and its audit, the funds stage, the positioning stages, the Fire & Forget stage, the event-risk stage, the three macro stages, the relations stage with its four counts, the pre-close stage with its two, the rotation-flow stage and the odds record with its two being the records added since 3 KiB (${JSON.stringify(meta.stages).length} bytes)`);
+  ok(JSON.stringify(meta.stages).length < 5040, `with the 140 bytes the market dossier's stage takes, and the records add under 4.7 KB to meta, the positioning stage naming the books it read and those with one quarter (22 bytes), the Vol desk and its audit, the funds stage, the positioning stages, the Fire & Forget stage, the event-risk stage, the three macro stages, the relations stage with its four counts, the pre-close stage with its two, the rotation-flow stage and the odds record with its two being the records added since 3 KiB (${JSON.stringify(meta.stages).length} bytes)`);
   const early = meta.stages.find((r) => r.id === "preclose");
   ok(early && early.status === "ok" && early.keys === 0 && early.calls === 0 && Number.isInteger(early.held) && Number.isInteger(early.used) && early.used > 0 && early.used <= early.held,
      "the pre-close stage runs before the cards, reads the feed for nothing, publishes no key and records the snapshots it held and used");
@@ -5362,7 +5362,7 @@ const same = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
       for (let i = 0; i < 400 && x.publishes.length; i++) wide.note(x.publishes[0].replace("*", "X"));
     }
     wide.finish();
-    ok(JSON.stringify(wide.records()).length < 4600, `production-sized numbers keep the records inside 4 KiB, the 128 bytes the pre-close stage's record took, the 84 the rotation-flow stage's takes, the 168 the Screener's two take, the 79 of the Field's map and the 78 of the odds' log (${JSON.stringify(wide.records()).length} bytes)`);
+    ok(JSON.stringify(wide.records()).length < 4684, `with the 84 bytes the market dossier's stage takes, production-sized numbers keep the records inside 4 KiB, the 128 bytes the pre-close stage's record took, the 84 the rotation-flow stage's takes, the 168 the Screener's two take, the 79 of the Field's map and the 78 of the odds' log (${JSON.stringify(wide.records()).length} bytes)`);
   }
 
   {

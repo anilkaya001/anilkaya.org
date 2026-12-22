@@ -26,6 +26,7 @@ import { flowsFlowlabRows } from "../server/routes/flows-flowlab.js";
 import { flowsBarsRows } from "../server/routes/flows-bars.js";
 import { flowsFieldRows, FIELD_ROW_CEILING } from "../server/routes/flows-field.js";
 import { flowsBookRows, BOOK_ROW_CEILING, EXAMPLE_ROW_CEILING } from "../server/routes/flows-book.js";
+import { flowsHeadlinesRows, HEADLINES_ROW_CEILING, HEADLINES_NAME_ROW_CEILING } from "../server/routes/flows-headlines.js";
 import { createRouter } from "../server/router.js";
 import { flowsPayoffsRows, PAYOFFS_ROW_CEILING } from "../server/routes/flows-payoffs.js";
 import { flowsFallRows, FALL_DAYS_ROW_CEILING, FALL_DAY_ROW_CEILING, FALL_RECORD_ROW_CEILING, FALL_REPEAT_ROW_CEILING } from "../server/routes/flows-fall.js";
@@ -127,11 +128,11 @@ const PRAGMA_RE = /^PRAGMA table_info\(flows_(clock|ledger)\)/;
   const answers = await Promise.all(HOME.map(get));
   ok(answers.every((a) => a.res.status === 200), "a cold isolate answers all thirteen home-page reads at once");
   eq(f.count(SCHEMA_RE), 1,
-     "SINGLE-FLIGHT SCHEMA: thirteen concurrent requests on a cold isolate run the twenty-four-statement schema batch once, " +
+     "SINGLE-FLIGHT SCHEMA: thirteen concurrent requests on a cold isolate run the twenty-six-statement schema batch once, " +
      "not once each (the investigation counted 17 redundant batches per cold home load, when the page made 17 requests)");
   eq(f.count(PRAGMA_RE), 1, "and the two column PRAGMAs of the schema bootstrap, the clock's and the ledger's, ride that one batch");
   const schema = f.trips.find((t) => t.sqls.some((s) => SCHEMA_RE.test(s)));
-  ok(schema.kind === "batch" && PRAGMA_RE.test(schema.sqls[schema.sqls.length - 1]) && schema.sqls.length === 27 &&
+  ok(schema.kind === "batch" && PRAGMA_RE.test(schema.sqls[schema.sqls.length - 1]) && schema.sqls.length === 29 &&
      !f.trips.some((t) => t.kind === "all" && PRAGMA_RE.test(t.sqls[0])),
      "THE PRAGMA RIDES THE SCHEMA BATCH as its last statement, after the CREATE of flows_clock, not a trip of its own after it " +
      "(two sequential trips before any read on a cold isolate before, one now)");
@@ -833,9 +834,10 @@ const PRAGMA_RE = /^PRAGMA table_info\(flows_(clock|ledger)\)/;
   const getField = await client(f.D1, { FLOWS_FIELD: "on" });
   const getOwn = await client(f.D1, { FLOWS_BOOK: "on" });
   const getOwnerVendor = await client(f.D1, { UW_API_KEY: "stub-uw-key", UW_BASE: "http://vendor.test", FLOWS_RT_USERS: FIXTURE_ROSTER[0] });
-  const cost = async (path, { init, vendor = false, owner = false, coverage = false, book = false, lab = false, labOpen = false, labShut = false, labCorr = false, funds = false, pos = false, ownerVendor = false, bars = false, tools = false, field = false, own = false } = {}) => {
+  const getJudged = await client(f.D1, { FLOWS_JUDGE: "on" });
+  const cost = async (path, { init, vendor = false, owner = false, coverage = false, book = false, lab = false, labOpen = false, labShut = false, labCorr = false, funds = false, pos = false, ownerVendor = false, bars = false, tools = false, field = false, own = false, judged = false } = {}) => {
     const n = f.trips.length;
-    const r = await (field ? getField : own ? getOwn : tools ? getTools : bars ? getBars : ownerVendor ? getOwnerVendor : pos ? getPos : funds ? getFunds : labCorr ? getLabCorr : labOpen ? getLabOpen : labShut ? getLabShut : lab ? getLab : book ? getBook : coverage ? getCoverage : owner ? getOwner : vendor ? getVendor : get)(path, init);
+    const r = await (judged ? getJudged : field ? getField : own ? getOwn : tools ? getTools : bars ? getBars : ownerVendor ? getOwnerVendor : pos ? getPos : funds ? getFunds : labCorr ? getLabCorr : labOpen ? getLabOpen : labShut ? getLabShut : lab ? getLab : book ? getBook : coverage ? getCoverage : owner ? getOwner : vendor ? getVendor : get)(path, init);
     return { rows: f.rowsRead(n), trips: f.trips.length - n, status: r.res.status };
   };
   const CEILING = [
@@ -848,12 +850,15 @@ const PRAGMA_RE = /^PRAGMA table_info\(flows_(clock|ledger)\)/;
     ["/api/flows/sectors", 1], ["/api/flows/political", 1], ["/api/flows/political?part=trail", 1 + TRAIL.namesMax], ["/api/flows/unusual", 1], ["/api/flows/record", 1], ["/api/flows/calib", 1], ["/api/flows/dispersion", 1], ["/api/flows/relations", 1], ["/api/flows/relations?t=NVDA", 2], ["/api/flows/relations?own=1", 2], ["/api/flows/tide-daily", 1],
     ["/api/flows/quotes?t=NVDA&exp=2026-10-16", 1], [`/api/flows/quotes?t=NVDA&exp=2026-10-16&session=${SESSION}`, 2], ["/api/flows/quotes?t=ZZZZ&exp=2026-10-16", 1],
     ["/api/flows/card-x?t=NVDA", 2], ["/api/flows/card-x?t=ZZZZ", 3], ["/api/flows/brief", 7], ["/api/flows/ai-usage", 4], ["/api/flows/neuron-live", 2],
-    ["/api/flows/ask", 9, { init: ASK({ question: "what is the market doing" }) }],
+    ["/api/flows/ask", 10, { init: ASK({ question: "what is the market doing" }) }],
     ["/api/flows/ask", 28, { init: ASK({ question: "what about NVDA", subject: "NVDA" }) }],
-    ["/api/flows/ask", 9 + 4, { tools: true, init: ASK({ question: "what flow is flagged today, which names moved and who reports" }) }],
+    ["/api/flows/ask", 10 + 5, { tools: true, init: ASK({ question: "what flow is flagged today, which names moved and who reports" }) }],
+    ["/api/flows/ask", 29, { tools: true, init: ASK({ question: "correlation between NVDA and AMD" }) }],
     ["/api/flows/ask", 28 + 4, { tools: true, init: ASK({ question: "which names move together with NVDA and what has the neuron read", subject: "NVDA" }) }],
     ["/api/flows/ask", 9 + 1 + LEDGER_ROW_CEILING, { tools: true, init: ASK({ question: "what macro data is due and what did takers buy in the ledger" }) }],
     ["/api/flows/ask", 9 + 1 + LEDGER_ROW_CEILING, { tools: true, init: ASK({ question: "explain this", page: "ledger", view: "flow" }) }],
+    ["/api/flows/headlines", HEADLINES_ROW_CEILING, { judged: true }], ["/api/flows/headlines?t=NVDA", HEADLINES_NAME_ROW_CEILING, { judged: true }],
+    ["/api/flows/news", 3, { judged: true }], ["/api/flows/card?t=NVDA", 3, { judged: true }],
     ["/api/flows/live?t=NVDA", 2, { vendor: true }],
     ["/api/flows/chain?t=NVDA", 3, { vendor: true, status: 404 }],
     ["/api/flows/strategy?t=NVDA", 3, { vendor: true, status: 502 }],
@@ -932,7 +937,7 @@ const PRAGMA_RE = /^PRAGMA table_info\(flows_(clock|ledger)\)/;
   const source = workerSource();
   expect(source, /path === "(\/api\/flows\/[a-z-]+)"/, { min: 3, why: "the Flows routes not yet in the table are declared in the Worker chain" });
   const stub = new Proxy({}, { get: () => () => null });
-  const routerPaths = createRouter(flowsReadRows(stub), flowsDeskRows(stub), flowsAiRows(stub), flowsIngestRows(stub), flowsReadyRows(stub), flowsPipelineRows(stub), flowsOpsRows(stub), flowsLedgerRows(stub), flowsSkyRows(stub), flowsVoldeskRows(stub), flowsFlowlabRows(stub), flowsPositioningRows(stub), flowsEventRiskRows(stub), flowsBookRows(stub), flowsBarsRows(stub), flowsFieldRows(stub), flowsAheadRows(stub), flowsFallRows(stub), flowsPayoffsRows(stub))
+  const routerPaths = createRouter(flowsReadRows(stub), flowsDeskRows(stub), flowsAiRows(stub), flowsIngestRows(stub), flowsReadyRows(stub), flowsPipelineRows(stub), flowsOpsRows(stub), flowsLedgerRows(stub), flowsSkyRows(stub), flowsVoldeskRows(stub), flowsFlowlabRows(stub), flowsPositioningRows(stub), flowsEventRiskRows(stub), flowsBookRows(stub), flowsBarsRows(stub), flowsFieldRows(stub), flowsAheadRows(stub), flowsFallRows(stub), flowsPayoffsRows(stub), flowsHeadlinesRows(stub))
     .rows.map((r) => r.path).filter((path) => path.startsWith("/api/flows/"));
   ok(routerPaths.length >= 24 && routerPaths.every((path) => /^\/api\/flows\/[a-z-]+(?:\/[a-z-]+)?$/.test(path)), "the router table holds the flows-read, flows-desk, flows-ai, ingest, ready and ops families: " + routerPaths.length + " rows");
   ok(routerPaths.includes("/api/flows/ready") && routerPaths.includes("/api/flows/ops"), "and the ready and ops routes are among them, so neither can escape the enumeration");

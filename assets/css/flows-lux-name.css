@@ -208,7 +208,7 @@
 .flows-body[data-lux="1"] .ft-dock-b { height: 28px; padding: 0 11px; border-radius: var(--lx-r-ctl); background: none; box-shadow: none; color: var(--label-2); font: 400 13px / 1 var(--font-text); }
 .flows-body[data-lux="1"] .ft-dock-b[data-mod]:first-of-type { margin-left: -4px; }
 .flows-body[data-lux="1"] .ft-dock-b:hover, .flows-body[data-lux="1"] .ft-dock-b[aria-pressed="true"] { background: var(--fill-3); color: var(--label-1); }
-.flows-body[data-lux="1"] .ft-dock-b i { margin-left: 6px; color: var(--label-3); font: var(--lx-f-label); }
+.flows-body[data-lux="1"] .ft-dock-b i { margin-left: 6px; color: var(--label-3); font: var(--lx-f-label); line-height: 1; }
 .flows-body[data-lux="1"] .ft-dock-a { color: var(--label-3); font: var(--lx-f-label); text-decoration: none; }
 .flows-body[data-lux="1"] .ft-dock-a:hover { color: var(--label-1); }
 .flows-body[data-lux="1"] .ft-dock-go { display: inline-flex; align-items: center; text-decoration: none; }
@@ -344,7 +344,7 @@
 @media (min-width: 900px) and (max-width: 1199.98px) {
   .flows-body[data-lux="1"] .is-lx .ftsf-sub i { display: none; }
   .flows-body[data-lux="1"][data-flows-page="ticker"] .fx-bar #fxSearch { width: 36px; margin-right: 0; background: none; box-shadow: none; }
-  .flows-body[data-lux="1"][data-flows-page="ticker"] .fx-bar :is(#fxSearch .fx-search-l, #fxSearch kbd, .ak-dock-tab-k) { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .flows-body[data-lux="1"][data-flows-page="ticker"] .fx-bar :is(#fxSearch .fx-search-l, #fxSearch kbd) { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .flows-body[data-lux="1"] .ft-glance[data-glance="on"] .ft-sub { display: none; }
   .flows-body[data-lux="1"] .ft-glance[data-glance="on"] .ft-id { gap: 14px; }
   .flows-body[data-lux="1"] .ln-cell { padding-inline: 7px; }

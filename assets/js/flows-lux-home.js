@@ -42,7 +42,7 @@
     return !WIRES.includes(sourceKey(row.source)) ? (about ? 0 : 1) : NOTICE.test(row.headline) ? 4 : about ? 2 : 3;
   }
   const credit = (text) => { const m = /^(.*\S)(\s[-\u2013\u2014]\s\S.{0,23})$/.exec(text); return m && m[2].trim().split(/\s+/).length <= 4 ? [m[1], m[2]] : [text, ""]; };
-  const tidy = (text) => String(text).replace(/&amp;/g, "&").replace(/\s+/g, " ").replace(/(?:\s+(?:https?:\/\/|www\.)\S*)+$/i, "").replace(/\s+[-\u2013\u2014|:]+$/, "").trim() || String(text).trim();
+  const tidy = (text) => String(text).replace(/[\u0000-\u0008\u000e-\u001f\u007f-\u009f\u00ad\u061c\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, "").replace(/&amp;/g, "&").replace(/\s+/g, " ").replace(/(?:\s+(?:https?:\/\/|www\.)\S*)+$/i, "").replace(/\s+[-\u2013\u2014|:]+$/, "").trim() || String(text).trim();
   const opening = (text) => String(text).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(" ").slice(0, 5).join(" ");
   function newsPick(rows, names, most) {
     const seen = new Set(), at = (r) => (known(r.createdAtMs) ? r.createdAtMs : -1);
@@ -912,8 +912,55 @@
   }
 
   const ago = (ms) => { const m = Math.max(0, Math.round((Date.now() - ms) / 60000)); return m < 60 ? m + "m" : m < 1440 ? Math.floor(m / 60) + "h" : Math.floor(m / 1440) + "d"; };
-  const NW = { all: [], rank: [] };
+  const NW = { all: [], rank: [], judge: null, more: null, again: null };
   const KIND = ["newsroom", "newsroom", "wire", "wire", "notice"], KIND_SAID = { wire: "release", notice: "notice" };
+  const TOLD = ["", "", "told twice"], toldSaid = (n) => (n > 1 ? TOLD[n] || "told " + n + " times" : "");
+  function judgedPick(J, rows) {
+    const held = new Set(J.stories.map((x) => x.h)), at = Date.parse(J.asOf), put = J.stories.map((j) => ({ j, at: Date.parse(j.at) }));
+    const late = list(rows).filter((r) => r && typeof r.headline === "string" && r.headline && known(r.createdAtMs) && r.createdAtMs > at && !held.has(r.headline)).map((r) => ({ j: { id: null, unread: true, h: r.headline, at: r.createdAtMs, n: 1, names: [], line: null }, at: r.createdAtMs }));
+    const seat = put.findIndex((x) => x.j.class !== "major" && x.j.class !== "real"), rank = seat < 0 ? put.concat(late) : put.slice(0, seat).concat(late, put.slice(seat));
+    const all = rank.slice().sort((a, b) => b.at - a.at);
+    all.forEach((x, i) => { x.i = i; });
+    return { all, rank, count: (J.count || J.stories.length) + late.length };
+  }
+  function storyRow({ j, at }) {
+    const A = window.FlowsUI.asset, N = window.FlowsUI.headline, said = tidy(j.h), [line, from] = credit(said), raw = j.unread ? list(K.R.news && K.R.news.rows).find((r) => r && r.headline === j.h) : null;
+    const t = j.of || j.names[0] || (j.unread && N ? N.about(said, raw ? raw.tickers : null) : null), about = N ? N.topic(said) : null, told = toldSaid(j.n), m = L.measured(j), path = m ? L.pathFrom(NW.judge && NW.judge.paths, j.of) : null;
+    const strip = path ? h("span", { class: "hx-n-p lx-plot" }) : null, names = j.names.length ? j.names : t ? [t] : [];
+    const inside = [h("span", { class: "hx-n-m", title: t ? T.firm(t) || t : about ? about.said : null }, t ? A.mark(t, { size: 20 }) : about ? N.sign(about.k, { size: 20 }) : null),
+      h("span", { class: "hx-n-w" }, h("span", { class: "hx-n-h", title: said }, line, from ? h("span", { class: "hx-n-f" }, from) : null, told ? h("span", { class: "hx-n-f is-told" }, "  " + told) : null),
+        h("span", { class: "hx-n-s" }, names.slice(0, 2).map((x) => h("b", null, x)), j.word || (j.unread && !names.length && about ? about.said : null))),
+      h("span", { class: "hx-n-a" }, h("time", { datetime: new Date(at).toISOString(), title: F.time(at) }, ago(at)), j.word ? h("span", { class: "hx-n-k" }, j.word) : null),
+      m ? h("span", { class: "hx-n-l", title: (j.n > 1 ? "First told " : "Told ") + L.toldAt(j.from, NW.judge && NW.judge.session) + "; " + j.of + " on its own, the market taken out, to " + F.time(m.asOf) + "." }, strip, h("span", { class: "hx-n-lt" }, L.toldAt(j.from, NW.judge && NW.judge.session)), h("span", { class: "hx-n-ls" }, m.said), h("span", { class: "hx-n-lk" }, h("b", null, j.of), j.word)) : null];
+    const li = h("li", { "data-kind": j.unread ? "unread" : "story", "data-class": j.class }, t ? h("a", { class: "hx-n", href: nameHref(t) + (j.names.includes(t) ? "#m-news=" + encodeURIComponent(j.id) : "") }, inside) : h("div", { class: "hx-n" }, inside));
+    if (strip) li.hxDraw = () => L.split(strip, { path, at: j.from, line: m });
+    return li;
+  }
+  const heavy = (x) => x.j.class !== "minor";
+  function wholeList() {
+    if (!NW.judge) return NW.all.map(newsRow);
+    const light = NW.all.filter((x) => !heavy(x));
+    return NW.all.filter(heavy).map(storyRow).concat(light.length ? h("li", { class: "hx-n-g" }, "Minor, " + light.length) : [], light.map(storyRow));
+  }
+  const rowOf = (x) => (x.j ? storyRow(x) : newsRow(x)), drawn = (ul) => { for (const li of ul.children) if (li.hxDraw) { li.hxDraw(); li.hxDraw = null; } };
+  function renew(J, body) {
+    if (!K.readNews || NW.again === body.readAt || !J.stories.some((x) => x.unread)) return;
+    NW.again = body.readAt;
+    setTimeout(() => { if (!document.hidden) K.readNews(); }, 90000);
+  }
+  function wholeDay() {
+    if (NW.more) return;
+    NW.more = fetch("/api/flows/headlines", { credentials: "same-origin", headers: { Accept: "application/json" } }).then((r) => (r.ok ? r.json() : null)).then((day) => {
+      const J = L.judged(day);
+      if (!J || !NW.judge || J.session !== NW.judge.session) return;
+      const plain = NW.judge.stories.filter((x) => x.unread && !J.stories.some((y) => y.id === x.id));
+      NW.judge = { ...J, stories: J.stories.concat(plain), count: Math.max(J.stories.length + plain.length, NW.judge.count || 0) };
+      const { all, count } = judgedPick(NW.judge, K.R.news && K.R.news.rows);
+      NW.all = all;
+      NW.count = count;
+      newsFit();
+    }).catch(() => {}).finally(() => { NW.more = null; });
+  }
   function newsRow({ r, tier }) {
     const kind = KIND[tier], A = window.FlowsUI.asset, N = window.FlowsUI.headline, said = tidy(r.headline), [line, from] = credit(said), at = known(r.createdAtMs) ? r.createdAtMs : null;
     const t = N ? N.about(said, r.tickers) : null, about = N ? N.topic(said) : null;
@@ -926,32 +973,39 @@
   function news() {
     const host = $("hmNewsB"), p = K.R.news, body = K.ans(p);
     if (!host || !asked("news")) return;
-    const names = K.FOCUS.names || new Set();
-    NW.all = newsPick(body && body.rows, names, 60);
-    NW.rank = NW.all.slice().sort((a, b) => (a.tier - b.tier) || (a.i - b.i));
+    const names = K.FOCUS.names || new Set(), J = body ? L.judged(body.judge) : null;
+    NW.judge = J && J.stories.length ? J : null;
+    if (NW.judge) { Object.assign(NW, judgedPick(J, body.rows)); renew(J, body); } else {
+      NW.all = newsPick(body && body.rows, names, 60);
+      NW.rank = NW.all.slice().sort((a, b) => (a.tier - b.tier) || (a.i - b.i));
+      NW.count = NW.all.length;
+    }
     if (!NW.all.length) { none(host, missing(p) || "empty", "The news wire"); meta("hmNews"); return; }
-    define("hmNews", () => ({ title: "Headlines", lead: "The newsroom's major rows and the names screened here first; the newest on top.", facts: [["Held", String(list(body.rows).length)], ["Read", body.readAt ? F.time(body.readAt) : null]] }));
+    define("hmNews", () => NW.judge ? ({ title: "Headlines", lead: "The day's stories, chosen by weight and age; the newest on top.", facts: [["Stories", String(NW.count)], ["Judged", F.time(NW.judge.asOf)], ["Prices to", NW.judge.prices ? F.time(NW.judge.prices) : null]], notes: ["A model says what a headline is: its kind, its weight and whom it names.", "The line under it is measured: the name's own part of the day, the market's taken out."] }) : ({ title: "Headlines", lead: "The newsroom's major rows and the names screened here first; the newest on top.", facts: [["Held", String(list(body.rows).length)], ["Read", body.readAt ? F.time(body.readAt) : null]] }));
     let ul = host.querySelector("ul");
     if (!ul) { host.replaceChildren(ul = h("ul", { class: "hx-nl" })); new ResizeObserver(() => newsFit()).observe(host); }
-    sheets("hmNews", () => requestAnimationFrame(newsFit));
+    sheets("hmNews", (open) => { if (open && NW.judge) wholeDay(); requestAnimationFrame(newsFit); });
     newsFit();
   }
   function newsFit() {
     const host = $("hmNewsB"), ul = host && host.querySelector("ul");
     if (!ul || !NW.all.length) return;
     const sheet = Boolean(host.closest("[data-sheet]"));
-    if (sheet) ul.replaceChildren(...NW.all.map(newsRow));
+    if (sheet) ul.replaceChildren(...wholeList());
     else {
       const H = host.clientHeight, over = () => ul.lastChild.offsetTop + ul.lastChild.offsetHeight > H + 1;
-      const draw = (n, one) => ul.replaceChildren(...NW.rank.slice(0, n).concat(one || []).sort((a, b) => a.i - b.i).map((x) => { const li = newsRow(x); if (x === one) li.firstChild.classList.add("is-one"); return li; }));
-      const long = (l) => l.scrollHeight > l.clientHeight + 1 || l.scrollWidth > l.clientWidth, trim = (at) => { for (const f of ul.querySelectorAll(at + " .hx-n-f")) f.hidden = long(f.parentNode); };
+      const draw = (n, one, whole) => ul.replaceChildren(...NW.rank.slice(0, n).concat(one || []).sort((a, b) => a.i - b.i).map((x) => { const li = rowOf(x); if (x === one && !whole) li.firstChild.classList.add("is-one"); return li; }));
+      const long = (l) => l.scrollHeight > l.clientHeight + 1 || l.scrollWidth > l.clientWidth, trim = (at) => { for (const f of ul.querySelectorAll(at + " .hx-n-f")) f.hidden = long(f.parentNode); for (const k of ul.querySelectorAll(at + " .hx-n-k")) k.hidden = long(k.closest(".hx-n").querySelector(".hx-n-h")); };
       const cut = () => { trim(".is-one"); const line = ul.querySelector(".is-one .hx-n-h"); return line && long(line); };
       let n = Math.min(NW.rank.length, Math.max(1, Math.ceil(H / 28)));
       for (draw(n); n > 1 && over(); draw(n)) n--;
-      if (!NW.rank.slice(n, n + 12).some((x) => { draw(n, x); return !over() && !cut(); })) draw(n);
+      const next = NW.rank.slice(n, n + 12);
+      if (!(NW.judge && next.some((x) => { draw(n, x, true); return !over(); })) && !next.some((x) => { draw(n, x); return !over() && !cut(); })) draw(n);
       trim("li");
     }
-    meta("hmNews", (sheet || ul.children.length === NW.all.length ? "" : ul.children.length + " of ") + NW.all.length);
+    drawn(ul);
+    const shown = ul.querySelectorAll(".hx-n").length;
+    meta("hmNews", (shown >= NW.count ? "" : shown + " of ") + NW.count);
   }
 
   const ISO = /\b20\d\d-\d\d-\d\d\b/g, LEAD_MOST = 64;
@@ -1003,6 +1057,7 @@
       new ResizeObserver(() => { saying = false; verdict(); }).observe(box);
       box.addEventListener("click", (e) => { if (box.hasAttribute("data-more") && e.target.closest(".hm-verdict-text") && getSelection().isCollapsed && $("hmNeuronMore")) $("hmNeuronMore").click(); });
     }
+    if ($("mrGroup") && $("hmNeuronX")) UI.defer("market-read").then(() => window.FlowsUI.marketRead.home($("hmNeuronX")));
     const host = $("hmStrip");
     linked($("hmStage"));
     if (window.FlowsUI.asset) UI.defer("home-headline", { when: "now" }).then(() => window.FlowsUI.headline.read()).then(newsFit).catch(() => {});

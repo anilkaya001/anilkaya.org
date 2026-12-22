@@ -437,7 +437,7 @@
     SPLIT.api = null;
     UI.defer("why").then(() => {
       const W = window.FlowsUI.tickerWhy;
-      if (W && SPLIT.card === card) SPLIT.api = W.mount({ card, cardX: () => STATE.cardX, sessions: candlesOf(card).length, days: () => { if ($("m-days")) openSheet("m-days", document.querySelector('#ftChips [data-cell="day"]')); } });
+      if (W && SPLIT.card === card) SPLIT.api = W.mount({ card, tells: tells(card), cardX: () => STATE.cardX, sessions: candlesOf(card).length, days: () => { if ($("m-days")) openSheet("m-days", document.querySelector('#ftChips [data-cell="day"]')); } });
     });
   }
 
@@ -1198,6 +1198,26 @@
 
   const DOCK = [["m-ideas", "Ideas"], ["m-hedge", "Hedging grid"], ["m-worlds", "Two worlds"], ["m-volmap", "Volatility map"], ["m-tape", "Prints"], ["m-movelab", "Move lab"], ["m-days", "Days like this"], ["m-network", "Flow network"]].concat(document.getElementById("ftFin") ? [["m-fin", "Financials"]] : []);
 
+  const STORY = { host: null, of: null };
+  const storyAsked = () => { const m = /^#m-news(?:=([\w.%-]{1,80}))?$/.exec(location.hash); try { return m ? decodeURIComponent(m[1] || "") : null; } catch { return m ? "" : null; } };
+  const hasStory = () => Boolean(STATE.card && STATE.card.judge && document.querySelector('i[data-defer="story"]'));
+  const tells = (card) => hasStory() && card.judge && card.judge.status === "ok" && Boolean(card.judge.moved || card.judge.none);
+  const inSight = (el) => new Promise((done) => { const io = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) { io.disconnect(); done(); } }, { rootMargin: "200px" }); io.observe(el); });
+  const dockList = () => (STATE.card && STATE.card.lite ? (hasStory() ? [["m-news", "Headlines"]] : []) : hasStory() ? DOCK.slice(0, 1).concat([["m-news", "Headlines"]], DOCK.slice(1)) : DOCK);
+  const todays = () => { const J = hasStory() && UI.lux ? UI.lux.judged(STATE.card.judge) : null; return J ? J.count ?? J.heads.length : 0; };
+
+  function buildNews(card) {
+    if (!UI.defer || !hasStory()) return;
+    const host = STORY.host || (STORY.host = h("div", { class: "is-slot" }, mute(ST("quiet", "Loading the headlines."), "Headlines", 140)));
+    mod({ id: "m-news", title: "Headlines", span: [12, 12], st: OK, body: [host], index: 1, infoLabel: "the headlines",
+      info: () => ({ title: "Headlines", lead: "A model says what a headline is: its kind, its weight and whom it names.", notes: ["The line beside it is measured: how much of the name\u2019s own move came after it.", "Its own move is the day less the market\u2019s part, by its beta.", "The cone is its usual move over the time since the headline.", "Inside it no share is said, only the size."] }) });
+    UI.defer("story", { when: tells(card) ? "idle" : "visible", el: host, label: "The headlines" }).then(() => window.FlowsUI.story.styled).then(() => inSight(host)).then(() => {
+      if (STORY.of === card.judge && host.childElementCount > 1) return;
+      STORY.of = card.judge;
+      window.FlowsUI.story.sheet(host, { ticker: card.ticker, judge: card.judge, pick: storyAsked() });
+    }).catch((e) => console.error("flows-ticker: headlines failed", e));
+  }
+
   function glanceOpts() {
     const n = STATE.neuron || null;
     return { reading: n && readIs(n.read, "ready", "generating", "fallback", "absent", "unavailable") ? n.read : null, claims: GLANCE.claims.map((c) => ({ id: c.id, cites: citesOf(c.it) })), cardX: STATE.cardX, tape: STATE.tape, expiry: GLANCE.expiry };
@@ -1370,7 +1390,7 @@
     const views = bars ? [{ key: "bars", tab: "ftTabBars", panel: "ftGlanceChart", label: "Price" }] : [{ key: "price", tab: "ftTabPrice", panel: "ftGlanceChart", label: short ? "Price" : "Price & levels" }];
     if (surface) views.push({ key: "surface", tab: "ftTabSurface", panel: "ftGSurf", label: short ? "Surface" : "Surface & terrain", disabled: gated, title: why });
     if (response) views.push({ key: "response", tab: "ftTabResponse", panel: "ftGResponse", label: "Gamma" });
-    const asked = new URLSearchParams(location.search).get("chart"), linked = (asked === "response" && response) || (asked === "bars" && bars) ? asked : null;
+    const asked = new URLSearchParams(location.search).get("chart"), linked = (asked === "response" && response) || (asked === "bars" && bars) || (asked === "surface" && surface && !gated) ? asked : null;
     const start = Math.max(0, views.findIndex((it) => it.key === (linked || (bars && !asked && !GLANCE.ready ? "bars" : SURF.view))));
     const seg = UI.segmented("Chart view", views, (i) => setView(views[i].key), start);
     const btns = [...seg.querySelectorAll("button")];
@@ -1391,7 +1411,7 @@
     if (ONE && !ONE.onchange) ONE.onchange = () => { railEl.hidden = !railRoom(SURF.view); if (!railEl.hidden) fitClaims(); };
   }
 
-  const BEHIND = "body > .flows-skip, #fxSide, #fxScrim, #fxBar, #flowsMain, #fxTabs, #askDock";
+  const BEHIND = "body > .flows-skip, #fxSide, #fxScrim, #fxBar, #flowsMain, #fxTabs";
 
   function placeholderFor(m, id) {
     const keep = [...m.classList].filter((c) => /^ft-(lg|md)\d+$/.test(c));
@@ -1423,19 +1443,19 @@
     return true;
   }
 
-  const DRESSED = ["m-ideas", "m-worlds", "m-hedge", "m-tape", "m-movelab", "m-days", "m-network", "m-volmap", "m-fin", "m-private"];
+  const DRESSED = ["m-ideas", "m-news", "m-worlds", "m-hedge", "m-tape", "m-movelab", "m-days", "m-network", "m-volmap", "m-fin", "m-private"];
   function sheetOf(card) {
     const eng = engineOf(card), entries = shownIdeas(card, STATE.neuron).filter((e) => e.kind === "engine");
     return { card, eng, cardX: STATE.cardX || {}, hist: STATE.hist || {}, tape: STATE.tape || null, spot: spotOf(card), closes: candlesOf(card).map((r) => [r.d, r.c]), ideas: entries, levels: levelsOf(card), expiry: GLANCE.expiry || null, quotes: eng ? quotesSaid(eng) : "", grade: vettedGrade, copy: T };
   }
   function dress(id) {
     const m = $(id), card = STATE.card;
-    if (!UI.luxName || !m || !card || card.lite || !DRESSED.includes(id) || !document.querySelector('i[data-defer="sheets"]')) return;
+    if (!UI.luxName || !m || !card || card.lite && id !== "m-news" || !DRESSED.includes(id) || !document.querySelector('i[data-defer="sheets"]')) return;
     m.toggleAttribute("data-dressing", !m.classList.contains("ls"));
     UI.defer("sheets", { when: "now", el: m, label: "This view" }).then(() => {
       const now = $(id);
       if (now !== m || STATE.card !== card || !window.FlowsUI.luxSheets) return false;
-      return window.FlowsUI.luxSheets.paint(id, m, sheetOf(card));
+      return window.FlowsUI.luxSheets.paint(id, m, card.lite ? { card } : sheetOf(card));
     }).finally(() => m.removeAttribute("data-dressing"));
   }
 
@@ -1459,7 +1479,7 @@
   function openSheet(id, opener) {
     if (GLANCE.sheet) { if (GLANCE.sheet.cur !== id) { seat(id); const t = GLANCE.sheet.tabs.find((x) => x.dataset.mod === id); if (t) t.focus(); } return; }
     if (!$(id)) return;
-    const mods = DOCK.filter(([m]) => $(m));
+    const mods = dockList().filter(([m]) => $(m));
     const scrim = h("div", { class: "ft-scrim" });
     const tabs = mods.map(([m, label], i) => h("button", { class: "ft-sheet-tab", type: "button", role: "tab", id: "ftTab" + i, "data-mod": m, "aria-selected": "false", tabindex: "-1" }, label));
     const head = h("div", { class: "ft-sheet-h", role: "tablist", "aria-label": "Open in place" }, tabs);
@@ -1517,8 +1537,8 @@
 
   function paintDock() {
     if (!dockEl) return;
-    const mods = DOCK.filter(([m]) => $(m) || (GLANCE.sheet && GLANCE.sheet.cur === m));
-    const gone = DOCK.filter((d) => !mods.includes(d));
+    const own = dockList(), mods = own.filter(([m]) => $(m) || (GLANCE.sheet && GLANCE.sheet.cur === m)), count = todays();
+    const gone = own.filter((d) => !mods.includes(d));
     dockEl.hidden = !STATE.glance || !mods.length;
     let skip = $("ftSkipDock");
     if (!skip) {
@@ -1527,12 +1547,12 @@
     }
     if (skip) skip.hidden = dockEl.hidden;
     dockEl.replaceChildren(h("span", { class: "ft-dock-l" }, "Open in place"),
-      ...mods.map(([m, label]) => { const b = h("button", { class: "ft-dock-b", type: "button", "data-mod": m, "aria-pressed": "false" }, label); b.addEventListener("click", () => openSheet(m, b)); return b; }),
+      ...mods.map(([m, label]) => { const b = h("button", { class: "ft-dock-b", type: "button", "data-mod": m, "aria-pressed": "false" }, label, m === "m-news" && count ? h("i", { class: "ft-dock-n" }, String(count)) : null); b.addEventListener("click", () => openSheet(m, b)); return b; }),
       ...gone.map(([m, label]) => { const why = DOCK_WHY[m] || "Not built for this name."; return h("button", { class: "ft-dock-b", type: "button", "aria-disabled": "true", "data-mod": m, title: why, "aria-label": label + ": " + why, onclick: () => { const w = dockEl.querySelector(".ft-dock-why"); if (w) w.textContent = label + ": " + why; } }, label); }),
       ...(drawHref() ? [h("a", { class: "ft-dock-b ft-dock-go", href: drawHref(), "aria-label": "Draw your view" }, "Draw", h("span", null, "\u00a0your view"))] : []),
       h("span", { class: "ft-dock-why", role: "status" }),
-      h("span", { class: "ft-dock-sp" }),
-      h("a", { class: "ft-dock-a", href: "#ftGrid", "aria-expanded": String(!!STATE.all), onclick: (e) => { e.preventDefault(); closeSheet(true); STATE.all = !STATE.all; showGrid(); paintDock(); if (STATE.all) enterGrid(); else window.scrollTo({ top: 0, behavior: "instant" }); } }, STATE.all ? "Back to one screen" : "Every module, as one page"));
+      ...(STATE.card && STATE.card.lite ? [] : [h("span", { class: "ft-dock-sp" }),
+      h("a", { class: "ft-dock-a", href: "#ftGrid", "aria-expanded": String(!!STATE.all), onclick: (e) => { e.preventDefault(); closeSheet(true); STATE.all = !STATE.all; showGrid(); paintDock(); if (STATE.all) enterGrid(); else window.scrollTo({ top: 0, behavior: "instant" }); } }, STATE.all ? "Back to one screen" : "Every module, as one page")]));
   }
 
   function enterGrid() {
@@ -3022,7 +3042,7 @@
     showGrid();
     parkVerdict();
     for (const node of [...gridEl.children]) node.remove();
-    const builders = [buildIdeas, buildWorlds, buildSignal, buildGamma, buildHedging, buildVol, buildFlow, buildTape, buildEvents, buildPositioning, buildContext, buildMoveLab, buildDays, buildVolMap, buildNetwork, buildPrivate, buildFinancials];
+    const builders = [buildIdeas, buildNews, buildWorlds, buildSignal, buildGamma, buildHedging, buildVol, buildFlow, buildTape, buildEvents, buildPositioning, buildContext, buildMoveLab, buildDays, buildVolMap, buildNetwork, buildPrivate, buildFinancials];
     for (const b of builders) {
       try { b(card); } catch (e) { console.error("flows-ticker: " + b.name + " failed", e); }
     }
@@ -3155,7 +3175,9 @@
     seatWhy(card);
     parkVerdict();
     gridEl.hidden = true;
-    if (dockEl) dockEl.hidden = true;
+    gridEl.replaceChildren();
+    buildNews(card);
+    paintDock();
     if (STATE.neuron && !STATE.neuron.loading) renderVerdict(card, STATE.neuron);
     paintFreshness(card);
     liteChart(card);
@@ -3236,7 +3258,7 @@
     if (all.length > shown.length) return "Today’s board ranks " + NAMES(all.length) + " and this run built a card for " + shown.length + " of them, which are the rows below. A card costs feed calls the run cannot spend on every name, so the rest are ranked without one and are not listed: such a page would have nothing on it. " + tail;
     return "All " + NAMES(all.length) + " on today’s board, every one of which carries a card. " + tail;
   }
-  const DEPTH_G = { ...UI.depths, deep: ["list", "Deep read"] };
+  const DEPTH_G = { focus: ["star", "Focus"], fund: ["stack", "ETF"], index: ["market", "Index"], board: ["boards", "Board"], cross: ["layers", "Card"], deep: ["list", "Deep read"] };
   const ROSTER_NOTE = "Every name with a dossier this session: focus names, funds and indexes first.";
   async function rosterRows() {
     const r = await soft(getJSON("/api/flows/roster"));
@@ -3443,7 +3465,10 @@
     for (const e of hands) window.addEventListener(e, stop, { capture: true, passive: true });
   }
 
+  const HASH_CELL = { why: "day" };
   function jumpToHash() {
+    const cell = HASH_CELL[location.hash.slice(1)], press = cell && document.querySelector('#ftChips .ln-cell[data-cell="' + cell + '"]');
+    if (press) { if (press.getAttribute("aria-expanded") !== "true") press.click(); return; }
     if (location.hash === "#ftGrid" && STATE.glance && !STATE.all) {
       closeSheet(true);
       STATE.all = true;
@@ -3452,6 +3477,7 @@
       requestAnimationFrame(enterGrid);
       return;
     }
+    if (storyAsked() !== null && STATE.glance && !STATE.all && $("m-news")) { openSheet("m-news", dockEl.querySelector('.ft-dock-b[data-mod="m-news"]')); return; }
     const m = /^#(?:panel-|ftg-|m-)?([A-Za-z_]\w*)$/.exec(String(location.hash || ""));
     if (!m) return;
     const id = PANEL_MOD[m[1]] || ($("m-" + m[1]) ? "m-" + m[1] : null);
@@ -3535,8 +3561,8 @@
   }
 
   function paintDossier(card) {
-    if (card.lite) { paintLite(card); return; }
     const s = GLANCE.sheet, back = s && s.cur ? { id: s.cur, opener: s.opener } : null;
+    if (card.lite) { paintLite(card); if (back && $(back.id)) openSheet(back.id, back.opener); return; }
     const f = document.activeElement, dm = f && dockEl && dockEl.contains(f) ? f.dataset.mod : null;
     closeSheet(true);
     if (UI.luxName) renderChips(card, okOf((card.panels || {}).pricedMove) || {});

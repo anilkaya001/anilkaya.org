@@ -314,10 +314,13 @@ const wrongly = async (o, what, judge, { seek = 5, wait = 0 } = {}) => {
   } finally { await wrong.context.close(); }
 };
 async function underFilm(page) {
+  const t0 = Date.now();
+  assert.ok(await moves(page), "the field stands still before the film");
+  const look = Math.max(900, 3 * (Date.now() - t0));
   await page.evaluate(() => { const d = document.createElement("dialog"); d.className = "fm"; document.body.append(d); d.showModal(); });
   await page.waitForTimeout(200);
-  const drawn = await quiet(page, 900);
-  assert.equal(drawn, 0, `under an open film the field draws ${drawn} pictures in 900 ms`);
+  const drawn = await quiet(page, look);
+  assert.equal(drawn, 0, `under an open film the field draws ${drawn} pictures in ${look} ms, time enough for nine before it opened`);
   await page.evaluate(() => { const d = document.querySelector("dialog.fm"); d.close(); d.remove(); });
   assert.ok(await moves(page), "the field does not wake when the film is closed");
 }

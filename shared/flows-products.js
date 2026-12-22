@@ -55,6 +55,7 @@ const GLOBALS = [
   global("relations", { capBytes: 112 * 1024, required: ["v", "sessionDate", "status", "basis", "t"] }),
   global("field-map", { capBytes: 96 * 1024, required: ["v", "sessionDate", "generatedAt", "status", "t", "wide", "tall"] }),
   global("tide-daily", { capBytes: 32 * 1024, required: ["v", "sessionDate", "generatedAt", "status", "cols", "days"] }),
+  global("market-dossier", { capBytes: 40 * 1024, required: ["v", "session", "sessionDate", "generatedAt", "order", "packets", "print"] }),
   global("rotation-flow", { capBytes: 96 * 1024, required: ["v", "sessionDate", "generatedAt", "status", "d", "g", "n"] }),
   global("macro", { capBytes: 96 * 1024, required: ["v", "session"] }),
   global("pm", { capBytes: 64 * 1024, required: ["v", "session"] }),

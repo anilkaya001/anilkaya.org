@@ -7,12 +7,13 @@ import {
 import { ASSET_VERSION, FLOWS_PAGES, modelName, neuronProvenance, notFoundPage } from "./shared/flows-pages.js";
 import { siteAhead, speculateOn, speculationHeader } from "./shared/flows-speculate.js";
 import * as FLOWS_ASK from "./shared/flows-ask.js";
+import { unheld } from "./shared/flows-ask-say.js";
 import * as FLOWS_NEURON from "./shared/flows-neuron.js";
 import * as FLOWS_SCREEN from "./shared/flows-neuron-screen.js";
 import { sessionsBetween } from "./shared/flows-cross.js";
 import { bookRows, runCardEngine, rankModeOf, engineState, engineStale, QUANT_CARD_VERSION } from "./shared/flows-quant-card.js";
 import { cardCarry } from "./shared/flows-quant-engine.js";
-import { RESET_SAID, aiCapNeurons, aiChain, aiCallSignature, cappedAi, readCallSignature, emptyNote, fallbackNote, intradayFloorMs, readChain, repliedGuard, retryableGuard, spendShape, thrownThenEmptyNote } from "./shared/flows-ai.js";
+import { AI_JUDGE_SHARE, RESET_SAID, aiCapNeurons, aiChain, aiCallSignature, cappedAi, readCallSignature, emptyNote, fallbackNote, intradayFloorMs, judgeModels, readChain, repliedGuard, retryableGuard, spendShape, thrownThenEmptyNote } from "./shared/flows-ai.js";
 import { COURSE_STAGE_POINTS } from "./shared/course-points.js";
 import { COURSE_BY_ID, COURSE_BY_SLUG, COURSE_TOPICS, SITE_ORIGIN } from "./shared/course-seo.js";
 import { REVIEW_ITEM_BY_ID } from "./shared/review-manifest.js";
@@ -60,6 +61,7 @@ import { flowsClosesRows } from "./server/routes/flows-closes.js";
 import { flowsPayoffsRows } from "./server/routes/flows-payoffs.js";
 import { flowsSkyRows } from "./server/routes/flows-sky.js";
 import { flowsFallRows } from "./server/routes/flows-fall.js";
+import { flowsHeadlinesRows } from "./server/routes/flows-headlines.js";
 import { flowsPushRows } from "./server/routes/flows-push.js";
 import { fallDayTick, readFallDayDoc, readFallDays, readFallRepeat } from "./server/fall-day.js";
 import { fallOutTick, readFallRecord, withOutcomes } from "./server/fall-out.js";
@@ -80,11 +82,19 @@ import { flowsIngestRows } from "./server/routes/flows-ingest.js";
 import { dressed, flowsPageRows } from "./server/routes/flows-pages.js";
 import { flowsFilmRows } from "./server/routes/flows-film.js";
 import { flowsRtRows } from "./server/routes/flows-rt.js";
-import { aiCall, pruneAiOutcomes } from "./server/ai.js";
+import { aiCall, aiDecide, pruneAiOutcomes } from "./server/ai.js";
 import { createMeter, pruneAiHolds, spendFrom, spendStatements } from "./server/ai-meter.js";
 import { nowReadTick, readNowBody } from "./server/neuron-now.js";
 import { NIGHT_ROW_SQL, nightBody, nightReadTick } from "./server/neuron-night.js";
-import { askToolData } from "./server/ask-tools.js";
+import { MARKET_SHARE, marketBody, marketMode, marketReadTick, readMarketRow } from "./server/market-read.js";
+import { flowsMarketReadRows } from "./server/routes/flows-market-read.js";
+import * as FLOWS_MARKET_ASK from "./shared/flows-market-ask.js";
+import { VIEW_SQL, judgeTick, pruneJudge, readName, viewRow } from "./server/judge.js";
+import { judgeMode, judgeOpen, nameView, readView, withJudged } from "./shared/flows-judge-view.js";
+import { SECOND, guardOn, secondRead } from "./server/second-read.js";
+import { splitSentences } from "./shared/flows-fall-note.js";
+import { newsKey } from "./shared/flows-news.js";
+import { askToolData, lookUp } from "./server/ask-tools.js";
 import { applySchema } from "./server/schema.js";
 import { chainFor } from "./shared/flows-ai-broker.js";
 import { createFlowsStore, storedFrom } from "./server/store.js";
@@ -111,6 +121,10 @@ import * as FLOWS_NOW from "./shared/flows-neuron-now.js";
 import * as FLOWS_NIGHT from "./shared/flows-neuron-night.js";
 import * as FLOWS_DAY from "./shared/flows-day-story.js";
 import * as FLOWS_TOOLS from "./shared/flows-ask-tools.js";
+import { readQuestion as readAsked } from "./shared/flows-ask-read.js";
+import { EMPTY_TABLE as NO_NAMES, nameTable } from "./shared/flows-ask-read-names.js";
+import { defOf, keyOfWords } from "./shared/flows-define.js";
+import { askBar, stopSaid } from "./server/ask-bar.js";
 
 export class Pulse extends RtPulse {
   noteFall(facts) {
@@ -127,6 +141,7 @@ function createState() {
     marketRevalidation: null,
     refreshedMarketFlights: new WeakSet(),
     lastGoodStamped: new Map(),
+    previews: new WeakSet(),
     flowsSchemaReady: false,
     flowsSchemaFlight: null,
     aiSettleFailed: false,
@@ -141,6 +156,7 @@ function createState() {
     flowlabFlights: new Map(),
     barsFlights: new Map(),
     flowlabLogged: new Map(),
+    askNames: null,
   };
 }
 const state = createState();
@@ -1090,7 +1106,13 @@ function lastGoodKey(request, url) {
     if (!/^[a-z]{1,16}$/.test(part) || sector.length > 60) return null;
     tail = "?part=" + part + (sector ? "&sector=" + encodeURIComponent(sector) : "");
   }
+  if (state.previews.has(request)) tail += (tail ? "&" : "?") + "judge=owner";
   return internalKey("lastgood", url.pathname.slice(1) + tail);
+}
+
+const JUDGED_PATHS = new Set(["/api/flows/news", "/api/flows/card"]);
+async function notePreview(request, env, url) {
+  if (JUDGED_PATHS.has(url.pathname) && judgeMode(env) === "owner" && isFlowsOwner(env, await currentFlowsUser(request, env))) state.previews.add(request);
 }
 
 function rememberLastGood(request, url, response, ctx, now = Date.now()) {
@@ -1409,7 +1431,8 @@ async function askSpendStrict(env) {
   return spendFrom(env, day, await env.DB.batch(spendStatements(env, day, now)), { strict: true });
 }
 
-const aiMeter = (env) => (env.DB ? createMeter(env, {
+const aiMeter = (env, part) => (env.DB ? createMeter(env, {
+  part,
   now: () => Date.now(),
   id: () => crypto.randomUUID(),
   ensureFlowsTables,
@@ -1433,6 +1456,27 @@ const aiDeps = (env, ai) => ({
     logFailure("warn", "ai outcome not recorded", at, error);
   },
 });
+
+const flagSentences = (env, sentences) => secondRead(env, sentences, (model, request) => aiDecide(env, aiDeps(env), { surface: "guard", model, request, deadlineMs: SECOND.DEADLINE_MS }));
+
+const supports = (env, { state, questions }) => {
+  const models = judgeModels(env);
+  return models === null ? null : aiDecide(env, aiDeps(env), { surface: "truth", model: models.second, request: { state, questions }, deadlineMs: SECOND.DEADLINE_MS });
+};
+
+async function vetTwice(env, surface, vet, text, facts, fill) {
+  const first = vet(text, facts);
+  if (!first.ok || !guardOn(env, surface)) return first;
+  const raw = new Map(first.sentences.map((s) => [fill(s, facts), s]));
+  const flagged = await flagSentences(env, [...raw.keys()]);
+  return flagged.size ? vet(text, facts, { flagged: new Map([...flagged].map(([s, does]) => [raw.get(s), does])) }) : first;
+}
+
+async function answerTwice(env, surface, text, verdict) {
+  if (!verdict.ok || !guardOn(env, surface)) return verdict;
+  const flagged = await flagSentences(env, splitSentences(text));
+  return flagged.size ? FLOWS_ASK.refusedTwice(verdict, flagged) : verdict;
+}
 
 function briefFeedsAhead(env) {
   return env.DB ? FLOWS_LIVE.liveBriefFeeds(env.DB).catch(() => ({})) : null;
@@ -1543,7 +1587,7 @@ async function refreshFlowsSummary(env, at = Date.now()) {
     return;
   }
 
-  const verdict = FLOWS_ASK.guardAnswer(said.text, facts, { smallIntegers: false });
+  const verdict = await answerTwice(env, "board", said.text, FLOWS_ASK.guardAnswer(said.text, facts, { smallIntegers: false }));
   if (!verdict.ok) {
     const guard = verdict.invented ? "invented" : "forecast";
     await said.call.settle({ llm: false, guard }, verdict.rejected[0]);
@@ -1832,7 +1876,7 @@ async function generateNeuron(env, ticker, ctx, fingerprint, startedAt) {
   }
   if (parsed === null) {
     const prose = typeof lastText === "string" && !/[{}[\]]|"summary"|"ideas"/.test(lastText);
-    const verdict = prose && FLOWS_NEURON.proseIssue(lastText, "summary") === null ? FLOWS_ASK.guardAnswer(lastText, facts, guardOpts) : { ok: false };
+    const verdict = prose && FLOWS_NEURON.proseIssue(lastText, "summary") === null ? await answerTwice(env, "neuron", lastText, FLOWS_ASK.guardAnswer(lastText, facts, guardOpts)) : { ok: false };
     const guard = verdict.ok ? "ideas:unparsable" : refused || "ideas:unparsable";
     await lastCall.settle({ llm: verdict.ok, guard });
     await put(verdict.ok ? lastText : plain, own, verdict.ok, model, guard);
@@ -1844,7 +1888,7 @@ async function generateNeuron(env, ticker, ctx, fingerprint, startedAt) {
   let offending = "";
   if (parsed.summary) {
     const unsafe = FLOWS_NEURON.proseIssue(parsed.summary, "summary") !== null;
-    const verdict = unsafe ? { ok: false } : FLOWS_ASK.guardAnswer(parsed.summary, facts, guardOpts);
+    const verdict = unsafe ? { ok: false } : await answerTwice(env, "neuron", parsed.summary, FLOWS_ASK.guardAnswer(parsed.summary, facts, guardOpts));
     if (verdict.ok) { summary = parsed.summary; llm = true; }
     else {
       guard = unsafe ? "unsafe" : verdict.invented ? "invented" : verdict.mislabeled ? "mislabeled" : "forecast";
@@ -1933,7 +1977,7 @@ async function fallNoteFor(env, facts) {
     messages: [{ role: "system", content: system }, { role: "user", content: user }],
     opts: { maxTokens: FLOWS_FALL_NOTE.FALL_NOTE.maxTokens, temperature: FLOWS_FALL_NOTE.FALL_NOTE.temperature } });
   if (!said.text) return { by: "rule", guard: typeof said.guard === "string" ? said.guard : "unreachable", model: said.model || null };
-  const vet = FLOWS_FALL_NOTE.vetNote(said.text, facts);
+  const vet = await vetTwice(env, "fall", FLOWS_FALL_NOTE.vetNote, said.text, facts, FLOWS_FALL_NOTE.fillNote);
   if (!vet.ok) {
     const guard = vet.why === "unparsable" ? "fall:unparsable" : "fall:refused";
     await said.call.settle({ llm: false, guard }, vet.culprit);
@@ -1960,7 +2004,7 @@ async function fallDebriefSay(env, facts) {
     messages: [{ role: "system", content: system }, { role: "user", content: user }],
     opts: { maxTokens: FLOWS_FALL_DEBRIEF.FALL_DEBRIEF.maxTokens, temperature: FLOWS_FALL_DEBRIEF.FALL_DEBRIEF.temperature } });
   if (!said.text) return { by: "rule", guard: typeof said.guard === "string" ? said.guard : "unreachable", model: said.model || null };
-  const vet = FLOWS_FALL_DEBRIEF.vetDebrief(said.text, facts);
+  const vet = await vetTwice(env, "fall", FLOWS_FALL_DEBRIEF.vetDebrief, said.text, facts, FLOWS_FALL_DEBRIEF.fillDebrief);
   if (!vet.ok) {
     const guard = vet.why === "unparsable" ? "debrief:unparsable" : "debrief:refused";
     await said.call.settle({ llm: false, guard }, vet.culprit);
@@ -1998,7 +2042,7 @@ async function nowSayFor(env, facts) {
     messages: [{ role: "system", content: system }, { role: "user", content: user }],
     opts: { maxTokens: FLOWS_NOW.NOW_READ.maxTokens, temperature: FLOWS_NOW.NOW_READ.temperature } });
   if (!said.text) return { by: "rule", guard: typeof said.guard === "string" ? said.guard : "unreachable", model: said.model || null };
-  const vet = FLOWS_NOW.vetNow(said.text, facts);
+  const vet = await vetTwice(env, "now", FLOWS_NOW.vetNow, said.text, facts, FLOWS_NOW.fillNow);
   if (!vet.ok) {
     const guard = vet.why === "unparsable" ? "now:unparsable" : "now:refused";
     await said.call.settle({ llm: false, guard }, vet.culprit);
@@ -2024,7 +2068,7 @@ async function nightSayFor(env, facts) {
     messages: [{ role: "system", content: system }, { role: "user", content: user }],
     opts: { maxTokens: FLOWS_NIGHT.NIGHT_READ.maxTokens, temperature: FLOWS_NIGHT.NIGHT_READ.temperature } });
   if (!said.text) return { by: "rule", guard: typeof said.guard === "string" ? said.guard : "unreachable", model: said.model || null };
-  const vet = FLOWS_NIGHT.vetNight(said.text, facts);
+  const vet = await vetTwice(env, "night", FLOWS_NIGHT.vetNight, said.text, facts, FLOWS_NIGHT.fillNight);
   if (!vet.ok) {
     const guard = vet.why === "unparsable" ? "night:unparsable" : "night:refused";
     await said.call.settle({ llm: false, guard }, vet.culprit);
@@ -2033,6 +2077,30 @@ async function nightSayFor(env, facts) {
   const trimmed = trimmedGuard("night", vet.dropped);
   await said.call.settle({ llm: true, guard: trimmed });
   return { by: "model", raw: vet.raw, text: vet.text, model: said.model || null, guard: trimmed };
+}
+
+function marketSayDeps(env) {
+  return {
+    ai: () => cappedAi({ ...env, FLOWS_AI_DAILY_CAP_NEURONS: String(Math.floor(aiCapNeurons(env) * MARKET_SHARE)) }, aiMeter(env)),
+  };
+}
+
+async function marketSayFor(env, dossier, held) {
+  const chain = readChain(env);
+  if (!env.AI || !chain.length) return { ok: false, guard: "no-model" };
+  const deps = marketSayDeps(env), prompt = FLOWS_MARKET_ASK.marketPrompt(dossier, held);
+  let used = null, billed = null;
+  const said = await aiCall(env, aiDeps(env, deps.ai), { surface: "market", chain, messages: prompt.messages, opts: { ...prompt.opts, schema: prompt.schema }, onUsage: (model, usage) => { billed = model; used = usage; } });
+  const model = said.model || null, cost = FLOWS_READING.neuronCost(env, billed || model, used), neurons = cost ? cost.neurons : null;
+  if (!said.text) return { ok: false, guard: typeof said.guard === "string" ? said.guard : "unreachable", model, neurons };
+  const vet = FLOWS_MARKET_ASK.vetMarket(said.text, dossier, { themes: held });
+  if (!vet.ok) {
+    const guard = vet.why === "json" ? "market:unparsable" : "market:refused";
+    await said.call.settle({ llm: false, guard }, vet.why + " " + vet.detail);
+    return { ok: false, guard, model, neurons };
+  }
+  await said.call.settle({ llm: true, guard: null });
+  return { ok: true, reading: vet.reading, model, neurons };
 }
 
 function readingDeps(env, ctx, ticker, session) {
@@ -2044,6 +2112,7 @@ function readingDeps(env, ctx, ticker, session) {
     ai: () => cappedAi({ ...env, FLOWS_AI_DAILY_CAP_NEURONS: String(Math.floor(aiCapNeurons(env) * FLOWS_READING.READ_BUDGET_SHARE)) }, aiMeter(env)),
     modelLabel: modelName,
     describeGuard: (guard) => neuronProvenance({ llm: false, guard }),
+    ...(guardOn(env, "read") ? { flag: (sentences) => flagSentences(env, sentences), decide: (request) => supports(env, request) } : {}),
   };
   deps.call = (request) => aiCall(env, aiDeps(env, deps.ai), request);
   return deps;
@@ -2180,19 +2249,28 @@ async function tickerNeuron(env, ctx, ticker) {
   return reading();
 }
 
-const ASK_NOT_TICKERS = new Set(["IV", "OI", "ETF", "ETFS", "RSI", "ATR", "ADX", "GEX", "VRP", "DTE", "ITM", "OTM", "ATM", "CPI", "GDP", "FOMC", "EPS", "PE", "YTD", "IPO", "AI", "USD", "US", "VS", "PM", "AM", "ET", "UTC", "TRT", "CEO", "CFO", "SEC", "FED", "FAQ", "OK", "TA", "IV30"]);
+const ASK_NAMES_TTL_MS = 300000;
 
-function askTicker(question, subject) {
-  const text = typeof question === "string" ? question : "";
-  if (/[a-z]/.test(text)) {
-    for (const t of text.match(/\b[A-Z][A-Z0-9]{0,4}\b/g) || []) if (!ASK_NOT_TICKERS.has(t) && t.length >= 2) return t;
-  }
-  return subject;
+async function askNames(env) {
+  const held = state.askNames;
+  if (held && Date.now() - held.at < ASK_NAMES_TTL_MS) return held.table;
+  const stored = env.DB ? await readFlowsPayload(env, "names").catch(() => null) : null;
+  let body = null;
+  try { body = stored ? JSON.parse(stored.payload) : null; } catch { body = null; }
+  if (!body) return NO_NAMES;
+  const table = nameTable(body);
+  state.askNames = { at: Date.now(), table };
+  return table;
 }
 
-async function askDossier(env, ctx, subject, question, session) {
+async function askRead(env, question, subject) {
+  const table = await askNames(env), read = readAsked(question, { table, subject, today: easternDay(Date.now()), keyOf: keyOfWords, titleOf: (k) => (defOf(k) || {}).title || null });
+  const named = read.asks.flatMap((q) => q.names).find((n) => n.t);
+  return { table, read, ticker: named ? named.t : read.stop ? null : subject };
+}
+
+async function askDossier(env, ctx, ticker, question, session) {
   const none = { facts: [], promptFacts: [], about: null, rule: "" };
-  const ticker = askTicker(question, subject);
   if (ticker === null || !env.DB) return none;
   try {
     await ensureFlowsTables(env);
@@ -2229,13 +2307,13 @@ async function askQuestion(request) {
   const question = raw.slice(0, ASK_QUESTION_MAX);
   const page = FLOWS_TOOLS.askPage(body && body.page, body && body.view, body && body.sel, question);
   const subject = askSubject(body);
-  return { question, subject: subject === null && page && page.sel ? page.sel.ticker : subject, page };
+  return { question, subject: subject === null && page && page.sel ? page.sel.ticker : subject, page, site: Boolean(body && body.site === true) };
 }
 
 async function askPlan(env, question, subject, names, page = null) {
   const chain = readChain(env);
   if (!env.AI || !chain.length) return { plan: null, guard: "no-model" };
-  const { system, user } = FLOWS_TOOLS.planPrompt(question, subject, names, page);
+  const { system, user } = FLOWS_TOOLS.planPrompt(unheld(question), subject, names, page);
   const said = await aiCall(env, aiDeps(env), { surface: "plan", chain,
     messages: [{ role: "system", content: system }, { role: "user", content: user }],
     opts: { maxTokens: FLOWS_TOOLS.ASK_TOOL.maxTokens, temperature: FLOWS_TOOLS.ASK_TOOL.temperature, schema: FLOWS_TOOLS.planSchema(names) } });
@@ -2245,25 +2323,39 @@ async function askPlan(env, question, subject, names, page = null) {
   return { plan, guard: plan ? null : "plan:unparsable", model: said.model || null };
 }
 
-async function askTools(env, question, subject, session, page = null) {
+async function askTools(env, question, subject, session, page, asked, step, { site = false, signal = null } = {}) {
   const mode = FLOWS_TOOLS.askToolsMode(env);
-  if (mode === "off" || !env.DB) return { by: "off", ran: [], facts: [], silences: [] };
+  if (mode === "off" || !env.DB) return { by: "off", ran: [], facts: [], silences: [], views: [] };
   const fallOpen = FLOWS_FALL.fallOpen(env, rtIsOwner(rtSwitches(env), session && session.username));
   const names = fallOpen ? Object.keys(FLOWS_TOOLS.ASK_TOOLS) : FLOWS_TOOLS.OPEN_TOOLS;
-  let plan = null;
-  let by = "rule";
-  let guard = mode === "rule" ? "rule-mode" : null;
-  if (mode === "model") {
-    const asked = await askPlan(env, question, subject, names, page).catch(() => ({ plan: null, guard: "unreachable" }));
-    if (asked.plan) { plan = asked.plan; by = "model"; } else guard = asked.guard;
-  }
-  if (plan === null) plan = FLOWS_TOOLS.rulePlan(question, askTicker(question, subject), names, page);
-  const data = plan.length ? await askToolData(env, FLOWS_TOOLS.toolKeys(plan), { read: readFlowsPayload, label: modelName, fallOpen, fallDay: FLOWS_TOOLS.askedSession(question), ledger: readLedgerView }) : {};
-  const out = FLOWS_TOOLS.runTools(plan, page && page.sel ? { ...data, sel: page.sel } : data);
-  return { by, guard, ran: out.ran, facts: out.facts, silences: out.silences };
+  const source = { read: readFlowsPayload, readMany: FLOWS_STORE.readMany, label: modelName, fallOpen, fallDay: FLOWS_TOOLS.askedSession(question), ledger: readLedgerView, names: asked.table };
+  return lookUp({
+    question, read: asked.read, subject: asked.ticker, page, names, step, signal,
+    plan: mode === "model" && !site ? () => askPlan(env, question, subject, names, page) : null,
+    gather: (keys) => askToolData(env, keys, source),
+  });
 }
 
-async function askAnswer(question, env, index, updatedAt, subject, ctx, session, page = null) {
+const ASK_BRIEF_RULE = "The site draws these figures beside your answer, so write at most two sentences.";
+
+const askAnswer = async (...args) => json(await askBody(...args));
+
+const askSteps = (question, env, subject, ctx, session, page, site = false) =>
+  askBar({
+    question, site, ctx,
+    read: () => askRead(env, question, subject),
+    look: (asked, o) => askTools(env, question, subject, session, page, asked, o.step, o),
+    onError: (error) => {
+      if (!(error instanceof HttpError)) logFailure("error", "ask failed", { surface: "ask" }, error);
+      return error instanceof HttpError ? { code: error.code, message: error.message } : { code: "internal", message: "The answer could not be finished." };
+    },
+  });
+
+async function askBody(question, env, index, updatedAt, subject, ctx, session, page = null, ready = null) {
+  const asked = ready ? ready.asked : await askRead(env, question, subject);
+  const looking = ready ? ready.looking : askTools(env, question, subject, session, page, asked, null);
+  looking.catch(() => {});
+  const digging = askDossier(env, ctx, asked.ticker, question, session);
 
   let pool = index;
   let neuronFacts = 0;
@@ -2283,7 +2375,7 @@ async function askAnswer(question, env, index, updatedAt, subject, ctx, session,
   }
   const sel = FLOWS_ASK.selectFacts(pool, question,
     subject === null ? undefined : { subject: { tickers: [subject] } });
-  const [dossier, tools] = await Promise.all([askDossier(env, ctx, subject, question, session), askTools(env, question, subject, session, page)]);
+  const [dossier, tools] = await Promise.all([digging, looking]);
   const { picked: selected, withheld, capped } = sel;
   const picked = (dossier.facts.length ? selected.concat(dossier.facts) : selected).concat(tools.facts);
   const why = (dossier.facts.length ? sel.why + " Plus " + dossier.facts.length + (dossier.facts.length === 1 ? " fact" : " facts") + " from the company dossier." : sel.why) +
@@ -2300,6 +2392,8 @@ async function askAnswer(question, env, index, updatedAt, subject, ctx, session,
     answer: plain, llm: false, guard: null, why, capped,
 
     withheld: withheld || null,
+    lead: stopSaid(asked.read.stop),
+    matched: (sel.matched || 0) + dossier.facts.length + tools.facts.length,
 
     subject: sel.subjectApplied && subject ? subject : null,
     subjectApplied: sel.subjectApplied === true,
@@ -2307,20 +2401,23 @@ async function askAnswer(question, env, index, updatedAt, subject, ctx, session,
     neuronFacts,
     dossierFacts: dossier.facts.length,
     tools: { by: tools.by, guard: tools.guard || null, ran: tools.ran, facts: tools.facts.length, silences: tools.silences },
+    views: tools.views,
     facts: picked, silences: index.silences || null,
     briefUpdatedAt: updatedAt || null, model: null, note: null, spend,
     session: age,
   };
 
+  if (tools.stop) return { ...base, answer: base.lead, facts: [], matched: 0 };
+
   const chain = chainFor(env, "ask");
   if (!env.AI || !chain.length) {
-    return json({ ...base,
+    return ({ ...base,
       note: "No model is configured for this site, so this reading is the " +
         "pipeline's own wording. Every figure in it was measured." });
   }
 
-  const built = FLOWS_ASK.promptFor((dossier.facts.length ? selected.concat(dossier.promptFacts) : selected).concat(tools.facts), framed, age);
-  const system = dossier.facts.length ? built.system + "\n\n" + dossier.rule : built.system;
+  const built = FLOWS_ASK.promptFor((dossier.facts.length ? selected.concat(dossier.promptFacts) : selected).concat(tools.facts), unheld(framed), age);
+  const system = [built.system, dossier.facts.length ? dossier.rule : null, tools.views.length ? ASK_BRIEF_RULE : null].filter(Boolean).join("\n\n");
   const user = dossier.about ? built.user + "\n\n" + dossier.about : built.user;
   let afterCall = null;
   let answered = false;
@@ -2355,32 +2452,34 @@ async function askAnswer(question, env, index, updatedAt, subject, ctx, session,
         "other than this site drew on the same account today. Cloudflare is the " +
         "authority and the meter is not: it can only ever see this site's own calls."
       : told;
-    return json({ ...base, spend: meter, note: say, model, llmFailure: failed.why,
+    return ({ ...base, spend: meter, note: say, model, llmFailure: failed.why,
       spendDisagrees: disagrees });
   }
 
   const generated = said.text;
   if (!generated) {
-    return json({ ...base, spend: afterCall || base.spend, model,
+    return ({ ...base, spend: afterCall || base.spend, model,
       note: emptyNote(said.attempts) +
         ", so this reading is the pipeline's own wording. Every figure in it was measured." });
   }
 
-  const guard = FLOWS_ASK.guardAnswer(generated, picked);
-  await said.call.settle(guard.ok ? { llm: true, guard: null } : { llm: false, guard: guard.forecast ? "forecast" : "invented" }, guard.ok ? "" : guard.rejected[0]);
+  const guard = await answerTwice(env, "ask", generated, FLOWS_ASK.guardAnswer(generated, picked));
+  await said.call.settle(guard.ok ? { llm: true, guard: null } : { llm: false, guard: guard.advice ? "advice" : guard.forecast ? "forecast" : "invented" }, guard.ok ? "" : guard.rejected[0]);
   if (!guard.ok) {
 
-    return json({ ...base, spend: afterCall || base.spend, model, fallback, guard,
+    return ({ ...base, spend: afterCall || base.spend, model, fallback, guard,
 
       note: "The generated wording was discarded: " +
-        (guard.forecast
+        (guard.advice
+          ? "it told you what to do, and this page states what was measured and gives no advice."
+          : guard.forecast
           ? "it claimed what the market is going to do, and this page states what was " +
             "measured and what is already on the calendar."
           : "it stated a figure that appears in none of the measurements it was given, " +
             "which means it was computed rather than quoted.") +
         " What follows is the pipeline's own wording, and every figure in it was measured." });
   }
-  return json({ ...base, spend: afterCall || base.spend,
+  return ({ ...base, spend: afterCall || base.spend,
     answer: generated, llm: true, model, fallback, guard });
 }
 
@@ -2568,22 +2667,49 @@ async function quoteResponse(env, ctx, ticker, allowed) {
 
 const OVERLAID = Object.freeze({ pulse: "live:market", flowalerts: "live:alerts", news: "live:news" });
 
-async function readWithOverlay(env, key) {
+const isFlowsOwner = (env, session) => rtIsOwner(rtSwitches(env), session && session.username);
+
+const judgedName = (env, session, ticker) => (env.DB && judgeOpen(env, isFlowsOwner(env, session))
+  ? ensureFlowsTables(env).then(() => viewRow(env.DB)).then((view) => nameView(view, ticker, Date.now(), FLOWS_LIVE.memoizedClock(Date.now()))).catch(() => null) : null);
+
+async function judgeFiring(env, ctx, at) {
+  if (judgeMode(env) === "off") return { skipped: "off" };
+  await ensureFlowsTables(env);
+  const keep = (promise) => ctx.waitUntil(promise);
+  const deps = { ai: () => cappedAi(env, aiMeter(env, AI_JUDGE_SHARE)) };
+  const ask = Boolean(env && env.AI) ? (surface, model, request) => aiDecide(env, aiDeps(env, deps.ai), { surface, model, request, keep }) : null;
+  return judgeTick(env, at, { ask, clock: FLOWS_LIVE.memoizedClock(at) });
+}
+
+const judgedNews = (row, now, clock) => {
+  const view = row ? readView(row.ideas) : null;
+  return (body) => withJudged(body, view, newsKey, now, clock);
+};
+
+const withShape = (stored, shape) => {
+  if (!stored || typeof stored.payload !== "string") return stored;
+  try { return { ...stored, payload: JSON.stringify(shape(JSON.parse(stored.payload))) }; } catch { return stored; }
+};
+
+async function readWithOverlay(env, key, session = null) {
   if (!env.DB) return { stored: null, overlaid: null, failed: true };
   await ensureFlowsTables(env);
   const now = Date.now();
-  const rows = await FLOWS_LIVE.readOverlayRows(env.DB, key, OVERLAID[key], now).catch(() => null);
+  const judged = key === "news" && judgeOpen(env, isFlowsOwner(env, session));
+  const rows = await FLOWS_LIVE.readOverlayRows(env.DB, key, OVERLAID[key], now, judged ? env.DB.prepare(VIEW_SQL) : null).catch(() => null);
   if (!rows) {
     const trace = {};
     const stored = await readFlowsPayload(env, key, trace);
     return { stored, overlaid: null, failed: !!trace.failed };
   }
-  const { nightly: stored, live, clock } = rows;
+  const { nightly, live, clock } = rows;
+  const shape = judged ? judgedNews(rows.beside, now, clock) : undefined;
+  const stored = judged ? withShape(nightly, shape) : nightly;
   if (!live) return { stored, overlaid: null, failed: false };
   try {
     const overlaid = key === "flowalerts"
       ? FLOWS_LIVE.overlayFlowalerts(stored ? { session: stored.fresh && stored.fresh.session } : null, live, now, clock)
-      : key === "news" ? FLOWS_LIVE.overlayNews(stored, live, now, clock, { json })
+      : key === "news" ? FLOWS_LIVE.overlayNews(stored, live, now, clock, { json, shape })
         : stored ? FLOWS_LIVE.overlayPulse(stored, live, now, clock, { json }) : null;
     return { stored, overlaid, failed: false };
   } catch {
@@ -3507,14 +3633,16 @@ const ROUTER = createRouter(flowsReadRows({ readServed, readFlowsPayload, readWi
   absentKey, cardWithEngine, briefWithLive, briefFeedsAhead, nightlyFreshHeaders, splitEngineMark: SPLIT_ENGINE_MARK,
   positioningOpen: (env, session) => positioningMode(env, Boolean(session) && rtIsOwner(rtSwitches(env), session.username)),
   erClosed: (env, session) => !eventRiskOpen(env, rtIsOwner(rtSwitches(env), session.username)),
-  pickCards: (env, keys, part) => FLOWS_STORE.pick(env, keys, part), readLiveRows: FLOWS_LIVE.readLiveRows }),
+  pickCards: (env, keys, part) => FLOWS_STORE.pick(env, keys, part), readLiveRows: FLOWS_LIVE.readLiveRows, judgedName }),
+flowsHeadlinesRows({ ensureFlowsTables, readDay: viewRow, readName, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username), clockOf: (at) => FLOWS_LIVE.memoizedClock(at) }),
 flowsDeskRows({ scRefreshAllowed, vendorGate, serveCachedVendorRead, buildChainPayload, buildStrategyContext, buildStrategyExpiry, quoteResponse }),
 flowsBarsRows({ vendorGate, serveCachedVendorRead, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username), readClock: sessionClock, ttlFor: copyTtl, failTtlFor: failTtl, now: chainReadMs, flights: state.barsFlights }),
 flowsFlowlabRows({ vendorGate, serveCachedVendorRead, readServed, passthrough, builders: FLOWLAB_BUILDERS, now: chainReadMs, flights: state.flowlabFlights,
   isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
-flowsAiRows({ askSpend, summaryResponse, readFlowsSummary, neuronProvenance, ensureFlowsTables, dossierResponse, askQuestion, askAnswer,
+flowsAiRows({ askSpend, summaryResponse, readFlowsSummary, neuronProvenance, ensureFlowsTables, dossierResponse, askQuestion, askAnswer, askSteps,
   readFlowsPayload, briefWithLive, askFloodPeriodS: ASK_FLOOD_PERIOD_S, aiCap: FLOWS_READING.aiCapOf,
   neuronLive: (env, session) => readNowBody(env, { label: modelName, owner: rtIsOwner(rtSwitches(env), session && session.username) }) }),
+flowsMarketReadRows({ ensureFlowsTables, modelName, marketMode, marketBody, readMarketRow }),
 flowsIngestRows({ store: FLOWS_STORE, ensureFlowsTables, storeGone, passthrough, sealsLeft: (env) => MEMBER_STORE.sealsLeft(env, memberSecrets(env)) }),
 flowsReadyRows({ store: FLOWS_STORE, ensureFlowsTables, readClock: FLOWS_LIVE.readClock, railReadiness,
   isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
@@ -4304,6 +4432,7 @@ export default {
       })();
       guard("flows rth tick failed", pass);
       guard("flows neuron live read failed", pass.catch(() => null).then(() => nowReadTick(env, at, { say: (facts) => nowSayFor(env, facts) })));
+      guard("flows judge failed", pass.catch(() => null).then(() => judgeFiring(env, ctx, at)));
       return;
     }
     if (job === "focus") {
@@ -4324,16 +4453,24 @@ export default {
 
     guard("market refresh failed", refreshMarketSnapshotIfDue(env, at));
 
-    guard("flows premarket news failed", (async () => {
+    const early = (async () => {
       if (!FLOWS_LIVE.premarketNewsOn(env) || !FLOWS_LIVE.premarketNewsDue(at, FLOWS_LIVE.memoizedClock(at))) return;
       await ensureFlowsTables(env);
       return FLOWS_LIVE.premarketNewsTick(env, at, { fetchVendor: (p, params) => uwFetch(env, p, params, { deadlineMs: LIVE_BUDGET.tier1TimeoutMs }) });
-    })());
+    })();
+    guard("flows premarket news failed", early);
+    guard("flows judge failed", early.catch(() => null).then(() => judgeFiring(env, ctx, at)));
 
     guard("flows neuron overnight read failed", (async () => {
       if (FLOWS_NIGHT.nightMode(env) === "off") return;
       await ensureFlowsTables(env);
       return nightReadTick(env, at, { say: (facts) => nightSayFor(env, facts) });
+    })());
+
+    guard("flows market reading failed", (async () => {
+      if (marketMode(env) === "off") return;
+      await ensureFlowsTables(env);
+      return marketReadTick(env, at, { say: (dossier, held) => marketSayFor(env, dossier, held) });
     })());
 
     guard("flows waterfall archive failed", (async () => {
@@ -4358,6 +4495,7 @@ export default {
         await FLOWS_LIVE.pruneLedger(env, at);
         await pruneAiOutcomes(env, at);
         await pruneAiHolds(env, at);
+        await pruneJudge(env, at);
         await pruneAttemptLedgers(env, at);
         await pruneLoginFailures(env, at);
         const swept = await MEMBER_STORE.housekeeping(env, at, memberSecrets(env));
@@ -4375,6 +4513,7 @@ export default {
       return out;
     };
     try {
+      await notePreview(request, env, url);
       const response = await route(request, env, url, ctx);
       rememberLastGood(request, url, response, ctx);
       return done(response);

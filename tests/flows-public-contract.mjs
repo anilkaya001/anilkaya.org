@@ -131,9 +131,11 @@ for (const [route, name] of [["/flows/about/", "about"]]) {
   ok(unlisted(html.replace(/<li><strong>Moves<\/strong>.*?<\/li>/, "")).join(",") === "moves", "PLANTED WRONG BUILD caught: an about page that forgot Moves is named");
   ok(unlisted(html.replace(/<li><strong>Events<\/strong>.*?<\/li>/, "").replace(/<li><strong>Political<\/strong>.*?<\/li>/, "")).join(",") === "events,political", "and one that forgot two pages names both");
   const keys = html.slice(html.indexOf('id="aKeys"'), html.indexOf('id="aAccess"'));
-  ok(/<kbd>Ctrl<\/kbd> <kbd>K<\/kbd>/.test(keys) && /<kbd>\?<\/kbd>/.test(keys) && /<kbd>Esc<\/kbd>/.test(keys), "the about page's keyboard section names Ctrl K, ? and Esc");
+  ok(/<kbd>Ctrl<\/kbd> <kbd>K<\/kbd>/.test(keys) && /<kbd>\/<\/kbd>/.test(keys) && /<kbd>\?<\/kbd>/.test(keys) && /<kbd>Alt<\/kbd>/.test(keys) && /<kbd>Esc<\/kbd>/.test(keys), "the about page's keyboard section names Ctrl K, /, ?, Alt and Esc");
   const pages = readRepo("shared/flows-pages.js");
-  ok(pages.includes('aria-keyshortcuts="Meta+K Control+K"') && pages.includes('aria-keyshortcuts="?"'), "and the shell really declares those two shortcuts, so the section cannot describe keys nothing answers");
+  ok(pages.includes('aria-keyshortcuts="Meta+K Control+K /"'), "and the shell really declares the bar's shortcuts, so the section cannot describe keys nothing answers");
+  const bar = readRepo("assets/js/flows-bar.js");
+  ok(/e\.key !== "\?"/.test(bar) && /e\.key === "Alt"/.test(bar) && /pointerType !== "touch"/.test(bar), "and the bar binds the question mark, Alt and the long press");
   const ui = readRepo("assets/js/flows-ui.js");
   ok(/\(e\.metaKey \|\| e\.ctrlKey\)[^\n]*"k"/.test(ui) && /e\.key === "Escape"/.test(ui), "the kernel binds Ctrl or Command K and Escape");
 }

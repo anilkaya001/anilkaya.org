@@ -101,7 +101,7 @@
 
   const DECK = Object.freeze([
     ["Volatility", "implied, 30 days", [["In its own year", "ivp", (v) => Math.round(v) + " of 100", 0, 100], ["Over one day", "dIv1d", (v, F) => F.signed(v * 100, 1)], ["Over one week", "dIv1w", (v, F) => F.signed(v * 100, 1)], ["7d over 30d", "fs", (v, F) => F.pct(v, 1, true)]]],
-    ["Size of a move", "of its price", [["Typical day", "sig", (v, F) => "\u00b1" + F.pct(v, 2)], ["True range", "atr", (v, F) => F.pct(v, 1)], ["Priced, a week", "im5", (v, F) => "\u00b1" + F.pct(v, 1)], ["Priced, a month", "im30", (v, F) => "\u00b1" + F.pct(v, 1)]]],
+    ["Size of a move", "of its price", [["Typical day", "sig", (v, F) => "\u00b1" + F.pct(v, 2)], ["True range", "atr", (v, F) => F.pct(v, 1)], ["Implied, 5 sessions", "iv30", (v, F) => "\u00b1" + F.pct(v * Math.sqrt(5 / 252), 1)], ["Implied, 21 sessions", "iv30", (v, F) => "\u00b1" + F.pct(v * Math.sqrt(21 / 252), 1)]]],
     ["Dealers", "of a day\u2019s volume", [["Delta per 1%", "dex", (v, F) => F.pct(v, 0, true)], ["Vanna per 1%", "vanna", (v, F) => F.pct(v, 2, true)], ["Flow delta", "dDelta", (v, F) => F.pct(v, 2, true)]]],
     ["Flow and trend", "this session", [["Premium tilt", "tilt", (v, F) => F.pct(v, 0, true)], ["Less its sector", "secDiv", (v, F) => F.pct(v, 0, true)], ["In its bands", "bb", (v, F) => F.pct(v, 0)], ["Next report", "ed", (v) => Math.round(v) + (Math.round(v) === 1 ? " session" : " sessions")]]],
   ]);

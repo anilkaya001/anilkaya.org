@@ -556,6 +556,8 @@ const WORLDS = {
   },
   async page(go, rule) {
     const w = await go({ hash: "#m-days", api: api() });
+    rule("the page goes to the sheet", await w.until(() => window.scrollY > 200, null, 220));
+    await w.page.evaluate(() => { const above = document.getElementById("m-movelab"); above.style.minHeight = above.getBoundingClientRect().height + 400 + "px"; });
     rule("the sheet is drawn in the one-page view", await painted(w, 220));
     await w.run(2500, 150);
     const at = await w.page.evaluate(() => { const m = document.getElementById("m-days").getBoundingClientRect(), bar = [...document.querySelectorAll("#fxIndex, .fx-bar, .flows-bar, header")].filter((n) => /sticky|fixed/.test(getComputedStyle(n).position)).reduce((a, n) => Math.max(a, n.getBoundingClientRect().bottom), 0); return { top: m.top, bar, tall: innerHeight }; });

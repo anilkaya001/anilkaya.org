@@ -981,18 +981,21 @@ const near = (a, b, eps, msg) => { assert.ok(Math.abs(a - b) <= eps, `${msg} —
 
 {
   const root = new URL("../", import.meta.url);
+  const told = (src) => /\bon the feed's convention \(dealers long calls, short puts\)/i.test(src);
   const readers = [];
   for (const [dir, ext] of [["shared/", /\.js$/], ["assets/js/", /\.js$/], ["scripts/", /\.mjs$/], ["scripts/flows-legs/", /\.mjs$/]]) {
     for (const f of readdirSync(new URL(dir, root))) {
       if (!ext.test(f) || /\.bundle\.js$/.test(f) || f === "flows-card.js" || (dir === "scripts/" && f === "flows-pipeline.mjs")) continue;
       const src = readFileSync(new URL(dir + f, root), "utf8");
-      if (/surface\??\.oi\b|\.oi\??\.(gamma|charm|vanna)\b|SURFACE_OI_LEGS/.test(src) && !src.includes("on the feed's convention (dealers long calls, short puts)")) readers.push(dir + f);
+      if (/surface\??\.oi\b|\.oi\??\.(gamma|charm|vanna)\b|SURFACE_OI_LEGS/.test(src) && !told(src)) readers.push(dir + f);
     }
   }
   ok(readers.length === 0,
      "no AI fact, chart, brief or card consumer reads the stored open-interest grids until the registry ids of P3-19 exist " +
      "(or a reader labels them the feed's with the dealer clause); the nightly's shedder is their one writer besides the card builder, " +
      `and these read them: ${readers.join(", ")}`);
+  const said = readFileSync(new URL("shared/flows-ask-gamma.js", root), "utf8"), bare = said.replace("On the feed's convention (dealers long calls, short puts), dealers", "Dealers");
+  ok(told(said) && bare !== said && !told(bare), "the bar's gamma by strike opens on whose convention it is, and a build that leaves the clause out is a reader without it");
 }
 
 {

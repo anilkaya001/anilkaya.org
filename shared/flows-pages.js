@@ -1,4 +1,4 @@
-export const ASSET_VERSION = "552";
+export const ASSET_VERSION = "555";
 
 import { RELEASE } from "./flows-release.js";
 import { toolPlates } from "./flows-about-art.js";
@@ -14,6 +14,7 @@ import { politicalBody, POLITICAL_DESCRIPTION, POLITICAL_SCRIPTS } from "./flows
 import { rotationPageBody, ROTATION_DESCRIPTION, ROTATION_SCRIPTS } from "./flows-page-rotation.js";
 import { HORIZON_SESSIONS } from "./flows-horizon.js";
 import { marketBody, MARKET_DESCRIPTION } from "./flows-page-market.js";
+import { marketReadGroup } from "./flows-market-mount.js";
 import { boardsBody, BOARD_VIEWS, BOARDS_READS, MINE_READS } from "./flows-page-boards.js";
 import { eventsBody, EVENTS_DESCRIPTION, EVENTS_SCRIPTS, EVENTS_DEFER } from "./flows-page-events.js";
 import { macroBody, MACRO_DESCRIPTION, MACRO_STYLES, MACRO_SCRIPTS, MACRO_DEFER } from "./flows-page-macro.js";
@@ -226,9 +227,10 @@ const tabKeys = (id) => ALONE.filter((p) => p.tab === id).map((p) => p.key);
 
 export const FLOWS_TABS = Object.freeze([
   { href: "/flows/", label: "Home", glyph: "home", keys: ["overview"] },
-  { href: "/flows/long/", label: "Boards", glyph: "boards", group: "railBoards", keys: [...groupKeys("railBoards"), "watch", ...tabKeys("railBoards")] },
-  { href: "/flows/ticker/", label: "Search", glyph: "search", keys: ["ticker"], search: true },
+  { href: "/flows/long/", label: "Boards", glyph: "boards", group: "railBoards", keys: [...groupKeys("railBoards"), ...tabKeys("railBoards")] },
+  { href: "/flows/ticker/", label: "Search", glyph: "neuron", keys: ["ticker"], search: true },
   { href: "/flows/market/", label: "Market", glyph: "market", group: "railMarket", keys: [...groupKeys("railMarket"), ...tabKeys("railMarket")] },
+  { href: "/flows/watch/", label: "Watch", glyph: "star", keys: ["watch"] },
 ].map((tab) => Object.freeze({ ...tab, keys: Object.freeze(tab.keys) })));
 
 const TABS = FLOWS_TABS;
@@ -313,41 +315,48 @@ const toolbar = (title, active, hero, lead = "") => `
           aria-expanded="false" aria-label="Sidebar">${glyph("sidebar")}</button>
   <span class="fx-bar-t" id="fxBarT" aria-hidden="true">${title}</span>${lead}
   <span class="fx-bar-sp"></span>
-  <a class="fx-search" id="fxSearch" href="/flows/ticker/" aria-haspopup="dialog" aria-label="Search"
-     aria-keyshortcuts="Meta+K Control+K">${glyph("search")}<span class="fx-search-l">Search</span><kbd>&#8984;K</kbd></a>${dockTab(active)}
+  <a class="fx-search" id="fxSearch" href="/flows/ticker/" aria-haspopup="dialog" aria-label="Search or ask"
+     aria-keyshortcuts="Meta+K Control+K /">${glyph("neuron")}<span class="fx-search-l">Search or ask</span><kbd>&#8984;K</kbd></a>
   <button type="button" class="ui-fresh" id="fxFresh" data-state="pending"
           aria-haspopup="dialog" aria-label="Freshness">${glyph("pending")}<span class="fx-fresh-l">Session</span></button>
 </header>`;
 
 const tabbar = (active) => `
 <nav class="fx-tabs" id="fxTabs" aria-label="Sections">${TABS.map((t) => `
-  <a href="${t.href}"${t.search ? " data-fx-search" : ""}${t.keys.includes(active) ? ' aria-current="true"' : ""}>${glyph(t.glyph)}<span>${t.label}</span></a>`).join("")}
-  ${active === "ask"
-    ? `<a href="/flows/ask/" aria-current="true">${glyph("neuron")}<span>Ask</span></a>`
-    : `<button type="button" id="fxTabAsk" class="fx-tab-ask" aria-controls="askDockPanel" aria-expanded="false">${glyph("neuron")}<span>Ask</span></button>`}
+  <a href="${t.href}"${t.search ? ' data-fx-search aria-haspopup="dialog" aria-label="Search or ask"' : ""}${t.keys.includes(active) ? ' aria-current="true"' : ""}>${glyph(t.glyph)}<span>${t.label}</span></a>`).join("")}
 </nav>`;
 
-const dockTab = (active) => (active === "ask" ? "" : `
-  <button type="button" class="ak-dock-tab" id="askDockTab"
-          aria-expanded="false" aria-controls="askDockPanel"
-          aria-keyshortcuts="?" title="Ask about what has been published — press ? to open">${glyph("neuron")}<span class="ak-dock-tab-l">Ask</span><span class="ak-dock-tab-k" aria-hidden="true">?</span></button>`);
+const BAR_OPEN = "overview long short watch market network now desk strategy ticker events political atlas about";
 
-const dock = (active) => (active === "ask" ? "" : `
-<aside class="ak-dock" id="askDock" data-src="${v("/assets/js/flows-ask.js")}" data-css="${v("/assets/css/flows-ask.css")} ${v("/assets/css/flows-nn.css")}">
-  <div class="ak-dock-scrim" hidden></div>
-  <div class="ak-dock-panel" id="askDockPanel" role="complementary"
-       aria-label="Ask about the published readings" hidden tabindex="-1">
-    <div class="ak-dock-head nn-host" id="askDockHead" data-nn="off">
-      <i class="nn-edge is-line" aria-hidden="true"><i></i><i></i><i></i><i></i></i>
-      <p class="ak-dock-title">${glyph("neuron")}Ask</p>
-      <button type="button" class="ak-dock-close lx-x" aria-label="Close the assistant">${glyph("x")}</button>
-    </div>
-    <p class="visually-hidden" id="askStatus" role="status"></p>
-    <div id="askApp" data-mode="dock"></div>
+const BAR_CHART = `<i hidden data-defer="bar-ask" data-src="${v("/assets/js/flows-chart.js")}"></i>
+`;
+
+const barDialog = (active) => `
+<dialog class="ui-pal qb" id="fxPal" aria-label="Search or ask" data-mode="find">
+  <div class="ui-pal-in qb-in nn-host" id="fxPalN" data-nn="idle">
+    <i class="nn-edge is-line" aria-hidden="true"><i></i><i></i><i></i><i></i></i>
+    ${glyph("neuron")}
+    <input id="fxPalQ" type="search" placeholder="Name, code or question" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" maxlength="400" enterkeyhint="go" aria-label="Name, code or question" role="combobox" aria-expanded="true" aria-controls="fxPalL" aria-autocomplete="list">
+    <button type="button" class="fx-iconbtn qb-x" id="fxPalX" aria-label="Close">${glyph("x")}</button>
   </div>
-</aside>
-<i class="nn-host nn-veil" id="nnScreen" data-nn="off" aria-hidden="true"><i class="nn-edge"><i></i><i></i><i></i><i></i></i></i>
-<script src="${v("/assets/js/flows-dock.js")}" defer></script>`);
+  <div class="qb-b" id="fxPalB">
+    <ul class="ui-pal-list" id="fxPalL" role="listbox" aria-label="Results"></ul>
+  </div>
+</dialog>
+<i hidden data-defer="bar" data-src="${v("/assets/js/flows-bar-kit.bundle.js")}" data-css="${v("/assets/css/flows-bar.css")} ${v("/assets/css/flows-nn.css")}" data-open="${BAR_OPEN}"></i>
+<i hidden data-defer="bar" data-src="${v("/assets/js/flows-bar.js")}"></i>
+<i hidden data-defer="bar-read" data-src="${v("/assets/js/flows-bar-read.bundle.js")}"></i>
+<i hidden data-defer="bar-read" data-src="${v("/assets/js/flows-bar-row.js")}"></i>
+${BAR_CHART}<i hidden data-defer="bar-ask" data-src="${v("/assets/js/flows-bar-views.js")}" data-css="${v("/assets/css/flows-bar-ask.css")} ${v("/assets/css/flows-bar-views.css")}"></i>
+<i hidden data-defer="bar-ask" data-src="${v("/assets/js/flows-bar-ask.js")}"></i>
+<i hidden data-defer="define" data-src="${v("/assets/js/flows-define.bundle.js")}"></i>
+<i hidden data-defer="define" data-src="${v("/assets/js/flows-bar-define.js")}"></i>`;
+
+export function barShell(html, open) {
+  if (typeof html !== "string" || !Array.isArray(open)) return html;
+  const words = open.filter((w) => /^[a-z0-9]{1,16}$/.test(w)).join(" "), charted = /<script[^>]*\/assets\/js\/flows-chart\.js/.test(html);
+  return (charted ? html.replace(BAR_CHART, "") : html).replace(`data-open="${BAR_OPEN}"`, () => `data-open="${words}"`);
+}
 
 export function modelName(id) {
   if (typeof id !== "string" || !id) return "a language model";
@@ -448,7 +457,7 @@ function neuronVerdict(summary) {
           <span class="ui-state hm-mark" data-state="quiet" title="Quiet" aria-label="Quiet: the written summary for this session has not been generated yet.">${glyph("quiet")}</span></div>
       </div>
     </div>
-    <button type="button" class="hm-ask" aria-controls="askDockPanel">${glyph("neuron")}<span>Ask Neuron</span></button>
+    <button type="button" class="hm-ask" data-fx-search>${glyph("neuron")}<span>Ask Neuron</span></button>
   </section>`;
   }
   const text = String(summary.text).trim();
@@ -476,7 +485,7 @@ function neuronVerdict(summary) {
     : `${rest ? `<p class="hm-verdict-rest">${escapeHTML(rest)}</p>` : ""}
       <p class="hm-verdict-src"${summary.llm && summary.model ? ` title="${escapeHTML(summary.model)}"` : ""}>${neuronProvenance(summary)}</p>`}
     </div>
-    <button type="button" class="hm-ask" aria-controls="askDockPanel">${glyph("neuron")}<span>Ask Neuron</span></button>
+    <button type="button" class="hm-ask" data-fx-search>${glyph("neuron")}<span>Ask Neuron</span></button>
   </section>`;
 }
 
@@ -503,7 +512,7 @@ ${lead}
 ${body}
 </main>
 ${tabbar(active)}
-${dock(active)}`;
+${barDialog(active)}`;
 };
 
 export function loginPage({ error = "", name = "" } = {}) {
@@ -622,8 +631,9 @@ ${doorHero()}
   <section aria-labelledby="aKeys">
     <h2 id="aKeys">Keyboard</h2>
     <ul>
-      <li><kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>&#8984;</kbd> <kbd>K</kbd> on a Mac) opens the search for a name.</li>
-      <li><kbd>?</kbd> opens Ask, and <kbd>Esc</kbd> closes whatever is open.</li>
+      <li><kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>&#8984;</kbd> <kbd>K</kbd> on a Mac) or <kbd>/</kbd> opens the bar. Type a name, a code or a question.</li>
+      <li><kbd>?</kbd> explains the figure in focus. Hold <kbd>Alt</kbd> to light every figure you can ask about. On a phone, press and hold one.</li>
+      <li><kbd>Esc</kbd> closes whatever is open.</li>
       <li>Tabs and switches take the arrow keys, <kbd>Home</kbd> and <kbd>End</kbd>.</li>
     </ul>
   </section>
@@ -706,7 +716,7 @@ const HOME_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Se
 const daysInWords = (text, year) => String(text).replace(/\b(20\d\d)-(\d\d)-(\d\d)\b/g, (iso, y, m, d) => (HOME_MONTHS[m - 1] ? HOME_MONTHS[m - 1] + " " + Number(d) + (y === year ? "" : ", " + y) : iso));
 const homeWord = (now) => { const p = phaseAt(now); return p && (p.phase === "rth" || lastCompletedSession(now) === p.day) ? "Today" : "Last session"; };
 
-function neuronBento(summary, year) {
+function neuronBento(summary, year, read = false) {
   const has = Boolean(summary && typeof summary.text === "string" && summary.text.trim());
   const orb = `<span class="hm-verdict-g nn-orb nn-mirror is-44" aria-hidden="true"><i></i><i></i><i></i>${glyph("neuron")}</span>`;
   if (!has) {
@@ -733,8 +743,9 @@ function neuronBento(summary, year) {
   const llm = night ? night.llm : summary.llm;
   const said = night ? night.more : rest;
   const lead = said && (night ? night.head : headline).length <= 64;
+  const day = read ? /^day\|(\d{4}-\d{2}-\d{2})\|/.exec(String(summary.fingerprint || "")) : null;
   return `
-    <section class="ui-card hm-verdict nn-host${llm ? " is-llm" : ""}" id="hmVerdict" data-page="now" data-nn="${llm ? "idle" : "plain"}"${night ? night.attrs : ""}${lead ? " data-lead" : ""} aria-labelledby="hmVerdictT">${llm ? '<i class="nn-edge" aria-hidden="true"><i></i><i></i><i></i><i></i></i>' : ""}
+    <section class="ui-card hm-verdict nn-host${llm ? " is-llm" : ""}" id="hmVerdict" data-page="now" data-nn="${llm ? "idle" : "plain"}"${night ? night.attrs : ""}${lead ? " data-lead" : ""}${day ? ` data-brief="${day[1]}"` : ""} aria-labelledby="hmVerdictT">${llm ? '<i class="nn-edge" aria-hidden="true"><i></i><i></i><i></i><i></i></i>' : ""}
       <div class="hm-verdict-h">
         ${orb}
         <div class="hm-verdict-b">
@@ -750,7 +761,7 @@ function neuronBento(summary, year) {
     </section>`;
 }
 
-function homeBento({ username, summary, net, now }) {
+function homeBento({ username, summary, net, now, read = false }) {
   const word = homeWord(now);
   return `${head("Flows \u2014 Home", "The market in one screen: the tide, the regime, both leaders, what changed and what reports next, every module at once.", ["/assets/css/flows-nn.css"], "home")}
 ${shell(word, "overview", username, `
@@ -762,14 +773,14 @@ ${shell(word, "overview", username, `
   <div class="hm-stage" id="hmStage" data-page="now" data-bento${net ? " data-net" : ""}>${homeTide}
     <div class="hm-kpis" id="hmKpis" data-page="now" role="group" aria-label="Session readings">${homeKpi("bias", "hmKpiBias", "Flow bias")}${homeKpi("breadth", "hmKpiBreadth", "Breadth")}${homeKpi("pc", "hmKpiPc", "Put/Call")}
     </div>
-${neuronBento(summary, etDayOf(now).slice(0, 4))}
+${neuronBento(summary, etDayOf(now).slice(0, 4), read)}
     <i hidden data-defer="nn-orb" data-src="${v("/assets/js/flows-nn-orb.js")}"></i><i hidden data-defer="home-headline" data-src="${v("/assets/js/flows-headline.js")}"></i>${homePane("hmNews", "Headlines", { page: "now", kind: "l", said: "Open every headline" })}${homeBeams(net)}${homePane("hmBull", "Bullish", { page: "names", kind: "t", code: "BULL", to: "/flows/long/", said: "Open the bullish board" })}${homePane("hmBear", "Bearish", { page: "names", kind: "t", code: "BEAR", to: "/flows/short/", said: "Open the bearish board" })}${homePane("hmLeaders", "Leaders", { page: "names", kind: "t", said: "Open every leader" })}${homePane("hmLean", "Sectors", { page: "flow", kind: "p", code: "SECT", to: "/flows/market/#view=sectors", said: "Open the sector tides", act: '<div class="hx-seg" id="hmLeanS"></div>' })}${homePane("hmMetals", "Metals", { page: "glance", kind: "l", code: "ROT", to: "/flows/rotation/", said: "Open the rotation of the metal funds" })}${homePane("hmVol", "Volatility", { page: "glance", kind: "p", code: "VOL", to: "/flows/market/#view=voldesk", said: "Open the volatility desk" })}${homePane("hmChg", "What changed", { page: "glance", kind: "p", said: "Open every name that changed side" })}${homePane("hmEvents", "Reporting", { page: "glance", kind: "t", code: "EARN", to: "/flows/events/", said: "Open the calendar of reports" })}${homePane("hmWatch", "Nearly in", { page: "glance", kind: "l", code: "WATCH", to: "/flows/watch/", said: "Open the watch board" })}
   </div>
   </div>
   <i hidden data-defer="minute" data-src="${v("/assets/js/flows-light.js")}" data-css="${v("/assets/css/flows-minute.css")}" id="mnGroup"></i>
   <i hidden data-defer="minute" data-src="${v("/assets/js/flows-minute-model.js")}"></i>
   <i hidden data-defer="minute" data-src="${v("/assets/js/flows-minute-art.js")}"></i>
-  <i hidden data-defer="minute" data-src="${v("/assets/js/flows-minute.js")}"></i>
+  <i hidden data-defer="minute" data-src="${v("/assets/js/flows-minute.js")}"></i>${read ? "\n  " + marketReadGroup(v) : ""}
 `, { chrome: false, bar: HOME_LEAD.replace(">Session<", `>${word}<`) })}
 ${UI_SCRIPT}
 <script src="${v("/assets/js/flows-fresh.js")}" defer></script>
@@ -780,8 +791,8 @@ ${UI_SCRIPT}
 </html>`;
 }
 
-export function overviewPage({ username = "", summary = null, net = false, design = false, now = Date.now() } = {}) {
-  if (design === true) return homeBento({ username, summary, net, now });
+export function overviewPage({ username = "", summary = null, net = false, design = false, read = false, now = Date.now() } = {}) {
+  if (design === true) return homeBento({ username, summary, net, now, read });
   return `${head("Flows \u2014 Home", "The market in one screen: the tide, the regime, both leaders, what changed and what reports next, every module at once.", net ? ["/assets/css/flows-home.css", "/assets/css/flows-nn.css", "/assets/css/flows-net.css", "/assets/css/flows-net-map.css"] : ["/assets/css/flows-home.css", "/assets/css/flows-nn.css"], "overview")}
 ${shell("Session", "overview", username, `
   <div class="hm" id="hm">
@@ -1160,9 +1171,9 @@ export function watchPage({ username = "" } = {}) {
 
 const INDEX_NAV = `<nav class="fx-index" id="fxIndex" aria-label="On this page" hidden></nav>`;
 
-export function marketPage({ username = "", funds = false, field = false } = {}) {
+export function marketPage({ username = "", funds = false, field = false, read = false } = {}) {
   return `${head("Flows \u2014 Market", MARKET_DESCRIPTION, [], "market")}
-${shell("Market", "market", username, marketBody(v, { funds, field }), { chrome: false })}
+${shell("Market", "market", username, marketBody(v, { funds, field, read }), { chrome: false })}
 ${UI_SCRIPT}
 <script src="${v("/assets/js/flows-fresh.js")}" defer></script>
 <script src="${v("/assets/js/flows-rt.js")}" defer></script>
@@ -1952,6 +1963,15 @@ export function designShell(html, on) {
   const open = designOpen(html), door = open || html.includes('class="fx-door"');
   const lit = marked.replace(DESIGN_OPEN, (m) => m + "\n" + DESIGN_GROUND + (open ? "\n" + doorCanvas : "")).replace("</body>", () => (open ? DOOR_FOOT + "\n" : "") + DESIGN_BOOT);
   return door ? lit.replace("</head>", () => DOOR_SHEET).replace("</body>", () => DOOR_BOOT) : lit;
+}
+
+const STORY = `<i hidden data-defer="story" data-src="${v("/assets/js/flows-story.js")}" data-css="${v("/assets/css/flows-story.css")}"></i>`;
+export const STORY_PAGES = Object.freeze(["ticker", "moves", "market"]);
+
+export function storyShell(html, on) {
+  if (on !== true || typeof html !== "string" || !html.includes(' data-lux="1"') || html.includes('data-defer="story"')) return html;
+  if (!STORY_PAGES.includes(designPageOf(html)) || html.split("</body>").length !== 2) return html;
+  return html.replace("</body>", () => STORY + "\n</body>");
 }
 
 const SHEET_LINK = /<link rel="stylesheet" href="\/assets\/css\/[\w.-]+\.css\?v=\d+">\n?/g;

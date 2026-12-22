@@ -1307,7 +1307,7 @@ async function hostile(browser, o) {
   return finish(b, s);
 }
 
-const CLIP_OK = ".c-nm, .sc-co, .sc-stamp, .sc-said, .sc-pt p, .sc-sug small, .sc-ms-n, .fx-bar *, .fx-side *, .ak-dock *, #fxPop *, .sc-sl select";
+const CLIP_OK = ".c-nm, .sc-co, .sc-stamp, .sc-said, .sc-pt p, .sc-sug small, .sc-ms-n, .fx-bar *, .fx-side *, #fxPop *, .sc-sl select";
 const FILTERED = "q=IV+percentile+under+50,+Energy+or+Technology+or+Healthcare,+Short+interest+over+1%25&cols=erq,rvol&x=si&y=ivp";
 async function fit(browser, o, { sizes = [[2560, 1440], [1920, 1080], [1440, 820], [1280, 800], [1024, 768], [390, 844]] } = {}) {
   const b = book();
@@ -1362,25 +1362,11 @@ async function fit(browser, o, { sizes = [[2560, 1440], [1920, 1080], [1440, 820
       if (size[0] >= 2000) b.same(lines.seen.length, lines.all, `${name}: a wide screen shows every measure of the pane at once`);
     }
     if (hash && size[0] >= 1200) {
-      await page.evaluate(() => { document.body.classList.add("has-dock-open"); document.querySelector("#fxFresh .fx-fresh-l").textContent = "Closed \u00b7 Aug 25"; });
-      const due = size[0] >= 1900;
-      await until(page, (want) => Boolean(document.getElementById("scSide").offsetWidth) === want, due, `${name}: the page making room for the dock`, b.bad);
-      await page.waitForTimeout(300);
-      await quiet(page);
-      b.same(await look(), [], `${name}, with the dock open`);
       await go(page, "IV percentile under 50");
       await counted(page, namesOf("IV percentile under 50").length, b.bad, `${name}: a changed address`);
       await quiet(page);
       const slim = await page.evaluate(() => { const r = document.getElementById("scRows"); return [r.scrollWidth <= r.clientWidth, [...document.querySelectorAll("#scHead [data-k]")].map((h) => h.dataset.k)]; });
-      b.must(slim[0] && ["t", "ivp", "mcap"].every((k) => slim[1].includes(k)), `${name}: the filtered and the sorted measure stand whole beside the dock, not ${slim}`);
-      if (!due) {
-        b.must(await page.evaluate(() => document.getElementById("scMap").offsetWidth > 0), `${name}: the scatter then waits behind its button`);
-        await page.focus("#scT");
-        await page.keyboard.press("ArrowDown");
-        await page.keyboard.press(" ");
-        await quiet(page);
-        b.must((await stateOf(page)).sheet, `${name}: and Space peeks in a sheet`);
-      }
+      b.must(slim[0] && ["t", "ivp", "mcap"].every((k) => slim[1].includes(k)), `${name}: the filtered and the sorted measure stand whole beside the picture, not ${slim}`);
     }
     b.same(s.errors, [], `${name}: no page error`);
     await s.ctx.close();

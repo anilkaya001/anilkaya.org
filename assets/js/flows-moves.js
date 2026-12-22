@@ -766,8 +766,8 @@
       cards.set(t, { state: "pending" });
       get("/api/flows/card?t=" + encodeURIComponent(cardKey(t))).then((body) => {
         if (!body) return;
-        const cf = cardFields(body);
-        cards.set(t, cf ? { state: "ok", cf } : { state: "absent" });
+        const cf = cardFields(body), judge = typeof body.judge === "object" ? body.judge : null;
+        cards.set(t, cf ? { state: "ok", cf, judge } : { state: "absent", page: body.lite === true, judge });
       }).catch((err) => cards.set(t, { state: "failed", reason: "The Flows card for " + t + " could not be read (" + (err && err.message ? err.message : "request failed") + "). The move above is unaffected." }))
         .then(() => { if (S.sel === t) renderSel(); });
     };
@@ -878,6 +878,16 @@
     head.replaceChildren(...bits);
   }
 
+  const REPORTED = Object.freeze(["reaction", "after", "unstated"]);
+  function storyOf(x, e) {
+    const judge = e && e.judge;
+    if (!judge || !UI.defer || !document.querySelector('i[data-defer="story"]')) return null;
+    const T = window.FlowsUI.story;
+    if (T) return T.beside(judge, { session: S.live ? S.live.session : S.day, past: Math.abs(x.m) > 1, report: REPORTED.includes(x.state), href: e.state === "ok" || e.page ? tickerHref(x.t) + "#m-news" : null });
+    UI.defer("story").then(() => window.FlowsUI.story && window.FlowsUI.story.styled).then(() => { if (!window.FlowsUI.story || S.sel !== x.t) return; delete $("mvDetail").dataset.key; renderSel(); });
+    return null;
+  }
+
   function renderSel() {
     const box = $("mvDetail"), M = S.model, x = M && S.sel ? M.by.get(S.sel) : null;
     if (!x) { $("mvCardH").replaceChildren($("mvCardT")); $("mvCardT").textContent = "The name"; delete $("mvCardH").dataset.t; box.replaceChildren(el("p", "mv-empty", "Select a name to read its move.")); return; }
@@ -900,6 +910,8 @@
     else if (e.state === "failed") { const p = el("p", "mv-wait", e.reason + " "), b = link("Retry", null, () => { cards.delete(x.t); loadCard(x.t, true); renderSel(); }); b.id = "mvRetry"; p.append(b); chart.append(p); }
     else if (e.state === "absent") chart.append(el("p", "mv-wait", x.t + " has no Flows card, so no closes or context are shown."));
     else if (cf.closes.length < 2) chart.append(el("p", "mv-wait", "The card holds fewer than two closes."));
+    const told = storyOf(x, e);
+    if (told) out.push(told);
     const none = !e || e.state === "pending" ? "reading" : e.state === "failed" ? "not read" : "no card";
     out.push(pairs([
       mine ? ["Usual day alone", x.m ? F.pct(Math.abs(x.own / x.m), 2) : DASH, "1.4826 times the median distance of its own part from its median, over the fitted year", "usual"] : null,

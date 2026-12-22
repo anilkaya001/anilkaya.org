@@ -11,6 +11,16 @@ export const HOLD_SQL =
   "(SELECT count(*) FROM flows_ai_hold WHERE " + LIVE + ") + " +
   "coalesce((SELECT calls FROM flows_ai_usage WHERE day = ?2), 0) <= ?10";
 
+const OWN = "model IN (?11, ?12)";
+
+export const SHARE_SQL = HOLD_SQL + " AND " +
+  "?4 + coalesce((SELECT sum(milli) FROM flows_ai_meter WHERE day = ?2 AND " + OWN + "), 0) + " +
+  "coalesce((SELECT sum(milli) FROM flows_ai_hold WHERE " + LIVE + " AND " + OWN + "), 0) <= ?13 AND " +
+  "1 + coalesce((SELECT sum(calls) FROM flows_ai_meter WHERE day = ?2 AND " + OWN + "), 0) + " +
+  "(SELECT count(*) FROM flows_ai_hold WHERE " + LIVE + " AND " + OWN + ") <= ?14";
+
+export const AI_SHARE_SPENT = "the part of the day kept for decisions is spent or in flight";
+
 export const TOTALS_SQL =
   "SELECT coalesce((SELECT sum(milli) FROM flows_ai_meter WHERE day = ?1), 0) + " +
   "coalesce((SELECT CAST((tokens_in * ?3 + tokens_out * ?4 + 999) / 1000 AS INTEGER) FROM flows_ai_usage WHERE day = ?1), 0) AS spent, " +
@@ -69,20 +79,22 @@ export function spendFrom(env, day, results, { strict = false } = {}) {
 
 export function createMeter(env, deps) {
   return {
-    async reserve({ model, milli, capMilli, capCalls }) {
+    async reserve({ model, milli, capMilli, capCalls, share = null }) {
       if (deps.broken()) return { ok: false, reason: AI_SPEND_UNRECORDED };
       await deps.ensureFlowsTables(env);
       const at = deps.now();
       const day = meterDay(at);
       const id = deps.id();
       const since = at - AI_HOLD.ttlMs;
-      const res = await env.DB.prepare(HOLD_SQL)
-        .bind(id, day, String(model), milli, at, since, AI_WORST_RATES.inPerM, AI_WORST_RATES.outPerM, capMilli, capCalls).run();
+      const bound = [id, day, String(model), milli, at, since, AI_WORST_RATES.inPerM, AI_WORST_RATES.outPerM, capMilli, capCalls];
+      const most = share === null ? 0 : deps.part === undefined ? share.capMilli : Math.min(share.capMilli, Math.floor(capMilli * deps.part));
+      const res = share === null ? await env.DB.prepare(HOLD_SQL).bind(...bound).run()
+        : await env.DB.prepare(SHARE_SQL).bind(...bound, share.models[0], share.models[1], most, share.capCalls).run();
       if (res && res.meta && Number(res.meta.changes) === 1) return { ok: true, id, day, model: String(model), milli, at };
       const totals = await env.DB.prepare(TOTALS_SQL).bind(day, since, AI_WORST_RATES.inPerM, AI_WORST_RATES.outPerM).first().catch(() => null);
       const told = totals ? holdVerdict({ spentMilli: totals.spent, heldMilli: totals.held, calls: totals.calls, holds: totals.holds,
         ask: milli, capMilli, capCalls }) : null;
-      return { ok: false, reason: told && told.reason ? told.reason : "the calls already spent or in flight left no room for this one" };
+      return { ok: false, reason: told && told.reason ? told.reason : share !== null && told && told.ok ? AI_SHARE_SPENT : "the calls already spent or in flight left no room for this one" };
     },
     async settle(hold, model, charge) {
       try {

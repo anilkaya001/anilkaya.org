@@ -351,6 +351,8 @@
     const got = now(card);
     if (had && Object.keys(t).every((k) => t[k] === had[k])) return;
     if (NOW.paint) NOW.paint();
+    const open = had ? null : document.querySelector('.ln-cell[data-cell="day"][aria-expanded="true"]');
+    if (open) UI.openInfo(open);
     ask();
     if (NOW.wake) NOW.wake(!had || had.session !== got.session);
   }
