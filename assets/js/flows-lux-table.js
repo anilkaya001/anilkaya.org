@@ -62,7 +62,7 @@
   const UI = window.FlowsUI, L = UI && UI.lux;
   if (!L || UI.luxTable) return;
   const { h, s, F, isNum, DASH, fmtSigned } = UI;
-  const { smooth, halo, unpack, toneOf, hue, hot, f1 } = L;
+  const { smooth, runs, halo, unpack, toneOf, hue, hot, f1 } = L;
   const COARSE = matchMedia("(pointer: coarse)"), CALM = matchMedia("(prefers-reduced-motion: reduce)");
 
   function attr(node, name, value) {
@@ -245,13 +245,13 @@
     spark: (get, o = {}) => ({
       k: "sp", t: "42 sessions", min: 72, w: `minmax(72px, ${o.fr || 1.4}fr)`, ...o,
       f(n, r, c) {
-        const d = get(r) || {}, vs = d.values || (d.packed ? unpack(d.packed) : []), pts = vs.map((v, i) => [i, isNum(v)]).filter((p) => p[1] !== null);
+        const d = get(r) || {}, vs = (d.values || (d.packed ? unpack(d.packed) : [])).map(isNum), known = vs.filter((v) => v !== null);
         const key = [c.w, c.h, d.packed || vs.join(), d.ref, d.tone].join("|");
-        if (pts.length < 2) { n.lxK = null; n.replaceChildren(); put(n, null); why(n, o.none || "No closes for this name"); return; }
+        if (known.length < 2) { n.lxK = null; n.replaceChildren(); put(n, null); why(n, o.none || "No closes for this name"); return; }
         if (n.lxV === DASH) { n.textContent = ""; n.lxV = undefined; }
         box(n, c.w, c.h, key, (svg) => {
-          const all = pts.map((p) => p[1]).concat(isNum(d.ref) === null ? [] : [d.ref]), lo = Math.min(...all), hi = Math.max(...all), span = hi - lo || 1;
-          const X = (i) => 1 + i / (vs.length - 1) * (c.w - 8), Y = (v) => 5 + (hi - v) / span * (c.h - 10), P = pts.map((p) => [X(p[0]), Y(p[1])]), e = P[P.length - 1], path = smooth(P);
+          const all = known.concat(isNum(d.ref) === null ? [] : [d.ref]), lo = Math.min(...all), hi = Math.max(...all), span = hi - lo || 1;
+          const X = (i) => 1 + i / (vs.length - 1) * (c.w - 8), Y = (v) => 5 + (hi - v) / span * (c.h - 10), parts = runs(vs.map((v, i) => (v === null ? null : [X(i), Y(v)]))), last = parts[parts.length - 1], e = last[last.length - 1], path = parts.filter((r) => r.length > 1).map(smooth).join("");
           if (isNum(d.ref) !== null) s("path", { class: "lx-ref", d: "M0 " + f1(Y(d.ref)) + "H" + c.w }, svg);
           halo(svg, path, { tone: "white", w: 1.1, k: 0.25 });
           s("path", { d: path, fill: "none", stroke: hot("white"), "stroke-width": 1.1, "stroke-linejoin": "round" }, svg);
