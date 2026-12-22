@@ -2074,7 +2074,7 @@ const LUX_NET = `<i hidden data-defer="home-netbeam" data-src="${v("/assets/js/f
 const NET_MAP = `<i hidden data-defer="home-netmap"`;
 const FLOOR_MAP = `<i hidden data-defer="floor"`;
 const LUX_FLOOR = `<i hidden data-defer="floor" data-src="${v("/assets/js/flows-lux-floor.js")}"></i>\n  `;
-const LUX_NAME = `\n<script src="${v("/assets/js/flows-lux-name.js")}" defer></script>`;
+const LUX_NAME = `\n<script src="${v("/assets/js/flows-lux-name.js")}" defer></script>\n<i hidden data-defer="sheets" data-src="${v("/assets/js/flows-lux-sheets.js")}" data-css="${v("/assets/css/flows-lux-sheets.css")}"></i>`;
 const LUX_MARKET = `\n<script src="${v("/assets/js/flows-lux-market.js")}" defer></script>`;
 const LUX_BOARD = `\n<script src="${v("/assets/js/flows-lux-board.js")}" defer></script>`;
 const LUX_MACRO = `\n<script src="${v("/assets/js/flows-lux-macro.js")}" defer></script>`;

@@ -1382,7 +1382,24 @@
     for (const b of dockEl.querySelectorAll(".ft-dock-b")) b.setAttribute("aria-pressed", String(b.dataset.mod === id));
     s.body.scrollTop = 0;
     if (id === "m-worlds" && GLANCE.worlds && GLANCE.expiry) GLANCE.worlds(GLANCE.expiry);
+    dress(id);
     return true;
+  }
+
+  const DRESSED = ["m-ideas", "m-worlds", "m-hedge", "m-tape"];
+  function sheetOf(card) {
+    const eng = engineOf(card), entries = shownIdeas(card, STATE.neuron).filter((e) => e.kind === "engine");
+    return { card, eng, cardX: STATE.cardX || {}, hist: STATE.hist || {}, tape: STATE.tape || null, ideas: entries, levels: levelsOf(card), expiry: GLANCE.expiry || null, quotes: eng ? quotesSaid(eng) : "", grade: vettedGrade, copy: T };
+  }
+  function dress(id) {
+    const m = $(id), card = STATE.card;
+    if (!UI.luxName || !m || !card || card.lite || !DRESSED.includes(id) || !document.querySelector('i[data-defer="sheets"]')) return;
+    m.toggleAttribute("data-dressing", !m.classList.contains("ls"));
+    UI.defer("sheets", { when: "now", el: m, label: "This view" }).then(() => {
+      const now = $(id);
+      if (now !== m || STATE.card !== card || !window.FlowsUI.luxSheets) return false;
+      return window.FlowsUI.luxSheets.paint(id, m, sheetOf(card));
+    }).finally(() => m.removeAttribute("data-dressing"));
   }
 
   function closeSheet(quiet) {
@@ -1488,6 +1505,7 @@
     const all = !STATE.glance || !!STATE.all;
     gridEl.hidden = !all;
     if (diveEl) diveEl.hidden = !(STATE.glance && STATE.all);
+    if (all && STATE.glance) for (const id of DRESSED) dress(id);
     if (verdictEl.firstChild) homeVerdict();
   }
 
