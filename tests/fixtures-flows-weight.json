@@ -27,6 +27,7 @@
 "waterfall":{"js":[359384,112252],"css":[421290,77674],"later":[210512,66951],"laterCss":[57793,11610],"html":[27334,6840]}
 },
 "raises":[
-{"on":"2.76.0","why":"Status says in a sentence what each of its switches does; twenty-four printed a bare dash.","pages":{"status":{"js":[1726,483],"css":[369,65],"later":[78,17],"html":[-330,-82]}}}
+{"on":"2.76.0","why":"Status says in a sentence what each of its switches does; twenty-four printed a bare dash.","pages":{"status":{"js":[1726,483],"css":[369,65],"later":[78,17],"html":[-330,-82]}}},
+{"on":"2.76.0","why":"The sheet that Flagged now, the Flow network, Status and All pages share gained Status's one column under 900 px and the phone's touch areas.","pages":{"network":{"css":[1087,169],"later":[22,3]},"now":{"css":[1087,169],"later":[22,3]},"atlas":{"css":[1087,169],"later":[22,3]}}}
 ]
 }

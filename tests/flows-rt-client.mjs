@@ -1138,7 +1138,7 @@ try {
     calm.R.now += 3000;
     await calm.page.clock.runFor(3000);
     calm.R.send(k1, calm.R.delta("px", [quote("NVDA", 203, 190, calm.R.now - 500)]));
-    await calm.R.pump(30);
+    await calm.R.pump(TWO_FRAMES);
     const still = await boardRows(calm.page);
     eq(still[0].px, "203.00", "reduced motion still gets the new price");
     eq(still[0].moves, 0, "WITH prefers-reduced-motion NOTHING MOVES: the change is underlined for its two seconds");

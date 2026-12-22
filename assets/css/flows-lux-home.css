@@ -187,7 +187,7 @@
 .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-kpi-v { grid-area: v; max-width: none; overflow: visible; color: var(--tone, var(--label-1)); font: 500 15px / 16px var(--font-text); letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
 .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-kpi-v[data-tone="silent"] { color: var(--label-3); }
 .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-kpi-v .hm-half { color: var(--tone, inherit); }
-.flows-body[data-lux="1"] .hm-stage[data-bento] .hm-kpi-v .hm-sl { color: var(--label-4); word-spacing: -0.22em; }
+.flows-body[data-lux="1"] .hm-stage[data-bento] .hm-kpi-v .hm-sl { color: var(--label-3); word-spacing: -0.22em; }
 .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-kpi-v .hm-v-short { display: none; }
 .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-kpi-i { grid-area: i; align-self: stretch; display: block; margin: 3px 0; }
 .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-kpi-x > :is(.is-wide, .is-slim) { display: none; }
