@@ -83,12 +83,16 @@
     }
   }
 
+  const brief = (legs) => legs.map((l, i) => {
+    const alike = (j) => !!legs[j] && legs[j].type === l.type, side = (l.type === "C" ? " call" : " put") + (alike(i - 1) ? "s" : "");
+    return mark(l.qty) + (Math.abs(l.qty) > 1 ? Math.abs(l.qty) + "\u00d7" : "") + F.strike(l.K) + (alike(i + 1) ? "" : side);
+  }).join(", ");
   function others(cards, pick, span, spot) {
     const el = $("vwOthers"), rest = cards.map((c, i) => [c, i]).filter(([, i]) => i !== pick);
     if (!same(el, rest.map(([c, i]) => i + c.name + legsSaid(c)).join("|") + span.map(Math.round).join())) el.replaceChildren(...(rest.length ? [h("h3", null, pick ? "The others" : "Next nearest"), ...rest.map(([c, i]) => {
       const spark = h("span", { class: "vw-mini", "aria-hidden": "true" }), svg = svgIn(spark, 72, 32, "");
       mini(svg, K.payPoints(c, span[0], span[1]), 72, 32, { pu: c.best === null, spot });
-      return h("button", { type: "button", class: "vw-other vw-cell", "data-i": String(i) }, spark, h("span", null, h("b", null, c.name), h("small", null, c.legs.map((l) => mark(l.qty) + (Math.abs(l.qty) > 1 ? Math.abs(l.qty) + "\u00d7" : "") + F.strike(l.K) + (l.type === "C" ? " call" : " put")).join(", "))), h("span", { class: "vw-of" }, h("b"), h("small")));
+      return h("button", { type: "button", class: "vw-other vw-cell", "data-i": String(i) }, spark, h("span", null, h("b", null, c.name), h("small", null, brief(c.legs))), h("span", { class: "vw-of" }, h("b"), h("small")));
     })] : []));
     el.querySelectorAll(".vw-of").forEach((of, k) => { const c = rest[k][0]; put(of.firstElementChild, F.pct(c.fit, 0)); put(of.lastElementChild, (c.cost < 0 ? "pays " : "costs ") + dollars(c.cost)); });
   }

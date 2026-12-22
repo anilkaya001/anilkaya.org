@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
-import { ROOT, NAME, OTHER, DAYS, GONE, LIVE, SPOT, WALLS, card, quotes, quoteRows, strips, truth, worth, crossed, payOf, world, settled, after, state, thin, thinLaw, HEAVY } from "./lib/view-world.mjs";
+import { ROOT, NAME, OTHER, DAYS, GONE, LIVE, SESSION, SPOT, WALLS, card, quotes, quoteRows, strips, truth, worth, crossed, payOf, world, settled, after, state, thin, thinLaw, HEAVY } from "./lib/view-world.mjs";
 import { texts, numbers, picture, clear, fits, drag, sentence, px, odds, bounded, money, MINUS, DASH } from "./lib/view-checks.mjs";
 import { VIEW, presetView, viewCdf, ratioAt, pricesOf } from "../shared/flows-quant-view.js";
 import { focusAudit } from "./lib/design2-audit.mjs";
@@ -136,9 +136,19 @@ if (runs("open")) {
     if (!(mid > 0.85)) out.push(`between the quotes the ideal is drawn on ${mid} of its way`);
     if (low === null && high === null) out.push("the ideal has no end in the picture");
     for (const [side, v] of [["below", low], ["above", high]]) if (v !== null && !(v > 0.08 && v < 0.75)) out.push(`${side} the quotes the ideal is drawn on ${v.toFixed(2)} of its way, neither dotted nor left out`);
+    let steps = 0;
+    for (const [side, x, to] of [["below", a, -1], ["above", b, 1]]) {
+      const from = s.at(s.ideal, x - to * 1.5), flat = s.at(s.ideal, x + to * 3), y0 = Math.max(Math.min(from, flat) + 3, L.payTop), y1 = Math.min(Math.max(from, flat) - 3, L.payBot);
+      if (!(y1 - y0 > 14)) continue;
+      let lit = 0, all = 0;
+      for (let y = Math.ceil(y0); y < y1; y++) { all++; const d = g.getImageData(Math.round((x - 4) * k), Math.round(y * k), Math.round(8 * k), 1).data; let most = 0; for (let i = 3; i < d.length; i += 4) most = Math.max(most, d[i]); if (most > 70) lit++; }
+      steps++;
+      if (!(lit / all > 0.08 && lit / all < 0.85)) out.push(`${side} the quotes the ideal steps ${Math.round(y1 - y0)} px and the step is drawn on ${(lit / all).toFixed(2)} of its way`);
+    }
+    if (!steps) out.push("the ideal takes no step that could be judged");
     return out;
   });
-  clean(await dotted(lone.page), "FEW STRIKES: past the quotes the ideal goes on dotted, at the one amount it pays there");
+  clean(await dotted(lone.page), "FEW STRIKES: past the quotes the ideal goes on dotted, at the one amount it pays there, and the step to it is dotted too");
   await lone.ctx.close();
 
   const rich = await W.open({ api: { quotes: (u) => quotes(u.searchParams.get("exp"), { off: 0.04 }) } });
@@ -151,6 +161,8 @@ if (runs("open")) {
     ["the fit is worked at the dearer price and not at the quotes printed", leaf("out.describe = (...b) => { const d = s.describe(...b); return { ...d, fit: d.usedFit }; };"), site],
     ["a fit over the ideal's is printed as 100%", leaf("out.describe = (...b) => { const d = s.describe(...b); return { ...d, fit: Math.min(1, d.fit) }; };"), site],
     ["the growth of a larger stake stands beside the capped one", leaf("out.describe = (...b) => { const d = s.describe(...b); return { ...d, growth: d.full.growth }; };"), mine("lower")],
+    ["a runner-up names another strike", swap(CARD, [["F.strike(l.K) + (alike(i + 1) ? \"\" : side)", "F.strike(l.K + (i ? 5 : 0)) + (alike(i + 1) ? \"\" : side)"]]), site],
+    ["a runner-up calls its puts calls", swap(CARD, [["(l.type === \"C\" ? \" call\" : \" put\") + (alike(i - 1)", "\" call\" + (alike(i - 1)"]]), judge("lower", "mine")],
     ["the runners-up stand in the order of another price", leaf("out.read = (...b) => { const r = s.read(...b); return { ...r, others: r.others.slice().reverse() }; };"), site],
     ["the model is called the reader's view", swap(VIEWJS, [['st.preset === "site" ? "site" : "mine");', '"mine");']]), site],
     ["a stake is offered on the model", { ...swap(VIEWJS, [["stakes: own ? st.search.stakes(st.out.rows[st.pick]) : null, own }", "stakes: st.search.stakes(st.out.rows[st.pick]), own }"]]), ...swap(CARD, [["stake(own ? stakes : null, card);", "stake(stakes, card);"]]) }, site],
@@ -169,7 +181,8 @@ if (runs("open")) {
     ["a chance past the quotes is printed as if it were priced", swap(KIT, [["x < law.lo ? most(law.left) : x > law.hi ? least(1 - law.right) : odds(law.cdf(x))", "odds(law.cdf(x))"]]), (m) => few(m.page), { api: thin() }],
     ["a heavy tail takes the picture's width", swap(VIEWJS, [["    a = Math.max(a, low - wide); b = Math.min(b, high + wide);\n", ""]]), async (m) => { await press(m.page, "market"); return roomy(m.page); }, fat],
     ["the ideal's name stands where its line is not drawn", swap(STAGE, [["const x = a + (b - a) * u,", "const x = u * L.W,"]]), (m) => clear(m.page, "plant"), { api: thin() }],
-    ["the ideal stops in mid air at the last quote", swap(STAGE, [["for (const [a, b] of [[0, i0 - 1], [i1 + 1, n]]) if (b - a > 1)", "for (const [a, b] of []) if (b - a > 1)"]]), (m) => dotted(m.page), { api: thin() }],
+    ["the ideal stops in mid air at the last quote", swap(STAGE, [["for (const [a, b] of [[0, i0], [i1, n]]) if (b - a > 1)", "for (const [a, b] of []) if (b - a > 1)"]]), (m) => dotted(m.page), { api: thin() }],
+    ["the ideal's dotted end floats beside the line it belongs to", swap(STAGE, [["for (const [a, b] of [[0, i0], [i1, n]]) if (b - a > 1)", "for (const [a, b] of [[0, i0 - 1], [i1 + 1, n]]) if (b - a > 1)"]]), (m) => dotted(m.page), { api: thin() }],
     ["past the quotes the ideal is drawn as if it were quoted", swap(STAGE, [["g.setLineDash([0.5, 4.5]);", ""]]), (m) => dotted(m.page), { api: thin() }],
     ["two in three are placed past the quotes", swap(KIT, [["const low = law.left > 0.16, high = law.right > 0.16;", "const low = false, high = false;"]]), (m) => few(m.page), { api: thin() }],
     ["a figure stands on another", swap(STAGE, [["const row = lanes.findIndex((r) => r.every(([a, b]) => left + w + 6 < a || left - 6 > b));", "const row = 0;"]]), (m) => clear(m.page, "plant"), { api: live, width: 390, height: 844, touch: true }],
@@ -178,9 +191,9 @@ if (runs("open")) {
     ["a kinked curve is offered", swap(VIEWJS, [["!V.smileGate(row.smile).sound || ", ""]]), async (m) => (await texts(m.page)).chips.map((x) => x[0]).filter((x) => GONE.includes(x))],
     ["an expiry of today is offered", swap(VIEWJS, [["if (!(days >= 1) ||", "if (!(days >= 0) ||"]]), async (m) => (await texts(m.page)).chips.map((x) => x[0]).filter((x) => GONE.includes(x))],
     ["the live price has no day", swap(VIEWJS, [["l ? F.day(l.session) + \", \" + F.time(l.at)", "l ? F.time(l.at)"]]), async (m) => ((await texts(m.page)).px === "103.15Dec 21, 18:05 TRT" ? [] : ["no day"]), { api: live }],
-    ["the live price is lost when an expiry is pressed", swap(VIEWJS, [["if (own !== st.opened || !s.ok) return;", "if (turn !== st.asked || !s.ok) return;"]]), lands, { api: slow }],
+    ["the live price is lost when an expiry is pressed", swap(VIEWJS, [["st.priced = Date.now();", "st.priced = Date.now(); const turn = st.asked;"], ["if (own !== st.opened || !s.ok) return;", "if (turn !== st.asked || !s.ok) return;"]]), lands, { api: slow }],
     ["a view past its expiry is dropped", swap(VIEWJS, [["openExpiry(at, { p, turn });", "openExpiry(at, { p: asked < 0 ? null : p, turn });"]]), async (m) => ((await texts(m.page)).grips[1].text === "104.00" ? [] : ["the shared prices are gone"]), { search: `?t=${NAME}&e=2026-12-18&p=90.5,104,121.25` }],
-    ["a view past its expiry rewrites its address", swap(VIEWJS, [["if (!st.dead && next !== location.pathname + location.search)", "if (next !== location.pathname + location.search)"]]), async (m) => ((await texts(m.page)).url.includes("e=2026-12-18") ? [] : ["the address was rewritten"]), { search: `?t=${NAME}&e=2026-12-18&p=90.5,104,121.25` }],
+    ["a view past its expiry rewrites its address", swap(VIEWJS, [["if (!st.dead && !st.bent && next !== location.pathname + location.search)", "if (next !== location.pathname + location.search)"]]), async (m) => ((await texts(m.page)).url.includes("e=2026-12-18") ? [] : ["the address was rewritten"]), { search: `?t=${NAME}&e=2026-12-18&p=90.5,104,121.25` }],
     ["the grip rings at every visit", swap(VIEWJS, [["if (!/(?:^|; )fx_name=/.test(document.cookie)) root.dataset.first", "root.dataset.first"]]), async (m) => ((await again(m))[1] ? ["it rings again"] : []), { motion: "no-preference" }],
     ["the market's own curve is called a view", swap(VIEWJS, [['const kind = () => (st.preset === "market" ? "market" : ', "const kind = () => ("]]), judge("market", "market")],
   ]);
@@ -432,6 +445,16 @@ if (runs("sad")) {
   const lost = await W.open({ search: "?t=ZZZ", api: { universe: () => ({ status: 503, body: {} }) } });
   eq((await roll(lost.page)).map((r) => r[0]).join(), "SPY,QQQ,NVDA,AAPL,TSLA,MSFT,AMZN,META", "A NAME WITHOUT A CARD on a night whose names cannot be read offers eight that always have one");
   await lost.ctx.close();
+  const dated = (page) => page.evaluate(() => { const p = document.querySelector("#vwOff .vw-names-t"), all = [...document.querySelectorAll("#vwOff .vw-names a")], bottom = Math.max(...all.map((a) => a.getBoundingClientRect().bottom)); return [...(p && p.textContent === "Largest first, with each name's move on Dec 18." ? [] : [`the moves stand under ${JSON.stringify(p && p.textContent)}`]), ...(bottom <= innerHeight ? [] : [`the last row ends ${Math.round(bottom - innerHeight)} px under the window`])]; });
+  const nights = Array.from({ length: 900 }, (_, i) => `SY${String.fromCharCode(65 + i % 26)}${100 + i}`), full = { universe: () => ({ status: "ok", sessionDate: SESSION, t: nights, units: { chg: ["fraction", 1e4], mcap: ["usd", 1e-8] }, cols: { chg: nights.map((_, i) => i % 700 - 300), mcap: nights.map((_, i) => 9000 - i) } }) };
+  const whole = await W.open({ search: "?t=ZZZ", api: full });
+  await whole.page.waitForFunction(() => document.querySelectorAll("#vwOff .vw-names a").length > 100);
+  clean([...await dated(whole.page), ...await fits(whole.page, "a full night")], "A NAME WITHOUT A CARD: a full night's names fill the window and no more, under a line that says what the moves are and of which day");
+  await whole.ctx.close();
+  const undated = await W.open({ search: "?t=ZZZ", api: { universe: () => ({ ...full.universe(), sessionDate: null }) } });
+  await undated.page.waitForFunction(() => document.querySelectorAll("#vwOff .vw-names a").length > 100);
+  eq((await roll(undated.page)).filter((r) => r[1]).length, 0, "and moves whose day is not known are not shown");
+  await undated.ctx.close();
   const far = await W.open({ search: "?t=ZZZ" }), z = await texts(far.page);
   eq([z.state, z.sum, z.title, z.off.startsWith("Flows keeps fitted curves for the names it reads each night."), await far.page.locator('#vwOff a[href="/flows/strategy/?t=ZZZ"]').count(), await roll(far.page)], ["off", "No curve for ZZZ.", null, true, 1, [["SYB202", "+2.75%", 0], [NAME, MINUS + "0.41%", -1]]], "A NAME WITHOUT A CARD says so, leads to Strategy and offers the night's names, the largest first, in one stop of the Tab key");
   await far.page.focus("#vwOff .vw-names a");
@@ -442,6 +465,10 @@ if (runs("sad")) {
   await settled(far.page);
   eq((await texts(far.page)).state, "ok", "from which another name can be typed");
   await far.ctx.close();
+  const undo = async (m) => { await press(m.page, "lower"); const was = await texts(m.page); await next(m.page, "ZZZ"); await settled(m.page); const lost = await texts(m.page); await m.page.goBack(); await m.page.waitForFunction(() => window.FlowsUI.view.state().ready, null, { timeout: 4000 }); await settled(m.page); const is = await texts(m.page); return [...(lost.state === "off" && lost.url === "?t=ZZZ" ? [] : [`a name without a card stands at ${lost.url}`]), ...(JSON.stringify([is.url, is.sum, is.title]) === JSON.stringify([was.url, was.sum, was.title]) ? [] : [`Back shows ${is.sum} at ${is.url}, not ${was.sum} at ${was.url}`])]; };
+  const step = await W.open();
+  clean(await undo(step), "A NAME WITHOUT A CARD has its own address, and Back returns to the view that was drawn before it");
+  await step.ctx.close();
   const kinked = await W.open({ api: { card: () => card({ kinked: true }) } }), q = await texts(kinked.page);
   eq([q.state, q.sum, q.grips.every((g) => g.hidden)], ["off", `No sound curve for ${NAME}.`, true], "UNSOUND CURVES: a name with none says so and draws nothing");
   await kinked.ctx.close();
@@ -487,6 +514,9 @@ if (runs("sad")) {
     ["a phone without a trade gives no reason on its first screen", swap(CARD, [["trade(null, why);", "trade(null);"]]), (x) => mute(x.page), { ...palm2, api: none }],
     ["a link past the picture is redrawn without a word", swap(VIEWJS, [["st.bent ? \"The link's prices are past what this page can draw; shown at its limits.\" : \"\"", "\"\""]]), (x) => bent(x.page), { search: FAR }],
     ["and its address is rewritten", swap(VIEWJS, [["if (!st.dead && !st.bent && next", "if (!st.dead && next"]]), (x) => bent(x.page), { search: FAR }],
+    ["a name that fails leaves no way back", swap(VIEWJS, [["    if (push && asks !== location.search) history.pushState(null, \"\", asks);\n", ""]]), (x) => undo(x)],
+    ["the names' moves carry no day", swap(VIEWJS, [["    if (on) put(said, \"Largest first, with each name's move on \" + F.day(on) + \".\");\n", ""]]), async (x) => { await x.page.waitForFunction(() => document.querySelectorAll("#vwOff .vw-names a").length > 100); return dated(x.page); }, { search: "?t=ZZZ", api: full }],
+    ["the names run on under the window", swap(VIEWJS, [["getBoundingClientRect().top - 16) / 24)", "getBoundingClientRect().top + 60) / 24)"]]), async (x) => { await x.page.waitForFunction(() => document.querySelectorAll("#vwOff .vw-names a").length > 100); return dated(x.page); }, { search: "?t=ZZZ", api: full }],
     ["the last price is never read again", swap(VIEWJS, [["if (!document.hidden && st.ready && Date.now() - st.priced > MS.PRICE) price(st.opened);", ""]]), (x) => again(x.page), { api: { lk: moving() } }],
     ["the last name's curve stands under the next one", swap(CSS, [[".vw:is([data-state=\"next\"], [data-state=\"off\"], [data-state=\"loading\"]) :is(#vwCanvas,", ".vw:is([data-state=\"off\"], [data-state=\"loading\"]) :is(#vwCanvas,"]]), async (x) => { await next(x.page); return empty(x.page); }, { api: held }],
     ["the last name's trade stands under the next one", swap(VIEWJS, [["    note(null);\n    C.blank();", "    note(null);"]]), async (x) => { await next(x.page); return empty(x.page); }, { api: held }],
@@ -500,7 +530,7 @@ if (runs("fit")) {
   const sizes = (rows) => rows.filter(([w, h]) => flag("size").test(`${w}x${h}`)), height = (page) => page.evaluate(() => document.getElementById("vwPlot").clientHeight);
   const longest = (page) => page.evaluate(() => {
     const r = document.querySelector("#vwOthers .vw-other"), v = document.getElementById("vwStakeV"), out = [];
-    if (r) { r.querySelector("span > b").textContent = "Long call, call debit spread"; r.querySelector("span > small").textContent = "+430 call, +480 call, \u2212550 call"; for (const e of r.querySelectorAll("b, small")) if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1 || e.getBoundingClientRect().bottom > r.getBoundingClientRect().bottom) out.push(`"${e.textContent}" is cut`); } else out.push("no runner-up to read");
+    if (r) { r.querySelector("span > b").textContent = "Long call, call debit spread"; r.querySelector("span > small").textContent = "+430, +480, \u2212550 calls"; for (const e of r.querySelectorAll("b, small")) if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1 || e.getBoundingClientRect().bottom > r.getBoundingClientRect().bottom) out.push(`"${e.textContent}" is cut`); } else out.push("no runner-up to read");
     if (v.getClientRects().length && v.offsetHeight > 26) out.push(`"${v.textContent}" breaks in its middle`);
     return out;
   });
@@ -514,9 +544,13 @@ if (runs("fit")) {
     for (const id of ["quiet", "wild", "lower", "market"]) { await press(m.page, id); tall.push(await height(m.page)); clean([...await fits(m.page, `${w}x${h} ${id}`), ...await clear(m.page, `${w}x${h} ${id}`), ...(h >= 880 ? await beside(m.page) : [])], `${w}x${h}: and with the ${id} view${h >= 880 ? ", the table beside it" : ""}`); }
     eq(tall.filter((x) => x !== tall[0]), [], `${w}x${h}: THE PICTURE KEEPS ONE HEIGHT whatever the view, so nothing moves under the hand`);
     clean(await lean(w, h), `${w}x${h}: a name with few quoted strikes stands as whole, its longer legend in one piece`);
+    await press(m.page, "wild");
+    clean([...await longest(m.page), ...await fits(m.page, `${w}x${h} longest`)], `${w}x${h}: the longest runner-up is read whole`);
     if (w === 2560) ok(await m.page.locator("#vwTable").isVisible() && await m.page.locator("#vwRows tbody tr").count() >= 10, "2560x1440: the table stands beside every view");
     await m.ctx.close();
   }
+  const lowest = async (m) => { const out = []; for (const id of ["quiet", "wild"]) { await press(m.page, id); out.push(...await fits(m.page, `1440x880 ${id}`), ...await beside(m.page)); } return out; };
+  for (const [w, h] of sizes([[1440, 880]])) { const m = await W.open({ width: w, height: h }); clean(await lowest(m), `${w}x${h}: the lowest desk that keeps the table shows four legs, the runners-up and every row whole`); await m.ctx.close(); }
   const oneRow = (page) => page.evaluate(() => { const t = document.querySelector(".vw-title"), px = document.getElementById("vwPx"), was = px.innerHTML; px.replaceChildren(Object.assign(document.createElement("strong"), { textContent: "289.88" }), Object.assign(document.createElement("span"), { textContent: "Dec 21, 23:16 TRT" })); const tops = [...t.children].filter((e) => e.getClientRects().length && e.tagName !== "H1").map((e) => { const r = e.getBoundingClientRect(); return [e.id || e.className, r.top + r.height / 2]; }); px.innerHTML = was; const mid = tops[0][1]; return tops.filter(([, y]) => Math.abs(y - mid) > 12).map(([id]) => `${id} falls to a row of its own`); });
   for (const [w, h] of sizes([[390, 844], [360, 640], [320, 568]])) {
     const m = await W.open({ width: w, height: h, touch: true, dpr: 2 });
@@ -594,10 +628,12 @@ if (runs("fit")) {
     ["the table's words are cut short", swap(VIEWJS, [["const headed = () => \"chance below, and \"", "const headed = () => \"the chance of a price below each one, and \""]]), stand({ scrolls: true }), { ...phone, width: 320, height: 568 }],
     ["the presets run off a phone", swap(CSS, [[".vw #vwTop > .vw-presets { order: 3; margin: 0 -14px -8px; padding: 0 6px; }", ".vw #vwTop > .vw-presets { order: 3; margin: 0; overflow: visible; }"]]), stand({ scrolls: true }), phone],
     ["the table leaves when the reader takes the curve", swap(CSS, [["  .vw > .vw-table, .vw:not([data-bare]) > .vw-table { display: flex; }\n", ""]]), async (m) => { await press(m.page, "higher"); return beside(m.page); }],
+    ["a long runner-up is cut on a small desk", swap(CSS, [[".vw-other b { display: block; color: var(--label-1); font-weight: 500; }", ".vw-other b { display: block; overflow: hidden; color: var(--label-1); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }"]]), async (m) => { await press(m.page, "wild"); return longest(m.page); }, { width: 1024, height: 768 }],
+    ["the lowest desk cuts the table's last row", swap(VIEWJS, [["rows.length)), 24, 48)", "rows.length)), 28, 48)"]]), (m) => lowest(m), { height: 880 }],
     ["the stake takes the table's room", swap(CSS, [["height: clamp(120px, 14vh, 216px);", "height: 380px;"]]), async (m) => { await press(m.page, "quiet"); return [...await fits(m.page, "plant"), ...await beside(m.page)]; }],
     ["the best of a narrow structure is not named", swap(STAGE, [[".concat([{ x: b + 9, y: y + 4, anchor: \"start\" }, { x: a - 9, y: y + 4, anchor: \"end\" }])", ""]]), async (m) => { await press(m.page, "quiet"); return numbers(m.page, truth(DAYS.month, "quiet"), "mine"); }, { api: { lk: () => strips() } }],
     ["the card is cut at 1024 by 768", swap(CSS, [[".vw-stake { flex: 1 1 0; display: flex; flex-direction: column; min-height: 168px; }", ".vw-stake { flex: none; display: flex; flex-direction: column; min-height: 420px; }"]]), stand({}, "quiet"), small],
-    ["a long runner-up is cut on a phone", swap(CSS, [["  .vw-other :is(b, small) { white-space: normal; }\n", ""]]), (m) => longest(m.page), { ...phone, width: 360, height: 640 }],
+    ["a long runner-up is cut on a phone", swap(CSS, [[".vw-other small { display: block; color", ".vw-other small { display: block; overflow: hidden; white-space: nowrap; color"], [".vw-other b { display: block; color", ".vw-other b { display: block; overflow: hidden; white-space: nowrap; color"]]), (m) => longest(m.page), { ...phone, width: 360, height: 640 }],
     ["the way to copy the link falls to a second row on the smallest phone", swap(CSS, [["  .vw #vwShare { display: none; }\n", ""]]), (m) => oneRow(m.page), { ...phone, width: 320, height: 568 }],
     ["a phone is told to scroll", swap(VIEWJS, [["matchMedia(\"(pointer: coarse)\").matches ? \"Pinch to widen both ends.\" : \"Scroll or pinch to widen both ends.\"", "\"Scroll or pinch to widen both ends.\""]]), async (m) => { await press(m.page, "market"); return (await texts(m.page)).guide.filter((x) => /scroll/i.test(x)); }, phone],
     ["a phone does not name the trade first", swap(CSS, [[".vw-trade:not([hidden]) { display: flex;", ".vw-trade:not([hidden]) { display: none;"]]), async (m) => ((await texts(m.page)).trade ? [] : ["no trade is named"]), phone],

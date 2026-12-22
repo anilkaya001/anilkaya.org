@@ -93,7 +93,7 @@
         clear(y0, tall);
         if (i1 > i0) beam(trace(ideal, i0, i1), "white", 1.1, 0.12, 0.5 * o.ideal);
         g.setLineDash([0.5, 4.5]);
-        for (const [a, b] of [[0, i0 - 1], [i1 + 1, n]]) if (b - a > 1) beam(trace(ideal, a, b), "white", 1.3, 0, 0.5 * o.ideal);
+        for (const [a, b] of [[0, i0], [i1, n]]) if (b - a > 1) beam(trace(ideal, a, b), "white", 1.3, 0, 0.5 * o.ideal);
         g.restore();
       }
       if (o.shown > 0.01) for (const [tone, a, b] of [["up", y0, zero], ["down", zero, L.payBot + 6]]) {

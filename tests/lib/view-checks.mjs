@@ -14,6 +14,7 @@ export function bounded(law, x, up = false) {
   const tail = Math.ceil(100 * (side < 0 ? law.cdf(law.lo) : 1 - law.cdf(law.hi)));
   return (side < 0) !== up ? "<" + tail + "%" : ">" + (100 - tail) + "%";
 }
+const grouped = (legs) => legs.reduce((all, l) => { const last = all.at(-1); if (last && last[0].type === l.type) last.push(l); else all.push([l]); return all; }, []).map((g) => g.map((l) => (l.qty > 0 ? "+" : MINUS) + (Math.abs(l.qty) > 1 ? Math.abs(l.qty) + "\u00d7" : "") + l.K).join(", ") + (g[0].type === "C" ? " call" : " put") + (g.length > 1 ? "s" : "")).join(", ");
 export const money = (v, signed = true) => (signed ? (v < 0 ? MINUS : v > 0 ? "+" : "") : "") + "$" + Math.round(Math.abs(v)).toLocaleString("en-US");
 const DAY = (d) => new Date(d + "T00:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 const RANKS = ["Nearest structure", "Second nearest", "Third nearest"];
@@ -102,7 +103,7 @@ export async function numbers(page, want, kind, label = kind, { pick = 0, slim =
     }
   }
   const rest = ranked.map((c, i) => [c, i]).filter(([, i]) => i !== pick);
-  miss("the runners-up", d.others.map((o) => [o[0], o[3]]), rest.map(([c]) => [c.name, (crossed(c.legs) < 0 ? "pays " : "costs ") + money(crossed(c.legs) * 100, false)]));
+  miss("the runners-up", d.others.map((o) => [o[0], o[1], o[3]]), rest.map(([c]) => [c.name, grouped(c.legs), (crossed(c.legs) < 0 ? "pays " : "costs ") + money(crossed(c.legs) * 100, false)]));
   rest.forEach(([c], i) => d.others[i] && close(`the fit of ${c.name}`, d.others[i][2], c.worth.fit * 100));
   for (let i = 1; i < ranked.length; i++) if (ranked[i].worth.fit > ranked[i - 1].worth.fit + 1e-4 && (i > 1 || pick > 0)) out.push(`${label}: a runner-up with a better fit stands under a worse one`);
   const link = new URL(d.lab || "/", "https://example.test");

@@ -53,26 +53,29 @@
     root.dataset.state = "off";
     $("vwCard").setAttribute("aria-busy", "false");
     put($("vwSum"), word + ".");
-    const names = retry ? null : h("nav", { class: "vw-names", "aria-label": "Names to draw" }, KNOWN.filter((t) => t !== st.t).map((t) => nameLink({ t, chg: null })));
+    const names = retry ? null : h("nav", { class: "vw-names", "aria-label": "Names to draw" }, KNOWN.filter((t) => t !== st.t).map((t) => nameLink({ t, chg: null }))), said = names && h("p", { class: "vw-names-t" });
     $("vwNote").before(h("div", { class: "vw-off", id: "vwOff" }, h("p", null, lead), h("div", { class: "vw-acts" }, retry ? h("button", { type: "button", class: "lx-btn", onclick: retry }, "Retry") : null,
-      st.t ? h("a", { class: "lx-btn", href: K.strategyHref(st.t) }, "Open " + st.t + " in Strategy") : null), names));
-    if (names) roll(names);
+      st.t ? h("a", { class: "lx-btn", href: K.strategyHref(st.t) }, "Open " + st.t + " in Strategy") : null), said, names));
+    if (names) roll(names, said);
     UI.announce(word + ". " + lead);
   }
   const nameLink = ({ t, chg }) => h("a", { href: "/flows/draw/?t=" + q(t), tabindex: "-1" }, h("b", null, t), chg === null ? null : h("i", { "data-tone": UI.lux.toneOf(chg) }, F.pct(chg, 2, true)));
-  async function roll(box) {
+  async function roll(box, said) {
     const tall = slim.matches, across = () => getComputedStyle(box).gridTemplateColumns.split(" ").length, stop = (i) => { const all = [...box.children], on = all[clamp(i, 0, all.length - 1)]; all.forEach((a) => { a.tabIndex = a === on ? 0 : -1; }); return on; };
     stop(0);
     box.addEventListener("keydown", (e) => { const at = [...box.children].indexOf(document.activeElement), step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: across(), ArrowUp: -across() }[e.key]; if (!step || at < 0) return; e.preventDefault(); stop(at + step).focus(); });
     const r = await get("/api/flows/universe?cols=t,chg,mcap").catch(() => null), all = K.rollOf(r && r.ok ? r.body : null).filter((x) => x.t !== st.t);
     if (!all.length || !box.isConnected) return;
+    const on = r.body.sessionDate;
+    if (on) put(said, "Largest first, with each name's move on " + F.day(on) + ".");
     const room = tall ? 20 : Math.max(2, Math.floor((innerHeight - box.getBoundingClientRect().top - 16) / 24));
-    box.replaceChildren(...all.slice(0, room * across()).map(nameLink));
+    box.replaceChildren(...all.slice(0, room * across()).map((x) => nameLink(on ? x : { ...x, chg: null })));
     stop(0);
   }
 
   async function openName(t, { e = null, p = null, s = null, push = false } = {}) {
-    const turn = ++st.asked, own = ++st.opened;
+    const turn = ++st.asked, own = ++st.opened, asks = K.writeAddress({ t, e, p, s });
+    if (push && asks !== location.search) history.pushState(null, "", asks);
     if (t !== st.t || !st.ready) { clear(t); root.toggleAttribute("data-bare", !p); }
     st.t = t; st.dead = null; st.bent = false; st.wish = s;
     $("vwName").value = t;
@@ -90,7 +93,6 @@
     const asked = e ? st.list.findIndex((x) => x.expiry === e) : -1, at = asked >= 0 ? asked : K.openingOf(st.list, V.isMonthly);
     if (e && asked < 0) st.dead = e;
     openExpiry(at, { p, turn });
-    if (push && st.ready) history.pushState(null, "", K.writeAddress({ t, e: st.list[st.at].expiry }));
   }
 
   function price(own) {
@@ -454,7 +456,7 @@
     if (st.table) {
       const tall = slim.matches ? 0 : $("vwRows").clientHeight - 24, [heads, rows] = outcomes(slim.matches ? 9 : clamp(Math.floor(tall / 28), 3, 40));
       C.table($("vwRows"), heads, rows);
-      $("vwRows").style.setProperty("--row", (slim.matches ? 36 : clamp(Math.floor(tall / Math.max(1, rows.length)), 28, 48)) + "px");
+      $("vwRows").style.setProperty("--row", (slim.matches ? 36 : clamp(Math.floor(tall / Math.max(1, rows.length)), 24, 48)) + "px");
     }
     if (prices && prices.el.open) C.table(prices.body.firstElementChild, ...outcomes(12));
   }
