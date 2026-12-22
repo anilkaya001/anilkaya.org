@@ -1,9 +1,9 @@
 (() => {
   "use strict";
 
-  const L = globalThis.Light || globalThis.__LightTest;
-  const { clamp, mix, fixed, signed, rng, math } = L;
-  const DAYS = 160, MORE = 100, PHI = 0.8, LAGS = 24, FAN = 24, SEED = "forecast 1";
+  const node = typeof document === "undefined", L = node ? globalThis.__LightTest : window.Light;
+  const { clamp, mix, ease, fixed, signed, rng, math } = L;
+  const DAYS = 160, MORE = 100, PHI = 0.8, LAGS = 24, FAN = 24, MAY = 36, SEED = "forecast-1";
 
   function memory(y, n, lags) {
     let mu = 0;
@@ -25,187 +25,217 @@
   }
   const kept = (p, z) => { let n = 0; for (let i = 0; i < p.miss.length; i++) if (Math.abs(p.miss[i]) <= z * p.sd[i]) n++; return n; };
 
-  function make(seed = SEED) {
-    const g = rng(seed), y = new Float64Array(DAYS + MORE);
+  function make(kit, seed = SEED) {
+    const g = rng(seed), y = new Float64Array(DAYS + MORE), may = new Float64Array(MAY * (FAN + 1));
     y[0] = g.normal() / Math.sqrt(1 - PHI * PHI);
     for (let t = 1; t < y.length; t++) y[t] = PHI * y[t - 1] + g.normal();
     const mem = memory(y, DAYS, LAGS), f = fit(y, DAYS), p = promises(y);
+    for (let i = 0; i < MAY; i++) for (let h = 1; h <= FAN; h++) may[i * (FAN + 1) + h] = f.r * may[i * (FAN + 1) + h - 1] + f.s * g.normal();
     let top = 0;
     for (const v of y) top = Math.max(top, Math.abs(v));
-    return { y, mem, f, p, top: top * 1.04, end: y[DAYS - 1], z95: zOf(0.95) };
+    return { y, may, mem, f, p, top: top * 1.04, end: y[DAYS - 1], z95: zOf(0.95), most: Math.max(...p.sd) };
   }
 
   const days = (n) => n + (n === 1 ? " day" : " days");
   const lagOf = (s) => clamp(Math.round(s.lag), 1, LAGS);
-  const range = (s, today) => { const a = ahead(s.f, today, 1); return [a.mean - s.z95 * a.sd, a.mean + s.z95 * a.sd, a.mean]; };
+  const tomorrowOf = (s, today) => { const a = ahead(s.f, today, 1); return { lo: a.mean - s.z95 * a.sd, hi: a.mean + s.z95 * a.sd, mid: a.mean }; };
+  const pure = { DAYS, MORE, LAGS, FAN, MAY, PHI, SEED, memory, fit, ahead, lost, zOf, promises, kept, lagOf, tomorrowOf };
 
-  const say = {
-    series: () => "Each day keeps something of the day before.",
-    past(s) {
+  const fine = (b) => (b.phone ? 0.8 : 1), level = (s, b, top = s.top) => (v) => b.y + b.h / 2 - v / top * (b.h / 2);
+  const chars = (b) => (b.phone ? 6.2 : b.W > 2000 ? 8.4 : 6.6);
+  const railBox = (b, left, right) => [b.x + left.length * chars(b) + 14, b.x + b.w - right.length * chars(b) - 14, b.foot + 8 * (b.W > 2000 ? 1.4 : 1)];
+  function rail(p, b, left, right, stops, hot) {
+    const [x0, x1, y] = railBox(b, left, right), h = 3 * p.z;
+    p.as("rail", { from: null }).hairline(x0, y, x1, y, { k: 0.26 });
+    for (const u of stops || []) p.hairline(mix(x0, x1, u), y - h, mix(x0, x1, u), y + h, { k: 0.34 });
+    p.label("left", b.x, b.foot, left, { hot: hot === 0 }).label("right", b.x + b.w, b.foot, right, { align: "r", hot: hot === 1 });
+  }
+  const onRail = (key, lo, hi, left, right) => ({ key, min: lo, max: hi, at: (s, b) => { const [x0, x1, y] = railBox(b, left, right); return [mix(x0, x1, (s[key] - lo) / (hi - lo)), y]; }, of: (x, y, s, b) => { const [x0, x1] = railBox(b, left, right); return lo + (x - x0) / (x1 - x0) * (hi - lo); } });
+
+  const series = {
+    id: "series", kind: (s) => "Day " + (Math.round(s.upto * (DAYS - 1)) + 1), enter: 600, hold: 6800, after: 2500,
+    drive: { upto: [[150, 0], [2900, 1, "line"]] },
+    figure: (s) => signed(s.y[Math.round(s.upto * (DAYS - 1))], 1),
+    say: "Each day keeps something of the day before.",
+    note: "Simulated: 0.8 of yesterday\u2019s distance from the average, plus chance.",
+    draw(p, s, b) {
+      const X = (t) => b.x + t / (DAYS - 1) * b.w, Y = level(s, b), end = s.upto * (DAYS - 1), k = Math.floor(end), v = k < DAYS - 1 ? mix(s.y[k], s.y[k + 1], end - k) : s.y[k], mu = s.f.mu;
+      p.as("mean").hairline(b.x, Y(mu), b.x + b.w, Y(mu));
+      p.as("line").path(Array.from({ length: DAYS }, (_, t) => [X(t), Y(s.y[t])]), { upto: s.upto, k: 0.52, w: fine(b) });
+      p.as("reach");
+      for (let t = 0; t < DAYS; t++) p.beam(X(t), Y(mu), X(t), Y(s.y[t]), { w: b.phone ? 0.45 : 0.6, core: t <= end ? 0.05 + 0.16 * Math.abs(s.y[t] - mu) / s.top : 0, glow: 0, heat: 0 });
+      p.as("days");
+      for (let t = 0; t < DAYS; t++) p.point(X(t), Y(s.y[t]), { r: b.phone ? 1.1 : 1.6, core: t <= end ? 1.1 : 0, glow: 0 });
+      p.me(X(end), Y(v));
+      p.label("left", b.x, b.foot, "day 1").label("right", b.x + b.w, b.foot, "day " + DAYS, { align: "r" }).label("mean", b.x, Y(mu) - 6, "average", { up: true, quiet: true });
+    },
+  };
+
+  const cloudBox = (b, side) => (b.phone ? { x: b.x, y: b.y, w: b.w, h: mix(b.h, b.h * 0.42, side) } : { x: b.x, y: b.y, w: mix(b.w, Math.min(b.h * 1.05, b.w * 0.36), side), h: b.h });
+  function cloud(p, s, b, side) {
+    const c = cloudBox(b, side), Y = level(s, c), X = (v) => c.x + c.w / 2 + v / s.top * (c.w / 2), k = Math.min(LAGS, Math.floor(s.lag)), fr = Math.min(1, s.lag - k), mu = s.f.mu, r = s.mem.r[lagOf(s)], before = (t) => mix(s.y[t - k], s.y[Math.max(0, t - k - 1)], fr);
+    p.as("mean").hairline(c.x, Y(mu), c.x + c.w, Y(mu)).hairline(X(mu), c.y, X(mu), c.y + c.h, { k: 0.12 });
+    p.as("reach", { lag: 0.5, by: "x" });
+    for (let t = 0; t < DAYS; t++) { const on = t > k, x = X(on ? before(t) : mu); p.beam(x, Y(mu), x, Y(s.y[t]), { w: b.phone ? 0.45 : 0.6, core: on ? 0.07 * (1 - side) : 0, glow: 0, heat: 0 }); }
+    p.as("days", { lag: 0.5, by: "x" });
+    for (let t = 0; t < DAYS; t++) { const on = t > k; p.point(X(on ? before(t) : mu), Y(s.y[t]), { r: b.phone ? 1.5 : 2.2, core: on ? 1 : 0, glow: on ? 0.12 : 0 }); }
+    const most = s.top * 0.97, cut = Math.min(most - Math.abs(mu), r ? (most - Math.abs(mu)) / Math.abs(r) : most), n = DAYS - 1;
+    p.as("fit", { from: "line" }).path(Array.from({ length: n + 1 }, (_, i) => { const v = cut * (2 * i / n - 1); return [X(mu + v), Y(mu + r * v)]; }), { tone: "ice", k: 0.7, w: b.phone ? 1 : 1.3 });
+    return [X(before(DAYS - 1)), Y(s.y[DAYS - 1]), c];
+  }
+
+  const BACK = "1 day back", FAR = String(LAGS);
+  const past = {
+    id: "past", kind: "What yesterday says", enter: 1700, hold: 9000, after: 1500, start: { lag: 1 },
+    figure: (s) => fixed(s.mem.r[lagOf(s)], 2),
+    say(s) {
       const k = lagOf(s), r = s.mem.r[k];
       if (Math.abs(r) < s.mem.band) return "After " + days(k) + ", what is left cannot be told from noise.";
       if (r < 0) return "After " + days(k) + " a day\u2019s distance has changed its sign.";
       return fixed(r, 2) + " of a day\u2019s distance is left " + (k === 1 ? "one day" : days(k)) + " later.";
     },
-    memory(s) { const k = lost(s.mem); return k > LAGS ? "After " + days(LAGS) + " the memory still stands above noise." : "After " + days(k) + " the memory cannot be told from noise."; },
-    fan(s) { const [a, b] = range(s, s.today); return s.held ? "Today at " + signed(s.today, 1) + " puts tomorrow between " + signed(a, 1) + " and " + signed(b, 1) + "." : "The forecast fades to the average while the doubt opens."; },
-    tomorrow(s) { const [a, b] = range(s, s.end), v = s.y[DAYS]; return "Tomorrow came at " + signed(v, 1) + ", " + (v >= a && v <= b ? "inside" : "outside") + " the 95% range."; },
-    promise(s) { return "Each forecast promised " + fixed(100 * s.level, 0) + "%. Of 100, " + kept(s.p, zOf(s.level)) + " kept it."; },
-  };
-  const figure = {
-    series: (s) => signed(s.y[Math.round((s.upto === undefined ? 1 : s.upto) * (DAYS - 1))], 1),
-    past: (s) => fixed(s.mem.r[lagOf(s)], 2),
-    memory: (s) => { const k = lost(s.mem); return days(Math.min(k, LAGS)); },
-    fan: (s) => signed(range(s, s.today)[2], 1),
-    tomorrow: (s) => signed(s.y[DAYS], 1),
-    promise: (s) => kept(s.p, zOf(s.level)) + " of 100",
-  };
-  const note = {
-    series: () => "Simulated: 0.8 of yesterday\u2019s distance from the average, plus chance.",
-    past: () => "No point changed its height. Only the axis under it did.",
-    memory: () => "Band: where a series without memory stays 95% of the time.",
-    fan: () => "Normal shocks. The error in the estimate itself is left out.",
-    tomorrow: () => "The days after it are one path, not more tests.",
-    promise: () => "Each forecast saw only the days before it.",
+    note: "No point changed its height. Only the axis under it did.",
+    draw(p, s, b) {
+      const [x, y, c] = cloud(p, s, b, 0), k = lagOf(s);
+      p.me(x, y);
+      p.label("across", c.x + c.w, level(s, c)(s.f.mu) + 5, k === 1 ? "the day before" : k + " days before", { align: "r" }).label("up", c.x + c.w / 2 + s.f.mu / s.top * c.w / 2 + 8, c.y - 2, "each day");
+      rail(p, b, BACK, FAR, Array.from({ length: LAGS }, (_, i) => i / (LAGS - 1)));
+    },
+    touch: { ...onRail("lag", 1, LAGS, BACK, FAR), step: 1, label: "Days back", hint: "Slide further back", text: (s) => days(lagOf(s)) + " back, " + past.figure(s) },
   };
 
-  const PURE = { id: "forecast", DAYS, MORE, LAGS, PHI, SEED, make, memory, fit, ahead, lost, zOf, promises, kept, range, say, figure, note };
-  if (typeof document === "undefined") { globalThis.__FilmTest = PURE; return; }
-
-  const levelY = (s, b, top = s.top) => (v) => b.y + b.h / 2 - v / top * (b.h / 2);
-  const dayX = (b) => (t) => b.x + t / (DAYS - 1) * b.w;
-  const cloudBox = (b, side) => (b.phone ? { x: b.x, y: b.y, w: b.w, h: mix(b.h, b.h * 0.42, side) } : { x: b.x, y: b.y, w: mix(b.w, b.h * 0.98, side), h: b.h });
-
-  function series(p, s, b) {
-    const X = dayX(b), Y = levelY(s, b), end = s.upto * (DAYS - 1), k = Math.floor(end), v = k < DAYS - 1 ? mix(s.y[k], s.y[k + 1], end - k) : s.y[k];
-    p.as("mean").hairline(b.x, Y(s.f.mu), b.x + b.w, Y(s.f.mu));
-    p.as("line").path(Array.from({ length: DAYS }, (_, t) => [X(t), Y(s.y[t])]), { upto: s.upto, k: 0.5, w: b.phone ? 0.8 : 1 });
-    p.as("days");
-    for (let t = 0; t < DAYS; t++) p.point(X(t), Y(s.y[t]), { r: b.phone ? 1.1 : 1.7, core: t <= end ? 1.1 : 0, glow: t <= end ? 0.05 : 0 });
-    p.me(X(end), Y(v));
-    p.label("a", b.x, b.foot, "day 1").label("b", b.x + b.w, b.foot, "day " + DAYS + ", today", { align: "r" }).label("mean", b.x + b.w, Y(s.f.mu) - 6, "average", { align: "r", up: true, quiet: true });
-  }
-
-  function cloud(p, s, b, side) {
-    const c = cloudBox(b, side), Y = levelY(s, c), X = (v) => c.x + c.w / 2 + v / s.top * (c.w / 2), k = Math.min(LAGS, Math.floor(s.lag)), fr = Math.min(1, s.lag - k), mu = s.f.mu, r = s.mem.r[lagOf(s)];
-    p.as("mean").hairline(c.x, Y(mu), c.x + c.w, Y(mu)).hairline(X(mu), c.y, X(mu), c.y + c.h);
-    p.as("days", { lag: 0.5, by: "x" });
-    for (let t = 0; t < DAYS; t++) {
-      const on = t > k, x = on ? mix(s.y[t - k], s.y[Math.max(0, t - k - 1)], fr) : mu;
-      p.point(X(x), Y(s.y[t]), { r: b.phone ? 1.5 : 2.2, core: on ? 0.95 : 0, glow: on ? 0.1 : 0 });
-    }
-    const reach = s.top * 0.92, cut = Math.min(reach, r ? (s.top * 0.98 - Math.abs(mu)) / Math.abs(r) : reach), n = DAYS - 1;
-    p.as("fit", { from: "line" }).path(Array.from({ length: n + 1 }, (_, i) => { const v = mu - cut + 2 * cut * i / n; return [X(v), Y(mu + r * (v - mu))]; }), { tone: "ice", k: 0.62, w: b.phone ? 0.9 : 1.2 });
-    const e = DAYS - 1;
-    return { c, X, Y, at: [X(mix(s.y[e - k], s.y[e - k - 1], fr)), Y(s.y[e])] };
-  }
-
-  function past(p, s, b) {
-    const q = cloud(p, s, b, 0), k = lagOf(s);
-    p.me(q.at[0], q.at[1]);
-    p.label("x", q.c.x + q.c.w, b.foot, k === 1 ? "the day before" : k + " days before", { align: "r" }).label("y", q.c.x, q.c.y, "each day", { quiet: false });
-  }
-
-  const barBox = (b) => (b.phone ? { x: b.x, y: b.y + b.h * 0.48, w: b.w, h: b.h * 0.52 } : { x: b.x + b.h * 0.98 + b.w * 0.05, y: b.y, w: b.w * 0.95 - b.h * 0.98, h: b.h });
   const LOW = 0.36;
-
-  function bars(s, b) {
-    const q = barBox(b), base = q.y + q.h / (1 + LOW), X = (k) => q.x + (k - 0.5) / LAGS * q.w, Y = (r) => base - r * q.h / (1 + LOW);
-    return { q, base, X, Y };
+  function bars(b) {
+    const c = cloudBox(b, 1), q = b.phone ? { x: b.x, y: b.y + b.h * 0.49, w: b.w, h: b.h * 0.51 } : { x: c.x + c.w + b.w * 0.05, y: b.y, w: b.w * 0.95 - c.w, h: b.h }, base = q.y + q.h / (1 + LOW);
+    return { q, base, X: (k) => q.x + (k - 0.5) / LAGS * q.w, Y: (r) => base - r * q.h / (1 + LOW) };
   }
-
-  function memoryArt(p, s, b) {
-    const { q, base, X, Y } = bars(s, b), gone = Math.min(LAGS, lost(s.mem)), wide = q.w / LAGS * 0.2;
-    cloud(p, s, b, s.side);
-    p.as("axis").hairline(q.x, base, q.x + q.w, base);
-    p.as("noise").dash(q.x, Y(s.mem.band), q.x + q.w, Y(s.mem.band), { k: 0.22, w: 0.5 }).dash(q.x, Y(-s.mem.band), q.x + q.w, Y(-s.mem.band), { k: 0.22, w: 0.5 });
-    p.as("bars", { from: null });
-    for (let k = 1; k <= LAGS; k++) {
-      const r = s.mem.r[k], up = clamp(s.lag - k + 1, 0, 1), over = Math.abs(r) >= s.mem.band && k < gone;
-      p.beam(X(k), base, X(k), mix(base, Y(r), up), { w: Math.max(1.4, wide), core: up ? (over ? 1.05 : 0.28) : 0, glow: up ? (over ? 0.3 * Math.abs(r) + 0.04 : 0) : 0, heat: over ? 0.4 : 0 });
-    }
-    p.as("curve", { from: null }).path(Array.from({ length: LAGS }, (_, i) => [X(i + 1), Y(s.f.r ** (i + 1))]), { tone: "ice", k: 0.55, w: b.phone ? 0.8 : 1.1, upto: clamp((s.lag - 1) / (LAGS - 1), 0.001, 1) });
-    const m = Math.min(s.lag, gone), i = Math.floor(m), r = mix(s.mem.r[i], s.mem.r[Math.min(LAGS, i + 1)], m - i);
-    p.me(X(m), Y(r) - (b.phone ? 5 : 7));
-    p.label("l1", X(1), b.foot, "1 day", { align: "c" });
-    for (const k of [6, 12, 18, 24]) p.label("l" + k, X(k), b.foot, String(k), { align: "c", hot: false });
-    p.label("noise", q.x + q.w, Y(s.mem.band) - 5, "noise reaches here", { align: "r", up: true, quiet: true });
-    p.label("curve", X(4) + 8, Y(s.f.r ** 4) - 4, fixed(s.f.r, 2) + " to the power of the days", { tone: "ice", up: true, k: clamp((s.lag - 8) / 6, 0, 1) });
-  }
+  const recall = {
+    id: "memory", kind: "Memory, day by day", enter: 1300, hold: 9400, after: 4700, start: { side: 1 },
+    drive: { lag: [[1400, 1], [5000, LAGS, "line"]] },
+    figure(s) { const k = lost(s.mem); return days(Math.min(k, LAGS)); },
+    say(s) { const k = lost(s.mem); return k > LAGS ? "After " + days(LAGS) + " the memory still stands above noise." : "After " + days(k) + " the memory cannot be told from noise."; },
+    note: "Dashed: a series without memory stays inside 95% of the time.",
+    draw(p, s, b) {
+      const { q, base, X, Y } = bars(b), gone = Math.min(LAGS, lost(s.mem)), band = s.mem.band;
+      cloud(p, s, b, s.side);
+      p.as("axis", { from: null }).hairline(q.x, base, q.x + q.w, base);
+      p.as("noise", { from: null });
+      for (const v of [band, -band]) p.dash(q.x, Y(v), q.x + q.w, Y(v), { core: 0.3, glow: 0, w: 0.5 });
+      p.as("bars", { from: null });
+      for (let k = 1; k <= LAGS; k++) {
+        const r = s.mem.r[k], up = clamp(s.lag - k + 1, 0, 1), far = Math.abs(r) >= band, y = mix(base, Y(r), up);
+        p.beam(X(k), base, X(k), y, { w: b.phone ? 1.5 : 2.1, core: up ? (far ? 0.35 + 1.5 * Math.abs(r) : 0.24) : 0, glow: up && far ? 0.5 * Math.abs(r) : 0, heat: far ? 0.7 * Math.abs(r) : 0 });
+        p.point(X(k), y, { r: b.phone ? 2.4 : 3.6, core: up ? (far ? 0.5 + 1.6 * Math.abs(r) : 0.4) : 0, glow: up && far ? 0.9 * Math.abs(r) : 0, heat: far ? 0.8 : 0 });
+      }
+      p.as("curve", { from: null }).path(Array.from({ length: LAGS }, (_, i) => [X(i + 1), Y(s.f.r ** (i + 1))]), { tone: "ice", k: 0.62, w: b.phone ? 0.9 : 1.2, upto: clamp((s.lag - 1) / (LAGS - 1), 0.001, 1) });
+      const m = Math.min(s.lag, gone), i = Math.floor(m), r = mix(s.mem.r[i], s.mem.r[Math.min(LAGS, i + 1)], m - i);
+      p.me(X(m), Y(r));
+      for (const k of [1, 6, 12, 18, 24]) p.label("l" + k, X(k), b.foot, k === 1 ? "1 day" : String(k), { align: "c" });
+      p.label("noise", q.x + q.w, Y(band) - 5, "noise", { align: "r", up: true, quiet: true });
+      p.label("curve", X(4.4) + 6, Y(s.f.r ** 4.4) - 5, fixed(s.f.r, 2) + " to the power of the days", { tone: "ice", up: true, k: clamp((s.lag - 8) / 6, 0, 1) });
+    },
+  };
 
   function fanBox(b) {
-    const back = b.phone ? 20 : 34, pitch = b.w / (back + FAN), x0 = b.x + back * pitch;
+    const back = b.phone ? 18 : 32, pitch = b.w / (back + FAN), x0 = b.x + back * pitch;
     return { back, pitch, x0, X: (t) => x0 + (t - DAYS + 1) * pitch };
   }
-
-  function fanArt(p, s, b, today, seen) {
-    const { back, pitch, x0, X } = fanBox(b), Y = levelY(s, b), f = s.f, first = DAYS - 1 - back, val = (t) => (t === DAYS - 1 ? today : s.y[t]);
+  function field(p, s, b, today, after) {
+    const { back, pitch, x0, X } = fanBox(b), Y = level(s, b), f = s.f, T = DAYS - 1, first = T - back, val = (t) => (t === T ? today : s.y[t]), dim = after ? 0.62 : 1;
     p.as("mean").hairline(b.x, Y(f.mu), b.x + b.w, Y(f.mu));
     p.as("days");
-    for (let t = 0; t < DAYS; t++) p.point(X(Math.max(first - 2, t)), Y(val(t)), { r: b.phone ? 1.3 : 1.9, core: t >= first ? 1.1 : 0, glow: t >= first ? 0.05 : 0 });
-    p.as("past", { from: "fit" }).path(Array.from({ length: back + 1 }, (_, i) => [X(first + i), Y(val(first + i))]), { k: 0.5, w: b.phone ? 0.8 : 1 });
-    const gap = b.phone ? 3.6 : 5.4, cols = Math.floor(FAN * pitch / gap), rows = b.phone ? 22 : 26, one = ahead(f, today, 1).sd;
-    p.as("fan", { from: null, lag: 0.7, by: "x" });
+    for (let t = 0; t < DAYS; t++) p.point(X(Math.max(first - 2, t)), Y(val(t)), { r: b.phone ? 1.3 : 1.9, core: t >= first ? 1.1 : 0, glow: 0 });
+    p.as("past", { from: "fit" }).path(Array.from({ length: back + 1 }, (_, i) => [X(first + i), Y(val(first + i))]), { k: 0.54, w: fine(b) });
+    const gap = (b.phone ? 3.4 : 5) * p.z, cols = Math.floor(FAN * pitch / gap), rows = b.phone ? 24 : 30, one = ahead(f, today, 1).sd;
+    p.as("fan", { from: null, lag: after ? 0 : 0.7, by: "x" });
     for (let i = 1; i <= cols; i++) {
-      const x = x0 + i * gap, h = i * gap / pitch, a = ahead(f, today, h), lit = clamp(s.open * (cols + 12) - i, 0, 12) / 12;
-      if (!lit) continue;
+      const x = x0 + i * gap, a = ahead(f, today, i * gap / pitch), lit = clamp(s.open * (cols + 12) - i, 0, 12) / 12 * dim;
       for (let j = 0; j < rows; j++) {
-        const z0 = -2.9 + 5.8 * j / rows, z1 = z0 + 5.8 / rows, z = (z0 + z1) / 2, d = Math.exp(-0.5 * z * z) * Math.min(1.25, one / a.sd);
-        p.mark(x, Y(a.mean + z0 * a.sd), x, Y(a.mean + z1 * a.sd), b.phone ? 0.75 : 0.9, 0.62 * d * lit, 0.035 * d * lit, 0, 1, 0);
+        const z0 = -3 + 6 * j / rows, z1 = z0 + 6 / rows, z = (z0 + z1) / 2, d = Math.exp(-0.5 * z * z) * Math.min(1.2, one / a.sd) * lit;
+        p.mark(x, Y(a.mean + z0 * a.sd), x, Y(a.mean + z1 * a.sd), (b.phone ? 0.8 : 0.95) * p.z, 0.72 * d, 0.05 * d, 0, 1, 0);
       }
     }
-    const curve = Array.from({ length: LAGS }, (_, i) => [X(DAYS - 1 + (i + 1) * FAN / LAGS), Y(ahead(f, today, (i + 1) * FAN / LAGS).mean)]);
-    p.as("curve").path([[x0, Y(today)], ...curve], { tone: "ice", k: 0.72 * s.open, w: b.phone ? 0.9 : 1.2 });
-    p.as("edge", { from: null });
-    for (const q of [-1, 1]) p.path(Array.from({ length: 49 }, (_, i) => { const h = i * FAN / 48, a = ahead(f, today, h); return [X(DAYS - 1 + h), Y(a.mean + q * s.z95 * a.sd)]; }), { tone: "ice", core: 0.34 * s.open, glow: 0, heat: 0, w: 0.5 });
-    p.label("mean", b.x, Y(f.mu) + 5, "average", { quiet: true });
-    p.label("now", x0, b.foot, "today", { align: "c", hot: true }).label("then", b.x + b.w, b.foot, FAN + " days on", { align: "r" });
-    if (!seen) { const a = ahead(f, today, FAN); p.label("p95", b.x + b.w, Y(a.mean + s.z95 * a.sd) - 5, "95%", { align: "r", up: true, tone: "ice", k: s.open }); }
-    return { X, Y, x0, pitch };
-  }
-
-  function fan(p, s, b) { const q = fanArt(p, s, b, s.today, false); p.me(q.x0, q.Y(s.today)); }
-
-  function tomorrow(p, s, b) {
-    const { X, Y } = fanArt(p, s, b, s.end, true), T = DAYS - 1, [lo, hi] = range(s, s.end), g = clamp(s.gate, 0, 1), k = Math.floor(s.day), v = mix(s.y[T + k], s.y[Math.min(T + FAN, T + k + 1)], s.day - k), tick = b.phone ? 4 : 7;
-    p.as("gate", { from: "edge" }).beam(X(T + 1), Y(lo), X(T + 1), mix(Y(lo), Y(hi), g), { tone: "ice", k: 0.8 * g, w: b.phone ? 1 : 1.4 });
-    for (const q of [lo, hi]) p.beam(X(T + 1) - tick, Y(q), X(T + 1) + tick, Y(q), { tone: "ice", k: 0.7 * g, w: 0.8 });
-    p.as("came", { from: null }).path(Array.from({ length: FAN }, (_, i) => [X(T + i), Y(s.y[T + i])]), { upto: s.day / (FAN - 1), k: 0.55, w: b.phone ? 0.9 : 1.1 });
-    p.as("arrived", { from: null });
-    for (let i = 1; i <= k; i++) p.point(X(T + i), Y(s.y[T + i]), { r: b.phone ? 1.3 : 1.9, core: 1.1, glow: 0.05 });
-    p.me(X(T + s.day), Y(v));
-    p.label("hi", X(T + 1) + tick + 5, Y(hi) - 4, signed(hi, 1), { tone: "ice", up: true, k: g }).label("lo", X(T + 1) + tick + 5, Y(lo) + 2, signed(lo, 1), { tone: "ice", k: g });
-  }
-
-  function promise(p, s, b) {
-    const z = zOf(s.level), n = MORE, X = (i) => b.x + (i + 0.5) / n * b.w, most = Math.max(...s.p.sd), top = mix(s.top, 3.1 * most, s.flat), Y = levelY(s, b, top), wide = clamp(b.w / n * 0.24, 0.7, 3), mid = (i) => s.p.at[i] * (1 - s.flat);
-    p.as("mean").hairline(b.x, Y(0), b.x + b.w, Y(0));
-    p.as("bars", { from: "fan", lag: 0.5, by: "x" });
-    for (let i = 0; i < n; i++) { const out = Math.abs(s.p.miss[i]) > z * s.p.sd[i], r = z * s.p.sd[i]; p.beam(X(i), Y(mid(i) - r), X(i), Y(mid(i) + r), { tone: "ice", w: wide, core: out ? 0.5 : 0.24, glow: out ? 0.12 : 0.03, heat: 0 }); }
-    p.as("days", { lag: 0.5, by: "x" });
-    for (let i = 0; i < DAYS; i++) {
-      if (i >= n) { p.point(b.x - 4, Y(0), { core: 0, glow: 0 }); continue; }
-      const out = Math.abs(s.p.miss[i]) > z * s.p.sd[i];
-      p.point(X(i), Y(mid(i) + s.p.miss[i]), { tone: out ? "amber" : "white", r: b.phone ? (out ? 2.2 : 1.3) : out ? 3.4 : 2.1, core: out ? 2.6 : 0.95, glow: out ? 2.4 : 0.05, heat: out ? 0.9 : 0.2 });
+    const w = FAN + 1, thin = (b.phone ? 0.1 : 0.17) * (after ? 0.35 : 1);
+    p.as("may", { from: null });
+    for (let i = 0; i < MAY; i++) for (let h = 1; h <= FAN; h++) {
+      const u = clamp(s.open * (FAN + 3) - h, 0, 1), y0 = f.mu + f.r ** (h - 1) * (today - f.mu) + s.may[i * w + h - 1], y1 = f.mu + f.r ** h * (today - f.mu) + s.may[i * w + h];
+      p.beam(X(T + h - 1), Y(y0), X(T + h), Y(y1), { w: b.phone ? 0.5 : 0.65, core: thin * u, glow: 0, heat: 0 });
     }
-    p.me(X(0), Y(mid(0) + s.p.miss[0]));
-    const r = z * s.p.sd[n - 1];
-    p.label("a", b.x, b.foot, "first forecast").label("b", b.x + b.w, b.foot, "hundredth", { align: "r" });
-    p.label("top", b.x + b.w, Y(mid(n - 1) + r) - 6, fixed(100 * s.level, 0) + "% range", { align: "r", up: true, tone: "ice", k: s.flat });
+    p.as("curve").path([[x0, Y(today)], ...Array.from({ length: LAGS }, (_, i) => [X(T + (i + 1) * FAN / LAGS), Y(ahead(f, today, (i + 1) * FAN / LAGS).mean)])], { tone: "ice", k: 0.8 * s.open * dim, w: b.phone ? 1 : 1.4 });
+    p.as("edge", { from: null });
+    for (const q of [-1, 1]) p.path(Array.from({ length: 49 }, (_, i) => { const h = i * FAN / 48, a = ahead(f, today, h); return [X(T + h), Y(a.mean + q * s.z95 * a.sd)]; }), { tone: "ice", core: 0.42 * s.open * dim, glow: 0, heat: 0, w: 0.55 });
+    p.label("mean", b.x, Y(f.mu) - 6, "average", { quiet: true, up: true });
+    p.label("now", x0, b.foot, "today", { align: "c", hot: true }).label("right", b.x + b.w, b.foot, "in " + FAN + " days", { align: "r" });
+    const e = ahead(f, today, FAN);
+    p.label("edge", b.x + b.w, Y(e.mean + s.z95 * e.sd) - 5, "95% range", { align: "r", up: true, tone: "ice", k: s.open });
+    return { X, Y, x0, T };
   }
 
-  L.film("forecast", {
-    title: "Forecasting", make, poster: "fan",
-    pictures: [
-      { id: "series", kind: DAYS + " days", figure: figure.series, say: say.series, note: note.series, after: 2500, drive: { upto: [[0, 0], [150, 0], [2700, 1, "line"]] }, draw: series, hold: 6400, enter: 700 },
-      { id: "past", kind: "What yesterday says", figure: figure.past, say: say.past, note: note.past, start: { lag: 1 }, enter: 1500, hold: 8600, draw: past, after: 1300,
-        touch: { key: "lag", min: 1, max: LAGS, step: 1, label: "Days back", hint: "Slide further back", at: (s, b) => [b.x + (s.lag - 1) / (LAGS - 1) * b.w, b.foot - 14], of: (x, y, s, b) => 1 + clamp((x - b.x) / b.w, 0, 1) * (LAGS - 1), text: (s) => days(lagOf(s)) + " back, " + figure.past(s) } },
-      { id: "memory", kind: "Memory, day by day", figure: figure.memory, say: say.memory, note: note.memory, drive: { side: [[0, 1], [10, 1]], lag: [[0, 1], [1300, 1], [4700, LAGS, "line"]] }, enter: 1200, after: 4600, hold: 9200, draw: memoryArt },
-      { id: "fan", kind: "Tomorrow, before it comes", figure: figure.fan, say: say.fan, note: note.fan, drive: { open: [[0, 0], [500, 0], [2300, 1]] }, at: (s) => { if (s.today === undefined) s.today = s.end; }, enter: 1200, after: 1800, hold: 9000, draw: fan,
-        touch: { key: "today", min: -5, max: 5, step: 0.1, back: true, label: "Today\u2019s value", hint: "Lift today", at: (s, b) => [fanBox(b).x0, levelY(s, b)(s.today)], of: (x, y, s, b) => -(y - b.y - b.h / 2) / (b.h / 2) * s.top, text: (s) => signed(s.today, 1) + ", tomorrow " + figure.fan(s) } },
-      { id: "tomorrow", kind: "Tomorrow", figure: figure.tomorrow, say: say.tomorrow, note: note.tomorrow, start: { open: 1 }, drive: { gate: [[0, 0], [700, 1]], day: [[0, 0], [900, 0], [1700, 1], [3000, 1], [7400, FAN - 1, "line"]] }, enter: 500, after: 1700, hold: 8600, draw: tomorrow },
-      { id: "promise", kind: "A hundred forecasts, one day ahead", figure: figure.promise, say: say.promise, note: note.promise, start: { level: 0.95 }, drive: { flat: [[0, 0], [2200, 0], [3500, 1]] }, enter: 1500, after: 3200, hold: 9600, draw: promise,
-        touch: { key: "level", min: 0.2, max: 0.99, step: 0.01, label: "The level promised", hint: "Promise less, or more", at: (s, b) => [b.x + b.w - (b.phone ? 2 : 6), levelY(s, b, 3.1 * Math.max(...s.p.sd))(zOf(s.level) * s.p.sd[MORE - 1])], of: (x, y, s, b) => { const z = Math.max(0, (b.y + b.h / 2 - y) / (b.h / 2) * 3.1 * Math.max(...s.p.sd) / s.p.sd[MORE - 1]); return 2 * math.cdf(z) - 1; }, text: (s) => figure.promise(s) + " kept at " + fixed(100 * s.level, 0) + "%" } },
-    ],
-  });
+  const fan = {
+    id: "fan", kind: "Tomorrow, before it comes", enter: 1200, hold: 9600, after: 1900,
+    drive: { open: [[500, 0], [2600, 1]] },
+    at(s) { if (s.today === undefined) s.today = s.end; s.next = tomorrowOf(s, s.today); },
+    figure: (s) => signed(s.next.mid, 1),
+    say: (s) => (s.held ? "Today at " + signed(s.today, 1) + " puts tomorrow between " + signed(s.next.lo, 1) + " and " + signed(s.next.hi, 1) + "." : "The forecast fades to the average while the doubt opens."),
+    note: MAY + " futures the model allows. The estimate\u2019s own error is left out.",
+    draw(p, s, b) { const { Y, x0 } = field(p, s, b, s.today, false); p.me(x0, Y(s.today)); },
+    touch: {
+      key: "today", min: -5, max: 5, step: 0.2, back: true, after: 2700, label: "Today\u2019s value", hint: "Take today and lift it",
+      at: (s, b) => [fanBox(b).x0, level(s, b)(s.today)], of: (x, y, s, b) => (b.y + b.h / 2 - y) / (b.h / 2) * s.top,
+      text: (s) => "today " + signed(s.today, 1) + ", tomorrow " + fan.figure(s),
+    },
+  };
+
+  const came = {
+    id: "tomorrow", kind: "Tomorrow", enter: 500, hold: 8800, after: 1700, start: { open: 1 },
+    drive: { gate: [[0, 0], [700, 1]], day: [[900, 0], [1700, 1], [3000, 1], [7400, FAN - 1, "line"]] },
+    at(s) { s.next = tomorrowOf(s, s.end); s.inside = s.y[DAYS] >= s.next.lo && s.y[DAYS] <= s.next.hi; },
+    figure: (s) => ({ text: signed(s.y[DAYS], 1), tone: s.inside ? "" : "amber" }),
+    say: (s) => "Tomorrow came at " + signed(s.y[DAYS], 1) + ", " + (s.inside ? "inside" : "outside") + " the 95% range.",
+    note: "The days after it are one path, not more tests.",
+    draw(p, s, b) {
+      const { X, Y, T } = field(p, s, b, s.end, true), g = clamp(s.gate, 0, 1), k = Math.floor(s.day), v = mix(s.y[T + k], s.y[Math.min(T + FAN, T + k + 1)], s.day - k), tick = (b.phone ? 4 : 7) * p.z, o = { tone: "ice", k: 0.85 * g, w: b.phone ? 1.1 : 1.6 };
+      p.as("gate", { from: null }).beam(X(T + 1), Y(s.next.lo), X(T + 1), mix(Y(s.next.lo), Y(s.next.hi), g), o);
+      for (const q of [s.next.lo, s.next.hi]) p.beam(X(T + 1) - tick, Y(q), X(T + 1) + tick, Y(q), o);
+      p.as("came", { from: null }).path(Array.from({ length: FAN }, (_, i) => [X(T + i), Y(s.y[T + i])]), { upto: s.day / (FAN - 1), k: 0.6, w: fine(b) * 1.1 });
+      p.as("arrived", { from: null });
+      for (let i = 1; i < FAN; i++) p.point(X(T + i), Y(s.y[T + i]), { r: b.phone ? 1.3 : 1.9, core: i <= k ? 1.1 : 0, glow: 0 });
+      p.me(X(T + s.day), Y(v));
+      p.label("hi", X(T + 1) + tick + 5, Y(s.next.hi) - 4, signed(s.next.hi, 1), { tone: "ice", up: true, k: g }).label("lo", X(T + 1) + tick + 5, Y(s.next.lo) + 4, signed(s.next.lo, 1), { tone: "ice", k: g });
+    },
+  };
+
+  const PLAIN = 3;
+  const promise = {
+    id: "promise", kind: "A hundred forecasts, one day ahead", enter: 1700, hold: 10400, after: 3300, start: { level: 0.95 },
+    drive: { flat: [[2300, 0], [3700, 1]] },
+    at(s) { s.z = zOf(s.level); s.kept = kept(s.p, s.z); },
+    figure: (s) => s.kept + " of " + MORE,
+    say: (s) => "Each forecast promised " + fixed(100 * s.level, 0) + "%. Of " + MORE + ", " + s.kept + " kept it.",
+    note: "Each forecast saw only the days before it.",
+    draw(p, s, b) {
+      const n = MORE, X = (i) => b.x + (i + 0.5) / n * b.w, Y = level(s, b, mix(s.top, PLAIN * s.most, s.flat)), wide = clamp(b.w / n * 0.17, 0.6, 2.4), mid = (i) => s.p.at[i] * (1 - s.flat), out = (i) => Math.abs(s.p.miss[i]) > s.z * s.p.sd[i];
+      p.as("mean").hairline(b.x, Y(0), b.x + b.w, Y(0));
+      p.as("bars", { from: "fan", lag: 0.6, by: "x" });
+      for (let i = 0; i < n; i++) { const r = s.z * s.p.sd[i]; p.mark(X(i), Y(mid(i) - r), X(i), Y(mid(i) + r), wide, out(i) ? 0.55 : 0.2, out(i) ? 0.14 : 0.02, 0, 1, 0); }
+      p.as("caps", { from: "edge", lag: 0.6, by: "x" });
+      for (let i = 0; i < n; i++) for (const q of [-1, 1]) { const y = Y(mid(i) + q * s.z * s.p.sd[i]); p.mark(X(i) - wide * 1.7, y, X(i) + wide * 1.7, y, 0.7 * p.z, 1, 0.05, 0, 1, 0); }
+      p.as("arrived", { lag: 0.6, by: "x" });
+      for (let i = 0; i < n; i++) p.point(X(i), Y(mid(i) + s.p.miss[i]), out(i) ? { tone: "amber", r: b.phone ? 2.3 : 3.4, core: 2.6, glow: 2.4, heat: 0.9 } : { r: b.phone ? 1.4 : 2.3, core: 1.4, glow: 0.12, heat: 0.4 });
+      p.me(X(0), Y(mid(0) + s.p.miss[0]));
+      p.label("left", b.x, b.foot, "tomorrow").label("right", b.x + b.w, b.foot, "day " + MORE, { align: "r" });
+      p.label("top", b.x + b.w, Y(mid(n - 1) + s.z * s.p.sd[n - 1]) - (b.phone ? 26 : 30), fixed(100 * s.level, 0) + "% range", { align: "r", up: true, tone: "ice", k: s.flat });
+    },
+    touch: {
+      key: "level", min: 0.2, max: 0.99, step: 0.01, after: 3800, label: "The level promised", hint: "Promise less, or more",
+      at: (s, b) => [b.x + b.w - 0.5 / MORE * b.w, level(s, b, PLAIN * s.most)(s.z * s.p.sd[MORE - 1])],
+      of: (x, y, s, b) => 2 * math.cdf(Math.max(0, (b.y + b.h / 2 - y) / (b.h / 2) * PLAIN * s.most / s.p.sd[MORE - 1])) - 1,
+      near: (x, y, s, b) => Math.abs(y - level(s, b, PLAIN * s.most)(s.z * s.p.sd[MORE - 1])) < 22,
+      text: (s) => fixed(100 * s.level, 0) + "% promised, " + promise.figure(s) + " kept",
+    },
+  };
+
+  const film = { title: "Forecasting", poster: "fan", make, pictures: [series, past, recall, fan, came, promise], pure };
+  if (node) { globalThis.__FilmTest = film; return; }
+  L.film("forecast", film);
 })();
