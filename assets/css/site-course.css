@@ -4,7 +4,6 @@
   --ink-code: rgba(236, 240, 248, 0.9);
 }
 .bench .lab { padding: calc(var(--bar-h) + var(--safe-t)) var(--page-r) 0 var(--page-l); }
-html:has(> .bench):not(:has(> .bench > .fm[open])) { scrollbar-gutter: stable; }
 
 .course-main { display: flex; flex-direction: column; min-height: calc(100vh - var(--bar-h) - var(--safe-t) - var(--foot-room)); min-height: calc(100dvh - var(--bar-h) - var(--safe-t) - var(--foot-room)); }
 .course { min-height: calc(100vh - var(--bar-h) - var(--safe-t)); min-height: calc(100dvh - var(--bar-h) - var(--safe-t)); }
@@ -641,7 +640,7 @@ html:has(> .bench):not(:has(> .bench > .fm[open])) { scrollbar-gutter: stable; }
   .interactive__controls { margin-top: var(--s-16); }
   .match-lab__left { grid-template-columns: minmax(0, 1fr); gap: 2px 0; padding: 14px 0; }
   .match-lab__left > span { font: var(--t-13); }
-  .course-foot { position: static; grid-template-columns: auto minmax(0, 1fr) auto; min-height: 72px; gap: 0 var(--s-16); border-top: 1px solid var(--sep); }
+  .course-foot { position: static; grid-template-columns: auto minmax(0, 1fr) auto; min-height: 72px; gap: 0 var(--s-16); border-top: 1px solid var(--sep); scroll-margin-bottom: var(--foot-room); }
   .course-foot::before, .stage[data-kind="read"] ~ .course-foot::after { display: none; }
   .cell__hint { display: none; }
   .course-turn, .course-lit { grid-column: 1 / -1; grid-row: 2; padding-block: var(--s-8) var(--s-12); }

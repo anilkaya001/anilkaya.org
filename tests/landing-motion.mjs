@@ -477,7 +477,7 @@ async function legible(page, what, list = WORDS) {
       out.push({ sel, ink: mine, rects: [...r.getClientRects()].filter((q) => q.width > 2 && q.height > 2).map((q) => [q.left, q.top, q.width, q.height]) });
     }
     const s = document.createElement("style");
-    s.id = "lmInk"; s.textContent = ".you, .you * { transition: none !important; } .you :is(h1, p, b, span, a, summary, li) { color: transparent !important; } .you a::after { opacity: 0 !important; } .btn--big { visibility: hidden !important; } .day__line, .day__marks { opacity: 0 !important; }";
+    s.id = "lmInk"; s.textContent = ".you, .you * { transition: none !important; } .you :is(h1, p, b, span, a, summary, li) { color: transparent !important; } .you a::after { opacity: 0 !important; } .btn--big { visibility: hidden !important; } .day__line { opacity: 0 !important; }";
     document.head.append(s);
     return out;
   }, list);
@@ -553,7 +553,7 @@ const gather = () => {
 async function day() {
   let least = [99, ""];
   const all = gather();
-  for (const [kind, size, touchy] of [["2d", [1440, 900], false], ["gl", [1440, 900], false], ["2d", [2560, 1440], false], ["2d", [1024, 768], false], ["2d", [390, 844], true]]) {
+  for (const [kind, size, touchy] of [["2d", [1440, 900], false], ["gl", [1440, 900], false], ["2d", [2560, 1440], false], ["2d", [1024, 768], false], ["2d", [390, 844], true], ["gl", [390, 844], true]]) {
     const { page, close } = await open({ path: `?light=${kind}`, size, touch: touchy });
     await ready(page);
     await CALM(page);
