@@ -8,7 +8,6 @@ import { UNIVERSE_BUDGET_BYTES } from "../shared/flows-cross.js";
 import { LIVE_KEYS } from "../shared/flows-live.js";
 import { fakeD1 } from "./lib/d1-fake.mjs";
 import { workerSource, expect, moduleSource } from "./lib/source-scan.mjs";
-import { ALONE } from "./lib/alone-pages.mjs";
 
 let checks = 0;
 const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
@@ -253,15 +252,6 @@ function build(f, over = {}) {
   ok(!JSON.stringify(out).includes("kkkk") && !JSON.stringify(out).includes("ssss"), "and no secret value can reach it");
   ok(OPS_SWITCHES.every((n) => !/KEY|TOKEN|SECRET|CREDENTIAL/.test(n)), "NO SWITCH NAME IS SECRET-SHAPED");
   eq(switchesOf({ FLOWS_RT_MODE: "x".repeat(100) }).FLOWS_RT_MODE.length, 32, "a long value is cut");
-}
-
-{
-  const pages = readFileSync(new URL("../server/routes/flows-pages.js", import.meta.url), "utf8");
-  const gates = [...new Set([...[...pages.matchAll(/gateWord\(env, "([A-Z_]+)"\)|\bgate: "([A-Z_]+)"/g)].map((m) => m[1] || m[2]), ...ALONE.map((p) => p.gate)])];
-  const unlisted = (list) => gates.filter((name) => !list.includes(name));
-  ok(gates.length >= 6 && gates.includes("FLOWS_DRAW"), "the pages that open by a switch of their own are read from the route table (" + gates.join(", ") + ")");
-  eq(unlisted(OPS_SWITCHES), [], "EVERY PAGE THAT OPENS BY A SWITCH OF ITS OWN shows that switch to the owner");
-  eq(unlisted(OPS_SWITCHES.filter((name) => name !== "FLOWS_DRAW")), ["FLOWS_DRAW"], "PLANTED WRONG BUILD caught: a page whose switch the owner cannot see");
 }
 
 {

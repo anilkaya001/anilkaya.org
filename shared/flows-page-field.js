@@ -6,6 +6,8 @@ export const FIELD_DESCRIPTION = "Every name in the options universe on one plan
 
 export const FIELD_STYLES = Object.freeze([]);
 
+export const FIELD_SHEET = "/assets/css/flows-field.css";
+
 export const FIELD_SCRIPTS = Object.freeze([
   "/assets/js/flows-fresh.js", "/assets/js/flows-rt.js", "/assets/js/flows-field-model.js", "/assets/js/flows-field-read.js", "/assets/js/flows-field-paint.js",
   "/assets/js/flows-field-ink.js", "/assets/js/flows-field-panels.js", "/assets/js/flows-field.js",

@@ -38,8 +38,9 @@ lab/course.html                 backing template for clean course-slug pages
 assets/css/                     design system and section styles
 assets/js/course-catalog.js     lightweight catalogue and learning paths
 assets/js/stage-catalog.js      generated browser scoring manifest
-assets/js/curriculum*.js        canonical course authoring sources and questions
+courses/<course>/                the source of every lesson: text, one file a module
 assets/data/courses/            generated, committed per-course manifests and module JSON
+scripts/lab/check.mjs           the author's check: grammar, formulas, words, Python
 scripts/generate-course-payloads.mjs  deterministic payload generator
 assets/js/lab-core.js           Pyodide runtime and Python editor
 assets/js/lab-course.js         course player, grading, progress, splitter
@@ -51,9 +52,7 @@ shared/course-seo.js            canonical slugs and crawlable course metadata
 worker.js · wrangler.toml       Worker implementation and configuration
 schema.sql                      D1 schema
 tests/                          contract, Worker-runtime, and browser suites
-AGENTS.md                       where the project stands, the rules, how a change ships (short)
-CLAUDE.md                       the same for Claude sessions, with their own few lines
-docs/handbook.md                how each part works (long)
+AGENTS.md                       complete engineering handbook
 DEPLOY.md                       deployment and rollback runbook
 ```
 
@@ -62,10 +61,10 @@ DEPLOY.md                       deployment and rollback runbook
 `/flows/` is the members' market-data section: boards, tickers, events, an
 options strategy desk and a real-time rail, backed by a nightly pipeline
 (`scripts/flows-pipeline.mjs`, run by GitHub Actions) and a live layer. It reads
-the feed through `UW_API_KEY`, a Worker secret. The Flows tables are
+Unusual Whales data through `UW_API_KEY`, a Worker secret. The Flows tables are
 in `schema.sql`, the vendor base is allow-listed in `shared/flows-vendor-core.js`,
-and `docs/handbook.md` ("Architecture", the file map and the Flows sections) and
-DEPLOY.md section 10 hold the contracts and the runbook.
+and AGENTS.md ("Architecture", the file map and the Flows sections) and DEPLOY.md
+section 10 hold the contracts and the runbook.
 
 `.mcp.json` registers the vendor's hosted MCP server and sends
 `Authorization: Bearer ${UW_API_KEY}` from the agent's environment. Calls made
@@ -75,42 +74,47 @@ invisible to the Worker's limiter and to the `x-uw-*` accounting; do not set
 
 ## Econometrics Lab data model
 
-This release holds twelve courses and 365 assessed learning stages spanning
+The courses span
 statistical foundations, regression, maximum likelihood, causal methods,
 panels, time series, cointegration, limited outcomes, GMM, and financial
-econometrics. The catalogue and payload contracts are
+econometrics; every total on a page is counted from them. The catalogue and
+payload contracts are
 designed for further method families without making unshipped-course claims.
 
-`assets/js/course-catalog.js` is the small runtime catalogue: course metadata,
-prerequisites, outcomes, and five guided learning paths; the browser scoring
-manifest is the generated `assets/js/stage-catalog.js`. `assets/js/curriculum.js`
-authors OLS; `curriculum-data.js` adds IV/2SLS, DiD, VAR, panel, logit, and GMM;
-`curriculum-academy.js` carries the academy layer (skills, challenge variants);
-and `curriculum-questions.js` appends the authored assessments. Each topic has
-four or five modules made from `read`, `code`, `interactive`, and question
-stages.
+Each course is a folder of text, `courses/<course>/`: `course.md` (address, title,
+outcomes), `skills.md` (every skill and its questions), `refs.md` (every work
+cited) and one file a module, made from `read`, `code`, `interactive`, challenge
+and question stages. `docs/lab-press.md` describes the format. The generator
+writes everything a page loads from it, `assets/js/course-catalog.js` (the small
+runtime catalogue: course metadata, prerequisites, outcomes and the guided
+learning paths of `scripts/lab/paths.json`) and the browser scoring manifest
+`assets/js/stage-catalog.js` included.
 
 The course shell fetches the selected course's
 `assets/data/courses/<topic>/manifest.json` and then one module file at a time;
-the whole-course `<topic>.json` is only its fallback. It does not download the
-other eleven curricula. Generated payloads are committed, carry
-`schemaVersion: 2` and stable stage IDs, and are capped by tests at 6,144 bytes
-gzip per module file.
+the whole-course `<topic>.json` is only its fallback. It does not download any
+other course. Generated payloads are committed, carry
+`schemaVersion: 2` and stable stage IDs, and have a cap in bytes gzip per module
+file (`MODULE_CAP` in `scripts/lab/build.mjs`).
 
 To change or add course content:
 
-1. update `course-catalog.js` and the appropriate curriculum authoring source;
-2. preserve existing stage ordering or provide a progress-index migration;
+1. edit the text under `courses/<course>/` and run
+   `node scripts/lab/check.mjs <course>` until it is silent, with `--run` (and
+   `LAB_PYTHON`) for lessons whose Python changed;
+2. add stages in a new module at the end of the course: a learner's progress is
+   kept by place, so no stage moves and none is taken away;
 3. do not edit the scoring manifests (`assets/js/stage-catalog.js`,
    `shared/course-points.js`) by hand: they are generated, so a change to stage
    rewards or order reaches them through the generator;
-4. run `node scripts/generate-course-payloads.mjs` and commit every file it
-   changes (payloads, the review bank, the catalogues and the Worker
-   manifests);
+4. run `node scripts/generate-course-payloads.mjs` and `node scripts/gen-docs.mjs`
+   and commit every file they change (payloads, the question banks, the
+   catalogues, the Worker manifests, the sitemap and the pages that list the
+   courses);
 5. increment the integer in `assets/version.txt` and update every local CSS
    and JavaScript `?v=` reference for browser-asset changes (a font change
    moves `assets/fonts-version.txt` and the woff2 `?v=` references instead,
-   as "Asset versioning" in `docs/handbook.md` describes);
+   as "Asset versioning" in AGENTS.md describes);
 6. run the full test suite.
 
 The contract test verifies topic IDs, module/stage counts, every stage schema,
@@ -123,7 +127,7 @@ do not maintain a second hardcoded version in scripts or documentation.
 
 The Lab home provides a learner dashboard, resume target, curriculum-wide
 metrics, five ordered learning paths, and course discovery by free-text search,
-level, and completion status. Initial HTML still contains the real twelve course
+level, and completion status. Initial HTML still contains the real course
 links and summaries, so the catalogue remains useful and crawlable without
 JavaScript.
 
@@ -192,8 +196,8 @@ cd ..
 ```
 
 The suite executes curriculum/payload/storage/session contracts, a real local
-Wrangler Worker with D1 and static assets, and Playwright across all 365 course
-stages. It covers the academy dashboard and filters, one-course payload loading,
+Wrangler Worker with D1 and static assets, and Playwright across every course
+stage. It covers the academy dashboard and filters, one-course payload loading,
 owner isolation, reset success/failure and stale-write rejection, same-origin
 enforcement, POST-only logout, and responsive/accessibility regressions. GitHub Actions runs it on
 pushes to `main`, pull requests, manual dispatch, and a weekly schedule.

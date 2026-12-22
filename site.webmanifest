@@ -1,18 +1,51 @@
 {
-  "name": "Anıl Kaya — In Econometrics We Trust",
+  "name": "Anıl Kaya, In Econometrics We Trust",
   "short_name": "Anıl Kaya",
-  "description": "Anıl Kaya's personal site and interactive Econometrics Lab.",
+  "description": "Anıl Kaya's personal site: the Econometrics Lab, Flows and articles.",
+  "id": "/",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#060604",
-  "theme_color": "#0a0a08",
+  "background_color": "#07080b",
+  "theme_color": "#07080b",
   "icons": [
+    {
+      "src": "/assets/img/icon-192.png",
+      "type": "image/png",
+      "sizes": "192x192",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/img/icon-512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/img/icon-512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "maskable"
+    },
     {
       "src": "/assets/img/favicon.svg",
       "type": "image/svg+xml",
       "sizes": "any",
-      "purpose": "any maskable"
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Lab",
+      "url": "/lab/"
+    },
+    {
+      "name": "Flows",
+      "url": "/flows/"
+    },
+    {
+      "name": "Articles",
+      "url": "/articles/"
     }
   ]
 }
