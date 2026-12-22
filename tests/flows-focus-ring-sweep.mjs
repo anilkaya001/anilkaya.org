@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { launch } from "./lib/browser.mjs";
-import { DESIGNS, FLOWS_GONE, SETTLED, FREEZE, htmlAt, extra, memberPage, mount, dropEmit, specs } from "./lib/sweep-world.mjs";
+import { SHIPPED, FLOWS_GONE, SETTLED, FREEZE, htmlAt, extra, memberPage, mount, dropEmit, specs } from "./lib/sweep-world.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ONLY = process.env.RING_SWEEP_ONLY ? new RegExp(process.env.RING_SWEEP_ONLY) : null;
@@ -86,13 +86,13 @@ const RING = () => {
 
 let browser;
 
-async function sweep(spec, design, patch = null, early = false, view = { width: 1440, height: 820 }) {
+async function sweep(spec, patch = null, early = false, view = { width: 1440, height: 820 }) {
   const ctx = await browser.newContext({ viewport: view, deviceScaleFactor: 1, reducedMotion: "reduce" });
   const raw = await ctx.newPage();
   const page = memberPage(raw);
   try {
     const [pathname, search = ""] = spec.url.split("?");
-    const first = await htmlAt(design.env, pathname, search ? "?" + search : "");
+    const first = await htmlAt(SHIPPED, pathname, search ? "?" + search : "");
     await mount(page, first ? first.text : "", spec.url, patch, extra);
     await raw.addStyleTag({ content: FREEZE });
     await raw.waitForFunction(SETTLED, null, { timeout: 60000 });
@@ -123,54 +123,54 @@ const NATIVE = /^video$/;
 const said = (list) => list.slice(0, 6).map((s) => `${s.id} (${s.side || "no ring"} ${s.worst ? s.worst.toFixed(1) + "px by " + s.by : ""})`).join("; ");
 
 const results = [];
+const ROWS = '.lx-go:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }';
 const PLANTS = [
-  ["Rotation rows keep the outside ring", "rotation", 0, false, { "/assets/css/flows-rotation.css": [[".rt .rt-rows :focus-visible { outline-offset: -2px; }", ""]] }],
-  ["Flows 2 rows keep the outside ring", "flows2", 0, false, { "/assets/css/flows2.css": [[".f2 .f2-rows :focus-visible { outline-offset: -2px; }", ""]] }],
-  ["Events week pills keep the outside ring", "events", 1, false, { "/assets/css/flows-feeds.css": [["#evWeek :focus-visible { outline-offset: -2px; }", ""]] }],
-  ["Political list rows and chart buttons keep the outside ring", "political", 0, false, { "/assets/css/flows-political.css": [["#plFeedList :focus-visible, .pl .pl-rc.chart button:focus-visible { outline-offset: -2px; }", ""]] }],
-  ["Moves list rows keep the outside ring", "moves", 0, false, { "/assets/css/flows-moves.css": [[".mv #mvNow :focus-visible, .mv #mvApart :focus-visible { outline-offset: -2px; }", ""]] }],
-  ["the Market drawings keep the outside ring", "market", 1, false, { "/assets/css/flows-lux-market.css": [['.mk [role="group"]:focus-visible { outline: var(--focus-ring); outline-offset: -2px;', '.mk [role="group"]:focus-visible { outline: var(--focus-ring); outline-offset: 3px;']] }],
-  ["the Market glance cells keep the outside ring", "market", 1, false, { "/assets/css/flows-lux-market.css": [[".lx-st:focus-visible { outline: var(--focus-ring); outline-offset: -3px;", ".lx-st:focus-visible { outline: var(--focus-ring); outline-offset: 3px;"]] }],
-  ["the score field keeps the outside ring", "long", 1, false, { "/assets/css/flows-lux-board.css": [[".bd-field:focus-visible { outline: var(--focus-ring); outline-offset: -2px;", ".bd-field:focus-visible { outline: var(--focus-ring); outline-offset: 3px;"]] }],
-  ["the board rows keep the outside ring", "long", 1, false, { "/assets/css/flows-lux.css": [['.lx-go:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }', '.lx-go:focus-visible { outline: var(--focus-ring); outline-offset: 3px; }']] }],
-  ["Ledger drill buttons keep the outside ring", "ledger", 1, false, { "/assets/css/flows-sfc.css": [[".sf th .sf-drill:focus-visible { outline-offset: -2px; }", ""]] }],
-  ["Flow Lab presets keep the outside ring", "flowlab", 0, false, { "/assets/css/flows-flowlab.css": [["#flPresetB :focus-visible, #flRank :focus-visible { outline-offset: -2px; }", ""]] }],
-  ["Strategy strip tiles keep the outside ring", "strategy", 1, false, { "/assets/css/flows-tools.css": [[".tl-strip :is(.tl-tile, .tl-chip):focus-visible { outline-offset: -2px; }\n.tl-strip :is(.tl-tile, .tl-chip).is-on:focus-visible { outline-offset: -4px; }", ""]] }],
-  ["the ticker expiry chips keep the outside ring", "ticker", 0, false, { "/assets/css/flows-ticker.css": [[".ftg-xchips .ftg-xchip:focus-visible { outline-offset: -2px; }\n.ftg-xchips .ftg-xchip[aria-pressed=\"true\"]:focus-visible { outline-offset: -4px; }", ""]] }],
-  ["a half hidden expiry chip stays half hidden on a phone", "ticker", 0, false, { "/assets/js/flows-ticker-glance.js": [['onfocus: (e) => e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" })', "onfocus: () => {}"]] }, { width: 390, height: 844 }, true],
-  ["the ticker cards draw an invalid outline", "ticker", 0, true, { "/assets/css/flows-ticker.css": [[".ftg-svg:focus-visible, .ftg-card:focus-visible, .ftg-mk:focus-visible { outline: var(--focus-ring);", ".ftg-svg:focus-visible, .ftg-card:focus-visible, .ftg-mk:focus-visible { outline: 2px solid var(--focus-ring);"]] }],
+  ["the Events day buttons keep the outside ring", "events", false, { "/assets/css/flows-feeds.css": [["#evWeek :focus-visible { outline-offset: -2px; }", ""]] }],
+  ["the shared table's rows keep the outside ring on Rotation", "rotation", false, { "/assets/css/flows-lux.css": [[ROWS, ROWS.replace("-2px", "3px")]] }],
+  ["the shared table's rows keep the outside ring on Political", "political", false, { "/assets/css/flows-lux.css": [[ROWS, ROWS.replace("-2px", "3px")]] }],
+  ["the shared table's rows keep the outside ring on the boards", "long", false, { "/assets/css/flows-lux.css": [[ROWS, ROWS.replace("-2px", "3px")]] }],
+  ["Moves sector rows keep the outside ring", "moves", false, { "/assets/css/flows-moves.css": [[".mv-srow:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }", ".mv-srow:focus-visible { outline: var(--focus-ring); outline-offset: 3px; }"]] }],
+  ["the Market drawings keep the outside ring", "market", false, { "/assets/css/flows-lux-market.css": [['.mk [role="group"]:focus-visible { outline: var(--focus-ring); outline-offset: -2px;', '.mk [role="group"]:focus-visible { outline: var(--focus-ring); outline-offset: 3px;']] }],
+  ["the Market glance cells keep the outside ring", "market", false, { "/assets/css/flows-lux-market.css": [[".lx-st:focus-visible { outline: var(--focus-ring); outline-offset: -3px;", ".lx-st:focus-visible { outline: var(--focus-ring); outline-offset: 3px;"]] }],
+  ["the score field keeps the outside ring", "long", false, { "/assets/css/flows-lux-board.css": [[".bd-field:focus-visible { outline: var(--focus-ring); outline-offset: -2px;", ".bd-field:focus-visible { outline: var(--focus-ring); outline-offset: 3px;"]] }],
+  ["Ledger drill buttons keep the outside ring", "ledger", false, { "/assets/css/flows-sfc.css": [[".sf th .sf-drill:focus-visible { outline-offset: -2px; }", ""]] }],
+  ["Flow Lab presets keep the outside ring", "flowlab", false, { "/assets/css/flows-flowlab.css": [["#flPresetB :focus-visible, #flRank :focus-visible { outline-offset: -2px; }", ""]] }],
+  ["Strategy strip tiles keep the outside ring", "strategy", false, { "/assets/css/flows-strategy.css": [[".sg .sg-tile:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }", ".sg .sg-tile:focus-visible { outline: var(--focus-ring); outline-offset: 3px; }"]] }],
+  ["the ticker expiry chips keep the outside ring", "ticker", false, { "/assets/css/flows-ticker.css": [[".ftg-xchips .ftg-xchip:focus-visible { outline-offset: -2px; }\n.ftg-xchips .ftg-xchip[aria-pressed=\"true\"]:focus-visible { outline-offset: -4px; }", ""]] }],
+  ["a half hidden expiry chip stays half hidden on a phone", "ticker", false, { "/assets/js/flows-ticker-glance.js": [['onfocus: (e) => e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" })', "onfocus: () => {}"]] }, { width: 390, height: 844 }, true],
+  ["the ticker cards draw an invalid outline", "ticker", true, { "/assets/css/flows-ticker.css": [[".ftg-svg:focus-visible, .ftg-card:focus-visible, .ftg-mk:focus-visible { outline: var(--focus-ring);", ".ftg-svg:focus-visible, .ftg-card:focus-visible, .ftg-mk:focus-visible { outline: 2px solid var(--focus-ring);"]] }],
 ];
 
 const jobs = [];
-for (const spec of specs) for (const design of DESIGNS) if (!PLANTS_ONLY && (!ONLY || ONLY.test(spec.id + "@" + design.tag))) jobs.push({ spec, design });
+for (const spec of specs) if (!PLANTS_ONLY && (!ONLY || ONLY.test(spec.id))) jobs.push({ spec });
 if (!ONLY || PLANTS_ONLY) {
-  for (const [name, id, d, bare, patch, view, chip] of PLANTS) {
+  for (const [name, id, bare, patch, view, chip] of PLANTS) {
     const spec = specs.find((s) => s.id === id);
     assert.ok(spec, "planted build names an unknown page: " + id);
-    jobs.push({ spec, design: DESIGNS[d], view, plant: { name, bare, patch, chip: Boolean(chip) } });
+    jobs.push({ spec, view, plant: { name, bare, patch, chip: Boolean(chip) } });
   }
 }
-if (!ONLY || PLANTS_ONLY) jobs.push({ spec: specs.find((s) => s.id === "ticker"), design: DESIGNS[0], view: { width: 390, height: 844 }, chip: true });
+if (!ONLY || PLANTS_ONLY) jobs.push({ spec: specs.find((s) => s.id === "ticker"), view: { width: 390, height: 844 }, chip: true });
 let next = 0;
 const lane = async () => {
   while (next < jobs.length) {
     const job = jobs[next++];
-    const { stops, wrapped } = await sweep(job.spec, job.design, job.plant ? job.plant.patch : null, Boolean(job.plant) && !job.plant.bare && !job.plant.chip, job.view);
+    const { stops, wrapped } = await sweep(job.spec, job.plant ? job.plant.patch : null, Boolean(job.plant) && !job.plant.bare && !job.plant.chip, job.view);
     results.push({ ...job, stops, wrapped });
   }
 };
 
 browser = await launch();
 try {
-  for (const [name, , , , patch] of PLANTS) {
+  for (const [name, , , patch] of PLANTS) {
     for (const [file, edits] of Object.entries(patch)) {
       const src = readFileSync(path.join(ROOT, file), "utf8");
       for (const [from] of edits) ok(src.includes(from), `PLANTED BUILD ANCHOR IS MISSING: ${name}`);
     }
   }
   await Promise.all([lane(), lane()]);
-  for (const { spec, design, stops, wrapped, plant, chip } of results) {
-    const tag = `${spec.id} ${design.tag}`;
+  for (const { spec, stops, wrapped, plant, chip } of results) {
+    const tag = spec.id;
     const cut = cutOf(stops);
     const bare = bareOf(stops);
     if (chip) {

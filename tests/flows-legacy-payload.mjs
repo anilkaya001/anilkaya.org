@@ -82,7 +82,7 @@ const openBoard = async (query = "") => { await page.goto(url("/flows/long/" + q
 
 await openBoard();
 const v1Rows = await boardRows();
-await page.setViewportSize({ width: 2000, height: 1000 });
+await page.setViewportSize({ width: 2560, height: 1440 });
 await page.waitForSelector('#bdBody .lx-tb [data-k="ag"]');
 const v1Wide = await boardRows();
 const v1Words = await boardWords();

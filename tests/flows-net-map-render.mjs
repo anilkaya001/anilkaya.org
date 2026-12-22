@@ -1053,7 +1053,7 @@ for (const [name, edits] of [
 const FORCED_CSS = [
   ["the labels, figures and headings are not forced to the text colour", [[".nm-lb, .nm-fg, .nm-cap { fill: CanvasText; }", ""]]],
   ["the selected chip's border keeps the page colour", [["stroke: Highlight; stroke-width: 3;", "stroke-width: 3;"]]],
-  ["a pressed segment has no outline", [[".nm-seg button[aria-pressed=\"true\"], .rl-seg button[aria-pressed=\"true\"], .rl-grp[aria-pressed=\"true\"] { outline: 2px solid CanvasText; }", ""]]],
+  ["a pressed segment has no outline", [[".nm-seg button[aria-pressed=\"true\"] { outline: 2px solid CanvasText; }", ""]]],
   ["the colour swatches are forced to the canvas", [["{ forced-color-adjust: none; border: 1px solid CanvasText; }", "{ }"]]],
   ["the band swatch is forced to the canvas", [[".nm-sw.s-band { background: CanvasText; opacity: 1; }", ""]]],
 ];
@@ -1073,7 +1073,7 @@ for (const [name, edits] of FORCED_CSS) {
   const at = css.indexOf("@media (forced-colors: active) {\n  .nm-box");
   const block = css.slice(at, css.indexOf("\n}\n", at));
   ok(at > 0, "the forced-colors block of the network is in the sheet");
-  ok(block.includes('.rl-seg button[aria-pressed="true"]') && block.includes('.rl-grp[aria-pressed="true"]') && block.includes(".nm-seg button[aria-pressed=\"true\"]"), "the forced-colors block marks the pressed segments of the Network and the Relations controls");
+  ok(block.includes(".nm-seg button[aria-pressed=\"true\"]"), "the forced-colors block marks the pressed segments of the network");
 }
 
 for (const [name, edits] of [

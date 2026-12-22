@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { nightlyEmit } from "./lib/nightly-emit.mjs";
 import { moduleSource, slice } from "./lib/source-scan.mjs";
 import { wireBytes } from "../shared/flows-card-pack.js";
+import { trailBody } from "../shared/flows-political-trail.js";
 import { fakeNewsHeadlines } from "../scripts/flows-nightly/fixtures.mjs";
 import { hasNotice, isWire, oracleNews } from "./lib/news-oracle.mjs";
 
@@ -36,14 +37,19 @@ const SURFACES = [
   { key: "universe", file: "assets/js/flows-market-flow.js", fn: "reportsOf", vars: ["own"] },
   { key: "unusual", file: "assets/js/flows-unusual.js", fn: null, vars: ["payload"] },
   { key: "unusual", file: "assets/js/flows-unusual-below.js", fn: null, vars: ["payload"] },
-  { key: "events", file: "assets/js/flows-events.js", fn: null, vars: ["payload"] },
+  { key: "events", file: "assets/js/flows-events.js", fn: null, vars: ["E", "S\\.events"] },
+  { key: "events", file: "assets/js/flows-events-views.js", fn: null, vars: ["E", "S\\.events"] },
+  { key: "macro", file: "assets/js/flows-macro.js", fn: null, vars: ["M", "S\\.macro"] },
+  { key: "macro", file: "assets/js/flows-macro-views.js", fn: null, vars: ["S\\.macro"] },
+  { key: "positioning", file: "assets/js/flows-pos.js", fn: "build", vars: ["P"] },
+  { key: "positioning", file: "assets/js/flows-pos-short.js", fn: null, vars: ["P"] },
 
   { key: "flowalerts", file: "assets/js/flows-unusual.js", fn: null, vars: ["alerts"] },
   { key: "flowalerts", file: "assets/js/flows-unusual-below.js", fn: null, vars: ["alerts"] },
   { key: "flowalerts", file: "assets/js/flows-net.js", fn: "take", vars: ["alerts"] },
   { key: "universe", file: "assets/js/flows-net.js", fn: "loadUniverse", vars: ["u"] },
 
-  { key: "political", file: "assets/js/flows-political.js", fn: null, vars: ["p"] },
+  { key: "political", file: "assets/js/flows-political.js", fn: null, vars: ["P"], served: (payload) => trailBody(payload, new Map()) },
 
   { key: "scoretrack", file: "assets/js/flows-overview-below.js", fn: "paintChanged", vars: ["payload"] },
   { key: "flowalerts", file: "assets/js/flows-overview.js", fn: "paintAlerts", vars: ["payload"] },
@@ -127,7 +133,7 @@ for (const surf of SURFACES) {
        "a renamed parameter or binding makes this whole scan vacuous");
   }
 
-  const payload = emitted(surf.key);
+  const stored = emitted(surf.key), payload = stored && surf.served ? surf.served(stored) : stored;
   ok(payload && typeof payload === "object",
      `the pipeline emitted a "${surf.key}" payload for ${surf.fn || surf.label || surf.file} ` +
      "to be checked against — a key that stopped publishing is itself the failure this suite " +

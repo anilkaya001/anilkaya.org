@@ -28,5 +28,5 @@
   });
 
   const asks = /^#play(?:=(\d))?$/.exec(location.hash);
-  if (asks) addEventListener("load", () => play(document.querySelector("[data-minute]"), asks[1] ? Number(asks[1]) : 1), { once: true });
+  if (asks) addEventListener("load", () => play([...document.querySelectorAll("[data-minute]")].find((b) => b.getClientRects().length), asks[1] ? Number(asks[1]) : 1), { once: true });
 })();

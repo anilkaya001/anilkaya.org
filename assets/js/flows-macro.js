@@ -93,7 +93,7 @@
     B.present(host);
     if (!monitor) {
       monitor = B.whole("mcMon", "Markets", "last close, the day and 63 sessions", (at, fit) => T.table(at, {
-        label: "Markets, last close, day and 63 sessions", key: (r) => (r.band ? "=" + r.band : r.k), fill: fit ? [22, 34] : null, get scroll() { return !fit || B.flow(); }, fit,
+        label: "Markets, last close, day and 63 sessions", key: (r) => (r.band ? "=" + r.band : r.k), get fill() { return fit && !B.flow() ? [22, 34] : null; }, get scroll() { return !fit || B.flow(); }, fit,
         pick: (r) => { if (!fit) B.shut(); open(r.k); }, said, on: (r) => r.k === S.lead,
         peek: (r) => {
           if (!fit) return;
@@ -228,7 +228,7 @@
     B.sheet("Treasury curve", d.day, (body) => {
       const cellOf = (v, text) => h("td", null, v === null ? U.DASH : text(v)), pct = (v) => F.px(v, 2) + "%";
       body.append(h("table", { class: "bx-t" }, h("thead", null, h("tr", null, ["Maturity", d.day, d.month, d.year, "bp, month", "bp, year"].map((t) => h("th", { scope: "col" }, t)))),
-        h("tbody", null, d.rows.map((r) => h("tr", null, h("th", { scope: "row" }, r.k), cellOf(r.v, pct), cellOf(r.m, pct), cellOf(r.y, pct), cellOf(known(r.m) ? r.v - r.m : null, (v) => bp(Math.round(v * 100))), cellOf(known(r.y) ? r.v - r.y : null, (v) => bp(Math.round(v * 100))))))),
+        h("tbody", null, d.rows.map((r) => h("tr", null, h("th", { scope: "row" }, r.k), cellOf(r.v, pct), cellOf(r.m, pct), cellOf(r.y, pct), cellOf(known(r.m) ? r.v - r.m : null, (v) => bp(v * 100)), cellOf(known(r.y) ? r.v - r.y : null, (v) => bp(v * 100)))))),
         h("p", { class: "bx-foot" }, "Each maturity is the feed's own date. A month is 21 sessions, a year 252."));
     });
   }
@@ -280,7 +280,7 @@
     if (!calendars.has(id)) {
       const all = B.more("", releaseSheet, "All releases");
       $(id).querySelector(".ui-mod-h").append(all);
-      calendars.set(id, T.table(host, { label: "Scheduled releases", key: (r) => r.key, fill: [24, B.WIDE.matches ? 44 : 26], get scroll() { return B.flow(); }, cols: (w) => whenCols(releases(), w), fit: (shown, n) => { all.hidden = shown >= n; all.textContent = "+" + (n - shown) + " more"; } }));
+      calendars.set(id, T.table(host, { label: "Scheduled releases", key: (r) => r.key, get fill() { return B.flow() ? null : [24, B.WIDE.matches ? 44 : 26]; }, get scroll() { return B.flow(); }, cols: (w) => whenCols(releases(), w), fit: (shown, n) => { all.hidden = shown >= n; all.textContent = "+" + (n - shown) + " more"; } }));
     }
     calendars.get(id).set(dated(rows));
     B.rest($(id + "M"), rows.length + " ahead");
@@ -329,6 +329,7 @@
     };
   }
   const spanOf = (d) => (d ? F.day(d).slice(0, 3) + " " + String(d).slice(0, 4) : "");
+  const step = (r, v) => h("b", { title: r.pt ? "percentage points" : null }, (moveSaid(r, v) || U.DASH).replace(" pt", ""));
   function paintGrid(host, rows) {
     if (!host.classList.contains("is-grid")) host.replaceChildren();
     host.classList.add("is-grid");
@@ -336,7 +337,7 @@
     host.replaceChildren(...good.map((r, i) => {
       const lead = i === 0 && r.k === "cpi" && r.sp.length > 20, plot = h("div", { class: "lx-plot" }), vs = lead ? yearly(r) : r.sp, last = vs[vs.length - 1];
       const n = h("div", { class: "bx-cell" + (lead ? " is-lead" : "") }, h("p", { class: "bx-sub" }, h("b", null, r.name), h("span", { class: "lx-meta" }, lead ? "year on year, " + r.of : r.of)),
-        h("p", { class: "bx-cell-v" }, L.fig(lead ? F.pct(last, 1, true) : r.v, { size: lead ? "l" : "m" }), h("span", { class: "lx-pair" }, h("b", null, moveSaid(r, r.ch) || U.DASH), " on the last"), lead ? h("span", { class: "lx-pair" }, "index ", h("b", null, r.v)) : h("span", { class: "lx-pair" }, h("b", null, moveSaid(r, r.yr) || U.DASH), " a year")), plot);
+        h("p", { class: "bx-cell-v" }, L.fig(lead ? F.pct(last, 1, true) : r.v, { size: lead ? "l" : "m" }), h("span", { class: "lx-pair" }, step(r, r.ch), " on the last"), lead ? h("span", { class: "lx-pair" }, "index ", h("b", null, r.v)) : h("span", { class: "lx-pair" }, step(r, r.yr), " a year")), plot);
       queueMicrotask(() => L.stage(plot, drawSeries(r, vs, lead ? r.dates.slice(12) : r.dates, lead ? (v) => F.pct(v, 1, true) : r.show)));
       return n;
     }));
@@ -348,7 +349,7 @@
     B.rest($(id + "M"), econNote());
     if (id === "mcRec" && B.WIDE.matches) { econs.delete(id); return paintGrid(host, fresh().rows); }
     if (host.classList.contains("is-grid")) { host.classList.remove("is-grid"); host.replaceChildren(); econs.delete(id); }
-    if (!econs.has(id)) econs.set(id, B.whole(id, "The economy", econNote, (at, fit) => T.table(at, { label: "Economic series, latest reading and change", key: (r) => r.k, fill: fit ? [26, 46] : null, get scroll() { return !fit || B.flow(); }, fit, cols: econCols }), () => fresh().rows));
+    if (!econs.has(id)) econs.set(id, B.whole(id, "The economy", econNote, (at, fit) => T.table(at, { label: "Economic series, latest reading and change", key: (r) => r.k, get fill() { return fit && !B.flow() ? [26, 46] : null; }, get scroll() { return !fit || B.flow(); }, fit, cols: econCols }), () => fresh().rows));
     econs.get(id).set(fresh().rows);
   }
 

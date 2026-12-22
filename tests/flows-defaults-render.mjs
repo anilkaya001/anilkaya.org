@@ -8,7 +8,7 @@ import { nvdaBefore, openDesk } from "./desk-fixtures.mjs";
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 let checks = 0;
 const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
-const eq = (a, b, msg) => { assert.equal(a, b, msg); checks++; };
+const eq = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
 
 const BOARD = { status: "ok", sessionDate: "2026-09-29", rows: [{ t: "NVDA", s: 80 }, { t: "AAPL", s: 70 }] };
 const boardApi = (u) => (u.pathname === "/api/flows/board" ? BOARD : null);

@@ -130,7 +130,7 @@
     rail: { path: "/api/rt/status", every: { health: 30e3, capacity: 30e3, latency: 10e3, coverage: 30e3 } },
     ops: { path: "/api/flows/ops", every: { health: 60e3, capacity: 60e3, latency: 60e3, coverage: 60e3 } },
     opsAi: { path: "/api/flows/ops?part=ai", once: true, every: { capacity: 1, latency: 1 } },
-    cover: { path: "/api/flows/ops?part=coverage", every: { coverage: 300e3 } },
+    cover: { path: "/api/flows/ops?part=coverage", every: { health: 300e3, capacity: 300e3, latency: 300e3, coverage: 300e3 } },
     hb: { path: "/api/flows/lk?k=heartbeat", every: { health: 60e3, latency: 60e3 } },
     series: { path: "/api/flows/lk?k=strips:series", every: { latency: 300e3 } },
     meta: { path: "/api/flows/meta", every: { health: 300e3, capacity: 300e3, latency: 300e3, coverage: 300e3 } },
@@ -236,7 +236,7 @@
     fill(host.night,
       facts([
         ["Written", trt(m.generatedAt, now) + " (" + ago(Date.parse(m.generatedAt), now) + ")"],
-        ["Session", m.sessionDate ? String(m.sessionDate) : DASH],
+        ["Session", dayOf(m.sessionDate)],
         ["Universe", whole(m.universe) + " names"],
         ["Cards", cardsLine(m)],
         ["Feed calls", whole(m.apiCalls)],
@@ -272,7 +272,7 @@
     const over = num(s.neurons) === null ? null : Math.max(0, num(s.neurons) - (num(s.allowanceNeurons) ?? 10000));
     fill(host.ai,
       facts([
-        ["Model day", String(s.day || DASH) + ", turns over at 03:00 TRT"],
+        ["Model day", dayOf(s.day) + ", turns over at 03:00 TRT"],
         ["Calls", cap ? whole(s.calls) + " of " + whole(cap.calls) + " (site cap)" : whole(s.calls)],
         ["Tokens in and out", whole(s.tokensIn) + " in, " + whole(s.tokensOut) + " out"],
         ["Neurons", num(s.neurons) === null ? DASH : cap ? whole(s.neurons) + " of " + whole(cap.neurons) + " (site cap)" : whole(s.neurons)],
@@ -308,29 +308,9 @@
     return true;
   }
 
+  const dayOf = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? UI.F.day(String(v)) : v ? String(v) : DASH);
   const okBody = (key) => (S.D[key] && S.D[key].ok ? S.D[key].body : null);
   const whyOf = (key) => (S.D[key] ? S.D[key].reason || "not read" : "no read yet");
-
-  function tileSet(id, state, figure, sub) {
-    const el = $(id);
-    if (!el) return;
-    const label = el.querySelector(".st-tile-l");
-    fill(el, label, h("span", { class: "st-tile-v" }, chip(state[0], state[1]), h("b", null, figure)), h("span", { class: "st-tile-s", title: sub }, sub));
-  }
-
-  function lagTile(id, k, now) {
-    const rail = S.D.rail;
-    const body = rail && rail.ok ? rail.body : null;
-    const t = body && body.topics ? body.topics[k] : null;
-    const lag = t ? lagOf(k, t) : null;
-    if (!lag || num(lag.p50) === null) {
-      tileSet(id, ["pending", rail && rail.off ? "off" : "not read"], DASH, lagReason(rail, k));
-      return;
-    }
-    const via = viaWord(body.upstream && body.upstream.topics && body.upstream.topics[k] ? body.upstream.topics[k].via : null);
-    tileSet(id, [t.fresh && t.fresh.state ? t.fresh.state : "pending", t.fresh && t.fresh.state ? null : "not read"],
-      span(lag.p50), "p50 " + (EVENT[k] ? "behind the item's own time" : "behind the feed's stamp") + (via ? ", via " + via : "") + ", " + count(lag.n, "sample"));
-  }
 
   const sumKnown = (list) => (list.every((x) => num(x) !== null) ? list.reduce((a, b) => a + num(b), 0) : null);
   const vendorWindow = () => {
@@ -345,38 +325,8 @@
   };
   const vendorTurn = (now) => {
     const w = vendorWindow();
-    return "the feed's day " + (!w ? "is assumed to turn at 03:00 TRT" : w.basis === "stated" ? "turns at " + trt(w.end, now) + ", as its dashboard states (read " + w.readOn + ")" : "is assumed to turn at " + trt(w.end, now));
+    return "the feed's day " + (!w ? "is assumed to turn at 03:00 TRT" : w.basis === "stated" ? "turns at " + trt(w.end, now) + ", as its dashboard states (read " + dayOf(w.readOn) + ")" : "is assumed to turn at " + trt(w.end, now));
   };
-
-  function paintTiles(now) {
-    lagTile("stTilePx", "px", now);
-    lagTile("stTileFl", "fl", now);
-    const reading = vendorReading(now);
-    const ops = okBody("ops");
-    const own = ops && ops.vendor ? ops.vendor.own : null;
-    if (reading && reading.today) {
-      tileSet("stTileUw", ["fresh", "counted"], whole(reading.daily),
-        "calls on the feed key today, every caller included, read " + trt(reading.at, now, true) + "; " + vendorTurn(now));
-    } else {
-      const ownSum = own ? sumKnown([own.tier1, own.focus, own.tier2]) : null;
-      const reason = !S.D.ops ? "no read yet" : !S.D.ops.ok ? "the ops view was not read: " + S.D.ops.reason
-        : reading ? "the last feed counter was read " + trt(reading.at, now) + ", before today"
-          : "no Tier 1 or focus tick has recorded the feed's counter header yet";
-      tileSet("stTileUw", ["pending", "not read"], ownSum === null ? DASH : "own " + whole(ownSum),
-        "feed count not read: " + reason + (ownSum === null ? "" : "; own count is Tier 1, focus and Tier 2 only"));
-    }
-    const cap = capOf();
-    const a = S.D.ai && S.D.ai.ok && S.D.ai.body ? S.D.ai.body.spend : null;
-    const spend = a || (ops && ops.ai ? ops.ai.spend : null);
-    if (!spend || num(spend.neurons) === null || !cap) {
-      tileSet("stTileAi", ["pending", "not read"], DASH, !spend ? "the model day was not read: " + (S.D.ai && !S.D.ai.ok ? S.D.ai.reason : "no read yet")
-        : num(spend.neurons) === null ? "a model on the day has no configured rate, so the total is not worked" : "no site cap was sent");
-    } else {
-      const state = spend.neurons >= cap.neurons ? ["unavailable", "capped"] : spend.neurons >= cap.readsStopAt ? ["stale", "readings stopped"] : ["live", "within the cap"];
-      tileSet("stTileAi", state, whole(spend.neurons) + " of " + whole(cap.neurons),
-        "neurons, the site cap; calls " + whole(spend.calls) + " of " + whole(cap.calls) + "; free allowance " + whole(spend.allowanceNeurons));
-    }
-  }
 
   const DISPATCH = (why, now) => {
     if (typeof why !== "string" || !why) return [chip("pending", "none recorded"), "no dispatch to GitHub has been recorded"];
@@ -424,14 +374,14 @@
       lines.push(t1 && t1.okAt ? "Last write " + trt(t1.okAt, now) : "Last write: " + DASH + " none recorded");
       lines.push("Last verdict " + (why || DASH));
       if (day) {
-        lines.push(day.day + ": " + count(day.tier1.ok, "write") + ", " + whole(day.tier1.fail) + " failed, longest gap between writes " + span(day.tier1.okGapMs));
+        lines.push(dayOf(day.day) + ": " + count(day.tier1.ok, "write") + ", " + whole(day.tier1.fail) + " failed, longest gap between writes " + span(day.tier1.okGapMs));
         if (full) lines.push("Feed calls counted " + (day.tier1.calls === null ? DASH + " (column not yet written)" : whole(day.tier1.calls)));
       } else lines.push("Ledger: " + DASH + " no day recorded yet");
       cards.push(card("Tier 1", st, lines));
       const fo = day ? day.focus : null;
       const fl = [];
       if (fo) {
-        fl.push(day.day + ": " + whole(fo.ok) + " written, " + whole(fo.partial) + " partial, " + whole(fo.fail) + " failed");
+        fl.push(dayOf(day.day) + ": " + whole(fo.ok) + " written, " + whole(fo.partial) + " partial, " + whole(fo.fail) + " failed");
         fl.push(fo.okAt ? "Last write " + trt(fo.okAt, now) : "Last write: " + DASH + " none today");
         fl.push("Longest gap " + span(fo.gapMs));
         if (full) fl.push("Feed calls counted " + (fo.calls === null ? DASH + " (column not yet written)" : whole(fo.calls)));
@@ -452,7 +402,7 @@
       t2.push(lag ? "Quote age p50 " + span(lag.p50 * 1000) + ", p90 " + span(lag.p90 * 1000) + ", largest " + span(lag.max * 1000) : "Quote age: " + DASH + " the pass measured none");
     }
     if (day && day.tier2) {
-      t2.push(day.day + ": " + count(day.tier2.passes, "pass", "passes") + ", longest gap " + span(day.tier2.gapMs) + (full ? ", " + whole(day.tier2.calls) + " calls counted" : ""));
+      t2.push(dayOf(day.day) + ": " + count(day.tier2.passes, "pass", "passes") + ", longest gap " + span(day.tier2.gapMs) + (full ? ", " + whole(day.tier2.calls) + " calls counted" : ""));
     }
     cards.push(card("Tier 2", t2State, t2));
     if (ops) {
@@ -460,7 +410,7 @@
       const seen = day ? day.tier1.ok + day.tier1.fail : 0;
       cards.push(card("Worst stale key", stale && stale.key ? chip("stale", "late") : seen ? chip("live", "none") : chip("pending", "not measured"),
         stale && stale.key ? [stale.key + " ran " + span(stale.overS * 1000) + " past its stale line", count(stale.ticks, "tick") + " saw a lapse"]
-          : [seen ? "No stored feed ran past its stale line on a Tier 1 tick on " + day.day : DASH + " no Tier 1 tick is recorded" + (day ? " on " + day.day : "")]));
+          : [seen ? "No stored feed ran past its stale line on a Tier 1 tick on " + dayOf(day.day) : DASH + " no Tier 1 tick is recorded" + (day ? " on " + dayOf(day.day) : "")]));
       const [dc, dl] = DISPATCH(ops.clock ? ops.clock.dispatchWhy : null, now);
       cards.push(card("GitHub dispatch", dc, [dl]));
     }
@@ -491,6 +441,7 @@
     FLOWS_SCENES: "on shows the skyline and relations scenes to members; owner shows them to owners only",
     FLOWS_MOVES: "on opens the Moves page to members; owner opens it to owners only; off closes it",
     FLOWS_HOME_NET: "on shows the flow network on Home to members; owner shows it to owners only",
+    FLOWS_SPECULATE: "on prepares a page while the pointer rests on its link; anything else prepares none",
     FLOWS_FRONT_DOOR: "off turns the About page into the unknown-page 404",
     FLOWS_OPS: "on serves this view's own route; anything else is a 404 and this page shows nothing from the Worker",
   };
@@ -518,102 +469,39 @@
   const rest = () => null;
   function fit(el) {
     if (!el) return;
-    const t = el.querySelector("table.st-mt[data-what]");
-    if (!t || !t.tBodies[0]) return;
-    const rows = [...t.tBodies[0].rows];
-    const what = t.getAttribute("data-what");
+    const list = [...el.querySelectorAll("table.st-mt[data-what]")].filter((t) => t.tBodies[0]).map((t) => ({ t, rows: [...t.tBodies[0].rows], n: t.tBodies[0].rows.length, what: t.getAttribute("data-what") }));
+    if (!list.length) return;
     const note = el.querySelector(REST) || h("p", { class: "st-rest" });
     el.append(note);
-    let n = rows.length;
     const place = () => {
-      rows.forEach((r, i) => { r.hidden = i >= n; });
-      t.hidden = n === 0;
-      const hid = rows.length - n;
-      note.textContent = hid ? "+" + hid + " more " + what + " in Details" : "";
-      note.hidden = !hid;
+      for (const x of list) { x.rows.forEach((r, i) => { r.hidden = i >= x.n; }); x.t.hidden = x.n === 0; }
+      const cut = list.filter((x) => x.n < x.rows.length);
+      note.textContent = cut.length ? cut.map((x) => "+" + (x.rows.length - x.n) + " more " + x.what).join(", ") + " in Details" : "";
+      note.hidden = !cut.length;
     };
     place();
-    while (el.scrollHeight > el.clientHeight + 1 && n > 0) { n--; place(); }
+    while (el.scrollHeight > el.clientHeight + 1) {
+      const last = list.filter((x) => x.n > 0).pop();
+      if (!last) break;
+      last.n--;
+      place();
+    }
   }
   const fitAll = () => {
-    for (const id of ["hEng", "hRail", "hNight", "hSw", "cVendor", "cAi", "cPlat", "cLimits", "lFeeds", "lStored", "lTime", "kStore", "kDeep"]) {
+    for (const id of ["cVendor", "cAi", "cPlat", "cLimits", "lFeeds", "lStored", "lTime", "kStore", "kDeep"]) {
       const el = $(id);
       if (el && el.offsetParent !== null) fit(el);
     }
   };
   const line = (text) => h("p", { class: "st-line" }, text);
 
-  function sumEngines(now) {
-    const host = $("hEng");
-    if (!okBody("meta") && !okBody("ops") && !okBody("hb")) {
-      unread(host, "The engines", "the nightly record, the ops view and the heartbeat were all unavailable (" + whyOf("ops") + ")");
-      return;
-    }
-    const data = engineData(false, now);
-    fill(host, mini("Engines", ["Engine", "State", "Latest"], data.map((c) => [c.name, c.state, h("span", { class: "st-t" }, c.lines[0])]), "engines"));
-  }
-
-  function sumRail(now) {
-    const host = $("hRail");
-    const r = S.D.rail;
-    if (!r || !r.ok) { unread(host, "The real-time rail", r ? r.reason : "no read yet"); return; }
-    const s = r.body || {};
-    const sockets = s.sockets || {};
-    const calls = s.calls || {};
-    const up = s.upstream || {};
-    const topics = s.topics && typeof s.topics === "object" ? s.topics : {};
-    const silent = new Map();
-    const rows = Object.keys(topics).map((k) => {
-      const lag = lagOf(k, topics[k] || {}) || {};
-      const has = topics[k] && topics[k].demanded && num(lag.p50) !== null;
-      if (!has && s.running) {
-        const why = lagReason(r, k);
-        silent.set(why, [...(silent.get(why) || []), TOPIC_NAME[k] || k]);
-      }
-      return [(TOPIC_NAME[k] || k), has ? span(lag.p50) : DASH, has ? span(lag.p95) : DASH,
-        stateChip(topics[k] && topics[k].fresh && topics[k].fresh.state)];
-    });
-    fill(host,
-      line((s.running ? "Running" : "Idle, no viewer") + " · upstream " + (up.kind ? String(up.kind) : DASH) + " · sockets " + whole(sockets.n) + " of " + whole(sockets.max) +
-        " · feed calls " + whole(calls.minuteTotal) + " of " + whole(calls.perMinute) + " this minute"),
-      s.degraded ? line("Degraded since " + trt(s.degraded.since, now) + ": " + String(s.degraded.reason)) : null,
-      rows.length ? mini("Rail topics", ["Topic", "p50", "p95", "State"], rows, "topics") : line(DASH + " the rail reported no topics"),
-      silent.size ? line(DASH + " " + [...silent].map(([why, names]) => names.join(", ") + ": " + why).join("; ") + ".") : null,
-      s.running ? null : line("An idle rail polls nothing and keeps no latency; figures return when a viewer connects."));
-  }
-
-  function sumNight(now) {
-    const host = $("hNight");
-    const r = S.D.meta;
-    if (!r || !r.ok) { unread(host, "The nightly record", r ? r.reason : "no read yet"); return; }
-    const m = r.body || {};
-    if (!m.generatedAt) { unread(host, "The nightly record", "no run has been published yet"); return; }
-    const hl = m.health || null;
-    const stages = Array.isArray(m.stages) ? m.stages : [];
-    const slow = stages.filter((x) => num(x.ms) !== null).sort((a, b) => b.ms - a.ms);
-    fill(host,
-      line("Written " + trt(m.generatedAt, now) + " (" + ago(Date.parse(m.generatedAt), now) + ") · session " + (m.sessionDate ? String(m.sessionDate) : DASH)),
-      line(whole(m.universe) + " names · cards " + cardsLine(m) + " · " +
-        (hl ? count(hl.failures, "health failure") + ", " + count(hl.warnings, "warning") : "health " + DASH + " not in this record")),
-      hl && Array.isArray(hl.first) && hl.first.length ? line(String(hl.first[0])) : null,
-      slow.length ? mini("Slowest nightly stages", ["Slowest stages", "Time", "Status"], slow.map((x) => [String(x.id), span(x.ms), String(x.status)]), "stages") : line(DASH + " this run's record carries no stage ledger"));
-  }
-
-  function sumSwitches() {
-    const host = $("hSw");
-    const ops = okBody("ops");
-    if (!ops || !ops.switches) { unread(host, "The switch values", ops === null ? whyOf("ops") : "the answer carried none"); return; }
-    const all = Object.keys(ops.switches);
-    const off = all.filter((k) => ops.switches[k] !== "on");
-    fill(host,
-      line(all.length - off.length + " of " + all.length + " switches are on. Read-only; set in wrangler.toml, and a value that is not the one named is off."),
-      off.length ? mini("Switches not on", ["Not on", "Value"], off.map((k) => [k, ops.switches[k] === null ? "unset" : String(ops.switches[k])]), "switches") : null);
-  }
+  const NAMES = { rail: "rail", ops: "ops view", opsAi: "model block", cover: "coverage", hb: "heartbeat", series: "quote ages", meta: "nightly record", ready: "readiness", ai: "model spend" };
+  const badOf = (k) => { const r = S.D[k]; return !r ? null : !r.ok ? (r.off ? null : r.reason) : k === "ready" && !readyBody(r) ? "unexpected shape" : null; };
 
   const kit = {
     h, DASH, num, whole, count, viaWord, cardsOf, cardsLine, clock, clockSec, trt, span, ago, share, bytes, usd, median, chip, stateChip, table, facts, why, fill, unread,
     lagOf, lagReason, engineCards, engineData, paintAi, mini, rest, line, capOf, vendorReading, vendorTurn, vendorWindow, sameDay, okBody, whyOf, EVENT, BASIS, TOPIC_NAME, SWITCH_EFFECT, DISPATCH,
-    state: () => S, panels: {},
+    dayOf, names: NAMES, badOf, state: () => S, panels: {},
     attach(panels) {
       Object.assign(kit.panels, panels);
       paint();
@@ -627,9 +515,6 @@
     if (el) el.textContent = r && r.finished ? "read " + clockSec(r.finished) : "";
   };
 
-  const NAMES = { rail: "rail", ops: "ops view", opsAi: "model block", cover: "coverage", hb: "heartbeat", series: "quote ages", meta: "nightly record", ready: "readiness", ai: "model spend" };
-  const badOf = (k) => { const r = S.D[k]; return !r ? null : !r.ok ? (r.off ? null : r.reason) : k === "ready" && !readyBody(r) ? "unexpected shape" : null; };
-
   function paintHeader(now) {
     const asked = readsFor(S.tab);
     const bad = asked.filter(badOf);
@@ -640,18 +525,15 @@
     host.meta.textContent = (S.lastRound ? "Read at " + clockSec(S.lastRound) : "Not read yet") + (wait === null ? "" : " · next read in " + wait + " s") +
       " · this tab reads " + total + " existing routes and calls no feed and no model";
     host.note.textContent = failed ? failed + " of " + total + " sources could not be read. Unread: " + bad.map((k) => NAMES[k]).join(", ") + "." : "All " + total + " sources read.";
-    host.note.title = bad.map((k) => NAMES[k] + ": " + badOf(k)).join("; ");
+    host.note.title = bad.map((k) => NAMES[k] + ": " + badOf(k)).join("; ") || host.meta.textContent;
   }
 
   function paint() {
     const now = Date.now();
     paintReady(S.D.ready);
-    paintTiles(now);
+    if (kit.panels.say) kit.panels.say(now);
     if (S.tab === "health") {
-      sumEngines(now); modAsof("hEng", "ops");
-      sumRail(now); modAsof("hRail", "rail");
-      sumNight(now); modAsof("hNight", "meta");
-      sumSwitches(); modAsof("hSw", "ops");
+      if (kit.panels.health) kit.panels.health(now);
       paintRail(S.D.rail, now); modAsof("stRail", "rail");
       paintNight(S.D.meta, now); modAsof("stNight", "meta");
       paintEngines(); modAsof("stEng", "ops");

@@ -36,7 +36,7 @@ export function tideDays(count = 63, seed = 21) {
   return days;
 }
 function home() {
-  const days = tideDays(), step = W / days.length, top = Math.max(...days.map((d) => Math.abs(d.net)));
+  const days = tideDays(), step = (W - 10) / days.length, top = Math.max(...days.map((d) => Math.abs(d.net)));
   const lo = Math.min(...days.map((d) => d.level)), hi = Math.max(...days.map((d) => d.level));
   const x = (i) => (i + 0.5) * step, y = (v) => 24 + (1 - (v - lo) / (hi - lo)) * 74;
   const bars = (sign) => days.map((d, i) => (Math.sign(d.net) === sign ? `M${n1(x(i))} 140v${n1(-d.net / top * 28)}` : "")).join("");

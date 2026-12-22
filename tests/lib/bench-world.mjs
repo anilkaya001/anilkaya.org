@@ -256,6 +256,28 @@ export function parted(a, b) {
   return null;
 }
 export const places = (page, ids) => page.evaluate((list) => Object.fromEntries(list.map((id) => { const r = document.getElementById(id).getBoundingClientRect(); return [id, [Math.round(r.top + scrollY), Math.round(r.left), Math.round(r.width)]]; })), ids);
+export const cutRings = (page, root) => page.evaluate((sel) => {
+  const kinds = new Map(), out = [], seen = (e) => { const r = e.getBoundingClientRect(); return r.width > 2 && r.height > 2 && r.bottom > 0 && r.top < innerHeight && e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && !e.closest("[inert]"); };
+  for (const e of document.querySelector(sel).querySelectorAll("button, a[href], input, summary, [tabindex='0']")) {
+    if (e.disabled || !seen(e)) continue;
+    const k = e.tagName + "." + e.className + ">" + (e.closest(".mk-pane, .bd-hero, .bd-body, .bd-tools") || {}).id, own = kinds.get(k);
+    if (own) own[1] = e; else kinds.set(k, [e, e]);
+  }
+  for (const [k, pair] of kinds) for (const e of new Set(pair)) {
+    e.focus({ preventScroll: true });
+    const c = getComputedStyle(e), wide = c.outlineStyle === "none" ? 0 : parseFloat(c.outlineWidth) || 0, by = wide + (parseFloat(c.outlineOffset) || 0), r = e.getBoundingClientRect();
+    for (let p = e.parentElement; wide && p && p !== document.body; p = p.parentElement) {
+      const s = getComputedStyle(p);
+      if (s.overflowX === "visible" && s.overflowY === "visible") continue;
+      const q = p.getBoundingClientRect(), L = q.left + p.clientLeft, T = q.top + p.clientTop, R = L + p.clientWidth, B = T + p.clientHeight;
+      if (r.left < L - 0.6 || r.right > R + 0.6 || r.top < T - 0.6 || r.bottom > B + 0.6) break;
+      const over = Math.max(L - r.left + by, T - r.top + by, r.right + by - R, r.bottom + by - B);
+      if (over > 0.6) { out.push(k + " " + e.textContent.trim().slice(0, 20) + " by " + Math.round(over * 10) / 10 + " px"); break; }
+    }
+  }
+  if (document.activeElement) document.activeElement.blur();
+  return out;
+}, root);
 export const shifts = (page) => page.evaluate(() => new Promise((done) => {
   const out = [], watch = new PerformanceObserver((l) => { for (const e of l.getEntries()) out.push([Math.round(e.value * 1e4) / 1e4, (e.sources || []).map((q) => (q.node ? q.node.id || q.node.className || q.node.nodeName : "?")).join("+").slice(0, 80)]); });
   watch.observe({ type: "layout-shift", buffered: true });
