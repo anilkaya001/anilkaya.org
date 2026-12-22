@@ -1,10 +1,10 @@
 import { compactDp, fixedHalfUp, formatFixed, formatScaled } from "./flows-display-round.js";
 
 export const VIEW = Object.freeze({
-  v: 1, flagged: 72, moves: 20, rank: 20, perDay: 9, partners: 8, members: 24, closes: 126, pair: 63, curve: 41, cdf: 61, bins: 32, names: 4, macro: 12, fda: 8, drugs: 20, sectors: 13, tenor: 30, strikes: 21,
+  v: 1, flagged: 72, moves: 20, rank: 20, perDay: 9, partners: 8, members: 24, closes: 126, pair: 63, curve: 41, cdf: 61, bins: 32, names: 4, macro: 12, fda: 8, drugs: 20, sectors: 13, strikes: 21, year: 252, moves1: Object.freeze([1, 5, 10, 21]),
 });
 
-export const VIEW_KINDS = Object.freeze(["flagged", "moves", "screen", "reports", "partners", "ledger", "events", "name", "smile", "gamma", "odds", "compare", "vol", "tide", "sectors"]);
+export const VIEW_KINDS = Object.freeze(["flagged", "moves", "screen", "reports", "partners", "ledger", "events", "name", "smile", "gamma", "odds", "compare", "vol", "tide", "sectors", "contract", "define", "move"]);
 
 const measure = (label, unit, say, more) => Object.freeze({ label, unit, say, high: "Highest", low: "Lowest", dp: 1, signed: false, dir: false, ...more });
 
@@ -18,8 +18,6 @@ export const MEASURES = Object.freeze({
   dIv1d: measure("one-day IV change", "pts", "the one-day change in 30-day implied volatility", { day: true, signed: true, high: "Largest" }),
   dIv1w: measure("one-week IV change", "pts", "the one-week change in 30-day implied volatility", { signed: true, high: "Largest" }),
   ts: measure("30 over 90-day IV", "pct", "30-day over 90-day implied volatility, less one", { signed: true }),
-  im5: measure("implied 5-day move", "pct", "the move options price over 5 days", { high: "Largest", low: "Smallest" }),
-  im30: measure("implied 30-day move", "pct", "the move options price over 30 days", { high: "Largest", low: "Smallest" }),
   sig: measure("typical day", "pct", "the size of an ordinary daily move", { dp: 2, high: "Largest", low: "Smallest" }),
   tilt: measure("flow tilt", "pct", "net call less net put premium over all premium", { dp: 0, day: true, signed: true, dir: true, high: "Most positive", low: "Most negative" }),
   gexAdv: measure("dealer gamma", "pct", "dealer gamma per 1% move over daily dollar volume, on the feed's convention", { dp: 2, signed: true, high: "Most positive", low: "Most negative" }),
@@ -31,7 +29,7 @@ export const MEASURES = Object.freeze({
   erq: measure("report moves over implied", "x", "moves on past reports over the moves options had priced", { dp: 2 }),
 });
 
-export const VOL_MEASURES = Object.freeze(["iv30", "ivp", "vrp", "rv20", "dIv1d", "dIv1w", "ts", "im5", "im30"]);
+export const VOL_MEASURES = Object.freeze(["iv30", "ivp", "vrp", "rv20", "dIv1d", "dIv1w", "ts"]);
 
 const DAY_RE = /^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/;
 const MON = Object.freeze(["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]);
@@ -62,7 +60,10 @@ export function said(unit, v, { dp = 1, signed = false } = {}) {
   return formatFixed(v, { dp, plus: signed });
 }
 
-export const fact = (id, say, source, at, tickers = []) => ({ id: "tool:" + id, topic: ["tool", ...new Set(tickers.filter((t) => typeof t === "string" && t))], say, source, at: typeof at === "string" ? at : null, grade: 2 });
+export const fact = (id, say, source, at, tickers = [], put = []) => ({ id: "tool:" + id, topic: ["tool", ...new Set(tickers.filter((t) => typeof t === "string" && t))], say, source, at: typeof at === "string" ? at : null, grade: 2, put: put.filter(Boolean) });
+export const put = (t, key, said, say, { v = null, side = null } = {}) => (said === null || said === undefined ? null : { p: (t ? t + "." : "") + key, t: t || null, said: String(said), say, v: fin(v), side });
+export const placesOf = (facts) => new Map((Array.isArray(facts) ? facts : []).flatMap((f) => (f && Array.isArray(f.put) ? f.put : [])).filter((x) => x && typeof x.p === "string").map((x) => [x.p, x]));
+export const signOf = (v) => (fin(v) === null ? null : v > 0 ? "up" : v < 0 ? "down" : null);
 export const nothing = (silence) => ({ facts: [], used: 0, silence });
 export const envelope = (kind, title, o) => ({ v: VIEW.v, kind, title, sub: null, at: null, session: null, live: false, open: [], figures: [], line: null, note: null, ...o });
 export const figure = (label, value, unit, o = {}) => ({ label, value, unit, ...o });
@@ -117,3 +118,22 @@ export function overlayLive(universe, strips) {
   const at = str(strips.fresh && strips.fresh.readAt) || str(strips.readAt);
   return { ...universe, sessionDate: strips.session, generatedAt: at, live: n, cols: { ...universe.cols, chg } };
 }
+
+export const moveOver = (vol, sessions) => (fin(vol) > 0 && sessions > 0 ? vol * Math.sqrt(sessions / VIEW.year) : null);
+
+export const RICH = Object.freeze({ high: 75, low: 25 });
+
+export function richness(own, gap) {
+  if (fin(own) === null || fin(gap) === null) return null;
+  if (own >= RICH.high) return gap > 0 ? "rich" : "mixed";
+  if (own <= RICH.low) return gap < 0 ? "cheap" : "mixed";
+  return "ordinary";
+}
+
+export function yearShare(universe, t, stored) {
+  const row = rowOf(universe, t), v = row ? row("ivp") : null, s = v !== null ? v : fin(stored) === null ? null : 100 * stored;
+  return s === null ? null : round(Math.min(100, Math.max(0, s)), 0);
+}
+
+export const ofYear = (own) => (own === null ? null : own >= 100 ? "the highest of its year" : own <= 0 ? "the lowest of its year" : "above " + own + "% of its year");
+export const gapSaid = (gap, from = "") => (Math.abs(gap) < 5e-4 ? "level with " + (from || "it") : points(Math.abs(gap)) + " points " + (gap > 0 ? "over" : "under") + (from ? " " + from : ""));
