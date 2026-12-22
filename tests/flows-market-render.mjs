@@ -43,6 +43,7 @@ async function read(page, t) {
   for (const k of ["SPY", "QQQ", "IWM"]) { const q = T.live.get(k); t(close(g[k].v, q.net) && g[k].l === q.px.toFixed(2) && g[k].href === "/flows/ticker/?t=" + k, "a fund's cell is its own options' net premium and its own price", [k, g[k], q.net]); }
 }
 
+const healed = (page) => page.waitForFunction(() => document.querySelectorAll("#mkHero .lx-st-i svg").length >= 6 && !document.querySelector("#mk .mk-again"), null, { timeout: 15000 }).then(() => page.waitForTimeout(400), () => null);
 const drawnFloor = (page) => page.evaluate(() => { const cv = document.querySelector("#mkFloor canvas"); if (!cv || !cv.width || getComputedStyle(cv).visibility === "hidden") return 0; const d = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 30) n++; return n / (cv.width * cv.height); });
 
 async function floor(page, t, v) {
@@ -272,7 +273,7 @@ const STEPS = [
   ...[false, true].flatMap((back) => VIEWS.map((id) => inTurn(id, back))),
   { id: "loading", o: { hold: /./, wait: false }, steps: [quiet("wait", "Trading floor", false)] },
   { id: "pending", o: { over: Object.fromEntries(["market", "pulse", "regime", "universe", "tide-daily", "flowalerts", "voldesk", "lk:market", "lk:breadth", "lk:vol", "lk:strips", "lk:strips:series", "lk:funds"].map((k) => [k, null])), wait: false }, steps: [quiet("quiet", "No class has a figure yet.", false)] },
-  { id: "failed", o: { fail: { test: () => FAILS.on }, wait: false }, steps: [quiet("quiet", "The flagged windows could not be read.", true), async (page, t) => { FAILS.on = false; await page.locator("#mkFloor .mk-again").click(); await ready(page, "floor").catch(() => null); FAILS.on = true; t(await drawnFloor(page) > 0.05 && await page.locator("#mkHero .lx-st-i svg").count() >= 6, "asking once heals the whole page"); }] },
+  { id: "failed", o: { fail: { test: () => FAILS.on }, wait: false }, steps: [quiet("quiet", "The flagged windows could not be read.", true), async (page, t) => { FAILS.on = false; await page.locator("#mkFloor .mk-again").click(); await ready(page, "floor").catch(() => null); await healed(page); FAILS.on = true; const lit = await drawnFloor(page), scales = await page.locator("#mkHero .lx-st-i svg").count(); t(lit > 0.05 && scales >= 6, "asking once heals the whole page", [lit, scales]); }] },
 ];
 
 async function run(job, patch) {
