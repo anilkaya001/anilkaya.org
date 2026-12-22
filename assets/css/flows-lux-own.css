@@ -218,7 +218,12 @@
   .flows-body[data-lux="1"] .st #stSession { height: 320px; }
 }
 @media (max-width: 479.98px) {
-  .flows-body[data-lux="1"] #swMeta { display: none; }
+  .flows-body[data-lux="1"] :is(#swMeta, .sw-ran) { display: none; }
+  .flows-body[data-lux="1"] :is(#swHost, .sw-all) [data-k="nm"] small { display: none; }
+  .flows-body[data-lux="1"] #kStore .st-mt :is(th, td):nth-child(4) { display: none; }
+  .flows-body[data-lux="1"] #cPlat .st-mt td { white-space: normal; }
+}
+@media (max-width: 479.98px) and (pointer: coarse) {
   .flows-body[data-lux="1"] :is(#swHost, .sw-all) [data-k="nm"] small { display: block; margin: 0; }
 }
 @media (max-width: 767.98px) {

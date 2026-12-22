@@ -82,7 +82,7 @@ async function screen(page) {
       across: de.scrollWidth - de.clientWidth,
       main: main.scrollHeight - main.clientHeight,
       mainWide: main.scrollWidth - main.clientWidth,
-      clipped: cards.filter((c) => { const b = c.querySelector(".st-cb") || c; return b.scrollHeight > b.clientHeight + 1 || b.scrollWidth > b.clientWidth + 1; }).map((c) => c.id),
+      clipped: cards.filter((c) => { const b = c.querySelector(".st-cb") || c, edge = b.getBoundingClientRect().right - parseFloat(getComputedStyle(b).paddingRight); if ([...c.querySelectorAll(".st-cb > .st-mt")].some((t) => t.getBoundingClientRect().right > edge + 1)) return true; return b.scrollHeight > b.clientHeight + 1 || b.scrollWidth > b.clientWidth + 1; }).map((c) => c.id),
       visible: cards.map((c) => c.id),
       stacked: cards.filter((c, i) => { const a = i ? cards[i - 1].getBoundingClientRect() : null, b = c.getBoundingClientRect(); return a && (b.top < a.bottom - 0.5 || Math.abs(b.left - a.left) > 0.5 || Math.abs(b.width - a.width) > 0.5); }).map((c) => c.id),
       inner: [...document.querySelectorAll(".st-panel:not([hidden]) *")].filter((n) => !n.closest("dialog") && /auto|scroll/.test(getComputedStyle(n).overflowY) && n.scrollHeight > n.clientHeight + 1).map((n) => n.id || n.className),
@@ -397,11 +397,11 @@ try {
     ok(/was not read: the store could not be read/.test(await text(page, "#kStore")), "an unreadable store is a dash with the reason, never an empty table");
     await page.close();
     const long = world(), figures = JSON.stringify({ ...JSON.parse(COVERAGE_ROWS.find((r) => r.id === "deepen").summary), planned: 732, read: 732, calls: 33843, dailySeen: 136275, dayLine: 100000000 });
-    long["/api/flows/ops?part=coverage"] = { body: opsFor({ coverage: COVERAGE_ROWS.map((r) => (r.id === "deepen" ? { ...r, updated_at: NOW - 30 * 36e5, summary: figures } : r)) }, { part: "coverage" }) };
-    long["/api/flows/meta"] = { body: { ...META, health: { failures: 0, warnings: 2, first: ["WARNING: feed extras shape: breakdown 23 of 127 (18.1%) answered in a shape the reducers do not read", "WARNING: engine cross-check differs on 15.9% of 208 compared checks (33)"] } } };
-    for (const [width, height] of [[1024, 768], [390, 844]]) {
-      const w = await open(browser, { view: "coverage", map: long, width, height });
-      eq((await screen(w.page)).clipped, [], "THE LONGEST FIGURES THE FEED'S KEY REACHES STAY INSIDE THEIR PANE at " + width);
+    long["/api/flows/ops?part=coverage"] = { body: opsFor({ coverage: COVERAGE_ROWS.map((r) => ({ ...r, updated_at: NOW - 30 * 36e5, ...(r.id === "deepen" ? { summary: figures } : {}) })) }, { part: "coverage" }) };
+    long["/api/flows/meta"] = { body: { ...META, generatedAt: "2026-10-10T22:32:00.000Z", stages: META.stages.map((x) => ({ ...x, ms: x.ms * 800 })), health: { failures: 0, warnings: 2, first: ["WARNING: feed extras shape: breakdown 23 of 127 (18.1%) answered in a shape the reducers do not read", "WARNING: engine cross-check differs on 15.9% of 208 compared checks (33)"] } } };
+    for (const [view, width, height] of [["coverage", 1024, 768], ["coverage", 390, 844], ["capacity", 390, 844], ["health", 390, 844]]) {
+      const w = await open(browser, { view, map: long, width, height, touch: width < 900 });
+      eq((await screen(w.page)).clipped, [], "THE LONGEST FIGURES STAY INSIDE THEIR PANE on " + view + " at " + width);
       await w.page.close();
     }
     const cutOff = await open(browser, { view: "coverage", map: long, width: 1024, height: 768, mutate: (t, f) => (f === "flows-lux-own.css" ? t.replace(":is(#kNight, #kDeep) .st-mt td { white-space: normal; }", ":is(#kNight, #kDeep) .st-mt td { white-space: nowrap; }") : t) });
@@ -592,6 +592,7 @@ try {
 
   {
     const reach = (page) => page.evaluate(() => [...document.querySelectorAll("#stTabs [role=tab], #stAgain, .st-panel:not([hidden]) .st-card .st-more")].filter((b) => b.getClientRects().length && getComputedStyle(b).visibility !== "hidden").map((b) => {
+      b.scrollIntoView({ block: "center" });
       const box = b.getBoundingClientRect(), x = box.left + box.width / 2, y = box.top + box.height / 2, on = (dy) => { const t = document.elementFromPoint(x, y + dy); return Boolean(t && (t === b || b.contains(t))); };
       let up = 0, down = 0;
       while (up < 30 && on(-up - 1)) up++;
