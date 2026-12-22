@@ -490,8 +490,9 @@
       s("path", { class: "lx-rule-l", d: run(left, y(0), w - 6, y(0)) + run(x(0), top, x(0), H - bot) }, svg);
       along(svg, C.niceTicks(-bx, bx, w < 420 ? 3 : 6).filter((q) => Math.abs(q) < bx).map((q) => ({ x: x(q), text: pc(q) })), H - bot + 14, left, w - 6);
       text(svg, (left + w) / 2, H - 4, b + ", daily move", "lx-tx-3", "middle");
-      text(svg, left + 6, top + 9, a + ", daily move", "lx-tx-3");
-      const [c, m] = v.fit, ends = m ? [(-by - c) / m, (by - c) / m].sort((p, q) => p - q) : [-bx, bx], lo = Math.max(-bx, ends[0]), hi = Math.min(bx, ends[1]);
+      const [c, m] = v.fit;
+      text(svg, m < 0 ? w - 12 : left + 6, top + 9, a + ", daily move", "lx-tx-3", m < 0 ? "end" : null);
+      const ends = m ? [(-by - c) / m, (by - c) / m].sort((p, q) => p - q) : [-bx, bx], lo = Math.max(-bx, ends[0]), hi = Math.min(bx, ends[1]);
       if (hi > lo) path(svg, run(x(lo), y(c + m * lo), x(hi), y(c + m * hi)), { tone: "ice", w: 1.4, a: 0.9 });
       P.forEach((p, i) => s("circle", { cx: fx(x(p[1])), cy: fx(y(p[2])), r: 2.3, fill: ink("white"), "fill-opacity": i >= near ? 0.95 : 0.34 }, svg));
       const end = last(P);
