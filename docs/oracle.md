@@ -19,7 +19,7 @@ A call is built from the options engine's published single-leg structures (`long
 - `fairIv` is the volatility at which Black-76 on the expiry's forward gives the fair price, where fair = model price + side x edge / 100 per share.
 - `ev`, `pop`, `breakeven` and the loss bounds are the structure's own (`ev.p`, `prob.popP`, `breakevens`, `maxLoss`). They are never filled from another structure.
 
-Pre-registered bars, all required: `|edgeVol| >= 2.0` vol points, edge `>= $15` a contract, edge over spread cost `>= 1.5` where the spread cost is `(ask - bid) x 100 / 2`; the slice must be `svi` (not repaired, not absent) with its butterfly check not failed; grade `>= 2`; `dte >= 14`; a two-sided quote with mid `>= 0.05`, spread under half the mid, and open interest or volume `>= 10`. At most two expiries and three calls, ranked by dollar edge.
+Pre-registered bars, all required: `|edgeVol| >= 2.0` vol points, edge `>= $15` a contract, edge over spread cost `>= 1.5` where the spread cost is `(ask - bid) x 100 / 2`; the fit must be the expiry's own, an `svi` (not repaired, not absent) or a quoted `curve` of eight two-sided quotes or more with four in five inside (`ownFit` in `shared/flows-gate.js`), with its butterfly check not failed; grade `>= 2`; `dte >= 14`; a two-sided quote with mid `>= 0.05`, spread under half the mid, and open interest or volume `>= 10`. At most two expiries and three calls, ranked by dollar edge.
 
 Honest limit: the card carries the smile's parameters and each published leg's quote, not the whole chain's bid and ask. A call can therefore only come from a strike the engine already priced as a structure. The realised-law blend named in the specification is the engine's real-world law itself, which is what `ev.edge` already uses.
 
