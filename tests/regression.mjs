@@ -373,7 +373,12 @@ try {
     await page.goto(BASE + stageRoute("foundations", 4, "native-case"));
     await waitForCourse(page, "5 / 32");
     await page.locator('.case-study__choice[data-answer="0"]').click();
+    assert.equal(await page.locator('.case-study__choice[data-answer="0"]').isDisabled(), true, "a decision that is settled can be pressed a second time");
+    await page.locator(".case-study__step", { hasText: "Decision 2 of 2" }).waitFor();
     await page.locator('.case-study__choice[data-answer="0"]').click();
+    assert(await page.locator(".quiz__feedback.err").isVisible(), "a wrong second decision was taken for a right one");
+    assert.equal(await page.locator(".case-study__complete").count(), 0, "a wrong second decision closed the case");
+    await page.locator('.case-study__choice[data-answer="1"]').click();
     await page.locator(".case-study__complete").waitFor();
 
     await page.goto(BASE + stageRoute("foundations", 5, "native-match"));

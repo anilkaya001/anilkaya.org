@@ -75,6 +75,7 @@
   const across = (box, n) => (i) => box.x + i / (n - 1) * box.w;
   const place = (box, n) => (x) => clamp(Math.round((x - box.x) / box.w * (n - 1)), 0, n - 1);
   const lane = (y, h, lo, hi) => (v) => y + h - (v - lo) / (hi - lo) * h;
+  function lanes(box) { const each = box.h / 3, room = box.phone ? 20 : 26; return { top: (j) => box.y + j * each, Y: (j, v) => lane(box.y + j * each + room, each - room - (j < 2 ? 14 : 4), Math.min(...v), Math.max(...v)) }; }
   function years(p, box, date, X, every, of = (i) => i) {
     date.forEach((d, i) => {
       if (i && date[i - 1].slice(0, 4) === d.slice(0, 4)) return;
@@ -106,19 +107,19 @@
         say: (s) => `Consumer prices in ${monthOf(s.date[s.i])}. Output ${fixed(s.output[s.i], 1)}, policy rate ${fixed(s.rate[s.i], 2)}%.`,
         note: "Three monthly series on one clock: two indexes and one rate.",
         draw(p, s, box) {
-          const X = across(box, s.n), gap = box.h * 0.085, h = (box.h - 2 * gap) / 3, seen = s.held ? s.n - 1 : s.t;
+          const X = across(box, s.n), rows = lanes(box), seen = s.held ? s.n - 1 : s.t;
           [["cpi", s.cpi, "consumer prices, index"], ["out", s.output, "industrial output, index"], ["rate", s.rate, "policy rate, percent"]].forEach(([name, v, word], j) => {
-            const top = box.y + j * (h + gap), Y = lane(top, h, Math.min(...v), Math.max(...v));
+            const Y = rows.Y(j, v);
             p.as(name, { from: null }).path(Array.from(v, (q, i) => [X(i), Y(q)]), { upto: seen / (s.n - 1), w: j ? 0.9 : 1.2, k: j ? 0.62 : 0.86, glow: j ? 0.1 : 0.2 });
             if (j) p.as("read" + j, { from: null }).point(X(s.i), Y(v[s.i]), { r: 3, k: 0.95 });
             else p.me(X(s.i), Y(v[s.i]));
-            p.label(name, box.x, top - 4, word, { quiet: true });
+            p.label(name, box.x, rows.top(j) - 4, word, { quiet: true });
             tag(p, name + "v", X, Y, v, s.i, fixed(v[s.i], j === 2 ? 2 : 1));
           });
           p.as("now", { from: null }).hairline(X(s.i), box.y, X(s.i), box.y + box.h, { k: 0.08 });
           years(p, box, s.date, X, [2, 5]);
         },
-        touch: { key: "t", min: 0, max: 179, step: 1, after: 5600, label: "Month", hint: "Take any month", at: (s, box) => { const gap = box.h * 0.085, h = (box.h - 2 * gap) / 3; return [across(box, s.n)(s.i), lane(box.y, h, Math.min(...s.cpi), Math.max(...s.cpi))(s.cpi[s.i])]; }, of: (x, y, s, box) => place(box, s.n)(x), near: () => true, text: (s) => `${monthOf(s.date[s.i])}, prices ${fixed(s.cpi[s.i], 1)}` },
+        touch: { key: "t", min: 0, max: 179, step: 1, after: 5600, label: "Month", hint: "Take any month", at: (s, box) => [across(box, s.n)(s.i), lanes(box).Y(0, s.cpi)(s.cpi[s.i])], of: (x, y, s, box) => place(box, s.n)(x), near: () => true, text: (s) => `${monthOf(s.date[s.i])}, prices ${fixed(s.cpi[s.i], 1)}` },
       },
       {
         id: "growth", kind: "Swing of inflation, points", enter: 1200, hold: 8600, after: 900,
@@ -158,8 +159,8 @@
           }
           const tick = (name, v, tone, k, wide) => { p.as(name, { from: null }); for (let h = 0; h < AHEAD; h++) p.beam(X(h) - w * wide, Y(v[h]), X(h) + w * wide, Y(v[h]), { w: h + 1 === s.m ? 1.4 : 0.9, k: h + 1 === s.m ? Math.min(1, k + 0.25) : k, tone }); };
           tick("last", s.rmse.last, "amber", 0.5, 0.42); tick("mean", s.rmse.mean, "flat", 0.6, 0.42); tick("model", s.rmse.model, "ice", 0.72, 0.42);
-          p.label("lm", box.x, box.y - 6, "the model", { tone: "ice", hot: true });
-          p.label("la", box.x + (box.phone ? 74 : 92), box.y - 6, "last month, again", { tone: "amber", hot: true });
+          p.label("lm", box.x, box.y - 6, "the model", { tone: "ice" });
+          p.label("la", box.x + (box.phone ? 74 : 92), box.y - 6, "last month, again", { tone: "amber" });
           p.me(X(s.m - 1), Y(s.rmse.model[s.m - 1]));
           for (let h = 0; h < AHEAD; h++) if (box.w > 560 || h % 3 === 0 || h === AHEAD - 1) p.label("h" + h, X(h), box.foot, h ? String(h + 1) : box.w > 560 ? "1 month" : "1", { align: "c", quiet: h + 1 !== s.m, hot: h + 1 === s.m });
         },
@@ -316,7 +317,7 @@
           p.as("now", { from: null }).beam(X(s.i), Y(s.kept[s.i]), X(s.i), Y(s.market[s.i]), { w: 0.7, k: 0.4 });
           p.me(X(s.i), Y(s.kept[s.i]));
           const g = s.apart, around = (v, f) => f(...v.slice(Math.max(0, g - 7), g + 8).map(Y));
-          if (seen >= g) { p.label("kept", X(g), around(s.kept, Math.min) - 10, "portfolio", { align: "c", up: true, hot: true }); p.label("market", X(g), around(s.market, Math.max) + 10, "market", { align: "c" }); }
+          if (seen >= g) { p.label("kept", X(g), around(s.kept, Math.min) - 10, "portfolio", { align: "c", up: true, hot: true }); const low = around(s.market, Math.max) + 10; p.label("market", X(g), Math.abs(low + 8 - Y(1)) < 14 ? Y(1) + 8 : low, "market", { align: "c" }); }
           years(p, box, s.date, X, [4, 5]);
         },
         touch: { key: "t", min: 0, max: 240, step: 1, after: 5800, label: "Month", hint: "Take any month", at: (s, box) => { const all = [...s.kept, ...s.market]; return [across(box, s.n + 1)(s.i), lane(box.y, box.h, Math.log(Math.min(...all)), Math.log(Math.max(...all)))(Math.log(s.kept[s.i]))]; }, of: (x, y, s, box) => place(box, s.n + 1)(x), near: () => true, text: (s) => `${s.when}, ${fixed(s.kept[s.i], 2)} dollars` },
@@ -350,7 +351,7 @@
         note: (s) => `Three factors explain ${pct(s.three.r2, 0)} of the monthly moves, the market alone ${pct(s.capm.r2, 0)}.`,
         draw(p, s, box) {
           const lo = -0.62, hi = 1.32, X = (v) => box.x + (v - lo) / (hi - lo) * box.w, pitch = box.h / 4, all = 60, zero = X(0);
-          p.as("line", { from: null }).dash(zero, box.y - 6, zero, box.y + box.h + 4, { k: 0.5 });
+          p.as("line", { from: null }).dash(zero, box.y - 6, zero, box.y + box.h - pitch * 0.2 + 6, { k: 0.5 });
           p.as("month", { lag: 0.8, curl: 0.12 });
           s.at4.forEach(([v, e], j) => {
             const base = box.y + (j + 1) * pitch - pitch * 0.2, cell = Math.max(3, Math.min(14, ...s.at4.map(([, d]) => Math.sqrt(pitch * 0.7 * 2.5 * d / (hi - lo) * box.w / all)))), bins = new Map(), sign = v > 0 ? 1 : -1;
@@ -468,7 +469,11 @@
       renderStatus();
       await save();
     }));
-    list.querySelectorAll(".task__open").forEach((button) => button.addEventListener("click", () => show(button.closest(".task").dataset.task)));
+    list.querySelectorAll(".task__open").forEach((button) => button.addEventListener("click", () => {
+      show(button.closest(".task").dataset.task);
+      const at = see.getBoundingClientRect();
+      if (at.bottom < 160 || at.top < 0) see.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+    }));
     if (held && held[0]) list.querySelector('[data-task="' + held[0] + '"] ' + (held[1] ? "input" : ".task__open"))?.focus({ preventScroll: true });
     if (open) show(open);
   }

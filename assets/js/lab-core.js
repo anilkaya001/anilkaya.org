@@ -563,6 +563,13 @@ def _grab_figs():
     return box;
   }
 
+  function told(stream, text) {
+    stream.innerHTML = colorize(text.replace(/\n+$/, ""));
+    stream.classList.toggle("is-table", /={20,}/.test(text));
+    const found = estimates(text);
+    if (found.length) stream.before(estimateBox(found));
+  }
+
   async function run(code, els) {
     const out = els.out, figs = els.figs;
     const stream = document.createElement("span"); stream.className = "cell__stream";
@@ -589,7 +596,10 @@ def _grab_figs():
 
     const text = (s) => write(s.endsWith("\n") ? s : s + "\n");
     py.setStdout({ batched: text }); py.setStderr({ batched: text });
-    const print = () => { settle(); stream.innerHTML = colorize(buf.replace(/\n+$/, "")); stream.classList.toggle("is-table", /={20,}/.test(buf)); const found = estimates(buf); if (found.length) stream.before(estimateBox(found)); };
+    const print = () => {
+      if (/\bend\s*=|\.write\(/.test(code) && typeof py.runPython === "function") { try { py.runPython("import sys; sys.stdout.flush(); sys.stderr.flush()"); } catch {} }
+      settle(); told(stream, buf);
+    };
     try {
       try { await py.runPythonAsync(code); }
       catch (e) {
@@ -719,7 +729,7 @@ def _grab_figs():
     };
   }
 
-  function makeCell({ code = "", title = "python", onRun, onResult, prepareCode, said = "", figsEl = null } = {}) {
+  function makeCell({ code = "", title = "python", onRun, onResult, prepareCode, said = "", figsEl = null, first = null } = {}) {
     const cell = document.createElement("div"); cell.className = "cell";
     const bar = document.createElement("div"); bar.className = "cell__bar";
     bar.innerHTML = '<span class="cell__title"></span><span class="cell__hint" aria-hidden="true"></span><button class="cell__reset" type="button">Reset</button><button class="cell__run btn" type="button">Run</button>';
@@ -746,6 +756,17 @@ def _grab_figs():
     cell.append(bar, wrap, line, out);
     if (!figsEl) { figs.className = "cell__figs"; cell.append(figs); }
 
+    const before = () => {
+      if (!first) return;
+      const note = document.createElement("p"), stream = document.createElement("span");
+      note.className = "cell__first"; note.textContent = "The result, worked out before you came. Run makes it yours.";
+      stream.className = "cell__stream";
+      out.replaceChildren(note, stream);
+      if (first.out) told(stream, first.out);
+      if (Array.isArray(first.figs) && first.figs.length) renderFigs(figs, first.figs);
+    };
+    before();
+
     const runBtn = bar.querySelector(".cell__run");
     const resetBtn = bar.querySelector(".cell__reset");
     async function doRun() {
@@ -770,12 +791,12 @@ def _grab_figs():
       if (typeof onResult === "function") onResult(ok, runBtn, out);
     }
     runBtn.addEventListener("click", doRun);
-    resetBtn.addEventListener("click", () => { editor.value = initial; paint(); out.textContent = ""; figs.innerHTML = ""; cell.classList.remove("is-ran"); });
+    resetBtn.addEventListener("click", () => { editor.value = initial; paint(); out.textContent = ""; figs.innerHTML = ""; cell.classList.remove("is-ran"); before(); });
     const typed = edit(editor, paint);
     editor.addEventListener("keydown", (e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); doRun(); } else typed(e); });
 
     return { el: cell, run: doRun, getCode: () => editor.value };
   }
 
-  window.Lab = { run, makeCell, breath, explain, estimates, seat: (host) => { seat = host; }, ready: getPyodide, packagesFor, highlight, colorize, renderFigs, setup: SETUP, sheet: { width: 620, warm: false }, version: PYODIDE_VERSION };
+  window.Lab = { run, makeCell, breath, explain, estimates, seat: (host) => { seat = host; }, ready: getPyodide, packagesFor, highlight, colorize, listing: lined, renderFigs, setup: SETUP, sheet: { width: 620, warm: false }, version: PYODIDE_VERSION };
 })();

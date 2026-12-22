@@ -35,6 +35,7 @@
     const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), nodes = [];
     while (walk.nextNode()) nodes.push(walk.currentNode);
     for (const node of nodes) {
+      if (node.parentElement.closest(".mx, svg")) continue;
       const code = node.parentElement.closest("pre, code, textarea, option, .is-code");
       if (code && !code.classList.contains("is-math")) continue;
       const math = Boolean(code || node.parentElement.closest(".katexish"));
@@ -129,7 +130,8 @@
   const TOUCH = Object.freeze({
     ols: ["squares", "bowl", "intervals", "bell"],
   });
-  const pictureOf = (st) => { const mine = (TOUCH[topic.id] || [])[st.mi]; return Array.isArray(mine) ? mine[Math.min(mine.length - 1, stages.filter((s) => s.mi === st.mi && s.type === "read" && s.si < st.si).length)] : mine; };
+  const pictureOf = (st) => { if (typeof st.figure === "string" && /^[a-z0-9]+\/[a-z0-9-]+$/.test(st.figure)) return st.figure.split("/"); const mine = (TOUCH[topic.id] || [])[st.mi]; return Array.isArray(mine) ? mine[Math.min(mine.length - 1, stages.filter((s) => s.mi === st.mi && s.type === "read" && s.si < st.si).length)] : mine; };
+  const filmOf = (st) => { const found = st.type === "read" && window.Light ? pictureOf(st) : null; return found ? (Array.isArray(found) ? found : [topic.id, found]) : null; };
   const all = () => store.progress();
   const doneSet = () => new Set((all()[topic.id] || {}).done || []);
   const skillOf = (st) => (window.SKILL_BY_ID && (st.skillIds || []).map((id) => window.SKILL_BY_ID[id]).find(Boolean)) || null;
@@ -228,6 +230,7 @@
       const box = el("div", "spine__mod"), segs = el("div", "spine__segs");
       const firstIdx = stages.findIndex((s) => s.mi === mi), count = stages.filter((s) => s.mi === mi).length;
       box.style.setProperty("--n", count);
+      if (N > 40) navEl.classList.add("is-long");
       for (let i = firstIdx; i < firstIdx + count; i++) {
         const seg = el("button", "spine__seg", '<i aria-hidden="true"></i>'); seg.type = "button"; seg.dataset.i = i; seg.tabIndex = -1;
         segs.append(seg);
@@ -331,6 +334,33 @@
     if (here) here.scrollIntoView({ block: "center" });
   }
 
+  const refsOf = (mi) => (Array.isArray(topic.modules[mi].refs) ? topic.modules[mi].refs : []);
+  function referencesOf(mi) {
+    const refs = refsOf(mi);
+    if (!refs.length) return [];
+    const box = el("section", "refs", "<h3>References</h3><ol>" + refs.map((ref) => '<li value="' + Number(ref.n) + '">' + ref.html + "</li>").join("") + "</ol>");
+    return [box];
+  }
+  function cite(link) {
+    const open = link.getAttribute("aria-expanded") === "true", block = link.closest("p, li, td, blockquote") || link.parentElement;
+    const old = block.nextElementSibling && block.nextElementSibling.classList.contains("cite__note") ? block.nextElementSibling : null;
+    if (old) old.remove();
+    stageEl.querySelectorAll('.cite[aria-expanded="true"]').forEach((node) => node.setAttribute("aria-expanded", "false"));
+    if (open) return;
+    const key = (link.getAttribute("href") || "").replace(/^#ref-/, ""), ref = refsOf(stages[shown].mi).find((item) => item.key === key);
+    if (!ref) return;
+    link.setAttribute("aria-expanded", "true");
+    const note = el(block.matches("li") ? "div" : "p", "cite__note", ref.html); note.setAttribute("role", "note");
+    if (block.matches("li, td")) block.append(note); else block.after(note);
+  }
+  function fitMaths() {
+    stageEl.querySelectorAll(".mx--d").forEach((box) => {
+      box.style.removeProperty("--fit");
+      const need = box.scrollWidth, have = box.clientWidth;
+      if (have && need > have + 1) box.style.setProperty("--fit", Math.max(0.72, have / need).toFixed(4));
+    });
+  }
+
   const QUESTION = { quiz: 1, truefalse: 1, multi: 1, numeric: 1, fillblank: 1 };
 
   function guideHTML(st) {
@@ -346,7 +376,7 @@
 
   function buildWork(st, i, figsEl) {
     if (st.type === "code") {
-      return window.Lab.makeCell({ code: st.code, title: (st.title || "python").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") + ".py", said: st.note, onRun: (el) => mark(i, el), figsEl }).el;
+      return window.Lab.makeCell({ code: st.code, title: (st.title || "python").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") + ".py", said: st.note, first: st.proof || null, onRun: (el) => mark(i, el), figsEl }).el;
     }
     if (st.type === "interactive") return buildInteractive(st, i, figsEl);
     if (st.type === "conceptlab") return buildConceptLab(st, i);
@@ -366,7 +396,14 @@
     const wrap = el("div", "challenge-cell");
     const feedback = el("div", "quiz__feedback"); feedback.setAttribute("role", "status");
     const hint = el("button", "btn btn--quiet quiz__hint", "Reveal hint 1"); hint.type = "button"; hint.dataset.plain = "";
-    let hintIndex = 0, hinted = false;
+    let hintIndex = 0, hinted = false, tries = 0;
+    const answer = st.solution ? el("div", "challenge-answer") : null, ask = answer ? el("button", "btn btn--quiet challenge-ask", "Show a solution") : null;
+    if (ask) {
+      ask.type = "button"; ask.dataset.plain = ""; ask.hidden = true; answer.hidden = true; ask.setAttribute("aria-expanded", "false");
+      answer.innerHTML = '<p class="challenge-answer__t">One solution. Yours may be another.</p><pre class="cell__hl"></pre>';
+      answer.querySelector("pre").innerHTML = window.Lab.listing(st.solution.replace(/^\n+|\s+$/g, ""));
+      ask.addEventListener("click", () => { answer.hidden = !answer.hidden; ask.setAttribute("aria-expanded", String(!answer.hidden)); ask.textContent = answer.hidden ? "Show a solution" : "Hide the solution"; });
+    }
     const cell = window.Lab.makeCell({
       code: st.starter,
       title: "graded_challenge.py",
@@ -376,7 +413,8 @@
         recordSkills(st, ok, hinted);
         feedback.className = "quiz__feedback " + (ok ? "ok" : "err");
         feedback.innerHTML = ok ? "<b>Correct.</b> " + esc(st.success) : "Not yet. Read the message, change one line, run again.";
-        if (ok) { mark(i, button); hint.disabled = true; }
+        if (ok) { mark(i, button); hint.disabled = true; } else tries++;
+        if (ask && (ok || tries >= 3)) ask.hidden = false;
       },
     });
     hint.addEventListener("click", () => {
@@ -388,8 +426,8 @@
       hint.textContent = hintIndex < hints.length ? `Reveal hint ${hintIndex + 1}` : "All hints shown";
       if (hintIndex >= hints.length) hint.disabled = true;
     });
-    const row = el("div", "quiz__actions"); row.append(hint);
-    wrap.append(cell.el, row, feedback);
+    const row = el("div", "quiz__actions"); row.append(hint); if (ask) row.append(ask);
+    wrap.append(cell.el, row, feedback); if (answer) wrap.append(answer);
     return wrap;
   }
 
@@ -449,23 +487,63 @@
   }
 
   function buildMatch(st, i) {
-    const box = el("div", "match-lab");
-    const rights = st.pairs.map((pair) => pair.right).slice().reverse();
-    box.innerHTML = '<div class="match-lab__rows">' + st.pairs.map((pair, index) => "<label><span>" + esc(pair.left) + '</span><em class="match-lab__said" aria-hidden="true">Choose the evidence</em><select data-match="' + index + '"><option value="">Choose the evidence</option>' + rights.map((right) => '<option value="' + esc(right) + '">' + esc(right) + "</option>").join("") + '</select></label>').join("") + '</div><div class="quiz__actions"><button class="btn" type="button">Check map</button></div><div class="quiz__feedback" role="status"></div>';
-    const selects = [...box.querySelectorAll("select")];
-    selects.forEach((select) => select.addEventListener("change", () => {
-      const row = select.closest("label");
-      row.classList.toggle("is-set", !!select.value); row.classList.remove("is-out");
-      row.querySelector(".match-lab__said").textContent = select.value || "Choose the evidence";
-    }));
+    const box = el("div", "match-lab"), rights = st.pairs.map((pair) => pair.right).slice().reverse();
+    const choices = '<option value="">Choose the evidence</option>' + rights.map((right) => '<option value="' + esc(right) + '">' + esc(right) + "</option>").join("");
+    box.innerHTML = '<div class="match-lab__rows">' + st.pairs.map((pair, index) =>
+      '<label class="match-lab__left"><span>' + esc(pair.left) + '</span><em class="match-lab__said" aria-hidden="true">Choose the evidence</em><select data-match="' + index + '">' + choices + '</select><i class="match-lab__pin" aria-hidden="true"></i></label>' +
+      '<div class="match-lab__right" data-right="' + index + '" aria-hidden="true"><i class="match-lab__pin"></i><span>' + esc(rights[index]) + "</span></div>").join("") +
+      '<svg class="match-lab__wires" aria-hidden="true"></svg></div><div class="quiz__actions"><button class="btn" type="button">Check map</button></div><div class="quiz__feedback" role="status"></div>';
+    const field = box.querySelector(".match-lab__rows"), wires = box.querySelector(".match-lab__wires"), selects = [...box.querySelectorAll("select")], ends = [...box.querySelectorAll(".match-lab__right")];
+    const rowOf = (index) => selects[index].closest("label"), landed = (index) => rights.indexOf(selects[index].value);
+    const NS = "http://www.w3.org/2000/svg", lines = selects.map(() => { const path = document.createElementNS(NS, "path"); path.setAttribute("pathLength", "1"); wires.append(path); return path; }), loose = document.createElementNS(NS, "path");
+    loose.setAttribute("class", "is-loose"); wires.append(loose);
+    const pin = (host) => { const a = host.querySelector(".match-lab__pin").getBoundingClientRect(), o = field.getBoundingClientRect(); return [a.left + a.width / 2 - o.left, a.top + a.height / 2 - o.top]; };
+    const bend = (a, b) => { const pull = Math.max(24, Math.abs(b[0] - a[0]) * 0.46); return "M" + a.map((v) => v.toFixed(1)).join(" ") + "C" + (a[0] + pull).toFixed(1) + " " + a[1].toFixed(1) + " " + (b[0] - pull).toFixed(1) + " " + b[1].toFixed(1) + " " + b.map((v) => v.toFixed(1)).join(" "); };
+    let armed = null;
+    function paint() {
+      const wired = getComputedStyle(wires).display !== "none";
+      selects.forEach((select, index) => {
+        const to = landed(index), row = rowOf(index);
+        row.classList.toggle("is-set", to >= 0); row.querySelector(".match-lab__said").textContent = select.value || "Choose the evidence";
+        row.classList.toggle("is-armed", Boolean(armed) && armed.side === "left" && armed.index === index);
+        lines[index].setAttribute("class", to < 0 ? "" : "is-on" + (row.classList.contains("is-out") ? " is-out" : ""));
+        if (wired && to >= 0) lines[index].setAttribute("d", bend(pin(row), pin(ends[to]))); else lines[index].removeAttribute("d");
+      });
+      ends.forEach((end, index) => { end.classList.toggle("is-set", selects.some((_, k) => landed(k) === index)); end.classList.toggle("is-armed", Boolean(armed) && armed.side === "right" && armed.index === index); });
+      if (!armed || !armed.at) loose.removeAttribute("d");
+      else loose.setAttribute("d", armed.side === "left" ? bend(pin(rowOf(armed.index)), armed.at) : bend(armed.at, pin(ends[armed.index])));
+    }
+    function join(index, to) {
+      selects.forEach((select, k) => { if (k !== index && rights.indexOf(select.value) === to) { select.value = ""; rowOf(k).classList.remove("is-out"); } });
+      selects[index].value = rights[to]; rowOf(index).classList.remove("is-out");
+      armed = null; paint();
+    }
+    selects.forEach((select, index) => select.addEventListener("change", () => { rowOf(index).classList.remove("is-out"); if (landed(index) >= 0) join(index, landed(index)); else paint(); }));
+    const where = (e) => { const o = field.getBoundingClientRect(); return [e.clientX - o.left, e.clientY - o.top]; };
+    const under = (e) => { const node = document.elementFromPoint(e.clientX, e.clientY), left = node && node.closest(".match-lab__left"), right = node && node.closest(".match-lab__right"); return left && box.contains(left) ? { side: "left", index: +left.querySelector("select").dataset.match } : right && box.contains(right) ? { side: "right", index: +right.dataset.right } : null; };
+    const meet = (a, b) => (a && b && a.side !== b.side ? join(a.side === "left" ? a.index : b.index, a.side === "left" ? b.index : a.index) || true : false);
+    field.addEventListener("pointerdown", (e) => {
+      if (e.button || box.classList.contains("is-solved") || getComputedStyle(wires).display === "none") return;
+      const hit = under(e);
+      if (!hit) { armed = null; paint(); return; }
+      e.preventDefault();
+      if (hit.side === "left") selects[hit.index].focus({ preventScroll: true });
+      if (meet(armed, hit)) return;
+      armed = { ...hit, at: where(e), pulled: true }; paint();
+    });
+    box.addEventListener("pointermove", (e) => { if (!armed) return; armed.at = where(e); paint(); });
+    box.addEventListener("pointerup", (e) => { if (!armed || !armed.pulled) return; armed.pulled = false; meet(armed, under(e)); });
+    box.addEventListener("keydown", (e) => { if (e.key === "Escape" && armed) { armed = null; paint(); } });
+    new ResizeObserver(paint).observe(field);
     box.querySelector("button").addEventListener("click", (event) => {
-      const picks = selects.map((select) => select.value), fb = box.querySelector(".quiz__feedback");
-      if (picks.some((value) => !value)) { fb.className = "quiz__feedback hint"; fb.textContent = "Choose evidence for every role first."; return; }
-      const ok = picks.every((value, index) => value === st.pairs[index].right);
+      const fb = box.querySelector(".quiz__feedback");
+      if (selects.some((select) => !select.value)) { fb.className = "quiz__feedback hint"; fb.textContent = "Choose evidence for every role first."; return; }
+      const ok = selects.every((select, index) => select.value === st.pairs[index].right);
       recordSkills(st, ok, false);
-      selects.forEach((select, index) => select.closest("label").classList.toggle("is-out", select.value !== st.pairs[index].right));
-      fb.className = "quiz__feedback " + (ok ? "ok" : "err"); fb.innerHTML = ok ? "<b>Correct.</b> Each claim has its evidence." : "Not yet. The dim rows are in the wrong place.";
+      selects.forEach((select, index) => rowOf(index).classList.toggle("is-out", select.value !== st.pairs[index].right));
+      fb.className = "quiz__feedback " + (ok ? "ok" : "err"); fb.innerHTML = ok ? "<b>Correct.</b> Each claim has its evidence." : "Not yet. The amber ones are in the wrong place.";
       if (ok) { box.classList.add("is-solved"); mark(i, event.currentTarget); event.currentTarget.disabled = true; }
+      paint();
     });
     return box;
   }
@@ -721,13 +799,14 @@
       } else body.append(w);
     }
     if (alive) { alive.end(); alive = null; }
-    const picture = st.type === "read" && window.Light && pictureOf(st);
-    const host = picture ? el("div", "stage__touch") : null;
+    const film = filmOf(st), host = film ? el("div", "stage__touch") : null;
     if (host) { body.classList.add("has-touch"); body.append(host); }
     stageEl.appendChild(body);
+    if (st.si === topic.modules[st.mi].stages.length - 1) stageEl.append(...referencesOf(st.mi));
+    fitMaths();
     if (host) {
-      alive = window.Light.touch(host, topic.id, picture);
-      window.Light.warm(topic.id).catch(() => { host.remove(); body.classList.remove("has-touch"); });
+      alive = window.Light.touch(host, film[0], film[1]);
+      window.Light.warm(film[0]).catch(() => { host.remove(); body.classList.remove("has-touch"); });
     }
     shown = i;
     seen = -1;
@@ -828,6 +907,10 @@
       if (check) check.click(); else nextBtn.click();
     }
   });
+
+  stageEl.addEventListener("click", (e) => { const link = e.target.closest(".cite"); if (link) { e.preventDefault(); cite(link); } });
+  let fitting = 0;
+  addEventListener("resize", () => { cancelAnimationFrame(fitting); fitting = requestAnimationFrame(fitMaths); });
 
   const hashMatch = location.hash.match(/^#s(\d+)/);
   const firstOpen = stages.findIndex((_, index) => !doneSet().has(index));
