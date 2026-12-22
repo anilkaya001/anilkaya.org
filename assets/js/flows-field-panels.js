@@ -20,7 +20,7 @@
     const seat = () => {
       [[lo, 0], [hi, 1]].forEach(([el, k]) => {
         el.style.left = range[k] * 100 + "%";
-        el.setAttribute("aria-valuenow", String(Math.round(range[k] * 100)));
+        el.setAttribute("aria-valuenow", F.int(range[k] * 100));
         el.setAttribute("aria-valuetext", lens.say(at(lens, range[k])) + " " + lens.unit);
       });
       const off = range[0] <= 0.001 && range[1] >= 0.999;

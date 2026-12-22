@@ -6,6 +6,7 @@
 
   const TAU = Math.PI * 2;
   const SOFTWARE = /swiftshader|llvmpipe|softpipe|lavapipe|software|basic render/i;
+  const exact = (v) => (Number.isInteger(v) ? v + ".0" : String(v));
   const HALO_GAIN = 0.8, HALO_FALL = 3, HALO_REACH = 3.1, HALO_PAD = 18, HEART = 0.82, RING_FILL = 0.22, RIM = 1.25;
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -141,7 +142,7 @@ uniform float uMin;uniform int uHalo;
 out vec2 vD;flat out vec4 fC;flat out vec4 fK;flat out float fH;
 void main(){
   float R=max(uMin,aK.x*uV.w),g=aK.y,E=R+1.5;
-  if(uHalo==1){g*=aC.a;E=R+(R*${HALO_REACH.toFixed(2)}+${HALO_PAD.toFixed(1)})*pow(max(g,0.),.7);}
+  if(uHalo==1){g*=aC.a;E=R+(R*${exact(HALO_REACH)}+${exact(HALO_PAD)})*pow(max(g,0.),.7);}
   if(uHalo==1&&g<.02)E=0.;
   vec2 s=seat(aP)+aQ*E;
   vD=aQ*E;fC=aC;fK=vec4(R,g,aK.z,E);fH=aK.w;
@@ -151,11 +152,11 @@ void main(){
 uniform int uHalo;in vec2 vD;flat in vec4 fC;flat in vec4 fK;flat in float fH;out vec4 oC;
 void main(){
   float d=length(vD),R=fK.x;
-  if(uHalo==1){float u=clamp(d/max(fK.w,.001),0.,1.),i=${HALO_GAIN.toFixed(3)}*fK.y*fH*pow(1.-u,${HALO_FALL.toFixed(2)});oC=vec4(fC.rgb*i,i);return;}
-  float hollow=fK.z*smoothstep(2.1,3.6,R),cut=clamp(R-d+.5,0.,1.),edge=cut*clamp(d-(R-${RIM.toFixed(2)})+.5,0.,1.);
+  if(uHalo==1){float u=clamp(d/max(fK.w,.001),0.,1.),i=${exact(HALO_GAIN)}*fK.y*fH*pow(1.-u,${exact(HALO_FALL)});oC=vec4(fC.rgb*i,i);return;}
+  float hollow=fK.z*smoothstep(2.1,3.6,R),cut=clamp(R-d+.5,0.,1.),edge=cut*clamp(d-(R-${exact(RIM)})+.5,0.,1.);
   float g=clamp(fK.y,0.,1.),q=sqrt(g),u=clamp(d/max(R,.001),0.,1.),solid=smoothstep(2.2,5.5,R);
-  float body=1.+(.44+.5*q+(.2*q-.18-.36*q)*u*u-1.)*solid,A=fC.a*body*(1.-hollow*(1.-${RING_FILL.toFixed(2)}));
-  float h=${HEART.toFixed(2)}*pow(g,.7)*fC.a*(1.-hollow)*(1.-smoothstep(0.,.82,u))*(.45+.55*solid);
+  float body=1.+(.44+.5*q+(.2*q-.18-.36*q)*u*u-1.)*solid,A=fC.a*body*(1.-hollow*(1.-${exact(RING_FILL)}));
+  float h=${exact(HEART)}*pow(g,.7)*fC.a*(1.-hollow)*(1.-smoothstep(0.,.82,u))*(.45+.55*solid);
   vec4 orb=vec4(fC.rgb*A*(1.-h)+vec3(h),A*(1.-h)+h)*cut;
   float line=edge*fC.a*(solid*(.5+.4*q)*(1.-hollow)+hollow*.95);
   oC=vec4(fC.rgb*line,line)+orb*(1.-line);
@@ -168,7 +169,7 @@ void main(){float E=aK.x+1.5;vD=aQ*E;fC=aC;fK=aK;gl_Position=clip(seat(aP)+aQ*E)
 in vec2 vD;flat in vec4 fC;flat in vec2 fK;out vec4 oC;
 void main(){
   float d=length(vD);
-  if(fK.y<=0.){float i=fC.a*pow(1.-clamp(d/max(fK.x,.001),0.,1.),${HALO_FALL.toFixed(2)});oC=vec4(fC.rgb*i,i);return;}
+  if(fK.y<=0.){float i=fC.a*pow(1.-clamp(d/max(fK.x,.001),0.,1.),${exact(HALO_FALL)});oC=vec4(fC.rgb*i,i);return;}
   float a=fC.a*clamp(fK.x-d+.5,0.,1.)*clamp(d-(fK.x-fK.y)+.5,0.,1.);
   oC=vec4(fC.rgb*a,a);
 }`;

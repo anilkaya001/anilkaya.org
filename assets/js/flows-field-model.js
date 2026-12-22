@@ -503,7 +503,7 @@
     };
   }
 
-  const short = (v, dp) => String(Number(v.toFixed(dp)));
+  const short = (v, dp) => { const k = 10 ** dp; return String(Math.round(v * k) / k); };
   function writeHash(o) {
     const out = [];
     if (o.lens && o.lens !== "move") out.push("lens=" + o.lens);

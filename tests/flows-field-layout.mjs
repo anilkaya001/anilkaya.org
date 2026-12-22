@@ -211,7 +211,7 @@ console.log("  850 names: " + P.truth.pairs + " pairs, wide near " + P.truth.wid
     ["the rest length rises with the correlation", [["rest[k] = limits.REST * Math.sqrt(2 * (1 - r));", "rest[k] = limits.REST * 9 * Math.sqrt(2 * r);"]], /near|order/],
     ["the ring runs anticlockwise", [["[-0.632873, -0.774256], [0.632873, -0.774256],", "[0.632873, -0.774256], [-0.632873, -0.774256],"]], /arc|clockwise|home/],
     ["two sectors swapped", [["\"Technology\", \"Communication Services\"", "\"Communication Services\", \"Technology\""]], /ring's order/],
-    ["the lights are never parted", [["settle(own, n, limits);", ""], ["part: limits.PART, partFrom: 0 }", "part: 0, partFrom: 0 }"], ["r[i] = Math.floor(r[i] * k * 10) / 10;", ""], ["r[j] = Math.floor(r[j] * k * 10) / 10;", ""]], /overlap/],
+    ["the lights are never parted", [["settle(own, n, limits);", ""], ["part: limits.PART, partFrom: 0 }", "part: 0, partFrom: 0 }"], ["tenths[i] = Math.floor(tenths[i] * k);", ""], ["tenths[j] = Math.floor(tenths[j] * k);", ""]], /overlap/],
     ["seeds from the row, not the ticker", [["splitmix32(fnv1a32(t[i]))", "splitmix32((i * 2654435761) >>> 0)"], ["const t = [...info.keys()].sort(cmp)", "const t = [...info.keys()]"]], /order|bytes|stored in/],
     ["a seed that changes with the clock", [["splitmix32(fnv1a32(t[i]))", "splitmix32((fnv1a32(t[i]) ^ (performance.now() * 1000)) >>> 0)"]], /same bytes|stored in/],
     ["area by the cube of value", [["limits.R_MAX * Math.sqrt(cap[i] / max)", "limits.R_MAX * (cap[i] / max)"]], /one scale/],

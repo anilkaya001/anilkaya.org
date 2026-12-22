@@ -57,11 +57,11 @@ export function unpackInts(text, width) {
 }
 
 export function packPairs(graph) {
-  const { n, m, ea, eb, er } = graph;
+  const { n, m, ea, eb, held } = graph;
   let out = "", k = 0;
   for (let i = 0; i < n; i++) {
     const own = [];
-    for (; k < m && ea[k] === i; k++) own.push([eb[k], Math.round(er[k] * 100)]);
+    for (; k < m && ea[k] === i; k++) own.push([eb[k], held[k]]);
     const kept = own.length > FIELD.PER_NAME ? own.sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, FIELD.PER_NAME).sort((a, b) => a[0] - b[0]) : own;
     out += packInts([kept.length], 1) + packInts(kept.map(([j, r]) => j * 101 + r), 3);
   }
@@ -111,7 +111,7 @@ export function fieldGraph(relations, universe) {
   });
   const t = [...info.keys()].sort(cmp), n = t.length, at = new Map(t.map((x, i) => [x, i]));
   const of = rt.map((x) => (at.has(x) ? at.get(x) : -1));
-  const held = new Map();
+  const seen = new Map();
   list(rel && rel.p).forEach((flat, i) => {
     const a = of[i];
     if (a === undefined || a < 0 || !Array.isArray(flat)) return;
@@ -119,15 +119,16 @@ export function fieldGraph(relations, universe) {
       const b = Number.isInteger(flat[k]) ? of[flat[k]] : undefined, r = flat[k + 1];
       if (b === undefined || b < 0 || b === a || !finite(r) || r <= 0 || r > 100) continue;
       const key = (a < b ? a * 4096 + b : b * 4096 + a), v = Math.round(r);
-      if (!(held.get(key) >= v)) held.set(key, v);
+      if (!(seen.get(key) >= v)) seen.set(key, v);
     }
   });
-  const keys = Float64Array.from(held.keys()).sort(), m = keys.length;
-  const ea = new Int32Array(m), eb = new Int32Array(m), er = new Float64Array(m), deg = new Int32Array(n);
+  const keys = Float64Array.from(seen.keys()).sort(), m = keys.length;
+  const ea = new Int32Array(m), eb = new Int32Array(m), held = new Int32Array(m), er = new Float64Array(m), deg = new Int32Array(n);
   for (let k = 0; k < m; k++) {
     ea[k] = Math.floor(keys[k] / 4096);
     eb[k] = keys[k] % 4096;
-    er[k] = held.get(keys[k]) / 100;
+    held[k] = seen.get(keys[k]);
+    er[k] = held[k] / 100;
     deg[ea[k]]++;
     deg[eb[k]]++;
   }
@@ -141,7 +142,7 @@ export function fieldGraph(relations, universe) {
   groups.sort((a, b) => b.m.length - a.m.length || a.m[0] - b.m[0]);
   const info2 = t.map((x) => info.get(x));
   return {
-    n, m, t, ea, eb, er, deg, groups,
+    n, m, t, ea, eb, held, er, deg, groups,
     sec: Int32Array.from(info2, (e) => e.sec), cap: Float64Array.from(info2, (e) => e.cap),
     bm: info2.map((e) => e.bm), r2: info2.map((e) => e.r2),
   };
@@ -384,22 +385,22 @@ export function fieldPlace(graph, limits = FIELD) {
 }
 
 export function fieldRoom(place, limits = FIELD) {
-  const n = place.rad.length, r = place.rad.map((v) => Math.floor(v * 10 + 1e-9) / 10);
+  const n = place.rad.length, tenths = Int32Array.from(place.rad, (v) => Math.floor(v * 10 + 1e-9));
   let cut = 0;
   for (const name of Object.keys(FIELD_SHAPES)) {
     const { x, y } = place[name];
     for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
-      const need = r[i] + r[j], dx = x[i] - x[j];
+      const need = (tenths[i] + tenths[j]) / 10, dx = x[i] - x[j];
       if (dx >= need || dx <= -need) continue;
       const dy = y[i] - y[j], d2 = dx * dx + dy * dy;
       if (d2 >= need * need) continue;
       const k = Math.sqrt(d2) / need;
-      r[i] = Math.floor(r[i] * k * 10) / 10;
-      r[j] = Math.floor(r[j] * k * 10) / 10;
+      tenths[i] = Math.floor(tenths[i] * k);
+      tenths[j] = Math.floor(tenths[j] * k);
       cut++;
     }
   }
-  return { r, cut };
+  return { tenths, cut };
 }
 
 export function rankOf(values) {
@@ -486,7 +487,7 @@ export function buildField({ relations = null, universe = null, limits = FIELD }
   const from = { relations: dayOf(relations), universe: dayOf(universe) };
   const head = { v: FIELD_VERSION, generatedAt: stampOf(relations) || stampOf(universe), sessionDate: from.relations || from.universe, from };
   if (!n) return { ...head, status: "pending", reason: "No name has been stored yet.", n: 0 };
-  const place = fieldPlace(graph, limits), { r, cut } = fieldRoom(place, limits);
+  const place = fieldPlace(graph, limits), { tenths, cut } = fieldRoom(place, limits);
   const code = (spot) => {
     const flat = new Array(n * 2);
     for (let i = 0; i < n; i++) { flat[i * 2] = Math.round(spot.x[i] * limits.UNIT) + 2048; flat[i * 2 + 1] = Math.round(spot.y[i] * limits.UNIT) + 2048; }
@@ -500,7 +501,7 @@ export function buildField({ relations = null, universe = null, limits = FIELD }
   return {
     ...head, status: "ok", reason: m ? null : "No relation has been stored yet, so names are placed by sector alone.",
     n, sectors: FIELD_SECTORS, shapes: FIELD_SHAPES, hub: limits.HUB, unit: limits.UNIT,
-    t, s: Array.from(sec), g: group, r: Array.from(r, (v) => Math.round(v * 10)), bm: graph.bm, r2: graph.r2,
+    t, s: Array.from(sec), g: group, r: Array.from(tenths), bm: graph.bm, r2: graph.r2,
     wide: code(place.wide), tall: code(place.tall), pairs: packPairs(graph), groups: groupNames(graph),
     size: { of: "market value", max: place.max || null, floor: place.max ? place.max * (limits.R_MIN / limits.R_MAX) * (limits.R_MIN / limits.R_MAX) : null, rMax: limits.R_MAX, rMin: limits.R_MIN },
     truth: { k: limits.NEAR, pairs: m, chance: three(n > 1 ? Math.min(1, limits.NEAR / (n - 1)) : null), wide: said(place.wide), tall: said(place.tall) },

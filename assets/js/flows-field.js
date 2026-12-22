@@ -337,7 +337,7 @@
     const r = Math.max(COARSE.matches ? 22 : 12, S.look.rad[i] * S.v.k + 3), x = S.v.toX(S.spot.x[i]), y = S.v.toY(S.spot.y[i]);
     cursor.hidden = false;
     cursor.style.width = cursor.style.height = r * 2 + "px";
-    cursor.style.transform = "translate(" + (x - r).toFixed(1) + "px," + (y - r).toFixed(1) + "px)";
+    cursor.style.transform = "translate(" + Math.round((x - r) * 2) / 2 + "px," + Math.round((y - r) * 2) / 2 + "px)";
   }
 
   const say = (i) => {
