@@ -104,7 +104,7 @@ async function insiders(o) {
 
 const FIRST = "SYV201", fails = W.shorts.ftd.top, sold = W.shorts.venues.top;
 async function named(o, t, blank = false) {
-  const bad = new Bad(), got = await o.page.evaluate(() => ({ title: document.getElementById("poOnT").textContent, note: document.getElementById("poOnM").textContent, link: document.querySelector("#poOn a.ui-more").getAttribute("href"), facts: [...document.querySelectorAll("#poOnB .lx-fact-v")].map((e) => e.textContent), none: (document.querySelector("#poOnB .bx-none") || { textContent: "" }).textContent, bars: [...document.querySelectorAll("#poOnB svg.lx-svg path")].filter((p) => /^M[\d.]+ [\d.]+V[\d.]+$/.test(p.getAttribute("d")) && !(p.getAttribute("class") || "").includes("halo") && p.getAttribute("stroke")).length, rules: document.querySelectorAll("#poOnB .bx-place svg").length }));
+  const bad = new Bad(), got = await o.page.evaluate(() => ({ title: document.getElementById("poOnT").textContent, note: document.getElementById("poOnM").textContent, link: document.querySelector("#poOn a.ui-more").getAttribute("href"), facts: [...document.querySelectorAll("#poOnB .lx-fact-v")].map((e) => e.textContent), none: (document.querySelector("#poOnB .bx-none") || { textContent: "" }).textContent, bars: [...document.querySelectorAll("#poOnB svg.lx-svg path")].filter((p) => /^M[\d.]+ [\d.]+V[\d.]+$/.test(p.getAttribute("d")) && p.checkVisibility() && !(p.getAttribute("class") || "").includes("halo") && p.getAttribute("stroke")).length, rules: document.querySelectorAll("#poOnB .bx-place svg").length }));
   const f = fails.find((r) => r.t === t), v = sold.find((r) => r.t === t), ps = record(t).ps;
   bad.is([got.title, got.link], [t, "/flows/ticker/?t=" + t], "the pane is titled with its name and leads to its page");
   if (blank) { bad.is([got.none, got.bars, got.rules], [DASH + " Not read for this name yet.", 0, (f ? 1 : 0) + (v ? 1 : 0)], t + " has no stored history: it says so, and is placed among the forty"); bad.is(got.facts, [num(f.q), pct(f.share, 1), DASH, DASH, DASH, DASH], "what is not read is a dash"); return bad.list; }
@@ -182,6 +182,7 @@ async function phone(o) {
   bad.is(last, ["ui-more", "+28 more", 12], "a phone's list stops at twelve and ends at its button");
   await page.tap("#poFn > .ui-more");
   bad.is(await page.$$eval("#bxSheet[open] .lx-tb .lx-tr", (a) => a.length), 40, "which opens all forty");
+  await page.keyboard.press("Tab");
   bad.list.push(...await layoutFaults(page, { scrolls: true, focus: 4 }));
   return bad.list;
 }

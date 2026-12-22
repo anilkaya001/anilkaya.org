@@ -73,7 +73,13 @@ export async function layoutFaults(page, { scrolls = false, focus = 14 } = {}) {
   return bad;
 }
 
-export const crowdFaults = async (page) => (await layoutFaults(page, { scrolls: true })).filter((b) => !b.startsWith("AN EMPTY PANE"));
+export async function crowdFaults(page) {
+  const bad = (await layoutFaults(page, { scrolls: true })).filter((b) => !b.startsWith("AN EMPTY PANE"));
+  return bad.concat(await page.evaluate(() => [...document.querySelectorAll(".lx-tb > .lx-tr")].filter((r) => r.checkVisibility()).flatMap((r) => {
+    const box = r.getBoundingClientRect();
+    return [...r.querySelectorAll(".is-two > *")].filter((e) => { const q = e.getBoundingClientRect(); return q.height > 0 && (q.top < box.top - 0.5 || q.bottom > box.bottom + 0.5); }).map((e) => "A LINE OUTSIDE ITS ROW: " + e.textContent.slice(0, 40));
+  }).slice(0, 12)));
+}
 
 export const tableOf = (page, selector) => page.evaluate((q) => {
   const root = document.querySelector(q);

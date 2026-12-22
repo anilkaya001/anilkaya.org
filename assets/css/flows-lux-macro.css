@@ -90,6 +90,7 @@
   .flows-body[data-lux="1"] #mcV-odds { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "sea odd" "sea scr"; }
   .flows-body[data-lux="1"] #mcSea { grid-area: sea; }
   .flows-body[data-lux="1"] #mcOdd { grid-area: odd; }
+  .flows-body[data-lux="1"] #mcOdd:has(> .bx-b[data-wait]) { min-height: 327px; }
   .flows-body[data-lux="1"] #mcScr { grid-area: scr; }
   .flows-body[data-lux="1"] #evV-ahead { grid-template-columns: minmax(0, 1.86fr) minmax(0, 1fr); }
   .flows-body[data-lux="1"] #evV-reports { grid-template-columns: minmax(0, 1.72fr) minmax(0, 1fr); }

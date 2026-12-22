@@ -255,6 +255,7 @@
   function pickFiler(key, user) {
     S.who = key;
     views.set("who", key);
+    paintSay();
     paintBooks();
     if (!user) return;
     U.announce(key ? sentence("books") : "All filers.");
