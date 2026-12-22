@@ -400,11 +400,12 @@ export const pick = ({ kind, exempt = [], owner }) => {
   const whole = (el) => { const b = el.getBoundingClientRect(); return b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight; };
   const free = (el) => !(spared && el.matches(spared)) && base.get(el).clip === "none";
   const tests = {
-    pane: (el) => r(el) >= 20 && r(el) < 99 && el.offsetWidth > 250 && el.offsetHeight > 150,
+    pane: (el) => r(el) >= 13 && r(el) < 99 && el.offsetWidth > 250 && el.offsetHeight > 150,
     button: (el) => /^(?:BUTTON|SUMMARY|A)$/.test(el.tagName) && r(el) >= 6 && r(el) <= 12 && el.offsetWidth >= 44 && el.offsetHeight >= 24 && el.offsetHeight <= 60,
     pill: (el) => r(el) >= 99 && el.offsetWidth >= 1.6 * el.offsetHeight && el.offsetHeight >= 16,
   };
-  const el = live.find((e) => tests[kind](e) && whole(e) && free(e));
+  const fit = live.filter((e) => tests[kind](e) && free(e));
+  const el = fit.find(whole) || fit.find((e) => { e.scrollIntoView({ block: "center", behavior: "instant" }); return whole(e); });
   if (!el) return null;
   for (const old of document.querySelectorAll("[data-g2-target]")) old.removeAttribute("data-g2-target");
   document.getElementById("g2Isolate")?.remove();
@@ -416,7 +417,7 @@ export const pick = ({ kind, exempt = [], owner }) => {
   for (let p = el.parentElement; p && p !== document.documentElement; p = p.parentElement) { p.style.setProperty("opacity", "1", "important"); p.style.setProperty("filter", "none", "important"); }
   const b = el.getBoundingClientRect();
   const s = getComputedStyle(el);
-  return { name: el.tagName.toLowerCase() + [...el.classList].map((c) => "." + c).join(""), x: b.left, y: b.top, w: b.width, h: b.height, r: r(el), shape: s.getPropertyValue("corner-shape"), clipped: /^shape\(/.test(s.clipPath) };
+  return { name: el.tagName.toLowerCase() + [...el.classList].map((c) => "." + c).join(""), x: b.left, y: b.top, w: b.width, h: b.height, r: r(el), own: s.getPropertyValue("--g2w-top-left").trim() === "design", shape: s.getPropertyValue("corner-shape"), clipped: /^shape\(/.test(s.clipPath) };
 };
 
 export const unpick = () => {
