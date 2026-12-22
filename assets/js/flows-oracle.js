@@ -406,8 +406,8 @@
     host.classList.toggle("has-pill", !!showPill);
     if (hl) { pillGlyph.textContent = hl.glyph; pillText.textContent = hl.text; }
     pill.style.setProperty("--pw", Math.min(300, 60 + (hl ? hl.text.length * 7.4 : 0)) + "px");
+    S.pillW = showPill ? Math.min(300, 60 + hl.text.length * 7.4) : 0;
     placeSay();
-    yieldRoom(showPill ? Math.min(300, 60 + hl.text.length * 7.4) : 0);
     badge.hidden = n < 1;
     badge.textContent = String(n);
     var name = nameOf(state, n);
@@ -850,6 +850,7 @@
     host.setAttribute("data-room", r && w >= need ? "1" : "0");
     host.style.setProperty("--say-r", (r ? Math.floor(r.right) : 0) + "px");
     host.style.setProperty("--say-w", Math.max(0, w) + "px");
+    yieldRoom(host.getAttribute("data-room") === "1" ? S.pillW || 0 : 0);
   }
 
   function yieldRoom(w) {

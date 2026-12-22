@@ -1,5 +1,30 @@
 (() => {
   "use strict";
+  const WEEKDAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const finite = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+  function foldQuotes(all, now) {
+    const out = new Map(), whole = all && all.cols && Array.isArray(all.t) ? all : null, live = now && now.rows && Array.isArray(now.fields) ? now : null;
+    const last = whole && /^\d{4}-\d\d-\d\d$/.test(whole.sessionDate || "") ? WEEKDAY[new Date(whole.sessionDate + "T12:00:00Z").getUTCDay()] : "";
+    const quote = (t, get, day) => { const px = get("px"), iv = get("iv30p"); if (px !== null) out.set(t, { px, chg: get("chg"), im: iv === null || iv <= 0 ? null : iv / Math.sqrt(252), day }); };
+    if (whole) whole.t.forEach((t, i) => quote(t, (k) => { const v = whole.cols[k] ? finite(whole.cols[k][i]) : null, u = whole.units && whole.units[k] ? finite(whole.units[k][1]) : null; return v === null || !u ? null : v / u; }, last));
+    if (live && (!whole || live.session >= whole.sessionDate)) for (const t of Object.keys(live.rows)) quote(t, (k) => finite(live.rows[t][live.fields.indexOf(k)]), "");
+    return whole || live ? out : null;
+  }
+  function splitLine(l, day) {
+    const rest = String(l.rest || "").replace(/\b20\d\d-\d\d-\d\d\b/g, day), bits = rest.split(" \u00b7 ");
+    const cell = (at, text, tone, title) => ({ at, text, tone: tone || null, title: title || null });
+    const lean = l.kind === "flow" && bits.length === 3 && /^(buyers|sellers) lean$|^lean/.exec(bits[2]);
+    if (lean) return [cell("n", bits[0]), cell("v", bits[1]), cell("l", lean[1] || "\u2014", null, bits[2])];
+    const z = l.kind === "move" && /^(\u2212?)([\d.]+) typical moves$/.exec(bits[0]);
+    if (z) return [cell("n", bits[1] ? "report near" : ""), cell("v", (z[1] || "+") + z[2] + "\u00d7", z[1] ? "down" : "up", "In its own typical daily moves")];
+    const board = /^(joined|flipped|fell out)\b.*?\b(bullish|bearish)(?: board)?$/.exec(rest);
+    if (board && ["cleared", "flipped", "faded"].includes(l.kind)) return [cell("n", { joined: "joined", flipped: "flipped to", "fell out": "left" }[board[1]]), cell("v", board[2] === "bullish" ? "Bullish" : "Bearish", board[1] === "fell out" ? null : board[2] === "bullish" ? "up" : "down")];
+    const ahead = l.kind === "entering" && /^reports in (.+)$/.exec(bits[0]);
+    if (ahead && bits[1]) return [cell("n", "in " + ahead[1]), cell("v", bits[1])];
+    if (l.kind === "soon" && bits.length === 2) return [cell("n", "time not stated"), cell("v", bits[0])];
+    return [cell("", rest)];
+  }
+  if (typeof document === "undefined") { globalThis.__FlowsMemberUiTest = Object.freeze({ foldQuotes, splitLine }); return; }
   const U = window.FlowsUI;
   const kit = U && U.memberKit;
   if (!kit || kit.ui || kit.v !== 1) return;
@@ -10,7 +35,6 @@
   const CHIP = { flow: "new flow", moves: "large move", entering: "report ahead", soon: "report soon" };
   const BOARD = { cleared: "score cleared", flipped: "score flipped", faded: "score faded" };
   const PAGE_NAME = { moves: "Moves", unusual: "Unusual", events: "Events", political: "Political" };
-  const WEEKDAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const MONTH = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const trt = (ms) => new Date(ms + 10800000);
 
@@ -195,25 +219,18 @@
   };
   const quotes = (() => {
     let at = 0, held = null;
-    const day = (d) => (/^\d{4}-\d\d-\d\d$/.test(d || "") ? WEEKDAY[new Date(d + "T12:00:00Z").getUTCDay()] : "");
-    const quote = (get, last) => { const px = get("px"), chg = get("chg"), iv = get("iv30p"); return px === null ? null : { px, chg, im: iv === null ? null : iv / Math.sqrt(252), day: last }; };
-    const fold = (all, now) => {
-      const out = new Map(), num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
-      if (all) all.t.forEach((t, i) => { const q = quote((k) => { const c = all.cols[k], u = all.units && all.units[k]; return c && u && num(c[i]) !== null ? c[i] / u[1] : null; }, day(all.sessionDate)); if (q) out.set(t, q); });
-      if (now && (!all || now.session >= all.sessionDate)) for (const t of Object.keys(now.rows)) { const q = quote((k) => num(now.rows[t][now.fields.indexOf(k)]), ""); if (q) out.set(t, q); }
-      return out;
-    };
     return () => {
       if (held && Date.now() - at < 60000) return held;
       at = Date.now();
       held = Promise.all([call("GET", "/api/flows/lk?k=strips"), call("GET", "/api/flows/universe?cols=chg,iv30p,px,t")])
-        .then(([l, u]) => fold(u.ok && u.json && u.json.cols && Array.isArray(u.json.t) ? u.json : null, l.ok && l.json && l.json.rows && Array.isArray(l.json.fields) ? l.json : null));
+        .then(([l, u]) => { const q = foldQuotes(u.ok ? u.json : null, l.ok ? l.json : null); if (!q) at = 0; return q; });
       return held;
     };
   })();
-  function quoteCells(q) {
+  function quoteCells(q, asked) {
     const T = window.FlowsUI.luxTable, cells = ["fm-z", "fm-px", "fm-chg"].map((c) => h("span", { class: "lx-tc " + c }));
-    if (!T || !q) return cells;
+    if (!T || !asked) return cells;
+    if (!q) { for (const c of cells.slice(1)) { c.textContent = DASH; c.title = "No price in the stored screen"; } return cells; }
     T.cell.implied((r) => ({ v: r.chg, im: r.im })).f(cells[0], q, { w: 72, h: 28 });
     T.cell.price().f(cells[1], q);
     T.cell.day().f(cells[2], q);
@@ -256,7 +273,8 @@
     const del = h("div", { class: "fm-del" });
     const kept = h("summary", null, "Where it is kept");
     const cols = h("div", { class: "fm-lh" }, count, h("span", { class: "fm-z", "aria-hidden": "true" }, "Implied day"), h("span", { class: "fm-px", "aria-hidden": "true" }, "Last"), h("span", { class: "fm-chg", "aria-hidden": "true" }, "Day"));
-    let priced = null;
+    const unpriced = h("p", { class: "fm-note", hidden: "" }, "Prices did not load. Open the list again to retry.");
+    let priced = null, asked = false;
 
     const showError = (text, retry) => {
       err.replaceChildren(...(text ? [h("span", { id: "fmErrT" }, text), retry ? button("Try again", () => { showError(""); retry(); }, "fm-quiet") : null] : []).filter(Boolean));
@@ -317,7 +335,7 @@
         markOf(n),
         nameLink(n),
         h("span", { class: known && !known.has(n) ? "fm-mut" : "fm-co" }, known && !known.has(n) ? "Not in today's universe." : coOf(n) || ""),
-        ...quoteCells(priced && priced.get(n)),
+        ...quoteCells(priced && priced.get(n), priced !== null),
         h("button", { type: "button", class: "fm-rm", "aria-label": "Remove " + n, onclick: () => remove(n, i) }, glyph("x")))));
       sw.setAttribute("aria-checked", String(S.mode !== "server"));
       sw.setAttribute("aria-disabled", String(keyAbsent || block));
@@ -326,7 +344,8 @@
         ? ["Your list is stored encrypted on our server.", "We never send your list to our data feed or any AI model.", "Deleted data stays in the database restore history for up to 30 days.", "Your export history is kept for 90 days for export limits."]
         : ["Your list is stored only in this browser on this device.", "Clearing this site's data in your browser deletes it."]).map((t) => h("li", null, t)));
       copy.disabled = S.names.length === 0;
-      cols.classList.toggle("is-priced", Boolean(priced && priced.size && S.names.length));
+      cols.classList.toggle("is-priced", priced !== null && S.names.length > 0);
+      unpriced.hidden = !(asked && priced === null && S.names.length);
       kept.textContent = block ? "Where it is kept" : S.mode === "server" ? "Saved to your account" : "Saved in this browser";
     };
 
@@ -442,33 +461,19 @@
       idle().focus();
     });
 
-    body.append(form, hint, err, offer, fix, store, cols, list, h("details", { class: "fm-why fm-keep" }, kept, h("div", { class: "fm-keep-b" }, h("div", { class: "fm-actions" }, copy, data, hist), sw, swNote, disclose, del)));
+    body.append(form, hint, err, offer, fix, store, cols, list, unpriced, h("details", { class: "fm-why fm-keep" }, kept, h("div", { class: "fm-keep-b" }, h("div", { class: "fm-actions" }, copy, data, hist), sw, swNote, disclose, del)));
     idle();
     paint();
     d._repaint = () => { if (d.isConnected) paint(); };
     listeners.add(d._repaint);
     universe().then(() => d.isConnected && paint());
-    quotes().then((q) => { priced = q; if (d.isConnected) paint(); });
+    quotes().then((q) => { priced = q; asked = true; if (d.isConnected) paint(); });
     if (window.FlowsUI.asset) window.FlowsUI.asset.load().then(() => d.isConnected && paint(), () => {});
     if (coarse() || form.hidden) head.focus(); else input.focus();
   }
 
   const dated = (text) => String(text || "").replace(/\b20\d\d-\d\d-\d\d\b/g, (d) => F.day(d));
-  const cell = (at, text, tone, title) => h("span", { class: "fm-c is-" + at, "data-tone": tone || null, title: title || null }, text);
-  const upper = (w) => w[0].toUpperCase() + w.slice(1), sideTone = { bullish: "up", bearish: "down" };
-  function cellsOf(l) {
-    const rest = dated(l.rest), bits = rest.split(" \u00b7 ");
-    const lean = l.kind === "flow" && bits.length === 3 && /^(buyers|sellers) lean$|^lean/.exec(bits[2]);
-    if (lean) return [cell("n", bits[0]), cell("v", bits[1]), cell("l", lean[1] || DASH, null, bits[2])];
-    const z = l.kind === "move" && /^(\u2212?)([\d.]+) typical moves$/.exec(bits[0]);
-    if (z) return [cell("n", bits[1] ? "report near" : ""), cell("v", (z[1] || "+") + z[2] + "\u00d7", z[1] ? "down" : "up", "In its own typical daily moves")];
-    const board = /^(joined|flipped|fell out)\b.*?\b(bullish|bearish)(?: board)?$/.exec(rest);
-    if (board && ["cleared", "flipped", "faded"].includes(l.kind)) return [cell("n", board[1] === "fell out" ? "left" : board[1] === "flipped" ? "flipped to" : "joined"), cell("v", upper(board[2]), board[1] === "fell out" ? null : sideTone[board[2]])];
-    const ahead = l.kind === "entering" && /^reports in (.+)$/.exec(bits[0]);
-    if (ahead && bits[1]) return [cell("n", "in " + ahead[1]), cell("v", bits[1])];
-    if (l.kind === "soon" && bits.length === 2) return [cell("n", "time not stated"), cell("v", bits[0])];
-    return [h("span", { class: "fm-rest" }, rest)];
-  }
+  const cellsOf = (l) => splitLine(l, (d) => F.day(d)).map((c) => (c.at ? h("span", { class: "fm-c is-" + c.at, "data-tone": c.tone, title: c.title }, c.text) : h("span", { class: "fm-rest" }, c.text)));
   const lineOf = (t, cells, chips) => {
     const co = coOf(t), whole = cells.some((c) => c.classList.contains("fm-c"));
     return h("li", { class: whole ? "is-cells" : null }, markOf(t), nameLink(t), whole ? h("span", { class: "fm-co" }, co || "") : null, ...cells, chips || null);

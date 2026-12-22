@@ -1,15 +1,11 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
-import * as PAGES from "../shared/flows-pages.js";
-import { launch, open, settle, waitOracle, ROOT, harnessHtml } from "./lib/oracle-world.mjs";
+import * as BENCH from "./lib/bench-world.mjs";
+import { launch, open, settle, waitOracle, harnessHtml } from "./lib/oracle-world.mjs";
 
 let checks = 0;
 const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
 const eq = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const FIX = JSON.parse(fs.readFileSync(path.join(ROOT, "scripts/render-preview.fixtures.json"), "utf8"));
 const HOME_BODY = `
 <header class="flows-head hm-head" data-fx-hero><h1 id="fxTitle">Session</h1></header>
 <p class="visually-hidden" id="flowsStatus" role="status"></p>
@@ -99,30 +95,21 @@ try {
     await w.close();
   }
 
-  const base = FIX.overview["board?side=long"];
-  const rows = [...base.rows];
-  for (let i = 0; rows.length < 53; i++) rows.push({ ...base.rows[i % base.rows.length], t: "SYX" + String(100 + i), r: rows.length + 1 });
-  const board = { ...base, rows, cleared: 64 };
-  for (const [width, height] of [[1920, 1080], [1440, 820], [390, 844]]) {
+  const boards = BENCH.build({ seed: 4 });
+  for (const size of ["wide", "desk", "phone"]) {
     for (const side of ["long", "short"]) {
-      const html = PAGES.designShell(PAGES.oracleShell(PAGES.sidePage({ username: "test", side }), "on", side), true);
-      const w = await open(browser, {
-        width, height, url: `/flows/${side}/`, html, topBody: EMPTY_TOP, records: {}, reduced: true,
-        extraRoutes: (route, u) => (u.pathname === "/api/flows/board" ? route.fulfill({ contentType: "application/json", body: JSON.stringify({ ...board, side }) }) : false),
-      });
-      await waitOracle(w.page);
-      await w.page.waitForFunction(() => document.querySelectorAll("#bdBody .lx-tb .lx-tr").length >= 3, null, { timeout: 15000 });
-      await settle(w.page, 1200);
-      await sleep(300);
-      const g = await w.page.evaluate(() => {
+      const v = await BENCH.openPage(browser, boards, `/flows/${side}/`, { size, env: { FLOWS_ORACLE: "on" } });
+      await v.page.waitForFunction(() => document.querySelector("#bdBody").dataset.state === "ready" && document.querySelectorAll("#bdBody .lx-tb .lx-tr").length >= 3 && document.querySelector("#fxOracle .orc-orb"), null, { timeout: 20000 });
+      await v.page.waitForTimeout(900);
+      const g = await v.page.evaluate(() => {
         const orb = document.querySelector("#fxOracle .orc-orb").getBoundingClientRect();
         const hit = (b) => b.bottom > orb.top && b.top < orb.bottom && b.right > orb.left && b.left < orb.right;
         const cells = [...document.querySelectorAll("#bdBody .lx-tb .lx-tr .lx-tc")].filter((c) => c.offsetWidth > 0 && c.textContent.trim());
-        return { rows: document.querySelectorAll("#bdBody .lx-tb .lx-tr").length, covered: cells.filter((c) => hit(c.getBoundingClientRect())).map((c) => c.textContent.trim().slice(0, 16)) };
+        return { rows: document.querySelectorAll("#bdBody .lx-tb .lx-tr").length, orb: Math.round(orb.width), covered: cells.filter((c) => hit(c.getBoundingClientRect())).map((c) => c.textContent.trim().slice(0, 16)) };
       });
-      ok(g.rows >= 3, `the ${side} board draws rows at ${width}x${height} (${g.rows})`);
-      eq(g.covered, [], `THE ORB COVERS NO FIGURE OF A VISIBLE BOARD ROW at ${width}x${height} on ${side}`);
-      await w.close();
+      ok(g.rows >= 3 && g.orb >= 40, `the ${side} board draws its rows and the orb at ${size} (${g.rows}, ${g.orb})`);
+      eq(g.covered, [], `THE ORB COVERS NO FIGURE OF A VISIBLE BOARD ROW at ${size} on ${side}`);
+      await v.done();
     }
   }
 } finally {

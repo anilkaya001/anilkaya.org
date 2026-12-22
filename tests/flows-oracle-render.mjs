@@ -521,6 +521,45 @@ async function sheetFit(mutate) {
   ]) ok((await sheetFit(mutate)).length > 0, `planted wrong build "${name}" is caught`);
 }
 
+async function pillRoom(mutate) {
+  const fails = [], need = (c, m) => { if (!c) fails.push(m); };
+  const w = await open(browser, { url: TICKER_URL("SYO001"), slug: "ticker", html: harnessHtml({ mode: "on", slug: "ticker", active: "ticker" }), records: {}, topBody: FX.top(), mutate });
+  await waitOracle(w.page);
+  await settle(w.page, 400);
+  const seen = () => w.page.evaluate(() => { const o = document.getElementById("fxOracle"); return { room: parseFloat(document.body.style.getPropertyValue("--orc-pill-w")) || 0, drawn: o.classList.contains("has-pill") && o.dataset.room === "1", told: window.__told, wide: document.querySelector(".orc-pill").getBoundingClientRect().width }; });
+  await w.page.evaluate(() => { window.__told = 0; document.addEventListener("oracle:pill", () => { window.__told += 1; }); });
+  need((await seen()).room === 0, "with no pill the page keeps its room");
+  await flow(w.page, surgeRows("SYO001"));
+  await sleep(500);
+  const loud = await seen();
+  need(loud.drawn && loud.room >= loud.wide && loud.told === 1, `a drawn pill tells the page once how wide it stands (${JSON.stringify(loud)})`);
+  await w.page.setViewportSize({ width: 700, height: 820 });
+  await sleep(500);
+  const tight = await seen();
+  need(tight.drawn ? tight.room > 0 : tight.room === 0, `and where the bar has no room for it, it takes none (${JSON.stringify(tight)})`);
+  await w.page.setViewportSize({ width: 1440, height: 820 });
+  await sleep(500);
+  await w.page.evaluate(() => window.FlowsUI.oracle.open());
+  await sleep(400);
+  need((await seen()).room === 0, "an open panel has no pill, so the room is given back");
+  await w.close();
+  return fails;
+}
+
+{
+  eq(await pillRoom({}), [], "THE PILL ASKS THE PAGE FOR THE ROOM IT STANDS IN, SO A NAME'S SENTENCE NEVER LIES UNDER IT");
+  for (const [name, from, to] of [
+    ["a pill that tells nobody", 'document.dispatchEvent(new CustomEvent("oracle:pill"));', ""],
+    ["a pill that keeps its room when it is gone", 'S.pillW = showPill ? ', "S.pillW = hl ? "],
+    ["a width short of the pill", 'Math.ceil(w) + 12 + "px"', '"40px"'],
+  ]) {
+    let hit = false;
+    const fails = await pillRoom({ "flows-oracle.js": (t) => { hit = t.split(from).length === 2; return t.replace(from, () => to); } });
+    ok(hit, `the planted build "${name}" finds its line`);
+    ok(fails.length > 0, `planted wrong build "${name}" is caught`);
+  }
+}
+
 async function noteRead(mutate) {
   const fails = [], asked = [], need = (c, m) => { if (!c) fails.push(m); };
   const note = { status: "ok", summary: "The 2026-10-13 session saw 151 names scored. The bullish side was led by SYO001 at +81 with conviction 67.", generatedAt: "2026-10-14T14:45:00.000Z", llm: true };
