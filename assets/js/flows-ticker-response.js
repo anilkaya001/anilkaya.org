@@ -234,7 +234,7 @@
     const file = h("input", { type: "file", accept: ".json,application/json", hidden: true });
     const choose = h("button", { type: "button", class: "ft-gbtn", onclick: () => file.click() }, "Load snapshot");
     const save = h("button", { type: "button", class: "ft-gbtn", disabled: true }, "Export CSV");
-    const site = siteView(card || null, ticker);
+    const site = UI.lux && window.FlowsUI.luxSheets ? window.FlowsUI.luxSheets.gamma(card || null, ticker) : siteView(card || null, ticker);
     const source = h("p", { class: "ft-r-source" }, site.has ? "Dealer hedging by price for " + ticker + " from stored positioning. A recorded snapshot adds the full response model." : "Use a recorded market-data snapshot for " + ticker + ".");
     const status = h("p", { class: "ft-r-status", role: "status", hidden: true });
     const empty = h("div", { class: "ft-r-empty" }, h("b", null, "Awaiting market-data snapshot"), h("p", null, "An authorized JSON recording stays in this browser."),

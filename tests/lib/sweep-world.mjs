@@ -9,6 +9,7 @@ import * as MW from "./macro-world.mjs";
 import * as RF from "./rotation-fixture.mjs";
 import * as MRW from "./member-render-world.mjs";
 import { rotationBody } from "../../server/routes/flows-rotation.js";
+import { project } from "../../server/routes/flows-macro.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const OWNER = "anilkaya";
@@ -24,10 +25,8 @@ const vars = (() => {
   }
   return out;
 })();
-export const DESIGNS = [
-  { tag: "current design", env: { ...vars, FLOWS_SNOW: "off", FLOWS_RT_MODE: "off", FLOWS_DESIGN: "off" } },
-  { tag: "design 2", env: { ...vars, FLOWS_SNOW: "off", FLOWS_RT_MODE: "off", FLOWS_DESIGN: "2" } },
-];
+export const SHIPPED = { ...vars, FLOWS_SNOW: "off", FLOWS_RT_MODE: "off", FLOWS_SHEETS: "" };
+if (SHIPPED.FLOWS_DESIGN !== "2") throw new Error("the sweeps read the design every member gets, and wrangler.toml ships FLOWS_DESIGN=" + SHIPPED.FLOWS_DESIGN);
 
 const macroOn = (e, owner) => e.FLOWS_MACRO === "on" || (e.FLOWS_MACRO === "owner" && owner === true);
 const table = createRouter(flowsPageRows({
@@ -64,7 +63,7 @@ const rotation = (() => {
 export const extra = (r, u) => {
   const a = strategy(r, u) || desk(r, u);
   if (a) return a;
-  if (r === "macro") return macroBody;
+  if (r === "macro") return project(macroBody, u.searchParams.get("part"), u.searchParams.get("sector"));
   if (r === "macro/now") {
     const part = u.searchParams.get("part");
     return part === "fx" ? macroLive.fx(u.searchParams.get("pair")) : macroLive[part] || null;
