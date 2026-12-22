@@ -552,7 +552,7 @@ export function eventsFacts(payload, { ticker = "", days = 5, about = null, when
       if (!rows.length && (event || when)) silences.push("No " + (event ? RELEASE_SAID[event] + " release" : "macro release") + " is dated " + window + (end && end < reach.to ? "; the stored calendar ends on " + shortDay(end) : "") + ".");
       else facts.push(fact("events/macro/" + reach.from + "/" + reach.to, rows.length + (rows.length === 1 ? " macro release is" : " macro releases are") + " dated " + window + ".", "events", at, [], [put(null, "releases.n", String(rows.length), "macro releases in that window", { v: rows.length })]));
       for (const r of rows.slice(0, ASK_TOOL.macro)) {
-        facts.push(fact("events/macro/" + r.at + "/" + r.name, r.name + (r.period ? " for " + r.period : "") + " is due on " + shortDay(r.day) + " at " + clock(r.ms) + (r.prev ? ", the reading before it " + r.prev : "") + ".", "events", at));
+        facts.push(fact("events/macro/" + r.at + "/" + r.name, r.name + (r.period ? " for " + r.period : "") + " is due on " + shortDay(r.day) + " at " + clock(r.ms) + (r.prev && /[%KMB]$/.test(r.prev) ? ", the reading before it " + r.prev : "") + ".", "events", at));
       }
     }
   }
