@@ -4618,6 +4618,8 @@ const same = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
   const related = meta.stages.find((r) => r.id === "relations");
   ok(related && related.status === "ok" && Number.isInteger(related.names) && Number.isInteger(related.groups) && Number.isInteger(related.read) && Number.isInteger(related.left) && related.keys === 1,
      "the relations stage runs after card-x, publishes its one key and records the names it related, its groups, the bars it read and the names left without bars");
+  ok(related.split > 0 && related.split <= related.names && related.days > 0 && related.days <= related.names,
+     "with the names whose day is split and those whose year could be read for days like this, all six counts inside the record's own limit (" + [related.split, related.days].join(", ") + ")");
   same(meta.health, { failures: 0, warnings: 0, first: [] }, "meta carries the gate's verdict: a clean dry run has none");
   const wrote = [...log.matchAll(/^ {2}\[dry-run\] (\S+): .*, \d+ bytes$/gm)].map((m) => m[1]);
   ok(wrote.length > 400, `the dry run printed ${wrote.length} writes`);
@@ -5408,7 +5410,7 @@ const same = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
 
   const idle = await computeNames({ names, jobs: [], cpu, turn: noTurn });
   same([idle.names, idle.jobs, idle.stopped, idle.over, idle.failed], [0, 0, null, [], []], "compute: no job registered spends no name");
-  same(COMPUTE_JOBS.map((j) => j.id), ["oracle", "odds-log"], "compute: the nightly registers the Oracle job and the odds record, and no other");
+  same(COMPUTE_JOBS.map((j) => j.id), ["oracle", "odds-log", "days"], "compute: the nightly registers the Oracle job, the odds record and the year against today, and no other");
   ok(Object.isFrozen(COMPUTE_JOBS), "compute: the registry is frozen");
 
   used = 0;

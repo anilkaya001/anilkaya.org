@@ -94,16 +94,17 @@ The front page, Articles and the Econometrics Lab take the same language, data a
 | Hedging map: what dealers would have to trade | `claude/ov-press2` | Built and reviewed. It opens for the owner first. |
 | Draw your view | `claude/ov-view` | Release 2.80.0. A view kept and scored at expiry is noted under what comes next. |
 | Book: the reader's own positions | `claude/ov-book`, `claude/ov-book2` | Release 2.81.0, after a review, its repair and a check by a second reader with a simulation of their own. |
-| Days like this one, the one bar, the judge of headlines | `claude/ov-280`, joined from `claude/ov-days`, `-neuron`, `-follow`, `-judge2` | Each built, reviewed, repaired and checked by a fresh pair of eyes. They are being joined and leave one release at a time. |
+| Days like this one, why it moved, moved on its own | `claude/ov-days` | Release 2.82.0, after a review, its repair and a check by a fresh pair of eyes. |
+| The one bar, the judge of headlines | `claude/ov-280`, joined from `claude/ov-neuron`, `-follow`, `-judge2` | Each built, reviewed, repaired and checked by a fresh pair of eyes. They are being joined and leave one release at a time. |
 | The bar's second line: the next question, written by the site and chosen by the model | `claude/ov-follow` | Being built. |
 | Standing questions | `claude/ov-stand` | Built. They join once the Screener and the bar are final. |
 | The argued market reading behind the brief | `claude/ov-market-read` | Built and reviewed; being repaired. |
 | Workspace: panes a reader arranges | `claude/ov-workspace` | Its layout engine is built and proved. The page is being built. |
 | Play a name: any name's day in six pictures | not on the remote until its history is clean | Being built. |
-| The site outside Flows | `claude/ov-site`, joined from `claude/site-shell`, `-films-a`, `-films-b`, `-films-c`, `-home`, `-lab`, `-course`, `-quiz` | All eight parts are in one tree, twelve films among them. Three fresh reviewers read it, then their findings are repaired. |
+| The site outside Flows | `claude/ov-site`, joined from eight branches | Release 2.83.0, after three readers who had not built it, and the repair of what they found. |
 | The Lab, second edition | `claude/lab-press`, one branch a course (`claude/lab-ols` and so on), `claude/site-hands-a`, `-b` | Below. |
 
-Order of release: 2.75.0 was the reading, the live note and plain names, 2.76.0 the market brief, 2.77.0 the design for every member, 2.78.0 the odds, the Screener and the Field, 2.79.0 the curves, 2.80.0 Draw your view, 2.81.0 the Book. The site outside Flows is next, then the Lab's courses in slices, the other instruments one release at a time, and the Workspace.
+Order of release: 2.75.0 was the reading, the live note and plain names, 2.76.0 the market brief, 2.77.0 the design for every member, 2.78.0 the odds, the Screener and the Field, 2.79.0 the curves, 2.80.0 Draw your view, 2.81.0 the Book, 2.82.0 Days like this one, 2.83.0 the site outside Flows. The Lab's courses follow in slices, then the other instruments one release at a time, and the Workspace.
 
 ## The Lab, second edition
 

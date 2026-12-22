@@ -5,6 +5,8 @@ middle number counts visual, feature and interface updates; the last number coun
 performance, latency, throughput and data-correctness updates since the last of those.
 `tests/flows-release.mjs` holds this log to `shared/flows-release.js`.
 
+## 2.83.0 · 2026-12-22 · feature · The whole site in the design of Flows, and every idea in it can be played
+## 2.82.0 · 2026-12-22 · feature · Days like this one, why a name moved, and which moves are its own
 ## 2.81.0 · 2026-12-22 · feature · The Book: your own positions as one picture of what can happen to them, day by day
 ## 2.80.0 · 2026-12-22 · feature · Draw your view: bend the options' own curve by hand, and read what it is worth and the listed structure nearest to it
 ## 2.79.0 · 2026-12-22 · feature · Every volatility curve passes inside its quotes and is drawn with them, the right to exercise early is priced, and a finger pulls any sheet shut

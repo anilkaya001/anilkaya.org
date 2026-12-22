@@ -66,7 +66,7 @@ export function firingCounts(crons = cronStrings()) {
 }
 
 export const ENGINE_CEILINGS = Object.freeze({
-  rth: Object.freeze({ trips: 3, read: 13, written: 5 }),
+  rth: Object.freeze({ trips: 3, read: 14, written: 5 }),
   focus: Object.freeze({ trips: 2, read: 650, written: 2 }),
   funds: Object.freeze({ trips: 2, read: 2, written: 1 }),
   summary: Object.freeze({ trips: 2, read: 5, written: 1 }),
@@ -82,11 +82,11 @@ export const COLD_START = Object.freeze({
 
 export const TIER2 = Object.freeze({
   passesPerWeekday: 84,
-  pass: Object.freeze({ trips: 11, read: 0, written: 13 }),
-  storedReadsPerPass: 5,
+  pass: Object.freeze({ trips: 13, read: 0, written: 14 }),
+  storedReadsPerPass: 6,
   runReadsPerWeekday: 8,
   watchReadsPerWeekday: 520,
-  source: "W02 section 2.5: 84 passes a weekday; scripts/flows-legs/live.mjs reads board:long, board:short, board:watch, focus and live:heartbeat once a pass, and the universe once a run for the cap-weighted tide's ticker list (a weekday is five runs; priced at eight); watch.mjs at most 5 reads a 5-minute tick in session. The native owner also budgets one clock lookup per RTH firing, one slot claim per pass and reads of universe, held alerts, strips series and funds per pass. The alternatives are both priced as a conservative ceiling",
+  source: "W02 section 2.5: 84 passes a weekday; scripts/flows-legs/live.mjs reads board:long, board:short, board:watch, focus, relations and live:heartbeat once a pass, and the universe once a run for the cap-weighted tide's ticker list (a weekday is five runs; priced at eight); watch.mjs at most 5 reads a 5-minute tick in session. The native owner also budgets one clock lookup per RTH firing, one slot claim per pass and reads of universe, held alerts, strips series and funds per pass. The alternatives are both priced as a conservative ceiling",
 });
 
 export const NIGHTLY = Object.freeze({

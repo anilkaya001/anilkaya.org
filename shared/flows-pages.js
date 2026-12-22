@@ -1,4 +1,4 @@
-export const ASSET_VERSION = "550";
+export const ASSET_VERSION = "552";
 
 import { RELEASE } from "./flows-release.js";
 import { toolPlates } from "./flows-about-art.js";
@@ -177,13 +177,14 @@ const initials = (username) => {
 
 const sitePill = () => `
 <header class="topbar">
-  <a class="topbar__brand" href="/" aria-label="Home">&#949;</a>
+  <a class="topbar__brand" href="/" aria-label="Anıl Kaya, home">&#949;</a>
   <nav class="pill" aria-label="Primary">
     <a href="/">Home</a>
+    <a href="/lab/">Lab</a>
+    <a href="/flows/" class="is-active" aria-current="page">Flows<i class="pill__here" aria-hidden="true"></i></a>
     <a href="/articles/">Articles</a>
-    <a href="/lab/"><span class="lab-full">Econometrics&nbsp;Lab</span><span class="lab-short">Lab</span></a>
-    <a href="/flows/" class="is-active" aria-current="page">Flows</a>
   </nav>
+  <a class="topbar__social" href="https://www.linkedin.com/in/anillkaya" target="_blank" rel="me noopener" aria-label="Anıl Kaya on LinkedIn"></a>
 </header>`;
 
 const RAIL = [
@@ -532,7 +533,7 @@ ${sitePill()}
     <p class="flows-auth__lede">By invitation. <a href="/flows/about/" style="display:inline-flex;align-items:center;min-height:24px">What Flows is</a></p>
   </div>
 </main>
-<script src="${v("/assets/js/nav.js")}" defer></script>
+<script src="${v("/assets/js/site.js")}" defer></script>
 </body>
 </html>`;
 }
@@ -569,7 +570,7 @@ ${sitePill()}
 <main class="fx-doc" data-doc="${kind}" id="docMain" tabindex="-1">
 ${body}
 </main>
-<script src="${v("/assets/js/nav.js")}" defer></script>
+<script src="${v("/assets/js/site.js")}" defer></script>
 </body>
 </html>`;
 
@@ -1274,6 +1275,7 @@ export function movesPage({ username = "" } = {}) {
     styles: ["/assets/css/flows-moves.css"],
     scripts: ["/assets/js/flows-fresh.js", "/assets/js/flows-rt.js", "/assets/js/flows-lux-moves.js", "/assets/js/flows-moves.js"],
     body: `
+  <i hidden data-defer="own" data-src="${v("/assets/js/flows-moves-own.js")}"></i>
   <p class="visually-hidden" id="mvStatus" role="status">Loading the universe\u2026</p>
   <div class="mv" id="mv" data-view="field">
     <div class="mv-title" data-fx-hero>
@@ -1624,6 +1626,9 @@ export function tickerPage({ username = "", scenes = false, privateLens = false,
   <i hidden data-defer="volread" data-src="${v("/assets/js/flows-ticker-vol.js")}"></i>
   <i hidden data-defer="movelab" data-src="${v("/assets/js/flows-ticker-movelab.js")}" id="ftMoveLab"></i>
   <i hidden data-defer="network" data-src="${v("/assets/js/flows-ticker-network.js")}" data-css="${v("/assets/css/flows-ticker-network.css")}" id="ftNetwork"></i>
+  <i hidden data-defer="why" data-src="${v("/assets/js/flows-ticker-why.js")}" data-css="${v("/assets/css/flows-ticker-why.css")}"></i>
+  <i hidden data-defer="days" data-src="${v("/assets/js/flows-quant-analogue.bundle.js")}"></i>
+  <i hidden data-defer="days" data-src="${v("/assets/js/flows-ticker-days.js")}" data-css="${v("/assets/css/flows-ticker-days.css")}" id="ftDays"></i>
   <i hidden data-defer="volmap" data-src="${v("/assets/js/flows-ticker-volmap.js")}" data-css="${v("/assets/css/flows-ticker-volmap.css")}" id="ftVolMap"></i>
   <i hidden data-defer="live" data-src="${v("/assets/js/flows-ticker-live.js")}" id="ftLive"></i>${bars ? `
   <i hidden data-defer="bars" data-src="${v("/assets/js/flows-bars-ind.js")}" data-css="${v("/assets/css/flows-bars.css")}"></i>

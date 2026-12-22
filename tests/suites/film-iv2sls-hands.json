@@ -1,0 +1,1 @@
+{"name": "film-iv2sls-hands", "class": "N", "group": "shard", "timing": false, "medianS": 6, "shard": 4, "command": "node film-iv2sls-hands.mjs", "files": ["film-iv2sls-hands.mjs"], "covers": ["assets/js/films/iv2sls-hands.js","assets/js/light.js","tests/fixtures-film-iv2sls-hands.json","tests/gen-films-c-fixtures.py","tests/gen-hands-b-fixtures.py"]}

@@ -1,0 +1,1 @@
+{"name": "film-did-hands", "class": "N", "group": "shard", "timing": false, "medianS": 6, "shard": 11, "command": "node film-did-hands.mjs", "files": ["film-did-hands.mjs"], "covers": ["assets/js/films/did-hands.js","assets/js/light.js","tests/fixtures-film-did-hands.json","tests/gen-films-c-fixtures.py","tests/gen-hands-b-fixtures.py"]}

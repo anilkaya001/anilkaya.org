@@ -147,9 +147,9 @@ const WRONG = [
   ["the earlier copy carries the newer row's write time", ROUTE, [["{ stored = other; payload = body; }", "{ payload = body; }"]]],
   ["the second row is always read", ROUTE, [["(session === null || p.sessionDate === session ? null : quotesPrevKey(ticker))", "quotesPrevKey(ticker)"]]],
   ["a session is not checked", ROUTE, [["if (session !== null && (!DAY.test(session) || !isRealDate(session)))", "if (false)"]]],
-  ["a broken row is kept", ROUTE, [["    if (!payload) return json(view(null));\n", ""]]],
+  ["a broken row is kept", ROUTE, [["    if (!payload) return json(view(null, live));\n", ""]]],
   ["an absent row is an error", ROUTE, [["    if (stored === null) return null;\n", "    if (stored === null) throw storeGone();\n"]]],
-  ["the card is read as well", ROUTE, [["    let stored = await readServed(env, name);\n", "    await readServed(env, \"card\");\n    let stored = await readServed(env, name);\n"]]],
+  ["the card is read as well", ROUTE, [["    let [stored, live] = await Promise.all([readServed(env, name), beside === null ? null : beside(env)]);\n", "    await readServed(env, \"card\");\n    let [stored, live] = await Promise.all([readServed(env, name), beside === null ? null : beside(env)]);\n"]]],
 ];
 let salt = 1;
 for (const [title, file, transforms] of WRONG) {

@@ -1,15 +1,15 @@
 {
  "provenance": {
   "nature": "sha256 of every page render of origin/main at a pinned clock, version tokens and the declared renames normalised",
-  "base": "release 2.81.0"
+  "base": "release 2.83.0"
  },
  "pages": {
   "atlasPage:member": "4f631176ed9eba0057f07eeaf6bb730c8476a644c0be31c4335486225550b37b",
   "atlasPage:owner": "4f631176ed9eba0057f07eeaf6bb730c8476a644c0be31c4335486225550b37b",
-  "loginPage:member": "e0bb19b1be7595b0ab3cfe04a717e40349a66ca4a59fa957c0f65f90aeae5e61",
-  "loginPage:owner": "e0bb19b1be7595b0ab3cfe04a717e40349a66ca4a59fa957c0f65f90aeae5e61",
-  "aboutPage:member": "29a37389a57f40200688ec83bdb848d7db3f0a500fa00f41da16bd22e1153ba6",
-  "aboutPage:owner": "29a37389a57f40200688ec83bdb848d7db3f0a500fa00f41da16bd22e1153ba6",
+  "loginPage:member": "f3b05115fd941072d91bc1384623629699cbc7b3bb4e9b74c9900358a07e3472",
+  "loginPage:owner": "f3b05115fd941072d91bc1384623629699cbc7b3bb4e9b74c9900358a07e3472",
+  "aboutPage:member": "da7a0094badafcb4bc7af0a213e33acac1dcea136f18ba3c0dd706dee1757576",
+  "aboutPage:owner": "da7a0094badafcb4bc7af0a213e33acac1dcea136f18ba3c0dd706dee1757576",
   "overviewPage:member": "f40fca9e8abad244eeb910b20d5324b9838662142ce501d3d123851b9e015633",
   "overviewPage:owner": "f40fca9e8abad244eeb910b20d5324b9838662142ce501d3d123851b9e015633",
   "sidePage:member": "24378da8a5e06510180382ecf2958f8db0b064b1d4fd2d9d13497be29b4c1387",
@@ -26,12 +26,12 @@
   "deskPage:owner": "2f6cea58cf83443f88328a33ee43dc14a39f730ef17fbd5e82a4a61c0cd251a2",
   "politicalPage:member": "eac96e95e885d40cdc41d37d5466796cd7502073e85160eca3601ef19d8d56d6",
   "politicalPage:owner": "eac96e95e885d40cdc41d37d5466796cd7502073e85160eca3601ef19d8d56d6",
-  "tickerPage:member": "dc8e0288f8f3386706819202be36406979c133659d09fd9d1de02323d5738621",
-  "tickerPage:owner": "dc8e0288f8f3386706819202be36406979c133659d09fd9d1de02323d5738621",
+  "tickerPage:member": "279391f326cad91fb6f05e08a91a7d47a7d0f141b092603833785ba589d41164",
+  "tickerPage:owner": "279391f326cad91fb6f05e08a91a7d47a7d0f141b092603833785ba589d41164",
   "unusualPage:member": "38eb3f971ccc6ec07ca9facfe8851544f46470fbb1e6a134f077f49dd2bf6369",
   "unusualPage:owner": "38eb3f971ccc6ec07ca9facfe8851544f46470fbb1e6a134f077f49dd2bf6369",
-  "movesPage:member": "ea56e6a5864df1355413e550f911ab9fa74e160de93cdb092d3ffcc32f2d6265",
-  "movesPage:owner": "ea56e6a5864df1355413e550f911ab9fa74e160de93cdb092d3ffcc32f2d6265",
+  "movesPage:member": "cb921e6385fd0d7f6ad28d4acfacbad4857fa80a6439c12df89a19e9587294b1",
+  "movesPage:owner": "cb921e6385fd0d7f6ad28d4acfacbad4857fa80a6439c12df89a19e9587294b1",
   "rotationPage:member": "e3138a799eb88c8d4bd1f58e6b745b16c3f85ec2afa2e28cd2656cac6849e822",
   "rotationPage:owner": "e3138a799eb88c8d4bd1f58e6b745b16c3f85ec2afa2e28cd2656cac6849e822",
   "flowlabPage:member": "48ed690606ca719482c48bdf12860672a456e03e96807c723a86e4634998e454",

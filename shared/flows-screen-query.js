@@ -59,6 +59,7 @@ const POINT_WORDS = ["pts", "pt", "points", "point", "vol points", "vol point", 
 const BP_WORDS = ["bp", "bps", "basis points", "basis point"];
 const TIMES_WORDS = ["x", "times"];
 const TYPICAL_WORDS = ["typical days", "typical day", "ordinary days", "ordinary day", "sigma", "sigmas", "sd", "sds", "standard deviations", "standard deviation"];
+const USUAL_WORDS = ["usual days", "usual day"];
 const SESSION_WORDS = ["sessions", "session", "trading days", "trading day"];
 const SIZE_WORDS = {
   1e6: ["m", "mm", "mn", "mln", "million", "millions"], 1e9: ["b", "bn", "bln", "billion", "billions"], 1e12: ["t", "tn", "tln", "trillion", "trillions"],
@@ -86,14 +87,15 @@ export const UNITS = Object.freeze({
   sess: unit([[1, SESSION_WORDS], [1, ["days", "day"], DAY_NOTE], [WEEK, ["weeks", "week"], WEEK_NOTE], [MONTH, ["months", "month"], MONTH_NOTE]]),
   days: unit([[1, ["days", "day", ...SESSION_WORDS]]]),
   tday: unit([[1, [...TYPICAL_WORDS, ...TIMES_WORDS]]]),
+  uday: unit([[1, [...USUAL_WORDS, ...TIMES_WORDS]]]),
 });
 
-const ANY_UNIT = phraseBook([PCT_WORDS, POINT_WORDS, BP_WORDS, TIMES_WORDS, TYPICAL_WORDS, SESSION_WORDS, ["days", "day", "weeks", "week", "months", "month", "k", "thousand"], ...Object.values(SIZE_WORDS)]
+const ANY_UNIT = phraseBook([PCT_WORDS, POINT_WORDS, BP_WORDS, TIMES_WORDS, TYPICAL_WORDS, USUAL_WORDS, SESSION_WORDS, ["days", "day", "weeks", "week", "months", "month", "k", "thousand"], ...Object.values(SIZE_WORDS)]
   .flatMap((words) => words.map((w) => [w, w])));
 
 const EXAMPLE = Object.freeze({
   usd: "over 100", cap: "over 50b", cash: "over $1m", count: "over 100k", pct: "over 10%", vol: "over 50%", pts: "over 5 pts", tpts: "over 20 pts", bp: "over 1 bp", adv: "over 2%", advx: "over 1x",
-  x: "over 2x", rx: "under 1x", pctl: "under 20", idx: "under 30", sess: "within 5 sessions", days: "over 25", tday: "over 2",
+  x: "over 2x", rx: "under 1x", pctl: "under 20", idx: "under 30", sess: "within 5 sessions", days: "over 25", tday: "over 2", uday: "over 2",
 });
 
 const STATE_BOOK = phraseBook([
@@ -609,10 +611,11 @@ function printed(v, kind) {
   if (kind === "sess") return s + (one ? " session" : " sessions");
   if (kind === "days") return s + (one ? " day" : " days");
   if (kind === "tday") return s + (one ? " typical day" : " typical days");
+  if (kind === "uday") return s + (one ? " usual day" : " usual days");
   return s;
 }
 
-const TAIL = Object.freeze({ pct: "%", vol: "%", adv: "%", pts: " pts", tpts: " pts", bp: " bp", x: "×", rx: "×", advx: "×", sess: " sessions", days: " days", tday: " typical days" });
+const TAIL = Object.freeze({ pct: "%", vol: "%", adv: "%", pts: " pts", tpts: " pts", bp: " bp", x: "×", rx: "×", advx: "×", sess: " sessions", days: " days", tday: " typical days", uday: " usual days" });
 export const printValue = (v, k) => printed(v, measureOf(k).kind);
 
 export function printRange(k, lo, hi) {
