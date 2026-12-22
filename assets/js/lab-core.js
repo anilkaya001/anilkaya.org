@@ -19,19 +19,15 @@ from matplotlib.patches import Patch as _Patch, Rectangle as _Bar
 from matplotlib.text import Text as _Text
 
 _WHITE, _ICE, _AMBER, _UP, _DOWN, _VIOLET, _TEAL, _GREY = "#f3f5f9", "#8dbbff", "#ffb35a", "#3ddc9a", "#ff6f66", "#b9a3ff", "#63d3d6", "#9aa1b0"
-_INK2, _HAIR, _GRID = "#a4a9b4", (0.878, 0.902, 0.953, 0.2), (0.878, 0.902, 0.953, 0.075)
-_NAMED = {
-    "#da9100": _ICE, "#c9c6ac": _WHITE, "#af983f": _AMBER, "#6f6b57": _GREY, "#8a8a8a": _GREY, "#888888": _GREY,
-    "#4f8fba": _TEAL, "#3b6ea5": _TEAL, "#5a7d9a": _TEAL, "#8888aa": _VIOLET, "#8fa3b0": _GREY, "#1f6feb": _TEAL,
-    "#2b2b2b": _GREY, "#000000": _WHITE, "#ff0000": _DOWN, "#008000": _UP, "#0000ff": _ICE,
-}
-_WARM = {**_NAMED, "#da9100": _AMBER, "#af983f": _ICE}
+_INK2, _HAIR = "#a4a9b4", (0.878, 0.902, 0.953, 0.24)
+_GOLD, _CREAM, _BRASS, _OLIVE = "#da9100", "#c9c6ac", "#af983f", "#6f6b57"
+_QUIET = {_OLIVE: _GREY, "#8a8a8a": _GREY, "#888888": _GREY, "#8fa3b0": _GREY, "#2b2b2b": _GREY, "#000000": _WHITE, "#8888aa": _WHITE}
 
 plt.rcParams.update({
     "figure.facecolor": "none", "axes.facecolor": "none", "savefig.facecolor": "none", "savefig.edgecolor": "none",
     "text.color": _WHITE, "axes.labelcolor": _INK2, "axes.titlecolor": _WHITE, "xtick.color": _INK2, "ytick.color": _INK2,
     "axes.edgecolor": _HAIR, "axes.linewidth": 1, "axes.axisbelow": True,
-    "axes.grid": True, "axes.grid.axis": "y", "grid.color": _GRID, "grid.linewidth": 1, "grid.linestyle": "-",
+    "axes.grid": True, "axes.grid.axis": "y", "grid.color": "#e0e6f3", "grid.alpha": 0.085, "grid.linewidth": 1, "grid.linestyle": "-",
     "axes.spines.top": False, "axes.spines.right": False, "axes.spines.left": False,
     "xtick.major.size": 0, "ytick.major.size": 0, "xtick.minor.size": 0, "ytick.minor.size": 0, "xtick.major.pad": 9, "ytick.major.pad": 9,
     "font.family": "sans-serif", "font.sans-serif": ["DejaVu Sans"], "mathtext.fontset": "dejavusans",
@@ -52,21 +48,79 @@ def _room():
     except Exception:
         return 620.0, False
 
+def _hex(color):
+    return _mc.to_hex(_mc.to_rgba(color)[:3])
+
+def _glow(color):
+    lin = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in _mc.to_rgba(color)[:3]]
+    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+
+def _family(color):
+    h, light, s = _hue.rgb_to_hls(*_mc.to_rgba(color)[:3])
+    h *= 360
+    if s < 0.2:
+        return "grey"
+    return "red" if h < 18 or h >= 338 else "gold" if h < 68 else "green" if h < 190 else "blue" if h < 256 else "violet"
+
+def _span(line):
+    return line.get_transform() != line.axes.transData if line.axes is not None else False
+
+def _table(f, warm):
+    used, cloud, few, curves, flat = [], set(), False, set(), set()
+    def see(color, rgba=None):
+        c = _hex(color)
+        if c not in used:
+            used.append(c)
+        return c
+    for ax in f.axes:
+        for l in ax.lines:
+            c = see(l.get_color())
+            (flat if _span(l) else curves).add((c, l.get_linestyle() == "-", l.get_linewidth()))
+        for o in ax.collections:
+            for c in list(o.get_facecolor())[:12] + list(o.get_edgecolor())[:12]:
+                c = see(c)
+                if isinstance(o, _Points) and len(o.get_offsets()) > 3:
+                    cloud.add(c)
+            few = few or (isinstance(o, _Points) and len(o.get_offsets()) <= 3)
+        for box in ax.containers:
+            bars = [r for r in getattr(box, "patches", []) if isinstance(r, _Bar)]
+            for r in bars:
+                c = see(r.get_facecolor())
+                if len(bars) > 11 and r.get_alpha() is not None:
+                    cloud.add(c)
+        for r in ax.patches:
+            see(r.get_facecolor())
+    t = dict(_QUIET)
+    t.update({_GOLD: _ICE, _CREAM: _WHITE, _BRASS: _AMBER})
+    if warm:
+        t.update({_GOLD: _ICE if few else _AMBER, _BRASS: _ICE})
+    elif _GOLD in cloud:
+        drawn = any(c == _CREAM and solid for c, solid, w in curves)
+        t.update({_GOLD: _WHITE, _CREAM: _ICE if drawn else _GREY})
+        if not drawn and not any(c == _OLIVE for c, solid, w in flat) and any(c == _OLIVE and solid and w >= 1.2 for c, solid, w in curves):
+            t[_OLIVE] = _ICE
+    bright = [c for c in used if c not in t and _family(c) != "grey"]
+    lead = not any(c in used for c in (_GOLD, _CREAM, _BRASS))
+    taken = {t[c] for c in used if c in t}
+    want = {"red": (_AMBER, _DOWN, _VIOLET), "gold": (_AMBER, _VIOLET, _ICE), "green": (_TEAL, _ICE, _VIOLET), "blue": (_ICE, _TEAL, _VIOLET), "violet": (_VIOLET, _ICE, _TEAL)}
+    for i, c in enumerate(bright):
+        if len(bright) > 5:
+            break
+        order = ((_ICE,) if lead and i == 0 else ()) + want[_family(c)]
+        t[c] = next((tone for tone in order if tone not in taken), order[0])
+        taken.add(t[c])
+    return t, few
+
 def _lit(color, table):
     r, g, b, a = _mc.to_rgba(color)
     key = _mc.to_hex((r, g, b))
     if key in table:
         return _mc.to_rgba(table[key], a)
-    if 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.3:
+    if _glow(color) >= 0.2:
         return (r, g, b, a)
-    h, light, s = _hue.rgb_to_hls(r, g, b)
-    if s < 0.2:
-        return _mc.to_rgba(_GREY, a)
-    h *= 360
-    tone = _DOWN if h < 18 or h >= 338 else _AMBER if h < 68 else _UP if h < 168 else _TEAL if h < 200 else _ICE if h < 256 else _VIOLET
-    return _mc.to_rgba(tone, a)
+    return _mc.to_rgba({"red": _AMBER, "gold": _AMBER, "green": _TEAL, "blue": _ICE, "violet": _VIOLET, "grey": _GREY}[_family(color)], a)
 
-def _dress(o, table):
+def _dress(o, table, dot=None):
     if isinstance(o, _Line):
         o.set_color(_lit(o.get_color(), table))
         for part in ("facecolor", "edgecolor"):
@@ -81,11 +135,53 @@ def _dress(o, table):
         for part in ("facecolor", "edgecolor"):
             held = getattr(o, "get_" + part)()
             if len(held):
-                getattr(o, "set_" + part)([_lit(c, table) for c in held])
+                own = [_mc.to_rgba(dot, c[3]) if dot is not None else _lit(c, table) for c in held]
+                if isinstance(o, _Points):
+                    own = [(r, g, b, max(a, 0.78)) for r, g, b, a in own]
+                    o.set_alpha(None)
+                getattr(o, "set_" + part)(own)
     elif isinstance(o, _Text):
         o.set_color(_lit(o.get_color(), table))
         if o.get_size() < 11:
             o.set_size(11)
+
+def _crown(ax):
+    xl, yl = ax.get_xlim(), ax.get_ylim()
+    ax.set_xlim(xl)
+    ax.set_ylim(yl)
+    for box in list(ax.containers):
+        bars = [r for r in getattr(box, "patches", []) if isinstance(r, _Bar)]
+        if not bars:
+            continue
+        side = getattr(box, "orientation", "vertical") == "horizontal"
+        ends = [ax.transData.transform([(r.get_x(), r.get_y()), (r.get_x() + r.get_width(), r.get_y() + r.get_height())]) for r in bars]
+        thick = min(abs(e[1][1 if side else 0] - e[0][1 if side else 0]) for e in ends)
+        many = len(bars) > 11 and thick < 26
+        if thick < 5:
+            for r in bars:
+                r.set_alpha(None)
+                r.set_facecolor(_mc.to_rgba(r.get_facecolor(), 0.92))
+            continue
+        path = []
+        for r in bars:
+            tone, held = _mc.to_rgba(r.get_facecolor()), r.get_alpha()
+            x, y, w, h = r.get_x(), r.get_y(), r.get_width(), r.get_height()
+            top = [(x + w, y), (x + w, y + h)] if side else [(x, y + h), (x + w, y + h)]
+            r.set_alpha(None)
+            r.set_facecolor(_mc.to_rgba(tone, 0.22 if many else 0.13))
+            r.set_linewidth(0)
+            if many:
+                path += top
+                continue
+            edge = _Line([p[0] for p in top], [p[1] for p in top], color=tone[:3], linewidth=2.4, solid_capstyle="butt", zorder=r.get_zorder() + 0.4)
+            ax.add_line(edge)
+            edge.set_path_effects([_pe.Stroke(linewidth=15, alpha=0.05), _pe.Stroke(linewidth=8, alpha=0.12), _pe.Normal()])
+        if path:
+            edge = _Line([p[0] for p in path], [p[1] for p in path], color=_mc.to_rgba(bars[0].get_facecolor())[:3], linewidth=1.3, solid_joinstyle="miter", zorder=bars[0].get_zorder() + 0.4)
+            ax.add_line(edge)
+            edge.set_path_effects([_pe.Stroke(linewidth=5, alpha=0.12), _pe.Normal()])
+    ax.set_xlim(xl)
+    ax.set_ylim(yl)
 
 def _beam(line):
     n, w = len(line.get_xdata()), line.get_linewidth()
@@ -129,9 +225,8 @@ def _axis(ax, wide):
         if ax.get_title(loc="left") or ax.get_title():
             ax.set_title(ax.get_title(loc="left") or ax.get_title(), loc="left", pad=30)
     if ax.get_xlabel():
-        ax.xaxis.set_label_coords(1, -0.02)
-        ax.xaxis.label.set(ha="right", va="top")
-        ax.xaxis.labelpad = 0
+        ax.xaxis.label.set(ha="right", x=1)
+        ax.xaxis.labelpad = 7
 
 def _stack(f, axs):
     grids = {a.get_subplotspec().get_gridspec() for a in axs if a.get_subplotspec() is not None}
@@ -146,10 +241,11 @@ def _stack(f, axs):
     return rows * cols
 
 def _vector(f, W, warm):
-    table = _WARM if warm else _NAMED
+    table, few = _table(f, warm)
     wide, high = f.get_size_inches()
     for o in f.findobj():
-        _dress(o, table)
+        one = warm and few and isinstance(o, _Points) and len(o.get_offsets()) <= 3
+        _dress(o, table, _AMBER if one else None)
     axs = [a for a in f.axes if a.get_visible()]
     title, keys, rows = "", [], 1
     top = getattr(f, "_suptitle", None)
@@ -175,6 +271,8 @@ def _vector(f, W, warm):
     H = rows * 210 if rows > 1 else max(236.0, min(W * high / wide, 520.0))
     f.set_size_inches(W / 72, H / 72)
     f.tight_layout(pad=0.35, h_pad=2.2, w_pad=2.4)
+    for a in axs:
+        _crown(a)
     b = _io.BytesIO()
     f.savefig(b, format="svg", metadata={"Date": None, "Creator": None, "Format": None, "Type": None})
     return _json.dumps({"svg": b.getvalue().decode(), "w": W, "h": H, **said})
@@ -274,18 +372,27 @@ def _grab_figs():
     }).join("\n");
   }
 
+  let seat = null, clock = 0;
   function bootEl() {
     let b = document.getElementById("labBoot");
     if (!b) {
       b = document.createElement("div"); b.id = "labBoot"; b.className = "boot";
       b.setAttribute("role", "status");
-      b.innerHTML = '<span class="boot__spin" aria-hidden="true"></span><span class="boot__txt"></span>';
-      document.body.appendChild(b);
+      b.innerHTML = '<span class="boot__txt"></span>';
     }
+    const host = seat && seat.isConnected ? seat : document.body;
+    if (b.parentNode !== host) host.appendChild(b);
     return b;
   }
-  const boot = (m) => { const b = bootEl(); b.querySelector(".boot__txt").textContent = m; b.classList.add("show"); };
-  const bootDone = () => { const b = document.getElementById("labBoot"); if (b) b.classList.remove("show"); };
+  const boot = (m) => {
+    const b = bootEl();
+    if (!b.classList.contains("show")) {
+      const from = Date.now(), tell = () => { b.dataset.s = Math.round((Date.now() - from) / 1000) + " s"; };
+      clearInterval(clock); tell(); clock = setInterval(tell, 1000);
+    }
+    b.querySelector(".boot__txt").textContent = m; b.classList.add("show");
+  };
+  const bootDone = () => { clearInterval(clock); const b = document.getElementById("labBoot"); if (b) b.classList.remove("show"); };
 
   const loads = new Map();
   let running = 0;
@@ -366,13 +473,62 @@ def _grab_figs():
     return withDeps(want).filter((name) => unset(name, py));
   }
 
+  const breath = () => new Promise((done) => {
+    const late = setTimeout(done, 80);
+    requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(late); done(); }));
+  });
+
+  const REASONS = [
+    [/^NameError: name '(\w+)'/, (m) => `Python does not know ${m[1]}. Set it on an earlier line, spelled the same.`],
+    [/^(?:Indentation|Tab)Error/, () => "The spaces at the start of this line do not fit its block."],
+    [/^SyntaxError/, () => "Python cannot read this line. Look for a missing bracket, quote or comma."],
+    [/^ModuleNotFoundError: No module named '([\w.]+)'/, (m) => `This page has no package named ${m[1]}.`],
+    [/^ZeroDivisionError/, () => "Something on this line is divided by zero."],
+    [/^AttributeError: '?([\w.]+)'? object has no attribute '(\w+)'/, (m) => `A ${m[1]} has no ${m[2]}. Check the word after the dot.`],
+    [/^AttributeError: module '([\w.]+)' has no attribute '(\w+)'/, (m) => `${m[1]} has no ${m[2]}. Check the word after the dot.`],
+    [/^ValueError: .*(?:broadcast|shapes|aligned|mismatch|same length|must match)/i, () => "The arrays on this line have lengths that do not match."],
+    [/^(?:numpy\.linalg\.)?LinAlgError/, () => "This matrix has no inverse. Two columns may say the same thing."],
+    [/^IndexError/, () => "This line asks for a position that does not exist."],
+    [/^KeyError: '?([^']*)'?/, (m) => `There is no column or key named ${m[1]}.`],
+    [/^TypeError/, () => "Two things on this line do not fit together."],
+    [/^AssertionError/, () => "The check says the value is not right yet."],
+  ];
+  function explain(message, code, own = Infinity) {
+    const text = String(message || "").replace(/\s+$/, ""), rows = text.split("\n");
+    const last = (rows.filter((row) => /^[A-Za-z_][\w.]*(?:Error|Exception|Warning|Interrupt|Exit)\b/.test(row)).pop() || rows[rows.length - 1] || "").trim();
+    const kind = (last.match(/^[\w.]+/) || ["Error"])[0].split(".").pop();
+    let line = 0;
+    for (const m of text.matchAll(/File "<exec>", line (\d+)/g)) line = Number(m[1]);
+    const mine = line > 0 && line <= own;
+    const source = String(code).split("\n"), open = source.slice(0, Number.isFinite(own) ? own : undefined).findIndex((row) => /=\s*\.\.\.\s*(?:#.*)?$/.test(row)) + 1;
+    if (open) return { kind, last, line: open, say: "This line still holds three dots. Put your own calculation there.", text };
+    const reason = REASONS.find(([re]) => re.test(last));
+    return { kind, last, line: mine ? line : 0, say: reason ? reason[1](last.match(reason[0])) : last.replace(/^[\w.]+:\s*/, ""), text };
+  }
+
+  function errorBox(found, code) {
+    const box = document.createElement("div"); box.className = "err";
+    const put = (tag, cls, text, host = box) => { const n = document.createElement(tag); n.className = cls; n.textContent = text; host.appendChild(n); return n; };
+    put("p", "err__what", found.kind + (found.line ? ` on line ${found.line}` : ""));
+    if (found.line) put("code", "err__line", String(code).split("\n")[found.line - 1].trim());
+    put("p", "err__say", found.say);
+    if (found.text && found.text !== found.say) {
+      const more = document.createElement("details"); more.className = "err__all";
+      put("summary", "", "The full message", more); put("pre", "", found.text, more); box.appendChild(more);
+    }
+    return box;
+  }
+
   async function run(code, els) {
     const out = els.out, figs = els.figs;
-    out.textContent = ""; if (figs) figs.innerHTML = "";
-    const stream = document.createElement("span"); out.appendChild(stream);
+    const stream = document.createElement("span"); stream.className = "cell__stream";
+    if (!els.keep) { out.textContent = ""; if (figs) figs.innerHTML = ""; out.appendChild(stream); }
+    els.bad = 0;
     let buf = "";
-    const write = (s) => { buf += s; stream.textContent = buf; out.scrollTop = out.scrollHeight; };
-    const fail = (text) => { const er = document.createElement("span"); er.className = "err"; er.textContent = text; out.appendChild(er); return false; };
+    const write = (s) => { buf += s; stream.textContent = buf; };
+    const settle = () => { if (!stream.isConnected || els.keep) { out.textContent = ""; out.appendChild(stream); } };
+    const fail = (found) => { settle(); els.bad = found.line || 0; out.appendChild(errorBox(found, code)); return false; };
+    const plain = (say) => ({ kind: "Python did not start", say, text: "" });
     const packages = packagesFor(code);
     const t = track();
     let holding = false;
@@ -380,14 +536,16 @@ def _grab_figs():
 
     let py, busy = false, failure = "";
     try { py = await getPyodide(packages, t); }
-    catch { t.end(); return fail("The Python runtime failed to load. Please retry."); }
+    catch { t.end(); return fail(plain("The Python runtime failed to load. Please retry.")); }
     try { busy = await prepare(py, packages, t.say); }
     catch { failure = "The Python packages failed to load. Please retry."; }
     if (busy) hold();
     t.end(); show();
-    if (failure) return fail(failure);
+    if (failure) return fail(plain(failure));
 
-    py.setStdout({ batched: write }); py.setStderr({ batched: write });
+    const text = (s) => write(s.endsWith("\n") ? s : s + "\n");
+    py.setStdout({ batched: text }); py.setStderr({ batched: text });
+    const print = () => { settle(); stream.innerHTML = colorize(buf.replace(/\n+$/, "")); stream.classList.toggle("is-table", /={20,}/.test(buf)); };
     try {
       try { await py.runPythonAsync(code); }
       catch (e) {
@@ -398,23 +556,23 @@ def _grab_figs():
         buf = ""; stream.textContent = "";
         await py.runPythonAsync(code);
       }
-      stream.innerHTML = colorize(buf);
-      if (window.FX && window.FX.ignite) window.FX.ignite(stream);
+      print();
       if (figs && ready.has("matplotlib")) {
+        const wide = figs.clientWidth || (figs.parentElement && figs.parentElement.clientWidth) || 620;
+        window.Lab.sheet = { width: Math.round(Math.min(wide, 1100)), warm: /\borange\b/i.test(els.said || "") };
         const proxy = await py.runPythonAsync("_grab_figs()");
         const arr = proxy.toJs(); proxy.destroy();
         renderFigs(figs, arr);
       }
       return true;
     } catch (e) {
-      stream.innerHTML = colorize(buf);
-      if (window.FX && window.FX.ignite) window.FX.ignite(stream);
-      return fail((buf ? "\n" : "") + (e && e.message ? e.message : String(e)));
+      print();
+      return fail(explain(e && e.message ? e.message : String(e), code, els.own));
     } finally { py.setStdout(); py.setStderr(); t.end(); if (holding) { running--; show(); } }
   }
 
   const DRAWN = new Set(["svg", "g", "path", "defs", "use", "text", "tspan", "clipPath", "rect", "image", "circle", "line", "polygon", "polyline"]);
-  const TOKENS = { "#f3f5f9": "--label-1", "#8dbbff": "--ice", "#ffb35a": "--warn", "#3ddc9a": "--up", "#ff6f66": "--down", "#b9a3ff": "--violet", "#63d3d6": "--teal", "#9aa1b0": "--label-3", "#a4a9b4": "--label-2" };
+  const TOKENS = { "#f3f5f9": "--label-1", "#8dbbff": "--ice", "#ffb35a": "--warn", "#3ddc9a": "--up", "#ff6f66": "--down", "#b9a3ff": "--s-purple", "#63d3d6": "--s-teal", "#9aa1b0": "--label-3", "#a4a9b4": "--label-2" };
   const inked = (text) => text.replace(/#[0-9a-f]{6}\b/gi, (hex) => { const name = TOKENS[hex.toLowerCase()]; return name ? `var(${name}, ${hex.toLowerCase()})` : hex; });
   const HREF = "http://www.w3.org/1999/xlink";
   let drawn = 0;
@@ -447,25 +605,25 @@ def _grab_figs():
     }
     const live = document.importNode(svg, true);
     live.removeAttribute("width"); live.removeAttribute("height"); live.removeAttribute("version");
-    live.setAttribute("class", "fig__plot");
+    live.setAttribute("class", "plot__svg");
     return live;
   }
 
   function figure(item) {
-    const box = document.createElement("figure"); box.className = "fig";
-    const picture = (src) => { const img = document.createElement("img"); img.className = "fig__plot"; img.alt = "Model output figure"; img.src = "data:image/png;base64," + src; return img; };
+    const box = document.createElement("figure"); box.className = "plot";
+    const picture = (src) => { const img = document.createElement("img"); img.className = "plot__svg"; img.alt = "Model output figure"; img.src = "data:image/png;base64," + src; return img; };
     let made = null;
     if (typeof item === "string" && item[0] === "{") { try { made = JSON.parse(item); } catch { made = null; } }
     if (!made) { box.append(picture(String(item))); return box; }
     const svg = vector(made.svg);
     if (!svg) return null;
     if (made.title || made.keys.length) {
-      const cap = document.createElement("figcaption"); cap.className = "fig__cap";
-      if (made.title) { const p = document.createElement("p"); p.className = "fig__title"; p.textContent = made.title; cap.append(p); }
+      const cap = document.createElement("figcaption"); cap.className = "plot__cap";
+      if (made.title) { const p = document.createElement("p"); p.className = "plot__title"; p.textContent = made.title; cap.append(p); }
       if (made.keys.length) {
-        const row = document.createElement("p"); row.className = "fig__keys";
+        const row = document.createElement("p"); row.className = "plot__keys";
         for (const [name, kind, hex] of made.keys) {
-          const key = document.createElement("span"); key.className = "fig__key is-" + kind; key.style.setProperty("--tone", inked(hex)); key.textContent = name; row.append(key);
+          const key = document.createElement("span"); key.className = "plot__key is-" + kind; key.style.setProperty("--tone", inked(hex)); key.textContent = name; row.append(key);
         }
         cap.append(row);
       }
@@ -485,44 +643,81 @@ def _grab_figs():
     if (!live && window.FX && window.FX.reveal) made.forEach((box, k) => window.FX.reveal(box, { stagger: k }));
   }
 
-  function makeCell({ code = "", title = "python", onRun, onResult, prepareCode, figsEl = null } = {}) {
+  function lined(src) {
+    let open = "";
+    return highlight(src).split("\n").map((part) => {
+      const from = open, last = part.lastIndexOf("<span"), end = part.lastIndexOf("</span>");
+      if (last > end) open = part.slice(last, part.indexOf(">", last) + 1); else if (end >= 0) open = "";
+      return `<span class="ln">${from}${part}${open ? "</span>" : ""}</span>`;
+    }).join("");
+  }
+
+  function edit(editor, paint) {
+    const type = (text) => { if (!document.execCommand || !document.execCommand("insertText", false, text)) { editor.setRangeText(text, editor.selectionStart, editor.selectionEnd, "end"); paint(); } };
+    let free = false;
+    editor.addEventListener("blur", () => { free = false; });
+    return (e) => {
+      if (e.key === "Escape") { free = true; return; }
+      const from = editor.selectionStart, to = editor.selectionEnd, text = editor.value, head = text.lastIndexOf("\n", from - 1) + 1;
+      if (e.key === "Tab" && !free) {
+        const span = text.slice(head, to), rows = span.split("\n");
+        if (e.shiftKey || rows.length > 1) {
+          if (e.shiftKey && !rows.some((row) => /^ {1,4}/.test(row))) return;
+          e.preventDefault();
+          const moved = rows.map((row) => (e.shiftKey ? row.replace(/^ {1,4}/, "") : row ? "    " + row : row)).join("\n");
+          editor.setSelectionRange(head, to); type(moved);
+          if (rows.length > 1) editor.setSelectionRange(head, head + moved.length); else editor.setSelectionRange(Math.max(head, from - span.length + moved.length), Math.max(head, to - span.length + moved.length));
+        } else { e.preventDefault(); type("    "); }
+      } else if (e.key === "Enter" && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.isComposing) {
+        const row = text.slice(head, from), pad = (row.match(/^ */) || [""])[0] + (/:\s*(?:#.*)?$/.test(row) ? "    " : "");
+        if (pad) { e.preventDefault(); type("\n" + pad); }
+      } else if (e.key.length === 1 || e.key === "Tab") free = false;
+    };
+  }
+
+  function makeCell({ code = "", title = "python", onRun, onResult, prepareCode, said = "", figsEl = null } = {}) {
     const cell = document.createElement("div"); cell.className = "cell";
     const bar = document.createElement("div"); bar.className = "cell__bar";
-    bar.innerHTML = '<span class="cell__dot"></span><span class="cell__title"></span>' +
-      '<button class="cell__reset" type="button">Reset</button><button class="cell__run" type="button">▷ Run</button>';
+    bar.innerHTML = '<span class="cell__title"></span><span class="cell__hint" aria-hidden="true"></span><button class="cell__reset" type="button">Reset</button><button class="cell__run btn" type="button">Run</button>';
     bar.querySelector(".cell__title").textContent = title;
+    bar.querySelector(".cell__hint").textContent = (/Mac|iP(?:hone|ad)/.test(navigator.platform || "") ? "\u2318" : "Ctrl") + " Enter";
 
-    const initial = code.replace(/^\n/, "");
+    const initial = code.replace(/^\n/, "").replace(/\n+$/, "");
     const wrap = document.createElement("div"); wrap.className = "cell__editwrap";
     const pre = document.createElement("pre"); pre.className = "cell__hl"; pre.setAttribute("aria-hidden", "true");
     const editor = document.createElement("textarea"); editor.className = "cell__editor"; editor.spellcheck = false;
     editor.setAttribute("aria-label", "Python editor: " + title);
+    editor.setAttribute("aria-description", "Escape, then Tab, leaves the editor.");
+    editor.setAttribute("autocapitalize", "none"); editor.setAttribute("autocorrect", "off"); editor.autocomplete = "off";
     editor.value = initial;
-    editor.rows = Math.min(28, Math.max(3, initial.split("\n").length));
-    const paint = () => { pre.innerHTML = highlight(editor.value) + "\n"; };
+    editor.rows = 1;
+    const paint = () => { pre.innerHTML = lined(editor.value); };
     editor.addEventListener("input", paint);
-    editor.addEventListener("scroll", () => { pre.scrollTop = editor.scrollTop; pre.scrollLeft = editor.scrollLeft; });
     paint();
     wrap.append(pre, editor);
 
+    const line = document.createElement("div"); line.className = "cell__light"; line.innerHTML = '<i aria-hidden="true"></i>';
     const out = document.createElement("div"); out.className = "cell__out";
-
     const figs = figsEl || document.createElement("div");
-    if (figsEl) { cell.append(bar, wrap, out); }
-    else { figs.className = "cell__figs"; cell.append(bar, wrap, out, figs); }
+    cell.append(bar, wrap, line, out);
+    if (!figsEl) { figs.className = "cell__figs"; cell.append(figs); }
 
     const runBtn = bar.querySelector(".cell__run");
     const resetBtn = bar.querySelector(".cell__reset");
     async function doRun() {
       if (runBtn.disabled) return;
       const refocus = document.activeElement === runBtn;
-      runBtn.disabled = true; const label = runBtn.textContent; runBtn.textContent = "Running…";
-      if (window.FX && window.FX.runState) window.FX.runState(runBtn, "busy");
+      runBtn.disabled = true; runBtn.textContent = "Running…"; runBtn.setAttribute("aria-busy", "true");
+      cell.classList.add("is-running"); cell.classList.remove("is-ran");
+      seat = line;
       const submitted = editor.value;
       const executable = typeof prepareCode === "function" ? prepareCode(submitted) : submitted;
-      const ok = await run(executable, { out, figs });
-      if (window.FX && window.FX.runState) window.FX.runState(runBtn, "done");
-      runBtn.textContent = label; runBtn.disabled = false;
+      await breath();
+      const els = { out, figs, said, own: submitted.split("\n").length };
+      const ok = await run(executable, els);
+      cell.classList.remove("is-running"); cell.classList.add("is-ran");
+      runBtn.textContent = "Run"; runBtn.disabled = false; runBtn.removeAttribute("aria-busy");
+      if (els.bad && pre.children[els.bad - 1]) pre.children[els.bad - 1].classList.add("is-bad");
       if (refocus && document.activeElement === document.body) runBtn.focus();
       if (ok) {
         if (window.FX && window.FX.landed) window.FX.landed((figs && figs.children && figs.children.length) ? figs : out);
@@ -531,15 +726,12 @@ def _grab_figs():
       if (typeof onResult === "function") onResult(ok, runBtn, out);
     }
     runBtn.addEventListener("click", doRun);
-    resetBtn.addEventListener("click", () => { editor.value = initial; paint(); out.textContent = ""; figs.innerHTML = ""; });
-    editor.addEventListener("keydown", (e) => {
-
-      if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); const s = editor.selectionStart, en = editor.selectionEnd; editor.value = editor.value.slice(0, s) + "    " + editor.value.slice(en); editor.selectionStart = editor.selectionEnd = s + 4; paint(); }
-      else if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); doRun(); }
-    });
+    resetBtn.addEventListener("click", () => { editor.value = initial; paint(); out.textContent = ""; figs.innerHTML = ""; cell.classList.remove("is-ran"); });
+    const typed = edit(editor, paint);
+    editor.addEventListener("keydown", (e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); doRun(); } else typed(e); });
 
     return { el: cell, run: doRun, getCode: () => editor.value };
   }
 
-  window.Lab = { run, makeCell, ready: getPyodide, packagesFor, highlight, colorize, renderFigs, setup: SETUP, sheet: { width: 620, warm: false }, version: PYODIDE_VERSION };
+  window.Lab = { run, makeCell, breath, explain, seat: (host) => { seat = host; }, ready: getPyodide, packagesFor, highlight, colorize, renderFigs, setup: SETUP, sheet: { width: 620, warm: false }, version: PYODIDE_VERSION };
 })();
