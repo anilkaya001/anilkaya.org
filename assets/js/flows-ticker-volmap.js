@@ -504,7 +504,7 @@
         const spot = gAxis.querySelector(".vm-spot-t"), put = spot ? [{ a: L.spot - 36, b: L.spot + 36, el: spot, edge: "middle" }] : [], wait = [];
         const free = (a, b, but) => a >= 0 && b <= L.width && !put.some((u) => u !== but && a < u.b + 6 && b > u.a - 6);
         for (const l of L.levels) {
-          const run = l.runs[0], x = run && run[0] ? run[0][0] : null, t = l.label.replace(/ wall$/i, "").replace(/^Gamma flip$/i, "Flip") + " " + F.px(l.strike, l.strike % 1 ? 2 : 0), w = t.length * 5.6;
+          const run = l.runs[0], x = run && run[0] ? run[0][0] : null, t = l.label.replace(/ wall$/i, "").replace(/^Gamma flip$/i, "Flip").replace(/^Max pain$/i, "Pain") + " " + F.px(l.strike, l.strike % 1 ? 2 : 0), w = t.length * 5.6;
           if (x === null) continue;
           const at = [["end", x - 4 - w, x - 4], ["start", x + 4, x + 4 + w]].find((q) => free(q[1], q[2], null));
           if (!at) { wait.push({ l, x, t, w }); continue; }

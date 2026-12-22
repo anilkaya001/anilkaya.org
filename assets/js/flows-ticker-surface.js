@@ -877,7 +877,7 @@
 
     function gammaField(ctx, w, hh, s, out) {
       const lab = labeler(ctx, w, hh, "11px \"Google Sans\", system-ui, sans-serif", out), n = sm.rows.length, foot = 17, R = w - 44, rh = (hh - foot) / n;
-      const X = (K) => ((K - sm.K0) / (sm.K1 - sm.K0)) * R, eT = EASE.out(M.tw), ks = tm.strikes;
+      const X = (K) => 13 + ((K - sm.K0) / (sm.K1 - sm.K0)) * (R - 26), eT = EASE.out(M.tw), ks = tm.strikes;
       let pitch = R;
       for (let q = 1; q < ks.length; q++) pitch = Math.min(pitch, X(ks[q]) - X(ks[q - 1]));
       const cw = clamp(pitch * 0.8, 2, 26), ch = Math.max(3, Math.min(rh - 2, 22)), row = new Map(sm.rows.map((r, a) => [r.j, a])), mid = (a) => rh * (a + 0.5);

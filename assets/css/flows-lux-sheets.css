@@ -262,6 +262,9 @@
 .flows-body[data-lux="1"] .fin-hbv, .flows-body[data-lux="1"] .fin-seg .fin-hbl { font: var(--lx-f-label); }
 .flows-body[data-lux="1"] .fin-stack { gap: 1px; height: 6px; border-radius: 3px; overflow: hidden; }
 .flows-body[data-lux="1"] .fin-stack i { background: var(--white); }
+.flows-body[data-lux="1"] .fin-stack i[data-rec="buy"] { background: var(--up-mark); }
+.flows-body[data-lux="1"] .fin-stack i[data-rec="hold"] { background: var(--label-3); }
+.flows-body[data-lux="1"] .fin-stack i[data-rec="sell"] { background: var(--down-mark); }
 .flows-body[data-lux="1"] .fin-stack i[data-i="1"], .flows-body[data-lux="1"] .fin-leg i[data-i="1"] { background: color-mix(in srgb, var(--white) 72%, transparent); }
 .flows-body[data-lux="1"] .fin-stack i[data-i="2"], .flows-body[data-lux="1"] .fin-leg i[data-i="2"] { background: color-mix(in srgb, var(--white) 50%, transparent); }
 .flows-body[data-lux="1"] .fin-stack i[data-i="3"], .flows-body[data-lux="1"] .fin-leg i[data-i="3"] { background: color-mix(in srgb, var(--white) 34%, transparent); }
@@ -380,6 +383,7 @@
 @media (pointer: coarse) {
   .flows-body[data-lux="1"] .ls-pick { min-height: 44px; }
   .flows-body[data-lux="1"] .ls-tools .ui-seg { padding-block: 10px; margin-block: -8px; background-clip: content-box; }
+  .flows-body[data-lux="1"] .ls-tools .ui-seg-knob { inset-block: 10px; }
   .flows-body[data-lux="1"] .vm-bar { row-gap: 16px; padding-block: 8px; }
   .flows-body[data-lux="1"] .vm-twin summary { min-height: 44px; padding-inline-end: 16px; }
 }

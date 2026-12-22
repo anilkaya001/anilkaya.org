@@ -404,7 +404,7 @@
   function strikes(d) {
     const el = h("div", { class: "lx-plot ln-strikes" }), { row, dom, lo, hi, spot, marks } = d;
     stage(el, (host, W, H) => {
-      const svg = svgIn(host, W, H, d.say), R = W - (d.solo ? 44 : 34), X = (K) => (K - lo) / (hi - lo) * R, inside = (K) => num(K) !== null && K >= lo && K <= hi;
+      const svg = svgIn(host, W, H, d.say), R = W - (d.solo ? 44 : 34), pad = d.solo ? 13 : 0, X = (K) => pad + (K - lo) / (hi - lo) * (R - 2 * pad), inside = (K) => num(K) !== null && K >= lo && K <= hi;
       const solo = !!d.solo, a0 = solo ? 4 : 18, a1 = solo ? H - 18 : 18 + Math.round((H - 62) * 0.56), b0 = solo ? a1 : a1 + 30, b1 = H - 18, id = nextId("h");
       s("rect", { width: 2, height: 4, class: "ftg-hatch" }, s("pattern", { id, width: 4, height: 4, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" }, s("defs", null, svg)));
       if (num(row.sd) !== null && num(spot) !== null) { const p = bound(X(spot * Math.exp(-row.sd)), 0, R), q = bound(X(spot * Math.exp(row.sd)), 0, R); s("path", { class: "ftg-sig", d: "M" + f1(p) + " " + a0 + "H" + f1(q) + "V" + a1 + "H" + f1(p) + "ZM" + f1(p) + " " + b0 + "H" + f1(q) + "V" + b1 + "H" + f1(p) + "Z" }, svg); }

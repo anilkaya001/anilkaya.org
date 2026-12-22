@@ -254,6 +254,48 @@ async function gammaView(size, o = {}) {
   } finally { await p.close(); }
 }
 
+const lookSurface = (page) => page.evaluate(() => {
+  const root = document.querySelector(".ftsf.is-lx"), bad = [];
+  if (!root) return ["the Surface view is not the new one"];
+  const [face, field] = [...root.querySelectorAll(".ftsf-cv > canvas")], phone = innerWidth < 760, box = (e) => e.getBoundingClientRect(), v = box(face), g = field ? box(field) : null, say = root.querySelector(".ftsf-say"), ctl = document.querySelector(".ftsf-ctl");
+  if (!g) bad.push("the Surface view shows the dealer gamma beside it");
+  else if (v.width * v.height < (phone ? 0.9 : 1.6) * g.width * g.height || v.top > g.top + 1) bad.push("the surface is the first and largest picture: " + [v.width, v.height, g.width, g.height].map(Math.round).join(" "));
+  const c = face.getContext("2d"), d = c.getImageData(0, 0, face.width, face.height).data;
+  let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1;
+  for (let y = 0; y < face.height; y += 2) for (let x = Math.round(face.width * 0.09); x < face.width; x += 2) { const i = (y * face.width + x) * 4; if (d[i + 3] > 150 && d[i + 2] > d[i] + 24) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
+  if ((x1 - x0) / face.width < 0.72 || (y1 - y0) / face.height < 0.55) bad.push("the sheet of volatility fills its picture: " + Math.round((x1 - x0) / face.width * 100) + "% by " + Math.round((y1 - y0) / face.height * 100) + "%");
+  for (const cv of [face, field].filter(Boolean)) {
+    const labels = (cv.dataset.labels || "").split("|"), boxes = JSON.parse(cv.dataset.boxes || "[]");
+    if (boxes.length < 4) bad.push("a picture of the Surface view names its axes, not " + labels.join(", "));
+    boxes.forEach((a, i) => boxes.slice(i + 1).forEach((b, k) => { if (a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]) bad.push("labels on the Surface view touch: " + labels[i] + " and " + labels[i + k + 1]); }));
+  }
+  const t = say ? say.textContent.trim() : "";
+  if (!/^[A-Z].*\.$/.test(t) || t.length < 30) bad.push("the Surface view opens with what the options say: " + t);
+  if (say && !phone && say.scrollWidth > say.clientWidth + 1) bad.push("the Surface view\u2019s sentence is cut: " + t);
+  if (!ctl || (!phone && ctl.parentElement !== document.getElementById("ftGTabs").parentElement)) bad.push("the expiries share the row of the views");
+  if (ctl && ctl.querySelectorAll(".ftsf-chip[aria-pressed='true']").length !== 1) bad.push("one expiry is chosen");
+  if (!phone && document.scrollingElement.scrollHeight > innerHeight + 1) bad.push("the Surface view runs past its window: " + document.scrollingElement.scrollHeight + " of " + innerHeight);
+  if (document.scrollingElement.scrollWidth > innerWidth) bad.push("the Surface view runs past its side");
+  return bad;
+});
+async function surfaceView(size, o = {}) {
+  const p = await open(size, o);
+  try {
+    await settle(p.page, "#ftGTabs");
+    await p.page.locator("#ftGTabs button", { hasText: "Surface" }).first().click();
+    await settle(p.page, ".ftsf .ftsf-cv > canvas[data-labels]");
+    await shot(p.page, "surface-" + size);
+    const bad = await lookSurface(p.page), open1 = p.page.locator(".ftsf-ctl button[aria-haspopup='dialog']");
+    if (await open1.count() !== 1) return bad.concat("the Surface view opens its figures", p.errors);
+    await open1.click();
+    const seen = await p.page.evaluate(() => { const d = document.querySelector("dialog[open]"); return d ? d.querySelectorAll("table tbody tr").length : -1; });
+    if (seen < 4) bad.push("the surface\u2019s figures open as tables, not " + seen + " rows");
+    await p.page.keyboard.press("Escape");
+    if (await p.page.evaluate(() => !!document.querySelector("dialog[open]") || !document.activeElement || document.activeElement.getAttribute("aria-haspopup") !== "dialog")) bad.push("closing the figures gives the reader back the control that opened them");
+    return bad.concat(p.errors);
+  } finally { await p.close(); }
+}
+
 let checks = 0;
 const clean = async (name, run) => { if (ONLY && !ONLY.test(name)) return; assert.deepEqual(await run(), [], name); checks++; console.log("  ok " + name); };
 await clean("first screen, desk", () => first("desk"));
@@ -265,6 +307,9 @@ await clean("first screen, upright", () => first("upright"));
 await clean("first screen, phone", () => first("phone"));
 await clean("the Gamma view, desk", () => gammaView("desk"));
 await clean("the Gamma view, tablet", () => gammaView("tablet"));
+await clean("the Surface view, desk", () => surfaceView("desk"));
+await clean("the Surface view, tablet", () => surfaceView("tablet"));
+await clean("the Surface view, phone", () => surfaceView("phone"));
 await clean("every sheet, desk", () => dock("desk", { keys: true }));
 await clean("every sheet, tablet", () => dock("tablet"));
 await clean("every sheet, phone", () => dock("phone"));
@@ -279,7 +324,7 @@ await clean("a card on its way, desk", () => bare("desk", { api: (r) => (r === "
 await clean("no history, desk", () => thin("desk"));
 await clean("an expiry on a phone", () => expiry("phone"));
 
-const NAME = "flows-lux-name.js", SHEETS = "flows-lux-sheets.js", WALLJS = "flows-lux-wall.js", TICKER = "flows-ticker.js", GLANCE = "flows-ticker-glance.js", CSS = "flows-lux-name.css";
+const NAME = "flows-lux-name.js", SHEETS = "flows-lux-sheets.js", WALLJS = "flows-lux-wall.js", TICKER = "flows-ticker.js", GLANCE = "flows-ticker-glance.js", SURFACE = "flows-ticker-surface.js", CSS = "flows-lux-name.css";
 const WRONG = [
   ["labels of the strip are never shortened", /word of the strip is cut/, NAME, "for (let k = -1; open.length && k < 3; k++) {", "for (let k = 3; open.length && k < 3; k++) {", (o) => first("tablet", o)],
   ["the name's line is not fitted to its bar", /under the toolbar/, NAME, "for (const k of [\"1\", \"2\", \"3\"]) {", "for (const k of []) {", (o) => first("narrow", { ...o, grow: true })],
@@ -299,6 +344,11 @@ const WRONG = [
   ["the page behind a sheet can still be reached", /out of reach/, TICKER, "for (const n of behind) n.inert = true;", "", (o) => dock("desk", { ...o, most: 1 })],
   ["a sheet's sentence ends in dots", /sentence is cut/, SHEETS, "phone.matches ? [said] : shorter(said)", "[said]", (o) => dock("tablet", { ...o, only: "m-network" })],
   ["the Gamma table keeps every step on a short window", /Gamma view runs past/, "flows-lux-sheets.css", ".ls-gvs tr[data-step] { display: none; }", ".ls-gvs tr[data-step] { display: table-row; }", (o) => gammaView("tablet", o)],
+  ["the gamma stands before the surface", /first and largest picture/, SURFACE, "colsEl.append(...(LX ? [vCol, sCol, gCol] : [gCol, vCol, sCol]));", "colsEl.append(...(LX ? [gCol, sCol, vCol] : [gCol, vCol, sCol]));", (o) => surfaceView("desk", o)],
+  ["the sheet of volatility is drawn at half its box", /fills its picture/, SURFACE, "const scale = view.zoom * Math.min(iw / Math.max(x1 - x0, 1e-6), ih / Math.max(y1 - y0, 1e-6));\n    return camera({ cx: pad.l", "const scale = 0.5 * view.zoom * Math.min(iw / Math.max(x1 - x0, 1e-6), ih / Math.max(y1 - y0, 1e-6));\n    return camera({ cx: pad.l", (o) => surfaceView("desk", o)],
+  ["the surface says nothing", /opens with what the options say/, SURFACE, "if (LX) sayEl.textContent = surfaceSay(sm, cardNow, input.cardX, FQ);", "", (o) => surfaceView("desk", o)],
+  ["the expiries take a row of their own", /share the row of the views/, SURFACE, "if (head) head.append(ctlEl); else root.append(ctlEl);", "root.append(ctlEl);", (o) => surfaceView("desk", o)],
+  ["the figures button opens nothing", /figures open as tables/, SURFACE, "data.open(open);", "", (o) => surfaceView("desk", o)],
   ["the sentence over the picture has one row beside its reason", /over the picture is cut/, "flows-lux-wall.css", "@media (min-width: 760px) and (max-width: 1199.98px) {", "@media (min-width: 900px) and (max-width: 1199.98px) {", (o) => bare("upright", o)],
   ["the wall hides names and does not say so", /count beside them/, WALLJS, "cut.more ? h(\"button\", { class: \"lw-more\"", "cut.more < 0 ? h(\"button\", { class: \"lw-more\"", (o) => wall("desk", o)],
   ["the wall leaves room under itself", /wall fits its window/, "flows-lux-wall.css", "{ padding-bottom: 8px; }", "{ padding-bottom: 80px; }", (o) => wall("desk", o)],
