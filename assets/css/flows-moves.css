@@ -133,7 +133,7 @@
   .mv-names > .ui-mod-h, .mv-names .mv-ctl { position: static; }
   .mv #mvClear { position: absolute; bottom: 21px; left: 50%; transform: translate(-50%, 50%); }
   .mv-kvs { grid-template-columns: repeat(4, auto); }
-  .flows-body .mv-card .mv-year.lx-plot:not(.is-none) { min-height: 56px; }
+  .mv[data-view="sectors"] .mv-card .mv-year.lx-plot:not(.is-none) { min-height: 56px; }
   .kv:is([data-k="agr"], [data-k="book"]) { display: none; }
   .mv-pt em { display: none; }
   .mv-dl { flex-wrap: wrap; }

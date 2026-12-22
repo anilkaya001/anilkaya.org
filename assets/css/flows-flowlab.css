@@ -8,7 +8,7 @@
 .fl-tab { display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; cursor: pointer; }
 .fl-tools { display: flex; align-items: center; gap: 12px; margin-left: auto; }
 .fl-find { display: flex; align-items: center; height: 32px; padding: 0 4px 0 12px; border-radius: 10.4px; corner-shape: superellipse(1.6); background: var(--fill-4); }
-.fl-find:focus-within { outline: var(--focus-ring); outline-offset: 0; }
+.fl-find:has(input:focus-visible) { outline: var(--focus-ring); outline-offset: 0; }
 .fl .fl-find input { width: 74px; min-width: 0; height: 100%; padding: 0; border: 0; outline: none; background: none; color: var(--label-1); font: 500 13px / 1 var(--font-text); text-transform: uppercase; }
 .fl .fl-find input::placeholder { color: var(--label-3); font-weight: 400; text-transform: none; }
 .fl .fl-find input::-webkit-calendar-picker-indicator { display: none; }

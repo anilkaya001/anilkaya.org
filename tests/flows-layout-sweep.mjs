@@ -117,7 +117,7 @@ try {
       ["a name wider than its cell", "long", 1440, 820, { [LUX]: [[TABLE, TABLE + " width: 20px; overflow: hidden;"]] }],
       ["a call left out of the bar's line that Tab still reaches", "overview", 1440, 820, { "/assets/css/flows-lux-home.css": [['.orc-home-i[data-out] { visibility: hidden; }', ".orc-home-i[data-out] { visibility: visible; }"]] }],
       ["a reading cut at the end of its line", "overview", 1024, 768, { "/assets/css/flows-lux-home.css": [['.hx-f1 { display: flex; flex: 0 1 auto; flex-wrap: wrap;', ".hx-f1 { display: flex; flex: 0 1 auto; flex-wrap: nowrap;"]] }],
-      ["a card whose last figures are cut", "moves", 1024, 768, { "/assets/css/flows-moves.css": [[".flows-body .mv-card .mv-year.lx-plot:not(.is-none) { min-height: 56px; }", ""]] }],
+      ["a card whose last figures are cut", "moves", 1024, 768, { "/assets/css/flows-moves.css": [['.mv[data-view="sectors"] .mv-card .mv-year.lx-plot:not(.is-none) { min-height: 56px; }', ""]] }],
       ["a canvas drawn at another shape than it is shown", "moves", 1440, 820, { "/assets/js/flows-lux.js": [["height: Math.round(H * dpr)", "height: Math.round(H * dpr * 0.8)"]] }],
     ];
     for (const [name, id, w, h, patch] of MUTANTS) {

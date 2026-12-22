@@ -124,10 +124,14 @@ const said = (list) => list.slice(0, 6).map((s) => `${s.id} (${s.side || "no rin
 
 const results = [];
 const ROWS = '.lx-go:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }';
+const ROOM = " margin-inline: -10px; padding-inline: 10px;";
 const PLANTS = [
-  ["the Events day buttons keep the outside ring", "events", false, { "/assets/css/flows-feeds.css": [["#evWeek :focus-visible { outline-offset: -2px; }", ""]] }],
-  ["the shared table's rows keep the outside ring on Rotation", "rotation", false, { "/assets/css/flows-lux.css": [[ROWS, ROWS.replace("-2px", "3px")]] }],
-  ["the shared table's rows keep the outside ring on Political", "political", false, { "/assets/css/flows-lux.css": [[ROWS, ROWS.replace("-2px", "3px")]] }],
+  ["the list on Flagged now leaves no room at its sides", "now", false, { "/assets/css/flows-lux-own.css": [[ROOM, ""]] }],
+  ["a heading on Flow network keeps the outside ring", "network", false, { "/assets/css/flows-lux-own.css": [['.pw-host .lx-ts:focus-visible { outline-offset: -2px; }', ".pw-host .lx-ts:focus-visible { outline-offset: 2px; }"]] }],
+  ["the shared table's rows keep the outside ring on Flagged now", "now", false, { "/assets/css/flows-lux.css": [[ROWS, ROWS.replace("-2px", "3px")]] }],
+  ["the shared table's rows keep the outside ring on Flow network", "network", false, { "/assets/css/flows-lux.css": [[ROWS, ROWS.replace("-2px", "3px")]] }],
+  ["the legs on Strategy leave no room at their side", "strategy", false, { "/assets/css/flows-strategy.css": [["margin: 4px -4px 0; padding: 0 4px; overflow: hidden; }", "margin: 4px 0 0; padding: 0; overflow: hidden; }"]] }],
+  ["the symbol field on the desk draws no ring", "desk", true, { "/assets/css/flows-desk.css": [[".dk-find:has(input:focus-visible) { outline: var(--focus-ring); outline-offset: 0; }", ""]] }],
   ["the shared table's rows keep the outside ring on the boards", "long", false, { "/assets/css/flows-lux.css": [[ROWS, ROWS.replace("-2px", "3px")]] }],
   ["Moves sector rows keep the outside ring", "moves", false, { "/assets/css/flows-moves.css": [[".mv-srow:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }", ".mv-srow:focus-visible { outline: var(--focus-ring); outline-offset: 3px; }"]] }],
   ["the Market drawings keep the outside ring", "market", false, { "/assets/css/flows-lux-market.css": [['.mk [role="group"]:focus-visible { outline: var(--focus-ring); outline-offset: -2px;', '.mk [role="group"]:focus-visible { outline: var(--focus-ring); outline-offset: 3px;']] }],
@@ -172,6 +176,10 @@ try {
     const tag = spec.id;
     const cut = cutOf(stops);
     const bare = bareOf(stops);
+    if (REPORT && plant) {
+      console.log(`planted, ${(plant.chip ? chipHidOf(stops) : cut.concat(bare)).length ? "caught" : "NOT CAUGHT"}: ${plant.name}`);
+      continue;
+    }
     if (chip) {
       ok(chipsOf(stops).length > 0, `${tag}: no overflowing expiry chip took focus on a phone`);
       ok(chipHidOf(stops).length === 0, `${tag}: ${chipHidOf(stops).length} focused expiry chips are left partly hidden in their strip`);
