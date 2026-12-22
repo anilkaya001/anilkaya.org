@@ -173,7 +173,7 @@
       }
       const box = clip(back, 0, top - 8, W, floor - top + 16);
       for (const r of runs) {
-        const line = pathOf(r.pts.map((p) => [X(p[0]), Y(p[1])])), tone = r.sign > 0 ? "up" : "down", x0 = f1(X(r.pts[0][0])), x1 = f1(X(r.pts[r.pts.length - 1][0]));
+        const line = pathOf(r.pts.map((p) => [X(p[0]), Y(p[1])])), tone = toneOf(r.sign), x0 = f1(X(r.pts[0][0])), x1 = f1(X(r.pts[r.pts.length - 1][0]));
         s("path", { d: line + `L${x1} ${zero}L${x0} ${zero}Z`, fill: r.sign > 0 ? fade(back, tone, 0.34, 0.05, nextId("f")) : fade(back, tone, 0.03, 0.16, nextId("f")), "clip-path": box }, back);
       }
       s("path", { class: "lx-rule-l", d: `M0 ${zero}H${W}` }, back);
@@ -204,7 +204,7 @@
       const grid = ticksOf(v0, v1, hold(Math.floor((floor - top) / 30), 1, 4)).filter((v) => v !== 0 && Y(v) >= top + 6 && Y(v) <= floor - (d.lu ? 24 : 4));
       for (const v of grid) s("path", { class: "lx-hair", d: `M0 ${Math.round(Y(v)) + 0.5}H${W}` }, svg);
       if (d.now && d.now.length > 1) beam(svg, smooth(d.now.filter((p) => p[0] >= d.lo && p[0] <= d.hi).map((p) => [X(p[0]), Y(p[1])])), { tone: "ice", w: 1.2, k: 0.25, clip: cut, dash: "1 4" });
-      for (const r of runs) beam(svg, pathOf(r.pts.map((p) => [X(p[0]), Y(p[1])])), { tone: r.sign > 0 ? "up" : "down", w: 2, k: r.sign > 0 ? 1 : 0.7, clip: cut });
+      for (const r of runs) beam(svg, pathOf(r.pts.map((p) => [X(p[0]), Y(p[1])])), { tone: toneOf(r.sign), w: 2, k: r.sign > 0 ? 1 : 0.7, clip: cut });
 
       const flags = [];
       if (finite(d.spot) && d.spot >= d.lo && d.spot <= d.hi) flags.push({ x: X(d.spot), w: wide("now " + F.px(d.spot), 500) + 6, spot: true, text: "now " + F.px(d.spot) });
@@ -327,7 +327,7 @@
     s("path", { class: "lx-rule-l", d: `M0 ${zero}H${W}` }, svg);
     if (finite(o.spot) && o.spot > lo && o.spot < hi) s("path", { class: "lx-rule-m", d: `M${Math.round(X(o.spot)) + 0.5} 3V${H - 3}` }, svg);
     for (const r of split(pts)) {
-      const line = pathOf(r.pts.map((p) => [X(p[0]), Y(p[1])])), tone = r.sign > 0 ? "up" : "down";
+      const line = pathOf(r.pts.map((p) => [X(p[0]), Y(p[1])])), tone = toneOf(r.sign);
       s("path", { d: line + `L${f1(X(r.pts[r.pts.length - 1][0]))} ${zero}L${f1(X(r.pts[0][0]))} ${zero}Z`, fill: hue(tone), "fill-opacity": r.sign > 0 ? 0.16 : 0.09, "clip-path": box }, svg);
       beam(svg, line, { tone, w: 1.4, k: r.sign > 0 ? 0.7 : 0.35, clip: box });
     }

@@ -97,7 +97,7 @@
         if (v === null || P.mins[i] === null) { pts.push(null); return; }
         const px = x(P.mins[i]), py = y(v), k = Math.min(1, Math.abs(py - mid) / (H / 2));
         pts.push([px, py]);
-        if (v) by[v > 0 ? "up" : "down"][k > 0.55 ? 2 : k > 0.22 ? 1 : 0] += `M${Math.round(px) + 0.5} ${mid}V${f1(py)}`;
+        if (v) by[toneOf(v)][k > 0.55 ? 2 : k > 0.22 ? 1 : 0] += `M${Math.round(px) + 0.5} ${mid}V${f1(py)}`;
       });
       for (const side of ["up", "down"]) by[side].forEach((d, i) => { if (d) s("path", { d, stroke: hue(side), "stroke-width": 1, "stroke-opacity": [0.3, 0.5, 0.8][i], fill: "none" }, svg); });
       const parts = runs(pts).filter((q) => q.length), d = parts.filter((q) => q.length > 1).map(smooth).join(""), end = parts.length ? parts[parts.length - 1][parts[parts.length - 1].length - 1] : null;

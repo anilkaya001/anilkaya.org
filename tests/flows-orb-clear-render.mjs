@@ -80,7 +80,7 @@ const CLEAR = () => {
       }
     }
   };
-  const skip = (e) => !e || e.closest("#fxOracle, #orcSlot, script, style, template, noscript, .visually-hidden, dialog:not([open])");
+  const skip = (e) => !e || e.closest("#fxOracle, #orcSlot, body > :is(.fx-ground, .fx-eave, .fx-yard, .fx-snow, .fx-sky), script, style, template, noscript, .visually-hidden, dialog:not([open])");
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
     const t = n.nodeValue.trim();

@@ -70,7 +70,7 @@
     const rail = okBody("rail");
     const calls = rail && rail.calls ? rail.calls : null;
     cards.push(meter("Feed calls, rail, last minute", calls ? calls.minuteTotal : null, calls ? calls.perMinute : null, {
-      format: whole, unit: "calls a minute", unread: "the rail was not read: " + whyOf("rail"),
+      format: whole, unit: "calls a minute", unread: rail ? "the rail sent no call count" : "the rail was not read: " + whyOf("rail"),
       source: "The rail's own enforced ceiling; past it a topic is degraded with reason budget. Key-wide per minute: " + DASH + " not measured, the feed's per-minute header never decrements. Feed ceiling: " + lineText(lines["uw.min"], true) + ".",
     }));
     const cap = capOf();
@@ -258,7 +258,7 @@
         format: whole, unit: "calls",
         unread: reading ? "last counter read " + trt(reading.at, now) + ", before today" : "no Tier 1 or focus tick has recorded the feed's counter yet",
       }),
-      bar("Rail, this minute", calls ? calls.minuteTotal : null, calls ? calls.perMinute : null, { format: whole, unit: "calls", unread: "the rail was not read: " + whyOf("rail") }),
+      bar("Rail, this minute", calls ? calls.minuteTotal : null, calls ? calls.perMinute : null, { format: whole, unit: "calls", unread: rail ? "the rail sent no call count" : "the rail was not read: " + whyOf("rail") }),
       rows.length ? mini("Feed calls today by caller", ["Caller", "Calls today"], rows, "callers") : line(DASH + " no ledger day, so the engines' own counts are not read"),
       ...mixTable(okBody("meta")),
       line("Cap: " + (!uw ? DASH + " the plan table has no line" : (uw.cap === null ? "no cap listed" : whole(uw.cap)) + " per " + uw.per + (uw.capFrom === "advisory" ? ", the working line" : "") + "; sources in Details")));

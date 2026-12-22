@@ -53,7 +53,7 @@
     n.bdK = r.t + "|" + r.dr + "|" + r.isNew;
     const d = r.dr, say = r.isNew ? "New" : d ? (d > 0 ? "\u25b2" : "\u25bc") + Math.abs(d) : BLANK;
     n.replaceChildren(h("i", { class: "bd-mv", "data-new": r.isNew ? "1" : null }, say));
-    n.title = r.isNew ? "Not on this board at the last session" : d ? "Moved " + times(Math.abs(d), "place") + (d > 0 ? " up" : " down") : "";
+    n.title = r.isNew ? "Not on this board at the last session" : d > 0 ? "Moved " + times(d, "place") + " up" : d < 0 ? "Moved " + times(-d, "place") + " down" : "";
   };
 
   const bare = (n, w, H, why) => { T.why(n, why); T.box(n, w, H, "none" + w + "|" + H, (svg) => s("path", { class: "lx-hair", d: `M0 ${Math.round(H / 2) + 0.5}H${w}` }, svg)); };
@@ -67,7 +67,7 @@
       v.forEach((q, i) => {
         const y = num(q);
         if (y === null || y === 0) return;
-        const k = Math.min(1, Math.abs(y) / 100), tone = y > 0 ? "up" : "down", d = `M${x0 + i * pitch + 0.5} ${mid}v${f1(-Math.sign(y) * Math.max(1, k * half))}`;
+        const k = Math.min(1, Math.abs(y) / 100), tone = toneOf(y), d = `M${x0 + i * pitch + 0.5} ${mid}v${f1(-Math.sign(y) * Math.max(1, k * half))}`;
         if (i === v.length - 1) s("path", { d, stroke: hot(tone), "stroke-width": 1.6, fill: "none" }, svg);
         else by[tone][k > 0.55 ? 2 : k > 0.25 ? 1 : 0] += d;
       });

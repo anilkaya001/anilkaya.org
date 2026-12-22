@@ -848,10 +848,10 @@
     const cells = [
       ["Distance", m === null ? DASH : Math.abs(m) < 5e-5 ? "at the money" : fmtPct(Math.abs(m), 1) + ((cc ? m > 0 : m < 0) ? " OTM" : " ITM")],
       ["Breakeven", side === "sc" && q.struct.family === "custom" ? fmt2(r.strike + r.bid) : fmt2(r.breakeven), isNum(r.cushionSigmas) === null ? null : fmtSd(r.cushionSigmas) + " away"],
-      ["Worst 5% average", bad === null ? DASH : usd(bad), null, bad === null ? r.__why || lawNote(r) : T("t-worst"), bad === null ? null : bad < 0 ? "down" : "up"],
+      ["Worst 5% average", bad === null ? DASH : usd(bad), null, bad === null ? r.__why || lawNote(r) : T("t-worst"), bad === null ? null : UI.lux.toneOf(bad)],
       ["Net delta", q.nd === null || q.nd === undefined ? DASH : deltaText(q.nd) + band, null, dashed(r) ? bandNote(r) : null],
       ["Options say", q.win === null ? DASH : fmtPct(q.win, 0) + " in profit", null, T("t-pq")],
-      ["Theta, a day", day === null ? DASH : usd(day), iv === null ? null : fmtPct(iv, 0) + " vol", null, day === null ? null : day > 0 ? "up" : "down"],
+      ["Theta, a day", day === null ? DASH : usd(day), iv === null ? null : fmtPct(iv, 0) + " vol", null, day === null ? null : UI.lux.toneOf(day)],
       ["Quoted spread", fmtPct(r.spread, 1), oi === null ? null : fmtInt(oi) + " open"],
       ["Next report", rd.state === "inside" ? F.day(rd.date) + ", inside" : rd.state === "outside" ? (rd.why === "fund" ? "none, a fund" : F.day(rd.date) + ", after") : "not known", null, reportLong(rd, r), rd.state === "inside" ? "warn" : null]];
     pairs.replaceChildren(...cells.map(([k, v, more, title, tone]) => h("div", { title: title || null }, h("dt", null, k), h("dd", { "data-tone": tone || null }, v, more ? h("small", null, more) : null))));
