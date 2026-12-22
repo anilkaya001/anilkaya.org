@@ -11,6 +11,8 @@ export const ATTRIB = Object.freeze({
   MAD: 1.4826,
   LABEL_SHARE: 0.6,
   LABEL_CHARS: 40,
+  YEAR_STEP: 0.25,
+  YEAR_EDGE: 4.25,
 });
 
 export const BASES = Object.freeze([null, "group", "industry", "sector", "funds"]);
@@ -41,6 +43,10 @@ export function othersMean(E, set, i, least = ATTRIB.OTHERS) {
   }
   return out;
 }
+
+const YEAR_BINS = 2 * (ATTRIB.YEAR_EDGE / ATTRIB.YEAR_STEP) + 2;
+
+export const yearBin = (z) => Math.min(YEAR_BINS - 1, Math.max(0, Math.floor(z / ATTRIB.YEAR_STEP) + YEAR_BINS / 2));
 
 export function sharedPart(E, set) {
   const W = E[set[0]].length;
@@ -107,7 +113,7 @@ export function buildSplit({ payload, market, names = [], funds = [], reacts = n
     const g = payload.g[i], stand = [[2, industry.get(lines[i]), ATTRIB.OTHERS], [3, sector.get(payload.sectors[payload.sec[i]]), ATTRIB.OTHERS]];
     return g >= 0 ? [[1, payload.groups[g].m, ATTRIB.OTHERS], ...stand] : stand;
   };
-  const out = { m: bpOf(Math.expm1(m[last])), inds, ind: lines.map((v) => (v ? inds.indexOf(v) : -1)), by: [], gl: [], ls: [], gs: [], os: [], o2: [], o3: [], bs: [], lr: [] };
+  const out = { m: bpOf(Math.expm1(m[last])), inds, ind: lines.map((v) => (v ? inds.indexOf(v) : -1)), by: [], gl: [], ls: [], gs: [], os: [], o2: [], o3: [], bs: [], lr: [], yr: new Array(YEAR_BINS).fill(0) };
   all.forEach((x, i) => {
     let by = 0, fit = null, side = null;
     for (const [code, set, least] of setsOf(i)) {
@@ -119,6 +125,7 @@ export function buildSplit({ payload, market, names = [], funds = [], reacts = n
     out.ls.push(fit ? at(slopeError(side, fit.e), 3) : 0);
     out.gs.push(fit ? at((1 - x.fit.r2) * fit.r2, 2) : 0);
     const e = fit ? fit.e : E[i], usual = at(typicalOf(e), 5), past = (n) => { let c = 0; for (const v of e) if (has(v) && Math.abs(v) >= (n * usual) / 1e5) c++; return c; };
+    if (i < N && usual > 0) for (const v of e) if (has(v)) out.yr[yearBin((v * 1e5) / usual)]++;
     out.os.push(usual);
     out.o2.push(usual > 0 ? past(2) : null);
     out.o3.push(usual > 0 ? past(3) : null);
@@ -245,7 +252,7 @@ export function ownColumns(payload, { market = null, change = null, elapsed = 0 
     const typical = typicalAt(s.os[i] === null ? null : s.os[i] / 1e5, heldOf({ share: { market: r2[i] / 100, group: s.gs[i] / 100 } }), q);
     z[i] = typical ? at(own[i] / 1e4 / typical, 2) : null;
   }
-  return { market: { t: payload.basis.market, chg: M }, t: payload.t.slice(), chg: chg.slice(0, N), own: own.slice(0, N), z: z.slice(0, N), span: span.slice(0, N), o2: s.o2.slice(0, N), o3: s.o3.slice(0, N), n: payload.n.slice(), reacted: Array.from(reacted.subarray(0, N), (v, i) => (v ? i : -1)).filter((i) => i >= 0) };
+  return { market: { t: payload.basis.market, chg: M }, t: payload.t.slice(), chg: chg.slice(0, N), own: own.slice(0, N), z: z.slice(0, N), span: span.slice(0, N), o2: s.o2.slice(0, N), o3: s.o3.slice(0, N), n: payload.n.slice(), year: Array.isArray(s.yr) ? s.yr.slice() : null, reacted: Array.from(reacted.subarray(0, N), (v, i) => (v ? i : -1)).filter((i) => i >= 0) };
 }
 
 function namesMark(names) {

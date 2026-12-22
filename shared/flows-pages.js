@@ -1260,6 +1260,7 @@ export function movesPage({ username = "" } = {}) {
     styles: ["/assets/css/flows-moves.css"],
     scripts: ["/assets/js/flows-fresh.js", "/assets/js/flows-rt.js", "/assets/js/flows-lux-moves.js", "/assets/js/flows-moves.js"],
     body: `
+  <i hidden data-defer="own" data-src="${v("/assets/js/flows-moves-own.js")}"></i>
   <p class="visually-hidden" id="mvStatus" role="status">Loading the universe\u2026</p>
   <div class="mv" id="mv" data-view="field">
     <div class="mv-title" data-fx-hero>

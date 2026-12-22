@@ -33,6 +33,7 @@ function battery(M) {
   const split = M.buildSplit(input()), payload = { ...FIX.payload, split };
   rule("the night's block is built, and the market's last session is a whole number of basis points", split !== null && split.m === FIX.last);
   if (!split) return bad;
+  rule("the year of own days is numpy's count of every day of every name, in quarters of its own typical day", same(split.yr, FIX.year) && split.yr.reduce((a, v) => a + v, 0) === FIX.payload.n.reduce((a, v) => a + v, 0));
   const views = new Map(FIX.expect.map((e) => [e.t, M.splitOf(payload, e.t)])), names = FIX.payload.t.concat(split.more.t);
   for (const e of FIX.expect) {
     const v = views.get(e.t), i = names.indexOf(e.t);
@@ -66,6 +67,7 @@ function battery(M) {
   });
   const night = M.ownColumns(payload);
   rule("with no later day the column is the night's own session", night !== null && night.market.chg === FIX.last && night.chg.every((v, i) => v === FIX.expect[i].last));
+  rule("the column carries that year, and none when the night has none", night !== null && same(night.year, FIX.year) && M.ownColumns({ ...payload, split: { ...split, yr: undefined } }).year === null);
 
   const v = views.get("SYA101"), others = mapOf({ SYA102: -0.02, SYA103: -0.03, SYA104: -0.3, SYA105: -0.02, SYA106: 0 });
   const calm = M.splitMove(v, { move: 0.001, market: 0.004, others }), wild = M.splitMove(v, { move: 0.25, market: 0.004, others }), part = (q, id) => q.parts.find((x) => x.id === id).v;
@@ -154,6 +156,9 @@ ok(LEAF.bpOf(-0.025) === -250 && LEAF.bpOf(0.00125) === 13 && LEAF.bpOf(-0.00005
 ok(["BANKS - DIVERSIFIED", "SEMICONDUCTORS", "REIT - RETAIL", "  Oil  &  gas ", "<b>x</b>", "", null, 7, "x".repeat(60)].map(LEAF.industryLabel).join("|") === "Banks|Semiconductors|REITs|Oil & gas|||||", "an industry's name is cut at its dash, set in sentence case, and refused when it is not a plain name");
 
 const PLANTS = [
+  ["the year of own days counts the funds too", [["if (i < N && usual > 0) for", "if (usual > 0) for"]]],
+  ["the year of own days is in returns, not in typical days", [["out.yr[yearBin((v * 1e5) / usual)]++", "out.yr[yearBin(v * 100)]++"]]],
+  ["a day beyond the last quarter is dropped from the year", [["if (has(v)) out.yr[yearBin((v * 1e5) / usual)]++", "if (has(v) && Math.abs((v * 1e5) / usual) < ATTRIB.YEAR_EDGE) out.yr[yearBin((v * 1e5) / usual)]++"]]],
   ["the group's mean includes the name itself", [["if (j !== i && has(E[j][t]))", "if (has(E[j][t]))"]]],
   ["a name is listed among its own others", [["others: set.filter((k) => k !== i).map(", "others: set.map("]]],
   ["the others' market parts are left in", [["beyond: bpOf(v) - timesHundredths(at(b, 2), M)", "beyond: bpOf(v)"]]],

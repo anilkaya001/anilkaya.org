@@ -336,22 +336,29 @@ export function reactionDays(days, events) {
   return [...out].sort();
 }
 
-export function windowsInside({ days, closes, breaks = [], reports = [] }, { sessions, move }) {
-  if (!Number.isInteger(sessions) || sessions < 1 || !fin(move) || !(move > 0)) return null;
-  const cut = new Set(breaks), told = new Set(reports), out = { sessions, windows: 0, separate: 0, inside: 0, share: null, held: 0, heldInside: 0 };
+export function windowsOf({ days, closes, breaks = [], reports = [] }, sessions) {
+  const cut = new Set(breaks), told = new Set(reports), out = [];
+  if (!Number.isInteger(sessions) || sessions < 1) return out;
   for (let i = 0; i + sessions < days.length; i++) {
     let whole = !cut.has(days[i]), report = false;
     for (let k = i; k <= i + sessions; k++) {
       if (!fin(closes[k]) || !(closes[k] > 0) || cut.has(days[k])) whole = false;
       if (k > i && told.has(days[k])) report = true;
     }
-    if (!whole) continue;
-    const within = Math.abs(closes[i + sessions] / closes[i] - 1) <= move;
-    out.windows++;
-    if (within) out.inside++;
-    if (report) { out.held++; if (within) out.heldInside++; }
+    if (whole) out.push({ at: i + sessions, from: days[i], to: days[i + sessions], move: closes[i + sessions] / closes[i] - 1, report });
   }
-  if (!out.windows) return out;
+  return out;
+}
+
+export function windowsInside(input, { sessions, move }) {
+  if (!Number.isInteger(sessions) || sessions < 1 || !fin(move) || !(move > 0)) return null;
+  const all = windowsOf(input, sessions), out = { sessions, windows: all.length, separate: 0, inside: 0, share: null, held: 0, heldInside: 0 };
+  if (!all.length) return out;
+  for (const w of all) {
+    const within = Math.abs(w.move) <= move;
+    if (within) out.inside++;
+    if (w.report) { out.held++; if (within) out.heldInside++; }
+  }
   out.share = out.inside / out.windows;
   out.separate = Math.max(1, Math.floor(out.windows / sessions));
   return out;

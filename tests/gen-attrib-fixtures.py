@@ -165,7 +165,7 @@ def reference(days, market, names, funds):
     N = len(names)
     sectors = sorted({x["sector"] for x in names if x["sector"]})
     groups = [[i for i, x in enumerate(names) if x["group"] == g] for g in (0, 1)]
-    out = []
+    out, year = [], np.zeros(36, dtype=int)
     for i, x in enumerate(rows):
         same = lambda key: [j for j, y in enumerate(names) if x.get(key) and y[key] == x[key]]
         if i >= N:
@@ -197,6 +197,9 @@ def reference(days, market, names, funds):
             "last": None if math.isnan(R[i][-1]) else units(math.expm1(R[i][-1]), 4), "others": [rows[j]["t"] for j in members if j != i],
             "named": x["set"] if i >= N and x["holds"] and not by else None,
         })
+        if i < N:
+            seen = e[~np.isnan(e)] / (usual / 1e5)
+            year += np.array([np.sum(seen < -4.25)] + [np.sum((seen >= a) & (seen < a + 0.25)) for a in np.arange(-4.25, 4.25, 0.25)] + [np.sum(seen >= 4.25)])
     payload = {
         "status": "ok", "sessionDate": days[-1], "basis": {"market": MARKET, "window": WINDOW, "from": days[0], "to": days[-1], "partners": 5},
         "t": [x["t"] for x in names], "sectors": sectors, "sec": [sectors.index(x["sector"]) if x["sector"] else -1 for x in names],
@@ -204,7 +207,7 @@ def reference(days, market, names, funds):
         "g": [x["group"] for x in names], "p": [[] for _ in names],
         "groups": [{"m": g, "r": 60, "sec": sectors.index(names[g[0]]["sector"])} for g in groups],
     }
-    return payload, out, units(math.expm1(m[-1]), 4)
+    return payload, out, units(math.expm1(m[-1]), 4), [int(v) for v in year]
 
 
 def hundredth(h, bp):
@@ -264,12 +267,12 @@ def columns(rng, rows, count):
 def main():
     here = Path(__file__).resolve()
     days, market, names, funds = build(7)
-    payload, rows, last = reference(days, market, names, funds)
+    payload, rows, last, year = reference(days, market, names, funds)
     rng = np.random.default_rng(99)
     out = {
         "provenance": {"generator": "tests/gen-attrib-fixtures.py", "sha256": hashlib.sha256(here.read_bytes()).hexdigest(), "numpy": np.__version__,
                        "note": "Synthetic returns only. The market fund's closes are invented and every other ticker is in the fixture namespace."},
-        "days": days, "market": market, "last": last, "reacts": REACTS,
+        "days": days, "market": market, "last": last, "year": year, "reacts": REACTS,
         "names": [{"t": x["t"], "sector": x["sector"], "industry": x["industry"], "breaks": x["breaks"], "closes": x["c"]} for x in names],
         "funds": [{"t": x["t"], "set": x["set"], "holds": x["holds"], "breaks": x["breaks"], "closes": x["c"]} for x in funds],
         "payload": payload, "expect": rows, "splits": splits(rng, rows), "columns": columns(rng, rows, len(names)),

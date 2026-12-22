@@ -43,7 +43,7 @@
 
   function told(s, ticker, F) {
     const out = [], label = soft(s.label);
-    if (s.missing === "few") out.push("Only " + s.priced + " of its " + s.of + " " + (s.by === "group" ? "group" : label || "group") + " names " + (s.live ? "are priced now." : "closed on this day."));
+    if (s.missing === "few") out.push((s.priced ? "Only " + s.priced + " of its " + s.of : "None of its") + " " + (s.by === "group" ? "group" : label || "group") + " names " + (s.live ? (s.priced > 1 ? "are" : "is") + " priced now." : "closed on this day."));
     if (s.missing === null && !s.by && !s.named) out.push(ticker + " follows no group closely enough to split further.");
     if (s.by === "industry" || s.by === "sector") out.push("In no group, so " + (s.by === "industry" ? "its line of business" : "its sector") + " stands in.");
     if (s.unpriced) out.push("No price for " + F.day(s.unpriced) + ", so this is " + F.day(s.day) + ".");
@@ -75,8 +75,13 @@
     return s.live ? words.map((w) => w + " \u00b7 " + o.clock(s.readAt)).concat(words).sort((a, b) => b.length - a.length) : words;
   }
 
+  function standOf(facts) {
+    const at = (k) => { const f = (facts || []).find((x) => Array.isArray(x) && x[0] === k); return f && f[1] ? String(f[1]) : null; }, year = at("Against the year"), one = at("Implied day");
+    return [year ? "In its year, " + year + "." : null, one ? "One implied day is " + one + "." : null].filter(Boolean).join(" ") || null;
+  }
+
   if (typeof document === "undefined") {
-    globalThis.__WhyTest = Object.freeze({ WHY, wordings, waterfall, made, told, soft, nameOf, lackOf, due, lines, LACK });
+    globalThis.__WhyTest = Object.freeze({ WHY, wordings, waterfall, made, told, soft, nameOf, lackOf, due, lines, standOf, LACK });
     return;
   }
 
@@ -108,12 +113,13 @@
     const list = h("dl", { class: "wy-fall" }, s.parts.map(row), h("div", { class: "wy-row is-total" }, h("dt", null, ticker), h("dd", { class: "wy-fig" }, h("b", { "data-tone": tone(s.move) }, pct(s.move)), ctx.size ? h("span", null, ctx.size) : null),
       h("dd", { class: "wy-track", "aria-hidden": "true", style: { "--z": String(fall.zero) } }, h("i", { "data-tone": tone(s.move), "data-sure": "1", style: { "--a": String(fall.total.a), "--b": String(fall.total.b) } }))));
     const open = s.parts.some((p) => p.sure === false), says = told(s, ticker, F), late = s.live && ctx.open && Date.now() - Date.parse(s.readAt) > WHY.LATE_MS;
+    if (ctx.stand) says.unshift(ctx.stand);
     if (late) says.unshift("No newer prices since " + F.time(s.readAt) + ".");
     const left = h("section", { class: "wy-c" }, list, open ? h("p", { class: "wy-key" }, h("i", { "aria-hidden": "true" }), "Hollow: the range holds zero, so the sign is not decided.") : null, says.length ? h("p", { class: "wy-say" }, says.join(" ")) : null);
 
     const usual = [["market", "the market", s.share.market], ["group", soft(label), s.share.group], ["own", s.named ? s.named.toLowerCase() : "its own", s.share.own]].filter((x) => x[0] !== "group" || s.by);
     left.append(h("div", { class: "wy-usual" }, h("h4", null, "What usually moves it"), h("span", { class: "wy-share", "aria-hidden": "true" }, usual.map((x) => h("i", { "data-part": x[0], style: { "--v": String(Math.max(0, x[2])) } }))),
-      h("ul", null, usual.map((x) => h("li", null, h("i", { "data-part": x[0], "aria-hidden": "true" }), h("b", null, F.pct(x[2] / 100, 0)), " ", x[1])))));
+      h("ul", null, usual.map((x) => h("li", null, h("i", { "data-part": x[0], "aria-hidden": "true" }), h("b", null, x[2] > 0 ? F.pct(x[2] / 100, 0) : "<1%"), " ", x[1])))));
 
     const mates = s.members.slice().sort((a, b) => Math.abs(b.beyond) - Math.abs(a.beyond) || (a.t < b.t ? -1 : 1)), most = wide.matches ? WHY.SHOWN : WHY.PHONE, top = Math.max(1, ...mates.map((m) => Math.abs(m.beyond)));
     const right = mates.length ? h("section", { class: "wy-c" }, h("header", { class: "wy-h" }, h("h4", null, label || "Its group"), h("span", null, s.priced + " of " + s.of + " others")),
@@ -153,7 +159,7 @@
         marks: s.parts.map((p) => ({ v: p.v / top, sure: p.sure !== false, tone: tone(p.v) })),
         lines: lines(s, { now: Date.now(), open: isOpen(), day: cellDay(), clock: (t) => F.time(t, false), short: (d) => F.day(d) }),
         say: "Why " + ticker + " moved " + pct(s.move) + " on " + F.day(s.day) + (s.live ? " at " + F.time(s.readAt) : "") + ": " + s.parts.map((p) => nameOf(s, p.id, false) + " " + pct(p.v)).join(", "),
-        info: (cell) => ({ title: "Why " + ticker + " moved", asOf: F.day(s.day) + (s.live ? ", " + F.time(s.readAt) : ", at the close"), node: panel(s, ticker, { open: isOpen(), report: s.reacted ? reportOf(raw.cardX(), s) : null, days: raw.days || null, size: s.day === cellDay() && cell && !cell.was && /implied days/.test(cell.note) ? cell.note : null }) }),
+        info: (cell) => ({ title: "Why " + ticker + " moved", asOf: F.day(s.day) + (s.live ? ", " + F.time(s.readAt) : ", at the close"), node: panel(s, ticker, { open: isOpen(), report: s.reacted ? reportOf(raw.cardX(), s) : null, days: raw.days || null, size: s.day === cellDay() && cell && !cell.was && /implied days/.test(cell.note) ? cell.note : null, stand: s.day === cellDay() && cell && !cell.was ? standOf(cell.facts) : null }) }),
       } : { note: LACK[lack](ticker), retry: lack === "failed" ? () => load(true) : null });
     }
 
@@ -173,7 +179,7 @@
     api.update = paint;
     api.stop = () => { api.dead = true; clearTimeout(timer); document.removeEventListener("visibilitychange", back); };
     document.addEventListener("visibilitychange", back);
-    styled.then(() => { if (!api.dead) load(false); });
+    styled.then((ok) => { if (ok && !api.dead) load(false); });
     return api;
   }
 

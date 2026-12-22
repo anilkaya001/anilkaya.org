@@ -454,3 +454,4 @@
 @media (prefers-reduced-motion: no-preference) {
   .flows-body[data-lux="1"]:not([data-lx-from]) .ft-hero { view-transition-name: lx-name; }
 }
+.flows-body[data-lux="1"] .ln-wait { margin: 0; padding: 0 14px; color: var(--label-3); font: var(--lx-f-label); }

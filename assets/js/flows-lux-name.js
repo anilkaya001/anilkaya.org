@@ -314,7 +314,8 @@
     n.dataset.info = UI.info(() => {
       const c = n.lnc || {}, info = n.parentNode && n.parentNode.lnInfo, own = info && typeof info[id] === "function" ? info[id]() || {} : {};
       if (c.split && c.split.info) return c.split.info(c);
-      return { asOf: c.live && NOW.row ? F.time(NOW.row.at) : null, title: own.title || c.label + (c.unit ? " " + c.unit : ""), lead: own.lead || [c.lack, c.lead].filter(Boolean).join(" ") || null, facts: (own.facts || []).concat(c.facts || []), notes: (own.notes || []).concat(own.lead && c.lead ? [c.lead] : []) };
+      const again = c.again ? h("button", { class: "ui-btn", type: "button", onclick: (e) => { e.currentTarget.disabled = true; c.again(); } }, "Retry") : null;
+      return { node: again, asOf: c.live && NOW.row ? F.time(NOW.row.at) : null, title: own.title || c.label + (c.unit ? " " + c.unit : ""), lead: own.lead || [c.lack, c.lead].filter(Boolean).join(" ") || null, facts: (own.facts || []).concat(c.facts || []), notes: (own.notes || []).concat(own.lead && c.lead ? [c.lead] : []) };
     });
     return n;
   }
@@ -363,9 +364,12 @@
 
   const TOTAL = { v: null }, SPLIT = { ticker: null, v: null, last: null };
   function split(ticker, v) {
+    const was = SPLIT.v;
     SPLIT.ticker = ticker;
     SPLIT.v = v;
     if (NOW.card) { if (NOW.paint && NOW.card.ticker === ticker) NOW.paint(); } else if (SPLIT.last && SPLIT.last[0].isConnected) paintCells(...SPLIT.last);
+    const open = document.querySelector('.ln-cell[data-cell="day"][aria-expanded="true"]');
+    if (open && (!v.marks || !was || was.say !== v.say)) UI.openInfo(open);
   }
   function marks(list) {
     const W = 6, H = 13, mid = H / 2, svg = s("svg", { class: "ln-m", viewBox: "0 0 " + (list.length * W + 1) + " " + H, width: list.length * W + 1, height: H, "aria-hidden": "true" });
@@ -386,7 +390,7 @@
   }
   function paintCells(host, cells, info, label) {
     const day = SPLIT.v && (!NOW.card || NOW.card.ticker === SPLIT.ticker) ? cells.find((c) => c.id === "day") : null;
-    if (day) { day.split = SPLIT.v.marks ? SPLIT.v : null; day.lack = SPLIT.v.note || null; }
+    if (day) { day.split = SPLIT.v.marks ? SPLIT.v : null; day.lack = SPLIT.v.note || null; day.again = SPLIT.v.retry || null; }
     SPLIT.last = [host, cells, info, label];
     let row = host.querySelector(":scope > .ln-strip");
     if (!row) { row = h("div", { class: "ln-strip", role: "group" }); host.replaceChildren(row); }
@@ -690,8 +694,27 @@
     return h("div", { class: "ln-sig" }, el, list);
   }
 
+  const yearly = (cd) => cd && cd.engine && Array.isArray(cd.engine.structures) && (cd.engine.expiries || []).some((e) => e.sessions >= 3) && bars(cd).px.length > 2 * LEAST && Boolean(document.querySelector('i[data-defer="days"]') && document.querySelector('i[data-defer="sheets"]'));
+  function days(c, cd, X) {
+    const el = h("div", { class: "lx-plot lx-bleed lx-cardplot" }, h("p", { class: "ln-wait" }, "Reading the year."));
+    Promise.all([UI.defer("sheets"), UI.defer("days")]).then(() => window.FlowsUI.daysLike && window.FlowsUI.daysLike.ready).then(() => {
+      const box = el.closest(".ftg-card"), D = window.FlowsUI.daysLike, v = box && D ? D.card(el, { card: cd, cardX: X, eng: cd.engine, hist: null }) : null;
+      if (!box) return;
+      const put1 = (q, t) => { const n = box.querySelector(q); if (n) n.textContent = t; };
+      put1(".ftg-sub", v ? v.sub : "");
+      put1(".ftg-f", v ? v.fig : DASH);
+      put1(".ftg-u", v ? v.unit : "no fitted expiry to price");
+      if (!v) return;
+      put1(".ftg-foot", v.foot);
+      put1(":scope > .visually-hidden", c.title + ", " + v.sub + ". " + v.fig + " " + v.unit + ". " + v.foot);
+      const row = box.querySelector(".lx-cells");
+      if (row) row.replaceChildren(...v.cells.map((x) => cell(...x)));
+    });
+    return el;
+  }
+
   const BODY = {
-    signal, volatility: term, flow, earnings: reports, range, gamma: book,
+    signal, days, volatility: term, flow, earnings: reports, range, gamma: book,
     positioning: (c) => line((c.path || []).map((r) => r[1]), { label: "Short volume over " + (c.path || []).length + " sessions" + (num(c.mean) === null ? "" : " against a mean of " + F.pct(c.mean, 0)), refs: [{ v: c.mean, t: num(c.mean) === null ? "" : "mean " + F.pct(c.mean, 0) }], from: c.path && c.path.length ? F.day(c.path[0][0]) : "", to: c.path && c.path.length ? F.day(c.path[c.path.length - 1][0]) : "" }),
     premium: (c) => line(c.values, { label: c.said, refs: [{ v: 0 }, { v: c.mid, t: "median " + signedPts(c.mid) }], area: true, tone: "ice", smooth: false, from: c.from, to: c.to }),
     skew: (c) => line(c.values, { label: c.said, refs: [{ v: c.mid, t: "median " + signedPts(c.mid) }], tone: "ice", from: c.from, to: c.to }),
@@ -719,6 +742,7 @@
     const more = others(cd, x && x.cardX), out = [];
     for (const c of list) if (!c.missing) out.push(c); else if (more.length) out.push(more.shift());
     while (out.length < room && more.length) out.splice(Math.min(2, out.length), 0, more.shift());
+    if (room > 6 && out.length && yearly(cd)) out.push({ id: "days", title: "Days like this", sub: "", fig: { text: "", tone: "flat" }, unit: "", cells: [["Priced", ""], ["Separate", ""], ["On a report", ""]], foot: "" });
     const t = now(cd);
     if (t) {
       const cal = document.getElementById("ftCal"), by = cal ? passed([cal.dataset.past, cal.dataset.sessions].join(",").split(","), cd.sessionDate, t.session) : 0;
