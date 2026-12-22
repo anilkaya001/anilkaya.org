@@ -158,6 +158,8 @@ async function sheets(page, { most = 99, keys = false, only = null } = {}) {
 
 const lookWall = (page, want) => page.evaluate((w) => {
   const bad = [], t = (c, m) => { if (!c && !bad.includes(m)) bad.push(m); }, all = (q, r = document) => [...r.querySelectorAll(q)];
+  const small = all(".lw-r, .lw-more, button.lw-ch").filter((n) => n.getBoundingClientRect().height < 24 || n.getBoundingClientRect().width < 24);
+  t(!small.length && document.querySelectorAll("h1").length === 1, small.length + " targets of the wall are under 24 px");
   const secs = all(".lw-c"), links = all(".lw-c a.lw-r").map((a) => new URL(a.href).searchParams.get("t"));
   t(secs.length > 1 && links.length > 20 && new Set(links).size === links.length, "each name is on the wall once");
   const held = secs.map((s) => ({ name: s.getAttribute("aria-label"), n: all("a.lw-r", s).length, more: Number((s.querySelector(".lw-more") || { textContent: "0" }).textContent.replace("+", "")), said: Number(s.querySelector(".lw-ch i").textContent) }));
@@ -232,6 +234,7 @@ await clean("the chart arrives, phone", () => wait("phone"));
 await clean("no name, desk", () => wall("desk"));
 await clean("no name, wide", () => wall("wide"));
 await clean("no card, desk", () => bare("desk"));
+await clean("a card on its way, desk", () => bare("desk", { api: (r) => (r === "card" ? { body: { status: "pending" } } : null) }));
 await clean("no history, desk", () => thin("desk"));
 await clean("an expiry on a phone", () => expiry("phone"));
 

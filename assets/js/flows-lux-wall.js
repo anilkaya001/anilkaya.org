@@ -4,7 +4,7 @@
   const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
   const known = (xs) => (Array.isArray(xs) ? xs.filter((v) => num(v) !== null) : []);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const YEAR = Math.sqrt(252), FUNDS = "Funds", ROW = 19, HEAD = 46, GAP = 14, LEAST = 92;
+  const YEAR = Math.sqrt(252), FUNDS = "Funds", ROW = 24, HEAD = 52, GAP = 14, LEAST = 92;
 
   function median(xs) {
     const v = known(xs).sort((a, b) => a - b), m = v.length >> 1;
@@ -36,6 +36,11 @@
       return { name, rows: list, cap: list.reduce((a, r) => a + (r.cap || 0), 0), up: moved.length ? moved.filter((r) => r.chg > 0).length / moved.length : null, mid: median(list.map((r) => r.m)) };
     });
     return out.sort((a, b) => (b.name === FUNDS) - (a.name === FUNDS) || b.cap - a.cap || (a.name < b.name ? -1 : 1));
+  }
+
+  function seatOf(u, t) {
+    const i = u && u.status === "ok" && Array.isArray(u.t) ? u.t.indexOf(t) : -1, at = (cols) => Object.fromEntries(Object.entries(cols).map(([k, xs]) => [k, num(xs[i])]));
+    return i < 0 ? null : { v: 1, ticker: t, status: "ok", lite: true, depth: "universe", sessionDate: u.sessionDate, generatedAt: u.generatedAt, sector: (u.sectors || [])[(u.sec || [])[i]] || null, n: u.n, rank: i + 1, u: at(columns(u)), pct: at(u.pct || {}), why: "pending", gate: null };
   }
 
   function plan(W, H, all, open) {
@@ -109,7 +114,7 @@
     }).filter(Boolean) })).filter((d) => d.rows.length);
   }
 
-  const model = Object.freeze({ columns, groups, plan, shown, lit, cells, deck, median, FUNDS });
+  const model = Object.freeze({ seatOf, columns, groups, plan, shown, lit, cells, deck, median, FUNDS });
   if (typeof document === "undefined") { globalThis.__WallTest = model; return; }
 
   const UI = window.FlowsUI, L = UI && UI.lux;
@@ -138,7 +143,7 @@
     const tell = (r) => { say.textContent = r ? r.t + (nameOf(r.t) ? " " + nameOf(r.t) : "") + ", " + pct(r.chg) + (r.m === null ? "" : ", " + (Math.abs(r.m) < 0.05 ? "<0.1" : F.px(Math.abs(r.m), 1)) + " implied days") + (r.ed === null ? "" : ", reports in " + r.ed + (r.ed === 1 ? " session" : " sessions")) + "." : S.open ? S.open + ", " + all.find((g) => g.name === S.open).rows.length + " names: value, move in implied days, change." : rest; };
     const retry = o.retry ? h("button", { class: "ft-gbtn", type: "button", onclick: () => location.reload() }, "Retry") : null;
     host.classList.add("lw");
-    host.replaceChildren(h("header", { class: "lw-h" }, h("h1", { class: "lw-t", id: "ftPickerT" }, o.title), say, retry, back), box);
+    host.replaceChildren(h("header", { class: "lw-h" }, h("div", { class: "lw-t", id: "ftPickerT", role: "heading", "aria-level": "1" }, o.title), say, retry, back), box);
 
     const line = (r, named) => { const a = h("a", { class: "lw-r" + (named ? " is-named" : ""), href: href(r.t), tabindex: "-1", "data-tone": r.chg === null ? null : toneOf(r.chg), style: { "--k": lit(r.m).toFixed(2) }, title: [nameOf(r.t), r.chg === null ? "its change is not in the screen" : ""].filter(Boolean).join(", ") || null, "aria-label": r.t + (nameOf(r.t) ? ", " + nameOf(r.t) : "") + ", " + (r.chg === null ? "its change is not in the screen" : pct(r.chg)) }, h("b", null, r.t), named ? h("span", null, nameOf(r.t)) : null, named ? h("em", null, r.cap === null ? "" : F.money(r.cap)) : null, named ? h("em", null, r.m === null ? "" : r.m !== 0 && Math.abs(r.m) < 0.05 ? "<0.1" : F.signed(r.m, 1)) : null, h("i", null, pct(r.chg))); a.lwr = r; return a; };
     function block(p, phone) {
@@ -200,6 +205,7 @@
 
   const held = { u: null };
   const screen = () => held.u || (held.u = get("/api/flows/universe"));
+  const seat = (t) => screen().then((u) => seatOf(u, t));
   const panel = (d) => h("article", { class: "ftg-card lw-card", "aria-label": d.title }, h("div", { class: "ftg-ch" }, h("h3", null, d.title), h("span", { class: "ftg-sub" }, d.sub)), h("div", { class: "lw-list", role: "list" }, d.body));
 
   function measures(d) {
@@ -225,5 +231,5 @@
     return row.length > 0;
   }
 
-  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { luxWall: Object.freeze({ wall, lite, model }) }));
+  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { luxWall: Object.freeze({ wall, lite, seat, model }) }));
 })();

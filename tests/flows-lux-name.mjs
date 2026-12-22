@@ -250,7 +250,7 @@ function judgeWall(W, N) {
       const p = W.plan(w, hh, gs, null), parts = p.cols.flatMap((c) => c.parts);
       t(parts.length === gs.length && gs.every((g) => parts.filter((q) => q.g === g).length === 1), "every sector has its place at every size");
       t(p.across >= 1 && (w < 760 || p.across * 92 + (p.across - 1) * 14 <= w + 1 || p.across === Math.ceil(gs.length / 2)), "no column is narrower than a name and its change");
-      if (w >= 760) for (const c of p.cols) { const tall = sum(c.parts.map((q) => 46 + q.rows * 19)) + 14 * (c.parts.length - 1); t(tall <= hh + 0.5 || c.parts.every((q) => q.rows === 3), "no column is taller than the window"); }
+      if (w >= 760) for (const c of p.cols) { const tall = sum(c.parts.map((q) => 52 + q.rows * 24)) + 14 * (c.parts.length - 1); t(tall <= hh + 0.5 || c.parts.every((q) => q.rows === 3), "no column is taller than the window"); }
       for (const q of parts) { const s = W.shown(q.g, q); t(s.list.length + s.more === q.g.rows.length && s.list.length + (s.more ? 1 : 0) <= q.rows * q.sub, "what is not shown is counted"); }
       if (hh === 1360) { const now = sum(parts.map((q) => W.shown(q.g, q).list.length)); if (w > 760) { t(now >= seen, "a wider window never shows fewer names"); seen = now; } }
     }
@@ -258,6 +258,7 @@ function judgeWall(W, N) {
     t(open.cols.length === 1 && open.cols[0].parts[0].rows * open.cols[0].parts[0].sub >= gs[1].rows.length, "an opened sector shows every name it has");
   }
   t(W.groups({ status: "pending" }, null, null).length === 0 && W.groups(null, null, null).length === 0, "no screen, no wall");
+  { const u = makeScreen(9, 60), i = 23, s = W.seatOf(u, u.t[i]); t(s && s.lite && s.ticker === u.t[i] && s.rank === 24 && s.sessionDate === LAST && s.sector === (SECTORS[u.sec[i]] || null) && Object.keys(u.cols).every((k) => (u.cols[k][i] === null ? s.u[k] === null : near(s.u[k], u.cols[k][i] / u.units[k][1]))) && W.seatOf(u, "SYX999") === null && W.seatOf({ status: "pending" }, "SYA100") === null, "a card on its way is read from the screen\u2019s own row"); }
   t(W.lit(0) < W.lit(0.7) && W.lit(0.7) < W.lit(1.5) && W.lit(4) === W.lit(1.5) && W.lit(-1) === W.lit(1) && W.lit(null) > 0.5 && W.lit(0) >= 0.55, "brightness is the size of the move, and the quietest name can still be read");
 
   const u = makeScreen(7, 300), C = W.columns(u), M = { F, place: N.place, placed: N.placed, quant: N.quant }, card = { ticker: "SYA101", lite: true, u: { chg: 0.0138, iv30: 0.3, iv30p: 0.32, ed: 40, vrp: 0.03 } }, cells = W.cells(card, C, M);
@@ -323,6 +324,7 @@ const WRONG = [
   [SHEETS, /gap stays a gap/, ["num(p[0]) !== null && p[1] !== null", "num(p[0]) !== null"]],
   [SHEETS, /never fills a gap/, ["x === null ? null : (a[", "(a["]],
   [SHEETS, /loses its last clause/, ['parts.slice(0, n).join("") + "."', 'parts.slice(0, n + 1).join("")']],
+  [WALL, /the screen\u2019s own row/, ["[k, num(xs[i])]", "[k, num(xs[i + 1])]"]],
   [WALL, /units the screen states/, ["v / scale", "v * scale"]],
   [WALL, /implied by the previous close/, ["chg / (iv / YEAR)", "chg / iv"]],
   [WALL, /on the wall once/, ["if (!seen.has(t) && ", "if ("]],

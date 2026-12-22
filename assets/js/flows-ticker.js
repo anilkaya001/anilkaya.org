@@ -3321,7 +3321,7 @@
     setGlance(false);
     heroEl.hidden = true;
     pickerEl.hidden = false;
-    pickerEl.replaceChildren(h("header", { class: "lw-h" }, h("h1", { class: "lw-t", id: "ftPickerT" }, o.title), h("p", { class: "lw-say" }, o.why || "Loading the names.")));
+    pickerEl.replaceChildren(h("header", { class: "lw-h" }, h("div", { class: "lw-t", id: "ftPickerT", role: "heading", "aria-level": "1" }, o.title), h("p", { class: "lw-say" }, o.why || "Loading the names.")));
     try {
       await UI.defer("wall", { when: "now", el: pickerEl, label: "The names" });
       return await window.FlowsUI.luxWall.wall(pickerEl, o);
@@ -3357,7 +3357,7 @@
     heroIdentity(card, $("ftHeroSub"));
     $("ftHeroFlags").replaceChildren(...(behind(card) ? [staleChip(card, staleState(card)[0])] : []),
       info("this name", () => ({ title: card.ticker + (card.nm ? SEP + card.nm : ""), asOf: "Session " + card.sessionDate, lead: card.depth === "quote" ? "One read of the feed\u2019s screener row for this name." : "No option chain was read for this name this session.",
-        facts: [["Sector", card.sector], ["Type", card.type], ["Size", card.rank ? "#" + card.rank + " of " + card.n : null], ["No card because", card.why === "gated" ? "the earnings gate" : "outside this session\u2019s coverage"]] })));
+        facts: [["Sector", card.sector], ["Type", card.type], ["Size", card.rank ? "#" + card.rank + " of " + card.n : null], ["No card because", card.why === "gated" ? "the earnings gate" : card.why === "pending" ? "it publishes with tonight\u2019s run" : "outside this session\u2019s coverage"]] })));
     paintPrice(card, true);
     parkVerdict();
     gridEl.hidden = true;
@@ -3754,6 +3754,7 @@
       return;
     }
     if (!card) return;
+    if (card.status === "pending" && walled()) card = (await soft(UI.defer("wall", { when: "now", el: pickerEl, label: "The screen\u2019s row" }).then(() => window.FlowsUI.luxWall.seat(ticker)))) || card;
     if ((card.status && card.status !== "ok") || !(card.panels || card.lite)) { await absentCard(ticker, card); return; }
     fetchTape(ticker);
     paintFreshness(card);
