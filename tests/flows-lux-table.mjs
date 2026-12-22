@@ -35,7 +35,8 @@ function judgePure(T) {
     const over = full - W, give = full - low;
     t(full <= W || low > W || got.every((g, i) => Math.abs((at[i].min - g.min) - (at[i].min - least(at[i])) * over / give) < 1.0001), "each gives its part, by what it has to give");
     t(got.every((g) => g.w === `minmax(${g.min}px, 1fr)`), "and its track is as wide as it says");
-    t(cols.every((c) => got.some((g) => g.k === c.k) || (c.p > 0 && sum(at.concat(c), least) > W) || cols.some((d) => (d.p < c.p || (d.p === c.p && d.k < c.k)) && !got.some((g) => g.k === d.k))), "none leaves whose least width fits");
+    t(cols.every((c) => got.some((g) => g.k === c.k) || (c.p > 0 && sum(at.concat(c), (q) => q.min) > W) || cols.some((d) => (d.p < c.p || (d.p === c.p && d.k < c.k)) && !got.some((g) => g.k === d.k))), "none leaves that fits at its full width");
+    t(at.every((c) => !c.p) || full <= W, "no column is squeezed to keep one that may leave");
   }
   for (let H = 30; H < 700; H += 7) for (const row of [22, 24, 44]) {
     let n = 1;
@@ -265,7 +266,8 @@ async function judgePage(o = {}) {
 
 const PURE = [
   ["columns dropped from the front", [["(cols[a].p || 0) - (cols[b].p || 0) || a - b", "(cols[b].p || 0) - (cols[a].p || 0) || a - b"]]],
-  ["the gap forgotten", [["const need = least(cols[i]) + gap;", "const need = least(cols[i]);"]]],
+  ["the gap forgotten", [["const need = (cols[i].min || 0) + gap;", "const need = cols[i].min || 0;"]]],
+  ["a column that may leave kept by squeezing the others", [["const need = (cols[i].min || 0) + gap;", "const need = least(cols[i]) + gap;"]]],
   ["the least width forgotten", [["least = (c) => c.lo || c.min || 0", "least = (c) => c.min || 0"]]],
   ["a column squeezed past its least width", [["Math.min(1, over / give)", "1.4 * over / give"]]],
   ["a track that keeps its old width", [["w: c.w ? c.w.replace(c.min + \"px\", min + \"px\") : c.w", "w: c.w"]]],
