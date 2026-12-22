@@ -413,7 +413,7 @@
         const b = picks[k], why = !suits(l, S.tf) ? "Daily and weekly sizes only." : missing(l), live = l === on && !!S.far && !why;
         b.setAttribute("aria-pressed", String(live));
         if (why) b.setAttribute("aria-disabled", "true"); else b.removeAttribute("aria-disabled");
-        b.title = why || (l === on ? "Hide the " : "Show the ") + l.label.toLowerCase();
+        b.title = why || (l !== on ? "Show the " : l.lay ? "Hide the " : "Loading the ") + l.label.toLowerCase();
       });
     }
 

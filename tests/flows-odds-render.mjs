@@ -174,6 +174,29 @@ async function battery(patch = {}, only = null) {
     await w.close();
   });
 
+  await run("live", async () => {
+    const spot = "BARS.api = window.FlowsUI.bars.mount(host, {", shown = { ...patch, "flows-ticker.js": [...(patch["flows-ticker.js"] || []), [spot, "window.__glance = () => GLANCE.mount; " + spot]] };
+    for (const [size, view] of [["desk", SIZE.desk], ["phone", SIZE.phone], ["phone", [320, 640]]]) {
+      const w = await open(size, { patch: shown, view });
+      await w.page.evaluate(async (t) => {
+        const U = window.FlowsUI;
+        window.FlowsUI = Object.freeze({ ...U, freshFrom: null, freshness: Object.freeze({ ...U.freshness, market: () => ({ open: true }) }), rt: Object.freeze({ ...U.rt, on: () => () => {}, fresh: () => ({ state: "live", session: null }), quote: () => ({ price: 142.5, prevClose: 140, tapeTime: new Date().toISOString() }), gex: () => ({ gOi: -97.5e6, at: Date.now(), lagS: 1 }), alerts: () => null, prints: () => null }) });
+        await window.FlowsUI.defer("live");
+        window.FlowsUI.tickerLive.start({ t, LIVE: {}, glance: window.__glance, take: () => {}, quote: () => null });
+      }, NAME);
+      await beat(w.page, 8);
+      if (SHOTS) await w.page.screenshot({ path: path.join(SHOTS, "live-" + view[0] + ".png") });
+      const r = await w.page.evaluate(() => {
+        const box = (e) => { const g = document.createRange(); g.selectNodeContents(e); const b = g.getBoundingClientRect(); return { t: e.textContent, l: b.left, r: b.right, y0: b.top, y1: b.bottom }; }, seen = (e) => !!e && e.getClientRects().length > 0 && Number(getComputedStyle(e).opacity) > 0, panel = document.querySelector(".ft-gchart").getBoundingClientRect();
+        const note = document.querySelector(".ftg-gx"), n = seen(note) ? box(note) : null, all = [...document.querySelectorAll(".ftg-rh, .ftg-railbox svg text, .fb-read > *, .fb-chip, .ftg-xchip")].filter(seen).map(box);
+        return { n, last: seen(document.querySelector(".ftg-live")), hit: n ? all.filter((o) => o.l < n.r && o.r > n.l && o.y0 < n.y1 - 2 && o.y1 > n.y0 + 2).map((o) => o.t) : null, in: !!n && n.l >= panel.left && n.r <= panel.right, count: all.length };
+      });
+      rule("live " + view[0] + ": THE DEALERS' GAMMA NOW STANDS BY ITS OWN COLUMN AND ON NO OTHER WORD, AND THE LAST PRICE IS LEFT TO THE HEADER", !!r.n && /now \u2212\$97\.5M/.test(r.n.t) && !r.last && r.hit.length === 0 && r.in && r.count > 4, JSON.stringify(r));
+      rule("live " + view[0] + ": NOTHING FAILED", w.errors.length === 0, w.errors[0]);
+      await w.close();
+    }
+  });
+
   await run("legend", async () => {
     for (const size of ["phone", "tablet"]) {
       const w = await open(size, { patch, cookie: "1d|0|sma:20,sma:50,ema:12,ema:26" }), f = await facts(w.page), head = f.texts.find((t) => t.t === "Implied finish at or above");
@@ -197,6 +220,12 @@ async function battery(patch = {}, only = null) {
     await w.page.mouse.click(X(6), y); await w.page.mouse.move(4, 4); await beat(w.page, 6);
     const held = await line();
     rule("dear: NOR A PINNED ONE, AND ITS CROSS STAYS IN REACH", held.right <= held.free - 3 && held.lost === 0 && held.said.at(-1) === "×" && (await cross(w.page)) >= 24, JSON.stringify(held));
+    await w.page.setViewportSize({ width: 1376, height: 900 }); await beat(w.page, 8);
+    const n2 = await facts(w.page), c2 = n2.canvas;
+    await w.page.mouse.move(c2.x + n2.X0 + (w.use.model.report.session - 0.5) * ((n2.plot - n2.X0) / (n2.view.to - 260)), c2.y + 0.3 * c2.h); await beat(w.page, 4);
+    const slim = await line();
+    if (SHOTS) await w.page.screenshot({ path: path.join(SHOTS, "dear-slim.png") });
+    rule("dear: ON A NARROWER CHART WHAT DOES NOT FIT IS OUT OF SIGHT, AND NOT ON THE CHIPS UNDER IT", slim.lost > 0 && slim.out && slim.right <= slim.free - 3 && slim.said.some((t) => /% finish at or above$/.test(t)), JSON.stringify(slim));
     rule("dear: NOTHING FAILED", w.errors.length === 0, w.errors[0]);
     await w.close();
     for (const view of [[390, 844], [320, 640]]) {
@@ -222,7 +251,7 @@ async function battery(patch = {}, only = null) {
 
   await run("late", async () => {
     const w = await open("desk", { patch, hold: /flows-ticker-odds\.js/ }), one = await facts(w.page), place = (f) => [f.canvas.x, f.canvas.y, f.canvas.w, f.canvas.h].map(Math.round).join();
-    rule("late: THE CANDLES STAND WITHOUT IT", one.view.to - 260 <= 4 && one.pick.on === "false");
+    rule("late: THE CANDLES STAND WITHOUT IT, AND THE SWITCH SAYS IT IS ON ITS WAY", one.view.to - 260 <= 4 && one.pick.on === "false" && one.pick.title === "Loading the odds", one.pick.title);
     w.gate.go(); await beat(w.page, 14);
     const two = await facts(w.page);
     rule("late: AND THE FIELD JOINS THEM WITH NOTHING ELSE MOVING", two.view.to - 260 > 20 && two.pick.on === "true" && place(one) === place(two) && Math.abs(one.pick.x - two.pick.x) < 0.5, [place(one), place(two), one.pick.x, two.pick.x, two.view.to].join(" "));
@@ -263,6 +292,9 @@ if (!ONLY) for (const [name, group, patch] of [
   ["a long reading run into the column's heading", "dear", { "flows-bars.css": [["height: 1lh; row-gap: 14px; clip-path: inset(-6px -4px); max-width: calc(100% - 180px);", ""]] }],
   ["what does not fit left standing on the chips", "dear", { "flows-bars.css": [["height: 1lh; row-gap: 14px; clip-path: inset(-6px -4px); max-width", "height: 1lh; max-width"]] }],
   ["a cross cut to the height of its line", "phone", { "flows-lux-name.css": [["height: 1lh; clip-path: inset(-6px -4px); white-space: nowrap;", "height: 1lh; overflow: hidden; white-space: nowrap;"]] }],
+  ["the last price of an open market printed over the headings", "live", { "flows-ticker-live.js": [["if (a.hidden !== (!lv || within)) a.hidden = !lv || within;", "if (a.hidden !== !lv) a.hidden = !lv;"]] }],
+  ["the gamma of an open market left in the headings' row", "live", { "flows-lux-name.css": [[".is-cdl .ftg-gx { position: absolute; font: var(--lx-f-micro);", ".is-cdl .ftg-gx { font: var(--lx-f-micro);"]] }],
+  ["a switch that offers to hide what has not come", "late", { "flows-bars.js": [[" : l.lay ? \"Hide the \" : \"Loading the \")", " : \"Hide the \")"]] }],
   ["a keyboard thrown off the cross by a repaint", "desk", { "flows-bars.js": [["if (had) (read.querySelector(\"button\") || canvas).focus({ preventScroll: true });", ""]] }],
   ["a cross a finger misses", "phone", { "flows-bars.css": [[".fb-read .fb-unpin::after { content: \"\"; position: absolute; inset: -5px -11px -17px; }", ""]] }],
   ["a chance that goes with its note", "dear", { [PAGE]: [["h(\"span\", { class: \"fb-soft\" }, \" finish at or above\")));", "h(\"span\", { class: \"fb-soft\" }, \" finish at or above\" + (beside(m) && \", \" + beside(m)))));"], ["if (m.p !== null && beside(m)) out.push(", "if (false) out.push("]] }],

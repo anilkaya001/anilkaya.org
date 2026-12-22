@@ -326,7 +326,7 @@
         const wideAs = tight ? wing : Math.max(...names.map(wide)) + 10 + wing, right = x1 - xc >= wideAs + 10, edge = right ? xc + 7 + wideAs : xc - 6, note = "last quote", told = (right ? x1 - xc : LOOK.COVER * (xc - x0)) >= wide(note) + 10;
         const out = (i) => (told && rungs[i].last ? 13 : 0), at = rungs.map((r) => G.Y(r.px) + (right ? 0 : r.p > 0.505 ? 8 : -8)), kept = clear(rungs, at), ys = place(kept.map((i) => at[i]), LOOK.GAP, L.price.y0 + 8 + out(0), L.price.y1 - 8 - out(end));
         const hand = mark !== null && mark >= G.n ? G.X(mark) : null, swell = ridgeOf(L), from = hand + swell < L.x1 ? hand : hand - swell, over = hand !== null && from + swell > edge - wideAs - 8 && from < edge + 8;
-        if (!over) kept.forEach((i, j) => { const up = out(i) && !i, down = out(i) && i; boxes.push([edge - wideAs, ys[j] - (up ? 21 : 8), edge, ys[j] + (down ? 21 : 8)]); });
+        if (!over) kept.forEach((i, j) => boxes.push([edge - wideAs, ys[j] - 8 - (i ? 0 : out(i)), edge, ys[j] + 8 + (i ? out(i) : 0)]));
         if (!over) set = () => kept.forEach((i, j) => {
           ctx.textAlign = "right";
           if (!tight) halo(ctx, G, names[i], edge - wing - 10, ys[j], C.ink);
