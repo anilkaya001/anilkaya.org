@@ -91,6 +91,20 @@
   .room__p { font-size: 26px; line-height: 36px; }
   .room__note { font-size: 18px; line-height: 27px; }
 }
+@media (max-width: 1199.98px) {
+  .day__rows { margin-top: 10px; }
+  .day__rows::before { opacity: 0.3; }
+  .market { height: 49px; }
+  .market__text, .market[data-side] .market__text { position: static; display: flex; flex-flow: row wrap; justify-content: space-between; gap: 0; height: auto; line-height: 20px; }
+  .market__text::after { content: ""; order: 2; flex-basis: 100%; }
+  .market__city, .market__status, .tk { background: none; box-shadow: none; }
+  .market__city { order: 1; font: 500 15px / 20px var(--font-text); }
+  .market__quote, .tk:not(.tk--note) { display: contents; }
+  .tk__now { order: 1; }
+  .market__status, .tk__asof { order: 3; font: var(--t-12); }
+  .tk__cur { display: none; }
+  .market__bar { top: auto; bottom: 5px; }
+}
 @media (max-width: 767.98px) {
   .hero { top: calc(var(--safe-t) + 72px); }
   .hero__title { font-size: clamp(40px, 12.8vw, 76px); line-height: 1.06; }
@@ -106,18 +120,6 @@
   .disclaimer { position: static; }
   .disclaimer__summary { font: var(--t-12); }
   .disclaimer__body { left: 0; right: 0; width: auto; }
-  .day__rows { margin-top: 10px; }
-  .day__rows::before { opacity: 0.3; }
-  .market { height: 49px; }
-  .market__text, .market[data-side] .market__text { position: static; display: flex; flex-flow: row wrap; justify-content: space-between; gap: 0; height: auto; line-height: 20px; }
-  .market__text::after { content: ""; order: 2; flex-basis: 100%; }
-  .market__city, .market__status, .tk { background: none; box-shadow: none; }
-  .market__city { order: 1; font: 500 15px / 20px var(--font-text); }
-  .market__quote, .tk:not(.tk--note) { display: contents; }
-  .tk__now { order: 1; }
-  .market__status, .tk__asof { order: 3; font: var(--t-12); }
-  .tk__cur { display: none; }
-  .market__bar { top: auto; bottom: 5px; }
   .day__foot { font: var(--t-12); flex-wrap: nowrap; }
   .room { flex-direction: column; align-items: stretch; justify-content: flex-start; padding-top: calc(var(--safe-t) + 84px); }
   .room__say { width: auto; }

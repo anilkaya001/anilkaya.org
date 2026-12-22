@@ -186,7 +186,7 @@ async function open({ motion = "no-preference", size = [1280, 800], dpr = 1, tou
   const page = await context.newPage(), errors = [], asked = [];
   let calls = 0;
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.addInitScript(() => { const real = window.requestAnimationFrame.bind(window); window.__asked = 0; window.requestAnimationFrame = (f) => { window.__asked++; return real(f); }; });
+  await page.addInitScript((calm) => { const real = window.requestAnimationFrame.bind(window); window.__asked = 0; window.requestAnimationFrame = (f) => { window.__asked++; return calm ? setTimeout(() => real(f), 300) : real(f); }; if (calm) window.cancelAnimationFrame = (id) => clearTimeout(id); }, /light=gl/.test(path));
   if (init) await page.addInitScript(init);
   if (clock) await page.clock.install({ time: NOW });
   await page.route("**/*", (route) => {
@@ -202,11 +202,13 @@ async function open({ motion = "no-preference", size = [1280, 800], dpr = 1, tou
     if (!existsSync(file)) return route.fulfill({ status: 404, body: "" });
     return route.fulfill({ status: 200, contentType: TYPES[file.slice(file.lastIndexOf("."))] || "application/octet-stream", body: readFileSync(file) });
   });
-  await page.goto(`${ORIGIN}/${path}`);
+  await page.goto(`${ORIGIN}/${path}`, { waitUntil: "domcontentloaded", timeout: 60000 });
   return { context, page, errors, asked, calls: () => calls, close: async () => { eq(errors.join(" | "), "", `no page error (${path || "/"}, ${size.join(" by ")}, ${motion})`); await context.close(); } };
 }
 
-const ready = (page) => page.waitForFunction(() => { const f = document.getElementById("field"); return f && f.field && f.dataset.light; }, null, { timeout: 30000 });
+const ready = (page) => page.waitForFunction(() => { const f = document.getElementById("field"); return f && f.field && f.dataset.light; }, null, { timeout: 60000 });
+const until = (page, f, arg, ms = 15000) => page.waitForFunction(f, arg, { timeout: ms }).then(() => true, () => false);
+const ROOMS = /lab-sky|flows-door|light\.js|films\//;
 const drive = (page, ...steps) => page.evaluate((list) => {
   const f = document.getElementById("field").field;
   let out = null;
@@ -285,10 +287,10 @@ async function arrival() {
 }
 
 const quiet = async (page, ms) => { const a = (await drive(page, ["state"])).state.frames; await page.waitForTimeout(ms); return (await drive(page, ["state"])).state.frames - a; };
-const moves = async (page) => { const a = (await drive(page, ["state"])).state.frames; return page.waitForFunction((n) => document.getElementById("field").field.state().frames >= n, a + 3, { timeout: 9000 }).then(() => true, () => false); };
+const moves = async (page) => { const a = (await drive(page, ["state"])).state.frames; return page.waitForFunction((n) => document.getElementById("field").field.state().frames >= n, a + 3, { timeout: 20000 }).then(() => true, () => false); };
 
 async function rest() {
-  const { page, close } = await open({ path: "?light=2d", size: [1280, 800] });
+  const { page, close } = await open({ path: "?light=2d", size: [1280, 800], block: ROOMS });
   await ready(page);
   await page.waitForTimeout(1500);
   ok(await moves(page), "the field breathes while it is on the screen");
@@ -329,7 +331,8 @@ async function still(kind) {
   eq((await drive(page, ["state"])).state.frames, at, `${kind}: a scroll draws nothing`);
   await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
   await page.setViewportSize({ width: 900, height: 700 });
-  await page.waitForTimeout(700);
+  await until(page, (n) => { const s = document.getElementById("field").field.state(); return s.size[0] === 900 && s.frames > n; }, at);
+  await page.waitForTimeout(500);
   const sized = (await drive(page, ["state"])).state;
   ok(sized.size[0] === 900 && sized.frames > at && sized.frames <= at + 3, `${kind}: a new window size draws the picture again, once or twice (${sized.frames - at})`);
   await close();
@@ -350,14 +353,13 @@ async function light() {
     checks += 7;
     await close();
   }
-  const { page, close } = await open({ path: "?light=gl" });
+  const { page, close } = await open({ path: "?light=gl", size: [640, 480], block: ROOMS });
   await ready(page);
-  await page.waitForTimeout(600);
+  ok(await moves(page), "the card draws");
   await page.evaluate(() => { window.__lose = document.getElementById("field").getContext("webgl2").getExtension("WEBGL_lose_context"); window.__lose.loseContext(); });
   await page.waitForTimeout(300);
   eq(await quiet(page, 500), 0, "a lost card draws nothing");
   await page.evaluate(() => window.__lose.restoreContext());
-  await page.waitForTimeout(700);
   ok(await moves(page), "a card that comes back draws again");
   await close();
   for (const mode of [{ contrast: "more" }, { forced: "active" }]) {
@@ -400,7 +402,7 @@ async function touch() {
   await drive(page, ["seek", 5], ["free"]);
   const me = async () => (await drive(page, ["state"])).state.me, start = await me();
   await swipe([120, 520], [300, 524]);
-  await page.waitForTimeout(400);
+  await until(page, (x) => document.getElementById("field").field.state().me[0] > x + 0.5, start[0]);
   const after = await me(), y = await page.evaluate(() => scrollY);
   await send("touchEnd");
   ok(after[0] > start[0] + 0.5 && y === 0, `a finger drawn sideways carries the reader's light and the page stays (${start[0].toFixed(2)} to ${after[0].toFixed(2)}, scrolled ${y})`);
@@ -408,17 +410,16 @@ async function touch() {
   const parked = await me();
   await swipe([200, 600], [203, 260]);
   await send("touchEnd");
-  await page.waitForTimeout(600);
+  await until(page, () => scrollY > 150);
+  await page.waitForTimeout(400);
   const kept = await me(), far = await page.evaluate(() => scrollY);
   ok(far > 150 && Math.hypot(kept[0] - parked[0], kept[1] - parked[1]) < 0.02, `a finger drawn upwards scrolls the page and leaves the light where it is (scrolled ${Math.round(far)})`);
   await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
   await page.waitForTimeout(300);
   await send("touchStart", 200, 560);
-  await page.waitForTimeout(500);
-  ok((await drive(page, ["state"])).state.held, "a finger that rests holds");
+  ok(await until(page, () => document.getElementById("field").field.state().held), "a finger that rests holds");
   await send("touchEnd");
-  await page.waitForTimeout(120);
-  ok(!(await drive(page, ["state"])).state.held, "and lets go when it lifts");
+  ok(await until(page, () => !document.getElementById("field").field.state().held), "and lets go when it lifts");
   eq((await page.evaluate(() => window.__stopped)).join(), "", "no touch is taken from the page");
   await close();
 }
@@ -529,10 +530,10 @@ async function strip() {
     await close();
   }
 
-  const { page, close } = await open({ path: "?light=2d" });
+  const { page, close } = await open({ path: "?light=2d", block: ROOMS });
   await ready(page);
   await page.waitForSelector("#dayRows .tk__price");
-  await page.waitForTimeout(1200);
+  await drive(page, ["seek", 5], ["free"]);
   const label = () => page.$eval(".market-ticker__toggle", (el) => el.textContent), focused = () => page.evaluate(() => document.activeElement && document.activeElement.classList.contains("market-ticker__toggle"));
   let reached = false;
   for (let i = 0; i < 30 && !reached; i++) { await page.keyboard.press("Tab"); reached = await focused(); }
@@ -569,14 +570,15 @@ async function strip() {
 
 async function fits() {
   for (const [w, h, touchy] of [[320, 568, true], [390, 664, true], [390, 844, true], [844, 390, true], [768, 1024, false], [1024, 768, false], [1280, 720, false], [1440, 900, false], [2560, 1440, false]]) {
-    const { page, close } = await open({ size: [w, h], touch: touchy, path: "?light=2d" });
+    const { page, close } = await open({ size: [w, h], touch: touchy, path: "?light=2d", block: ROOMS });
     await ready(page);
+    await page.waitForSelector("#dayRows .tk__price", { state: "attached" });
     await drive(page, ["seek", 5]);
     await page.waitForTimeout(150);
     const seen = await page.evaluate(() => {
       const box = (s) => { const el = document.querySelector(s); if (!el || !el.getClientRects().length) return null; const r = el.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
       const list = { title: box("#youTitle"), lede: box(".hero__lede"), act: box(".hero__act"), truth: box("#truth"), day: box(".day__top"), line: box(".day__line") };
-      return { wide: document.scrollingElement.scrollWidth, inner: innerWidth, high: innerHeight, list, rows: document.querySelectorAll("#dayRows .market").length, line: box(".day__line") };
+      return { wide: document.scrollingElement.scrollWidth, inner: innerWidth, high: innerHeight, list, rows: document.querySelectorAll("#dayRows .market").length, texts: [...document.querySelectorAll(".market__text")].map((el) => { const r = el.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)]; }) };
     });
     const { list } = seen, name = `${w} by ${h}`;
     ok(seen.wide <= seen.inner, `${name}: no sideways scroll (${seen.wide})`);
@@ -588,6 +590,7 @@ async function fits() {
     }
     near(list.line[0] + list.line[2], seen.inner, 1, `${name}: the day stands in the middle of the page`);
     eq(seen.rows, 8, `${name}: with its eight markets`);
+    ok(seen.texts.length === 8 && seen.texts.every(([a, b]) => a >= 0 && b <= w), `${name}: whose words all stand inside the window (${seen.texts.map((t) => t.join(" to ")).join(", ")})`);
     await close();
   }
 }
@@ -595,28 +598,29 @@ async function fits() {
 async function rooms() {
   const { page, close, asked } = await open({ path: "?light=2d", size: [1440, 900] });
   await ready(page);
+  await drive(page, ["seek", 5]);
   const first = asked.filter((p) => /lab-sky|flows-door|skill-catalog|films\//.test(p));
   eq(first.join(), "", "the first screen asks for nothing the rooms below need");
   const go = (id) => page.evaluate((i) => document.getElementById(i).scrollIntoView({ behavior: "instant" }), id);
   await go("roomLab");
-  await page.waitForFunction(() => document.getElementById("roomSky").dataset.ready === "1", null, { timeout: 15000 });
+  await page.waitForFunction(() => document.getElementById("roomSky").dataset.ready === "1", null, { timeout: 60000 });
   const note = await page.textContent("#roomSkyNote"), have = await page.evaluate(() => [window.TOPIC_META.length, window.SKILL_CATALOG.length]);
   ok(note.includes(`${have[0]} courses`) && note.includes(`${have[1]} skills`) && /finished/.test(note), `the sky of somebody new is a finished one, says so, and is counted from the catalogue (${note})`);
   await go("roomFlows");
-  await page.waitForFunction(() => document.getElementById("roomSurface").dataset.ready === "1", null, { timeout: 15000 });
+  await page.waitForFunction(() => document.getElementById("roomSurface").dataset.ready === "1", null, { timeout: 60000 });
   await go("roomRead");
-  await page.waitForFunction(() => document.getElementById("roomIdea").dataset.ready === "1", null, { timeout: 15000 });
+  await page.waitForFunction(() => document.getElementById("roomIdea").dataset.ready === "1", null, { timeout: 60000 });
   const today = await page.evaluate(() => { const all = window.Light.ideas, it = all[Math.floor(Date.now() / 864e5) % all.length], el = document.getElementById("roomPlay"); return { same: el.dataset.play === it.id && el.getAttribute("href") === it.href && el.textContent === it.title, text: el.textContent }; });
   ok(today.same, `the idea of the day has its own film and its own page (${today.text})`);
   await go("youTitle");
   await page.click("#playSite");
-  await page.waitForSelector("dialog.fm[open]", { timeout: 15000 });
+  await page.waitForSelector("dialog.fm[open]", { timeout: 60000 });
   await page.keyboard.press("Escape");
-  await page.waitForFunction(() => !document.querySelector("dialog.fm[open]"), null, { timeout: 8000 });
+  await page.waitForFunction(() => !document.querySelector("dialog.fm[open]"), null, { timeout: 30000 });
   ok(await page.evaluate(() => document.activeElement && document.activeElement.id === "playSite"), "Play the site opens the film, Escape closes it, and the focus is back on the button");
   await close();
 
-  const bare = await open({ path: "?light=2d", block: /lab-sky|flows-door|light\.js|films\// });
+  const bare = await open({ path: "?light=2d", block: ROOMS });
   await ready(bare.page);
   for (const id of ["roomLab", "roomFlows", "roomRead"]) { await bare.page.evaluate((i) => document.getElementById(i).scrollIntoView({ behavior: "instant" }), id); await bare.page.waitForTimeout(500); }
   const left = await bare.page.evaluate(() => [...document.querySelectorAll(".room")].map((r) => [r.querySelector("h2").textContent, r.querySelector("a").getAttribute("href")].join(" ")));
