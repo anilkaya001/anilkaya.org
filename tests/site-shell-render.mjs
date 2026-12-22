@@ -331,7 +331,7 @@ async function outlierPage(browser, { patch = null, sizes = ["d", "m", "s", "w"]
     need(got.near === page0.href, `${at}: the beam stands on ${got.near}`);
     need(got.lead === T.said(page0.said, best).join(" "), `${at}: "${got.lead}"`);
     need(Math.hypot(got.foot[0] - got.dot[0], got.foot[1] - got.dot[1]) < 1.5, `${at}: the beam misses its page by ${Math.hypot(got.foot[0] - got.dot[0], got.foot[1] - got.dot[1]).toFixed(1)} px`);
-    need(Math.hypot(got.you[0] - got.foot[0], got.you[1] + 7 - got.top) < 1.5, `${at}: the point does not stand at the head of its beam`);
+    need(Math.hypot(got.you[0] - got.foot[0], (got.you[1] + got.you[2]) / 2 - got.top) < 1.5, `${at}: the point does not stand at the head of its beam`);
     need(got.top < got.dot[1] - 60, `${at}: the point is not far from the line`);
     need(got.letters.every(([c]) => rest.includes(c)) && got.letters.length >= Math.min(rest.length, 4), `${at}: the letters on the beam are ${got.letters.map(([c]) => c).join("")}`);
     need(got.letters.every(([, y], i, all) => !i || y - all[i - 1][1] >= 18), `${at}: two letters on the beam touch`);
