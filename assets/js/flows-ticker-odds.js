@@ -2,7 +2,7 @@
   "use strict";
 
   const LINES = Object.freeze([0.05, 0.25, 0.5, 0.75, 0.95]);
-  const LOOK = Object.freeze({ ROOMY: 420, PITCH: 14, WIDEST: 9, LEAST: 26, WEEKS: 14, HEAD: 34, LAG: 2, LIGHT: 0.68, EASE: 0.92, FAINT: 0.55, HATCH: 5, PAD: 0.05, SNAP: 4, OPEN: 420, WAIT: 1100, DARK: 0.0005 });
+  const LOOK = Object.freeze({ ROOMY: 420, PITCH: 14, WIDEST: 9, LEAST: 26, WEEKS: 14, HEAD: 34, LAG: 2, LIGHT: 0.68, EASE: 0.92, FAINT: 0.55, HATCH: 5, PAD: 0.05, SNAP: 4, OPEN: 420, WAIT: 250, DARK: 0.0005 });
   const DAY = 86400;
   const fin = (v) => typeof v === "number" && Number.isFinite(v);
   const secs = (iso) => Date.parse(iso + "T00:00:00Z") / 1000;

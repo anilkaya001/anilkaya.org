@@ -213,6 +213,7 @@
     document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href, onload: done, onerror: done }));
   });
 
+  for (const { dataset: d } of document.querySelectorAll('i[data-defer="odds"]')) for (const [as, href] of [["script", d.src], ["style", d.css]]) if (href) document.head.append(Object.assign(document.createElement("link"), { rel: "preload", as, href }));
   const layer = document.querySelector('i[data-defer="odds"]') ? UI.defer("odds", { when: "now" }).then(() => window.FlowsUI.odds) : null;
 
   const WHY = Object.freeze({
@@ -697,7 +698,7 @@
 
     const redo = () => { if (S.b && !S.dead) rebuild(S.view === S.home); };
     const met = layer && layer.then((o) => o.attach({ S, plot, canvas, slot, note, opts, redo, paint, keep: () => writePref(S) })).then((l) => { if (S.dead) l.destroy(); else { lay = l; redo(); } }).catch(console.error);
-    Promise.all([styled, met && Promise.race([met, new Promise((done) => setTimeout(done, 1500))])]).then(() => { S.styled = true; if (S.b) paint(); });
+    Promise.all([styled, met && Promise.race([met, new Promise((done) => setTimeout(done, 800))])]).then(() => { S.styled = true; if (S.b) paint(); });
     chrome();
     load();
 

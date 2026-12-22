@@ -84,7 +84,7 @@ const browser = await chromium.launch();
 async function open({ use = card(), daily = DAILY, x = { status: "pending" }, mutate = {}, viewport = { width: 1440, height: 820 }, touch = false, cookie = null, hash = "", motion = false, missing = [], designed = false } = {}) {
   const ctx = await browser.newContext({ viewport, reducedMotion: motion ? "no-preference" : "reduce", hasTouch: touch, isMobile: touch });
   if (cookie !== null) await ctx.addCookies([{ name: "fx_bars", value: encodeURIComponent(cookie), url: "https://example.test/flows/" }]);
-  const page = await ctx.newPage(), errors = [], asked = [];
+  const page = await ctx.newPage(), errors = [], asked = [], together = [];
   page.setDefaultTimeout(15000);
   page.on("pageerror", (e) => errors.push(String(e)));
   const api = {
@@ -106,6 +106,7 @@ async function open({ use = card(), daily = DAILY, x = { status: "pending" }, mu
     if (u.pathname.startsWith("/assets/")) {
       const f = path.join(ROOT, u.pathname);
       if (/odds/.test(u.pathname)) asked.push(u.pathname);
+      if (u.pathname === ODDS_BUNDLE) { for (let i = 0; i < 40 && asked.length < 3; i++) await new Promise((done) => setTimeout(done, 25)); together.push(asked.length); }
       if (missing.includes(u.pathname) || !fs.existsSync(f)) return route.fulfill({ status: 404, body: "" });
       if (mutate[u.pathname]) return route.fulfill({ contentType: MIME[path.extname(f)], body: applyTransforms(fs.readFileSync(f, "utf8"), mutate[u.pathname], u.pathname) });
       return route.fulfill({ path: f, contentType: MIME[path.extname(f)] || "application/octet-stream" });
@@ -120,7 +121,7 @@ async function open({ use = card(), daily = DAILY, x = { status: "pending" }, mu
   await page.goto("https://example.test/flows/ticker/?t=AAPL" + hash, { waitUntil: "load" });
   await page.waitForFunction(() => { const c = document.querySelector(".fb-canvas"), a = c && window.FlowsUI.bars.of(c.closest(".fb").parentNode); return a && a.scene() && !c.hidden; }, null, { timeout: 25000 });
   await settle(page);
-  return { page, errors, asked, use, close: () => ctx.close() };
+  return { page, errors, asked, together, use, close: () => ctx.close() };
 }
 const settle = (page) => page.evaluate(async () => {
   const frames = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 25))));
@@ -154,7 +155,8 @@ const SECTIONS = {
     const w = await open({ mutate, viewport: { width: 1760, height: 960 } }), { page } = w, m = modelOf(w.use), H = horizonOf(m, null), fan = LINES.map((p) => Array.from({ length: H.s }, (_, j) => quantile(m, j + 1, 1 - p)));
     let f = await facts(page), G = geometry(f);
     const n = f.n, mid = (j) => G.X(n + j + 0.5), end = G.X(n + H.s);
-    await rule("the field's three files are asked for once, with the chart", () => same(w.asked, [ODDS_BUNDLE, ODDS_JS, ODDS_CSS]) && !w.errors.length);
+    await rule("they leave together, not each on the one before", () => same(w.together, [3]));
+    await rule("the field's three files are asked for once, with the chart", () => same(w.asked.slice().sort(), [ODDS_CSS, ODDS_BUNDLE, ODDS_JS].sort()) && !w.errors.length);
     await rule("the horizon is the sound expiry nearest thirty sessions and one slot is one session on both sides", () => H.expiry === "2026-10-16" && H.s === 38 && f.pick.value === H.expiry && f.light && f.on === "true" && near(end, f.L.x1 - (f.view.to - n - H.s) * f.px, 0.01));
     await rule("candles take about three fifths of the opening view and the field two", () => { const past = n - f.view.from; return near(past / (past + H.s), 0.6, 0.02) && near(f.px * (past + f.view.to - n), f.L.x1 - f.L.x0, 0.01); });
     await rule("the price scale holds the visible candles and the 5 to 95 per cent range", () => { const low = Math.min(...DAILY.l.slice(Math.floor(f.view.from))), high = Math.max(...DAILY.h.slice(Math.floor(f.view.from))); return f.dom[0] <= Math.min(low, fan[4][37]) && f.dom[1] >= Math.max(high, fan[0][37]) && f.dom[1] - f.dom[0] < 1.3 * (Math.max(high, fan[0][37]) - Math.min(low, fan[4][37])); });
@@ -531,6 +533,7 @@ if (process.env.ODDS_SECTION !== "none") {
 }
 
 const PLANTS = [
+  ["the field's files asked for one after another", "field", { [BARS_JS]: [["of document.querySelectorAll('i[data-defer=\"odds\"]')) for (const [as, href]", "of []) for (const [as, href]"]] }],
   ["the light drawn upside down", "field", { [ODDS_JS]: [["(_, r) => top - ((r + 0.5) * (top - low)) / rows)", "(_, r) => low + ((r + 0.5) * (top - low)) / rows)"]] }],
   ["the light worked out again for every frame", "field", { [ODDS_JS]: [["if (b > a && !(film.a <= a && film.b >= b && film.rows >= (film.b - film.a) * per)) {", "if (b > a) {"]] }],
   ["the light kept at its first scale", "field", { [ODDS_JS]: [["if (b > a && !(film.a <= a && film.b >= b && film.rows >= (film.b - film.a) * per)) {", "if (b > a && !film.rows) {"]] }],
@@ -564,7 +567,7 @@ const PLANTS = [
   ["a field that outlives its chart", "states", { [BARS_JS]: [["if (S.dead) l.destroy(); else { lay = l; redo(); }", "lay = l; redo();"]] }],
   ["old curves drawn over newer prices", "states", { [ODDS_JS]: [["if (behind >= LOOK.LAG && (model.ok || model.why === \"moved\")) return SAY.late(behind);", ""]] }],
   ["a fault in the field that takes the chart with it", "states", { [ODDS_JS]: [["      if (broken && f !== ahead) return none;\n", "      if (broken || f !== none) return f(...a);\n"]] }],
-  ["a chart that waits for the field for ever", "states", { [BARS_JS]: [["met && Promise.race([met, new Promise((done) => setTimeout(done, 1500))])", "met"]] }],
+  ["a chart that waits for the field for ever", "states", { [BARS_JS]: [["met && Promise.race([met, new Promise((done) => setTimeout(done, 800))])", "met"]] }],
   ["a withheld move drawn as a step's line", "weekly", { [ODDS_JS]: [["if (!r.step) put(", "if (false) put("]] }],
   ["the page's record of the report never read", "weekly", { [ODDS_JS]: [["term: x.term || null, now:", "term: null, now:"]] }],
   ["a report after the close dated by the session that trades on it", "states", { [ODDS_JS]: [["e.eventDay === r.date && e.date < r.date ? e.date : null", "null"]] }],
