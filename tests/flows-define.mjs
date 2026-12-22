@@ -18,8 +18,9 @@ const words = (s) => s.trim().split(/\s+/).length;
 const U = W.universe({ n: 120, seed: 17 });
 
 const PRINTED = [["Net calls", "netCalls"], ["Net puts", "netPuts"], ["0DTE", "odte"], ["Flow bias", "bias"], ["Breadth", "breadth"], ["Put/Call", "pc"], ["30-day implied", "iv30"], ["IV percentile", "ivp"], ["IV rank", "ivrank"], ["Max pain", "pain"], ["Call wall", "callWall"], ["Put wall", "putWall"], ["Gamma flip", "flip"], ["Dealer \u03b3", "gex"], ["Short interest", "si"],
-  ["Next report", "report"], ["Relative volume", "rvol"], ["Market value", "mcap"], ["Implied less realised", "vrp"], ["25\u0394 put less call", "skew"], ["At the money", "atm"], ["Move, in typical days", "days"], ["Score", "score"], ["Agreement", "agr"], ["Conviction", "agr"], ["Side unknown", "noSide"], ["Bought, ask side", "askShare"], ["Sold, bid side", "bidSide"], ["Win % (implied)", "win"], ["Premium \u00f7 collateral", "ratio"], ["  RSI : ", "rsi"], ["MAX PAIN.", "pain"],
-  ["Next report, not confirmed", "report"], ["30-day implied, 23:16 TRT", "iv30"], ["Implied, 5 days", "move"], ["Implied, 9 sessions", "move"], ["Day change, 23:16 TRT", "chg"]];
+  ["Next report", "report"], ["Relative volume", "rvol"], ["Market value", "mcap"], ["Implied less realised", "vrp"], ["25\u0394 put less call", "skew"], ["At the money", "atm"], ["Move, in typical days", "days"], ["Score", "score"], ["Agreement", "agr"], ["Conviction", "agr"], ["Side unknown", "noSide"], ["Bought, ask side", "bought"], ["Sold, bid side", "bidSide"], ["Win % (implied)", "win"], ["Premium \u00f7 collateral", "ratio"], ["  RSI : ", "rsi"], ["MAX PAIN.", "pain"],
+  ["Next report, not confirmed", "report"], ["30-day implied, 23:16 TRT", "iv30"], ["Day change, 23:16 TRT", "chg"], ["One deviation, 5 sessions", "move5"], ["Implied, 10 sessions", "move10"], ["10d move", "move10"], ["Implied, 1 session", "move1"], ["Dealer gamma, all expiries", "gex"], ["Nearest 8, per 1%", "gexNear"], ["Touches it on the way", "touch"], ["Quotes allow", "quotes"], ["All 11 sectors", "sectorNet"], ["Bid and ask", "quote"]];
+const UNKEYED = ["Implied, 5 days", "Implied, 9 sessions", "Bought, bid side", "Calls, last hour", "IV rank, 9 days"];
 
 function battery(D) {
   const fails = [], check = (c, m) => { if (!c) fails.push(m); }, same = (a, b, m) => { try { assert.deepEqual(a, b); } catch { fails.push(m + " (got " + JSON.stringify(a) + ", wanted " + JSON.stringify(b) + ")"); } };
@@ -42,6 +43,7 @@ function battery(D) {
     same(D.keyOf(k), k, k + ": it is found by its own name");
   }
   for (const [label, k] of PRINTED) same(D.keyOfLabel(label), k, "the printed label \u201c" + label + "\u201d");
+  for (const label of UNKEYED) same(D.keyOfLabel(label), null, "a label that says another side, day or horizon borrows no definition: \u201c" + label + "\u201d");
   same([D.keyOfLabel("Weather"), D.keyOfLabel(""), D.keyOfLabel(null), D.keyOf("weather"), D.keyOf("__proto__"), D.askable("constructor"), D.askable("weather", W.A)], [null, null, null, null, null, null, null], "a label the site does not define is not explained");
   for (const [k, d] of all) if (d.col && !["chg", "ivdays"].includes(k)) check(D.keyOf(d.col) !== null, k + ": a view's column finds a definition (" + d.col + ")");
   same([D.askable("iv30", W.A), D.askable("iv30"), D.askable("tide", W.A)], ["Is " + W.A + " vol rich?", "Which names have the highest implied volatility?", "How is the tide today?"], "the question it offers is about the name it stands on, else about the market");
@@ -59,7 +61,7 @@ function battery(D) {
 
   for (const [k, d] of all) {
     if (!d.col) { same(D.placed(k, U, W.A), null, k + ": with no column it is placed nowhere"); continue; }
-    const vals = W.cellsOf(U, d.col), have = vals.filter((v) => v !== null).sort((a, b) => a - b);
+    const vals = W.cellsOf(U, d.col).map((v) => (v === null || !d.h ? v : v * Math.sqrt(d.h / 252))), have = vals.filter((v) => v !== null).sort((a, b) => a - b);
     for (const t of [W.A, W.B, U.t[40], U.t[77], null]) {
       const p = D.placed(k, U, t), v = t === null ? null : vals[U.t.indexOf(t)], at = k + (t ? " for " + t : "") + ": ";
       if (v === null) { same([p.value, p.pct, p.said], [null, null, null], at + "a figure that is not there is never a zero"); }

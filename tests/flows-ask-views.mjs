@@ -55,7 +55,9 @@ function nameRules(T) {
     const live = look({ name: "name", ticker: A }, DATA({ strips: LIVE })), l = live.view;
     same([l.px, l.chg, l.live, l.session, l.at, l.base], [220.5, -11 / 400, true, TODAY, new Date(NOW).toISOString(), DAY], "in the session the live price stands in its place, with its own time");
     check(l.line.startsWith(A + " is at 220.50, \u22122.75% on the day") && near(l.band.hi, 220.5 * Math.exp(dev(0.3, 10)), 1e-3), "and is said to be now, its band laid from there (" + l.line + ")");
-    same([l.figures[0].value, l.figures[0].note], [0.3, "45.1% at Dec 7, above " + cell("ivp") + "% of its year"], "A LIVE VOLATILITY is not given the close's share of its year");
+    const L = Object.fromEntries(l.figures.map((f) => [f.k, f]));
+    same([L.iv30.value, L.iv30.note], [0.3, "45.1% at Dec 7, above " + cell("ivp") + "% of its year"], "A LIVE VOLATILITY is not given the close's share of its year");
+    same([l.figures[0].k, l.figures[0].value, L.chg.value, L.chg.signed], ["px", l.px, l.chg, true], "the price leads its card and its day stands beside it");
     const stall = look({ name: "name", ticker: A }, DATA({ strips: LIVE, now: LATER })).view;
     check(stall.live === false && stall.line.startsWith(A + " was at 220.50 at " + clockOf(NOW)), "READS THAT HAVE STALLED ARE NOT NOW: the time is named (" + stall.line + ")");
     const after = look({ name: "name", ticker: A }, DATA({ strips: LIVE, now: NEXT })).view;

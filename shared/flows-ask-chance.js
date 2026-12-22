@@ -174,9 +174,10 @@ export function eventSaid(t, a, on, today) {
 }
 
 const words = (text) => text.trim().split(/\s+/).length;
+export function pricedSaid(p, loose = false) { const said = chanceSaid(p); return "Options price " + (loose && !/^(?:under|over)\b/.test(said) ? "about " : "") + said; }
+
 export function chanceLine(p, event, on = "", loose = false, range = null) {
-  const lead = (range ? "Quotes allow " + chanceWords(range) : "Options price " + (loose ? "about " : "") + chanceSaid(p)) + " ", full = lead + "that " + event + ".";
+  const lead = (range ? "Quotes allow " + chanceWords(range) : pricedSaid(p, loose)) + " ", full = lead + "that " + event + ".";
   return words(full) <= 14 ? full : words(lead + event + ".") <= 14 ? lead + event + "." : (lead + event).replace(new RegExp(" (?:by|on|until) " + on + "$"), "") + ".";
 }
 
-export const midway = (a) => (a.k !== null ? price(a.k) : a.lo !== null ? price(a.lo) + " to " + price(a.hi) : null);

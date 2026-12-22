@@ -331,7 +331,7 @@ const barDialog = (active) => `
 <i hidden data-defer="bar" data-src="${v("/assets/js/flows-bar.js")}"></i>
 <i hidden data-defer="bar-read" data-src="${v("/assets/js/flows-bar-read.bundle.js")}"></i>
 <i hidden data-defer="bar-read" data-src="${v("/assets/js/flows-bar-row.js")}"></i>
-${BAR_CHART}<i hidden data-defer="bar-ask" data-src="${v("/assets/js/flows-bar-views.js")}" data-css="${v("/assets/css/flows-bar-ask.css")}"></i>
+${BAR_CHART}<i hidden data-defer="bar-ask" data-src="${v("/assets/js/flows-bar-views.js")}" data-css="${v("/assets/css/flows-bar-ask.css")} ${v("/assets/css/flows-bar-views.css")}"></i>
 <i hidden data-defer="bar-ask" data-src="${v("/assets/js/flows-bar-ask.js")}"></i>
 <i hidden data-defer="define" data-src="${v("/assets/js/flows-define.bundle.js")}"></i>
 <i hidden data-defer="define" data-src="${v("/assets/js/flows-bar-define.js")}"></i>`;

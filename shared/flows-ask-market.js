@@ -50,7 +50,7 @@ function valueLook(universe, { order, sector }, { mark }) {
 const BOARD = Object.freeze({ up: Object.freeze(["Bullish", "BULL"]), down: Object.freeze(["Bearish", "BEAR"]) });
 const placed = (dr) => (dr > 0 ? "up " : "down ") + count(Math.abs(dr), "place");
 
-export function boardLook(board, { side = "up", when = null } = {}) {
+export function boardLook(board, { side = "up", ticker = "", when = null } = {}) {
   const [word, code] = BOARD[side === "down" ? "down" : "up"], rows = board && Array.isArray(board.rows) ? board.rows.filter((r) => r && typeof r.t === "string" && fin(r.s) !== null) : null, name = "the " + word + " board";
   if (!rows) return nothing(capital(name) + " is not published.");
   const at = str(board.generatedAt), day = session(board), slug = "board/" + side, score = (v) => said("num", v, { dp: 0, signed: true }), other = notKept(capital(name), when, day);
@@ -62,10 +62,13 @@ export function boardLook(board, { side = "up", when = null } = {}) {
   if (fresh.length > 0 && fresh.some((r) => rows.indexOf(r) >= 8)) facts.push(fact(slug + "/new", "The strongest names new to " + name + " are " + listed(fresh.slice(0, 5).map((r) => r.t)) + ".", "board", at, fresh.slice(0, 5).map((r) => r.t)));
   if (far) facts.push(fact(slug + "/climb", far.t + " climbed the furthest on " + name + ", " + placed(far.dr) + (fin(far.r) === null ? "" : " to number " + far.r) + ".", "board", at, [far.t]));
   if (other) facts.push(fact(slug + "/day", other, "board", at));
+  const own = ticker ? rows.findIndex((r) => r.t === ticker) : -1, mine = own < 0 ? null : rows[own], n = mine && (fin(mine.r) ?? own + 1);
+  if (mine && own >= 8) facts.push(fact(slug + "/" + ticker, ticker + " is number " + n + " on " + name + " with a score of " + score(mine.s) + ".", "board", at, [ticker], [put(ticker, "score", score(mine.s), "its score", { v: mine.s, side: signOf(mine.s) }), put(ticker, "board.rank", String(n), "its place on " + name, { v: n })]));
+  if (ticker && !mine) facts.push(fact(slug + "/" + ticker, ticker + " is not on " + name + " of " + shortDay(day) + ".", "board", at, [ticker]));
   return { facts, used: Math.min(8, rows.length), view: envelope("screen", word + " board, strongest first", { at, session: day, live: false, sub: count(rows.length, "name"), open: [[code, null]], note: other || "Scores run from \u2212100 to 100; places are against the board before.",
     figures: [figure("New", String(fresh.length), "text", { k: "fresh" }), figure("Higher and lower in rank", up.length + " and " + down.length, "text", { k: "places" })],
-    column: "score", unit: "num", dp: 0, signed: true, dir: true, order: side === "down" ? "low" : "high", sector: null, of: rows.length, rows: rows.slice(0, VIEW.rank).map((r) => [r.t, r.s, r.nw === true ? "new" : fin(r.dr)]), full: side === "down" ? [-100, 0] : [0, 100], dist: null, mark: null,
-    line: rows[0].t + " leads " + name + " at " + score(rows[0].s) + "; " + (fresh.length === 1 ? "one name is new." : (fresh.length || "no") + " names are new.") }) };
+    column: "score", unit: "num", dp: 0, signed: true, dir: true, order: side === "down" ? "low" : "high", sector: null, of: rows.length, rows: rows.slice(0, VIEW.rank).map((r) => [r.t, r.s, r.nw === true ? "new" : fin(r.dr)]), full: side === "down" ? [-100, 0] : [0, 100], dist: null, mark: mine && own >= VIEW.rank ? { t: ticker, v: mine.s, n, gap: mine.nw === true ? "new" : fin(mine.dr) } : null, t: mine ? ticker : null,
+    line: mine ? ticker + " is number " + n + " of " + rows.length + " on " + name + ", at " + score(mine.s) + "." : ticker ? ticker + " is not on " + name + " of " + shortDay(day) + "." : rows[0].t + " leads " + name + " at " + score(rows[0].s) + "; " + (fresh.length === 1 ? "one name is new." : (fresh.length || "no") + " names are new.") }) };
 }
 
 const sideOf = (r) => { const side = askShareRead([r]).side; return side !== "ask" && side !== "bid" ? 0 : (r.cp === "C") === (side === "ask") ? 1 : -1; };
@@ -121,7 +124,7 @@ export function movesView(universe, { k = 2, side = "both", when = null } = {}) 
     line: hits.length ? "On " + shortDay(day) + " " + far : "On " + shortDay(day) + " no name moved " + word + "." + (first ? " " + far : "") });
 }
 
-export function partnersView(rel, { universe = null, strips = null, asked = null, now = null } = {}) {
+export function partnersView(rel, { universe = null, strips = null, asked = null, now = null, beta = false } = {}) {
   if (!rel || rel.status !== "ok" || !str(rel.ticker)) return null;
   const t = rel.ticker, list = (Array.isArray(rel.partners) ? rel.partners : []).filter((p) => p && typeof p.t === "string" && fin(p.r) !== null).slice(0, VIEW.partners), members = rel.group && Array.isArray(rel.group.members) ? rel.group.members.filter((x) => typeof x === "string") : [], base = session(universe), names = [t, ...list.map((p) => p.t)], strip = stripOf(strips, t), fresh = Boolean(strip && strip.session && (!base || strip.session > base)) && names.every((x) => { const s = stripOf(strips, x); return s && s.chg !== null; });
   const move = (x) => { const s = fresh ? stripOf(strips, x) : null, row = rowOf(universe, x); return fresh ? (s ? s.chg : null) : row ? row("chg") : null; }, day = fresh ? strip.session : base, st = fresh ? standing("strips", strip, now) : null;
@@ -129,9 +132,9 @@ export function partnersView(rel, { universe = null, strips = null, asked = null
   const more = g ? g.members.filter((x) => !held.has(x)).slice(0, VIEW.members).map((x) => [x, kept(move(x))]) : [];
   if (!rows.length && !g) return null;
   return envelope("partners", "What moves with " + t, { at: str(rel.generatedAt), session: dayOf(rel.sessionDate), t, sub: "Beyond the market" + (fin(rel.n) ? ", " + count(rel.n, "session") : ""), open: [["REL", null], ["PRICE", t]],
-    figures: [g ? figure("Group", String(fin(g.size) || g.members.length), "text", { k: "group", note: (str(g.sector) ? "mostly " + g.sector : "names") }) : null, g && fin(g.r) !== null ? figure("Mean correlation", g.r, "num", { k: "rho", dp: 2 }) : null, fin(rel.r2) !== null ? figure("Moves the market explains", rel.r2, "pct", { k: "beta2", dp: 0 }) : null].filter(Boolean),
+    figures: [g ? figure("Group", String(fin(g.size) || g.members.length), "text", { k: "group", note: (str(g.sector) ? "mostly " + g.sector : "names") }) : null, g && fin(g.r) !== null ? figure("Mean correlation", g.r, "num", { k: "rho", dp: 2 }) : null, fin(rel.beta) !== null ? figure("Beta to the market", rel.beta, "num", { k: "beta", dp: 2 }) : null, fin(rel.r2) !== null ? figure("Moves the market explains", rel.r2, "pct", { k: "beta2", dp: 0 }) : null].filter(Boolean),
     chg: kept(move(t)), rows, more, asked, moved: day ? { day, at: fresh ? strip.at : null, live: Boolean(st && st.live) } : null, note: asked ? asked.t + " has no stored relations; " + t + " is the largest " + asked.word + " name." : day ? "Moves are of " + shortDay(day) + (st && st.running ? " so far." : ".") : null,
-    line: rows.length ? t + " tracks " + rows[0][0] + " most closely, a rank correlation of " + formatFixed(rows[0][1], { dp: 2 }) + "." : t + " sits in a group of " + g.members.length + " names." });
+    line: beta && fin(rel.beta) !== null ? t + "'s beta is " + formatFixed(rel.beta, { dp: 2 }) + (fin(rel.n) ? " over " + count(rel.n, "session") : "") + (fin(rel.r2) === null ? "." : "; the market explains " + pct(rel.r2, 0) + " of its moves.") : rows.length ? t + " tracks " + rows[0][0] + " most closely, a rank correlation of " + formatFixed(rows[0][1], { dp: 2 }) + "." : t + " sits in a group of " + g.members.length + " names." });
 }
 
 export function ledgerView(v, { when = null } = {}, { now = null } = {}) {
