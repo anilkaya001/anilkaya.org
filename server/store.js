@@ -180,6 +180,14 @@ export function ingestMetadata(asked, rows) {
   return keys;
 }
 
+export function partsSql(kinds, n) {
+  const arms = Object.entries(kinds).map(([head, paths]) => {
+    if (!/^[a-z-]+:?$/.test(head) || !paths.every((p) => /^\$\.[A-Za-z0-9_.]+$/.test(p))) throw new Error("a part is named by a plain path");
+    return `WHEN id ${head.endsWith(":") ? `GLOB '${head}*'` : `= '${head}'`} THEN json_extract(payload, ${paths.map((p) => `'${p}'`).join(", ")})`;
+  });
+  return `SELECT id, updated_at, CASE ${arms.join(" ")} END AS part FROM flows_payload WHERE id IN (${marks(n)})`;
+}
+
 export const storedFrom = (row) => (row && row.payload
   ? { payload: row.payload, updatedAt: row.updated_at, fresh: nightlyFreshMeta(row) }
   : null);
@@ -221,6 +229,14 @@ export function createFlowsStore({ ensureFlowsTables }) {
       const results = await env.DB.batch(statements).catch(() => null);
       if (!results) return null;
       return new Map(results.flatMap((r) => (r && r.results) || []).map((r) => [r.id, { session: r.session || null, part: r.part === undefined ? null : r.part }]));
+    },
+
+    async readParts(env, ids, kinds) {
+      if (!env.DB) return null;
+      await ensureFlowsTables(env);
+      const statements = chunks(ids, NAME_LIST_CHUNK).map((g) => env.DB.prepare(partsSql(kinds, g.length)).bind(...g));
+      const results = await env.DB.batch(statements).catch(() => null);
+      return results ? results.flatMap((r) => (r && r.results) || []) : null;
     },
 
     async metadata(env, asked) {

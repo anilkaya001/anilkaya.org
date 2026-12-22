@@ -836,8 +836,9 @@
     box.dataset.key = key;
     if (!P) { box.replaceChildren(); return; }
     const open = h("a", { class: "ui-more", href: "/flows/ticker/?t=" + encodeURIComponent(P.t), title: "Open " + P.t }, "Open " + P.t);
+    const put = window.FlowsUI.bookPut, spec = () => (shown && shown.legs.length ? { t: shown.t, legs: shown.legs.map(({ type, K, side, qty, expiry }) => ({ type, K, side, qty, expiry: expiry || shown.expiry })), e: isNum(shown.cost) === null ? null : Math.round(shown.cost / LOT * 1e4) / 1e4, n: 1 } : null);
     const draw = document.querySelector('.fx-side a[href="/flows/draw/"]') ? [h("a", { class: "ui-more", href: "/flows/draw/?t=" + encodeURIComponent(P.t) + (/^\d{4}-\d\d-\d\d$/.test(P.expiry || "") ? "&e=" + P.expiry : ""), title: "Draw your view of " + P.t }, "Draw your view")] : [];
-    box.replaceChildren(...(st.mode === "ideas" ? [act("Rework it", () => rework(P), { title: "Read the book now and move its strikes" })] : []), ...draw, open);
+    box.replaceChildren(...[st.mode === "ideas" ? act("Rework it", () => rework(P), { title: "Read the book now and move its strikes" }) : null, ...draw, put ? put.button(spec) : null, open].filter(Boolean));
   }
 
   function rework(P) {

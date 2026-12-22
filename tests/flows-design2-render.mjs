@@ -7,8 +7,9 @@ import { createRouter } from "../server/router.js";
 import { flowsPageRows, designOn, FLOWS_PAGE_SLUGS, FLOWS_PUBLIC_SLUGS } from "../server/routes/flows-pages.js";
 import { OPS_SWITCHES } from "../server/ops.js";
 import { launch } from "./lib/browser.mjs";
-import { ALONE, ON, countRow, withRow } from "./lib/alone-pages.mjs";
+import { ALONE, ON, countRow, withRow, withoutLent } from "./lib/alone-pages.mjs";
 import { SPECS, mount, dropEmit, NOW } from "./lib/page-world.mjs";
+import { exampleWorld } from "./lib/book-example.mjs";
 import { STRATEGY_TICKER, DESK_QUERY, strategyWorld, deskWorld } from "./lib/design2-world.mjs";
 import * as G2W from "./lib/g2-world.mjs";
 import { census, censusFaults } from "./lib/optics-world.mjs";
@@ -30,7 +31,7 @@ const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
 const eq = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
 
 const ARGS = { username: "anilkaya", owner: true, research: true, scenes: true, net: true, design: true };
-const WORLD = { strategy: { mount: "/flows/strategy/?t=" + STRATEGY_TICKER, api: strategyWorld(NOW) }, desk: { mount: "/flows/desk/" + DESK_QUERY, api: deskWorld() } };
+const WORLD = { strategy: { mount: "/flows/strategy/?t=" + STRATEGY_TICKER, api: strategyWorld(NOW) }, desk: { mount: "/flows/desk/" + DESK_QUERY, api: deskWorld() }, book: await exampleWorld() };
 const REFUSED = "Those credentials were not recognised.";
 const RETIRED = Object.freeze(["unusual"]);
 const ALL = [
@@ -102,7 +103,7 @@ const frame = (html) => { const i = html.indexOf("<main"), j = html.indexOf("</m
   eq(DESIGN_PAGES.filter((k) => !covered.has(k)), [], "every page on DESIGN_PAGES is rendered by a spec of this suite");
   eq([...new Set(DESIGN_PAGES)].length, DESIGN_PAGES.length, "DESIGN_PAGES names each page once");
   eq(designShell(PAGES.notFoundPage(), true) !== PAGES.notFoundPage(), DESIGN_PAGES.includes("doc"), "the not-found page follows the public documents");
-  ok(DESIGN_PAGES.length >= 23, `${DESIGN_PAGES.length} page keys are listed: every Flows shell page, the sign-in page and the public documents, the not-found page among them`);
+  ok(DESIGN_PAGES.length >= 24, `${DESIGN_PAGES.length} page keys are listed: every Flows shell page, the sign-in page and the public documents, the not-found page among them`);
   eq(ALL.filter((spec) => !DESIGN_PAGES.includes(designPageOf(render(spec)))).map((s) => s.id), [], "NO FLOWS PAGE IS LEFT IN THE CURRENT DESIGN WITH THE SWITCH ON");
 }
 
@@ -160,10 +161,10 @@ async function routeFailures(rows) {
         if ((key === "ticker" && all !== base) !== fin) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 ${fin ? "declared the financials group off a name's page" : "served a name's page without its financials group"}`);
         if (bento ? homeFrame(undo(plain)) !== homeFrame(base) || plain.includes('id="hmAlerts"') || plain.includes('id="ccVerdict"') : undo(plain).replace(FIN, "") !== base) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 changed more than the attribute, the links, the rail's pin, on Home the stage, its title and its own files and, on a name's page, the financials group`);
         for (const page of ALONE) {
-          const { [page.gate]: _, ...others } = shut, one = await call(pathname, user, { ...OPEN, FLOWS_DESIGN: "2", ...others });
+          const { [page.gate]: _, ...others } = shut, one = await call(pathname, user, { ...OPEN, FLOWS_DESIGN: "2", ...others }), bare = (page.lends || []).includes(pathname) ? withoutLent(one) : one;
           const named = pathname === "/flows/about/" || (user !== null && (pathname === "/flows/atlas/" || (page.led || []).includes(pathname)));
           if (plain.includes(page.path)) fails.push(`${pathname} as ${user}: ${page.name} is named with its own switch off`);
-          if (named ? withRow(plain, page) === one || !one.includes(page.name) : withRow(plain, page) !== one) fails.push(`${pathname} as ${user}: ${page.gate} did not add the row of ${page.name} in the rail and its place among all pages, and nothing else`);
+          if ((bare !== one) !== (user !== null && (page.lends || []).includes(pathname)) || (named ? withRow(plain, page) === one || !one.includes(page.name) : withRow(plain, page) !== bare)) fails.push(`${pathname} as ${user}: ${page.gate} did not add the row of ${page.name} in the rail and its place among all pages, and nothing else`);
           if (listed && countRow(one, page) !== (one.includes('id="fxSide"') ? 1 : 0)) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 names ${page.name} ${countRow(one, page)} times in the rail`);
         }
         if (listed && all.includes('id="fxSide"') !== PIN.test(all)) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 ${PIN.test(all) ? "pinned a page with no rail" : "left a rail without its pin"}`);
@@ -266,7 +267,7 @@ async function open(browser, spec, [width, height], html, patch = null) {
   const page = await ctx.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e).slice(0, 200)));
-  await mount(page, html, spec.mount || spec.url, patch, spec.api || null);
+  await mount(page, html, spec.mount || spec.url, patch, spec.api || null, spec.now);
   return { ctx, page, errors };
 }
 
@@ -428,7 +429,7 @@ try {
   eq(failures, [], "WITH THE SWITCH ON, EVERY FLOWS PAGE AT 1440x820, 1024x768 AND 390x844: the body is marked, one h1, no horizontal scroll, no page scroll on a one-screen page, no text cut by a clipping ancestor, every target at least 24px or reachable over 24px, no page error, text at 4.5:1 over its own pixels, and a visible focus ring on every sampled control; then every further tab of the page's first tab list is pressed and held to the same layout checks. AT 1440x820 AND 390x844, IN EVERY ONE OF THOSE STATES, EVERY VISIBLE ELEMENT WITH A RADIUS CARRIES THE REGISTERED CURVE: natively its role's superellipse on a corner box of 1.3 radii, and, with corner-shape dropped by an injected rule, the generated path of the same curve for its size, control point for control point; a full circle stays a circle; nothing the design left square is rounded; and no clipped element keeps a part outside its box");
   if (!ONLY) ok(swept >= ALL.length * VIEWPORTS.length, `every page was swept at every viewport (${swept})`);
   if (!ONLY) ok(soft.rounded > 9500, `the curve check read ${soft.rounded} rounded elements across both tiers, the rail at rest and so not among them; the new pages draw about 10,500, where the old ones drew a box round every chip`);
-  if (!ONLY) ok(soft.paths.size > 0 && [...soft.paths.keys()].every((name) => /\.nn-calc\b/.test(name)), `IN THE PATH TIER THE ONE BOX STILL CUT TO A PATH IS THE NEURON'S TILE, whose radius is a share of its own size: every other corner is the design's own arc or an older one under the floor (${[...soft.paths.keys()].join(", ") || "none was cut"})`);
+  if (!ONLY) ok(soft.paths.size > 0 && [...soft.paths.keys()].every((name) => /\.(?:nn-calc|ui-logo)\b/.test(name)), `IN THE PATH TIER THE BOXES STILL CUT TO A PATH ARE THE NEURON'S TILE AND A NAME'S MARK, whose radii are a share of their own size: every other corner is the design's own arc or an older one under the floor (${[...soft.paths.keys()].join(", ") || "none was cut"})`);
   if (!ONLY) ok(soft.pinned > 40, `and with the rail pinned on a board its rounded boxes were read in both tiers too (${soft.pinned} on that page)`);
   if (!ONLY) ok(glassSeen.rimmed > 640 && glassSeen.lensed > 100, `IN EVERY ONE OF THOSE STATES EVERY GLASS SURFACE WAS READ: ${glassSeen.rimmed} rims, where the new pages lay about 700 because a pane no longer stands inside a pane, each the registered one for its material and radius and none on a box smaller than two of its tiles, ${glassSeen.lensed} lenses, each a registered one for its radius, and no pane, knob, chrome or float of a registered radius left without its rim`);
   if (!ONLY) ok(soft.rings > 1200 && soft.ringsClipped === 0, `IN THE PATH TIER ${soft.rings} FOCUSED CONTROLS WERE READ: the new pages cut none of them to a path (${soft.ringsClipped}), and every one keeps the ring offset it has natively`);

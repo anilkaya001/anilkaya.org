@@ -1,4 +1,4 @@
-export const ASSET_VERSION = "549";
+export const ASSET_VERSION = "550";
 
 import { RELEASE } from "./flows-release.js";
 import { toolPlates } from "./flows-about-art.js";
@@ -18,6 +18,7 @@ import { boardsBody, BOARD_VIEWS, BOARDS_READS, MINE_READS } from "./flows-page-
 import { eventsBody, EVENTS_DESCRIPTION, EVENTS_SCRIPTS, EVENTS_DEFER } from "./flows-page-events.js";
 import { macroBody, MACRO_DESCRIPTION, MACRO_STYLES, MACRO_SCRIPTS, MACRO_DEFER } from "./flows-page-macro.js";
 import { screenBody, SCREEN_DESCRIPTION, SCREEN_SCRIPTS } from "./flows-page-screen.js";
+import { bookBody, BOOK_DESCRIPTION, BOOK_STYLES, BOOK_SCRIPTS } from "./flows-page-book.js";
 import { flowlabBody, FLOWLAB_DESCRIPTION, FLOWLAB_STYLES, FLOWLAB_SCRIPTS } from "./flows-page-flowlab.js";
 import { fieldBody, FIELD_DESCRIPTION, FIELD_GLYPH, FIELD_SCRIPTS, FIELD_STYLES, FIELD_TITLE } from "./flows-page-field.js";
 import { drawBody, drawEarly, DRAW_DESCRIPTION, DRAW_GLYPH, DRAW_SCRIPTS, DRAW_TITLE } from "./flows-page-draw.js";
@@ -135,6 +136,7 @@ const GLYPHS = {
   sliders: '<path d="M4 7h8.5M17.5 7H20M4 12h2.5M11.5 12H20M4 17h6.5M15.5 17H20"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="12" r="2.2"/><circle cx="13" cy="17" r="2.2"/>',
   payoff: '<path d="M3 17.5h3.4l3.4-9h4.4l3.4 9H21"/>',
   draw: DRAW_GLYPH,
+  book: '<path d="M6.8 3.8H18.4V20.2H6.8A2.2 2.2 0 0 1 4.6 18V6A2.2 2.2 0 0 1 6.8 3.8z"/><path d="M4.6 17.4A2.2 2.2 0 0 1 6.8 15.4H18.4"/><path d="M8.6 8.4h6"/>',
   layers: '<path d="M12 4 3.5 8.4 12 12.8l8.5-4.4z"/><path d="M3.5 12.4 12 16.8l8.5-4.4"/><path d="M3.5 16.2 12 20.6l8.5-4.4"/>',
   bubble: '<path d="M6 5h12a2.5 2.5 0 0 1 2.5 2.5v7A2.5 2.5 0 0 1 18 17h-6.2l-4.3 3.4V17H6a2.5 2.5 0 0 1-2.5-2.5v-7A2.5 2.5 0 0 1 6 5z"/>',
   track: '<path d="M3 13h3.2l2.3-6 3.4 11 3.2-8.5 1.9 3.5H21"/>',
@@ -1479,6 +1481,19 @@ export function screenPage({ username = "" } = {}) {
   });
 }
 
+export function bookPage({ username = "" } = {}) {
+  return flowsDocument({
+    title: "Book",
+    description: BOOK_DESCRIPTION,
+    active: "book",
+    username,
+    chrome: false,
+    styles: BOOK_STYLES,
+    scripts: BOOK_SCRIPTS,
+    body: bookBody(glyph, v),
+  });
+}
+
 export function positioningPage({ username = "" } = {}) {
   return flowsDocument({
     title: "Positioning",
@@ -1889,7 +1904,7 @@ const LUX_SHEETS = Object.freeze({
   macro: LUX_CSS.macro, rotation: LUX_CSS.macro, positioning: LUX_CSS.macro, events: LUX_CSS.macro, political: LUX_CSS.macro,
   moves: LUX_CSS.tools, flowlab: LUX_CSS.tools, ledger: LUX_CSS.tools, waterfall: LUX_CSS.tools, desk: LUX_CSS.tools, strategy: LUX_CSS.tools,
   now: LUX_CSS.own, network: LUX_CSS.own, status: LUX_CSS.own, atlas: LUX_CSS.own,
-  ...Object.fromEntries(ALONE.map((p) => [p.key, `<link rel="stylesheet" href="${v(p.sheet)}">\n`])),
+  ...Object.fromEntries(ALONE.filter((p) => !p.linked).map((p) => [p.key, `<link rel="stylesheet" href="${v(p.sheet)}">\n`])),
 });
 const LUX_SCRIPT = `<script src="${v("/assets/js/flows-lux.js")}" defer></script>\n<script src="${v("/assets/js/flows-lux-table.js")}" defer></script>`;
 const LUX_HOME = `\n<script src="${v("/assets/js/flows-lux-home.js")}" defer></script>`;
@@ -2010,6 +2025,6 @@ export const FLOWS_PAGES = {
   atlasPage,
   loginPage, aboutPage, overviewPage, sidePage, watchPage, marketPage, networkPage, nowPage, deskPage,
   politicalPage, positioningPage,
-  tickerPage, unusualPage, movesPage, rotationPage, fieldPage, flowlabPage, ledgerPage, macroPage, screenPage, statusPage, eventsPage, strategyPage, drawPage, waterfallPage, ASSET_VERSION,
+  tickerPage, unusualPage, movesPage, rotationPage, fieldPage, flowlabPage, ledgerPage, macroPage, screenPage, bookPage, statusPage, eventsPage, strategyPage, drawPage, waterfallPage, ASSET_VERSION,
 };
 

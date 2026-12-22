@@ -2,11 +2,12 @@ import assert from "node:assert/strict";
 import * as K from "../server/http.js";
 import { createRouter } from "../server/router.js";
 import { flowsPageRows, FLOWS_PAGE_SLUGS, FLOWS_PUBLIC_SLUGS, FLOWS_GONE_SLUGS } from "../server/routes/flows-pages.js";
+import { bookShell } from "../shared/flows-book-shell.js";
 import { FLOWS_NAV, FLOWS_PAGES, FLOWS_TABS, ownerNav } from "../shared/flows-pages.js";
 import { positioningMode } from "../shared/flows-pos-switch.js";
 import { load as loadResearch } from "../shared/flows-research-model.js";
 import { workerSource, expect, absent, moduleSource } from "./lib/source-scan.mjs";
-import { ALONE, OFF, ON, RAIL, aloneAt, countRow, drawnOn, openTo, rowOf, shownToAll, withRow, withoutRow } from "./lib/alone-pages.mjs";
+import { ALONE, OFF, ON, RAIL, aloneAt, countRow, drawnOn, lent, openTo, rowOf, shownToAll, withRow, withoutLent, withoutRow } from "./lib/alone-pages.mjs";
 
 let checks = 0;
 const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
@@ -60,7 +61,7 @@ eq(table.rows.filter((r) => r.path.length > "/flows/".length && !r.path.endsWith
   eq(links(owner).sort(), [...ALWAYS, ...GATED].sort(), "an owner's map holds every page of Flows, each once");
   eq([drawn(member), drawn(owner)], ["", ""], "and every tool is a drawing with its name and one line, hidden from a screen reader where it is only a picture");
   ok(!/style=|<script|\d\.\d{2,}/.test(owner) && !/#[0-9a-f]{3,8}\b/i.test(owner.replace(/&#\d+;/g, "")), "the drawings carry no colour, no script and no coordinate finer than a tenth");
-  ok((owner.match(/<h2 id="am-q\d+">[^<]+\?<\/h2>/g) || []).length === 7 && (member.match(/<h2 /g) || []).length === 6, "each group is the question it answers, and a group with nothing open is left out");
+  ok((owner.match(/<h2 id="am-q\d+">[^<]+\?<\/h2>/g) || []).length === 8 && (member.match(/<h2 /g) || []).length === 6, "each group is the question it answers, and a group with nothing open is left out");
   const spans = (html) => [...html.matchAll(/data-n="(\d)" data-span="(\d)"/g)].map((m) => +m[2]).reduce((x, y) => x + y, 0);
   eq([spans(owner) % 8, spans(member) % 8], [0, 0], "Home takes the columns the other groups leave, so the last row of the eight is full");
   const disabled = map(await (await call("anilkaya", "/flows/atlas/", { FLOWS_MOVES: "off" })).text());
@@ -193,7 +194,8 @@ function oldChain(path, rc, d) {
       const drawn = session ? FLOWS_ROUTES[path](session.username, summary, owner, env) : FLOWS_PAGES.loginPage();
       const placed = session && path !== "/flows/positioning/" && (posWord(env) === "on" || (posWord(env) === "owner" && owner)) ? withPositioningEntry(drawn) : drawn;
       const fallen = session && path !== "/flows/waterfall/" && (fallWord(env) === "on" || (fallWord(env) === "owner" && owner)) ? withFallEntry(placed) : placed;
-      const page = ALONE.reduce((html, p) => (session && path !== p.path && openTo(env, owner, p) ? withRow(html, p) : html), fallen);
+      const railed = ALONE.reduce((html, p) => (session && path !== p.path && openTo(env, owner, p) ? withRow(html, p) : html), fallen);
+      const page = bookShell(railed, path.slice(7, -1), Boolean(session) && openTo(env, owner, aloneAt("/flows/book/")));
       const body = session && owner ? ownerNav(page) : page;
       return new Response(body, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } });
     }
@@ -472,6 +474,14 @@ ok(compared >= 5000, "every path, query, method and member was compared with the
     eq(await named("?t=nvda", "fx_name=SPY"), ["NVDA", "NVDA", "/api/flows/card?t=NVDA"], "Draw: the asked name is the page's, before the last one read, and its card is the first read");
     eq(await named("", "a=1; fx_name=SPY; b=2"), ["SPY", "SPY", "/api/flows/card?t=SPY"], "with none asked it is the last one read");
     eq([await named("?t=%3Cscript%3E", "fx_name=SPY"), await named("", "fx_name=<b>"), await named("", "xfx_name=SPY")], Array(3).fill(["", "", "/api/flows/card?t={t}"]), "and text that is no symbol is never the page's");
+  }
+  {
+    const book = aloneAt("/flows/book/"), draw = (user, path, env) => createRouter(flowsPageRows(scenario(user).deps)).find(path).handler({ ...rc(path), env }).then((r) => r.text());
+    for (const path of [...book.lends, "/flows/", "/flows/moves/", "/flows/draw/"]) {
+      const open = await draw(member, path, navEnv), shut = await draw(member, path, { ...navEnv, [book.gate]: "off" }), gives = book.lends.includes(path);
+      eq([lent(open), (open.match(/data-defer="book-store"/g) || []).length], gives ? [2, 3] : [0, 0], path + (gives ? ": the button's script and the three files it asks for on a press" : ": nothing of the Book but its row"));
+      eq([withoutRow(withoutLent(open), book), /flows-book|data-book-nav|book-store/.test(shut)], [shut, false], path + ": and nothing else, and with the Book shut none of its files is named");
+    }
   }
   {
     const groupOf = (id) => FLOWS_NAV.find((g) => g.id === id).items.map((i) => i.key);

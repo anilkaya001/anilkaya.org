@@ -10,6 +10,7 @@ import { eventRiskOpen, eventRiskHalts } from "../../shared/flows-er-switch.js";
 import { flowlabMode } from "../../shared/flows-flowlab.js";
 import { flowlabShell } from "../../shared/flows-flowlab-shell.js";
 import { skyShell } from "../../shared/flows-sky-shell.js";
+import { bookShell } from "../../shared/flows-book-shell.js";
 import { floorFundsMode } from "../../shared/flows-floor-funds.js";
 import { TICKER_RE } from "../../shared/flows-live.js";
 import { barsMode } from "../../shared/flows-bars.js";
@@ -182,7 +183,7 @@ export function flowsPageRows(deps) {
         const cookie = request.headers.get("Cookie");
         const shown = memberShell(oracleShell(flowlabShell(page.render(session.username, summary, owner, scenesOn(env, session.username), env, voldeskOn(env, session.username), { macroOn, macroLiveOn, asked: url.searchParams, cookie }), slug, labOn), oracleMode(env, owner), slug), memberOptions(env, owner, slug));
         const shelled = macroOn(env, owner) ? macroNav(shown) : shown;
-        const railed = assetShell(railNav(shelled, railOpen(env, owner), slug), assetsOn(env));
+        const open = railOpen(env, owner), railed = assetShell(bookShell(railNav(shelled, open, slug), slug, open.book), assetsOn(env));
         return html(skyShell(railShell(dressed(sideShell(owner ? ownerNav(railed) : railed, cookie), env, owner), cookie), cookie, now()), speculateOn(env) && designOn(env, owner) ? { "Speculation-Rules": speculationHeader(ASSET_VERSION) } : null);
       },
     });

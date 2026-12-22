@@ -1,1 +1,1 @@
-{"name": "browser", "class": "W", "group": "shard", "timing": false, "medianS": 99.5, "shard": 13, "files": ["regression.mjs"], "covers": ["assets/data/courses/ols.json","schema.sql"]}
+{"name": "browser", "class": "W", "group": "shard", "timing": false, "medianS": 99.5, "shard": 6, "files": ["regression.mjs"], "covers": ["assets/data/courses/ols.json","schema.sql"]}
