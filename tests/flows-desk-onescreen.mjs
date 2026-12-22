@@ -7,7 +7,7 @@ let checks = 0;
 const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
 const eq = (a, b, msg) => { assert.deepStrictEqual(a, b, msg); checks++; };
 
-const SIZES = [[1440, 900], [1440, 820], [2560, 1440], [1024, 768], [390, 844], [320, 568]];
+const SIZES = [[1440, 900], [1440, 820], [2560, 1440], [1024, 768], [390, 844], [360, 740], [320, 568]];
 const payloads = (q) => {
   const calls = /strategy=sc/.test(q), make = calls ? syxChain : bothChain;
   return { SYX101: make("SYX101", { spot: 100 }), SYX102: make("SYX102", { spot: 52.5, start: 30 }), SYX103: make("SYX103", { spot: 812, start: 60 }) };
@@ -81,6 +81,8 @@ const dialogRead = (sel) => {
   if (!phone && Math.abs(r.top + r.height / 2 - innerHeight / 2) > 2) bad.push("the sheet is off the middle");
   const l = d.querySelector(".dk-all-list");
   if (l && l.scrollWidth > l.clientWidth + 1) bad.push(`the list scrolls sideways: ${l.scrollWidth} in ${l.clientWidth}`);
+  const cut = l ? [...l.querySelectorAll(".dk-k, .dk-meta, .dk-c, .dk-sub")].filter((n) => n.getClientRects().length > 0 && getComputedStyle(n).overflowX !== "visible" && n.scrollWidth > n.clientWidth + 1) : [];
+  if (cut.length) bad.push(`cut in ${cut.length} places: "${cut[0].textContent.slice(0, 40)}"`);
   return bad;
 };
 
