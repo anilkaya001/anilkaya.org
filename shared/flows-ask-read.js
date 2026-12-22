@@ -1,5 +1,5 @@
 import { EMPTY_TABLE, namesIn } from "./flows-ask-read-names.js";
-import { EVENT_SAID, GLUE, wordSet } from "./flows-ask-read-words.js";
+import { EVENT_SAID, GLUE, wordSet, SECTOR_PARTS } from "./flows-ask-read-words.js";
 import { marksIn, numbersIn, tokenize } from "./flows-ask-read-toks.js";
 import { whensIn } from "./flows-ask-read-when.js";
 import { rowOf } from "./flows-ask-row.js";
@@ -431,6 +431,7 @@ function frame(ctx, a, b, shared) {
     used.clear(); before.forEach((k) => used.add(k)); marks.forEach((m) => { delete m.done; }); asks.length = n;
   }
   if (!asks.length) asks.push(ask("none", {}));
+  if (sectorHit && SECTOR_PARTS.has(sectorHit.text)) for (const q of asks) if (q.sector === sector) q.part = sectorHit.text;
   const none = asks[0].kind === "none";
   for (const m of marks) if (openNeg(m)) eat(m);
   const small = (k) => GLUE.has(toks[k].w) || QUIET.has(toks[k].w), whole = new Set();

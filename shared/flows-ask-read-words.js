@@ -98,6 +98,7 @@ export const TAG_TEXT = (() => {
 export const EVENT_SAID = Object.freeze({ cpi: "CPI", pce: "PCE", ppi: "PPI", payrolls: "payrolls", fomc: "Fed meeting", gdp: "GDP", jobless: "jobless claims", retail: "retail sales", ism: "ISM", sentiment: "consumer sentiment", housing: "housing", jolts: "job openings" });
 
 export const SECTOR_NAMES = Object.freeze(["Technology", "Communication Services", "Consumer Cyclical", "Consumer Defensive", "Financial Services", "Healthcare", "Industrials", "Energy", "Basic Materials", "Utilities", "Real Estate"]);
+export const SECTOR_PARTS = new Set("software|semis|semi|semiconductor|semiconductors|chipmakers|chip makers|chips|telecom|telecoms|media|retail|retailers|autos|automakers|bank|banks|bank stocks|insurers|brokers|biotech|biotechs|pharma|pharmaceuticals|drugmakers|drug makers|airlines|defense stocks|defence stocks|railroads|oil stocks|oil and gas|gas producers|drillers|miners|mining|chemicals|metals".split("|"));
 export const SECTOR_WORDS = Object.freeze([
   ["Technology", "technology|tech|software|semis|semi|semiconductor|semiconductors|chipmakers|chip makers|chips|tech stocks"], ["Communication Services", "communication services|communications|telecom|telecoms|media"],
   ["Consumer Cyclical", "consumer cyclical|cyclicals|cyclical|consumer discretionary|discretionary|retail|retailers|autos|automakers"], ["Consumer Defensive", "consumer defensive|defensives|staples|consumer staples"],

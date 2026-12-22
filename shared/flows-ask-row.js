@@ -44,7 +44,7 @@ const ALL_SECTORS = "all sectors";
 const names = (q) => q.names.map(nameChip);
 const chip = (k, text, state = "read", o = {}) => ({ k, text, state, ...o });
 const dated = (q, fallback = null, o = {}) => (q.when ? [chip("date", whenSaid(q.when, o))] : fallback ? [chip("date", fallback, "assumed")] : []);
-const scope = (q) => chip("scope", q.sector ? "in " + q.sector : EVERY, q.sector ? "read" : "assumed");
+const scope = (q) => chip("scope", q.sector ? "in " + q.sector : EVERY, q.sector && !q.part ? "read" : "assumed", q.sector && q.part ? { note: "for " + q.part } : {});
 
 export function chipsOf(q) {
   switch (q.kind) {
@@ -205,7 +205,7 @@ export function optionsOf(q, c, { today = null } = {}) {
     }
     case "order": return mark(["high", "low"].map((order) => opt(orderWord({ ...q, order }), { order })));
     case "measure": return q.kind === "rank" && !q.move ? mark(Object.keys(MEASURE_SAID).filter((k) => k !== "sig" && k !== "erq").map((column) => opt(MEASURE_SAID[column], { column, value: false, guess: null }))) : [];
-    case "scope": return mark([opt(q.kind === "sectors" ? ALL_SECTORS : EVERY, { sector: null }), ...SECTOR_NAMES.map((s) => opt("in " + s, { sector: s }))]);
+    case "scope": return mark([opt(q.kind === "sectors" ? ALL_SECTORS : EVERY, { sector: null, part: null }), ...SECTOR_NAMES.map((s) => opt("in " + s, { sector: s, part: null }))]);
     case "right": return mark(q.kind === "flagged" ? [opt("calls", { right: "calls" }), opt("puts", { right: "puts" })] : [opt("calls", { right: "C" }), opt("puts", { right: "P" })]);
     case "k": return mark([2, 3, 4].map((k) => opt("beyond " + k + " typical days", { k, guess: null })));
     case "board": return mark([opt("Bullish board", { side: "up" }), opt("Bearish board", { side: "down" })]);

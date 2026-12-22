@@ -42,6 +42,8 @@ button.qb-ch:hover, button.qb-ch[aria-expanded="true"] { background: var(--fill-
 .qb-m > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .qb-row b { flex: none; font: var(--t-callout); font-weight: 600; letter-spacing: var(--t-callout-track); color: var(--label-1); }
 .qb-row .qb-tt { color: var(--label-1); font: var(--t-callout); letter-spacing: var(--t-callout-track); }
+.qb-row[data-kind="ask"] .qb-tt { flex: none; }
+.qb-own { padding: var(--sp-3) var(--sp-4); color: var(--label-2); font: var(--t-footnote); }
 .qb-row .qb-s { flex: 0 1 auto; min-width: 0; color: var(--label-2); font: var(--t-footnote); }
 .qb-row .qb-px { min-width: 72px; color: var(--label-2); font: var(--t-callout); font-variant-numeric: tabular-nums; text-align: right; }
 .qb-row .qb-px[data-live] { color: var(--label-1); }

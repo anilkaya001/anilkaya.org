@@ -8,7 +8,7 @@
   const decl = document.querySelector('i[data-defer="bar"][data-open]');
   if (!dlg || !input || !list || !body || !head || !decl) return;
 
-  const COLS = ["t", "px", "chg", "mcap", "iv30", "ivp", "im5", "sig", "ed", "sec"];
+  const COLS = ["t", "px", "chg", "mcap", "iv30", "ivp", "sig", "ed", "sec"];
   const PHONE = window.matchMedia("(max-width: 767.98px)");
   const TICKER = /^[A-Z][A-Z0-9]{0,5}(?:[.-][A-Z]{1,2})?$/;
   const page = document.body.dataset.flowsPage || "overview";
@@ -44,7 +44,7 @@
     if (!u || !c || !Array.isArray(body.t)) return null;
     const out = new Map(), at = (k, i) => { const x = c[k] ? num(c[k][i]) : null; return x === null || !u[k] ? null : x / u[k][1]; };
     body.t.forEach((t, i) => {
-      out.set(t, { px: at("px", i), chg: at("chg", i), mcap: at("mcap", i), iv30: at("iv30", i), ivp: at("ivp", i), im5: at("im5", i), sig: at("sig", i), ed: at("ed", i),
+      out.set(t, { px: at("px", i), chg: at("chg", i), mcap: at("mcap", i), iv30: at("iv30", i), ivp: at("ivp", i), sig: at("sig", i), ed: at("ed", i),
         sec: Array.isArray(body.sectors) && Array.isArray(body.sec) && body.sectors[body.sec[i]] || null });
     });
     return out;
@@ -156,7 +156,7 @@
     const held = key === null ? -1 : S.rows.findIndex((r) => r.key === key);
     S.sel = held >= 0 && S.moved ? held : got.pick;
     dlg.dataset.view = got.opening ? "open" : "list";
-    list.replaceChildren(...(got.opening ? openingNodes() : S.rows.map(rowOf)));
+    list.replaceChildren(...(got.opening ? openingNodes() : S.rows.map(rowOf).concat(PHONE.matches && S.rows.some((r) => r.kind === "ask") ? [h("li", { class: "qb-own", role: "presentation", "aria-hidden": "true" }, OWN)] : [])));
     if (!keep || !S.moved) list.scrollTop = 0;
     paintSel(!keep || !S.moved);
     paintFoot();
@@ -199,7 +199,7 @@
     const px = q ? q.px : null, chg = q ? q.chg : null, days = q && q.sig && chg !== null ? Math.log(1 + chg) / q.sig : null;
     const figs = [], shut = Boolean(q && q.live), was = shut && num(q.moved) !== null;
     if (q && num(q.iv30) !== null) figs.push(figure("30-day implied", F.pct(q.iv30, 1), num(q.ivp), [was ? F.pct(q.moved, 1) + " at " + F.day(S.session) : null, num(q.ivp) === null ? null : "above " + F.int(q.ivp) + "% of its year"].filter(Boolean).join(", "), shut && !was));
-    if (q && q.im5) figs.push(figure("Implied, 5 days", "\u00b1" + F.pct(q.im5, 1), null, null, shut));
+    if (q && q.iv30 > 0) figs.push(figure("One deviation, 5 sessions", "\u00b1" + F.pct(q.iv30 * Math.sqrt(5 / 252), 1), null, null, shut));
     if (days !== null) figs.push(figure("Move in typical days", F.signed(days, 1), null, null));
     if (q && q.mcap) figs.push(figure("Market value", F.money(q.mcap), null, q.sec, shut));
     const gone = S.live ? F.elapsed(S.session, S.ahead, S.live.session) : 0, due = q && num(q.ed) !== null && gone !== null ? q.ed - gone : null;
@@ -210,9 +210,10 @@
       h("dl", { class: "qb-figs" }, figs)];
   }
 
+  const OWN = "Leave out your own positions; a model may read the question.";
   const codePane = (r) => [h("header", { class: "qb-ph" }, tile(r.glyph), h("div", null, h("b", null, r.title), h("span", null, r.needs ? "Type a name after it" : "Opens at once"))), h("p", { class: "qb-says" }, r.says || ""), h("p", { class: "qb-kc" }, kbd(r.code), h("span", null, "opens it from anywhere"))];
   const askPane = () => [h("header", { class: "qb-ph" }, h("span", { class: "nn-app is-lg", "aria-hidden": "true" }, glyph("neuron")), h("div", null, h("b", null, "The Neuron"), h("span", null, "Answers with instruments"))),
-    h("p", { class: "qb-says" }, "It shows how it read the question, and draws what the site stores."), h("p", { class: "qb-says" }, "Leave out your own positions; a model may read the question.")];
+    h("p", { class: "qb-says" }, "It shows how it read the question, and draws what the site stores."), h("p", { class: "qb-says" }, OWN)];
 
   function preview() {
     const r = S.rows[S.sel], on = S.mode === "find" && !S.opening && Boolean(r) && !PHONE.matches;
