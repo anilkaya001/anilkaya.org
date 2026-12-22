@@ -381,7 +381,7 @@
   }
 
   function side(host, SC, M, o) {
-    const wrap = h("div", { class: "fo-side" }), room = host.clientHeight || 560, D = Math.min(host.clientWidth || 252, 226), withLens = SC.small.length > 1 && room >= 470, free = room - 92 - 30 - (withLens ? D + 44 : 0), n = clamp(Math.floor((free + 6) / 24), 4, 18);
+    const wrap = h("div", { class: "fo-side" }), room = host.clientHeight || 560, D = Math.min(host.clientWidth || 252, room > 900 ? 300 : 226), withLens = SC.small.length > 1 && room >= 470, free = room - 92 - 30 - (withLens ? D + 44 : 0), n = clamp(Math.floor((free + 6) / 24), 4, 40);
     const own = o.sel ? namesOf(o.sel, "premium").rows.filter((r) => isNum(r.net)).slice(0, n).map((r) => ({ t: r.t, net: r.net, prem: r.prem, lean: leanOf(r.net, r.sided) })) : null;
     const { up, down } = own ? { up: own, down: [] } : sided(M, n), most = Math.max(1, ...up.concat(down).map((r) => Math.abs(r.net)));
     const row = (r) => h("a", { class: "fo-row", href: "/flows/ticker/?t=" + encodeURIComponent(r.t), "data-tone": r.net > 0 ? "up" : "down", title: r.t + ": net " + F.money(r.net, true) + " of " + F.money(r.prem) + ", " + (r.lean === null ? "no side read" : F.pct(r.lean, 0, true) + " of the premium with a side") },

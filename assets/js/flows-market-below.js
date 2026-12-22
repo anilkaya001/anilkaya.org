@@ -407,7 +407,7 @@
   function bar(svg, x, mid, v, k, bw, i, up, rx, op) {
     if (v === null) return UI.s("circle", { cx: x, cy: mid + (up ? -3 : 3), r: 1.6, fill: UI.cssVar("--label-4") }, svg);
     const hh = Math.max(1, v * k);
-    UI.s("rect", { x: x - bw / 2, y: up ? mid - hh : mid, width: bw, height: hh, rx, fill: UI.cssVar(up ? "--up-mark" : "--down-mark"), "fill-opacity": op,
+    UI.s("rect", { x: x - bw / 2, y: up ? mid - hh : mid, width: bw, height: hh, rx, fill: document.body.dataset.lux === "1" ? "url(#" + (up ? "lxUp" : "lxDown") + ")" : UI.cssVar(up ? "--up-mark" : "--down-mark"), "fill-opacity": op,
       class: "grow", style: { "--i": String(i), "--origin": up ? "bottom" : "top" } }, svg);
   }
 

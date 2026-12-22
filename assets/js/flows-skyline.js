@@ -264,10 +264,16 @@
     } else {
       for (const t of ax.ticks) g.fillText(t.text, 24, t.y);
     }
+    const lux = document.body.dataset.lux === "1" ? window.FlowsUI.lux || null : null, most = Math.max(1, ...sc.items.map((it) => it.yb - it.yt));
+    const face = (it, from, to, k, dim) => {
+      const name = it.dir > 0 ? "--lx-jade" : "--lx-ember", t = (it.yb - it.yt) / most, q = g.createLinearGradient(0, from, 0, to);
+      q.addColorStop(0, lux.heat(name, t * k, dim)); q.addColorStop(1, lux.heat(name, 0, dim * 0.24));
+      return q;
+    };
     for (const it of sc.items) {
       const c = it.dir > 0 ? up : down;
       const hw = it.w, d = hw * 0.5;
-      g.fillStyle = c;
+      g.fillStyle = lux ? face(it, it.yt, it.yb + d, 1, 0.96) : c;
       g.globalAlpha = it.event ? 0.45 : 0.9;
       g.beginPath();
       g.moveTo(it.x - hw, it.yb);
@@ -277,6 +283,7 @@
       g.closePath();
       g.fill();
       g.globalAlpha = it.event ? 0.35 : 0.65;
+      if (lux) g.fillStyle = face(it, it.yt, it.yb + d, 0.6, 0.8);
       g.beginPath();
       g.moveTo(it.x + hw, it.yb);
       g.lineTo(it.x + hw, it.yt);
@@ -285,6 +292,7 @@
       g.closePath();
       g.fill();
       g.globalAlpha = it.event ? 0.6 : 1;
+      if (lux) g.fillStyle = lux.heat(it.dir > 0 ? "--lx-jade" : "--lx-ember", Math.min(1, (it.yb - it.yt) / most + 0.3), 1);
       g.beginPath();
       g.moveTo(it.x, it.yt - d);
       g.lineTo(it.x + hw, it.yt);
@@ -293,6 +301,10 @@
       g.closePath();
       g.fill();
       g.globalAlpha = 1;
+      if (lux && !it.event) {
+        g.strokeStyle = lux.css("--lx-white", 0.34); g.lineWidth = 0.8;
+        g.beginPath(); g.moveTo(it.x - hw, it.yt); g.lineTo(it.x, it.yt + d); g.lineTo(it.x + hw, it.yt); g.stroke();
+      }
       g.strokeStyle = c;
       g.lineWidth = 1;
       if (it.event) {

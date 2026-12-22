@@ -21,6 +21,17 @@
   }
   lead();
 
+  function inks() {
+    const make = (tag, at, kids) => { const n = document.createElementNS(NS, tag); for (const k of Object.keys(at)) n.setAttribute(k, at[k]); n.append(...(kids || [])); return n; };
+    const fade = (id, hue, line) => make("linearGradient", { id, ...line }, [make("stop", { offset: 0, style: "stop-color: var(" + hue + "-high); stop-opacity: 0.3" }), make("stop", { offset: 1, style: "stop-color: var(" + hue + ")" })]);
+    document.body.append(make("svg", { width: 0, height: 0, "aria-hidden": "true", focusable: "false", class: "lx-inks" }, [make("defs", {}, [
+      fade("lxRight", "--lx-jade", { x1: 0, y1: 0, x2: 1, y2: 0 }), fade("lxLeft", "--lx-ember", { x1: 1, y1: 0, x2: 0, y2: 0 }),
+      fade("lxUp", "--lx-jade", { x1: 0, y1: 1, x2: 0, y2: 0 }), fade("lxDown", "--lx-ember", { x1: 0, y1: 0, x2: 0, y2: 1 }),
+      fade("lxFall", "--lx-ember", { x1: 0, y1: 1, x2: 0, y2: 0 }), fade("lxIce", "--lx-ice", { x1: 0, y1: 1, x2: 0, y2: 0 }),
+    ])]));
+  }
+  inks();
+
   const CACHE = new Map();
   function rgb(name) {
     if (CACHE.has(name)) return CACHE.get(name);

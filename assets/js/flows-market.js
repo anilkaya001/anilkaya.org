@@ -1199,8 +1199,9 @@
     }
     const netHost = $("mkNet");
     if (netHost && UI.defer) {
-      UI.defer("net", { when: "visible", el: netHost, label: "The flow network" }).then(() => UI.defer("netmap", { when: "idle", el: netHost, label: "The flow network" })).then(() => {
-        const api = window.FlowsUI.netMap.mount(netHost, { sectors: universe });
+      UI.defer("net", { when: "visible", el: netHost, label: "The flow network" }).then(() => UI.defer(LUX ? "currents" : "netmap", { when: LUX ? "now" : "idle", el: netHost, label: "The flow network" })).then(() => {
+        const api = LUX ? window.FlowsUI.currents.mount(netHost, { head: $("mkNetSeg"), paths: true, top: 14, bottom: 38 }) : window.FlowsUI.netMap.mount(netHost, { sectors: universe });
+        if (api && LUX) api.sectors(universe);
         if (api) ALERTS.sub((a, st) => api.take(a, st));
         syncPop();
       });

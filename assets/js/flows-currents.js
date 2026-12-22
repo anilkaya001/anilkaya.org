@@ -51,6 +51,7 @@
 
   function related(M, id) {
     if (!id) return null;
+    if (Array.isArray(id)) return new Set(id);
     const on = new Set([id]);
     for (const p of M.paths) if (p.ids.includes(id)) for (const x of p.ids) on.add(x);
     return on;
@@ -65,7 +66,9 @@
     const hush = h("div", { class: "lx-cur-h", hidden: true });
     const cv = LUX.surface(box, "", paint);
     box.append(keys, say, hush);
-    host.replaceChildren(box);
+    const side = opts.paths ? h("div", { class: "lx-cur-l", role: "group", "aria-label": "Largest paths by premium" }) : null;
+    host.replaceChildren(box, ...(side ? [side] : []));
+    host.classList.toggle("has-paths", Boolean(side));
     const seg = UI.segmented("Where the flow ends", [{ label: "Lean" }, { label: "Expiry" }], (i) => { mode = i ? "dte" : "lean"; sel = null; rebuild(); }, 0);
     if (opts.head) opts.head.append(seg);
 
@@ -82,20 +85,44 @@
       const W = box.clientWidth, H = box.clientHeight;
       if (W < 8 || H < 8) return;
       const c = conf(W, H);
-      M = S.rows.length ? UI.net.model(S.rows, { out: mode, names: c.names, groups: c.groups, session: S.session, unread: S.failed, sectorOf: S.map ? (t) => (S.map.has(t) ? S.map.get(t) : null) : () => undefined }) : null;
+      M = modelOf(c.names, c.groups);
       const bad = !M || !M.total;
       hush.hidden = !bad;
       if (bad) hush.textContent = S.st && S.st.reason ? S.st.reason : "Reading the flagged windows.";
       G = bad ? null : plan(M, W, H, c);
       buttons();
       rest();
+      paths();
       cv.ask();
+    }
+    const modelOf = (names, groups) => (S.rows.length ? UI.net.model(S.rows, { out: mode, names, groups, session: S.session, unread: S.failed, sectorOf: S.map ? (t) => (S.map.has(t) ? S.map.get(t) : null) : () => undefined }) : null);
+    function paths() {
+      if (!side) return;
+      const H = side.clientHeight, deep = H < 80 || !G ? null : modelOf(24, 14), all = deep ? deep.paths.filter((p) => p.v > 0 && p.ids[2] !== "n:~") : [];
+      if (!all.length) { side.replaceChildren(); return; }
+      const node = new Map(deep.layers.flat().map((n) => [n.id, n])), say1 = (id) => { const n = node.get(id); return n ? n.short || n.label : ""; };
+      const shown = (ids) => ids.map((id) => (G.at.get(id) ? id : id.startsWith("n:") ? "n:~" : id.startsWith("s:") ? "s:~" : id));
+      const top = all.slice(0, Math.max(1, Math.floor((H - 58) / 44))), most = top[0].v;
+      side.replaceChildren(h("div", { class: "lx-cur-lh" }, h("b", null, "Largest paths"), h("span", null, "by premium")),
+        ...top.map((p) => {
+          const n = node.get(p.ids[2]), sec = node.get(p.ids[0]), on = shown(p.ids);
+          const row = h("a", { class: "lx-cur-p", href: "/flows/ticker/?t=" + encodeURIComponent(n.ticker), "data-tone": p.bull >= p.bear ? "up" : "down" },
+            h("span", { class: "lx-cur-pn" }, h("b", null, n.label), h("small", null, (sec ? LUX.sector(sec.label) : "") + ", " + say1(p.ids[1]).toLowerCase())),
+            h("span", { class: "lx-cur-pb", "aria-hidden": "true" }, h("i", { style: { width: Math.max(1.5, p.v / most * 100).toFixed(1) + "%" } })),
+            h("span", { class: "lx-cur-pv" }, h("b", null, money(p.v)), h("small", null, say1(p.ids[3]))));
+          row.addEventListener("pointerenter", () => pick(on));
+          row.addEventListener("pointerleave", () => pick(null));
+          row.addEventListener("focus", () => pick(on));
+          row.addEventListener("blur", () => pick(null));
+          return row;
+        }),
+        h("p", { class: "lx-cur-lf" }, "These " + top.length + " paths carry " + pct(top.reduce((a, p) => a + p.v, 0) / deep.total) + " of the sided premium."));
     }
     const label = (x) => (G.layers[x.col] === 0 ? LUX.sector(x.n.label) : x.n.short || x.n.label);
     const lean = (n) => { const b = n.bull / (n.bull + n.bear || 1); return b >= 0.5 ? pct(b) + " bullish" : pct(1 - b) + " bearish"; };
     function rest() {
       if (!M || !M.total) { say.textContent = ""; return; }
-      const n = sel && G.at.get(sel) ? G.at.get(sel).n : null;
+      const n = sel && !Array.isArray(sel) && G.at.get(sel) ? G.at.get(sel).n : null;
       say.textContent = n ? (n.full || n.label) + " · " + money(n.v) + " · " + pct(n.share) + " · " + lean(n)
         : money(M.total) + " with a stated side, of " + money(M.flagged) + " flagged";
     }
@@ -177,9 +204,9 @@
           const last = x.col === G.cols.length - 1, first = x.col === 0, dim = on && !on.has(x.id), hue = x.n.bull >= x.n.bear ? "--lx-jade" : "--lx-ember";
           const bx = first ? 0 : last ? W - 3 : x.x - 1;
           if (!dim) {
-            const glow = g.createRadialGradient(bx, x.cy, 0, bx, x.cy, 26 + x.h * 0.3);
+            const R = 26 + x.h * 0.3, glow = g.createRadialGradient(bx, x.cy, 0, bx, x.cy, R);
             glow.addColorStop(0, css(hue, 0.30)); glow.addColorStop(1, css(hue, 0));
-            g.fillStyle = glow; g.fillRect(bx - 60, x.cy - 60 - x.h / 2, 120, 120 + x.h);
+            g.fillStyle = glow; g.fillRect(bx - R, x.cy - R, 2 * R, 2 * R);
           }
           g.fillStyle = css("--lx-ink", dim ? 0.3 : 0.92);
           g.fillRect(bx, x.y, first || last ? 3 : 2, x.h);
@@ -212,7 +239,7 @@
         if (u && u.status === "ok" && Array.isArray(u.t) && Array.isArray(u.sec) && Array.isArray(u.sectors)) { S.map = new Map(u.t.map((t, i) => [String(t).toUpperCase(), Number.isInteger(u.sec[i]) ? u.sectors[u.sec[i]] || null : null])); S.failed = false; } else S.failed = true;
         if (S.rows.length) rebuild();
       },
-      destroy() { dead = true; ro.disconnect(); cv.destroy(); seg.remove(); box.remove(); },
+      destroy() { dead = true; ro.disconnect(); cv.destroy(); seg.remove(); box.remove(); if (side) side.remove(); },
     };
   }
 

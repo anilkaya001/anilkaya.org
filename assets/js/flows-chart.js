@@ -443,11 +443,12 @@
     const svg = svgRoot(el, w, H, animate, o.label);
     s("line", { x1: 0, x2: w - right, y1: H - bot, y2: H - bot, class: "base" }, svg);
     const bw = clamp(band * 0.58, 3, o.maxWidth || 24);
-    const color = paint(o.color || "--s-blue");
+    const lux = document.body && document.body.dataset.lux === "1" && window.FlowsUI.lux, RISE = { "--up": "lxUp", "--up-mark": "lxUp", "--down": "lxFall", "--down-mark": "lxFall", "--s-blue": "lxIce" };
+    const filled = (name) => (lux && RISE[name] ? "url(#" + RISE[name] + ")" : paint(name)), color = filled(o.color || "--s-blue");
     vals.forEach((v, i) => {
       if (v === null) { s("circle", { cx: x(i), cy: H - bot, r: 1.6, fill: paint("--label-4") }, svg); return; }
       const hh = Math.max(1.5, y(0) - y(Math.abs(v)));
-      s("rect", { x: x(i) - bw / 2, y: y(0) - hh, width: bw, height: hh, rx: Math.min(4, bw / 2), fill: o.colors ? paint(o.colors[i]) : color, "fill-opacity": o.highlight !== undefined && o.highlight !== i ? 0.55 : 1, class: "grow", style: { "--i": i * 3 } }, svg);
+      s("rect", { x: x(i) - bw / 2, y: y(0) - hh, width: bw, height: hh, rx: Math.min(4, bw / 2), fill: o.colors ? filled(o.colors[i]) : color, "fill-opacity": o.highlight !== undefined && o.highlight !== i ? 0.55 : 1, class: "grow", style: { "--i": i * 3 } }, svg);
     });
     const labels = o.labels || [];
     const every = Math.max(1, Math.ceil(N / (phone ? 5 : 9)));
@@ -484,6 +485,7 @@
     });
   }
 
+  const lit = (pal) => (pal === PALETTES.direction && document.body && document.body.dataset.lux === "1" && window.FlowsUI.lux) || null;
   const PALETTES = {
     direction: { pos: "--up-mark", neg: "--down-mark", posT: "up", negT: "down" },
     gamma: { pos: "--g-long", neg: "--g-short", posT: "long", negT: "short" },
@@ -527,7 +529,7 @@
       const pos = v > 0;
       s("rect", {
         x: cx - bw / 2, y: pos ? mid - hh : mid, width: bw, height: hh, rx: Math.min(3, bw / 2),
-        fill: paint(pos ? pal.pos : pal.neg), "fill-opacity": hl.size && !hl.has(X[i]) ? 0.8 : 1,
+        fill: lit(pal) ? (pos ? "url(#lxUp)" : "url(#lxDown)") : paint(pos ? pal.pos : pal.neg), "fill-opacity": hl.size && !hl.has(X[i]) ? 0.8 : 1,
         class: "grow", style: { "--i": i, "--origin": pos ? "bottom" : "top" },
       }, svg);
     });
@@ -620,7 +622,8 @@
         if (v === 0) { s("rect", { ...cell, fill: paint("--fill-4"), class: "zero" }, svg); continue; }
         if (open(r, c)) { s("rect", { ...cell, fill: "none", stroke: paint("--label-3"), "stroke-width": 1, class: "und" }, svg); continue; }
         const a = clamp(Math.sqrt(Math.abs(v) / cap), 0.08, 1);
-        s("rect", { ...cell, fill: paint(v > 0 ? pal.pos : v < 0 ? pal.neg : "--fill-4"), "fill-opacity": a.toFixed(3), ...fade(c * 40 + "ms") }, svg);
+        const lx = lit(pal);
+        s("rect", { ...cell, fill: lx ? lx.heat(v > 0 ? "--lx-jade" : "--lx-ember", a, 0.14 + 0.86 * a) : paint(v > 0 ? pal.pos : v < 0 ? pal.neg : "--fill-4"), "fill-opacity": lx ? 1 : a.toFixed(3), ...fade(c * 40 + "ms") }, svg);
       }
       if (r % every === 0 || r === o.highlightRow) s("text", { x: left - 8, y: yy + ch / 2 + 3.5, text: rf(rows[r]), "text-anchor": "end", class: r === o.highlightRow ? "tx-1 tx-b" : null }, svg);
     }

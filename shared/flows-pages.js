@@ -2069,6 +2069,7 @@ const LUX_BOOT = `<script src="${v("/assets/js/flows-weather.js")}" defer></scri
 const LUX_KIT = `<script src="${v("/assets/js/flows-ui.js")}" defer></script>`;
 const LUX_PASS = `<style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>\n<link rel="expect" href="#flowsMain" blocking="render">\n<script src="${v("/assets/js/flows-pass.js")}"></script>\n`;
 const LUX_BUTTON = '<button type="button" class="lx-wx" id="lxWx" aria-haspopup="dialog" aria-label="What drives the light" hidden><canvas class="lx-wx-c" width="44" height="28" aria-hidden="true"></canvas><span class="lx-wx-t"></span></button>\n  ';
+const LUX_CURRENTS = `<i hidden data-defer="currents" data-src="${v("/assets/js/flows-currents.js")}"></i>\n  `;
 const LUX_LINE = '<div class="lx-line" id="lxLine"></div>\n  ';
 
 export function designOpen(html) {
@@ -2082,6 +2083,7 @@ function luxShell(marked) {
   const bar = spot === -1 ? marked : marked.slice(0, spot) + LUX_BUTTON + marked.slice(spot);
   return bar
     .replace('<div class="orc-strip" id="orcHome"', (m) => LUX_LINE + m)
+    .replace('<i hidden data-defer="market-below"', (m) => LUX_CURRENTS + m)
     .replace("<link rel=\"stylesheet\"", (m) => LUX_PASS + m)
     .replace(LUX_KIT, (m) => m + `\n<script src="${v("/assets/js/flows-lux.js")}" defer></script>`)
     .replace(DESIGN_OPEN, (m) => m + "\n" + LUX_SKY)

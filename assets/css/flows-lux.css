@@ -132,6 +132,8 @@
   --gl-rim-knob-8: none;
   --gl-rim-control-10: none;
   --wx-body: color-mix(in oklab, var(--wx-ink) 38%, var(--wx-high));
+  --lx-bar-up: linear-gradient(90deg, color-mix(in srgb, var(--lx-jade-high) 26%, transparent), var(--lx-jade));
+  --lx-bar-down: linear-gradient(270deg, color-mix(in srgb, var(--lx-ember-high) 26%, transparent), var(--lx-ember));
   --ground: radial-gradient(46vw 24vh at calc(var(--wx-reach, 50%) * 0.44) 0, color-mix(in oklab, var(--wx-body) 26%, transparent), transparent 76%), radial-gradient(58vw 40vh at calc(var(--wx-reach, 50%) * 0.46) 0, color-mix(in oklab, var(--wx-high) 24%, transparent), transparent 76%), linear-gradient(180deg, var(--lx-sky-0), var(--lx-sky-1) 48%, var(--lx-sky-2));
 
   --lx-1: 11px;
@@ -320,6 +322,34 @@
 .flows-body[data-lux="1"] .lx-cur-s { position: absolute; left: var(--lx-pad); right: var(--lx-pad); bottom: 9px; margin: 0; overflow: hidden; color: var(--label-3); font: 400 var(--lx-1) / 1.3 var(--font-text); font-variant-numeric: tabular-nums; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
 .flows-body[data-lux="1"] .lx-cur-h { position: absolute; inset: 0; display: grid; place-items: center; color: var(--label-3); font: 400 var(--lx-2) / 1.4 var(--font-text); }
 .flows-body[data-lux="1"] .lx-cur-h[hidden] { display: none; }
+.flows-body[data-lux="1"][data-design="2"] #mkNetCard { overflow: hidden; }
+.flows-body[data-lux="1"][data-design="2"] #mkNetCard > #mkNet.has-paths { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); flex: 1; min-height: 0; margin: 0 calc(-1 * var(--lx-pad)) calc(-1 * var(--mod-b, 10px)); overflow: hidden; }
+.flows-body[data-lux="1"] .has-paths > .lx-cur { position: relative; inset: auto; min-width: 0; min-height: 0; border-radius: 0; }
+.flows-body[data-lux="1"] .lx-cur-l { display: none; }
+.flows-body[data-lux="1"] .lx-cur-lh { display: flex; align-items: baseline; gap: var(--lx-s2); height: 28px; color: var(--label-3); font: 400 var(--lx-1) / 28px var(--font-text); }
+.flows-body[data-lux="1"] .lx-cur-lh b { color: var(--label-1); font: 600 var(--lx-3) / 1 var(--font-text); }
+.flows-body[data-lux="1"] .lx-cur-p { display: grid; grid-template-columns: 124px minmax(0, 1fr) 60px; align-items: center; gap: 10px; height: 44px; border-top: 1px solid var(--sep); color: var(--label-1); text-decoration: none; }
+.flows-body[data-lux="1"] .lx-cur-p:hover { background: linear-gradient(90deg, transparent, var(--fill-4) 10% 90%, transparent); }
+.flows-body[data-lux="1"] .lx-cur-p:focus-visible { outline: var(--focus-ring); outline-offset: -2px; border-radius: 6px; }
+.flows-body[data-lux="1"] .lx-cur-p :is(.lx-cur-pn, .lx-cur-pv) { display: grid; gap: 3px; min-width: 0; }
+.flows-body[data-lux="1"] .lx-cur-p b { font: 500 var(--lx-3) / 1 var(--font-text); font-variant-numeric: tabular-nums; }
+.flows-body[data-lux="1"] .lx-cur-p small { overflow: hidden; color: var(--label-3); font: 400 var(--lx-1) / 1.2 var(--font-text); white-space: nowrap; text-overflow: ellipsis; }
+.flows-body[data-lux="1"] .lx-cur-pv { text-align: right; }
+.flows-body[data-lux="1"] .lx-cur-pb { height: 5px; }
+.flows-body[data-lux="1"] .lx-cur-pb > i { display: block; height: 100%; border-right: 1.5px solid var(--lx-white); background: var(--lx-bar-up); }
+.flows-body[data-lux="1"] .lx-cur-p[data-tone="down"] .lx-cur-pb > i { background: linear-gradient(90deg, color-mix(in srgb, var(--lx-ember-high) 26%, transparent), var(--lx-ember)); }
+.flows-body[data-lux="1"] .lx-cur-lf { margin: 0; padding-top: 9px; border-top: 1px solid var(--sep); color: var(--label-3); font: 400 var(--lx-1) / 1.3 var(--font-text); }
+@media (max-width: 899px) {
+  .flows-body[data-lux="1"] #mkNetPop { display: none; }
+}
+@media (min-width: 2000px) and (min-height: 1100px) {
+  .flows-body[data-lux="1"][data-design="2"] .mk-panel > .mk-mod { --mod-b: 14px; padding: 12px var(--lx-pad) 14px; }
+  .flows-body[data-lux="1"] .lx-cur-p { grid-template-columns: 140px minmax(0, 1fr) 68px; }
+}
+@media (min-width: 1100px) {
+  .flows-body[data-lux="1"][data-design="2"] #mkNetCard > #mkNet.has-paths { grid-template-columns: minmax(0, 1fr) clamp(330px, 22vw, 480px); }
+  .flows-body[data-lux="1"] .lx-cur-l { display: block; min-width: 0; min-height: 0; padding: 0 var(--lx-pad) 0 20px; overflow: hidden; }
+}
 .flows-body[data-lux="1"][data-design="2"] #hmNet:not([data-sheet], .is-glance) { padding: 0; }
 .flows-body[data-lux="1"][data-design="2"] #hmNet:not([data-sheet], .is-glance) > .ui-mod-h { position: absolute; z-index: 3; left: var(--lx-pad); right: var(--lx-pad); top: 10px; padding: 0; }
 .flows-body[data-lux="1"][data-design="2"] #hmNet:not([data-sheet], .is-glance) > #hmNetHost { position: absolute; inset: 0; min-height: 0; }
@@ -705,6 +735,7 @@
 .flows-body[data-lux="1"][data-design="2"] #mkFloor .mk-fl-main { gap: 18px; margin-left: calc(-1 * var(--lx-pad)); }
 .flows-body[data-lux="1"][data-design="2"] #mkFloor .mk-fl-stage { border-radius: 0; background: none; }
 .flows-body[data-lux="1"][data-design="2"] #mkFloor .mk-fl-side { width: 252px; }
+@media (min-width: 2000px) and (min-height: 1100px) { .flows-body[data-lux="1"][data-design="2"] #mkFloor .mk-fl-side { width: 320px; } }
 .flows-body[data-lux="1"][data-design="2"] #mkFloor .mk-fl-leg { flex: none; min-height: 34px; padding: 8px 0 0; gap: 4px 12px; color: var(--label-2); font: 400 var(--lx-1) / 1.3 var(--font-text); }
 .flows-body[data-lux="1"][data-design="2"] #mkFloor .mk-fl-conv, .flows-body[data-lux="1"][data-design="2"] #mkFloor .mk-fl-sc { display: none; }
 .flows-body[data-lux="1"][data-design="2"] #mkFloor .mk-fl-k:not([data-k="ramp"])::before { content: none; }
@@ -728,8 +759,8 @@
 .flows-body[data-lux="1"] .fo-row:hover { background: linear-gradient(90deg, transparent, var(--fill-4) 12% 88%, transparent); }
 .flows-body[data-lux="1"] .fo-bar { position: relative; height: 5px; }
 .flows-body[data-lux="1"] .fo-bar::before { content: ""; position: absolute; left: 50%; top: -5px; bottom: -5px; width: 1px; background: var(--sep-strong); }
-.flows-body[data-lux="1"] .fo-bar > i { position: absolute; top: 0; height: 100%; min-width: 1.5px; border-radius: 1px; background: var(--up-mark); }
-.flows-body[data-lux="1"] .fo-row[data-tone="down"] .fo-bar > i { background: var(--down-mark); }
+.flows-body[data-lux="1"] .fo-bar > i { position: absolute; top: 0; height: 100%; min-width: 1.5px; border-right: 1.5px solid var(--lx-white); background: var(--lx-bar-up); }
+.flows-body[data-lux="1"] .fo-row[data-tone="down"] .fo-bar > i { border-right: 0; border-left: 1.5px solid var(--lx-white); background: var(--lx-bar-down); }
 .flows-body[data-lux="1"] .fo-v { color: var(--up); text-align: right; }
 .flows-body[data-lux="1"] .fo-row[data-tone="down"] .fo-v { color: var(--down); }
 .flows-body[data-lux="1"] .fo-loupe { display: flex; flex: none; flex-direction: column; align-items: center; gap: 6px; margin-top: auto; }
@@ -773,6 +804,22 @@
 .flows-body[data-lux="1"][data-design="2"] #mktTilt .mk-tilt { display: grid; grid-template-columns: 74px minmax(0, 1fr) 58px; align-items: center; gap: 10px; min-height: 22px; }
 .flows-body[data-lux="1"][data-design="2"] #mktTilt :is(.mk-tilt-k, .mk-conc span) { color: var(--label-3); font: 400 var(--lx-2) / 1.3 var(--font-text); }
 .flows-body[data-lux="1"][data-design="2"] #mktTilt .mk-tilt-v { font: 500 var(--lx-3) / 1.3 var(--font-text); text-align: right; }
+.flows-body[data-lux="1"] .lx-inks { position: absolute; }
+.flows-body[data-lux="1"][data-design="2"] .mk-track { height: 8px; border-radius: 2px; background: var(--fill-4); box-shadow: none; }
+.flows-body[data-lux="1"][data-design="2"] .mk-bar:is(.is-pos, .is-neg) { box-sizing: border-box; border-radius: 0; }
+.flows-body[data-lux="1"][data-design="2"] .mk-bar.is-pos { border-right: 2px solid var(--lx-white); background: var(--lx-bar-up); }
+.flows-body[data-lux="1"][data-design="2"] .mk-bar.is-neg { border-left: 2px solid var(--lx-white); background: var(--lx-bar-down); }
+.flows-body[data-lux="1"][data-design="2"] .mk-mv-m > i[data-tone="up"] { border-radius: 0; border-right: 2px solid var(--lx-white); background: var(--lx-bar-up); }
+.flows-body[data-lux="1"][data-design="2"] .mk-mv-m > i[data-tone="down"] { border-radius: 0; border-right: 2px solid var(--lx-white); background: linear-gradient(90deg, color-mix(in srgb, var(--lx-ember-high) 26%, transparent), var(--lx-ember)); }
+.flows-body[data-lux="1"][data-design="2"] .mk-small { --in: var(--lx-ice); --hi: var(--lx-ice-high); border-width: 1.5px; background: linear-gradient(155deg, color-mix(in oklab, var(--hi) calc(20% + var(--str, 0) * 44%), transparent), color-mix(in oklab, var(--in) calc(6% + var(--str, 0) * 40%), transparent)); background-clip: padding-box; }
+.flows-body[data-lux="1"][data-design="2"] .mk-small[data-tone="up"] { --in: var(--lx-jade); --hi: var(--lx-jade-high); }
+.flows-body[data-lux="1"][data-design="2"] .mk-small[data-tone="down"] { --in: var(--lx-ember); --hi: var(--lx-ember-high); }
+.flows-body[data-lux="1"][data-design="2"] .mk-small[data-nil] { background: none; }
+.flows-body[data-lux="1"][data-design="2"] .pos-rot .bar .p { fill: url(#lxRight); }
+.flows-body[data-lux="1"][data-design="2"] .pos-rot .bar .m { fill: url(#lxLeft); }
+.flows-body[data-lux="1"][data-design="2"] :is(.pl-tile, .sw).accF { background: linear-gradient(155deg, color-mix(in oklab, var(--lx-jade-high) calc(30% + 22% * var(--i, 0.5)), transparent), color-mix(in oklab, var(--lx-jade) calc(16% + 26% * var(--i, 0.5)), transparent)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lx-jade) 52%, transparent); }
+.flows-body[data-lux="1"][data-design="2"] :is(.pl-tile, .sw).accM { background: linear-gradient(155deg, color-mix(in oklab, var(--lx-jade-high) 22%, transparent), color-mix(in oklab, var(--lx-jade) 10%, transparent)); }
+.flows-body[data-lux="1"][data-design="2"] :is(.pl-tile, .sw).redM { background: linear-gradient(155deg, color-mix(in oklab, var(--lx-ember-high) 34%, transparent), color-mix(in oklab, var(--lx-ember) 20%, transparent)); }
 .flows-body[data-lux="1"][data-design="2"] #mktTilt .mk-track { height: 6px; border-radius: 3px; background: var(--fill-3); box-shadow: none; }
 .flows-body[data-lux="1"][data-design="2"] #mktTilt .mk-scale { display: none; }
 .flows-body[data-lux="1"][data-design="2"] #mktBreadth { display: grid; gap: 8px; }

@@ -272,11 +272,13 @@
   const priceOf = (mk) => `<span class="mc-chip${mk.thin ? " warn" : ""}" title="${esc(say("odds.price", { p: F.pct(mk.price, 0) }) + (mk.thin ? " " + say("odds.thin") : ""))}">${mk.resolved ? "Resolved " : ""}${F.pct(mk.price, 0)}${mk.thin ? " ○" : ""}</span>`;
   const evWhen = (e) => `${F.day(F.trtDay(e.at))} ${F.time(e.at)}`;
 
+  const plainEvent = (name) => name.replace(/,?\s*\b([MQY])\/\1%?/gi, (m, u) => " " + u.toLowerCase() + "/" + u.toLowerCase()).replace(/\bIdx\b/g, "Index").trim();
+
   function aheadOf() {
     const listed = S.ahead && S.ahead.length ? S.ahead : eventsOf(), sets = [];
     for (const e of listed.filter((r) => Date.parse(r.at) > Date.now())) {
       const last = sets[sets.length - 1], raw = typeof e.prevRaw === "string" ? e.prevRaw : "", prev = num(e.prev);
-      const item = { name: e.event.replace(/^.+ - /, ""), full: e.event, was: prev === null ? null : px(prev, Number.isInteger(prev) ? 0 : 1) + (raw.endsWith("%") ? "%" : "") };
+      const item = { name: plainEvent(e.event.replace(/^.+ - /, "")), full: e.event, was: prev === null ? null : px(prev, Number.isInteger(prev) ? 0 : 1) + (raw.endsWith("%") ? "%" : "") };
       if (last && last.at === e.at) last.items.push(item); else sets.push({ at: e.at, items: [item] });
     }
     return sets;
