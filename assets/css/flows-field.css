@@ -232,7 +232,7 @@
   .flows-body[data-lux="1"] .fld .fld-peek { grid-row: key / chips; grid-column: 1; z-index: 2; gap: 2px; padding: 9px var(--lx-in) 6px; }
   .flows-body[data-lux="1"] .fld[data-peek] :is(.fld-key, .fld-time, .fld-chips) { visibility: hidden; }
   .flows-body[data-lux="1"] .fld-time { grid-template-columns: 36px auto minmax(0, 1fr); grid-template-rows: 38px 44px; gap: 0 10px; height: auto; padding: 6px var(--lx-in) 8px; }
-  .flows-body[data-lux="1"] .fld-play { position: relative; width: 36px; height: 36px; }
+  .flows-body[data-lux="1"] .fld-play { position: relative; z-index: 2; width: 36px; height: 36px; }
   .flows-body[data-lux="1"] .fld-play::after { content: ""; position: absolute; inset: -5px; }
   .flows-body[data-lux="1"] .fld-sum { grid-row: 1; grid-column: 3; width: auto; gap: 0; font: var(--lx-f-micro); line-height: 15px; text-wrap: balance; }
   .flows-body[data-lux="1"] .fld-track { grid-row: 2; grid-column: 1 / -1; height: 44px; }
