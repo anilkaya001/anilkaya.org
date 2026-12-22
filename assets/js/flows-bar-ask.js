@@ -55,21 +55,11 @@
     return c;
   }
 
-  const FITS = { moves: 20, screen: 20, partners: 8, ledger: 13, flagged: 14 }, BESIDE = { moves: 64, screen: 58, partners: 24, ledger: 66, flagged: 0 };
-
-  const rowHeight = (el) => getComputedStyle(el).getPropertyValue("--qb-row");
+  const FITS = { moves: 20, screen: 20, partners: 8, ledger: 13, flagged: 14 };
 
   function paint(c) {
-    const most = c.table ? 0 : FITS[c.v.kind] || 0, roomy = most && getComputedStyle(c.host).contain.includes("size");
-    const row = parseFloat(rowHeight(c.host)) || 25, twice = c.v.kind === "ledger" && c.host.clientWidth >= 640 ? 2 : 1;
-    let n = !most ? 0 : roomy ? UI.clamp(Math.floor((c.host.clientHeight - BESIDE[c.v.kind] - (c.v.today && c.v.today.row ? 22 : 0)) / row) * twice, 3, most) : 8;
-    for (let pass = 0; pass < 3; pass++) {
-      if (c.drawn) c.drawn.destroy();
-      c.drawn = V.draw(c.v, c.host, { table: c.table, rows: n });
-      const over = roomy ? c.host.scrollHeight - c.host.clientHeight : 0, li = over > 1 ? c.host.querySelectorAll("ol > li") : null;
-      if (!li || li.length < 4) return;
-      n = Math.max(3, li.length - Math.ceil(over / row) * twice);
-    }
+    if (c.drawn) c.drawn.destroy();
+    c.drawn = V.draw(c.v, c.host, { table: c.table, rows: FITS[c.v.kind] || 0 });
   }
 
   const bare = (on) => { if (on) dlg.dataset.bare = "1"; else delete dlg.dataset.bare; };
@@ -100,19 +90,20 @@
 
   const speak = (...lines) => said.replaceChildren(...lines.filter(Boolean).map((x) => h("p", null, x)));
   const headline = () => (S.lead.length ? S.lead : [S.lines[0] || S.quiet[0] || ""]);
-  const WORDY = /[a-z]{4,}/g, SMALL = new Set("best worst good time with from that this what when will should could would have does than then them they your".split(" "));
+  const WORDY = /[a-z]{2,}/g, SMALL = new Set("best worst good time with from that this what when will should could would have does than then them they your is are was the and for how why who buy sell month last now next say way name price side market all any".split(" "));
 
   function ways() {
-    const row = S.row, out = [], add1 = (href, code, title) => { if (href && !out.some((x) => x.code === code)) out.push({ href, code, title }); }, codes = bar.codes();
+    const row = S.row, out = [], codes = bar.codes();
     if (!row) return out;
-    row.asks.forEach((q) => { const c = q.door ? codes.find((x) => x.code === q.door) : null, t = q.names[0] && q.names[0].t; if (c) add1(kit.addressOf(c, t || null), c.code, t ? c.namedTitle || c.title : c.title); });
-    if (row.asks.every((q) => q.kind === "none")) for (const w of row.clauses.flatMap((c) => c.chips.filter((x) => x.k === "unread").flatMap((x) => x.text.toLowerCase().match(WORDY) || []))) {
-      if (SMALL.has(w)) continue;
-      for (const r of kit.rankBar(w, { index: NONE, codes, recent: [], subject: null, page: "", picked: false }).rows) if (r.kind === "code" && r.href && r.score <= 18) add1(r.href, r.code, r.title);
-    }
+    const put = (c, t) => { const href = c ? kit.addressOf(c, t || null) : null; if (href && !out.some((x) => x.code === c.code)) out.push({ href, code: c.code, title: (t && c.namedTitle) || c.title }); };
+    row.asks.forEach((q, i) => {
+      const t = (q.names[0] && q.names[0].t) || null, words = (row.clauses[i] ? row.clauses[i].chips : []).filter((x) => x.k === "unread").flatMap((x) => x.text.toLowerCase().match(WORDY) || []).filter((w) => !SMALL.has(w));
+      if (q.door) put(codes.find((x) => x.code === q.door), t);
+      const hit = codes.filter((c) => (t ? c.named !== null || c.href !== null : c.href !== null)).map((c) => ({ c, n: words.filter((w) => (" " + c.words + " ").includes(" " + w + " ")).length })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n || Number(b.c.named !== null) - Number(a.c.named !== null))[0];
+      if (hit) put(hit.c, t);
+    });
     return out.slice(0, 3);
   }
-  const NONE = kit.indexNames({ t: [], nm: [] });
 
   function voice(b) {
     const model = b.llm === true && typeof b.answer === "string" ? b.answer.trim() : "", lead = b.stop && b.stop.say ? [b.stop.say] : headline(), list = ways();

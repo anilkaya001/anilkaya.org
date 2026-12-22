@@ -9,11 +9,11 @@ import { followUps } from "../shared/flows-bar-next.js";
 import { starters } from "../shared/flows-bar-rank.js";
 import { ASK_TOOLS } from "../shared/flows-ask-tools.js";
 
-const LEAVES = ["read", "read-names", "row", "plan", "say", "read-when"];
+const LEAVES = ["read", "read-names", "row", "plan", "say", "read-when", "read-toks"];
 async function load(file = null, transforms = []) {
-  const at = file ? "shared/flows-ask-" + file + ".js" : null, [R, N, W, P, S, D] = await Promise.all(LEAVES.map((x) => loadAsk(at, transforms, "shared/flows-ask-" + x + ".js")));
+  const at = file ? "shared/flows-ask-" + file + ".js" : null, [R, N, W, P, S, D, K] = await Promise.all(LEAVES.map((x) => loadAsk(at, transforms, "shared/flows-ask-" + x + ".js")));
   const table = N.nameTable(ASK_NAMES);
-  return { ...R, ...N, ...W, ...P, ...S, ...D, table, read: (q, o = {}) => R.readQuestion(q, { table: o.table || table, today: o.today || ASK_TODAY, subject: o.subject || null, keyOf: keyOfWords, titleOf: (k) => (defOf(k) || {}).title || null }) };
+  return { ...R, ...N, ...W, ...P, ...S, ...D, ...K, table, read: (q, o = {}) => R.readQuestion(q, { table: o.table || table, today: o.today || ASK_TODAY, subject: o.subject || null, keyOf: keyOfWords, titleOf: (k) => (defOf(k) || {}).title || null }) };
 }
 
 const modeOf = (r) => (r.stop ? "stop" : r.whole ? undefined : "open");
@@ -61,20 +61,21 @@ function saidOfCall(c) {
         : c.touch && !(c.stay && c.dir) ? at : c.dir ? c.dir + " " + at : "above or below " + at + "?";
     return [c.ticker, c.stay ? (c.dir ? "stays" : "never touches") : c.touch ? "touches" : "finishes", side, ...when];
   }
-  if (c.name === "contract") return [c.ticker, num(c.strike) + (c.right === "C" ? " call" : " put"), ...when];
+  if (c.name === "contract") return [c.ticker, num(c.strike) + (c.right === "C" ? " call" : " put"), ...(c.greek ? [c.greek] : []), ...when];
+  if (c.name === "gamma") return [c.ticker, ...(c.level ? [{ call: "the call wall", put: "the put wall", flip: "the gamma flip", pain: "max pain" }[c.level]] : [])];
   if (c.name === "smile") return [c.ticker, "smile", ...when];
   if (c.name === "rank" && !c.ticker) { const words = c.value ? ["richest", "cheapest"] : c.move ? ["largest", "smallest"] : ORDER[c.column] || ["highest", "lowest"]; return [words[c.order === "low" ? 1 : 0], c.sector ? "in " + c.sector : "every name", ...(c.move ? ["over " + c.move + (c.move === 1 ? " session" : " sessions")] : [])]; }
   if (c.name === "moves") return [{ up: "rose", down: "fell", both: "moved" }[c.side], "beyond " + c.k + " typical days", ...when];
   if (c.name === "flagged") return ["flagged flow", ...(c.ticker ? [c.ticker] : []), ...(c.right === "both" ? [] : [c.right]), ...(c.sector ? ["in " + c.sector] : []), ...when];
   if (c.name === "compare") return c.tickers;
-  if (c.name === "board") return [c.side === "down" ? "Bearish board" : "Bullish board"];
+  if (c.name === "board") return c.ticker ? [c.ticker] : [c.side === "down" ? "Bearish board" : "Bullish board"];
   if (c.name === "reports") return c.ticker ? [c.ticker, ...when] : ["reports", ...(c.sector ? ["in " + c.sector] : []), ...(c.time ? [{ bmo: "before the open", amc: "after the close" }[c.time]] : []), ...when];
   if (c.name === "events" || c.name === "tide") return when;
   if (c.name === "sectors") return [...(c.sector ? ["in " + c.sector] : []), ...when];
   if (c.ticker) return [c.ticker];
   return [];
 }
-const EXACT = new Set(["odds", "contract", "smile", "moves", "flagged", "board", "reports", "events", "tide", "sectors"]);
+const EXACT = new Set(["odds", "contract", "smile", "moves", "flagged", "gamma", "board", "reports", "events", "tide", "sectors"]);
 function carried(M) {
   const out = [];
   for (const [q, o] of QUESTIONS) {
@@ -121,6 +122,13 @@ function steady(M) {
     if (swapped !== q && !/TSLA/.test(q) && !o.subject) { const r = M.read(swapped, o); if (r.line !== want.replace(/\bNVDA\b/g, "TSLA")) out.push("another name changes more than the name in \u201c" + swapped + "\u201d: " + r.line); }
   }
   return out;
+}
+
+const PLAIN = "shared legs reading estate clock docs held site reader basis pass past mode leaf pending stats learning sections shell garch batch deadline header quotes string load width scope cost sets cell plain newest given median stops fill slice match neither grade clean loads staging role optional crons links requests ranked recorded cold warnings said seen logs taken thin dead estimate variable bands invented ready gates declared expired dollars lens cent wins excluded stores tabs self contrast paid channels finds seed hands fills loading scored clip came trace trips trailing black lane sorted walk completed timer along raise modes delay reached alter grades edges stack posts inner scales paused touched task shock stock reserved structural drag alive blank learn executed core patch gross winter recovery tally standing laws heading provider hosts halt healthy sleep trail laid settings breach isolation season closures loss letter shorter firm closest lease collapse numbered half shot faint charged solid drive noted calm lone following mostly saving debt stuck orange rare fully".split(" ");
+const TYPOS = "earings earnings|earnigns earnings|volatilty volatility|voltility volatility|implid implied|expencive expensive|probabilty probability|chnace chance|cahnce chance|finsih finish|finshes finishes|clsoe close|abvoe above|abov above|belwo below|betwen between|gama gamma|skwe skew|flwo flow|optins options|calsl calls|cehap cheap|chepest cheapest|tommorow tomorrow|januray january|thrusday thursday|firday friday|highets highest|lowets lowest|bigest biggest|secotr sector|makret market|insidrs insiders|bullsh bullish|berish bearish|srtike strike|exipry expiry|contarct contract|percnt percent|todya today|intrest interest|sqeeze squeeze|straddel straddle".split("|").map((x) => x.split(" "));
+function spelled(M) {
+  const word = (w) => { const t = M.tokenize("NVDA " + w).toks[1]; return t && t.w; };
+  return PLAIN.filter((w) => word(w) !== w).map((w) => "the word " + w + " is taken for " + word(w)).concat(TYPOS.filter(([w, to]) => word(w) !== to).map(([w, to]) => w + " is not mended to " + to));
 }
 
 const WORDS = [...COMMON].filter((w) => /^[a-z]{3,}$/.test(w) && !ASK_NAMES.nm.some((x) => String(x).toLowerCase().split(/[^a-z]+/)[0] === w));
@@ -175,7 +183,7 @@ function replies(M) {
   return out;
 }
 
-const BATTERIES = { keyed, turned, carried, grammar, steady, listings, offered, windows, hostile, replies };
+const BATTERIES = { keyed, turned, carried, grammar, steady, spelled, listings, offered, windows, hostile, replies };
 const whole = await load();
 const at = Date.now(), counts = {};
 for (const [name, run] of Object.entries(BATTERIES)) { const t = Date.now(), bad = run(whole); counts[name] = Date.now() - t; assert.deepEqual(bad.slice(0, 12), [], name.toUpperCase() + ": " + bad.length + " wrong"); }
@@ -192,13 +200,23 @@ const PLANTS = [
   ["a range is one tail", "read", [["return { range: { lo, hi, unit: \"price\", out: flipped ? !far : far } };", "return { price: lo, dir: \"above\" };"]], ["keyed", "carried"]],
   ["up or down is half", "read", [["return { range: { lo: -x.v, hi: x.v, unit: \"pct\", out: !flipped }, ...(sure ? {} : { guess: \"level\" }) };", "return { move: x.v, dir: \"above\" };"]], ["keyed"]],
   ["hits is read as finishes", "read-words", [['E("touch", 1, "hit|hits|hitting|', 'E("touch", 1, "hitting|']], ["keyed", "grammar"]],
-  ["a lower-case word is a company", "read-names", [["    if (!said && !slot) continue;", ""]], ["listings"]],
-  ["a word's second name is enough", "read-names", [["if (t && !common) claim(t, p, 1);", "if (t) claim(t, p, 1);"]], ["keyed", "listings"]],
+  ["a lower-case word is a company", "read-names", [["    if (!said && !slot && !firm) continue;", ""]], ["listings"]],
+  ["a word's second name is enough", "read-names", [["if (t && !common && (table.size > 0 || t === subject || FUNDS.has(t))) claim(t, p, 1);", "if (t) claim(t, p, 1);"]], ["keyed", "listings"]],
   ["Disney is not on the list", "read-names", [["disney DIS|", ""]], ["keyed", "grammar"]],
   ["an unread word leaves the answer whole", "row", [['const open = asks.some((q) => q.kind === "none" || (q.unread || []).length > 0 ||', 'const open = asks.some((q) => q.kind === "none" ||']], ["keyed", "steady"]],
   ["an unread word is not shown", "read", [["    if (used.has(k) && !fixed) continue;", "    continue;"]], ["keyed", "steady"]],
   ["a condition is passed over", "read", [['out.push([m.i, e, "cond"]);', ""]], ["keyed"]],
   ["except is passed over", "read", [['out.push([m.i, e, "exc"]);', ""]], ["keyed"]],
+  ["an ordinary word is a typo of ours", "read-toks", [["a.length < 6 && b.length < 7) return 0;", "a.length < 3) return 0;"]], ["spelled"]],
+  ["two letters off is still a typo", "read-toks", [["return d === 2 && a.length < 9 ? 0 : d;", "return d;"]], ["spelled"]],
+  ["lowest is a company", "read-names", [["COMMON.has(w[p]) || TAGGED.has(w[p]) ||", "COMMON.has(w[p]) ||"], ["ORDERS.has(w[p])", "false"]], ["keyed", "listings"]],
+  ["a name read and not used is dropped", "read", [["for (const k of range(n.i, n.j)) used.delete(k);", ";"]], ["keyed"]],
+  ["green says nothing", "read", [["&& !past || tint || overnight || swing;", "&& !past;"]], ["keyed"]],
+  ["beta is always the company", "read", [["define, crushed, beta, expected,", "define, crushed, expected,"]], ["keyed"]],
+  ["the flip asked for is lost", "plan", [["...(q.level ? { level: q.level } : {})", ""]], ["carried"]],
+  ["the greek asked for is lost", "plan", [["...(q.greek ? { greek: q.greek } : {}),", ""]], ["carried"]],
+  ["the board forgets the name", "plan", [["({ name: \"board\", side, ticker: tickerOf(q) })", "({ name: \"board\", side })"]], ["carried"]],
+  ["the second level is dropped", "read", [["if (two) eat(y); eatNeg();", "if (y) eat(y); eatNeg();"], ["...(two ? { also: y.v } : {})", ""]], ["keyed"]],
   ["low goes to the farthest measure", "read", [[".sort((p, q) => dist(p) - dist(q))[0];", ".sort((p, q) => dist(q) - dist(p))[0];"]], ["keyed"]],
   ["the date of a calendar question is dropped", "plan", [['reports: (q) => [{ name: "reports", days: 5, ...(q.sector ? { sector: q.sector } : {}), ...(q.time ? { time: q.time } : {}), ...whenOf(q) }]', 'reports: (q) => [{ name: "reports", days: 5 }]']], ["carried"], true],
   ["a contract is a name", "read", [["const steps = [contract, ", "const steps = ["]], ["keyed"]],

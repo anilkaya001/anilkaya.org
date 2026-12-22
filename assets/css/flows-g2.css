@@ -292,21 +292,6 @@
     .qb-sent:empty::before { corner-shape: superellipse(1.6); border-radius: 5.2px; }
     .qb-nx { corner-shape: superellipse(1.6); border-radius: 13px; }
     .qb-flip, .qb-open { corner-shape: superellipse(1.6); border-radius: 7.8px; }
-    .qb-lg i { corner-shape: round; border-radius: 50%; }
-    .qb-lg i[data-m="bar"] { corner-shape: superellipse(1.6); border-radius: 2.6px; }
-    .qb-lg i[data-m="band"] { corner-shape: superellipse(1.6); border-radius: 2.6px; }
-    .qb-lg i[data-m="dia"] { corner-shape: superellipse(1.6); border-radius: 1.3px; }
-    .qb-lg i[data-m="line"], .qb-lg i[data-m="dash"] { corner-shape: superellipse(1.6); border-radius: 1.3px; }
-    .qb-z > i { corner-shape: superellipse(1.6); border-radius: 0px 3.9px 3.9px 0px; }
-    .qb-z > i[data-tone="down"] { corner-shape: superellipse(1.6); border-radius: 3.9px 0px 0px 3.9px; }
-    .qb-hb > i { corner-shape: superellipse(1.6); border-radius: 0px 3.9px 3.9px 0px; }
-    .qb-side { corner-shape: superellipse(1.6); border-radius: 3.9px; }
-    .qb-by i { corner-shape: superellipse(1.6); border-radius: 2.6px; }
-    .qb-by i::after { corner-shape: superellipse(1.6); border-radius: 2.6px; }
-    .qb-stack span { corner-shape: superellipse(1.6); border-radius: 3.9px; }
-    .qb-sw { corner-shape: round; border-radius: 50%; }
-    .qb-pl { corner-shape: superellipse(1.6); border-radius: 2.6px; }
-    .qb-pl > i { corner-shape: round; border-radius: 50%; }
     @media (max-width: 767.98px) {
       .qb-nx { corner-shape: superellipse(1.25); border-radius: 1298.7px / 999px; }
     }
@@ -862,22 +847,6 @@
     .qb-sent:empty::before { border-radius: 3.6288px; --g2-k: initial; --g2-f: initial; }
     .qb-nx { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
     .qb-flip, .qb-open { border-radius: 5.4432px; --g2-k: initial; --g2-f: initial; }
-    .qb-lg i { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
-    .qb-lg i[data-m="bar"] { border-radius: 1.8144px; --g2-k: initial; --g2-f: initial; }
-    .qb-lg i[data-m="band"] { border-radius: 1.8144px; --g2-k: initial; --g2-f: initial; }
-    .qb-lg i[data-m="dia"] { border-radius: 0.9072px; --g2-k: initial; --g2-f: initial; }
-    .qb-lg i[data-m="line"], .qb-lg i[data-m="dash"] { border-radius: 0.6979px; --g2-k: initial; --g2-f: initial; }
-    .qb-z > i { border-radius: 0px 2.7216px 2.7216px 0px; --g2-k: initial; --g2-f: initial; }
-    .qb-z > i[data-tone="down"] { border-radius: 2.7216px 0px 0px 2.7216px; --g2-k: initial; --g2-f: initial; }
-    .qb-hb > i { border-radius: 0px 2.7216px 2.7216px 0px; --g2-k: initial; --g2-f: initial; }
-    .qb-side { border-radius: 2.0936px; --g2-k: initial; --g2-f: initial; }
-    .qb-by i { border-radius: 1.0468px; --g2-k: initial; --g2-f: initial; }
-    .qb-by i::after { border-radius: 1.8144px; --g2-k: initial; --g2-f: initial; }
-    .qb-stack span { border-radius: 2.7216px; --g2-k: initial; --g2-f: initial; }
-    .qb-tw:focus-visible { --g2-o: 2px; }
-    .qb-sw { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
-    .qb-pl { border-radius: 1.3957px; --g2-k: initial; --g2-f: initial; }
-    .qb-pl > i { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
     @media (pointer: coarse) {
       .qb-nx { border-radius: min(24.6858px, 43.1569%) / min(18.9891px, 43.1569%); --g2-k: var(--g2-p4400); --g2-f: -2px; }
     }
@@ -1247,8 +1216,6 @@
     .wf-k:not([data-k="lag"]) { clip-path: inset(50%) !important; }
     .wf-live[data-state="live"] .wf-live-at > i { --g2-k: initial !important; --g2-f: initial !important; }
     .qb-sent:empty::before { --g2-k: initial !important; --g2-f: initial !important; }
-    .qb-z { --g2-k: initial !important; --g2-f: initial !important; }
-    .qb-pl > i { --g2-k: initial !important; --g2-f: initial !important; }
     @media (max-width: 767.98px) {
       .qb-next p { clip-path: inset(50%) !important; }
     }

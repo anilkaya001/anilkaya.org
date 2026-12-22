@@ -1,11 +1,11 @@
 import { ALIASES, STAND_IN, fold, nearEdit } from "./flows-ask-alias.js";
 import { FLOOR_FUNDS } from "./flows-floor-funds.js";
-import { COMMON, SECTOR_WORDS, wordSet } from "./flows-ask-read-words.js";
+import { COMMON, SECTOR_WORDS, TAG_TEXT, wordSet } from "./flows-ask-read-words.js";
 
 export const BRANDS = Object.freeze(Object.fromEntries(("apple AAPL|amazon AMZN|microsoft MSFT|nvidia NVDA|tesla TSLA|google GOOGL|alphabet GOOGL|meta META|facebook META|netflix NFLX|disney DIS|exxon XOM|exxonmobil XOM|chevron CVX|jp morgan JPM|jpmorgan JPM|goldman GS|morgan stanley MS|citi C|citigroup C|bofa BAC|bank of america BAC|" +
   "alibaba BABA|intel INTC|broadcom AVGO|micron MU|qualcomm QCOM|oracle ORCL|palantir PLTR|coinbase COIN|microstrategy MSTR|robinhood HOOD|sofi SOFI|boeing BA|walmart WMT|costco COST|home depot HD|lowes LOW|nike NKE|starbucks SBUX|mcdonalds MCD|coca cola KO|pepsi PEP|pepsico PEP|" +
   "eli lilly LLY|lilly LLY|pfizer PFE|merck MRK|moderna MRNA|unitedhealth UNH|caterpillar CAT|deere DE|uber UBER|lyft LYFT|airbnb ABNB|supermicro SMCI|super micro SMCI|crowdstrike CRWD|salesforce CRM|adobe ADBE|paypal PYPL|mastercard MA|spotify SPOT|shopify SHOP|snowflake SNOW|" +
-  "datadog DDOG|cloudflare NET|roblox RBLX|gamestop GME|rivian RIVN|fedex FDX|verizon VZ|comcast CMCSA|berkshire BRKB|visa V|ford F|general motors GM|wells fargo WFC|johnson and johnson JNJ").split("|").map((x) => { const i = x.lastIndexOf(" "); return [x.slice(0, i), x.slice(i + 1)]; })));
+  "datadog DDOG|cloudflare NET|roblox RBLX|gamestop GME|rivian RIVN|fedex FDX|verizon VZ|comcast CMCSA|berkshire BRKB|visa V|ford F|general motors GM|wells fargo WFC|on semi ON|onsemi ON|on semiconductor ON|arm holdings ARM|johnson and johnson JNJ").split("|").map((x) => { const i = x.lastIndexOf(" "); return [x.slice(0, i), x.slice(i + 1)]; })));
 
 const SAID_ONLY = wordSet("visa ford");
 export const INDEXES = Object.freeze({ ...STAND_IN, VIX: null, VIXW: null, VXN: null });
@@ -53,12 +53,14 @@ const runOf = (list, w, p) => list.map((c) => { let n = 0; while (n < c.words.le
 const TOPIC_NEXT = wordSet("vol vols volatility iv ivs implied skew smile gamma gex options calls puts call put earnings report reports reporting results flow flows price chart walls levels premium surface short");
 const VERB_NEXT = wordSet("is are was finish finishes close closes closing end ends hit hits reach reaches touch touches fall falls drop drops rise rises rally rallies gain gains move moves moved report reports doing trading looking up down above below over under cheap rich expensive dear overpriced stays holds beat beats go goes get gets pump rip crash");
 const AFTER = wordSet("with about versus vs against");
-const NOT_A_NAME = wordSet(SECTOR_WORDS.flatMap((s) => s.list).join(" ") + " " + "it them this that there here they everything something anything nothing market markets stock stocks tech gamma vol volatility tide flow flows breadth premium sentiment skew option options people things today tomorrow life work everyone someone anyone names name companies company sector sectors dealers dealer macro inflation rates yields bonds fomc cpi ppi pce nfp gdp fed jobs payrolls opex expiry expiration holiday holidays");
+const NOT_A_NAME = wordSet(SECTOR_WORDS.flatMap((s) => s.list).join(" ") + " " + "it them this that there here they everything something anything nothing market markets stock stocks tech gamma vol volatility tide flow flows breadth premium sentiment skew option options people things today tomorrow life work everyone someone anyone names name companies company sector sectors dealers dealer macro inflation rates yields bonds fomc cpi ppi pce nfp gdp fed jobs payrolls opex beta theta vega expiry expiration holiday holidays");
 const NEVER = wordSet("jan january feb february mar march apr april may jun june jul july aug august sep sept september oct october nov november dec december monday tuesday wednesday thursday friday saturday sunday mon tue wed thu fri sat sun who what which when where why how is are was were do does did will would can could should the a an and or but if in on at by for from of to with than then not no yes so as my your our their its his her me us we you please thanks hello");
 const ORDERS = wordSet("low lowest high highest top best worst largest biggest smallest most least rich richest cheap cheapest expensive dearest big small short long call calls put puts net total average weekly monthly daily next last first new strong strongest weak weakest heavy light unusual bullish bearish negative positive");
 const BEFORE_WORD = wordSet("i we you they he she it a an the my your our their his her this that these those some any much many too so very no dont didnt lets let really even");
 const NOUN_NEXT = wordSet("print prints dip rally drop selloff news position trade stock shares share ticker strike strikes expiry expiries contract contracts setup squeeze move moves");
 const WORDY = /^(?!aa|ii|uu)[^aeiouy]{0,2}(?:[aeiouy]{1,2}[^aeiouy]{0,2})+$/;
+const TAGGED = new Set(TAG_TEXT.flatMap((x) => x.words));
+const LEVEL_NEXT = wordSet("above below over under at past hits touches reaches finishes closes");
 const VERDICT = wordSet("rich cheap expensive dear overpriced underpriced volatile");
 
 function slotted(w, p, n, sure) {
@@ -121,13 +123,14 @@ export function namesIn(toks, table = EMPTY_TABLE, subject = null, taken = () =>
     if (used.has(p) || taken(p) || NEVER.has(w[p]) || NOT_A_NAME.has(w[p]) || w[p].length < 3) continue;
     const said = toks[p].cap && p > 0 && !titled && !shouted, own = table.first.get(w[p]) || [], more = said ? table.inside.get(w[p]) || [] : [], up = w[p].toUpperCase();
     const slot = slotted(w, p, 1, sure);
-    if (!said && !slot) continue;
-    const alone = p === 0 && n === 1 || p === 2 && w[0] === "how" && /^(?:is|are|was|did|does)$/.test(w[1]) || p === 1 && w[0] === "hows", t = alone && COMMON.has(w[p]) && !NOT_TICKERS.has(up) ? covered(up) : null, list = own.length ? runOf(own, w, p) : more.length ? more.map((c) => ({ t: c.t })) : [];
+    const firm = p === 0 && LEVEL_NEXT.has(w[1] || "") && /^\$?\d/.test(w[2] || "") || p === 0 && /^(?:vs|versus)$/.test(w[1] || "") || p > 0 && p === n - 1 && /^(?:vs|versus)$/.test(w[p - 1]);
+    if (!said && !slot && !firm) continue;
+    const alone = p === 0 && n === 1 || p === 2 && w[0] === "how" && /^(?:is|are|was|did|does)$/.test(w[1]) || p === 1 && w[0] === "hows", t = (alone || firm) && COMMON.has(w[p]) && !NOT_TICKERS.has(up) ? covered(up) : null, list = own.length ? runOf(own, w, p) : more.length ? more.map((c) => ({ t: c.t })) : [];
     if (t && table.at.has(t)) claim(t, p, 1, { word: w[p], nm: named(t), rivals: list.map((x) => x.t).filter((x) => x !== t).slice(0, CAP.rivals) });
     else if (list.length) claim(list[0].t, p, 1, { word: w[p], nm: named(list[0].t), rivals: list.slice(1, 1 + CAP.rivals).map((x) => x.t) });
   }
   for (let p = 0; p < n; p++) {
-    if (used.has(p) || taken(p) || w[p].length < 5 || COMMON.has(w[p]) || !/^[a-z]+$/.test(w[p])) continue;
+    if (used.has(p) || taken(p) || w[p].length < 5 || COMMON.has(w[p]) || TAGGED.has(w[p]) || !/^[a-z]+$/.test(w[p])) continue;
     const near = Object.keys(BRANDS).filter((k) => !k.includes(" ") && k.length >= 5 && !COMMON.has(k)).map((k) => [nearEdit(w[p], k), k]).filter((x) => x[0] > 0).sort((x, y) => x[0] - y[0])[0];
     if (near && covered(BRANDS[near[1]])) claim(covered(BRANDS[near[1]]), p, 1, { word: near[1], typo: true, nm: named(BRANDS[near[1]]) });
   }

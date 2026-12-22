@@ -6,7 +6,7 @@
   const dlg = $("fxPal"), head = $("fxPalN"), body = $("fxPalB");
   if (!dlg || !head || !body) return;
 
-  const COARSE = window.matchMedia("(pointer: coarse)"), KINDS = { name: "Name", verb: "How", side: "Level", date: "Date", contract: "Contract", horizon: "Over", topic: "Topic", order: "Order", measure: "Measure", scope: "Where", right: "Calls or puts", k: "Size", board: "Board" };
+  const COARSE = window.matchMedia("(pointer: coarse)"), KINDS = { name: "Name", verb: "How", side: "Level", date: "Date", contract: "Contract", horizon: "Over", topic: "Topic", order: "Order", measure: "Measure", scope: "Where", right: "Calls or puts", k: "Size", board: "Board", time: "Before or after", wall: "Level", greek: "Greek" };
   const S = { row: null, live: true, table: null, from: null, menu: null, chip: null, change: null };
   const list = h("div", { class: "qb-chips" }), host = h("div", { class: "qb-cr", id: "fxPalR", role: "group", "aria-label": "Read as", hidden: true }, list);
   head.after(host);
@@ -61,18 +61,25 @@
     if (S.change) S.change(text, next);
   }
 
+  const named = (q, c, t) => ({ names: q.names.length ? q.names.map((x, k) => (k === (c.at || 0) ? { t, state: "read" } : x)) : [{ t, state: "read" }] });
+
+  function others(i, c) {
+    const x = bar.names(), q = S.row.asks[i], have = new Set(q.names.map((n) => n.t).concat(choices(i, c).map((o) => o.text))), struck = (S.row.clauses[i] ? S.row.clauses[i].chips : []).filter((k) => k.k === "unread").flatMap((k) => k.text.toUpperCase().match(/[A-Z]{2,5}/g) || []);
+    return [...new Set(struck.concat(bar.recents()))].filter((t) => x.at.has(t) && !have.has(t)).slice(0, 5).map((t) => ({ text: t, on: false, nm: x.nm[x.at.get(t)] || "", set: named(q, c, t) }));
+  }
+
   function toggle(chip, i, c) {
     if (S.chip === chip) { shut(true); return; }
     shut();
-    const q = S.row.asks[i], opts = choices(i, c), level = c.k === "side" || c.k === "contract" ? R.levelNow(q) : null, notes = new Map((c.dates || []).map((d, k) => [k, d.n]));
-    const items = h("ul", { role: "listbox", "aria-label": KINDS[c.k] || "Choices" }, opts.map((o, k) => h("li", { role: "presentation" }, h("button", { type: "button", role: "option", tabindex: "-1", "aria-selected": String(o.on), onclick: () => apply(i, o.set) }, c.k === "name" && UI.asset ? UI.asset.mark(o.text, { size: 20 }) : null, h("span", null, o.text), notes.has(k) ? h("small", null, notes.get(k) === 0 ? "today" : notes.get(k) + (notes.get(k) === 1 ? " session" : " sessions")) : null))));
+    const q = S.row.asks[i], opts = c.k === "name" ? choices(i, c).concat(others(i, c)) : choices(i, c), level = c.k === "side" || c.k === "contract" ? R.levelNow(q) : null, notes = new Map((c.dates || []).map((d, k) => [k, d.n]));
+    const items = h("ul", { role: "listbox", "aria-label": KINDS[c.k] || "Choices" }, opts.map((o, k) => h("li", { role: "presentation" }, h("button", { type: "button", role: "option", tabindex: "-1", "aria-selected": String(o.on), onclick: () => apply(i, o.set) }, c.k === "name" && UI.asset ? UI.asset.mark(o.text, { size: 20 }) : null, h("span", null, o.text), o.nm ? h("small", null, o.nm) : notes.has(k) ? h("small", null, notes.get(k) === 0 ? "today" : notes.get(k) + (notes.get(k) === 1 ? " session" : " sessions")) : null))));
     const field = level ? h("form", { class: "qb-lv", onsubmit: (e) => { e.preventDefault(); const v = Number(String(num.value).replace(/[$,%\s]/g, "")), set = v > 0 && v < 1e6 ? R.levelled(q, v) : null; if (set) apply(i, set); else num.setAttribute("aria-invalid", "true"); } }) : null;
     const num = level ? h("input", { type: "text", inputmode: "decimal", value: String(level.v), "aria-label": level.unit === "%" ? "Percent" : "Price", autocomplete: "off", maxlength: "10" }) : null;
     if (field) field.append(h("span", { "aria-hidden": "true" }, level.unit), num, h("button", { type: "submit" }, "Set"));
     const find = c.k === "name" ? h("input", { type: "text", class: "qb-nf", placeholder: "Another name", "aria-label": "Another name", autocomplete: "off", spellcheck: "false", maxlength: "40", oninput: () => seek() }) : null, rest = items.cloneNode ? [...items.children] : [];
     const seek = () => {
       const text = find.value.trim(), rows = text ? kit.rankBar(text, { index: bar.names(), codes: [], recent: [], subject: null, page: "", picked: false }).rows.filter((r) => r.kind === "name" && !r.open).slice(0, 5) : [];
-      items.replaceChildren(...(text ? rows.map((r) => h("li", { role: "presentation" }, h("button", { type: "button", role: "option", tabindex: "-1", "aria-selected": "false", onclick: () => apply(i, { names: q.names.length ? q.names.map((x, k) => (k === (c.at || 0) ? { t: r.t, state: "read" } : x)) : [{ t: r.t, state: "read" }] }) }, UI.asset ? UI.asset.mark(r.t, { size: 20 }) : null, h("span", null, r.t), h("small", null, r.nm || "")))) : rest));
+      items.replaceChildren(...(text ? rows.map((r) => h("li", { role: "presentation" }, h("button", { type: "button", role: "option", tabindex: "-1", "aria-selected": "false", onclick: () => apply(i, named(q, c, r.t)) }, UI.asset ? UI.asset.mark(r.t, { size: 20 }) : null, h("span", null, r.t), h("small", null, r.nm || "")))) : rest));
     };
     const menu = h("div", { class: "qb-mn", role: "dialog", "aria-label": KINDS[c.k] || "Change" }, field, find, items);
     host.append(menu);
