@@ -124,7 +124,7 @@ const STEPS = {
   },
   async layout(edits) {
     for (const size of [SMALL, PHONE, TABLET, DESK, LARGE]) {
-      const { page, errors, close } = await open("/lab/placement/", { size, edits }), at = size.join("x"), fits = async (what) => assert((await film(page)).wide <= 0, `${what} is wider than the page at ${at}`);
+      const { page, errors, close } = await open("/lab/placement/", { size, edits }), at = size.join("x"), fits = async (what) => { assert((await film(page)).wide <= 0, `${what} is wider than the page at ${at}`); const cut = await page.evaluate(() => [...document.querySelectorAll(".q-film :is(h1, h2, p, a, button, .q-row, .q-txt, .q-write, .q-pic, .q-bars)")].filter((n) => { const r = n.getBoundingClientRect(); return r.width > 1 && r.height > 1 && (r.right > innerWidth + 1 || r.left < -1) && getComputedStyle(n).clipPath === "none"; }).map((n) => n.className || n.tagName)); assert.deepEqual(cut, [], `${what} runs over the edge at ${at}`); };
       assert.equal(await page.locator("h1").count(), 1); await fits("the cover"); await begin(page);
       for (const i of [0, 2, 3, 4]) {
         while (Number((await page.locator("#placementQuestionTitle").textContent()).replace(/\D/g, "")) - 1 < i) { const n = Number((await page.locator("#placementQuestionTitle").textContent()).replace(/\D/g, "")); await answer(page, PLACEMENT[n - 1], true); await question(page, n + 1); }
@@ -163,7 +163,7 @@ const PLANTED = [
   ["a missed question looks like a clean one", "review", { "lab-review.js": [["(state.missed.has(item.id) ? \"off\" : \"on\")", "\"on\""]] }],
   ["a phone keeps every row", "review", { "site-quiz.css": [[".is-marked .q-row:not(.is-right, .is-miss) { display: none; }", ""]] }],
   ["a challenge that marks the chosen row right", "challenge", { "challenge.js": [["row.classList.toggle(\"is-right\", index === item.answer);", "row.classList.toggle(\"is-right\", index === Number(selected.value));"]] }],
-  ["a row wider than a phone", "layout", { "site-quiz.css": [[".q-rows { min-width: 0;", ".q-film { overflow-x: visible; }\n.q-rows { min-width: 460px;"]] }],
+  ["a row wider than a phone", "layout", { "site-quiz.css": [[".q-rows { min-width: 0;", ".q-rows { min-width: 460px;"]] }],
   ["a picture that gives way to the words", "layout", { "site-quiz.css": [[".q-pic { flex: 1 1 auto; min-height: 132px;", ".q-pic { flex: 0 1 auto; min-height: 0; max-height: 90px;"]] }],
   ["motion for a reader who asked for none", "still", { "site-quiz.css": [["@media (prefers-reduced-motion: no-preference) {\n  .q-ask.is-new", "@keyframes q-turn { to { rotate: 360deg; } }\n.q-you::after { animation: q-turn 9s linear infinite !important; animation-duration: 9s !important; }\n@media (prefers-reduced-motion: no-preference) {\n  .q-ask.is-new"]] }],
   ["a placement that needs its pictures", "bare", { "placement.js": [["    if (film) film.show(quiz.art.specFor(question));\n    next.classList", "    film.show(quiz.art.specFor(question));\n    next.classList"]] }],
