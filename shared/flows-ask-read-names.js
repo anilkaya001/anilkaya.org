@@ -56,6 +56,9 @@ const AFTER = wordSet("with about versus vs against");
 const NOT_A_NAME = wordSet(SECTOR_WORDS.flatMap((s) => s.list).join(" ") + " " + "it them this that there here they everything something anything nothing market markets stock stocks tech gamma vol volatility tide flow flows breadth premium sentiment skew option options people things today tomorrow life work everyone someone anyone names name companies company sector sectors dealers dealer macro inflation rates yields bonds fomc cpi ppi pce nfp gdp fed jobs payrolls opex expiry expiration holiday holidays");
 const NEVER = wordSet("jan january feb february mar march apr april may jun june jul july aug august sep sept september oct october nov november dec december monday tuesday wednesday thursday friday saturday sunday mon tue wed thu fri sat sun who what which when where why how is are was were do does did will would can could should the a an and or but if in on at by for from of to with than then not no yes so as my your our their its his her me us we you please thanks hello");
 const ORDERS = wordSet("low lowest high highest top best worst largest biggest smallest most least rich richest cheap cheapest expensive dearest big small short long call calls put puts net total average weekly monthly daily next last first new strong strongest weak weakest heavy light unusual bullish bearish negative positive");
+const BEFORE_WORD = wordSet("i we you they he she it a an the my your our their his her this that these those some any much many too so very no dont didnt lets let really even");
+const NOUN_NEXT = wordSet("print prints dip rally drop selloff news position trade stock shares share ticker strike strikes expiry expiries contract contracts setup squeeze move moves");
+const WORDY = /^(?!aa|ii|uu)[^aeiouy]{0,2}(?:[aeiouy]{1,2}[^aeiouy]{0,2})+$/;
 const VERDICT = wordSet("rich cheap expensive dear overpriced underpriced volatile");
 
 function slotted(w, p, n, sure) {
@@ -108,7 +111,9 @@ export function namesIn(toks, table = EMPTY_TABLE, subject = null, taken = () =>
       else if (up.length >= 3 && !common && table.size > 0 && lost.length < CAP.lost) { lost.push({ t: up, i: p, j: p + 1 }); used.add(p); }
       return;
     }
-    if (t && !common) claim(t, p, 1);
+    const L = w[p - 1] || "", R = w[p + 1] || "";
+    if (t && !common && WORDY.test(tok.w) && BEFORE_WORD.has(L) && !TOPIC_NEXT.has(R) && !VERB_NEXT.has(R) && !VERDICT.has(R) && !NOUN_NEXT.has(R)) return;
+    if (t && !common && (table.size > 0 || t === subject || FUNDS.has(t))) claim(t, p, 1);
     else if (t && shouted && n === 1) claim(t, p, 1);
   });
   const sure = (i) => hits.some((h) => i >= h.i && i < h.j);

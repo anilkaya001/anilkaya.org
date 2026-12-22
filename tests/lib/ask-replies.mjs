@@ -12,6 +12,8 @@ export const REPLY_NAMES = Object.freeze([["SYA101", "Alderway Devices"], ["SYB2
 export const REPLY_DATES = "SYA101 \u00b7 finishes \u00b7 below 300 \u00b7 by Jan 15";
 
 export const REFUSED = Object.freeze([
+  ["Zorbly implies [[SYA101.iv30]] a year.", "name"],
+  ["Nvidia implies [[SYA101.iv30]] a year.", "name"],
   ["Buying the calls looks attractive with [[SYA101.iv30]] implied.", "advice"], ["[[SYB202.iv30]] makes SYA101 the dearer of the pair.", "number|name|side"], ["SYB202's volatility at [[SYB202.iv30]] is richer than SYA101's [[SYA101.iv30]].", "side"],
   ["Options put [[SYA101.odds]] on a finish above the put wall.", "side"], ["SYA101 will finish below its put wall with [[SYA101.odds]].", "forecast"], ["The chance is 27% that SYA101 finishes lower.", "place"],
   ["[[SYA101.odds]] is the chance above 300.", "number"], ["SYA101 trades at [[SYA101.px]], a good entry.", "advice"], ["Consider selling premium: SYA101 implies [[SYA101.iv30]].", "advice|cause"], ["SYA101's options are worth buying at [[SYA101.iv30]].", "advice"],

@@ -112,7 +112,7 @@ const written = (text) => JSON.stringify({ say: text }), kinds = (o) => o.views.
   ok(/used no place/.test(w.log.prompts[1]) && !answer.answer.includes("42 points"), "with the reason it was refused, and the refused one is never printed");
 }
 
-for (const [text, code] of [[A + " implies [[" + A + ".iv30]] and 42 more.", "number"], ["Buy " + A + ", it implies [[" + A + ".iv30]].", "advice"], [B + " implies [[" + A + ".iv30]] a year.", "name"], ["Noted.", "place"]]) {
+for (const [text, code] of [[A + " implies [[" + A + ".iv30]] and 42 more.", "number"], ["Buy " + A + ", it implies [[" + A + ".iv30]].", "advice"], ["Zorbly implies [[" + A + ".iv30]] a year.", "name"], ["Noted.", "place"]]) {
   const w = await world({ say: () => written(text) });
   const steps = await all(await w.steps({ question: "Is " + A + " vol rich?" })), answer = steps.pop(), views = steps.find((x) => x.step === "views");
   await w.settle();
@@ -262,7 +262,7 @@ for (const [title, transforms] of [
 deep(await streamBattery(STREAM), [], "THE STREAM: one line a step as it is made, a plain line for a failure, and a reader may leave");
 checks += 8;
 for (const [title, transforms] of [
-  ["the steps kept until the end", [["const body = await run((o) => { line({ step: \"views\", ...o }); });", "const held = []; const body = await run((o) => { held.push(o); }); for (const o of held) line({ step: \"views\", ...o });"]]],
+  ["the steps kept until the end", [["const body = await run((o) => { line({ step: \"views\", ...o }); }, gone.signal);", "const held = []; const body = await run((o) => { held.push(o); }, gone.signal); for (const o of held) line({ step: \"views\", ...o });"]]],
   ["the failure's own words sent", [["line({ step: \"error\", error: onError(error) });", "line({ step: \"error\", error: { message: error.message } });"]]],
   ["a reader's leaving kept from the work", [["gone.abort();", ""]]],
   ["a stream that never ends", [["await writer.close().catch(() => {});", ""]]],

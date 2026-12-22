@@ -7,6 +7,7 @@ import { compactDp, formatFixed, formatScaled } from "../shared/flows-display-ro
 import { clock } from "../shared/flows-time.js";
 import { FALL_RULE } from "../shared/flows-fall.js";
 import { loadMutated } from "./truth/mutants.mjs";
+import { loadAsk } from "./lib/ask-variant.mjs";
 
 let checks = 0;
 const ok = (c, m) => { assert.ok(c, m); checks++; };
@@ -58,7 +59,8 @@ const dec = (k) => UNIVERSE.cols[k].map((v) => (v === null ? null : v / SCALE[k]
 const RELATIONS_OK = Object.freeze({ status: "ok", ticker: "SYX101", generatedAt: "2026-12-07T23:20:00.000Z", n: 120,
   partners: [["SYX202", 0.61], ["SYX303", 0.44], ["SYX404", 0.41], ["SYX505", 0.38], ["SYX606", 0.35], ["SYX707", 0.33], ["SYX808", 0.31]].map(([t, r]) => ({ t, r })),
   group: { size: 4, r: 0.55, sector: "Technology", members: ["SYX101", "SYX202", "SYX303", "SYX404"] } });
-const ALL = ["flagged", "moves", "screen", "reports", "relations", "neuron", "waterfall", "events", "ledger", "name", "vol", "smile", "gamma", "odds", "compare", "rank", "tide", "sectors", "board"];
+const ALL = ["flagged", "moves", "screen", "reports", "relations", "neuron", "waterfall", "events", "ledger", "name", "vol", "smile", "gamma", "odds", "compare", "rank", "tide", "sectors", "board", "contract", "move", "define"];
+const PLANNED = ALL.filter((n) => n !== "contract" && n !== "define");
 const NOW = Date.parse("2026-12-08T13:00:00Z");
 const MAC = (o) => ({ at: "2026-12-09T15:00:00.000Z", day: "2026-12-09", sd: 2, event: "Existing Home Sales", type: "report", tag: null, prev: null, prevRaw: null, forecast: null, forecastRaw: null, period: "November", ...o });
 const FDA = (o) => ({ t: "SYX101", drug: "Synthexol", ind: "Plaque psoriasis", cat: "PDUFA", st: "Phase 3", tgt: { from: "2026-12-10", to: "2026-12-10", p: "day", raw: "2026-12-10" }, mcap: 1e9, carded: true, ...o });
@@ -121,9 +123,10 @@ function leafBattery(M) {
     const s = M.planSchema();
     same(s.name, "lookups", "the plan's schema is named lookups");
     const item = s.schema.properties.tools.items;
-    same(item.properties.name.enum, ALL.filter((n) => n !== "waterfall"), "a member's schema names every open lookup and not the Waterfall");
-    same(M.planSchema(ALL).schema.properties.tools.items.properties.name.enum, ALL, "an owner's names the Waterfall too");
+    same(item.properties.name.enum, PLANNED.filter((n) => n !== "waterfall"), "a member's schema names every open lookup a plan can fill and not the Waterfall");
+    same(M.planSchema(ALL).schema.properties.tools.items.properties.name.enum, PLANNED, "an owner's names the Waterfall too");
     same(M.OPEN_TOOLS, ALL.filter((n) => n !== "waterfall"), "the Waterfall is the one lookup not open to every member");
+    same(ALL.filter((n) => !PLANNED.includes(n)).sort(), ["contract", "define"], "a contract and a definition are read by the site alone: a plan has no strike and no term");
     same(item.required.slice().sort(), Object.keys(item.properties).sort(), "a strict schema requires every field");
     same([s.schema.additionalProperties, item.additionalProperties, s.schema.properties.tools.maxItems], [false, false, M.ASK_TOOL.max], "no extra field, at most three lookups");
     same(item.properties.column.enum, Object.keys(MEASURES), "the columns are the site's own measures");
@@ -133,7 +136,7 @@ function leafBattery(M) {
 
   run("prompt", () => {
     const p = M.planPrompt("x".repeat(900), "SYX101");
-    for (const name of ALL.filter((n) => n !== "waterfall")) check(p.user.includes("- " + name + ": "), "the planner is told about " + name);
+    for (const name of PLANNED.filter((n) => n !== "waterfall")) check(p.user.includes("- " + name + ": "), "the planner is told about " + name);
     check(!p.user.includes("- waterfall: ") && M.planPrompt("q", null, ALL).user.includes("- waterfall: "), "and about the Waterfall only when the asker may open it");
     check(p.user.includes("Page ticker: SYX101") && M.planPrompt("q", null).user.includes("Page ticker: none"), "the planner is told the page's ticker or none");
     check(p.user.endsWith("Question: " + "x".repeat(400)), "and the question, cut at 400 characters");
@@ -155,18 +158,14 @@ function leafBattery(M) {
       [[], [{ name: "waterfall", ticker: "SYX101" }]], "a Waterfall lookup is dropped for a member and kept for an owner");
   });
 
-  run("rule", () => {
-    same(M.rulePlan("who is buying calls in SYX101?", "SYX101"), [{ name: "flagged", ticker: "SYX101", right: "calls" }], "calls bought on a name: the flagged windows in calls");
-    same(M.rulePlan("any big puts sold?", ""), [{ name: "flagged", ticker: "", right: "puts" }], "puts on the market: the flagged windows in puts");
-    same(M.rulePlan("which names fell the most today", ""), [{ name: "moves", k: 2, side: "down" }, { name: "neuron" }], "names that fell today: the moves down and the live reads");
-    same(M.rulePlan("when do they report earnings", ""), [{ name: "reports", days: 5 }], "earnings: the reports");
-    same(M.rulePlan("which names move together with SYX101", "SYX101"), [{ name: "moves", k: 2, side: "both" }, { name: "relations", ticker: "SYX101" }], "together with a name: its relations");
-    same(M.rulePlan("highest implied volatility names", ""), [{ name: "screen", column: "iv30", order: "high" }], "the highest implied volatility");
-    same(M.rulePlan("cheapest IV", ""), [{ name: "screen", column: "iv30", order: "low" }], "the lowest implied volatility");
-    same(M.rulePlan("hello there", ""), [], "a greeting looks nothing up");
-    same(M.rulePlan("which prints look like insiders in SYX101", "SYX101", ALL), [{ name: "waterfall", ticker: "SYX101" }, { name: "flagged", ticker: "SYX101", right: "both" }], "an owner asking about informed prints: the Waterfall, then the flagged windows");
-    same(M.rulePlan("which prints look like insiders in SYX101", "SYX101"), [{ name: "flagged", ticker: "SYX101", right: "both" }], "a member asking the same: the flagged windows alone");
-    check(M.rulePlan("flow, moves, earnings, IV and the neuron today", "").length === M.ASK_TOOL.max, "and the rule keeps to three lookups");
+  run("page plan", () => {
+    const at = (page) => M.askPage(page, null);
+    same(M.pagePlan("what am I looking at?", "", ALL, at("waterfall")), [{ name: "waterfall", ticker: "" }], "asked about the page on the Waterfall: the Waterfall's lookup");
+    same(M.pagePlan("explain this", "SYX101", undefined, at("ticker")), [{ name: "flagged", ticker: "SYX101", right: "both" }, { name: "relations", ticker: "SYX101" }], "on a name's page: its flagged windows and its relations");
+    same(M.pagePlan("what does this show for puts", "", undefined, at("ledger")), [{ name: "ledger" }], "on the ledger: the ledger");
+    same([M.pagePlan("explain this", "", undefined, at("long")), M.pagePlan("explain this", "", undefined, at("short"))], [[{ name: "board", side: "up" }], [{ name: "board", side: "down" }]], "each board is read on its own side");
+    same([M.pagePlan("hello there", "", undefined, at("events")), M.pagePlan("any big puts sold?", "", undefined, at("events"))], [[], []], "a question that does not point at the page takes none of its lookups");
+    same([M.pagePlan("what is this?", "", undefined, at("political")), M.pagePlan("what is this?", "", undefined, at("waterfall")), M.pagePlan("what is this?", "", undefined, null)], [[], [], []], "a page with no lookup, a member on the Waterfall and no page at all add none");
   });
 
   run("flagged", () => {
@@ -300,15 +299,6 @@ function leafBattery(M) {
     const member = M.planPrompt("what is this?", null, undefined, M.askPage("waterfall", null)).user;
     check(member.includes("Page: " + M.ASK_PAGES.waterfall) && !member.includes("read by: waterfall"), "a member is never offered the Waterfall's lookup, even on its page");
     check(M.planPrompt("q", null).user.includes("Page: none") && M.planPrompt("q", null).user.endsWith("Question: q"), "with no page the planner is told none, and the question still ends the prompt");
-    same(M.rulePlan("what am I looking at?", "", ALL, M.askPage("waterfall", null)), [{ name: "waterfall", ticker: "" }], "asked about the page on the Waterfall: the Waterfall's lookup");
-    same(M.rulePlan("explain this", "SYX101", undefined, M.askPage("ticker", null)), [{ name: "flagged", ticker: "SYX101", right: "both" }, { name: "relations", ticker: "SYX101" }], "on a name's page: its flagged windows and its relations");
-    same(M.rulePlan("what does this show for puts", "", undefined, M.askPage("ledger", null)), [{ name: "ledger" }, { name: "flagged", ticker: "", right: "puts" }], "the page's own lookup leads when the question points at the page");
-    same(M.rulePlan("hello there", "", undefined, M.askPage("events", null)), [{ name: "events", ticker: "", days: 5 }, { name: "reports", days: 5 }], "a question with nothing of its own takes the page's lookups");
-    same(M.rulePlan("any big puts sold?", "", undefined, M.askPage("events", null)), [{ name: "flagged", ticker: "", right: "puts" }], "a question with lookups of its own keeps them alone");
-    same(M.rulePlan("hello there", "", undefined, M.askPage("political", null)), [], "a page with no lookup of its own adds none");
-    same(M.rulePlan("what is this?", "", undefined, M.askPage("waterfall", null)), [], "and a member's question on the Waterfall looks nothing up");
-    same(M.rulePlan("which macro data and FDA dates are ahead", ""), [{ name: "events", ticker: "", days: 5 }], "macro releases and FDA dates: the events calendar");
-    same(M.rulePlan("what did takers buy by sector in the ledger", ""), [{ name: "ledger" }], "the ledger by its name");
   });
 
   run("selection", () => {
@@ -330,9 +320,9 @@ function leafBattery(M) {
     check(told.includes("; the question points at the page's selection, the cluster of SYX303 calls expiring 2027-01-15") && told.includes("Page ticker: SYX303"), "the planner is told the selection and its ticker");
     check(!M.planPrompt("what is flagged today?", null, ALL, M.askPage("waterfall", null, SEL, "what is flagged today?")).user.includes("selection"), "and nothing of it for a question that does not point at it");
     check(M.PLAN_SYSTEM.includes("When the question points at the page's selection, use the selection's ticker."), "the planner's rules say what a selection means");
-    same(M.rulePlan("why is this cluster flagged?", "SYX303", ALL, page), [{ name: "waterfall", ticker: "SYX303" }, { name: "flagged", ticker: "SYX303", right: "both" }], "the rule reads the selected cluster's name on the Waterfall and its flagged windows");
-    same(M.rulePlan("tell me about this one", "SYX303", ALL, page), [{ name: "waterfall", ticker: "SYX303" }, { name: "flagged", ticker: "SYX303", right: "both" }], "even when the question names no lookup of its own");
-    same(M.rulePlan("why is this cluster flagged?", "SYX303", undefined, page), [{ name: "flagged", ticker: "SYX303", right: "both" }], "a member's plan never reads the Waterfall, even for a selection");
+    same(M.pagePlan("why is this cluster flagged?", "SYX303", ALL, page), [{ name: "waterfall", ticker: "SYX303" }, { name: "flagged", ticker: "SYX303", right: "both" }], "the rule reads the selected cluster's name on the Waterfall and its flagged windows");
+    same(M.pagePlan("tell me about this one", "SYX303", ALL, page), [{ name: "waterfall", ticker: "SYX303" }, { name: "flagged", ticker: "SYX303", right: "both" }], "even when the question names no lookup of its own");
+    same(M.pagePlan("why is this cluster flagged?", "SYX303", undefined, page), [{ name: "flagged", ticker: "SYX303", right: "both" }], "a member's plan never reads the Waterfall, even for a selection");
     const many = { ...FALL_OK, rows: Array.from({ length: 9 }, (_, i) => CL({ id: "SYX6" + i + "0|c|2026-12-18", t: "SYX6" + i + "0", s: 95 - i, n: 2, pc: 100000000, ts: Date.parse(iso("15:31:00")) })) };
     const last = M.selectionOf("waterfall", "SYX680|c|2026-12-18");
     const out = M.waterfallFacts(many, { ticker: "" }, last);
@@ -521,7 +511,7 @@ async function serverBattery(S) {
     {
       const reads = [];
       const got = await S.askToolData({ DB: fakeDb() }, [], { read: reader({}, reads) });
-      check(Object.keys(got).length === 0 && reads.length === 0, "an empty plan reads nothing");
+      check(Object.keys(got).sort().join() === "now,today" && reads.length === 0, "an empty plan reads nothing and holds the clock alone");
     }
     {
       const reads = [];
@@ -547,37 +537,30 @@ deep(await serverBattery(SERVER), [], "THE READER: the session's live windows be
 checks += 23;
 
 const LEAF_PLANTS = [
+  ["a figure passed on without its unit", [["(r.prev && /[%KMB]$/.test(r.prev) ? \", the reading before it \"", "(r.prev ? \", the reading before it \""]]],
+  ["the calls' share by count", [["(r.cp === \"C\" ? r.prem : 0), 0), part", "(r.cp === \"C\" ? 1 : 0), 0), part"]]],
+  ["every window listed", [[".slice(0, ASK_TOOL.flagged), seenOf", ".slice(0), seenOf"]]],
+  ["an unstated report time read as stated", [["const later = laterCandidate(universe.edUnstated, universe.edUnstatedThrough, r.t, r.n), next", "const later = null, next"]]],
+  ["a typical-day threshold of one", [["all.filter((h) => Math.abs(h.z) >= k)", "all.filter((h) => Math.abs(h.z) >= 1)"]]],
   ["the beyond move left unsaid", [["const moved = movedText(r.out, r.outB);", "const moved = movedText(r.out);"]]],
   ["an outcome said unsigned", [["const signedMoves = (v) => (v > 0 ? \"+\" : v < 0 ? \"\\u2212\" : \"\") + formatFixed(Math.abs(v), { dp: 2 });", "const signedMoves = (v) => formatFixed(Math.abs(v), { dp: 2 });"]]],
   ["a move as a simple return", [["const z = Math.log(1 + c) / s;", "const z = c / s;"]]],
   ["the up and down filters swapped", [["(side === \"up\" && z <= 0) || (side === \"down\" && z >= 0)", "(side === \"up\" && z >= 0) || (side === \"down\" && z <= 0)"]]],
   ["the screen's order reversed", [["rows.sort((a, b) => (order === \"low\" ? a.v - b.v : b.v - a.v)", "rows.sort((a, b) => (order === \"low\" ? b.v - a.v : a.v - b.v)"]]],
   ["sides printed with none stated", [["e.ok && e.stated && e.A + e.B > 0", "e.ok"]]],
-  ["the calls' share by count", [["const calls = rows.reduce((n, r) => n + (r.cp === \"C\" ? r.prem : 0), 0);", "const calls = rows.reduce((n, r) => n + (r.cp === \"C\" ? 1 : 0), 0);"]]],
-  ["every window listed", [[".slice(0, ASK_TOOL.flagged);", ".slice(0);"]]],
   ["facts without their tickers", [["topic: [\"tool\", ...new Set(tickers.filter((t) => typeof t === \"string\" && t))]", "topic: [\"tool\"]"]]],
-  ["reports past the window", [["ed[i] >= 0 && ed[i] <= days", "ed[i] >= 0"]]],
-  ["an unstated report time read as stated", [["const later = laterCandidate(universe.edUnstated, universe.edUnstatedThrough, r.t, r.ed);", "const later = null;"]]],
   ["more than three lookups", [["    if (out.length >= ASK_TOOL.max) break;\n", ""]]],
   ["relations without a ticker", [["  if (OF_ONE.includes(call.name) && !call.ticker) return null;\n", ""]]],
   ["every partner listed", [[".slice(0, ASK_TOOL.partners)", ".slice(0)"]]],
   ["the oldest reads", [["notes.slice(0, ASK_TOOL.reads)", "notes.slice(-ASK_TOOL.reads)"]]],
-  ["puts read as calls", [["right: /\\bputs?\\b/i.test(q) && !/\\bcalls?\\b/i.test(q) ? \"puts\" : /\\bcalls?\\b/i.test(q) && !/\\bputs?\\b/i.test(q) ? \"calls\" : \"both\"", "right: /\\bputs?\\b/i.test(q) ? \"calls\" : \"both\""]]],
   ["the same window twice", [["for (const f of out.facts) if (!seen.has(f.id)) { seen.add(f.id); facts.push(f); }", "for (const f of out.facts) facts.push(f);"]]],
   ["a move without its sign", [["const signedPct = (f, dp = 2) => (finite(f) ? formatFixed(100 * f, { dp, plus: true, suffix: \"%\" }) : null);", "const signedPct = (f, dp = 2) => (finite(f) ? formatFixed(Math.abs(100 * f), { dp, suffix: \"%\" }) : null);"]]],
-  ["a typical-day threshold of one", [["if (Math.abs(z) < k ||", "if (Math.abs(z) < 1 ||"]]],
   ["the Waterfall offered to members", [["export const OPEN_TOOLS = Object.freeze(Object.keys(ASK_TOOLS).filter((n) => n !== \"waterfall\"));", "export const OPEN_TOOLS = Object.freeze(Object.keys(ASK_TOOLS));"]]],
   ["clusters by premium, not score", [[".sort((a, c) => (c.s - a.s) || (c.pc - a.pc)", ".sort((a, c) => (c.pc - a.pc) || (c.s - a.s)"]]],
   ["a rule's note given to the model", [["(r.note.by === \"model\" ? \"\" : \", written by the site's rule\")", "\"\""]]],
   ["cents read as dollars", [["const total = rows.reduce((n, r) => n + r.pc, 0) / CENTS;", "const total = rows.reduce((n, r) => n + r.pc, 0);"]]],
-  ["an unknown lookup accepted", [["if (!raw || typeof raw !== \"object\" || !Object.prototype.hasOwnProperty.call(ASK_TOOLS, raw.name) || !allowedOf(names).includes(raw.name)) return null;", "if (!raw || typeof raw !== \"object\") return null;\n  if (!Object.prototype.hasOwnProperty.call(NEEDS, raw.name)) return { name: String(raw.name) };"]]],
-  ["a past macro release listed", [["if (!event || !Number.isFinite(ms) || ms <= now || r.day < today || r.day > end) continue;", "if (!event || !Number.isFinite(ms) || r.day < today || r.day > end) continue;"]]],
-  ["a macro release listed twice", [["        if (seen.has(macroKey(row))) continue;\n", ""]]],
-  ["a figure passed on without its unit", [["prev: typeof r.prevRaw === \"string\" && PCT_RAW.test(r.prevRaw.trim()) ? r.prevRaw.trim() : null", "prev: typeof r.prevRaw === \"string\" ? r.prevRaw.trim() : null"]]],
-  ["a hostile event name passed through", [["const event = cleanLabel(r.event, 60);", "const event = typeof r.event === \"string\" ? r.event : null;"]]],
-  ["the window counted in calendar days", [["const end = addSessions(today, days);", "const end = new Date(Date.parse(today + \"T00:00:00Z\") + days * 86400000).toISOString().slice(0, 10);"]]],
-  ["the page's own lookups for every question", [["if (own.length && DEICTIC.test(q)) return", "if (own.length) return"]]],
-  ["the page's lookups never stand in", [["  if (own.length && !planOf(calls, names).length) return planOf(own, names);\n", ""]]],
+  ["an unknown lookup accepted", [["if (!raw || typeof raw !== \"object\" || !Object.prototype.hasOwnProperty.call(ASK_TOOLS, raw.name) || !plannable(names).includes(raw.name)) return null;", "if (!raw || typeof raw !== \"object\") return null;\n  if (!Object.prototype.hasOwnProperty.call(NEEDS, raw.name)) return { name: String(raw.name) };"]]],
+  ["the page's own lookups for every question", [["return DEICTIC.test(String(question || \"\")) ? planOf(calls, names) : [];", "return planOf(calls, names);"]]],
   ["a failed ledger read as a reading", [["  if (v.status !== \"ok\") return { facts: [], used: 0, silence: \"The Premium ledger has no reading\"", "  if (v.status === \"never\") return { facts: [], used: 0, silence: \"The Premium ledger has no reading\""]]],
   ["the page line offers a lookup the asker cannot open", [["const tools = (PAGE_TOOLS[page.page] || []).filter((n) => allowed.includes(n));", "const tools = PAGE_TOOLS[page.page] || [];"]]],
   ["any page name accepted", [["  if (!Object.prototype.hasOwnProperty.call(ASK_PAGES, p)) return null;\n", ""]]],
@@ -603,16 +586,25 @@ const LEAF_PLANTS = [
   ["the selected cluster left in its rank", [["  if (held > 0) rows.unshift(rows.splice(held, 1)[0]);\n", ""]]],
   ["a selection said of another name's lookup", [["(!ticker || ticker === sel.ticker) ? sel : null;", "true ? sel : null;"]]],
   ["a selection that did not score strong said as one that did", [["const selFact = mine ? [fact(\"waterfall/sel/\" + mine.id, held >= 0", "const selFact = mine ? [fact(\"waterfall/sel/\" + mine.id, true"]]],
-  ["the rule plan blind to the selection", [["  if (own.length && page.sel) return planOf(own.concat([{ name: \"flagged\", ticker, right: \"both\" }], calls), names);\n", ""]]],
+  ["the page's plan blind to the selection", [["  if (page.sel) return planOf(calls.concat([{ name: \"flagged\", ticker, right: \"both\" }]), names);\n", ""]]],
   ["the planner not told of the selection", [["    + (page.sel ? \"; the question points at the page's selection, the cluster of \" + selectionName(page.sel) : \"\");", "    + \"\";"]]],
   ["the lookups drop the selection", [["waterfallFacts(d.waterfall, c, d.sel || null)", "waterfallFacts(d.waterfall, c, null)"]]],
   ["a market question read as pointing at the selection", [["const SEL_POINT = /", "const SEL_POINT = /\\b(?:it|today)\\b|"]]],
-  ["an owner's lookup let through for a member", [["if (!raw || typeof raw !== \"object\" || !Object.prototype.hasOwnProperty.call(ASK_TOOLS, raw.name) || !allowedOf(names).includes(raw.name)) return null;", "if (!raw || typeof raw !== \"object\" || !Object.prototype.hasOwnProperty.call(ASK_TOOLS, raw.name)) return null;"]]],
+  ["an owner's lookup let through for a member", [["if (!raw || typeof raw !== \"object\" || !Object.prototype.hasOwnProperty.call(ASK_TOOLS, raw.name) || !plannable(names).includes(raw.name)) return null;", "if (!raw || typeof raw !== \"object\" || !Object.prototype.hasOwnProperty.call(ASK_TOOLS, raw.name)) return null;"]]],
 ];
 for (const [title, transforms] of LEAF_PLANTS) {
   const M = await loadMutated("shared/flows-ask-tools.js", transforms);
   ok(leafBattery(M).length > 0, "PLANTED (leaf): " + title + " must fail the leaf battery");
 }
+
+const CALENDAR_PLANTS = [
+  ["reports past the window", [["(!span && n > days)", "false"]]],
+  ["a past macro release listed", [["!Number.isFinite(ms) || ms <= now ||", "!Number.isFinite(ms) ||"]]],
+  ["a macro release listed twice", [[" || seen.has(key)", ""]]],
+  ["a hostile event name passed through", [["name = cleanLabel(r && r.event, 60)", "name = r && typeof r.event === \"string\" ? r.event : null"]]],
+  ["the window counted in calendar days", [["addSessions(today, days);", "new Date(Date.parse(today + \"T00:00:00Z\") + days * 86400000).toISOString().slice(0, 10);"]]],
+];
+for (const [title, transforms] of CALENDAR_PLANTS) ok(leafBattery(await loadAsk("shared/flows-ask-calendar.js", transforms)).length > 0, "PLANTED (calendar): " + title + " must fail the leaf battery");
 
 const SERVER_PLANTS = [
   ["the nightly before the live windows", [["  if (doc && Array.isArray(doc.rows)) return doc;\n  const stored", "  const stored"], ["  return night && Array.isArray(night.rows) ? night : null;", "  return night && Array.isArray(night.rows) ? night : doc && Array.isArray(doc.rows) ? doc : null;"]]],
@@ -624,7 +616,7 @@ const SERVER_PLANTS = [
   ["the events calendar read for every plan", [["  if (want.has(\"events\")) jobs.push", "  if (true) jobs.push"]]],
   ["the ledger read for every plan", [["  if (want.has(\"ledger\")) jobs.push", "  if (true) jobs.push"]]],
   ["a ledger that throws fails the question", [["Promise.resolve().then(() => ledger(env, now)).catch(() => null)", "Promise.resolve().then(() => ledger(env, now))"]]],
-  ["the events lookup handed no clock", [["  if (want.has(\"events\")) Object.assign(out, { now, today: easternDay(now) });\n", ""]]],
+  ["the events lookup handed no clock", [["const out = { now, today: easternDay(now), ...Object", "const out = { ...Object"]]],
   ["an events row the store refuses thrown", [["read(env, \"events\").then((s) => (s ? parse(s.payload) : null), () => null)", "read(env, \"events\").then((s) => (s ? parse(s.payload) : null))"]]],
 ];
 for (const [title, transforms] of SERVER_PLANTS) {
@@ -680,8 +672,8 @@ for (const [title, transforms] of SERVER_PLANTS) {
     eq(sent.model, READ, "on the reading's model, which keeps a strict schema");
     ok(sent.input.response_format && sent.input.response_format.type === "json_schema" && sent.input.response_format.json_schema.strict === true && sent.input.response_format.json_schema.name === "lookups", "the plan is asked for under the strict lookups schema");
     ok(sent.input.messages[1].content.includes("Page ticker: EXMP") && sent.input.messages[1].content.includes("Question: why is there flagged flow"), "with the page's ticker and the question");
-    deep(a.body.tools.by, "model", "the model's plan is used");
-    deep(a.body.tools.ran.map((r) => [r.name, r.ticker, r.facts > 0]), [["flagged", "EXMP", true], ["name", "EXMP", true], ["vol", "EXMP", false]], "the site's own lookups for a question it can read run first, and the model's is one of them");
+    deep([a.body.tools.by, a.body.tools.guard], ["site", null], "a plan that names what the site already ran adds nothing");
+    deep(a.body.tools.ran.map((r) => [r.name, r.ticker, r.facts > 0]), [["flagged", "EXMP", true], ["name", "EXMP", true]], "the site's own lookups for what it read run first");
     const toolFacts = a.body.facts.filter((x) => x.id.startsWith("tool:flagged/"));
     ok(a.body.facts.filter((x) => x.id.startsWith("tool:")).length === a.body.tools.facts && toolFacts.length >= 2, "the facts it found are among the picked facts (" + toolFacts.length + ")");
     deep(a.body.views.map((v) => [v.kind, v.id, v.t]), [["flagged", "flagged:EXMP", "EXMP"], ["name", "name:EXMP", "EXMP"]], "and each lookup that read rows carries its instrument");
@@ -707,8 +699,7 @@ for (const [title, transforms] of SERVER_PLANTS) {
     const get = await H.client(w.f.D1, w.env);
     const a = await get("/api/flows/ask", ASKREQ({ question: "what does this show", page: "ledger", view: "flow" }));
     await a.settle();
-    ok(w.log.plans.length === 1 && w.log.plans[0].input.messages[1].content.includes("Page: " + LEAF.ASK_PAGES.ledger + " (view flow); what it shows is read by: ledger"), "THE PAGE: a docked question tells the planner the page, its view and the lookup that reads it");
-    deep(a.body.tools.ran.map((r) => r.name), ["ledger"], "and the ledger is looked up");
+    deep([w.log.plans.length, a.body.tools.ran.map((r) => r.name)], [0, ["ledger"]], "THE PAGE: a question that points at the page reads what the page shows, with no plan");
     ok(a.body.tools.silences.some((x) => x.tool === "ledger") || a.body.tools.facts > 0, "the ledger's reading or the reason it has none comes back, never nothing");
     const r = world("rule", { plan: [], answer: () => "Nothing to add." });
     const g2 = await H.client(r.f.D1, r.env);
@@ -734,7 +725,7 @@ for (const [title, transforms] of SERVER_PLANTS) {
     const get = await H.client(w.f.D1, w.env);
     const a = await get("/api/flows/ask", ASKREQ({ question: "who is buying calls in EXMP", subject: F.T }));
     await a.settle();
-    deep([w.log.plans.length, a.body.tools.by, a.body.tools.guard, a.body.tools.ran.map((r) => [r.name, r.ticker, r.right])], [0, "rule", "rule-mode", [["flagged", "EXMP", "calls"], ["name", "EXMP", undefined], ["vol", "EXMP", undefined]]], "RULE: no model plans; the rule reads calls on the name, its price and its volatility");
+    deep([w.log.plans.length, a.body.tools.by, a.body.tools.guard, a.body.tools.ran.map((r) => [r.name, r.ticker, r.right])], [0, "site", null, [["flagged", "EXMP", "calls"], ["name", "EXMP", undefined], ["vol", "EXMP", undefined]]], "RULE: no model plans; the site reads calls on the name, its price and its volatility");
   }
 
   {
@@ -742,7 +733,7 @@ for (const [title, transforms] of SERVER_PLANTS) {
     const get = await H.client(w.f.D1, w.env);
     const a = await get("/api/flows/ask", ASKREQ({ question: "why did so many names fall", subject: null }));
     await a.settle();
-    deep([a.body.tools.by, a.body.tools.guard, a.body.tools.ran.map((r) => r.name)], ["rule", "plan:unparsable", ["moves", "rank"]], "AN UNREADABLE PLAN: the rule's plan stands and the guard says why");
+    deep([a.body.tools.by, a.body.tools.guard, a.body.tools.ran.map((r) => r.name)], ["site", "plan:unparsable", ["moves", "rank"]], "AN UNREADABLE PLAN: the site's own lookups stand and the guard says why");
     deep(w.outcomes().filter(([s]) => s === "plan"), [["plan", "unparsable", 1]], "counted as unparsable on the plan surface");
   }
 
@@ -751,7 +742,7 @@ for (const [title, transforms] of SERVER_PLANTS) {
     const get = await H.client(w.f.D1, w.env);
     const a = await get("/api/flows/ask", ASKREQ({ question: "should I care when the big names report earnings", subject: null }));
     await a.settle();
-    deep([a.res.status, a.body.tools.by, a.body.tools.ran.map((r) => r.name)], [200, "rule", ["reports", "events"]], "A FAILED PLAN CALL: the rule's plan stands and the answer still comes");
+    deep([a.res.status, a.body.tools.by, a.body.tools.ran.map((r) => r.name)], [200, "site", ["reports", "events"]], "A FAILED PLAN CALL: the site's own lookups stand and the answer still comes");
   }
 
   {
@@ -759,7 +750,7 @@ for (const [title, transforms] of SERVER_PLANTS) {
     const get = await H.client(w.f.D1, w.env);
     const a = await get("/api/flows/ask", ASKREQ({ question: "why does EXMP track its peers and what has the Neuron read", subject: F.T }));
     await a.settle();
-    deep(a.body.tools.ran.map((r) => r.name), ["relations", "name", "neuron", "reports"], "the site's two lookups run and the model's other two are added, four at most");
+    deep(a.body.tools.ran.map((r) => r.name), ["relations", "neuron", "name", "reports"], "the site's own lookups run and what the model adds follows, four at most");
     deep(a.body.tools.silences.map((s) => s.tool), ["relations", "neuron"], "what is not published says so as a silence, never a zero");
   }
 
@@ -798,4 +789,4 @@ for (const [title, transforms] of SERVER_PLANTS) {
   restore();
 }
 
-console.log(`✓ flows-ask-tools: ${checks} assertions, ${LEAF_PLANTS.length + SERVER_PLANTS.length} planted wrong builds each failed — the Ask box looks things up before it answers: a strict-schema plan of at most three lookups over the site's own stored readers (the session's flagged windows, the moves in typical days, a ranked column, the reports ahead with their uncertain times, a name's relations, the Neuron's live reads), every value checked against its list, a rule twin when the model's plan is missing or unreadable, facts that carry their names and pass the answer guard, the live windows before the nightly, nothing read the plan did not ask for, no feed call, and the plan counted on its own surface`);
+console.log(`✓ flows-ask-tools: ${checks} assertions, ${LEAF_PLANTS.length + CALENDAR_PLANTS.length + SERVER_PLANTS.length} planted wrong builds each failed — the Ask box looks things up before it answers: a strict-schema plan of at most three lookups over the site's own stored readers (the session's flagged windows, the moves in typical days, a ranked column, the reports ahead with their uncertain times, a name's relations, the Neuron's live reads), every value checked against its list, the site's own lookups when the model's plan is missing or unreadable, facts that carry their names and pass the answer guard, the live windows before the nightly, nothing read the plan did not ask for, no feed call, and the plan counted on its own surface`);
