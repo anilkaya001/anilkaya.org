@@ -302,6 +302,7 @@
   .dk-acts { position: absolute; top: 0; right: 0; height: 32px; }
 }
 @media (min-width: 900px) and (max-width: 1199.98px) {
+  .flows-body[data-flows-page="desk"] .flows-main { min-height: 760px; }
   .dk-top { margin-bottom: 4px; }
   .dk-say { font-size: 18px; }
   .dk-facts { gap: 16px; }

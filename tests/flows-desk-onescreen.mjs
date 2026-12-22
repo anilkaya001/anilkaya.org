@@ -20,7 +20,7 @@ const STATES = [
 ];
 
 const measure = () => {
-  const de = document.documentElement, wide = innerWidth >= 900, end = Math.max(innerHeight, wide ? 720 : 0), bad = [];
+  const de = document.documentElement, wide = innerWidth >= 900, end = Math.max(innerHeight, !wide ? 0 : innerWidth < 1200 ? 760 : 720), bad = [];
   const seen = (n) => { const r = n.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(n).visibility !== "hidden"; };
   if (wide && de.scrollHeight > end + 1) bad.push(`the page scrolls: ${de.scrollHeight} in ${innerHeight}, where it needs ${end}`);
   if (de.scrollWidth > innerWidth) bad.push(`the page scrolls sideways: ${de.scrollWidth} in ${innerWidth}`);
@@ -190,6 +190,7 @@ try {
     ["a line's name cut off beside Sizing", "assets/css/flows-desk.css", [["  .dk-cov { display: none; }\n", ""]], RISK, [1440, 900]],
     ["a balance that keeps every column on a laptop", "assets/css/flows-desk.css", [["@container dk-list (max-width: 905px) {", "@container dk-list (max-width: 5px) {"]], BOTH, [1280, 800]],
     ["a short window that squeezes the desk", "assets/css/flows-desk.css", [["min-height: 720px; ", ""]], BOTH, [1366, 650]],
+    ["a short tablet window that squeezes short calls", "assets/css/flows-desk.css", [["  .flows-body[data-flows-page=\"desk\"] .flows-main { min-height: 760px; }\n", ""]], SC, [900, 700]],
     ["a control row that leaves the symbols no room", "assets/css/flows-desk.css", [["  .dk-cap, .dk-terms-v { display: none; }\n", ""]], SC, [1200, 800]],
     ["a caption cut off beside its switch", "assets/css/flows-desk.css", [["  .dk-lim { display: none; }\n", ""]], BOTH, [900, 700]],
     ["a ladder left as long as it was drawn", "assets/js/flows-desk.js", [["mods.best.append(ladder(view.pick.r));\n      fitPlan();\n", "mods.best.append(ladder(view.pick.r));\n"]], RISK, [1440, 900]],
