@@ -13,7 +13,7 @@ function slotsOf(events) {
 }
 
 const spanOf = (when) => { const from = dayOf(when && when.from), to = dayOf(when && when.to); return from && to ? { from, to } : null; };
-export const spanSaid = (s) => (s.from === s.to ? "on " + shortDay(s.to) : "from " + shortDay(s.from) + " to " + shortDay(s.to));
+export const spanSaid = (s) => (s.from === s.to ? "on " + shortDay(s.to) : `from ${shortDay(s.from)} to ${shortDay(s.to)}`);
 
 export function reportRows(universe, { days = 5, when = null, sector = null } = {}) {
   const ed = universeOk(universe) ? columnOf(universe, "ed") : null, mcap = universeOk(universe) ? columnOf(universe, "mcap") : null, base = dayOf(universe && universe.sessionDate), span = spanOf(when), out = [], dates = new Map(), si = sector && universe && Array.isArray(universe.sectors) ? universe.sectors.indexOf(sector) : -1;

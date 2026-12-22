@@ -110,7 +110,7 @@
       beam(svg, line, { w: 1.4, k: 0.45 });
       if (Math.abs(last(c) - now) > 1e-9) path(svg, run(x1, y(last(c)), x1, y(now)), { w: 1.4 });
       dot(svg, x1, y(now), { r: 2.6, k: 1 });
-      gutter(svg, [{ y: y(now), text: F.px(now), cls: "lx-tx-1" }, ...near.map(([k, label]) => ({ y: y(lv[k]), text: label + " " + levelText(k, lv[k]), fill: LVL[k] }))], w - right + 10, top, H - bot);
+      gutter(svg, [{ y: y(now), text: F.px(now), cls: "lx-tx-1" }, ...near.map(([k, label]) => ({ y: y(lv[k]), text: label + " " + levelText(k, lv[k]), fill: LVL[k] }))], w - right + 10, top, H - bot - 8);
       if (days) along(svg, C.dateTicks(days, (i) => x(i), 5, 2, x1, w < 420).map((t) => ({ x: x(t.i), text: t.text })), H - 5, 0, x1 - 6);
       cross(el, svg, { xs: c.map((_, i) => x(i)), top, bottom: H - bot, label: v.t + " daily closes", onMove: (i) => ({ parts: [key(days ? F.day(days[i]) : c.length - 1 - i + " sessions back"), val(F.px(c[i]))], dots: [{ x: x(i), y: y(c[i]), color: "--label-1", r: 3 }] }) });
     };
@@ -291,7 +291,7 @@
       const [svg, H] = plot(el, w, animate, v.t + ", its move at each of the last " + P.length + " reports" + (sd === null ? "" : ", against " + F.pct(sd, 1) + " priced now")), top = 14, bot = 18, right = sd === null ? 4 : 86, big = Math.max(...P.map((p) => Math.abs(p[1])), sd || 0) * 1.12 || 0.01, y = C.lin(-big, big, H - bot, top), step = (w - right) / P.length, x = (i) => step * (i + 0.5), bw = clamp(step * 0.3, 3, 12);
       if (sd !== null) { s("rect", { x: 0, y: fx(y(sd)), width: fx(w - right), height: fx(y(-sd) - y(sd)), fill: ink("ice"), "fill-opacity": 0.1 }, svg); for (const q of [sd, -sd]) path(svg, run(0, y(q), w - right, y(q)), { tone: "ice", w: 1.2, a: 0.85 }); gutter(svg, [{ y: y(sd), text: PM + F.pct(sd, 1) + " now", cls: "lx-tx-1", fill: "ice" }], w - right + 8, top, H - bot); }
       s("path", { class: "lx-rule-l", d: run(0, y(0), w - right, y(0)) }, svg);
-      P.forEach(([, m], i) => { const t = m >= 0 ? "up" : "down"; s("rect", { x: fx(x(i) - bw / 2), y: fx(Math.min(y(0), y(m))), width: fx(bw), height: fx(Math.max(1, Math.abs(y(m) - y(0)))), rx: 1, fill: ink(t), "fill-opacity": sd !== null && Math.abs(m) > sd ? 1 : 0.55 }, svg); if (step > 42) text(svg, x(i), m >= 0 ? y(m) - 5 : y(m) + 12, F.pct(m, 1, true), "lx-tx-2", "middle"); });
+      P.forEach(([, m], i) => { const t = tone(m) || "dim"; s("rect", { x: fx(x(i) - bw / 2), y: fx(Math.min(y(0), y(m))), width: fx(bw), height: fx(Math.max(1, Math.abs(y(m) - y(0)))), rx: 1, fill: ink(t), "fill-opacity": sd !== null && Math.abs(m) > sd ? 1 : 0.55 }, svg); if (step > 42) text(svg, x(i), m >= 0 ? y(m) - 5 : y(m) + 12, F.pct(m, 1, true), "lx-tx-2", "middle"); });
       along(svg, P.map((p, i) => ({ x: x(i), text: F.day(p[0]) })), H - 5, 0, w - right);
       cross(el, svg, { xs: P.map((_, i) => x(i)), top, bottom: H - bot, first: true, label: v.t + " past report moves", onMove: (i) => ({ parts: [key(F.day(P[i][0]) + ", " + P[i][0].slice(0, 4)), val(F.pct(P[i][1], 1, true), tone(P[i][1])), sd === null ? null : key(F.px(Math.abs(P[i][1]) / sd, 1) + TIMES + " what is priced now")] }) });
     };
@@ -350,10 +350,10 @@
       for (const m of [...marks].sort((a, b) => b.r[4] - a.r[4])) {
         if (!room) break;
         const t = v.t ? leg(m.r) + " " + F.day(m.r[3]) : m.r[0], tw = wide(t), spots = [[m.x + m.q + 5, m.y + 4], [m.x - m.q - 5 - tw, m.y + 4], [m.x - tw / 2, m.y - m.q - 5], [m.x - tw / 2, m.y + m.q + 12]];
-        const at = spots.find(([a, b]) => a > left && a + tw < w && b > 10 && b < H - bot - 2 && boxes.every((q) => a + tw < q[0] || a > q[2] || b < q[1] || b - 9 > q[3]));
+        const at = spots.find(([a, b]) => a > left && a + tw < w && b > 10 && b < H - bot - 2 && boxes.every((q) => a + tw + 4 < q[0] || a - 4 > q[2] || b + 1 < q[1] || b - 11 > q[3]));
         if (!at) continue;
         room--;
-        boxes.push([at[0], at[1] - 9, at[0] + tw, at[1]]);
+        boxes.push([at[0], at[1] - 11, at[0] + tw, at[1] + 1]);
         text(svg, at[0], at[1], t, "lx-tx-1");
       }
       along(svg, hourTicks(from, to, x, w), H - 5, left - 8, w);
@@ -384,7 +384,7 @@
 
   function movesBody(v, host, o) {
     const n = room(host, o, v.dist ? 76 : 22, 20), rows = list(v.rows).slice(0, n), big = Math.max(...rows.map((r) => Math.abs(r[2])), v.k || 2) * 1.02, out = [];
-    if (v.dist) { const strip = h("div", { class: "qv-c is-hist" }); mount(strip, histogram(v, { label: "Every name's move in typical days", on: (m) => Math.abs(m) >= v.k, color: (m) => (m > 0 ? "up" : "down"), marks: [{ v: -v.k, text: F.signed(-v.k, 0) }, { v: 0, text: "0 typical days" }, { v: v.k, text: F.signed(v.k, 0) }] })); out.push(strip); }
+    if (v.dist) { const strip = h("div", { class: "qv-c is-hist" }); mount(strip, histogram(v, { label: "Every name's move in typical days", on: (m) => Math.abs(m) >= v.k, color: (m) => tone(m) || "dim", marks: [{ v: -v.k, text: F.signed(-v.k, 0) }, { v: 0, text: "0 typical days" }, { v: v.k, text: F.signed(v.k, 0) }] })); out.push(strip); }
     out.push(rows.length ? h("ol", { class: "qv-rows is-mv" }, rows.map((r) => h("li", null, nameLink(r[0]), h("span", { class: "qv-k" }, r[3] ? "report" : ""), signed(r[2], big), h("b", { class: "qv-n", "data-ask": "days" }, F.px(Math.abs(r[2]), 1) + TIMES), day(r[1])))) : quiet(v.line));
     return out;
   }
@@ -394,13 +394,13 @@
 
   function screenBody(v, host, o) {
     const value = v.column === "value", board = v.column === "score", beside = (v.dist ? 60 : 0) + (value ? 18 : 0) + (v.mark ? 26 : 0), rows = list(v.rows).slice(0, room(host, o, beside, 20)), vals = rows.map((r) => r[1]).concat(v.mark ? [v.mark.v] : []), lo = v.full ? v.full[0] : Math.min(0, ...vals), hi = v.full ? v.full[1] : Math.max(0, ...vals), at = (q) => (hi - lo ? (q - lo) / (hi - lo) : 0), f = { dp: v.dp, signed: v.signed }, k = value ? "ivp" : v.column, out = [];
-    const line = (t, q, i, on, m) => h("li", { "data-on": on ? "1" : null }, h("span", { class: "qv-i" }, String(i)), nameLink(t), upto(at(Math.min(0, q)), at(Math.max(0, q)), v.dir ? tone(q) : PRICED.test(v.column) ? "ice" : null), board ? h("small", { class: "qv-mv", title: placesSaid(m) }, m === "new" ? "new" : num(m) ? [glyph(m > 0 ? "up" : "down"), String(Math.abs(m)), h("span", { class: "visually-hidden" }, m > 0 ? " places higher" : " places lower")] : null) : null, h("b", { class: "qv-n", "data-ask": k, "data-tone": v.dir ? tone(q) : null }, say(v.unit, q, f)), value ? h("span", { class: "qv-n", "data-ask": "vrp" }, num(m) === null ? DASH : F.pts(m, 1) + " pts") : null);
+    const line = (t, q, i, on, m) => h("li", { "data-on": on ? "1" : null }, h("span", { class: "qv-i" }, String(i)), nameLink(t), upto(at(Math.min(0, q)), at(Math.max(0, q)), v.dir ? tone(q) : PRICED.test(v.column) ? "ice" : null), board ? h("small", { class: "qv-mv", title: placesSaid(m) }, m === "new" ? "new" : num(m) ? [glyph(tone(m)), String(Math.abs(m)), h("span", { class: "visually-hidden" }, m > 0 ? " places higher" : " places lower")] : null) : null, h("b", { class: "qv-n", "data-ask": k, "data-tone": v.dir ? tone(q) : null }, say(v.unit, q, f)), value ? h("span", { class: "qv-n", "data-ask": "vrp" }, num(m) === null ? DASH : F.pts(m, 1) + " pts") : null);
     if (value) out.push(heads("is-va", ["", "", "Place in its year", "", "Less realised"]));
     out.push(h("ol", { class: "qv-rows " + (board ? "is-bd" : value ? "is-va" : "is-sc") }, rows.map((r, i) => line(r[0], r[1], i + 1, v.t === r[0], r[2])), v.mark ? line(v.mark.t, v.mark.v, v.mark.n, true, v.mark.gap) : null));
     if (v.dist) {
       const strip = h("div", { class: "qv-c is-hist" }), edge = rows.length ? last(rows)[1] : null, high = v.order !== "low", marks = [{ v: v.dist.median, text: "median " + say(v.unit, v.dist.median, f) }];
       if (v.mark) marks.push({ v: v.mark.v, text: v.mark.t, solid: true });
-      mount(strip, histogram(v, { label: F.int(v.dist.n) + " names by " + v.title.toLowerCase(), on: (m) => edge !== null && (high ? m >= edge : m <= edge), color: (m) => (v.dir ? (m < 0 ? "down" : "up") : PRICED.test(v.column) ? "ice" : "white"), marks }));
+      mount(strip, histogram(v, { label: F.int(v.dist.n) + " names by " + v.title.toLowerCase(), on: (m) => edge !== null && (high ? m >= edge : m <= edge), color: (m) => (v.dir ? tone(m) || "dim" : PRICED.test(v.column) ? "ice" : "white"), marks }));
       out.push(strip);
     }
     return out;
@@ -410,8 +410,8 @@
   const weekday = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(d || "") ? ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date(d + "T12:00:00Z").getUTCDay()] : "");
   const size = (q) => h("span", { class: "qv-n qv-k", "data-ask": "mcap" }, num(q) === null ? DASH : F.money(q));
 
-  function reportsBody(v) {
-    const days = list(v.days), later = list(v.later), rest = later.length ? h("ol", { class: "qv-rows is-later" }, later.map((r) => h("li", null, nameLink(r[0]), h("span", { class: "qv-n" }, F.day(r[1])), size(r[2])))) : null;
+  function reportsBody(v, host) {
+    const per = host.clientWidth && host.clientWidth < 700 ? 4 : 9, days = list(v.days).map((d) => ({ ...d, rows: list(d.rows).slice(0, per) })), later = list(v.later), rest = later.length ? h("ol", { class: "qv-rows is-later" }, later.map((r) => h("li", null, nameLink(r[0]), h("span", { class: "qv-n" }, F.day(r[1])), size(r[2])))) : null;
     return [days.length ? h("ol", { class: "qv-cal", style: { "--n": days.length } }, days.map((d) => h("li", null, h("p", null, h("b", null, weekday(d.d)), h("span", null, F.day(d.d)), h("em", null, d.n ? String(d.n) : DASH)),
       h("ul", { class: "qv-rows is-rep" }, list(d.rows).map((r) => h("li", null, nameLink(r[0]), h("small", { class: "qv-k", title: WHEN[r[3]] || null }, r[3] === "bmo" ? "open" : r[3] === "amc" ? "close" : ""), size(r[1])))), d.n > list(d.rows).length ? h("p", { class: "qv-k" }, "and " + (d.n - d.rows.length) + " more") : null))) : null,
     days.length && rest ? h("p", { class: "qv-cap" }, "Then, the largest by date") : null, rest];
@@ -488,7 +488,7 @@
     gamma: (v) => ({ head: ["Strike", "These expiries", v.front ? F.day(v.front) : "First expiry"], rows: list(v.rows).map((r) => [F.strike(r[0]), num(r[1]) === null ? DASH : F.money(r[1], true), num(r[2]) === null ? DASH : F.money(r[2], true)]).reverse() }),
     odds: (v) => { const under = v.read && v.read.dir === "below", f = (q) => (num(q) === null ? DASH : pp(under ? 1 - q : q)); return { head: ["Price", under ? "Options, below" : "Options, above", "Site's model"], rows: list(v.hill).filter((_, i) => i % 3 === 0).map((p, i) => [F.px(p[0], 1), f(p[1]), f(v.own ? v.own[i * 3] : null)]) }; },
     contract: (v) => ({ head: ["Measure", "Value"], rows: v.figures.map((f) => [f.label, say(f.unit, f.value, f)]).concat(num(v.fair) === null ? [] : [["Value on the curve", F.px(v.fair)]], list(v.greeks).map(([k, t, per]) => [k + ", " + per, t])) }),
-    move: (v) => (list(v.rows).length ? { head: ["Sessions", "One deviation", "From", "To"], rows: v.rows.map((r) => [String(r[0]), PM + F.pct(r[1], 1), F.px(r[2]), F.px(r[3])]) } : { head: ["Report", "Move"], rows: list(v.past).map((p) => [F.day(p[0]) + ", " + p[0].slice(0, 4), F.pct(p[1], 1, true)]).reverse() }),
+    move: (v) => (list(v.rows).length ? { head: ["Sessions", "One deviation", "From", "To"], rows: v.rows.map((r) => [String(r[0]), PM + F.pct(r[1], 1), F.px(r[2]), F.px(r[3])]) } : { head: ["Report", "Move"], rows: list(v.past).length ? list(v.past).map((p) => [F.day(p[0]) + ", " + p[0].slice(0, 4), F.pct(p[1], 1, true)]).reverse() : list(v.figures).map((f) => [f.label, say(f.unit, f.value, f)]) }),
     define: (v) => ({ head: ["Term", "Meaning"], rows: [[v.title, v.what + " " + v.how], ...v.figures.map((f) => [f.label, say(f.unit, f.value, f)])] }),
     flagged: (v) => ({ head: ["Time", "Name", "Contract", "Expiry", "Premium", "Side"], rows: list(v.rows).map((r) => [num(r[5]) === null ? DASH : F.time(r[5], false), r[0], leg(r), F.day(r[3]), F.money(r[4]), sides(r)]) }),
     moves: (v) => ({ head: ["Name", "Move", "Typical days", "Report"], rows: list(v.rows).map((r) => [r[0], F.pct(r[1], 2, true), F.signed(r[2], 1), r[3] ? "yes" : ""]) }),

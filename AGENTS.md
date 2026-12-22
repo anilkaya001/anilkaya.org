@@ -1534,7 +1534,7 @@ string and run fine, and a suite can need a server without naming it. Each
 entry below was run and timed.
 
 <!-- gen:suites-local -->
-`tests/suites/` registers 388 suites: 302 that need only Node (N), 75 that also
+`tests/suites/` registers 389 suites: 302 that need only Node (N), 76 that also
 need Playwright's Chromium (C) and 11 that boot workerd (W). The class is derived from
 each suite's import closure, so this list cannot drift from it. A name is the
 `test:<name>` script in `tests/package.json`: run one with `npm run test:<name>` or
@@ -1624,25 +1624,25 @@ server-voldesk            staging
 Confirmed to run with no server but with Chromium (C; set `PLAYWRIGHT_BROWSERS_PATH`):
 
 ```
-dev-tools                 flows-asset-render        flows-bars-render         flows-brand-render
-flows-chart-kernel        flows-deadline-render     flows-defaults-render     flows-define-pages
-flows-design2-render      flows-desk-audit-render   flows-desk-calls-render   flows-desk-client
-flows-desk-onescreen      flows-desk-ratio          flows-desk-scene          flows-desk-wiring
-flows-export              flows-fall-past-render    flows-fall-repeat         flows-fixture-guard-render
-flows-flow-net-render     flows-focus-keep-render   flows-focus-resize-sweep-a flows-focus-resize-sweep-b
-flows-glance-frame-render flows-glance-live-render  flows-glance-render       flows-ground-render
-flows-index               flows-kit                 flows-layout-sweep        flows-layout-sweep-b
-flows-link                flows-movelab-render      flows-moves0              flows-net-render
-flows-odds-render         flows-odds-render-b       flows-optics-render       flows-orb-clear-render-a
-flows-orb-clear-render-b  flows-orb-clear-render-c  flows-orb-clear-render-d  flows-pages-render
-flows-preclose-cards-a    flows-preclose-cards-b    flows-preclose-cards-c    flows-push-render
-flows-readers-render      flows-reading-render      flows-render              flows-response-render
-flows-rim-render          flows-rt-client           flows-sfc-firstpaint      flows-shell-render-a
-flows-shell-render-b      flows-shell-render-c      flows-shell-render-d      flows-side-keep-render
-flows-status-render       flows-strip               flows-surface-render      flows-ticker
-flows-ticker-age-render   flows-ticker-firstpaint-render flows-volmap-render       flows-waterfall-render-a
-flows-waterfall-render-b  flows-waterfall-render-c  flows-wide-render         landing-motion
-market-ticker             placement                 site-ground-render
+dev-tools                 flows-asset-render        flows-bar-views-render    flows-bars-render
+flows-brand-render        flows-chart-kernel        flows-deadline-render     flows-defaults-render
+flows-define-pages        flows-design2-render      flows-desk-audit-render   flows-desk-calls-render
+flows-desk-client         flows-desk-onescreen      flows-desk-ratio          flows-desk-scene
+flows-desk-wiring         flows-export              flows-fall-past-render    flows-fall-repeat
+flows-fixture-guard-render flows-flow-net-render     flows-focus-keep-render   flows-focus-resize-sweep-a
+flows-focus-resize-sweep-b flows-glance-frame-render flows-glance-live-render  flows-glance-render
+flows-ground-render       flows-index               flows-kit                 flows-layout-sweep
+flows-layout-sweep-b      flows-link                flows-movelab-render      flows-moves0
+flows-net-render          flows-odds-render         flows-odds-render-b       flows-optics-render
+flows-orb-clear-render-a  flows-orb-clear-render-b  flows-orb-clear-render-c  flows-orb-clear-render-d
+flows-pages-render        flows-preclose-cards-a    flows-preclose-cards-b    flows-preclose-cards-c
+flows-push-render         flows-readers-render      flows-reading-render      flows-render
+flows-response-render     flows-rim-render          flows-rt-client           flows-sfc-firstpaint
+flows-shell-render-a      flows-shell-render-b      flows-shell-render-c      flows-shell-render-d
+flows-side-keep-render    flows-status-render       flows-strip               flows-surface-render
+flows-ticker              flows-ticker-age-render   flows-ticker-firstpaint-render flows-volmap-render
+flows-waterfall-render-a  flows-waterfall-render-b  flows-waterfall-render-c  flows-wide-render
+landing-motion            market-ticker             placement                 site-ground-render
 ```
 <!-- /gen:suites-local -->
 
