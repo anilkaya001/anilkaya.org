@@ -5,6 +5,7 @@ import * as LEAF from "../shared/flows-news.js";
 import { CALL_BUDGET } from "../scripts/flows-nightly/vendor-params.mjs";
 import { DEEPEN } from "../shared/flows-deepen.js";
 import { opById } from "../shared/flows-vendor-ops.js";
+import { VENDOR_BASE_DEFAULT } from "../shared/flows-vendor-core.js";
 import { loadMutated, ROOT } from "./truth/mutants.mjs";
 import { WIRE_NAMES, mulberry, oracleNews, randomWire } from "./lib/news-oracle.mjs";
 
@@ -22,6 +23,8 @@ const row = (i, over = {}) => ({
 });
 const wire = (n, over = () => ({})) => ({ data: Array.from({ length: n }, (_, i) => row(i, over(i))) });
 const heads = (s) => s.rows.map((r) => r.headline);
+const OWN = new URL(VENDOR_BASE_DEFAULT).hostname.split(".").slice(-2)[0];
+const OWN_SPELLINGS = [OWN, OWN.toUpperCase(), OWN.slice(0, 7) + " " + OWN.slice(7), OWN.slice(0, 7).toUpperCase() + "-" + OWN.slice(7) + " News"];
 const same = (a, b) => { try { assert.deepEqual(a, b); return true; } catch { return false; } };
 
 const PLAIN_KEYS = ["rows", "requested", "returned", "kept", "cap", "capped", "shed", "atVendorLimit", "unusable", "undatedKept", "undatedSeen",
@@ -137,6 +140,11 @@ function battery(L) {
     try { odd = [L.newsTier(null, NAMES), L.newsTier("row", NAMES), L.newsTier(undefined)]; } catch (error) { odd = error.message; }
     say(same(odd, [4, 4, 4]), "what is not a row is the last tier");
     say(L.newsSourceKey("PR NewsWire") === "prnewswire" && L.newsSourceKey(" Globe-Newswire, Inc. ") === "globenewswireinc" && L.newsSourceKey(null) === "", "a source is compared by its letters and digits alone, in lower case");
+    const own = OWN_SPELLINGS.map((source) => L.newsFields(row(0, { source })).source);
+    say(own.every((x) => x === "The feed"), `the provider's own newsroom is printed as the feed however it spells itself (${own.join(", ")})`);
+    say(OWN_SPELLINGS.every((source) => L.newsRow(row(0, { source }), 0).source === "The feed"), "on the rail's row too");
+    say(["Reuters", "Whale Watch Weekly", "Unusual Volume Desk", " NYT "].every((source) => L.newsFields(row(0, { source })).source === source.trim()) && L.newsFields(row(0, { source: "" })).source === null && L.newsFields(row(0, { source: 7 })).source === null,
+      "every other source keeps its own name, and no source stays none");
   });
 
   block(() => {
@@ -344,6 +352,9 @@ const PLANTS = [
   ["the old shaper ranks too", [["  const ranked = majorRaw !== undefined || names !== null;", "  const ranked = true;"]]],
   ["a list of names alone does not rank", [["  const ranked = majorRaw !== undefined || names !== null;", "  const ranked = majorRaw !== undefined;"]]],
   ["the duplicate key forgets the time", [["export const newsKey = (row) => (row.createdAtMs === null ? \"u\" : row.createdAtMs) + \"|\" + row.headline.slice(0, 80);", "export const newsKey = (row) => row.headline.slice(0, 80);"]]],
+  ["the provider's name printed as it came", [["    source: newsFromWire(row) ? newsSource(row.source) : said.outlet || newsSource(row.source),", "    source: text(row.source),"]]],
+  ["the provider's name matched only in one spelling", [["newsSourceKey(source).includes(OWN_KEY)", "source === OWN_KEY"]]],
+  ["every source called the feed", [["source !== null && newsSourceKey(source).includes(OWN_KEY) ? NEWS_OWN_SOURCE : source", "source !== null ? NEWS_OWN_SOURCE : source"]]],
   ["the duplicate key is the whole headline", [["+ \"|\" + row.headline.slice(0, 80);", "+ \"|\" + row.headline;"]]],
 ];
 const PAIR_PLANTS = [

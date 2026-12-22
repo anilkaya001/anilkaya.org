@@ -316,8 +316,13 @@ function alertFacts(p, at) {
   const rows = Array.isArray(p.rows) ? p.rows.length : null;
   const seen = num(p.seen), shed = num(p.shed), cap = num(p.cap);
 
-  const unusable = num(p.unusable);
-  if (all(rows, seen, shed, cap)) {
+  const unusable = num(p.unusable), rec = p.record && typeof p.record === "object" ? p.record : {}, ever = num(rec.everEntered), reads = num(rec.reads);
+  if (all(rows, ever, reads, cap) && reads > 1 && ever >= rows) {
+    out.push(f("flowalerts/coverage", ["alerts", "flow", "prints", "coverage", "cap"],
+      "The feed flagged " + String(ever).replace(/\B(?=(\d{3})+$)/g, ",") + " windows today across " + reads + " reads. The page holds the " + rows + " largest by premium." +
+      (unusable ? " " + unusable + " rows of the last read could not be read." : ""),
+      Object.assign({ flaggedToday: ever, reads, keptAlerts: rows }, unusable ? { unusableRows: unusable } : {})));
+  } else if (all(rows, seen, shed, cap)) {
     out.push(f("flowalerts/coverage", ["alerts", "flow", "prints", "coverage", "cap"],
       "The flow-alert page holds " + rows + " of the " + seen + " alerts read, with " +
       shed + " removed by a cap of " + cap + " rows" +
@@ -418,7 +423,7 @@ function politicalFacts(p, at, note) {
       { latestFiled: latest, freshFilings: fresh }));
   }
 
-  const census = blockCensus(p, "disclosure block", note);
+  const census = blockCensus(p, "political", "disclosure block", note);
   if (census.total > 0) {
     out.push(f("political/blocks", ["political", "congress", "blocks", "coverage"],
       census.answered + " of the " + census.total +
@@ -431,7 +436,7 @@ function politicalFacts(p, at, note) {
 function pulseFacts(p, at, note) {
   const f = maker("pulse", at);
   const out = [];
-  const census = blockCensus(p, "pulse feed", note);
+  const census = blockCensus(p, "pulse", "pulse feed", note);
   if (census.total === 0) return out;
   out.push(f("pulse/coverage", ["pulse", "feeds", "tide", "darkpool", "insiders", "coverage"],
     census.answered + " of the " + census.total +
@@ -461,7 +466,16 @@ function metaFacts(p, at) {
   return out;
 }
 
-function blockCensus(payload, label, note) {
+const BLOCK_SAID = {
+  "political/buyers": "disclosed buyer list", "political/assets": "disclosed asset list", "political/clusters": "joint disclosure list",
+  "political/recent": "newest disclosure list", "political/holders": "Congress holder list", "political/late": "late disclosure list",
+  "political/unusual": "unusual disclosure list", "political/money": "disclosed dollar table", "political/held": "disclosed holding list",
+  "pulse/tide": "market tide", "pulse/totals": "session premium total", "pulse/oiChange": "open interest change list",
+  "pulse/netImpact": "net premium by name", "pulse/insiders": "insider trade list", "pulse/darkpool": "off-exchange print list",
+  "pulse/seasonality": "seasonality table", "pulse/totalsHistory": "premium history",
+};
+
+function blockCensus(payload, source, label, note) {
   let answered = 0, total = 0;
   for (const key of Object.keys(payload)) {
     const block = payload[key];
@@ -469,7 +483,7 @@ function blockCensus(payload, label, note) {
     if (typeof block.status !== "string") continue;
     total++;
 
-    const what = key + " " + label;
+    const what = BLOCK_SAID[source + "/" + key] || key + " " + label;
     if (PUBLISHED_QUIET.has(block.status)) {
       note("quiet", what, silenceOf({ status: "ok", rows: [] }, what).say, block.reason);
       continue;
@@ -548,7 +562,7 @@ function oneCard(t, card, at, st) {
   const labelFrom = reg.labelFrom === "book" ? "the open-interest gamma book is "
     : reg.labelFrom === "flow" ? "today's added gamma is " : "dealer gamma is labelled ";
   if (all(score, conv) && label !== null) {
-    let say = t + " scored " + score + " this session with conviction " + conv +
+    let say = t + " scored " + score + " this session with agreement " + conv +
       " of 100; " + labelFrom + label + ".";
 
     const n = { score, convictionOf100: conv, convictionScale: 100, regime: label };
@@ -556,7 +570,7 @@ function oneCard(t, card, at, st) {
       say += " It sits at rank " + st.rank + " of " + st.rows + " on the " + st.side + " board.";
       n.boardRank = st.rank; n.boardRows = st.rows; n.side = st.side;
     }
-    out.push(f("card:" + t + "/standing", [t, "score", "conviction", "rank", "regime"], say, n));
+    out.push(f("card:" + t + "/standing", [t, "score", "conviction", "agreement", "rank", "regime"], say, n));
   }
 
   const g = ok(panels.gamma);
@@ -604,11 +618,9 @@ function oneCard(t, card, at, st) {
   const im = num(pm.impliedMove), rm = num(pm.realizedMove), sess = num(pm.sessions);
   const il = num(pm.impliedLow), ih = num(pm.impliedHigh);
   if (all(im, rm, sess, il, ih)) {
-    const rule = typeof pm.horizonRule === "string" && pm.horizonRule ? pm.horizonRule : null;
     const say = "The priced move for " + t + " over " + sess + " sessions is " + r4(im) +
       " of spot as a fraction, implying a range of " + r4(il) + " to " + r4(ih) +
-      ", against a realised move of " + r4(rm) + " over the same horizon" +
-      (rule !== null ? "; the horizon is " + rule + "." : ".");
+      ", against a realised move of " + r4(rm) + " over the same horizon.";
     out.push(f("card:" + t + "/move", [t, "move", "priced", "implied", "range"],
       say, { impliedMoveFraction: r4(im), realizedMoveFraction: r4(rm), sessions: sess,
         impliedLowPx: r4(il), impliedHighPx: r4(ih) }));

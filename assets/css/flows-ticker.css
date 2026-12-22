@@ -736,6 +736,7 @@ button.ft-eng { cursor: pointer; }
 .ft-dis-one { display: flex; align-items: flex-start; gap: 4px; margin: 0; padding: 4px 10px; border-radius: var(--r-xs); background: color-mix(in srgb, var(--warn) 8%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 25%, transparent); font: var(--t-caption); line-height: 1.35; }
 .ft-dis-tx { display: -webkit-box; flex: 0 1 auto; min-width: 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; }
 .ft-dis-one sup { flex: none; margin-top: 2px; white-space: nowrap; }
+.ft-rail-cv { flex: none; margin: 0; color: var(--label-3); font: var(--t-caption2); font-weight: 400; line-height: 1.4; }
 .ft-foot { position: relative; display: block; flex: none; min-height: 40px; margin-top: auto; padding-top: var(--sp-3); border-top: 1px solid var(--sep); color: var(--label-3); font: var(--t-caption2); font-weight: 400; line-height: 1.5; }
 .ft-foot-r { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp-3); }
 .ft-foot-m { font-family: ui-monospace, "SF Mono", Menlo, monospace; }

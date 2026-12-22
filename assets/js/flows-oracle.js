@@ -46,7 +46,7 @@
     top: null, rec: new Map(), recFail: new Map(), recFlight: new Map(), msgs: [], open: false, opener: null, behind: [], expanded: new Set(),
     lastFlowAt: null, announceAt: 0, announceQ: null, announceTimer: null, gesture: false, toastTimer: null, undoUntil: 0, undoTimer: null,
     liveState: L.createState(), unsub: null, hidden: false, asked: new Set(), batchAt: 0, nnState: "",
-    fallRt: null, fallOff: null, fallSeen: new Map(), fallPrimed: false
+    fallRt: null, fallOff: null, fallSeen: new Map(), fallPrimed: false, note: null, noteAt: 0
   };
 
   function cookie(name) {
@@ -110,6 +110,16 @@
         if (recs && recs[t] && recs[t].state) { S.rec.set(t, recs[t]); S.recFail.delete(t); } else S.recFail.set(t, recs ? "absent" : r.kind);
       });
       paint();
+    });
+  }
+  function loadNote() {
+    if (Date.now() - S.noteAt < 120000) return;
+    S.noteAt = Date.now();
+    get("/api/flows/summary").then(function (r) {
+      var b = r.kind === "ok" ? r.body : null;
+      if (!b || b.status !== "ok" || typeof b.summary !== "string" || !b.summary.trim()) return;
+      S.note = b;
+      paintSheet();
     });
   }
   function wantContext(rows) {
@@ -215,7 +225,7 @@
     infoNote = h("p", { class: "orc-note", hidden: "" }, INFO_TEXT);
     list = h("div", { class: "orc-list", tabindex: "-1" });
     prefSeg = h("div", { class: "orc-pref", role: "group", "aria-labelledby": "orcPrefL" });
-    [["on", "Pill"], ["quiet", "Count"], ["off", "Hidden"]].forEach(function (p) {
+    [["on", "Words"], ["quiet", "Count"], ["off", "Hidden"]].forEach(function (p) {
       var b = h("button", { type: "button", class: "orc-pref-b", "data-pref": p[0], "aria-pressed": "false" }, p[1]);
       b.addEventListener("click", function () { setPref(p[0]); });
       prefBtns[p[0]] = b;
@@ -225,7 +235,7 @@
       h("span", { class: "orc-grab", "aria-hidden": "true" }),
       h("div", { class: "orc-head" }, h("div", { class: "orc-head-t" }, titleEl, subEl), closeBtn),
       list,
-      h("div", { class: "orc-foot" }, h("p", { class: "orc-model" }, W.MODEL_IMPLIED), h("div", { class: "orc-foot-r" }, infoBtn, h("div", { class: "orc-pref-w" }, h("span", { class: "orc-pref-l", id: "orcPrefL" }, "Show the Neuron as"), prefSeg)), infoNote));
+      h("div", { class: "orc-foot" }, h("p", { class: "orc-model" }, W.MODEL_IMPLIED), h("div", { class: "orc-foot-r" }, infoBtn, h("div", { class: "orc-pref-w" }, h("span", { class: "orc-pref-l", id: "orcPrefL" }, "Signals in the bar"), prefSeg)), infoNote));
     host.append(orb, restore, toast, liveEl, scrim, sheet);
     orb.addEventListener("click", function () { setOpen(!S.open); });
     restore.addEventListener("click", function () { restorePref(); });
@@ -284,6 +294,7 @@
       var t = ticker();
       if (S.route !== "ok") loadTop();
       if (t && !S.rec.has(t)) loadRec(t);
+      loadNote();
       try { sheet.focus(); } catch (e) {   }
     } else {
       host.classList.remove("is-open");
@@ -399,7 +410,7 @@
     badge.hidden = n < 1;
     badge.textContent = String(n);
     var name = nameOf(state, n);
-    if (state === "stale" && S.top && S.top.generatedAt) name = "Neuron, last read " + U.F.time(S.top.generatedAt) + ", press to open";
+    if (state === "stale" && S.top && S.top.generatedAt) name = "Neuron, last read " + whenText(S.top.generatedAt) + ", press to open";
     orb.setAttribute("aria-label", name);
     orb.setAttribute("aria-expanded", S.open ? "true" : "false");
   }
@@ -485,10 +496,14 @@
     return Math.abs(px.price - ctx.spot) > 0.5 * oneDay;
   }
 
+  function whenText(v) {
+    var d = U.F.trtDay(v), at = d ? U.F.time(v) : "";
+    return !d ? "" : d === U.F.trtDay(Date.now()) ? at : U.F.day(d) + ", " + at;
+  }
   function asOfText(rec) {
     var bits = [];
     if (rec.session) bits.push("Priced on the " + U.F.day(rec.session) + " session");
-    if (rec.generatedAt) bits.push(U.F.time(rec.generatedAt));
+    if (rec.generatedAt) bits.push(whenText(rec.generatedAt));
     return bits.join(" · ");
   }
 
@@ -515,7 +530,8 @@
       box.append(h("h3", { class: "orc-sec-t" }, t));
       return unbuiltBlock(box, t, rec);
     }
-    box.append(h("h3", { class: "orc-sec-t" }, t, rec ? chipFor(rec) : null));
+    var calls = rec && Array.isArray(rec.calls) ? rec.calls : [], lit = rec && (calls.length > 0 || rec.state === "conflict" || (rec.stance && rec.stance.lean && rec.stance.lean !== "none"));
+    box.append(h("h3", { class: "orc-sec-t" }, t, lit ? chipFor(rec) : null));
     if (!rec) {
       box.append(h("p", { class: "orc-empty", "data-empty": "unavailable" }, fail === "absent" ? "The Neuron has not published a view for this name yet." : "The Neuron could not be read just now.", " ",
         h("button", { type: "button", class: "orc-retry", onclick: function () { loadRec(t); } }, "Retry")));
@@ -524,33 +540,43 @@
     var lean = rec.stance && rec.stance.lean ? rec.stance.lean : "none";
     var conv = rec.stance && Number.isInteger(rec.stance.conviction) ? rec.stance.conviction : 0;
     var line = rec.stance && rec.stance.line ? rec.stance.line : (W.STANCE_LINES[lean] || W.STANCE_LINES.none)[conv] || W.STANCE_LINES.none[0];
-    box.append(h("p", { class: "orc-line" }, line));
     var why = WHY_TEXT[rec.stateWhy];
-    if (rec.state === "calm") box.append(h("p", { class: "orc-quiet" }, CLEAR_TEXT));
+    if (lit) box.append(h("p", { class: "orc-line" }, line));
+    if (rec.state === "calm") box.append(h("p", { class: lit ? "orc-quiet" : "orc-line" }, CLEAR_TEXT));
     else if (why && rec.state !== "signal") box.append(h("p", { class: "orc-quiet" }, why));
+    var usual = rec.context && rec.context.norm;
+    if (!calls.length && rec.state !== "building" && usual && usual.winN >= 20 && usual.premiumMedian > 0 && usual.premiumP90 > 0) box.append(h("dl", { class: "orc-usual" },
+      h("div", null, h("dt", null, "A usual flagged window"), h("dd", null, U.F.money(usual.premiumMedian))),
+      h("div", null, h("dt", null, "One in ten is above"), h("dd", null, U.F.money(usual.premiumP90))),
+      h("div", null, h("dt", null, "Windows counted"), h("dd", null, U.F.num(usual.winN)))));
     var flag = movedFlag(rec);
-    (Array.isArray(rec.calls) ? rec.calls : []).slice(0, 3).forEach(function (c, i) { box.append(callCard(rec, Object.assign({}, c, { moved: flag }), i)); });
-    var wh = Array.isArray(rec.withheld) ? rec.withheld : [];
+    calls.slice(0, 3).forEach(function (c, i) { box.append(callCard(rec, Object.assign({}, c, { moved: flag }), i)); });
+    var wh = calls.length && Array.isArray(rec.withheld) ? rec.withheld : [];
     if (wh.length) box.append(h("ul", { class: "orc-wh", "aria-label": "Not read" }, wh.slice(0, 6).map(function (w) { return h("li", null, h("b", null, DASH), " ", String(w.k), ": ", SILENCE[w.reason] || String(w.reason)); })));
     var meta = [];
-    if (Number.isInteger(rec.grade)) meta.push("Grade " + rec.grade + " of 3");
+    if (calls.length && Number.isInteger(rec.grade)) meta.push("Inputs graded " + rec.grade + " of 3");
     var a = asOfText(rec);
     if (a) meta.push(a);
-    if (rec.provenance && rec.provenance.ideas) meta.push("Ideas: " + rec.provenance.ideas);
     if (meta.length) box.append(h("p", { class: "orc-prov" }, meta.join(" · ")));
     return box;
+  }
+
+  function saidIn(text, fig) {
+    var line = String(text || ""), at = /^\$|%$/.test(fig) ? line.indexOf(fig) : -1;
+    return at >= 0 && !/[\d.]/.test(line.charAt(at - 1));
   }
 
   function msgCard(m) {
     var link = m.kind === "fall" && m.ck
       ? h("a", { class: "orc-open", href: "/flows/waterfall/#ck=" + encodeURIComponent(m.ck) }, "Open in the Waterfall")
       : h("a", { class: "orc-open", href: "/flows/ticker/?t=" + encodeURIComponent(m.ticker) }, "Open " + m.ticker);
+    var rest = (m.facts || []).filter(function (f) { return !saidIn(m.say, f.display); });
     var pips = h("span", { class: "orc-pips", role: "img", "aria-label": "Strength " + m.strength + " of 3" }, [1, 2, 3].map(function (n) { return h("i", { class: n <= m.strength ? "on" : "" }); }));
     var card = h("article", { class: "orc-card orc-msg", tabindex: "0", "data-kind": m.kind },
       h("div", { class: "orc-card-h" }, h("span", { class: "orc-kind" }, KIND_LABEL[m.kind] || "Flow"), pips, h("time", { class: "orc-time" }, K.trt(m.at))),
       h("p", { class: "orc-hl" }, m.say || DASH),
       m.note ? h("p", { class: "orc-note", "data-by": m.note.by }, h("span", { class: "orc-note-by" }, NOTE_BY[m.note.by]), m.note.text) : null,
-      h("ul", { class: "orc-facts" }, (m.facts || []).map(function (f) { return h("li", null, h("span", null, f.label), h("b", null, f.display)); })),
+      rest.length ? h("ul", { class: "orc-facts" }, rest.map(function (f) { return h("li", null, h("span", null, f.label), h("b", null, f.display)); })) : null,
       link);
     card.addEventListener("click", function (e) {
       if (e.target.closest("a")) return;
@@ -566,19 +592,40 @@
     var now = Date.now();
     var msgs = S.msgs.filter(function (m) { return now - m.at <= 60 * MIN; }).sort(function (a, b) { return b.at - a.at; }).slice(0, 6);
     if (msgs.length) { msgs.forEach(function (m) { box.append(msgCard(m)); }); if (S.liveState.quiet > 0) box.append(h("p", { class: "orc-prov" }, "+" + S.liveState.quiet + " more quiet ones")); return box; }
-    if (feedLive() || S.lastFlowAt) {
-      box.append(h("p", { class: "orc-quiet" }, feedLive() ? "Watching live. Nothing has cleared its bar." : "Quiet. The last flow was at " + K.trt(S.lastFlowAt) + "."));
-      return box;
-    }
-    if (fallLive()) {
-      box.append(h("p", { class: "orc-quiet" }, "Watching the Waterfall live. No cluster has turned strong in the last hour."));
-      return box;
-    }
+    return null;
+  }
+
+  function watchText() {
+    var still = S.msgs.some(function (m) { return Date.now() - m.at <= 60 * MIN; }) ? "" : ", nothing past its bar";
+    if (feedLive()) return "Watching flow live" + still;
+    if (fallLive()) return "Watching the Waterfall live" + still;
+    if (S.lastFlowAt) return "Last flow " + K.trt(S.lastFlowAt);
     var m = U.freshness && typeof U.freshness.market === "function" ? U.freshness.market() : null;
-    if (m && !m.open) box.append(h("p", { class: "orc-quiet" }, "The regular session is closed. Live flow is watched while it is open."));
-    else if (!streamsFlow()) box.append(h("p", { class: "orc-quiet" }, "This page does not stream flow. ", h("a", { class: "orc-open", href: "/flows/" }, "Home"), " watches it live."));
-    else box.append(h("p", { class: "orc-quiet" }, "The flow feed is not live right now."));
+    if (m && !m.open) return "The session is closed";
+    return streamsFlow() ? "The flow feed is not live" : "Not watching flow on this page";
+  }
+
+  function noteText(t) {
+    return String(t).replace(/\b20\d\d-\d\d-\d\d\b/g, function (d) { return U.F.day(d); }).replace(/\bconviction\b/g, "agreement");
+  }
+  function noteBlock() {
+    var n = S.note;
+    if (!n) return null;
+    var box = h("section", { class: "orc-sec", "aria-label": "Its last note" });
+    box.append(h("h3", { class: "orc-sec-t" }, "The market", h("time", { class: "orc-when" }, whenText(n.generatedAt))));
+    var text = noteText(n.summary).trim(), cut = /^(.+?[.!?])\s+(?=[A-Z])/.exec(text);
+    box.append(h("p", { class: "orc-say" }, h("b", null, cut ? cut[1] : text), cut ? " " + text.slice(cut[0].length) : null));
+    box.append(h("p", { class: "orc-prov" }, n.llm ? "Model wording, figures measured by the site" : "Written by rule, no model"));
     return box;
+  }
+
+  function askBlock(t) {
+    var dock = document.getElementById("askDock"), tab = document.getElementById("askDockTab");
+    if (!dock || !tab) return null;
+    return h("button", { type: "button", class: "orc-ask", onclick: function () {
+      setOpen(false);
+      if (!dock.classList.contains("is-open")) tab.click();
+    } }, spark(), h("span", null, t ? "Ask about " + t : "Ask about a name or the session"));
   }
 
   function noCallText() {
@@ -587,8 +634,9 @@
   }
 
   function topBlock() {
-    var box = h("section", { class: "orc-sec", "aria-label": "Strongest today" });
-    box.append(h("h3", { class: "orc-sec-t" }, "Strongest today"));
+    var day = S.top && /^\d{4}-\d{2}-\d{2}$/.test(S.top.session || "") ? U.F.day(S.top.session) : null;
+    var box = h("section", { class: "orc-sec", "aria-label": "Strongest calls" });
+    box.append(h("h3", { class: "orc-sec-t" }, "Strongest calls", day && S.top.items.length ? h("span", { class: "orc-when" }, day) : null));
     if (S.route === "absent" || S.route === "failed" || !S.top) {
       box.append(h("p", { class: "orc-empty", "data-empty": "unavailable" }, S.route === "idle" ? "Reading…" : "Neuron is resting. " + (S.route === "absent" ? "No view is published yet." : "The read failed."), " ", h("button", { type: "button", class: "orc-retry", onclick: loadTop }, "Retry")));
       return box;
@@ -610,17 +658,15 @@
   function paintSheet() {
     if (!S.open) return;
     var t = ticker();
-    var parts = [liveBlock()];
-    if (t) parts.push(recBlock(t, S.rec.get(t) || null, S.recFail.get(t)));
-    parts.push(topBlock());
+    var parts = [liveBlock(), t ? recBlock(t, S.rec.get(t) || null, S.recFail.get(t)) : null, noteBlock(), topBlock(), askBlock(t)].filter(Boolean);
     var keep = list.scrollTop;
     var focused = document.activeElement;
     var kind = focused && list.contains(focused) && focused.classList.contains("orc-card") ? Array.prototype.indexOf.call(list.querySelectorAll(".orc-card"), focused) : -1;
     list.replaceChildren.apply(list, parts);
     list.scrollTop = keep;
     if (kind >= 0) { var again = list.querySelectorAll(".orc-card")[kind]; if (again) again.focus(); }
-    var rec = t ? S.rec.get(t) : null;
-    subEl.textContent = rec ? asOfText(rec) : S.top && S.top.generatedAt ? "Read " + U.F.time(S.top.generatedAt) : "";
+    subEl.textContent = watchText();
+    subEl.dataset.on = feedLive() || fallLive() ? "1" : "";
     Object.keys(prefBtns).forEach(function (k) { prefBtns[k].setAttribute("aria-pressed", S.pref === k ? "true" : "false"); });
   }
 
@@ -684,6 +730,7 @@
     } else {
       var c = Array.isArray(rec.calls) ? rec.calls[0] : null;
       var words = c ? (c.say && c.say.head ? c.say : W.callSay(c)) : null;
+      btn.dataset.call = c ? "1" : "0";
       btn.append(h("span", { class: "orc-gl-k" }, h("span", { class: "orc-gl-s", "aria-hidden": "true" }, spark()), c ? "Priced calls" : "No priced call"), chipFor(rec),
         h("span", { class: "orc-gl-t" }, words && words.head ? words.head : (!noView(rec) && rec.stance && rec.stance.line) || (rec.state === "calm" ? CLEAR_TEXT : WHY_TEXT[rec.stateWhy] || CLEAR_TEXT)));
     }
@@ -787,10 +834,19 @@
     if (changed) paint();
   }
 
+  function rowEnd(left) {
+    var main = document.getElementById("flowsMain"), bar = document.getElementById("fxBar").getBoundingClientRect(), end = left;
+    if (main) main.querySelectorAll('h1, h1 ~ *, [role="tablist"], nav').forEach(function (el) {
+      var b = el.getBoundingClientRect();
+      if (b.width > 1 && b.bottom > bar.top + 4 && b.top < bar.bottom - 4 && b.right > end && getComputedStyle(el).visibility !== "hidden") end = b.right + 8;
+    });
+    return end;
+  }
+
   function placeSay() {
     var sp = document.querySelector("#fxBar .fx-bar-sp");
     var r = sp ? sp.getBoundingClientRect() : null;
-    var w = r ? Math.floor(r.width) - 8 : 0;
+    var w = r ? Math.floor(r.right - rowEnd(r.left)) - 8 : 0;
     var need = 96;
     if (restore && restore.classList.contains("is-undo") && !restore.hidden) {
       host.setAttribute("data-room", "1");
@@ -799,6 +855,15 @@
     host.setAttribute("data-room", r && w >= need ? "1" : "0");
     host.style.setProperty("--say-r", (r ? Math.floor(r.right) : 0) + "px");
     host.style.setProperty("--say-w", Math.max(0, w) + "px");
+    var shown = host.getAttribute("data-room") === "1" && host.classList.contains("has-pill");
+    yieldRoom(shown ? parseFloat(pill.style.getPropertyValue("--pw")) || 0 : 0);
+  }
+
+  function yieldRoom(w) {
+    var px = w ? Math.ceil(w) + 12 + "px" : "";
+    if (document.body.style.getPropertyValue("--orc-pill-w") === px) return;
+    document.body.style.setProperty("--orc-pill-w", px);
+    document.dispatchEvent(new CustomEvent("oracle:pill"));
   }
 
   function dropToast() {

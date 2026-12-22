@@ -439,6 +439,44 @@ function battery(M, HM) {
     st(M.statsRow({ data: { ...row, iv: "0.05" } }).ivPlace < 0, "nor one below its low to the bottom");
   });
 
+  check("implied-today", () => {
+    const row = { ticker: "SPY", date: SESSION, iv: "0.143", iv_high: "0.327", iv_low: "0.11", rv: "0.2993" };
+    const newest = FX.realized.shifted[FX.realized.shifted.length - 1];
+    se(newest.date, SESSION, "the series runs to the session");
+    se(newest.realized_volatility, null, "and the feed's newest row carries no realised figure, because it is shifted 30 days back");
+    const f = M.ivrvFund(FX.realized.shifted, { data: row }, SESSION);
+    sd([f.status, f.iv, f.rv, f.spread, f.asOf, f.stale], ["ok", 0.143, 0.2993, -15.63, SESSION, false], "today's implied and realised come from the statistics row");
+    const noStats = M.ivrvFund(FX.realized.fresh, { why: "failed" }, SESSION);
+    sd([noStats.status, noStats.iv, noStats.rv], ["ok", 0.185, 0.14], "a failed statistics read falls back to a series row that carries both");
+    se(M.ivrvFund(FX.realized.shifted, { why: "failed" }, SESSION).status, "failed", "and without either there is no figure");
+    const late = M.ivrvFund(FX.realized.shifted, { data: { ...row, date: "2026-10-20" } }, SESSION);
+    sd([late.asOf, late.stale], ["2026-10-20", true], "a statistics row three sessions old is dated and marked");
+    se(M.ivrvFund(FX.realized.shifted, { data: { ...row, date: "2026-10-26" } }, SESSION).status, "failed", "a row dated after the session is not today's");
+  });
+
+  check("implied-pairs", () => {
+    const rows = FX.realized.shifted;
+    const p = M.impliedPairs(rows, SESSION);
+    const want = rows.filter((r) => r.realized_volatility !== null && r.unshifted_rv_date > r.date && r.unshifted_rv_date <= SESSION).slice(-252);
+    se(p.status, "ok", "a year of pairs");
+    se(p.n, want.length, "one for each day whose month has since passed");
+    sd([p.from, p.to], [want[0].date, want[want.length - 1].date], "dated from the first to the last implied day");
+    st(p.to < SESSION, "the last pair is a month old, never today's");
+    se(p.span, 30, "thirty calendar days between the two dates");
+    se(p.over, want.filter((r) => Number(r.implied_volatility) > Number(r.realized_volatility)).length, "the days implied was above what followed");
+    const gaps = want.map((r) => (Number(r.implied_volatility) - Number(r.realized_volatility)) * 100).sort((a, b) => a - b);
+    const mid = gaps.length % 2 ? gaps[(gaps.length - 1) / 2] : (gaps[gaps.length / 2 - 1] + gaps[gaps.length / 2]) / 2;
+    near(p.gap, mid, 0.0051, "the median gap in volatility points");
+    sd([p.iv[3], p.rv[3]], [Math.round(Number(want[3].implied_volatility) * 1e4), Math.round(Number(want[3].realized_volatility) * 1e4)], "in ten-thousandths");
+    se(p.at[p.n - 1], (Date.parse(p.to) - Date.parse(p.from)) / 86400000, "each day by its distance from the first");
+    const same_ = rows.map((r) => ({ ...r, unshifted_rv_date: r.date }));
+    se(M.impliedPairs(same_.map((r) => ({ ...r, realized_volatility: r.realized_volatility || "0.1" })), SESSION).status, "absent", "A REALISED FIGURE MEASURED ON THE SAME DAY IS NOT WHAT FOLLOWED: no pair is made of it");
+    se(M.impliedPairs(rows.map((r) => ({ ...r, unshifted_rv_date: r.unshifted_rv_date ? "2027-01-04" : null })), SESSION).status, "absent", "nor of a window that ends after the session");
+    sd(M.impliedPairs(rows.slice(-60), SESSION).why, "few", "and a short series says so");
+    se(M.impliedPairs({ why: "plan" }, SESSION).status, "plan", "a refused read keeps its reason");
+    se(M.impliedPairs([...rows].reverse(), SESSION).at.every((x, i, a) => !i || x > a[i - 1]), true, "in date order whatever order the feed sends");
+  });
+
   check("stance-not-served", () => {
     const parts = {
       term: { funds: {}, futures: {} }, ivrv: {}, matrix: {}, character: {}, audit: {}, ops: {},
@@ -451,7 +489,12 @@ function battery(M, HM) {
 
   check("unshaped-char", () => {
     const real = M.reduceCharacterTop({ data: FX.character.today }, SHAPES_REAL);
-    se(real.status, "unshaped", "the real manifest has no entry");
+    se(real.status, "ok", "with no recording the body's own keys decide, and these rows carry all five");
+    se(M.reduceCharacterTop({ data: FX.character.today.map(({ hurst_rv, ...r }) => r) }, SHAPES_REAL).status, "unshaped", "a body without one of them is not read");
+    se(M.reduceCharacterTop({ data: FX.character.today.map((r, i) => (i ? r : { ticker: r.ticker })) }, SHAPES_REAL).status, "unshaped", "nor one where a single row lacks them");
+    se(M.reduceCharacterTop({ data: { rows: [] } }, SHAPES_REAL).status, "unshaped", "nor a body that is not a list");
+    se(M.reduceCharacterTop({ data: [] }, SHAPES_REAL).status, "unshaped", "nor an empty one");
+    se(M.reduceCharacterTop({ data: FX.character.today.map((r) => ({ ...r, hurst_rv: "1.4" })) }, SHAPES_REAL).status, "failed", "an exponent outside 0 to 1 is refused");
     const conj = M.reduceCharacterTop({ data: FX.character.today }, FX.shapes.conjectured);
     se(conj.status, "ok", "the conjectured manifest reads");
     se(conj.rows.length, 6, "all rows");
@@ -566,12 +609,18 @@ const MUTANTS = [
   ["nc-counted-as-agree", LEAF, [["if (r[0] !== \"chainSelf\") n[r[5]]++;", "if (r[0] !== \"chainSelf\") n[r[5] === \"nc\" ? \"agree\" : r[5]]++;"]], "verdict-nc"],
   ["feed-against-feed-counted", LEAF, [["if (r[0] !== \"chainSelf\") n[r[5]]++;", "n[r[5]]++;"]], "audit-sign"],
   ["exposure-sign-assumed", LEAF, [["export const EXPOSURE_SIGN_KNOWN = false;", "export const EXPOSURE_SIGN_KNOWN = true;"]], "audit-sign"],
-  ["iv-place-clamped", LEAF, [["ivPlace: place };", "ivPlace: place === null ? null : Math.min(1, Math.max(0, place)) };"]], "withheld-stats"],
+  ["iv-place-clamped", LEAF, [["ivPlace: place, asOf", "ivPlace: place === null ? null : Math.min(1, Math.max(0, place)), asOf"]], "withheld-stats"],
   ["agree-with-two-rows", LEAF, [["compared >= 3 ? \"agree\"", "compared >= 0 ? \"agree\""]], "verdict-few"],
   ["iv-rank-served", LEAF, [["return { status: \"ok\", iv: iv.v, ivHigh: hi.v,", "return { status: \"ok\", ivRank: row.iv_rank, iv: iv.v, ivHigh: hi.v,"], ["? { iv: r6(stats.iv),", "? { ivRank: stats.ivRank, iv: r6(stats.iv),"]], "withheld-stats"],
   ["rv-high-read", LEAF, [["const rv = volOf(row.rv, \"rv\");", "const rv = volOf(row.rv, \"rv\"); void row.rv_high;"]], "withheld-stats"],
   ["stance-copied-into-voldesk", LEAF, [["audit: parts.audit, basis:", "audit: parts.audit, stance: parts.stance, basis:"]], "stance-not-served"],
-  ["unschemed-reducer-reads-unlisted-key", LEAF, [["if (!CHAR_KEYS.every((k) => Object.hasOwn(known.set, k))) return { status: \"unshaped\", why: \"keys\", rows: [] };", ""]], "unshaped-char"],
+  ["unschemed-reducer-reads-unlisted-key", LEAF, [["const listed = known.ok ? CHAR_KEYS.every((k) => Object.hasOwn(known.set, k)) : carried.length > 0;", "const listed = true;"]], "unshaped-char"],
+  ["character-row-without-a-key", LEAF, [["!carried.every((row) => CHAR_KEYS.every((k) => Object.hasOwn(row, k)))", "!carried.some((row) => CHAR_KEYS.every((k) => Object.hasOwn(row, k)))"]], "unshaped-char"],
+  ["today-from-the-shifted-row", LEAF, [["  const real = both\n", "  const real = false\n"]], "implied-today"],
+  ["pairs-of-the-same-day", LEAF, [["|| after <= d ||", "||"]], "implied-pairs"],
+  ["pairs-past-the-session", LEAF, [[" || after > session) continue;", ") continue;"]], "implied-pairs"],
+  ["pairs-in-feed-order", LEAF, [[".sort((a, b) => (a[0] < b[0] ? -1 : 1)).slice(-PAIRS_MAX)", ".slice(-PAIRS_MAX)"]], "implied-pairs"],
+  ["pair-gap-as-a-fraction", LEAF, [["median(rows.map((r) => (r[1] - r[2]) * 100))", "median(rows.map((r) => r[1] - r[2]))"]], "implied-pairs"],
   ["null-string-read-as-zero", LEAF, [["if (typeof value === \"string\" && NUM_RE.test(value)) {", "if (typeof value === \"string\") {"]], "numbers"],
   ["stance-keeps-dte-15", LEAF, [["dte.v > STANCE_DTE) continue;", "dte.v > STANCE_DTE + 1) continue;"]], "stance-dte"],
   ["health-fails-without-standing", HEALTH, [["} else if (state === \"fail\" && volaudit.eligible) {", "} else if (state === \"fail\") {"]], "health-standing"],
@@ -586,7 +635,7 @@ for (const [id, file, transforms, named] of MUTANTS) {
   const fails = file === LEAF ? battery(mod, H) : battery(V, mod);
   ok(fails.some((f) => f.startsWith(named + ":")), `PLANTED ${id}: the battery fails its check "${named}" (failed: ${fails.map((f) => f.split(":")[0]).join(", ") || "nothing"})`);
 }
-eq(MUTANTS.length, 27, "twenty-seven planted wrong builds, the package's twenty-four and three from review");
+eq(MUTANTS.length, 33, "thirty-three planted wrong builds, the package's twenty-four, three from review and six for the realised series");
 
 {
   const ids = OPS.filter((e) => e.reads && e.reads.length === 0).map((e) => e.id);
@@ -639,11 +688,13 @@ eq(MUTANTS.length, 27, "twenty-seven planted wrong builds, the package's twenty-
 {
   const scan = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
   const served = fs.readdirSync(path.join(ROOT, "assets/js")).filter((f) => /\.js$/.test(f)).map((f) => "assets/js/" + f).concat(["shared/flows-pages.js", "server/routes/flows-voldesk.js"]);
+  const POP = /["']pop["']|\b(?:row|r|o|x|it|item|opt|rec)\.pop\b(?!\()/, readsPop = (text) => POP.test(text.replaceAll('UI.glyph("pop")', ""));
+  ok(readsPop('put(node, row["pop"])') && readsPop("const p = r.pop;") && !readsPop('h("button", null, UI.glyph("pop"))') && !readsPop("list.pop()"), "the scan sees a read of the field and lets the icon of that name and an array's own method pass");
   for (const f of served) {
     const text = scan(f);
     ok(!text.includes("voldesk-stance"), `${f}: never names the stance store`);
     ok(!/fit_score/.test(text), `${f}: never reads fit_score`);
-    ok(!/["']pop["']|\b(?:row|r|o|x|it|item|opt|rec)\.pop\b(?!\()/.test(text), `${f}: never reads pop`);
+    ok(!readsPop(text), `${f}: never reads pop`);
   }
 }
 
@@ -706,7 +757,11 @@ eq(MUTANTS.length, 27, "twenty-seven planted wrong builds, the package's twenty-
   const desk = await runVolDesk({ uw: vendor, session: SESSION, shapes: SHAPES_REAL });
   eq(desk.calls, 17, "seventeen market calls");
   eq(desk.futures.status, "unshaped", "the futures table is unshaped with the real manifest");
-  same(desk.chars.map((c) => c.status), ["unshaped", "unshaped"], "so is the character table");
+  same(desk.chars.map((c) => c.status), ["ok", "ok"], "the character table is read on the keys its own rows carry");
+  for (const t of V.FUND_TICKERS) {
+    const f = desk.ivrv[t];
+    ok(f.status === "ok" && f.asOf === SESSION && f.pairs.status === "ok" && f.pairs.n > 200 && f.pairs.to < SESSION, `${t}: today's implied and realised, and a year of what followed (${f.pairs.n} days to ${f.pairs.to})`);
+  }
   eq(desk.matrix["3M"].cells.length, 105, "the matrix is assembled");
   for (const t of V.FUND_TICKERS) ok(["ok", "partial"].includes(desk.term[t].status), `${t}: a term structure`);
   eq(desk.term.DIA.points.length, 5, "DIA stops at 90 days, so five points");
@@ -728,7 +783,8 @@ eq(MUTANTS.length, 27, "twenty-seven planted wrong builds, the package's twenty-
   eq(dv.v, 1, "version 1");
   same(Object.keys(dv.term.funds), [...V.FUND_TICKERS], "four funds");
   eq(dv.term.futures.status, "unshaped", "futures honestly unshaped");
-  eq(dv.character.status, "unshaped", "character honestly unshaped");
+  eq(dv.character.status, "ok", "the character table is read");
+  ok(V.FUND_TICKERS.every((t) => dv.ivrv[t].status === "ok" && dv.ivrv[t].pairs.status === "ok"), "and every fund has today's pair and the year behind it");
   eq(dv.matrix["3M"].cells.length, 105, "a full matrix");
   ok(dv.audit.names > 0 && dv.audit.compared > 0, "the audit ran");
   const st = emitRead(emit, "voldesk-stance");

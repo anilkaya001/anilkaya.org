@@ -243,7 +243,7 @@ function modelFailures(M) {
   note(plain(M.model({ ticker: "T", spot: 100 }, null)).ladder.length === 0, "no universe row at all withholds the ladder");
 
   const imp = (extra) => plain(M.model({ ticker: "T", spot: 100, implied: extra }, { sig: 0.01 })).implied;
-  note(imp({ move: 0.024, low: 97.6, high: 102.4, rule: "the nearest end-of-week expiry", asOf: "2026-08-24" }).move === 0.024, "the market's move is carried as given");
+  note(imp({ move: 0.024, low: 97.6, high: 102.4, rule: "the next 30 days", asOf: "2026-08-24" }).move === 0.024, "the market's move is carried as given");
   note(imp(null).why && imp({ why: "No quote." }).why === "No quote." && imp({ move: 0 }).why && imp({ move: -0.02 }).why, "an absent, zero or negative implied move is withheld with a reason");
 
   const rep = (report, over, why) => plain(M.model({ ticker: "T", spot: 100, report, reportWhy: why }, { sig: 0.01, hz: HORIZON_SESSIONS, j: 0, ed: null, rd: null, rdMax: null, edMax: null, ...over })).report;
@@ -350,7 +350,7 @@ const SESSION = BASE.sessionDate;
 const SPEC = {
   ticker: "AAPL", spotCents: 123456, sigInt: 1230, f2: 11, f3: 5, ed: 10,
   plan: [[4.6, 4], [3.4, 3], [2.4, 7], [1.4, 30], [0.4, 208]],
-  movePerc: 0.02402, rule: "the nearest end-of-week expiry",
+  movePerc: 0.02402, rule: "the next 30 days",
   next: { d: "2026-09-08", when: "afterhours", source: "company", confirmed: true, sessions: 10 }, em: 0.0618,
 };
 
@@ -559,7 +559,7 @@ function expectFull(world, got, w) {
     note(r.n === `${hits} of 252 sessions ${basis}`, `size ${k} names its basis: ${r.n}`);
   });
   const m = Math.round(s.movePerc * 1e5);
-  note(got.impliedBig === `±${fracText(m)} to ${s.rule}`, `the market's move reads ${got.impliedBig}`);
+  note(got.impliedBig === `±${fracText(m)} over ${s.rule}`, `the market's move reads ${got.impliedBig}`);
   const lo = Math.round(s.spotCents * (1 - m / 1e5)), hi = Math.round(s.spotCents * (1 + m / 1e5));
   note(got.impliedCap === `That prices ${usdOf(lo)} to ${usdOf(hi)} around ${usdOf(s.spotCents)}. It is the market's number, not a forecast of where the price goes.`, `the market's range reads ${got.impliedCap}`);
   note(got.reportState === "inside", "a report 10 sessions away is inside the window");

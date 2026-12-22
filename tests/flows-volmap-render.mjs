@@ -159,8 +159,8 @@ const WORLDS = {
   async desk(mutate, rule) {
     const w = await world({ mutate, gated: true });
     try {
-      await w.page.waitForTimeout(600);
-      const others = () => w.asked.api.filter((k) => k !== "relations"), askedBefore = others().length;
+      for (let still = 0, n = -1, i = 0; still < 5 && i < 60; i++) { await w.page.waitForTimeout(200); still = w.asked.api.length === n ? still + 1 : 0; n = w.asked.api.length; }
+      const askedBefore = w.asked.api.length;
       await openMap(w);
       await w.page.waitForFunction(() => { const m = document.getElementById("m-volmap"); return m && (m.querySelector('[aria-busy="true"]') || m.querySelector(".vm") || m.querySelector(".vm-unstyled")); }, null, { timeout: 20000 });
       await settle(w.page);

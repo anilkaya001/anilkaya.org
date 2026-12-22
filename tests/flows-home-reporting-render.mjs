@@ -36,11 +36,11 @@ const PAYLOAD = {
   ...FIX.overview.events, sessionDate: today, gateOrigin: today, rows: ROWS, shown: ROWS.length, inWindow: ROWS.length, capBound: false,
   earningsCalendar: {
     status: "ok",
-    tonight: { rows: [{ t: "SYX102", when: "postmarket" }, { t: "SYX105", when: "unknown" }] },
+    tonight: { rows: [{ t: "SYX102", when: "postmarket", em: 0.051 }, { t: "SYX105", when: "unknown", em: 0.2 }] },
     sessions: [
-      { date: ahead[0], premarket: { rows: [{ t: "SYX103", when: "premarket" }, { t: "SYX101", when: "premarket", d: before }] }, afterhours: { rows: [] } },
-      { date: ahead[2], premarket: { rows: [] }, afterhours: { rows: [{ t: "SYX104", when: "postmarket" }, { t: "SYX105", when: "postmarket" }] } },
-      { date: ahead[3], premarket: { rows: [{ t: "SYX106", when: "premarket" }, { t: "SYX107", when: "premarket" }] }, afterhours: { rows: [{ t: "SYX107", when: "postmarket" }] } },
+      { date: ahead[0], premarket: { rows: [{ t: "SYX103", when: "premarket", em: 0.062 }, { t: "SYX101", when: "premarket", d: before, em: 0.033 }] }, afterhours: { rows: [] } },
+      { date: ahead[2], premarket: { rows: [] }, afterhours: { rows: [{ t: "SYX104", when: "postmarket", em: 0.088 }, { t: "SYX105", when: "postmarket", em: 0.071 }] } },
+      { date: ahead[3], premarket: { rows: [{ t: "SYX106", when: "premarket", em: 0.04 }, { t: "SYX107", when: "premarket", em: 0 }] }, afterhours: { rows: [{ t: "SYX107", when: "postmarket" }] } },
     ],
   },
 };
@@ -56,12 +56,14 @@ const WANT = [
   ["SYX108", dated(ahead[3]), "unscored", /^No score was published/],
 ];
 
+const MOVES = { SYX102: "±5.1%", SYX103: "±6.2%", SYX101: "±3.3%", SYX104: "—", SYX105: "±7.1%", SYX106: "±4.0%", SYX107: "—", SYX108: "—" };
+
 const INSPECT = () => [...document.querySelectorAll("#ccEvents .ui-row")].map((r) => {
   const day = r.querySelector(".ui-row-m > span"), tag = r.querySelector(".hm-tag"), cells = [...r.querySelectorAll(".ui-row-v")];
   const cut = (el) => Boolean(el && el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1);
   return {
     t: r.querySelector(".ui-row-m b").textContent, hidden: r.hidden, day: day ? day.textContent : null,
-    last: cells.length ? cells[cells.length - 1].textContent : null, tag: tag ? tag.textContent : null, title: tag ? tag.getAttribute("title") : null,
+    move: cells.length ? cells[0].textContent.trim() : null, last: cells.length ? cells[cells.length - 1].textContent : null, tag: tag ? tag.textContent : null, title: tag ? tag.getAttribute("title") : null,
     cut: !r.hidden && (cut(day) || cut(tag) || cells.some(cut)), shown: Boolean(day && day.clientWidth > 0),
   };
 });
@@ -77,6 +79,7 @@ function judge(seen) {
     if (r.last !== last) bad.push(`${t} ends in ${JSON.stringify(r.last)}, not ${JSON.stringify(last)}`);
     if (title === null ? r.tag !== null : !(typeof r.title === "string" && title.test(r.title))) bad.push(`${t} explains its tag as ${JSON.stringify(r.title)}`);
     if (r.cut) bad.push(`${t} is cut short in its row`);
+    if (r.move !== MOVES[t]) bad.push(`${t} is priced at ${JSON.stringify(r.move)} for its report, not ${JSON.stringify(MOVES[t])}`);
   }
   if (seen.some((r) => /session/i.test(r.day || ""))) bad.push("a row counts sessions in words");
   return bad;
@@ -154,6 +157,8 @@ try {
   const PLANTS = [
     ["the time taken from a calendar row of another date", "return c && c.d === row.d ? REPORT_TIME[c.when] : null;", "return c ? REPORT_TIME[c.when] : null;"],
     ["before the open and after the close swapped", 'premarket: ["BMO", "Reports before the market opens."], postmarket: ["AMC", "Reports after the market closes."]', 'premarket: ["AMC", "Reports after the market closes."], postmarket: ["BMO", "Reports before the market opens."]'],
+    ["the 30-day move printed beside a report", "value: moveSaid(pricedOf(row)),", "value: moveSaid(row.im),"],
+    ["the move of another day's report", 'const m = moves.get(row.t + " " + row.d); return m === undefined ? null : m;', 'const m = [...moves].find(([k]) => k.startsWith(row.t + " ")); return m ? m[1] : null;'],
     ["today printed as a date", '(!isDay(d) ? DASH : ahead === 0 ? "Today" : F.day(d))', "(!isDay(d) ? DASH : F.day(d))"],
     ["a past report tagged with its time of day", '    if (ahead !== null && ahead < 0) return ["past", "The report date is before today." + (gated ? " " + GATED_SAID : "")];\n', ""],
     ["tonight's reporters left out of the calendar", "if (cal.tonight && Array.isArray(cal.tonight.rows)) for (const r of cal.tonight.rows) add(r, payload.sessionDate);", ""],
