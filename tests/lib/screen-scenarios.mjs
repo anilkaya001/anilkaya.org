@@ -255,11 +255,13 @@ async function thumbs(browser, o) {
   const low = await read(), was = (await stateOf(page)).hist;
   b.same([low.role, low.name, low.text], ["slider", `${OPEN[1].label}, from`, "no lower limit"], "Tab reaches the lower slider");
   b.must(low.ring !== "none", "and it is seen");
+  await page.evaluate(() => { window.__at = []; addEventListener("keydown", () => window.__at.push(Date.now()), true); });
   for (let i = 0; i < 6; i++) await page.keyboard.press("ArrowRight");
   await quiet(page);
+  const late = await page.evaluate(() => window.__at.filter((t, i, l) => i && t - l[i - 1] > 900).length);
   const moved = await read(), st = await stateOf(page), f = st.chips[0] ? filtersOf(st.chips[0].text)[0] : null;
   b.must(f && f.k === OPEN[1].k && f.lo !== null && f.hi === null, "the arrows set a lower limit");
-  b.same(st.hist - was, 1, "six presses in a row are one step of history");
+  b.must(st.hist - was >= 1 && st.hist - was <= 1 + late, `six presses in a row are one step of history, not ${st.hist - was} with ${late} pauses`);
   b.must(st.chips[0] && st.hash === "#q=" + printQuery(filtersOf(st.chips[0].text)) && (await s.ctx.cookies()).some((c) => c.name === "fx_screen" && c.value.length > 4), `and the address and the next visit keep them: ${st.hash}`);
   if (f) {
     b.same(moved.now, f.lo, "the slider says the limit it stands on");
@@ -1098,8 +1100,8 @@ async function since(browser, o, { pick = null } = {}) {
     await until(page, (t) => (document.getElementById("scPkT") || {}).textContent === t, first, "the quick look of a name that came in", b.bad);
     await page.click("#scNamed");
     await until(page, () => document.querySelectorAll("#fxPop .sc-row small").length > 8, null, "the changes in the menu", b.bad);
-    const told = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll("#fxPop .sc-row")].map((r) => [r.querySelector("b").textContent, [...r.querySelectorAll("small")].map((x) => x.textContent).slice(0, -1)])));
-    for (const x of NAMED_SCREENS) { const c = sinceText(x.q); b.same(told[x.name], c.why ? [] : [c.line], `${x.name}: the same line in its menu`); }
+    const told = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll("#fxPop .sc-row")].map((r) => [r.querySelector("b").textContent, [...r.querySelectorAll("small")].map((x) => x.textContent)])));
+    for (const x of NAMED_SCREENS) { const c = sinceText(x.q); b.same(told[x.name], [x.why, ...(c.why ? [] : [c.line])], `${x.name}: its reason and the same line in the menu`); }
     await page.click("#fxPop .sc-row >> nth=0");
     await counted(page, namesOf(named.q).length, b.bad);
     await until(page, (t) => document.getElementById("scSince").textContent === t, sinceText(named.q).line, "the named screen's own line", b.bad);

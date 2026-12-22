@@ -149,6 +149,13 @@ async function words(o) {
   p.press(".sc-clear");
   await p.still();
   b.same([p.count(), p.doc.activeElement.id, p.hash()], [`${N} names`, "scQ", ""], "Clear removes every filter and leaves the box ready");
+  p.type("rsi over 50");
+  p.key("Enter");
+  await p.still();
+  p.$(".sc-chip .sc-cx").focus();
+  p.press(".sc-chip .sc-cx");
+  await p.still();
+  b.same([p.count(), p.doc.activeElement.id], [`${N} names`, "scQ"], "the last filter's cross gives the focus to the box");
   p.type("change over 900%");
   p.key("Enter");
   await p.still();
@@ -291,7 +298,7 @@ async function sorting(o) {
 }
 
 async function brush(o) {
-  const b = book(), p = await openPage(o), host = p.$('.sc-m[data-k="atr"] .sc-h'), at = (x, type = "pointermove", more = {}) => host.dispatchEvent(new Ev(type, { bubbles: true, pointerType: "mouse", clientX: 180 + x, clientY: 210, ...more })), first = [p.hash(), p.history.length];
+  const b = book(), p = await openPage(o), host = p.$('.sc-m[data-k="atr"] .sc-h'), at = (x, type = "pointermove", more = {}, k = "atr") => p.$(`.sc-m[data-k="${k}"] .sc-h`).dispatchEvent(new Ev(type, { bubbles: true, pointerType: "mouse", clientX: 180 + x, clientY: 210, ...more })), first = [p.hash(), p.history.length];
   at(40, "pointerdown");
   at(41);
   at(41, "pointerup");
@@ -314,8 +321,22 @@ async function brush(o) {
   at(96);
   at(96, "pointerup");
   await p.still();
-  const [wide] = filtersOf(p.chips()[0].text), [held] = filtersOf(text), kept = p.chips()[0].text;
-  b.must(wide.lo === held.lo && wide.hi > held.hi, `a limit drawn along takes the other nowhere: ${kept}`);
+  const [wide] = filtersOf(p.chips()[0].text), [held] = filtersOf(text);
+  b.must(wide.lo === held.lo && wide.hi > held.hi, `the upper limit is drawn alone: ${p.chips()[0].text}`);
+  at(43, "pointerdown");
+  at(30);
+  at(30, "pointerup");
+  await p.still();
+  const kept = p.chips()[0].text, [low] = filtersOf(kept);
+  b.must(low.lo < held.lo && low.hi === wide.hi, `and so is the lower: ${kept}`);
+  at(1, "pointerdown", {}, "chg");
+  at(60, "pointermove", {}, "chg");
+  at(60, "pointerup", {}, "chg");
+  await p.still();
+  const [, edge] = filtersOf(p.chips().map((c) => c.text.replace(/, Aug 24$/, "")).join(", "));
+  b.must(edge && edge.k === "chg" && edge.lo === null && edge.hi !== null, `a drag from the edge has no lower limit: ${p.chips().map((c) => c.text)}`);
+  p.press('.sc-chip[data-id="chg"] .sc-cx');
+  await p.still();
   at(110, "pointerdown");
   at(80);
   at(80, "pointercancel");
@@ -549,6 +570,12 @@ async function live(o) {
   const p = await openPage(o, { size });
   await p.until(() => box(p), "the switch of prices", b);
   b.same([box(p), /^Aug 24 close/.test(p.txt("#scStamp"))], [[["Close", "true"], ["Live", "false"]], true], "a page opens on the close, and offers the live prices");
+  const list = namesOf(""), away = list.findIndex((t) => !Object.hasOwn(WORLD.strips.rows, t));
+  p.$("#scT").focus();
+  for (let i = 0; i <= away; i++) p.key("ArrowDown", "#scT");
+  await p.still();
+  b.must(p.peek() === list[away] && /No live price for this name\./.test(p.txt("#scPeek .sc-pm")), `a name off the live roster says so: ${p.txt("#scPeek .sc-pm")}`);
+  p.key("Escape", "#scT");
   await p.go(text, b);
   b.same(p.chips()[0].text, text + ", Aug 24", "a filter on the day names its session");
   p.press('#scG-price .sc-on [data-on="live"]');
@@ -695,4 +722,14 @@ async function phone(o) {
   return finish(b, row);
 }
 
-export const WALKS = Object.freeze({ rest, words, doors, address, sorting, brush, keys, bars, table, look, since, extras, live, states, menus, phone });
+async function hostile(o) {
+  const b = book(), bad = '<img src=x onerror="window.__hit=1">\u202egnp', p = await openPage(o, { world: { ...WORLD, names: { ...WORLD.names, nm: WORLD.names.nm.map(() => bad) } } });
+  p.$("#scT").focus();
+  p.key("ArrowDown", "#scT");
+  await p.still();
+  b.must(p.rows()[0].nm.includes("<img src=x"), `a company's name is printed as it came: ${p.rows()[0].nm}`);
+  b.same([p.$$("#sc img").filter((x) => x.src === "x").length, p.$("#scPeek .sc-pt p").textContent.includes("<img src=x")], [0, true], "and never read as markup");
+  return finish(b, p);
+}
+
+export const WALKS = Object.freeze({ hostile, rest, words, doors, address, sorting, brush, keys, bars, table, look, since, extras, live, states, menus, phone });
