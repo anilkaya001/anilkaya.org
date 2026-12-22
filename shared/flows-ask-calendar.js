@@ -35,7 +35,7 @@ export function reportRows(universe, { days = 5, when = null, sector = null } = 
     const n = ed[i];
     if (!Number.isInteger(n) || n < 0 || (!span && n > days) || (sector && (si < 0 || !Array.isArray(universe.sec) || universe.sec[i] !== si))) continue;
     const d = dateOf(n);
-    if (d && (!span || (d >= span.from && d <= span.to))) out.push({ t: universe.t[i], n, d, m: mcap ? fin(mcap[i]) : null });
+    if (d && (!span || (d >= span.from && d <= span.to))) out.push({ t: universe.t[i], n, d, m: mcap ? fin(mcap[i]) : null, ...(span && n === 0 ? { gone: true, late: true, c: null } : {}) });
   }
   if (span && span.from <= base) out.push(...tradedRows(universe, { base, span, inside: (i) => !sector || (si >= 0 && Array.isArray(universe.sec) && universe.sec[i] === si), size: (i) => (mcap ? fin(mcap[i]) : null) }));
   return { base, span, rows: out.sort((a, b) => ((b.m ?? -1) - (a.m ?? -1)) || (a.t < b.t ? -1 : 1)) };
@@ -58,12 +58,14 @@ export function reportsView(universe, { days = 5, when = null, sector = null, ti
   const { base, span, rows } = got, ahead = Array.isArray(universe.ahead) ? universe.ahead.map(dayOf) : [], slots = slotsOf(events), near = [];
   const slot = (x) => slotOf(universe, slots, x, base), timed = got.timeless ? "" : TIMED[time] || "", of = (sector ? " in " + sector : "") + timed;
   const row = (x) => [x.t, x.m === null ? null : Math.round(x.m), x.gone ? kept(x.c) : null, slot(x)], traded = rows.filter((x) => x.gone), due = rows.filter((x) => !x.gone);
-  if (traded.length && !due.length) for (const d of [...new Set(traded.map((x) => x.d))].sort().slice(-VIEW.reportDays)) { const names = traded.filter((x) => x.d === d); near.push({ d, n: names.length, rows: names.slice(0, VIEW.perDay).map(row) }); }
+  const column = (d, names) => near.push({ d, n: names.length, rows: names.slice(0, VIEW.perDay).map(row) });
   if (due.length || !traded.length) for (let n = 0; n <= Math.min(span ? ahead.length : days, ahead.length); n++) {
     const d = n === 0 ? base : ahead[n - 1], names = due.filter((x) => x.n === n);
-    if (!d || (n === 0 && !names.length) || (span && (d < span.from || d > span.to))) continue;
-    near.push({ d, n: names.length, rows: names.slice(0, VIEW.perDay).map(row) });
+    if (d && (n > 0 || names.length) && (!span || (d >= span.from && d <= span.to))) column(d, names);
   }
+  const spare = VIEW.reportDays - near.length;
+  if (traded.length && spare > 0) for (const d of [...new Set(traded.map((x) => x.d))].sort().slice(-spare)) column(d, traded.filter((x) => x.d === d));
+  near.sort((a, b) => (a.d < b.d ? -1 : 1));
   const horizon = () => reportRows(universe, { sector, days: Number.isInteger(universe.hz) ? universe.hz : HORIZON_SESSIONS }).rows, bare = Boolean(span) && !rows.length;
   const far = bare ? horizon().filter((x) => x.d > span.to) : span ? rows : rows.length < 12 && !timed ? horizon() : [];
   const held = new Set(near.map((c) => c.d)), beyond = far.filter((x) => !held.has(x.d) && x.m !== null).slice(0, span && !bare && !near.length ? VIEW.rank : 12).sort((a, b) => (a.n - b.n) || (b.m - a.m)).map((x) => [x.t, x.d, Math.round(x.m), null]);
