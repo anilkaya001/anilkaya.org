@@ -193,6 +193,7 @@
   {"paths":["assets/css/article.css","assets/css/home.css"],"role":"Stylesheets of the articles and the landing page.","domain":"site"},
   {"paths":["assets/css/flows*.css"],"role":"Stylesheets of the Flows pages: the shared system, boards, home, market, ticker, feeds, record, tools and Ask.","domain":"flows-client"},
   {"paths":["assets/data/courses/*.json"],"role":"Generated whole-course payloads, one per course, kept beside the split per-module payloads.","domain":"lab"},
+  {"paths":["assets/data/review-bank/*.json","assets/data/challenge-bank/*.json"],"role":"The two question banks in parts, one file a course: the generator writes them once a bank is heavier than `BANK_CAP`, and the page then loads the courses it asks about.","domain":"lab","optional":true},
   {"paths":["assets/data/challenge-bank.json","assets/data/skill-graph.json"],"role":"Generated skill-challenge bank (split by course like the review bank once it is heavy) and the skill graph.","domain":"lab"},
   {"paths":["assets/data/projects/*"],"role":"Synthetic datasets and provenance of the three Lab projects.","domain":"lab"},
   {"paths":["assets/fonts/*"],"role":"Self-hosted Google Sans (the text and interface face of every page) and JetBrains Mono (code) subsets with their licences; versioned by `assets/fonts-version.txt`.","domain":"site"},
