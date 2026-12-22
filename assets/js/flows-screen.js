@@ -9,6 +9,7 @@
   const FIRST = [{ k: "mcap", d: -1 }], AXES = Object.freeze({ x: "ivp", y: "vrp" }), OPEN_MS = 2000, KEY_MS = 1000;
   const FIELDS = { t: "Ticker", nm: "Company", sec: "Sector" };
   const QUIET = { now: false, said: "", text: "" };
+  const firm = (t) => (UI.luxTable ? UI.luxTable.firm(t) : UI.asset ? UI.asset.name(t) : null) || null;
   const MOVES = new Set(["chg", "zd", "mv"]);
 
   const state = { filters: [], draft: [], sort: FIRST.slice(), pins: [], focus: -1, x: AXES.x, y: AXES.y, map: false, on: "close" };
@@ -24,7 +25,7 @@
     busy: () => dragging,
     filters: () => shown,
     boundOf(k) { const at = shown.findIndex((f) => f.k === k); return at < 0 || !ctx.run.applied[at] ? null : ctx.run.bounds[at]; },
-    company: (i) => (UI.asset ? UI.asset.name(ctx.S.t[i]) : null),
+    company: (i) => firm(ctx.S.t[i]),
     sector: (i) => (ctx.S.sec[i] === K.NO_SECTOR ? null : K.sectorShort(ctx.S.sectors[ctx.S.sec[i]])),
     text: (k, i) => cached(texts, k, i, whole),
     said: (k, v) => K.printValue(v, k),
@@ -386,7 +387,7 @@
   function called(words) {
     const want = words.trim().toLowerCase(), out = [];
     if (!ctx.S || !UI.asset || want.length < 3) return out;
-    for (let i = 0; i < ctx.S.n && out.length < 3; i++) { const name = ctx.company(i); if (name && name.toLowerCase().startsWith(want)) out.push({ text: ctx.S.t[i], hint: name, go: i }); }
+    for (let i = 0; i < ctx.S.n && out.length < 3; i++) { const name = ctx.company(i); if (name && (name + "|" + UI.asset.name(ctx.S.t[i])).toLowerCase().split("|").some((x) => x.startsWith(want))) out.push({ text: ctx.S.t[i], hint: name, go: i }); }
     return out;
   }
   function offer(q, got) {
@@ -695,7 +696,7 @@
     shapedAt = -1;
     ordered = "";
     sinceKey = "";
-    sortTexts = names ? K.withNames(S, S.t.map((x) => UI.asset.name(x))) : S.text;
+    sortTexts = names ? K.withNames(S, S.t.map(firm)) : S.text;
     state.focus = t && S.at.has(t) ? S.at.get(t) : -1;
     compute();
     rail.open();
@@ -791,7 +792,7 @@
     if (was) { if (ctx.S.at.has(was.t)) focus(ctx.S.at.get(was.t)); $("scRows").scrollTop = was.top; }
     seatMap();
     if (UI.freshness) UI.freshness({ sessionDate: u.sessionDate, generatedAt: u.generatedAt, source: "universe", primary: true });
-    if (UI.asset) UI.asset.load().then(() => { names = true; ctx.nameMark++; sortTexts = K.withNames(ctx.S, ctx.S.t.map((t) => UI.asset.name(t))); table.refresh(); table.layout(); ask(true); });
+    if (UI.asset) UI.asset.load().then(() => { names = true; ctx.nameMark++; sortTexts = K.withNames(ctx.S, ctx.S.t.map(firm)); table.refresh(); table.layout(); ask(true); });
     const later = window.requestIdleCallback ? (f) => window.requestIdleCallback(f, { timeout: 1500 }) : (f) => setTimeout(f, 300);
     if (state.on === "live") watch();
     later(() => { readExtras(); related(); watch(); });

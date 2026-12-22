@@ -38,7 +38,7 @@
 
     const near = (i) => {
       const t = ctx.S.t[i], kin = ctx.links && ctx.links.near[i], some = Boolean(kin && kin.length);
-      if (!some) return h("p", { class: "sc-pn" }, kin ? "No name moves with it beyond the market." : ctx.linkState === "failed" ? "Related names did not load." : "Loading related names\u2026");
+      if (!some) return h("p", { class: "sc-pn sc-kin" }, kin ? "No name moves with it beyond the market." : ctx.linkState === "failed" ? "Related names did not load." : "Loading related names\u2026");
       return h("div", { class: "sc-kin" }, h("span", null, "Moves with"), ...kin.slice(0, K.CLOSEST).map(([j, r]) => {
         const b = h("button", { type: "button", class: "sc-kb", title: (ctx.company(j) || ctx.S.t[j]) + ", correlation " + UI.F.px(r, 2) }, h("b", null, ctx.S.t[j]), " " + UI.F.px(r, 2));
         b.addEventListener("click", () => ctx.focus(j));

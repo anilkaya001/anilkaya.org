@@ -222,11 +222,12 @@ th:hover .sc-off, .sc-off:focus-visible { opacity: 1; }
 .sc-lost { color: var(--warn); }
 .sc-do { display: flex; align-items: center; gap: 14px; }
 .sc-do a { text-decoration: none; }
-.sc-kin { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 24px; color: var(--label-3); font: var(--lx-f-label); }
+.sc-kin { display: flex; flex-wrap: wrap; align-content: start; align-items: center; gap: 4px 10px; min-height: 52px; color: var(--label-3); font: var(--lx-f-label); }
 .sc .sc-kb { min-height: 24px; color: var(--label-2); }
 .sc-kb b { color: var(--label-1); font-weight: 500; }
 .sc-kb:hover b { color: var(--white-hot); }
 .sc-same { display: grid; align-content: start; gap: 1px; }
+[data-of="set"] .sc-same { min-height: 90px; }
 .sc-same h3 { color: var(--label-3); font: var(--lx-f-micro); }
 .sc .sc-sm { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(118px, auto); align-items: center; gap: 12px; width: 100%; min-height: 24px; color: var(--label-2); font: var(--lx-f-label); }
 .sc-sm b { color: var(--label-1); font: var(--lx-f-row); }
