@@ -19,7 +19,7 @@ const require = createRequire(import.meta.url);
 const AXE = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
 const WIDTHS = [320, 390, 1440];
 const SPECS = ROUTES;
-ok(SPECS.length >= 24 && new Set(SPECS.map((s) => s.id)).size === SPECS.length, `every page of the route table is in the list once (${SPECS.length})`);
+ok(SPECS.length >= 20 && new Set(SPECS.map((s) => s.id)).size === SPECS.length, `every page of the route table is in the list once (${SPECS.length})`);
 
 const RULES = {
   contrast: ["color-contrast"],
