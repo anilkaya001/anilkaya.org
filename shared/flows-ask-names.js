@@ -45,7 +45,8 @@ function gapsOf(card, n) {
   return days.length === n && n > 1 ? days.slice(1).map((d, i) => d - days[i]) : null;
 }
 
-const missing = (t) => nothing("No card is stored for " + t + ", so nothing about it was drawn.");
+const missing = (t) => nothing(t + " is not among the names read each night.");
+const curveless = (t) => nothing("No option curve of " + t + " is stored.");
 const stamped = (card) => ({ at: str(card.generatedAt), session: dayOf(card.sessionDate), live: false });
 const dated = (q, day) => ({ at: q.at, session: q.session, live: q.live, base: q.src === "strips" && day && day !== q.session ? day : null });
 
@@ -168,7 +169,7 @@ function ticksOf(card, e, row) {
 const readBack = (t, picked, model, asked) => ({ t, touch: Boolean(asked && asked.touch), dir: asked ? asked.side : null, lo: asked && asked.lo !== null ? round(asked.lo, 4) : null, hi: asked && asked.hi !== null ? round(asked.hi, 4) : null, unit: asked && asked.pct ? "pct" : "price", k: asked && asked.k !== null ? round(asked.k, 4) : null, exp: picked.day, today: picked.s === 0 || picked.today, joined: picked.joined, dates: heldDays(model).map((q) => ({ e: q.expiry, n: q.s })) });
 
 export function smileLook(card, { ticker: t, when = null } = {}, { cardX = null, strips = null, quotes = null, now = null, today = null } = {}) {
-  if (!card || !card.engine) return missing(t);
+  if (!card || !card.engine) return curveless(t);
   const at = str(card.generatedAt), { model, why } = modelOf(card, { cardX, quote: quoteOf(card, strips, t, { bars: 2, now }), now }), picked = why ? { why } : pickDay(model, when, { t, today, report: reportOf(cardX) });
   if (picked.why) return nothing(picked.why, picked.offer);
   if (picked.joined) return nothing("No option of " + t + " expires on " + shortDay(picked.day) + ", so no smile is drawn for it.");
@@ -190,7 +191,7 @@ const sidesOf = { above: "above", below: "below", between: "between", outside: "
 
 export function oddsLook(card, call = {}, { cardX = null, strips = null, quotes = null, now = null, today = null } = {}) {
   const t = call.ticker;
-  if (!card || !card.engine) return missing(t);
+  if (!card || !card.engine) return curveless(t);
   const q = quoteOf(card, strips, t, { bars: 2, now }), at = str(card.generatedAt), { model, why } = modelOf(card, { cardX, quote: q, now });
   if (why) return nothing(why + " No chance is read for " + t + ".");
   const picked = pickDay(model, call.when || null, { t, today, report: reportOf(cardX) });

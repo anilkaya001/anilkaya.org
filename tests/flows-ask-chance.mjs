@@ -87,9 +87,11 @@ function battery(T, deck = DECK) {
   step("two sides", () => {
     const up = 235.8, down = 192.92, out = s0({ range: { lo: down / S - 1, hi: up / S - 1, unit: "pct", out: true } }), inside = s0({ range: { lo: down, hi: up, unit: "price", out: false } }), want = at(down) - at(up);
     check(near(inside.views[0].p, want, 1e-4) && near(out.views[0].p, 1 - want, 1e-4), "A RANGE IS READ ON BOTH SIDES: inside and outside add to one (" + inside.views[0].p + ", " + out.views[0].p + ")");
-    check(said(inside, A + ".odds").side === "between" && said(out, A + ".odds").side === "outside" && inside.views[0].marks.length === 2 && / between 192\.92 and 235\.80 /.test(inside.views[0].line), "and said so (" + inside.views[0].line + ")");
+    check(said(inside, A + ".odds").side === "between" && said(out, A + ".odds").side === "outside" && inside.views[0].marks.length === 2 && / (?:between 192\.92 and 235\.80|in 192\.92\u2013235\.80) /.test(inside.views[0].line), "and said so (" + inside.views[0].line + ")");
     const even = s0({ range: { lo: -0.1, hi: 0.1, unit: "pct", out: true } }).views[0];
     check(near(even.p, 1 - (at(S * 0.9) - at(S * 1.1)), 1e-4) && /finishes 10% away or more/.test(even.line), "ten per cent either way is two tails, not one (" + even.line + ")");
+    const wide = s0({ range: { lo: 192.92, hi: 1235.8, unit: "price", out: false } }).views[0].line;
+    check(/ by Jan 15\.$| on Jan 15\.$/.test(inside.views[0].line) && / on Jan 15\.$/.test(wide), "THE DAY IS NEVER THE WORD LEFT OUT: a long range is written shorter first (" + inside.views[0].line + " / " + wide + ")");
     const either = s0({ price: 230 }), v = either.views[0], a = Number.parseInt(said(either, A + ".odds.above").said, 10), b = Number.parseInt(said(either, A + ".odds.below").said, 10);
     check(a + b === 100 && v.figures.some((f) => /below/.test(f.label)) && / above 230, .* below, on Jan 15\.$/.test(v.line), "NO SIDE STATED IS NOT ABOVE: both chances are printed and add to 100 (" + v.line + ")");
   });
@@ -105,7 +107,7 @@ function battery(T, deck = DECK) {
     check(near(hold.p + met.p, 1, 1e-7) && / stays below 236 /.test(hold.line), "staying below is not touching (" + hold.line + ")");
     const free = s0({ price: k, touch: true, stay: true, dir: null }).views[0], less = s0({ move: 0.1, dir: "below" }).views[0], more = s0({ move: 0.1, dir: "above" }).views[0], add = s0({ add: 10 }).views[0], green = s0({ move: 0, dir: "above", base: "close" }, open).views[0];
     check(near(free.p, hold.p, 1e-9) && / stays below 236 /.test(free.line), "never touching a level keeps the side the price stands on");
-    check(near(less.p + more.p, 1, 1e-7) && / below 235\.80 /.test(less.line) && / 10% higher or more /.test(more.line), "RISING LESS THAN TEN PER CENT IS NOT FALLING TEN (" + less.line + ")");
+    check(near(less.p + more.p, 1, 1e-7) && / below 235\.80 /.test(less.line) && / gains 10% or more by Jan 15\.$/.test(more.line), "RISING LESS THAN TEN PER CENT IS NOT FALLING TEN (" + less.line + ")");
     check(near(add.k, S + 10, 1e-6) && near(green.k, 220.5 / (1 - 11 / 400), 0.02) && near(s0({ move: 0, dir: "above" }, open).views[0].k, 220.5, 1e-6), "dollars are counted from the price now, and up on the day from the close before (" + green.line + ")");
     check(/already above 200/.test(view({ name: "odds", ticker: A, price: 200, touch: true, stay: true, dir: "below" }, closed).silence), "a level already broken is said so");
   });
@@ -257,6 +259,7 @@ const PLANTS = [
   ["worthless read as in the money", X, [["end === \"worthless\" ? [1 - p[1], 1 - p[0]] : p", "p"]]],
   ["a contract that opens on the chance and leaves its quote", X, [["two ? name + \" was quoted at \"", "false ? name + \" was quoted at \""]]],
   ["the date of a report left for the move", X, [["line: dated && due", "line: false && due"]]],
+  ["the day left out to save words", CH, [["words(lead + tight + \".\") <= 14 ? lead + tight + \".\" :", ""]]],
   ["a refusal with nothing to press", CH, [["offer: x && {", "offer: null && {"]]],
   ["a breakeven at the ask on both sides", X, [["cp === \"C\" ? K + mid : K - mid", "K + mid"]]],
 ];

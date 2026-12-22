@@ -631,13 +631,15 @@ function relationsLook(d, c) {
 const cardOf = (d, t) => (d.cards && d.cards.get(t)) || {};
 const ofCard = (look) => (d, c) => { const { card = null, cardX = null } = cardOf(d, c.ticker); return look(card, c, { universe: d.universe || null, strips: d.strips || null, quotes: d.quotes || null, alerts: d.alerts || null, night: d.night || null, now: finite(d.now) ? d.now : null, today: d.today || null, cardX }); };
 
+const orNone = (out) => (out.view || out.silence || !/^No(?:ne of| flagged window) /.test((out.facts[0] || {}).say || "") ? out : { ...out, silence: out.facts[0].say.replace(/ (?:for|in) the session of .*$/, ".") });
+
 function flaggedLook(d, c) {
   if (!d.alerts) return { facts: [], used: 0, silence: "The session's flagged windows could not be read." };
-  if (!c.sector) return { ...flaggedFacts(d.alerts, c, d), view: flaggedView(d.alerts, c, d) };
+  if (!c.sector) return orNone({ ...flaggedFacts(d.alerts, c, d), view: flaggedView(d.alerts, c, d) });
   const u = universeReady(d.universe) ? d.universe : null, si = u && Array.isArray(u.sectors) ? u.sectors.indexOf(c.sector) : -1;
   if (si < 0) return { facts: [], used: 0, silence: "The nightly universe is not published, so no sector was read." };
   const inside = new Set(u.t.filter((_, i) => u.sec[i] === si)), all = Array.isArray(d.alerts.rows) ? d.alerts.rows : [], record = { ...d.alerts, held: all.length, rows: all.filter((r) => r && inside.has(r.t)) };
-  return { ...flaggedFacts(record, c, d), view: flaggedView(record, c, d) };
+  return orNone({ ...flaggedFacts(record, c, d), view: flaggedView(record, c, d) });
 }
 
 const ranked = (d, c) => (c.column === "chg" ? newest(d) : d.universe);
@@ -669,7 +671,7 @@ export function runTools(plan, data) {
     let out;
     try { out = RUN[c.name](d, c); } catch { out = { facts: [], silence: "A stored row was broken, so that part was not read.", broken: true }; }
     for (const f of out.facts) if (!seen.has(f.id)) { seen.add(f.id); facts.push(f); }
-    if (out.silence) silences.push({ tool: c.name, say: out.silence, ...(out.read ? { read: out.read } : {}) });
+    if (out.silence && !silences.some((s) => s.say === out.silence)) silences.push({ tool: c.name, say: out.silence, ...(out.read ? { read: out.read } : {}) });
     if (out.view) views.push({ ...out.view, id: own(c.name + (c.ticker || c.tickers ? ":" + (c.ticker || c.tickers.join("-")) : c.column ? ":" + c.column + ":" + c.order : c.sector ? ":" + c.sector : c.name === "board" ? ":" + c.side : "")) });
     ran.push({ ...c, facts: out.facts.length, ...(out.broken ? { broken: true } : {}) });
   }

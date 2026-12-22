@@ -41,7 +41,7 @@ export function tideLook(doc, { when = null } = {}, { now = null } = {}) {
   return { facts, used: facts.length, view: envelope("tide", "Market tide", { at, session: day, live: st.live, sub: "Net option premium, " + shortDay(day), open: [["TIDE", null], ["SECT", null]],
     from: hours ? Math.min(hours.open.ms, rows[0].at) : rows[0].at, to: Math.max(hours ? hours.close.ms : last.at, last.at), points: shown.map((r) => [r.at, Math.round(r.n), Math.round(r.c), Math.round(r.p)]),
     figures: [figure("Tide", last.n, "money", { k: "tide", signed: true }), figure("Net calls", last.c, "money", { k: "netCalls", signed: true }), figure("Net puts", last.p, "money", { k: "netPuts", signed: true }), hour === null ? null : figure("Last hour read", hour, "money", { k: "tideHour", signed: true })].filter(Boolean),
-    note: other || "Calls bought less sold, minus the same for puts.",
+    other, note: "Calls bought less sold, minus the same for puts.",
     line: head + (extreme ? "at its " + extreme + " of the session, " + stand + tail + "." : "at " + stand + tail + (since === null || tail ? "." : ", " + zero(side) + " " + since + ".")),
   }) };
 }
@@ -94,7 +94,7 @@ export function sectorsLook(breadth, market, { sector = null, when = null } = {}
   return { facts, used: n, view: envelope("sectors", "Premium by sector", { at, session: day, live: st.live, sub: "Every name's net option premium, " + shortDay(day), open: [["SECT", null], ["TIDE", null]],
     figures: [figure("All " + n + " sectors", sum, "money", { k: "sectorNet", signed: true }), figure("Below zero", sold + " of " + n, "text", { k: "sectorSold" }), of ? figure(of.t + "'s own options", of.lean, "pct", { k: "sector", signed: true, note: of.gross === null ? null : "on " + money(of.gross) }) : null].filter(Boolean),
     rows: rows.map((r) => { const f = funds.get(r.name); return [r.name, Math.round(r.net), r.fund, f ? round(f.lean, 6) : null, f ? kept(f.chg) : null, f ? f.gross : null]; }), mark: own ? own.name : null, floor: DAY_VIEW.floor,
-    note: other || (funds.size ? "Fund columns read that fund's own options and its move." : "The funds were read in another session, so they are left out."),
+    other, note: (funds.size ? "Fund columns read that fund's own options and its move." : "The funds were read in another session, so they are left out."),
     line: own ? own.name + " names stood at " + money(own.net, true) + (st.running ? "" : " on " + shortDay(day)) + ", number " + (mine + 1) + " of " + n + "." : pair,
   }) };
 }
