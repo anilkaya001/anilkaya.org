@@ -241,6 +241,6 @@
   };
 
   const film = { title: "Generalized method of moments", poster: "one", make, pictures: [one, three, valley, focus, extra, test], pure };
-  if (node) { globalThis.__FilmTest = film; return; }
+  if (typeof document === "undefined") { globalThis.__FilmTest = film; return; }
   L.film("gmm", film);
 })();

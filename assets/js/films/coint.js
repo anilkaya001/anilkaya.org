@@ -89,7 +89,7 @@
       const Y = plane(b, span(s.lead, s.free)), top = Array.from(s.lead, Y), low = Array.from(s.free, Y), g = Float64Array.from(s.lead, (v, t) => v - s.free[t]), q = ribbon(p, s, b, top, low, g, Math.max(...Array.from(g, Math.abs)), { upto: s.upto, flat: 0, dim: 1, w: b.phone ? 0.5 : 0.8 });
       p.as("two", { from: null }).point(q.tail[0], q.tail[1], { tone: "teal", r: b.phone ? 2.6 : 3.6, core: 2.4, glow: 2.2, heat: 0.8 });
       p.me(q.lead[0], q.lead[1]);
-      const up = s.lead[s.day] >= s.free[s.day], k = clamp(s.upto * 4 - 0.4, 0, 1), x = q.lead[0], long = b.W > 2000 ? 76 : 56, side = (list, y, over, far) => (over ? Math.min(clear(list, q.X, x - long, x, true), y - far) - 7 : Math.max(clear(list, q.X, x - long, x, false), y + far) + 7);
+      const up = s.lead[s.day] >= s.free[s.day], k = clamp(s.upto * 4 - 0.4, 0, 1), x = q.lead[0], long = b.W > 2000 ? 76 : 56, side = (list, y, over, far) => (over ? Math.max(b.y + 8, Math.min(clear(list, q.X, x - long, x, true), y - far) - 7) : Math.max(clear(list, q.X, x - long, x, false), y + far) + 7);
       p.label("lead", x, side(top, q.lead[1], up, 9), "leader", { align: "r", up, hot: true, k }).label("follow", x, side(low, q.tail[1], !up, 4), "follower", { align: "r", up: !up, k });
       ends(p, b);
     },
@@ -106,9 +106,8 @@
       const Y = plane(b, span(s.lead, s.free)), wide = Math.max(...Array.from(s.free, (v, t) => Math.abs(s.lead[t] - v))), q = ribbon(p, s, b, Array.from(s.lead, Y), Array.from(s.path, Y), s.gaps, mix(wide, s.apart, 0.6), { upto: 1, flat: 0, dim: 1, w: b.phone ? 0.5 : 0.8 }), x = q.X(s.w), y0 = Y(s.lead[s.w]), y1 = Y(s.path[s.w]);
       const loose = clamp(s.tie / 0.05, 0, 1), ghost = Array.from(s.free, Y), end = b.x + b.w;
       p.as("free", { from: null }).path(ghost.map((y, t) => [q.X(t), y]), { tone: "teal", core: 0.3 * loose, glow: 0, heat: 0, w: 0.6 });
-      let low = DAYS - 1;
-      for (let t = DAYS - 60; t < DAYS; t++) if (Math.abs(s.lead[t] - s.free[t]) > Math.abs(s.lead[low] - s.free[low])) low = t;
-      p.label("free", q.X(low) - 12, ghost[low], "without the pull", { align: "r", mid: true, quiet: true, k: loose });
+      const under = s.free[DAYS - 1] < s.lead[DAYS - 1];
+      p.label("free", end, clear(ghost, q.X, end - (b.W > 2000 ? 150 : 108), end, !under) + (under ? 7 : -7), "without the pull", { align: "r", up: !under, quiet: true, k: loose });
       p.as("wide", { from: "two" }).beam(x, y0, x, y1, { core: 2.2, glow: 0.8, heat: 0.6, w: b.phone ? 1.1 : 1.6 });
       p.me(q.lead[0], q.lead[1]);
       p.label("wide", x, Math.min(y0, y1) - 10, fixed(s.apart, 1), { align: "c", up: true, fig: true });
@@ -131,7 +130,7 @@
       p.as("half", { from: null }).beam(hx, mid, hx, hy, { tone: "ice", k: 0.75 * on, w: 1 }).beam(x0, hy, hx, hy, { tone: "ice", k: 0.45 * on, w: 0.7 });
       p.me(mix(X(DAYS - 1), m[0], s.go), mix(top[DAYS - 1], m[1], s.go));
       const side = x0 > b.x + b.w * 0.66, long = b.W > 2000 ? 160 : 118, from = side ? x0 - 10 : hx + 12, over = top.map((y, t) => Math.min(y, low[t]));
-      if (h !== null) p.label("half", from, up ? Math.min(hy + 8, clear(over, X, side ? from - long : from, side ? from : from + long, true) - 8) : hy, "half after " + fixed(h, 1) + " days", { align: side ? "r" : "l", up, mid: !up, tone: "ice", k: on });
+      if (h !== null) p.label("half", from, up ? Math.max(b.y + 12, Math.min(hy + 8, clear(over, X, side ? from - long : from, side ? from : from + long, true) - 8)) : hy, "half after " + fixed(h, 1) + " days", { align: side ? "r" : "l", up, mid: !up, tone: "ice", k: on });
       p.label("wide", x0, C(0)[1] + (up ? -10 : 10), fixed(Math.abs(z0), 1), { align: "c", up, fig: true, k: s.go });
       const calm = quiet(top, X, mid, b.W > 2000 ? 62 : 44);
       if (calm) p.label("zero", calm.x, mid + (calm.up ? -5 : 5), "no gap", { align: "c", up: calm.up, quiet: true, k: clamp(f * 4 - 3, 0, 1) });
@@ -181,7 +180,7 @@
     id: "hidden", kind: "The leader, hidden", enter: 1700, hold: 7600, after: 1900,
     drive: { dark: [[1900, 0], [3400, 1]] },
     figure: (s) => "\u00b1" + fixed(s.raw, 1),
-    say: (s) => "Now the leader is hidden. A reading typically misses it by " + fixed(s.raw, 1) + ".",
+    say: (s) => "The leader is hidden: a reading typically misses it by " + fixed(s.raw, 1) + ".",
     note: "A reading is the leader plus normal noise of deviation " + NOISE + ".",
     draw(p, s, b) {
       const { X, Y } = readings(p, s, b, s.dark, false);
@@ -215,6 +214,6 @@
   };
 
   const film = { title: "Cointegration and state space", poster: "walks", make, pictures: [walks, tied, gap, pull, hidden, found], pure };
-  if (node) { globalThis.__FilmTest = film; return; }
+  if (typeof document === "undefined") { globalThis.__FilmTest = film; return; }
   L.film("coint", film);
 })();

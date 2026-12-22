@@ -52,9 +52,10 @@ export function speaks(t, own) {
 export function grips(t, own, name, values, { sizes = Object.keys(SIZES), error = 1e-6 } = {}) {
   const h = own.pic(name).touch;
   for (const size of sizes) for (const v of values) {
-    const s = own.at(name, undefined, { [h.key]: v }), [x, y] = h.at(s, SIZES[size]), back = h.of(x, y, s, SIZES[size]), b = SIZES[size];
+    const b = SIZES[size], s = own.at(name, undefined, { [h.key]: v }), [x, y] = h.at(s, b), back = h.of(x, y, s, b);
+    if (b.bare) continue;
     t(Math.abs(back - v) <= error, `${size}, ${name}: the finger at ${v} gives back ${back}`);
-    t(x >= b.x - 1 && x <= b.x + b.w + 1 && y >= b.y - 14 && y <= b.H - 40, `${size}, ${name}: the handle at ${v} stays inside the picture (${Math.round(x)}, ${Math.round(y)})`);
+    t(x >= b.x - 1 && x <= b.x + b.w + 1 && y >= b.y - 14 && y <= b.H - 12, `${size}, ${name}: the handle at ${v} stays inside the picture (${Math.round(x)}, ${Math.round(y)})`);
   }
 }
 

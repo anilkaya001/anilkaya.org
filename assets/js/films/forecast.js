@@ -100,7 +100,7 @@
       const k = lagOf(s), r = s.mem.r[k];
       if (Math.abs(r) < s.mem.band) return "After " + days(k) + ", what is left cannot be told from noise.";
       if (r < 0) return "After " + days(k) + " a day\u2019s distance has changed its sign.";
-      return fixed(r, 2) + " of a day\u2019s distance is left " + (k === 1 ? "one day" : days(k)) + " later.";
+      return "On average " + fixed(r, 2) + " of a day\u2019s distance is left " + (k === 1 ? "one day" : days(k)) + " later.";
     },
     note: "No point changed its height. Only the axis under it did.",
     draw(p, s, b) {
@@ -175,8 +175,8 @@
     for (const q of [-1, 1]) p.path(Array.from({ length: 49 }, (_, i) => { const h = i * FAN / 48, a = ahead(f, today, h); return [X(T + h), Y(a.mean + q * s.z95 * a.sd)]; }), { tone: "ice", core: 0.42 * s.open * dim, glow: 0, heat: 0, w: 0.55 });
     p.label("mean", b.x, Y(f.mu) - 6, "average", { quiet: true, up: true });
     p.label("now", x0, b.foot, "today", { align: "c", hot: true }).label("right", b.x + b.w, b.foot, "in " + FAN + " days", { align: "r" });
-    const e = ahead(f, today, FAN);
-    p.label("edge", b.x + b.w, Y(e.mean + s.z95 * e.sd) - 5, "95% range", { align: "r", up: true, tone: "ice", k: s.open });
+    const e = ahead(f, today, 3);
+    p.label("edge", X(T + 3) - 9, clamp(Y(e.mean + s.z95 * e.sd), b.y + 4, b.y + b.h - 4), "95% range", { align: "r", mid: true, tone: "ice", k: s.open });
     return { X, Y, x0, T };
   }
 
@@ -245,6 +245,6 @@
   };
 
   const film = { title: "Forecasting", poster: "fan", make, pictures: [series, past, recall, fan, came, promise], pure };
-  if (node) { globalThis.__FilmTest = film; return; }
+  if (typeof document === "undefined") { globalThis.__FilmTest = film; return; }
   L.film("forecast", film);
 })();

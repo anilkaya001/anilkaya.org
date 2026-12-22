@@ -70,10 +70,10 @@ function judge(own, t) {
   for (const [level, z, crossed, lo, hi] of w.lines) {
     const s = own.at("line", undefined, { level }), l = own.text("line", undefined, { level });
     t(near(s.z, z, 1e-8), `the quantile of ${level} is scipy's`);
-    t(s.out.length === crossed && l.figure === `${crossed} crossed`, `at ${level} the reference counts ${crossed} crossings, the film ${s.out.length}`);
+    t(s.out.length === crossed && l.figure === (crossed === 1 ? "1 day" : `${crossed} days`), `at ${level} the reference counts ${crossed} crossings, the film ${s.out.length}`);
     t(s.luck[0] === lo && s.luck[1] === hi && l.note.startsWith(`Luck alone gives ${lo} to ${hi}.`), `luck at ${level} is the binomial range ${lo} to ${hi}, the film says ${s.luck}`);
   }
-  t(own.text("line").kind === "The 1% line" && w.lines.some(([level, , crossed]) => near(level, 0.01) && own.text("line").figure === `${crossed} crossed`), "the line rests at one in a hundred");
+  t(own.text("line").kind === "Below the 1% line" && w.lines.some(([level, , crossed]) => near(level, 0.01) && own.text("line").figure === `${crossed} days`), "the line rests at one in a hundred");
   {
     const box = SIZES.desk, pen = own.draw("line", box), tone = lit(pen, "days", 8), amber = tone.filter((v) => v === tone[own.at("line").out[0]]).length;
     t(amber === own.at("line").out.length && pen.groups.get("tally").at.length === amber, "the crossing days are the ones in amber, each once in the tally");

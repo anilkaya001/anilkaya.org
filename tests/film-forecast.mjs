@@ -23,7 +23,7 @@ function judge(own, t) {
   for (let lag = 1; lag <= 24; lag++) {
     const l = own.text("past", undefined, { lag }), r = w.acf[lag], loud = Math.abs(r) >= w.band;
     t(l.figure === L.fixed(r, 2), `${lag} days back prints statsmodels' autocorrelation`);
-    t(loud ? r > 0 ? l.say.startsWith(L.fixed(r, 2)) : /changed its sign/.test(l.say) : /cannot be told from noise/.test(l.say), `and the sentence ${lag} days back says what the number says: ${l.say}`);
+    t(loud ? r > 0 ? l.say.startsWith(`On average ${L.fixed(r, 2)} of`) : /changed its sign/.test(l.say) : /cannot be told from noise/.test(l.say), `and the sentence ${lag} days back says what the number says: ${l.say}`);
   }
   for (const size of ["phone", "desk"]) {
     const a = own.draw("series", SIZES[size]), b = own.draw("past", SIZES[size]), c = own.draw("past", SIZES[size], undefined, { lag: 7 }), ya = lit(a, "days", 1), yb = lit(b, "days", 1), yc = lit(c, "days", 1);

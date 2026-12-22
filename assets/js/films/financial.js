@@ -121,7 +121,7 @@
     say: (s) => (s.mix < 0.005 ? s.now.count + " of the 50 wildest days had another within two days." : s.mix > 0.995 ? "Shuffled, " + s.now.count + " do. Not one return has changed." : "Partly shuffled, " + s.now.count + " of the 50 still have company."),
     note: "Read it like a page: every light is a day, the 50 wildest burn.",
     draw(p, s, b) {
-      const g = pageOf(b), R = g.R, u = clamp(s.mix, 0, 1), cap = Math.abs(s.r[s.wild[WILD - 1]]), wild = new Uint8Array(DAYS), bend = 0.06 * Math.sin(Math.PI * u), calm = { r: 1, core: 0, glow: 0, heat: 0 }, hot = { r: R * 1.05, core: 2.2, glow: 1.5, heat: 0.7 };
+      const g = pageOf(b), R = g.R, u = clamp(s.mix, 0, 1), cap = Math.abs(s.r[s.wild[WILD - 1]]), wild = new Uint8Array(DAYS), bend = 0.06 * Math.sin(Math.PI * u), calm = { r: 1, core: 0, glow: 0, heat: 0 }, hot = { r: R * 1.05, core: 2.2, glow: b.W > 2000 ? 0.85 : 1.2, heat: 0.7 };
       for (const t of s.wild) wild[t] = 1;
       const where = (t) => { const [x0, y0] = g.at(t), [x1, y1] = g.at(s.full.place[t]), k = t % 2 ? bend : -bend; return [mix(x0, x1, u) - (y1 - y0) * k, mix(y0, y1, u) + (x1 - x0) * k]; };
       p.as("days", { lag: 0.9, by: "x" });
@@ -134,7 +134,7 @@
       }
       const [mx, my] = where(s.worst), [x0, x1, y] = railBox(b);
       p.me(mx, my, { r: Math.max(3, R * 1.35) / p.z });
-      p.as("rail", { from: null }).hairline(x0, y, x1, y, { k: 0.28 });
+      p.as("rail", { from: null }).hairline(x0, y, x1, y, { k: b.bare ? 0 : 0.28 });
       p.label("left", b.x, b.foot, "in order", { hot: u < 0.5 }).label("right", b.x + b.w, b.foot, "shuffled", { align: "r", hot: u >= 0.5 });
     },
     touch: {
@@ -217,12 +217,12 @@
   };
 
   const lineBox = (s, b) => { let up = 0; for (const r of s.r) up = Math.max(up, r); const head = b.phone ? 44 : 62 * (b.W > 2000 ? 1.5 : 1), u = (b.h - head) / (up - s.end) * 0.99, zero = b.y + head + up * u; return { zero, u, Y: (v) => zero - v * u }; };
-  const free = (s, room, edge) => { for (let t = DAYS - 1 - edge; t > room; t -= 5) if (!s.calmly.some((d) => d > t - room - 4 && d < t + 4)) return t; return DAYS - 1 - edge; };
+  const free = (s, room, edge) => { const apart = edge / 2; for (let t = DAYS - 1 - edge; t > room; t -= 5) if (!s.calmly.some((d) => d > t - room - apart && d < t + apart)) return t; return DAYS - 1 - edge; };
   const line = {
-    id: "line", kind: (s) => "The " + levelText(s.level) + " line", enter: 1600, hold: 11000, after: 3000, start: { level: 0.01 },
+    id: "line", kind: (s) => "Below the " + levelText(s.level) + " line", enter: 1600, hold: 11000, after: 3000, start: { level: 0.01 },
     drive: { open: [[1000, 0], [2800, 1, "line"]], count: [[3600, 0], [5800, 1, "line"]] },
     at(s) { s.z = zOf(s.level); s.out = crossed(s.r, s.sigma, s.z); s.luck = luck(DAYS, s.level); },
-    figure: (s) => ({ text: s.out.length + " crossed", tone: "amber" }),
+    figure: (s) => ({ text: days(s.out.length), tone: "amber" }),
     say: (s) => "The line allows " + count(DAYS * s.level) + (count(DAYS * s.level) === "1" ? " day" : " days") + " in 1,000. " + (s.out.length || "None") + " crossed it.",
     note: (s) => "Luck alone gives " + s.luck[0] + " to " + s.luck[1] + ". The line assumes normal shocks.",
     draw(p, s, b) {
@@ -249,11 +249,11 @@
       key: "level", min: 0.001, max: 0.1, step: 0.001, after: 5900, label: "Share of bad days allowed", hint: "Lower the line, or raise it",
       at: (s, b) => [b.x + b.w, lineBox(s, b).Y(-s.z * s.sigma[DAYS - 1])], of: (x, y, s, b) => { const { zero, u } = lineBox(s, b); return 1 - math.cdf(Math.max(0, (y - zero) / u / s.sigma[DAYS - 1])); },
       near: (x, y, s, b) => { const t = clamp(Math.floor((x - b.x) / b.w * DAYS), 0, DAYS - 1); return Math.abs(y - lineBox(s, b).Y(-s.z * s.sigma[t])) < 16; },
-      text: (s) => levelText(s.level) + " line, " + line.figure(s).text,
+      text: (s) => levelText(s.level) + " line, " + line.figure(s).text + " below it",
     },
   };
 
   const film = { title: "Financial econometrics", poster: "company", make, pictures: [steps, wildDays, breath, tail, line], pure };
-  if (node) { globalThis.__FilmTest = film; return; }
+  if (typeof document === "undefined") { globalThis.__FilmTest = film; return; }
   L.film("financial", film);
 })();
