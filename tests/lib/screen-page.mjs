@@ -31,7 +31,7 @@ export const pageHTML = (design, assets = true) => PAGES.designShell(PAGES.asset
 export async function openScreen(browser, {
   size = [1440, 900], hash = "", search = "", design = false, touch = false, motion = false, scheme = {}, files = {}, assets = true, world = worldOf(), answers = {}, cookie = null, wait = true, dpr = 1, before = null, context = null,
 } = {}) {
-  const ctx = context || await browser.newContext({ viewport: { width: size[0], height: size[1] }, reducedMotion: motion ? "no-preference" : "reduce", hasTouch: touch, isMobile: touch, deviceScaleFactor: dpr, ...scheme });
+  const ctx = context || await browser.newContext({ viewport: { width: size[0], height: size[1] }, reducedMotion: motion ? "no-preference" : "reduce", hasTouch: touch, ...(browser && browser.browserType().name() === "firefox" ? {} : { isMobile: touch }), deviceScaleFactor: dpr, ...scheme });
   if (cookie !== null) await ctx.addCookies([{ name: "fx_screen", value: cookie, domain: "screen.test", path: "/flows", secure: false }]);
   const page = await ctx.newPage(), errors = [], asked = [], left = [];
   page.setDefaultTimeout(9000);

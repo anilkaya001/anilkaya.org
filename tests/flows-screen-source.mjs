@@ -43,7 +43,7 @@ export function sheetFaults(css) {
   const out = [];
   for (const m of css.matchAll(COLOUR)) out.push(`colour: ${m[0]}`);
   if (/!important/.test(css)) out.push("!important");
-  if (/border(?:-\w+)*-radius|corner-shape/.test(css)) out.push("a radius of its own");
+  if (/border(?:-\w+)*-radius:(?!\s*var\(--r-[\w-]+\);)|corner-shape/.test(css)) out.push("a radius of its own");
   for (const m of css.matchAll(/(?<![\w-])font(?:-size)?\s*:\s*([^;}]+)/g)) if (/\d(?:px|rem|em|pt)\b/.test(m[1]) && m[1].trim() !== "max(16px, var(--fs-body))") out.push(`type off the scale: ${m[1].trim()}`);
   for (const m of css.matchAll(/(?<![\w-])(?:animation|transition)\s*:\s*([^;}]+)/g)) if (m[1].trim() !== "none" && !/prefers-reduced-motion: no-preference\)[^@]*$/.test(css.slice(0, m.index))) out.push(`motion without asking: ${m[1].trim()}`);
   return out;

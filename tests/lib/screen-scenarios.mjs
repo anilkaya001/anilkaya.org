@@ -328,6 +328,19 @@ async function words(browser, o) {
   await quiet(page);
   const again = await stateOf(page);
   b.same([again.count, again.focus], [`${WORLD.u.n} names`, "scT"], "the way back offered in its place gives the focus to the names");
+  await page.focus("#scQ");
+  await page.keyboard.type("price over 1, market cap over 1b, iv percentile under 99, rsi over 1, true range under 90%, typical day under 90%, relative volume over 0.01, 30-day iv under 900%");
+  await page.keyboard.press("Enter");
+  await quiet(page);
+  await page.keyboard.type("short interest under 90%");
+  await page.keyboard.press("Enter");
+  await quiet(page);
+  await until(page, () => document.getElementById("scChips").dataset.more, null, "the strip saying there is more", b.bad);
+  const long = await page.evaluate(() => { const strip = document.getElementById("scChips"), v = strip.getBoundingClientRect(), l = [...strip.querySelectorAll(".sc-chip")], r = l[l.length - 1].getBoundingClientRect(), c = document.querySelector(".sc-clear"), q = c.getBoundingClientRect(); return [l.length, strip.scrollWidth > strip.clientWidth, strip.dataset.more, r.left >= v.left && r.right <= v.right, document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2) === c]; });
+  b.same(long, [9, true, "l", true, true], "more filters than fit scroll, with the newest in view and Clear beside them");
+  await page.mouse.move(...(await page.evaluate(() => { const r = document.getElementById("scChips").getBoundingClientRect(); return [r.left + 60, r.top + r.height / 2]; })));
+  await page.mouse.wheel(0, -4000);
+  await until(page, () => document.getElementById("scChips").dataset.more === "r", null, "the wheel bringing the first filter back", b.bad);
   return finish(b, s);
 }
 
@@ -419,14 +432,16 @@ async function table(browser, o) {
   b.must(rows.length < 60, "with only the near rows in the page");
   const seen = await page.evaluate(() => { const r = document.querySelector('#scRows tr[aria-selected="true"]').getBoundingClientRect(), c = document.getElementById("scRows").getBoundingClientRect(); return r.top >= c.top - 1 && r.bottom <= c.bottom + 1; });
   b.must(seen, "and shows it");
+  const inOrder = () => { const l = [...document.querySelectorAll("#scRows tr")].filter((r) => r._i >= 0).map((r) => Number(r.getAttribute("aria-rowindex"))); return l.every((v, i) => !i || v > l[i - 1]); };
   await page.evaluate(() => { document.getElementById("scRows").scrollTop = 1800; });
-  await page.waitForTimeout(350);
+  await quiet(page);
+  await until(page, inOrder, null, "the rows after a scroll in the order read aloud", b.bad);
   rows = await rowsOf(page);
   b.same(rows.map((r) => r.t), want.slice(rows[0].at, rows[0].at + rows.length), "a scroll lands on the right rows");
   b.must(rows[0].at * 32 <= 1800 && rows[rows.length - 1].at * 32 >= 1800 + 600, "and fills the view");
   await page.evaluate(() => { document.getElementById("scRows").scrollTop = 2120; });
-  await page.waitForTimeout(400);
-  b.same(await page.evaluate(() => { const l = [...document.querySelectorAll("#scRows tr")].filter((r) => r._i >= 0).map((r) => Number(r.getAttribute("aria-rowindex"))); return l.every((v, i) => !i || v > l[i - 1]); }), true, "once still, the page's order is the order read aloud");
+  await quiet(page);
+  b.must(await until(page, inOrder, null, "the page's order", b.bad), "once still, the page's order is the order read aloud");
   await page.keyboard.press("Home");
   await quiet(page);
   await page.keyboard.press("ArrowDown");
@@ -782,6 +797,11 @@ async function fit(browser, o, { sizes = [[2560, 1440], [1920, 1080], [1440, 820
       if (cells.length && cells[cells.length - 1].right > M.right + 1 && !(wide && body.scrollWidth > body.clientWidth)) out.push("the last column is cut");
       const line = [...document.querySelectorAll("#scLine > *, .sc-top > *")].filter(vis).map((e) => [e.id || e.className, e.getBoundingClientRect()]);
       for (let i = 0; i < line.length; i++) for (let j = i + 1; j < line.length; j++) { const [p, x] = line[i], [q, y] = line[j]; if (x.width && y.width && x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 1 && y.top < x.bottom - 1 && innerWidth >= 768) out.push(`${p} runs over ${q}`); }
+      const strip = document.getElementById("scChips"), edge = strip.getBoundingClientRect();
+      if ([...strip.querySelectorAll("button")].some((e) => vis(e) && e.getBoundingClientRect().right > edge.right + 1) && !(/auto|scroll/.test(getComputedStyle(strip).overflowX) && /r/.test(strip.dataset.more || ""))) out.push("filters are cut where nothing scrolls or says so");
+      const bar = document.querySelector(".sc-acts").getBoundingClientRect();
+      if (M && bar.top < M.bottom - 1 && bar.bottom > M.top + 1) out.push("the bar lies over the names");
+      for (const [e, card] of [["#scMs", R], ["#scRows", M], ["#scPeek .sc-pl", P]]) { const inner = card && document.querySelector(e); if (inner && vis(inner) && inner.getBoundingClientRect().bottom > card.bottom - 3.5) out.push(`${e} runs under the rim`); }
       return [...new Set(out)].slice(0, 8);
     }, [CLIP_OK, Boolean(hash)]);
     b.same(await look(), [], name);

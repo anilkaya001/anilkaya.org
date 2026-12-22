@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import * as playwright from "playwright";
 import { launch } from "./lib/browser.mjs";
 import { ROOT } from "./lib/screen-page.mjs";
 import { SCENARIOS } from "./lib/screen-scenarios.mjs";
@@ -14,7 +15,9 @@ const chosen = only.length ? only : part ? PARTS[Number(part[1]) - 1] : PARTS.fl
 const axe = fs.readFileSync(path.join(ROOT, "tests/node_modules/axe-core/axe.min.js"), "utf8");
 
 let checks = 0;
-const browser = await launch(), failed = [];
+const engine = process.env.SCREEN_ENGINE || "chromium";
+assert.ok(["chromium", "webkit", "firefox"].includes(engine), "SCREEN_ENGINE is chromium, webkit or firefox");
+const browser = engine === "chromium" ? await launch() : await playwright[engine].launch(), failed = [];
 for (const name of chosen) {
   const began = Date.now(), { bad, count } = await SCENARIOS[name](browser, {}, { axe });
   checks += count.n;
@@ -23,4 +26,4 @@ for (const name of chosen) {
 }
 await browser.close();
 assert.deepEqual(failed, [], "the Screener does what it says in a browser");
-console.log(`✓ flows-screen-render${part ? `, part ${arg("part")}` : ""}: ${checks} checks`);
+console.log(`✓ flows-screen-render${part ? `, part ${arg("part")}` : ""}: ${checks} checks${engine === "chromium" ? "" : ` in ${engine}`}`);

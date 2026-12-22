@@ -12,7 +12,6 @@
     const table = ctx.$("scT"), head = ctx.$("scHead"), body = ctx.$("scRows"), bar = head.parentElement;
     const pool = [], marks = new Map();
     let cols = [], sig = "", rows = new Uint16Array(0), tall = 32, version = 0, still = 0, wide = 0, high = 0, seen = 0, tail = -1, phone = false;
-    const under = () => (phone ? 72 : 0);
 
     const markOf = (t) => {
       let m = marks.get(t);
@@ -189,15 +188,15 @@
     function show(list, keep) {
       rows = list;
       layout();
-      const deep = rows.length * tall, last = Math.max(0, deep + under() - high);
-      if (deep !== tail) { tail = deep; end.style.transform = `translateY(${deep + under() - 1}px)`; table.setAttribute("aria-rowcount", String(rows.length + 1)); }
+      const deep = rows.length * tall, last = Math.max(0, deep - high);
+      if (deep !== tail) { tail = deep; end.style.transform = `translateY(${deep - 1}px)`; table.setAttribute("aria-rowcount", String(rows.length + 1)); }
       if (!keep && seen) { seen = 0; body.scrollTop = 0; } else if (seen > last) seen = last;
       paint();
       rest();
     }
 
     const reveal = (at) => {
-      const top = at * tall, deep = top + tall + under() - high;
+      const top = at * tall, deep = top + tall - high;
       if (top < seen) seen = top; else if (deep > seen) seen = deep; else return;
       body.scrollTop = seen;
     };

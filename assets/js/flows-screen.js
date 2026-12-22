@@ -137,10 +137,16 @@
     none.replaceChildren(h("p", null, h("b", null, "No name passes every filter.")), h("button", { type: "button", class: "fm-act", onclick: one ? () => remove(K.filterId(best[0])) : clear }, text));
   }
 
-  let chipped = "", laid = "";
+  let chipped = "", laid = "", known = [];
+  const strip = $("scChips"), wipe = h("button", { type: "button", class: "sc-link sc-clear", hidden: "", onclick: () => clear() }, "Clear");
+  strip.after(wipe);
+  const edges = () => { const x = strip.scrollLeft, end = strip.scrollWidth - strip.clientWidth, more = (x > 1 ? "l" : "") + (x < end - 1 ? "r" : ""); if (more) strip.dataset.more = more; else delete strip.dataset.more; };
+  strip.addEventListener("scroll", edges, { passive: true });
+  strip.addEventListener("wheel", (e) => { if (strip.scrollWidth <= strip.clientWidth || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return; e.preventDefault(); strip.scrollLeft += e.deltaY; }, { passive: false });
+  new ResizeObserver(edges).observe(strip);
   const more = (j) => (ctx.run.applied[j] && ctx.run.without[j] > ctx.run.n ? "+" + F.int(ctx.run.without[j] - ctx.run.n) : "");
   function chips() {
-    const box = $("scChips"), draft = new Set(state.draft.map(K.filterId)), ids = shown.map(K.filterId);
+    const box = strip, draft = new Set(state.draft.map(K.filterId)), ids = shown.map(K.filterId);
     const key = JSON.stringify([shown, [...draft], shown.map((f, j) => more(j)), ctx.run.applied]);
     if (key === chipped) return;
     chipped = key;
@@ -150,13 +156,17 @@
       return;
     }
     laid = lay;
-    const on = document.activeElement, chip = box.contains(on) && on.closest(".sc-chip"), was = box.contains(on) ? { part: on.matches(".sc-cx") ? ".sc-cx" : ".sc-ct", id: chip && chip.dataset.id, at: chip ? [...box.children].indexOf(chip) : 0 } : null;
+    const on = document.activeElement, chip = box.contains(on) && on.closest(".sc-chip"), was = on === wipe || box.contains(on) ? { part: on.matches(".sc-cx") ? ".sc-cx" : ".sc-ct", id: chip && chip.dataset.id, at: chip ? [...box.children].indexOf(chip) : 0 } : null;
     const back = () => {
       if (!was) return;
       const all = [...box.querySelectorAll(".sc-chip")], to = all.find((c) => c.dataset.id === was.id) || all[Math.min(was.at, all.length - 1)];
       const none = () => (TOUCH.matches ? [...box.querySelectorAll("button")].find((b) => b.offsetWidth) || $("scT") : $("scQ"));
       (to ? to.querySelector(was.part) : none()).focus({ preventScroll: true });
     };
+    const fresh = known.length ? ids.findIndex((id) => !known.includes(id)) : -1;
+    known = ids;
+    wipe.hidden = !shown.length;
+    requestAnimationFrame(edges);
     if (!shown.length) { box.dataset.kind = "named"; box.replaceChildren(h("p", { class: "sc-hint" }, "Drag across any histogram, or type the question above."), ...K.NAMED_SCREENS.map(pill)); back(); return; }
     box.dataset.kind = "chips";
     box.replaceChildren(...shown.map((f, j) => {
@@ -164,7 +174,8 @@
       const say = h("button", { type: "button", class: "sc-ct", title: on ? "Change this filter in words" : off(f), onclick: () => edit(now()) }, text, h("small", { title: "More names pass without this filter" }, document.createTextNode(more(j))));
       const x = h("button", { type: "button", class: "sc-cx", "aria-label": `Remove ${text}`, onclick: () => remove(ids[j]) }, UI.glyph("x"));
       return h("span", { class: "ui-tag sc-chip", "data-id": ids[j], "data-draft": draft.has(ids[j]) ? "" : null, "data-off": on ? null : "" }, say, x);
-    }), h("button", { type: "button", class: "sc-link sc-clear", onclick: clear }, "Clear"));
+    }));
+    if (fresh >= 0) { const far = box.children[fresh].getBoundingClientRect().right - box.getBoundingClientRect().right; if (far > 0) box.scrollLeft += far + 32; }
     back();
   }
   const off = (f) => (f.kind === "near" ? (ctx.linkState === "loading" ? "Related names are loading." : "Related names did not load, so this filter is not applied.") : "This measure was not published tonight, so the filter is not applied.");
