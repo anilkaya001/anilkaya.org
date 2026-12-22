@@ -247,7 +247,7 @@
     const total = list[list.length - 1].from + list[list.length - 1].ms, peak = list.reduce((a, b) => (b.rate > a.rate ? b : a)), l = landing(), end = l && l.at !== null ? l.at : null, start = end === null ? null : end - total;
     const pad = { l: 14, r: 14, t: 22, b: 20 }, top = Math.max(peak.rate, line || 0, 1) * 1.08, X = (t) => pad.l + t / total * (W - pad.l - pad.r), Y = (r) => H - pad.b - r / top * (H - pad.t - pad.b), base = H - pad.b;
     const svg = L.svgIn(el, W, H, "The nightly run's average feed calls a minute, stage by stage. The most is " + whole(peak.rate) + " a minute in " + named({}, peak.id) + ". The table in Details holds every stage.");
-    for (const v of steps(0, top)) if (v > 0) { s("path", { class: "lx-hair", d: "M0 " + L.f1(Y(v)) + "H" + W }, svg); s("text", { class: "lx-tx-3", x: W - pad.r, y: L.f1(Y(v) - 4), "text-anchor": "end", text: whole(v) }, svg); }
+    for (const v of steps(0, top)) if (v > 0 && v !== line) { s("path", { class: "lx-hair", d: "M0 " + L.f1(Y(v)) + "H" + W }, svg); s("text", { class: "lx-tx-3", x: W - pad.r, y: L.f1(Y(v) - 4), "text-anchor": "end", text: whole(v) }, svg); }
     let edge = "M" + L.f1(X(0)) + " " + base;
     for (const q of list) edge += "V" + L.f1(Y(q.rate)) + "H" + L.f1(X(q.from + q.ms));
     s("path", { d: edge + "V" + base + "Z", fill: L.fade(svg, "white", 0.2, 0.02, L.nextId("ld")) }, svg);
