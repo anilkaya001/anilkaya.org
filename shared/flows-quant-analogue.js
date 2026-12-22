@@ -1,13 +1,14 @@
-import { mulberry32, quantileSorted } from "./flows-stats.js";
+import { benjaminiHochberg, quantileSorted } from "./flows-stats.js";
 
 export const ANALOGUE = Object.freeze({
-  CASES: 20,
+  CASES: 12,
+  BAR: 0.75,
+  NEAR: 3,
   GAP: 6,
   HORIZONS: Object.freeze([1, 5, 10]),
-  DRAWS: 2000,
   BLOCK: 42,
-  SEED: 20261221,
   LEVEL: 0.05,
+  FDR: 0.1,
   YEAR: 252,
   WARM: 63,
   WARM_FLOW: 42,
@@ -21,7 +22,7 @@ export const ANALOGUE = Object.freeze({
   MAD: 1.4826,
 });
 
-export const MEASURES = Object.freeze(["r1", "r5", "r21", "vol", "high", "gamma", "premium", "putcall", "interest"]);
+export const MEASURES = Object.freeze(["r1", "r5", "r21", "vol", "high", "gamma", "premium", "putcall"]);
 
 export const PRICE_MEASURES = 5;
 
@@ -90,12 +91,11 @@ export function seriesOf({ days, closes, breaks = [], hist = null }) {
   }
   const at = new Map((hist && Array.isArray(hist.days) ? hist.days : []).map((d, i) => [d, i]));
   const col = (key) => days.map((d) => { const j = at.get(d), x = j === undefined || !hist[key] ? null : hist[key][j]; return fin(x) ? x : null; });
-  const oi = col("oi"), pc = col("pc");
+  const pc = col("pc");
   return {
     n, days, r, run, L,
     g: col("g"), np: col("np"),
     pc: pc.map((v) => (v > 0 ? Math.log(v) : null)),
-    oi: oi.map((v, i) => (i && v > 0 && oi[i - 1] > 0 ? Math.log(v / oi[i - 1]) : null)),
   };
 }
 
@@ -120,7 +120,6 @@ export function statesOf(S) {
   X[5] = trailing(S.g, YEAR, WARM_FLOW, placeOf);
   X[6] = S.np.map((v, i) => (v === null || size[i] === null ? null : v / size[i]));
   X[7] = trailing(S.pc, YEAR, WARM_FLOW, unusualOf);
-  X[8] = trailing(S.oi, YEAR, WARM_FLOW, unusualOf);
   return { day, X };
 }
 
@@ -211,37 +210,40 @@ export function weightedMedian(v, w) {
   return null;
 }
 
-export function blockTest(R, picks, w, { draws = ANALOGUE.DRAWS, block = ANALOGUE.BLOCK, seed = ANALOGUE.SEED } = {}) {
-  const m = R[0].length, J = R.length, u = mulberry32(seed), nb = Math.max(2, Math.round(m / block));
+export function orders(n) {
+  if (n < 2) return [[0]];
+  const out = [];
+  for (const rest of orders(n - 1)) for (let at = rest.length; at >= 0; at--) out.push([...rest.slice(0, at), n - 1, ...rest.slice(at)]);
+  return out;
+}
+
+export function blockTest(R, picks, w, { block = ANALOGUE.BLOCK } = {}) {
+  const m = R[0].length, J = R.length, nb = Math.max(2, Math.round(m / block)), all = orders(nb);
   const cut = Array.from({ length: nb + 1 }, (_, i) => Math.round((i * m) / nb)), of = new Int32Array(m);
   for (let b = 0; b < nb; b++) of.fill(b, cut[b], cut[b + 1]);
-  const total = w.reduce((a, b) => a + b, 0), N = draws + 1, D = new Float64Array(J * N), order = new Int32Array(nb), start = new Int32Array(nb);
-  const mean = new Float64Array(J), sd = new Float64Array(J);
-  for (let q = 0; q < N; q++) {
-    let shift = 0;
-    for (let b = 0; b < nb; b++) order[b] = b;
-    if (q) {
-      shift = Math.floor(u() * m);
-      for (let i = nb - 1; i > 0; i--) { const j = Math.floor(u() * (i + 1)), x = order[i]; order[i] = order[j]; order[j] = x; }
-    }
+  const total = w.reduce((a, b) => a + b, 0), N = all.length * m, D = new Float64Array(J * N), start = new Int32Array(nb), mean = new Float64Array(J), sd = new Float64Array(J);
+  let q = 0;
+  for (const order of all) {
     for (let i = 0, c = 0; i < nb; i++) { const b = order[i]; start[b] = c; c += cut[b + 1] - cut[b]; }
-    for (let i = 0; i < picks.length; i++) {
-      const x = (picks[i] + shift) % m, b = of[x], y = start[b] + x - cut[b];
-      for (let j = 0; j < J; j++) D[q * J + j] += (w[i] * R[j][y]) / total;
+    for (let shift = 0; shift < m; shift++, q++) {
+      for (let i = 0; i < picks.length; i++) {
+        const x = (picks[i] + shift) % m, b = of[x], y = start[b] + x - cut[b];
+        for (let j = 0; j < J; j++) D[q * J + j] += (w[i] * R[j][y]) / total;
+      }
+      for (let j = 0; j < J; j++) mean[j] += D[q * J + j] / N;
     }
-    for (let j = 0; j < J; j++) mean[j] += D[q * J + j] / N;
   }
-  for (let q = 0; q < N; q++) for (let j = 0; j < J; j++) sd[j] += (D[q * J + j] - mean[j]) ** 2 / N;
+  for (q = 0; q < N; q++) for (let j = 0; j < J; j++) sd[j] += (D[q * J + j] - mean[j]) ** 2 / N;
   const top = new Float64Array(N);
   for (let j = 0; j < J; j++) sd[j] = Math.sqrt(sd[j]);
-  for (let q = 0; q < N; q++) for (let j = 0; j < J; j++) if (sd[j] > 0) top[q] = Math.max(top[q], Math.abs(D[q * J + j] - mean[j]) / sd[j]);
+  for (q = 0; q < N; q++) for (let j = 0; j < J; j++) if (sd[j] > 0) top[q] = Math.max(top[q], Math.abs(D[q * J + j] - mean[j]) / sd[j]);
   const share = (z) => { let c = 0; for (const v of top) if (v >= z - 1e-12) c++; return c / N; };
   const stat = Array.from({ length: J }, (_, j) => D[j]), z = stat.map((v, j) => (sd[j] > 0 ? (v - mean[j]) / sd[j] : 0));
   const p = share(top[0]), edge = top.slice().sort()[N - 1 - Math.floor(ANALOGUE.LEVEL * N)];
-  return { stat, z, each: z.map((v) => share(Math.abs(v))), p, band: stat.map((_, j) => [mean[j] - edge * sd[j], mean[j] + edge * sd[j]]) };
+  return { stat, z, arrangements: N, each: z.map((v) => share(Math.abs(v))), p, band: stat.map((_, j) => [mean[j] - edge * sd[j], mean[j] + edge * sd[j]]) };
 }
 
-export function analogue(input, { at = input.days.length - 1, seed = ANALOGUE.SEED, draws = ANALOGUE.DRAWS } = {}) {
+export function analogue(input, { at = input.days.length - 1 } = {}) {
   const A = ANALOGUE, S = seriesOf({ ...input, days: input.days.slice(0, at + 1), closes: input.closes.slice(0, at + 1) });
   const T = S.n - 1, { day, X } = statesOf(S), base = { day: S.days[T] || null, sessions: S.n };
   const priced = [];
@@ -266,31 +268,59 @@ export function analogue(input, { at = input.days.length - 1, seed = ANALOGUE.SE
   const { cov, shrink } = ledoitWolf(cols, rows), G = cholesky(cov, p);
   if (!G) return { ...some, status: "unread" };
   const vec = (i) => cols.map((c) => c[i]), now = vec(T), d2 = el.map((i) => squaredDistance(G, p, vec(i), now));
-  const picks = pickCases(el, d2, { bar: 2 * p }), w = picks.map((e) => 1 - d2[e] / (2 * p)), when = picks.map((e) => el[e]);
+  const bar = A.BAR * 2 * p, picks = pickCases(el, d2, { bar }), w = picks.map((e) => 1 - d2[e] / bar), when = picks.map((e) => el[e]);
   const path = (i, from, to) => { const out = []; for (let k = from; k <= to; k++) out.push((S.L[i + k] - S.L[i]) / day[i]); return out; };
   const state = (i) => X.map((c) => c[i]), scaled = (i) => MEASURES.map((_, j) => (used.includes(j) ? cols[used.indexOf(j)][i] : null));
-  const worth = A.HORIZONS.map((h) => worthOf(when, w, h));
-  const Y = A.HORIZONS.map((h) => Float64Array.from(el, (i) => (S.L[i + h] - S.L[i]) / day[i]));
+  const Y = A.HORIZONS.map((h) => Float64Array.from(el, (i) => (S.L[i + h] - S.L[i]) / day[i])), worth = A.HORIZONS.map((h) => worthOf(when, w, h));
+  const told = (e) => ({
+    i: el[e], day: S.days[el[e]], far: Math.sqrt(d2[e] / (2 * p)), state: state(el[e]), scaled: scaled(el[e]), typical: day[el[e]],
+    path: path(el[e], -A.MONTH, HMAX), ahead: A.HORIZONS.map((h, j) => Y[j][e]),
+    change: A.HORIZONS.map((h) => Math.exp(S.L[el[e] + h] - S.L[el[e]]) - 1),
+  });
   const all = el.map((i) => path(i, -A.MONTH, HMAX)), step = all[0].map((_, k) => Float64Array.from(all, (v) => v[k]).sort());
   const out = {
     ...some, shrink, from: S.days[el[0]], to: S.days[el[el.length - 1]],
     today: { day: S.days[T], state: state(T), scaled: scaled(T), path: path(T, -A.MONTH, 0) },
     fan: BANDS.map((q) => step.map((s) => quantileSorted(s, q))),
-    cases: picks.map((e, k) => ({
-      i: el[e], day: S.days[el[e]], far: Math.sqrt(d2[e] / (2 * p)), weight: w[k], state: state(el[e]), scaled: scaled(el[e]), typical: day[el[e]],
-      path: path(el[e], -A.MONTH, HMAX), ahead: A.HORIZONS.map((h, j) => Y[j][e]),
-      change: A.HORIZONS.map((h) => Math.exp(S.L[el[e] + h] - S.L[el[e]]) - 1),
-    })),
-    nearest: Math.sqrt(Math.min(...d2) / (2 * p)),
+    cases: picks.map((e, k) => ({ ...told(e), weight: w[k] })),
+    near: Array.from(d2, (_, e) => e).sort((a, b) => d2[a] - d2[b] || el[b] - el[a]).slice(0, A.NEAR).map((e) => ({ ...told(e), counted: picks.includes(e) })),
+    year: Y.map((v) => Array.from(v)),
     worth,
     usual: A.HORIZONS.map((h) => quantileSorted(step[A.MONTH + h], 0.5)),
   };
   if (!(worthOf(when, w, 1) >= A.MIN_WORTH)) return { ...out, status: "none" };
-  const test = blockTest(Y.map(centredRanks), picks, w, { seed, draws });
+  const test = blockTest(Y.map(centredRanks), picks, w);
   const best = test.z.reduce((b, v, j) => (Math.abs(v) > Math.abs(test.z[b]) ? j : b), 0);
   return {
-    ...out, status: "ok", p: test.p, each: test.each, z: test.z, beat: test.stat.map((v) => 0.5 + v), band: test.band.map((b) => b.map((v) => 0.5 + v)),
+    ...out, status: "ok", p: test.p, arrangements: test.arrangements, each: test.each, z: test.z, beat: test.stat.map((v) => 0.5 + v), band: test.band.map((b) => b.map((v) => 0.5 + v)),
     middle: step.slice(A.MONTH).map((_, k) => weightedMedian(out.cases.map((c) => c.path[A.MONTH + k]), w)),
     finding: test.p <= A.LEVEL ? { horizon: A.HORIZONS[best], up: test.z[best] > 0 } : null,
   };
+}
+
+export function tonight(reads, { q = ANALOGUE.FDR } = {}) {
+  const read = reads.filter((r) => r && typeof r.t === "string" && fin(r.p) && r.p > 0 && r.p <= 1).sort((a, b) => (a.t < b.t ? -1 : 1));
+  const bh = benjaminiHochberg(read.map((r) => r.p), q), named = read.filter((_, i) => bh.reject[i] === true);
+  return { q, names: reads.length, read: read.length, chance: read.filter((r) => r.p <= ANALOGUE.LEVEL).length, named: Object.fromEntries(named.map((r) => [r.t, [r.h, r.up ? 1 : 0, r.p]])) };
+}
+
+export function windowsInside({ days, closes, breaks = [], reports = [] }, { sessions, move }) {
+  if (!Number.isInteger(sessions) || sessions < 1 || !fin(move) || !(move > 0)) return null;
+  const cut = new Set(breaks), told = new Set(reports), out = { sessions, windows: 0, separate: 0, inside: 0, share: null, held: 0, heldInside: 0 };
+  for (let i = 0; i + sessions < days.length; i++) {
+    let whole = !cut.has(days[i]), report = false;
+    for (let k = i; k <= i + sessions; k++) {
+      if (!fin(closes[k]) || !(closes[k] > 0) || cut.has(days[k])) whole = false;
+      if (k > i && told.has(days[k])) report = true;
+    }
+    if (!whole) continue;
+    const within = Math.abs(closes[i + sessions] / closes[i] - 1) <= move;
+    out.windows++;
+    if (within) out.inside++;
+    if (report) { out.held++; if (within) out.heldInside++; }
+  }
+  if (!out.windows) return out;
+  out.share = out.inside / out.windows;
+  out.separate = Math.max(1, Math.floor(out.windows / sessions));
+  return out;
 }

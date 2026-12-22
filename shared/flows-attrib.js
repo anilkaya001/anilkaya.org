@@ -5,6 +5,9 @@ import { median } from "./flows-stats.js";
 export const ATTRIB = Object.freeze({
   OTHERS: 3,
   LOADING_T: 2,
+  LEAST_SHARE: 0.05,
+  SPAN: 1.96,
+  AHEAD: 2,
   MAD: 1.4826,
   LABEL_SHARE: 0.6,
   LABEL_CHARS: 40,
@@ -14,7 +17,10 @@ export const BASES = Object.freeze([null, "group", "industry", "sector", "funds"
 
 const has = (v) => v === v;
 const fin = (v) => typeof v === "number" && Number.isFinite(v);
-const at = (v, shift) => (fin(v) ? (v < 0 ? -1 : 1) * Number(fixedHalfUp(Math.abs(v), 0, shift)) : null);
+const at = (v, shift) => (fin(v) ? (v < 0 ? -1 : 1) * Number(fixedHalfUp(Math.abs(v), 0, shift)) || 0 : null);
+
+export const bpOf = (v) => at(v, 4);
+export const timesHundredths = (h, bp) => at(h * bp, -2);
 
 export function industryLabel(raw) {
   if (typeof raw !== "string") return null;
@@ -54,15 +60,28 @@ export function typicalOf(e) {
 
 export const loadingT = (fit) => Math.sign(fit.beta) * (fit.r2 >= 1 ? Infinity : Math.sqrt((fit.r2 * (fit.n - 2)) / (1 - fit.r2)));
 
+export function slopeError(x, e) {
+  let n = 0, s = 0, xx = 0, q = 0;
+  for (let t = 0; t < e.length; t++) if (has(e[t])) { n++; s += x[t]; }
+  const mean = s / n;
+  for (let t = 0; t < e.length; t++) if (has(e[t])) xx += (x[t] - mean) * (x[t] - mean);
+  if (!(xx > 0)) return null;
+  for (let t = 0; t < e.length; t++) if (has(e[t])) {
+    const d = x[t] - mean, v = (d * e[t]) / Math.max(1e-9, 1 - 1 / n - (d * d) / xx);
+    q += v * v;
+  }
+  return Math.sqrt(q) / xx;
+}
+
 function membersBy(keys) {
   const out = new Map();
   keys.forEach((k, i) => { if (k) { if (!out.has(k)) out.set(k, []); out.get(k).push(i); } });
   return out;
 }
 
-const enough = (set) => (set && set.length > ATTRIB.OTHERS ? set : null);
+const enough = (set, least = ATTRIB.OTHERS) => (set && set.length > least ? set : null);
 
-export function buildSplit({ payload, market, names = [], funds = [], minDays = RELATIONS.MIN_DAYS } = {}) {
+export function buildSplit({ payload, market, names = [], funds = [], reacts = null, minDays = RELATIONS.MIN_DAYS } = {}) {
   if (!payload || payload.status !== "ok" || !market) return null;
   const dates = windowDates(market.bars, payload.basis.to, payload.basis.window);
   if (!dates || dates[dates.length - 1] !== payload.basis.to) return null;
@@ -74,31 +93,37 @@ export function buildSplit({ payload, market, names = [], funds = [], minDays = 
   const rows = payload.t.map((t) => (known.has(t) ? read(known.get(t)) : null)), N = rows.length;
   if (rows.some((x) => !x)) return null;
   const more = [];
-  for (const x of funds) if (x && x.t !== payload.basis.market && !payload.t.includes(x.t)) { const row = read(x); if (row) more.push({ ...row, set: x.set || null }); }
+  for (const x of funds) if (x && x.t !== payload.basis.market && !payload.t.includes(x.t)) { const row = read(x); if (row) more.push({ ...row, set: x.set || null, holds: Boolean(x.holds) }); }
   const all = rows.concat(more), E = all.map((x) => x.fit.e);
 
   const lines = payload.t.map((t) => known.get(t).industry || null), inds = [...new Set(lines.filter(Boolean))].sort();
   const industry = membersBy(lines), sector = membersBy(payload.sec.map((s) => (s >= 0 ? payload.sectors[s] : null)));
-  const fund = more.map((x, k) => (x.set ? N + k : -1)).filter((k) => k >= 0);
+  const sets = [...new Set(more.map((x) => x.set).filter(Boolean))].sort(), fund = sets.map((v) => more.map((x, k) => (x.set === v ? N + k : -1)).filter((k) => k >= 0));
+  const holds = sets.map((v) => (more.find((x) => x.set === v).holds ? 1 : 0));
   const setsOf = (i) => {
-    if (i >= N) return [[4, more[i - N].set ? fund : null]];
-    const g = payload.g[i];
-    return g >= 0 && enough(payload.groups[g].m) ? [[1, payload.groups[g].m]] : [[2, industry.get(lines[i])], [3, sector.get(payload.sectors[payload.sec[i]])]];
+    if (i >= N) { const k = sets.indexOf(more[i - N].set); return k < 0 ? [] : [[4, fund[k], holds[k] ? 1 : ATTRIB.OTHERS]]; }
+    const g = payload.g[i], stand = [[2, industry.get(lines[i]), ATTRIB.OTHERS], [3, sector.get(payload.sectors[payload.sec[i]]), ATTRIB.OTHERS]];
+    return g >= 0 ? [[1, payload.groups[g].m, ATTRIB.OTHERS], ...stand] : stand;
   };
-  const out = { m: at(m[last], 5), inds, ind: lines.map((v) => (v ? inds.indexOf(v) : -1)), by: [], gl: [], gs: [], os: [], lr: [] };
+  const out = { m: bpOf(Math.expm1(m[last])), inds, ind: lines.map((v) => (v ? inds.indexOf(v) : -1)), by: [], gl: [], ls: [], gs: [], os: [], o2: [], o3: [], bs: [], lr: [] };
   all.forEach((x, i) => {
-    let by = 0, fit = null;
-    for (const [code, set] of setsOf(i)) {
-      const f = enough(set) ? marketResidual(E[i], othersMean(E, set, i)) : null;
-      if (f && f.n >= minDays && loadingT(f) >= ATTRIB.LOADING_T) { by = code; fit = f; break; }
+    let by = 0, fit = null, side = null;
+    for (const [code, set, least] of setsOf(i)) {
+      const mean = enough(set, least) ? othersMean(E, set, i, least) : null, f = mean ? marketResidual(E[i], mean) : null;
+      if (f && f.n >= minDays && loadingT(f) >= ATTRIB.LOADING_T && (1 - x.fit.r2) * f.r2 >= ATTRIB.LEAST_SHARE) { by = code; fit = f; side = mean; break; }
     }
     out.by.push(by);
     out.gl.push(fit ? at(fit.beta, 2) : 0);
+    out.ls.push(fit ? at(slopeError(side, fit.e), 3) : 0);
     out.gs.push(fit ? at((1 - x.fit.r2) * fit.r2, 2) : 0);
-    out.os.push(at(typicalOf(fit ? fit.e : E[i]), 5));
-    out.lr.push(at(x.r[last], 4));
+    const e = fit ? fit.e : E[i], usual = at(typicalOf(e), 5), past = (n) => { let c = 0; for (const v of e) if (has(v) && Math.abs(v) >= (n * usual) / 1e5) c++; return c; };
+    out.os.push(usual);
+    out.o2.push(usual > 0 ? past(2) : null);
+    out.o3.push(usual > 0 ? past(3) : null);
+    out.bs.push(at(slopeError(m, x.fit.e), 3));
+    out.lr.push(has(x.r[last]) ? bpOf(Math.expm1(x.r[last])) : null);
   });
-  const common = (set) => (enough(set) ? at(sharedPart(E, set), 3) : 0);
+  const common = (set, least) => (enough(set, least) ? at(sharedPart(E, set), 3) : 0);
   const lead = (set) => {
     const top = [...membersBy(set.map((i) => lines[i]))].sort((a, b) => b[1].length - a[1].length || (a[0] < b[0] ? -1 : 1))[0];
     return top && top[1].length / set.length >= ATTRIB.LABEL_SHARE ? inds.indexOf(top[0]) : -1;
@@ -106,8 +131,9 @@ export function buildSplit({ payload, market, names = [], funds = [], minDays = 
   return {
     ...out,
     gi: payload.groups.map((g) => lead(g.m)),
-    cg: payload.groups.map((g) => common(g.m)), ci: inds.map((v) => common(industry.get(v))), cs: payload.sectors.map((v) => common(sector.get(v))), cf: common(fund),
-    more: { t: more.map((x) => x.t), in: more.map((x) => (x.set ? 1 : 0)), set: fund.length ? more[fund[0] - N].set : null, bm: more.map((x) => at(x.fit.beta, 2)), r2: more.map((x) => at(x.fit.r2, 2)) },
+    cg: payload.groups.map((g) => common(g.m)), ci: inds.map((v) => common(industry.get(v))), cs: payload.sectors.map((v) => common(sector.get(v))), cf: fund.map((v, k) => common(v, holds[k] ? 1 : ATTRIB.OTHERS)),
+    rx: Array.from({ length: ATTRIB.AHEAD + 1 }, (_, j) => (typeof reacts === "function" ? all.map((x, i) => (reacts(x.t, j) ? i : -1)).filter((i) => i >= 0) : [])),
+    more: { t: more.map((x) => x.t), in: more.map((x) => sets.indexOf(x.set)), sets, holds, bm: more.map((x) => at(x.fit.beta, 2)), r2: more.map((x) => at(x.fit.r2, 2)) },
   };
 }
 
@@ -117,25 +143,37 @@ export function industriesOf(payload) {
   return out;
 }
 
-export function splitOf(payload, ticker) {
-  const s = payload && payload.status === "ok" ? payload.split : null, t = typeof ticker === "string" ? ticker.toUpperCase() : "";
-  if (!s || !Array.isArray(s.by) || !s.more) return null;
+const blockOf = (payload) => {
+  const s = payload && payload.status === "ok" ? payload.split : null;
+  return s && Array.isArray(s.by) && Array.isArray(s.bs) && Array.isArray(s.rx) && s.more && Array.isArray(s.more.sets) ? s : null;
+};
+
+function setOf(payload, s, i) {
+  const N = payload.t.length, code = s.by[i], g = i < N ? payload.g[i] : -1, sec = i < N ? payload.sec[i] : -1, k = i >= N ? s.more.in[i - N] : -1;
+  const like = (v) => v.map((x, j) => (x === v[i] ? j : -1)).filter((j) => j >= 0);
+  if (code === 1) return { set: payload.groups[g].m, label: s.gi[g] >= 0 ? s.inds[s.gi[g]] : payload.sectors[payload.groups[g].sec] || null, shared: s.cg[g], least: ATTRIB.OTHERS };
+  if (code === 2) return { set: like(s.ind), label: s.inds[s.ind[i]], shared: s.ci[s.ind[i]], least: ATTRIB.OTHERS };
+  if (code === 3) return { set: like(payload.sec), label: payload.sectors[sec], shared: s.cs[sec], least: ATTRIB.OTHERS };
+  if (code === 4) return { set: s.more.in.map((v, j) => (v === k ? N + j : -1)).filter((j) => j >= 0), label: s.more.sets[k], shared: s.cf[k], least: s.more.holds[k] ? 1 : ATTRIB.OTHERS };
+  return { set: [], label: null, shared: null, least: ATTRIB.OTHERS };
+}
+
+export function splitOf(payload, ticker, { elapsed = 0 } = {}) {
+  const s = blockOf(payload), t = typeof ticker === "string" ? ticker.toUpperCase() : "";
+  if (!s) return null;
   const N = payload.t.length, names = payload.t.concat(s.more.t), i = names.indexOf(t);
   if (i < 0) return null;
-  const beta = (k) => (k < N ? payload.bm[k] : s.more.bm[k - N]) / 100, last = (k) => (s.lr[k] === null ? null : s.lr[k] / 1e4);
-  const by = BASES[s.by[i]] || null, g = i < N ? payload.g[i] : -1, sec = i < N ? payload.sec[i] : -1;
-  const like = (v) => v.map((x, k) => (x === v[i] ? k : -1)).filter((k) => k >= 0);
-  const [set, label, shared] = by === "group" ? [payload.groups[g].m, s.gi[g] >= 0 ? s.inds[s.gi[g]] : payload.sectors[payload.groups[g].sec] || null, s.cg[g]]
-    : by === "industry" ? [like(s.ind), s.inds[s.ind[i]], s.ci[s.ind[i]]]
-      : by === "sector" ? [like(payload.sec), payload.sectors[sec], s.cs[sec]]
-        : by === "funds" ? [s.more.in.map((v, k) => (v ? N + k : -1)).filter((k) => k >= 0), s.more.set, s.cf] : [[], null, null];
-  const r2 = (i < N ? payload.r2[i] : s.more.r2[i - N]), gs = s.gs[i];
+  const beta = (k) => (k < N ? payload.bm[k] : s.more.bm[k - N]) / 100, last = (k) => (s.lr[k] === null ? null : s.lr[k] / 1e4), out = new Set(s.rx[elapsed] || []);
+  const { set, label, shared, least } = setOf(payload, s, i), by = BASES[s.by[i]] || null, sec = i < N ? payload.sec[i] : -1, kind = i >= N ? s.more.in[i - N] : -1;
+  const r2 = i < N ? payload.r2[i] : s.more.r2[i - N], gs = s.gs[i];
   return {
-    day: payload.basis.to, from: payload.basis.from, market: { t: payload.basis.market, last: s.m / 1e5 },
-    beta: beta(i), by, label, sector: sec >= 0 ? payload.sectors[sec] : null, loading: by ? s.gl[i] / 100 : null, shared: by ? shared / 1000 : null,
+    day: payload.basis.to, from: payload.basis.from, market: { t: payload.basis.market, last: s.m / 1e4 },
+    beta: beta(i), betaSe: s.bs[i] / 1000, by, label, least, sector: sec >= 0 ? payload.sectors[sec] : null,
+    loading: by ? s.gl[i] / 100 : null, loadingSe: by ? s.ls[i] / 1000 : null, shared: by ? shared / 1000 : null,
+    named: !by && kind >= 0 && s.more.holds[kind] ? s.more.sets[kind] : null,
     share: { market: r2 / 100, group: gs / 100, own: (100 - r2 - gs) / 100 },
-    typical: s.os[i] === null ? null : s.os[i] / 1e5, last: last(i),
-    others: set.filter((k) => k !== i).map((k) => [names[k], beta(k), last(k)]),
+    typical: s.os[i] === null ? null : s.os[i] / 1e5, last: last(i), reacted: out.has(i),
+    others: set.filter((k) => k !== i).map((k) => [names[k], beta(k), last(k), out.has(k)]),
   };
 }
 
@@ -144,32 +182,66 @@ export function reliability(shared, K, k) {
   return k >= K || !(now > 0) ? 1 : (c + (1 - c) / K) / now;
 }
 
+const heldOf = (view) => { const left = view.share ? 1 - view.share.market : 0; return left > 0 ? Math.min(0.99, view.share.group / left) : 0; };
+const typicalAt = (typical, held, q) => (fin(typical) && typical > 0 ? typical * Math.sqrt((1 - held * q) / (1 - held)) : null);
+
 export function splitMove(view, { move, market, others = null } = {}) {
-  if (!view || !fin(view.beta) || !fin(move) || !fin(market) || move <= -1 || market <= -1) return null;
-  const r = Math.log1p(move), m = view.beta * Math.log1p(market), listed = Array.isArray(view.others) ? view.others : [], members = [];
-  for (const [t, b] of listed) {
-    const v = others ? others(t) : null;
-    if (fin(v) && v > -1 && fin(b)) members.push({ t, move: v, after: Math.log1p(v) - b * Math.log1p(market) });
+  if (!view || !fin(view.beta) || !fin(move) || !fin(market)) return null;
+  const R = bpOf(move), M = bpOf(market), wide = timesHundredths(at(view.beta, 2), M), fitted = view.by !== undefined, alone = fitted && !view.by;
+  const members = [], left = [], blind = [];
+  for (const [t, b, last, reacted] of Array.isArray(view.others) ? view.others : []) {
+    const v = others ? others(t) : last;
+    if (!fin(v)) { if (!reacted) blind.push(t); continue; }
+    const row = { t, move: bpOf(v), beyond: bpOf(v) - timesHundredths(at(b, 2), M) };
+    if (reacted) left.push(row); else members.push(row);
   }
-  const K = listed.length, k = members.length, fitted = view.by !== undefined, alone = fitted && !view.by;
-  const grouped = Boolean(view.by) && fin(view.loading) && k >= ATTRIB.OTHERS;
-  const q = grouped ? reliability(view.shared, K, k) : 1, mean = grouped ? members.reduce((a, x) => a + x.after, 0) / k : null;
-  const g = grouped ? view.loading * q * mean : 0, own = r - m - g, print = Math.abs(r) > 1e-9 ? move / r : 1;
-  const left = view.share ? 1 - view.share.market : 0, held = left > 0 ? Math.min(0.99, view.share.group / left) : 0;
-  const typical = (grouped || alone) && fin(view.typical) && view.typical > 0 ? view.typical * Math.sqrt((1 - held * q) / (1 - held)) : null;
+  const k = members.length, K = k + blind.length, grouped = Boolean(view.by) && fin(view.loading) && k >= (view.least || ATTRIB.OTHERS);
+  const q = grouped ? reliability(view.shared, K, k) : 1, mean = grouped ? at(members.reduce((a, x) => a + x.beyond, 0) / k, 0) : null, load = grouped ? at(view.loading * q, 2) : null;
+  const group = grouped ? timesHundredths(load, mean) : 0, own = R - wide - group, typical = grouped || alone ? typicalAt(view.typical, heldOf(view), q) : null;
+  const spanM = fin(view.betaSe) ? ATTRIB.SPAN * view.betaSe * Math.abs(M) : null, spanG = grouped && fin(view.loadingSe) ? ATTRIB.SPAN * view.loadingSe * Math.abs(mean) : 0;
+  const part = (id, v, span) => ({ id, v, span: span === null ? null : at(span, 0), sure: span === null ? null : Math.abs(v) > span });
   return {
-    move, market, beta: view.beta, loading: grouped ? view.loading * q : null, mean, priced: k, of: K, members,
-    parts: [{ id: "market", v: m * print }].concat(grouped ? [{ id: "group", v: g * print }] : [], [{ id: grouped || alone ? "own" : "rest", v: own * print }]),
+    move: R, market: M, beta: view.beta, loading: load === null ? null : load / 100, mean, priced: k, of: K, members, left,
+    parts: [part("market", wide, spanM)].concat(grouped ? [part("group", group, spanG)] : [], [part(grouped || alone ? "own" : "rest", own, spanM === null ? null : Math.hypot(spanM, spanG))]),
     missing: grouped || alone ? null : fitted ? "few" : "unfitted",
-    typical, times: typical ? own / typical : null,
+    typical, times: typical ? own / 1e4 / typical : null,
   };
 }
 
-export const unitsOf = (v, dp) => (v < 0 ? -1 : 1) * Number(fixedHalfUp(Math.abs(v), 0, dp + 2));
-
-export function footed(values, total, dp) {
-  const scale = 10 ** (dp + 2), out = values.map((v) => Math.floor(v * scale + 1e-9));
-  const left = unitsOf(total, dp) - out.reduce((a, b) => a + b, 0);
-  values.map((v, i) => [v * scale - out[i], i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, Math.max(0, left)).forEach(([, i]) => { out[i]++; });
-  return out.map((v) => (v === 0 ? 0 : v / scale));
+export function ownColumns(payload, { market = null, change = null, elapsed = 0 } = {}) {
+  const s = blockOf(payload);
+  if (!s) return null;
+  const N = payload.t.length, names = payload.t.concat(s.more.t), T = names.length, M = change ? bpOf(market) : s.m;
+  if (!fin(M)) return null;
+  const bm = payload.bm.concat(s.more.bm), r2 = payload.r2.concat(s.more.r2), chg = names.map((t, i) => (change ? bpOf(change(t)) : s.lr[i])), wide = bm.map((b) => timesHundredths(b, M));
+  const reacted = new Uint8Array(T), sums = new Map();
+  for (const i of s.rx[elapsed] || []) reacted[i] = 1;
+  const keyOf = (i) => (s.by[i] === 1 ? "g" + payload.g[i] : s.by[i] === 2 ? "i" + s.ind[i] : s.by[i] === 3 ? "s" + payload.sec[i] : s.by[i] === 4 ? "f" + s.more.in[i - N] : null);
+  const total = (i) => {
+    const key = keyOf(i);
+    if (!sums.has(key)) {
+      const q = { sum: 0, n: 0, of: 0, ...setOf(payload, s, i) };
+      for (const j of q.set) if (!reacted[j]) { q.of++; if (chg[j] !== null) { q.n++; q.sum += chg[j] - wide[j]; } }
+      sums.set(key, q);
+    }
+    return sums.get(key);
+  };
+  const own = new Array(T).fill(null), z = new Array(T).fill(null), span = new Array(T).fill(null);
+  for (let i = 0; i < T; i++) {
+    if (chg[i] === null) continue;
+    let group = 0, side = 0, q = 1;
+    if (s.by[i]) {
+      const g = total(i), counted = !reacted[i], k = g.n - (counted ? 1 : 0), K = g.of - (counted ? 1 : 0);
+      if (k < g.least) continue;
+      const mean = at((g.sum - (counted ? chg[i] - wide[i] : 0)) / k, 0);
+      q = reliability(g.shared / 1000, K, k);
+      group = timesHundredths(at((s.gl[i] / 100) * q, 2), mean);
+      side = (ATTRIB.SPAN * s.ls[i] * Math.abs(mean)) / 1000;
+    }
+    own[i] = chg[i] - wide[i] - group;
+    span[i] = at(Math.hypot((ATTRIB.SPAN * s.bs[i] * Math.abs(M)) / 1000, side), 0);
+    const typical = typicalAt(s.os[i] === null ? null : s.os[i] / 1e5, heldOf({ share: { market: r2[i] / 100, group: s.gs[i] / 100 } }), q);
+    z[i] = typical ? at(own[i] / 1e4 / typical, 2) : null;
+  }
+  return { market: { t: payload.basis.market, chg: M }, t: payload.t.slice(), chg: chg.slice(0, N), own: own.slice(0, N), z: z.slice(0, N), span: span.slice(0, N), o2: s.o2.slice(0, N), o3: s.o3.slice(0, N), n: payload.n.slice(), reacted: Array.from(reacted.subarray(0, N), (v, i) => (v ? i : -1)).filter((i) => i >= 0) };
 }

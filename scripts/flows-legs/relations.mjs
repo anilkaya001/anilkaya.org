@@ -1,13 +1,14 @@
 import { num } from "../../shared/flows-features.js";
-import { FOCUS_FUNDS } from "../../shared/flows-focus.js";
 import { RELATIONS, buildRelations, fitRelations, relationsBytes } from "../../shared/flows-relations.js";
 import { buildSplit, industryLabel } from "../../shared/flows-attrib.js";
 
 export const RELATIONS_READS = 60;
 
+const fundSet = (set, holds, tickers) => tickers.map((t) => Object.freeze({ t, set, holds }));
+
 export const SPLIT_FUNDS = Object.freeze([
-  ...FOCUS_FUNDS.map((t) => Object.freeze({ t, set: "Metals funds" })),
-  ...["QQQ", "IWM"].map((t) => Object.freeze({ t, set: null })),
+  ...fundSet("Gold", true, ["GLD", "IAU"]), ...fundSet("Silver", true, ["SLV"]), ...fundSet("Copper", true, ["CPER"]),
+  ...fundSet("Miners", false, ["GDX", "GDXJ", "SIL", "SILJ", "COPX"]), ...fundSet(null, false, ["QQQ", "IWM"]),
 ]);
 
 const usable = (got) => Boolean(got && Array.isArray(got.bars) && got.bars.length);
@@ -41,7 +42,7 @@ export function universeNames(universe) {
 
 export async function runRelations({
   sessionDate, generatedAt, universe = [], barsFor = null, fetchBars = null, publish, pool = null, width = 1,
-  cap = RELATIONS_READS, stop = () => false, always = false, industryOf = null, funds = SPLIT_FUNDS,
+  cap = RELATIONS_READS, stop = () => false, always = false, industryOf = null, funds = SPLIT_FUNDS, reacts = null, days = null,
 } = {}) {
   const market = RELATIONS.MARKET;
   const seen = new Set([market]);
@@ -90,8 +91,10 @@ export async function runRelations({
   }
   const names = [];
   for (const t of payload.t) names.push({ t, industry: industryOf ? await industryOf(t) : null, bars: of(t).bars, breaks: of(t).breaks });
-  const split = buildSplit({ payload, market: { t: market, bars: of(market).bars, breaks: of(market).breaks }, names, funds: extra });
-  if (split) { payload.split = split; fitRelations(payload); }
+  const split = buildSplit({ payload, market: { t: market, bars: of(market).bars, breaks: of(market).breaks }, names, funds: extra, reacts });
+  if (split) payload.split = split;
+  if (days) payload.days = days;
+  if (split || days) fitRelations(payload);
   await publish("relations", payload);
   return {
     state: "published", payload,
