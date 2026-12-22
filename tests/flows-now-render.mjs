@@ -233,14 +233,15 @@ async function stateProblems(files = {}) {
 
 async function railProblems(files = {}) {
   const bad = [], late = { ...ROWS[0], t: "SYA999", k: 555, cp: "C", oc: "SYA999|live", spanStart: new Date(NOW - 20000).toISOString(), prem: 4321000, askPrem: 4200000, bidPrem: 50000 };
-  const w = await openWindow(browser, "now", HTML, { alerts: alertsOf(ROWS), files, rail: (ws) => {
-    const send = (o) => ws.send(JSON.stringify(o));
-    send({ v: 1, k: "ctl", t: "hello", ep: 1, sq: 0, at: NOW, topics: ["fl"], meta: {}, rows: [] });
-    setTimeout(() => send({ v: 1, k: "fl", ep: 1, sq: 1, at: NOW, snap: true, fresh: { state: "live", readAt: new Date(NOW).toISOString() }, meta: {}, rows: [{ ...ROWS[2], id: "a", ts: NOW - 9e4 }] }), 300);
-    setTimeout(() => send({ v: 1, k: "fl", ep: 1, sq: 2, at: NOW + 1, fresh: { state: "live", readAt: new Date(NOW).toISOString() }, meta: {}, rows: [{ ...late, id: "b", ts: NOW - 2e4 }] }), 2200);
-  } });
+  const frame = (sq, rows, more = {}) => JSON.stringify({ v: 1, k: "fl", ep: 1, sq, at: NOW + sq, fresh: { state: "live", readAt: new Date(NOW).toISOString() }, meta: {}, rows, ...more });
+  const w = await openWindow(browser, "now", HTML, { alerts: alertsOf(ROWS), files, rail: (ws) => ws.send(JSON.stringify({ v: 1, k: "ctl", t: "hello", ep: 1, sq: 0, at: NOW, topics: ["fl"], meta: {}, rows: [] })) });
   try {
     await ready(w.page);
+    for (let i = 0; i < 100 && !w.socket(); i++) await w.page.waitForTimeout(100);
+    if (!w.socket()) return ["the page never opened the rail"];
+    w.socket().send(frame(1, [{ ...ROWS[2], id: "a", ts: NOW - 9e4 }], { snap: true }));
+    await w.page.waitForTimeout(600);
+    w.socket().send(frame(2, [{ ...late, id: "b", ts: NOW - 2e4 }]));
     const came = await w.page.waitForFunction(() => /SYA999/.test((document.querySelector('#pwHost .lx-tb .lx-tr .lx-tc[data-k="t"]') || { textContent: "" }).textContent), null, { timeout: 8000 }).then(() => true).catch(() => false);
     const v = await seen(w.page);
     if (!came) bad.push("a print from the rail does not reach the top of the list");
