@@ -35,7 +35,7 @@ function withEdits(base, edits) {
 const posix = (p) => p.split(path.sep).join("/");
 const isModule = (f) => /\.(?:m?js)$/.test(f);
 const GRAPH_ROOTS = /^(?:worker\.js|shared\/|server\/|scripts\/)/;
-const UNFOLLOWABLE = ["scripts/launch-readiness.mjs", "scripts/render-preview.mjs"];
+const UNFOLLOWABLE = ["scripts/build-flows-sheets.mjs", "scripts/launch-readiness.mjs", "scripts/render-preview.mjs"];
 
 function graph(tree) {
   const set = new Set(tree.files);
@@ -421,6 +421,7 @@ const real = run(realTree);
   deep(real.leaf, [], "the declared leaves import exactly their declared set");
   const dynamicLiteral = real.g.nodes.filter((f) => (real.g.edges.get(f) || []).some((e) => e.dynamic));
   ok(dynamicLiteral.length >= 1, `${dynamicLiteral.length} modules use a literal dynamic import(), and the cycle walk follows them`);
+  deep(parseImports('export const STAGES = [{"title":"Choose the year to measure from","skillIds":[]}];\nexport { a } from "./a.js";', "x").map((i) => i.spec), ["./a.js"], "a title that ends in from is a lesson's name and no import");
 }
 
 {

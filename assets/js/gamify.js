@@ -108,12 +108,14 @@
     },
     paint() {
       const s = read();
+      const part = (name, count, one, many) => {
+        const span = document.createElement("span"), figure = document.createElement("b");
+        span.className = name; span.dataset.n = String(count); figure.textContent = String(count);
+        span.append(figure, " " + (count === 1 ? one : many));
+        return span;
+      };
       document.querySelectorAll("[data-gamify]").forEach((el) => {
-        const points = document.createElement("span");
-        points.className = "gpts"; points.title = "Points"; points.textContent = "★ " + (s.points || 0);
-        const streak = document.createElement("span");
-        streak.className = "gstreak"; streak.title = "Day streak"; streak.textContent = "🔥 " + (s.streak || 0);
-        el.replaceChildren(points, streak);
+        el.replaceChildren(part("gpts", s.points || 0, "point", "points"), part("gstreak", s.streak || 0, "day in a row", "days in a row"));
       });
       if (window.FX && window.FX.setStreakState) {
         document.querySelectorAll("[data-gamify] .gstreak").forEach((el) => window.FX.setStreakState(el, (s.streak || 0) > 0 ? "lit" : "none"));

@@ -29,7 +29,7 @@ const names = (over = {}) => buildNames({ at: NOW, session: "2026-08-24", names:
 
 const browser = await chromium.launch();
 
-async function world({ html, url, mutate = {}, list = names(), holdNames = false, noLogo = [], forced = false, viewport = { width: 1280, height: 800 } }) {
+async function world({ html, url, mutate = {}, list = names(), holdNames = false, holdLogos = false, noLogo = [], forced = false, viewport = { width: 1280, height: 800 } }) {
   const ctx = await browser.newContext({ viewport, forcedColors: forced ? "active" : "none" });
   const page = await ctx.newPage();
   const errors = [];
@@ -37,6 +37,8 @@ async function world({ html, url, mutate = {}, list = names(), holdNames = false
   const asked = { names: 0, logo: [] };
   let release = null;
   const gate = holdNames ? new Promise((r) => { release = r; }) : Promise.resolve();
+  let paint = null;
+  const drawn = holdLogos ? new Promise((r) => { paint = r; }) : Promise.resolve();
   const api = {
     card, summary: { status: "pending" }, "card-x": { status: "pending" }, hist: { status: "pending" }, tape: { status: "pending" }, meta: { status: "pending" }, events: { status: "pending", rows: [] },
     now: { serverNow: NOW, phase: { phase: "closed", session: card.sessionDate, trading: false, endsAt: null }, keys: {} },
@@ -57,6 +59,7 @@ async function world({ html, url, mutate = {}, list = names(), holdNames = false
     if (u.pathname === "/flows/logo") {
       const t = u.searchParams.get("t");
       asked.logo.push(t + "@" + u.searchParams.get("v"));
+      await drawn;
       if (noLogo.includes(t) || t === "SYX103") return route.fulfill({ status: 404, contentType: "application/json", body: '{"error":{"code":"not_found"}}' });
       return route.fulfill({ contentType: "image/png", body: PNG });
     }
@@ -69,7 +72,7 @@ async function world({ html, url, mutate = {}, list = names(), holdNames = false
   });
   await page.routeWebSocket(/\/api\/rt\/ws/, (ws) => ws.close({ code: 4011, reason: "off" }));
   await page.goto("https://example.test" + url, { waitUntil: "load" });
-  return { page, asked, errors, release: () => release && release(), close: () => ctx.close() };
+  return { page, asked, errors, release: () => release && release(), draw: () => paint && paint(), close: () => ctx.close() };
 }
 
 const BARE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>marks</title>
@@ -95,7 +98,7 @@ const markFacts = (page, t) => page.evaluate((t) => {
 async function helperBattery(mutate = {}) {
   const bad = [];
   const rule = (name, pass) => { if (pass !== true) bad.push(name); };
-  const w = await world({ html: BARE, url: "/bare", mutate, holdNames: true });
+  const w = await world({ html: BARE, url: "/bare", mutate, holdNames: true, holdLogos: true });
   try {
     await w.page.waitForFunction(() => window.FlowsUI && window.FlowsUI.asset, null, { timeout: 8000 });
     rule("kernel: the helper is added and the kernel keeps what it had", await w.page.evaluate(() => typeof FlowsUI.asset.mark === "function" && typeof FlowsUI.freshness === "function" && Object.isFrozen(FlowsUI) && Object.isFrozen(FlowsUI.asset)));
@@ -113,15 +116,19 @@ async function helperBattery(mutate = {}) {
     const belowBefore = early.below;
     w.release();
     await w.page.waitForFunction(() => FlowsUI.asset.status() === "ok", null, { timeout: 8000 });
-    await w.page.waitForFunction(() => { const i = document.querySelector('#row .ui-logo[data-t="SYX101"] img'); return i && i.complete && i.naturalWidth > 0; }, null, { timeout: 8000 }).catch(() => {});
+    await w.page.waitForFunction(() => document.querySelector('#row .ui-logo[data-t="SYX101"] img'), null, { timeout: 8000 }).catch(() => {});
+    const coming = await markFacts(w.page, "SYX101");
+    rule("on its way: the monogram stands on its tint until the image can be painted, never an empty light tile", coming.text === "SY" && coming.bg === early.bg && coming.img !== null && coming.img.natural === 0 && coming.w === 40 && coming.h === 40);
+    w.draw();
+    await w.page.waitForFunction(() => { const m = document.querySelector('#row .ui-logo[data-t="SYX101"]'), i = m && m.querySelector("img"); return i && i.complete && i.naturalWidth > 0 && !m.dataset.wait; }, null, { timeout: 8000 }).catch(() => {});
     await w.page.waitForFunction(() => document.querySelector('#row .ui-logo[data-t="SYX103"]').dataset.state === "mono" || !document.querySelector('#row .ui-logo[data-t="SYX103"] img'), null, { timeout: 8000 }).catch(() => {});
     const late = await markFacts(w.page, "SYX101");
-    rule("arrived: the mark made before the list is now the image, from the site's own route at the list's version", late.state === "img" && late.img !== null && late.img.src === "/flows/logo?t=SYX101&v=77" && late.img.natural === 96);
+    rule("arrived: the mark made before the list is now the image, from the site's own route at the list's version", late.state === "img" && late.img !== null && late.img.src === "/flows/logo?t=SYX101&v=77" && late.img.natural === 96 && late.text === "");
     rule("arrived: nothing moved and the box is the same square", late.w === 40 && late.h === 40 && late.below === belowBefore);
     rule("arrived: the image is decorative, lazy and states its size", late.img !== null && late.img.alt === "" && late.img.w === 40 && late.img.h === 40 && late.img.loading === "lazy");
     rule("arrived: an image stands on the light tile, not on the tint", late.bg === "rgb(243, 245, 249)");
     rule("arrived: a logo the pipeline has not framed keeps its padding inside the tile", late.fit === null && late.imgPad > 3 && late.imgFit === "contain");
-    await w.page.waitForFunction(() => { const i = document.querySelector('#row .ui-logo[data-t="SYX105"] img'); return i && i.complete && i.naturalWidth > 0; }, null, { timeout: 8000 }).catch(() => {});
+    await w.page.waitForFunction(() => { const m = document.querySelector('#row .ui-logo[data-t="SYX105"]'), i = m && m.querySelector("img"); return i && i.complete && i.naturalWidth > 0 && !m.dataset.wait; }, null, { timeout: 8000 }).catch(() => {});
     const framed = await markFacts(w.page, "SYX105");
     rule("arrived: a framed logo fills its box edge to edge, clipped by the box's own curve", framed.state === "img" && framed.fit === "full" && framed.imgPad === 0 && framed.imgFit === "cover" && framed.w === 40 && framed.h === 40 && framed.overflow === "hidden");
     const none = await markFacts(w.page, "SYX102");
@@ -239,6 +246,8 @@ const HELPER_PLANTS = [
   ["the image is asked without its version", { [HELPER]: (s) => once(s, '+ "&v=" + v;', ";") }],
   ["the box is not reserved", { [SHEET]: (s) => once(s, "inline-size: var(--logo); block-size: var(--logo);", "") }],
   ["an image stands on the tint", { [SHEET]: (s) => once(s, '.ui-logo[data-state="img"] { background: var(--logo-tile); }', "") }],
+  ["the light tile stands empty while the image is on its way", { [HELPER]: (s) => once(s, "el.replaceChildren(under, img);", "delete el.dataset.wait; el.replaceChildren(img);") }],
+  ["the monogram stays under a painted image", { [HELPER]: (s) => once(s, "delete el.dataset.wait; under.remove(); };", "delete el.dataset.wait; };") }],
   ["the mark is announced to a screen reader", { [HELPER]: (s) => once(s, 'el.setAttribute("aria-hidden", "true");', "") }],
   ["a name is written as markup", { [HELPER]: (s) => once(s, "var nm = typeof body.nm[i] === \"string\" && body.nm[i] ? body.nm[i] : null;", "var nm = typeof body.nm[i] === \"string\" && body.nm[i] ? body.nm[i].replace(/<[^>]*>/g, \"\") : null;") }],
   ["the image is not lazy", { [HELPER]: (s) => once(s, 'img.loading = "lazy";', 'img.loading = "eager";') }],
@@ -251,7 +260,7 @@ for (const [title, mutate] of HELPER_PLANTS) {
   ok((await helperBattery(mutate)).length > 0, "PLANTED WRONG BUILD in the helper, " + title + ": a rule fails");
 }
 const TICKER_PLANTS = [
-  ["the head never repaints its name", { [TICKER]: (s) => once(s, "      sub.replaceChildren(...[heroName(card), kindTag(card)].filter(Boolean));\n    });", "    });") }],
+  ["the head never repaints its name", { [TICKER]: (s) => once(s, "      sub.replaceChildren(...[heroName(card), kindTag(card)].filter(Boolean)); sub.title = heroName(card);\n    });", "    });") }],
   ["the head draws no mark", { [TICKER]: (s) => once(s, "      if (old) old.replaceWith(logo); else head.before(logo);", "") }],
   ["the head's mark is the wrong size", { [TICKER]: (s) => once(s, "A.mark(card.ticker, { size: 40 })", "A.mark(card.ticker, { size: 18 })") }],
   ["the head keeps the card's name when the list has one", { [TICKER]: (s) => once(s, "(UI.asset && UI.asset.name(card.ticker)) || card.nm", "card.nm") }],

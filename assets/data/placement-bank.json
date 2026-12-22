@@ -47,7 +47,7 @@
       "difficulty": "foundation",
       "type": "fill",
       "prompt": "Subtracting each unit's time mean from its observations is called the ___ transformation.",
-      "accept": ["within", "within transformation", "demeaning", "fixed effects", "fixed-effects"],
+      "accept": ["within", "within transformation", "demeaning", "fixed effects", "fixed-effects", "within-group", "within group", "within-unit", "de-meaning", "fixed effect", "fixed-effect"],
       "displayAnswer": "within transformation",
       "explanation": "The within transformation removes every time-invariant unit effect by demeaning each variable within the unit. The fixed-effects slope is then identified from within-unit variation."
     },
@@ -62,10 +62,10 @@
         "Each variable may depend on lags of every variable in the system",
         "Granger causality is predictive precedence, not automatic structural causation",
         "A significant lag coefficient proves that an intervention on that variable changes the outcome",
-        "Stability depends on the roots or companion-matrix eigenvalues lying inside the unit circle"
+        "Stability needs every eigenvalue of the companion matrix inside the unit circle"
       ],
       "answers": [0, 1, 3],
-      "explanation": "A reduced-form VAR models joint lag dynamics and supports prediction. Granger tests concern incremental forecast content. Structural causal interpretation requires additional identifying assumptions, while stability is governed by the system's roots rather than one coefficient in isolation."
+      "explanation": "A reduced-form VAR models joint lag dynamics and supports prediction. Granger tests concern incremental forecast content. Structural causal interpretation requires additional identifying assumptions, while stability is a matter of all the companion matrix's eigenvalues and not of one coefficient."
     },
     {
       "id": "logit-odds-ratio",
@@ -194,7 +194,7 @@
       "difficulty": "advanced",
       "type": "fill",
       "prompt": "In efficient GMM, if S is the covariance matrix of the sample moments, the optimal weighting matrix is ___.",
-      "accept": ["S^-1", "S⁻¹", "inverse of S", "S inverse", "inverse moment covariance", "inverse of the moment covariance matrix"],
+      "accept": ["S^-1", "S⁻¹", "inverse of S", "S inverse", "inverse moment covariance", "inverse of the moment covariance matrix", "S^(-1)", "inv(S)", "inverse of the covariance matrix", "inverse of the moment covariance", "inverse covariance matrix"],
       "displayAnswer": "S⁻¹, the inverse moment-covariance matrix",
       "explanation": "Efficient GMM weights moments by the inverse of their covariance matrix. This downweights noisy moment combinations and accounts for correlation across moments."
     }
