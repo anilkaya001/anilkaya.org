@@ -102,20 +102,18 @@
   const facts = (pairs) => h("dl", { class: "st-kv" }, ...pairs.flatMap(([k, v]) => [h("dt", null, k), h("dd", null, v)]));
   const why = (items) => (items.length ? h("ul", { class: "st-why" }, ...items.map((t) => h("li", null, t))) : null);
   const SIG = new WeakMap();
-  const REST = ":scope > .st-rest";
   const fill = (el, ...kids) => {
     if (!el) return;
     const next = kids.filter(Boolean);
-    const cur = [...el.childNodes].filter((n) => !(n.classList && n.classList.contains("st-rest")));
+    const cur = [...el.childNodes];
     const t = document.activeElement;
     const k = el.contains(t) && t.getAttribute("aria-label");
     const y = k && t.scrollTop;
-    const tail = el.querySelector(REST);
     next.forEach((n, i) => {
       const s = n.outerHTML;
       if (cur[i] && SIG.get(cur[i]) === s) return;
       SIG.set(n, s);
-      if (cur[i]) cur[i].replaceWith(n); else el.insertBefore(n, tail);
+      if (cur[i]) cur[i].replaceWith(n); else el.append(n);
     });
     cur.slice(next.length).forEach((n) => n.remove());
     const n = k && [...el.querySelectorAll("[aria-label]")].find((x) => x.getAttribute("aria-label") === k);
@@ -310,6 +308,7 @@
   }
 
   const dayOf = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? UI.F.day(String(v)) : v ? String(v) : DASH);
+  const everyOf = (ms, w) => [1, 2, 5, 10, 20, 30, 60, 120, 240, 480].map((m) => m * 6e4).find((step) => step / ms * w >= 58) || 288e5;
   const okBody = (key) => (S.D[key] && S.D[key].ok ? S.D[key].body : null);
   const whyOf = (key) => (S.D[key] ? S.D[key].reason || "not read" : "no read yet");
 
@@ -497,47 +496,13 @@
     return true;
   }
 
-  const mini = (label, heads, rows, what) => {
-    const body = h("tbody");
-    for (const r of rows) body.appendChild(h("tr", null, ...r.map((c, i) => (i === 0 ? h("th", { scope: "row" }, c) : h("td", null, c)))));
-    return h("table", { class: "st-mt", "aria-label": label, "data-what": what || null }, h("thead", null, h("tr", null, ...heads.map((t) => h("th", { scope: "col" }, t)))), body);
-  };
-  const rest = () => null;
-  function fit(el) {
-    if (!el) return;
-    const list = [...el.querySelectorAll("table.st-mt[data-what]")].filter((t) => t.tBodies[0]).map((t) => ({ t, rows: [...t.tBodies[0].rows], n: t.tBodies[0].rows.length, what: t.getAttribute("data-what") }));
-    if (!list.length) return;
-    const note = el.querySelector(REST) || h("p", { class: "st-rest" });
-    el.append(note);
-    const place = () => {
-      for (const x of list) { x.rows.forEach((r, i) => { r.hidden = i >= x.n; }); x.t.hidden = x.n === 0; }
-      const cut = list.filter((x) => x.n < x.rows.length);
-      note.textContent = cut.length ? cut.map((x) => "+" + (x.rows.length - x.n) + " more " + (x.rows.length - x.n === 1 ? x.what.replace(/s$/, "") : x.what)).join(", ") + " in Details" : "";
-      note.hidden = !cut.length;
-    };
-    place();
-    while (el.scrollHeight > el.clientHeight + 1) {
-      const last = list.filter((x) => x.n > 0).pop();
-      if (!last) break;
-      last.n--;
-      place();
-    }
-  }
-  const fitAll = () => {
-    for (const id of ["cVendor", "cAi", "cPlat", "cLimits", "lFeeds", "lStored", "lTime", "kStore", "kDeep"]) {
-      const el = $(id);
-      if (el && el.offsetParent !== null) fit(el);
-    }
-  };
-  const line = (text) => h("p", { class: "st-line" }, text);
-
   const NAMES = { rail: "rail", ops: "ops view", opsAi: "model block", cover: "coverage", hb: "heartbeat", series: "quote ages", meta: "nightly record", ready: "readiness", ai: "model spend" };
   const badOf = (k) => { const r = S.D[k]; return !r ? null : !r.ok ? (r.off ? null : r.reason) : k === "ready" && !readyBody(r) ? "unexpected shape" : null; };
 
   const kit = {
     h, DASH, num, whole, count, viaWord, cardsOf, cardsLine, clock, clockSec, trt, span, ago, share, bytes, usd, median, chip, stateChip, table, facts, why, fill, unread,
-    lagOf, lagReason, engineCards, engineData, paintAi, mini, rest, line, capOf, vendorReading, vendorTurn, vendorWindow, sameDay, okBody, whyOf, EVENT, BASIS, TOPIC_NAME, SWITCH_EFFECT, DISPATCH,
-    dayOf, landing, landedSaid, names: NAMES, badOf, state: () => S, panels: {},
+    lagOf, lagReason, engineCards, engineData, paintAi, capOf, vendorReading, vendorTurn, vendorWindow, sameDay, okBody, whyOf, EVENT, BASIS, TOPIC_NAME, SWITCH_EFFECT, DISPATCH,
+    dayOf, landing, landedSaid, everyOf, names: NAMES, badOf, state: () => S, panels: {},
     attach(panels) {
       Object.assign(kit.panels, panels);
       paint();
@@ -578,7 +543,6 @@
       kit.panels[S.tab](now);
     }
     paintHeader(now);
-    fitAll();
   }
 
   function nextDelay(key) {

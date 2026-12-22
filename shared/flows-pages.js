@@ -1707,7 +1707,6 @@ export function strategyPage({ username = "" } = {}) {
 export const FLOWS_SPRITE = SPRITE;
 
 export function statusPage({ username = "" } = {}) {
-  const wait = `<p class="st-miss">Reading…</p>`;
   const later = `<p class="st-miss">Loads when this tab opens.</p>`;
   const dlg = (id, title, parts) => `
     <dialog class="st-dlg" id="${id}Dlg" aria-labelledby="${id}DT">
@@ -1765,15 +1764,17 @@ export function statusPage({ username = "" } = {}) {
     </section>${dlg("hEng", "Engines", [["stEng", "Engine detail"]])}${dlg("hRail", "Real-time rail", [["stRail", "Rail detail"]])}${dlg("hNight", "Nightly run", [["stNight", "Nightly stage ledger"]])}${dlg("hSw", "Switches", [["stSw", "All switches"]])}`)}${panel("capacity", true, `
 ${pane("cVendor", "Feed calls", `<div id="cVendor">${later}</div>
       <div class="lx-plot lx-bleed sw-plot" id="cLoad"></div>
-      <div class="sw-two"><div class="sw-col">${list("cCallers")}</div><div class="sw-col">${list("cOps", true)}</div></div>`, detail("cVendor", "Details", "feed calls"))}
+      <div class="sw-two"><div class="sw-col">${list("cCallers", true)}</div><div class="sw-col">${list("cOps", true)}</div></div>`, detail("cVendor", "Details", "feed calls"))}
 ${pane("cAi", "Model day", `<div class="sw-gauges" id="cAi">${later}</div>
       ${list("cSurf")}<p class="st-miss" id="cSurfNone" hidden></p>`, detail("cAi", "Details", "model day"))}
-${pane("cLimits", "Limits", `<div id="cLimitsNone">${later}</div>${list("cLimits", true)}`, detail("cLimits", "Details", "limits"))}${dlg("cVendor", "Feed calls", [["stConsumers", "Feed calls by consumer"], ["stMix", "Nightly calls by operation"]])}${dlg("cAi", "Model day", [["stAi", "Model spend by model"], ["stOutcomes", "Model outcomes"]])}${dlg("cLimits", "Limits", [["stLimits", "Limits enforced today"], ["stMeters", "All meters"], ["stPlan", "Plan lines and sources"]])}`)}${panel("latency", true, `
+${pane("cLimits", "Limits", `<div id="cLimitsNone">${later}</div>${list("cLimits", true)}`, detail("cLimits", "Details", "limits"))}
+${pane("cDays", "The key, session by session", `<div class="lx-plot lx-bleed sw-plot" id="cDays"></div>`)}${dlg("cVendor", "Feed calls", [["stConsumers", "Feed calls by consumer"], ["stMix", "Nightly calls by operation"]])}${dlg("cAi", "Model day", [["stAi", "Model spend by model"], ["stOutcomes", "Model outcomes"]])}${dlg("cLimits", "Limits", [["stLimits", "Limits enforced today"], ["stMeters", "All meters"], ["stPlan", "Plan lines and sources"]])}`)}${panel("latency", true, `
 ${pane("lSession", "How old a price was", `<p class="st-miss" id="stSessionNone">Loads when this tab opens.</p><div class="lx-plot lx-bleed sw-plot" id="stSession"></div>`, detail("lSession", "Details", "price ages"), "stSessionRead")}
-${pane("lStored", "Stored feeds", `<p class="st-miss" id="lStoredNone">Loads when this tab opens.</p>${list("lStored")}`, detail("lStored", "Details", "stored feeds"))}
-${pane("lFeeds", "The rail", `<p class="st-miss" id="lFeedsNone">Loads when this tab opens.</p>${list("lFeeds")}<dl class="sw-kv" id="lTime"></dl>`, detail("lFeeds", "Topics", "rail topics") + detail("lTime", "Engines", "engines and socket"))}${dlg("lFeeds", "The rail", [["stFeeds", "Lag, topic by topic"]])}${dlg("lSession", "How old a price was", [["stSessionTbl", "Every pass"]])}${dlg("lStored", "Stored feeds", [["stStored", "Every stored feed"]])}${dlg("lTime", "Engines and socket", [["stTiming", "Engines' timing"], ["stSocket", "Socket upstream"], ["stBrowser", "This browser"]])}`)}${panel("coverage", true, `
-${pane("kStore", "The night as it was written", `<div id="kStoreNone">${later}</div><div class="lx-plot lx-bleed sw-plot" id="kStore"></div>`, "", "kStoreRead")}
-${pane("kKeys", "Payloads", list("kKeys", true), detail("kStore", "Details", "every payload"))}
+${pane("lStored", "Stored feeds", `<p class="st-miss" id="lStoredNone">Loads when this tab opens.</p>${list("lStored", true)}`, detail("lStored", "Details", "stored feeds"))}
+    <div class="st-side">${pane("lFeeds", "The rail", `<p class="st-miss" id="lFeedsNone">Loads when this tab opens.</p>${list("lFeeds")}<dl class="sw-kv" id="lTime"></dl>`, detail("lFeeds", "Topics", "rail topics") + detail("lTime", "Engines", "engines and socket"))}
+${pane("lReads", "This page's reads", list("lReads", true))}</div>${dlg("lFeeds", "The rail", [["stFeeds", "Lag, topic by topic"]])}${dlg("lSession", "How old a price was", [["stSessionTbl", "Every pass"]])}${dlg("lStored", "Stored feeds", [["stStored", "Every stored feed"]])}${dlg("lTime", "Engines and socket", [["stTiming", "Engines' timing"], ["stSocket", "Socket upstream"], ["stBrowser", "This browser"]])}`)}${panel("coverage", true, `
+${pane("kStore", "What the night wrote", `<div id="kStoreNone">${later}</div><div class="lx-plot lx-bleed sw-plot" id="kStore"></div>`, "", "kStoreRead")}
+${pane("kKeys", "Payloads", `<div class="sw-pair">${list("kKeys")}${list("kRest")}</div><span class="ui-more pw-more" id="kKeysMore" hidden></span>`, detail("kStore", "Details", "every payload"))}
 ${pane("kNight", "Names", `<div class="sw-strip sw-names" id="kNames" role="img" aria-label="The universe by how each name's card was built"></div><div id="kNight">${later}</div>`, detail("kDeep", "Details", "deepening rotation"))}${dlg("kStore", "Payloads", [["stCover", "Every stored key"]])}${dlg("kDeep", "Names", [["stDeep", "Deepening rotation"]])}`)}
   </div>
   </div>
