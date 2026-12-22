@@ -47,7 +47,7 @@ const index = SCREEN_GROUPS.map(([g, name], i) =>
 export function screenBody(glyph, version = (path) => path) {
   return `
   <div class="sc" id="sc" data-state="loading">
-    <header class="sc-top" data-fx-hero>
+    <header class="sc-top" data-fx-hero data-fx-row>
       <div class="sc-id"><h1 id="fxTitle">Screener</h1><p class="sc-stamp" id="scStamp"></p></div>
       <div class="sc-ask" role="search" id="scAsk">
         <div class="sc-box">${glyph("search")}<input id="scQ" type="text" inputmode="search" enterkeyhint="done" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="400" role="combobox" aria-label="Describe the names you want" aria-expanded="false" aria-controls="scSug" aria-autocomplete="list" aria-describedby="scSaid" placeholder="iv percentile under 20, no report in ${HORIZON_SESSIONS}, tech"><kbd aria-hidden="true">/</kbd><button type="button" class="sc-x-b" id="scQx" aria-label="Clear the words" hidden>${glyph("x")}</button></div>

@@ -3,7 +3,8 @@ import path from "node:path";
 import { boot, Ev } from "./page-dom.mjs";
 import { ORIGIN, ROOT, freshHeaders, pageHTML, worldOf } from "./screen-page.mjs";
 import { LEAN, LIVE, OPEN, TRUTH, WORDY, WORLD, cellText, filtersOf, findingsOf, middleText, namesOf, outUndated, place, said, sinceText } from "./screen-scenarios.mjs";
-import { answer, nearly, placeIn } from "./screen-oracle.mjs";
+import { answer, compareBy, nearly, placeIn } from "./screen-oracle.mjs";
+import { drawer } from "./screen-world.mjs";
 import { printFilter, printQuery } from "../../shared/flows-screen-query.js";
 import { NAMED_SCREENS } from "../../shared/flows-screen-named.js";
 import { MEASURES } from "../../shared/flows-screen-measures.js";
@@ -897,6 +898,41 @@ async function nearby(o) {
   return finish(b, hand);
 }
 
+const PHRASES = ["iv percentile under 20", "rsi over 60", "tech", "energy or utilities", "not healthcare", "no report in 21", "report within 5 sessions", "top 10 by market cap", "bottom 5% iv rank", "price 20 to 60", "si over 2, tech", "option spread under 10%", "moves with " + U.t[5], "banana", "iv percentile under 1, rsi over 90", "delta over 2%", "up more than 1 typical day", "ivp", U.t[9], "insiders buying over $1m", "ivp 10-30; financials"];
+
+async function wander(o) {
+  const b = book(), met = { near: 0, none: 0, live: 0 };
+  for (const seed of [212, 7, 41]) {
+    const d = drawer(seed), hand = seed === 41, p = await openPage(o, { size: hand ? [390, 844] : [1440, 900], touch: hand }), log = [];
+    const on = (el, key, more = {}) => el.dispatchEvent(new Ev("keydown", { key, bubbles: true, ...more })), some = (s) => { const l = p.$$(s).filter((e) => !e.hidden && !e.closest("[hidden]")); return l.length ? d.pick(l) : null; }, hit = (s) => { const e = some(s); if (e) p.press(e); return e && (e.getAttribute("aria-label") || e.textContent).slice(0, 40); };
+    const enter = () => on(p.$("#scQ"), "Enter"), away = () => { on(p.$("#scQ"), "Escape"); on(p.$("#scQ"), "Escape"); };
+    const ways = {
+      say: () => { const q = d.pick(PHRASES); p.type(q); if (d.chance(0.6)) enter(); else if (d.chance(0.5)) away(); else p.$("#scT").focus(); return q; },
+      change: () => { const was = hit(".sc-chip .sc-ct"); if (!was) return ""; if (d.chance(0.6)) p.type(d.pick(PHRASES)); if (d.chance(0.6)) enter(); else away(); return was; },
+      drop: () => hit(".sc-chip .sc-cx"), sector: () => hit(".sc-sec"), named: () => hit(".sc-pill"), measure: () => hit(".sc-m .sc-mn"), prices: () => hit(".sc-on button"), clear: () => hit(".sc-clear"), row: () => hit("#scRows tr .c-m"), near: () => hit(".sc-near tbody tr .c-m"), partner: () => hit("#scPeek .sc-kb"), link: () => hit(".sc-do .sc-link"), line: () => hit(".sc-pk .sc-p"),
+      order: () => { const e = some("#scHead [data-k]"); if (e) e.dispatchEvent(new Ev("click", { bubbles: true, shiftKey: d.chance(0.3) })); return e && e.dataset.k; },
+      slide: () => { const e = some('.sc-m [role="slider"]'), k = d.pick(["ArrowRight", "ArrowLeft", "Home", "End", "PageUp", "PageDown"]); for (let i = 0; e && i < 6; i++) on(e, k); return e && e.getAttribute("aria-label") + " " + k; },
+      walk: () => { p.$("#scT").focus(); for (let i = 0; i < 3; i++) on(p.doc.activeElement, d.pick(["ArrowDown", "ArrowDown", "End", "ArrowUp", "Escape"])); return ""; },
+      back: () => { p.history.back(); return ""; }, forward: () => { p.history.forward(); return ""; }, shut: () => { if (p.$("#scSheet").open) p.press("#scSheetX"); return ""; },
+    };
+    for (let s = 0; s < 30; s++) {
+      const way = d.pick(Object.keys(ways));
+      log.push(`${way} ${ways[way]() || ""}`.trim());
+      await p.still();
+      if (p.$$(".sc-chip[data-draft]").length) continue;
+      const h = new URLSearchParams(p.location.hash.slice(1)), live2 = h.get("on") === "live", truth = live2 ? LIVE : TRUTH, all = filtersOf(h.get("q") || ""), f = all.filter((x) => x.kind !== "near" || truth.u.t.includes(x.t)), sort = (h.get("sort") || "mcap:-1").split(",").map((x) => ({ k: x.split(":")[0], d: Number(x.split(":")[1]) }));
+      if (sort.some((x) => x.k === "nm")) continue;
+      const pass = answer(truth, f).pass.sort((x, y) => compareBy(truth, sort, x, y)).map((i) => truth.u.t[i]), what = live2 ? "live names" : "names", room = Math.floor(((hand ? 560 : 700) - (pass.length ? pass.length * (hand ? 52 : 28) : 128) - 40) / (hand ? 52 : 28)), close = f.length && room >= 3 ? nearly(truth, f, sort).slice(0, room).map((x) => truth.u.t[x.i]) : [];
+      met.near += close.length > 0; met.none += !pass.length; met.live += live2;
+      const got = [p.count(), p.chips().length, p.names(6), p.$(".sc-near").hidden ? [] : p.$$(".sc-near tbody tr").filter((r) => !r.hidden).map((r) => r.querySelector(".sc-tk").textContent)];
+      if (!b.same(got, [`${all.length ? `${pass.length} of ${truth.u.n}` : truth.u.n} ${what}`, all.length, pass.slice(0, 6), close], `the address, the count, the list and those nearly in it agree, walk ${seed}, step ${s}, ${p.hash()} after ${log.slice(-4).join(" > ")}`)) break;
+    }
+    finish(b, p);
+  }
+  b.must(met.near > 5 && met.none > 1 && met.live > 3, `the walks met short lists, empty ones and live prices: ${JSON.stringify(met)}`);
+  return b;
+}
+
 async function hostile(o) {
   const b = book(), bad = '<img src=x onerror="window.__hit=1">\u202egnp', p = await openPage(o, { world: { ...WORLD, names: { ...WORLD.names, nm: WORLD.names.nm.map(() => bad) } } });
   p.$("#scT").focus();
@@ -953,4 +989,4 @@ async function lights(o) {
   return finish(b, p);
 }
 
-export const WALKS = Object.freeze({ hostile, rest, words, doors, address, sorting, brush, keys, bars, table, look, lights, since, extras, live, states, menus, phone, nearby, hands });
+export const WALKS = Object.freeze({ hostile, rest, words, doors, address, sorting, brush, keys, bars, table, look, lights, since, extras, live, states, menus, phone, nearby, hands, wander });

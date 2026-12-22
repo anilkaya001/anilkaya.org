@@ -187,7 +187,8 @@ const PLANTS = [
   ["one screen takes every tap", "sheet", [["  .sc-hold { position: relative;", "  .sc-hold {"]], "phone"],
   ["the scatter's menus do not say which way they run", "sheet", [["left: 0; display: block; color: var(--label-3); font: var(--lx-f-micro); pointer-events: none;", "left: 0; display: none;"]], "phone"],
   ["focus cannot be seen", "sheet", [["\n.sc-top { display: flex;", "\n.flows-body .sc :focus-visible { outline: none; }\n.sc-top { display: flex;"]], "access", { pick: ["keys"] }],
-  ["the table's ring is cut by its panel", "sheet", [[".flows-body .sc-t:focus-visible { outline-offset: -2px; }\n", ""]], "access", { pick: ["keys"] }],
+  ["the table's ring is cut by its panel", "sheet", [[":is(.sc-t, .sc-gi, .sc-hb, .sc-tk, .sc-pl):focus-visible", ":is(.sc-gi, .sc-hb, .sc-tk, .sc-pl):focus-visible"]], "access", { pick: ["keys"] }],
+  ["the ring of a group's tab is cut by its panel", "sheet", [[":is(.sc-t, .sc-gi, .sc-hb, .sc-tk, .sc-pl):focus-visible", ":is(.sc-t, .sc-hb, .sc-tk, .sc-pl):focus-visible"]], "access", { pick: ["keys"] }],
   ["forced colours lose the bars", "sheet", [["  .sc { --sc-all: GrayText; --sc-lit: CanvasText; --sc-hand: Highlight; --sc-out: GrayText;", "  .sc { --sc-all: Canvas; --sc-lit: Canvas; --sc-hand: Canvas; --sc-out: Canvas;"]], "access", { pick: ["forced"] }],
 ];
 

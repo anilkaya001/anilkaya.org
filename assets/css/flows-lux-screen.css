@@ -143,7 +143,7 @@
 
 .sc .sc-main { position: relative; }
 .sc-t { --row: 28px; display: flex; flex: 1; flex-direction: column; width: 100%; min-height: 0; padding-top: 6px; font: 400 13px / 1 var(--font-text); }
-.flows-body .sc-t:focus-visible { outline-offset: -2px; }
+.flows-body .sc :is(.sc-t, .sc-gi, .sc-hb, .sc-tk, .sc-pl):focus-visible { outline-offset: -2px; }
 .flows-body .sc-t[aria-activedescendant]:focus-visible { outline: none; }
 .sc-t thead { display: block; flex: none; overflow: hidden; }
 .sc-t tbody { position: relative; display: block; flex: 1; min-height: 0; margin-bottom: var(--rest, 0px); overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--fill-1) transparent; }
@@ -170,7 +170,7 @@ th:hover .sc-off, .sc-off:focus-visible { opacity: 1; }
 .sc-t td.c-name { gap: 9px; overflow: visible; }
 .sc-mk { flex: none; width: 20px; height: 20px; }
 [data-bare] .sc-mk { display: none; }
-.sc-tk { min-width: 24px; color: var(--label-1); font-weight: 500; line-height: var(--row); text-decoration: none; }
+.sc-tk { min-width: 24px; margin: 0 -5px; padding: 0 5px; color: var(--label-1); font-weight: 500; line-height: var(--row); text-decoration: none; }
 .sc-tk:hover { color: var(--white-hot); }
 .sc-t td.c-nm { display: block; padding-right: 14px; color: var(--label-3); font: var(--lx-f-label); line-height: var(--row); text-overflow: ellipsis; }
 .sc-t td.c-sec { color: var(--label-3); font: var(--lx-f-label); }
@@ -405,7 +405,7 @@ th:hover .sc-off, .sc-off:focus-visible { opacity: 1; }
   .sc-hb { height: 44px; }
   .sc-t td.c-name { position: relative; display: grid; grid-template-rows: 1fr 1fr; grid-template-columns: 30px minmax(0, 1fr); gap: 3px 11px; padding-right: 10px; }
   .sc-mk { grid-area: 1 / 1 / 3 / 2; align-self: center; width: 30px; height: 30px; }
-  .sc-tk { position: absolute; inset: 0; padding: 7px 0 0 41px; line-height: 18px; }
+  .sc-tk { position: absolute; inset: 0; margin: 0; padding: 7px 0 0 41px; line-height: 18px; }
   .sc-co { grid-area: 2 / 2; align-self: start; overflow: hidden; color: var(--label-3); font: var(--lx-f-label); text-overflow: ellipsis; }
   .sc-t td.c-m[data-play] { background-position: right 8px bottom 10px; }
   .sc-map { flex: 0 0 46%; border-bottom: 1px solid var(--sep); }

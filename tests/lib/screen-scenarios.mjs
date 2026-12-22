@@ -1435,13 +1435,25 @@ async function access(browser, o, { axe, pick = null } = {}) {
   if (wants("keys")) {
     const s = await openScreen(browser, { ...o, world: WORLD, size: DESK, hash: "q=IV+percentile+under+50" }), { page } = s;
     await until(page, () => document.getElementById("scMapC"), null, "the scatter", b.bad);
-    const rings = [];
+    const rings = [], cut = [];
     await page.focus("#scQ");
     for (let i = 0; i < 26; i++) {
       await page.keyboard.press("Tab");
       const r = await page.evaluate(() => { const e = document.activeElement; if (!e || !e.closest("#sc")) return null; const c = getComputedStyle(e); return [e.id || e.className, c.outlineStyle !== "none" || /inset|0px 0px 0px/.test(c.boxShadow) || e.matches(".sc-t"), e.getAttribute("aria-label") || e.textContent.trim() || e.title]; });
       if (r) rings.push(r);
+      const lost = await page.evaluate(() => {
+        const e = document.activeElement, c = getComputedStyle(e), reach = c.outlineStyle === "none" ? 0 : parseFloat(c.outlineWidth) + parseFloat(c.outlineOffset), r = e.getBoundingClientRect();
+        if (!e.closest("#sc") || c.position === "absolute") return null;
+        for (let p = e.parentElement; p && p.id !== "sc"; p = p.parentElement) {
+          const s = getComputedStyle(p), q = p.getBoundingClientRect();
+          if (s.overflowY !== "visible" && Math.max(q.top - r.top + reach, r.bottom + reach - q.bottom) > 0.9) return `${e.id || e.className} by ${p.id || p.className || p.tagName}`;
+          if (s.position === "absolute") return null;
+        }
+        return null;
+      });
+      if (lost) cut.push(lost);
     }
+    b.same([...new Set(cut)], [], "no focus ring is cut by the panel it stands in");
     b.must(rings.length > 12, `the keyboard reaches the page's parts: ${rings.length}`);
     b.same(rings.filter((r) => !r[1]).map((r) => r[0]), [], "each control shows its focus");
     b.same(rings.filter((r) => !r[2]).map((r) => r[0]), [], "and has a name");

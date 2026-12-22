@@ -14,7 +14,7 @@ import { census, censusFaults } from "./lib/optics-world.mjs";
 import * as G from "../shared/flows-g2.js";
 import { buildGlass, parseRules, spreadIs, GLASS_LENSES, GLASS_RIMS } from "../scripts/build-flows-glass.mjs";
 import { fakeD1 } from "./lib/d1-fake.mjs";
-import { audit, focusAudit, pressTab, PHONE, scrollsAt, sheetProblems, tabNames, TABLISTS, VIEWPORTS } from "./lib/design2-audit.mjs";
+import { audit, focusAudit, pressTab, PHONE, PHONE_LIST, scrollsAt, sheetProblems, tabNames, TABLISTS, VIEWPORTS } from "./lib/design2-audit.mjs";
 import { measureText, low } from "./lib/glass-world.mjs";
 import { loadMutated } from "./truth/mutants.mjs";
 
@@ -275,7 +275,8 @@ function layoutFaults(m, spec, width, errors) {
   if (m.h1 !== 1) bad.push(`${m.h1} h1 elements`);
   if (m.sw > m.iw) bad.push(`horizontal scroll of ${m.sw - m.iw}px`);
   if (!scrollsAt(spec.id, width) && m.sh > m.ih + 1) bad.push(`page scroll of ${m.sh - m.ih}px on a one-screen page`);
-  if (width < PHONE && m.rolls.length) bad.push(`a scroll inside the phone's one column: ${m.rolls.slice(0, 3).join(" | ")}`);
+  const rolls = PHONE_LIST[spec.id] ? m.rolls.filter((r) => !r.includes(PHONE_LIST[spec.id] + " ")) : m.rolls;
+  if (width < PHONE && rolls.length) bad.push(`a scroll inside the phone's one column: ${rolls.slice(0, 3).join(" | ")}`);
   if (m.clipped.length) bad.push(`clipped: ${m.clipped.slice(0, 3).join(" | ")}`);
   if (m.small.length) bad.push(`targets under 24px: ${m.small.slice(0, 4).join(" | ")}`);
   if (errors.length) bad.push(`page error: ${errors[0]}`);
