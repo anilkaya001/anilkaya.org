@@ -56,6 +56,7 @@
 .lb-still .fm-room { position: absolute; inset: 0; height: 100%; }
 .lb-tri { position: absolute; z-index: 1; right: 0; top: 100%; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding-left: var(--s-16); font: var(--t-13); transition: color 160ms linear; }
 .lb-tri::before { content: ""; width: 11px; height: 11px; background: currentColor; -webkit-mask: var(--g-play) center / contain no-repeat; mask: var(--g-play) center / contain no-repeat; }
+.lb-play:not([data-play]) .lb-tri { display: none; }
 .lb-play:hover { color: var(--white-hot); }
 .model-card { position: relative; display: block; padding-top: 10px; text-decoration: none; }
 .model-card h3 { padding-right: 64px; font: 500 17px / 24px var(--font-text); letter-spacing: -0.01em; }

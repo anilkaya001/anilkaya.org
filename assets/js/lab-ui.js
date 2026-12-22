@@ -48,11 +48,12 @@
     return `/lab/${encodeURIComponent(topic.slug)}/${index > 0 ? `#s${index}` : ""}`;
   }
 
-  const films = () => !!(window.Light && typeof window.Light.play === "function");
+  const filmed = (topic) => !!(window.Light && typeof window.Light.play === "function" && (window.Light.ideas || []).some((idea) => idea.id === topic.id));
   function playable(link, topic) {
-    link.href = `/lab/${topic.slug}/#play`;
-    link.dataset.play = topic.id;
-    link.setAttribute("aria-label", "Play the idea of " + topic.title);
+    const on = filmed(topic);
+    link.href = `/lab/${topic.slug}/${on ? "#play" : ""}`;
+    if (on) link.dataset.play = topic.id; else delete link.dataset.play;
+    link.setAttribute("aria-label", (on ? "Play the idea of " : "Open ") + topic.title);
     return link;
   }
 
@@ -196,12 +197,12 @@
     const cta = $("heroPrimaryCta"), aside = $("skyAside"), back = $("skyBack"), note = $("skyNote"), play = $("skyPlay");
     const skill = view.skill && skillById[view.skill], path = !skill && view.path;
     const mode = skill ? "skill" : path ? "path" : fresh ? "news" : "next";
-    if (box.dataset.view !== mode || box.dataset.of !== (view.skill || "")) { box.dataset.view = mode; box.dataset.of = view.skill || ""; box.classList.remove("is-new"); void box.offsetWidth; box.classList.add("is-new"); }
+    if (box.dataset.view !== mode || box.dataset.of !== (view.skill || "")) { const first = !box.dataset.view; box.dataset.view = mode; box.dataset.of = view.skill || ""; box.classList.remove("is-new"); if (!first) { void box.offsetWidth; box.classList.add("is-new"); } }
     back.hidden = !skill && !path;
     note.hidden = !skill && !path && !fresh;
     aside.hidden = !!(skill || path);
     const topicOf = skill ? byId[skill.courseId] : path ? null : m.active.topic;
-    play.hidden = !topicOf || !films();
+    play.hidden = !topicOf || !filmed(topicOf);
     if (topicOf) playable(play, topicOf);
     if (skill) {
       const topic = byId[skill.courseId], star = sky.light().stars[skill.id], own = sky.light().lessons[skill.courseId].filter((l) => l.skill === courseOf(topic).skills.indexOf(skill.id) + 1);

@@ -409,8 +409,8 @@ const CHECKS = {
     for (const size of sizes) {
       const { page, ctx, errors } = await open("some", { size, patch, soon: true });
       checks += 3;
-      const got = await page.evaluate(() => ({ list: document.querySelector("#skyList").textContent, title: document.querySelector("#coursesTitle").textContent, cards: document.querySelectorAll("#labGrid .lb-idea").length, stills: document.querySelectorAll("#labGrid .sky-still, #labGrid [data-film='on']").length, lessons: document.querySelector("#figLessons").textContent, lit: document.querySelector("#figSkills").textContent, stops: document.querySelectorAll(".sky-s-i").length }));
-      const want = { list: `All ${skills.length} skills`, title: "Sixteen ideas", cards: courses.length, stills: courses.length, lessons: `79 of ${lessons}`, lit: `5 of ${skills.length}`, stops: skills.length };
+      const got = await page.evaluate(() => ({ list: document.querySelector("#skyList").textContent, title: document.querySelector("#coursesTitle").textContent, cards: document.querySelectorAll("#labGrid .lb-idea").length, stills: [...document.querySelectorAll("#labGrid .lb-idea")].filter((c) => c.querySelector(".sky-still, [data-film='on']")).length, lessons: document.querySelector("#figLessons").textContent, lit: document.querySelector("#figSkills").textContent, stops: document.querySelectorAll(".sky-s-i").length, plays: [...document.querySelectorAll("#labGrid .lb-idea")].every((c) => !!c.querySelector("[data-play]") === window.Light.ideas.some((i) => i.id === c.dataset.course)) }));
+      const want = { list: `All ${skills.length} skills`, title: "Sixteen ideas", cards: courses.length, stills: courses.length, lessons: `79 of ${lessons}`, lit: `5 of ${skills.length}`, stops: skills.length, plays: true };
       if (JSON.stringify(got) !== JSON.stringify(want)) out.push(`${size}: the page counts what the catalogue gives: ${JSON.stringify(got)}`);
       out.push(...(await page.evaluate(ROOM, size === "s" ? 11 : 14)).map((f) => `${size} grown: ${f}`));
       for (const id of [...Object.keys(NEW), "ols"]) {
@@ -516,6 +516,7 @@ const WRONG = [
   ["a constellation behind the words", "room", { [UI]: [["keep: () => { const e = edge(); return tall() ? null : {", "keep: () => { const e = edge(); return true ? null : {"]] }, { sizes: ["t", "q"], worlds: ["long"] }],
   ["names under each other on a phone", "room", { [SKY]: [["forecast: [0.505, 0.35, 104]", "forecast: [0.36, 0.35, 104]"]] }, { sizes: ["m"], worlds: ["some"] }],
   ["a sky that seats twelve", "soon", { [SKY]: [["if (ids.every((id) => sky.at[id])) return sky.at;", "return { ...Object.fromEntries(ids.map((id) => [id, [0.5, 0.5, 100]])), ...sky.at };"]] }, { sizes: ["d"] }],
+  ["Play without a film", "soon", { [UI]: [["const on = filmed(topic);", "const on = true;"]] }, { sizes: ["d"] }],
   ["totals written by hand", "soon", { [UI]: [["META.reduce((sum, topic) => sum + topic.stages, 0)", "365"]] }, { sizes: ["m"] }],
   ["names laid over each other in the close view", "close", { [SKY]: [["|| hits(r)) return;", ") return;"]] }, { sizes: ["m", "d"] }],
   ["a flight for a reader who asked for none", "calm", { [SKY]: [["if (instant || REDUCED.matches) { cam = b;", "if (instant) { cam = b;"]] }],

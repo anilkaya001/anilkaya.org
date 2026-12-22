@@ -20,15 +20,15 @@ const put = (text, from, to) => { const n = text.split(from).length - 1; if (n !
 const between = (text, open, close, body) => { const a = text.indexOf(open), b = text.indexOf(close, a); if (a < 0 || b < 0) throw new Error(`${PAGE} has no ${open}`); return text.slice(0, a + open.length) + body + text.slice(b); };
 const read = (text, pattern) => { const m = pattern.exec(text); if (!m) throw new Error(`${PAGE} has no ${pattern}`); return m[0]; };
 
-export function card(topic, title, place) {
+export function card(topic, title, place, film) {
   const at = `/lab/${topic.slug}/`;
-  return `        <div class="lb-idea" data-course="${topic.id}" style="order:${place}"><a class="lb-play" href="${at}#play" data-play="${topic.id}" aria-label="Play the idea of ${escape(title)}"><span class="lb-still" aria-hidden="true"></span><span class="lb-tri" aria-hidden="true">Play</span></a><a class="model-card" href="${at}"><h3>${escape(title)}</h3><p class="lb-meta"><span class="model-card__badge">${escape(topic.level)}</span> <span>${topic.stages} lessons</span></p></a></div>`;
+  return `        <div class="lb-idea" data-course="${topic.id}" style="order:${place}"><a class="lb-play" href="${at}${film ? `#play" data-play="${topic.id}" aria-label="Play the idea of ` : `" aria-label="Open `}${escape(title)}"><span class="lb-still" aria-hidden="true"></span><span class="lb-tri" aria-hidden="true">Play</span></a><a class="model-card" href="${at}"><h3>${escape(title)}</h3><p class="lb-meta"><span class="model-card__badge">${escape(topic.level)}</span> <span>${topic.stages} lessons</span></p></a></div>`;
 }
 
 export function written(text, { topics, first, skills, ideas }) {
   const place = (t) => { const i = first.indexOf(t.id); return i < 0 ? first.length : i; }, order = [...topics].sort((a, b) => place(a) - place(b)), name = (t) => (ideas.find((i) => i.id === t.id) || {}).title || t.shortTitle || t.title;
   const lessons = topics.reduce((sum, t) => sum + t.stages, 0);
-  let out = between(text, 'id="labGrid">', "\n      </div>", "\n" + topics.map((t) => card(t, name(t), order.indexOf(t) + 1)).join("\n"));
+  let out = between(text, 'id="labGrid">', "\n      </div>", "\n" + topics.map((t) => card(t, name(t), order.indexOf(t) + 1, ideas.some((i) => i.id === t.id))).join("\n"));
   out = put(out, read(out, /<dd id="figLessons">0 <i>of \d+<\/i>/), `<dd id="figLessons">0 <i>of ${lessons}</i>`);
   out = put(out, read(out, /<dd id="figSkills">0 <i>of \d+<\/i>/), `<dd id="figSkills">0 <i>of ${skills}</i>`);
   out = put(out, read(out, /aria-haspopup="dialog">All \d+ skills</), `aria-haspopup="dialog">All ${skills} skills<`);
