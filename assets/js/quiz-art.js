@@ -30,6 +30,7 @@
     };
     return { uniform: next, normal };
   }
+  const spoken = (v) => { const [a, b] = String(Math.abs(Math.round(v * 1e6) / 1e6)).split("."); return (v < 0 ? "−" : "") + a.replace(/\B(?=(\d{3})+$)/g, ",") + (b ? "." + b : ""); };
   const seedOf = (text) => { let h = 2166136261; for (const c of String(text)) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } return (h >>> 0) % 1000003; };
 
   const mean = (v) => v.reduce((s, x) => s + x, 0) / v.length;
@@ -143,17 +144,17 @@
   }
 
   function did(b, o) {
-    const z = size(b), [t0, t1, c0, c1] = o.values, lo = Math.min(t0, t1, c0, c1), hi = Math.max(t0, t1, c0, c1), pad = (hi - lo) * 0.16, inL = b.phone ? 34 : 62, inR = b.phone ? 96 : 150;
+    const z = size(b), [t0, t1, c0, c1] = o.values, lo = Math.min(t0, t1, c0, c1), hi = Math.max(t0, t1, c0, c1), pad = (hi - lo) * 0.16, long = Math.max(2, ...o.values.map((v) => spoken(v).length)) - 2, inL = (b.phone ? 34 : 62) + long * (b.phone ? 9 : b.wide ? 18 : 14), inR = b.phone ? 96 : 150;
     const X = (u) => b.x + inL + u * (b.w - inL - inR), Y = (v) => b.y + b.h - (v - lo + pad) / (hi - lo + 2 * pad) * b.h, gap = t1 - t0 - (c1 - c0), would = t0 + c1 - c0;
     const go = (key, p, q, tone, d, flow) => strip(key, curve(30, (u) => [X(u), Y(lerp(p, q, u))]), z.beam * 1.1, 1.8, 0.45, tone, { d, run: 0.8, flow });
     const ends = [["t0", 0, t0, "white"], ["t1", 1, t1, "white"], ["c0", 0, c0, "ice"], ["c1", 1, c1, "ice"]].map(([k, u, v, tone], i) => dot("end" + k, X(u), Y(v), z.dot * 1.5, 2.1, 1.3, tone, { d: 0.1 + 0.7 * u, dur: 0.6, heat: 0.8 }));
     const posts = [rail("p0", X(0), b.y + b.h, X(0), b.y + b.h * 0.02, 0.13), rail("p1", X(1), b.y + b.h, X(1), b.y + b.h * 0.02, 0.13)];
     const apart = b.phone ? 23 : b.wide ? 44 : 34, seat = (v, w) => { const mid = (Y(v) + Y(w)) / 2, far = Y(v) - Y(w); return Math.abs(far) >= apart ? Y(v) : mid + (far > 0 || (far === 0 && v < w) ? 1 : -1) * apart / 2; };
     const num = (u, v, text, tone, wait, sub) => ({ x: X(u) + (u ? 14 : -14), y: seat(v, tone === "ice" ? (u ? t1 : t0) : u ? c1 : c0), text, sub, align: u ? "l" : "r", mid: true, tone, cls: "fig", wait });
-    const tags = [num(0, t0, String(t0), "white", 250), num(1, t1, String(t1), "white", 900, "treated"), num(0, c0, String(c0), "ice", 250), num(1, c1, String(c1), "ice", 900, "control"), { x: X(0), y: b.foot, text: "before", align: "c" }, { x: X(1), y: b.foot, text: "after", align: "c" }];
+    const tags = [num(0, t0, spoken(t0), "white", 250), num(1, t1, spoken(t1), "white", 900, "treated"), num(0, c0, spoken(c0), "ice", 250), num(1, c1, spoken(c1), "ice", 900, "control"), { x: X(0), y: b.foot, text: "before", align: "c" }, { x: X(1), y: b.foot, text: "after", align: "c" }];
     const ask = { marks: [...posts, ...go("t", t0, t1, "white", 0.15), ...go("c", c0, c1, "ice", 0.25), ...ends], tags };
     const done = { marks: [...posts, ...go("t", t0, t1, "white", 0, true), ...go("c", c0, c1, "ice", 0, true), ...ends, ...strip("w", curve(b.phone ? 34 : 46, (u) => [X(u), Y(lerp(t0, would, u))]), z.fine * 1.2, 0.9, 0.12, "ice", { d: 0.1, run: 0.6, dash: true }), line("gap", X(1), Y(would), X(1), Y(t1), z.beam * 2, 2.1, 1.1, "white", { from: [X(1), Y(would), X(1), Y(would)], d: 0.7, dur: 0.6, heat: 0.9 })],
-      tags: [...tags.slice(0, 2).map((t, i) => (i === 1 ? { ...t, sub: null } : t)), ...tags.slice(2), { x: X(1) - 16, y: (Y(would) + Y(t1)) / 2, text: String(gap), align: "r", mid: true, cls: "big", wait: 1000 }] };
+      tags: [...tags.slice(0, 2).map((t, i) => (i === 1 ? { ...t, sub: null } : t)), ...tags.slice(2), { x: X(1) - 16, y: (Y(would) + Y(t1)) / 2, text: spoken(gap), align: "r", mid: true, cls: "big", wait: 1000 }] };
     return { ask, done, on: [X(1), Y(t1)], off: [X(1), Y(lerp(would, t1, 0.35))], foot: [X(1), Y(t1)], rest: [X(0), Y(t0)], gap };
   }
 
@@ -260,10 +261,10 @@
   function thousand(b, o) {
     const r = rng(o.seed), z = size(b), lit = Math.round(o.p * 1000), R = Math.min(b.w, b.h) * 0.5, cx = b.x + b.w / 2, cy = b.y + b.h / 2, turn = Math.PI * (3 - Math.sqrt(5)), pick = new Set();
     while (pick.size < lit) pick.add(Math.floor(80 + r.uniform() * 860));
-    const at = (i) => { const q = R * Math.sqrt((i + 0.5) / 1000); return [cx + q * Math.cos(i * turn), cy + q * Math.sin(i * turn)]; }, rad = clamp(R / 172, 0.9, 3.4), list = [...pick], first = list[0], far = at(list[list.length - 1]);
+    const at = (i) => { const q = R * Math.sqrt((i + 0.5) / 1000); return [cx + q * Math.cos(i * turn), cy + q * Math.sin(i * turn)]; }, rad = clamp(R / 172, 0.9, 3.4), list = [...pick], first = list[0], far = at(list[list.length - 1]), way = at(first)[1] - b.h * 0.2 < b.y ? 1 : -1;
     const seen = (dim) => range(1000, (i) => { const [x, y] = at(i), hot = pick.has(i); return dot("o" + i, x, y, hot ? rad * 2 : rad, hot ? 2.4 : dim, hot ? 2.2 : 0.008, "white", { d: 0.7 * i / 1000, dur: 0.9, heat: hot ? 1 : 0 }); });
     const tags = [{ x: cx, y: b.foot, text: lit + " in 1,000", align: "c" }];
-    return { ask: { marks: seen(0.36), tags }, done: { marks: seen(0.2), tags }, on: at(first), off: [at(first)[0], at(first)[1] - b.h * 0.2], foot: at(first), rest: at(first), lit, far };
+    return { ask: { marks: seen(0.36), tags }, done: { marks: seen(0.2), tags }, on: at(first), off: [at(first)[0], at(first)[1] + way * b.h * 0.2], foot: at(first), rest: at(first), lit, far };
   }
 
   function bell(b, o) {
@@ -430,6 +431,17 @@
     ["design", /experiment|random/, "settle"], ["design", /synthetic|sdid/, "paths"], ["causalml", /selection|orthogonal|adjust/, "cloud"], ["causalml", /propens|overlap|robust/, "sCurve"], ["implied", /premium|variance/, "returns"], ["implied", /signal|flow|predict/, "cloud"], ["bayes", /sampl|chain|metropolis|gibbs|hamilton/, "settle"], ["bayes", /hierarch|shrink|pool/, "sorted"],
   ]);
 
+  function table(ask) {
+    const pairs = [...ask.matchAll(/([−-]?\d[\d,]*(?:\.\d+)?)\s*→\s*([−-]?\d[\d,]*(?:\.\d+)?)|\bfrom\s+([−-]?\d[\d,]*(?:\.\d+)?)\s+to\s+([−-]?\d[\d,]*(?:\.\d+)?)/gi)];
+    if (pairs.length !== 2) return [];
+    const ends = pairs.map((m) => [m[1] || m[3], m[2] || m[4]]);
+    if (ends.some((e) => e.every((v) => /^(?:19|20)\d\d,?$/.test(v)))) return [];
+    const who = [ask.slice(0, pairs[0].index), ask.slice(pairs[0].index + pairs[0][0].length, pairs[1].index)].map((words) => { const near = words.split(/[.!?:;]\s/).pop(), t = /\btreat(?:ed|ment)\b/i.test(near), c = /\b(?:controls?|others?|comparison|untreated|rest)\b/i.test(near); return t === c ? "" : t ? "t" : "c"; }).join("");
+    if (who !== "tc" && who !== "ct") return [];
+    const read = ends.map((e) => e.map((v) => Number(v.replace(/,/g, "").replace("−", "-"))));
+    return who === "tc" ? read : read.reverse();
+  }
+
   function specFor(item) {
     const own = OWN[item.id];
     if (own) return { seed: seedOf(item.id), ...own };
@@ -440,15 +452,14 @@
     if (o.of === "sCurve") { o.beta = 0.7 + (seed % 6) / 6; }
     if (o.of === "beams") { const n = ask.match(/(\d+)\s+(?:moment|instrument)/); o.m = clamp(n ? Number(n[1]) : 4, 3, 7); }
     if (item.courseId === "did") {
-      const n = [...ask.matchAll(/(\d+(?:\.\d+)?)\s*(?:→|to)\s*(\d+(?:\.\d+)?)/g)];
-      const [a0, a1, c0, c1] = n.length === 2 ? n.flatMap((m) => [Number(m[1]), Number(m[2])]) : [];
-      if (n.length === 2 && Math.abs(a1 - a0 - c1 + c0) > 0.12 * (Math.max(a0, a1, c0, c1) - Math.min(a0, a1, c0, c1))) { o.of = "did"; o.values = [a0, a1, c0, c1]; }
+      const [t, c] = table(ask);
+      if (t && Math.abs(t[1] - t[0] - c[1] + c[0]) > 0.12 * (Math.max(...t, ...c) - Math.min(...t, ...c))) { o.of = "did"; o.values = [...t, ...c]; }
     }
     if (!near && item.courseId === "var" && /order|cholesky|impulse|irf|shock|identif/.test(text)) o.of = "response";
     if (!near && item.courseId === "gmm" && /weight|efficien|two-step/.test(text)) o.of = "ellipse";
     if (item.courseId === "gmm") { const m = ask.match(/m = (\d+) moment/), k = ask.match(/k = (\d+) param/); if (m && k && Number(m[1]) <= 14 && Number(k[1]) < Number(m[1])) { o.of = "bars"; o.m = Number(m[1]); o.k = Number(k[1]); } }
     const p = ask.match(/\(?p(?:-value)?\s*[=≈]\s*(0\.0\d+)/);
-    if (p && /test|granger|p-value/.test(text) && Math.round(Number(p[1]) * 1000) === Number(p[1]) * 1000) { o.of = "thousand"; o.p = Number(p[1]); }
+    if (p && /\btest|granger|p-value/.test(text) && Math.round(Number(p[1]) * 1000) === Number(p[1]) * 1000) { o.of = "thousand"; o.p = Number(p[1]); }
     return o;
   }
 

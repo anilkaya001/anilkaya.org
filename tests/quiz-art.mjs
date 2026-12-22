@@ -244,6 +244,17 @@ const JUDGES = {
       assert(p.ask.marks.length <= 1240);
     }
   },
+  tables(art) {
+    const ask = (prompt, courseId = "did") => art.specFor({ id: "made-up", courseId, title: "", prompt }), page = (q, b = BOXES[1]) => pageOf(b, ask(q), art);
+    const big = "Rents in the treated cities went from 1,600 to 2,100, and in the others from 800 to 1,000. What is the estimate?", fall = "Two groups. The control group went from 10 to 13 and the treated group from 10 to 8.5.";
+    assert.deepEqual(ask(big).values, [1600, 2100, 800, 1000]); assert.equal(page(big).gap, 300); for (const w of ["1,600", "2,100", "800", "1,000", "300"]) assert(said(page(big).done).includes(w), "a thousand is written as in the question: " + said(page(big).done));
+    for (const b of BOXES) { const t = tagsOf(page(big, b).ask).find((w) => w.text === "1,600"); assert(t.align === "r" && t.x - (b.phone ? 45 : 76) >= b.x - 1, "a long number leaves the picture"); }
+    assert.deepEqual(ask(fall).values, [10, 8.5, 10, 13]); assert(said(page(fall).done).includes("−4.5"), "a fall is written with a minus: " + said(page(fall).done));
+    assert.deepEqual(ask("The treated group's mean goes 40 → 62, the control group's mean goes 38 → 45.").values, [40, 62, 38, 45]);
+    for (const q of ["The treated path rises from 1 to 3. The note counts waves from 0 to 6 years.", "Treated regions adopt from 1990 to 2010, the others from 1992 to 1995.", "Rents go from 1,600 to 2,100 in A, and from 800 to 1,000 in B.", "The path of the treated group rises over years 0 to 6, the others stay from 3 to 4.", "Treated and control groups went from 3 to 9 and the others from 2 to 4."]) assert.equal(ask(q).values, undefined, "not a table of four means: " + q);
+    for (const p of [0.001, 0.01, 0.03, 0.05]) for (let seed = 1; seed <= 150; seed++) for (const b of BOXES) { const made = art.plate({ of: "thousand", p, seed }, b); assert.equal(made.lit, Math.round(p * 1000)); for (const [x, y] of [made.on, made.off]) assert(x >= b.x - 1 && x <= b.x + b.w + 1 && y >= b.y - 1 && y <= b.y + b.h + 1, "the light leaves the disc"); }
+    assert.equal(ask("The latest price is p = 0.02 a word.", "ols").p, undefined, "a price is not a p-value"); assert.equal(ask("The J-test returns p = 0.002.", "gmm").p, 0.002);
+  },
   honest(art) {
     let plates = 0;
     const news = ["design", "bayes", "implied", "causalml", "a-course-not-yet-written"].flatMap((courseId) => Array.from({ length: 6 }, (_, n) => ({ id: courseId + n, courseId, title: "New", prompt: "What do you report?" })));
@@ -306,6 +317,14 @@ for (const judge of Object.values(FRAMES)) judge(frame);
 assert.equal(FIX.provenance.sha256, createHash("sha256").update(read("tests/" + FIX.provenance.generator)).digest("hex"), "the generator changed without its fixture");
 
 const PLANTED = [
+  ["a typed hyphen for a minus", "tables", [["(v < 0 ? \"−\" : \"\")", "(v < 0 ? \"-\" : \"\")"]]],
+  ["a thousand read up to its comma", "tables", [["Number(v.replace(/,/g, \"\")", "Number(v.replace(/,.*/, \"\")"]]],
+  ["a thousand written without its comma", "tables", [["a.replace(/\\B(?=(\\d{3})+$)/g, \",\")", "a"]]],
+  ["any two spans are a table", "tables", [["if (who !== \"tc\" && who !== \"ct\") return [];", ""]]],
+  ["the control group as the treated one", "tables", [["return who === \"tc\" ? read : read.reverse();", "return read;"]]],
+  ["years as means", "tables", [["if (ends.some((e) => e.every((v) => /^(?:19|20)\\d\\d,?$/.test(v)))) return [];", ""]]],
+  ["a light that leaves the disc", "tables", [["way = at(first)[1] - b.h * 0.2 < b.y ? 1 : -1;", "way = -1;"]]],
+  ["a price read as a p-value", "tables", [["/\\btest|granger|p-value/", "/test|granger|p-value/"]]],
   ["the line is not the fit", "line", [["e: e[i] - f.level - f.slope * v, y: a + slope * v + e[i] - f.level - f.slope * v", "e: e[i], y: a + slope * v + e[i]"]]],
   ["least squares through the origin", "statistics", [["return { slope, level: my - slope * mx };", "return { slope, level: my - slope * mx * 0.9 };"]]],
   ["the second ordering is the first", "statistics", [["const P = order === 0 ? chol2(S)", "const P = order >= 0 ? chol2(S)"]]],
