@@ -461,6 +461,7 @@
     FLOWS_FALL_PUSH: "on offers browser notices to members; owner offers them to owners only; anything else is off",
     FLOWS_NOW_READ: "model asks a model for the live note; rule writes it by rule; anything else is off",
     FLOWS_NIGHT_READ: "model asks a model for each board name's note; rule writes them by rule; anything else is off",
+    FLOWS_MARKET_READ: "model asks a model for the market reading; rule writes it from the figures; anything else is off",
     FLOWS_DAY_BRIEF: "on writes the market brief on Home; anything else leaves the older summary",
     FLOWS_ASK_TOOLS: "model plans what to look up before an answer; rule plans it by rule; anything else looks nothing up",
     FLOWS_PRECLOSE_DISPATCH: "on starts the pre-close quote read from the Worker; anything else leaves it to its schedule",

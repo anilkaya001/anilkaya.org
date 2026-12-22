@@ -15,6 +15,7 @@ import { floorFundsMode } from "../../shared/flows-floor-funds.js";
 import { TICKER_RE } from "../../shared/flows-live.js";
 import { barsMode } from "../../shared/flows-bars.js";
 import { fallMode, fallOpen } from "../../shared/flows-fall.js";
+import { marketMode } from "../../shared/flows-market-mount.js";
 import { pushOpen } from "../../shared/flows-push.js";
 import { speculateOn, speculationHeader } from "../../shared/flows-speculate.js";
 
@@ -87,11 +88,11 @@ export const memberOptions = (env, owner, slug) => {
 };
 
 const PAGES = Object.freeze([
-  { slug: "", from: "overview", summary: true, render: (username, summary, owner, scenes, env) => FLOWS_PAGES.overviewPage({ username, summary, net: homeNet(env, owner), design: designOn(env, owner) }) },
+  { slug: "", from: "overview", summary: true, render: (username, summary, owner, scenes, env) => FLOWS_PAGES.overviewPage({ username, summary, net: homeNet(env, owner), design: designOn(env, owner), read: marketMode(env) !== "off" }) },
   { slug: "long", from: "long", render: (username) => FLOWS_PAGES.sidePage({ username, side: "long" }) },
   { slug: "short", from: "short", render: (username) => FLOWS_PAGES.sidePage({ username, side: "short" }) },
   { slug: "watch", from: "watch", render: (username) => FLOWS_PAGES.watchPage({ username }) },
-  { slug: "market", render: (username, summary, owner, scenes, env, voldesk) => FLOWS_PAGES.marketPage({ username, owner, scenes, voldesk, funds: floorFundsOn(env, owner), field: aloneOpen(env, owner).field }) },
+  { slug: "market", render: (username, summary, owner, scenes, env, voldesk) => FLOWS_PAGES.marketPage({ username, owner, scenes, voldesk, funds: floorFundsOn(env, owner), field: aloneOpen(env, owner).field, read: marketMode(env) !== "off" }) },
   { slug: "network", render: (username) => FLOWS_PAGES.networkPage({ username }) },
   { slug: "now", render: (username) => FLOWS_PAGES.nowPage({ username }) },
   { slug: "desk", render: (username) => FLOWS_PAGES.deskPage({ username }) },

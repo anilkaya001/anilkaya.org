@@ -594,7 +594,7 @@
       return list.sort((a, b) => b.prem - a.prem).slice(0, 8);
     }
     let seats = 0;
-    const seatsOf = () => (side.clientWidth >= 420 && side.clientHeight > 200 && plot.clientHeight > 240 ? Math.floor((side.clientHeight - 26) / 25) : 0);
+    const seatsOf = () => ((side.clientWidth >= 420 || side.offsetLeft > plot.offsetLeft) && side.clientHeight > 200 && plot.clientHeight > 240 ? Math.floor((side.clientHeight - 26) / 25) : 0);
     function build() {
       top = Math.max(1e-9, ...model3.tiles.map((t) => t.share || 0));
       const of = (t) => valueOf(t, S.measure), out = [];
@@ -686,7 +686,8 @@
       }
       kit.back(body);
       if (S.sel && !tileOf(S.sel)) S.sel = null;
-      kit.say("Floor", answer(model3, S.measure, past, when));
+      const told = answer(model3, S.measure, past, when);
+      kit.say("Floor", told, told && told.replace(/(?:, against|;) .*$/, ".").replace(/ of \S+ in (?=flagged )/, " of "));
       const sess = model3.basis === "session", f = model3.funds, day = sess ? f.session : model3.session, at = sess ? f.readAt : base.readAt(alerts) || (alerts && alerts.generatedAt);
       const stamp = (day ? F.day(day) : "") + (at && F.time(at) !== DASH ? ", " + F.time(at) : "");
       kit.note("Floor", S.measure === "lean" ? [stamp + "; every print with a stated side, not the feed's tide", stamp + "; every sided print", stamp] : stamp);

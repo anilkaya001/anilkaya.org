@@ -231,6 +231,15 @@ const quiet = (state, sentence, retry) => async (page, t) => {
   t(g.cells.length === 8 && g.cells.every((c) => c[2] && !/\d/.test(c[0])) && g.cells.filter((c) => c[1]).length <= 1, "the strip rests, and says its reason once", g.cells);
   t(g.again === (retry ? 1 : 0), "one way to ask again, and only after a failure", g.again);
 };
+const askedAgain = async (page, t) => {
+  FAILS.on = false;
+  await page.locator("#mkFloor .mk-again").click();
+  await ready(page, "floor").catch(() => null);
+  await healed(page);
+  FAILS.on = true;
+  const lit = await drawnFloor(page), scales = await page.locator("#mkHero .lx-st-i svg").count();
+  t(lit > 0.05 && scales >= 6, "asking once heals the whole page", [lit, scales]);
+};
 const arrived = async (page, t, v) => {
   await page.waitForFunction(() => document.querySelectorAll("#mkHero .lx-st").length === 8 && window.FlowsUI && window.FlowsUI.marketModel, null, { timeout: 20000 });
   await page.evaluate(() => document.fonts.ready);
@@ -273,7 +282,7 @@ const STEPS = [
   ...[false, true].flatMap((back) => VIEWS.map((id) => inTurn(id, back))),
   { id: "loading", o: { hold: /./, wait: false }, steps: [quiet("wait", "Trading floor", false)] },
   { id: "pending", o: { over: Object.fromEntries(["market", "pulse", "regime", "universe", "tide-daily", "flowalerts", "voldesk", "lk:market", "lk:breadth", "lk:vol", "lk:strips", "lk:strips:series", "lk:funds"].map((k) => [k, null])), wait: false }, steps: [quiet("quiet", "No class has a figure yet.", false)] },
-  { id: "failed", o: { fail: { test: () => FAILS.on }, wait: false }, steps: [quiet("quiet", "The flagged windows could not be read.", true), async (page, t) => { FAILS.on = false; await page.locator("#mkFloor .mk-again").click(); await ready(page, "floor").catch(() => null); await healed(page); FAILS.on = true; const lit = await drawnFloor(page), scales = await page.locator("#mkHero .lx-st-i svg").count(); t(lit > 0.05 && scales >= 6, "asking once heals the whole page", [lit, scales]); }] },
+  { id: "failed", o: { fail: { test: () => FAILS.on }, wait: false }, steps: [quiet("quiet", "The flagged windows could not be read.", true), askedAgain] },
 ];
 
 async function run(job, patch) {
@@ -307,6 +316,7 @@ const A = "/assets/js/flows-market", PLANTED = [
   ["old addresses forgotten", A + ".js", "return MOVED.get(word) || word;", "return word;", "", "floor", [moved], /old address/],
   ["relations kept on a page that no longer draws them", A + ".js", 'if (word === "relations") {', 'if (word === "relation") {', "", "floor", [outward], /opens the Field/],
   ["a failure with no way back", A + ".js", "      head.append(again);\n", "", "", "floor", [quiet("quiet", "The flagged windows could not be read.", true)], /one way to ask again/, { fail: /./, wait: false }],
+  ["a way back that asks for the floor's feeds alone", A + ".js", "return Promise.all([...lost.filter((k) => NIGHT[k]).map((k) => need(k, true)), air.length ? live(air) : null]);", "void air; return Promise.all(lost.filter((k) => k === \"alerts\" || k === \"universe\").map((k) => need(k, true)));", "", "floor", [quiet("quiet", "The flagged windows could not be read.", true), askedAgain], /heals the whole page/, { fail: { test: () => FAILS.on }, wait: false }],
   ["a pane that never leaves its rest", A + "-floor.js", "      kit.back(body);\n", "", "", "floor", [floor], /the floor is drawn/, { wait: false, settle: 6000 }],
 ];
 

@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { previousSession, addSessions, ahead } from "../../shared/flows-calendar.js";
 import { HORIZON_SESSIONS } from "../../shared/flows-horizon.js";
+import { bodyOf, nightReading } from "./market-read-world.mjs";
 import { createRouter } from "../../server/router.js";
 import { flowsPageRows } from "../../server/routes/flows-pages.js";
 import { nightlyFunds, liveFunds } from "./funds-fixtures.mjs";
@@ -155,9 +156,10 @@ export function build({ seed = 1, session = "2026-12-08", open = "14:30", reads 
   };
   const assets = { v: 1, status: "ok", t: [...names, ...INDEXES, ...METAL_FUNDS], nm: [...names, ...INDEXES, ...METAL_FUNDS].map((k) => (k === "SYB107" ? "Fixture <img src=x> House" : /^SY[A-J]\d/.test(k) ? "Fixture House " + k.slice(3) : k + " fixture")), lg: [...names, ...INDEXES, ...METAL_FUNDS].map(() => 0), d: [] };
 
+  let told = null;
   return {
     truth, now, session, last,
-    body: { "board:long": board("long"), "board:short": board("short"), "board:watch": board("watch"), scoretrack, ideas, universe, market, pulse, regime, "tide-daily": daily, flowalerts, voldesk, names: assets },
+    body: { get reading() { return (told ||= bodyOf(nightReading(last), now)); }, "board:long": board("long"), "board:short": board("short"), "board:watch": board("watch"), scoretrack, ideas, universe, market, pulse, regime, "tide-daily": daily, flowalerts, voldesk, names: assets },
     live: { market: live, breadth, vol, strips, "strips:series": series, funds: liveFunds({ session, at: now - 60e3 }), alerts: flowalerts }, card,
   };
 }

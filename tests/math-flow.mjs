@@ -67,6 +67,13 @@ function voldesk(M) {
   return j.bad;
 }
 
+function belowOf(c) {
+  const usd = c.rows.filter((r) => r.date <= c.session).sort((a, b) => (a.date < b.date ? -1 : 1)).map((r) => r.change_prem ?? null), sums = [];
+  for (let end = 20; end <= usd.length; end++) { const own = usd.slice(end - 20, end); sums.push(own.includes(null) ? null : own.reduce((a, x) => a + x, 0)); }
+  const last = sums.pop() ?? null, prior = sums.filter((x) => x !== null);
+  return last === null || prior.length < 60 ? null : Math.round((1000 * prior.reduce((n, x) => n + (x < last ? 1 : x === last ? 0.5 : 0), 0)) / prior.length) / 1000;
+}
+
 function regime(M) {
   const j = judge();
   FX.regime.zero.forEach((c, i) => j.near(M.zeroDteShare(c.a, c.b), c.share, `zero-day share ${i}`));
@@ -74,6 +81,7 @@ function regime(M) {
     const g = M.fundFlowSummary(c.rows, { sessionDate: c.session });
     j.same(g.cum20Usd, c.cum20, `fund flow ${i} twenty-session sum`);
     j.near(g.z20, c.z20, `fund flow ${i} z`, 1e-9);
+    j.near(g.below20, belowOf(c), `fund flow ${i} place among its own year's sums`);
   });
   FX.regime.pcs.forEach((c, i) => {
     const g = M.putCallHistory(c.rows, { sessionDate: c.session });
@@ -232,6 +240,9 @@ const PLANTS = [
   ["the term slope is taken front over back", "shared/flows-voldesk.js", voldesk, [["(iv90 - iv30) * 100 * 1e9", "(iv30 - iv90) * 100 * 1e9"]]],
   ["the zero-day share is signed", "shared/flows-regime.js", regime, [["return d > 0 ? Math.abs(a) / d : null;", "return d > 0 ? a / d : null;"]]],
   ["the fund-flow z counts today's sum in its own history", "shared/flows-regime.js", regime, [["ownZ(sums.slice(0, -1), cum, { min })", "ownZ(sums, cum, { min })"]]],
+  ["the place counts today's sum in its own history", "shared/flows-regime.js", regime, [["const earlier = sums.slice(0, -1).filter((v) => v !== null);", "const earlier = sums.filter((v) => v !== null);"]]],
+  ["the place is the share above", "shared/flows-regime.js", regime, [["earlier.filter((v) => v < cum).length", "earlier.filter((v) => v > cum).length"]]],
+  ["a place from twenty sums", "shared/flows-regime.js", regime, [["cum === null || earlier.length < min ? null", "cum === null || earlier.length < 20 ? null"]]],
   ["put to call is call over put", "shared/flows-regime.js", regime, [["cv > 0 ? pv / cv : null", "pv > 0 ? cv / pv : null"]]],
   ["the net tilt divides by net premium", "shared/flows-cross.js", cross, [["const gross = Math.abs(cp) + Math.abs(pp);", "const gross = Math.abs(c) + Math.abs(p);"]]],
   ["the own-history percentile leaves today out", "shared/flows-positioning.js", history, [["let atOrBelow = 1;", "let atOrBelow = 0;"]]],

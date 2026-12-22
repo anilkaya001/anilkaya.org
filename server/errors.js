@@ -39,6 +39,7 @@ export const ERRORS = Object.freeze({
   invalid_mastery_attempt: entry(400, "Review item and attempt data must be valid"),
   invalid_op: entry(400, "Unknown ingest operation"),
   invalid_payload: entry(400, "Payload is not valid JSON"),
+  invalid_reading: entry(400, "Ask for the market's reading with market=1"),
   invalid_part: entry(400, "part is not one this view serves"),
   invalid_pair: entry(400, "pair must be one of the eight listed pairs"),
   invalid_period: entry(400, "period must be intraday, session or five"),

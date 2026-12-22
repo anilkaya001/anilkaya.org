@@ -1,0 +1,1 @@
+{"name": "flows-market-read-render-b", "class": "N", "group": "shard", "timing": false, "medianS": 145, "shard": 18, "command": "node flows-market-read-render.mjs --part=2/2", "files": ["flows-market-read-render.mjs"], "covers": ["scripts/flows-pipeline.mjs","scripts/render-preview.fixtures.json","wrangler.toml"]}

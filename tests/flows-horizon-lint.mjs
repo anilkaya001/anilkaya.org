@@ -25,6 +25,7 @@ const REASONS = {
   age: "an age or a filing window in calendar days (the failures-to-deliver window, a stored part's maximum age), not a count of sessions",
   bits: "a bit rotation of a seeded generator: a count of bits, not of sessions",
   letters: "how many letters a name in a picture has before it is set smaller",
+  rungs: "the quantiles a year of figures is cut at, its two ends included: a count of figures, not of sessions",
 };
 
 const ALLOWED = [
@@ -69,6 +70,8 @@ const ALLOWED = [
   ["shared/flows-screen-measures.js", 2, "month"],
   ["shared/flows-rotation-flow.js", 1, "month"],
   ["shared/flows-live-worker.js", 1, "clock"],
+  ["shared/flows-market-dossier.js", 2, "month"],
+  ["shared/flows-market-year.js", 1, "rungs"],
   ["shared/flows-macro.js", 1, "month"],
   ["shared/flows-neuron-screen.js", 1, "month"],
   ["shared/flows-neuron.js", 6, "month"],
