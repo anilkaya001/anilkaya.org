@@ -36,7 +36,16 @@ async function variant({ law = [], search = [] } = {}, salt = 0) {
 
 const sliceOf = (w) => ({ method: "svi", T: w.T, F: w.F, D: w.D, params: w.params });
 const lawsOf = (V) => fx.worlds.map((w) => V.marketLaw(sliceOf(w), w.kq));
-const viewOf = (law, v) => ({ c: law.m + v.shift * law.sd, sL: v.sL, sR: v.sR });
+const viewOf = (law, v) => ({ c: law.m + v.shift * law.half, sL: v.sL, sR: v.sR });
+function fairStrikes(V, law, w) {
+  const rows = [], step = w.quotes[2].K - w.quotes[0].K;
+  for (let K = Math.ceil(law.F * Math.exp(law.lo) / step) * step; K <= law.F * Math.exp(law.hi); K += step) {
+    const call = law.D * sliceCallU(law.slice, K), put = call - law.D * (law.F - K);
+    if (call > 0) rows.push({ K, type: "C", bid: call, ask: call });
+    if (put > 0) rows.push({ K, type: "P", bid: put, ask: put });
+  }
+  return V.quoteStrikes(law, rows);
+}
 const legKey = (legs) => legs.map((l) => (l.qty > 0 ? "+" : "") + l.qty + l.type + l.K).join(" ");
 const refKey = (legs) => legs.map(([t, K, q]) => (q > 0 ? "+" : "") + q + t + K).join(" ");
 const offered = (part) => {
@@ -54,15 +63,16 @@ const BATTERY = {
       const law = lawsOf(V)[i], r = w.law;
       ok(law.ok, `${w.name} has a law`);
       rel(law.sd, r.sd, 2e-9, `${w.name} deviation`);
+      rel(law.half, r.half, 1e-9, `${w.name} half its middle two thirds`);
       for (const [k, a] of [["q10", law.q10], ["m", law.m], ["q90", law.q90]]) near(a, r[k], 1e-10, `${w.name} ${k}`);
       near(law.left, r.left, 1e-11, `${w.name} mass below its quotes`);
       near(law.right, r.right, 1e-11, `${w.name} mass above its quotes`);
-      rel(law.bend, fx.bend * r.sd, 2e-9, `${w.name} bend`);
+      rel(law.bend, fx.bend * r.half, 2e-9, `${w.name} bend`);
     });
     const w = fx.worlds[0];
     ok(V.marketLaw(sliceOf(w), null).ok === false && V.marketLaw(sliceOf(w), [0.1, 0.1]).ok === false && V.marketLaw(null, w.kq).ok === false, "no law without a curve and a range");
     ok(V.marketLaw(sliceOf(w), [-0.02, 0.4]).why === "reach" && V.marketLaw(sliceOf(w), [-0.4, 0.02]).why === "reach", "a curve quoted on one side is refused");
-    ok(Object.isFrozen(V.VIEW) && V.VIEW.SLOPE_LO === fx.slope[0] && V.VIEW.SLOPE_HI === fx.slope[1] && V.VIEW.SELL_MIN === fx.sellMin, "the slope limits and the least sale are the registered ones");
+    ok(Object.isFrozen(V.VIEW) && V.VIEW.SLOPE_LO === fx.slope[0] && V.VIEW.SLOPE_HI === fx.slope[1] && V.VIEW.SELL_MIN === fx.sellMin && V.VIEW.SHARE_CAP === fx.cap, "the slope limits, the least sale and the largest stake are the registered ones");
   },
 
   warp({ V }) {
@@ -119,6 +129,7 @@ const BATTERY = {
       for (const v of w.views) {
         const view = viewOf(law, v), g = V.weigh(law, grid, view);
         rel(g.kl, v.kl, 2e-7, `${w.name} ${v.shift}/${v.sL}/${v.sR} relative entropy`);
+        rel(1 + V.moveOf(law, view), v.mean, 2e-6, `${w.name} ${v.shift}/${v.sL}/${v.sR} mean against the market's`);
         near(g.mass, 1, 2e-9, "your law has mass one");
         near(g.left, v.left, 1e-10, "your mass below the quotes");
         near(g.right, v.right, 1e-10, "your mass above the quotes");
@@ -150,6 +161,10 @@ const BATTERY = {
     near(two.share, 0.4, 1e-9, "a two for one payoff at six in ten takes the textbook share");
     near(two.growth, 0.4 * Math.log(0.6) + 0.6 * Math.log(1.8), 1e-12, "and grows by the textbook amount");
     ok(V.bestShare(Float64Array.of(-1, 5), Float64Array.of(0, 1)).share > 0.999, "a sure gain takes all it may");
+    const held = V.bestShare(Float64Array.of(-1, 2), Float64Array.of(0.4, 0.6), 2, 0.25);
+    near(held.share, 0.25, 0, "a stake past the cap is held at the cap");
+    near(held.growth, 0.4 * Math.log(0.75) + 0.6 * Math.log(1.5), 1e-12, "and grows by what the cap grows");
+    near(V.bestShare(Float64Array.of(-1, 2), Float64Array.of(0.64, 0.36), 2, 0.25).share, 0.04, 1e-9, "a stake under the cap is the best one");
   },
 
   search({ V, Q }) {
@@ -166,7 +181,7 @@ const BATTERY = {
         rel(out.peak.L, v.winner.loss, 1e-8, `${at} worst loss`);
       }
       for (const f of w.fixed) {
-        const view = { c: law.m + f.view[0] * law.sd, sL: f.view[1], sR: f.view[2] };
+        const view = { c: law.m + f.view[0] * law.half, sL: f.view[1], sR: f.view[2] };
         const grid = V.growthGrid(law, strikes.map((s) => s.K)), g = V.weigh(law, grid, view), legs = f.legs.map(([type, K, qty]) => ({ type, K, qty }));
         const b = V.bestShare(grid.S.map((S) => (pay(legs, S) - f.cost) / f.loss), g.p);
         if (f.growth > 0) rel(b.growth, f.growth, 6e-6, `${w.name} ${refKey(f.legs)} growth`);
@@ -195,9 +210,10 @@ const BATTERY = {
           if (l.qty < 0) ok((l.type === "C" ? l.K >= w.F : l.K < w.F) && l.bid >= 0.05, "an option sold is out of the money and brings five cents or more");
         }
         const actual = legs.reduce((t, l) => t + l.qty * (l.qty > 0 ? l.ask : l.bid), 0) / w.D;
-        const fair = legs.reduce((t, l) => t + l.qty * (sliceCallU(law.slice, l.K) - (l.type === "P" ? w.F - l.K : 0)) + Math.abs(l.qty) * (l.ask - l.bid) / 2 / w.D, 0);
+        const fair = legs.reduce((t, l) => t + l.qty * (sliceCallU(law.slice, l.K) - (l.type === "P" ? w.F - l.K : 0)), 0);
         const floor = Math.min(...[0, ...strikes.map((s) => s.K)].map((S) => pay(legs, S)));
-        near(m.L, Math.max(actual, fair) - floor, 1e-9 * w.F, "the worst loss is the dearer of the quotes and the curve with half spreads, less the least payoff");
+        near(m.L, Math.max(actual, fair) - floor, 1e-9 * w.F, "the worst loss is the dearer of the quotes and the curve, less the least payoff");
+        ok(actual - floor > 1e-9, "nothing that cannot lose at its quotes is offered");
         ok(legs.length <= 4 && legs.reduce((t, l) => t + Math.abs(l.qty), 0) <= 4, "four legs at most");
       }
       ok(seen.size >= 9, `${w.name} fills most shapes: ${seen.size}`);
@@ -207,12 +223,12 @@ const BATTERY = {
   properties({ V, Q }) {
     const r = rng(41);
     fx.worlds.forEach((w, i) => {
-      const law = lawsOf(V)[i], fair = V.sketchStrikes(law), free = Q.createSearch(law, fair), strikes = V.quoteStrikes(law, w.quotes);
+      const law = lawsOf(V)[i], fair = fairStrikes(V, law, w), free = Q.createSearch(law, fair), strikes = V.quoteStrikes(law, w.quotes);
       const wide = (x) => V.quoteStrikes(law, w.quotes.map((q) => ({ ...q, bid: Math.max(0, q.bid - x), ask: q.ask + x })));
       const books = [Q.createSearch(law, strikes), ...[0.05, 0.2].map((x) => Q.createSearch(law, wide(x * w.F / 100)))], dear = Q.createSearch(law, wide(w.F));
       ok(free.read(V.marketView(law)).why === "same" && books[0].read(V.marketView(law)).why === "same", "the market's own view finds no structure");
       for (let t = 0; t < 5; t++) {
-        const view = V.holdView(law, { c: law.m + (r() - 0.5) * 2 * law.sd, sL: 0.5 + 1.8 * r(), sR: 0.5 + 1.8 * r() });
+        const view = V.holdView(law, { c: law.m + (r() - 0.5) * 2 * law.half, sL: 0.5 + 1.8 * r(), sR: 0.5 + 1.8 * r() });
         const f = free.read(view);
         ok(f.why === null && f.peak.growth <= f.kl * (1 + 1e-9), "no structure beats the ideal at fair prices");
         for (const m of f.all) ok(m.growth <= f.kl * (1 + 1e-9), "nor does any other shape");
@@ -224,40 +240,47 @@ const BATTERY = {
         const legs = (m) => books[0].legsOf(m.shape, m.a, m.b).length;
         ok(o.best.growth >= o.peak.growth - 0.01 * o.kl - 1e-12 && legs(o.best) <= legs(o.peak), "a leg earns a point of fit or goes");
         ok(o.others.length <= 2 && o.others.every((m) => m.shape !== o.best.shape && m.growth >= 0.3 * o.best.growth && m.growth <= o.best.growth), "the alternatives are other shapes, no better and at least three tenths as good");
+        const shown = [o.best, ...o.others].map((m) => books[0].describe(m, view, o.kl).fit);
+        ok(shown.every((f) => f <= shown[0] + 1e-12), "nor is a better fit printed under the first");
       }
-      const tiny = V.holdView(law, { c: law.m + 1e-4 * law.sd, sL: 1, sR: 1 });
+      const tiny = V.holdView(law, { c: law.m + 1e-4 * law.half, sL: 1, sR: 1 });
       ok(["same", "costs"].includes(books[0].read(tiny).why), "a hair's breadth of a view buys nothing");
     });
     ok(Q.createSearch(lawsOf(V)[0], V.quoteStrikes(lawsOf(V)[0], fx.worlds[0].quotes).slice(0, 3)).read({ c: 0.03, sL: 1, sR: 1 }).why === "strikes", "three strikes are too few");
   },
 
   stakes({ V, Q }) {
+    let held = 0;
     fx.worlds.forEach((w, i) => {
       const law = lawsOf(V)[i], search = Q.createSearch(law, V.quoteStrikes(law, w.quotes));
       for (const v of w.views) {
-        const o = search.read(viewOf(law, v)), legs = search.legsOf(o.best.shape, o.best.a, o.best.b), c = search.stakes(o.best), at = V.VIEW.STAKE_AT;
+        const view = viewOf(law, v), o = search.read(view), legs = search.legsOf(o.best.shape, o.best.a, o.best.b), d = search.describe(o.best, view, o.kl), c = search.stakes(o.best), at = V.VIEW.STAKE_AT;
         near(c.at[0], 0, 0, "the curve starts at no stake");
         near(c.growth[0], 0, 0, "and grows by nothing there");
-        rel(c.at[at], o.best.share, 1e-12, "one point stands on the best share");
-        rel(c.growth[at], o.best.growth, 1e-9, "where it grows by the figure on the card");
+        rel(c.at[at], d.full.share, 1e-12, "one point stands on the best share");
+        rel(c.growth[at], d.full.growth, 1e-9, "where it grows by the figure on the card");
         ok(c.growth.every((g) => g <= c.growth[at] + 1e-12), "and by more than anywhere else");
         ok(c.growth.every((g, k) => k < 2 || g - 2 * c.growth[k - 1] + c.growth[k - 2] < 1e-12), "the curve bends down all the way");
-        ok(c.at.length > at && (c.at.length === V.VIEW.STAKE_TO + 1 || c.at[c.at.length - 1] + o.best.share / at > V.VIEW.SHARE_MAX), "it runs past the peak");
-        const k = 9, floor = Math.min(...[0, ...legs.map((l) => l.K), 9 * w.F].map((S) => pay(legs, S))), wealth = (S) => 1 + c.at[k] * ((pay(legs, S) - floor) / o.best.L - 1);
-        let g = 0;
-        for (let j = 0; j < search.grid.n; j++) g += search.prob[j] * Math.log(wealth(search.grid.S[j]));
+        ok(c.at.length > at && (c.at.length === V.VIEW.STAKE_TO + 1 || c.at[c.at.length - 1] + d.full.share / at > V.VIEW.SHARE_MAX), "it runs past the peak");
+        ok(c.against.length === c.at.length && c.against[0] === 0 && c.against.every((g, k) => !k || g < c.growth[k]), "if the market is right the same stake grows less");
+        const k = 9, cost = d.cost / 100 / law.D, floor = Math.min(...[0, ...legs.map((l) => l.K), 9 * w.F].map((S) => pay(legs, S))), wealth = (S) => 1 + c.at[k] * ((pay(legs, S) - cost) / (cost - floor));
+        let g = 0, q = 0;
+        for (let j = 0; j < search.grid.n; j++) { g += search.prob[j] * Math.log(wealth(search.grid.S[j])); q += search.grid.q[j] * Math.log(wealth(search.grid.S[j])); }
         rel(c.growth[k], g, 1e-6, "a stake grows wealth by the mean log of what it leaves");
+        rel(c.against[k], q, 1e-6, "and under the market's law by the market's mean of it");
+        if (d.full.share > V.VIEW.SHARE_CAP) held++;
       }
       ok(search.stakes({ shape: 0, a: 0, b: -1, share: 0 }) === null, "no share, no curve");
     });
+    ok(held > 10, `the cap binds on ${held} views`);
   },
 
   ties({ V, Q }) {
     let doubles = 0, parts = 0;
     fx.worlds.forEach((w, i) => {
-      const law = lawsOf(V)[i], sketch = V.sketchStrikes(law), search = Q.createSearch(law, sketch), quoted = Q.createSearch(law, V.quoteStrikes(law, w.quotes));
+      const law = lawsOf(V)[i], search = Q.createSearch(law, fairStrikes(V, law, w)), quoted = Q.createSearch(law, V.quoteStrikes(law, w.quotes));
       const views = [];
-      for (const shift of [-0.9, -0.4, 0, 0.3, 0.8]) for (const [sL, sR] of [[1.4, 1.4], [1.7, 0.8], [0.8, 1.7], [0.6, 0.7]]) views.push({ c: law.m + shift * law.sd, sL, sR });
+      for (const shift of [-0.9, -0.4, 0, 0.3, 0.8]) for (const [sL, sR] of [[1.4, 1.4], [1.7, 0.8], [0.8, 1.7], [0.6, 0.7]]) views.push({ c: law.m + shift * law.half, sL, sR });
       const say = (s2, o) => [o.best, ...o.others].map((m) => legKey(s2.legsOf(m.shape, m.a, m.b)) + " " + m.growth.toPrecision(9)).join(" | ");
       const first = views.map((v) => { const o = search.read(v); return o.why || say(search, o); });
       views.forEach((v, k) => {
@@ -273,7 +296,7 @@ const BATTERY = {
             const part = units.filter((_, i) => mask & (1 << i));
             if (!offered(part) || new Set(part.map((l) => l.type + l.K)).size >= legs.length) continue;
             const cost = part.reduce((t, l) => t + l.qty * (l.qty > 0 ? l.ask : l.bid) / law.D, 0), least = Math.min(...[0, ...part.map((l) => l.K)].map((S) => pay(part, S)));
-            const g = V.bestShare(search.grid.S.map((S) => (pay(part, S) - cost) / (cost - least)), search.prob);
+            const g = V.bestShare(search.grid.S.map((S) => (pay(part, S) - cost) / (cost - least)), search.prob, search.grid.n, fx.cap);
             parts++;
             ok(m.growth >= (m.whole - 0.01 * o.kl) * (1 - 2e-6) && !(g.growth > m.whole - 0.01 * o.kl * (1 - 1e-6)), `the fewest legs within a point of the best: ${legKey(legs)} at ${(m.growth / o.kl).toFixed(4)}, ${legKey(part)} at ${(g.growth / o.kl).toFixed(4)}, from ${(m.whole / o.kl).toFixed(4)}`);
           }
@@ -291,6 +314,7 @@ const BATTERY = {
 
   describe({ V, Q }) {
     const names = new Set();
+    let over = 0;
     fx.worlds.forEach((w, i) => {
       const law = lawsOf(V)[i], search = Q.createSearch(law, V.quoteStrikes(law, w.quotes));
       for (const v of w.views) {
@@ -309,27 +333,96 @@ const BATTERY = {
           const chance = (cdf) => { let t = 0; const N = 6000; let prev = 0; for (let k = 1; k <= N; k++) { const S = 4 * w.F * k / N, c = cdf(Math.log(S / law.F)); if (pay(legs, S - 2 * w.F / N) - cost > 0) t += c - prev; prev = c; } return t + (pay(legs, 4 * w.F) - cost > 0 ? 1 - prev : 0); };
           near(d.chance.market, chance(law.cdf), 6e-3, `${d.name} chance under the market`);
           near(d.chance.view, chance((x) => V.viewCdf(law, view, x)), 9e-3, `${d.name} chance under your view`);
-          near(d.fit, m.growth / o.kl, 1e-12, "the fit is a share of the ideal");
-          ok(d.fit > 0 && d.fit <= 1 && d.share > 0 && d.share < 1, "a fit and a share are fractions");
+          const paid = d.cost / 100 / law.D, loss = paid - Math.min(...[0, ...legs.map((l) => l.K), 9 * w.F].map((S) => pay(legs, S))), R = search.grid.S.map((S) => (pay(legs, S) - paid) / loss), top = V.bestShare(R, search.prob, search.grid.n), use = Math.min(top.share, fx.cap);
+          near(d.share, use, 2e-7, "the stake is the best one at the price printed, held to the cap");
+          rel(d.growth, V.growthAt(R, search.prob, search.grid.n, use), 1e-6, "the growth is that of the stake printed, at the price printed");
+          rel(d.full.growth, top.growth, 1e-6, "and the peak is named beside it");
+          near(d.against, V.growthAt(R, search.grid.q, search.grid.n, use), 1e-8, "the other half is the market's mean of the same stake");
+          near(d.fit, Math.min(1, d.growth / o.kl), 1e-12, "the fit is that growth over all the view is worth");
+          near(d.usedFit, Math.min(1, m.growth / o.kl), 1e-12, "the ranking's own fit stands apart");
+          near(d.used, Math.max(d.cost, 100 * law.D * legs.reduce((t, l) => t + l.qty * (sliceCallU(law.slice, l.K) - (l.type === "P" ? w.F - l.K : 0)), 0)), 1e-6, "the price ranked at is the dearer of the quotes and the curve");
+          if (d.used - d.cost >= 1) over++;
+          near(d.risk, 100 * law.D * loss, 1e-6, "what is at risk is the price less the least payoff");
+          ok(d.fit > 0 && d.fit <= 1 && d.share > 0 && d.share <= fx.cap, "a fit and a share are fractions");
           const signs = legs.map((l) => (l.qty > 0 ? "+" : "-") + l.type).join("");
-          const want = { "+C": "Long call", "+P": "Long put", "+C-C": "Call debit spread", "-C+C": /^(Call credit spread|Call backspread)$/, "+P-P": /^(Put credit spread|Put backspread)$/, "-P+P": "Put debit spread", "+P-P-C+C": /iron condor$/i, "-P+P+C-C": "Reverse iron condor" }[signs];
+          const want = { "+C": "Long call", "+P": "Long put", "+C-C": "Call debit spread", "-C+C": /^(Call credit spread|Call backspread)$/, "+P-P": /^(Put credit spread|Put backspread)$/, "-P+P": "Put debit spread", "+P-P-C+C": /iron (condor|butterfly)$/i, "-P+P+C-C": /^Reverse iron (condor|butterfly)$/ }[signs];
+          if (/^(\+P-P-C\+C|-P\+P\+C-C)$/.test(signs)) ok(/butterfly$/.test(d.name) === (legs[1].K === legs[2].K), `${signs} with its middle ${legs[1].K === legs[2].K ? "shut" : "open"} is named ${d.name}`);
           if (want instanceof RegExp) ok(want.test(d.name), `${signs} is named ${d.name}`); else if (want && !legs.some((l) => Math.abs(l.qty) > 1)) ok(d.name === want, `${signs} is named ${d.name}`);
           if (signs === "+P+C") ok(d.name === (legs[0].K === legs[1].K ? "Long straddle" : "Long strangle"), "a put and a call");
         }
       }
     });
     ok(names.size >= 12, `the names in use: ${[...names].join(", ")}`);
+    ok(over > 20, `the quotes beat the curve by a dollar or more on ${over} structures`);
+  },
+
+  quoted({ V, Q }) {
+    let apart = 0;
+    fx.worlds.forEach((w, i) => {
+      const law = lawsOf(V)[i], strikes = V.quoteStrikes(law, w.quotes), search = Q.createSearch(law, strikes);
+      for (const v of w.views) {
+        const view = viewOf(law, v), o = search.read(view, V.VIEW.REST), at = `${w.name} ${v.shift}/${v.sL}/${v.sR}`, r = v.winner.quoted;
+        if (legKey(search.legsOf(o.peak.shape, o.peak.a, o.peak.b)) !== refKey(v.winner.legs)) continue;
+        const d = search.describe(o.peak, view, o.kl);
+        rel(d.cost, 100 * law.D * r.cost, 1e-9, `${at} is priced at its quotes`);
+        rel(d.risk, 100 * law.D * r.loss, 1e-8, `${at} risks that price less its least payoff`);
+        near(d.share, r.share, 2e-4, `${at} stakes`);
+        rel(d.growth, r.growth, 1e-5, `${at} grows at the price printed`);
+        near(d.full.share, r.full[0], 2e-4, `${at} would stake`);
+        rel(d.full.growth, r.full[1], 1e-5, `${at} would grow`);
+        near(d.against, r.against, 1e-6, `${at} loses if the market is right`);
+        if (Math.abs(r.growth / v.winner.growth - 1) > 0.02) apart++;
+      }
+    });
+    ok(apart >= 3, `the quotes and the curve part on ${apart} winners`);
+  },
+
+  lossless({ V, Q }) {
+    const w = fx.worlds[0], law = lawsOf(V)[0], F = law.F, crossed = w.quotes.map((q) => (q.type === "C" && q.K === 110 ? { ...q, bid: w.quotes.find((r) => r.type === "C" && r.K === 105).ask + 0.4, ask: q.ask + 9 } : q));
+    const strikes = V.quoteStrikes(law, crossed), search = Q.createSearch(law, strikes), at = (K) => strikes.findIndex((s) => s.K === K), pair = search.fromMarks(Q.SHAPES.indexOf("bull"), [at(105), at(110)]);
+    ok(pair !== null && search.measure(Q.SHAPES.indexOf("bull"), pair[0], pair[1]) === null, "a spread that is paid for and cannot lose is no structure but a stale quote");
+    for (const shift of [0.3, 0.6, 0.9]) {
+      const o = search.read({ c: law.m + shift * law.half, sL: 1, sR: 1 }, V.VIEW.REST);
+      ok(o.why === null, "a crossed pair of quotes does not stop the search");
+      for (const m of o.all) {
+        const legs = search.legsOf(m.shape, m.a, m.b), cost = legs.reduce((t, l) => t + l.qty * (l.qty > 0 ? l.ask : l.bid), 0) / law.D, floor = Math.min(...[0, ...legs.map((l) => l.K), 9 * F].map((S) => pay(legs, S)));
+        ok(cost - floor > 1e-9, `nothing is offered that cannot lose at its quotes: ${legKey(legs)}`);
+      }
+    }
+  },
+
+  order({ V, Q }) {
+    const i = fx.worlds.findIndex((w) => w.name === "SYE505"), w = fx.worlds[i], law = lawsOf(V)[i], search = Q.createSearch(law, V.quoteStrikes(law, w.quotes)), r = rng(97);
+    for (let t = 0; t < 60; t++) {
+      const view = V.holdView(law, { c: law.m + (r() - 0.5) * 2 * law.half, sL: 0.6 + 1.2 * r(), sR: 0.6 + 1.2 * r() }), o = search.read(view);
+      if (o.why) continue;
+      const fits = [o.best, ...o.others].map((m) => search.describe(m, view, o.kl));
+      ok(fits.every((d) => d.growth <= fits[0].growth + 1e-12), `no better fit stands under the first: ${fits.map((d) => d.growth.toFixed(4)).join(" ")}`);
+    }
   },
 
   presets({ V, Q }) {
     const w = fx.worlds[0], law = lawsOf(V)[0], q = V.pricesOf(law, V.marketView(law));
     [law.q10, law.m, law.q90].forEach((x, k) => rel(q[k], law.F * Math.exp(x), 1e-12, "the market's own handles"));
     const p = (id, extra) => V.presetView(law, id, extra);
-    near(p("higher").c, law.m + 0.5 * law.sd, 1e-12, "higher is half a deviation up");
-    near(p("lower").c, law.m - 0.5 * law.sd, 1e-12, "lower is half a deviation down");
-    ok(p("quiet").sL === 0.7 && p("quiet").sR === 0.7 && p("wild").sL === 1.5 && p("quiet").c === law.m, "quiet and wild change the width alone");
+    near(p("higher").c, law.m + 0.5 * law.half, 1e-12, "higher is half of that up");
+    near(p("lower").c, law.m - 0.5 * law.half, 1e-12, "lower is half of that down");
+    near(V.moveOf(law, p("higher")), Math.exp(0.5 * law.half) - 1, 1e-12, "and its mean is that much higher");
+    ok(p("quiet").sL === 0.7 && p("quiet").sR === 0.7 && p("wild").sL === 1.5 && p("wild").sR === 1.5, "quiet and wild change the width");
+    fx.worlds.forEach((w2, i) => {
+      const l = lawsOf(V)[i], mean = (v) => { const g = V.weigh(l, V.growthGrid(l, w2.quotes.map((r) => r.K).filter((K, k, a) => a.indexOf(K) === k)), v), grid = V.growthGrid(l, w2.quotes.map((r) => r.K).filter((K, k, a) => a.indexOf(K) === k)); return g.p.reduce((t, y, k) => t + y * grid.S[k], 0) / l.F; };
+      for (const id of ["quiet", "wild"]) { near(V.moveOf(l, V.presetView(l, id)), 0, 1e-12, `${w2.name} ${id} says nothing of the direction`); near(mean(V.presetView(l, id)), mean(V.marketView(l)), 4e-3, `${w2.name} ${id} keeps the forward`); }
+      near(V.moveOf(l, V.presetView(l, "report", { jump: 0.6 * l.sd })), 0, 1e-12, `${w2.name} a big report says nothing of the direction`);
+      const mine = { c: l.m + 0.4 * l.half, sL: 0.8, sR: 1.3 }, wide = V.widenView(l, mine, 1.2);
+      near(V.moveOf(l, wide), V.moveOf(l, mine), 1e-12, "widening keeps the mean where it is");
+      near(wide.sL, 0.96, 1e-12, "and widens both ends");
+      ok(V.widenView(l, mine, 9).sL === 3 && Math.abs(V.moveOf(l, V.widenView(l, mine, 9)) - V.moveOf(l, mine)) < 1e-12, "past the limit too");
+      const to = lawsOf(V)[(i + 1) % fx.worlds.length], over = V.carryView(l, to, mine);
+      near(Math.log1p(V.moveOf(to, over)) / to.half, Math.log1p(V.moveOf(l, mine)) / l.half, 1e-9, "a view goes to another expiry in the market's own measure");
+      ok(over.sL === 0.8 && over.sR === 1.3, "with its two slopes");
+    });
     const J = 0.6 * law.sd, want = Math.sqrt((law.sd ** 2 - J * J + (1.5 * J) ** 2) / law.sd ** 2);
-    near(p("report", { jump: J }).sL, want, 1e-12, "a report half as large again than priced");
+    near(p("report", { jump: J }).sL, want, 1e-12, "a report half as large again as priced");
     ok(p("report") === null && p("report", { jump: 2 * law.sd }) === null && p("site") === null && p("nonsense") === null, "a preset without its figure is not offered");
     const target = V.pricesOf(law, { c: 0.02, sL: 1.2, sR: 0.8 }), site = p("site", { prices: target });
     near(site.sL, 1.2, 1e-9, "the site's law keeps its low price");
@@ -345,10 +438,6 @@ const BATTERY = {
     const gap = (z) => { const k = thin.findIndex((s) => s.z >= z); return thin[k].z - thin[k - 1].z; };
     ok(gap(0) <= gap(-2), "strikes stay closer together where the market expects the price");
     ok(V.quoteStrikes(law, [{ K: 100, type: "P", bid: 2, ask: 1 }, { K: 95, type: "P", bid: -1, ask: 1 }, { K: 95, type: "C", bid: 5, ask: 6 }, { K: 500, type: "C", bid: 1, ask: 2 }, { K: 105, type: "C", bid: 1, ask: null }]).length === 0, "crossed, negative, far and one-legged quotes are left out");
-    const sketch = V.sketchStrikes(law);
-    ok(sketch.length >= 8 && sketch.every((s) => s.K % 5 === 0), "the sketch stands on round strikes");
-    for (const s of sketch) if (s.C) near(s.C.bid, w.D * sliceCallU(law.slice, s.K), 1e-12, "at the curve's own value");
-    ok([[12, 1], [140, 5], [712, 10], [2400, 25], [7400, 100]].every(([S, step]) => V.listedStep(S) === step), "round strikes by price");
     ok(Q.SHAPES.length === 11, "eleven shapes");
   },
 };
@@ -402,17 +491,28 @@ const WRONG = [
   ["the best share walks downhill", ["growth"], { law: [["if (d > 0) lo = u; else hi = u;", "if (d > 0) hi = u; else lo = u;"]] }],
   ["an option is sold at its offer", ["search"], { search: [["short = put ? pb[j] : cb[j],", "short = put ? pa[j] : ca[j],"]] }],
   ["the premium is not carried to expiry", ["search"], { search: [["(priced(s[type]) ? s[type][k] / D : NaN)", "(priced(s[type]) ? s[type][k] : NaN)"]] }],
-  ["a cheap quote is credited as an edge", ["book"], { search: [["    now.C = A > E ? A : E;\n", "    now.C = A;\n"]] }],
+  ["a cheap quote is credited as an edge", ["book"], { search: [["now.C = A > E ? A : E;\n", "now.C = A;\n"]] }],
   ["options are sold in the money", ["book"], { search: [["const put = K[j] < F,", "const put = K[j] >= F,"]] }],
   ["a spread's mean forgets its far strike", ["book"], { search: [["mean[p] = callM[pi[p]] - callM[pj[p]];", "mean[p] = callM[pi[p]];"]] }],
   ["a put's mean forgets the stock", ["book"], { search: [["putM[k] = callM[k] - all + K[k];", "putM[k] = callM[k];"]] }],
   ["the condensed law drops its last cell", ["book", "search"], { search: [["for (let j = 0; j < A0.length; j++) if (A0[j] > 1e-13)", "for (let j = 0; j < A0.length - 2; j++) if (A0[j] > 1e-13)"]] }],
-  ["the reverse condor loses only its price", ["search", "book"], { search: [["    now.L = now.C - low;\n", "    now.L = shape === WINGS ? Math.max(1, now.C) : now.C - low;\n"]] }],
+  ["the reverse condor loses only its price", ["search", "book"], { search: [["now.L = now.C - low;\n", "now.L = shape === WINGS ? Math.max(1, now.C) : now.C - low;\n"]] }],
   ["the walk stands still", ["search"], { law: [["  CLIMB: 12,", "  CLIMB: 0,"], ["  STARTS: 4,", "  STARTS: 1,"]] }],
   ["useless legs stay", ["properties"], { law: [["  EARN: 0.01,", "  EARN: 0.2,"]] }],
-  ["the alternatives repeat the answer", ["properties"], { search: [["if (t.shape === best.shape || t.growth > best.growth || t.growth < best.growth * VIEW.NEAR || repeats(t, best) || others.some((o) => o.shape === t.shape || repeats(t, o))) continue;", "t.shape = best.shape;"]] }],
-  ["a stake grows wealth by its mean", ["stakes"], { search: [["for (let i = 0; i < live; i++) v += pc[i] * Math.log(1 + u * R[i]);", "for (let i = 0; i < live; i++) v += pc[i] * u * R[i];"]] }],
-  ["the stake curve is another structure's", ["stakes"], { search: [["    if (!(m.share > 0) || !hold(m.shape, m.a, m.b)) return null;\n    fill(ls, live, pc, R);\n", "    if (!(m.share > 0)) return null;\n"]] }],
+  ["the alternatives repeat the answer", ["properties"], { search: [["if (t.shape === best.shape || t.growth > best.growth || t.growth < best.growth * VIEW.NEAR || repeats(t, best) || others.some((o) => o.shape === t.shape || repeats(t, o)) || paid(t).growth > shown) continue;", "t.shape = best.shape;"]] }],
+  ["a stake grows wealth by its mean", ["stakes"], { law: [["for (let i = 0; i < n; i++) g += p[i] * Math.log(1 + u * R[i]);", "for (let i = 0; i < n; i++) g += p[i] * u * R[i];"]] }],
+  ["the two stake curves change places", ["stakes"], { search: [["growth.push(growthAt(R, pc, live, u)); against.push(growthAt(Rx, grid.q, N, u));", "growth.push(growthAt(Rx, grid.q, N, u)); against.push(growthAt(R, pc, live, u));"]] }],
+  ["the curve's price carries half the spread again", ["book"], { search: [["callE = f, putA = pa,", "callE = f.map((v, i) => v + (ca[i] - cb[i]) / 2), putA = pa,"]] }],
+  ["the fit is worked at the curve's price", ["describe"], { search: [["fit: part(at.growth), growth: at.growth, share: at.share,", "fit: part(m.growth), growth: m.growth, share: m.share,"]] }],
+  ["the growth printed is that of a stake past the cap", ["describe"], { search: [["growth: growthAt(R, pc, live, share), against", "growth: full.growth, against"]] }],
+  ["the ranking forgets the cap", ["search"], { search: [["const g = bestShare(R, pc, live, VIEW.SHARE_CAP);", "const g = bestShare(R, pc, live);"]] }],
+  ["the other half is yours again", ["describe", "stakes"], { search: [["against: growthAt(Rx, grid.q, N, share)", "against: growthAt(R, pc, live, share)"]] }],
+  ["a structure that cannot lose is offered", ["lossless"], { search: [["return A - low > 1e-9;", "return now.L > 1e-9;"]] }],
+  ["a better fit is printed under the first", ["order"], { search: [[" || paid(t).growth > shown) continue;", ") continue;"]] }],
+  ["wild carries a direction", ["presets"], { law: [["  return holdView(law, { ...v, c: law.m + drift - meanLog(law, v.sL, v.sR) + law.level });", "  return holdView(law, { ...v, c: law.m + drift });"]] }],
+  ["the whole law's deviation is the measure", ["law"], { law: [["half = (high - low) / 2;", "half = Math.sqrt(rndMoments(slice).varianceLog);"]] }],
+  ["a view goes to another expiry in per cent", ["presets"], { law: [["driftOf(from, v) * to.half / from.half", "driftOf(from, v)"]] }],
+  ["the move is the middle's", ["view"], { law: [["export const driftOf = (law, v) => v.c - law.m + meanLog(law, v.sL, v.sR) - law.level;", "export const driftOf = (law, v) => v.c - law.m;"]] }],
   ["the twin in the money is shown", ["ties"], { search: [["if (!C || !P || P[1] <= C[1]) return m;", "if (m) return m;"]] }],
   ["a leg made idle by the turn stays", ["ties"], { search: [["own = trim(outward(trim(m, line)), line);", "own = outward(trim(m, line));"]] }],
   ["the second trim gives up a second point", ["ties"], { search: [["own = trim(outward(trim(m, line)), line);", "own = trim(outward(trim(m, line)), line - VIEW.EARN * kl);"]] }],
@@ -421,7 +521,7 @@ const WRONG = [
   ["your chance is the market's", ["describe"], { search: [["view: chance((x) => viewCdf(law, view, x))", "view: chance(law.cdf)"]] }],
   ["a credit is called a debit", ["describe"], { search: [["if (shape === BULL) return buyPut[a] ? \"Put credit spread\" : \"Call debit spread\";", "if (shape === BULL) return \"Call debit spread\";"]] }],
   ["a losing payoff still takes a share", ["growth"], { law: [["  if (!(mu > 0)) return { share: 0, growth: 0 };\n", "  if (!(mu > 0)) return { share: 0.2, growth: mu };\n"]] }],
-  ["higher means lower", ["presets"], { law: [['if (id === "higher") return at(PRESET.SHIFT, 1);', 'if (id === "higher") return at(-PRESET.SHIFT, 1);']] }],
+  ["higher means lower", ["presets"], { law: [["return levelView(law, 1, 1, PRESET.SHIFT * law.half);", "return levelView(law, 1, 1, -0.5 * law.half);"]] }],
   ["the report's own variance is counted twice", ["presets"], { law: [["(PRESET.REPORT * PRESET.REPORT - 1)", "(PRESET.REPORT * PRESET.REPORT)"]] }],
   ["the strikes thin out where the price is expected", ["presets"], { law: [["(0.05 + normPdf(out[i].z))", "(0.05 + 1 / (0.05 + normPdf(out[i].z)))"]] }],
   ["an option is sold for a cent or two", ["search"], { law: [["  SELL_MIN: 0.05,", "  SELL_MIN: 0,"]] }],

@@ -1,7 +1,7 @@
 import { CONTRACT_SHARES } from "./flows-quant-bs.js";
 import { sliceCallU } from "./flows-quant-smile.js";
 import { expiryProfile } from "./flows-quant-engine.js";
-import { VIEW, VIEW_WHY, growthGrid, weigh, bestShare, viewCdf } from "./flows-quant-view.js";
+import { VIEW, VIEW_WHY, growthGrid, weigh, bestShare, growthAt, viewCdf } from "./flows-quant-view.js";
 
 export const SHAPES = Object.freeze(["call", "put", "double", "bull", "bear", "body", "wings", "callBull", "callBear", "putBull", "putBear"]);
 const CALL = 0, PUT = 1, DOUBLE = 2, BULL = 3, BEAR = 4, BODY = 5, WINGS = 6, CALL_BULL = 7, CALL_BEAR = 8, PUT_BULL = 9, PUT_BEAR = 10;
@@ -14,8 +14,6 @@ export function bookOf(law, strikes) {
   const col = (type, k) => Float64Array.from(strikes, (s) => (priced(s[type]) ? s[type][k] / D : NaN));
   const cb = col("C", "bid"), ca = col("C", "ask"), pb = col("P", "bid"), pa = col("P", "ask");
   const sale = (type) => Uint8Array.from(strikes, (s) => (priced(s[type]) && s[type].bid >= VIEW.SELL_MIN ? 1 : 0)), cs = sale("C"), ps = sale("P");
-  const half = (a, b) => a.map((v, i) => (v - b[i]) / 2);
-  const ch = half(ca, cb), ph = half(pa, pb);
   const np = n * (n - 1) / 2, first = new Int32Array(n + 1);
   for (let i = 0, at = 0; i <= n; i++) { first[i] = Math.min(at, np); at += n - 1 - i; }
   const pi = new Uint8Array(np), pj = new Uint8Array(np), w = new Float64Array(np);
@@ -28,14 +26,14 @@ export function bookOf(law, strikes) {
     buyPut[p] = put ? 1 : 0;
     const okB = (put ? ps[j] : cs[j]) === 1 && long > 0;
     buyA[p] = okB ? (put ? W : 0) + long - short : Infinity;
-    buyE[p] = okB ? fair + (put ? ph[i] + ph[j] : ch[i] + ch[j]) : Infinity;
+    buyE[p] = okB ? fair : Infinity;
     const down = K[i] < F, sold = down ? pb[i] : cb[i], held = down ? pa[j] : ca[j];
     sellPut[p] = down ? 1 : 0;
     const okS = (down ? ps[i] : cs[i]) === 1 && held > 0;
     sellA[p] = okS ? (down ? W : 0) + sold - held : -Infinity;
-    sellE[p] = okS ? fair - (down ? ph[i] + ph[j] : ch[i] + ch[j]) : -Infinity;
+    sellE[p] = okS ? fair : -Infinity;
   }
-  const callA = ca, callE = f.map((v, i) => v + ch[i]), putA = pa, putE = f.map((v, i) => v - F + K[i] + ph[i]);
+  const callA = ca, callE = f, putA = pa, putE = f.map((v, i) => v - F + K[i]);
   return { n, np, K, f, first, pi, pj, w, buyA, buyE, sellA, sellE, buyPut, sellPut, callA, callE, putA, putE, strikes };
 }
 
@@ -114,7 +112,7 @@ export function createSearch(law, strikes) {
     return [k, p];
   }
 
-  const now = { c: -1, x: -1, p: -1, u: 0, q: -1, v: 0, kc: Infinity, kx: -Infinity, k1: 0, w1: 0, k2: 0, w2: 0, C: 0, L: 0 };
+  const now = { c: -1, x: -1, p: -1, u: 0, q: -1, v: 0, kc: Infinity, kx: -Infinity, k1: 0, w1: 0, k2: 0, w2: 0, A: 0, C: 0, low: 0, L: 0 };
 
   function payAt(s) {
     let v = 0;
@@ -141,18 +139,18 @@ export function createSearch(law, strikes) {
     now.c = c; now.x = x; now.p = p; now.u = u; now.q = q; now.v = v;
     now.kc = c >= 0 ? K[c] : Infinity; now.kx = x >= 0 ? K[x] : -Infinity;
     now.k1 = p >= 0 ? K[pi[p]] : 0; now.w1 = p >= 0 ? w[p] : 0; now.k2 = q >= 0 ? K[pi[q]] : 0; now.w2 = q >= 0 ? w[q] : 0;
-    now.C = A > E ? A : E;
+    now.A = A; now.C = A > E ? A : E;
     let low = payAt(0), t;
     if (c >= 0 && (t = payAt(now.kc)) < low) low = t;
     if (x >= 0 && (t = payAt(now.kx)) < low) low = t;
     if (p >= 0) { if ((t = payAt(now.k1)) < low) low = t; if ((t = payAt(now.k1 + now.w1)) < low) low = t; }
     if (q >= 0) { if ((t = payAt(now.k2)) < low) low = t; if ((t = payAt(now.k2 + now.w2)) < low) low = t; }
-    now.L = now.C - low;
-    return now.L > 1e-9;
+    now.low = low; now.L = now.C - low;
+    return A - low > 1e-9;
   }
 
-  function fill(xs, count, ps, out) {
-    const { kc, kx, k1, w1, u, k2, w2, v, C } = now, inv = 1 / now.L;
+  function fill(xs, count, ps, out, C = now.C) {
+    const { kc, kx, k1, w1, u, k2, w2, v } = now, inv = 1 / (C - now.low);
     let mu = 0;
     for (let i = 0; i < count; i++) {
       const s = xs[i];
@@ -171,18 +169,16 @@ export function createSearch(law, strikes) {
     if (!hold(shape, a, b)) return 0;
     rated++;
     if (!(fill(cs, atoms, cp, cr) > 0)) return 0;
-    let lo = 0, hi = VIEW.SHARE_MAX, u = 0.4;
+    let lo = 0, hi = VIEW.SHARE_CAP, u = VIEW.SHARE_CAP;
     for (let it = 0; it < 8; it++) {
       let d = 0, h = 0;
       for (let i = 0; i < atoms; i++) { const r = cr[i], t = r / (1 + u * r), y = cp[i] * t; d += y; h -= y * t; }
-      if (d > 0) lo = u; else hi = u;
+      if (d > 0) { if (!it) break; lo = u; } else hi = u;
       const next = u - d / h, step = next - u;
       u = next > lo && next < hi ? next : (lo + hi) / 2;
-      if (step < 2e-3 && step > -2e-3) break;
+      if (step < 1e-3 && step > -1e-3) break;
     }
-    let g = 0;
-    for (let i = 0; i < atoms; i++) g += cp[i] * Math.log(1 + u * cr[i]);
-    return g;
+    return growthAt(cr, cp, atoms, u);
   }
 
   function measure(shape, a, b) {
@@ -193,23 +189,28 @@ export function createSearch(law, strikes) {
   }
 
   function grow(m) {
-    const g = bestShare(R, pc, live);
+    const g = bestShare(R, pc, live, VIEW.SHARE_CAP);
     m.share = g.share; m.growth = g.growth;
     return m;
   }
 
+  function paid(m) {
+    if (!hold(m.shape, m.a, m.b) || !(fill(ls, live, pc, R, now.A) > 0)) return null;
+    fill(S, N, grid.q, Rx, now.A);
+    const full = bestShare(R, pc, live), share = Math.min(full.share, VIEW.SHARE_CAP);
+    return { full, share, growth: growthAt(R, pc, live, share), against: growthAt(Rx, grid.q, N, share), over: now.C - now.A, risk: now.A - now.low };
+  }
+
   function stakes(m) {
-    if (!(m.share > 0) || !hold(m.shape, m.a, m.b)) return null;
-    fill(ls, live, pc, R);
-    const at = [], g = [];
+    const d = m.share > 0 ? paid(m) : null;
+    if (!d) return null;
+    const at = [], growth = [], against = [];
     for (let j = 0; j <= VIEW.STAKE_TO; j++) {
-      const u = m.share * j / VIEW.STAKE_AT;
+      const u = d.full.share * j / VIEW.STAKE_AT;
       if (u > VIEW.SHARE_MAX) break;
-      let v = 0;
-      for (let i = 0; i < live; i++) v += pc[i] * Math.log(1 + u * R[i]);
-      at.push(u); g.push(v);
+      at.push(u); growth.push(growthAt(R, pc, live, u)); against.push(growthAt(Rx, grid.q, N, u));
     }
-    return { at, growth: g };
+    return { at, growth, against };
   }
 
   function scan() {
@@ -409,11 +410,11 @@ export function createSearch(law, strikes) {
     if (!found.length) return { ...base, exact, rated, why: VIEW_WHY.costs };
     found.sort((x, y) => y.growth - x.growth);
     const line = found[0].growth * VIEW.CHASE, all = found.map((m) => (m.growth >= line ? climb(m) : m)).sort((x, y) => y.growth - x.growth);
-    const tidy = (m) => { const line = m.growth - VIEW.EARN * kl, own = trim(outward(trim(m, line)), line); own.whole = m.growth; return own; }, best = tidy(all[0]), others = [];
+    const tidy = (m) => { const line = m.growth - VIEW.EARN * kl, own = trim(outward(trim(m, line)), line); own.whole = m.growth; return own; }, best = tidy(all[0]), shown = paid(best).growth, others = [];
     for (const m of all) {
       if (others.length >= VIEW.RUNNERS || m.growth < best.growth * VIEW.NEAR) break;
       const t = tidy(m);
-      if (t.shape === best.shape || t.growth > best.growth || t.growth < best.growth * VIEW.NEAR || repeats(t, best) || others.some((o) => o.shape === t.shape || repeats(t, o))) continue;
+      if (t.shape === best.shape || t.growth > best.growth || t.growth < best.growth * VIEW.NEAR || repeats(t, best) || others.some((o) => o.shape === t.shape || repeats(t, o)) || paid(t).growth > shown) continue;
       others.push(t);
     }
     return { ...base, exact, rated, why: null, peak: all[0], best, others: others.sort((x, y) => y.growth - x.growth), all };
@@ -441,15 +442,17 @@ export function createSearch(law, strikes) {
     const legs = legsOf(m.shape, m.a, m.b);
     const cost = legs.reduce((t, l) => t + l.qty * (l.qty > 0 ? l.ask : l.bid), 0);
     const prof = expiryProfile(legs.map((l) => ({ type: l.type, K: l.K, side: Math.sign(l.qty), qty: Math.abs(l.qty) })), cost);
+    const at = paid(m), part = (g) => (kl > 0 ? Math.min(1, g / kl) : 0);
     const chance = (cdf) => prof.profitIntervals.reduce((t, [x, y]) => t + (y === null ? 1 : cdf(Math.log(y / law.F))) - (x > 0 ? cdf(Math.log(x / law.F)) : 0), 0);
     return {
       name: nameOf(m.shape, m.a, m.b), shape: SHAPES[m.shape], legs, cost: cost * CONTRACT_SHARES,
       worst: prof.maxLoss === null ? null : prof.maxLoss * CONTRACT_SHARES, best: prof.maxProfit === null ? null : prof.maxProfit * CONTRACT_SHARES,
       unlimited: prof.profitUnbounded, breakevens: prof.breakevens, gains: prof.profitIntervals,
       chance: { market: chance(law.cdf), view: chance((x) => viewCdf(law, view, x)) },
-      fit: kl > 0 ? Math.min(1, m.growth / kl) : 0, growth: m.growth, share: m.share, risk: m.L * CONTRACT_SHARES * law.D,
+      fit: part(at.growth), growth: at.growth, share: at.share, full: at.full, against: at.against, risk: at.risk * CONTRACT_SHARES * law.D,
+      used: (cost + at.over * law.D) * CONTRACT_SHARES, usedFit: part(m.growth),
     };
   }
 
-  return { law, book: bk, grid, prob, tried, describe, read, measure, grow, stakes, rough, legsOf, marks, fromMarks, means: () => ({ mean, callM, putM }), picks: () => picks.slice() };
+  return { law, book: bk, grid, prob, tried, describe, read, measure, grow, paid, stakes, rough, legsOf, marks, fromMarks, means: () => ({ mean, callM, putM }), picks: () => picks.slice() };
 }

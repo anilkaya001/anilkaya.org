@@ -1,5 +1,5 @@
 export {
-  VIEW, PRESET, VIEW_WHY, lawFault, marketLaw, marketView, pricesOf, holdView, solveView, presetView, warp, lawPrices, viewPdf, viewCdf, ratioAt, quoteStrikes, sketchStrikes,
+  VIEW, PRESET, VIEW_WHY, lawFault, marketLaw, marketView, pricesOf, holdView, solveView, presetView, moveOf, widenView, carryView, warp, lawPrices, viewPdf, viewCdf, ratioAt, quoteStrikes,
 } from "./flows-quant-view.js";
 export { createSearch } from "./flows-quant-view-search.js";
 export { sliceFromSummary, lawAtSessions, parseSymbol } from "./flows-quant-card.js";

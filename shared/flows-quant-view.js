@@ -1,12 +1,14 @@
 import { normPdf } from "./flows-quant-bs.js";
-import { asSlice, sliceCallU } from "./flows-quant-smile.js";
+import { asSlice } from "./flows-quant-smile.js";
 import { riskNeutralCdf, riskNeutralDensityK, riskNeutralQuantile, rndMoments, gaussLegendre, lawQuantile } from "./flows-quant-density.js";
 
 export const VIEW = Object.freeze({
-  VERSION: 1,
+  VERSION: 2,
   BEND: 0.35,
   SLOPE_LO: 0.35,
   SLOPE_HI: 3,
+  MIDDLE: Object.freeze([0.16, 0.84]),
+  CELLS: 24,
   STRIKES: 45,
   COARSE: 10,
   STARTS: 4,
@@ -75,11 +77,35 @@ export function marketLaw(input, range) {
   const at = (u) => Math.log(riskNeutralQuantile(slice, u) / F);
   const mo = rndMoments(slice), sd = Math.sqrt(mo.varianceLog);
   if (!fin(sd) || !(sd > 0) || !(Math.abs(mo.mass - 1) <= VIEW.MASS_TOL)) return { ok: false, why: VIEW_WHY.mass };
-  const [q10, m, q90] = VIEW.LEVELS.map(at);
-  return Object.freeze({ ok: true, slice, F, D: slice.D, T: slice.T, lo, hi, sd, bend: VIEW.BEND * sd, m, q10, q90, left: cdf(lo), right: 1 - cdf(hi), cdf, pdf, at });
+  const [q10, m, q90] = VIEW.LEVELS.map(at), [low, high] = VIEW.MIDDLE.map(at), half = (high - low) / 2;
+  const law = { ok: true, slice, F, D: slice.D, T: slice.T, lo, hi, sd, half, bend: VIEW.BEND * half, m, q10, q90, left: cdf(lo), right: 1 - cdf(hi), cdf, pdf, at };
+  const grid = nodesOf(law, Array.from({ length: VIEW.CELLS + 1 }, (_, i) => lo + (hi - lo) * i / VIEW.CELLS));
+  law.nodes = Object.freeze({ z: grid.x.map((x) => x - m), q: grid.q });
+  law.level = meanLog(law, 1, 1);
+  return Object.freeze(law);
 }
 
 export const marketView = (law) => ({ c: law.m, sL: 1, sR: 1 });
+
+function meanLog(law, sL, sR) {
+  const { z, q } = law.nodes;
+  let t = 0;
+  for (let i = 0; i < z.length; i++) t += q[i] * Math.exp(warp(z[i], sL, sR, law.bend));
+  return Math.log(t);
+}
+
+export const driftOf = (law, v) => v.c - law.m + meanLog(law, v.sL, v.sR) - law.level;
+
+export const moveOf = (law, v) => Math.expm1(driftOf(law, v));
+
+export function levelView(law, sL, sR, drift = 0) {
+  const v = holdView(law, { c: law.m, sL, sR });
+  return holdView(law, { ...v, c: law.m + drift - meanLog(law, v.sL, v.sR) + law.level });
+}
+
+export const widenView = (law, v, k) => levelView(law, v.sL * k, v.sR * k, driftOf(law, v));
+
+export const carryView = (from, to, v) => levelView(to, v.sL, v.sR, driftOf(from, v) * to.half / from.half);
 
 export function pricesOf(law, v) {
   return [law.q10, law.m, law.q90].map((q) => law.F * Math.exp(v.c + warp(q - law.m, v.sL, v.sR, law.bend)));
@@ -131,16 +157,16 @@ export function viewPdf(law, v, x) {
 }
 
 export function presetView(law, id, extra = {}) {
-  const at = (shift, slope) => holdView(law, { c: law.m + shift * law.sd, sL: slope, sR: slope });
   if (id === "market") return marketView(law);
-  if (id === "higher") return at(PRESET.SHIFT, 1);
-  if (id === "lower") return at(-PRESET.SHIFT, 1);
-  if (id === "quiet") return at(0, PRESET.QUIET);
-  if (id === "wild") return at(0, PRESET.WILD);
+  if (id === "higher") return levelView(law, 1, 1, PRESET.SHIFT * law.half);
+  if (id === "lower") return levelView(law, 1, 1, -PRESET.SHIFT * law.half);
+  if (id === "quiet") return levelView(law, PRESET.QUIET, PRESET.QUIET);
+  if (id === "wild") return levelView(law, PRESET.WILD, PRESET.WILD);
   if (id === "report") {
     const j = extra.jump;
     if (!fin(j) || !(j > 0) || !(j < law.sd)) return null;
-    return at(0, Math.sqrt(1 + (PRESET.REPORT * PRESET.REPORT - 1) * (j * j) / (law.sd * law.sd)));
+    const s = Math.sqrt(1 + (PRESET.REPORT * PRESET.REPORT - 1) * (j * j) / (law.sd * law.sd));
+    return levelView(law, s, s);
   }
   if (id === "site") return Array.isArray(extra.prices) ? solveView(law, extra.prices) : null;
   return null;
@@ -158,7 +184,7 @@ export function quoteStrikes(law, rows, max = VIEW.STRIKES) {
     if (!r || !(r.K > 0) || (r.type !== "C" && r.type !== "P") || !fin(r.bid) || !fin(r.ask) || !(r.bid >= 0) || !(r.ask > 0) || !(r.ask >= r.bid)) continue;
     const x = Math.log(r.K / law.F);
     if (x < law.lo - 1e-9 || x > law.hi + 1e-9) continue;
-    if (!by.has(r.K)) by.set(r.K, { K: r.K, z: (x - law.m) / law.sd, C: null, P: null });
+    if (!by.has(r.K)) by.set(r.K, { K: r.K, z: (x - law.m) / law.half, C: null, P: null });
     by.get(r.K)[r.type] = { bid: r.bid, ask: r.ask, sym: r.sym || null };
   }
   const out = [...by.values()].filter((s) => (s.K >= law.F ? s.C : s.P)).sort((a, b) => a.K - b.K);
@@ -171,20 +197,6 @@ export function quoteStrikes(law, rows, max = VIEW.STRIKES) {
     out.splice(at, 1);
   }
   return out;
-}
-
-export function listedStep(S) {
-  return S < 25 ? 1 : S < 200 ? 5 : S < 1000 ? 10 : S < 3000 ? 25 : 100;
-}
-
-export function sketchStrikes(law, max = VIEW.STRIKES) {
-  const step = listedStep(law.F), lo = law.F * Math.exp(law.lo), hi = law.F * Math.exp(law.hi), rows = [];
-  for (let K = Math.max(step, Math.ceil(lo / step) * step); K <= hi; K += step) {
-    const call = law.D * sliceCallU(law.slice, K), put = Math.max(0, call - law.D * (law.F - K));
-    if (call > 0) rows.push({ K, type: "C", bid: call, ask: call, sym: null });
-    if (put > 0) rows.push({ K, type: "P", bid: put, ask: put, sym: null });
-  }
-  return quoteStrikes(law, rows, max);
 }
 
 function nodesOf(law, xs) {
@@ -244,11 +256,22 @@ export function ratioAt(law, v, x) {
   return q > 0 ? viewPdf(law, v, x) / q : 1;
 }
 
-export function bestShare(R, p, n = R.length) {
+export function growthAt(R, p, n, u) {
+  let g = 0;
+  for (let i = 0; i < n; i++) g += p[i] * Math.log(1 + u * R[i]);
+  return g;
+}
+
+export function bestShare(R, p, n = R.length, cap = VIEW.SHARE_MAX) {
   let mu = 0;
   for (let i = 0; i < n; i++) mu += p[i] * R[i];
   if (!(mu > 0)) return { share: 0, growth: 0 };
-  let lo = 0, hi = VIEW.SHARE_MAX, u = 0.2;
+  if (cap < VIEW.SHARE_MAX) {
+    let d = 0;
+    for (let i = 0; i < n; i++) d += p[i] * R[i] / (1 + cap * R[i]);
+    if (d >= 0) return { share: cap, growth: growthAt(R, p, n, cap) };
+  }
+  let lo = 0, hi = cap, u = Math.min(0.2, cap / 2);
   for (let it = 0; it < 60; it++) {
     let d = 0, h = 0;
     for (let i = 0; i < n; i++) { const t = R[i] / (1 + u * R[i]), pt = p[i] * t; d += pt; h -= pt * t; }
@@ -259,7 +282,5 @@ export function bestShare(R, p, n = R.length) {
     u = next;
     if (step < 1e-10) break;
   }
-  let g = 0;
-  for (let i = 0; i < n; i++) g += p[i] * Math.log(1 + u * R[i]);
-  return { share: u, growth: g };
+  return { share: u, growth: growthAt(R, p, n, u) };
 }
