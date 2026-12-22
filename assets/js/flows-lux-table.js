@@ -273,6 +273,7 @@
     }).catch(() => {});
   }
 
+  const ruler = document.createRange(), LONE = /^(?:Advanced|American|Applied|Bank|Canadian|Core|Digital|Direct|Eastern|Federal|First|General|Global|International|Johnson|Live|National|New|Northern|Royal|Southern|Space|Standard|Super|Texas|Union|United|Universal|Western|World)$/;
   const shorter = (text) => text.split(" ").slice(0, -1).join(" ").replace(/(?:\s+(?:of|and|the|&|de))+$/i, "");
 
   function settle(nodes, width) {
@@ -282,11 +283,11 @@
       if (n.textContent !== n.lxF) n.textContent = n.lxF;
       if (plainName(n.lxF) !== n.lxF) long.push(n);
     }
-    const over = (list) => { const cut = list.map((n) => n.scrollWidth > n.clientWidth); return list.filter((_, i) => cut[i]); };
+    const over = (list) => { const cut = list.map((n) => { ruler.selectNodeContents(n); return ruler.getBoundingClientRect().width > n.getBoundingClientRect().width + 0.05; }); return list.filter((_, i) => cut[i]); };
     for (const n of over(long)) n.textContent = plainName(n.lxF);
     let open = due.map(([n]) => n).filter((n) => n.textContent.includes(" "));
     for (let pass = 0; pass < 5 && open.length; pass++) {
-      open = over(open).filter((n) => n.textContent.includes(" "));
+      open = over(open).filter((n) => n.textContent.includes(" ") && !LONE.test(shorter(n.textContent)));
       for (const n of open) n.textContent = shorter(n.textContent);
     }
   }

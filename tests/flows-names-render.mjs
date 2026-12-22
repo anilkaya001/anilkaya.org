@@ -26,6 +26,7 @@ for (const k of ["nm", "sn"]) names[k][names.t.indexOf("AVGO")] = HOSTILE;
 let checks = 0;
 const ok = (c, m) => { assert.ok(c, m); checks++; };
 const eq = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
+const cutOf = (line, full) => typeof line === "string" && (line === full || (line.length > 2 && full.startsWith(line + " ")));
 
 const browser = await launch();
 
@@ -88,7 +89,8 @@ const SHORT = new Map([["NVDA", "Example Lantern Devices"], ["SPY", "Example Bro
   await w.page.waitForFunction(() => { const m = document.querySelector('#bdBody .ui-logo[data-t="AVGO"]'); return m && m.dataset.state === "mono" && !m.querySelector("img"); }, null, { timeout: 15000 });
   const after = await rows(w.page);
   const by = new Map(after.map((r) => [r.t, r]));
-  for (const [t] of NAMED) eq(by.get(t).line, SHORT.get(t), `WHEN THE LIST ARRIVES ${t}'s row names the company beside the ticker, without its legal form`);
+  for (const [t] of NAMED) { const line = by.get(t).line; ok(cutOf(line, SHORT.get(t)), `WHEN THE LIST ARRIVES ${t}'s row names the company beside the ticker, without its legal form and cut only between words: ${line}`); }
+  ok([...NAMED].filter(([t]) => by.get(t).line === SHORT.get(t)).length >= 3, "and whole wherever the column has the room");
   eq([by.get("NVDA").img, by.get("NVDA").mark[0], by.get("SPY").img, by.get("SPY").mark[0], by.get("AVGO").img, by.get("AVGO").mark[0]], [true, "img", false, "mono", false, "mono"],
     "a name with a stored logo shows it, a name with none keeps its monogram, and a logo that fails to load falls back to the monogram");
   eq([by.get("CAT").line, by.get("CAT").mark[0]], ["", "mono"], "a name the list does not hold keeps its monogram and prints no name");
@@ -104,7 +106,7 @@ const SHORT = new Map([["NVDA", "Example Lantern Devices"], ["SPY", "Example Bro
   const w = await world({ viewport: { width: 390, height: 844 } });
   await w.page.waitForFunction(() => document.querySelectorAll('#bdBody .lx-tr .ui-logo[data-state="img"]').length >= 4, null, { timeout: 15000 });
   const phone = await rows(w.page);
-  ok(phone.length >= 4 && phone.every((r) => r.mark && r.mark[1] === 26 && r.mark[2] === 26 && r.inside) && phone.find((r) => r.t === "NVDA").line === SHORT.get("NVDA"), `ON A PHONE the ${phone.length} rows carry the mark at the size a thumb reads, and the name under the ticker`);
+  ok(phone.length >= 4 && phone.every((r) => r.mark && r.mark[1] === 26 && r.mark[2] === 26 && r.inside) && cutOf(phone.find((r) => r.t === "NVDA").line, SHORT.get("NVDA")), `ON A PHONE the ${phone.length} rows carry the mark at the size a thumb reads, and the name under the ticker`);
   eq(await w.page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, "and the page gains no sideways scroll");
   await w.close();
 }
@@ -143,7 +145,7 @@ ok(homeNames.sn.filter(Boolean).length >= 3 && homeNames.t.every((t, i) => homeN
   await homeReady(w.page);
   const h = await homeRows(w.page);
   const named = h.lists.filter((r) => nameOf(r.t));
-  ok(named.length >= 3 && named.every((r) => r.co === nameOf(r.t)) && h.lists.every((r) => r.whole && r.mark && r.mark[0] === 20), `ON A 2560 x 1440 SCREEN the rows have the room, and the company's name follows the ticker in ${named.length} of ${h.lists.length} rows (the names the list holds)`);
+  ok(named.length >= 3 && named.every((r) => cutOf(r.co, nameOf(r.t))) && named.some((r) => r.co === nameOf(r.t)) && h.lists.every((r) => r.whole && r.mark && r.mark[0] === 20), `ON A 2560 x 1440 SCREEN the rows have the room, and the company's name follows the ticker in ${named.length} of ${h.lists.length} rows (the names the list holds)`);
   eq(h.scroll, false, "and the page still fits its screen");
   await w.context.close();
 }
@@ -162,7 +164,7 @@ const PLANTED = [
     async (w) => { w.release(); await w.page.waitForFunction(() => document.querySelectorAll('#bdBody .lx-tr .ui-logo[data-state="img"]').length >= 4, null, { timeout: 15000 }); return (await rows(w.page)).find((r) => r.t === "NVDA").line === SHORT.get("NVDA"); }, { hold: true }],
   ["a mark larger than its row", [TB, "assets().mark(r.t, { size: o.size || 18 })", "assets().mark(r.t, { size: 34 })"],
     async (w) => (await rows(w.page)).every((r) => r.mark && r.mark[1] === 18 && r.mark[2] === 18 && r.inside), {}],
-  ["a name written as markup", [TB, "if (n.textContent !== (n.lxF || \"\")) n.textContent = n.lxF || \"\";", "if (n.textContent !== (n.lxF || \"\")) n.innerHTML = n.lxF || \"\";"],
+  ["a name written as markup", [TB, "if (n.textContent !== n.lxF) n.textContent = n.lxF;", "if (n.textContent !== n.lxF) n.innerHTML = n.lxF;"],
     async (w) => { await w.page.waitForFunction(() => document.querySelectorAll('#bdBody .lx-tr .ui-logo[data-state="img"]').length >= 4, null, { timeout: 15000 }); return (await w.page.evaluate(() => document.querySelectorAll("#bdBody .lx-tf img").length)) === 0; }, {}],
 ];
 const LUX_HOME = "/assets/js/flows-lux-home.js";
@@ -236,7 +238,7 @@ const mvRows = (page) => page.evaluate(() => [...document.querySelectorAll("#mvN
   w.release();
   await w.page.waitForFunction(() => [...document.querySelectorAll("#mvNow .lx-tf")].some((n) => n.textContent), null, { timeout: 15000 });
   const after = await mvRows(w.page), at = (t) => after.find((r) => r.t === t);
-  eq([at("BIGUP").name, at("BIGDN").name, at("REACT2").name], ["Example Upland Instruments", "Example Downs Financial", HOSTILE], "when the list arrives a named row says the company beside its ticker, without its legal form");
+  ok([["BIGUP", "Example Upland Instruments"], ["BIGDN", "Example Downs Financial"], ["REACT2", HOSTILE]].every(([t, full]) => cutOf(at(t).name, full)), "when the list arrives a named row says the company beside its ticker, without its legal form and cut only between words: " + [at("BIGUP").name, at("BIGDN").name, at("REACT2").name].join(" | "));
   ok(at("BIGUP").label.startsWith("BIGUP up "), "and its spoken label still opens with the ticker and the way it moved");
   eq(after.map((r) => [r.t, r.top, r.h]), before.map((r) => [r.t, r.top, r.h]), "and no row moved");
   eq(after.flatMap((r) => r.cut), [], "and still no cell of any row is cut or runs into the next");
@@ -250,7 +252,7 @@ for (const viewport of [{ width: 1280, height: 720 }, { width: 1024, height: 768
   const w = await movesWorld({ viewport });
   await w.page.waitForFunction(() => [...document.querySelectorAll("#mvNow .lx-tf")].some((n) => n.textContent), null, { timeout: 15000 });
   const at = await mvRows(w.page);
-  ok(at.length >= 6 && at.every((r) => r.inside && !r.cut.length) && at.find((r) => r.t === "BIGUP").name === "Example Upland Instruments", `AT ${viewport.width} x ${viewport.height} Moves' ${at.length} rows carry the mark and the name, and nothing is cut ${JSON.stringify(at.filter((r) => r.cut.length || !r.inside).map((r) => [r.t, r.cut]))}`);
+  ok(at.length >= 6 && at.every((r) => r.inside && !r.cut.length) && cutOf(at.find((r) => r.t === "BIGUP").name, "Example Upland Instruments"), `AT ${viewport.width} x ${viewport.height} Moves' ${at.length} rows carry the mark and the name, and nothing is cut ${JSON.stringify(at.filter((r) => r.cut.length || !r.inside).map((r) => [r.t, r.cut]))}`);
   eq(await w.page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, "and the page gains no sideways scroll");
   await w.close();
 }

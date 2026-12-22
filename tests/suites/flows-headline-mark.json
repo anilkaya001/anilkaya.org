@@ -1,1 +1,1 @@
-{"name": "flows-headline-mark", "class": "N", "group": "shard", "timing": false, "medianS": 0.3, "shard": 14, "command": "node flows-headline-mark.mjs", "files": ["flows-headline-mark.mjs"], "covers": ["assets/js/flows-asset.js"]}
+{"name": "flows-headline-mark", "class": "N", "group": "shard", "timing": false, "medianS": 0.3, "shard": 14, "command": "node flows-headline-mark.mjs", "files": ["flows-headline-mark.mjs"], "covers": ["assets/js/flows-asset.js", "assets/js/flows-headline.js"]}
