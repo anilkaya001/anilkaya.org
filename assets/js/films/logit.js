@@ -71,7 +71,7 @@
     return out;
   }
 
-  const frame = (box, tight) => (tight ? [1.03, -0.03] : [small(box) ? 1.55 : 1.42, -0.3]);
+  const frame = (box, tight) => (tight ? [1.03, -0.03] : [small(box) ? 1.55 : 1.48, -0.3]);
   const spot = (h, v, box) => { const [hi, lo] = frame(box); return [box.x + h / MOST * box.w, box.y + (hi - v) / (hi - lo) * box.h]; };
   function scene(p, s, box, tight) {
     const [hi, lo] = frame(box, tight), H = box.h * (tight ? 0.64 : 1), X = (h) => box.x + h / MOST * box.w, Y = (v) => box.y + (hi - v) / (hi - lo) * H,

@@ -43,6 +43,11 @@
   }
 
   const sure = (d) => ({ se: d.s / Math.sqrt(d.n), half: d.s * Math.sqrt(Math.exp(2 * CUT / d.n) - 1) });
+  function bags(by, half, near) {
+    let best = clamp(Math.round(near), LEAST, MOST), miss = Math.abs(sure(by[best]).half - half);
+    for (let n = Math.max(LEAST, Math.floor(near * 0.85)); n <= Math.min(MOST, near * 1.18); n++) { const e = Math.abs(sure(by[n]).half - half); if (e < miss) { miss = e; best = n; } }
+    return best;
+  }
   const ridge = (d, m) => -0.5 * d.n * Math.log(1 + ((d.m - m) / d.s) ** 2);
 
   const make = () => {
@@ -337,7 +342,7 @@
       s.e = sure(s.b);
       s.yaw = -26 * (1 - s.turn);
       s.pitch = 24 * (1 - s.turn);
-      s.mid = s.d.m;
+      s.mid = mix(s.d.m, s.b.m, s.near);
       s.top0 = hill(s.b, s.b.m, s.b.s);
       s.deep = Math.exp(mix(Math.log(DEEP), Math.log(7), s.near));
       s.wide = mix(WIDE, 2, s.near);
@@ -350,10 +355,7 @@
       surface(p, s, box, c, s.b, 1, mix(0.85, 0.5, s.near));
       inset(p, s, box, s.d.m, s.d.s, 1 - s.turn);
       ground(p, s, box, c, 1 - s.near);
-      if (s.near > 0.5) for (const g of [500.5, 501, 501.5, 502, 502.5, 503, 503.5, 504]) {
-        const u = c.U(g);
-        if (Math.abs(u) <= 1) p.label("m" + g, c.put(u, -1, 0)[0], box.foot, g === 504 ? "504 grams" : g % 1 ? "" : String(g), { align: "c", k: s.near });
-      }
+      if (s.near > 0.5) for (let g = Math.ceil(s.mid - s.wide), last = Math.floor(s.mid + s.wide); g <= last; g++) p.label("m" + g, c.put(c.U(g), -1, 0)[0], box.foot, g === last ? g + " grams" : String(g), { align: "c", k: s.near });
       const pts = [], high = [], foot = s.b.s * Math.sqrt(Math.exp(2 * s.deep / s.n) - 1), from = Math.max(-1, c.U(s.b.m - foot)), to = Math.min(1, c.U(s.b.m + foot));
       for (let i = 0; i <= SEG; i++) {
         const m = c.M(mix(from, to, i / SEG)), l = s.top0 + ridge(s.b, m);
@@ -379,7 +381,7 @@
       at: (s, box) => { const c = view(s, box); return [c.put(c.U(s.b.m + s.e.half), -1, 0)[0], c.spot(s.b.m, s.b.s, s.top0 - CUT)[1]]; },
       of: (x, y, s, box) => {
         const c = view(s, box), half = Math.max(0.05, c.M((x - c.put(-1, -1, 0)[0]) / (c.put(1, -1, 0)[0] - c.put(-1, -1, 0)[0]) * 2 - 1) - s.b.m);
-        return 2 * CUT / Math.log(1 + (half / s.d.s) ** 2);
+        return bags(s.by, half, 2 * CUT / Math.log(1 + (half / s.d.s) ** 2));
       }
     },
   };
