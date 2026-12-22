@@ -684,7 +684,11 @@
   function paintHome() {
     var el = document.getElementById("orcHome");
     if (!el) return;
-    if (!homeSize && window.ResizeObserver) { homeSize = new ResizeObserver(fitHome); homeSize.observe(el); }
+    if (!homeSize && window.ResizeObserver) {
+      homeSize = new ResizeObserver(fitHome);
+      homeSize.observe(el);
+      if (document.fonts) document.fonts.addEventListener("loadingdone", fitHome);
+    }
     el.replaceChildren();
     var items = S.pref === "off" ? [] : S.top && Array.isArray(S.top.items) ? S.top.items.filter(function (i) { return !refuses(i.t); }).slice(0, 3) : [];
     el.setAttribute("data-state", S.pref === "off" ? "off" : items.length ? "ok" : S.route);

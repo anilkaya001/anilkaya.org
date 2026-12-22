@@ -130,7 +130,9 @@ try {
 }
 const bad = report.filter(gate);
 if (process.env.JSON) writeFileSync(process.env.JSON, JSON.stringify(report, null, 1));
-for (const e of bad) console.log(e.page, e.size, e.view || "-", JSON.stringify({ fatal: e.fatal, scroll: e.scroll, inner: (e.inner || []).slice(0, 4), clipped: (e.clipped || []).slice(0, 4), outside: (e.outside || []).slice(0, 4), canvas: e.canvas }));
+const line = (e) => [e.page, e.size, e.view || "-", JSON.stringify({ fatal: e.fatal, scroll: e.scroll, inner: (e.inner || []).slice(0, 4), clipped: (e.clipped || []).slice(0, 4), outside: (e.outside || []).slice(0, 4), canvas: e.canvas })];
+for (const e of bad) console.log(...line(e));
+for (const e of report) if (!gate(e) && !STANDARD.includes(e.size) && (e.scroll.length || (e.clipped || []).length || (e.outside || []).length)) console.log("another size, not gated:", ...line(e));
 for (const name of mutantsFailed) console.log("PLANTED WRONG BUILD NOT CAUGHT: " + name);
 console.log(`flows-layout-sweep${PART ? " (part " + PART + ")" : ""}: ${report.length} views swept, ${bad.length} with findings, ${mutantsFailed.length} planted wrong builds uncaught`);
 process.exit(process.env.REPORT_ONLY === "1" || (bad.length === 0 && mutantsFailed.length === 0) ? 0 : 1);
