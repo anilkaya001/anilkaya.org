@@ -24,16 +24,18 @@
     for (let i = 0; i < n; i++) {
       if (state[i] !== READ) { count[state[i] === HELD ? "held" : "none"]++; continue; }
       count.read++;
-      if (M.signedKind(lens)) count[Math.abs(values[i]) <= lens.near ? "near" : values[i] > 0 ? "up" : "dn"]++;
+      if (M.signedKind(lens)) count[Math.abs(values[i]) <= (rep ? 0 : lens.near) ? "near" : values[i] > 0 ? "up" : "dn"]++;
     }
-    const at = rep ? rep.at : null, late = rep !== null && live && at !== null && minute - at > GAP_MIN;
-    return { field, lens, live, rep, minute: rep ? minute : null, at, late, today: live && (m.fresh || rep !== null), day: live ? m.day : m.night, night: m.night, values, past, state, px, chg, priced, cap: m.cap, count, sectors: members.map(figure), groups: field.groups.map((g) => figure(g.m)), hub: rep ? rep.hub : m.hub };
+    const at = rep ? rep.at : null, words = rep && lens.far ? lens.far : lens, late = rep !== null && live && at !== null && minute - at > GAP_MIN;
+    return { field, lens, key: words.key, unit: words.unit, live, rep, hz: m.hz, open: m.open, minute: rep ? minute : null, at, late, today: live && (m.fresh || rep !== null), day: live ? m.day : m.night, night: m.night, values, past, state, px, chg, priced, cap: m.cap, count, sectors: members.map(figure), groups: field.groups.map((g) => figure(g.m)), hub: rep ? rep.hub : m.hub };
   }
 
   const order = (lens) => (a, b) => (M.signedKind(lens) ? Math.abs(b.v) - Math.abs(a.v) : M.rising(lens) ? b.v - a.v : a.v - b.v) || b.read - a.read || a.k - b.k;
-  const standing = (R, count) => R.groups.map((g, k) => ({ ...g, k })).filter((g) => g.ok && g.read >= PACK && (!M.signedKind(R.lens) || Math.abs(g.v) >= R.lens.flat)).sort(order(R.lens)).slice(0, count);
+  const judged = (R) => R.groups.map((g, k) => ({ ...g, k })).filter((g) => g.ok && g.read >= PACK);
+  const past = (R, v) => M.heatOf(R.lens, v, R.hz) > 0;
+  const standing = (R, count) => judged(R).filter((g) => past(R, g.v)).sort(order(R.lens)).slice(0, count);
   const leads = (R, g, count = 2) => g.at.slice().sort((a, b) => (R.cap[b] || 0) - (R.cap[a] || 0) || a - b).slice(0, count).map((i) => R.field.t[i]);
-  const part = (g) => (g.read < g.of ? F.int(g.read) + " of " + F.int(g.of) + " read" : "");
+  const part = (g, brief) => (g.read < g.of ? F.int(g.read) + " of " + F.int(g.of) + (brief ? "" : " read") : "");
   const pack = (R, g) => { const own = leads(R, g); return own.join(g.of > 2 ? ", " : " and ") + (g.of > own.length ? " and peers" : ""); };
 
   function bounds(lens, filter) {
@@ -45,8 +47,26 @@
   const placeOf = (lens, v) => (M.signedKind(lens) ? (M.strengthOf(lens, v) + 1) / 2 : M.strengthOf(lens, v));
   const inside = (lens, filter, v) => { if (!filter) return true; const q = placeOf(lens, v); return real(q) && q >= filter[0] - 1e-9 && q <= filter[1] + 1e-9; };
 
+  const QUIET = Object.freeze({ flow: "leans a tenth to one side", vol: "stands in the upper half of its year", premium: "stands 20 points apart", dealers: "stands past 3% of volume" });
+  function quiet(R) {
+    const n = judged(R).length, whole = R.today ? " read" : "", some = n === 1 ? "the one group" + whole : "of " + F.int(n) + " groups" + whole;
+    if (R.lens.id !== "move") return n ? (n === 1 ? "The one group" + whole + " does not reach the line." : "Of" + some.slice(2) + ", none " + QUIET[R.lens.id] + ".") : "";
+    const over = R.values.filter((v) => past(R, v)).length;
+    return over === 0 ? "No name passed a typical day." : F.int(over) + " passed a typical day" + (n ? "; " + some + (n === 1 ? " did not." : ", none did.") : ".");
+  }
+
+  function nextUp(R) {
+    const { field, values } = R, bySize = (a, b) => (R.cap[b] || 0) - (R.cap[a] || 0) || a - b, when = (k) => (k === 0 ? "this session" : k === 1 ? "in one session" : "in " + F.int(k) + " sessions");
+    let first = Infinity;
+    const next = [];
+    for (let i = 0; i < field.n; i++) { if (R.state[i] !== READ) continue; const v = values[i]; if (v < first) { first = v; next.length = 0; } if (v === first) next.push(i); }
+    const sure = next.filter((i) => !R.open[i]).sort(bySize), loose = next.filter((i) => R.open[i]).sort(bySize), called = (own) => (own.length === 1 ? field.t[own[0]] + " is next, " : own.length === 2 ? own.map((i) => field.t[i]).join(" and ") + " are next, " : F.int(own.length) + " names are next, ");
+    if (!sure.length) return called(loose) + when(first) + " or the one after.";
+    return called(sure) + when(first) + (loose.length ? "; " + (loose.length === 1 ? field.t[loose[0]] : F.int(loose.length) + " more") + " then or a session later." : ".");
+  }
+
   function headline(R, filter, hz) {
-    const { lens, field, count: c, values } = R, by = R.rep ? "By " + F.tick(R.at === null ? R.minute : R.at) + ", " : "", who = R.today ? " names read" : " names", night = F.day(R.night || "");
+    const { lens, field, count: c, values } = R, by = R.rep && R.live ? "By " + F.tick(R.at === null ? R.minute : R.at) + ", " : "", who = R.today ? " names read" : " names", night = F.day(R.night || "");
     if (filter) {
       let own = 0, old = 0;
       const per = field.sectors.map((name) => ({ name, n: 0 }));
@@ -54,36 +74,28 @@
         if (R.state[i] === READ && inside(lens, filter, values[i])) { own++; if (per[field.sec[i]]) per[field.sec[i]].n++; } else if (R.state[i] === HELD && inside(lens, filter, R.past[i])) old++;
       }
       per.sort((a, b) => b.n - a.n);
-      return [by + F.int(own) + " of " + F.int(c.read) + who + (own === 1 ? " sits " : " sit ") + bounds(lens, filter) + ".", R.today && old ? F.int(old) + " more stood there on " + night + "." : own > 1 && per[0].n > per[1].n ? M.sectorName(per[0].name) + (M.sectorName(per[0].name).endsWith("s") ? " hold the most, " : " holds the most, ") + F.int(per[0].n) + "." : ""];
+      const far = R.key !== lens.key;
+      return [by + F.int(own) + " of " + F.int(c.read) + (far ? "" : who) + (own === 1 ? " sits " : " sit ") + bounds(lens, filter) + (far ? " of the day's premium." : "."), R.today && old ? F.int(old) + " more stood there on " + night + "." : own > 1 && per[0].n > per[1].n ? M.sectorName(per[0].name) + (M.sectorName(per[0].name).endsWith("s") ? " hold the most, " : " holds the most, ") + F.int(per[0].n) + "." : ""];
     }
     if (!c.read) return [R.rep ? "No price had been read by " + F.tick(R.minute) + "." : "No " + lens.label.toLowerCase() + " figure is stored yet.", ""];
     const top = standing(R, 1)[0], some = top ? part(top) : "", with_ = some ? ", " + some : "", lead = top ? pack(R, top) : "";
-    if (lens.id === "move") return [by + F.int(c.up) + " of " + F.int(c.read) + who + (R.today ? (c.up === 1 ? " is up." : " are up.") : " closed up."), top ? lead + " moved furthest: " + lens.say(top.v) + " typical days" + with_ + "." : ""];
-    if (lens.id === "flow") return [by + F.int(c.up) + " lean bullish, " + F.int(c.dn) + " bearish, " + F.int(c.near) + " near zero.", top ? lead + " lean furthest: " + lens.say(top.v) + with_ + "." : ""];
-    if (lens.id === "vol") return ["Half the names sit at or below percentile " + F.int(M.middle(Array.from(values))) + ".", top ? lead + " stand highest, at " + lens.say(top.v) + "." : ""];
-    if (lens.id === "premium") return ["Implied is below realised in " + F.int(c.dn) + " of " + F.int(c.read) + who + ".", top ? lead + " stand furthest apart: " + lens.say(top.v) + " points." : ""];
-    if (lens.id === "dealers") return ["Dealers are short gamma in " + F.int(c.dn) + " of " + F.int(c.read) + who + ", on the feed's convention.", top ? lead + " stand furthest out: " + lens.say(top.v) + "." : ""];
-    let first = Infinity, soon = 0;
-    const next = [];
-    for (let i = 0; i < field.n; i++) { if (R.state[i] !== READ) continue; const v = values[i]; if (hz && v <= hz) soon++; if (v < first) { first = v; next.length = 0; } if (v === first) next.push(i); }
-    next.sort((a, b) => (R.cap[b] || 0) - (R.cap[a] || 0) || a - b);
-    const when = first === 0 ? "this session." : first === 1 ? "in one session." : "in " + F.int(first) + " sessions.";
-    return [hz ? names(soon) + (soon === 1 ? " reports" : " report") + " within " + hz + " sessions." : names(c.read) + " have a dated report.", next.length === 1 ? field.t[next[0]] + " is next, " + when : next.length === 2 ? next.map((i) => field.t[i]).join(" and ") + " are next, " + when : F.int(next.length) + " names are next, " + when];
+    const others = top ? "" : quiet(R);
+    if (lens.id === "move") return [by + F.int(c.up) + " of " + F.int(c.read) + who + (R.today ? (c.up === 1 ? " is up." : " are up.") : " closed up."), top ? lead + " moved furthest: " + lens.say(top.v) + " typical days" + with_ + "." : others];
+    if (lens.id === "flow" && R.rep) { const far = values.filter((v) => past(R, v)).length; return [by + F.int(c.up) + " of " + F.int(c.read) + " names are net bullish, " + F.int(c.dn) + " net bearish.", top ? lead + ": " + lens.say(top.v) + " of the day's premium" + with_ + "." : (far ? F.int(far) : "None") + (far > 1 ? " have" : " has") + " reached a tenth of the day's premium."]; }
+    if (lens.id === "flow") return [F.int(c.up) + " lean bullish, " + F.int(c.dn) + " bearish, " + F.int(c.near) + " near zero.", top ? lead + " lean furthest: " + lens.say(top.v) + with_ + "." : others];
+    if (lens.id === "vol") return ["Half the names sit at or below percentile " + F.int(M.middle(Array.from(values))) + ".", top ? lead + " stand highest, at " + lens.say(top.v) + "." : others];
+    if (lens.id === "premium") return ["Implied is below realised in " + F.int(c.dn) + " of " + F.int(c.read) + who + ".", top ? lead + " stand furthest apart: " + lens.say(top.v) + " points." : others];
+    if (lens.id === "dealers") return ["Dealers are short gamma in " + F.int(c.dn) + " of " + F.int(c.read) + who + ", on the feed's convention.", top ? lead + " stand furthest out: " + lens.say(top.v) + "." : others];
+    const soon = hz ? values.filter((v) => v <= hz).length : 0;
+    return [hz ? names(soon) + (soon === 1 ? " reports" : " report") + " within " + hz + " sessions." : names(c.read) + " have a dated report.", nextUp(R)];
   }
 
   function stamp(R, m, fresh, now) {
-    if (R.rep) return { text: R.late ? "No read since " + F.tick(R.at) + " TRT" : R.at === null ? "Replay, before the first read" : "Replay, read at " + F.tick(R.at) + " TRT", kind: "replay" };
+    if (R.lens.id === "reports") return { text: names(R.count.read) + ", counted from " + F.day(m.day || ""), kind: "night" };
+    if (R.rep && R.live) return { text: R.late ? "No read since " + F.tick(R.at) + " TRT" : R.at === null ? "Replay, before the first read" : "Replay, read at " + F.tick(R.at) + " TRT", kind: "replay" };
     if (!R.live || !m.fresh) return { text: names(R.count.read) + ", close of " + F.day((R.live ? m.day : m.night) || ""), kind: "night" };
     const state = fresh ? fresh.stateAt(now) : "stale", at = m.readAt;
     return state === "live" ? { text: names(R.count.read) + " live, " + F.time(at), kind: "live" } : { text: names(R.count.read) + " read at " + F.time(at) + ", " + F.day(m.day || ""), kind: "read" };
-  }
-
-  function rest(R) {
-    const c = R.count, night = F.day(R.night || "");
-    if (!R.today || (!c.held && !c.none)) return "";
-    if (R.late) return "The lights are dim until the next read.";
-    if (c.held) return names(c.held) + (c.held === 1 ? " keeps its figure of " : " keep their figures of ") + night + ", dim.";
-    return names(c.none) + (c.none === 1 ? " has" : " have") + " no reading " + (R.rep && R.at !== null ? "during the session." : "yet.");
   }
 
   function windowsSaid(session, windows, minute, brief) {
@@ -93,10 +105,10 @@
     const t = M.tally(session, session.end);
     return F.money(t.all, false, 1) + " in the " + F.int(all) + (seen !== null ? " largest of " + F.int(seen) + (brief ? " windows" : " flagged windows") : cut ? " largest flagged windows" : " flagged windows");
   }
-  function leanSaid(session, minute) {
+  function leanSaid(session, minute, brief) {
     if (!session) return "";
-    const t = M.tally(session, minute === null ? session.end : minute);
-    return t.lean === null ? "" : F.pct(t.lean, 0) + " bullish, by convention";
+    const t = M.tally(session, minute === null ? session.end : minute), sided = t.all > 0 ? (t.up + t.dn) / t.all : 0;
+    return t.lean === null ? "" : F.pct(t.lean, 0) + " bullish" + (sided > 0.995 ? ", by convention" : (brief ? "" : " by convention") + ", of the " + F.pct(sided, 0) + " with a side");
   }
 
   function troubles(o) {
@@ -129,6 +141,6 @@
   }
 
   window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, {
-    fieldRead: Object.freeze({ NONE, HELD, READ, ENOUGH, PACK, GAP_MIN, NEAREST, enough, reading, standing, leads, part, pack, bounds, placeOf, inside, headline, stamp, rest, windowsSaid, leanSaid, troubles, newest, pace, company, hubSaid, names }),
+    fieldRead: Object.freeze({ NONE, HELD, READ, ENOUGH, PACK, GAP_MIN, NEAREST, enough, reading, judged, past, standing, leads, part, pack, bounds, placeOf, inside, headline, stamp, windowsSaid, leanSaid, troubles, newest, pace, company, hubSaid, names }),
   }));
 })();

@@ -76,7 +76,7 @@
 
   const LENSES = Object.freeze([
     { id: "move", label: "Move", kind: "sign", lo: -3, hi: 3, line: 1, flat: 0.05, near: 0, unit: "typical days", key: "Move, in typical days", say: (v) => F.signed(v, 1), end: (v) => F.signed(v, 0) },
-    { id: "flow", label: "Flow", kind: "sign", lo: -0.5, hi: 0.5, line: 0.1, flat: 0.005, near: 0.05, unit: "net share of option premium", key: "Net share of option premium", say: (v) => F.pct(v, 0, true), end: (v) => F.pct(v, 0, true) },
+    { id: "flow", label: "Flow", kind: "sign", lo: -0.5, hi: 0.5, line: 0.1, flat: 0.005, near: 0.05, unit: "net share of option premium", key: "Net share of option premium", far: { key: "Net so far, share of the day's premium", unit: "of the day's premium, net so far" }, say: (v) => F.pct(v, 0, true), end: (v) => F.pct(v, 0, true) },
     { id: "vol", label: "Volatility", kind: "ice", lo: 0, hi: 100, line: 50, flat: 0, near: 0, unit: "percentile of its year", key: "Implied volatility, percentile of its year", say: (v) => F.int(v), end: (v) => F.int(v) },
     { id: "premium", label: "Vol premium", kind: "rich", lo: -60, hi: 60, line: 20, flat: 0.5, near: 0, unit: "points, implied less realised", key: "Implied less realised, in points", say: (v) => F.signed(v, 0), end: (v) => F.signed(v, 0) },
     { id: "dealers", label: "Dealers", kind: "gamma", lo: -0.1, hi: 0.1, line: 0.03, flat: 0.0005, near: 0, unit: "dealer gamma to daily volume", key: "Dealer gamma to daily volume", say: (v) => F.pct(v, 1, true), end: (v) => F.pct(v, 0, true) },
@@ -110,7 +110,7 @@
     const px = col("px"), chg = col("chg"), sig = col("sig"), cap = col("mcap"), vrp = col("vrp");
     return {
       day: u ? u.sessionDate : null, hz: u && Number.isInteger(u.hz) ? u.hz : null, ahead: u ? list(u.ahead) : [],
-      px, chg, sig, cap, ivp: col("ivp"), vrp: vrp.map((v) => v * 100), tilt: col("tilt"), gex: col("gexAdv"), ed: col("ed"), rd: col("rd"), iv: col("iv30"),
+      px, chg, sig, cap, open: Uint8Array.from(field.t, (t) => { const j = row.get(t), ed = u && u.cols && Array.isArray(u.cols.ed) && j !== undefined ? u.cols.ed[j] : null; return Number.isInteger(ed) && F.later(u.edUnstated, u.edUnstatedThrough, t, ed) !== null ? 1 : 0; }), ivp: col("ivp"), vrp: vrp.map((v) => v * 100), tilt: col("tilt"), gex: col("gexAdv"), ed: col("ed"), rd: col("rd"), iv: col("iv30"),
     };
   }
 
@@ -151,7 +151,7 @@
       }
       if (real(cols.ed[i]) && j !== null && cols.ed[i] - j >= 0) reports[i] = cols.ed[i] - j;
     }
-    return { n, day: fresh ? live.day : cols.day, night: cols.day, fresh, same, liveN: use ? live.n : 0, readAt: use ? live.readAt : null, hub: use ? live.hub : {}, on, now, past, prem, sig: cols.sig, cap: cols.cap, iv: cols.iv, hz: cols.hz, vol: cols.ivp, premium: cols.vrp, dealers: cols.gex, reports };
+    return { n, day: fresh ? live.day : cols.day, night: cols.day, fresh, same, liveN: use ? live.n : 0, readAt: use ? live.readAt : null, hub: use ? live.hub : {}, on, now, past, prem, sig: cols.sig, cap: cols.cap, iv: cols.iv, hz: cols.hz, vol: cols.ivp, premium: cols.vrp, dealers: cols.gex, reports, open: cols.open };
   }
 
   function ranked(values) {
@@ -457,6 +457,21 @@
     return kept.map(([s, b]) => ({ s, x: view.planeX(b.x + b.w / 2), y: view.planeY(b.y + b.h / 2), w: b.w, h: b.h }));
   }
 
+  function coreOf(spot, own) {
+    const part = (from, q) => { const s = own.map((i) => from[i]).sort((a, b) => a - b), at = (s.length - 1) * q, k = Math.floor(at); return s[k] + (s[Math.min(k + 1, s.length - 1)] - s[k]) * (at - k); };
+    return { x: part(spot.x, 0.5), y: part(spot.y, 0.5), x0: part(spot.x, 0.25), x1: part(spot.x, 0.75), y0: part(spot.y, 0.25), y1: part(spot.y, 0.75) };
+  }
+
+  function behind(x0, y0, x1, y1, r) {
+    const dx = x1 - x0, dy = y1 - y0, a = dx * dx + dy * dy, b = x0 * dx + y0 * dy, c = x0 * x0 + y0 * y0 - r * r, d = b * b - a * c;
+    if (!(a > 0) || d <= 0) return [[x0, y0, x1, y1]];
+    const q = Math.sqrt(d), t0 = (-b - q) / a, t1 = (-b + q) / a, at = (t) => [x0 + dx * t, y0 + dy * t], out = [];
+    if (t0 >= 1 || t1 <= 0) return [[x0, y0, x1, y1]];
+    if (t0 > 0) out.push([x0, y0, ...at(t0)]);
+    if (t1 < 1) out.push([...at(t1), x1, y1]);
+    return out;
+  }
+
   const linkInk = (r, len) => (0.1 + 0.3 * r * r) * (0.15 + 0.85 / (1 + (len / 150) * (len / 150)));
 
   function frameOf(spot, own, trim, lo, hi) {
@@ -519,7 +534,7 @@
   window.FlowsUI = Object.freeze(Object.assign({}, UI, {
     fieldModel: Object.freeze({
       LENSES, LEAN, FLARE_MIN, EMBER_MIN, ZOOM_MAX, ZOOM_MIN, HUB_NAMES, HUB_FUNDS, lensOf, signedKind, swift, rising, strengthOf, heatOf, decode, unpackInts, unpackPairs, columns, liveRows, measures,
-      ranked, middle, windowsOf, withSent, leanOf, sessionOf, upTo, readAtMinute, tally, replayAt, flaresAt, embersAt, flowRadii, nudge, nearestTo, fitView, held, viewOf, flight, pick, neighbour, declutter, sectorSpots, linkInk, frameOf, standouts, within,
+      ranked, middle, windowsOf, withSent, leanOf, sessionOf, upTo, readAtMinute, tally, replayAt, flaresAt, embersAt, flowRadii, nudge, nearestTo, fitView, held, viewOf, flight, pick, neighbour, declutter, sectorSpots, linkInk, coreOf, behind, frameOf, standouts, within,
       readHash, writeHash, find, sectorName, clamp, mix, soft, real,
     }),
   }));

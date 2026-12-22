@@ -17,10 +17,10 @@
     const thumb = (label, id) => h("button", { type: "button", class: "fld-th", id, role: "slider", "aria-label": label, "aria-valuemin": "0", "aria-valuemax": "100" });
     const lo = thumb("Lowest kept", "fldLo"), hi = thumb("Highest kept", "fldHi"), box = h("div", { class: "fld-key-b" }, canvas, lo, hi), ends = [0, 1, 2].map(() => h("span", { "aria-hidden": "true" })), kinds = ["lit", "quiet", "held"].map((k) => { const text = h("span"), n = h("b"); return { k, text, n, el: h("li", null, h("i", { "data-k": k, "aria-hidden": "true" }), text, n) }; }), note = h("p", { class: "fld-key-n" });
     host.replaceChildren(h("header", { class: "ui-mod-h" }, title, h("span", { class: "ui-mod-sp" }), info), box, h("div", { class: "fld-key-e" }, ends[0], ends[1], clear, ends[2]), h("ul", { class: "fld-key-k" }, kinds.map((x) => x.el)), note);
-    let lens = M.LENSES[0], range = [0, 1], drag = null;
+    let lens = M.LENSES[0], unit = "", range = [0, 1], drag = null;
     const whole = () => range[0] <= 0.001 && range[1] >= 0.999, tell = () => on.filter(whole() ? null : range.slice());
     const seat = () => {
-      [[lo, 0], [hi, 1]].forEach(([el, k]) => { el.style.left = range[k] * 100 + "%"; attr(el, "aria-valuenow", F.int(range[k] * 100)); attr(el, "aria-valuetext", lens.say(at(lens, range[k])) + " " + lens.unit); });
+      [[lo, 0], [hi, 1]].forEach(([el, k]) => { el.style.left = range[k] * 100 + "%"; attr(el, "aria-valuenow", F.int(range[k] * 100)); attr(el, "aria-valuetext", lens.say(at(lens, range[k])) + " " + unit); });
       clear.hidden = whole();
       host.toggleAttribute("data-on", !whole());
     };
@@ -59,8 +59,9 @@
       paint(o) {
         const R = o.R;
         lens = R.lens;
+        unit = R.unit;
         range = o.filter ? o.filter.slice() : [0, 1];
-        put(title, lens.key);
+        put(title, R.key);
         put(ends[0], lens.end(lens.lo));
         ends[1].textContent = M.signedKind(lens) ? "0" : "\u2060";
         put(ends[2], lens.end(lens.hi));
@@ -68,7 +69,7 @@
         host.style.setProperty("--k1", o.css(lens, lens.hi));
         let lit = 0;
         for (let i = 0; i < R.values.length; i++) if (R.state[i] === Q.READ && M.heatOf(lens, R.values[i], o.hz) > 0) lit++;
-        const held = R.count.held > 0, rest = R.count.held + R.count.none, rows = [[PAST[lens.id][0] || (o.hz ? "Within " + o.hz + " sessions" : "Within the horizon"), lit], [PAST[lens.id][1], R.count.read - lit], [held ? "Figure of " + F.day(R.night || "") + (R.count.none ? ", or none" : "") : R.rep ? "No reading at this minute" : "No figure stored", rest]];
+        const held = R.count.held > 0, rest = R.count.held + R.count.none, rows = [[PAST[lens.id][0] || (o.hz ? "Within " + o.hz + " sessions" : "Within the horizon"), lit], [PAST[lens.id][1], R.count.read - lit], [held ? "Figure of " + F.day(R.night || "") + (R.count.none ? ", or none" : "") : R.rep && R.live ? "No reading at this minute" : "No figure stored", rest]];
         kinds.forEach((x, k) => { x.text.textContent = rows[k][0]; put(x.n, F.int(rows[k][1])); x.el.hidden = k === 2 && !rest; });
         note.textContent = o.size;
         const W = box.clientWidth, H = box.clientHeight, n = Math.max(24, Math.round(W / 5)), bins = new Float64Array(n);
@@ -97,18 +98,19 @@
   function topPanel(host, on) {
     const title = h("h2", { class: "ui-mod-t", id: "fldTopT" }, "Furthest out"), meta = h("span", { class: "lx-meta" }), body = h("div", { class: "fld-top-b" });
     host.replaceChildren(h("header", { class: "ui-mod-h" }, title, meta), body);
-    let lens = M.LENSES[0], made = null;
+    let lens = M.LENSES[0], unit = "", made = null;
     const list = () => made || (made = T.table(body, {
       label: "Names furthest out", key: (r) => (r.band === undefined ? r.t : "b" + r.band), fill: [24, 30],
       cols: [cell.name({ size: 18, min: 58 }), { k: "v", t: "", min: 52, f: (n, r) => { const said = lens.say(r.v); put(n, said, toneOf(lens, said) || "flat"); } }],
-      said: (r) => r.t + ", " + lens.say(r.v) + " " + lens.unit, pick: (r) => { on.pick(r.i); return true; }, peek: (r) => on.point(r && r.band === undefined ? r.i : -1),
+      said: (r) => r.t + ", " + lens.say(r.v) + " " + unit, pick: (r) => { on.pick(r.i); return true; }, peek: (r) => on.point(r && r.band === undefined ? r.i : -1),
     }));
     return {
       paint(R, inside) {
         lens = R.lens;
+        unit = R.unit;
         const signed = M.signedKind(lens), tall = body.clientHeight || 300, step = tall > 640 ? 30 : 24, most = clamp(Math.floor(tall / step) - (signed ? 2 : 0), 4, 40), sets = M.standouts(lens, R.values, (i) => R.state[i] === Q.READ && inside(i), R.field.r, signed ? Math.floor(most / 2) : most);
         title.textContent = signed ? "Furthest out" : ONE[lens.id][0];
-        put(meta, signed ? lens.unit : ONE[lens.id][1]);
+        put(meta, signed ? unit : ONE[lens.id][1]);
         list().set(sets.flatMap((own, k) => (own.length ? [...(signed ? [{ band: ENDS[lens.id][k] }] : []), ...own.map((i) => row(R, i))] : [])));
       },
     };
@@ -177,11 +179,11 @@
         m.near.textContent = o.near + ([...o.partners, ...o.against].some((p) => o.at(p.i).old) ? " Figures in grey are of " + o.night + "." : "");
         if (m.kin) m.kin(o);
         for (const x of m.measures) {
-          const { v, old, rank, note } = o.of(x.lens), has = real(v), said = has ? x.lens.say(v) : DASH;
+          const { v, old, rank, note, unit } = o.of(x.lens), has = real(v), said = has ? x.lens.say(v) : DASH;
           put(x.v, said, old ? "flat" : toneOf(x.lens, said) || "flat");
           attr(x.el, "data-old", old ? "1" : null);
           attr(x.el, "aria-pressed", String(o.lens === x.lens.id));
-          why(x.el, x.lens.label + ": " + said + (has ? " " + x.lens.unit : "") + (note ? ". " + note : rank === null ? "" : ". Above " + F.pct(rank, 0) + " of names."));
+          why(x.el, x.lens.label + ": " + said + (has ? " " + unit : "") + (note ? ". " + note : rank === null ? "" : ". Above " + F.pct(rank, 0) + " of names."));
           attr(x.bar, "data-none", rank === null || old ? "1" : null);
           x.bar.style.setProperty("--p", F.pct(rank === null ? 0 : clamp(rank, 0.01, 0.99), 1));
         }
@@ -268,8 +270,8 @@
         rows.sort((a, b) => { const x = v(a), y = v(b), p = real(x), q = real(y); return p && q ? (y - x) * way || o.cap[b.i] - o.cap[a.i] || a.i - b.i : p === q ? (o.cap[b.i] || 0) - (o.cap[a.i] || 0) || a.i - b.i : p ? -1 : 1; });
         none.hidden = rows.length > 0;
         body.hidden = !rows.length;
-        const rest = rows.length - rows.filter((r) => R.state[r.i] === Q.READ).length;
-        put(meta, Q.names(rows.length) + " by " + lens.unit + (rest && R.count.held && !o.small ? "; " + F.int(rest) + " of them at the close of " + o.night : ""));
+        const old = rows.filter((r) => R.state[r.i] === Q.HELD).length;
+        put(meta, Q.names(rows.length) + " by " + R.unit + (old && !o.small ? "; " + F.int(old) + " of them at the close of " + o.night : ""));
         if (key !== was) { was = key; made.sortBy(null, null); body.scrollTop = 0; }
         made.set(rows);
         edge();

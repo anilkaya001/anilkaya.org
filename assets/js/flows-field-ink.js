@@ -18,7 +18,7 @@
     return w;
   }
 
-  const SHIFTS = [[0, 0], [12, 0], [-12, 0], [0, 9], [0, -9], [12, 9], [-12, 9], [12, -9], [-12, -9], [26, 0], [-26, 0], [0, 18], [0, -18], [26, 18], [-26, 18], [26, -18], [-26, -18], [0, 28], [0, -28], [48, 0], [-48, 0], [30, 30], [-30, 30], [30, -30], [-30, -30], [0, 42], [0, -42]], AIR = 8, RIM = [14, 8];
+  const SHIFTS = [[0, 0], [12, 0], [-12, 0], [0, 9], [0, -9], [12, 9], [-12, 9], [12, -9], [-12, -9], [26, 0], [-26, 0], [0, 18], [0, -18], [26, 18], [-26, 18], [26, -18], [-26, -18], [0, 28], [0, -28], [48, 0], [-48, 0], [30, 30], [-30, 30], [30, -30], [-30, -30], [0, 42], [0, -42]], AIR = 8, RIM = [14, 8], ADRIFT = 11;
   const levels = (z) => ({ far: 1 - soft(1.7, 2.6, z), near: soft(4.2, 6, z) });
 
   function toneInk(S, lens, v) {
@@ -86,12 +86,12 @@
     stars.forEach((i, k) => items.push(k ? ticker(i) : { ...ticker(i), must: true }));
 
     if (L.near < 0.5) S.packs.forEach((p) => {
-      const b = S.packAt[p.k], head = S.font(500, big ? 16 : small ? 12 : 13), sub = S.font(400, big ? 14 : 12), w1 = width(c, head, p.name), w2 = width(c, head, p.said), w3 = p.part ? width(c, sub, p.part) + 8 : 0, w = w1 + 7 + w2 + w3 + AIR * 2, x = v.toX(b.x), up = v.toY(b.y0) - 6 - b.r * v.k, dn = v.toY(b.y1) + 6 + b.r * v.k, h = big ? 20 : 17;
-      if (x < 0 || x > W || dn < 0 || up > H) return;
+      const b = S.packAt[p.k], head = S.font(500, big ? 16 : small ? 12 : 13), sub = S.font(400, big ? 14 : 12), w1 = width(c, head, p.name), w2 = width(c, head, p.said), w3 = p.part ? width(c, sub, p.part) + 8 : 0, w = w1 + 7 + w2 + w3 + AIR * 2, x = v.toX(b.x), y = v.toY(b.y), x0 = v.toX(b.x0), x1 = v.toX(b.x1), y0 = v.toY(b.y0), y1 = v.toY(b.y1), h = big ? 20 : 17;
+      if (x < 0 || x > W || y1 < 0 || y0 > H) return;
       const spots = [];
-      for (const dx of [0, -w * 0.3, w * 0.3, -w * 0.5, w * 0.5]) spots.push([x - w / 2 + dx, up - h], [x - w / 2 + dx, dn]);
-      for (const dy of [14, 28, 44]) spots.push([x - w / 2, up - h - dy], [x - w / 2, dn + dy]);
-      items.push({ key: "g" + p.k, kind: "group", k: p.k, text: p.name + " " + p.said + (p.part ? " " + p.part : ""), must: true, w, h, at: spots.map(([a, q]) => [clamp(a, RIM[0], Math.max(RIM[0], W - w - RIM[0])), q]), paint: (o) => {
+      for (const gap of [6, 14, 24, 36, 50, 66]) { for (const dx of [0, -w * 0.25, w * 0.25, -w * 0.5, w * 0.5]) spots.push([x - w / 2 + dx, y0 - gap - h], [x - w / 2 + dx, y1 + gap]); spots.push([x1 + gap, y - h / 2], [x0 - gap - w, y - h / 2]); }
+      const at = spots.map(([a, q]) => [clamp(a, RIM[0], Math.max(RIM[0], W - w - RIM[0])), q]), away = ([a, q]) => Math.hypot(Math.max(0, x0 - a - w, a - x1), Math.max(0, y0 - q - h, q - y1));
+      items.push({ key: "g" + p.k, kind: "group", k: p.k, text: p.name + " " + p.said + (p.part ? " " + p.part : ""), must: true, over: true, tax: (q) => Math.max(0, away(at[q]) - 6) * ADRIFT, w, h, at, paint: (o) => {
         const a = kin ? 0.4 : 1;
         say(o.x + AIR, o.y + h - 5, p.name, head, S.ink.l1, a, 4);
         say(o.x + AIR + w1 + 7, o.y + h - 5, p.said, head, toneInk(S, lens, p.v), a, 4);

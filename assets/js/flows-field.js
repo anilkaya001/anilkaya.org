@@ -5,7 +5,7 @@
   const $ = (id) => document.getElementById(id), root = $("fld");
   if (!UI || !M || !Q || !P || !N || !B || !UI.lux || !root || UI.field) return;
   const { h, F } = UI, { real, clamp, mix, soft } = M, { READ, HELD } = Q;
-  const COLS = "t,px,chg,mcap,sig,ivp,vrp,tilt,gexAdv,ed,rd,iv30", LIVE = "strips,strips:series,alerts", PLAY_S = 36, STEP_MS = 700, PULSE_MS = 900, PACKS = 3, FLARE_PX = 5;
+  const COLS = "t,px,chg,mcap,sig,ivp,vrp,tilt,gexAdv,ed,rd,iv30", LIVE = "strips,strips:series,alerts", PLAY_S = 36, STEP_MS = 700, PULSE_MS = 900, PACKS = 3, FLARE_PX = 5, SIDE_HOT = 0.35, HUB_ROOM = 1.05;
   const plane = $("fldPlane"), cursor = $("fldCur"), status = $("fldStatus"), tabs = [...$("fldLens").querySelectorAll('[role="tab"]')], inkC = h("canvas", { class: "fld-c fld-ink", "aria-hidden": "true" });
   plane.insertBefore(inkC, cursor);
   const HALF = new Set((root.dataset.half || "").split(" ").filter(Boolean)), FORCED = matchMedia("(forced-colors: active)"), COARSE = matchMedia("(pointer: coarse)"), PHONE = matchMedia("(max-width: 899.98px)"), BRIEF = matchMedia("(max-width: 1199.98px)"), ROOMY = matchMedia("(min-width: 1200px) and (min-height: 1200px)");
@@ -42,7 +42,7 @@
     root.append(probe);
     const css = (name) => { probe.style.color = "var(" + name + ")"; return getComputedStyle(probe).color; };
     const rgb = (name) => (css(name).match(/[\d.]+/g) || [128, 128, 128]).slice(0, 3).map((v) => Number(v) / 255), lerp = (a, b, t) => a.map((v, k) => mix(v, b[k], t));
-    const ground = rgb("--lx-void"), ramp = (base, hot, mark) => [mark ? rgb(mark) : lerp(ground, rgb(base), 0.72), rgb(base), rgb(hot)];
+    const ground = rgb("--lx-void"), ramp = (base, hot, mark) => [mark ? rgb(mark) : lerp(ground, rgb(base), 0.72), rgb(base), mark ? lerp(rgb(base), rgb(hot), SIDE_HOT) : rgb(hot)];
     const out = {
       quiet: rgb("--s-gray"), white: rgb("--white"), line: rgb("--ice-hot"), up: ramp("--up", "--up-hot", "--up-mark"), down: ramp("--down", "--down-hot", "--down-mark"), cool: ramp("--ice", "--ice-hot"), warm: ramp("--warn", "--amber-hot"),
       l1: css("--label-1"), l2: css("--label-2"), l3: css("--label-3"), coin: css("--on-accent"), upInk: css("--num-up-b"), downInk: css("--num-down-b"), coolInk: css("--ice-hot"), warmInk: css("--amber-hot"),
@@ -73,7 +73,7 @@
 
   function gather() {
     const R = S.R = readingOf(S.lens), lens = S.lensNow = R.lens;
-    S.packs = S.filter ? [] : Q.standing(R, S.small ? 2 : PACKS).map((g) => ({ k: g.k, name: Q.pack(R, g), said: lens.say(g.v), part: S.small ? "" : Q.part(g), v: g.v }));
+    S.packs = S.filter ? [] : Q.standing(R, S.small ? 2 : PACKS).map((g) => ({ k: g.k, name: Q.pack(R, g), said: lens.say(g.v), part: Q.part(g, S.small), v: g.v }));
     S.hub = Q.hubSaid(R);
     S.hubDay = R.live ? "" : F.day(S.m.day || "");
     S.tops = new Set(M.standouts(lens, R.values, (i) => R.state[i] === READ && inside(i), S.field.r, (M.signedKind(lens) ? 2 : 4) / (S.small ? 2 : 1)).flat());
@@ -88,12 +88,7 @@
     const to = byFlow() ? flowSpot().spot : S.field[S.shape];
     if (to === S.spot) return;
     S.spot = to;
-    S.packAt = S.field.groups.map((g) => {
-      if (!g.m.length) return null;
-      let x = 0, y0 = Infinity, y1 = -Infinity, r = 0;
-      for (const i of g.m) { x += to.x[i]; y0 = Math.min(y0, to.y[i]); y1 = Math.max(y1, to.y[i]); r = Math.max(r, S.field.r[i]); }
-      return { x: x / g.m.length, y0, y1, r };
-    });
+    S.packAt = S.field.groups.map((g) => (g.m.length ? M.coreOf(to, g.m) : null));
     tie(0);
   }
 
@@ -128,11 +123,10 @@
     const at = S.sel >= 0 ? S.sel : S.trace, firm = S.sel >= 0;
     jobs.delete("ties");
     if (at < 0) { S.ties = null; return; }
-    const own = S.field.partners[at], a = Float32Array.from(own, ([, r]) => 0.35 + 0.6 * r), x = S.spot.x[at], y = S.spot.y[at];
+    const own = S.field.partners[at], x = S.spot.x[at], y = S.spot.y[at], core = Math.min(S.field.hub * S.spot.A, S.field.hub * S.spot.B) * HUB_ROOM;
     glide("ties", ms, (k) => {
-      const seg = new Float32Array(own.length * 4);
-      own.forEach(([j], q) => seg.set([x, y, mix(x, S.spot.x[j], k), mix(y, S.spot.y[j], k)], q * 4));
-      S.ties = { n: own.length, seg, a, rgb: S.ink.line, w: firm ? 1.5 : 1.1, gain: firm ? 0.9 : 0.55 };
+      const parts = own.flatMap(([j, r]) => M.behind(x, y, mix(x, S.spot.x[j], k), mix(y, S.spot.y[j], k), core).map((s) => [s, 0.35 + 0.6 * r]));
+      S.ties = { n: parts.length, seg: Float32Array.from(parts.flatMap(([s]) => s)), a: Float32Array.from(parts, ([, a]) => a), rgb: S.ink.line, w: firm ? 1.5 : 1.1, gain: firm ? 0.9 : 0.55 };
     });
   }
   let tracer = 0;
@@ -250,7 +244,7 @@
 
   function readAs(i, lens) {
     const R = readingOf(lens.id), st = R.state[i];
-    return st === READ ? { v: R.values[i], old: false, rank: rankOf(lens.id)(R.values[i]), note: "" } : st === HELD ? { v: R.past[i], old: true, rank: null, note: "At the close of " + nightly() } : { v: NaN, old: false, rank: null, note: why(lens.id, i) };
+    return st === READ ? { v: R.values[i], old: false, rank: rankOf(lens.id)(R.values[i]), note: "", unit: R.unit } : st === HELD ? { v: R.past[i], old: true, rank: null, note: "At the close of " + nightly(), unit: lens.unit } : { v: NaN, old: false, rank: null, note: why(lens.id, i), unit: lens.unit };
   }
   function why(id, i) {
     if (id === "move") return S.m.sig[i] > 0 ? (S.R && S.R.rep ? "No price at this minute." : "No price has been read.") : "Too little history for a typical day.";
@@ -261,7 +255,7 @@
   const placeOf = (i) => (S.field.sec[i] >= 0 ? M.sectorName(S.field.sectors[S.field.sec[i]]) : "");
   function say(i) {
     const f = S.field, lens = S.lensNow, x = readAs(i, lens), R = readingOf("move"), name = UI.asset ? UI.asset.name(f.t[i]) : null;
-    return [f.t[i], name, real(R.px[i]) ? F.px(R.px[i], 2) : null, real(R.chg[i]) ? F.pct(R.chg[i], 2, true) : null, whenOf(i), real(x.v) ? lens.label + " " + lens.say(x.v) + " " + lens.unit + (x.old ? " at the close of " + nightly() : "") : "no " + lens.label.toLowerCase() + " figure", placeOf(i)].filter(Boolean).join(", ");
+    return [f.t[i], name, real(R.px[i]) ? F.px(R.px[i], 2) : null, real(R.chg[i]) ? F.pct(R.chg[i], 2, true) : null, whenOf(i), real(x.v) ? lens.label + " " + lens.say(x.v) + " " + x.unit + (x.old ? " at the close of " + nightly() : "") : "no " + lens.label.toLowerCase() + " figure", placeOf(i)].filter(Boolean).join(", ");
   }
   function label(i) { cursor.href = "/flows/ticker/?t=" + encodeURIComponent(S.field.t[i]); cursor.setAttribute("aria-label", say(i)); }
 
@@ -304,7 +298,7 @@
   }
 
   const sizeSaid = () => (byFlow() ? "Area is the session's option premium." : S.field.size && S.field.size.floor > 0 ? "Area is market value; the smallest light is " + F.money(S.field.size.floor, false, 0) + " or less." : "Area is market value.");
-  const FIGURE = /([+\u2212$]?\d+(?:[.,:]\d+)*%?(?: of \d+(?:,\d+)*)?(?: names)?|\b[A-Z][A-Z0-9.]{0,5}\b(?:, [A-Z][A-Z0-9.]{0,5}\b)?)/, rich = (text) => text.split(FIGURE).map((part, k) => (k % 2 ? h("b", null, part) : part)).filter(Boolean);
+  const FIGURE = /((?<!\b[A-Z][a-z]{2} )(?<!\d)[+\u2212$]?\d+(?:[.,:]\d+)*%?(?: of \d+(?:,\d+)*)?(?: names)?|\b[A-Z][A-Z0-9.]{0,5}\b(?:, [A-Z][A-Z0-9.]{0,5}\b)?)/, rich = (text) => text.split(FIGURE).map((part, k) => (k % 2 ? h("b", null, part) : part)).filter(Boolean);
   function words() {
     if (!S.m || !S.R) return;
     clearTimeout(wake2);
@@ -359,12 +353,14 @@
     tabs.forEach((b) => { const on = b.dataset.v === id; b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; });
     if (!S.m) return;
     redraw(480);
-    status.textContent = S.lensNow.key + ". " + $("fldSaid").textContent;
+    tell();
     keep();
   }
 
+  const tell = (lead) => { status.textContent = (lead || S.R.key + ". ") + $("fldSaid").textContent; };
+
   const markOf = (m) => { if (m === null) return "now"; const r = M.readAtMinute(S.session, m); return r ? r.m + (m - r.m > Q.GAP_MIN ? "l" : "") : "no" + Math.floor(m); };
-  const clock = () => { if (S.session) bar.paint({ minute: S.minute, playing: S.playing, said: Q.windowsSaid(S.session, S.windows, S.minute, BRIEF.matches), lean: Q.leanSaid(S.session, S.minute) }); };
+  const clock = () => { if (S.session) bar.paint({ minute: S.minute, playing: S.playing, said: Q.windowsSaid(S.session, S.windows, S.minute, BRIEF.matches), lean: Q.leanSaid(S.session, S.minute, BRIEF.matches) }); };
   function setMinute(m, o = {}) {
     if (!S.session) return;
     const to = m === null || m >= S.session.end - 0.01 ? null : Math.max(m, S.session.open), mark = markOf(to), turn = mark !== S.mark || o.force;
@@ -727,7 +723,6 @@
     wait(null);
     notes();
     if (first || !S.fit) { measure(); refit(0); }
-    if (first) status.textContent = "The field: " + Q.names(S.field.n) + ". " + $("fldSaid").textContent;
     wake();
   }
 
@@ -756,14 +751,14 @@
       if (!S.painter) painterFor(plane.dataset.paint || "auto");
       if (!S.painter) { root.dataset.state = "failed"; wait("This browser cannot draw the field.", false); return; }
       let begun = again;
-      const begin = () => { join(); show(true); if (!begun) { begun = true; obey(true); dawn(); } else if (S.sel >= 0) { tie(0); peek(); } wake(); };
+      const begin = () => { join(); show(true); if (!begun) { begun = true; obey(true); dawn(); } else if (S.sel >= 0) { tie(0); peek(); } tell("The field: " + Q.names(S.field.n) + ". "); wake(); };
       let first = true;
       const soon = setTimeout(() => { first = false; begin(); }, again ? 0 : 350);
       live.then(([env, night]) => {
         if (env) S.env = env;
         if (night || !S.night) S.night = night;
         clearTimeout(soon);
-        if (first) begin(); else { join(); show(false); const m = M.readHash(location.hash).m; if (m !== null && S.minute === null && !again) setMinute(m, { ms: 0 }); }
+        if (first) begin(); else { join(); show(false); const m = M.readHash(location.hash).m; if (m !== null && S.minute === null && !again) setMinute(m, { ms: 0 }); tell(); }
         follow();
       });
     });
