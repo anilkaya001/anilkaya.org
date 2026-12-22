@@ -45,7 +45,7 @@
     return (z) => { const u = (z + edge) / STEP - 0.5, i = Math.floor(u), t = u - i, s = 1 - t; return (at(i - 1) * s ** 3 + at(i) * (3 * t ** 3 - 6 * t * t + 4) + at(i + 1) * (3 * s ** 3 - 6 * s * s + 4) + at(i + 2) * t ** 3) / 6; };
   }
 
-  const BELOW = "Below 2 usual days: not tested, but counted in the correction.";
+  const BELOW = "Nor is it tested, though it counts in the correction.";
   const LACK = Object.freeze({ pending: "The split of every name appears after the next nightly run.", unsplit: "The split of every name appears after the next nightly run.", thin: "Tonight\u2019s split has too few sessions.", unreadable: "The split of every name could not be read." });
   const lack = (body) => (body && body.status === "ok" && Array.isArray(body.t) ? null : LACK[body && Object.hasOwn(LACK, body.status) ? body.status : "unreadable"]);
   const due = (body, now, open) => { if (!open) return null; const at = body && body.live ? Date.parse(body.readAt) : NaN; return Number.isFinite(at) ? Math.max(SLACK_MS, at + CADENCE_MS + SLACK_MS - now) : AGAIN_MS; };
