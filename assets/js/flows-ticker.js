@@ -973,7 +973,7 @@
       h("div", { class: "ft-strip-m" }, h("span", { class: "ft-strip-k" }, "Neuron" + conf),
         h("p", { class: "ft-strip-line" + (body ? "" : " is-empty"), title: body || null }, body || (n.loading ? LOADING_READ : "No read"))),
       engineChip(engineWord(card, n)));
-    if (UI.luxName) UI.luxName.say(body);
+    if (UI.luxName) UI.luxName.say(body, !ok);
   }
 
   function closePop(focus) {

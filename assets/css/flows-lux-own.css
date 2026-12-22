@@ -101,12 +101,14 @@
 .flows-body[data-lux="1"] #cPlatCard { grid-area: 3 / 1; }
 .flows-body[data-lux="1"] #cAiCard { grid-area: 1 / 2; }
 .flows-body[data-lux="1"] #cLimitsCard { grid-area: 2 / 2 / 4 / 3; }
-.flows-body[data-lux="1"] .st-grid-latency { grid-template-rows: minmax(0, 0.9fr) minmax(0, 1fr) minmax(0, 0.7fr); }
+.flows-body[data-lux="1"] .st-grid-latency { grid-template-rows: minmax(236px, 0.9fr) minmax(0, 1fr) minmax(184px, 0.7fr); }
 .flows-body[data-lux="1"] #lFeedsCard { grid-area: 1 / 1; }
 .flows-body[data-lux="1"] #lStoredCard { grid-area: 2 / 1 / 4 / 2; }
 .flows-body[data-lux="1"] #lSessionCard { grid-area: 1 / 2 / 3 / 3; }
 .flows-body[data-lux="1"] #lTimeCard { grid-area: 3 / 2; }
+.flows-body[data-lux="1"] .st-grid-coverage { grid-template-rows: auto minmax(0, 1fr); }
 .flows-body[data-lux="1"] #kStoreCard { grid-row: 1 / -1; }
+.flows-body[data-lux="1"] :is(#kNight, #kDeep) .st-mt td { white-space: normal; }
 .flows-body[data-lux="1"] #kNightCard { grid-row: auto; }
 .flows-body[data-lux="1"] .st-ch { min-height: 40px; padding: 8px 14px 2px; }
 .flows-body[data-lux="1"] .st-ch h2 { font: 500 13px / 20px var(--font-text); letter-spacing: 0; }
@@ -190,6 +192,10 @@
   .flows-body[data-lux="1"] .am-t .d2 { stroke-width: 4.4; }
   .flows-body[data-lux="1"] .am-t .d3 { stroke-width: 6.6; }
 }
+@media (min-width: 1900px) and (min-height: 1200px) {
+  .flows-body[data-lux="1"] .st-mt tbody :is(th, td) { padding-block: 7px 6px; }
+  .flows-body[data-lux="1"] .st-cb { gap: 14px; }
+}
 @media (max-width: 1199.98px) {
   .flows-body[data-lux="1"] .ow.pn > .pn-head.flows-head { margin-bottom: -4px; }
   .flows-body[data-lux="1"] .am-t > span { min-height: 27px; }
@@ -200,10 +206,16 @@
   .flows-body[data-lux="1"] .px { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1.35fr) minmax(0, 1fr); }
 }
 @media (max-width: 899.98px) {
-  .flows-body[data-lux="1"] .st-grid-health { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
-  .flows-body[data-lux="1"] .st-grid:is(.st-grid-capacity, .st-grid-latency, .st-grid-coverage) { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
-  .flows-body[data-lux="1"] .st-grid > .st-card { grid-area: 1 / 1; }
-  .flows-body[data-lux="1"] #swDays { flex: 1; height: auto; }
+  .flows-body[data-lux="1"][data-flows-page="status"] > .flows-main { height: auto; overflow: visible; }
+  .flows-body[data-lux="1"] .st > .st-stage { flex: none; }
+  .flows-body[data-lux="1"] .st .st-panel { height: auto; }
+  .flows-body[data-lux="1"] .st .st-grid { display: flex; flex-direction: column; gap: 8px; height: auto; }
+  .flows-body[data-lux="1"] .st .st-grid > .st-card { flex: none; }
+  .flows-body[data-lux="1"] .st .st-cb { flex: none; overflow: visible; }
+  .flows-body[data-lux="1"] #swHost { flex: none; height: calc(18px + 44px * 10); }
+  .flows-body[data-lux="1"] #hNight { flex: none; height: calc(18px + 44px * 6); }
+  .flows-body[data-lux="1"] #swDays { height: calc(18px + 44px * 6); }
+  .flows-body[data-lux="1"] .st #stSession { height: 320px; }
 }
 @media (max-width: 479.98px) {
   .flows-body[data-lux="1"] #swMeta { display: none; }
@@ -217,8 +229,8 @@
   .flows-body[data-lux="1"] .ow.pn > .pn-head.flows-head { display: block; min-height: 0; height: auto; margin: 0; padding: 0 2px; }
   .flows-body[data-lux="1"] :is(.pw, .px) { gap: 8px; }
   .flows-body[data-lux="1"] .st > .st-ready { display: block; }
-  .flows-body[data-lux="1"] .st > :is(.st-tabs, .st-sub) .ui-seg { display: flex; width: 100%; }
-  .flows-body[data-lux="1"] .st > :is(.st-tabs, .st-sub) .ui-seg button { flex: 1 1 0; min-height: 40px; padding: 0 4px; }
+  .flows-body[data-lux="1"] .st > .st-tabs .ui-seg { display: flex; width: 100%; }
+  .flows-body[data-lux="1"] .st > .st-tabs .ui-seg button { flex: 1 1 0; min-height: 40px; padding: 0 4px; }
   .flows-body[data-lux="1"] .sw-needs li { grid-template-columns: minmax(0, 1fr); padding-block: 3px; }
   .flows-body[data-lux="1"] .sw-needs { font-size: 12px; line-height: 16px; }
   .flows-body[data-lux="1"][data-flows-page="atlas"] > .flows-main { height: auto; padding-bottom: calc(var(--tab-h) + var(--safe-b) + 10px); }

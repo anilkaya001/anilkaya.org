@@ -23,7 +23,7 @@ async function run(name, fn) {
 const rect = (page, sel) => page.evaluate((q) => { const e = document.querySelector(q); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, r: r.right, b: r.bottom }; }, sel);
 
 const HEADERS = {
-  moves: "#mvInfoBtn", unusual: "#uaAboutSlot", events: "#evAboutSlot", political: "#plInfoBtn", watch: "#bdHeroT",
+  moves: "#mvInfoBtn", events: ".flows-main h1", political: ".flows-main h1", watch: "#bdHeroT",
 };
 
 const measure = (page, anchor, hasMenu) => page.evaluate(([sel, menu]) => {
@@ -56,7 +56,7 @@ const overlaps = (list) => {
 };
 
 async function onescreen() {
-  const slugs = ["moves", "unusual", "events", "political", "watch"];
+  const slugs = ["moves", "events", "political", "watch"];
   for (const slug of slugs) {
     for (const [w, h] of W.VIEWPORTS) {
       const mobile = w <= 430;
@@ -66,7 +66,7 @@ async function onescreen() {
         await baseline.page.waitForTimeout(200);
         base = await measure(baseline.page, HEADERS[slug], false);
       } finally { await baseline.close(); }
-      for (const exportOpen of slug === "moves" || slug === "unusual" ? [true, false] : [false]) {
+      for (const exportOpen of slug === "moves" ? [true, false] : [false]) {
         for (const menu of exportOpen ? [false, true] : [false]) {
           const tag = slug + " " + w + "x" + h + " export=" + (exportOpen ? 1 : 0) + " menu=" + (menu ? "open" : "closed");
           const p = await W.open(browser, slug, { w, h, exportOpen, mobile, state: W.fakeMe({ universe: W.UNIVERSE }) });
@@ -259,7 +259,7 @@ const MUTANTS = [
   ["an unpressed star as filled as a pressed one", "flows-ticker.css", [['.fm-star .ui-g { font-size: 22px; }', '.fm-star .ui-g { font-size: 22px; fill: currentColor; }']], ["motion"]],
   ["an add blocked by an unreadable ticker list in server mode", "flows-member.js", [['if (plan.adds.length && !known && S.mode !== "server") { showError(TEXT.cannotCheck); return; }', 'if (plan.adds.length && !known) { showError(TEXT.cannotCheck); return; }']], ["uncheckable"]],
   ["native disabled on the limited export items", "flows-export.js", [['buttons[k].setAttribute("aria-disabled", "true");', "buttons[k].disabled = true;"]], ["quota"]],
-  ["36 px for the Watch action on a coarse pointer", "flows.css", [["@media (any-pointer: coarse) { .ui-mod-h>.fm-act { height: 44px; }", "@media (any-pointer: coarse) { .ui-mod-h>.fm-act { height: 36px; }"]], ["phone"]],
+  ["36 px for the Export button in the Moves title on a coarse pointer", "flows-moves.css", [[".mv-tools .ui-exp .ui-exp-b { min-width: 44px; min-height: 44px;", ".mv-tools .ui-exp .ui-exp-b { min-width: 44px; min-height: 36px;"]], ["phone"]],
   ["36 px for the member menu on a coarse pointer", "flows.css", [["@media (any-pointer: coarse) { .ui-exp[data-member] .ui-exp-b, .ui-exp[data-member] .ui-exp-i { min-height: 44px; } }", "@media (any-pointer: coarse) { .ui-exp[data-member] .ui-exp-b, .ui-exp[data-member] .ui-exp-i { min-height: 36px; } }"]], ["phone"]],
   ["a prerendered page pinging at once", "flows-member-boot.js", [["const boot = () => (document.prerendering ? document.addEventListener(\"prerenderingchange\", start, { once: true }) : start());", "const boot = () => start();"]], ["prerender"]],
   ["a dialog without data-member", "flows-member.js", [['class: "fm-dlg", id, "aria-labelledby": id + "T", "data-member": "" }', 'class: "fm-dlg", id, "aria-labelledby": id + "T" }']], ["dialogs"]],

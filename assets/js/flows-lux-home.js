@@ -754,7 +754,7 @@
     for (const p of flips) {
       const g = s("g", null, svg);
       s("title", { text: p.t + " " + fmtSigned(p.was) + " to " + fmtSigned(p.now) }, g);
-      point(g, X(p.was), Y(p.now), { tone: p.now > 0 ? "up" : "down", r: named.includes(p) ? 2 : 1.3, k: named.includes(p) ? 1 : clamp(Math.abs(p.now - p.was) / 160, 0.1, 0.7) });
+      point(g, X(p.was), Y(p.now), { tone: toneOf(p.now), r: named.includes(p) ? 2 : 1.3, k: named.includes(p) ? 1 : clamp(Math.abs(p.now - p.was) / 160, 0.1, 0.7) });
     }
     const spots = named.map((p) => ({ p, x: X(p.was), y: Y(p.now) }));
     const placed = { names: placeNames(spots, W, H, (q) => q.p.t.length * 7 + 3, 12, spots.map((q) => ({ x: q.x - 3, y: q.y - 3, w: 6, h: 6 })), flips.map((p) => ({ x: X(p.was), y: Y(p.now) }))), axis: [] };

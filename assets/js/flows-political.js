@@ -31,12 +31,12 @@
   const closes = new Map();
 
   const lack = () => (S.pending ? "" : S.bad ? "The disclosures could not be read just now." : S.P && S.P.status === "unavailable" ? "The feed did not answer for the disclosures." : "Tonight's run has not published this yet.");
-  const usd = (v) => (Math.abs(v) >= 1e6 ? F.money(v, false, Number.isInteger(Math.round(v / 1e4) / 100) ? 0 : 1) : F.money(v, false, 0));
-  const net = (v) => (v > 0 ? "+" : v < 0 ? "\u2212" : "") + usd(Math.abs(v));
-  const range = (lo, hi) => (known(lo) && known(hi) ? usd(lo - (lo % 1000 === 1 ? 1 : 0)) + " to " + usd(hi) : known(lo) ? "over " + usd(lo - (lo % 1000 === 1 ? 1 : 0)) : known(hi) ? "up to " + usd(hi) : null);
+  const edge = (v) => (Math.abs(v) >= 1e6 ? F.money(v, false, Number.isInteger(Math.round(v / 1e4) / 100) ? 0 : 1) : F.money(v, false, 0));
+  const net = (v) => (v > 0 ? "+" : v < 0 ? "\u2212" : "") + edge(Math.abs(v));
+  const range = (lo, hi) => (known(lo) && known(hi) ? edge(lo - (lo % 1000 === 1 ? 1 : 0)) + " to " + edge(hi) : known(lo) ? "over " + edge(lo - (lo % 1000 === 1 ? 1 : 0)) : known(hi) ? "up to " + edge(hi) : null);
   const HOUSE = Object.freeze({ H: "House", S: "Senate", X: "Executive" });
   const days = (x) => Math.round(at(x[4]) - at(x[3])), did = (v) => (v > 0 ? "bought" : "sold");
-  const way = (v) => h("i", { class: "pl-way", "data-tone": v > 0 ? "up" : "down", "aria-hidden": "true" }, v > 0 ? "\u25b2" : "\u25bc");
+  const way = (v) => h("i", { class: "pl-way", "data-tone": L.toneOf(v), "aria-hidden": "true" }, v > 0 ? "\u25b2" : "\u25bc");
   function sided(n, side, lo, hi) {
     const k = [side, lo, hi].join("|");
     if (n.plK === k) return;
@@ -64,7 +64,7 @@
       const own = xs.filter((x) => x[0] === way), spans = own.map((x) => [X(x[3]), Math.max(X(x[3]) + 6, X(x[4]) + 5)]), fit = Math.max(1, Math.floor(room / 3.4)), lane = lanes(spans, fit), pitch = Math.min(H > 60 ? 13 : 5, room / Math.max(1, lane.n));
       own.map((x, i) => ({ x, i })).sort((p, q) => heft(p.x[1], p.x[2]) - heft(q.x[1], q.x[2])).forEach(({ x, i }) => {
         const y = mid - way * (pitch * (lane.at[i] + 0.55) + 1), tall = Math.min(pitch * 1.25, 1.3 + heft(x[1], x[2]) * (H > 60 ? 11 : 6));
-        comet(svg, g, X(x[3]), X(x[4]), y, tall, way > 0 ? "up" : "down", heft(x[1], x[2]) > 0.55 || o.on);
+        comet(svg, g, X(x[3]), X(x[4]), y, tall, L.toneOf(way), heft(x[1], x[2]) > 0.55 || o.on);
         hits.push({ x, a: X(x[3]), b: X(x[4]), y });
       });
     }

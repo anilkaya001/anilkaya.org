@@ -554,7 +554,7 @@
   function legsRead(P) {
     return h("table", { class: "sg-legs" }, h("caption", { class: "visually-hidden" }, "Legs of the position"),
       h("thead", null, h("tr", null, ["Leg", "Bid", "Ask", "IV", "Delta", "OI"].map((t, i) => h("th", { scope: "col", class: i ? null : "is-l" }, t)))),
-      h("tbody", null, P.legs.map((l) => h("tr", null, h("th", { scope: "row", class: "is-l" }, h("b", { "data-tone": l.side > 0 ? "up" : "down" }, l.side > 0 ? "Buy" : "Sell"), " " + (l.type === "S" ? l.qty * LOT + " shares" : l.qty + " × " + F.day(l.expiry) + " " + symText(l))),
+      h("tbody", null, P.legs.map((l) => h("tr", null, h("th", { scope: "row", class: "is-l" }, h("b", { "data-tone": toneOf(l.side) }, l.side > 0 ? "Buy" : "Sell"), " " + (l.type === "S" ? l.qty * LOT + " shares" : l.qty + " × " + F.day(l.expiry) + " " + symText(l))),
         [l.type === "S" ? cents(P.S) : isNum(l.bid) === null ? DASH : cents(l.bid), l.type === "S" ? cents(P.S) : isNum(l.ask) === null ? DASH : cents(l.ask), isNum(l.iv) === null ? DASH : pct(l.iv, 1), isNum(l.delta) === null ? DASH : sg(l.delta * l.side) + Math.abs(l.delta).toFixed(2), isNum(l.oi) === null ? DASH : F.compact ? F.compact(l.oi) : F.int(l.oi)].map((v) => h("td", null, v))))));
   }
 
@@ -562,7 +562,7 @@
     return h("div", { class: "sg-edit", role: "list", "aria-label": "Legs" }, P.legs.map((l, i) => {
       const what = legName(l), ks = l.type === "S" ? [] : strikesFor(l), j = ks.indexOf(l.K), step = (d) => { const k = ks[Math.max(0, Math.min(ks.length - 1, j + d))]; st.domain = null; if (k !== undefined && setStrike(i, k)) UI.announce(legName(st.legs[i]) + " strike " + kf(k)); };
       return h("div", { class: "sg-leg", role: "listitem", "data-leg": String(i) },
-        h("button", { type: "button", class: "sg-side", "data-tone": l.side > 0 ? "up" : "down", "aria-label": (l.side > 0 ? "Buy" : "Sell") + ": " + what + ", switch to " + (l.side > 0 ? "sell" : "buy"), onclick: () => flip(i) }, l.side > 0 ? "Buy" : "Sell"),
+        h("button", { type: "button", class: "sg-side", "data-tone": toneOf(l.side), "aria-label": (l.side > 0 ? "Buy" : "Sell") + ": " + what + ", switch to " + (l.side > 0 ? "sell" : "buy"), onclick: () => flip(i) }, l.side > 0 ? "Buy" : "Sell"),
         h("span", { class: "sg-step" }, h("button", { type: "button", "aria-label": "One fewer of " + what, onclick: () => bump(i, -1) }, MINUS), h("b", null, String(l.type === "S" ? l.qty * LOT : l.qty)), h("button", { type: "button", "aria-label": "One more of " + what, onclick: () => bump(i, 1) }, "+")),
         l.type === "S" ? h("span", { class: "sg-strike" }, h("b", null, "shares")) : h("span", { class: "sg-step sg-strike" }, h("button", { type: "button", "aria-label": "Next strike down for " + what, disabled: j <= 0, onclick: () => step(-1) }, "‹"), h("b", null, kf(l.K)), h("button", { type: "button", "aria-label": "Next strike up for " + what, disabled: j < 0 || j >= ks.length - 1, onclick: () => step(1) }, "›")),
         h("span", { class: "sg-kind" }, l.type === "S" ? "at " + cents(P.S) : (l.type === "C" ? "call" : "put") + ", " + F.day(l.expiry)),
@@ -1002,7 +1002,7 @@
         rail.append(b);
       }
       if (b.dataset.text !== txt) { b.dataset.text = txt; b.replaceChildren(h("span", null, txt)); }
-      b.dataset.tone = l.side > 0 ? "up" : "down";
+      b.dataset.tone = toneOf(l.side);
       b.setAttribute("aria-label", legName(l) + " strike");
       b.setAttribute("aria-valuenow", String(l.K));
       b.setAttribute("aria-valuetext", kf(l.K) + " " + (l.type === "C" ? "call" : "put"));

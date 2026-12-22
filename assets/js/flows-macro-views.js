@@ -263,7 +263,7 @@
           if (off) return;
           const told = d.ml > 0 || d.mh < 0;
           s("path", { d: `M${f1(X(d.ml))} ${y}H${f1(X(d.mh))}M${f1(X(d.ml))} ${y - 4}v8M${f1(X(d.mh))} ${y - 4}v8`, stroke: L.hue(told ? "white" : "flat"), "stroke-width": 1.4, fill: "none" }, svg);
-          point(svg, X(d.mean), y, { tone: told ? (d.ml > 0 ? "up" : "down") : "white", r: 3, k: told ? 1 : 0 });
+          point(svg, X(d.mean), y, { tone: told ? L.toneOf(d.ml) : "white", r: 3, k: told ? 1 : 0 });
         });
       },
     };
