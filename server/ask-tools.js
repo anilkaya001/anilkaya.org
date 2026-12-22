@@ -165,7 +165,7 @@ export async function lookUp({ question, read, subject = null, page = null, name
     out.ran.push(...got.ran);
     out.silences.push(...got.silences);
     out.views.push(...got.views);
-    if (first && own.lead.length) out.lead = answers(own.lead).slice(0, 2);
+    if (first && own.lead.length) out.lead = answers(own.lead).slice(0, 3);
     if (step && (got.views.length || got.silences.length) && !gone()) step({ views: got.views, ran: got.ran, silences: got.silences, ...(first ? { lead: out.lead } : {}) });
   };
   if (read.stop && !pointed) { if (read.stop.fund) await run([{ name: "name", ticker: read.stop.fund }]); return { by: "site", guard: null, stop: read.stop, also: [], ...out }; }
