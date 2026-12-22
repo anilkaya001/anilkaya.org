@@ -871,7 +871,7 @@ async function phone(browser, o) {
   await quiet(page);
   const back = await stateOf(page);
   b.same([back.chips.length, /q=Up at least/.test(back.hash), s.left], [1, true, []], "and keeping what was set in it, on the same page");
-  b.must((await page.evaluate(() => history.length)) - long === 1, "as one step of history");
+  b.same((await page.evaluate(() => history.length)) - long, 0, "as one step of history, in the place of the step undone before it");
   b.must(await page.evaluate(() => document.getElementById("scRail").contains(document.getElementById("scMs"))), "and the histograms go home");
   await page.tap("#scMeas");
   await page.waitForTimeout(400);

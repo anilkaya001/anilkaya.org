@@ -71,7 +71,7 @@ function battery(E, B, { rounds = 14, sample = SAMPLE } = {}) {
       if (!held.length) continue;
       const look = Array.from({ length: Math.min(12, n) }, () => d.int(n));
       must(look.every((i) => col[i] === null || Math.abs(c.rank[i] - placeIn(col, col[i])) < 1e-6), c.k + " percentile counts the names below and half of the equals");
-      must(look.every((i) => col[i] === null || Math.abs(c.pc[i] - 100 * placeIn(col, col[i])) < 0.5001), c.k + " whole percentile");
+      must(look.every((i) => col[i] === null || Math.abs((100 * (c.mid[i] - 0.5)) / c.n - 100 * placeIn(col, col[i])) < 1e-9), c.k + " place from its middle rank");
       const { axis } = c, starts = [...axis.starts];
       must(axis.count === starts.length - 1 && axis.count >= 1 && axis.count <= B.BIN_MAX && starts.every((s, i) => i === 0 || s > starts[i - 1]), c.k + " bins ascend");
       const home = (v) => { let b = 0; while (b < axis.count - 1 && v >= starts[b + 1]) b++; return b; };
