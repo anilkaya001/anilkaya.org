@@ -32,7 +32,8 @@
 .day__line i[style*="--k: 0.000"], .day__line i[style*="--k:0.000"] { display: none; }
 .day__at { position: absolute; left: var(--now, 0%); bottom: 0; width: 0; height: 0; font-size: 0; }
 .day__at::before { content: ""; position: absolute; left: -4px; top: -5.5px; width: 8px; height: 8px; border-radius: 50%; background: var(--white-hot); box-shadow: 0 0 6px 2px rgba(255, 255, 255, 0.7), 0 0 26px 8px rgba(223, 230, 245, 0.42); }
-.day__marks { display: flex; justify-content: space-between; margin-top: 10px; color: var(--grey-2); font: var(--t-12); }
+.day__marks { position: relative; z-index: 1; display: flex; justify-content: space-between; margin-top: 10px; color: var(--grey-2); font: var(--t-12); }
+.day__marks span { background: var(--lx-void); box-shadow: 0 0 4px 2px var(--lx-void); }
 .day__rows { position: relative; margin-top: 14px; padding: 0; opacity: var(--come, 1); list-style: none; }
 .day__rows::before { content: ""; position: absolute; left: var(--now, 0%); top: -40px; bottom: 0; width: 1px; background: linear-gradient(var(--white), var(--label-4) 60%); opacity: 0.55; }
 .market__city, .market__status, .tk { position: relative; background: var(--lx-void); box-shadow: -6px 0 var(--lx-void), 6px 0 var(--lx-void); }
