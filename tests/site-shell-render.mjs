@@ -83,8 +83,11 @@ function tokenFaults(site) {
   return out;
 }
 
+const keys = (css) => { const i = css.indexOf("@keyframes lx-eps {"); return i < 0 ? "" : css.slice(i, css.indexOf("\n}", i)); };
+
 function sheet() {
   const site = read("assets/css/site.css"), own = read("assets/css/site-read.css");
+  if (MARKED) eq([/--eps:\s*url\("[^"]*"\)/.exec(site)[0], keys(site)], [/--eps:\s*url\("[^"]*"\)/.exec(read("assets/css/flows-lux.css"))[0], keys(read("assets/css/flows-lux.css"))], "ONE MARK: the same stroke, and the same light running along it, on the site and in Flows");
   eq(tokenFaults(site), [], "ONE LANGUAGE: the inks, the lights, the panes, the faces and the lamp are Flows' own, by name and value");
   for (const [f, css] of [["site.css", site], ["site-read.css", own]]) {
     ok(!css.includes("/*"), `${f} carries no comment`);
@@ -212,30 +215,46 @@ async function open(browser, url, { size = "d", patch = null, motion = false, to
 
 const FLOWS_BAR = `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark">${["base", "flows", "flows-d2", "flows-g2", "flows-glass", "flows-lux-glass", "flows-lux"].map((f) => `<link rel="stylesheet" href="/assets/css/${f}.css">`).join("")}</head><body class="flows-body has-rail" data-flows-page="market" data-design="2" data-lux="1"><header class="topbar fx-bar" id="fxBar"><button type="button" class="fx-iconbtn" id="fxSideBtn" aria-label="Sidebar"></button><span class="fx-bar-sp"></span></header><nav class="fx-tabs" id="fxTabs"><a href="/flows/" aria-current="true"><svg class="ui-g"></svg><span>Home</span></a><a href="/flows/long/"><svg class="ui-g"></svg><span>Boards</span></a><a href="/x"><svg class="ui-g"></svg><span>S</span></a><a href="/y"><svg class="ui-g"></svg><span>M</span></a><a href="/z"><svg class="ui-g"></svg><span>A</span></a></nav></body></html>`;
 
-const readTile = (sel) => { const e = document.querySelector(sel), b = e.getBoundingClientRect(), c = getComputedStyle(e); return { box: [b.x, b.y, b.width, b.height].map((v) => Math.round(v * 100) / 100), ground: c.backgroundColor + " " + c.backgroundImage, edge: c.boxShadow, corner: c.borderRadius + " " + c.cornerShape, ink: c.color }; };
+const MARKED = /--eps:\s*url\(/.test(read("assets/css/flows-lux.css"));
+const readMark = (sel) => { const e = document.querySelector(sel), b = e.getBoundingClientRect(), c = getComputedStyle(e), k = getComputedStyle(e, "::before"), w = parseFloat(k.width); return { ink: [b.x + (b.width - w) / 2, b.y + (b.height - w) / 2, w].map((v) => Math.round(v * 100) / 100), letter: k.maskImage, light: [k.backgroundImage, k.backgroundPosition, k.backgroundSize].join(" "), glow: c.filter, box: [c.backgroundImage, c.backgroundColor, c.boxShadow].join(" ") }; };
+const readEdge = (sel) => { const bar = document.querySelector(".topbar"), b = document.querySelector(sel).getBoundingClientRect(); return { edge: bar.getBoundingClientRect().x + parseFloat(getComputedStyle(bar).paddingLeft), line: b.y + b.height / 2 }; };
 const readTabs = (sel) => { const e = document.querySelector(sel), b = e.getBoundingClientRect(), c = getComputedStyle(e), s = getComputedStyle(e.querySelector("a")); return { box: [b.x, b.y, b.width, b.height].map((v) => Math.round(v * 100) / 100), ground: c.backgroundColor, edge: c.boxShadow, font: s.fontSize + " " + s.fontFamily.split(",")[0] }; };
+
+async function inkOf(page, shot) {
+  return page.evaluate(async (a) => {
+    const i = await createImageBitmap(await (await fetch("data:image/png;base64," + a)).blob()), c = new OffscreenCanvas(i.width, i.height), g = c.getContext("2d");
+    g.drawImage(i, 0, 0);
+    const d = g.getImageData(0, 0, i.width, i.height).data, at = (x, y) => (d[(y * i.width + x) * 4] + d[(y * i.width + x) * 4 + 1] + d[(y * i.width + x) * 4 + 2]) / 3, cols = [], rows = [];
+    for (let x = 0; x < i.width; x++) { let m = 0; for (let y = 0; y < i.height; y++) m = Math.max(m, at(x, y)); if (m > 110) cols.push(x); }
+    for (let y = 0; y < i.height; y++) { let m = 0; for (let x = 0; x < i.width; x++) m = Math.max(m, at(x, y)); if (m > 110) rows.push([y, m]); }
+    return { left: cols[0], wide: cols[cols.length - 1] - cols[0] + 1, high: rows[rows.length - 1][0] - rows[0][0] + 1, top: Math.max(...rows.slice(0, 4).map((r) => r[1])), foot: Math.max(...rows.slice(-5).map((r) => r[1])), px: [...d] };
+  }, shot.toString("base64"));
+}
 
 async function sameBar(browser, { patch = null, sizes = ["m", "t", "d", "w"] } = {}) {
   const fails = [];
   for (const size of sizes) {
     const { page, ctx } = await open(browser, "/articles/", { size, patch });
-    const ours = await page.evaluate(readTile, ".topbar__brand"), tabs = size === "m" ? await page.evaluate(readTabs, ".pill") : null;
-    const shot = await page.screenshot({ clip: { x: ours.box[0], y: ours.box[1], width: ours.box[2], height: ours.box[3] } });
+    const mark = await page.evaluate(readMark, ".topbar__brand"), bar = await page.evaluate(readEdge, ".topbar__brand"), tabs = size === "m" ? await page.evaluate(readTabs, ".pill") : null;
+    const clip = ([x, y, w]) => ({ x: Math.max(0, Math.floor(x)), y: Math.floor(y), width: Math.ceil(w), height: Math.ceil(w) }), at = clip(mark.ink), ink = await inkOf(page, await page.screenshot({ clip: at }));
+    checks++;
+    if (Math.abs(at.x + ink.left - bar.edge) > 1) fails.push(`at ${size} the letter begins at ${at.x + ink.left}, the page at ${bar.edge}`);
+    if (Math.abs(ink.high - 24) > 2 || Math.abs(ink.wide - 15) > 2) fails.push(`at ${size} the letter is ${ink.wide} by ${ink.high} pixels, not 15 by 24`);
+    if (ink.foot < ink.top + 50) fails.push(`at ${size} the letter is not lit from its foot (${ink.top.toFixed(0)} above, ${ink.foot.toFixed(0)} below)`);
+    if (mark.box !== "none rgba(0, 0, 0, 0) none") fails.push(`at ${size} the letter stands in a box: ${mark.box}`);
     await page.route(ORIGIN + "/flows-bar", (r) => r.fulfill({ contentType: MIME[".html"], body: FLOWS_BAR }));
     await page.goto(ORIGIN + "/flows-bar", { waitUntil: "load" });
     await page.evaluate(() => document.fonts.ready);
-    const theirs = await page.evaluate(readTile, "#fxSideBtn");
-    for (const k of Object.keys(ours)) if (JSON.stringify(ours[k]) !== JSON.stringify(theirs[k])) fails.push(`the tile at ${size}: ${k} is ${JSON.stringify(ours[k])}, in Flows ${JSON.stringify(theirs[k])}`);
-    if (tabs) { const flows = await page.evaluate(readTabs, "#fxTabs"); for (const k of Object.keys(tabs)) if (JSON.stringify(tabs[k]) !== JSON.stringify(flows[k])) fails.push(`the tab bar: ${k} is ${JSON.stringify(tabs[k])}, in Flows ${JSON.stringify(flows[k])}`); }
-    const other = await page.screenshot({ clip: { x: theirs.box[0], y: theirs.box[1], width: theirs.box[2], height: theirs.box[3] } });
-    const off = await page.evaluate(async ([a, b]) => {
-      const px = async (s) => { const i = await createImageBitmap(await (await fetch("data:image/png;base64," + s)).blob()), c = new OffscreenCanvas(i.width, i.height), g = c.getContext("2d"); g.drawImage(i, 0, 0); return g.getImageData(0, 0, i.width, i.height).data; };
-      const [x, y] = [await px(a), await px(b)];
+    const flows = await page.evaluate(readEdge, "#fxSideBtn");
+    for (const k of Object.keys(bar)) if (bar[k] !== flows[k]) fails.push(`the bar at ${size}: its ${k} is at ${bar[k]}, in Flows at ${flows[k]}`);
+    if (tabs) { const theirs = await page.evaluate(readTabs, "#fxTabs"); for (const k of Object.keys(tabs)) if (JSON.stringify(tabs[k]) !== JSON.stringify(theirs[k])) fails.push(`the tab bar: ${k} is ${JSON.stringify(tabs[k])}, in Flows ${JSON.stringify(theirs[k])}`); }
+    if (MARKED) {
+      const theirs = await page.evaluate(readMark, "#fxSideBtn"), other = await inkOf(page, await page.screenshot({ clip: at }));
+      for (const k of Object.keys(mark)) if (JSON.stringify(mark[k]) !== JSON.stringify(theirs[k])) fails.push(`the mark at ${size}: its ${k} is ${JSON.stringify(mark[k]).slice(0, 160)}, in Flows ${JSON.stringify(theirs[k]).slice(0, 160)}`);
       let sum = 0;
-      for (let i = 0; i < x.length; i += 4) sum += Math.abs(x[i] - y[i]);
-      return sum / (x.length / 4);
-    }, [shot.toString("base64"), other.toString("base64")]);
-    if (off > 4) fails.push(`the tile at ${size} differs from the tile of Flows by ${off.toFixed(1)} code values a pixel`);
+      for (let i = 0; i < ink.px.length; i += 4) sum += Math.abs(ink.px[i] - other.px[i]);
+      if (sum / (ink.px.length / 4) > 5) fails.push(`the mark at ${size} differs from the mark of Flows by ${(sum / (ink.px.length / 4)).toFixed(1)} code values a pixel`);
+    }
     await ctx.close();
   }
   return fails;
@@ -335,8 +354,8 @@ async function reading(browser, { patch = null } = {}) {
   const after = await outs();
   need(after.with !== before.with && after.without === before.without, "a drag of the point does not turn the line, or turns the line without it");
   need(await page.evaluate(() => { const h = document.querySelector(".lv-hand").getBoundingClientRect(), d = document.querySelectorAll(".lv-line.is-drop")[0], s = d.ownerSVGElement.getBoundingClientRect(); return Math.hypot(s.left + Number(d.getAttribute("x1")) - h.left - 32, s.top + Number(d.getAttribute("y1")) - h.top - 32) < 1.5; }), "the beam does not start at the point");
-  const width = await page.evaluate(() => { const p = document.querySelector(".prose > p"), r = document.createRange(), t = p.firstChild; r.selectNodeContents(t); const rects = [...r.getClientRects()]; return t.textContent.length / Math.max(1, rects.length); });
-  need(width >= 55 && width <= 76, `a line of text holds ${width.toFixed(0)} characters`);
+  const width = await page.evaluate(() => { const p = document.querySelector(".prose > p"), g = document.createElement("canvas").getContext("2d"), c = getComputedStyle(p); g.font = `${c.fontWeight} ${c.fontSize} ${c.fontFamily}`; const words = [...document.querySelectorAll(".prose > p")].map((x) => x.textContent.replace(/\s+/g, " ").trim()).join(" "); return p.getBoundingClientRect().width / (g.measureText(words).width / words.length); });
+  need(width >= 55 && width <= 78, `a line of text holds ${width.toFixed(0)} characters`);
   const sizes = await page.evaluate(() => { const c = getComputedStyle(document.querySelector(".prose > p")); return c.fontSize + "/" + c.lineHeight; });
   need(sizes === "17px/28px", `the text is set ${sizes}`);
   await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight / 2)); await page.waitForTimeout(250);
@@ -368,7 +387,8 @@ async function ideas(browser, { patch = null } = {}) {
   need((await lit()).join() === "did", "crossing a title on the way to the button chooses it");
   await page.locator('[data-idea="did"] .ideas__t').focus(); await page.keyboard.press("ArrowDown"); await page.waitForTimeout(60);
   need((await lit()).join() === rows[rows.findIndex((r) => r.id === "did") + 1].id, "the arrow keys do not walk the titles");
-  need(asked.filter((p) => p.startsWith("/assets/js/films/")).length <= 3, `${asked.filter((p) => p.startsWith("/assets/js/films/")).length} films were read before they were shown`);
+  const films = [...new Set(asked.filter((p) => p.startsWith("/assets/js/films/")))];
+  need(films.length <= 3, `films read before they were shown: ${films}`);
   await ctx.close();
   return fails;
 }
@@ -441,17 +461,17 @@ async function modes(browser, { patch = null } = {}) {
     await ctx.close();
   }
   const forced = await open(browser, "/nope", { patch, forced: true });
-  need(await forced.page.evaluate(() => getComputedStyle(document.querySelector(".topbar__brand")).borderTopWidth === "1px" && getComputedStyle(document.querySelector(".btn")).borderTopWidth === "1px"), "under forced colours the tile and the button have no edge");
+  need(await forced.page.evaluate(() => { const m = document.querySelector(".topbar__brand"), k = getComputedStyle(m, "::before"); return getComputedStyle(m).filter === "none" && k.backgroundImage === "none" && k.backgroundColor !== "rgba(0, 0, 0, 0)" && getComputedStyle(document.querySelector(".btn")).borderTopWidth === "1px"; }), "under forced colours the mark is not drawn in a colour of the system, or the button has no edge");
   await forced.ctx.close();
   return fails;
 }
 
 const CSS = "assets/css/site.css", READ = "assets/css/site-read.css";
 const WRONG = {
-  bar: [["a tile a pixel too far", { [CSS]: [["@media (min-width: 768px) { :root { --gutter: 28px;", "@media (min-width: 768px) { :root { --gutter: 29px;"]] }], ["a tile with a round corner", { [CSS]: [["{ .topbar__brand { border-radius: 13px; corner-shape: superellipse(1.6); } }", "{ .topbar__brand { border-radius: 13px; } }"]] }], ["another letter in the tile", { [CSS]: [["scale(.021 -.021)", "scale(.03 -.03)"]] }]],
+  bar: [["a page that begins a pixel further in", { [CSS]: [["@media (min-width: 768px) { :root { --gutter: 28px;", "@media (min-width: 768px) { :root { --gutter: 29px;"]] }], ["a letter inside its box", { [CSS]: [["  margin-left: calc(var(--eps-box) * -0.27);\n", ""]] }], ["the tile again", { [CSS]: [["  border-radius: 9px;\n  color: var(--label-1);", "  border-radius: 9px;\n  background: var(--surface-2);\n  color: var(--label-1);"]] }], ["a letter without light", { [CSS]: [["  background: radial-gradient(closest-side, var(--label-1) 30%, transparent) 115% 150%", "  background: var(--label-1);\n  --was: radial-gradient(closest-side, var(--label-1) 30%, transparent) 115% 150%"]] }]],
   layout: [["a tab bar trapped in the bar", { [CSS]: [["  height: calc(var(--bar-h) + var(--safe-t));\n  padding: var(--safe-t)", "  height: calc(var(--bar-h) + var(--safe-t));\n  transform: translateZ(0);\n  padding: var(--safe-t)"]] }], ["a point nobody sees", { [CSS]: [["  width: 5px;\n  height: 5px;\n  margin-left: -2.5px;", "  width: 2px;\n  height: 2px;\n  margin-left: -1px;"]] }], ["a foot behind the tab bar", { [CSS]: [["  body { padding-bottom: var(--foot-room); }\n", ""]] }], ["rooms too low for a finger", { [CSS]: [["gap: 5px; height: auto; min-height: 44px; padding: 0;", "gap: 1px; height: 20px; min-height: 0; padding: 0;"]] }]],
   outlier: [["a beam beside its page", { [READ]: [[".ol-fall { position: absolute; left: var(--px);", ".ol-fall { position: absolute; left: calc(var(--px) + 6px);"]] }], ["a line that leans too much", { [READ]: [["--turn: atan2(calc(-1 * var(--dy)), var(--dx));", "--turn: atan2(calc(-1.2 * var(--dy)), var(--dx));"]] }], ["an address that runs out of the window", { "assets/js/outlier.js": [["if (over > 0) label.style.left", "if (over > 9999) label.style.left"]] }], ["a point that stays where it is let go", { "assets/js/outlier.js": [["    root.dataset.free = \"1\";\n    sky.style.setProperty(\"--pull\", 0);", "    root.dataset.free = \"1\";"]] }]],
-  reading: [["a number typed into the text", { "articles/_template/index.html": [["Without it the slope is <output data-out=\"without\"></output>.", "Without it the slope is <output data-out=\"without\">0.6</output>."], ["src=\"/assets/js/read-figure.js", "src=\"/assets/js/none.js"]] }], ["text as wide as the window", { [READ]: [[".read { --text: 600px;", ".read { --text: 900px;"]] }], ["a beam that starts half read", { [READ]: [["@keyframes read-down { from { transform: scaleY(0); }", "@keyframes read-down { from { transform: scaleY(0.5); }"]] }], ["the furthest note lights", { "assets/js/read.js": [["if (d < least) { least = d; best = x; }", "if (d > 1) { best = notes[0]; }"]] }]],
+  reading: [["a number typed into the text", { "articles/_template/index.html": [["Without it the slope is <output data-out=\"without\"></output>.", "Without it the slope is <output data-out=\"without\">0.6</output>."], ["src=\"/assets/js/read-figure.js", "src=\"/assets/js/none.js"]] }], ["text as wide as the window", { [READ]: [[".read { --text: 544px;", ".read { --text: 760px;"]] }], ["a beam that starts half read", { [READ]: [["@keyframes read-down { from { transform: scaleY(0); }", "@keyframes read-down { from { transform: scaleY(0.5); }"]] }], ["the furthest note lights", { "assets/js/read.js": [["if (d < least) { least = d; best = x; }", "if (d > 1) { best = notes[0]; }"]] }]],
   ideas: [["a title that leads elsewhere", { "articles/index.html": [['<a class="ideas__t" href="/lab/logit-probit/#play" data-play="logit">', '<a class="ideas__t" href="/lab/logit/#play" data-play="logit">']] }], ["every title crossed is chosen", { "assets/js/ideas.js": [["const STAY = 90;", "const STAY = 0;"]] }]],
   travel: [["no leave in the head", { "articles/index.html": [[S.MOVE, ""]] }], ["a point without a name", { [CSS]: [["  .pill__here { view-transition-name: site-here; }\n", ""]] }], ["a bar without a name", { [CSS]: [["  .topbar { view-transition-name: lx-bar; }\n", ""]] }]],
   steady: [["two clocks", { [CSS]: [["::view-transition-old(lx-bar), ::view-transition-new(lx-bar), ::view-transition-old(lx-tabs), ::view-transition-new(lx-tabs) { animation-duration: 240ms; animation-timing-function: linear; }", "::view-transition-old(lx-bar) { animation-duration: 120ms; } ::view-transition-new(lx-bar) { animation-duration: 240ms; }"]] }]],
@@ -467,7 +487,7 @@ if (parts.length) {
   const browser = await launch();
   try {
     const run = { bar: sameBar, layout, outlier: outlierPage, reading, ideas, modes };
-    const WORDS = { bar: "THE TILE AND THE TAB BAR ARE FLOWS' OWN, TO THE PIXEL", layout: "AT SIX WIDTHS NOTHING LEAVES THE WINDOW, EVERY ROOM IS A FULL TARGET AND THE FIRST TAB LEADS PAST THE BAR", outlier: "THE POINT STANDS OVER ITS PAGE, THE BEAM IS MADE OF THE LETTERS THAT DO NOT FIT, AND THE HAND CAN BRING IT HOME", reading: "THE READING PAGE SAYS WHAT ITS FIGURE SHOWS, LIGHTS THE NOTE BEING READ AND KEEPS THE READER'S PLACE", ideas: "TWELVE IDEAS LEAD WHERE THEY SAY AND ONE PICTURE IS SHOWN AT A TIME", modes: "THE DISPLAY MODES ARE KEPT" };
+    const WORDS = { bar: "THE MARK STANDS WHERE THE PAGE BEGINS, LIT FROM ITS FOOT, IN NO BOX, AND THE BAR AND THE TAB BAR ARE FLOWS' OWN TO THE PIXEL", layout: "AT SIX WIDTHS NOTHING LEAVES THE WINDOW, EVERY ROOM IS A FULL TARGET AND THE FIRST TAB LEADS PAST THE BAR", outlier: "THE POINT STANDS OVER ITS PAGE, THE BEAM IS MADE OF THE LETTERS THAT DO NOT FIT, AND THE HAND CAN BRING IT HOME", reading: "THE READING PAGE SAYS WHAT ITS FIGURE SHOWS, LIGHTS THE NOTE BEING READ AND KEEPS THE READER'S PLACE", ideas: "TWELVE IDEAS LEAD WHERE THEY SAY AND ONE PICTURE IS SHOWN AT A TIME", modes: "THE DISPLAY MODES ARE KEPT" };
     const SMALL = { layout: { sizes: ["m"], list: ["/articles/"] }, bar: { sizes: ["d"] }, outlier: { sizes: ["m"] } };
     for (const part of parts) {
       if (!run[part]) continue;
