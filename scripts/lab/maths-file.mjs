@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { mathsKey } from "./compose.mjs";
 
-export const VERSION = 1;
+export const VERSION = 1, BY = "MathJax 4.1.3 with Fira Math, 1000 units an em, spoken labels 3";
 export const readMaths = (text) => {
   const got = JSON.parse(text);
   if (got.v !== VERSION || !got.glyphs || !got.formulas) throw new Error("maths.json is not of this version");
@@ -31,6 +31,7 @@ export function lookup(maths) {
   } };
 }
 export async function setMissing(maths, wanted, say) {
+  if (maths.by !== BY && wanted.length) { maths.formulas = {}; maths.glyphs = {}; }
   const missing = wanted.filter((f) => !Object.hasOwn(maths.formulas, mathsKey(f.tex, f.display)));
   if (!missing.length) return { made: 0, waiting: 0 };
   let tool;
@@ -40,7 +41,7 @@ export async function setMissing(maths, wanted, say) {
     return { made: 0, waiting: missing.length };
   }
   let made = 0;
-  maths.by = tool.BY;
+  maths.by = BY;
   for (const f of missing) {
     const key = mathsKey(f.tex, f.display);
     if (Object.hasOwn(maths.formulas, key)) continue;
