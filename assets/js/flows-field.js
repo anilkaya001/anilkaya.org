@@ -299,11 +299,12 @@
   }
 
   const sizeSaid = () => (byFlow() ? "Area is the session's option premium." : S.field.size && S.field.size.floor > 0 ? "Area is market value; the smallest light is " + F.money(S.field.size.floor, false, 0) + " or less." : "Area is market value.");
+  const FIGURE = /([+\u2212$]?\d+(?:[.,:]\d+)*%?(?: of \d+(?:,\d+)*)?(?: names)?|\b[A-Z][A-Z0-9.]{0,5}\b(?:, [A-Z][A-Z0-9.]{0,5}\b)?)/, rich = (text) => text.split(FIGURE).map((part, k) => (k % 2 ? h("b", null, part) : part)).filter(Boolean);
   function words() {
     if (!S.m || !S.R) return;
     clearTimeout(wake2);
     const R = S.R, now = Date.now(), [a, b] = Q.headline(R, S.filter, S.m.hz), st = Q.stamp(R, S.m, S.clock, now), said = $("fldSaid"), stamp = $("fldStamp"), next = S.clock && st.kind === "live" ? S.clock.nextAt(now) : null;
-    if (said.textContent !== a + (b ? " " + b : "")) said.replaceChildren(a, b ? h("span", null, " " + b) : "");
+    if (said.textContent !== a + (b ? " " + b : "")) said.replaceChildren(...rich(a), b ? h("span", null, " ", rich(b)) : "");
     if (!stamp.firstChild) stamp.append(h("span"), h("span", { class: "fld-rest" }));
     set(stamp.firstChild, st.text);
     const rest = R.count.held + R.count.none;
@@ -664,7 +665,7 @@
       head("What the colour says"),
       rows([
         ["Move", "The move since the last close, in the name's own typical days."], ["Flow", "Calls bought less sold, minus puts bought less sold, over all premium."], ["Volatility", "Implied volatility against its own past year."],
-        ["Vol premium", "Implied volatility less the last 21 sessions' realised. One large day in them can carry this figure."], ["Dealers", "Dealer gamma for a 1% move, over daily dollar volume, on the feed's convention."], ["Reports", "Trading sessions to the next earnings report" + (S.m && S.m.night ? ", from " + F.day(S.m.night) + "." : ".")],
+        ["Vol premium", "Implied volatility less the last 21 sessions' realised. One large day in them can carry this figure."], ["Dealers", "Dealer gamma for a 1% move, over daily dollar volume, on the feed's convention."], ["Reports", "Trading sessions to the next earnings report" + (S.m && S.m.day ? ", from " + F.day(S.m.day) + "." : ".")],
       ]),
       p("A light carries colour once it passes the line in the key. The figure by a group is the median of its names read now. It needs five of them, or half."),
       p(sizeSaid() + " A dim ring keeps an older figure, with its date."),
