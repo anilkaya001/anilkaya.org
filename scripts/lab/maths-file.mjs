@@ -1,8 +1,13 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { mathsKey } from "./compose.mjs";
+import { makersIn, rowsIn, torn } from "./heal.mjs";
 
 export const VERSION = 1, BY = "MathJax 4.1.3 with Fira Math, 1000 units an em, spoken labels 3";
 export const readMaths = (text) => {
+  if (torn(text)) {
+    const rows = rowsIn(text), by = makersIn(text);
+    return { v: VERSION, torn: true, by: by.length === 1 ? by[0] : "", glyphs: Object.fromEntries(rows.filter(([, value]) => typeof value === "string")), formulas: Object.fromEntries(rows.filter(([, value]) => typeof value === "object")) };
+  }
   const got = JSON.parse(text);
   if (got.v !== VERSION || !got.glyphs || !got.formulas) throw new Error("maths.json is not of this version");
   return got;

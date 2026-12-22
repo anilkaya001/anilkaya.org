@@ -91,10 +91,10 @@ function measure() {
     }
     row.out = [box.left - left, box.top - top, right - box.right, bottom - box.bottom].map((v) => Math.round(v / em * 1000) / 1000);
     if (!display) {
-      const mark = document.createElement("span"), line = mx.closest(".mx-end") || mx;
-      mark.style.cssText = "display:inline-block;width:0;height:0"; mx.before(mark);
-      const base = mark.getBoundingClientRect().bottom, m = svg.getScreenCTM(); mark.remove();
-      row.base = Math.round((m.f - base) * 100) / 100; row.block = getComputedStyle(line).display;
+      const mark = document.createElement("span"), hold = document.createElement("span");
+      hold.style.whiteSpace = "nowrap"; mark.style.cssText = "display:inline-block;width:0;height:0"; mx.before(hold); hold.append(mark, mx);
+      row.base = Math.round((svg.getScreenCTM().f - mark.getBoundingClientRect().bottom) * 100) / 100;
+      hold.before(mx); hold.remove();
     } else { row.fit = Number(getComputedStyle(mx).getPropertyValue("--fit") || 1); row.over = mx.scrollWidth - mx.clientWidth; }
     out.rows.push(row);
   }

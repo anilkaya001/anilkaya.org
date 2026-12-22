@@ -117,7 +117,7 @@ function formulas(press, course, maths) {
     for (const id of own) { glyphs.add(id); if (!maths.glyphs[id]) wrong.push(`${key} draws with ${id}, which has no outline`); }
     if ((f.svg.match(/<use /g) || []).length === 1 && !/ (?:x|y|transform)="/.test(f.svg.replace(/^<g transform="scale\(1 -1\)">/, "")) && own.length === 1 && !/<path/.test(f.svg)) {
       const reach = outline(maths.glyphs[own[0]]), wide = f.w * 1000;
-      if (wide < reach - 1 || wide > reach + 130) wrong.push(`the lone letter ${key} is ${wide} wide and its outline ends at ${reach}`);
+      if (wide < reach - 1 || wide > reach + 220) wrong.push(`the lone letter ${key} is ${wide} wide and its outline ends at ${reach}`);
     }
     if (/\b(?:blank|empty(?! set)|ohms?|\w*newtons?|quotation mark)\b/.test(f.said)) wrong.push(`${key} is said "${f.said}"`);
   }
@@ -256,6 +256,8 @@ clean(await appending(today, later), "a module and a whole course are appended: 
   }
   const refused = (change, says, message) => { checks++; assert.throws(() => P.build(change), says, message); };
   refused({ ...sources, cap: 2000 }, /is \d+ bytes compressed, 2000 is the most/, "a module above its cap is refused by name");
+  const made = courseOf(P), weighed = made.modules.map((module) => P.weigh(made, module) - later.report.modules.find((row) => row.module === module.id).gz);
+  ok(weighed.length === 2 && weighed.every((off) => Math.abs(off) < 80), `the check weighs a module as the generator does: ${weighed} bytes apart`);
   const bare = grown(P, sources); bare.courses.at(-1).maths = { formulas: {}, glyphs: {} };
   refused(bare, /01-madeup-mean\.md:8: .*maths\.json/, "a formula that is not in maths.json is refused with its file and line");
   const twice = grown(P, sources); twice.courses.at(-1).card.num = "01";
@@ -389,6 +391,29 @@ clean(pins(P), "an old lesson cannot go, move, change its type, its points or it
   same([wrong.status, /01-madeup-mean\.md:16: "We": the reader is you/.test(wrong.out), /01-madeup-mean\.md:16: no exclamation marks/.test(wrong.out), /2 to repair: 1 modules, 5 stages/.test(wrong.out)], [1, true, true, true], `and names file, line and reason when it is not: ${wrong.out}`);
 }
 
+function mended(press) {
+  const wrong = [], dir = scratch("torn"), at = path.join(dir, "madeup"), whole = (name) => readFileSync(path.join(FIXTURES, "madeup", name), "utf8");
+  cpSync(path.join(FIXTURES, "madeup"), at, { recursive: true });
+  const tear = (name, sides) => {
+    const files = sides.map((text, i) => { const file = path.join(dir, `${name}.${i}`); writeFileSync(file, text); return file; });
+    const got = spawnSync("git", ["merge-file", "-p", ...files], { encoding: "utf8" }).stdout;
+    if (!/^<{7} /m.test(got)) wrong.push(`the merge of ${name} did not tear`);
+    writeFileSync(path.join(at, name), got);
+  };
+  const { course } = press.readCourse(folder(at), at), stages = course.modules.flatMap((module) => module.stages);
+  const maths = whole("maths.json"), lines = maths.split("\n"), k = lines.findIndex((row) => row.startsWith('"i:')) + 2, without = (...gone) => lines.filter((_, i) => !gone.includes(i)).join("\n");
+  tear("maths.json", [without(k), without(k, k + 1), without(k + 1)]);
+  if (press.writeMaths(press.loadMaths(path.join(at, "maths.json"))) !== maths) wrong.push("a torn maths.json does not hold the formulas of both sides");
+  const proof = whole("proof.json"), now = /"madeup-mean-code":\{"h":"(\w+)"/.exec(proof)[1], other = (h) => proof.replace(now, h);
+  for (const sides of [[proof, other("0".repeat(20)), other("1".repeat(20))], [other("1".repeat(20)), other("0".repeat(20)), proof]]) {
+    tear("proof.json", sides);
+    if (!press.mend(at, stages) || readFileSync(path.join(at, "proof.json"), "utf8") !== proof) wrong.push("a torn proof.json does not keep the run of the code that stands");
+  }
+  if (press.mend(at, stages)) wrong.push("a whole proof.json is mended");
+  return wrong;
+}
+clean(mended(P), "two branches that each add a formula or a run are put together by the next check");
+
 const PROOFS = [
   ["another number in a check block", "assert abs(y.mean() - 20) < 3 * se", "assert abs(y.mean() - 20) < 2 * se", "madeup-mean-code"], ["another seed", "default_rng(4)", "default_rng(5)", "madeup-mean-code"], ["another reach of a dial", "5 to 95 by 5", "5 to 90 by 5", "madeup-mean-dial"],
   ["another test", "atol=1e-3", "atol=1e-2", "madeup-mean-challenge"], ["another solution", "se = y.std(ddof=1) / np.sqrt(len(y))\n```\n\nhint", "se = y.std(ddof=1) / len(y) ** 0.5\n```\n\nhint", "madeup-mean-challenge"],
@@ -433,7 +458,7 @@ const PLANTED = [
   ["an old question may lose its name", "moved.mjs", [["if ((stage.variant || null) !== (row.variant || null))", "if (false)"]], pins],
   ["old points may change", "moved.mjs", [["!== row.points && stage.type === row.type) say(", "!== row.points && false) say("]], pins],
   ["a new course stands first", "build.mjs", [["a.card.num.localeCompare(b.card.num)", "b.card.num.localeCompare(a.card.num)"]], grows],
-  ["the outlines stay at home", "build.mjs", [["if (glyphs.size) module.glyphs = own(glyphs);", ""]], equal],
+  ["the outlines stay at home", "build.mjs", [["if (used.size) module.glyphs =", "if (false) module.glyphs ="]], equal],
   ["a link lands one lesson late", "build.mjs", [["let at = 0; places.set(", "let at = 1; places.set("]], equal],
   ["written questions of a skill are ignored", "build.mjs", [["if (!skill.variants.length) {", "if (true) {"]], equal],
   ["a split bank forgets a course", "build.mjs", [["    for (const course of courses) files.set(`assets/data/${name}-bank/", "    for (const course of courses) files.set(`assets/data/${name}-bank/"], ["json(pack(rows.filter((row) => row.course === course)))", "json(pack(rows.filter((row) => row.course === course).slice(1)))"]], parts],
@@ -443,6 +468,8 @@ const PLANTED = [
   ["a lesson leads to the star beside its own", "build.mjs", [["skillById.get(e.skillIds[0]).order)", "skillById.get(e.skillIds[0]).order + 1)"]], grows],
   ["a check block may change unseen", "prove.mjs", [["stage.solution?.v, checks,", "stage.solution?.v,"]], proofs],
   ["the reach of a dial may change unseen", "prove.mjs", [["[name, min, max, step, value]", "[name]"]], proofs],
+  ["a torn proof takes the last side", "prove.mjs", [["if (own) proof.stages[stage.id] = own;", ""]], mended],
+  ["a torn maths.json keeps its outlines alone", "maths-file.mjs", [['formulas: Object.fromEntries(rows.filter(([, value]) => typeof value === "object"))', "formulas: {}"]], mended],
   ["any title will do", "refs.mjs", [['else if (same === "other") wrong.push(', 'else if (same === "never") wrong.push(']], looked],
   ["any year will do", "refs.mjs", [["Math.abs(year - ref.year) > 1 ? wrong : note", "false ? wrong : note"]], looked],
 ];

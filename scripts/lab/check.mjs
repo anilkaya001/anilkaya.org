@@ -42,6 +42,7 @@ for (const skill of course.skills) for (const v of skill.variants) { problems.pu
 const poor = course.skills.filter((skill) => !skill.variants.length);
 
 const mathsFile = path.join(dir, "maths.json"), maths = loadMaths(mathsFile);
+if (maths.torn) notes.push("maths.json was torn by a merge and is whole again");
 const all = [...stages, ...course.skills.flatMap((s) => s.variants)];
 const wanted = all.flatMap((stage) => formulasOf(stage).map((f) => ({ ...f, file: stage.file })));
 const set = await setMissing(maths, wanted, (f, text) => problems.push({ file: f.file, line: f.n, text }));
@@ -53,6 +54,15 @@ if (!problems.some((p) => /never closes|does not open/.test(p.text))) {
   if (wanted.length && saveMaths(mathsFile, maths)) notes.push(`maths.json: ${Object.keys(maths.formulas).length} formulas, ${set.made} set now`);
 }
 
+if (!problems.length) {
+  const { MODULE_CAP, weigh } = await import("./build.mjs"), kb = (n) => (n / 1024).toFixed(1);
+  for (const module of chosen) {
+    const weight = weigh({ ...course, maths }, module);
+    if (weight > MODULE_CAP) problems.push({ file: module.file, line: 1, text: `${module.id} weighs ${kb(weight)} KB as a page loads it, and ${kb(MODULE_CAP)} is the most: say it shorter` });
+    else if (weight > 0.85 * MODULE_CAP) notes.push(`${module.id} weighs ${kb(weight)} KB as a page loads it, ${kb(MODULE_CAP)} is the most`);
+  }
+}
+
 const { checkLinks, checkFigures } = await import("./places.mjs");
 for (const stage of picked) {
   eachInline(stage, (node) => { if (node.t === "a") { const got = checkLinks(node.href); if (got.wrong) problems.push({ file: stage.file, line: node.n, text: got.wrong }); else if (got.note) notes.push(`${path.basename(stage.file)}:${node.n}: ${got.note}`); } });
@@ -60,6 +70,7 @@ for (const stage of picked) {
 }
 
 let proof = null;
+if ((await import("./prove.mjs")).mend(dir, stages)) notes.push("proof.json was torn by a merge and is whole again");
 if (flags.has("--run") || existsSync(path.join(dir, "proof.json"))) {
   const { prove, stale } = await import("./prove.mjs");
   if (flags.has("--run") && !problems.some((p) => mine.has(p.file) && /python|slider|block/.test(p.text))) {
