@@ -37,17 +37,28 @@
 
   const sky = document.getElementById("roomSky");
   soon(sky, () => inTurn(["course-catalog.js", "skill-catalog.js", "storage.js", "lab-sky.js"]).then(() => {
-    const S = window.IEWTStorage, all = (window.TOPIC_META || []).map((t) => t.id), path = (window.LEARNING_PATHS || [])[0];
-    const view = window.Lab.sky(sky);
-    const progress = S ? S.progress() : {}, mastery = S && S.skillMastery ? S.skillMastery() : {}, now = new Date();
+    const S = window.IEWTStorage, courses = window.TOPIC_META || [], skills = window.SKILL_CATALOG || [], view = window.Lab.sky(sky, { box: (W, H) => (W / H > 1.15 ? { x: W * 0.02, y: H * 0.11, w: W * 0.92, h: H * 0.74 } : { x: 14, y: 6, w: W - 28, h: H - 12 }) }), note = document.getElementById("roomSkyNote");
+    let progress = S ? S.progress() : {}, mastery = S && S.skillMastery ? S.skillMastery() : {};
+    const now = new Date(), own = Object.values(progress).some((c) => c && c.done && c.done.length) || Object.values(mastery).some((m) => m && m.level > 0);
+    if (!own) {
+      progress = Object.fromEntries(courses.map((c) => [c.id, { done: Array.from(window.Lab.sky.LESSONS[c.id] || "", (_, i) => i) }]));
+      mastery = Object.fromEntries(skills.map((s) => [s.id, { level: 5, dueDay: "9999-12-31" }]));
+    }
+    if (note) note.textContent = own ? "Your sky today." : "A finished sky: " + courses.length + " courses, " + skills.length + " skills. Yours begins dark.";
     view.update({ progress, mastery, today: now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-" + String(now.getDate()).padStart(2, "0") });
     sky.dataset.ready = "1";
-    const lit = Object.values(progress).some((list) => Array.isArray(list) && list.length);
-    const arrive = () => { view.arrive(); if (!lit) view.path(path ? path.courses : all); };
+    const arrive = () => view.arrive();
     if (!("IntersectionObserver" in window)) { arrive(); return; }
     const eye = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { eye.disconnect(); arrive(); } }, { threshold: 0.45 });
     eye.observe(sky);
   }).catch(() => { sky.dataset.ready = "0"; }));
+
+  const idea = document.getElementById("roomIdea"), go = document.getElementById("roomPlay");
+  soon(idea, () => engine().then(() => {
+    const all = window.Light.ideas, today = all[Math.floor(Date.now() / 864e5) % all.length];
+    go.dataset.play = today.id; go.href = today.href; go.textContent = today.title;
+    return window.Light.poster(idea, today.id);
+  }).then(() => { idea.dataset.ready = "1"; }).catch(() => { idea.dataset.ready = "0"; }));
 
   const surface = document.getElementById("roomSurface");
   soon(surface, () => load("flows-door.js").then(() => { surface.dataset.ready = "1"; }).catch(() => { surface.dataset.ready = "0"; }));

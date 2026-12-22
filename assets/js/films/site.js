@@ -27,7 +27,7 @@
     return { p: Math.max(0, g) * phi(d2) / r, above: cdf(d2) - phi(d2) * w1 / (2 * r) };
   }
 
-  const TALL = 5.6, HIGH = 0.36, LANES = 24, squeeze = (d) => HIGH * d / (1 + d / TALL), across = (v, reach) => 0.02 + WIDE * reach * v * (0.5 + 0.5 * Math.abs(v));
+  const EVEN = 2.2, HIGH = 0.3, LANES = 24, squeeze = (d) => HIGH * (d < EVEN ? d : EVEN + (d - EVEN) / (1 + (d - EVEN) / 3.4)), across = (v, reach) => 0.02 + WIDE * reach * v * (0.5 + 0.5 * Math.abs(v));
   function strip(sl, steps) {
     const reach = 0.13 + 0.87 * Math.sqrt(sl.t), k = new Float64Array(steps + 1), h = new Float64Array(steps + 1), lit = new Float64Array(steps + 1);
     for (let i = 0; i <= steps; i++) { k[i] = across(2 * i / steps - 1, reach); const d = at(sl, k[i]).p; h[i] = squeeze(d); lit[i] = Math.pow(Math.min(1, d * 2.5066 * Math.sqrt(sl.th)), 0.7) * (steps === BITS ? 1 : clamp((1 - Math.abs(2 * i / steps - 1)) * 5, 0, 1)); }
@@ -78,7 +78,7 @@
     },
     touch: {
       key: "turn", min: -1.25, max: 1.25, step: 0.05, label: "Slope of the line", hint: "Take the line and turn it",
-      at(s, box) { const c = room(box), v = s.x[0] - 2.2; return [c.X(v), clamp(c.Y(s.y[0] - 2.2 * s.b), box.y, box.y + box.h)]; },
+      at(s, box) { const c = room(box), dy = 2.2 * s.b * c.u, cy = c.Y(s.y[0]), far = Math.min(1, dy > 0 ? (box.y + box.h - cy) / dy : dy < 0 ? (box.y - cy) / dy : 1); return [c.X(s.x[0] - 2.2 * far), cy + dy * far]; },
       of(x, y, s, box) { const c = room(box), dx = (x - c.X(s.x[0])) / c.w * (X1 - X0), dy = (c.Y(s.y[0]) - y) / c.u; return Math.abs(dx) < 0.05 ? s.turn : Math.atan(dy / dx); },
       near(x, y, s, box) { const c = room(box), dx = (x - c.X(s.x[0])) / c.w * (X1 - X0); return Math.abs(c.Y(s.y[0] + s.b * dx) - y) < 26 && Math.abs(dx) > 0.2; },
       text: (s) => `slope ${fixed(s.b, 2)}, miss ${fixed(s.miss0, 2)}`,
@@ -166,8 +166,8 @@
 
   function view(s, box) {
     const lift = s.rise, H = box.phone ? 0.56 : 0.58;
-    const look = eye({ yaw: (box.phone ? -0.13 : -0.09) * lift, pitch: (box.phone ? 0.38 : 0.47) * lift, dist: 4.2, fov: 4.2, x: box.x + box.w * (box.phone ? 0.52 : 0.53), y: mix(box.y + box.h, box.y + box.h * (box.phone ? 0.73 : 0.655), lift), unit: box.phone ? Math.min(box.w, box.h) : Math.min(box.w * 0.5, box.h * 1.02) });
-    return (k, h, t, out) => look(k * (box.phone ? 0.68 : 1.6) / WIDE, H * h, mix(0, 1.5 * (1 - t) - 0.75, lift), out);
+    const look = eye({ yaw: (box.phone ? -0.11 : -0.08) * lift, pitch: (box.phone ? 0.38 : 0.47) * lift, dist: 4.2, fov: 4.2, x: box.x + box.w * (box.phone ? 0.7 : 0.6), y: mix(box.y + box.h, box.y + box.h * (box.phone ? 0.73 : 0.64), lift), unit: box.phone ? Math.min(box.w, box.h) : Math.min(box.w * 0.5, box.h * 1.02) });
+    return (k, h, t, out) => look(k * (box.phone ? 0.57 : 1.5) / WIDE, H * h, mix(0, 1.5 * (1 - t) - 0.75, lift), out);
   }
   const floor = new Float64Array(4096), ex = new Float64Array(BITS + 1), wy = new Float64Array(BITS + 1);
 
@@ -205,7 +205,7 @@
     touch: {
       key: "strike", min: -0.6, max: 0.45, step: 0.02, label: "How far the price has moved", hint: "Take the light and move it",
       at(s, box) { const q = view(s, box)(s.strike, squeeze(at(s.dates[SLICES - 1], s.strike).p), 1, [0, 0, 0]); return [q[0], q[1]]; },
-      of(x, y, s, box) { const shot = view(s, box), a = shot(-0.6, 0, 1, [0, 0, 0])[0], b = shot(0.45, 0, 1, [0, 0, 0])[0]; return mix(-0.6, 0.45, clamp((x - a) / (b - a), 0, 1)); },
+      of(x, y, s, box) { const shot = view(s, box), year = s.dates[SLICES - 1]; let lo = -0.6, hi = 0.45; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (shot(m, squeeze(at(year, m).p), 1, [0, 0, 0])[0] < x) lo = m; else hi = m; } return (lo + hi) / 2; },
       near(x, y, s, box) { const q = view(s, box)(s.strike, 0, 1, [0, 0, 0]); return Math.abs(x - q[0]) < 30 && y > box.y + box.h * 0.4; },
       text: (s) => `${pct(s.chance, 0)} to end below ${signed(100 * s.fall, 0)}%`,
     },
@@ -265,7 +265,7 @@
     title: "In Econometrics We Trust", poster: "least", make,
     pictures: [one, more, least, left, prices, python],
     doors: [{ text: "Open the Lab", href: "/lab/" }, { text: "Enter Flows", href: "/flows/" }],
-    pure: { N, SEED, TRUE_A, TRUE_B, slice, at, ssrAt, typicalAt, GLYPHS, CODE, VOL, RHO, ETA, GAMMA, SLICES, SOON },
+    pure: { N, SEED, X0, X1, Y0, Y1, slice, at, GLYPHS, CODE, VOL, RHO, ETA, GAMMA },
   };
   if (node) { globalThis.__FilmTest = film; return; }
   L.film("site", film);

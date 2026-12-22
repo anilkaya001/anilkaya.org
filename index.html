@@ -94,7 +94,7 @@
         <canvas id="field" class="you__field" aria-hidden="true"></canvas>
         <div class="hero">
           <h1 class="hero__title" id="youTitle"><span data-cap="0.42">In Econometrics</span><br><span data-cap="0.42">We Trust</span></h1>
-          <p class="hero__lede" data-cap="0.24">Twelve free courses with real Python in your browser, and a terminal for options.</p>
+          <p class="hero__lede" data-cap="0.24">Free courses with real Python in your browser, and a terminal for options.</p>
           <p class="btns hero__act" data-cap="0.3"><button type="button" class="btn btn--big" id="playSite" data-play="site">Play the site</button> <a class="btn btn--quiet" href="/lab/">Open the Lab</a></p>
         </div>
         <div class="truth" id="truth" data-mode="free" data-cap="0.22" hidden>
@@ -130,10 +130,11 @@
     <section class="room room--lab" id="roomLab" aria-labelledby="roomLabT">
       <div class="room__say">
         <h2 class="room__t" id="roomLabT">The Lab</h2>
-        <p class="room__p">Twelve courses, 365 lessons, 84 skills. Each one you learn lights a star.</p>
+        <p class="room__p">Courses with real Python, in your browser. Each skill you learn lights a star.</p>
         <p class="btns"><a class="btn btn--quiet" href="/lab/">Open the Lab</a></p>
       </div>
       <div class="room__see room__sky" id="roomSky" aria-hidden="true"></div>
+      <p class="room__note" id="roomSkyNote"></p>
     </section>
     <section class="room room--flows" id="roomFlows" aria-labelledby="roomFlowsT">
       <div class="room__say">
@@ -147,23 +148,10 @@
     <section class="room room--read" id="roomRead" aria-labelledby="roomReadT">
       <div class="room__say">
         <h2 class="room__t" id="roomReadT">Articles</h2>
-        <p class="room__p">Nothing is published yet. Until then: twelve ideas, a minute each.</p>
-        <p class="btns"><a class="btn btn--quiet" href="/articles/">Open Articles</a></p>
+        <p class="room__p">Nothing is published yet. Until then, one idea a day.</p>
+        <p class="btns"><a class="btn" id="roomPlay" href="/lab/ordinary-least-squares/#play" data-play="ols">Least squares</a> <a class="btn btn--quiet" href="/articles/">Open Articles</a></p>
       </div>
-      <ul class="ideas" id="roomIdeas" aria-label="Twelve ideas, a minute each">
-        <li><a href="/lab/statistical-foundations-simulation-asymptotics/#play" data-play="foundations">Foundations</a></li>
-        <li><a href="/lab/ordinary-least-squares/#play" data-play="ols">Least squares</a></li>
-        <li><a href="/lab/instrumental-variables-2sls/#play" data-play="iv2sls">Instruments</a></li>
-        <li><a href="/lab/difference-in-differences/#play" data-play="did">Difference in differences</a></li>
-        <li><a href="/lab/panel-fixed-random-effects/#play" data-play="panel">Panel data</a></li>
-        <li><a href="/lab/logit-probit/#play" data-play="logit">Logit and probit</a></li>
-        <li><a href="/lab/generalized-method-of-moments/#play" data-play="gmm">Method of moments</a></li>
-        <li><a href="/lab/maximum-likelihood-numerical-econometrics/#play" data-play="mle">Maximum likelihood</a></li>
-        <li><a href="/lab/univariate-time-series-forecasting/#play" data-play="forecast">Forecasting</a></li>
-        <li><a href="/lab/vector-autoregression/#play" data-play="var">Vector autoregression</a></li>
-        <li><a href="/lab/cointegration-vecm-state-space/#play" data-play="coint">Cointegration</a></li>
-        <li><a href="/lab/financial-econometrics-risk-factor-models/#play" data-play="financial">Risk</a></li>
-      </ul>
+      <div class="room__see room__idea" aria-hidden="true"><div id="roomIdea"></div></div>
     </section>
   </main>
   <footer class="site-footer">
