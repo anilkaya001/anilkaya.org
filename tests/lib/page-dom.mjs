@@ -26,7 +26,7 @@ class Target {
       if (x[0] !== e.type || Boolean(x[2].capture) !== capture) continue;
       if (x[2].once) this.removeEventListener(x[0], x[1]);
       e.currentTarget = this;
-      if (typeof x[1] === "function") x[1].call(this, e); else x[1].handleEvent(e);
+      try { if (typeof x[1] === "function") x[1].call(this, e); else x[1].handleEvent(e); } catch (wrong) { const say = this._report || (this._doc && this._doc._report); if (!say) throw wrong; say(wrong); }
       if (e._now) return;
     }
   }
@@ -291,7 +291,7 @@ export function boot({ html, url, answers, files, size = [1440, 900], touch = fa
     return true;
   };
   Object.assign(doc, {
-    _doc: doc, _win: win, _active: null, _layout: layout, _later: later, nodeType: 9, readyState: "complete", visibilityState: "visible", hidden: false, styleSheets: [],
+    _doc: doc, _win: win, _active: null, _report: (e) => errors.push(e.stack || String(e)), _layout: layout, _later: later, nodeType: 9, readyState: "complete", visibilityState: "visible", hidden: false, styleSheets: [],
     _added(n) {
       if (!doc._up) return;
       for (const e of [n, ...n._all()]) {
@@ -343,7 +343,7 @@ export function boot({ html, url, answers, files, size = [1440, 900], touch = fa
   const watch = (say) => class { constructor(f) { this.f = f; this.held = new Map(); } observe(e) { const size = () => String(e._box().slice(2)); if (this.held.get(e) === size()) return; this.held.set(e, size()); later(() => this.f([say(e)], this)); } unobserve(e) { this.held.delete(e); } disconnect() { this.held.clear(); } };
   class PageURL extends URL { static createObjectURL(b) { saved.push(b); return "blob:page"; } static revokeObjectURL() { return undefined; } }
   Object.assign(win, {
-    window: win, self: win, document: doc, location, history, innerWidth: size[0], innerHeight: size[1], devicePixelRatio: 1, performance, console, Blob, Intl, URLSearchParams, AbortController, AbortSignal, Response, Headers, TextEncoder, TextDecoder, structuredClone, queueMicrotask, URL: PageURL,
+    _report: doc._report, window: win, self: win, document: doc, location, history, innerWidth: size[0], innerHeight: size[1], devicePixelRatio: 1, performance, console, Blob, Intl, URLSearchParams, AbortController, AbortSignal, Response, Headers, TextEncoder, TextDecoder, structuredClone, queueMicrotask, URL: PageURL,
     navigator: { userAgent: "node", onLine: true, connection: { saveData: false }, clipboard: { writeText: async (t) => { win._clip = t; } } },
     matchMedia: (q) => ({ matches: q.split(",").some((p) => p.split(" and ").every(clause)), media: q, addEventListener: () => undefined, removeEventListener: () => undefined }),
     setTimeout: later, clearTimeout: stop, setInterval: every, clearInterval: stop, requestAnimationFrame: (f) => later(() => f(performance.now())), cancelAnimationFrame: stop, requestIdleCallback: (f) => later(() => f({ timeRemaining: () => 9, didTimeout: false }), 4), cancelIdleCallback: stop,

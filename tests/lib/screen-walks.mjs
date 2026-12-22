@@ -515,9 +515,13 @@ async function extras(o) {
   await slow.still();
   b.same([slow.count(), slow.chips().map((c) => c.off), slow.said()], [only, [true, false], "Option spread is loading."], "a measure still on its way is struck out and says it is loading");
   b.same(late(slow), LATE.map((k) => [k, false]), "its room is kept in the rail");
+  const tight = NAMED_SCREENS.find((s) => s.id === "tight"), told = () => slow.item(tight.name).lastElementChild.textContent;
+  slow.press("#scNamed");
+  await slow.still();
+  b.same(told(), DASH, "a named screen that needs it has no count yet");
   release();
   await slow.until(() => slow.count() === counted(text), "the names once it has come", b);
-  b.same([slow.chips().map((c) => c.off), slow.said()], [[false, false], ""], "then the filter applies and the word goes");
+  b.same([slow.chips().map((c) => c.off), slow.said(), told()], [[false, false], "", String(namesOf(tight.q).length)], "then the filter applies, the word goes and the open menu counts it");
   finish(b, slow);
   const fell = await openPage(o, { hash, settle: false, answers: { [X]: (u, n) => (n === 1 ? J({}, 503) : J(WORLD.x)) } });
   await fell.until(() => /did not load/.test(fell.said()), "the word that it did not load", b);
@@ -531,7 +535,7 @@ async function extras(o) {
   await wait(60);
   b.same([other.count(), /did not load/.test(other.said())], [only, true], "a table of another night is never joined to this one");
   finish(b, other);
-  const p = await openPage(o), tight = NAMED_SCREENS.find((s) => s.id === "tight"), want = namesOf(tight.q, [{ k: "spr", d: 1 }]);
+  const p = await openPage(o), want = namesOf(tight.q, [{ k: "spr", d: 1 }]);
   p.press(p.$$("#scPeek .sc-scr").find((x) => x.querySelector("span").textContent === tight.name));
   await p.still();
   b.same([p.count(), p.names(12), p.peek()], [counted(tight.q), want.slice(0, 12), tight.name], "cheap to its year and tight, from the tightest");
@@ -557,6 +561,12 @@ async function live(o) {
   await p.still();
   b.same([p.count(), p.hash()], [counted(text), "#q=" + text], "on the close nothing has changed");
   finish(b, p);
+  const turned = await openPage(o, { size, hash: "sort=ivp:-1" });
+  await turned.until(() => box(turned), "the switch of prices", b);
+  turned.press('#scG-price .sc-on [data-on="live"]');
+  await turned.still();
+  b.same([turned.count(), turned.names(10)], [`${LIVE.u.n} live names`, namesOf("", [{ k: "ivp", d: -1 }], LIVE).slice(0, 10)], "a list in another order goes live whole");
+  finish(b, turned);
   const shut = await openPage(o, { size, hash: "on=live", answers: { [LK]: () => K(WORLD.strips, "closed") } });
   await shut.until(() => /live names/.test(shut.count()), "the later session's prices", b);
   b.must(!/TRT/.test(shut.txt("#scStamp")), `a closed session is not given a running clock: ${shut.txt("#scStamp")}`);

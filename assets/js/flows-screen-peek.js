@@ -24,7 +24,7 @@
 
     function build() {
       lines.clear();
-      list.replaceChildren(...K.SCREEN_GROUPS.map(([g, name]) => {
+      list.replaceChildren(h("div", { class: "sc-pc" }, ...K.SCREEN_GROUPS.map(([g, name]) => {
         const open = K.MEASURES.filter((m) => m.g === g && K.columnOf(ctx.S, m.k).open), notes = [...new Set(open.map((m) => m.note).filter(Boolean))];
         if (!open.length) return null;
         const items = open.map((m) => {
@@ -34,7 +34,7 @@
           return line.el;
         });
         return h("section", { class: "sc-pg" }, h("h3", { class: "sc-gt" }, name), g === "deal" && notes[0] ? h("p", null, notes[0]) : null, h("div", { role: "list" }, ...items));
-      }).filter(Boolean));
+      }).filter(Boolean)));
     }
 
     const kinOf = (i) => { const kin = ctx.links && ctx.links.near[i]; return kin && kin.length ? kin : null; };

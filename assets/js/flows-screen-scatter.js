@@ -4,7 +4,7 @@
   if (!K) return;
 
   const { h } = UI;
-  const IN = 14, LEFT = 50, FOOT = 24, TOP = 22, RIGHT = 14, REACH = 14, HALO = 2.9, REST = 0.66, DIM = 0.13;
+  const IN = 14, LEFT = 50, FOOT = 24, TOP = 22, RIGHT = 14, REACH = 14, HALO = 2.9, REST = 0.66, DIM = 0.13, CELL = 6, CROWD = 3;
   const { clamp } = UI.lux;
 
   K.parts.scatter = (ctx) => {
@@ -124,24 +124,33 @@
       g.globalAlpha = 1;
     }
 
+    function crowdOf(X, Y, seen, inBar) {
+      const { run } = ctx, wide = Math.ceil(w / CELL) + 1, held = new Uint8Array(wide * (Math.ceil(high / CELL) + 1)), at = (v) => Math.floor(v / CELL);
+      for (let q = 0; q < run.n; q++) { const i = run.rows[q]; if (seen(i) && inBar(i)) held[at(py(Y[i])) * wide + at(px(X[i]))]++; }
+      return ([l, t, r, b]) => { let n = 0; for (let v = at(t); v <= at(b); v++) for (let u = at(l); u <= at(r); u++) n += held[v * wide + u] || 0; return n; };
+    }
+
     function labels(g, X, Y, seen, inBar) {
-      const { S, run, state } = ctx, R = radii(), taken = [], most = Math.round(clamp((w * high) / 16000, 6, 34));
+      const { S, state } = ctx, R = radii(), taken = [], most = Math.round(clamp((w * high) / 16000, 6, 34)), crowd = crowdOf(X, Y, seen, inBar);
       g.font = `500 ${ink.font}`;
       g.textBaseline = "middle";
       g.textAlign = "left";
       const put = (i, sure) => {
         if (!seen(i)) return false;
         const x0 = px(X[i]), y0 = py(Y[i]), tw = g.measureText(S.t[i]).width;
+        let best = null, least = sure ? Infinity : CROWD + 1;
         for (const [ax, ay] of [[x0 + 4 + R[i], y0], [x0 - 4 - R[i] - tw, y0], [x0 - tw / 2, y0 - 8 - R[i]], [x0 - tw / 2, y0 + 8 + R[i]]]) {
           const r = [ax - 2, ay - 6, ax + tw + 2, ay + 6];
           if (r[0] < LEFT || r[2] > w - 2 || r[1] < 0 || r[3] > high - FOOT + 2) continue;
           if (!sure && taken.some((q) => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1])) continue;
-          taken.push(r);
-          g.fillStyle = sure ? ink.text : ink.soft;
-          outlined(g, S.t[i], ax, ay);
-          return true;
+          const n = crowd(r);
+          if (n < least) { least = n; best = [r, ax, ay]; }
         }
-        return false;
+        if (!best) return false;
+        taken.push(best[0]);
+        g.fillStyle = sure ? ink.text : ink.soft;
+        outlined(g, S.t[i], best[1], best[2]);
+        return true;
       };
       for (const i of [state.focus, hover]) {
         if (i < 0 || !seen(i)) continue;

@@ -924,7 +924,7 @@ async function doors(browser, o) {
   for (let i = 0; i < 50 && !release; i++) await one.waitForTimeout(100);
   release();
   await counted(one, namesOf(text).length, b.bad, "the names of words typed while the page loaded");
-  b.same([(await stateOf(one)).words, (await stateOf(one)).chips.map((c) => c.draft)], ["iv percentile under 60, energy or tech", [true, true]], "they stand in the box, still to be entered");
+  b.same([(await stateOf(one)).words, (await stateOf(one)).chips.map((c) => c.draft)], ["", [false, false]], "left behind while the page loads, they are entered as they are on a loaded one");
   await finish(b, early);
 
   const s = await openScreen(browser, { ...o, world: WORLD, size: DESK, hash }), { page } = s, whole = async (m) => { await quiet(page); const st = await stateOf(page), said2 = printQuery(filtersOf(st.chips.filter((c) => !c.draft).map((c) => c.text).join(", "))); b.same([st.hash, st.count], [said2 ? "#q=" + said2 : "", said2 ? `${namesOf(said2).length} of ${N} names` : `${N} names`], m); return st; };

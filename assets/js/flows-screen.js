@@ -623,11 +623,12 @@
   }).observe($("scSide"));
 
   const row = (title, sub, end, on) => { const b = h("button", { type: "button", class: "ui-exp-i sc-row" }, h("span", null, h("b", null, title), sub ? h("small", null, sub) : null), end === null ? null : h("em", null, end)); b.addEventListener("click", () => { UI.closeInfo(); on(); }); return b; };
-  let twice = null;
+  let twice = null, recount = () => undefined;
   window.addEventListener("pointerdown", (e) => { const b = e.target instanceof Element ? e.target.closest(".sc-act, .sc-named") : null; twice = b && b.getAttribute("aria-expanded") === "true" ? b : null; }, true);
   const menu = (id, title, list) => $(id).addEventListener("click", (e) => { if (ctx.S && twice !== e.currentTarget) UI.openInfo(e.currentTarget, { title, node: h("div", { class: "sc-menu" }, ...list()) }); twice = null; });
   menu("scNamed", "Screens", () => {
     const rows = K.NAMED_SCREENS.map((s) => [s, row(s.name, s.why, sizeText(s), () => apply(s))]);
+    recount = () => { for (const [s, el] of rows) if (el.isConnected) el.lastElementChild.textContent = sizeText(s); };
     readBefore().then(() => { if (!before.S) return; for (const [s, el] of rows) { const c = ctx.onLive() ? null : compared(read(s.q).filters); if (c && el.isConnected && !c.why) el.querySelector("small").after(h("small", null, changeText(c))); } });
     return rows.map((r) => r[1]);
   });
@@ -710,6 +711,7 @@
     pane.reset();
     if (scatter) scatter.reset();
     table.refresh(K.rowsOf(order, ctx.run.pass));
+    recount();
   }
 
   const switches = () => [...root.querySelectorAll(".sc-on")];

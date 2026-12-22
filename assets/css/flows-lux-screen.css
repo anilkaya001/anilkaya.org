@@ -178,11 +178,13 @@ th:hover .sc-off, .sc-off:focus-visible { opacity: 1; }
 .sc-t td.c-m[data-play] { background: linear-gradient(var(--label-2) 0 0) no-repeat right 8px bottom 3px / calc((100% - 16px) * var(--p, 0)) 1px; }
 .sc-t td.c-m[data-k="px"] { background: none; }
 .sc-t td.c-m[data-gone] { background: none; color: var(--label-3); }
-.sc-t [data-tone="up"] { color: var(--up); }
-.sc-t [data-tone="down"] { color: var(--down); }
-.sc-t [data-book][data-tone="up"] { color: var(--g-long-ink); }
-.sc-t [data-book][data-tone="down"] { color: var(--g-short-ink); }
-.sc-t[data-two] td[data-k="chg"] { color: var(--label-3); }
+.sc-t tr :is(td, em)[data-tone="up"] { color: var(--up); }
+.sc-t tr :is(td, em)[data-tone="down"] { color: var(--down); }
+.sc-t tr td.c-m[data-tone="up"] { color: var(--up); }
+.sc-t tr td.c-m[data-tone="down"] { color: var(--down); }
+.sc-t tr td.c-m[data-book][data-tone="up"] { color: var(--g-long-ink); }
+.sc-t tr td.c-m[data-book][data-tone="down"] { color: var(--g-short-ink); }
+.sc-t[data-two] tr td.c-m[data-k="chg"] { color: var(--label-3); }
 .sc-t td.c-live { display: grid; grid-template-columns: minmax(0, 1fr) 54px; align-items: center; justify-items: end; column-gap: 6px; }
 .sc-t td.c-live :is(em, i) { grid-area: 1 / 2; font-style: normal; }
 .sc-t td.c-live i { color: var(--label-4); }
@@ -290,7 +292,7 @@ th:hover .sc-off, .sc-off:focus-visible { opacity: 1; }
   .sc-body { grid-template-columns: var(--rail) minmax(0, 1fr) var(--side); }
   .flows-body[data-lux="1"] .sc .sc-side { display: flex; }
   #scMap { display: none; }
-  .sc-side > .sc-map { height: clamp(260px, 50%, 460px); }
+  .sc-side > .sc-map { height: clamp(260px, 46%, 460px); }
 }
 @media (min-width: 1200px) and (max-width: 1899.98px) {
   .has-dock-open .sc-body { grid-template-columns: var(--rail) minmax(0, 1fr); }
@@ -308,8 +310,8 @@ th:hover .sc-off, .sc-off:focus-visible { opacity: 1; }
 }
 @media (min-width: 2200px) {
   .sc { --side: 720px; --rail: 616px; --rail-cols: 1fr 1fr; --rh: clamp(36px, calc((100dvh - 316px) / 24), 54px); }
-  .sc-side > .sc-map { height: 56%; }
-  .sc-pl:not(.sc-rest) { columns: 2; column-gap: 28px; }
+  .sc-side > .sc-map { height: 54%; }
+  .sc-pc { columns: 2; column-gap: 28px; }
   .sc-t { --row: 30px; }
 }
 @media (min-width: 900px) and (max-width: 1199.98px) {
