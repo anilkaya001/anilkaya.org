@@ -23,7 +23,7 @@
 .ol-fall i[data-miss] { color: var(--label-3); }
 .ol-fall i::before { content: ""; position: absolute; left: -20px; top: 50%; width: 9px; height: 1px; background: var(--label-3); }
 .ol-you { position: absolute; left: var(--px); top: calc(var(--py) - var(--h)); width: 0; height: 0; }
-.ol-you b { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border-radius: 50%; background: var(--white-hot); box-shadow: 0 0 10px 3px rgba(255, 255, 255, 0.85), 0 0 34px 10px rgba(223, 230, 245, 0.5), 0 0 110px 34px rgba(223, 230, 245, 0.2); }
+.ol-you b { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border-radius: 50%; background: var(--white-hot); box-shadow: 0 0 10px 3px rgba(255, 255, 255, 0.85), 0 0 34px 10px rgba(223, 230, 245, 0.5), 0 0 110px 34px rgba(223, 230, 245, 0.2); pointer-events: none; }
 .ol-you button { position: absolute; left: -32px; top: -32px; width: 64px; height: 64px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: grab; touch-action: none; }
 .ol-you button:active { cursor: grabbing; }
 .ol-you p { position: absolute; left: -6px; bottom: 26px; max-width: calc(100vw - var(--page-l) - var(--page-r)); overflow: hidden; color: var(--label-3); font: 400 20px / 28px var(--font-mono); text-overflow: ellipsis; white-space: nowrap; }
@@ -57,7 +57,7 @@
 @keyframes ol-letter { from { opacity: 0; transform: translateY(calc(-50% - 24px)); } }
 @media (forced-colors: active) { .ol-line, .ol-pages a::before, .ol-you b, .ol-fall::before { background: CanvasText; forced-color-adjust: none; } }
 
-.read { --side: 264px; --gap: 72px; --text: min(600px, 100vw - var(--page-l) - var(--page-r)); --in: var(--page-l); padding-bottom: var(--s-96); }
+.read { --side: 264px; --gap: 72px; --text: min(544px, 100vw - var(--page-l) - var(--page-r)); --in: var(--page-l); padding-bottom: var(--s-96); }
 .read__h { padding: calc(var(--bar-h) + var(--safe-t) + var(--s-48)) var(--page-r) 0 var(--in); }
 .read__h > * { max-width: 984px; }
 .read__h .hero-t { max-width: 1180px; margin-top: var(--s-12); }
@@ -102,7 +102,7 @@
 @keyframes read-on { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @media (max-width: 767.98px) { .read__h { padding-top: calc(var(--bar-h) + var(--safe-t) + var(--s-24)); } .read__h .hero-t { font-size: clamp(40px, 12vw, 56px); } .eq { font-size: 20px; } }
 @media (min-width: 1100px) {
-  .read { --text: 600px; --in: max(196px, (100vw - 600px - var(--gap) - var(--side)) / 2); }
+  .read { --text: 544px; --in: max(196px, (100vw - 544px - var(--gap) - var(--side)) / 2); }
   .read .prose { grid-template-columns: [full-start] var(--in) [text-start] var(--text) [text-end] var(--gap) [side-start] var(--side) [side-end] minmax(0, 1fr) [full-end]; }
   .read .prose > .side { grid-column: side; height: 0; margin-top: calc(var(--s-4) + 1em); padding: 0; border: 0; color: var(--label-3); transition: color 260ms linear; }
   .read .prose > .side:is(.is-lit, :target, :hover, :focus-within) { color: var(--label-1); }
