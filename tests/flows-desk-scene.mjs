@@ -105,7 +105,7 @@ if (at === 1) {
     ["a line inside the risk listed as past it", [["&& !within(v, limit) ? Math.abs", "? Math.abs"]]],
     ["a label that stays over the lights", [["fits.map((q, i) => [cost(q), i, q])", "fits.map((q, i) => [0, i, q])"]]],
     ["a label that leaves the picture", [["fits = spots.filter(inside);", "fits = spots;"]]],
-    ["an expiry's name left under the lights", [["steps.map((p, i) => [under(p), i, p])", "steps.map((p, i) => [0, i, p])"]]],
+    ["an expiry's name left under the lights", [["steps.map((p, i) => [under(p.box, marks), i, p])", "steps.map((p, i) => [0, i, p])"]]],
     ["an expiry's name laid over another", [[" && !taken.some((b) => p.box[0] < b[2] + 6 && p.box[2] > b[0] - 6 && p.box[1] < b[3] + 1 && p.box[3] > b[1] - 1)", ""]]],
   ]) { const bad = pureFaults(load(patched(SCENE, edits, name))); ok(bad.length > 0, `PLANTED WRONG BUILD IS CAUGHT: ${name}`); planted++; }
 }

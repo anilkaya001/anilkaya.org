@@ -53,10 +53,12 @@
     return rows.map((r, i) => [away(r), i, r]).filter((q) => q[0] !== null).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((q) => q[2]);
   }
 
+  const under = (b, marks) => marks.filter((m) => m[0] > b[0] - 3 && m[0] < b[2] + 3 && m[1] > b[1] - 3 && m[1] < b[3] + 3).length;
+
   function clearest(cx, cy, wide, room, marks) {
     const at = (flip, dy) => { const x = flip ? cx - 14 : cx + 14, y = cy + dy; return { flip, x, y, box: [flip ? x - wide : x, y - 12, flip ? x : x + wide, y + 4] }; };
     const inside = (q) => q.box[0] >= room.left && q.box[2] <= room.right && q.box[1] >= room.top - 8 && q.box[3] <= room.base;
-    const cost = (q) => marks.filter(([x, y]) => x > q.box[0] - 3 && x < q.box[2] + 3 && y > q.box[1] - 3 && y < q.box[3] + 3).length;
+    const cost = (q) => under(q.box, marks);
     const spots = [at(false, -8), at(true, -10), at(false, 20), at(true, 22)], fits = spots.filter(inside);
     if (fits.length) return fits.map((q, i) => [cost(q), i, q]).sort((a, b) => a[0] - b[0] || a[1] - b[1])[0][2];
     const x = Math.min(Math.max(room.left + wide, cx - 14), room.right), y = Math.max(room.top + 4, cy - 14);
@@ -66,9 +68,8 @@
   function beside(q, wide, room, marks, taken) {
     const flip = q.x + 10 + wide > room.right, x = flip ? q.x - 10 : q.x + 10, l = flip ? x - wide : x;
     const free = (p) => p.box[1] >= room.top - 8 && p.box[3] <= room.base && !taken.some((b) => p.box[0] < b[2] + 6 && p.box[2] > b[0] - 6 && p.box[1] < b[3] + 1 && p.box[3] > b[1] - 1);
-    const under = (p) => marks.filter((m) => m[0] > p.box[0] - 3 && m[0] < p.box[2] + 3 && m[1] > p.box[1] - 3 && m[1] < p.box[3] + 3).length;
     const steps = [4, -5, 13].map((dy) => ({ flip, x, y: q.y + dy, box: [l, q.y + dy - 10, l + wide, q.y + dy + 2] })).filter(free);
-    return steps.length ? steps.map((p, i) => [under(p), i, p]).sort((a, b) => a[0] - b[0] || a[1] - b[1])[0][2] : null;
+    return steps.length ? steps.map((p, i) => [under(p.box, marks), i, p]).sort((a, b) => a[0] - b[0] || a[1] - b[1])[0][2] : null;
   }
 
   function tightest(rows) {

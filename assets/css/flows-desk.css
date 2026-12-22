@@ -1,5 +1,5 @@
 @media (min-width: 900px) {
-  .flows-body[data-flows-page="desk"] .flows-main { display: flex; flex-direction: column; height: 100vh; height: 100dvh; min-height: 680px; padding-bottom: 12px; overflow: hidden; }
+  .flows-body[data-flows-page="desk"] .flows-main { display: flex; flex-direction: column; height: 100vh; height: 100dvh; min-height: 720px; padding-bottom: 12px; overflow: hidden; }
 }
 .flows-body[data-flows-page="desk"] .flows-main > * { max-width: none; }
 .flows-body[data-flows-page="desk"] .flows-main > .visually-hidden { width: 1px; max-width: 1px; margin: -1px; }

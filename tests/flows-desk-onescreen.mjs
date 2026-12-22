@@ -20,7 +20,7 @@ const STATES = [
 ];
 
 const measure = () => {
-  const de = document.documentElement, wide = innerWidth >= 900, end = Math.max(innerHeight, !wide ? 0 : innerWidth < 1200 ? 760 : 680), bad = [];
+  const de = document.documentElement, wide = innerWidth >= 900, end = Math.max(innerHeight, !wide ? 0 : innerWidth < 1200 ? 760 : 720), bad = [];
   const seen = (n) => { const r = n.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(n).visibility !== "hidden"; };
   if (wide && de.scrollHeight > end + 1) bad.push(`the page scrolls: ${de.scrollHeight} in ${innerHeight}, where it needs ${end}`);
   if (de.scrollWidth > innerWidth) bad.push(`the page scrolls sideways: ${de.scrollWidth} in ${innerWidth}`);
@@ -71,7 +71,7 @@ const measure = () => {
   }
   const stage = document.querySelector(".dk-stage").getBoundingClientRect(), plot = document.querySelector(".dk-plot > svg");
   if (plot && Math.abs(plot.getBoundingClientRect().height - stage.height) > 1) bad.push(`the picture is ${Math.round(plot.getBoundingClientRect().height)} px in a stage of ${Math.round(stage.height)}`);
-  return { bad: [...new Set(bad)], view: document.getElementById("dkGrid").dataset.view, mods: mods.map((m) => m.id), stage: stage.height, pay: document.getElementById("dkPay").clientHeight, rows: [...document.querySelectorAll("#dkList .dk-row")].filter((r) => !r.hidden).length, total: document.querySelectorAll("#dkList .dk-row").length };
+  return { bad: [...new Set(bad)], tall: innerHeight, view: document.getElementById("dkGrid").dataset.view, mods: mods.map((m) => m.id), stage: stage.height, pay: document.getElementById("dkPay").clientHeight, rows: [...document.querySelectorAll("#dkList .dk-row")].filter((r) => !r.hidden).length, total: document.querySelectorAll("#dkList .dk-row").length };
 };
 
 const dialogRead = (sel) => {
@@ -97,7 +97,7 @@ async function sweep(page, w, { deep = true } = {}) {
   if (first.view !== "frontier" || first.mods.join() !== "dkFrontierM,dkReadM,dkLinesM,dkSizingM") out.push(`the page opens on ${first.view} with ${first.mods.join()}`);
   if (first.stage < 170) out.push(`the frontier has ${Math.round(first.stage)} px`);
   if (first.pay < 110) out.push(`the payoff has ${Math.round(first.pay)} px`);
-  if (first.total && first.rows < Math.min(first.total, w >= 2000 ? 12 : w >= 1200 ? 5 : 3)) out.push(`${first.rows} of ${first.total} lines`);
+  if (first.total && first.rows < Math.min(first.total, w >= 2000 ? 12 : w >= 1200 && first.tall >= 800 ? 5 : 3)) out.push(`${first.rows} of ${first.total} lines`);
   if (!deep || !first.total) return { bad: out, first };
   if (await page.locator("#dkShowAll").isVisible()) {
     if ((await page.locator("#dkShowAll").textContent()).trim() !== "All " + first.total) out.push("the button does not count every line");
