@@ -1,0 +1,1 @@
+{"name": "course-look-3", "class": "C", "group": "shard", "timing": false, "medianS": 60, "timeoutS": 900, "shard": 1, "command": "node course-look.mjs --part=3", "files": ["course-look.mjs"], "covers": []}

@@ -45,6 +45,10 @@ const expiryOf = (url) => {
   return raw;
 };
 
+export const holdsRows = (k, body) => (k === "groups"
+  ? Object.values((body && body.groups) || {}).some((g) => g && g.status === "ok")
+  : Array.isArray(body && body.tickers) && body.tickers.length > 0);
+
 const plain = (value) => new Response(JSON.stringify(value), { status: 200, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
 
 export function flowsFlowlabRows(deps) {
@@ -168,23 +172,31 @@ export function flowsFlowlabRows(deps) {
       return passthrough(stored);
     }
     const { ms, clock } = clockOf(env);
-    let held = null;
+    let held = null, asked = false;
     if (clock.closed) {
       held = await readServed(env, "flowlab-" + k);
+      asked = true;
       if (held && held.fresh && held.fresh.session === clock.day) return passthrough(held);
     }
     const build = k === "groups"
       ? (vf) => builders.buildGroups(vf, { session: clock.day, now: ms, closed: clock.closed })
       : (vf) => builders.buildVenuesUniverse(vf, { session: clock.day, now: ms, closed: clock.closed });
+    const keptRow = () => (asked ? held : readServed(env, "flowlab-" + k).catch(() => null));
+    const earlierAs = (row, code) => {
+      const out = passthrough(row);
+      out.headers.set("X-Flowlab-Held", code);
+      return out;
+    };
     try {
-      return await serve(rc, clock, `od/${k}/${clock.day}`, nightlyTtlFor(clock, k), build);
+      const live = await serve(rc, clock, `od/${k}/${clock.day}`, nightlyTtlFor(clock, k), build);
+      if (holdsRows(k, await live.clone().json().catch(() => null))) return live;
+      const kept = await keptRow();
+      return kept ? earlierAs(kept, "quiet") : live;
     } catch (error) {
       if (!(error instanceof HttpError)) throw error;
-      const earlier = held || (await readServed(env, "flowlab-" + k).catch(() => null));
+      const earlier = await keptRow();
       if (!earlier) throw error;
-      const out = passthrough(earlier);
-      out.headers.set("X-Flowlab-Held", error.code);
-      return out;
+      return earlierAs(earlier, error.code);
     }
   };
 

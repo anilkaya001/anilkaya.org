@@ -190,9 +190,9 @@ try {
       const box = svg.getBoundingClientRect();
       const texts = [...svg.querySelectorAll("text")].map((t) => ({ t: t.textContent, x: +t.getAttribute("x"), y: +t.getAttribute("y"), a: t.getAttribute("text-anchor") }));
       const marks = [...svg.querySelectorAll(":scope > g > circle:not([fill='none']), :scope > g > rect, :scope > g > path")].map((n) => { const b = n.getBoundingClientRect(); return { x: b.x - box.x + b.width / 2, y: b.y - box.y + b.height / 2 }; });
-      return { texts, y0: +svg.querySelector("line.base").getAttribute("y1"), marks, aria: svg.getAttribute("aria-label") };
+      return { texts, cap: document.getElementById("dkFrontierS").textContent, y0: +svg.querySelector("line.base").getAttribute("y1"), marks, aria: svg.getAttribute("aria-label") };
     });
-    ok(geo.texts.some((t) => t.t === "Return on cash: time value ÷ collateral, not annualised"), "THE Y AXIS IS RETURN ON CASH, NOT ANNUALISED, and says so on the chart itself");
+    eq(geo.cap, "return on cash, against net delta", "THE Y AXIS IS RETURN ON CASH and the risk axis net delta, and the pane's own caption says so once instead of a title on each axis");
     ok(/Return on cash, time value over collateral, not annualised/.test(geo.aria) && !/square-root|Annualised/.test(geo.aria), `and so does its text alternative (${geo.aria})`);
     ok(!geo.texts.some((t) => /square-root|Ann\./.test(t.t)), "no label on the chart names a square-root scale or an annualised yield");
     const yTicks = geo.texts.filter((t) => t.a === "end" && /^[\d.]+%$/.test(t.t)).map((t) => ({ v: parseFloat(t.t) / 100, y: t.y - 4 }));
@@ -210,7 +210,6 @@ try {
     const px = (v) => xa.x + (v - xa.v) * (xb.x - xa.x) / (xb.v - xa.v);
     const ya = yTicks.find((t) => t.v > 0);
     const py = (v) => geo.y0 - (geo.y0 - ya.y) * (v / ya.v);
-    ok(geo.texts.some((t) => t.t === "Net delta"), "the risk axis is named for what it plots");
     eq(geo.marks.length, 9, "one mark per line");
 
     const eng = payload.engine;
@@ -243,8 +242,8 @@ try {
     await page.locator("#dkFrontierM .ui-seg-i", { hasText: "Win % (implied)" }).click();
     await page.waitForFunction(() => /implied chance of profit/.test(document.querySelector("#dkScatter svg")?.getAttribute("aria-label") || ""), null, { timeout: 5000 });
     const chanceTexts = await page.$$eval("#dkScatter svg text", (ts) => ts.map((t) => t.textContent));
-    ok(chanceTexts.includes("Win % (implied)"), "the second axis is titled the same way on the chart");
-    ok(chanceTexts.includes("Return on cash: time value ÷ collateral, not annualised"), "and the return axis keeps its label");
+    eq(await page.locator("#dkFrontierS").textContent(), "return on cash, against the chance options price", "the caption follows the second axis and keeps the return's name");
+    ok(chanceTexts.filter((t) => /^\d+%$/.test(t)).length >= 5, `and its ticks are chances in percent (${chanceTexts.filter((t) => /%$/.test(t)).join(" ")})`);
     await page.close();
   }
 
@@ -252,11 +251,11 @@ try {
     const page = await openDesk(browser, { payloads: { NVDA: nvdaAfter() }, query, errors });
     await ready(page, 9);
     const head = flat(await page.locator("#dkList .dk-head").textContent());
-    ok(head.includes("Win % (implied)") && head.includes("Win % (real-world)"), `the column headers say what the two chances are (${head})`);
-    ok(!/Implied[^ ]/.test(head.replace("Win % (implied)", "")) && !/Real world/.test(head), "and no bare 'Implied' or 'Real world' is left to be read as a volatility");
+    ok(head.includes("Win, options") && head.includes("Win, model"), `the column headers say whose chance each is: the options' and the model's (${head})`);
+    ok(!/Implied|Real world/.test(head), "and no bare 'Implied' or 'Real world' is left to be read as a volatility");
     const first = page.locator("#dkList .dk-row").first();
     eq(await first.locator(".dk-ev").getAttribute("title"), "Expected profit per contract sold into the bid, under the real-world law: the card's published volatility model with the forward as drift. Not a forecast.", "the EV cell says what it is: expected profit per contract, sold into the bid, under the real-world law, with the drift it uses");
-    ok(head.includes("EV (real-world)"), `the EV column is labelled by the law it reads (${head})`);
+    ok(head.includes("Average") && /EV \(real-world\)/.test(await first.locator(".dk-ev small").textContent()), `the average column is named in a word, and each cell says to a screen reader which law it is taken under (${head})`);
     ok(/risk-neutral density/.test(await first.locator(".dk-pq").getAttribute("title")), "the implied win chance says which density it reads");
     ok(/real-world law/.test(await first.locator(".dk-pp").getAttribute("title")), "and the real-world one which law");
     ok(/Time-value yield, annualised/.test(await first.locator(".dk-ann").getAttribute("title")), "the Ann. cell says it is a time-value yield");
@@ -390,7 +389,7 @@ try {
     ok(/\$227\.28 close rebased/.test(note) && /sellable/.test(note), `and the chip carries the rebased price (${note})`);
     eq(await page.locator(".desk-chip .dk-chip-px").first().textContent(), "227.28", "the chip's price is the one the lines are priced against");
     const moneyness = await page.$$eval("#dkList .dk-row", (rs) => rs.map((r) => r.dataset.away));
-    ok(moneyness.every((a) => / OTM$/.test(a) || a === "at the money"), `every line is out of the money at the priced underlying (${[...new Set(moneyness)].join(", ")})`);
+    ok(moneyness.every((a) => / OTM$/.test(a) || a === "ATM"), `every line is out of the money at the priced underlying (${[...new Set(moneyness)].join(", ")})`);
     await page.close();
   }
 
@@ -451,7 +450,8 @@ try {
     const gateSaid = await silenceInfo(page);
     ok(/28 quoted contracts were screened: 20 too wide, 8 too thin\./.test(gateSaid), `and the reason names the gates that failed, widest first (${gateSaid})`);
     await showView(page, "frontier");
-    eq(flat(await page.locator("label.dk-all").textContent()), "All symbols", "the select-all box is labelled for symbols");
+    eq(await page.getByRole("checkbox", { name: "All symbols", exact: true, includeHidden: true }).count(), 1, "the select-all box is called All symbols, so a screen reader hears what it selects");
+    eq(flat(await page.locator("label.dk-all").textContent()), "All", "and shows the word All, which its name begins with");
     eq(await page.locator("label.dk-all").getAttribute("title"), "Show every symbol in the list", "and its title says what it does");
     await page.locator("#deskBP").fill("");
     await page.waitForFunction(() => /Enter a balance/.test(document.querySelector("#dkSizingM .dk-hint")?.textContent || ""), null, { timeout: 5000 });
@@ -531,7 +531,7 @@ try {
     ok(/best single deployment: \d+× PLN 48\.00 cash-secured put expiring 2026-10-04/.test(filtered), `with '≤ 2w' selected the best deployment is a line inside that window (${filtered.slice(0, 140)})`);
     ok(/1 of 1 lines affordable/.test(filtered), "and the count of affordable lines is over the lines the window shows");
     eq(await page.locator("#deskPlan .dk-hint").textContent(), "1 of 1 lines affordable", "on the card too");
-    const POINTER = "Own the shares? Short calls, Terms, Shares held sizes by contracts.";
+    const POINTER = "Own the shares? Choose Short calls and set the terms to Shares held.";
     eq(await page.locator("#deskPlan .dk-hint").count(), 1, "the plan card still holds exactly one hint");
     eq(await page.locator("#dkSizingM .dk-best .dk-hint").last().textContent(), POINTER, "the Calls and Both plan says where contracts and shares held are set");
     eq(await page.locator("#deskPlan .dk-hint", { hasText: "Own the shares" }).count(), 0, "and the pointer is outside the plan card");
@@ -548,7 +548,7 @@ try {
   }
 
   {
-    const POINTER = "Own the shares? Short calls, Terms, Shares held sizes by contracts.";
+    const POINTER = "Own the shares? Choose Short calls and set the terms to Shares held.";
     const lines = [
       { type: "P", strike: 48, expiry: "2026-10-16", bid: 0.35 },
       { type: "C", strike: 52, expiry: "2026-10-16", bid: 1.9 },
@@ -578,19 +578,14 @@ try {
     const payload = chain({ ticker: "PLN", spot: 50, lines: [{ type: "P", strike: 48, expiry: "2026-10-16", bid: 0.6 }, { type: "C", strike: 52, expiry: "2026-10-16", bid: 1.9 }] });
     const page = await openDesk(browser, { payloads: { PLN: payload }, query: "?t=PLN&strategy=cc", viewport: { width: 320, height: 568 }, errors });
     await ready(page, 1);
-    eq(await page.locator("#dkFilters > .dk-cap").count(), 0, "on a phone the captions are not left in the inline row");
-    await page.locator("#dkFilterBtn").click();
-    await page.waitForSelector("#dkFilterDlg[open]");
-    same(await page.locator("#dkFilterSlot > .dk-cap").allTextContents(), ["Sell", "Expiry"], "the dialog holds both captions");
-    const dlg = await page.evaluate(() => {
-      const slot = document.getElementById("dkFilterSlot"), kids = [...slot.children];
-      const order = kids.map((k) => k.classList.contains("dk-cap") ? "cap:" + k.textContent : k.id || k.className);
-      const tcap = kids.find((k) => k.textContent === "Expiry").getBoundingClientRect(), tseg = document.getElementById("dkTenor").getBoundingClientRect();
-      const d = document.getElementById("dkFilterDlg");
-      return { order, above: tcap.bottom <= tseg.top + 0.5, noX: d.scrollWidth <= d.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1 };
+    const row = await page.evaluate(() => {
+      const f = document.getElementById("dkFilters"), segs = [document.getElementById("deskStrategy"), document.getElementById("dkTenor")], last = [...document.querySelectorAll("#dkTenor .ui-seg-i")].pop();
+      const caps = [...f.querySelectorAll(":scope > .dk-cap")].filter((c) => c.getBoundingClientRect().width > 0).length, names = segs.map((n) => n.getAttribute("aria-label"));
+      const whole = segs.every((n) => n.scrollWidth <= n.clientWidth + 1) && f.scrollWidth <= f.clientWidth + 1, stacked = segs[1].getBoundingClientRect().top >= segs[0].getBoundingClientRect().bottom - 1;
+      const r = last.getBoundingClientRect(), b = f.getBoundingClientRect();
+      return { caps, whole, stacked, names, reached: r.right <= b.right + 1 && r.left >= b.left - 1, noX: document.documentElement.scrollWidth <= innerWidth };
     });
-    same(dlg.order.slice(0, 4), ["cap:Sell", "deskStrategy", "cap:Expiry", "dkTenor"], "each caption stands before its own row");
-    ok(dlg.above && dlg.noX, `the second caption is above its row and nothing scrolls sideways (${JSON.stringify(dlg)})`);
+    same(row, { caps: 0, whole: true, stacked: true, names: ["Sell", "Days to expiry"], reached: true, noX: true }, "on a phone each choice stands whole on a row of its own, named for a screen reader, with nothing to slide, no dialog to open first and nothing that scrolls the page sideways");
     same(await page.locator("#dkTenor .ui-seg-i").allTextContents(), ["All", "≤ 2w", "2–6w", "> 6w"], "and the tenor buckets read as before");
     await page.close();
   }
@@ -602,18 +597,6 @@ try {
       return async (page) => page.route("**/assets/js/flows-desk.js*", (route) => route.fulfill({ contentType: "text/javascript", body: src.replace(from, to) }));
     };
     const payload = chain({ ticker: "PLN", spot: 50, lines: [{ type: "P", strike: 48, expiry: "2026-10-16", bid: 0.6 }, { type: "C", strike: 52, expiry: "2026-10-16", bid: 1.9 }] });
-    const phoneCaps = async (before) => {
-      const page = await openDesk(browser, { payloads: { PLN: payload }, query: "?t=PLN&strategy=cc", viewport: { width: 320, height: 568 }, errors, before });
-      await ready(page, 1);
-      await page.locator("#dkFilterBtn").click();
-      await page.waitForSelector("#dkFilterDlg[open]");
-      const n = await page.locator("#dkFilterSlot > .dk-cap").count();
-      await page.close();
-      return n;
-    };
-    eq(await phoneCaps(null), 2, "the unplanted build moves both captions into the phone dialog");
-    eq(await phoneCaps(planted("to.prepend(mods.sideCap, mods.sideSeg, mods.tenorCap, mods.tenorSeg);", "to.prepend(mods.sideSeg, mods.tenorSeg); filters.prepend(mods.sideCap, mods.tenorCap);")), 0,
-       "PLANTED: captions left behind in the inline row are caught on the phone");
     const planCount = async (before) => {
       const page = await openDesk(browser, { payloads: { PLN: payload }, query: "?t=PLN&strategy=cc&bp=1000000", errors, before });
       await ready(page, 1);
@@ -622,7 +605,7 @@ try {
       return n;
     };
     eq(await planCount(null), 1, "the unplanted plan card holds one hint");
-    eq(await planCount(planted('mods.best.append(h("p", { class: "dk-hint" }, "Own the shares?', 'mods.plan.append(h("p", { class: "dk-hint" }, "Own the shares?')), 2,
+    eq(await planCount(planted('mods.best.append(h("p", { class: "dk-hint dk-own" }, "Own the shares?', 'mods.plan.append(h("p", { class: "dk-hint dk-own" }, "Own the shares?')), 2,
        "PLANTED: the pointer drawn inside the plan card breaks the one-hint rule and is caught");
   }
 
@@ -661,8 +644,9 @@ try {
     ok(payload.ivSurface.status === "ok", `the fixture yields a surface (${payload.ivSurface.status})`);
     const page = await openDesk(browser, { payloads: { SMI: payload }, query: "?t=SMI&strategy=both", errors });
     await ready(page, 3);
-    await page.waitForFunction(() => document.querySelectorAll("#deskSurface .ivs-cell").length > 0, null, { timeout: 10000 });
+    await page.waitForFunction(() => !document.getElementById("dkT-smile").hidden, null, { timeout: 10000 });
     await showView(page, "smile");
+    await page.waitForFunction(() => document.querySelectorAll("#deskSurface .ivs-cell").length > 0, null, { timeout: 10000 });
     const note = await openInfo(page, page.locator('#deskSurface [aria-label="About smile"]'));
     await closeInfo(page);
     ok(/feed.s implied volatility for that contract.s last transaction/.test(note), "the smile says each cell is the feed's last-transaction volatility");

@@ -120,6 +120,25 @@ try {
   function deep(v) { ok(v, "project returns the payload itself for the whole read"); }
 
   {
+    const { macroStrip, STRIP_ORDER, STRIP_POINTS } = await import("../shared/flows-macro-strip.js");
+    const same = (x, y, m) => eq(JSON.stringify(x), JSON.stringify(y), m), strip = macroStrip(MACRO_PAYLOAD), at = (k) => strip.find((r) => r.k === k), P = MACRO_PAYLOAD;
+    ok(strip.length > 3 && strip.every((r, i) => !i || STRIP_ORDER.indexOf(strip[i - 1].k) < STRIP_ORDER.indexOf(r.k)), "the strip keeps one order");
+    ok(Buffer.byteLength(JSON.stringify(strip)) < 6144, "and is small enough for the first paint");
+    for (const [k, x] of [["EURUSD", P.fx.pairs.EURUSD], ["USDJPY", P.fx.pairs.USDJPY], ["CL", P.futures.products.CL], ["GC", P.futures.products.GC], ["BTC", P.crypto.BTC]]) {
+      if (!x || x.status !== "ok") { eq(at(k), undefined, k + " without a reading is left out"); continue; }
+      eq([at(k).v, at(k).d, at(k).chg], [x.last[1], x.last[0], x.chg1], k + " is the stored reading with its own date");
+      same(at(k).sp, x.spark.slice(-STRIP_POINTS).map((q) => q[1]), k + " draws the stored closes");
+    }
+    const by = Object.fromEntries(P.rates.curve.map((r) => [r[0], r])), own = (o) => macroStrip({ ...P, rates: { ...P.rates, ...o } });
+    if (by["10year"] && by["2year"] && by["10year"][2] === by["2year"][2]) ok(Math.abs(at("2s10s").v - 100 * (by["10year"][1] - by["2year"][1])) < 0.01, "the spread is the curve's own, in basis points");
+    const flat = [["2year", 4.8, "2026-03-17", 4.7, "2026-02-17", 3.5, "2025-03-17"], ["10year", 4.5, "2026-03-17", 4.6, "2026-02-17", 4.1, "2025-03-17"]];
+    eq([own({ status: "ok", curve: flat }).find((r) => r.k === "2s10s").v, own({ status: "ok", curve: flat }).find((r) => r.k === "10Y").was], [-30, 4.6], "an inverted curve is negative, and the yield keeps its month before");
+    eq(own({ status: "ok", curve: [flat[0], [...flat[1].slice(0, 2), "2026-03-16", ...flat[1].slice(3)]] }).some((r) => r.k === "2s10s"), false, "two yields of two days make no spread");
+    eq([macroStrip(null), macroStrip({}), macroStrip({ rates: { status: "failed", curve: flat } })].every((r) => r.length === 0), true, "nothing stored, nothing shown");
+    eq(macroStrip({ crypto: { BTC: { status: "ok", last: ["2026-03-17", null], spark: [] } } }).length, 0, "a reading without a figure is no reading");
+  }
+
+  {
     const r = rig({ payloads: false });
     const empty = await r.call("/api/flows/macro");
     eq([empty.res.status, empty.body.status, empty.body.why, empty.res.headers.get("X-Fresh-State")], [200, "pending", "not_published", "pending"], "an unpublished payload is pending, not an error");
