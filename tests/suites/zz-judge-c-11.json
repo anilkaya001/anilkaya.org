@@ -1,0 +1,1 @@
+{"name": "zz-judge-c-11", "class": "C", "group": "shard", "timing": false, "medianS": 60, "timeoutS": 1200, "shard": 1, "command": "node zz-judge-c.mjs --part=11", "files": ["zz-judge-c.mjs"], "covers": []}

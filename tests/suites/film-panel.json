@@ -1,0 +1,1 @@
+{"name": "film-panel", "class": "N", "group": "shard", "timing": false, "medianS": 12, "shard": 5, "command": "node film-panel.mjs", "files": ["film-panel.mjs"], "covers": ["assets/js/films/panel.js","assets/js/light.js","tests/fixtures-film-panel.json","tests/gen-films-a-fixtures.py","tests/gen-films-c-fixtures.py"]}

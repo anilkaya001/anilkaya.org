@@ -39,7 +39,7 @@ function cardX(over = {}) {
       a: { inc: [], bal: [], cf: [] },
       eps: [{ d: "2026-12-31", rd: null, rep: null, est: 1.3 }, { d: "2026-09-30", rd: "2026-11-03", rep: 1.2, est: 1 }, { d: "2026-06-30", rd: "2026-08-04", rep: 0.9, est: 1 },
         { d: "2026-03-31", rd: "2026-05-05", rep: 1.1, est: 1.1 }, { d: "2025-12-31", rd: "2026-02-03", rep: 1.05, est: 0.9 }, { d: "2025-09-30", rd: "2025-11-04", rep: 0.8, est: 0.7 }] }),
-    breakdown: part({ ok: true, date: DAYS[0], groups: [{ g: "product", total: 1000 * M, n: 5, rows: [{ m: "us-gaapOperatingSegmentsMember / syxCloudServicesMember", v: 500 * M }, { m: "syxDevicesMember", v: 300 * M }, { m: "Licensing", v: 100 * M }] }] }),
+    breakdown: part({ ok: true, date: DAYS[0], groups: [{ g: "product", total: 3000 * M, n: 8, rows: [{ m: "SubscriptionsMember", v: 900 * M }, { m: "us-gaapOperatingSegmentsMember / syxCloudServicesMember", v: 600 * M }, { m: "syxDevicesMember", v: 420 * M }, { m: "OneTimeSalesMember", v: 300 * M }, { m: "Licensing", v: 180 * M }, { m: "syxEuropeMember", v: 150 * M }] }] }),
     estimates: part({ ok: true, rows: [] }),
     analysts: part({ ok: true, newest: "2026-12-01T14:00:00.000Z", rows: [
       { ts: "2026-12-01T14:00:00.000Z", firm: "Alpha Research", action: "upgraded", rec: "buy", target: 150 },
@@ -110,7 +110,9 @@ const read = (page) => page.evaluate(() => {
     ocf: k("cf", "ocf"), capex: k("cf", "capex"), fcf: k("cf", "fcf"), cfPeriod: t('[data-b="cf"] .fin-p'),
     tree: [...host.querySelectorAll(".fin-seg-t")].map((t) => [t.querySelector(".fin-hbl").textContent, t.querySelector(".fin-hbv").textContent, t.querySelector(".fin-hbt i").style.getPropertyValue("--w"), [...t.querySelectorAll(".fin-kids span")].map((k) => k.textContent)]),
     treeNote: t('[data-k="tree"] .fin-tx'), stacks: host.querySelectorAll('[data-b="seg"] .fin-stack').length,
-    seg: [...host.querySelectorAll(".fin-leg li")].map((li) => [...li.querySelectorAll("span")].map((s) => s.textContent)), segTitle: t('[data-b="seg"] h3'),
+    seg: [...host.querySelectorAll(".fin-leg:not([data-k]) li")].map((li) => [...li.querySelectorAll("span")].map((s) => s.textContent)), segTitle: t('[data-b="seg"] h3'),
+    alt: [...host.querySelectorAll('.fin-leg[data-k="alt"] li')].map((li) => [...li.querySelectorAll("span")].map((s) => s.textContent)), segNote: t('[data-k="seg-note"]'), also: t('[data-k="also"]'),
+    grow: [...host.querySelectorAll('[data-b="seg"] .fin-stack i')].map((i) => +i.style.flexGrow),
     beats: k("eps", "beats"), last: k("eps", "last"), lastSub: sub("eps", "last"), next: t('[data-b="eps"] [data-k="next"]'),
     dots: { rep: host.querySelectorAll('[data-k="eps-q"] .fin-rep').length, est: host.querySelectorAll('[data-k="eps-q"] .fin-est').length, up: host.querySelectorAll('[data-k="eps-q"] .fin-rep[data-tone="up"]').length, down: host.querySelectorAll('[data-k="eps-q"] .fin-rep[data-tone="down"]').length },
     counts: t(".fin-recl"), actions: [...host.querySelectorAll('[data-b="an"] tbody tr')].map((tr) => [...tr.children].map((c) => c.textContent)),
@@ -163,7 +165,21 @@ try {
   ok(Math.abs(tall.h / small.h - 2) < 0.02 && Math.abs(tall.h / neg[0].h - 3) < 0.03, "bar heights are the figures on one scale (60 is twice 30 and three times the loss of 20)");
   eq([r.balV, r.cashW, r.net], [["$300M", "$900M", "$1.50B"], ["20%", "60%", "100%"], "Net debt $600M"], "cash, debt and equity on one scale, and debt less cash");
   eq([r.ocf, r.capex, r.fcf, r.cfPeriod], ["$500M", "$100M", "$400M", "Four quarters to Sep 30, 2026 · USD"], "cash flow over four quarters: operating 500, capital spending 100 whatever its sign in the feed, free 400");
-  eq([r.segTitle, r.seg], ["Revenue by product", [["Cloud Services", "50%", "$500M"], ["Devices", "30%", "$300M"], ["Licensing", "10%", "$100M"], ["2 more", "10%", "$100M"]]], "segments with their share of the stated total, taxonomy member names set in plain words, and the members not listed counted as the rest");
+  eq([r.segTitle, r.seg, r.grow], ["Revenue by product", [["Cloud Services", "50%", "$600M"], ["Devices", "35%", "$420M"], ["Licensing", "15%", "$180M"]], [500, 350, 150]],
+    "THE QUARTER'S REVENUE OF $1,200M IS SPLIT ONCE: of the ways the filing cuts it, the finest whose lines add to the statement's own figure is the bar, with taxonomy member names set in plain words");
+  eq([r.also, r.alt, r.segNote], ["The same revenue, filed another way", [["Subscriptions", "75%", "$900M"], ["One Time Sales", "25%", "$300M"], ["Europe", "13%", "$150M"]], "2 more lines are not listed."],
+    "the lines of the other cuts stand under it as shares of the same revenue, never as further parts of the bar, and the lines the record does not hold are counted");
+
+  const lines = (list, n = list.length) => part({ ok: true, date: DAYS[0], groups: [{ g: "segments", total: list.reduce((a, q) => a + q[1], 0) * M, n, rows: list.map(([m, v]) => ({ m, v: v * M })) }] });
+  const seen = async (b, over = {}) => { await mount(page, { ticker: "SYX101", cardX: cardX({ breakdown: b, ...over }), spot: 110, now: NOW }); return read(page); };
+  const open3 = await seen(lines([["Alpha", 700], ["Beta", 360]]));
+  eq([open3.segTitle, open3.stacks, open3.seg, open3.segNote], ["Revenue by segment", 0, [["Alpha", "58%", "$700M"], ["Beta", "30%", "$360M"]], "Shares of the quarter\u2019s revenue. Lines can overlap."], "lines that add to no revenue figure are shares of the quarter's revenue with no bar of a whole");
+  const long = await seen(lines([["Alpha", 2600], ["Beta", 1500]]));
+  eq([long.stacks, long.seg, long.segNote], [0, [["Alpha", "", "$2.60B"], ["Beta", "", "$1.50B"]], "No revenue figure of the same period to take shares of."], "a line larger than the quarter it is dated to has no share, and the block says why");
+  const year = REV.slice(0, 4).reduce((a, v) => a + v, 0), annual = await seen(lines([["Alpha", year - 1000], ["Beta", 1000]]));
+  eq([annual.stacks, annual.seg], [1, [["Alpha", "76%", "$3.25B"], ["Beta", "24%", "$1.00B"]]], "a filing that cuts four quarters is read against their sum");
+  const alone = await seen(lines([["Alpha", 700], ["Beta", 500]]), { financials: { at: NOW, rv: 1, shed: 1 } });
+  eq([alone.stacks, alone.seg.map((q) => q[1])], [0, ["", ""]], "with no statement held there is no share of anything");
   eq([r.beats, r.last, r.lastSub, r.next], ["3 of 5", "$1.20", "against $1.00 estimated", "Not reported yet, Dec '26: $1.30 estimated"], "earnings per share: three beats among the five quarters with both figures, the last report, and the quarter not reported yet");
   eq(r.dots, { rep: 5, est: 6, up: 3, down: 1 }, "one mark a figure: five reported, six estimated, three above and one below their estimate");
   eq(r.counts, "Buy 1Hold 1Sell 13 firms, 90 days", "the latest rating of each firm inside 90 days of now: an older rating of the same firm and a rating 187 days old are not counted");
@@ -171,6 +187,13 @@ try {
   eq(r.actions[3], ["Oct 10", "Gamma Capital", "downgraded to sell", "—"], "an action with no target prints a dash");
   eq(r.holders, [["Synthetic Index Trust", "12.0M", "12.0%", "+1.50M"], ["Example Asset Management", "8.00M", "8.0%", "−2.00M"], ["Sample Capital", "5.00M", "5.0%", "—"]], "holders: shares, their part of the shares outstanding, and the change where one is stated");
   ok(!/NaN|undefined|null|\[object/.test(r.text), "nothing prints a missing value as a word");
+
+  eq(await page.evaluate(() => ["syxUniformRentalAndFacilityServicesSegme", "syxFirstAidAndSafetyServicesSegmentMembe", "syxFirstAidAndSafetyServicesMember", "syxHomeSe"].map((n) => window.FlowsUI.financials.segName(n))),
+    ["Uniform Rental and Facility Services", "First Aid and Safety Services Segment", "First Aid and Safety Services", "Home Se"], "a member name the record cut at forty characters loses the broken word and nothing else");
+
+  eq(await page.evaluate(() => ["BLACKROCK, INC.", "VANGUARD PORTFOLIO MANAGEMEN", "Fmr", "Price T Rowe Associates /md/", "Primecap Management Co//", "Pital World Investors", "Bank Of Ameri Corp", "Jpmorgan Chase & Co", "Mirae Asset Global Etfs Hold", "Synthetic Index Trust", "<b>Fil</b>"].map((n) => window.FlowsUI.financials.holderName(n))),
+    ["Blackrock, Inc.", "Vanguard Portfolio Management", "FMR", "Price T Rowe Associates", "Primecap Management Co", "Capital World Investors", "Bank of America Corp", "JPMorgan Chase & Co", "Mirae Asset Global ETFs Hold", "Synthetic Index Trust", "<b>Fil</b>"], "a holder's name is set as a person would write it, a filing suffix dropped and the letters the feed loses put back, and any other name left alone");
+  eq(await page.evaluate(() => ["aaplIPhoneMember", "googYouTubeAdvertisingRevenueMember"].map((n) => window.FlowsUI.financials.segName(n))), ["iPhone", "YouTube Advertising Revenue"], "and a product keeps its own spelling");
 
   const nested = part({ ok: true, date: DAYS[0], groups: [{ g: "product", total: 1250 * M, n: 6, rows: [
     { m: "us-gaapOperatingSegmentsMember / syxCloudServicesMember", v: 500 * M }, { m: "us-gaapOperatingSegmentsMember / syxHostingMember / syxCloudServicesMember", v: 300 * M },
@@ -227,7 +250,10 @@ try {
     ["free cash flow adds capital spending", ["o !== null && c !== null ? o - Math.abs(c) : null", "o !== null && c !== null ? o + Math.abs(c) : null"], (x) => x.fcf === "$400M"],
     ["a quarter the feed did not state drawn as zero", ["values: asc.map((r) => num(r[k])), latest: a,", "values: asc.map((r) => num(r[k]) || 0), latest: a,"], (x) => x.oiBars.filter((b) => /fin-gap/.test(b.cls)).length === 1],
     ["growth against the previous quarter", ["const ya = yearAgo(inc, 0);", "const ya = inc[1] || null;"], (x) => x.revYoy === "+20.0% on the year"],
-    ["a segment's parts counted beside it in one whole", ["if (!list.some((r) => r.up)) return", "if (list.length) return"], "nested"],
+    ["a segment's parts counted beside it in one whole", ["if (split || !list.some((r) => r.up)) return", "if (list.length) return"], "nested"],
+    ["shares of the sum of every cut of the revenue", ["|| r.v > of * 1.0002 ? null : r.v / of;", "|| r.v > of * 1.0002 ? null : r.v / g.total;"], (x) => x.seg[0][1] === "50%" && x.alt[0][1] === "75%"],
+    ["the coarsest cut taken for the split", ["|| n > best.n)) best = { n, m };", "|| n < best.n)) best = { n, m };"], (x) => x.seg.length === 3],
+    ["a near sum taken for the whole", ["<= 2e-4 &&", "<= 2e-1 &&"], (x) => x.seg.map((q) => q[0]).join() === "Cloud Services,Devices,Licensing"],
     ["a part left out read as an empty answer", ["if (p.shed) return { x: null, why: WHY.shed, at };", "if (p.shed) return { x: { ok: true }, why: null, at };"], null],
   ];
   for (const [name, patch, holds] of PLANTED) {
@@ -267,4 +293,4 @@ try {
 } finally {
   await browser.close();
 }
-console.log(`✓ flows-fin-render: ${checks} assertions — the Financials module of a name's page: declared only under the design switch, nine blocks from the stored companion record, every printed figure against the fixture's own arithmetic, bars on one scale with losses under the zero line and unstated quarters as outlines, third-party text as text, four module widths from a phone to a 2560 px screen with nothing cut, segments that nest drawn under their segment and never added to it, the pending, fund, left-out, failed, empty and unread states as a dash with its reason, and five planted wrong builds`);
+console.log(`✓ flows-fin-render: ${checks} assertions — the Financials module of a name's page: declared only under the design switch, nine blocks from the stored companion record, every printed figure against the fixture's own arithmetic, bars on one scale with losses under the zero line and unstated quarters as outlines, third-party text as text, four module widths from a phone to a 2560 px screen with nothing cut, segments that nest drawn under their segment and never added to it, the pending, fund, left-out, failed, empty and unread states as a dash with its reason, and eight planted wrong builds`);

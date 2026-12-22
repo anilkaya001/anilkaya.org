@@ -1,0 +1,1 @@
+{"name": "film-design", "class": "N", "group": "shard", "timing": false, "medianS": 5, "shard": 17, "command": "node film-design.mjs", "files": ["film-design.mjs"], "covers": ["assets/js/films/design.js","assets/js/light.js","tests/fixtures-film-design.json","tests/gen-films-c-fixtures.py","tests/gen-hands-c-fixtures.py"]}
