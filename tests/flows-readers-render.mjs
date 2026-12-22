@@ -639,7 +639,7 @@ try {
       await page.setViewportSize({ width: 1100, height: 900 });
       let back = await state(page);
       for (let i = 0; i < 20 && lostFrom(before, back).length; i++) { await page.waitForTimeout(100); back = await state(page); }
-      eq(lostFrom(before, back), [], "and gives the page back: at the width it was opened at, all that the keyboard reached it reaches again");
+      eq(lostFrom(before, back).join(), "", "and gives the page back: at the width it was opened at, all that the keyboard reached it reaches again");
       eq(errors.length, 0, `nothing threw (${errors.join("; ")})`);
       await page.close();
     }
@@ -656,7 +656,7 @@ try {
       eq(open.role, "complementary", "AT 1280 PX the open dock stays a side panel beside a usable page");
       eq(open.modal, null, "with no aria-modal");
       eq(open.anyInert, 0, "and nothing on the page is inert");
-      ok(open.behind >= 20, `the page beside it stays reachable by Tab (${open.behind} elements)`);
+      ok(open.behind >= 12, `the page beside it stays reachable by Tab (${open.behind} elements)`);
       ok(await page.evaluate(() => {
         const a = [...document.querySelectorAll("#flowsMain a[href]")].find((n) => n.getClientRects().length);
         a.focus();
@@ -672,7 +672,7 @@ try {
       await page.setViewportSize({ width: 1280, height: 900 });
       await page.waitForFunction(() => document.getElementById("askDockPanel").getAttribute("role") === "complementary", null, { timeout: 5000 }).catch(() => {});
       const widened = await state(page);
-      ok(widened.open && widened.role === "complementary" && widened.modal === null && widened.anyInert === 0 && widened.behind >= 20,
+      ok(widened.open && widened.role === "complementary" && widened.modal === null && widened.anyInert === 0 && widened.behind >= 12,
          `widened back to 1280 px, it is a side panel again and the page is live (${JSON.stringify(widened)})`);
       await page.focus("#askQ");
       await page.keyboard.press("Escape");

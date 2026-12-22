@@ -256,7 +256,9 @@ async function after(o, w = W) {
   bad.is(rows.length + await leftOf(o.page, "#evJst"), want.length, "every one with a stored move has a row or is counted on the button");
   bad.is(await o.page.textContent("#evJstM"), "five sessions to " + day(SESSION) + (later.length > later.filter((r) => r.v !== null).length ? MID + later.filter((r) => r.v === null).length + " more reported without a stored close" : ""), "and the names left out are counted");
   rows.forEach((r, i) => {
-    const x = want[i], c = C[x.t] && C[x.t].c;
+    const x = want[i];
+    if (!x) return bad.that(false, "a row for a name nobody told of: " + r.t.text);
+    const c = C[x.t] && C[x.t].c;
     bad.is([r.d.text, r.v.text, r.i.text, r.q.text], [day(PAST[PAST.length - 1 - x.ago]), pct(x.v, 1, true), x.im === null ? DASH : both(x.im, 1), x.z === null ? DASH : px(x.z, 2) + "\u00d7"], x.t + " prints the session it reacted in, its move and what was implied");
     if (x.im === null) bad.is([r.i.title, r.q.title], x.ago ? [LATER, LATER] : ["The feed gave no implied move", "The feed gave no implied move"], x.t + " says why nothing was implied");
     if (r.z) bad.is(r.z.text, x.z === null ? DASH : pct(past.filter((q) => q < x.z).length / past.length, 0), x.t + " is placed among the past reports");
@@ -306,6 +308,11 @@ async function rest(o, w = W) {
     const [p0, y0] = tens[0], [p1, y1] = tens[tens.length - 1], [d0, x0] = firsts[0], [d1, x1] = firsts[firsts.length - 1], Y = (m) => y0 + (Math.log10(m) - p0) * (y1 - y0) / (p1 - p0), X = (d) => Math.max(44, Math.min(due.w - 1, x0 + (Date.parse(d + "T00:00:00Z") / 864e5 - d0) * (x1 - x0) / (d1 - d0))), near = (a, b, by = 1.8) => Math.abs(a - b) < by, held = rows.filter((r) => r.mcap > 0);
     bad.is([due.dots.length, due.lines.length], [held.filter((r) => r.tgt.p === "day").length, held.filter((r) => r.tgt.p !== "day").length], "a light for each named day and a line for each window, for each company with a value");
     for (const r of held) bad.that(r.tgt.p === "day" ? due.dots.some(([x, y]) => near(x, X(r.tgt.from)) && near(y, Y(r.mcap))) : due.lines.some(([a, y, b]) => near(a, X(r.tgt.from)) && near(b, X(r.tgt.to)) && near(y, Y(r.mcap))), r.t + " stands at its date and its company's value");
+    const box = await o.page.locator("#evFdaB .ev-due").boundingBox(), first = held.find((r) => r.tgt.p === "day"), rest = await o.page.textContent("#evFdaM");
+    await o.page.mouse.move(box.x + X(first.tgt.from), box.y + Y(first.mcap));
+    bad.is(await o.page.textContent("#evFdaM"), `${first.t}, PDUFA, ${day(first.tgt.from)}, ${money(first.mcap)}`, "the pointer reads the light it is on");
+    await o.page.mouse.move(box.x + 4, box.y + box.height + 60);
+    bad.is(await o.page.textContent("#evFdaM"), rest, "and leaves the note as it was");
     const told = held.filter((r) => r.tgt.p === "day" && due.text.some((t) => t[0].startsWith(r.t))).length;
     bad.that(told >= Math.ceil(0.7 * due.dots.length), "nearly every light is named: " + told + " of " + due.dots.length);
   }
@@ -679,7 +686,7 @@ const PLANTS = [
   ["a range drawn where none was implied", HOLD.after, { [VIEWS]: [["im: known(im) && im > 0 ? im : null", "im: known(im) && im > 0 ? im : 0.05"]] }],
   ["a rank counted from the wrong end", HOLD.after, { [VIEWS]: [["past.filter((q) => q < r.ratio).length / past.length", "past.filter((q) => q > r.ratio).length / past.length"]] }],
   ["a name with no stored move kept as a row of dashes", HOLD.after, { [VIEWS]: [["closes === null ? list : list.filter((r) => known(moveOf(r)))", "list"]] }],
-  ["rows cut with nothing said", HOLD.after, { [HELP]: [["go.hidden = shown >= n;", "go.hidden = true;"]] }],
+  ["rows cut with nothing said", [{}, "reaction", after], { [HELP]: [["go.hidden = shown >= n;", "go.hidden = true;"]] }],
   ["the reporters in the order they were read", HOLD.after, { [VIEWS]: [[".sort((a, b) => (b.ratio ?? -1) - (a.ratio ?? -1));", ";"]] }],
   ["the reaction measured a session late", HOLD.after, { [VIEWS]: [["return k > 0 ? c[k] / c[k - 1] - 1 : null; };", "return k > 0 ? c[k + 1] / c[k] - 1 : null; };"]] }],
   ["the drift since counted from before the report", HOLD.after, { [VIEWS]: [["c[c.length - 1] / c[c.length - 1 - r.ago] - 1; };", "c[c.length - 1] / c[c.length - 2 - r.ago] - 1; };"]] }],

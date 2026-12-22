@@ -248,7 +248,11 @@
 
     const ask = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; paint(); }); };
     if (window.ResizeObserver) new ResizeObserver(ask).observe(host);
-    if (document.fonts && document.fonts.status === "loading") document.fonts.ready.then(() => { set = 1; ask(); });
+    if (document.fonts) {
+      const lettered = () => { set = 1; ask(); };
+      if (document.fonts.status === "loading") document.fonts.ready.then(lettered);
+      else if (!document.fonts.check("400 13px " + getComputedStyle(document.body).fontFamily)) document.fonts.addEventListener("loadingdone", lettered, { once: true });
+    }
     COARSE.addEventListener("change", ask);
     body.addEventListener("pointerenter", (e) => { over = e.pointerType === "mouse"; });
     body.addEventListener("pointerleave", () => { if (over) { over = false; ask(); } });

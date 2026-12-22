@@ -139,10 +139,10 @@
     },
   });
   const cols = (w, coarse) => (w < 560 && B.tall(coarse) ? [
-    B.under({ min: 112, fr: 0.01 }), bandCell({ min: 108, w: "minmax(108px, 1fr)" }),
+    B.under({ min: w < 300 ? 112 : 124, fr: 0.01, kept: true }), bandCell(w < 300 ? { min: 48, w: "minmax(48px, 1fr)" } : { min: 96, w: "minmax(96px, 1fr)" }),
     { k: "g", t: "Gap", min: 78, f(n, r) { if (r.none) return put(n, null); if (!n.rtA) { n.rtA = h("b"); n.rtB = h("small"); n.replaceChildren(n.rtA, n.rtB); n.classList.add("is-two"); } put(n.rtA, gapSaid(r.now.x)); put(n.rtB, speedSaid(r.now.y) + " a week", L.toneOf(r.now.y)); } },
   ] : [
-    cell.name({ min: 150, fr: 0.3 }), bandCell(),
+    B.kept(cell.name({ min: 150, fr: 0.3 })), bandCell(),
     { k: "g", t: flows() ? "Gap, days" : "Gap", said: flows() ? "Typical days of option premium above or below its norm" : "Its price against the other funds, above or below its own norm", min: 56, by: (r) => (r.now ? r.now.x : null), f: (n, r) => put(n, r.now ? gapSaid(r.now.x) : null, r.now ? L.toneOf(r.now.x) : undefined) },
     { k: "y", t: "A week", said: "How far the gap moves in five sessions", min: 48, by: (r) => (r.now ? r.now.y : null), f: (n, r) => put(n, r.now ? speedSaid(r.now.y) : null, r.now ? L.toneOf(r.now.y) : undefined) },
     { k: "h", t: "Windows", said: "Norm and speed windows that put it in the same corner, of six", min: 52, p: 1, by: (r) => (r.now ? r.now.held : null), f: (n, r) => { put(n, r.now ? r.now.held + " of " + r.now.of : null); why(n, r.now ? (r.now.firm ? "Every window agrees: " : "The windows disagree; the most common is not certain: ") + QUADS[r.now.q].toLowerCase() : r.none); } },

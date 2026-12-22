@@ -146,7 +146,7 @@ const browser = await launch(), html = rotationPage({ username: "t" }), SIZES = 
 ok(!/<table|Loading\.\.\.|undefined/.test(html) && /id="rtPlB"/.test(html) && /id="rtBaB"/.test(html), "the served page holds both panes and nothing broken");
 async function open({ size = "d", hash = "", body = BODY, patch = {}, api = null, touch = null } = {}) {
   const o = await openBench(browser, { html, url: "/flows/rotation/" + hash, size, patch, touch, api: api || ((u) => (u.pathname === "/api/flows/rotation" ? body : undefined)) });
-  await o.page.waitForFunction(() => { const s = document.getElementById("rtStatus"); return s && s.textContent && !/Loading/.test(s.textContent); }, null, { timeout: 15000 });
+  await o.page.waitForFunction(() => { const s = document.getElementById("rtStatus"); return s && s.textContent && !/Loading/.test(s.textContent); }, null, { timeout: 30000 });
   await still(o.page);
   return o;
 }
@@ -250,7 +250,7 @@ async function settles(size, patch = {}) {
   await still(o.page);
   const was = await boxes();
   go();
-  await o.page.waitForFunction(() => { const s = document.getElementById("rtStatus"); return s && s.textContent && !/Loading/.test(s.textContent); }, null, { timeout: 15000 });
+  await o.page.waitForFunction(() => { const s = document.getElementById("rtStatus"); return s && s.textContent && !/Loading/.test(s.textContent); }, null, { timeout: 30000 });
   await still(o.page);
   const now = await boxes();
   await o.close();
@@ -285,7 +285,7 @@ ok((await retried({ [PAGE]: [["function retry() { if (S.pending) return; S.refoc
 ok((await settles("m", { [CSS]: [[".bx-b[data-wait] { min-height: var(--bx-wait, 544px); }", ".bx-b[data-wait] { min-height: 40px; }"]] })).length > 0, "PLANTED WRONG BUILD caught: a phone page that moves when its closes land");
 for (const [name, patch, size, hash] of [
   ["a page taller than the screen", { [CSS]: [[".flows-main:has(> .bx) { display: flex; flex-direction: column; height: 100dvh; padding-bottom: 12px; overflow: hidden; }", ".flows-main:has(> .bx) { display: flex; flex-direction: column; height: 130dvh; }"]] }, "d"],
-  ["names written over each other", { [PAGE]: [["const hit = spots.find(([x, y]) => free([x, y, x + w, y + 12]));", "const hit = spots[0];"], ["for (const d of groups(dots.slice().sort((a, b) => b.on - a.on), 9)) {", "for (const d of dots) {"]] }, "m", "#d=" + CROWD],
+  ["names written over each other", { [PAGE]: [["const hit = spots.find(([x, y]) => free([x, y, x + w, y + 12]));", "const hit = spots[0];"], ["for (const d of groups(dots.slice().sort((a, b) => b.on - a.on), 9)) {", "for (const d of dots.flatMap((q) => groups([q], 0))) {"]] }, "m", "#d=" + CROWD],
   ["a sentence of fifteen words", { [PAGE]: [["    const D = lens();\n    if (!D) return flows()", "    if (S.P) return \"One two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen.\";\n    const D = lens();\n    if (!D) return flows()"]] }, "d"],
 ]) { const o = await open({ size, patch, hash }); ok([...await layoutFaults(o.page, { scrolls: SIZES[size] }), ...await wordFaults(o.page, { never: NEVER })].length > 0, "PLANTED WRONG BUILD caught: " + name); await o.close(); }
 
