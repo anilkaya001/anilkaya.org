@@ -115,7 +115,7 @@ export function namesIn(toks, table = EMPTY_TABLE, subject = null, taken = () =>
     const said = toks[p].cap && p > 0 && !titled && !shouted, own = table.first.get(w[p]) || [], more = said ? table.inside.get(w[p]) || [] : [], up = w[p].toUpperCase();
     const slot = slotted(w, p, 1, sure);
     if (!said && !slot) continue;
-    const t = slot && COMMON.has(w[p]) && !NOT_TICKERS.has(up) ? covered(up) : null, list = own.length ? runOf(own, w, p) : more.length ? more.map((c) => ({ t: c.t })) : [];
+    const alone = p === 0 && n === 1 || p === 2 && w[0] === "how" && /^(?:is|are|was|did|does)$/.test(w[1]) || p === 1 && w[0] === "hows", t = alone && COMMON.has(w[p]) && !NOT_TICKERS.has(up) ? covered(up) : null, list = own.length ? runOf(own, w, p) : more.length ? more.map((c) => ({ t: c.t })) : [];
     if (t && table.at.has(t)) claim(t, p, 1, { word: w[p], nm: named(t), rivals: list.map((x) => x.t).filter((x) => x !== t).slice(0, CAP.rivals) });
     else if (list.length) claim(list[0].t, p, 1, { word: w[p], nm: named(list[0].t), rivals: list.slice(1, 1 + CAP.rivals).map((x) => x.t) });
   }

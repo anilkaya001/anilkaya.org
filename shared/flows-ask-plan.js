@@ -1,4 +1,5 @@
 import { MEASURES } from "./flows-ask-kit.js";
+import { expiryWindow } from "./flows-ask-read-when.js";
 
 export const PLAN = Object.freeze({ calls: 4, more: 2, market: "SPY" });
 
@@ -13,8 +14,9 @@ export function unionCalls(lists, most = PLAN.calls) {
   return out;
 }
 
+const window = (q) => (q.when && /^(?:odds|contract|smile)$/.test(q.kind) ? { ...q, when: expiryWindow(q.when, q.today) } : q);
 const whenOf = (q) => (q.when ? { when: { kind: q.when.kind, from: q.when.from, to: q.when.to, aim: q.when.aim, text: q.when.text, ...(q.when.how ? { how: q.when.how } : {}) } } : {});
-const levelOf = (q) => ({ ...(q.range ? { range: q.range } : q.add !== undefined ? { add: q.add, dir: q.add > 0 ? "above" : "below" } : q.move !== undefined ? { move: q.move, dir: q.dir } : { price: q.price, dir: q.dir === undefined ? null : q.dir }), ...(q.touch ? { touch: true } : {}), ...(q.stay ? { stay: true } : {}) });
+const levelOf = (q) => ({ ...(q.range ? { range: q.range } : q.add !== undefined ? { add: q.add, dir: q.add > 0 ? "above" : "below" } : q.move !== undefined ? { move: q.move, dir: q.dir } : { price: q.price, dir: q.dir === undefined ? null : q.dir }), ...(q.move === 0 && q.when && q.when.kind === "today" ? { base: "close" } : {}), ...(q.touch ? { touch: true } : {}), ...(q.stay ? { stay: true } : {}) });
 const tickerOf = (q) => (q.names.length ? q.names[0].t : null);
 const flaggedOf = (t = "", right = null, sector = null) => ({ name: "flagged", ticker: t || "", right: right || "both", ...(!t && sector ? { sector } : {}) });
 
@@ -61,7 +63,7 @@ const BESIDE = {
   rank: (q) => { const other = PAIRED[q.column]; return Object.hasOwn(MEASURES, other || "") ? [{ name: "rank", column: other, order: other === q.column ? flip(q.order) : q.column === "rvol" || q.column === "mcap" ? "high" : q.order, sector: q.sector || null }] : []; },
   moves: () => [{ name: "rank", column: "rvol", order: "high", sector: null }],
   reports: () => [{ name: "events", ticker: "", days: 5 }],
-  events: (q) => (q.about === "drug" ? [] : [{ name: "reports", days: 5 }]),
+  events: (q) => (q.about === "drug" || q.event || q.names.length ? [] : [{ name: "reports", days: 5 }]),
   ledger: () => [flaggedOf()],
   board: (q) => [{ name: "rank", column: "tilt", order: q.side === "up" ? "high" : "low", sector: null }],
   tide: () => [{ name: "sectors", sector: null }, flaggedOf()],
@@ -75,7 +77,7 @@ const EACH = Object.freeze({ odds: 2, rank: 1, board: 1 });
 
 export function planOfRead(read, names = null) {
   if (!read || read.stop) return { lead: [], beside: [], calls: [] };
-  const asks = read.asks.filter((q) => Object.hasOwn(LEAD, q.kind)), allowed = (list) => list.filter((c) => c && (!names || names.includes(c.name)));
+  const asks = read.asks.filter((q) => Object.hasOwn(LEAD, q.kind)).map((q) => window({ ...q, today: read.today })), allowed = (list) => list.filter((c) => c && (!names || names.includes(c.name)));
   const lead = unionCalls(allowed(asks.flatMap((q) => LEAD[q.kind](q)))), one = asks.length === 1, beside = allowed(asks.flatMap((q) => { const list = BESIDE[q.kind](q); return one ? list : list.slice(0, EACH[q.kind] && asks.length > 2 ? 0 : 1); }));
   return { lead, beside, calls: unionCalls([lead, beside]) };
 }

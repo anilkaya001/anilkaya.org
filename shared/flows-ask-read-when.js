@@ -139,4 +139,10 @@ export const whenSaid = (when, { bare = false } = {}) => {
   return (when.how || (when.kind === "day" ? "by" : "in")) + " " + when.text;
 };
 
+export function expiryWindow(when, today) {
+  if (!when || typeof today !== "string" || !when.aim || /^(?:day|today|week|month|report)$/.test(when.kind) || when.kind !== "span" && when.how !== "by") return when;
+  const aim = Date.parse(when.aim), days = Math.max(1, Math.round((aim - Date.parse(today)) / DAY)), slack = Math.min(45, Math.max(3, Math.round(days * 0.25))), from = iso(aim - slack * DAY), after = iso(aim + slack * DAY);
+  return { ...when, from: from < today ? today : from, to: when.how === "by" ? when.aim > when.to ? when.aim : when.to < after ? when.to : after : after };
+}
+
 export const dayWhen = (d, today, how = "by") => ({ kind: "day", from: d, to: d, aim: d, text: dayText(d, today), how });

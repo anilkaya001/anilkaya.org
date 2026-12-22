@@ -140,7 +140,6 @@ export const merged = (a, b) => ({ ...a, ...b, ...byField(a, b, "cards"), ...joi
 
 export async function lookUp({ question, read, subject = null, page = null, names, plan = null, gather, step = null, signal = null }) {
   const pointed = Boolean(page && page.sel), gone = () => Boolean(signal && signal.aborted), done = new Set(), out = { ran: [], facts: [], silences: [], views: [] }, seen = new Set();
-  if (read.stop && !pointed) return { by: "site", guard: null, stop: read.stop, also: [], ...out };
   const own = pointed ? { lead: [], beside: [], calls: [] } : planOfRead(read, names), here = pointed || pointsAtPage(question) || !own.calls.length ? pagePlan(question, subject, names, page) : [];
   let data = {};
   const run = async (calls) => {
@@ -154,8 +153,9 @@ export async function lookUp({ question, read, subject = null, page = null, name
     out.ran.push(...got.ran);
     out.silences.push(...got.silences);
     out.views.push(...got.views);
-    if (step && (got.views.length || got.silences.length)) step({ views: got.views, ran: got.ran, silences: got.silences });
+    if (step && (got.views.length || got.silences.length) && !gone()) step({ views: got.views, ran: got.ran, silences: got.silences });
   };
+  if (read.stop && !pointed) { if (read.stop.fund) await run([{ name: "name", ticker: read.stop.fund }]); return { by: "site", guard: null, stop: read.stop, also: [], ...out }; }
   const whole = read.whole && own.calls.length > 0, first = whole ? own.calls : own.calls.length ? unionCalls([own.lead, own.beside.slice(0, 1)]) : here;
   if (whole || !plan || (here.length && !own.calls.length)) { await run(first); return { by: "site", guard: null, also: [], ...out }; }
   const planning = plan().catch(() => ({ plan: null, guard: "unreachable" }));

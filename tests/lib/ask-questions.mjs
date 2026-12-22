@@ -94,7 +94,7 @@ export const QUESTIONS = Object.freeze([
   ["expected move spy this week", {}, "SPY · expected move · over 5 sessions"],
   ["how much will AAPL move on earnings", {}, "AAPL · expected move · through its report"],
   ["nvda 1 day expected move", {}, "NVDA · expected move · over 1 session"],
-  ["has NVDA met its implied move", {}, "NVDA · expected move · (over 10 sessions) · ~met~", "open"],
+  ["has NVDA met its implied move", {}, "NVDA · expected move · (over 5 sessions) · ~met~", "open"],
   ["Where is dealer gamma for SPY", {}, "SPY · dealer gamma"],
   ["spy gex", {}, "SPY · dealer gamma"],
   ["call wall nvda", {}, "NVDA · dealer gamma"],

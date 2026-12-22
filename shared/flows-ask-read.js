@@ -151,14 +151,15 @@ function frame(ctx, a, b, shared) {
     const chance = is("chance"), sided = is("above", "below", "between", "outside", "within", "either"), measured = is("measure", "iv", "gamma", "shortgamma", "smile", "sig") && !chance, group = is("wide") && !chance && !names.length;
     if (measured || group || is("moved") && !chance) return false;
     const price = priced.length > 0, pct = pcts.length > 0, market = is("market") && !names.length, who = names.length ? names : market ? [{ t: MARKET, state: "assumed" }] : carried.slice(0, 1);
-    const level1 = price && (sided || is("touch", "stay", "finish", "up", "down") || chance || is("strike") || priced.some((x) => x.kind === "span" || word(x.i - 1) === "to")) || pct && (chance || sided || is("up", "down", "move", "double", "halve") || who.length);
+    const only = names.length === 1 && priced.length === 1 && priced[0].kind === "price" && marks.length === 0 && range(a, b).every((k) => used.has(k) || GLUE.has(toks[k].w) || k === priced[0].i || whens.some((w) => k >= w.i && k < w.j));
+    const level1 = price && (only || sided || is("touch", "stay", "finish", "up", "down") || chance || is("strike") || priced.some((x) => x.kind === "span" || word(x.i - 1) === "to")) || pct && (chance || sided || is("up", "down", "move", "double", "halve") || who.length);
     const toward = (future || chance) && is("up", "down", "double", "halve") && !past;
     if (!level1 && !toward || past && !chance) return false;
     if (chance && !price && !pct && is("report", "event", "macro", "drug") && !is("up", "down", "double", "halve")) return false;
     if (is("report") && !chance && !price && !pct) return false;
     const l = level();
     if (!l) return false;
-    use("chance", "finish", "strike", "price", "option", "market"); of("define").forEach(eat);
+    use("chance", "finish", "strike", "price", "option", "market", "day"); of("define").forEach(eat);
     const report = of("report")[0]; let when = date();
     if (!when && report && /^(?:after|on|over|through|into|post)$/.test(word(report.i - 1) || "") || !when && report && /^(?:its|their|the|next)$/.test(word(report.i - 1)) && /^(?:after|on|over|through|by|post|into)$/.test(word(report.i - 2))) { eat(report); when = { kind: "report", from: today, to: null, aim: null, text: "after its report", how: null }; range(Math.max(a, report.i - 2), report.i).forEach((k) => used.add(k)); }
     const verb = l.stay ? (l.dir ? "stays" : "never touches") : l.touch ? "touches" : "finishes", said = l.touch || is("finish");
@@ -181,12 +182,13 @@ function frame(ctx, a, b, shared) {
     return null;
   };
 
-  function horizon() {
+  function horizon(any = false) {
+    const near = (k) => (any ? Math.max(1, Math.min(63, k)) : HORIZONS.reduce((p, x) => (Math.abs(x - k) < Math.abs(p - k) ? x : p), HORIZONS[0]));
     const n = spanMark();
-    if (n !== null) { const h = HORIZONS.reduce((p, x) => (Math.abs(x - n) < Math.abs(p - n) ? x : p), HORIZONS[0]); return { h, exact: h === n }; }
+    if (n !== null) { const h = near(n); return { h, exact: h === n }; }
     const w = rawWhen.find((x) => !x.when.past);
     if (!w) return null;
-    const k = w.when.unit === "session" ? w.when.n : w.when.kind === "today" || w.when.text === "tomorrow" ? 1 : /week$/.test(w.when.text) ? 5 : /month$/.test(w.when.text) ? 21 : today ? sessionsTo(today, w.when.aim) : null, h = k === null ? 10 : HORIZONS.reduce((p, x) => (Math.abs(x - k) < Math.abs(p - k) ? x : p), HORIZONS[0]);
+    const k = w.when.unit === "session" ? w.when.n : w.when.kind === "today" || w.when.text === "tomorrow" ? 1 : /week$/.test(w.when.text) ? 5 : /month$/.test(w.when.text) ? 21 : today ? sessionsTo(today, w.when.aim) : null, h = k === null ? 5 : near(k);
     if (h === k) { eat(w); return { h, exact: true }; }
     return { h, exact: false };
   }
@@ -198,8 +200,8 @@ function frame(ctx, a, b, shared) {
     if (names.length > 1) return false;
     use("expected", "move", "iv", "define"); of("move").forEach(eat);
     if (r) { use("report"); if (through) used.add(rep.i - 1); }
-    const h = r ? null : horizon();
-    asks.push(ask("move", { names: [one(MARKET)], report: r, h: r ? null : h ? h.h : 10, guess: !r && !(h && h.exact) ? "h" : r && !e && !is("move") ? "topic" : null }));
+    const h = r ? null : horizon(true);
+    asks.push(ask("move", { names: [one(MARKET)], report: r, h: r ? null : h ? h.h : 5, guess: !r && !(h && h.exact) ? "h" : r && !e && !is("move") ? "topic" : null }));
     return true;
   }
 
@@ -277,7 +279,7 @@ function frame(ctx, a, b, shared) {
     const list = names.length === 1 && is("compare") && pronoun && carried.length && carried[0].t !== names[0].t ? [carried[0], names[0]] : names.length === 1 && is("compare") && is("market") && names[0].t !== MARKET ? [names[0], { t: MARKET, state: "assumed" }] : names;
     if (list.length < 2) return false;
     const topic = is("gamma", "shortgamma") ? "gamma" : is("smile") ? "smile" : is("iv", "value") || of("measure").some((m) => VOL_KEYS.has(val(m, "measure"))) ? "vol" : is("report") ? "report" : is("flow", "call", "put") ? "flow" : is("partners") ? "partners" : null;
-    use("compare", "price", "all", "wide", "high", "low", "lead"); if (list !== names) use("market"); if (!nums.length) use("between");
+    use("compare", "price", "all", "wide", "high", "low", "lead"); if (!nums.length) use("above", "below"); if (list !== names) use("market"); if (!nums.length) use("between");
     ({ gamma: () => use("gamma", "shortgamma"), smile: () => { use("smile", "steep"); }, vol: () => { use("iv", "value", "option"); of("measure").filter((m) => VOL_KEYS.has(val(m, "measure"))).forEach(eat); }, report: () => use("report"), flow: () => use("flow", "call", "put", "option"), partners: () => use("partners") }[topic] || (() => use("up", "down", "move")))();
     asks.push(ask("compare", { names: list, topic, right: topic === "flow" ? right : null, when: topic === "smile" ? date() : null }));
     return true;
