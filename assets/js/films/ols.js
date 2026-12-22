@@ -35,7 +35,7 @@
     }
     const order = Array.from({ length: REPS }, (_, i) => i).sort((a, b) => slopes[here][a] - slopes[here][b]), rank = new Uint16Array(REPS);
     order.forEach((i, k) => { rank[i] = k; });
-    return { x: xs, y, best, mine, grid, slopes, sxx, se, rank, ranked: slopes.map((v) => math.sorted(v)), bell: Array.from(sxx, (v) => SIGMA / Math.sqrt(v)), spread: slopes.map((v) => math.sd(v)), here, root: Math.sqrt(best.sxx) };
+    return { x: xs, y, best, mine, px: xs[mine], py: y[mine], grid, slopes, sxx, se, rank, ranked: slopes.map((v) => math.sorted(v)), bell: Array.from(sxx, (v) => SIGMA / Math.sqrt(v)), spread: slopes.map((v) => math.sd(v)), here, root: Math.sqrt(best.sxx) };
   }
 
   const ssrAt = (s, da, db) => s.best.ssr + N * (da + db * s.best.mx) ** 2 + s.best.sxx * db * db;
@@ -43,7 +43,8 @@
   const spot = (n) => Math.round((clamp(n, LEAST, MOST) - LEAST) / STEP);
 
   function cloud(box, alone) {
-    const side = box.phone ? 0 : box.small ? 40 : 64, w = box.w - side - (box.phone ? 0 : box.small ? 24 : 40), h = box.phone && !alone ? box.h - 74 : box.h,
+    const side = box.phone ? 0 : box.small ? 40 : 64, w = box.w - side - (box.phone ? 0 : box.small ? 24 : 40),
+      h = box.phone && !alone ? box.h - 74 : box.h,
       X = (v) => box.x + (v + 3.05) / 6.1 * w, u = h / 9, Y = (v) => box.y + h - (v + 3.6) * u;
     return { X, Y, u, w, h, base: box.y + h, col: box.x + box.w - side / 2, row: box.y + box.h - 10 };
   }
@@ -57,14 +58,14 @@
   }
 
   const sample = {
-    id: "sample", kind: "One sample", enter: 900, hold: 7400, after: 1500,
+    id: "sample", kind: (s) => (s.held ? "This light" : "One sample"), enter: 900, hold: 7400, after: 1500,
     drive: { land: [[1000, 0], [3600, N + 8, "line"]] },
     at(s) { s.count = Math.round(clamp(s.land - 7, 0, N - 1)) + 1; },
-    figure: (s) => fixed(s.count),
-    say: (s) => (s.count < 2 ? "One observation: an x and a y." : "Each light is one observation: an x and a y."),
+    figure: (s) => (s.held ? `${fixed(s.px, 1)}, ${fixed(s.py, 1)}` : fixed(s.count)),
+    say: (s) => (s.held ? "How far along is its x, how far up is its y." : s.count < 2 ? "One observation: an x and a y." : "Each light is one observation: an x and a y."),
     note: "Simulated here: y = 1 + 0.8x + noise, so the truth is known.",
     draw(p, s, box) {
-      const c = cloud(box, true), mx = c.X(s.x[s.mine]), my = c.Y(s.y[s.mine]), o = { r: box.small ? 2.1 : 2.8, k: 0, glow: 0 };
+      const c = cloud(box, true), mx = c.X(s.px), my = c.Y(s.py), o = { r: box.small ? 2.1 : 2.8, k: 0, glow: 0 };
       axes(p, box, c, 1);
       p.as("obs", { from: null });
       for (let i = 0, k = 0; i < N; i++) {
@@ -76,8 +77,15 @@
       }
       p.as("drop", { from: null }).beam(mx, my, mx, c.base, { w: 0.6, k: 0.3 }).beam(mx, my, box.x, my, { w: 0.6, k: 0.3 });
       p.me(mx, my);
-      p.label("mx", mx, c.base + 10, "x " + fixed(s.x[s.mine], 2), { align: "c", hot: true });
-      p.label("my", box.x + 8, my - 2, "y " + fixed(s.y[s.mine], 2), { up: true, hot: true });
+      p.label("mx", mx, c.base + 10, "x " + fixed(s.px, 2), { align: "c", hot: true });
+      p.label("my", box.x + 8, my - 2, "y " + fixed(s.py, 2), { up: true, hot: true });
+    },
+    touch: {
+      key: "px", key2: "py", limits: { px: [-2.9, 2.9], py: [-3.2, 5] }, step: 0.1, step2: 0.1, back: true, after: 3700,
+      label: "Place of one observation", hint: "Take the light and move it",
+      at(s, box) { const c = cloud(box, true); return [c.X(s.px), c.Y(s.py)]; },
+      of(x, y, s, box) { const c = cloud(box, true); return { px: (x - box.x) / c.w * 6.1 - 3.05, py: (c.base - y) / c.u - 3.6 }; },
+      text: (s) => `x ${fixed(s.px, 2)}, y ${fixed(s.py, 2)}`,
     },
   };
 
@@ -141,7 +149,7 @@
   };
 
   function basin(s, box) {
-    const phone = box.phone, tight = phone && box.h < 300, wide = !phone && !box.bare, room = box.foot - box.top;
+    const phone = box.phone, tight = phone && box.h < 330, wide = !phone && !box.bare, room = box.foot - box.top;
     const unit = phone ? Math.min(box.w / 1.72, box.h * (tight ? 0.68 : 0.42)) : box.bare ? Math.min(box.w / 1.9, box.h / 1.5) : Math.min(room / 1.55, box.small ? box.w * 0.36 : box.W * 0.27);
     const cx = wide ? box.x + box.w * (box.small ? 0.64 : 0.71) : box.x + box.w / 2,
       cy = phone ? box.y + unit * 1.0 : box.bare ? box.y + box.h * 0.62 : box.top + room * (box.words && box.W < 1200 && !box.small ? 0.66 : 0.6);
