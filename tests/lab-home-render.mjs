@@ -237,9 +237,15 @@ const CHECKS = {
     const line = (x0, y0, x1, y1) => Array.from({ length: 9 }, (_, i) => [x0 + (x1 - x0) * i / 8, y0 + (y1 - y0) * i / 8]);
     const on = () => page.evaluate(() => window.Lab.sky.of(document.querySelector("#sky")).focus());
     const starAt = (id) => page.evaluate((id) => { const b = document.querySelector("#sky").getBoundingClientRect(), [x, y] = window.Lab.sky.of(document.querySelector("#sky")).at(id); return [b.left + x, b.top + y]; }, id);
-    checks += 5;
+    checks += 6;
+    const { result } = await cdp.send("Runtime.evaluate", { expression: 'document.querySelector(".sky-cv")' }), blocks = async () => (await cdp.send("DOMDebugger.getEventListeners", { objectId: result.objectId })).listeners.filter((l) => /^touch/.test(l.type) && !l.passive).map((l) => l.type).join();
     await finger(line(300, 250, 80, 256));
     if ((await on()) !== null) out.push("a flick over the whole sky changes nothing");
+    await page.evaluate(() => { document.querySelector("[data-skill^='mle.']").click(); });
+    await settled(page);
+    await page.evaluate(() => document.querySelector("#skyBack").click());
+    await settled(page);
+    if (await blocks()) out.push(`over the whole sky a scroll never waits for the script: ${await blocks()}`);
     await page.evaluate(() => document.querySelector("[data-skill^='mle.']").click());
     await settled(page);
     await finger(line(300, 250, 80, 256));
@@ -533,7 +539,9 @@ const WRONG = [
   ["other constellations in the close view", "links", { [SKY]: [["id !== on_ ? 1 - zoom : 1);", "id !== on_ ? 1 - 0.5 * zoom : 1);"]] }],
   ["two points that travel", "leave", { [UI]: [['point.style.viewTransitionName = on ? "none" : "";', ""]] }],
   ["a flick that turns the wrong way", "flick", { [SKY]: [["turn(dx < 0 ? 1 : -1);", "turn(dx < 0 ? -1 : 1);"]] }],
-  ["a finger that cannot scroll", "flick", { [SKY]: [['canvas.addEventListener("touchmove", pulled, { passive: true });', 'canvas.addEventListener("touchmove", (e) => { e.preventDefault(); pulled(e); }, { passive: false });']] }],
+  ["a finger that cannot scroll", "flick", { [SKY]: [["if (grip.side < 1) return;", ""]] }],
+  ["a flick that eats the next tap", "flick", { [SKY]: [["      e.preventDefault();\n      if (focus && !grip.done", "      if (focus && !grip.done"]] }],
+  ["a scroll that waits for the script", "flick", { [SKY]: [['if (options.pick && focus) canvas.addEventListener("touchmove", pulled, { passive: false });', 'if (options.pick) canvas.addEventListener("touchmove", pulled, { passive: false });']] }],
   ["84 stops for the keyboard", "keys", { [SKY]: [["        b.tabIndex = -1;\n", "        b.tabIndex = 0;\n"]] }],
   ["arrows that lose the row", "keys", { [SKY]: [['if (e.key === "ArrowDown") to = beside(1)[Math.min(i, beside(1).length - 1)]', 'if (e.key === "ArrowDown") to = beside(1)[0]']] }],
   ["Escape that leaves the reader in a course", "keys", { [UI]: [['event.key === "Escape" && !document', 'event.key === "Esc" && !document']] }],

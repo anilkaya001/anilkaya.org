@@ -764,6 +764,7 @@
     function go(courseId, instant) {
       if (!P) return;
       focus = courseId || null;
+      hands();
       tilt = [0, 0];
       tags.replaceChildren();
       said.hidden = true;
@@ -880,11 +881,13 @@
       if (!grip || e.touches.length !== 1) return;
       const dx = e.touches[0].clientX - grip.x, dy = e.touches[0].clientY - grip.y;
       if (!grip.side && Math.hypot(dx, dy) > 8) grip.side = Math.abs(dx) > 1.4 * Math.abs(dy) ? 1 : -1;
-      if (grip.side > 0 && focus && !grip.done && Math.abs(dx) > 44) { grip.done = true; turn(dx < 0 ? 1 : -1); }
+      if (grip.side < 1) return;
+      e.preventDefault();
+      if (focus && !grip.done && Math.abs(dx) > 44) { grip.done = true; turn(dx < 0 ? 1 : -1); }
     };
+    const hands = () => { canvas.removeEventListener("touchmove", pulled); if (options.pick && focus) canvas.addEventListener("touchmove", pulled, { passive: false }); };
     if (options.pick) {
       canvas.addEventListener("touchstart", landed, { passive: true });
-      canvas.addEventListener("touchmove", pulled, { passive: true });
       canvas.addEventListener("pointermove", moved);
       canvas.addEventListener("pointerleave", left);
       canvas.addEventListener("click", pressed);
