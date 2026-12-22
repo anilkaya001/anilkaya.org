@@ -185,11 +185,13 @@ const lookBare = (page) => page.evaluate(() => {
   t(cells.length >= 2 && cells.every((c) => c.querySelector(".ln-v") && c.querySelector(".ln-v").textContent && c.querySelectorAll(".ln-r svg *").length > 3), "a name without a card has its figures among the whole screen's");
   t(all(".lw-card").length >= 1, "a name without a card has at least one measure");
   t(!/\bundefined\b|\bNaN\b|\bnull\b|\[object/.test(document.body.innerText), "a broken value is printed");
-  t(document.scrollingElement.scrollHeight <= innerHeight + 1, "the page of a name without a card scrolls by " + (document.scrollingElement.scrollHeight - innerHeight));
+  const told = document.querySelector(".lw-told");
+  t(told && told.scrollWidth <= told.clientWidth + 1, "the sentence over the picture is cut");
+  if (innerWidth >= 900) t(document.scrollingElement.scrollHeight <= innerHeight + 1, "the page of a name without a card scrolls by " + (document.scrollingElement.scrollHeight - innerHeight));
   return bad;
 });
 
-async function first(size, o = {}) { const p = await open(size, o); try { await settle(p.page, "#ftGlanceChart .fb-canvas"); await shot(p.page, "first-" + size); return (await lookFirst(p.page)).concat(p.errors.map((e) => "the page threw: " + e)); } finally { await p.close(); } }
+async function first(size, o = {}) { const p = await open(size, o); try { await settle(p.page, "#ftGlanceChart .fb-canvas"); if (o.grow) { await p.page.evaluate(() => { document.querySelector("#ftChg .ui-capsule").lastChild.textContent = "+12,345.67  +123.45%"; }); await settle(p.page, "#ftGlanceChart .fb-canvas"); } await shot(p.page, "first-" + size + (o.grow ? "-long" : "")); return (await lookFirst(p.page)).concat(p.errors.map((e) => "the page threw: " + e)); } finally { await p.close(); } }
 async function dock(size, o = {}) { const p = await open(size, o); try { await settle(p.page, "#ftGlanceChart .fb-canvas"); return (await sheets(p.page, o)).concat(p.errors.map((e) => "the page threw: " + e)); } finally { await p.close(); } }
 
 async function wait(size, o = {}) {
@@ -255,6 +257,7 @@ await clean("first screen, desk", () => first("desk"));
 await clean("first screen, wide", () => first("wide"));
 await clean("first screen, tablet", () => first("tablet"));
 await clean("first screen, narrow", () => first("narrow"));
+await clean("a long day's change, narrow", () => first("narrow", { grow: true }));
 await clean("first screen, upright", () => first("upright"));
 await clean("first screen, phone", () => first("phone"));
 await clean("the Gamma view, desk", () => gammaView("desk"));
@@ -267,6 +270,8 @@ await clean("the chart arrives, phone", () => wait("phone"));
 await clean("no name, desk", () => wall("desk"));
 await clean("no name, wide", () => wall("wide"));
 await clean("no card, desk", () => bare("desk"));
+await clean("no card, tablet", () => bare("tablet"));
+await clean("no card, upright", () => bare("upright"));
 await clean("a card on its way, desk", () => bare("desk", { api: (r) => (r === "card" ? { body: { status: "pending" } } : null) }));
 await clean("no history, desk", () => thin("desk"));
 await clean("an expiry on a phone", () => expiry("phone"));
@@ -274,11 +279,11 @@ await clean("an expiry on a phone", () => expiry("phone"));
 const NAME = "flows-lux-name.js", SHEETS = "flows-lux-sheets.js", WALLJS = "flows-lux-wall.js", TICKER = "flows-ticker.js", GLANCE = "flows-ticker-glance.js", CSS = "flows-lux-name.css";
 const WRONG = [
   ["labels of the strip are never shortened", /word of the strip is cut/, NAME, "for (let k = -1; open.length && k < 3; k++) {", "for (let k = 3; open.length && k < 3; k++) {", (o) => first("tablet", o)],
-  ["the name's line is not fitted to its bar", /under the toolbar/, NAME, "for (const k of [\"1\", \"2\", \"3\"]) {", "for (const k of []) {", (o) => first("narrow", o)],
+  ["the name's line is not fitted to its bar", /under the toolbar/, NAME, "for (const k of [\"1\", \"2\", \"3\"]) {", "for (const k of []) {", (o) => first("narrow", { ...o, grow: true })],
   ["the strip is squeezed into an upright tablet", /word of the strip is cut/, CSS, "grid-auto-columns: 118px;", "grid-auto-columns: 88px;", (o) => first("upright", o)],
   ["the rail says its date twice whatever its room", /headings of the strike rail meet/, GLANCE, "meet ? \"Gamma\" : gHead", "gHead", (o) => first("narrow", o)],
   ["the year's two ends are named whatever their room", /labels of the card Range meet/, NAME, "if (x1 - 6 - 22 > IN + 42 + 8) text(", "if (true) text(", (o) => first("narrow", o)],
-  ["the bar repeats the engine's own sentence", /in the reader's words/, NAME, "one = plain && fits(plain) ? plain : whole(body, fits);", "one = whole(\"Total dealer gamma changes sign at 129.03; the flow ladder's strike-sum crossing is at 140.39.\", fits);", (o) => first("wide", o)],
+  ["the bar repeats the engine's own sentence", /in the reader's words/, NAME, "return plain && fits(plain) ? plain : told;", "return whole(\"Total dealer gamma changes sign at 129.03; the flow ladder's strike-sum crossing is at 140.39.\", fits);", (o) => first("wide", o)],
   ["the reading is not fitted to its rail", /past its rail/, NAME, "if (over()) {\n      says.forEach(", "if (false) {\n      says.forEach(", (o) => first("desk", o)],
   ["figures are cited by number", /by letters/, TICKER, "UI.luxName ? UI.luxName.runs(list) : list.join(\" \")", "list.join(\" \")", (o) => first("desk", o)],
   ["a claim is made twice", /said twice/, NAME, "choose(once(items),", "choose(items,", (o) => first("wide", o)],
@@ -291,6 +296,7 @@ const WRONG = [
   ["the page behind a sheet can still be reached", /out of reach/, TICKER, "for (const n of behind) n.inert = true;", "", (o) => dock("desk", { ...o, most: 1 })],
   ["a sheet's sentence ends in dots", /sentence is cut/, SHEETS, "phone.matches ? [said] : shorter(said)", "[said]", (o) => dock("tablet", { ...o, only: "m-network" })],
   ["the Gamma table keeps every step on a short window", /Gamma view runs past/, "flows-lux-sheets.css", ".ls-gvs tr[data-step] { display: none; }", ".ls-gvs tr[data-step] { display: table-row; }", (o) => gammaView("tablet", o)],
+  ["the sentence over the picture has one row beside its reason", /over the picture is cut/, "flows-lux-wall.css", "@media (min-width: 760px) and (max-width: 1199.98px) {", "@media (min-width: 900px) and (max-width: 1199.98px) {", (o) => bare("upright", o)],
   ["the wall hides names and does not say so", /count beside them/, WALLJS, "cut.more ? h(\"button\", { class: \"lw-more\"", "cut.more < 0 ? h(\"button\", { class: \"lw-more\"", (o) => wall("desk", o)],
   ["the wall leaves room under itself", /wall fits its window/, "flows-lux-wall.css", "{ padding-bottom: 8px; }", "{ padding-bottom: 80px; }", (o) => wall("desk", o)],
   ["the chosen expiry opens out of sight", /outside its row/, GLANCE, "row.scrollLeft = left === null ? a - (room - on.offsetWidth) / 2 : clamp(left, a + on.offsetWidth - room, a);", "", (o) => first("phone", o)],

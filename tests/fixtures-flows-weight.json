@@ -26,5 +26,7 @@
 "watch":{"js":[331485,106469],"css":[410594,75341],"later":[301121,92695],"laterCss":[71741,14325],"html":[24476,6062]},
 "waterfall":{"js":[359384,112252],"css":[421290,77674],"later":[210512,66951],"laterCss":[57793,11610],"html":[27334,6840]}
 },
-"raises":[]
+"raises":[
+{"on":"2.76.0","why":"Status says in a sentence what each of its switches does; twenty-four printed a bare dash.","pages":{"status":{"js":[1726,483],"css":[369,65],"later":[78,17],"html":[-330,-82]}}}
+]
 }

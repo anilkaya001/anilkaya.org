@@ -48,12 +48,14 @@
   .flows-body[data-lux="1"] .ft-glance[data-glance="on"][data-lite] { --ft-cards-h: clamp(180px, 22dvh, 300px); --ft-main-h: max(320px, calc(100dvh - var(--bar-h) - var(--ft-strip-h) - var(--ft-cards-h) - 42px)); }
   .flows-body[data-lux="1"] .ft-glance[data-lite] .ftg-cards-in { grid-template-rows: minmax(0, 1fr); height: 100%; }
 }
-@media (min-width: 900px) and (max-width: 1199.98px) {
+@media (min-width: 760px) and (max-width: 1199.98px) {
   .flows-body[data-lux="1"] .lw-among { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: 24px auto minmax(0, 1fr); gap: 2px 12px; }
   .flows-body[data-lux="1"] .lw-among > .lw-told { grid-area: 2 / 1 / 3 / -1; white-space: normal; }
   .flows-body[data-lux="1"] .lw-among > .fb-why { grid-area: 1 / 2; justify-self: end; }
   .flows-body[data-lux="1"] .lw-among > .ft-gbtn { grid-area: 1 / 3; }
   .flows-body[data-lux="1"] .lw-among > .lw-field { grid-area: 3 / 1 / 4 / -1; }
+}
+@media (min-width: 900px) and (max-width: 1199.98px) {
   .flows-body[data-lux="1"] .lw-list { grid-auto-rows: minmax(0, 36px); }
   .flows-body[data-lux="1"] span.lw-q { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-content: center; }
   .flows-body[data-lux="1"] span.lw-q > .lx-plot { order: 3; grid-column: 1 / -1; height: 10px; }

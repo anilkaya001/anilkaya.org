@@ -27,7 +27,6 @@
 .st-tile-v { grid-area: v; justify-content: flex-end; }
 .st-tile-s { grid-area: s; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .st-tabs { flex: none; max-width: 520px; }
-.st-sub { display: none; flex: none; }
 .st-stage { flex: 1; min-height: 0; position: relative; }
 .st-panel { height: 100%; min-height: 0; }
 .st-panel[hidden] { display: none; }
@@ -148,10 +147,6 @@
   .st-stamp, .st-note { display: none; }
   .st-tiles { display: none; }
   .st-tabs { max-width: none; }
-  .st-sub { display: block; }
-  .st-grid, .st-grid-coverage { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
-  #kNightCard { grid-row: auto; }
-  .st-card:not(.is-on) { display: none; }
   .st-engs, .lt-feeds { grid-template-columns: minmax(0, 1fr); }
   .st-kv { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .st-kv dd { margin-bottom: var(--sp-3); }
@@ -162,8 +157,7 @@
 @media (pointer: coarse) {
   .st-again, .st-more, .st-x { min-height: 44px; }
   .st-tabs .ui-seg { min-height: 48px; }
-  .st-tabs .ui-seg-i, .st-sub .ui-seg-i { min-height: 44px; }
-  .st-sub .ui-seg { min-height: 48px; }
+  .st-tabs .ui-seg-i { min-height: 44px; }
 }
 @media (forced-colors: active) {
   .st-card, .st-tile { border: 1px solid CanvasText; }
