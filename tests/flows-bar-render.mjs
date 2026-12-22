@@ -357,6 +357,24 @@ async function today(browser, S, t) {
   await close();
 }
 
+async function four(browser, S, t, { sizes = [[1440, 900], [2560, 1440]] } = {}) {
+  const views = B.viewsOf("tide", "sectors", "flagged", "moves");
+  S.ask = async (body, res, { object }) => object(res, B.answerOf(views));
+  for (const [width, height] of sizes) {
+    const { page, errors, close } = await B.open(browser, S, { width, height }), at = width + " px: ";
+    await askFor(page, "how is the market today");
+    await until(page, () => window.FlowsUI.barAsk && window.FlowsUI.barAsk.stats().state === "done" && document.querySelectorAll("#fxPalA .qb-v").length === 4 && document.querySelector('#fxPalA .qb-v[data-kind="flagged"] svg'));
+    await page.waitForTimeout(200);
+    await shot(page, "four-" + width);
+    const got = await page.evaluate(() => { const v = document.querySelector(".qb-views"), box = v.getBoundingClientRect(), cards = [...v.querySelectorAll(".qb-v")].map((n) => { const r = n.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), r.bottom <= box.bottom + 1.5, n.scrollHeight <= n.clientHeight + 1]; }); return { over: v.scrollHeight - v.clientHeight, cards, cut: [...v.querySelectorAll(".qb-rows :is(.qb-k, .qb-n, b)")].filter((n) => n.offsetParent && n.scrollWidth > n.clientWidth + 1 && getComputedStyle(n).display !== "inline").map((n) => n.textContent) }; });
+    t.ok(got.over <= 1 && got.cards.every((c) => c[2] && c[3]), at + "HOW IS THE MARKET fits one screen, nothing under the fold (" + got.over + " px over; " + JSON.stringify(got.cards) + ")");
+    t.eq([new Set(got.cards.map((c) => c[0])).size, new Set(got.cards.map((c) => c[1])).size], [2, 2], at + "two by two");
+    t.eq(got.cut, [], at + "and no contract, name or figure in it is cut short");
+    t.eq(errors, [], at + "no error");
+    await close();
+  }
+}
+
 async function onward(browser, S, t) {
   reply(S, "name");
   const { page, close } = await B.open(browser, S);
@@ -601,6 +619,7 @@ const PLANTS = [
   ["the follow-up sent without being asked", light, { "flows-bar-define.js": [["UI.shell.openPalette(q); }", "UI.shell.openPalette(q); window.FlowsUI.bar.ask(q); }"]] }],
   ["the row's link followed when a figure is asked about", light, { "flows-bar.js": [["const [x, y, n] = [e.clientX, e.clientY, e.target];\n      e.preventDefault();\n      e.stopPropagation();", "const [x, y, n] = [e.clientX, e.clientY, e.target];"]] }],
   ["the place among names turned round", light, { "flows-bar-define.js": [["among = p.pct + \"% of \"", "among = (100 - p.pct) + \"% of \""]] }],
+  ["contracts squeezed out by their side bars", (b, S, t) => four(b, S, t, { sizes: [[2560, 1440]] }), { "flows-bar-ask.css": [["  .qb-pair.is-fl .qb-side { display: none; }\n", ""], ["  .qb-pair.is-fl .qb-rows > li { grid-template-columns: 78px minmax(0, 1fr) 60px; }\n", ""]] }],
   ["a tide that fills the whole width before the close", today, { "flows-bar-views.js": [["to = Math.max(num(v.to) ?? last[0], last[0]), x = C.lin(from, to, 2, w - right);", "to = last[0], x = C.lin(from, to, 2, w - right);"]] }],
   ["every sector's bar on the bullish side", today, { "flows-bar-ask.css": [[".qb-z > i[data-tone=\"down\"] { right: 50%; left: auto;", ".qb-z > i[data-tone=\"down\"] { "]] }],
   ["a live reading drawn at the close's height", dated, { "flows-bar-views.js": [["cy: fx(y(now)), r: 4", "cy: fx(y(thirty.iv)), r: 4"]] }],
@@ -610,7 +629,7 @@ const PLANTS = [
   ["the long press that also opens the row", press, { "flows-bar.js": [["if (P.held) { P.held = false; e.preventDefault(); e.stopPropagation(); return; }", ""], ["P.held = window.FlowsUI.define.at(n);", "P.held = false; window.FlowsUI.define.at(n);"]] }],
 ];
 
-const CASES = [["finder", FINDER], ["answer", ANSWER], ["explain", EXPLAIN], ["kinds", [["kinds", kinds], ["dated", dated], ["today", today]]]], half = Math.ceil(PLANTS.length / 2);
+const CASES = [["finder", FINDER], ["answer", ANSWER], ["explain", EXPLAIN], ["kinds", [["kinds", kinds], ["dated", dated], ["today", today], ["four", four]]]], half = Math.ceil(PLANTS.length / 2);
 const want = PART === 0 ? CASES.flatMap((x) => x[1]) : PART <= CASES.length ? CASES[PART - 1][1] : [], planted = PART === 0 ? PLANTS : PART === 5 ? PLANTS.slice(0, half) : PART === 6 ? PLANTS.slice(half) : [];
 const browser = await B.browserFor(), lost = [];
 try {

@@ -44,7 +44,7 @@ function battery(D) {
   for (const [label, k] of PRINTED) same(D.keyOfLabel(label), k, "the printed label \u201c" + label + "\u201d");
   same([D.keyOfLabel("Weather"), D.keyOfLabel(""), D.keyOfLabel(null), D.keyOf("weather"), D.keyOf("__proto__"), D.askable("constructor"), D.askable("weather", W.A)], [null, null, null, null, null, null, null], "a label the site does not define is not explained");
   for (const [k, d] of all) if (d.col && !["chg", "ivdays"].includes(k)) check(D.keyOf(d.col) !== null, k + ": a view's column finds a definition (" + d.col + ")");
-  same([D.askable("iv30", W.A), D.askable("iv30"), D.askable("tide", W.A)], ["Is " + W.A + " vol rich?", "Which names have the highest implied volatility?", "Are takers buying or selling today?"], "the question it offers is about the name it stands on, else about the market");
+  same([D.askable("iv30", W.A), D.askable("iv30"), D.askable("tide", W.A)], ["Is " + W.A + " vol rich?", "Which names have the highest implied volatility?", "How is the tide today?"], "the question it offers is about the name it stands on, else about the market");
   for (const [selector, k] of D.PLACES) {
     check(Object.hasOwn(D.DEFS, k), "the place " + selector + " is defined");
     for (const part of selector.split(",")) { const last = /([#.])([A-Za-z][\w-]*)(?:\[[^\]]*\])?$/.exec(part.trim()); check(last && PAGES.includes(last[2].toLowerCase()), "the place " + part.trim() + " is on a page"); }
