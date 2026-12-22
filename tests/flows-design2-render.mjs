@@ -14,7 +14,7 @@ import { census, censusFaults } from "./lib/optics-world.mjs";
 import * as G from "../shared/flows-g2.js";
 import { buildGlass, parseRules, spreadIs, GLASS_LENSES, GLASS_RIMS } from "../scripts/build-flows-glass.mjs";
 import { fakeD1 } from "./lib/d1-fake.mjs";
-import { audit, focusAudit, pressTab, PHONE, scrollsAt, sheetProblems, tabNames, TABLISTS, VIEWPORTS } from "./lib/design2-audit.mjs";
+import { audit, focusAudit, pressTab, PHONE, PHONE_LIST, scrollsAt, sheetProblems, tabNames, TABLISTS, VIEWPORTS } from "./lib/design2-audit.mjs";
 import { measureText, low } from "./lib/glass-world.mjs";
 import { loadMutated } from "./truth/mutants.mjs";
 
@@ -45,6 +45,7 @@ const GROUND = /\n<canvas class="fx-ground" id="fxGround" aria-hidden="true" dat
 const DOOR = /\n<canvas class="fx-door" aria-hidden="true"[^>]*><\/canvas>/;
 const FOOT = /<footer class="fx-door-f">[\s\S]*?<\/footer>\n/;
 const PIN = /<button type="button" class="fx-pin" id="fxPin"[\s\S]*?<\/button>/;
+const SCREENER = /\n {6}<a href="\/flows\/screen\/" data-screen-nav><svg[\s\S]*?<\/svg><span class="rail-label">Screener<\/span><\/a>/;
 const LEAD = /\s*<div class="fx-bar-lead hm-head" id="hmHead">[\s\S]*?<\/div>/;
 const SKY = [/\n<i class="fx-sky" id="fxSky"[^>]*><\/i>/, /<button type="button" class="fx-sky-b" id="fxSkyB"[\s\S]*?<\/button>\s*/, /\s*<div class="lx-line" id="fxSkyL"[\s\S]*?<\/div>/, /<i hidden data-defer="sky" data-src="[^"]+"><\/i>\n/];
 const PIECES = [/\n<script src="\/assets\/js\/flows-lux(?:-(?:table|home|name|macro))?\.js\?v=\d+" defer><\/script>/g, /<script src="\/assets\/js\/flows-(?:glass|door)\.js\?v=\d+" defer><\/script>\n/g, /<i hidden data-defer="(?:sheets|wall)" data-src="[^"]+" data-css="[^"]+"><\/i>\s*/g];
@@ -103,7 +104,7 @@ const frame = (html) => { const i = html.indexOf("<main"), j = html.indexOf("</m
   eq(ALL.filter((spec) => !DESIGN_PAGES.includes(designPageOf(render(spec)))).map((s) => s.id), [], "NO FLOWS PAGE IS LEFT IN THE CURRENT DESIGN WITH THE SWITCH ON");
 }
 
-const OPEN = { FLOWS_MOVES: "on", FLOWS_ROTATION: "on", FLOWS_LEDGER: "on", FLOWS_FLOWLAB: "on", FLOWS_POSITIONING: "on", FLOWS_MACRO: "on" };
+const OPEN = { FLOWS_MOVES: "on", FLOWS_ROTATION: "on", FLOWS_SCREEN: "on", FLOWS_LEDGER: "on", FLOWS_FLOWLAB: "on", FLOWS_POSITIONING: "on", FLOWS_MACRO: "on" };
 const routes = (rows) => {
   const table = createRouter(rows({
     currentFlowsUser: async (request) => { const who = request.headers.get("X-Test-User"); return who ? { username: who } : null; },
@@ -121,6 +122,7 @@ const routes = (rows) => {
 };
 const PATHS = ["/flows/login/", ...FLOWS_PAGE_SLUGS.map((s) => "/flows/" + (s ? s + "/" : "")), ...FLOWS_PUBLIC_SLUGS.map((s) => "/flows/" + s + "/")];
 
+const NEW_ALONE = ["/flows/screen/"];
 const FIN = /\n  <i hidden data-defer="fin" data-src="[^"]+" data-css="[^"]+" id="ftFin"><\/i>/;
 
 async function routeFailures(rows) {
@@ -132,6 +134,13 @@ async function routeFailures(rows) {
     for (const pathname of PATHS) {
       for (const user of [null, "member", "anilkaya"]) {
         const base = await call(pathname, user, OPEN);
+        if (user && NEW_ALONE.includes(pathname)) {
+          const drawn = await call(pathname, user, { ...OPEN, FLOWS_DESIGN: "2" });
+          for (const value of [undefined, "1", "off"]) if (!/^refused 404 /.test(await call(pathname, user, { ...OPEN, FLOWS_DESIGN: value }))) fails.push(`${pathname} as ${user}: a page the new design alone has was served with FLOWS_DESIGN=${value}`);
+          if (!drawn.includes(' data-design="2" data-lux="1"') || !DESIGN_PAGES.includes(designPageOf(drawn))) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 did not serve the page the new design alone has`);
+          if ((await call(pathname, user, { ...OPEN, FLOWS_DESIGN: "owner" })) !== (user === "anilkaya" ? drawn : base)) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=owner is not the owner's alone`);
+          continue;
+        }
         for (const value of ["1", "", "on", "off", "two", "20"]) {
           if (await call(pathname, user, { ...OPEN, FLOWS_DESIGN: value }) !== base) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=${JSON.stringify(value)} moved the page`);
         }
@@ -139,12 +148,17 @@ async function routeFailures(rows) {
         const key = designPageOf(base);
         const listed = DESIGN_PAGES.includes(key);
         const all = await call(pathname, user, { ...OPEN, FLOWS_DESIGN: "2" });
+        const plain = await call(pathname, user, { ...OPEN, FLOWS_DESIGN: "2", FLOWS_SCREEN: "off" });
         if ((all !== base) !== listed) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 ${listed ? "left a listed page in the current design" : "changed a page that is not listed"}`);
         const bento = all.includes(" data-bento");
         if ((key === "overview" && all !== base) !== bento) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 ${bento ? "served the bento where Home is not" : "served Home without the bento"}`);
         const fin = FIN.test(all);
         if ((key === "ticker" && all !== base) !== fin) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 ${fin ? "declared the financials group off a name's page" : "served a name's page without its financials group"}`);
-        if (bento ? homeFrame(undo(all)) !== homeFrame(base) || all.includes('id="hmAlerts"') || all.includes('id="ccVerdict"') : undo(all).replace(FIN, "") !== base) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 changed more than the attribute, the links, the rail's pin, on Home the stage, its title and its own files and, on a name's page, the financials group`);
+        if (bento ? homeFrame(undo(plain)) !== homeFrame(base) || plain.includes('id="hmAlerts"') || plain.includes('id="ccVerdict"') : undo(plain).replace(FIN, "") !== base) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 changed more than the attribute, the links, the rail's pin, on Home the stage, its title and its own files and, on a name's page, the financials group`);
+        if (plain.includes("/flows/screen/")) fails.push(`${pathname} as ${user}: the Screener is named with its own switch off`);
+        const rest = all.replace(SCREENER, ""), named = pathname === "/flows/about/" || (pathname === "/flows/atlas/" && user !== null);
+        if (named ? rest === plain || !rest.includes(">Screener<") : rest !== plain) fails.push(`${pathname} as ${user}: the Screener's switch did not add its row in the rail and its place among all pages, and nothing else`);
+        if (listed && all.includes('id="fxSide"') !== SCREENER.test(all)) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 ${SCREENER.test(all) ? "names the Screener on a page with no rail" : "left the Screener out of the rail"}`);
         if (listed && all.includes('id="fxSide"') !== PIN.test(all)) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 ${PIN.test(all) ? "pinned a page with no rail" : "left a rail without its pin"}`);
         const mine = await call(pathname, user, { ...OPEN, FLOWS_DESIGN: "owner" });
         const signedInOwner = user === "anilkaya" && !base.includes('<main class="flows-auth"') && !base.includes('<main class="fx-doc"');
@@ -158,7 +172,7 @@ async function routeFailures(rows) {
 }
 
 {
-  eq(await routeFailures(flowsPageRows), [], "THROUGH THE ROUTE TABLE, FOR EVERY PAGE AND CALLER: 1, an empty value, on, off and a misspelling are byte for byte the page with no switch; 2 changes exactly the listed pages by one attribute and the design links, the pin in the rail's head, on Home the stage, its title and its own files and, on a name's page, the declaration of its financials group; owner reaches a signed-in owner alone, and never the public pages, which read no session");
+  eq(await routeFailures(flowsPageRows), [], "THROUGH THE ROUTE TABLE, FOR EVERY PAGE AND CALLER: 1, an empty value, on, off and a misspelling are byte for byte the page with no switch; 2 changes exactly the listed pages by one attribute and the design links, the pin in the rail's head, the Screener's row in the rail, on Home the stage, its title and its own files and, on a name's page, the declaration of its financials group; owner reaches a signed-in owner alone, and never the public pages, which read no session");
   const wrongRoute = [
     ["the shipped value 1 turns the design on", [['return mode === "2" || (mode === "owner" && owner === true);', 'return mode === "1" || mode === "2" || (mode === "owner" && owner === true);']]],
     ["owner opens the design to members", [['return mode === "2" || (mode === "owner" && owner === true);', 'return mode === "2" || mode === "owner";']]],
@@ -167,6 +181,8 @@ async function routeFailures(rows) {
     ["Home keeps the current stage under the switch", [["net: homeNet(env, owner), design: designOn(env, owner) })", "net: homeNet(env, owner), design: false })"]]],
     ["a name's page served without its financials group under the switch", [["research: researchOn(env, owner), design: designOn(env, owner), bars:", "research: researchOn(env, owner), design: false, bars:"]]],
     ["the rail's pin is never served", [["railShell(dressed(sideShell(owner ? ownerNav(railed) : railed, cookie), env, owner), cookie)", "dressed(sideShell(owner ? ownerNav(railed) : railed, cookie), env, owner)"]]],
+    ["the rail names the Screener in the current design", [["const screenOpen = (env, owner) => designOn(env, owner) && pageGateOpen(", "const screenOpen = (env, owner) => pageGateOpen("]]],
+    ["the Screener is served in the current design", [["if (session && page.drawn && !designOn(env, isOwner(env, session.username))) throw HttpError.of(\"not_found\");", ""]]],
     ["the sky is served with the switch off", [["skyShell(railShell(", "((page) => page.replace('<button type=\"button\" class=\"ui-fresh\" id=\"fxFresh\"', '<i class=\"fx-sky\" id=\"fxSky\"></i><button type=\"button\" class=\"ui-fresh\" id=\"fxFresh\"'))(railShell("]]],
     ["a signed-out visitor gets the new sign-in page under owner", [["if (!session) return html(dressed(FLOWS_PAGES.loginPage(), env, false));", "if (!session) return html(dressed(FLOWS_PAGES.loginPage(), env, true));"]]],
   ];
@@ -259,7 +275,8 @@ function layoutFaults(m, spec, width, errors) {
   if (m.h1 !== 1) bad.push(`${m.h1} h1 elements`);
   if (m.sw > m.iw) bad.push(`horizontal scroll of ${m.sw - m.iw}px`);
   if (!scrollsAt(spec.id, width) && m.sh > m.ih + 1) bad.push(`page scroll of ${m.sh - m.ih}px on a one-screen page`);
-  if (width < PHONE && m.rolls.length) bad.push(`a scroll inside the phone's one column: ${m.rolls.slice(0, 3).join(" | ")}`);
+  const rolls = PHONE_LIST[spec.id] ? m.rolls.filter((r) => !r.includes(PHONE_LIST[spec.id] + " ")) : m.rolls;
+  if (width < PHONE && rolls.length) bad.push(`a scroll inside the phone's one column: ${rolls.slice(0, 3).join(" | ")}`);
   if (m.clipped.length) bad.push(`clipped: ${m.clipped.slice(0, 3).join(" | ")}`);
   if (m.small.length) bad.push(`targets under 24px: ${m.small.slice(0, 4).join(" | ")}`);
   if (errors.length) bad.push(`page error: ${errors[0]}`);

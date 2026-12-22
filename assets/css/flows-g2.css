@@ -569,6 +569,21 @@
     &.flows-body[data-lux="1"] .sw-days > i { corner-shape: superellipse(1.6); border-radius: 1px; }
     &.flows-body[data-lux="1"] .sw-days > i::before { corner-shape: round; border-radius: 50%; }
     &.flows-body[data-lux="1"] .nb-tag { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
+    .sc-box { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
+    .sc-box kbd { corner-shape: superellipse(1.6); border-radius: 3px; }
+    .sc-chip { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
+    .sc .sc-act { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
+    .sc-th::after { corner-shape: superellipse(1.6); border-radius: 1.5px; }
+    .sc-plot canvas:focus-visible { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
+    .sc-p .dt { corner-shape: round; border-radius: 50%; }
+    @media (max-width: 899.98px) {
+      .sc .sc-pill { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
+      .sc-acts { corner-shape: superellipse(1.6); border-radius: var(--lx-r); }
+      .sc .sc-act { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
+    }
+    @media (pointer: coarse) {
+      .sc-th::after { corner-shape: superellipse(1.6); border-radius: 3.5px; }
+    }
     &.flows-body[data-lux="1"] .ls svg:focus-visible { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
     &.flows-body[data-lux="1"] .ls-bar { corner-shape: superellipse(1.6); border-radius: 2px; }
     &.flows-body[data-lux="1"] tr[data-lead] .ls-pick b::after { corner-shape: round; border-radius: 50%; }
@@ -1368,6 +1383,21 @@
     &.flows-body[data-lux="1"] .sw-days > i { border-radius: 1px; --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .sw-days > i::before { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .nb-tag { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    .sc-box { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    .sc-box kbd { border-radius: 3px; --g2-k: initial; --g2-f: initial; }
+    .sc-chip { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    .sc .sc-act { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    .sc-th::after { border-radius: 1.5px; --g2-k: initial; --g2-f: initial; }
+    .sc-plot canvas:focus-visible { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    .sc-p .dt { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
+    @media (max-width: 899.98px) {
+      .sc .sc-pill { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+      .sc-acts { border-radius: var(--lx-r); --g2-k: initial; --g2-f: initial; }
+      .sc .sc-act { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    }
+    @media (pointer: coarse) {
+      .sc-th::after { border-radius: 3.5px; --g2-k: initial; --g2-f: initial; }
+    }
     &.flows-body[data-lux="1"] .ls svg:focus-visible { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .ls-bar { border-radius: 2px; --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] tr[data-lead] .ls-pick b::after { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
@@ -1474,6 +1504,12 @@
     &.flows-body[data-lux="1"] .pw-host .lx-ts:focus-visible { --g2-o: -2px; }
     &.flows-body[data-lux="1"] .am-t:focus-visible { --g2-o: -2px; }
     &.flows-body[data-lux="1"] .nb-tag:focus-visible { --g2-o: 0px; }
+    .sc-box:focus-within { --g2-o: 0px; }
+    &.flows-body .sc .sc-t:focus-visible, &.flows-body .sc .sc-gi:focus-visible, &.flows-body .sc .sc-hb:focus-visible, &.flows-body .sc .sc-tk:focus-visible, &.flows-body .sc .sc-pl:focus-visible, &.flows-body .sc .sc-scr:focus-visible, &.flows-body .sc .sc-ld .sc-kb:focus-visible { --g2-o: -2px; }
+    .sc-plot canvas:focus-visible { --g2-o: -2px; }
+    @media (forced-colors: active) {
+      .sc-t tbody tr[aria-selected="true"] { --g2-o: -2px; }
+    }
     &.flows-body[data-lux="1"] .ls svg:focus-visible { --g2-o: 2px; }
     &.flows-body[data-lux="1"] .lw-r:focus-visible, &.flows-body[data-lux="1"] .lw-ch:focus-visible, &.flows-body[data-lux="1"] .lw-more:focus-visible { --g2-o: -2px; }
     &.flows-body[data-lux="1"] .ak-compose.is-docked .ak-ask-row:focus-within { --g2-o: 0px; }

@@ -73,6 +73,28 @@ function market() {
   }).join("");
 }
 
+export function screenCloud(seed = 29) {
+  const z = normals(seed);
+  return Array.from({ length: 90 }, () => { const a = z(), b = -0.45 * a + 0.9 * z(); return { a: clamp(a, -2.6, 2.6), b: clamp(b, -2.6, 2.6) }; });
+}
+export const SCREEN_ASK = Object.freeze({ a: -0.35, b: 0.2 });
+const asked = (d) => d.a < SCREEN_ASK.a && d.b > SCREEN_ASK.b;
+export function screenBins(key, count = 16) {
+  const bins = Array.from({ length: count }, () => ({ all: 0, held: 0 }));
+  for (const d of screenCloud()) { const bin = bins[Math.min(count - 1, Math.floor((d[key] + 2.6) / 5.2 * count))]; bin.all++; if (asked(d)) bin.held++; }
+  return bins;
+}
+function screen() {
+  const cloud = screenCloud(), x = (v) => 214 + v * 35, y = (v) => 90 - v * 28;
+  const strip = (key, foot) => {
+    const bins = screenBins(key), top = Math.max(...bins.map((b) => b.all)), tall = (n) => n / top * 50, up = (k) => bins.map((b, i) => (b[k] ? `M${20 + i * 6} ${foot}v${n1(-tall(b[k]))}` : "")).join("");
+    return path("ab-r", `M16 ${foot}H114`) + path("ab-t", up("all")) + lit(up("held"));
+  };
+  const ring = (r) => (d) => `M${n1(x(d.a) - r)} ${n1(y(d.b))}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
+  return strip("a", 80) + strip("b", 158) + path("ab-k", `M${n1(x(SCREEN_ASK.a))} 14V166M124 ${n1(y(SCREEN_ASK.b))}H306`) + path("ab-p", cloud.filter((d) => !asked(d)).map(ring(1.4)).join("")) +
+    path("ab-o ab-w", cloud.filter(asked).map(ring(5)).join("")) + path("ab-d ab-w", cloud.filter(asked).map(ring(1.9)).join(""));
+}
+
 export function moveDots(seed = 17) {
   const z = normals(seed);
   return Array.from({ length: 120 }, () => {
@@ -251,7 +273,7 @@ function waterfall() {
   return parts + strong.map((s) => { const y = s.y + 6 + 20 * s.score; return lit(`M${n1(s.x)} ${n1(s.y)}V${n1(y)}`, "u") + dot(s.x, y, 2.2, "u"); }).join("");
 }
 
-const DRAW = Object.freeze({ home, waterfall, boards, market, moves, rotation, flowlab, ledger, macro, events, political, positioning, ticker, strategy, desk, ask });
+const DRAW = Object.freeze({ home, waterfall, boards, screen, market, moves, rotation, flowlab, ledger, macro, events, political, positioning, ticker, strategy, desk, ask });
 
 export const TOOLS = Object.freeze([
   ["ticker", "Ticker", "One name: price, dealer gamma, volatility, flow and a written reading."],
@@ -259,6 +281,7 @@ export const TOOLS = Object.freeze([
   ["market", "Market", "Where the session's premium went, by class, sector and index."],
   ["waterfall", "Waterfall", "Option prints scored by a stated rule as they print. A flag is a shape in the prints, not a claim about who traded."],
   ["boards", "Boards", "Names whose flow leans bullish or bearish, and those that nearly qualified (the Watchlist)."],
+  ["screen", "Screener", "Every name against every stored measure, by a drag or by one typed sentence."],
   ["moves", "Moves", "Every move against the name's typical day and the day its options implied."],
   ["rotation", "Rotation", "Twelve funds by price: how far from their norm, and how fast."],
   ["flowlab", "Flow Lab", "The contracts behind a name's flow: strikes, minutes, prints and venues."],

@@ -47,6 +47,7 @@
 .flows-body[data-lux="1"] .ln-sig > .lx-fam { flex: 1; margin: 6px 0 2px; }
 .flows-body[data-lux="1"] .ft-gbtn { height: 28px; padding: 0 10px; border-radius: var(--lx-r-ctl); background: none; box-shadow: none; color: var(--label-2); font: 400 13px / 1 var(--font-text); }
 .flows-body[data-lux="1"] .ft-gbtn:hover { background: var(--fill-3); color: var(--label-1); }
+.flows-body[data-lux="1"] .lw-sift { display: inline-flex; align-items: center; margin-left: -8px; text-decoration: none; }
 .flows-body[data-lux="1"] .ft-gbtn .fb-n { margin-left: 5px; color: var(--label-3); font-weight: 400; }
 .flows-body[data-lux="1"] .ft-gchart, .flows-body[data-lux="1"] .ft-rail { padding: 12px var(--lx-in); gap: 8px; }
 .flows-body[data-lux="1"] .ft-gchart-h > h2 { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

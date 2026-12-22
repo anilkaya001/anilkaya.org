@@ -37,6 +37,8 @@ const global = (key, over = {}) => product(key, "global", { key, ...over });
 
 const GLOBALS = [
   global("universe", { level: "L0", capBytes: 124 * 1024, required: ["n", "t", "cols", "units"] }),
+  global("universe-prev", { level: "L0", cadence: "previous", capBytes: 124 * 1024, targetByMin: null, dueByMin: null, required: ["sessionDate", "n", "t", "cols", "units"] }),
+  global("universe-x", { capBytes: 90 * 1024, required: ["v", "sessionDate", "generatedAt", "status", "n", "of", "t", "cols", "units", "counts"] }),
   global("roster", { level: "L0", required: ["depth", "session", "sessionDate"] }),
   global("meta", { level: "L0", required: ["sessionDate", "stages"] }),
   global("board:long", { required: ["rows", "sessionDate", "side"] }),
