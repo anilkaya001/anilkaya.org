@@ -278,7 +278,8 @@
       p.as("rail", { from: null }).hairline(x0, ry, x1, ry, { k: b.bare ? 0 : 0.28 });
       p.hairline(middle, ry - 5 * p.z, middle, ry + 5 * p.z, { k: b.bare ? 0 : 0.6, tone: "ice" });
       const right = s.theta < TRUTH ? s.seen : 0;
-      p.label("truth", X(TRUTH) + 8, y - 2, "truth", { quiet: true, k: right }).label("true", X(TRUTH) - 8, y - 2, "truth", { quiet: true, align: "r", k: s.seen - right });
+      p.label("truth", X(TRUTH) + 8, y - 2, "truth", { quiet: true, k: right });
+      p.label("true", X(TRUTH) - 8, y - 2, "truth", { quiet: true, align: "r", k: s.seen - right });
       p.label("left", b.x, b.foot, "equal", { hot: s.trust < 0.25 });
       p.label("right", b.x + b.w, b.foot, b.phone ? "best" : "best alone", { align: "r", hot: s.trust > 0.75 });
     },

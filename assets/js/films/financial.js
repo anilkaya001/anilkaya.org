@@ -230,7 +230,8 @@
     },
     figure: (s) => per(s.next),
     say: (s) => "After a day of " + (s.value > 0 ? "+" : "") + per(simple(s.value)) + ", the band reaches down to " + per(s.next) + ".",
-    note: (s) => (s.lift > 0.5 ? "One curve a day, all of one area: calm days tall, wild days flat. Each" : "Two deviations. Each day\u2019s band") + " knows only the days before it.",
+    note: (s) => (s.lift > 0.5 ? "One curve a day, all of one area: calm days tall, wild days flat. Each" : "Two deviations. Each day\u2019s band")
+      + " knows only the days before it.",
     draw(p, s, b) {
       const { at, X } = bandBox(s, b), last = s.from + VIEW, w = (b.phone ? 0.55 : clamp(b.w / VIEW * 0.16, 0.8, 1.5)) * p.z;
       const line = { tone: "ice", k: mix(0.78, 0.34, s.lift), w: (b.phone ? 0.95 : 1.25) * mix(1, 0.7, s.lift), upto: s.open }, low = mix(1, 0.7, s.lift);
@@ -247,14 +248,16 @@
       p.as("up", { from: null }).path(edge(1, s.sig), line);
       p.as("low", { from: null }).path(edge(-1, s.sig), line);
       p.as("veil", { from: null });
-      const step = b.small ? 2.5 : 1, rows = b.small ? 18 : 22;
+      const step = b.small ? 2.5 : 1, rows = b.small ? 18 : 22, zs = each(rows + 1, (j) => REACH * (2 * j / rows - 1)), high = zs.map(bell);
+      const haze = zs.map((z) => (Math.abs(z - REACH / rows) < WIDE ? 0.085 : 0)), body = zs.map((z) => bell(z - REACH / rows));
       for (let i = 0; i < VIEW / step; i++) {
-        const t = s.from + Math.floor(i * step), k = i * step <= VIEW * s.open ? 1 : 0, week = i * step % WEEK ? 0.25 : 1.5;
-        for (let j = 0, [u0, y0] = on(t, -REACH, s.sig); j < rows; j++) {
-          const z = REACH * (2 * (j + 1) / rows - 1), m = z - REACH / rows, [u1, y1] = on(t, z, s.sig);
-          const core = k * mix(Math.abs(m) < WIDE ? 0.085 : 0, week * 0.95 * bell(m) * (0.25 + 0.75 * Math.min(1, s.calm / s.sig[t])), s.lift);
-          p.mark(u0, y0, u1, y1, 0.6 * p.z, core, 0.14 * core, 0, 1, 0);
-          u0 = u1; y0 = y1;
+        const t = s.from + Math.floor(i * step), sd = s.sig[t], x = X(t), k = i * step <= VIEW * s.open ? 1 : 0;
+        const week = i * step % WEEK ? 0.2375 : 1.425, sure = week * (0.25 + 0.75 * Math.min(1, s.calm / sd));
+        let from = at(x, zs[0] * sd, high[0] * s.calm / sd);
+        for (let j = 1; j <= rows; j++) {
+          const to = at(x, zs[j] * sd, high[j] * s.calm / sd), core = k * mix(haze[j], sure * body[j], s.lift);
+          p.mark(from[0], from[1], to[0], to[1], 0.6 * p.z, core, 0.14 * core, 0, 1, 0);
+          from = to;
         }
       }
       p.as("crest", { from: null }).path(each(VIEW, (i) => on(s.from + i, 0, s.sig)), { tone: "ice", k: 0.85 * s.lift, w: b.phone ? 1 : 1.4 });
@@ -264,7 +267,8 @@
       const word = per(s.next) + " the day after", aside = b.phone ? s.lift : 0, end = on(last - 1, -REACH, s.sig)[1];
       p.label("next", x1 + arm + 5, y1, word, { mid: true, tone: "ice", k: s.open * clamp(1 - 4 * aside, 0, 1) });
       p.label("after", b.x + b.w, y1 + 30, word, { tone: "ice", align: "r", k: clamp(4 * aside - 3, 0, 1) });
-      p.label("left", b.x, b.foot, "day " + fixed(s.from + 1)).label("right", b.x + b.w, mix(b.foot, end + (b.phone ? 36 : 10), s.lift), "day " + fixed(last), { align: "r" });
+      p.label("left", b.x, b.foot, "day " + fixed(s.from + 1));
+      p.label("right", b.x + b.w, mix(b.foot, end + (b.phone ? 36 : 10), s.lift), "day " + fixed(last), { align: "r" });
     },
     touch: {
       key: "value", min: -0.12, max: 0.12, step: 0.005, back: true, after: 7900, label: "The worst day\u2019s return", hint: "Take the worst day and pull it",

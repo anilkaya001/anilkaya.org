@@ -271,13 +271,15 @@
     for (let t = 0; t < DAYS; t++) p.point(...at(X(Math.max(first - 2, t)), val(t)), { r: b.phone ? 1.3 : 1.9, core: t >= first ? 1.1 * old : 0, glow: 0 });
     p.as("past", { from: after ? undefined : "fit" }).path(each(back + 1, (i) => at(X(first + i), val(first + i))), { k: 0.54 * old, w: fine(b) });
     const fair = (b.phone ? 3.4 : 5) * p.z, per = Math.max(3, Math.round(pitch / fair)), cols = FAN * per, rows = b.phone ? 24 : 30;
+    const zs = each(rows + 1, (j) => -3 + 6 * j / rows), highs = zs.map(bell), body = zs.map((z, j) => bell(-3 + 6 * (j - 0.5) / rows));
     p.as("fan", { from: after ? undefined : null, lag: after ? 0 : 0.7, by: "x" });
     for (let i = 1; i <= cols; i++) {
       const x = x0 + i * pitch / per, a = ahead(f, today, i / per), lit = clamp(s.open * (cols + 12) - i, 0, 12) / 12 * dim;
-      const light = pitch / per / fair * mix(1, i < per ? 0 : i % per ? 0.35 : 1.8, lift);
-      const slice = (j) => { const z = -3 + 6 * j / rows; return at(x, a.mean + z * a.sd, high(z, a.sd)); };
-      for (let j = 0, [u0, y0] = slice(0); j < rows; j++) {
-        const [u1, y1] = slice(j + 1), d = bell(-3 + 6 * (j + 0.5) / rows) * Math.min(1.2, one / a.sd) * lit * light;
+      const light = pitch / per / fair * mix(1, i < per ? 0 : i % per ? 0.35 : 1.8, lift), sure = one / a.sd;
+      const slice = (j) => at(x, a.mean + zs[j] * a.sd, highs[j] * Math.min(1, sure));
+      let [u0, y0] = slice(0);
+      for (let j = 1; j <= rows; j++) {
+        const [u1, y1] = slice(j), d = body[j] * Math.min(1.2, sure) * lit * light;
         const on = Math.min(y0, y1) > b.y - 12 && Math.max(y0, y1) < b.y + b.h + 8 ? d : 0;
         p.mark(u0, y0, u1, y1, (b.phone ? 0.8 : 0.95) * p.z, 0.72 * on, 0.05 * on, 0, 1, 0);
         u0 = u1; y0 = y1;
@@ -307,7 +309,8 @@
     p.label("now", now, mix(b.foot, root + 16, lift), "today", { align: "c", hot: true });
     p.label("right", mix(b.x + b.w, last + 32, lift), mix(b.foot, floor + 16, lift), "in " + FAN + " days", { align: "r" });
     const rise = clamp(at(0, day[3].mean + s.z95 * day[3].sd)[1], b.y + 12, b.y + b.h - 12);
-    p.label("edge", X(T + 3) - 9, rise, "95% range", { align: "r", mid: true, tone: "ice", k: seen * s.open * clamp(1 - 4 * lift, 0, 1) * clamp((root - rise - 20) / 12, 0, 1) });
+    const room = clamp((root - rise - 20) / 12, 0, 1), flat = clamp(1 - 4 * lift, 0, 1);
+    p.label("edge", X(T + 3) - 9, rise, "95% range", { align: "r", mid: true, tone: "ice", k: seen * s.open * flat * room });
     return { X, Y: (v) => at(0, v)[1], T };
   }
 
@@ -319,7 +322,8 @@
     say: (s) => (s.held
       ? "Today at " + signed(s.today, 1) + " puts tomorrow between " + signed(s.next.lo, 1) + " and " + signed(s.next.hi, 1) + "."
       : "The forecast fades to the average while the doubt opens."),
-    note: (s) => (s.lift > 0.5 ? "Each day\u2019s bell holds all its chance: the wider, the lower." : MAY + " futures the model allows.") + " The estimate\u2019s own error is left out.",
+    note: (s) => (s.lift > 0.5 ? "Each day\u2019s bell holds all its chance: the wider, the lower." : MAY + " futures the model allows.")
+      + " The estimate\u2019s own error is left out.",
     draw(p, s, b) {
       field(p, s, b, s.today, false);
       p.me(...relief(s, b, s.lift).at(fanBox(b).x0, s.today));
