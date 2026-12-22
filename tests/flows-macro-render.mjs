@@ -34,7 +34,8 @@ async function monitor(o, p = PAY) {
   const bad = new Bad(), rows = await tableOf(o.page, "#mcMonB"), groups = wanted(p);
   bad.is(rows.filter((r) => r.band).map((r) => r.band), groups.map((g) => g[0]), "the five bands stand in their order");
   bad.is(rows.filter((r) => !r.band).map((r) => r.t.parts.filter(Boolean)[0]), groups.flatMap((g) => g[1].map((x) => NAME[x[0]])), "each band holds its own series, each by its name");
-  bad.is(rows.filter((r) => !r.band && r.t.parts.filter(Boolean).length > 1).map((r) => r.t.parts.filter(Boolean)[1].split(" ")[0]), groups.flatMap((g) => g[1].map((x) => x[0])), "with its code after it");
+  const codes = groups.flatMap((g) => g[1].map((x) => x[0]));
+  bad.is(rows.filter((r) => !r.band).map((r, i) => { const own = r.t.parts.filter(Boolean)[1]; return own ? own.split(" ")[0] : (NAME[codes[i]] || "").length > 14 ? codes[i] : null; }), codes, "with its code after it, or a long name alone where both do not fit");
   for (const [band, series] of groups) {
     const note = (rows.find((r) => r.band === band) || {}).note || "", days = series.filter((s) => s[2].status === "ok").map((s) => s[2].chg1);
     if (!days.length) { bad.is(note, "not read tonight", band + " says that none of it was read"); continue; }
@@ -238,7 +239,8 @@ async function judged([opts, view, judge], patch = {}, extra = {}) {
 }
 for (const [name, held] of Object.entries(HOLD)) eq(await judged(held), [], name + " holds on the stored board");
 
-const withheld = macroPayload("limited"), empty = macroPayload("failed"), thin = macroPayload("odds-thin"), old = structuredClone(PAY), cut = structuredClone(PAY), few = macroPayload("season-few"), points = structuredClone(PAY);
+const withheld = macroPayload("limited"), empty = macroPayload("failed"), thin = macroPayload("odds-thin"), old = structuredClone(PAY), cut = structuredClone(PAY), few = macroPayload("season-few"), points = structuredClone(PAY), franc = structuredClone(PAY);
+franc.fx.pairs.USDCHF.spark = franc.fx.pairs.USDCHF.spark.map((q, i) => (i ? q : [q[0], q[1] * 0.8]));
 old.economy.unemployment.ageDays = 720;
 points.economy.unemployment = { ...points.economy.unemployment, unit: "Percent", last: ["2026-09-01", 4], prev: ["2026-08-01", 4.1] };
 for (const x of Object.values(cut.futures.products)) if (x.label) x.label = x.label.replace(" 20", " ");
@@ -252,10 +254,11 @@ eq(await judged(HOLD.economy, {}, { payload: old }), [], "a series last read yea
 eq(await judged(HOLD.economy, {}, { payload: points }), [], "a rate changes in points");
 eq(await judged(HOLD.markets, {}, { payload: cut }), [], "a contract stored with a two-digit year is written in full");
 eq(await judged(HOLD.seasons, {}, { payload: few }), [], "a fund with too few years shows no share");
+eq(await judged(HOLD.markets, {}, { payload: franc }), [], "a dollar that gained most is told as the dollar's gain on the franc");
 async function told(o) {
   const bad = new Bad(), rows = (await tableOf(o.page, "#mcSeaB")).map((r) => r.t.parts.filter(Boolean));
   bad.that(rows.length > 9 && rows.every((r) => r.length === 2 && r[1] !== r[0]), "each fund's name stands under its ticker: " + JSON.stringify(rows.filter((r) => r.length !== 2).slice(0, 3)));
-  bad.is(await o.page.evaluate(() => [...document.querySelectorAll("#mcSeaB .lx-tb .lx-tr")].every((r) => { const a = r.querySelector(".lx-tk").getBoundingClientRect(), b = r.querySelector(".lx-tf").getBoundingClientRect(), q = r.getBoundingClientRect(); return b.top >= a.bottom - 1 && b.bottom <= q.bottom && Math.abs(a.left - b.left) < 1; })), true, "in the row, on one edge with it");
+  bad.is(await o.page.evaluate(() => [...document.querySelectorAll("#mcSeaB .lx-tb .lx-tr")].every((r) => { const own = r.querySelector(".lx-tf"); if (!own) return false; const a = r.querySelector(".lx-tk").getBoundingClientRect(), b = own.getBoundingClientRect(), q = r.getBoundingClientRect(); return b.top >= a.bottom - 1 && b.bottom <= q.bottom && Math.abs(a.left - b.left) < 1; })), true, "in the row, on one edge with it");
   return bad.list;
 }
 eq(await judged([{ size: "m" }, "odds", told]), [], "a phone names each fund");
@@ -409,8 +412,8 @@ const PLANTS = [
   ["the zone named Eastern", HOLD.calendar, { [UI]: [['(zone === false ? "" : " TRT")', '(zone === false ? "" : " ET")']] }],
   ["a release an hour off", HOLD.calendar, { [PAGE]: [['f: (n, r) => put(n, F.time(r.at, false)) },', 'f: (n, r) => put(n, F.time(Date.parse(r.at) - 36e5, false)) },']] }],
   ["two readings of one release on two rows", HOLD.calendar, { [HELP]: [['name = tidy(String(r.event).replace(RATE, ""))', "name = tidy(String(r.event))"]] }],
-  ["a phone's funds by ticker alone", [{ size: "m" }, "odds", told], { [HELP]: [["n.classList.add(\"is-over\"); T.cell.name(o).f(n, r, c);", "T.cell.name({ ...o, firm: false }).f(n, r, c);"]] }],
-  ["the dollar's gain told as the other currency's", HOLD.markets, { [PAGE]: [["\"the dollar\" + went(r) + \" on \" + SAID[r.k].replace(\"Swiss \", \"\")", "SAID[r.k] + went(r)"]] }],
+  ["a phone's funds by ticker alone", [{ size: "m" }, "odds", told], { [HELP]: [["n.classList.add(\"is-over\"); c.f(n, r, q);", "T.cell.name({ ...o, firm: false }).f(n, r, q);"]] }],
+  ["the dollar's gain told as the other currency's", HOLD.markets, { [PAGE]: [["\"the dollar\" + went(r) + \" on \" + SAID[r.k].replace(\"Swiss \", \"\")", "SAID[r.k] + went(r)"]] }, { payload: franc }],
   ["a loss told as a gain", HOLD.markets, { [PAGE]: [["(r.q1 < 0 ? \" lost \" : \" gained \")", "(r.q1 < 1 ? \" gained \" : \" lost \")"]] }],
   ["a sentence about the yen when the euro moved most", HOLD.answer, { [PAGE]: [["Math.abs(y.z) - Math.abs(x.z))[0]", "Math.abs(x.z) - Math.abs(y.z))[0]"]] }],
   ["a rate change printed as a relative percent", HOLD.economy, { [PAGE]: [['pt = /percent/i.test(x.unit || "")', "pt = false"]] }, { payload: points }],
@@ -422,7 +425,8 @@ const PLANTS = [
   ["contracts with no side counted as sold", HOLD.markets, { [VIEWS]: [["const side = b.buy[1] + b.sell[1];", "const side = b.buy[1] + b.sell[1] + b.none[1] + b.crossed[1];"]] }],
   ["a settlement with no day", HOLD.markets, { [VIEWS]: [['"settled " + ', '"" && "settled " + ']] }],
   ["an interval drawn on its share alone", HOLD.seasons, { [VIEWS]: [["`M${f1(X(d.lo))} ${y}H${f1(X(d.hi))}M${f1(X(d.lo))}", "`M${f1(at)} ${y}H${f1(at)}M${f1(X(d.lo))}"]] }],
-  ["a name one year from its own count", HOLD.seasons, { [VIEWS]: [["const k = at(r), up = held.get(k) || 0", "const k = at(r) + 1, up = held.get(k) || 0"]] }],
+  ["names of the pile written over each other", [{}, "odds", async (o) => (await layoutFaults(o.page, { scrolls: false })).filter((q) => q.startsWith("TEXT OVER TEXT"))], { [VIEWS]: [["Math.abs(q.k - k) * step < (room(q.t) + room(r.t)) / 2 + 1", "q.k === k"]] }],
+  ["a name one year from its own count", HOLD.seasons, { [VIEWS]: [["const k = at(r); let up = 0;", "const k = at(r) + (r.t === p.own[0].t ? 1 : 0); let up = 0;"]] }],
   ["a coin flip counted as a season", HOLD.seasons, { [PAGE]: [["r[3] > 0.5 || r[4] < 0.5", "r[2] / r[1] > 0.5"]] }],
   ["a gap bridged", HOLD.gaps, { [HELP]: [["for (const part of runs(pts)) {", "for (const part of [pts.filter(Boolean)]) {"]] }],
   ["a failed read worded as unpublished", [{ answer: CASES[500] }, "overview", failed], { [PAGE]: [["S.bad = !m.body || m.body.status === \"unreadable\";", "S.bad = false;"]] }],

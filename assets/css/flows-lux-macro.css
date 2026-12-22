@@ -44,6 +44,7 @@
 .flows-body[data-lux="1"] .lx-tc.is-two > b { font-weight: 500; }
 .flows-body[data-lux="1"] .lx-tc.is-two > small { color: var(--tone, var(--label-3)); font: var(--lx-f-label); line-height: 1; }
 .flows-body[data-lux="1"] .lx-tb .lx-tc.is-over { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; gap: 1px 8px; }
+.flows-body[data-lux="1"] .lx-tb .lx-tc.is-over:not(:has(> .ui-logo)) { grid-template-columns: minmax(0, 1fr); }
 .flows-body[data-lux="1"] .lx-tc.is-over > .ui-logo { grid-row: span 2; }
 .flows-body[data-lux="1"] .lx-tc.is-over > :is(.lx-tk, .lx-tf) { line-height: 17px; }
 .flows-body[data-lux="1"] .lx-tc.is-over:has(> .lx-tf:empty) > .lx-tk { grid-row: span 2; }
