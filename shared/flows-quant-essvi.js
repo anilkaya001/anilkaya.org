@@ -1,4 +1,4 @@
-import { atmTotalVariance, calendarCheck, fitStats, fitSviRepaired, pava, pointsToArrays, quoteSpacing, sliceChecks, SMILE_LINES, sviButterflyCheck, sviWingCheck, twoSidedOf } from "./flows-quant-smile.js";
+import { atmTotalVariance, calendarCheck, fitStats, fitSviRepaired, pava, pointsToArrays, quoteSpacing, sliceChecks, SMILE_LINES, sviButterflyCheck, sviW, sviWingCheck, twoSidedOf } from "./flows-quant-smile.js";
 import { SMILE_GATE, smileGate } from "./flows-gate.js";
 
 export const ESSVI_LINES = Object.freeze({
@@ -18,6 +18,7 @@ export const ESSVI_LINES = Object.freeze({
   GAP_TOL: 1e-13,
   CHECK_POINTS: 601,
   CHECK_PAD: 0.5,
+  WIDE_SD: 8,
   PENALTY: 1e300,
   REFINE_STEPS: 10,
   REFINE_PASSES: 3,
@@ -316,12 +317,18 @@ export function calibrateSurface(list) {
 const REFINE_SLOPE_TOL = 1e-12;
 const slopesUnder = (lo, hi) => !lo || !hi || (hi.b * (1 + hi.rho) >= lo.b * (1 + lo.rho) - REFINE_SLOPE_TOL && hi.b * (1 - hi.rho) >= lo.b * (1 - lo.rho) - REFINE_SLOPE_TOL);
 
-export function sliceInSurface(params, T, kMin, kMax, prev, next) {
+export function wideRange(params, kMin, kMax) {
+  const reach = Math.max(0, ESSVI_LINES.WIDE_SD * Math.sqrt(Math.max(0, sviW(params, 0))) - SMILE_LINES.CHECK_PAD);
+  return [Math.min(kMin, -reach), Math.max(kMax, reach)];
+}
+
+export function sliceInSurface(params, T, kMin, kMax, prev, next, wide = false) {
   if (!params || !(T > 0)) return false;
-  const chk = sliceChecks(params, T, kMin, kMax, prev || null);
+  const [from, to] = wide ? wideRange(params, kMin, kMax) : [kMin, kMax];
+  const chk = sliceChecks(params, T, from, to, prev || null);
   if (!chk.ok) return false;
   if (next) {
-    const lo = kMin - SMILE_LINES.CHECK_PAD, hi = kMax + SMILE_LINES.CHECK_PAD;
+    const lo = from - SMILE_LINES.CHECK_PAD, hi = to + SMILE_LINES.CHECK_PAD;
     const cal = calendarCheck({ slices: [{ method: "svi", T, params }, next], kGrid: [lo, hi, (hi - lo) / (SMILE_LINES.CHECK_POINTS - 1)] });
     if (!cal.ok) return false;
   }
@@ -337,13 +344,13 @@ const betterFit = (a, b) => {
 
 const mixRaw = (a, b, l) => ({ a: a.a + (b.a - a.a) * l, b: a.b + (b.b - a.b) * l, rho: a.rho + (b.rho - a.rho) * l, m: a.m + (b.m - a.m) * l, sigma: a.sigma + (b.sigma - a.sigma) * l });
 
-export function refineSlice(cur, orig, points, prev, next) {
+export function refineSlice(cur, orig, points, prev, next, wide = false) {
   if (!cur || !(cur.method === "essvi" || cur.method === "svi-af") || !(cur.T > 0) || !cur.params) return null;
   const pts = (points || []).filter((p) => p && fin(p.k) && (fin(p.iv) || fin(p.w))).slice().sort((a, b) => a.k - b.k);
   if (pts.length < Math.max(ESSVI_LINES.MIN_QUOTES, SMILE_GATE.MIN_QUOTES.svi)) return null;
   const T = cur.T, kMin = pts[0].k, kMax = pts[pts.length - 1].k, start = cur.params, dk = quoteSpacing(pts.map((p) => p.k));
   let best = null, bs = fitStats(start, pts, T);
-  const fits = (params) => sliceInSurface(params, T, kMin, kMax, prev, next);
+  const fits = (params) => sliceInSurface(params, T, kMin, kMax, prev, next, wide);
   const take = (method, params) => {
     const st = fitStats(params, pts, T);
     if (!betterFit(st, bs)) return false;
@@ -369,7 +376,7 @@ export function refineSlice(cur, orig, points, prev, next) {
   return { ...cur, method: best.method, params: best.params, raw: best.params, fitInSpread: best.st.fitInSpread, ...twoSidedOf(best.st), rmseIvPts: best.st.rmseIv === null ? null : best.st.rmseIv * 100, base: cur.base || cur.q || null };
 }
 
-export function refineChain(chain) {
+export function refineChain(chain, { wide = false } = {}) {
   const out = chain.map((c) => c.slice);
   const touched = new Set();
   for (let pass = 0; pass < ESSVI_LINES.REFINE_PASSES; pass++) {
@@ -377,7 +384,7 @@ export function refineChain(chain) {
     for (let j = 0; j < out.length; j++) {
       const c = chain[j], s = out[j];
       if (!s || !(s.method === "essvi" || s.method === "svi-af")) continue;
-      const pick = refineSlice(s, c.orig, c.points, j > 0 ? out[j - 1] : null, j + 1 < out.length ? out[j + 1] : null);
+      const pick = refineSlice(s, c.orig, c.points, j > 0 ? out[j - 1] : null, j + 1 < out.length ? out[j + 1] : null, wide);
       if (pick) { out[j] = pick; touched.add(j); moved = true; }
     }
     if (!moved) break;

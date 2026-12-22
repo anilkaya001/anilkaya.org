@@ -203,7 +203,7 @@ WORLDS.crowd = async (say, o) => {
   const page = await boot(CROWD, { ...o, html: NEW, vp: { width: 1024, height: 768 } }), f = await smileFacts(page, ".ftg-svg");
   await shot(page, "crowd");
   say(f && f.n >= 8 && /^\d+% inside$/.test(f.said || "") && f.heads.includes("Smile · ") && clearWords(f, "H"), "crowd: WHERE NO PLACE IN THE RAIL IS FREE THE HEADING SAYS THE SHARE, clear of the heading beside it: " + whereIs(f) + JSON.stringify(f && f.heads));
-  say(f && f.others.filter(([t]) => /^Gamma/.test(t)).every(([, b]) => b[2] + 4 <= f.saidBox[0]) && /two-sided quotes drawn/.test(f.title || ""), "crowd: with its title kept");
+  say(f && !!f.saidBox && f.others.filter(([t]) => /^Gamma/.test(t)).every(([, b]) => b[2] + 4 <= f.saidBox[0]) && /two-sided quotes drawn/.test(f.title || ""), "crowd: with its title kept");
   await page.context().close();
 };
 

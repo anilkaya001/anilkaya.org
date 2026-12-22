@@ -150,6 +150,14 @@ function battery(M, stopAtFirst = false) {
     const again = M.curveChain([e(good)])[0];
     rule("THE SAME QUOTES GIVE THE SAME CURVE", JSON.stringify(again.slice.knots) === JSON.stringify(taken.slice.knots));
   }
+  {
+    const svi = (T, params) => ({ method: "svi", T, F: 100, D: 1, params }), wOf = (p) => (k) => p.a + p.b * (p.rho * (k - p.m) + Math.sqrt((k - p.m) ** 2 + p.sigma ** 2));
+    const calm = { a: 0.01, b: 0.04, rho: -0.3, m: 0.05, sigma: 0.25 }, far = { a: -0.12, b: 0.9, rho: 0.85, m: 0.8, sigma: 0.35 };
+    const row = (T, params, lo, hi) => ({ expiry: "e" + T, T, F: 100, D: 1, forward: { F: 100, D: 1, r: 0.04, q: 0 }, points: quotesOf(wOf(params), T, zs(lo, hi, 11), 1, 0.004), slice: svi(T, params), rows: [] });
+    const list = [row(0.25, calm, -0.25, 0.15), row(0.5, far, -0.4, 0.15)], off = M.settleExpiries(list).list.map((x) => x.slice), on = M.settleExpiries(list, { curve: M.curveChain }).list.map((x) => x.slice);
+    rule("WITH NO CURVE ASKED FOR THE SLICES ARE THE ONES THEY WERE, A WING THAT IS NO DENSITY INCLUDED", off[1].method === "svi" && off[1].params.m === far.m && dense(M, off[1]) < -0.5);
+    rule("WITH CURVES EVERY EXPIRY OF THE SURFACE HAS A DENSITY OUT TO ITS WINGS, THE SLICES THAT STAY SLICES TOO", on.every((x, i) => dense(M, x, 9000) >= -1e-6 && inside(M, x, list[i].points).hit === 11) && lift(M, on[0], on[1]) >= 0);
+  }
   return bad;
 }
 
@@ -192,6 +200,8 @@ const PLANTS = [
   ["a curve on any number of quotes", { [FIT]: [["  MIN_QUOTES: 8,", "  MIN_QUOTES: 3,"]] }],
   ["the curve fitted to a slice the reader does not have", { [CHAIN]: [["params: storedParams(own), raw: undefined", "params: own.params, raw: undefined"]] }],
   ["the reader's slice rounded to four places", { [SMILE]: [["const PARAM_PLACES = 8;", "const PARAM_PLACES = 4;"]] }],
+  ["the slices beside the curves looked at over their quotes alone", { "shared/flows-quant-engine.js": [["settled = settleSlices(list, drawn);", "settled = settleSlices(list, false);"]] }],
+  ["the older slices changed with no curve asked for", { "shared/flows-quant-engine.js": [["settled = settleSlices(list, drawn);", "settled = settleSlices(list, true);"]] }],
   ["the curve read as its slice", { [SMILE]: [["  if (s.method === \"curve\") { const sp = curveSpline(s); return sp ? splineAt(sp, k, out) : null; }\n", "  if (s.method === \"curve\") return curveSpline(s) ? sliceAt(curveBase(s), k, out) : null;\n"]] }],
 ];
 const only = process.env.CURVE_PLANT ? new RegExp(process.env.CURVE_PLANT) : null;
