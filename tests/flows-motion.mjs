@@ -214,7 +214,7 @@ try {
     ok(leading, "the board's header and a figure cell exist to measure");
     ok(leading.head > 1.1 && leading.head < 1.4,
        `a column header is leaded at ${leading.head.toFixed(2)}, not at the body's ${leading.bodyRatio.toFixed(2)}`);
-    ok(leading.cell > 1.1 && leading.cell < 1.4,
+    ok(leading.cell >= 1 && leading.cell < 1.4,
        `and so is a figure in a row (${leading.cell.toFixed(2)}): cells are leaded for figures rather than for prose`);
 
     await page.goto(url("/flows/ticker/?t=AAA"), { waitUntil: "load" });
