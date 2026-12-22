@@ -10,7 +10,7 @@ import { FLOWS_PAGES, designShell } from "../shared/flows-pages.js";
 import { optionSymbol } from "../shared/flows-quotes.js";
 
 const AXE = fs.readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
-const NAMES = [["open", "hand"], ["sad", "fit", "lab"], ["plants-a"], ["plants-b"]], argv = process.argv.join(" "), one = /--part=(\d)\/(\d)(?=\s|$)/.exec(argv), some = /--only=([\w,-]+)/.exec(argv);
+const NAMES = [["open", "hand", "look", "keys"], ["sad", "fit", "lab"], ["plants-a"], ["plants-b"]], argv = process.argv.join(" "), one = /--part=(\d)\/(\d)(?=\s|$)/.exec(argv), some = /--only=([\w,-]+)/.exec(argv);
 if (one) assert.ok(Number(one[2]) === NAMES.length && one[1] >= 1 && one[1] <= NAMES.length, `the parts are 1/${NAMES.length} to ${NAMES.length}/${NAMES.length}`);
 const RUNS = some ? some[1].split(",") : one ? NAMES[one[1] - 1] : NAMES.flat(), runs = (name) => RUNS.includes(name);
 let checks = 0;
@@ -130,6 +130,12 @@ async function drag(page, h, dx, { steps = 8, from = null } = {}) {
   await after(page, () => page.mouse.up());
   return { was, now: await state(page), want };
 }
+async function stirs(page) {
+  await page.evaluate(() => { window.__stirs = []; new MutationObserver((l) => window.__stirs.push(...l.map((m) => m.attributeName + " of " + (m.target.id || m.target.className)))).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["hidden", "inert", "class", "open", "data-on", "aria-hidden", "aria-selected"] }); });
+  await drag(page, 1, 50, { steps: 10 });
+  const seen = await page.evaluate(() => window.__stirs);
+  return [...new Set(seen)].filter((m) => seen.filter((x) => x === m).length > 2).map((m) => "a drag keeps writing " + m);
+}
 async function dragFaults(page, first = false) {
   const out = [], miss = (m) => { if (first) throw new Error(m); out.push(m); };
   const mid = await drag(page, 1, 90);
@@ -223,8 +229,9 @@ if (runs("open")) {
 }
 
 if (runs("hand")) {
-  const m = await W.open({ motion: "no-preference" });
+  const m = await W.open();
   clean(await dragFaults(m.page), "POINTER: the middle moves the curve, an end moves alone, the curve can be taken anywhere, and the address follows");
+  clean(await stirs(m.page), "and it writes nothing the page's ground listens for, so nothing else is measured on every frame");
   const s = await state(m.page);
   await after(m.page, () => m.page.click(`#vwExps [data-e="${DAYS.late}"]`));
   const law = truth(DAYS.late).law, was = truth(DAYS.month).law, now = await state(m.page);
@@ -235,6 +242,12 @@ if (runs("hand")) {
   await n.ctx.close();
   await after(m.page, () => m.page.goBack());
   eq((await state(m.page)).expiry, DAYS.month, "BACK returns to the expiry before");
+  clean(m.errors, "no page error through all of it");
+  await m.ctx.close();
+}
+
+if (runs("look")) {
+  const m = await W.open({ motion: "no-preference" });
   await after(m.page, () => m.page.click('#vwPresets [data-p="higher"]'));
   const flat = (await state(m.page)).view;
   await after(m.page, async () => { const b = await m.page.locator("#vwPlot").boundingBox(); await m.page.mouse.move(b.x + b.width / 2, b.y + b.height * 0.4); await m.page.mouse.wheel(0, 60); });
@@ -247,8 +260,11 @@ if (runs("hand")) {
   await m.page.mouse.move(box.x + box.width * 0.7, box.y + box.height * 0.8);
   const h = await m.page.evaluate(() => [document.getElementById("vwRead").textContent, window.FlowsUI.view.state().hover]), v = await state(m.page), lawM = truth(DAYS.month).law, x = Math.log(h[1] / lawM.F);
   eq(h[0], px(h[1]) + "Below it: market-implied " + pct(lawM.cdf(x)) + ", yours " + pct(viewCdf(lawM, v.view, x)) + whole(Math.round(pay(v.cards[0].legs, v.cards[0].cost, h[1]))), "HOVER: the price, both chances below it and the structure's result, in the title's place");
-  clean(m.errors, "no page error through all of it");
+  clean(m.errors, "nor here");
   await m.ctx.close();
+}
+
+if (runs("keys")) {
   const k = await W.open();
   clean(await keyFaults(k.page), "KEYBOARD: arrows, Shift, Page keys, plus, minus and Home work each handle, and it is spoken");
   clean((await k.page.evaluate(focusAudit, 40)).bad, "every control shows its focus");
@@ -382,6 +398,7 @@ if (runs("plants-a") || runs("plants-b")) {
     ["axis labels are not spread", STAGE, [["for (const m of spread(on, L.phone ? 8 : 12, L.pad, L.W - L.pad)) {", "for (const m of on.map((o) => ({ ...o, at: o.x }))) {"]], opened],
     ["an end drags the whole curve", VIEWJS, [["whole: i < 0 || i === 1 };", "whole: true };"]], dragFaults],
     ["the 10% handle moves the 90% price", VIEWJS, [["const i = grip ? Number(grip.dataset.h)", "const i = grip ? 2 - Number(grip.dataset.h)"]], dragFaults],
+    ["every frame hides what is hidden", VIEWJS, [["if (wide.hidden === roomy.matches) wide.hidden = !roomy.matches;", "wide.hidden = !roomy.matches;"]], stirs],
     ["a drag is not written to the address", VIEWJS, [["p: st.user ? V.pricesOf", "p: st.user && st.preset ? V.pricesOf"]], dragFaults],
     ["a preset is not written to the address", VIEWJS, [["if (to) { mine(); go(to, id, 0); }", "if (to) go(to, id, 0);"]], share],
     ["Page Up moves one step", VIEWJS, [["PageUp: 10, PageDown: -10", "PageUp: 1, PageDown: -1"]], keyFaults],

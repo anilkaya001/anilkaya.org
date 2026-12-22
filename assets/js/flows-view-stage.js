@@ -73,11 +73,11 @@
 
   function create(host, canvas) {
     const g = canvas.getContext("2d");
-    let L = layout(1, 1), P = palette(), S = new Float64Array(0), n = 0, lo = 1, hi = 2, dpr = 1, texel = 3, boxes = [];
+    let L = layout(1, 1), P = palette(), S = new Float64Array(0), n = 0, lo = 1, hi = 2, dpr = 1, texel = 3, boxes = [], face = cssVar("--font-text");
     let market = S, yours = S, payY = S, idealY = S;
     const sheet = (low) => { const c = document.createElement("canvas"); return { c, g: c.getContext("2d", { willReadFrequently: true }), key: "", low, y: 0 }; };
     const halo = { yours: sheet(false), gap: sheet(false), rim: sheet(false), amber: sheet(false), ideal: sheet(true), gain: sheet(true), loss: sheet(true) };
-    const font = (weight, size = L.font) => `${weight} ${size}px ${cssVar("--font-text")}`;
+    const widths = new Map(), font = (weight, size = L.font) => `${weight} ${size}px ${face}`;
 
     const xOf = (p) => L.x0 + (p - lo) / (hi - lo) * (L.x1 - L.x0);
     const priceAt = (x) => lo + (x - L.x0) / (L.x1 - L.x0) * (hi - lo);
@@ -266,7 +266,12 @@
       g.globalCompositeOperation = "source-over";
     }
 
-    function measure(text, weight, size) { g.font = font(weight, size); return g.measureText(text).width; }
+    function measure(text, weight, size) {
+      const set = font(weight, size), key = set + text;
+      let w = widths.get(key);
+      if (w === undefined) { if (widths.size > 600) widths.clear(); g.font = set; w = g.measureText(text).width; widths.set(key, w); }
+      return w;
+    }
     function put(text, x, y, color, { weight = 500, size = L.font, align = "center" } = {}) {
       g.font = font(weight, size); g.textAlign = align; g.textBaseline = "middle"; g.lineJoin = "round";
       g.strokeStyle = ink(P.ground, 0.72); g.lineWidth = 3; g.strokeText(text, x, y);
@@ -389,7 +394,7 @@
 
     return {
       resize, range, xOf, priceAt, draw, at,
-      repaint() { P = palette(); for (const s of Object.values(halo)) s.key = ""; },
+      repaint() { P = palette(); face = cssVar("--font-text"); widths.clear(); for (const s of Object.values(halo)) s.key = ""; },
       get layout() { return L; }, get prices() { return S; }, get market() { return market; }, get yours() { return yours; }, get pay() { return payY; }, get ideal() { return idealY; }, get count() { return n; }, get span() { return [lo, hi]; }, get labels() { return boxes; },
       pixel: (x, y) => Array.from(g.getImageData(Math.round(x * dpr), Math.round(y * dpr), 1, 1).data),
     };

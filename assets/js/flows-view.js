@@ -19,6 +19,7 @@
     try { body = await r.json(); } catch { body = null; }
     return { ok: r.ok, status: r.status, body };
   };
+  const attr = (el, name, value) => { if (el.getAttribute(name) !== value) el.setAttribute(name, value); };
   const q = encodeURIComponent, quotesPath = (t, e) => "/api/flows/quotes?t=" + q(t) + "&exp=" + e;
 
   function curves(card, now) {
@@ -115,7 +116,7 @@
     const to = st.ready ? presetView(id) : null;
     if (to) { mine(); go(to, id, 0); }
   }
-  function mine() { st.user = true; root.dataset.user = ""; }
+  function mine() { st.user = true; attr(root, "data-user", ""); }
   function go(to, id, wait) {
     st.preset = id;
     st.pick = 0;
@@ -127,13 +128,13 @@
   function presets() {
     const day = F.day(st.list[st.at].expiry), box = $("vwPresets");
     for (const b of box.children) {
-      const id = b.dataset.p, on = id === st.preset;
-      b.setAttribute("aria-pressed", String(on));
+      const id = b.dataset.p, on = id === st.preset, can = id === "report" ? !!st.report : id === "site" ? !!st.site : true;
+      attr(b, "aria-pressed", String(on));
+      if (b.disabled === can) b.disabled = !can;
       if (id === "report") {
-        b.disabled = !st.report;
-        b.title = st.report ? "The " + F.day(st.report.date) + " report moves half as much again as options imply" : st.eventDay && st.eventDay > st.list[st.at].expiry ? "The next report, " + F.day(st.eventDay) + ", falls after " + day : "No report is priced before " + day;
+        attr(b, "title", st.report ? "The " + F.day(st.report.date) + " report moves half as much again as options imply" : st.eventDay && st.eventDay > st.list[st.at].expiry ? "The next report, " + F.day(st.eventDay) + ", falls after " + day : "No report is priced before " + day);
       }
-      if (id === "site") { b.disabled = !st.site; b.title = st.site ? "The real-world law on this name's card" : "This card carries no real-world law"; }
+      if (id === "site") attr(b, "title", st.site ? "The real-world law on this name's card" : "This card carries no real-world law");
       if (on && box.scrollWidth > box.clientWidth) box.scrollTo({ left: b.offsetLeft - (box.clientWidth - b.offsetWidth) / 2, behavior: UI.reduced() ? "auto" : "smooth" });
     }
   }
@@ -324,9 +325,9 @@
       const x = clamp(stage.xOf(prices[i]), 6, L.W - 6), y = clamp(stage.at(stage.yours, x), 8, L.base), own = F.px(prices[i]);
       b.style.transform = `translate(${x}px, ${y}px)`;
       put(b.lastElementChild, own);
-      b.dataset.side = x < 40 ? "right" : x > L.W - 40 ? "left" : "";
-      b.setAttribute("aria-valuemin", K.cents(lo)); b.setAttribute("aria-valuemax", K.cents(hi)); b.setAttribute("aria-valuenow", K.cents(prices[i]));
-      b.setAttribute("aria-valuetext", own + ", the market's is " + F.px(st.market[i]));
+      attr(b, "data-side", x < 40 ? "right" : x > L.W - 40 ? "left" : "");
+      attr(b, "aria-valuemin", K.cents(lo)); attr(b, "aria-valuemax", K.cents(hi)); attr(b, "aria-valuenow", K.cents(prices[i]));
+      attr(b, "aria-valuetext", own + ", the market's is " + F.px(st.market[i]));
     });
     const say = $("vwSay").children, reach = (p) => F.px(p[0]) + " to " + F.px(p[2]);
     put($("vwSum"), words(prices));
@@ -366,8 +367,8 @@
     return [["Price", "Market below", "Yours below", "Ideal pays", "Structure"], rows];
   }
   function paintCard() {
-    const c = card();
-    $("vwIn").hidden = !roomy.matches;
+    const c = card(), wide = $("vwIn");
+    if (wide.hidden === roomy.matches) wide.hidden = !roomy.matches;
     if (roomy.matches) C.table($("vwIn"), ...outcomes(9));
     if (!c) { const [why, ...hints] = WHY[st.out.why] || [""]; C.blank(why, hints, st.out.why === "same" ? implied() : []); return; }
     C.paint({ cards: st.out.cards, pick: st.pick, span: st.goal, cap: V.VIEW.SHARE_CAP, href: K.labHref(st.t, st.list[st.at].expiry, c.legs), kl: st.out.kl, stakes: st.search.stakes(st.out.rows[st.pick]), sketch: st.sketch, settled: st.deep });
@@ -542,8 +543,9 @@
   }
   const watch = new ResizeObserver(size);
   for (const el of [plot, $("vwTop"), $("vwEnd")]) watch.observe(el);
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(wake);
-  for (const media of ["(forced-colors: active)", "(prefers-contrast: more)"]) matchMedia(media).addEventListener("change", () => { stage.repaint(); wake(); });
+  const redraw = () => { stage.repaint(); wake(); };
+  if (document.fonts) { document.fonts.ready.then(redraw); document.fonts.addEventListener("loadingdone", redraw); }
+  for (const media of ["(forced-colors: active)", "(prefers-contrast: more)"]) matchMedia(media).addEventListener("change", redraw);
   addEventListener("popstate", () => { const a = K.readAddress(location.search); st.user = !!a.p; if (a.t) openName(a.t, a); });
 
   async function begin() {
