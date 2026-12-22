@@ -116,7 +116,7 @@
     drive: { upto: [[150, 0], [2900, 1, "line"]] },
     figure: (s) => signed(s.y[Math.round(s.upto * (DAYS - 1))], 1),
     say: () => "Each day keeps something of the day before.",
-    note: "Simulated with 0.8 kept. Blue is what a day keeps, white is chance.",
+    note: "Simulated, with 0.8 kept. Blue is what a day keeps, white is chance.",
     draw(p, s, b) {
       const X = (t) => b.x + t / (DAYS - 1) * b.w, Y = level(s, b), mu = s.f.mu;
       const end = s.upto * (DAYS - 1), k = Math.floor(end), v = k < DAYS - 1 ? mix(s.y[k], s.y[k + 1], end - k) : s.y[k];
@@ -140,7 +140,8 @@
     const c = cloudBox(b, side), Y = level(s, c), X = (v) => c.x + c.w / 2 + v / s.top * (c.w / 2);
     const mu = s.f.mu, r = s.mem.r[lagOf(s)], k = Math.min(LAGS, Math.floor(s.lag)), fr = Math.min(1, s.lag - k);
     const before = (t) => mix(s.y[t - k], s.y[Math.max(0, t - k - 1)], fr);
-    p.as("mean").hairline(c.x, Y(mu), c.x + c.w, Y(mu)).hairline(X(mu), c.y, X(mu), c.y + c.h, { k: 0.12 });
+    p.as("mean").hairline(c.x, Y(mu), c.x + c.w, Y(mu));
+    p.as("upright", { from: side ? undefined : null }).hairline(X(mu), c.y, X(mu), c.y + c.h, { k: 0.12 });
     const was = each(DAYS, (t) => (t >= s.lag ? before(t) : mu)), o = { lag: 0.5, by: "x" };
     parts(p, { f: { mu, r }, y: s.y, top: s.top }, b, was, (t) => X(was[t]), Y, (t) => (t >= s.lag ? 0.6 * (1 - side) : 0), o);
     p.as("days", o);
