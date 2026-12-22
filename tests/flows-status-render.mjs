@@ -907,6 +907,19 @@ try {
   }
 
   {
+    const judgeOf = (page) => page.evaluate(() => { const e = [...document.querySelectorAll("#stEng .st-eng")].find((x) => x.querySelector(".st-eng-n").textContent === "Judge of headlines"); return e ? { chip: e.querySelector(".ds-st").textContent, lines: [...e.querySelectorAll("li")].map((l) => l.textContent) } : null; });
+    const run = async (judge, mutate) => { const r = await open(browser, { map: Object.assign(world(), { "/api/flows/ops": { body: opsFor({ judge }) } }), mutate }), out = { ...(await judgeOf(r.page)), needs: (await needsOf(r.page)).map((x) => x.join(" ")) }; await r.page.close(); return out; }, named = (list) => list.filter((x) => /Judge of headlines/.test(x));
+    const plain = await open(browser), none = await judgeOf(plain.page);
+    await plain.page.close();
+    const well = await run({ at: NOW - 60000, heard: NOW - 240000, left: 2, rows: { "1.a": "s", "2.b": "s", "3.c": "s" } }), silent = await run({ at: NOW - 60000, heard: NOW - 2 * 3600000, wait: NOW - 3600000, left: 9 });
+    eq(none, null, "a judge that is off has no card");
+    ok(well.chip === "answering" && /^Last answer \d\d:\d\d TRT, 4 min(?:utes)? ago$/.test(well.lines[0]) && well.lines[1] === "3 headlines read, 2 waiting" && well.lines.includes("Shown to the owner alone") && well.needs.length > 0 && !named(well.needs).length, "THE JUDGE OF HEADLINES says when it last answered: " + JSON.stringify(well.lines));
+    ok(silent.chip === "silent" && silent.lines.includes("Its marks have left the pages") && named(silent.needs).length === 1 && silent.needs.length === well.needs.length + 1 && named(silent.needs)[0] === "bad Judge of headlines No answer for an hour, so its marks left the pages.", "and one that has had no answer for an hour stands among what needs the owner: " + JSON.stringify([silent.lines, silent.needs]));
+    const planted = await run({ at: NOW - 60000, heard: NOW - 2 * 3600000, wait: NOW - 3600000, left: 9 }, (t, f) => (f === "flows-status-worry.js" ? t.replace('if (judge && judge.status === "stale")', "if (false)") : t));
+    ok(planted.needs.length === well.needs.length && !named(planted.needs).length, "PLANTED WRONG BUILD, a silent judge that nobody is told of, lacks the line the clean build has");
+  }
+
+  {
     const engDlg = (page) => page.evaluate(() => [...document.querySelectorAll("#stEng .st-eng")].map((e) => ({ name: e.querySelector(".st-eng-n").textContent, chip: e.querySelector(".ds-st").textContent, lines: [...e.querySelectorAll("li")].map((l) => l.textContent) })).find((e) => /^Worst stale key/.test(e.name)));
     const base = await open(browser);
     const d0 = await engDlg(base.page);

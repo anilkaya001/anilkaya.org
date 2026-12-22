@@ -4595,9 +4595,9 @@ const same = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
   ok(compute && compute.status === "ok" && compute.jobs === COMPUTE_JOBS.length && compute.over === 0 && compute.failed === 0,
      "the compute stage runs after card-x and records its jobs, none over budget and none failed");
   ok(compute.names > 0 && compute.names <= cardCount, "and with the Oracle registered it computes the carded names the run built");
-  ok(cardCount > 0 && new RegExp(`compute: \\d+ of \\d+ deep name\\(s\\), ${COMPUTE_JOBS.length} job\\(s\\)`).test(log), "its log line counts the carded names it was offered and the jobs it ran for each");
+  ok(cardCount > 0 && /compute: \d+ of \d+ deep name\(s\), 1 job\(s\)/.test(log), "its log line counts the carded names it was offered");
   ok(meta.stages.every((r) => Number.isInteger(r.cpu) && r.cpu >= 0), "every stage record carries whole-number CPU milliseconds");
-  ok(JSON.stringify(meta.stages).length < 4900, `and the records add under 4.7 KB to meta, the positioning stage naming the books it read and those with one quarter (22 bytes), the Vol desk and its audit, the funds stage, the positioning stages, the Fire & Forget stage, the event-risk stage, the three macro stages, the relations stage with its four counts, the pre-close stage with its two, the rotation-flow stage and the odds record with its two being the records added since 3 KiB (${JSON.stringify(meta.stages).length} bytes)`);
+  ok(JSON.stringify(meta.stages).length < 4500, `and the records add under 4.5 KB to meta, the positioning stage naming the books it read and those with one quarter (22 bytes), the Vol desk and its audit, the funds stage, the positioning stages, the Fire & Forget stage, the event-risk stage, the three macro stages, the relations stage with its four counts, the pre-close stage with its two and the rotation-flow stage being the records added since 3 KiB (${JSON.stringify(meta.stages).length} bytes)`);
   const early = meta.stages.find((r) => r.id === "preclose");
   ok(early && early.status === "ok" && early.keys === 0 && early.calls === 0 && Number.isInteger(early.held) && Number.isInteger(early.used) && early.used > 0 && early.used <= early.held,
      "the pre-close stage runs before the cards, reads the feed for nothing, publishes no key and records the snapshots it held and used");
@@ -5350,7 +5350,7 @@ const same = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
     }
     r.finish();
     ok(r.records().filter((y) => y.why).every((y) => y.why.length <= WHY_CAP && !/\s{2}/.test(y.why)), "a failure reason is one line and capped");
-    ok(JSON.stringify(r.records()).length < 9200, `even with every isolated stage failed the records stay under 9.2 KB, the funds stage, the Vol desk and its audit, the positioning stages, the Fire & Forget stage, the event-risk stage, the three macro stages, the relations stage, the daily tide stage, the Screener's two and the Field's map being the records added since 6 KB (${JSON.stringify(r.records()).length})`);
+    ok(JSON.stringify(r.records()).length < 8500, `even with every isolated stage failed the records stay under 8.5 KB, the funds stage, the Vol desk and its audit, the positioning stages, the Fire & Forget stage, the event-risk stage, the three macro stages, the relations stage and the daily tide stage being the records added since 6 KB (${JSON.stringify(r.records()).length})`);
     let n = 0;
     const bigClock = () => (n += 98765);
     const wide = createStageRunner({ clock: bigClock, calls: () => n / 30 });
@@ -5360,7 +5360,7 @@ const same = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
       for (let i = 0; i < 400 && x.publishes.length; i++) wide.note(x.publishes[0].replace("*", "X"));
     }
     wide.finish();
-    ok(JSON.stringify(wide.records()).length < 4600, `production-sized numbers keep the records inside 4 KiB, the 128 bytes the pre-close stage's record took, the 84 the rotation-flow stage's takes, the 168 the Screener's two take, the 79 of the Field's map and the 78 of the odds' log (${JSON.stringify(wide.records()).length} bytes)`);
+    ok(JSON.stringify(wide.records()).length < 4308, `production-sized numbers keep the records inside 4 KiB, the 128 bytes the pre-close stage's record took and the 84 the rotation-flow stage's takes (${JSON.stringify(wide.records()).length} bytes)`);
   }
 
   {
@@ -5408,7 +5408,7 @@ const same = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
 
   const idle = await computeNames({ names, jobs: [], cpu, turn: noTurn });
   same([idle.names, idle.jobs, idle.stopped, idle.over, idle.failed], [0, 0, null, [], []], "compute: no job registered spends no name");
-  same(COMPUTE_JOBS.map((j) => j.id), ["oracle", "odds-log"], "compute: the nightly registers the Oracle job and the odds record, and no other");
+  same(COMPUTE_JOBS.map((j) => j.id), ["oracle"], "compute: the nightly registers the Oracle job and no other");
   ok(Object.isFrozen(COMPUTE_JOBS), "compute: the registry is frozen");
 
   used = 0;

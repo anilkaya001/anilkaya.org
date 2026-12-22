@@ -1,5 +1,6 @@
 import { emitFailure } from "./flows-log.js";
 import { formatFixed } from "./flows-display-round.js";
+import { decisionTokens, readDecision, requestFault } from "./flows-decide.js";
 
 export const RESET_SAID = "03:00 TRT (00:00 UTC)";
 
@@ -113,6 +114,18 @@ export function readChain(env) {
   return [read, ...ask.filter((m) => m !== read)].slice(0, 2);
 }
 
+export function judgeModels(env) {
+  const second = envModel(env, "FLOWS_JUDGE_MODEL");
+  const first = envModel(env, "FLOWS_JUDGE_FIRST_MODEL");
+  return second === null || first === null ? null : { first, second };
+}
+
+const judgeRates = (env, model) => {
+  if (model === envModel(env, "FLOWS_JUDGE_MODEL")) return parseRates(env.FLOWS_JUDGE_NEURONS);
+  if (model === envModel(env, "FLOWS_JUDGE_FIRST_MODEL")) return parseRates(env.FLOWS_JUDGE_FIRST_NEURONS);
+  return undefined;
+};
+
 const signatureOf = (chain) => {
   const joined = chain.join("|");
   let h = 5381;
@@ -135,6 +148,8 @@ function parseRates(raw) {
 }
 
 export function modelRates(env, model) {
+  const judge = typeof model === "string" && model ? judgeRates(env, model) : undefined;
+  if (judge !== undefined) return judge;
   const [primary, fallback] = aiChain(env);
   if (model === primary) return parseRates(env && env.FLOWS_ASK_NEURONS);
   if (fallback && model === fallback) return parseRates(env && env.FLOWS_ASK_FALLBACK_NEURONS);
@@ -196,7 +211,36 @@ export function budgetVerdict(env, spend) {
 
 export const AI_HOLD = Object.freeze({ ttlMs: 10 * 60 * 1000, overheadTokens: 256, outDefault: 8192 });
 
+export const AI_JUDGE_SHARE = 0.15;
+export const AI_DECISION_SHARE = 0.25;
+export const AI_DECISION_CALLS = 0.4;
+
+export function decisionShare(env, model) {
+  const models = judgeModels(env);
+  if (models === null || model !== models.first && model !== models.second) return null;
+  return { models: [models.first, models.second], capMilli: Math.floor(aiCapNeurons(env) * AI_DECISION_SHARE) * 1000, capCalls: Math.floor(aiCapCalls(env) * AI_DECISION_CALLS) };
+}
+
+export const AI_DECISION = Object.freeze({ holdTokens: 128, guessTokens: 90, guessBytes: 3, answerTokens: 16, deadlineMs: 8000 });
+
 const utf8 = (text) => new TextEncoder().encode(text).length;
+
+const isDecision = (body) => Boolean(body && typeof body === "object" && body.questions && typeof body.questions === "object" && !Array.isArray(body.messages));
+
+const decisionBytes = (body) => utf8(JSON.stringify({ state: body.state, questions: body.questions }));
+
+function decisionHold(env, model, body) {
+  const n = Object.keys(body.questions).length, own = modelRates(env, model);
+  const tokens = decisionBytes(body) + AI_DECISION.holdTokens * n + AI_HOLD.overheadTokens;
+  const rates = own || AI_WORST_RATES;
+  return Math.ceil((tokens * rates.inPerM + AI_DECISION.answerTokens * n * rates.outPerM) / 1e3);
+}
+
+function decisionUsage(out, body) {
+  const tokens = decisionTokens(out);
+  if (tokens !== null) return { prompt_tokens: tokens, completion_tokens: whole(out.usage.output_tokens), ...(Number.isFinite(out.usage.neurons) ? { neurons: out.usage.neurons } : {}) };
+  return { prompt_tokens: Math.ceil(decisionBytes(body) / AI_DECISION.guessBytes) + AI_DECISION.guessTokens * (Object.keys(body.questions).length + 1), completion_tokens: 0, estimated: true };
+}
 
 const whole = (v) => {
   const n = Number(v);
@@ -210,6 +254,7 @@ const outBound = (input) => {
 
 export function holdMilli(env, model, input) {
   const body = input && typeof input === "object" ? input : {};
+  if (isDecision(body)) return decisionHold(env, model, body);
   const prompt = utf8(JSON.stringify(Array.isArray(body.messages) ? body.messages : [])) +
     (typeof body.prompt === "string" ? utf8(body.prompt) : 0) +
     (body.response_format ? utf8(JSON.stringify(body.response_format)) : 0) + AI_HOLD.overheadTokens;
@@ -220,6 +265,7 @@ export function holdMilli(env, model, input) {
 }
 
 export function usageOf(out, input) {
+  if (isDecision(input)) return decisionUsage(out, input);
   if (out && reportedUsage(out.usage)) return out.usage;
   const body = input && typeof input === "object" ? input : {};
   return estimateUsage(Array.isArray(body.messages) ? body.messages : [], out, { maxTokens: outBound(body) ?? undefined });
@@ -267,7 +313,7 @@ export function cappedAi(env, meter) {
       if (neuronCap === 0 || callCap === 0) throw new Error(AI_BUDGET_MARK + ": the daily budget is set to zero");
       let hold = null;
       try {
-        hold = await meter.reserve({ model, milli: holdMilli(env, model, input), capMilli: neuronCap * 1000, capCalls: callCap });
+        hold = await meter.reserve({ model, milli: holdMilli(env, model, input), capMilli: neuronCap * 1000, capCalls: callCap, share: decisionShare(env, model) });
       } catch {
         hold = null;
       }
@@ -431,6 +477,34 @@ export async function askModels(ai, chain, messages, opts, onUsage, log = consol
     guard: attempts.length ? stopGuard(attempts) : null,
     failedOver: false,
   };
+}
+
+export const decisionInput = (model, request) => ({ model: String(model).split("/").pop(), state: request.state, questions: request.questions });
+
+const LATE = "FLOWS_AI_LATE";
+
+export async function decide(ai, model, request, { deadlineMs = AI_DECISION.deadlineMs, keep = null, setTimer = setTimeout, clearTimer = clearTimeout } = {}) {
+  const wrong = requestFault(request);
+  if (wrong !== null) return { ok: false, model, answers: null, why: "request", at: wrong, tokens: null };
+  let timer = null;
+  let run = null;
+  let out;
+  try {
+    run = Promise.resolve(ai.run(model, decisionInput(model, request)));
+    out = await Promise.race([run, new Promise((_, no) => { timer = setTimer(() => no(new Error(LATE)), deadlineMs); })]);
+  } catch (error) {
+    const late = error && error.message === LATE;
+    if (late && run) {
+      const settled = run.then(() => null, () => null);
+      if (typeof keep === "function") keep(settled);
+    }
+    return { ok: false, model, answers: null, why: late ? "late" : askFailure(error).why, at: "", tokens: null };
+  } finally {
+    if (timer !== null) clearTimer(timer);
+  }
+  const read = readDecision(out, request.questions);
+  const tokens = decisionTokens(out);
+  return read.ok ? { ok: true, model, answers: read.answers, why: null, at: "", tokens } : { ok: false, model, answers: null, why: "unshaped", at: read.why + (read.at ? ":" + read.at : ""), tokens };
 }
 
 const failedOver = (attempts) => attempts.slice(0, -1).some((a) => a.failed !== null);

@@ -1,6 +1,6 @@
 import { ASSET_VERSION } from "./flows-pages.js";
 
-export const MEMBER_SLUGS = Object.freeze(["overview", "long", "short", "watch", "market", "network", "now", "desk", "strategy", "ticker", "moves", "unusual", "ledger", "events", "political", "screen"]);
+export const MEMBER_SLUGS = Object.freeze(["overview", "long", "short", "watch", "market", "network", "now", "desk", "strategy", "ticker", "moves", "unusual", "ledger", "events", "political"]);
 
 export const MEMBER_ROOT = 'id="fxMember"';
 

@@ -232,17 +232,6 @@ function namesRules(payload, structural) {
   if (at >= 0) structural.push({ code: CODES.badShape, path: "t[" + at + "]" });
 }
 
-function oddsLogRules(payload, structural) {
-  const bad = (path) => structural.push({ code: CODES.badShape, path });
-  if (payload.v !== 1) structural.push({ code: CODES.schemaVersion, path: "v" });
-  if (!Array.isArray(payload.t) || payload.n !== payload.t.length) { bad("t"); return; }
-  const at = payload.t.findIndex((t) => typeof t !== "string" || !TICKER_GRAMMAR.test(t));
-  if (at >= 0) bad("t[" + at + "]");
-  if (!Array.isArray(payload.ex) || !Array.isArray(payload.e) || payload.e.length !== payload.t.length || payload.e.some((i) => !Number.isInteger(i) || i < 0 || i >= payload.ex.length)) bad("e");
-  if (!Array.isArray(payload.lines) || !Array.isArray(payload.p) || payload.p.length !== payload.lines.length || payload.p.some((c) => !Array.isArray(c) || c.length !== payload.t.length || c.some((v) => v !== null && !(Number.isInteger(v) && v > 0)))) { bad("p"); return; }
-  if (payload.t.some((_, i) => { const held = payload.p.map((c) => c[i]).filter((v) => v !== null); return held.some((v, j) => j > 0 && v > held[j - 1]); })) bad("p.order");
-}
-
 const TIDE_COLS = Object.freeze(["d", "netCall", "netPut", "net", "close", "open"]);
 
 function tideRules(payload, structural) {
@@ -259,14 +248,6 @@ function tideRules(payload, structural) {
     return [close, open].some((v) => v !== null && !(typeof v === "number" && v > 0));
   });
   if (at >= 0) structural.push({ code: CODES.badShape, path: "days[" + at + "]" });
-}
-
-function fieldMapRules(payload, structural) {
-  const n = Array.isArray(payload.t) ? payload.t.length : 0;
-  if (!Number.isInteger(payload.v) || payload.v < 2) structural.push({ code: CODES.schemaVersion, path: "v" });
-  if (!n || payload.t.some((t, i) => i > 0 && !(payload.t[i - 1] < t))) structural.push({ code: CODES.badShape, path: "t" });
-  for (const k of ["wide", "tall"]) if (typeof payload[k] !== "string" || payload[k].length !== n * 4) structural.push({ code: CODES.badShape, path: k });
-  for (const k of ["s", "g", "r"]) if (!Array.isArray(payload[k]) || payload[k].length !== n) structural.push({ code: CODES.badShape, path: k });
 }
 
 function rotationFlowRules(payload, structural) {
@@ -368,14 +349,12 @@ export function validate(key, payload, ctx = {}) {
     } else if (p.id.startsWith("flowlab-")) flowlabRules(p.id, payload, structural);
     else if (p.id === "names") namesRules(payload, structural);
     else if (p.id === "tide-daily") tideRules(payload, structural);
-    else if (p.id === "field-map") fieldMapRules(payload, structural);
     else if (p.id === "rotation-flow") rotationFlowRules(payload, structural);
     else if (p.id === "universe") universeRules(payload, structural, flags);
     else if (p.id === "roster") rosterRules(payload, structural);
     else if (p.id === "meta") {
       if (!Array.isArray(payload.stages)) structural.push({ code: CODES.badShape, path: "stages" });
     } else if (p.id.startsWith("board:") || p.id === "board:dated" || p.id === "scores:dated") boardRules(key, payload, structural);
-    else if (p.id === "odds-log:dated") oddsLogRules(payload, structural);
     if (p.family === "dated") {
       const day = /(\d{4}-\d{2}-\d{2})/.exec(key);
       if (day && payload.sessionDate !== day[1] && !/^ideas/.test(key)) structural.push({ code: CODES.keySession, path: "sessionDate" });

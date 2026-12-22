@@ -800,10 +800,10 @@
 
   const skin = (m) => { m.classList.add("ls", "is-skin"); return true; };
   const LAZY = { "m-movelab": "movelab", "m-network": "network" };
-  const PAINT = { "m-volmap": skin, "m-fin": skin, "m-private": skin, "m-movelab": movelab, "m-network": network, "m-ideas": ideas, "m-worlds": worlds, "m-hedge": hedging, "m-tape": tape };
+  const PAINT = { "m-news": skin, "m-volmap": skin, "m-fin": skin, "m-private": skin, "m-movelab": movelab, "m-network": network, "m-ideas": ideas, "m-worlds": worlds, "m-hedge": hedging, "m-tape": tape };
   function paint(id, m, x) {
     const fn = PAINT[id];
-    if (!fn || !m || !x.card || !x.card.panels) return Promise.resolve(false);
+    if (!fn || !m || !x.card || !x.card.panels && fn !== skin) return Promise.resolve(false);
     return Promise.all([styled, LAZY[id] ? UI.defer(LAZY[id]) : null]).then(() => { if (!m.isConnected && !m.parentNode) return false; try { return fn(m, x) !== false; } catch (e) { console.error("flows-lux-sheets: " + id + " failed", e); return false; } });
   }
 

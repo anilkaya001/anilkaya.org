@@ -9,16 +9,10 @@ export const LEDGER_BUNDLE_ENTRY = "shared/flows-ledger-browser.js";
 
 export const LEDGER_BUNDLE_OUT = "assets/js/flows-ledger.bundle.js";
 
-export const SCREEN_BUNDLE_ENTRY = "shared/flows-screen-browser.js";
-
-export const SCREEN_BUNDLE_OUT = "assets/js/flows-screen.bundle.js";
-
-export const KIT_BUNDLES = Object.freeze([[LEDGER_BUNDLE_ENTRY, LEDGER_BUNDLE_OUT], [SCREEN_BUNDLE_ENTRY, SCREEN_BUNDLE_OUT]]);
-
-export async function buildKitBundle(entry) {
+export async function buildLedgerBundle() {
   const esbuild = createRequire(path.join(ROOT, "tests", "package.json"))("esbuild");
   const result = await esbuild.build({
-    entryPoints: [path.join(ROOT, entry)],
+    entryPoints: [path.join(ROOT, LEDGER_BUNDLE_ENTRY)],
     bundle: true,
     write: false,
     format: "iife",
@@ -35,22 +29,18 @@ export async function buildKitBundle(entry) {
   return result.outputFiles[0].text;
 }
 
-export const buildLedgerBundle = () => buildKitBundle(LEDGER_BUNDLE_ENTRY);
-
-export const buildScreenBundle = () => buildKitBundle(SCREEN_BUNDLE_ENTRY);
-
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  let stale = false;
-  for (const [entry, out] of KIT_BUNDLES) {
-    const code = await buildKitBundle(entry), target = path.join(ROOT, out);
-    const before = (() => { try { return readFileSync(target, "utf8"); } catch { return null; } })();
-    if (process.argv.includes("--check")) {
-      if (before === code) console.log(`${out} is current (${code.length} bytes)`);
-      else { console.error(`${out} is stale: run node scripts/build-flows-ledger-bundle.mjs`); stale = true; }
-    } else {
-      writeFileSync(target, code);
-      console.log(`${out}: ${code.length} bytes${before === code ? ", unchanged" : ""}`);
+  const code = await buildLedgerBundle();
+  const target = path.join(ROOT, LEDGER_BUNDLE_OUT);
+  const before = (() => { try { return readFileSync(target, "utf8"); } catch { return null; } })();
+  if (process.argv.includes("--check")) {
+    if (before !== code) {
+      console.error(`${LEDGER_BUNDLE_OUT} is stale: run node scripts/build-flows-ledger-bundle.mjs`);
+      process.exit(1);
     }
+    console.log(`${LEDGER_BUNDLE_OUT} is current (${code.length} bytes)`);
+  } else {
+    writeFileSync(target, code);
+    console.log(`${LEDGER_BUNDLE_OUT}: ${code.length} bytes${before === code ? ", unchanged" : ""}`);
   }
-  if (stale) process.exit(1);
 }

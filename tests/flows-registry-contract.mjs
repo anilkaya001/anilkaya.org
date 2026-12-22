@@ -38,13 +38,13 @@ eq(GLOBAL_KEYS.filter((k) => !exact.includes(k)).sort(), ["board:long", "board:s
 eq(exact.filter((k) => !GLOBAL_KEYS.includes(k)), [], "and the door accepts no exact key the registry lacks");
 for (const key of GLOBAL_KEYS) ok(INGEST_VIEW_KEY_RE.test(key) && ingestKeyParts(key).valid, `${key}: the door accepts it`);
 const DAY = "2026-08-24";
-const SAMPLES = { "board:dated": [`board:long:${DAY}`, `board:short:${DAY}`], "scores:dated": [`scores:${DAY}`], "odds-log:dated": [`odds-log:${DAY}`], "ideas:dated": [`ideas:${DAY}`, `ideas:${DAY}:r2`],
+const SAMPLES = { "board:dated": [`board:long:${DAY}`, `board:short:${DAY}`], "scores:dated": [`scores:${DAY}`], "ideas:dated": [`ideas:${DAY}`, `ideas:${DAY}:r2`],
   "ideas-out:dated": [`ideas-out:${DAY}`, `ideas-out:${DAY}:r3`] };
 for (const p of PRODUCTS.filter((x) => x.family === "dated")) {
   for (const key of SAMPLES[p.id]) {
     ok(productOf(key) === p && INGEST_VIEW_KEY_RE.test(key), `${key}: the registry names ${p.id} and the door accepts it`);
     eq(PERMANENT_ARCHIVE_KEY_RE.test(key), p.permanent === true, `${key}: permanence agrees with the archive rule`);
-    eq(DATED_ARCHIVE_KEY_RE.test(key), /^(board|scores|odds-log)/.test(key), `${key}: a dated write-once key is the one the store guards`);
+    eq(DATED_ARCHIVE_KEY_RE.test(key), /^(board|scores)/.test(key), `${key}: a dated write-once key is the one the store guards`);
   }
 }
 ok(!productOf(`board:watch:${DAY}`) && !INGEST_VIEW_KEY_RE.test(`board:watch:${DAY}`), "a dated watch board is nobody's");
@@ -75,13 +75,11 @@ eq(NIGHTLY_SWITCHED.filter((k) => GLOBAL_KEYS.includes(k)), NIGHTLY_SWITCHED, "t
 eq(NIGHTLY_SWITCHED.filter((k) => keys.has(k)), [], "the shared emit runs with FLOWS_EVENTRISK_NIGHTLY off and writes no event-risk key; flows-er-nightly holds the on run");
 const OWN_LEG = ["names"];
 eq(OWN_LEG.filter((k) => GLOBAL_KEYS.includes(k) && productById(k).cadence === "weekly" && !keys.has(k)), OWN_LEG, "the list of names is a registered weekly global that the nightly never writes: the identity leg does, and flows-identity holds its dry run");
-const KEPT = ["universe-prev"];
-eq(KEPT.filter((k) => GLOBAL_KEYS.includes(k) && productById(k).cadence === "previous" && !keys.has(k)), KEPT, "the universe of the night before is what the store held, so a dry run over an empty store writes none; flows-screen-night holds the keeping");
-eq(GLOBAL_KEYS.filter((k) => !keys.has(k) && !NIGHTLY_SWITCHED.includes(k) && !OWN_LEG.includes(k) && !KEPT.includes(k)), [], "AND EVERY OTHER REGISTERED GLOBAL IS WRITTEN BY IT");
+eq(GLOBAL_KEYS.filter((k) => !keys.has(k) && !NIGHTLY_SWITCHED.includes(k) && !OWN_LEG.includes(k)), [], "AND EVERY OTHER REGISTERED GLOBAL IS WRITTEN BY IT");
 for (const k of emitted) ok(productOf(k) !== null, `${k}: registered`);
 const byFamily = { global: 0, dated: 0, name: 0, live: 0 };
 for (const k of emitted) byFamily[productOf(k).family]++;
-ok(byFamily.global === GLOBAL_KEYS.length - NIGHTLY_SWITCHED.length - OWN_LEG.length - KEPT.length && byFamily.dated >= 4 && byFamily.name >= 400 && byFamily.live >= 8, "the families are all present in it: " + JSON.stringify(byFamily));
+ok(byFamily.global === GLOBAL_KEYS.length - NIGHTLY_SWITCHED.length - OWN_LEG.length && byFamily.dated >= 4 && byFamily.name >= 400 && byFamily.live >= 8, "the families are all present in it: " + JSON.stringify(byFamily));
 for (const k of emitted.filter((x) => productOf(x).family !== "live")) {
   const bytes = Buffer.byteLength(JSON.stringify(keys.get(k)));
   ok(bytes <= FLOWS_MAX_PAYLOAD_BYTES, `${k}: ${bytes} bytes, inside the door's cap`);

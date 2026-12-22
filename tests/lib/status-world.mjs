@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { opsBody } from "../../server/ops.js";
+import { emptyView, newsWindow } from "../../shared/flows-judge-view.js";
 import { LIVE_KEYS } from "../../shared/flows-live.js";
 import * as PAGES from "../../shared/flows-pages.js";
 
@@ -137,9 +138,10 @@ export function opsFor(over = {}, { part = null } = {}) {
     { results: [] }, { results: [{ n: 0, milli: 0, lapsed: 0 }] },
     ...(part === "ai" ? [{ results: counters }, { results: ring }] : []),
     ...(part === "coverage" ? [{ results: over.coverage || COVERAGE_ROWS }] : []),
+    ...(over.judge ? [{ results: [{ ideas: JSON.stringify({ ...emptyView(newsWindow(NOW)), ...over.judge }) }] }] : []),
   ];
   return opsBody({ FLOWS_ASK_MODEL: "@cf/zai-org/glm-4.7-flash", FLOWS_ASK_NEURONS: "5500,36400", FLOWS_ASK_FALLBACK_MODEL: "@cf/meta/llama-3.3-70b-instruct-fp8-fast", FLOWS_ASK_FALLBACK_NEURONS: "26668,204805", FLOWS_AI_DAILY_CAP_NEURONS: "30000", FLOWS_AI_DAILY_CAP_CALLS: "2500", FLOWS_RT_MODE: "on", FLOWS_RT_AUDIENCE: "members", FLOWS_RT_UPSTREAM: "socket",
-    FLOWS_RT_SOCKET_HOURS: "session", FLOWS_READ_MODE: "on", FLOWS_LIVE_MODE: "actions", FLOWS_OPS: "on", FLOWS_READY: "on", FLOWS_HEALTH: "on", ...(over.env || {}) }, NOW, results, { part, meter: over.meter || null });
+    FLOWS_RT_SOCKET_HOURS: "session", FLOWS_READ_MODE: "on", FLOWS_LIVE_MODE: "actions", FLOWS_OPS: "on", FLOWS_READY: "on", FLOWS_HEALTH: "on", ...(over.judge ? { FLOWS_JUDGE: "owner" } : {}), ...(over.env || {}) }, NOW, results, { part, meter: over.meter || null });
 }
 
 export const opsDown = (part = null) => opsBody({ FLOWS_OPS: "on" }, NOW, null, { part });

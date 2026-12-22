@@ -161,6 +161,8 @@ function battery(L) {
     say(s.kept === 6 && s.shed === 4 && s.capped === true && s.keep === "tier-first", "four are shed, and the payload names the rule it kept by");
     say(same(s.sources, [[WIRE, 7], [DESK, 3]]), `and tallies every usable row by its source, kept or not (${JSON.stringify(s.sources)})`);
     say(!("majorRead" in s), "with no second read asked for, the payload claims none");
+    const long = "Headline 7 " + "word ".repeat(80), cut = shape({ ...general, data: general.data.map((r, i) => (i === 7 ? { ...r, headline: long } : r)) }, { cap: 6, names: NAMES, rest: true }).rest;
+    say(same(cut.map((r) => r[1]).sort(), ["Headline 3", "Headline 4", long.slice(0, 320), "SHAREHOLDER ALERT: Headline 1"]), "asked for them, the shed rows leave their words, the first 320 characters of each");
     say(same(Object.keys(s), [...PLAIN_KEYS.slice(0, 16), "keep", "tiers", "duplicates", "sources", "status", "reason"]), "the ranked payload adds four keys before the status and nothing else");
     say(s.rows.every((r) => same(Object.keys(r), ROW_KEYS)), "a kept row carries the same eight fields as ever");
     const ms = s.rows.map((r) => r.createdAtMs);
@@ -311,6 +313,7 @@ async function pairBattery(L) {
 
 const LEAF_PATH = "shared/flows-news.js";
 const PLANTS = [
+  ["a shed headline leaves too few of its words", [["export const NEWS_REST_CHARS = 320;", "export const NEWS_REST_CHARS = 240;"]]],
   ["a release ranks with the newsrooms", [["  if (!newsFromWire(row)) return about ? 0 : 1;", "  if (row) return about ? 0 : 1;"]]],
   ["a law-firm notice ranks as a release", [["  if (typeof row.headline === \"string\" && NEWS_NOTICE_RE.test(row.headline)) return 4;\n", ""]]],
   ["the notice words demote a newsroom row too", [["  if (!newsFromWire(row)) return about ? 0 : 1;\n  if (typeof row.headline === \"string\" && NEWS_NOTICE_RE.test(row.headline)) return 4;\n", "  if (typeof row.headline === \"string\" && NEWS_NOTICE_RE.test(row.headline)) return 4;\n  if (!newsFromWire(row)) return about ? 0 : 1;\n"]]],
@@ -405,12 +408,12 @@ await settle();
   ok(/await publishNews\(\{\s*sessionDate, generatedAt, tickers: \(payloads\.long\.rows \|\| \[\]\)\.map\(\(r\) => r\.t\),\s*names: new Set\(\(withTilt \|\| \[\]\)\.map\(\(w\) => w && w\.row && w\.row\.ticker\)\.filter\(Boolean\)\),\s*\}\);/.test(alerts),
     "the names are the tickers of the night's screened universe");
   const pass = read("shared/flows-live-pass.js");
-  ok(pass.includes("shapeNews(newsRaw, { requested: NEWS_VENDOR_LIMIT, names: capList.names.length ? new Set(capList.names) : null })"),
-    "the live pass ranks its one read by tier, with the universe it already holds as the screened names, and makes no second read");
+  ok(pass.includes("shapeNews(newsRaw, { requested: NEWS_VENDOR_LIMIT, names: capList.names.length ? new Set(capList.names) : null, rest: true })"),
+    "the live pass ranks its one read by tier, with the universe it already holds as the screened names, keeps the words of what it drops for the judge, and makes no second read");
   ok((pass.match(/pathFor\("news"\)/g) || []).length === 1, "one headlines read a pass, as before");
   const worker = read("shared/flows-live-worker.js");
-  ok(worker.includes("shapeNews(raw, { cap: PREMARKET_NEWS.rows, requested: PREMARKET_NEWS.limit, names: NO_NAMES })") && worker.includes("const NO_NAMES = new Set();"),
-    "the pre-market pass ranks its one read by the same tiers, with no names: it holds no universe");
+  ok(worker.includes("shapeNews(raw, { cap: PREMARKET_NEWS.rows, requested: PREMARKET_NEWS.limit, names: NO_NAMES, rest: true })") && worker.includes("const NO_NAMES = new Set();"),
+    "the pre-market pass ranks its one read by the same tiers, with no names, because it holds no universe, and keeps the words of what it drops for the judge");
   const op = opById("news");
   ok(op && op.path === "/api/news/headlines", "both reads are the one registered headlines operation");
   ok(CALL_BUDGET <= DEEPEN.baselineCalls, `the nightly's call model counts the extra read and still sits inside the rotation's baseline (${CALL_BUDGET} of ${DEEPEN.baselineCalls})`);

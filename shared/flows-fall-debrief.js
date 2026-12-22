@@ -1,5 +1,5 @@
 import { guardText } from "./flows-ask.js";
-import { CHAT, DIGIT, LEXICON, MARKUP, SLOT_RE, parseNote, spanText, splitSentences } from "./flows-fall-note.js";
+import { CHAT, DIGIT, LEXICON, MARKUP, SLOT_RE, flaggedAs, parseNote, spanText, splitSentences } from "./flows-fall-note.js";
 import { compactDp, fixedHalfUp, formatScaled } from "./flows-display-round.js";
 import { FALL_RULE, realDay } from "./flows-fall.js";
 
@@ -185,7 +185,7 @@ export function fillDebrief(raw, facts) {
   return text.replace(/(^|[.!?]\s+)([a-z])/g, (_, a, b) => a + b.toUpperCase());
 }
 
-export function vetDebrief(text, facts) {
+export function vetDebrief(text, facts, { flagged = null } = {}) {
   const raw = parseNote(text);
   if (raw === null) return { ok: false, why: "unparsable", culprit: "", dropped: [] };
   if (CHAT.test(raw)) return { ok: false, why: "chat", culprit: "", dropped: [] };
@@ -193,7 +193,7 @@ export function vetDebrief(text, facts) {
   const kept = [];
   const dropped = [];
   for (const s of splitSentences(raw)) {
-    const v = vetDebriefSentence(s, facts);
+    const v = flagged && flagged.has(s) ? flaggedAs(flagged, s) : vetDebriefSentence(s, facts);
     if (v.ok) kept.push({ s, used: v.used });
     else dropped.push({ why: v.why, culprit: v.culprit });
   }
@@ -207,7 +207,7 @@ export function vetDebrief(text, facts) {
   if (out.length > FALL_DEBRIEF.rawMax) return { ok: false, why: "overlong", culprit: "", dropped };
   const filled = fillDebrief(out, facts);
   if (filled.length > FALL_DEBRIEF.textMax) return { ok: false, why: "overlong", culprit: "", dropped };
-  return { ok: true, raw: out, text: filled, dropped: dropped.concat(kept.slice(FALL_DEBRIEF.sentencesMax).map(() => ({ why: "extra", culprit: "" }))) };
+  return { ok: true, raw: out, text: filled, sentences: kept.map((k) => k.s), dropped: dropped.concat(kept.slice(FALL_DEBRIEF.sentencesMax).map(() => ({ why: "extra", culprit: "" }))) };
 }
 
 export function ruleDebrief(facts) {

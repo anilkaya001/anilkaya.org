@@ -11,7 +11,7 @@ import * as FLOWS_SCREEN from "./shared/flows-neuron-screen.js";
 import { sessionsBetween } from "./shared/flows-cross.js";
 import { bookRows, runCardEngine, rankModeOf, engineState, engineStale, QUANT_CARD_VERSION } from "./shared/flows-quant-card.js";
 import { cardCarry } from "./shared/flows-quant-engine.js";
-import { RESET_SAID, aiCapNeurons, aiChain, aiCallSignature, cappedAi, readCallSignature, emptyNote, fallbackNote, intradayFloorMs, readChain, repliedGuard, retryableGuard, spendShape, thrownThenEmptyNote } from "./shared/flows-ai.js";
+import { AI_JUDGE_SHARE, RESET_SAID, aiCapNeurons, aiChain, aiCallSignature, cappedAi, readCallSignature, emptyNote, fallbackNote, intradayFloorMs, judgeModels, readChain, repliedGuard, retryableGuard, spendShape, thrownThenEmptyNote } from "./shared/flows-ai.js";
 import { COURSE_STAGE_POINTS } from "./shared/course-points.js";
 import { COURSE_BY_ID, COURSE_BY_SLUG, COURSE_TOPICS, SITE_ORIGIN } from "./shared/course-seo.js";
 import { REVIEW_ITEM_BY_ID } from "./shared/review-manifest.js";
@@ -50,15 +50,14 @@ import { flowsEventRiskRows } from "./server/routes/flows-eventrisk.js";
 import { eventRiskOpen } from "./shared/flows-er-switch.js";
 import { flowsOracleRows } from "./server/routes/flows-oracle.js";
 import { flowsIdentityRows, keepsOwnCache } from "./server/routes/flows-identity.js";
-import { flowsOddsRows } from "./server/routes/flows-odds.js";
 import { flowsLedgerRows, ledgerReader } from "./server/routes/flows-ledger.js";
 import { flowsRotationRows } from "./server/routes/flows-rotation.js";
-import { flowsFieldRows } from "./server/routes/flows-field.js";
 import { flowsAheadRows } from "./server/routes/flows-ahead.js";
 import { flowsClosesRows } from "./server/routes/flows-closes.js";
 import { flowsPayoffsRows } from "./server/routes/flows-payoffs.js";
 import { flowsSkyRows } from "./server/routes/flows-sky.js";
 import { flowsFallRows } from "./server/routes/flows-fall.js";
+import { flowsHeadlinesRows } from "./server/routes/flows-headlines.js";
 import { flowsPushRows } from "./server/routes/flows-push.js";
 import { fallDayTick, readFallDayDoc, readFallDays, readFallRepeat } from "./server/fall-day.js";
 import { fallOutTick, readFallRecord, withOutcomes } from "./server/fall-out.js";
@@ -77,10 +76,15 @@ import { flowsIngestRows } from "./server/routes/flows-ingest.js";
 import { dressed, flowsPageRows } from "./server/routes/flows-pages.js";
 import { flowsFilmRows } from "./server/routes/flows-film.js";
 import { flowsRtRows } from "./server/routes/flows-rt.js";
-import { aiCall, pruneAiOutcomes } from "./server/ai.js";
+import { aiCall, aiDecide, pruneAiOutcomes } from "./server/ai.js";
 import { createMeter, pruneAiHolds, spendFrom, spendStatements } from "./server/ai-meter.js";
 import { nowReadTick, readNowBody } from "./server/neuron-now.js";
 import { NIGHT_ROW_SQL, nightBody, nightReadTick } from "./server/neuron-night.js";
+import { VIEW_SQL, judgeTick, pruneJudge, readName, viewRow } from "./server/judge.js";
+import { judgeMode, judgeOpen, nameView, readView, withJudged } from "./shared/flows-judge-view.js";
+import { SECOND, guardOn, secondRead } from "./server/second-read.js";
+import { splitSentences } from "./shared/flows-fall-note.js";
+import { newsKey } from "./shared/flows-news.js";
 import { askToolData } from "./server/ask-tools.js";
 import { applySchema } from "./server/schema.js";
 import { chainFor } from "./shared/flows-ai-broker.js";
@@ -124,6 +128,7 @@ function createState() {
     marketRevalidation: null,
     refreshedMarketFlights: new WeakSet(),
     lastGoodStamped: new Map(),
+    previews: new WeakSet(),
     flowsSchemaReady: false,
     flowsSchemaFlight: null,
     aiSettleFailed: false,
@@ -1077,7 +1082,13 @@ function lastGoodKey(request, url) {
     if (!/^[a-z]{1,16}$/.test(part) || sector.length > 60) return null;
     tail = "?part=" + part + (sector ? "&sector=" + encodeURIComponent(sector) : "");
   }
+  if (state.previews.has(request)) tail += (tail ? "&" : "?") + "judge=owner";
   return internalKey("lastgood", url.pathname.slice(1) + tail);
+}
+
+const JUDGED_PATHS = new Set(["/api/flows/news", "/api/flows/card"]);
+async function notePreview(request, env, url) {
+  if (JUDGED_PATHS.has(url.pathname) && judgeMode(env) === "owner" && isFlowsOwner(env, await currentFlowsUser(request, env))) state.previews.add(request);
 }
 
 function rememberLastGood(request, url, response, ctx, now = Date.now()) {
@@ -1396,7 +1407,8 @@ async function askSpendStrict(env) {
   return spendFrom(env, day, await env.DB.batch(spendStatements(env, day, now)), { strict: true });
 }
 
-const aiMeter = (env) => (env.DB ? createMeter(env, {
+const aiMeter = (env, part) => (env.DB ? createMeter(env, {
+  part,
   now: () => Date.now(),
   id: () => crypto.randomUUID(),
   ensureFlowsTables,
@@ -1420,6 +1432,27 @@ const aiDeps = (env, ai) => ({
     logFailure("warn", "ai outcome not recorded", at, error);
   },
 });
+
+const flagSentences = (env, sentences) => secondRead(env, sentences, (model, request) => aiDecide(env, aiDeps(env), { surface: "guard", model, request, deadlineMs: SECOND.DEADLINE_MS }));
+
+const supports = (env, { state, questions }) => {
+  const models = judgeModels(env);
+  return models === null ? null : aiDecide(env, aiDeps(env), { surface: "truth", model: models.second, request: { state, questions }, deadlineMs: SECOND.DEADLINE_MS });
+};
+
+async function vetTwice(env, surface, vet, text, facts, fill) {
+  const first = vet(text, facts);
+  if (!first.ok || !guardOn(env, surface)) return first;
+  const raw = new Map(first.sentences.map((s) => [fill(s, facts), s]));
+  const flagged = await flagSentences(env, [...raw.keys()]);
+  return flagged.size ? vet(text, facts, { flagged: new Map([...flagged].map(([s, does]) => [raw.get(s), does])) }) : first;
+}
+
+async function answerTwice(env, surface, text, verdict) {
+  if (!verdict.ok || !guardOn(env, surface)) return verdict;
+  const flagged = await flagSentences(env, splitSentences(text));
+  return flagged.size ? FLOWS_ASK.refusedTwice(verdict, flagged) : verdict;
+}
 
 function briefFeedsAhead(env) {
   return env.DB ? FLOWS_LIVE.liveBriefFeeds(env.DB).catch(() => ({})) : null;
@@ -1530,7 +1563,7 @@ async function refreshFlowsSummary(env, at = Date.now()) {
     return;
   }
 
-  const verdict = FLOWS_ASK.guardAnswer(said.text, facts, { smallIntegers: false });
+  const verdict = await answerTwice(env, "board", said.text, FLOWS_ASK.guardAnswer(said.text, facts, { smallIntegers: false }));
   if (!verdict.ok) {
     const guard = verdict.invented ? "invented" : "forecast";
     await said.call.settle({ llm: false, guard }, verdict.rejected[0]);
@@ -1819,7 +1852,7 @@ async function generateNeuron(env, ticker, ctx, fingerprint, startedAt) {
   }
   if (parsed === null) {
     const prose = typeof lastText === "string" && !/[{}[\]]|"summary"|"ideas"/.test(lastText);
-    const verdict = prose && FLOWS_NEURON.proseIssue(lastText, "summary") === null ? FLOWS_ASK.guardAnswer(lastText, facts, guardOpts) : { ok: false };
+    const verdict = prose && FLOWS_NEURON.proseIssue(lastText, "summary") === null ? await answerTwice(env, "neuron", lastText, FLOWS_ASK.guardAnswer(lastText, facts, guardOpts)) : { ok: false };
     const guard = verdict.ok ? "ideas:unparsable" : refused || "ideas:unparsable";
     await lastCall.settle({ llm: verdict.ok, guard });
     await put(verdict.ok ? lastText : plain, own, verdict.ok, model, guard);
@@ -1831,7 +1864,7 @@ async function generateNeuron(env, ticker, ctx, fingerprint, startedAt) {
   let offending = "";
   if (parsed.summary) {
     const unsafe = FLOWS_NEURON.proseIssue(parsed.summary, "summary") !== null;
-    const verdict = unsafe ? { ok: false } : FLOWS_ASK.guardAnswer(parsed.summary, facts, guardOpts);
+    const verdict = unsafe ? { ok: false } : await answerTwice(env, "neuron", parsed.summary, FLOWS_ASK.guardAnswer(parsed.summary, facts, guardOpts));
     if (verdict.ok) { summary = parsed.summary; llm = true; }
     else {
       guard = unsafe ? "unsafe" : verdict.invented ? "invented" : verdict.mislabeled ? "mislabeled" : "forecast";
@@ -1920,7 +1953,7 @@ async function fallNoteFor(env, facts) {
     messages: [{ role: "system", content: system }, { role: "user", content: user }],
     opts: { maxTokens: FLOWS_FALL_NOTE.FALL_NOTE.maxTokens, temperature: FLOWS_FALL_NOTE.FALL_NOTE.temperature } });
   if (!said.text) return { by: "rule", guard: typeof said.guard === "string" ? said.guard : "unreachable", model: said.model || null };
-  const vet = FLOWS_FALL_NOTE.vetNote(said.text, facts);
+  const vet = await vetTwice(env, "fall", FLOWS_FALL_NOTE.vetNote, said.text, facts, FLOWS_FALL_NOTE.fillNote);
   if (!vet.ok) {
     const guard = vet.why === "unparsable" ? "fall:unparsable" : "fall:refused";
     await said.call.settle({ llm: false, guard }, vet.culprit);
@@ -1947,7 +1980,7 @@ async function fallDebriefSay(env, facts) {
     messages: [{ role: "system", content: system }, { role: "user", content: user }],
     opts: { maxTokens: FLOWS_FALL_DEBRIEF.FALL_DEBRIEF.maxTokens, temperature: FLOWS_FALL_DEBRIEF.FALL_DEBRIEF.temperature } });
   if (!said.text) return { by: "rule", guard: typeof said.guard === "string" ? said.guard : "unreachable", model: said.model || null };
-  const vet = FLOWS_FALL_DEBRIEF.vetDebrief(said.text, facts);
+  const vet = await vetTwice(env, "fall", FLOWS_FALL_DEBRIEF.vetDebrief, said.text, facts, FLOWS_FALL_DEBRIEF.fillDebrief);
   if (!vet.ok) {
     const guard = vet.why === "unparsable" ? "debrief:unparsable" : "debrief:refused";
     await said.call.settle({ llm: false, guard }, vet.culprit);
@@ -1985,7 +2018,7 @@ async function nowSayFor(env, facts) {
     messages: [{ role: "system", content: system }, { role: "user", content: user }],
     opts: { maxTokens: FLOWS_NOW.NOW_READ.maxTokens, temperature: FLOWS_NOW.NOW_READ.temperature } });
   if (!said.text) return { by: "rule", guard: typeof said.guard === "string" ? said.guard : "unreachable", model: said.model || null };
-  const vet = FLOWS_NOW.vetNow(said.text, facts);
+  const vet = await vetTwice(env, "now", FLOWS_NOW.vetNow, said.text, facts, FLOWS_NOW.fillNow);
   if (!vet.ok) {
     const guard = vet.why === "unparsable" ? "now:unparsable" : "now:refused";
     await said.call.settle({ llm: false, guard }, vet.culprit);
@@ -2011,7 +2044,7 @@ async function nightSayFor(env, facts) {
     messages: [{ role: "system", content: system }, { role: "user", content: user }],
     opts: { maxTokens: FLOWS_NIGHT.NIGHT_READ.maxTokens, temperature: FLOWS_NIGHT.NIGHT_READ.temperature } });
   if (!said.text) return { by: "rule", guard: typeof said.guard === "string" ? said.guard : "unreachable", model: said.model || null };
-  const vet = FLOWS_NIGHT.vetNight(said.text, facts);
+  const vet = await vetTwice(env, "night", FLOWS_NIGHT.vetNight, said.text, facts, FLOWS_NIGHT.fillNight);
   if (!vet.ok) {
     const guard = vet.why === "unparsable" ? "night:unparsable" : "night:refused";
     await said.call.settle({ llm: false, guard }, vet.culprit);
@@ -2031,6 +2064,7 @@ function readingDeps(env, ctx, ticker, session) {
     ai: () => cappedAi({ ...env, FLOWS_AI_DAILY_CAP_NEURONS: String(Math.floor(aiCapNeurons(env) * FLOWS_READING.READ_BUDGET_SHARE)) }, aiMeter(env)),
     modelLabel: modelName,
     describeGuard: (guard) => neuronProvenance({ llm: false, guard }),
+    ...(guardOn(env, "read") ? { flag: (sentences) => flagSentences(env, sentences), decide: (request) => supports(env, request) } : {}),
   };
   deps.call = (request) => aiCall(env, aiDeps(env, deps.ai), request);
   return deps;
@@ -2353,14 +2387,16 @@ async function askAnswer(question, env, index, updatedAt, subject, ctx, session,
         ", so this reading is the pipeline's own wording. Every figure in it was measured." });
   }
 
-  const guard = FLOWS_ASK.guardAnswer(generated, picked);
-  await said.call.settle(guard.ok ? { llm: true, guard: null } : { llm: false, guard: guard.forecast ? "forecast" : "invented" }, guard.ok ? "" : guard.rejected[0]);
+  const guard = await answerTwice(env, "ask", generated, FLOWS_ASK.guardAnswer(generated, picked));
+  await said.call.settle(guard.ok ? { llm: true, guard: null } : { llm: false, guard: guard.advice ? "advice" : guard.forecast ? "forecast" : "invented" }, guard.ok ? "" : guard.rejected[0]);
   if (!guard.ok) {
 
     return json({ ...base, spend: afterCall || base.spend, model, fallback, guard,
 
       note: "The generated wording was discarded: " +
-        (guard.forecast
+        (guard.advice
+          ? "it told you what to do, and this page states what was measured and gives no advice."
+          : guard.forecast
           ? "it claimed what the market is going to do, and this page states what was " +
             "measured and what is already on the calendar."
           : "it stated a figure that appears in none of the measurements it was given, " +
@@ -2555,22 +2591,49 @@ async function quoteResponse(env, ctx, ticker, allowed) {
 
 const OVERLAID = Object.freeze({ pulse: "live:market", flowalerts: "live:alerts", news: "live:news" });
 
-async function readWithOverlay(env, key) {
+const isFlowsOwner = (env, session) => rtIsOwner(rtSwitches(env), session && session.username);
+
+const judgedName = (env, session, ticker) => (env.DB && judgeOpen(env, isFlowsOwner(env, session))
+  ? ensureFlowsTables(env).then(() => viewRow(env.DB)).then((view) => nameView(view, ticker, Date.now(), FLOWS_LIVE.memoizedClock(Date.now()))).catch(() => null) : null);
+
+async function judgeFiring(env, ctx, at) {
+  if (judgeMode(env) === "off") return { skipped: "off" };
+  await ensureFlowsTables(env);
+  const keep = (promise) => ctx.waitUntil(promise);
+  const deps = { ai: () => cappedAi(env, aiMeter(env, AI_JUDGE_SHARE)) };
+  const ask = Boolean(env && env.AI) ? (surface, model, request) => aiDecide(env, aiDeps(env, deps.ai), { surface, model, request, keep }) : null;
+  return judgeTick(env, at, { ask, clock: FLOWS_LIVE.memoizedClock(at) });
+}
+
+const judgedNews = (row, now, clock) => {
+  const view = row ? readView(row.ideas) : null;
+  return (body) => withJudged(body, view, newsKey, now, clock);
+};
+
+const withShape = (stored, shape) => {
+  if (!stored || typeof stored.payload !== "string") return stored;
+  try { return { ...stored, payload: JSON.stringify(shape(JSON.parse(stored.payload))) }; } catch { return stored; }
+};
+
+async function readWithOverlay(env, key, session = null) {
   if (!env.DB) return { stored: null, overlaid: null, failed: true };
   await ensureFlowsTables(env);
   const now = Date.now();
-  const rows = await FLOWS_LIVE.readOverlayRows(env.DB, key, OVERLAID[key], now).catch(() => null);
+  const judged = key === "news" && judgeOpen(env, isFlowsOwner(env, session));
+  const rows = await FLOWS_LIVE.readOverlayRows(env.DB, key, OVERLAID[key], now, judged ? env.DB.prepare(VIEW_SQL) : null).catch(() => null);
   if (!rows) {
     const trace = {};
     const stored = await readFlowsPayload(env, key, trace);
     return { stored, overlaid: null, failed: !!trace.failed };
   }
-  const { nightly: stored, live, clock } = rows;
+  const { nightly, live, clock } = rows;
+  const shape = judged ? judgedNews(rows.beside, now, clock) : undefined;
+  const stored = judged ? withShape(nightly, shape) : nightly;
   if (!live) return { stored, overlaid: null, failed: false };
   try {
     const overlaid = key === "flowalerts"
       ? FLOWS_LIVE.overlayFlowalerts(stored ? { session: stored.fresh && stored.fresh.session } : null, live, now, clock)
-      : key === "news" ? FLOWS_LIVE.overlayNews(stored, live, now, clock, { json })
+      : key === "news" ? FLOWS_LIVE.overlayNews(stored, live, now, clock, { json, shape })
         : stored ? FLOWS_LIVE.overlayPulse(stored, live, now, clock, { json }) : null;
     return { stored, overlaid, failed: false };
   } catch {
@@ -3494,7 +3557,8 @@ const ROUTER = createRouter(flowsReadRows({ readServed, readFlowsPayload, readWi
   absentKey, cardWithEngine, briefWithLive, briefFeedsAhead, nightlyFreshHeaders, splitEngineMark: SPLIT_ENGINE_MARK,
   positioningOpen: (env, session) => positioningMode(env, Boolean(session) && rtIsOwner(rtSwitches(env), session.username)),
   erClosed: (env, session) => !eventRiskOpen(env, rtIsOwner(rtSwitches(env), session.username)),
-  pickCards: (env, keys, part) => FLOWS_STORE.pick(env, keys, part) }),
+  pickCards: (env, keys, part) => FLOWS_STORE.pick(env, keys, part), judgedName }),
+flowsHeadlinesRows({ ensureFlowsTables, readDay: viewRow, readName, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username), clockOf: (at) => FLOWS_LIVE.memoizedClock(at) }),
 flowsDeskRows({ scRefreshAllowed, vendorGate, serveCachedVendorRead, buildChainPayload, buildStrategyContext, buildStrategyExpiry, quoteResponse }),
 flowsBarsRows({ vendorGate, serveCachedVendorRead, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username), readClock: sessionClock, ttlFor: copyTtl, failTtlFor: failTtl, now: chainReadMs, flights: state.barsFlights }),
 flowsFlowlabRows({ vendorGate, serveCachedVendorRead, readServed, passthrough, builders: FLOWLAB_BUILDERS, now: chainReadMs, flights: state.flowlabFlights,
@@ -3523,7 +3587,6 @@ flowsOracleRows({ store: FLOWS_STORE, ensureFlowsTables, isOwner: (env, username
 flowsVoldeskRows({ store: FLOWS_STORE, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username), passthrough, recallLastGood, storeGone }),
 flowsLedgerRows({ store: FLOWS_STORE, ensureFlowsTables, readLiveRows: FLOWS_LIVE.readLiveRows, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
 flowsRotationRows({ store: FLOWS_STORE, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
-flowsFieldRows({ store: FLOWS_STORE, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
 flowsClosesRows({ store: FLOWS_STORE }),
 flowsAheadRows({ store: FLOWS_STORE }),
 flowsPayoffsRows({ store: FLOWS_STORE }),
@@ -3533,7 +3596,6 @@ flowsPushRows({ isOwner: (env, username) => rtIsOwner(rtSwitches(env), username)
 flowsMeRows({ store: MEMBER_STORE, flowsStore: FLOWS_STORE, readLiveRows: FLOWS_LIVE.readLiveRows, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
 flowsMacroRows({ readServed, passthrough, macroOn, macroLiveOn, serveCachedVendorRead, vendorGate, buildNow: buildMacroNow, nightlyFreshHeaders, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
 flowsIdentityRows({ readFlowsPayload, storeGone }),
-flowsOddsRows({ readWithFirst: (env, key, family) => FLOWS_STORE.readWithFirst(env, key, family), storeGone }),
 flowsFilmRows(),
 flowsPageRows({ currentFlowsUser, readFlowsSummary: readHomeSummary, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username), macroOn, macroLiveOn,
   scenesOn: (env, username) => {
@@ -4289,6 +4351,7 @@ export default {
       })();
       guard("flows rth tick failed", pass);
       guard("flows neuron live read failed", pass.catch(() => null).then(() => nowReadTick(env, at, { say: (facts) => nowSayFor(env, facts) })));
+      guard("flows judge failed", pass.catch(() => null).then(() => judgeFiring(env, ctx, at)));
       return;
     }
     if (job === "focus") {
@@ -4309,11 +4372,13 @@ export default {
 
     guard("market refresh failed", refreshMarketSnapshotIfDue(env, at));
 
-    guard("flows premarket news failed", (async () => {
+    const early = (async () => {
       if (!FLOWS_LIVE.premarketNewsOn(env) || !FLOWS_LIVE.premarketNewsDue(at, FLOWS_LIVE.memoizedClock(at))) return;
       await ensureFlowsTables(env);
       return FLOWS_LIVE.premarketNewsTick(env, at, { fetchVendor: (p, params) => uwFetch(env, p, params, { deadlineMs: LIVE_BUDGET.tier1TimeoutMs }) });
-    })());
+    })();
+    guard("flows premarket news failed", early);
+    guard("flows judge failed", early.catch(() => null).then(() => judgeFiring(env, ctx, at)));
 
     guard("flows neuron overnight read failed", (async () => {
       if (FLOWS_NIGHT.nightMode(env) === "off") return;
@@ -4343,6 +4408,7 @@ export default {
         await FLOWS_LIVE.pruneLedger(env, at);
         await pruneAiOutcomes(env, at);
         await pruneAiHolds(env, at);
+        await pruneJudge(env, at);
         await pruneAttemptLedgers(env, at);
         await pruneLoginFailures(env, at);
         await MEMBER_STORE.housekeeping(env, at, [env.MEMBER_STATE_KEY, env.MEMBER_STATE_KEY_PREV]);
@@ -4359,6 +4425,7 @@ export default {
       return out;
     };
     try {
+      await notePreview(request, env, url);
       const response = await route(request, env, url, ctx);
       rememberLastGood(request, url, response, ctx);
       return done(response);

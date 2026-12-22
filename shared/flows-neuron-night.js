@@ -1,4 +1,4 @@
-import { CHAT, DIGIT, LEXICON, MARKUP, SLOT_RE, parseNote, slotTyped, splitSentences } from "./flows-fall-note.js";
+import { CHAT, DIGIT, LEXICON, MARKUP, SLOT_RE, flaggedAs, parseNote, slotTyped, splitSentences } from "./flows-fall-note.js";
 import { guardText } from "./flows-ask.js";
 import { compactDp, formatFixed, formatScaled } from "./flows-display-round.js";
 import { laterCandidate } from "./flows-horizon.js";
@@ -237,7 +237,7 @@ export function ownTickerSlotted(raw, facts) {
   return typeof own === "string" && TICKER.test(own) ? slotTyped(raw, own, "ticker", { min: 2 }) : raw;
 }
 
-export function vetNight(text, facts) {
+export function vetNight(text, facts, { flagged = null } = {}) {
   const parsed = parseNote(text);
   const raw = ownTickerSlotted(parsed, facts);
   if (raw === null) return { ok: false, why: "unparsable", culprit: "", dropped: [] };
@@ -246,7 +246,7 @@ export function vetNight(text, facts) {
   const kept = [];
   const dropped = [];
   for (const s of splitSentences(raw)) {
-    const v = vetNightSentence(s, facts);
+    const v = flagged && flagged.has(s) ? flaggedAs(flagged, s) : vetNightSentence(s, facts);
     if (v.ok) kept.push({ s, used: v.used });
     else dropped.push({ why: v.why, culprit: v.culprit });
   }
@@ -259,7 +259,7 @@ export function vetNight(text, facts) {
   const out = chosen.map((k) => k.s).join(" ");
   const filled = fillNight(out, facts);
   if (filled.length > NIGHT_READ.textMax) return { ok: false, why: "overlong", culprit: "", dropped };
-  return { ok: true, raw: out, text: filled, dropped: dropped.concat(kept.slice(NIGHT_READ.sentencesMax).map(() => ({ why: "extra", culprit: "" }))) };
+  return { ok: true, raw: out, text: filled, sentences: kept.map((k) => k.s), dropped: dropped.concat(kept.slice(NIGHT_READ.sentencesMax).map(() => ({ why: "extra", culprit: "" }))) };
 }
 
 export function ruleNight(facts) {

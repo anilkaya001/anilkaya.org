@@ -2,8 +2,7 @@ export const VIEWPORTS = Object.freeze([[1440, 820], [1024, 768], [390, 844]]);
 
 export const SCROLLS = Object.freeze({ strategy: [1440, 1024], about: [1920, 1440, 1024], events: [1024], rotation: [1024], political: [1024], "political-layers": [1024], positioning: [1024], macro: [1024] });
 export const PHONE = 600;
-export const PHONE_HELD = Object.freeze(["login", "refused", "notfound", "overview", "waterfall", "screen"]);
-export const PHONE_LIST = Object.freeze({ screen: "tbody#scRows" });
+export const PHONE_HELD = Object.freeze(["login", "refused", "notfound", "overview", "waterfall"]);
 
 export const scrollsAt = (id, width) => (width < PHONE ? !PHONE_HELD.includes(id) : (SCROLLS[id] || []).includes(width));
 

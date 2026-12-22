@@ -18,7 +18,6 @@ export const RELATIONS = Object.freeze({
   GROUP_SHOW: 24,
   SECTOR_SHARE: 0.6,
   PARTNERS: 5,
-  OPPOSITES: 3,
   PAIRS: 40,
   BYTES: 100 * 1024,
 });
@@ -241,7 +240,7 @@ export function averageLinkage(S, n, at = RELATIONS.GROUP_AT) {
 function emptyPayload({ generatedAt, sessionDate, status, reason, basis }) {
   return {
     v: RELATIONS_VERSION, generatedAt, sessionDate, status, reason, basis,
-    t: [], sectors: [], sec: [], bm: [], r2: [], n: [], g: [], p: [], a: [], groups: [], pairs: [], cross: [],
+    t: [], sectors: [], sec: [], bm: [], r2: [], n: [], g: [], p: [], groups: [], pairs: [], cross: [],
   };
 }
 
@@ -253,7 +252,7 @@ export function buildRelations({ sessionDate = null, generatedAt = null, market 
     universe: Number.isInteger(universe) ? universe : Array.isArray(names) ? names.length : 0,
     names: 0, short: 0, noBars: 0, tested: 0, untested: 0, q: L.Q, floor: L.FLOOR,
     rejected: 0, held: 0, against: 0, unstable: 0, withPartner: 0,
-    groupAt: L.GROUP_AT, groups: 0, grouped: 0, partners: L.PARTNERS, opposites: L.OPPOSITES, method: RELATIONS_METHOD,
+    groupAt: L.GROUP_AT, groups: 0, grouped: 0, partners: L.PARTNERS, method: RELATIONS_METHOD,
   };
   const thin = (reason) => emptyPayload({ generatedAt, sessionDate, status: "thin", reason, basis });
   const dates = market ? windowDates(market.bars, sessionDate, L.WINDOW) : null;
@@ -311,14 +310,14 @@ export function buildRelations({ sessionDate = null, generatedAt = null, market 
     const a = book.half(i, id, first), b = book.half(j, id, first);
     return a.n >= L.MIN_HALF ? codeCorr(a, b) : null;
   };
-  const held = [], apart = [];
+  const held = [];
   for (let q = 0; q < by.order.length; q++) {
     const id = by.order[q], i = pi[id], j = pj[id], r = R[i * N + j];
     if (Math.abs(r) < L.FLOOR) continue;
     const r1 = half(i, j, true), r2 = half(i, j, false);
     const s = Math.sign(r);
     if (r1 === null || r2 === null || Math.sign(r1) !== s || Math.sign(r2) !== s) { basis.unstable++; continue; }
-    if (r < 0) { basis.against++; apart.push({ i, j, r }); continue; }
+    if (r < 0) { basis.against++; continue; }
     held.push({ i, j, r, r1, r2, n: pn[id] });
   }
   basis.held = held.length;
@@ -331,12 +330,6 @@ export function buildRelations({ sessionDate = null, generatedAt = null, market 
     if (partners[h.j].length < L.PARTNERS * 2) partners[h.j].push(h.i, pct(h.r));
   }
   for (let i = 0; i < N; i++) if (partners[i].length) basis.withPartner++;
-  apart.sort((a, b) => a.r - b.r || a.i - b.i || a.j - b.j);
-  const opposites = Array.from({ length: N }, () => []);
-  for (const h of apart) {
-    if (opposites[h.i].length < L.OPPOSITES * 2) opposites[h.i].push(h.j, pct(h.r));
-    if (opposites[h.j].length < L.OPPOSITES * 2) opposites[h.j].push(h.i, pct(h.r));
-  }
 
   const clusters = averageLinkage(Float64Array.from(R), N, L.GROUP_AT).filter((g) => g.length >= L.GROUP_MIN);
   const sectors = [...new Set(rows.map((x) => x.sector).filter(Boolean))].sort();
@@ -370,7 +363,7 @@ export function buildRelations({ sessionDate = null, generatedAt = null, market 
     v: RELATIONS_VERSION, generatedAt, sessionDate, status: "ok", reason: null, basis,
     t: rows.map((x) => x.t), sectors, sec,
     bm: rows.map((x) => pct(x.fit.beta)), r2: rows.map((x) => pct(x.fit.r2)), n: rows.map((x) => x.fit.n),
-    g, p: partners, a: opposites, groups,
+    g, p: partners, groups,
     pairs: held.slice(0, L.PAIRS).map(wide),
     cross: held.filter((h) => sec[h.i] >= 0 && sec[h.j] >= 0 && sec[h.i] !== sec[h.j]).slice(0, L.PAIRS).map(wide),
   };
@@ -381,12 +374,7 @@ export const relationsBytes = (payload) => new TextEncoder().encode(JSON.stringi
 
 export function fitRelations(payload, budget = RELATIONS.BYTES) {
   if (!payload || payload.status !== "ok") return payload;
-  let keep = payload.basis.partners, apart = payload.basis.opposites || 0;
-  while (apart > 0 && relationsBytes(payload) > budget) {
-    apart--;
-    payload.a = payload.a.map((flat) => flat.slice(0, apart * 2));
-    payload.basis = { ...payload.basis, opposites: apart, shed: (payload.basis.shed || 0) + 1 };
-  }
+  let keep = payload.basis.partners;
   while (keep > 1 && relationsBytes(payload) > budget) {
     keep--;
     payload.p = payload.p.map((flat) => flat.slice(0, keep * 2));

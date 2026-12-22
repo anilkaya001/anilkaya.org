@@ -69,14 +69,14 @@ function reference(input) {
   for (let k = 1; k <= pairs.length; k++) hm += 1 / k;
   let k = 0;
   sorted.forEach((x, q) => { if (x.p <= ((q + 1) * C.Q) / (pairs.length * hm)) k = q + 1; });
-  const out = { names: rows, tested: pairs.length, untested, rejected: k, floored: 0, unstable: 0, against: 0, apart: [], held: [] };
+  const out = { names: rows, tested: pairs.length, untested, rejected: k, floored: 0, unstable: 0, against: 0, held: [] };
   for (const x of sorted.slice(0, k)) {
     if (Math.abs(x.r) < C.FLOOR) { out.floored++; continue; }
     const a = rows[x.i].e, b = rows[x.j].e;
     const r1 = common(a, b, 0, H) >= C.MIN_HALF ? spearman(a.slice(0, H), b.slice(0, H)) : null;
     const r2 = common(a, b, H, W) >= C.MIN_HALF ? spearman(a.slice(H), b.slice(H)) : null;
     if (r1 === null || r2 === null || Math.sign(r1) !== Math.sign(x.r) || Math.sign(r2) !== Math.sign(x.r)) { out.unstable++; continue; }
-    if (x.r < 0) { out.against++; out.apart.push({ a: rows[x.i].t, b: rows[x.j].t, r: x.r }); continue; }
+    if (x.r < 0) { out.against++; continue; }
     out.held.push({ a: rows[x.i].t, b: rows[x.j].t, r: x.r, r1, r2, n: x.n });
   }
   out.held.sort((p, q) => q.r - p.r || (p.a < q.a ? -1 : p.a > q.a ? 1 : p.b < q.b ? -1 : 1));
@@ -271,9 +271,6 @@ function battery(L) {
     say(partition(got.groups.map((g) => g.m.map((i) => got.t[i]))) === partition([0, 1].map((gi) => got.t.filter((t) => truth.get(t) === gi))), "the two planted groups are found whole, with no other group");
     say(ref.unstable >= 1 && !pairs.has(key("SYF001", "SYF002")), "a pair that turns against itself in the second half is not held");
     say(ref.against >= 1 && !pairs.has(key("SYA001", "SYA002")) && got.p.every((flat) => flat.every((v, k) => k % 2 === 0 || v > 0)), "a pair that moves in opposite directions is counted and is nobody's partner");
-    const apart = new Map(got.t.map((t) => [t, []]));
-    for (const h of ref.apart.slice().sort((p, q) => p.r - q.r || (p.a < q.a ? -1 : p.a > q.a ? 1 : p.b < q.b ? -1 : 1))) { apart.get(h.a).push([h.b, pct(h.r)]); apart.get(h.b).push([h.a, pct(h.r)]); }
-    say(got.basis.opposites === 3 && got.a.length === got.t.length && got.t.every((t, i) => { const want = apart.get(t).slice(0, 3); return got.a[i].length === want.length * 2 && want.every(([name, r], k) => got.t[got.a[i][2 * k]] === name && got.a[i][2 * k + 1] === r && r < 0); }) && got.a.some((flat) => flat.length > 0), "but each name lists the three it moves against most, the strongest first: " + ref.apart.length + " such pairs");
     say(got.pairs.every((p) => p[2] > 0 && p[5] > 0 && p[6] > 0 && p[3] <= p[2] && p[2] <= p[4]), "every listed pair is positive in the window and in each half, inside its interval");
     let lists = true;
     got.t.forEach((t, i) => {
@@ -331,22 +328,10 @@ function battery(L) {
   }
 
   {
-    let a = 77;
-    const u = () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), a | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }, g = () => Math.sqrt(-2 * Math.log(1 - u())) * Math.cos(2 * Math.PI * u());
-    const days = Array.from({ length: 127 }, (_, k) => new Date(Date.UTC(2026, 0, 5) + k * 864e5).toISOString().slice(0, 10)), factor = days.map(g), walk = (load, noise) => { let c = 100; return days.map((d, k) => ({ d, c: (c *= Math.exp(0.01 * (load * factor[k] + noise * g()))) })); };
-    const input = { sessionDate: days[126], market: { t: "SPY", bars: walk(0, 1) }, names: [...Array.from({ length: 6 }, (_, k) => ({ t: "SYU10" + k, bars: walk(1, 0.4 + 0.25 * k) })), ...Array.from({ length: 6 }, (_, k) => ({ t: "SYV10" + k, bars: walk(-1, 0.4 + 0.25 * k) })), ...Array.from({ length: 24 }, (_, k) => ({ t: "SYW1" + String(k).padStart(2, "0"), bars: walk(0, 1) }))] }, got = build(input), ref = reference(input);
-    const own = (t) => ref.apart.filter((h) => h.a === t || h.b === t).sort((p, q) => p.r - q.r).slice(0, 3).map((h) => [h.a === t ? h.b : h.a, pct(h.r)].join(":")).join(" ");
-    say(ref.apart.length >= 20 && got.t.every((t, i) => { const mine = []; for (let k = 0; k < got.a[i].length; k += 2) mine.push(got.t[got.a[i][k]] + ":" + got.a[i][k + 1]); return mine.join(" ") === own(t); }) && got.a.filter((flat) => flat.length === 6).length >= 8, "a name with more than three opposites lists its three strongest: " + ref.apart.length + " pairs");
-  }
-
-  {
     const got = build(PLANTED.input);
     const big = JSON.parse(JSON.stringify(got));
     const size = L.relationsBytes(big);
-    big.a = big.t.map((_, i) => [(i + 1) % big.t.length, -55, (i + 2) % big.t.length, -44, (i + 3) % big.t.length, -33]);
-    const less = L.fitRelations(JSON.parse(JSON.stringify(big)), L.relationsBytes(big) - 40);
-    say(less.basis.opposites === 2 && less.a.every((flat) => flat.length === 4 && flat[1] === -55) && JSON.stringify(less.p) === JSON.stringify(got.p), "over its byte budget a payload sheds the weakest opposite of every name before any partner");
-    const cut = L.fitRelations(JSON.parse(JSON.stringify({ ...got, a: got.a.map(() => []), basis: { ...got.basis, opposites: 0 } })), size - 200);
+    const cut = L.fitRelations(JSON.parse(JSON.stringify(got)), size - 200);
     say(L.relationsBytes(cut) <= size - 200 && cut.basis.partners < got.basis.partners && cut.p.every((flat) => flat.length <= cut.basis.partners * 2) && cut.basis.shed >= 1, "over its byte budget a payload sheds the weakest partner of every name and says how many it kept");
     say(JSON.stringify(L.fitRelations(JSON.parse(JSON.stringify(got)), size)) === JSON.stringify(got), "inside the budget nothing is shed");
     const floor = L.fitRelations(JSON.parse(JSON.stringify(got)), 10);
@@ -371,10 +356,7 @@ const PLANTS = [
   ["tied values take the lowest rank", [["const v = i + j + 1 - n;", "const v = 2 * i + 1 - n;"]]],
   ["a pair is counted on one name's days", [["const id = book.meet(book.own[i], book.own[j]), n = book.counts[id];", "const id = book.meet(book.own[i], book.own[j]), n = book.counts[book.own[i]];"]]],
   ["the rank test's variance is 1", [["RANK_VAR: 1.06,", "RANK_VAR: 1,"]]],
-  ["a pair that moves against is a partner", [["    if (r < 0) { basis.against++; apart.push({ i, j, r }); continue; }\n", ""]]],
-  ["the weakest opposites listed", [["apart.sort((a, b) => a.r - b.r || a.i - b.i || a.j - b.j);", "apart.sort((a, b) => b.r - a.r || a.i - b.i || a.j - b.j);"]]],
-  ["an opposite listed as a partner is", [["if (opposites[h.i].length < L.OPPOSITES * 2) opposites[h.i].push(h.j, pct(h.r));", "if (opposites[h.i].length < L.OPPOSITES * 2) opposites[h.i].push(h.j, -pct(h.r));"]]],
-  ["partners shed before opposites", [["  while (apart > 0 && relationsBytes(payload) > budget) {", "  while (false) {"]]],
+  ["a pair that moves against is a partner", [["    if (r < 0) { basis.against++; continue; }\n", ""]]],
   ["groups by the nearest member", [["const v = (na * S[a * n + k] + nb * S[b * n + k]) / w;", "const v = Math.max(S[a * n + k], S[b * n + k]);"]]],
   ["one side of a pair is not listed", [["if (partners[h.j].length < L.PARTNERS * 2) partners[h.j].push(h.i, pct(h.r));", ""]]],
   ["a partner list holds half its names", [["if (partners[h.i].length < L.PARTNERS * 2)", "if (partners[h.i].length < L.PARTNERS)"]]],
