@@ -1,1 +1,1 @@
-{"name": "flows-lux-home", "class": "N", "group": "shard", "timing": false, "medianS": 6.5, "shard": 16, "command": "node flows-lux-home.mjs", "files": ["flows-lux-home.mjs"], "covers": ["assets/js/flows-lux-home.js"]}
+{"name": "flows-lux-home", "class": "N", "group": "shard", "timing": false, "medianS": 2.6, "shard": 18, "command": "node flows-lux-home.mjs", "files": ["flows-lux-home.mjs"], "covers": ["assets/js/flows-lux-home.js"]}
