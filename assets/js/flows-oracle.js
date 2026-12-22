@@ -685,6 +685,7 @@
     } else {
       var c = Array.isArray(rec.calls) ? rec.calls[0] : null;
       var words = c ? (c.say && c.say.head ? c.say : W.callSay(c)) : null;
+      btn.dataset.call = c ? "1" : "0";
       btn.append(h("span", { class: "orc-gl-k" }, h("span", { class: "orc-gl-s", "aria-hidden": "true" }, spark()), c ? "Priced calls" : "No priced call"), chipFor(rec),
         h("span", { class: "orc-gl-t" }, words && words.head ? words.head : (!noView(rec) && rec.stance && rec.stance.line) || (rec.state === "calm" ? CLEAR_TEXT : WHY_TEXT[rec.stateWhy] || CLEAR_TEXT)));
     }

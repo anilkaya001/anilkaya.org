@@ -29,12 +29,26 @@
  },
  "flows-lux-name.css": {
   "colour": 0,
-  "size": 6,
+  "size": 0,
+  "radius": 0,
+  "important": 0,
+  "comment": 0
+ },
+ "flows-lux-sheets.css": {
+  "colour": 0,
+  "size": 0,
   "radius": 0,
   "important": 0,
   "comment": 0
  },
  "flows-lux-tools.css": {
+  "colour": 0,
+  "size": 0,
+  "radius": 0,
+  "important": 0,
+  "comment": 0
+ },
+ "flows-lux-wall.css": {
   "colour": 0,
   "size": 0,
   "radius": 0,

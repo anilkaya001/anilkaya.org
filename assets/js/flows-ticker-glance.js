@@ -64,7 +64,7 @@
   const citeId = (c) => (typeof c === "string" ? c : c && typeof c.id === "string" ? c.id : "");
 
   function claimsOf(reading, given) {
-    if (Array.isArray(given)) return given.slice(0, 4).map((c, i) => ({ id: String(c.id || i + 1), cites: (c.cites || []).map(citeId).map(normId).filter(Boolean) }));
+    if (Array.isArray(given)) return given.slice(0, 6).map((c, i) => ({ id: String(c.id || i + 1), cites: (c.cites || []).map(citeId).map(normId).filter(Boolean) }));
     const sec = reading && reading.sections;
     if (!sec || typeof sec !== "object") return [];
     const items = [sec.now].concat(sec.drivers || [], sec.tensions || [], sec.watch || []).filter((x) => x && Array.isArray(x.cites) && x.cites.length);
@@ -913,6 +913,7 @@
       const yu = clamp(y(up), top, plotB), yd = clamp(y(dn), top, plotB);
       s("rect", { x: R.g0 - 4, y: yu, width: R.s1 - R.g0 + 4, height: Math.max(0, yd - yu), class: "ftg-sig" }, G.rail);
       for (const yy of [yu, yd]) s("line", { x1: L.cdl ? R.g0 - 4 : cx, x2: R.s1, y1: yy, y2: yy, class: "ftg-sig-l" }, G.cur);
+      if (UI.lux && L.cdl) for (const [yy, lab, out] of [[yu, "+1 SD", -5], [yd, MINUS + "1 SD", 13]]) if (yy > top + 14 && yy < plotB - 14) s("text", { x: R.g0 - 3, y: yy + (m.levels.some((l) => { const d = (y(l.px) - yy) * Math.sign(out); return d > 1 && d < 17; }) ? 8 - out : out), class: "ftg-tx", text: lab }, G.cur);
       if (!L.cdl) for (const [v, yy, lab] of [[up, yu, "+1 SD " + F.px(up)], [dn, yd, MINUS + "1 SD " + F.px(dn)]]) {
         s("circle", { cx, cy: yy, r: 3.4, class: "ftg-xd" }, G.cur);
         s("text", { x: cx - 7, y: v === up ? yy + 12 : yy - 5, "text-anchor": "end", class: "ftg-tx ftg-sig-t", text: lab }, G.cur);
@@ -927,7 +928,7 @@
     for (const i of vis) { const g = row.gamma ? row.gamma[i] : null; if (g !== null && g !== undefined) mx = Math.max(mx, Math.abs(g)); }
     let pitch = Infinity;
     for (let a = 1; a < vis.length; a++) pitch = Math.min(pitch, Math.abs(y(xp.strikes[vis[a]]) - y(xp.strikes[vis[a - 1]])));
-    const LX = UI.lux, th = clamp(pitch * 0.78, 1.5, LX ? 3 : 7), half = R.gW / 2 - 6;
+    const LX = UI.lux, th = LX ? clamp(pitch * 0.5, 2, 7) : clamp(pitch * 0.78, 1.5, 7), half = R.gW / 2 - 6;
     let gEdge = R.g1;
     if (!row.gamma || !vis.length || mx === 0) textLines(G.rail, cxg, (top + plotB) / 2, row.gamma ? "No gamma here" : DASH + " no gamma", R.gW - 4, "ftg-tx ftg-cap");
     else {
@@ -1225,9 +1226,9 @@
     for (const el of grid.querySelectorAll(".ftg-card")) fitCard(el);
   }
 
-  function cardEl(c) {
+  function cardEl(c, own) {
     const id = "ftgc-" + c.id + "-" + ++uid;
-    const LX = UI.luxName && UI.luxName.card(c);
+    const LX = UI.luxName && UI.luxName.card(c, own);
     const body = LX ? LX.body : cardChart(c);
     const footParts = c.foot;
     const el = h("section", { class: "ftg-card", id, "data-card": c.id, tabindex: 0, "aria-labelledby": id + "-t", "aria-describedby": id + "-d", "data-missing": c.missing ? "1" : null },
@@ -1316,10 +1317,16 @@
     const emitExpiry = (iso, source) => document.dispatchEvent(new CustomEvent("ft:expiry", { bubbles: true, detail: { expiry: iso, source } }));
     const chipRow = () => h("div", { class: "ftg-xchips", role: "group", "aria-label": "Expiry" }, st.m.xp.rows.map((r) => h("button", { class: "ftg-xchip", type: "button", "aria-pressed": String(r.expiry === st.expiry), "data-expiry": r.expiry, onclick: () => st.pick(r.expiry, false), onfocus: (e) => e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" }) }, F.day(r.expiry), h("i", null, r.dte + "d"))));
     const paintStack = () => {
-      const c = st.chart;
+      const c = st.chart, was = railBox.querySelector(".ftg-xchips"), left = was ? was.scrollLeft : null;
       railBox.replaceChildren();
       if (!c || !(c.L.stack || c.L.cdl) || !st.m.xp.rows.length) return;
-      railBox.append(chipRow());
+      const row = chipRow(), on = row.querySelector('[aria-pressed="true"]');
+      railBox.append(row);
+      if (on) requestAnimationFrame(() => {
+        if (row.scrollWidth <= row.clientWidth) return;
+        const a = on.offsetLeft - row.firstChild.offsetLeft, room = row.clientWidth - 40;
+        row.scrollLeft = left === null ? a - (room - on.offsetWidth) / 2 : clamp(left, a + on.offsetWidth - room, a);
+      });
       if (c.L.stack) railBox.append(miniRail(st.m, c.selRow(), Math.max(200, st.W)));
     };
     const EASE_OUT = "cubic-bezier(0.2, 0.8, 0.2, 1)";
@@ -1428,9 +1435,10 @@
     };
     const paintCards = () => {
       if (st.dead || !cardsHost) return;
-      const list = cards(st.card, st.x);
-      grid.replaceChildren(...list.map((c) => cardEl(c)));
-      if (WIDE) grid.querySelectorAll(".ftg-card").forEach((el, i) => {
+      const LN = UI.luxName, own = { card: st.card, x: st.x }, list = LN ? LN.deck(cards(st.card, st.x), st.card, st.x, matchMedia("(min-width: 2000px) and (min-height: 1100px)").matches ? 8 : 6) : cards(st.card, st.x);
+      if (LN) grid.style.setProperty("--n", String(list.length));
+      grid.replaceChildren(...list.map((c) => cardEl(c, own)));
+      if (WIDE && !LN) grid.querySelectorAll(".ftg-card").forEach((el, i) => {
         const box = el.querySelector(".ftg-cb"), svg = box && box.querySelector("svg");
         if (!svg) return;
         const w = Math.max(CARD_W, Math.floor(box.clientWidth)), t = box.hasAttribute("data-tall") ? Math.min(CARD_TALL, Math.max(CARD_H, Math.floor(box.clientHeight) - 2)) : CARD_H;

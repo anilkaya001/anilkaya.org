@@ -2066,7 +2066,7 @@ const LUX_SCRIPT = `<script src="${v("/assets/js/flows-lux.js")}" defer></script
 const LUX_HOME = `\n<script src="${v("/assets/js/flows-lux-home.js")}" defer></script>`;
 const FLOOR_MAP = `<i hidden data-defer="floor"`;
 const LUX_FLOOR = `<i hidden data-defer="floor" data-src="${v("/assets/js/flows-lux-floor.js")}"></i>\n  `;
-const LUX_NAME = `\n<script src="${v("/assets/js/flows-lux-name.js")}" defer></script>`;
+const LUX_NAME = `\n<script src="${v("/assets/js/flows-lux-name.js")}" defer></script>\n<i hidden data-defer="sheets" data-src="${v("/assets/js/flows-lux-sheets.js")}" data-css="${v("/assets/css/flows-lux-sheets.css")}"></i>\n<i hidden data-defer="wall" data-src="${v("/assets/js/flows-lux-wall.js")}" data-css="${v("/assets/css/flows-lux-wall.css")}"></i>`;
 const LUX_MARKET = `\n<script src="${v("/assets/js/flows-lux-market.js")}" defer></script>`;
 const LUX_BOARD = `\n<script src="${v("/assets/js/flows-lux-board.js")}" defer></script>`;
 const LUX_MACRO = `\n<script src="${v("/assets/js/flows-lux-macro.js")}" defer></script>`;

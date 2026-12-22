@@ -167,15 +167,15 @@
       const svg = svgIn(el, W, H, label);
       const lo = o.lo, hi = o.hi, pad = o.pad === undefined ? 1 : o.pad;
       const x = (v) => pad + (clamp(v, lo, hi) - lo) / ((hi - lo) || 1) * (W - 2 * pad);
-      const foot = o.ends ? 13 : 0, y0 = H - foot - 0.5, tall = Math.min(o.tall || 14, y0 - 1);
+      const foot = o.ends ? 13 : 0, y0 = H - foot - 0.5, tall = o.fill ? y0 - 1 : Math.min(o.tall || 14, y0 - 1), up = o.fill ? Math.round(tall * 0.66) : Math.min(o.rugTall || 9, y0 - 1), low = o.fill ? up : 7;
       const n = o.ticks || Math.max(10, Math.round(W / 7) - Math.round(W / 7) % 10);
       const major = o.major || n / (n % 4 === 0 ? 4 : 2);
       if (o.band) {
         const a = x(o.band[0]), b = x(o.band[1]);
-        s("rect", { class: "lx-rule-b", x: f1(a), y: f1(y0 - 7), width: f1(Math.max(1, b - a)), height: 7 }, svg);
+        s("rect", { class: "lx-rule-b", x: f1(a), y: f1(y0 - low), width: f1(Math.max(1, b - a)), height: low }, svg);
       }
       if (Array.isArray(o.rug)) {
-        const by = ["", "", "", ""], up = Math.min(o.rugTall || 9, y0 - 1);
+        const by = ["", "", "", ""];
         for (const [px, c] of rugBins(known(o.rug).filter((v) => v >= lo && v <= hi), x)) by[Math.min(4, c) - 1] += "M" + (px + 0.5) + " " + y0 + "v" + -up;
         by.forEach((d, i) => { if (d) s("path", { class: "lx-rug", "data-n": i + 1, d }, svg); });
       } else {
@@ -194,6 +194,10 @@
         s("path", { class: "lx-rule-r", d: "M" + f1(px) + " " + y0 + "v" + -(r.tall || 10) }, svg);
         const at = isNum(o.v) === null || tall < (r.tall || 10) + 2 ? null : x(o.v), aside = at !== null && r.text && Math.abs(at - px) < r.text.length * 2.9 + 3 ? (at < px ? 1 : -1) : 0;
         if (r.text) s("text", { class: "lx-tx-3", x: f1(aside ? at + aside * 5 : clamp(px, 12, W - 12)), y: f1(y0 - (r.tall || 10) - 3), "text-anchor": aside > 0 ? "start" : aside ? "end" : "middle", text: r.text }, svg);
+      }
+      if (o.jaws) {
+        const a = f1(x(o.jaws[0])), b = f1(x(o.jaws[1])), t = Math.min(tall, up + 3);
+        s("path", { class: "lx-rule-j", d: `M${a} ${y0}m3 ${-t}h-3v${t}h3M${b} ${y0}m-3 ${-t}h3v${t}h-3` }, svg);
       }
       if (isNum(o.v) !== null) {
         const px = x(o.v), tone = o.tone || "white";

@@ -199,7 +199,7 @@
     return { expiry: row.expiry, dte: row.dte, z: z[j], strike: row.strike[j], iv, over: iv === null || row.atm === null ? null : iv - row.atm, why: iv === null ? (row.state === "sound" ? VOLMAP_WHY.quoted : row.why) : null };
   }
 
-  const GEO = Object.freeze({ ROW_MIN: 23, ROW_MAX: 36, ROWS_PX: 250, WIDE: Object.freeze([[2000, 1.4], [1500, 1.2]]), GAP: 2, TOP: 22, FOOT: 24, LEFT: 98, LEFT_NARROW: 60, NARROW: 560, RAIL_FROM: 900, RAIL: Object.freeze([150, 104, 96]), RAIL_GAP: 16, PAD: 6, DOT_MIN: 1.8, DOT_MAX: 5.5, TICK_PX: 80, TICKS_MIN: 4, TICKS_MAX: 16, WORD: 76, WORD_W: 62, WORD_GAP: 8 });
+  const GEO = Object.freeze({ ROW_MIN: 23, ROW_MAX: 36, ROW_TALL: 72, ROWS_PX: 250, WIDE: Object.freeze([[2000, 1.4], [1500, 1.2]]), GAP: 2, TOP: 22, FOOT: 24, LEFT: 98, LEFT_NARROW: 60, NARROW: 560, RAIL_FROM: 900, RAIL: Object.freeze([150, 104, 96]), RAIL_GAP: 16, PAD: 6, DOT_MIN: 1.8, DOT_MAX: 5.5, TICK_PX: 80, TICKS_MIN: 4, TICKS_MAX: 16, WORD: 76, WORD_W: 62, WORD_GAP: 8 });
   const HALF = VOLMAP.Z_STEP / 2;
   const SPAN = VOLMAP.Z_MAX + HALF;
 
@@ -226,7 +226,8 @@
     const xOf = (r, z) => (cone ? xLog(Math.log(r.F) + z * r.sd) : x0 + ((z + SPAN) / (2 * SPAN)) * pw);
     const count = Math.max(1, m.rows.length);
     const wide = GEO.WIDE.find(([from]) => width >= from);
-    const rowH = Math.round(Math.max(GEO.ROW_MIN, Math.min(GEO.ROW_MAX, Math.floor(GEO.ROWS_PX / count) - GEO.GAP)) * (wide ? wide[1] : 1));
+    const tall = Number.isFinite(o.tall) && o.tall > GEO.ROWS_PX;
+    const rowH = Math.round(Math.max(GEO.ROW_MIN, Math.min(tall ? GEO.ROW_TALL : GEO.ROW_MAX, Math.floor((tall ? o.tall : GEO.ROWS_PX) / count) - GEO.GAP)) * (wide && !tall ? wide[1] : 1));
     const yOf = (i) => GEO.TOP + i * (rowH + GEO.GAP);
     const rows = m.rows.map((r, i) => {
       const y = yOf(i);
@@ -460,7 +461,7 @@
     function paint() {
       if (S.dead || !stage.clientWidth) return;
       if (S.view === null) S.view = stage.clientWidth < GEO.NARROW ? "grid" : "cone";
-      const L = api.layout = layout(m, { width: stage.clientWidth, view: S.view });
+      const L = api.layout = layout(m, { width: stage.clientWidth, view: S.view, tall: UI.lux ? stage.clientHeight - GEO.TOP - GEO.FOOT : null });
       if (!api.seated) { api.seated = true; viewSeg.pick(S.view === "cone" ? 0 : 1); twin.open = !L.rail; }
       svg.setAttribute("viewBox", "0 0 " + L.width + " " + L.height);
       svg.setAttribute("width", L.width);
@@ -498,6 +499,10 @@
         s("text", { class: "vm-tick-t", x: t.x, y: base + 20, "text-anchor": "middle", text: t.kind === "price" ? F.px(t.value, t.dp) : Math.abs(t.value) < 1e-9 ? "ATM" : F.signed(t.value, 0) + " SD" }, gAxis);
       }
       if (L.spot !== null) s("text", { class: "vm-spot-t", x: L.spot, y: GEO.TOP - 10, "text-anchor": "middle", text: "Spot " + F.px(m.spot, 2) }, gAxis);
+      if (UI.lux && S.levels && L.levels.length) {
+        const used = L.spot === null ? [] : [[L.spot - 36, L.spot + 36]];
+        for (const l of L.levels) { const run = l.runs[0], x = run && run[0] ? run[0][0] : null, t = l.label.replace(/ wall$/i, "").replace(/^Gamma flip$/i, "Flip") + " " + F.px(l.strike, l.strike % 1 ? 2 : 0), w = t.length * 5.6; if (x === null) continue; for (const [at, edge] of [[x - 4, "end"], [x + 4, "start"]]) { const a = edge === "end" ? at - w : at, b = a + w; if (a < 0 || b > L.width || used.some((u) => a < u[1] + 6 && b > u[0] - 6)) continue; used.push([a, b]); s("text", { class: "vm-level-t", "data-level": l.id, x: at, y: GEO.TOP - 10, "text-anchor": edge, text: t }, gAxis); break; } }
+      }
       if (L.rail) {
         const [xa, xr, xf] = L.railX;
         const head = (x, text) => s("text", { class: "vm-head", x, y: GEO.TOP - 10, text }, gRail);
