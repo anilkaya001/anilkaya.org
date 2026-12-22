@@ -435,8 +435,7 @@
   ::view-transition-group(*) { animation-duration: 380ms; animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
   ::view-transition-old(root) { animation: 160ms cubic-bezier(0.4, 0, 1, 1) both lx-out; }
   ::view-transition-new(root) { animation: 420ms cubic-bezier(0.22, 1, 0.36, 1) both lx-in; }
-  ::view-transition-old(lx-bar) { animation-duration: 120ms; }
-  ::view-transition-new(lx-bar) { animation-duration: 240ms; }
+  ::view-transition-old(lx-bar), ::view-transition-new(lx-bar) { animation-duration: 240ms; animation-timing-function: linear; }
   ::view-transition-old(lx-name), ::view-transition-new(lx-name) { height: 100%; object-fit: none; object-position: left center; overflow: clip; }
   .flows-body[data-lux="1"] .is-new > :is(.lx-svg, .lx-cv) { animation: lx-focus 520ms cubic-bezier(0.22, 1, 0.36, 1) both; }
   .flows-body[data-lux="1"] [data-lit]::before { animation: lx-land 1100ms cubic-bezier(0.22, 1, 0.36, 1) 1 both; }
