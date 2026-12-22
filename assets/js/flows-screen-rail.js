@@ -92,9 +92,10 @@
 
     function limits(r) {
       const bound = ctx.boundOf(r.k), on = Boolean(bound), a = on ? K.placeOf(r.col.axis, bound.lo - 0.5) : 0, z = on ? K.placeOf(r.col.axis, bound.hi + 0.5) : 1;
-      const said = on ? ctx.rangeText(r.k) : r.sub, key = said + "|" + a + "|" + z + "|" + on;
+      const lost = on ? ctx.lostOn(r.k) : 0, said = on ? ctx.rangeText(r.k) : r.sub, key = said + "|" + a + "|" + z + "|" + on;
       if (key === r.said) return;
       r.said = key;
+      r.el.removeAttribute("data-read");
       r.el.toggleAttribute("data-on", on);
       r.unit.textContent = said;
       r.host.style.setProperty("--a", a.toPrecision(5));
@@ -103,7 +104,7 @@
       const { m, col } = r, least = col.sorted[0] / m.per, most = col.sorted[col.n - 1] / m.per;
       for (const [node, v, end, none] of [[r.lo, on && bound.lo > -Infinity ? bound.lo / m.per : null, least, "no lower limit"], [r.hi, on && bound.hi < Infinity ? bound.hi / m.per : null, most, "no upper limit"]]) {
         node.setAttribute("aria-valuenow", String(v === null ? end : clamp(v, least, most)));
-        node.setAttribute("aria-valuetext", v === null ? none : ctx.said(r.k, v));
+        node.setAttribute("aria-valuetext", (v === null ? none : ctx.said(r.k, v)) + (lost ? `, ${UI.F.int(lost)} ${lost === 1 ? "name has" : "names have"} no value` : ""));
       }
     }
 
@@ -213,17 +214,23 @@
       r.name.addEventListener("focus", () => rove(r));
     }
 
+    function tell(r, text) {
+      if (r.unit.textContent === text) return;
+      r.unit.textContent = text;
+      r.el.setAttribute("data-read", "");
+      r.said = "";
+    }
     function read(r, p) {
       const { axis } = r.col, b = clamp(Math.floor(p * axis.count), 0, axis.count - 1), base = r.col.at * K.STRIDE;
       const lo = b === 0 ? r.col.sorted[0] : axis.starts[b], hi = b === axis.count - 1 ? r.col.sorted[r.col.n - 1] : axis.starts[b + 1] - 1;
       const text = `${UI.F.int(ctx.run.counts[base + b])} of ${UI.F.int(r.col.all[b])} at ${ctx.pair(r.k, lo, Math.max(lo, hi))}`;
-      if (r.unit.textContent !== text) { r.unit.textContent = text; r.said = ""; }
+      tell(r, text);
       ctx.glow(r.k, b);
     }
     function none(r) {
       const n = r.col.missing, at = ctx.filters().findIndex((f) => f.k === r.k), pass = at >= 0 && ctx.boundOf(r.k) ? K.valueless(ctx.S, ctx.run, at, r.k) : ctx.run.counts[r.col.at * K.STRIDE + K.ABSENT];
       const text = `${UI.F.int(n)} ${n === 1 ? "name has" : "names have"} no value` + (ctx.run.n < ctx.S.n ? `, ${UI.F.int(pass)} of them ${at >= 0 ? "pass the rest" : "pass"}` : "");
-      if (r.unit.textContent !== text) { r.unit.textContent = text; r.said = ""; }
+      tell(r, text);
       ctx.glow(null);
     }
 

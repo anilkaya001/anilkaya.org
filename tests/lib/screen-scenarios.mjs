@@ -151,9 +151,13 @@ async function brush(browser, o) {
   const b = book(), s = await openScreen(browser, { ...o, world: WORLD, size: DESK, before: (p) => p.addInitScript(() => { const f = CanvasRenderingContext2D.prototype.clearRect; window.__clears = new Map(); addEventListener("pointerdown", (e) => { window.__mouse = e.pointerId; }, true); CanvasRenderingContext2D.prototype.clearRect = function (...a) { const m = this.canvas.closest && this.canvas.closest(".sc-m"); if (m) window.__clears.set(m.dataset.k, (window.__clears.get(m.dataset.k) || 0) + 1); return f.apply(this, a); }; }) }), { page } = s;
   const first = await stateOf(page), h = await hostOf(page, "atr");
   let y = h.y + 10;
+  const col = ENGINE.columnOf(S, "atr"), bins = col.axis.count;
+  for (const bin of [Math.floor(bins * 0.3), Math.floor(bins * 0.5)]) {
+    await page.mouse.move(h.x + (h.w * (bin + 0.5)) / bins, y);
+    const lit = await page.evaluate(() => document.querySelector('.sc-m[data-k="atr"] .sc-mu').textContent), from = said("atr", col.axis.starts[bin]).slice(0, -1), to = said("atr", col.axis.starts[bin + 1] - 1);
+    b.must(lit.startsWith(`${col.all[bin]} of ${col.all[bin]} at ${from}`) && lit.endsWith(to), `a pointer on a bar reads that bar out: ${lit}, for ${col.all[bin]} from ${from} to ${to}`);
+  }
   await page.mouse.move(h.x + h.w * 0.5, y);
-  const lit = await page.evaluate(() => document.querySelector('.sc-m[data-k="atr"] .sc-mu').textContent);
-  b.must(/^\d+ of \d+ at \d/.test(lit), `a pointer on a bar reads it out: ${lit}`);
   await page.mouse.down();
   await page.mouse.move(h.x + h.w * 0.5 + 1, y);
   await page.mouse.up();
@@ -235,6 +239,7 @@ async function brush(browser, o) {
   await quiet(page);
   const none = await page.evaluate(() => document.querySelector('.sc-m[data-k="rd"] .sc-mu').textContent);
   b.must(none.startsWith(`${miss} names have no value, `), `the outlined bar reads the names without a value: ${none}`);
+  b.must(await page.evaluate(() => { const c = document.querySelector('.sc-m[data-k="rd"] canvas'), d = c.width / c.getBoundingClientRect().width, px = c.getContext("2d").getImageData(Math.floor(c.width - 6 * d), 0, Math.ceil(6 * d), c.height).data; let ink = 0; for (let i = 3; i < px.length; i += 4) if (px[i] > 20) ink++; return ink > 12; }), "and stands at the right of its histogram");
   return finish(b, s);
 }
 
@@ -255,6 +260,7 @@ async function thumbs(browser, o) {
   const moved = await read(), st = await stateOf(page), f = st.chips[0] ? filtersOf(st.chips[0].text)[0] : null;
   b.must(f && f.k === OPEN[1].k && f.lo !== null && f.hi === null, "the arrows set a lower limit");
   b.same(st.hist - was, 1, "six presses in a row are one step of history");
+  b.must(st.chips[0] && st.hash === "#q=" + printQuery(filtersOf(st.chips[0].text)) && (await s.ctx.cookies()).some((c) => c.name === "fx_screen" && c.value.length > 4), `and the address and the next visit keep them: ${st.hash}`);
   if (f) {
     b.same(moved.now, f.lo, "the slider says the limit it stands on");
     b.same(st.count, `${namesOf(st.chips[0].text).length} of ${N} names`, "and the count follows");
@@ -663,6 +669,14 @@ async function looked(b, page, filter, want) {
     b.same((await stateOf(page)).peek, want[bare], "a name that lacks two figures");
     for (const [k, reason] of Object.entries(REASONS)) { const l = two[OPEN.findIndex((m) => m.k === k)]; b.same([l.v, l.gone, l.dot, l.why.toLowerCase().startsWith(reason), l.said], [DASH, true, null, true, ", " + reason], `its ${k} is a dash with the reason`); }
   }
+  const undated = want.findIndex((x, q) => q > Math.max(3, bare) && TRUTH.cells.ed[U.t.indexOf(x)] === null);
+  if (b.must(undated > 0, "the test world holds a name with no next report")) {
+    await page.focus("#scT");
+    for (let q = Math.max(3, bare); q < undated; q++) await page.keyboard.press("ArrowDown");
+    await quiet(page);
+    const line = (await lines())[OPEN.findIndex((m) => m.k === "ed")], last = TRUTH.cells.rd[U.t.indexOf(want[undated])];
+    b.same([line.v, line.said], [DASH, last === null ? ", no report date" : `, no next date yet, reported ${last} sessions ago`], "a missing next report says what is known");
+  }
   const out = U.t.find((x) => !want.includes(x));
   await page.fill("#scQ", out);
   await page.keyboard.press("Enter");
@@ -817,6 +831,14 @@ async function phone(browser, o) {
   await page.locator(".sc-row", { hasText: "Short interest" }).tap();
   await quiet(page);
   b.same((await stateOf(page)).heads.map((h) => h.k), ["t", "si", "chg"], "Sort changes the measure a row shows");
+  await page.waitForTimeout(400);
+  await page.tap("#scSort");
+  await page.waitForSelector(".sc-menu .sc-row", { timeout: patience.ms });
+  await page.locator(".sc-row", { has: page.locator("b", { hasText: /^Price$/ }) }).tap();
+  await quiet(page);
+  b.same([(await stateOf(page)).heads.map((h) => h.k), (await rowsOf(page))[0].t], [["t", "px", "chg"], namesOf("", [{ k: "px", d: -1 }])[0]], "sorted by price, a row shows the price");
+  await page.goBack();
+  await quiet(page);
   b.same((await rowsOf(page)).slice(0, 8).map((r) => r.t), namesOf("", [{ k: "si", d: -1 }]).slice(0, 8), "and the order");
   await page.waitForTimeout(400);
   const long = await page.evaluate(() => history.length);
@@ -840,7 +862,7 @@ async function phone(browser, o) {
   await quiet(page);
   const back = await stateOf(page);
   b.same([back.chips.length, /q=Up at least/.test(back.hash), s.left], [1, true, []], "and keeping what was set in it, on the same page");
-  b.must((await page.evaluate(() => history.length)) - long <= 2, "without a pile of steps");
+  b.must((await page.evaluate(() => history.length)) - long === 1, "as one step of history");
   b.must(await page.evaluate(() => document.getElementById("scRail").contains(document.getElementById("scMs"))), "and the histograms go home");
   await page.tap("#scMeas");
   await page.waitForTimeout(400);
@@ -852,6 +874,13 @@ async function phone(browser, o) {
   const p = await stateOf(page);
   b.same([p.sheet, p.peek], [true, namesOf(now.chips[0].text, [{ k: "si", d: -1 }])[1]], "a tap on a row peeks at it");
   b.same(s.left, [], "without leaving the page");
+  const kin = page.locator("#scSheet .sc-kin .sc-link");
+  if (await kin.count()) {
+    await kin.tap();
+    await quiet(page);
+    const added = await page.evaluate(() => [document.getElementById("scSheetC").textContent, document.querySelectorAll(".sc-chip").length]);
+    b.same(added, ["", 2], "a filter added from the sheet prints no count over the price");
+  }
   await page.tap("#scSheetX");
   await quiet(page);
   b.same((await stateOf(page)).sheet, false, "the cross closes it");
@@ -868,6 +897,105 @@ async function phone(browser, o) {
   await until(two, () => document.querySelectorAll(".sc-sl small").length === 2, null, "the scatter's menus", b.bad);
   b.same(await two.evaluate(() => [...document.querySelectorAll(".sc-sl")].map((e) => { const l = e.querySelector("small"), a = l.getBoundingClientRect(), c = e.getBoundingClientRect(); return [l.textContent, a.width > 0 && a.top >= c.top && a.bottom < c.top + c.height * 0.55, e.querySelector("select").id]; })), [["Up", true, "scAxY"], ["Across", true, "scAxX"]], "each menu of the scatter says which way it runs");
   return finish(b, next);
+}
+
+const WORDY = (() => {
+  const like = ["ALL", "A", "BE", "HAS", "ARE", "IT", "ON"], to = new Map(like.map((t, i) => [U.t[i * 3 + 1], t])), change = (list) => list.map((t) => to.get(t) || t);
+  return { ...WORLD, u: { ...WORLD.u, t: change(WORLD.u.t) }, rel: { ...WORLD.rel, t: change(WORLD.rel.t) }, names: { ...WORLD.names, t: change(WORLD.names.t) }, x: { ...WORLD.x, t: change(WORLD.x.t) }, prev: { ...WORLD.prev, t: change(WORLD.prev.t) }, like: like.filter((t) => change(WORLD.rel.t).includes(t)) };
+})();
+
+async function doors(browser, o) {
+  const b = book(), text = "IV percentile under 60, Energy or Technology", want = `${namesOf(text).length} of ${N} names`, hash = "q=" + encodeURIComponent(text);
+  let release = null;
+  const early = await openScreen(browser, { ...o, world: WORLD, size: DESK, wait: false, answers: { "/api/flows/universe": () => new Promise((done) => { release = () => done({ contentType: "application/json", body: JSON.stringify(WORLD.u) }); }) } }), one = early.page;
+  await one.waitForSelector("#scQ");
+  await one.focus("#scQ");
+  await one.keyboard.type("iv percentile under 60, energy or tech");
+  await one.click("#scCount");
+  await one.focus("#scQ");
+  for (let i = 0; i < 50 && !release; i++) await one.waitForTimeout(100);
+  release();
+  await counted(one, namesOf(text).length, b.bad, "the names of words typed while the page loaded");
+  b.same([(await stateOf(one)).words, (await stateOf(one)).chips.map((c) => c.draft)], ["iv percentile under 60, energy or tech", [true, true]], "they stand in the box, still to be entered");
+  await finish(b, early);
+
+  const s = await openScreen(browser, { ...o, world: WORLD, size: DESK, hash }), { page } = s, whole = async (m) => { await quiet(page); const st = await stateOf(page), said2 = printQuery(filtersOf(st.chips.filter((c) => !c.draft).map((c) => c.text).join(", "))); b.same([st.hash, st.count], [said2 ? "#q=" + said2 : "", said2 ? `${namesOf(said2).length} of ${N} names` : `${N} names`], m); return st; };
+  await page.click(".sc-chip .sc-ct");
+  await page.keyboard.press("Control+A");
+  await page.keyboard.press("Delete");
+  await page.click("#scStamp");
+  b.same((await whole("a chip emptied and left: the address and the count say what the screen shows")).chips.length, 1, "and the filter is gone");
+  await go(page, text);
+  await counted(page, namesOf(text).length, b.bad);
+  await page.focus("#scQ");
+  await page.keyboard.type("rsi over 50");
+  await quiet(page);
+  await page.click("#scQx");
+  b.same((await whole("the cross in the box drops the words")).words, "", "and nothing of them is kept");
+  await page.keyboard.type("rsi over 50");
+  await quiet(page);
+  await page.click('.sc-chip[data-id="ivp"] .sc-cx');
+  b.same((await whole("a chip's cross works at the first press, with words still in the box")).chips.map((c) => c.text), ["Energy or Technology", "RSI over 50"], "and the words are kept");
+  await page.focus("#scQ");
+  await page.keyboard.type("price over 20");
+  await page.click("#scStamp");
+  b.same((await whole("words left behind become filters")).chips.length, 3, "one more");
+  for (const k of ["rsi", "erq", "si"]) await page.click(`.sc-m[data-k="${k}"] .sc-mn`);
+  await quiet(page);
+  b.must(/sort=si:-1&cols=rsi,erq,si/.test((await stateOf(page)).hash), "measures sorted by are pinned as columns");
+  await page.locator("#scNamed").click();
+  await page.click("#fxPop .sc-row >> nth=2");
+  await quiet(page);
+  b.must(!/cols=/.test((await stateOf(page)).hash), "a named screen starts with its own columns");
+  await page.click(".sc-clear");
+  await quiet(page);
+  b.same((await stateOf(page)).hash, "", "and Clear leaves no filter, no sort and no column behind");
+  await page.evaluate(() => { Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: () => Promise.reject(new Error("no")) } }); });
+  await page.click("#scCopy");
+  await page.click("#fxPop .sc-row >> nth=0");
+  await until(page, () => /refused to copy/.test(document.getElementById("scSaid").textContent), null, "the word that the browser refused to copy", b.bad);
+  b.same(await page.evaluate(() => document.getElementById("scCopy").hasAttribute("data-done")), false, "and the button does not say it is done");
+  await page.evaluate(() => { document.getElementById("scRows").scrollTop = 1400; });
+  await quiet(page);
+  await page.locator('#scRows tr[aria-rowindex="60"] .c-m').first().click();
+  await quiet(page);
+  const at = await page.evaluate(() => [document.getElementById("scRows").scrollTop, document.getElementById("scPkT").textContent]);
+  await page.keyboard.press("Enter");
+  await page.waitForURL(/\/flows\/ticker\//, { timeout: patience.ms }).catch(() => null);
+  await page.goBack();
+  await until(page, (t) => (document.getElementById("scPkT") || {}).textContent === t, at[1], "the name in focus after Back", b.bad);
+  b.same(await page.evaluate(() => document.getElementById("scRows").scrollTop), at[0], "and the list stands where it stood");
+  await finish(b, s, { silent: true });
+
+  b.must(WORDY.like.length > 3, "the test world holds names that are words");
+  const w = await openScreen(browser, { ...o, world: WORDY, size: DESK }), three = w.page;
+  for (const t of WORDY.like.slice(0, 4)) {
+    await three.focus("#scQ");
+    await three.keyboard.type(t.toLowerCase());
+    await quiet(three);
+    await three.keyboard.press("Enter");
+    await until(three, (x) => (document.getElementById("scPkT") || {}).textContent === x, t, `the quick look of ${t}`, b.bad);
+  }
+  await go(three, `Moves with ${WORDY.like[0]}`);
+  await until(three, () => document.querySelectorAll(".sc-chip").length === 1, null, "the filter on a name that is a word", b.bad);
+  await three.reload();
+  await until(three, () => document.querySelectorAll(".sc-chip").length === 1, null, "the same after a reload", b.bad);
+  b.same([(await stateOf(three)).words, (await stateOf(three)).hash], ["", `#q=Moves with ${WORDY.like[0]}`], "a link that names it is read whole");
+  await finish(b, w);
+
+  const odd = await openScreen(browser, { ...o, world: WORLD, size: [1024, 768], hash: "x=sma50&y=ivp&map=1" }), four = odd.page;
+  await until(four, () => document.getElementById("scMapC") && document.getElementById("scMapC").width > 300, null, "the scatter of a link", b.bad);
+  b.same(await four.evaluate(() => [document.getElementById("scAxX").value, document.getElementById("scAxY").value]), ["ivp", "vrp"], "a link to a measure not published tonight opens the two the picture starts with");
+  await four.click("#scCount");
+  await quiet(four);
+  const pane = await four.evaluate(() => [document.getElementById("scSheet").open, document.getElementById("scPkT").textContent]);
+  b.must(pane[0] && pane[1].length > 0, `where the pane is away the count opens it: ${pane}`);
+  await finish(b, odd);
+  const down = await openScreen(browser, { ...o, world: WORLD, size: [1024, 768], answers: { "/api/flows/universe": () => J({}, 503) } });
+  await down.page.click("#scMap");
+  await down.page.click("#scSort", { force: true, timeout: 800 }).catch(() => null);
+  await quiet(down.page);
+  return finish(b, down);
 }
 
 const J = (body, status = 200, headers = {}) => ({ status, contentType: "application/json", headers, body: JSON.stringify(body) });
@@ -1229,6 +1357,13 @@ async function access(browser, o, { axe, pick = null } = {}) {
     b.same(await page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running").length), 0, "nothing moves under reduced motion");
     await finish(b, s);
   }
+  if (wants("touch")) {
+    const s = await openScreen(browser, { ...o, world: WORLD, size: [1024, 768], touch: true, hash: "q=IV+percentile+under+50,+Energy" }), { page } = s;
+    await page.waitForTimeout(300);
+    const small2 = await page.evaluate(() => [...document.querySelectorAll("#sc button, #sc a, #sc [role=slider], #sc select")].filter((e) => e.offsetWidth && !e.closest("dialog") && !e.closest("td") && !e.closest("thead")).map((e) => { const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; if (x < 0 || x > innerWidth || y < 0 || y > innerHeight || !e.contains(document.elementFromPoint(x, y))) return null; let up = 0, down = 0; while (up < 22 && e.contains(document.elementFromPoint(x, y - up - 1))) up++; while (down < 22 && e.contains(document.elementFromPoint(x, y + down + 1))) down++; return up + down < 38 ? `${e.id || e.className} ${up + down}` : null; }).filter(Boolean));
+    b.same([...new Set(small2)].slice(0, 8), [], "on a touch screen of any width a control is tall enough for a thumb");
+    await finish(b, s);
+  }
   if (wants("keys")) {
     const s = await openScreen(browser, { ...o, world: WORLD, size: DESK, hash: "q=IV+percentile+under+50" }), { page } = s;
     await until(page, () => document.getElementById("scMapC"), null, "the scatter", b.bad);
@@ -1265,5 +1400,5 @@ async function access(browser, o, { axe, pick = null } = {}) {
   return b;
 }
 
-export const SCENARIOS = Object.freeze({ rest, brush, thumbs, words, sorting, address, table, peek, scatter, menus, phone, states, since, extras, live, hostile, fit, small, access });
+export const SCENARIOS = Object.freeze({ rest, brush, thumbs, words, doors, sorting, address, table, peek, scatter, menus, phone, states, since, extras, live, hostile, fit, small, access });
 export { LEAN, LIVE, MEASURE_AT, OPEN, findingsOf, sinceText };

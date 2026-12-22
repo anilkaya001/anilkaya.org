@@ -14,7 +14,7 @@ const D = { sizes: [[1440, 820]] }, M = { sizes: [[390, 844]] }, T = { sizes: [[
 
 const PLANTS = [
   ["bars stand by count, not by its root", "rail", [["whole = Math.max(1.5, Math.sqrt(all / peak) * tall)", "whole = Math.max(1.5, (all / peak) * tall)"]], "rest"],
-  ["a slider says no words", "rail", [['node.setAttribute("aria-valuetext", v === null ? none : ctx.said(r.k, v));', ""]], "rest"],
+  ["a slider says no words", "rail", [['node.setAttribute("aria-valuetext", (v === null ? none : ctx.said(r.k, v)) +', 'node.setAttribute("data-x", (v === null ? none : ctx.said(r.k, v)) +']], "rest"],
   ["the lit part is the root of its count", "rail", [["Math.max(1, (whole * v) / all)", "Math.max(1, Math.sqrt(v / peak) * tall)"]], "brush"],
   ["names outside the band look chosen", "rail", [["(within(b) ? 0 : counts[base + b]), ink.out", "(within(b) ? 0 : counts[base + b]), ink.lit"]], "brush"],
   ["a brush always starts at the left", "rail", [['if (way === "new") apply(from, p);', 'if (way === "new") apply(0, p);']], "brush"],
@@ -104,7 +104,7 @@ const PLANTS = [
   ["the page runs past the screen", "sheet", [["height: 100vh; height: 100dvh;", "height: 100vh; height: 108dvh;"]], "fit", D],
   ["the picture is away on a desk", "sheet", [["  .flows-body[data-lux=\"1\"] .sc .sc-side { display: flex; }", ""]], "fit", D],
   ["the picture stays when the dock takes its room", "sheet", [["  .flows-body[data-lux=\"1\"].has-dock-open .sc .sc-side { display: none; }\n", ""]], "fit", D],
-  ["a measure's name is cut", "sheet", [["var(--mw, 122px)", "var(--mw, 88px)"]], "fit", D],
+  ["a measure's name is cut", "sheet", [["var(--mw, 140px)", "var(--mw, 88px)"]], "fit", D],
   ["the ticks run together", "rail", [["APART = 36", "APART = 14"]], "fit", D],
   ["the phone's header stands off its columns", "sheet", [["  .sc-t { --row: 52px; --end: 12px;", "  .sc-t { --row: 52px; --end: 12px; } .sc-t thead tr { --end: 2px; } .sc-t {"]], "fit", M],
   ["a handle is too thin for a thumb", "sheet", [["  .sc-th { width: 44px; margin-left: -22px;", "  .sc-th { width: 16px; margin-left: -8px;"]], "phone"],

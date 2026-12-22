@@ -34,7 +34,7 @@
     place: (pc) => `above ${Math.min(99, Math.round(pc))}% of names`,
     about: (m) => [m.def, m.note].filter(Boolean).join(" "),
     waitingFor: (k) => K.measureOf(k).late && ["idle", "loading"].includes(extras.state),
-    why, rangeText, brush, begin, commit, revert, drop, sortBy, pin, unpin, focus, peek, add, toggleSector, inPlay, reveal, namedNow, apply,
+    why, rangeText, lostOn: (k) => lostOn(k), brush, begin, commit, revert, drop, sortBy, pin, unpin, focus, peek, add, toggleSector, inPlay, reveal, namedNow, apply,
     named: () => K.NAMED_SCREENS.map((s) => ({ ...s, n: sizeOf(s) })),
     shape() { if (shapedAt !== ctx.stamp) { shapedAt = ctx.stamp; shaped = K.profileOf(ctx.S, ctx.run.pass, ctx.run.rows, ctx.run.n); } return shaped; },
     middle(k) { const c = K.columnOf(ctx.S, k); return printed(k, ctx.shape()[c.at].value / K.measureOf(k).per); },
@@ -87,10 +87,11 @@
     return "the feed gave no value";
   }
 
+  const lostOn = (k) => { const at = shown.findIndex((f) => f.k === k); return at < 0 || !ctx.run.bounds[at] ? 0 : K.valueless(ctx.S, ctx.run, at, k); };
   function rangeText(k) {
     const at = shown.findIndex((f) => f.k === k), f = shown[at], b = ctx.run.bounds[at], { per } = K.measureOf(k);
     if (!f || !b) return "";
-    const lost = K.valueless(ctx.S, ctx.run, at, k), tail = lost ? `, ${F.int(lost)} without a value` : "";
+    const lost = lostOn(k), tail = lost ? `, ${F.int(lost)} without a value` : "";
     if (f.kind === "top") return `${f.side === "bottom" ? "bottom" : "top"} ${f.n || F.px(f.p, f.p % 1 ? 1 : 0) + "%"}, ${f.side === "bottom" ? "to" : "from"} ${K.printValue((f.side === "bottom" ? b.hi : b.lo) / per, k)}${tail}`;
     if (f.lo !== null && f.hi !== null) return K.printRange(k, f.lo, f.hi) + tail;
     return (f.lo !== null ? `${f.loOpen ? "over" : "from"} ${K.printValue(f.lo, k)}` : `${f.hiOpen ? "under" : "to"} ${K.printValue(f.hi, k)}`) + tail;
@@ -488,7 +489,7 @@
     const next = address();
     if (next === wrote) return;
     if (push) {
-      const now = Date.now(), again = (keys && now - pressed < KEY_MS) || layer === 2;
+      const now = Date.now(), again = (keys && now - pressed < KEY_MS) || layer > 0;
       pressed = keys ? now : 0;
       if (again) history.replaceState(null, "", place(next)); else history.pushState(null, "", place(next));
       if (layer) layer = 2;

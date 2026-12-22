@@ -134,6 +134,42 @@ eq(battery(Q), [], "the grammar reads every phrase as the table says");
   ok(NAMED_SCREENS.filter((s) => /no report/.test(s.q)).length === 4 && NAMED_SCREENS.every((s) => !/no report/.test(s.q) || s.q.includes(`no report in ${HORIZON_SESSIONS}`)), "no report ahead uses the site's horizon");
 }
 
+const MEMBERS = (() => {
+  const raw = (w, k, i) => { const list = w.cols[k], v = list ? list[i] : null; return v === null ? null : v / w.units[k][1]; };
+  const clear = (w, i) => (w.cols.ed[i] === null ? w.cols.rd[i] !== null && w.cols.rd[i] <= 40 : w.cols.ed[i] > 21);
+  const move = (w, i) => { const c = raw(w, "chg", i), day = raw(w, "sig", i); return c === null || !day ? null : Math.abs(Math.log(1 + c) / day); };
+  const calm = (w, i) => { const rv = raw(w, "rv20", i), day = raw(w, "sig", i); return rv !== null && day > 0 && rv / (day * Math.sqrt(252)) < 1.005; };
+  const under = (v, x) => v !== null && v < x, over = (v, x) => v !== null && v > x;
+  const tenth = (w, k, i) => { const all = w.cols[k].filter((v) => v !== null), v = w.cols[k][i]; return v !== null && all.filter((x) => x > v).length < Math.ceil(all.length / 10); };
+  return {
+    cheap: (w, i) => under(raw(w, "ivp", i), 10) && clear(w, i),
+    tight: (w, i) => under(raw(w, "ivp", i), 10) && under(raw(w, "spr", i), 0.1005) && clear(w, i),
+    rich: (w, i) => tenth(w, "vrp", i) && calm(w, i) && clear(w, i),
+    short: (w, i) => under(raw(w, "gexAdv", i), 0) && over(move(w, i), 1.495),
+    bullish: (w, i) => over(raw(w, "tilt", i), 0.249) && over(raw(w, "secDiv", i), 0.249),
+    event: (w, i) => w.cols.ed[i] !== null && w.cols.ed[i] <= 5 && under(raw(w, "ivp", i), 50),
+    insiders: (w, i) => w.cols.ins3m[i] !== null && raw(w, "ins3m", i) * raw(w, "mcap", i) > 0.99e6,
+    quiet: (w, i) => under(move(w, i), 1.005) && calm(w, i) && over(raw(w, "dIv1w", i), 0.0195) && clear(w, i),
+  };
+})();
+function strangers(screens) {
+  const bad = [];
+  for (const seed of [3, 7, 11]) {
+    const u = universeOf(seed, 500), w = joinUniverse(u, extrasOf(seed, u)), S = openScreen(w);
+    for (const s of screens) {
+      const run = runScreen(S, Q.parseQuery(s.q).filters), odd = [...run.rows.subarray(0, run.n)].filter((i) => !MEMBERS[s.id](w, i));
+      if (odd.length) bad.push(`${s.name}: ${odd.length} of ${run.n} do not belong`);
+      if (seed === 7 && !run.n) bad.push(`${s.name}: no name to judge it by`);
+    }
+  }
+  return bad;
+}
+eq(strangers(NAMED_SCREENS), [], "every name of a named screen is what its title and its sentence say, from the stored cells");
+for (const [name, id, q] of [["Short gamma asks for long gamma", "short", "dealers long gamma, moved more than 1.5 typical days"], ["Cheap to its year asks for the dear end", "cheap", "iv percentile over 90, no report in 21"], ["Cheap lets reports in", "cheap", "iv percentile under 10"],
+  ["Tight takes any spread", "tight", "iv percentile under 10, no report in 21"], ["Rich lets reports in", "rich", "top 10% iv less realised, realised vs typical under 1"], ["Bullish leans the other way", "bullish", "bearish tilt over 25%, tilt vs sector over 25 pts"],
+  ["Insiders buying has no floor", "insiders", "insiders buying"], ["Quiet lets reports in", "quiet", "moved less than 1 typical day, realised vs typical under 1, 1-week iv change over 2 pts"], ["A report near is a report passed", "event", "reported within 5 sessions, iv percentile under 50"]])
+  ok(strangers(NAMED_SCREENS.map((s) => (s.id === id ? { ...s, q } : s))).length > 0, "PLANTED WRONG BUILD caught: " + name);
+
 const PLANTS = [
   ["over lets the figure in", { "flows-screen-query.js": [["op === \"gt\" ? [v, null, true, false]", "op === \"gt\" ? [v, null, false, false]"]] }],
   ["at most is read as under", { "flows-screen-query.js": [["op === \"le\" ? [null, v, false, false]", "op === \"le\" ? [null, v, false, true]"]] }],
