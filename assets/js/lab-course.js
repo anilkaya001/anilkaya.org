@@ -11,6 +11,7 @@
     return '<span class="mat" role="img" aria-label="a matrix with rows ' + esc(rows.map((row) => row.join(", ")).join("; ")) + '">' + rows.map((row) => '<span class="mat__r">' + row.map((cell) => "<span>" + inner(cell) + "</span>").join("") + "</span>").join("") + "</span>";
   }
   function setting(text, math) {
+    text = text.replace(/\u2044(?=\u221a)/g, "/");
     let out = "", at = 0;
     const inner = (v) => setting(v, math), index = (v) => esc(v).replace(/[a-z]+/g, "<i>$&</i>");
     for (const m of text.matchAll(TYPE)) {
@@ -47,7 +48,7 @@
       const code = node.parentElement.closest("pre, code, textarea, option, .is-code");
       if (code && !code.classList.contains("is-math")) continue;
       const math = Boolean(code || node.parentElement.closest(".katexish"));
-      if (!math && !/\[\[|[\u0302\u0304\u0233\u1e21\u2070-\u209f\u1d40-\u1dbf\u2c7c\u02b0\u00b9\u00b2\u00b3^]|_(?:FE|RE|\u03b5|\u03b1)/.test(node.data)) continue;
+      if (!math && !/\[\[|[\u0302\u0304\u0233\u1e21\u2044\u2070-\u209f\u1d40-\u1dbf\u2c7c\u02b0\u00b9\u00b2\u00b3^]|_(?:FE|RE|\u03b5|\u03b1)/.test(node.data)) continue;
       const box = document.createElement("template");
       box.innerHTML = setting(node.data, math);
       node.replaceWith(box.content);
@@ -209,7 +210,7 @@
       '<header class="course-head">' +
         '<div class="course-head__line">' +
           "<h1>" + esc(topic.title) + "</h1>" +
-          (TOUCH[topic.id] ? '<button class="btn btn--quiet course-play" id="cPlay" type="button" data-play="' + esc(topic.id) + '"><span>Play<i> the idea</i></span></button>' : "") +
+          ((window.Light && window.Light.ideas || []).some((idea) => idea.id === topic.id) ? '<button class="btn btn--quiet course-play" id="cPlay" type="button" data-play="' + esc(topic.id) + '"><span>Play<i> the idea</i></span></button>' : "") +
           '<span class="course-head__side"><span class="gamify" data-gamify></span>' +
           '<button class="course-list" id="cList" type="button" aria-haspopup="dialog"><span class="course-list__mod" id="cMod"></span><span class="course-list__n" id="cPctL"></span>All lessons</button></span>' +
         "</div>" +
@@ -218,12 +219,12 @@
       "</header>" +
       '<div class="stage" id="cStage"></div>' +
       '<footer class="course-foot">' +
-        '<button class="btn btn--quiet course-back" id="cPrev" type="button">Back</button>' +
+        '<button class="btn btn--quiet course-back" id="cPrev" type="button" aria-keyshortcuts="Alt+ArrowLeft" title="Alt and the left arrow">Back</button>' +
         '<span class="course-foot__pos" id="cPos"></span>' +
         '<p class="course-turn" id="cTurn" role="status"></p>' +
         '<p class="course-lit" id="cLit" role="status"></p>' +
         '<span class="course-foot__then" id="cThen" aria-hidden="true"></span>' +
-        '<button class="btn" id="cNext" type="button">Next</button>' +
+        '<button class="btn" id="cNext" type="button" aria-keyshortcuts="Enter Alt+ArrowRight" title="Enter">Next</button>' +
       "</footer>" +
     "</section>";
 
@@ -258,7 +259,7 @@
       const mi = +node.dataset.mi;
       const idxs = stages.map((s, i) => (s.mi === mi ? i : -1)).filter((i) => i >= 0);
       const got = idxs.filter((i) => done.has(i)).length;
-      node.querySelector(".course-nav__count").textContent = got + " of " + idxs.length;
+      node.setAttribute("aria-label", node.title + ", " + got + " of " + idxs.length + " done");
       node.classList.toggle("is-done", got === idxs.length);
     });
   }
@@ -275,13 +276,17 @@
         const seg = el("button", "spine__seg", '<i aria-hidden="true"></i>'); seg.type = "button"; seg.dataset.i = i; seg.tabIndex = -1;
         segs.append(seg);
       }
-      const node = el("button", "course-nav__mod", '<span class="course-nav__name">' + esc(m.title) + '</span><span class="course-nav__count"></span>');
+      const node = el("button", "course-nav__mod", '<span class="course-nav__name">' + esc(m.title).replace(/^(\d+)(.*)$/s, "$1<span>$2</span>") + "</span>");
       node.type = "button"; node.dataset.mi = mi; node.title = m.title;
       node.addEventListener("click", () => { if (!scrubbed) go(firstIdx); scrubbed = false; });
       box.append(segs, node);
       navEl.append(box);
     });
     navEl.append(reading);
+    let wide = 0;
+    const names = [...navEl.querySelectorAll(".course-nav__name")], settle = () => { navEl.classList.remove("is-tight"); navEl.classList.toggle("is-tight", names.some((name) => name.scrollWidth > name.clientWidth + 1)); };
+    new ResizeObserver(() => { if (navEl.clientWidth !== wide) { wide = navEl.clientWidth; settle(); } }).observe(navEl);
+    document.fonts.ready.then(settle);
   }
 
   let scrubbed = false;
@@ -417,6 +422,13 @@
       const need = box.scrollWidth, have = box.clientWidth, number = box.querySelector(".mx__n"), rest = number ? number.offsetWidth + (parseFloat(getComputedStyle(box).columnGap) || 0) : 0;
       if (have && need > have + 1) box.style.setProperty("--fit", Math.max(0.72, Math.floor(10000 * (have - rest) / (need - rest)) / 10000).toFixed(4));
     });
+    const words = narrow.matches ? [...stageEl.querySelectorAll("span.mx")] : [];
+    for (const mx of words) mx.style.removeProperty("font-size");
+    const fits = words.map((mx) => {
+      const block = mx.closest("p, li, td, th, summary, .quiz__choice, .quiz__prompt, .bk__t") || mx.parentElement, s = getComputedStyle(block), have = block.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight), need = (mx.closest(".mx-end") || mx).offsetWidth;
+      return have > 0 && need > have ? Math.max(0.6, Math.floor(1000 * have / need) / 1000) : 0;
+    });
+    words.forEach((mx, i) => { if (fits[i]) mx.style.fontSize = fits[i] + "em"; });
   }
 
   const QUESTION = { quiz: 1, truefalse: 1, multi: 1, numeric: 1, fillblank: 1 };

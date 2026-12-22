@@ -67,9 +67,32 @@ function judge(own, t) {
   }
   t(own.text("fan").figure === L.signed(w.ahead[0].mean[0], 1) && near(w.ahead[0].today, d.end), "at rest today is the last day of the series");
   for (const size of ["phone", "desk"]) {
-    const box = SIZES[size], pen = own.draw("fan", box), at = pen.groups.get("fan").at, by = new Map(), back = box.phone ? 18 : 32, pitch = box.w / (back + 24), x0 = box.x + back * pitch, V = (y) => (box.y + box.h / 2 - y) / (box.h / 2) * d.top;
+    const box = SIZES[size], pen = own.draw("fan", box, 3900), at = pen.groups.get("fan").at, by = new Map(), back = box.phone ? 18 : 32, pitch = box.w / (back + 24), x0 = box.x + back * pitch, V = (y) => (box.y + box.h / 2 - y) / (box.h / 2) * d.top;
     for (const i of at) { const x = pen.f[i * F], c = by.get(x) || [0, 0, 0], v = V((pen.f[i * F + 1] + pen.f[i * F + 3]) / 2), k = pen.f[i * F + 5]; c[0] += k; c[1] += k * v; c[2] += k * v * v; by.set(x, c); }
     for (const [x, c] of by) { const h = (x - x0) / pitch, a = P.ahead(d.f, d.end, h), m = c[1] / c[0], sd = Math.sqrt(c[2] / c[0] - m * m); if (Math.round(h * 8) % 24 === 0) t(Math.abs(m - a.mean) < 0.02 && Math.abs(sd / a.sd - 0.99) < 0.03, `${size}: the light ${h.toFixed(1)} days ahead is brightest at the forecast and as wide as its error`); }
+  }
+  for (const size of ["phone", "desk", "poster"]) for (const today of [undefined, 3.8]) {
+    const box = SIZES[size], hand = today === undefined ? undefined : { today }, pen = own.draw("fan", box, undefined, hand), at = pen.groups.get("fan").at, q = w.ahead.find((a) => near(a.today, today === undefined ? d.end : today, 1e-9));
+    const rows = box.phone ? 24 : 30, per = at.length / rows / 24, line = pen.groups.get("curve").at;
+    const bells = q.sd.map((sd, i) => {
+      const own1 = at.slice(((i + 1) * per - 1) * rows, (i + 1) * per * rows), last = own1[rows - 1] * F, on = own1.map((k) => [pen.f[k * F], pen.f[k * F + 1]]).concat([[pen.f[last + 2], pen.f[last + 3]]]), a = on[0], z = on[rows];
+      const area = Math.abs(on.reduce((sum, [x, y], k) => { const [u, v] = on[(k + 1) % on.length]; return sum + x * v - u * y; }, 0)) / 2;
+      return { area, wide: Math.hypot(z[0] - a[0], z[1] - a[1]) / sd, tall: ((a[1] + z[1]) / 2 - on[rows / 2][1]) * sd, top: on[rows / 2] };
+    });
+    t(per >= 3 && Number.isInteger(per), `${size}: every day has a bell of its own`);
+    t(bells.every((c) => Math.abs(c.area / bells[0].area - 1) < 1e-4), `${size}: every day's bell covers the same area`);
+    t(bells.every((c) => Math.abs(c.wide / bells[0].wide - 1) < 1e-4), `${size}: is as wide as statsmodels' error of that day`);
+    t(bells.every((c) => Math.abs(c.tall / bells[0].tall - 1) < 1e-4), `${size}: and as much lower as it is wider`);
+    t(bells.every((c, i) => { const k = line[4 * i] * F; return Math.hypot(pen.f[k + 2] - c.top[0], pen.f[k + 3] - c.top[1]) < 0.02; }), `${size}: the forecast runs along the crest`);
+  }
+  for (const size of Object.keys(SIZES)) for (let v = -5; v <= 5; v += 0.5) {
+    const box = SIZES[size], pen = own.draw("fan", box, undefined, { today: v }), low = ["fan", "curve", "edge"].flatMap((g) => lit(pen, g, 1).concat(lit(pen, g, 3)));
+    t(Math.min(...low) > box.y - 12 && Math.max(...low) < box.y + box.h + 8, `${size}: with today at ${v} the whole ridge stands inside the picture`);
+  }
+  for (const size of Object.keys(SIZES)) for (let ms = 5000; ms <= 6800; ms += 200) {
+    const box = SIZES[size], pen = own.draw("fan", box, ms), ends = (slot) => ["fan", "curve", "edge", "past"].flatMap((g) => lit(pen, g, slot).concat(lit(pen, g, slot + 2))), low = ends(1), wide = ends(0);
+    t(Math.min(...low) > box.y - 12 && Math.max(...low) < box.y + 1.03 * box.h + 8, `${size}: and so it does ${ms} ms in, while it rises`);
+    t(Math.min(...wide) > 0 && Math.max(...wide) < box.W + 5, `${size}: from edge to edge ${ms} ms in`);
   }
   {
     const n = P.MAY, ends = d.may.map((path) => path[P.FAN]), sd = P.ahead(d.f, 0, P.FAN).sd, m = ends.reduce((a, v) => a + v, 0) / n, s = Math.sqrt(ends.reduce((a, v) => a + (v - m) ** 2, 0) / (n - 1));
@@ -94,6 +117,10 @@ function judge(own, t) {
   grips(t, own, "past", [1, 6.5, 12, 24]);
   grips(t, own, "memory", [0.05, 0.4, 0.8, 0.93]);
   grips(t, own, "fan", [-4, -1.2, 0, 2.4, 4]);
+  for (const size of ["phone", "desk"]) {
+    const g = own.pic("fan").touch, box = SIZES[size], [x, y] = g.at(own.at("fan", undefined, { today: 1 }), box), s = own.at("fan", undefined, { today: 2 }), [u, v] = g.at(s, box), long = Math.hypot(u - x, v - y);
+    t([-40, 25, 60].every((off) => near(g.of(u + off * (v - y) / long, v - off * (u - x) / long, s, box), 2, 1e-6)), `${size}: a finger beside the axis of the values reads the value it is level with`);
+  }
   grips(t, own, "promise", [0.3, 0.5, 0.8, 0.95]);
   reach(own, (p, h, v, l) => { if (p.id === "promise") t(l.s.kept >= 0 && l.s.kept <= 100, "a count of a hundred"); });
   kin(t, own);
@@ -123,10 +150,14 @@ prove(FILM, judge, [
   ["what is kept measured from zero", "keeps = (v) => mu + r * (v - mu);", "keeps = (v) => r * v;"],
   ["a hand that keeps less than it says", "s.y = walk(s.e, s.keep);", "s.y = walk(s.e, 0.9 * s.keep);"],
   ["a finger on the second bar", "return [X(1), Y(s.mem.r[1])];", "return [X(1), Y(s.mem.r[2])];"],
-  ["light as wide at every distance", "const y0 = Y(a.mean + z0 * a.sd), y1 = Y(a.mean + z1 * a.sd),", "const y0 = Y(a.mean + z0 * one), y1 = Y(a.mean + z1 * one),"],
+  ["bells as wide at every distance", "return at(x, a.mean + z * a.sd, high(z, a.sd));", "return at(x, a.mean + z * one, high(z, a.sd));"],
+  ["a ridge that does not sink", "high = (z, sd) => bell(z) * Math.min(1, one / sd);", "high = (z, sd) => bell(z);"],
+  ["a forecast drawn under its own ridge", "(i) => ridge(1 + i / 4, 0)), line", "(i) => { const [x, y] = ridge(1 + i / 4, 0); return [x, y + 6 * s.lift]; }), line"],
+  ["a ridge that leaves its picture", "up: 0.5, low: 0.075, past: 1,", "up: 0.62, low: 0, past: 1,"],
   ["today printed as tomorrow", "figure: (s) => ({ text: signed(s.y[DAYS], 1), tone: s.inside", "figure: (s) => ({ text: signed(s.y[DAYS - 1], 1), tone: s.inside"],
   ["ranges drawn at one width", "const r = s.z * s.p.sd[i];", "const r = s.z * s.p.sd[0];"],
-  ["a finger that lifts today by half", "of: (x, y, s, b) => (b.y + b.h / 2 - y) / (b.h / 2) * s.top,", "of: (x, y, s, b) => (b.y + b.h / 2 - y) / b.h * s.top,"],
+  ["a finger that lifts today by half", "/ (du * du + dy * dy);", "/ (du * du + dy * dy) / 2;"],
+  ["a finger read up the screen, not along the values", "return ((x - u0) * du + (y - y0) * dy) / (du * du + dy * dy);", "return (y - y0) / dy + 0 * (x - u0 + du);"],
   ["a word above its picture", "c.y, \"each day\");", "c.y - 2, \"each day\");"],
   ["a sample chosen by hand", "SEED = \"forecast-205\"", "SEED = \"forecast-3\""],
   ["a sentence of fifteen words", "\"The forecast fades to the average while the doubt opens.\"", "\"The forecast fades slowly back to the average of the series while the doubt opens wide.\""],

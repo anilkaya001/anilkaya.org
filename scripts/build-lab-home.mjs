@@ -4,7 +4,7 @@ import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), ".."), PAGE = "lab/index.html";
-const COUNT = Object.freeze({ 12: "Twelve", 13: "Thirteen", 14: "Fourteen", 15: "Fifteen", 16: "Sixteen", 17: "Seventeen", 18: "Eighteen", 19: "Nineteen", 20: "Twenty" });
+export const COUNT = Object.freeze({ 12: "Twelve", 13: "Thirteen", 14: "Fourteen", 15: "Fifteen", 16: "Sixteen", 17: "Seventeen", 18: "Eighteen", 19: "Nineteen", 20: "Twenty" });
 const escape = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 
 export function shelf(root = ROOT) {
@@ -33,6 +33,7 @@ export function written(text, { topics, first, skills, ideas }) {
   out = put(out, read(out, /<dd id="figSkills">0 <i>of \d+<\/i>/), `<dd id="figSkills">0 <i>of ${skills}</i>`);
   out = put(out, read(out, /aria-haspopup="dialog">All \d+ skills</), `aria-haspopup="dialog">All ${skills} skills<`);
   out = put(out, read(out, /<h2 id="coursesTitle">[^<]+</), `<h2 id="coursesTitle">${COUNT[topics.length] || topics.length} ideas<`);
+  out = put(out, read(out, /id="courseResults"[^>]*>\d+ courses</), read(out, /id="courseResults"[^>]*>/) + `${topics.length} courses<`);
   out = put(out, read(out, /<h2 id="skillsTitle"([^>]*)>\d+ skills</), read(out, /<h2 id="skillsTitle"[^>]*>/) + `${skills} skills<`);
   const open = '<script type="application/ld+json">', a = out.indexOf(open) + open.length, b = out.indexOf("</script>", a), graph = JSON.parse(out.slice(a, b)), list = graph["@graph"].find((o) => o["@id"] === "https://anilkaya.org/lab/").mainEntity;
   list.itemListElement = topics.map((t, i) => { const at = `https://anilkaya.org/lab/${t.slug}/`; return { "@type": "ListItem", position: i + 1, item: { "@type": "Course", "@id": at, url: at, name: t.title, description: t.blurb, provider: { "@id": "https://anilkaya.org/#person" }, isAccessibleForFree: true, inLanguage: "en", educationalLevel: t.level, hasCourseInstance: { "@type": "CourseInstance", courseMode: "Online" } } }; });

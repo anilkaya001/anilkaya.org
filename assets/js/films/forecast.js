@@ -243,64 +243,98 @@
     const back = b.phone ? 18 : 32, pitch = b.w / (back + FAN), x0 = b.x + back * pitch;
     return { back, pitch, x0, X: (t) => x0 + (t - DAYS + 1) * pitch };
   }
+  const SIDE = { turn: -0.5, tilt: 1.2, units: 1, up: 0.5, low: 0.075, past: 1, days: (q) => 1.05 - 0.35 * q };
+  const FRONT = { turn: -1.3, tilt: 0.8, units: 0.46, up: 0.4, low: 0.03, past: 0.3, days: (q) => 1.26 * q };
+  const viewOf = (b) => (b.h > b.w ? FRONT : SIDE);
+  function relief(s, b, lift) {
+    const o = viewOf(b), turn = o.turn * lift, tilt = o.tilt * lift, half = b.h / 2, away = Math.sin(Math.PI * lift), far = 1 - 0.18 * away;
+    const days = far * mix(1, o.days(b.h / b.w), lift * lift), unit = far * mix(1, o.units, lift * (2 - lift)) * half / s.top, up = far * o.up * b.h * Math.sin(tilt);
+    const cx = b.x + b.w / 2, cy = b.y + half + (o.low * lift - 0.09 * away) * b.h, c = Math.cos(turn), n = Math.sin(turn), flat = Math.cos(tilt);
+    const at = (x, v, h = 0) => {
+      const g = days * (x - cx), q = unit * v;
+      return [cx + g * c - q * n, cy - (g * n + q * c) * flat - h * up];
+    };
+    const back = (x, y, from) => {
+      const [u0, y0] = at(from, 0), [u1, y1] = at(from, 1), du = u1 - u0, dy = y1 - y0;
+      return ((x - u0) * du + (y - y0) * dy) / (du * du + dy * dy);
+    };
+    return { at, back };
+  }
+  const bell = (z) => Math.exp(-0.5 * z * z);
   function field(p, s, b, today, after) {
-    const { back, pitch, x0, X } = fanBox(b), Y = level(s, b), f = s.f, T = DAYS - 1, first = T - back;
+    const { back, pitch, x0, X } = fanBox(b), lift = after ? 0 : s.lift, { at } = relief(s, b, lift), f = s.f, T = DAYS - 1, first = T - back;
+    const old = mix(1, viewOf(b).past, lift), seen = after ? clamp(s.gate, 0, 1) : 1;
     const val = (t) => (t === T ? today : s.y[t]), dim = after ? 0.62 : 1, w = b.phone ? 0.5 : 0.65;
-    p.as("mean").hairline(b.x, Y(f.mu), b.x + b.w, Y(f.mu));
+    const one = ahead(f, today, 1).sd, high = (z, sd) => bell(z) * Math.min(1, one / sd);
+    p.as("mean").hairline(...at(b.x, f.mu), ...at(b.x + b.w, f.mu));
     p.as("days");
-    for (let t = 0; t < DAYS; t++) p.point(X(Math.max(first - 2, t)), Y(val(t)), { r: b.phone ? 1.3 : 1.9, core: t >= first ? 1.1 : 0, glow: 0 });
-    p.as("past", { from: after ? undefined : "fit" }).path(each(back + 1, (i) => [X(first + i), Y(val(first + i))]), { k: 0.54, w: fine(b) });
-    const gap = (b.phone ? 3.4 : 5) * p.z, cols = Math.floor(FAN * pitch / gap), rows = b.phone ? 24 : 30, one = ahead(f, today, 1).sd;
+    for (let t = 0; t < DAYS; t++) p.point(...at(X(Math.max(first - 2, t)), val(t)), { r: b.phone ? 1.3 : 1.9, core: t >= first ? 1.1 * old : 0, glow: 0 });
+    p.as("past", { from: after ? undefined : "fit" }).path(each(back + 1, (i) => at(X(first + i), val(first + i))), { k: 0.54 * old, w: fine(b) });
+    const fair = (b.phone ? 3.4 : 5) * p.z, per = Math.max(3, Math.round(pitch / fair)), cols = FAN * per, rows = b.phone ? 24 : 30;
     p.as("fan", { from: after ? undefined : null, lag: after ? 0 : 0.7, by: "x" });
     for (let i = 1; i <= cols; i++) {
-      const x = x0 + i * gap, a = ahead(f, today, i * gap / pitch), lit = clamp(s.open * (cols + 12) - i, 0, 12) / 12 * dim;
-      for (let j = 0; j < rows; j++) {
-        const z0 = -3 + 6 * j / rows, z1 = z0 + 6 / rows, z = (z0 + z1) / 2, d = Math.exp(-0.5 * z * z) * Math.min(1.2, one / a.sd) * lit;
-        const y0 = Y(a.mean + z0 * a.sd), y1 = Y(a.mean + z1 * a.sd), on = y1 > b.y - 12 && y0 < b.y + b.h + 8 ? d : 0;
-        p.mark(x, y0, x, y1, (b.phone ? 0.8 : 0.95) * p.z, 0.72 * on, 0.05 * on, 0, 1, 0);
+      const x = x0 + i * pitch / per, a = ahead(f, today, i / per), lit = clamp(s.open * (cols + 12) - i, 0, 12) / 12 * dim;
+      const light = pitch / per / fair * mix(1, i < per ? 0 : i % per ? 0.35 : 1.8, lift);
+      const slice = (j) => { const z = -3 + 6 * j / rows; return at(x, a.mean + z * a.sd, high(z, a.sd)); };
+      for (let j = 0, [u0, y0] = slice(0); j < rows; j++) {
+        const [u1, y1] = slice(j + 1), d = bell(-3 + 6 * (j + 0.5) / rows) * Math.min(1.2, one / a.sd) * lit * light;
+        const on = Math.min(y0, y1) > b.y - 12 && Math.max(y0, y1) < b.y + b.h + 8 ? d : 0;
+        p.mark(u0, y0, u1, y1, (b.phone ? 0.8 : 0.95) * p.z, 0.72 * on, 0.05 * on, 0, 1, 0);
+        u0 = u1; y0 = y1;
       }
     }
-    const edge = (y) => clamp(y, b.y - 14, b.y + b.h + 8), thin = (b.phone ? 0.1 : 0.17) * (after ? 0.35 : 1);
-    const could = (path, h) => edge(Y(f.mu + f.r ** h * (today - f.mu) + path[h]));
+    const thin = (b.phone ? 0.1 : 0.17) * (after ? 0.35 : 1 - lift), day = each(FAN + 1, (h) => ahead(f, today, h));
+    const could = (path, h) => {
+      const [u, y] = at(X(T + h), day[h].mean + path[h], h ? high(path[h] / day[h].sd, day[h].sd) : 0);
+      return [u, clamp(y, b.y - 14, b.y + b.h + 8)];
+    };
     p.as("may", { from: after ? undefined : null });
-    for (const path of s.may) for (let h = 1; h <= FAN; h++) {
-      const core = thin * clamp(s.open * (FAN + 3) - h, 0, 1);
-      p.beam(X(T + h - 1), could(path, h - 1), X(T + h), could(path, h), { w, core, glow: 0, heat: 0 });
+    for (const path of s.may) for (let h = 1, was = could(path, 0); h <= FAN; h++) {
+      const now = could(path, h);
+      p.beam(...was, ...now, { w, core: thin * clamp(s.open * (FAN + 3) - h, 0, 1), glow: 0, heat: 0 });
+      was = now;
     }
-    const middle = each(FAN + 1, (h) => [X(T + h), Y(ahead(f, today, h).mean)]);
-    p.as("curve").path(middle, { tone: "ice", k: 0.8 * s.open * dim, w: b.phone ? 1 : 1.4 });
+    const ridge = (h, z) => { const a = ahead(f, today, h); return at(X(T + h), a.mean + z * a.sd, high(z, a.sd) * Math.min(1, h)); };
+    const crest = each(FAN * 4 - 3, (i) => ridge(1 + i / 4, 0)), line = { tone: "ice", k: 0.8 * s.open * dim, w: b.phone ? 1 : 1.4 };
+    p.as("curve").beam(...at(x0, today), ...crest[0], { ...line, k: line.k * mix(1, 0.3, lift) }).path(crest, line);
     p.as("edge", { from: after ? undefined : null });
     for (const q of [-s.z95, s.z95]) {
-      const rim = each(49, (i) => { const h = i * FAN / 48, a = ahead(f, today, h); return [X(T + h), Y(a.mean + q * a.sd)]; });
-      p.path(rim, { tone: "ice", core: 0.42 * s.open * dim, glow: 0, heat: 0, w: 0.55 });
+      p.path(each(49, (i) => ridge(Math.max(lift, FAN * (i / 48) ** 2), q)), { tone: "ice", core: 0.42 * s.open * dim, glow: 0, heat: 0, w: 0.55 });
     }
-    p.label("mean", b.x, Y(f.mu) - 6, "average", { quiet: true, up: true });
-    p.label("now", x0, b.foot, "today", { align: "c", hot: true }).label("right", b.x + b.w, b.foot, "in " + FAN + " days", { align: "r" });
-    const e = ahead(f, today, 3), high = clamp(Y(e.mean + s.z95 * e.sd), b.y + 12, b.y + b.h - 12);
-    p.label("edge", X(T + 3) - 9, high, "95% range", { align: "r", mid: true, tone: "ice", k: s.open * clamp((Y(today) - high - 20) / 12, 0, 1) });
-    return { X, Y, x0, T };
+    const [left, mean] = at(b.x, f.mu), [now, root] = at(x0, today), [last, floor] = at(X(T + FAN), day[FAN].mean);
+    p.label("mean", left, mean - 6, "average", { quiet: true, up: true, k: seen * clamp(1 - 4 * lift, 0, 1) });
+    p.label("level", left - 8 * p.z, mean, "average", { quiet: true, align: "r", mid: true, k: b.small ? 0 : clamp(4 * lift - 3, 0, 1) });
+    p.label("now", now, mix(b.foot, root + 16, lift), "today", { align: "c", hot: true });
+    p.label("right", mix(b.x + b.w, last + 32, lift), mix(b.foot, floor + 16, lift), "in " + FAN + " days", { align: "r" });
+    const rise = clamp(at(0, day[3].mean + s.z95 * day[3].sd)[1], b.y + 12, b.y + b.h - 12);
+    p.label("edge", X(T + 3) - 9, rise, "95% range", { align: "r", mid: true, tone: "ice", k: seen * s.open * clamp(1 - 4 * lift, 0, 1) * clamp((root - rise - 20) / 12, 0, 1) });
+    return { X, Y: (v) => at(0, v)[1], T };
   }
 
   const fan = {
-    id: "fan", kind: "Tomorrow, before it comes", enter: 1200, hold: 9600, after: 1900,
-    drive: { open: [[500, 0], [2600, 1]] },
+    id: "fan", kind: "Tomorrow, before it comes", enter: 1200, hold: 11800, after: 1900,
+    drive: { open: [[500, 0], [2600, 1]], lift: [[4400, 0], [6800, 1]] },
     at(s) { if (s.today === undefined) s.today = s.end; s.next = tomorrowOf(s, s.today); },
     figure: (s) => signed(s.next.mid, 1),
     say: (s) => (s.held
       ? "Today at " + signed(s.today, 1) + " puts tomorrow between " + signed(s.next.lo, 1) + " and " + signed(s.next.hi, 1) + "."
       : "The forecast fades to the average while the doubt opens."),
-    note: MAY + " futures the model allows. The estimate\u2019s own error is left out.",
-    draw(p, s, b) { const { Y, x0 } = field(p, s, b, s.today, false); p.me(x0, Y(s.today)); },
+    note: (s) => (s.lift > 0.5 ? "Each day\u2019s bell holds all its chance: the wider, the lower." : MAY + " futures the model allows.") + " The estimate\u2019s own error is left out.",
+    draw(p, s, b) {
+      field(p, s, b, s.today, false);
+      p.me(...relief(s, b, s.lift).at(fanBox(b).x0, s.today));
+    },
     touch: {
-      key: "today", min: -5, max: 5, step: 0.2, back: true, after: 2700, label: "Today\u2019s value", hint: "Take today and lift it",
-      at: (s, b) => [fanBox(b).x0, level(s, b)(s.today)], of: (x, y, s, b) => (b.y + b.h / 2 - y) / (b.h / 2) * s.top,
+      key: "today", min: -5, max: 5, step: 0.2, back: true, after: 6900, label: "Today\u2019s value", hint: "Take today and lift it",
+      at: (s, b) => relief(s, b, s.lift).at(fanBox(b).x0, s.today),
+      of: (x, y, s, b) => relief(s, b, s.lift).back(x, y, fanBox(b).x0),
       text: (s) => "today " + signed(s.today, 1) + ", tomorrow " + fan.figure(s),
     },
   };
 
   const came = {
-    id: "tomorrow", kind: "Tomorrow", enter: 500, hold: 8800, after: 1700, start: { open: 1 },
-    drive: { gate: [[0, 0], [700, 1]], day: [[900, 0], [1700, 1], [3000, 1], [7400, FAN - 1, "line"]] },
+    id: "tomorrow", kind: "Tomorrow", enter: 1100, hold: 9400, after: 2200, start: { open: 1 },
+    drive: { gate: [[600, 0], [1200, 1]], day: [[1400, 0], [2200, 1], [3500, 1], [7900, FAN - 1, "line"]] },
     at(s) { s.next = tomorrowOf(s, s.end); s.inside = s.y[DAYS] >= s.next.lo && s.y[DAYS] <= s.next.hi; },
     figure: (s) => ({ text: signed(s.y[DAYS], 1), tone: s.inside ? "" : "amber" }),
     say: (s) => "Tomorrow came at " + signed(s.y[DAYS], 1) + ", " + (s.inside ? "inside" : "outside") + " the 95% range.",
