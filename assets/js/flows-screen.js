@@ -5,7 +5,7 @@
 
   const $ = (id) => document.getElementById(id);
   const { h, F } = UI;
-  const COOKIE = "fx_screen", KEEP = 900, SMALL = window.matchMedia("(max-width: 767.98px)"), TOUCH = window.matchMedia("(pointer: coarse)");
+  const COOKIE = "fx_screen", KEEP = 900, SMALL = window.matchMedia("(max-width: 767.98px)"), TOUCH = window.matchMedia("(pointer: coarse)"), TIGHT = window.matchMedia("(max-width: 379.98px)");
   const UNIT = { usd: "$", cap: "$", pct: "%", vol: "% a year", pts: "vol pts", tpts: "points", bp: "bp", adv: "% of volume", advx: "\u00d7 volume", x: "\u00d7", rx: "\u00d7", pctl: "of 100", idx: "of 100", sess: "sessions", days: "days", tday: "typical days" };
   const FIRST = [{ k: "mcap", d: -1 }];
   const FIELDS = { t: "Ticker", nm: "Company", sec: "Sector" };
@@ -121,7 +121,7 @@
     const n = ctx.run.n, all = ctx.S.n, [b, s] = $("scCount").children, text = F.int(n);
     put(b, text);
     const rest = n === all && !shown.length ? "names" : `of ${F.int(all)} names`;
-    put(s, rest);
+    put(s, TIGHT.matches ? rest.replace(/^(of .*) names$/, "$1") : rest);
     if (sheet) $("scSheetC").textContent = `${text} ${rest}`;
     const none = $("scNone"), was = none.contains(document.activeElement);
     if (none.hidden !== n > 0) none.hidden = n > 0;
@@ -523,7 +523,7 @@
 
   function stamp() {
     const day = F.day(universe.sessionDate), read2 = universe.generatedAt ? F.time(universe.generatedAt) : "";
-    $("scStamp").replaceChildren(h("span", null, "Close of ", h("b", null, day)), read2 ? h("span", { class: "r" }, ` \u00b7 read ${read2}`) : "");
+    $("scStamp").replaceChildren(h("span", null, h("span", { class: "o" }, "Close of "), h("b", null, day)), read2 ? h("span", { class: "r" }, ` \u00b7 read ${read2}`) : "");
     $("scStamp").title = read2 ? `The nightly run read this at ${read2}.` : "";
   }
 

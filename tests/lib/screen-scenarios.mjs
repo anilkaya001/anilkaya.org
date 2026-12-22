@@ -827,6 +827,31 @@ async function fit(browser, o, { sizes = [[2560, 1440], [1920, 1080], [1440, 820
   return b;
 }
 
+async function small(browser, o) {
+  const b = book(), n = WORLD.u.n, low = namesOf("IV percentile under 60").length, up = namesOf("IV percentile under 60, change over 0").length;
+  for (const [size, hash, count, heads, stamp] of [
+    [[360, 640], "q=IV+percentile+under+60,+change+over+0", `${up} of ${n}`, ["t", "mcap", "chg"], "Aug 24"],
+    [[600, 960], "q=IV+percentile+under+60", `${low} of ${n} names`, ["t", "mcap", "ivp", "iv30", "chg"], "Close of Aug 24"],
+    [[667, 375], "", `${n} names`, ["t", "mcap", "iv30", "ivp", "vrp", "chg"], "Close of Aug 24"],
+  ]) {
+    const s = await openScreen(browser, { ...o, world: WORLD, size, touch: true, hash }), { page } = s, name = size.join("x");
+    const v = await page.evaluate(() => {
+      const at = (x) => document.querySelector(x).getBoundingClientRect(), stamp = document.getElementById("scStamp"), main = document.querySelector(".flows-main"), ths = [...document.querySelectorAll("#scHead th")];
+      return {
+        count: document.getElementById("scCount").innerText.replace(/\s+/g, " ").trim(), stamp: stamp.innerText.trim(), whole: stamp.scrollWidth <= stamp.clientWidth, apart: at(".sc-id").right <= at("#scCount").left,
+        heads: ths.map((t) => t.querySelector("[data-k]").dataset.k), bare: ths.slice(1).filter((t) => { const u = t.querySelector("small"); return !u || !u.offsetHeight || !u.textContent; }).length, inside: ths[ths.length - 1].getBoundingClientRect().right <= at("#scMain").right,
+        rows: Math.floor(document.getElementById("scRows").clientHeight / 56), still: document.documentElement.scrollHeight <= innerHeight, more: main.scrollHeight > main.clientHeight + 1,
+      };
+    });
+    b.same([v.count, v.stamp, v.whole, v.apart], [count, stamp, true, true], `${name}: the title, the date and the count stand whole beside each other`);
+    b.same([v.heads, v.bare, v.inside], [heads, 0, true], `${name}: as many measures as there is room for, each with its unit`);
+    b.must(v.rows >= 3 && v.still, `${name}: ${v.rows} rows in view and the document still`);
+    b.same(v.more, size[1] < 520, `${name}: the page scrolls inside itself only on a short screen`);
+    await finish(b, s);
+  }
+  return b;
+}
+
 async function access(browser, o, { axe, pick = null } = {}) {
   const b = book(), wants = (name) => !pick || pick.includes(name);
   const audit = async (page, where, skip = []) => {
@@ -874,5 +899,5 @@ async function access(browser, o, { axe, pick = null } = {}) {
   return b;
 }
 
-export const SCENARIOS = Object.freeze({ rest, brush, thumbs, words, sorting, address, table, peek, scatter, menus, phone, states, live, hostile, fit, access });
+export const SCENARIOS = Object.freeze({ rest, brush, thumbs, words, sorting, address, table, peek, scatter, menus, phone, states, live, hostile, fit, small, access });
 export { MEASURE_AT, OPEN };

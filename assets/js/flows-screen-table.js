@@ -5,7 +5,7 @@
 
   const { h } = UI;
   const CONTEXT = ["mcap", "iv30", "ivp", "vrp", "gexAdv", "tilt", "zd", "ed", "si", "rvol", "rv20", "dIv1w", "ts", "im30", "erq", "rsi", "secDiv", "ins3m"];
-  const WIDE = { name: 88, nm: 132, some: 56, sec: 92, px: 72, chg: 68, live: 120, m: 78, least: 68 };
+  const WIDE = { who: 190, name: 88, nm: 132, some: 56, sec: 92, px: 72, chg: 68, live: 120, m: 78, least: 68 };
   const OVER = 5, PAD = 22;
 
   K.parts.table = (ctx) => {
@@ -24,8 +24,9 @@
     function choose() {
       const play = ctx.inPlay(), W = wide, live = ctx.liveCount() > 0;
       if (phone) {
-        const own = (k) => K.measureOf(k) && k !== "px" && k !== "chg", lead = [ctx.state.sort[0].k, ...play].find(own) || "mcap";
-        return [{ id: "name", w: 0, grow: true }, { id: "m", k: lead, w: 88, play: true }, { id: "m", k: "chg", w: 70 }];
+        const own = (k) => K.measureOf(k) && k !== "px" && k !== "chg" && K.columnOf(ctx.S, k).open, lead = [ctx.state.sort[0].k, ...play].find(own) || "mcap";
+        const spare = Math.max(0, Math.floor((W - PAD - WIDE.who - 158) / WIDE.m)), rest = [...new Set([...play, ...CONTEXT])].filter((k) => k !== lead && own(k)).slice(0, spare);
+        return [{ id: "name", w: 0, grow: true }, { id: "m", k: lead, w: 88, play: true }, ...rest.map((k) => ({ id: "m", k, w: WIDE.m, play: play.includes(k) })), { id: "m", k: "chg", w: 70 }];
       }
       const measured = play.filter((k) => k !== "px" && k !== "chg"), bare = W - PAD - WIDE.name, tight = (w) => w < measured.length * WIDE.least;
       const px = play.includes("px") || !tight(bare - WIDE.px - WIDE.chg), chg = px || play.includes("chg") || !tight(bare - WIDE.chg), base = bare - (px ? WIDE.px : 0) - (chg ? WIDE.chg : 0);

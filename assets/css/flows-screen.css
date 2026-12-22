@@ -322,7 +322,6 @@ th:hover .sc-off, .sc-off:focus-visible { opacity: 1; }
   .sc-act .ui-g { font-size: var(--fs-lead); }
   .sc-t { --end: 14px; font-size: var(--fs-note); }
   .sc-t thead tr { height: 44px; }
-  .sc-hb small { display: none; }
   .sc-hb { min-height: 44px; padding-top: 0; }
   .sc-t tbody tr { height: 56px; }
   .sc-t td.c-name { position: relative; display: grid; grid-template-columns: 32px minmax(0, 1fr); grid-template-rows: 1fr 1fr; column-gap: 11px; row-gap: 1px; padding-right: 10px; }
@@ -359,6 +358,13 @@ th:hover .sc-off, .sc-off:focus-visible { opacity: 1; }
   .sc-p { grid-template-columns: 128px minmax(0, 1fr) 74px; font-size: var(--fs-data); }
   .sc-kb.ui-tag { padding: 0 12px; }
   .sc-do .fm-act { min-height: 44px; }
+}
+@media (max-width: 767.98px) and (max-height: 519.98px) {
+  .flows-body[data-flows-page="screen"] .flows-main { overflow-y: auto; }
+  .sc { flex: none; height: 440px; }
+}
+@media (max-width: 379.98px) {
+  .sc-stamp .o { display: none; }
 }
 @media (max-width: 767.98px) and (prefers-reduced-motion: no-preference) {
   .sc-sheet { transition: translate 260ms var(--ease-out, ease-out); }
