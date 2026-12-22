@@ -258,11 +258,11 @@ eq(await judged([{}, "overview", pickRow]), [], "a row of the monitor opens that
 async function sheets(o) {
   const bad = new Bad(), { page } = o;
   await page.click("#mcCrv .ui-more");
-  const rows = await page.$$eval("dialog.bx-sheet[open] tbody tr", (a) => a.map((r) => [...r.children].map((c) => c.textContent)));
+  const rows = await page.$$eval("#bxSheet[open] tbody tr", (a) => a.map((r) => [...r.children].map((c) => c.textContent)));
   bad.is(rows.map((r) => r[1]), PAY.rates.curve.map((r) => px(r[1], 2) + "%"), "the curve's table holds every maturity");
   bad.is(rows.map((r) => r[4]), PAY.rates.curve.map((r) => signed(Math.round((r[1] - r[3]) * 100))), "and its change over the month");
   await page.keyboard.press("Escape");
-  bad.is(await page.evaluate(() => [document.querySelector("dialog.bx-sheet").open, document.activeElement.textContent]), [false, "Table"], "Escape closes it and focus returns to its button");
+  bad.is(await page.evaluate(() => [document.querySelector("#bxSheet").open, document.activeElement.textContent]), [false, "Table"], "Escape closes it and focus returns to its button");
   return bad.list;
 }
 eq(await judged([{}, "overview", sheets]), [], "the curve has a table a keyboard can open and leave");

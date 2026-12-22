@@ -150,13 +150,13 @@
     },
   });
   const amongCell = (get, o) => ({
-    min: 84, w: "minmax(84px, 0.42fr)", ...o, by: (r) => { const d = get(r); return d ? d.v : null; },
+    min: 90, w: "minmax(90px, 0.42fr)", ...o, by: (r) => { const d = get(r); return d ? d.v : null; },
     f(n, r, c) {
       const d = get(r), vs = S.model.sectors.map(get).filter((x) => x && !x.thin).map((x) => x.v);
       if (!n.lxS) { n.lxS = h("span", { class: "lx-tv" }); n.append(n.lxS); n.classList.add("is-pair"); }
       put(n.lxS, d ? d.text : null, o.tone && d ? L.toneOf(d.v) : undefined);
       why(n, d ? d.said : o.none);
-      const w = Math.max(16, c.w - 46), y = Math.round(c.h / 2) + 5.5;
+      const w = Math.max(16, c.w - 52), y = Math.round(c.h / 2) + 5.5;
       box(n, w, c.h, d ? [w, c.h, d.v, vs.join()].join("|") : "none" + w, (svg) => {
         if (!d) return;
         const lo = Math.min(...vs, d.v), hi = Math.max(...vs, d.v), X = (v) => 1 + (v - lo) / ((hi - lo) || 1) * (w - 3);
@@ -180,9 +180,9 @@
     { k: "w", t: "Weight, %", min: 52, by: nowOf, f: (n, r) => put(n, wt(nowOf(r))) },
     { k: "d", t: "Change", said: "Change in weight between the two quarter ends, points", min: 50, by: moveOf, f: (n, r) => put(n, pt(moveOf(r)), L.toneOf(moveOf(r))) },
     stripCell(),
-    amongCell(raised, { k: "b", t: "Net raised", said: "Positions raised less cut, over positions held", p: 2, none: "It holds no position here", tone: true }),
+    amongCell(raised, { k: "b", t: "Net raised", said: "Positions raised less cut, over positions held", p: 3, none: "It holds no position here", tone: true }),
     pairCell({ p: 1 }),
-    amongCell(soldShort, { k: "v", t: "Sold short", said: "Short sales as a share of volume; not short interest", p: 3, none: "No name of this sector was read" }),
+    amongCell(soldShort, { k: "v", t: "Sold short", said: "Short sales as a share of volume; not short interest", p: 2, none: "No name of this sector was read" }),
     amongCell(failed, { k: "f", t: "Failed", said: "Dollars of shares that failed to deliver", p: 5, none: "No fail was read", min: 96 }),
   ]);
 
@@ -221,7 +221,7 @@
     B.rest($("poSlM"), who ? "points of its own book" + (who.filed ? ", filed " + F.day(who.filed) : "") : B.flow() ? "mean of " + M.filers.length + " filers" : "a dot is one of " + M.filers.length + " filers, its change in points" + MID + "prices move weights too");
     books.draw();
     if (!crew) crew = B.whole("poFi", "Who moved", "pick one", (at, fit) => T.table(at, {
-      label: "Filers by how far their book moved", key: (r) => r.key, sorts: true, sort: "m", fill: fit ? [24, 36] : null, cols: crewCols, on: (r) => r.key === S.who, said: crewSaid, get scroll() { return !fit || B.flow(); },
+      label: "Filers by how far their book moved", key: (r) => r.key, sorts: true, sort: "m", fill: fit ? [24, 36] : null, cols: crewCols, on: (r) => r.key === S.who, said: crewSaid, get scroll() { return !fit || B.flow(); }, get most() { return fit ? B.few() : undefined; },
       pick: (r) => { if (!fit) B.shut(); return pickFiler(S.who === r.key ? null : r.key, true); }, fit,
     }), () => S.model.filers);
     crew.set(M.filers);
@@ -269,7 +269,7 @@
     return { rows, days, top, all: { key: "all", name: "All eleven", all: true, days: sum, buyers: sum.reduce((a, d) => a + d[1], 0), sellers: sum.reduce((a, d) => a + d[2], 0), top: Math.max(1, ...sum.flatMap((d) => [d[1], d[2]])), ...shares(sum, LATE) } };
   };
   const beamsCell = (o) => ({
-    k: "p", t: "", min: 150, w: "minmax(150px, 1fr)", ...o,
+    k: "p", t: "", w: "minmax(" + o.min + "px, 1fr)", ...o,
     f(n, r, c) {
       const top = r.top || S.flows.top;
       box(n, c.w, c.h, [c.w, c.h, top, r.key, r.buyers, r.sellers].join("|"), (svg) => {
@@ -285,11 +285,11 @@
     },
   });
   const insCols = (w, coarse) => [
-    { k: "s", t: "Sector", l: true, min: w < 560 ? 84 : 104, f: (n, r) => { put(n, r.name); n.classList.toggle("po-all", !!r.all); } },
-    beamsCell({ min: w < 560 ? 120 : 150 }),
-    { k: "x", t: "Sold", min: 44, f: (n, r) => put(n, F.int(r.sellers)) },
-    { k: "b", t: "Bought", min: 44, f: (n, r) => put(n, F.int(r.buyers)) },
-    cell.share((r) => ({ v: r.buyers + r.sellers ? r.buyers / (r.buyers + r.sellers) : null, mark: 0.5, said: "Buyers over buyers and sellers, counted once a filing day; the tick is half" }), { k: "h", t: "Buyers", said: "Buyers' share of insiders who traded", min: 104, w: "104px", p: coarse ? 9 : 1 }),
+    { k: "s", t: "Sector", l: true, min: w < 560 ? 98 : 104, f: (n, r) => { put(n, r.name); n.classList.toggle("po-all", !!r.all); } },
+    beamsCell({ min: w < 560 ? 90 : 150 }),
+    { k: "x", t: "Sold", min: 46, f: (n, r) => put(n, F.int(r.sellers)) },
+    { k: "b", t: "Bought", min: 42, f: (n, r) => put(n, F.int(r.buyers)) },
+    cell.share((r) => ({ v: r.buyers + r.sellers ? r.buyers / (r.buyers + r.sellers) : null, mark: 0.5, said: "Buyers over buyers and sellers, counted once a filing day; the tick is half" }), { k: "h", t: "Buyers", said: "Buyers' share of insiders who traded", min: 112, w: "112px", room: 52, p: coarse ? 9 : 1 }),
   ];
 
   let table = null, cross = null;
@@ -336,11 +336,20 @@
     const D = S.flows.days;
     B.headScale(host, "p", D[0] + D.length, (svg, w) => { let held = D[0].slice(0, 7); D.forEach((d, i) => { if (d.slice(0, 7) === held) return; held = d.slice(0, 7); s("text", { class: "lx-tx-3", x: f1(i / D.length * w), y: 11, text: F.day(d).slice(0, 3) }, svg); }); });
   }
+  function clearOf(pairs, y, x0, x1) {
+    for (const text of ["as many bought as sold", "even"]) for (const t of [0.5, 0.35, 0.65, 0.25, 0.75, 0.2, 0.8]) for (const dy of [-5, 13]) {
+      const half = text.length * 2.8, x = x0 + t * (x1 - x0), a = x - half, b = x + half, up = y + dy - 12, dn = y + dy + 5;
+      if (a < x0 + 6 || b > x1 - 6) continue;
+      if (pairs.every(([p, q]) => { const at = (v) => p + (v - x0) / (x1 - x0) * (q - p), lo = Math.min(at(a), at(b)), hi = Math.max(at(a), at(b)); return hi < up || lo > dn; })) return { x, y: y + dy, text };
+    }
+    return null;
+  }
   function drawShares(el, W, H) {
     const Q = S.flows, rows = [Q.all, ...Q.rows].filter((r) => r.was.v !== null && r.now.v !== null), svg = L.svgIn(el, W, H, ""), g = s("g", null, svg), ends = rows.flatMap((r) => [r.was.v, r.now.v]), top = Math.max(0.52, ...ends), low = Math.min(...ends), x0 = 40, x1 = W - Math.min(150, W * 0.42), Y = (v) => 34 + (top - v) / ((top - low) || 1) * (H - 62), big = Math.max(0.01, ...rows.map((r) => Math.abs(r.now.v - r.was.v)));
     for (const [x, t, a] of [[x0, "Before", "start"], [x1, "Last " + LATE + " days", "middle"]]) { s("path", { class: "lx-hair", d: `M${Math.round(x) + 0.5} 20V${H - 6}` }, g); s("text", { class: "lx-tx-3", x: f1(x), y: 11, "text-anchor": a, text: t }, g); }
     s("path", { class: "lx-ref", d: `M${x0} ${Math.round(Y(0.5)) + 0.5}H${f1(x1)}` }, g);
-    s("text", { class: "lx-tx-3", x: f1((x0 + x1) / 2), y: f1(Y(0.5) - 5), "text-anchor": "middle", text: "as many bought as sold" }, g);
+    const lane = clearOf(rows.map((r) => [Y(r.was.v), Y(r.now.v)]), Y(0.5), x0, x1);
+    if (lane) s("text", { class: "lx-tx-3", x: f1(lane.x), y: f1(lane.y), "text-anchor": "middle", text: lane.text }, g);
     for (const r of rows.slice().sort((a, b) => Math.abs(a.now.v - a.was.v) - Math.abs(b.now.v - b.was.v))) {
       const d = r.now.v - r.was.v, k = Math.abs(d) / big, tone = r.all ? "white" : L.toneOf(d);
       beam(g, `M${x0} ${f1(Y(r.was.v))}L${f1(x1)} ${f1(Y(r.now.v))}`, { tone: k < 0.15 && !r.all ? "flat" : tone, w: r.all ? 2.2 : 1 + 1.2 * k, k: r.all ? 0.7 : k < 0.2 ? 0 : k, a: 0.55 + 0.45 * (r.all ? 1 : k), dash: r.all ? "5 4" : null });

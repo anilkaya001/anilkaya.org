@@ -1147,7 +1147,6 @@
     }
     &.flows-body[data-lux="1"] .hm-sheet > .hm-sheet-x:focus-visible { --g2-o: -2px; }
     &.flows-body[data-lux="1"] .bx-scrub:focus-visible { --g2-o: 4px; }
-    &.flows-body[data-lux="1"] .bx-sheet-b:focus-visible { --g2-o: -2px; }
     &.flows-body[data-lux="1"] .rt-sel:focus-visible { --g2-o: 2px; }
     &.flows-body[data-lux="1"] .rt-range:focus-visible { --g2-o: 2px; }
     &.flows-body[data-lux="1"] .ev-hero:focus-visible { --g2-o: 2px; }

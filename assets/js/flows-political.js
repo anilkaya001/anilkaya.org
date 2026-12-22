@@ -106,7 +106,7 @@
     const w = S.P.window;
     B.headScale(host, "tr", w.from + w.to, (svg, W) => {
       const a = at(w.from), b = at(w.to), X = (d) => 2 + (d - a) / (b - a) * (W - 9);
-      for (let i = 0, m = w.from.slice(0, 7); i < 8; i++) { const next = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 1)).toISOString().slice(0, 10); m = next.slice(0, 7); const x = X(at(next)); if (x > W - 46) break; s("path", { class: "lx-rule-m", d: `M${Math.round(x) + 0.5} 8v6` }, svg); s("text", { class: "lx-tx-3", x: f1(x + 4), y: 11, text: F.day(next).slice(0, 3) }, svg); }
+      for (let i = 0, m = w.from.slice(0, 7); i < 8; i++) { const next = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 1)).toISOString().slice(0, 10); m = next.slice(0, 7); const x = X(at(next)); if (x > W - 72) break; s("path", { class: "lx-rule-m", d: `M${Math.round(x) + 0.5} 8v6` }, svg); s("text", { class: "lx-tx-3", x: f1(x + 4), y: 11, text: F.day(next).slice(0, 3) }, svg); }
       s("text", { class: "lx-tx-3", x: W, y: 11, "text-anchor": "end", text: F.day(w.to) }, svg);
     });
   }
@@ -138,8 +138,7 @@
     B.present(host);
     if (!list) {
       all = B.more("All", () => B.sheet("Traded, then filed", F.day(P.window.from) + " to " + F.day(P.window.to), (body) => tableOf(body, null).set(S.P.rows)), "Every stock");
-      $("plTr").querySelector(".ui-mod-h").append(all);
-      list = tableOf(host, (shown, n) => { const rest = S.P.rows.length - shown; all.textContent = rest > 0 ? "+" + rest + " more" : "All"; for (const [i, el] of [...host.querySelectorAll(".lx-tb > .lx-tr")].entries()) { const go = el.querySelector(".lx-go"), m = go && /[?&]t=([^&]+)/.exec(go.getAttribute("href")); el.plT = m ? decodeURIComponent(m[1]) : String(i); } });
+      list = tableOf(host, (shown) => { const rest = S.P.rows.length - shown; B.hang($("plTr"), all); all.hidden = rest <= 0 && B.flow(); all.textContent = rest > 0 ? "+" + rest + " more" : "All"; for (const [i, el] of [...host.querySelectorAll(".lx-tb > .lx-tr")].entries()) { const go = el.querySelector(".lx-go"), m = go && /[?&]t=([^&]+)/.exec(go.getAttribute("href")); el.plT = m ? decodeURIComponent(m[1]) : String(i); } });
       hover(host);
     }
     list.set(B.flow() ? P.rows.slice(0, FIRST) : P.rows);

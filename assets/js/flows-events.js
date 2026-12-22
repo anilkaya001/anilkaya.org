@@ -282,7 +282,7 @@
     { k: "p", t: "Prior or priced", min: 78, f: (n, r) => { put(n, r.type === "release" ? r.prior[0] || null : r.type === "report" ? (r.priced === null ? null : both(r.priced, 1)) : "\u2060"); T.why(n, r.type === "release" ? r.prior.join(", ") || "The feed states no prior figure" : r.type === "report" ? reportSaid(r) : r.said || null);} },
     reportCell({ k: "g", t: "Its last 12 reports", min: w < 380 ? 84 : 110, w: "minmax(" + (w < 380 ? 84 : 110) + "px, 0.85fr)", p: 1 }),
   ];
-  const agendaOf = (host, fit) => T.table(host, { label: "Agenda", key: (r) => r.key, href: (r) => (r.t ? "/flows/ticker/?t=" + encodeURIComponent(r.t) : null), said: (r) => (r.t ? r.t + (r.type === "report" ? ", " + reportSaid(r) : ", " + (r.said || "")) : null), get scroll() { return !fit || B.flow(); }, cols: agendaCols, fit });
+  const agendaOf = (host, fit) => T.table(host, { label: "Agenda", key: (r) => r.key, href: (r) => (r.t ? "/flows/ticker/?t=" + encodeURIComponent(r.t) : null), said: (r) => (r.t ? r.t + (r.type === "report" ? ", " + reportSaid(r) : ", " + (r.said || "")) : null), get scroll() { return !fit || B.flow(); }, get most() { return fit ? B.few(16) : undefined; }, cols: agendaCols, fit });
   let agenda = null, all = null;
   function agendaSheet() { B.sheet("Agenda", "times in TRT", (body) => agendaOf(body, null).set(agendaRows(S.model.days[0].d))); }
   function paintAgenda() {
@@ -291,8 +291,7 @@
     B.present(host);
     if (!agenda) {
       all = B.more("All", agendaSheet, "The whole agenda");
-      $("evAg").querySelector(".ui-mod-h").append(all);
-      agenda = agendaOf(host, (shown, n) => { all.textContent = shown < n ? "+" + (n - shown) + " more" : "All"; });
+      agenda = agendaOf(host, (shown) => { const n = agenda ? agenda.rows.slice(shown).filter((r) => !r.band).length : 0; B.hang($("evAg"), all); all.hidden = !n && B.flow(); all.textContent = n ? "+" + n + " more" : "All"; });
     }
     agenda.set(agendaRows(S.day));
     B.rest($("evAgM"), "from " + F.day(S.day) + ", times in TRT");

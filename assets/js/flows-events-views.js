@@ -168,13 +168,12 @@
     if (!S.own || !rows.some((r) => r.t === S.one)) { const to = K.tabs.param("t"); S.one = (rows.find((r) => r.t === to) || rows.find((r) => r.priced !== null && r.moves.length) || rows.find((r) => r.moves.length) || rows[0]).t; }
     if (!reports) {
       const all = B.more("All", () => B.sheet("Reports", "through " + F.day(S.events.through), (body) => T.table(body, { label: "Reports", key: (r) => r.key, scroll: true, sorts: true, cols: reportCols, said: reportSaid, href: (r) => "/flows/ticker/?t=" + encodeURIComponent(r.t), fit: () => axis(body) }).set(S.model.reports)), "Every report");
-      $("evRep").querySelector(".ui-mod-h").append(all);
       const axis = (at) => headScale(at, "q", scale.key, (svg, w) => { const X = scale.x(w); let end = -9; for (const q of scale.at) { const x = X(q), half = String(q).length * 2.9; if (q !== 1 && (x - half < end || Math.abs(x - X(1)) < half + 10)) continue; end = x + half + 5; s("text", { class: q === 1 ? "lx-tx-1" : "lx-tx-3", x: f1(clamp(x, half, w - half)), y: 11, "text-anchor": "middle", text: String(q) + (q === 1 ? "\u00d7" : "") }, svg); } });
       reports = T.table(host, {
-        label: "Reports", key: (r) => r.key, sorts: true, get scroll() { return B.flow(); }, fill: [24, 34], cols: reportCols, said: reportSaid, on: (r) => !B.flow() && r.t === S.one,
+        label: "Reports", key: (r) => r.key, sorts: true, get scroll() { return B.flow(); }, get most() { return B.few(); }, fill: [24, 34], cols: reportCols, said: reportSaid, on: (r) => !B.flow() && r.t === S.one,
         href: (r) => "/flows/ticker/?t=" + encodeURIComponent(r.t),
         pick(r, e) { if (e.metaKey || e.ctrlKey || e.shiftKey) return false; if (B.flow()) openOne(r); else { S.own = true; S.one = r.t; K.tabs.set("t", r.t); reports.paint(); paintOne(); U.announce(reportSaid(r)); } return true; },
-        fit: (shown, n) => { all.textContent = shown < n ? "+" + (n - shown) + " more" : "All"; axis(host); },
+        fit: (shown, n) => { B.hang($("evRep"), all); all.hidden = shown >= n && B.flow(); all.textContent = shown < n ? "+" + (n - shown) + " more" : "All"; axis(host); },
       });
     }
     reports.set(rows);
@@ -187,18 +186,34 @@
     return ((q && q.rows) || []).filter((r) => known(r[1])).map(([t, v, im, ratio]) => ({ t, v, im: known(im) && im > 0 ? im : null, ratio: known(ratio) ? ratio : null, sig: days.get(t) ?? null })).sort((a, b) => (b.ratio ?? -1) - (a.ratio ?? -1));
   }
 
+  function hill(svg, g, xs, o) {
+    if (xs.length < 40) return;
+    const wide = 2.4 * o.cell, k = o.cell / (wide * Math.sqrt(2 * Math.PI)), n = Math.round((o.x1 - o.x0) / (o.cell / 2)), pts = [];
+    for (let i = 0; i <= n; i++) {
+      const x = o.x0 + (o.x1 - o.x0) * i / n;
+      let v = 0;
+      for (const u of xs) for (const q of u - o.x0 < 3 * wide ? [x - u, x + u - 2 * o.x0] : [x - u]) v += Math.exp(-q * q / (2 * wide * wide));
+      pts.push([x, o.base - v * k * o.step]);
+    }
+    const d = L.smooth(pts);
+    s("path", { d: d + `L${f1(o.x1)} ${f1(o.base)}L${f1(o.x0)} ${f1(o.base)}Z`, fill: L.fade(svg, "white", 0.1, 0.01, L.nextId("h")) }, g);
+    beam(g, d, { tone: "white", w: 1.2, k: 0.35, a: 0.55 });
+  }
   function drawPile(rows, past) {
     return (el, W, H) => {
-      const svg = L.svgIn(el, W, H, ""), g = s("g", null, svg), slim = W < 560, big = W > 1500, own = rows.filter((r) => r.ratio !== null), lo = 0.05, a = Math.log(lo), b = Math.log(Math.max(2.2, ...past, ...own.map((r) => r.ratio)) * 1.08);
-      const X = (q) => 8 + (Math.log(Math.max(q, lo)) - a) / (b - a) * (W - 16), one = X(1), cell = clamp((W - 16) / (slim ? 42 : 112), 6, 26), lines = 5, low = 16 + lines * (big ? 15 : 13), axis = H - 18 - low, bins = new Map();
+      const svg = L.svgIn(el, W, H, ""), g = s("g", null, svg), slim = W < 560, big = W > 1500, own = rows.filter((r) => r.ratio !== null), lo = 0.1, a = Math.log(lo), b = Math.log(Math.max(2.2, ...past, ...own.map((r) => r.ratio)) * 1.08);
+      const bars = clamp(past.length / 3.8, slim ? 24 : 44, slim ? 42 : 112), cell = clamp((W - 16) / bars, 6, 26), under = past.filter((q) => q < lo).length, block = clamp(Math.ceil(under / 6), 0, 6), pad = block ? (block + 0.5) * cell + 8 : 0;
+      const X = (q) => (q < lo && block ? 8 + block * cell / 2 : 8 + pad + (Math.log(Math.max(q, lo)) - a) / (b - a) * (W - 16 - pad)), one = X(1), lines = 5, low = 16 + lines * (big ? 15 : 13), axis = H - 18 - low, bins = new Map();
       if (axis < 90) return;
-      for (const q of past) { const k = Math.floor((X(q) - one) / cell); bins.set(k, (bins.get(k) || 0) + 1); }
-      const most = Math.max(1, ...bins.values()), head = 44, step = Math.min(cell, (axis - 6 - head) / most), r = Math.min(cell, step) * 0.34, mid = L.median(past);
-      for (const q of [0.05, 0.1, 0.25, 0.5, 2, 4]) if (Math.log(q) < b) {
-        const x = clamp(X(q), 14, W - 14);
-        if (q > lo) s("path", { class: "lx-hair", d: `M${Math.round(X(q)) + 0.5} ${head}V${H - 16}` }, g);
+      for (const q of past) if (q >= lo) { const k = Math.floor((X(q) - one) / cell); bins.set(k, (bins.get(k) || 0) + 1); }
+      const most = Math.max(1, Math.ceil(under / (block || 1)), ...bins.values()), head = 44, step = Math.min(cell, (axis - 6 - head) / most), r = Math.min(cell, step) * (big ? 0.29 : 0.34), mid = L.median(past);
+      for (const q of [lo, 0.25, 0.5, 2, 4]) if (Math.log(q) < b) {
+        const x = q === lo ? Math.max(14, 8 + block * cell / 2) : clamp(X(q), 14, W - 14);
+        if (q > lo || block) s("path", { class: "lx-hair", d: `M${Math.round(q > lo ? X(q) : 12 + block * cell) + 0.5} ${head}V${H - 16}` }, g);
         s("text", { class: "lx-tx-3", x: f1(x), y: H - 4, "text-anchor": "middle", text: (q === lo ? "<" : "") + q + "\u00d7" }, g);
       }
+      hill(svg, g, past.filter((q) => q >= lo).map(X), { x0: X(lo), x1: W - 8, cell, step, base: axis - 6 });
+      for (let i = 0; i < under; i++) s("circle", { class: "ev-dot", cx: f1(8 + (i % block + 0.5) * cell), cy: f1(axis - 6 - (Math.floor(i / block) + 0.5) * step), r: f1(r) }, g);
       for (const [k, n] of bins) for (let i = 0; i < n; i++) s("circle", { class: k < 0 ? "ev-dot" : "ev-dot is-over", cx: f1(one + (k + 0.5) * cell), cy: f1(axis - 6 - (i + 0.5) * step), r: f1(r) }, g);
       s("path", { class: "ev-one", d: `M${Math.round(one) + 0.5} 0V${H - 16}` }, g);
       s("text", { class: "lx-tx-1", x: f1(one), y: H - 4, "text-anchor": "middle", text: "1\u00d7" }, g);
@@ -233,7 +248,7 @@
       pile.setAttribute("aria-label", (past.length ? past.length + " past reports, " + F.pct(past.filter((q) => q > 1).length / past.length, 0) + " moved more than implied. " : "") + rows.map((r) => r.t + " " + F.pct(r.v, 1, true) + (r.im === null ? "" : " on " + K.both(r.im, 1) + " implied")).join(", ") + ".");
       L.stage(pile, drawPile(rows, past));
     }
-    B.rest($("evReaM"), !past.length ? B.dated(day) : B.flow() ? past.length + " past reports" : "a dot is one of " + past.length + " past reports; the lights reacted on " + B.dated(day));
+    B.rest($("evReaM"), !past.length ? B.dated(day) : B.flow() ? past.length + " past reports" : "a dot is one of " + past.length + " past reports, the line their smoothed count; the lights reacted on " + B.dated(day));
     paintAfter(rows, day, past);
   }
 
@@ -262,6 +277,7 @@
   const LATE = "Implied is stored for the last session only";
   const impliedWhy = (r) => (r.im !== null ? null : r.ago ? LATE : "The feed gave no implied move");
   const beyond = (r) => { const past = K.past(); return r.ratio === null || !past.length ? null : past.filter((q) => q < r.ratio).length / past.length; };
+  const traced = () => !!closes && shownAfter.filter((r) => { const q = closes.names[r.t]; return q && q.c.length > 2; }).length * 2 >= shownAfter.length;
   const afterCols = (w, coarse) => (w < 560 && B.tall(coarse) ? [
     nameOf({ min: 78, firm: false }),
     { k: "v", t: "Move", min: 54, f: B.stacked((r) => ({ a: moveOf(r) === null ? U.DASH : F.pct(moveOf(r), 1, true), b: r.day ? F.day(r.day) : r.ago + " back" })) },
@@ -277,7 +293,7 @@
     cell.share((r) => ({ v: beyond(r), text: beyond(r) === null ? null : F.pct(beyond(r), 0), said: beyond(r) === null ? impliedWhy(r) : "Share of the stored past reports that moved less, against what was implied" }), { k: "z", t: "Larger than", said: "Share of the stored past reports it exceeds", min: 120, w: "minmax(120px, 0.5fr)", p: 1, by: beyond, room: 40 }),
     { k: "y", t: "Typical days", said: "The move over the name's typical daily move", min: 70, p: 3, by: (r) => (known(r.sig) ? Math.abs(r.sig) : null), f: (n, r) => { put(n, known(r.sig) ? F.px(Math.abs(r.sig), 1) + "\u00d7" : null); why(n, known(r.sig) ? null : r.ago ? "Stored for the last session only" : "Not a screened name"); } },
     { k: "c", t: "Since then", said: "From that close to the last", min: 60, p: 2, by: sinceOf, f: (n, r) => { const v = sinceOf(r); put(n, r.ago ? (v === null ? null : F.pct(v, 1, true)) : null, L.toneOf(v)); why(n, r.ago ? null : "It reacted in the last session"); } },
-    pathCell({ p: 1 }),
+    traced() ? pathCell({ p: 1 }) : null,
   ]);
   function paintAfter(rows, day) {
     const E = S.events, host = hostOf("evJstB"), cal = ($("evCal").dataset.past || "").split(",").filter(Boolean), at = cal.indexOf(day), dayOf = (n) => (at - n >= 0 ? cal[at - n] : null);
@@ -287,11 +303,12 @@
     for (const [t, v, sig] of (E.recent && E.recent.rows) || []) add({ t, v, sig, ago: 0, day });
     for (const [t, ago] of (E.recent && E.recent.laterRows) || []) add({ t, ago, day: dayOf(ago) });
     if (!list.length) { after = null; host.replaceChildren(); B.absent(host, "No screened name reported in the last five sessions."); return; }
-    if (!after) after = B.whole("evJst", "After the report", () => $("evJstM").textContent, (at, fit) => T.table(at, { label: "After the report", key: (r) => r.t, sorts: true, get scroll() { return !fit || B.flow(); }, fill: fit ? [24, 46] : null, cols: afterCols, href: (r) => "/flows/ticker/?t=" + encodeURIComponent(r.t), said: (r) => r.t + ", reacted " + (r.day ? F.day(r.day) : r.ago + " sessions ago"), fit }), () => shownAfter);
+    if (!after) after = B.whole("evJst", "After the report", () => $("evJstM").textContent, (at, fit) => T.table(at, { label: "After the report", key: (r) => r.t, sorts: true, get scroll() { return !fit || B.flow(); }, get most() { return fit ? B.few() : undefined; }, fill: fit ? [24, B.WIDE.matches ? 64 : 46] : null, cols: afterCols, href: (r) => "/flows/ticker/?t=" + encodeURIComponent(r.t), said: (r) => r.t + ", reacted " + (r.day ? F.day(r.day) : r.ago + " sessions ago"), fit }), () => shownAfter);
     const show = () => {
       const has = closes === null ? list : list.filter((r) => known(moveOf(r))), left = list.length - has.length;
-      after.set(shownAfter = has);
-      B.rest($("evJstM"), "five sessions to " + F.day(day) + (left && !B.flow() ? MID + left + " more reported without a stored close" : ""));
+      shownAfter = has;
+      after.set(has);
+      B.rest($("evJstM"), "five sessions to " + F.day(day) + (closes === false ? MID + "their closes could not be read" : left && !B.flow() ? MID + left + " more reported without a stored close" : ""));
     };
     show();
     const names = list.map((r) => r.t).slice(0, 30).join(",");
@@ -349,10 +366,9 @@
     const host = hostOf(id + "B"), pane = $(id), cap = o.brief || B.flow() ? o.phone || 8 : null, wide = B.WIDE.matches && !o.brief, split = wide && rows.length > (host.clientHeight - 24) / 28 ? 2 : 0;
     if (!pane.evAll) {
       pane.evAll = B.more("All", () => B.sheet(label, pane.evNote || "", (body) => T.table(body, { ...o, label, scroll: true, fit: () => { if (o.axis) o.axis(body); } }).set(pane.evRows)), "All of " + label);
-      pane.querySelector(".ui-mod-h").append(pane.evAll);
     }
     pane.evRows = rows;
-    const count = () => { const n = named(pane.evRows) - pane.evT.reduce((a, t) => a + named(t.rows.slice(0, t.shown)), 0); pane.evAll.hidden = n < 1; pane.evAll.textContent = "+" + n + " more"; if (o.axis) o.axis(host); };
+    const count = () => { B.hang(pane, pane.evAll); const n = named(pane.evRows) - pane.evT.reduce((a, t) => a + named(t.rows.slice(0, t.shown)), 0); pane.evAll.hidden = n < 1; pane.evAll.textContent = "+" + n + " more"; if (o.axis) o.axis(host); };
     if (pane.evSplit !== split) {
       pane.evSplit = split;
       host.replaceChildren();
@@ -376,12 +392,17 @@
   const lackRisk = () => (S.riskAt === "wait" ? "" : S.riskAt === "pending" ? EVENT_WAIT : EVENT_BAD);
   function riskless(id) { const host = hostOf(id + "B"); if (S.riskAt === "wait") B.wait(host); else B.absent(host, lackRisk()); }
 
+  const PART = /[\s,-]+(unit|warrant|right)s?\b.*$/i, SHARE = /[\s,-]+(?:class|cl)\.? [a-z]\b.*$/i;
+  function issue(raw, kind) {
+    const t = String(raw || "").replace(/\s+/g, " ").trim(), m = kind === "fund" ? null : PART.exec(t);
+    return { name: (m ? t.slice(0, m.index) : t).replace(kind === "fund" ? /$^/ : SHARE, ""), v: m ? m[1].toLowerCase() : kind, raw: t };
+  }
   function issueRows() {
     const q = (S.risk && S.risk.issues) || {}, out = [], kind = (r) => (r.kind === "etf" ? "fund" : r.kind || "");
     const ipo = (q.ipos && q.ipos.rows) || [], listed = (q.listed && q.listed.rows) || [], gone = (q.delisted && q.delisted.rows) || [], stockFirst = (a, b) => (a.kind === "etf") - (b.kind === "etf");
-    if (ipo.length) { out.push({ band: "To list", key: "=ipo", note: q.ipos.total > ipo.length ? ipo.length + " of " + q.ipos.total : "" }); for (const r of ipo) out.push({ key: "i" + r.t, t: r.t, name: r.name, d: r.d, v: r.lo > 0 && r.hi > 0 ? "$" + F.px(r.lo, 0) + " to $" + F.px(r.hi, 0) : null, said: r.lo > 0 && r.hi > 0 ? "The offer range" : "The offer range is not stated" }); }
-    if (listed.length) { out.push({ band: "Listed", key: "=new", note: (q.listed.total > listed.length ? listed.length + " of " + q.listed.total + ", " : "") + listed.filter((r) => r.kind === "etf").length + " funds" }); for (const r of listed.slice().sort(stockFirst)) out.push({ key: "n" + r.t, t: r.t, name: r.name, d: r.d, v: kind(r), said: r.ex }); }
-    if (gone.length) { out.push({ band: "Delisted", key: "=out", note: (q.delisted.days || []).length + " sessions to " + F.day(q.delisted.asOf) }); for (const r of gone) out.push({ key: "o" + r.t, t: r.t, name: r.name, d: r.d, v: kind(r), said: r.ex }); }
+    if (ipo.length) { out.push({ band: "To list", key: "=ipo", note: q.ipos.total > ipo.length ? ipo.length + " of " + q.ipos.total : "" }); for (const r of ipo) out.push({ key: "i" + r.t, t: r.t, name: issue(r.name, "").name, raw: r.name, d: r.d, v: r.lo > 0 && r.hi > 0 ? "$" + F.px(r.lo, 0) + " to $" + F.px(r.hi, 0) : null, said: r.lo > 0 && r.hi > 0 ? "The offer range" : "The offer range is not stated" }); }
+    if (listed.length) { out.push({ band: "Listed", key: "=new", note: (q.listed.total > listed.length ? listed.length + " of " + q.listed.total + ", " : "") + listed.filter((r) => r.kind === "etf").length + " funds" }); for (const r of listed.slice().sort(stockFirst)) out.push({ key: "n" + r.t, t: r.t, d: r.d, said: r.ex, ...issue(r.name, kind(r)) }); }
+    if (gone.length) { out.push({ band: "Delisted", key: "=out", note: (q.delisted.days || []).length + " sessions to " + F.day(q.delisted.asOf) }); for (const r of gone) out.push({ key: "o" + r.t, t: r.t, d: r.d, said: r.ex, ...issue(r.name, kind(r)) }); }
     return out;
   }
   function paintIssues() {
@@ -389,7 +410,7 @@
     if (!S.risk) return riskless("evIss");
     const rows = issueRows(), n = rows.filter((r) => r.t).length;
     if (!n) return B.absent(hostOf("evIssB"), "No listing or delisting was read.");
-    listOf("evIss", "New issues", rows, { key: (r) => r.key, href: openName, said: (r) => r.t + ", " + (r.name || ""), phone: 8, cols: [nameOf({ min: 160 }), { k: "v", t: "Kind", min: 68, f: (q, r) => { put(q, r.v); why(q, r.said || null); } }, { k: "d", t: "Date", min: 44, f: (q, r) => put(q, r.d ? F.day(r.d) : null) }] });
+    listOf("evIss", "New issues", rows, { key: (r) => r.key, href: openName, said: (r) => r.t + ", " + (r.raw || r.name || ""), phone: 8, cols: [nameOf({ min: 160 }), { k: "v", t: "Kind", min: 68, f: (q, r) => { put(q, r.v); why(q, r.said || null); } }, { k: "d", t: "Date", min: 44, f: (q, r) => put(q, r.d ? F.day(r.d) : null) }] });
     B.rest($("evIssM"), "listed to " + F.day(S.risk.issues.listed.asOf));
   }
 
@@ -409,7 +430,8 @@
       part("Schedule", all ? "as published" : left ? left + " routine left out" : "", all ? plan : due.slice(0, few), plan.length ? "Only routine entries are on it." : "No schedule was read."),
       part("Posts", all ? "quoted, cut at 280 characters" : meant.length + " of " + posts.length + " name a market topic", all ? posts : meant.slice(0, few), posts.length ? "None names rates, trade, energy, tax or a ticker." : "No post was read."),
     ];
-    if (!pane.evAll) { pane.evAll = B.more("All", () => B.sheet("Policy", "quoted, not judged; times in TRT", (at) => at.append(h("div", { class: "ev-pol" }, pane.evBody(true)))), "The whole schedule and every post"); pane.querySelector(".ui-mod-h").append(pane.evAll); }
+    if (!pane.evAll) { pane.evAll = B.more("All", () => B.sheet("Policy", "quoted, not judged; times in TRT", (at) => at.append(h("div", { class: "ev-pol" }, pane.evBody(true)))), "The whole schedule and every post"); }
+    B.hang(pane, pane.evAll);
     pane.evBody = body;
     pane.evAll.hidden = !rest;
     pane.evAll.textContent = "+" + rest + " more";

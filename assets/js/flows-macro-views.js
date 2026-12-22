@@ -187,13 +187,14 @@
     { k: "c", t: "Contracts", min: 58, f: (n, r) => put(n, F.num(r.size)) },
     cell.share((r) => ({ v: r.bought, mark: 0.5, text: known(r.bought) ? F.pct(r.bought, 0) : null, why: "No side is stated", said: F.int(r.sides.buy[1]) + " bought, " + F.int(r.sides.sell[1]) + " sold, " + F.int(r.sides.none[1]) + " with no side" }), { k: "b", t: "Bought", min: 96, w: "minmax(96px, 1fr)", said: "Share of the contracts whose side is stated; the tick is half" }),
   ];
+  const TICKS = Object.freeze({ YM: 0, ZB: 3, ZN: 3, ZT: 3, NG: 3, SI: 3, HG: 4, "6E": 4, "6J": 6 });
   function printSheet() {
     const { rows, lg } = printRows();
     B.sheet("Large futures prints", lg && lg.window ? B.span(lg.window[0], lg.window[1]) : "", (body) => {
       const t = T.table(body, { label: "Large futures prints by contract", key: (r) => r.k, scroll: true, cols: printCols });
       t.set(rows);
       const top = Array.isArray(lg.top) ? lg.top : [];
-      if (top.length) body.append(h("p", { class: "bx-sub bx-gap" }, h("b", null, "The largest single prints")), h("table", { class: "bx-t" }, h("thead", null, h("tr", null, ["Contract", "Time, TRT", "Side", "Contracts", "Price"].map((t2) => h("th", { scope: "col" }, t2)))), h("tbody", null, top.map((p) => h("tr", null, h("th", { scope: "row" }, String(p[1])), h("td", null, F.day(F.trtDay(p[0])) + " " + F.time(p[0], false)), h("td", { "data-tone": p[3] === "buy" ? "up" : p[3] === "sell" ? "down" : null }, p[3] === "buy" ? "bought" : p[3] === "sell" ? "sold" : U.DASH), h("td", null, F.int(p[4])), h("td", null, K.px(p[5], 2)))))));
+      if (top.length) body.append(h("p", { class: "bx-sub bx-gap" }, h("b", null, "The largest single prints")), h("table", { class: "bx-t" }, h("thead", null, h("tr", null, ["Contract", "Time, TRT", "Side", "Contracts", "Price"].map((t2) => h("th", { scope: "col" }, t2)))), h("tbody", null, top.map((p) => h("tr", null, h("th", { scope: "row" }, String(p[1])), h("td", null, F.day(F.trtDay(p[0])) + " " + F.time(p[0], false)), h("td", { "data-tone": p[3] === "buy" ? "up" : p[3] === "sell" ? "down" : null }, p[3] === "buy" ? "bought" : p[3] === "sell" ? "sold" : U.DASH), h("td", null, F.int(p[4])), h("td", null, K.px(p[5], TICKS[p[1]] ?? 2)))))));
     });
   }
   function paintPrints() {
@@ -238,6 +239,7 @@
     seasonTop = Math.max(0.01, ...rows.flatMap((r) => [r.a, r.b]).filter((d) => d && known(d.ml)).flatMap((d) => [Math.abs(d.ml), Math.abs(d.mh)]));
     const wide = B.WIDE.matches, axis = "\u2212" + F.pct(seasonTop, 0) + ", 0, +" + F.pct(seasonTop, 0);
     seasonRows = rows;
+    const basis = B.flow() ? "past years, 95% interval" : "first open to last close, past years, 95% interval";
     season = season || B.whole("mcSea", "Seasonality", "first open to last close, past years, 95% interval", (at, fit) => T.table(at, {
       label: "Share of past years in which each fund rose in the month", key: (r) => r.t, href: (r) => "/flows/ticker/?t=" + encodeURIComponent(r.t), fill: fit ? [26, 46] : null, get scroll() { return !fit || B.flow(); }, fit,
       said: (r) => r.t + (r.a ? ": up in " + r.a.k + " of " + r.a.n + " years in " + one : ": too few years"),
@@ -246,7 +248,7 @@
           interval((r) => r.b, { k: "b", t: two + ": 0%, coin flip, 100%", p: 1 }), { k: "bk", t: "Up", min: 54, p: 1, f: (n, r) => put(n, r.b ? r.b.k + " of " + r.b.n : null) }, wide ? averages((r) => r.b, { k: "ba", t: two + ", average return: " + axis, p: 1 }) : null, { k: "bm", t: "Average", min: 52, p: 1, f: (n, r) => { put(n, mean(r.b)); T.why(n, range(r.b)); } }]),
     }), () => seasonRows);
     season.set(rows);
-    B.rest($("mcSeaM"), "first open to last close, past years, 95% interval");
+    B.rest($("mcSeaM"), basis);
   }
 
   function averages(get, o) {
@@ -283,8 +285,8 @@
       h("p", { class: "bx-sub" }, h("b", null, "Prediction markets"), h("span", { class: "lx-meta" }, none ? "none matches a release above" : "a price, not a forecast")),
       ...(all.length ? all.slice(0, 6).map((x) => {
         const bar = h("div", { class: "lx-plot" }), said = [x.outcome, x.resolves ? "settles " + F.day(F.trtDay(x.resolves)) : null, x.thin ? "thin market" : null, x.resolved ? "resolved" : null].filter(Boolean).join(MID);
-        const node = h("div", { class: "bx-market", "data-thin": x.thin ? "1" : null }, h("p", null, h("b", { title: x.question }, x.question), h("span", { class: "lx-meta" }, said)), bar, L.fig(F.pct(x.price, x.price > 0.99 || x.price < 0.01 ? 1 : 0), { size: "s" }));
-        queueMicrotask(() => L.rule(bar, { lo: 0, hi: 1, v: x.price, from: 0, tone: "white", k: x.thin ? 0 : 0.7, ticks: 20, major: 10, tall: 12, label: x.question + " " + F.pct(x.price, 0) }));
+        const node = h("div", { class: "bx-market", "data-thin": x.thin ? "1" : null }, h("p", null, h("b", { title: x.question }, x.question), h("span", { class: "lx-meta" }, said)), bar, L.fig(B.chance(x.price), { size: "s" }));
+        queueMicrotask(() => L.rule(bar, { lo: 0, hi: 1, v: x.price, from: 0, tone: "white", k: x.thin ? 0 : 0.7, ticks: 20, major: 10, tall: 12, label: x.question + " " + B.chance(x.price) }));
         return node;
       }) : [h("p", { class: "bx-none" }, h("b", null, U.DASH), " No prediction market was read tonight.")]));
     B.rest($("mcOddM"), "times in TRT");

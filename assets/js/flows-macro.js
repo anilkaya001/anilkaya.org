@@ -329,6 +329,7 @@
     };
   }
   const spanOf = (d) => (d ? F.day(d).slice(0, 3) + " " + String(d).slice(0, 4) : "");
+  const step = (r, v) => h("b", { title: r.pt ? "percentage points" : null }, (moveSaid(r, v) || U.DASH).replace(" pt", ""));
   function paintGrid(host, rows) {
     if (!host.classList.contains("is-grid")) host.replaceChildren();
     host.classList.add("is-grid");
@@ -336,7 +337,7 @@
     host.replaceChildren(...good.map((r, i) => {
       const lead = i === 0 && r.k === "cpi" && r.sp.length > 20, plot = h("div", { class: "lx-plot" }), vs = lead ? yearly(r) : r.sp, last = vs[vs.length - 1];
       const n = h("div", { class: "bx-cell" + (lead ? " is-lead" : "") }, h("p", { class: "bx-sub" }, h("b", null, r.name), h("span", { class: "lx-meta" }, lead ? "year on year, " + r.of : r.of)),
-        h("p", { class: "bx-cell-v" }, L.fig(lead ? F.pct(last, 1, true) : r.v, { size: lead ? "l" : "m" }), h("span", { class: "lx-pair" }, h("b", null, moveSaid(r, r.ch) || U.DASH), " on the last"), lead ? h("span", { class: "lx-pair" }, "index ", h("b", null, r.v)) : h("span", { class: "lx-pair" }, h("b", null, moveSaid(r, r.yr) || U.DASH), " a year")), plot);
+        h("p", { class: "bx-cell-v" }, L.fig(lead ? F.pct(last, 1, true) : r.v, { size: lead ? "l" : "m" }), h("span", { class: "lx-pair" }, step(r, r.ch), " on the last"), lead ? h("span", { class: "lx-pair" }, "index ", h("b", null, r.v)) : h("span", { class: "lx-pair" }, step(r, r.yr), " a year")), plot);
       queueMicrotask(() => L.stage(plot, drawSeries(r, vs, lead ? r.dates.slice(12) : r.dates, lead ? (v) => F.pct(v, 1, true) : r.show)));
       return n;
     }));
