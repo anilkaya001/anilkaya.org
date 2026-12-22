@@ -152,6 +152,31 @@ checks += ruled;
   ok(cover.hc / cover.n > 0.92 && cover.plain / cover.n < 0.9, `WHEN BIG MARKET DAYS ARE THE NOISY ONES THE RANGE STILL HOLDS (${(100 * cover.hc / cover.n).toFixed(1)}%), where the textbook one would hold ${(100 * cover.plain / cover.n).toFixed(1)}%`);
 }
 
+const SPREAD = Object.freeze({ T: 126, K: 7, WORLDS: 700, MARKET: 0.009, SIDE: 0.012, OWN: 0.012 });
+function holding(M, { big = 1, priced = SPREAD.K - 1, seed = "attrib:parts" } = {}) {
+  const rng = makeRng(seed), { T, K } = SPREAD, ids = Array.from({ length: K }, (_, i) => "SYA" + (101 + i)), out = { market: 0, group: 0, own: 0, n: 0 }, wide = [];
+  for (let w = 0; w < SPREAD.WORLDS; w++) {
+    const beta = ids.map(() => 0.5 + 1.7 * rng.uniform()), load = ids.map(() => 0.5 + rng.uniform()), noise = ids.map(() => SPREAD.OWN * (0.7 + 0.8 * rng.uniform()));
+    const session = (size) => { const m = SPREAD.MARKET * size * rng.normal(), f = SPREAD.SIDE * rng.normal(); return [m, ids.map((_, i) => beta[i] * m + load[i] * f + noise[i] * rng.normal())]; };
+    const past = Array.from({ length: T }, () => session(1)), m = Float64Array.from(past, (v) => v[0]), R = ids.map((_, i) => Float64Array.from(past, (v) => v[1][i])), fits = R.map((r) => marketResidual(r, m)), E = fits.map((f) => f.e);
+    const set = ids.map((_, i) => i), rest = set.slice(1), side = M.othersMean(E, set, 0), fit = marketResidual(E[0], side), share = (1 - fits[0].r2) * fit.r2;
+    if (M.loadingT(fit) < 2 || share < 0.05) continue;
+    const [now, moves] = session(big), a = rest.reduce((s, j) => s + load[j], 0) / rest.length, common = (a * SPREAD.SIDE) ** 2;
+    const view = { by: "group", least: 3, beta: fits[0].beta, betaSe: M.slopeError(m, E[0]), loading: fit.beta, loadingSe: M.slopeError(side, fit.e), shared: M.sharedPart(E, set), share: { market: fits[0].r2, group: share, own: 1 - fits[0].r2 - share }, typical: M.typicalOf(fit.e), others: rest.map((j) => [ids[j], fits[j].beta, null, false]) };
+    const on = rest.slice(0, priced), q = M.splitMove(view, { move: moves[0], market: now, others: (t) => (on.includes(ids.indexOf(t)) ? moves[ids.indexOf(t)] : null) });
+    const g = (load[0] * a * SPREAD.SIDE ** 2) / (common + rest.reduce((s, j) => s + noise[j] ** 2, 0) / rest.length ** 2), kept = M.reliability(view.shared, rest.length, on.length);
+    const market = beta[0] * now, group = g * kept * (on.reduce((s, j) => s + moves[j] - beta[j] * now, 0) / on.length), real = { market, group, own: moves[0] - market - group };
+    out.n++;
+    for (const p of q.parts) if (Math.abs(p.v / 1e4 - real[p.id]) <= (p.span + 1) / 1e4) out[p.id]++;
+    wide.push(q.parts[2].span / Math.max(1, q.parts[0].span));
+  }
+  return { ...out, rate: Object.fromEntries(["market", "group", "own"].map((id) => [id, out[id] / out.n])) };
+}
+const holds = (r) => ["market", "group", "own"].every((id) => r.rate[id] > 0.92 && r.rate[id] < 0.985), toldOf = (r) => ["market", "group", "own"].map((id) => id + " " + (100 * r.rate[id]).toFixed(1) + "%").join(", ") + " of " + r.n;
+const quietDay = holding(LEAF), bigDay = holding(LEAF, { big: 2.5, seed: "attrib:big" });
+ok(holds(quietDay) && holds(bigDay), `EACH PRINTED RANGE HOLDS ITS OWN TRUE PART ABOUT NINETEEN TIMES IN TWENTY, on an ordinary day (${toldOf(quietDay)}) and on a market day two and a half times as large (${toldOf(bigDay)})`);
+console.log(`ranges hold the true part: ordinary day ${toldOf(quietDay)}; large day ${toldOf(bigDay)}`);
+
 ok(LEAF.bpOf(-0.025) === -250 && LEAF.bpOf(0.00125) === 13 && LEAF.bpOf(-0.00005) === -1 && LEAF.bpOf(null) === null && Object.is(LEAF.bpOf(-0.000001), 0), "units are rounded half away from zero, as the header prints them, and never a minus zero");
 ok(["BANKS - DIVERSIFIED", "SEMICONDUCTORS", "REIT - RETAIL", "  Oil  &  gas ", "<b>x</b>", "", null, 7, "x".repeat(60)].map(LEAF.industryLabel).join("|") === "Banks|Semiconductors|REITs|Oil & gas|||||", "an industry's name is cut at its dash, set in sentence case, and refused when it is not a plain name");
 
@@ -179,7 +204,9 @@ const PLANTS = [
   ["the metals, their miners and their stocks are one set", [["sets.indexOf(more[i - N].set)", "(more[i - N].set ? 0 : -1)"], ["(x.set === v ? N + k : -1)", "(x.set ? N + k : -1)"]]],
   ["the error is the textbook one", [["v = (d * e[t]) / Math.max(1e-9, 1 - 1 / n - (d * d) / xx)", "v = d * Math.sqrt(e.reduce((a, z) => a + (has(z) ? z * z : 0), 0) / (n - 2))"]]],
   ["a sign is decided at one error, not two", [["SPAN: 1.96", "SPAN: 1"]]],
-  ["the own part's range forgets the group's", [["Math.hypot(spanM, spanG)", "spanM"]]],
+  ["the own part's range forgets the group's", [["Math.hypot(spanL, spanM * Math.sqrt(1 - held * q))", "spanM"]]],
+  ["THE GROUP'S RANGE FORGETS THAT THE OTHERS' BETAS ARE ESTIMATES TOO", [["Math.hypot(spanL, spanM * Math.sqrt(held * q))", "spanL"]]],
+  ["the whole column's range is not the name's own", [["* Math.sqrt(1 - held * q), side)", ", side)"]]],
   ["the group's share is of what the market left, not of the whole", [["at((1 - x.fit.r2) * fit.r2, 2)", "at(fit.r2, 2)"]]],
   ["the typical day is a standard deviation", [["ATTRIB.MAD * median(v.map((x) => Math.abs(x - m)))", "Math.sqrt(v.reduce((a, x) => a + (x - m) ** 2, 0) / v.length)"]]],
   ["the typical day includes the group's part", [["usual = at(typicalOf(e), 5)", "usual = at(typicalOf(E[i]), 5)"]]],
@@ -212,4 +239,8 @@ for (const [name, transforms] of PLANTS) {
   planted++;
 }
 ok(crashed.length === 0, `EVERY PLANTED BUILD FAILS A RULE, NONE BY CRASHING: ${crashed.join("; ")}`);
+{
+  const M = await loadMutated(PATH, PLANTS.find((p) => p[0].startsWith("THE GROUP'S RANGE"))[1]), r = holding(M, { big: 2.5, seed: "attrib:big" });
+  ok(!holds(r) && r.rate.group < 0.85, `AND THE TRUTH CONVICTS THAT RANGE, not only the fixture: it holds the group's part ${(100 * r.rate.group).toFixed(1)}% of the time where it says 95`);
+}
 console.log(`✓ flows-attrib: ${checks} assertions, ${planted} planted wrong builds caught`);

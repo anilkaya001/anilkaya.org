@@ -22,12 +22,16 @@
     const ps = s.parts.slice().sort((a, b) => Math.abs(b.v) - Math.abs(a.v)), all = ps.reduce((a, p) => a + Math.abs(p.v), 0), top = ps[0], next = ps[1];
     if (!(all > 0)) return ["no move to split", "no move"];
     if (s.parts.every((p) => p.sure === false)) return ["no part decided", "undecided"];
-    if (s.reacted && (top.id === "own" || top.id === "rest")) return [...(Math.abs(top.v) >= WHY.MOST * all ? ["mostly its own, after its report"] : []), "its own, after its report", "after its report", "its report"];
-    const say = (id) => [nameOf(s, id, false), nameOf(s, id, true)], bare = (t) => t.replace(/^(the|its) /, ""), out = [];
-    if (next && top.v * next.v < 0 && Math.abs(s.move) < WHY.OFFSET * Math.abs(top.v)) for (const k of [0, 1]) out.push(say(top.id)[k] + " against " + say(next.id)[k], bare(say(top.id)[k]) + " against " + bare(say(next.id)[k]), bare(say(top.id)[1]) + " vs " + bare(say(next.id)[1]));
-    else if (Math.abs(top.v) >= WHY.MOST * all || !next) for (const k of [0, 1]) out.push((top.id === "rest" ? "" : "mostly ") + say(top.id)[k]);
-    else for (const k of [0, 1]) out.push(say(top.id)[k] + " and " + say(next.id)[k], bare(say(top.id)[k]) + " and " + bare(say(next.id)[k]));
-    out.push(say(top.id)[1]);
+    if (top.sure === false) return ["largest part undecided", "undecided"];
+    const along = ps.filter((p) => p.v * s.move > 0), offset = Boolean(next) && top.v * next.v < 0 && Math.abs(s.move) < WHY.OFFSET * Math.abs(top.v), most = !offset && (Math.abs(top.v) >= WHY.MOST * all || along.length < 2), lead = offset || most ? top : along[0];
+    if (s.reacted && (lead.id === "own" || lead.id === "rest")) return [...(most ? ["mostly its own, after its report"] : []), "its own, after its report", "after its report", "its report"];
+    const say = (id) => [nameOf(s, id, false), nameOf(s, id, true)], bare = (t) => t.replace(/^(the|its) /, ""), out = [], sure = along.filter((p) => p.sure !== false);
+    if (offset) for (const k of [0, 1]) out.push(say(top.id)[k] + " against " + say(next.id)[k], bare(say(top.id)[k]) + " against " + bare(say(next.id)[k]), bare(say(top.id)[1]) + " vs " + bare(say(next.id)[1]));
+    else if (most) for (const k of [0, 1]) out.push((top.id === "rest" ? "" : "mostly ") + say(top.id)[k]);
+    else if (!sure.length) return ["what moved it is undecided", "undecided"];
+    else if (along[0].sure === false || along[1].sure === false) return [0, 1].map((k) => "partly " + say(sure[0].id)[k]).concat(say(sure[0].id)[1]).sort((a, b) => b.length - a.length);
+    else for (const k of [0, 1]) out.push(say(lead.id)[k] + " and " + say(along[1].id)[k], bare(say(lead.id)[k]) + " and " + bare(say(along[1].id)[k]));
+    out.push(say(lead.id)[1]);
     return [...new Set(out)].sort((a, b) => b.length - a.length);
   }
 

@@ -31,18 +31,21 @@ function battery(W) {
   for (let k = 0; k < 900; k++) {
     const parts = ["market", "group", "own"].slice(0, k % 4 ? 3 : 2).map((id) => ({ id: k % 4 ? id : id === "group" ? "own" : id, v: Math.round(rng.normal() * 220) || 7, sure: true })), move = parts.reduce((a, p) => a + p.v, 0), order = parts.slice().sort((a, b) => Math.abs(b.v) - Math.abs(a.v)), all = parts.reduce((a, p) => a + Math.abs(p.v), 0), top = order[0], next = order[1];
     const words = plain(W.wordings({ parts, move, label: "Semiconductors", named: null })), first = words[0], names = (w, id) => PLACES[id].some((n) => w.includes(n));
-    const offset = top.v * next.v < 0 && 2 * Math.abs(move) < Math.abs(top.v), half = 2 * Math.abs(top.v) >= all;
+    const offset = top.v * next.v < 0 && 2 * Math.abs(move) < Math.abs(top.v), half = 2 * Math.abs(top.v) >= all, along = order.filter((p) => p.v * move > 0), lead = offset || half ? top : along[0], second = offset ? next : along[1];
     if (offset) against++; else if (half) mostly++; else both++;
     if (words.some((w, i) => i && w.length > words[i - 1].length)) rule("the wordings run from the longest to the shortest", false);
-    if (!words.every((w) => names(w, top.id))) rule("EVERY WORDING NAMES THE LARGEST PART", false);
+    if (!words.every((w) => names(w, lead.id))) rule("EVERY WORDING NAMES THE LARGEST PART, or of two causes the larger that went with the move", false);
+    if (!offset && parts.some((p) => p.v * move < 0 && words.some((w) => names(w, p.id)))) rule("NO PART THAT PUSHED THE OTHER WAY IS NAMED AS WHY IT MOVED", false);
     if (/ against | vs /.test(first) !== offset) rule("against is said only when a part of the other sign takes back more than half", false);
     if (/^mostly/.test(first) !== (!offset && half)) rule("mostly is said only of a part that is half of them all", false);
-    if ((offset || !half) && !names(first, next.id)) rule("the second part is named when the first is not most of it", false);
+    if ((offset || !half) && !names(first, second.id)) rule("the second part is named when the first is not most of it", false);
   }
   rule("each of the three sayings was met", against > 60 && mostly > 60 && both > 60);
   const row = (v, sure) => ({ id: "own", v, sure });
   rule("a day with nothing in it is called that", plain(W.wordings({ parts: [{ id: "market", v: 0 }, row(0)], move: 0, label: null }))[0] === "no move to split");
   rule("WHEN NO SIGN IS DECIDED no part is named", plain(W.wordings({ parts: [{ id: "market", v: 12, sure: false }, row(-30, false)], move: -18, label: null })).join() === "no part decided,undecided");
+  rule("A PART WHOSE SIGN IS OPEN IS NEVER GIVEN AS THE REASON, though another's is decided", plain(W.wordings({ parts: [{ id: "market", v: 16, sure: false }, { id: "group", v: 8, sure: true }, row(6, false)], move: 30, label: "Biotechnology" })).join() === "largest part undecided,undecided" && plain(W.wordings({ parts: [{ id: "market", v: -120, sure: true }, { id: "group", v: 110, sure: true }, row(100, false)], move: 90, label: "Biotechnology" })).join() === "partly biotechnology,partly biotech,biotech" && plain(W.wordings({ parts: [{ id: "market", v: -120, sure: true }, { id: "group", v: 110, sure: false }, row(100, false)], move: 90, label: null })).join() === "what moved it is undecided,undecided");
+  rule("a report is the reason only when the name's own part went with the move", plain(W.wordings({ reacted: true, parts: [{ id: "market", v: 125, sure: true }, { id: "group", v: 106, sure: true }, row(-129, true)], move: 102, label: null })).every((w) => !/report/.test(w)));
   const told2 = (v, id = "own") => plain(W.wordings({ reacted: true, parts: [{ id: "market", v: 40, sure: true }, { id, v, sure: true }], move: 40 + v, label: null }));
   rule("ON A REPORT'S SESSION every wording of the name's own part names the report, and mostly only when it is half of the day", told2(-520).every((w) => /report/.test(w)) && told2(-520)[0] === "mostly its own, after its report" && told2(-520, "rest").every((w) => /report/.test(w)) && !told2(-12).some((w) => /report/.test(w)));
   rule("what options priced for a report stands beside when it came, and neither is guessed", W.priced({ d: "2026-08-21", when: "after the close", move: 0.059 }, F) === "Reported after the close; options priced \u00b15.9%." && W.priced({ d: "2026-08-21", when: null, move: 0.059 }, F) === "Options priced \u00b15.9%." && W.priced({ d: "2026-08-21", when: "before the open", move: null }, F) === "Reported before the open." && W.priced({ d: "2026-08-21", when: null, move: null }, F) === null && W.priced(null, F) === null);
@@ -87,11 +90,13 @@ for (const [name, from, to] of [
   ["mostly said of a third", "MOST: 0.5,", "MOST: 0.34,"],
   ["against said of any opposite sign", "OFFSET: 0.5,", "OFFSET: 9,"],
   ["a sign that is not decided named as the reason", 'if (s.parts.every((p) => p.sure === false)) return ["no part decided", "undecided"];', ""],
+  ["A PART THAT PUSHED THE OTHER WAY NAMED AS A CAUSE", "along = ps.filter((p) => p.v * s.move > 0)", "along = ps"],
+  ["the largest part named though its own sign is open", 'if (top.sure === false) return ["largest part undecided", "undecided"];', ""],
   ["the rest of an unread group called its own", 'if (id === "rest") return "beyond the market";', 'if (id === "rest") return "its own";'],
   ["ranges drawn round the start of their step", "steps.flatMap(([a, b, e]) => [a, b, b - e, b + e])", "steps.flatMap(([a, b, e]) => [a, b, a - e, a + e])"],
   ["the beta printed to one place", 'F.px(s.beta, 2) + " \\u00d7 "', 'F.px(s.beta, 1) + " \\u00d7 "'],
   ["the others' own moves printed for their mean beyond the market", "bp(F, s.mean)", "bp(F, s.members.reduce((a, m) => a + m.move, 0) / s.members.length)"],
-  ["a report's session told like any other in the strip", 'if (s.reacted && (top.id === "own" || top.id === "rest"))', "if (false)"],
+  ["a report's session told like any other in the strip", 'if (s.reacted && (lead.id === "own" || lead.id === "rest"))', "if (false)"],
   ["a priced move that is not on record printed as nothing", "report.move === null ? null :", ""],
   ["longer words before the time of the rows", 'words.map((w) => w + " \\u00b7 " + o.clock(s.readAt)).concat(words) : words', 'words.map((w) => w + " \\u00b7 " + o.clock(s.readAt)).concat(words).sort((a, b) => b.length - a.length) : words'],
   ["OLD ROWS TOLD WITHOUT THEIR TIME", 'if (late) return words.map((w) => o.clock(s.readAt) + ": " + w);', ""],
