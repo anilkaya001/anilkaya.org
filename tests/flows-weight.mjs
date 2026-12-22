@@ -721,8 +721,8 @@ GZIP_KIB.eventsPage += EVENTS_POPOVERS.gzip / 1024;
 const ONE_BAR = {
   od: "OVERHAUL-7", js: -8537, jsGzip: -2755, css: -3617, cssGzip: -338, kernelBytes: -3623, dockFile: 72975, slack: 1024,
   more: { overviewPage: { js: -488, jsGzip: -168, css: -734, cssGzip: -228 }, tickerPage: { js: 155, jsGzip: 50, css: -734, cssGzip: -228 } },
-  groups: { bar: { bytes: 53710, gzip: 19732 }, "bar-ask": { bytes: 59801, gzip: 18752 }, define: { bytes: 34601, gzip: 12621 } },
-  sheets: { "/assets/css/flows-bar.css": 11782, "/assets/css/flows-bar-ask.css": 19109 },
+  groups: { bar: { bytes: 54384, gzip: 19943 }, "bar-ask": { bytes: 65066, gzip: 19912 }, define: { bytes: 34675, gzip: 12658 } },
+  sheets: { "/assets/css/flows-bar.css": 11880, "/assets/css/flows-bar-ask.css": 20268 },
   why: "one bar replaces the search palette and the Ask panel. Every route stops shipping flows-dock.js (4,914 B) and the palette in flows-ui.js (78,938 to 75,315 B), and the panel's rules leave flows.css (82,390 to 78,773 B), so each ceiling falls by what its page saved. What the bar needs loads after the page: the finder when the browser is idle, the answer when a question is asked, the definitions when a figure is asked about. They replace the panel's one deferred file, flows-ask.js (72,975 B). All figures measured on the branch, page by page, against the release it was cut from",
 };
 for (const name of Object.keys(CEILING_KIB)) {

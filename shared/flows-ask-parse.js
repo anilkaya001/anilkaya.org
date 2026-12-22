@@ -3,7 +3,7 @@ import { addSessions, covered, nextSession } from "./flows-calendar.js";
 import { FLOOR_FUNDS } from "./flows-floor-funds.js";
 
 export const PARSE = Object.freeze({ tickers: 4, words: 60, text: 400, lost: 3 });
-export const STAND_IN = Object.freeze({ SPX: "SPY", SPXW: "SPY", XSP: "SPY", NDX: "QQQ", NDXP: "QQQ", RUT: "IWM", RUTW: "IWM", MRUT: "IWM", DJX: "DIA" });
+export const STAND_IN = Object.freeze({ SPX: "SPY", SPXW: "SPY", XSP: "SPY", NDX: "QQQ", NDXP: "QQQ", RUT: "IWM", RUTW: "IWM", MRUT: "IWM", DJX: "DIA", VIX: "SPY" });
 
 const set = (text) => new Set(text.split(/\s+/).filter(Boolean));
 
@@ -214,9 +214,9 @@ const VOL = "(?:iv|ivs|implied|vols?|volatilit(?:y|ies)|options?|premiums?)";
 const CHANGED = "(?:chang\\w*|jump\\w*|spik\\w*|rose|rising|rise|crush\\w*|collaps\\w*|fell|fall\\w*|drop\\w*)";
 const SWING = "\\b" + VOL + "\\b.{0,20}\\b" + CHANGED + "\\b|\\b" + CHANGED + "\\b.{0,16}\\b(?:iv|implied|vol|volatility)\\b";
 const MEASURE_WORDS = [
-  ["si", /\b(?:short interest|short float|most shorted|heavily shorted|shorted|shorting|(?:is|are) short)\b/],
+  ["si", /\b(?:short interest|short float|most shorted|heavily shorted|shorted|shorting|(?:is|are) short(?! gamma))\b/],
   ["ins3m", /\binsiders?\b/],
-  ["gexAdv", /\b(?:dealers?'? gamma|gex|gamma exposure)\b/],
+  ["gexAdv", /\b(?:dealers?'? gamma|gex|gamma exposure|(?:long|short) gamma)\b/],
   ["ivp", new RegExp("\\b" + VOL + " (?:percentiles?|rank)\\b|\\biv ?rank\\b")],
   ["vrp", /\b(?:implied|iv)\b.{0,24}\b(?:over|above|less|minus|against|versus|vs\.?)\b.{0,16}\brealis(?:ed)|\b(?:implied|iv)\b.{0,24}\b(?:over|above|less|minus|against|versus|vs\.?)\b.{0,16}\brealiz(?:ed)|\b(?:variance|volatility|vol) (?:risk )?premium\b/],
   ["rv20", /\breali[sz]ed\b/],
@@ -233,7 +233,7 @@ const MEASURE_WORDS = [
   ["mcap", /\b(?:market (?:cap|value)|(?:biggest|largest) (?:compan\w+|names|stocks))\b/],
   ["erq", /\b(?:beat|exceed\w*) (?:their|its) (?:implied|priced)\b/],
 ];
-const LOW = /\b(?:low(?:est)?|cheap(?:est)?|least|smallest|bottom|quiet(?:est)?|oversold|put[- ]heavy|bearish|sell(?:ing|ers)?|sold|crush\w*|collaps\w*|fell|fall\w*|drop\w*)\b/;
+const LOW = /\b(?:low(?:est)?|cheap(?:est)?|least|smallest|bottom|quiet(?:est)?|oversold|put[- ]heavy|bearish|sell(?:ing|ers)?|sold|crush\w*|collaps\w*|fell|fall\w*|drop\w*|short gamma)\b/;
 const RICH = /\b(?:expensive|rich(?:est)?|dear(?:est)?|overpriced|cheap(?:est)?|underpriced|inexpensive)\b/;
 
 export function measureOf(question) {
@@ -249,7 +249,7 @@ const HAS = {
   chance: /\b(?:chances?|probabilit(?:y|ies)|odds|likel(?:y|ihood)|how likely|finish\w*|settle\w*|expir\w*|close[sd]?|end up)\b/,
   gamma: /\b(?:gamma|gex|dealers?|walls?|flip|max pain|pinn?(?:ed|ing)?|magnet)\b/,
   smile: /\b(?:smiles?|skew\w*|surface|wings?|risk reversals?|butterfl(?:y|ies))\b/,
-  vol: /\b(?:iv|implied|vols?|volatilit(?:y|ies)|options? (?:rich|cheap|expensive)|premium (?:rich|cheap|expensive)|rich|cheap|expensive|realis\w+|realiz\w+|cone|term structure)\b/,
+  vol: /\b(?:iv|vix|implied|vols?|volatilit(?:y|ies)|options? (?:rich|cheap|expensive)|premium (?:rich|cheap|expensive)|rich|cheap|expensive|realis\w+|realiz\w+|cone|term structure)\b/,
   partners: /\b(?:moves? with|move together|moves together|correlat\w*|related|relations?|peers?|similar|track\w*|follows?|partners?|sympathy)\b/,
   reports: /\b(?:reports?|reporting|earnings|results)\b/,
   moves: /\b(?:moved?|movers?|moves|moving|jump\w*|fell|fall\w*|falling|dropp?\w*|rose|rall\w*|gain\w*|los(?:t|ers?|ing)|outliers?|typical day|biggest moves?)\b/,
@@ -267,12 +267,16 @@ const HAS = {
   wide: /\b(?:market|names|stocks|tickers|companies|everything|anything|across|sectors?|who|which|most|least|highest|lowest|biggest|largest|smallest|cheapest|richest|top|bottom|anyone|movers|screen|rank)\b|\bwhat (?:reports?|moved|fell|rose|jumped|dropped|rallied)\b/,
   this: /\b(?:it|its|it's|this(?! (?:week|month|quarter|year|session|morning|afternoon)\b)|here|the (?:name|stock|company|ticker))\b/,
   neuron: /\b(?:neuron|live reads?)\b/,
-  market: /\b(?:the market|markets|stock market)\b/,
+  market: /\b(?:the market|markets|stock market|market)\b/,
+  tide: /\b(?:tides?|net (?:option )?premium|risk[- ]?(?:on|off)|sentiment|mood)\b/,
+  sectors: /\b(?:sectors|sector (?:tides?|flows?|rotation|lean\w*|performance|funds?|leaders?|etfs?|strength)|(?:which|what|best|worst|strongest|weakest|leading|lagging|top) sectors?)\b/,
+  day: /\bwhat(?:'s|s| is| was)? (?:happening|going on|driving things)\b|\bwhat happened\b|\bhow(?:'s| is| are| was| did)? (?:the )?(?:day|session|today|things)\b|\b(?:recap|wrap|roundup|summar\w*|overview|brief)\b.{0,12}\b(?:day|session|market|today|close)\b|\bwhat (?:matters|should i (?:know|watch|look at))\b/,
+  each: /\b(?:names?|stocks|tickers|companies|who|which|everything|anything|anyone|boards?|screen|rank\w*)\b/,
   informed: /\b(?:insider\w*|informed|waterfall|suspicious|strong cluster\w*|before (?:the )?news|ahead of (?:the )?news)\b/,
 };
 
 const OPEN = /\b(?:why|would|stops?|reasons?|explain\w*|caus\w*|because|means?|meaning|happen\w*|should|ideas?|think\w*|news|headlines?|strateg\w*|hedg\w*|recommend\w*|versus last|since|between|both|also|then|while|given|assuming|if)\b/;
-const PLAIN = /^(?:[$+\u2212-]?[\d.,]+(?:%|x|k|m|bn?|st|nd|rd|th|d|dte)?|percent|pct|percentiles?|structure|typical|expected|expensive|calls?|puts?|please|show|tickers?|versus|its|biggest|movers?|highest|lowest|insiders?|dealers?|takers?|sessions?|moves?|report(?:s|ing)?|earnings|flagged|usual|unusually|heavily|shorted|value|chart|details?|summary|overview|happens?|finish(?:es|ed|ing)?|closes?|ends?|settles?|expires?|expiration|expiries|trading|stands?|sits?|right|currently|latest|recent(?:ly)?|names?|stocks?|companies|company|sector|sectors|group|groups|miners?|makers?|release[sd]?|dates?|catalysts?|ones?|interest|coming|ahead|upcoming|against|summari[sz]e|tomorrow|bullish|bearish|chances?|odds|chang(?:e|es|ed|ing)|relative|lead(?:s|ers?|ing)|steep(?:er|est)?)$/;
+const PLAIN = /^(?:[$+\u2212-]?[\d.,]+(?:%|x|k|m|bn?|st|nd|rd|th|d|dte)?|percent|pct|percentiles?|structure|typical|expected|expensive|calls?|puts?|please|show|tickers?|versus|its|biggest|movers?|highest|lowest|insiders?|dealers?|takers?|sessions?|moves?|report(?:s|ing)?|earnings|flagged|usual|unusually|heavily|shorted|value|chart|details?|summary|overview|happens?|finish(?:es|ed|ing)?|closes?|ends?|settles?|expires?|expiration|expiries|trading|stands?|sits?|right|currently|latest|recent(?:ly)?|names?|stocks?|companies|company|sector|sectors|group|groups|miners?|makers?|release[sd]?|dates?|catalysts?|ones?|interest|coming|ahead|upcoming|against|summari[sz]e|tomorrow|bullish|bearish|chances?|odds|chang(?:e|es|ed|ing)|relative|lead(?:s|ers?|ing)|steep(?:er|est)?|strong(?:er|est)?|strength|weak(?:er|est)?|lag(?:s|gards?|ging)|performance|rotation|rotating|funds?|etfs?|recap|wrap|roundup|driving|things|tone|volatile)$/;
 const MONTH_OR_DAY = new RegExp("^(?:" + MONTH_RE + "|" + WEEKDAYS.join("|") + ")$");
 
 const unreadOf = (left) => left.flatMap((w) => w.split(" ")).filter((w) => !COMMON.has(w) && !PLAIN.test(w) && !MONTH_OR_DAY.test(w) && !Object.values(HAS).some((re) => re.test(w)) && !MEASURE_WORDS.some(([, re]) => re.test(w)) && !SECTOR_WORDS.some(([, re]) => re.test(w)));

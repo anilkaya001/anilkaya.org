@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { FLOWS_COOKIE, sessionEpoch, signFlowsSession } from "../shared/flows-auth.js";
-import { PLAN_SYSTEM } from "../shared/flows-ask-tools.js";
+import { OPEN_TOOLS, PLAN_SYSTEM } from "../shared/flows-ask-tools.js";
+import { readQuestion } from "../shared/flows-ask-parse.js";
+import * as LOOK from "../server/ask-tools.js";
 import * as STREAM from "../server/stream.js";
 import * as H from "./dossier-harness.mjs";
 import * as W from "./lib/ask-world.mjs";
@@ -35,6 +37,7 @@ async function world({ plan = [], say = () => "Noted.", hold = null, fail = null
     f.put("events", W.events(), at);
     f.live("live:strips", W.strips(U), W.NOW - 3e4, W.TODAY);
     f.live("live:alerts", W.alerts({ u: U }), W.NOW - 3e4, W.TODAY);
+    f.live("live:market", W.market(), W.NOW - 3e4, W.TODAY);
   }
   f.put("brief", { v: 1, sessionDate: W.DAY, generatedAt: W.BUILT, facts: [], silences: { pending: [], unreadable: [], quiet: [], unavailable: [] } }, at);
   const usage = { prompt_tokens: 700, completion_tokens: 40 };
@@ -119,6 +122,15 @@ const all = async (res) => { const r = reader(res), out = []; for (let o = await
   ok(kinds.length >= 1 && !JSON.stringify(steps).includes("EVIL"), "a name the model made up is never looked up nor printed (" + kinds.join(" ") + ")");
 }
 
+for (const question of ["How is the market today?", "What happened today, and what stood out?"]) {
+  const w = await world({ plan: [{ name: "reports" }], say: () => "Noted." });
+  const [first, last] = await all(await w.steps({ question, page: "overview" })), tide = first.views[0], T = W.market().tide, end = T.net[T.net.length - 1];
+  await w.settle();
+  deep([first.step, first.views.map((v) => v.kind)], ["views", ["tide", "sectors", "flagged", "moves"]], "THE MARKET ITSELF: " + question + " is answered with the tide, the sectors, the flagged windows and the moves");
+  deep([w.log.plans, last.tools.ran.map((r) => r.name)], [0, ["tide", "sectors", "flagged", "moves"]], "with four lookups chosen the planner has nothing to add, so it is not asked");
+  ok(tide.figures[0].value === end && tide.session === W.TODAY && w.log.prompts[0].includes("The market tide, net call premium less net put premium, stood at "), "the live row is the one read, and the model is told its figures");
+}
+
 {
   const w = await world({ say: () => "Never asked." });
   const steps = await all(await w.steps({ question: "What is unusual in ZZQX?" })), answer = steps[steps.length - 1];
@@ -183,6 +195,18 @@ async function streamBattery(S) {
   check(left === "ended", "a reader who leaves stops nothing and breaks nothing (" + left + ")");
   return fails;
 }
+async function lookBattery(S) {
+  const fails = [], same = (a, b, m) => { try { assert.deepEqual(a, b); } catch { fails.push(m + " (got " + JSON.stringify(a) + ")"); } };
+  const ask = async (question, plan) => { let n = 0; const got = await S.lookUp({ question, parsed: readQuestion(question, { today: W.TODAY }), names: OPEN_TOOLS, plan: async () => { n++; return { plan }; }, gather: async () => ({ market: W.market(), universe: U, alerts: W.alerts({ u: U }) }) }); return [n, got.by, got.ran.map((r) => r.name)]; };
+  same(await ask("what happened today, and why", [{ name: "reports", days: 5 }]), [0, "site", ["tide", "sectors", "flagged", "moves"]], "four lookups leave the planner nothing to add");
+  same(await ask("why did the tide turn", [{ name: "reports", days: 5 }]), [1, "model", ["tide", "sectors", "flagged", "reports"]], "three leave it one, so it is asked");
+  same(await ask("why did the tide turn", [{ name: "sectors", sector: "Energy" }]), [1, "model", ["tide", "sectors", "flagged"]], "and the sectors are drawn once, whoever asks for them");
+  return fails;
+}
+deep(await lookBattery(LOOK), [], "THE PLANNER is asked only when it can add something");
+checks += 2;
+ok((await lookBattery(await loadMutated("server/ask-tools.js", [["(parsed.whole === true || first.length >= PLAN.calls)", "(parsed.whole === true)"]]))).length > 0, "PLANTED (the lookups): a planner paid for a plan that is full must fail");
+
 deep(await streamBattery(STREAM), [], "THE STREAM: one line a step as it is made, a plain line for a failure, and a reader may leave");
 checks += 8;
 for (const [title, transforms] of [
@@ -196,5 +220,5 @@ deep(feed.calls.length, 0, "IN ALL OF THIS THE FEED WAS NEVER CALLED");
 feed.restore();
 cache.restore();
 restoreClock();
-console.log(`\u2713 flows-ask-steps: ${checks} checks; the instruments leave before the sentence, the guard and the refusals stand, a name that is not covered asks no model, and 4 planted wrong builds fail`);
+console.log(`\u2713 flows-ask-steps: ${checks} checks; the instruments leave before the sentence, the guard and the refusals stand, a name that is not covered asks no model, and 5 planted wrong builds fail`);
 process.exit(0);

@@ -8,9 +8,11 @@ const SAY = Object.freeze({
   smile: (t) => "How steep is the " + t + " smile?",
   odds: (t, k) => "Chance " + t + " finishes above " + k + "?",
   compare: (a, b) => "Compare " + a + " and " + b,
+  sector: (s) => "How is " + s.toLowerCase() + " doing?",
+  cheap: (s) => "Cheapest volatility in " + s.toLowerCase() + "?",
 });
 const MARKET = Object.freeze({
-  flagged: "What is unusual today?", ledger: "Are takers buying or selling?", moves: "What moved beyond its typical day?", reports: "Who reports this week?", events: "Which macro releases are due?", move5: "Largest implied 5-day move", rich: "Most expensive volatility", shorts: "Highest short interest",
+  flagged: "What is unusual today?", ledger: "Are takers buying or selling?", moves: "What moved beyond its typical day?", reports: "Who reports this week?", events: "Which macro releases are due?", move5: "Largest implied 5-day move", rich: "Most expensive volatility", shorts: "Highest short interest", tide: "How is the tide today?", sectors: "Which sectors lead today?",
 });
 
 const TICKER = /^[A-Z][A-Z0-9]{0,5}(?:[.-][A-Z]{1,2})?$/;
@@ -23,6 +25,7 @@ export function roundAbove(price) {
 }
 
 const leadOf = (v) => {
+  if (v.kind === "sectors") return null;
   if (good(v.t)) return v.t;
   if (Array.isArray(v.names)) return v.names.find(good) || null;
   if (v.kind === "reports") { const d = (v.days || []).find((x) => x.rows && x.rows.length); return d && good(d.rows[0][0]) ? d.rows[0][0] : null; }
@@ -40,6 +43,14 @@ export function followUps(views, question = "") {
   if (first.kind === "compare") for (const t of first.names.filter(good)) { if (!has("gamma", t)) add(SAY.gamma(t)); if (!has("vol", t)) add(SAY.vol(t)); }
   if (first.kind === "partners" && Array.isArray(first.rows) && first.rows[0] && good(first.rows[0][0])) add(SAY.compare(one, first.rows[0][0]));
   if (first.kind === "screen" && Array.isArray(first.rows) && first.rows[1] && good(first.rows[1][0]) && one) add(SAY.compare(one, first.rows[1][0]));
+  const funds = shown.find((v) => v.kind === "sectors" && Array.isArray(v.rows) && v.rows.length > 1), own = funds && funds.rows.find((r) => r[0] === funds.mark);
+  if (first.kind === "tide" || first.kind === "sectors") {
+    if (!funds) add(MARKET.sectors);
+    else if (own) add(SAY.cheap(own[1]));
+    else for (const r of [funds.rows[0], funds.rows[funds.rows.length - 1]]) add(SAY.sector(r[1]));
+    if (!has("tide")) add(MARKET.tide);
+    if (!has("ledger")) add(MARKET.ledger);
+  }
   if (one) {
     if (!has("flagged", one) && !named) add(SAY.flagged(one));
     if (!has("vol", one)) add(SAY.vol(one));

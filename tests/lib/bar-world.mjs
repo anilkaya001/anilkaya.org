@@ -21,11 +21,11 @@ const recast = (doc) => JSON.parse(plain(JSON.stringify(doc)));
 export const U = recast(W.universe());
 export const NAMES = { v: 1, status: "ok", sessionDate: W.DAY, generatedAt: W.BUILT, n: U.t.length, t: U.t, nm: U.t.map((t, i) => (t === A ? "Synthetic Works" : i % 9 === 3 ? null : ["Harbour", "Lantern", "Quarry", "Thistle", "Meridian", "Copper", "Willow", "Anvil"][i % 8] + " " + ["Devices", "Foods", "Energy", "Holdings"][i % 4] + " " + t.slice(-2))), lg: U.t.map(() => ""), d: U.t.map(() => W.DAY) };
 const CARDS = new Map([[W.A, { card: W.card(), cardX: W.cardX() }], [W.B, { card: W.card(W.B, { S: 88.2, seed: 23 }), cardX: null }]]), RAW = W.universe();
-const DATA = { universe: RAW, strips: null, alerts: W.alerts({ u: RAW }), relations: (t) => W.relations(t), events: W.events(), ledger: W.ledger(), today: W.TODAY, now: W.NOW, cards: CARDS, boards: new Map([["long", W.board("long")], ["short", W.board("short")]]), neuron: null, waterfall: null };
+const DATA = { universe: RAW, strips: null, alerts: W.alerts({ u: RAW }), relations: (t) => W.relations(t), events: W.events(), ledger: W.ledger(), market: W.market(), today: W.TODAY, now: W.NOW, cards: CARDS, boards: new Map([["long", W.board("long")], ["short", W.board("short")]]), neuron: null, waterfall: null };
 
 export const CALLS = Object.freeze({
   flagged: { name: "flagged", ticker: "", right: "both" }, mine: { name: "flagged", ticker: W.A, right: "both" }, moves: { name: "moves", k: 2, side: "both" }, rank: { name: "rank", column: "iv30", order: "high", sector: null }, board: { name: "board", side: "up" }, reports: { name: "reports", days: 5 }, partners: { name: "relations", ticker: W.A }, events: { name: "events", ticker: "", days: 5 },
-  ledger: { name: "ledger" }, name: { name: "name", ticker: W.A }, vol: { name: "vol", ticker: W.A }, smile: { name: "smile", ticker: W.A }, gamma: { name: "gamma", ticker: W.A }, odds: { name: "odds", ticker: W.A, price: 230, dir: "above" }, compare: { name: "compare", tickers: [W.A, W.B] },
+  ledger: { name: "ledger" }, tide: { name: "tide" }, sectors: { name: "sectors", sector: "Technology" }, name: { name: "name", ticker: W.A }, vol: { name: "vol", ticker: W.A }, smile: { name: "smile", ticker: W.A }, gamma: { name: "gamma", ticker: W.A }, odds: { name: "odds", ticker: W.A, price: 230, dir: "above" }, compare: { name: "compare", tickers: [W.A, W.B] },
 });
 export const viewsOf = (...keys) => recast(runTools(keys.map((k) => CALLS[k]), DATA).views);
 export const viewsLive = (...keys) => recast(runTools(keys.map((k) => CALLS[k]), { ...DATA, strips: W.strips(RAW) }).views);

@@ -138,13 +138,13 @@ const codeRow = (c, t, nm, score, extra) => {
 };
 
 const STARTERS = Object.freeze({
-  any: ["What is unusual today", "What moved beyond its typical day", "Who reports this week"],
-  market: ["Which way did the money lean today", "Most expensive volatility in technology", "What is unusual today"],
+  any: ["How is the market today", "What is unusual today", "Who reports this week"],
+  market: ["How is the market today", "Which sectors lead today", "Most expensive volatility in technology"],
   events: ["Who reports this week", "What macro releases are ahead", "What moved beyond its typical day"],
   long: ["What is unusual today", "Cheapest volatility in technology", "Who reports this week"],
   short: ["What fell beyond its typical day", "Highest short interest", "Who reports this week"],
   moves: ["What moved beyond its typical day", "What fell beyond its typical day", "Who reports this week"],
-  macro: ["What macro releases are ahead", "Which way did the money lean today", "What is unusual today"],
+  macro: ["What macro releases are ahead", "How is the market today", "What is unusual today"],
 });
 
 export const PICKED = "Explain this cluster";

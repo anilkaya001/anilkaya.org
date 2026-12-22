@@ -9,6 +9,7 @@ import { addSessions } from "./flows-calendar.js";
 import { cleanLabel } from "./flows-dossier.js";
 import { MEASURES, columnOf, overlayLive } from "./flows-ask-kit.js";
 import { compareLook, gammaLook, nameLook, oddsLook, smileLook, volLook } from "./flows-ask-names.js";
+import { SECTOR_FUND, sectorsLook, tideLook } from "./flows-ask-day.js";
 import { boardLook, drugsAhead, eventsView, flaggedView, ledgerView, movesView, partnersView, rankLook, reportsView } from "./flows-ask-market.js";
 
 export const ASK_TOOLS_SWITCH = "FLOWS_ASK_TOOLS";
@@ -54,6 +55,8 @@ export const ASK_TOOLS = Object.freeze({
   odds: "the market-implied probability that one name finishes past a price by a date; the site reads both from the question",
   compare: "two to four names side by side; every ticker in the ticker field",
   rank: "every name ranked by any column, in one sector or in all",
+  tide: "the market tide: net call and net put option premium through the session, its high, its low and its last hour",
+  sectors: "the eleven sector funds by how the premium in their options leans, with each fund's move on the day",
   board: "the site's Bullish or Bearish board: the names on it, their scores, which are new and which moved in rank; side up is Bullish, down is Bearish",
 });
 
@@ -83,7 +86,7 @@ const ARGS = Object.freeze({
 });
 const NEEDS = Object.freeze({
   flagged: ["ticker", "right"], moves: ["k", "side"], screen: ["column", "order"], reports: ["days"], relations: ["ticker"], neuron: [], waterfall: ["ticker"],
-  events: ["ticker", "days"], ledger: [], name: ["ticker"], vol: ["ticker"], smile: ["ticker"], gamma: ["ticker"], odds: ["ticker"], compare: ["ticker"], rank: ["column", "order", "sector"], board: ["side"],
+  events: ["ticker", "days"], ledger: [], name: ["ticker"], vol: ["ticker"], smile: ["ticker"], gamma: ["ticker"], odds: ["ticker"], compare: ["ticker"], rank: ["column", "order", "sector"], board: ["side"], tide: [], sectors: ["sector"],
 });
 const OF_ONE = Object.freeze(["relations", "name", "vol", "smile", "gamma", "odds"]);
 
@@ -113,7 +116,7 @@ export const PAGE_TOOLS = Object.freeze({
   short: Object.freeze(["board"]),
   waterfall: Object.freeze(["waterfall"]),
   ticker: Object.freeze(["flagged", "relations"]),
-  market: Object.freeze(["flagged", "neuron"]),
+  market: Object.freeze(["tide", "sectors", "flagged"]),
   moves: Object.freeze(["moves"]),
   ledger: Object.freeze(["ledger"]),
   events: Object.freeze(["events", "reports"]),
@@ -254,11 +257,14 @@ export function rulePlan(question, subject, names, page = null) {
     calls.push({ name: "moves", k: /\bthree|3\b/i.test(q) ? 3 : 2, side: /\b(drop\w*|fell|fall\w*|los\w*|down)\b/i.test(q) ? "down" : /\b(jump\w*|rose|rall\w*|gain\w*|up)\b/i.test(q) ? "up" : "both" });
   }
   if (/\b(earning\w*|report\w*)\b/i.test(q)) calls.push({ name: "reports", days: 5 });
+  const ledger = /\b(ledger|takers?|sector shares?|(?:above|below) (?:its|their) share)\b/i.test(q);
+  if (/\b(tides?|sentiment)\b/i.test(q)) calls.push({ name: "tide" });
+  if (!ledger && /\bsectors?\b/i.test(q)) calls.push({ name: "sectors" });
   if (ticker && /\b(relat\w*|correl\w*|together|peer\w*|similar|track\w*)\b/i.test(q)) calls.push({ name: "relations", ticker });
   if (/\b(implied vol\w*|\biv\b|volatil\w*)\b/i.test(q)) calls.push({ name: "screen", column: "iv30", order: /\b(low\w*|cheap\w*|least)\b/i.test(q) ? "low" : "high" });
   if (/\b(neuron|live read|right now|so far|this session|today)\b/i.test(q)) calls.push({ name: "neuron" });
   if (/\b(macro|cpi|inflation|payroll\w*|jobs report|jobless|fomc|fed|economic|data release\w*|fda|drug\w*|catalyst\w*|trial\w*|calendar)\b/i.test(q)) calls.push({ name: "events", ticker, days: 5 });
-  if (/\b(ledger|takers?|sector shares?|(?:above|below) (?:its|their) share)\b/i.test(q)) calls.push({ name: "ledger" });
+  if (ledger) calls.push({ name: "ledger" });
   const own = page && PAGE_TOOLS[page.page] ? PAGE_TOOLS[page.page].map((name) => ({ name, ticker, right: "both", k: 2, side: page.page === "long" ? "up" : page.page === "short" ? "down" : "both", days: 5 })) : [];
   if (own.length && page.sel) return planOf(own.concat([{ name: "flagged", ticker, right: "both" }], calls), names);
   if (own.length && DEICTIC.test(q)) return planOf(own.concat(calls), names);
@@ -601,7 +607,7 @@ export function ledgerFacts(view) {
 }
 
 const KEYS = Object.freeze({
-  flagged: (c) => (c.sector ? ["alerts", "universe"] : ["alerts"]), moves: () => ["universe", "strips"], screen: () => ["universe"], rank: () => ["universe"], board: (c) => ["board:" + (c.side === "down" ? "short" : "long")], reports: () => ["universe"], relations: () => ["relations", "strips", "universe"], neuron: () => ["neuron"], waterfall: () => ["waterfall"], events: () => ["events"], ledger: () => ["ledger"],
+  flagged: (c) => (c.sector ? ["alerts", "universe"] : ["alerts"]), moves: () => ["universe", "strips"], screen: () => ["universe"], rank: () => ["universe"], board: (c) => ["board:" + (c.side === "down" ? "short" : "long")], tide: () => ["market"], sectors: () => ["market"], reports: () => ["universe"], relations: () => ["relations", "strips", "universe"], neuron: () => ["neuron"], waterfall: () => ["waterfall"], events: () => ["events"], ledger: () => ["ledger"],
   name: (c) => ["card:" + c.ticker, "card-x:" + c.ticker, "strips", "universe"], vol: (c) => ["card:" + c.ticker, "card-x:" + c.ticker, "strips"], smile: (c) => ["card:" + c.ticker], gamma: (c) => ["card:" + c.ticker, "strips"], odds: (c) => ["card:" + c.ticker, "strips"],
   compare: (c) => [...c.tickers.map((t) => "card:" + t), "relations", "strips", "universe"],
 });
@@ -621,7 +627,6 @@ function movesLook(d, c) {
 }
 
 const THEME = Object.freeze({ GDX: "gold", GDXJ: "gold", GLD: "gold", IAU: "gold", SLV: "silver", SIL: "silver", SILJ: "silver", COPX: "copper", CPER: "copper" });
-const SECTOR_FUND = Object.freeze({ XLK: "Technology", XLC: "Communication Services", XLY: "Consumer Cyclical", XLP: "Consumer Defensive", XLF: "Financial Services", XLV: "Healthcare", XLI: "Industrials", XLE: "Energy", XLB: "Basic Materials", XLU: "Utilities", XLRE: "Real Estate" });
 
 export function standIn(ticker, { relations, universe, names = null }) {
   const word = Object.hasOwn(THEME, ticker) ? THEME[ticker] : null, sector = Object.hasOwn(SECTOR_FUND, ticker) ? SECTOR_FUND[ticker] : null;
@@ -666,6 +671,8 @@ const RUN = Object.freeze({
   moves: movesLook,
   screen: (d, c) => ({ ...screenFacts(d.universe, c), view: rankLook(d.universe, c).view }),
   rank: (d, c) => rankLook(d.universe, c, { mark: c.ticker || null }),
+  tide: (d) => tideLook(d.market),
+  sectors: (d, c) => sectorsLook(d.market, c),
   board: (d, c) => boardLook((d.boards && d.boards.get(c.side === "down" ? "short" : "long")) || null, c),
   reports: (d, c) => ({ ...reportsFacts(d.universe, c), view: reportsView(d.universe, c, { events: d.events || null }) }),
   relations: relationsLook,

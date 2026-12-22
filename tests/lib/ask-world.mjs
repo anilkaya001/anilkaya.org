@@ -93,6 +93,15 @@ export function alerts({ n = 90, seed = 5, u = universe() } = {}) {
 
 export const strips = (u, o = {}) => ({ status: "ok", session: TODAY, readAt: new Date(NOW).toISOString(), fresh: { readAt: new Date(NOW).toISOString() }, fields: ["px", "chg", "iv30"], rows: Object.fromEntries(u.t.slice(0, 24).map((t, i) => [t, [t === A ? 220.5 : 50 + i, i % 5 === 4 ? null : (i - 11) / 400, 0.3]])), ...o });
 
+const FUNDS = Object.freeze([["SPY", "S&P 500", -0.0164, -3.1e7, 0.0052], ["XLB", "Materials", 0.1434, 34256, -0.0044], ["XLC", "Communication Services", 0.3065, 521879, 0.0121], ["XLE", "Energy", 0.0373, 228867, 0.0099], ["XLF", "Financials", -0.03, -203989, -0.0002], ["XLI", "Industrials", 0.0451, 151496, 0.0037], ["XLK", "Information Technology", -0.1336, -1296656, -0.0015], ["XLP", "Consumer Staples", 0.2252, 864998, -0.0168], ["XLRE", "Real Estate", 0.1744, 2699, null], ["XLU", "Utilities", 0.1791, null, -0.0021], ["XLV", "Health Care", 0.3865, 1942340, 0.0007], ["XLY", "Consumer Discretionary", -0.3857, -202328, 0.0015]]);
+export function market({ n = 20, seed = 11, start = 1.76e7, drift = -9e6, turn = 3 } = {}) {
+  const rnd = mulberry32(seed), open = Date.parse("2026-12-08T14:30:00.000Z"), t = [], ncp = [], npp = [];
+  let c = start, p = -4e6;
+  for (let i = 0; i < n; i++) { t.push(new Date(open + i * 3e5).toISOString()); ncp.push(Math.round(c)); npp.push(Math.round(p)); c += (i >= n - 1 - turn ? 1.4e7 : drift) + 2.4e7 * (rnd() - 0.5); p += 1.1e7 * (rnd() - 0.5); }
+  return { v: 1, key: "live:market", session: TODAY, fresh: { readAt: new Date(NOW).toISOString() }, tide: { status: "ok", date: TODAY, basis: "cumulative", t, ncp, npp, net: ncp.map((v, i) => v - npp[i]) },
+    sectors: { status: "ok", rows: FUNDS.map(([etf, name, lean, net, chg]) => ({ etf, name, lean, net, chg })) } };
+}
+
 export const board = (side = "long") => ({ side, status: "ok", sessionDate: DAY, generatedAt: BUILT, rows: Array.from({ length: 26 }, (_, i) => ({ t: "SY" + (side === "long" ? "L" : "S") + String(100 + i), r: i + 1, s: (side === "long" ? 1 : -1) * (92 - 2 * i), nw: i % 6 === 2, dr: i % 6 === 2 ? null : [3, 0, -2, 7, -1][i % 5] })) });
 
 export const relations = (t = A, o = {}) => ({ status: "ok", ticker: t, sessionDate: DAY, generatedAt: BUILT, n: 121, r2: 0.34, beta: 1.2, partners: [[B, 0.71], ["SYE102", 0.66], ["SYF103", 0.61], ["SYG104", 0.58], ["SYH105", 0.5], ["SYI106", 0.44], ["SYJ107", 0.41], ["SYK108", 0.39], ["SYL109", 0.35]].map(([x, r]) => ({ t: x, r })), group: { size: 7, r: 0.57, sector: "Technology", members: [t, B, "SYE102", "SYM110", "SYN111", "SYO112", "SYP113"] }, ...o });

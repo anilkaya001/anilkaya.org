@@ -266,7 +266,7 @@ async function guarded(browser, S, t) {
   await close();
 }
 
-const KINDS = [["flagged", "moves"], ["rank", "board"], ["reports", "partners"], ["events", "ledger"], ["name", "vol"], ["smile", "gamma"], ["odds", "compare"]];
+const KINDS = [["flagged", "moves"], ["rank", "board"], ["reports", "partners"], ["events", "ledger"], ["name", "vol"], ["smile", "gamma"], ["odds", "compare"], ["tide", "sectors"]];
 const reply = (S, ...keys) => { S.ask = async (body, res, { object }) => object(res, B.answerOf(B.viewsOf(...keys))); };
 
 async function kinds(browser, S, t, { width = 1440, height = 900, list = KINDS } = {}) {
@@ -329,6 +329,32 @@ async function dated(browser, S, t) {
   }
   t.eq(errors, [], "no error");
   await shut();
+}
+
+async function today(browser, S, t) {
+  const views = B.viewsOf("tide", "sectors"), [tide, sec] = views;
+  S.ask = async (body, res, { object }) => object(res, B.answerOf(views));
+  const { page, errors, close } = await B.open(browser, S);
+  await askFor(page, "how is the market");
+  await until(page, () => window.FlowsUI.barAsk && window.FlowsUI.barAsk.stats().state === "done" && document.querySelector('#fxPalA .qb-v[data-kind="tide"] svg'));
+  await page.waitForTimeout(150);
+  await shot(page, "today");
+  const got = await page.evaluate(() => {
+    const svg = document.querySelector('#fxPalA .qb-v[data-kind="tide"] .qb-vc svg'), base = svg.querySelector("line.base:not([y1='" + svg.querySelectorAll("line.base")[0].getAttribute("y1") + "'])") || svg.querySelectorAll("line.base")[0], net = svg.querySelector("path.ln.draw"), pts = net.getAttribute("d").slice(1).split("L").map((q) => q.split(" ").map(Number)), dot = svg.querySelector("circle.ring");
+    const bars = [...document.querySelectorAll('#fxPalA .qb-v[data-kind="sectors"] .qb-rows > li')].map((li) => { const z = li.querySelector(".qb-z"), i = z.querySelector("i"), a = z.getBoundingClientRect(), b = i.getBoundingClientRect(); return { on: li.hasAttribute("data-on"), name: li.querySelector("b").textContent, half: a.width / 2, w: b.width, side: b.left + b.width / 2 >= a.left + a.width / 2 ? 1 : -1, said: li.children[2].textContent, cut: li.querySelector("b").scrollWidth > li.querySelector("b").clientWidth + 1 }; });
+    return { pts, dot: [Number(dot.getAttribute("cx")), Number(dot.getAttribute("cy"))], zero: [...svg.querySelectorAll("line.base")].map((l) => Number(l.getAttribute("y1"))), wide: Number(svg.querySelector("line.base").getAttribute("x2")), fills: [...svg.querySelectorAll("path.fade")].length, words: [...svg.querySelectorAll("text")].map((x) => x.textContent), bars };
+  });
+  const P = tide.points, n = P.length, hi = P.reduce((b, p, i) => (p[1] > P[b][1] ? i : b), 0), lo = P.reduce((b, p, i) => (p[1] < P[b][1] ? i : b), 0), yOf = (v) => got.pts[hi][1] + ((P[hi][1] - v) / (P[hi][1] - P[lo][1])) * (got.pts[lo][1] - got.pts[hi][1]);
+  t.ok(got.pts.length === n && P.every((p, i) => Math.abs(got.pts[i][1] - yOf(p[1])) < 0.7), "THE TIDE is drawn at its readings, on one scale");
+  t.ok(got.zero.some((z) => Math.abs(z - yOf(0)) < 0.7) && got.fills === 2, "with zero drawn where zero is, and each side of it filled in its own hue");
+  const gone = (P[n - 1][0] - tide.from) / (tide.to - tide.from);
+  t.ok(Math.abs(got.dot[0] - (2 + gone * (got.wide - 2))) < 1 && gone < 0.5, "and it stops where the session has got to (" + got.dot[0] + " of " + got.wide + ")");
+  t.ok(got.words.some((x) => / tide$/.test(x)) && got.words.some((x) => / calls$/.test(x)) && got.words.some((x) => / puts$/.test(x)), "each line named at its end");
+  const big = Math.max(...sec.rows.map((r) => Math.abs(r[2])));
+  t.ok(got.bars.length === 11 && got.bars.every((b, i) => b.name === sec.rows[i][1] && Math.abs(b.w - (Math.abs(sec.rows[i][2]) / big) * b.half) < 1.1 && b.side === Math.sign(sec.rows[i][2])), "THE SECTORS: each bar as long as its lean, on its own side (" + got.bars.filter((b, i) => Math.abs(b.w - (Math.abs(sec.rows[i][2]) / big) * b.half) >= 1.1).map((b) => b.name) + ")");
+  t.eq([got.bars.filter((b) => b.on).map((b) => b.name), got.bars.filter((b) => b.cut).length], [["Information Technology"], 0], "the one asked about is marked, and no name is cut");
+  t.eq(errors, [], "no error");
+  await close();
 }
 
 async function onward(browser, S, t) {
@@ -555,7 +581,7 @@ async function inside(browser, S, t) {
   await close();
 }
 
-const EXPLAIN = [["light", light], ["press", press], ["inside", inside], ["kinds on a phone", (b, S, t) => kinds(b, S, t, { width: 390, height: 844, list: [["flagged", "moves"], ["odds", "compare"], ["name", "gamma"], ["ledger", "reports"]] })]];
+const EXPLAIN = [["light", light], ["press", press], ["inside", inside], ["kinds on a phone", (b, S, t) => kinds(b, S, t, { width: 390, height: 844, list: [["flagged", "moves"], ["odds", "compare"], ["name", "gamma"], ["ledger", "reports"], ["tide", "sectors"]] })]];
 
 const pair = (...list) => (b, S, t) => kinds(b, S, t, { list: [list] });
 const PLANTS = [
@@ -575,6 +601,8 @@ const PLANTS = [
   ["the follow-up sent without being asked", light, { "flows-bar-define.js": [["UI.shell.openPalette(q); }", "UI.shell.openPalette(q); window.FlowsUI.bar.ask(q); }"]] }],
   ["the row's link followed when a figure is asked about", light, { "flows-bar.js": [["const [x, y, n] = [e.clientX, e.clientY, e.target];\n      e.preventDefault();\n      e.stopPropagation();", "const [x, y, n] = [e.clientX, e.clientY, e.target];"]] }],
   ["the place among names turned round", light, { "flows-bar-define.js": [["among = p.pct + \"% of \"", "among = (100 - p.pct) + \"% of \""]] }],
+  ["a tide that fills the whole width before the close", today, { "flows-bar-views.js": [["to = Math.max(num(v.to) ?? last[0], last[0]), x = C.lin(from, to, 2, w - right);", "to = last[0], x = C.lin(from, to, 2, w - right);"]] }],
+  ["every sector's bar on the bullish side", today, { "flows-bar-ask.css": [[".qb-z > i[data-tone=\"down\"] { right: 50%; left: auto;", ".qb-z > i[data-tone=\"down\"] { "]] }],
   ["a live reading drawn at the close's height", dated, { "flows-bar-views.js": [["cy: fx(y(now)), r: 4", "cy: fx(y(thirty.iv)), r: 4"]] }],
   ["a comparison that hides which row is live", dated, { "flows-bar-views.js": [["r.key === \"chg\" && v.moved ? F.time(v.moved) : DASH", "DASH"]] }],
   ["a live volatility given the close's share of its year", readings, { "flows-bar.js": [["[was ? F.pct(q.moved, 1) + \" at \" + F.day(S.session) : null, ", "[null, "]] }],
@@ -582,7 +610,7 @@ const PLANTS = [
   ["the long press that also opens the row", press, { "flows-bar.js": [["if (P.held) { P.held = false; e.preventDefault(); e.stopPropagation(); return; }", ""], ["P.held = window.FlowsUI.define.at(n);", "P.held = false; window.FlowsUI.define.at(n);"]] }],
 ];
 
-const CASES = [["finder", FINDER], ["answer", ANSWER], ["explain", EXPLAIN], ["kinds", [["kinds", kinds], ["dated", dated]]]], half = Math.ceil(PLANTS.length / 2);
+const CASES = [["finder", FINDER], ["answer", ANSWER], ["explain", EXPLAIN], ["kinds", [["kinds", kinds], ["dated", dated], ["today", today]]]], half = Math.ceil(PLANTS.length / 2);
 const want = PART === 0 ? CASES.flatMap((x) => x[1]) : PART <= CASES.length ? CASES[PART - 1][1] : [], planted = PART === 0 ? PLANTS : PART === 5 ? PLANTS.slice(0, half) : PART === 6 ? PLANTS.slice(half) : [];
 const browser = await B.browserFor(), lost = [];
 try {

@@ -7,7 +7,7 @@ import { readFallDayDoc, readFallDayLast } from "./fall-day.js";
 import { withOutcomes } from "./fall-out.js";
 import { easternDay } from "../shared/flows-freshness.js";
 import { pointsAtPage, rulePlan, runTools, toolKeys } from "../shared/flows-ask-tools.js";
-import { fillCalls, questionPlan, unionCalls } from "../shared/flows-ask-plan.js";
+import { PLAN, fillCalls, questionPlan, unionCalls } from "../shared/flows-ask-plan.js";
 
 export const FALL_READ_MS = 1500;
 
@@ -97,7 +97,7 @@ export async function askToolData(env, keys, { read, readMany = null, label, fal
   if (ids.length) jobs.push(["cards", readCards(env, ids, readMany)]);
   const boards = ["long", "short"].filter((side) => want.has("board:" + side));
   if (boards.length) jobs.push(["boards", Promise.all(boards.map((side) => read(env, "board:" + side).then((s) => [side, s ? parse(s.payload) : null], () => [side, null]))).then((all) => new Map(all))]);
-  if (want.has("strips")) jobs.push(["strips", env && env.DB ? readLive(env.DB, "live:strips").then((s) => (s ? parse(s.payload) : null), () => null) : Promise.resolve(null)]);
+  for (const k of ["strips", "market"]) if (want.has(k)) jobs.push([k, env && env.DB ? readLive(env.DB, "live:" + k).then((s) => (s ? parse(s.payload) : null), () => null) : Promise.resolve(null)]);
   if (want.has("alerts")) jobs.push(["alerts", alertsRecord(env, read)]);
   if (want.has("universe")) jobs.push(["universe", read(env, "universe").then((s) => (s ? parse(s.payload) : null), () => null)]);
   if (want.has("relations")) {
@@ -137,7 +137,7 @@ export async function lookUp({ question, parsed, known = null, subject = null, p
     out.views.push(...got.views);
     if (step && (got.views.length || got.silences.length)) step({ views: got.views, ran: got.ran, silences: got.silences });
   };
-  const first = own.sure ? mine : [], whole = first.length > 0 && parsed.whole === true, planning = plan && !whole ? plan().catch(() => ({ plan: null, guard: "unreachable" })) : null;
+  const first = own.sure ? mine : [], whole = first.length > 0 && (parsed.whole === true || first.length >= PLAN.calls), planning = plan && !whole ? plan().catch(() => ({ plan: null, guard: "unreachable" })) : null;
   await run(first);
   if (whole && plan) return { by: "site", guard: null, ...out };
   const chosen = planning ? await planning : { plan: null, guard: "rule-mode" };

@@ -239,6 +239,39 @@
     };
   }
 
+  function drawTide(v) {
+    const P = list(v.points).filter((p) => Array.isArray(p) && p.length > 3 && p.every((q) => num(q) !== null));
+    return (el, w, animate) => {
+      if (P.length < 2) { el.append(quiet("No tide is stored for the session.")); return; }
+      const H = tall(el), right = 100, top = 10, bot = 20, last = P[P.length - 1], from = Math.min(num(v.from) ?? P[0][0], P[0][0]), to = Math.max(num(v.to) ?? last[0], last[0]), x = C.lin(from, to, 2, w - right);
+      const all = P.flatMap((p) => [p[1], p[2], p[3]]).concat(0), lo = Math.min(...all), hi = Math.max(...all), pad = (hi - lo) * 0.06 || 1, y = C.lin(lo - pad, hi + pad, H - bot, top), y0 = y(0), way = (k) => "M" + P.map((p) => fx(x(p[0])) + " " + fx(y(p[k]))).join("L");
+      const svg = C.svgRoot(el, w, H, animate, "The market tide from " + F.time(P[0][0]) + " to " + F.time(last[0]) + ", now " + F.money(last[1], true));
+      const clear = (a, b, at) => P.every((p) => x(p[0]) < a - 3 || x(p[0]) > b + 3 || [1, 2, 3].every((k) => y(p[k]) < at - 15 || y(p[k]) > at + 3));
+      const ticks = C.niceTicks(lo, hi, 3).filter((q) => y(q) > top + 12 && Math.abs(y(q) - y0) > 16).map((q) => { const said = F.money(q, true), long = wide(said), at = y(q); return { at, said, l: clear(0, long, at), r: clear(w - right - long, w - right, at) }; }), left = ticks.filter((t) => t.l).length >= ticks.filter((t) => t.r).length;
+      for (const t of ticks) { line(svg, 0, t.at, w - right, t.at, "hair"); if (left ? t.l : t.r) text(svg, left ? 0 : w - right, t.at - 4, t.said, "tx-3", { "text-anchor": left ? "start" : "end" }); }
+      const edge = [];
+      P.forEach((p, i) => { const a = P[i - 1]; if (i && a[1] * p[1] < 0) edge.push([x(a[0] + ((p[0] - a[0]) * a[1]) / (a[1] - p[1])), y0]); edge.push([x(p[0]), y(p[1])]); });
+      for (const [pick, c] of [[Math.min, "--up-mark"], [Math.max, "--down-mark"]]) s("path", { d: "M" + fx(edge[0][0]) + " " + fx(y0) + "L" + edge.map(([a, b]) => fx(a) + " " + fx(pick(b, y0))).join("L") + "L" + fx(edge[edge.length - 1][0]) + " " + fx(y0) + "Z", fill: ink(c), "fill-opacity": 0.16, class: "fade" }, svg);
+      line(svg, 0, y0, w - right, y0, "base");
+      if (w - right - x(last[0]) > 6) line(svg, x(last[0]) + 5, y(last[1]), w - right, y(last[1]), null, { stroke: ink("--label-4"), "stroke-dasharray": "2 4" });
+      s("path", { d: way(3), class: "ln", stroke: ink("--down-mark"), "stroke-width": 1.4, "stroke-dasharray": "4 3" }, svg);
+      s("path", { d: way(2), class: "ln", stroke: ink("--up-mark"), "stroke-width": 1.4 }, svg);
+      s("path", { d: way(1), class: "ln draw", stroke: ink("--label-1"), "stroke-width": 2, pathLength: 1 }, svg);
+      s("circle", { cx: fx(x(last[0])), cy: fx(y(last[1])), r: 4, fill: ink("--label-1"), class: "ring" }, svg);
+      gutterLabels(svg, [{ y: y(last[1]), text: F.money(last[1], true) + " tide", color: "--label-1", cls: "tx-1 tx-b" }, { y: y(last[2]), text: F.money(last[2], true) + " calls", color: "--up-mark" }, { y: y(last[3]), text: F.money(last[3], true) + " puts", color: "--down-mark" }], w - right + 4, top + 4, H - bot);
+      const hours = [];
+      for (let m = Math.ceil(from / 36e5) * 36e5; m <= to; m += 36e5) hours.push({ x: x(m), text: F.time(m, false) });
+      xLabels(svg, w < 420 ? hours.filter((_, i) => i % 2 === 0) : hours, H - 5, 0, w - right + 8);
+      C.scrub(el, svg, { xs: P.map((p) => x(p[0])), top, bottom: H - bot, label: "Market tide", onMove: (i) => { const p = P[i]; return { parts: [C.part(F.time(p[0]), "k"), h("b", { "data-tone": tone(p[1]) }, F.money(p[1], true)), C.part("calls " + F.money(p[2], true) + ", puts " + F.money(p[3], true), "k")], dots: [{ x: x(p[0]), y: y(p[1]), color: "--label-1" }] }; } });
+    };
+  }
+
+  function sectorsBody(v) {
+    const rows = list(v.rows), big = Math.max(...rows.map((r) => Math.abs(num(r[2]) ?? 0)), 0.01);
+    return [h("p", { class: "qb-th is-sec", "aria-hidden": "true" }, h("span", null, "Sector fund"), h("span", { class: "qb-ways" }, h("span", null, "Bearish"), h("span", null, "Bullish")), h("span", null, "Lean"), h("span", null, "Net"), h("span", null, "Day")),
+      h("ol", { class: "qb-rows is-sec" }, rows.map((r) => h("li", { "data-on": v.mark === r[0] ? "1" : null }, h("span", { title: r[1] + ", " + r[0] }, h("b", null, r[1]), h("small", null, r[0])), zBar(r[2], big), h("b", { class: "qb-n", "data-ask": "sector", "data-tone": tone(r[2]) }, F.pct(r[2], 1, true)), h("span", { class: "qb-n" }, num(r[3]) === null ? DASH : F.money(r[3], true)), h("span", { class: "qb-n", "data-ask": "chg", "data-tone": tone(num(r[4]) ?? 0) }, num(r[4]) === null ? DASH : F.pct(r[4], 1, true)))))];
+  }
+
   const steps = (lo, hi) => { const out = [], from = Math.floor(Math.log10(lo)); for (let k = from; k <= Math.log10(hi); k++) for (const m of hi / lo > 20 ? [1, 2.5, 5] : [1, 1.5, 2, 3, 5, 7]) { const q = m * 10 ** k; if (q >= lo && q <= hi) out.push(q); } return out; };
   const sides = (r) => (num(r[6]) + num(r[7]) > 0 ? F.pct(r[6], 0) + " ask, " + F.pct(r[7], 0) + " bid" : "no side stated");
   const flaggedList = (v, n) => h("ol", { class: "qb-rows is-fl" }, list(v.rows).slice(0, n).map((r) => h("li", null, v.t ? h("b", null, F.strike(r[2]) + (r[1] === "C" ? "C" : "P")) : nameLink(r[0]), h("span", { class: "qb-k" }, v.t ? F.day(r[3]) + (num(r[5]) === null ? "" : " " + MID + " " + F.time(r[5])) : F.strike(r[2]) + (r[1] === "C" ? "C " : "P ") + F.day(r[3])), sideBar(r), h("b", { class: "qb-n" }, F.money(r[4])))));
@@ -351,10 +384,12 @@
     events: (v) => ({ head: ["Day", "Time", "Event", "Previous"], rows: list(v.days).flatMap((d) => d.rows.map((r) => (r[0] === "macro" ? [F.day(d.d), F.time(r[1], false), r[2] + (r[3] ? " " + MID + " " + r[3] : ""), r[4] || DASH] : [F.day(d.d), DASH, r[2] + ", " + [r[3], r[4]].filter(Boolean).join(", "), DASH]))) }),
     partners: (v) => ({ head: ["Name", "Rank correlation", "Day"], rows: list(v.rows).map((r) => [r[0], F.px(r[1], 2), num(r[2]) === null ? DASH : F.pct(r[2], 1, true)]) }),
     ledger: (v) => ({ head: ["Sector", "Premium", "Bought less sold", "Side unknown"], rows: list(v.rows).map((r) => [r[0], F.money(r[1]), num(r[2]) === null ? DASH : F.money(r[2], true), F.money(r[3])]) }),
+    tide: (v) => ({ head: ["Time", "Tide", "Net calls", "Net puts"], rows: list(v.points).filter((p, i, P) => i === P.length - 1 || Math.round((p[0] - v.from) / 6e4) % 30 === 0).map((p) => [F.time(p[0], false), ...p.slice(1).map((q) => F.money(q, true))]).reverse() }),
+    sectors: (v) => ({ head: ["Sector", "Fund", "Lean", "Net premium", "Day change"], rows: list(v.rows).map((r) => [r[1], r[0], F.pct(r[2], 1, true), num(r[3]) === null ? DASH : F.money(r[3], true), num(r[4]) === null ? DASH : F.pct(r[4], 2, true)]) }),
     compare: (v) => ({ head: ["Measure", ...v.names], rows: list(v.rows).map((r) => [cap(r.label) + (r.key === "chg" && v.moved ? ", " + F.time(v.moved) : ""), ...r.v.map((q) => say(r.unit, q, r))]) }),
   };
 
-  const DRAW = { name: drawName, vol: drawVol, smile: drawSmile, gamma: drawGamma, odds: drawOdds, flagged: drawFlagged };
+  const DRAW = { name: drawName, vol: drawVol, smile: drawSmile, gamma: drawGamma, odds: drawOdds, flagged: drawFlagged, tide: drawTide };
   const LEGEND = {
     gamma: (v) => [["bar", "--g-long", "Long gamma"], ["bar", "--g-short", "Short gamma"], ...(v.front ? [["bar", "--label-1", F.day(v.front) + " solid, later pale"]] : [])],
     odds: (v) => [["line", "--s-blue", "Market"], ...(v.model ? [["dash", "--s-orange", "Site's model"]] : [])],
@@ -362,10 +397,10 @@
     smile: (v) => [["line", "--s-blue", "Fitted curve"], ...(list(v.quotes).length ? [["ring", "--label-2", "Quotes"]] : []), ...(wings(v) ? [["dia", "--s-orange", wings(v)]] : [])],
     vol: (v) => [["line", "--s-blue", "Implied"], ...(v.now ? [["ring", "--s-blue", "At " + F.time(v.now.at)]] : []), ["band", "--label-1", "Its year, middle half darker"]],
   };
-  const BODY = { moves: movesBody, screen: screenBody, reports: reportsBody, events: eventsBody, partners: partnersBody, ledger: ledgerBody, compare: compareBody };
+  const BODY = { moves: movesBody, screen: screenBody, reports: reportsBody, events: eventsBody, partners: partnersBody, ledger: ledgerBody, compare: compareBody, sectors: sectorsBody };
   const KINDS = Object.freeze([...Object.keys(DRAW), ...Object.keys(BODY)]);
 
-  const figures = (v) => list(v.figures).map((f) => h("div", null, h("dt", null, f.label), h("dd", null, h("b", { "data-tone": f.hue === "gamma" ? { up: "long", down: "short" }[tone(num(f.value) ?? 0)] : f.signed && (f.unit === "pct" || f.unit === "money" || f.unit === "num") ? tone(num(f.value) ?? 0) : null }, say(f.unit, f.value, f)), num(f.rail) === null ? null : h("i", { class: "qb-rail", "aria-hidden": "true" }, h("i", { style: { left: clamp(f.rail, 0, 100) + "%" } })), f.note ? h("small", { "data-spare": f.spare ? "1" : null }, f.note) : null)));
+  const figures = (v) => list(v.figures).map((f) => h("div", null, h("dt", null, f.label), h("dd", null, h("b", { "data-tone": f.hue === "puts" ? tone(-(num(f.value) ?? 0)) : f.hue === "gamma" ? { up: "long", down: "short" }[tone(num(f.value) ?? 0)] : f.signed && (f.unit === "pct" || f.unit === "money" || f.unit === "num") ? tone(num(f.value) ?? 0) : null }, say(f.unit, f.value, f)), num(f.rail) === null ? null : h("i", { class: "qb-rail", "aria-hidden": "true" }, h("i", { style: { left: clamp(f.rail, 0, 100) + "%" } })), f.note ? h("small", { "data-spare": f.spare ? "1" : null }, f.note) : null)));
 
   function tableOf(v) {
     const t = TABLE[v.kind](v);

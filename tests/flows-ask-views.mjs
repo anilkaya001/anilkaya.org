@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import * as NAMES from "../shared/flows-ask-names.js";
 import * as MARKET from "../shared/flows-ask-market.js";
+import * as DAYS from "../shared/flows-ask-day.js";
 import * as KIT from "../shared/flows-ask-kit.js";
 import * as TOOLS from "../shared/flows-ask-tools.js";
 import { addressOf, codeOf } from "../shared/flows-codes.js";
@@ -266,8 +267,59 @@ function marketBattery(M) {
   return fails;
 }
 
-const DATA = (o = {}) => ({ universe: U, strips: null, alerts: W.alerts({ u: U }), relations: (t) => W.relations(t), events: W.events(), ledger: W.ledger(), today: TODAY, now: NOW, cards: new Map([[A, { card: CARD, cardX: CARDX }], [B, { card: W.card(B, { S: 88.2, seed: 23 }), cardX: null }]]), boards: new Map([["long", W.board("long")], ["short", W.board("short")]]), neuron: null, waterfall: null, ...o });
-const CALLS = [{ name: "flagged", ticker: "", right: "both" }, { name: "flagged", ticker: A, right: "calls" }, { name: "flagged", ticker: "", right: "both", sector: "Energy" }, { name: "moves", k: 2, side: "both" }, { name: "rank", column: "iv30", order: "high", sector: null }, { name: "rank", column: "ins3m", order: "high", sector: "Technology" }, { name: "rank", column: "si", order: "high", sector: null, ticker: A }, { name: "board", side: "up" }, { name: "board", side: "down" }, { name: "reports", days: 5 }, { name: "relations", ticker: A }, { name: "events", ticker: "", days: 5 }, { name: "events", ticker: "", days: 5, about: "drug" }, { name: "ledger" }, { name: "name", ticker: A }, { name: "name", ticker: B, price: 95 }, { name: "vol", ticker: A }, { name: "smile", ticker: A }, { name: "gamma", ticker: A }, { name: "odds", ticker: A, price: 230, dir: "above" }, { name: "odds", ticker: A }, { name: "compare", tickers: [A, B] }, { name: "screen", column: "chg", order: "high" }];
+const DATA = (o = {}) => ({ universe: U, strips: null, alerts: W.alerts({ u: U }), relations: (t) => W.relations(t), events: W.events(), ledger: W.ledger(), market: W.market(), today: TODAY, now: NOW, cards: new Map([[A, { card: CARD, cardX: CARDX }], [B, { card: W.card(B, { S: 88.2, seed: 23 }), cardX: null }]]), boards: new Map([["long", W.board("long")], ["short", W.board("short")]]), neuron: null, waterfall: null, ...o });
+const clockOf = (ms) => new Date(ms + 3 * 36e5).toISOString().slice(11, 16) + " TRT";
+function dayBattery(M) {
+  const { fails, check, same, step } = bench(), D = W.market(), T = D.tide, net = T.ncp.map((c, i) => c - T.npp[i]), at = T.t.map((t) => Date.parse(t)), end = net.length - 1, opens = Date.parse(TODAY + "T14:30:00Z"), shuts = Date.parse(TODAY + "T21:00:00Z");
+
+  step("tide", () => {
+    const { view: v, facts } = M.tideLook(D), say = Object.fromEntries(facts.map((f) => [f.id.replace("tool:tide/", ""), f.say])), hi = net.indexOf(Math.max(...net)), lo = net.indexOf(Math.min(...net));
+    same([v.kind, v.live, v.session, v.at, v.from, v.to], ["tide", true, TODAY, D.fresh.readAt, opens, shuts], "the tide says when it was read and spans its whole session, not only what has passed");
+    same(v.points, at.map((t, i) => [t, net[i], T.ncp[i], T.npp[i]]), "it is net calls less net puts at every reading");
+    same([fig(v, "Tide"), fig(v, "Net calls"), fig(v, "Net puts"), fig(v, "Last hour")], [net[end], T.ncp[end], T.npp[end], net[end] - net[end - 12]], "its figures are the last reading's, and the hour is the change over twelve of them");
+    same(v.figures.find((f) => f.label === "Net puts").hue, "puts", "puts sold are not drawn as a loss");
+    let k = end;
+    while (k > 0 && net[k - 1] < 0 === net[end] < 0) k--;
+    check(net[end] < 0 && k > 0 && v.line.includes("below zero since " + clockOf(at[k])) && say.since.includes("below zero since " + clockOf(at[k])), "it says since when it has stood on this side of zero (" + v.line + ")");
+    const ends = say.range.match(/[+\u2212]?\$[\d.]+[KMB]?/g);
+    check(says(ends[0], net[hi]) && says(ends[1], net[lo]) && say.range.includes(clockOf(at[hi])) && say.range.includes(clockOf(at[lo])), "its highest and lowest readings are the session's, each with its time (" + say.range + ")");
+    check(says(say.now, net[end]) && say.now.includes(clockOf(at[end])) && say.now.includes(TODAY), "and the model is told the last reading with its time (" + say.now + ")");
+    const deep = M.tideLook(W.market({ drift: -4e7, turn: 0 })).view.line, up = M.tideLook(W.market({ start: 9e8, drift: 4e7, turn: 0 })).view.line, all = M.tideLook(W.market({ start: 9e8, drift: 0 }));
+    check(/^The tide is at its low of the session, \u2212\$/.test(deep) && /^The tide is at its high of the session, \+\$/.test(up), "a new low or high of the session is said as one (" + deep + " " + up + ")");
+    check(all.facts.some((f) => f.say.includes("above zero all session")), "and a tide that never crossed is said to have stood there all session");
+    const torn = structuredClone(D), last = torn.tide.t.length - 1;
+    torn.tide.ncp[4] = null; torn.tide.npp[7] = "x"; torn.tide.t[9] = "never";
+    [torn.tide.t[1], torn.tide.t[last]] = [torn.tide.t[last], torn.tide.t[1]]; [torn.tide.ncp[1], torn.tide.ncp[last]] = [torn.tide.ncp[last], torn.tide.ncp[1]]; [torn.tide.npp[1], torn.tide.npp[last]] = [torn.tide.npp[last], torn.tide.npp[1]];
+    const t = M.tideLook(torn).view;
+    check(t.points.length === net.length - 3 && t.points.every((p, i) => !i || p[0] > t.points[i - 1][0]) && fig(t, "Tide") === net[end], "a reading with a figure missing is left out, never taken for zero, and the rest stand in order of time");
+    check(M.tideLook(W.market({ n: 400 })).view.points.length <= M.DAY_VIEW.points, "a long session is thinned before it is sent");
+    for (const doc of [null, {}, { tide: { status: "pending" } }, W.market({ n: 1 })]) check(M.tideLook(doc).view === undefined && M.tideLook(doc).silence.length > 10, "with no tide stored it says so");
+    const night = { ...D, session: DAY, tide: { ...T, date: DAY, t: T.t.map((x) => x.replace(TODAY, DAY)) } };
+    same([M.tideLook(night).view.session, M.tideLook(night).view.sub], [DAY, "Net option premium, " + KIT.shortDay(DAY)], "a tide of an earlier session carries its date");
+  });
+
+  step("sectors", () => {
+    const { view: v, facts } = M.sectorsLook(D), funds = D.sectors.rows.filter((r) => r.etf !== "SPY").sort((a, b) => b.lean - a.lean);
+    same(v.rows.map((r) => r[0]), funds.map((r) => r.etf), "eleven sector funds, the most bullish first, and the index fund is not one of them");
+    same(v.rows.map((r) => r.slice(2)), funds.map((r) => [r.lean, r.net, r.chg]), "each with its lean, its net premium and its day, a missing one left missing");
+    check(v.note.startsWith(funds.filter((r) => r.lean > 0).length + " of 11 sector funds lean bullish") && says(v.note.split("; ")[1].replace("S&P 500", ""), 0.0164), "how many lean bullish, beside the index fund (" + v.note + ")");
+    check(v.line.startsWith("Health Care leans most bullish, +38.7%") && v.line.endsWith("Consumer Discretionary most bearish, \u221238.6%."), "the two ends are named (" + v.line + ")");
+    check(funds.every((r) => facts[0].say.includes(r.name + " (" + r.etf + ") " + KIT.pct(r.lean, 1, true))) && facts[0].say.indexOf("Health Care") < facts[0].say.indexOf("Consumer Discretionary"), "the model is told all eleven in that order");
+    check(facts[1].say.indexOf("Communication Services") < facts[1].say.indexOf("Consumer Staples") && !facts[1].say.includes("XLRE"), "and their day, best first, without the fund whose day is not stored");
+    const one = M.sectorsLook(D, { sector: "Technology" }).view;
+    same([one.mark, one.line], ["XLK", "Information Technology leans bearish, \u221213.4%, number 10 of 11 sector funds."], "a sector asked about is marked and spoken of first");
+    same(M.sectorsLook(D, { sector: "Weather" }).view.mark, null, "a sector the site does not have marks nothing");
+    const lifted = (f) => { const c = structuredClone(D); c.sectors.rows.forEach((r) => { r.lean = f(r.lean); }); return M.sectorsLook(c).view.line; };
+    check(/leans most bullish.*; .* least, \+/.test(lifted((x) => x + 0.5)) && /leans most bearish.*; .* least, \u2212/.test(lifted((x) => x - 0.5)), "when all lean one way neither end is called the other (" + lifted((x) => x + 0.5) + ")");
+    const gone = structuredClone(D);
+    gone.sectors.rows.find((r) => r.etf === "XLK").lean = null;
+    same(M.sectorsLook(gone).view.rows.length, 10, "a fund with no lean is left out, not ranked at zero");
+    for (const doc of [null, {}, { session: TODAY, sectors: { status: "ok", rows: [] } }]) check(M.sectorsLook(doc).view === undefined && M.sectorsLook(doc).silence.length > 10, "with none stored it says so");
+  });
+  return fails;
+}
+
+const CALLS = [{ name: "tide" }, { name: "sectors", sector: null }, { name: "sectors", sector: "Technology" }, { name: "flagged", ticker: "", right: "both" }, { name: "flagged", ticker: A, right: "calls" }, { name: "flagged", ticker: "", right: "both", sector: "Energy" }, { name: "moves", k: 2, side: "both" }, { name: "rank", column: "iv30", order: "high", sector: null }, { name: "rank", column: "ins3m", order: "high", sector: "Technology" }, { name: "rank", column: "si", order: "high", sector: null, ticker: A }, { name: "board", side: "up" }, { name: "board", side: "down" }, { name: "reports", days: 5 }, { name: "relations", ticker: A }, { name: "events", ticker: "", days: 5 }, { name: "events", ticker: "", days: 5, about: "drug" }, { name: "ledger" }, { name: "name", ticker: A }, { name: "name", ticker: B, price: 95 }, { name: "vol", ticker: A }, { name: "smile", ticker: A }, { name: "gamma", ticker: A }, { name: "odds", ticker: A, price: 230, dir: "above" }, { name: "odds", ticker: A }, { name: "compare", tickers: [A, B] }, { name: "screen", column: "chg", order: "high" }];
 
 const sentences = (text) => String(text).split(/(?<=[.!?])\s+/).filter(Boolean);
 function framed(v, at, check) {
@@ -291,7 +343,7 @@ function frameBattery({ runTools, toolKeys }) {
   same(got.silences, [], "and none was silent on a full night");
   check(got.views.length === CALLS.length, "every one of them has its instrument (" + got.views.length + " of " + CALLS.length + ")");
   same(new Set(got.views.map((v) => v.id)).size, got.views.length, "each with an id of its own");
-  same([...new Set(got.views.map((v) => v.kind))].sort(), KIT.VIEW_KINDS.filter((k) => k !== "partners" || true).slice().sort(), "all thirteen kinds are drawn");
+  same([...new Set(got.views.map((v) => v.kind))].sort(), KIT.VIEW_KINDS.slice().sort(), "every kind is drawn");
   for (const v of got.views) framed(v, v.id + ": ", check);
   for (const f of got.facts) {
     const g = guardAnswer(f.say, [f]);
@@ -312,13 +364,14 @@ function hostileBattery(N, M, rounds) {
   const JUNK = () => pick([null, undefined, NaN, Infinity, -Infinity, 0, -1, 1e308, "x", "<img src=x>", "", [], {}, true, "2026-99-99", [null], { status: "ok" }, "9".repeat(4000), -0]);
   const paths = (o, at = [], out = []) => { if (o && typeof o === "object") for (const k of Object.keys(o)) { out.push(at.concat(k)); if (at.length < 5) paths(o[k], at.concat(k), out); } return out; };
   const spoil = (doc, n) => { const c = structuredClone(doc), all = paths(c); for (let i = 0; i < n; i++) { const p = pick(all); let x = c; for (const k of p.slice(0, -1)) { x = x && typeof x === "object" ? x[k] : null; } if (x && typeof x === "object") x[p[p.length - 1]] = JUNK(); } return c; };
-  const base = { universe: W.universe({ n: 40 }), strips: LIVE, alerts: W.alerts({ n: 24, u: U }), events: W.events(), ledger: W.ledger(), card: W.card(A, { bars: 40 }), cardX: CARDX, rel: W.relations(), board: W.board() };
+  const base = { universe: W.universe({ n: 40 }), strips: LIVE, alerts: W.alerts({ n: 24, u: U }), events: W.events(), ledger: W.ledger(), card: W.card(A, { bars: 40 }), cardX: CARDX, rel: W.relations(), board: W.board(), market: W.market({ n: 12 }) };
   const LOOKS = [
+    ["tide", (d) => DAYS.tideLook(d.market).view], ["sectors", (d) => DAYS.sectorsLook(d.market, { sector: pick([null, "Energy", "x"]) }).view],
     ["name", (d) => N.nameLook(d.card, { ticker: A, price: JUNK() }, { universe: d.universe, strips: d.strips, cardX: d.cardX }).view], ["vol", (d) => N.volLook(d.card, { ticker: A }, { cardX: d.cardX }).view], ["smile", (d) => N.smileLook(d.card, { ticker: A }).view], ["gamma", (d) => N.gammaLook(d.card, { ticker: A }, { strips: d.strips }).view],
     ["odds", (d) => N.oddsLook(d.card, { ticker: A, price: pick([230, null, 1e300, 1e-9]) }, { strips: d.strips }).view], ["compare", (d) => N.compareLook(new Map([[A, d.card], [B, d.card]]), { tickers: [A, B] }, { universe: d.universe, strips: d.strips, relations: () => d.rel }).view], ["rank", (d) => M.rankLook(d.universe, { column: pick(["iv30", "si", "ed"]), order: "high", sector: pick([null, "Energy"]) }, { mark: A }).view],
     ["board", (d) => M.boardLook(d.board, { side: "up" }).view], ["flagged", (d) => M.flaggedView(d.alerts, {})], ["moves", (d) => M.movesView(d.universe, {})], ["reports", (d) => M.reportsView(d.universe, {}, { events: d.events })], ["partners", (d) => M.partnersView(d.rel, { universe: d.universe, strips: d.strips })], ["ledger", (d) => M.ledgerView(d.ledger)], ["events", (d) => M.eventsView(d.events, {}, { today: TODAY, now: NOW })],
   ];
-  const need = { name: ["card", "universe", "strips", "cardX"], vol: ["card", "cardX"], smile: ["card"], gamma: ["card", "strips"], odds: ["card", "strips"], compare: ["card", "universe", "strips", "rel"], rank: ["universe"], board: ["board"], flagged: ["alerts"], moves: ["universe"], reports: ["universe", "events"], partners: ["rel", "universe", "strips"], ledger: ["ledger"], events: ["events"] };
+  const need = { tide: ["market"], sectors: ["market"], name: ["card", "universe", "strips", "cardX"], vol: ["card", "cardX"], smile: ["card"], gamma: ["card", "strips"], odds: ["card", "strips"], compare: ["card", "universe", "strips", "rel"], rank: ["universe"], board: ["board"], flagged: ["alerts"], moves: ["universe"], reports: ["universe", "events"], partners: ["rel", "universe", "strips"], ledger: ["ledger"], events: ["events"] };
   for (const [name, look] of LOOKS) {
     for (let i = 0; i < rounds; i++) {
       const d = { ...base };
@@ -334,7 +387,7 @@ function hostileBattery(N, M, rounds) {
     }
   }
   for (const doc of [null, undefined, 0, "x", [], {}, { panels: null }, { status: "ok" }]) for (const [name, look] of LOOKS) {
-    try { look({ universe: doc, strips: doc, alerts: doc, events: doc, ledger: doc, card: doc, cardX: doc, rel: doc, board: doc }); } catch (e) { fails.push(name + " threw on " + JSON.stringify(doc) + ": " + e.message); }
+    try { look({ universe: doc, strips: doc, alerts: doc, events: doc, ledger: doc, card: doc, cardX: doc, rel: doc, board: doc, market: doc }); } catch (e) { fails.push(name + " threw on " + JSON.stringify(doc) + ": " + e.message); }
   }
   return fails;
 }
@@ -343,6 +396,8 @@ deep(namesBattery(NAMES), [], "ONE NAME: the price, volatility, smile, gamma, od
 checks += 74;
 deep(marketBattery(MARKET), [], "THE MARKET: rankings, boards, flagged windows, moves, reports, partners, the ledger and the calendar equal independent sums over the same rows");
 checks += 96;
+deep(dayBattery(DAYS), [], "THE DAY: the market tide and the sector tides equal an independent reading of the same stored rows");
+checks += 32;
 deep(frameBattery(TOOLS), [], "EVERY INSTRUMENT: a title, a time, short sentences, small enough to send, ways on that resolve, and facts the guard lets through");
 checks += CALLS.length * 10 + 140;
 deep(hostileBattery(NAMES, MARKET, 90), [], "BROKEN ROWS: with fields missing, wrong or enormous no lookup throws, none prints a broken word");
@@ -392,13 +447,27 @@ const MARKET_PLANTS = [
   ["the feed's odd reading printed raw", [["!RAW.test(t) ? null :", "false ? null :"]]],
   ["a drug date long past", [["(dayOf(r.tgt.to) || r.tgt.from) >= today)", "true)"]]],
 ];
+const DAY_PLANTS = [
+  ["puts added to the tide", [["n: r.c - r.p", "n: r.c + r.p"]]],
+  ["the tide's side since the open", [["while (k > 0 && Math.sign(rows[k - 1].n) === side) k--;", "k = 0;"]]],
+  ["half an hour called the last hour", [["const HOUR = 36e5;", "const HOUR = 18e5;"]]],
+  ["a missing reading taken for zero", [["c: fin(T.ncp[i]), p: fin(T.npp[i])", "c: fin(T.ncp[i]) ?? 0, p: fin(T.npp[i]) ?? 0"]]],
+  ["readings in the order they came", [[".sort((a, b) => a.at - b.at);", ";"]]],
+  ["the high called the low", [["last === high ? \"high\" : last === low ? \"low\" : null", "last === high ? \"low\" : last === low ? \"high\" : null"]]],
+  ["a session that ends at the last reading", [["to: Math.max(hours ? hours.close.ms : last.at, last.at)", "to: last.at"]]],
+  ["the index fund among the sectors", [["Object.hasOwn(SECTOR_FUND, r.etf) && ", ""]]],
+  ["the most bearish sector first", [["b.lean - a.lean ||", "a.lean - b.lean ||"]]],
+  ["another sector marked", [["SECTOR_FUND[r.t] === sector", "SECTOR_FUND[r.t] !== sector"]]],
+  ["a fund with no lean ranked at zero", [["&& fin(r.lean) !== null)\n", ")\n"], ["lean: r.lean, net", "lean: fin(r.lean) ?? 0, net"]]],
+];
 const TOOL_PLANTS = [
   ["one broken row taking the answer down", [["try { out = RUN[c.name](d, c); } catch { out = { facts: [], silence: \"A stored row was broken, so that part was not read.\", broken: true }; }", "out = RUN[c.name](d, c);"]]],
   ["two instruments under one id", [["return n < 2 ? id : id + \"~\" + n;", "return id;"]]],
   ["the bearish board's rows for the bullish", [["d.boards.get(c.side === \"down\" ? \"short\" : \"long\")", "d.boards.get(c.side === \"down\" ? \"long\" : \"none\")"]]],
 ];
+for (const [title, transforms] of DAY_PLANTS) { const M = await loadMutated("shared/flows-ask-day.js", transforms); ok(dayBattery(M).length > 0, "PLANTED (the day): " + title + " must fail"); }
 for (const [title, transforms] of TOOL_PLANTS) { const M = await loadMutated("shared/flows-ask-tools.js", transforms); ok(frameBattery(M).length > 0, "PLANTED (the runner): " + title + " must fail"); }
 for (const [title, transforms] of NAME_PLANTS) { const M = await loadMutated("shared/flows-ask-names.js", transforms); ok(namesBattery(M).length > 0, "PLANTED (one name): " + title + " must fail"); }
 for (const [title, transforms] of MARKET_PLANTS) { const M = await loadMutated("shared/flows-ask-market.js", transforms); ok(marketBattery(M).length > 0, "PLANTED (the market): " + title + " must fail"); }
 
-console.log(`\u2713 flows-ask-views: ${checks} checks; every instrument of an answer equals an independent reading of the same rows, prints short sentences and resolves, broken rows never throw, and ${NAME_PLANTS.length + MARKET_PLANTS.length + TOOL_PLANTS.length} planted wrong builds fail (${Object.keys(TOOLS.ASK_TOOLS).length} lookups)`);
+console.log(`\u2713 flows-ask-views: ${checks} checks; every instrument of an answer equals an independent reading of the same rows, prints short sentences and resolves, broken rows never throw, and ${NAME_PLANTS.length + MARKET_PLANTS.length + DAY_PLANTS.length + TOOL_PLANTS.length} planted wrong builds fail (${Object.keys(TOOLS.ASK_TOOLS).length} lookups)`);

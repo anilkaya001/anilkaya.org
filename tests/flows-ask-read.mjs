@@ -20,6 +20,7 @@ const brief = (c) => {
   if (c.name === "compare") return "compare:" + c.tickers.join("+");
   if (c.name === "rank") return "rank:" + c.column + " " + c.order + (c.sector ? " in " + c.sector : "") + (c.ticker ? " for " + c.ticker : "");
   if (c.name === "moves") return "moves:" + c.k + " " + c.side;
+  if (c.name === "sectors") return "sectors" + (c.sector ? " for " + c.sector : "");
   if (c.name === "board") return "board:" + c.side;
   if (c.name === "flagged") return "flagged:" + (c.ticker || "*") + (c.right !== "both" ? " " + c.right : "") + (c.sector ? " in " + c.sector : "");
   if (c.name === "events") return "events" + (c.about ? ":" + c.about : "") + (c.ticker ? " for " + c.ticker : "");
@@ -101,7 +102,28 @@ const ASKED = [
   ["Why did NVRA fall today?", {}, "open", null],
   ["What would you do with MU", {}, "open", null],
   ["is there insider activity in TSLK", { waterfall: true }, "open", ["waterfall:TSLK", "flagged:TSLK"]],
-  ["How is the market doing?", {}, "open", ["flagged:*", "moves:2 both", "ledger", "neuron"]],
+  ["How is the market doing?", {}, "sure", ["tide", "sectors", "flagged:*", "moves:2 both"]],
+  ["How is the market today", { subject: "NVRA" }, "sure", ["tide", "sectors", "flagged:*", "moves:2 both"]],
+  ["Is the market bullish?", {}, "sure", ["tide", "sectors", "flagged:*", "moves:2 both"]],
+  ["Recap of the day", {}, "sure", ["tide", "sectors", "flagged:*", "moves:2 both"]],
+  ["What happened today?", {}, "open", ["tide", "sectors", "flagged:*", "moves:2 both"]],
+  ["What is happening?", { subject: "NVRA" }, "open", ["name:NVRA", "flagged:NVRA", "vol:NVRA"]],
+  ["How is the tide?", { subject: "NVRA" }, "sure", ["tide", "sectors", "flagged:*"]],
+  ["risk on or risk off", {}, "sure", ["tide", "sectors", "flagged:*"]],
+  ["What are sectors doing?", {}, "sure", ["sectors", "tide"]],
+  ["Which sector is strongest?", {}, "sure", ["sectors", "tide"]],
+  ["What are the most bullish sectors", {}, "sure", ["sectors", "tide"]],
+  ["How is technology doing?", {}, "sure", ["sectors for Technology", "rank:chg high in Technology", "rank:chg low in Technology"]],
+  ["how are banks", { subject: "NVRA" }, "sure", ["sectors for Financial Services", "rank:chg high in Financial Services", "rank:chg low in Financial Services"]],
+  ["Which stocks are bullish in the market?", {}, "sure", ["board:up", "rank:tilt high"]],
+  ["Are dealers long gamma?", {}, "sure", ["gamma:SPY", "name:SPY"]],
+  ["Which names are long gamma?", {}, "sure", ["rank:gexAdv high", "rank:gexAdv low"]],
+  ["Which names are short gamma?", {}, "sure", ["rank:gexAdv low", "rank:gexAdv high"]],
+  ["How is market volatility?", {}, "sure", ["vol:SPY", "rank:iv30 high"]],
+  ["What is the VIX?", {}, "sure", ["vol:SPY", "smile:SPY", "name:SPY"], [["VIX", "SPY"]]],
+  ["what is the vix", {}, "sure", ["vol:SPY", "smile:SPY", "name:SPY"], [["VIX", "SPY"]]],
+  ["Biggest movers in the market", {}, "sure", ["moves:2 both", "rank:rvol high"]],
+  ["Net premium in NVRA", {}, "sure", ["flagged:NVRA", "name:NVRA", "vol:NVRA"]],
 ];
 
 const DATES = [
@@ -203,6 +225,8 @@ const PARSE_PLANTS = [
   ["a fall read as a rise", [["return { move: down ? -v : v, dir: down ? \"below\" : \"above\" };", "return { move: v, dir: \"above\" };"]]],
   ["a week's change read as a day's", [["  [\"dIv1w\", new RegExp(\"(?:\" + SWING + \").{0,24}\\\\bweek(?:ly)?\\\\b|\\\\b(?:one[- ]week|weekly) (?:\" + VOL + \") chang\")],\n", ""]]],
   ["lowest read as highest", [["order: low ? \"low\" : \"high\", value: true", "order: \"high\", value: true"]]],
+  ["dealers long gamma read as the long board", [["|gamma exposure|(?:long|short) gamma)\\b/]", "|gamma exposure)\\b/]"]]],
+  ["the VIX passed over in silence", [[", VIX: \"SPY\" }", " }"]]],
   ["every question called whole", [["whole: unread.length === 0 && !OPEN.test(q)", "whole: true"]]],
   ["no question called whole", [["whole: unread.length === 0 && !OPEN.test(q)", "whole: false"]]],
   ["the page's name forced on a question about the market", [["(subject && (has.this || !(has.wide || sector)) ? subject : null)", "(subject || null)"]]],
@@ -218,6 +242,10 @@ const PLAN_PLANTS = [
   ["a name not covered answered with the market", [["return { sure: true, stop: true, calls: [] };", ""]]],
   ["the model's own ticker trusted", [["const listed = (t) => typeof t === \"string\" && t !== \"\" && (!known || known.size === 0 || known.has(t))", "const listed = (t) => typeof t === \"string\" && t !== \"\""]]],
   ["a dozen lookups", [["out.length < PLAN.calls", "out.length < 99"]]],
+  ["how is the market answered with a board", [["  if (broad && has.market && (!m || m.column === \"tilt\")", "  if (false && (!m || m.column === \"tilt\")"], ["  if (has.market || has.day) return", "  if (has.day) return"]]],
+  ["the tide passed over", [["if (!p.named.length && has.tide &&", "if (false && has.tide &&"]]],
+  ["a sector asked about but not marked", [["sectors = { name: \"sectors\", sector: p.sector }", "sectors = { name: \"sectors\", sector: null }"]]],
+  ["the page's name forgotten when asked what is happening", [["if (one && has.day) return", "if (false) return"]]],
   ["is volatility high answered with a list alone", [["return plan(true, { name: \"vol\", ticker: PLAN.market }, base);", "return plan(true, base);"]]],
 ];
 for (const [title, transforms] of PARSE_PLANTS) {

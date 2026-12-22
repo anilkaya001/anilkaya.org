@@ -2,7 +2,7 @@ import { MEASURES, histogram, said, shareBelow } from "./flows-ask-kit.js";
 
 const def = (title, what, how, names = [], o = {}) => Object.freeze({ title, what, how, names: Object.freeze(names), col: null, year: null, ask: null, all: null, ...o });
 
-const DOING = "How is {t} doing?", RICH = "Is {t} vol rich?", GAMMA = "Where is dealer gamma for {t}?", SMILE = "What does the {t} smile look like?", FLOW = "What is unusual in {t}?", TODAY = "What is unusual today?", TAKERS = "Are takers buying or selling today?";
+const DOING = "How is {t} doing?", RICH = "Is {t} vol rich?", GAMMA = "Where is dealer gamma for {t}?", SMILE = "What does the {t} smile look like?", FLOW = "What is unusual in {t}?", TODAY = "What is unusual today?", TAKERS = "Are takers buying or selling today?", TIDE = "How is the tide today?", LEAD = "Which sectors lead today?";
 
 export const DEFS = Object.freeze({
   px: def("Price", "The name's last price on the feed.", "Live in the regular session, the official close outside it.", ["price", "last", "last print", "close", "session close", "spot"], { ask: DOING }),
@@ -33,15 +33,15 @@ export const DEFS = Object.freeze({
   corr: def("Implied correlation", "How closely options price the index's members to move together.", "Backed out of the index's volatility and its members' volatilities.", ["correlation", "implied correlation"], {}),
   disp: def("Dispersion", "How much more volatility members carry than their index.", "The members' weighted implied volatility less the index's, in points.", ["dispersion"], {}),
 
-  tide: def("Market tide", "Net call premium less net put premium, across listed options.", "Ask-side premium adds and bid-side premium subtracts, through the session.", ["net tide", "market tide", "net", "tide"], { all: TAKERS }),
-  capTide: def("Cap-weighted tide", "Each name's premium tilt, averaged by market value.", "A name's tilt is its net premium over all its premium.", ["cap-weighted tide", "cap-weighted"], { all: TAKERS }),
-  netCalls: def("Net call premium", "Call premium on the ask side less call premium on the bid side.", "Summed by the feed over the session's trades.", ["net calls", "calls"], { all: TAKERS }),
-  netPuts: def("Net put premium", "Put premium on the ask side less put premium on the bid side.", "Summed by the feed over the session's trades.", ["net puts", "puts"], { all: TAKERS }),
+  tide: def("Market tide", "Net call premium less net put premium, across listed options.", "Ask-side premium adds and bid-side premium subtracts, through the session.", ["net tide", "market tide", "net", "tide"], { all: TIDE }),
+  capTide: def("Cap-weighted tide", "Each name's premium tilt, averaged by market value.", "A name's tilt is its net premium over all its premium.", ["cap-weighted tide", "cap-weighted"], { all: TIDE }),
+  netCalls: def("Net call premium", "Call premium on the ask side less call premium on the bid side.", "Summed by the feed over the session's trades.", ["net calls", "calls"], { all: TIDE }),
+  netPuts: def("Net put premium", "Put premium on the ask side less put premium on the bid side.", "Summed by the feed over the session's trades.", ["net puts", "puts"], { all: TIDE }),
   odte: def("0DTE net premium", "The part of the tide in options that expire today.", "Net calls less net puts, for that expiry alone.", ["0dte", "0dte net"], { all: TODAY }),
   odteShare: def("0DTE share", "How much of the session's premium sits in options expiring today.", "Their premium over the premium of every expiry.", ["0dte share"], { all: TODAY }),
-  bias: def("Flow bias", "How one-sided the market's net premium is, by dollars.", "Net premium over the sum of each name's absolute net premium.", ["flow bias", "by dollars"], { all: TAKERS }),
+  bias: def("Flow bias", "How one-sided the market's net premium is, by dollars.", "Net premium over the sum of each name's absolute net premium.", ["flow bias", "by dollars"], { all: TIDE }),
   breadth: def("Breadth", "How many screened names were net bought against net sold.", "Each name counts once, whatever its size.", ["breadth", "bought", "sold", "level"], { all: "What moved beyond its typical day?" }),
-  tiltAll: def("Breadth tilt", "Names net bought less names net sold, over names measured.", "Plus 1 is every name bought and minus 1 every name sold.", ["by names"], { all: TAKERS }),
+  tiltAll: def("Breadth tilt", "Names net bought less names net sold, over names measured.", "Plus 1 is every name bought and minus 1 every name sold.", ["by names"], { all: TIDE }),
   topFive: def("Top five share", "How much of the net premium the five largest names hold.", "Measured on absolute net premium.", ["top five"], { all: TODAY }),
   pc: def("Put to call volume", "Put contracts traded for each call contract.", "From the feed's daily totals; 1 is level.", ["put/call", "p/c", "p/c contracts", "put to call", "put to call volume"], { all: TODAY }),
   pcPrem: def("Put to call premium", "Put premium traded for each dollar of call premium.", "Over the session's trades; 1 is level.", ["p/c premium", "put to call premium"], { all: TODAY }),
@@ -57,7 +57,7 @@ export const DEFS = Object.freeze({
   noSide: def("Side unknown", "Premium the feed could not place on either side.", "Trades between the quotes, spreads and crosses.", ["side unknown", "with no side"], { all: TAKERS }),
   bull: def("Bullish less bearish", "Premium leaning up less premium leaning down.", "Calls bought and puts sold count as bullish, by convention.", ["bullish less bearish"], { ask: FLOW, all: TODAY }),
   flagged: def("Flagged windows", "Bursts of trading in one contract that the feed picked out.", "A window's premium is the sum over its trades.", ["flagged windows", "alerts", "windows"], { ask: FLOW, all: TODAY }),
-  sector: def("Sector lean", "How one-sided the options on the sector's fund were.", "The fund's net premium over all of its premium.", ["sector lean", "lean"], { all: TODAY }),
+  sector: def("Sector lean", "How one-sided the options on the sector's fund were.", "The fund's net premium over all of its premium.", ["sector lean", "lean", "sector tides"], { all: LEAD }),
   fundTide: def("Fund tide", "Net option premium in this fund over the session.", "Net call premium less net put premium.", ["spy", "qqq", "iwm", "dia"], { ask: FLOW }),
 
   gex: def("Dealer gamma", "The stock dealers trade to stay hedged after a 1% move.", "On the feed's convention: dealers hold long calls and short puts.", ["dealer \u03b3", "dealer gamma", "dealer gamma per 1%", "at the price, per 1%", "\u03b3", "short \u03b3"], { ask: GAMMA, all: "Which names have the most dealer gamma?" }),
