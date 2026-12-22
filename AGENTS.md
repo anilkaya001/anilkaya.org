@@ -28,13 +28,16 @@ What is live can be older than `main`, because a weekday deploy waits for 21:35 
 
 ### In flight, 2026-12-22
 
+All builders were stopped at 18:01 UTC to save the owner's tokens. Nothing was lost; start one piece at a time.
+
 | Work | State | Copy on the remote |
 |---|---|---|
-| The Lab, second edition: twelve courses written again and extended, four new ones | An author and a referee each. Goes out in slices, old lessons first. | `claude/wip/lab-<course>`, `claude/wip/lab-press` |
-| Hedging map, standing questions | Built. They join after the row above. | `claude/wip/ov-stand` |
-| The Workspace and Play a name | Being built. | None yet |
+| The Lab, second edition: twelve courses written again and extended, four new ones | Five are joined with their pictures and need a run of the browser suites (`quiz-render` is red on small phones): foundations, ols, iv2sls, did, mle. design and logit are refereed. panel, var and gmm were with their referee; six wait for one. | `claude/wip/ov-lab1`, `claude/wip/lab-<course>`, `claude/wip/site-hands-a` to `-d` |
+| Play a name: any name's day in six full-screen pictures | Finished and checked alone. To join. | `claude/wip/ov-play` |
+| Standing questions, the Workspace | Built; a second reader has not finished with them. | `claude/wip/ov-stand`, `claude/wip/ov-workspace` |
+| Hedging map | Joined on 2.84.0, for the owner first. | None: on the machine of that session only |
 
-Due next: everything merged is deployed at 21:36 UTC on 22 December, before the nightly of 22:30 UTC. That nightly writes the first quoted curves, the Field's map and the Screener's second table. Read them back the next morning.
+Due next: 2.83.0 is live since 18:13 UTC on 22 December, on the owner's word during the session. 2.84.0 to 2.86.0 are deployed at 21:36 UTC, before the nightly of 22:30 UTC. That nightly writes the first quoted curves, the Field's map, the Screener's second table, the split of each move and the market reading's facts. Read them back the next morning.
 
 The owner wants, in the order they came: a competitor to the established options terminals, in design, modelling, data, AI and on the phone; the same design on the whole site; the Lab's courses developed to the frontier. The exact words and the older directions are in `docs/handoff.md`.
 
