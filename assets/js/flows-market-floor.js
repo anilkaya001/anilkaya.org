@@ -509,6 +509,7 @@
     });
     const quad = (p, fill) => { ctx.beginPath(); p.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y))); ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); };
     const ramp = (y0, y1, stops) => { const g = ctx.createLinearGradient(0, y0, 0, y1); for (const [p, css] of stops) g.addColorStop(p, css); return g; };
+    const ghosts = [];
     for (const s of SC.order) {
       const c = lampOf(tileOf(s.id)), hot = mix(c, hotW, 0.66), dim = on && on !== s.id ? 0.3 : 1, k = lit(s.k), d = Math.min(SIDE, s.room / s.unit * 0.52) / 2;
       const P = (x, y, z) => cam(s.x + x * d, y, s.z + z * d), a0 = P(-1, 0, -1), b0 = P(1, 0, -1), c0 = P(1, 0, 1), d0 = P(-1, 0, 1);
@@ -544,9 +545,13 @@
         const p0 = P(-1.35, s.was, -1), p1 = P(1.35, s.was, -1), far = Math.abs(p0.y - a1.y) > 24;
         line(p0, p1, rgba(white, (far ? 0.8 : 0.45) * dim), 1);
         if (far) line({ x: s.px, y: p0.y + 1 }, { x: s.px, y: a1.y - (s.was > s.h ? 6 : -6) }, rgba(white, 0.22 * dim));
-        if (far && !on) write(text.when + "'s share", p1.x + 7, p1.y + 4, f2, three, "left");
+        if (far && !on) ghosts.push(p1);
       }
     }
+    const taken = SC.tiles.filter((s) => s.v !== null).map((s) => { const half = Math.min(SIDE, s.room / s.unit * 0.52) / 2, x0 = cam(s.x - half, s.h, s.z - half), x1 = cam(s.x + half, 0, s.z + half); return [x0.x - 6, Math.min(x0.y, x1.y) - 8, x1.x + 6, x1.y + 4]; });
+    ctx.font = f2;
+    const long = ctx.measureText(text.when + "'s share").width;
+    for (const p of ghosts) { const x = p.x + 7, y = p.y + 4; if (!taken.some((b) => x < b[2] && x + long > b[0] && y - 9 < b[3] && y + 2 > b[1])) write(text.when + "'s share", x, y, f2, three, "left"); }
     for (const s of SC.tiles) {
       const y = s.by + s.unit * SIDE * 0.5 * SC.sin + 14;
       ctx.font = f1;

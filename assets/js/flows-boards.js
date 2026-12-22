@@ -181,7 +181,7 @@
       s("path", { class: "lx-rule-l", d: `M${pad} ${mid}H${W - pad}` }, under);
       s("rect", { class: "lx-rule-b", x: f1(X(-m.band)), y: 6, width: f1(Math.max(2, X(m.band) - X(-m.band))), height: H - foot - 6 }, under);
       const far = side < 0, notes = [[14, "\u25b2 net " + (W < 560 ? "bought" : "premium bought, as a share of its own")], [H - foot - 5, "\u25bc net sold; " + (W < 560 ? "lines from the last score" : "lines lead from the last session's score")]];
-      const kept = notes.map(([y, text]) => { s("text", { class: "lx-tx-3 bd-nm", x: far ? W - pad : pad, y, "text-anchor": far ? "end" : null, text }, svg); const w = 6 * text.length; return far ? [W - pad - w, y - 10, W - pad, y + 3] : [pad, y - 10, pad + w, y + 3]; });
+      const kept = notes.map(([y, text]) => { s("text", { class: "bd-nm", x: far ? W - pad : pad, y, "text-anchor": far ? "end" : null, text }, svg); const w = 6 * text.length; return far ? [W - pad - w, y - 10, W - pad, y + 3] : [pad, y - 10, pad + w, y + 3]; });
       const by = new Map(), spots = [];
       for (const r of all) { const k = Math.round(r.s); if (!by.has(k)) by.set(k, []); by.get(k).push(r); }
       for (const [, list] of by) { list.sort((a, b) => (b.share || 0) - (a.share || 0)); const step = Math.min(4, Math.max(1.6, cell / list.length)); list.forEach((r, i) => spots.push({ r, x: X(r.s) + (i - (list.length - 1) / 2) * step })); }
