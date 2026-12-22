@@ -102,6 +102,7 @@ import * as FLOWS_FALL_DEBRIEF from "./shared/flows-fall-debrief.js";
 import * as FLOWS_FALL from "./shared/flows-fall.js";
 import * as FLOWS_NOW from "./shared/flows-neuron-now.js";
 import * as FLOWS_NIGHT from "./shared/flows-neuron-night.js";
+import * as FLOWS_DAY from "./shared/flows-day-story.js";
 import * as FLOWS_TOOLS from "./shared/flows-ask-tools.js";
 
 export class Pulse extends RtPulse {
@@ -1433,6 +1434,15 @@ async function briefWithLive(env, index, ahead) {
   }
 }
 
+function writeBoardSummary(env, scope, row) {
+  return env.DB.prepare(
+    "INSERT INTO flows_ai_summary (scope, text, llm, model, fingerprint, guard, generated_at) " +
+    "VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(scope) DO UPDATE SET " +
+    "text=excluded.text, llm=excluded.llm, model=excluded.model, " +
+    "fingerprint=excluded.fingerprint, guard=excluded.guard, generated_at=excluded.generated_at",
+  ).bind(scope, row.text, row.llm, row.model, row.fingerprint, row.guard, new Date().toISOString()).run();
+}
+
 async function refreshFlowsSummary(env, at = Date.now()) {
   if (!env.DB) return;
   await ensureFlowsTables(env);
@@ -1464,6 +1474,13 @@ async function refreshFlowsSummary(env, at = Date.now()) {
   if (stored === null) return;
   let index;
   try { index = JSON.parse(stored.payload); } catch { return; }
+  const day = FLOWS_DAY.dayOn(env) ? FLOWS_DAY.storedDay(index && index.story) : null;
+  if (day) {
+    const key = "day|" + day.session + "|" + FLOWS_ASK.summaryFingerprint([{ id: "day", say: day.text }]);
+    if (!served || served.fingerprint !== key) await writeBoardSummary(env, "board", { text: day.text, llm: 0, model: null, fingerprint: key, guard: null }).catch(() => {});
+    await markStamp();
+    return;
+  }
   index = (await briefWithLive(env, index)).index;
   const facts = Array.isArray(index && index.facts) ? index.facts : [];
   if (!facts.length) return;
@@ -1488,12 +1505,7 @@ async function refreshFlowsSummary(env, at = Date.now()) {
   const sessionModel = served !== null && Number(served.llm) === 1 && typeof served.generated_at === "string" &&
     Date.parse(served.generated_at) >= Number(brief.updated_at);
   const write = async (text, llm, model, guard) => {
-    await env.DB.prepare(
-      "INSERT INTO flows_ai_summary (scope, text, llm, model, fingerprint, guard, generated_at) " +
-      "VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(scope) DO UPDATE SET " +
-      "text=excluded.text, llm=excluded.llm, model=excluded.model, " +
-      "fingerprint=excluded.fingerprint, guard=excluded.guard, generated_at=excluded.generated_at",
-    ).bind(!llm && sessionModel ? "gen:board" : "board", text, llm ? 1 : 0, model, fingerprint, guard, new Date().toISOString()).run();
+    await writeBoardSummary(env, !llm && sessionModel ? "gen:board" : "board", { text, llm: llm ? 1 : 0, model, fingerprint, guard });
     await markStamp();
   };
 
