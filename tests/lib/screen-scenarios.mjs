@@ -898,7 +898,7 @@ async function phone(browser, o) {
   await drag(grip, [grip[0], grip[1] + 240]);
   await until(page, () => !document.getElementById("scSheet").open, null, "a pull closes the sheet", b.bad);
   await until(page, () => window.__heard.some((x) => / popstate /.test(x)), null, "and takes its own step of history back", b.bad);
-  await page.waitForTimeout(600);
+  await page.waitForTimeout(100);
   await quiet(page);
   await page.locator('#scRows tr[aria-rowindex="3"]').tap();
   await quiet(page);
