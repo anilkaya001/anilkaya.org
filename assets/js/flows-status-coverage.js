@@ -138,8 +138,14 @@
     const key = JSON.stringify([parts, total]);
     if (el.dataset.key === key) return;
     el.dataset.key = key;
-    el.replaceChildren(...parts.filter((p) => p.n > 0).map((p) => h("i", { style: { "--w": String(p.n), "--b": String(p.b) }, "data-s": p.bad ? "bad" : p.none ? "none" : null, title: whole(p.n) + " " + p.name }, p.n / total > 0.14 ? h("span", null, p.name) : null)));
+    el.replaceChildren(...parts.filter((p) => p.n > 0).map((p) => h("i", { style: { "--w": String(p.n), "--b": String(p.b) }, "data-s": p.bad ? "bad" : p.none ? "none" : null, title: whole(p.n) + " " + p.name }, p.n / total > 0.14 ? h("span", { "data-n": p.name, "data-w": p.word || "" }) : null)));
+    worded(el);
   }
+
+  function worded(el) {
+    for (const n of el.querySelectorAll("span")) for (const word of [n.dataset.n, n.dataset.w, ""]) { n.textContent = word; if (n.scrollWidth <= n.clientWidth) break; }
+  }
+  if (typeof ResizeObserver === "function") new ResizeObserver(() => worded($("kNames"))).observe($("kNames"));
 
   function coverage() {
     const r = state().D.cover, meta = okBody("meta"), sessionDate = meta && meta.sessionDate ? String(meta.sessionDate) : null, full = $("stCover"), now = Date.now(), none = $("kStoreNone"), c = r && r.ok ? r.body.coverage : null;
@@ -169,7 +175,7 @@
     if (!meta || !meta.generatedAt) { bar.replaceChildren(); delete bar.dataset.key; $("kNightMeta").textContent = ""; unread(says, "The nightly record", meta ? "no run has been published yet" : whyOf("meta")); return; }
     const universe = num(meta.universe), cards = cardsOf(meta), built = cards.total, hl = meta.health || null, stages = Array.isArray(meta.stages) ? meta.stages : [], bad = stages.filter((x) => x && x.status && x.status !== "ok" && x.status !== "done" && x.status !== "skipped"), boards = num(meta.cardsBuilt) || 0, turned = meta.deepen ? num(meta.deepen.built) || 0 : 0, cross = num(meta.crossSectionCards) || 0, failed = num(meta.cardsFailed) || 0;
     const rest = Math.max(0, (universe || 0) - boards - turned - cross - failed);
-    strip(bar, [{ n: boards, name: "boards and focus", b: 1 }, { n: turned, name: "read in rotation", b: 0.5 }, { n: cross, name: "cross-section", b: 0.35 }, { n: failed, name: "failed", bad: true }, { n: rest, name: "no card", none: true }], Math.max(1, universe || boards + turned + cross + failed));
+    strip(bar, [{ n: boards, name: "boards and focus", word: "boards", b: 1 }, { n: turned, name: "read in rotation", word: "rotation", b: 0.5 }, { n: cross, name: "cross-section", word: "cross", b: 0.35 }, { n: failed, name: "failed", bad: true }, { n: rest, name: "no card", word: "none", none: true }], Math.max(1, universe || boards + turned + cross + failed));
     $("kNightMeta").textContent = built === null ? "" : whole(built) + (universe ? " of " + whole(universe) + " have a card" : " cards");
     const pair = (name, value, why, tone) => h("div", { "data-s": tone || null }, h("dt", null, name), h("dd", { title: why || null }, value)), x = deep.x || {}, first = hl && Array.isArray(hl.first) ? hl.first : [];
     fill(says, h("dl", { class: "sw-kv" },

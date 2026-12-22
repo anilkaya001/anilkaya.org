@@ -22,7 +22,7 @@
 .dk-note { display: grid; gap: 2px; margin: 0 0 8px; color: var(--label-2); font: 400 12px / 1.4 var(--font-text); }
 .dk-bar { display: flex; align-items: center; gap: 8px 12px; min-width: 0; min-height: 32px; margin-bottom: 12px; }
 .dk-find { display: flex; flex: none; align-items: center; height: 32px; padding: 0 4px 0 12px; border-radius: 10.4px; corner-shape: superellipse(1.6); background: var(--fill-4); }
-.dk-find:focus-within { outline: var(--focus-ring); outline-offset: 0; }
+.dk-find:has(input:focus-visible) { outline: var(--focus-ring); outline-offset: 0; }
 .dk .dk-find input { width: 96px; min-width: 0; height: 100%; padding: 0; border: 0; outline: none; background: none; color: var(--label-1); font: 500 13px / 1 var(--font-text); }
 .dk .dk-find input::placeholder { color: var(--label-3); font-weight: 400; }
 .dk .dk-find .desk-add { height: 24px; padding: 0 8px; border: 0; background: none; color: var(--label-2); font: 400 12px / 1 var(--font-text); cursor: pointer; }
