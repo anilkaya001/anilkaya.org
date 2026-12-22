@@ -165,7 +165,7 @@ const GROUPS = Object.freeze([
     ["Rotation", "/flows/rotation/", "Which funds lead and fade", rotation, "hasRotation"],
   ]],
   ["Which names stand out?", [
-    ["Screener", "/flows/screen/", "Every name against every measure", screen, "hasScreen"],
+    ["Screener", "/flows/screen/", "Every name, every measure", screen, "hasScreen"],
     ["Bullish", "/flows/long/", "Names that lean up, ranked", () => board(1)],
     ["Bearish", "/flows/short/", "Names that lean down, ranked", () => board(-1)],
     ["Watchlist", "/flows/watch/", "Names close to a side", watch],
@@ -181,7 +181,7 @@ const GROUPS = Object.freeze([
     ["Political", "/flows/political/", "What Congress disclosed", political],
   ]],
   ["How would I trade it?", [
-    ["Strategy", "/flows/strategy/", "Structures against your view", strategy],
+    ["Strategy", "/flows/strategy/", "Structures for your view", strategy],
     ["Premium desk", "/flows/desk/", "What selling premium pays", desk],
   ]],
   ["What does it add up to?", [

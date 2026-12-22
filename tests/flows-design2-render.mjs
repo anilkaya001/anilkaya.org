@@ -122,7 +122,7 @@ const routes = (rows) => {
 };
 const PATHS = ["/flows/login/", ...FLOWS_PAGE_SLUGS.map((s) => "/flows/" + (s ? s + "/" : "")), ...FLOWS_PUBLIC_SLUGS.map((s) => "/flows/" + s + "/")];
 
-const NEW_ALONE = ["/flows/screen/"], NAME_ALL = ["/flows/atlas/", "/flows/about/"];
+const NEW_ALONE = ["/flows/screen/"];
 const FIN = /\n  <i hidden data-defer="fin" data-src="[^"]+" data-css="[^"]+" id="ftFin"><\/i>/;
 
 async function routeFailures(rows) {
@@ -156,7 +156,8 @@ async function routeFailures(rows) {
         if ((key === "ticker" && all !== base) !== fin) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 ${fin ? "declared the financials group off a name's page" : "served a name's page without its financials group"}`);
         if (bento ? homeFrame(undo(plain)) !== homeFrame(base) || plain.includes('id="hmAlerts"') || plain.includes('id="ccVerdict"') : undo(plain).replace(FIN, "") !== base) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 changed more than the attribute, the links, the rail's pin, on Home the stage, its title and its own files and, on a name's page, the financials group`);
         if (plain.includes("/flows/screen/")) fails.push(`${pathname} as ${user}: the Screener is named with its own switch off`);
-        if (NAME_ALL.includes(pathname) ? !all.replace(SCREENER, "").includes('href="/flows/screen/"') : all.replace(SCREENER, "") !== plain) fails.push(`${pathname} as ${user}: the Screener's switch did not add its row in the rail and its place among all pages, and nothing else`);
+        const rest = all.replace(SCREENER, ""), named = pathname === "/flows/about/" || (pathname === "/flows/atlas/" && user !== null);
+        if (named ? rest === plain || !rest.includes(">Screener<") : rest !== plain) fails.push(`${pathname} as ${user}: the Screener's switch did not add its row in the rail and its place among all pages, and nothing else`);
         if (listed && all.includes('id="fxSide"') !== SCREENER.test(all)) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 ${SCREENER.test(all) ? "names the Screener on a page with no rail" : "left the Screener out of the rail"}`);
         if (listed && all.includes('id="fxSide"') !== PIN.test(all)) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 ${PIN.test(all) ? "pinned a page with no rail" : "left a rail without its pin"}`);
         const mine = await call(pathname, user, { ...OPEN, FLOWS_DESIGN: "owner" });

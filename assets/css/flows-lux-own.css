@@ -243,6 +243,10 @@
   .flows-body[data-lux="1"] #lTime { grid-template-columns: minmax(0, 1fr); }
   .flows-body[data-lux="1"] .am-t > span { min-height: 27px; }
 }
+@media (min-width: 768px) and (max-width: 1199.98px) {
+  .flows-body[data-lux="1"] :is(.am-q > h2, .am-t) { padding-inline: 8px; }
+  .flows-body[data-lux="1"] .am-q[data-span="1"] > h2 { white-space: normal; text-wrap: balance; }
+}
 @media (max-width: 1099.98px) {
   .flows-body[data-lux="1"] .pw { grid-template-columns: minmax(0, 1fr); }
   .flows-body[data-lux="1"] .pw .pw-names { display: none; }
