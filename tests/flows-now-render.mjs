@@ -190,7 +190,7 @@ async function linkProblems(files = {}) {
     await w.page.waitForTimeout(700);
     if ((await peer.got()).length) bad.push("the peer's own choice was sent back to it");
     const U = v.rows.find((r) => !r.nm.startsWith(T)).nm.slice(0, 6);
-    await w.page.evaluate((t) => [...document.querySelectorAll("#pwHost .lx-tr")].find((r) => r.querySelector('.lx-tc[data-k="t"]').textContent.includes(t)).querySelector(".lx-go").click(), U);
+    await w.page.evaluate((t) => [...document.querySelectorAll("#pwHost .lx-tb .lx-tr")].find((r) => r.querySelector('.lx-tc[data-k="t"]').textContent.includes(t)).querySelector(".lx-go").click(), U);
     await w.page.waitForTimeout(900);
     const got = (await peer.got()).filter((m) => m && m.s);
     if (got.length !== 1 || !got[0].s.A || got[0].s.A.value !== U) bad.push("a row pressed in a popped window reached the peer as " + JSON.stringify(got).slice(0, 160));

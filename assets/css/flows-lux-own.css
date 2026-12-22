@@ -311,6 +311,7 @@
   .flows-body[data-lux="1"] .ow .ui-mod-h .ui-seg-i::after { content: ""; position: absolute; inset: 50% 0 auto; height: 44px; translate: 0 -50%; }
   .flows-body[data-lux="1"] .ow :is(.ow-clear, .pw-more, .st-more, .st-again)::after { content: ""; position: absolute; inset: 50% 0 auto; height: 44px; translate: 0 -50%; }
   .flows-body[data-lux="1"] .ow :is(.ow-clear, .pw-more, .st-more, .st-again) { position: relative; }
+  .flows-body[data-lux="1"] .st-title .st-again { z-index: 1; }
   .flows-body[data-lux="1"] .sw-card > .pw-more { margin-bottom: 0; }
 }
 @media (max-width: 767.98px) and (pointer: coarse) {
