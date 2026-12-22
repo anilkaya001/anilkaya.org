@@ -1,0 +1,84 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
+import { mathsKey } from "./compose.mjs";
+import { ROOT, courseDir, courseIds, filesOf, readText } from "./files.mjs";
+import { loadMaths, saveMaths, setMissing } from "./maths-file.mjs";
+import { formulaWidths, newRules, plainRules } from "./rules.mjs";
+import { eachInline, formulasOf, readCourse } from "./source.mjs";
+
+const args = process.argv.slice(2), flags = new Set(args.filter((a) => a.startsWith("--"))), [name, only] = args.filter((a) => !a.startsWith("--"));
+const known = ["--run", "--all", "--refs", "--quiet", "--help"];
+if (!name || flags.has("--help") || [...flags].some((f) => !known.includes(f))) {
+  console.log("node scripts/lab/check.mjs <course or folder> [module] [--run] [--all] [--refs]\n\n" +
+    "  without a flag   grammar, ids, skills, formulas, words: under a second\n  --run            runs every python block that changed since proof.json (needs LAB_PYTHON)\n" +
+    "  --run --all      runs all of them again\n  --refs           asks OpenAlex for the references that changed (with --all: for every one)\n\ncourses: " + courseIds().join(" "));
+  process.exit(2);
+}
+const from = performance.now();
+const dir = courseDir(name);
+if (!dir) { console.error(`no course and no folder "${name}": ${courseIds().join(", ")}`); process.exit(2); }
+
+const { course, problems } = readCourse(filesOf(dir), dir);
+const notes = [];
+const stages = course.modules.flatMap((module) => module.stages);
+const chosen = only ? course.modules.filter((m) => m.id === only || path.basename(m.file) === only || path.basename(m.file, ".md") === only || m.id === `${course.id}-${only}`) : course.modules;
+if (only && !chosen.length) { console.error(`${course.id} has no module "${only}": ${course.modules.map((m) => m.id).join(", ")}`); process.exit(2); }
+const inHouse = path.dirname(dir) === path.join(ROOT, "courses");
+for (const file of course.missing) (inHouse ? problems.push({ file: path.join(dir, file), line: 1, text: "this file is missing" }) : notes.push(`${file} is not in this folder yet`));
+if (course.gap) (inHouse ? problems.push({ file: course.gap.file, line: 1, text: `module ${course.gap.place} without the one before it` }) : notes.push(`only ${course.modules.map((m) => m.place).join(", ")} of the modules are in this folder`));
+
+const mine = new Set(chosen.map((m) => m.file));
+const picked = chosen.flatMap((m) => m.stages);
+const { isMoved, oldOf, pinned } = await import("./moved.mjs");
+problems.push(...pinned(course));
+const owed = [], advice = [];
+for (const stage of picked) {
+  problems.push(...plainRules(stage));
+  if (isMoved(course.id, stage)) { owed.push(stage); continue; }
+  const got = newRules(stage, oldOf(course.id, stage.id));
+  problems.push(...got.problems); advice.push(...got.advice);
+}
+for (const skill of course.skills) for (const v of skill.variants) { problems.push(...plainRules(v)); const got = newRules(v); problems.push(...got.problems); advice.push(...got.advice); }
+const poor = course.skills.filter((skill) => !skill.variants.length);
+
+const mathsFile = path.join(dir, "maths.json"), maths = loadMaths(mathsFile);
+const all = [...stages, ...course.skills.flatMap((s) => s.variants)];
+const wanted = all.flatMap((stage) => formulasOf(stage).map((f) => ({ ...f, file: stage.file })));
+const set = await setMissing(maths, wanted, (f, text) => problems.push({ file: f.file, line: f.n, text }));
+if (set.waiting) notes.push(`${set.waiting} formulas wait to be set: npm ci --prefix scripts/lab/typeset`);
+for (const stage of picked) problems.push(...formulaWidths(stage, maths, mathsKey));
+if (!problems.some((p) => /never closes|does not open/.test(p.text))) {
+  const keep = new Set(wanted.map((f) => mathsKey(f.tex, f.display)));
+  for (const key of Object.keys(maths.formulas)) if (!keep.has(key)) delete maths.formulas[key];
+  if (wanted.length && saveMaths(mathsFile, maths)) notes.push(`maths.json: ${Object.keys(maths.formulas).length} formulas, ${set.made} set now`);
+}
+
+const { checkLinks, checkFigures } = await import("./places.mjs");
+for (const stage of picked) {
+  eachInline(stage, (node) => { if (node.t === "a") { const got = checkLinks(node.href); if (got.wrong) problems.push({ file: stage.file, line: node.n, text: got.wrong }); else if (got.note) notes.push(`${path.basename(stage.file)}:${node.n}: ${got.note}`); } });
+  if (stage.figure) { const note = checkFigures(stage.figure); if (note) notes.push(`${path.basename(stage.file)}:${stage.at.figure}: ${note}`); }
+}
+
+let proof = null;
+if (flags.has("--run") || existsSync(path.join(dir, "proof.json"))) {
+  const { prove, stale } = await import("./prove.mjs");
+  if (flags.has("--run") && !problems.some((p) => mine.has(p.file) && /python|slider|block/.test(p.text))) {
+    proof = await prove({ course, stages: picked, every: stages, dir, all: flags.has("--all"), say: (stage, n, text) => problems.push({ file: stage.file, line: n, text }), note: (text) => notes.push(text) });
+  } else {
+    const old = stale(dir, picked);
+    if (old.length) notes.push(`${old.length} of ${picked.length} stages have python that has not run as it stands: --run`);
+  }
+} else if (picked.some((s) => s.code || s.template || s.starter || s.checks?.length)) notes.push("no python has run yet: --run");
+
+const { checkRefs, unseen } = await import("./refs.mjs");
+if (flags.has("--refs")) { const got = await checkRefs(course, { all: flags.has("--all") }); problems.push(...got.problems); notes.push(...got.notes); }
+else if (course.refs.length) { const { loadProof } = await import("./prove.mjs"); const open = unseen(course, loadProof(dir)); if (open.length) notes.push(`${open.length} of ${course.refs.length} references were not looked up as they stand: --refs`); }
+
+const shown = problems.filter((p) => !only || mine.has(p.file) || /(course|skills|refs)\.md$/.test(p.file)).sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
+const place = (p) => `${path.relative(process.cwd(), p.file).startsWith("..") ? path.basename(p.file) : path.relative(process.cwd(), p.file)}:${p.line}: ${p.text}`;
+for (const p of shown) console.log(place(p));
+if (!flags.has("--quiet")) { for (const p of advice) console.log(`  could be better  ${place(p)}`); for (const n of notes) console.log(`  note  ${n}`); }
+if (owed.length) console.log(`  owed  ${owed.length} stages still have their old words: ${owed.slice(0, 4).map((s) => s.id).join(", ")}${owed.length > 4 ? " …" : ""}`);
+if (poor.length) console.log(`  owed  ${poor.length} skills have no questions of their own: ${poor.slice(0, 3).map((s) => s.id).join(", ")}${poor.length > 3 ? " …" : ""}`);
+console.log(`${shown.length ? `${shown.length} to repair` : "nothing to repair"}: ${chosen.length} modules, ${picked.length} stages, ${wanted.length} formulas${proof ? `, ${proof.ran} python blocks run, ${proof.kept} unchanged` : ""} in ${((performance.now() - from) / 1000).toFixed(1)} s`);
+process.exit(shown.length ? 1 : 0);
