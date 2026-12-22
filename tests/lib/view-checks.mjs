@@ -128,6 +128,10 @@ export async function picture(page, want, kind, label = kind, { live = null, pic
   const out = [], { law, view } = want, F = law.F, q = (S) => law.pdf(Math.log(S / F)) / S, p = (S) => viewPdf(law, view, Math.log(S / F)) / S, top = got.at.reduce((v, [S, m]) => (q(S) > v[0] ? [q(S), m / q(S)] : v), [0, 0])[1], y = (v) => got.L.payTop + (got.sc.hi - v) / (got.sc.hi - got.sc.lo) * (got.L.payBot - got.L.payTop), hold = (v) => Math.min(got.L.payBot + 90, Math.max(got.L.payTop - 90, v));
   for (const [S, m, u] of got.at) { if (!near(m, q(S) * top, 2.4)) out.push(`${label}: the options' curve stands ${m.toFixed(1)} px at ${S.toFixed(2)}, its density says ${(q(S) * top).toFixed(1)}`); if (!near(u, p(S) * top, 2.4)) out.push(`${label}: the white curve stands ${u.toFixed(1)} px at ${S.toFixed(2)}, its density says ${(p(S) * top).toFixed(1)}`); }
   if (!near(got.sum, got.count, got.count * 4e-3 + 1)) out.push(`${label}: ${got.sum.toFixed(1)} lights stand for ${got.count} outcomes`);
+  for (const [side, tail] of [["left", viewCdf(law, view, Math.log(got.span[0] / F))], ["right", 1 - viewCdf(law, view, Math.log(got.span[1] / F))]]) {
+    const n = got.count * tail, said = got.texts.filter((t) => t[0] === "more-" + side).map((t) => Number(/\d+/.exec(t[1])[0]));
+    if (said.length > 1 || (n >= 1.5 && !said.length) || (said.length && Math.abs(said[0] - n) > 1.6)) out.push(`${label}: ${n.toFixed(1)} of ${got.count} outcomes lie past the ${side} edge and the picture says ${said.length ? said : "nothing"}`);
+  }
   const c = kind === "market" ? null : want.cards[pick];
   if (c) {
     const cost = crossed(c.legs) * 100, w = worth(law, view, c.legs), W = w.risk / w.share, lo = F * Math.exp(law.lo), hi = F * Math.exp(law.hi);

@@ -186,8 +186,8 @@
       for (const [side, count] of [["left", o.set.below], ["right", o.set.above]]) {
         const v = Math.round(count);
         if (v < 1) continue;
-        const left = side === "left", text = left ? "\u2190 " + v + " more" : v + " more \u2192", w = wide(text) + 8, y0 = (left ? Math.min(at(yours, 0), at(yours, w)) : Math.min(at(yours, L.W), at(yours, L.W - w))) - o.pitch;
-        put({ text, x: left ? 0 : L.W, y: Math.min(L.base - 8, y0 - 6), anchor: left ? "start" : "end", cls: "lx-tx-3", id: "more-" + side }, [market, yours]);
+        const left = side === "left", text = left ? "\u2190 " + v + " more" : v + " more \u2192", w = wide(text) + 8, over = (...lines) => Math.min(L.base - 8, Math.min(...lines.flatMap((ys) => [0, w / 2, w].map((d) => at(ys, left ? d : L.W - d)))) - o.pitch - 6), both = over(yours, market);
+        put({ text, x: left ? 0 : L.W, anchor: left ? "start" : "end", cls: "lx-tx-3", id: "more-" + side }, [market, yours], [over(yours), both, both - 14].map((y) => ({ y })));
       }
       if (o.hover !== null) { const x = xOf(o.hover); rules.push({ cls: "vw-hover", d: `M${f1(x)} ${L.top - 14}V${L.foot}` }); }
       write(under, rules, "path");
