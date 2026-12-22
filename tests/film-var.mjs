@@ -31,6 +31,9 @@ function judge(own, whole = false) {
   t(w.first.every((r, k) => all(col(d.draws(3)[k]), r, 1e-8)), "a history re-made from the same surprises gives the ripple statsmodels fits to it");
   const at = [0, 9, 19, 29, 38];
   for (const [m, k] of [["25", 0], ["1000", 5]]) t(w.fans[m].every((row, c) => row.every((v, q) => near(d.fan(k)[c * 39 + at[q]], v, 1e-6))), `the band of ${m} refits is numpy's, quarter by quarter`);
+  const spread = (ms) => { const pen = own.draw("band", SIZES.desk, ms), g = pen.groups.get("fan0").at, y = (q) => pen.f[g[q * H + 9] * F + 1]; return y(0) - y(38); }, full = (k) => d.fan(k)[9 * 39 + 38] - d.fan(k)[9 * 39], count = (ms) => own.text("band", ms).figure;
+  t(own.pic("band").drive.go.slice(1).every(([ms, k]) => count(ms) === fixed(own.film.MARKS[k]) && near(spread(ms) / spread(9500), full(k) / full(5), 1e-3)), "whenever the count rests, the band is made of that many refits");
+  t(Array.from({ length: 48 }, (_, i) => i * 200).every((ms) => spread(ms) < 0.05 || count(ms) !== "0"), "no band stands open while the count still says zero");
   t(d.agree() === w.below && own.text("band").say.startsWith("For " + w.below + " quarters") && own.text("band").figure === "1,000", "the band stays below zero for as long as the sentence says");
   for (const q of [0, 3, 9, 24]) { const l = own.text("band", undefined, { q }), row = w.fans["1000"][q]; t(l.figure === signed(w.irf[q][2], 2) && l.say.includes(fixed(row[0], 2) + " and " + fixed(row[4], 2)), `the band read at quarter ${q}`); }
   for (let k = 0; k <= 12; k++) t(own.text("series", undefined, { lag: k }).figure === fixed(w.echoes[k], 2), `slid by ${k} quarters it prints their correlation`);
@@ -65,6 +68,7 @@ const PLANTS = [
   ["re-made histories that begin at zero", "out.set(y.subarray(0, 3));", "out.fill(0);"],
   ["surprises drawn series by series", "const k = 3 * pick(n); for (let i = 0; i < 3; i++) out[3 * t + i] = next(q, out, t, i) + u[k + i];", "for (let i = 0; i < 3; i++) out[3 * t + i] = next(q, out, t, i) + u[3 * pick(n) + i];"],
   ["a band of 90%", "math.quantile(v, (q + 1) / 40, true)", "math.quantile(v, 0.05 + 0.9 * q / 38, true)"],
+  ["a band that opens before a history is re-made", "MARKS[clamp(Math.ceil(s.go - 1e-6), 0, 5)]", "s.go < 0 ? 0 : MARKS[clamp(Math.floor(s.go + 1e-6), 0, 5)]"],
   ["a band counted from the pull itself", "let h = 1; while (h <= H && f[h * FAN + FAN - 1] < 0) h++; return h - 1;", "let h = 1; while (h <= H && f[h * FAN + FAN - 1] < 0) h++; return h;"],
   ["output matched with the earlier rate", "corr(rows.slice(0, rows.length - k).map((y) => y[0]), rows.slice(k).map((y) => y[2]))", "corr(rows.slice(k).map((y) => y[0]), rows.slice(0, rows.length - k).map((y) => y[2]))"],
   ["parts that leave out the constant", "s.sum = [s.est.c[0]];", "s.sum = [0];"],

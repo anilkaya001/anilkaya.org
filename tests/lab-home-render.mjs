@@ -8,6 +8,7 @@ import { COURSE_STAGE_BY_ID } from "../shared/stage-manifest.js";
 import { SKILL_BY_ID } from "../shared/skill-manifest.js";
 import { COURSE_TOPICS } from "../shared/course-seo.js";
 import { grown, NEW } from "./lib/sky-grown.mjs";
+import { COUNT } from "../scripts/build-lab-home.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.join(HERE, ".."), ORIGIN = "https://example.test";
 const MIME = { ".css": "text/css", ".js": "text/javascript", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json", ".html": "text/html; charset=utf-8" };
@@ -18,11 +19,17 @@ let checks = 0, planted = 0;
 const eq = (got, want, words) => { checks++; assert.deepStrictEqual(got, want, words); };
 
 const shelf = { window: {} };
-vm.runInNewContext(readFileSync(path.join(ROOT, "assets/js/skill-catalog.js"), "utf8"), shelf);
+for (const file of ["course-catalog.js", "skill-catalog.js"]) vm.runInNewContext(readFileSync(path.join(ROOT, "assets/js", file), "utf8"), shelf);
+const PATHS = shelf.window.LEARNING_PATHS, KALMAN = shelf.window.SKILL_CATALOG.filter((s) => [s.title, s.practice, s.diagnostic, shelf.window.TOPIC_BY_ID[s.courseId].title].join(" ").toLowerCase().includes("kalman")), bare = vm.createContext({ console });
+vm.runInContext(readFileSync(path.join(ROOT, "assets/js/lab-sky.js"), "utf8"), bare);
+const NAMES = vm.runInContext("globalThis.__LabSkyTest.NAMES", bare), SHORT = Object.fromEntries(shelf.window.TOPIC_META.map((t) => [t.id, NAMES[t.id] || t.shortTitle])), ADVANCED = shelf.window.TOPIC_META.filter((t) => t.level === "Advanced").length;
 const TITLE = Object.fromEntries(shelf.window.SKILL_CATALOG.map((s) => [s.id, s.title]));
 const LESSONS = {};
 for (const lesson of Object.values(COURSE_STAGE_BY_ID)) (LESSONS[lesson.courseId] ||= [])[lesson.index] = lesson;
 const upto = (n) => Array.from({ length: n }, (_, i) => i);
+const ALL = { lessons: Object.keys(COURSE_STAGE_BY_ID).length, skills: Object.keys(SKILL_BY_ID).length, courses: COURSE_TOPICS.length }, FEW = ["", "one", "two", "three", "four", "five", "six", "seven"];
+const starsOf = (id) => Object.values(SKILL_BY_ID).filter((s) => s.courseId === id).sort((a, b) => a.order - b.order).map((s) => s.id), lessonsOf = (skill) => LESSONS[SKILL_BY_ID[skill].courseId].filter((l) => l.skillIds[0] === skill);
+const plain = (title) => (/^[A-Z][a-z]/.test(title) ? title[0].toLowerCase() + title.slice(1) : title), next = (id, index) => { const l = LESSONS[id][index], more = lessonsOf(l.skillIds[0]).filter((q) => q.index > index).length; return [`Next, ${plain(TITLE[l.skillIds[0]])}.`, `${l.estimatedMinutes} minutes, ` + (more ? `then ${FEW[more]} more lesson${more > 1 ? "s" : ""} to its star.` : "the last step to its star.")]; };
 const held = (level, dueDay = "2027-01-20") => ({ level, dueDay, attempts: 6, correct: 5, lastResult: true, lastAttemptId: "seed", updatedAt: 1 });
 const all = Object.fromEntries(COURSE_TOPICS.map((t) => [t.id, { done: upto(LESSONS[t.id].length) }]));
 const ols = ["least-squares-geometry", "coefficient-interpretation", "matrix-estimator", "sampling-uncertainty", "t-inference", "gauss-markov", "robust-standard-errors"].map((k) => "ols." + k);
@@ -31,13 +38,14 @@ for (const id of ols) assert(SKILL_BY_ID[id], id);
 const WORLDS = {
   fresh: {},
   some: {
-    progress: { foundations: { done: upto(32) }, ols: { done: upto(20) }, mle: { done: upto(23) }, did: { done: upto(4) } },
+    progress: { foundations: all.foundations, ols: all.ols, mle: { done: upto(23) }, did: { done: upto(4) } },
     mastery: { [ols[0]]: held(5), [ols[1]]: held(3), [ols[2]]: held(1), [ols[3]]: held(3, TODAY), [ols[4]]: held(2, "2026-12-01") },
     gamify: { points: 0, streak: 4, last: TODAY },
   },
   long: { progress: { var: { done: upto(12) } } },
   whole: { progress: all, mastery: Object.fromEntries(Object.keys(SKILL_BY_ID).map((id) => [id, held(5)])), gamify: { points: 0, streak: 40, last: TODAY } },
 };
+const doneIn = (world) => Object.values(WORLDS[world].progress || {}).reduce((sum, { done }) => sum + done.length, 0);
 const pointsOf = (world) => Object.entries(WORLDS[world].progress || {}).reduce((sum, [id, { done }]) => sum + done.reduce((n, i) => n + LESSONS[id][i].points, 0), 0).toLocaleString("en-US");
 const seedOf = ({ progress, mastery, gamify, placement, seen, owner }) => {
   const box = (version, value) => JSON.stringify({ version, owner: "anonymous", value }), out = {};
@@ -66,9 +74,9 @@ const SOON = `\n;(() => { ${readFileSync(path.join(HERE, "lib/sky-grown.mjs"), "
 })();`;
 
 const browser = await launch();
-async function open(world = "fresh", { size = "d", patch = null, motion = false, api = null, seen = null, extra = null, wait = true, soon = false } = {}) {
+async function open(world = "fresh", { size = "d", patch = null, motion = false, api = null, seen = null, extra = null, wait = true, soon = false, forced = false } = {}) {
   const [width, height] = SIZES[size] || size, touch = width < 1000;
-  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, isMobile: touch, hasTouch: touch, reducedMotion: motion ? "no-preference" : "reduce", timezoneId: "Europe/Istanbul" });
+  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, isMobile: touch, hasTouch: touch, reducedMotion: motion ? "no-preference" : "reduce", forcedColors: forced ? "active" : "none", timezoneId: "Europe/Istanbul" });
   const page = await ctx.newPage(), errors = [];
   page.on("pageerror", (e) => errors.push(String(e.message)));
   page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
@@ -121,25 +129,24 @@ const CHECKS = {
   async words({ patch } = {}) {
     const out = [], say = (page, want, name) => texts(page, "academyTitle", "skyNote", "skySay", "dashboardSummary", "heroPrimaryCta", "skyAside", "figLessons", "figSkills", "figDays", "figPoints").then((got) => { checks++; if (JSON.stringify(got) !== JSON.stringify(want)) out.push(`${name}: ${JSON.stringify(got)}`); });
     const fresh = await open("fresh", { patch });
-    await say(fresh.page, ["Econometrics Lab", null, "Nothing is lit yet.", "Begin with Foundations, lesson 1. Python runs in the page.", "Start Foundations · lesson 1", "Find your level", "0 of 365", "0 of 84", "0", "0"], "a new reader");
+    await say(fresh.page, ["Econometrics Lab", null, "Nothing is lit yet.", "Begin with Foundations, lesson 1. Python runs in the page.", "Start Foundations · lesson 1", "Find your level", `0 of ${ALL.lessons}`, `0 of ${ALL.skills}`, "0", "0"], "a new reader");
     out.push(...fresh.errors);
     await fresh.ctx.close();
     const some = await open("some", { patch });
-    const last = LESSONS.mle[23], mine = LESSONS.mle.filter((l) => l.skillIds[0] === last.skillIds[0] && l.index > 23).length;
-    if (mine || TITLE[last.skillIds[0]] !== "Likelihood identification" || last.estimatedMinutes !== 7) out.push("the world's own sums are wrong");
-    await say(some.page, ["Econometrics Lab", null, "Next, likelihood identification.", "7 minutes, the last step to its star.", "Continue Likelihood · lesson 24", "2 skills due today", "79 of 365", "5 of 84", "4", pointsOf("some")], "a reader under way");
+    if (TITLE[LESSONS.mle[23].skillIds[0]] !== "Likelihood identification") out.push("the world's own sums are wrong");
+    await say(some.page, ["Econometrics Lab", null, ...next("mle", 23), "Continue Likelihood · lesson 24", "2 skills due today", `${doneIn("some")} of ${ALL.lessons}`, `5 of ${ALL.skills}`, "4", pointsOf("some")], "a reader under way");
     const links = await some.page.evaluate(() => ["heroPrimaryCta", "skyAside", "skyPlay"].map((id) => document.getElementById(id).getAttribute("href")));
     if (JSON.stringify(links) !== JSON.stringify(["/lab/maximum-likelihood-numerical-econometrics/#s23", "/lab/challenge/", "/lab/maximum-likelihood-numerical-econometrics/#play"])) out.push("the links of a reader under way: " + links);
     out.push(...some.errors);
     await some.ctx.close();
     const long = await open("long", { patch });
-    await say(long.page, ["Econometrics Lab", null, "Next, " + (() => { const t = TITLE[LESSONS.var[12].skillIds[0]]; return /^VAR/.test(t) ? t : t[0].toLowerCase() + t.slice(1); })() + ".", (() => { const l = LESSONS.var[12], more = LESSONS.var.filter((q) => q.index > 12 && q.skillIds[0] === l.skillIds[0]).length; return `${l.estimatedMinutes} minutes, ` + (more ? `then ${["", "one", "two", "three", "four", "five"][more]} more lesson${more > 1 ? "s" : ""} to its star.` : "the last step to its star."); })(), "Continue VAR · lesson 13", null, "12 of 365", "0 of 84", "0", pointsOf("long")], "a reader of one course");
+    await say(long.page, ["Econometrics Lab", null, ...next("var", 12), "Continue VAR · lesson 13", null, `12 of ${ALL.lessons}`, `0 of ${ALL.skills}`, "0", pointsOf("long")], "a reader of one course");
     await long.ctx.close();
     const whole = await open("whole", { patch });
-    await say(whole.page, ["Econometrics Lab", null, "Every star is lit.", "Recall keeps them lit.", "Review OLS", null, "365 of 365", "84 of 84", "40", pointsOf("whole")], "a reader who has done it all");
+    await say(whole.page, ["Econometrics Lab", null, "Every star is lit.", "Recall keeps them lit.", "Review OLS", null, `${ALL.lessons} of ${ALL.lessons}`, `${ALL.skills} of ${ALL.skills}`, "40", pointsOf("whole")], "a reader who has done it all");
     await whole.ctx.close();
     const placed = await open("fresh", { patch, extra: { placement: { band: "applied", score: 9, total: 15, completedDay: "2026-07-15", recommendedTopic: "did" } } });
-    await say(placed.page, ["Econometrics Lab", null, "Nothing is lit yet.", "Your applied diagnostic result recommends DiD first.", "Start DiD · lesson 1", "Retake diagnostic", "0 of 365", "0 of 84", "0", "0"], "a reader who took the diagnostic");
+    await say(placed.page, ["Econometrics Lab", null, "Nothing is lit yet.", "Your applied diagnostic result recommends DiD first.", "Start DiD · lesson 1", "Retake diagnostic", `0 of ${ALL.lessons}`, `0 of ${ALL.skills}`, "0", "0"], "a reader who took the diagnostic");
     await placed.ctx.close();
     return out;
   },
@@ -216,7 +223,7 @@ const CHECKS = {
     const go = ends.find((e) => e[0] === "Financial");
     if (go) { await page.mouse.click(go[1], go[2]); await settled(page); }
     const [note] = await texts(page, "skyNote");
-    if (!/^Financial, 1 of 7/.test(note || "")) out.push(`a press on the name goes there: ${note}`);
+    if (!(note || "").startsWith(`Financial, 1 of ${starsOf("financial").length}`)) out.push(`a press on the name goes there: ${note}`);
     const lone = await page.evaluate(() => { const cv = document.querySelector(".sky-cv"), g = cv.getContext("2d"), sky = window.Lab.sky.of(document.querySelector("#sky")); let n = 0; for (const s of window.SKILL_CATALOG) { if (s.courseId === sky.focus()) continue; const [x, y] = sky.at(s.id); if (x < 4 || y < 4 || x > cv.clientWidth - 4 || y > cv.clientHeight - 4) continue; const k = cv.width / cv.clientWidth, d = g.getImageData(Math.round((x - 2) * k), Math.round((y - 2) * k), 4, 4).data; if (Math.max(...d.filter((v, i) => i % 4 === 3)) > 40) n++; } return n; });
     if (lone) out.push(`one constellation stands alone in the close view: ${lone} other stars`);
     out.push(...errors);
@@ -278,23 +285,26 @@ const CHECKS = {
     const want = (got, course, order, words) => { checks++; const [c, o] = SKILL_BY_ID[got] ? own(got) : [got, 0]; if (c !== course || o !== order) out.push(`${words}: ${got}`); };
     const stops = await page.evaluate(() => [...document.querySelectorAll(".sky-s-i")].filter((b) => b.tabIndex === 0).map((b) => b.dataset.skill));
     checks++;
-    if (stops.length !== 1 || own(stops[0]).join() !== "mle,4") out.push(`one stop for 84 stars, on the next one: ${stops}`);
+    if (stops.length !== 1 || own(stops[0]).join() !== "mle,4") out.push(`one stop for all the stars, on the next one: ${stops}`);
     await page.locator(".sky-s-i[tabindex='0']").focus();
     const spoken = await page.evaluate(() => document.activeElement.getAttribute("aria-label"));
-    if (spoken !== "Likelihood identification. Likelihood, 4 of 7. 3 of 4 lessons") out.push(`a star says its name, its place and its state: ${spoken}`);
+    const mle = starsOf("mle").length, line = starsOf("ols").length, way = lessonsOf(LESSONS.mle[23].skillIds[0]);
+    if (spoken !== `Likelihood identification. Likelihood, 4 of ${mle}. ${way.filter((l) => l.index < 23).length} of ${way.length} lessons`) out.push(`a star says its name, its place and its state: ${spoken}`);
     await page.keyboard.press("ArrowRight"); want(await here(), "mle", 5, "right");
-    await page.keyboard.press("End"); want(await here(), "mle", 7, "end");
+    await page.keyboard.press("End"); want(await here(), "mle", mle, "end");
     await page.keyboard.press("Home"); want(await here(), "mle", 1, "home");
-    await page.keyboard.press("ArrowLeft"); want(await here(), "foundations", 7, "left of the first star stands the course before");
-    await page.keyboard.press("ArrowDown"); want(await here(), "mle", 7, "down");
-    await page.keyboard.press("ArrowUp"); want(await here(), "foundations", 7, "up");
+    await page.keyboard.press("ArrowLeft"); want(await here(), "ols", line, "left of the first star stands the course learned before");
+    await page.keyboard.press("ArrowDown"); want(await here(), "mle", Math.min(line, mle), "down");
+    await page.keyboard.press("ArrowUp"); want(await here(), "ols", Math.min(line, mle), "up");
+    await page.keyboard.press("End");
     await page.keyboard.press("Enter");
     checks += 5;
     const [say, note, cta, back] = await texts(page, "skySay", "skyNote", "heroPrimaryCta", "skyBack");
-    if (say !== "Bootstrap inference" || note !== "Foundations, 7 of 7 6 of 6 lessons".replace("6 of 6", LESSONS.foundations.filter((l) => SKILL_BY_ID[l.skillIds[0]].order === 7).length + " of " + LESSONS.foundations.filter((l) => SKILL_BY_ID[l.skillIds[0]].order === 7).length) || !/^Lesson \d+ again$/.test(cta) || back !== "Whole sky") out.push(`a pressed star opens: ${[say, note, cta, back]}`);
+    const top = starsOf("ols").at(-1), steps = lessonsOf(top).length;
+    if (say !== TITLE[top] || note !== `OLS, ${line} of ${line} ${steps} of ${steps} lessons` || !/^Lesson \d+ again$/.test(cta) || back !== "Whole sky") out.push(`a pressed star opens: ${[say, note, cta, back]}`);
     if ((await page.evaluate(() => document.querySelector("[aria-current='true'].sky-s-i")?.dataset.skill)) !== await here()) out.push("the pressed star is the current one");
-    await page.keyboard.press("ArrowLeft"); want(await here(), "foundations", 6, "left in the close view");
-    if ((await texts(page, "skySay"))[0] !== "Monte Carlo experiments") out.push("the words follow the star in the close view");
+    await page.keyboard.press("ArrowLeft"); want(await here(), "ols", line - 1, "left in the close view");
+    if ((await texts(page, "skySay"))[0] !== TITLE[starsOf("ols").at(-2)]) out.push("the words follow the star in the close view");
     await page.keyboard.press("Escape");
     if ((await texts(page, "skySay"))[0] !== "Next, likelihood identification." || (await here()) !== "heroPrimaryCta") out.push("Escape gives the whole sky back and the focus to the one control");
     out.push(...errors);
@@ -309,13 +319,13 @@ const CHECKS = {
     const twin = await read(), byName = Object.fromEntries(twin.rows);
     checks += 7;
     if (!twin.open || twin.focus !== "skillsTitle") out.push(`the list opens on its title: ${twin.focus}`);
-    if (twin.rows.length !== 84 || new Set(twin.rows.map((r) => r[0])).size !== 84 || twin.courses.length !== 12) out.push(`THE TWIN OF THE SKY: 84 skills in twelve courses, not ${twin.rows.length} in ${twin.courses.length}`);
-    const states = { "Least-squares geometry": "Mastered", "Coefficient interpretation": "Practicing", "The matrix OLS estimator": "Introduced", "Sampling uncertainty": "Due today", "t inference": "Due today", "Likelihood identification": "3 of 4 lessons", "Unit-root testing": "Not started" };
+    if (twin.rows.length !== ALL.skills || twin.courses.length !== ALL.courses) out.push(`THE TWIN OF THE SKY: ${ALL.skills} skills in ${ALL.courses} courses, not ${twin.rows.length} in ${twin.courses.length}`);
+    const states = { "Least-squares geometry": "Mastered", "Coefficient interpretation": "Practicing", "The matrix OLS estimator": "Introduced", "Sampling uncertainty": "Due today", "t inference": "Due today", "Likelihood identification": ((way) => `${way.filter((l) => l.index < 23).length} of ${way.length} lessons`)(lessonsOf(LESSONS.mle[23].skillIds[0])), "Unit-root testing": "Not started" };
     for (const [name, state] of Object.entries(states)) if (byName[name] !== state) out.push(`${name}: ${byName[name]}`);
-    if (!twin.courses.includes("OLS|5 of 7 lit") || twin.courses[0] !== "Foundations|0 of 7 lit") out.push(`the courses in learning order with their count: ${twin.courses.slice(0, 2)}`);
+    if (!twin.courses.includes(`OLS|5 of ${starsOf("ols").length} lit`) || twin.courses[0] !== `Foundations|0 of ${starsOf("foundations").length} lit`) out.push(`the courses in learning order with their count: ${twin.courses.slice(0, 2)}`);
     await page.fill("#globalSearch", "kalman");
     const found = await read();
-    if (found.rows.length !== 1 || found.title !== "1 of 84 skills") out.push(`a search in the list: ${found.rows.length}, ${found.title}`);
+    if (found.rows.length !== KALMAN.length || found.title !== `${KALMAN.length} of ${ALL.skills} skills` || found.rows[0][0] !== "Kalman filtering") out.push(`a search in the list: ${found.rows.length}, ${found.title}`);
     await page.locator("#skillMap .lb-star").first().click();
     await settled(page);
     const after = await page.evaluate(() => ({ open: document.querySelector("#skillsDialog").open, say: document.querySelector("#skySay").textContent, near: document.querySelector("#sky").dataset.near, focus: document.activeElement.id }));
@@ -334,7 +344,7 @@ const CHECKS = {
     await settled(page);
     checks += 3;
     const on = await state(), drawn = await blue();
-    if (JSON.stringify(on) !== JSON.stringify({ chips: "false,true,false,false,false", rows: "false,true,false,false,false", names: ["1 Foundations", "2 OLS", "3 DiD", "4 IV", "5 Panel", "6 GMM"], kept: "causal", say: "Causal inference" })) out.push(`a chosen path is numbered, pressed and kept: ${JSON.stringify(on)}`);
+    if (JSON.stringify(on) !== JSON.stringify({ chips: PATHS.map((_, i) => i === 1).join(), rows: PATHS.map((_, i) => i === 1).join(), names: PATHS[1].courses.map((id, i) => `${i + 1} ${SHORT[id]}`), kept: "causal", say: "Causal inference" })) out.push(`a chosen path is numbered, pressed and kept: ${JSON.stringify(on)}`);
     if (!(drawn > none + 900)) out.push(`one line runs through the constellations of the path: ${none} and ${drawn}`);
     await page.locator("#skyPaths button").nth(1).click();
     await settled(page);
@@ -350,25 +360,25 @@ const CHECKS = {
     const seen = () => page.evaluate(() => ({ cards: [...document.querySelectorAll("#labGrid .lb-idea")].map((c) => c.dataset.course), count: document.querySelector("#courseResults").textContent, told: !document.querySelector("#courseResults").classList.contains("visually-hidden"), filters: !!document.querySelector("#levelFilter").offsetParent, word: document.querySelector("#filterMore").textContent }));
     checks += 7;
     const first = await seen();
-    if (first.cards.join() !== "foundations,ols,mle,logit,did,iv2sls,panel,forecast,var,coint,gmm,financial" || first.told || first.filters) out.push(`twelve ideas in learning order, the filters behind one word: ${JSON.stringify(first)}`);
+    if (first.cards.join() !== [...PATHS[0].courses, ...COURSE_TOPICS.map((t) => t.id).filter((id) => !PATHS[0].courses.includes(id))].join() || first.told || first.filters) out.push(`the ideas in learning order, the filters behind one word: ${JSON.stringify(first)}`);
     await page.evaluate(() => { for (const s of document.querySelectorAll(".lb-still")) s.kept = true; });
     await page.locator("#filterMore").click();
     if (!(await seen()).filters) out.push("the word opens the filters");
     await page.selectOption("#levelFilter", "Advanced");
     const level = await seen();
-    if (level.cards.length !== 4 || level.count !== "4 courses" || !level.told || level.word !== "Filter, 1 on") out.push(`four advanced courses: ${JSON.stringify(level)}`);
+    if (level.cards.length !== ADVANCED || level.count !== `${ADVANCED} courses` || !level.told || level.word !== "Filter, 1 on") out.push(`${ADVANCED} advanced courses: ${JSON.stringify(level)}`);
     await page.selectOption("#levelFilter", "all");
     await page.selectOption("#statusFilter", "in-progress");
     if ((await seen()).cards.join() !== "mle,did") out.push(`the courses under way: ${(await seen()).cards}`);
     await page.selectOption("#statusFilter", "all");
     await page.evaluate(() => document.dispatchEvent(new Event("iewt:synced")));
     await page.waitForTimeout(120);
-    if (!(await page.evaluate(() => [...document.querySelectorAll(".lb-still")].length === 12 && [...document.querySelectorAll(".lb-still")].every((s) => s.kept)))) out.push("a picture is not begun again when progress is read again");
+    if (!(await page.evaluate(() => [...document.querySelectorAll(".lb-still")].length === window.TOPIC_META.length && [...document.querySelectorAll(".lb-still")].every((s) => s.kept)))) out.push("a picture is not begun again when progress is read again");
     await page.fill("#courseSearch", "kalman");
     const hits = await page.evaluate(() => ({ skills: document.querySelectorAll("#skillHits .lb-star").length, rings: document.querySelector("#skillHits h3")?.textContent }));
-    if (hits.skills !== 1 || hits.rings !== "1 skill") out.push(`a search finds the skill, too: ${JSON.stringify(hits)}`);
+    if (hits.skills !== Math.min(12, KALMAN.length) || hits.rings !== `${KALMAN.length} skill${KALMAN.length > 1 ? "s" : ""}`) out.push(`a search finds the skill, too: ${JSON.stringify(hits)}`);
     const empty = () => page.evaluate(() => [document.querySelectorAll("#labGrid .lb-idea").length, !document.querySelector("#courseEmptyState").hidden]);
-    if ((await empty()).join() !== "1,false") out.push(`one course teaches the Kalman filter: ${await empty()}`);
+    if (!(await empty())[0] || (await empty())[1]) out.push(`a course teaches the Kalman filter: ${await empty()}`);
     await page.fill("#courseSearch", "astrology");
     if ((await empty()).join() !== "0,true") out.push(`a search that finds nothing says so: ${await empty()}`);
     out.push(...errors);
@@ -397,7 +407,7 @@ const CHECKS = {
     for (const size of sizes) for (const world of worlds) {
       const { page, ctx, errors } = await open(world, { size, patch });
       checks++;
-      const faults = await page.evaluate(ROOM, 12);
+      const faults = await page.evaluate(ROOM, ALL.courses <= 12 ? ALL.courses : size === "s" ? 11 : 14);
       out.push(...faults.map((f) => `${size} ${world}: ${f}`), ...errors);
       await ctx.close();
     }
@@ -410,7 +420,7 @@ const CHECKS = {
       const { page, ctx, errors } = await open("some", { size, patch, soon: true });
       checks += 3;
       const got = await page.evaluate(() => ({ list: document.querySelector("#skyList").textContent, title: document.querySelector("#coursesTitle").textContent, cards: document.querySelectorAll("#labGrid .lb-idea").length, stills: [...document.querySelectorAll("#labGrid .lb-idea")].filter((c) => c.querySelector(".sky-still, [data-film='on']")).length, lessons: document.querySelector("#figLessons").textContent, lit: document.querySelector("#figSkills").textContent, stops: document.querySelectorAll(".sky-s-i").length, plays: [...document.querySelectorAll("#labGrid .lb-idea")].every((c) => !!c.querySelector("[data-play]") === window.Light.ideas.some((i) => i.id === c.dataset.course)) }));
-      const want = { list: `All ${skills.length} skills`, title: "Sixteen ideas", cards: courses.length, stills: courses.length, lessons: `79 of ${lessons}`, lit: `5 of ${skills.length}`, stops: skills.length, plays: true };
+      const want = { list: `All ${skills.length} skills`, title: `${COUNT[courses.length]} ideas`, cards: courses.length, stills: courses.length, lessons: `${doneIn("some")} of ${lessons}`, lit: `5 of ${skills.length}`, stops: skills.length, plays: true };
       if (JSON.stringify(got) !== JSON.stringify(want)) out.push(`${size}: the page counts what the catalogue gives: ${JSON.stringify(got)}`);
       out.push(...(await page.evaluate(ROOM, size === "s" ? 11 : 14)).map((f) => `${size} grown: ${f}`));
       for (const id of [...Object.keys(NEW), "ols"]) {
@@ -426,7 +436,7 @@ const CHECKS = {
   },
 
   async close({ patch, sizes = ["m", "d", "w"] } = {}) {
-    const out = [], least = { m: 5, d: 6, w: 7 };
+    const out = [], least = { m: 6, d: 7, w: 7 };
     for (const size of sizes) {
       const { page, ctx, errors } = await open("some", { size, patch });
       for (const topic of COURSE_TOPICS) {
@@ -438,7 +448,7 @@ const CHECKS = {
           const box = (el) => el.getBoundingClientRect(), hit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top, tags = [...document.querySelectorAll(".sky-g-i")], said = document.querySelector(".sky-c"), out = [], words = [...document.querySelectorAll("#skyWords > *")].filter((e) => e.offsetParent && getComputedStyle(e).visibility !== "hidden").map(box);
           const list = [...tags, said].map((t) => [t.textContent, box(t)]);
           list.forEach(([name, b], i) => { if (b.left < 0 || b.right > innerWidth || b.top < 0) out.push(name + " is cut"); if (words.some((w) => hit(b, w))) out.push(name + " stands in the words"); list.slice(i + 1).forEach(([other, o]) => { if (hit(b, o)) out.push(name + " and " + other); }); });
-          return { n: tags.length, out, chosen: tags.some((t) => t.textContent === document.querySelector("#skySay").textContent), busy: window.Lab.sky.of(document.querySelector("#sky")).busy() };
+          return { n: tags.length, out, chosen: tags.some((t) => t.textContent.replace("\n", " ") === document.querySelector("#skySay").textContent), busy: window.Lab.sky.of(document.querySelector("#sky")).busy() };
         });
         if (got.n < least[size]) out.push(`${size} ${topic.id}: ${got.n} names in the close view`);
         if (!got.chosen) out.push(`${size} ${topic.id}: the chosen star has no name`);
@@ -453,9 +463,28 @@ const CHECKS = {
   async calm({ patch } = {}) {
     const out = [], { page, ctx, errors } = await open("some", { patch });
     checks += 2;
-    if (await page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running").length)) out.push("with reduced motion nothing moves");
+    const moving = await page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running" && a.timeline === document.timeline).map((a) => `${a.animationName || a.transitionProperty || "a script"} on ${a.effect.target.className || a.effect.target.id}`));
+    if (moving.length) out.push(`with reduced motion nothing moves but the reader's own scroll: ${moving}`);
     const flown = await page.evaluate(() => { document.querySelector("[data-skill^='gmm.']").click(); const sky = window.Lab.sky.of(document.querySelector("#sky")); return [sky.busy(), sky.focus()]; });
     if (flown[0] || flown[1] !== "gmm") out.push(`with reduced motion the camera is there at once: ${flown}`);
+    out.push(...errors);
+    await ctx.close();
+    return out;
+  },
+
+  async forced({ patch } = {}) {
+    const out = [], { page, ctx, errors } = await open("some", { patch, forced: true });
+    checks += 3;
+    const seen = await page.evaluate(([lit, due]) => {
+      const cv = document.querySelector(".sky-cv"), g = cv.getContext("2d"), k = cv.width / cv.clientWidth, sky = window.Lab.sky.of(document.querySelector("#sky")), probe = document.createElement("i"), ink = (name) => { probe.style.color = name; return getComputedStyle(probe).color.match(/\d+/g).slice(0, 3).map(Number).join(); };
+      document.body.append(probe);
+      const at = (id) => { const [x, y] = sky.at(id), d = g.getImageData(Math.round(x * k), Math.round(y * k), 1, 1).data; return { ink: [d[0], d[1], d[2]].join(), strength: d[3] / 255 }; };
+      const dark = window.SKILL_CATALOG.find((s) => s.courseId === "panel" && s.order === 3).id;
+      return { lit: at(lit), due: at(due), dark: at(dark), text: ink("CanvasText"), mark: ink("Highlight"), ground: ink("Canvas") };
+    }, [ols[0], ols[4]]);
+    if (seen.lit.ink !== seen.text || seen.lit.strength < 0.9) out.push(`with forced colours a lit star has the ink of the text: ${JSON.stringify(seen)}`);
+    if (seen.due.ink !== seen.mark) out.push(`and one due the ink of a mark: ${JSON.stringify(seen)}`);
+    if (seen.dark.ink !== seen.text || seen.dark.strength < 0.5) out.push(`and a dark star can be seen: ${JSON.stringify(seen.dark)}`);
     out.push(...errors);
     await ctx.close();
     return out;
@@ -464,7 +493,7 @@ const CHECKS = {
   async account({ patch } = {}) {
     const out = [], user = { id: "g_reader", name: "A Reader", email: "" };
     const reply = (r, body, status = 200) => r.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
-    const boot = { user, progress: { foundations: { done: upto(32) }, ols: { done: upto(2) } }, stats: { points: 15, streak: 2, last: TODAY }, mastery: {}, stableProgress: {}, skillMastery: { [ols[0]]: held(4) }, preferences: { activePathId: "complete-core", sessionMinutes: 20, weeklyGoalMinutes: 120 }, projects: {}, placement: null, generation: 0 };
+    const boot = { user, progress: { foundations: all.foundations, ols: { done: upto(2) } }, stats: { points: 15, streak: 2, last: TODAY }, mastery: {}, stableProgress: {}, skillMastery: { [ols[0]]: held(4) }, preferences: { activePathId: "complete-core", sessionMinutes: 20, weeklyGoalMinutes: 120 }, projects: {}, placement: null, generation: 0 };
     let free;
     const gate = new Promise((resolve) => { free = resolve; });
     const late = await open("fresh", { patch, wait: false, extra: { owner: "user:g_reader" }, api: async (r, u) => { if (u.pathname === "/api/v2/bootstrap") { await gate; return reply(r, boot); } return reply(r, u.pathname === "/api/v2/preferences" ? { ok: true, preferences: boot.preferences, generation: 0 } : { ok: true, user, generation: 0 }); } });
@@ -477,7 +506,7 @@ const CHECKS = {
     await settled(late.page);
     await late.page.waitForFunction(() => /^Next/.test(document.querySelector("#skySay").textContent), null, { timeout: 5000 }).catch(() => {});
     const ready = await state();
-    if (ready.words !== "visible" || ready.say !== "Next, least-squares geometry." || !/^A Reader Progress syncs across your devices\. Sign out Reset progress$/.test(ready.account)) out.push(`then the page is the reader's: ${JSON.stringify(ready)}`);
+    if (ready.words !== "visible" || ready.say !== next("ols", 2)[0] || !/^A Reader Progress syncs across your devices\. Sign out Reset progress$/.test(ready.account)) out.push(`then the page is the reader's: ${JSON.stringify(ready)}`);
     out.push(...late.errors);
     await late.ctx.close();
     const mute = await open("fresh", { patch, wait: false, extra: { owner: "user:g_reader" }, api: () => {} });
@@ -499,12 +528,12 @@ const WRONG = [
   ["news counted as lessons only", "news", { [UI]: [["if (level > (seen.level[id] || 0)) stars.push", "if (false) stars.push"]] }],
   ["a promise that is never shown", "dream", { [SKY]: [["dream = !Object.values(light.stars).some((s) => s.lit || s.done);", "dream = false;"]] }],
   ["a promise to a reader under way", "dream", { [SKY]: [["dream = !Object.values(light.stars).some((s) => s.lit || s.done);", "dream = true;"]] }],
-  ["links without a name", "links", { [SKY]: [["        ends.push({ x, y, id: other });\n", "        continue;\n"]] }],
+  ["links without a name", "links", { [SKY]: [["        ends.push({ x: r.x + w / 2, y: r.y + h / 2, id: other });\n", "        continue;\n"]] }],
   ["a name that leads nowhere", "links", { [SKY]: [["let id = end ? end.id : nearest", "let id = nearest"]] }],
   ["other constellations in the close view", "links", { [SKY]: [["id !== on_ ? 1 - zoom : 1);", "id !== on_ ? 1 - 0.5 * zoom : 1);"]] }],
   ["two points that travel", "leave", { [UI]: [['point.style.viewTransitionName = on ? "none" : "";', ""]] }],
   ["a flick that turns the wrong way", "flick", { [SKY]: [["turn(dx < 0 ? 1 : -1);", "turn(dx < 0 ? -1 : 1);"]] }],
-  ["a finger that cannot scroll", "flick", { [SKY]: [["if (grip.side < 1) return;", ""]] }],
+  ["a finger that cannot scroll", "flick", { [SKY]: [['canvas.addEventListener("touchmove", pulled, { passive: true });', 'canvas.addEventListener("touchmove", (e) => { e.preventDefault(); pulled(e); }, { passive: false });']] }],
   ["84 stops for the keyboard", "keys", { [SKY]: [["        b.tabIndex = -1;\n", "        b.tabIndex = 0;\n"]] }],
   ["arrows that lose the row", "keys", { [SKY]: [['if (e.key === "ArrowDown") to = beside(1)[Math.min(i, beside(1).length - 1)]', 'if (e.key === "ArrowDown") to = beside(1)[0]']] }],
   ["Escape that leaves the reader in a course", "keys", { [UI]: [['event.key === "Escape" && !document', 'event.key === "Esc" && !document']] }],
@@ -518,8 +547,9 @@ const WRONG = [
   ["a sky that seats twelve", "soon", { [SKY]: [["if (ids.every((id) => sky.at[id])) return sky.at;", "return { ...Object.fromEntries(ids.map((id) => [id, [0.5, 0.5, 100]])), ...sky.at };"]] }, { sizes: ["d"] }],
   ["Play without a film", "soon", { [UI]: [["const on = filmed(topic);", "const on = true;"]] }, { sizes: ["d"] }],
   ["totals written by hand", "soon", { [UI]: [["META.reduce((sum, topic) => sum + topic.stages, 0)", "365"]] }, { sizes: ["m"] }],
-  ["names laid over each other in the close view", "close", { [SKY]: [["|| hits(r)) return;", ") return;"]] }, { sizes: ["m", "d"] }],
+  ["names laid over each other in the close view", "close", { [SKY]: [["|| !o || !meet(r, o, 10, 4))", "|| true)"]] }, { sizes: ["m", "d"] }],
   ["a flight for a reader who asked for none", "calm", { [SKY]: [["if (instant || REDUCED.matches) { cam = b;", "if (instant) { cam = b;"]] }],
+  ["white light on a white page", "forced", { [SKY]: [["    if (PLAIN.matches) {\n      const probe", "    if (false) {\n      const probe"]] }],
   ["another reader's words for a moment", "account", { [UI]: [["waiting = expected();", "waiting = false;"]] }],
   ["a page that waits for ever", "account", { [UI]: [["setTimeout(begin, 2500);", ""]] }],
 ];

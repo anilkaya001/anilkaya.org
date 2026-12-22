@@ -6,36 +6,6 @@
   const ease = (x) => { const t = clamp(x, 0, 1); return t * t * t * (t * (6 * t - 15) + 10); };
   const mix = (a, b, p) => a + (b - a) * p;
 
-  const LESSONS = Object.freeze({
-    ols: "12121343456565677777",
-    iv2sls: "1212123434343456565656777777777",
-    did: "12121234343435656565677777777",
-    var: "121212134343435656565677777777",
-    panel: "121212343434565656565777777777",
-    logit: "12121213434343456565656577777777",
-    gmm: "121212123434343456565656577777777",
-    foundations: "11112222223333335544445546666776",
-    mle: "11112222223333334455554456666776",
-    forecast: "11112222223333334444445546666776",
-    coint: "11112233332244445555556656666776",
-    financial: "11116622223333332244445546666776",
-  });
-
-  const MINUTES = Object.freeze({
-    ols: "6a8536a556a85556a535",
-    iv2sls: "66a85566a8553566a8554366a8a5555",
-    did: "66a85466a855366a8553566a85555",
-    var: "66a85556aa85546aa855536a8a5535",
-    panel: "66a5546a68546aa8554336aa685553",
-    logit: "66a855366a8553466a85555566a85553",
-    gmm: "66a8554566aa855466aa8553566a85553",
-    foundations: "76ac8776ac8776ac8776ac87676ac876",
-    mle: "76ac8776ac8776ac8776ac87676ac876",
-    forecast: "76ac8776ac8776ac8776ac87676ac876",
-    coint: "76ac8776ac8776ac8776ac87676ac876",
-    financial: "76ac8776ac8776ac8776ac87676ac876",
-  });
-
   const OBS = Object.freeze([1.52, 0.86, 2.62, 2.05, 4.02, 2.98, 4.46]);
   const SHOCKS = Object.freeze([0.35, -0.55, 2.35, -1.9, 1.35, -0.85, 0.45]);
 
@@ -194,7 +164,7 @@
     const by = Object.fromEntries(courses.map((c) => [c.id, c])), known = {};
     const depth = (id, trail) => { if (id in known) return known[id]; if (trail.includes(id)) return 0; const d = Math.max(0, ...(by[id].prerequisites || []).filter((n) => by[n]).map((n) => 1 + depth(n, [...trail, id]))); if (!trail.length) known[id] = d; return d; };
     return Object.fromEntries(courses.map((c) => {
-      const own = skills.filter((k) => k.courseId === c.id).sort((a, b) => a.order - b.order), K = Math.max(1, own.length), told = Array.from(c.ways || LESSONS[c.id] || "", (d) => clamp(parseInt(d, 36) || 1, 1, K)), times = Array.from(c.times || MINUTES[c.id] || "", (d) => parseInt(d, 36) || 7);
+      const own = skills.filter((k) => k.courseId === c.id).sort((a, b) => a.order - b.order), K = Math.max(1, own.length), told = Array.from(c.ways || "", (d) => clamp(parseInt(d, 36) || 1, 1, K)), times = Array.from(c.times || "", (d) => parseInt(d, 36) || 7);
       const n = Number.isInteger(c.stages) ? c.stages : told.length, high = Math.max(0, ...told), more = n - told.length;
       const lessons = Array.from({ length: n }, (_, i) => (i < told.length ? told[i] : high < K ? high + 1 + Math.floor((i - told.length) * (K - high) / more) : K));
       return [c.id, { id: c.id, K, skills: own.map((k) => k.id), lessons, minutes: lessons.map((_, i) => times[i] || 7), depth: depth(c.id, []), name: NAMES[c.id] || c.shortTitle || c.title || c.id, said: SAID[c.id] || "" }];
@@ -262,13 +232,12 @@
   }
 
   function edges(courses, skills) {
-    const order = {}, out = [];
-    for (const s of skills) (order[s.courseId] = order[s.courseId] || []).push(s.id);
-    for (const c of courses) {
-      const list = order[c.id] || [];
-      list.forEach((id, i) => { if (i) out.push({ from: list[i - 1], to: id, inside: true }); });
-      for (const need of c.prerequisites || []) if (order[need] && list.length) out.push({ from: order[need][order[need].length - 1], to: list[0], inside: false });
-    }
+    const order = {}, home = {}, out = [];
+    for (const s of skills) { (order[s.courseId] = order[s.courseId] || []).push(s); home[s.id] = s.courseId; }
+    for (const c of courses) (order[c.id] || []).forEach((s, i, list) => {
+      const before = s.after || (i ? [list[i - 1].id] : (c.prerequisites || []).filter((need) => order[need]).map((need) => order[need][order[need].length - 1].id));
+      for (const id of before) if (home[id]) out.push({ from: id, to: s.id, inside: home[id] === c.id });
+    });
     return out;
   }
 
@@ -309,6 +278,58 @@
     return { line, strands };
   }
 
+  const finely = (list) => list.slice(1).flatMap((b, i) => { const a = list[i], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 7)); return Array.from({ length: n }, (_, j) => [mix(a[0], b[0], j / n), mix(a[1], b[1], j / n)]); });
+
+  function closeOf(q, f, tall) {
+    const high = f.h - 40, s = Math.min(f.w / (q.w * 1.12), high / (q.h * 1.3), tall ? 4 : 5);
+    return { x: q.cx - (f.x + f.w / 2) / s, y: q.cy - (f.y + high / 2) / s, s };
+  }
+
+  function foldOf(title, wide) {
+    const parts = title.split(" ");
+    let best = null;
+    for (let i = 1; i < parts.length; i++) { const two = [parts.slice(0, i).join(" "), parts.slice(i).join(" ")], w = Math.max(...two.map(wide)); if (!best || w < best.w) best = { two, w }; }
+    return best;
+  }
+
+  function namesOf({ stars, own, links, words, frame, taken, first }) {
+    const near = (p, r, dx, dy) => p[0] > r.x - dx && p[0] < r.x + r.w + dx && p[1] > r.y - dy && p[1] < r.y + r.h + dy, meet = (a, b, dx, dy) => a.x < b.x + b.w + dx && a.x + a.w + dx > b.x && a.y < b.y + b.h + dy && a.y + a.h + dy > b.y;
+    const lone = stars.map((_, i) => (i === first ? 1e3 : 48)), round = (x, y, gap, { w, h, fold = false }) => [
+      [x + gap, y - h / 2, "left"], [x - gap - w, y - h / 2, "right"], [x - w / 2, y - gap - h, "center"], [x - w / 2, y + gap, "center"],
+      ...[-0.35, 0.35, -0.7, 0.7].flatMap((k) => [[x + gap, y - h / 2 + h * k, "left"], [x - gap - w, y - h / 2 + h * k, "right"], [x - w / 2 + w * k * 0.7, y - gap - h, "center"], [x - w / 2 + w * k * 0.7, y + gap, "center"]]),
+    ].map(([a, b, side], n) => ({ x: a, y: b, w, h, side, fold, cost: 0.4 * Math.min(n, 6) + (fold ? 3 : 0) }));
+    const choices = stars.map(([x, y], i) => words[i].forms.flatMap((form) => round(x, y, words[i].gap, form))
+      .filter((r) => r.x >= frame.x && r.x + r.w <= frame.x + frame.w && r.y >= frame.y && r.y + r.h <= frame.y + frame.h && !taken.some((t) => meet(r, t, 0, 0)))
+      .map((r) => ({ ...r, cost: r.cost + stars.reduce((n, p, j) => n + (j !== i && near(p, r, 9, 7) ? 30 : 0), 0) + own.reduce((n, p) => n + (near(p, r, 5, 2) ? 4 : 0), 0) + links.reduce((n, p) => n + (near(p, r, 3, 1) ? 1 : 0), 0) }))
+      .filter((r) => r.cost < lone[i]).sort((a, b) => a.cost - b.cost).slice(0, 18));
+    const worth = (i, r) => (r ? r.cost : lone[i]), lead = (list) => list.sort((a, b) => (b === first) - (a === first)), all = stars.map((_, i) => i);
+    const place = (order) => {
+      const held = stars.map(() => null), clear = (r, i, j = -1) => !r || held.every((o, k) => k === i || k === j || !o || !meet(r, o, 10, 4));
+      for (const i of order) held[i] = choices[i].find((r) => clear(r, i)) || null;
+      for (let turn = 0, better = true; better && turn < 4; turn++) {
+        better = false;
+        for (let i = 0; i < stars.length; i++) for (let j = i + 1; j < stars.length; j++) {
+          let low = worth(i, held[i]) + worth(j, held[j]) - 0.01, pair = null;
+          if (low < 3) continue;
+          for (const a of [...choices[i], null]) {
+            if (worth(i, a) >= low) break;
+            if (!clear(a, i, j)) continue;
+            for (const b of [...choices[j], null]) {
+              const sum = worth(i, a) + worth(j, b);
+              if (sum >= low) break;
+              if ((a && b && meet(a, b, 10, 4)) || !clear(b, j, i)) continue;
+              low = sum; pair = [a, b];
+            }
+          }
+          if (pair) { [held[i], held[j]] = pair; better = true; }
+        }
+      }
+      return { held, sum: held.reduce((n, r, i) => n + worth(i, r), 0) };
+    };
+    const tries = [all, [...all].reverse(), [...all].sort((a, b) => choices[a].length - choices[b].length || a - b), [...all].sort((a, b) => worth(b, choices[b][0]) - worth(a, choices[a][0]) || a - b)].map((order) => place(lead(order)));
+    return tries.reduce((low, t) => (t.sum < low.sum - 0.01 ? t : low)).held;
+  }
+
   function lightOf(book, state) {
     const mastery = state.mastery || {}, progress = state.progress || {}, today = state.today || "", stars = {}, lessons = {};
     for (const c of Object.values(book)) {
@@ -322,12 +343,20 @@
     return { stars, lessons };
   }
 
-  const API = Object.freeze({ SPAN, LESSONS, MINUTES, OBS, SHOCKS, POSTERIOR, SHAPES, SKIES, QUEUE, NAMES, SAID, observed, leastSquares, garch, shapeOf, figureOf, bricks, seatsOf, bookOf, placed, along, runsOf, cut, mark, edges, airOf, strandOf, routeOf, lightOf });
+  const API = Object.freeze({ SPAN, OBS, SHOCKS, POSTERIOR, SHAPES, SKIES, QUEUE, NAMES, SAID, observed, leastSquares, garch, shapeOf, figureOf, bricks, seatsOf, bookOf, placed, along, runsOf, cut, mark, edges, airOf, strandOf, routeOf, finely, closeOf, foldOf, namesOf, lightOf });
   if (typeof document === "undefined") { globalThis.__LabSkyTest = API; return; }
 
-  const REDUCED = matchMedia("(prefers-reduced-motion: reduce)");
+  const REDUCED = matchMedia("(prefers-reduced-motion: reduce)"), PLAIN = matchMedia("(forced-colors: active)");
 
   function inks(el) {
+    if (PLAIN.matches) {
+      const probe = document.createElement("i"), own = (name) => { probe.style.color = name; const c = (getComputedStyle(probe).color.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map(Number); return [c, c]; };
+      probe.hidden = true;
+      el.append(probe);
+      const all = { white: own("CanvasText"), ice: own("LinkText"), amber: own("Highlight") };
+      probe.remove();
+      return all;
+    }
     const held = getComputedStyle(el), c = document.createElement("canvas"), g = c.getContext("2d", { willReadFrequently: true });
     c.width = c.height = 1;
     const read = (name, over) => {
@@ -365,6 +394,7 @@
     name: "position:absolute;left:0;top:0;font:400 12px/14px var(--font-text);font-size:clamp(12px,.35vw + 7px,14px);color:var(--label-3);white-space:nowrap;will-change:transform",
     breath: "position:absolute;left:0;top:0;width:0;height:0",
     lung: "position:absolute;left:-46px;top:-46px;width:92px;height:92px;max-width:none",
+    ring: "position:absolute;left:-9px;top:-9px;width:18px;height:18px;max-width:none;border:2px solid CanvasText;border-radius:50%;box-sizing:border-box;object-position:99px",
     heart: "position:absolute;left:-2.5px;top:-2.5px;width:5px;height:5px;border-radius:50%;background:var(--white-hot);box-shadow:var(--halo);opacity:0",
     tip: "position:absolute;left:0;top:0;font:500 13px/1.4 var(--font-text);font-size:clamp(13px,.36vw + 7.8px,17px);color:var(--label-1);white-space:nowrap;text-shadow:0 0 8px var(--lx-void),0 0 3px var(--lx-void)",
     tags: "font:400 13px/1.4 var(--font-text);font-size:clamp(13px,.36vw + 7.8px,17px)",
@@ -413,7 +443,7 @@
     tone = inks(host);
     glow = { white: glowOf(tone.white[0]), ice: glowOf(tone.ice[0]), amber: glowOf(tone.amber[0]) };
     const lung = glowOf(tone.white[1]);
-    lung.style.cssText = LOOK.lung;
+    lung.style.cssText = PLAIN.matches ? LOOK.ring : LOOK.lung;
     const heart = document.createElement("i");
     heart.className = "sky-b-p";
     heart.style.cssText = LOOK.heart;
@@ -468,7 +498,7 @@
 
     function keys(e) {
       if (e.altKey || e.ctrlKey || e.metaKey || !held) return;
-      const s = byId[held], order = courses.map((c) => c.id).filter((id) => ofCourse[id].length), row = order.indexOf(s.courseId), own = ofCourse[s.courseId], i = own.indexOf(held), beside = (step) => ofCourse[order[(row + order.length + step) % order.length]];
+      const s = byId[held], order = (state.order || courses.map((c) => c.id)).filter((id) => ofCourse[id] && ofCourse[id].length), row = order.indexOf(s.courseId), own = ofCourse[s.courseId], i = own.indexOf(held), beside = (step) => ofCourse[order[(row + order.length + step) % order.length]];
       let to = null;
       if (e.key === "ArrowRight") to = own[i + 1] || beside(1)[0];
       else if (e.key === "ArrowLeft") to = own[i - 1] || beside(-1).at(-1);
@@ -501,7 +531,7 @@
     const css = (c, a) => "rgba(" + c.join(",") + "," + clamp(a, 0, 1).toFixed(3) + ")";
 
     function lamp(x, y, r, a, which) {
-      if (a <= 0.003 || x < -r || y < -r || x > W + r || y > H + r) return;
+      if (PLAIN.matches || a <= 0.003 || x < -r || y < -r || x > W + r || y > H + r) return;
       g.globalAlpha = Math.min(1, a);
       g.drawImage(glow[which], x - r, y - r, r * 2, r * 2);
       g.globalAlpha = 1;
@@ -517,6 +547,7 @@
     }
     function beam(list, w, k, a, which) {
       trace(list);
+      if (PLAIN.matches) { g.lineWidth = 2.4 * w; g.strokeStyle = css(tone[which][1], a); g.stroke(); return; }
       for (const [m, share] of HALO) { g.lineWidth = Math.max(w, m * soft); g.strokeStyle = css(tone[which][0], a * share * k); g.stroke(); }
       g.lineWidth = 1.2 * w; g.strokeStyle = css(tone[which][1], a * (0.5 + 0.5 * k)); g.stroke();
     }
@@ -572,7 +603,7 @@
       g.clearRect(0, 0, W, H);
       over.style.visibility = unborn ? "hidden" : "";
       if (unborn) return;
-      g.globalCompositeOperation = "lighter";
+      if (!PLAIN.matches) g.globalCompositeOperation = "lighter";
       g.lineCap = "round"; g.lineJoin = "round";
       const zoom = clamp((cam.s - 1) / 1.2, 0, 1), grow = Math.sqrt(cam.s) * big, on_ = focus || (chosen && byId[chosen].courseId) || (near && byId[near].courseId);
       soft = clamp((kind === "tall" ? 0.5 : 1) * big * cam.s ** 0.6, 0.5, 1.5);
@@ -622,7 +653,7 @@
           if (!born) continue;
           const own = lit.filter((l) => l.skill === k + 1), road = q.roads[k], done = own.map((l) => l.done && lately(c.id + ":" + l.index) > 0), to = light.stars[list[k]];
           trace(q.segs[k]);
-          g.lineWidth = 0.8 * big; g.strokeStyle = css(tone.white[0], 0.14 * hot * sh * born); g.stroke();
+          g.lineWidth = 0.8 * big; g.strokeStyle = css(tone.white[0], (PLAIN.matches ? 0.5 : 0.14) * hot * sh * born); g.stroke();
           const strength = 0.24 + 0.76 * (lately(to.id) < 0 ? (fresh.was.get(to.id) || 0) : to.level) / 5;
           for (const [a, b] of runsOf(done, road)) if (b - a > 0.5) beam(cut(q.segs[k], road.cum, a, b), Math.sqrt(grow), strength * (0.5 + 0.5 * thin), sh * born, "white");
           own.forEach((l, j) => {
@@ -644,9 +675,10 @@
           if (bright) {
             const k = Math.max(0.2, lv / 5), more = Math.max(1, v);
             lamp(x, y, (17 + 31 * k) * soft * thin * more ** 0.6, (0.5 + 0.5 * k) * sight, which);
-            dot(x, y, (0.85 + 0.75 * k) * grow, tone[which][1], (0.75 + 0.25 * k) * sight);
+            dot(x, y, (PLAIN.matches ? 2 + 2 * k : 0.85 + 0.75 * k) * grow, tone[which][1], (PLAIN.matches ? 1 : 0.75 + 0.25 * k) * sight);
+            if (PLAIN.matches && s.due) { g.beginPath(); g.arc(x, y, 7 * grow, 0, TAU); g.lineWidth = 1.5; g.strokeStyle = css(tone[which][1], sight); g.stroke(); }
           } else {
-            dot(x, y, 1.15 * grow, tone.white[0], (s.done ? 0.8 : 0.44) * Math.min(1, hot) * sight);
+            dot(x, y, 1.15 * grow, tone.white[0], (s.done || PLAIN.matches ? 0.8 : 0.44) * Math.min(1, hot) * sight);
           }
           if (hit || pick) { lamp(x, y, 42 * Math.max(0.7, soft), 0.6, "white"); g.beginPath(); g.arc(x, y, 8 * grow, 0, TAU); g.lineWidth = 1; g.strokeStyle = css(tone.white[1], 0.8); g.stroke(); }
         });
@@ -727,10 +759,7 @@
       if (options.sized) options.sized(W, H, kind);
     }
 
-    function viewOf(courseId) {
-      const q = P[courseId], f = free(), high = f.h - 40, s = Math.min(f.w / (q.w * 1.12), high / (q.h * 1.3), kind === "tall" ? 4 : 5);
-      return { x: q.cx - (f.x + f.w / 2) / s, y: q.cy - (f.y + high / 2) / s, s };
-    }
+    const viewOf = (courseId) => closeOf(P[courseId], free(), kind === "tall");
 
     function go(courseId, instant) {
       if (!P) return;
@@ -756,49 +785,42 @@
     }
 
     function label() {
-      const q = P[focus], list = ofCourse[focus], stars = q.stars.map(X), road = q.segs.flatMap((seg) => { const at = seg.map(X); return at.slice(1).flatMap((b, i) => { const a = at[i], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 7)); return Array.from({ length: n }, (_, j) => [mix(a[0], b[0], j / n), mix(a[1], b[1], j / n)]); }); }), f = free(), taken = [], leaving = LINKS.filter((e) => byId[e.from].courseId === focus || byId[e.to].courseId === focus).map((e) => { const line = bow(starAt(e.from), starAt(e.to), 0.1, 60); return { other: byId[e.from].courseId === focus ? e.to : e.from, line: (byId[e.to].courseId === focus ? line.reverse() : line).map(X) }; });
-      const low = Math.max(...road.map((r) => r[1]), ...stars.map((r) => r[1]));
-      for (const { line } of leaving) { const n = line.findIndex((p) => Math.hypot(p[0] - line[0][0], p[1] - line[0][1]) > 0.7 * STUB * big); for (let i = 1; i < (n < 0 ? line.length : n); i++) { const [a, b] = [line[i - 1], line[i]], m = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 7)); for (let j = 0; j < m; j++) road.push([mix(a[0], b[0], j / m), mix(a[1], b[1], j / m)]); } }
+      const q = P[focus], list = ofCourse[focus], stars = q.stars.map(X), own = q.segs.flatMap((seg) => finely(seg.map(X))), f = free(), taken = [], leaving = LINKS.filter((e) => byId[e.from].courseId === focus || byId[e.to].courseId === focus).map((e) => { const line = bow(starAt(e.from), starAt(e.to), 0.1, 60); return { other: byId[e.from].courseId === focus ? e.to : e.from, line: (byId[e.to].courseId === focus ? line.reverse() : line).map(X) }; });
+      const low = Math.max(...own.map((r) => r[1]), ...stars.map((r) => r[1])), links = leaving.flatMap(({ line }) => { const n = line.findIndex((p) => Math.hypot(p[0] - line[0][0], p[1] - line[0][1]) > 0.7 * STUB * big); return finely(line.slice(0, n < 0 ? line.length : n)); });
       said.textContent = book[focus].said;
       said.hidden = !book[focus].said;
       const sw = said.offsetWidth, sx = clamp(f.x + f.w / 2 - sw / 2, 8, Math.max(8, W - sw - 8)), sy = clamp(low + (kind === "tall" ? 44 : 48), f.y + f.h * 0.6, f.y + f.h - 20);
       said.style.transform = "translate(" + sx.toFixed(1) + "px," + sy.toFixed(1) + "px)";
       taken.push({ x: sx - 6, y: sy - 4, w: sw + 12, h: 26 });
       const ctx = g, kept = getComputedStyle(tags), em = parseFloat(kept.fontSize) || 13; ctx.save(); ctx.font = kept.font || "13px sans-serif";
-      const rank = list.map((id, i) => i).sort((a, b) => (list[b] === chosen) - (list[a] === chosen) || a - b);
-      const hits = (r) => taken.some((t) => r.x < t.x + t.w && r.x + r.w > t.x && r.y < t.y + t.h && r.y + r.h > t.y);
-      const cost = (r, me) => stars.reduce((n, [x, y], i) => n + (x > r.x - 9 && x < r.x + r.w + 9 && y > r.y - 7 && y < r.y + r.h + 7 ? (i === me ? 0 : 30) : 0), 0) + road.reduce((n, [x, y]) => n + (x > r.x - 5 && x < r.x + r.w + 5 && y > r.y - 3 && y < r.y + r.h + 3 ? 2 : 0), 0);
-      for (const i of rank) {
-        const id = list[i], [x, y] = stars[i], title = byId[id].title, w = Math.ceil(ctx.measureText(title).width) + 2, h = Math.ceil(em * 1.4), gap = id === chosen ? 9 + 8 * Math.sqrt(cam.s) * big : 2 + em;
-        const spots = [[x + gap, y - h / 2], [x - gap - w, y - h / 2], [x - w / 2, y - gap - h], [x - w / 2, y + gap], ...[0.35, 0.7].flatMap((k) => [[x + gap, y - h / 2 - h * k], [x + gap, y - h / 2 + h * k], [x - gap - w, y - h / 2 - h * k], [x - gap - w, y - h / 2 + h * k], [x - w / 2 + w * k * 0.7, y - gap - h], [x - w / 2 - w * k * 0.7, y - gap - h], [x - w / 2 + w * k * 0.7, y + gap], [x - w / 2 - w * k * 0.7, y + gap]])];
-        let best = null, low = Infinity;
-        spots.forEach(([a, b], n) => {
-          const r = { x: a, y: b, w, h };
-          if (r.x < f.x - 8 || r.x + r.w > f.x + f.w + 8 || r.y < 6 || r.y + r.h > H - 6 || hits(r)) return;
-          const c = cost(r, i) + n * 0.4;
-          if (c < low) { low = c; best = r; }
-        });
-        if (!best || low > 24) continue;
-        taken.push({ x: best.x - 5, y: best.y - 3, w: best.w + 10, h: best.h + 6 });
-        const el = document.createElement("span"), s = light.stars[id];
+      const wide = (words) => Math.ceil(ctx.measureText(words).width) + 2, titles = list.map((id) => byId[id].title), folds = titles.map((title) => (wide(title) > 7 * em ? foldOf(title, wide) : null));
+      const words = titles.map((title, i) => ({ gap: list[i] === chosen ? 9 + 8 * Math.sqrt(cam.s) * big : 2 + em, forms: [{ w: wide(title), h: Math.ceil(em * 1.4) }, ...(folds[i] ? [{ w: folds[i].w, h: Math.ceil(em * 2.5), fold: true }] : [])].map((form) => (list[i] === chosen ? { ...form, w: Math.ceil(form.w * 1.04) } : form)) }));
+      namesOf({ stars, own, links, words, frame: { x: f.x - 8, y: 6, w: f.w + 16, h: H - 12 }, taken, first: list.indexOf(chosen) }).forEach((r, i) => {
+        if (!r) return;
+        taken.push({ x: r.x - 5, y: r.y - 3, w: r.w + 10, h: r.h + 6 });
+        const id = list[i], el = document.createElement("span"), s = light.stars[id];
         el.className = "sky-g-i";
-        el.style.cssText = LOOK.tag;
-        el.textContent = title;
-        el.style.transform = "translate(" + best.x.toFixed(1) + "px," + best.y.toFixed(1) + "px)";
+        el.style.cssText = LOOK.tag + (r.fold ? ";white-space:pre;line-height:1.25;width:" + r.w + "px;text-align:" + r.side : "");
+        el.textContent = r.fold ? folds[i].two.join("\n") : titles[i];
+        el.style.transform = "translate(" + r.x.toFixed(1) + "px," + r.y.toFixed(1) + "px)";
         el.style.color = s.due ? "var(--warn)" : s.lit || id === chosen ? "var(--label-1)" : "var(--label-2)";
         if (id === chosen) el.style.fontWeight = "500";
         tags.append(el);
         if (!REDUCED.matches && el.animate) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 280, easing: "ease-out" });
-      }
+      });
+      const hits = (r) => taken.some((t) => r.x < t.x + t.w && r.x + r.w > t.x && r.y < t.y + t.h && r.y + r.h > t.y), over = (r) => [...own, ...links].filter(([x, y]) => x > r.x - 6 && x < r.x + r.w + 6 && y > r.y - 3 && y < r.y + r.h + 3).length + (stars.some(([x, y]) => x > r.x - 9 && x < r.x + r.w + 9 && y > r.y - 7 && y < r.y + r.h + 7) ? 99 : 0);
       ends = [];
-      for (const { other, line: own } of leaving) {
-        const name = book[byId[other].courseId].name, w = Math.ceil(ctx.measureText(name).width) + 2, h = Math.ceil(em * 1.4);
-        let i = 1;
-        while (i < own.length - 1 && Math.hypot(own[i][0] - own[0][0], own[i][1] - own[0][1]) < STUB * big + h / 2) i++;
-        const [x, y] = own[i], r = { x: x - w / 2, y: y - h / 2, w, h };
-        if (r.x < 6 || r.x + w > W - 6 || r.y < 60 || r.y + h > f.y + f.h || (kind !== "tall" && r.x < f.x - 30) || hits(r) || cost(r, -1) > 8) continue;
+      for (const { other, line } of leaving) {
+        const name = book[byId[other].courseId].name, w = wide(name), h = Math.ceil(em * 1.4);
+        const r = [1, 0.85, 1.15, 1.3].map((far) => {
+          let i = 1;
+          while (i < line.length - 1 && Math.hypot(line[i][0] - line[0][0], line[i][1] - line[0][1]) < STUB * big * far + h / 2) i++;
+          const [x, y] = line[i], spot = { x: x - w / 2, y: y - h / 2, w, h };
+          return { ...spot, on: over(spot), cut: spot.x < 6 || spot.x + w > W - 6 || spot.y < 60 || spot.y + h > f.y + f.h || (kind !== "tall" && spot.x < f.x - 30) || hits(spot) };
+        }).filter((spot) => !spot.cut && spot.on < 5).sort((a, b) => a.on - b.on)[0];
+        if (!r) continue;
         taken.push({ x: r.x - 5, y: r.y - 3, w: w + 10, h: h + 6 });
-        ends.push({ x, y, id: other });
+        ends.push({ x: r.x + w / 2, y: r.y + h / 2, id: other });
         const el = document.createElement("span");
         el.className = "sky-g-e";
         el.style.cssText = LOOK.tag + ";color:var(--label-3)";
@@ -858,13 +880,11 @@
       if (!grip || e.touches.length !== 1) return;
       const dx = e.touches[0].clientX - grip.x, dy = e.touches[0].clientY - grip.y;
       if (!grip.side && Math.hypot(dx, dy) > 8) grip.side = Math.abs(dx) > 1.4 * Math.abs(dy) ? 1 : -1;
-      if (grip.side < 1) return;
-      e.preventDefault();
-      if (focus && !grip.done && Math.abs(dx) > 44) { grip.done = true; turn(dx < 0 ? 1 : -1); }
+      if (grip.side > 0 && focus && !grip.done && Math.abs(dx) > 44) { grip.done = true; turn(dx < 0 ? 1 : -1); }
     };
     if (options.pick) {
       canvas.addEventListener("touchstart", landed, { passive: true });
-      canvas.addEventListener("touchmove", pulled, { passive: false });
+      canvas.addEventListener("touchmove", pulled, { passive: true });
       canvas.addEventListener("pointermove", moved);
       canvas.addEventListener("pointerleave", left);
       canvas.addEventListener("click", pressed);
@@ -956,15 +976,15 @@
       canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.clearRect(0, 0, W, H);
-      g.globalCompositeOperation = "lighter";
+      if (!PLAIN.matches) g.globalCompositeOperation = "lighter";
       const w = Math.min(W * 0.72, H * 0.6 * fig.ar), at = ([x, y]) => [W / 2 + x * w, H / 2 + y * w], css = (c, a) => "rgba(" + c.join(",") + "," + a + ")", soft = clamp(w / 230, 0.45, 1.4), R = 34 * soft;
       g.lineCap = g.lineJoin = "round";
       g.beginPath();
       fig.segs.flat().forEach((p, i) => { const [x, y] = at(p); if (i) g.lineTo(x, y); else g.moveTo(x, y); });
-      for (const [m, a] of HALO) { g.lineWidth = Math.max(1, m * soft); g.strokeStyle = css(tone.white[0], a * 0.7); g.stroke(); }
+      if (!PLAIN.matches) for (const [m, a] of HALO) { g.lineWidth = Math.max(1, m * soft); g.strokeStyle = css(tone.white[0], a * 0.7); g.stroke(); }
       g.lineWidth = 1.2; g.strokeStyle = css(tone.white[1], 0.86); g.stroke();
       if (fig.stems) fig.stars.forEach((p, i) => { g.beginPath(); g.moveTo(...at(p)); g.lineTo(...at(fig.feet[i])); g.lineWidth = 0.9; g.strokeStyle = css(tone.white[0], 0.4); g.stroke(); });
-      for (const p of fig.stars) { const [x, y] = at(p); g.globalAlpha = 0.8; g.drawImage(glow, x - R, y - R, 2 * R, 2 * R); g.globalAlpha = 1; g.fillStyle = css(tone.white[1], 1); g.beginPath(); g.arc(x, y, 1.5, 0, TAU); g.fill(); }
+      for (const p of fig.stars) { const [x, y] = at(p); if (!PLAIN.matches) { g.globalAlpha = 0.8; g.drawImage(glow, x - R, y - R, 2 * R, 2 * R); g.globalAlpha = 1; } g.fillStyle = css(tone.white[1], 1); g.beginPath(); g.arc(x, y, 1.5, 0, TAU); g.fill(); }
     };
     paint();
     if (typeof ResizeObserver === "function") new ResizeObserver(paint).observe(host);

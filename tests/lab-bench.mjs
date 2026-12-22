@@ -122,6 +122,7 @@ const FOREIGN = /[\u1d62\u2c7c\u209c\u2070-\u209f\u1d40\u1d56\u02b0\u0233\u1e21]
 const SET = [
   ["y = \u03b2\u2080 + \u03b2\u2081\u00b7x + \u03b5", true, "<i>y</i> = <i>\u03b2</i><sub>0</sub> + <i>\u03b2</i><sub>1</sub>\u00b7<i>x</i> + <i>\u03b5</i>"],
   ["y\u1d62\u209c", true, "<i>y</i><sub><i>it</i></sub>"],
+  ["shrink like 1\u2044\u221an", false, "shrink like 1/\u221an"],
   ["Y\u209c\u208b\u2081", true, "<i>Y</i><sub><i>t</i>\u22121</sub>"],
   ["(X\u1d40X)\u207b\u00b9", true, "(<i>X</i><sup>T</sup><i>X</i>)<sup>\u22121</sup>"],
   ["Var(\u03b2\u0302_FE)", true, 'Var(<i class="hat hat--tall">\u03b2</i><sub>FE</sub>)'],

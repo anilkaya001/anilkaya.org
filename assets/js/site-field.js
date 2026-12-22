@@ -300,7 +300,7 @@ void main() {
     float m = smoothstep(uPix.w, 0.0, length(max(q, 0.0))), t = max(c.r, max(c.g, c.b)) / uK[i];
     c *= mix(1.0, pow(1.0 + t * t * t * t, -0.25), m);
   }
-  float under = smoothstep(uSea, uSea + 22.0, p.y), hold = 1.0 - smoothstep(uSea + 4.0, uSea + 84.0, p.y);
+  float under = smoothstep(uSea, uSea + 9.0, p.y), hold = 1.0 - smoothstep(uSea + 4.0, uSea + 84.0, p.y);
   c = max(c * (1.0 - 0.9 * under) + (ign(gl_FragCoord.xy) - 0.5) / 255.0, vec3(0.0));
   o = vec4(c * hold, hold);
 }`;
@@ -536,7 +536,7 @@ void main() {
       if (S.sea < S.H) {
         const deep = g.createLinearGradient(0, S.sea, 0, S.sea + 84);
         g.globalCompositeOperation = "destination-out";
-        deep.addColorStop(0, css(dark, 0)); deep.addColorStop(0.26, css(dark, 0.86)); deep.addColorStop(1, css(dark, 1));
+        deep.addColorStop(0, css(dark, 0)); deep.addColorStop(0.107, css(dark, 0.9)); deep.addColorStop(1, css(dark, 1));
         g.fillStyle = deep;
         g.fillRect(0, S.sea, S.W, S.H - S.sea);
       }
@@ -663,10 +663,11 @@ void main() {
     S.cx = W * 0.5;
     S.edge = Math.min(EDGE_X, (W / 2 - 18) / S.unit);
     const seen = (list) => [...list].filter((el) => el.getClientRects().length), line = scene.querySelector(".day__line"), top = line ? line.getBoundingClientRect().top - pin.getBoundingClientRect().top : 0;
-    const inked = (el) => { const r = document.createRange(); r.selectNodeContents(el); const a = box(el), b = box(r); return [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]; };
+    const wordsOf = (el) => { const r = document.createRange(); r.selectNodeContents(el); return r; };
+    const inked = (el) => { const a = box(el), b = box(wordsOf(el)); return [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]; };
     S.zones = seen(pin.querySelectorAll("[data-cap]")).map((el) => ({ r: inked(el), cap: Number(el.dataset.cap) }));
     if (W >= 768) for (const el of seen(document.querySelectorAll(".topbar .pill, .topbar__social"))) { const q = el.getBoundingClientRect(); S.zones.push({ r: [q.left - 6, q.top - 40, q.right + 6, q.bottom], cap: 0.16 }); }
-    for (const el of seen(scene.querySelectorAll(".day__say, .day__zone, .disclaimer__summary"))) { const q = box(el, 4); if (q[3] < top + 2) S.zones.push({ r: [q[0], q[1] - top, q[2], Math.min(q[3], top - 6) - top], cap: 0.16, day: true }); }
+    for (const el of seen(scene.querySelectorAll(".day__say, .day__zone, .disclaimer__summary"))) { const q = box(wordsOf(el), 4); if (q[3] < top + 2) S.zones.push({ r: [q[0], q[1] - top, q[2], Math.min(q[3], top - 6) - top], cap: 0.16, day: true }); }
     S.zones.length = Math.min(10, S.zones.length);
     const hero = pin.querySelector(".hero"), foot = say.box && !say.box.hidden ? box(say.box, 0)[1] : H * 0.86;
     const over = hero ? box(hero, 0)[3] : 0;

@@ -31,7 +31,7 @@ const quotes = await (async () => {
   await new Promise((resolve) => stub.listen(0, "127.0.0.1", resolve));
   return { state, base: `http://127.0.0.1:${stub.address().port}`, close: () => new Promise((resolve) => stub.close(resolve)) };
 })();
-const server = await startWorker({ extraVars: [`MARKET_QUOTE_ORIGIN:${quotes.base}`] });
+const server = await startWorker({ extraVars: [`MARKET_QUOTE_ORIGIN:${quotes.base}`, "FLOWS_SPECULATE:on"] });
 const base = server.baseURL;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const rawFetch = globalThis.fetch;
