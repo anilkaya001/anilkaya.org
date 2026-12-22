@@ -238,7 +238,8 @@
 
   function labeler(ctx, w, hh, font, out, reserved) {
     const queue = [];
-    const hit = (a, b) => a[0] < b[2] + 2 && b[0] < a[2] + 2 && a[1] < b[3] + 1 && b[1] < a[3] + 1;
+    const tagged = document.body.dataset.lux === "1", side = tagged ? 6 : 2, tall = tagged ? 3 : 1;
+    const hit = (a, b) => a[0] < b[2] + side && b[0] < a[2] + side && a[1] < b[3] + tall && b[1] < a[3] + tall;
     return {
       add(text, x, y, align, prio, color, bold) { queue.push({ text, x, y, align, prio, color, bold, n: queue.length }); },
       flush() {
@@ -254,11 +255,21 @@
           if (kept.some((k) => hit(k.box, box))) { out.dropped.push(q.text); continue; }
           kept.push({ box, q });
           ctx.textAlign = "left";
-          ctx.lineJoin = "round";
-          ctx.lineWidth = 3;
-          ctx.strokeStyle = cssVar("--surface-1");
-          ctx.strokeText(q.text, x0, y0 + 10);
-          ctx.fillStyle = q.color;
+          if (tagged) {
+            ctx.save();
+            ctx.globalAlpha = 0.88;
+            ctx.fillStyle = cssVar("--lx-sky-1");
+            ctx.beginPath();
+            ctx.roundRect(x0 - 4, y0 - 2, tw + 8, 16, 5);
+            ctx.fill();
+            ctx.restore();
+          } else {
+            ctx.lineJoin = "round";
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = cssVar("--surface-1");
+            ctx.strokeText(q.text, x0, y0 + 10);
+          }
+          ctx.fillStyle = tagged && q.color === cssVar("--label-3") ? cssVar("--label-2") : q.color;
           ctx.fillText(q.text, x0, y0 + 10);
           out.labels.push(q.text);
           out.boxes.push(box.map((v) => Math.round(v * 10) / 10));
