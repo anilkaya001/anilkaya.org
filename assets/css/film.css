@@ -60,7 +60,7 @@ dialog.fm:focus-visible { outline: none; }
 .fm-say { position: absolute; left: var(--fm-x); right: var(--fm-x); top: calc(var(--fm-y) + env(safe-area-inset-top)); pointer-events: none; }
 .fm-say p, .fm-hint, .fm-figline { margin: 0; }
 .fm-say .fm-eye { min-height: 24px; font-size: 15px; font-weight: 500; line-height: 24px; color: var(--label-2); }
-.fm-say .fm-fig { margin-top: 2px; font-size: 62px; font-weight: 600; line-height: 1.06; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: var(--label-1); }
+.fm-say .fm-fig { margin: 2px 0 0 -0.035em; font-size: 62px; font-weight: 600; line-height: 1.06; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: var(--label-1); }
 .fm-say[data-long="1"] .fm-fig { font-size: min(54px, 14.4vw); line-height: 66px; }
 [data-tone="ice"]:is(.fm-fig, .fm-tag, b) { color: var(--ice); }
 [data-tone="amber"]:is(.fm-fig, .fm-tag, b) { color: var(--warn); }
