@@ -27,6 +27,7 @@ const cite = (id, label, display, o = {}) => ({ id, label, display, asOf: "2026-
 const READ = {
   version: 1, status: "ready", ticker: T, generated: true, label: "Model wording", model: "@cf/zai-org/glm-4.7-flash", modelName: "Glm 4.7 Flash", neurons: 56, tokens: { in: 5400, out: 700 },
   provenance: "Model wording by Glm 4.7 Flash, checked sentence by sentence against the facts it cites; every figure was copied from them. It cost 56 neurons.", note: null, why: null,
+  convention: "Dealer figures follow the feed's convention: dealers long calls, short puts.",
   fingerprint: "d1.abc", asOf: AT, session: "2026-10-01", generatedAt: "2026-10-02T14:31:00.000Z", coverage: { ok: 10, partial: 1, withheld: 1, pending: 0 },
   tags: [
     { code: "dealer-pinned", label: "Dealers pinning", sentence: "The implied dealer state is pinned on the feed's convention (dealers long calls, short puts).", evidence: ["options.state"] },
@@ -37,11 +38,11 @@ const READ = {
     now: { text: "The last price is $127.40, +1.27% from the previous close.", cites: [cite("price.last", "Last price", "$127.40"), cite("price.change", "Change from the previous close", "+1.27%")] },
     drivers: [
       { text: "News flow is steady, and Reuters reports a cloud contract win.", cites: [cite("news.count24h", "Headlines in the last 24 hours", "4"), cite("news.h1", "Headline, Reuters", "positive: wins a multi-year cloud contract", { untrusted: true })] },
-      { text: "The implied dealer state is pinned on the feed's convention (dealers long calls, short puts).", cites: [cite("options.state", "Implied dealer state", "pinned", { asOf: "2026-10-02T00:10:00.000Z" })] },
+      { text: "The implied dealer state is pinned.", cites: [cite("options.state", "Implied dealer state", "pinned", { asOf: "2026-10-02T00:10:00.000Z" })] },
     ],
     tensions: [{ text: "Flow leans to puts while price is stretched.", cites: [cite("flow.strip.lean", "Bullish against bearish premium", MINUS + "0.47")] }],
     unknown: [{ text: "Fundamentals are withheld, so nothing is claimed about revenue.", missing: ["fundamentals"] }],
-    watch: [{ text: "Below the gamma flip at $124.00 dealers are net short gamma on the feed's convention (dealers long calls, short puts).", cites: [cite("options.engine.level.flip", "Gamma flip", "$124.00")] }],
+    watch: [{ text: "Below the gamma flip at $124.00 dealers are net short gamma.", cites: [cite("options.engine.level.flip", "Gamma flip", "$124.00")] }],
   },
   refused: [],
 };
@@ -112,6 +113,8 @@ const block = (page) => page.evaluate(() => {
     lead: (r.querySelector(".ft-rail-lead") || r.querySelector(".ft-claim-t") || {}).textContent || null,
     headings: [...document.querySelectorAll("#ftGlance h1, #ftGlance h2, #ftVerdict h2")].map((h) => [Number(h.tagName[1]), h.textContent.trim()]),
     foot: (r.querySelector(".ft-foot") || {}).textContent || "",
+    convention: [...r.querySelectorAll(".ft-rail-cv")].filter((n) => n.getClientRects().length).map((n) => n.textContent),
+    cut: r.scrollHeight - r.clientHeight,
     imgs: r.querySelectorAll("img, script, iframe, a[href^='javascript'], [onerror]").length,
     pwned: window.__pwned,
     overflow: document.documentElement.scrollWidth > window.innerWidth,
@@ -146,6 +149,21 @@ try {
   ok(levels.every((l, i) => i === 0 || l - levels[i - 1] <= 1), "no heading level is skipped: " + levels.join(" "));
   ok(!b.overflow, "no horizontal scroll at 1440 px " + JSON.stringify(b.wide));
   ok(await page.evaluate(() => /Model wording/.test(document.getElementById("ftReadSrc").textContent)), "the provenance is one visually hidden sentence for screen readers");
+
+  const saysOnce = (x) => x.convention.length === 1 && x.convention[0] === READ.convention && x.text.split(READ.convention).length === 2;
+  ok(saysOnce(b), "THE DEALER CONVENTION is printed once under the claims, in the site's own words " + JSON.stringify(b.convention));
+  ok(b.cut <= 1, "and the rail still fits its box (" + b.cut + " px over)");
+  await mount(page, { ...clone(READ), convention: null });
+  ok((await block(page)).convention.length === 0, "a reading that leans on no dealer figure prints no convention");
+  for (const [name, from, to] of [
+    ["the convention is dropped", 'railEl.append(h("p", { class: "ft-rail-cv" }, read.convention));', ";"],
+    ["the convention is hidden", 'h("p", { class: "ft-rail-cv" }, read.convention)', 'h("p", { class: "ft-rail-cv visually-hidden" }, "")'],
+    ["the convention is said twice", 'railEl.append(h("p", { class: "ft-rail-cv" }, read.convention));', 'railEl.append(h("p", { class: "ft-rail-cv" }, read.convention), h("p", { class: "ft-rail-cv" }, read.convention));'],
+  ]) {
+    ok(TICKER_SRC.split(from).length === 2, "(setup) planted build changes one place: " + name);
+    await mount(page, READ, { src: TICKER_SRC.replace(from, () => to) });
+    ok(!saysOnce(await block(page)), "a planted wrong build fails: " + name);
+  }
 
   const templated = clone(READ);
   templated.sections.identity = { ...templated.sections.identity, template: true };

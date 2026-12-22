@@ -73,9 +73,6 @@ export function eventRow(row, tilt, {
     ivPath: ivPathOf(t),
     rvol: round(numOrNull(t.relVolume), 2),
 
-    evp: vendorMove === null || ev === null || !(ev > 0)
-      ? null : round(vendorMove / ev, 2),
-
     pt: round(numOrNull(t.premiumTilt), 4),
     nt: round(numOrNull(t.netTilt), 4),
     vt: round(numOrNull(t.volTilt), 4),
@@ -207,20 +204,9 @@ export const EVENTS_NOTES = Object.freeze({
     "IT IS ALSO NOT A QUOTE. Square-root-of-time assumes variance accrues " +
     "evenly across sessions, and a scheduled report is precisely the case that " +
     "violates it: the 30-day implied volatility already contains the event's " +
-    "variance, and spreading it evenly over the two sessions before the report " +
-    "understates the pre-event move badly. So this column is a CONSTANT-VOL " +
-    "BENCHMARK computed by this desk, it is expected to sit below the feed's " +
-    "own event-bracketing quote beside it, and the amount by which it does is " +
-    "published as its own column rather than left as a discrepancy.",
-  eventPremium: "The event premium is the feed's own implied move divided by " +
-    "the constant-vol benchmark beside it — a ratio of two published numbers, " +
-    "unit-free, and the only quantity on this row that is about the REPORT " +
-    "rather than about the name's ambient volatility. A reading of 1 means the " +
-    "feed is charging no more than an ordinary stretch of the same length; a " +
-    "reading of 3 means it is charging three times that. It is not an average " +
-    "of the two horizons, which the note above refuses: an average of two " +
-    "numbers quoted to two horizons is quoted to neither, while their ratio is " +
-    "quoted to the difference between them, which is the event.",
+    "variance, and spreading it evenly over the sessions before the report " +
+    "understates the report's own move badly. So this column is a CONSTANT-VOL " +
+    "BENCHMARK computed by this desk and never the move priced for the report.",
   flow: "The flow columns are the tilts the screener already carries for every " +
     "eligible name: premium, net premium, aggressed contracts, volume surprise " +
     "and open-interest change, each as a share of that name's own gross, plus " +
@@ -234,10 +220,11 @@ export const EVENTS_NOTES = Object.freeze({
     "absent from the drawing rather than sparse in it. Whether the cap bound is " +
     "published beside the last date shown, so an empty right-hand half is never " +
     "attributed to the window when the cap is what stopped it.",
-  vendorMove: "The feed's own implied move is quoted to the feed's own next " +
-    "expiry, which is a different horizon from the one beside it. Both are " +
-    "published and neither is reconciled into the other: an average of two " +
-    "numbers quoted to two horizons is quoted to neither.",
+  vendorMove: "The feed's implied move on a row is a 30-DAY figure: 0.85 of the " +
+    "at-the-money straddle at 30-day implied volatility, whatever the report's " +
+    "date. It is never the move priced for the report. That one is the feed's " +
+    "expected earnings move, carried by the calendar rows of the next five " +
+    "sessions and by the history digest, and it is absent for a report beyond them.",
   announce: "The screener carries when each report lands: before the open, after " +
     "the close, or not stated. It places the report on the session it moves the " +
     "price (a report after the close moves the next session, one before the open " +
