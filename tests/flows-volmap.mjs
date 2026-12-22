@@ -307,6 +307,10 @@ function pageBattery(T) {
     const h = (n, width) => T.layout(rows(n), { width, view: "grid" }).rowH;
     return h(10, 1200) === 23 && h(12, 1200) === 23 && h(8, 1200) === 29 && h(6, 1200) === 36 && h(2, 1200) === 36 && h(10, 1499) === 23 && h(10, 1500) === 28 && h(10, 2000) === 32 && h(4, 2000) === 50 && h(8, 1600) === 35;
   });
+  rule("a box with more room gets taller rows, never past their limit", () => {
+    const many = (n) => ({ ...m, rows: Array.from({ length: n }, () => m.rows[0]) }), h = (n, tall) => T.layout(many(n), { width: 1200, view: "grid", tall }).rowH;
+    return h(12, 520) === Math.floor(520 / 12) - G.GAP && h(3, 900) === G.ROW_TALL && h(12, 200) === h(12, null) && h(12, undefined) === h(12, null) && h(12, 520) > h(12, null);
+  });
   rule("a row with no scale has no cell and spans the plot", () => wide.rows[6].cells.length === 0 && wide.rows[6].atm === null && wide.rows[6].x0 === wide.x0 && wide.rows[6].x1 === wide.x1);
   rule("the side columns stand beside the map from 900 px, and a narrow drawing keeps a short label margin", () => wide.rail === true && wide.railX.length === 3 && wide.railX[0] > wide.x1 && wide.railX[2] + G.RAIL[2] <= wide.width + 1e-9 && mid.rail === false && mid.railX === null && mid.x1 === mid.width - G.PAD
     && phone.narrow === true && phone.left === G.LEFT_NARROW && wide.left === G.LEFT && T.layout(m, { width: 899, view: "grid" }).rail === false && T.layout(m, { width: 900, view: "grid" }).rail === true);
@@ -449,7 +453,8 @@ const PAGE_PLANTS = [
   ["a level beyond the price axis drawn at its edge", [["const inDomain = L >= lo && L <= hi;", "const inDomain = true;"]]],
   ["the side columns kept on a narrow drawing", [["const rail = width >= GEO.RAIL_FROM;", "const rail = width >= 600;"]]],
   ["rows of unequal height", [["const yOf = (i) => GEO.TOP + i * (rowH + GEO.GAP);", "const yOf = (i) => GEO.TOP + i * (rowH + GEO.GAP) + (i % 2);"]]],
-  ["rows that never grow with the room", [["Math.floor(GEO.ROWS_PX / count) - GEO.GAP)) * (wide ? wide[1] : 1));", "Math.floor(GEO.ROWS_PX / 12) - GEO.GAP)) * (wide ? wide[1] : 1));"]]],
+  ["rows that never grow with the room", [["Math.floor((tall ? o.tall : GEO.ROWS_PX) / count) - GEO.GAP))", "Math.floor((tall ? o.tall : GEO.ROWS_PX) / 12) - GEO.GAP))"]]],
+  ["a taller box that changes nothing", [["const tall = Number.isFinite(o.tall) && o.tall > GEO.ROWS_PX;", "const tall = false;"]]],
   ["rows no taller on a wide drawing", [["const wide = GEO.WIDE.find(([from]) => width >= from);", "const wide = null;"]]],
   ["a fixed count of price ticks", [["Math.max(GEO.TICKS_MIN, Math.min(GEO.TICKS_MAX, Math.floor(pw / GEO.TICK_PX)))", "6"]]],
   ["price ticks at uneven prices", [["for (let p = Math.ceil(pLo / step) * step; p <= pHi + 1e-9; p += step) ticks.push", "for (let p = Math.ceil(pLo / step) * step; p <= pHi + 1e-9; p += step * (ticks.length ? 1.5 : 1)) ticks.push"]]],

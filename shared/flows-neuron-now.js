@@ -3,25 +3,29 @@ import { guardText } from "./flows-ask.js";
 import { compactDp, formatFixed, formatScaled } from "./flows-display-round.js";
 import { addEntry, emptyTotals, leanRead, windowEntry } from "./flows-sides.js";
 import { clock } from "./flows-time.js";
+import { sessionOpen } from "./flows-freshness.js";
+import { STORY, findingsOf, tideRead } from "./flows-now-story.js";
 
 export const NOW_READ = Object.freeze({
-  v: 1,
+  v: 2,
   minWindows: 3,
   minPremium: 1000000,
   quietMs: 30 * 60 * 1000,
   dayMax: 96,
   ring: 8,
   share: 0.9,
-  maxTokens: 340,
-  temperature: 0.2,
-  rawMax: 700,
-  sentenceMax: 260,
-  sentencesMax: 4,
-  slotsMin: 3,
-  textMax: 960,
+  maxTokens: 220,
+  temperature: 0.3,
+  rawMax: 520,
+  sentenceMax: 200,
+  sentencesMax: 3,
+  slotsMin: 2,
+  figuresEach: 3,
+  textMax: 380,
   shortDays: 7,
   names: 3,
   leanMargin: 0.05,
+  paceMin: 20 * 60000,
 });
 
 export const NOW_SWITCH = "FLOWS_NOW_READ";
@@ -32,49 +36,53 @@ export const nowMode = (env) => {
 };
 
 export const NOW_SLOTS = Object.freeze({
-  from: "the time the stretch opened",
-  to: "the time the stretch closed",
-  windows: "flagged windows that arrived in the stretch",
-  premium: "premium in those windows",
-  rightSaid: "the larger of calls and puts in that premium, with its share",
-  leanSaid: "a whole phrase for how the premium with a stated side leaned (calls on the ask side and puts on the bid side are bullish by convention); write it right after the words the premium with a stated side leaned",
-  sided: "the share of the premium with a stated ask or bid side",
-  sweepShare: "the share of the premium in sweeps across several exchanges",
-  openingShare: "the share of the premium in windows that only opened positions",
-  shortShare: "the share of the premium expiring within the week",
+  stretch: "the stretch this note covers, a whole phrase",
+  premium: "premium in the windows the feed flagged in that stretch",
+  leanWord: "the way that premium leaned, bullish or bearish",
+  leanShare: "how much of the premium with a stated side leaned that way",
+  dayLeanWord: "the way the whole day's flagged premium leans so far",
+  dayLeanShare: "how much of it leans that way",
+  tideNet: "the market's net option premium so far today, calls less puts",
+  tideEdge: "where that stands in the day, a whole phrase",
+  tideWay: "which way it moved over the stretch, rose or fell",
+  tideMove: "how far it moved over the stretch",
+  tideRatio: "that move against its usual move over as long a stretch",
   name1: "the name with the most premium in the stretch",
   name1Premium: "its premium",
-  name1Windows: "its flagged windows",
-  name1Right: "its larger side, calls or puts",
-  name1Lean: "its lean by the same convention",
-  name2: "the name with the second most premium",
-  name2Premium: "its premium",
-  name2Windows: "its flagged windows",
-  name2Right: "its larger side, calls or puts",
-  name2Lean: "its lean by the same convention",
-  name3: "the name with the third most premium",
-  name3Premium: "its premium",
-  name3Windows: "its flagged windows",
-  name3Right: "its larger side, calls or puts",
-  name3Lean: "its lean by the same convention",
   big: "the name of the largest window",
-  bigRight: "that window's right, call or put",
-  bigStrike: "that window's strike",
-  bigExpiry: "that window's expiry date",
+  bigRights: "that window's side, calls or puts",
   bigPremium: "that window's premium",
-  dayWindows: "flagged windows the site holds for the session so far",
-  dayPremium: "their premium",
-  dayShare: "the share of the session's flagged premium so far that this stretch carried",
-  dayLeanSaid: "a whole phrase for how the premium with a stated side leaned over the whole session so far, by the same convention; write it right after the words over the session so far it was",
-  vsPrev: "a whole phrase for how this stretch's premium compared with the stretch before; write it after a comma that follows the premium",
-  carry: "a whole clause naming the names that also led the stretch before; write it as a sentence of its own",
-  topShare: "the share of the stretch's premium that the leading names listed above carried together",
-  bigShare: "the share of the stretch's premium that the largest window carried",
+  bigShare: "the share of the stretch's premium that one window carried",
+  pace: "premium a minute in the stretch against the day before it",
+  priceName: "a leading name whose premium and price point opposite ways",
+  priceLean: "the way its premium leaned",
+  priceMove: "its price today, a whole phrase",
+  shortShare: "the share of the premium that expires within the week",
+  openingShare: "the share of the premium in windows that only opened positions",
+  sweepShare: "the share of the premium swept across several exchanges",
+});
+
+export const NOW_SAYS = Object.freeze({
+  turn: ["Premium in {{stretch}} leaned {{leanWord}}, against a {{dayLeanWord}} day.", "The stretch leaned {{leanWord}}, against a {{dayLeanWord}} day."],
+  harder: ["Premium in {{stretch}} leaned {{leanWord}} harder than the day, {{leanShare}} against {{dayLeanShare}}.", "The stretch leaned {{leanWord}} harder than the day, {{leanShare}} against {{dayLeanShare}}."],
+  lean: ["Premium in {{stretch}} leaned {{leanWord}}, {{leanShare}} of what was sided.", "The stretch leaned {{leanWord}}, {{leanShare}} of what was sided."],
+  even: ["Premium in {{stretch}} was split evenly between the leans.", "The stretch was split evenly between the leans."],
+  edge: ["The market's net tide is at {{tideEdge}}, {{tideNet}}.", "The market's net tide is at {{tideEdge}}, {{tideNet}}."],
+  tide: ["The market's net tide {{tideWay}} {{tideMove}} in {{stretch}}, {{tideRatio}} its usual step.", "The market's net tide {{tideWay}} {{tideMove}}, {{tideRatio}} its usual step."],
+  one: ["One window of {{big}} {{bigRights}} carried {{bigShare}} of the premium in {{stretch}}.", "One window of {{big}} {{bigRights}} carried {{bigShare}} of it."],
+  only: ["One window of {{big}} {{bigRights}}, {{bigPremium}}, was all the flow in {{stretch}}.", "One window of {{big}} {{bigRights}} was all of it."],
+  busy: ["Flow was heavy in {{stretch}}: {{premium}}, {{pace}} the day's pace.", "That was {{premium}}, {{pace}} the day's pace."],
+  quiet: ["Flow was thin in {{stretch}}: {{premium}}, {{pace}} the day's pace.", "That was a thin {{premium}}, {{pace}} the day's pace."],
+  price: ["{{priceName}} drew {{priceLean}} premium while the stock is {{priceMove}}.", "{{priceName}} drew {{priceLean}} premium while the stock is {{priceMove}}."],
+  short: ["{{shortShare}} of the premium in {{stretch}} expires within the week.", "{{shortShare}} of it expires within the week."],
+  opening: ["{{openingShare}} of the premium in {{stretch}} only opened positions.", "{{openingShare}} of it only opened positions."],
+  sweep: ["{{sweepShare}} of the premium in {{stretch}} was swept across exchanges.", "{{sweepShare}} of it was swept across exchanges."],
+  led: ["{{name1}} led {{stretch}} with {{name1Premium}} of {{premium}}.", "{{name1}} led with {{name1Premium}} of {{premium}}."],
+  stayed: ["{{name1}} led again in {{stretch}}, with {{name1Premium}} of {{premium}}.", "{{name1}} led again, with {{name1Premium}} of {{premium}}."],
 });
 
 const finite = (v) => typeof v === "number" && Number.isFinite(v);
 const money = (v) => formatScaled(v, compactDp, "$");
-const pct = (num, den) => (finite(num) && finite(den) && den > 0 ? formatFixed((100 * num) / den, { dp: 0, suffix: "%" }) : null);
 const count = (n) => formatFixed(n, { dp: 0, group: true });
 const msOf = (v) => (typeof v === "string" ? Date.parse(v) : NaN);
 
@@ -119,31 +127,16 @@ function leanWord(read) {
   return "balanced";
 }
 
-function leanPhrase(read) {
-  const word = leanWord(read);
-  if (word === null) return null;
-  if (word === "balanced") return "evenly by convention";
-  const side = word === "bullish" ? read.share : 1 - read.share;
-  return formatFixed(100 * side, { dp: 0, suffix: "%" }) + " " + word + " by convention";
-}
+const ownShare = (read, word) => (word === "bullish" ? read.share : word === "bearish" ? 1 - read.share : null);
 
-function rightPhrase(rows) {
-  let calls = 0;
-  let puts = 0;
+const rightWord = (rows) => {
+  let calls = 0, puts = 0;
   for (const row of rows) {
     if (row.cp === "C") calls += row.prem;
     else if (row.cp === "P") puts += row.prem;
   }
-  const total = calls + puts;
-  if (total <= 0) return null;
-  return calls >= puts ? pct(calls, total) + " calls" : pct(puts, total) + " puts";
-}
-
-function shareWhere(rows, test) {
-  const total = rows.reduce((n, r) => n + r.prem, 0);
-  const part = rows.reduce((n, r) => n + (test(r) ? r.prem : 0), 0);
-  return total > 0 ? pct(part, total) : null;
-}
+  return calls + puts > 0 ? (calls >= puts ? "calls" : "puts") : null;
+};
 
 const dayMs = (day) => Date.parse(day + "T00:00:00Z");
 
@@ -167,70 +160,81 @@ function byName(rows) {
   return [...names.values()].sort((a, b) => (b.premium - a.premium) || (a.t < b.t ? -1 : a.t > b.t ? 1 : 0));
 }
 
-const strikeSaid = (k) => (finite(k) && k > 0 ? formatFixed(k, { dp: Number.isInteger(k) ? 0 : 2, prefix: "$", group: true }) : null);
+const DAY_SAID = Object.freeze({ low: "its low of the day", high: "its high of the day" });
 
-const joinNames = (list) => (list.length < 2 ? list.join("") : list.slice(0, -1).join(", ") + " and " + list[list.length - 1]);
+const premiumOf = (rows) => rows.reduce((n, r) => n + r.prem, 0);
+const shareOf = (rows, test) => {
+  const total = premiumOf(rows);
+  return total > 0 ? premiumOf(rows.filter(test)) / total : null;
+};
+const percent = (v) => (finite(v) ? formatFixed(100 * v, { dp: 0, suffix: "%" }) : null);
+const partSaid = (rows, test) => {
+  const total = premiumOf(rows);
+  return total > 0 ? formatFixed((100 * premiumOf(rows.filter(test))) / total, { dp: 0, suffix: "%" }) : null;
+};
 
-function versus(premium, prev) {
-  if (!prev || !finite(prev.premium) || prev.premium <= 0 || !(premium > 0)) return null;
-  const r = premium / prev.premium;
-  if (r >= 1.25 || r <= 0.8) return formatFixed(r, { dp: 1, suffix: "x" }) + " the premium of the stretch before";
-  return "level with the stretch before in premium";
+function priceTurn(names, premium, moves) {
+  if (!(moves instanceof Map)) return null;
+  for (const n of names) {
+    if (n.premium < STORY.priceShare * premium) break;
+    const move = moves.get(n.t), word = leanWord(leanOf(n.rows));
+    if (!finite(move) || Math.abs(move) < STORY.price || (word !== "bullish" && word !== "bearish")) continue;
+    if ((word === "bullish") !== move > 0) return { t: n.t, word, move };
+  }
+  return null;
 }
 
-export function nowFacts(record, { fromMs, toMs, session, prev = null }) {
+export function nowFacts(record, { fromMs, toMs, session, prev = null, tide = null, moves = null }) {
   const all = record && Array.isArray(record.rows) ? record.rows : [];
   const rows = sliceWindows(all, fromMs, toMs);
+  const held = all.filter((r) => r && typeof r.t === "string" && finite(r.prem) && r.prem > 0 && arrivalOf(r) !== null && arrivalOf(r) <= toMs);
   const slots = {};
   const put = (k, v) => { if (typeof v === "string" && v !== "") slots[k] = v; };
-  const premium = rows.reduce((n, r) => n + r.prem, 0);
-  put("from", clock(fromMs));
-  put("to", clock(toMs));
-  put("windows", rows.length ? count(rows.length) : null);
-  put("premium", rows.length ? money(premium) : null);
-  put("rightSaid", rightPhrase(rows));
-  const lean = leanOf(rows);
-  put("leanSaid", leanPhrase(lean));
-  put("sided", rows.length && lean.coverage !== null ? formatFixed(100 * lean.coverage, { dp: 0, suffix: "%" }) : null);
-  put("sweepShare", rows.length ? shareWhere(rows, (r) => r.sweep === true) : null);
-  put("openingShare", rows.length ? shareWhere(rows, (r) => r.opening === true) : null);
-  put("shortShare", rows.length && typeof session === "string" ? shareWhere(rows, shortOf(session)) : null);
-  const names = byName(rows);
-  names.slice(0, NOW_READ.names).forEach((n, i) => {
-    const k = "name" + (i + 1);
-    put(k, n.t);
-    put(k + "Premium", money(n.premium));
-    put(k + "Windows", count(n.windows));
-    const calls = n.rows.reduce((s, r) => s + (r.cp === "C" ? r.prem : 0), 0);
-    const puts = n.rows.reduce((s, r) => s + (r.cp === "P" ? r.prem : 0), 0);
-    put(k + "Right", calls + puts > 0 ? (calls >= puts ? "calls" : "puts") : null);
-    put(k + "Lean", leanWord(leanOf(n.rows)));
-  });
+  const premium = premiumOf(rows), names = byName(rows);
+  const open = typeof session === "string" ? sessionOpen(session) : null;
+  const minutes = count(Math.max(1, Math.round((toMs - fromMs) / 60000)));
+  const lean = leanOf(rows), dayLean = held.length > rows.length ? leanOf(held) : null;
+  const word = leanWord(lean), dayWord = dayLean ? leanWord(dayLean) : null;
   const big = rows.slice().sort((a, b) => (b.prem - a.prem) || (windowKey(a) < windowKey(b) ? -1 : 1))[0] || null;
-  if (big) {
+  const early = held.filter((r) => arrivalOf(r) <= fromMs);
+  const pace = rows.length && finite(open) && fromMs - open >= NOW_READ.paceMin && early.length ? (premium / (toMs - fromMs)) / (premiumOf(early) / (fromMs - open)) : null;
+  const stayed = Boolean(names.length && prev && prev.session === session && Array.isArray(prev.tickers) && prev.tickers[0] === names[0].t);
+  const market = tideRead(tide, fromMs, toMs);
+  const turned = priceTurn(names, premium, moves);
+  const inWeek = typeof session === "string" ? shortOf(session) : () => false;
+  const opens = (r) => r.opening === true, swept = (r) => r.sweep === true;
+  const read = {
+    windows: rows.length, lean: lean.share, dayLean: dayLean ? dayLean.share : null, tide: market, pace, price: turned,
+    bigShare: big ? big.prem / premium : null, short: shareOf(rows, inWeek), opening: shareOf(rows, opens), sweep: shareOf(rows, swept),
+  };
+  if (rows.length) {
+    put("stretch", (finite(open) && fromMs === open ? "the first " : "the last ") + (minutes === "1" ? "minute" : minutes + " minutes"));
+    put("premium", money(premium));
+    if (word === "bullish" || word === "bearish") { put("leanWord", word); put("leanShare", percent(ownShare(lean, word))); }
+    if (dayWord === "bullish" || dayWord === "bearish") { put("dayLeanWord", dayWord); put("dayLeanShare", percent(ownShare(dayLean, dayWord))); }
+    put("name1", names[0].t);
+    put("name1Premium", money(names[0].premium));
     put("big", big.t);
-    put("bigRight", rightOf(big));
-    put("bigStrike", strikeSaid(big.k));
-    put("bigExpiry", typeof big.exp === "string" && /^\d{4}-\d{2}-\d{2}$/.test(big.exp) ? big.exp : null);
+    put("bigRights", rightWord([big]));
     put("bigPremium", money(big.prem));
+    put("bigShare", rows.length > 1 ? partSaid(rows, (r) => r === big) : null);
+    put("pace", finite(pace) ? formatFixed(pace, { dp: 1, suffix: "x" }) : null);
+    put("shortShare", partSaid(rows, inWeek));
+    put("openingShare", partSaid(rows, opens));
+    put("sweepShare", partSaid(rows, swept));
+    if (turned) { put("priceName", turned.t); put("priceLean", turned.word); put("priceMove", (turned.move > 0 ? "up " : "down ") + formatFixed(100 * Math.abs(turned.move), { dp: 1, suffix: "%" }) + " today"); }
+    if (market) {
+      put("tideNet", money(market.net));
+      put("tideEdge", market.edge ? DAY_SAID[market.edge] : null);
+      put("tideWay", market.move > 0 ? "rose" : market.move < 0 ? "fell" : null);
+      put("tideMove", money(Math.abs(market.move)));
+      put("tideRatio", finite(market.ratio) ? formatFixed(market.ratio, { dp: 1, suffix: "x" }) : null);
+    }
   }
-  const held = all.filter((r) => r && typeof r.t === "string" && finite(r.prem) && r.prem > 0 && arrivalOf(r) !== null && arrivalOf(r) <= toMs);
-  put("dayWindows", held.length ? count(held.length) : null);
-  const dayTotal = held.reduce((n, r) => n + r.prem, 0);
-  put("dayPremium", held.length ? money(dayTotal) : null);
-  const earlier = held.length > rows.length;
-  put("dayShare", rows.length && earlier ? pct(premium, dayTotal) : null);
-  put("dayLeanSaid", earlier ? leanPhrase(leanOf(held)) : null);
-  put("topShare", rows.length > 3 ? pct(names.slice(0, NOW_READ.names).reduce((n, x) => n + x.premium, 0), premium) : null);
-  put("bigShare", rows.length > 1 && big ? pct(big.prem, premium) : null);
-  const before = prev && prev.session === session && Array.isArray(prev.tickers) ? prev.tickers.slice(0, NOW_READ.names) : [];
-  put("vsPrev", prev && prev.session === session ? versus(premium, prev) : null);
-  const again = names.slice(0, NOW_READ.names).map((n) => n.t).filter((t) => before.includes(t));
-  put("carry", again.length ? joinNames(again) + " also led the stretch before" : null);
   return {
     v: NOW_READ.v, session: typeof session === "string" ? session : null, fromMs, toMs,
     n: rows.length, premium, keys: rows.map(windowKey).sort(),
-    tickers: names.map((n) => n.t), slots,
+    tickers: names.map((n) => n.t), slots, stayed, findings: rows.length ? findingsOf(read) : [],
   };
 }
 
@@ -243,35 +247,46 @@ export function nowDue(facts, prev, { at, sent = 0 }) {
   return { due: false, why: "thin" };
 }
 
+const SHOWS = Object.freeze({ one: true, only: true, price: true, led: true, stayed: true });
+const NAMES_STRETCH = /\{\{stretch\}\}/;
+
 export const NOW_SYSTEM = [
-  "You write the Neuron's live note on the option flow that a feed flagged in one stretch of the session, for a live page.",
-  "Write three or four sentences in plain English, one after another with no blank line, and never more than four. The first sentence may be read alone on a small card, so it carries the most important facts.",
-  "Write a slot such as {{premium}} wherever a figure, a name, a side or a lean goes, using only the slots listed. Never type a digit, a ticker or a number word, and that includes words such as single, one, seven, dozen and half.",
-  "Keep each sentence under forty words and use at most six slots in a sentence.",
-  "First sentence: how much was flagged and when, how it compared with the stretch before when the slot vsPrev is listed, and the name with the most premium, for example: From {{from}} to {{to}}, {{windows}} flagged windows carried {{premium}}, {{vsPrev}}, led by {{name1}} at {{name1Premium}}. Leave the comparison out when vsPrev is not listed.",
-  "Second sentence: how it split and where else it gathered, using the larger side, the next names with the most premium and the largest single window.",
-  "Third sentence: the lean of the premium with a stated side, for example: The premium with a stated side leaned {{leanSaid}}, with {{sided}} of it on a stated side. When the slot dayLeanSaid is listed, end that sentence with: and over the session so far it was {{dayLeanSaid}}. When the lean is not listed, give one more measured share instead, such as sweeps, opening positions or short expiries.",
-  "Fourth sentence, only when a context slot is listed: the stretch's place in the session so far, for example: This was {{dayShare}} of the session's flagged premium so far. When the slot carry is listed, end that sentence with a semicolon and the slot, as in: ...so far; {{carry}}. Put the full stop right after the last slot of a sentence.",
-  "Say what is new, not only what is large: prefer a name or a share that differs from the stretch before.",
-  "Describe the flow only. Never say who traded, why they traded, or what any price will do. Never type the words bullish or bearish: the lean slots carry them.",
-  "Never type a share in words, such as most of, the majority or mostly: the share slots carry every share.",
-  "Never use the words insider, informed, smart money, whale, will, would, could, might, likely, expect, suggest, indicate, signal, imply, prove, confirm, buy, sell, you or we.",
+  "You write the Neuron's live note: what has just changed in option flow, for a professional who glances at one small tile.",
+  "You are given the points that stand out, the weightiest first, each as a plain sentence. Join them into two short sentences, three at most, under forty words in all, so that they read as one thought: the first point is the finding, the others are its evidence or its limit. Use words such as on, though, but, so, with and while to show how one bears on the next.",
+  "Keep every slot such as {{premium}} exactly as it is written, use only the slots in the points, use each once, and put at most three figures in a sentence. Never type a digit, a ticker, a number word, a share in words such as most or majority, or the words bullish and bearish.",
+  "Add no fact and no cause. Leave a point out rather than crowd a sentence. Do not start every note the same way.",
+  "Never say who traded, why they traded, or what any price will do. Never use the words insider, informed, smart money, whale, will, would, could, might, likely, expect, suggest, indicate, signal, imply, prove, confirm, buy, sell, you or we.",
+  "Example. Points: 1. Premium in {{stretch}} leaned {{leanWord}}, against a {{dayLeanWord}} day. 2. One window of {{big}} {{bigRights}} carried {{bigShare}} of it. Note: Premium turned {{leanWord}} in {{stretch}}, against a {{dayLeanWord}} day. It rests on one window of {{big}} {{bigRights}}, {{bigShare}} of the total.",
+  "Example. Points: 1. The market's net tide is at {{tideEdge}}, {{tideNet}}. 2. The stretch leaned {{leanWord}}, against a {{dayLeanWord}} day. Note: The market's net tide sits at {{tideEdge}}, {{tideNet}}, though premium in {{stretch}} leaned {{leanWord}}.",
   "No markup, no list, no quotation marks, no heading. Answer with the note alone.",
 ].join("\n");
 
+export function pointsOf(facts) {
+  const s = facts.slots;
+  if (!s.premium) return [];
+  const has = (id) => [...NOW_SAYS[id][0].matchAll(SLOT_RE)].every((m) => Object.hasOwn(s, m[1]));
+  const ids = facts.findings.map((x) => x.id).filter(has);
+  const show = facts.n === 1 ? "only" : facts.stayed ? "stayed" : "led";
+  const picked = ids.length ? [ids[0]] : [show];
+  if (!SHOWS[picked[0]]) picked.push(ids.slice(1).find((id) => SHOWS[id]) || show);
+  const rest = ids.find((id) => !picked.includes(id) && !(id === "quiet" && picked.includes("only")));
+  if (rest) picked.push(rest);
+  const out = [];
+  for (const id of picked.slice(0, NOW_READ.sentencesMax)) out.push({ id, raw: NOW_SAYS[id][out.some((p) => NAMES_STRETCH.test(p.raw)) ? 1 : 0] });
+  return out;
+}
+
 export function nowPrompt(facts) {
-  const lines = ["Slots (slot, value, meaning):"];
-  for (const [k, v] of Object.entries(facts.slots)) lines.push("{{" + k + "}}: " + v + ", " + NOW_SLOTS[k]);
-  lines.push("");
-  lines.push("The windows are the feed's flagged windows that the site holds for the session, the largest by premium.");
-  if (facts.slots.dayShare || facts.slots.vsPrev || facts.slots.carry || facts.slots.dayLeanSaid) lines.push("The context slots compare this stretch with the session so far and with the stretch before.");
-  lines.push("A side is the trade's side against the quote: the ask side or the bid side. The lean is a convention, not a measure of intent.");
-  if (!facts.slots.leanSaid) lines.push("Too little of the premium had a stated side to give a lean.");
-  return { system: NOW_SYSTEM, user: lines.join("\n") };
+  const points = pointsOf(facts);
+  const lines = ["Points:", ...points.map((p, i) => i + 1 + ". " + p.raw), "", "What the slots will print:"];
+  const shown = [...new Set(points.flatMap((p) => [...p.raw.matchAll(SLOT_RE)].map((m) => m[1])))];
+  for (const k of shown) lines.push("{{" + k + "}}: " + facts.slots[k] + ", " + NOW_SLOTS[k]);
+  return { system: NOW_SYSTEM, user: lines.join("\n"), shown };
 }
 
 const LEAN_TYPED = /\b(?:bullish|bearish|bulls?|bears?)\b/i;
 const IDIOM = /\b(largest|biggest)\s+single\b/gi;
+const ONE_WINDOW = /\b(?:one|a single)\s+(window)\b/gi;
 const SHARE_TYPED = /\b(?:most of|majority|bulk|mostly|nearly all|almost all|predominantly|largely|chiefly|mainly|minority)\b/i;
 
 export function vetNowSentence(sentence, facts) {
@@ -282,8 +297,10 @@ export function vetNowSentence(sentence, facts) {
     if (!Object.prototype.hasOwnProperty.call(facts.slots, name)) return { ok: false, why: "empty-slot", culprit: name };
     used.push(name);
   }
+  const figures = [...new Set(used)].filter((k) => k !== "stretch" && /\d/.test(facts.slots[k]));
+  if (figures.length > NOW_READ.figuresEach) return { ok: false, why: "dense", culprit: figures.join(",") };
   if (fillNow(sentence, facts).length > NOW_READ.sentenceMax) return { ok: false, why: "long", culprit: sentence.slice(0, 40) };
-  const bare = guardText(sentence.replace(SLOT_RE, " ")).replace(/\s+/g, " ").replace(IDIOM, "$1").trim();
+  const bare = guardText(sentence.replace(SLOT_RE, " ")).replace(/\s+/g, " ").replace(IDIOM, "$1").replace(ONE_WINDOW, "$1").trim();
   if (DIGIT.test(bare)) return { ok: false, why: "digit", culprit: (/\S*[0-9]\S*/.exec(bare) || [""])[0] };
   if (MARKUP.test(bare)) return { ok: false, why: "markup", culprit: (MARKUP.exec(bare) || [""])[0] };
   for (const [why, re] of LEXICON) {
@@ -307,8 +324,8 @@ export function vetNowSentence(sentence, facts) {
 }
 
 export function fillNow(raw, facts) {
-  const text = raw.replace(SLOT_RE, (_, name) => facts.slots[name]).replace(/\b1 (flagged )?windows\b/g, "1 $1window");
-  return text.charAt(0).toUpperCase() + text.slice(1);
+  const text = raw.replace(SLOT_RE, (_, name) => facts.slots[name]);
+  return text.replace(/(^|[.!?] )([a-z])/g, (_, a, b) => a + b.toUpperCase());
 }
 
 export function vetNow(text, facts) {
@@ -318,8 +335,7 @@ export function vetNow(text, facts) {
   if (raw.length > NOW_READ.rawMax * 2) return { ok: false, why: "overlong", culprit: "", dropped: [] };
   const kept = [];
   const dropped = [];
-  for (const part of splitSentences(raw)) {
-    const s = /^\{\{\s*carry\s*\}\}$/.test(part) ? part + "." : part;
+  for (const s of splitSentences(raw)) {
     const v = vetNowSentence(s, facts);
     if (v.ok) kept.push({ s, used: v.used });
     else dropped.push({ why: v.why, culprit: v.culprit });
@@ -336,22 +352,7 @@ export function vetNow(text, facts) {
 }
 
 export function ruleNow(facts) {
-  const s = facts.slots;
-  const parts = [];
-  if (s.windows && s.premium) {
-    parts.push("From {{from}} to {{to}}, {{windows}} flagged windows drew {{premium}}" + (s.vsPrev ? ", {{vsPrev}}" : "") + (s.name1 && s.name1Premium ? ", led by {{name1}} at {{name1Premium}}" : "") + ".");
-  }
-  const side = s.rightSaid ? "The larger side was {{rightSaid}}" : "";
-  const big = s.big && s.bigPremium
-    ? "the largest window was {{big}}" + (s.bigRight ? " {{bigRight}}" : "") + (s.bigStrike ? " at the {{bigStrike}} strike" : "") + " for {{bigPremium}}"
-    : "";
-  if (side && big) parts.push(side + ", and " + big + ".");
-  else if (side) parts.push(side + ".");
-  else if (big) parts.push(big.charAt(0).toUpperCase() + big.slice(1) + ".");
-  if (s.leanSaid) parts.push("The premium with a stated side was {{leanSaid}}" + (s.dayLeanSaid ? ", and over the session so far it was {{dayLeanSaid}}" : "") + ".");
-  if (s.dayShare) parts.push("This was {{dayShare}} of the session's flagged premium so far" + (s.carry ? "; {{carry}}" : "") + ".");
-  else if (s.carry) parts.push("{{carry}}.");
-  const raw = parts.join(" ");
+  const raw = pointsOf(facts).map((p) => p.raw).join(" ");
   return raw ? { raw, text: fillNow(raw, facts) } : null;
 }
 

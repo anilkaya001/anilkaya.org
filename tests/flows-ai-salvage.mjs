@@ -12,7 +12,6 @@ const eq = (a, b, m) => { assert.equal(a, b, m); checks++; };
 const same = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
 
 const log = (line) => console.log('  ' + line);
-const clause = " on the feed's convention (dealers long calls, short puts)";
 const BASES = Object.fromEntries(ARCHETYPES.map((n) => [n, archetype(n)]));
 
 const MOMENTUM = BASES.momentum;
@@ -21,17 +20,16 @@ const MOMENTUM_PROMPT = R.promptForReading(MOMENTUM, MOMENTUM_TAGS);
 
 const GOOD = {
   identity: { text: "Example Technologies Inc sells subscription software and cloud infrastructure to mid-sized enterprises, with revenue mostly from recurring contracts.", cites: ["identity.name", "identity.description"] },
-  now: { text: "The last price is $127.40, +1.27% from the previous close, with RSI at 72.0 of 100 and the close +9.40% against its 50-day average. Net option premium today is +$9.40M and the next earnings report is dated 2026-10-07, 4 sessions after the last close.", cites: ["price.last", "price.change", "price.rsi", "price.sma50", "flow.strip.net", "events.next", "events.sessions"] },
+  now: { text: "The last price is $127.40, up 1.27%, with RSI at 72.0 of 100 and the close 9.40% above its 50-day average. Net option premium today is +$9.40M and the next earnings report is dated 7 Oct 2026, 4 sessions after the last close.", cites: ["price.last", "price.change", "price.rsi", "price.sma50", "flow.strip.net", "events.next", "events.sessions"] },
   drivers: [
-    { text: "Earnings are close: the report is 4 sessions away and the move priced for it, 7.00%, is above the 5.20% median move after past reports.", cites: ["events.sessions", "events.impliedMove", "earnings.react.medianMove"] },
+    { text: "Earnings are close: the report is 4 sessions away and the move priced for it, 7.00%, is above the 5.20% median move after past reports.", cites: ["events.sessions", "earnings.next.priced", "earnings.react.medianMove"] },
     { text: "News flow is heavy: 8 headlines in the last 24 hours, 2 of them marked major by the feed, and Reuters reports that the company lifts guidance.", cites: ["news.count24h", "news.major24h", "news.h1"] },
-    { text: "Dealers are pinned near a level: the implied dealer state is pinned" + clause + ", with the gamma flip at $124.00.", cites: ["options.state", "options.engine.level.flip"] },
     { text: "Option flow leans to calls: bullish against bearish premium is +0.62.", cites: ["flow.strip.lean"] },
   ],
-  tensions: [{ text: "Dealers pin price near a level" + clause + ", while the move priced for the report, 7.00%, is above the median past move, 5.20%.", cites: ["options.state", "events.impliedMove", "earnings.react.medianMove"] }],
+  tensions: [{ text: "Hedging pins the price near a level, while the move priced for the report, 7.00%, is above the median past move, 5.20%.", cites: ["options.state", "earnings.next.priced", "earnings.react.medianMove"] }],
   unknown: [{ text: "Several options items are withheld, so only what is shown is known about options structure.", missing: ["options"] }],
   tags: ["event-priced", "trend-extended-up", "flow-led-calls"],
-  watch: [{ text: "Below the gamma flip at $124.00, dealers are net short gamma" + clause + ".", cites: ["options.engine.level.flip"] }],
+  watch: [{ text: "Below the gamma flip at $124.00 the dealer book is net short gamma.", cites: ["options.engine.level.flip"] }],
 };
 
 const HOSTILE = {
@@ -307,7 +305,7 @@ function checkTrims(mod, label) {
 
 const trims = checkTrims(S, "A2");
 checks += trims;
-ok(trims > 60, `A2: ${trims} sentence boundaries across ${ITEMS.length} items: the trimmed text is a prefix cut at a boundary and every remaining cite is used by a surviving sentence, with no used cite dropped`);
+ok(trims > 45, `A2: ${trims} sentence boundaries across ${ITEMS.length} items: the trimmed text is a prefix cut at a boundary and every remaining cite is used by a surviving sentence, with no used cite dropped`);
 
 await mustFail("A WRONG BUILD FAILS A2: a trim that keeps every cite is caught", "shared/flows-ai-salvage.js",
   [["  const cites = citesUsed(sentencesOf(kept), Array.isArray(item.cites) ? item.cites : [], index);", "  const cites = Array.isArray(item.cites) ? item.cites.slice() : [];"]], (mod) => checkTrims(mod, "A2"));

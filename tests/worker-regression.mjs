@@ -286,6 +286,11 @@ try {
     assert.equal((await response.text()).trim(), file, `${token}: the served token differs from the committed one`);
     assertSecurity(response, false);
   }
+  const rules = await fetch(base + `/assets/data/flows-speculation.json?v=${assetVersion}`);
+  assert.equal(rules.status, 200, "the page preparation rules are in the static bundle");
+  assert.equal(rules.headers.get("content-type"), "application/speculationrules+json", "a browser reads preparation rules only under their own type, which _headers sets");
+  assert.equal(rules.headers.get("cache-control"), "public, max-age=3600");
+  assertSecurity(rules, false);
   const missing = await fetch(base + "/definitely-missing");
   assert.equal(missing.status, 404);
   assertSecurity(missing, true);

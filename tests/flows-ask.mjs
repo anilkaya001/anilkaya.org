@@ -1174,10 +1174,20 @@ import { chromium } from "playwright";
     const chipText = host.infos.filter((i) => i.fact).map((i) => i.text).join(" \n ");
     const how = (host.infos.find((i) => /ak-how/.test(i.cls)) || { text: "" }).text;
 
-    eq(times(host.open, "The long board cleared 44 names."), 0,
+    eq(times(host.open, "The long board cleared 44 names."), 1,
+       "a fact that carries no figure is drawn as its sentence, once: a dash over the word " +
+       "Reading told the reader nothing, and the answer's dashed lines are not painted beside it");
+    const figured = await ask(page, {
+      answer: plainAnswer, llm: false, guard: null, capped: false,
+      facts: facts.map((f, i) => ({ ...f, n: { cleared: [44, 53][i] } })),
+      silences: null, why: "", model: null, note: null,
+    }, "what cleared?");
+    eq(times(figured.open, "The long board cleared 44 names."), 0,
        "when the answer IS the fact list, no sentence is painted on the surface: the " +
        "deterministic answer's dashed lines become the figures, and the list below them used " +
        "to restate every one of them, so the page said everything it had to say twice");
+    eq(times(figured.infos.filter((i) => i.fact).map((i) => i.text).join(" \n "), "The long board cleared 44 names."), 1,
+       "and the sentence of a fact with a figure is one tap away on that figure");
     eq(times(chipText, "The long board cleared 44 names."), 1,
        "and each sentence is carried ONCE, in the disclosure of the figure that draws it — " +
        "never a second copy wearing the authority of evidence for the first");
@@ -1592,8 +1602,8 @@ import { chromium } from "playwright";
      "a boarded name's standing names its rank WITH the side's row count, in the sentence and in n");
   ok(!/rank/.test(stZ.say) && !("boardRank" in stZ.n),
      "a name no board holds gets no rank clause rather than a rank on a board that is not there");
-  ok(/conviction 96 of 100/.test(st46.say) && st46.n.convictionOf100 === 96,
-     "conviction is printed over its 100, never bare");
+  ok(/agreement 96 of 100/.test(st46.say) && st46.n.convictionOf100 === 96,
+     "the agreement is printed over its 100, never bare");
 
   const g46 = one("SYN46", "gamma"), g47 = one("SYN47", "gamma"), g90 = one("SYN90", "gamma");
   ok(/no strike-sum crossing is published \(0 crossings\)/.test(g46.say) && g46.n.crossings === 0 && !("strikeSumCrossingPx" in g46.n),
@@ -1672,8 +1682,8 @@ import { chromium } from "playwright";
   ok(/persistence of 0\.00003 as a ratio/.test(fl90.say) && fl90.n.persistenceRatio === 0.00003,
      "a reading four decimals would round to 0 keeps its precision: a measured 0.00003 printed " +
      "as 0 is the confident zero with a measurement behind it");
-  ok(/the horizon is the nearest end-of-week expiry\.$/.test(mv.say),
-     "the priced move names its horizon rule from the payload rather than asserting one");
+  ok(/over \d+ sessions is .* over the same horizon\.$/.test(mv.say) && !/end-of-week|the horizon is/.test(mv.say),
+     "the priced move's horizon is its sessions; the span of the feed's own figure belongs to that figure, which this sentence does not print");
 
   const iv46 = one("SYN46", "ivrank"), ivZ = one("ZZZ", "ivrank");
   ok(iv46 && /52\.15 percent on 2026-09-03/.test(iv46.say) && iv46.n.ivRank1yPct === 52.15,

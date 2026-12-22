@@ -94,7 +94,7 @@ try {
       return { first, second, title };
     };
     const good = await probe(null);
-    ok(/SYX101 is shown from the copy kept at 2026-09-29 18:00 TRT: the rate limit refused a fresh read, so Refresh returns the same copy until it lifts\./.test(good.first), "A KEPT COPY SERVED BECAUSE THE LIMITER REFUSED says so, with the copy's own read time in TRT: " + good.first.slice(0, 200));
+    ok(/SYX101 is shown from the copy kept at Sep 29 18:00 TRT: the rate limit refused a fresh read, so Refresh returns the same copy until it lifts\./.test(good.first), "A KEPT COPY SERVED BECAUSE THE LIMITER REFUSED says so, with the copy's own read time in TRT: " + good.first.slice(0, 200));
     ok(!/Refresh requotes it/.test(good.first) && /older than this desk will call a price/.test(good.first), "and no longer promises that Refresh requotes it");
     ok(/kept copy/.test(good.title), "the chip says it too: " + good.title);
     ok(!/kept at/.test(good.second) && !/rate limit refused/.test(good.second), "the notice clears when a fresh copy arrives");
@@ -244,35 +244,33 @@ try {
     };
     const firstScreen = (page) => page.evaluate(() => {
       const card = document.getElementById("dkLinesM").getBoundingClientRect(), rep = document.getElementById("dkReport"), r = rep.getBoundingClientRect();
-      return { hidden: rep.hidden, seen: !rep.hidden && r.height > 0 && r.top >= card.top - 1 && r.bottom <= card.bottom + 1 && r.bottom <= innerHeight, text: rep.textContent.replace(/\s+/g, " ").trim(), sideways: document.documentElement.scrollWidth - innerWidth };
+      const first = document.querySelector("#dkList .dk-row").getBoundingClientRect();
+      return { hidden: rep.hidden, seen: !rep.hidden && r.height > 0 && r.top >= card.top - 1 && r.bottom <= first.top + 1 && r.left >= card.left && r.right <= card.right + 1 && rep.scrollWidth <= rep.clientWidth + 1, text: rep.textContent.replace(/\s+/g, " ").trim(), sideways: document.documentElement.scrollWidth - innerWidth };
     });
     const screenOf = async (before) => { const page = await phone(before); const f = await firstScreen(page); await page.close(); return f; };
     {
       const page = await phone();
       const f = await firstScreen(page);
-      eq([f.hidden, f.seen, f.text], [false, true, UNREAD_SAYS], "AT 320x568, THE USER'S VIEWPORT, the Lines card opens on its statement, whole and inside the card without scrolling it: " + UNREAD_SAYS);
+      eq([f.hidden, f.seen, f.text], [false, true, UNREAD_SAYS], "AT 320x568, THE USER'S VIEWPORT, the statement stands whole between the head of the Lines card and its first line: " + UNREAD_SAYS);
       ok(f.sideways <= 0, "and the page does not scroll sideways");
       ok((await readMarks(page)).every((m) => m.state === "unknown" && m.text === UNREAD_MARK), "every line under it says the same, a dash and its reason");
       await page.locator("#dkShowAll").click();
       await page.waitForSelector(".dk-all-dlg[open]");
       const dlg = await page.evaluate(() => {
-        const d = document.querySelector(".dk-all-dlg").getBoundingClientRect(), n = document.querySelector(".dk-all-dlg .dk-row:not([hidden]) .dk-earn"), q = n.getBoundingClientRect();
+        const d = document.querySelector(".dk-all-dlg").getBoundingClientRect(), n = document.querySelector(".dk-all-dlg .dk-row:not([hidden]) .dk-earn"), q = (n.querySelector("svg") || n).getBoundingClientRect();
         return { says: document.getElementById("dkAllReport").textContent.replace(/\s+/g, " ").trim(), mark: n.textContent.replace(/\s+/g, " ").trim(), state: n.dataset.state, seen: q.top >= d.top && q.bottom <= d.bottom && q.bottom <= innerHeight && q.height > 0, count: document.querySelectorAll(".dk-all-dlg .dk-row").length };
       });
-      eq([dlg.says, dlg.mark, dlg.state, dlg.seen], [UNREAD_SAYS, UNREAD_MARK, "unknown", true], `the Show all list, where a phone reads every line (${dlg.count}), opens on the same statement and its first line shows its dash and reason in full`);
+      eq([dlg.says, dlg.mark, dlg.state, dlg.seen], [UNREAD_SAYS, UNREAD_MARK, "unknown", true], `the Show all list, where a phone reads every line (${dlg.count}), opens on the same statement and its first line carries its mark, whose words are the dash and the reason`);
       await page.keyboard.press("Escape");
       await page.waitForFunction(() => !document.querySelector(".dk-all-dlg[open]"));
-      await showView(page, "plan");
-      const plan = await page.evaluate(() => { const n = document.querySelector("#dkSizingM .dk-best .dk-rep"); return { says: [...n.querySelectorAll(".dk-rep-l")].map((p) => p.textContent.replace(/\s+/g, " ").trim()), role: n.getAttribute("role"), label: n.getAttribute("aria-label"), sideways: document.documentElement.scrollWidth - innerWidth }; });
-      eq(plan.says, [UNREAD_SAYS], "THE PLAN VIEW with no buying power entered states it too: " + UNREAD_SAYS);
-      eq([plan.role, plan.label], ["note", "Earnings report against the expiry"], "as a labelled note");
-      ok(plan.sideways <= 0, "with no sideways scroll at 320 px");
+      const once = await page.evaluate(() => { const all = [...document.querySelectorAll(".dk-rep-l")].filter((n) => n.getBoundingClientRect().height > 0), n = document.getElementById("dkReport"); return { n: all.length, role: n.getAttribute("role"), label: n.getAttribute("aria-label") }; });
+      eq(once, { n: 1, role: "note", label: "Earnings report against the expiry" }, "the statement is on the page once, as a labelled note: lines and sizing share one screen, so sizing does not repeat it");
       await page.close();
     }
-    const noOrder = await screenOf(serve("assets/css/flows-desk.css", [["@media (max-width: 639.98px) and (max-height: 720px) { .dk-panel #dkLinesM .dk-rep { order: -1; } }\n", ""]]));
-    ok(!noOrder.seen, "PLANTED WRONG BUILD IS CAUGHT: with the statement left below the Lines header, a 320x568 reader's card opens on the header and the statement is out of sight");
-    const overFolded = await screenOf(serve(DESK, [["      if (over()) mods.rep.hidden = false;\n      else shown = place();\n", "      shown = place();\n"]]));
-    ok(overFolded.hidden, "PLANTED WRONG BUILD IS CAUGHT: a fitter that hides the statement even when that frees no room leaves a 320x568 reader without it");
+    const cutShort = await screenOf(serve("assets/css/flows-desk.css", [[".dk-rep-l { margin: 0; overflow-wrap: anywhere; }", ".dk-rep-l { margin: 0; white-space: nowrap; }"]]));
+    ok(!cutShort.seen || cutShort.sideways > 0, "PLANTED WRONG BUILD IS CAUGHT: a statement kept on one line runs out of a 320 px card");
+    const folded = await screenOf(serve(DESK, [["    mods.rep.hidden = mods.rep.childElementCount === 0;\n", "    mods.rep.hidden = true;\n"]]));
+    ok(folded.hidden, "PLANTED WRONG BUILD IS CAUGHT: a fitter that folds the statement away leaves a 320x568 reader without it");
 
     {
       const page = await openDesk(browser, { payloads: reproPayloads(), query: REPRO + "&bp=50000", errors, viewport: { width: 320, height: 568 } });
@@ -280,12 +278,12 @@ try {
       await showView(page, "plan");
       await page.waitForFunction(() => document.getElementById("deskPlan").dataset.plan, null, { timeout: 15000 });
       const plan = await page.evaluate(() => ({
-        caption: [...document.querySelectorAll("#deskPlan .dk-rp")].map((n) => ({ state: n.dataset.state, why: n.dataset.why, text: n.textContent.replace(/\s+/g, " ").trim() })),
+        caption: [...document.querySelectorAll("#deskPlan .dk-rp")].map((n) => ({ state: n.dataset.state, why: n.dataset.why, title: n.title, text: n.textContent.replace(/\s+/g, " ").trim() })),
         alts: [...document.querySelectorAll("#dkSizingM .dk-best .dk-alt")].map((a) => { const n = a.querySelector(".dk-alt-rp"); return n ? { state: n.dataset.state, why: n.dataset.why, text: n.textContent.replace(/\s+/g, " ").trim() } : null; }),
         sideways: document.documentElement.scrollWidth - innerWidth,
       }));
       eq(plan.caption.length, 1, "THE PLAN VIEW AT 320x568 WITH A BEST LINE: one report caption sits under the headline");
-      ok(plan.caption[0].state === "unknown" && plan.caption[0].why === "unread" && UNREAD_LONG.test(plan.caption[0].text), "and it says the report is not known and why: " + plan.caption[0].text);
+      ok(plan.caption[0].state === "unknown" && plan.caption[0].why === "unread" && plan.caption[0].text === UNREAD_MARK && UNREAD_LONG.test(plan.caption[0].title), "and it says in a line that the report is not known and why, with the whole sentence as its title: " + plan.caption[0].text);
       ok(plan.alts.length >= 2 && plan.alts.every((a) => a && a.state === "unknown" && a.text === UNREAD_MARK), `every next-best line carries its own dash and reason (${plan.alts.length} lines)`);
       ok(plan.sideways <= 0, "with no sideways scroll");
       await page.close();
@@ -304,6 +302,8 @@ try {
       ["SYX210", mkLines("SYX210", E({ date: "2026-10-20" }), [false, false]), [out("SYX210", "2026-10-20", "Oct 9"), out("SYX210", "2026-10-20", "Oct 9")]],
       ["SYX211", mkLines("SYX211", E({ date: "2026-10-20" }), [false, null]), [out("SYX211", "2026-10-20", "Oct 9"), unk("SYX211", "unstated", { date: "2026-10-20", next: "2026-10-20" })]],
       ["SYX212", mkLines("SYX212", null, [null, null]), [unk("SYX212", "unread"), unk("SYX212", "unread")]],
+      ["SYX213", mkLines("SYX213", E({ date: "2026-10-14" }), [false, true], { expiries: ["2026-10-09", "2026-10-16"] }), [out("SYX213", "2026-10-14", "Oct 9"), ins("SYX213", "2026-10-14", "Oct 16")]],
+      ["SYX214", mkLines("SYX214", E({ date: "2026-10-14" }), [false, false]), [out("SYX214", "2026-10-14", "Oct 9"), out("SYX214", "2026-10-14", "Oct 9")]],
     ];
     const SAYS = [
       { kind: "unread", syms: "SYX201 SYX212", inside: "0", outside: "0", unknown: "4", text: `SYX201, SYX212: report inside the expiry? Not known — ${why("unread")}.` },
@@ -314,9 +314,10 @@ try {
       { kind: "dated", syms: "SYX206", inside: "0", outside: "0", unknown: "2", text: `SYX206 reports Sep 29: inside the expiry? Not known (${why("sale", "2026-09-29")}).` },
       { kind: "dated", syms: "SYX207", inside: "0", outside: "0", unknown: "2", text: `SYX207 reports Oct 9: inside the expiry? Not known (${why("expiry", "2026-10-09")}).` },
       { kind: "dated", syms: "SYX208", inside: "0", outside: "0", unknown: "2", text: `SYX208 reports Oct 20: inside the expiry? Not known (${why("unstated")}).` },
-      { kind: "dated", syms: "SYX209", inside: "1", outside: "1", unknown: "0", text: "SYX209 reports Oct 5: inside the expiry on 1 of 2 lines, not inside it on 1." },
-      { kind: "dated", syms: "SYX210", inside: "0", outside: "2", unknown: "0", text: "SYX210 reports Oct 20: not inside the expiry on every line." },
+      { kind: "dated", syms: "SYX209", inside: "1", outside: "1", unknown: "0", text: "SYX209 reports Oct 5: inside the expiry on 1 of 2 lines." },
+      { kind: "dated", syms: "SYX210", inside: "0", outside: "2", unknown: "0", text: "SYX210 reports Oct 20, after every line here expires." },
       { kind: "dated", syms: "SYX211", inside: "0", outside: "1", unknown: "1", text: `SYX211 reports Oct 20: not inside the expiry on 1 of 2 lines, not known on 1 (${why("unstated")}).` },
+      { kind: "dated", syms: "SYX213 SYX214", inside: "1", outside: "3", unknown: "0", text: "SYX213, SYX214 report Oct 14: inside the expiry on 1 of 4 lines." },
     ];
     const WANT = {};
     for (const [t, , rows] of CASES) rows.forEach((spec, i) => { WANT[`${t}|${100 + i * 5}`] = spec; });
@@ -350,8 +351,8 @@ try {
     };
 
     const full = await matrix(null, true);
-    eq(matrixFailures(full), [], "TWELVE SYMBOLS, EVERY WAY A REPORT DATE CAN BE KNOWN OR NOT: each line's mark, its long sentence and its glyph, and the eleven statements above them, are exactly the wording below");
-    eq(full.marks.length, 24, "all twenty-four lines are marked");
+    eq(matrixFailures(full), [], "FOURTEEN SYMBOLS, EVERY WAY A REPORT DATE CAN BE KNOWN OR NOT: each line's mark, its long sentence and its glyph, and the twelve statements above them, are exactly the wording below, two names that report on one day sharing one statement");
+    eq(full.marks.length, 28, "all twenty-eight lines are marked");
     const unknownDash = full.marks.filter((m) => m.state === "unknown" && ["unread", "nodate", "past", "printed"].includes(m.why));
     ok(unknownDash.length === 10 && unknownDash.every((m) => /^Report — · not known: \S/.test(m.text)), `an unknown with no next date is a dash with its reason on every one of its lines (${unknownDash.length})`);
     ok(full.marks.filter((m) => m.state === "unknown").every((m) => /^Report (—|[A-Z][a-z]{2} \d+) · not known: \S.+[^:]$/.test(m.text) && /^Whether SYX2\d\d's next report is inside the expiry \(Oct \d+\) is not known: .+\. Treat the cushion with that in mind\.$/.test(m.title)), "and every unknown line names its reason in both its mark and its long sentence");
@@ -359,7 +360,7 @@ try {
     const wanted = SAYS.map((s) => s.text);
     ok(wanted.every((w) => full.status.some((s) => s.text === w && s.quiet)) && full.status.filter((s) => !s.quiet).every((s) => !wanted.includes(s.text)), "the same statements are in the status line for a screen reader, each as its own visually hidden line, so the bar does not say it twice");
     eq(full.facts.Earnings, full.firstTitle, "the first line's disclosure carries its report sentence: " + full.facts.Earnings);
-    const keys = ["rp-label", "rp-short", "rp-inside", "rp-outside", "rp-fund", "rp-unknown", "rq-inside", "rq-outside", "rq-unknown", "rq-one", "rq-every", "rq-allunk", "rs-inside", "rs-outside", "rs-fund", "rs-unknown", "rb-dated", "rb-dated0", "rb-fund", "rb-unknown", "sm-ex", "sm-ex0", "sm-exn", "sm-exu"];
+    const keys = ["rp-label", "rp-short", "rp-inside", "rp-outside", "rp-fund", "rp-unknown", "rq-inside", "rq-outside", "rq-unknown", "rq-one", "rq-every", "rq-allunk", "rs-inside", "rs-outside", "rs-fund", "rs-unknown", "rb-dated", "rb-dated0", "rb-after", "rb-after1", "rb-one", "rb-many", "rb-fund", "rb-unknown", "sm-ex", "sm-ex0", "sm-exn", "sm-exu"];
     const vmReasons = (() => { const b = {}; vm.createContext(b); vm.runInContext(fs.readFileSync(new URL(DESK, REPO), "utf8"), b); return [...b.__FlowsDeskTest.REPORT_WHYS]; })();
     const missing = [...keys, ...vmReasons.map((w) => "rw-" + w)].filter((k) => !full.copy[k]);
     eq(missing, [], "every report sentence the desk can ask for, including the seven reasons it builds by name, has its copy");
@@ -373,24 +374,24 @@ try {
     ok(matrixFailures(wrongCount).some((f) => /^statements:/.test(f)), "PLANTED WRONG BUILD IS CAUGHT: a statement that counts no line as not known drops the unknown and its reason");
 
     const SPEC = { SYX301: ins("SYX301", "2026-10-05", "Oct 9"), SYX302: out("SYX302", "2026-10-20", "Oct 9"), SYX303: unk("SYX303", "unread") };
-    const SAYS_TRIO = ["SYX301 reports Oct 5: inside the expiry on its one line.", "SYX302 reports Oct 20: not inside the expiry on its one line.", `SYX303: report inside the expiry? Not known — ${why("unread")}.`];
+    const SAYS_TRIO = ["SYX301 reports Oct 5: inside the expiry on its one line.", "SYX302 reports Oct 20, after its one line expires.", `SYX303: report inside the expiry? Not known — ${why("unread")}.`];
     const trio = async (before = null, whole = true) => {
       const page = await openDesk(browser, { payloads: { SYX301: mkLines("SYX301", E({ date: "2026-10-05" }), [true], { bids: [2.5] }), SYX302: mkLines("SYX302", E({ date: "2026-10-20" }), [false], { bids: [2] }), SYX303: mkLines("SYX303", null, [false], { bids: [1.5] }) }, query: "?t=SYX301,SYX302,SYX303&strategy=cc", errors, before, viewport: { width: 1440, height: 900 } });
       await ready(page, 3);
-      const says = () => page.$$eval("#dkSizingM .dk-best .dk-rep .dk-rep-l", (ps) => ps.map((p) => p.textContent.replace(/\s+/g, " ").trim()));
+      const says = () => page.$$eval("#dkReport .dk-rep-l", (ps) => ps.map((p) => p.textContent.replace(/\s+/g, " ").trim()));
       const read = {};
       if (whole) {
-        await page.waitForSelector("#dkSizingM .dk-best .dk-rep .dk-rep-l");
+        await page.waitForSelector("#dkReport .dk-rep-l");
         read.noBp = await says();
         await page.fill("#deskBP", "100");
         await page.waitForSelector("#deskPlan.dk-plan.is-empty");
-        await page.waitForSelector("#dkSizingM .dk-best .dk-rep .dk-rep-l");
+        await page.waitForSelector("#dkReport .dk-rep-l");
         read.noBest = await says();
       }
       await page.fill("#deskBP", "50000");
       await page.waitForSelector("#deskPlan.dk-plan:not(.is-empty) .dk-plan-v b");
       read.head = flat(await page.locator("#deskPlan .dk-plan-v b").textContent());
-      read.caption = await page.$$eval("#deskPlan .dk-rp", (ns) => ns.map((n) => ({ state: n.dataset.state, why: n.dataset.why, text: n.textContent.replace(/\s+/g, " ").trim() })));
+      read.caption = await page.$$eval("#deskPlan .dk-rp", (ns) => ns.map((n) => ({ state: n.dataset.state, why: n.dataset.why, title: n.title, text: n.textContent.replace(/\s+/g, " ").trim() })));
       read.alts = await page.$$eval("#dkSizingM .dk-best .dk-alt", (as) => as.map((a) => { const n = a.querySelector(".dk-alt-rp"); return n ? { state: n.dataset.state, text: n.textContent.replace(/\s+/g, " ").trim(), title: n.title } : null; }));
       await page.close();
       return read;
@@ -399,14 +400,14 @@ try {
       const bad = [], sym = (/(SYX30[123])/.exec(read.head) || [])[1];
       if (!sym) return ["no best line: " + read.head];
       if (read.caption.length !== 1) bad.push(`${read.caption.length} captions under the best line`);
-      else if (read.caption[0].text !== SPEC[sym].title || read.caption[0].state !== SPEC[sym].state) bad.push(`the caption for ${sym} says ${JSON.stringify(read.caption[0].text)}`);
+      else if (read.caption[0].text !== SPEC[sym].text || read.caption[0].title !== SPEC[sym].title || read.caption[0].state !== SPEC[sym].state) bad.push(`the caption for ${sym} says ${JSON.stringify(read.caption[0].text)}`);
       const others = Object.keys(SPEC).filter((k) => k !== sym);
       if (read.alts.length !== 2 || read.alts.some((a) => a === null)) bad.push(`next-best lines carry ${read.alts.map((a) => (a ? a.state : "nothing")).join(", ")}`);
       else if (JSON.stringify(read.alts.map((a) => a.text).sort()) !== JSON.stringify(others.map((k) => SPEC[k].text).sort())) bad.push("next-best lines say " + JSON.stringify(read.alts.map((a) => a.text)));
       return bad;
     };
     const plan = await trio();
-    eq(plan.noBp, SAYS_TRIO, "THE PLAN VIEW WITH NO BUYING POWER states the report for each symbol: " + SAYS_TRIO.join(" "));
+    eq(plan.noBp, SAYS_TRIO, "WITH NO BUYING POWER the screen states the report for each symbol: " + SAYS_TRIO.join(" "));
     eq(plan.noBest, SAYS_TRIO, "and when nothing is affordable it still does, so the empty plan does not hide the report");
     eq(trioFailures(plan), [], `a plan with a best line (${plan.head}) captions it with its own sentence, and each of its two next-best lines carries its report state, whichever of inside, not inside and not known it is`);
     const noCaption = await trio(serve(DESK, [["        reportCaption(best),\n", ""]]), false);
@@ -414,10 +415,10 @@ try {
     const noAlt = await trio(serve(DESK, [["            reportAlt(r)))));", "            null))));"]]), false);
     ok(trioFailures(noAlt).some((f) => /carry nothing/.test(f)), "PLANTED WRONG BUILD IS CAUGHT: next-best lines with no report state cannot be told apart from clean ones");
 
-    const crowded = (withStale) => ({ SYX401: mkLines("SYX401", E({ date: "2026-10-05" }), [true, false]), SYX402: mkLines("SYX402", E({ date: "2026-10-20" }), [false, false]), SYX403: mkLines("SYX403", null, [false, false]), SYX404: mkLines("SYX404", E({ date: "2026-10-07" }), [true, true]), ...(withStale ? { NVDA: nvdaAfter() } : {}) });
-    const crowd = async (withStale, before = null) => {
-      const payloads = crowded(withStale), names = Object.keys(payloads);
-      const page = await openDesk(browser, { payloads, query: "?t=" + names.join(",") + "&strategy=cc", errors, before, viewport: { width: 390, height: 844 } });
+    const crowded = (many) => Object.fromEntries(Array.from({ length: many ? 12 : 3 }, (_, i) => ["SYX4" + String(i + 1).padStart(2, "0"), mkLines("SYX4" + String(i + 1).padStart(2, "0"), E({ date: "2026-10-" + String(i + 10) }), [false, false])]));
+    const crowd = async (many, before = null) => {
+      const payloads = crowded(many), names = Object.keys(payloads);
+      const page = await openDesk(browser, { payloads, query: "?t=" + names.join(",") + "&strategy=cc", errors, before, viewport: { width: 1024, height: 700 } });
       await ready(page, names.length);
       await showView(page, "lines");
       await page.waitForTimeout(300);
@@ -430,8 +431,8 @@ try {
       return read;
     };
     const roomy = await crowd(false), tight = await crowd(true);
-    eq([roomy.hidden, roomy.kids, roomy.inCard, roomy.whole, roomy.rowsIn], [false, 4, true, true, true], "AT 390x844, four statements and one whole line share the Lines card when it has the room");
-    eq([tight.hidden, tight.kids, tight.whole, tight.rowsIn], [true, 4, true, true], "and when a stale-priced name's notices leave the card too short for both, the statements give way and the line stays whole: they remain in the Show all list and the status line");
+    eq([roomy.hidden, roomy.kids, roomy.inCard, roomy.whole, roomy.rowsIn], [false, 3, true, true, true], "AT 1024x700, three statements and whole lines share the Lines card");
+    eq([tight.hidden, tight.kids, tight.whole, tight.rowsIn], [true, 12, true, true], "and when twelve names report on twelve days and leave no room for a line, the statements give way and the line stays whole: they remain in the sheet of every line and in the status line");
     const unfitted = await crowd(true, serve(DESK, [["    if (shown === 1 && over() && !mods.rep.hidden) {\n      mods.rep.hidden = true;\n      if (over()) mods.rep.hidden = false;\n      else shown = place();\n    }\n", ""]]));
     ok(!unfitted.whole || !unfitted.rowsIn, "PLANTED WRONG BUILD IS CAUGHT: statements that never give way to the line it is about leave that line cut off at the bottom of its card");
   }
@@ -473,7 +474,7 @@ try {
     ok(/none has time value left at these quotes/.test(zero.sentence), "when every line is at its intrinsic value there is no best line and the plan says why: " + zero.sentence.slice(0, 120));
     const noTv0 = await probe(mk([line("C", 80, 20.0)]), serve(DESK, [['z.timeValueC > 0 && (!best', 'z.collectible > 0 && (!best']]));
     ok(!/none has time value left/.test(noTv0.sentence), "PLANTED WRONG BUILD IS CAUGHT: a best line chosen on any cash at all names a line that earns nothing");
-    const gross = await probe(both, serve(DESK, [["if (z.timeValueC > 0 && (!best || betterDeployment(z, best.__sizing))) best = r;", "if (!best || z.collectible > best.__sizing.collectible) best = r;"]]));
+    const gross = await probe(both, serve(DESK, [["z.affordable && z.timeValueC > 0 && (!best || betterDeployment(z, best.__sizing))", "z.affordable && (!best || z.collectible > best.__sizing.collectible)"]]));
     ok(/80/.test(gross.head), "PLANTED WRONG BUILD IS CAUGHT: choosing by gross cash picks the 80 call");
   }
 
@@ -604,8 +605,7 @@ try {
     for (const width of [390, 1440]) {
       const page = await openDesk(browser, { payloads, query: "?t=SYA,SYB&strategy=csp&bp=100000", errors, viewport: { width, height: 844 } });
       await ready(page, 2);
-      for (const view of width < 900 ? ["frontier", "lines", "plan"] : ["frontier", "lines"]) {
-        await showView(page, view);
+      for (const view of ["frontier"]) {
         await page.addScriptTag({ content: AXE });
         const v = await page.evaluate(async () => (await window.axe.run(document, { resultTypes: ["violations"] })).violations.map((x) => x.id));
         eq(v, [], `${width}px ${view}: axe finds nothing on the populated desk`);

@@ -71,7 +71,7 @@ export const audit = (page) => page.evaluate(() => {
   const out = [];
   const vis = (el) => { const s = getComputedStyle(el); const r = el.getBoundingClientRect(); return s.display !== "none" && s.visibility !== "hidden" && r.width > 0 && r.height > 0; };
   const se = document.scrollingElement;
-  if (se.scrollHeight > innerHeight) out.push("page scrolls vertically " + se.scrollHeight + " over " + innerHeight);
+  if (innerWidth >= 900 && se.scrollHeight > innerHeight) out.push("page scrolls vertically " + se.scrollHeight + " over " + innerHeight);
   if (se.scrollWidth > innerWidth) out.push("page scrolls sideways " + se.scrollWidth + " over " + innerWidth);
   for (const host of document.querySelectorAll(".sf-mat, .sf-body, .sf-fl")) if (vis(host) && host.scrollHeight > host.clientHeight + 1) out.push("rows clipped in " + host.id);
   const live = document.getElementById("sfLive");

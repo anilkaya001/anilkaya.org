@@ -81,7 +81,7 @@ eq(eager.filter((s) => /flows-screen/.test(s)), [...SCREEN_SCRIPTS], "the page's
 eq([...html.matchAll(/<link rel="stylesheet" href="([^"?]+)/g)].map((m) => m[1]).filter((s) => /flows-screen/.test(s)), [...SCREEN_STYLES], "and its one sheet");
 for (const f of [...SCREEN_SCRIPTS, ...SCREEN_STYLES, ...SCREEN_DEFER.map((d) => d[1])]) ok(fs.existsSync(path.join(ROOT, f)), `${f} is in the tree`);
 ok(PAGES.DESIGN_PAGES.includes("screen"), "the page takes the site's design");
-ok(PAGES.FLOWS_NAV.some(({ group, items }) => group === "Boards" && items.some((i) => i.href === "/flows/screen/" && i.label === "Screener")), "the sidebar lists it under Boards");
+ok(PAGES.FLOWS_NAV.some(({ group, items }) => group === "Today" && items.some((i) => i.href === "/flows/screen/" && i.label === "Screener")), "the sidebar lists it in its first group");
 ok(/^FLOWS_SCREEN = "on"$/m.test(read("wrangler.toml")), "the switch ships on");
 execFileSync(process.execPath, [path.join(ROOT, "scripts/build-flows-ledger-bundle.mjs"), "--check"], { cwd: ROOT, stdio: "pipe" });
 checks++;
