@@ -3,7 +3,7 @@
 
   const node = typeof document === "undefined", L = node ? globalThis.__LightTest : window.Light;
   const { clamp, mix, fixed, signed, rng } = L;
-  const DAYS = 240, TIE = 0.18, NOISE = 3, AFTER = 20, STEP = 3.4, SEED = "coint-1";
+  const DAYS = 240, TIE = 0.18, NOISE = 3, AFTER = 20, STEP = 3.4, SEED = "coint-215";
 
   function follow(w, tie) {
     const y = new Float64Array(DAYS);
@@ -63,6 +63,7 @@
   const onRail = (key, lo, hi, left, right) => ({ key, min: lo, max: hi, at: (s, b) => { const [x0, x1, y] = railBox(b, left, right); return [mix(x0, x1, (s[key] - lo) / (hi - lo)), y]; }, of: (x, y, s, b) => { const [x0, x1] = railBox(b, left, right); return lo + (x - x0) / (x1 - x0) * (hi - lo); } });
   const ends = (p, b) => p.label("left", b.x, b.foot, "day 1").label("right", b.x + b.w, b.foot, "day " + DAYS, { align: "r" });
 
+  const clear = (list, X, x0, x1, up) => { let y = up ? Infinity : -Infinity; for (let t = 0; t < DAYS; t++) if (X(t) >= x0 && X(t) <= x1) y = up ? Math.min(y, list[t]) : Math.max(y, list[t]); return y; };
   function ribbon(p, s, b, top, low, gap, big, o) {
     const X = dayX(b), end = o.upto * (DAYS - 1), k = Math.floor(end), q = Math.min(DAYS - 1, k + 1), w = b.phone ? 0.95 : 1.25;
     p.as("gap");
@@ -80,11 +81,11 @@
     say: (s) => (s.day ? "Two walks from one start. After " + (s.day + 1) + " days: " : "Two walks from one start: ") + fixed(s.apart, 1) + " apart.",
     note: "Simulated: every day each adds a fresh normal step of its own.",
     draw(p, s, b) {
-      const Y = plane(b, span(s.lead, s.free)), g = Float64Array.from(s.lead, (v, t) => v - s.free[t]), q = ribbon(p, s, b, Array.from(s.lead, Y), Array.from(s.free, Y), g, Math.max(...Array.from(g, Math.abs)), { upto: s.upto, flat: 0, dim: 1, w: b.phone ? 0.5 : 0.8 });
+      const Y = plane(b, span(s.lead, s.free)), top = Array.from(s.lead, Y), low = Array.from(s.free, Y), g = Float64Array.from(s.lead, (v, t) => v - s.free[t]), q = ribbon(p, s, b, top, low, g, Math.max(...Array.from(g, Math.abs)), { upto: s.upto, flat: 0, dim: 1, w: b.phone ? 0.5 : 0.8 });
       p.as("two", { from: null }).point(q.tail[0], q.tail[1], { tone: "teal", r: b.phone ? 2.6 : 3.6, core: 2.4, glow: 2.2, heat: 0.8 });
       p.me(q.lead[0], q.lead[1]);
-      const up = s.lead[s.day] >= s.free[s.day], k = clamp(s.upto * 4 - 0.4, 0, 1), off = b.phone ? 12 : 16;
-      p.label("lead", q.lead[0] - off, q.lead[1] + (up ? -off : off), "leader", { align: "r", up, hot: true, k }).label("follow", q.tail[0] - off, q.tail[1] + (up ? off : -off), "follower", { align: "r", up: !up, k });
+      const up = s.lead[s.day] >= s.free[s.day], k = clamp(s.upto * 4 - 0.4, 0, 1), x = q.lead[0], long = b.W > 2000 ? 76 : 56, side = (list, y, over, far) => (over ? Math.min(clear(list, q.X, x - long, x, true), y - far) - 7 : Math.max(clear(list, q.X, x - long, x, false), y + far) + 7);
+      p.label("lead", x, side(top, q.lead[1], up, 9), "leader", { align: "r", up, hot: true, k }).label("follow", x, side(low, q.tail[1], !up, 4), "follower", { align: "r", up: !up, k });
       ends(p, b);
     },
   };
@@ -98,6 +99,9 @@
     note: (s) => (s.tie < 0.005 ? "Nothing brings the follower back." : "Each day the follower closes " + pc(s.tie) + " of the gap. No step was changed."),
     draw(p, s, b) {
       const Y = plane(b, span(s.lead, s.free)), wide = Math.max(...Array.from(s.free, (v, t) => Math.abs(s.lead[t] - v))), q = ribbon(p, s, b, Array.from(s.lead, Y), Array.from(s.path, Y), s.gaps, mix(wide, s.apart, 0.6), { upto: 1, flat: 0, dim: 1, w: b.phone ? 0.5 : 0.8 }), x = q.X(s.w), y0 = Y(s.lead[s.w]), y1 = Y(s.path[s.w]);
+      const loose = clamp(s.tie / 0.05, 0, 1), ghost = Array.from(s.free, Y), end = b.x + b.w;
+      p.as("free", { from: null }).path(ghost.map((y, t) => [q.X(t), y]), { tone: "teal", core: 0.3 * loose, glow: 0, heat: 0, w: 0.6 });
+      p.label("free", end, clear(ghost, q.X, end - (b.W > 2000 ? 150 : 108), end, true) - 7, "without the pull", { align: "r", up: true, quiet: true, k: loose });
       p.as("wide", { from: "two" }).beam(x, y0, x, y1, { core: 2.2, glow: 0.8, heat: 0.6, w: b.phone ? 1.1 : 1.6 });
       p.me(q.lead[0], q.lead[1]);
       p.label("wide", x, Math.min(y0, y1) - 10, fixed(s.apart, 1), { align: "c", up: true, fig: true });
@@ -119,8 +123,8 @@
       p.as("fade", { from: null }).path(Array.from({ length: 41 }, (_, i) => C(AFTER * i / 40)), { tone: "ice", core: 2.4, glow: 1.5, heat: 0.8, w: b.phone ? 1.2 : 1.7, upto: clamp(s.fall / AFTER, 0.001, 1) });
       p.as("half", { from: null }).beam(hx, mid, hx, hy, { tone: "ice", k: 0.75 * on, w: 1 }).beam(x0, hy, hx, hy, { tone: "ice", k: 0.45 * on, w: 0.7 });
       p.me(mix(X(DAYS - 1), m[0], s.go), mix(top[DAYS - 1], m[1], s.go));
-      const side = x0 > b.x + b.w * 0.66;
-      if (h !== null) p.label("half", side ? x0 - 10 : hx + 12, hy, "half after " + fixed(h, 1) + " days", { align: side ? "r" : "l", mid: true, tone: "ice", k: on });
+      const side = x0 > b.x + b.w * 0.66, long = b.W > 2000 ? 160 : 118, from = side ? x0 - 10 : hx + 12, over = top.map((y, t) => Math.min(y, low[t]));
+      if (h !== null) p.label("half", from, up ? Math.min(hy + 8, clear(over, X, side ? from - long : from, side ? from : from + long, true) - 8) : hy, "half after " + fixed(h, 1) + " days", { align: side ? "r" : "l", up, mid: !up, tone: "ice", k: on });
       p.label("wide", x0, C(0)[1] + (up ? -10 : 10), fixed(Math.abs(z0), 1), { align: "c", up, fig: true, k: s.go });
       p.label("zero", b.x, mid - 5, "no gap", { up: true, quiet: true, k: f });
       ends(p, b);
@@ -137,7 +141,7 @@
     note: (s) => "On average, by least squares. The leader\u2019s own answer is " + signed(s.home.leader, 2) + ".",
     draw(p, s, b) {
       const { top, X, Y } = pullBox(s, b), a = s.home;
-      p.as("axis").hairline(b.x, Y(0), b.x + b.w, Y(0)).hairline(X(0), b.y, X(0), b.y + b.h, { k: 0.12 });
+      p.as("axis", { from: null }).hairline(b.x, Y(0), b.x + b.w, Y(0)).hairline(X(0), b.y, X(0), b.y + b.h, { k: 0.12 });
       p.as("lead", { lag: 0.7 });
       for (let t = 1; t < DAYS; t++) p.point(X(s.gap[t - 1]), Y(s.lead[t] - s.lead[t - 1]), { r: b.phone ? 1.2 : 1.8, core: 0.32, glow: 0, heat: 0 });
       p.as("follow", { lag: 0.7 });
@@ -145,13 +149,13 @@
       const line = (k, n) => Array.from({ length: n + 1 }, (_, i) => { const v = top * 0.97 * (2 * i / n - 1); return [X(v), Y(k * v)]; });
       p.as("slope", { from: "gap" }).path(line(a.follower, DAYS - 1), { tone: "ice", core: 1.9 * s.draw, glow: 0.7 * s.draw, heat: 0.7, w: b.phone ? 1.1 : 1.5 });
       p.as("still", { from: null }).path(line(a.leader, 40), { core: 0.75 * s.draw, glow: 0.05, w: 0.8 });
-      p.as("step", { from: null }).beam(X(s.g), Y(0), X(s.g), Y(s.move), { tone: "ice", core: 2.4 * s.draw, glow: 1.2 * s.draw, heat: 0.8, w: b.phone ? 1.3 : 1.8 });
+      p.as("step", { from: "half" }).beam(X(s.g), Y(0), X(s.g), Y(s.move), { tone: "ice", core: 2.4 * s.draw, glow: 1.2 * s.draw, heat: 0.8, w: b.phone ? 1.3 : 1.8 });
       p.me(X(s.g), Y(s.move));
       p.label("follow", X(top * 0.97), Y(a.follower * top * 0.97) - 10, "follower", { align: "r", up: true, tone: "ice", hot: true, k: s.draw }).label("lead", X(top * 0.97), Y(a.leader * top * 0.97) + 8, "leader", { align: "r", k: s.draw });
       p.label("left", b.x, b.foot, "follower ahead").label("right", b.x + b.w, b.foot, "leader ahead", { align: "r" }).label("up", X(0) + 8, b.y - 2, b.phone ? "next step" : "its step the next day");
     },
     touch: {
-      key: "g", min: -8, max: 8, step: 0.25, after: 4200, label: "A gap", hint: "Take a gap and widen it",
+      key: "g", min: -6.5, max: 6.5, step: 0.25, after: 4200, label: "A gap", hint: "Take a gap and widen it",
       at: (s, b) => { const { X, Y } = pullBox(s, b); return [X(s.g), Y(s.move)]; }, of: (x, y, s, b) => { const { top } = pullBox(s, b); return clamp((x - b.x - b.w / 2) / (b.w / 2), -0.97, 0.97) * top; },
       text: (s) => "gap " + signed(s.g, 1) + ", next step " + signed(s.move, 1),
     },
@@ -189,10 +193,13 @@
     say: (s) => "Believe " + pc(s.gain) + " of each surprise: the typical miss is " + fixed(s.miss, 1) + ".",
     note: (s) => "Kalman\u2019s gain for this walk and this noise is " + pc(s.best) + ".",
     draw(p, s, b) {
-      const { X, Y } = readings(p, s, b, 1, true), m = s.track, e = 2 * doubt(s.gain, 1, NOISE * NOISE), end = s.upto * (DAYS - 1), gap = (b.phone ? 3 : 4.6) * p.z, n = Math.floor(b.w / gap), at = (t) => { const k = Math.floor(t); return mix(m[k], m[Math.min(DAYS - 1, k + 1)], t - k); };
+      const { X, Y } = readings(p, s, b, 1, true), m = s.track, e = 2 * doubt(s.gain, 1, NOISE * NOISE), end = s.upto * (DAYS - 1), gap = (b.phone ? 3 : 4.6) * p.z, n = Math.floor(b.w / gap), inside = (v) => clamp(Y(v), b.y - 8, b.y + b.h + 8), at = (t) => { const k = Math.floor(t); return mix(m[k], m[Math.min(DAYS - 1, k + 1)], t - k); };
       p.as("veil", { from: "miss" });
-      for (let i = 0; i <= n; i++) { const v = at(i / n * (DAYS - 1)), on = i <= n * s.upto; p.mark(b.x + i / n * b.w, Y(v - e), b.x + i / n * b.w, Y(v + e), 0.6 * p.z, on ? 0.1 : 0, on ? 0.012 : 0, 0, 1, 0); }
-      p.as("find", { from: null }).path(Array.from(m, (v, t) => [X(t), Y(v)]), { tone: "ice", core: 1.9, glow: 0.75, heat: 0.7, w: b.phone ? 1.15 : 1.5, upto: s.upto });
+      for (let i = 0; i <= n; i++) { const v = at(i / n * (DAYS - 1)), on = i <= n * s.upto; p.mark(b.x + i / n * b.w, inside(v - e), b.x + i / n * b.w, inside(v + e), 0.6 * p.z, on ? 0.1 : 0, on ? 0.012 : 0, 0, 1, 0); }
+      let climb = 0;
+      for (let t = 1; t < DAYS; t++) climb += Math.abs(Y(m[t]) - Y(m[t - 1]));
+      const calm = 1 / Math.max(1, Math.hypot(climb, b.w) / b.w / 1.7);
+      p.as("find", { from: null }).path(Array.from(m, (v, t) => [X(t), Y(v)]), { tone: "ice", core: 1.9 * calm ** 0.4, glow: 0.75 * calm, heat: 0.7, w: b.phone ? 1.15 : 1.5, upto: s.upto });
       p.me(X(end), Y(at(end)));
       rail(p, b, NONE, ALL, (s.best - 0.02) / 0.98);
     },

@@ -3,7 +3,7 @@
 
   const node = typeof document === "undefined", L = node ? globalThis.__LightTest : window.Light;
   const { clamp, mix, ease, fixed, signed, rng, math } = L;
-  const DAYS = 1000, VIEW = 250, ALPHA = 0.1, BETA = 0.87, CALM = 0.011, NU = 5, WILD = 50, NEAR = 2, WIDE = 2, YEAR = 252, SEED = "financial-1";
+  const DAYS = 1000, VIEW = 250, ALPHA = 0.1, BETA = 0.87, CALM = 0.011, NU = 5, WILD = 50, NEAR = 2, WIDE = 2, YEAR = 252, SEED = "financial-7";
   const OMEGA = CALM * CALM * (1 - ALPHA - BETA);
 
   function simulate(g) {
@@ -80,6 +80,7 @@
     w.tall = 0;
     for (let t = w.from; t < w.from + VIEW; t++) w.tall = Math.max(w.tall, Math.abs(w.r[t]), WIDE * w.sigma[t]);
     w.full = company(w, 1);
+    w.calmly = crossed(w.r, w.sigma, zOf(0.01));
     return w;
   }
 
@@ -111,7 +112,7 @@
     },
   };
 
-  const pageOf = (b) => { const cols = b.phone ? 25 : 50, cw = b.w / cols, ch = b.h / (DAYS / cols); return { cols, cw, ch, R: Math.min(cw, ch) * 0.3, at: (i) => [b.x + (i % cols + 0.5) * cw, b.y + (Math.floor(i / cols) + 0.5) * ch] }; };
+  const pageOf = (b) => { const want = Math.sqrt(DAYS * b.w / b.h), cols = [20, 25, 40, 50, 100].reduce((a, c) => (Math.abs(Math.log(c / want)) < Math.abs(Math.log(a / want)) ? c : a)), cw = b.w / cols, ch = b.h / (DAYS / cols); return { cols, cw, ch, R: Math.min(cw, ch) * 0.3, at: (i) => [b.x + (i % cols + 0.5) * cw, b.y + (Math.floor(i / cols) + 0.5) * ch] }; };
   const railBox = (b) => { const m = b.phone ? 68 : b.W > 2000 ? 96 : 76; return [b.x + m, b.x + b.w - m, b.foot + (b.W > 2000 ? 11 : 8)]; };
   const wildDays = {
     id: "company", kind: "Wild days with company", enter: 1800, hold: 10000, after: 1500, start: { mix: 0 },
@@ -120,7 +121,7 @@
     say: (s) => (s.mix < 0.005 ? s.now.count + " of the 50 wildest days had another within two days." : s.mix > 0.995 ? "Shuffled, " + s.now.count + " do. Not one return has changed." : "Partly shuffled, " + s.now.count + " of the 50 still have company."),
     note: "Read it like a page: every light is a day, the 50 wildest burn.",
     draw(p, s, b) {
-      const g = pageOf(b), R = g.R, u = clamp(s.mix, 0, 1), cap = Math.abs(s.r[s.wild[WILD - 1]]), wild = new Uint8Array(DAYS), bend = 0.16 * Math.sin(Math.PI * u), calm = { r: 1, core: 0, glow: 0, heat: 0 }, hot = { r: R * 1.05, core: 2.2, glow: 1.5, heat: 0.7 };
+      const g = pageOf(b), R = g.R, u = clamp(s.mix, 0, 1), cap = Math.abs(s.r[s.wild[WILD - 1]]), wild = new Uint8Array(DAYS), bend = 0.06 * Math.sin(Math.PI * u), calm = { r: 1, core: 0, glow: 0, heat: 0 }, hot = { r: R * 1.05, core: 2.2, glow: 1.5, heat: 0.7 };
       for (const t of s.wild) wild[t] = 1;
       const where = (t) => { const [x0, y0] = g.at(t), [x1, y1] = g.at(s.full.place[t]), k = t % 2 ? bend : -bend; return [mix(x0, x1, u) - (y1 - y0) * k, mix(y0, y1, u) + (x1 - x0) * k]; };
       p.as("days", { lag: 0.9, by: "x" });
@@ -153,7 +154,7 @@
     note: "Two deviations. Each day\u2019s band knows only the days before it.",
     draw(p, s, b) {
       const { mid, u, X, Y } = bandBox(s, b), last = s.from + VIEW, w = (b.phone ? 0.55 : clamp(b.w / VIEW * 0.16, 0.8, 1.5)) * p.z, line = { tone: "ice", k: 0.78, w: b.phone ? 0.95 : 1.25, upto: s.open };
-      p.as("axis").hairline(b.x, mid, b.x + b.w, mid);
+      p.as("axis", { from: "rail" }).hairline(b.x, mid, b.x + b.w, mid);
       p.as("days");
       for (let t = 0; t < DAYS; t++) { const on = t >= s.from && t < last, r = t === s.worst ? s.value : s.r[t], big = Math.min(1, Math.abs(r) / s.tall), x = on ? X(t) : t < s.from ? b.x - 12 : b.x + b.w + 12; p.mark(x, mid, x, Y(r), w, on ? 0.5 + 0.8 * big : 0, on ? 0.05 + 0.45 * big * big : 0, 0.5 * big, 0, 0); }
       const edge = (q, sig) => Array.from({ length: VIEW }, (_, i) => [X(s.from + i), Y(q * WIDE * sig[s.from + i])]);
@@ -216,6 +217,7 @@
   };
 
   const lineBox = (s, b) => { let up = 0; for (const r of s.r) up = Math.max(up, r); const head = b.phone ? 44 : 62 * (b.W > 2000 ? 1.5 : 1), u = (b.h - head) / (up - s.end) * 0.99, zero = b.y + head + up * u; return { zero, u, Y: (v) => zero - v * u }; };
+  const free = (s, room, edge) => { for (let t = DAYS - 1 - edge; t > room; t -= 5) if (!s.calmly.some((d) => d > t - room - 4 && d < t + 4)) return t; return DAYS - 1 - edge; };
   const line = {
     id: "line", kind: (s) => "The " + levelText(s.level) + " line", enter: 1600, hold: 11000, after: 3000, start: { level: 0.01 },
     drive: { open: [[1000, 0], [2800, 1, "line"]], count: [[3600, 0], [5800, 1, "line"]] },
@@ -231,7 +233,7 @@
       for (let t = 0; t < DAYS; t++) { const r = s.r[t], on = hit[t] && s.open * DAYS >= t; p.mark(X(t), zero, X(t), Y(r), (on ? (b.phone ? 0.9 : 1.3) : b.phone ? 0.5 : 0.65) * p.z, on ? 2.2 : r < 0 ? 0.36 : 0.14, on ? 1.1 : 0.01, on ? 0.7 : 0, on ? 4 : 0, 0); }
       const pts = [];
       for (let t = 0; t < DAYS; t += step) pts.push([X(t), Y(-s.z * s.sigma[t])]);
-      p.as("low").path(pts, { tone: "ice", k: 0.74, w: b.phone ? 0.95 : 1.25, upto: s.open });
+      p.as("low", { from: "bell" }).path(pts, { tone: "ice", k: 0.74, w: b.phone ? 0.95 : 1.25, upto: s.open });
       const [a, c] = s.luck, n = s.out.length, pitch = Math.min((b.phone ? 9 : 15) * p.z, b.w / (Math.max(n, c) + 3)), y = b.y + 4, tall = (b.phone ? 14 : 22) * p.z, low = y + tall + 6 * p.z, at = (i) => b.x + (i + 0.5) * pitch, want = b.x + DAYS * s.level * pitch;
       p.as("luck", { from: null }).mark(b.x + (a - 0.1) * pitch, low, b.x + (c + 0.1) * pitch, low, 1.2 * p.z, 0.75 * s.count, 0.06 * s.count, 0, 1, 0);
       p.mark(want, y - 5, want, low + 5, 0.7 * p.z, 1.1 * s.count, 0.1 * s.count, 0, 1, 0);
@@ -239,7 +241,8 @@
       s.out.forEach((t, i) => { const d = ease(clamp(s.count * 1.7 - 0.7 * i / Math.max(1, n), 0, 1)), x = mix(X(t), at(i), d); p.mark(x, mix(zero, y, d), x, mix(Y(s.r[t]), y + tall, d), (b.phone ? 1.1 : 1.7) * p.z, d ? 1.7 : 0, d ? 0.5 : 0, 0.5, 4, 0); });
       p.me(X(s.worst), Y(s.end));
       p.label("luck", b.x + (c + 0.1) * pitch + 8, low, "luck gives " + a + " to " + c, { mid: true, tone: "ice", k: s.count });
-      p.label("line", b.x, Y(-s.z * Math.max(s.sigma[0], s.sigma[Math.round(DAYS * 0.04)])) + 6, "the " + levelText(s.level) + " line", { tone: "ice", k: s.open });
+      const room = Math.ceil((b.phone ? 66 : b.W > 2000 ? 112 : 82) / b.w * DAYS), spot = free(s, room, Math.ceil(24 / b.w * DAYS));
+      p.label("line", X(spot), Y(-s.z * Math.max(...s.sigma.subarray(Math.max(0, spot - room), spot + 1))) + 7, "the " + levelText(s.level) + " line", { align: "r", tone: "ice", k: s.open });
       ends(p, b, "day 1", "day " + fixed(DAYS));
     },
     touch: {

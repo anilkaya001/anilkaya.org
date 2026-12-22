@@ -3,7 +3,7 @@
 
   const node = typeof document === "undefined", L = node ? globalThis.__LightTest : window.Light;
   const { clamp, mix, ease, fixed, signed, rng, math } = L;
-  const DAYS = 160, MORE = 100, PHI = 0.8, LAGS = 24, FAN = 24, MAY = 36, SEED = "forecast-1";
+  const DAYS = 160, MORE = 100, PHI = 0.8, LAGS = 24, FAN = 24, MAY = 36, SEED = "forecast-205";
 
   function memory(y, n, lags) {
     let mu = 0;
@@ -56,7 +56,7 @@
     id: "series", kind: (s) => "Day " + (Math.round(s.upto * (DAYS - 1)) + 1), enter: 600, hold: 6800, after: 2500,
     drive: { upto: [[150, 0], [2900, 1, "line"]] },
     figure: (s) => signed(s.y[Math.round(s.upto * (DAYS - 1))], 1),
-    say: "Each day keeps something of the day before.",
+    say: () => "Each day keeps something of the day before.",
     note: "Simulated: 0.8 of yesterday\u2019s distance from the average, plus chance.",
     draw(p, s, b) {
       const X = (t) => b.x + t / (DAYS - 1) * b.w, Y = level(s, b), end = s.upto * (DAYS - 1), k = Math.floor(end), v = k < DAYS - 1 ? mix(s.y[k], s.y[k + 1], end - k) : s.y[k], mu = s.f.mu;
@@ -71,16 +71,17 @@
     },
   };
 
-  const cloudBox = (b, side) => (b.phone ? { x: b.x, y: b.y, w: b.w, h: mix(b.h, b.h * 0.42, side) } : { x: b.x, y: b.y, w: mix(b.w, Math.min(b.h * 1.05, b.w * 0.36), side), h: b.h });
+  const tall = (b) => b.w < b.h * 1.25;
+  const cloudBox = (b, side) => (tall(b) ? { x: b.x, y: b.y, w: b.w, h: mix(b.h, b.h * 0.42, side) } : { x: b.x, y: b.y, w: mix(b.w, Math.min(b.h * 1.05, b.w * 0.36), side), h: b.h });
   function cloud(p, s, b, side) {
     const c = cloudBox(b, side), Y = level(s, c), X = (v) => c.x + c.w / 2 + v / s.top * (c.w / 2), k = Math.min(LAGS, Math.floor(s.lag)), fr = Math.min(1, s.lag - k), mu = s.f.mu, r = s.mem.r[lagOf(s)], before = (t) => mix(s.y[t - k], s.y[Math.max(0, t - k - 1)], fr);
     p.as("mean").hairline(c.x, Y(mu), c.x + c.w, Y(mu)).hairline(X(mu), c.y, X(mu), c.y + c.h, { k: 0.12 });
     p.as("reach", { lag: 0.5, by: "x" });
-    for (let t = 0; t < DAYS; t++) { const on = t > k, x = X(on ? before(t) : mu); p.beam(x, Y(mu), x, Y(s.y[t]), { w: b.phone ? 0.45 : 0.6, core: on ? 0.07 * (1 - side) : 0, glow: 0, heat: 0 }); }
+    for (let t = 0; t < DAYS; t++) { const on = t >= s.lag, x = X(on ? before(t) : mu); p.beam(x, Y(mu), x, Y(s.y[t]), { w: b.phone ? 0.45 : 0.6, core: on ? 0.07 * (1 - side) : 0, glow: 0, heat: 0 }); }
     p.as("days", { lag: 0.5, by: "x" });
-    for (let t = 0; t < DAYS; t++) { const on = t > k; p.point(X(on ? before(t) : mu), Y(s.y[t]), { r: b.phone ? 1.5 : 2.2, core: on ? 1 : 0, glow: on ? 0.12 : 0 }); }
+    for (let t = 0; t < DAYS; t++) { const on = t >= s.lag; p.point(X(on ? before(t) : mu), Y(s.y[t]), { r: b.phone ? 1.5 : 2.2, core: on ? 1 : 0, glow: on ? 0.12 : 0 }); }
     const most = s.top * 0.97, cut = Math.min(most - Math.abs(mu), r ? (most - Math.abs(mu)) / Math.abs(r) : most), n = DAYS - 1;
-    p.as("fit", { from: "line" }).path(Array.from({ length: n + 1 }, (_, i) => { const v = cut * (2 * i / n - 1); return [X(mu + v), Y(mu + r * v)]; }), { tone: "ice", k: 0.7, w: b.phone ? 1 : 1.3 });
+    p.as("fit", { from: side ? undefined : "line" }).path(Array.from({ length: n + 1 }, (_, i) => { const v = cut * (2 * i / n - 1); return [X(mu + v), Y(mu + r * v)]; }), { tone: "ice", k: 0.7, w: b.phone ? 1 : 1.3 });
     return [X(before(DAYS - 1)), Y(s.y[DAYS - 1]), c];
   }
 
@@ -106,7 +107,7 @@
 
   const LOW = 0.36;
   function bars(b) {
-    const c = cloudBox(b, 1), q = b.phone ? { x: b.x, y: b.y + b.h * 0.49, w: b.w, h: b.h * 0.51 } : { x: c.x + c.w + b.w * 0.05, y: b.y, w: b.w * 0.95 - c.w, h: b.h }, base = q.y + q.h / (1 + LOW);
+    const c = cloudBox(b, 1), q = tall(b) ? { x: b.x, y: b.y + b.h * 0.49, w: b.w, h: b.h * 0.51 } : { x: c.x + c.w + b.w * 0.05, y: b.y, w: b.w * 0.95 - c.w, h: b.h }, base = q.y + q.h / (1 + LOW);
     return { q, base, X: (k) => q.x + (k - 0.5) / LAGS * q.w, Y: (r) => base - r * q.h / (1 + LOW) };
   }
   const recall = {
@@ -145,9 +146,9 @@
     p.as("mean").hairline(b.x, Y(f.mu), b.x + b.w, Y(f.mu));
     p.as("days");
     for (let t = 0; t < DAYS; t++) p.point(X(Math.max(first - 2, t)), Y(val(t)), { r: b.phone ? 1.3 : 1.9, core: t >= first ? 1.1 : 0, glow: 0 });
-    p.as("past", { from: "fit" }).path(Array.from({ length: back + 1 }, (_, i) => [X(first + i), Y(val(first + i))]), { k: 0.54, w: fine(b) });
+    p.as("past", { from: after ? undefined : "fit" }).path(Array.from({ length: back + 1 }, (_, i) => [X(first + i), Y(val(first + i))]), { k: 0.54, w: fine(b) });
     const gap = (b.phone ? 3.4 : 5) * p.z, cols = Math.floor(FAN * pitch / gap), rows = b.phone ? 24 : 30, one = ahead(f, today, 1).sd;
-    p.as("fan", { from: null, lag: after ? 0 : 0.7, by: "x" });
+    p.as("fan", { from: after ? undefined : null, lag: after ? 0 : 0.7, by: "x" });
     for (let i = 1; i <= cols; i++) {
       const x = x0 + i * gap, a = ahead(f, today, i * gap / pitch), lit = clamp(s.open * (cols + 12) - i, 0, 12) / 12 * dim;
       for (let j = 0; j < rows; j++) {
@@ -156,13 +157,13 @@
       }
     }
     const w = FAN + 1, thin = (b.phone ? 0.1 : 0.17) * (after ? 0.35 : 1);
-    p.as("may", { from: null });
+    p.as("may", { from: after ? undefined : null });
     for (let i = 0; i < MAY; i++) for (let h = 1; h <= FAN; h++) {
       const u = clamp(s.open * (FAN + 3) - h, 0, 1), y0 = f.mu + f.r ** (h - 1) * (today - f.mu) + s.may[i * w + h - 1], y1 = f.mu + f.r ** h * (today - f.mu) + s.may[i * w + h];
       p.beam(X(T + h - 1), Y(y0), X(T + h), Y(y1), { w: b.phone ? 0.5 : 0.65, core: thin * u, glow: 0, heat: 0 });
     }
     p.as("curve").path([[x0, Y(today)], ...Array.from({ length: LAGS }, (_, i) => [X(T + (i + 1) * FAN / LAGS), Y(ahead(f, today, (i + 1) * FAN / LAGS).mean)])], { tone: "ice", k: 0.8 * s.open * dim, w: b.phone ? 1 : 1.4 });
-    p.as("edge", { from: null });
+    p.as("edge", { from: after ? undefined : null });
     for (const q of [-1, 1]) p.path(Array.from({ length: 49 }, (_, i) => { const h = i * FAN / 48, a = ahead(f, today, h); return [X(T + h), Y(a.mean + q * s.z95 * a.sd)]; }), { tone: "ice", core: 0.42 * s.open * dim, glow: 0, heat: 0, w: 0.55 });
     p.label("mean", b.x, Y(f.mu) - 6, "average", { quiet: true, up: true });
     p.label("now", x0, b.foot, "today", { align: "c", hot: true }).label("right", b.x + b.w, b.foot, "in " + FAN + " days", { align: "r" });

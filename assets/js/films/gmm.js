@@ -3,7 +3,7 @@
 
   const node = typeof document === "undefined", L = node ? globalThis.__LightTest : window.Light;
   const { clamp, mix, ease, fixed, signed, rng, math } = L;
-  const N = 48, SD = Object.freeze([1, 1.2, 5, 1.4]), TRUTH = 5, WORLDS = 400, BIAS = 1, REACH = 1.25, SEED = "gmm-1", NAME = Object.freeze(["A", "B", "C", "D"]), EVEN = Object.freeze([1, 1, 1]);
+  const N = 48, SD = Object.freeze([1, 1.2, 5, 1.4]), TRUTH = 5, WORLDS = 400, BIAS = 1, REACH = 1.25, SEED = "gmm-264", NAME = Object.freeze(["A", "B", "C", "D"]), EVEN = Object.freeze([1, 1, 1]);
 
   const spreadOf = (x, m) => { let s = 0; for (let i = 0; i < x.length; i++) s += (x[i] - m) ** 2; return s / x.length; };
   const balance = (means, w) => { let a = 0, b = 0; for (let j = 0; j < w.length; j++) { a += w[j] * means[j]; b += w[j]; } return a / b; };
@@ -116,17 +116,17 @@
     const row = rowsOf(b), total = Math.max(energy(means, w, theta), o.floor), most = Math.max(...w), tall = (b.phone ? 7 : 10) * p.z;
     means.forEach((m, j) => {
       const share = w[j] * (m - theta) ** 2 / total, stiff = w[j] / most, tone = j === 3 ? "amber" : "white", y = row(j), k = j === 3 ? o.come : 1, left = m < theta;
-      p.as(NAME[j] + "coil", { from: o.fresh || j === 3 ? NAME[j] + "pull" : undefined });
+      p.as(NAME[j] + "coil", { from: j === 3 ? null : o.fresh ? NAME[j] + "pull" : undefined });
       coil(p, X(m), X(theta), y, tall * (0.35 + 0.65 * Math.sqrt(stiff)), { tone, core: k * (0.24 + 1.6 * share), glow: k * (0.04 + 0.8 * share), heat: 0.6 * share, w: (b.phone ? 0.7 : 0.9) + 0.6 * stiff });
       p.as(NAME[j], { from: j === 3 ? null : undefined }).point(X(m), y, { r: b.phone ? 3 : 4, core: 1.8 * k, glow: 0.8 * k, tone, heat: 0.5 });
-      p.label(NAME[j], X(m) + (left ? -10 : 10) * p.z, y, NAME[j] + " " + two(m), { align: left ? "r" : "l", mid: true, tone: j === 3 ? "amber" : undefined, k });
+      p.label(NAME[j], X(m) + (left ? -1 : 1) * (j === 3 ? 24 : 10) * p.z, y, NAME[j] + " " + two(m), { align: left ? "r" : "l", mid: true, tone: j === 3 ? "amber" : undefined, k });
     });
   }
 
-  const RISE = 1.3, topOf = (s) => energy(s.three, EVEN, s.even) + 3 * RISE * RISE;
+  const RISE = 0.95, topOf = (s) => energy(s.three, EVEN, s.even) + 3 * RISE * RISE;
   const valley = {
     id: "valley", kind: "The least that is left", enter: 1300, hold: 10000, after: 3500,
-    drive: { show: [[900, 0], [2100, 1]], off: [[1900, -1.2], [2200, -1.2], [3700, 0]] },
+    drive: { show: [[900, 0], [2100, 1]], off: [[1900, -0.86], [2200, -0.86], [3700, 0]] },
     at(s) { s.theta = s.even + s.off; s.q = energy(s.three, EVEN, s.theta); s.floor = energy(s.three, EVEN, s.even); },
     figure: (s) => two(s.q),
     say: (s) => (Math.abs(s.off) < 0.005 ? "No value makes all three pulls zero. This one misses least." : "At " + two(s.theta) + " the three squared pulls add to " + two(s.q) + "."),
@@ -134,18 +134,18 @@
     draw(p, s, b) {
       const X = close(b), { base, h } = under(b, 3), top = topOf(s), Y = (v) => base - v / top * h, n = b.phone ? 90 : 150;
       springs(p, s, b, X, s.theta, s.three, EVEN, { floor: 0.25, fresh: true });
-      p.as("floor").hairline(b.x, base, b.x + b.w, base);
+      p.as("floor", { from: null }).hairline(b.x, base, b.x + b.w, base);
       p.as("own", { from: null });
       for (const m of s.three) p.path(Array.from({ length: 81 }, (_, i) => { const v = TRUTH + NEARBY * (i / 40 - 1), q = (v - m) ** 2; return [X(v), q > top ? NaN : Y(q)]; }), { tone: "ice", core: 0.42 * s.show, glow: 0.02 * s.show, heat: 0, w: 0.65 });
       p.as("valley", { from: null }).path(Array.from({ length: n + 1 }, (_, i) => { const v = s.even + RISE * (2 * i / n - 1); return [X(v), Y(energy(s.three, EVEN, v))]; }), { core: 1.8, glow: 0.75, heat: 0.6, w: b.phone ? 1.15 : 1.6, upto: s.show });
       p.as("beam").beam(X(s.theta), b.y - 4, X(s.theta), Y(s.q), { k: 0.55, w: b.phone ? 1 : 1.3 });
       p.as("left").beam(X(s.even), base, X(s.even), Y(s.floor), { tone: "amber", core: 2.4 * s.show, glow: 1.2 * s.show, heat: 0.7, w: b.phone ? 1.8 : 2.6 });
       p.me(X(s.theta), Y(s.q));
-      p.label("floor", X(s.even) + 12, Math.min(base - 8, (base + Y(s.floor)) / 2), two(s.floor) + " stays", { tone: "amber", mid: true, k: s.show });
+      p.label("floor", X(s.even) + 9, base + 12, two(s.floor) + " stays", { tone: "amber", mid: true, k: s.show });
       ticks(p, b, X, [3, 4, 5, 6, 7]);
     },
     touch: {
-      key: "off", min: -1.2, max: 1.2, step: 0.05, back: true, after: 3800, label: "The answer", hint: "Push the ball up the wall",
+      key: "off", min: -0.88, max: 0.88, step: 0.04, back: true, after: 3800, label: "The answer", hint: "Push the ball up the wall",
       at: (s, b) => { const { base, h } = under(b, 3); return [close(b)(s.theta), base - s.q / topOf(s) * h]; }, of: (x, y, s, b) => TRUTH + (x - b.x - b.w / 2) / (b.w / 2) * NEARBY - s.even,
       text: (s) => "answer " + two(s.theta) + ", squared pulls " + two(s.q),
     },
@@ -186,33 +186,34 @@
     },
   };
 
-  const CRIT = 0.05, sized = (s) => fourth(s, REACH).J * 1.12;
+  const CRIT = 0.05, sized = (s) => fourth(s, REACH).J * 1.12, ruled = (s) => fourth(s, BIAS).J * 1.16;
   const bias = { key: "bias", min: -0.75, max: REACH, step: 0.05, label: "How far the fourth source is off" };
   const extra = {
     id: "fourth", kind: "A fourth condition", enter: 1500, hold: 10400, after: 3400, start: { bias: BIAS },
     drive: { come: [[1300, 0], [3600, 1]] },
-    at(s) { s.t = fourth(s, s.bias * s.come); s.odd = math.chi2(s.t.J, 3) < CRIT; },
+    at(s) { s.off = s.bias * s.come; s.t = fourth(s, s.off); s.odd = math.chi2(s.t.J, 3) < CRIT; },
     figure: (s) => ({ text: "J " + fixed(s.t.J, 1), tone: s.odd ? "amber" : "" }),
     say: (s) => (s.odd ? "Four sources disagree: " : "Four sources fit together: ") + "a tension of " + fixed(s.t.J, 1) + " is left.",
-    note: (s) => (Math.abs(s.bias) < 0.005 ? "The fourth source reads true here. We made it so." : "The fourth source reads " + two(Math.abs(s.bias)) + " too " + (s.bias > 0 ? "high" : "low") + ". We made it so."),
+    note: (s) => (Math.abs(s.off) < 0.005 ? "The fourth source reads true here. We made it so." : "The fourth source reads " + two(Math.abs(s.off)) + " too " + (s.off > 0 ? "high" : "low") + ". We made it so."),
     draw(p, s, b) {
       const X = close(b), { base, h } = under(b, 4), most = sized(s), Y = (v) => base - v / most * h, old = tension(s.three, s.thirds), n = b.phone ? 90 : 150, t = s.t;
-      springs(p, s, b, X, t.theta, [...s.three, s.means[3] + s.bias * s.come], t.w, { floor: 3, come: s.come });
+      springs(p, s, b, X, t.theta, [...s.three, s.means[3] + s.off], t.w, { floor: 3, come: s.come });
       const bowl = (c) => { const r = Math.sqrt(Math.max(0, most - c.J)) * c.se; return Array.from({ length: n + 1 }, (_, i) => { const v = c.theta + r * (2 * i / n - 1); return [X(v), Y(c.J + ((v - c.theta) / c.se) ** 2)]; }); };
-      p.as("floor").hairline(b.x, base, b.x + b.w, base);
+      p.as("floor", { from: "rail" }).hairline(b.x, base, b.x + b.w, base);
       p.as("own", { from: "shape" }).path(bowl(old), { tone: "ice", core: 0.7, glow: 0.05, heat: 0, w: 0.8 });
       p.as("valley", { from: "worlds" }).path(bowl(t), { core: 1.8, glow: 0.75, heat: 0.6, w: b.phone ? 1.15 : 1.6 });
       p.as("beam").beam(X(t.theta), b.y - 4, X(t.theta), Y(t.J), { k: 0.5, w: b.phone ? 0.95 : 1.25 });
       p.as("left", { from: null }).beam(X(t.theta), base, X(t.theta), Y(t.J), { tone: "amber", core: 2.6, glow: 1.6, heat: 0.8, w: b.phone ? 2 : 3 });
       p.me(X(t.theta), Y(t.J));
-      p.label("left", X(t.theta) + 14 * p.z, Math.min(base - 9, (base + Y(t.J)) / 2), "tension " + fixed(t.J, 1), { tone: "amber", mid: true });
-      p.label("old", X(old.theta) - 14 * p.z, base - 9, (b.phone ? "without D " : "without the fourth ") + fixed(old.J, 1), { tone: "ice", align: "r", mid: true });
+      const side = t.theta < old.theta ? 1 : -1, away = Math.sqrt(most - old.J) * old.se * side;
+      p.label("left", X(t.theta) + 14 * side * p.z, Math.min(base - 12, (base + Y(t.J)) / 2), "tension " + fixed(t.J, 1), { tone: "amber", mid: true, align: side > 0 ? "l" : "r", k: clamp(s.come * 4, 0, 1) });
+      p.label("old", X(old.theta + away) + 10 * side * p.z, Y(most) + 6, (b.phone ? "without D " : "without the fourth ") + fixed(old.J, 1), { tone: "ice", align: side > 0 ? "l" : "r", mid: true, k: clamp(s.come * 4, 0, 1) });
       ticks(p, b, X, [3, 4, 5, 6, 7]);
     },
-    touch: { ...bias, after: 3700, hint: "Take the fourth source", at: (s, b) => [close(b)(s.means[3] + s.bias * s.come), rowsOf(b)(3)], of: (x, y, s, b) => TRUTH + (x - b.x - b.w / 2) / (b.w / 2) * NEARBY - s.means[3], text: (s) => "off by " + signed(s.bias, 2) + ", tension " + fixed(s.t.J, 1) },
+    touch: { ...bias, after: 3700, hint: "Take the fourth source", at: (s, b) => [close(b)(s.means[3] + s.off), rowsOf(b)(3)], of: (x, y, s, b) => TRUTH + (x - b.x - b.w / 2) / (b.w / 2) * NEARBY - s.means[3], text: (s) => "off by " + signed(s.bias, 2) + ", tension " + fixed(s.t.J, 1) },
   };
 
-  const law = (x) => (x > 0 ? Math.sqrt(x) * Math.exp(-x / 2) / Math.sqrt(2 * Math.PI) : 0);
+  const HIGH = 0.07, law = (x) => (x > 0 ? Math.sqrt(x) * Math.exp(-x / 2) / Math.sqrt(2 * Math.PI) : 0);
   const test = {
     id: "test", kind: "Hansen\u2019s test", enter: 1900, hold: 11000, after: 2100, start: { bias: BIAS },
     drive: { show: [[1800, 0], [3000, 1]] },
@@ -221,19 +222,21 @@
     say: (s) => "Of " + WORLDS + " samples with four true sources, " + (s.n || "none") + " reached " + fixed(s.J, 1) + ".",
     note: (s) => "The \u03c7\u00b2 curve gives " + often(math.chi2(s.J, 3)) + ". It never says which source is wrong.",
     draw(p, s, b) {
-      const most = sized(s), X = (v) => b.x + Math.min(v, most) / most * b.w, base = b.y + b.h, bins = b.phone ? 44 : 72, step = most / bins, full = new Int32Array(bins), n = b.phone ? 110 : 200, top = Math.max(WORLDS * step * 0.29, 1), Y = (v) => base - v / top * b.h * 0.94, r = clamp(Math.min(b.w / bins * 0.34, b.h * 0.94 / top * 0.42), 1.2, 6) / p.z, tip = b.y + b.h * 0.3;
+      const most = ruled(s), X = (v) => b.x + Math.min(v, most) / most * b.w, base = b.y + b.h, bins = b.phone ? 44 : 72, step = most / bins, full = new Int32Array(bins), n = b.phone ? 110 : 200, top = Math.max(WORLDS * step * 0.29, 1), Y = (v) => base - v / top * b.h * 0.94, r = clamp(Math.min(b.w / bins * 0.34, b.h * 0.94 / top * 0.42), 1.2, 6) / p.z, tip = b.y + b.h * HIGH;
       p.as("floor").hairline(b.x, base, b.x + b.w, base);
       p.as("worlds", { from: "valley", lag: 0.9, curl: 0.2 });
-      const calm = { r, core: 0.85, glow: 0.05, heat: 0 }, over = { r: r * 1.15, core: 2.4, glow: 1.3, heat: 0.7, tone: "amber" };
+      const calm = { r, core: 0.62, glow: 0.03, heat: 0 }, rare = s.n < CRIT * WORLDS, over = rare ? { r: r * 1.15, core: 2.4, glow: 1.3, heat: 0.7, tone: "amber" } : { r, core: 1.9, glow: 0.22, heat: 0.4 };
       for (let i = 0; i < WORLDS; i++) { const c = Math.min(bins - 1, Math.floor(s.tests[i] / step)), k = full[c]++; p.point(X((c + 0.5) * step), Y(k + 0.5), s.tests[i] >= s.J ? over : calm); }
       p.as("law", { from: "own" }).path(Array.from({ length: n + 1 }, (_, i) => { const v = most * (i / n) ** 1.6; return [X(v), Y(WORLDS * step * law(v))]; }), { tone: "ice", k: (i) => s.show * (0.25 + 0.55 * Math.min(1, law(most * (i / n) ** 1.6) / 0.03)), w: b.phone ? 1.1 : 1.5 });
       p.as("left").beam(X(s.J), base, X(s.J), tip, { tone: "amber", core: 2.4, glow: 1.3, heat: 0.8, w: b.phone ? 1.4 : 2 });
       p.me(X(s.J), tip);
-      p.label("J", X(s.J), tip - 16, "ours " + fixed(s.J, 1), { align: "c", up: true, fig: true });
-      p.label("law", X(5.4), Y(WORLDS * step * law(5.4)) - 8, b.phone ? "\u03c7\u00b2, 3 degrees" : "\u03c7\u00b2, 3 degrees of freedom", { tone: "ice", up: true, k: s.show });
+      const back = X(s.J) > b.x + b.w * 0.6;
+      p.label("J", X(s.J) + (back ? -1 : 1) * 24 * p.z, tip, "ours " + fixed(s.J, 1), { align: back ? "r" : "l", mid: true, fig: true });
+      const c0 = Math.floor(5.6 / step), room = Math.ceil((b.phone ? 88 : b.W > 2000 ? 210 : 156) / b.w * bins);
+      p.label("law", X(5.6) + 4, Y(Math.max(WORLDS * step * law(5.6), ...full.subarray(c0, c0 + room + 1))) - 12, b.phone ? "\u03c7\u00b2, 3 degrees" : "\u03c7\u00b2, 3 degrees of freedom", { tone: "ice", up: true, k: s.show });
       for (let v = 0; v < most; v += 10) p.label("x" + v, X(v), b.foot, v ? fixed(v) : "no tension", { align: v ? "c" : "l" });
     },
-    touch: { ...bias, min: 0, after: 3100, hint: "Make the fourth source honest", at: (s, b) => [b.x + Math.min(1, s.J / sized(s)) * b.w, b.y + b.h * 0.3], of: (x, y, s, b) => { const want = clamp((x - b.x) / b.w, 0, 1) * sized(s); let lo = 0, hi = REACH; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (fourth(s, m).J < want) lo = m; else hi = m; } return (lo + hi) / 2; }, text: (s) => "tension " + fixed(s.J, 1) + ", reached by " + test.figure(s).text },
+    touch: { ...bias, min: 0, max: BIAS, after: 3100, hint: "Make the fourth source honest", at: (s, b) => [b.x + Math.min(1, s.J / ruled(s)) * b.w, b.y + b.h * HIGH], of: (x, y, s, b) => { const want = clamp((x - b.x) / b.w, 0, 1) * ruled(s); let lo = 0, hi = BIAS; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (fourth(s, m).J < want) lo = m; else hi = m; } return (lo + hi) / 2; }, text: (s) => "tension " + fixed(s.J, 1) + ", reached by " + test.figure(s).text },
   };
 
   const film = { title: "Generalized method of moments", poster: "one", make, pictures: [one, three, valley, focus, extra, test], pure };
