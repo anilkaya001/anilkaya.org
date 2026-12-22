@@ -277,7 +277,7 @@ const LINK = /<link rel="stylesheet" href="(\/assets\/css\/[\w./-]+\.css)\?v=\d+
 export const sheetsOf = (html) => [...html.matchAll(LINK)].map((m) => m[1]);
 
 const SAID = Object.freeze({ text: "A first sentence. A second sentence.", generatedAt: "2026-12-21T21:45:00.000Z" });
-const PICK = Object.freeze({ t: "SYA101", r: 1, text: "A first sentence. A second sentence.", why: "leader" });
+const PICK = Object.freeze({ t: "SPY", r: 1, text: "A first sentence. A second sentence.", why: "leader" });
 export const SUMMARIES = Object.freeze([
   null,
   Object.freeze({ ...SAID, llm: false, guard: "" }),
@@ -299,9 +299,9 @@ export async function pagesOf(root = ROOT) {
     const rows = flowsPageRows({ currentFlowsUser: async () => (user ? { username: "u" } : null), readFlowsSummary: async () => summary, isOwner: () => owner, scenesOn: () => true, voldeskOn: () => true, macroOn: () => true, macroLiveOn: () => true, now: () => Date.UTC(2026, 11, 22, 15) });
     for (const row of rows) {
       if (!row.path.endsWith("/") || (summary && row.path !== "/flows/")) continue;
-      for (const query of ["", "?v=books", "?t=SYA101"]) {
+      for (const query of ["", "?v=books", "?t=SPY"]) {
         const url = new URL("https://example.test" + row.path + query);
-        if (query === "?t=SYA101" && row.path !== "/flows/ticker/" && row.path !== "/flows/strategy/") continue;
+        if (query === "?t=SPY" && row.path !== "/flows/ticker/" && row.path !== "/flows/strategy/") continue;
         let html;
         try { html = await (await row.handler({ request: new Request(url), url, env, session: null, ctx: {} })).text(); } catch { continue; }
         const page = designPageOf(html);
