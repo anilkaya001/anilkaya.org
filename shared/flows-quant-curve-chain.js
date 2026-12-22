@@ -34,11 +34,16 @@ export function calendarRoom(lower, upper, points = CURVE_LINES.CAL_POINTS) {
   return worst;
 }
 
+function wall(slice, reach) {
+  const w = wingsOf(slice);
+  return { at: (k) => sliceTotalVariance(slice, k), left: w.left, right: w.right, reach };
+}
+
 function boundary(rows, i, side) {
   const j = i + side, other = rows[j], L = CURVE_LINES;
   if (!other) return null;
   const shapes = rows.map((row) => (row.mode === "curve" ? row.free : row.own)), reach = calendarReach(shapes[i], shapes[j]);
-  if (other.mode === "slice") { const w = wingsOf(other.own); return { at: (k) => sliceTotalVariance(other.own, k), left: w.left, right: w.right, reach }; }
+  if (other.mode === "slice") return wall(other.own, reach);
   const lo = Math.min(i, j), hi = Math.max(i, j), firm = Math.max(rows[i].firm, other.firm);
   const between = (values, weigh, gap) => {
     const at = [], v = [], wt = [];
@@ -67,15 +72,14 @@ export function curveChain(list) {
     return { ...row, score, bends: true, why: score.inside === score.n ? "inside" : null, kLo: two[0].k, kHi: two[two.length - 1].k };
   });
   const drop = (row, why) => { if (row.mode === "curve") row.why = why; row.mode = "slice"; row.slice = row.own; row.bends = false; };
-  const draw = (row, floor, cap) => {
-    const wing = row.mode === "wing", fit = fitCurve({ points: row.points, T: row.base.T, base: row.base, floor, cap, firm: row.firm, wing });
+  const drawn = (row, floor, cap, firm) => {
+    const wing = row.mode === "wing", fit = fitCurve({ points: row.points, T: row.base.T, base: row.base, floor, cap, firm, wing });
     const slice = fit.ok ? curveSlice(row.base, row.points, fit.knots) : null, s = slice ? quoteScore(slice, row.points) : null;
-    if (!s) return "solver";
-    if (wing ? s.inside < row.score.inside : s.inside <= row.score.inside) return "share";
-    if (!slice.checks.ok) return "density";
-    Object.assign(row, { slice, gain: s.inside - row.score.inside, floor, cap, held: null });
-    return null;
+    if (!s) return { why: "solver" };
+    if (wing ? s.inside < row.score.inside : s.inside <= row.score.inside) return { why: "share" };
+    return slice.checks.ok ? { why: null, slice, gain: s.inside - row.score.inside, floor, cap, firm, held: null } : { why: "density" };
   };
+  const draw = (row, floor, cap) => { const { why, ...got } = drawn(row, floor, cap, row.firm); if (!why) Object.assign(row, got); return why; };
   const predicts = (row) => {
     if (row.mode === "wing") return true;
     if (!row.held) row.held = heldOutScore({ points: row.points, T: row.base.T, base: row.base, floor: row.floor, cap: row.cap, firm: row.firm });
@@ -113,6 +117,17 @@ export function curveChain(list) {
   }
   const clear = (i, slice) => (i === 0 || calendarRoom(chain[i - 1].slice, slice) >= 0) && (i + 1 === chain.length || calendarRoom(slice, chain[i + 1].slice) >= 0);
   chain.forEach((row, i) => { if (row.mode === "wing" && clear(i, row.own)) drop(row); });
+  const roomier = (row, i) => {
+    if (row.mode !== "curve" || row.gain === row.score.n - row.score.inside) return false;
+    const [floor, cap] = [chain[i - 1], chain[i + 1]].map((other) => (other ? wall(other.slice, calendarReach(row.slice, other.slice)) : null));
+    for (let firm = 1; firm <= L.CAL_FIRMEST; firm *= L.CAL_FIRMER) {
+      const next = { ...row, ...drawn(row, floor, cap, firm) };
+      if (next.why || !(next.gain > row.gain)) return false;
+      if (clear(i, next.slice)) return predicts(next) && !!Object.assign(row, next);
+    }
+    return false;
+  };
+  for (let pass = 0; pass < L.SWEEPS && chain.map(roomier).some(Boolean); pass++);
   for (let bad = crossed(); bad.length; bad = crossed()) for (const i of bad) for (const j of [i - 1, i]) drop(chain[j], "calendar");
   const beside = (row) => { const i = chain.indexOf(row), room = [[i - 1, i], [i, i + 1]].filter(([a, b]) => a >= 0 && b < chain.length).map(([a, b]) => calendarRoom(chain[a].slice, chain[b].slice)); return room.length ? { ok: true, worstGap: Math.min(...room) } : null; };
   return rows.map((row) => ({

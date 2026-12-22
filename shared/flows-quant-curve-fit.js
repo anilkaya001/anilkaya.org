@@ -37,6 +37,7 @@ export const CURVE_LINES = Object.freeze({
   CAL_WING: 12,
   CAL_FIRMER: 4,
   CAL_FIRMEST: 16,
+  SWEEPS: 3,
   UNQUOTED: 1e-3,
   FADE: 2,
 });
