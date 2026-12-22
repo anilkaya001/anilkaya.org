@@ -202,7 +202,7 @@ const WATCH = `(() => {
 
 const LEAVES = { d: "/flows/long/", m: "/flows/#page=names" };
 
-async function travel(browser, size, { patch = null, motion = true, tries = size === "m" ? 12 : 3 } = {}) {
+async function travel(browser, size, { patch = null, motion = true, tries = 2 } = {}) {
   const fails = [], need = (cond, msg) => { checks++; if (!cond) fails.push(`from a row to its page at ${size}: ${msg}`); };
   const { page, ctx, errors } = await openShell(browser, LEAVES[size], { size, patch, motion, wait: false, mobile: false });
   try {
@@ -337,6 +337,7 @@ const WRONG = {
     ["a long title over the phone's controls", ["/flows/ledger/"], ["m"], { [LUX]: [['.fx-mem[data-member-open="since"] { display: none; }', '.fx-mem[data-member-open="since"] { display: flex; }'], ["max-width: calc(100vw - 62px - var(--bar-end)); overflow: hidden;", "max-width: none; overflow: visible;"]] }],
   ],
   travel: [
+    ["the leave to move is left to a sheet that arrives late", { html: [["{ @view-transition { navigation: auto; } }", "{ }"]] }],
     ["no row is named", { [KIT]: [['    opened.dataset.lxOpen = "1";', ""]] }],
     ["the bar takes part in the cross-fade", { [LUX]: [["{ view-transition-name: lx-bar; }", "{ view-transition-name: none; }"]] }],
   ],
