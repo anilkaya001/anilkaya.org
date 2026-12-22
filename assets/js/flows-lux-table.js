@@ -190,6 +190,7 @@
         }
         if (body.children[i] !== m.el) body.insertBefore(m.el, body.children[i] || null);
       });
+      settle([...body.querySelectorAll(".lx-tf")], () => wide.get("t") || 0);
       shown = list.length;
       if (o.fit) o.fit(shown, sorted.length);
     }
@@ -221,7 +222,23 @@
   function names() {
     if (asking || !assets()) return;
     asking = true;
-    assets().load().then(() => { for (const n of listed) if (n.isConnected) n.textContent = firm(n.dataset.t); listed.clear(); }).catch(() => {});
+    assets().load().then(() => {
+      const late = [...listed].filter((n) => n.isConnected);
+      for (const n of late) n.lxF = firm(n.dataset.t);
+      settle(late, (n) => n.parentNode.clientWidth);
+      listed.clear();
+    }).catch(() => {});
+  }
+
+  function settle(nodes, width) {
+    const due = nodes.map((n) => [n, (n.lxF || "") + "|" + width(n)]).filter(([n, at]) => n.lxS !== at), long = [];
+    for (const [n, at] of due) {
+      n.lxS = at;
+      if (n.textContent !== (n.lxF || "")) n.textContent = n.lxF || "";
+      if (plainName(n.lxF) !== (n.lxF || "")) long.push(n);
+    }
+    const cut = long.map((n) => n.scrollWidth > n.clientWidth);
+    long.forEach((n, i) => { if (cut[i]) n.textContent = plainName(n.lxF); });
   }
 
   function name(node, r, c, o = {}) {
@@ -230,6 +247,7 @@
     const go = node.querySelector(".lx-go"), mark = o.mark !== false && assets() ? assets().mark(r.t, { size: o.size || 18 }) : null;
     const small = o.firm === false ? null : h("small", { class: "lx-tf", "data-t": r.t }, r.name ? plainName(r.name) : firm(r.t));
     node.replaceChildren(...[go, mark, h("b", { class: "lx-tk" }, r.t), small].filter(Boolean));
+    if (small) small.lxF = small.textContent;
     if (small && !small.textContent) { listed.add(small); names(); }
   }
 
