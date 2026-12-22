@@ -111,6 +111,23 @@ CHECKS["stored-screen"] = async (browser, mutate) => {
   return bad;
 };
 
+CHECKS["stored-late"] = async (browser, mutate) => {
+  const bad = [];
+  const kept = (await nightlyBodies(W))["flowlab-screen"].presets.premium.rows;
+  let free = () => {};
+  const held = new Promise((res) => { free = res; });
+  const s = await open(browser, { mutate, failing: ["screen"], extraRoutes: async (route, u) => {
+    if (u.pathname === "/api/flows/flowlab/screen") setTimeout(free, 200);
+    if (u.search.includes("k=screen")) await held;
+    return false;
+  } });
+  await rowsIn(s.page);
+  const r = await s.page.evaluate((q) => ({ rows: document.querySelectorAll(q).length, top: (document.querySelector('#flScreenB .fl-state-top[data-code="stored"]') || {}).textContent || "" }), ROWS);
+  if (r.rows !== kept.length || !r.top.includes("Oct 23")) bad.push("a stored list that arrives after the live read has failed is not drawn: " + JSON.stringify(r));
+  await s.close();
+  return bad;
+};
+
 CHECKS["hash"] = async (browser, mutate) => {
   const bad = [];
   const s = await open(browser, { mutate });
@@ -252,6 +269,14 @@ CHECKS["field"] = async (browser, mutate) => {
   for (const r of prem) {
     const want = at.dots[low.c].y + ((lg(r.premC) - lg(low.premC)) / (lg(top.premC) - lg(low.premC))) * (at.dots[top.c].y - at.dots[low.c].y);
     if (!near(at.dots[r.c].y, want)) bad.push(r.c + " stands at the height " + at.dots[r.c].y + " not " + want + " by its premium");
+  }
+  const cents = (t) => { const m = /^\$([\d.]+)([KMB]?)$/.exec(t); return m ? Number(m[1]) * { "": 1, K: 1e3, M: 1e6, B: 1e9 }[m[2]] * 100 : null; };
+  const lines = await s.page.evaluate(() => [...document.querySelectorAll("#flField svg text.lx-tx-3[x='0']")].map((t) => [t.textContent, Number(t.getAttribute("y")) + 4]));
+  const axis = lines.map(([t, y]) => [cents(t), y]).filter(([v]) => v > 0).sort((a, b) => a[0] - b[0]), [foot, head] = [axis[0], axis[axis.length - 1]];
+  if (axis.length < 2 || !(foot[1] - head[1] > 40)) bad.push("the field's axis has no two premiums to read a height by: " + JSON.stringify(lines));
+  else for (const r of prem) {
+    const want = foot[1] + ((lg(r.premC) - lg(foot[0])) / (lg(head[0]) - lg(foot[0]))) * (head[1] - foot[1]);
+    if (!near(at.dots[r.c].y, want)) bad.push(r.c + " stands at the height " + at.dots[r.c].y.toFixed(1) + " where its axis has its premium at " + want.toFixed(1));
   }
   const past = rows.filter((r) => r.oi !== null && r.vol !== null && r.vol > r.oi).length;
   for (const want of [rows.length - past + " " + HEADS.within, past + " " + HEADS.past]) if (!at.text.includes(want)) bad.push("the field does not count " + want + ": " + at.text.join("|"));
@@ -833,10 +858,10 @@ const MUTANTS = [
   [35, "null-ratio", FLOWLAB_JS, 'put(slim(n, "is-ratio"), x.voi === null ? DASH : times(x.voi));', 'put(slim(n, "is-ratio"), times(x.voi || 0));'],
   [36, "failed-state", FLOWLAB_JS, "    const kept = held && held.body && held.body.presets && held.body.presets[S.preset];\n", "    const kept = { rows: [{ c: \"SYX101261120C00120000\", t: \"SYX101\", e: \"2026-11-20\", k: 120, cp: \"c\", premC: 1, vol: 1, oi: 1, flags: {}, ratios: { voi: 1, askLo: null, askHi: null, lean: null } }] };\n"],
   [115, "stored-screen", FLOWLAB_JS, "if (v.stored && live && why(live)) slotOf(id)", "if (false) slotOf(id)"],
-  [116, "stored-screen", FLOWLAB_JS, "    if (why(res)) await nightly(\"screen\");\n", ""],
+  [116, "stored-late", FLOWLAB_JS, "    if (why(res)) await nightly(\"screen\");\n", ""],
   [39, "groups", FLOWLAB_JS, 'state = e ? groupState(e.status) : "failed";', 'state = e && e.status === "failed" ? "failed" : null;'],
   [40, "hash", FLOWLAB_JS, "function writeHash() {", "function writeHash() { return;"],
-  [124, "phone-column", FLOWLAB_CSS, "position: absolute; inset: -10px -8px; }", "position: absolute; inset: 0; }"],
+  [124, "phone-column", "flows-lux.css", '.lx-ib::after { content: ""; position: absolute; inset: -10px; }', '.lx-ib::after { content: ""; position: absolute; inset: 0; }'],
   [41, "phone-column", FLOWLAB_CSS, "  .fl-host { flex: none; padding: 0; }\n", "  .fl-host { padding: 0; }\n"],
   [100, "greek-no-expiry", FLOWLAB_JS, "    if (why(DATA[key]) === \"quiet\") { say(\"flGreeks\", emptyBlock(NOTES.greekNone)); return; }\n", ""],
   [93, "preset-counts", FLOWLAB_JS, 'meta(id, why(live) === "quiet" ? "none" : DASH);', 'meta(id, DASH);'],

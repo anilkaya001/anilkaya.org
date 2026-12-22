@@ -34,7 +34,7 @@ const whole = (page) => page.$$eval(".sf-st tbody th", (a) => a.length > 0 && a.
   range.selectNodeContents(th);
   return range.getBoundingClientRect().right <= th.getBoundingClientRect().right + 0.5;
 }));
-const lit = (list) => list.length > 1 && list.every(([cell, svg, marks]) => cell >= 60 && Math.abs(cell - svg) <= 2 && marks > 1);
+const lit = (list, least = 60) => list.length > 1 && list.every(([cell, svg, marks]) => cell >= least && Math.abs(cell - svg) <= 2 && marks > 1);
 const SIZES = [[1920, 1080], [1920, 940], [1440, 820], [1024, 768], [390, 844], [390, 664]];
 const STATIC_DIALOG = /<dialog[\s\S]*?<\/dialog>/g;
 
@@ -250,7 +250,16 @@ const expected = (w, url) => respondWith(w)(new URL("https://x.test" + url));
   eq(await m.page.textContent("#sfCap"), L.caption, "the caption states the unit");
   const sect = await tableCells(m.page, ".sf-st");
   eq(sect.length, 14, "thirteen sectors and the total");
-  eq(sect.map((r) => r.cells[0].t), [...view.sectors.rows.map((r) => r.short), "Total"], "sector rows in order, in the short names a 537 px panel can hold, then the total");
+  const sideWidth = (page) => page.$eval("#sfSide", (e) => e.clientWidth);
+  ok(await sideWidth(m.page) >= 560, "the Sectors panel at 1440x820 is 560 px or wider");
+  eq(sect.map((r) => r.cells[0].t), [...view.sectors.rows.map((r) => r.label), "Total"], "sector rows in order, in the full names a panel of 560 px can hold, then the total");
+  {
+    const t = await booked(browser, 1024, 768);
+    ok(await sideWidth(t.page) < 560, "at 1024x768 it is narrower");
+    eq((await tableCells(t.page, ".sf-st")).map((r) => r.cells[0].t), [...view.sectors.rows.map((r) => r.short), "Total"], "and the same rows stand in their short names");
+    ok(await whole(t.page), "each whole inside its cell");
+    await t.ctx.close();
+  }
   const taker = sect.slice(0, 13).map((r) => num(r.cells[1].t));
   const total = num(sect[13].cells[1].t);
   eq(taker.reduce((a, b) => a + b, 0), total, "the displayed taker net adds to its displayed total");
@@ -414,16 +423,22 @@ const expected = (w, url) => respondWith(w)(new URL("https://x.test" + url));
   await re.ctx.close();
 }
 
-for (const [w, h, tab] of [[320, 568, null], [640, 360, "ledger"], [1000, 540, null]]) {
+for (const [w, h, tab] of [[320, 568, null], [360, 740, null], [320, 568, "ledger"], [360, 740, "ledger"], [640, 360, "ledger"], [1000, 540, null]]) {
   const m = await mount(browser, w, h);
   if (tab) { await m.page.click(`#sfTabs [data-v="${tab}"]`); await m.page.waitForTimeout(250); }
-  const label = `${w}x${h}`;
+  const label = `${w}x${h}${tab ? ", the books" : ""}`;
   const r = await m.page.evaluate(() => { const main = document.querySelector(".flows-main"); return { page: document.scrollingElement.scrollWidth - innerWidth, scrolls: main.scrollHeight > main.clientHeight + 1 || document.scrollingElement.scrollHeight > innerHeight + 1, stage: document.getElementById("sfStage").getBoundingClientRect().height, valve: [document.getElementById("sfMatrix").getAttribute("tabindex"), document.getElementById("sfMatrix").getAttribute("role")] }; });
   ok(r.page <= 0, `${label}: nothing scrolls sideways`);
   if (tab || w >= 900) ok(r.stage >= 260, `${label}: the panels keep a height a reader can use (${r.stage})`);
   ok(r.scrolls, `${label}: a window too short for the page scrolls the page's own area, it does not cut the page off`);
   eq(await m.page.evaluate(() => { const out = []; for (const el of document.querySelectorAll(".sf button, .sf [tabindex='0']")) { if (!el.getClientRects().length || el.closest("dialog")) continue; el.scrollIntoView({ block: "nearest" }); const b = el.getBoundingClientRect(); if (b.bottom > innerHeight + 1 || b.top < -1 || b.right > innerWidth + 1 || b.left < -1) out.push(el.id || el.className); } return out; }), [], `${label}: and every control can be scrolled into view`);
   eq((await audit(m.page)).filter((p) => !/^page scrolls vertically|^a container scrolls|^rows clipped in sfMatrix|^outside sfLedger/.test(p)), [], `${label}: with no text cut and nothing outside its panel`);
+  if (!tab && w < 900) {
+    const names = await m.page.$$eval("#sfNamesList .lx-tb .lx-tr", (a) => a.map((r) => [...r.children].map((c) => [c.dataset.k, Math.round(c.getBoundingClientRect().right)])));
+    ok(names.length > 1 && names.every((r) => r.some(([k]) => k === "b") && r.some(([k]) => k === "n") && r.every(([, x]) => x <= w - 29)), `${label}: every name keeps its beam and its taker net inside the pane: ${JSON.stringify(names[0])}`);
+    eq(names.every((r) => r.some(([k]) => k === "p")), w >= 358, `${label}: and its premium where four columns fit`);
+    ok(lit(await beams(m.page), 56), `${label}: and every beam runs over its whole cell`);
+  }
   if (tab || w >= 900) {
     const mat = await m.page.evaluate(() => { const e = document.getElementById("sfMatrix"); return { over: e.scrollHeight > e.clientHeight + 1, tab: e.getAttribute("tabindex"), role: e.getAttribute("role") }; });
     ok(!mat.over || (mat.tab === "0" && mat.role === "region"), `${label}: a ledger slot that has to scroll can be reached and scrolled by keyboard`);
@@ -794,6 +809,8 @@ const DEEP_ROWS = respondWith(DEEP)(new URL("https://x.test/api/flows/ledger?sco
     ["the sub-heading of the side-unknown rows left blank", "js", [["put(sub, L.groupRows.side.label);", 'put(sub, "");']], async (page) => (await page.$eval("tr.sub td", (e) => e.textContent)) === COPY.GROUP_ROWS.side.label],
     ["rows given padding they cannot fit, so the last ones are cut", "css", [[".sf-t th, .sf-t td { padding: 0 4px;", ".sf-t th, .sf-t td { padding: 12px 4px;"]], async (page) => (await audit(page)).length === 0],
     ["a phone's sector rows measured on a head that is not laid out", "css", [[".flows-body .sf .sf-paid .sf-list .lx-tr.lx-th { height: 0; overflow: hidden; visibility: hidden; }", ".flows-body .sf .sf-paid .sf-list .lx-tr.lx-th { display: none; }"]], async (page) => lit(await beams(page)), "", { w: 390, h: 844, mount: { html: HTML } }],
+    ["a small phone's names keep a column that does not fit", "js", [['min: 60, p: 1, w: "60px"', 'min: 60, w: "60px"']], async (page) => (await audit(page)).length === 0, "", { w: 320, h: 568, mount: { html: HTML } }],
+    ["a small phone's row labels kept on one line", "css", [["  .sf-lt tbody th { white-space: normal; line-height: 15px; }\n", ""]], async (page) => (await audit(page)).filter((p) => /^text cut/.test(p)).length === 0, "", { w: 360, h: 740 }],
     ["the row fitter switched off, so a long table is cut silently", "js", [["if (!table || !table.tBodies[0] || host.clientHeight === 0 || small()) {", "if (true) {"]], async (page) => (await audit(page)).length === 0, "#scope=name%3A" + BUSIEST, { mount: { world: DEEP } }],
     ["the total keeps its plain name when rows are set aside", "js", [["label(cut ? WORDS.totalAll : WORDS.total);", "label(WORDS.total);"]], async (page) => (await page.$eval(".sf-st tfoot th", (e) => e.textContent)) === COPY_TOTAL_ALL, "", { w: 1000, h: 540 }],
     ["the dialog holds only the rows that were shown", "js", [["$(\"sfAllBody\").innerHTML = S.sideHtml;", "$(\"sfAllBody\").innerHTML = $(\"sfBody\").innerHTML;"]], async (page) => { await page.click("#sfAll"); return (await page.$$eval("#sfAllBody .sf-st tbody tr", (a) => a.filter((r) => getComputedStyle(r).display !== "none").length)) === DEEP_ROWS; }, "#scope=name%3A" + BUSIEST, { mount: { world: DEEP } }],
