@@ -6,7 +6,7 @@
   const dlg = $("fxPal"), head = $("fxPalN"), body = $("fxPalB");
   if (!dlg || !head || !body) return;
 
-  const COARSE = window.matchMedia("(pointer: coarse)"), KINDS = { name: "Name", verb: "How", side: "Level", date: "Date", contract: "Contract", horizon: "Over", topic: "Topic", order: "Order", measure: "Measure", scope: "Where", right: "Calls or puts", k: "Size", board: "Board", time: "Before or after", wall: "Level", greek: "Greek" };
+  const COARSE = window.matchMedia("(pointer: coarse)"), NARROW = window.matchMedia("(max-width: 767.98px)"), KINDS = { name: "Name", verb: "How", side: "Level", date: "Date", contract: "Contract", horizon: "Over", topic: "Topic", order: "Order", measure: "Measure", scope: "Where", right: "Calls or puts", k: "Size", board: "Board", time: "Before or after", wall: "Level", greek: "Greek" };
   const S = { row: null, live: true, table: null, from: null, menu: null, chip: null, change: null };
   const list = h("div", { class: "qb-chips" }), host = h("div", { class: "qb-cr", id: "fxPalR", role: "group", "aria-label": "Read as", hidden: true }, list);
   head.after(host);
@@ -34,8 +34,9 @@
     host.dataset.live = live ? "1" : "0";
     const clauses = row ? row.clauses.filter((c) => c.chips.length) : [], unread = clauses.some((c) => c.chips.some((x) => x.k === "unread"));
     host.hidden = clauses.length === 0;
-    const next = clauses.map((c) => { const i = row.clauses.indexOf(c), seen = {}; return h("span", { class: "qb-cl", "data-by": c.by || null }, c.by ? h("small", { class: "qb-cw" }, "also read") : null, c.chips.map((x) => { const n = seen[x.k] = (seen[x.k] ?? -1) + 1; return node(i, x, n); })); });
-    list.replaceChildren(...next, ...(unread ? [h("small", { class: "qb-cw" }, "not read")] : []));
+    const first = NARROW.matches && unread, struck = [], word = () => h("small", { class: "qb-cw" }, "not read");
+    const next = clauses.map((c) => { const i = row.clauses.indexOf(c), seen = {}; return h("span", { class: "qb-cl", "data-by": c.by || null }, c.by ? h("small", { class: "qb-cw" }, "also read") : null, c.chips.map((x) => { const n = seen[x.k] = (seen[x.k] ?? -1) + 1, el = node(i, x, n); if (first && x.k === "unread") { struck.push(el); return null; } return el; })); });
+    list.replaceChildren(...(first ? [h("span", { class: "qb-cl" }, word(), struck)] : []), ...next.filter((el) => el.querySelector(".qb-ch")), ...(unread && !first ? [word()] : []));
     if (held) { const at = list.querySelector('[data-key="' + held + '"]'); if (at) at.focus({ preventScroll: true }); }
     if (was) { const at = list.querySelector('button[data-key="' + was + '"]'); if (at) { S.chip = at; at.setAttribute("aria-expanded", "true"); } else shut(); }
   }
