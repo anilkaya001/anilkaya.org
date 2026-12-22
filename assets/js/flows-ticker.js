@@ -429,7 +429,7 @@
   }
 
   function kindTag(card) {
-    const k = card.depth === "fund" || /etf/i.test(card.type || "") ? "ETF" : card.depth === "index" ? "Index" : /adr/i.test(card.type || "") ? "ADR" : null;
+    const k = card.depth === "fund" || card.depth === "index" || /etf/i.test(card.type || "") ? "ETF" : /adr/i.test(card.type || "") ? "ADR" : null;
     return k ? tag(k) : null;
   }
   function staleChip(card, st) {
@@ -666,7 +666,7 @@
   };
   function quotesSaid(eng) {
     const q = eng && eng.quotes;
-    if (q && q.basis === "preclose" && num(q.px) !== null && q.at) return "read " + F.time(q.at) + (num(q.before) !== null ? SEP + q.before + " min before the close" : "") + SEP + "spot " + F.px(q.px);
+    if (q && q.basis === "preclose" && num(q.px) !== null && q.at) return "read " + F.day(String(q.at).slice(0, 10)) + " " + F.time(q.at) + (num(q.before) !== null ? SEP + q.before + " min before the close" : "") + SEP + "spot " + F.px(q.px);
     if (q && q.basis === "night" && Object.prototype.hasOwnProperty.call(NIGHT_SAID, q.why)) return "read after the close" + SEP + NIGHT_SAID[q.why];
     return "read after the close";
   }

@@ -85,8 +85,9 @@ function judgeName(N) {
     t(q.split === split && q.list.length === n, "reads of one book disagree when two of size have opposite signs: " + [feed, strikes, at].join());
   }
 
-  const stood = (spot, flip, feed, strikes, own) => { const c = makeCard(); c.spot = spot; c.regime.bookGamma = strikes; c.panels.levels.zeroGamma = flip === null ? undefined : { px: flip, profile: null }; return N.stand(c, feed, F, own); };
+  const stood = (spot, flip, feed, strikes, own, at) => { const c = makeCard(); c.spot = spot; c.regime.bookGamma = strikes; c.panels.levels.zeroGamma = flip === null ? undefined : { px: flip, profile: null }; return N.stand(c, feed, F, own, at); };
   t(stood(141.22, 129.03, 334e6, 135e6) === "Dealers are long gamma; the flip is 8.6% below, at 129.03.", "the bar says where the book stands and how far its flip is");
+  t(stood(141.22, 129.03, 334e6, 135e6, false, 141.05) === "Dealers are long gamma; the flip is 8.5% below, at 129.03.", "and measures it from the price printed beside it when the day has moved on");
   t(stood(100, 103.5, -9e6, -3e6) === "Dealers are short gamma; the flip is 3.5% above, at 103.50.", "a short book says where the book stands from below its flip");
   t(stood(100, 100.03, -9e6, null) === "Dealers are short gamma; the flip is at the price, 100.03.", "a flip at the price is not a distance of nothing");
   t(stood(100, null, 9e6, 3e6) === "Dealers are long gamma, with no flip on record." && stood(0, 103.5, 9e6, 3e6) === "Dealers are long gamma, with no flip on record.", "a book without a curve has no flip on record");

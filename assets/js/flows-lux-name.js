@@ -141,8 +141,8 @@
     return { list, split: said.some((r) => r[1] > 0) && said.some((r) => r[1] < 0) };
   }
 
-  function stand(card, feed, F, own) {
-    const zg = card && ok(card.panels && card.panels.levels) ? card.panels.levels.zeroGamma : null, flip = num(zg && zg.px), spot = num(card && card.spot) ?? num(last(bars(card).px)), r = reads(card, feed);
+  function stand(card, feed, F, own, at) {
+    const zg = card && ok(card.panels && card.panels.levels) ? card.panels.levels.zeroGamma : null, flip = num(zg && zg.px), spot = num(at) ?? num(card && card.spot) ?? num(last(bars(card).px)), r = reads(card, feed);
     const g = r.list.reduce((a, q) => (Math.abs(q[1]) > Math.abs(a) ? q[1] : a), 0), d = flip === null || !(spot > 0) ? null : flip / spot - 1;
     if (!g || (r.split && !own)) return null;
     const side = r.split ? "The reads of dealer gamma disagree" : "Dealers are " + (g > 0 ? "long" : "short") + " gamma";
@@ -267,8 +267,8 @@
     return null;
   }
 
-  function bar(card, feed, F, text, own, fits) {
-    const told = whole(text, fits), plain = card ? stand(card, feed, F, own || !told || /gamma/i.test(told)) : null;
+  function bar(card, feed, F, text, own, fits, at) {
+    const told = whole(text, fits), plain = card ? stand(card, feed, F, own || !told || /gamma/i.test(told), at) : null;
     return plain && fits(plain) ? plain : told;
   }
 
@@ -346,6 +346,7 @@
     const got = now(card);
     if (had && Object.keys(t).every((k) => t[k] === had[k])) return;
     if (NOW.paint) NOW.paint();
+    ask();
     if (NOW.wake) NOW.wake(!had || had.session !== got.session);
   }
   function read() {
@@ -445,7 +446,8 @@
     return el;
   }
 
-  const cell = (k, text, tone) => h("span", { class: "lx-cell", "data-tone": tone || null }, h("span", null, k), h("b", null, text));
+  const cell = (k, text, tone, why) => h("span", { class: "lx-cell", "data-tone": tone || null, "data-why": why ? "" : null, title: why || null }, h("span", null, k), h("b", null, text));
+  const UNPRICED = Object.freeze({ far: "not yet", noisy: "too small", "no-premium": "none" });
   const signedPts = (v) => (num(v) === null ? DASH : F.signed(v * 100, 1));
   const share = (v, dp) => (num(v) === null ? DASH : F.pct(v, dp));
 
@@ -455,7 +457,7 @@
     if (c.id === "volatility") return [["vs realised", signedPts(p.prem)], ["Skew", signedPts(p.skew)]];
     if (c.id === "flow") return [["Net delta", num(p.nd) === null ? DASH : F.num(p.nd, true)], ["NOPE", num(p.nope) === null ? DASH : F.pct(p.nope, 1, true)]].filter((x) => x[1] !== DASH);
     if (c.id === "positioning") return [["Float short", share(p.float, 1)], ["Borrow", share(p.borrow, 2)], ["Insiders", num(p.insiders) === null ? DASH : F.money(p.insiders, true), toneOf(p.insiders)]];
-    if (c.id === "earnings") return [["Priced", num(p.priced) === null ? DASH : "\u00b1" + F.pct(p.priced, 1)], ["Typical", num(p.realised) === null ? DASH : "\u00b1" + F.pct(p.realised, 1)], ["Beat priced", p.of ? p.beat + " of " + p.of : DASH]];
+    if (c.id === "earnings") return [num(p.priced) === null ? ["Priced", Object.hasOwn(UNPRICED, p.silent) ? UNPRICED[p.silent] : DASH, null, p.why ? "No move priced for this report: " + p.why : "No move priced for this report"] : ["Priced", "\u00b1" + F.pct(p.priced, 1)], ["Typical", num(p.realised) === null ? DASH : "\u00b1" + F.pct(p.realised, 1)], ["Beat priced", p.of ? p.beat + " of " + p.of : DASH]];
     if (c.id === "range") return (c.chips || []).map((k) => [k.k, k.text, k.tone]);
     return [];
   }
@@ -623,7 +625,7 @@
       }
       beam(svg, `M${f1(x1 - 2)} ${f1(Y(now))}h${rug + 4}`, { w: 2, k: 0.9, cap: "butt" });
       point(svg, e[0], e[1], { r: 2.2, k: 1 });
-      for (const g of apart([{ y: Y(hi) + 4, t: F.px(hi, hi < 20 ? 1 : 0), c: "lx-tx-3" }, { y: Y(now) + 4, t: F.px(now, now < 20 ? 1 : 0), c: "lx-tx-1" }, { y: Y(lo) + 4, t: F.px(lo, lo < 20 ? 1 : 0), c: "lx-tx-3" }], 13, 10, H - FOOT)) text(svg, W - IN, g.y, g.t, g.c, "end");
+      for (const g of apart([{ y: Y(hi) + 4, t: F.px(hi, lo < 20 ? 1 : 0), c: "lx-tx-3" }, { y: Y(now) + 4, t: F.px(now, lo < 20 ? 1 : 0), c: "lx-tx-1" }, { y: Y(lo) + 4, t: F.px(lo, lo < 20 ? 1 : 0), c: "lx-tx-3" }], 13, 10, H - FOOT)) text(svg, W - IN, g.y, g.t, g.c, "end");
       const { day } = bars(card), from = day.slice(-cs.length)[0];
       if (from) { text(svg, IN, H - 4, F.day(from).slice(0, 3) + " \u2019" + String(from).slice(2, 4)); if (x1 - 6 - 22 > IN + 42 + 8) text(svg, x1 - 6, H - 4, F.day(card.sessionDate).slice(0, 3), null, "end"); }
     });
@@ -716,7 +718,7 @@
     "options.state": "Dealer state", "flow.strip.lean": "Lean, \u22121 bearish to +1 bullish", "flow.strip.npp": "Net put premium today", "peers.tilt": "Own tilt, \u22121 puts to +1 calls",
     "peers.vsSector": (l) => "Own tilt " + (/above/.test(l) ? "above" : "below") + " its sector\u2019s", "options.engine.iv.pctile.30.1y": "30-day implied in its own year",
     "options.engine.vrp.rel.21": (l) => "Implied " + (/above/.test(l) ? "above" : "below") + " modelled realised", "analysts.target.upside": "Median price objective from here",
-    "positioning.inst.change": "Largest holders\u2019 shares, change", "positioning.inst.share": "Held by the largest institutions", "positioning.congress.lag": "Congress, median days to disclose",
+    "positioning.inst.change": "Largest holders\u2019 shares, change", "positioning.inst.share": "Held by the largest institutions", "positioning.congress.lag": "Congress, median days to disclose", "events.sessions": "Sessions after the last close",
   };
   const WALL = Object.freeze({ "options.engine.level.callWall": "call_wall", "options.engine.level.putWall": "put_wall" });
   function named(c, levels) {
@@ -792,7 +794,7 @@
       sayEl.style.setProperty("--say-l", left + "px");
       sayEl.style.setProperty("--say-w", room + "px");
       sayEl.dataset.say = "on";
-      one = bar(NOW.card, TOTAL.v, F, body, mine, (t) => { line.textContent = t; return line.scrollWidth <= room; });
+      one = bar(NOW.card, TOTAL.v, F, body, mine, (t) => { line.textContent = t; return line.scrollWidth <= room; }, (now(NOW.card) || {}).px);
     }
     sayEl.dataset.say = one === null ? "off" : "on";
     line.textContent = one === null ? body : one;
