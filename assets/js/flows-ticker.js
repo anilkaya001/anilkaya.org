@@ -1131,6 +1131,7 @@
     }
     const dis = disagreeBlock(read, idx, claims);
     if (dis) railEl.append(dis);
+    if (!bare && typeof read.convention === "string" && read.convention) railEl.append(h("p", { class: "ft-rail-cv" }, read.convention));
     railEl.append(h("div", { class: "ft-foot" }));
     if (STATE.ticker && window.FlowsUI.oracle) window.FlowsUI.oracle.glance(railEl, STATE.ticker);
     paintFoot();

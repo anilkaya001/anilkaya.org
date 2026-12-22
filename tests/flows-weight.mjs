@@ -217,6 +217,11 @@ const TICKER_LEGEND_TIPS = { bytes: 130, gzip: 105, why: "less text: the ticker 
 const TICKER_QUOTES = { od: "DIR-2026-12-05-5", bytes: 858, gzip: 245, why: "the feed in full, the quotes read before the close on the cards: each engine idea's details say when its quotes were read in TRT, how many minutes before the close and against what price, or that they were read after the close and why (858 B raw, 245 B gzip in flows-ticker.js)" };
 CEILING_KIB.tickerPage += TICKER_QUOTES.bytes / 1024;
 GZIP_KIB.tickerPage += TICKER_QUOTES.gzip / 1024;
+const READING_CONVENTION = { od: "DIR-2026-12-21-33", bytes: 300, gzip: 90, cssBytes: 180, cssGzip: 60, why: "the overhaul's reading: the dealer convention is printed once under the claims (one line of flows-ticker.js and one rule of flows-ticker.css) instead of inside every sentence of the reading, so each page view reads up to forty words less" };
+CEILING_KIB.tickerPage += READING_CONVENTION.bytes / 1024;
+GZIP_KIB.tickerPage += READING_CONVENTION.gzip / 1024;
+CSS_KIB.tickerPage += READING_CONVENTION.cssBytes / 1024;
+CSS_GZIP_KIB.tickerPage += READING_CONVENTION.cssGzip / 1024;
 CEILING_KIB.tickerPage += TICKER_LEGEND_TIPS.bytes / 1024;
 GZIP_KIB.tickerPage += TICKER_LEGEND_TIPS.gzip / 1024;
 for (const name of ["sidePage", "watchPage"]) {
