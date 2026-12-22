@@ -33,7 +33,7 @@ export function bootModules(files, patches = {}, { noDocument = false } = {}) {
     getComputedStyle: () => ({ getPropertyValue: () => "" }),
   };
   if (!noDocument) {
-    ctx.document = { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], documentElement: {}, addEventListener() {}, styleSheets: [], createElement: () => ({ getContext: () => proxy, style: {}, width: 0, height: 0 }) };
+    ctx.document = { getElementById: () => null, documentElement: {}, addEventListener() {}, styleSheets: [], createElement: () => ({ getContext: () => proxy, style: {}, width: 0, height: 0 }) };
   }
   win.window = win;
   Object.assign(win, ctx);

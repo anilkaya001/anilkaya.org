@@ -68,19 +68,6 @@ The daily ceiling of 30,000 neurons stands. No reader's list, question or positi
 | A column of a table may state the least width it can live with. | A phone of 360 px lost the end of a last column. The table now takes what is missing from the columns that can give. |
 | Every flagship was reviewed by a second agent told to break it, then repaired, before it was dressed in the final design. | A model that is wrong and beautiful is worse than none. |
 
-## The site outside Flows
-
-The front page, Articles and the Econometrics Lab take the same language, data as light, and one verb: play. One traveller goes through all of it, a single observation of white light.
-
-| Page | What it becomes |
-|---|---|
-| Front page | A live regression. The reader is one more observation: the plane is refitted to them as they move, and the page says by how much they moved it. The market strip becomes one line of 24 hours. "Play the site" tells it in six pictures. |
-| The Lab's home | A sky of the 84 skills in twelve constellations. A star is as bright as it has been mastered, and the next step breathes. |
-| Every course | Opens with its idea in a minute: five or six pictures drawn from simulated data, every printed figure computed from what is on the screen, and in half of them the reader takes hold of the thing itself. |
-| A lesson | Set like a book, with the figure of its module beside it to be touched, or the editor and its output. |
-| Placement, review, challenge | One question a screen, with the film's bars at the top. |
-| Articles, template, not found | A page for one long argument at night. |
-
 ## State
 
 | Part | Branch | State |
@@ -90,13 +77,12 @@ The front page, Articles and the Econometrics Lab take the same language, data a
 | Design, every page, the day in a minute, instant page changes | `claude/ov-lux`, joined from `claude/ov-p-home`, `-name`, `-market`, `-macro`, `-tools`, `-tools2`, `-shell` and `claude/ov-min` | Release 2.77.0. |
 | One compiled sheet a page | `claude/flows-sheets` | Release 2.77.1. `scripts/build-flows-sheets.mjs` writes the sheets; `FLOWS_SHEETS` is the way back. |
 | Volatility curves inside their quotes | `claude/ov-curve` | Built, chosen by held-out quotes against the present fit; under its last check. |
-| Probability field, Screener, Field | `claude/ov-odds`, `claude/ov-screen`, `claude/ov-field` | Release 2.78.0, each after a review, its repair and a second check by a fresh pair of eyes. |
+| Probability field, Screener, Field | `claude/ov-odds`, `claude/ov-screen`, `claude/ov-field` | Repaired after their reviews and joined to the design; under a second check. |
 | Pressure field | `claude/ov-press2` | Built and reviewed. It opens for the owner first. |
 | Why it moved, days like this one | `claude/ov-days` | Reviewed; being repaired and joined to the design. |
 | Draw your view, one bar, Book, judge of headlines | `claude/ov-view`, `claude/ov-neuron`, `claude/ov-book`, `claude/ov-judge` | Reviewed; being repaired and joined to the design. |
 | Standing questions | `claude/ov-stand` | Built. They join once the Screener and the bar are final. |
 | The argued market reading behind the brief | `claude/ov-market-read` | Being built. |
 | Workspace: panes a reader arranges | `claude/ov-work` | Its layout engine is built and proved. Panes and page follow the bar. |
-| The site outside Flows | `claude/site-shell`, `-films-a`, `-films-b`, `-films-c`, `-home`, `-lab`, `-course`, `-quiz` | Being built since 22 December. |
 
-Order of release: 2.75.0 was the reading, the live note and plain names, 2.76.0 the market brief, 2.77.0 the design for every member, 2.78.0 the odds, the Screener and the Field. The rest follow in groups: the hedging map with days like this one, the bar, the reader's own view and Book, then the workspace.
+Order of release: 2.75.0 was the reading, the live note and plain names, 2.76.0 the market brief, 2.77.0 the design for every member. The instruments follow in groups: the name page, finding, the bar, the reader's own view and Book, then the workspace.

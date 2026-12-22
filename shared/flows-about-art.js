@@ -73,28 +73,6 @@ function market() {
   }).join("");
 }
 
-export function screenCloud(seed = 29) {
-  const z = normals(seed);
-  return Array.from({ length: 90 }, () => { const a = z(), b = -0.45 * a + 0.9 * z(); return { a: clamp(a, -2.6, 2.6), b: clamp(b, -2.6, 2.6) }; });
-}
-export const SCREEN_ASK = Object.freeze({ a: -0.35, b: 0.2 });
-const asked = (d) => d.a < SCREEN_ASK.a && d.b > SCREEN_ASK.b;
-export function screenBins(key, count = 16) {
-  const bins = Array.from({ length: count }, () => ({ all: 0, held: 0 }));
-  for (const d of screenCloud()) { const bin = bins[Math.min(count - 1, Math.floor((d[key] + 2.6) / 5.2 * count))]; bin.all++; if (asked(d)) bin.held++; }
-  return bins;
-}
-function screen() {
-  const cloud = screenCloud(), x = (v) => 214 + v * 35, y = (v) => 90 - v * 28;
-  const strip = (key, foot) => {
-    const bins = screenBins(key), top = Math.max(...bins.map((b) => b.all)), tall = (n) => n / top * 50, up = (k) => bins.map((b, i) => (b[k] ? `M${20 + i * 6} ${foot}v${n1(-tall(b[k]))}` : "")).join("");
-    return path("ab-r", `M16 ${foot}H114`) + path("ab-t", up("all")) + lit(up("held"));
-  };
-  const ring = (r) => (d) => `M${n1(x(d.a) - r)} ${n1(y(d.b))}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
-  return strip("a", 80) + strip("b", 158) + path("ab-k", `M${n1(x(SCREEN_ASK.a))} 14V166M124 ${n1(y(SCREEN_ASK.b))}H306`) + path("ab-p", cloud.filter((d) => !asked(d)).map(ring(1.4)).join("")) +
-    path("ab-o ab-w", cloud.filter(asked).map(ring(5)).join("")) + path("ab-d ab-w", cloud.filter(asked).map(ring(1.9)).join(""));
-}
-
 export function moveDots(seed = 17) {
   const z = normals(seed);
   return Array.from({ length: 120 }, () => {
@@ -273,21 +251,19 @@ function waterfall() {
   return parts + strong.map((s) => { const y = s.y + 6 + 20 * s.score; return lit(`M${n1(s.x)} ${n1(s.y)}V${n1(y)}`, "u") + dot(s.x, y, 2.2, "u"); }).join("");
 }
 
-export function fieldLights(seed = 26) {
-  const z = normals(seed), r = rng(seed + 1);
-  return Array.from({ length: 11 }, (_, k) => {
-    const a = -Math.PI / 2 + k * 2 * Math.PI / 11, x = 160 + 112 * Math.cos(a), y = 90 + 58 * Math.sin(a);
-    return Array.from({ length: 13 }, (_, i) => ({ x: clamp(x + 17 * z(), 5, W - 5), y: clamp(y + 12 * z(), 5, H - 5), s: r() ** 3, lead: i === 0 }));
-  });
+const BOOK_DAYS = 21;
+export function bookPaths(seed = 29, count = 11, days = BOOK_DAYS) {
+  const z = normals(seed);
+  return Array.from({ length: count }, () => { let v = 0; return [0, ...Array.from({ length: days }, () => (v += 0.06 + z()))]; });
 }
-function field() {
-  const sectors = fieldLights(), round = (q, s) => { const w = clamp(0.7 + 2.2 * s, 0.7, 2.6); return `M${n1(q.x - w)} ${n1(q.y)}a${n1(w)} ${n1(w)} 0 1 0 ${n1(2 * w)} 0a${n1(w)} ${n1(w)} 0 1 0 ${n1(-2 * w)} 0`; };
-  const hub = sectors[2][0], own = [...sectors[2].slice(1)].sort((a, b) => Math.hypot(a.x - hub.x, a.y - hub.y) - Math.hypot(b.x - hub.x, b.y - hub.y)).slice(0, 5);
-  return path("ab-k", own.map((q) => `M${n1(hub.x)} ${n1(hub.y)}L${n1(q.x)} ${n1(q.y)}`).join("")) + path("ab-p", sectors.flat().filter((q) => q !== hub).map((q) => round(q, q.s)).join("")) +
-    [[0, "u"], [4, "n"], [6, "u"], [8, "n"]].map(([k, tone]) => dot(sectors[k][0].x, sectors[k][0].y, 2.6, tone)).join("") + dot(hub.x, hub.y, 3.4);
+function book() {
+  const paths = bookPaths(), x = (d) => 70 + d * 8.4, y = (v) => clamp(88 - v * 5.2, 8, 172), end = x(BOOK_DAYS), sd = Math.sqrt(BOOK_DAYS), mid = BOOK_DAYS * 0.06, bell = (v) => 52 * Math.exp(-(((v - mid) / sd) ** 2) / 2);
+  const line95 = (q) => line([0, 0.5, 1, 2, 4, 7, 11, 16, BOOK_DAYS].map((d) => [x(d), y(0.06 * d + q * Math.sqrt(d))])), side = (from, to) => { const steps = Array.from({ length: 15 }, (_, i) => from + (to - from) * i / 14); return line([[end, y(from)], ...steps.map((v) => [end + bell(v), y(v)]), [end, y(to)]]) + "z"; }, cut = mid - 1.645 * sd;
+  return path("ab-r", `M0 ${n1(y(0))}H${W}`) + path("ab-k", `M${n1(end)} 12V168M70 12V168`) + paths.map((p) => path("ab-t ab-dim", line(p.map((v, d) => [x(d), y(v)]).filter((_, d) => d % 3 === 0)))).join("") + path("ab-t", line(candleRun(7, 7).map((b, i, all) => [6 + i * 10.6, 88 - (b.c - all[6].c) * 5]))) +
+    path("ab-g ab-n", side(cut - 1.6 * sd, cut)) + path("ab-g ab-w", side(cut, mid + 3 * sd)) + lit(line95(-1.645), "n") + lit(line95(0)) + dot(70, 88, 2.8) + dot(end, y(cut), 2.6, "n");
 }
 
-const DRAW = Object.freeze({ home, waterfall, boards, screen, market, moves, field, rotation, flowlab, ledger, macro, events, political, positioning, ticker, strategy, desk, ask });
+const DRAW = Object.freeze({ home, waterfall, boards, market, moves, rotation, flowlab, ledger, macro, events, political, positioning, ticker, strategy, desk, book, ask });
 
 export const TOOLS = Object.freeze([
   ["ticker", "Ticker", "One name: price, dealer gamma, volatility, flow and a written reading."],
@@ -295,9 +271,7 @@ export const TOOLS = Object.freeze([
   ["market", "Market", "Where the session's premium went, by class, sector and index."],
   ["waterfall", "Waterfall", "Option prints scored by a stated rule as they print. A flag is a shape in the prints, not a claim about who traded."],
   ["boards", "Boards", "Names whose flow leans bullish or bearish, and those that nearly qualified (the Watchlist)."],
-  ["screen", "Screener", "Every name against every stored measure, by a drag or by one typed sentence."],
   ["moves", "Moves", "Every move against the name's typical day and the day its options implied."],
-  ["field", "Field", "Every name is a light, placed by how names move together. Replay the session."],
   ["rotation", "Rotation", "Twelve funds by price: how far from their norm, and how fast."],
   ["flowlab", "Flow Lab", "The contracts behind a name's flow: strikes, minutes, prints and venues."],
   ["ledger", "Ledger", "Flagged premium as a closed ledger: every row and column sums to zero."],
@@ -307,6 +281,7 @@ export const TOOLS = Object.freeze([
   ["positioning", "Positioning", "How 13F filers moved between sectors, and where insiders and shorts stand."],
   ["strategy", "Strategy", "A structure priced on the name's own smile, over the density it implies."],
   ["desk", "Premium desk", "Every premium sale ranked by what it pays for its collateral."],
+  ["book", "Book", "Your own positions as one field of profit and loss, kept on your device."],
   ["ask", "Ask", "A question answered from the published figures, each one cited."],
 ].map((row) => Object.freeze(row)));
 

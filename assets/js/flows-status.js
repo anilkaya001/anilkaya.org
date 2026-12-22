@@ -465,8 +465,6 @@
     FLOWS_ASK_TOOLS: "model plans what to look up before an answer; rule plans it by rule; anything else looks nothing up",
     FLOWS_PRECLOSE_DISPATCH: "on starts the pre-close quote read from the Worker; anything else leaves it to its schedule",
     FLOWS_FLOOR_FUNDS: "on puts every fund's whole session on the Floor; owner is owners only; anything else is off",
-    FLOWS_SCREEN: "on opens the Screener to members; owner opens it to owners only; off closes it",
-    FLOWS_FIELD: "on opens the Field to members; owner opens it to owners only; off closes it",
     FLOWS_ROTATION: "on opens the Rotation page to members; owner opens it to owners only; off closes it",
     FLOWS_DESIGN: "2 draws every page in the new design; owner is owners only; anything else is the old design",
     FLOWS_RESEARCH: "on adds Price response to a name's page; owner is owners only; anything else hides it",

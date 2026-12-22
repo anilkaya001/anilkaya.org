@@ -748,7 +748,8 @@
           h("span", { class: "ft-slot-v", "data-tone": evP === null ? "silent" : tone(evP), "aria-label": evP === null ? null : "Expected P&L in the real world " + (evP > 0 ? "+" : "") + usd0(evP) },
             h("i", { class: "ft-k is-p", "aria-hidden": "true" }), evP === null ? UI.dash(noFig("real-world expected P&L"), "EV") : (evP > 0 ? "+" : "") + usd0(evP))),
         slot("Risk",
-          h("span", { class: "ft-slot-v", "data-tone": !st.lossUnbounded && num(st.maxLoss) === null ? "silent" : null }, st.lossUnbounded ? "Unbounded" : num(st.maxLoss) === null ? UI.dash(noFig("maximum loss"), "Risk") : usd0(st.maxLoss)))));
+          h("span", { class: "ft-slot-v", "data-tone": !st.lossUnbounded && num(st.maxLoss) === null ? "silent" : null }, st.lossUnbounded ? "Unbounded" : num(st.maxLoss) === null ? UI.dash(noFig("maximum loss"), "Risk") : usd0(st.maxLoss)))),
+      window.FlowsUI.bookPut ? window.FlowsUI.bookPut.idea(card.ticker, st) : null);
     const fmtPl = (v) => (v > 0 ? "+" : "") + usd0(v);
     requestAnimationFrame(() => {
       if (!pay || pay.points.length < 2) { chartHost.append(mute(NA("The engine published no expiry curve for this structure."), "Payoff", 96)); return; }
@@ -1288,7 +1289,7 @@
         let levels = [];
         try { levels = gl ? gl.model(STATE.card, "1M", {}).levels : []; } catch (e) { levels = []; }
         const held = window.FlowsUI.luxName ? window.FlowsUI.luxName.held(STATE.card) : null;
-        BARS.api = window.FlowsUI.bars.mount(host, { ticker: STATE.card.ticker, held, bar: $("ftGBarsCtl"), levels, top: 26, state: STATE, expiry: () => (GLANCE.mount === glance ? glance.expiry() : null), onScale: (a) => { if (GLANCE.mount === glance) glance.axis(a); }, onCross: (px) => { if (GLANCE.mount === glance && typeof glance.cross === "function") glance.cross(px); } });
+        BARS.api = window.FlowsUI.bars.mount(host, { ticker: STATE.card.ticker, held, bar: $("ftGBarsCtl"), levels, top: 26, onScale: (a) => { if (GLANCE.mount === glance) glance.axis(a); }, onCross: (px) => { if (GLANCE.mount === glance && typeof glance.cross === "function") glance.cross(px); } });
       } catch (e) {
         console.error("flows-ticker: chart mount failed", e);
         host.replaceChildren(mute(ST("unavailable", "The price chart could not be opened."), "Price chart", 140));

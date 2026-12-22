@@ -11,7 +11,6 @@ import { DRY_RUN } from "../flags.mjs";
 import { pathFor } from "../../../shared/flows-vendor-ops.js";
 import { num } from "../../../shared/flows-features.js";
 import { runSigmaLedger } from "../../flows-legs/sigma-ledger.mjs";
-import { keepUniverse } from "../../flows-legs/screen.mjs";
 import { fundsDetail, runFundsLeg, unavailable as fundsUnavailable } from "../../flows-legs/funds.mjs";
 import { runSweepLeg } from "../../flows-legs/sweep.mjs";
 import { SWEEP_BYTES, fitSweep } from "../../../shared/flows-sweep.js";
@@ -204,9 +203,6 @@ export async function runMarket(ctx) {
   if (marketLegs) {
     if (sigmaBasis) marketLegs.universe = { ...marketLegs.universe, sigmaBasis };
     if (sigmaLedger) marketLegs.regime = { ...marketLegs.regime, sigmaLedger };
-    await stages.run("market-previous", () => keepUniverse({ read: readStored, publish, sessionDate }), (error) => {
-      console.warn(`  universe-prev: ${error.message} — tonight's universe is published regardless`);
-    });
     await stages.run("market-universe", async () => {
       await publish("universe", marketLegs.universe);
       if (reportsWritable && marketLegs.reports) await publish("reports", marketLegs.reports.payload);

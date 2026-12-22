@@ -22,8 +22,6 @@ const NIGHTLY = Object.freeze([
   ["sectors", "sector:trix", PENDING_ROWS],
   ["sector-premium", "sector:premium", PENDING_SECTORS],
   ["universe", "universe", PENDING],
-  ["universe-prev", "universe-prev", PENDING],
-  ["universe-x", "universe-x", PENDING],
   ["regime", "regime", PENDING],
   ["ideas", "ideas", PENDING],
   ["focus", "focus", PENDING],

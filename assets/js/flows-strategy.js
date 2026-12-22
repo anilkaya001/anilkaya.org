@@ -835,7 +835,8 @@
     box.dataset.key = key;
     if (!P) { box.replaceChildren(); return; }
     const open = h("a", { class: "ui-more", href: "/flows/ticker/?t=" + encodeURIComponent(P.t), title: "Open " + P.t }, "Open " + P.t);
-    box.replaceChildren(...(st.mode === "ideas" ? [act("Rework it", () => rework(P), { title: "Read the book now and move its strikes" }), open] : [open]));
+    const put = window.FlowsUI.bookPut, spec = () => (shown && shown.legs.length ? { t: shown.t, legs: shown.legs.map(({ type, K, side, qty, expiry }) => ({ type, K, side, qty, expiry: expiry || shown.expiry })), e: isNum(shown.cost) === null ? null : Math.round(shown.cost / LOT * 1e4) / 1e4, n: 1 } : null);
+    box.replaceChildren(...[st.mode === "ideas" ? act("Rework it", () => rework(P), { title: "Read the book now and move its strikes" }) : null, put ? put.button(spec) : null, open].filter(Boolean));
   }
 
   function rework(P) {

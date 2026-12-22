@@ -37,8 +37,6 @@ const global = (key, over = {}) => product(key, "global", { key, ...over });
 
 const GLOBALS = [
   global("universe", { level: "L0", capBytes: 124 * 1024, required: ["n", "t", "cols", "units"] }),
-  global("universe-prev", { level: "L0", cadence: "previous", capBytes: 124 * 1024, targetByMin: null, dueByMin: null, required: ["sessionDate", "n", "t", "cols", "units"] }),
-  global("universe-x", { capBytes: 90 * 1024, required: ["v", "sessionDate", "generatedAt", "status", "n", "of", "t", "cols", "units", "counts"] }),
   global("roster", { level: "L0", required: ["depth", "session", "sessionDate"] }),
   global("meta", { level: "L0", required: ["sessionDate", "stages"] }),
   global("board:long", { required: ["rows", "sessionDate", "side"] }),
@@ -53,7 +51,6 @@ const GLOBALS = [
   global("calib"),
   global("dispersion"),
   global("relations", { capBytes: 112 * 1024, required: ["v", "sessionDate", "status", "basis", "t"] }),
-  global("field-map", { capBytes: 96 * 1024, required: ["v", "sessionDate", "generatedAt", "status", "t", "wide", "tall"] }),
   global("tide-daily", { capBytes: 32 * 1024, required: ["v", "sessionDate", "generatedAt", "status", "cols", "days"] }),
   global("rotation-flow", { capBytes: 96 * 1024, required: ["v", "sessionDate", "generatedAt", "status", "d", "g", "n"] }),
   global("macro", { capBytes: 96 * 1024, required: ["v", "session"] }),
@@ -90,7 +87,6 @@ const dated = (id, source, over = {}) => product(id, "dated", { pattern: source,
 const DATED = [
   dated("board:dated", "^board:(long|short):\\d{4}-\\d{2}-\\d{2}$", { required: ["rows", "sessionDate", "side"] }),
   dated("scores:dated", "^scores:\\d{4}-\\d{2}-\\d{2}$", { required: ["rows", "sessionDate"] }),
-  dated("odds-log:dated", "^odds-log:\\d{4}-\\d{2}-\\d{2}$", { capBytes: 60 * 1024, required: ["v", "sessionDate", "generatedAt", "lines", "ex", "t", "e", "p"] }),
   dated("ideas:dated", "^ideas:\\d{4}-\\d{2}-\\d{2}(:r\\d+)?$", { permanent: true }),
   dated("ideas-out:dated", "^ideas-out:\\d{4}-\\d{2}-\\d{2}(:r\\d+)?$", { permanent: true }),
 ];
