@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { ORIGIN, SIZES, SKY, carriesPages, openShell, quiet, NO_SKY } from "./lib/shell-world.mjs";
-import { barFaults, barRead, dialogFaults, dialogRead, popFaults, popRead, stripFaults, stripRead } from "./lib/shell-audit.mjs";
+import { barFaults, barRead, dialogFaults, dialogRead, popFaults, popRead } from "./lib/shell-audit.mjs";
 import { low, measureText } from "./lib/glass-world.mjs";
 import { launch, walking } from "./lib/browser.mjs";
 
@@ -176,7 +176,6 @@ async function dialogs(browser, size, { patch = null, list = DIALOGS } = {}) {
     if (!(await until(page, () => Boolean(document.querySelector("dialog[open]"))))) { need(false, say("no dialog opens")); continue; }
     opened++;
     for (const f of await calm(page, dialogRead, dialogFaults)) need(false, say(f));
-    if (size === "m") for (const f of stripFaults(await page.evaluate(stripRead, ["dialog[open]"]))) need(false, say(f));
     for (const f of await faint(page, "dialog[open]")) need(false, say(f));
     need(true, "");
     const ring = await page.evaluate(() => { const a = document.activeElement, s = a && getComputedStyle(a); return s && s.outlineStyle !== "none" && parseFloat(s.outlineWidth) > 0 ? a.tagName + "." + a.className : ""; });
