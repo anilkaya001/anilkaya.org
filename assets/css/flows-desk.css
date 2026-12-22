@@ -48,7 +48,7 @@
 .dk .dk-chip-t:focus-visible, .dk .dk-chip-x:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
 .dk-acts { display: flex; flex: none; align-items: center; gap: 12px; }
 .dk-acts:has(> :nth-child(2)[hidden]) { display: none; }
-.dk-all { display: inline-flex; align-items: center; gap: 6px; color: var(--label-2); font: 400 12px / 1 var(--font-text); cursor: pointer; }
+.dk-all { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; margin-left: -5px; padding-left: 5px; color: var(--label-2); font: 400 12px / 1 var(--font-text); cursor: pointer; }
 .dk-all input { width: 16px; height: 16px; margin: 0; accent-color: var(--ice); }
 .dk-filters { position: relative; display: flex; flex: none; align-items: center; gap: 8px; margin-left: auto; }
 .dk-cap { color: var(--label-3); font: var(--lx-f-label, var(--t-caption)); }
@@ -70,7 +70,7 @@
 .dk-right .ui-more { display: inline-flex; align-items: center; }
 .dk .dk-right .ui-calib { min-height: 24px; padding: 0 2px; background: none; color: var(--label-3); font: 400 12px / 1 var(--font-text); }
 .dk .dk-right .ui-calib:is(:hover, [aria-expanded="true"]) { color: var(--label-1); }
-.dk .dk-right .ui-exp-b { min-height: 24px; padding: 0 2px; border-radius: 7.8px; background: none; color: var(--label-2); font: var(--lx-f-label, var(--t-caption)); }
+.flows-body .dk .dk-right .ui-exp-b { min-height: 24px; padding: 0 2px; border-radius: 7.8px; background: none; color: var(--label-2); font: var(--lx-f-label, var(--t-caption)); }
 .dk .dk-right .ui-exp-b:hover { color: var(--label-1); }
 .dk-scload:empty { display: none; }
 .dk-stage { position: relative; flex: 1; min-height: 0; margin-top: 4px; }
@@ -184,7 +184,7 @@
 .dk-list .dk-go:focus-visible::after { outline: var(--focus-ring); outline-offset: -2px; }
 .dk-go .ui-badge { display: grid; place-items: center; min-width: 0; width: 16px; height: 16px; padding: 0; border: 0; border-radius: 4px; background: var(--fill-3); box-shadow: none; color: var(--label-2); font: 500 11px / 1 var(--font-text); }
 .dk-name { display: flex; align-items: baseline; gap: 6px; min-width: 0; white-space: nowrap; }
-.dk-t, .dk-k { position: relative; z-index: 1; color: var(--label-1); text-decoration: none; }
+.dk-t, .dk-k { position: relative; z-index: 1; margin-block: -5px; padding-block: 5px; color: var(--label-1); text-decoration: none; }
 .dk-t { font: 500 13px / 1.2 var(--font-text); }
 .dk-k { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .dk-k b { font: 500 13px / 1.2 var(--font-text); }

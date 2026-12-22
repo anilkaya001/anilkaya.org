@@ -1,5 +1,5 @@
-export const COVER = 0.9, GUTTER = 8, EMPTY = 0.15, ROOM = 4;
-export const MODULES = ".ui-card, .ui-mod, .ft-gchart, .ft-rail, .ftg-card, .ft-strip, .ft-verdict, .ft-dock, .mc-hero, .mk-hero, .flows-head, .fx-tabs, #hmStrip";
+export const COVER = 0.9, GUTTER = 8, EMPTY = 0.15, ROOM = 4, BAND = 48;
+export const MODULES = ".ui-card, .ui-mod, .ft-gchart, .ft-rail, .ftg-card, .ft-strip, .ft-verdict, .ft-dock, .mc-hero, .mk-hero, .flows-head, .ft-hero, .fx-tabs, #hmStrip";
 
 export const wideRead = ({ modules, gutter }) => {
   const main = document.getElementById("flowsMain") || document.querySelector(".flows-main");
@@ -21,6 +21,12 @@ export const wideRead = ({ modules, gutter }) => {
   }
   let lit = 0;
   for (const v of grid) lit += v;
+  const band = { h: 0, at: 0 };
+  for (let y = 0, from = 0; y <= rows; y++) {
+    if (y < rows && !grid.subarray(y * cols, (y + 1) * cols).includes(1)) continue;
+    if ((y - from) * cell > band.h) { band.h = (y - from) * cell; band.at = Math.round(area.t + from * cell); }
+    from = y + 1;
+  }
   const bodyOf = (mod) => mod.querySelector(":scope > .hm-body, :scope > .mk-body, :scope > .hx-b") || null;
   const inkBottom = (body) => {
     let low = body.getBoundingClientRect().top;
@@ -68,12 +74,13 @@ export const wideRead = ({ modules, gutter }) => {
     if (body) { const br = body.getBoundingClientRect(); share = r.width * r.height / Math.max(1, br.width * br.height); spare = (br.bottom - Math.min(br.bottom, inkBottom(body))) / Math.max(1, br.height); }
     charts.push({ id: name(mod || el.closest("[id]") || el), kind: el.tagName.toLowerCase(), w: Math.round(r.width), h: Math.round(r.height), fill, share, spare });
   }
-  return { cover: lit / grid.length, area: [Math.round(area.r - area.l), Math.round(area.b - area.t)], lists, charts };
+  return { cover: lit / grid.length, band, area: [Math.round(area.r - area.l), Math.round(area.b - area.t)], lists, charts };
 };
 
 export function faultsOf(read, desk = null) {
   const bad = [];
   if (read.cover < COVER) bad.push(`MODULES COVER ${(read.cover * 100).toFixed(1)}% of the ${read.area.join(" x ")} content area, under ${COVER * 100}%`);
+  if (read.band && read.band.h > BAND) bad.push(`AN EMPTY BAND ${read.band.h} px TALL LIES ACROSS THE PAGE at ${read.band.at} px, over the ${BAND} px a row of controls takes`);
   for (const l of read.lists) {
     if (l.rows < 1 || l.rowH < 1) continue;
     if (l.cut && l.free >= l.rowH + ROOM) bad.push(`${l.id}: A LIST IS CUT with room for another row (${l.rows} rows of ${Math.round(l.rowH)} px shown, ${Math.round(l.free)} px free under it)`);

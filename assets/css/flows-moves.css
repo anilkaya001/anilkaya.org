@@ -106,6 +106,7 @@
 .kv dd { margin: 0; color: var(--label-1); font: 500 13px / 1.1 var(--font-text); }
 .kv dd.is-none { color: var(--label-3); font-weight: 400; }
 .mv-words { flex: none; display: grid; gap: 4px; color: var(--label-2); font: 400 12px / 1.4 var(--font-text); }
+.mv-words:not(:has(> p:not([hidden]))) { display: none; }
 .mv-words p { margin: 0; text-wrap: pretty; }
 .mv-words p + p { color: var(--label-3); }
 .mv-secg { min-height: 0; overflow-y: auto; --mv-srow: 32px; }
@@ -132,6 +133,7 @@
   .mv-names > .ui-mod-h, .mv-names .mv-ctl { position: static; }
   .mv #mvClear { position: absolute; bottom: 21px; left: 50%; transform: translate(-50%, 50%); }
   .mv-kvs { grid-template-columns: repeat(4, auto); }
+  .mv[data-view="sectors"] .mv-card .mv-year.lx-plot:not(.is-none) { min-height: 56px; }
   .kv:is([data-k="agr"], [data-k="book"]) { display: none; }
   .mv-pt em { display: none; }
   .mv-dl { flex-wrap: wrap; }
@@ -168,6 +170,7 @@
   .flows-body .mv-card .mv-year.lx-plot:not(.is-none) { flex: none; height: 148px; }
   .mv-sheet .mv-cs { display: none; }
   .mv-sheet .mv-chead { flex-wrap: wrap; padding-right: 36px; }
+  .flows-body[data-lux="1"] dialog.mv-sheet .dg > .x > .link:last-child { top: calc(var(--dg-t) + 8px); }
   .mv-dl { flex-wrap: wrap; }
   .mv-parts { flex: 1 1 100%; justify-content: space-between; margin: 0; }
   .mv-kvs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; }

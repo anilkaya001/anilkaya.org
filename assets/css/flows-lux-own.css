@@ -20,7 +20,9 @@
 .flows-body[data-lux="1"] .pw-read { min-width: 0; overflow: hidden; }
 .flows-body[data-lux="1"] .pw-read[data-on] { color: var(--label-2); }
 .flows-body[data-lux="1"] .pw-read b { color: var(--label-1); font-weight: 500; }
-.flows-body[data-lux="1"] .pw-host { flex: 1; min-height: 0; overflow: hidden; }
+.flows-body[data-lux="1"] .pw-host { flex: 1; min-height: 0; margin-inline: -10px; padding-inline: 10px; overflow: hidden; }
+.flows-body[data-lux="1"] .pw-host .lx-ts { margin-inline: -4px; padding-inline: 4px; }
+.flows-body[data-lux="1"] .pw-host .lx-ts:focus-visible { outline-offset: -2px; }
 .flows-body[data-lux="1"] .pw-more { flex: none; align-self: flex-start; margin: 6px 0 -4px; cursor: pointer; }
 .flows-body[data-lux="1"] .lx-tb .lx-tc[data-k="ct"] { color: var(--label-2); }
 .flows-body[data-lux="1"] .lx-tc[data-k="ct"] small { margin-left: 6px; color: var(--label-3); font: var(--lx-f-micro); line-height: 1; }
@@ -200,7 +202,7 @@
 .flows-body[data-lux="1"] .nb-tag:focus-visible { outline: var(--focus-ring); outline-offset: 0; }
 .flows-body[data-lux="1"] .nb-tags[data-vert="no"] .nb-tag[data-i="0"] { flex-direction: column; align-items: flex-end; margin: 0 -4px; translate: 0 -50%; text-align: right; }
 .flows-body[data-lux="1"] .nb-tags[data-vert="no"] .nb-tag[data-i="3"] { flex-direction: column; align-items: flex-start; margin-left: -4px; translate: 0 -50%; text-align: left; }
-.flows-body[data-lux="1"] .nb-tags[data-vert="no"] .nb-tag:is([data-i="1"], [data-i="2"]) { translate: -50% -100%; padding-block: 0; background: var(--lx-pane); box-shadow: 0 0 6px 3px var(--lx-pane); }
+.flows-body[data-lux="1"] .nb-tags[data-vert="no"] .nb-tag:is([data-i="1"], [data-i="2"]) { translate: -50% -100%; padding-block: 1px; background: var(--lx-pane); box-shadow: 0 0 6px 3px var(--lx-pane); }
 .flows-body[data-lux="1"] .nb-tags[data-tight] .nb-tag[data-i="1"] span { display: none; }
 .flows-body[data-lux="1"] .nb-tags[data-vert=""] .nb-tag { flex-direction: column; align-items: center; translate: -50% -100%; }
 .flows-body[data-lux="1"] .nb-tags[data-vert=""] .nb-tag[data-i="3"] { translate: -50% 0; }

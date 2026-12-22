@@ -264,7 +264,7 @@
 .flows-body[data-lux="1"] .nb-tag:focus-visible { outline: var(--focus-ring); outline-offset: 0; }
 .flows-body[data-lux="1"] .nb-tags[data-vert="no"] .nb-tag[data-i="0"] { flex-direction: column; align-items: flex-end; margin: 0 -4px; translate: 0 -50%; text-align: right; }
 .flows-body[data-lux="1"] .nb-tags[data-vert="no"] .nb-tag[data-i="3"] { flex-direction: column; margin-left: -4px; translate: 0 -50%; }
-.flows-body[data-lux="1"] .nb-tags[data-vert="no"] .nb-tag:is([data-i="1"], [data-i="2"]) { translate: -50% -100%; padding-block: 0; background: var(--lx-pane); box-shadow: 0 0 6px 3px var(--lx-pane); }
+.flows-body[data-lux="1"] .nb-tags[data-vert="no"] .nb-tag:is([data-i="1"], [data-i="2"]) { translate: -50% -100%; padding-block: 1px; background: var(--lx-pane); box-shadow: 0 0 6px 3px var(--lx-pane); }
 .flows-body[data-lux="1"] .nb-tags[data-tight] .nb-tag[data-i="1"] span { display: none; }
 .flows-body[data-lux="1"] .nb-tags[data-vert=""] .nb-tag { flex-direction: column; align-items: center; translate: -50% -100%; }
 .flows-body[data-lux="1"] .nb-tags[data-vert=""] .nb-tag[data-i="3"] { translate: -50% 0; }
@@ -445,6 +445,9 @@
 .flows-body[data-lux="1"] .hm-sheet > [data-sheet] { position: relative; box-sizing: border-box; flex: 0 1 auto; width: auto; height: auto; min-height: 0; margin: 0; visibility: visible; border-radius: 0; border-image: none; background: none; box-shadow: none; }
 .flows-body[data-lux="1"] .hm-sheet > [data-sheet]::before { content: none; }
 .flows-body[data-lux="1"] .hm-sheet > .hx > .ui-mod-h { height: 44px; padding: 12px 84px 8px 16px; }
+@media (max-width: 767.98px) {
+  .flows-body[data-lux="1"] .hm-sheet > .hx > .ui-mod-h { height: 40px; padding: 10px 52px 10px 16px; }
+}
 .flows-body[data-lux="1"] .hm-sheet > .hx .hx-to { pointer-events: none; }
 .flows-body[data-lux="1"] .hm-sheet > .hx .hx-to .ui-g { display: none; }
 .flows-body[data-lux="1"] .hm-sheet:has(> #hmNet) { width: min(1080px, 94vw); height: min(780px, 86dvh); }
@@ -516,7 +519,7 @@
   .flows-body[data-lux="1"] .hm-stage[data-bento] > :is(.hx, .hm-verdict), .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-kpi { border: 1px solid CanvasText; }
   .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-kpi { border-color: ButtonText; }
   .flows-body[data-lux="1"] .hx-stat::before, .flows-body[data-lux="1"] .hx-late::before, .flows-body[data-lux="1"] .hm-live > i { background: CanvasText; forced-color-adjust: none; }
-  .flows-body[data-lux="1"] .hm-pager > button[aria-current="true"] { background: Highlight; color: HighlightText; }
+  .flows-body[data-lux="1"] .hm-pager > button[aria-current="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
 }
 @media (prefers-reduced-motion: reduce) {
   .flows-body[data-lux="1"] .hx-to .ui-g, .flows-body[data-lux="1"] .hx .lx-meta[data-bare] { transition: none; }

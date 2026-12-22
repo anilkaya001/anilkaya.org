@@ -54,9 +54,9 @@ export const ROUTES = Object.freeze([
 
 const NAMES = { v: 1, sessionDate: "2026-08-24", t: ["AAPL", "AMD", "MSFT", "NVDA", "SPY"], nm: ["Apple", "Advanced Micro Devices", "Microsoft", "NVIDIA", "SPDR S&P 500"], lg: [null, null, null, null, null], d: ["2026-08-24", "2026-08-24", "2026-08-24", "2026-08-24", "2026-08-24"] };
 
-export async function openShell(browser, pathname, { size = "d", patch = null, api = null, me = {}, motion = false, sky = true, user = "member.alpha", forced = false, wait = true, touch = null } = {}) {
+export async function openShell(browser, pathname, { size = "d", patch = null, api = null, me = {}, motion = false, sky = true, user = "member.alpha", forced = false, wait = true, touch = null, mobile = null } = {}) {
   const [width, height] = Array.isArray(size) ? size : SIZES[size], phone = width < 600, coarse = touch === null ? phone || size === "t" : touch;
-  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, isMobile: phone, hasTouch: coarse, reducedMotion: motion ? "no-preference" : "reduce", forcedColors: forced ? "active" : "none" });
+  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, isMobile: mobile === null ? phone : mobile, hasTouch: coarse, reducedMotion: motion ? "no-preference" : "reduce", forcedColors: forced ? "active" : "none" });
   if (sky) await ctx.addCookies([{ name: "fx_sky", value: SKY_COOKIE.slice(7), url: ORIGIN + "/flows/" }]);
   const page = await ctx.newPage(), asked = [], errors = [], state = fakeMe({ member: user, names: ["AAPL", "NVDA"], universe: NAMES.t, ...me });
   page.on("pageerror", (e) => errors.push(String(e.message)));
@@ -95,6 +95,18 @@ export async function openShell(browser, pathname, { size = "d", patch = null, a
   await page.goto(ORIGIN + pathname, { waitUntil: "load" });
   if (wait) await quiet(page);
   return { ctx, page, asked, errors, me: state };
+}
+
+export async function carriesPages(browser) {
+  const page = await browser.newPage(), style = "<!doctype html><style>@view-transition { navigation: auto }</style>";
+  try {
+    await page.route("**/*", (route) => route.fulfill({ contentType: "text/html", body: style + (route.request().url().endsWith("/two") ? "<h1>two</h1>" : '<a href="/two">one</a>') }));
+    await page.addInitScript(() => addEventListener("pagereveal", (e) => { window.__carried = e.viewTransition ? "carried" : "plain"; }));
+    await page.goto("https://moves.test/one", { waitUntil: "load" });
+    await page.click("a");
+    await page.waitForURL("**/two");
+    return await page.waitForFunction(() => window.__carried, null, { polling: 100, timeout: 4000 }).then((h) => h.jsonValue(), () => "no frame");
+  } finally { await page.close(); }
 }
 
 export async function quiet(page, { tries = 60, gap = 150, same = 5 } = {}) {
