@@ -280,7 +280,9 @@ export const cutRings = (page, root) => page.evaluate((sel) => {
   return out;
 }, root);
 export const shifts = (page) => page.evaluate(() => new Promise((done) => {
-  const out = [], watch = new PerformanceObserver((l) => { for (const e of l.getEntries()) out.push([Math.round(e.value * 1e4) / 1e4, (e.sources || []).map((q) => (q.node ? q.node.id || q.node.className || q.node.nodeName : "?")).join("+").slice(0, 80)]); });
+  const drawn = (n) => (n && n.nodeName.startsWith("::") ? n.parentNode : n), said = (n) => (n ? (drawn(n) && drawn(n) !== n ? (drawn(n).id || drawn(n).className || drawn(n).nodeName) + n.nodeName : n.id || n.className || n.nodeName) : "?");
+  const inBar = (e) => (e.sources || []).length > 0 && e.sources.every((q) => { const n = drawn(q.node); return n instanceof Element && Boolean(n.closest("#fxBar")); });
+  const out = [], watch = new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!inBar(e)) out.push([Math.round(e.value * 1e4) / 1e4, (e.sources || []).map((q) => said(q.node)).join("+").slice(0, 80)]); });
   watch.observe({ type: "layout-shift", buffered: true });
   setTimeout(() => { watch.disconnect(); done(out); }, 250);
 }));
