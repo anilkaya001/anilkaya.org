@@ -150,9 +150,9 @@ export function bothChain(ticker, { spot = 100, asOf = "2026-09-29", vol = 0.34,
 
 const TYPES = { css: "text/css", js: "text/javascript", json: "application/json", woff2: "font/woff2", svg: "image/svg+xml" };
 
-export async function openDesk(browser, { root = REPO, payloads = {}, query = "", viewport = { width: 1440, height: 1000 }, init = null, errors = [], onChain = null, api = null, before = null } = {}) {
+export async function openDesk(browser, { root = REPO, payloads = {}, query = "", viewport = { width: 1440, height: 1000 }, touch = false, init = null, errors = [], onChain = null, api = null, before = null } = {}) {
   const pages = await import(pathToFileURL(new URL("shared/flows-pages.js", root).pathname).href);
-  const page = await browser.newPage({ viewport });
+  const page = await browser.newPage({ viewport, hasTouch: touch, isMobile: touch });
   page.on("pageerror", (e) => errors.push(String(e && e.message || e)));
   if (init) await page.addInitScript(init);
   const asked = [];

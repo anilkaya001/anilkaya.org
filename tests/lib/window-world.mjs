@@ -45,10 +45,10 @@ export function money(v) {
   const unit = [[1e9, "B"], [1e6, "M"], [1e3, "K"]];
   let k = unit.findIndex(([u]) => v >= u);
   if (k < 0) return "$" + Math.round(v);
-  const say = (i) => { const x = v / unit[i][0]; return x >= 100 ? Math.round(x) : x >= 10 ? Number(x.toFixed(1)) : Number(x.toFixed(2)); };
+  const say = (i) => { const u = unit[i][0], x = v / u, ten = x >= 100 ? 1 : x >= 10 || i === 2 ? 10 : 100; return Math.round(v / (u / ten)) / ten; };
   if (say(k) >= 1000 && k > 0) k--;
   const x = say(k);
-  return "$" + (x >= 100 ? x.toFixed(0) : x >= 10 ? x.toFixed(1) : x.toFixed(2)) + unit[k][1];
+  return "$" + (x >= 100 ? x.toFixed(0) : x >= 10 || k === 2 ? x.toFixed(1) : x.toFixed(2)) + unit[k][1];
 }
 
 export function plant(edits) {

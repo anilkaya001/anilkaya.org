@@ -438,7 +438,8 @@
         s("path", { class: "ls-spot", d: `M${f1(X(w.S))} ${top - 6}V${base}` }, svg);
         const used = [], place = (v, t, cls, y, tone) => { const hw = t.length * 3.1, px = clamp(X(v), x0 + hw, xe - hw); if (used.some((u) => u.y === y && px - hw < u.b + 8 && px + hw > u.a - 8)) return false; used.push({ a: px - hw, b: px + hw, y }); const n = txt(svg, px, y, t, cls, "middle"); if (tone) n.setAttribute("style", "fill:var(" + tone + ")"); return true; };
         place(w.S, F.px(w.S), "lx-tx-1", H - 24);
-        for (const l of lv.filter((q) => q.px > lo && q.px < hi)) { s("path", { d: `M${f1(X(l.px))} ${base - 9}V${base}`, stroke: `var(${l.token})`, "stroke-width": 2 }, svg); if (!place(l.px, l.label.replace(" wall", "") + " " + strike(l.px), "lx-tx-3", H - 24, l.token)) place(l.px, l.label.replace(" wall", "") + " " + strike(l.px), "lx-tx-3", H - 9, l.token); }
+        const told = lv.filter((q) => q.px > lo && q.px < hi).map((l) => ({ l, said: [H - 24, H - 9].some((y) => place(l.px, l.label.replace(" wall", "").replace("Max pain", "Pain") + " " + strike(l.px), "lx-tx-3", y, l.token)) }));
+        for (const { l } of told.sort((a, b) => a.said - b.said)) s("path", { d: `M${f1(X(l.px))} ${base - 9}V${base}`, stroke: `var(${l.token})`, "stroke-width": 2 }, svg);
         for (const t of grid) place(t, strike(t), "lx-tx-3", H - 9);
         const side = (fn, tone, t, v) => { const xv = fn(v), c = cells.reduce((a, b) => (Math.abs(b[0] - xv) < Math.abs(a[0] - xv) ? b : a)); const n = txt(svg, X(c[0]) + 10, Y(tone === "ice" ? c[1] : c[2]) - 6, t, "lx-tx-2"); n.setAttribute("style", "fill:var(" + (tone === "ice" ? "--ice-hot" : "--label-1") + ")"); };
         const wide = w.sdP !== null && w.sdP > w.sdQ;

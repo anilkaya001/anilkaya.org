@@ -62,6 +62,9 @@ async function flagged(page, t) {
   t(at("SPY") && close(at("SPY").cells.pr, of((a) => a.t === "SPY")) && at("SPX") && close(at("SPX").cells.pr, of((a) => a.t === "SPXW" || a.t === "SPX")), "a flagged class adds its own windows, and a weekly root counts under its parent", [at("SPY") && at("SPY").cells.pr, at("SPX") && at("SPX").cells.pr]);
   t(SECTORS.every((s) => { const r = at(nice(s)); return !r || close(r.cells.pr, sector(s)); }) && SECTORS.filter((s) => at(nice(s))).length >= 5, "a sector adds the windows of its names");
   t(/basis=flagged/.test(page.url()), "the choice of premium stands in the address", page.url());
+  const lead = rows.findIndex((r) => SECTORS.some((s) => nice(s) === r.name)), kids = [];
+  for (let j = lead + 1; j < rows.length && T.name.has(rows[j].name); j++) kids.push(rows[j]);
+  t(page.viewportSize().width < 1280 || (kids.length > 1 && kids.every((r, i) => nice(T.name.get(r.name).sector) === rows[lead].name && close(r.cells.pr, of((a) => a.t === r.name)) && (!i || amount(kids[i - 1].cells.pr) >= amount(r.cells.pr) * 0.994))), "with room to spare the largest sector opens on its largest names", [rows[lead] && rows[lead].name, kids.map((r) => [r.name, r.cells.pr])]);
 }
 
 async function opened(page, t) {
@@ -280,7 +283,8 @@ async function run(job, patch) {
 const A = "/assets/js/flows-market", PLANTED = [
   ["a floor that is never attached", A + "-floor.js", "    body.append(plot, side);\n", "", "", "floor", [floor], /the floor is drawn/],
   ["flagged and session premium the same", A + "-floor.js", "model3 = make(S.basis);", 'model3 = make("session");', "", "floor", [flagged], /how much was flagged/],
-  ["a class that keeps its names to itself", A + "-floor.js", "S.sel = S.sel === r.id ? null : r.id; refresh(); return true; },\n      peek", "return true; },\n      peek", "", "floor", [flagged, opened], /shows its names/],
+  ["a class that keeps its names to itself", A + "-floor.js", "S.sel = S.sel === r.id ? null : r.id; S.chose = true; refresh(); return true; },\n      peek", "S.chose = true; refresh(); return true; },\n      peek", "", "floor", [flagged, opened], /shows its names/],
+  ["a flagged floor that leaves its room empty", A + "-floor.js", "(seats = seatsOf()) - list.length", "0", "", "floor", [flagged], /opens on its largest names/],
   ["IWM's cell read from QQQ", A + "-model.js", "const f = fund(D, T);", 'const f = fund(D, T === "IWM" ? "QQQ" : T);', "", "floor", [read], /its own options/],
   ["calls and puts under each other's name", A + "-tide.js", '[{ y: e.c, k: "Calls", v: end.c }, { y: e.p, k: "Puts", v: end.p }', '[{ y: e.p, k: "Calls", v: end.c }, { y: e.c, k: "Puts", v: end.p }', "#view=tide", "tide", [tide], /larger leg stands higher/],
   ["a crosshair three readings late", A + "-tide.js", "const q = pts[i], w = P[i]", "const q = pts[Math.max(0, i - 3)], w = P[i]", "#view=tide", "tide", [tide], /arrow keys read/],
@@ -292,7 +296,7 @@ const A = "/assets/js/flows-market", PLANTED = [
   ["a note hidden with the way back it holds", A + ".js", "cut && !(way && way.offsetWidth)", "cut", "#view=tide", "tide", [backed], /holds the way back/],
   ["a switch the phone cannot see", "/assets/css/flows-lux-market.css", "  #mkFloorS > .ui-seg { flex: 2 1 0; }", "  #mkFloorS > .ui-seg:first-child { display: none; }", "", "floor", [based], /both of the Floor's switches/, { size: "phone" }],
   ["a month's shares under the day's heading", A + "-tide.js", "F.money(r.usd, true), { k: \"u\"", "F.money(r.sum, true), { k: \"u\"", "#view=tide", "tide", [shares], /beside its own options/],
-  ["correlation labels over each other", A + "-vol.js", "i ? tags[i - 1].at + tags[i - 1].w + gap : x0)", "x0)", "#view=volatility", "volatility", [scale], /inside the pane/, { size: "wide" }],
+  ["correlation labels over each other", A + "-vol.js", "      tags.forEach((t, i) => { t.at = Math.max(t.at, i ? tags[i - 1].at + tags[i - 1].w + gap : x0); });\n      for (let i = tags.length - 1, lim = x1; i >= 0; i--) { tags[i].at = Math.max(x0, Math.min(tags[i].at, lim - tags[i].w)); lim = tags[i].at - gap; }", "", "#view=volatility", "volatility", [scale], /inside the pane/, { size: "wide" }],
   ["old addresses forgotten", A + ".js", "return MOVED.get(word) || word;", "return word;", "", "floor", [moved], /old address/],
   ["a failure with no way back", A + ".js", "      head.append(again);\n", "", "", "floor", [quiet("quiet", "The flagged windows could not be read.", true)], /one way to ask again/, { fail: /./, wait: false }],
   ["a pane that never leaves its rest", A + "-floor.js", "      kit.back(body);\n", "", "", "floor", [floor], /the floor is drawn/, { wait: false, settle: 6000 }],

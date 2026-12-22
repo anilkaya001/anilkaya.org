@@ -151,7 +151,8 @@
   const dayNo = (d) => Date.parse(String(d).slice(0, 10) + "T00:00:00Z") / 864e5;
 
   function reportOn(sm, card, cardX) {
-    const ev = card && card.engine && card.engine.event, day = ev && /^\d{4}-\d\d-\d\d/.test(String(ev.date || "")) ? ev.date.slice(0, 10) : null, asOf = card && card.sessionDate;
+    const iso = (v) => (/^\d{4}-\d\d-\d\d/.test(String(v || "")) ? String(v).slice(0, 10) : null), ev = card && card.engine && card.engine.event, nx = cardX && cardX.earnings && cardX.earnings.next;
+    const day = iso(ev && ev.date) && (iso(nx && nx.d) || iso(ev.date)), asOf = card && card.sessionDate;
     if (!day || !asOf || sm.fit.length < 2) return null;
     const te = cardX && cardX.term && cardX.term.earnings && cardX.term.earnings.date === day ? cardX.term.eventExpiry : null;
     const b = te ? sm.fit.findIndex((r) => r.expiry === te) : sm.fit.findIndex((r) => r.expiry > day);

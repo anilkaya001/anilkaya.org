@@ -141,7 +141,7 @@
 @media (max-width: 899px) {
   .flows-body[data-lux="1"] { --d2-h1: 500 20px / 1.1 var(--font-text); }
 }
-.flows-body[data-lux="1"] { background: none; }
+.flows-body[data-lux="1"] { background: none; -webkit-tap-highlight-color: transparent; }
 .flows-body[data-lux="1"] ::selection { background: var(--fill-1); }
 .flows-body[data-lux="1"] .ui-card, .flows-body[data-lux="1"] :is(.ft-rail, .ft-gchart, .ft-strip, .f2-pane, .mv-panel, .pl-panel, .rt-panel, .ffx-panel, .ffx-ib-panel, .fv2-destination) {
   corner-shape: superellipse(1.6);
@@ -223,6 +223,7 @@
 }
 @media (min-width: 900px) and (pointer: coarse) {
   .flows-body[data-lux="1"] .fx-bar > :is(.fx-search, .ui-fresh, .ak-dock-tab, .fx-sky-b) { min-width: 44px; justify-content: center; }
+  .flows-body[data-lux="1"] .fx-bar > .fx-search.fx-mem[data-member-open] { min-width: 44px; }
   .flows-body[data-lux="1"] .fx-bar .fx-iconbtn { width: 44px; height: 44px; margin: 0 2px 0 -8px; }
   .flows-body[data-lux="1"] .fx-bar .hm-play { height: 44px; }
 }
@@ -231,7 +232,7 @@
   .flows-body[data-lux="1"] .fx-bar #fxSearch kbd { margin-left: auto; }
 }
 @media (max-width: 599.98px) {
-  .flows-body[data-lux="1"] .fx-bar :is(.fx-search, .ui-fresh) { width: auto; min-width: 40px; height: 40px; padding: 0 8px; justify-content: center; border-radius: var(--lx-r-ctl); }
+  .flows-body[data-lux="1"] .fx-bar :is(.fx-search, .ui-fresh) { width: auto; min-width: 44px; height: 44px; padding: 0 8px; justify-content: center; border-radius: var(--lx-r-ctl); }
   .flows-body[data-lux="1"] .fx-bar :is(.fx-search, .fx-mem) .ui-g { font-size: var(--lx-g); }
   .flows-body[data-lux="1"] .fx-bar .fx-iconbtn { width: 36px; height: 36px; margin: 0 2px 0 -4px; }
 }
@@ -251,8 +252,9 @@
 .flows-body[data-lux="1"] .flows-rail .rail-count { color: var(--tone, var(--label-3)); font: var(--lx-f-label); font-variant-numeric: tabular-nums; }
 .flows-body[data-lux="1"] .fx-side-f { grid-template-columns: minmax(0, 1fr); gap: 2px; margin: 0; padding: 10px 10px 2px; }
 .flows-body[data-lux="1"] .fx-side-f .fx-site { gap: 14px; padding: 0; border-radius: 0; background: none; box-shadow: none; }
-.flows-body[data-lux="1"] .fx-side-f .fx-site a { flex: none; justify-content: flex-start; min-height: 24px; border-radius: 0; border-image: none; background: none; box-shadow: none; color: var(--label-3); font: var(--lx-f-label); }
+.flows-body[data-lux="1"] .fx-side-f .fx-site a { flex: none; justify-content: flex-start; min-width: 24px; min-height: 24px; border-radius: 0; border-image: none; background: none; box-shadow: none; color: var(--label-3); font: var(--lx-f-label); }
 .flows-body[data-lux="1"] .fx-side-f .fx-site a:hover { color: var(--label-1); }
+.flows-body[data-lux="1"]:is([data-flows-page="overview"], [data-flows-page="market"]) .flows-rail [data-rail-count="market"] { display: none; }
 .flows-body[data-lux="1"] .fx-side-f .fx-site a[aria-current] { display: none; }
 .flows-body[data-lux="1"] .fx-side-f .ff-brand { justify-self: start; min-height: 28px; color: var(--label-3); font: var(--lx-f-label); letter-spacing: 0; }
 .flows-body[data-lux="1"] .fx-side-f a.ff-brand:hover { color: var(--label-1); }
@@ -595,6 +597,7 @@
 .flows-body[data-lux="1"] dialog :is(.dg > .x > .link:not(:last-child), .dk-sc-act > .dk-pill:not(.dk-pill-main)) { display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border-radius: var(--lx-r-ctl); corner-shape: superellipse(1.6); background: var(--fill-3); color: var(--label-1); font: 500 13px / 1 var(--font-text); text-decoration: none; }
 .flows-body[data-lux="1"] dialog :is(.dg > .x > .link:not(:last-child), .dk-sc-act > .dk-pill:not(.dk-pill-main)):hover { background: var(--fill-2); }
 .flows-body[data-lux="1"] dialog .ui-tbl-w { overflow-y: hidden; }
+.flows-body[data-lux="1"] dialog.hm-sheet > .hx > .ui-mod-h > .ui-mod-t { font: var(--lx-f-s); line-height: 20px; letter-spacing: -0.01em; }
 .flows-body[data-lux="1"] .lx-sheet { width: min(720px, calc(100vw - 48px)); max-width: none; max-height: calc(100dvh - 48px); margin: auto; padding: 0; overflow: hidden; }
 .flows-body[data-lux="1"] .lx-sheet.is-wide { width: min(1080px, calc(100vw - 48px)); }
 .flows-body[data-lux="1"] .lx-sheet[open] { display: flex; flex-direction: column; }
