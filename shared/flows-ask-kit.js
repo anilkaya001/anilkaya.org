@@ -4,7 +4,7 @@ export const VIEW = Object.freeze({
   v: 1, flagged: 72, moves: 20, rank: 20, perDay: 9, reportDays: 5, partners: 8, members: 24, closes: 126, pair: 63, curve: 41, cdf: 61, bins: 32, names: 4, macro: 12, fda: 8, drugs: 20, sectors: 13, strikes: 21, year: 252, moveMost: 63, moves1: Object.freeze([1, 5, 10, 21]),
 });
 
-export const VIEW_KINDS = Object.freeze(["flagged", "moves", "screen", "reports", "partners", "ledger", "events", "name", "smile", "gamma", "odds", "compare", "vol", "tide", "sectors", "contract", "define", "move"]);
+export const VIEW_KINDS = Object.freeze(["flagged", "moves", "screen", "reports", "partners", "ledger", "events", "name", "smile", "gamma", "odds", "compare", "vol", "tide", "sectors", "contract", "define", "move", "pair"]);
 
 const measure = (label, unit, say, more) => Object.freeze({ label, unit, say, high: "Highest", low: "Lowest", dp: 1, signed: false, dir: false, ...more });
 
@@ -15,15 +15,15 @@ export const MEASURES = Object.freeze({
   ivp: measure("IV percentile", "of100", "the share of its past year with a lower implied volatility", { dp: 0 }),
   vrp: measure("implied less realised", "pts", "30-day implied less a month's realised volatility", { signed: true }),
   rv20: measure("realised volatility", "pct", "a month's realised volatility"),
-  dIv1d: measure("one-day IV change", "pts", "the one-day change in 30-day implied volatility", { day: true, signed: true, high: "Largest" }),
-  dIv1w: measure("one-week IV change", "pts", "the one-week change in 30-day implied volatility", { signed: true, high: "Largest" }),
-  ts: measure("30 over 90-day IV", "pct", "30-day over 90-day implied volatility, less one", { signed: true }),
+  dIv1d: measure("one-day IV change", "pts", "the one-day change in 30-day implied volatility", { day: true, signed: true, high: "Largest", turned: "one-day IV fall" }),
+  dIv1w: measure("one-week IV change", "pts", "the one-week change in 30-day implied volatility", { signed: true, high: "Largest", turned: "one-week IV fall" }),
+  ts: measure("30 over 90-day IV", "pct", "30-day over 90-day implied volatility, less one", { line: "30-day over 90-day IV", signed: true }),
   sig: measure("typical day", "pct", "the size of an ordinary daily move", { dp: 2, high: "Largest", low: "Smallest" }),
   tilt: measure("flow tilt", "pct", "net call less net put premium over all premium", { dp: 0, day: true, signed: true, dir: true, high: "Most positive", low: "Most negative" }),
   gexAdv: measure("dealer gamma, of daily volume", "pct", "dealer gamma per 1% move over daily dollar volume, on the feed's convention", { line: "dealer gamma for its volume", dp: 2, signed: true, high: "Most positive", low: "Most negative" }),
   dDelta: measure("flow delta", "pct", "directional delta of the day's flow over daily share volume", { dp: 2, day: true, signed: true, dir: true, high: "Most positive", low: "Most negative" }),
   si: measure("short interest", "pct", "shares sold short over the float"),
-  ins3m: measure("insider net buying", "bp", "insider buys less sells over three months, against shares outstanding", { signed: true, dir: true, high: "Largest" }),
+  ins3m: measure("insider net buying", "bp", "insider buys less sells over three months, against shares outstanding", { signed: true, dir: true, high: "Largest", turned: "insider net selling" }),
   rvol: measure("relative volume", "x", "shares traded against their 30-day average", { day: true }),
   rsi: measure("RSI", "of100", "the 14-session relative strength index", { dp: 0 }),
   erq: measure("report moves over implied", "x", "moves on past reports over the moves options had priced", { line: "ratio of report moves to implied", dp: 2 }),
@@ -54,7 +54,7 @@ export function said(unit, v, { dp = 1, signed = false } = {}) {
   if (unit === "money") return money(v, signed);
   if (unit === "pct") return pct(v, dp, signed);
   if (unit === "pts") return points(v, dp, signed) + " points";
-  if (unit === "bp") return formatFixed(v, { dp, shift: 4, plus: signed }) + " basis points";
+  if (unit === "bp") return Math.abs(v) >= 0.01 ? pct(v, 1, signed) + " of its shares" : formatFixed(v, { dp, shift: 4, plus: signed }) + " basis points";
   if (unit === "of100") return formatFixed(v, { dp }) + " of 100";
   if (unit === "x") return formatFixed(v, { dp }) + "\u00d7";
   return formatFixed(v, { dp, plus: signed });
