@@ -430,17 +430,15 @@
     rows.forEach((row, k) => { const html = rich(st, "why", k); if (html) row.append(typeset(el("span", "quiz__why", html))); });
   }
 
-  function buildWork(st, i, figsEl) {
+  function buildWork(st, i, { figsEl, outEl, side, tail }) {
     if (st.type === "code") {
       const words = wordsAfter(st, i);
-      const cell = window.Lab.makeCell({ code: st.code, title: (st.title || "python").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") + ".py", said: st.note, first: st.proof || null, onRun: (node) => { mark(i, node); arrive(words); }, figsEl }).el;
-      if (!words) return cell;
-      const both = el("div", "told"); both.append(cell, words);
-      return both;
+      if (words) tail.push(words);
+      return window.Lab.makeCell({ code: st.code, title: (st.title || "python").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") + ".py", said: st.note, first: st.proof || null, onRun: (node) => { mark(i, node); arrive(words); }, figsEl, outEl }).el;
     }
     if (st.type === "interactive") return buildInteractive(st, i, figsEl);
     if (st.type === "conceptlab") return buildConceptLab(st, i);
-    if (st.type === "codechallenge") return buildCodeChallenge(st, i, figsEl);
+    if (st.type === "codechallenge") return buildCodeChallenge(st, i, figsEl, outEl, side);
     if (st.type === "case") return buildCase(st, i);
     if (st.type === "match") return buildMatch(st, i);
     if (QUESTION[st.type]) return buildQuestion(st, i);
@@ -452,7 +450,7 @@
     for (const skillId of st.skillIds || []) void window.Auth.recordSkillAttempt(skillId, topic.id + ":" + st.id, { correct, hinted });
   }
 
-  function buildCodeChallenge(st, i, figsEl) {
+  function buildCodeChallenge(st, i, figsEl, outEl, side) {
     const wrap = el("div", "challenge-cell");
     const feedback = el("div", "quiz__feedback"); feedback.setAttribute("role", "status");
     const hint = el("button", "btn btn--quiet quiz__hint", "Reveal hint 1"); hint.type = "button"; hint.dataset.plain = "";
@@ -467,7 +465,7 @@
     const cell = window.Lab.makeCell({
       code: st.starter,
       title: "graded_challenge.py",
-      figsEl,
+      figsEl, outEl,
       prepareCode: (code) => `${code}\n\n# Deterministic local grader\n${st.tests}`,
       onResult: (ok, button) => {
         recordSkills(st, ok, hinted);
@@ -487,7 +485,7 @@
       if (hintIndex >= hints.length) hint.disabled = true;
     });
     const row = el("div", "quiz__actions"); row.append(hint); if (ask) row.append(ask);
-    wrap.append(cell.el, row, feedback); if (answer) wrap.append(answer);
+    side.push(row, feedback); wrap.append(cell.el); if (answer) wrap.append(answer);
     return wrap;
   }
 
@@ -842,8 +840,10 @@
 
   function workFor(st, i) {
     const figsEl = st.type === "code" || st.type === "codechallenge" ? el("div", "stage__figs") : st.type === "interactive" ? el("div", "stage__figs stage__figs--live") : null;
-    if (figsEl && /\bplt\.|\.plot\(/.test(st.code || "")) figsEl.dataset.draws = "1";
-    return { figsEl, work: st.type === "read" ? null : buildWork(st, i, figsEl) };
+    const draws = /\bplt\.|\.plot\(/.test(st.code || st.starter || st.template || ""), side = [], tail = [];
+    if (figsEl && draws && st.type !== "interactive") figsEl.dataset.draws = "1";
+    const outEl = figsEl && !draws && st.type !== "interactive" ? el("div", "stage__out") : null;
+    return { figsEl, outEl, side, tail, work: st.type === "read" ? null : buildWork(st, i, { figsEl, outEl, side, tail }) };
   }
 
   async function render(i) {
@@ -852,9 +852,10 @@
     if (!ready(stages[i].mi)) await ensureModule(stages[i].mi);
     if (seq !== renderSeq) return false;
     cur = i;
-    const st = stages[i], { figsEl, work } = workFor(st, i);
+    const st = stages[i], { figsEl, outEl, side, tail, work } = workFor(st, i);
     const bench = st.type === "code" || st.type === "codechallenge" || st.type === "interactive";
 
+    window.Lab.hush();
     stageEl.innerHTML = "";
     stageEl.dataset.kind = st.type;
     const kicker = el("div", "stage__kicker", "<span>Lesson " + (st.si + 1) + " of " + stages.filter((stage) => stage.mi === st.mi).length + "</span><span>" + KIND[st.type] + "</span>" + (st.estimatedMinutes ? "<span>" + st.estimatedMinutes + " min</span>" : ""));
@@ -863,7 +864,9 @@
     guide.append(kicker);
     guide.insertAdjacentHTML("beforeend", '<div class="stage__text">' + guideHTML(st) + "</div>");
     dress(guide.lastElementChild);
-    if (figsEl && st.type !== "interactive") guide.appendChild(figsEl);
+    guide.append(...side); if (outEl) guide.append(outEl);
+    if (figsEl && st.type !== "interactive") guide.append(figsEl);
+    guide.append(...tail);
     body.appendChild(guide);
     if (work) {
       if (!bench) typeset(work);
@@ -997,7 +1000,7 @@
     if (link && !e.metaKey && !e.ctrlKey && !e.shiftKey && (link.matches(".cite") ? cite(link) : recall(link))) e.preventDefault();
   });
   let fitting = 0;
-  addEventListener("resize", () => { cancelAnimationFrame(fitting); fitting = requestAnimationFrame(fitMaths); });
+  addEventListener("resize", () => { cancelAnimationFrame(fitting); fitting = requestAnimationFrame(() => { fitMaths(); stageEl.querySelectorAll(".cell__stream").forEach(window.Lab.snug); }); });
 
   const hashMatch = location.hash.match(/^#s(\d+)/);
   const firstOpen = stages.findIndex((_, index) => !doneSet().has(index));

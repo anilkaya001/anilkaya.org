@@ -1807,7 +1807,7 @@ try {
       await page.waitForFunction(() => { const b = document.querySelector(".stage__work .cell__run"); return !b.disabled && !b.textContent.includes("Running"); });
       return {
         runs: await page.evaluate((from) => window.__pythonRuns.slice(from), before),
-        error: await cell.locator(".cell__out .err").count() ? await cell.locator(".cell__out .err").textContent() : null,
+        error: await page.locator(".cell__out .err").count() ? await page.locator(".cell__out .err").textContent() : null,
       };
     };
     const count = (runs, code) => runs.filter((ran) => ran === code).length;

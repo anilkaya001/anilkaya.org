@@ -130,6 +130,29 @@ async function editor(edits) {
   } finally { await close(); }
 }
 
+async function result(edits) {
+  const desk = await open(course("foundations", 2), { edits });
+  try {
+    ok(await desk.page.locator(".stage__guide .stage__out").count() === 1 && await desk.page.locator(".cell .cell__out").count() === 0, "a lesson that only prints has its result on the reader's page, not under the editor");
+    await desk.page.locator(".cell__editor").fill('print("one")'); await desk.page.locator(".cell__run").click();
+    await desk.page.waitForFunction(() => document.querySelector(".stage__out .cell__stream")?.textContent.trim() === "one");
+    ok(await desk.page.evaluate(() => { const r = document.querySelector(".stage__out").getBoundingClientRect(); return r.top > 0 && r.bottom < innerHeight; }), "and it is on the screen when the run ends");
+    await desk.page.locator(".cell__editor").fill("a = 1"); await desk.page.locator(".cell__run").click();
+    await desk.page.waitForFunction(() => /printed nothing/.test(document.querySelector(".stage__out").textContent));
+    ok(true, "a run without output says so");
+    same(desk.errors, [], "a result raises no error");
+  } finally { await desk.close(); }
+  const phone = await open(course("ols", 1), { edits, width: 390, height: 844, touch: true });
+  try {
+    await phone.page.locator(".cell__editor").fill('print("one")\n' + "a = 1\n".repeat(40)); await phone.page.locator(".cell__run").click();
+    await phone.page.locator(".cell__way").waitFor();
+    await phone.page.locator(".cell__way").click();
+    await phone.page.waitForFunction(() => { const r = document.querySelector(".cell__stream").getBoundingClientRect(); return r.top > 40 && r.top < innerHeight - 80; });
+    same(await phone.page.locator(".cell__way").count(), 0, "one button leads to a result below the fold, and goes when it is there");
+    same(phone.errors, [], "the way to a result raises no error");
+  } finally { await phone.close(); }
+}
+
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 100 50" onload="window.__bad=1"><script>window.__bad=2</script><defs><path id="dot" d="M0 0L1 1"/><path id="spare" d="M0 0"/></defs><foreignObject><div>x</div></foreignObject><a href="javascript:window.__bad=3"><path d="M0 0L5 5"/></a><path d="M0 0L9 9" style="stroke: #8dbbff; background: url(https://evil.test/x)" onclick="window.__bad=4"/><path d="M1 1L2 2" style="fill: none; stroke: #8dbbff"/><use xlink:href="#dot" x="3" y="4"/><use xlink:href="https://evil.test/a.svg#b"/><image xlink:href="https://evil.test/p.png"/></svg>';
 async function figures(edits) {
   const { page, errors, close } = await open(course("ols", 1), { edits });
@@ -302,7 +325,7 @@ async function fits() {
   }
 }
 
-const PARTS = { spine, keys, editor, figures, wires, long, figure, decisions, project };
+const PARTS = { spine, keys, editor, result, figures, wires, long, figure, decisions, project };
 const only = process.env.LAB_ONLY;
 for (const [name, run] of Object.entries(PARTS)) if (!only || only === name) await run({});
 if (!only || only === "fits") await fits();
@@ -314,6 +337,8 @@ const PLANTED = [
   ["Enter goes on without a check", "keys", { [COURSE]: [["if (check) check.click(); else nextBtn.click();", "nextBtn.click();"]] }],
   ["a bare arrow turns the page", "keys", { [COURSE]: [["if (e.altKey && !field) {", "if (!field) {"]] }],
   ["printed lines run together", "editor", { [CORE]: [['write(s.endsWith("\\n") ? s : s + "\\n")', "write(s)"]] }],
+  ["a printed result stands under the editor", "result", { [COURSE]: [["const outEl = figsEl && !draws && st.type", "const outEl = false && st.type"]] }],
+  ["a result below the fold is not announced", "result", { [CORE]: [["      lead([figs, out]);\n", ""]] }],
   ["the editor keeps the keyboard", "editor", { [CORE]: [['if (e.key === "Escape") { free = true; return; }', 'if (e.key === "Escape") return;']] }],
   ["a handler rides in on a figure", "figures", { [CORE]: [["if (/^on/i.test(name)) node.removeAttribute(name);", "if (false) node.removeAttribute(name);"]] }],
   ["figures share their ids", "figures", { [CORE]: [['const mark = "f" + (++drawn) + "-"', 'const mark = "f-"']] }],

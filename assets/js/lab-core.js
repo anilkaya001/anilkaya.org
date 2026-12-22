@@ -569,6 +569,26 @@ def _grab_figs():
     stream.classList.toggle("is-table", /={20,}/.test(text));
     const found = estimates(text);
     if (found.length) stream.before(estimateBox(found));
+    snug(stream);
+  }
+  function snug(stream) {
+    if (!stream || !stream.classList.contains("is-table")) return;
+    stream.style.removeProperty("font-size");
+    const need = stream.scrollWidth, have = stream.clientWidth;
+    if (have && need > have) stream.style.fontSize = Math.max(11, Math.floor(130 * have / need) / 10 - 0.1).toFixed(1) + "px";
+  }
+
+  let way = null;
+  function hush() { if (way) way(); }
+  function lead(targets) {
+    hush();
+    const shown = targets.filter((node) => node && node.isConnected && node.childElementCount && node.getClientRects().length), seen = (node) => { const r = node.getBoundingClientRect(); return r.top < innerHeight - 140 && r.bottom > 80; };
+    if (!shown.length || shown.some(seen)) return;
+    const go = document.createElement("button"), watch = new IntersectionObserver((list) => { if (list.some((entry) => entry.isIntersecting)) hush(); });
+    go.type = "button"; go.className = "btn cell__way"; go.textContent = "See the result";
+    way = () => { watch.disconnect(); go.remove(); way = null; };
+    go.addEventListener("click", () => { shown[0].scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); hush(); });
+    document.body.append(go); shown.forEach((node) => watch.observe(node));
   }
 
   async function run(code, els) {
@@ -730,7 +750,7 @@ def _grab_figs():
     };
   }
 
-  function makeCell({ code = "", title = "python", onRun, onResult, prepareCode, said = "", figsEl = null, first = null } = {}) {
+  function makeCell({ code = "", title = "python", onRun, onResult, prepareCode, said = "", figsEl = null, outEl = null, first = null } = {}) {
     const cell = document.createElement("div"); cell.className = "cell";
     const bar = document.createElement("div"); bar.className = "cell__bar";
     bar.innerHTML = '<span class="cell__title"></span><span class="cell__hint" aria-hidden="true"></span><button class="cell__reset" type="button">Reset</button><button class="cell__run btn" type="button">Run</button>';
@@ -752,9 +772,10 @@ def _grab_figs():
     wrap.append(pre, editor);
 
     const line = document.createElement("div"); line.className = "cell__light"; line.innerHTML = '<i aria-hidden="true"></i>';
-    const out = document.createElement("div"); out.className = "cell__out";
+    const out = outEl || document.createElement("div"); out.classList.add("cell__out");
     const figs = figsEl || document.createElement("div");
-    cell.append(bar, wrap, line, out);
+    const spokenEl = document.createElement("p"); spokenEl.className = "visually-hidden"; spokenEl.setAttribute("role", "status");
+    cell.append(bar, wrap, line, spokenEl); if (!outEl) cell.append(out);
     if (!figsEl) { figs.className = "cell__figs"; cell.append(figs); }
 
     const before = () => {
@@ -773,9 +794,11 @@ def _grab_figs():
     async function doRun() {
       if (runBtn.disabled) return;
       const refocus = document.activeElement === runBtn;
+      hush();
       runBtn.disabled = true; runBtn.textContent = "Running…"; runBtn.setAttribute("aria-busy", "true");
       cell.classList.add("is-running"); cell.classList.remove("is-ran");
-      seat = line;
+      const place = line.getBoundingClientRect(); seat = place.top > 0 && place.bottom < innerHeight - 96 ? line : null;
+      spokenEl.textContent = "";
       const submitted = editor.value;
       const executable = typeof prepareCode === "function" ? prepareCode(submitted) : submitted;
       await breath();
@@ -785,6 +808,10 @@ def _grab_figs():
       runBtn.textContent = "Run"; runBtn.disabled = false; runBtn.removeAttribute("aria-busy");
       if (els.bad && pre.children[els.bad - 1]) pre.children[els.bad - 1].classList.add("is-bad");
       if (refocus && document.activeElement === document.body) runBtn.focus();
+      lead([figs, out]);
+      const quiet = ok && !out.textContent.trim() && !(figs.children && figs.children.length);
+      if (quiet) { const note = document.createElement("p"); note.className = "cell__first"; note.textContent = "It ran, and printed nothing. Put print( ) around what you want to see."; out.append(note); }
+      spokenEl.textContent = ok ? "The code ran." : "The code stopped. " + ((out.querySelector(".err__what") || {}).textContent || "");
       if (ok) {
         if (window.FX && window.FX.landed) window.FX.landed((figs && figs.children && figs.children.length) ? figs : out);
         if (typeof onRun === "function") onRun(runBtn);
@@ -799,5 +826,5 @@ def _grab_figs():
     return { el: cell, run: doRun, getCode: () => editor.value };
   }
 
-  window.Lab = { run, makeCell, breath, explain, estimates, seat: (host) => { seat = host; }, ready: getPyodide, packagesFor, highlight, colorize, listing: lined, renderFigs, setup: SETUP, sheet: { width: 620, warm: false }, version: PYODIDE_VERSION };
+  window.Lab = { run, makeCell, breath, hush, snug, explain, estimates, seat: (host) => { seat = host; }, ready: getPyodide, packagesFor, highlight, colorize, listing: lined, renderFigs, setup: SETUP, sheet: { width: 620, warm: false }, version: PYODIDE_VERSION };
 })();
