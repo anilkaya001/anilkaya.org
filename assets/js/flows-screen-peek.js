@@ -84,7 +84,7 @@
       const screen = ctx.namedNow();
       if (!top.contains(set.h)) top.replaceChildren(set.el);
       put(set.h.firstChild, screen ? screen.name : UI.F.int(run.n) + (run.n === 1 ? " name" : " names"));
-      put(set.p.firstChild, screen ? screen.why : `Medians of the set, among all ${UI.F.int(S.n)} names.`);
+      put(set.p.firstChild, screen && !ctx.onLive() ? screen.why : ctx.among());
       const key = pick.map(({ p, m }) => [m.k, p.value, p.median].join(":")).join();
       if (key === set.key && more.firstChild) { hold(); return; }
       set.key = key;
@@ -107,7 +107,7 @@
       top.replaceChildren(h("div", { class: "sc-pt" }, h("h2", { id: "scPkT" }, "Screens")));
       more.replaceChildren();
       rest.replaceChildren(...ctx.named().map((s) => {
-        const b = h("button", { type: "button", class: "sc-scr", title: s.q }, h("span", null, s.name), h("em", null, s.n === null ? "\u2014" : UI.F.int(s.n)), h("small", null, s.why));
+        const b = h("button", { type: "button", class: "sc-scr", title: s.q, "data-gone": s.n === null ? "" : null }, h("span", null, s.name), h("em", null, s.n === null ? "\u2014" : UI.F.int(s.n)), h("small", null, s.why));
         b.addEventListener("click", () => ctx.apply(s));
         return b;
       }));

@@ -154,7 +154,7 @@ const MEMBERS = (() => {
     cheap: (w, i) => under(raw(w, "ivp", i), 10) && clear(w, i),
     tight: (w, i) => under(raw(w, "ivp", i), 10) && under(raw(w, "spr", i), 0.1005) && clear(w, i),
     rich: (w, i) => tenth(w, "vrp", i) && calm(w, i) && clear(w, i),
-    short: (w, i) => under(raw(w, "gexAdv", i), 0) && over(move(w, i), 1.495),
+    short: (w, i) => under(raw(w, "gexAdv", i), -0.005) && over(move(w, i), 1.495),
     bullish: (w, i) => over(raw(w, "tilt", i), 0.249) && over(raw(w, "secDiv", i), 0.249),
     event: (w, i) => w.cols.ed[i] !== null && w.cols.ed[i] <= 5 && under(raw(w, "ivp", i), 50),
     insiders: (w, i) => w.cols.ins3m[i] !== null && raw(w, "ins3m", i) * raw(w, "mcap", i) > 0.99e6,
@@ -174,7 +174,7 @@ function strangers(screens) {
   return bad;
 }
 eq(strangers(NAMED_SCREENS), [], "every name of a named screen is what its title and its sentence say, from the stored cells");
-for (const [name, id, q] of [["Short gamma asks for long gamma", "short", "dealers long gamma, moved more than 1.5 typical days"], ["Cheap to its year asks for the dear end", "cheap", "iv percentile over 90, no report in 21"], ["Cheap lets reports in", "cheap", "iv percentile under 10"],
+for (const [name, id, q] of [["Short gamma lets an empty book in", "short", "dealers short gamma, moved more than 1.5 typical days"], ["Short gamma asks for long gamma", "short", "dealers long gamma, moved more than 1.5 typical days"], ["Cheap to its year asks for the dear end", "cheap", "iv percentile over 90, no report in 21"], ["Cheap lets reports in", "cheap", "iv percentile under 10"],
   ["Tight takes any spread", "tight", "iv percentile under 10, no report in 21"], ["Rich lets reports in", "rich", "top 10% iv less realised, realised vs typical under 1"], ["Bullish leans the other way", "bullish", "bearish tilt over 25%, tilt vs sector over 25 pts"],
   ["Insiders buying has no floor", "insiders", "insiders buying"], ["Quiet lets reports in", "quiet", "moved less than 1 typical day, realised vs typical under 1, 1-week iv change over 2 pts"], ["A report near is a report passed", "event", "reported within 5 sessions, iv percentile under 50"]])
   ok(strangers(NAMED_SCREENS.map((s) => (s.id === id ? { ...s, q } : s))).length > 0, "PLANTED WRONG BUILD caught: " + name);

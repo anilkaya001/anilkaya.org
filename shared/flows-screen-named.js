@@ -9,7 +9,7 @@ export const NAMED_SCREENS = Object.freeze([
     why: "The same names, where the typical option is quoted less than 10% wide." },
   { id: "rich", name: "Rich after a calm month", q: `top 10% iv less realised, realised vs typical under 1, ${CLEAR}`, sort: "vrp:-1",
     why: "Options price more than the last month delivered, and that month was calm." },
-  { id: "short", name: "Short gamma, moving", q: "dealers short gamma, moved more than 1.5 typical days", sort: "mv:-1",
+  { id: "short", name: "Short gamma, moving", q: "dealers short gamma over 0.5%, moved more than 1.5 typical days", sort: "mv:-1",
     why: "By convention, dealers short gamma hedge in the direction of the move." },
   { id: "bullish", name: "Bullish against the sector", q: "bullish tilt over 25%, tilt vs sector over 25 pts", sort: "secDiv:-1",
     why: "Net premium leans bullish, far more than in the rest of its sector." },

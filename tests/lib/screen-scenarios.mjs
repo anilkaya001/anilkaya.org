@@ -1081,7 +1081,7 @@ async function states(browser, o, { pick = null } = {}) {
   return b;
 }
 
-const sinceText = (text) => { const c = changed(TRUTH, BEFORE, filtersOf(text)); return c.why ? c : { ...c, line: (c.came.length || c.left.length ? `${c.came.length} came in, ${c.left.length} left since Aug 21` : "No change since Aug 21") + (c.blind.length ? `, ${c.blind.length} untold` : "") }; };
+const sinceText = (text) => { const c = changed(TRUTH, BEFORE, filtersOf(text)); return c.why ? c : { ...c, line: (c.came.length || c.left.length ? `${c.came.length} came in, ${c.left.length} left since Aug 21` : "No change since Aug 21") + (c.blind.length ? `, ${c.blind.length} unknown` : "") }; };
 
 async function since(browser, o, { pick = null } = {}) {
   const b = book(), wants = (name) => !pick || pick.includes(name), PREV = "/api/flows/universe-prev";
@@ -1100,7 +1100,7 @@ async function since(browser, o, { pick = null } = {}) {
     await page.click("#scSince");
     await quiet(page);
     const listed = await page.evaluate(() => { const out = {}; let at = ""; for (const e of document.querySelector("#fxPop .sc-menu").children) { if (e.tagName === "H4") at = e.textContent; else if (e.classList.contains("sc-who")) out[at] = [...e.children].map((x) => x.textContent); } return out; });
-    b.same(listed, Object.fromEntries([["Came in", want.came], ["Left", want.left], ["Untold", want.blind]].filter((x) => x[1].length)), "a press names them");
+    b.same(listed, Object.fromEntries([["Came in", want.came], ["Left", want.left], ["Unknown", want.blind]].filter((x) => x[1].length)), "a press names them");
     b.must(want.came.length > 1 && want.left.length > 1 && want.blind.length > 0, "the two nights differ in every way there is");
     const first = want.came[0];
     await page.click("#fxPop .sc-who button");
@@ -1165,7 +1165,7 @@ async function extras(browser, o, { pick = null } = {}) {
   }
   if (wants("other")) {
     const s = await openScreen(browser, { ...o, world: WORLD, size: DESK, hash, answers: { [X]: () => J({ ...WORLD.x, sessionDate: "2026-08-21" }) } });
-    await until(s.page, () => /did not load/.test(document.getElementById("scSaid").textContent), null, "the word on a table of another night", b.bad);
+    await until(s.page, () => /was not published tonight/.test(document.getElementById("scSaid").textContent), null, "the word on a table of another night", b.bad);
     b.same((await stateOf(s.page)).count, only, "a table of another night is never joined to this one");
     await finish(b, s);
   }

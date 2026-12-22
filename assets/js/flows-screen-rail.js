@@ -259,10 +259,18 @@
       const g = ctx.$("scG-" + b.dataset.g);
       box.scrollTo({ top: g.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop, behavior: UI.reduced() ? "auto" : "smooth" });
     });
+    const groups = [...box.querySelectorAll(".sc-g")];
+    function bare() {
+      for (const g of groups) {
+        const rows2 = [...g.querySelectorAll(".sc-m")], none2 = rows2.length > 0 && rows2.every((el) => el.hidden), tab = index.querySelector(`[data-g="${g.dataset.g}"]`);
+        g.hidden = none2;
+        if (tab) tab.hidden = none2;
+      }
+    }
     const spy = () => {
       const top = box.scrollTop + 8, end = box.scrollTop + box.clientHeight >= box.scrollHeight - 2;
       let now = null;
-      const base = box.getBoundingClientRect().top - box.scrollTop, all = [...box.querySelectorAll(".sc-g")];
+      const base = box.getBoundingClientRect().top - box.scrollTop, all = groups.filter((g) => !g.hidden);
       for (const g of all) if (g.getBoundingClientRect().top - base <= top) now = g.dataset.g;
       if (end && box.scrollHeight > box.clientHeight + 2) now = all[all.length - 1].dataset.g;
       if (now === group) return;
@@ -290,6 +298,7 @@
           watcher.observe(r.el);
           sizes.observe(r.host);
         }
+        bare();
         for (const b of secs) b.tabIndex = 0;
         const list = open();
         live = -1;
@@ -297,6 +306,7 @@
       },
       late() {
         for (const r of rows.values()) if (r.m.late && !r.col) { const wait = ctx.waitingFor(r.k); r.el.dataset.late = wait ? "wait" : ""; r.el.hidden = !wait; }
+        bare();
       },
       recolor() { ink = null; for (const r of rows.values()) r.drawn = ""; for (const r of near) draw(r); },
       reveal(k) {

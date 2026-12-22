@@ -169,6 +169,20 @@ async function words(o) {
   await p.still();
   const tied = namesOf("Bottom 10 by IV percentile").length;
   b.same([p.count(), p.chips()[0].text], [`${tied} of ${N} names`, tied > 10 ? `Bottom 10 by IV percentile, ${tied} with ties` : "Bottom 10 by IV percentile"], "a rank that ends in a tie says how many it holds");
+  b.same([p.hash().split("&")[1], p.names(8)], ["sort=ivp:1", namesOf("Bottom 10 by IV percentile", [{ k: "ivp", d: 1 }]).slice(0, 8)], "and its names stand in the order it ranks them by");
+  p.press(".sc-clear");
+  p.press('#scHead [data-k="vrp"]');
+  p.type("top 5 gainers");
+  p.key("Enter");
+  await p.still();
+  b.same(p.names(5), namesOf(p.chips()[0].text.replace(/, .*$/, ""), [{ k: "vrp", d: -1 }]).slice(0, 5), "an order the reader chose stays");
+  p.press(".sc-clear");
+  await p.still();
+  const amber = [], kind = () => p.$("#scSaid").dataset.kind;
+  for (const q of ["short interest over 5%, energy or tech", "top 5 losers, no report in 21", "moved more than 2 typical days"]) for (let i = 1; i <= q.length; i++) { p.type(q.slice(0, i)); if (kind() === "bad") amber.push(q.slice(0, i)); }
+  b.same(amber, [], "no part of a right sentence is called wrong while it is being typed");
+  p.type("short interest ov, energy");
+  b.same([kind(), p.said().startsWith("\u201cov\u201d is not understood.") || p.said().startsWith("\u201cshort interest ov\u201d is not understood.")], ["bad", true], "a word left unfinished behind the next one is named");
   return finish(b, p);
 }
 
@@ -482,6 +496,11 @@ async function look(o) {
   await p.until(() => p.peek() === out, "a name outside the set", b);
   b.same(p.txt("#scPeek .sc-lost"), "Fails " + filtersOf(filter).filter((_, q) => !sets[q].has(U.t.indexOf(out))).map(printFilter).join("; "), "a name outside the set says which filters it fails");
   finish(b, p);
+  const said2 = namesOf("").slice(0, 3), called2 = WORLD.names.t.map((x, q) => (x === said2[0] ? `${x} Corporation` : x === said2[1] ? "" : WORLD.names.nm[q]));
+  const firms = await openPage(o, { size: [2560, 1440], world: { ...WORLD, names: { ...WORLD.names, nm: called2, sn: called2.map((x) => x.replace(/ Corporation$/, "")) } } }), first = firms.rows().slice(0, 3);
+  b.same(first.map((r) => [r.t, r.nm]).slice(0, 2), [[said2[0], `${said2[0]} Corporation`], [said2[1], DASH]], "a company that shares its ticker's letters keeps its name, and one with no name on record is a dash");
+  b.must(first[2].nm.length > 3 && first[2].nm !== DASH, `the others print as they did: ${first[2].nm}`);
+  finish(b, firms);
   const lean = await openPage(o, { world: LEAN.world, hash: "q=Energy" });
   b.same(lean.$$("#scPeek .sc-same .sc-sm").map((x) => x.children.map((y) => y.textContent).join(" ")), findingsOf("Energy", LEAN.truth), "the three strongest are told, and none that repeats another");
   return finish(b, lean);
@@ -501,7 +520,7 @@ async function since(o) {
   const listed = {};
   let under = "";
   for (const e of p.$("#fxPop .sc-menu").children) if (e.localName === "h4") under = e.textContent; else if (e.classList.contains("sc-who")) listed[under] = e.children.map((x) => x.textContent);
-  b.same(listed, Object.fromEntries([["Came in", want.came], ["Left", want.left], ["Untold", want.blind]].filter((x) => x[1].length)), "a press names them");
+  b.same(listed, Object.fromEntries([["Came in", want.came], ["Left", want.left], ["Unknown", want.blind]].filter((x) => x[1].length)), "a press names them");
   b.must(want.came.length > 1 && want.left.length > 1 && want.blind.length > 0, "the two nights differ in every way there is");
   p.press("#fxPop .sc-who button");
   await p.until(() => p.peek() === want.came[0], "the quick look of a name that came in", b);
@@ -554,8 +573,17 @@ async function extras(o) {
   const other = await openPage(o, { hash, settle: false, answers: { [X]: () => J({ ...WORLD.x, sessionDate: "2026-08-21" }) } });
   await other.until(() => other.said(), "the word on a table of another night", b);
   await wait(60);
-  b.same([other.count(), /did not load/.test(other.said())], [only, true], "a table of another night is never joined to this one");
+  b.same([other.count(), /was not published tonight/.test(other.said())], [only, true], "a table of another night is never joined to this one");
   finish(b, other);
+  const none = await openPage(o, { size: [1920, 1080], answers: { [X]: () => J({ status: "pending" }) } }), part = none.$$(".sc-g").filter((g) => g.querySelectorAll(".sc-m").length), bare = part.filter((g) => g.querySelectorAll(".sc-m").every((m) => m.hidden)).map((g) => g.dataset.g), item = () => none.$$("#scPeek .sc-scr").find((x) => x.querySelector("span").textContent === tight.name);
+  b.must(bare.length > 0, "on a night without the second table some group of the rail has no measure");
+  b.same([part.filter((g) => g.hidden).map((g) => g.dataset.g), none.$$(".sc-gi").filter((x) => x.hidden).map((x) => x.dataset.g)], [bare, bare], "its heading and its tab are away with it, and no other's");
+  b.same(item().children.map((x) => x.textContent), [tight.name, DASH, "Option spread was not published tonight."], "a screen that cannot be counted gives the reason in place of its sentence");
+  none.press(item());
+  await none.still();
+  const kept = tight.q.split(", ").filter((x) => !/spread/.test(x)).join(", "), left = namesOf(kept).length;
+  b.same([none.count(), none.peek(), none.said(), none.chips().filter((c) => c.off).map((c) => c.text)], [`${left} of ${N} names`, `${left} names`, "Option spread was not published tonight, so its filter is not applied.", [filtersOf(tight.q).filter((f) => f.k === "spr").map(printFilter)[0]]], "opened all the same it says which filter is off, and the set does not carry the screen's name");
+  finish(b, none);
   const p = await openPage(o), want = namesOf(tight.q, [{ k: "spr", d: 1 }]);
   p.press(p.$$("#scPeek .sc-scr").find((x) => x.querySelector("span").textContent === tight.name));
   await p.still();
@@ -583,6 +611,8 @@ async function live(o) {
   const want = namesOf(text, CAP, LIVE);
   b.same([p.count(), p.chips()[0].text, p.hash(), p.since()], [`${want.length} of ${LIVE.u.n} live names`, text + ", live", `#q=${text}&on=live`, null], "on Live only names with a live quote can pass, and the count, the filter and the address say so");
   b.same([p.txt("#scStamp"), p.head("chg"), p.names(12)], ["Live, 21:41 TRT", "Day, live", want.slice(0, 12)], "the stamp and the column say live, and the names are the live ones");
+  b.same(p.txt("#scPeek .sc-pt p"), `Medians among ${LIVE.u.n} live names. Prices are live, the rest is of Aug 24.`, "the set says which part of it is live");
+  b.must(/Every other measure is of the Aug 24 close\.$/.test(p.$("#scStamp").title), `and so does the stamp: ${p.$("#scStamp").title}`);
   for (const r of p.rows().slice(0, 8)) b.same(r.cells.chg, said("chg", LIVE.cells.chg[LIVE.u.t.indexOf(r.t)]), `${r.t}'s live change`);
   p.press('#scG-price .sc-on [data-on="close"]');
   await p.still();

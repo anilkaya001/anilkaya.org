@@ -9,7 +9,7 @@
   const FIRST = [{ k: "mcap", d: -1 }], AXES = Object.freeze({ x: "ivp", y: "vrp" }), OPEN_MS = 2000, KEY_MS = 1000;
   const FIELDS = { t: "Ticker", nm: "Company", sec: "Sector" };
   const QUIET = { now: false, said: "", text: "" };
-  const firm = (t) => (UI.luxTable ? UI.luxTable.firm(t) : UI.asset ? UI.asset.name(t) : null) || null;
+  const firm = (t) => (UI.luxTable ? UI.luxTable.firm(t) : null) || (UI.asset ? UI.asset.name(t) : null) || null;
   const MOVES = new Set(["chg", "zd", "mv"]);
 
   const state = { filters: [], draft: [], sort: FIRST.slice(), pins: [], focus: -1, x: AXES.x, y: AXES.y, map: false, on: "close" };
@@ -35,10 +35,11 @@
     about: (m) => [m.def, m.note].filter(Boolean).join(" "),
     waitingFor: (k) => K.measureOf(k).late && ["idle", "loading"].includes(extras.state),
     why, rangeText, lostOn: (k) => lostOn(k), brush, begin, commit, revert, drop, sortBy, pin, unpin, focus, peek, add, toggleSector, inPlay, reveal, namedNow, apply,
-    named: () => K.NAMED_SCREENS.map((s) => ({ ...s, n: sizeOf(s) })),
+    named: () => K.NAMED_SCREENS.map((s) => ({ ...s, n: sizeOf(s), why: whyOf(s) })),
     shape() { if (shapedAt !== ctx.stamp) { shapedAt = ctx.stamp; shaped = K.profileOf(ctx.S, ctx.run.pass, ctx.run.rows, ctx.run.n); } return shaped; },
     middle(k) { const c = K.columnOf(ctx.S, k); return printed(k, ctx.shape()[c.at].value / K.measureOf(k).per); },
     onLive: () => state.on === "live" && Boolean(live),
+    among: () => (ctx.onLive() ? `Medians among ${F.int(ctx.S.n)} live names. Prices are live, the rest is of ${F.day(universe.sessionDate)}.` : `Medians of the set, among all ${F.int(ctx.S.n)} names.`),
     day: () => (state.on === "live" && live ? "live" : universe ? F.day(universe.sessionDate) : ""),
     liveOf: (t) => (live && live.rows.get(t)) || null,
     liveCount: () => { if (!live || state.on === "live") return 0; let n = 0; for (const t of live.rows.keys()) if (ctx.S.at.has(t) && K.holds(ctx.run.pass, ctx.S.at.get(t))) n++; return n; },
@@ -173,7 +174,7 @@
   function changeText(c) {
     if (c.why === "near") return `Names that move together have no read of ${priorDay()}`;
     if (c.why) return `${K.measureOf(c.f.k).label} was not kept on ${priorDay()}`;
-    const tail = c.blind.length ? `, ${F.int(c.blind.length)} untold` : "";
+    const tail = c.blind.length ? `, ${F.int(c.blind.length)} unknown` : "";
     return c.came.length || c.left.length ? `${F.int(c.came.length)} came in, ${F.int(c.left.length)} left since ${priorDay()}${tail}` : `No change since ${priorDay()}${tail}`;
   }
   function sinceShow() {
@@ -196,7 +197,7 @@
   sinceBox.addEventListener("click", (e) => {
     if (!change || sinceBox.dataset.kind === "note") return;
     const part = (title, list, note) => (list.length ? [h("h4", null, title), h("div", { class: "sc-who" }, ...list.map((t) => (ctx.S.at.has(t) ? h("button", { type: "button", onclick: () => { UI.closeInfo(); show(ctx.S.at.get(t)); } }, t) : h("span", null, t)))), note ? h("p", { class: "sc-pn" }, note) : null] : []);
-    UI.openInfo(e.currentTarget, { title: `Since ${priorDay()}`, node: h("div", { class: "sc-menu" }, ...[...part("Came in", change.came), ...part("Left", change.left), ...part("Untold", change.blind, "A measure of the question had no value on one of the nights.")].filter(Boolean)) });
+    UI.openInfo(e.currentTarget, { title: `Since ${priorDay()}`, node: h("div", { class: "sc-menu" }, ...[...part("Came in", change.came), ...part("Left", change.left), ...part("Unknown", change.blind, "A measure of the question had no value on one of the nights.")].filter(Boolean)) });
   });
 
   let chipped = "", laid = "", known = [], newest = null;
@@ -265,7 +266,7 @@
     if (f.kind === "near") return ctx.linkState === "loading" ? "Related names are loading." : !ctx.S.at.has(f.t) ? `${f.t} has no live price, so its filter is not applied.` : "Related names did not load, so their filter is not applied.";
     const m = K.measureOf(f.k);
     if (ctx.waitingFor(f.k)) return `${m.label} is loading.`;
-    return m.late ? `${m.label} did not load, so its filter is not applied.` : `${m.label} was not published tonight, so its filter is not applied.`;
+    return `${m.label} ${m.late && extras.state === "failed" ? "did not load" : "was not published tonight"}, so its filter is not applied.`;
   }
 
   function read(q, strict) { return K.parseQuery(q, { tickers, strict: strict === true }); }
@@ -275,7 +276,12 @@
     return named.get(s.id);
   }
   const sizeText = (s) => { const n = sizeOf(s); return n === null ? "\u2014" : F.int(n); };
-  const pill = (s) => h("span", { class: "sc-hold" }, h("button", { type: "button", class: "sc-pill", title: s.why, onclick: () => apply(s) }, s.name, h("small", null, sizeText(s))));
+  function whyOf(s) {
+    if (sizeOf(s) !== null) return s.why;
+    const f = read(s.q).filters.find((x) => x.k && !K.columnOf(ctx.S, x.k).open);
+    return off(f).replace(", so its filter is not applied", "");
+  }
+  const pill = (s) => h("span", { class: "sc-hold" }, h("button", { type: "button", class: "sc-pill", title: whyOf(s), onclick: () => apply(s) }, s.name, h("small", null, sizeText(s))));
   function apply(s) {
     state.filters = read(s.q).filters;
     state.sort = parseSort(s.sort);
@@ -289,6 +295,7 @@
     if (lead) reveal(lead.k);
   }
   function namedNow() {
+    if (!ctx.run.applied.every(Boolean)) return null;
     const q = K.printQuery(shown);
     return K.NAMED_SCREENS.find((s) => K.printQuery(read(s.q).filters) === q) || null;
   }
@@ -366,12 +373,13 @@
     box.dataset.kind = left ? (left.open ? "open" : "bad") : f && again ? "bad" : "";
     box.replaceChildren(...[text, again ? h("button", { type: "button", class: "sc-link", onclick: again }, "Retry") : null].filter(Boolean));
   }
+  const unfinished = (q, got) => ({ ...got, left: got.left.map((l) => (l.end >= q.trimEnd().length ? { ...l, open: true } : l)) });
   function typed() {
-    const q = $("scQ").value, loose = read(q), got = loose.left.every((l) => l.end >= q.trimEnd().length) ? loose : read(q, true);
+    const q = $("scQ").value, loose = read(q), raw = loose.left.every((l) => l.end >= q.trimEnd().length) ? loose : read(q, true), got = unfinished(q, raw);
     $("scQx").hidden = !q;
     state.draft = got.filters;
     offer(q, got);
-    say(options.length && got.left.length === 1 && !got.left[0].open ? { left: [], notes: got.notes } : got);
+    say(options.length && raw.left.length === 1 && !raw.left[0].open ? { left: [], notes: raw.notes } : got);
     ask(false);
     return got;
   }
@@ -379,7 +387,8 @@
     const got = read($("scQ").value, true);
     editing = null;
     state.filters = K.mergeFilters(state.filters, got.filters);
-    if (got.sort) state.sort = got.sort;
+    const rank = got.filters.find((f) => f.kind === "top");
+    if (got.sort) state.sort = got.sort; else if (rank && isFirst()) state.sort = [{ k: rank.k, d: rank.side === "bottom" ? 1 : -1 }];
     state.draft = [];
     const rest = got.left.map((l) => l.text).join(", ");
     $("scQ").value = rest;
@@ -627,8 +636,8 @@
   window.addEventListener("pointerdown", (e) => { const b = e.target instanceof Element ? e.target.closest(".sc-act, .sc-named") : null; twice = b && b.getAttribute("aria-expanded") === "true" ? b : null; }, true);
   const menu = (id, title, list) => $(id).addEventListener("click", (e) => { if (ctx.S && twice !== e.currentTarget) UI.openInfo(e.currentTarget, { title, node: h("div", { class: "sc-menu", "data-of": id }, ...list()) }); twice = null; });
   menu("scNamed", "Screens", () => {
-    const rows = K.NAMED_SCREENS.map((s) => [s, row(s.name, s.why, sizeText(s), () => apply(s))]);
-    recount = () => { for (const [s, el] of rows) if (el.isConnected) el.lastElementChild.textContent = sizeText(s); };
+    const rows = K.NAMED_SCREENS.map((s) => [s, row(s.name, whyOf(s), sizeText(s), () => apply(s))]);
+    recount = () => { for (const [s, el] of rows) if (el.isConnected) { el.lastElementChild.textContent = sizeText(s); el.querySelector("small").textContent = whyOf(s); } };
     readBefore().then(() => { if (!before.S) return; for (const [s, el] of rows) { const c = ctx.onLive() ? null : compared(read(s.q).filters); if (c && el.isConnected && !c.why) el.querySelector("small").after(h("small", null, changeText(c))); } });
     return rows.map((r) => r[1]);
   });
@@ -639,10 +648,10 @@
   });
   const dealers = K.MEASURES.filter((m) => m.g === "deal" && m.note);
   $("fxTitle").after(UI.infoButton("the Screener", () => ({ title: "How to read it", sections: [
-    { title: "Histograms", lines: ["Grey is every name. The white part passes every other filter.", "Bar height follows the square root, so small groups stay visible.", "The end bars also hold values past the printed range.", "The outlined bar at the right counts names with no value."] },
+    { title: "Filters", lines: ["The plus counts the names a filter alone keeps out.", "Press its words to change it."] },
+    { title: "Histograms", lines: ["Grey is every name. The white part passes every other filter.", "Bar height follows the square root. The end bars hold all beyond.", "The outlined bar counts names with no value."] },
     { title: "Scatter", lines: ["A light is a name, sized by market value.", "Drag across it to set both limits."] },
-    { title: "Table", lines: ["The line under a figure is its place among all names.", "A place counts the names below, and half of its equals.", "Shift-click a second heading to sort by both."] },
-    { title: "Quick look", lines: ["Each track runs from the lowest to the highest place.", "The bar is the set\u2019s middle. The light is the name."] },
+    { title: "Table and quick look", lines: ["The line under a figure is its place among all names.", "The light is the name, the bar is the set\u2019s median.", "Shift-click a second heading to sort by both."] },
     { title: "Dealers", lines: [...new Set(dealers.map((m) => m.note))].map((x, j) => (j ? "Delta and vanna: " + x[0].toLowerCase() + x.slice(1) : x)) },
     { title: "Words", lines: ["Ranges, ranks, sectors and names, joined with commas.", "A word it does not know refuses its whole clause."] },
     { title: "Keys", lines: ["Slash types, arrows move, Enter opens, Space peeks."] },
@@ -759,7 +768,7 @@
   function stamp() {
     const day = F.day(universe.sessionDate), read2 = universe.generatedAt ? F.time(universe.generatedAt) : "", on = ctx.onLive();
     put($("scStamp"), on ? `Live, ${live.said}` : `${day} close`);
-    $("scStamp").title = on ? live.text : read2 ? `The nightly run read this at ${read2}.` : "";
+    $("scStamp").title = on ? `${live.text} Every other measure is of the ${day} close.` : read2 ? `The nightly run read this at ${read2}.` : "";
   }
 
   function readExtras() {

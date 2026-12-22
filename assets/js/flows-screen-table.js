@@ -125,7 +125,7 @@
           td.children[1].href = "/flows/ticker/?t=" + encodeURIComponent(t);
           if (marks.has(t) || !ctx.busy()) { const m = markOf(t); if (hold.firstChild !== m) hold.replaceChildren(m); tr._late = false; } else { hold.replaceChildren(); tr._late = true; }
           if (phone) put(td._y, ctx.company(i) || ctx.sector(i) || "");
-        } else if (c.id === "nm") put(td._x, ctx.company(i) || ""); else if (c.id === "sec") put(td._x, ctx.sector(i) || "\u2014");
+        } else if (c.id === "nm") put(td._x, ctx.company(i) || "\u2014"); else if (c.id === "sec") put(td._x, ctx.sector(i) || "\u2014");
         else {
           const now = ctx.liveOf(t), moved = now && now.chg !== null ? UI.F.pct(now.chg, 2, true) : "";
           put(td._x, now ? UI.F.px(now.px) : "");
@@ -240,7 +240,7 @@
       const td = e.target.closest("td"), tr = td && td.parentElement;
       if (!tr || !(tr._i >= 0)) return;
       const c = cols[[...tr.children].indexOf(td)], i = tr._i;
-      const said = c.id === "nm" ? ctx.company(i) : c.id === "live" ? (ctx.liveOf(ctx.S.t[i]) ? "" : "not on the live roster") : td._gone ? ctx.why(c.k, i) : "";
+      const said = c.id === "nm" ? ctx.company(i) || "no company name on record" : c.id === "live" ? (ctx.liveOf(ctx.S.t[i]) ? "" : "not on the live roster") : td._gone ? ctx.why(c.k, i) : "";
       if (said) { td._tip = true; td.title = said; }
     });
     body.append(end);

@@ -265,6 +265,7 @@ th:hover .sc-off, .sc-off:focus-visible { opacity: 1; }
 .sc-scr span { color: var(--label-1); font: var(--lx-f-row); }
 .sc-scr em { color: var(--label-2); font: var(--lx-f-row); font-style: normal; }
 .sc-scr small { grid-column: 1 / 3; overflow: hidden; color: var(--label-3); font: var(--lx-f-label); text-overflow: ellipsis; white-space: nowrap; }
+.sc-scr[data-gone] span { color: var(--label-3); }
 .sc-scr:hover :is(span, em) { color: var(--white-hot); }
 
 .flows-body[data-lux="1"] .sc .sc-sheet.ui-card { position: fixed; width: min(480px, calc(100vw - 16px)); max-width: none; height: min(760px, calc(100dvh - 24px)); max-height: none; margin: auto 8px 8px auto; padding: 0 0 4px; overflow: hidden; border: 0; outline: none; background: linear-gradient(var(--lx-float), var(--lx-float)), var(--lx-void); box-shadow: var(--d2-edge), var(--lx-lift); color: var(--label-1); }
