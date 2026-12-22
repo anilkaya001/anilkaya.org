@@ -614,6 +614,23 @@
     &.flows-body[data-lux="1"] .fx-door-s input:focus-visible { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
     &.flows-body[data-lux="1"] .fx-doc-actions :is(a, .flows-submit) { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
     &.flows-body[data-lux="1"] .fx-doc[data-doc="card"] { corner-shape: superellipse(1.6); border-radius: var(--lx-r); }
+    &.flows-body[data-lux="1"] .fld .mc-meta[data-kind="live"]::before { corner-shape: round; border-radius: 50%; }
+    &.flows-body[data-lux="1"] .fld-find { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
+    &.flows-body[data-lux="1"] .fld-hits { corner-shape: superellipse(1.6); border-radius: var(--lx-r); }
+    &.flows-body[data-lux="1"] .fld-hit { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
+    &.flows-body[data-lux="1"] .fld-cur { corner-shape: round; border-radius: 50%; }
+    &.flows-body[data-lux="1"] .fld-notes, &.flows-body[data-lux="1"] .fld-idea { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
+    &.flows-body[data-lux="1"] .fld-th { corner-shape: superellipse(1.6); border-radius: 2px; }
+    &.flows-body[data-lux="1"] .fld-key-k i { corner-shape: round; border-radius: 50%; }
+    &.flows-body[data-lux="1"] .fld-m { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
+    &.flows-body[data-lux="1"] .fld-m > i { corner-shape: superellipse(1.6); border-radius: 1px; }
+    &.flows-body[data-lux="1"] .fld-m > i::after { corner-shape: superellipse(1.6); border-radius: 1px; }
+    &.flows-body[data-lux="1"] .fld-p:focus-visible { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
+    &.flows-body[data-lux="1"] .fld-play { corner-shape: round; border-radius: 50%; }
+    &.flows-body[data-lux="1"] .fld-track:has(input:focus-visible) { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
+    @media (max-width: 899.98px) {
+      &.flows-body[data-lux="1"] .fld-chip { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
+    }
     &.flows-body[data-lux="1"] .fm-x { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
     &.flows-body[data-lux="1"] .fm-in { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
     &.flows-body[data-lux="1"] .fm-btn { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
@@ -1413,6 +1430,23 @@
     &.flows-body[data-lux="1"] .fx-door-s input:focus-visible { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .fx-doc-actions :is(a, .flows-submit) { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .fx-doc[data-doc="card"] { border-radius: var(--lx-r); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .fld .mc-meta[data-kind="live"]::before { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .fld-find { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .fld-hits { border-radius: var(--lx-r); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .fld-hit { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .fld-cur { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .fld-notes, &.flows-body[data-lux="1"] .fld-idea { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .fld-th { border-radius: 2px; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .fld-key-k i { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .fld-m { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .fld-m > i { border-radius: 1px; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .fld-m > i::after { border-radius: 1px; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .fld-p:focus-visible { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .fld-play { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .fld-track:has(input:focus-visible) { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    @media (max-width: 899.98px) {
+      &.flows-body[data-lux="1"] .fld-chip { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    }
     &.flows-body[data-lux="1"] .fm-x { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .fm-in { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .fm-btn { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
@@ -1480,6 +1514,13 @@
     &.flows-body[data-lux="1"] .flows-auth__card .flows-submit:focus-visible { --g2-o: 3px; }
     &.flows-body[data-lux="1"] .fx-still:focus-visible { --g2-o: 1px; }
     &.flows-body[data-lux="1"] .fx-door-s input:focus-visible { --g2-o: 2px; }
+    &.flows-body[data-lux="1"] .fld-find:focus-within { --g2-o: 0px; }
+    &.flows-body[data-lux="1"] .fld-cur:focus-visible { --g2-o: 2px; }
+    &.flows-body[data-lux="1"] .fld-th:focus-visible { --g2-o: 3px; }
+    &.flows-body[data-lux="1"] .fld-m:focus-visible { --g2-o: -2px; }
+    &.flows-body[data-lux="1"] .fld-p:focus-visible { --g2-o: 3px; }
+    &.flows-body[data-lux="1"] .fld-play:focus-visible { --g2-o: 2px; }
+    &.flows-body[data-lux="1"] .fld-track:has(input:focus-visible) { --g2-o: 5px; }
     .visually-hidden { clip-path: inset(50%) !important; }
     .pill { --g2-k: initial !important; --g2-f: initial !important; }
     .pill__ind { --g2-k: initial !important; --g2-f: initial !important; }

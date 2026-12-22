@@ -28,6 +28,7 @@ const REASONS = {
 
 const ALLOWED = [
   ["assets/js/flows-ask.js", 1, "month"],
+  ["assets/js/flows-field.js", 1, "month"],
   ["assets/js/flows-lux-name.js", 4, "month"],
   ["assets/js/flows-market-vol.js", 1, "month"],
   ["assets/js/flows-macro.js", 6, "month"],

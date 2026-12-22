@@ -251,7 +251,21 @@ function waterfall() {
   return parts + strong.map((s) => { const y = s.y + 6 + 20 * s.score; return lit(`M${n1(s.x)} ${n1(s.y)}V${n1(y)}`, "u") + dot(s.x, y, 2.2, "u"); }).join("");
 }
 
-const DRAW = Object.freeze({ home, waterfall, boards, market, moves, rotation, flowlab, ledger, macro, events, political, positioning, ticker, strategy, desk, ask });
+export function fieldLights(seed = 26) {
+  const z = normals(seed), r = rng(seed + 1);
+  return Array.from({ length: 11 }, (_, k) => {
+    const a = -Math.PI / 2 + k * 2 * Math.PI / 11, x = 160 + 112 * Math.cos(a), y = 90 + 58 * Math.sin(a);
+    return Array.from({ length: 13 }, (_, i) => ({ x: clamp(x + 17 * z(), 5, W - 5), y: clamp(y + 12 * z(), 5, H - 5), s: r() ** 3, lead: i === 0 }));
+  });
+}
+function field() {
+  const sectors = fieldLights(), round = (q, s) => { const w = clamp(0.7 + 2.2 * s, 0.7, 2.6); return `M${n1(q.x - w)} ${n1(q.y)}a${n1(w)} ${n1(w)} 0 1 0 ${n1(2 * w)} 0a${n1(w)} ${n1(w)} 0 1 0 ${n1(-2 * w)} 0`; };
+  const hub = sectors[2][0], own = [...sectors[2].slice(1)].sort((a, b) => Math.hypot(a.x - hub.x, a.y - hub.y) - Math.hypot(b.x - hub.x, b.y - hub.y)).slice(0, 5);
+  return path("ab-k", own.map((q) => `M${n1(hub.x)} ${n1(hub.y)}L${n1(q.x)} ${n1(q.y)}`).join("")) + path("ab-p", sectors.flat().filter((q) => q !== hub).map((q) => round(q, q.s)).join("")) +
+    [[0, "u"], [4, "n"], [6, "u"], [8, "n"]].map(([k, tone]) => dot(sectors[k][0].x, sectors[k][0].y, 2.6, tone)).join("") + dot(hub.x, hub.y, 3.4);
+}
+
+const DRAW = Object.freeze({ home, waterfall, boards, market, moves, field, rotation, flowlab, ledger, macro, events, political, positioning, ticker, strategy, desk, ask });
 
 export const TOOLS = Object.freeze([
   ["ticker", "Ticker", "One name: price, dealer gamma, volatility, flow and a written reading."],
@@ -260,6 +274,7 @@ export const TOOLS = Object.freeze([
   ["waterfall", "Waterfall", "Option prints scored by a stated rule as they print. A flag is a shape in the prints, not a claim about who traded."],
   ["boards", "Boards", "Names whose flow leans bullish or bearish, and those that nearly qualified (the Watchlist)."],
   ["moves", "Moves", "Every move against the name's typical day and the day its options implied."],
+  ["field", "Field", "Every name as a light, placed by which names move together, with the session replayed."],
   ["rotation", "Rotation", "Twelve funds by price: how far from their norm, and how fast."],
   ["flowlab", "Flow Lab", "The contracts behind a name's flow: strikes, minutes, prints and venues."],
   ["ledger", "Ledger", "Flagged premium as a closed ledger: every row and column sums to zero."],

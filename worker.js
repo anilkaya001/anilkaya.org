@@ -52,6 +52,7 @@ import { flowsOracleRows } from "./server/routes/flows-oracle.js";
 import { flowsIdentityRows, keepsOwnCache } from "./server/routes/flows-identity.js";
 import { flowsLedgerRows, ledgerReader } from "./server/routes/flows-ledger.js";
 import { flowsRotationRows } from "./server/routes/flows-rotation.js";
+import { flowsFieldRows } from "./server/routes/flows-field.js";
 import { flowsAheadRows } from "./server/routes/flows-ahead.js";
 import { flowsClosesRows } from "./server/routes/flows-closes.js";
 import { flowsPayoffsRows } from "./server/routes/flows-payoffs.js";
@@ -3521,6 +3522,7 @@ flowsOracleRows({ store: FLOWS_STORE, ensureFlowsTables, isOwner: (env, username
 flowsVoldeskRows({ store: FLOWS_STORE, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username), passthrough, recallLastGood, storeGone }),
 flowsLedgerRows({ store: FLOWS_STORE, ensureFlowsTables, readLiveRows: FLOWS_LIVE.readLiveRows, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
 flowsRotationRows({ store: FLOWS_STORE, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
+flowsFieldRows({ store: FLOWS_STORE, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
 flowsClosesRows({ store: FLOWS_STORE }),
 flowsAheadRows({ store: FLOWS_STORE }),
 flowsPayoffsRows({ store: FLOWS_STORE }),

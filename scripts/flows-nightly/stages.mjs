@@ -55,6 +55,7 @@ export const STAGES = Object.freeze([
   stage("compute", ISOLATION.isolated, ["card-x"]),
   stage("eventrisk", ISOLATION.isolated, ["card-x"], ["eventrisk", "er-sectors"]),
   stage("relations", ISOLATION.isolated, ["card-x"], ["relations"]),
+  stage("field-map", ISOLATION.isolated, ["relations"], ["field-map"]),
   stage("oracle-publish", ISOLATION.isolated, ["compute"], ["oracle:*", "oracle-top", "oracle-norm"]),
   stage("pm-sectors", ISOLATION.isolated, ["compute"], ["pm"]),
   stage("voldesk", ISOLATION.isolated, ["compute"], ["voldesk", "voldesk-stance"]),

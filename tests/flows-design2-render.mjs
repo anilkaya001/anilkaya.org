@@ -38,7 +38,7 @@ const ALL = [
   { id: "refused", html: () => PAGES.loginPage({ error: REFUSED }), url: "/flows/login" },
 ];
 const render = (spec) => (spec.html ? spec.html() : String(PAGES[spec.fn]({ ...ARGS, ...(spec.args || {}) })));
-const OWN = "flows-(?:d2|g2|glass|lux(?:-[a-z]+)*|door)";
+const OWN = "flows-(?:d2|g2|glass|field|lux(?:-[a-z]+)*|door)";
 const LINK = new RegExp(`(?:<link rel="stylesheet" href="/assets/css/${OWN}\\.css\\?v=\\d+">\\n)+(?=</head>)`);
 const WAIT = '<link rel="expect" href="#flowsMain" blocking="render">\n';
 const GROUND = /\n<canvas class="fx-ground" id="fxGround" aria-hidden="true" data-src="\/assets\/js\/flows-glass\.js\?v=\d+"><\/canvas>/;
@@ -85,7 +85,7 @@ const frame = (html) => { const i = html.indexOf("<main"), j = html.indexOf("</m
     if (DESIGN_PAGES.includes(key)) {
       const sheets = sheetsOf(on), at = sheets.indexOf("flows-d2"), mine = sheets.slice(at), scripts = [...on.matchAll(/<script src="\/assets\/js\/(flows-[a-z0-9-]+)\.js\?v=\d+" defer><\/script>/g)].map((m) => m[1]);
       ok(on !== html && on.includes(' data-design="2" data-lux="1"') && LINK.test(on), `${spec.id}: the switch marks the body and links the design's sheets as the last in the head`);
-      eq([mine.slice(0, 5), mine.slice(5).filter((name) => !/^flows-(?:lux-[a-z-]+|door)$/.test(name)), new Set(sheets).size], [COMMON, [], sheets.length], `${spec.id}: the design sheet, the mirror of every radius, the optics, the lamp and the design's kit follow every older sheet in that order, a page's own after them, each linked once (${mine.join(", ")})`);
+      eq([mine.slice(0, 5), mine.slice(5).filter((name) => !(name === "flows-field" ? key === "field" : /^flows-(?:lux-[a-z-]+|door)$/.test(name))), new Set(sheets).size], [COMMON, [], sheets.length], `${spec.id}: the design sheet, the mirror of every radius, the optics, the lamp and the design's kit follow every older sheet in that order, a page's own after them, each linked once (${mine.join(", ")})`);
       ok(GROUND.test(on) && on.split('id="fxGround"').length === 2 && scripts.filter((name) => name === "flows-glass").length === 1 && !/fxEave|fxYard/.test(on), `${spec.id}: the ground's canvas is the first child of the body and its client is asked for once; no garland and no yard`);
       eq([on.split('class="fx-door"').length - 1, scripts.filter((name) => name === "flows-door").length, mine.filter((name) => name === "flows-door").length], PAGES.designOpen(html) || spec.id === "about" ? [1, 1, 1] : [0, 0, 0], `${spec.id}: the front door's picture, its client and its sheet are on the public pages, once each, and on no other`);
       eq([on.includes(WAIT), scripts.filter((name) => name === "flows-lux").length], html.includes('id="flowsMain"') ? [true, 1] : [false, 0], `${spec.id}: a shell page paints once its main region is parsed and carries the kit once`);
@@ -103,7 +103,7 @@ const frame = (html) => { const i = html.indexOf("<main"), j = html.indexOf("</m
   eq(ALL.filter((spec) => !DESIGN_PAGES.includes(designPageOf(render(spec)))).map((s) => s.id), [], "NO FLOWS PAGE IS LEFT IN THE CURRENT DESIGN WITH THE SWITCH ON");
 }
 
-const OPEN = { FLOWS_MOVES: "on", FLOWS_ROTATION: "on", FLOWS_LEDGER: "on", FLOWS_FLOWLAB: "on", FLOWS_POSITIONING: "on", FLOWS_MACRO: "on" };
+const OPEN = { FLOWS_MOVES: "on", FLOWS_FIELD: "on", FLOWS_ROTATION: "on", FLOWS_LEDGER: "on", FLOWS_FLOWLAB: "on", FLOWS_POSITIONING: "on", FLOWS_MACRO: "on" };
 const routes = (rows) => {
   const table = createRouter(rows({
     currentFlowsUser: async (request) => { const who = request.headers.get("X-Test-User"); return who ? { username: who } : null; },

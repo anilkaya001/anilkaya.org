@@ -95,6 +95,12 @@ function moves() {
   return level(82) + line([[80, 5], [80, 82]], "e") + line([[40, 5], [40, 82]], "h") + line([[120, 5], [120, 82]], "h") + dots(all.filter((p) => Math.abs(p[0] - 80) < 24), "d1") + dots(all.filter((p) => { const a = Math.abs(p[0] - 80); return a >= 24 && a < 40; }), "d2") + dots(all.filter((p) => Math.abs(p[0] - 80) >= 40), "d3");
 }
 
+function field() {
+  const next = dice(29), near = () => (next() + next() + next() - 1.5) / 1.5, seat = range(11, (i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / 11; return [80 + 56 * Math.cos(a), 45 + 31 * Math.sin(a)]; });
+  const all = seat.flatMap(([x, y]) => range(15, () => [x + 17 * near(), Math.min(86, Math.max(4, y + 12 * near()))])), hub = [118, 27], own = range(5, (i) => { const a = 0.5 + i * 1.26; return [hub[0] + 15 * Math.cos(a), hub[1] + 10 * Math.sin(a)]; });
+  return lines(own.map((p) => [hub, p]), "b") + dots(all.filter((_, i) => i % 5), "d1") + dots(all.filter((_, i) => i % 5 === 0), "d2") + dots([...own, [34, 62], [78, 78], [48, 20]], "d2") + dots([hub, [36, 60], [80, 80]], "d3");
+}
+
 function name() {
   const close = [70, 66, 69, 61, 55, 58, 50, 53, 46, 39, 43, 35, 38, 30, 34, 41, 37, 44, 40, 34, 37].map((y, i) => [6 + i * 4.1, y]), next = dice(14), last = close[20];
   const body = [], wick = [];
@@ -176,6 +182,7 @@ const GROUPS = Object.freeze([
   ]],
   ["What does it add up to?", [
     ["Home", "/flows/", "The session on one screen, with the Neuron's brief", home],
+    ["Field", "/flows/field/", "Every name as one light", field, "hasField"],
   ], "rest"],
   ["Is it working?", [
     ["Status", "/flows/status/", "Freshness and limits", status, "owner"],
@@ -213,7 +220,7 @@ export function atlasBody(access = {}) {
     <nav class="am-map" aria-label="Every page, by question">${groups.map((g, i) => `
       <section class="ui-card ui-mod am-q" data-n="${g.tools.length}" data-span="${g.span}" aria-labelledby="am-q${i}">
         <h2 id="am-q${i}">${g.ask}</h2>
-        <ul>${g.tools.map((t) => tool(t, g.rest ? g.span : 1)).join("")}
+        <ul>${g.tools.map((t, k) => tool(t, g.rest && !k ? g.span - g.tools.length + 1 : 1)).join("")}
         </ul>
       </section>`).join("")}
     </nav>

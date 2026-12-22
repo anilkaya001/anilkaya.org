@@ -16,7 +16,7 @@ ok(SPECS.length >= 23 && new Set(SPECS.map((s) => s.id)).size === SPECS.length, 
 
 const SIZES = (process.env.SIZES || "1920x1080,1440x820,1024x768,390x844").split(",").map((s) => s.split("x").map(Number));
 const SMALL = process.env.SIZES ? null : [360, 780];
-const LISTS = ".bd-body";
+const LISTS = ".bd-body, .fld-list-b";
 
 const SWEEP = (lists) => {
   const vis = (e) => {
