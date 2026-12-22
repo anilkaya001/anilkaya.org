@@ -450,7 +450,8 @@ try {
     const gateSaid = await silenceInfo(page);
     ok(/28 quoted contracts were screened: 20 too wide, 8 too thin\./.test(gateSaid), `and the reason names the gates that failed, widest first (${gateSaid})`);
     await showView(page, "frontier");
-    eq(flat(await page.locator("label.dk-all").textContent()), "All symbols", "the select-all box is labelled for symbols");
+    eq(await page.getByRole("checkbox", { name: "All symbols", exact: true, includeHidden: true }).count(), 1, "the select-all box is called All symbols, so a screen reader hears what it selects");
+    eq(flat(await page.locator("label.dk-all").textContent()), "All", "and shows the word All, which its name begins with");
     eq(await page.locator("label.dk-all").getAttribute("title"), "Show every symbol in the list", "and its title says what it does");
     await page.locator("#deskBP").fill("");
     await page.waitForFunction(() => /Enter a balance/.test(document.querySelector("#dkSizingM .dk-hint")?.textContent || ""), null, { timeout: 5000 });

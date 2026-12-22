@@ -609,13 +609,20 @@ try {
     eq(hits.slice(0, 5), [], "no text node anywhere on the desk, hidden panels and popovers included, reads null, undefined, NaN or [object, for every side, every rank, every view, at 1440 and 390");
   }
 
-  for (const w of [1440, 390]) {
-    const page = await openDesk(browser, { payloads: payloads(), query: QUERY + "&bp=25000", errors, viewport: { width: w, height: w > 600 ? 820 : 844 } });
+  for (const [w, height, tracks] of [[1440, 820, 2], [1024, 768, 1], [390, 844, 2], [320, 568, 2]]) {
+    const page = await openDesk(browser, { payloads: payloads(), query: QUERY + "&bp=25000", errors, viewport: { width: w, height } });
     await waitRows(page, 6);
     await showView(page, w > 600 ? "frontier" : "plan");
     await page.waitForTimeout(300);
-    const m = await page.evaluate(() => { const n = document.querySelector("#deskPlan .ui-metrics"); return { tracks: getComputedStyle(n).gridTemplateColumns.split(" ").length, over: [...n.querySelectorAll(".ui-metric-v, .ui-metric-l")].filter((x) => x.scrollWidth > x.clientWidth + 1).map((x) => x.textContent) }; });
-    eq([m.tracks, m.over], [w > 600 ? 2 : 1, []], `${w}px: the four plan metrics stand as a label and its figure, two a row where there is room, and none is wider than its track`);
+    const m = await page.evaluate(() => {
+      const n = document.querySelector("#deskPlan .ui-metrics"), span = (x) => { const g = document.createRange(); g.selectNodeContents(x); return g.getBoundingClientRect(); };
+      const over = [...n.querySelectorAll(".ui-metric")].filter((x) => x.getClientRects().length > 0).filter((x) => {
+        const box = x.getBoundingClientRect(), key = span(x.querySelector(".ui-metric-l")), value = span(x.querySelector(".ui-metric-v"));
+        return key.left < box.left - 1 || value.right > box.right + 1 || value.left < key.right + 4;
+      }).map((x) => x.textContent);
+      return { tracks: getComputedStyle(n).gridTemplateColumns.split(" ").length, over };
+    });
+    eq([m.tracks, m.over], [tracks, []], `${w}px: the four plan metrics stand as a label and its figure, two a row but for the narrow pane of a tablet, and in every one the label, the figure and a gap fit the track`);
     await page.close();
   }
   {
