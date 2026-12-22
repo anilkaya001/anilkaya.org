@@ -42,6 +42,27 @@
     return out.sort((a, b) => a.i - b.i);
   }
 
+  function leaders(names, most) {
+    const at = new Set(names.map((q, i) => [q.top, i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, most).map((q) => q[1]));
+    return names.filter((q, i) => at.has(i));
+  }
+
+  function past(rows, limit, x) {
+    if (limit.any) return [];
+    const away = (r) => { const v = x(r); return typeof v === "number" && Number.isFinite(v) && !within(v, limit) ? Math.abs(v - limit.at) : null; };
+    return rows.map((r, i) => [away(r), i, r]).filter((q) => q[0] !== null).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((q) => q[2]);
+  }
+
+  function clearest(cx, cy, wide, room, marks) {
+    const at = (flip, dy) => { const x = flip ? cx - 14 : cx + 14, y = cy + dy; return { flip, x, y, box: [flip ? x - wide : x, y - 12, flip ? x : x + wide, y + 4] }; };
+    const inside = (q) => q.box[0] >= room.left && q.box[2] <= room.right && q.box[1] >= room.top - 8 && q.box[3] <= room.base;
+    const cost = (q) => marks.filter(([x, y]) => x > q.box[0] - 3 && x < q.box[2] + 3 && y > q.box[1] - 3 && y < q.box[3] + 3).length;
+    const spots = [at(false, -8), at(true, -10), at(false, 20), at(true, 22)], fits = spots.filter(inside);
+    if (fits.length) return fits.map((q, i) => [cost(q), i, q]).sort((a, b) => a[0] - b[0] || a[1] - b[1])[0][2];
+    const x = Math.min(Math.max(room.left + wide, cx - 14), room.right), y = Math.max(room.top + 4, cy - 14);
+    return { flip: true, x, y, box: [x - wide, y - 12, x, y + 4] };
+  }
+
   function tightest(rows) {
     let best = null;
     for (const r of Array.isArray(rows) ? rows : []) {
@@ -54,7 +75,7 @@
   }
 
   if (typeof document === "undefined") {
-    globalThis.__DeskSceneTest = Object.freeze({ EDGE, linear, parseRisk, riskWord, within, reach, lanes, tightest });
+    globalThis.__DeskSceneTest = Object.freeze({ EDGE, linear, parseRisk, riskWord, within, reach, lanes, leaders, past, clearest, tightest });
     return;
   }
 
@@ -62,7 +83,7 @@
   if (!UI) return;
   const { h, s } = UI;
   let veils = 0;
-  const pure = { parseRisk, riskWord, within, reach, tightest };
+  const pure = { parseRisk, riskWord, within, reach, past, tightest };
 
   function frontier(host, o) {
     const C = UI.chart, L = window.FlowsUI.lux, { w, H, ax, x0, x1 } = o, small = w < 600, left = small ? 38 : 46, base = H - EDGE.bottom, right = w - EDGE.right;
@@ -94,20 +115,21 @@
       s("stop", { class: "dk-veil-b", offset: 1 }, g0);
       s("rect", { class: "dk-veil", x: low ? left : cut, y: EDGE.top, width: Math.max(0, low ? cut - left : right - cut), height: base - EDGE.top, fill: `url(#${id})` }, svg);
     }
-    const n = o.fronts.length, names = [];
+    const n = o.fronts.length, names = [], drawn = new Map();
+    const keep = (r, node) => { const k = r.expiry; if (!drawn.has(k)) drawn.set(k, []); drawn.get(k).push(node); };
     o.fronts.forEach((fr, i) => {
       if (fr.length > 1) {
         const P = fr.map((p) => [x(p.x), y(p.y)]), over = fr.findIndex((p) => p.y > ax.cap), stop = over < 0 ? P.length : Math.max(1, over), k = n > 1 ? 0.34 + (0.5 * i) / (n - 1) : 0.7;
         const d = C.pathOf(P.slice(0, stop));
         if (L && stop > 1) {
           L.halo(svg, d, { tone: "ice", w: 1.4, k, clip: lit });
-          s("path", { d, class: "dk-front", "data-expiry": fr[0].r.expiry, "stroke-opacity": L.f3(0.5 + 0.5 * k), "clip-path": lit }, svg);
-          if (dim) { L.halo(svg, d, { tone: "ice", w: 1, k: 0.12 + 0.2 * k, clip: dim }); s("path", { d, class: "dk-front-x", "stroke-opacity": L.f3(0.24 + 0.3 * k), "clip-path": dim }, svg); }
-        } else if (stop > 1) s("path", { d, class: "dk-front", "data-expiry": fr[0].r.expiry }, svg);
+          keep(fr[0].r, s("path", { d, class: "dk-front", "data-expiry": fr[0].r.expiry, "stroke-opacity": L.f3(0.5 + 0.5 * k), "clip-path": lit }, svg));
+          if (dim) { L.halo(svg, d, { tone: "ice", w: 1, k: 0.12 + 0.2 * k, clip: dim }); keep(fr[0].r, s("path", { d, class: "dk-front-x", "stroke-opacity": L.f3(0.24 + 0.3 * k), "clip-path": dim }, svg)); }
+        } else if (stop > 1) keep(fr[0].r, s("path", { d, class: "dk-front", "data-expiry": fr[0].r.expiry }, svg));
         if (stop < P.length) s("path", { d: C.pathOf(P.slice(stop - 1)), class: "dk-front is-off", "data-expiry": fr[0].r.expiry }, svg);
       }
       const end = low ? fr[fr.length - 1] : fr[0], text = o.name(fr[0].r);
-      if (end && text) names.push({ x: x(end.x), y: y(end.y), text, off: cut !== null && (low ? x(end.x) > cut + 1 : x(end.x) < cut - 1) });
+      if (end && text) names.push({ k: fr[0].r.expiry, top: end.y, x: x(end.x), y: y(end.y), text, off: cut !== null && (low ? x(end.x) > cut + 1 : x(end.x) < cut - 1) });
     });
     const g = s("g", null, svg);
     for (const p of o.pts) {
@@ -119,24 +141,44 @@
       if (p.front) m.setAttribute("data-front", "");
       if (off) m.setAttribute("data-off", "");
     }
-    const pick = o.pts.find((p) => p.chosen), tags = lanes(names.filter((q) => !pick || Math.hypot(q.x - x(pick.x), q.y - y(pick.y)) > 1), small ? 27 : 15, EDGE.top + 2, base - 6);
+    let chosen = null;
+    const pick = o.pts.find((p) => p.chosen), tags = lanes(leaders(names.filter((q) => !pick || Math.hypot(q.x - x(pick.x), q.y - y(pick.y)) > 1), 2), 15, EDGE.top + 2, base - 6);
     if (pick) {
-      const cx = x(pick.x), cy = y(pick.y), wide = o.pick.length * 6.7 + 10, flip = cx + 14 + wide > right;
+      const cx = x(pick.x), cy = y(pick.y), wide = o.pick.length * 6.7 + 4, spot = clearest(cx, cy, wide, { left, right, top: EDGE.top, base }, o.pts.map((p) => [x(p.x), y(p.y)]));
       s("line", { class: "dk-lead-l", x1: left, x2: cx - 10, y1: cy, y2: cy }, svg);
       s("line", { class: "dk-lead-l", x1: cx, x2: cx, y1: cy + 10, y2: base }, svg);
       s("circle", { class: "dk-ring", cx, cy, r: 8 }, svg);
-      s("text", { class: "lx-tx-1 dk-pick-t", x: flip ? Math.max(left + wide - 10, cx - 14) : cx + 14, y: Math.max(EDGE.top + 4, cy - (flip && cx - 14 < left + wide - 10 ? 14 : 8)), "text-anchor": flip ? "end" : "start", text: o.pick }, svg);
+      s("text", { class: "lx-tx-1 dk-pick-t", x: spot.x, y: spot.y, "text-anchor": spot.flip ? "end" : "start", text: o.pick }, svg);
+      chosen = spot;
     }
-    for (const q of tags) {
+    const tag = (q, cls) => {
       const flip = q.x + 10 + q.text.length * 6 > w, tx = flip ? q.x - 10 : q.x + 10, ty = q.y + 4;
-      if (pick && Math.abs(ty - (y(pick.y) - 8)) < 13 && Math.abs(tx - x(pick.x)) < 120) continue;
-      s("text", { class: "lx-tx-2 dk-end" + (q.off ? " is-off" : ""), x: tx, y: ty, "text-anchor": flip ? "end" : "start", text: q.text }, svg);
-    }
+      if (chosen && Math.abs(ty - chosen.y) < 13 && tx < chosen.box[2] + 6 && tx + q.text.length * 6 > chosen.box[0] - 6) return null;
+      return { k: q.k, tx, ty, node: s("text", { class: cls, x: tx, y: ty, "text-anchor": flip ? "end" : "start", text: q.text }, svg) };
+    };
+    const said = tags.map((q) => tag(q, "lx-tx-2 dk-end" + (q.off ? " is-off" : ""))).filter(Boolean);
+    let warm = null, extra = null;
+    const light = (k) => {
+      if (k === warm) return;
+      for (const n of drawn.get(warm) || []) n.classList.remove("is-hot");
+      for (const t of said) t.node.classList.remove("is-hot", "is-mute");
+      if (extra) { extra.node.remove(); extra = null; }
+      warm = k;
+      if (k === null) return;
+      for (const n of drawn.get(k) || []) n.classList.add("is-hot");
+      const held = said.find((t) => t.k === k), q = names.find((t) => t.k === k);
+      if (held) { held.node.classList.add("is-hot"); return; }
+      if (!q || (pick && Math.hypot(q.x - x(pick.x), q.y - y(pick.y)) <= 1)) return;
+      extra = tag(q, "lx-tx-1 dk-end is-hot");
+      if (extra) for (const t of said) if (Math.abs(t.ty - extra.ty) < 13 && Math.abs(t.tx - extra.tx) < 60) t.node.classList.add("is-mute");
+    };
     if (cut !== null) s("line", { class: "dk-limit", x1: cut, x2: cut, y1: EDGE.top - 8, y2: base }, svg);
     const order = o.pts.slice().sort((a, b) => a.x - b.x), at = order.findIndex((p) => p.on);
     if (at >= 0) box._scrubAt = at;
-    C.scrub(box, svg, { xs: order.map((p) => x(p.x)), ys: order.map((p) => y(p.y)), reach: 30, first: true, xh: 0, top: EDGE.top, bottom: base, label: o.key, onMove: (i) => { const p = order[i], r = o.read(p); return { noLine: true, top: Math.max(0, y(p.y) - 44), say: r.say, parts: r.parts }; } });
+    C.scrub(box, svg, { xs: order.map((p) => x(p.x)), ys: order.map((p) => y(p.y)), reach: 30, first: true, xh: 0, top: EDGE.top, bottom: base, label: o.key, onMove: (i) => { const p = order[i], r = o.read(p); light(p.r.expiry); return { noLine: true, top: Math.max(0, y(p.y) - 44), say: r.say, parts: r.parts }; } });
     box.setAttribute("aria-label", o.key);
+    box.addEventListener("pointermove", () => requestAnimationFrame(() => { if (!(box._scrubAt >= 0)) light(null); }));
+    for (const e of ["pointerleave", "pointercancel", "blur"]) box.addEventListener(e, () => { if (!(box._scrubAt >= 0)) light(null); });
     const take = () => { const i = box._scrubAt; if (i >= 0 && order[i]) o.take(order[i].r); };
     box.addEventListener("click", take);
     box.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); take(); } });

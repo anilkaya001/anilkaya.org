@@ -228,7 +228,7 @@
   const fmtInt = (v) => { const n = isNum(v); return n === null ? DASH : Math.round(n).toLocaleString("en-US"); };
   const kf = (K) => String(+(+K).toFixed(2));
   const sg = (v) => (v < 0 ? MINUS : v > 0 ? "+" : "");
-  const usd = (v) => (isNum(v) === null ? DASH : sg(Math.round(v)) + "$" + Math.abs(Math.round(v)).toLocaleString("en-US"));
+  const usd = (v) => (isNum(v) === null ? DASH : (Math.round(Math.abs(v)) === 0 ? "" : sg(v)) + "$" + Math.round(Math.abs(v)).toLocaleString("en-US"));
   const fmtAge = (sec) => { const n = isNum(sec); if (n === null) return ""; if (n < 45) return "just now"; if (n < 5400) return Math.round(n / 60) + "m ago"; return Math.round(n / 3600) + "h ago"; };
   const ageOf = (p) => { if (!p) return null; const b = isNum(p.__age); if (b === null) return null; const at = isNum(p.__at); return at === null ? b : b + Math.max(0, (Date.now() - at) / 1000); };
 
@@ -630,8 +630,8 @@
   addEventListener("hashchange", () => showTab(viewFromHash(), false, true));
   if (window.ResizeObserver) {
     let last = "";
-    const seen = new ResizeObserver(() => { const now = [mods.scatter, mods.list, mods.pay].map((n) => (n ? n.clientWidth + "x" + n.clientHeight : "")).join("|"); if (now === last) return; last = now; if (mods.chart) drawScatter(true); if (mods.list) fitLines(); fitPlan(); drawPay(); });
-    for (const id of ["dkScatter", "dkList", "dkPay"]) seen.observe($(id));
+    const seen = new ResizeObserver(() => { const now = [mods.scatter, $("dkLinesM"), mods.pay].map((n) => (n ? n.clientWidth + "x" + n.clientHeight : "")).join("|"); if (now === last) return; last = now; if (mods.chart) drawScatter(true); if (mods.list) fitLines(); fitPlan(); drawPay(); });
+    for (const id of ["dkScatter", "dkLinesM", "dkPay"]) seen.observe($(id));
   }
 
   const slot = (id) => $(id).querySelector(".dk-right");
@@ -667,6 +667,8 @@
     mods.rankSel = h("select", { id: "deskRank", class: "dk-select", "aria-label": "Rank by" });
     syncRanks();
     mods.list = $("dkList");
+    mods.next = h("div", { class: "dk-list dk-next", id: "dkNext", role: "list", "aria-label": "The next lines past the risk accepted", hidden: true });
+    mods.list.after(mods.next);
     mods.rep = $("dkReport");
     mods.rep.setAttribute("aria-label", T("rp-label"));
     mods.more = h("button", { type: "button", class: "ui-more dk-all-btn", id: "dkShowAll", hidden: true, "aria-haspopup": "dialog", onclick: openAll });
@@ -676,7 +678,7 @@
     mods.smile = $("dkSmile");
     mods.smileCard = $("deskSurface");
     slot("deskSurface").append(mods.smileSel, UI.infoButton("smile", smileInfo));
-    $("dkSmileKey").append(UI.legend([["--g-long", "", "Above ATM"], ["--g-short", "", "Below ATM, hatched"], ["--label-3", "ring", "No ATM level"], ["--label-2", "ln", "Untraded, dashed"]]));
+    $("dkSmileKey").append(UI.legend([["--g-long", "", "Above ATM"], ["--g-short", "", "Below ATM, hatched"], ["--label-3", "ring", "No ATM level"], ["--label-2", "ln", "Untraded, dashed"]]), h("span", { class: "dk-key-t" }, "⚠ A report falls inside"));
     mods.linesCard = $("dkLinesM");
     mods.sizing = $("dkSizingM");
     mods.chart = C.mount(mods.scatter, (host, w, animate) => drawScatterInto(host, w, animate));
@@ -761,7 +763,7 @@
 
   function markPick() {
     const at = view.pick ? keyOf(view.pick.r) : null;
-    for (const n of mods.list.querySelectorAll(".dk-row")) { const on = n.dataset.key === at; n.toggleAttribute("data-on", on); if (on) n.setAttribute("aria-current", "true"); else n.removeAttribute("aria-current"); }
+    for (const n of [...mods.list.querySelectorAll(".dk-row"), ...mods.next.querySelectorAll(".dk-row")]) { const on = n.dataset.key === at; n.toggleAttribute("data-on", on); if (on) n.setAttribute("aria-current", "true"); else n.removeAttribute("aria-current"); }
   }
 
   function render() {
@@ -803,7 +805,7 @@
     const dc = calls();
     if (dc) return dc.reading(r);
     const pc = r.__pc || premiumLine(r);
-    return { y: isNum(r.yieldOnCollateral), win: popQ(r), winP: popP(r), nd: netOf(r), eng: r.__eng, struct: structOf(r), premiumC: pc.premiumC, collateralC: pc.collateralC, ann: isNum(r.annualized), on: r.strategy === "cc" ? "the shares" : "its cash" };
+    return { y: isNum(r.yieldOnCollateral), win: popQ(r), winP: popP(r), nd: netOf(r), eng: r.__eng, struct: structOf(r), premiumC: pc.premiumC, collateralC: pc.collateralC, ann: isNum(r.annualized), cushion: r.cushionSigmas, on: r.strategy === "cc" ? "shares" : "its cash" };
   }
 
   const infoFor = (r) => { const dc = calls(); return dc ? dc.rowInfo(r) : rowInfo(r); };
@@ -818,10 +820,10 @@
       facts.replaceChildren();
       return;
     }
-    const r = p.r, q = reading(r), ev = q.eng ? isNum(q.eng.ev.p) : null, win = q.winP === null ? q.win : q.winP;
-    say.replaceChildren(strong(nameOf(r)), " earns ", strong(fmtPct(q.y, 2)), " on " + q.on + " in " + r.days + (r.days === 1 ? " day" : " days"), ...(win === null ? ["; its chance is not stated."] : [", ", strong(fmtPct(win, 0)), " in profit."]));
+    const r = p.r, q = reading(r), ev = q.eng ? isNum(q.eng.ev.p) : null, win = q.winP === null ? q.win : q.winP, itm = q.premiumC === null || isNum(r.intrinsic) === null ? 0 : Math.min(q.premiumC, roundCents(r.intrinsic * LOT));
+    say.replaceChildren(strong(nameOf(r)), " earns ", strong(fmtPct(q.y, 2)), " on " + q.on + " in " + r.days + (r.days === 1 ? " day" : " days"), ...(win === null ? ["; its chance is not stated."] : [", " + (q.winP === null ? "market" : "model") + "-implied win ", strong(fmtPct(win, 0)), "."]));
     const cells = [
-      ["Premium", q.premiumC === null ? DASH : centsText(q.premiumC, true), null, "What the bid pays on one contract"],
+      itm > 0 ? ["Time value", centsText(q.premiumC - itm, true), null, "Of the " + centsText(q.premiumC, true) + " the bid pays; the rest is in the money"] : ["Premium", q.premiumC === null ? DASH : centsText(q.premiumC, true), null, "What the bid pays on one contract"],
       ["Collateral", q.collateralC === null || q.collateralC === undefined ? DASH : centsText(q.collateralC), null, "What one contract ties up"],
       ["Annualised", annText(q.ann), null, T("t-ann")],
       ["Average", ev === null ? DASH : usd(ev), ev === null ? null : ev > 0 ? "up" : ev < 0 ? "down" : null, ev === null ? r.__why || lawNote(r) : T("t-ev")],
@@ -835,7 +837,7 @@
     if (!p) {
       head.textContent = "Profit or loss";
       meta.textContent = "";
-      pairs.replaceChildren(...["Distance", "Breakeven", "Worst 5% average", "Net delta", "Options say", "Theta, a day", "Quoted spread", "Next report"].map((k) => h("div", { class: "is-none" }, h("dt", null, k), h("dd", null, DASH))));
+      pairs.replaceChildren();
       drawPay();
       return;
     }
@@ -847,7 +849,7 @@
     mods.lab.href = dc ? dc.labHref(r) : labHref(r);
     const cells = [
       ["Distance", m === null ? DASH : Math.abs(m) < 5e-5 ? "at the money" : fmtPct(Math.abs(m), 1) + ((cc ? m > 0 : m < 0) ? " OTM" : " ITM")],
-      ["Breakeven", side === "sc" && q.struct.family === "custom" ? fmt2(r.strike + r.bid) : fmt2(r.breakeven), isNum(r.cushionSigmas) === null ? null : fmtSd(r.cushionSigmas) + " away"],
+      ["Breakeven", side === "sc" && q.struct.family === "custom" ? fmt2(r.strike + r.bid) : fmt2(r.breakeven), isNum(q.cushion) === null ? null : fmtSd(q.cushion) + " away"],
       ["Worst 5% average", bad === null ? DASH : usd(bad), null, bad === null ? r.__why || lawNote(r) : T("t-worst"), bad === null ? null : UI.lux.toneOf(bad)],
       ["Net delta", q.nd === null || q.nd === undefined ? DASH : deltaText(q.nd) + band, null, dashed(r) ? bandNote(r) : null],
       ["Options say", q.win === null ? DASH : fmtPct(q.win, 0) + " in profit", null, T("t-pq")],
@@ -1068,7 +1070,7 @@
 
   const STEPS = Object.freeze([1000, 2500, 5000].flatMap((v) => [1, 10, 100, 1000, 10000].map((m) => v * m)).sort((a, b) => a - b));
   function ladder(r) {
-    const one = isNum(r.collateral), from = one === null ? 0 : STEPS.findIndex((v) => v >= one), steps = STEPS.slice(from < 0 ? STEPS.length : from).slice(0, 5);
+    const one = isNum(r.collateral), from = one === null ? 0 : STEPS.findIndex((v) => v >= one), steps = STEPS.slice(from < 0 ? STEPS.length : from).slice(0, NARROW.matches ? 5 : 10);
     return h("div", { class: "dk-steps", role: "group", "aria-label": "What a balance buys of " + nameOf(r) }, steps.map((v) => {
       const z = sizeRow(r, v);
       return h("button", { type: "button", class: "dk-step", onclick: () => { mods.bp.value = formatBuyingPower(v); applyBuyingPower(mods.bp.value); mods.bp.focus({ preventScroll: true }); } },
@@ -1100,6 +1102,8 @@
     const box = mods.list;
     const rows = [...box.querySelectorAll(".dk-row")];
     if (!rows.length) { mods.more.hidden = true; return; }
+    mods.next.hidden = true;
+    delete box.dataset.tight;
     const most = NARROW.matches ? 8 : Infinity, over = () => (NARROW.matches ? rows.filter((r) => !r.hidden).length > most : box.scrollHeight > box.clientHeight + 1);
     const place = () => {
       for (const r of rows) r.hidden = false;
@@ -1116,6 +1120,8 @@
     }
     mods.more.hidden = shown === rows.length;
     mods.more.textContent = "All " + rows.length;
+    if (shown === rows.length) fitPast(shown);
+    else mods.next.hidden = true;
   }
 
   function openAll() {
@@ -1149,6 +1155,8 @@
     const box = mods.list;
     $("dkLinesS").textContent = !view.all.length ? "" : anyRisk ? view.all.length + (view.all.length === 1 ? " line" : " lines") : rows.length + " of " + view.all.length + " at " + limitSaid();
     box.replaceChildren();
+    mods.next.replaceChildren();
+    mods.next.hidden = true;
     if (!rows.length) {
       box.append(UI.silent(silence("Pricing…"), "Lines", 120));
       mods.more.hidden = true;
@@ -1162,8 +1170,34 @@
       return;
     }
     fillList(box, rows, dc);
+    fillPast(dc);
     markPick();
     fitLines();
+  }
+
+  function fillPast(dc) {
+    const box = mods.next, rows = DS.past(view.all, limitNow(), riskX).slice(0, 24);
+    box.replaceChildren();
+    box.classList.toggle("is-sc", side === "sc");
+    box.classList.toggle("has-col", buyingPower !== null && side !== "sc");
+    box.hidden = !rows.length;
+    if (!rows.length) return;
+    box.append(h("p", { class: "dk-next-h" }, "Next, past " + (axis === 0 ? limitText() + " delta" : "a " + limitText() + " chance")));
+    rows.forEach((r, i) => box.append(dc ? dc.rowFor(r, i) : rowFor(r, i)));
+  }
+
+  function fitPast(room) {
+    const box = mods.next, rows = [...box.querySelectorAll(".dk-row")];
+    if (!rows.length) return;
+    box.hidden = false;
+    mods.list.dataset.tight = "";
+    for (const r of rows) r.hidden = false;
+    let kept = rows.length;
+    if (NARROW.matches) { kept = Math.max(0, Math.min(rows.length, 5 - room)); rows.forEach((r, i) => { r.hidden = i >= kept; }); }
+    else while (kept > 0 && box.scrollHeight > box.clientHeight + 1) rows[--kept].hidden = true;
+    if (kept >= 2) return;
+    box.hidden = true;
+    delete mods.list.dataset.tight;
   }
 
   function labHref(r) {
@@ -1361,11 +1395,11 @@
       said: T("fr-aria", { x: axis === 0 ? "net delta" : "the implied chance of profit", n: pts.length }),
       shape: (r) => (r.strategy === "cc" ? "dia" : "dot"), keys: both ? [["--label-2", "dot", "Put"], ["--label-2", "dia", "Covered call"]] : [],
       read: (p) => {
-        const r = p.r, pc = r.__pc || premiumLine(r), pcText = pc.ok ? ratioText(pc.premiumC, pc.collateralC) : DASH;
+        const r = p.r, pc = r.__pc || premiumLine(r), pcText = pc.ok ? ratioText(pc.premiumC, pc.collateralC) : DASH, one = pcText === fmtPct(p.y, 2);
         return {
           say: r.ticker + " " + kf(r.strike) + ", " + fmtPct(p.y, 2) + " return on cash over " + r.days + " days, not annualised, premium over collateral " + pcText,
           parts: [C.part(r.ticker + " " + kf(r.strike) + (r.strategy === "cc" ? " call" : " put"), null), C.part(F.day(r.expiry), "k"),
-            h("b", null, fmtPct(p.y, 2)), C.part("over " + r.days + "d", "k"), C.part(pcText + " of collateral", "k"), C.part(axis === 0 ? "Net Δ " + fmt2(p.x) : fmtPct(p.x, 0), "k")],
+            ...(one ? [] : [h("b", null, fmtPct(p.y, 2)), C.part("time value,", "k")]), C.part(pcText + " of collateral", one ? null : "k"), C.part("over " + r.days + "d", "k"), C.part(axis === 0 ? "net delta " + bare(p.x) : fmtPct(p.x, 0) + " win", "k")],
         };
       },
     });
