@@ -53,6 +53,7 @@ export async function buildOracleBundle(spec) {
       name: "page-ask-split",
       setup(build) {
         build.onResolve({ filter: /flows-tape-stats\.js$/ }, () => ({ path: "flows-tape-stats", namespace: "page" }));
+        build.onResolve({ filter: /flows-targets\.js$/ }, (a) => ({ path: path.join(a.resolveDir, a.path), sideEffects: false }));
         build.onLoad({ filter: /.*/, namespace: "page" }, () => ({ contents: "export const askSplit = (row) => window.FlowsUI.F.askSplit(row);", loader: "js" }));
       },
     }],

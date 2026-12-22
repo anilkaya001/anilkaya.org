@@ -616,7 +616,7 @@ ${doorHero()}
     <h2 id="aKeys">Keyboard</h2>
     <ul>
       <li><kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>&#8984;</kbd> <kbd>K</kbd> on a Mac) or <kbd>/</kbd> opens the bar. Type a name, a code or a question.</li>
-      <li><kbd>?</kbd> explains the figure in focus. Hold <kbd>Alt</kbd> to see every figure you can click; on a phone, press and hold one.</li>
+      <li><kbd>?</kbd> explains the figure in focus. Hold <kbd>Alt</kbd> to light every figure you can ask about. On a phone, press and hold one.</li>
       <li><kbd>Esc</kbd> closes whatever is open.</li>
       <li>Tabs and switches take the arrow keys, <kbd>Home</kbd> and <kbd>End</kbd>.</li>
     </ul>

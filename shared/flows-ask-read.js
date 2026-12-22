@@ -1,12 +1,11 @@
 import { EMPTY_TABLE, namesIn } from "./flows-ask-read-names.js";
-import { EVENT_SAID, GLUE, wordSet, SECTOR_PARTS } from "./flows-ask-read-words.js";
+import { EVENT_SAID, GLUE, HORIZONS, MONTH_SESSIONS, wordSet, SECTOR_PARTS } from "./flows-ask-read-words.js";
 import { marksIn, numbersIn, tokenize } from "./flows-ask-read-toks.js";
 import { whensIn } from "./flows-ask-read-when.js";
 import { rowOf } from "./flows-ask-row.js";
 import { addSessions, covered } from "./flows-calendar.js";
 
 export const MARKET = "SPY";
-export const HORIZONS = Object.freeze([1, 5, 10, 21]);
 const QUIET = wordSet("due anywhere lol lmao bro dude man mate yolo pls folk people folks date dates ahead upcoming coming soon scheduled happens happen happening done today's yet far big much many long kinds types please currently actually anything something thats theres stand stands number figure figures data info information update updates status detail situation picture question answer worth total side sides hows whose per each time day days session sessions trading trader traders investor investors compared next");
 const STARTS = wordSet("what whats which who whos how hows is are where wheres will does do did when whens chance chances odds probability likelihood should can has have compare show tell give explain why are");
 const PRONOUN = wordSet("it its they them their he she that this these those");
@@ -233,8 +232,8 @@ function frame(ctx, a, b, shared) {
 
   const spanMark = () => {
     const n = nums.find((x) => x.kind === "count" && /^(?:day|days|session|sessions|week|weeks|month|months)$/.test(word(x.j))), spelled = marks.length && range(a, b).find((k) => /^(?:daily|weekly|monthly)$/.test(toks[k].w));
-    if (n) { const per = /^w/.test(word(n.j)) ? 5 : /^m/.test(word(n.j)) ? 21 : 1; eat(n); used.add(n.j); return n.v * per; }
-    if (spelled !== undefined && spelled !== false && spelled !== 0 || spelled === 0 && /^(?:daily|weekly|monthly)$/.test(word(0))) { used.add(spelled); return { daily: 1, weekly: 5, monthly: 21 }[toks[spelled].w]; }
+    if (n) { const per = /^w/.test(word(n.j)) ? 5 : /^m/.test(word(n.j)) ? MONTH_SESSIONS : 1; eat(n); used.add(n.j); return n.v * per; }
+    if (spelled !== undefined && spelled !== false && spelled !== 0 || spelled === 0 && /^(?:daily|weekly|monthly)$/.test(word(0))) { used.add(spelled); return { daily: 1, weekly: 5, monthly: MONTH_SESSIONS }[toks[spelled].w]; }
     return null;
   };
 
@@ -244,7 +243,7 @@ function frame(ctx, a, b, shared) {
     if (n !== null) { const h = near(n); return { h, exact: h === n }; }
     const w = rawWhen.find((x) => !x.when.past);
     if (!w) return null;
-    const k = w.when.unit === "session" ? w.when.n : w.when.kind === "today" || w.when.text === "tomorrow" ? 1 : /week$/.test(w.when.text) ? 5 : /month$/.test(w.when.text) ? 21 : today ? sessionsTo(today, w.when.aim) : null, h = k === null ? 5 : near(k);
+    const k = w.when.unit === "session" ? w.when.n : w.when.kind === "today" || w.when.text === "tomorrow" ? 1 : /week$/.test(w.when.text) ? 5 : /month$/.test(w.when.text) ? MONTH_SESSIONS : today ? sessionsTo(today, w.when.aim) : null, h = k === null ? 5 : near(k);
     if (h === k) { eat(w); return { h, exact: true }; }
     return { h, exact: false };
   }

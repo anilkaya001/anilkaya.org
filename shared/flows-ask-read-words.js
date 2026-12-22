@@ -73,7 +73,7 @@ export const LEXICON = Object.freeze([
   E("board", "both", "board|boards|the boards"), E("board", "up", "bullish board|long board|bullish names|bullish stocks|bullish list"), E("board", "down", "bearish board|short board|bearish names|bearish stocks|bearish list"),
   E("tide", 1, "money coming in|money coming in or out|money coming out|money leaving|money entering|money in or out|tide|market tide|risk on or risk off|risk on|risk off|risk on or off|risk appetite|sentiment|mood|net option premium"),
   E("sectors", 1, "by sector|per sector|each sector|sector by sector|rotation|rotating|where is money flowing|where is the money flowing|where is money going|where is the money going|wheres money going|wheres the money going|wheres money flowing|wheres the money flowing|money flowing|money going|money flow|money flows|sectors|sector|which sector|which sectors|sector rotation|sector flows|sector funds|sector etfs|industry groups"),
-  E("market", 1, "the market|market|markets|stock market|the tape|the day|the session|equities|the indices|indices"),
+  E("market", 1, "the market|market|markets|stock market|the day|the session|equities|the indices|indices"),
   E("day", 1, "whats happening|what is happening|whats going on|what is going on|what happened|recap|wrap|roundup|summary|summarize|summarise|overview|brief|what matters|catch me up|whats new|what is new"),
   E("mood", 1, "bullish|bearish"), E("score", "high", "strongest score|highest score|best score|top score|top scores|strongest scores"), E("score", "low", "weakest score|lowest score|worst score|weakest scores"),
   E("greek", "delta", "delta|deltas"), E("greek", "gamma", "gamma"), E("greek", "theta", "theta|theta decay|time decay|decay"), E("greek", "vega", "vega"), E("beta", 1, "beta|betas"),
@@ -108,3 +108,6 @@ export const SECTOR_WORDS = Object.freeze([
   ["Industrials", "industrials|industrial|airlines|defense stocks|defence stocks|railroads"], ["Energy", "energy|oil stocks|oil and gas|gas producers|drillers"],
   ["Basic Materials", "basic materials|materials|miners|mining|chemicals|metals"], ["Utilities", "utilities|utility"], ["Real Estate", "real estate|reits|reit"],
 ].map(([name, text]) => Object.freeze({ name, list: Object.freeze(phrases(text)) })));
+
+export const MONTH_SESSIONS = 21;
+export const HORIZONS = Object.freeze([1, 5, 10, MONTH_SESSIONS]);

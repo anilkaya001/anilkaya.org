@@ -118,7 +118,7 @@ const fallWord = (env) => { const w = word(env.FLOWS_FALL); return w === "on" ||
 
 const gateTaken = (value, owner) => { const w = String(value || "owner").trim().toLowerCase(); return w === "on" || (w !== "off" && owner); };
 const BAR_SLUGS = ["overview", "long", "short", "watch", "market", "network", "now", "desk", "strategy", "ticker", { moves: "FLOWS_MOVES" }, { rotation: "FLOWS_ROTATION" },
-  { waterfall: "FLOWS_FALL" }, { 2: "FLOWS_2" }, "flowlab", { ledger: "FLOWS_LEDGER" }, "events", "political", { positioning: "FLOWS_POSITIONING" }, "status", "atlas"];
+  { waterfall: "FLOWS_FALL" }, "flowlab", { ledger: "FLOWS_LEDGER" }, "events", "political", { positioning: "FLOWS_POSITIONING" }, "status", "atlas"];
 const barWords = (env, owner) => {
   const lab = word(env.FLOWS_FLOWLAB);
   const words = [];
@@ -140,7 +140,10 @@ const barWords = (env, owner) => {
 const withBarWords = (page, env, owner) => {
   const parts = page.split(/ data-open="[a-z0-9 ]*"/);
   assert.ok(parts.length <= 2, "a page names what the bar may open once");
-  return parts.length === 2 ? parts[0] + ` data-open="${barWords(env, owner).join(" ")}"` + parts[1] : page;
+  if (parts.length !== 2) return page;
+  const worded = parts[0] + ` data-open="${barWords(env, owner).join(" ")}"` + parts[1], own = worded.split("\n").filter((x) => x.includes("<script") && x.includes("/assets/js/flows-chart.js?v=")).length, later = worded.split("\n").filter((x) => x.startsWith('<i hidden data-defer="bar-ask"') && x.includes("/assets/js/flows-chart.js?v="));
+  assert.ok(own <= 1 && later.length === 1, "a page names the chart file once itself at most, and the bar names it once");
+  return own ? worded.split("\n").filter((x) => x !== later[0]).join("\n") : worded;
 };
 
 function oldChain(path, rc, d) {
