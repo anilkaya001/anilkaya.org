@@ -353,7 +353,10 @@ ok(compared >= 5000, "every path, query, method and member was compared with the
     if (slug === "status") continue;
     const asMember = await call({ ...scenario({ username: "anilkaya" }).deps, isOwner: () => false });
     ok(!asMember.includes("railOps") && !asMember.includes("/flows/status/"), path + ": a member's HTML names neither the group nor the page");
-    if (slug === "events") ok(asOwner.includes("erRiskCard") && !asMember.includes("erRiskCard") && !asMember.includes("flows-er"), path + ": the event-risk views are the owner's alone while the switch ships owner");
+    if (slug === "events") {
+      const views = (t) => ["evIss", "evPol", "evHal"].filter((id) => t.includes(`id="${id}"`)).length;
+      eq([/ data-risk="(\w+)"/.exec(asOwner)?.[1], views(asOwner), / data-risk="(\w+)"/.exec(asMember)?.[1], views(asMember), asMember.includes("flows-er")], ["on", 3, "off", 0, false], path + ": the event-risk views are the owner's alone while the switch ships owner");
+    }
     if (slug === "market" || slug === "events") continue;
     const brand = /<a class="ff-brand" href="([^"]*)"/;
     ok((asOwner.match(brand) || [])[1] === "/flows/status/#view=coverage" && (asMember.match(brand) || [])[1] === "/flows/about/", path + ": the trade-mark opens data coverage for an owner and About for a member");
