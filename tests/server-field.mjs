@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { FLOWS_COOKIE, sessionEpoch, signFlowsSession } from "../shared/flows-auth.js";
-import { buildField, readField } from "../shared/flows-field-layout.js";
+import { FIELD_SIGN, buildField, readField } from "../shared/flows-field-layout.js";
 import { ERRORS } from "../server/errors.js";
 import * as ROUTE from "../server/routes/flows-field.js";
 import { fieldBody, halfDays } from "../shared/flows-page-field.js";
@@ -33,6 +33,7 @@ const WORLD = fieldWorld({ n: 300, seed: 8 }), NEXT = structuredClone(WORLD.univ
 NEXT.cols.mcap[5] = 900;
 NEXT.generatedAt = "2026-12-21T22:32:24.372Z";
 const WANT = JSON.stringify(buildField({ relations: WORLD.relations, universe: WORLD.universe }));
+const MAP = buildField({ relations: WORLD.relations, universe: NEXT, prior: JSON.parse(WANT) });
 const worker = (await import("../worker.js?field=1")).default;
 const realFetch = globalThis.fetch;
 const asked = [];
@@ -75,7 +76,7 @@ async function battery(module) {
   const say = (c, m) => { count++; if (!c) faults.push(m); };
   {
     const r = direct(module), miss = await r.call();
-    say(miss.status === 200 && miss.how === "miss" && miss.reads === 1 && miss.updated === "1000", "the first read builds from one read of the store: " + JSON.stringify([miss.status, miss.how, miss.reads, miss.updated]));
+    say(miss.status === 200 && miss.how === "miss" && miss.reads === 2 && miss.updated === "1000", "with no map stored the first read builds from the two rows: " + JSON.stringify([miss.status, miss.how, miss.reads, miss.updated]));
     say(miss.text === WANT, "and answers the leaf's own bytes");
     const hit = await r.call();
     say(hit.how === "hit" && hit.reads === 0 && hit.text === WANT, "inside five minutes the kept copy answers with no read");
@@ -85,7 +86,7 @@ async function battery(module) {
     say(other.how === "hit" && other.reads === 0, "in every isolate, to the last second");
     r.clock.at += 2e3;
     const kept = await r.call();
-    say(kept.how === "kept" && kept.reads === 1 && kept.text === WANT, "past five minutes the stamps are read and the same copy answers: " + kept.how);
+    say(kept.how === "kept" && kept.reads === 2 && kept.text === WANT, "past five minutes the stamps are read and the same copy answers: " + kept.how);
     r.clock.at += 200e3;
     const again = await r.call();
     say(again.how === "hit" && again.reads === 0, "and is good for five minutes more");
@@ -97,6 +98,23 @@ async function battery(module) {
     r.store.down = true;
     const last = await r.call();
     say(last.status === 200 && last.how === "last" && last.text === fresh.text, "with the store down the last plane still answers: " + last.how);
+  }
+  {
+    const text = JSON.stringify(MAP), r = direct(module, { rows: { "field-map": row(text, 4000), relations: row("{not json", 1000), universe: row("{not json", 2000) } }), first = await r.call();
+    say(first.how === "row" && first.reads === 1 && first.updated === "4000" && first.text === text, "THE NIGHT'S MAP is answered as it is stored, from one row, with nothing computed: " + [first.how, first.reads, first.updated]);
+    r.clock.at += 301e3;
+    const again = await r.call();
+    say(again.how === "kept" && again.reads === 1 && again.text === text, "and again after five minutes from its stamp: " + again.how);
+    r.clock.at += 301e3;
+    const next = JSON.stringify({ ...MAP, sessionDate: "2026-12-22" });
+    r.store.rows["field-map"] = row(next, 5000);
+    const newer = await r.call();
+    say(newer.how === "row" && newer.text === next, "until a new night's is written: " + newer.how);
+    say([...r.cache.entries.keys()].length === 1 && [...r.cache.entries.keys()][0].includes(FIELD_SIGN), "the copy is kept under the leaf's version and constants, so a deploy never answers with the old map: " + [...r.cache.entries.keys()]);
+  }
+  for (const [name, bad] of [["another version", JSON.stringify({ ...MAP, v: 1 })], ["a row that does not parse", "{not json"], ["a pending one", JSON.stringify({ ...MAP, status: "pending" })]]) {
+    const r = direct(module, { rows: { "field-map": row(bad, 4000), relations: row(WORLD.relations, 1000), universe: row(WORLD.universe, 2000) } }), got = await r.call();
+    say(got.how === "miss" && got.text === WANT, "a stored map that is " + name + " is drawn afresh from the rows: " + got.how);
   }
   {
     const r = direct(module);
@@ -136,12 +154,16 @@ try {
 
   {
     const r = through(), first = await r.call(), body = JSON.parse(first.text);
-    eq([first.res.status, first.how, body.status, first.rows <= ROUTE.FIELD_ROW_CEILING, ROUTE.FIELD_ROW_CEILING], [200, "miss", "ok", true, 2], "THROUGH THE WORKER a cold read costs at most two rows");
+    eq([first.res.status, first.how, body.status, first.rows <= ROUTE.FIELD_ROW_CEILING, ROUTE.FIELD_ROW_CEILING], [200, "miss", "ok", true, 3], "THROUGH THE WORKER a cold read with no map stored costs at most three rows");
     ok(readField(body) !== null && first.text === WANT, "and carries the leaf's plane");
     ok(/no-store/.test(first.res.headers.get("Cache-Control")) && /json/.test(first.res.headers.get("Content-Type")), "the answer itself is not stored by a browser");
     const second = await r.call({ who: "member" });
     eq([second.how, second.rows, second.trips, second.text === WANT], ["hit", 0, 0, true], "a member's read after it costs nothing");
     eq([(await r.call({ method: "POST" })).res.status, (await r.call({ method: "POST", anon: true })).res.status, (await r.call({ anon: true })).res.status], [405, 405, 401], "a POST is a 405 before the 401, and a reader who is not signed in gets a 401");
+    const night = through();
+    night.f.put("field-map", MAP, 3000);
+    const stored = await night.call();
+    eq([stored.how, stored.rows, stored.trips, stored.text === JSON.stringify(MAP)], ["row", 1, 1, true], "and with the night's map stored it costs one row in one trip");
     const off = through({ env: { FLOWS_FIELD: "off" } }), shut = await off.call(), own = through({ env: { FLOWS_FIELD: "owner" } }), hers = await own.call({ who: "member" });
     eq([shut.res.status, JSON.parse(shut.text).error.code, off.f.trips.length], [404, "field_off", 0], "a closed switch is a 404 before the store");
     eq([hers.res.status, hers.text], [404, shut.text], "and says the same to a member while it is owner only");
@@ -166,17 +188,20 @@ try {
 
   const FILE = "server/routes/flows-field.js";
   const wrong = [
-    ["the switch is read after the store", [['    if (!fieldOpen(env, isOwner(env, session && session.username))) throw HttpError.of("field_off");\n', ""], ["    if (stored === null) {", '    if (!fieldOpen(env, isOwner(env, session && session.username))) throw HttpError.of("field_off");\n    if (stored === null) {']], /reads nothing/],
+    ["the switch is read after the store", [['    if (!fieldOpen(env, isOwner(env, session && session.username))) throw HttpError.of("field_off");\n', ""], ["    if (first === null) return down();", '    if (!fieldOpen(env, isOwner(env, session && session.username))) throw HttpError.of("field_off");\n    if (first === null) return down();']], /reads nothing/],
     ["a misspelt switch opens to members", [['raw === "on" || raw === "off" ? raw : "owner"', 'raw === "owner" || raw === "off" ? raw : "on"']], /a member gets 404/],
     ["the owner is refused", [["owner === true", "owner === false"]], /an owner gets 200|a member gets 404/],
     ["a kept copy is good for ever", [["now() - Number(copy.headers.get(\"X-Field-At\")) < FIELD_CHECK_S * 1000", "true"]], /past five minutes|new plane/],
     ["the stamp is not compared", [["if (memo.stamp !== stamp) {", "if (memo.stamp === null) {"]], /new plane/],
-    ["only one row's stamp counts", [["const stamp = [relations, universe].map(", "const stamp = [relations, relations].map("]], /new plane/],
+    ["only one row's stamp counts", [["[relations, universe].map((r) =>", "[relations, relations].map((r) =>"]], /new plane/],
+    ["the map drawn again on every read", [["drawn = map !== null && map.v === FIELD_VERSION && map.status === \"ok\";", "drawn = false;"]], /NIGHT'S MAP/],
+    ["an old version's map served", [["map.v === FIELD_VERSION && ", ""]], /another version/],
+    ["a key without the version", [["internalKey(\"field\", \"plane/\" + FIELD_SIGN)", "internalKey(\"field\", \"plane\")"]], /version and constants/],
     ["the store's failure is an empty plane", [['throw HttpError.of("store_unreadable");', "return answer(JSON.stringify(PENDING), \"0.0\", \"none\");"]], /503/],
     ["the last plane is dropped when the store is down", [["if (copy && stampOf) return answer(copy.body, stampOf, \"last\");", ""]], /last plane/],
     ["a pending plane is kept for a day", [["if (built !== null && built.status !== \"ok\") return answer(JSON.stringify(built), stamp, \"none\");", ""]], /pending too/],
-    ["one copy a member", [["const key = () => internalKey(\"field\", \"plane\");", "let who = 0;\n  const key = () => internalKey(\"field\", \"plane/\" + who++);"]], /kept copy|ONE COPY/],
-    ["the copy is built again on every check", [["const kept = copy && stampOf === stamp ? await copy.text().catch(() => null) : null;", "const kept = null;"]], /past five minutes/],
+    ["one copy a member", [["const key = () => internalKey(\"field\", \"plane/\" + FIELD_SIGN);", "let who = 0;\n  const key = () => internalKey(\"field\", \"plane/\" + FIELD_SIGN + who++);"]], /kept copy|ONE COPY/],
+    ["the copy is built again on every check", [["const kept = !drawn && copy && stampOf === stamp ? await copy.text().catch(() => null) : null;", "const kept = null;"]], /past five minutes/],
   ];
   for (const [name, change, expect] of wrong) {
     const { faults } = await battery(await loadMutated(FILE, change));

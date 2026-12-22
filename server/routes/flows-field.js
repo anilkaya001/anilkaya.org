@@ -1,14 +1,15 @@
 import { HttpError, internalKey, edgeCache, keepAlive } from "../http.js";
-import { buildField } from "../../shared/flows-field-layout.js";
+import { FIELD_SIGN, FIELD_VERSION, buildField } from "../../shared/flows-field-layout.js";
 
 export const FIELD_PATH = "/api/flows/field";
+export const FIELD_MAP_ROW = "field-map";
 export const FIELD_ROWS = Object.freeze(["relations", "universe"]);
-export const FIELD_ROW_CEILING = FIELD_ROWS.length;
+export const FIELD_ROW_CEILING = FIELD_ROWS.length + 1;
 export const FIELD_CHECK_S = 300;
 export const FIELD_KEEP_S = 86400;
 
 const JSON_TYPE = "application/json; charset=utf-8";
-const PENDING = Object.freeze({ v: 1, status: "pending", reason: "No name has been stored yet.", n: 0 });
+const PENDING = Object.freeze({ v: FIELD_VERSION, status: "pending", reason: "No name has been stored yet.", n: 0 });
 
 const parse = (row) => {
   if (!row || typeof row.payload !== "string") return null;
@@ -33,7 +34,7 @@ export const fieldOpen = (env, owner) => {
 export function flowsFieldRows(deps) {
   const { store, isOwner = () => false, now = () => Date.now() } = deps;
   const memo = { stamp: null, text: null };
-  const key = () => internalKey("field", "plane");
+  const key = () => internalKey("field", "plane/" + FIELD_SIGN);
 
   const answer = (text, stamp, how) => new Response(text, { status: 200, headers: { "Content-Type": JSON_TYPE, "X-Payload-Updated": String(stamp).split(".")[0], "X-Field-Cache": how } });
 
@@ -46,22 +47,26 @@ export function flowsFieldRows(deps) {
     const copy = await edgeCache.get(key());
     const stampOf = copy ? copy.headers.get("X-Field-Stamp") : null;
     if (copy && stampOf && now() - Number(copy.headers.get("X-Field-At")) < FIELD_CHECK_S * 1000) return answer(copy.body, stampOf, "hit");
-    const stored = await store.readMany(env, FIELD_ROWS);
-    if (stored === null) {
+    const down = () => {
       if (copy && stampOf) return answer(copy.body, stampOf, "last");
       throw HttpError.of("store_unreadable");
-    }
-    const [relations, universe] = FIELD_ROWS.map((id) => stored.get(id) || null);
-    const stamp = [relations, universe].map((row) => (row ? Number(row.updatedAt) || 0 : 0)).join(".");
+    };
+    const first = await store.readMany(env, [FIELD_MAP_ROW]);
+    if (first === null) return down();
+    const row = first.get(FIELD_MAP_ROW) || null, map = parse(row), drawn = map !== null && map.v === FIELD_VERSION && map.status === "ok";
+    const stored = drawn ? null : await store.readMany(env, FIELD_ROWS);
+    if (!drawn && stored === null) return down();
+    const [relations, universe] = drawn ? [null, null] : FIELD_ROWS.map((id) => stored.get(id) || null);
+    const stamp = drawn ? (Number(row.updatedAt) || 0) + ".map" : [relations, universe].map((r) => (r ? Number(r.updatedAt) || 0 : 0)).join(".");
     if (stamp === "0.0") return answer(JSON.stringify(PENDING), stamp, "none");
     if (memo.stamp !== stamp) {
-      const kept = copy && stampOf === stamp ? await copy.text().catch(() => null) : null;
-      const built = kept === null ? buildField({ relations: parse(relations), universe: parse(universe) }) : null;
+      const kept = !drawn && copy && stampOf === stamp ? await copy.text().catch(() => null) : null;
+      const built = drawn || kept !== null ? null : buildField({ relations: parse(relations), universe: parse(universe) });
       if (built !== null && built.status !== "ok") return answer(JSON.stringify(built), stamp, "none");
-      memo.text = kept === null ? JSON.stringify(built) : kept;
+      memo.text = drawn ? row.payload : kept === null ? JSON.stringify(built) : kept;
       memo.stamp = stamp;
       keep(ctx, memo.text, stamp);
-      return answer(memo.text, stamp, kept === null ? "miss" : "kept");
+      return answer(memo.text, stamp, drawn ? "row" : kept === null ? "miss" : "kept");
     }
     keep(ctx, memo.text, stamp);
     return answer(memo.text, stamp, "kept");

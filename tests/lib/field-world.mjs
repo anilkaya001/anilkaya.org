@@ -12,7 +12,7 @@ export const SECTOR_NAMES = Object.freeze([
   "Technology", "Consumer Cyclical", "Communication Services", "Industrials", "Healthcare", "Financial Services", "Consumer Defensive", "Energy", "Basic Materials", "Real Estate", "Utilities",
 ]);
 const SHARE = [0.21, 0.13, 0.06, 0.13, 0.13, 0.1, 0.05, 0.06, 0.06, 0.04, 0.03];
-const LETTER = "ABCDEFGHIJK";
+const LETTER = "ABCDEFGHIJK", STRAY = 0.18, SPREAD = 0.28;
 
 export function rng(seed) {
   let a = seed >>> 0;
@@ -48,11 +48,12 @@ export function fieldWorld({ n = 850, seed = 20261221, live = true } = {}) {
     }
   });
   groups.forEach((g, k) => { for (const e of g.m) e.g = k; });
+  names.forEach((e) => { if (e.sec !== null && R() < STRAY) e.sec = Math.floor(R() * SECTOR_NAMES.length); });
   const at = new Map(names.map((e, i) => [e.t, i])), corr = new Map(), key = (a, b) => (a < b ? a * 4096 + b : b * 4096 + a);
   const pair = (a, b, r) => { if (a !== b) corr.set(key(a, b), Math.round(clamp(r, 0.3, 0.98) * 100)); };
-  for (const g of groups) for (let i = 0; i < g.m.length; i++) for (let j = i + 1; j < g.m.length; j++) pair(at.get(g.m[i].t), at.get(g.m[j].t), g.base + 0.12 * gauss(R));
+  for (const g of groups) for (let i = 0; i < g.m.length; i++) for (let j = i + 1; j < g.m.length; j++) pair(at.get(g.m[i].t), at.get(g.m[j].t), g.base + SPREAD * gauss(R));
   bySector.forEach((own) => { for (let k = 0; k < own.length * 1.5; k++) { const a = own[Math.floor(R() * own.length)], b = own[Math.floor(R() * own.length)]; if (a.g !== undefined && a.g === b.g) continue; pair(at.get(a.t), at.get(b.t), 0.3 + 0.16 * R()); } });
-  for (let k = 0; k < 14; k++) { const a = groups[Math.floor(R() * groups.length)], b = groups[Math.floor(R() * groups.length)]; if (a.s === b.s) continue; for (const x of a.m) for (const y of b.m) if (R() < 0.12) pair(at.get(x.t), at.get(y.t), 0.3 + 0.24 * R()); }
+  for (let k = 0; k < 40; k++) { const a = groups[Math.floor(R() * groups.length)], b = groups[Math.floor(R() * groups.length)]; if (a.s === b.s) continue; for (const x of a.m) for (const y of b.m) if (R() < 0.12) pair(at.get(x.t), at.get(y.t), 0.34 + 0.4 * R()); }
   const order = names.slice().sort((a, b) => b.cap - a.cap || (a.t < b.t ? -1 : 1)), gone = new Set(order.slice(40).filter((e, i) => i % 61 === 5).map((e) => e.t)), alone = new Set(names.filter((e, i) => i % 57 === 11).map((e) => e.t));
   const rel = names.filter((e) => !gone.has(e.t)).sort((a, b) => (a.t < b.t ? -1 : 1)), ri = new Map(rel.map((e, i) => [e.t, i])), own = rel.map(() => []);
   for (const [k, r] of corr) {
@@ -65,7 +66,7 @@ export function fieldWorld({ n = 850, seed = 20261221, live = true } = {}) {
   const relations = {
     v: 1, generatedAt: NIGHT + "T22:32:24.372Z", sessionDate: NIGHT, status: "ok", reason: null, basis: { market: "SPY", window: 126, names: rel.length }, fixture: true,
     t: rel.map((e) => e.t), sectors: relSectors, sec: rel.map((e) => (e.sec === null ? -1 : relSectors.indexOf(SECTOR_NAMES[e.sec]))), bm: rel.map(() => Math.round(100 * clamp(1 + 0.45 * gauss(R), 0.1, 3))), r2: rel.map(() => Math.round(100 * R() * 0.6)),
-    n: rel.map(() => 126), g: rel.map((e) => kept.findIndex((g) => g.m.includes(e))), p: own.map((l) => l.sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 5).flat()),
+    n: rel.map(() => 126), g: rel.map((e) => kept.findIndex((g) => g.m.includes(e))), p: own.map((l) => l.sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 5).flat()), a: against(R, rel, kept, ri),
     groups: kept.map((g) => ({ m: g.m.map((e) => ri.get(e.t)), r: Math.round(g.base * 100), sec: relSectors.indexOf(SECTOR_NAMES[g.s]) })), pairs: [], cross: [],
   };
   const units = {
@@ -105,6 +106,12 @@ export function fieldWorld({ n = 850, seed = 20261221, live = true } = {}) {
   const strips = { v: 1, key: "live:strips", session: DAY, fields, fresh: fresh(reads[23]), status: "ok", reason: null, rows, missing: [], fixture: true };
   const series = { v: 1, key: "live:strips:series", session: DAY, fresh: fresh(reads[23]), scale: { px: 0.01, net: 1000, gex: 10000, iv: 0.0001 }, t: reads, base, cols: { px, net, gex: {}, iv: {} }, fixture: true };
   return { relations, universe, names: nameList, strips, series, alerts: { ...flagged(R, order, DAY, OPEN, 345), key: "live:alerts", session: DAY, fresh: fresh("2026-12-21T20:16:26.640Z"), readAt: "2026-12-21T20:16:26.640Z" }, night: flagged(R, order, NIGHT, Date.parse(NIGHT + "T14:30:00Z"), 300), roster: roster.map((e) => e.t) };
+}
+
+function against(R, rel, kept, ri) {
+  const own = rel.map(() => []), put = (i, j, r) => { if (i !== j && own[i].length < 3 && own[j].length < 3 && !own[i].some((e) => e[0] === j)) { own[i].push([j, r]); own[j].push([i, r]); } };
+  for (let k = 0; k < kept.length; k++) { const a = kept[k], b = kept[(k + 1 + Math.floor(R() * (kept.length - 1))) % kept.length]; for (const x of a.m) put(ri.get(x.t), ri.get(b.m[Math.floor(R() * b.m.length)].t), -Math.round(30 + 25 * R())); }
+  return own.map((l) => l.sort((a, b) => a[1] - b[1] || a[0] - b[0]).flat());
 }
 
 function flagged(R, order, day, open, span) {
