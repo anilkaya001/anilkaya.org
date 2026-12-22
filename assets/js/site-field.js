@@ -660,7 +660,8 @@ void main() {
     S.cx = W * 0.5;
     S.edge = Math.min(EDGE_X, (W / 2 - 18) / S.unit);
     const seen = (list) => [...list].filter((el) => el.getClientRects().length), line = scene.querySelector(".day__line"), top = line ? line.getBoundingClientRect().top - pin.getBoundingClientRect().top : 0;
-    S.zones = seen(pin.querySelectorAll("[data-cap]")).map((el) => ({ r: box(el), cap: Number(el.dataset.cap) }));
+    const inked = (el) => { const r = document.createRange(); r.selectNodeContents(el); const a = box(el), b = box(r); return [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]; };
+    S.zones = seen(pin.querySelectorAll("[data-cap]")).map((el) => ({ r: inked(el), cap: Number(el.dataset.cap) }));
     if (W >= 768) for (const el of seen(document.querySelectorAll(".topbar .pill, .topbar__social"))) { const q = el.getBoundingClientRect(); S.zones.push({ r: [q.left - 6, q.top - 40, q.right + 6, q.bottom], cap: 0.16 }); }
     for (const el of seen(scene.querySelectorAll(".day__say, .day__zone, .disclaimer__summary"))) { const q = box(el, 4); if (q[3] < top + 2) S.zones.push({ r: [q[0], q[1] - top, q[2], Math.min(q[3], top - 6) - top], cap: 0.2, day: true }); }
     S.zones.length = Math.min(10, S.zones.length);
@@ -726,10 +727,6 @@ void main() {
     press = { id: e.pointerId, x: e.clientX, y: e.clientY, drag: false, at: S.want.slice(), wait: 0 };
     if (e.pointerType === "touch") press.wait = setTimeout(take, 240); else take();
   });
-  pin.addEventListener("touchmove", (e) => {
-    const t = e.touches[0];
-    if (press && t && e.cancelable && (press.drag || (S.held && Math.abs(t.clientX - press.x) > Math.abs(t.clientY - press.y)))) e.preventDefault();
-  }, { passive: false });
   for (const type of ["pointerup", "pointercancel", "blur"]) addEventListener(type, let_go);
   scene.addEventListener("contextmenu", (e) => { if (press) e.preventDefault(); });
   if (say.grip) {

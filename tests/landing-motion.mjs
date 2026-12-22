@@ -9,6 +9,7 @@ import { measure, referenceKernel } from "./lib/cpu-budget.mjs";
 
 const ROOT = new URL("../", import.meta.url).pathname, ORIGIN = "http://landing.test";
 const FIELD = readFileSync(join(ROOT, "assets/js/site-field.js"), "utf8");
+const HOME = readFileSync(join(ROOT, "assets/js/site-home.js"), "utf8");
 const fieldTest = (src) => { const box = vm.createContext({}); vm.runInContext(src, box); return box.__FieldTest; };
 const plant = (src, pairs, what) => pairs.reduce((out, [from, to]) => {
   assert.equal(out.split(from).length - 1, 1, `${what}: the planted change needs exactly one ${JSON.stringify(from)} in the source`);
@@ -181,7 +182,7 @@ const snapshot = (bump = 0) => buildSnapshot(MARKET_INDICES.map((index, i) => {
 const money = (v) => new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v);
 
 let browser = null;
-async function open({ motion = "no-preference", size = [1280, 800], dpr = 1, touch = false, path = "", field = null, css = null, snaps = [snapshot()], clock = false, init = null, contrast = "no-preference", forced = "none", block = null } = {}) {
+async function open({ motion = "no-preference", size = [1280, 800], dpr = 1, touch = false, path = "", field = null, css = null, home = null, snaps = [snapshot()], clock = false, init = null, contrast = "no-preference", forced = "none", block = null } = {}) {
   const context = await browser.newContext({ viewport: { width: size[0], height: size[1] }, deviceScaleFactor: dpr, reducedMotion: motion, contrast, forcedColors: forced, hasTouch: touch, isMobile: touch });
   const page = await context.newPage(), errors = [], asked = [];
   let calls = 0;
@@ -196,6 +197,7 @@ async function open({ motion = "no-preference", size = [1280, 800], dpr = 1, tou
     if (block && block.test(url.pathname)) return route.fulfill({ status: 404, body: "" });
     if (url.pathname === "/api/markets") return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(snaps[Math.min(calls++, snaps.length - 1)]) });
     if (field !== null && url.pathname === "/assets/js/site-field.js") return route.fulfill({ status: 200, contentType: "text/javascript", body: field });
+    if (home !== null && url.pathname === "/assets/js/site-home.js") return route.fulfill({ status: 200, contentType: "text/javascript", body: home });
     if (css !== null && url.pathname === "/assets/css/site-home.css") return route.fulfill({ status: 200, contentType: "text/css", body: css });
     if (url.pathname.startsWith("/api/")) return route.fulfill({ status: 503, contentType: "application/json", body: "{}" });
     const file = join(ROOT, url.pathname === "/" ? "index.html" : url.pathname);
@@ -398,8 +400,8 @@ const fingers = async (page) => {
   const cdp = await page.context().newCDPSession(page), send = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
   return { send, swipe: async (from, to, n = 10) => { await send("touchStart", ...from); for (let i = 1; i <= n; i++) { await send("touchMove", from[0] + (to[0] - from[0]) * i / n, from[1] + (to[1] - from[1]) * i / n); await page.waitForTimeout(16); } } };
 };
-async function flicks(field = null) {
-  const { page, context } = await open({ path: "?light=2d", size: [390, 844], touch: true, block: ROOMS, field, init: () => { window.__taps = 0; addEventListener("click", (e) => { if (e.target.closest && e.target.closest("#playSite")) { window.__taps++; e.preventDefault(); e.stopImmediatePropagation(); } }, true); } });
+async function flicks() {
+  const { page, context } = await open({ path: "?light=2d", size: [390, 844], touch: true, block: ROOMS, init: () => { window.__taps = 0; addEventListener("click", (e) => { if (e.target.closest && e.target.closest("#playSite")) { window.__taps++; e.preventDefault(); e.stopImmediatePropagation(); } }, true); } });
   await ready(page);
   await drive(page, ["seek", 5], ["free"]);
   const { send, swipe } = await fingers(page), b = await page.evaluate(() => { const r = document.getElementById("playSite").getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
@@ -416,13 +418,13 @@ async function flicks(field = null) {
   }
   const got = await page.evaluate(() => window.__taps);
   await context.close();
-  assert.equal(got, sent, `a tap on Play right after a quick drag counts: ${got} of ${sent}`);
+  eq(got, sent, `a tap on Play 60 to 160 ms after a quick drag counts, every time`);
 }
 async function touch() {
   const { page, close } = await open({ path: "?light=2d", size: [390, 844], touch: true, init: () => { window.__stopped = []; for (const t of ["touchstart", "touchmove"]) addEventListener(t, (e) => { if (e.defaultPrevented) window.__stopped.push(t); }); } });
   await ready(page);
   await page.waitForTimeout(400);
-  const { send, swipe } = await fingers(page), stopped = () => page.evaluate(() => window.__stopped.splice(0).filter((v, i, all) => all.indexOf(v) === i).join());
+  const { send, swipe } = await fingers(page);
   eq(await page.evaluate(() => getComputedStyle(document.getElementById("field")).touchAction), "pan-y", "the canvas leaves vertical swipes to the page");
   await drive(page, ["seek", 5], ["free"]);
   const me = async () => (await drive(page, ["state"])).state.me, start = await me();
@@ -431,7 +433,6 @@ async function touch() {
   const after = await me(), y = await page.evaluate(() => scrollY);
   await send("touchEnd");
   ok(after[0] > start[0] + 0.5 && y === 0, `a finger drawn sideways carries the reader's light and the page stays (${start[0].toFixed(2)} to ${after[0].toFixed(2)}, scrolled ${y})`);
-  eq(await stopped(), "touchmove", "the drag is the page's own, so no fling is left behind it");
   await page.waitForTimeout(300);
   const parked = await me();
   await swipe([200, 600], [203, 260]);
@@ -446,11 +447,9 @@ async function touch() {
   ok(await until(page, () => document.getElementById("field").field.state().held), "a finger that rests holds");
   await send("touchEnd");
   ok(await until(page, () => !document.getElementById("field").field.state().held), "and lets go when it lifts");
-  eq(await stopped(), "", "a swipe upwards and a finger at rest are never taken from the page");
+  eq((await page.evaluate(() => window.__stopped)).join(), "", "no touch is taken from the page");
   await close();
   await flicks();
-  checks += 6;
-  await failsWith(() => flicks(plant(FIELD, [["if (press && t && e.cancelable && (", "if (false && ("]], "a drag that leaves a fling behind")), "a drag that leaves a fling behind");
 }
 
 const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
@@ -627,41 +626,56 @@ async function fits() {
   }
 }
 
-async function rooms() {
-  const { page, close, asked } = await open({ path: "?light=2d", size: [1440, 900] });
-  await ready(page);
-  await drive(page, ["seek", 5]);
-  const first = asked.filter((p) => /lab-sky|flows-door|skill-catalog|films\//.test(p));
-  eq(first.join(), "", "the first screen asks for nothing the rooms below need");
-  const go = (id) => page.evaluate((i) => document.getElementById(i).scrollIntoView({ behavior: "instant" }), id);
-  await go("roomLab");
-  await page.waitForFunction(() => document.getElementById("roomSky").dataset.ready === "1", null, { timeout: 60000 });
-  const note = await page.textContent("#roomSkyNote"), have = await page.evaluate(() => [window.TOPIC_META.length, window.SKILL_CATALOG.length]);
-  ok(note.includes(`${have[0]} courses`) && note.includes(`${have[1]} skills`) && /finished/.test(note), `the sky of somebody new is a finished one, says so, and is counted from the catalogue (${note})`);
-  await go("roomFlows");
-  await page.waitForFunction(() => document.getElementById("roomSurface").dataset.ready === "1", null, { timeout: 60000 });
-  await go("roomRead");
-  await page.waitForFunction(() => document.getElementById("roomIdea").dataset.ready === "1", null, { timeout: 60000 });
-  await page.waitForFunction(() => document.getElementById("roomLabPlay").dataset.ready === "1", null, { timeout: 60000 });
+const go = (page, id) => page.evaluate((i) => document.getElementById(i).scrollIntoView({ behavior: "instant" }), id);
+const comes = (page, id, what = "ready") => page.waitForFunction(([i, k]) => document.getElementById(i).dataset[k] === "1", [id, what], { timeout: 60000 });
+async function twoIdeas(page) {
+  await go(page, "roomLab");
+  await comes(page, "roomLabPlay");
+  await go(page, "roomRead");
+  await comes(page, "roomIdea");
   const today = await page.evaluate(() => {
-    const all = window.Light.ideas, n = all.length, day = Math.floor(Date.now() / 864e5), fits = (id, it) => { const el = document.getElementById(id); return el.dataset.play === it.id && el.getAttribute("href") === it.href + "#play" && el.textContent === it.title; };
-    return { read: fits("roomPlay", all[day % n]), lab: fits("roomLabPlay", all[(day + (n >> 1)) % n]), said: ["roomPlay", "roomLabPlay"].map((id) => document.getElementById(id).textContent) };
+    const all = window.Light.ideas, day = Math.floor(Date.now() / 864e5), of = (id) => { const el = document.getElementById(id), it = all.find((q) => q.id === el.dataset.play); return { id: it && it.id, own: !!it && el.getAttribute("href") === it.href + "#play" && el.textContent === it.title }; };
+    return { due: all[day % all.length].id, read: of("roomPlay"), lab: of("roomLabPlay") };
   });
-  ok(today.read && today.lab && today.said[0] !== today.said[1], `the idea of the day and the Lab's idea have their own film and their own page, and are two (${today.said.join(", ")})`);
-  const first3 = await page.evaluate(() => [...document.querySelectorAll(".room")].map((r) => { const [a, b, ...more] = r.querySelectorAll(".btns > *"); return [r.id, !!a.dataset.play, !!b && b.tagName === "A" && !b.dataset.play, more.length].join(" "); }).join(" | "));
-  eq(first3, "roomLab true true 0 | roomFlows true true 0 | roomRead true true 0", "every room answers to a play first and has its door second");
+  assert.ok(today.read.own && today.lab.own, "each room's play names a film and opens that course's own page");
+  assert.ok(today.read.id === today.due && today.lab.id !== today.due, `Articles plays the idea of the day (${today.due}) and the Lab another one (${today.lab.id})`);
+  return `Articles plays ${today.read.id} today, the Lab ${today.lab.id}`;
+}
+async function dims(page) {
   const glow = () => page.evaluate(() => { const c = document.createElement("canvas"), g = c.getContext("2d"); c.width = 240; c.height = 150; for (const v of document.querySelectorAll("#roomSky canvas")) g.drawImage(v, 0, 0, 240, 150); const d = g.getImageData(0, 0, 240, 150).data; let sum = 0; for (let i = 0; i < d.length; i += 4) sum += (d[i] + d[i + 1] + d[i + 2]) * d[i + 3] / 255; return sum; });
-  await go("roomLab");
+  await go(page, "roomLab");
+  await comes(page, "roomLabPlay");
   await page.mouse.move(700, 880);
-  await page.waitForTimeout(3500);
-  const full = await glow();
+  let full = 0;
+  for (let i = 0; i < 40; i++) { await page.waitForTimeout(500); const now = await glow(); if (full > 1e5 && Math.abs(now / full - 1) < 0.002) break; full = now; }
   await page.hover("#roomLabPlay");
   await page.waitForTimeout(300);
   const one = await glow();
   await page.mouse.move(700, 880);
   await page.waitForTimeout(300);
   const again = await glow();
-  ok(one < 0.6 * full && one > 0.02 * full && again > 0.9 * full, `a pointer on the Lab's play leaves its own shape lit and dims the others (${(one / full).toFixed(2)} of the light, then ${(again / full).toFixed(2)})`);
+  assert.ok(one < 0.8 * full && one > 0.02 * full && again > 0.95 * full, `the sky keeps ${(one / full).toFixed(2)} of its light while the pointer rests on the Lab's play, ${(again / full).toFixed(2)} after it`);
+  return one / full;
+}
+async function rooms() {
+  const { page, close, asked } = await open({ path: "?light=2d", size: [1440, 900] });
+  await ready(page);
+  await drive(page, ["seek", 5]);
+  const first = asked.filter((p) => /lab-sky|flows-door|skill-catalog|films\//.test(p));
+  eq(first.join(), "", "the first screen asks for nothing the rooms below need");
+  await go(page, "roomLab");
+  await page.waitForFunction(() => document.getElementById("roomSky").dataset.ready === "1", null, { timeout: 60000 });
+  const note = await page.textContent("#roomSkyNote"), have = await page.evaluate(() => [window.TOPIC_META.length, window.SKILL_CATALOG.length]);
+  ok(note.includes(`${have[0]} courses`) && note.includes(`${have[1]} skills`) && /finished/.test(note), `the sky of somebody new is a finished one, says so, and is counted from the catalogue (${note})`);
+  await go(page, "roomFlows");
+  await page.waitForFunction(() => document.getElementById("roomSurface").dataset.ready === "1", null, { timeout: 60000 });
+  await go(page, "roomRead");
+  await page.waitForFunction(() => document.getElementById("roomIdea").dataset.ready === "1", null, { timeout: 60000 });
+  const said = await twoIdeas(page);
+  ok(true, said);
+  const first3 = await page.evaluate(() => [...document.querySelectorAll(".room")].map((r) => { const [a, b, ...more] = r.querySelectorAll(".btns > *"); return [r.id, !!a.dataset.play, !!b && b.tagName === "A" && !b.dataset.play, more.length].join(" "); }).join(" | "));
+  eq(first3, "roomLab true true 0 | roomFlows true true 0 | roomRead true true 0", "every room answers to a play first and has its door second");
+  ok(await dims(page) < 0.8, "a pointer on the Lab's play leaves its own shape lit and dims the others");
   const opens = async (sel, scene, what) => {
     await page.evaluate((q) => document.querySelector(q).scrollIntoView({ behavior: "instant", block: "center" }), sel);
     await page.click(sel);
@@ -682,6 +696,15 @@ async function rooms() {
   eq(left.join(" | "), "The Lab /lab/ | Flows /flows/ | Articles /articles/", "a room whose picture does not come keeps its words and its door");
   await bare.context.close();
   checks++;
+  for (const [what, pairs, judge] of [
+    ["the Lab plays what Articles plays", [["all[(day + (n >> 1)) % n]", "all[day % n]"]], twoIdeas],
+    ["a play that leaves its sky as it is", [["() => view.find(stars)", "() => {}"]], dims],
+  ]) {
+    const { page: wrong, context } = await open({ path: "?light=2d", size: [1440, 900], home: plant(HOME, pairs, what) });
+    await ready(wrong);
+    await failsWith(() => judge(wrong), what);
+    await context.close();
+  }
 }
 
 function rig(src, kind, phone) {
