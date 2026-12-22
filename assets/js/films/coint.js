@@ -188,7 +188,7 @@
       const half = fixed(s.home.half, 1) + " days";
       return s.held ? "A gap of " + fixed(s.z, 1) + " is " + fixed(s.z / 2, 1) + " after " + half + ", on average." : "On average, half of a gap closes in " + half + ".";
     },
-    note: (s) => (s.held ? "Wide or narrow, a gap loses the same share of itself every day." : "Estimated: a gap keeps " + fixed(s.home.rho, 2) + " of itself from one day to the next."),
+    note: (s) => (s.held ? "On average, wide or narrow, a gap loses the same share every day." : "Estimated: a gap keeps " + fixed(s.home.rho, 2) + " of itself from one day to the next."),
     draw(p, s, b) {
       const X = dayX(b), f = clamp(s.flat, 0, 1), mid = b.y + b.h / 2, Y0 = plane(b, span(s.lead, s.free)), Y1 = level(s, b);
       const top = Array.from(s.lead, (v, t) => mix(Y0(v), Y1(s.gap[t]), f)), low = Array.from(s.tied, (v) => mix(Y0(v), mid, f));
@@ -205,7 +205,8 @@
       const at = up ? Math.max(b.y + least, Math.min(hy + 8, free)) : hy;
       if (h !== null) p.label("half", from, at, "half after " + fixed(h, 1) + " days", { align: right ? "r" : "l", up, mid: !up, tone: "ice", k: on });
       const aside = x0 + (right ? near : -near), room = b.W > 2000 ? 42 : 28, beside = clear(top, X, right ? aside : aside - room, right ? aside + room : aside, up);
-      p.label("wide", aside, up ? Math.min(y0, beside - 11) : Math.max(y0, beside + 11), fixed(s.z, 1), { align: right ? "l" : "r", mid: true, fig: true, k: s.go });
+      const stand = up ? Math.min(y0, beside - 11) : Math.max(y0, beside + 11);
+      p.label("wide", aside, stand, fixed(s.z, 1), { align: right ? "l" : "r", mid: true, fig: true, k: s.go * clamp(1 - Math.abs(stand - y0) / 12, 0, 1) });
       const calm = quiet(top, X, mid, b.W > 2000 ? 62 : 44);
       if (calm) p.label("zero", calm.x, mid + (calm.up ? -5 : 5), "no gap", { align: "c", up: calm.up, quiet: true, k: clamp(f * 4 - 3, 0, 1) });
       ends(p, b);
