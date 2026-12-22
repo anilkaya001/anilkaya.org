@@ -83,7 +83,7 @@ const PLANTS = [
   ["lights that land before they are counted", "s.count = clamp(Math.round(s.land - AIR), 1, N)", "s.count = clamp(Math.round(s.land * 1.2), 1, N)"],
   ["shorter waits counted as longer", "`${pct(Math.exp(-s.mark / MEAN))} of all", "`${pct(1 - Math.exp(-s.mark / MEAN))} of all"],
   ["a finger that forgets the square", "line(box, 0, SPAN).back(x) - MEAN)) ** 2", "line(box, 0, SPAN).back(x) - MEAN)) ** 1"],
-  ["averages beyond the frame heaped at its edge", "out = g.v[k] >= SPAN; if", "out = false; if"],
+  ["averages beyond the frame heaped at its edge", "out = g.v[k] >= SPAN;", "out = false;"],
 ];
 const alive = [];
 for (const [name, from, to] of PLANTS) { let bad; try { bad = judge(bootFilm(FILM, [[from, to]])); } catch (e) { if (e.code === "ERR_ASSERTION" && /no longer applies/.test(e.message)) throw e; bad = [String(e.message)]; } if (!bad.length) alive.push(name); }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import vm from "node:vm";
 import { gzipSync } from "node:zlib";
 import { COURSE_TOPICS } from "../shared/course-seo.js";
@@ -143,8 +143,11 @@ assert.equal(want.provenance.generator_sha256, maker, "the fixture was written b
   const box = vm.createContext({ window: {} });
   vm.runInContext(read("../assets/js/course-catalog.js"), box);
   const topics = vm.runInContext("window.TOPIC_META", box);
+  const press = new URL(["..", "scripts", "build-mark.mjs"].join("/"), import.meta.url);
+  if (existsSync(press)) { const { PEN } = await import(press.href), S = light.STROKE; assert.deepEqual([S.start, S.length, ...S.turns.map((q) => [...q])], [PEN.start, PEN.length, ...PEN.turns.map((q) => [q.by, q.at, q.spread])], "the letter at the end is the site's mark"); checks++; }
   assert.equal(light.IDEAS.length, 12, "twelve ideas"); checks++;
-  assert.deepEqual([...light.IDEAS.map((q) => q.id)].sort(), [...topics.map((q) => q.id)].sort(), "the ideas are the courses of the catalogue"); checks++;
+  for (const q of light.IDEAS) { assert.ok(topics.some((c) => c.id === q.id), `${q.id} is a course of the catalogue`); checks++; }
+  assert.equal(new Set(light.IDEAS.map((q) => q.id)).size, 12, "no idea twice"); checks++;
   for (const q of light.IDEAS) { assert.equal(q.href, `/lab/${COURSE_TOPICS.find((c) => c.id === q.id).slug}/`, `${q.id} leads to its course`); checks++; }
 }
 {

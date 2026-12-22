@@ -14,16 +14,19 @@ const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta n
 
 const browser = await launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 
+const LAST = new Map(), run = async (name, o) => { try { return await STEPS[name](o); } catch (e) { return [`${name} stopped: ${String(e.message).split("\n")[0]} at ${(/light-render\.mjs:(\d+)/.exec(e.stack) || [])[1]} ${[...LAST.values()].flat().slice(0, 3).join(" ")}`]; } };
+
 async function open(o = {}) {
   const [width, height] = SIZES[o.size || "phone"], asks = [], errors = [];
   const context = await browser.newContext({ viewport: { width, height }, hasTouch: !!o.touch, isMobile: !!o.touch, reducedMotion: o.reduced ? "reduce" : "no-preference" }), page = await context.newPage();
+  if (o.flat) await page.addInitScript(() => { const was = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (kind, ...a) { return kind === "webgl2" ? null : was.call(this, kind, ...a); }; });
   page.on("pageerror", (e) => errors.push(String(e.message)));
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
   await page.route("**/*", async (route) => {
     const u = new URL(route.request().url());
     if (u.origin !== HOST) return route.abort();
     if (!u.pathname.startsWith("/assets/")) return route.fulfill({ contentType: "text/html", body: PAGE });
-    if (!u.pathname.endsWith(".woff2")) asks.push(u.pathname + u.search);
+    if (/\.(js|css)$/.test(u.pathname)) asks.push(u.pathname + u.search);
     let body;
     try { body = readFileSync(new URL("." + u.pathname, ROOT)); } catch { return route.fulfill({ status: 404, body: "" }); }
     for (const [from, to] of (o.patch && o.patch[u.pathname]) || []) body = Buffer.from(String(body).replace(from, () => to));
@@ -32,6 +35,7 @@ async function open(o = {}) {
   await page.goto(HOST + "/a/page" + (o.hash || ""), { waitUntil: "load" });
   await page.waitForFunction(() => window.Light);
   if (o.accept !== false) await page.evaluate(() => Light.accept(true));
+  LAST.set(o, errors);
   return { page, context, asks, errors };
 }
 const shown = (page) => page.waitForFunction(() => { const d = document.querySelector("dialog.fm"); return d && d.dataset.state === "on"; }, null, { timeout: 60000 });
@@ -69,6 +73,8 @@ const STEPS = {
         t(got.live.includes(want.say) && got.live.includes(want.figure), `${id} ${i + 1}: a screen reader hears the finished picture once`);
       }
     }
+    await page.mouse.move(200, 500); await page.mouse.wheel(0, 700); await page.keyboard.press("PageDown"); await page.waitForTimeout(300);
+    t((await page.evaluate(() => scrollY)) === 0, "the page behind does not scroll away");
     await page.keyboard.press("Escape");
     const after = await page.evaluate(() => ({ gone: !document.querySelector("dialog"), back: document.activeElement && document.activeElement.id }));
     t(after.gone && after.back === "go", "Escape closes it and gives the focus back");
@@ -203,7 +209,8 @@ const STEPS = {
     t((await state(page)).film === "panel" && (await state(page)).picture === "slide", "an address opens a film at a picture");
     const want = OWN.panel.text("slide"), got = await words(page);
     t(got.figure === want.figure && got.say === want.say, "with reduced motion the finished picture stands at once: " + got.figure);
-    t((await page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running").length)) === 0, "and nothing on the page moves");
+    const moves = await page.evaluate(() => [...document.querySelectorAll("dialog.fm, dialog.fm *")].flatMap((e) => ["", "::before"].map((q) => [e.className, getComputedStyle(e, q)])).filter(([, c]) => c.animationName !== "none" || c.transitionDuration.split(", ").some((v) => v !== "0s")).map(([n]) => n));
+    t(!moves.length, "and nothing on the page moves: " + [...new Set(moves)].join());
     await installClock(page);
     await tick(page, 20000);
     t((await state(page)).picture === "slide", "no picture turns by itself");
@@ -218,12 +225,33 @@ const STEPS = {
     t((await page.evaluate(() => location.hash)) === "", "closing clears the address");
     t(!errors.length, "no error: " + errors.slice(0, 2).join(" "));
     await context.close();
-    if (o.patch) return bad;
-    const plain = await open({ accept: false });
-    await play(plain.page);
-    const s = await plain.page.evaluate(() => Light.seek(1, 1e5)), m = await lit(plain.page, { x: 0, y: 300, width: 390, height: 420 });
-    t(!s.live && m > 400 && (await words(plain.page)).figure === OWN.ols.text("squares").figure, `without a graphics card the finished pictures are drawn all the same: ${m} lit points`);
-    await plain.context.close();
+    return bad;
+  },
+  async plain(o) {
+    const bad = [], t = (c, m) => { checks++; if (!c) bad.push(m); }, shots = [];
+    for (const flat of [false, true]) {
+      const { page, context, errors } = await open({ ...o, size: "phone", flat });
+      await play(page, "iv2sls");
+      if (flat) t((await words(page)).figure === OWN.iv2sls.text("hidden").figure, "a film that cannot be animated opens as its finished pictures");
+      for (const i of [1, 3]) {
+        const s = await page.evaluate((k) => Light.seek(k, 1e5), i);
+        t(s.live === !flat && s.figure === OWN.iv2sls.text(i).figure, `${flat ? "without" : "with"} a graphics card picture ${i + 1} says ${s.figure}`);
+        await page.evaluate(() => new Promise((q) => setTimeout(q, 900)));
+        shots.push((await page.screenshot()).toString("base64"));
+      }
+      if (flat) for (const [i, k] of [[2, 0], [4, 1]]) {
+        const [mean, most] = await page.evaluate(async ([a, b]) => {
+          const read = async (s) => { const m = await createImageBitmap(new Blob([Uint8Array.from(atob(s), (q) => q.charCodeAt(0))], { type: "image/png" }), { resizeWidth: 39, resizeHeight: 84, resizeQuality: "high" }), c = new OffscreenCanvas(39, 84).getContext("2d"); c.drawImage(m, 0, 0); return c.getImageData(0, 0, 39, 84).data; };
+          const x = await read(a), y = await read(b);
+          let sum = 0, top = 0;
+          for (let j = 0; j < x.length; j++) { const d = Math.abs(x[j] - y[j]); sum += d; top = Math.max(top, d); }
+          return [sum / x.length, top];
+        }, [shots[k], shots[k + 2]]);
+        t(mean < 1.2 && most < 40, `picture ${i} is the same light either way: ${mean.toFixed(2)} in the mean, ${most} at most`);
+      }
+      t(!errors.length, "no error: " + errors.slice(0, 2).join(" "));
+      await context.close();
+    }
     return bad;
   },
   async fit(o) {
@@ -240,17 +268,20 @@ const STEPS = {
             await new Promise((q) => requestAnimationFrame(() => requestAnimationFrame(q)));
             const box = (e) => { const q = e.getBoundingClientRect(); return [q.left, q.top, q.right, q.bottom, (e.textContent || "").slice(0, 28)]; }, d = document.querySelector("dialog.fm"), W = innerWidth, H = innerHeight;
             const tags = [...d.querySelectorAll(".fm-tag")].filter((e) => !e.dataset.gone && Number(getComputedStyle(e).opacity) > 0.02).map(box), say = d.querySelector(".fm-say"), kids = say.hidden ? [] : [...say.children].filter((e) => e.textContent), last = kids.length ? Math.max(...kids.map((e) => e.getBoundingClientRect().bottom)) : 0, right = kids.length ? Math.max(...kids.map((e) => { const q = document.createRange(); q.selectNodeContents(e); return q.getBoundingClientRect().right; })) : 0;
-            const hint = d.querySelector(".fm-hint"), low = hint.textContent ? hint.getBoundingClientRect().top : H, hits = [];
+            const hint = d.querySelector(".fm-hint"), room = document.createRange(), hits = [];
+            room.selectNodeContents(hint);
+            const h = hint.textContent ? room.getBoundingClientRect() : { left: 0, right: 0, top: H, bottom: H }, meets = (q) => q[3] > h.top + 1 && q[1] < h.bottom - 1 && q[0] < h.right + 6 && q[2] > h.left - 24;
             tags.forEach((a, k) => tags.slice(k + 1).forEach((b) => { if (Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 0.5 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 2) hits.push(a[4] + " / " + b[4]); }));
             const split = W > H && H < 520, g = d.querySelector(".fm-grip"), q = g.hidden ? null : g.getBoundingClientRect();
-            return { n: tags.length, out: tags.filter((q) => q[0] < 3 || q[2] > W - 3 || q[1] < 40 || q[3] > low + 1).map((q) => q[4]), hits, cover: tags.filter((q) => (split ? q[0] < right - 1 && q[1] < last - 1 : q[1] < last - 1 && q[0] < right - 1)).map((q) => q[4]), last, split, wide: kids.length ? Math.max(...kids.map((e) => e.scrollWidth - e.clientWidth)) : 0, low: last > H - 8, grip: q ? [q.left + 24, q.top + 24] : null, over: document.documentElement.scrollWidth > W, tall: say.hidden ? 0 : say.getBoundingClientRect().bottom };
+            return { n: tags.length, out: tags.filter((q) => q[0] < 3 || q[2] > W - 3 || q[1] < 40 || q[3] > H - 3 || meets(q)).map((q) => q[4]), hits, cover: tags.filter((q) => (split ? q[0] < right - 1 && q[1] < last - 1 : q[1] < last - 1 && q[0] < right - 1)).map((q) => q[4]), last, split, wide: kids.length ? Math.max(...kids.map((e) => e.scrollWidth - e.clientWidth)) : 0, low: last > H - 8, grip: q ? [q.left + 24, q.top + 24] : null, over: document.documentElement.scrollWidth > W, doors: [...d.querySelectorAll(".fm-last:not([hidden]) :is(a, button)")].map(box), tall: say.hidden ? 0 : say.getBoundingClientRect().bottom };
           });
           t(!got.out.length, `${name}: a label leaves its place: ${got.out.slice(0, 3).join(", ")}`);
           t(!got.hits.length, `${name}: labels meet: ${got.hits.slice(0, 3).join(", ")}`);
           t(!got.cover.length, `${name}: a label covers words: ${got.cover.slice(0, 3).join(", ")}`);
           t(got.wide <= 1 && !got.over && !got.low, `${name}: a sentence runs out of its line`);
           if (got.grip) t(got.grip[0] > 8 && got.grip[0] < SIZES[size][0] - 8 && got.grip[1] > 40 && got.grip[1] < SIZES[size][1] - 30, `${name}: the handle is on the screen (${got.grip.map(Math.round)})`);
-          if (i < n && !got.split) t(r.box[1] >= got.last - 30, `${name}: the picture stays under the words (${Math.round(r.box[1])} against ${Math.round(got.last)})`);
+          if (i === n) t(got.doors.length === 3 && got.doors.every((q) => q[0] >= 0 && q[2] <= SIZES[size][0] && q[1] > r.box[3] && q[3] <= SIZES[size][1]), `${name}: every way on is on the screen, under the letter: ${JSON.stringify(got.doors)}`);
+          t(r.under === 0, `${name}: no light stands in the words: ${r.under}`);
           t(r.box[0] >= -1 && r.box[2] <= SIZES[size][0] + 1 && r.box[3] <= SIZES[size][1], `${name}: every mark is inside the window (${r.box.map(Math.round)})`);
         }
         await page.evaluate(() => Light.close());
@@ -267,12 +298,12 @@ const STEPS = {
     await page.evaluate(() => document.getElementById("poster").scrollIntoView());
     await page.waitForFunction(() => document.getElementById("poster").dataset.film === "on" && document.getElementById("fig").dataset.film === "on", null, { timeout: 30000 });
     await page.waitForFunction(() => { const g = document.querySelector("#fig .fm-grip"); return g && g.classList.contains("is-on"); }, null, { timeout: 60000 });
-    await page.waitForFunction((f) => document.querySelector("#fig .fm-figline b").textContent === f, OWN.ols.text("squares").figure, { timeout: 60000 });
-    const boxes = await page.evaluate(() => { document.getElementById("poster").scrollIntoView(); const r = (id) => { const q = document.querySelector(id).getBoundingClientRect(); return { x: q.left, y: q.top, width: q.width, height: q.height }; }; return { poster: r("#poster .fm-room"), fig: r("#fig .fm-room"), text: document.getElementById("poster").textContent, say: document.querySelector("#fig .fm-figline span").textContent }; });
+    await page.waitForFunction((f) => document.querySelector("#fig .fm-figline span").textContent === f, OWN.ols.text("squares").say, { timeout: 60000 });
+    const boxes = await page.evaluate(() => { document.getElementById("poster").scrollIntoView(); const r = (id) => { const q = document.querySelector(id).getBoundingClientRect(); return { x: q.left, y: q.top, width: q.width, height: q.height }; }; return { poster: r("#poster .fm-room"), fig: r("#fig .fm-room"), text: document.getElementById("poster").textContent, figure: document.querySelector("#fig .fm-figline b").textContent }; });
     t(Math.abs(boxes.poster.width / boxes.poster.height - 1.6) < 0.01 && boxes.text === "", "a poster is sixteen by ten and says nothing");
     const a = await lit(page, boxes.poster), b = await lit(page, boxes.fig);
     t(a > 150 && b > 400, `both are drawn: ${a} and ${b} lit points`);
-    t(boxes.say === OWN.ols.text("squares").say, "a figure in a page says its sentence: " + boxes.say);
+    t(boxes.figure === OWN.ols.text("squares").figure, "a figure in a page prints its number beside its sentence: " + boxes.figure);
     const g = await page.evaluate(() => { const q = document.querySelector("#fig .fm-grip").getBoundingClientRect(); return [q.left + 24, q.top + 24]; });
     await page.mouse.move(...g); await page.mouse.down(); await page.mouse.move(g[0], g[1] + 25); await page.mouse.move(g[0], g[1] + 40);
     await page.waitForFunction((f) => document.querySelector("#fig .fm-figline b").textContent !== f, OWN.ols.text("squares").figure, { timeout: 20000 }).catch(() => null);
@@ -296,14 +327,15 @@ const only = process.env.LIGHT_ONLY ? process.env.LIGHT_ONLY.split(",") : null, 
 const lanes = async (n, work) => { await Promise.all(Array.from({ length: n }, async () => { while (work.length) await work.shift()(); })); };
 try {
   const names = only || (plant ? [] : Object.keys(STEPS)), found = {};
-  await lanes(2, names.map((n) => async () => { found[n] = await STEPS[n]({}); }));
-  for (const n of names) assert.deepEqual(found[n], [], n);
+  await lanes(2, names.map((n) => async () => { found[n] = await run(n, {}); }));
+  assert.deepEqual(Object.fromEntries(Object.entries(found).filter(([, bad]) => bad.length)), {}, "the engine in a browser");
   const E = "/assets/js/light.js", C = "/assets/css/film.css", O = "/assets/js/films/ols.js";
   const PLANTS = only ? [] : [
     ["a dialog that is not modal", "opening", { [E]: [["S.el.dlg.showModal();", "S.el.dlg.show();"]] }],
     ["the focus lost on closing", "opening", { [E]: [["if (S.back && S.back.isConnected && S.back.focus) S.back.focus();", ""]] }],
     ["the film loaded with the page", "opening", { [E]: [["  addEventListener(\"hashchange\", ask);", "  addEventListener(\"hashchange\", ask); load(\"ols\");"]] }],
     ["the sentence of another state", "opening", { [E]: [["write(el.say, l.say);", "write(el.say, S.once || (S.once = l.say));"]] }],
+    ["a page that scrolls behind the film", "opening", { [E]: [["for (const type of [\"touchmove\", \"wheel\"]) el.dlg", "for (const type of [\"touchmove\"]) el.dlg"]] }],
     ["a control too small for a finger", "opening", { [C]: [[".fm-b { width: 44px; height: 44px;", ".fm-b { width: 32px; height: 32px;"]] }],
     ["a pause that does not stop the time", "playing", { [E]: [["stand = S.held || S.paused || S.grab || S.stay", "stand = S.held || S.grab || S.stay"]] }],
     ["a held picture that runs on", "playing", { [E]: [["stand = S.held || S.paused || S.grab || S.stay", "stand = S.paused || S.grab || S.stay"]] }],
@@ -313,19 +345,21 @@ try {
     ["a figure that waits for the finger to leave", "finger", { [E]: [["if (S.pic.id !== \"end\") speak(S.pic, S.run.s);", "if (S.pic.id !== \"end\" && !S.grab) speak(S.pic, S.run.s);"]] }],
     ["a touched picture that turns by itself", "finger", { [E]: [["if (what === \"drop\" || what === \"key\") { S.stay = true;", "if (what === \"drop\" || what === \"key\") { S.stay = false;"]] }],
     ["arrows that turn the page from the handle", "finger", { [E]: [["e.preventDefault(); e.stopPropagation();\n      this.el.dataset.used", "e.preventDefault();\n      this.el.dataset.used"]] }],
-    ["a line that does not swing home", "finger", { [O]: [["step: 0.05, back: true,", "step: 0.05,"]] }],
-    ["a drag that eats the next tap", "flick", { [E]: [["el.dlg.addEventListener(\"touchmove\", (e) => { if (!e.target.closest(\".fm-text\")) e.preventDefault(); }, FIRM);", ""]] }],
+    ["a line that does not swing home", "finger", { [O]: [["max: 1, step: 0.05, back: true, label: \"Slope of the line\"", "max: 1, step: 0.05, label: \"Slope of the line\""]] }],
+    ["a drag that eats the next tap", "flick", { [E]: [["for (const type of [\"touchmove\", \"wheel\"]) el.dlg", "for (const type of [\"wheel\"]) el.dlg"]] }],
     ["pictures that turn under reduced motion", "still", { [E]: [["const calm = () => REDUCED.matches || !S.lens.live;", "const calm = () => false;"]] }],
+    ["words that glide under reduced motion", "still", { [C]: [[":is(.fm, .fm-fig-host) :is(.fm-say > *, .fm-tag, .fm-grip, .fm-top, .fm-hint) { transition: none !important; }", ""]] }],
     ["a deck that stops at the start of its story", "still", { [E]: [["S.ms = Number.isFinite(S.run.T) ? S.run.T : 1e9;", "S.ms = 0;"]] }],
-    ["labels on top of each other", "fit", { [O]: [["p.label(\"least\", c.col - wide - 14, base - least,", "p.label(\"least\", c.col - wide - 14, base - least,"], ["{ align: \"c\" }).label(\"least\"", "{ align: \"c\" }).label(\"twice\", box.x, box.foot, \"their sum\", {}).label(\"thrice\", box.x + 4, box.foot + 3, \"their sum\", {}).label(\"least\""]] }],
-    ["a picture that climbs into the words", "fit", { [E]: [["y = split ? top : Math.max(least, words + (phone ? 18 : 18))", "y = split ? top : top"]] }],
+    ["halos drawn as flat discs", "plain", { [E]: [["v = e * (s1 / Math.sqrt(a2 + s1 * s1) - s0 / Math.sqrt(a2 + s0 * s0)) / a2 * steps(far, far * 0.55, r)", "v = e * 0.4"]] }],
+    ["labels on top of each other", "fit", { [O]: [["p.label(\"sum\", c.col, box.foot, \"their sum\", { align: \"c\" })", "p.label(\"twice\", c.col - 9, box.foot + 4, \"their sum\", { align: \"c\" }).label(\"sum\", c.col, box.foot, \"their sum\", { align: \"c\" })"]] }],
+    ["a picture that climbs into the words", "fit", { [E]: [["y = split ? 86 : Math.max(least, words + 18)", "y = split ? 86 : top"]] }],
     ["a poster that loads at once", "figures", { [E]: [["if (!list[list.length - 1].isIntersecting || T.seen) return;", "if (T.seen) return;"]] }],
     ["a figure deaf to the finger", "figures", { [E]: [["room.addEventListener(\"pointerdown\"", "grip.el.style.pointerEvents = \"none\"; room.addEventListener(\"nothing\""]] }],
     ["a stage that never rests", "figures", { [E]: [["if (paint(t, true) === false) { awake = false; last = 0; return; }", "paint(t, true);"]] }],
   ].filter(([title]) => !plant || plant.test(title));
   for (const [name, , patch] of PLANTS) for (const [file, edits] of Object.entries(patch)) for (const [from] of edits) assert.equal(readFileSync(new URL("." + file, ROOT), "utf8").split(from).length, 2, `the planted build "${name}" no longer applies exactly once to ${file}: ${from}`);
   const alive = [];
-  await lanes(2, PLANTS.map(([name, step, patch]) => async () => { const bad = await STEPS[step]({ patch, sizes: ["desk"], films: ["ols"] }).catch((e) => [String(e.message)]); if (!bad.length) alive.push(name); }));
+  await lanes(2, PLANTS.map(([name, step, patch]) => async () => { const bad = await run(step, { patch, sizes: ["desk"], films: ["ols"] }); if (!bad.length) alive.push(name); }));
   assert.deepEqual(alive, [], "planted wrong builds that passed");
   console.log(`\u2713 light-render: ${checks} assertions \u2014 ${FILMS.length} films open on one press, say what their numbers say, stop, turn and answer a finger in the same frame, stand finished under reduced motion and keep every label clear at five sizes, ${PLANTS.length} planted wrong builds caught`);
 } finally {
