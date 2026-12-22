@@ -228,7 +228,7 @@
     S.paints++;
     seat();
     root.toggleAttribute("data-in", z > 1.02);
-    off($("fldAll"), Math.abs(z - 1) < 0.02 && Math.abs(S.cam.x) < 1 && Math.abs(S.cam.y) < 1);
+    off($("fldAll"), Math.abs(z - 1) < 0.02 && Math.abs(S.cam.x) < 1 && Math.abs(S.cam.y) < 1 && S.group < 0);
     off($("fldIn"), z >= M.ZOOM_MAX - 0.01);
     off($("fldOut"), z <= M.ZOOM_MIN + 0.01);
   }
@@ -593,7 +593,7 @@
       if (e.defaultPrevented || e.altKey || e.metaKey || e.ctrlKey || document.querySelector("dialog[open], :popover-open")) return;
       const el = document.activeElement, typing = el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)), away = S.cam.z > 1.02 || Math.abs(S.cam.x) > 1 || Math.abs(S.cam.y) > 1;
       if (e.key === "Escape" && !typing) {
-        if (S.view === "map" && away) { e.preventDefault(); whole(); } else if (S.sel >= 0) { e.preventDefault(); select(-1); if (S.view === "map") cursor.focus({ preventScroll: true }); }
+        if (S.view === "map" && (away || S.group >= 0)) { e.preventDefault(); whole(); } else if (S.sel >= 0) { e.preventDefault(); select(-1); if (S.view === "map") cursor.focus({ preventScroll: true }); }
       } else if (e.key === " " && !typing && (el === document.body || plane.contains(el)) && S.view === "map" && S.session) { e.preventDefault(); play(!S.playing); }
       else if (!typing && S.field && /^[a-z]$/i.test(e.key) && (el === document.body || root.contains(el))) { e.preventDefault(); seek(e.key); }
     });

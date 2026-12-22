@@ -513,7 +513,10 @@ async function judgeGroups(browser, opts = {}) {
   say(s.view === "map" && s.cam.z >= 2.9 && own.every((l) => l.x > 0 && l.y > 0 && l.x < box[0] && l.y < box[1]), "groups: a press shows the group whole on the map: " + JSON.stringify([s.view, s.cam.z, lead.name, own.length]));
   say(dimmest > loudest * 1.2, "groups: and its lights stand out from all the others: " + [dimmest.toFixed(2), loudest.toFixed(2)]);
   say(note === lead.name + " and peers: median " + lead.sign(lead.v) + ", " + (lead.n < lead.of ? whole(lead.n) + " of " + whole(lead.of) + " read" : whole(lead.of) + " names") + ".", "groups: a line on the map says which group it is and where it stands: " + note);
-  await page.click("#fldAll");
+  await goHash(page, "#lens=premium&z=1&c=0,0");
+  await page.waitForTimeout(300);
+  await settle(page);
+  say(await page.evaluate(() => { const b = document.getElementById("fldAll"), open = !b.disabled; b.click(); return open; }), "groups: a lit group has its way back from the whole field too");
   await page.waitForTimeout(900);
   await settle(page);
   say((await text(page, "fldNotes")) === "" && Math.max(...(await lights(page)).filter((_, i) => P.g[i] !== lead.k).map((l) => l.alpha)) > 0.9, "groups: the whole field lets the group go: " + (await text(page, "fldNotes")));
@@ -706,6 +709,7 @@ try {
       ["a name between its own light and a brighter one", "flows-field-ink.js", [[", lit: look.glow[i] > 0.05 }", " }"]], inLens("vol", "reports"), /light that is not its own/],
       ["a group's median cut at the pane's edge", "flows-field-panels.js", [["min: 96, w: \"minmax(96px, 1fr)\"", "min: 130, w: \"minmax(130px, 1fr)\""], ["min: 58, p: 1 }", "min: 58 }"]], judgeGroups, /stands whole inside the pane/],
       ["a pressed group lost in the crowd", "flows-field.js", [["S.group >= 0 ? new Set(f.groups[S.group].m) : null, sized", "null, sized"]], judgeGroups, /stand out from all the others/],
+      ["a lit group without its way back", "flows-field.js", [[" && Math.abs(S.cam.y) < 1 && S.group < 0);", " && Math.abs(S.cam.y) < 1);"]], judgeGroups, /its way back/],
       ["a group's line left behind", "flows-field.js", [["const whole = () => { leave(); fly(", "const whole = () => { fly("]], judgeGroups, /lets the group go/],
       ["a group's press that shows another place", "flows-field.js", [["ring(k); if (to) fly(to); };", "ring(k); };"]], judgeGroups, /group whole on the map/],
       ["a bar without its day", "flows-field.js", [["day: F.day(S.session.day) }", "day: \"\" }"]], judgeReplay, /which day it holds/],
