@@ -94,6 +94,8 @@
 .mk-list { flex: 1; min-width: 0; min-height: 0; }
 .mk-more { flex: none; align-self: flex-end; min-height: 18px; margin-bottom: -8px; }
 .mk-more[hidden] { display: none; }
+.flows-body[data-lux="1"] .mk-more { padding: 0 6px; margin-right: -4px; }
+.flows-body[data-lux="1"] :is(.mk-more, .mk-basis):focus-visible { outline-offset: -2px; }
 .mk-ind { flex: none; width: 8px; }
 .lx-tk.is-kid { color: var(--label-2); font-weight: 400; }
 .mk-basis { display: none; margin-left: 6px; }

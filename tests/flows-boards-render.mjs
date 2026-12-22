@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import assert from "node:assert/strict";
 import { launch } from "./lib/browser.mjs";
-import { build, openPage, SEVEN, gate, turns, portrait, parted, places, shifts } from "./lib/bench-world.mjs";
+import { build, openPage, SEVEN, gate, turns, portrait, parted, places, shifts, cutRings } from "./lib/bench-world.mjs";
 import { luxRead, readWith, luxFaults, settled } from "./lib/lux-audit.mjs";
 import { audit, focusAudit } from "./lib/design2-audit.mjs";
 
@@ -164,6 +164,8 @@ const laws = (extra = []) => async (page, t) => {
   await settled(page, { tries: 8, gap: 250 });
   const read = await page.evaluate(luxRead, readWith()), base = await page.evaluate(audit), focus = await page.evaluate(focusAudit, 14), bad = luxFaults(read, base).filter((x) => !extra.some((re) => re.test(x))).concat(focus.bad.map((x) => "NO FOCUS RING: " + x));
   t(bad.length === 0, "the design's rules hold", bad.slice(0, 4));
+  const cut = await cutRings(page, "#bd");
+  t(cut.length === 0, "a focus ring is drawn whole inside its pane", cut.slice(0, 4));
 };
 
 const zOf = (x) => { const l = T.live.get(x); return l.chg / (l.iv30p / Math.sqrt(252)); };
@@ -357,6 +359,7 @@ const PLANTED = [
   ["the field deaf to the premium that lands late", B, "D.uni && D.uni.generatedAt, ", "", "/flows/long/", [either("long", true)], /whichever read lands last/, () => ({ size: "wide", hold: turns(false), wait: false })],
   ["a ready list shown before the reader's own", B, 'S.view !== "watch" || S.told || !document.getElementById("fxMember")', "true", "/flows/watch/", [whose], /own list before it shows/, () => ({ ...mine, hold: boardsFirst(), wait: false })],
   ["a waiting list taller than the names it will hold", "/assets/css/flows-lux-board.css", "var(--names, 9) * 146px + 28px", "var(--names, 9) * 146px + 260px", "/flows/watch/", [arrived], /keeps its places/, () => ({ ...mine, size: "phone", hold: gate(/^(?!me\/)/), wait: false })],
+  ["a focus ring cut by the list's edge", "/assets/css/flows-lux-board.css", ".bd-body .lx-ts:focus-visible { outline-offset: 0; }", ".bd-body .lx-ts:focus-visible { outline-offset: 2px; }", "/flows/long/", [laws()], /ring is drawn whole/],
   ["a failed page with no way back", B, 'h("button", { type: "button", class: "lx-btn", onclick: () => { for (const k of Object.keys(FEEDS)) { D[k] = undefined; take(k); } silent(); } }, "Try again")', "", "/flows/long/", [quiet("The boards could not be read.", true)], /asked for again/, { fail: /^(board|scoretrack)/, wait: false }],
 ];
 

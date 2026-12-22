@@ -53,6 +53,7 @@
 .lx-tr:hover > .bd-more, .bd-more:focus-visible, .bd-more[aria-expanded="true"], .bd-strips .bd-more { opacity: 1; }
 .bd-more[aria-expanded="true"] { rotate: 180deg; }
 .bd-more:focus-visible { outline: var(--focus-ring); outline-offset: -2px; border-radius: var(--lx-r-cell); }
+.flows-body[data-lux="1"] .bd-body .lx-ts:focus-visible { outline-offset: 0; }
 .bd-mv { color: var(--label-3); font: var(--lx-f-micro); font-style: normal; font-variant-numeric: tabular-nums; }
 .lx-table[data-fresh="few"] .bd-mv[data-new] { color: var(--ice); }
 .bd-g { font-style: normal; }
