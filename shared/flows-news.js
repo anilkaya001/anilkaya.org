@@ -1,5 +1,6 @@
 import { rowsOf as unwrapVendorRows } from "./flows-rows.js";
 import { VENDOR_BASE_DEFAULT } from "./flows-vendor-core.js";
+import { headlineOf } from "./flows-headline.js";
 
 const text = (v) => (typeof v === "string" && v.trim() ? v.trim() : null);
 
@@ -19,14 +20,15 @@ const uniq = (list, f) =>
 
 export function newsFields(row) {
   if (!row || typeof row !== "object") return null;
-  const headline = text(row.headline);
+  const said = headlineOf(row.headline);
+  const headline = said.text;
   if (headline === null) return null;
   const createdAt = text(row.created_at);
   const parsed = createdAt === null ? NaN : Date.parse(createdAt);
   const createdAtMs = Number.isFinite(parsed) ? parsed : null;
   return {
     headline,
-    source: newsSource(row.source),
+    source: newsFromWire(row) ? newsSource(row.source) : said.outlet || newsSource(row.source),
     createdAt, createdAtMs,
     major: row.is_major === null || row.is_major === undefined ? null : Boolean(row.is_major),
     sentiment: text(row.sentiment),

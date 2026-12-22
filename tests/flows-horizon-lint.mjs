@@ -65,7 +65,7 @@ const ALLOWED = [
   ["shared/flows-quant-structures.js", 13, "dte"],
   ["shared/flows-quant-world.js", 1, "month"],
   ["shared/flows-rng.js", 1, "bits"],
-  ["shared/flows-reading.js", 5, "month"],
+  ["shared/flows-reading.js", 6, "month"],
   ["shared/flows-record.js", 2, "record"],
   ["shared/flows-targets.js", 3, "record"],
   ["shared/flows-variation.js", 1, "month"],

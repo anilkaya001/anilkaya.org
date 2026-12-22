@@ -249,18 +249,18 @@
   const listed = new Set();
   let asking = false;
   const assets = () => window.FlowsUI.asset || null;
-  const firm = (t) => (assets() && assets().name(t)) || "";
+  const firm = (t) => { const a = assets(), n = (a && (a.short ? a.short(t) : plainName(a.name(t)))) || ""; return n.toUpperCase() === t ? "" : n; };
   function names() {
     if (asking || !assets()) return;
     asking = true;
-    assets().load().then(() => { for (const n of listed) if (n.isConnected) n.textContent = plainName(firm(n.dataset.t)); listed.clear(); }).catch(() => {});
+    assets().load().then(() => { for (const n of listed) if (n.isConnected) n.textContent = firm(n.dataset.t); listed.clear(); }).catch(() => {});
   }
 
   function name(node, r, c, o = {}) {
     if (node.lxN === r.t) return;
     node.lxN = r.t;
     const go = node.querySelector(".lx-go"), mark = o.mark !== false && assets() ? assets().mark(r.t, { size: o.size || 18 }) : null;
-    const small = o.firm === false ? null : h("small", { class: "lx-tf", "data-t": r.t }, plainName(r.name || firm(r.t)));
+    const small = o.firm === false ? null : h("small", { class: "lx-tf", "data-t": r.t }, r.name ? plainName(r.name) : firm(r.t));
     node.replaceChildren(...[go, mark, h("b", { class: "lx-tk" }, r.t), small].filter(Boolean));
     if (small && !small.textContent) listed.add(small);
     if (mark || small) names();
@@ -385,5 +385,5 @@
     }),
   };
 
-  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { luxTable: Object.freeze({ table, cell: Object.freeze(cell), put, why, attr, box, ...pure }) }));
+  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { luxTable: Object.freeze({ table, cell: Object.freeze(cell), put, why, attr, box, firm, ...pure }) }));
 })();

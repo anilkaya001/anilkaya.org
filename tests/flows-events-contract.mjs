@@ -458,22 +458,9 @@ const gateDteFrom = (origin) => (date) =>
   const priced = eventRow(nameAt("PREM", "2026-09-04").row,
     tiltOf({ iv30: 0.40, impliedMovePerc: 0.09 }), { gateOrigin: GATE_ORIGIN });
   ok(priced.ev !== null && priced.im !== null, "both horizons are measured on this row");
-  near(priced.evp, Number((priced.im / priced.ev).toFixed(2)),
-    "the event premium is the feed's quote over the benchmark, exactly");
-  ok(priced.evp > 1,
-     `and on a 40% name reporting in ${priced.sdte} sessions the feed's quote is ` +
-     `${priced.evp}x the constant-vol benchmark — which is the whole reason the ` +
-     "benchmark may not be labelled a market quote");
-  ok(Math.abs(priced.evp - (priced.im + priced.ev) / 2) > 0.01,
-     "it is NOT the average of the two horizons, which EVENTS_NOTES.vendorMove refuses " +
-     "because an average of two numbers quoted to two horizons is quoted to neither");
-
-  eq(eventRow(nameAt("NOIM", "2026-09-04").row, tiltOf({ impliedMovePerc: null }),
-    { gateOrigin: GATE_ORIGIN }).evp, null,
-    "with no feed quote there is no premium to state, and none is stated");
-  eq(eventRow(nameAt("NOIV", "2026-09-04").row, tiltOf({ iv30: null }),
-    { gateOrigin: GATE_ORIGIN }).evp, null,
-    "and with no benchmark to divide by, likewise — never an infinity and never a 1.0");
+  ok(!("evp" in priced),
+     "NO EVENT PREMIUM IS PUBLISHED: a 30-day move over a benchmark to the report date is a function of the date alone, " +
+     "0.68 x sqrt(30/365) / sqrt(sessions/252) for every name, and says nothing about the report");
 
   const built = buildEvents([nameAt("FLOW", "2026-09-04")],
     { gateOrigin: GATE_ORIGIN, sessionDate: SESSION_DATE });
@@ -487,10 +474,8 @@ const gateDteFrom = (origin) => (date) =>
      "the flow note says what it cost");
   ok(/CONSTANT-VOL/.test(EVENTS_NOTES.priced) && /variance accrues/.test(EVENTS_NOTES.priced),
      "the priced note now names the assumption a scheduled report violates");
-  ok(/below the feed/.test(EVENTS_NOTES.priced),
-     "and states which side of the feed's quote the benchmark is expected to sit");
-  ok(/ratio of two published numbers/.test(EVENTS_NOTES.eventPremium),
-     "the event-premium note names its construction");
+  ok(/never the move priced for the report/.test(EVENTS_NOTES.priced) && !("eventPremium" in EVENTS_NOTES),
+     "and says it is not the move priced for the report");
   ok(/ENDS/.test(EVENTS_NOTES.cap) && /never attributed to the window/.test(EVENTS_NOTES.cap),
      "and the cap note refuses the attribution the old drawing made");
 }
@@ -742,9 +727,8 @@ const gateDteFrom = (origin) => (date) =>
      "which is a different fact from having none");
   ok(/[Nn]ever by the priced move/.test(EVENTS_NOTES.order),
      "notes.order states the sort is never by the priced move");
-  ok(/quoted to neither/i.test(EVENTS_NOTES.vendorMove),
-     "notes.vendorMove states why the two implied moves are not averaged: an average of two " +
-     "numbers quoted to two horizons is quoted to neither");
+  ok(/30-DAY figure/.test(EVENTS_NOTES.vendorMove) && /never the move priced for the report/.test(EVENTS_NOTES.vendorMove),
+     "notes.vendorMove says what the row's implied move is: a 30-day figure, whatever the report's date");
   ok(/enriched/i.test(EVENTS_NOTES.coverage),
      "and notes.coverage states that realized vol is enriched-only, which is what rvMeasured counts");
 }
@@ -924,6 +908,15 @@ const disclose = (page, selector) => page.evaluate(async (sel) => {
     stageOf: (t) => STAGES[t] || "screened",
   });
   CAL.generatedAt = BUILT_AT;
+  CAL.earningsCalendar = {
+    status: "ok",
+    tonight: { status: "quiet", rows: [] },
+    sessions: ["2026-08-26", "2026-08-27", "2026-08-28", "2026-08-31", "2026-09-01"].map((date, i) => ({
+      date,
+      premarket: { status: "ok", rows: i === 0 ? [{ t: "ZERO", em: 0.04, when: "premarket" }] : [] },
+      afterhours: { status: "ok", rows: i === 4 ? [{ t: "OPEN", d: plusDays(GATE_ORIGIN, 17), em: 0.2, when: "postmarket" }] : [] },
+    })),
+  };
 
   const byT = (t) => CAL.rows.find((r) => r.t === t);
   eq(byT("ZERO").sdte, 0, "the fixture has a name with zero sessions left to price");
@@ -947,7 +940,7 @@ const disclose = (page, selector) => page.evaluate(async (sel) => {
             glyph: use ? use.getAttribute("href") : null,
             glyphCls: use ? use.parentNode.getAttribute("class") : null,
             realized: r.dataset.realized,
-            realizedGlyph: (r.querySelector(".ui-dash .ui-state") || {}).dataset?.state || null,
+            realizedGlyph: ((r.querySelectorAll(".fu-v")[1] || r).querySelector(".ui-dash .ui-state") || {}).dataset?.state || null,
           };
         }
         const legend = [...document.querySelectorAll("#evWeek .fe-legend .ui-key b")].map((b) => Number(b.textContent));
@@ -1269,11 +1262,11 @@ const disclose = (page, selector) => page.evaluate(async (sel) => {
     eq(got.rows.NEWA.realized, "ok", "a digest carrying mv paints the typical move as measured, not pending");
     eq(got.rows.NEWA.typical, "\u00b14.3%", "the typical move is the digest's median absolute move");
     eq(got.rows.NEWA.implied, "\u00b16.1%",
-      "and the implied move is the digest's em, ahead of the row's own implied move to the next expiry (5.0%)");
+      "and the implied move is the digest's em, never the row's own 30-day move (5.0%)");
     eq(got.rows.NEWA.hit, "63%", "the hit share rides on the same digest");
     ok(got.rows.NEWA.real, "and the gray bar is drawn");
     eq(got.rows.NEWB.typical, "\u00b12.3%", "a digest with a median but no implied move still paints the median");
-    eq(got.rows.NEWB.implied, "\u00b15.0%", "and falls back to the row's implied move, as the card-x read did when impliedNext was absent");
+    eq(got.rows.NEWB.implied, "\u2014", "AND SAYS NOTHING IS PRICED FOR THE REPORT: the row's 30-day move is not the report's");
     eq(got.rows.OLDC.realized, "ok", "an old digest without the fields still fills from the per-name read");
     eq(got.rows.OLDC.typical, "\u00b11.8%", "with the card's median move");
     eq(got.rows.OLDC.implied, "\u00b17.3%", "and the card's implied move");

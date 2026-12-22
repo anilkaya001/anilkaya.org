@@ -35,7 +35,7 @@
   const take = (key) => read(FEEDS[key] || OWN[key]).catch((e) => ({ __unreadable: true, __reason: String(e && e.message) })).then((b) => land(key, b));
 
   const href = (t) => "/flows/ticker/?t=" + encodeURIComponent(t);
-  const firm = (t) => (UI.asset && UI.asset.name(t)) || "";
+  const firm = (t) => T.firm(t), called = (t) => [UI.asset && UI.asset.name(t), firm(t)].filter(Boolean).join(" ");
   const centile = (v) => (v === null ? null : F.int(v * 100));
 
   const SHAPES = Object.freeze({
@@ -307,7 +307,7 @@
     if (last !== (panes.lastElementChild === hero)) { if (last) panes.append(hero); else panes.prepend(hero); }
   }
   function paintRows() {
-    const rows = S.rows = M.pick(model, S.view, { range: S.range, q: S.q, names: S.names, firm }), B = window.FlowsUI.boardMine;
+    const rows = S.rows = M.pick(model, S.view, { range: S.range, q: S.q, names: S.names, firm: called }), B = window.FlowsUI.boardMine;
     if (few() && !B) { UI.defer("bd-mine", { when: "now", label: "Your names" }).then(paintAll); bodyHost.replaceChildren(); return; }
     const listKey = S.view + "|" + (S.names || []).join();
     if (S.listed !== listKey) { S.listed = listKey; if (S.open) shut(); }

@@ -604,11 +604,9 @@ function oneCard(t, card, at, st) {
   const im = num(pm.impliedMove), rm = num(pm.realizedMove), sess = num(pm.sessions);
   const il = num(pm.impliedLow), ih = num(pm.impliedHigh);
   if (all(im, rm, sess, il, ih)) {
-    const rule = typeof pm.horizonRule === "string" && pm.horizonRule ? pm.horizonRule : null;
     const say = "The priced move for " + t + " over " + sess + " sessions is " + r4(im) +
       " of spot as a fraction, implying a range of " + r4(il) + " to " + r4(ih) +
-      ", against a realised move of " + r4(rm) + " over the same horizon" +
-      (rule !== null ? "; the horizon is " + rule + "." : ".");
+      ", against a realised move of " + r4(rm) + " over the same horizon.";
     out.push(f("card:" + t + "/move", [t, "move", "priced", "implied", "range"],
       say, { impliedMoveFraction: r4(im), realizedMoveFraction: r4(rm), sessions: sess,
         impliedLowPx: r4(il), impliedHighPx: r4(ih) }));

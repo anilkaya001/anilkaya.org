@@ -131,6 +131,7 @@ const eventsPayload = {
 
     { t: "PFE", d: "2026-09-04", dte: 11, sdte: 8, im: 0.0310, s: null, st: "gated" },
   ],
+  earningsCalendar: { status: "ok", tonight: { rows: [] }, sessions: [{ date: "2026-08-27", premarket: { rows: [] }, afterhours: { rows: [{ t: "ORCL", d: "2026-08-27", when: "unknown", em: 0.0581 }] } }] },
 };
 
 const pulsePayload = {
@@ -1689,12 +1690,13 @@ try {
     eq(marks.DE, null, "and a name that reports outside the window carries no marker at all");
 
     const ev = await moduleWhy(page, "hmEvents");
-    deep(ev.rows[0], ["ORCL", "Aug 27", "—", "past", "±6.4%", "+88", "ranked"],
+    eq(ev.rows[1][4], "—", "a report with no move of its own in the calendar is a dash, never its 30-day move");
+    deep(ev.rows[0], ["ORCL", "Aug 27", "—", "past", "±5.8%", "+88", "ranked"],
       "the calendar row counts sessions from today, so a fixture report already behind today reads past rather than the nightly's 3s, and it carries the score and the funnel stage it already held");
     eq(ev.rows[1][5], "—",
        "a gated name has no score, and an em dash is not a zero");
     eq(ev.rows[1][6], "gated", "and the stage says the board was forbidden, not neutral");
-    eq(ev.rows[1][2], "—", "and with no calendar in the payload the time of day is a dash, never a guess");
+    eq(ev.rows[1][2], "—", "and for a name the calendar does not hold the time of day is a dash, never a guess");
 
     eq(ev.lead,
        "1 of the 2 names drawn carries a score and 1 reached this calendar with none, " +

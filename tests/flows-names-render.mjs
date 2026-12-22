@@ -4,7 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { launch } from "./lib/browser.mjs";
 import * as P from "../shared/flows-pages.js";
-import { buildNames, epochDay } from "../shared/flows-identity.js";
+import { buildNames, epochDay, namesServed } from "../shared/flows-identity.js";
 import { openHome } from "./lib/home-fixtures.mjs";
 import * as MV from "./lib/moves-fixture.mjs";
 
@@ -20,7 +20,8 @@ const NAMED = new Map([
   ["NVDA", { nm: "Example Lantern Devices Corp", lg: 11 }], ["SPY", { nm: "Example Broad Market Trust", lg: 0 }], ["AVGO", { nm: HOSTILE, lg: 12 }],
   ["MSFT", { nm: "Example Harbor Software Corp", lg: 13 }], ["GOOGL", { nm: "Example Meadow Search Holdings Incorporated", lg: 14 }], ["AAPL", { nm: "Example Orchard Works Inc", lg: 15 }],
 ]);
-const names = buildNames({ at: NOW, session: "2026-08-24", names: TICKERS, updates: new Map([...NAMED].map(([t, x]) => [t, { ...x, d: epochDay(NOW) }])) }).payload;
+const names = JSON.parse(namesServed(JSON.stringify(buildNames({ at: NOW, session: "2026-08-24", names: TICKERS, updates: new Map([...NAMED].map(([t, x]) => [t, { ...x, d: epochDay(NOW) }])) }).payload)));
+for (const k of ["nm", "sn"]) names[k][names.t.indexOf("AVGO")] = HOSTILE;
 
 let checks = 0;
 const ok = (c, m) => { assert.ok(c, m); checks++; };
@@ -160,7 +161,7 @@ const PLANTED = [
     async (w) => { w.release(); await w.page.waitForFunction(() => document.querySelectorAll('#bdBody .lx-tr .ui-logo[data-state="img"]').length >= 4, null, { timeout: 15000 }); return (await rows(w.page)).find((r) => r.t === "NVDA").line === SHORT.get("NVDA"); }, { hold: true }],
   ["a mark larger than its row", [TB, "assets().mark(r.t, { size: o.size || 18 })", "assets().mark(r.t, { size: 34 })"],
     async (w) => (await rows(w.page)).every((r) => r.mark && r.mark[1] === 18 && r.mark[2] === 18 && r.inside), {}],
-  ["a name written as markup", [TB, "if (n.isConnected) n.textContent = plainName", "if (n.isConnected) n.innerHTML = plainName"],
+  ["a name written as markup", [TB, "if (n.isConnected) n.textContent = firm", "if (n.isConnected) n.innerHTML = firm"],
     async (w) => { await w.page.waitForFunction(() => document.querySelectorAll('#bdBody .lx-tr .ui-logo[data-state="img"]').length >= 4, null, { timeout: 15000 }); return (await w.page.evaluate(() => document.querySelectorAll("#bdBody .lx-tf img").length)) === 0; }, {}],
 ];
 {
