@@ -101,6 +101,19 @@ async function keys(edits) {
   } finally { await close(); }
 }
 
+async function still(edits) {
+  const { page, errors, close } = await open(course("ols", 0), { edits });
+  try {
+    const where = () => page.evaluate(() => [".course-head", "#cNav", ".course-foot", ".stage__kicker"].map((q, k) => { const r = document.querySelector(q).getBoundingClientRect(); return [q, k < 3 ? Math.round(r.left) : 0, Math.round(r.top), Math.round(r.height)]; }));
+    const first = await where();
+    for (let i = 1; i < 20; i++) {
+      await page.keyboard.press("Alt+ArrowRight"); await at(page, `${i + 1} / 20`);
+      same(await where(), first, `lesson ${i + 1} stands where the one before it stood: the name, the spine, the first line and the foot`);
+    }
+    same(errors, [], "twenty lessons raise no error");
+  } finally { await close(); }
+}
+
 async function editor(edits) {
   const { page, errors, close } = await open(course("ols", 1), { edits });
   try {
@@ -365,7 +378,7 @@ async function fits() {
   }
 }
 
-const PARTS = { spine, keys, editor, result, figures, wires, long, figure, flick, decisions, project, phone };
+const PARTS = { spine, keys, still, editor, result, figures, wires, long, figure, flick, decisions, project, phone };
 const only = process.env.LAB_ONLY;
 for (const [name, run] of Object.entries(PARTS)) if (!only || only === name) await run({});
 if (!only || only === "fits") await fits();
@@ -376,6 +389,7 @@ const PLANTED = [
   ["every segment is a tab stop", "spine", { [COURSE]: [["seg.tabIndex = i === current ? 0 : -1;", "seg.tabIndex = 0;"]] }],
   ["Enter goes on without a check", "keys", { [COURSE]: [["if (check) check.click(); else nextBtn.click();", "nextBtn.click();"]] }],
   ["a bare arrow turns the page", "keys", { [COURSE]: [["if (e.altKey && !field) {", "if (!field) {"]] }],
+  ["the foot goes with the words", "still", { [CSS]: [[".course-foot { position: sticky; bottom: 0;", ".course-foot { position: relative; bottom: 0;"]] }],
   ["printed lines run together", "editor", { [CORE]: [['write(s.endsWith("\\n") ? s : s + "\\n")', "write(s)"]] }],
   ["a printed result stands under the editor", "result", { [COURSE]: [["const outEl = figsEl && !draws && st.type", "const outEl = false && st.type"]] }],
   ["a result below the fold is not announced", "result", { [CORE]: [["      lead([figs, out]);\n", ""]] }],
