@@ -414,7 +414,7 @@
       for (const m of lines) s("path", { class: "ftg-lv ftg-lv-" + m.kind, d: "M" + f1(X(m.px)) + " " + a0 + "V" + a1 + "M" + f1(X(m.px)) + " " + b0 + "V" + b1 }, svg);
       if (inside(spot)) s("path", { class: "ftg-spotline", d: "M" + f1(X(spot)) + " " + a0 + "V" + a1 + "M" + f1(X(spot)) + " " + b0 + "V" + b1 }, svg);
 
-      if (!solo) text(svg, 0, 11, (row.state === "none" && row.quotes.length ? "Quotes" : "Smile") + " \u00b7 " + d.day + (row.state === "none" && row.held ? " \u00b7 " + row.held : ""), "lx-tx-2 ln-over");
+      if (!solo) text(svg, 0, 11, (row.state === "none" && row.quotes.length ? "Quotes" : "Smile") + " \u00b7 " + d.day + (row.state === "none" && row.held ? " \u00b7 " + row.held.toLowerCase() : ""), "lx-tx-2 ln-over");
       if (dom.lo === null) text(svg, R / 2, (a0 + a1) / 2, d.why.smile || "No smile at this expiry", "lx-tx-3", "middle");
       else {
         const Y = (v) => a1 - (bound(v, dom.lo, dom.hi) - dom.lo) / (dom.hi - dom.lo) * (a1 - a0);

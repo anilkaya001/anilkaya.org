@@ -179,6 +179,11 @@
     return out.join(" ");
   }
 
+  function localSay(sm) {
+    const n = sm.fit.length, a = n ? sm.localNode(0, sm.Sq) : null, b = n > 1 ? sm.localNode(n - 1, sm.Sq) : null;
+    return "Local volatility: what each price and day must carry for these curves to hold." + (a && b && a.lv !== null && b.lv !== null ? " At the spot, " + F.pct(a.lv, 1) + " in " + sm.fit[0].dte + " days and " + F.pct(b.lv, 1) + " in " + sm.fit[n - 1].dte + "." : "");
+  }
+
   function terrainModel(sm) {
     const xp = sm.xp;
     if (!xp.basis || !xp.strikes.length) return null;
@@ -330,7 +335,7 @@
     const s = { id, rest: null, last: null, paints: 0, pool: [], np: 0, tip, tipL: tip.firstChild, tipV: tip.lastChild };
     const paint = () => {
       const w = Math.max(200, Math.floor(wrap.clientWidth || 300));
-      const hh = Math.max(180, Math.floor(wrap.clientHeight || 300));
+      const hh = Math.max(LX ? 60 : 180, Math.floor(wrap.clientHeight || 300));
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(hh * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(hh * dpr); }
       const ctx = cv.getContext("2d");
@@ -659,7 +664,7 @@
       root.append(sayEl, colsEl);
     } else root.append(chipsEl, rowEl, colsEl, dockEl);
     const report = () => reportOn(sm, cardNow, input.cardX);
-    const paintSay = () => { if (LX) sayEl.textContent = surfaceSay(sm, cardNow, input.cardX, FQ); };
+    const paintSay = () => { if (LX) sayEl.textContent = (M && M.mode === "lv" ? localSay(sm) : null) || surfaceSay(sm, cardNow, input.cardX, FQ); };
     host.append(root);
 
     const emit = (iso) => document.dispatchEvent(new CustomEvent("ft:expiry", { bubbles: true, detail: { expiry: iso, source: "surface" } }));
@@ -852,26 +857,35 @@
     }
 
     function onSheet(ctx, cam, lab, o) {
+      const spotAt = (m, u, K) => { const b = o.bNow(m.r0, m.r1, u, K); return b ? cam(o.X(K), o.Y(b.iv, b.d), o.Z(b.d)) : null; };
       const along = (K) => {
+        if (o.loc) return sm.mesh.map((m) => [m.u0, m.u1].map((u) => spotAt(m, u, K)).filter(Boolean)).filter((q) => q.length === 2);
         const pts = [];
-        for (const m of sm.mesh) for (const u of pts.length ? [m.u1] : [m.u0, m.u1]) { const b = o.bNow(m.r0, m.r1, u, K); if (b) pts.push(cam(o.X(K), o.Y(b.iv, b.d), o.Z(b.d))); }
-        return pts;
+        for (const m of sm.mesh) for (const u of pts.length ? [m.u1] : [m.u0, m.u1]) { const p = spotAt(m, u, K); if (p) pts.push(p); }
+        return pts.length ? [pts] : [];
       };
       const lv = sm.xp.levels || {}, inside = (K) => K >= sm.K0 && K <= sm.K1;
       const ends = [];
       for (const k of Object.keys(TONES)) if (lv[k] && inside(lv[k].px)) {
-        const pts = along(lv[k].px), col = cssVar(TONES[k]);
-        trail(ctx, pts, col, 1.6, 0.95, 4);
-        if (pts.length) ends.push({ p: pts[pts.length - 1], t: SHORT[k] + F.px(lv[k].px, lv[k].px % 1 ? 2 : 0), col });
+        const runs = along(lv[k].px), col = cssVar(TONES[k]);
+        for (const pts of runs) trail(ctx, pts, col, 1.6, 0.95, 4);
+        if (runs.length) ends.push({ p: runs[runs.length - 1][runs[runs.length - 1].length - 1], t: SHORT[k] + F.px(lv[k].px, lv[k].px % 1 ? 2 : 0), col });
       }
-      ends.sort((a, b) => a.p.x - b.p.x).forEach((e, i) => lab.add(e.t, e.p.x, e.p.y - 9 - (i && e.p.x - ends[i - 1].p.x < 54 ? 13 : 0), "center", 8, e.col));
-      if (sm.S !== null && inside(sm.S)) trail(ctx, along(sm.S), cssVar("--white-hot"), 1.5, 0.9, 7);
+      const set = [];
+      for (const e of ends.sort((a, b) => a.p.x - b.p.x)) {
+        const half = e.t.length * 3, x = clamp(e.p.x, half + 2, o.w - half - 2);
+        let y = Math.min(e.p.y, o.roof(x - half, x + half)) - 9;
+        while (set.some((q) => Math.abs(q.x - x) < q.half + half + 5 && Math.abs(q.y - y) < 13)) y -= 1;
+        set.push({ x, y, half });
+        lab.add(e.t, x, y, "center", 8, e.col);
+      }
+      if (sm.S !== null && inside(sm.S)) for (const pts of along(sm.S)) trail(ctx, pts, cssVar("--white-hot"), 1.5, 0.9, 7);
       const ev = report();
       if (ev && !o.loc) {
         const pts = [];
         for (let k = 0; k < NK; k++) { const K = sm.K0 + ((sm.K1 - sm.K0) * k) / (NK - 1), b = o.bNow(ev.r0, ev.r1, ev.u, K); if (b) pts.push(cam(o.X(K), o.Y(b.iv, b.d), o.Z(b.d))); }
         trail(ctx, pts, cssVar("--amber-hot"), 1.6, 0.95, 6);
-        if (pts.length) { const e = pts[pts.length - 1].x >= pts[0].x ? pts[pts.length - 1] : pts[0]; lab.add("Report " + F.day(ev.day), Math.min(e.x + 8, o.w - 4), e.y + 4, "left", 9, cssVar("--amber-hot")); }
+        if (pts.length) { const e = pts[pts.length - 1].x >= pts[0].x ? pts[pts.length - 1] : pts[0]; lab.add("Report " + F.day(ev.day), e.x - 6, e.y - 8, "right", 9, cssVar("--amber-hot")); }
       }
     }
 
@@ -1213,7 +1227,7 @@
         ctx.globalAlpha = 1;
       }
       const tips = [];
-      if (LX) onSheet(ctx, cam, lab, { X, Y, Z, bNow, loc, lo, hi, w });
+      if (LX) onSheet(ctx, cam, lab, { X, Y, Z, bNow, loc, lo, hi, w, roof: (a, b) => { let y = 1e9; for (let o = 0; o < VN; o++) if (mb.ok[o] && mb.vx[o] >= a && mb.vx[o] <= b && mb.vy[o] < y) y = mb.vy[o]; return y; } });
       for (const r of sm.fit) {
         const d = sm.depth(r), a = sm.rows.indexOf(r);
         const em = M.emph[a] === undefined ? (r.expiry === sel ? 1 : 0) : M.emph[a];
@@ -1293,7 +1307,7 @@
 
     const summaryT = ticker + " dealer gamma " + (LX ? "" : "terrain ") + "by strike and expiry, " + gName(sm.xp) + ", " + DEALER_CLAUSE + "; the table below lists every cell.";
     const summaryV = ticker + " implied volatility surface from the engine's fitted smiles over strike and expiry, " + fitN + " fitted expiries; the table below lists them.";
-    gCol.append(h("h3", { id: "ftsfTg" }, LX ? "Dealer gamma " : "Gamma terrain ", h("span", { class: "ftsf-sub" }, LX ? (sm.xp.basis === "traded" ? "traded" : "per 1%") + (tm ? MID + "filled long, hollow short" + MID + "full light " + gWord(sm.xp, tm.cap) : "") : sm.xp.basis === "traded" ? "traded, no dollar unit" : "$ per 1% move")));
+    gCol.append(h("h3", { id: "ftsfTg" }, LX ? "Dealer gamma " : "Gamma terrain ", h("span", { class: "ftsf-sub" }, LX ? [sm.xp.basis === "traded" ? "traded" : "per 1%", tm ? h("i", null, MID + "filled long, hollow short") : null, tm ? MID + "full light " + gWord(sm.xp, tm.cap) : null].filter(Boolean) : sm.xp.basis === "traded" ? "traded, no dollar unit" : "$ per 1% move")));
     const subV = h("span", { class: "ftsf-sub" }, "fitted, free of arbitrage");
     const summaryL = ticker + " local volatility surface by Dupire's formula from the fitted smiles over strike and time, " + fitN + " fitted expiries; the table below gives it at each expiry's forward.";
     vCol.append(h("h3", { id: "ftsfTv" }, "Volatility surface ", subV));
@@ -1472,6 +1486,7 @@
       M.prev = null;
       M.tw = 1;
       settleTip();
+      paintSay();
       paintKey();
       wake();
       return true;
@@ -1504,7 +1519,7 @@
       h("p", { class: "ftsf-cap" }, "Fitted body: the engine's stored SVI parameters, read at strikes on the forward of each expiry; between two fitted expiries the surface interpolates total variance linearly in time at a fixed strike, and an expiry with no fit is a ring at its at-the-money level, never a curve. Faded rows interpolate across an expiry with no fit. Gamma is exposure at listed strikes, so it is columns, and a pair the feed did not return is a dashed outline, never zero. Nothing here is a forecast.")];
     if (LX) {
       const open = h("button", { class: "ft-gbtn", type: "button", "aria-haspopup": "dialog", onclick: () => {
-        if (!data) { data = LX.sheet({ title: "The surface in figures", meta: ticker + MID + F.day(cardNow.sessionDate), wide: true }); data.body.append(h("div", { class: "ftsf-tab" }, twin)); }
+        if (!data) { data = LX.sheet({ title: "The surface in figures", meta: ticker + MID + F.day(cardNow.sessionDate), wide: true }); data.body.append(h("div", { class: "ftsf-tab is-lx" }, tabV, tabG, h("section", null, h("h3", null, "How it is drawn"), twin.filter((q) => q !== tabV && q !== tabG)))); }
         data.open(open);
       } }, "Data");
       ctlEl.append(open);
@@ -1521,7 +1536,7 @@
     if (M.grow < 1) wake();
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (!dead) { for (const st of stages) st.s.rest = null; paintNow(); } });
     let ro = null;
-    if (typeof ResizeObserver === "function") { let last = host.clientWidth + "x" + host.clientHeight; ro = new ResizeObserver(() => { const k = host.clientWidth + "x" + host.clientHeight; if (k === last) return; last = k; for (const st of stages) st.s.rest = null; paintSmile(); paintCanvases(); }); ro.observe(host); }
+    if (typeof ResizeObserver === "function") { const boxes = [host].concat(LX ? stages.map((st) => st.wrap) : []), size = () => boxes.map((b) => b.clientWidth + "x" + b.clientHeight).join(); let last = size(); ro = new ResizeObserver(() => { const k = size(); if (k === last) return; last = k; for (const st of stages) st.s.rest = null; paintSmile(); paintCanvases(); }); for (const b of boxes) ro.observe(b); }
     const sameShape = (next) => {
       const nt = terrainModel(next);
       return !!nt === !!tm && next.fit.length > 0 === fitN > 0 && next.rows.length === sm.rows.length && next.rows.every((r, i) => r.expiry === sm.rows[i].expiry) && (!nt || nt.strikes.length === tm.strikes.length);
