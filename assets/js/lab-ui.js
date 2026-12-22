@@ -18,7 +18,7 @@
   const $ = (id) => document.getElementById(id);
   const plural = (n, one, many) => n + " " + (n === 1 ? one : many || one + "s");
   const text = (id, value) => { const el = $(id); if (el && el.textContent !== value) el.textContent = value; };
-  let sky = null, view = { skill: null, path: null }, model = null;
+  let sky = null, view = { skill: null, path: null }, model = null, fresh = null, arrived = false;
 
   function el(tag, attrs, ...kids) {
     const node = document.createElement(tag);
@@ -190,7 +190,7 @@
     const mode = skill ? "skill" : path ? "path" : "next";
     if (box.dataset.view !== mode || box.dataset.of !== (view.skill || "")) { box.dataset.view = mode; box.dataset.of = view.skill || ""; box.classList.remove("is-new"); void box.offsetWidth; box.classList.add("is-new"); }
     back.hidden = !skill && !path;
-    note.hidden = !skill && !path;
+    note.hidden = !skill && !path && !fresh;
     aside.hidden = !!(skill || path);
     const topicOf = skill ? byId[skill.courseId] : path ? null : m.active.topic;
     play.hidden = !topicOf || !film(topicOf.id);
@@ -226,6 +226,7 @@
     cta.href = hrefFor(m.active.topic, m.active.firstOpen);
     cta.textContent = `${verb(m.active)} ${short}${m.active.status === "completed" ? "" : ` · lesson ${m.active.firstOpen + 1}`}`;
     cta.setAttribute("aria-label", `${verb(m.active)} ${m.active.topic.title}${m.active.status === "completed" ? "" : ` at lesson ${m.active.firstOpen + 1}`}`);
+    if (fresh) note.replaceChildren("Since last time", ...fresh.map((part) => el("span", null, part)));
     aside.hidden = !m.due.due && (m.lessons > 0 || !!m.placement);
     if (m.due.due) {
       aside.textContent = plural(m.due.due, "skill") + " due today";
@@ -391,10 +392,38 @@
     }
   }
 
+  function skyNow(m) {
+    const done = {}, level = {};
+    for (const state of m.states) if (state.done.length) { const held = new Set(state.done); done[state.topic.id] = Array.from({ length: state.topic.stages }, (_, index) => (held.has(index) ? "1" : "0")).join(""); }
+    for (const skill of SKILLS) { const record = m.mastery[skill.id]; if (record && record.level > 0) level[skill.id] = record.level; }
+    return { done, level };
+  }
+
+  function newsOf(seen, now) {
+    const lessons = [], stars = [];
+    if (!seen) return { lessons, stars };
+    for (const [id, marks] of Object.entries(now.done)) for (let index = 0; index < marks.length; index++) if (marks[index] === "1" && (seen.done[id] || "")[index] !== "1") lessons.push(id + ":" + index);
+    for (const [id, level] of Object.entries(now.level)) if (level > (seen.level[id] || 0)) stars.push([id, seen.level[id] || 0]);
+    return { lessons, stars };
+  }
+
+  function light() {
+    if (!sky || !model || document.hidden || typeof store().skySeen !== "function") return;
+    const now = skyNow(model), seen = store().skySeen(), news = newsOf(seen, now);
+    const same = seen && JSON.stringify(seen) === JSON.stringify(now), some = news.lessons.length + news.stars.length;
+    if (!same) store().setSkySeen(now);
+    if (some) {
+      const lit = news.stars.filter(([, was]) => was === 0).length, bright = news.stars.length - lit;
+      fresh = [news.lessons.length ? plural(news.lessons.length, "lesson") : "", lit ? plural(lit, "new skill") : "", bright ? plural(bright, "skill") + " brighter" : ""].filter(Boolean);
+      words();
+    }
+    if (some || !arrived) { arrived = true; sky.arrive(some ? news : null); }
+  }
+
   function paintSky() {
     const m = model;
     if (!sky) return;
-    sky.update({ progress: m.snapshot, mastery: m.mastery, today: m.today, next: m.next ? m.next.id : null, plan: m.steps.length && !m.steps[0].review ? { courseId: m.steps[0].state.topic.id, lessons: m.steps.map((step) => step.index) } : null });
+    sky.update({ progress: m.snapshot, mastery: m.mastery, today: m.today, order: m.path ? [...m.path.courses, ...META.map((topic) => topic.id).filter((id) => !m.path.courses.includes(id))] : null, next: m.next ? m.next.id : null, plan: m.steps.length && !m.steps[0].review ? { courseId: m.steps[0].state.topic.id, lessons: m.steps.map((step) => step.index) } : null });
     words();
     figures();
   }
@@ -417,6 +446,7 @@
     const edge = () => { const h = hero.getBoundingClientRect(), w = box.getBoundingClientRect(), f = foot.getBoundingClientRect(); return { right: w.right - h.left, top: w.top - h.top, foot: f.top - h.top }; };
     const tall = () => getComputedStyle(hero).getPropertyValue("--sky").trim() === "tall";
     sky = window.Lab.sky(host, {
+      wait: true,
       name: "84 skills. Arrow keys move between them.",
       kind: () => (tall() ? "tall" : "wide"),
       box: (W, H) => { const e = edge(); return tall() ? { x: 10, y: 62, w: W - 20, h: Math.max(220, e.top - 90) } : { x: 0, y: 52, w: W, h: e.foot - 60 }; },
@@ -492,10 +522,25 @@
   let renderFrame = 0;
   function scheduleRender() {
     if (renderFrame) return;
-    renderFrame = requestAnimationFrame(() => { renderFrame = 0; renderAll(); });
+    renderFrame = requestAnimationFrame(() => {
+      renderFrame = 0;
+      if (waiting) { if (!expected()) begin(); return; }
+      renderAll();
+      light();
+    });
   }
 
-  let initialized = false;
+  const expected = () => { const owner = store().announcedOwner && store().announcedOwner(); return typeof owner === "string" && !!window.Auth && typeof window.Auth.status === "function" && window.Auth.status() === "checking"; };
+
+  let initialized = false, waiting = false;
+  function begin() {
+    if (!waiting) return;
+    waiting = false;
+    $("skyWords").classList.remove("is-held");
+    renderAll();
+    light();
+  }
+
   function init() {
     if (initialized || !document.getElementById("account")) return;
     initialized = true;
@@ -525,11 +570,20 @@
     $("resetDialog")?.addEventListener("cancel", (event) => {
       if (event.currentTarget.dataset.resetBusy === "true") event.preventDefault();
     });
-    renderAll();
+    waiting = expected();
+    if (waiting) {
+      $("skyWords").classList.add("is-held");
+      renderAccount();
+      setTimeout(begin, 2500);
+    } else {
+      renderAll();
+      light();
+    }
     for (const eventName of ["iewt:auth-ready", "iewt:auth-state", "iewt:synced", "iewt:progress-reset", "iewt:owner-changed", "iewt:storage-reset"]) {
       document.addEventListener(eventName, scheduleRender);
     }
-    if (sky) sky.arrive(null);
+    addEventListener("pageshow", (event) => { if (event.persisted) { view = { skill: null, path: null }; sky?.choose(null, true); sky?.path(null); renderAll(); light(); } });
+    document.addEventListener("visibilitychange", () => { if (!document.hidden && !arrived) light(); });
   }
 
   if (document.readyState === "loading") {
