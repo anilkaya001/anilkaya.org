@@ -1,12 +1,17 @@
 import { normCdf, normPdf } from "./flows-quant-bs.js";
-import { sviW, sviW1, sviW2, gatheralG, ssviToSvi, isRawSvi } from "./flows-quant-smile.js";
+import { sviW, sviW1, sviW2, gatheralG, ssviToSvi, isRawSvi, mixtureComponents } from "./flows-quant-smile.js";
 import { parseDay, isSession, shiftDay, sessionsBetween, calendarDays, sessionFractionLeft, openUtcMs, etDayOf } from "./flows-quant-time.js";
 
 export const ODDS = Object.freeze({
-  VERSION: 1,
+  VERSION: 2,
   LINES: Object.freeze([0.05, 0.25, 0.5, 0.75, 0.95]),
-  NEAR: 15,
   TARGET: 30,
+  BODY: 0.25,
+  MISS: 0.08,
+  INSIDE: 0.5,
+  SLACK: 0.005,
+  ROUND: 6e-4,
+  HABIT: 4,
   TAIL: 0.005,
   PROBES: 81,
   VERTEX: 24,
@@ -23,7 +28,9 @@ export const ODDS_WHY = Object.freeze({
   spot: "The card states no price for its curves.",
   none: "No expiry has a curve that passed its checks.",
   past: "Every expiry with a sound curve has passed.",
-  mixture: "A two-state report fit, which the field cannot join.",
+  mixture: "Two outcomes were fitted, so it stands for its own day only.",
+  narrow: "Its quotes do not reach across its own middle half.",
+  misses: "Its curve misses its own quotes.",
   clock: "Its session count does not match the exchange calendar.",
   shape: "Its stored curve could not be read.",
   density: "Its curve implies a negative density.",
@@ -33,13 +40,16 @@ export const ODDS_WHY = Object.freeze({
   noisy: "it is within quote noise",
   "no-premium": "the options carry no premium for it",
   unpublished: "the card states no priced move for it",
+  unread: "the report's own figures did not load",
   exceeds: "it is larger than its two expiries allow",
   small: "it is no larger than an ordinary session",
+  apart: "two expiries a session apart already hold it",
 });
 
 const fin = (v) => typeof v === "number" && Number.isFinite(v);
 const dayOf = (v) => (typeof v === "string" && parseDay(v) ? v.slice(0, 10) : null);
-const refuse = (why, left = []) => Object.freeze({ ok: false, why, knots: [], left, dates: [], last: 0, report: null });
+const refuse = (why, left = []) => Object.freeze({ ok: false, why, knots: [], twos: [], left, dates: [], last: 0, report: null, ex: null });
+const sessionOf = (from, day) => sessionsBetween(from, day) + (isSession(day) ? 0 : 1);
 
 export function sessionDays(from, to) {
   const out = [];
@@ -92,8 +102,23 @@ function crosses(lo, hi, probes) {
   return false;
 }
 
+export function strikeNear(px) {
+  for (const step of [100, 50, 25, 10, 5, 2.5, 1, 0.5]) { const v = Math.round(px / step) * step; if (v > 0 && Math.abs(v - px) <= ODDS.ROUND * px) return v; }
+  return px;
+}
+
+const missed = (m) => fin(m.rmseIvPts) && fin(m.atmIv) && m.atmIv > 0 && fin(m.fitInTwoSided) && m.fitInTwoSided < ODDS.INSIDE && m.rmseIvPts / (100 * m.atmIv) > ODDS.MISS;
+const reaches = (q) => !!q.kq && survival(q.kq[0], sviW(q.p, q.kq[0]), sviW1(q.p, q.kq[0])) >= 1 - ODDS.BODY && survival(q.kq[1], sviW(q.p, q.kq[1]), sviW1(q.p, q.kq[1])) <= ODDS.BODY;
+
+function twoOf(e, base) {
+  const { params } = e.smile, sd = params && params.sigmaD * Math.sqrt(e.T);
+  if (!(sd > 0) || !fin(sd)) return null;
+  const parts = mixtureComponents({ method: "mixture", T: e.T, F: base.F, params }).map((c) => ({ w: c.w, x: Math.log(c.f) }));
+  return parts.every((c) => c.w >= 0 && fin(c.x)) ? { ...base, sd, parts } : null;
+}
+
 function knotsOf(engine, asOf, gate) {
-  const knots = [], left = [];
+  const knots = [], twos = [], left = [], rate = engine.rate && fin(engine.rate.r) ? engine.rate.r : null;
   const list = engine.expiries.filter((e) => e && dayOf(e.expiry) && dayOf(e.expiry) > asOf)
     .slice().sort((a, b) => (a.expiry < b.expiry ? -1 : a.expiry > b.expiry ? 1 : 0));
   for (const e of list) {
@@ -102,42 +127,54 @@ function knotsOf(engine, asOf, gate) {
     if (knots.length && knots[knots.length - 1].expiry === expiry) continue;
     const verdict = gate(e.smile);
     if (!verdict || verdict.sound !== true) { out(verdict && verdict.state ? verdict.state : "none", verdict && verdict.why); continue; }
-    if (e.smile.method === "mixture") { out("mixture"); continue; }
-    if (s < 1 || s > ODDS.MAX_SESSIONS || (fin(e.sessions) && e.sessions !== s)) { out("clock"); continue; }
-    const p = rawParams(e.smile), F = e.forward && e.forward.F;
+    const F = e.forward && e.forward.F, early = s < 1 || s > ODDS.MAX_SESSIONS || (fin(e.sessions) && e.sessions !== s);
+    const kq = Array.isArray(e.smile.kq) && fin(e.smile.kq[0]) && fin(e.smile.kq[1]) ? e.smile.kq.slice(0, 2) : null;
+    const base = { expiry, s, days: calendarDays(asOf, expiry), F, lnF: Math.log(F), D: e.forward && fin(e.forward.D) ? e.forward.D : null, r: e.forward && fin(e.forward.r) ? e.forward.r : rate, kq, ends: kq && kq.map((k) => strikeNear(F * Math.exp(k))) };
+    if (e.smile.method === "mixture") { const two = early || !(F > 0) ? null : twoOf(e, base); if (two) twos.push(two); out("mixture"); continue; }
+    if (early) { out("clock"); continue; }
+    if (missed(e.smile)) { out("misses"); continue; }
+    const p = rawParams(e.smile);
     if (!p || !fin(F) || !(F > 0) || !(sviW(p, 0) > 0)) { out("shape"); continue; }
     if (!(leastVariance(p) > 0) || sliceFault(null, p, 1, probesOf(null, p))) { out("density"); continue; }
-    const kq = Array.isArray(e.smile.kq) && fin(e.smile.kq[0]) && fin(e.smile.kq[1]) ? e.smile.kq.slice(0, 2) : null;
-    knots.push({ expiry, s, days: calendarDays(asOf, expiry), F, lnF: Math.log(F), p, method: e.smile.method, joined: e.smile.method === "essvi-interp", kq });
+    knots.push({ ...base, p, method: e.smile.method, joined: e.smile.method === "essvi-interp" });
   }
   knots.forEach((q, i) => {
     if (!q.joined) return;
     const before = knots.slice(0, i).reverse().find((x) => !x.joined && x.kq), after = knots.slice(i + 1).find((x) => !x.joined && x.kq);
     q.kq = before && after ? [Math.max(before.kq[0], after.kq[0]), Math.min(before.kq[1], after.kq[1])] : null;
+    q.ends = null;
   });
-  return { knots, left };
+  for (const q of knots) if (!reaches(q)) left.push({ expiry: q.expiry, sessions: q.s, code: "narrow", why: ODDS_WHY.narrow });
+  left.sort((a, b) => (a.expiry < b.expiry ? -1 : 1));
+  return { knots: knots.filter(reaches), twos, left };
 }
 
-function reportOf(engine, term, asOf, knots) {
+export function usualTime(earnings) {
+  const next = earnings && earnings.next, rows = earnings && Array.isArray(earnings.events) ? earnings.events.filter((r) => Array.isArray(r) && dayOf(r[0])) : [];
+  if (!next || next.when !== "unknown") return null;
+  const last = rows.slice().sort((a, b) => (a[0] < b[0] ? 1 : -1)).slice(0, ODDS.HABIT).map((r) => r[1]);
+  return last.length === ODDS.HABIT && (last[0] === "postmarket" || last[0] === "premarket") && last.every((w) => w === last[0]) ? last[0] : null;
+}
+
+function reportOf(engine, term, asOf, knots, usual) {
   const ev = engine.event, date = ev && dayOf(ev.date);
   if (!date || date <= asOf || !knots.length) return null;
-  const session = sessionsBetween(asOf, date) + (isSession(date) ? 0 : 1), last = knots[knots.length - 1].s;
-  const base = { date, confirmed: ev.confirmed === true, session, inside: session <= last, step: false, share: null, move: null, code: null };
+  const late = usual === "postmarket" && isSession(date), session = sessionOf(asOf, date) + (late ? 1 : 0), last = knots[knots.length - 1].s;
+  const base = { date, confirmed: ev.confirmed === true, usual: usual || null, session, inside: session <= last, step: false, share: null, move: null, code: null };
   if (!base.inside) return base;
   const j = knots.findIndex((q) => q.s >= session), hi = knots[j], lo = j ? knots[j - 1] : null, n = hi.s - (lo ? lo.s : 0);
-  if (n === 1) return { ...base, step: true, share: 1 };
-  const read = term && term.status === "ok" && term.eventMove && typeof term.eventMove === "object" && (!term.earnings || dayOf(term.earnings.eventDay) === date) ? term : null;
-  const sd = read && fin(read.eventMove.sd) && read.eventMove.sd > 0 ? read.eventMove.sd : null;
-  if (read && sd === null) {
-    const code = read.silent && read.silent.eventMove;
+  if (n === 1) return { ...base, share: 1, code: "apart" };
+  if (!term || term.status !== "ok") return { ...base, code: "unread" };
+  if (term.earnings && dayOf(term.earnings.eventDay) !== date) return { ...base, code: "unpublished" };
+  const sd = term.eventMove && fin(term.eventMove.sd) && term.eventMove.sd > 0 ? term.eventMove.sd : null;
+  if (sd === null) {
+    const code = term.silent && term.silent.eventMove;
     return { ...base, code: Object.prototype.hasOwnProperty.call(ODDS_WHY, code) ? code : "unpublished" };
   }
-  const move = fin(ev.jq) && ev.jq > 0 ? ev.jq : sd;
-  if (move === null) return { ...base, code: "unpublished" };
-  const share = (move * move) / (sviW(hi.p, 0) - (lo ? sviW(lo.p, 0) : 0));
-  if (!(share > 0 && share < 1)) return { ...base, move, code: "exceeds" };
-  if (share * n <= 1) return { ...base, move, code: "small" };
-  return { ...base, step: true, move, share };
+  const whole = sviW(hi.p, 0) - (lo ? sviW(lo.p, 0) : 0), shareOf = (m) => (m * m) / whole;
+  const why = (m) => { const x = shareOf(m); return x > 0 && x < 1 ? (x * n > 1 ? null : "small") : "exceeds"; };
+  const code = why(sd), move = code === "exceeds" && fin(ev.jq) && ev.jq > 0 && why(ev.jq) === null ? ev.jq : sd;
+  return why(move) ? { ...base, move, code } : { ...base, step: true, move, share: shareOf(move) };
 }
 
 const atm = (m, t) => (t > 0 ? mix(m.seg[t] ? m.knots[m.seg[t] - 1].p : null, m.knots[m.seg[t]].p, m.L[t], sviW, 0) : 0);
@@ -156,7 +193,7 @@ function spentBy(base, s0, at) {
   if (!s0) return 0;
   const r = base.report, before = atm(base, s0 - 1), today = atm(base, s0) - before, left = fin(at) ? sessionFractionLeft(at, base.dates[s0]) : 0;
   const j = base.seg[s0], whole = atm(base, base.knots[j].s) - (j ? atm(base, base.knots[j - 1].s) : 0);
-  const jump = left < 1 && r && r.step && r.session === s0 ? r.share * whole : 0;
+  const jump = left < 1 && r && r.share && r.session === s0 ? r.share * whole : 0;
   return before + jump + (1 - left) * (today - jump);
 }
 
@@ -167,10 +204,11 @@ function carry(base, now) {
   if (last < 1) return refuse("past", base.left);
   const move = Math.log(now.px) - base.lnF[s0], j0 = base.seg[s0 + 1], spent = spentBy(base, s0, now.at);
   if (Math.abs(move) > ODDS.FAR * Math.sqrt(atm(base, Math.max(1, s0)))) return refuse("moved", base.left);
-  const gone = calendarDays(base.asOf, base.dates[s0]), whole = atm(base, base.knots[j0].s) - spent;
+  const gone = calendarDays(base.asOf, base.dates[s0]), whole = atm(base, base.knots[j0].s) - spent, was = atm(base, base.knots[j0].s) - (j0 ? atm(base, base.knots[j0 - 1].s) : 0);
+  const near = (kq) => kq && [kq[0] + Math.max(0, -move), kq[1] + Math.min(0, -move)], open = s0 && fin(now.at) ? sessionFractionLeft(now.at, base.dates[s0]) : 0;
   const knots = base.knots.slice(j0).map((q) => {
     const c = 1 - spent / sviW(q.p, 0);
-    return { ...q, s: q.s - s0, days: q.days - gone, F: q.F * Math.exp(move), lnF: q.lnF + move, p: { ...q.p, a: q.p.a * c, b: q.p.b * c }, kq: q.kq && [q.kq[0] + Math.max(0, -move), q.kq[1] + Math.min(0, -move)] };
+    return { ...q, s: q.s - s0, days: q.days - gone, F: q.F * Math.exp(move), lnF: q.lnF + move, p: { ...q.p, a: q.p.a * c, b: q.p.b * c }, kq: near(q.kq) };
   });
   if (knots.some((q) => !(sviW(q.p, 0) > 0))) return refuse("cross", base.left);
   const seg = new Int32Array(last + 1), L = new Float64Array(last + 1), lnF = new Float64Array(last + 1), r = base.report;
@@ -181,7 +219,9 @@ function carry(base, now) {
     L[t] = seg[t] ? base.L[u] : (atm(base, u) - spent) / whole;
     lnF[t] = base.lnF[u] + move;
   }
-  return { ...base, asOf: base.dates[s0], spot: now.px, knots, dates: base.dates.slice(s0), last, seg, L, lnF, report: r && r.session > s0 ? { ...r, session: r.session - s0 } : null, read: { ...base.read, move } };
+  const twos = base.twos.filter((q) => q.s > s0).map((q) => ({ ...q, s: q.s - s0, days: q.days - gone, F: q.F * Math.exp(move), lnF: q.lnF + move, sd: q.sd * Math.sqrt((q.s - s0 + open) / q.s), kq: near(q.kq) }));
+  const report = r && r.session > s0 ? { ...r, session: r.session - s0, share: r.share && base.seg[r.session] === j0 ? (r.share * was) / whole : r.share } : null, ex = base.ex && base.ex.session > s0 ? { ...base.ex, session: base.ex.session - s0 } : null;
+  return { ...base, asOf: base.dates[s0], spot: now.px, knots, twos, dates: base.dates.slice(s0), last, seg, L, lnF, report, ex, read: { ...base.read, move } };
 }
 
 export function lastSession(at) {
@@ -197,58 +237,72 @@ export function oddsModel(card, readers = {}) {
   if (typeof readers.smileGate !== "function") return refuse("gate");
   const asOf = dayOf(engine.asOf), spot = engine.spot;
   if (!asOf || !fin(spot) || !(spot > 0)) return refuse("spot");
-  const { knots, left } = knotsOf(engine, asOf, readers.smileGate);
+  const { knots, twos, left } = knotsOf(engine, asOf, readers.smileGate);
   if (!knots.length) return refuse("none", left);
   const last = knots[knots.length - 1].s, dates = [asOf, ...sessionDays(asOf, knots[knots.length - 1].expiry)];
-  const report = reportOf(engine, readers.term, asOf, knots);
+  const report = reportOf(engine, readers.term, asOf, knots, readers.usual), day = dayOf(readers.ex), x = day && day > asOf ? sessionOf(asOf, day) : 0;
+  let ex = null;
   const seg = new Int32Array(last + 1), L = new Float64Array(last + 1), lnF = new Float64Array(last + 1);
   lnF[0] = Math.log(spot);
   knots.forEach((hi, j) => {
     const lo = j ? knots[j - 1] : null, s0 = lo ? lo.s : 0, d0 = lo ? lo.days : 0, f0 = lo ? lo.lnF : lnF[0], n = hi.s - s0;
+    const total = hi.lnF - f0, over = hi.days - d0, fall = x > s0 && x <= hi.s && hi.r !== null ? total - (hi.r * over) / 365 : 0;
+    if (fall < 0) ex = { date: day, session: x, fall };
     const at = report && report.step && n > 1 && report.session > s0 && report.session <= hi.s ? report.session - s0 : 0;
     for (let i = 1; i <= n; i++) {
       const t = s0 + i, after = at && i >= at ? 1 : 0;
       seg[t] = j;
       L[t] = i === n ? 1 : at ? after * report.share + ((i - after) / (n - 1)) * (1 - report.share) : i / n;
-      lnF[t] = i === n ? hi.lnF : f0 + ((calendarDays(asOf, dates[t]) - d0) / (hi.days - d0)) * (hi.lnF - f0);
+      const gone = calendarDays(asOf, dates[t]) - d0;
+      lnF[t] = i === n ? hi.lnF : fall < 0 ? f0 + (hi.r * gone) / 365 + (t >= x ? fall : 0) : f0 + (gone / over) * total;
     }
   });
-  const m = carry({ asOf, spot, knots, left, dates, last, seg, L, lnF, report, read: { asOf, spot, move: 0 } }, readers.now);
+  const m = carry({ asOf, spot, knots, twos, left, dates, last, seg, L, lnF, report, ex, read: { asOf, spot, move: 0 } }, readers.now);
   return m.why ? m : Object.freeze({ ok: true, why: null, ...m, held: faults(m.knots, m.L) });
 }
 
+const whole = (model, session) => !!model && model.ok && Number.isInteger(session) && session >= 1 && session <= model.last;
+const twoAt = (model, session) => (model && model.ok && model.twos.find((q) => q.s === session)) || null;
+
 function sliceAt(model, session) {
-  if (!model || !model.ok || !Number.isInteger(session) || session < 1 || session > model.last) return null;
+  if (!whole(model, session)) return null;
   const j = model.seg[session], hi = model.knots[j], L = model.L[session];
   if (session !== hi.s && model.held[j]) return null;
   return { lo: session !== hi.s && j ? model.knots[j - 1].p : null, hi: hi.p, L, lnF: model.lnF[session] };
 }
 
+function sliceWithin(model, t) {
+  const s = Math.ceil(t);
+  if (!fin(t) || !(t > 0) || !whole(model, s)) return null;
+  const j = model.seg[s], hi = model.knots[j], first = j ? model.knots[j - 1].s : 0, f = t - (s - 1), r = model.report, x = model.ex;
+  if (model.held[j] && !(f === 1 && s === hi.s)) return null;
+  const L0 = s - 1 === first ? 0 : model.L[s - 1], leap = r && r.share && r.session === s ? r.share : 0, fall = x && x.session === s ? x.fall : 0;
+  return { lo: j ? model.knots[j - 1].p : null, hi: hi.p, L: L0 + leap + f * (model.L[s] - L0 - leap), lnF: model.lnF[s - 1] + fall + f * (model.lnF[s] - model.lnF[s - 1] - fall) };
+}
+
 export const drawn = (model, session) => sliceAt(model, session) !== null;
 
+const pairAbove = (q, k) => q.parts.reduce((a, c) => a + c.w * normCdf(-(k - c.x) / q.sd - q.sd / 2), 0);
+const pairDensity = (q, k) => q.parts.reduce((a, c) => a + c.w * normPdf(-(k - c.x) / q.sd - q.sd / 2), 0) / q.sd;
+
 export function above(model, session, K) {
-  const c = sliceAt(model, session);
+  const q = twoAt(model, session), c = q || sliceAt(model, session);
   if (!c || !fin(K)) return null;
   if (!(K > 0)) return 1;
   const k = Math.log(K) - c.lnF;
-  return Math.min(1, Math.max(0, survival(k, mix(c.lo, c.hi, c.L, sviW, k), mix(c.lo, c.hi, c.L, sviW1, k))));
+  return Math.min(1, Math.max(0, q ? pairAbove(q, k) : survival(k, mix(c.lo, c.hi, c.L, sviW, k), mix(c.lo, c.hi, c.L, sviW1, k))));
 }
 
 export function density(model, session, K) {
-  const c = sliceAt(model, session);
+  const q = twoAt(model, session), c = q || sliceAt(model, session);
   if (!c || !fin(K) || !(K > 0)) return null;
-  const k = Math.log(K) - c.lnF, w = mix(c.lo, c.hi, c.L, sviW, k), s = Math.sqrt(w);
+  const k = Math.log(K) - c.lnF;
+  if (q) return pairDensity(q, k) / K;
+  const w = mix(c.lo, c.hi, c.L, sviW, k), s = Math.sqrt(w);
   return (gatheralG(k, w, mix(c.lo, c.hi, c.L, sviW1, k), mix(c.lo, c.hi, c.L, sviW2, k)) * normPdf(-k / s - s / 2)) / (s * K);
 }
 
-export function quantile(model, session, p) {
-  const c = sliceAt(model, session);
-  if (!c || !(p > 0 && p < 1)) return null;
-  const at = (k) => {
-    const w = mix(c.lo, c.hi, c.L, sviW, k), d = mix(c.lo, c.hi, c.L, sviW1, k), s = Math.sqrt(w), z = -k / s - s / 2, n = normPdf(z);
-    return { miss: 1 - p - normCdf(z) + (n * d) / (2 * s), slope: (gatheralG(k, w, d, mix(c.lo, c.hi, c.L, sviW2, k)) * n) / s };
-  };
-  const step = Math.sqrt(mix(c.lo, c.hi, c.L, sviW, 0));
+function rootOf(at, step) {
   let a = -step, b = step;
   for (let i = 0; i < 80 && at(a).miss > 0; i++) a -= step;
   for (let i = 0; i < 80 && at(b).miss < 0; i++) b += step;
@@ -263,11 +317,22 @@ export function quantile(model, session, p) {
     k = next;
     if (moved < 1e-15 || b - a < 1e-15) break;
   }
-  return Math.exp(k + c.lnF);
+  return k;
+}
+
+export function quantile(model, session, p) {
+  const q = twoAt(model, session), c = q || sliceAt(model, session);
+  if (!c || !(p > 0 && p < 1)) return null;
+  if (q) return Math.exp(rootOf((k) => ({ miss: 1 - p - pairAbove(q, k), slope: pairDensity(q, k) }), q.sd) + q.lnF);
+  return Math.exp(rootOf((k) => {
+    const w = mix(c.lo, c.hi, c.L, sviW, k), d = mix(c.lo, c.hi, c.L, sviW1, k), s = Math.sqrt(w), z = -k / s - s / 2, n = normPdf(z);
+    return { miss: 1 - p - normCdf(z) + (n * d) / (2 * s), slope: (gatheralG(k, w, d, mix(c.lo, c.hi, c.L, sviW2, k)) * n) / s };
+  }, Math.sqrt(mix(c.lo, c.hi, c.L, sviW, 0))) + c.lnF);
 }
 
 export function column(model, session, prices, out) {
-  const c = sliceAt(model, session), n = prices.length;
+  const q = twoAt(model, session), c = sliceAt(model, session), n = prices.length;
+  if (q) { for (let i = 0; i < n; i++) out[i] = above(model, session, prices[i]); return out; }
   if (!c) { for (let i = 0; i < n; i++) out[i] = NaN; return out; }
   const { a, b, rho, m, sigma } = c.hi, L = c.L, M = c.lo ? 1 - L : 0, lnF = c.lnF, v = sigma * sigma;
   const g = c.lo || c.hi, ga = g.a, gb = g.b, gr = g.rho, gm = g.m, gv = g.sigma * g.sigma;
@@ -283,7 +348,28 @@ export function column(model, session, prices, out) {
   return out;
 }
 
+export function glow(model, t, prices, out) {
+  const c = sliceWithin(model, t), n = prices.length;
+  if (!c) { for (let i = 0; i < n; i++) out[i] = NaN; return out; }
+  const { a, b, rho, m, sigma } = c.hi, L = c.L, M = c.lo ? 1 - L : 0, lnF = c.lnF, v = sigma * sigma;
+  const g = c.lo || c.hi, ga = g.a, gb = g.b, gr = g.rho, gm = g.m, gv = g.sigma * g.sigma, root = 0.3989422804014327;
+  for (let i = 0; i < n; i++) {
+    const K = prices[i];
+    if (!(K > 0)) { out[i] = 0; continue; }
+    const k = Math.log(K) - lnF, x = k - m, r = Math.sqrt(x * x + v);
+    let w = L * (a + b * (rho * x + r)), d = L * b * (rho + x / r), e = (L * b * v) / (r * r * r);
+    if (M > 0) { const y = k - gm, q = Math.sqrt(y * y + gv); w += M * (ga + gb * (gr * y + q)); d += M * gb * (gr + y / q); e += (M * gb * gv) / (q * q * q); }
+    const s = Math.sqrt(w), z = k / s + s / 2, h = 1 - (k * d) / (2 * w), f = ((h * h - ((d * d) / 4) * (1 / w + 0.25) + e / 2) * root * Math.exp((-z * z) / 2)) / s;
+    out[i] = f > 0 ? f : 0;
+  }
+  return out;
+}
+
+export const spreadAt = (model, session) => { const c = sliceAt(model, session); return c ? Math.sqrt(mix(c.lo, c.hi, c.L, sviW, 0)) : null; };
+
 export function quoted(model, session) {
+  const q = twoAt(model, session);
+  if (q) return q.kq ? [Math.exp(q.kq[0] + q.lnF), Math.exp(q.kq[1] + q.lnF)] : null;
   const c = sliceAt(model, session);
   if (!c) return null;
   const j = model.seg[session], hi = model.knots[j], lo = session !== hi.s && j ? model.knots[j - 1] : null;
@@ -292,23 +378,53 @@ export function quoted(model, session) {
   return b >= a ? [Math.exp(a + c.lnF), Math.exp(b + c.lnF)] : null;
 }
 
+export function inside(model, session, K) {
+  const q = quoted(model, session);
+  return !!q && fin(K) && K >= q[0] * (1 - ODDS.SLACK) && K <= q[1] * (1 + ODDS.SLACK);
+}
+
+export function rungs(model, session) {
+  const q = quoted(model, session), out = [];
+  if (!q) return out;
+  const at = twoAt(model, session) || model.knots.find((x) => x.s === session), ends = q.map((v, i) => (at && at.ends && Math.abs(at.ends[i] / v - 1) <= ODDS.SLACK ? at.ends[i] : v));
+  for (const line of ODDS.LINES) {
+    const v = quantile(model, session, 1 - line);
+    if (inside(model, session, v)) { out.push({ line, p: line, px: v, last: false }); continue; }
+    const px = v > q[1] ? ends[1] : ends[0];
+    if (!out.some((r) => r.px === px)) out.push({ line, p: above(model, session, px), px, last: true });
+  }
+  return out;
+}
+
+export const atRead = (model, K) => (model && model.ok && model.asOf === model.read.asOf && fin(K) && K > 0 ? K * Math.exp(-model.read.move) : null);
+
+export const datesOf = (model) => (model && model.ok ? model.knots.concat(model.twos).map((q) => ({ expiry: q.expiry, s: q.s, D: q.D })).sort((a, b) => a.s - b.s) : []);
+
 export function horizonOf(model, chosen) {
   if (!model || !model.ok) return null;
-  const pick = model.knots.find((q) => q.expiry === chosen);
-  if (pick && pick.s >= ODDS.NEAR) return pick;
-  return model.knots.reduce((best, q) => (Math.abs(q.s - ODDS.TARGET) < Math.abs(best.s - ODDS.TARGET) ? q : best));
+  const pick = datesOf(model).find((q) => q.expiry === chosen && q.s <= model.last);
+  return pick || model.knots.reduce((best, q) => (Math.abs(q.s - ODDS.TARGET) < Math.abs(best.s - ODDS.TARGET) ? q : best));
+}
+
+export function reachOf(model, at) {
+  const far = horizonOf(model, null);
+  if (!far) return 0;
+  const next = at ? model.knots.find((q) => q.s >= at.s) : null;
+  return Math.max(far.s, next ? next.s : 0);
 }
 
 export function reasons(model) {
-  if (!model) return { why: ODDS_WHY.engine, used: [], left: [], held: [], report: null };
+  if (!model) return { why: ODDS_WHY.engine, used: [], joined: [], left: [], held: [], report: null, ex: null };
   const held = [];
   if (model.ok) model.held.forEach((code, j) => { if (code) held.push({ from: j ? model.knots[j - 1].expiry : model.asOf, to: model.knots[j].expiry, code, why: ODDS_WHY[code] }); });
   const r = model.report;
   return {
     why: model.ok ? null : ODDS_WHY[model.why],
-    used: model.knots.map((q) => q.expiry),
+    used: model.knots.filter((q) => !q.joined).map((q) => q.expiry),
+    joined: model.knots.filter((q) => q.joined).map((q) => q.expiry),
     left: model.left.map((q) => ({ expiry: q.expiry, code: q.code, why: q.why })),
     held,
-    report: r && r.inside ? { date: r.date, step: r.step, why: r.step ? null : ODDS_WHY[r.code] } : null,
+    report: r && r.inside ? { date: r.date, usual: r.usual, step: r.step, move: r.step ? r.move : null, why: r.step ? null : ODDS_WHY[r.code] } : null,
+    ex: model.ex ? model.ex.date : null,
   };
 }
