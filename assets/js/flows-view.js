@@ -5,11 +5,11 @@
   const { F, h, clamp, DASH } = UI, K = UI.viewKit, C = UI.viewCard, P = UI.payoffScene, { put, show } = C;
   const FUNDS = Object.freeze(["SPY", "QQQ", "IWM", "DIA", "GLD", "SLV", "GDX"]);
   const KNOWN = Object.freeze(["SPY", "QQQ", "NVDA", "AAPL", "TSLA", "MSFT", "AMZN", "META"]);
-  const HOLD = 0.01, SLOW = 12, CREST = 0.94;
-  const MS = Object.freeze({ RISE: 460, GLIDE: 640, WAIT: 240, SOFT: 85, QUICK: 55 });
+  const HOLD = 0.01, SLOW = 12, CREST = 0.94, BENT = 5e-3;
+  const MS = Object.freeze({ RISE: 460, GLIDE: 640, WAIT: 240, SOFT: 85, QUICK: 55, PRICE: 3e5 });
   const canvas = $("vwCanvas"), plot = $("vwPlot"), stage = UI.viewStage.create(plot, canvas), grips = [...plot.querySelectorAll(".vw-h")], books = new Map();
   const st = {
-    t: null, opened: 0, card: null, list: [], at: -1, law: null, search: null, quotes: null, why: null, base: null, market: null, site: null, report: null, live: null, dead: null,
+    t: null, opened: 0, card: null, list: [], at: -1, law: null, search: null, quotes: null, why: null, base: null, market: null, site: null, report: null, live: null, priced: 0, dead: null, bent: false,
     view: null, preset: null, asked: 0, out: null, pick: 0, tween: null, drag: null, touches: new Map(), pinch: null, dirty: false, deep: false, hover: null, table: false,
     axis: null, goal: null, edge: null, tall: null, wantTall: 0, scale: null, want: null, shown: 0, ideal: 0, mix: 1, mixAt: 0, old: null, wish: null, slow: 0, crossed: [0, 0, 0], ready: false, user: false, fresh: true, zero: 0, odds: null, split: null, count: 0,
   };
@@ -53,15 +53,28 @@
     root.dataset.state = "off";
     $("vwCard").setAttribute("aria-busy", "false");
     put($("vwSum"), word + ".");
+    const names = retry ? null : h("nav", { class: "vw-names", "aria-label": "Names to draw" }, KNOWN.filter((t) => t !== st.t).map((t) => nameLink({ t, chg: null })));
     $("vwNote").before(h("div", { class: "vw-off", id: "vwOff" }, h("p", null, lead), h("div", { class: "vw-acts" }, retry ? h("button", { type: "button", class: "lx-btn", onclick: retry }, "Retry") : null,
-      st.t ? h("a", { class: "lx-btn", href: K.strategyHref(st.t) }, "Open " + st.t + " in Strategy") : null), retry ? null : h("p", { class: "vw-names" }, "Names with a curve", KNOWN.filter((t) => t !== st.t).map((t) => h("a", { class: "lx-btn", href: "/flows/draw/?t=" + t }, UI.asset ? UI.asset.mark(t, { size: 20 }) : null, t)))));
+      st.t ? h("a", { class: "lx-btn", href: K.strategyHref(st.t) }, "Open " + st.t + " in Strategy") : null), names));
+    if (names) roll(names);
     UI.announce(word + ". " + lead);
+  }
+  const nameLink = ({ t, chg }) => h("a", { href: "/flows/draw/?t=" + q(t), tabindex: "-1" }, h("b", null, t), chg === null ? null : h("i", { "data-tone": UI.lux.toneOf(chg) }, F.pct(chg, 2, true)));
+  async function roll(box) {
+    const tall = slim.matches, across = () => getComputedStyle(box).gridTemplateColumns.split(" ").length, stop = (i) => { const all = [...box.children], on = all[clamp(i, 0, all.length - 1)]; all.forEach((a) => { a.tabIndex = a === on ? 0 : -1; }); return on; };
+    stop(0);
+    box.addEventListener("keydown", (e) => { const at = [...box.children].indexOf(document.activeElement), step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: across(), ArrowUp: -across() }[e.key]; if (!step || at < 0) return; e.preventDefault(); stop(at + step).focus(); });
+    const r = await get("/api/flows/universe?cols=t,chg,mcap").catch(() => null), all = K.rollOf(r && r.ok ? r.body : null).filter((x) => x.t !== st.t);
+    if (!all.length || !box.isConnected) return;
+    const room = tall ? 20 : Math.max(2, Math.floor((innerHeight - box.getBoundingClientRect().top - 16) / 24));
+    box.replaceChildren(...all.slice(0, room * across()).map(nameLink));
+    stop(0);
   }
 
   async function openName(t, { e = null, p = null, s = null, push = false } = {}) {
     const turn = ++st.asked, own = ++st.opened;
     if (t !== st.t || !st.ready) { clear(t); root.toggleAttribute("data-bare", !p); }
-    st.t = t; st.dead = null; st.wish = s;
+    st.t = t; st.dead = null; st.bent = false; st.wish = s;
     $("vwName").value = t;
     $("vwLogo").replaceChildren(UI.asset ? UI.asset.mark(t, { size: 20 }) : UI.glyph("search"));
     let r;
@@ -73,11 +86,16 @@
     st.list = curves(r.body, Date.now());
     if (!st.list.length) { fail("No sound curve for " + t, "None of its expiries passed the curve checks.", null); return; }
     document.cookie = "fx_name=" + t + ";path=/flows;max-age=31536000;samesite=lax";
-    get("/api/flows/lk?k=strips").then((s) => { if (own !== st.opened || !s.ok) return; st.live = K.liveOf(s.body, t, st.card.sessionDate); paintHead(); wake(); }).catch(() => {});
+    price(own);
     const asked = e ? st.list.findIndex((x) => x.expiry === e) : -1, at = asked >= 0 ? asked : K.openingOf(st.list, V.isMonthly);
     if (e && asked < 0) st.dead = e;
     openExpiry(at, { p, turn });
-    if (push) history.pushState(null, "", K.writeAddress({ t, e: st.list[st.at].expiry }));
+    if (push && st.ready) history.pushState(null, "", K.writeAddress({ t, e: st.list[st.at].expiry }));
+  }
+
+  function price(own) {
+    st.priced = Date.now();
+    get("/api/flows/lk?k=strips").then((s) => { if (own !== st.opened || !s.ok) return; st.live = K.liveOf(s.body, st.t, st.card.sessionDate); paintHead(); wake(); }).catch(() => {});
   }
 
   function openExpiry(i, { p = null, turn = ++st.asked, keep = null } = {}) {
@@ -91,14 +109,14 @@
     st.event = ev ? ev.date : null;
     st.report = ev && ev.date <= x.expiry && ev.jq > 0 && V.presetView(law, "report", { jump: ev.jq }) ? ev : null;
     const to = chosen(law, keep, p);
-    if (to.asked) mine();
+    if (to.asked) { mine(); st.bent = V.pricesOf(law, to.view).some((x, j) => Math.abs(x - p[j]) > Math.max(0.006, x * BENT)); }
     st.view = first ? { ...st.base } : to.view;
     $("vwCard").setAttribute("aria-busy", "true");
     if (first) { st.scale = null; st.tall = null; st.split = null; }
     st.count = 0;
     st.ready = true;
     chips(); paintHead(); presets();
-    if (st.dead) note((st.dead < F.etDay(Date.now()) ? F.day(st.dead) + " has passed." : "No sound curve for " + F.day(st.dead) + ".") + " Shown for " + day() + ".");
+    note([st.dead ? (st.dead < F.etDay(Date.now()) ? F.day(st.dead) + " has passed." : "No sound curve for " + F.day(st.dead) + ".") + " Shown for " + day() + "." : "", st.bent ? "The link's prices are past what this page can draw; shown at its limits." : ""].filter(Boolean).join(" "));
     fitAxis(first);
     root.dataset.state = "ok";
     grips.forEach((b) => { b.hidden = false; });
@@ -142,7 +160,7 @@
     if (to) { mine(); act(); go(to, id, 0); }
   }
   function mine() { st.user = true; attr(root, "data-user", ""); }
-  function act() { st.dead = null; st.wish = null; note(null); }
+  function act() { st.dead = null; st.bent = false; st.wish = null; note(null); }
   function go(to, id, wait) {
     st.preset = id;
     st.pick = 0;
@@ -158,7 +176,7 @@
       attr(b, "aria-pressed", String(on));
       if (b.disabled === can) b.disabled = !can;
       if (id === "report") attr(b, "title", st.report ? "The " + F.day(st.report.date) + " reaction moves half as much again as options imply" : st.event ? "The next reaction, " + F.day(st.event) + ", falls after " + day() : "No report is priced before " + day());
-      if (id === "site") attr(b, "title", st.site ? "The real-world law on this name's card" : "This card carries no real-world law");
+      if (id === "site") attr(b, "title", st.site ? "Flows' own model of this name's daily moves" : "This card carries no model of its moves");
       if (on && box.scrollWidth > box.clientWidth) box.scrollTo({ left: b.offsetLeft - box.offsetLeft - (box.clientWidth - b.offsetWidth) / 2, behavior: UI.reduced() ? "auto" : "smooth" });
     }
   }
@@ -280,7 +298,7 @@
     st.dollars = c ? P.ticksOf(st.want.lo, st.want.hi, clamp(Math.floor(room / 44), 2, 5)).filter((v) => v !== 0) : ideal ? P.ticksOf(0, st.want.hi + 1, 3).map((v) => v - 1) : [];
     st.odds = null;
     if (c) {
-      const w = c.chance.view, win = K.odds(w), k = parseInt(win, 10), side = P.sides(P.split(K.payPoints(c, S[0], S[n])), S[0], S[n]), whose = st.preset === "site" ? "the site's law" : "your view", past = c.breakevens.some((b) => Math.log(b / law.F) < law.lo || Math.log(b / law.F) > law.hi);
+      const w = c.chance.view, win = K.odds(w), k = parseInt(win, 10), side = P.sides(P.split(K.payPoints(c, S[0], S[n])), S[0], S[n]), whose = st.preset === "site" ? "the model's curve" : "your view", past = c.breakevens.some((b) => Math.log(b / law.F) < law.lo || Math.log(b / law.F) > law.hi);
       st.odds = [{ side, tone: "up", text: win, said: "in profit, " + whose + "; options say " + (past ? "about " : "") + K.odds(c.chance.market) }, { side: side === "left" ? "right" : "left", tone: "down", text: win[0] === ">" || k === 0 || k === 100 ? K.odds(1 - w) : 100 - k + "%", said: "at a loss" }];
     }
     peaks();
@@ -335,7 +353,7 @@
 
   function flagsOf() {
     const phone = stage.layout.phone, e = st.card.engine, lv = st.card.panels && st.card.panels.levels && st.card.panels.levels.levels, out = [], l = st.live;
-    if (l) out.push({ at: l.px, text: "now " + F.px(l.px), now: true, rank: 0, id: "now" });
+    if (l) out.push({ at: l.px, text: "last " + F.px(l.px), now: true, rank: 0, id: "now" });
     out.push(l ? { at: e.spot, text: phone ? "quotes " + F.px(e.spot) : F.px(e.spot) + " at the quotes", soft: true, rank: 1, id: "spot" } : { at: e.spot, text: F.px(e.spot), now: true, rank: 0, id: "spot" });
     for (const [kind, word] of [["call_wall", "Call wall "], ["put_wall", "Put wall "]]) { const w = (Array.isArray(lv) ? lv : []).find((x) => x && x.kind === kind); if (w && w.px > 0) out.push({ at: w.px, text: word + F.strike(w.px), rank: 2, soft: true, id: kind }); }
     return out;
@@ -377,7 +395,7 @@
     });
     const box = $("vwSay"), say = box.children, priced = K.reachSaid(st.market, law), asked = K.reachSaid(prices), fit = [L.W, priced.length, asked.length, kind()].join();
     words(prices);
-    put(say[0].lastElementChild, priced); put(say[1].lastElementChild, asked); put(say[1].querySelector("em"), kind() === "site" ? "site's law" : "you");
+    put(say[0].lastElementChild, priced); put(say[1].lastElementChild, asked); put(say[1].querySelector("em"), kind() === "site" ? "model" : "you");
     show(say[1], kind() !== "market");
     if (box.dataset.fit !== fit) { box.dataset.fit = fit; for (const note of ["eight in ten outcomes", "8 in 10", ""]) { put(say[2], note); if (box.scrollWidth <= box.clientWidth) break; } }
     paintRead();
@@ -388,7 +406,7 @@
     show(el, on); show($("vwSay"), !on);
     if (!on) return;
     const p = st.hover, x = Math.log(p / st.law.F), c = card(), v = c ? K.payAt(c, p) : null;
-    el.replaceChildren(h("b", null, F.px(p)), h("span", null, "below it: options " + K.belowSaid(st.law, x) + (kind() === "market" ? "" : ", " + (kind() === "site" ? "site's law " : "you ") + K.odds(V.viewCdf(st.law, st.view, x)))), v === null ? "" : h("span", null, "pays ", h("b", { "data-tone": UI.lux.toneOf(v) }, P.whole(v))));
+    el.replaceChildren(h("b", null, F.px(p)), h("span", null, "below it: options " + K.belowSaid(st.law, x) + (kind() === "market" ? "" : ", " + (kind() === "site" ? "model " : "you ") + K.odds(V.viewCdf(st.law, st.view, x)))), v === null ? "" : h("span", null, "pays ", h("b", { "data-tone": UI.lux.toneOf(v) }, P.whole(v))));
   }
 
   const WHY = Object.freeze({
@@ -419,7 +437,7 @@
       return [F.strike(p), K.belowSaid(law, x), K.odds(V.viewCdf(law, st.view, x)), F.px(V.ratioAt(law, st.view, x)) + "\u00d7", v === null ? DASH : [P.whole(v), UI.lux.toneOf(v)]];
     });
     if (kind() === "market") return [["Price", "Below", "Above"], rows.map((r, i) => [r[0], r[1], K.aboveSaid(law, Math.log(ps[i] / law.F))])];
-    const heads = ["Price", "Options", kind() === "site" ? "Site's law" : "You", "Ideal"];
+    const heads = ["Price", "Options", kind() === "site" ? "Model" : "You", "Ideal"];
     return c ? [[...heads, "Structure"], rows] : [heads, rows.map((r) => r.slice(0, 4))];
   }
   const headed = () => "chance below, and " + (kind() === "market" ? "above" : card() ? "what it pays" : "ideal pay");
@@ -427,7 +445,7 @@
     const c = card(), own = kind() === "mine", reading = !c && st.out.why === "strikes" && st.why === "reading";
     if (!reading) root.toggleAttribute("data-bare", !(c && own));
     st.table = $("vwTable").offsetParent !== null;
-    if (c) C.paint({ cards: st.out.cards, pick: st.pick, span: st.goal, spot: st.card.engine.spot, href: K.strategyHref(st.t, st.list[st.at].expiry, c.legs), kl: st.out.kl, stakes: own ? st.search.stakes(st.out.rows[st.pick]) : null, own, settled: st.deep });
+    if (c) C.paint({ cards: st.out.cards, pick: st.pick, span: st.goal, spot: st.card.engine.spot, href: K.strategyHref(st.t, st.list[st.at].expiry, c.legs), kl: st.out.kl, stakes: own ? st.search.stakes(st.out.rows[st.pick]) : null, own });
     else C.blank({ ...reason(), name: st.out.why === "same" ? "Nothing to trade yet" : DASH, rows: reading ? [] : implied(), href: K.strategyHref(st.t) });
     tables();
   }
@@ -446,7 +464,7 @@
     const c = card(), p = V.pricesOf(st.law, st.view), said = words(p), near = c ? c.name + ", " + C.legsSaid(c) + ", fit " + F.pct(c.fit, 0) + "." : reason().why || "";
     canvas.setAttribute("aria-label", "Options price eight in ten outcomes from " + K.reachSaid(st.market, st.law) + ". " + said + " " + F.px(p[0]) + " to " + F.px(p[2]) + ". " + (c ? K.RANKS[st.pick] + ": " : "") + near);
     const next = location.pathname + address();
-    if (!st.dead && next !== location.pathname + location.search) history.replaceState(null, "", next);
+    if (!st.dead && !st.bent && next !== location.pathname + location.search) history.replaceState(null, "", next);
     root.dataset.rest = String(++rested);
     if (st.user && near) UI.announce(near);
   }
@@ -617,6 +635,7 @@
   const redraw = () => { stage.repaint(); wake(); };
   if (document.fonts) { document.fonts.ready.then(redraw); document.fonts.addEventListener("loadingdone", redraw); }
   for (const media of ["(forced-colors: active)", "(prefers-contrast: more)"]) matchMedia(media).addEventListener("change", redraw);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && st.ready && Date.now() - st.priced > MS.PRICE) price(st.opened); });
   addEventListener("popstate", () => { const a = K.readAddress(location.search); st.user = !!a.p; if (!a.p) delete root.dataset.user; if (a.t) openName(a.t, a); });
 
   async function begin() {

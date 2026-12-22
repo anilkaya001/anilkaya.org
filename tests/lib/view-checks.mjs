@@ -46,7 +46,7 @@ export function sentence(want, kind, day, slim = false) {
   const L = Math.log, up = (p) => L(p[2] / p[1]), low = (p) => L(p[1] / p[0]), move = meanMove(want.law, want.view), width = L(want.prices[2] / want.prices[0]) / L(want.market[2] / want.market[0]) - 1, lean = L((up(want.prices) / up(want.market)) / (low(want.prices) / low(want.market)));
   const wide = Math.abs(width) >= 5e-3 ? Math.round(Math.abs(width) * 100) + "% " + (width > 0 ? "wider" : "narrower") : "";
   if (kind === "market") return `What options price for ${DAY(day)}. Drag the curve to draw your view.`;
-  if (kind === "site") return `The site's law for ${DAY(day)} is ${wide ? wide + (slim ? ". " : " than the market's. ") : "as wide as the market's. "}Drag the curve to draw yours.`;
+  if (kind === "site") return `Flows' model for ${DAY(day)} is ${wide ? wide + (slim ? ". " : " than the market's. ") : "as wide as the market's. "}Drag the curve to draw yours.`;
   const bits = [Math.abs(move) >= 5e-4 ? (Math.abs(move) * 100).toFixed(1) + "% " + (move > 0 ? "higher" : "lower") : "", wide].filter(Boolean), leans = Math.abs(lean) >= Math.log(1.06);
   if (!bits.length && !leans) return "Your view is the market's.";
   return "Your view: " + (bits.length ? bits.join(" and ") + " than the market's" : "") + (leans ? (bits.length ? ", " : "as wide as the market's, ") + (lean > 0 ? "leaning up" : "leaning down") : "") + ".";
@@ -70,7 +70,7 @@ export async function numbers(page, want, kind, label = kind, { pick = 0, slim =
   const close = (what, text, value, digits = 0) => { const v = Number(String(text).replace(MINUS, "-").replace(/[+%,$]/g, "")); if (!near(v, value, 0.5 * 10 ** -digits + 0.03)) out.push(`${label}: ${what} is printed ${text}, worked out ${value.toFixed(digits + 2)}`); };
   const { law, view } = want, day = want.row.expiry;
   miss("the sentence", d.sum, sentence(want, kind, day, slim));
-  miss("the ranges", d.say.slice(0, kind === "market" ? 1 : 2), [`options ${px(want.market[0])} to ${px(want.market[2])}`, ...(kind === "market" ? [] : [(kind === "site" ? "site's law " : "you ") + px(want.prices[0]) + " to " + px(want.prices[2])])]);
+  miss("the ranges", d.say.slice(0, kind === "market" ? 1 : 2), [`options ${px(want.market[0])} to ${px(want.market[2])}`, ...(kind === "market" ? [] : [(kind === "site" ? "model " : "you ") + px(want.prices[0]) + " to " + px(want.prices[2])])]);
   miss("the grips", d.grips.map((g) => g.text), want.prices.map(px));
   miss("the heading", d.top, "Price by " + DAY(day));
   if (kind === "market") { miss("a structure on the market's own view", [d.title, d.stake, d.others, d.legs, d.fit], ["Nothing to trade yet", null, [], [], null]); return out; }
@@ -86,8 +86,8 @@ export async function numbers(page, want, kind, label = kind, { pick = 0, slim =
     if ((kind === "mine") !== Boolean(fit[2])) out.push(`${label}: ${fit[2] ? "a law that is not the reader's prints growth" : "the reader's view prints no growth"}`);
     if (fit[2]) { close("the growth, at the stake printed", fit[2], Math.expm1(w.growth) * 100, 1); close("the ideal's growth", fit[3], Math.expm1(w.kl) * 100, 1); }
   }
-  const fair = Math.max(crossed(legs), curveOf(law, legs)), at = worth(law, view, legs, fair), said = /^Fit uses the quotes; at the curve's price, (\$[\d,]+)( received)?, it is (\d+%)\.$/.exec(d.used || "");
-  if (fair * 100 - cost >= 1.5 && Math.abs(at.fit - w.fit) > 0.012) { if (!said) out.push(`${label}: the curve's own price moves the fit from ${(w.fit * 100).toFixed(1)} to ${(at.fit * 100).toFixed(1)} and nothing says so: ${JSON.stringify(d.used)}`); else { close("the curve's price", said[1], Math.abs(fair) * 100); close("the fit at the curve's price", said[3], at.fit * 100); } }
+  const fair = Math.max(crossed(legs), curveOf(law, legs)), at = worth(law, view, legs, fair), said = /^Quotes (are cheaper|pay more) than the curve; at its (\$[\d,]+) the fit is (\d+%)\.$/.exec(d.used || "");
+  if (fair * 100 - cost >= 1.5 && Math.abs(at.fit - w.fit) > 0.012) { if (!said) out.push(`${label}: the curve's own price moves the fit from ${(w.fit * 100).toFixed(1)} to ${(at.fit * 100).toFixed(1)} and nothing says so: ${JSON.stringify(d.used)}`); else { close("the curve's price", said[2], Math.abs(fair) * 100); close("the fit at the curve's price", said[3], at.fit * 100); if ((said[1] === "pay more") !== fair < 0) out.push(`${label}: quotes that ${fair < 0 ? "pay" : "cost"} are said to be ${said[1]}`); } }
   if (kind !== "mine") miss("a stake on a law that is not the reader's", d.stake, null);
   else if (!d.stake) out.push(`${label}: no stake is printed`);
   else {
@@ -107,12 +107,12 @@ export async function numbers(page, want, kind, label = kind, { pick = 0, slim =
   for (let i = 1; i < ranked.length; i++) if (ranked[i].worth.fit > ranked[i - 1].worth.fit + 1e-4 && (i > 1 || pick > 0)) out.push(`${label}: a runner-up with a better fit stands under a worse one`);
   const link = new URL(d.lab || "/", "https://example.test");
   miss("the way to Strategy", [link.pathname, link.searchParams.get("t"), link.searchParams.get("s"), link.searchParams.get("expiry"), link.searchParams.get("legs")], ["/flows/strategy/", NAME, "custom", day, legs.map((l) => optionSymbol(NAME, day, l.type, l.K) + "@" + l.qty).join(",")]);
-  const seen = await page.evaluate(() => window.FlowsUI.view.stage.texts.filter((t) => t.id.startsWith("odds") || t.id === "breakeven" || t.id === "best" || t.id === "worst").map((t) => [t.id, t.text, t.x0])), win = chanceOf((x) => viewCdf(law, view, x), law.F, own), theirs = chanceOf(law.cdf, law.F, own), big = (id) => (seen.find((t) => t[0] === id) || [])[1], about = own.turns.some((b) => past(law, Math.log(b / law.F))) ? "about " : "";
+  const seen = await page.evaluate(() => window.FlowsUI.view.stage.texts.filter((t) => t.id.startsWith("odds") || t.id === "breakeven" || t.id === "best" || t.id === "worst").map((t) => [t.id, t.text, t.x0])), span = await page.evaluate(() => (window.FlowsUI.view.stage.layout.phone ? null : window.FlowsUI.view.stage.span)), win = chanceOf((x) => viewCdf(law, view, x), law.F, own), theirs = chanceOf(law.cdf, law.F, own), big = (id) => (seen.find((t) => t[0] === id) || [])[1], about = own.turns.some((b) => past(law, Math.log(b / law.F))) ? "about " : "";
   close("the chance of profit", String(big("odds-up")).replace(/[<>]/, ""), win * 100); close("the chance of a loss", String(big("odds-down")).replace(/[<>]/, ""), (1 - win) * 100);
   const who = seen.filter((t) => t[0] === "odds-said").map((t) => t[1]).join("; ");
-  if (!who.replace(/[;,] /g, " ").includes(`in profit ${kind === "site" ? "the site's law" : "your view"} options say ${about}${odds(theirs)}`) || !who.includes("at a loss")) out.push(`${label}: the chances are said as ${JSON.stringify(who)}, options say ${about}${odds(theirs)}`);
+  if (!who.replace(/[;,] /g, " ").includes(`in profit ${kind === "site" ? "the model's curve" : "your view"} options say ${about}${odds(theirs)}`) || !who.includes("at a loss")) out.push(`${label}: the chances are said as ${JSON.stringify(who)}, options say ${about}${odds(theirs)}`);
   for (const t of seen.filter((v) => v[0] === "breakeven")) if (!own.turns.some((b) => px(b) === t[1])) out.push(`${label}: ${t[1]} is marked as a breakeven`);
-  for (const [id, v] of [["best", own.best], ["worst", own.worst]]) { const t = big(id); if (t && t !== (v === null ? "no cap" : money(v))) out.push(`${label}: the picture calls ${t} its ${id}`); }
+  for (const [id, v] of [["best", own.best], ["worst", own.worst]]) { const t = big(id); if (t && t !== (v === null ? "no cap" : money(v))) out.push(`${label}: the picture calls ${t} its ${id}`); if (!t && v !== null && span && own.ks.some((k) => k > span[0] && k < span[1] && Math.abs(own.at(k) - v) < 0.5)) out.push(`${label}: the picture shows ${money(v)} and does not name it`); }
   return out;
 }
 
@@ -139,7 +139,7 @@ export async function picture(page, want, kind, label = kind, { live = null, pic
     for (const [S, r, g] of got.dot) { const v = payOf(c.legs, S) * 100 - cost; if (Math.abs(v) > 40 && (v > 0 ? !(g > r + 12) : !(r > g + 12))) out.push(`${label}: at ${S.toFixed(2)} the structure makes ${money(v)} and its light is ${r}, ${g}`); }
   } else for (const [S, r, , b] of got.dot) if (!(b > r + 8)) out.push(`${label}: with nothing to trade the light at ${S.toFixed(2)} is not the options' own`);
   const xOf = (P) => (P - got.span[0]) / (got.span[1] - got.span[0]) * got.W, said = got.texts.map((t) => t[1]);
-  for (const [P, word] of [[WALLS.call, "Call wall 110"], [WALLS.put, "Put wall 92.5"], ...(live ? [[live, "now " + px(live)], [SPOT, px(SPOT) + " at the quotes"]] : [[SPOT, px(SPOT)]])]) if (!said.includes(word) || !got.rules.some((x) => near(x, xOf(P), 1))) out.push(`${label}: "${word}" does not stand at ${xOf(P).toFixed(0)} px: ${got.rules.map((x) => x.toFixed(0))}, ${said.filter((t) => /wall|now|quotes/.test(t))}`);
+  for (const [P, word] of [[WALLS.call, "Call wall 110"], [WALLS.put, "Put wall 92.5"], ...(live ? [[live, "last " + px(live)], [SPOT, px(SPOT) + " at the quotes"]] : [[SPOT, px(SPOT)]])]) if (!said.includes(word) || !got.rules.some((x) => near(x, xOf(P), 1))) out.push(`${label}: "${word}" does not stand at ${xOf(P).toFixed(0)} px: ${got.rules.map((x) => x.toFixed(0))}, ${said.filter((t) => /wall|last|quotes/.test(t))}`);
   return out;
 }
 

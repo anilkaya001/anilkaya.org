@@ -8,7 +8,7 @@
   const tone = (el, v) => { if (v) { if (el.dataset.tone !== v) el.dataset.tone = v; } else if (el.dataset.tone) delete el.dataset.tone; };
   const same = (el, key) => { if (el.dataset.key === key) return true; el.dataset.key = key; return false; };
   const dollars = (v) => whole(Math.abs(v)).replace(/^[+\u2212]/, "");
-  const gain = (g) => F.pct(Math.expm1(g), 1, true);
+  const gain = (g) => { const v = Math.expm1(g); return F.pct(v, Math.abs(v) >= 1 ? 0 : 1, true); };
 
   const mark = (q) => (q > 0 ? "+" : q < 0 ? UI.MINUS : "");
   const legSaid = (l) => (l.qty > 0 ? "buy " : "sell ") + Math.abs(l.qty) + " " + F.strike(l.K) + (l.type === "C" ? " call" : " put");
@@ -26,7 +26,7 @@
 
   function blank({ why = "", hints = [], rows = [], href = null, retry = null, name = DASH } = {}) {
     $("vwCard").dataset.empty = "";
-    put($("vwCardH"), K.RANKS[0]); trade(null);
+    put($("vwCardH"), K.RANKS[0]); trade(null, why);
     put($("vwTitle"), name); show($("vwFit"), false);
     const box = $("vwWhy"), said = [why, retry ? h("button", { type: "button", class: "ui-more", id: "vwRetry", onclick: retry }, "Retry") : null].filter(Boolean);
     box.replaceChildren(...said); show(box, said.length > 0);
@@ -83,26 +83,24 @@
     }
   }
 
-  function others(cards, pick, span, spot, settled) {
+  function others(cards, pick, span, spot) {
     const el = $("vwOthers"), rest = cards.map((c, i) => [c, i]).filter(([, i]) => i !== pick);
-    if (!settled && el.firstChild) return;
-    if (same(el, rest.map(([c]) => c.name + legsSaid(c) + Math.round(c.cost) + F.pct(c.fit, 0)).join("|") + span.map(Math.round).join())) return;
-    el.replaceChildren(...(rest.length ? [h("h3", null, pick ? "The others" : "Next nearest"), ...rest.map(([c, i]) => {
+    if (!same(el, rest.map(([c, i]) => i + c.name + legsSaid(c)).join("|") + span.map(Math.round).join())) el.replaceChildren(...(rest.length ? [h("h3", null, pick ? "The others" : "Next nearest"), ...rest.map(([c, i]) => {
       const spark = h("span", { class: "vw-mini", "aria-hidden": "true" }), svg = svgIn(spark, 72, 32, "");
       mini(svg, K.payPoints(c, span[0], span[1]), 72, 32, { pu: c.best === null, spot });
-      return h("button", { type: "button", class: "vw-other vw-cell", "data-i": String(i) }, spark, h("span", null, h("b", null, c.name), h("small", null, c.legs.map((l) => mark(l.qty) + (Math.abs(l.qty) > 1 ? Math.abs(l.qty) + "\u00d7" : "") + F.strike(l.K) + (l.type === "C" ? " call" : " put")).join(", "))), h("span", { class: "vw-of" }, h("b", null, F.pct(c.fit, 0)), h("small", null, (c.cost < 0 ? "pays " : "costs ") + dollars(c.cost))));
+      return h("button", { type: "button", class: "vw-other vw-cell", "data-i": String(i) }, spark, h("span", null, h("b", null, c.name), h("small", null, c.legs.map((l) => mark(l.qty) + (Math.abs(l.qty) > 1 ? Math.abs(l.qty) + "\u00d7" : "") + F.strike(l.K) + (l.type === "C" ? " call" : " put")).join(", "))), h("span", { class: "vw-of" }, h("b"), h("small")));
     })] : []));
+    el.querySelectorAll(".vw-of").forEach((of, k) => { const c = rest[k][0]; put(of.firstElementChild, F.pct(c.fit, 0)); put(of.lastElementChild, (c.cost < 0 ? "pays " : "costs ") + dollars(c.cost)); });
   }
 
-  function trade(card) {
+  function trade(card, why = "") {
     const el = $("vwTrade");
-    show(el, !!card);
-    if (!card) return;
-    put(el.firstElementChild, card.name);
-    put(el.lastElementChild, (card.cost < 0 ? "pays you " : "costs ") + dollars(card.cost) + ", fit " + F.pct(card.fit, 0));
+    show(el, !!card || !!why);
+    put(el.firstElementChild, card ? card.name : "");
+    put(el.lastElementChild, card ? (card.cost < 0 ? "pays you " : "costs ") + dollars(card.cost) + ", fit " + F.pct(card.fit, 0) : why);
   }
 
-  function paint({ cards, pick, span, spot, href, kl, stakes, own, settled }) {
+  function paint({ cards, pick, span, spot, href, kl, stakes, own }) {
     const card = cards[pick], off = Math.abs(card.used - card.cost) >= 1 && F.pct(card.usedFit, 0) !== F.pct(card.fit, 0), fit = $("vwFit");
     delete $("vwCard").dataset.empty;
     put($("vwCardH"), K.RANKS[pick]); trade(card);
@@ -111,12 +109,12 @@
     put(fit.firstElementChild, F.pct(card.fit, 0));
     put(fit.lastElementChild, "of the ideal's growth" + (own ? ", " + gain(card.growth) + " of " + gain(kl) : ""));
     legs(card);
-    put($("vwUsed"), off ? "Fit uses the quotes; at the curve's price, " + dollars(card.used) + (card.used < 0 ? " received" : "") + ", it is " + F.pct(card.usedFit, 0) + "." : "");
+    put($("vwUsed"), off ? (card.used < 0 ? "Quotes pay more than" : "Quotes are cheaper than") + " the curve; at its " + dollars(card.used) + " the fit is " + F.pct(card.usedFit, 0) + "." : "");
     show($("vwUsed"), off);
     pairs($("vwFigs"), []); show($("vwFigsH"), false);
     facts(card);
     stake(own ? stakes : null, card);
-    others(cards, pick, span, spot, settled);
+    others(cards, pick, span, spot);
     show($("vwLab"), true);
     if ($("vwLab").getAttribute("href") !== href) $("vwLab").setAttribute("href", href);
   }
@@ -135,7 +133,7 @@
   function about(opener, count) {
     const T = (k) => { const el = $("vwCopy").querySelector(`[data-k="${k}"]`); return el ? el.textContent.replace("{n}", F.int(count)) : ""; }, say = (...ks) => h("ul", null, ks.map((k) => h("li", null, T(k))));
     if (!info) { info = L.sheet({ id: "vwAbout", title: "How to read this page" }); info.body.classList.add("vw-about"); }
-    info.body.replaceChildren(h("h3", null, "The picture"), say("line", "light", "ring", "now", "end"), h("h3", null, "Your hand"), say("hand", "mean", "keys"), h("h3", null, "The structure"), say("ideal", "near", "cost", "rank"), h("h3", null, "The stake"), say("stake", "fit", "if", "not"));
+    info.body.replaceChildren(h("h3", null, "The picture"), say("line", "light", "ring", "now", "end"), h("h3", null, "The model"), say("model", "shape", "direct"), h("h3", null, "Your hand"), say("hand", "mean", "keys"), h("h3", null, "The structure"), say("ideal", "near", "cost", "rank"), h("h3", null, "The stake"), say("stake", "fit", "if", "not"));
     info.open(opener);
   }
 

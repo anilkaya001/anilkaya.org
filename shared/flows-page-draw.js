@@ -11,7 +11,7 @@ export const DRAW_SCRIPTS = Object.freeze([
 export const DRAW_GLYPH = '<path d="M3 18.5c4.4 0 5-12.5 9-12.5s4.6 12.5 9 12.5"/><circle cx="12" cy="6" r="2.1" fill="currentColor" stroke="none"/>';
 
 export const DRAW_PRESETS = Object.freeze([
-  ["market", "Market", "The market's own distribution"], ["site", "The site's law", "The real-world law on this name's card"],
+  ["market", "Market", "The market's own distribution"], ["site", "The model", "Flows' own model of this name's daily moves"],
   ["higher", "Higher", "Half a standard deviation up"], ["lower", "Lower", "Half a standard deviation down"],
   ["quiet", "Quiet", "Seven tenths of the market's width"], ["wild", "Wild", "One and a half times the market's width"],
   ["report", "Big report", "The report moves half as much again as options imply"],
@@ -52,6 +52,7 @@ export function drawBody(glyph, name = "") {
       <header class="ui-mod-h" id="vwTop"><h2 class="ui-mod-t" id="vwStageT">Price by expiry</h2><p class="lx-meta vw-say" id="vwSay"><span data-k="market"><i></i>options <b>\u2014</b></span><span data-k="view"><i></i><em>you</em> <b>\u2014</b></span><span data-k="note" title="Eight in ten outcomes lie between">eight in ten outcomes</span></p><p class="lx-meta vw-read" id="vwRead" hidden></p>
         <div class="vw-presets" id="vwPresets" role="group" aria-label="Views to try">${DRAW_PRESETS.map(([id, label, title]) => `<button type="button" class="vw-cell" data-p="${id}" aria-pressed="false" title="${esc(title)}">${esc(label)}</button>`).join("")}</div></header>
       <div class="vw-plot lx-plot" id="vwPlot">
+        <svg class="vw-ghost" viewBox="0 0 200 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 100h200M0 97C62 97 74 2 100 2s38 95 100 95"/></svg>
         <canvas id="vwCanvas" role="img" aria-label="The market's distribution"></canvas>
         ${grip(0, "Your 10% price")}${grip(1, "Your middle price")}${grip(2, "Your 90% price")}
       </div>
@@ -81,11 +82,14 @@ export function drawBody(glyph, name = "") {
     <p data-k="light">Each light is one outcome in {n} of the white curve. Green gains with the structure, red loses.</p>
     <p data-k="ring">A hollow light is an outcome options price that the white curve leaves out.</p>
     <p data-k="end">Under, over, &lt; and &gt; mark what lies beyond the strikes that were quoted.</p>
-    <p data-k="now">The price now moves; the curve and the trade stand at the quotes.</p>
+    <p data-k="now">The last price moves on; the curve and the trade stand at the quotes.</p>
+    <p data-k="model">The model simulates this name's own daily moves and takes no side.</p>
+    <p data-k="shape">Here it is the options' shape, stretched to its 10, 50 and 90% prices.</p>
+    <p data-k="direct">Strategy reads the model itself; a chance there can differ by a few points.</p>
     <p data-k="hand">Drag the curve to move it, an end to widen or lean it. Scroll or pinch to widen both ends.</p>
     <p data-k="mean">Widening keeps the mean where it is.</p>
     <p data-k="keys">On a grip, arrow keys move it and Home returns it. Plus and minus widen.</p>
-    <p data-k="ideal">The ideal payoff pays each outcome your chance of it over the market's. It grows wealth fastest if you are right. Its line ends at the last quoted strikes. Past each end it pays one flat amount.</p>
+    <p data-k="ideal">The ideal payoff pays each outcome your chance of it over the market's. It grows wealth fastest if you are right. Past the last quoted strikes it pays one flat amount, drawn dotted.</p>
     <p data-k="near">The nearest structure is the listed one whose growth comes closest to that. It has four legs at most.</p>
     <p data-k="cost">Legs are bought on the ask side and sold on the bid side. Prices are the stored quotes, before fees.</p>
     <p data-k="rank">Ranking takes the dearer of the quotes and the curve. So a stale quote cannot win.</p>

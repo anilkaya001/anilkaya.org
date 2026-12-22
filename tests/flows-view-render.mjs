@@ -61,11 +61,11 @@ if (runs("open")) {
   const want = truth(DAYS.month), d = await texts(m.page);
   eq(d.chips.map((c) => c[0]), Object.values(DAYS).filter((x) => !GONE.includes(x)), "CHIPS: an expiry of today and a kinked curve are not offered");
   eq([d.on, d.chips.map((c) => c[2])], [DAYS.month, ["Dec 3113d", "Jan 1528d", "Feb 1963d"]], "it opens on the monthly expiry nearest thirty days, each chip with the days its curve was drawn with, counted from the quotes");
-  eq([d.pressed, d.shut, d.bare], [["site"], ["report"], true], "the site's own law stands first, and no report falls before this expiry");
-  clean(await numbers(m.page, want, "site"), "OPENING: it is called the site's law and never the reader's view, with no direction, no growth and no stake; every figure is worked at the quotes printed");
+  eq([d.pressed, d.shut, d.bare], [["site"], ["report"], true], "the site's own model stands first, and no report falls before this expiry");
+  clean(await numbers(m.page, want, "site"), "OPENING: it is called the model and never the reader's view, with no direction, no growth and no stake; every figure is worked at the quotes printed");
   clean(await picture(m.page, want, "site"), "PICTURE: both curves stand at their densities, the payoff and the ideal at what they pay, each light in the colour of what the structure makes there, the walls at the prices of the name's own page");
   clean(await clear(m.page, "site"), "LABELS: none lies on another, on a grip or under the payoff, and none leaves the picture");
-  eq([d.px, d.rowsN, d.rows[0]], ["100.40Dec 18, 23:38 TRT", "chance below, and what it pays", ["Price", "Options", "Site's law", "Ideal", "Structure"]], "the price has its day and time in TRT, and the table says what it holds");
+  eq([d.px, d.rowsN, d.rows[0]], ["100.40Dec 18, 23:38 TRT", "chance below, and what it pays", ["Price", "Options", "Model", "Ideal", "Structure"]], "the price has its day and time in TRT, and the table says what it holds");
   const c0 = want.cards[0], cost = crossed(c0.legs) * 100;
   clean(d.rows.slice(1).filter(([p, a, b, r, z]) => { const S = Number(p), x = Math.log(S / want.law.F); return a !== bounded(want.law, x) || b !== odds(viewCdf(want.law, want.view, x)) || !near(Number(r.replace("\u00d7", "")), ratioAt(want.law, want.view, x), 0.0051) || z !== money(payOf(c0.legs, S) * 100 - cost); }), "TABLE: every row from the laws and the legs");
   eq([d.url, (await state(m.page)).user], [`?t=${NAME}&e=${DAYS.month}`, false], "ADDRESS: name and expiry, and no prices until the reader acts");
@@ -129,6 +129,16 @@ if (runs("open")) {
   const lone = await W.open({ api: thin() });
   clean(await few(lone.page), "FEW STRIKES: past the last one that is quoted the page says what the quotes bound and nothing finer, in the card, the legend and the table");
   clean(await clear(lone.page, "few strikes"), "FEW STRIKES: and the ideal's name stands at the short piece of line that is drawn");
+  const dotted = (page) => page.evaluate(() => {
+    const s = window.FlowsUI.view.stage, L = s.layout, cv = document.getElementById("vwCanvas"), g = cv.getContext("2d"), k = cv.width / L.W, [a, b] = s.frame.quoted.map((p) => s.xOf(p)), out = [];
+    const share = (x0, x1) => { let lit = 0, n = 0; for (let x = Math.ceil(x0); x < x1; x++) { const y = s.at(s.ideal, x); if (y < L.payTop + 3 || y > L.payBot - 3) continue; n++; const d = g.getImageData(Math.round(x * k), Math.round((y - 1.5) * k), 1, Math.round(3 * k)).data; let most = 0; for (let i = 3; i < d.length; i += 4) most = Math.max(most, d[i]); if (most > 70) lit++; } return n > 40 ? lit / n : null; };
+    const [low, mid, high] = [share(6, a - 6), share(a + 6, b - 6), share(b + 6, L.W - 6)];
+    if (!(mid > 0.85)) out.push(`between the quotes the ideal is drawn on ${mid} of its way`);
+    if (low === null && high === null) out.push("the ideal has no end in the picture");
+    for (const [side, v] of [["below", low], ["above", high]]) if (v !== null && !(v > 0.08 && v < 0.75)) out.push(`${side} the quotes the ideal is drawn on ${v.toFixed(2)} of its way, neither dotted nor left out`);
+    return out;
+  });
+  clean(await dotted(lone.page), "FEW STRIKES: past the quotes the ideal goes on dotted, at the one amount it pays there");
   await lone.ctx.close();
 
   const rich = await W.open({ api: { quotes: (u) => quotes(u.searchParams.get("exp"), { off: 0.04 }) } });
@@ -142,8 +152,8 @@ if (runs("open")) {
     ["a fit over the ideal's is printed as 100%", leaf("out.describe = (...b) => { const d = s.describe(...b); return { ...d, fit: Math.min(1, d.fit) }; };"), site],
     ["the growth of a larger stake stands beside the capped one", leaf("out.describe = (...b) => { const d = s.describe(...b); return { ...d, growth: d.full.growth }; };"), mine("lower")],
     ["the runners-up stand in the order of another price", leaf("out.read = (...b) => { const r = s.read(...b); return { ...r, others: r.others.slice().reverse() }; };"), site],
-    ["the site's law is called the reader's view", swap(VIEWJS, [['st.preset === "site" ? "site" : "mine");', '"mine");']]), site],
-    ["a stake is offered on the site's law", { ...swap(VIEWJS, [["stakes: own ? st.search.stakes(st.out.rows[st.pick]) : null, own,", "stakes: st.search.stakes(st.out.rows[st.pick]), own,"]]), ...swap(CARD, [["stake(own ? stakes : null, card);", "stake(stakes, card);"]]) }, site],
+    ["the model is called the reader's view", swap(VIEWJS, [['st.preset === "site" ? "site" : "mine");', '"mine");']]), site],
+    ["a stake is offered on the model", { ...swap(VIEWJS, [["stakes: own ? st.search.stakes(st.out.rows[st.pick]) : null, own }", "stakes: st.search.stakes(st.out.rows[st.pick]), own }"]]), ...swap(CARD, [["stake(own ? stakes : null, card);", "stake(stakes, card);"]]) }, site],
     ["the walls are those of the engine and not of the name's page", swap(VIEWJS, [["(Array.isArray(lv) ? lv : [])", '[{ kind: "call_wall", px: e.levels.callWall }, { kind: "put_wall", px: e.levels.putWall }]']]), site],
     ["the runner-up is printed as the winner", swap(VIEWJS, [["const card = () => (st.out && st.out.cards[st.pick]) || null;", "const card = () => (st.out && (st.out.cards[1] || st.out.cards[0])) || null;"], ["pick: st.pick, span: st.goal", "pick: Math.min(1, st.out.cards.length - 1), span: st.goal"]]), site],
     ["a bought leg shows its bid as the price used", swap(CARD, [['h("td", { class: buy ? null : "is-used" }, F.px(l.bid)), h("td", { class: buy ? "is-used" : null }, F.px(l.ask))', 'h("td", { class: buy ? "is-used" : null }, F.px(l.bid)), h("td", { class: buy ? null : "is-used" }, F.px(l.ask))']]), site],
@@ -159,6 +169,8 @@ if (runs("open")) {
     ["a chance past the quotes is printed as if it were priced", swap(KIT, [["x < law.lo ? most(law.left) : x > law.hi ? least(1 - law.right) : odds(law.cdf(x))", "odds(law.cdf(x))"]]), (m) => few(m.page), { api: thin() }],
     ["a heavy tail takes the picture's width", swap(VIEWJS, [["    a = Math.max(a, low - wide); b = Math.min(b, high + wide);\n", ""]]), async (m) => { await press(m.page, "market"); return roomy(m.page); }, fat],
     ["the ideal's name stands where its line is not drawn", swap(STAGE, [["const x = a + (b - a) * u,", "const x = u * L.W,"]]), (m) => clear(m.page, "plant"), { api: thin() }],
+    ["the ideal stops in mid air at the last quote", swap(STAGE, [["for (const [a, b] of [[0, i0 - 1], [i1 + 1, n]]) if (b - a > 1)", "for (const [a, b] of []) if (b - a > 1)"]]), (m) => dotted(m.page), { api: thin() }],
+    ["past the quotes the ideal is drawn as if it were quoted", swap(STAGE, [["g.setLineDash([0.5, 4.5]);", ""]]), (m) => dotted(m.page), { api: thin() }],
     ["two in three are placed past the quotes", swap(KIT, [["const low = law.left > 0.16, high = law.right > 0.16;", "const low = false, high = false;"]]), (m) => few(m.page), { api: thin() }],
     ["a figure stands on another", swap(STAGE, [["const row = lanes.findIndex((r) => r.every(([a, b]) => left + w + 6 < a || left - 6 > b));", "const row = 0;"]]), (m) => clear(m.page, "plant"), { api: live, width: 390, height: 844, touch: true }],
     ["the time of the quotes is not theirs", swap(VIEWJS, [["F.time(body.generatedAt)", "F.time(Date.now())"]]), site],
@@ -238,6 +250,22 @@ if (runs("hand")) {
     requestAnimationFrame(tick);
   }));
 
+  const beside = async (page) => {
+    const [x, y] = await page.evaluate(() => { const r = document.querySelector('.vw-h[data-h="1"] i').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }), out = [];
+    await page.mouse.move(x, y); await page.mouse.down();
+    for (const dx of [70, 140]) {
+      for (let k = 1; k <= 5; k++) await page.mouse.move(x + dx - 70 + 14 * k, y);
+      await page.waitForFunction(() => !window.FlowsUI.view.state().busy, null, { timeout: 15000 });
+      const d = await texts(page), rest = (await state(page)).cards.slice(1).map((c) => [c.name, Math.round(c.fit * 100) + "%", (c.cost < 0 ? "pays " : "costs ") + money(c.cost, false)]), shown = d.others.map((o) => [o[0], o[2], o[3]]);
+      if (JSON.stringify(shown) !== JSON.stringify(rest)) out.push(`the curve is held ${dx} px away and the runners-up read ${JSON.stringify(shown)}, not ${JSON.stringify(rest)}`);
+      if (d.others.some((o) => parseInt(o[2], 10) > parseInt(d.fit, 10))) out.push(`a runner-up fits ${d.others.map((o) => o[2])} under a winner of ${parseInt(d.fit, 10)}%`);
+    }
+    await page.mouse.up();
+    return out;
+  }, near0 = await W.open();
+  clean(await beside(near0.page), "HELD: while the curve is in the hand the runners-up are those of the view it holds, never the last one's");
+  await near0.ctx.close();
+
   const m = await W.open();
   clean(await handles(m.page), "POINTER: the middle grip moves the curve, an end moves alone, the curve can be taken anywhere, and the address follows");
   clean(await stirs(m.page), "and a drag writes nothing the page's ground listens for");
@@ -316,6 +344,7 @@ if (runs("hand")) {
 
   const by = (f) => (m) => f(m.page), sent = async (page) => { await press(page, "lower"); const q = new URLSearchParams((await texts(page)).url); return q.get("p") && q.get("e") ? [] : ["the address loses the view"]; };
   await plants([
+    ["the last view's runners-up stand under the held one", swap(CARD, [["if (!same(el, rest.map(", "if (el.firstChild) return;\n    if (!same(el, rest.map("]]), by(beside)],
     ["the page scrolls under a held grip", swap(CSS, [["background: none; color: var(--label-1); cursor: ew-resize; touch-action: none; }", "background: none; color: var(--label-1); cursor: ew-resize; touch-action: pan-y; }"]]), (m) => held(m.page, m.ctx), { width: 390, height: 844, touch: true, dpr: 2 }],
     ["an end drags the whole curve", swap(VIEWJS, [["whole: i < 0 || i === 1 };", "whole: true };"]]), by(handles)],
     ["the 10% grip moves the 90% price", swap(VIEWJS, [["const i = grip ? Number(grip.dataset.h)", "const i = grip ? 2 - Number(grip.dataset.h)"]]), by(handles)],
@@ -366,10 +395,11 @@ if (runs("sad")) {
   clean(await numbers(down.page, truth(DAYS.month), "site"), "RETRY: which prices the structure");
   await down.ctx.close();
 
+  const ghost = (page) => page.evaluate(() => { const g = document.querySelector(".vw-ghost"), r = g.getBoundingClientRect(), p = document.getElementById("vwPlot").getBoundingClientRect(); return getComputedStyle(g).display !== "none" && r.width > p.width * 0.98 && r.top >= p.top && r.bottom <= p.bottom; });
   const empty = async (page, asked) => {
     const d = await texts(page), out = [], miss = (what, a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) out.push(`while ${OTHER} is read, ${what} ${JSON.stringify(a)}`); };
     miss("the sentence reads", d.sum, "Reading " + OTHER + "."); miss("the last price stands", d.px, ""); miss("the last trade stands", [d.title, d.fit, d.legs, d.facts, d.stake, d.others, d.used], [DASH, null, [], {}, null, [], null]);
-    miss("the last table stands", d.rows, [[]]); miss("the last curve stands", d.drawn, false); miss("the last expiries stand", d.chips, []); miss("a grip can be taken", d.grips.map((g) => g.hidden), [true, true, true]); miss("the heading names the last expiry", d.top, "Price by expiry");
+    miss("the last table stands", d.rows, [[]]); miss("the last curve stands", d.drawn, false); miss("the last expiries stand", d.chips, []); miss("a grip can be taken", d.grips.map((g) => g.hidden), [true, true, true]); miss("the heading names the last expiry", d.top, "Price by expiry"); miss("the picture is an empty pane", await ghost(page), true);
     await page.mouse.move(400, 400); await page.mouse.down(); await page.mouse.move(520, 400, { steps: 4 }); await page.mouse.up();
     const after2 = await texts(page);
     if (after2.url !== d.url || after2.url.includes(OTHER)) out.push(`a drag wrote ${after2.url}`);
@@ -385,7 +415,7 @@ if (runs("sad")) {
   let2();
   await m.page.waitForFunction((t) => window.FlowsUI.view.state().t === t && window.FlowsUI.view.state().ready && window.FlowsUI.view.state().rest > 0 && !window.FlowsUI.view.state().busy, OTHER);
   const o = await texts(m.page);
-  eq([o.state, o.url, o.pressed], ["ok", `?t=${OTHER}&e=${DAYS.month}`, ["site"]], "SEARCH: a typed name opens, in capitals, on the site's law, and the address follows");
+  eq([o.state, o.url, o.pressed, await ghost(m.page)], ["ok", `?t=${OTHER}&e=${DAYS.month}`, ["site"], false], "SEARCH: a typed name opens, in capitals, on the model, and the address follows");
   await m.ctx.close();
 
   const broke = async (page) => { await next(page); await page.waitForFunction(() => document.getElementById("vwMain").dataset.state === "off"); const d = await texts(page); return d.sum === `${OTHER} could not be read.` && d.off.includes("Its card did not answer.") && d.title === null && d.rows === null && !d.drawn && d.px === "" && !d.url.includes(OTHER) ? [] : [`after a failed read the page shows ${JSON.stringify([d.sum, d.off, d.title, d.px, d.url])}`]; };
@@ -398,8 +428,15 @@ if (runs("sad")) {
   eq([(await texts(f.page)).state, await f.page.locator("#vwOff").count()], ["ok", 0], "and Retry reads it again");
   await f.ctx.close();
 
+  const roll = (page) => page.evaluate(() => [...document.querySelectorAll("#vwOff .vw-names a")].map((a) => [new URLSearchParams(a.search).get("t"), (a.querySelector("i") || { textContent: "" }).textContent, a.tabIndex]));
+  const lost = await W.open({ search: "?t=ZZZ", api: { universe: () => ({ status: 503, body: {} }) } });
+  eq((await roll(lost.page)).map((r) => r[0]).join(), "SPY,QQQ,NVDA,AAPL,TSLA,MSFT,AMZN,META", "A NAME WITHOUT A CARD on a night whose names cannot be read offers eight that always have one");
+  await lost.ctx.close();
   const far = await W.open({ search: "?t=ZZZ" }), z = await texts(far.page);
-  eq([z.state, z.sum, z.title, z.off.startsWith("Flows keeps fitted curves for the names it reads each night."), await far.page.locator('#vwOff a[href="/flows/strategy/?t=ZZZ"]').count(), await far.page.locator('#vwOff .vw-names a[href^="/flows/draw/?t="]').count()], ["off", "No curve for ZZZ.", null, true, 1, 8], "A NAME WITHOUT A CARD says so, leads to Strategy, offers eight names with a curve and shows no empty card");
+  eq([z.state, z.sum, z.title, z.off.startsWith("Flows keeps fitted curves for the names it reads each night."), await far.page.locator('#vwOff a[href="/flows/strategy/?t=ZZZ"]').count(), await roll(far.page)], ["off", "No curve for ZZZ.", null, true, 1, [["SYB202", "+2.75%", 0], [NAME, MINUS + "0.41%", -1]]], "A NAME WITHOUT A CARD says so, leads to Strategy and offers the night's names, the largest first, in one stop of the Tab key");
+  await far.page.focus("#vwOff .vw-names a");
+  await far.page.keyboard.press("ArrowRight");
+  eq([await far.page.evaluate(() => document.activeElement.textContent), (await roll(far.page)).map((r) => r[2])], [NAME + MINUS + "0.41%", [-1, 0]], "through which the arrows walk");
   clean(await fits(far.page, "off"), "and stands as a page");
   await next(far.page, NAME);
   await settled(far.page);
@@ -408,6 +445,28 @@ if (runs("sad")) {
   const kinked = await W.open({ api: { card: () => card({ kinked: true }) } }), q = await texts(kinked.page);
   eq([q.state, q.sum, q.grips.every((g) => g.hidden)], ["off", `No sound curve for ${NAME}.`, true], "UNSOUND CURVES: a name with none says so and draws nothing");
   await kinked.ctx.close();
+  const FAR = `?t=${NAME}&e=${DAYS.month}&p=99,100,900`, LIMITS = "The link's prices are past what this page can draw; shown at its limits.", palm2 = { width: 390, height: 844, touch: true, dpr: 2 };
+  const bent = async (page) => { const d = await texts(page), out = []; if (d.note !== LIMITS) out.push(`a link to 99, 100 and 900 is drawn at ${d.grips.map((g) => g.text)} and the page says ${JSON.stringify(d.note)}`); if (d.url !== FAR) out.push(`its address became ${d.url}`); return out; }, link = await W.open({ search: FAR });
+  clean(await bent(link.page), "A LINK PAST THE PICTURE: prices no curve here can reach are drawn at its limits, one line says so, and the address is left alone");
+  await press(link.page, "higher");
+  const fine = await texts(link.page), held2 = await W.open({ search: fine.url });
+  eq([fine.note, fine.url.includes("900"), (await texts(held2.page)).note], [null, false, null], "until the reader acts; and a link the page wrote itself carries no such line");
+  await link.ctx.close(); await held2.ctx.close();
+  const mute = async (page) => { const d = await texts(page); return d.trade && d.trade[0] === "" && d.trade[1] === `No quotes are stored for ${NAME}.` ? [] : [`the first screen says ${JSON.stringify(d.trade)}`]; }, small = await W.open({ ...palm2, api: NO[0][2] });
+  clean([...await mute(small.page), ...await fits(small.page, "390x844 without quotes", { scrolls: true })], "PHONE WITHOUT QUOTES: the reason stands on the first screen, where the trade would");
+  await small.ctx.close();
+  const moving = () => { let k = 0; return () => strips({ px: 103.15 + k++, at: `2026-12-21T15:${String(5 + k).padStart(2, "0")}:00.000Z` }); }, back = (page) => page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  const again = async (page) => {
+    const was = (await texts(page)).px, now = await page.evaluate(() => Date.now()), out = [];
+    await page.clock.setFixedTime(new Date(now + 6e4)); await back(page); await page.waitForTimeout(250);
+    if ((await texts(page)).px !== was) out.push("a price a minute old was read again");
+    await page.clock.setFixedTime(new Date(now + 6 * 6e4)); await back(page); await page.waitForTimeout(400);
+    const d = await texts(page), said = await page.evaluate(() => window.FlowsUI.view.stage.texts.map((t) => t.text));
+    if (!d.px.startsWith("104.15") || !said.includes("last 104.15")) out.push(`six minutes later the page still says ${d.px}, ${said.find((t) => /^last/.test(t))}`);
+    return out;
+  }, open2 = await W.open({ api: { lk: moving() } });
+  clean(await again(open2.page), "THE LAST PRICE is read again when the reader comes back to the page after five minutes, in the title and in the picture");
+  await open2.ctx.close();
   const poor = await W.open({ api: { quotes: (u) => quotes(u.searchParams.get("exp"), { off: 0, wide: 60 }) } }), p = await texts(poor.page);
   eq([p.title, p.why, p.fit, p.stake], [DASH, "At these quotes nothing listed gains on this view.", null, null], "WIDE QUOTES: where nothing pays for its costs no structure is named");
   await poor.ctx.close();
@@ -424,6 +483,11 @@ if (runs("sad")) {
     ["no second try is offered", swap(VIEWJS, [["{ why: \"The quotes could not be read.\", retry: again }", "{ why: \"The quotes could not be read.\" }"]]), why("The quotes could not be read.Retry", { retry: true }), { api: fifty }],
     ["the card says the time of quotes it does not use", swap(VIEWJS, [["put($(\"vwAt\"), held ? ", "put($(\"vwAt\"), body && body.generatedAt ? "]]), why(NO[2][1]), { api: other }],
     ["the last name's table stands under the next one", swap(VIEWJS, [["delete $(\"vwRows\").dataset.key; $(\"vwRows\").replaceChildren();", ""]]), async (x) => { await next(x.page); return empty(x.page); }, { api: held }],
+    ["the pane is empty while a name is read", swap(CSS, [[".vw:is([data-state=\"next\"], [data-state=\"loading\"]) .vw-ghost { display: block; }", ""]]), async (x) => { await next(x.page); return empty(x.page); }, { api: held }],
+    ["a phone without a trade gives no reason on its first screen", swap(CARD, [["trade(null, why);", "trade(null);"]]), (x) => mute(x.page), { ...palm2, api: none }],
+    ["a link past the picture is redrawn without a word", swap(VIEWJS, [["st.bent ? \"The link's prices are past what this page can draw; shown at its limits.\" : \"\"", "\"\""]]), (x) => bent(x.page), { search: FAR }],
+    ["and its address is rewritten", swap(VIEWJS, [["if (!st.dead && !st.bent && next", "if (!st.dead && next"]]), (x) => bent(x.page), { search: FAR }],
+    ["the last price is never read again", swap(VIEWJS, [["if (!document.hidden && st.ready && Date.now() - st.priced > MS.PRICE) price(st.opened);", ""]]), (x) => again(x.page), { api: { lk: moving() } }],
     ["the last name's curve stands under the next one", swap(CSS, [[".vw:is([data-state=\"next\"], [data-state=\"off\"], [data-state=\"loading\"]) :is(#vwCanvas,", ".vw:is([data-state=\"off\"], [data-state=\"loading\"]) :is(#vwCanvas,"]]), async (x) => { await next(x.page); return empty(x.page); }, { api: held }],
     ["the last name's trade stands under the next one", swap(VIEWJS, [["    note(null);\n    C.blank();", "    note(null);"]]), async (x) => { await next(x.page); return empty(x.page); }, { api: held }],
     ["the last curve can be dragged under the next name", swap(VIEWJS, [["st.ready = false; st.at = -1;", ""], ["$(\"vwPx\").replaceChildren(); $(\"vwExps\").replaceChildren();", "$(\"vwPx\").replaceChildren();"]]), async (x) => { await next(x.page); return empty(x.page); }, { api: held }],
@@ -441,12 +505,13 @@ if (runs("fit")) {
     return out;
   });
   const legend = (page) => page.evaluate(() => { const e = document.getElementById("vwSay"), r = e.getBoundingClientRect(), out = []; for (const x of e.children) { const q = x.getBoundingClientRect(); if (x.textContent && x.getClientRects().length && q.right > r.right + 0.5) out.push(`"${x.textContent.trim()}" is cut ${Math.round(q.right - r.right)} px short`); } return out; });
+  const beside = async (page) => { const [on, n, link] = await page.evaluate(() => { const vis = (id) => document.getElementById(id).getClientRects().length > 0; return [vis("vwTable"), document.querySelectorAll("#vwRows tbody tr").length, vis("vwAll")]; }); return on && n >= 3 && !link ? [] : [`the table ${on ? `has ${n} rows` : "is not there"}${link ? " and a link stands for it" : ""}`]; };
   const lean = async (width, height, o = {}) => { const m = await W.open({ width, height, ...o, api: thin() }), out = [...await legend(m.page), ...await fits(m.page, "few strikes", { scrolls: Boolean(o.touch) }), ...await clear(m.page, "few strikes")]; await m.ctx.close(); return out; };
   for (const [w, h] of sizes([[2560, 1440], [1920, 1080], [1440, 900], [1024, 768]])) {
     const m = await W.open({ width: w, height: h, api: { lk: () => strips() } });
     clean([...await fits(m.page, `${w}x${h}`), ...await clear(m.page, `${w}x${h}`)], `${w}x${h}: one screen, nothing clipped, no small target, the card and its table show all of themselves`);
     const tall = [await height(m.page)];
-    for (const id of ["quiet", "wild", "lower", "market"]) { await press(m.page, id); tall.push(await height(m.page)); clean([...await fits(m.page, `${w}x${h} ${id}`), ...await clear(m.page, `${w}x${h} ${id}`)], `${w}x${h}: and with the ${id} view`); }
+    for (const id of ["quiet", "wild", "lower", "market"]) { await press(m.page, id); tall.push(await height(m.page)); clean([...await fits(m.page, `${w}x${h} ${id}`), ...await clear(m.page, `${w}x${h} ${id}`), ...(h >= 880 ? await beside(m.page) : [])], `${w}x${h}: and with the ${id} view${h >= 880 ? ", the table beside it" : ""}`); }
     eq(tall.filter((x) => x !== tall[0]), [], `${w}x${h}: THE PICTURE KEEPS ONE HEIGHT whatever the view, so nothing moves under the hand`);
     clean(await lean(w, h), `${w}x${h}: a name with few quoted strikes stands as whole, its longer legend in one piece`);
     if (w === 2560) ok(await m.page.locator("#vwTable").isVisible() && await m.page.locator("#vwRows tbody tr").count() >= 10, "2560x1440: the table stands beside every view");
@@ -469,7 +534,7 @@ if (runs("fit")) {
     eq((await texts(m.page)).guide, ["Drag the curve to move it.", "Drag an end to widen or lean it.", "Pinch to widen both ends."], `PHONE ${w}x${h}: the guide names what a thumb can do, not a wheel`);
     await m.ctx.close();
   }
-  const still = await W.open();
+  const still = await W.open({ height: 820 });
   const jump = await still.page.evaluate(() => new Promise((done) => { document.querySelector('[data-p="higher"]').click(); requestAnimationFrame(() => requestAnimationFrame(() => done(window.FlowsUI.view.state().view.c))); }));
   ok(near(jump, presetView(truth(DAYS.month).law, "higher").c, 1e-9), "REDUCED MOTION: a preset is there on the next frame");
   await still.page.click("#vwAll");
@@ -525,9 +590,12 @@ if (runs("fit")) {
   await plants([
     ["the page scrolls on a desk", swap(CSS, [["height: 100vh; height: 100dvh; min-height: 680px; overflow: hidden;", "height: 108dvh; min-height: 680px; overflow: hidden;"]]), stand()],
     ["the legend is measured before its words are in it", swap(VIEWJS, [["    if (box.dataset.fit !== fit) {", "    if (false) {"]]), (m) => legend(m.page), { api: thin() }],
-    ["the table's last column runs off", swap(VIEWJS, [["const heads = [\"Price\", \"Options\", kind() === \"site\" ? \"Site's law\" : \"You\", \"Ideal\"];", "const heads = [\"Price\", \"Options, below\", kind() === \"site\" ? \"Site's law, below\" : \"You, below\", \"Ideal pays\"];"]]), stand(), small],
+    ["the table's last column runs off", swap(VIEWJS, [["const heads = [\"Price\", \"Options\", kind() === \"site\" ? \"Model\" : \"You\", \"Ideal\"];", "const heads = [\"Price\", \"Options, below\", kind() === \"site\" ? \"The model, below\" : \"You, below\", \"Ideal pays\"];"]]), stand(), small],
     ["the table's words are cut short", swap(VIEWJS, [["const headed = () => \"chance below, and \"", "const headed = () => \"the chance of a price below each one, and \""]]), stand({ scrolls: true }), { ...phone, width: 320, height: 568 }],
     ["the presets run off a phone", swap(CSS, [[".vw #vwTop > .vw-presets { order: 3; margin: 0 -14px -8px; padding: 0 6px; }", ".vw #vwTop > .vw-presets { order: 3; margin: 0; overflow: visible; }"]]), stand({ scrolls: true }), phone],
+    ["the table leaves when the reader takes the curve", swap(CSS, [["  .vw > .vw-table, .vw:not([data-bare]) > .vw-table { display: flex; }\n", ""]]), async (m) => { await press(m.page, "higher"); return beside(m.page); }],
+    ["the stake takes the table's room", swap(CSS, [["height: clamp(120px, 14vh, 216px);", "height: 380px;"]]), async (m) => { await press(m.page, "quiet"); return [...await fits(m.page, "plant"), ...await beside(m.page)]; }],
+    ["the best of a narrow structure is not named", swap(STAGE, [[".concat([{ x: b + 9, y: y + 4, anchor: \"start\" }, { x: a - 9, y: y + 4, anchor: \"end\" }])", ""]]), async (m) => { await press(m.page, "quiet"); return numbers(m.page, truth(DAYS.month, "quiet"), "mine"); }, { api: { lk: () => strips() } }],
     ["the card is cut at 1024 by 768", swap(CSS, [[".vw-stake { flex: 1 1 0; display: flex; flex-direction: column; min-height: 168px; }", ".vw-stake { flex: none; display: flex; flex-direction: column; min-height: 420px; }"]]), stand({}, "quiet"), small],
     ["a long runner-up is cut on a phone", swap(CSS, [["  .vw-other :is(b, small) { white-space: normal; }\n", ""]]), (m) => longest(m.page), { ...phone, width: 360, height: 640 }],
     ["the way to copy the link falls to a second row on the smallest phone", swap(CSS, [["  .vw #vwShare { display: none; }\n", ""]]), (m) => oneRow(m.page), { ...phone, width: 320, height: 568 }],

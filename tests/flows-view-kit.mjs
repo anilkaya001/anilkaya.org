@@ -73,7 +73,7 @@ const BATTERY = {
   words({ K }) {
     const say = (kind, d, slim) => K.sentence(kind, { move: 0, width: 0, lean: 0, ...d }, "Jan 15", slim);
     eq(flat(say("market")), "What options price for Jan 15. Drag the curve to draw your view.", "the market's own curve is never called a view");
-    eq([flat(say("site", { width: 0.12 })), flat(say("site", { width: -0.12 }, true)), flat(say("site", { width: 0.004 }))], ["The site's law for Jan 15 is 12% wider than the market's. Drag the curve to draw yours.", "The site's law for Jan 15 is 12% narrower. Drag the curve to draw yours.", "The site's law for Jan 15 is as wide as the market's. Drag the curve to draw yours."], "nor is the site's law: it says whose it is and how wide");
+    eq([flat(say("site", { width: 0.12 })), flat(say("site", { width: -0.12 }, true)), flat(say("site", { width: 0.004 }))], ["Flows' model for Jan 15 is 12% wider than the market's. Drag the curve to draw yours.", "Flows' model for Jan 15 is 12% narrower. Drag the curve to draw yours.", "Flows' model for Jan 15 is as wide as the market's. Drag the curve to draw yours."], "nor is the model: it says whose it is and how wide");
     eq([flat(say("mine", { move: 0.051, width: 0.2, lean: 1 })), flat(say("mine", { move: -0.0204 })), flat(say("mine", { width: -0.3 })), flat(say("mine", { lean: -1 })), flat(say("mine", {})), flat(say("mine", { move: 0.0004, width: 0.004 }))],
       ["Your view: 5.1% higher and 20% wider than the market's, leaning up.", "Your view: 2.0% lower than the market's.", "Your view: 30% narrower than the market's.", "Your view: as wide as the market's, leaning down.", "Your view is the market's.", "Your view is the market's."], "your own says what it moved, and nothing that would print as nought");
     eq(loud(say("mine", { move: 0.051, width: 0.2 })), ["5.1% higher", "20% wider"], "the figures are the loud words");
@@ -117,6 +117,12 @@ const BATTERY = {
     const body = (o = {}) => ({ status: "ok", session: "2026-12-21", fields: ["o", "px"], rows: { SYA101: [1, 103.15] }, fresh: { readAt: "2026-12-21T15:05:00.000Z" }, ...o });
     eq(K.liveOf(body(), "SYA101", "2026-12-18"), { px: 103.15, at: Date.parse("2026-12-21T15:05:00.000Z"), session: "2026-12-21" }, "a price of a later session is the price now, with its own time and day");
     for (const [why, b, t, day] of [["the session of the quotes", body(), "SYA101", "2026-12-21"], ["an earlier session", body({ session: "2026-12-17" }), "SYA101", "2026-12-18"], ["another name", body(), "SYB202", "2026-12-18"], ["no price", body({ rows: { SYA101: [1, null] } }), "SYA101", "2026-12-18"], ["a price of nought", body({ rows: { SYA101: [1, 0] } }), "SYA101", "2026-12-18"], ["no time", body({ fresh: {} }), "SYA101", "2026-12-18"], ["no price column", body({ fields: ["o", "v"] }), "SYA101", "2026-12-18"], ["a pending read", { status: "pending" }, "SYA101", "2026-12-18"], ["nothing", null, "SYA101", "2026-12-18"]]) eq(K.liveOf(b, t, day), null, `${why} is no price now`);
+  },
+
+  roll({ K }) {
+    const u = { t: ["SYA101", "SYB202", "SYC303", "SYD404", "<b>"], units: { chg: ["fraction", 1e4], mcap: ["usd", 1e-8] }, cols: { chg: [275, null, -41, 0, 9], mcap: [120, 900, 900, null, 5000] } };
+    eq(K.rollOf(u), [{ t: "SYB202", chg: null, cap: 9e10 }, { t: "SYC303", chg: -0.0041, cap: 9e10 }, { t: "SYA101", chg: 0.0275, cap: 1.2e10 }, { t: "SYD404", chg: 0, cap: 0 }], "the names of the night, the largest first, a tie by the alphabet, a change that is not known left unknown and one of nought kept");
+    eq([K.rollOf(null), K.rollOf({}), K.rollOf({ t: ["SYA101"] })], [[], [], [{ t: "SYA101", chg: null, cap: 0 }]], "no night, no names; a night without figures still names them");
   },
 
   lights({ K }) {
@@ -197,7 +203,7 @@ const WRONG = [
   ["a blend is straight in the slopes", ["motion"], [["sL: Math.exp(Math.log(a.sL) + (Math.log(b.sL) - Math.log(a.sL)) * k)", "sL: a.sL + (b.sL - a.sL) * k"]]],
   ["a lean is read the wrong way", ["motion"], [["up > low ? 1 : -1", "up > low ? -1 : 1"]]],
   ["the sentence calls wider narrower", ["words"], [['(d.width > 0 ? " wider" : " narrower")', '(d.width < 0 ? " wider" : " narrower")']]],
-  ["the site's law is called your view", ["words"], [['if (kind === "site") return', 'if (kind === "nobody") return']]],
+  ["the model is called your view", ["words"], [['if (kind === "site") return', 'if (kind === "nobody") return']]],
   ["the market's curve is called your view", ["words"], [['if (kind === "market") return', 'if (kind === "nobody") return']]],
   ["an end past the quotes is printed as a price", ["words"], [["const low = law && law.left > 0.1, high = law && law.right > 0.1", "const low = false, high = false"]]],
   ["a chance past the quotes is printed as if it were priced", ["ends"], [["x < law.lo ? most(law.left) : x > law.hi ? least(1 - law.right) : odds(law.cdf(x))", "odds(law.cdf(x))"]]],
@@ -210,6 +216,8 @@ const WRONG = [
   ["a corner is left out of the picture", ["payoff"], [["[...new Set([a, ...strikesOf(card), ...card.breakevens, b])]", "[...new Set([a, ...card.breakevens, b])]"]]],
   ["the price at the quotes is called the price now", ["live"], [["!(body.session > after)", "!(body.session >= after)"]]],
   ["a missing price is nought", ["live"], [["!(r[i] > 0)", "!(r[i] >= 0)"]]],
+  ["the smallest names stand first", ["roll"], [["b.cap - a.cap ||", "a.cap - b.cap ||"]]],
+  ["a change that is not known reads as nought", ["roll"], [['typeof own[i] === "number" ? own[i] / scale : null', "true ? (own[i] || 0) / scale : null"]]],
   ["the outcomes beyond the edge are dropped", ["lights"], [["below: count * a[0], above: count * (1 - a[n + 1])", "below: 0, above: 0"]]],
   ["the lights crowd", ["lights"], [["(Math.sqrt(area / n) >= PITCH ? n : best)", "(Math.sqrt(area / n) >= PITCH / 2 ? n : best)"]]],
   ["the payoff has the larger share", ["layout"], [["(phone ? 0.32 : 0.31)", "(phone ? 0.6 : 0.6)"]]],

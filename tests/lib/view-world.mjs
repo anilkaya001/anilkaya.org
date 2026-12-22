@@ -124,7 +124,7 @@ export async function world() {
         if (what === "quotes") return json(quotes(u.searchParams.get("exp"), { ticker: t }));
         if (what === "lk") return json({ status: "pending" });
         if (what === "names") return json(NAMES);
-        if (what === "universe") return json({ t: [NAME, OTHER] });
+        if (what === "universe") return json({ status: "ok", t: [NAME, OTHER], units: { chg: ["fraction", 1e4], mcap: ["usd", 1e-8] }, cols: { chg: [-41, 275], mcap: [120, 900] } });
         if (what === "ideas") return json({ rows: [{ t: OTHER, id: "x", grade: 2 }, { t: NAME, id: "y", grade: 3 }] });
         if (what === "board") return json({ rows: [{ t: NAME, cnv: 70 }] });
         return json({}, 404);

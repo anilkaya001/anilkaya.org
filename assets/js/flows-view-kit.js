@@ -48,7 +48,7 @@
   function sentence(kind, d, day, slim = false) {
     const wide = Math.abs(d.width) >= 5e-3 ? F.pct(Math.abs(d.width), 0) + (d.width > 0 ? " wider" : " narrower") : null;
     if (kind === "market") return [["What options price for "], [day, 1], [". "], ["Drag the curve to draw your view."]];
-    if (kind === "site") return [["The site's law for "], [day, 1], [" is "], ...(wide ? [[wide, 1], [slim ? ". " : " than the market's. "]] : [["as wide as the market's. "]]), ["Drag the curve to draw yours."]];
+    if (kind === "site") return [["Flows' model for "], [day, 1], [" is "], ...(wide ? [[wide, 1], [slim ? ". " : " than the market's. "]] : [["as wide as the market's. "]]), ["Drag the curve to draw yours."]];
     const parts = [];
     if (Math.abs(d.move) >= 5e-4) parts.push([F.pct(Math.abs(d.move), 1) + (d.move > 0 ? " higher" : " lower"), 1]);
     if (wide) parts.push([wide, 1]);
@@ -106,8 +106,14 @@
     return { W, H, phone, top, base: foot - (pay + gap) * split, payTop: foot - pay, payBot: foot - (short ? 12 : 18), foot };
   }
 
+  function rollOf(u) {
+    const col = (k) => { const scale = u && u.units && Array.isArray(u.units[k]) ? u.units[k][1] : 0, own = u && u.cols && u.cols[k]; return (i) => (scale > 0 && Array.isArray(own) && typeof own[i] === "number" ? own[i] / scale : null); };
+    const names = u && Array.isArray(u.t) ? u.t : [], chg = col("chg"), cap = col("mcap");
+    return names.map((t, i) => ({ t, chg: chg(i), cap: cap(i) || 0 })).filter((r) => TICKER.test(String(r.t))).sort((a, b) => b.cap - a.cap || (a.t < b.t ? -1 : 1));
+  }
+
   const RANKS = Object.freeze(["Nearest structure", "Second nearest", "Third nearest"]);
   const times = (v) => (v > 0 ? F.strike(v) : "0") + "\u00d7";
-  const viewKit = Object.freeze({ TICKER, DAY, LOT, RANKS, times, COUNTS, PITCH, countFor, layout, readAddress, writeAddress, cents, odds, strategyHref, openingOf, strongestOf, blend, glide, compare, sentence, reachSaid, belowSaid, aboveSaid, middleSaid, payAt, payPoints, level, liveOf, lattice });
+  const viewKit = Object.freeze({ TICKER, DAY, LOT, RANKS, times, COUNTS, PITCH, countFor, layout, readAddress, writeAddress, cents, odds, strategyHref, openingOf, strongestOf, blend, glide, compare, sentence, reachSaid, belowSaid, aboveSaid, middleSaid, payAt, payPoints, level, liveOf, lattice, rollOf });
   window.FlowsUI = Object.freeze(Object.assign({}, UI, { viewKit }));
 })();

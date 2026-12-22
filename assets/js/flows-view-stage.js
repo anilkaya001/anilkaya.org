@@ -88,7 +88,14 @@
         g.globalAlpha = 0.17 * o.shown; g.fillStyle = fill; g.fill(area);
         g.restore();
       }
-      if (o.ideal > 0.01 && i1 > i0) { g.save(); clear(y0, tall); beam(trace(ideal, i0, i1), "white", 1.1, 0.12, 0.5 * o.ideal); g.restore(); }
+      if (o.ideal > 0.01) {
+        g.save();
+        clear(y0, tall);
+        if (i1 > i0) beam(trace(ideal, i0, i1), "white", 1.1, 0.12, 0.5 * o.ideal);
+        g.setLineDash([0.5, 4.5]);
+        for (const [a, b] of [[0, i0 - 1], [i1 + 1, n]]) if (b - a > 1) beam(trace(ideal, a, b), "white", 1.3, 0, 0.5 * o.ideal);
+        g.restore();
+      }
       if (o.shown > 0.01) for (const [tone, a, b] of [["up", y0, zero], ["down", zero, L.payBot + 6]]) {
         if (!(b > a)) continue;
         g.save();
@@ -162,7 +169,7 @@
         }
         for (const t of o.tags) {
           const a = clamp(xOf(t.a), 0, L.W), b = clamp(xOf(t.b), 0, L.W), y = o.levelY(t.value), gain = t.value > 0, w = wide(t.text, "m"), near = gain ? y - 8 : y + 16, far = gain ? y + 18 : y - 8, at0 = (x) => clamp(x, w / 2, L.W - w / 2);
-          line({ text: t.text, cls: "vw-tag is-" + t.tone, id: t.id, y: near, spots: t.open ? [18, 30, -8, 44, 60].flatMap((dy) => [10, 26, 46, 70].map((dx) => ({ x: at0(t.right ? a + dx + w / 2 : a - dx - w / 2), y: Math.max(L.payTop + 4, y + dy) })).concat([12, 30, 52].map((dx) => ({ x: at0(t.right ? a - dx - w / 2 : a + dx + w / 2), y: Math.max(L.payTop + 4, y + dy - 14) })))) : [near, far].flatMap((v) => [0.5, 0.15, 0.85, 0.3, 0.7].map((u) => ({ x: at0(a + (b - a) * u), y: v }))) });
+          line({ text: t.text, cls: "vw-tag is-" + t.tone, id: t.id, y: near, spots: t.open ? [18, 30, -8, 44, 60].flatMap((dy) => [10, 26, 46, 70].map((dx) => ({ x: at0(t.right ? a + dx + w / 2 : a - dx - w / 2), y: Math.max(L.payTop + 4, y + dy) })).concat([12, 30, 52].map((dx) => ({ x: at0(t.right ? a - dx - w / 2 : a + dx + w / 2), y: Math.max(L.payTop + 4, y + dy - 14) })))) : [near, far].flatMap((v) => [0.5, 0.15, 0.85, 0.3, 0.7].map((u) => ({ x: at0(a + (b - a) * u), y: v }))).concat([{ x: b + 9, y: y + 4, anchor: "start" }, { x: a - 9, y: y + 4, anchor: "end" }]) });
         }
         for (const v of o.dollars) {
           const y = o.levelY(v);
