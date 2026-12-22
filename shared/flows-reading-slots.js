@@ -1,11 +1,12 @@
 import {
-  SECTION_CAPS, SECTION_COUNTS, DEALER_CLAUSE, DEALER_WORDS, REMOVED, sentencesOf, dealerClauseOk, isDealerFact, forReading, readIndex,
+  SECTION_CAPS, SECTION_COUNTS, DEALER_WORDS, REMOVED, sentencesOf, isDealerFact, forReading, readIndex,
   parseReading, vetReading, unknownEntries, normaliseId, atomicDisplay, levelsFor,
 } from "./flows-reading.js";
+import { agreeSign, dropEcho, echoesBefore } from "./flows-reading-brief.js";
 
 export const SLOT_RE = /\{\{\s*([A-Za-z][A-Za-z0-9_.\-]*)\s*\}\}/g;
 export const SLOT_ANY = /\{\{|\}\}/;
-export const CLAUSE_JOIN = ", ";
+const SLOT_ONE = new RegExp(SLOT_RE.source);
 export const ITEM_KEYS = Object.freeze(["identity", "now"]);
 export const LIST_KEYS = Object.freeze(["drivers", "tensions", "watch"]);
 
@@ -57,28 +58,30 @@ export function slotFact(index, shown, id) {
   return f;
 }
 
-export function withClause(sentence) {
-  const s = String(sentence);
-  const end = /([.!?]+["”')’]*)\s*$/.exec(s);
-  if (!end) return { text: s + CLAUSE_JOIN + DEALER_CLAUSE + ".", added: CLAUSE_JOIN.length + DEALER_CLAUSE.length + 1 };
-  return { text: s.slice(0, end.index) + CLAUSE_JOIN + DEALER_CLAUSE + end[1], added: CLAUSE_JOIN.length + DEALER_CLAUSE.length };
-}
-
 function filledText(raw, index, shown) {
   const inserts = [];
   let out = "";
-  let from = 0;
-  for (const m of raw.matchAll(SLOT_RE)) {
-    out += raw.slice(from, m.index);
+  let rest = raw;
+  for (let m = SLOT_ONE.exec(rest); m; m = SLOT_ONE.exec(rest)) {
+    out += rest.slice(0, m.index);
     const id = m[1];
     const f = slotFact(index, shown, id);
-    const display = f ? f.display.trim() : "\uE000";
-    inserts.push({ start: out.length, end: out.length + display.length, id, ok: Boolean(f), dealer: Boolean(f) && isDealerFact(id), fact: f, display });
-    out += display;
-    from = m.index + m[0].length;
+    const after = rest.slice(m.index + m[0].length);
+    if (!f) {
+      inserts.push({ start: out.length, end: out.length + 1, id, ok: false, dealer: false, fact: null, clash: null });
+      out += "\uE000";
+      rest = after;
+      continue;
+    }
+    const echo = echoesBefore(f.display, out);
+    if (echo !== null) out = echo;
+    const signed = agreeSign(f.display.trim(), out, after, id, f.value);
+    const said = echo !== null ? { display: "", after } : dropEcho(signed.display, signed.after);
+    inserts.push({ start: out.length, end: out.length + said.display.length, id, ok: true, dealer: isDealerFact(id), fact: f, clash: signed.clash });
+    out += said.display;
+    rest = said.after;
   }
-  out += raw.slice(from);
-  return { text: out, inserts };
+  return { text: out + rest, inserts };
 }
 
 export const MASK = "\u00a7";
@@ -124,23 +127,16 @@ export function fillItem(item, where, index, shown, levels = levelsFor(index)) {
     if (SLOT_ANY.test(span.text)) { refused.push({ section: where, ...bad("slot", "a slot that is not an id") }); continue; }
     const label = mine.map((x) => slotMislabel(x.fact, text.slice(span.start, x.start), levels)).find(Boolean);
     if (label) { refused.push({ section: where, ...bad("mislabeled", label) }); continue; }
+    const clash = mine.map((x) => x.clash).find(Boolean);
+    if (clash) { refused.push({ section: where, ...bad("sign", clash) }); continue; }
+    if (mine.length > SECTION_COUNTS.slots) { refused.push({ section: where, ...bad("dense", mine.length + " figures in one sentence") }); continue; }
     const fresh = [...new Set(mine.map((x) => x.id))].filter((id) => !ids.includes(id));
     if (ids.length + fresh.length > SECTION_COUNTS.cites) { refused.push({ section: where, ...bad("cites", "more than " + SECTION_COUNTS.cites + " figures in one item") }); continue; }
-    let sentence = span.text;
-    let twin = maskSpan(span, mine);
-    const usesDealer = mine.some((x) => x.dealer);
-    let added = 0;
-    if ((usesDealer || DEALER_WORDS.test(sentence)) && !dealerClauseOk(sentence)) {
-      const w = withClause(sentence);
-      sentence = w.text;
-      twin = withClause(twin).text;
-      added = w.added;
-    }
-    if (usesDealer) dealerUsed = true;
+    if (mine.some((x) => x.dealer)) dealerUsed = true;
     ids.push(...fresh);
-    twins.set(sentence, twin);
-    room += mine.reduce((n, x) => n + (x.end - x.start), 0) + added;
-    kept.push(sentence);
+    twins.set(span.text, maskSpan(span, mine));
+    room += mine.reduce((n, x) => n + (x.end - x.start), 0);
+    kept.push(span.text);
   }
   if (!kept.length) {
     if (!refused.length) refused.push({ section: where, ...bad("slot", "no sentence kept") });

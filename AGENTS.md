@@ -634,6 +634,8 @@ read: {
     drivers: [{ text, cites, tag? }],   tensions: [{ text, cites }],   watch: [{ text, cites }],
     unknown: [{ text, missing: [packet kind] }],
   },                                    // a cite is { id, label, display, asOf, kind, grade, ageS?, untrusted? }
+  convention: sentence | null,          // the dealer convention, once, when a sentence leans on dealers
+  checked: { model, sentences, read, removed } | null, // what the second model read of the wording
   refused: [{ section, why, detail? }], // what the vet dropped from a model reply
   held?: "floor" | "fingerprint" | "limited" | "previous", refreshing?, retryAfterS?
 }
@@ -676,12 +678,12 @@ read: {
   thresholds (`TAG_LINES`) over grade-2 or better facts of ok or partial packets. The
   model may choose among the held tags and order them; a code that is not held is dropped
   and recorded. The rationale for every threshold is in the commit that set it.
-- The prompt is the rendered dossier (budget 4,200 estimated tokens, the dossier's own
+- The prompt is the rendered brief of the dossier (budget 4,600 estimated tokens, the dossier's own
   shedding order) plus the held tags with their evidence ids, which stay citable
   whatever the render shed. The model answers one JSON object. `vetReading` first repairs
   what it safely can: a sentence that fails a sentence-level check (a figure no cited fact
-  states, a unit, a forecast word, a name the dossier never printed, a copied run, a dealer
-  sentence without the clause) is removed and the others kept; a cite that does not exist,
+  states, a unit, a forecast word, a name the dossier never printed, a copied run, a house
+  word) is removed and the others kept; a cite that does not exist,
   is withheld or was never shown is dropped, and so are cites past twelve; a text over its
   cap keeps the whole sentences that fit. The remainder must pass every check again, a
   section with no sentence or no cite left is refused, never rewritten, and each repair is
@@ -695,19 +697,17 @@ read: {
   certainty phrases; no markup, link, chat marker, refusal or second person; an entity
   guard (capitalised names, product codes and symbols the dossier never printed, and
   shouted words such as BUY); no run of seven words copied from a description or headline;
-  a claim taken from a headline must say it is a headline's; dealer content needs the
-  clause "on the vendor's convention (dealers long calls, short puts)"; identity must be
-  grounded in the cited profile text; an unknown entry names packets that really are not
+  a claim taken from a headline must say it is a headline's; a state the engine did not
+  read (`pinned`) is refused; identity must be grounded in the cited profile text; an unknown entry names packets that really are not
   ok and carries no figure.
 - Slots (reading version 5, `shared/flows-reading-slots.js`). The model never types a
   figure: it writes `{{id}}` where one goes, and the site prints the fact's own display.
   A slot is only a short figure (`atomicDisplay`: at most 48 characters, no sentence mark)
   that is usable and was shown; any other slot (an id that does not exist, a description,
   a headline, a whole-sentence line, which the prompt marks `(cite only)`) takes its
-  sentence with it, refused as `slot`. The site adds the dealer clause before the stop of
-  every sentence that names dealers or prints a dealer figure, cites what a sentence prints
+  sentence with it, refused as `slot`. The site cites what a sentence prints
   first and holds an item to twelve ids, checks a level's word against the slot after it
-  (`slotMislabel`), and hands `vetReading` the room the printed figures and clauses take
+  (`slotMislabel`), and hands `vetReading` the room the printed figures take
   (`rooms`) and a twin of each sentence with them masked by position (`masks`), so the
   caps count the model's own words and the figure checks read only what the model typed.
   The list of what is not known is the site's (`unknownEntries`), never the model's. The
@@ -719,6 +719,23 @@ read: {
   `FLOWS_READ_MODEL` (DeepSeek V4.1 Flash) first and the Ask model after it, priced at
   `FLOWS_READ_NEURONS`; with it unset the reading keeps the Ask chain, and its signature
   (`readCallSignature`) moves with the model, so a change regenerates every reading.
+- One argument (reading version 6, `shared/flows-reading-brief.js`). `briefDossier` orders each
+  packet's facts by how much an argument leans on them, leaves out what no sentence should
+  be built from and writes dates, thousands and percentiles as prose does. A relative
+  figure is labelled with its side and shown without a sign (`RELATIVE`), and `agreeSign` holds the
+  word before or after a slot to the fact's own sign: `below +4.10%` is refused as `sign`, a sign its word
+  already says is not printed twice, and one with no side said keeps it. No unit is printed twice
+  (`dropEcho`) and a sentence of more than four figures is refused as `dense`. The caps are shorter
+  (`SECTION_CAPS`, `SECTION_SENTENCES`: two sentences on the company, three on now, two in an item), the prompt asks for
+  a claim, its evidence and what argues against it, and the dealer convention is printed once,
+  as `read.convention`, instead of inside every sentence.
+- A second model reads the wording (`shared/flows-reading-truth.js`). After the vet, every sentence but the
+  company's own is put to a decision model as one yes-or-no question beside the facts the reading
+  cites and twenty-five base facts: is it consistent with them, with every direction the right way round.
+  A sentence under 0.4 is removed as `unsupported`, with its support; a reading whose `now` loses every
+  sentence is not published (`read:unsupported`, 20 minutes). An answer that is missing, malformed or not `ok`
+  refuses nothing, so the check can only take words away and never holds a reading back by failing.
+  It runs only where `readingDeps` supplies `decide`. `read.checked` says what was read and removed.
 - Storage and cost. One row per name in `flows_neuron`, scope `read:<T>` (no new table),
   written only with a vetted reading; the claim, the cooldown guard and a refused or
   failed attempt live on the sibling row `gen:read:<T>`, read concurrently with the
@@ -750,7 +767,7 @@ read: {
   `READ_BUDGET_SHARE` (75%) of `FLOWS_AI_DAILY_CAP_NEURONS`, so the failure reasons are
   the Neuron's own and a day of readings leaves a quarter of the cap to the Neuron and
   the Ask box; the call is reserved and settled by the same meter. One logical call per attempt, never a retry; a bad
-  attempt cools down by kind (refused, unparsable and oversize 20 minutes, budget and
+  attempt cools down by kind (refused, unsupported, unparsable and oversize 20 minutes, budget and
   allowance 30, capacity 5, plan 60, empty and length 60). The neuron cost of a reading is worked from
   the usage the binding reports and `FLOWS_ASK_NEURONS`, stored with it and shown.
 - Ask. A ticker typed in the question, else the page's own, adds up to ten dossier facts
@@ -1515,7 +1532,7 @@ string and run fine, and a suite can need a server without naming it. Each
 entry below was run and timed.
 
 <!-- gen:suites-local -->
-`tests/suites/` registers 356 suites: 270 that need only Node (N), 72 that also
+`tests/suites/` registers 357 suites: 271 that need only Node (N), 72 that also
 need Playwright's Chromium (C) and 14 that boot workerd (W). The class is derived from
 each suite's import closure, so this list cannot drift from it. A name is the
 `test:<name>` script in `tests/package.json`: run one with `npm run test:<name>` or
@@ -1568,30 +1585,30 @@ flows-pos-route           flows-pos-switch          flows-positioning         fl
 flows-premium-rank        flows-private-render      flows-probe               flows-public
 flows-pulse               flows-push                flows-quant               flows-quant-audit
 flows-quant-card          flows-read-failures       flows-readers             flows-reading
-flows-reading-slots       flows-reading-terminal    flows-reading-worker      flows-reads
-flows-ready               flows-rebuild             flows-record              flows-registry-contract
-flows-relations           flows-relations-daily-render flows-relations-render    flows-release
-flows-reports             flows-rotation            flows-rotation-flow       flows-rotation-render
-flows-round               flows-rt                  flows-rt-fall             flows-rt-gamma
-flows-rt-netflow          flows-rt-prints           flows-scores              flows-sfc
-flows-sfc-render          flows-sfc-route           flows-sfc-view            flows-sides
-flows-sign                flows-skyline-render      flows-smile-floor         flows-snow
-flows-snow-render         flows-starts              flows-stats               flows-stock
-flows-sweep               flows-tape-stats          flows-targets             flows-tide-daily
-flows-tide-later-render   flows-time                flows-transport           flows-truth
-flows-universe            flows-unusual             flows-variation           flows-vendor-budget
-flows-vendor-extras       flows-verdict             flows-vol                 flows-voldesk
-flows-voldesk-render      flows-volmap              flows-warnings            flows-weight
-flows-write-batch         flows-ws-probe            flows2-render             lab-write
-launch-readiness          markets                   mastery                   math-browser
-math-darkpool             math-dealer               math-duplicates           math-flow
-math-format               math-print                math-short                math-sigma
-math-site                 math-time                 math-units                math-vol
-pipeline                  route-matrix              server-ai                 server-desk
-server-desk-sc            server-flowlab            server-identity           server-ingest
-server-kernel             server-log                server-macro              server-ops
-server-oracle             server-pages              server-router             server-rt
-server-voldesk            staging
+flows-reading-slots       flows-reading-terminal    flows-reading-truth       flows-reading-worker
+flows-reads               flows-ready               flows-rebuild             flows-record
+flows-registry-contract   flows-relations           flows-relations-daily-render flows-relations-render
+flows-release             flows-reports             flows-rotation            flows-rotation-flow
+flows-rotation-render     flows-round               flows-rt                  flows-rt-fall
+flows-rt-gamma            flows-rt-netflow          flows-rt-prints           flows-scores
+flows-sfc                 flows-sfc-render          flows-sfc-route           flows-sfc-view
+flows-sides               flows-sign                flows-skyline-render      flows-smile-floor
+flows-snow                flows-snow-render         flows-starts              flows-stats
+flows-stock               flows-sweep               flows-tape-stats          flows-targets
+flows-tide-daily          flows-tide-later-render   flows-time                flows-transport
+flows-truth               flows-universe            flows-unusual             flows-variation
+flows-vendor-budget       flows-vendor-extras       flows-verdict             flows-vol
+flows-voldesk             flows-voldesk-render      flows-volmap              flows-warnings
+flows-weight              flows-write-batch         flows-ws-probe            flows2-render
+lab-write                 launch-readiness          markets                   mastery
+math-browser              math-darkpool             math-dealer               math-duplicates
+math-flow                 math-format               math-print                math-short
+math-sigma                math-site                 math-time                 math-units
+math-vol                  pipeline                  route-matrix              server-ai
+server-desk               server-desk-sc            server-flowlab            server-identity
+server-ingest             server-kernel             server-log                server-macro
+server-ops                server-oracle             server-pages              server-router
+server-rt                 server-voldesk            staging
 ```
 
 Confirmed to run with no server but with Chromium (C; set `PLAYWRIGHT_BROWSERS_PATH`):
