@@ -39,17 +39,19 @@ in the same pull request as the work they describe.
   modules with pure leaves, and data handled as columns and batches (typed
   arrays, one pass over a column, one batch to the store) and not as one
   object and one round trip per item.
-- **Design.** All of Flows moves to one design language, the one of the
-  Flows 2 page (`FLOWS_DESIGN`). Every curve is G2 continuous (a superellipse
+- **Design.** All of Flows is one design language, the optical bench of
+  `docs/overhaul-2026-12.md`: a dark room with one lamp, panes of clear glass,
+  and data as the only thing that gives off light (`FLOWS_DESIGN`). Its parts
+  are in `assets/js/flows-lux.js` and `assets/css/flows-lux.css`; a page uses
+  them and never draws its own. Every curve is G2 continuous (a superellipse
   corner, or its two-cubic fit where the engine has no `corner-shape`), and
   glass is physically based: refraction from Snell's law through a stated
   thickness and edge profile, Fresnel reflection, dispersion from a catalogue
   glass, on a ground composed in linear light.
-- **Agents.** Work is done by one agent, systematically, with no sub-agents.
-  The one exception the owner made is a single design workflow with one agent
-  that works in repeated passes on its own branch and never merges itself. It
-  works in slices of at most forty minutes, pushes each one, and takes the pull
-  request's checks as its gate; each green head is landed as its own release.
+- **Agents.** The owner allows workflows and sub-agents where they help
+  (2026-12-21, direction 33 of `docs/handoff.md`). Each works in its own
+  worktree and branch, none merges, opens a pull request or deploys, and one
+  lead looks at every picture and every figure before a release.
 - **Nothing is lost.** In-flight work is committed and pushed often. Every
   working branch, uncommitted work included, is kept on the remote as
   `claude/wip/<branch>` after each milestone and before a long wait, and
