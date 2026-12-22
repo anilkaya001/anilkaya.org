@@ -385,7 +385,7 @@
     const a = e.target instanceof Element ? e.target.closest(NAMED) : null;
     opened = a && !e.defaultPrevented && !e.metaKey && !e.ctrlKey && !e.shiftKey ? a.closest(ROW) || a : null;
   }, true);
-  const forgive = (move) => { if (move) move.ready.catch(() => {}); };
+  const forgive = (move) => { if (move) for (const told of [move.updateCallbackDone, move.ready, move.finished]) if (told) told.catch(() => {}); };
   addEventListener("pageswap", (e) => {
     forgive(e.viewTransition);
     if (!e.viewTransition || !opened || !opened.isConnected) return;
