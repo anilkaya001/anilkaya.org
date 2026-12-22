@@ -327,7 +327,7 @@
   .sf[data-view="balance"] .sf-ledger { display: flex; }
 }
 @media (min-width: 2000px) and (min-height: 1180px) {
-  .sf[data-view="balance"] .sf-stage { grid-template-rows: minmax(0, 1.3fr) minmax(0, 1fr); }
+  .sf[data-view="balance"] .sf-stage { grid-template-rows: minmax(0, 1.5fr) minmax(0, 1fr); }
   .sf[data-view="balance"] :is(.sf-paid, .sf-names) { grid-row: 1 / -1; }
   .sf[data-view="balance"] .sf-read { grid-column: 3; grid-template-columns: minmax(0, 1fr); gap: 12px; display: grid; }
   .sf[data-view="balance"][data-names="0"] .sf-read { grid-column: 2; }
