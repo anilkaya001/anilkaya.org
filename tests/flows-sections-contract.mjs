@@ -37,14 +37,8 @@ const settled = async (route) => {
 };
 for (const route of ["/api/flows/board?side=watch", "/api/flows/record", "/api/flows/movers", "/api/flows/sectors"]) await settled(route);
 
-const WROW = "#watchBody .bd-row[data-flip]";
-const readWhy = async (page) => {
-  await page.click(".bd-silent[data-empty] [data-info]");
-  await page.waitForSelector("#fxPop:popover-open");
-  const text = await page.$eval("#fxPop", (el) => el.innerText);
-  await page.keyboard.press("Escape");
-  return text;
-};
+const ROWS = "#bdBody .lx-tb .lx-tr";
+const words = (page) => page.evaluate(() => ({ title: document.getElementById("bdHeroT").textContent, status: document.getElementById("bdStatus").textContent, state: document.getElementById("bdBody").dataset.state, none: (document.querySelector("#bdBody > .bd-none") || { textContent: "" }).textContent, heads: document.querySelectorAll("#bdBody .lx-ts").length, tools: document.getElementById("bdTools").children.length }));
 
 const browser = await chromium.launch();
 try {
@@ -76,24 +70,18 @@ try {
         httpOnly: true, sameSite: "Lax",
       }]);
       const page = await context.newPage();
-      await page.goto(url("/flows/watch/"), { waitUntil: "domcontentloaded" });
-      await page.waitForSelector('.bd-silent[data-empty="pending"]', { timeout: 15000 });
-      const pendingText = await readWhy(page);
-      ok(/has been published yet/.test(pendingText) && !/publishing fault/.test(pendingText),
-         `an unwritten store renders the never-published copy behind its pending glyph, not the fault copy (${pendingText})`);
+      for (const route of ["/flows/watch/", "/flows/long/"]) {
+        await page.goto(url(route), { waitUntil: "domcontentloaded" });
+        await page.waitForSelector('#bdBody[data-state="none"]', { timeout: 15000 });
+        const said = await words(page);
+        eq(said.title, "The boards publish after the next close.", `${route}: an unwritten store says the boards are still to come, not that a read failed`);
+        eq(said.status, said.title, `${route}: and a screen reader hears the same sentence`);
+        eq([said.heads, said.tools].join(), "0,0", `${route}: with no headings to sort, no search and no export over a list that is not there`);
+      }
 
       eq(await page.locator('[data-rail-count="watch"]').isHidden(), true,
-         "the watch badge stays hidden on a pending payload");
-
-      await page.goto(url("/flows/long/"), { waitUntil: "domcontentloaded" });
-      await page.waitForSelector(".bd-silent[data-empty]", { timeout: 15000 });
-      const sortBtn = page.locator("#bdHead .bd-hs:enabled").first();
-      if (await sortBtn.count()) await sortBtn.click();
-      const sortSel = page.locator("#fbSort");
-      if (await sortSel.count()) await sortSel.selectOption({ index: 0 });
-      eq(await page.locator(".bd-silent[data-empty]").count(), 1,
-         "a sort on an empty board leaves the explanation standing");
-      eq(await page.locator("#bdEmpty").isHidden(), false, "and visible");
+         "the watch badge stays hidden while the reader keeps no list");
+      eq(await page.locator('[data-rail-count="long"]').isHidden(), true, "and so does a board's while nothing is published");
       await context.close();
     }
   }
@@ -288,97 +276,35 @@ try {
       rows: watchRows,
     });
 
+    await page.goto(url("/flows/long/"), { waitUntil: "domcontentloaded" });
+    await page.waitForSelector('#bdBody[data-state="ready"]', { timeout: 15000 });
+    await page.waitForFunction(() => document.querySelector("#bdBody > .bd-none"), null, { timeout: 15000 });
+    const inside = await words(page);
+    eq(inside.title, "No name leans bullish tonight.", "four names inside the band lean neither way, and the page says so");
+    eq(inside.none, inside.title, "in the list's own place as well");
+    eq(await page.locator(ROWS).count(), 0, "with no row for a name that has not cleared the band");
+    eq(await page.locator('[data-rail-count="long"]').textContent(), "0", "and the rail counts none");
+
     await page.goto(url("/flows/watch/"), { waitUntil: "domcontentloaded" });
-    await page.waitForSelector(WROW, { timeout: 15000 });
-
-    const order = (await page.locator(WROW + " .bd-open").allTextContents()).map((t) => t.trim());
-    assert.deepEqual(order, ["BBB", "CCC", "DDD", "AAA"],
-      "the watch list is ranked by distance to the band, not by score"); checks++;
-
-    const dist = (await page.locator("#watchBody .c-toband").allTextContents()).map((t) => t.trim());
-    assert.deepEqual(dist, ["0.99", "1.99", "10.99", "16.00"],
-      "and the distance is the band minus the UNROUNDED score. The hundredth " +
-      "below each integer is the tanh/atanh round-trip through the fixture's " +
-      "residual, not a modelling choice — the fixture picks integer scores, " +
-      "inverts them to residuals, and the renderer inverts them back. Pinned " +
-      "at the precision actually printed rather than at the ideal, because a " +
-      "tolerance here would hide the day the two inverses stop agreeing"); checks++;
-
-    const near = await page.locator("#watchBody .c-toband.is-near").count();
-    eq(near, 2, "rows within a fifth of the band's half-width of the edge are marked");
-
-    const surprised = await page.locator("#watchBody .is-surprise").count();
-    eq(surprised, 1, "and only a tilt past log 3 — one side surprising 3× the other — is marked");
-
-    const surTexts = await page.locator(WROW).first().locator('[data-col="sur"]').textContent();
-    ok(/^\+1\.39$/.test(surTexts.trim()), `surprise renders as a signed tilt (${surTexts})`);
-    const negTilt = await page.locator(WROW).nth(1).locator('[data-col="sur"]').textContent();
-    ok(/^\u22120\.51$/.test(negTilt.trim()),
-       `a put-side tilt carries a real minus, U+2212 (${negTilt})`);
-
-    const dddCells = await Promise.all(["sur", "rvol", "pcr", "w52"].map((k) =>
-      page.locator(WROW).nth(2).locator(`[data-col="${k}"]`).textContent()));
-    assert.deepEqual(dddCells.map((t) => t.trim()), ["—", "—", "—", "—"],
-      `DDD's surprise, rel vol, P/C and 52w are all withheld, never zero (${dddCells.join("|")})`); checks++;
-
-    eq(await page.locator('[data-rail-count="watch"]').textContent(), "4",
-       "the rail badges the watch count");
-
-    await put("board:watch", {
-      side: "watch", sessionDate: "2026-08-24", deadBand: 1, scored: 130, status: "ok",
-      rows: [
-        { t: "FAR", r: 1, s: 0, cnv: 70, px: 10, resid: 0.0002 },
-        { t: "MID", r: 2, s: 0, cnv: 71, px: 11, resid: -0.0030 },
-        { t: "EDGE", r: 3, s: 0, cnv: 72, px: 12, resid: 0.0052 },
-      ],
-    });
-    await page.goto(url("/flows/watch/"), { waitUntil: "domcontentloaded" });
-    await page.waitForSelector(WROW, { timeout: 15000 });
-
-    const bandOrder = (await page.locator(WROW + " .bd-open").allTextContents()).map((t) => t.trim());
-    assert.deepEqual(bandOrder, ["EDGE", "MID", "FAR"],
-      "AT THE LIVE BAND THE ORDERING IS RECOVERED. All three rows score 0, so " +
-      "on the score this sort had nothing to work with and returned input " +
-      "order — which was alphabetical here and would have read as a ranking"); checks++;
-
-    const bandDist = (await page.locator("#watchBody .c-toband").allTextContents()).map((t) => t.trim());
-    ok(new Set(bandDist).size === 3,
-      `and the distance column carries three distinct values rather than one ` +
-      `constant (${bandDist.join(", ")}) — at this band the old column was ` +
-      `identically "1" on every row`);
-    ok(/^\d+\.\d{2}$/.test(bandDist[0]),
-      `still in SCORE POINTS (${bandDist[0]}), comparable to the score column ` +
-      "beside it — an earlier attempt reported residual units here and, at the " +
-      "±20 band above, collapsed its two closest rows onto one printed value");
-
-    const bandNear = await page.locator("#watchBody .c-toband.is-near").count();
-    ok(bandNear >= 1 && bandNear < 3,
-      `the near mark selects some rows but not all (${bandNear} of 3) — ` +
-      "hard-coded at three score units it selected every row at this band, " +
-      "and a mark on everything marks nothing");
-
-    const unitTitle = await page.locator("#watchBody .c-toband").first().getAttribute("title");
-    ok(/unrounded score/.test(unitTitle || ""),
-      "AND THE ROW SAYS WHERE ITS PRECISION CAME FROM: the score printed beside " +
-      "this column is an integer that would place the name at the edge exactly, " +
-      `so the difference has to be attributable (${unitTitle})`);
+    await page.waitForSelector(ROWS, { timeout: 15000 });
+    const ready = await page.evaluate((sel) => [...document.querySelectorAll(sel)].map((r) => [r.querySelector(".lx-tk").textContent, ...["s", "px", "chg", "net"].map((k) => { const c = r.querySelector('.lx-tc[data-k="' + k + '"]'); return c ? c.textContent.trim() : null; })]), ROWS);
+    assert.deepEqual(ready.map((q) => q[0]), ["AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "META", "TSLA"], "a reader with no list of their own opens on a ready one, in its own order"); checks++;
+    ok(ready.every((q) => q.slice(1).every((v) => v === "—" || v === null)), `and a name nothing here covers is a dash in every column, never zero (${ready[0].join(" ")})`);
 
     await put("board:watch", {
       side: "watch", sessionDate: "2026-08-24", deadBand: 20, scored: 60, status: "ok", rows: [],
     });
-    await page.goto(url("/flows/watch/"), { waitUntil: "domcontentloaded" });
-    await page.waitForSelector('.bd-silent[data-empty="unavailable"]', { timeout: 15000 });
-    const emptyText = await readWhy(page);
-    ok(/publishing fault/.test(emptyText),
-       `an empty band is flagged as a likely fault, not reported as a quiet session (${emptyText})`);
+    await page.goto(url("/flows/long/"), { waitUntil: "domcontentloaded" });
+    await page.waitForSelector('#bdBody[data-state="none"]', { timeout: 15000 });
+    eq((await words(page)).title, "The boards publish after the next close.", "a store with no scored name at all shows no empty list");
 
     eq(errors.length, 0, `the watch page threw nothing (${errors[0] || ""})`);
     await context.close();
   }
 
   console.log(`✓ flows-sections: ${checks} assertions — a key validator tested from both ` +
-    `sides, a dated board the side parameter cannot address, and a watch list ranked by ` +
-    `distance to the band`);
+    `sides, a dated board the side parameter cannot address, and the boards in words when nothing is ` +
+    `published, nothing leans and nothing covers a name`);
 } finally {
   await browser.close();
   await server.stop();

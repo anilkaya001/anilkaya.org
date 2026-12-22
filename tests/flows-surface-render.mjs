@@ -1347,7 +1347,7 @@ const ORBIT_MUTANTS = [
   ["Local draws the implied surface", "/assets/js/flows-ticker-surface.js", (s) => s.replace("        if (loc) { const l = sm.localAt(r0, r1, u, K); return l && l.lv !== null ? l : null; }\n", ""), "local"],
   ["the switch keeps the mesh it drew last", "/assets/js/flows-ticker-surface.js", (s) => s.replace(" || mb.mode !== M.mode", ""), "local"],
   ["local volatility read against the far expiry's forward", "/assets/js/flows-ticker-surface.js", (s) => s.replace("T0: r0.Tx, T1: r1.Tx, F0: r0.F, F1: r1.F, u, K }", "T0: r0.Tx, T1: r1.Tx, F0: r1.F, F1: r1.F, u, K }"), "local"],
-  ["the first expiry's local volatility starts from its own forward", "/assets/js/flows-ticker-surface.js", (s) => s.replace("T0: 0, T1: r.Tx, F0: S, F1: r.F", "T0: 0, T1: r.Tx, F0: r.F, F1: r.F"), "local"],
+  ["the first expiry's local volatility starts from its own forward", "/assets/js/flows-ticker-surface.js", (s) => s.replace("T0: 0, T1: r.Tx, F0: Sq, F1: r.F", "T0: 0, T1: r.Tx, F0: r.F, F1: r.F"), "local"],
   ["H printed half a unit low", "/assets/js/flows-ticker-surface.js", (s) => s.replace("F.px(hu.H, 2)", "F.px(hu.H - 0.5, 2)"), "local"],
   ["the table's local column read at the spot", "/assets/js/flows-ticker-surface.js", (s) => s.replace("l = fi >= 0 && r.F > 0 ? sm.localNode(fi, r.F) : null; return l && l.lv !== null ? pctOf(l.lv) : DASH;", "l = fi >= 0 && r.F > 0 ? sm.localNode(fi, sm.S) : null; return l && l.lv !== null ? pctOf(l.lv) : DASH;"), "local"],
 ];

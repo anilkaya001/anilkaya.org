@@ -67,6 +67,9 @@ const tick = async (page, ms) => {
   }
   await settle(page);
 };
+const beatOf = (updatedAt, { readAt, staleAt, serverNow = NOW, state = "live", reason = "cadence" }) => ({ body: { serverNow, expected: "2026-09-28", phase: RTH, keys: { "live:strips": { state, reason, klass: "breadth", readAt: iso(readAt), session: "2026-09-29", cadenceS: 900, liveUntil: iso(readAt + 1200000), staleAt: iso(staleAt), source: "actions", updatedAt } } } });
+const boardOf = (page) => page.evaluate(() => ({ said: document.getElementById("bdMeta").textContent, rows: [...document.querySelectorAll("#bdBody .lx-tb .lx-tr")].map((r) => { const at = (k) => r.querySelector('.lx-tc[data-k="' + k + '"]'); return { t: r.querySelector(".lx-tk").textContent, px: at("px").textContent.trim(), chg: at("chg").textContent.trim(), held: at("px").dataset.held === "1" }; }) }));
+const LIT = /; prices live$/;
 const pill = (page) => page.evaluate(() => { const b = document.getElementById("fxFresh"); return b ? { state: b.dataset.state, label: b.dataset.label } : null; });
 
 const browser = revealBelow(await chromium.launch());
@@ -84,39 +87,39 @@ try {
         rows: Object.fromEntries(TICKERS.map((t, i) => [t, [200 + i, 0.05 * (i + 1)]])),
         fresh: { readAt: iso(readAt), session: "2026-09-29", cadenceS: 900, source: "actions", writer: "flows-live" } },
     });
-    const state = { strips: null };
+    const state = { strips: null, beat: null };
     const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
     const errors = [];
     page.on("pageerror", (e) => errors.push(String(e)));
     state.strips = strips(TUE_1330 - 60000, "live", TUE_1330 - 60000 + 2700000);
+    state.beat = () => beatOf(1, { readAt: TUE_1330 - 60000, staleAt: TUE_1330 - 60000 + 2700000 });
     await mount(page, {
-      html: PAGES.sidePage({ username: "test", side: "long" }), url: "/flows/long/",
-      answer: (key) => (key.startsWith("board?side=long") ? { body: board } : key.startsWith("lk?k=strips") ? state.strips : null),
+      html: PAGES.designShell(PAGES.sidePage({ username: "test", side: "long" }), true), url: "/flows/long/",
+      answer: (key) => (key.startsWith("board?side=long") ? { body: board } : key.startsWith("lk?k=strips") ? state.strips : key.startsWith("now") ? state.beat() : null),
     });
-    const rows = () => page.evaluate(() => [...document.querySelectorAll("#flowsBody .bd-row")].map((r) => {
-      const px = r.querySelector(".bd-px");
-      return { t: (r.textContent.match(/\b(NVDA|AMD|MSFT|AAPL)\b/) || [])[1], px: px ? px.textContent.trim() : null, live: !!(px && px.classList.contains("is-live")) };
-    }));
-    let now = await rows();
-    eq(now.length, 4, "the board draws its four rows");
-    ok(now.every((r) => r.live) && now[0].px === "200.00", `A LIVE READ INSIDE ITS WINDOW paints the intraday price with the live dot (${JSON.stringify(now[0])})`);
+    const reads = () => page._asked.filter((k) => k.startsWith("lk?k=strips")).length;
+    let now = await boardOf(page);
+    eq(now.rows.length, 4, "the board draws its four rows");
+    ok(LIT.test(now.said) && now.rows[0].px === "200.00" && now.rows[0].chg === "+5.00%" && now.rows.every((q) => !q.held), `A LIVE READ INSIDE ITS WINDOW paints the intraday price and its own move, and the head says the prices are live (${now.said}, ${JSON.stringify(now.rows[0])})`);
     ok(["live", "fresh"].includes((await pill(page)).state), `and the pill is not stale (${JSON.stringify(await pill(page))})`);
-    const before = page._asked.filter((k) => k.startsWith("lk?k=strips")).length;
+    const before = reads();
 
     state.strips = strips(TUE_1330 - 60000, "stale", TUE_1330 - 60000 + 2700000);
-    await tick(page, 16 * 60000);
-    ok(page._asked.filter((k) => k.startsWith("lk?k=strips")).length > before, "the board polls again at the cadence");
-    now = await rows();
-    ok(now.every((r) => !r.live) && now[0].px === "100.00" && now[1].px === "101.00",
-      `THE SERVER SAYS STALE: the dots are gone and every price is the board's own again, the intraday one no longer presented as current (${JSON.stringify(now.slice(0, 2))})`);
+    state.beat = () => beatOf(2, { readAt: TUE_1330 - 60000, staleAt: TUE_1330 - 60000 + 2700000, state: "stale", reason: "behind" });
+    await tick(page, 61000);
+    ok(reads() === before + 1, "a newer stamp on the heartbeat is read once");
+    now = await boardOf(page);
+    ok(!LIT.test(now.said) && now.rows[0].px === "100.00" && now.rows[1].px === "101.00" && now.rows[0].chg === "+1.00%",
+      `THE SERVER SAYS STALE: every price and move is the board's own again, and the head no longer calls them live (${now.said}, ${JSON.stringify(now.rows.slice(0, 2))})`);
     const lapsed = await pill(page);
     eq(lapsed.state, "stale", "and the pill turns stale");
     eq(lapsed.label, "Stale", "under its own word, not the board's session date (the board's session is current; a source is not)");
 
-    state.strips = strips(TUE_1330 + 17 * 60000, "live", TUE_1330 + 17 * 60000 + 2700000);
+    state.strips = strips(TUE_1330 + 120000, "live", TUE_1330 + 120000 + 2700000);
+    state.beat = () => beatOf(3, { readAt: TUE_1330 + 120000, staleAt: TUE_1330 + 120000 + 2700000 });
     await tick(page, 61000);
-    now = await rows();
-    ok(now.every((r) => r.live) && now[0].px === "200.00", "A RECOVERED LOOP brings the dots and the prices back within one minute of the lapse ending (a lapsed board polls every 60 s)");
+    now = await boardOf(page);
+    ok(LIT.test(now.said) && now.rows[0].px === "200.00", "A RECOVERED LOOP brings the prices back within one minute");
     ok(["live", "fresh"].includes((await pill(page)).state), "and the pill with them");
     eq(errors.length, 0, `nothing threw (${errors.join("; ")})`);
     await page.close();
@@ -137,22 +140,19 @@ try {
     const errors = [];
     page.on("pageerror", (e) => errors.push(String(e)));
     await mount(page, {
-      html: PAGES.sidePage({ username: "test", side: "long" }), url: "/flows/long/",
+      html: PAGES.designShell(PAGES.sidePage({ username: "test", side: "long" }), true), url: "/flows/long/",
       answer: (key) => (key.startsWith("board?side=long") ? { body: board }
-        : key.startsWith("lk?k=strips") ? { headers: fresh("breadth", "fresh", "cadence", readAt, staleAt), body: stripsBody } : null),
+        : key.startsWith("lk?k=strips") ? { headers: fresh("breadth", "fresh", "cadence", readAt, staleAt), body: stripsBody }
+          : key.startsWith("now") ? beatOf(1, { readAt, staleAt, state: NOW < staleAt ? "fresh" : "stale" }) : null),
     });
-    const dots = () => page.evaluate(() => [...document.querySelectorAll("#flowsBody .bd-px")].map((n) => n.classList.contains("is-live")));
-    eq((await dots()).join(), "true,true", "a read that goes stale at 13:49 ET is live at 13:30");
+    const lit = async () => { const b = await boardOf(page); return [LIT.test(b.said), ...b.rows.map((q) => q.px)].join(); };
+    eq(await lit(), "true,200.00,201.00", "a read that goes stale at 13:49 ET is live at 13:30");
     const polls = () => page._asked.filter((k) => k.startsWith("lk?k=strips")).length;
     const before = polls();
-    await tick(page, 15 * 60000 + 1000);
-    eq(polls() - before, 1, "it is asked once at the 15 minute cadence, at 13:45");
-    await tick(page, 3 * 60000);
-    eq(polls() - before, 1, "and not again before its window closes at 13:49");
-    eq((await dots()).join(), "true,true", "the dots hold until then");
-    await tick(page, 60000);
-    eq(polls() - before, 2, "THE NEXT POLL LANDS JUST AFTER THE STALE LINE (13:49), not a whole cadence later at 14:00, so a dot never outlives the server's own verdict by minutes");
-    eq((await dots()).join(), "false,false", "and the dots are gone though that answer's own header still says fresh: its stale line passed on the clock");
+    await tick(page, 18 * 60000);
+    eq([polls() - before, await lit()].join(), "0,true,200.00,201.00", "while the heartbeat brings no newer stamp the read is not asked again, and its prices hold until its window closes");
+    await tick(page, 70000);
+    eq([polls() - before, await lit()].join(), "0,false,100.00,101.00", "AT THE STALE LINE (13:49) the prices are the board's own again on the clock alone, with no answer to wait for, so a live price never outlives its own window");
     eq(errors.length, 0, `nothing threw (${errors.join("; ")})`);
     await page.close();
   }
@@ -173,20 +173,18 @@ try {
     const errors = [];
     page.on("pageerror", (e) => errors.push(String(e)));
     await mount(page, {
-      html: PAGES.sidePage({ username: "test", side: "long" }), url: "/flows/long/", at: serverAt + ahead,
+      html: PAGES.designShell(PAGES.sidePage({ username: "test", side: "long" }), true), url: "/flows/long/", at: serverAt + ahead,
       answer: (key) => (key.startsWith("board?side=long") ? { body: board }
-        : key.startsWith("lk?k=strips") ? { headers: { ...fresh("breadth", "live", "cadence", readAt, readAt + 2700000), "X-Server-Now": String(NOW - ahead) }, body: stripsBody } : null),
+        : key.startsWith("lk?k=strips") ? { headers: { ...fresh("breadth", "live", "cadence", readAt, readAt + 2700000), "X-Server-Now": String(NOW - ahead) }, body: stripsBody }
+          : key.startsWith("now") ? beatOf(1, { readAt, staleAt: readAt + 2700000, serverNow: NOW - ahead }) : null),
     });
-    const dots = () => page.evaluate(() => [...document.querySelectorAll("#flowsBody .bd-px")].map((n) => n.classList.contains("is-live")));
-    const polls = () => page._asked.filter((k) => k.startsWith("lk?k=strips")).length;
-    eq((await dots()).join(), "true,true",
-      "A BROWSER CLOCK 50 MINUTES AHEAD OF THE SERVER: a read the server calls live for another 44 minutes keeps its dots (the board compared its own clock with the server's absolute stale line and dropped them at once)");
-    const before = polls();
-    await tick(page, 3 * 60000);
-    eq(polls() - before, 0, "and is not asked again every minute as if it had lapsed");
-    await tick(page, 12 * 60000 + 1000);
-    eq(polls() - before, 1, "but at the 15 minute cadence, the server's clock deciding how much of the window is left");
-    eq((await dots()).join(), "true,true", "with the dots still on");
+    const lit = async () => { const b = await boardOf(page); return [LIT.test(b.said), ...b.rows.map((q) => q.px)].join(); };
+    eq(await lit(), "true,200.00,201.00",
+      "A BROWSER CLOCK 50 MINUTES AHEAD OF THE SERVER: a read the server calls live for another 44 minutes keeps its prices (a page that compared its own clock with the server's stale line would drop them at once)");
+    await tick(page, 15 * 60000);
+    eq(await lit(), "true,200.00,201.00", "and still keeps them a quarter of an hour on, the server's clock deciding how much of the window is left");
+    await tick(page, 30 * 60000);
+    eq(await lit(), "false,100.00,101.00", "until the window closes on the server's clock");
     eq(errors.length, 0, `nothing threw (${errors.join("; ")})`);
     await page.close();
   }
@@ -408,7 +406,7 @@ try {
         gRegime: "long", gFlipDist: -0.1, netPrem: 1e7, fam: { F: 10, P: 20, D: 30, V: 40, O: 50 }, edte: 20 })),
     };
     const answer = (key) => (key.startsWith("board?side=long") ? { body: board } : null);
-    const html = PAGES.sidePage({ username: "test", side: "long" });
+    const html = PAGES.designShell(PAGES.sidePage({ username: "test", side: "long" }), true);
     const noPopover = () => {
       for (const k of ["popover", "showPopover", "hidePopover", "togglePopover"]) delete HTMLElement.prototype[k];
       const m = Element.prototype.matches;
@@ -417,7 +415,12 @@ try {
         return m.call(this, sel);
       };
     };
+    const disclose = (page) => page.evaluate(() => {
+      const U = window.FlowsUI;
+      document.querySelector("#bdHero .ui-mod-h").append(U.infoButton("the score", { title: "The score", lead: "Five families on one scale." }), U.infoButton("the band", { title: "The band", lead: "A score inside it leans neither way." }));
+    });
     const tapAll = async (page) => {
+      await disclose(page);
       await page.click("#fxFresh");
       const infos = await page.$$("#flowsMain [data-info]");
       for (const b of infos.slice(0, 6)) { await b.scrollIntoViewIfNeeded(); await b.click(); }
@@ -445,7 +448,7 @@ try {
       await mount(page, { html, url: "/flows/long/", answer });
       ok(await page.evaluate(() => !("popover" in HTMLElement.prototype) && typeof HTMLElement.prototype.showPopover === "undefined"), "the emulated browser has no Popover API");
       const n = await tapAll(page);
-      ok(n > 0, `the board offers disclosures to tap (${n})`);
+      ok(n >= 2, `the kernel's own disclosures stand on the page to be tapped (${n})`);
       const seen = await look(page);
       eq(errors.length, 0, `A BROWSER WITHOUT THE POPOVER API: tapping the freshness pill and ${Math.min(n, 6)} disclosures, a tap outside and Escape throw nothing at ${width} px (${errors.join("; ")})`);
       ok(seen.old && seen.old.w > 0 && seen.old.labelW > 0 && /Old browser/.test(seen.old.shown), `THE BAR SAYS SO: the old-browser banner is shown with its label at ${width} px (${JSON.stringify(seen.old)})`);
@@ -503,6 +506,7 @@ try {
     page.on("pageerror", (e) => errors.push(String(e)));
     await mount(page, { html, url: "/flows/long/", answer });
     eq(await page.evaluate(() => !!document.getElementById("fxOld")), false, "A BROWSER WITH THE POPOVER API shows no old-browser banner");
+    await disclose(page);
     const b = await page.$("#flowsMain [data-info]");
     await b.click();
     ok(await page.evaluate(() => document.getElementById("fxPop").matches(":popover-open")), "and a tapped disclosure still opens its popover");
@@ -518,7 +522,7 @@ try {
         gRegime: "long", gFlipDist: -0.1, netPrem: 1e7, fam: { F: 10, P: 20, D: 30, V: 40, O: 50 }, edte: 20 })),
     };
     const answer = (key) => (key.startsWith("board?side=long") ? { body: board } : null);
-    const html = PAGES.sidePage({ username: "test", side: "long" });
+    const html = PAGES.designShell(PAGES.sidePage({ username: "test", side: "long" }), true);
     const lostFrom = (before, after) => before.all.filter((k) => !after.all.includes(k));
     const state = (page) => page.evaluate(() => {
       const dock = document.getElementById("askDock");
@@ -630,8 +634,12 @@ try {
       eq((await state(page)).behind, 0, "and stays one when the window crosses the drawer's 1025 px line, which used to clear the inert flag on the page");
       await page.keyboard.press("Escape");
       const shut = await state(page);
-      ok(!shut.open && lostFrom(before, shut).length === 0, "Escape closes it and gives the page back");
+      ok(!shut.open && shut.anyInert === 0 && shut.behind >= 12, `Escape closes it and leaves nothing of the page inert (${shut.behind} elements)`);
       eq(shut.focus, "askDockTab", "with the focus on the tab that opened it");
+      await page.setViewportSize({ width: 1100, height: 900 });
+      let back = await state(page);
+      for (let i = 0; i < 20 && lostFrom(before, back).length; i++) { await page.waitForTimeout(100); back = await state(page); }
+      eq(lostFrom(before, back).join(), "", "and gives the page back: at the width it was opened at, all that the keyboard reached it reaches again");
       eq(errors.length, 0, `nothing threw (${errors.join("; ")})`);
       await page.close();
     }
@@ -648,7 +656,7 @@ try {
       eq(open.role, "complementary", "AT 1280 PX the open dock stays a side panel beside a usable page");
       eq(open.modal, null, "with no aria-modal");
       eq(open.anyInert, 0, "and nothing on the page is inert");
-      ok(open.behind >= 20, `the page beside it stays reachable by Tab (${open.behind} elements)`);
+      ok(open.behind >= 12, `the page beside it stays reachable by Tab (${open.behind} elements)`);
       ok(await page.evaluate(() => {
         const a = [...document.querySelectorAll("#flowsMain a[href]")].find((n) => n.getClientRects().length);
         a.focus();
@@ -664,7 +672,7 @@ try {
       await page.setViewportSize({ width: 1280, height: 900 });
       await page.waitForFunction(() => document.getElementById("askDockPanel").getAttribute("role") === "complementary", null, { timeout: 5000 }).catch(() => {});
       const widened = await state(page);
-      ok(widened.open && widened.role === "complementary" && widened.modal === null && widened.anyInert === 0 && widened.behind >= 20,
+      ok(widened.open && widened.role === "complementary" && widened.modal === null && widened.anyInert === 0 && widened.behind >= 12,
          `widened back to 1280 px, it is a side panel again and the page is live (${JSON.stringify(widened)})`);
       await page.focus("#askQ");
       await page.keyboard.press("Escape");

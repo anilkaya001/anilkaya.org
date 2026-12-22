@@ -676,7 +676,7 @@ const near = (a, b, eps, msg) => { assert.ok(Math.abs(a - b) <= eps, `${msg} —
   eq(buildPricedMove({ spot: 100, impliedMovePerc: 0.05, asOf: "2026-08-24" }).richness,
      null, "with no realized-vol baseline there is no richness claim, not a default one");
   {
-    const page = readFileSync(new URL("../assets/js/flows-ticker.js", import.meta.url), "utf8");
+    const page = ["flows-ticker.js", "flows-ticker-vol.js"].map((f) => readFileSync(new URL("../assets/js/" + f, import.meta.url), "utf8")).join("\n");
     const line = /const RICHNESS_LINE = ([\d.]+);/.exec(page);
     ok(line && Number(line[1]) === RICHNESS_LINE && RICHNESS_LINE === STATE_LINES.VRP_RELATIVE,
        "the ticker page derives the band at the SAME line the card and the implied state use — it is an IIFE " +

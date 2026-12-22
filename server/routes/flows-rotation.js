@@ -15,7 +15,9 @@ const parse = (text) => {
   }
 };
 
-const round = (v) => Math.round(v * 10000) / 10000;
+export const ROTATION_BODY = 2;
+
+export const GAP_PLACES = Object.freeze({ prices: 3, flows: 3 });
 
 export const rotationMode = (env) => {
   const raw = String((env && env.FLOWS_ROTATION) ?? "owner").trim().toLowerCase();
@@ -29,9 +31,13 @@ export const rotationOpen = (env, owner) => {
 
 const groupOf = (t) => ROTATION_FUNDS.find((f) => f.t === t).group;
 
-const rounded = (p) => p.funds.map((f) => ({
-  ...f,
-  tails: Object.fromEntries(Object.entries(f.tails).map(([k, tail]) => [k, tail.map((pt) => (pt ? [round(pt.x), round(pt.y)] : null))])),
+export function kept(v, places) {
+  const by = 10 ** places, cut = Math.trunc(v * by);
+  return (cut % 5 === 0 && Math.abs(v * by - cut) > 1e-7 ? cut + Math.sign(v) : cut) / by;
+}
+
+const rounded = (p, places) => p.funds.map(({ tails, ...f }) => ({
+  ...f, gap: Object.fromEntries(Object.entries(f.gap).map(([norm, gap]) => [norm, gap.map((v) => (v === null ? null : kept(v, places)))])),
 }));
 
 export function flowBody(stored) {
@@ -40,7 +46,7 @@ export function flowBody(stored) {
   const p = flowPlane(stored);
   const absent = Object.entries(p.absent).map(([t, why]) => ({ t, group: groupOf(t), why, say: ROTATION_FLOW_WHY[why] }));
   if (p.status !== "ok") return { status: p.status, why: p.why, absent };
-  return { ...p, funds: rounded(p), absent, stored: { session: stored.sessionDate, at: stored.generatedAt || null } };
+  return { ...p, funds: rounded(p, GAP_PLACES.flows), absent, stored: { session: stored.sessionDate, at: stored.generatedAt || null } };
 }
 
 export function rotationBody(cards, flow = null) {
@@ -51,7 +57,7 @@ export function rotationBody(cards, flow = null) {
   }
   const p = plane(series);
   const absent = Object.entries(p.absent).map(([t, why]) => ({ t, group: groupOf(t), why, say: ROTATION_WHY[why] }));
-  return { ...p, funds: rounded(p), absent, flow: flowBody(flow) };
+  return { ...p, v: ROTATION_BODY, funds: rounded(p, GAP_PLACES.prices), absent, flow: flowBody(flow) };
 }
 
 export function flowsRotationRows(deps) {
@@ -59,7 +65,7 @@ export function flowsRotationRows(deps) {
 
   const rotation = async ({ env, ctx, session }) => {
     if (!rotationOpen(env, isOwner(env, session && session.username))) throw HttpError.of("rotation_off");
-    const key = internalKey("rotation", "plane");
+    const key = internalKey("rotation", "plane/" + ROTATION_BODY);
     const hit = await edgeCache.get(key);
     if (hit) return new Response(hit.body, { status: 200, headers: { "Content-Type": "application/json; charset=utf-8", "X-Rotation-Cache": "hit" } });
     const stored = await store.readMany(env, [...ROTATION_FUNDS.map((f) => "card:" + f.t), ROTATION_FLOW_KEY]);
