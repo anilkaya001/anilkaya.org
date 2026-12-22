@@ -76,12 +76,13 @@ The daily ceiling of 30,000 neurons stands. No reader's list, question or positi
 | Market brief | `claude/flows-day-brief` | Release 2.76.0. The argued market reading goes behind it. |
 | Design, every page, the day in a minute, instant page changes | `claude/ov-lux`, joined from `claude/ov-p-home`, `-name`, `-market`, `-macro`, `-tools`, `-tools2`, `-shell` and `claude/ov-min` | Release 2.77.0. |
 | One compiled sheet a page | `claude/ov-sheets` | Built and proved equal on every page; it follows as a performance release if its measure says it is worth its bytes. |
-| Volatility curves inside their quotes | `claude/ov-curve` | Being built, chosen by held-out quotes against the present fit. |
-| Probability field, Screener, Field | `claude/ov-odds`, `claude/ov-screen`, `claude/ov-field` | Built and reviewed; being repaired and joined to the design. |
-| Pressure field, why it moved, days like this one | `claude/ov-press2`, `claude/ov-days` | Built. The first is being finished, the second reviewed. |
-| Draw your view, one bar, Book, judge of headlines | `claude/ov-view`, `claude/ov-neuron`, `claude/ov-book`, `claude/ov-judge` | Built, under review. |
+| Volatility curves inside their quotes | `claude/ov-curve` | Built, chosen by held-out quotes against the present fit; under its last check. |
+| Probability field, Screener, Field | `claude/ov-odds`, `claude/ov-screen`, `claude/ov-field` | Repaired after their reviews and joined to the design; under a second check. |
+| Pressure field | `claude/ov-press2` | Built and reviewed. It opens for the owner first. |
+| Why it moved, days like this one | `claude/ov-days` | Reviewed; being repaired and joined to the design. |
+| Draw your view, one bar, Book, judge of headlines | `claude/ov-view`, `claude/ov-neuron`, `claude/ov-book`, `claude/ov-judge` | Reviewed; being repaired and joined to the design. |
 | Standing questions | `claude/ov-stand` | Built. They join once the Screener and the bar are final. |
 | The argued market reading behind the brief | `claude/ov-market-read` | Being built. |
-| Workspace: panes a reader arranges | none yet | Specified. |
+| Workspace: panes a reader arranges | `claude/ov-work` | Its layout engine is built and proved. Panes and page follow the bar. |
 
 Order of release: 2.75.0 was the reading, the live note and plain names, 2.76.0 the market brief, 2.77.0 the design for every member. The instruments follow in groups: the name page, finding, the bar, the reader's own view and Book, then the workspace.
