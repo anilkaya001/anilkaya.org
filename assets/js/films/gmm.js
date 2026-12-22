@@ -241,6 +241,7 @@
     const m = b.phone ? 48 : b.W > 2000 ? 100 : 80;
     return [b.x + m, b.x + b.w - m, b.foot + (b.W > 2000 ? 11 : 8)];
   }
+  const LENS = 1.05;
   const focus = {
     id: "weights", kind: "Typical miss of 400 answers", enter: 1700, hold: 11000, after: 1500,
     drive: { trust: [[2600, 0], [5200, 0.5]] },
@@ -260,16 +261,19 @@
     },
     note: WORLDS + " simulated samples, each with three sources. Precision is one over the variance.",
     draw(p, s, b) {
-      const X = close(b), { y, base, h } = under(b, 3), tall = h * 0.4, n = b.phone ? 120 : 220, spot = (v) => (v - TRUTH + NEARBY) / (2 * NEARBY) * n;
-      const d = math.density(s.all, TRUTH - NEARBY, TRUTH + NEARBY, n, 0.055), curve = (i) => base - tall - 5 - d[i] / 3.75 * (h - tall - 8);
+      const X = scale(b, LENS), { y, base, h } = under(b, 3), tall = h * 0.4, n = b.phone ? 120 : 220, spot = (v) => (v - TRUTH + LENS) / (2 * LENS) * n;
+      const d = math.density(s.all, TRUTH - LENS, TRUTH + LENS, n, 0.055), curve = (i) => base - tall - 5 - d[i] / 3.75 * (h - tall - 8);
       springs(p, s, b, X, s.theta, s.three, s.w, { floor: 0.2 });
       p.as("beam").beam(X(s.theta), b.y - 4, X(s.theta), base, { core: 0.55, glow: 0.05, w: b.phone ? 0.9 : 1.2 });
       p.as("worlds", { from: "valley", lag: 0.7, curl: 0.15 });
       for (let i = 0; i < WORLDS; i++) p.mark(X(s.all[i]), base - tall, X(s.all[i]), base, (b.phone ? 0.55 : 0.85) * p.z, 0.32, 0.05, 0.2, 0, 0);
-      const shape = each(n + 1, (i) => [X(TRUTH + NEARBY * (2 * i / n - 1)), curve(i)]);
+      const shape = each(n + 1, (i) => [X(TRUTH + LENS * (2 * i / n - 1)), curve(i)]);
       p.as("shape", { from: "own" }).path(shape, { k: (i) => 0.1 + 0.68 * Math.min(1, d[i] / 0.5), w: b.phone ? 1.1 : 1.5 });
       p.as("truth", { from: null }).dash(X(TRUTH), y, X(TRUTH), base + 4, { tone: "flat", core: 0.9, glow: 0, w: 0.6 });
       p.me(X(s.theta), curve(clamp(Math.round(spot(s.theta)), 0, n)));
+      const away = TRUTH + s.miss, level = curve(Math.round(spot(away)));
+      p.as("miss", { from: null }).beam(X(TRUTH), level, X(away), level, { tone: "amber", core: 1.9, glow: 0.7, heat: 0.6, w: b.phone ? 1.4 : 2 });
+      p.label("miss", X(away) + 8 * p.z, level - 3, two(s.miss), { tone: "amber", up: true, k: level > y + 40 ? 1 : 0 });
       const [x0, x1, ry] = railBox(b), middle = (x0 + x1) / 2;
       p.as("rail", { from: null }).hairline(x0, ry, x1, ry, { k: b.bare ? 0 : 0.28 });
       p.hairline(middle, ry - 5 * p.z, middle, ry + 5 * p.z, { k: b.bare ? 0 : 0.6, tone: "ice" });
