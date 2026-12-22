@@ -1239,7 +1239,7 @@ if (diffBase) {
 
 const assetIgnore = read(".assetsignore");
 for (const entry of [
-  ".*", ".wrangler/", "articles/_template/", ".dev.vars*", ".env*", "CNAME", "scripts/", "docs/", "server/", "courses/",
+  ".*", ".wrangler/", "articles/_template/", ".dev.vars*", ".env*", "CNAME", "scripts/", "docs/", "server/", "/courses/",
 ]) {
   assert(assetIgnore.split(/\r?\n/).includes(entry), `.assetsignore must exclude ${entry}`);
 }
@@ -1267,6 +1267,9 @@ const SERVED_ASSET_DIRS = ["assets/css/", "assets/js/", "assets/data/", "assets/
   assert(!served.includes("docs/uw-openapi.yaml"), "the 1 MB feed specification must not be uploaded or served");
   for (const token of SERVED_ASSET_TOKENS) assert(served.includes(token), `${token} must be served`);
   assert(served.some((file) => file.startsWith("assets/data/projects/")), "assets/data/projects is served by design");
+  const payloads = filesUnder("assets/data/courses", (file) => file.endsWith(".json"));
+  assert(payloads.length >= 77, `${payloads.length} course payloads stand in assets/data/courses`);
+  assert.deepEqual(payloads.filter((file) => !served.includes(file)), [], "every course payload is served: an ignore line for the source folder that is not tied to the root (/courses/) hides them all");
 }
 
 const secret = "contract-test-secret-abcdefghijklmnopqrstuvwxyz";

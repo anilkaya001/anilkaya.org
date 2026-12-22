@@ -9,8 +9,19 @@ const SIGNS = Object.freeze({
   to: "→", rightarrow: "→", longrightarrow: "→", leftarrow: "←", Rightarrow: "⇒", Longrightarrow: "⟹", implies: "⟹", iff: "⟺", Leftrightarrow: "⇔", leftrightarrow: "↔", mapsto: "↦", uparrow: "↑", downarrow: "↓",
   infty: "∞", partial: "∂", nabla: "∇", sum: "Σ", prod: "∏", int: "∫", ell: "ℓ", hbar: "ℏ", prime: "′", dagger: "†", top: "ᵀ", perp: "⊥", parallel: "∥", mid: "|", vert: "|", Vert: "‖", lVert: "‖", rVert: "‖", lvert: "|", rvert: "|", langle: "⟨", rangle: "⟩", lfloor: "⌊", rfloor: "⌋", lceil: "⌈", rceil: "⌉", lbrace: "{", rbrace: "}",
   dots: "…", ldots: "…", cdots: "⋯", vdots: "⋮", ddots: "⋱", oplus: "⊕", otimes: "⊗", odot: "⊙", angle: "∠", checkmark: "✓", colon: ":", lt: "<", gt: ">",
-  dto: "→ᵈ", pto: "→ᵖ", indep: "⊥", iid: "iid", R: "ℝ", N: "N", E: "E", P: "P", 1: "1",
+  dto: "→ᵈ", pto: "→ᵖ", indep: "⊥", iid: "~ iid", R: "ℝ", N: "N", E: "E", P: "P", 1: "1",
 });
+const RELATIONS = new Set("= < > ≤ ≥ ≠ ≈ ≡ ~ ≃ ≅ ∝ ≪ ≫ ≳ ≲ ∈ ∉ ⊂ ⊆ → ← ⇒ ⟹ ⟺ ⇔ ↔ ↦ ⊥ ∥ →ᵈ →ᵖ".split(" ").concat("~ iid"));
+const BINARY = new Set([..."+−·×÷±∓*⋆∘•∪∩∖∧∨⊕⊗⊙"]);
+const GREAT = new Set([..."Σ∏∫"]);
+const REL = "\u0001", BIN = "\u0002", GAP = "\u0003";
+const ENDS = "\\p{L}\\p{N}\\p{M})\\]}|′⁺⁻⁼⁽⁾₊₋₌₍₎∞";
+const tidy = (text) => text
+  .replace(new RegExp(`\\s*${REL}([^${REL}]*)${REL}\\s*`, "gu"), " $1 ")
+  .replace(new RegExp(`(?<=[${ENDS}…]${GAP}?\\s*)${BIN}(.)${BIN}\\s*`, "gu"), (whole, sign, at, all) => `${/\s$/.test(all.slice(0, at)) ? "" : " "}${sign} `)
+  .replace(new RegExp(`${BIN}(.)${BIN}\\s*`, "gu"), "$1")
+  .replace(new RegExp(`(?<=[${ENDS}])${GAP}(?=\\p{L})`, "gu"), " ").replace(new RegExp(`${GAP}(?=[\\p{L}\\p{N}√Σ∏∫])`, "gu"), " ").replaceAll(GAP, "")
+  .replace(/,(?!\d{3}(?!\d))(?=\S)/g, ", ").replace(/([:;])(?=\S)/g, "$1 ").replace(/\s+/g, " ").replace(/\s+([,;:.)\]])/g, "$1").replace(/([(\[])\s+/g, "$1").trim();
 const WORDS = new Set(["log", "ln", "exp", "sin", "cos", "tan", "max", "min", "sup", "inf", "lim", "det", "dim", "arg", "Pr", "gcd", "ker", "limsup", "liminf", "Var", "Cov", "Corr", "plim", "argmin", "argmax", "tr", "rank", "diag", "sign", "se"]);
 const SPACES = new Set([",", ";", ":", "!", " ", "quad", "qquad", "enspace", "thinspace", "medspace", "thickspace", "negthinspace", "nobreakspace"]);
 const NOTHING = new Set(["left", "right", "big", "Big", "bigg", "Bigg", "bigl", "bigr", "Bigl", "Bigr", "biggl", "biggr", "Biggl", "Biggr", "bigm", "displaystyle", "textstyle", "scriptstyle", "limits", "nolimits", "nonumber", "notag", "hfill", "middle"]);
@@ -46,8 +57,11 @@ export function plainMaths(tex) {
     for (; i < tex.length; i++) { if (tex[i] === "\\") { i++; continue; } if (tex[i] === "{") depth++; else if (tex[i] === "}" && --depth === 0) { i++; return tex.slice(from, i - 1); } }
     return fail("a { that never closes");
   }
-  const sign = (c) => (c === "-" ? "−" : c === "'" ? "′" : c === "~" ? " " : c);
-  const wrap = (text) => (/^[^\s+−=·×/,]+$/u.test(text) ? text : `(${text})`);
+  const kind = (text) => (RELATIONS.has(text) ? REL + text + REL : BINARY.has(text) ? BIN + text + BIN : GREAT.has(text) ? text + GAP : text);
+  const sign = (c) => (c === "-" ? kind("−") : c === "'" ? "′" : c === "~" ? " " : kind(c));
+  const TOKEN = /^(?:[\d.,]+|√?[∂d]?[\p{L}∞][\p{M}\u2070-\u209c\u00b2\u00b3\u00b9\u1d2c-\u1d6a\u1d9b-\u1dbf\u02b0-\u02ff\u2c7c\u2c7d′*]*|\p{L}+\([^()]*\)|\([^()]*\)|√\d+)$/u;
+  const over = (text) => { const flat = tidy(text); return /[\s/]/.test(flat.replace(/\([^()]*\)/g, "")) ? `(${flat})` : flat; };
+  const under = (text) => { const flat = tidy(text); return TOKEN.test(flat) ? flat : `(${flat})`; };
 
   function atom() {
     const c = tex[i];
@@ -55,45 +69,45 @@ export function plainMaths(tex) {
     if (c !== "\\") { i++; return sign(c); }
     const name = command();
     if (Object.hasOwn(GREEK, name)) return GREEK[name];
-    if (name === "frac" || name === "tfrac" || name === "dfrac") { const a = group(), b = group(); return `${wrap(a)}/${wrap(b)}`; }
-    if (name === "sqrt") { space(); if (tex[i] === "[") i = tex.indexOf("]", i) + 1 || fail("a [ that never closes"); const a = group(); return `√${/^[^\s+−=·×/,]$/u.test(a) ? a : `(${a})`}`; }
-    if (Object.hasOwn(MARKS, name)) { const a = group(), all = [...a]; const base = all[0] || ""; return all.length === 1 ? base + MARKS[name] : /^\p{M}*$/u.test(all.slice(1).join("")) ? a + MARKS[name] : a + MARKS[name]; }
+    if (name === "frac" || name === "tfrac" || name === "dfrac") { const a = group(), b = group(); return `${over(a)}/${under(b)}`; }
+    if (name === "sqrt") { space(); if (tex[i] === "[") i = tex.indexOf("]", i) + 1 || fail("a [ that never closes"); return `√${under(group())}`; }
+    if (Object.hasOwn(MARKS, name)) return tidy(group()) + MARKS[name];
     if (name === "text" || name === "textrm" || name === "textbf" || name === "textit" || name === "mbox" || name === "operatorname" || name === "operatorname*") return rawGroup().replace(/\\([%$&#_{}])/g, "$1").replace(/\\[,;: ]/g, " ");
     if (FACES.has(name)) return group();
-    if (name === "abs") return `|${group()}|`;
-    if (name === "norm") return `‖${group()}‖`;
-    if (name === "ind") return `1{${group()}}`;
-    if (WORDS.has(name)) return name + (tex[i] && /[A-Za-z0-9\\]/.test(tex[i]) && !/^\\(left|big|Big|,|!)/.test(tex.slice(i)) ? " " : "");
+    if (name === "abs") return `|${tidy(group())}|`;
+    if (name === "norm") return `‖${tidy(group())}‖`;
+    if (name === "ind") return `1{${tidy(group())}}`;
+    if (WORDS.has(name)) return GAP + name + GAP;
     if (SPACES.has(name)) return name === "!" ? "" : " ";
     if (NOTHING.has(name)) { if (tex[i] === "." && /^(left|right|middle|big|Big|bigl|bigr)$/.test(name)) i++; return ""; }
-    if (name === "xrightarrow" || name === "xleftarrow") { const a = group(); return `→${/^[a-z]$/.test(a.trim()) ? UP[a.trim()] || "" : ""}`; }
+    if (name === "xrightarrow" || name === "xleftarrow") { const a = tidy(group()); return `${REL}→${/^[a-z]$/.test(a) ? UP[a] || "" : ""}${REL}`; }
     if (name === "stackrel" || name === "overset") { group(); return group(); }
     if (name === "underset") { group(); return group(); }
-    if (name === "not") { const a = atom(); return a === "=" ? "≠" : a === "∈" ? "∉" : a + "\u0338"; }
+    if (name === "not") { const a = tidy(atom()); return `${REL}${a === "=" ? "≠" : a === "∈" ? "∉" : a + "\u0338"}${REL}`; }
     if (name === "begin") { rawGroup(); return ""; }
     if (name === "end") { rawGroup(); return ""; }
     if (name === "\\") return " ";
     if (/^[%$&#_{}|]$/.test(name)) return name === "|" ? "‖" : name;
-    if (Object.hasOwn(SIGNS, name)) return SIGNS[name];
+    if (name === "mid") return `${REL}|${REL}`;
+    if (Object.hasOwn(SIGNS, name)) return kind(SIGNS[name]);
     return fail(`\\${name} has no plain form`);
   }
   const script = (text, table, mark) => {
-    const all = [...text.replace(/\s+/g, "")];
+    const flat = tidy(text), all = [...flat.replace(/\s+/g, "")];
     if (all.length && all.every((c) => Object.hasOwn(table, c))) return all.map((c) => table[c]).join("");
-    return `${mark}${all.length === 1 || /^[A-Za-z]+$/.test(text.trim()) ? text.trim() : `(${text.trim()})`}`;
+    return `${mark}${/^[A-Za-z0-9.]+$|^.\p{M}*$/u.test(flat) ? flat : `(${flat})`}`;
   };
   function row(stop) {
     let out = "";
     while (i < tex.length && tex[i] !== stop) {
       const c = tex[i];
-      if (/\s/.test(c)) { i++; if (/[A-Za-z0-9)\]]$/.test(out) && /^\s*(=|<|>|\+|-|\\(le|ge|ne|approx|sim|to|in|times|cdot|pm|propto)\b)/.test(tex.slice(i))) out += " "; else if (/[=<>+−≤≥≠≈~→∈×·±∝,]$/.test(out)) out += " "; continue; }
+      if (/\s/.test(c)) { i++; continue; }
       if (c === "&") { i++; continue; }
-      if (c === "^" || c === "_") { i++; const s = group(); out += script(s, c === "^" ? UP : DOWN, c); continue; }
+      if (c === "^" || c === "_") { i++; const s = group(), open = out.endsWith(GAP); out = (open ? out.slice(0, -1) : out) + script(s, c === "^" ? UP : DOWN, c) + (open ? GAP : ""); continue; }
       if (c === "}") fail("a } that opens nothing");
       out += atom();
     }
     return out;
   }
-  const out = row(null);
-  return out.replace(/\s+/g, " ").replace(/\s+([,;.)\]])/g, "$1").replace(/([(\[])\s+/g, "$1").trim().normalize("NFC");
+  return tidy(row(null)).normalize("NFC");
 }

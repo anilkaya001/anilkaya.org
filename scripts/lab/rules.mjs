@@ -28,11 +28,11 @@ export function formulaWidths(stage, maths, key) {
   return problems;
 }
 
-export function newRules(stage) {
+export function newRules(stage, old = null) {
   const { problems, advice } = wordsOf(stage);
   const say = (n, text) => problems.push(at(stage, n, text)), hint = (n, text) => advice.push(at(stage, n, text));
   if (stage.heading) say(stage.at.heading, "heading: is for lessons that were moved: a new lesson is called by its title");
-  if (stage.variant) say(stage.at.variant, "variant: is for questions that were moved");
+  if (stage.variant && !old) say(stage.at.variant, "variant: is for questions that were moved");
   eachInline(stage, (node) => { if (node.t === "box" && node.old) say(node.n, `::: ${node.kind} is an old form: use statement, example, pitfall or practice`); });
   for (const c of [...(stage.choices || []), ...(stage.steps || []).flatMap((s) => s.choices)]) if (!c.why) say(c.n, "this choice has no reason: write :: and why it is right or wrong");
   if (stage.type === "match" && stage.pairs.length < 4) say(stage.n, `a match has four to six pairs, here are ${stage.pairs.length}`);

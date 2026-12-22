@@ -29,12 +29,13 @@ if (course.gap) (inHouse ? problems.push({ file: course.gap.file, line: 1, text:
 
 const mine = new Set(chosen.map((m) => m.file));
 const picked = chosen.flatMap((m) => m.stages);
-const { isMoved } = await import("./moved.mjs");
+const { isMoved, oldOf, pinned } = await import("./moved.mjs");
+problems.push(...pinned(course));
 const owed = [], advice = [];
 for (const stage of picked) {
   problems.push(...plainRules(stage));
   if (isMoved(course.id, stage)) { owed.push(stage); continue; }
-  const got = newRules(stage);
+  const got = newRules(stage, oldOf(course.id, stage.id));
   problems.push(...got.problems); advice.push(...got.advice);
 }
 for (const skill of course.skills) for (const v of skill.variants) { problems.push(...plainRules(v)); const got = newRules(v); problems.push(...got.problems); advice.push(...got.advice); }

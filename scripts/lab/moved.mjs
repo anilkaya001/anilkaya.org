@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { plain } from "./compose.mjs";
 import { ROOT, readText } from "./files.mjs";
+import { POINTS } from "./source.mjs";
 
 export const MOVED_FILE = "scripts/lab/moved.json";
 const file = path.join(ROOT, MOVED_FILE);
@@ -27,4 +28,29 @@ export function isMoved(courseId, stage) {
   const row = moved().stages[`${courseId}:${stage.id}`];
   if (!row) return false;
   try { return row.words === hashOf(wordsIn(stage)); } catch { return false; }
+}
+export const oldOf = (courseId, id) => moved().stages[`${courseId}:${id}`] || null;
+
+export function pinned(course) {
+  const problems = [], own = `${course.id}:`, old = Object.entries(moved().stages).filter(([key]) => key.startsWith(own)).map(([key, row]) => ({ id: key.slice(own.length), ...row }));
+  if (!old.length || course.gap) return problems;
+  const oldModules = new Set(old.map((row) => row.module)), found = new Map();
+  let place = 0;
+  for (const module of course.modules) for (const stage of module.stages) found.set(stage.id, { stage, module: module.id, place: place++ });
+  const say = (stage, n, text) => problems.push({ file: stage.file, line: n || stage.n, text });
+  for (const { stage, module } of found.values()) if (!oldOf(course.id, stage.id) && oldModules.has(module)) say(stage, stage.n, `${stage.id} is new and stands in ${module}: a new lesson stands in a new module at the end, because progress is stored by place`);
+  const strangers = problems.length;
+  for (const row of old) {
+    const got = found.get(row.id), home = course.modules.find((module) => module.id === row.module);
+    if (!got) { problems.push({ file: home ? home.file : `${course.dir}/course.md`, line: 1, text: `the old lesson ${row.id} is gone: it stays, whatever its words, because progress is stored by place` }); continue; }
+    const { stage } = got;
+    if (stage.type !== row.type) say(stage, stage.n, `${row.id} is a ${row.type} and stays one`);
+    if (got.module !== row.module) say(stage, stage.n, `${row.id} belongs to the module ${row.module}`);
+    else if (!strangers && got.place !== row.place) say(stage, stage.n, `${row.id} was lesson ${row.place + 1} of its course and is ${got.place + 1} now`);
+    if ((stage.points ?? POINTS[stage.type]) !== row.points && stage.type === row.type) say(stage, stage.at.points, `${row.id} pays ${row.points} points and goes on paying them`);
+    if ((stage.variant || null) !== (row.variant || null)) say(stage, stage.at.variant, row.variant ? `variant: ${row.variant} stays: old answers are stored under it` : `${row.id} never had a variant:`);
+    if (!isMoved(course.id, stage)) continue;
+    if (String(stage.skills) !== String(row.skills) || stage.minutes !== row.minutes || stage.level !== row.level) say(stage, stage.at.skills, `${row.id} still has its old words, so its skills, minutes and level stay as well`);
+  }
+  return problems;
 }

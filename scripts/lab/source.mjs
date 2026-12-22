@@ -18,6 +18,7 @@ const KEYS = Object.freeze({
 });
 const ALL_KEYS = new Set([...Object.values(KEYS).flat(), ...SETTINGS]);
 const CHOICE = /^\s*-\s*\[([ xX]?)\]\s*(.*)$/;
+const KEY = /^([a-z]+):(\s+(.*))?$/;
 
 export const linesOf = (text) => text.replace(/^\ufeff/, "").replace(/\r\n?/g, "\n").split("\n").map((s, i) => ({ s, n: i + 1 }));
 export function numberOf(text) {
@@ -106,7 +107,7 @@ function pieces(body, say, spec) {
   const out = [];
   let k = 0;
   const special = (row) => isFence(row) || (spec.choices && CHOICE.test(row.s)) || (spec.pairs && !/^\s*\|/.test(row.s) && splitOutside(row.s, "=>")[1] !== null) || keyOf(row);
-  const keyOf = (row) => { const m = /^([a-z]+):(\s+(.*))?$/.exec(row.s); return m && ALL_KEYS.has(m[1]) ? m : null; };
+  const keyOf = (row) => KEY.exec(row.s);
   while (k < body.length) {
     const row = body[k];
     if (!row.s.trim()) { k++; continue; }
@@ -117,7 +118,8 @@ function pieces(body, say, spec) {
       k++;
       while (k < body.length && body[k].s.trim() && !special(body[k])) rows.push(body[k++]);
       if (key) {
-        if (!spec.keys.includes(key[1])) say(row.n, `${key[1]}: does not belong to a ${spec.type}`);
+        if (!ALL_KEYS.has(key[1])) say(row.n, `there is no "${key[1]}:" in a ${spec.type}${spec.keys.length ? `: ${spec.keys.join(", ")}` : ""}`);
+        else if (!spec.keys.includes(key[1])) say(row.n, `${key[1]}: does not belong to a ${spec.type}`);
         if (!key[3]?.trim()) say(row.n, `${key[1]}: is empty`);
         out.push({ k: "key", key: key[1], rows, n: row.n });
       } else if (choice) {
@@ -163,6 +165,12 @@ function readBody(stage, body, say) {
   if (type === "read" || type === "code" || type === "interactive") {
     const blocks = readBlocks(body, say);
     const fences = blocks.filter((b) => b.t === "pre");
+    let coded = false;
+    body.forEach((row, i) => {
+      if (isFence(row)) coded = !coded;
+      const key = !coded && (!i || !body[i - 1].s.trim() || KEY.test(body[i - 1].s)) ? KEY.exec(row.s) : null;
+      if (key && ALL_KEYS.has(key[1])) say(row.n, `${key[1]}: does not belong ${SETTINGS.includes(key[1]) ? "here: the settings end at the first empty line" : `to a ${type}`}`);
+    });
     takeChecks(fences);
     walk(blocks, (node) => { if (node.t === "box") for (const b of node.body) if (b.t === "pre" && b.lang === "python" && b.role === "check") { stage.checks.push({ code: b.v, n: b.from }); node.body = node.body.filter((x) => x !== b); } });
     const shown = blocks.filter((b) => !(b.t === "pre" && b.lang === "python" && b.role === "check"));
@@ -335,14 +343,14 @@ export function readModule(text, file) {
     if (!stage.title) say(section.n, "a stage needs a title");
     stage.titleInline = readInline([{ s: stage.title, n: section.n }], say);
     const { set, params, body } = settingsOf(section, say, SETTINGS);
-    for (const name of ["skills", "minutes", "level"]) if (!(name in set)) say(section.n, `${stage.id || "this stage"} needs ${name}:`);
+    for (const name of ["skills", "minutes"]) if (!(name in set)) say(section.n, `${stage.id || "this stage"} needs ${name}:`);
     stage.at = set.at;
     stage.skills = (set.skills || "").split(",").map(strip).filter(Boolean);
     if (stage.skills.length > 2) say(set.at.skills, `one or two skills a stage, here are ${stage.skills.length}`);
     if (new Set(stage.skills).size !== stage.skills.length) say(set.at.skills, "the same skill twice");
     stage.minutes = Number(set.minutes);
     if ("minutes" in set && !(Number.isInteger(stage.minutes) && stage.minutes >= 1 && stage.minutes <= 90)) say(set.at.minutes, `minutes: ${set.minutes} is not a whole number from 1 to 90`);
-    stage.level = set.level;
+    stage.level = set.level || LEVELS[0];
     if ("level" in set && !LEVELS.includes(set.level)) say(set.at.level, `level: ${set.level} is none of ${LEVELS.join(", ")}`);
     if ("points" in set) {
       stage.points = Number(set.points);

@@ -15,7 +15,7 @@ const KEEP = new Set("size sizes sized sizing resize resizes resized downsize ov
 const IZE = /\b([a-z]{3,}?)(iz(?:e|es|ed|er|ers|ing|ation|ations|able))\b/gi;
 const YZE = /\b(analy|paraly|cataly)z(e|es|ed|ing|er|ers)\b/gi;
 const PROGRAMS = /\b(?:linear|quadratic|computer|python|integer|dynamic)\s+programs?\b/i;
-const PROVIDER = new RegExp(["\\bvend", "ors?\\b|\\bunusual\\s*wh", "ales\\b"].join(""), "i");
+const PROVIDER = new RegExp(["\\b(?:data|market|price|option|options)\\s+vend", "ors?\\b|\\bunusual\\s*wh", "ales\\b"].join(""), "i");
 const ABBREVIATIONS = /\b(e\.g|i\.e|et al|cf|vs|Fig|Eq|Sec|Ch|No|approx|Dr|Mr|Mrs|Ms|Prof|St|Jr|p|pp|U\.S|U\.K)\.$/;
 
 export function sentences(text) {
@@ -83,12 +83,13 @@ export function judge(text, kind = "text") {
   if (PROVIDER.test(text)) wrong.push("a data provider is never named: say the feed, or name the public dataset");
   for (const m of bare.matchAll(/(^|[^\p{L}])(we|our|ours|us|let's|let us)(?=$|[^\p{L}])/giu)) if (m[2] !== "US") { wrong.push(`"${m[2]}": the reader is you, the author is nobody`); break; }
   if (/!/.test(text.replace(/⁂/g, ""))) wrong.push("no exclamation marks");
+  const named = (m) => /^[A-Z]/.test(m[0]) && m.index > 0 && /\p{L}[\s,]*\s$/u.test(text.slice(0, m.index));
   for (const m of text.matchAll(/[\p{L}]+/gu)) {
     const word = m[0].toLowerCase(), british = Object.hasOwn(PAIRS, word) ? PAIRS[word] : null;
-    if (british && !(word.startsWith("program") && PROGRAMS.test(text.slice(Math.max(0, m.index - 20), m.index + word.length))) && !(m.index && /^[A-Z]/.test(m[0]) && /[\p{L}]\s$/u.test(text.slice(0, m.index)))) wrong.push(`"${m[0]}" is written ${british}`);
+    if (british && !(word.startsWith("program") && PROGRAMS.test(text.slice(Math.max(0, m.index - 20), m.index + word.length))) && !named(m)) wrong.push(`"${m[0]}" is written ${british}`);
   }
-  for (const m of text.matchAll(IZE)) if (!KEEP.has(m[0].toLowerCase()) && !/^[A-Z]/.test(m[0])) wrong.push(`"${m[0]}" is written ${m[1]}${m[2].replace("z", "s")}`);
-  for (const m of text.matchAll(YZE)) wrong.push(`"${m[0]}" is written ${m[1]}s${m[2]}`);
+  for (const m of text.matchAll(IZE)) if (!KEEP.has(m[0].toLowerCase()) && !named(m)) wrong.push(`"${m[0]}" is written ${m[1]}${m[2].replace("z", "s")}`);
+  for (const m of text.matchAll(YZE)) if (!named(m)) wrong.push(`"${m[0]}" is written ${m[1]}s${m[2]}`);
   const minus = /(^|[\s(=[,/])-(?=[\d.∞])/.exec(text);
   if (minus) wrong.push(`a hyphen stands for a minus in "${text.slice(Math.max(0, minus.index - 8), minus.index + 12).trim()}": write −`);
   if (/\s--?\s/.test(text)) wrong.push("a hyphen stands for a dash: use a full stop, a colon or a comma");

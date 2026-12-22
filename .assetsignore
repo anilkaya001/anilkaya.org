@@ -9,7 +9,7 @@ server/
 functions/
 scripts/
 docs/
-courses/
+/courses/
 articles/_template/
 flows/
 worker.js

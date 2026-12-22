@@ -229,7 +229,7 @@ function readTable(lines, at, say) {
   node.head = head.map((cell) => readInline([{ s: cell, n: rows[0].n }], say));
   for (const row of rows.slice(2)) {
     const own = cells(row);
-    if (own.length > head.length) say(row.n, `this row has ${own.length} cells, the head ${head.length}`);
+    if (own.length !== head.length) say(row.n, `this row has ${own.length === 1 ? "one cell" : `${own.length} cells`}, the head ${head.length}: an empty cell is written | |`);
     while (own.length < head.length) own.push("");
     node.rows.push(own.map((cell) => readInline([{ s: cell, n: row.n }], say)));
   }
