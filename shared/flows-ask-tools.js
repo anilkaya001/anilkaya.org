@@ -7,7 +7,7 @@ import { FALL_RULE, fdaWindowOk } from "./flows-fall.js";
 import { validDebrief } from "./flows-fall-debrief.js";
 import { addSessions } from "./flows-calendar.js";
 import { cleanLabel } from "./flows-dossier.js";
-import { MEASURES, columnOf, overlayLive, put, shortDay, signOf } from "./flows-ask-kit.js";
+import { MEASURES, columnOf, overlayLive, pct, put, shortDay, signOf } from "./flows-ask-kit.js";
 import { nameLook, oddsLook, smileLook, volLook } from "./flows-ask-names.js";
 import { gammaLook } from "./flows-ask-gamma.js";
 import { compareLook } from "./flows-ask-beside.js";
@@ -368,8 +368,9 @@ export function reportsFacts(universe, { days = 5, when = null, sector = null, t
   const got = timedRows(universe, { days, when, sector, time }, events);
   if (!got) return { facts: [], used: 0, silence: "The universe carries no report dates." };
   const { base, span, rows } = got, at = typeof universe.generatedAt === "string" ? universe.generatedAt : null, window = span ? spanSaid(span) : "within " + days + " sessions of the session of " + shortDay(base);
-  const facts = [fact("reports/sum/" + (span ? span.from + "/" + span.to : days), rows.length + (rows.length === 1 ? " screened name" : " screened names") + (sector ? " in " + sector : "") + (rows.length === 1 ? " trades its next report " : " trade their next reports ") + window + (time === "bmo" ? ", before the open" : time === "amc" ? ", after a close" : "") + ".", "universe", at, [], [put(null, "reports.n", String(rows.length), "names with a report in that window", { v: rows.length })])];
+  const facts = [fact("reports/sum/" + (span ? span.from + "/" + span.to : days), rows.length + (rows.length === 1 ? " screened name" : " screened names") + (sector ? " in " + sector : "") + (rows.length && rows.every((r) => r.gone) ? " traded " + (rows.length === 1 ? "its last report " : "their last reports ") : rows.length === 1 ? " trades its next report " : " trade their next reports ") + window + (got.timeless ? "" : time === "bmo" ? ", before the open" : time === "amc" ? ", after a close" : "") + ".", "universe", at, [], [put(null, "reports.n", String(rows.length), "names with a report in that window", { v: rows.length })])];
   for (const r of rows.slice(0, ASK_TOOL.reports)) {
+    if (r.gone) { facts.push(fact("reports/" + r.t, r.t + "'s last report traded on " + shortDay(r.d) + (r.late ? " or the session before, its time not stated" : "") + (r.c === null ? "" : ", and the stock moved " + pct(r.c, 2, true) + " that session") + ".", "universe", at, [r.t], [put(r.t, "report", shortDay(r.d), "the session that traded its last report"), r.c === null ? null : put(r.t, "day", pct(r.c, 2, true), "its move in the session that traded the report", { v: r.c, side: signOf(r.c) })])); continue; }
     const later = laterCandidate(universe.edUnstated, universe.edUnstatedThrough, r.t, r.n), next = later === null ? null : addSessions(base, later);
     facts.push(fact("reports/" + r.t, r.t + "'s next report trades on " + shortDay(r.d) + (next ? " or " + shortDay(next) + ", its time not stated" : "") + ", " + r.n + (r.n === 1 ? " session" : " sessions") + " after " + shortDay(base) + ".", "universe", at, [r.t], [put(r.t, "report", shortDay(r.d), "the session that trades its next report")]));
   }
@@ -654,7 +655,7 @@ const RUN = Object.freeze({
   rank: (d, c) => rankLook(ranked(d, c), c, { mark: c.ticker || null, now: d.now }),
   tide: (d, c) => tideLook(d.market, c, d),
   sectors: (d, c) => sectorsLook(d.breadth, d.market, c, d),
-  board: (d, c) => boardLook((d.boards && d.boards.get(c.side === "down" ? "short" : "long")) || null, c),
+  board: (d, c) => boardLook((d.boards && d.boards.get(c.side === "down" ? "short" : "long")) || null, c, d),
   reports: (d, c) => (c.ticker ? ofCard(moveLook)(d, { ...c, report: true, dated: true }) : { ...reportsFacts(d.universe, c, { events: d.events || null }), view: reportsView(d.universe, c, { events: d.events || null }) }),
   relations: relationsLook,
   neuron: (d) => neuronFacts(d.neuron),

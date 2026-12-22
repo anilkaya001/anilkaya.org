@@ -3,7 +3,7 @@ import { formatFixed } from "./flows-display-round.js";
 import { boundaries, clock } from "./flows-time.js";
 import { cleanLabel } from "./flows-dossier.js";
 import { askShareRead, askSplit } from "./flows-tape-stats.js";
-import { clocked, expiring, notKept, ofPrices, standing } from "./flows-ask-clock.js";
+import { clocked, expiring, notKept, ofPrices, past, standing } from "./flows-ask-clock.js";
 
 const session = (u) => dayOf(u && u.sessionDate);
 const grouped = (n) => formatFixed(n, { dp: 0, group: true });
@@ -13,7 +13,7 @@ const within = (universe, sector) => { const si = sector && Array.isArray(univer
 export function rankLook(universe, { column = "iv30", order = "high", sector = null, value = false, move = null } = {}, { mark = null, now = null } = {}) {
   const m = Object.hasOwn(MEASURES, column) ? MEASURES[column] : null;
   if (!universeOk(universe)) return nothing("The nightly universe is not published, so nothing was ranked.");
-  if (value === true) return valueLook(universe, { order, sector }, { mark });
+  if (value === true) return valueLook(universe, { order, sector }, { mark, now });
   const vals = m ? columnOf(universe, column) : null, h = column === "iv30" && VIEW.moves1.includes(move) ? move : null, say = h ? "one standard deviation over " + count(h, "session") : m && m.say, label = h ? "implied move, " + count(h, "session") : m && m.label, unit = h ? "pm" : m && m.unit;
   if (!vals) return nothing("The universe does not carry " + (m ? m.say : "that measure") + ".");
   const { si, inside, where } = within(universe, sector), rows = [], shown = (v) => (h ? "\u00b1" + pct(v) : said(m.unit, v, m));
@@ -26,13 +26,14 @@ export function rankLook(universe, { column = "iv30", order = "high", sector = n
   if (i0 >= 8) facts.push(row(rows[i0], i0));
   if (dist) facts.push(fact(slug + "/median", "The median name" + where + " by " + say + " stood at " + shown(dist.median) + ".", "universe", at, [], [put(null, key + ".median", shown(dist.median), "the median name's " + label, { v: dist.median })]));
   const st = ofPrices(universe, now), on = st.running ? " by " + clock(at) : " on " + shortDay(day), spoken = h ? h + "-session implied move" : m.line || label, first = top[0], way = column === "chg" && (order === "low" ? first.v < 0 : first.v > 0) ? (order === "low" ? (st.running ? " is down" : " fell") : st.running ? " is up" : " rose") : null;
-  const lead = way ? first.t + way + " the most" + where : first.t + (st.running ? " has the " : " had the ") + (order === "low" ? m.low : m.high).toLowerCase() + " " + spoken + where, tail = ", " + shown(first.v) + ".", led = [lead + on + tail, lead + tail].find((x, i) => i > 0 || x.split(" ").length <= 14);
+  const priced = live ? " of " + rows.length + (si < 0 ? "" : " " + sector) + " names priced " + (st.running ? "live" : on.trim()) : "", placedBy = live ? priced : where;
+  const lead = way ? first.t + way + " the most" + placedBy : first.t + (st.running ? " has the " : " had the ") + (order === "low" ? m.low : m.high).toLowerCase() + " " + spoken + placedBy, tail = ", " + shown(first.v) + ".", led = live ? lead + tail : [lead + on + tail, lead + tail].find((x, i) => i > 0 || x.split(" ").length <= 14);
   return { facts, used: top.length, view: envelope("screen", (order === "low" ? m.low : m.high) + " " + label + (si < 0 ? "" : ", " + sector), { at, session: day, ...clocked(st), sub: count(rows.length, "name") + (live ? (st.running ? " with a live price, " + shortDay(day) : " with a price") : ""), note: h ? "One standard deviation from the stored volatility." : st.running ? "The move so far, from the close before." : say.toLowerCase() === label.toLowerCase() ? null : capital(say) + ".", open: [["SCRN", null], column === "gexAdv" ? ["GEX", top[0].t] : column === "chg" ? ["MOVES", null] : [VOL_MEASURES.includes(column) ? "VOL" : order === "low" && m.dir ? "BEAR" : "BULL", null]],
     column: h ? "move" + h : column, unit, dp: m.dp, signed: m.signed, dir: m.dir, order, sector: si < 0 ? null : sector, of: rows.length, rows: top.map((x) => [x.t, kept(x.v)]), full: m.unit === "of100" ? [0, 100] : null, dist, mark: i0 >= VIEW.rank ? { t: mark, v: kept(rows[i0].v), n: i0 + 1 } : null,
-    line: i0 >= 0 ? mark + "'s " + spoken + (st.running ? on + " is " : on + " was ") + shown(rows[i0].v) + ", number " + (i0 + 1) + " of " + rows.length + "." : led }) };
+    line: i0 >= 0 ? mark + "'s " + spoken + (st.running ? on + " is " : on + " was ") + shown(rows[i0].v) + ", number " + (i0 + 1) + " of " + rows.length + (live && st.running ? " priced live." : ".") : led }) };
 }
 
-function valueLook(universe, { order, sector }, { mark }) {
+function valueLook(universe, { order, sector }, { mark, now }) {
   const own = columnOf(universe, "ivp"), gap = columnOf(universe, "vrp"), iv = columnOf(universe, "iv30"), low = order === "low", word = low ? "cheap" : "rich", { si, inside, where } = within(universe, sector);
   if (!own || !gap) return nothing("The universe does not carry the two measures behind cheap and rich.");
   const all = [];
@@ -42,17 +43,17 @@ function valueLook(universe, { order, sector }, { mark }) {
   const at = str(universe.generatedAt), day = session(universe), mine = mark ? rated.find((x) => x.t === mark) : null, over = (g) => points(Math.abs(g)) + " points " + (g > 0 ? "over" : "under") + " realised", slug = "value/" + word + (si < 0 ? "" : "/" + sector), both = (x) => ofYear(round(x.p, 0)) + ", " + over(x.g);
   const row = (x, i) => fact(slug + "/" + x.t, x.t + (i === null ? " is " + (x.w === "mixed" ? "mixed, not " + word : x.w || "ordinary") : " is number " + (i + 1) + " of the " + count(rows.length, word + " name")) + where + ": " + both(x) + ".", "universe", at, [x.t], [put(x.t, "ivp", formatFixed(x.p, { dp: 0 }) + "%", "share of its past year with a lower implied volatility", { v: x.p, side: low ? "low" : "high" }), put(x.t, "gap", over(x.g), "implied against realised", { v: x.g, side: x.g > 0 ? "over" : "under" }), put(x.t, "word", x.w || "ordinary", "rich, cheap or mixed", { side: x.w })]);
   const facts = [fact(slug, count(rows.length, "name") + " of " + all.length + where + " " + (rows.length === 1 ? "is" : "are") + " " + word + " by both measures: the share of the year and the gap to realised.", "universe", at), ...rows.slice(0, 8).map(row), ...(mine && !rows.slice(0, 8).includes(mine) ? [row(mine, rows.includes(mine) ? rows.indexOf(mine) : null)] : [])];
-  const first = rows[0];
+  const first = rows[0], old = past(day, now), valued = (t, w, x) => (old ? "On " + old + " " + t + " was " : t + " is ") + w + ": " + both(x).replace(/^the /, "") + ".";
   return { facts, used: Math.min(8, rows.length), view: envelope("screen", (low ? "Cheapest" : "Richest") + " volatility" + (si < 0 ? "" : ", " + sector), { at, session: day, live: false, sub: count(rows.length, "name") + " of " + all.length + ", by both measures", open: [["SCRN", null], ["VOL", first ? first.t : null]], note: capital(word) + " needs both: " + (low ? "under 25%" : "over 75%") + " of its year, " + (low ? "under" : "over") + " realised.",
     column: "value", unit: "of100", dp: 0, signed: false, dir: false, order, sector: si < 0 ? null : sector, of: rows.length, rows: rows.slice(0, VIEW.rank).map((x) => [x.t, round(x.p, 0), kept(x.g)]), full: [0, 100], dist: null, mark: null,
-    line: mine ? mark + " is " + (mine.w === "mixed" ? "mixed" : mine.w || "ordinary") + ": " + both(mine) + "." : first ? first.t + " is " + (low ? "cheapest" : "richest") + ": " + both(first) + "." : "No name" + where + " is " + word + " by both measures on " + shortDay(day) + "." }) };
+    line: mine ? (old ? mark + "'s volatility was " + (mine.w || "ordinary") + " on " + old + ". It stood " + both(mine) + "." : valued(mark, mine.w || "ordinary", mine)) : first ? valued(first.t, low ? "cheapest" : "richest", first) : "No name" + where + (old ? " was " : " is ") + word + " by both measures on " + shortDay(day) + "." }) };
 }
 
 const BOARD = Object.freeze({ up: Object.freeze(["Bullish", "BULL"]), down: Object.freeze(["Bearish", "BEAR"]) });
 const placed = (dr) => (dr > 0 ? "up " : "down ") + count(Math.abs(dr), "place");
 
-export function boardLook(board, { side = "up", ticker = "", when = null } = {}) {
-  const [word, code] = BOARD[side === "down" ? "down" : "up"], rows = board && Array.isArray(board.rows) ? board.rows.filter((r) => r && typeof r.t === "string" && fin(r.s) !== null) : null, name = "the " + word + " board";
+export function boardLook(board, { side = "up", ticker = "", when = null } = {}, { now = null } = {}) {
+  const [word, code] = BOARD[side === "down" ? "down" : "up"], rows = board && Array.isArray(board.rows) ? board.rows.filter((r) => r && typeof r.t === "string" && fin(r.s) !== null) : null, name = "the " + word + " board", old = past(board && board.sessionDate, now);
   if (!rows) return nothing(capital(name) + " is not published.");
   const at = str(board.generatedAt), day = session(board), slug = "board/" + side, score = (v) => said("num", v, { dp: 0, signed: true }), other = notKept(capital(name), when, day);
   if (!rows.length) return { facts: [fact(slug, "No name cleared " + name + " in the session of " + shortDay(day) + ".", "board", at)], used: 0 };
@@ -69,7 +70,7 @@ export function boardLook(board, { side = "up", ticker = "", when = null } = {})
   return { facts, used: Math.min(8, rows.length), view: envelope("screen", word + " board, strongest first", { at, session: day, live: false, sub: count(rows.length, "name"), open: [[code, null]], other, note: "Scores run from \u2212100 to 100; places are against the board before.",
     figures: [figure("New", String(fresh.length), "text", { k: "fresh" }), figure("Higher and lower in rank", up.length + " and " + down.length, "text", { k: "places" })],
     column: "score", unit: "num", dp: 0, signed: true, dir: true, order: side === "down" ? "low" : "high", sector: null, of: rows.length, rows: rows.slice(0, VIEW.rank).map((r) => [r.t, r.s, r.nw === true ? "new" : fin(r.dr)]), full: side === "down" ? [-100, 0] : [0, 100], dist: null, mark: mine && own >= VIEW.rank ? { t: ticker, v: mine.s, n, gap: mine.nw === true ? "new" : fin(mine.dr) } : null, t: mine ? ticker : null,
-    line: mine ? ticker + " is number " + n + " of " + rows.length + " on " + name + ", at " + score(mine.s) + "." : ticker ? ticker + " is not on " + name + " of " + shortDay(day) + "." : rows[0].t + " leads " + name + " at " + score(rows[0].s) + "; " + (fresh.length === 1 ? "one name is new." : (fresh.length || "no") + " names are new.") }) };
+    line: mine ? (old ? "On " + old + " " + ticker + " was" : ticker + " is") + " number " + n + " of " + rows.length + " on " + name + ", at " + score(mine.s) + "." : ticker ? ticker + (old ? " was" : " is") + " not on " + name + " of " + shortDay(day) + "." : (old ? "On " + old + " " + rows[0].t + " led " : rows[0].t + " leads ") + name + " at " + score(rows[0].s) + ". " + (fresh.length === 1 ? "One name " + (old ? "was" : "is") : (fresh.length || "No") + " names " + (old ? "were" : "are")) + " new." }) };
 }
 
 const sideOf = (r) => { const side = askShareRead([r]).side; return side !== "ask" && side !== "bid" ? 0 : (r.cp === "C") === (side === "ask") ? 1 : -1; };
@@ -117,13 +118,14 @@ export function movesView(universe, { k = 2, side = "both", when = null } = {}, 
   }
   if (!all.length) return null;
   const sided = all.filter((x) => (side === "up" ? x[2] > 0 : side === "down" ? x[2] < 0 : true)).sort((a, b) => (Math.abs(b[2]) - Math.abs(a[2])) || (a[0] < b[0] ? -1 : 1)), hits = sided.filter((x) => Math.abs(x[2]) >= k), up = hits.filter((x) => x[2] > 0).length, down = hits.length - up;
-  const edge = 5, bins = VIEW.bins, counts = new Array(bins).fill(0), first = sided[0], word = k + " typical days", day = session(universe), other = notKept("The move", when, day), st = ofPrices(universe, now), then = st.running ? "By " + clock(str(universe.generatedAt)) : "On " + shortDay(day);
+  const edge = 5, bins = VIEW.bins, counts = new Array(bins).fill(0), first = sided[0], word = count(k, "typical day"), day = session(universe), other = notKept("The move", when, day), st = ofPrices(universe, now);
   for (const x of all) counts[Math.min(bins - 1, Math.max(0, Math.floor(((Math.max(-edge, Math.min(edge, x[2])) + edge) / (2 * edge)) * bins)))]++;
-  const far = first && first[0] + (hits.length ? (st.running ? " had moved the furthest, " : " moved the furthest, ") : " went furthest, ") + pct(first[1], 2, true) + ", " + formatFixed(Math.abs(first[2]), { dp: 1 }) + " of its typical days.";
+  const far = first && first[0] + (hits.length ? (st.running ? " has moved" : " moved") + " the furthest: " : (st.running ? " has gone" : " went") + " furthest: ") + pct(first[1], 2, true) + ", " + formatFixed(Math.abs(first[2]), { dp: 1 }) + " typical days.", whole = live ? "Of " + count(all.length, "name") + " priced " + (st.running ? "live, " : "on " + shortDay(day) + ", ") : "On " + shortDay(day) + " ", gone = side === "both" ? "moved " : side === "up" ? "risen " : "fallen ";
+  const wide = all.filter((x) => x[2] > 0).length, fell = all.filter((x) => x[2] < 0).length;
   return envelope("moves", "Moves beyond " + word + (side === "both" ? "" : ", " + side), { at: str(universe.generatedAt), session: day, ...clocked(st), sub: count(all.length, "name") + (live ? (st.running ? " with a live price, " + shortDay(day) : " with a price") : ""), open: [["MOVES", null], ["ROT", null]],
-    figures: [figure("Beyond " + word, String(hits.length), "text", { k: "beyond", note: (hits.length ? pct(hits.length / all.length, 1) + " of " : "of ") + count(all.length, "name") }), side === "both" ? figure("Up and down", up + " and " + down, "text", { k: "upDown" }) : null, figure("With a report", String(hits.filter((h) => h[3]).length), "text", { k: "withReport", note: "in its reaction session" })].filter(Boolean),
+    figures: [figure("Beyond " + word, String(hits.length), "text", { k: "beyond", note: (hits.length ? pct(hits.length / all.length, 1) + " of " : "of ") + count(all.length, "name") }), side === "both" ? (hits.length ? figure("Up and down", up + " and " + down, "text", { k: "upDown" }) : figure("Up and down, any size", wide + " and " + fell, "text", { k: "upDown" })) : null, !hits.length ? null : figure("With a report", String(hits.filter((h) => h[3]).length), "text", { k: "withReport", note: "in its reaction session" })].filter(Boolean),
     k, side, of: hits.length, rows: (hits.length ? hits : sided).slice(0, VIEW.moves), dist: { lo: -edge, hi: edge, counts, n: all.length }, other, note: (hits.length ? null : "None went that far, so the furthest are shown."),
-    line: hits.length ? then + " " + far : then + " no name " + (st.running ? "had " : "") + "moved " + word + "." + (first ? " " + far : "") });
+    line: hits.length ? whole + far : (live ? whole + "none" : "On " + shortDay(day) + " none of " + count(all.length, "name")) + " has ".replace("has", st.running ? "has" : "had") + gone + word + "." + (first ? " " + far : "") });
 }
 
 export function partnersView(rel, { universe = null, strips = null, asked = null, now = null, beta = false } = {}) {
