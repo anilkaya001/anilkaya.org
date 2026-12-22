@@ -1275,24 +1275,30 @@ ${UI_CHART_SCRIPTS}
 export function networkPage({ username = "" } = {}) {
   return flowsDocument({
     title: "Flow network",
-    description: "The day's flagged option premium routed from side to sector to name to lean, in its own window, sharing its selection with the page that opened it.",
+    description: "The day's flagged option premium routed from sector to side to name to lean, with every path beside it, in a window that follows the page that opened it.",
     active: "network", username, chart: false, chrome: false,
-    styles: ["/assets/css/flows-net-map.css", "/assets/css/flows-popout.css"],
     scripts: ["/assets/js/flows-fresh.js", "/assets/js/flows-rt.js", "/assets/js/flows-popout.js"],
     body: `
-  <div class="pn" id="pn">
+  <div class="pn ow px" id="pn" data-state="pending">
     <header class="flows-head pn-head" data-fx-hero>
       <h1 id="fxTitle">Flow network</h1>
-      <a class="mk-pop" href="/flows/market/#view=network">Back to Market</a>
+      <span class="lx-meta" id="pnMeta"></span>
     </header>
     <p class="visually-hidden" id="pnStatus" role="status">Loading the flow network\u2026</p>
-    <section class="ui-card ui-mod pn-mod" id="pnNet" aria-labelledby="pnNetT">
+    <div class="ow-top"><p class="ow-say" id="pnSay"></p><p class="ow-aside" id="pnLast"></p></div>
+    <section class="ui-card ui-mod px-net" id="pnNet" aria-labelledby="pnNetT">
       <header class="ui-mod-h"><h2 class="ui-mod-t" id="pnNetT">Flagged premium</h2><span class="ui-mod-sp"></span></header>
-      <div class="pn-host" id="pnNetHost"></div>
+      <div class="px-host" id="pnNetHost"></div>
+    </section>
+    <section class="ui-card ui-mod px-list" id="pnList" aria-labelledby="pnListT">
+      <header class="ui-mod-h"><h2 class="ui-mod-t" id="pnListT">Paths</h2><span class="lx-meta" id="pnCount"></span><button type="button" class="ui-more ow-clear" id="pnClear" title="Clear the selection" hidden></button><span class="ui-mod-sp"></span></header>
+      <div class="pw-host" id="pnHost"></div>
+      <button type="button" class="ui-more pw-more" id="pnMore" aria-haspopup="dialog" hidden></button>
+      <div class="px-wins" id="pnWins" hidden><p class="px-cap"><span>Its windows</span><span class="lx-meta" id="pnWinCount"></span></p><div class="pw-host" id="pnWinHost"></div><a class="ui-more pw-more" id="pnWinMore" href="/flows/now/" hidden></a></div>
     </section>
   </div>
   <i hidden data-defer="net" data-src="${v("/assets/js/flows-net.js")}"></i>
-  <i hidden data-defer="netmap" data-src="${v("/assets/js/flows-net-map.js")}"></i>`,
+  <i hidden data-defer="netbeam" data-src="${v("/assets/js/flows-lux-net.js")}"></i>`,
   });
 }
 
