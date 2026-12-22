@@ -553,7 +553,7 @@ const gather = () => {
 async function day() {
   let least = [99, ""];
   const all = gather();
-  for (const [kind, size, touchy] of [["2d", [1440, 900], false], ["gl", [1440, 900], false], ["2d", [2560, 1440], false], ["2d", [1024, 768], false], ["2d", [390, 844], true]]) {
+  for (const [kind, size, touchy] of [["2d", [1440, 900], false], ["gl", [1440, 900], false], ["2d", [2560, 1440], false], ["2d", [1024, 768], false], ["2d", [390, 844], true], ["gl", [390, 844], true]]) {
     const { page, close } = await open({ path: `?light=${kind}`, size, touch: touchy });
     await ready(page);
     await CALM(page);
