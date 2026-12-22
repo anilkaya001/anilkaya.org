@@ -245,6 +245,7 @@ try {
 
   {
     const { page } = await open(browser);
+    eq(await page.evaluate(() => [...document.querySelectorAll("#stPanel-health .st-more")].map((b) => b.getAttribute("aria-label"))), ["Details, engines", "Details, rail", "Details, switches", "Details, nightly run"], "each button names what it opens");
     const btn = page.locator('[data-dlg="hRailDlg"]');
     await btn.focus();
     await page.keyboard.press("Enter");

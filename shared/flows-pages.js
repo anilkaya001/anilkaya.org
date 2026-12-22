@@ -1721,7 +1721,7 @@ export function statusPage({ username = "" } = {}) {
       <header class="st-ch"><h2 id="${id}T">${title}</h2><span class="st-asof" id="${host}Asof"></span>${parts.length ? `<button type="button" class="st-more" data-dlg="${id}Dlg" aria-haspopup="dialog" aria-label="Details, ${title}">Details</button>` : ""}</header>
       <div class="st-cb" id="${host}">${wait}</div>
     </section>${parts.length ? dlg(id, title, parts) : ""}`;
-  const detail = (id, word) => `<button type="button" class="ui-more st-more" data-dlg="${id}Dlg" aria-haspopup="dialog">${word}</button>`;
+  const detail = (id, word, what = word.toLowerCase()) => `<button type="button" class="ui-more st-more" data-dlg="${id}Dlg" aria-haspopup="dialog" aria-label="Details, ${what}">${word}</button>`;
   const panel = (view, hidden, cards) => `
   <div class="st-panel" id="stPanel-${view}" role="tabpanel" aria-labelledby="stTab-${view}" data-view="${view}"${hidden ? " hidden" : ""}>
     <div class="st-grid st-grid-${view}">${cards}
@@ -1752,7 +1752,7 @@ export function statusPage({ username = "" } = {}) {
       <button type="button" class="ui-more pw-more" id="swMore" aria-haspopup="dialog" hidden></button>
     </section>
     <section class="ui-card ui-mod st-card sw-card" id="hNightCard" aria-labelledby="hNightT">
-      <header class="ui-mod-h"><h2 class="ui-mod-t" id="hNightT">Nightly run</h2><span class="lx-meta" id="swNightMeta"></span><span class="ui-mod-sp"></span>${detail("hNight", "Details")}</header>
+      <header class="ui-mod-h"><h2 class="ui-mod-t" id="hNightT">Nightly run</h2><span class="lx-meta" id="swNightMeta"></span><span class="ui-mod-sp"></span>${detail("hNight", "Details", "nightly run")}</header>
       <div class="sw-strip" id="swStrip" role="img" aria-label="The run from its first stage to its last, each as wide as it was long and as bright as it read the feed"></div>
       <p class="sw-facts" id="swFacts"></p>
       <div class="pw-host" id="hNight"></div>
