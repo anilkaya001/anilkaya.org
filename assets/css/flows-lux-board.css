@@ -178,5 +178,5 @@
   .bd-ph-s { color: var(--label-3); font: var(--lx-f-label); font-variant-numeric: tabular-nums; }
   .bd-ph-s > i { font-style: normal; }
   .bd-ph-s > b { color: var(--tone, var(--label-2)); font: var(--lx-f-row); font-weight: 600; }
-  .bd-ph-w { display: grid; grid-column: 1 / 3; gap: 3px; min-width: 0; }
+  .bd-ph-w { display: grid; grid-column: 1 / 3; align-content: start; gap: 3px; min-width: 0; min-height: calc(2lh + 3px); font: var(--lx-f-label); }
 }

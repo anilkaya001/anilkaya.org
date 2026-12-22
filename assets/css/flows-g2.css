@@ -107,21 +107,8 @@
     .ds-st[data-s="quota"] > i { corner-shape: superellipse(1.6); border-radius: 1.3px; }
     .ds-st[data-s="held"] > i { corner-shape: round; border-radius: 0px; }
     .ds-btn { corner-shape: superellipse(1.6); border-radius: 13px; }
-    .dk-find { corner-shape: superellipse(1.6); border-radius: 13.52px; }
-    .desk-chip { corner-shape: superellipse(1.6); border-radius: 13.52px; }
-    .dk .dk-chip-t { corner-shape: superellipse(1.6); border-radius: 13.52px; }
     .dk-dot { corner-shape: round; border-radius: 50%; }
-    .dk .dk-chip-x { corner-shape: superellipse(1.6); border-radius: 10.14px; }
-    .dk .dk-right .ui-exp-b { corner-shape: superellipse(1.6); border-radius: 10.14px; }
-    .dk .tl-scrub:focus-visible { corner-shape: superellipse(1.6); border-radius: 10.14px; }
-    .dk .dk-risk { corner-shape: superellipse(1.6); border-radius: 10.14px; }
-    .dk-bp-f { corner-shape: superellipse(1.6); border-radius: 13.52px; }
-    .dk .dk-step:focus-visible { corner-shape: superellipse(1.6); border-radius: 10.14px; }
-    .dk .dk-select { corner-shape: superellipse(1.6); border-radius: 10.14px; }
-    .dk-row { corner-shape: superellipse(1.6); border-radius: 10.14px; }
-    .dk-list .dk-go::after { corner-shape: superellipse(1.6); border-radius: 10.14px; }
     .dk-go .ui-badge { corner-shape: superellipse(1.6); border-radius: 5.2px; }
-    .dk-sc-f input { corner-shape: superellipse(1.6); border-radius: 13.52px; }
     &.flows-body .fd-pill { corner-shape: superellipse(1.25); border-radius: 1298.7px / 999px; }
     .fd-body:empty { corner-shape: superellipse(1.6); border-radius: 18.2px; }
     .fu-toggle { corner-shape: superellipse(1.6); border-radius: 11.7px; }
@@ -139,14 +126,8 @@
     .fd-tabs { corner-shape: superellipse(1.6); border-radius: 15.6px; }
     .fd-tabs button { corner-shape: superellipse(1.6); border-radius: 11.7px; }
     .fd-dlg { corner-shape: superellipse(1.6); border-radius: 28.6px; }
-    .fl-find { corner-shape: superellipse(1.6); border-radius: 13.52px; }
-    .fl-sel select { corner-shape: superellipse(1.6); border-radius: 13.52px; }
-    .fl-plot:focus-visible { corner-shape: superellipse(1.6); border-radius: 10.14px; }
     .fl .lx-tc.fl-heat::before { corner-shape: superellipse(1.6); border-radius: 5.2px; }
     .dr-sheet { corner-shape: superellipse(1.6); border-radius: 28.6px; }
-    .dr .fl-tabs { corner-shape: superellipse(1.6); border-radius: 13.52px; }
-    .dr .fl-tab { corner-shape: superellipse(1.6); border-radius: 10.14px; }
-    .dr button:focus-visible, .dr a:focus-visible { corner-shape: superellipse(1.6); border-radius: 10.14px; }
     .hm-pill { corner-shape: superellipse(1.25); border-radius: 1298.7px / 999px; }
     .hm-live > i { corner-shape: round; border-radius: 50%; }
     .hm-more { corner-shape: superellipse(1.6); border-radius: 13px; }
@@ -185,9 +166,7 @@
     @container hm (max-height: 519.98px) and (not ((min-width: 760px) and (min-height: 560px))) {
       .hm-stage .hm-hero-open { corner-shape: superellipse(1.25); border-radius: 1298.7px / 999px; }
     }
-    .mv-field:focus-visible { corner-shape: superellipse(1.6); border-radius: 10.14px; }
     .mv .mv-srow, .mv-dlg .mv-srow { corner-shape: round; border-radius: 0px; }
-    .mv-sel select { corner-shape: superellipse(1.6); border-radius: 13.52px; }
     .fx-doc kbd { corner-shape: superellipse(1.6); border-radius: 6.5px; }
     .fx-film video { corner-shape: superellipse(1.6); border-radius: 15.6px; }
     .sf-checks { corner-shape: superellipse(1.6); border-radius: 18.2px; }
@@ -200,12 +179,6 @@
     .lt-meter { corner-shape: superellipse(1.6); border-radius: 13px; }
     .lt-gauge { corner-shape: superellipse(1.6); border-radius: 9.1px; }
     .lt-bars-t { corner-shape: superellipse(1.6); border-radius: 6.5px; }
-    .sg-find { corner-shape: superellipse(1.6); border-radius: 13.52px; }
-    .sg-scene:focus-visible { corner-shape: superellipse(1.6); border-radius: 10.14px; }
-    .sg .sg-handle { corner-shape: superellipse(1.6); border-radius: 10.14px; }
-    .sg .sg-day { corner-shape: superellipse(1.6); border-radius: 10.14px; }
-    .sg .sg-tile { corner-shape: superellipse(1.6); border-radius: 10.14px; }
-    .sg .sg-leg button { corner-shape: superellipse(1.6); border-radius: 10.14px; }
     .sg-heat td::before { corner-shape: superellipse(1.6); border-radius: 3.9px; }
     .fm-star { corner-shape: round; border-radius: var(--r-pill); }
     .ft-more { corner-shape: superellipse(1.25); border-radius: 1298.7px / 999px; }
@@ -284,12 +257,7 @@
     .nm-find { corner-shape: superellipse(1.6); border-radius: 13px; }
     .nm-dlg { corner-shape: superellipse(1.6); border-radius: 28.6px; }
     .wf-dot { corner-shape: round; border-radius: 50%; }
-    .wf .wf-day { corner-shape: superellipse(1.6); border-radius: 13.52px; }
-    .wf-scene:focus-visible { corner-shape: superellipse(1.6); border-radius: 13.52px; }
-    .wf-find input { corner-shape: superellipse(1.6); border-radius: 13.52px; }
-    .wf .wf-rb, .wf-dlg .wf-rb { corner-shape: superellipse(1.6); border-radius: 10.14px; }
     .wf-live-at > i { corner-shape: round; border-radius: 50%; }
-    .wf .wf-nn { corner-shape: superellipse(1.6); border-radius: 10.14px; }
     @media (max-width: 899px) {
       &.flows-body .flows-main > .wf-cardd .wf-card { corner-shape: round; border-radius: 0px; }
     }
@@ -361,14 +329,10 @@
     .vm-key.is-long i { corner-shape: round; border-radius: 50%; }
     .vm-key.is-short i { corner-shape: round; border-radius: 50%; }
     .vm-svg { corner-shape: superellipse(1.6); border-radius: 7.8px; }
-    .vw-find { corner-shape: superellipse(1.6); border-radius: 13.52px; }
     .vw-say i { corner-shape: superellipse(1.6); border-radius: 1.3px; }
-    .vw .vw-presets > button { corner-shape: superellipse(1.6); border-radius: 10.14px; }
     .vw-h::before { corner-shape: round; border-radius: 50%; }
     .vw-h > i { corner-shape: round; border-radius: 50%; }
-    .vw .vw-exp { corner-shape: superellipse(1.6); border-radius: 10.14px; }
     .vw-rep { corner-shape: round; border-radius: 50%; }
-    .vw .vw-other { corner-shape: superellipse(1.6); border-radius: 10.14px; }
     &.flows-body[data-design="2"] .fx-snow-b { corner-shape: superellipse(1.6); border-radius: 13px; }
     &.flows-body[data-design="2"] .fx-bar .ui-fresh { corner-shape: superellipse(1.6); border-radius: 13px; }
     &.flows-body[data-design="2"] .fx-bar .fx-iconbtn { corner-shape: superellipse(1.6); border-radius: 13px; }
@@ -446,11 +410,47 @@
     }
     &.flows-body[data-design="2"] #fxSideBtn { corner-shape: superellipse(1.6); border-radius: 13px; }
     &.flows-body[data-design="2"] .fx-pin { corner-shape: superellipse(1.6); border-radius: 13px; }
+    .dk-find { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
+    .desk-chip { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
+    .dk .dk-chip-t { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
+    .dk .dk-chip-x { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
+    &.flows-body .dk .dk-right .ui-exp-b { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
+    .dk .tl-scrub:focus-visible { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
+    .dk .dk-risk { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
+    .dk-bp-f { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
+    .dk .dk-step:focus-visible { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
+    .dk .dk-select { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
+    .dk-row { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
+    .dk-list .dk-go::after { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
+    .dk-sc-f input { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
+    .fl-find { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
+    .fl-sel select { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
+    .fl-plot:focus-visible { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
+    .dr .fl-tabs { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
+    .dr .fl-tab { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
+    .dr button:focus-visible, .dr a:focus-visible { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
+    .mv-field:focus-visible { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
+    .mv-sel select { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
+    .sg-find { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
+    .sg-scene:focus-visible { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
+    .sg .sg-handle { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
+    .sg .sg-day { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
+    .sg .sg-tile { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
+    .sg .sg-leg button { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
+    .wf .wf-day { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
+    .wf-scene:focus-visible { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
+    .wf-find input { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
+    .wf .wf-rb, .wf-dlg .wf-rb { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
+    .wf .wf-nn { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
+    .vw-find { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
+    .vw .vw-presets > button { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
+    .vw .vw-exp { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
+    .vw .vw-other { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
     &.flows-body[data-lux="1"] .ui-card, &.flows-body[data-lux="1"] .ft-rail, &.flows-body[data-lux="1"] .ft-gchart, &.flows-body[data-lux="1"] .ft-strip, &.flows-body[data-lux="1"] .f2-pane, &.flows-body[data-lux="1"] .mv-panel, &.flows-body[data-lux="1"] .pl-panel, &.flows-body[data-lux="1"] .rt-panel, &.flows-body[data-lux="1"] .ffx-panel, &.flows-body[data-lux="1"] .ffx-ib-panel, &.flows-body[data-lux="1"] .fv2-destination { corner-shape: superellipse(1.6); border-radius: var(--lx-r); }
     &.flows-body[data-lux="1"] .ui-card::before, &.flows-body[data-lux="1"] .ft-gchart::before, &.flows-body[data-lux="1"] .ft-rail::before, &.flows-body[data-lux="1"] .hm-kpi::before { corner-shape: inherit; border-radius: inherit; }
     &.flows-body[data-lux="1"] .fx-bar .fx-iconbtn { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
     &.flows-body[data-lux="1"] .fx-bar .fx-search, &.flows-body[data-lux="1"] .fx-bar .ak-dock-tab, &.flows-body[data-lux="1"] .fx-bar .ui-fresh { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
-    &.flows-body[data-lux="1"] .fx-bar :is(kbd, .ak-dock-tab-k) { corner-shape: round; border-radius: 3px; }
+    &.flows-body[data-lux="1"] .fx-bar :is(kbd, .ak-dock-tab-k) { corner-shape: superellipse(1.6); border-radius: 3px; }
     &.flows-body[data-lux="1"] .fx-bar .ui-fresh::before { corner-shape: round; border-radius: 50%; }
     @media (max-width: 599.98px) {
       &.flows-body[data-lux="1"] .fx-bar .fx-search, &.flows-body[data-lux="1"] .fx-bar .ui-fresh { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
@@ -464,7 +464,7 @@
     &.flows-body[data-lux="1"] .fx-side-f .fx-snow-b { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
     @media (max-width: 767.98px) {
       &.flows-body[data-lux="1"].has-rail > .fx-side { corner-shape: superellipse(1.6); border-radius: var(--lx-r) var(--lx-r) 0 0; }
-      &.flows-body[data-lux="1"].has-rail > .fx-side::before { corner-shape: round; border-radius: 2px; }
+      &.flows-body[data-lux="1"].has-rail > .fx-side::before { corner-shape: superellipse(1.6); border-radius: 2px; }
     }
     &.flows-body[data-lux="1"] .ui-seg { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
     &.flows-body[data-lux="1"] .ui-seg-knob { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
@@ -477,7 +477,7 @@
     }
     &.flows-body[data-lux="1"] .lx-ib { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
     &.flows-body[data-lux="1"] .lx-go { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
-    &.flows-body[data-lux="1"] .lx-ts:focus-visible { corner-shape: round; border-radius: 3px; }
+    &.flows-body[data-lux="1"] .lx-ts:focus-visible { corner-shape: superellipse(1.6); border-radius: 3px; }
     &.flows-body[data-lux="1"] .lx-btn { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
     &.flows-body[data-lux="1"] .lx-seg, &.flows-body[data-lux="1"] .lx-tabs { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
     &.flows-body[data-lux="1"] .lx-seg > button, &.flows-body[data-lux="1"] .lx-seg > a, &.flows-body[data-lux="1"] .lx-tabs > button, &.flows-body[data-lux="1"] .lx-tabs > a { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
@@ -491,7 +491,7 @@
     &.flows-body[data-lux="1"] dialog :is(.dg > .x > .link:not(:last-child), .dk-sc-act > .dk-pill:not(.dk-pill-main)) { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
     @media (max-width: 767.98px) {
       &.flows-body[data-lux="1"][data-flows-page] dialog[open]:not(.ui-pal, .mn) { corner-shape: superellipse(1.6); border-radius: var(--lx-r) var(--lx-r) 0 0; }
-      &.flows-body[data-lux="1"][data-flows-page] dialog[open]:not(.ui-pal, .mn)::before, &.flows-body[data-lux="1"] .ui-pop::before, &.flows-body[data-lux="1"] .ak-dock-panel::before { corner-shape: round; border-radius: 2px; }
+      &.flows-body[data-lux="1"][data-flows-page] dialog[open]:not(.ui-pal, .mn)::before, &.flows-body[data-lux="1"] .ui-pop::before, &.flows-body[data-lux="1"] .ak-dock-panel::before { corner-shape: superellipse(1.6); border-radius: 2px; }
       &.flows-body[data-lux="1"] .ak-dock-panel { corner-shape: superellipse(1.6); border-radius: var(--lx-r) var(--lx-r) 0 0; }
     }
     @media (max-width: 599.98px) {
@@ -551,9 +551,9 @@
     &.flows-body[data-lux="1"] .ft-sheet-tab { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
     &.flows-body[data-lux="1"] .ft-sheet-x { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
     &.flows-body[data-lux="1"] .fx-index a { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
-    &.flows-body[data-lux="1"] .ft-m .ui-meter { corner-shape: round; border-radius: 2px; }
+    &.flows-body[data-lux="1"] .ft-m .ui-meter { corner-shape: superellipse(1.6); border-radius: 2px; }
     &.flows-body[data-lux="1"] .ft-range-t { corner-shape: round; border-radius: 0; }
-    &.flows-body[data-lux="1"] .ft-range-d { corner-shape: round; border-radius: 1px; }
+    &.flows-body[data-lux="1"] .ft-range-d { corner-shape: superellipse(1.6); border-radius: 1px; }
     &.flows-body[data-lux="1"] .ft-ret { corner-shape: round; border-radius: 0; }
     &.flows-body[data-lux="1"] .ft-dock-b { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
     &.flows-body[data-lux="1"] .ftsf-chip { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
@@ -571,36 +571,36 @@
     &.flows-body[data-lux="1"] .am-t { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
     &.flows-body[data-lux="1"] .st .st-again, &.flows-body[data-lux="1"] .st .st-more { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
     &.flows-body[data-lux="1"] .lt-gauge { corner-shape: round; border-radius: 0; }
-    &.flows-body[data-lux="1"] .lt-fill { corner-shape: round; border-radius: 1px; }
+    &.flows-body[data-lux="1"] .lt-fill { corner-shape: superellipse(1.6); border-radius: 1px; }
     &.flows-body[data-lux="1"] .sw-needs li::before { corner-shape: round; border-radius: 50%; }
-    &.flows-body[data-lux="1"] .sw-strip > i { corner-shape: round; border-radius: 1px; }
-    &.flows-body[data-lux="1"] .sw-days > i { corner-shape: round; border-radius: 1px; }
+    &.flows-body[data-lux="1"] .sw-strip > i { corner-shape: superellipse(1.6); border-radius: 1px; }
+    &.flows-body[data-lux="1"] .sw-days > i { corner-shape: superellipse(1.6); border-radius: 1px; }
     &.flows-body[data-lux="1"] .sw-days > i::before { corner-shape: round; border-radius: 50%; }
     &.flows-body[data-lux="1"] .nb-tag { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
     &.flows-body[data-lux="1"] .ls svg:focus-visible { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
-    &.flows-body[data-lux="1"] .ls-bar { corner-shape: round; border-radius: 2px; }
+    &.flows-body[data-lux="1"] .ls-bar { corner-shape: superellipse(1.6); border-radius: 2px; }
     &.flows-body[data-lux="1"] tr[data-lead] .ls-pick b::after { corner-shape: round; border-radius: 50%; }
-    &.flows-body[data-lux="1"] .ls-gr i { corner-shape: round; border-radius: 1.5px; }
+    &.flows-body[data-lux="1"] .ls-gr i { corner-shape: superellipse(1.6); border-radius: 1.5px; }
     &.flows-body[data-lux="1"] .ls-heat td { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
-    &.flows-body[data-lux="1"] .ls-gap span { corner-shape: round; border-radius: 2px; }
-    &.flows-body[data-lux="1"] .ls-split i::after { corner-shape: round; border-radius: 2px; }
-    &.flows-body[data-lux="1"] .ls-kin i { corner-shape: round; border-radius: 2px; }
+    &.flows-body[data-lux="1"] .ls-gap span { corner-shape: superellipse(1.6); border-radius: 2px; }
+    &.flows-body[data-lux="1"] .ls-split i::after { corner-shape: superellipse(1.6); border-radius: 2px; }
+    &.flows-body[data-lux="1"] .ls-kin i { corner-shape: superellipse(1.6); border-radius: 2px; }
     &.flows-body[data-lux="1"] .ls-nb { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
-    &.flows-body[data-lux="1"] .ls-nl i { corner-shape: round; border-radius: 2px; }
+    &.flows-body[data-lux="1"] .ls-nl i { corner-shape: superellipse(1.6); border-radius: 2px; }
     &.flows-body[data-lux="1"] .vm .vm-tog { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
     &.flows-body[data-lux="1"] .vm-svg { corner-shape: round; border-radius: 0; }
-    &.flows-body[data-lux="1"] .vm-ramp i { corner-shape: round; border-radius: 3px; }
+    &.flows-body[data-lux="1"] .vm-ramp i { corner-shape: superellipse(1.6); border-radius: 3px; }
     &.flows-body[data-lux="1"] .vm-tile { corner-shape: round; border-radius: 0; }
-    &.flows-body[data-lux="1"] .fin-rgt { corner-shape: round; border-radius: 1px; }
-    &.flows-body[data-lux="1"] .fin-hbt { corner-shape: round; border-radius: 2px; }
-    &.flows-body[data-lux="1"] .fin-hbt i, &.flows-body[data-lux="1"] .fin-hb[data-k="eq"] .fin-hbt i { corner-shape: round; border-radius: 2px; }
-    &.flows-body[data-lux="1"] .fin-stack { corner-shape: round; border-radius: 3px; }
+    &.flows-body[data-lux="1"] .fin-rgt { corner-shape: superellipse(1.6); border-radius: 1px; }
+    &.flows-body[data-lux="1"] .fin-hbt { corner-shape: superellipse(1.6); border-radius: 2px; }
+    &.flows-body[data-lux="1"] .fin-hbt i, &.flows-body[data-lux="1"] .fin-hb[data-k="eq"] .fin-hbt i { corner-shape: superellipse(1.6); border-radius: 2px; }
+    &.flows-body[data-lux="1"] .fin-stack { corner-shape: superellipse(1.6); border-radius: 3px; }
     &.flows-body[data-lux="1"] .fin-leg i { corner-shape: round; border-radius: 50%; }
     @media (max-width: 899px) {
       &.flows-body[data-lux="1"] .flows-main > .tl-sheet .ui-card { corner-shape: round; border-radius: 0; }
     }
-    &.flows-body[data-lux="1"] .lw-r { corner-shape: round; border-radius: 3px; }
-    &.flows-body[data-lux="1"] .lw-more { corner-shape: round; border-radius: 3px; }
+    &.flows-body[data-lux="1"] .lw-r { corner-shape: superellipse(1.6); border-radius: 3px; }
+    &.flows-body[data-lux="1"] .lw-more { corner-shape: superellipse(1.6); border-radius: 3px; }
     &.flows-body[data-lux="1"] .ak-compose.is-docked .ak-ask-row { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
     &.flows-body[data-lux="1"] .ak-compose.is-docked .ak-ask-go { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
     &.flows-body[data-lux="1"] .ak-compose.is-docked .ak-example, &.flows-body[data-lux="1"] .ak-compose.is-docked .ak-onpage-go { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
@@ -615,12 +615,13 @@
     &.flows-body[data-lux="1"] .flows-auth__card .flows-alert { corner-shape: round; border-radius: 0; }
     &.flows-body[data-lux="1"] .fx-still { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
     &.flows-body[data-lux="1"] .fx-doc[data-doc="about"] > section { corner-shape: superellipse(1.6); border-radius: var(--lx-r); }
-    &.flows-body[data-lux="1"] .fx-doc[data-doc="about"] kbd { corner-shape: round; border-radius: 3px; }
+    &.flows-body[data-lux="1"] .fx-doc[data-doc="about"] kbd { corner-shape: superellipse(1.6); border-radius: 3px; }
     &.flows-body[data-lux="1"] .fx-doc[data-doc="about"] .fx-film video { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
     &.flows-body[data-lux="1"] .fx-doc > section.fx-tools > ul > li { corner-shape: superellipse(1.6); border-radius: var(--lx-r); }
     &.flows-body[data-lux="1"] .fx-door-ctl { corner-shape: superellipse(1.6); border-radius: var(--lx-r); }
     &.flows-body[data-lux="1"] .fx-door-s input:focus-visible { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
     &.flows-body[data-lux="1"] .fx-doc-actions :is(a, .flows-submit) { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
+    &.flows-body[data-lux="1"] .fx-doc[data-doc="card"] { corner-shape: superellipse(1.6); border-radius: var(--lx-r); }
     &.flows-body[data-lux="1"] .fm-x { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
     &.flows-body[data-lux="1"] .fm-in { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
     &.flows-body[data-lux="1"] .fm-btn { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
@@ -773,29 +774,14 @@
     .ds-st[data-s="held"] > i { border-radius: 0px; --g2-k: initial; --g2-f: initial; }
     .ds-btn { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
     .ds-btn:focus-visible { --g2-o: 2px; }
-    .dk-find { border-radius: 9.4349px; --g2-k: initial; --g2-f: initial; }
-    .dk-find:focus-within { --g2-o: 0px; }
-    .desk-chip { border-radius: 9.4349px; --g2-k: initial; --g2-f: initial; }
-    .dk .dk-chip-t { border-radius: 9.4349px; --g2-k: initial; --g2-f: initial; }
+    .dk-find:has(input:focus-visible) { --g2-o: 0px; }
     .dk-dot { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
-    .dk .dk-chip-x { border-radius: 7.0762px; --g2-k: initial; --g2-f: initial; }
     .dk .dk-chip-t:focus-visible, .dk .dk-chip-x:focus-visible { --g2-o: -2px; }
-    .dk .dk-right .ui-exp-b { border-radius: 7.0762px; --g2-k: initial; --g2-f: initial; }
-    .dk .tl-scrub:focus-visible { border-radius: 7.0762px; --g2-k: initial; --g2-f: initial; }
-    .dk .tl-scrub:focus-visible { --g2-o: -2px; }
-    .dk .dk-risk { border-radius: 7.0762px; --g2-k: initial; --g2-f: initial; }
     .dk .dk-risk:focus-visible { --g2-o: 1px; }
-    .dk-bp-f { border-radius: 9.4349px; --g2-k: initial; --g2-f: initial; }
     .dk-bp-f:focus-within { --g2-o: 0px; }
-    .dk .dk-step:focus-visible { border-radius: 7.0762px; --g2-k: initial; --g2-f: initial; }
-    .dk .dk-step:focus-visible { --g2-o: -2px; }
-    .dk .dk-select { border-radius: 7.0762px; --g2-k: initial; --g2-f: initial; }
     .dk .dk-select:focus-visible { --g2-o: 1px; }
-    .dk-row { border-radius: 7.0762px; --g2-k: initial; --g2-f: initial; }
-    .dk-list .dk-go::after { border-radius: 7.0762px; --g2-k: initial; --g2-f: initial; }
     .dk-list .dk-go:focus-visible::after { --g2-o: -2px; }
     .dk-go .ui-badge { border-radius: 3.6288px; --g2-k: initial; --g2-f: initial; }
-    .dk-sc-f input { border-radius: 9.4349px; --g2-k: initial; --g2-f: initial; }
     &.flows-body .fd-pill { border-radius: 14.587px / 11.2208px; --g2-k: initial; --g2-f: initial; }
     .fd-body:empty { border-radius: min(12.7009px, 34.8925%); --g2-k: var(--g2-s1820); --g2-f: -2px; }
     .fu-toggle { border-radius: 8.1649px; --g2-k: initial; --g2-f: initial; }
@@ -816,18 +802,10 @@
     .fd-all:focus-visible { --g2-o: 2px; }
     #evWeek :focus-visible { --g2-o: -2px; }
     .fd-dlg { border-radius: min(19.9585px, 34.8925%); --g2-k: var(--g2-s2860); --g2-f: -2px; }
-    .fl-find { border-radius: 9.4349px; --g2-k: initial; --g2-f: initial; }
-    .fl-find:focus-within { --g2-o: 0px; }
-    .fl-sel select { border-radius: 9.4349px; --g2-k: initial; --g2-f: initial; }
+    .fl-find:has(input:focus-visible) { --g2-o: 0px; }
     .fl-sel select:focus-visible { --g2-o: 0px; }
-    .fl-plot:focus-visible { border-radius: 7.0762px; --g2-k: initial; --g2-f: initial; }
-    .fl-plot:focus-visible { --g2-o: 2px; }
     .fl .lx-tc.fl-heat::before { border-radius: 3.6288px; --g2-k: initial; --g2-f: initial; }
     .dr-sheet { border-radius: min(19.9585px, 34.8925%); --g2-k: var(--g2-s2860); --g2-f: -2px; }
-    .dr .fl-tabs { border-radius: 9.4349px; --g2-k: initial; --g2-f: initial; }
-    .dr .fl-tab { border-radius: 7.0762px; --g2-k: initial; --g2-f: initial; }
-    .dr button:focus-visible, .dr a:focus-visible { border-radius: 7.0762px; --g2-k: initial; --g2-f: initial; }
-    .dr button:focus-visible, .dr a:focus-visible { --g2-o: -2px; }
     .dr-b svg:focus-visible { --g2-o: -2px; }
     .hm-pill { border-radius: 15.7091px / 12.0839px; --g2-k: initial; --g2-f: initial; }
     .hm-live > i { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
@@ -885,11 +863,8 @@
         .hm-stage .hm-hero-open { border-radius: min(24.6858px, 43.1569%) / min(18.9891px, 43.1569%); --g2-k: var(--g2-p4400); --g2-f: -2px; }
       }
     }
-    .mv-field:focus-visible { border-radius: 7.0762px; --g2-k: initial; --g2-f: initial; }
-    .mv-field:focus-visible { --g2-o: 2px; }
     .mv .mv-srow, .mv-dlg .mv-srow { border-radius: 0px; --g2-k: initial; --g2-f: initial; }
     .mv-srow:focus-visible { --g2-o: -2px; }
-    .mv-sel select { border-radius: 9.4349px; --g2-k: initial; --g2-f: initial; }
     .mv-sel select:focus-visible { --g2-o: 0px; }
     .fx-doc kbd { border-radius: 4.536px; --g2-k: initial; --g2-f: initial; }
     .fx-film video { border-radius: 10.8865px; --g2-k: initial; --g2-f: initial; }
@@ -907,17 +882,10 @@
     .lt-gauge { border-radius: 4.885px; --g2-k: initial; --g2-f: initial; }
     .lt-bars-t { border-radius: 3.4893px; --g2-k: initial; --g2-f: initial; }
     .lt-details summary:focus-visible { --g2-o: 2px; }
-    .sg-find { border-radius: 9.4349px; --g2-k: initial; --g2-f: initial; }
-    .sg-find:focus-within { --g2-o: 0px; }
-    .sg-scene:focus-visible { border-radius: 7.0762px; --g2-k: initial; --g2-f: initial; }
-    .sg-scene:focus-visible { --g2-o: 2px; }
-    .sg .sg-handle { border-radius: 7.0762px; --g2-k: initial; --g2-f: initial; }
+    .sg-find:has(input:focus-visible) { --g2-o: 0px; }
     .sg .sg-handle:focus-visible { --g2-o: 1px; }
-    .sg .sg-day { border-radius: 7.0762px; --g2-k: initial; --g2-f: initial; }
     .sg .sg-day:focus-visible { --g2-o: -2px; }
-    .sg .sg-tile { border-radius: 7.0762px; --g2-k: initial; --g2-f: initial; }
     .sg .sg-tile:focus-visible { --g2-o: -2px; }
-    .sg .sg-leg button { border-radius: 7.0762px; --g2-k: initial; --g2-f: initial; }
     .sg .sg-leg button:focus-visible { --g2-o: -2px; }
     .sg-heat td::before { border-radius: 2.7216px; --g2-k: initial; --g2-f: initial; }
     .sg-heat .is-here { --g2-o: -1px; }
@@ -1026,16 +994,10 @@
     .nm-find { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
     .nm-dlg { border-radius: min(19.9585px, 34.8925%); --g2-k: var(--g2-s2860); --g2-f: -2px; }
     .wf-dot { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
-    .wf .wf-day { border-radius: 9.4349px; --g2-k: initial; --g2-f: initial; }
     .wf-day:focus-visible { --g2-o: -2px; }
-    .wf-scene:focus-visible { border-radius: 9.4349px; --g2-k: initial; --g2-f: initial; }
-    .wf-scene:focus-visible { --g2-o: -3px; }
-    .wf-find input { border-radius: 8.3742px; --g2-k: initial; --g2-f: initial; }
     .wf-find input:focus-visible { --g2-o: 0px; }
-    .wf .wf-rb, .wf-dlg .wf-rb { border-radius: 7.0762px; --g2-k: initial; --g2-f: initial; }
     .wf-rb:focus-visible { --g2-o: -2px; }
     .wf-live-at > i { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
-    .wf .wf-nn { border-radius: 7.0762px; --g2-k: initial; --g2-f: initial; }
     .wf-nn:focus-visible { --g2-o: -2px; }
     @media (max-width: 899px) {
       &.flows-body .flows-main > .wf-cardd .wf-card { border-radius: 0px; --g2-k: initial; --g2-f: initial; }
@@ -1161,17 +1123,13 @@
     @media (pointer: coarse) {
       .vm .vm-tog { border-radius: min(24.6858px, 43.1569%) / min(18.9891px, 43.1569%); --g2-k: var(--g2-p4400); --g2-f: -2px; }
     }
-    .vw-find { border-radius: 9.4349px; --g2-k: initial; --g2-f: initial; }
     .vw-find:focus-within { --g2-o: 0px; }
     .vw-say i { border-radius: 0.6979px; --g2-k: initial; --g2-f: initial; }
-    .vw .vw-presets > button { border-radius: 7.0762px; --g2-k: initial; --g2-f: initial; }
     .vw :is(.vw-presets > button, .vw-exp, .vw-other):focus-visible { --g2-o: -2px; }
     .vw-h::before { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
     .vw-h > i { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
     .vw .vw-h:focus-visible > i { --g2-o: 5px; }
-    .vw .vw-exp { border-radius: 7.0762px; --g2-k: initial; --g2-f: initial; }
     .vw-rep { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
-    .vw .vw-other { border-radius: 7.0762px; --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-design="2"] .fx-snow-b { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-design="2"] .fx-snow-b:focus-visible { --g2-o: 2px; }
     &.flows-body[data-design="2"] .fx-bar .ui-fresh { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }
@@ -1262,11 +1220,253 @@
     @media (max-width: 599.98px) {
       &.flows-body[data-design="2"] .fx-bar .ui-fresh { border-radius: min(24.6858px, 43.1569%) / min(18.9891px, 43.1569%); --g2-k: var(--g2-p4400); --g2-f: -2px; }
     }
-    &.flows-body[data-lux="1"] .flows-auth__card .flows-submit:focus-visible { --g2-o: 3px; }
-    &.flows-body[data-lux="1"] .fx-still:focus-visible { --g2-o: 1px; }
-    &.flows-body[data-lux="1"] .fx-door-s input:focus-visible { --g2-o: 2px; }
+    .dk-find { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    .desk-chip { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    .dk .dk-chip-t { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    .dk .dk-chip-x { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    &.flows-body .dk .dk-right .ui-exp-b { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    .dk .tl-scrub:focus-visible { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    .dk .dk-risk { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    .dk-bp-f { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    .dk .dk-step:focus-visible { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    .dk .dk-select { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    .dk-row { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    .dk-list .dk-go::after { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    .dk-sc-f input { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    .fl-find { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    .fl-sel select { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    .fl-plot:focus-visible { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    .dr .fl-tabs { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    .dr .fl-tab { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    .dr button:focus-visible, .dr a:focus-visible { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    .mv-field:focus-visible { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    .mv-sel select { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    .sg-find { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    .sg-scene:focus-visible { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    .sg .sg-handle { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    .sg .sg-day { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    .sg .sg-tile { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    .sg .sg-leg button { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    .wf .wf-day { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    .wf-scene:focus-visible { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    .wf-find input { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    .wf .wf-rb, .wf-dlg .wf-rb { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    .wf .wf-nn { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    .vw-find { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    .vw .vw-presets > button { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    .vw .vw-exp { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    .vw .vw-other { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .ui-card, &.flows-body[data-lux="1"] .ft-rail, &.flows-body[data-lux="1"] .ft-gchart, &.flows-body[data-lux="1"] .ft-strip, &.flows-body[data-lux="1"] .f2-pane, &.flows-body[data-lux="1"] .mv-panel, &.flows-body[data-lux="1"] .pl-panel, &.flows-body[data-lux="1"] .rt-panel, &.flows-body[data-lux="1"] .ffx-panel, &.flows-body[data-lux="1"] .ffx-ib-panel, &.flows-body[data-lux="1"] .fv2-destination { border-radius: var(--lx-r); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .ui-card::before, &.flows-body[data-lux="1"] .ft-gchart::before, &.flows-body[data-lux="1"] .ft-rail::before, &.flows-body[data-lux="1"] .hm-kpi::before { border-radius: inherit; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .fx-bar .fx-iconbtn { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .fx-bar .fx-search, &.flows-body[data-lux="1"] .fx-bar .ak-dock-tab, &.flows-body[data-lux="1"] .fx-bar .ui-fresh { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .fx-bar :is(kbd, .ak-dock-tab-k) { border-radius: 3px; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .fx-bar .ui-fresh::before { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
+    @media (max-width: 599.98px) {
+      &.flows-body[data-lux="1"] .fx-bar .fx-search, &.flows-body[data-lux="1"] .fx-bar .ui-fresh { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    }
+    &.flows-body[data-lux="1"].has-rail > .fx-side { border-radius: var(--lx-r); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .fx-side-h .fx-mark { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .flows-rail a { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .fx-side-f .fx-site { border-radius: 0; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .fx-side-f .fx-site a { border-radius: 0; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .fx-side-f .flows-signout { border-radius: 0; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .fx-side-f .fx-snow-b { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    @media (max-width: 767.98px) {
+      &.flows-body[data-lux="1"].has-rail > .fx-side { border-radius: var(--lx-r) var(--lx-r) 0 0; --g2-k: initial; --g2-f: initial; }
+      &.flows-body[data-lux="1"].has-rail > .fx-side::before { border-radius: 2px; --g2-k: initial; --g2-f: initial; }
+    }
+    &.flows-body[data-lux="1"] .ui-seg { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .ui-seg-knob { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .mk-tabs, &.flows-body[data-lux="1"] .fd-tabs, &.flows-body[data-lux="1"] .bd-sides, &.flows-body[data-lux="1"] .mc-tabs, &.flows-body[data-lux="1"] .fl-tabs, &.flows-body[data-lux="1"] .f2-views, &.flows-body[data-lux="1"] .pl-seg, &.flows-body[data-lux="1"] .mv-seg, &.flows-body[data-lux="1"] .rt-seg, &.flows-body[data-lux="1"] .sf-seg, &.flows-body[data-lux="1"] .mc-seg, &.flows-body[data-lux="1"] .ffx-seg, &.flows-body[data-lux="1"] .ffx-ib-filters, &.flows-body[data-lux="1"] .fl-rank, &.flows-body[data-lux="1"] .fl-greek-tools, &.flows-body[data-lux="1"] .nm-seg, &.flows-body[data-lux="1"] .rl-seg, &.flows-body[data-lux="1"] .f2-tabs, &.flows-body[data-lux="1"] .f2-seg, &.flows-body[data-lux="1"] .mv-seg5, &.flows-body[data-lux="1"] .pl-seg5, &.flows-body[data-lux="1"] .rt-seg3, &.flows-body[data-lux="1"] .sf-tabs, &.flows-body[data-lux="1"] .hm-pager, &.flows-body[data-lux="1"] .mk-sub, &.flows-body[data-lux="1"] .fl-mods, &.flows-body[data-lux="1"] .ffx-tabs, &.flows-body[data-lux="1"] .ffx-ib-tabs, &.flows-body[data-lux="1"] .ffx-wr-filters, &.flows-body[data-lux="1"] .mc-sub, &.flows-body[data-lux="1"] .dk-tabs { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] :is(.mk-tabs, .fd-tabs, .bd-sides, .mc-tabs, .fl-tabs, .f2-views, .pl-seg, .mv-seg, .rt-seg, .sf-seg, .mc-seg, .ffx-seg, .ffx-ib-filters, .fl-rank, .fl-greek-tools, .nm-seg, .rl-seg, .f2-tabs, .f2-seg, .mv-seg5, .pl-seg5, .rt-seg3, .sf-tabs, .hm-pager, .mk-sub, .fl-mods, .ffx-tabs, .ffx-ib-tabs, .ffx-wr-filters, .mc-sub, .dk-tabs) > button, &.flows-body[data-lux="1"] :is(.mk-tabs, .fd-tabs, .bd-sides, .mc-tabs, .fl-tabs, .f2-views, .pl-seg, .mv-seg, .rt-seg, .sf-seg, .mc-seg, .ffx-seg, .ffx-ib-filters, .fl-rank, .fl-greek-tools, .nm-seg, .rl-seg, .f2-tabs, .f2-seg, .mv-seg5, .pl-seg5, .rt-seg3, .sf-tabs, .hm-pager, .mk-sub, .fl-mods, .ffx-tabs, .ffx-ib-tabs, .ffx-wr-filters, .mc-sub, .dk-tabs) > a { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .ui-state { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .ui-silent { border-radius: 0; --g2-k: initial; --g2-f: initial; }
+    @media (max-width: 899px) {
+      &.flows-body[data-lux="1"] .mk-tabs, &.flows-body[data-lux="1"] .fd-tabs, &.flows-body[data-lux="1"] .mc-tabs, &.flows-body[data-lux="1"] .fl-tabs { border-radius: 0; --g2-k: initial; --g2-f: initial; }
+    }
+    &.flows-body[data-lux="1"] .lx-ib { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .lx-go { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .lx-ts:focus-visible { border-radius: 3px; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .lx-btn { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .lx-seg, &.flows-body[data-lux="1"] .lx-tabs { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .lx-seg > button, &.flows-body[data-lux="1"] .lx-seg > a, &.flows-body[data-lux="1"] .lx-tabs > button, &.flows-body[data-lux="1"] .lx-tabs > a { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .ui-pal-opt { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    @media (max-width: 767.98px) {
+      &.flows-body[data-lux="1"] .lx-tabs { border-radius: 0; --g2-k: initial; --g2-f: initial; }
+    }
+    &.flows-body[data-lux="1"] :is(dialog, .ui-pop, .ft-sheet, .orc-sheet, .ak-dock-panel) { border-radius: var(--lx-r); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .lx-x, &.flows-body[data-lux="1"] .ui-pop-x { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] dialog :is(.dg > .x > .link:last-child, .nm-dx > .nm-link:last-child, .bd-dg > button:last-child, .dk-sc-act > .dk-pill-main, .hm-sheet-x, .fb-dlg-h > button, .fd-dlg-x, .fl-x, .st-x, .er-x) { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] dialog :is(.dg > .x > .link:not(:last-child), .dk-sc-act > .dk-pill:not(.dk-pill-main)) { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    @media (max-width: 767.98px) {
+      &.flows-body[data-lux="1"][data-flows-page] dialog[open]:not(.ui-pal, .mn) { border-radius: var(--lx-r) var(--lx-r) 0 0; --g2-k: initial; --g2-f: initial; }
+      &.flows-body[data-lux="1"][data-flows-page] dialog[open]:not(.ui-pal, .mn)::before, &.flows-body[data-lux="1"] .ui-pop::before, &.flows-body[data-lux="1"] .ak-dock-panel::before { border-radius: 2px; --g2-k: initial; --g2-f: initial; }
+      &.flows-body[data-lux="1"] .ak-dock-panel { border-radius: var(--lx-r) var(--lx-r) 0 0; --g2-k: initial; --g2-f: initial; }
+    }
+    @media (max-width: 599.98px) {
+      &.flows-body[data-lux="1"] :is(.ui-pop, .ui-pop:has(.lx-panel)) { border-radius: var(--lx-r) var(--lx-r) 0 0; --g2-k: initial; --g2-f: initial; }
+    }
+    &.flows-body[data-lux="1"] .fx-bar .fx-sky-b { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .lx-line-w { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .lx-ses-l i { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
+    .bd-field:focus-visible { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    .bd-find { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .bd-tools .ui-exp-b { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    .bd-count { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    .bd-more:focus-visible { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    .bd-pk { border-radius: var(--lx-r); --g2-k: initial; --g2-f: initial; }
+    .bd-pk.is-sheet.bd-own { border-radius: 0; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .hm-head .hm-pill::before { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .hx-m:focus-visible { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .hm-stage[data-bento] > .hx, &.flows-body[data-lux="1"] .hm-sheet > .hx { border-radius: var(--lx-r); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .hx-to { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .hx .lx-meta { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .hx-late::before { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .hx-again { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .hx-scrub:focus-visible { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .hx-stat::before { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .hm-stage[data-bento] .hm-kpi { border-radius: var(--lx-r); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .hm-stage[data-bento] > .hm-verdict { border-radius: var(--lx-r); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .hm-stage[data-bento] .hm-more { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .hm-live > i { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .hx-n:focus-visible { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .nb-tag { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .hx-mt:focus-visible { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .hx-near-r:focus-visible { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .hx-lb:focus-visible { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .hm-sheet { border-radius: var(--lx-r); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .hm-sheet > .hm-sheet-x { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .hm-sheet > [data-sheet] { border-radius: 0; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .hm-stage > .hm-ph { border-radius: var(--lx-r); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .hm-play { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .bx-scrub:focus-visible { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .rt-sel { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .rt-range:focus-visible { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .ev-hero:focus-visible { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    .mk [role="group"]:focus-visible { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    .lx-strip { border-radius: var(--lx-r); --g2-k: initial; --g2-f: initial; }
+    .lx-st:focus-visible { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .nb-tag { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .ln-on { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .ft-gbtn { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .ft-claim { border-radius: 0; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .ft-claim-n { border-radius: 0; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .ft-rail .orc-gl-b { border-radius: 0; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .fb-chip { border-radius: 0; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .ftg-chart.is-cdl .ftg-xchip { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .ftg-card { border-radius: var(--lx-r); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .ftg-card::before { border-radius: inherit; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .ft-sheet { border-radius: var(--lx-r); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .ft-sheet-tab { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .ft-sheet-x { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .fx-index a { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .ft-m .ui-meter { border-radius: 2px; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .ft-range-t { border-radius: 0; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .ft-range-d { border-radius: 1px; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .ft-ret { border-radius: 0; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .ft-dock-b { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .ftsf-chip { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .ftsf-vb { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .ftsf-ctl .ftsf-mode { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .ft-glance:has(> .ft-hero.is-loading) .ft-gmain::after, &.flows-body[data-lux="1"] .ft-glance:has(> .ft-hero.is-loading) .ft-glance-cards::before { border-radius: var(--lx-r); --g2-k: initial; --g2-f: initial; }
+    @media (max-width: 899px) {
+      &.flows-body[data-lux="1"] .ft-claim { border-radius: 0; --g2-k: initial; --g2-f: initial; }
+    }
+    @media (max-width: 767.98px) {
+      &.flows-body[data-lux="1"] .ft-sheet { border-radius: var(--lx-r) var(--lx-r) 0 0; --g2-k: initial; --g2-f: initial; }
+      &.flows-body[data-lux="1"] .ft-dock { border-radius: var(--lx-r); --g2-k: initial; --g2-f: initial; }
+      &.flows-body[data-lux="1"] .ft-dock-b, &.flows-body[data-lux="1"] .ft-dock-b:first-of-type { border-radius: 0; --g2-k: initial; --g2-f: initial; }
+    }
+    &.flows-body[data-lux="1"] .am-t { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .st .st-again, &.flows-body[data-lux="1"] .st .st-more { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .lt-gauge { border-radius: 0; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .lt-fill { border-radius: 1px; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .sw-needs li::before { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .sw-strip > i { border-radius: 1px; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .sw-days > i { border-radius: 1px; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .sw-days > i::before { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .nb-tag { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .ls svg:focus-visible { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .ls-bar { border-radius: 2px; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] tr[data-lead] .ls-pick b::after { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .ls-gr i { border-radius: 1.5px; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .ls-heat td { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .ls-gap span { border-radius: 2px; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .ls-split i::after { border-radius: 2px; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .ls-kin i { border-radius: 2px; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .ls-nb { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .ls-nl i { border-radius: 2px; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .vm .vm-tog { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .vm-svg { border-radius: 0; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .vm-ramp i { border-radius: 3px; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .vm-tile { border-radius: 0; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .fin-rgt { border-radius: 1px; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .fin-hbt { border-radius: 2px; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .fin-hbt i, &.flows-body[data-lux="1"] .fin-hb[data-k="eq"] .fin-hbt i { border-radius: 2px; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .fin-stack { border-radius: 3px; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .fin-leg i { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
+    @media (max-width: 899px) {
+      &.flows-body[data-lux="1"] .flows-main > .tl-sheet .ui-card { border-radius: 0; --g2-k: initial; --g2-f: initial; }
+    }
+    &.flows-body[data-lux="1"] .lw-r { border-radius: 3px; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .lw-more { border-radius: 3px; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .ak-compose.is-docked .ak-ask-row { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .ak-compose.is-docked .ak-ask-go { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .ak-compose.is-docked .ak-example, &.flows-body[data-lux="1"] .ak-compose.is-docked .ak-onpage-go { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .ak-asked { border-radius: 0; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .ak-typing { border-radius: 0; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] :is(.ak-a, .ak-compose.is-docked ~ .ak-answer .ak-a) { border-radius: 0; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] :is(.ak-a-h, .ak-silences) .ui-tag { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .ak-fact { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .flows-auth__card { border-radius: var(--lx-r); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .flows-form input { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .flows-auth__card .flows-submit { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .flows-auth__card .flows-alert { border-radius: 0; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .fx-still { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .fx-doc[data-doc="about"] > section { border-radius: var(--lx-r); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .fx-doc[data-doc="about"] kbd { border-radius: 3px; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .fx-doc[data-doc="about"] .fx-film video { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .fx-doc > section.fx-tools > ul > li { border-radius: var(--lx-r); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .fx-door-ctl { border-radius: var(--lx-r); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .fx-door-s input:focus-visible { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .fx-doc-actions :is(a, .flows-submit) { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .fx-doc[data-doc="card"] { border-radius: var(--lx-r); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .fm-x { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .fm-in { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .fm-btn { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .fm-offer { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .fm-rm { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .fm-chip { border-radius: 0; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .orc-sheet { border-radius: var(--lx-r); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .orc-close { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .orc-sub[data-on="1"]::before { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .orc-ask { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .orc-card { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .orc-chip, &.flows-body[data-lux="1"] .orc-badge-v, &.flows-body[data-lux="1"] .orc-moved { border-radius: 0; --g2-k: initial; --g2-f: initial; }
+    @media (max-width: 767.98px) {
+      &.flows-body[data-lux="1"] .orc-sheet { border-radius: var(--lx-r) var(--lx-r) 0 0; --g2-k: initial; --g2-f: initial; }
+    }
+    &.flows-body[data-lux="1"] .orc-pref { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .orc-pref-b { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .orc-pill, &.flows-body[data-lux="1"] .orc-toast, &.flows-body[data-lux="1"] .orc[data-room="1"] .orc-restore.is-undo { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .orc-badge { border-radius: 8px; --g2-k: initial; --g2-f: initial; }
+    .dk .tl-scrub:focus-visible { --g2-o: -2px; }
+    .dk .dk-step:focus-visible { --g2-o: -2px; }
+    .fl-plot:focus-visible { --g2-o: 2px; }
+    .dr button:focus-visible, .dr a:focus-visible { --g2-o: -2px; }
+    .mv-field:focus-visible { --g2-o: 2px; }
+    .sg-scene:focus-visible { --g2-o: 2px; }
+    .wf-scene:focus-visible { --g2-o: -3px; }
+    &.flows-body[data-lux="1"] .lx-go:focus-visible { --g2-o: -2px; }
+    &.flows-body[data-lux="1"] .lx-ts:focus-visible { --g2-o: 2px; }
+    &.flows-body[data-lux="1"] .hm-stage :focus-visible { --g2-o: -2px; }
+    &.flows-body[data-lux="1"] .hm-stage .hm-mlead:focus-visible { --g2-o: -3px; }
+    &.flows-body[data-lux="1"] dialog div[tabindex="0"]:focus-visible, &.flows-body[data-lux="1"] dialog section[tabindex="0"]:focus-visible, &.flows-body[data-lux="1"] dialog ul[tabindex="0"]:focus-visible { --g2-o: -2px; }
     .bd-field:focus-visible { --g2-o: -2px; }
+    .bd-find:focus-within { --g2-o: 0px; }
     .bd-more:focus-visible { --g2-o: -2px; }
+    &.flows-body[data-lux="1"] .bd-body .lx-ts:focus-visible { --g2-o: 0px; }
     &.flows-body[data-lux="1"] .hx-m:focus-visible { --g2-o: -2px; }
     &.flows-body[data-lux="1"] .hx-to:focus-visible { --g2-o: -1px; }
     &.flows-body[data-lux="1"] .hx .lx-meta:focus-visible { --g2-o: -1px; }
@@ -1274,8 +1474,10 @@
     &.flows-body[data-lux="1"] .hx-scrub:focus-visible { --g2-o: -2px; }
     &.flows-body[data-lux="1"] .hm-stage[data-bento] .hm-kpi:focus-visible { --g2-o: 2px; }
     &.flows-body[data-lux="1"] .hx-n:focus-visible { --g2-o: 2px; }
+    &.flows-body[data-lux="1"] .nb-tag:focus-visible { --g2-o: 0px; }
     &.flows-body[data-lux="1"] .hx-mt:focus-visible { --g2-o: 2px; }
     &.flows-body[data-lux="1"] .hx-near-r:focus-visible { --g2-o: -2px; }
+    &.flows-body[data-lux="1"] .hx-lb:focus-visible { --g2-o: 0px; }
     @container hm not (((min-width: 960px) and (min-height: 520px)) or ((min-width: 700px) and (min-height: 780px))) {
       &.flows-body[data-lux="1"] .hm-pager > button:focus-visible { --g2-o: -2px; }
     }
@@ -1288,24 +1490,15 @@
     .lx-st:focus-visible { --g2-o: -3px; }
     &.flows-body[data-lux="1"] .mk-more:focus-visible { --g2-o: -2px; }
     &.flows-body[data-lux="1"] .ft-sheet-tab:focus-visible { --g2-o: -2px; }
+    &.flows-body[data-lux="1"] .pw-host .lx-ts:focus-visible { --g2-o: -2px; }
     &.flows-body[data-lux="1"] .am-t:focus-visible { --g2-o: -2px; }
+    &.flows-body[data-lux="1"] .nb-tag:focus-visible { --g2-o: 0px; }
     &.flows-body[data-lux="1"] .ls svg:focus-visible { --g2-o: 2px; }
     &.flows-body[data-lux="1"] .lw-r:focus-visible, &.flows-body[data-lux="1"] .lw-ch:focus-visible, &.flows-body[data-lux="1"] .lw-more:focus-visible { --g2-o: -2px; }
-    &.flows-body[data-lux="1"] .lx-go:focus-visible { --g2-o: -2px; }
-    &.flows-body[data-lux="1"] .lx-ts:focus-visible { --g2-o: 2px; }
-    &.flows-body[data-lux="1"] .hm-stage :focus-visible { --g2-o: -2px; }
-    &.flows-body[data-lux="1"] .hm-stage .hm-mlead:focus-visible { --g2-o: -3px; }
-    &.flows-body[data-lux="1"] dialog div[tabindex="0"]:focus-visible, &.flows-body[data-lux="1"] dialog section[tabindex="0"]:focus-visible, &.flows-body[data-lux="1"] dialog ul[tabindex="0"]:focus-visible { --g2-o: -2px; }
-    &.flows-body[data-lux="1"] .ak-compose.is-docked .ak-ask-row, &.flows-body[data-lux="1"] .ak-compose.is-docked .ak-ask-go, &.flows-body[data-lux="1"] .ak-compose.is-docked .ak-example, &.flows-body[data-lux="1"] .ak-compose.is-docked .ak-onpage-go, &.flows-body[data-lux="1"] .ak-asked, &.flows-body[data-lux="1"] .ak-typing, &.flows-body[data-lux="1"] :is(.ak-a, .ak-compose.is-docked ~ .ak-answer .ak-a), &.flows-body[data-lux="1"] :is(.ak-a-h, .ak-silences) .ui-tag, &.flows-body[data-lux="1"] .ak-fact, &.flows-body[data-lux="1"] .flows-auth__card, &.flows-body[data-lux="1"] .flows-form input, &.flows-body[data-lux="1"] .flows-auth__card .flows-submit, &.flows-body[data-lux="1"] .flows-auth__card .flows-alert, &.flows-body[data-lux="1"] .fx-still, &.flows-body[data-lux="1"] .fx-doc[data-doc="about"] > section, &.flows-body[data-lux="1"] .fx-doc[data-doc="about"] kbd, &.flows-body[data-lux="1"] .fx-doc[data-doc="about"] .fx-film video, &.flows-body[data-lux="1"] .fx-doc > section.fx-tools > ul > li, &.flows-body[data-lux="1"] .fx-door-ctl, &.flows-body[data-lux="1"] .fx-door-s input:focus-visible, &.flows-body[data-lux="1"] .fx-doc-actions :is(a, .flows-submit), &.flows-body[data-lux="1"] .fm-x, &.flows-body[data-lux="1"] .fm-in, &.flows-body[data-lux="1"] .fm-btn, &.flows-body[data-lux="1"] .fm-offer, &.flows-body[data-lux="1"] .fm-rm, &.flows-body[data-lux="1"] .fm-chip, &.flows-body[data-lux="1"] .orc-sheet, &.flows-body[data-lux="1"] .orc-close, &.flows-body[data-lux="1"] .orc-sub[data-on="1"]::before, &.flows-body[data-lux="1"] .orc-ask, &.flows-body[data-lux="1"] .orc-card, &.flows-body[data-lux="1"] .orc-chip, &.flows-body[data-lux="1"] .orc-badge-v, &.flows-body[data-lux="1"] .orc-moved, &.flows-body[data-lux="1"] .orc-pref, &.flows-body[data-lux="1"] .orc-pref-b, &.flows-body[data-lux="1"] .orc-pill, &.flows-body[data-lux="1"] .orc-toast, &.flows-body[data-lux="1"] .orc[data-room="1"] .orc-restore.is-undo, &.flows-body[data-lux="1"] .orc-badge, .bd-field:focus-visible, .bd-find, &.flows-body[data-lux="1"] .bd-tools .ui-exp-b, .bd-count, .bd-more:focus-visible, .bd-pk, .bd-pk.is-sheet.bd-own, &.flows-body[data-lux="1"] .hm-head .hm-pill::before, &.flows-body[data-lux="1"] .hx-m:focus-visible, &.flows-body[data-lux="1"] .hm-stage[data-bento] > .hx, &.flows-body[data-lux="1"] .hm-sheet > .hx, &.flows-body[data-lux="1"] .hx-to, &.flows-body[data-lux="1"] .hx .lx-meta, &.flows-body[data-lux="1"] .hx-late::before, &.flows-body[data-lux="1"] .hx-again, &.flows-body[data-lux="1"] .hx-scrub:focus-visible, &.flows-body[data-lux="1"] .hx-stat::before, &.flows-body[data-lux="1"] .hm-stage[data-bento] .hm-kpi, &.flows-body[data-lux="1"] .hm-stage[data-bento] > .hm-verdict, &.flows-body[data-lux="1"] .hm-stage[data-bento] .hm-more, &.flows-body[data-lux="1"] .hm-live > i, &.flows-body[data-lux="1"] .hx-n:focus-visible, &.flows-body[data-lux="1"] .nb-tag, &.flows-body[data-lux="1"] .hx-mt:focus-visible, &.flows-body[data-lux="1"] .hx-near-r:focus-visible, &.flows-body[data-lux="1"] .hx-lb:focus-visible, &.flows-body[data-lux="1"] .hm-sheet, &.flows-body[data-lux="1"] .hm-sheet > .hm-sheet-x, &.flows-body[data-lux="1"] .hm-sheet > [data-sheet], &.flows-body[data-lux="1"] .hm-stage > .hm-ph, &.flows-body[data-lux="1"] .hm-play, &.flows-body[data-lux="1"] .bx-scrub:focus-visible, &.flows-body[data-lux="1"] .rt-sel, &.flows-body[data-lux="1"] .rt-range:focus-visible, &.flows-body[data-lux="1"] .ev-hero:focus-visible, .mk [role="group"]:focus-visible, .lx-strip, .lx-st:focus-visible, &.flows-body[data-lux="1"] .ln-on, &.flows-body[data-lux="1"] .ft-gbtn, &.flows-body[data-lux="1"] .ft-claim, &.flows-body[data-lux="1"] .ft-claim-n, &.flows-body[data-lux="1"] .ft-rail .orc-gl-b, &.flows-body[data-lux="1"] .fb-chip, &.flows-body[data-lux="1"] .ftg-chart.is-cdl .ftg-xchip, &.flows-body[data-lux="1"] .ftg-card, &.flows-body[data-lux="1"] .ftg-card::before, &.flows-body[data-lux="1"] .ft-sheet, &.flows-body[data-lux="1"] .ft-sheet-tab, &.flows-body[data-lux="1"] .ft-sheet-x, &.flows-body[data-lux="1"] .fx-index a, &.flows-body[data-lux="1"] .ft-m .ui-meter, &.flows-body[data-lux="1"] .ft-range-t, &.flows-body[data-lux="1"] .ft-range-d, &.flows-body[data-lux="1"] .ft-ret, &.flows-body[data-lux="1"] .ft-dock-b, &.flows-body[data-lux="1"] .ftsf-chip, &.flows-body[data-lux="1"] .ftsf-vb, &.flows-body[data-lux="1"] .ftsf-ctl .ftsf-mode, &.flows-body[data-lux="1"] .ft-glance:has(> .ft-hero.is-loading) .ft-gmain::after, &.flows-body[data-lux="1"] .ft-glance:has(> .ft-hero.is-loading) .ft-glance-cards::before, &.flows-body[data-lux="1"] .am-t, &.flows-body[data-lux="1"] .st .st-again, &.flows-body[data-lux="1"] .st .st-more, &.flows-body[data-lux="1"] .lt-gauge, &.flows-body[data-lux="1"] .lt-fill, &.flows-body[data-lux="1"] .sw-needs li::before, &.flows-body[data-lux="1"] .sw-strip > i, &.flows-body[data-lux="1"] .sw-days > i, &.flows-body[data-lux="1"] .sw-days > i::before, &.flows-body[data-lux="1"] .ls svg:focus-visible, &.flows-body[data-lux="1"] .ls-bar, &.flows-body[data-lux="1"] tr[data-lead] .ls-pick b::after, &.flows-body[data-lux="1"] .ls-gr i, &.flows-body[data-lux="1"] .ls-heat td, &.flows-body[data-lux="1"] .ls-gap span, &.flows-body[data-lux="1"] .ls-split i::after, &.flows-body[data-lux="1"] .ls-kin i, &.flows-body[data-lux="1"] .ls-nb, &.flows-body[data-lux="1"] .ls-nl i, &.flows-body[data-lux="1"] .vm .vm-tog, &.flows-body[data-lux="1"] .vm-svg, &.flows-body[data-lux="1"] .vm-ramp i, &.flows-body[data-lux="1"] .vm-tile, &.flows-body[data-lux="1"] .fin-rgt, &.flows-body[data-lux="1"] .fin-hbt, &.flows-body[data-lux="1"] .fin-hbt i, &.flows-body[data-lux="1"] .fin-hb[data-k="eq"] .fin-hbt i, &.flows-body[data-lux="1"] .fin-stack, &.flows-body[data-lux="1"] .fin-leg i, &.flows-body[data-lux="1"] .lw-r, &.flows-body[data-lux="1"] .lw-more, &.flows-body[data-lux="1"] .ui-card, &.flows-body[data-lux="1"] .ft-rail, &.flows-body[data-lux="1"] .ft-gchart, &.flows-body[data-lux="1"] .ft-strip, &.flows-body[data-lux="1"] .f2-pane, &.flows-body[data-lux="1"] .mv-panel, &.flows-body[data-lux="1"] .pl-panel, &.flows-body[data-lux="1"] .rt-panel, &.flows-body[data-lux="1"] .ffx-panel, &.flows-body[data-lux="1"] .ffx-ib-panel, &.flows-body[data-lux="1"] .fv2-destination, &.flows-body[data-lux="1"] .ui-card::before, &.flows-body[data-lux="1"] .ft-gchart::before, &.flows-body[data-lux="1"] .ft-rail::before, &.flows-body[data-lux="1"] .hm-kpi::before, &.flows-body[data-lux="1"] .fx-bar .fx-iconbtn, &.flows-body[data-lux="1"] .fx-bar .fx-search, &.flows-body[data-lux="1"] .fx-bar .ak-dock-tab, &.flows-body[data-lux="1"] .fx-bar .ui-fresh, &.flows-body[data-lux="1"] .fx-bar :is(kbd, .ak-dock-tab-k), &.flows-body[data-lux="1"] .fx-bar .ui-fresh::before, &.flows-body[data-lux="1"].has-rail > .fx-side, &.flows-body[data-lux="1"] .fx-side-h .fx-mark, &.flows-body[data-lux="1"] .flows-rail a, &.flows-body[data-lux="1"] .fx-side-f .fx-site, &.flows-body[data-lux="1"] .fx-side-f .fx-site a, &.flows-body[data-lux="1"] .fx-side-f .flows-signout, &.flows-body[data-lux="1"] .fx-side-f .fx-snow-b, &.flows-body[data-lux="1"] .ui-seg, &.flows-body[data-lux="1"] .ui-seg-knob, &.flows-body[data-lux="1"] .mk-tabs, &.flows-body[data-lux="1"] .fd-tabs, &.flows-body[data-lux="1"] .bd-sides, &.flows-body[data-lux="1"] .mc-tabs, &.flows-body[data-lux="1"] .fl-tabs, &.flows-body[data-lux="1"] .f2-views, &.flows-body[data-lux="1"] .pl-seg, &.flows-body[data-lux="1"] .mv-seg, &.flows-body[data-lux="1"] .rt-seg, &.flows-body[data-lux="1"] .sf-seg, &.flows-body[data-lux="1"] .mc-seg, &.flows-body[data-lux="1"] .ffx-seg, &.flows-body[data-lux="1"] .ffx-ib-filters, &.flows-body[data-lux="1"] .fl-rank, &.flows-body[data-lux="1"] .fl-greek-tools, &.flows-body[data-lux="1"] .nm-seg, &.flows-body[data-lux="1"] .rl-seg, &.flows-body[data-lux="1"] .f2-tabs, &.flows-body[data-lux="1"] .f2-seg, &.flows-body[data-lux="1"] .mv-seg5, &.flows-body[data-lux="1"] .pl-seg5, &.flows-body[data-lux="1"] .rt-seg3, &.flows-body[data-lux="1"] .sf-tabs, &.flows-body[data-lux="1"] .hm-pager, &.flows-body[data-lux="1"] .mk-sub, &.flows-body[data-lux="1"] .fl-mods, &.flows-body[data-lux="1"] .ffx-tabs, &.flows-body[data-lux="1"] .ffx-ib-tabs, &.flows-body[data-lux="1"] .ffx-wr-filters, &.flows-body[data-lux="1"] .mc-sub, &.flows-body[data-lux="1"] .dk-tabs, &.flows-body[data-lux="1"] :is(.mk-tabs, .fd-tabs, .bd-sides, .mc-tabs, .fl-tabs, .f2-views, .pl-seg, .mv-seg, .rt-seg, .sf-seg, .mc-seg, .ffx-seg, .ffx-ib-filters, .fl-rank, .fl-greek-tools, .nm-seg, .rl-seg, .f2-tabs, .f2-seg, .mv-seg5, .pl-seg5, .rt-seg3, .sf-tabs, .hm-pager, .mk-sub, .fl-mods, .ffx-tabs, .ffx-ib-tabs, .ffx-wr-filters, .mc-sub, .dk-tabs) > button, &.flows-body[data-lux="1"] :is(.mk-tabs, .fd-tabs, .bd-sides, .mc-tabs, .fl-tabs, .f2-views, .pl-seg, .mv-seg, .rt-seg, .sf-seg, .mc-seg, .ffx-seg, .ffx-ib-filters, .fl-rank, .fl-greek-tools, .nm-seg, .rl-seg, .f2-tabs, .f2-seg, .mv-seg5, .pl-seg5, .rt-seg3, .sf-tabs, .hm-pager, .mk-sub, .fl-mods, .ffx-tabs, .ffx-ib-tabs, .ffx-wr-filters, .mc-sub, .dk-tabs) > a, &.flows-body[data-lux="1"] .ui-state, &.flows-body[data-lux="1"] .ui-silent, &.flows-body[data-lux="1"] .lx-ib, &.flows-body[data-lux="1"] .lx-go, &.flows-body[data-lux="1"] .lx-ts:focus-visible, &.flows-body[data-lux="1"] .lx-btn, &.flows-body[data-lux="1"] .lx-seg, &.flows-body[data-lux="1"] .lx-tabs, &.flows-body[data-lux="1"] .lx-seg > button, &.flows-body[data-lux="1"] .lx-seg > a, &.flows-body[data-lux="1"] .lx-tabs > button, &.flows-body[data-lux="1"] .lx-tabs > a, &.flows-body[data-lux="1"] .ui-pal-opt, &.flows-body[data-lux="1"] :is(dialog, .ui-pop, .ft-sheet, .orc-sheet, .ak-dock-panel), &.flows-body[data-lux="1"] .lx-x, &.flows-body[data-lux="1"] .ui-pop-x, &.flows-body[data-lux="1"] dialog :is(.dg > .x > .link:last-child, .nm-dx > .nm-link:last-child, .bd-dg > button:last-child, .dk-sc-act > .dk-pill-main, .hm-sheet-x, .fb-dlg-h > button, .fd-dlg-x, .fl-x, .st-x, .er-x), &.flows-body[data-lux="1"] dialog :is(.dg > .x > .link:not(:last-child), .dk-sc-act > .dk-pill:not(.dk-pill-main)), &.flows-body[data-lux="1"] .fx-bar .fx-sky-b, &.flows-body[data-lux="1"] .lx-line-w, &.flows-body[data-lux="1"] .lx-ses-l i { --g2-k: initial; --g2-f: initial; }
-    @media (max-width: 767.98px) {
-      &.flows-body[data-lux="1"] .orc-sheet, &.flows-body[data-lux="1"] .ft-sheet, &.flows-body[data-lux="1"] .ft-dock, &.flows-body[data-lux="1"] .ft-dock-b, &.flows-body[data-lux="1"] .ft-dock-b:first-of-type, &.flows-body[data-lux="1"].has-rail > .fx-side, &.flows-body[data-lux="1"].has-rail > .fx-side::before, &.flows-body[data-lux="1"] .lx-tabs, &.flows-body[data-lux="1"][data-flows-page] dialog[open]:not(.ui-pal, .mn), &.flows-body[data-lux="1"][data-flows-page] dialog[open]:not(.ui-pal, .mn)::before, &.flows-body[data-lux="1"] .ui-pop::before, &.flows-body[data-lux="1"] .ak-dock-panel::before, &.flows-body[data-lux="1"] .ak-dock-panel { --g2-k: initial; --g2-f: initial; }
-    }
-    @media (max-width: 899px) {
-      &.flows-body[data-lux="1"] .ft-claim, &.flows-body[data-lux="1"] .flows-main > .tl-sheet .ui-card, &.flows-body[data-lux="1"] .mk-tabs, &.flows-body[data-lux="1"] .fd-tabs, &.flows-body[data-lux="1"] .mc-tabs, &.flows-body[data-lux="1"] .fl-tabs { --g2-k: initial; --g2-f: initial; }
-    }
-    @media (max-width: 599.98px) {
-      &.flows-body[data-lux="1"] .fx-bar .fx-search, &.flows-body[data-lux="1"] .fx-bar .ui-fresh, &.flows-body[data-lux="1"] :is(.ui-pop, .ui-pop:has(.lx-panel)) { --g2-k: initial; --g2-f: initial; }
-    }
+    &.flows-body[data-lux="1"] .ak-compose.is-docked .ak-ask-row:focus-within { --g2-o: 0px; }
+    &.flows-body[data-lux="1"] .flows-auth__card .flows-submit:focus-visible { --g2-o: 3px; }
+    &.flows-body[data-lux="1"] .fx-still:focus-visible { --g2-o: 1px; }
+    &.flows-body[data-lux="1"] .fx-door-s input:focus-visible { --g2-o: 2px; }
     .visually-hidden { clip-path: inset(50%) !important; }
     .pill { --g2-k: initial !important; --g2-f: initial !important; }
     .pill__ind { --g2-k: initial !important; --g2-f: initial !important; }
@@ -1357,9 +1550,6 @@
     .fd-dlg { --g2-k: initial !important; --g2-f: initial !important; }
     .fd-stage > .fd-mod[data-free] > .fn-host > .fn-lede, .fd-stage > .fd-mod[data-free] > .fn-host > .fn-legend, .fd-stage > .fd-mod[data-free] > .fn-host > .fn-paths { clip-path: inset(50%) !important; }
     .fl .lx-tc.fl-heat { --g2-k: initial !important; --g2-f: initial !important; }
-    @media (pointer: coarse) {
-      .fl .ui-more, .fl .lx-ib { --g2-k: initial !important; --g2-f: initial !important; }
-    }
     .hm-pill { --g2-k: initial !important; --g2-f: initial !important; }
     .hm-live > i { --g2-k: initial !important; --g2-f: initial !important; }
     .hm-live.is-night > i { --g2-k: initial !important; --g2-f: initial !important; }

@@ -94,7 +94,7 @@
     },
   });
   const cols = (w, coarse) => (w < 560 && B.tall(coarse) ? [
-    B.under({ min: w < 320 ? 84 : 100, fr: 0.01 }), trailCell({ min: 140, w: "minmax(140px, 1fr)" }), { k: "f", t: "Filers", min: 34, by: (r) => r.f, f: (n, r) => put(n, F.int(r.f)) },
+    B.under({ min: w < 320 ? 84 : 100, fr: 0.01 }), trailCell({ min: 140, lo: 108, w: "minmax(140px, 1fr)" }), { k: "f", t: "Filers", min: 34, by: (r) => r.f, f: (n, r) => put(n, F.int(r.f)) },
   ] : [
     cell.name({ min: 150, fr: 0.26 }), trailCell({ min: w > 1100 ? 520 : w > 760 ? 400 : 240 }), netCell(),
     { k: "nt", t: "Least to most", l: false, min: 128, p: 3, by: (r) => r.hi, f: (n, r) => put(n, r.lo === null ? null : net(r.lo) + " to " + net(r.hi)) },
@@ -233,10 +233,10 @@
   }
 
   const newCols = (w, coarse) => (w < 560 && B.tall(coarse) ? [
-    B.under({ min: 92 }),
-    { k: "d", t: "Traded for", l: true, min: 110, w: "minmax(110px, 0.6fr)", f: (n, r) => sided(n, r.side, r.lo, r.hi) },
-    { k: "g", t: "Days", min: 40, f: (n, r) => put(n, known(r.lag) ? F.int(r.lag) : null) },
-    { k: "b", t: "Filed", min: 48, f: (n, r) => put(n, r.filed ? F.day(r.filed) : null) },
+    { ...B.under({ min: 92 }), lo: 82 },
+    { k: "d", t: "Traded for", l: true, min: 110, lo: 98, w: "minmax(110px, 0.6fr)", f: (n, r) => sided(n, r.side, r.lo, r.hi) },
+    { k: "g", t: "Days", min: 40, lo: 32, f: (n, r) => put(n, known(r.lag) ? F.int(r.lag) : null) },
+    { k: "b", t: "Filed", min: 48, lo: 44, p: 1, f: (n, r) => put(n, r.filed ? F.day(r.filed) : null) },
   ] : [
     cell.name({ min: 78, fr: 0.5, firm: w > 620 }),
     { k: "d", t: "Traded for", l: true, min: 146, w: "minmax(146px, 1fr)", f(n, r) { const k = [r.t, r.side, r.lo, r.hi].join("|"); if (n.plK === k) return; n.plK = k; n.replaceChildren(way(r.side), h("b", { class: "pl-did" }, r.side > 0 ? "Bought" : "Sold"), " " + (range(r.lo, r.hi) || "amount not stated")); } },

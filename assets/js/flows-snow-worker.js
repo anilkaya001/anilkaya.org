@@ -1,5 +1,7 @@
 (() => {
   "use strict";
+  const page = typeof document === "undefined" ? null : document.getElementById("fxSnow").scene;
+  const say = page ? page.hear : (m) => self.postMessage(m);
   const L = Object.freeze({
     AREA: 9000, MIN: 32, MAX: 340, DEPTH_POWER: 1.7, BUCKETS: 6, MARGIN: 14, SPRITE: 48,
     FRAME_MS: 33, FRAME_SLACK_MS: 4, MAX_DT: 0.05, MAX_PIXELS: 2200000,
@@ -50,7 +52,9 @@
   }
 
   function paint() {
-    const s = L.SPRITE, c = new OffscreenCanvas(s, s), g = c.getContext("2d"), grad = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+    const s = L.SPRITE, c = page ? document.createElement("canvas") : new OffscreenCanvas(s, s);
+    c.width = c.height = s;
+    const g = c.getContext("2d"), grad = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
     for (const [at, a] of [[0, 1], [0.25, 0.78], [0.5, 0.37], [0.75, 0.1], [1, 0]]) grad.addColorStop(at, tint(a));
     g.fillStyle = grad;
     g.fillRect(0, 0, s, s);
@@ -78,7 +82,7 @@
     if (strikes >= L.STRIKES) {
       stopped = true;
       run(false, false);
-      self.postMessage({ t: "stop", why: "slow" });
+      say({ t: "stop", why: "slow" });
     } else scatter(Math.max(L.MIN, n >> 1));
   }
 
@@ -122,7 +126,7 @@
     }
     ctx.globalAlpha = 1;
     frames++;
-    if (!live) { live = true; self.postMessage({ t: "live" }); }
+    if (!live) { live = true; say({ t: "live" }); }
   }
 
   function run(on, fresh) {
@@ -135,12 +139,11 @@
     if (!running && ctx) ctx.clearRect(0, 0, W, H);
   }
 
-  self.addEventListener("message", (e) => {
-    const m = e.data || {};
+  const told = (m) => {
     if (m.t === "init" && !ctx) {
       canvas = m.canvas;
       ctx = canvas.getContext("2d");
-      if (!ctx) { self.postMessage({ t: "stop", why: "context" }); return; }
+      if (!ctx) { say({ t: "stop", why: "context" }); return; }
       if (Array.isArray(m.snow) && m.snow.length === 3) snow = m.snow.map((q) => Math.max(0, Math.min(255, Math.round(Number(q) || 0))));
       state = (Number(m.seed) | 0) || 1;
       still = m.still === true;
@@ -159,7 +162,8 @@
       if (m.still !== undefined) still = m.still === true;
       run(m.on, m.fresh === true);
     } else if (m.t === "stats") {
-      self.postMessage({ t: "stats", ask: m.ask, n, frames, skipped, running, stopped, still, strikes, wind, w: W, h: H, k: K, px: canvas ? [canvas.width, canvas.height] : null, level: Array.from(level), start: Array.from(start), d: m.all ? Array.from(d.subarray(0, n)) : null, x: m.all ? Array.from(x.subarray(0, n)) : null, y: m.all ? Array.from(y.subarray(0, n)) : null, limits: L });
+      say({ t: "stats", ask: m.ask, n, frames, skipped, running, stopped, still, strikes, wind, w: W, h: H, k: K, px: canvas ? [canvas.width, canvas.height] : null, level: Array.from(level), start: Array.from(start), d: m.all ? Array.from(d.subarray(0, n)) : null, x: m.all ? Array.from(x.subarray(0, n)) : null, y: m.all ? Array.from(y.subarray(0, n)) : null, limits: L });
     }
-  });
+  };
+  if (page) { page.postMessage = told; page.kept.forEach(told); } else self.addEventListener("message", (e) => told(e.data || {}));
 })();

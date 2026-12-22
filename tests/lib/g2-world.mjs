@@ -71,19 +71,46 @@ export const forceTier = async ({ tier, owner1, owner2, flip, drop }) => {
     style.textContent = css + "\n" + drop;
     link.after(style);
   }
+  let own = document.getElementById("g2Tier2Own");
+  const lacking = [];
+  const walk = (rules) => { for (const r of rules) { if (r.constructor.name === "CSSSupportsRule" && /^\(?\s*not\s*\(corner-shape/.test(r.conditionText)) { for (const q of r.cssRules) lacking.push(q.cssText); } else if (r.cssRules && r.cssRules.length) walk(r.cssRules); } };
+  for (const sheet of document.styleSheets) { if (sheet === link.sheet || sheet === style.sheet || (own && sheet === own.sheet)) continue; try { walk(sheet.cssRules); } catch { continue; } }
+  if (!own) { own = document.createElement("style"); own.id = "g2Tier2Own"; document.head.append(own); }
+  if (own.textContent !== lacking.join("\n")) own.textContent = lacking.join("\n");
   link.sheet.disabled = tier === 2;
   style.sheet.disabled = tier !== 2;
+  own.sheet.disabled = tier !== 2;
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   return true;
 };
 
-export const collect = ({ owner, exempt = [] }) => {
+export const collect = ({ owner, exempt = [], boxes: BOXES }) => {
   const link = document.querySelector(owner);
   const spared = exempt.join(", ");
   const CORNERS = ["TopLeft", "TopRight", "BottomRight", "BottomLeft"];
   const radii = (s) => CORNERS.map((c) => s["border" + c + "Radius"]);
   const zero = (r) => r.every((v) => /^0(?:px|%)?(?: 0(?:px|%)?)?$/.test(v));
   const shapeOf = (s) => s.getPropertyValue("corner-shape") || s.cornerShape || "";
+  const SIDES = ["top-left", "top-right", "bottom-right", "bottom-left"];
+  const parts = (text) => { const out = []; let depth = 0, from = 0; for (let i = 0; i < text.length; i++) { const ch = text[i]; if (ch === "(" || ch === "[") depth++; else if (ch === ")" || ch === "]") depth--; else if (ch === "," && depth === 0) { out.push(text.slice(from, i)); from = i + 1; } } out.push(text.slice(from)); return out; };
+  if (!window.__g2Told) { window.__g2Told = new WeakSet(); for (const side of SIDES) CSS.registerProperty({ name: "--g2w-" + side, syntax: "*", inherits: false }); }
+  const tell = (rules, kit) => {
+    for (const r of rules) {
+      if (r.selectorText !== undefined && r.style) {
+        const whole = r.style.getPropertyValue("border-radius"), bang = r.style.getPropertyPriority("border-radius");
+        const by = kit || parts(r.selectorText).every((sel) => sel.includes('[data-lux="1"]')) || BOXES.includes(whole) || /var\(--lx-r[-)]/.test(whole) || (whole && r.style.getPropertyValue("corner-shape")) ? "design" : "older";
+        for (const side of SIDES) { const own = r.style.getPropertyValue(`border-${side}-radius`); if (whole || own) r.style.setProperty("--g2w-" + side, (whole || own) === "inherit" ? "inherit" : by, bang || r.style.getPropertyPriority(`border-${side}-radius`)); }
+      }
+      if (r.cssRules && r.cssRules.length) tell(r.cssRules, kit);
+    }
+  };
+  for (const sheet of document.styleSheets) {
+    if (sheet.ownerNode === link || /flows-g2\.css/.test(sheet.href || "") || /^g2/.test((sheet.ownerNode && sheet.ownerNode.id) || "") || window.__g2Told.has(sheet)) continue;
+    let rules;
+    try { rules = sheet.cssRules; } catch { continue; }
+    window.__g2Told.add(sheet);
+    tell(rules, /\/flows-lux[\w-]*\.css/.test(sheet.href || ""));
+  }
   const items = [];
   const pathed = (node) => /^shape\(/.test(getComputedStyle(node).clipPath);
   const covered = (el, pseudo, width, height) => {
@@ -115,7 +142,7 @@ export const collect = ({ owner, exempt = [] }) => {
     for (const sheet of document.styleSheets) {
       let rules;
       try { rules = sheet.cssRules; } catch { continue; }
-      for (let i = rules.length - 1; i >= 0; i--) if (rules[i].constructor.name === "CSSSupportsRule" && /corner-shape/.test(rules[i].conditionText) && !/g2-off/.test(rules[i].conditionText) && sheet.ownerNode !== link) { cut.push({ sheet, i, text: rules[i].cssText }); sheet.deleteRule(i); }
+      for (let i = rules.length - 1; i >= 0; i--) if (rules[i].constructor.name === "CSSSupportsRule" && /corner-shape/.test(rules[i].conditionText) && !/^\(?\s*not\b/.test(rules[i].conditionText) && !/g2-off/.test(rules[i].conditionText) && sheet.ownerNode !== link) { cut.push({ sheet, i, text: rules[i].cssText }); sheet.deleteRule(i); }
     }
     return () => { for (const c of cut.reverse()) c.sheet.insertRule(c.text, c.i); };
   };
@@ -126,6 +153,7 @@ export const collect = ({ owner, exempt = [] }) => {
     it.base = radii(s);
     it.baseShape = shapeOf(s);
     it.baseClip = s.clipPath;
+    it.by = SIDES.map((side) => s.getPropertyValue("--g2w-" + side).trim());
   }
   restore();
   if (link) link.sheet.disabled = false;
@@ -138,7 +166,7 @@ export const collect = ({ owner, exempt = [] }) => {
     const name = it.el.tagName.toLowerCase() + (it.el.id ? "#" + it.el.id : "") + [...it.el.classList].map((c) => "." + c).join("") + it.pseudo;
     const key = [name, it.on.join("|"), it.base.join("|"), it.shape, Math.round(it.w), Math.round(it.h), it.clip.length].join("§");
     if (seen.has(key)) { seen.get(key).n++; continue; }
-    const rec = { name, pseudo: it.pseudo, exempt: it.exempt, covered: it.covered, sized: it.sized, on: it.on, base: it.base, shape: it.shape, baseShape: it.baseShape, clip: it.clip, baseClip: it.baseClip, w: it.w, h: it.h, paints: it.paints, n: 1 };
+    const rec = { name, pseudo: it.pseudo, exempt: it.exempt, covered: it.covered, sized: it.sized, on: it.on, base: it.base, shape: it.shape, baseShape: it.baseShape, clip: it.clip, baseClip: it.baseClip, by: it.by, w: it.w, h: it.h, paints: it.paints, n: 1 };
     seen.set(key, rec);
     out.push(rec);
   }
@@ -159,6 +187,8 @@ const px = (len, size) => (len.unit === "%" ? len.v / 100 * size : len.v);
 const CORNER_NAMES = ["top left", "top right", "bottom right", "bottom left"];
 const shapeName = (k) => (k === 1 ? /^(?:round|superellipse\(1\))$/ : new RegExp("^superellipse\\(" + String(k).replace(".", "\\.") + "\\)$"));
 
+export const DESIGN_BOXES = Object.freeze([18.2, 10.4, 7.8]);
+export const DESIGN_TEXT = Object.freeze(DESIGN_BOXES.map((v) => v + "px"));
 export const OWN_CLIP = Object.freeze([/\.orc-pill\b/]);
 export const CAPSULE_FROM = 99;
 
@@ -205,6 +235,16 @@ export function judge(rec, tier) {
   }
   const k = r.k, n = G.exponentOf(k), u = G.unitCorner(n);
   const pill = name === "pill";
+  const mine = (rec.by || []).filter((by) => by === "design").length;
+  if (mine > 0 && mine < 4) say(`HALF OF ITS CORNERS ARE THE DESIGN'S AND HALF AN OLDER RULE'S (${rec.by.join(" | ")})`);
+  if (mine === 4) {
+    if (pill) say(`A CAPSULE IN THE DESIGN'S OWN RULES, WHICH REGISTER NONE (${rec.base[0]})`);
+    if (tier === 1 && !shapeName(k).test(rec.shape)) say(`THE CORNER IS NOT THE REGISTERED SUPERELLIPSE: corner-shape ${rec.shape || "none"}, registered superellipse(${k}) for the design's own corners`);
+    if (tier === 2 && clipped) say(`THE DESIGN'S OWN CORNER IS CLIPPED TO AN OLDER PATH: ${rec.clip.slice(0, 40)}`);
+    const own = (v) => (tier === 2 && DESIGN_BOXES.some((b) => Math.abs(b - v) < 0.01) ? v / r.scale : v);
+    on.forEach((o, i) => { if (Math.abs(px(o[0], rec.w) - own(px(base[i][0], rec.w))) > 0.02 || Math.abs(px(o[1], rec.h) - own(px(base[i][1], rec.h))) > 0.02) say(`THE ${CORNER_NAMES[i].toUpperCase()} CORNER IS ${rec.on[i]} WHERE THE DESIGN STATES ${rec.base[i]}: its own radii are final in both tiers`); });
+    return problems;
+  }
   const want = base.map((b) => (pill ? [Math.min(rec.h / 2 * r.scale, rec.w / 2), rec.h / 2] : [px(b[0], rec.w) * r.scale, px(b[1], rec.h) * r.rise]));
   if (tier === 1) {
     if (!shapeName(k).test(rec.shape)) say(`THE CORNER IS NOT THE REGISTERED SUPERELLIPSE: corner-shape ${rec.shape || "none"}, registered superellipse(${k})${pill ? " for a capsule" : ""}`);
@@ -350,7 +390,7 @@ export const pick = ({ kind, exempt = [], owner }) => {
   for (const sheet of document.styleSheets) {
     let rules;
     try { rules = sheet.cssRules; } catch { continue; }
-    for (let i = rules.length - 1; i >= 0; i--) if (rules[i].constructor.name === "CSSSupportsRule" && /corner-shape/.test(rules[i].conditionText) && !/g2-off/.test(rules[i].conditionText) && sheet.ownerNode !== link) { cut.push({ sheet, i, text: rules[i].cssText }); sheet.deleteRule(i); }
+    for (let i = rules.length - 1; i >= 0; i--) if (rules[i].constructor.name === "CSSSupportsRule" && /corner-shape/.test(rules[i].conditionText) && !/^\(?\s*not\b/.test(rules[i].conditionText) && !/g2-off/.test(rules[i].conditionText) && sheet.ownerNode !== link) { cut.push({ sheet, i, text: rules[i].cssText }); sheet.deleteRule(i); }
   }
   if (link) link.sheet.disabled = true;
   const base = new Map(live.map((el) => { const s = getComputedStyle(el); return [el, { r: s.borderTopLeftRadius, same: [s.borderTopRightRadius, s.borderBottomRightRadius, s.borderBottomLeftRadius].every((v) => v === s.borderTopLeftRadius), clip: s.clipPath }]; }));
@@ -360,11 +400,12 @@ export const pick = ({ kind, exempt = [], owner }) => {
   const whole = (el) => { const b = el.getBoundingClientRect(); return b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight; };
   const free = (el) => !(spared && el.matches(spared)) && base.get(el).clip === "none";
   const tests = {
-    pane: (el) => r(el) >= 20 && r(el) < 99 && el.offsetWidth > 250 && el.offsetHeight > 150,
+    pane: (el) => r(el) >= 13 && r(el) < 99 && el.offsetWidth > 250 && el.offsetHeight > 150,
     button: (el) => /^(?:BUTTON|SUMMARY|A)$/.test(el.tagName) && r(el) >= 6 && r(el) <= 12 && el.offsetWidth >= 44 && el.offsetHeight >= 24 && el.offsetHeight <= 60,
     pill: (el) => r(el) >= 99 && el.offsetWidth >= 1.6 * el.offsetHeight && el.offsetHeight >= 16,
   };
-  const el = live.find((e) => tests[kind](e) && whole(e) && free(e));
+  const fit = live.filter((e) => tests[kind](e) && free(e));
+  const el = fit.find(whole) || fit.find((e) => { e.scrollIntoView({ block: "center", behavior: "instant" }); return whole(e); });
   if (!el) return null;
   for (const old of document.querySelectorAll("[data-g2-target]")) old.removeAttribute("data-g2-target");
   document.getElementById("g2Isolate")?.remove();
@@ -376,7 +417,7 @@ export const pick = ({ kind, exempt = [], owner }) => {
   for (let p = el.parentElement; p && p !== document.documentElement; p = p.parentElement) { p.style.setProperty("opacity", "1", "important"); p.style.setProperty("filter", "none", "important"); }
   const b = el.getBoundingClientRect();
   const s = getComputedStyle(el);
-  return { name: el.tagName.toLowerCase() + [...el.classList].map((c) => "." + c).join(""), x: b.left, y: b.top, w: b.width, h: b.height, r: r(el), shape: s.getPropertyValue("corner-shape"), clipped: /^shape\(/.test(s.clipPath) };
+  return { name: el.tagName.toLowerCase() + [...el.classList].map((c) => "." + c).join(""), x: b.left, y: b.top, w: b.width, h: b.height, r: r(el), own: s.getPropertyValue("--g2w-top-left").trim() === "design", shape: s.getPropertyValue("corner-shape"), clipped: /^shape\(/.test(s.clipPath) };
 };
 
 export const unpick = () => {

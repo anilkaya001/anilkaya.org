@@ -157,4 +157,6 @@ export async function until(page, fn, tries = 60) {
   return false;
 }
 
+export const landed = (page, id) => page.evaluate((q) => Promise.all(document.getElementById(q).getAnimations().map((a) => a.finished.catch(() => null))).then(() => null), id);
+
 export { launch };

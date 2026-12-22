@@ -197,7 +197,7 @@
   .flows-body[data-lux="1"] .fx-doc .fx-door-hero .fx-doc-lede { max-width: min(15em, 56vw); font-size: 15px; }
 }
 
-.flows-body[data-lux="1"] .fx-doc[data-doc="card"] { position: fixed; top: 50%; left: 50%; box-sizing: border-box; width: min(344px, 100vw - 32px); margin: 0; padding: 26px; translate: -50% -50%; background: color-mix(in srgb, var(--lx-pane) 62%, transparent); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+.flows-body[data-lux="1"] .fx-doc[data-doc="card"] { position: fixed; top: 50%; left: 50%; box-sizing: border-box; width: min(344px, 100vw - 32px); margin: 0; padding: 26px; translate: -50% -50%; border-radius: var(--lx-r); corner-shape: superellipse(1.6); background: color-mix(in srgb, var(--lx-pane) 62%, transparent); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
 .flows-body[data-lux="1"] .fx-doc[data-doc="card"] .fx-mark { display: none; }
 .flows-body[data-lux="1"] .fx-doc[data-doc="card"] h1 { margin: 0 0 8px; font: 500 28px / 1 var(--font-text); letter-spacing: -0.03em; }
 .flows-body[data-lux="1"] .fx-doc[data-doc="card"] .fx-doc-lede { max-width: 34ch; font: var(--lx-f-body); text-wrap: pretty; }

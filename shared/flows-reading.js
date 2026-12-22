@@ -2,7 +2,7 @@ import { KINDS, PRIORITY, renderDossierForModel, dossierFacts, tokensOf } from "
 import { guardAnswer, numeralsIn, FORECAST_ALT, MODAL_ALT, guardText } from "./flows-ask.js";
 import { briefDossier, directed, proseDates, proseIndustry, proseMoney, prosePercentile } from "./flows-reading-brief.js";
 
-export const READING_VERSION = 6;
+export const READING_VERSION = 7;
 export const READING_BUDGET_TOKENS = 4600;
 export const READING_MAX_TOKENS = 1100;
 export const READING_TEMPERATURE = 0.15;
@@ -276,6 +276,25 @@ function viewOf(index) {
 
 const L = TAG_LINES;
 
+const oneFlip = (v) => !(v.num("options.engine.level.flip.count", 1) > 1);
+
+function bookAgainstFlip(v) {
+  const book = v.num("options.engine.gex.book", 1), flip = v.num("options.engine.level.flip", 1), px = v.num("price.last", 1);
+  if (!book || flip === null || px === null || px === flip || !oneFlip(v) || book > 0 === px > flip) return null;
+  return px > flip ? "above" : "below";
+}
+
+function signUnsettled(v) {
+  const side = bookAgainstFlip(v);
+  if (side === null) return null;
+  const [summed, here] = side === "above" ? ["short", "long"] : ["long", "short"];
+  return {
+    label: "Dealer gamma unsettled",
+    evidence: ["options.engine.gex.book", "options.engine.level.flip", "price.last"],
+    sentence: "Dealer gamma has no settled sign: " + summed + " summed by strike, " + here + " at this price. Strikes sum to " + v.show("options.engine.gex.book") + "; price is " + side + " the flip at " + v.show("options.engine.level.flip") + ".",
+  };
+}
+
 function rulesFor(v) {
   const sma = v.num("price.sma50");
   const rsi = v.num("price.rsi");
@@ -284,6 +303,7 @@ function rulesFor(v) {
   const sessions = v.num("events.sessions");
   const state = lower(v.str("options.state"));
   const gex = v.num("options.engine.gex.book");
+  const split = signUnsettled(v);
   return {
     "event-priced": () => {
       const im = v.num("earnings.next.priced");
@@ -307,6 +327,7 @@ function rulesFor(v) {
       const bySate = state === "amplifying" || state === "squeeze";
       const byBook = gex !== null && gex < 0;
       if (!bySate && !byBook) return null;
+      if (split !== null) return split;
       if (bySate) {
         return {
           evidence: ["options.state", "options.engine.gex.book", "options.engine.level.flip"],
@@ -320,6 +341,7 @@ function rulesFor(v) {
     },
     "dealer-pinned": () => {
       if (state !== "pinned" || (gex !== null && gex < 0)) return null;
+      if (split !== null) return split;
       const flip = v.show("options.engine.level.flip");
       return {
         evidence: ["options.state", "options.engine.gex.book", "options.engine.level.flip", "options.engine.level.callWall", "options.engine.level.putWall"],
@@ -518,7 +540,7 @@ export function heldTags(dossier) {
     if (!hit) continue;
     const evidence = v.have(hit.evidence);
     if (!evidence.length) continue;
-    out.push({ code, label, sentence: hit.sentence, evidence });
+    out.push({ code, label: hit.label || label, sentence: hit.sentence, evidence });
   }
   const rv = v.num("price.rv20");
   const rvol = v.num("price.rvol");
@@ -1069,12 +1091,6 @@ export function unknownEntries(dossier) {
   return out;
 }
 
-function bookAgainstFlip(v) {
-  const book = v.num("options.engine.gex.book", 1), flip = v.num("options.engine.level.flip", 1), px = v.num("price.last", 1);
-  if (!book || flip === null || px === null || px === flip || book > 0 === px > flip) return null;
-  return px > flip ? "above" : "below";
-}
-
 function tensionsFor(held, v) {
   const has = (code) => held.find((t) => t.code === code) || null;
   const out = [];
@@ -1082,10 +1098,8 @@ function tensionsFor(held, v) {
     const ids = v.have(evidence);
     if (ids.length) out.push({ text, cites: ids });
   };
-  const split = bookAgainstFlip(v);
-  if (split !== null) {
-    add("The strikes sum to " + v.show("options.engine.gex.book") + ", yet price is " + split + " the flip at " + v.show("options.engine.level.flip") + ".", ["options.engine.gex.book", "options.engine.level.flip", "price.last"]);
-  }
+  const split = has("dealer-short-gamma") || has("dealer-pinned") ? null : signUnsettled(v);
+  if (split !== null) add(split.sentence, split.evidence);
   if (has("trend-extended-up") && has("flow-led-puts")) {
     add("Price is stretched up, " + v.side("price.sma50") + " its 50-day average, yet today's option premium leans to puts (" + v.show("flow.strip.lean") + ").", ["price.sma50", "flow.strip.lean"]);
   }
@@ -1167,7 +1181,7 @@ export function readingFallback(dossier, tags) {
   sections.tensions = tensionsFor(held, v);
 
   const watch = [];
-  if (v.get("options.engine.level.flip") && bookAgainstFlip(v) === null) {
+  if (v.get("options.engine.level.flip") && oneFlip(v) && bookAgainstFlip(v) === null) {
     watch.push({
       text: "Below the gamma flip at " + v.show("options.engine.level.flip") + " the dealer book is net short gamma; above it, net long.",
       cites: ["options.engine.level.flip"],

@@ -167,7 +167,7 @@ const CHECKS = {
   },
   loop(src) {
     const a = src.indexOf("  function frame(now) {"), body = src.slice(a, src.indexOf("  function run(on, fresh) {"));
-    const hit = /\bnew [A-Z]|\[[^\]]*,|=>|\{ [a-z]+:|\.(?:map|filter|slice|push|concat|split|join)\(/.exec(body.replace(/self\.postMessage\(\{ t: "live" \}\)/, ""));
+    const hit = /\bnew [A-Z]|\[[^\]]*,|=>|\{ [a-z]+:|\.(?:map|filter|slice|push|concat|split|join)\(/.exec(body.replace(/say\(\{ t: "live" \}\)/, ""));
     return hit ? ["the frame loop allocates: " + hit[0]] : [];
   },
 };
@@ -198,6 +198,20 @@ const PLANTS = [
 for (const [name, check] of Object.entries(CHECKS)) { const bad = check(SOURCE); ok(!bad.length, name + ": " + bad.join("; ")); }
 for (const [name, check, plant] of PLANTS) ok(CHECKS[check](plant(SOURCE)).length > 0, `PLANTED: ${name} fails the ${check} check`);
 ok(CHECKS.pace(SOURCE.replace("requestAnimationFrame === \"function\"", "requestAnimationFrame === \"none\"")).length === 0, "a worker without animation frames keeps the same pace");
+{
+  const heard = [], drawn = [], port = { kept: [], hear: (m) => heard.push(m), postMessage: (m) => port.kept.push(m) }, frames = [];
+  const pen = () => ({ createRadialGradient: () => ({ addColorStop() { } }), setTransform() { }, fillRect() { }, clearRect() { drawn.length = 0; }, drawImage() { drawn.push(1); } });
+  const canvas = { width: 0, height: 0, getContext: pen }, box = { document: { getElementById: (id) => (id === "fxSnow" ? { scene: port } : null), createElement: () => ({ getContext: pen }) }, performance: { now: () => 0 }, setTimeout() { } };
+  box.self = { requestAnimationFrame: (f) => frames.push(f), addEventListener() { throw new Error("a scene in the page must not listen to the window"); }, postMessage() { throw new Error("nor post to it"); } };
+  port.postMessage({ t: "init", canvas, w: 390, h: 844, dpr: 3, snow: [245, 245, 247], seed: 7 });
+  port.postMessage({ t: "run", on: true });
+  vm.createContext(box);
+  vm.runInContext(SOURCE, box);
+  for (let i = 1; i < 6; i++) for (const f of frames.splice(0)) f(i * 40);
+  port.postMessage({ t: "stats" });
+  const s = heard.filter((m) => m.t === "stats").pop();
+  ok(heard.some((m) => m.t === "live") && s.running && s.n === 37 && drawn.length === 37 && canvas.width === 390, "loaded into a page, the scene draws there: what was said before it loaded is heard, and it talks to the page side alone");
+}
 ok(/^\(\(\) => \{\n  "use strict";/.test(SOURCE) && /^\(\(\) => \{\n  "use strict";/.test(BOOT), "both scripts are strict and declare nothing at the top level");
 for (const q of ["prefers-reduced-motion: reduce", "prefers-reduced-transparency: reduce", "prefers-contrast: more", "forced-colors: active"]) ok(BOOT.includes(q), "the page side reads " + q);
 ok(/fx_snow=/.test(BOOT) && /Path=\/flows/.test(BOOT) && /pointerType === "mouse"/.test(BOOT) && /passive: true/.test(BOOT), "the choice is a first-party cookie, only a mouse stirs the flakes, and the listener is passive");

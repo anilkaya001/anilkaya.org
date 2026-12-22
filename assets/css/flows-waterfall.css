@@ -300,6 +300,8 @@
 }
 @media (max-width: 359.98px) {
   .wf-ss { display: none; }
+  .wf-stamp { white-space: normal; }
+  .wf-stamp > span:last-child { overflow: visible; }
 }
 @media (pointer: coarse) {
   .wf-list { --wf-row: 44px; }
