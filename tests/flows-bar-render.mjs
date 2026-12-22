@@ -317,7 +317,7 @@ async function dated(browser, S, t) {
   const got = await page.evaluate(() => [...document.querySelectorAll("#fxPalA .qb-v")].map((n) => ({ kind: n.dataset.kind, sub: n.querySelector(".qb-vh p").textContent, lead: (n.querySelector(".qb-vh p > span[title]") || {}).title || null })));
   const said = Object.fromEntries(got.map((g) => [g.kind, g])), at = / (\d\d:\d\d TRT)/.exec(said.name.sub)[1], shutOn = close.exec(said.vol.sub)[1];
   t.ok(said.name.sub.endsWith("read " + at + ", options at " + shutOn) && said.name.lead === "Synthetic Works", "A LIVE PRICE dates itself, and says which close its options are from (" + said.name.sub + ")");
-  t.ok(close.test(said.vol.sub) && close.test(said.compare.sub), "what was read at the close says so (" + said.vol.sub + " / " + said.compare.sub + ")");
+  t.ok(close.test(said.vol.sub) && said.compare.sub.endsWith("read " + at + ", options at " + shutOn), "what was read at the close says so, and a comparison that holds live prices says both (" + said.vol.sub + " / " + said.compare.sub + ")");
   t.eq(errors, [], "no error");
   await shut();
 }
