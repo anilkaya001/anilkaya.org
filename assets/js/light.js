@@ -565,7 +565,7 @@
   }
 
   if (typeof document === "undefined") {
-    globalThis.__LightTest = Object.freeze({ ...KIT, F, ROOM, Pen, Air, plan, settle, letter, END, Run, IDEAS, KIT });
+    globalThis.__LightTest = Object.freeze({ ...KIT, F, ROOM, Pen, Air, plan, settle, STROKE, letter, END, Run, IDEAS, KIT });
     return;
   }
 
@@ -1107,7 +1107,7 @@ void main() {
 
   function frameUp() {
     const W = S.el.dlg.clientWidth, H = S.el.dlg.clientHeight, phone = W < 700, low = H < 520;
-    const mx = phone ? 24 : Math.round(Math.max(56, W * 0.055)), top = low ? 64 : phone ? (H < 640 ? 68 : 78) : Math.round(Math.max(84, H * 0.1));
+    const mx = phone ? 24 : Math.round(Math.max(56, W * 0.055)), top = low ? 70 : phone ? (H < 640 ? 68 : 78) : Math.round(Math.max(84, H * 0.1));
     S.c = { W, H, phone, mx, top, split: !phone && low, unit: phone ? 3.4 : W > 2000 ? 6 : 4.6 };
     S.el.dlg.style.setProperty("--fm-x", mx + "px");
     S.el.dlg.style.setProperty("--fm-y", top + "px");
@@ -1378,7 +1378,7 @@ void main() {
 
   const settleBox = (W, H, bare) => {
     const phone = W < 1.3 * H, small = W < 520, px = Math.round(W * (bare ? 0.07 : 0.05)) + 4, top = bare ? Math.round(H * 0.1) : 18,
-      foot = bare ? Math.round(H * 0.1) : 34;
+      foot = bare ? Math.round(H * 0.1) : 42;
     return { x: px, y: top, w: W - 2 * px, h: H - top - foot, foot: H - foot + 10, W, H, top, phone, small, split: false, unit: small ? 3.4 : 4.6, words: 0, bare };
   };
   const POSTER = 480;
