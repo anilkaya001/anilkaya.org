@@ -191,7 +191,10 @@ const lookBare = (page) => page.evaluate(() => {
   return bad;
 });
 
-async function first(size, o = {}) { const p = await open(size, o); try { await settle(p.page, "#ftGlanceChart .fb-canvas"); if (o.grow) { await p.page.evaluate(() => { document.querySelector("#ftChg .ui-capsule").lastChild.textContent = "+12,345.67  +123.45%"; }); await settle(p.page, "#ftGlanceChart .fb-canvas"); } await shot(p.page, "first-" + size + (o.grow ? "-long" : "")); return (await lookFirst(p.page)).concat(p.errors.map((e) => "the page threw: " + e)); } finally { await p.close(); } }
+async function first(size, o = {}) { const p = await open(size, o); try { await settle(p.page, "#ftGlanceChart .fb-canvas"); if (o.grow) { await p.page.evaluate(() => {
+  const id = document.querySelector(".ft-id"), cap = document.querySelector("#ftChg .ui-capsule").lastChild, edge = Math.min(...[...document.querySelectorAll("#fxBar > *:not(.fx-bar-sp)")].map((e) => e.getBoundingClientRect()).filter((b) => b.width && b.left > id.getBoundingClientRect().left + 60).map((b) => b.left));
+  for (let n = 1; n < 90 && id.getBoundingClientRect().right < edge + 24; n++) cap.textContent = "+" + "1".repeat(n) + "%";
+}); await settle(p.page, "#ftGlanceChart .fb-canvas"); } await shot(p.page, "first-" + size + (o.grow ? "-long" : "")); return (await lookFirst(p.page)).concat(p.errors.map((e) => "the page threw: " + e)); } finally { await p.close(); } }
 async function dock(size, o = {}) { const p = await open(size, o); try { await settle(p.page, "#ftGlanceChart .fb-canvas"); return (await sheets(p.page, o)).concat(p.errors.map((e) => "the page threw: " + e)); } finally { await p.close(); } }
 
 async function wait(size, o = {}) {
