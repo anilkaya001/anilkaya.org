@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { COURSE_STAGE_BY_ID } from "../shared/stage-manifest.js";
 import { SKILL_BY_ID } from "../shared/skill-manifest.js";
+import { shelf as catalogue, written } from "../scripts/build-lab-home.mjs";
 import { grown } from "./lib/sky-grown.mjs";
 
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
@@ -32,7 +33,7 @@ function shelf(...files) {
 }
 
 const KEPT = shelf("assets/js/course-catalog.js", "assets/js/skill-catalog.js");
-const COURSES = KEPT.TOPIC_META, SKILLS = KEPT.SKILL_CATALOG, GRAPH = JSON.parse(read("assets/data/skill-graph.json")).skills;
+const PATHS = KEPT.LEARNING_PATHS, COURSES = KEPT.TOPIC_META, SKILLS = KEPT.SKILL_CATALOG, GRAPH = JSON.parse(read("assets/data/skill-graph.json")).skills;
 const NOW = { courses: COURSES, skills: SKILLS }, SOON = grown(COURSES, SKILLS), IDS = COURSES.map((c) => c.id), LATER = SOON.courses.map((c) => c.id);
 const LESSONS = {};
 for (const lesson of Object.values(COURSE_STAGE_BY_ID)) (LESSONS[lesson.courseId] ||= [])[lesson.index] = lesson;
@@ -52,6 +53,9 @@ const dense = (list, step = 5) => {
 const gap = (a, b) => { let low = Infinity; for (const p of a) for (const q of b) { const x = p[0] - q[0], y = p[1] - q[1], d = x * x + y * y; if (d < low) low = d; } return Math.sqrt(low); };
 const away = ([x, y], [l, t, r, b]) => Math.hypot(Math.max(l - x, 0, x - r), Math.max(t - y, 0, y - b));
 const length = (path) => path.split("M").filter(Boolean).reduce((sum, part) => { const p = part.split("L").map((s) => s.split(" ").map(Number)); return sum + p.slice(1).reduce((s, q, i) => s + Math.hypot(q[0] - p[i][0], q[1] - p[i][1]), 0); }, 0);
+
+const crosses = (a, b, c, d) => { const turn = (p, q, r) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])); return turn(a, b, c) !== turn(a, b, d) && turn(c, d, a) !== turn(c, d, b); };
+const far = (list) => list.reduce((sum, p, i) => (i ? sum + Math.hypot(p[0] - list[i - 1][0], p[1] - list[i - 1][1]) : 0), 0);
 
 const BATTERY = {
   curves(S) {
@@ -187,7 +191,34 @@ const BATTERY = {
       say(xs.every((v, i) => v >= -0.01 && v <= (i % 2 ? 30.01 : 56.01)), `${id}: the mark stays in its box`);
     }
   },
+  paths(S) {
+    const free = S.airOf(600, 300), wall = S.airOf(600, 300), from = [100, 150], to = [500, 150], way = (air) => [from, ...S.strandOf(from, [90, 150], to, [510, 150], air), to], straight = way(free);
+    say(straight.every((p) => Math.abs(p[1] - 150) < 0.5), "where nothing stands, a strand is straight");
+    wall.wall([[300, 118], [300, 182]], 4);
+    const round = way(wall);
+    say(round.slice(1).every((p, i) => !crosses(round[i], p, [300, 118], [300, 182])), "a strand goes round a figure in its way");
+    say(far(round) < 1.35 * far(straight), `by a small detour: ${(far(round) / far(straight)).toFixed(2)}`);
+    for (const { name, kind, W, box } of SIZES) {
+      const book = S.bookOf(COURSES, SKILLS), ids = Object.keys(book), P = S.placed(book, box.w, box.h, kind, box), H = box.y + box.h + (kind === "tall" ? 300 : 180), foot = box.y + box.h + 26;
+      const boxes = ids.map((id) => { const q = P[id], wide = book[id].name.length * 6.2 + 14, top = q.cy + q.h / 2 + (kind === "tall" ? 9 : 15); return [q.cx - wide / 2, top - 3, q.cx + wide / 2, top + 17]; }), held = [[0, 0, W, box.y], [0, foot, W, H]], direct = { on: 0, laid: 0 };
+      for (const path of PATHS) {
+        const stops = path.courses, { line, strands } = S.routeOf(P, stops, [...boxes, ...held], W, H), at = (id) => P[id].segs.flat(), same = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1e-6;
+        say(strands.length === stops.length - 1 && strands.every((s, i) => s.id === stops[i] && s.next === stops[i + 1]), `${name}, ${path.id}: one strand from course to course, in order`);
+        say(same(line[0], at(stops[0])[0]) && same(line.at(-1), at(stops.at(-1)).at(-1)), `${name}, ${path.id}: from the first course's first step to the last course's last`);
+        for (const s of strands) {
+          const leg = line.slice(s.from - 1, s.to + 1), wide = Math.hypot(leg.at(-1)[0] - leg[0][0], leg.at(-1)[1] - leg[0][1]);
+          say(same(leg[0], at(s.id).at(-1)) && same(leg.at(-1), at(s.next)[0]), `${name}, ${path.id}: a strand leaves ${s.id} at its end and meets ${s.next} at its beginning`);
+          say(leg.every((p, i) => !i || Math.hypot(p[0] - leg[i - 1][0], p[1] - leg[i - 1][1]) < Math.max(30, 0.25 * wide)), `${name}, ${path.id}: the strand to ${s.next} has no hole`);
+          say(leg.every(([x, y]) => x >= 0 && x <= W && y >= 0 && y <= H), `${name}, ${path.id}: the strand to ${s.next} stays in the picture`);
+          const n = leg.length - 1, plain = leg.map((_, i) => [leg[0][0] + (leg.at(-1)[0] - leg[0][0]) * i / n, leg[0][1] + (leg.at(-1)[1] - leg[0][1]) * i / n]);
+          for (const id of ids) { const own = at(id); for (let j = 1; j < own.length; j++) for (let i = 2; i < n; i++) { if (crosses(leg[i - 1], leg[i], own[j - 1], own[j])) direct.laid++; if (crosses(plain[i - 1], plain[i], own[j - 1], own[j])) direct.on++; } }
+        }
+      }
+      say(direct.laid < 0.7 * direct.on, `${name}: strands cross ${direct.laid} figures, straight ones would cross ${direct.on}`);
+    }
+  },
   room(S) {
+    for (const [m, wide, want] of [[0, 4, ""], [1, 4, "1"], [7, 4, "4,3"], [8, 4, "4,4"], [10, 4, "3,4,3"], [12, 4, "4,4,4"], [13, 4, "3,4,3,3"], [9, 3, "3,3,3"]]) say(S.bricks(m, wide).join() === want, `${m} seats in rows of ${wide}: ${S.bricks(m, wide)}`);
     for (const [when, { courses, skills }, apart, off, tell] of [["now", NOW, 12, 3, 7], ["grown", SOON, 7, 0, 3.4]]) for (const { name: size, kind, W, box } of SIZES) {
       const name = `${size}, ${when}`, book = S.bookOf(courses, skills), ids = Object.keys(book), P = S.placed(book, box.w, box.h, kind, box), lines = Object.fromEntries(ids.map((id) => [id, dense(P[id].segs.flat()).concat(P[id].stars)]));
       say(JSON.stringify(P) === JSON.stringify(S.placed(book, box.w, box.h, kind, box)), `${name}: the same sky twice`);
@@ -229,7 +260,15 @@ judge(boot());
 const page = read("lab/index.html"), light = vm.createContext({ console });
 vm.runInContext(read("assets/js/light.js"), light);
 const ideas = vm.runInContext("globalThis.__LightTest.IDEAS", light), cards = [...page.matchAll(/<div class="lb-idea" data-course="([a-z0-9]+)"><a class="lb-play" href="([^"]+)#play" data-play="([a-z0-9]+)" aria-label="Play the idea of ([^"]+)">[\s\S]*?<a class="model-card" href="([^"]+)"><h3>([^<]+)<\/h3><p class="lb-meta"><span class="model-card__badge">([^<]+)<\/span> <span>(\d+) lessons<\/span>/g)];
-assert.equal(cards.length, 12, "twelve ideas stand in the page without a script");
+assert.equal(cards.length, COURSES.length, "every idea stands in the page without a script");
+assert.equal(written(page, catalogue()), page, "lab/index.html says what the catalogue has: node scripts/build-lab-home.mjs");
+{
+  const soon = written(page, { ...catalogue(), topics: SOON.courses, skills: SOON.skills.length }), said = (pattern) => (pattern.exec(soon) || [])[1], sum = SOON.courses.reduce((n, c) => n + c.stages, 0);
+  assert.deepEqual([(soon.match(/class="lb-idea"/g) || []).length, said(/id="coursesTitle">([^<]+)</), said(/id="figLessons">0 <i>of (\d+)</), said(/id="figSkills">0 <i>of (\d+)</), said(/>All (\d+) skills</), said(/id="skillsTitle"[^>]*>(\d+) skills</), (soon.match(/"@type": "Course"/g) || []).length], [16, "Sixteen ideas", String(sum), String(SOON.skills.length), String(SOON.skills.length), String(SOON.skills.length), 16], "when the catalogue grows, the page is written anew from it");
+  assert.equal(written(soon, catalogue()), page, "and back again");
+  assert.throws(() => written(page.replace('id="labGrid"', 'id="grid"'), catalogue()), /has no/, "a page without its places is refused");
+  checks += 4;
+}
 for (const [, id, play, film, spoken, href, title, level, lessons] of cards) {
   const topic = COURSES.find((c) => c.id === id), idea = ideas.find((i) => i.id === id);
   assert.deepEqual([play, film, spoken, href, title, level, Number(lessons)], [`/lab/${topic.slug}/`, id, idea.title, `/lab/${topic.slug}/`, idea.title, topic.level, topic.stages], `${id}: the card says what the catalogue and the film say`);
@@ -291,6 +330,11 @@ const WRONG = [
   ["a gap painted over", "ways", [["if ((!lit || j === done.length - 1) && from !== null)", "if (j === done.length - 1 && from !== null)"]]],
   ["a cut that loses its corner", "ways", [["if (cum[i] > a && cum[i] < b) out.push(list[i])", "if (cum[i] > b) out.push(list[i])"]]],
   ["a mark lit by the lessons not done", "ways", [["[held.has(index)]", "[!held.has(index)]"]]],
+  ["a strand that goes straight through a figure", "paths", [["cost += air.at(p[0], p[1]);", ""]]],
+  ["a strand that takes any detour", "paths", [["cost += 9 * (far / D - 1);", ""]]],
+  ["strands out of order", "paths", [["strands.push({ from: line.length, to: line.length + strand.length, id: stops[n - 1], next: id })", "strands.unshift({ from: line.length, to: line.length + strand.length, id: stops[n - 1], next: id })"]]],
+  ["a strand from the wrong end", "paths", [["const last = P[stops[n - 1]].segs.at(-1), strand", "const last = P[stops[n - 1]].segs[0], strand"]]],
+  ["rows that leave a hole", "room", [["low + (long.has(i) ? 1 : 0)", "low"]]],
   ["two constellations on one place", "room", [["iv2sls: [0.482, 0.49, 162]", "iv2sls: [0.42, 0.72, 162]"]]],
   ["a phone's name under another shape", "room", [["gmm: [0.5, 0.095, 78]", "gmm: [0.5, 0.17, 78]"]]],
   ["a phone's sky wider than the phone", "room", [["financial: [0.84, 0.095, 108]", "financial: [0.9, 0.095, 128]"]]],

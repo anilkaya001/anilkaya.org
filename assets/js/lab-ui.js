@@ -227,7 +227,7 @@
     const lit = Object.values(sky ? sky.light().stars : {}).filter((star) => star.lit).length, short = nameOf(m.active.topic), over = m.active.status === "completed";
     text("skySay", over ? (lit === SKILLS.length ? "Every star is lit." : "Every lesson is done.") : m.lessons && m.next ? "Next, " + within(m.next.title) + "." : "Nothing is lit yet.");
     text("dashboardSummary", m.placementGuided ? `Your ${m.placement.band} diagnostic result recommends ${short} first.`
-      : over ? "Recall keeps them lit." : m.lessons && m.next ? wayTo(m) : `Begin with ${short}, lesson ${m.active.firstOpen + 1}. Python runs in the page.`);
+      : over ? "Recall keeps them lit." : m.lessons && m.next ? wayTo(m) : `Begin with ${short}, lesson\u00a0${m.active.firstOpen + 1}. Python runs in the page.`);
     cta.href = hrefFor(m.active.topic, m.active.firstOpen);
     cta.textContent = `${verb(m.active)} ${short}${m.active.status === "completed" ? "" : ` · lesson ${m.active.firstOpen + 1}`}`;
     if (fresh) note.replaceChildren("Since last time", ...fresh.flatMap((part) => [" ", el("span", null, part)]));
@@ -493,6 +493,17 @@
     });
   }
 
+  function travel() {
+    const point = document.querySelector(".pill__here"), star = document.querySelector("#sky .sky-b-p");
+    if (!point || !star || !("onpageswap" in window)) return;
+    const wear = (on) => { point.style.viewTransitionName = on ? "none" : ""; star.style.viewTransitionName = on ? "site-here" : ""; star.style.opacity = on ? "1" : "0"; };
+    addEventListener("pageswap", (event) => {
+      const at = star.getBoundingClientRect();
+      if (event.viewTransition && at.width && at.top > 0 && at.bottom < innerHeight) wear(true);
+    });
+    addEventListener("pageshow", (event) => { if (event.persisted) wear(false); });
+  }
+
   function renderAll() {
     const section = $("academyDashboard");
     if (!section) return;
@@ -582,6 +593,7 @@
     if (initialized || !document.getElementById("account")) return;
     initialized = true;
     mountSky();
+    travel();
     text("skyList", "All " + SKILLS.length + " skills");
     text("coursesTitle", (NUMBER[META.length] || META.length) + " ideas");
     $("courseSearch")?.addEventListener("input", renderGrid);

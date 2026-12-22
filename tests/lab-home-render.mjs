@@ -7,6 +7,7 @@ import { launch } from "./lib/browser.mjs";
 import { COURSE_STAGE_BY_ID } from "../shared/stage-manifest.js";
 import { SKILL_BY_ID } from "../shared/skill-manifest.js";
 import { COURSE_TOPICS } from "../shared/course-seo.js";
+import { grown, NEW } from "./lib/sky-grown.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.join(HERE, ".."), ORIGIN = "https://example.test";
 const MIME = { ".css": "text/css", ".js": "text/javascript", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json", ".html": "text/html; charset=utf-8" };
@@ -58,8 +59,14 @@ function once(src, edits, where) {
   return out;
 }
 
+const SOON = `\n;(() => { ${readFileSync(path.join(HERE, "lib/sky-grown.mjs"), "utf8").replace(/export /g, "")}
+  const { courses, skills } = grown(window.TOPIC_META, window.SKILL_CATALOG);
+  window.TOPIC_META = courses; window.TOPIC_BY_ID = Object.fromEntries(courses.map((c) => [c.id, c])); window.SKILL_CATALOG = skills; window.SKILL_BY_ID = Object.fromEntries(skills.map((s) => [s.id, s]));
+  window.COURSE_STAGE_POINTS = Object.fromEntries(courses.map((c) => [c.id, Array(c.stages).fill(10)]));
+})();`;
+
 const browser = await launch();
-async function open(world = "fresh", { size = "d", patch = null, motion = false, api = null, seen = null, extra = null, wait = true } = {}) {
+async function open(world = "fresh", { size = "d", patch = null, motion = false, api = null, seen = null, extra = null, wait = true, soon = false } = {}) {
   const [width, height] = SIZES[size] || size, touch = width < 1000;
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, isMobile: touch, hasTouch: touch, reducedMotion: motion ? "no-preference" : "reduce", timezoneId: "Europe/Istanbul" });
   const page = await ctx.newPage(), errors = [];
@@ -80,6 +87,7 @@ async function open(world = "fresh", { size = "d", patch = null, motion = false,
     if (existsSync(path.join(ROOT, key)) && statSync(path.join(ROOT, key)).isDirectory()) key = path.join(key, "index.html");
     if (!existsSync(path.join(ROOT, key))) return r.fulfill({ status: 404, body: "" });
     const type = MIME[path.extname(key)] || "application/octet-stream";
+    if (soon && key === "assets/js/lab-suite.bundle.js") return r.fulfill({ status: 200, contentType: type, body: readFileSync(path.join(ROOT, key), "utf8") + SOON });
     return patch && patch[key] ? r.fulfill({ status: 200, contentType: type, body: once(readFileSync(path.join(ROOT, key), "utf8"), patch[key], key) }) : r.fulfill({ status: 200, contentType: type, path: path.join(ROOT, key) });
   });
   await page.goto(ORIGIN + "/lab/", { waitUntil: "load" });
@@ -93,6 +101,21 @@ const glow = (page, ids, r = 8) => page.evaluate(([list, r]) => {
   const cv = document.querySelector(".sky-cv"), g = cv.getContext("2d"), k = cv.width / cv.clientWidth, sky = window.Lab.sky.of(document.querySelector("#sky"));
   return list.map((id) => { const [x, y] = sky.at(id), n = Math.round(2 * r * k), d = g.getImageData(Math.round((x - r) * k), Math.round((y - r) * k), n, n).data, sum = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) for (let c = 0; c < 3; c++) sum[c] += d[i + c] * d[i + 3] / 255; return { light: sum[0] + sum[1] + sum[2], warm: sum[0] / Math.max(1, sum[2]) }; });
 }, [ids, r]);
+
+const ROOM = (least) => {
+  const out = [], W = innerWidth, H = innerHeight, box = (el) => el.getBoundingClientRect(), hit = (a, b, m = 0) => a.left < b.right + m && a.right > b.left - m && a.top < b.bottom + m && a.bottom > b.top - m, top = box(document.querySelector("#sky"));
+  if (document.documentElement.scrollWidth > W + 1) out.push(`the page is ${document.documentElement.scrollWidth} px wide`);
+  const words = [...document.querySelectorAll("#skyWords > *")].filter((e) => e.offsetParent && getComputedStyle(e).visibility !== "hidden" && box(e).height > 2).map(box), names = [...document.querySelectorAll(".sky-n")].filter((n) => Number(getComputedStyle(n).opacity) > 0.05), sky = window.Lab.sky.of(document.querySelector("#sky"));
+  for (const s of window.SKILL_CATALOG) { const [x, y] = sky.at(s.id), p = { left: top.left + x, right: top.left + x, top: top.top + y, bottom: top.top + y }; if (words.some((w) => hit(p, w, 5))) out.push(`${s.id} stands in the words`); if (p.left < 0 || p.right > W) out.push(`${s.id} stands outside`); }
+  names.forEach((n, i) => { const b = box(n); if (b.left < 0 || b.right > W) out.push(`${n.textContent} is cut`); if (words.some((w) => hit(b, w))) out.push(`${n.textContent} stands in the words`); names.slice(i + 1).forEach((o) => { if (hit(b, box(o))) out.push(`${n.textContent} and ${o.textContent}`); }); });
+  if (names.length < least) out.push(`${names.length} names`);
+  const foot = box(document.querySelector(".lb-foot"));
+  if (words.some((w) => w.bottom > foot.top + 12)) out.push("the words run into the paths");
+  const cta = box(document.querySelector("#heroPrimaryCta")), tabs = [...document.querySelectorAll(".pill")].map(box).find((b) => b.top > H / 2);
+  if (cta.height < 44 || cta.bottom > (tabs ? tabs.top : H) + 1 || cta.right > W) out.push(`the one control is off the first screen: ${Math.round(cta.bottom)}`);
+  for (const e of document.querySelectorAll("#skyPaths button, #skyList, .session-control select, .rows a, .rows button, #filterMore")) if (e.offsetParent && box(e).height < 43.5) out.push(`${e.id || e.textContent.slice(0, 20)} is ${box(e).height} px high`);
+  return out;
+};
 
 const CHECKS = {
   async words({ patch } = {}) {
@@ -156,6 +179,76 @@ const CHECKS = {
     if ((await texts(page, "skyNote"))[0] !== null) out.push("the news is told once");
     const again = await page.evaluate(() => window.IEWTStorage.skySeen());
     if (again.done.ols !== marks(20, 20) || again.level[ols[4]] !== 2) out.push("the sky remembers what it has shown");
+    out.push(...errors);
+    await ctx.close();
+    return out;
+  },
+
+  async dream({ patch } = {}) {
+    const out = [], watched = async (world) => {
+      const { page, ctx, errors } = await open(world, { patch, motion: true, wait: false });
+      const got = await page.evaluate(async () => {
+        const cv = document.querySelector(".sky-cv"), g = cv.getContext("2d", { willReadFrequently: true }), sky = window.Lab.sky.of(document.querySelector("#sky")), id = window.SKILL_CATALOG.find((s) => s.courseId === "gmm" && s.order === 4).id, t0 = performance.now();
+        const light = () => { const [x, y] = sky.at(id), k = cv.width / cv.clientWidth, d = g.getImageData(Math.round((x - 6) * k), Math.round((y - 6) * k), Math.round(12 * k), Math.round(12 * k)).data; let sum = 0; for (let i = 0; i < d.length; i += 4) sum += d[i] * d[i + 3] / 255; return sum; };
+        let most = 0;
+        do { await new Promise((r) => requestAnimationFrame(r)); most = Math.max(most, light()); } while ((sky.busy() || performance.now() - t0 < 600) && performance.now() - t0 < 12000);
+        await new Promise((r) => setTimeout(r, 200));
+        return { most, end: light(), busy: sky.busy() };
+      });
+      out.push(...errors);
+      await ctx.close();
+      return got;
+    };
+    checks += 3;
+    const first = await watched("fresh"), other = await watched("some");
+    if (!(first.most > 6 * first.end)) out.push(`a new reader sees the whole sky lit once, then dark: ${JSON.stringify(first)}`);
+    if (first.busy || other.busy) out.push("and the sky comes to rest");
+    if (!(other.most < 1.5 * other.end)) out.push(`a reader under way sees only what is lit: ${JSON.stringify(other)}`);
+    return out;
+  },
+
+  async links({ patch } = {}) {
+    const out = [], { page, ctx, errors } = await open("some", { patch });
+    const near = async (id) => { await page.evaluate((id) => document.querySelector(`[data-skill^="${id}."]`).click(), id); await settled(page); return page.evaluate(() => [...document.querySelectorAll(".sky-g-e")].map((e) => { const b = e.getBoundingClientRect(); return [e.textContent, b.left + b.width / 2, b.top + b.height / 2]; })); };
+    checks += 3;
+    const ends = await near("forecast"), names = ends.map((e) => e[0]);
+    if (!names.includes("Financial") || !names.some((n) => n === "Foundations" || n === "OLS") || names.some((n) => !["Foundations", "OLS", "Financial", "VAR", "Cointegration"].includes(n))) out.push(`a constellation names what it rests on and what it opens: ${names}`);
+    const go = ends.find((e) => e[0] === "Financial");
+    if (go) { await page.mouse.click(go[1], go[2]); await settled(page); }
+    const [note] = await texts(page, "skyNote");
+    if (!/^Financial, 1 of 7/.test(note || "")) out.push(`a press on the name goes there: ${note}`);
+    const lone = await page.evaluate(() => { const cv = document.querySelector(".sky-cv"), g = cv.getContext("2d"), sky = window.Lab.sky.of(document.querySelector("#sky")); let n = 0; for (const s of window.SKILL_CATALOG) { if (s.courseId === sky.focus()) continue; const [x, y] = sky.at(s.id); if (x < 4 || y < 4 || x > cv.clientWidth - 4 || y > cv.clientHeight - 4) continue; const k = cv.width / cv.clientWidth, d = g.getImageData(Math.round((x - 2) * k), Math.round((y - 2) * k), 4, 4).data; if (Math.max(...d.filter((v, i) => i % 4 === 3)) > 40) n++; } return n; });
+    if (lone) out.push(`one constellation stands alone in the close view: ${lone} other stars`);
+    out.push(...errors);
+    await ctx.close();
+    return out;
+  },
+
+  async flick({ patch } = {}) {
+    const out = [], { page, ctx, errors } = await open("some", { patch, size: "m" }), cdp = await ctx.newCDPSession(page);
+    const finger = async (points, step = 8) => { await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: points[0][0], y: points[0][1] }] }); for (const [x, y] of points.slice(1)) { await page.waitForTimeout(step); await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y }] }); } await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); };
+    const line = (x0, y0, x1, y1) => Array.from({ length: 9 }, (_, i) => [x0 + (x1 - x0) * i / 8, y0 + (y1 - y0) * i / 8]);
+    const on = () => page.evaluate(() => window.Lab.sky.of(document.querySelector("#sky")).focus());
+    const starAt = (id) => page.evaluate((id) => { const b = document.querySelector("#sky").getBoundingClientRect(), [x, y] = window.Lab.sky.of(document.querySelector("#sky")).at(id); return [b.left + x, b.top + y]; }, id);
+    checks += 5;
+    await finger(line(300, 250, 80, 256));
+    if ((await on()) !== null) out.push("a flick over the whole sky changes nothing");
+    await page.evaluate(() => document.querySelector("[data-skill^='mle.']").click());
+    await settled(page);
+    await finger(line(300, 250, 80, 256));
+    if ((await on()) !== "logit") out.push(`a flick to the left turns to the next course: ${await on()}`);
+    await page.waitForTimeout(100);
+    const third = Object.values(SKILL_BY_ID).find((s) => s.courseId === "logit" && s.order === 5).id, [x, y] = await starAt(third);
+    await finger([[x, y]]);
+    await page.waitForTimeout(250);
+    const [say] = await texts(page, "skySay");
+    if (say !== TITLE[third]) out.push(`a tap right after a flick counts: ${say}`);
+    await finger(line(80, 250, 300, 244));
+    if ((await on()) !== "mle") out.push(`to the right, the course before: ${await on()}`);
+    const top = await page.evaluate(() => scrollY);
+    await finger(line(200, 420, 206, 120), 16);
+    await page.waitForTimeout(500);
+    if ((await on()) !== "mle" || (await page.evaluate(() => scrollY)) < top + 120) out.push(`a finger that goes up scrolls the page: ${await page.evaluate(() => scrollY)}`);
     out.push(...errors);
     await ctx.close();
     return out;
@@ -285,21 +378,29 @@ const CHECKS = {
     for (const size of sizes) for (const world of worlds) {
       const { page, ctx, errors } = await open(world, { size, patch });
       checks++;
-      const faults = await page.evaluate(() => {
-        const out = [], W = innerWidth, H = innerHeight, box = (el) => el.getBoundingClientRect(), hit = (a, b, m = 0) => a.left < b.right + m && a.right > b.left - m && a.top < b.bottom + m && a.bottom > b.top - m, top = box(document.querySelector("#sky"));
-        if (document.documentElement.scrollWidth > W + 1) out.push(`the page is ${document.documentElement.scrollWidth} px wide`);
-        const words = [...document.querySelectorAll("#skyWords > *")].filter((e) => e.offsetParent && getComputedStyle(e).visibility !== "hidden" && box(e).height > 2).map(box), names = [...document.querySelectorAll(".sky-n")].filter((n) => Number(getComputedStyle(n).opacity) > 0.05), sky = window.Lab.sky.of(document.querySelector("#sky"));
-        for (const s of window.SKILL_CATALOG) { const [x, y] = sky.at(s.id), p = { left: top.left + x, right: top.left + x, top: top.top + y, bottom: top.top + y }; if (words.some((w) => hit(p, w, 5))) out.push(`${s.id} stands in the words`); if (p.left < 0 || p.right > W) out.push(`${s.id} stands outside`); }
-        names.forEach((n, i) => { const b = box(n); if (b.left < 0 || b.right > W) out.push(`${n.textContent} is cut`); if (words.some((w) => hit(b, w))) out.push(`${n.textContent} stands in the words`); names.slice(i + 1).forEach((o) => { if (hit(b, box(o))) out.push(`${n.textContent} and ${o.textContent}`); }); });
-        if (names.length !== 12) out.push(`${names.length} names`);
-        const foot = box(document.querySelector(".lb-foot"));
-        if (words.some((w) => w.bottom > foot.top + 12)) out.push("the words run into the paths");
-        const cta = box(document.querySelector("#heroPrimaryCta")), tabs = [...document.querySelectorAll(".pill")].map(box).find((b) => b.top > H / 2);
-        if (cta.height < 44 || cta.bottom > (tabs ? tabs.top : H) + 1 || cta.right > W) out.push(`the one control is off the first screen: ${Math.round(cta.bottom)}`);
-        for (const e of document.querySelectorAll("#skyPaths button, #skyList, .session-control select, .rows a, .rows button, #filterMore")) if (e.offsetParent && box(e).height < 43.5) out.push(`${e.id || e.textContent.slice(0, 20)} is ${box(e).height} px high`);
-        return out;
-      });
+      const faults = await page.evaluate(ROOM, 12);
       out.push(...faults.map((f) => `${size} ${world}: ${f}`), ...errors);
+      await ctx.close();
+    }
+    return out;
+  },
+
+  async soon({ patch, sizes = ["s", "m", "t", "d", "w"] } = {}) {
+    const out = [], { courses, skills } = grown(COURSE_TOPICS.map((t) => ({ ...t, stages: LESSONS[t.id].length })), Object.values(SKILL_BY_ID)), lessons = courses.reduce((n, c) => n + c.stages, 0);
+    for (const size of sizes) {
+      const { page, ctx, errors } = await open("some", { size, patch, soon: true });
+      checks += 3;
+      const got = await page.evaluate(() => ({ list: document.querySelector("#skyList").textContent, title: document.querySelector("#coursesTitle").textContent, cards: document.querySelectorAll("#labGrid .lb-idea").length, stills: document.querySelectorAll("#labGrid .sky-still, #labGrid [data-film='on']").length, lessons: document.querySelector("#figLessons").textContent, lit: document.querySelector("#figSkills").textContent, stops: document.querySelectorAll(".sky-s-i").length }));
+      const want = { list: `All ${skills.length} skills`, title: "Sixteen ideas", cards: courses.length, stills: courses.length, lessons: `79 of ${lessons}`, lit: `5 of ${skills.length}`, stops: skills.length };
+      if (JSON.stringify(got) !== JSON.stringify(want)) out.push(`${size}: the page counts what the catalogue gives: ${JSON.stringify(got)}`);
+      out.push(...(await page.evaluate(ROOM, size === "s" ? 11 : 14)).map((f) => `${size} grown: ${f}`));
+      for (const id of [...Object.keys(NEW), "ols"]) {
+        await page.evaluate((id) => document.querySelector(`[data-skill^="${id}."]`).click(), id);
+        await settled(page);
+        const near = await page.evaluate(() => { const sky = window.Lab.sky.of(document.querySelector("#sky")), tags = document.querySelectorAll(".sky-g-i").length; return { on: sky.focus(), tags }; });
+        if (near.on !== id || near.tags < 6) out.push(`${size} ${id}: ${JSON.stringify(near)} in the close view`);
+      }
+      out.push(...errors);
       await ctx.close();
     }
     return out;
@@ -377,16 +478,25 @@ const WRONG = [
   ["a sky that never rests", "light", { [SKY]: [["      if (more) wake();\n", "      wake();\n"]] }],
   ["news told on every visit", "news", { [UI]: [["if (!same) store().setSkySeen(now);", ""]] }],
   ["news counted as lessons only", "news", { [UI]: [["if (level > (seen.level[id] || 0)) stars.push", "if (false) stars.push"]] }],
+  ["a promise that is never shown", "dream", { [SKY]: [["dream = !Object.values(light.stars).some((s) => s.lit || s.done);", "dream = false;"]] }],
+  ["a promise to a reader under way", "dream", { [SKY]: [["dream = !Object.values(light.stars).some((s) => s.lit || s.done);", "dream = true;"]] }],
+  ["links without a name", "links", { [SKY]: [["        ends.push({ x, y, id: other });\n", "        continue;\n"]] }],
+  ["a name that leads nowhere", "links", { [SKY]: [["let id = end ? end.id : nearest", "let id = nearest"]] }],
+  ["other constellations in the close view", "links", { [SKY]: [["id !== on_ ? 1 - zoom : 1);", "id !== on_ ? 1 - 0.5 * zoom : 1);"]] }],
+  ["a flick that turns the wrong way", "flick", { [SKY]: [["turn(dx < 0 ? 1 : -1);", "turn(dx < 0 ? -1 : 1);"]] }],
+  ["a finger that cannot scroll", "flick", { [SKY]: [["if (grip.side < 1) return;", ""]] }],
   ["84 stops for the keyboard", "keys", { [SKY]: [["        b.tabIndex = -1;\n", "        b.tabIndex = 0;\n"]] }],
-  ["arrows that lose the row", "keys", { [SKY]: [['if (e.key === "ArrowDown") to = ofCourse[order[(row + 1) % order.length]][i]', 'if (e.key === "ArrowDown") to = ofCourse[order[(row + 1) % order.length]][0]']] }],
+  ["arrows that lose the row", "keys", { [SKY]: [['if (e.key === "ArrowDown") to = beside(1)[Math.min(i, beside(1).length - 1)]', 'if (e.key === "ArrowDown") to = beside(1)[0]']] }],
   ["Escape that leaves the reader in a course", "keys", { [UI]: [['event.key === "Escape" && !document', 'event.key === "Esc" && !document']] }],
   ["a twin without its first course", "twin", { [UI]: [["root.replaceChildren(...ORDERED.map((topic) => {\n      const skills", "root.replaceChildren(...ORDERED.slice(1).map((topic) => {\n      const skills"]] }],
   ["a keyboard that jumps up on a phone", "twin", { "lab/index.html": [['tabindex="-1" autofocus>84 skills', 'tabindex="-1">84 skills']] }],
   ["a path that is forgotten", "ways", { [UI]: [["    if (path) choosePath(path);\n", ""]] }],
-  ["a path without its line", "ways", { [SKY]: [["beam(part, 0.9 * big, 0.5, 0.62, \"ice\");", ""]] }],
+  ["a path without its line", "ways", { [SKY]: [["if (from < end) beam(line.slice(from, Math.min(end, s.from)), 0.9 * big, 0.5, 0.62, \"ice\");", ""]] }],
   ["pictures begun again", "library", { [UI]: [["if (!ideas.size) mountIdeas(grid);", "for (const s of grid.querySelectorAll(\".lb-still\")) s.replaceWith(s.cloneNode()); mountIdeas(grid);"]] }],
   ["a constellation behind the words", "room", { [UI]: [["keep: () => { const e = edge(); return tall() ? null : {", "keep: () => { const e = edge(); return true ? null : {"]] }, { sizes: ["t", "q"], worlds: ["long"] }],
   ["names under each other on a phone", "room", { [SKY]: [["forecast: [0.505, 0.35, 104]", "forecast: [0.36, 0.35, 104]"]] }, { sizes: ["m"], worlds: ["some"] }],
+  ["a sky that seats twelve", "soon", { [SKY]: [["if (ids.every((id) => sky.at[id])) return sky.at;", "return { ...Object.fromEntries(ids.map((id) => [id, [0.5, 0.5, 100]])), ...sky.at };"]] }, { sizes: ["d"] }],
+  ["totals written by hand", "soon", { [UI]: [["META.reduce((sum, topic) => sum + topic.stages, 0)", "365"]] }, { sizes: ["m"] }],
   ["names laid over each other in the close view", "close", { [SKY]: [["|| hits(r)) return;", ") return;"]] }, { sizes: ["m", "d"] }],
   ["a flight for a reader who asked for none", "calm", { [SKY]: [["if (instant || REDUCED.matches) { cam = b;", "if (instant) { cam = b;"]] }],
   ["another reader's words for a moment", "account", { [UI]: [["waiting = expected();", "waiting = false;"]] }],

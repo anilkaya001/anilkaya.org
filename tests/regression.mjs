@@ -748,7 +748,7 @@ try {
       owner: null,
       dashboardFocused: true,
     });
-    assert.match(await page.locator("#dashboardSummary").textContent(), /Begin with Foundations, lesson 1/);
+    assert.match(await page.locator("#dashboardSummary").textContent(), /Begin with Foundations, lesson\s1/);
     assert.match(await page.locator("#figLessons").textContent(), /^0 of 365$/);
     clean();
     await context.close();
