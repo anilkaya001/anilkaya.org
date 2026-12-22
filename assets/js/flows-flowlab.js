@@ -251,10 +251,10 @@
 
   const contractCols = (W, coarse) => [
     W >= 720 ? cell.rank() : null,
-    { ...cell.name({ min: 58, fr: 0.5, firm: W >= 1080 }), min: W < 460 ? 58 : 80, w: W >= 1080 ? "minmax(120px, 0.7fr)" : W < 460 ? "minmax(58px, 0.4fr)" : "minmax(80px, 0.4fr)" },
-    { k: "c", t: "Contract", l: true, min: 92, w: "minmax(92px, 0.6fr)", by: (r) => r.e + String(r.k).padStart(9, "0"), first: "asc", f: (n, r) => { put(n, shortOf(r)); n.title = labelOf(r); } },
-    { k: "prem", t: "Premium", min: 60, by: (r) => num(r.premC), f: (n, r) => put(n, money(r.premC)) },
-    { k: "voi", t: W < 460 ? "Over open" : "Volume over open", said: "Volume over open interest; the tick is one", min: W < 460 ? 58 : 116, w: W < 460 ? "58px" : "minmax(116px, 0.9fr)", by: (r) => num(r.ratios.voi), f: ratioCell },
+    { ...cell.name({ min: 58, fr: 0.5, firm: W >= 1080 }), min: W < 460 ? 58 : 80, lo: W < 460 ? 50 : 0, w: W >= 1080 ? "minmax(120px, 0.7fr)" : W < 460 ? "minmax(58px, 0.4fr)" : "minmax(80px, 0.4fr)" },
+    { k: "c", t: "Contract", l: true, min: 92, lo: 86, w: "minmax(92px, 0.6fr)", by: (r) => r.e + String(r.k).padStart(9, "0"), first: "asc", f: (n, r) => { put(n, shortOf(r)); n.title = labelOf(r); } },
+    { k: "prem", t: "Premium", min: 60, lo: 50, by: (r) => num(r.premC), f: (n, r) => put(n, money(r.premC)) },
+    { k: "voi", t: W < 460 ? "Over open" : "Volume over open", said: "Volume over open interest; the tick is one", min: W < 460 ? 58 : 116, lo: W < 460 ? 50 : 0, w: W < 460 ? "58px" : "minmax(116px, 0.9fr)", by: (r) => num(r.ratios.voi), f: ratioCell },
     { k: "ask", t: LAB.askShare, said: "Share of volume bought on the ask, as a range", min: 128, w: "minmax(128px, 0.9fr)", p: 1, by: (r) => num(r.ratios.askLo), f: askCell },
     { k: "vol", t: LAB.volume, min: 54, p: 3, by: (r) => num(r.vol), f: (n, r) => put(n, num(r.vol) === null ? null : F.num(r.vol)) },
     { k: "oi", t: LAB.openInterest, min: 72, p: 4, by: (r) => num(r.oi), f: (n, r) => put(n, num(r.oi) === null ? null : F.num(r.oi)) },
