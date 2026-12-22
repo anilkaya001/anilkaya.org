@@ -39,18 +39,18 @@
   }
 
   const make = () => { const shops = world(); return { shops, q: study(shops) }; };
-  const LO = 10.8, HI = 30.6, DLO = -1.5, DHI = 4.5, COUNT = ["No", "One", "Two", "Three", "Four", "Five"];
+  const LO = 9.2, HI = 33.4, DLO = -1.5, DHI = 4.6, COUNT = ["No", "One", "Two", "Three", "Four", "Five"];
 
   function plane(box, span = T) {
     const X = (t) => box.x + (t + 0.5) / span * box.w, Y = (v) => box.y + (HI - v) / (HI - LO) * box.h, D = (v) => box.y + (DHI - v) / (DHI - DLO) * box.h;
-    return { X, Y, D, w: box.phone ? 1.2 : box.W > 2000 ? 2.4 : 1.7, r: box.phone ? 2 : box.W > 2000 ? 4.6 : 3.2 };
+    return { X, Y, D, w: box.phone ? 1.2 : 1.7, r: box.phone ? 2 : 3.2, thread: box.phone ? 0.55 : 1, gap: box.phone ? 2.8 : 4.4 * (box.W > 1440 ? Math.min(1.7, box.W / 1440) : 1), on: box.phone ? 5 : box.W > 2000 ? 12 : 8 };
   }
   const run = (y, c, upto, up = 0) => { const pts = []; for (let t = 0; t <= Math.min(T - 1, Math.floor(upto)); t++) pts.push([c.X(t), c.Y(y[t] + up)]); const t = Math.floor(upto); if (t < T - 1 && upto > t) pts.push([mix(c.X(t), c.X(t + 1), upto - t), c.Y(mix(y[t], y[t + 1], upto - t) + up)]); return pts; };
   const at = (y, u) => { const t = Math.min(T - 1, Math.floor(u)); return t < T - 1 ? mix(y[t], y[t + 1], u - t) : y[t]; };
   function threads(p, s, c, upto, k, group, g) {
     p.as(group);
     const n = Math.ceil(upto);
-    s.shops.forEach((shop, i) => { if (shop.g !== g) return; for (let t = 0; t < n; t++) { const u = Math.min(1, upto - t); p.mark(c.X(t), c.Y(shop.y[t]), mix(c.X(t), c.X(t + 1), u), c.Y(mix(shop.y[t], shop.y[t + 1], u)), 0.5, k, 0, 0, 0, 0); } });
+    s.shops.forEach((shop, i) => { if (shop.g !== g) return; for (let t = 0; t < n; t++) { const u = Math.min(1, upto - t); p.mark(c.X(t), c.Y(shop.y[t]), mix(c.X(t), c.X(t + 1), u), c.Y(mix(shop.y[t], shop.y[t + 1], u)), 0.5 * p.z, k * c.thread, 0, 0, 0, 0); } });
   }
   function means(p, s, c, upto, o = {}) {
     const q = s.q, dots = (y, k, name) => { p.as(name); for (let t = 0; t <= upto + 1e-6; t++) p.point(c.X(t), c.Y(y[t]), { r: c.r * 0.72, k }); };
@@ -58,7 +58,7 @@
     if (o.b !== 0) { p.as("B").path(run(q.b, c, upto, o.lift || 0), { w: c.w * 0.85, k: 0.5 * (o.b === undefined ? 1 : o.b) }); p.as("dotB"); for (let t = 0; t <= upto + 1e-6; t++) p.point(c.X(t), c.Y(q.b[t] + (o.lift || 0)), { r: c.r * 0.6, k: 0.5 * (o.b === undefined ? 1 : o.b) }); }
   }
   function quartersAt(p, box, c, n = T, first = 0) { for (let t = first; t < n; t++) if (!box.phone || n === LAW || t % 2 === (n === T ? 1 : 0)) p.label("t" + t, c.X(t), box.foot, t === n - 1 && !box.phone ? "quarter " + (t + 1) : String(t + 1), { align: "c" }); }
-  const law = (p, box, c, k = 1, when = LAW) => { const x = (c.X(when - 1) + c.X(when)) / 2; p.as("law", { from: null }).beam(x, box.y + box.h * (1 - k), x, box.y + box.h, { tone: "amber", w: box.phone ? 0.8 : 1, k: 0.62 }); return x; };
+  const law = (p, box, x, k = 1, name = "the law", o = { from: null }) => { p.as("law", o).beam(x, box.y + box.h * (1 - k), x, box.y + box.h, { tone: "amber", w: box.phone ? 0.8 : 1, k: 0.62 }); if (k > 0.9) p.label("law", x + 9, box.y + 2, name, { tone: "amber", hot: true }); };
   const less = (v, d = 1) => fixed(Math.abs(v), d);
 
   const pictures = [
@@ -78,7 +78,7 @@
         p.as("own").path(run(me, c, s.walk), { w: c.w * 0.7, k: mix(0.75, 0.2, s.crowd) });
         means(p, s, c, LAW - 1, { a: s.crowd, b: s.other, lift: up });
         if (s.rung > 0) { p.as("rung", { from: null }); for (let t = 0; t < LAW; t++) { const k = clamp(s.rung * 1.8 - t * 0.16, 0, 1), y0 = c.Y(q.b[t] + up), y1 = c.Y(q.a[t]); p.beam(c.X(t), y0, c.X(t), mix(y0, y1, ease(k)), { w: box.phone ? 0.9 : 1.2, k: 0.42 * Math.min(1, Math.abs(q.gap - up) / 2 + 0.2) }); } }
-        if (s.other > 0.5) { p.label("a", c.X(LAW - 1), c.Y(q.a[LAW - 1]) - 14, "region A", { align: "r", up: true, hot: true }); p.label("b", c.X(LAW - 1), c.Y(q.b[LAW - 1] + up) + 12, "region B", { align: "r" }); }
+        if (s.other > 0.5) { const side = !box.phone, x = c.X(LAW - 1) + (side ? 26 : 0); p.label("a", x, c.Y(q.a[LAW - 1]) - (side ? 0 : 14), "region A", { align: side ? "l" : "r", mid: side, up: !side, hot: true }); p.label("b", x, c.Y(q.b[LAW - 1] + up) + (side ? 0 : 12), "region B", { align: side ? "l" : "r", mid: side }); }
         p.me(c.X(s.walk), c.Y(mix(at(me, s.walk), at(q.a, s.walk), s.join)));
       },
       touch: { key: "lift", min: 0, max: 8, step: 0.1, back: true, after: 5900, label: "Lift region B", hint: "Lift region B", text: (s) => "lifted by " + fixed(s.lift, 1), at: (s, box) => { const c = plane(box, LAW); return [c.X(LAW - 1), c.Y(s.q.b[LAW - 1] + s.lift)]; }, of: (x, y, s, box) => HI - (y - box.y) / box.h * (HI - LO) - s.q.b[LAW - 1] },
@@ -94,7 +94,7 @@
         quartersAt(p, box, c, s.span > 11.5 ? T : LAW);
         threads(p, s, c, s.go, 0.1, "threadA", 1); threads(p, s, c, s.go, 0.08, "threadB", 0);
         means(p, s, c, s.go);
-        if (s.law > 0) { const x = law(p, box, c, s.law); if (s.law > 0.9) p.label("law", x, box.y - 4, "the law", { align: "c", up: true, tone: "amber" }); }
+        if (s.law > 0) law(p, box, (c.X(LAW - 1) + c.X(LAW)) / 2, s.law);
         if (s.level > 0) for (const [y, g, name, tone] of [[q.a, q.gainA, "A", "up"], [q.b, q.gainB, "B", "white"]]) {
           const y0 = mean(y.slice(0, LAW)), y1 = mean(y.slice(LAW)), x0 = c.X(-0.3), xm = (c.X(LAW - 1) + c.X(LAW)) / 2, x1 = c.X(T - 0.7);
           p.as("level" + name, { from: null }).hairline(x0, c.Y(y0), mix(x0, x1, s.level), c.Y(y0), { k: 0.34 }).hairline(xm, c.Y(y1), mix(xm, x1, s.level), c.Y(y1), { k: 0.34 });
@@ -115,16 +115,16 @@
       draw(p, s, box) {
         const c = plane(box), q = s.q, path = q.path(s.bend), up = q.gap * s.lift, y = (t) => (t < LAW ? q.b[t] + up : mix(q.b[t] + up, path[t], s.lift));
         quartersAt(p, box, c);
-        threads(p, s, c, T - 1, 0.07, "threadA", 1); threads(p, s, c, T - 1, 0.05, "threadB", 0);
-        const x = law(p, box, c); p.label("law", x, box.y - 4, "the law", { align: "c", up: true, tone: "amber" });
+        threads(p, s, c, T - 1, 0.045, "threadA", 1); threads(p, s, c, T - 1, 0.035, "threadB", 0);
+        law(p, box, (c.X(LAW - 1) + c.X(LAW)) / 2);
         if (s.fill > 0) {
           p.as("effect", { from: null });
-          const gap = box.phone ? 2.8 : box.W > 2000 ? 6 : 4.4, x0 = c.X(LAW - 1), x1 = c.X(T - 1), end = mix(x0, x1, s.fill), all = Array.from({ length: T }, (_, t) => y(t));
-          for (let px = x0 + gap; px <= end; px += gap) { const u = LAW - 1 + (px - x0) / (x1 - x0) * (T - LAW), a = at(q.a, u), b = at(all, u), d = a - b; p.mark(px, c.Y(b), px, c.Y(a), box.phone ? 0.7 : 1, 0.12 + 0.5 * Math.min(1, Math.abs(d) / 4), 0.03 + 0.18 * Math.min(1, Math.abs(d) / 4), 0, d >= 0 ? 2 : 3, 0); }
+          const gap = c.gap, x0 = c.X(LAW - 1), x1 = c.X(T - 1), end = mix(x0, x1, s.fill), all = Array.from({ length: T }, (_, t) => y(t));
+          for (let px = x0 + gap; px <= end; px += gap) { const u = LAW - 1 + (px - x0) / (x1 - x0) * (T - LAW), a = at(q.a, u), b = at(all, u), d = a - b; p.mark(px, c.Y(b), px, c.Y(a), (box.phone ? 0.6 : 0.8) * p.z, 0.1 + 0.42 * Math.min(1, Math.abs(d) / 4), 0.02 + 0.14 * Math.min(1, Math.abs(d) / 4), 0, d >= 0 ? 2 : 3, 0); }
         }
         means(p, s, c, T - 1, { b: 0.7 });
         p.as("ghost", { from: "B" });
-        const dash = box.phone ? 5 : box.W > 2000 ? 12 : 8;
+        const dash = c.on;
         for (let t = 0; t < T - 1; t++) { const xa = c.X(t), ya = c.Y(y(t)), xb = c.X(t + 1), yb = c.Y(y(t + 1)); p.dash(xa, ya, xb, yb, { on: dash, off: dash * 0.75, w: box.phone ? 1 : 1.5, tone: "ice", k: 0.85 }); }
         if (s.lift > 0.9 && !s.held) p.label("ghost", c.X(T - 1), c.Y(y(T - 1)) + (box.phone ? 12 : 16), box.phone ? "without the law" : "region A without the law", { align: "r", tone: "ice" });
         p.me(c.X(T - 1), c.Y(q.a[T - 1]));
@@ -141,10 +141,10 @@
       draw(p, s, box) {
         const c = plane(box), q = s.q, zero = c.D(0), shift = (q.a[LAW - 1] - q.b[LAW - 1] - q.gap) * s.base, d = (t) => q.a[t] - q.b[t] - q.gap - shift, y = (t) => mix(c.Y(q.a[t]), c.D(d(t)), s.flat);
         quartersAt(p, box, c);
-        const x = law(p, box, c); p.label("law", x, box.y - 4, "the law", { align: "c", up: true, tone: "amber" });
-        p.as("ghost"); const g = (t) => mix(c.Y(q.b[t] + q.gap), zero, s.flat), dash = box.phone ? 5 : box.W > 2000 ? 12 : 8; for (let t = 0; t < T - 1; t++) p.dash(c.X(t), g(t), c.X(t + 1), g(t + 1), { on: dash, off: dash * 0.75, w: box.phone ? 0.8 : 1.1, tone: "ice", k: 0.62 });
-        p.label("zero", box.x, zero + 6, "no difference", { tone: "ice", k: s.flat });
-        if (s.open > 0) { p.as("span", { from: null }); for (let t = 0; t < T; t++) { if (t === LAW - 1) continue; const e = q.quarters[t], u = ease(clamp(s.open * 2 - t * 0.09, 0, 1)), on = e.lo > 0, k = t === s.n && s.held ? 0.7 : on ? 0.5 : 0.3; p.beam(c.X(t), mix(c.D(e.est), c.D(e.hi), u), c.X(t), mix(c.D(e.est), c.D(e.lo), u), { tone: on ? "up" : "white", w: box.phone ? 2 : box.W > 2000 ? 5 : 3.4, k: k * 0.8 }); } }
+        law(p, box, (c.X(LAW - 1) + c.X(LAW)) / 2);
+        p.as("ghost"); const g = (t) => mix(c.Y(q.b[t] + q.gap), zero, s.flat), dash = c.on; for (let t = 0; t < T - 1; t++) p.dash(c.X(t), g(t), c.X(t + 1), g(t + 1), { on: dash, off: dash * 0.75, w: box.phone ? 0.8 : 1.1, tone: "ice", k: 0.62 });
+        p.label("zero", box.x + box.w, zero + 7, "no difference", { align: "r", tone: "ice", k: s.flat });
+        if (s.open > 0) { p.as("span", { from: null }); for (let t = 0; t < T; t++) { if (t === LAW - 1) continue; const e = q.quarters[t], u = ease(clamp(s.open * 2 - t * 0.09, 0, 1)), on = e.lo > 0, k = t === s.n && s.held ? 0.7 : on ? 0.5 : 0.3; p.beam(c.X(t), mix(c.D(e.est), c.D(e.hi), u), c.X(t), mix(c.D(e.est), c.D(e.lo), u), { tone: on ? "up" : "white", w: box.phone ? 1.7 : 2.8, k: k * 0.8 }); } }
         p.as("A").path(Array.from({ length: T }, (_, t) => [c.X(t), y(t)]), { w: c.w * 0.7, k: mix(0.8, 0.26, s.flat) });
         p.as("dotA"); for (let t = 0; t < T; t++) p.point(c.X(t), y(t), { r: c.r * (t === LAW - 1 ? 0.8 : 1.15), k: t < LAW ? 0.62 : 0.85, tone: s.flat > 0.5 && q.quarters[t].lo > 0 ? "up" : "white" });
         p.me(c.X(s.n), y(s.n));
@@ -162,12 +162,11 @@
         const c = plane(box), q = s.q, d = s.d, end = d === LAW ? T : LAW, base = mean(q.a.slice(0, d)) - mean(q.b.slice(0, d)), v = (t) => q.a[t] - q.b[t] - base, lit = clamp((s.when - 5) * 1, 0, 1);
         quartersAt(p, box, c);
         const xs = (u) => (c.X(u - 1) + c.X(u)) / 2, x = xs(s.when);
-        p.as("law").beam(x, box.y, x, box.y + box.h, { tone: "amber", w: box.phone ? 0.8 : 1, k: 0.62 });
-        p.label("law", clamp(x, box.x + 40, box.x + box.w - 40), box.y - 4, d === LAW ? "the law" : "no law here", { align: "c", up: true, tone: "amber" });
+        law(p, box, x, 1, d === LAW ? "the law" : "no law here", {});
         p.as("ghost").hairline(box.x, c.D(0), box.x + box.w, c.D(0), { tone: "ice", k: 0.3 });
         const x0 = c.X(-0.3), xe = c.X(end - 0.7), h = c.D(s.e.est), tone = s.e.lo > 0 ? "up" : "white";
         p.as("before", { from: null }).beam(x0, c.D(0), xs(d), c.D(0), { w: box.phone ? 1.4 : 2, tone: "ice", k: 0.7 });
-        p.as("effect"); const gap = box.phone ? 2.8 : box.W > 2000 ? 6 : 4.4, n = Math.floor((xe - xs(d)) / gap); for (let i = 1; i <= n; i++) { const px = xs(d) + i * gap; p.mark(px, c.D(0), px, h, box.phone ? 0.7 : 1, 0.1 + 0.42 * Math.min(1, Math.abs(s.e.est) / 3), 0.02 + 0.14 * Math.min(1, Math.abs(s.e.est) / 3), 0, tone === "up" ? 2 : 0, 0); }
+        p.as("effect"); const gap = c.gap, n = Math.floor((xe - xs(d)) / gap); for (let i = 1; i <= n; i++) { const px = xs(d) + i * gap; p.mark(px, c.D(0), px, h, (box.phone ? 0.55 : 0.75) * p.z, 0.08 + 0.2 * Math.min(1, Math.abs(s.e.est) / 3), 0.01 + 0.03 * Math.min(1, Math.abs(s.e.est) / 3), 0, tone === "up" ? 2 : 0, 0); }
         p.as("after", { from: null }).beam(xs(d), h, xe, h, { w: box.phone ? 1.4 : 2, tone, k: 0.85 });
         p.as("dotA"); for (let t = 0; t < T; t++) p.point(c.X(t), c.D(v(t)), { r: c.r, k: t < LAW ? 0.6 : mix(0.1, 0.6, lit), tone: t >= d && t < end && tone === "up" ? "up" : "white" });
         p.me((xs(d) + xe) / 2, h);
