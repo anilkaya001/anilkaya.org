@@ -1239,7 +1239,7 @@
       if (seq !== SURF.seq || (SURF.view !== "surface" && !SURF.pair)) { SURF.load = null; return; }
       const api = window.FlowsUI && window.FlowsUI.tickerSurface;
       if (!api) { SURF.load = null; return; }
-      try { SURF.api = api.mount(host, surfaceInput()); } catch (e) { console.error("flows-ticker: surface mount failed", e); host.replaceChildren(mute(ST("unavailable", "The surface could not be drawn."), "Surface and terrain", 140)); }
+      try { SURF.api = api.mount(host, surfaceInput()); SURF.paired = SURF.pair; } catch (e) { console.error("flows-ticker: surface mount failed", e); host.replaceChildren(mute(ST("unavailable", "The surface could not be drawn."), "Surface and terrain", 140)); }
       SURF.load = null;
     });
   }
@@ -1333,6 +1333,7 @@
     if (range) range.hidden = view !== "price";
     if (reset) reset.hidden = view !== "surface" && !pair;
     railEl.hidden = !railRoom(view);
+    if (UI.luxName && SURF.api && SURF.paired !== pair) dropSurface();
     if (view === "surface" || pair) loadSurface();
     else { dropSurface(); b.replaceChildren(); }
     if (view === "response") loadResponse();
