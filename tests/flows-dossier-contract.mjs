@@ -669,7 +669,7 @@ function checkDossier(d, label, ticker = T) {
     }
   }
   ok(n > 100, "the unit table was checked on " + n + " numeric facts");
-  for (const [v, u, want] of [[4.52e12, "usd", "$4.52T"], [-0.0321, "fraction", "−3.21%"], [0.312, "vol", "31.2% annualised"], [1234567, "shares", "1.23M shares"], [1, "sessions", "1 session"], [189.5, "usd/share", "$189.50"]]) {
+  for (const [v, u, want] of [[4.52e12, "usd", "$4.52T"], [-0.0321, "fraction", "−3.21%"], [0.312, "vol", "31.2% annualised"], [1234567, "shares", "1.23M shares"], [1, "sessions", "1 session"], [189.5, "usd/share", "$189.50"], [341.525, "usd/share", "$341.53"], [-1.005, "ratio", "\u22121.01"], [0.285, "fraction", "28.5%"], [0.1475, "vol", "14.8% annualised"], [-0.004, "pct", "0.0%"]]) {
     eq(D.showValue(v, u), want, "showValue " + v + " as " + u);
   }
 }

@@ -1,0 +1,1 @@
+{"name": "zz-truth-learner3", "class": "W", "group": "shard", "timing": false, "medianS": 60, "timeoutS": 900, "shard": 1, "command": "node zz-truth3.mjs", "files": ["zz-truth3.mjs"], "covers": []}

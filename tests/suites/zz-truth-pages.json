@@ -1,0 +1,1 @@
+{"name": "zz-truth-pages", "class": "W", "group": "shard", "timing": false, "medianS": 60, "timeoutS": 900, "shard": 1, "command": "node zz-truth.mjs --part=pages", "files": ["zz-truth.mjs"], "covers": []}

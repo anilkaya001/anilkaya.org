@@ -27,3 +27,6 @@
 
 /assets/fonts-version.txt
   Cache-Control: public, max-age=3600
+
+/assets/data/flows-speculation.json
+  Content-Type: application/speculationrules+json

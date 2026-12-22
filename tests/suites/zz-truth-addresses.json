@@ -1,0 +1,1 @@
+{"name": "zz-truth-addresses", "class": "W", "group": "shard", "timing": false, "medianS": 60, "timeoutS": 900, "shard": 1, "command": "node zz-truth.mjs --part=addresses", "files": ["zz-truth.mjs"], "covers": []}

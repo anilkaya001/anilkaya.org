@@ -31,7 +31,7 @@ const quotes = await (async () => {
   await new Promise((resolve) => stub.listen(0, "127.0.0.1", resolve));
   return { state, base: `http://127.0.0.1:${stub.address().port}`, close: () => new Promise((resolve) => stub.close(resolve)) };
 })();
-const server = await startWorker({ extraVars: [`MARKET_QUOTE_ORIGIN:${quotes.base}`] });
+const server = await startWorker({ extraVars: [`MARKET_QUOTE_ORIGIN:${quotes.base}`, "FLOWS_SPECULATE:on"] });
 const base = server.baseURL;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const rawFetch = globalThis.fetch;
@@ -286,8 +286,15 @@ try {
     assert.equal((await response.text()).trim(), file, `${token}: the served token differs from the committed one`);
     assertSecurity(response, false);
   }
+  const rules = await fetch(base + `/assets/data/flows-speculation.json?v=${assetVersion}`);
+  assert.equal(rules.status, 200, "the page preparation rules are in the static bundle");
+  assert.equal(rules.headers.get("content-type"), "application/speculationrules+json", "a browser reads preparation rules only under their own type, which _headers sets");
+  assert.equal(rules.headers.get("cache-control"), "public, max-age=3600");
+  assertSecurity(rules, false);
+  for (const page of ["/", "/lab/", "/lab/ordinary-least-squares/", "/lab/review/", "/articles/"]) assert.equal((await fetch(base + page)).headers.get("speculation-rules"), `"/assets/data/flows-speculation.json?v=${assetVersion}"`, `${page}: the site's own pages say which documents a browser may fetch ahead`);
   const missing = await fetch(base + "/definitely-missing");
   assert.equal(missing.status, 404);
+  assert.equal(missing.headers.get("speculation-rules"), null, "a missing address says nothing about what comes next");
   assertSecurity(missing, true);
   const missingVersioned = await fetch(base + `/definitely-missing.js?v=${assetVersion}`);
   assert.equal(missingVersioned.status, 404);

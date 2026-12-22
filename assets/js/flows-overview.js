@@ -15,6 +15,7 @@
   }
   const { h, F, isNum, DASH, fmtSigned, fmtStamp, scoreStrip, glyph } = UI;
   const C = UI.chart;
+  const LX = UI.luxHome || null;
 
   const ans = (p) => (p && p.status !== "pending" ? p : null);
   const POP = { "aria-haspopup": "dialog", "aria-controls": "fxPop" };
@@ -23,7 +24,6 @@
   const BENTO = Boolean(stage && stage.hasAttribute("data-bento"));
   const ASSET = BENTO && UI.asset && typeof UI.asset.mark === "function" ? UI.asset : null;
   const markOf = (t) => (ASSET && t ? ASSET.mark(t, { size: 20 }) : null);
-  const coOf = (t) => (ASSET && t ? UI.h("span", { class: "hm-co", "data-t": t, title: ASSET.name(t) || null }, ASSET.name(t) || "") : null);
   if (!statusEl || (!verdictHost && !BENTO) || !stage || !hm || !pager) return;
   const fitOf = () => getComputedStyle(stage).getPropertyValue("--hm-fit").trim() || "flat";
 
@@ -262,8 +262,8 @@
     }
     trk.removeAttribute("title");
     const c = got.c, up = c[c.length - 1] >= c[0];
-    C.sparkline(trk, c, { height: 24, color: up ? "--up" : "--down",
-      label: d.t + ", daily close over the last " + c.length + " sessions to " + got.d + ", " + pct(c[c.length - 1] / c[0] - 1) });
+    const label = d.t + ", daily close over the last " + c.length + " sessions to " + got.d + ", " + pct(c[c.length - 1] / c[0] - 1);
+    C.sparkline(trk, c, { height: 24, color: up ? "--up" : "--down", label });
   }
 
   function loadPrices() {
@@ -291,12 +291,12 @@
       const t = String((row && row.t) || "");
       const deep = !knowsDeep || (row && row.dp === 1);
       const card = Boolean(t) && deep;
-      const name = h("span", { class: "hm-name cc-t" }, markOf(t), h("b", { class: "hm-t" }, t || DASH), coOf(t));
+      const name = h("span", { class: "hm-name cc-t" }, h("b", { class: "hm-t" }, t || DASH));
       const conv = isNum(row.cnv);
       const sub = h("span", { class: "hm-sub" },
         h("span", { class: "hm-prem", "data-tone": toneOf(row.netPrem) }, usdS(row.netPrem)),
-        h("span", { class: "hm-conv", title: "Conviction measures agreement in the published inputs, not a probability of profit." },
-          "conv " + (conv === null ? DASH : String(Math.round(conv)))));
+        h("span", { class: "hm-conv", title: "How far the published inputs agree. Not a probability of profit." },
+          "agree " + (conv === null ? DASH : String(Math.round(conv)))));
 
       const trk = h("span", { class: "hm-trk cc-trk", "aria-busy": "true" });
       const c = namesChg(t, row);
@@ -319,7 +319,7 @@
     into.append(UI.list(list, { visible: SHOW, label }));
   }
 
-  const nameSaid = (t, row, c, card) => t + ", score " + fmtSigned(row.s) + ", conviction " + (isNum(row.cnv) === null ? DASH : Math.round(row.cnv)) +
+  const nameSaid = (t, row, c, card) => t + ", score " + fmtSigned(row.s) + ", agreement " + (isNum(row.cnv) === null ? DASH : Math.round(row.cnv)) +
     ", price " + pct(c.v) + (c.live ? " today" : "") + ", net premium " + usd(row.netPrem) + (card ? ". Open the reader." : "");
   function namesChg(t, row) {
     const v = t ? focusRows([t])[0] : null;
@@ -539,7 +539,18 @@
         }),
       },
     ];
-    if (BENTO) { kpi("hmKpiBias", defs[0]); kpi("hmKpiBreadth", defs[1]); kpi("hmKpiPc", defs[3]); return; }
+    if (BENTO) {
+      kpi("hmKpiBias", defs[0]); kpi("hmKpiBreadth", defs[1]); kpi("hmKpiPc", LX ? { ...defs[3], tone: null } : defs[3]);
+      if (LX) {
+        const hist = pulse && pulse.totalsHistory && pulse.totalsHistory.pcVolume, run = arr(pulse && pulse.totals && pulse.totals.rows).map((r) => (isNum(r && r.callVol) > 0 && isNum(r.putVol) !== null ? r.putVol / r.callVol : null));
+        P.ivd.then((u) => {
+          const unit = u && u.units && u.units.tilt ? isNum(u.units.tilt[1]) : null;
+          LX.kpis({ bias: ptSilence ? null : pt, tilt: brSilence || !unit || !u.cols ? null : arr(u.cols.tilt).map((x) => (isNum(x) === null ? null : x / unit)),
+            bull: brSilence ? null : bull, bear: brSilence ? null : bear, flat: isNum(breadth.flat), pc: pcSilence ? null : { now: pc.now, mean: pc.mean, z: pc.z, sd: isNum(hist && hist.sd), run } });
+        });
+      }
+      return;
+    }
     into.append(UI.chips(defs.map(chip), "Session readings"));
   }
 
@@ -584,7 +595,7 @@
 
   function titleFor() {
     const m = UI.freshness.market();
-    const word = (pageDay() || m.expected) === m.today ? "Today" : "Last session";
+    const word = (pageDay() || (LX && !DAY.read && m.open ? m.today : m.expected)) === m.today ? "Today" : "Last session";
     if (word !== DAY.word) {
       DAY.word = word;
       const t = $("fxTitle");
@@ -602,8 +613,14 @@
     el.replaceChildren();
     if (day) {
       el.setAttribute("datetime", day);
-      el.textContent = dayLong(day);
+      const said = dayLong(day), cut = said.indexOf(", ") + 2;
+      if (LX && cut > 1) el.append(h("span", { class: "hx-wd" }, said.slice(0, cut)), said.slice(cut)); else el.textContent = said;
       delete el.dataset.empty;
+    } else if (LX) {
+      el.removeAttribute("datetime");
+      const slim = matchMedia("(max-width: 599px)").matches;
+      el.append(h("span", { class: "hx-said" }, quiet && quiet[0] === "pending" ? (slim ? "Not published" : "Not published yet") : slim ? "Not read" : "Could not be read"));
+      if (!quiet || quiet[0] !== "pending") el.append(h("button", { type: "button", class: "hx-again", onclick: () => location.reload() }, "Retry"));
     } else {
       el.removeAttribute("datetime");
       el.append("Session ", mark(quiet ? quiet[0] : "unavailable", "The session " + (quiet ? quiet[1] : "is unknown") + ".", "session"));
@@ -611,7 +628,7 @@
       el.dataset.said = "session " + (quiet ? quiet[1] : "unknown");
     }
     let note = $("hmBoardsDay");
-    if (DAY.boards && day && DAY.boards !== day) {
+    if (!LX && DAY.boards && day && DAY.boards !== day) {
       if (!note) { note = h("span", { class: "hm-boards-day", id: "hmBoardsDay" }); el.after(note); }
       note.textContent = "Boards from " + dayShort(DAY.boards);
     } else if (note) note.remove();
@@ -804,12 +821,11 @@
             "Cap-weighted tide: " + CAP_COPY[0], held ? held[1] : null, CAP_COPY[1]],
         };
       }),
-    }, glyph(def.g), h("span", null, word), when ? h("span", { class: "hm-pill-when" }, "· " + when) : null));
+    }, glyph(def.g), h("span", { class: "hm-pill-w" }, word), when ? h("span", { class: "hm-pill-when" }, h("span", { class: "hm-pill-dot" }, "· "), when) : null));
     return state;
   }
 
   let tideChart = null;
-  let tideDaily = null;
   let tideShown = null;
   let heroTide = null;
   const S = { pulse: null, regime: null, liveMkt: null, liveBreadth: null, boardsDay: null, market: null };
@@ -849,15 +865,18 @@
     capFit();
   }
   const hero = () => {
-    paintHero(heroTide = tideOf(S));
-    paintCap();
-    if (tideDaily) tideDaily.update();
+    heroTide = tideOf(S);
+    if (!LX) {
+      paintHero(heroTide);
+      paintCap();
+    }
     const was = pageDay();
     DAY.tide = heroTide ? isoDayOf(heroTide.session) : null;
     titleFor();
+    if (LX) { LX.tide(heroTide); LX.sectors(); }
     if (pageDay() !== was) {
       if (verdictArgs) paintVerdict(...verdictArgs);
-      patchNames();
+      if (LX) lowerPaint(); else patchNames();
     }
   };
 
@@ -1039,7 +1058,7 @@
       const resid = isNum(row.resid);
       const value = resid !== null ? resid : isNum(row.s);
       return UI.listRow({
-        primary: row.t || DASH, secondary: "conv " + (isNum(row.cnv) === null ? DASH : Math.round(row.cnv)),
+        primary: row.t || DASH, secondary: "agree " + (isNum(row.cnv) === null ? DASH : Math.round(row.cnv)),
         signed: resid !== null ? [h("small", { class: "hm-unit" }, "resid "), fmtSigned(resid, 4)] : fmtSigned(row.s), signedValue: value,
         cols: resid !== null ? "minmax(0,1fr) auto" : "minmax(0,1fr) 72px",
       });
@@ -1328,6 +1347,7 @@
   }
 
   function patchFocus(changed) {
+    if (LX) { LX.names(); return; }
     patchNames();
     const anchors = [...document.querySelectorAll("#ccMetals a[data-ticker], #ccLeaders a[data-ticker]")];
     if (!anchors.length) return;
@@ -1412,7 +1432,7 @@
     if (b.k === state + word + at) return;
     b.k = state + word + at;
     b.dataset.state = state;
-    b.replaceChildren(glyph(state === "live" ? "live" : "clock"), h("span", null, word), at ? h("span", { class: "hm-pill-when" }, "· " + at) : "");
+    b.replaceChildren(glyph(state === "live" ? "live" : "clock"), h("span", { class: at ? "hm-pill-w" : null }, word), at ? h("span", { class: "hm-pill-when" }, h("span", { class: "hm-pill-dot" }, "· "), at) : "");
   }
 
   function focusSilent(into, groups, what, pill) {
@@ -1448,7 +1468,7 @@
         h("div", { class: "ui-list hm-mrel", "data-more": "", role: "group", "aria-label": (g.label || lead.t) + " related" },
           g.tickers.filter((t) => t !== lead.t).map((t) => by.get(t)).map((v) => link(v, "ui-row hm-mrow", g.label, tick(v), chgOf(v), premOf(v)))));
     })));
-    for (const [sp, v] of sparks) sparkIn(sp, v, BENTO ? 26 : 44);
+    for (const [sp, v] of sparks) sparkIn(sp, v, 44);
     whenPill("ccMetalsWhen", all, "Metals");
   }
 
@@ -1470,7 +1490,7 @@
       const g = groups[at];
       const rows = focusRows(g.tickers);
       const n = Math.ceil(rows.length / 2);
-      const row = (v) => link(v, "ui-row hm-qrow", null, ASSET ? h("span", { class: "hm-tk", title: ASSET.name(v.t) || null, "data-t": v.t }, markOf(v.t), tick(v), coOf(v.t)) : tick(v), h("span", { class: "hm-qsp" }), h("span", { class: "hm-qpx" }, F.px(v.px)),
+      const row = (v) => link(v, "ui-row hm-qrow", null, tick(v), h("span", { class: "hm-qsp" }), h("span", { class: "hm-qpx" }, F.px(v.px)),
         chgOf(v), netCell(v, "hm-qnet"), h("span", { class: "hm-qiv" }, F.pct(v.iv30, 1)), ivdOf(v));
       body.setAttribute("aria-label", g.label || g.id);
       body.style.setProperty("--rows", String(n + 1));
@@ -1502,6 +1522,7 @@
   }
 
   function paintFocus() {
+    if (LX) { LX.names(); return; }
     patchNames();
     const a = document.activeElement;
     const q = a && a.closest && a.closest("#hmMetals, #hmLeaders") &&
@@ -1701,7 +1722,7 @@
     const meta = q(".hm-verdict-meta");
     if (q(".hm-verdict-meta time")) q(".hm-verdict-meta time").hidden = true;
     if (meta && !q(".hm-live")) meta.append(h("span", { class: "hm-live" }, h("i", { "aria-hidden": "true" }), h("span")));
-    if (q(".hm-live")) { q(".hm-live").lastChild.textContent = "Live \u00b7 " + F.time(n.to); q(".hm-live").title = nowSaid(n); }
+    if (q(".hm-live")) { q(".hm-live").lastChild.textContent = (LX ? "" : "Live \u00b7 ") + F.time(n.to); q(".hm-live").title = nowSaid(n); }
     if (q(".hm-verdict-src")) q(".hm-verdict-src").textContent = nowSaid(n);
     const again = NOW.key !== null;
     NOW.key = key;
@@ -1863,16 +1884,17 @@
   }
 
   function live(liveVol) {
+    let volNow = liveVol;
     stream();
     if (typeof UI.heartbeat !== "function") return;
     UI.heartbeat({
-      keys: ["market", "breadth", "strips", "focus", "news"], nightly: ["pulse", "focus"], page: "overview",
-      onBeat() { if (heroTide && heroTide.live) paintPill(heroTide); for (const k in FOCUS.pills) whenPill(k, ...FOCUS.pills[k]); nowRead(false); },
+      keys: LX ? ["market", "breadth", "strips", "focus", "news", "vol"] : ["market", "breadth", "strips", "focus", "news"], nightly: ["pulse", "focus"], page: "overview",
+      onBeat() { if (LX) LX.tide(heroTide); else if (heroTide && heroTide.live) paintPill(heroTide); for (const k in FOCUS.pills) whenPill(k, ...FOCUS.pills[k]); nowRead(false); },
       onChange(changed, fresh) {
         if (!Array.isArray(changed)) return;
         const has = (re) => changed.some((k) => re.test(String(k)));
-        const st = has(/strips/), fo = has(/^focus/), lf = has(/:focus/), mk = has(/market/), br = has(/breadth/), pu = has(/pulse/), nw = has(/news/);
-        const keys = [mk && "market", br && "breadth", st && "strips", st && "strips:series", lf && "focus"].filter(Boolean);
+        const st = has(/strips/), fo = has(/^focus/), lf = has(/:focus/), mk = has(/market/), br = has(/breadth/), pu = has(/pulse/), nw = has(/news/), vo = Boolean(LX) && has(/vol/);
+        const keys = [mk && "market", br && "breadth", st && "strips", st && "strips:series", lf && "focus", vo && "vol"].filter(Boolean);
         Promise.all([fo && loadRegion("/api/flows/focus"), pu && loadRegion("/api/flows/pulse"), keys.length && loadLive(keys), nw && loadRegion("/api/flows/news")]).then(([f, p, lk, n]) => {
           const l = lk || {};
           if (n) { R.news = mergeNews(n); paintNewsLater(); }
@@ -1880,13 +1902,14 @@
           if (l.strips && !(UI.rt && UI.rt.feeds("px"))) { FOCUS.strips = l.strips; FOCUS.streamed = false; }
           if (l["strips:series"]) FOCUS.series = l["strips:series"];
           if (l.focus) FOCUS.live = l.focus;
+          if (l.vol) volNow = l.vol;
           if (st || fo || lf) paintFocus();
           if (l.market) S.liveMkt = UI.rt && UI.rt.feeds("mk") ? UI.rt.market(l.market) : l.market;
           if (l.breadth) {
             if (!l.breadth.__ff && fresh && fresh["live:breadth"]) l.breadth.__ff = fresh["live:breadth"];
             S.liveBreadth = l.breadth;
-            paintVolLater(S.regime, liveVol, l.breadth);
           }
+          if (l.breadth || l.vol) paintVolLater(S.regime, volNow, S.liveBreadth);
           if (p) S.pulse = p;
           if (l.market || l.breadth || p) hero();
         });
@@ -1897,9 +1920,11 @@
   const R = {};
   const P = { lng: loadBoard("long"), sht: loadBoard("short"), lk: loadLive(["market", "vol", "breadth", "strips", "strips:series", "focus"]) };
   for (const [k, path, soon] of [["watch", "board?side=watch"], ["market", "market"], ["alerts", "flowalerts"], ["events", "events"], ["track", "scoretrack"],
-    ["ivd", "universe?cols=t,sec,chg,iv30p,ed,rd", true],
-    ["lean", "sector-premium"], ["news", "news"], ["pulse", "pulse"], ["regime", "regime", true], ["focus", "focus"]]) P[k] = loadRegion("/api/flows/" + path, soon);
+    ["ivd", LX ? "universe?cols=t,sec,chg,iv30p,ed,rd,tilt" : "universe?cols=t,sec,chg,iv30p,ed,rd", true],
+    ["lean", "sector-premium"], ["news", "news"], ["pulse", "pulse"], ...(LX ? [["days", "tide-daily", true], ["strip", "macro?part=strip", true]] : [["regime", "regime", true]]), ["focus", "focus"]]) P[k] = loadRegion("/api/flows/" + path, soon);
   for (const k in P) P[k] = P[k].then((v) => (R[k] = v));
+
+  if (LX) LX.wire({ S, R, FOCUS, ans, focusRows, ranked, poolCount, stampFor, pageDay, heroState, capOf, capHeld, capShown, capCover, CAP_COPY, openSheet, net: () => netNow });
 
   const fail = (error) => {
     statusEl.textContent = "The session could not be loaded. Refresh to try again." + (error && error.message ? " (" + error.message + ")" : "");
@@ -1911,8 +1936,10 @@
     if (below.fns) run(below.fns);
     else below.ask.set(key, run);
   };
-  const paintNewsLater = () => later("news", (b) => fill("ccNews", b.paintNews, R.news, index(R).cards, Date.now(), FOCUS.names));
-  const paintVolLater = (regime, liveVol, liveBreadth) => later("vol", (b) => b.paintVol(regime, liveVol, liveBreadth));
+  const paintNewsLater = () => LX ? LX.news() : later("news", (b) => fill("ccNews", b.paintNews, R.news, index(R).cards, Date.now(), FOCUS.names));
+  const paintVolLater = (regime, liveVol, liveBreadth) => {
+    if (LX) LX.vol(liveVol, regime); else later("vol", (b) => b.paintVol(regime, liveVol, liveBreadth));
+  };
   const homeKit = Object.freeze({
     $, ans, arr, rowsOf, cap1, capSaid, countSaid, sessionsSaid, disclose, POP, silent, hush, headMark, infoInto, table, big, gone, usd,
     earningsMark, nameNode, readerHref, toneOf, CROSS_SAID, CROSS_WORDS, NO_CARD_SAID, SHOW, LIST_MAX,
@@ -1951,7 +1978,7 @@
     ph.style.gridArea = getComputedStyle(mod).gridArea;
     ph.dataset.page = mod.dataset.page || "";
     mod.before(ph);
-    held = { mod, ph, expand, glance: mod.classList.contains("is-glance") };
+    held = { mod, ph, expand, glance: mod.classList.contains("is-glance"), from: LX ? document.activeElement : null };
     mod.setAttribute("data-sheet", "");
     mod.removeAttribute("data-row");
     mod.removeAttribute("data-strip");
@@ -1969,23 +1996,24 @@
   }
   sheet.addEventListener("close", () => {
     if (!held) return;
-    const { mod, ph, expand, glance } = held;
+    const { mod, ph, expand, glance, from } = held;
     held = null;
     mod.removeAttribute("data-sheet");
     if (glance) mod.classList.add("is-glance");
     glanceAria(mod);
     if (expand) expand(false);
     ph.replaceWith(mod);
+    if (from && from.isConnected && from !== document.body) from.focus({ preventScroll: true });
     scheduleFit(mod);
     netDecide();
   });
   function fit(mod) {
-    const body = fitBody(mod);
+    const body = LX ? null : fitBody(mod);
     if (!body || mod.classList.contains("fn-card") || !mod.getBoundingClientRect().height) return;
     const flat = fitOf() === "flat" || mod.hasAttribute("data-sheet") || mod.classList.contains("is-glance");
     mod.toggleAttribute("data-strip", !flat && mod.clientHeight < 96);
     mod.toggleAttribute("data-row", !flat && mod.clientHeight < 64);
-    const floor = mod.hasAttribute("data-strip") || (BENTO && mod.id === "hmNews") ? 1 : FIT_MIN;
+    const floor = mod.hasAttribute("data-strip") ? 1 : FIT_MIN;
     const more = body.querySelector(".hm-news-more");
     if (more) more.hidden = mod.classList.contains("is-glance") || (!mod.hasAttribute("data-sheet") && mod.clientHeight < NEWS_TALL);
     const lists = [...body.querySelectorAll(".ui-list, .hm-qlist, .hm-metals, ul, ol, tbody, [role=list]")].filter((l) => l.children.length > floor && !l.closest("[hidden], [data-nofit]"));
@@ -2039,9 +2067,11 @@
   }
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { for (const mod of tiles()) scheduleFit(mod); });
 
-  const heroOpen = h("button", { type: "button", class: "hm-open hm-hero-open", "aria-haspopup": "dialog", "aria-label": "Open Market tide" }, "Open");
-  heroOpen.addEventListener("click", () => openSheet($("hmHero")));
-  $("hmHero").append(heroOpen);
+  if (!LX) {
+    const heroOpen = h("button", { type: "button", class: "hm-open hm-hero-open", "aria-haspopup": "dialog", "aria-label": "Open Market tide" }, "Open");
+    heroOpen.addEventListener("click", () => openSheet($("hmHero")));
+    $("hmHero").append(heroOpen);
+  }
 
   if (heroId && typeof ResizeObserver === "function") {
     let asked = 0;
@@ -2050,7 +2080,7 @@
   if (heroId && document.fonts && document.fonts.ready) document.fonts.ready.then(capFit);
 
   const tidePlot = $("hmTide");
-  if (tidePlot && typeof ResizeObserver === "function") {
+  if (!LX && tidePlot && typeof ResizeObserver === "function") {
     let drawn = 0;
     new ResizeObserver(() => {
       if (!tideChart || !tideOpts) return;
@@ -2061,33 +2091,14 @@
       tideChart.set(tideOpts);
     }).observe(tidePlot);
   }
-  const tideSeg = $("hmTideSeg"), tideDay = $("hmTideD"), heroBox = $("hmHero");
-  if (BENTO && tideSeg && tideDay && heroBox && tidePlot && UI.defer) {
-    let own = false;
-    const view = (daily) => {
-      heroBox.dataset.tide = daily ? "daily" : "session";
-      tidePlot.hidden = daily;
-      tideDay.hidden = !daily;
-      if (daily && !tideDay.firstChild && hush(tideDay, "pending", "The daily tide loads a moment after the page.", "daily tide", 96)) tideDay.firstChild.setAttribute("data-loading", "");
-      if (daily && tideDaily) tideDaily.update();
-    };
-    const pick = UI.segmented("Tide view", [{ label: "Session" }, { label: "Daily" }], (i) => { own = true; view(i === 1); }, 0);
-    tideSeg.append(pick);
-    UI.defer("home-tide", { when: "idle", el: tideDay, label: "The daily tide" }).then(() => {
-      const T = window.FlowsUI.homeTide;
-      if (!T || tideDaily) return;
-      const running = () => (heroTide && heroTide.live && isoDayOf(heroTide.session) && lastOf(heroTide.net) !== null ? { d: heroTide.session, net: lastOf(heroTide.net) } : null);
-      tideDaily = T.mount(tideDay, { running, onState: (st) => { if (st === "ok" && !own && pick.index() === 0) { pick.pick(1); view(true); } } });
-    });
-  }
 
   const PAGES = ["now", "flow", "names", "glance"];
   const PAGE_WORD = { now: "Now", flow: "Flow", names: "Names", glance: "Glance" };
-  const VIEW_PAGE = { session: "now", flow: "flow", names: "names", focus: "glance", moves: "glance", calendar: "glance" };
+  const VIEW_PAGE = { session: "now", flow: "flow", names: "names", focus: LX ? "names" : "glance", moves: "glance", calendar: "glance" };
   const VIEW_FIRST = { session: "hmHero", flow: "hmNet", names: "hmBull", focus: "hmLeaders", moves: "hmChg", calendar: "hmEvents" };
   let fitNow = "", page = "now", lowerAsked = false;
   const askLower = () => {
-    if (lowerAsked || !UI.defer) return;
+    if (LX || lowerAsked || !UI.defer) return;
     lowerAsked = true;
     UI.defer("home-below", { when: "visible", el: $("hmChg"), label: "The lower modules" });
   };
@@ -2103,7 +2114,6 @@
     }
     for (const m of stage.children) m.inert = fitNow === "s" && m.dataset.page !== page;
     if (fitNow === "s" && page === "glance") askLower();
-    if (BENTO && fitNow === "s" && page === "now") askLower();
     if (!quiet) { try { history.replaceState(null, "", "#page=" + page); } catch (error) { void error; } }
     if (fitNow === "s") netDecide();
   }
@@ -2120,7 +2130,7 @@
     turn(PAGES[(to + PAGES.length) % PAGES.length], true);
   });
   let swipe = null;
-  stage.addEventListener("pointerdown", (ev) => { swipe = fitNow === "s" && !ev.target.closest("canvas, input, button, a") ? { id: ev.pointerId, x: ev.clientX, y: ev.clientY } : null; });
+  stage.addEventListener("pointerdown", (ev) => { swipe = fitNow === "s" && !ev.target.closest("canvas, input, button, a, .hx-scrub, .hx-strip") ? { id: ev.pointerId, x: ev.clientX, y: ev.clientY } : null; });
   stage.addEventListener("pointerup", (ev) => {
     if (!swipe || swipe.id !== ev.pointerId) return;
     const dx = ev.clientX - swipe.x, dy = ev.clientY - swipe.y;
@@ -2148,7 +2158,7 @@
     }
     if (body && !m.hasAttribute("data-sheet")) body.inert = on;
   }
-  const fitGlance = (m) => (fitNow === "s" ? m.dataset.page === "glance" && m.classList.contains("hm-mod") : fitNow === "m" && m.id === "hmNet");
+  const fitGlance = (m) => !LX && (fitNow === "s" ? m.dataset.page === "glance" && m.classList.contains("hm-mod") : fitNow === "m" && m.id === "hmNet");
   function applyFit() {
     const f = fitOf();
     if (f === fitNow) return;
@@ -2171,7 +2181,7 @@
 
   const netHost = $("hmNetHost");
   let netNow = null, netIn, netMode = null, netTimer = 0, netTok = 0;
-  const NET_3D = { w: 640, h: 340 }, NETMAP_MIN = { w: 260, h: 180 }, NET_CHROME = 44;
+  const NET_3D = { w: 640, h: 340 }, NETMAP_MIN = { w: 260, h: 180 }, NET_CHROME = 44, BEAM_H = 112;
   const netSend = () => {
     if (!netNow || netIn === undefined) return;
     const rows = netIn && Array.isArray(netIn.rows) ? netIn.rows : null;
@@ -2189,14 +2199,15 @@
     const sheeted = Boolean(netHost.closest("[data-sheet]")), flat = fitOf() === "flat";
     if (!sheeted && fitNow === "s" && netCard.dataset.page !== page) return null;
     if (!sheeted && fitGlance(netCard)) return "glance";
+    if (LX) return netHost.clientWidth >= NETMAP_MIN.w && netHost.clientHeight >= BEAM_H ? "beam" : "glance";
     const w = sheeted || flat ? netHost.clientWidth : netCard.clientWidth;
     const hh = sheeted || flat ? netHost.clientHeight : netCard.clientHeight - NET_CHROME;
     if (w >= NET_3D.w && (flat || hh >= NET_3D.h)) return "3d";
     if (w >= NETMAP_MIN.w && (flat || hh >= NETMAP_MIN.h)) return "map";
     return "glance";
   };
-  const netLoad = (mode) => UI.defer("home-net", { when: "visible", el: netHost, label: "The flow network" })
-    .then(() => (mode === "map" ? UI.defer("home-netmap", { when: "now", el: netHost, label: "The flow network" }) : null));
+  const netLoad = (mode) => UI.defer("home-net", { when: LX ? "now" : "visible", el: netHost, label: "The flow network" })
+    .then(() => (mode === "beam" ? UI.defer("home-netbeam", { when: "now", el: netHost, label: "The flow network" }) : mode === "map" ? UI.defer("home-netmap", { when: "now", el: netHost, label: "The flow network" }) : null));
   function netApply() {
     if (!netHost || !UI.defer) return;
     const want = netWant();
@@ -2215,8 +2226,9 @@
       if (netNow) { netNow.destroy(); netNow = null; }
       netHost.classList.remove("is-slot", "is-quiet");
       netMode = want;
-      if (want === "3d") netNow = api.net.mount(netHost, netHost.dataset.ambient === "1" ? { ambient: true, fit: true, universe: P.ivd } : { fit: true, universe: P.ivd });
-      else if (api.netMap) { netNow = api.netMap.mount(netHost, BENTO ? { narrow: 480 } : {}); netSectors(netNow); }
+      if (want === "beam" && api.netBeam) { netNow = api.netBeam.mount(netHost, { open: () => openSheet(netCard) }); netSectors(netNow); }
+      else if (want === "3d") netNow = api.net.mount(netHost, netHost.dataset.ambient === "1" ? { ambient: true, fit: true, universe: P.ivd } : { fit: true, universe: P.ivd });
+      else if (api.netMap) { netNow = api.netMap.mount(netHost, {}); netSectors(netNow); }
       netSend();
     });
   }
@@ -2265,6 +2277,7 @@
   }
 
   function lists() {
+    if (LX) { LX.boards(); return; }
     const { lng, sht } = R;
     const { bull, bear } = index(R);
     for (const [id, subId, payload, rows, label, all, route] of [
@@ -2359,21 +2372,31 @@
   });
 
   when(["market"], ({ lng, sht, market }) => {
-    paintMeta(null, $("ccMetaScreened"), [lng, sht], market);
+    if (!LX) paintMeta(null, $("ccMetaScreened"), [lng, sht], market);
     neuronComputed(ans(market));
   });
   when(["market", "alerts", "pulse"], ({ lng, sht, market, alerts, pulse }) => paintVerdict(verdictHost, lng, sht, market, alerts, pulse));
   when(["pulse", "regime", "lk", "market"], ({ lng, sht, pulse, regime, lk, market }) => {
     Object.assign(S, { pulse, regime, liveMkt: lk.market, liveBreadth: lk.breadth, boardsDay: boardsRead(lng, sht).date, market });
     hero();
-    paintVolLater(regime, lk.vol, lk.breadth);
+    const v = LX && ans(lk.vol);
+    if (!LX || v) paintVolLater(regime, lk.vol, lk.breadth);
+    if (LX && (!v || !v.index || !heroTide || (heroTide.zeroLast ?? null) === null)) loadRegion("/api/flows/regime", true).then((night) => { S.regime = night; hero(); paintVolLater(night, lk.vol, lk.breadth); });
   });
+  const lowerPaint = () => { LX.boards(); LX.changed(); LX.reporting(UI.freshness.market().today); LX.near(); LX.strip(); };
+  if (LX) {
+    when(["days"], hero);
+    when(["strip"], LX.strip);
+    when(["track"], LX.changed);
+    when(["track", "watch"], LX.near);
+  }
 
-  when(["track", "events"], ({ track }) => later("chg", (b) => {
+  when(["track", "events"], ({ track }) => LX || later("chg", (b) => {
     const { cards, evBy, boardBy } = index(R);
     fill("ccChgNote", b.paintChanged, track, cards, evBy, boardBy);
   }));
   when(["b", "track"], ({ track }) => {
+    if (LX) return;
     const trk = readTrack(ans(track));
     for (const d of drawn) trackInto(d, trk);
     drawStrips();
@@ -2415,7 +2438,7 @@
   when(["b", "events"], ({ events }) => {
     const { evBy } = index(R);
     for (const { t, row, name } of drawn) name.append(earningsMark(row, evBy.get(t)) || "");
-    later("events", (b) => fill("ccEvents", b.paintEvents, events));
+    if (LX) LX.reporting(UI.freshness.market().today); else later("events", (b) => fill("ccEvents", b.paintEvents, events));
     const rows = ans(events) && Array.isArray(events.rows) ? events.rows : null;
     const inWindow = isNum(events && events.inWindow);
     const shown = rows && Math.min(rows.length, LIST_MAX);
@@ -2424,7 +2447,7 @@
     setRailCount("events", ans(events) ? inWindow : null);
   });
 
-  when(["lean"], ({ lean }) => fill("ccLean", paintLean, lean, $("ccLeanSeg")));
+  when(["lean"], ({ lean }) => { if (LX) LX.sectors(); else fill("ccLean", paintLean, lean, $("ccLeanSeg")); });
   when(["news"], paintNewsLater);
 
   when(["watch"], ({ watch }) => {
@@ -2438,13 +2461,4 @@
   });
 
   when(Object.keys(P), ({ lk }) => live(lk.vol));
-
-  if (ASSET) ASSET.load().then(() => {
-    for (const n of document.querySelectorAll(".hm-co[data-t], .hm-tk[data-t]")) {
-      const named = ASSET.name(n.dataset.t);
-      if (!named) continue;
-      n.title = named;
-      if (n.classList.contains("hm-co") && n.textContent !== named) n.textContent = named;
-    }
-  });
 })();

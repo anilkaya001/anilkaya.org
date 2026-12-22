@@ -3,7 +3,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { launch } from "./lib/browser.mjs";
-import { openMarket, alertsFixture, universeFixture, NAMES } from "./lib/market-fixtures.mjs";
+import * as PAGES from "../shared/flows-pages.js";
+import { alertsFixture, universeFixture, NAMES } from "./lib/market-fixtures.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 let checks = 0;
@@ -243,6 +244,55 @@ async function focusFaults(page, id, viewport) {
 }
 
 const browser = await launch();
+const MIME = { ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png" };
+const KEEPER = "/assets/js/flows-focus-keep.js";
+const CONTROL = "/assets/js/flows-popout.js", HOST_CSS = "body[data-flows-page=\"network\"] .flows-main { display: flex; flex-direction: column; height: 100dvh; min-height: 0; box-sizing: border-box; } .pn { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 12px; } .pn-head { flex: none; margin: 0; } .pn-mod { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; } .pn-mod > .ui-mod-h { flex: none; } .pn-host { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; } .pn-host > .nm { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; } .pn-host .nm-bar, .pn-host .nm-read, .pn-host .nm-legend { flex: none; } .pn-host .nm-stage { flex: 1 1 auto; min-height: 0; } .mk-pop { margin-inline-start: 8px; padding: 4px 12px; border: 1px solid var(--label-3); border-radius: 999px; background: none; color: var(--label-1); font: inherit; font-size: 12px; line-height: 1.2; cursor: pointer; } a.mk-pop { display: inline-flex; align-items: center; text-decoration: none; } .mk-pop[hidden] { display: none; } .mk-pop:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; } @media (pointer: coarse) { .mk-pop { min-width: 44px; min-height: 44px; } }";
+const HOST_JS = `(() => {
+  "use strict";
+  const host = document.getElementById("mkNet"), get = (p) => fetch(p).then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); });
+  const load = (src) => new Promise((done, lost) => { const s = document.createElement("script"); s.src = src; s.onload = done; s.onerror = lost; document.head.append(s); });
+  load("/assets/js/flows-net.js").then(() => load("/assets/js/flows-net-map.js")).then(() => get("/api/flows/universe?cols=t,sec")).then((sectors) => {
+    const map = window.FlowsUI.netMap.mount(host, { sectors });
+    get("/api/flows/flowalerts").then((a) => { if (a.status === "pending") map.take(null, { state: "pending", reason: "The pipeline has not published the flagged windows yet." }); else map.take(a, { state: "ok" }); }).catch((e) => map.take(null, { state: "unavailable", reason: "The flagged windows could not be loaded (" + e.message + ")." }));
+  });
+})();`;
+function hostPage() {
+  const html = PAGES.networkPage({ username: "test" }), from = html.indexOf('<div class="pn'), to = html.indexOf('<i hidden data-defer="net"');
+  if (from < 0 || to < from || !html.includes("</head>")) throw new Error("the page the host is cut from moved");
+  return html.slice(0, from).replace("</head>", '<link rel="stylesheet" href="/assets/css/flows-net-map.css"><style>' + HOST_CSS + "</style></head>")
+    + '<div class="pn" id="pn"><header class="flows-head pn-head"><h1 id="fxTitle">Flow network</h1></header><section class="ui-card ui-mod pn-mod" id="pnNet" aria-labelledby="pnNetT"><header class="ui-mod-h"><h2 class="ui-mod-t" id="pnNetT">Flagged premium</h2><span class="ui-mod-sp"></span></header><div class="pn-host" id="mkNet"></div></section></div>'
+    + html.slice(to).replace(/<i hidden data-defer=[^>]*><\/i>/g, "");
+}
+
+async function openMap(browser, { viewport = { width: 1440, height: 820 }, coarse = false, alerts = alertsFixture(), universe = universeFixture(), alertsStatus = 200, patch = null } = {}) {
+  const context = await browser.newContext({ viewport, hasTouch: coarse, isMobile: coarse, reducedMotion: "no-preference" }), page = await context.newPage(), errors = [], json = (route, body, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+  page.on("pageerror", (e) => errors.push(String(e)));
+  const html = hostPage();
+  await page.routeWebSocket(/\/api\/rt\/ws/, (ws) => ws.close({ code: 4011, reason: "off" }));
+  await page.route("**/*", async (route) => {
+    const u = new URL(route.request().url());
+    if (u.pathname === KEEPER) return route.fulfill({ body: "", contentType: MIME[".js"] });
+    if (u.pathname === CONTROL) return route.fulfill({ body: HOST_JS, contentType: MIME[".js"] });
+    if (u.pathname.startsWith("/assets/")) {
+      const f = path.join(ROOT, u.pathname);
+      if (!fs.existsSync(f)) return route.fulfill({ status: 404, body: "" });
+      const edits = (patch && patch[u.pathname]) || [];
+      if (!edits.length) return route.fulfill({ path: f, contentType: MIME[path.extname(f)] || "application/octet-stream" });
+      let src = fs.readFileSync(f, "utf8");
+      for (const [from, to] of edits) { if (!src.includes(from)) throw new Error("mutant anchor missing: " + from); src = src.replaceAll(from, to); }
+      return route.fulfill({ body: src, contentType: MIME[path.extname(f)] });
+    }
+    if (u.pathname.startsWith("/api/rt/")) return json(route, { error: { code: "rt_off", message: "off" } }, 404);
+    if (u.pathname === "/api/flows/flowalerts") return json(route, alertsStatus === 200 ? alerts : {}, alertsStatus);
+    if (u.pathname === "/api/flows/universe") return json(route, universe);
+    if (u.pathname.startsWith("/api/")) return json(route, { status: "pending", rows: [] });
+    if (u.pathname.startsWith("/flows/")) return route.fulfill({ contentType: "text/html; charset=utf-8", body: html });
+    return route.fulfill({ status: 404, body: "" });
+  });
+  await page.goto("https://example.test/flows/network/");
+  await page.waitForFunction(() => { const own = window.FlowsUI && window.FlowsUI.netMap && window.FlowsUI.netMap.of(document.getElementById("mkNet")); return own && document.querySelector("#mkNet .nm-chip, #mkNet .nm-empty"); }, null, { timeout: 20000 });
+  return { context, page, errors };
+}
 const ALERTS = alertsFixture({ n: 170, seed: 23 });
 const EXP = expectedOf(ALERTS);
 const TOP_NAME = [...EXP.byName.entries()].sort((a, b) => b[1] - a[1])[0][0];
@@ -684,8 +734,7 @@ async function stable(page) {
 }
 
 async function open(opts = {}) {
-  const r = await openMarket(browser, { alerts: ALERTS, ...opts });
-  await r.page.click("#mkT-network");
+  const r = await openMap(browser, { alerts: ALERTS, ...opts });
   await r.page.waitForSelector("#mkNet .nm-chip, #mkNet .nm-empty", { timeout: 20000 });
   await r.page.waitForTimeout(400);
   return r;
@@ -867,8 +916,7 @@ for (const [w, h] of [[1440, 820], [1024, 768]]) {
     [{ alerts: { ...ALERTS, rows: [] } }, /Nothing flagged/, /quiet market/, "an empty read"],
   ];
   for (const [opts, a, b, name] of cases) {
-    const { context, page } = await openMarket(browser, opts);
-    await page.click("#mkT-network");
+    const { context, page } = await openMap(browser, opts);
     await page.waitForSelector("#mkNet .nm-empty", { timeout: 15000 });
     const said = await page.evaluate(() => document.querySelector("#mkNet .nm-empty").textContent);
     ok(a.test(said) && b.test(said), `${name} says what it is, with its reason: ${said.slice(0, 80)}`);
@@ -940,9 +988,8 @@ NEW_MUTANTS.push(
 );
 
 async function mutantFails(name, edits) {
-  const { context, page } = await openMarket(browser, { alerts: ALERTS, patch: { [MAP]: edits } });
+  const { context, page } = await openMap(browser, { alerts: ALERTS, patch: { [MAP]: edits } });
   try {
-    await page.click("#mkT-network");
     await page.waitForSelector("#mkNet .nm-chip, #mkNet .nm-empty", { timeout: 20000 });
     await page.waitForTimeout(400);
     const bad = await audit(page, EXP, name);
@@ -981,8 +1028,7 @@ for (const [name, edits] of [
   ["the Show all dialog has no auto margin", [[".nm-dlg { margin: auto; ", ".nm-dlg { "]]],
   ["the Show all dialog is translucent", [["background: var(--mat-opaque); color: var(--label-1); padding: 0; }", "background: var(--fill-1); color: var(--label-1); padding: 0; }"]]],
 ]) {
-  const { context, page } = await openMarket(browser, { alerts: ALERTS, patch: { "/assets/css/flows-net-map.css": edits } });
-  await page.click("#mkT-network");
+  const { context, page } = await openMap(browser, { alerts: ALERTS, patch: { "/assets/css/flows-net-map.css": edits } });
   await page.waitForSelector("#mkNet .nm-chip", { timeout: 20000 });
   await page.click("#mkNet .nm-seg button[data-view='table']");
   await page.click("#mkNet .nm-stage .nm-link");
@@ -992,9 +1038,8 @@ for (const [name, edits] of [
 }
 
 for (const [name, edits, fn] of NEW_MUTANTS) {
-  const { context, page } = await openMarket(browser, { alerts: ALERTS, patch: { [MAP]: edits } });
+  const { context, page } = await openMap(browser, { alerts: ALERTS, patch: { [MAP]: edits } });
   try {
-    await page.click("#mkT-network");
     await page.waitForSelector("#mkNet .nm-chip", { timeout: 20000 });
     await stable(page);
     let bad;
@@ -1010,9 +1055,8 @@ for (const [name, edits] of [
   ["the name's flagged total includes another ticker", [["r.t.trim().toUpperCase() === n.ticker && ", ""]]],
   ["a fully sided name prints a flagged clause", [["fl > n.v * 1.000001", "fl > n.v * 0"]]],
 ]) {
-  const { context, page } = await openMarket(browser, { alerts: ONLY_ALERTS, patch: { [MAP]: edits } });
+  const { context, page } = await openMap(browser, { alerts: ONLY_ALERTS, patch: { [MAP]: edits } });
   try {
-    await page.click("#mkT-network");
     await page.waitForSelector("#mkNet .nm-chip", { timeout: 20000 });
     await stable(page);
     const bad = await onlyFaults(page);
@@ -1025,14 +1069,13 @@ for (const [name, edits] of [
 const FORCED_CSS = [
   ["the labels, figures and headings are not forced to the text colour", [[".nm-lb, .nm-fg, .nm-cap { fill: CanvasText; }", ""]]],
   ["the selected chip's border keeps the page colour", [["stroke: Highlight; stroke-width: 3;", "stroke-width: 3;"]]],
-  ["a pressed segment has no outline", [[".nm-seg button[aria-pressed=\"true\"], .rl-seg button[aria-pressed=\"true\"], .rl-grp[aria-pressed=\"true\"] { outline: 2px solid CanvasText; }", ""]]],
+  ["a pressed segment has no outline", [[".nm-seg button[aria-pressed=\"true\"] { outline: 2px solid CanvasText; }", ""]]],
   ["the colour swatches are forced to the canvas", [["{ forced-color-adjust: none; border: 1px solid CanvasText; }", "{ }"]]],
   ["the band swatch is forced to the canvas", [[".nm-sw.s-band { background: CanvasText; opacity: 1; }", ""]]],
 ];
 for (const [name, edits] of FORCED_CSS) {
-  const { context, page } = await openMarket(browser, { alerts: ALERTS, patch: { "/assets/css/flows-net-map.css": edits } });
+  const { context, page } = await openMap(browser, { alerts: ALERTS, patch: { "/assets/css/flows-net-map.css": edits } });
   try {
-    await page.click("#mkT-network");
     await page.waitForSelector("#mkNet .nm-chip", { timeout: 20000 });
     await stable(page);
     const bad = await forcedFaults(page);
@@ -1046,16 +1089,15 @@ for (const [name, edits] of FORCED_CSS) {
   const at = css.indexOf("@media (forced-colors: active) {\n  .nm-box");
   const block = css.slice(at, css.indexOf("\n}\n", at));
   ok(at > 0, "the forced-colors block of the network is in the sheet");
-  ok(block.includes('.rl-seg button[aria-pressed="true"]') && block.includes('.rl-grp[aria-pressed="true"]') && block.includes(".nm-seg button[aria-pressed=\"true\"]"), "the forced-colors block marks the pressed segments of the Network and the Relations controls");
+  ok(block.includes(".nm-seg button[aria-pressed=\"true\"]"), "the forced-colors block marks the pressed segments of the network");
 }
 
 for (const [name, edits] of [
   ["the model carries no feed name for a sector", { "/assets/js/flows-net.js": [[", secFull: p.g.short !== undefined || /^x:/.test(p.g.k) ? p.g.full : undefined", ""]] }],
   ["a folded sector falls back to the model's short name", { [MAP]: [["if (full) return full;", ""]] }],
 ]) {
-  const { context, page } = await openMarket(browser, { alerts: FOLD_ALERTS, viewport: { width: 1440, height: 440 }, patch: edits });
+  const { context, page } = await openMap(browser, { alerts: FOLD_ALERTS, viewport: { width: 1440, height: 440 }, patch: edits });
   try {
-    await page.click("#mkT-network");
     await page.waitForSelector("#mkNet .nm-chip", { timeout: 20000 });
     const bad = await foldedSectorFaults(page);
     ok(bad.length > 0, `PLANTED WRONG BUILD FAILS ITS OWN CHECK: ${name} (${bad[0] || "not caught"})`);
@@ -1066,9 +1108,8 @@ for (const [name, edits] of [
 
 {
   const edits = [["@media (pointer: coarse) { .nm-tbl td a { min-height: 44px; min-width: 44px; } }\n", ""]];
-  const { context, page } = await openMarket(browser, { alerts: ALERTS, viewport: { width: 390, height: 844 }, coarse: true, patch: { "/assets/css/flows-net-map.css": edits } });
+  const { context, page } = await openMap(browser, { alerts: ALERTS, viewport: { width: 390, height: 844 }, coarse: true, patch: { "/assets/css/flows-net-map.css": edits } });
   try {
-    await page.click("#mkT-network");
     await page.waitForSelector("#mkNet .nm-chip", { timeout: 20000 });
     const bad = await linkCoarseFaults(page);
     ok(bad.length > 0, `PLANTED WRONG BUILD FAILS THE COARSE LINK CHECK: the ticker links keep their desktop size on a touch screen (${bad[0] || "not caught"})`);
@@ -1080,9 +1121,8 @@ for (const [name, edits] of [
 for (const [name, edits] of [
   ["the fold button has no coarse target", [[".nm-seg button, .nm-link, .nm-find, .nm-tbl .nm-fold { min-height: 44px; }", ".nm-seg button, .nm-link, .nm-find { min-height: 44px; }"]]],
 ]) {
-  const { context, page } = await openMarket(browser, { alerts: ALERTS, viewport: { width: 390, height: 844 }, coarse: true, patch: { "/assets/css/flows-net-map.css": edits } });
+  const { context, page } = await openMap(browser, { alerts: ALERTS, viewport: { width: 390, height: 844 }, coarse: true, patch: { "/assets/css/flows-net-map.css": edits } });
   try {
-    await page.click("#mkT-network");
     await page.waitForSelector("#mkNet .nm-chip", { timeout: 20000 });
     const bad = await foldCoarseFaults(page);
     ok(bad.length > 0, `PLANTED WRONG BUILD FAILS THE COARSE FOLD CHECK: ${name} (${bad[0] || "not caught"})`);
@@ -1093,9 +1133,8 @@ for (const [name, edits] of [
 
 {
   const edits = [["@media (pointer: coarse) { .nm-ctl .ui-info { width: 44px; height: 44px; margin: 0; } }", ""]];
-  const { context, page } = await openMarket(browser, { alerts: ALERTS, viewport: { width: 390, height: 844 }, coarse: true, patch: { "/assets/css/flows-net-map.css": edits } });
+  const { context, page } = await openMap(browser, { alerts: ALERTS, viewport: { width: 390, height: 844 }, coarse: true, patch: { "/assets/css/flows-net-map.css": edits } });
   try {
-    await page.click("#mkT-network");
     await page.waitForSelector("#mkNet .nm-chip", { timeout: 20000 });
     const bad = await infoFaults(page, true);
     ok(bad.length > 0, `PLANTED WRONG BUILD FAILS THE COARSE INFORMATION BUTTON CHECK: the button keeps its 26 px size on a touch screen (${bad[0] || "not caught"})`);
@@ -1107,9 +1146,8 @@ for (const [name, edits] of [
 for (const [name, edits] of [
   ["the fold ring is not inset", [[".nm-tbl .nm-fold:focus-visible { outline-offset: -2px; }", ""]]],
 ]) {
-  const { context, page } = await openMarket(browser, { alerts: ALERTS, patch: { "/assets/css/flows-net-map.css": edits } });
+  const { context, page } = await openMap(browser, { alerts: ALERTS, patch: { "/assets/css/flows-net-map.css": edits } });
   try {
-    await page.click("#mkT-network");
     await page.waitForSelector("#mkNet .nm-chip", { timeout: 20000 });
     const bad = await foldFaults(page);
     ok(bad.some((m) => /focus ring/.test(m)), `PLANTED WRONG BUILD FAILS THE FOLD RING CHECK: ${name} (${bad[0] || "not caught"})`);
@@ -1119,9 +1157,8 @@ for (const [name, edits] of [
 }
 
 {
-  const { context, page } = await openMarket(browser, { alerts: ALERTS, viewport: { width: 390, height: 844 }, coarse: true, patch: { [MAP]: [["const costOf = () => (tall ? 45 : 30);", "const costOf = () => 30;"], ["btn = tall ? 44 : 28;", "btn = 28;"]] } });
+  const { context, page } = await openMap(browser, { alerts: ALERTS, viewport: { width: 390, height: 844 }, coarse: true, patch: { [MAP]: [["const costOf = () => (tall ? 45 : 30);", "const costOf = () => 30;"], ["btn = tall ? 44 : 28;", "btn = 28;"]] } });
   try {
-    await page.click("#mkT-network");
     await page.waitForSelector("#mkNet .nm-chip", { timeout: 20000 });
     const bad = await foldCoarseFaults(page);
     ok(bad.length > 0, `PLANTED WRONG BUILD FAILS THE COARSE FOLD CHECK: the phone table is budgeted at the desktop row and button heights (${bad[0] || "not caught"})`);
