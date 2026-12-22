@@ -579,10 +579,12 @@ try {
       SYX101: { ...payloads.SYX101, cut: cutOf({}) },
       SYX102: { ...payloads.SYX102, cut: cutOf({ nRaw: 960, nIn: 700, truncated: true }) },
     };
+    const priced = (page) => page.waitForFunction(() => !/^Pricing/.test(document.getElementById("deskStatus").textContent), null, { timeout: 15000 });
     const statusOf = (page) => page.$eval("#deskStatus", (n) => ({ hidden: n.classList.contains("visually-hidden"), text: n.textContent.replace(/\s+/g, " ").trim(), height: n.getBoundingClientRect().height }));
     {
       const page = await openDesk(browser, { payloads: served, query: "?t=SYX101,SYX102&strategy=sc", errors });
       await ready(page, 48);
+      await priced(page);
       const st = await statusOf(page);
       ok(!st.hidden && st.height > 0, "the note on how the list was cut is on the page, not only in the screen-reader footnote");
       ok(st.text.includes("Ranked from 4,210 eligible calls; 48 sent.") && !st.text.includes("Top 25 exact"), `a ranked chain says how many eligible calls were read and how many were sent, in one short line (${st.text.slice(0, 160)})`);
@@ -605,6 +607,7 @@ try {
       const one = { ...payloads, SYX101: { ...payloads.SYX101, cut: cutOf({ nRaw: 7, truncated: true, shed: [{ why: "budget" }] }) } };
       const page = await openDesk(browser, { payloads: one, query: "?t=SYX101&strategy=sc", errors });
       await ready(page, 24);
+      await priced(page);
       const st = await statusOf(page);
       ok(st.text.includes("Partial chain: the site's market-data budget ran out after 7 contracts; ranking covers these only and is not exact."), `a chain the feed budget cut short says so and names the contracts read (${st.text.slice(0, 160)})`);
       ok(!/SYX101: Partial/.test(st.text), "one name carries no symbol prefix");

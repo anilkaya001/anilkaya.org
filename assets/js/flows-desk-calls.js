@@ -260,7 +260,7 @@
   };
 
   function head() {
-    return h("div", { class: "dk-head", "aria-hidden": "true" }, ["", "Line", "Expires", "Prem. ÷ coll.", "Ann.", "Premium", "Collateral", "Net delta", "Win, options", "Average", "Report", ""].map((x) => h("span", { "data-c": x }, x)));
+    return h("div", { class: "dk-head", "aria-hidden": "true" }, ["", "Line", "Expires", "Prem. ÷ coll.", "Ann.", "Premium", "Collateral", "Net delta", "Win, options", "Average", "Report", ""].map((x) => h("span", { "data-c": x }, x === "Report" ? null : x)));
   }
 
   function cellOf(cls, label, text, tone, title, sub) {

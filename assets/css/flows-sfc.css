@@ -123,7 +123,7 @@
   .sf-stage { flex: 1; min-height: 300px; grid-template-rows: minmax(0, 1fr); }
   .sf[data-view="balance"] .sf-stage { grid-template-columns: minmax(0, 1.66fr) minmax(0, 1fr); }
   .sf[data-view="balance"][data-names="0"] .sf-stage { grid-template-columns: minmax(0, 1fr); }
-  .sf[data-view="ledger"] .sf-stage { grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  .sf[data-view="ledger"] .sf-stage { --rd-h: 184px; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) var(--rd-h); }
   .sf-list { flex: 1; }
   .sf-read { grid-column: 1 / -1; }
 }
@@ -326,7 +326,7 @@
   .sf[data-view="balance"] .sf-ledger { display: flex; }
 }
 @media (min-width: 2000px) and (min-height: 1180px) {
-  .sf[data-view="balance"] .sf-stage { grid-template-rows: minmax(0, 1fr) auto; }
+  .sf[data-view="balance"] .sf-stage { grid-template-rows: minmax(0, 1.3fr) minmax(0, 1fr); }
   .sf[data-view="balance"] :is(.sf-paid, .sf-names) { grid-row: 1 / -1; }
   .sf[data-view="balance"] .sf-read { grid-column: 3; grid-template-columns: minmax(0, 1fr); gap: 12px; display: grid; }
   .sf[data-view="balance"][data-names="0"] .sf-read { grid-column: 2; }
@@ -342,8 +342,10 @@
   .sf-proof { display: none; }
   .sf-read { grid-template-columns: minmax(0, 1fr); }
   .sf-readbox { grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); gap: 0 32px; min-height: 52px; }
+  .sf[data-view="ledger"] .sf-stage { --rd-h: 112px; }
 }
 @media (max-height: 779.98px) and (min-width: 900px) {
+  .sf[data-view="ledger"] .sf-stage { grid-template-rows: minmax(0, 1fr); }
   .sf[data-view="ledger"] .sf-read { display: none; }
 }
 @media (max-width: 1199.98px) and (min-width: 900px) {
@@ -379,6 +381,7 @@
   .sf-scope { white-space: normal; }
   .sf-foot, .sf-cap, .sf-key, .sf-cell { white-space: normal; overflow: visible; }
   .flows-body .sf .sf-list .lx-table { --lx-row: 44px; height: auto; }
+  .sf[data-state="loading"] .sf-paid .sf-list { min-height: 592px; }
   .flows-body .sf .sf-paid .sf-list .lx-table { --lx-row: 74px; }
   .flows-body .sf-paid .sf-list .lx-tr { grid-template: "a1 b1" 18px "bm bm" 26px "a2 b2" 14px / minmax(0, 1fr) auto; align-content: center; gap: 0 12px; }
   .flows-body .sf-paid .sf-list .lx-tr.lx-th { height: 0; overflow: hidden; visibility: hidden; }

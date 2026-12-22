@@ -1086,7 +1086,7 @@
   const planRatio = (r) => { const pc = r.__pc || premiumLine(r); return pc.ok ? ratioText(pc.premiumC, pc.collateralC) : DASH; };
 
   function listHead(dc) {
-    return dc ? dc.head() : h("div", { class: "dk-head", "aria-hidden": "true" }, ["", "Line", "Expires", "Prem. ÷ coll.", "Ann.", "Premium", "Win, options", "Win, model", "Average", buyingPower === null ? null : "Earns", "Report", ""].filter((x) => x !== null).map((x) => h("span", { "data-c": x }, x)));
+    return dc ? dc.head() : h("div", { class: "dk-head", "aria-hidden": "true" }, ["", "Line", "Expires", "Prem. ÷ coll.", "Ann.", "Premium", "Win, options", "Win, model", "Average", buyingPower === null ? null : "Earns", "Report", ""].filter((x) => x !== null).map((x) => h("span", { "data-c": x }, x === "Report" ? null : x)));
   }
 
   function fillList(box, rows, dc) {

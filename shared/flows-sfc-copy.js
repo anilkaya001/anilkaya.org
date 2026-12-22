@@ -278,7 +278,7 @@ export const HERO = Object.freeze({
     unknown: "Side unknown",
     askHover: "Premium that traded on the ask side: takers bought.",
     bidHover: "Premium that traded on the bid side: takers sold.",
-    unknownHover: "Premium whose side is unknown. It could belong to either end.",
+    unknownHover: "Premium whose side is unknown. It belongs to neither end.",
     tick: (pct) => `Tick: ${pct}% of premium with a stated side.`,
     noTick: (reason) => `No tick: ${reason}`,
     bar: (say) => `Takers bought ${say} of held premium.`,
