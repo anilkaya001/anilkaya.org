@@ -526,6 +526,24 @@ async function steady(browser, { patch = null } = {}) {
   return fails;
 }
 
+const brightest = (page, shot) => page.evaluate(async (a) => { const i = await createImageBitmap(await (await fetch("data:image/png;base64," + a)).blob()), c = new OffscreenCanvas(i.width, i.height), g = c.getContext("2d"); g.drawImage(i, 0, 0); const d = g.getImageData(0, 0, i.width, i.height).data; let m = 0; for (let k = 0; k < d.length; k += 4) m = Math.max(m, (d[k] + d[k + 1] + d[k + 2]) / 3); return m; }, shot.toString("base64"));
+async function veil(browser, { patch = null } = {}) {
+  const fails = [];
+  for (const size of ["d", "m"]) {
+    const { page, ctx } = await open(browser, "/articles/_template/", { size, patch, motion: true }), [W, H] = SIZES[size];
+    await page.addStyleTag({ content: ".pill a, .topbar__brand, .topbar__social, .read__bar { visibility: hidden !important; } .topbar::after { content: none !important; }" });
+    for (const [name, under, y, most] of [["the bar", ".hero-t", 4, 24], ...(size === "m" ? [["the tab bar", ".prose > p", H - 46, 16]] : [])]) {
+      await page.evaluate(([s, mid]) => { const b = document.querySelector(s).getBoundingClientRect(); scrollBy({ top: b.top + b.height / 2 - mid, behavior: "instant" }); }, [under, y + 20]);
+      await page.waitForTimeout(400);
+      const got = await brightest(page, await page.screenshot({ clip: { x: 0, y, width: W, height: 36 } }));
+      checks++;
+      if (got > most) fails.push(`at ${size} words pass through ${name}: the brightest pixel under it stands at ${got.toFixed(0)} of 255, not ${most}`);
+    }
+    await ctx.close();
+  }
+  return fails;
+}
+
 async function flick(browser, { patch = null, list = ["/nope", "/articles/_template/"] } = {}) {
   const fails = [];
   for (const url of list) {
@@ -576,6 +594,7 @@ const WRONG = {
   ideas: [["a title that leads elsewhere", { "articles/index.html": [['<a class="ideas__t" href="/lab/logit-probit/#play" data-play="logit">', '<a class="ideas__t" href="/lab/logit/#play" data-play="logit">']] }], ["every title crossed is chosen", { "assets/js/ideas.js": [["const STAY = 90;", "const STAY = 0;"]] }]],
   travel: [["no leave in the head", { "articles/index.html": [[S.MOVE, ""]] }], ["a point without a name", { [CSS]: [["  .pill__here { view-transition-name: site-here; }\n", ""]] }], ["a bar without a name", { [CSS]: [["  .topbar { view-transition-name: lx-bar; }\n", ""]] }]],
   steady: [["two clocks", { [CSS]: [["::view-transition-old(lx-bar), ::view-transition-new(lx-bar), ::view-transition-old(lx-tabs), ::view-transition-new(lx-tabs) { animation-duration: 240ms; animation-timing-function: linear; }", "::view-transition-old(lx-bar) { animation-duration: 120ms; } ::view-transition-new(lx-bar) { animation-duration: 240ms; }"]] }]],
+  veil: [["a bar that counts on its blur", { [CSS]: [["  .topbar { view-transition-name: lx-bar; }\n  .topbar::before { background: var(--lx-void); }\n", "  .topbar { view-transition-name: lx-bar; }\n"]] }], ["a tab bar that counts on its blur", { [CSS]: [[" background: var(--lx-void); } }", " } }"]] }]],
   flick: [["a drag that eats the next tap", { "assets/js/outlier.js": [["  hand.addEventListener(\"touchmove\", (e) => { if (from) e.preventDefault(); }, { passive: false });\n", ""]] }], ["a figure that eats the next tap", { "assets/js/read-figure.js": [["  hand.addEventListener(\"touchmove\", (e) => { if (held) e.preventDefault(); }, { passive: false });\n", ""]] }]],
   modes: [["quiet ink too quiet", { [CSS]: [["--lx-ink-3: rgba(224, 230, 243, 0.76);", "--lx-ink-3: rgba(224, 230, 243, 0.5);"]] }]],
 };
@@ -584,13 +603,13 @@ if (wanted("markup")) markup();
 if (wanted("sheet")) { sheet(); icons(); }
 if (wanted("line")) { notFound(); lists(); }
 if (wanted("statistics")) statistics();
-const run = { bar: sameBar, layout, room, outlier: outlierPage, reading, ideas, flick, modes };
+const run = { bar: sameBar, layout, room, outlier: outlierPage, reading, ideas, flick, veil, modes };
 const ENGINES = (process.env.SHELL_ENGINES || "").split(",").filter(Boolean);
-const parts = ["bar", "layout", "room", "outlier", "reading", "ideas", "flick", "modes", "travel"].filter(wanted), plants = !only.includes("noplants");
+const parts = ["bar", "layout", "room", "outlier", "reading", "ideas", "flick", "veil", "modes", "travel"].filter(wanted), plants = !only.includes("noplants");
 if (parts.length) {
   const browser = await launch();
   try {
-    const WORDS = { flick: "A TAP RIGHT AFTER A QUICK DRAG OF THE POINT COUNTS, ON BOTH PAGES WHOSE POINT CAN BE TAKEN", room: "THE LISTS HAVE ROOM FOR SIXTEEN COURSES: THE IDEAS FIT ONE SCREEN AND EVERY PAGE STANDS ON THE LINE INSIDE THE WINDOW", bar: "THE MARK STANDS WHERE THE PAGE BEGINS, LIT FROM ITS FOOT, IN NO BOX, AND THE BAR AND THE TAB BAR ARE FLOWS' OWN TO THE PIXEL", layout: "AT SIX WIDTHS NOTHING LEAVES THE WINDOW, EVERY ROOM IS A FULL TARGET AND THE FIRST TAB LEADS PAST THE BAR", outlier: "THE POINT STANDS OVER ITS PAGE, THE BEAM IS MADE OF THE LETTERS THAT DO NOT FIT, AND THE HAND CAN BRING IT HOME", reading: "THE READING PAGE SAYS WHAT ITS FIGURE SHOWS, LIGHTS THE NOTE BEING READ AND KEEPS THE READER'S PLACE", ideas: "TWELVE IDEAS LEAD WHERE THEY SAY AND ONE PICTURE IS SHOWN AT A TIME", modes: "THE DISPLAY MODES ARE KEPT" };
+    const WORDS = { veil: "WITH MOTION ON NO WORD STANDS BEHIND THE BAR OR THE TAB BAR: a named bar blurs nothing, so its ground is solid", flick: "A TAP RIGHT AFTER A QUICK DRAG OF THE POINT COUNTS, ON BOTH PAGES WHOSE POINT CAN BE TAKEN", room: "THE LISTS HAVE ROOM FOR SIXTEEN COURSES: THE IDEAS FIT ONE SCREEN AND EVERY PAGE STANDS ON THE LINE INSIDE THE WINDOW", bar: "THE MARK STANDS WHERE THE PAGE BEGINS, LIT FROM ITS FOOT, IN NO BOX, AND THE BAR AND THE TAB BAR ARE FLOWS' OWN TO THE PIXEL", layout: "AT SIX WIDTHS NOTHING LEAVES THE WINDOW, EVERY ROOM IS A FULL TARGET AND THE FIRST TAB LEADS PAST THE BAR", outlier: "THE POINT STANDS OVER ITS PAGE, THE BEAM IS MADE OF THE LETTERS THAT DO NOT FIT, AND THE HAND CAN BRING IT HOME", reading: "THE READING PAGE SAYS WHAT ITS FIGURE SHOWS, LIGHTS THE NOTE BEING READ AND KEEPS THE READER'S PLACE", ideas: "TWELVE IDEAS LEAD WHERE THEY SAY AND ONE PICTURE IS SHOWN AT A TIME", modes: "THE DISPLAY MODES ARE KEPT" };
     const SMALL = { layout: { sizes: ["m"], list: ["/articles/"] }, bar: { sizes: ["d"] }, outlier: { sizes: ["m"] } };
     for (const part of parts) {
       if (!run[part]) continue;
