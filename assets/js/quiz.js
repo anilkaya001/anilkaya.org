@@ -411,9 +411,14 @@
       const falls = still ? [] : lit.map((id, i) => { const q = seat(id); return q && ART.dot("s" + id, q[0], q[1], 1.7, 1.7, 0.6, "white", { d: 0.018 * (i % 28), dur: 0.95, curl: 0.14 }); }).filter(Boolean);
       beat(S.marks.length ? falls : [], still);
       if (!still && canvas && canvas.animate) canvas.animate([{ opacity: 0 }, { opacity: 0, offset: 0.42 }, { opacity: 1 }], { duration: 1700, easing: "ease-out" });
-      const size = S.W > 2000 ? 2.4 : S.W < 760 ? 1.4 : 1.8, burn = (cut) => {
-        const now = Object.keys(held.mastery).filter((id) => held.mastery[id] && held.mastery[id].level > 0);
-        beat(now.map((id) => { const q = seat(id), far = stars.length ? (stars.includes(id) ? 1.9 : 0.4) : o.route && !o.route.includes(home(id)) ? 0.5 : 1, k = Math.min(1, held.mastery[id].level / 5) ** 0.5; return q && ART.dot("s" + id, q[0], q[1], size * (far > 1 ? 1.2 : 1), 0.5 * far, (0.16 + 0.3 * k) * far, "white", { dur: 0.7 }); }).filter(Boolean), cut || still);
+      const size = S.W > 2000 ? 2.4 : S.W < 760 ? 1.4 : 1.8, every = window.SKILL_CATALOG.map((skill) => skill.id).filter((id) => !one || home(id) === home(stars[0])), burn = (cut) => {
+        beat(every.map((id) => {
+          const q = seat(id), level = held.mastery[id] ? held.mastery[id].level : 0, near = o.route && o.route.includes(home(id));
+          if (!q) return null;
+          if (!level) return ART.dot("s" + id, q[0], q[1], size * 0.7, o.route && !near ? 0.08 : 0.2, 0.05, "white", { dur: 0.7 });
+          const far = stars.length ? (stars.includes(id) ? 1.9 : 0.4) : o.route && !near ? 0.5 : 1;
+          return ART.dot("s" + id, q[0], q[1], size * (far > 1 ? 1.2 : 1), 0.5 * far, (0.16 + 0.3 * Math.min(1, level / 5) ** 0.5) * far, "white", { dur: 0.7 });
+        }).filter(Boolean), cut || still);
       };
       setTimeout(() => { if (here()) { S.sky.burn = burn; burn(); } }, still ? 0 : 1500);
       const land = (id, ms) => { const p = seat(id); S.sky.id = p ? id : null; if (!p) { hide(); return Promise.resolve(); } return fly(p[0], p[1], { ms, bow: 0.2, cut: still }); };
@@ -429,7 +434,7 @@
         if (!here()) return made;
       }
       if (stars.length && !still) made.arrive({ lessons: [], stars });
-      if (one) { const last = stars[stars.length - 1]; made.choose(last, true); made.update({ ...held, next: last }); delete you.dataset.on; }
+      if (one) { const last = stars[stars.length - 1]; made.choose(last, true); made.update({ ...held, next: last }); if (S.sky.burn) burn(); delete you.dataset.on; }
       if (o.first) {
         await land(o.first, 1500);
         if (here()) { made.update({ ...held, next: o.first }); delete you.dataset.on; }
@@ -440,7 +445,7 @@
     const api = Object.freeze({
       sky, show, sit, verdict, fit, lay, hide, fly, centre, tags,
       clear() { lower(); S.spec = null; S.extra = null; tags([]); beat([], false); hide(); },
-      state: () => ({ marks: S.marks.length, moving: S.raf !== 0, spot: S.spot, plate: S.plate, box: S.box, live: !!(S.lamp && S.lamp.live) }),
+      state: () => ({ marks: S.marks.length, lit: S.marks.filter((m) => m.e > 0.12).length, moving: S.raf !== 0, spot: S.spot, plate: S.plate, box: S.box, live: !!(S.lamp && S.lamp.live) }),
     });
     stages.push(renew);
     return api;
