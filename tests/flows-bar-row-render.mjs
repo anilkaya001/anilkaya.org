@@ -42,7 +42,7 @@ function answers(S, { slow = 0, sentence = null } = {}) {
 const chips = (page) => page.evaluate(() => [...document.querySelectorAll("#fxPalR .qb-ch")].map((n) => ({ text: (n.querySelector("s") || n.querySelector(":scope > span:not(.visually-hidden):not(.ui-logo)")).textContent, s: n.dataset.s, press: n.tagName === "BUTTON" })));
 const line = async (page) => (await chips(page)).map((c) => (c.s === "assumed" ? "(" + c.text + ")" : c.s === "unread" ? "~" + c.text + "~" : c.text)).join(" \u00b7 ");
 const open = async (page) => { await page.keyboard.press("/"); await until(page, () => document.getElementById("fxPal").open); };
-const done = (page, n) => until(page, (k) => { const s = window.FlowsUI.barAsk && window.FlowsUI.barAsk.stats(); return s && s.state === "done" && (k === undefined || s.seq >= k); }, n);
+const done = (page) => until(page, () => { const s = window.FlowsUI.barAsk && window.FlowsUI.barAsk.stats(); return s && s.state === "done"; });
 const ask = async (page, q) => { if (!(await page.evaluate(() => document.getElementById("fxPal").open))) await open(page); await page.fill("#fxPalQ", q); await page.keyboard.press("Control+Enter"); };
 const chip = (page, text) => page.locator("#fxPalR button.qb-ch", { hasText: text }).first();
 const option = (page, text) => page.locator("#fxPalR .qb-mn [role=option]", { hasText: text }).first();
@@ -81,7 +81,7 @@ async function turned(browser, S, t) {
   t.ok(await until(page, () => [...document.querySelectorAll("#fxPalR .qb-ch")].some((n) => n.textContent === "below 230")), "A CHANGE is in the row at once");
   const took = await page.evaluate((x) => performance.now() - x, from);
   await until2(async () => S.asks.length === 2);
-  t.ok(await done(page, 2), "and answered");
+  t.ok(await done(page), "and answered");
   t.eq([S.asks[1].site, /below \$?230/.test(S.asks[1].question), readOf(S.asks[1].question).line], [true, true, A + " \u00b7 finishes \u00b7 below 230 \u00b7 by Jan 15"], "by the site alone, from a sentence that reads back to the row (" + S.asks[1].question + ")");
   t.eq(await page.evaluate(() => [document.activeElement.className, document.activeElement.textContent, document.getElementById("fxPalQ").value]), ["qb-ch", "below 230", S.asks[1].question], "the cursor stays on the chip and the field holds the new sentence");
   note.push("a chip changed: the row in " + took.toFixed(0) + " ms on this machine, the press included");
@@ -92,12 +92,12 @@ async function turned(browser, S, t) {
   await page.locator("#fxPalR .qb-lv input").fill("245.5");
   await page.keyboard.press("Enter");
   await until2(async () => S.asks.length === 3);
-  await done(page, 3);
+  await done(page);
   t.eq(await line(page), [A, "finishes", "below 245.5", "by Jan 15"].join(" \u00b7 "), "another level is typed in its place");
   await chip(page, "finishes").click();
   await option(page, "touches").click();
   await until2(async () => S.asks.length === 4);
-  await done(page, 4);
+  await done(page);
   t.ok(/touches/.test(await line(page)), "finishes becomes touches (" + (await line(page)) + ")");
   t.eq(errors, [], "no error");
   await close();
@@ -114,7 +114,7 @@ async function named(browser, S, t) {
   t.ok(await until(page, (b) => [...document.querySelectorAll("#fxPalR .qb-mn [role=option]")].some((n) => n.textContent.includes(b)), OTHER), "that finds it as it is typed");
   await page.keyboard.press("Enter");
   await until2(async () => S.asks.length === 2);
-  t.ok(await done(page, 2), "Enter takes it");
+  t.ok(await done(page), "Enter takes it");
   t.eq(await line(page), [OTHER, "finishes", "above 230", "by Jan 15"].join(" \u00b7 "), "and only the name has changed");
   await chip(page, OTHER).click();
   await until(page, () => document.querySelector("#fxPalR .qb-mn"));
@@ -211,6 +211,7 @@ async function names(browser, S, t) {
 
 async function lamp(browser, S, t) {
   const { page, close } = await B.open(browser, S, { path: "/flows/long/" });
+  await until(page, () => window.FlowsUI.bar);
   await page.evaluate(() => { window.__lit = []; new MutationObserver(() => window.__lit.push([performance.now(), document.documentElement.classList.contains("qb-alt")])).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] }); });
   const first = () => page.evaluate(() => (window.__lit.find((x) => x[1]) || [null])[0]), from = await page.evaluate(() => performance.now());
   await page.keyboard.down("Alt");
@@ -243,6 +244,9 @@ async function thumb(browser, S, t) {
   t.ok(got.above, "and stand over the field, under the thumb");
   const small = await page.evaluate(() => [...document.querySelectorAll("#fxPalA a, #fxPalA button, #fxPalA summary")].map((n) => { const r = n.getBoundingClientRect(); if (!r.width || n.closest("[hidden]")) return null; const x = Math.min(innerWidth - 1, Math.max(0, r.left + r.width / 2)); return r.height >= 43.5 ? null : [n.className || n.tagName, Math.round(r.width), Math.round(r.height), Math.round(x)]; }).filter(Boolean));
   t.eq(small, [], "every link and button of the answer is a full touch high");
+  await page.fill("#fxPalQ", Q + " if the bond market calms");
+  t.ok(await until(page, () => document.querySelector("#fxPalR .qb-ch[data-s='unread']")), "a condition is struck here too");
+  t.ok(await page.evaluate(() => { const n = document.querySelector("#fxPalR .qb-ch[data-s='unread']").getBoundingClientRect(), all = [...document.querySelectorAll("#fxPalR .qb-ch")]; return n.left >= 0 && n.left < 120 && n.width > 60 && all[0].dataset.s === "unread"; }), "AND WHAT WAS NOT READ STANDS FIRST, where the thumb row begins, never out of sight on the right");
   t.eq(errors, [], "no error");
   await close();
 }
@@ -290,6 +294,7 @@ const PLANTS = [
   ["the cursor is lost with the menu", turned, { "flows-bar-row.js": [["if (at && at.focus) at.focus({ preventScroll: true });\n    if (S.change)", "if (S.change)"]] }],
   ["a closed sheet goes on asking", left, { "flows-bar-ask.js": [["S.seq++; if (S.abort) S.abort.abort(); nn(", "S.seq++; nn("]] }],
   ["chips too low for a thumb", thumb, { "flows-bar.css": [[".qb-ch { min-height: 44px; padding: 0 13px;", ".qb-ch { min-height: 30px; padding: 0 13px;"]] }],
+  ["the struck words out of sight on a phone", thumb, { "flows-bar-row.js": [["const first = NARROW.matches && unread,", "const first = false,"]] }],
   ["Alt lights the page at once", lamp, { "flows-bar.js": [["const LAMP_MS = 150;", "const LAMP_MS = 0;"]] }],
   ["the second answer in small print", two, { "flows-bar-ask.css": [[".qb-sent[data-n] p {", ".qb-sent[data-never] p {"]] }],
   ["the readable day is not offered", nearest, { "flows-bar-ask.js": [["(near ? [h(\"button\"", "(false ? [h(\"button\""]] }],

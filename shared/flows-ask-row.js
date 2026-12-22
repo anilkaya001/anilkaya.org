@@ -27,7 +27,9 @@ export function sideText(q) {
     const r = q.range;
     if (r.unit === "price") return (r.out ? "outside " + levelText(r.lo) + " to " : "between " + levelText(r.lo) + " and ") + levelText(r.hi);
     if (r.lo === -r.hi) return r.out ? "more than " + pctText(r.hi) + " either way" : "within " + pctText(r.hi);
-    return (r.lo >= 0 ? "up " : "down ") + pctText(r.lo >= 0 ? r.lo : r.hi) + " to " + pctText(r.lo >= 0 ? r.hi : r.lo);
+    if (r.lo < 0 && r.hi > 0) return (r.out ? "outside " : "between ") + "\u2212" + pctText(-r.lo) + (r.out ? " to +" : " and +") + pctText(r.hi);
+    const rise = r.hi > 0, [near, far] = rise ? [r.lo, r.hi] : [r.hi, r.lo];
+    return (rise ? "up " : "down ") + pctText(near) + " to " + pctText(far);
   }
   if (q.add !== undefined) return (q.add > 0 ? "up $" : "down $") + levelText(Math.abs(q.add)) + " or more";
   if (q.move !== undefined) {

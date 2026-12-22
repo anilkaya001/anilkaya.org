@@ -225,6 +225,8 @@ function nextBattery(N) {
   same(N.followUps([V.partners], "what moves with mu")[0], "Compare MU and TSLK", "after what moves with it: the closest of them beside it");
   same(N.followUps([V.flagged], "what is unusual today")[0], "What is unusual in NVRA?", "after the market's flagged windows: the largest name");
   check(N.followUps([V.reports], "x").some((q) => q.includes("KO")), "the calendar's own first name is asked about");
+  same(N.followUps([{ kind: "contract", t: "MICA", px: null }, V.name], "mica 225c jan 15"), ["Is MICA vol rich?", "Where is dealer gamma for MICA?", "What moves with MICA?"], "after a contract, whose chance is on its card: no second chance of the same kind");
+  same([N.followUps([{ kind: "define", key: "vanna", t: null, next: "Where is dealer gamma for SPY?" }], "what is vanna")[0], N.followUps([{ kind: "define", key: "iv30", t: "MICA", next: "Is MICA vol rich?" }], "what is iv30")[0]], ["Where is dealer gamma for SPY?", "Is MICA vol rich?"], "after a definition: the question that shows the thing itself");
   for (const [k, v] of Object.entries(V)) {
     const got = N.followUps([v], "what is unusual today");
     check(got.length === 3 && new Set(got).size === 3 && got.every((q) => q.length <= N.NEXT.text), k + ": three different questions that fit a chip");
@@ -291,6 +293,8 @@ const NEXT_PLANTS = [
   ["the question just asked offered again", [[".trim() !== said) out.push(text);", ".trim() !== \"\\u0000\") out.push(text);"]]],
   ["any string taken for a ticker", [["typeof t === \"string\" && TICKER.test(t)", "typeof t === \"string\""]]],
   ["a price under the last one", [["price * 1.05", "price * 0.95"]]],
+  ["a contract's own chance asked again under it", [[" && !has(\"contract\", one)", ""]]],
+  ["a definition followed by the market's calendar", [["if (first.kind === \"define\" && typeof first.next === \"string\") add(first.next);", ""]]],
   ["the same offers whatever was drawn", [["const first = shown[0], one = leadOf(first)", "const first = shown[0], one = null && leadOf(first)"]]],
 ];
 for (const [list, rel, battery, what] of [[TABLE_PLANTS, "shared/flows-codes.js", tableBattery, "table"], [ROUTE_PLANTS, "shared/flows-codes.js", routeBattery, "routes"], [RANK_PLANTS, "shared/flows-bar-rank.js", rankBattery, "ranking"], [NEXT_PLANTS, "shared/flows-bar-next.js", nextBattery, "next questions"]]) {

@@ -53,10 +53,11 @@ function turned(M) {
 const num = (v) => { const s = (Math.round(v * 100) / 100).toString(); return s; };
 const ORDER = { gexAdv: ["most positive", "most negative"], chg: ["largest", "lowest"], mcap: ["largest", "smallest"] };
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const banded = (r, p) => (r.lo < 0 && r.hi > 0 ? (r.out ? "outside \u2212" + p(r.lo) + " to +" : "between \u2212" + p(r.lo) + " and +") + p(r.hi) : r.lo > 0 ? "up " + p(r.lo) + " to " + p(r.hi) : "down " + p(r.hi) + " to " + p(r.lo));
 function saidOfCall(c) {
   const when = c.when ? [c.when.text] : [];
   if (c.name === "odds") {
-    const p = (v) => num(Math.abs(v) * 100) + "%", at = c.at ? { call: "the call wall", put: "the put wall", flip: "the gamma flip", pain: "max pain" }[c.at] : num(c.price), side = c.range ? (c.range.unit === "price" ? (c.range.out ? "outside " + num(c.range.lo) + " to " + num(c.range.hi) : "between " + num(c.range.lo) + " and " + num(c.range.hi)) : c.range.out ? "more than " + p(c.range.hi) + " either way" : "within " + p(c.range.hi))
+    const p = (v) => num(Math.abs(v) * 100) + "%", at = c.at ? { call: "the call wall", put: "the put wall", flip: "the gamma flip", pain: "max pain" }[c.at] : num(c.price), side = c.range ? (c.range.unit === "price" ? (c.range.out ? "outside " + num(c.range.lo) + " to " + num(c.range.hi) : "between " + num(c.range.lo) + " and " + num(c.range.hi)) : c.range.lo + c.range.hi !== 0 ? banded(c.range, p) : c.range.out ? "more than " + p(c.range.hi) + " either way" : "within " + p(c.range.hi))
       : c.add !== undefined ? (c.add > 0 ? "up $" : "down $") + num(Math.abs(c.add)) + " or more" : c.move === 0 ? (c.dir === "above" ? "higher" : "lower") : c.move !== undefined ? (c.move > 0 ? "up " : "down ") + p(c.move) + ((c.move > 0) === (c.dir === "above") ? " or more" : " or less")
         : c.touch && !(c.stay && c.dir) ? at : c.dir ? c.dir + " " + at : "above or below " + at + "?";
     return [c.ticker, c.stay ? (c.dir ? "stays" : "never touches") : c.touch ? "touches" : "finishes", side, ...when];
@@ -190,6 +191,9 @@ for (const [name, run] of Object.entries(BATTERIES)) { const t = Date.now(), bad
 const honest = edits;
 
 const PLANTS = [
+  ["a loss of a percent is a hold inside it", "read", [["lost = Boolean(m) && /^los(?:es?|ing)$/.test(m.text)", "lost = false"]], ["keyed"]],
+  ["a band across the price is its nearer side", "read", [["join === \"and\" && (between || outside)", "join === \"never\""]], ["keyed"]],
+  ["the far end of a percent range is dropped", "read-toks", [["if (end && (end[2] || spelt)", "if (false && (end[2] || spelt)"]], ["keyed"]],
   ["less than is read as above", "read-words", [['E("below", 1, "below|under|beneath|less than|', 'E("below", 1, "below|under|beneath|']], ["keyed", "grammar"]],
   ["at most is not a side", "read-words", [["smaller than|at most|", "smaller than|"]], ["grammar"]],
   ["a negation is passed over", "read", [["const flipped = negs.length % 2 === 1", "const flipped = false"]], ["keyed", "grammar"]],

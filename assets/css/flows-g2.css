@@ -303,6 +303,7 @@
     .qb-mn { corner-shape: superellipse(1.6); border-radius: 15.6px; }
     .qb-mn [role="option"] { corner-shape: superellipse(1.6); border-radius: 10.4px; }
     .qb-mn [role="option"][aria-selected="true"]::before { corner-shape: round; border-radius: 50%; }
+    .qb-lv input, .qb-nf { corner-shape: superellipse(1.6); border-radius: 9.1px; }
     .qb-lv button { corner-shape: superellipse(1.6); border-radius: 9.1px; }
     .qb-row { corner-shape: superellipse(1.6); border-radius: 13px; }
     .qb-tile { corner-shape: superellipse(1.6); border-radius: 10.4px; }
@@ -1049,6 +1050,7 @@
     .qb-mn { border-radius: 10.8865px; --g2-k: initial; --g2-f: initial; }
     .qb-mn [role="option"] { border-radius: 7.2576px; --g2-k: initial; --g2-f: initial; }
     .qb-mn [role="option"][aria-selected="true"]::before { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
+    .qb-lv input, .qb-nf { border-radius: 6.3504px; --g2-k: initial; --g2-f: initial; }
     .qb-lv input, .qb-nf { --g2-o: -2px; }
     .qb-lv button { border-radius: 6.3504px; --g2-k: initial; --g2-f: initial; }
     .qb-row { border-radius: 9.0721px; --g2-k: initial; --g2-f: initial; }

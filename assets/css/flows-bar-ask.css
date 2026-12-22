@@ -75,6 +75,7 @@
   .flows-body dialog.qb[data-mode="answer"][data-bare] { width: min(640px, calc(100vw - 48px)); height: fit-content; max-height: 82dvh; }
   .qb[data-bare] .qb-ans { grid-template: "read" auto "views" minmax(0, auto) "more" auto / minmax(0, 1fr); }
   .qb[data-bare] :is(.qb-read, .qb-more) { border-right: 0; }
+  .qb[data-bare] .qb-read:has(+ .qb-views > .qb-v) { padding-bottom: var(--sp-3); }
   .qb[data-bare] .qb-views { overflow: hidden auto; padding: 0 var(--sp-6); }
   .qb[data-bare] .qb-views:empty { display: none; }
   .qb[data-bare] .qb-v { min-height: 0; padding: 0 0 var(--sp-6) calc(28px + var(--sp-4)); border: 0; }

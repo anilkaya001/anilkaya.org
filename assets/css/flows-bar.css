@@ -30,7 +30,7 @@ button.qb-ch:hover, button.qb-ch[aria-expanded="true"] { background: var(--fill-
 .qb-mn [role="option"][aria-selected="true"] { font-weight: 600; }
 .qb-mn [role="option"][aria-selected="true"]::before { content: ""; flex: none; width: 4px; height: 4px; margin-left: -6px; border-radius: 50%; background: var(--label-1); }
 .qb-lv { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; padding: 0 6px 6px 10px; border-bottom: 1px solid var(--sep); color: var(--label-3); font: var(--t-footnote); }
-.qb-lv input, .qb-nf { min-width: 0; min-height: 32px; margin: 0; padding: 0 4px; border: 0; background: none; color: var(--label-1); font: var(--t-callout); font-variant-numeric: tabular-nums; outline-offset: -2px; }
+.qb-lv input, .qb-nf { min-width: 0; min-height: 32px; margin: 0; padding: 0 4px; border: 0; background: none; color: var(--label-1); font: var(--t-callout); font-variant-numeric: tabular-nums; border-radius: 7px; outline-offset: -2px; }
 .qb-lv input { flex: 1 1 60px; width: 60px; }
 .qb-lv input[aria-invalid="true"] { color: var(--down); }
 .qb-lv button { flex: none; min-height: 28px; padding: 0 10px; border: 0; border-radius: 7px; background: var(--fill-2); color: var(--label-1); font: var(--t-footnote); cursor: pointer; }
@@ -143,6 +143,7 @@ button.qb-ch:hover, button.qb-ch[aria-expanded="true"] { background: var(--fill-
   .qb-cr { border-bottom: 0; border-top: 1px solid var(--sep); }
   .qb-chips { flex-wrap: nowrap; min-height: 52px; padding: 4px var(--sp-5); overflow: auto hidden; scrollbar-width: none; overscroll-behavior-x: contain; -webkit-mask: linear-gradient(90deg, transparent, var(--mask-on, #000) 14px calc(100% - 22px), transparent); mask: linear-gradient(90deg, transparent, var(--mask-on, #000) 14px calc(100% - 22px), transparent); }
   .qb-ch { min-height: 44px; padding: 0 13px; border-radius: 11px; font: var(--t-callout); }
+  .qb-ch[data-s="unread"] { flex: none; max-width: 60vw; }
   .qb-mn { top: auto; bottom: calc(100% - 2px); left: 8px; min-width: 0; width: calc(100% - 16px); max-width: none; max-height: 46dvh; }
   .qb-mn [role="option"], .qb-lv input, .qb-lv button, .qb-nf { min-height: 44px; font: var(--t-callout); }
   .qb[data-view="list"] .ui-pal-list { display: flex; flex-direction: column-reverse; padding-top: max(var(--sp-3), var(--safe-t)); }

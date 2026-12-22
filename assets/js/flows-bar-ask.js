@@ -26,7 +26,7 @@
 
   const nn = (state) => { UI.nn(head, state, "ask"); UI.nn(read, state); };
 
-  const when = (v) => (v.live && v.at ? "read " + F.time(v.at) + (v.base ? ", options at " + F.day(v.base) : "") : v.session ? "close of " + F.day(v.session) : "");
+  const when = (v) => ((v.live || v.running) && v.at ? "read " + F.time(v.at) + (v.base ? ", options at " + F.day(v.base) : "") : v.session ? "close of " + F.day(v.session) : "");
 
   function openLink(v) {
     const codes = bar.codes();
@@ -64,10 +64,11 @@
     if (c.note) c.note.hidden = c.host.textContent.includes(c.v.note);
   }
 
-  const plain = (c) => !c.host.querySelector("svg, canvas, table, ol, ul, dl") && !c.el.querySelector(".qb-vf");
+  const drawn = "svg, canvas, table, ol, ul, dl, .qv-c, .qv-pair", still = (c) => c.host.childElementCount > 0 && !c.host.querySelector(drawn);
 
   const bare = (on) => { if (on) dlg.dataset.bare = "1"; else delete dlg.dataset.bare; };
   const slim = (on) => { if (on) dlg.dataset.slim = "1"; else delete dlg.dataset.slim; };
+  const size = () => { bare(S.cards.length === 1 && still(S.cards[0]) && !S.cards[0].el.querySelector(".qb-vf")); slim(S.cards.length > 0 && !dlg.dataset.bare && S.cards.every(still)); };
   const drop = () => { for (const c of S.cards) { if (c.drawn) c.drawn.destroy(); c.el.remove(); } S.cards = []; };
 
   function add(views) {
@@ -83,8 +84,7 @@
     grid.removeAttribute("data-wait");
     grid.append(...S.cards.slice(from).map((c) => c.el));
     for (const c of S.cards) paint(c);
-    bare(S.cards.length === 1 && plain(S.cards[0]));
-    slim(!dlg.dataset.bare && S.cards.every((c) => !c.host.querySelector("svg, canvas, table, ol, ul, dl")));
+    size();
     if (S.first === null) S.first = performance.now() - S.at;
   }
 
@@ -253,6 +253,7 @@
     root.hidden = false;
     bar.mode("answer");
     for (const c of S.cards) paint(c);
+    if (S.cards.length) size();
     if (from) grow(from);
   }
 

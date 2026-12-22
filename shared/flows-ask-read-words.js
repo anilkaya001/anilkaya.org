@@ -15,7 +15,7 @@ export const LEXICON = Object.freeze([
   E("advice", 1, "should i|should we|would you|do you recommend|recommend|recommended|good time to|bad time to|worth buying|worth selling|a buy|a sell|what would you do|what should i|can i|is it smart|good idea"),
   E("chance", 1, "chance|chances|probability|probabilities|probable|prob|odds|likelihood|likely|how likely|unlikely|possible|possibility"),
   E("above", 1, "beat|beats|beating|above|over|past|beyond|exceed|exceeds|exceeding|exceeded|greater than|more than|higher than|at least|no less than|no lower than|not less than|not lower than|not below|not under|north of|upwards of|or more|or higher|or above|or better|or greater|and up|and above|and higher|or over|breaks|break|breaks above|break above|clear|clears|top|tops|topping|cross|crosses|crossing|crosses above"),
-  E("below", 1, "below|under|beneath|less than|fewer than|lower than|smaller than|at most|no more than|no higher than|not more than|not higher than|not above|not over|south of|or less|or lower|or below|or under|or worse|and below|and lower|breaks below|break below|crosses below|loses|lose"),
+  E("below", 1, "below|under|beneath|less than|fewer than|lower than|smaller than|at most|no more than|no higher than|not more than|not higher than|not above|not over|south of|or less|or lower|or below|or under|or worse|and below|and lower|breaks below|break below|crosses below|loses|lose|losing"),
   E("between", 1, "between|from|in the range|inside|in a range|range of|range"),
   E("outside", 1, "outside|outside of|out of the range"),
   E("within", 1, "within|inside of"),

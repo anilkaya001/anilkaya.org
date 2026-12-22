@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { FLOWS_COOKIE, sessionEpoch, signFlowsSession } from "../shared/flows-auth.js";
-import { OPEN_TOOLS, PLAN_SYSTEM } from "../shared/flows-ask-tools.js";
+import { OPEN_TOOLS, PLAN_SYSTEM, runTools, toolKeys } from "../shared/flows-ask-tools.js";
 import { readQuestion } from "../shared/flows-ask-read.js";
 import { nameTable } from "../shared/flows-ask-read-names.js";
 import { sayPrompt } from "../shared/flows-ask-say.js";
@@ -244,6 +244,11 @@ async function lookBattery(S) {
   check(wall.first.price === lv.px && wall.views[0].read.at === lv.px, "a wall is the level the card stores (" + JSON.stringify(wall.first) + ")");
   const two = await ask("is " + A + " vol rich and when does it report");
   check(two.lead.length === 2 && two.lead[0] !== two.lead[1], "two questions have two lines (" + JSON.stringify(two.lead) + ")");
+  const docs = new Map([["card:" + A, W.card()], ["card-x:" + A, W.cardX()], ["card:" + B, W.card(B, { S: 88.2, seed: 23 })], ["universe", U]]), row = (id) => (docs.has(id) ? { payload: JSON.stringify(docs.get(id)) } : null), asked = [], store = { read: async (env, id) => row(id), readMany: async (env, ids) => new Map(ids.filter((id) => docs.has(id)).map((id) => [id, row(id)])), now: W.NOW };
+  const load = (keys) => { asked.push(keys); return S.askToolData({}, keys, store); }, own = toolKeys([{ name: "vol", ticker: A }]), once = runTools([{ name: "vol", ticker: A }], await S.askToolData({}, own, store)).views[0];
+  const late = await S.lookUp({ question: "compare " + B + " and " + A + " after the zorbly", read: readQuestion("compare " + B + " and " + A + " after the zorbly", { table: nameTable({ t: U.t, nm: U.t.map(() => null) }), today: W.TODAY }), names: OPEN_TOOLS, plan: async () => ({ plan: [{ name: "vol", ticker: A }] }), gather: load }), dear = late.views.find((v) => v.kind === "vol");
+  check(asked.length === 2 && asked[1].every((k) => !asked[0].includes(k)), "a planned lookup reads only the rows the first did not (" + JSON.stringify(asked) + ")");
+  check(once.tenors.length === W.cardX().cone.tenors.length && dear && JSON.stringify(dear.tenors) === JSON.stringify(once.tenors) && JSON.stringify(dear.figures) === JSON.stringify(once.figures), "and the name's card and its companion are one name again: every tenor and figure as when both are read at once (" + (dear ? dear.tenors.length : "none") + " of " + once.tenors.length + " tenors)");
   const shut = new AbortController();
   shut.abort();
   const gone = await ask("is " + A + " vol rich", { signal: shut.signal });
@@ -251,10 +256,11 @@ async function lookBattery(S) {
   return fails;
 }
 deep(await lookBattery(LOOK), [], "THE LOOK-UP: the row leads, the planner only fills what was not read, walls are stored levels, two questions have two lines, and a reader who left is not read for");
-checks += 5;
+checks += 7;
 for (const [title, transforms] of [
   ["a planner asked for a question read whole", [["const whole = read.whole && own.calls.length > 0", "const whole = false && own.calls.length > 0"]]],
   ["a wall taken for another", [["levelsOf(card)[c.at]", "levelsOf(card).put"]]],
+  ["a card that loses its companion on the second read", [["...byField(a, b, \"cards\")", "...joined(a, b, \"cards\")"]]],
   ["the second question's line dropped", [["answers(own.lead).slice(0, 3)", "answers(own.lead).slice(0, 1)"]]],
   ["work that goes on after the reader left", [["const pointed = Boolean(page && page.sel), gone = () => Boolean(signal && signal.aborted)", "const pointed = Boolean(page && page.sel), gone = () => false"]]],
 ]) ok((await lookBattery(await loadMutated("server/ask-tools.js", transforms))).length > 0, "PLANTED (the look-up): " + title + " must fail");
@@ -273,5 +279,5 @@ deep(feed.calls.length, 0, "IN ALL OF THIS THE FEED WAS NEVER CALLED");
 feed.restore();
 cache.restore();
 restoreClock();
-console.log(`\u2713 flows-ask-steps: ${checks} checks; the instruments leave before the sentence, the guard and the refusals stand, a name that is not covered asks no model, and 9 planted wrong builds fail`);
+console.log(`\u2713 flows-ask-steps: ${checks} checks; the instruments leave before the sentence, the guard and the refusals stand, a name that is not covered asks no model, and 10 planted wrong builds fail`);
 process.exit(0);
