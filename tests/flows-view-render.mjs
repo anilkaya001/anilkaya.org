@@ -36,7 +36,7 @@ const texts = (page) => page.evaluate(() => {
 });
 const pay = (legs, cost, S) => legs.reduce((v, l) => v + l.qty * (l.type === "C" ? Math.max(S - l.K, 0) : Math.max(l.K - S, 0)), 0) * 100 - cost;
 const whole = (v) => (v < 0 ? MINUS : v > 0 ? "+" : "") + "$" + Math.abs(v).toLocaleString("en-US");
-const usd = (v, signed) => { const a = Math.abs(v), s = a < 1000 ? a.toFixed(2) : Math.round(a).toLocaleString("en-US"); return (v < 0 ? MINUS : signed && v > 0 ? "+" : "") + "$" + s; };
+const usd = (v, signed) => (v < 0 ? MINUS : signed && v > 0 ? "+" : "") + "$" + Math.round(Math.abs(v)).toLocaleString("en-US"), exact = (v) => "$" + (v < 1000 ? v.toFixed(2) : Math.round(v).toLocaleString("en-US"));
 const cdfAt = (law, S) => law.cdf(Math.log(S / law.F));
 
 function sentence(market, mine) {
@@ -109,7 +109,7 @@ const fits = async (page, label, { scrolls = false } = {}) => {
   if (!scrolls && a.sh > a.ih) out.push(`${label}: the page scrolls ${a.sh - a.ih} px`);
   for (const c of a.clipped) out.push(`${label}: ${c}`);
   for (const s of a.small) out.push(`${label}: small target ${s}`);
-  const card = await page.evaluate(() => { const c = document.getElementById("vwCard"), e = document.getElementById("vwEnd").getBoundingClientRect(), s = document.getElementById("vwStage").getBoundingClientRect(); return [getComputedStyle(c).overflowY === "auto" ? c.scrollHeight - c.clientHeight : 0, e.bottom - s.bottom]; });
+  const card = await page.evaluate(() => { const c = document.getElementById("vwFlow"), e = document.getElementById("vwEnd").getBoundingClientRect(), s = document.getElementById("vwStage").getBoundingClientRect(); return [getComputedStyle(c).overflowY === "auto" ? c.scrollHeight - c.clientHeight : 0, e.bottom - s.bottom]; });
   if (card[0] > 1) out.push(`${label}: the card hides ${card[0]} px`);
   if (card[1] > 1) out.push(`${label}: the presets leave the stage by ${card[1]} px`);
   return out;
@@ -355,7 +355,7 @@ if (runs("lab")) {
   const got = await m.page.evaluate(() => ({ kept: new URLSearchParams(location.search).get("legs"), legs: document.getElementById("sgLegsM").innerText.replace(/\s+/g, " "), draw: document.getElementById("vwToDraw").getAttribute("href") }));
   eq([got.kept, got.draw], [new URLSearchParams(href.split("?")[1]).get("legs"), "/flows/strategy/?t=" + STRATEGY_TICKER], "LAB: the link opens the lab on the same legs, and the lab's switch leads back to Draw with the name");
   const book = feed("strategy", new URL(`https://x.test/?t=${STRATEGY_TICKER}&expiry=${day}`)), quote = ([type, K, qty]) => { const r = (type === "C" ? book.calls : book.puts).find((x) => x.k === K); return qty * (qty > 0 ? r.ask : r.bid); };
-  ok(["Sell 90 put", "Buy 100 put", "Buy 110 call"].every((t) => got.legs.includes(t)) && got.legs.includes("Natural " + usd(legs.reduce((v, l) => v + quote(l), 0) * 100)), `LAB: three legs on their own sides, and its natural price is what Draw prints, each leg at the quote it crosses (${got.legs.slice(0, 90)})`);
+  ok(["Sell 90 put", "Buy 100 put", "Buy 110 call"].every((t) => got.legs.includes(t)) && got.legs.includes("Natural " + exact(legs.reduce((v, l) => v + quote(l), 0) * 100)), `LAB: three legs on their own sides, and its natural price is what Draw prints, each leg at the quote it crosses (${got.legs.slice(0, 90)})`);
   clean(m.errors, "LAB: no page error");
   await m.ctx.close();
 }

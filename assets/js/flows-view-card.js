@@ -3,8 +3,7 @@
   const UI = window.FlowsUI;
   if (!UI || !UI.viewKit || UI.viewCard) return;
   const { F, h, s, DASH, MINUS } = UI, K = UI.viewKit, $ = (id) => document.getElementById(id);
-  const usd = (v, signed) => F.unit("money", v, { signed: !!signed });
-  const whole = (v) => (v < 0 ? MINUS : v > 0 ? "+" : "") + "$" + F.int(Math.abs(v));
+  const usd = (v, signed) => (v < 0 ? MINUS : signed && v > 0 ? "+" : "") + (v !== 0 && Math.abs(v) < 0.5 ? "<$1" : "$" + F.int(Math.abs(v)));
   const put = (el, text) => { if (el && el.textContent !== text) el.textContent = text; };
   const eighth = (v) => Math.round(v * 8) / 8;
   const same = (el, key) => { if (el.dataset.key === key) return true; el.dataset.key = key; return false; };
@@ -117,5 +116,5 @@
     if (lab.getAttribute("href") !== href) lab.setAttribute("href", href);
   }
 
-  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { viewCard: Object.freeze({ paint, blank, strip, table, usd, whole, put, legWords, legsSaid, costSaid }) }));
+  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { viewCard: Object.freeze({ paint, blank, strip, table, usd, put, legWords, legsSaid, costSaid }) }));
 })();

@@ -1864,7 +1864,7 @@ export function viewPage({ username = "", name = "" } = {}) {
         </div>
       </div>
     </section>
-    <section class="ui-card vw-card" id="vwCard" aria-labelledby="vwCardH" aria-busy="true">
+    <section class="ui-card vw-card" id="vwCard" aria-labelledby="vwCardH" aria-busy="true"><div class="vw-flow" id="vwFlow">
       <header class="vw-ch"><h2 class="ui-mod-t" id="vwCardH">Nearest structure</h2><p class="vw-at" id="vwAt"></p></header>
       <p class="vw-fit" id="vwFit" title="Its best growth over the most your view is worth"><strong class="ui-num">\u2014</strong><span>fit to your view</span></p>
       <p class="vw-name" id="vwTitle">\u2014</p>
@@ -1876,7 +1876,7 @@ export function viewPage({ username = "", name = "" } = {}) {
       <div class="vw-others" id="vwOthers"></div>
       <div class="vw-in" id="vwIn"></div>
       <div class="vw-acts"><a class="vw-lab" id="vwLab" href="/flows/strategy/?view=lab">Open in the lab</a><button type="button" class="vw-btn" id="vwShare">Copy link</button><button type="button" class="vw-btn" id="vwTable">Table</button></div>
-    </section>
+    </div></section>
   </div>
   <dialog class="vw-dialog" id="vwDialog" aria-labelledby="vwDialogH"><h2 id="vwDialogH">Your view as a table</h2><p>Fit is the structure's best growth over the most your view is worth.</p><div class="vw-rows" id="vwRows" tabindex="0"></div><form method="dialog"><button type="submit" class="vw-btn">Close</button></form></dialog>`,
   });
