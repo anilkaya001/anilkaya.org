@@ -114,6 +114,7 @@
     return { rows, y, est, u, R, S, walls, low, spot, peak, echoes, best, top, draws, fan, agree, known: [0, 1, 2].map((i) => known(rows, u, i)) };
   };
 
+  const quarters = (n) => n + (n === 1 ? " quarter" : " quarters");
   const thick = (box) => (small(box) ? 0.9 : 1.2), wide = (box) => (box.W > 1440 ? Math.min(1.7, box.W / 1440) : 1);
 
   function slope(v, h) { return h === 0 ? v[1] - v[0] : h === v.length - 1 ? v[h] - v[h - 1] : (v[h + 1] - v[h - 1]) / 2; }
@@ -137,7 +138,7 @@
   }
 
   const theSeries = {
-    id: "series", kind: (s) => "The rate, slid back " + s.k + (s.k === 1 ? " quarter" : " quarters"), hold: 9000,
+    id: "series", kind: (s) => "The rate, slid back " + quarters(s.k), hold: 9000,
     start: { show: 1 }, drive: { show: [[200, 0], [2600, 1, "line"]], go: [[3000, 0], [6000, 1]] },
     at(s) { if (s.lag === undefined) s.lag = s.best * s.go; s.k = Math.round(clamp(s.lag, 0, 12)); s.near = clamp(s.held ? 1 : s.go * 1.6, 0, 1); },
     figure: (s) => fixed(s.echoes[s.k], 2),
@@ -181,7 +182,7 @@
     },
     touch: {
       key: "lag", min: 0, max: 12, step: 1, after: 6000, label: "Quarters the rate is slid back", hint: "Slide the rate over output",
-      text: (s) => s.k + " quarters, correlation " + fixed(s.echoes[s.k], 2),
+      text: (s) => quarters(s.k) + ", correlation " + fixed(s.echoes[s.k], 2),
       at: (s, box) => { const { y, K } = theSeries.lane(s, box, 2); return [theSeries.place(s, box)(T - 1 - s.lag), y - s.rows[T - 1][2] * K]; },
       near: (x, y, s, box) => s.near > 0.9 && y > box.y && y < box.y + box.h * 0.66, of: (x, y, s, box) => theSeries.slots(box) * (1 - (x - box.x) / box.w),
     },
@@ -314,7 +315,7 @@
   };
 
   const theBand = {
-    id: "band", kind: (s) => (s.held ? "Output, " + s.h + (s.h === 1 ? " quarter on" : " quarters on") : "Histories re-made and refitted"), hold: 9500,
+    id: "band", kind: (s) => (s.held ? "Output, " + quarters(s.h) + " on" : "Histories re-made and refitted"), hold: 9500,
     drive: { ready: [[0, 25], [5100, 1000]], go: [[700, -1], [1900, 0], [2900, 1], [3700, 2], [4500, 3], [5200, 4], [6000, 5]] },
     at(s) {
       s.n = s.go <= -1 ? 0 : MARKS[clamp(Math.ceil(s.go - 1e-6), 0, 5)];
@@ -358,7 +359,7 @@
     },
     touch: {
       key: "q", min: 0, max: H, step: 1, after: 6000, label: "Quarters after the shock", hint: "Read the band at any quarter",
-      text: (s) => s.h + " quarters on, " + fixed(s.lo, 2) + " to " + fixed(s.hi, 2),
+      text: (s) => quarters(s.h) + " on, " + fixed(s.lo, 2) + " to " + fixed(s.hi, 2),
       at: (s, box) => { const c = neck(box, Math.abs(s.R[8]) * 1.02); return [c.X(s.h, 0), c.base(0) - s.R[s.h * 9 + 2] * c.K]; },
       of: (x, y, s, box) => { const c = neck(box, 1); return (x - c.X(0, 0)) / (c.X(H, 0) - c.X(0, 0)) * H; },
     },
@@ -408,7 +409,7 @@
       p.me(x, y);
     },
     touch: {
-      key: "q", min: 1, max: H, step: 1, after: 3600, label: "Quarters ahead", hint: "Look further ahead", text: (s) => s.h + " quarters ahead, " + pct(s.v[2]),
+      key: "q", min: 1, max: H, step: 1, after: 3600, label: "Quarters ahead", hint: "Look further ahead", text: (s) => quarters(s.h) + " ahead, " + pct(s.v[2]),
       at: (s, box) => { const c = theShares.wall(box); return [c.X(s.h, 0), c.base(0) - (s.v[0] + s.v[1]) * c.tall]; },
       near: (x, y, s, box) => { const c = theShares.wall(box); return y > c.base(0) - c.tall && y < c.base(0); },
       of: (x, y, s, box) => { const c = theShares.wall(box); return 1 + (x - c.X(1, 0)) / (c.X(H, 0) - c.X(1, 0)) * (H - 1); }

@@ -186,7 +186,7 @@
       if (Math.abs(s.e) < 0.05) return `Had A drifted up ${fixed(s.bend, 1)} anyway, the law did nothing.`;
       return `Had A drifted ${s.bend > 0 ? "up" : "down"} ${less(s.bend)} anyway, the law ${s.e > 0 ? "added" : "took"} ${less(s.e)}.`;
     },
-    note: (s) => signed(s.q.gainA, 1) + " less " + signed(s.q.gainB, 1) + ". No data can check the dashed path: it is an assumption.",
+    note: (s) => signed(s.q.gainA, 1) + " less " + signed(s.q.gainA - s.e, 1) + ". No data can check the dashed path: it is an assumption.",
     draw(p, s, box) {
       const c = plane(box, T, s.near), q = s.q, path = q.path(s.bend), up = q.gap * s.lift, y = (t) => (t < LAW ? q.b[t] + up : mix(q.b[t] + up, path[t], s.lift));
       quartersAt(p, box, c);
