@@ -1,7 +1,7 @@
 import { EMPTY_TABLE, namesIn } from "./flows-ask-read-names.js";
 import { COMMON, EVENT_SAID, GLUE, HORIZONS, MONTH_SESSIONS, wordSet, SECTOR_PARTS } from "./flows-ask-read-words.js";
 import { marksIn, numbersIn, tokenize } from "./flows-ask-read-toks.js";
-import { whensIn } from "./flows-ask-read-when.js";
+import { soFar, whensIn } from "./flows-ask-read-when.js";
 import { rowOf } from "./flows-ask-row.js";
 import { addSessions, covered } from "./flows-calendar.js";
 
@@ -17,6 +17,7 @@ const THEME = Object.freeze({ oil: "Energy", "natural gas": "Energy", gold: "Bas
 const VOL_KEYS = wordSet("dIv1d ivp vrp rv20 ts");
 const SUPER = /(?:(?:^| )(?!interest)[a-z]+est|most|top|least|leaders?|heavily|heaviest|max|maximum|min|minimum|leading)$/;
 const WILD = /^(?:crash|collapse|plunge|crater|tank|moon|soar|skyrocket|explode)/;
+const LOOKED = /^(?:has|have|had|did|done|was|were|been|performed|performance|performing|returned|return|returns)$/;
 const clean = (s) => String(s).replace(/\s+/g, " ").trim();
 const range = (a, b) => Array.from({ length: Math.max(0, b - a) }, (_, k) => a + k);
 
@@ -68,7 +69,7 @@ function topicCuts(toks, items, a, b) {
   }).map((c) => ({ ...c, group: parts.length > 1 ? a : null }));
 }
 
-function struckRanges(toks, a, b, marks, whens) {
+function struckRanges(toks, a, b, marks, whens, hits) {
   const out = [], has = (m, tag) => m.tags.some(([t]) => t === tag), supposed = range(a, b).find((k) => /^(?:do|does|mean|means|happen|happens)$/.test(toks[k].w) && k + 1 < b && /^(?:to|for)$/.test(toks[k + 1].w));
   if (supposed !== undefined && /^(?:what|how)$/.test(toks[a].w) && /^(?:would|will|could|might|does|do|did|can)$/.test(toks[a + 1] ? toks[a + 1].w : "") && supposed > a + 2) out.push([a, supposed + 1, "cond"]);
   for (const m of marks) {
@@ -76,7 +77,8 @@ function struckRanges(toks, a, b, marks, whens) {
     if (has(m, "cond")) {
       let e = m.j;
       while (e < b && !/[,;?]/.test(toks[e - 1].stop) && !(e > m.j + 1 && STARTS.has(toks[e].w) && !/^(?:is|are|does|do|did|has|have|can|will)$/.test(toks[e].w)) && !(m.i > a && whens.some((w) => w.i === e && w.j === b && /^(?:by|before)$/.test(toks[e].w)))) e++;
-      out.push([m.i, e, "cond"]);
+      const told = hits.some((h) => h.i >= m.j && h.j <= e) && !hits.some((h) => h.j <= m.i || h.i >= e), lead = range(a, m.i).every((k) => /^(?:and|so|but|what|whats|how|happens|happen|would|about)$/.test(toks[k].w)) ? a : m.i;
+      out.push(told ? [lead, m.j, "cond"] : [m.i, e, "cond"]);
     } else if (has(m, "exc")) {
       let e = m.j;
       while (e < b && !/[,;?]/.test(toks[e - 1].stop) && !whens.some((w) => w.i === e)) e++;
@@ -90,7 +92,7 @@ const sessionsTo = (today, to) => { if (!covered(today) || !covered(to)) return 
 
 function frame(ctx, a, b, shared) {
   const { toks, today, subject, keyOf, titleOf } = ctx, inside = (x) => x.i >= a && x.j <= b;
-  const allMarks = ctx.marks.filter(inside), struck = struckRanges(toks, a, b, allMarks, ctx.whens.filter(inside)), out = (x) => struck.some(([p, q]) => x.i >= p && x.j <= q);
+  const allMarks = ctx.marks.filter(inside), struck = struckRanges(toks, a, b, allMarks, ctx.whens.filter(inside), ctx.hits.filter(inside)), out = (x) => struck.some(([p, q]) => x.i >= p && x.j <= q);
   const marks = allMarks.filter((m) => !out(m)), whens = ctx.whens.filter((x) => inside(x) && !out(x)), nums = ctx.nums.filter((x) => inside(x) && !out(x)), hits = ctx.hits.filter((x) => inside(x) && !out(x)), lost = ctx.lost.filter((x) => inside(x) && !out(x));
   const used = new Set(), eat = (x) => { if (x) { for (let k = x.i; k < x.j; k++) used.add(k); if (x.lead !== undefined) used.add(x.lead); } }, tagsOf = (m) => m.tags.map(([t]) => t), of = (...tags) => marks.filter((m) => m.tags.some(([t]) => tags.includes(t))), is = (...tags) => of(...tags).length > 0, val = (m, tag) => (m.tags.find(([t]) => t === tag) || [])[1];
   const word = (k) => (k >= a && k < b ? toks[k].w : ""), use = (...tags) => of(...tags).forEach(eat), openNeg = (m) => m.i === a && /^(?:isnt|arent|wont|doesnt|didnt|dont|cant|couldnt|wouldnt|shouldnt|hasnt|havent|aint)$/.test(word(a));
@@ -243,6 +245,14 @@ function frame(ctx, a, b, shared) {
   function structure() {
     if (!is("struct")) return false;
     if (!names.length) return false;
+    const two = nums.filter((x) => x.kind === "price"), legs = nums.find((x) => /^(?:pair|span)$/.test(x.kind)) || (two.length === 2 ? { lo: two[0].v, hi: two[1].v } : null), m = of("struct").find((x) => /^(?:call |put |credit |debit )?spreads?$/.test(x.text)), way = m && (/^call/.test(m.text) ? "C" : /^put/.test(m.text) ? "P" : right);
+    if (legs && m && way && !is("above", "below", "chance", "touch")) {
+      if (legs.kind) eat(legs); else two.forEach(eat);
+      use("price", "strike", "define", "call", "put");
+      const when = date();
+      for (const strike of [legs.lo, legs.hi]) asks.push(ask("contract", { names: [names[0]], strike, right: way, when, end: null }));
+      return true;
+    }
     use("price", "strike", "define");
     asks.push(ask("smile", { names: [names[0]], when: date(), door: "VIEW" }));
     return true;
@@ -367,10 +377,10 @@ function frame(ctx, a, b, shared) {
   function pair() {
     const list = names.length === 1 && is("compare") && pronoun && carried.length && carried[0].t !== names[0].t ? [carried[0], names[0]] : names.length === 1 && is("compare") && is("market") && names[0].t !== MARKET ? [names[0], { t: MARKET, state: "assumed" }] : names;
     if (list.length < 2) return false;
-    const topic = is("gamma", "shortgamma") ? "gamma" : is("smile") ? "smile" : is("iv", "value") || of("measure").some((m) => VOL_KEYS.has(val(m, "measure"))) ? "vol" : is("report") ? "report" : is("flow", "call", "put") ? "flow" : is("partners") ? "partners" : null;
+    const topic = is("gamma", "shortgamma") ? "gamma" : is("smile") ? "smile" : is("iv", "value") || of("measure").some((m) => VOL_KEYS.has(val(m, "measure"))) ? "vol" : is("report") ? "report" : is("flow", "call", "put") ? "flow" : is("partners") ? "partners" : null, by = topic ? null : of("measure").map((m) => val(m, "measure")).find((k) => /^(?:si|mcap|chg|tilt)$/.test(k)) || null;
     use("compare", "price", "all", "wide", "high", "low", "lead"); of("measure").filter((m) => /^(?:si|mcap|chg|tilt)$/.test(val(m, "measure"))).forEach(eat); if (!nums.length) use("above", "below"); if (list !== names) use("market"); if (!nums.length) use("between");
     ({ gamma: () => use("gamma", "shortgamma"), smile: () => { use("smile", "steep"); }, vol: () => { use("iv", "value", "option"); if (!nums.length) use("up", "down"); of("measure").filter((m) => VOL_KEYS.has(val(m, "measure"))).forEach(eat); }, report: () => use("report"), flow: () => use("flow", "call", "put", "option"), partners: () => use("partners") }[topic] || (() => use("up", "down", "move")))();
-    asks.push(ask("compare", { names: list, topic, right: topic === "flow" ? right : null, when: topic === "smile" ? date() : null }));
+    asks.push(ask("compare", { names: list, topic, ...(by ? { by } : {}), right: topic === "flow" ? right : null, when: topic === "smile" ? date() : null }));
     return true;
   }
 
@@ -408,7 +418,7 @@ function frame(ctx, a, b, shared) {
     }
     if (!is("iv", "value") && !own.length) return false;
     const on = names.length === 1 && is("iv") && !own.length && !is("value", "high", "low", "compare") ? whens.find((w) => !w.when.past && !w.when.dte && !(w.when.kind === "today")) : null;
-    if (on) { use("iv", "option", "define"); asks.push(ask("smile", { names: [names[0]], when: date(), guess: "topic" })); return true; }
+    if (on) { use("iv", "option", "define"); asks.push(ask("smile", { names: [names[0]], when: date(), iv: true })); return true; }
     if (!names.length && is("value") && !is("iv", "option") && !own.length && !carried.length && !is("market")) return false;
     const judged = is("value") || is("high", "low") && !own.length;
     const bare = !is("iv", "option") && !own.length;
@@ -499,6 +509,12 @@ function frame(ctx, a, b, shared) {
 
   function define() {
     if (!is("define") || is("cause")) return false;
+    const gap = marks.find((m) => /^differences? between$/.test(m.text)), join = gap ? range(gap.j, b).find((k) => /^(?:and|vs|versus|or)$/.test(toks[k].w)) : undefined, both = join === undefined ? [] : [[gap.j, join], [join + 1, b]].map(([p, q]) => keyOf(range(p, q).map((k) => toks[k].w).join(" ")));
+    if (both.length === 2 && both[0] && both[1] && both[0].key !== both[1].key) {
+      use("define"); used.add(join); range(gap.j, b).forEach((k) => { if (both.some((x) => x.words.includes(toks[k].w))) used.add(k); }); marks.filter((m) => m.i >= gap.j && range(m.i, m.j).some((k) => used.has(k))).forEach(eat);
+      for (const hit of both) asks.push(ask("define", { key: hit.key, said: hit.title || hit.key, names: ownOf(hit.key) }));
+      return true;
+    }
     const text = range(a, b).filter((k) => !names.some((h) => h.i !== undefined && k >= h.i && k < h.j) && !whens.some((w) => k >= w.i && k < w.j)).map((k) => toks[k].w).join(" ");
     const hit = keyOf(text), key = hit && hit.key;
     if (!key) return false;
@@ -516,12 +532,14 @@ function frame(ctx, a, b, shared) {
     if (!names.length && !((pronoun || is("day")) && carried.length && !is("market", "sectors") && !sector)) return false;
     if (!names.length && marks.some((m) => m.tags.some(([t]) => /^(?:advice|struct|high|low|above|below)$/.test(t)))) return false;
     const who = one(); if (!who) return false;
-    const claim = priced.length > 0 || pcts.length > 0 || is("double", "triple", "halve"), day = whens.find((w) => !w.when.past && w.when.kind !== "today" && !w.when.dte), asking = /^(?:how|hows|where|wheres|what|whats)$/.test(word(a));
+    const looked = is("up", "down") || range(a, b).some((k) => LOOKED.test(toks[k].w)), back = today ? whens.find((w) => !used.has(w.j - 1) && !w.when.dte && w.when.from && (w.when.past ? w.when.from <= today : looked && /^this (?:week|month|quarter|year)$/.test(w.when.text))) : null;
+    const claim = priced.length > 0 || pcts.length > 0 || is("double", "triple", "halve"), day = back ? null : whens.find((w) => !w.when.past && w.when.kind !== "today" && !w.when.dte), asking = /^(?:how|hows|where|wheres|what|whats)$/.test(word(a));
     const calm = (m) => !tagsOf(m).includes("cause") && !(claim && tagsOf(m).some((t) => t === "up" || t === "down")) && !WILD.test(m.text);
     of("price", "all", "up", "down", "either", "move", "mood", "day", "define", "moved", "market", "new").filter(calm).forEach(eat); if (asking && !claim) use("finish", "stay"); use("history");
     const rest = range(a, b).some((k) => !used.has(k) && !GLUE.has(toks[k].w) && !QUIET.has(toks[k].w) && !(day && k >= day.i && k < day.j));
     if (day && !rest && !is("up", "down", "finish")) { const h = horizon(true); if (h && h.exact) { asks.push(ask("move", { names: [who], report: false, h: h.h, guess: "topic" })); return true; } }
-    asks.push(ask("name", { names: [who], when: today1() }));
+    if (back) eat(back);
+    asks.push(ask("name", { names: [who], when: back ? soFar(back.when, today) : today1() }));
     return true;
   }
 

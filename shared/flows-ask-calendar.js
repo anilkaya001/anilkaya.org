@@ -1,4 +1,4 @@
-import { VIEW, columnOf, count, dayOf, envelope, fin, shortDay, str, universeOk } from "./flows-ask-kit.js";
+import { VIEW, columnOf, count, dayOf, envelope, fin, kept, pct, shortDay, str, universeOk } from "./flows-ask-kit.js";
 import { formatFixed } from "./flows-display-round.js";
 import { addSessions } from "./flows-calendar.js";
 import { cleanLabel } from "./flows-dossier.js";
@@ -15,6 +15,18 @@ function slotsOf(events) {
 const spanOf = (when) => { const from = dayOf(when && when.from), to = dayOf(when && when.to); return from && to ? { from, to } : null; };
 export const spanSaid = (s) => (s.from === s.to ? "on " + shortDay(s.to) : `from ${shortDay(s.from)} to ${shortDay(s.to)}`);
 
+function tradedRows(universe, { base, span, inside, size }) {
+  const rd = columnOf(universe, "rd"), chg = columnOf(universe, "chg"), unsure = (universe.rdBasis && universe.rdBasis.unstated) || {}, out = [];
+  if (!rd) return out;
+  for (let i = 0; i < universe.t.length; i++) {
+    const t = universe.t[i], late = rd[i] === null && Number.isInteger(unsure[t]) && unsure[t] > 0, n = late ? unsure[t] - 1 : rd[i];
+    if (!Number.isInteger(n) || n < 0 || !inside(i)) continue;
+    const d = n === 0 ? base : addSessions(base, -n);
+    if (d && d >= span.from && d <= span.to) out.push({ t, n: -n, d, m: size(i), gone: true, late, c: n === 0 && !late && chg ? fin(chg[i]) : null });
+  }
+  return out;
+}
+
 export function reportRows(universe, { days = 5, when = null, sector = null } = {}) {
   const ed = universeOk(universe) ? columnOf(universe, "ed") : null, mcap = universeOk(universe) ? columnOf(universe, "mcap") : null, base = dayOf(universe && universe.sessionDate), span = spanOf(when), out = [], dates = new Map(), si = sector && universe && Array.isArray(universe.sectors) ? universe.sectors.indexOf(sector) : -1;
   if (!ed || !base) return null;
@@ -23,18 +35,19 @@ export function reportRows(universe, { days = 5, when = null, sector = null } = 
     const n = ed[i];
     if (!Number.isInteger(n) || n < 0 || (!span && n > days) || (sector && (si < 0 || !Array.isArray(universe.sec) || universe.sec[i] !== si))) continue;
     const d = dateOf(n);
-    if (d && (!span || (d >= span.from && d <= span.to))) out.push({ t: universe.t[i], n, d, m: mcap ? fin(mcap[i]) : null });
+    if (d && (!span || (d >= span.from && d <= span.to))) out.push({ t: universe.t[i], n, d, m: mcap ? fin(mcap[i]) : null, ...(span && n === 0 ? { gone: true, late: true, c: null } : {}) });
   }
+  if (span && span.from <= base) out.push(...tradedRows(universe, { base, span, inside: (i) => !sector || (si >= 0 && Array.isArray(universe.sec) && universe.sec[i] === si), size: (i) => (mcap ? fin(mcap[i]) : null) }));
   return { base, span, rows: out.sort((a, b) => ((b.m ?? -1) - (a.m ?? -1)) || (a.t < b.t ? -1 : 1)) };
 }
 
-const slotOf = (universe, slots, x, base) => { const later = laterCandidate(universe.edUnstated, universe.edUnstatedThrough, x.t, x.n), ahead = Array.isArray(universe.ahead) ? universe.ahead : [], before = x.n === 0 ? null : x.n === 1 ? base : dayOf(ahead[x.n - 2]); return later !== null ? "unst" : slots.get(x.t + "|" + x.d) === "bmo" ? "bmo" : before && slots.get(x.t + "|" + before) === "amc" ? "amc" : ""; };
+const slotOf = (universe, slots, x, base) => { if (x.gone) return x.late ? "unst" : slots.get(x.t + "|" + x.d) === "bmo" ? "bmo" : ""; const later = laterCandidate(universe.edUnstated, universe.edUnstatedThrough, x.t, x.n), ahead = Array.isArray(universe.ahead) ? universe.ahead : [], before = x.n === 0 ? null : x.n === 1 ? base : dayOf(ahead[x.n - 2]); return later !== null ? "unst" : slots.get(x.t + "|" + x.d) === "bmo" ? "bmo" : before && slots.get(x.t + "|" + before) === "amc" ? "amc" : ""; };
 
 export function timedRows(universe, call, events) {
   const got = reportRows(universe, call);
   if (!got || (call.time !== "bmo" && call.time !== "amc")) return got;
   const slots = slotsOf(events);
-  return { ...got, all: got.rows.length, rows: got.rows.filter((x) => slotOf(universe, slots, x, got.base) === call.time) };
+  return { ...got, all: got.rows.length, timeless: got.rows.filter((x) => x.gone).length, rows: got.rows.filter((x) => x.gone || slotOf(universe, slots, x, got.base) === call.time) };
 }
 
 const TIMED = Object.freeze({ bmo: " before the open", amc: " after the close" });
@@ -43,19 +56,24 @@ export function reportsView(universe, { days = 5, when = null, sector = null, ti
   const got = timedRows(universe, { days, when, sector, time }, events);
   if (!got) return null;
   const { base, span, rows } = got, ahead = Array.isArray(universe.ahead) ? universe.ahead.map(dayOf) : [], slots = slotsOf(events), near = [];
-  const slot = (x) => slotOf(universe, slots, x, base), of = (sector ? " in " + sector : "") + (TIMED[time] || "");
-  const row = (x) => [x.t, x.m === null ? null : Math.round(x.m), null, slot(x)];
-  for (let n = 0; n <= Math.min(span ? ahead.length : days, ahead.length); n++) {
-    const d = n === 0 ? base : ahead[n - 1], names = rows.filter((x) => x.n === n);
-    if (!d || (n === 0 && !names.length) || (span && (d < span.from || d > span.to))) continue;
-    near.push({ d, n: names.length, rows: names.slice(0, VIEW.perDay).map(row) });
+  const slot = (x) => slotOf(universe, slots, x, base), timed = got.timeless ? "" : TIMED[time] || "", of = (sector ? " in " + sector : "") + timed;
+  const row = (x) => [x.t, x.m === null ? null : Math.round(x.m), x.gone ? kept(x.c) : null, slot(x)], traded = rows.filter((x) => x.gone), due = rows.filter((x) => !x.gone);
+  const most = span && span.from === span.to ? VIEW.rank : VIEW.perDay, column = (d, names) => near.push({ d, n: names.length, rows: names.slice(0, most).map(row) });
+  if (due.length || !traded.length) for (let n = 0; n <= Math.min(span ? ahead.length : days, ahead.length); n++) {
+    const d = n === 0 ? base : ahead[n - 1], names = due.filter((x) => x.n === n);
+    if (d && (n > 0 || names.length) && (!span || (d >= span.from && d <= span.to))) column(d, names);
   }
-  const held = new Set(near.map((c) => c.d)), beyond = (span ? rows : rows.length < 12 && !TIMED[time] ? reportRows(universe, { sector, days: Number.isInteger(universe.hz) ? universe.hz : HORIZON_SESSIONS }).rows : []).filter((x) => !held.has(x.d) && x.m !== null).slice(0, span && !near.length ? VIEW.rank : 12).sort((a, b) => (a.n - b.n) || (b.m - a.m)).map((x) => [x.t, x.d, Math.round(x.m), null]);
-  const first = rows[0], n = rows.length;
+  const spare = VIEW.reportDays - near.length;
+  if (traded.length && spare > 0) for (const d of [...new Set(traded.map((x) => x.d))].sort().slice(-spare)) column(d, traded.filter((x) => x.d === d));
+  near.sort((a, b) => (a.d < b.d ? -1 : 1));
+  const horizon = () => reportRows(universe, { sector, days: Number.isInteger(universe.hz) ? universe.hz : HORIZON_SESSIONS }).rows, bare = Boolean(span) && !rows.length;
+  const far = bare ? horizon().filter((x) => x.d > span.to) : span ? rows : rows.length < 12 && !timed ? horizon() : [];
+  const held = new Set(near.map((c) => c.d)), beyond = far.filter((x) => !held.has(x.d) && x.m !== null).slice(0, span && !bare && !near.length ? VIEW.rank : 12).sort((a, b) => (a.n - b.n) || (b.m - a.m)).map((x) => [x.t, x.d, Math.round(x.m), null]);
+  const first = due[0] || traded[0], n = rows.length, was = first && first.gone, soon = far.reduce((a, x) => (a === null || x.n < a.n ? x : a), null), big = beyond[0], then = !soon ? "" : " Next comes " + soon.t + ", on " + shortDay(soon.d) + (big && big[1] > soon.d ? "; of the largest, " + big[0] + ", on " + shortDay(big[1]) : "") + ".";
   if (!near.length && !beyond.length && !span) return null;
-  return envelope("reports", (sector ? sector + " reports" : "Reports") + (TIMED[time] || "") + ", " + (span ? spanSaid(span) : "next " + count(days, "session")), { at: str(universe.generatedAt), session: base, sub: n > 1 ? count(n, "name") + ", largest first" : null, open: [["EARN", null]],
-    days: near, total: n, later: beyond, span, note: TIMED[time] ? "Names whose time is not stated are left out." : "Each name sits on the session that trades its report.",
-    line: first && n === 1 ? first.t + " is the only screened name" + (sector ? " of " + sector : "") + " reporting" + (TIMED[time] || "") + (span ? " " + spanSaid(span) : " by " + shortDay(first.d)) + "." : first ? first.t + " is the largest, trading its report on " + shortDay(first.d) + "." : "No screened name" + of + " trades a report " + (span ? spanSaid(span) : "in the next " + count(days, "session")) + "." + (beyond.length ? " Of the largest, " + beyond[0][0] + " comes first, on " + shortDay(beyond[0][1]) + "." : "") });
+  return envelope("reports", (sector ? sector + " reports" : "Reports") + timed + ", " + (span ? spanSaid(span) : "next " + count(days, "session")), { at: str(universe.generatedAt), session: base, sub: n > 1 ? count(n, "name") + (due.length && traded.length ? ", " + traded.length + " already traded" : "") : null, open: [["EARN", null]],
+    days: near, total: n, later: beyond, span, note: got.timeless ? "Whether a past report came before the open is not stored." : timed ? "Names whose time is not stated are left out." : "Each name sits on the session that trade" + (was ? "d" : "s") + " its report.",
+    line: was ? count(n, "screened name") + (n === 1 ? " traded a report " : " traded reports ") + spanSaid(span) + ". " + (n === 1 ? "It is " : "The largest is ") + first.t + (first.c === null ? "." : ", " + pct(first.c, 2, true) + " that day.") : first && n === 1 ? first.t + " is the only screened name" + (sector ? " of " + sector : "") + " reporting" + timed + (span ? " " + spanSaid(span) : " by " + shortDay(first.d)) + "." : first ? first.t + " is the largest, trading its report on " + shortDay(first.d) + "." : (span && span.to <= base ? "No screened name" + of + " with a stated time traded a report " + spanSaid(span) : "No screened name" + of + " trades a report " + (span ? spanSaid(span) : "in the next " + count(days, "session"))) + "." + then });
 }
 
 const TIDY = [[/^Conference (?:Bd|Board) - /i, ""], [/\bIdx\b/gi, "index"], [/\bAvg\b/gi, "average"], [/\bEst\b/gi, "estimate"]];

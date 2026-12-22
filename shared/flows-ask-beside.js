@@ -1,7 +1,7 @@
-import { VIEW, MEASURES, columnOf, dayOf, envelope, fact, fin, kept, listed, nothing, ofYear, put, round, rowOf, said, shareBelow, shortDay, str, stripOf, universeOk, yearShare } from "./flows-ask-kit.js";
+import { VIEW, MEASURES, columnOf, dayOf, envelope, fact, fin, kept, listed, nothing, pct, put, round, rowOf, said, shareBelow, shortDay, str, stripOf, universeOk, yearShare } from "./flows-ask-kit.js";
 import { formatFixed } from "./flows-display-round.js";
 import { clock } from "./flows-time.js";
-import { clocked, standing } from "./flows-ask-clock.js";
+import { clocked, past, standing } from "./flows-ask-clock.js";
 import { quoteOf } from "./flows-ask-names.js";
 
 const COMPARED = Object.freeze(["chg", "iv30", "ivp", "vrp", "sig", "tilt", "gexAdv", "si", "mcap"]);
@@ -24,6 +24,16 @@ function quoted(card, universe, strips, t, now) {
   return { px: row("px"), chg: row("chg"), src: "universe", live: false, running: false, at: str(universe.generatedAt), session: day, closes: {} };
 }
 
+function levelsSaid(rows, old) {
+  const top = rows[0], low = rows[rows.length - 1], many = rows.length > 2;
+  return (old ? "On " + old + " " : "") + top[0] + "'s volatility " + (old ? "was " : "is ") + (many ? "highest, " : "") + pct(top[1]) + ", " + low[0] + "'s " + (many ? "lowest, " : "") + pct(low[1]) + ".";
+}
+
+function yearsSaid(rows, old) {
+  const top = rows[0], low = rows[rows.length - 1], end = (own) => (own >= 100 ? "at the highest of its year" : own <= 0 ? "at the lowest of its year" : "above " + own + "%"), first = end(top[1]);
+  return top[0] + "'s " + (old ? "stood " : "stands ") + first + (first.startsWith("above") ? " of its year" : "") + ", " + low[0] + "'s " + end(low[1]) + ".";
+}
+
 export function compareLook(cards, { tickers = [] } = {}, { universe = null, strips = null, relations = null, now = null } = {}) {
   const names = tickers.filter((t) => cards.get(t) || rowOf(universe, t)).slice(0, VIEW.names);
   if (names.length < 2) return nothing("Fewer than two of the names asked are stored, so nothing was compared.");
@@ -43,8 +53,8 @@ export function compareLook(cards, { tickers = [] } = {}, { universe = null, str
   }
   if (pair) facts.push(fact("compare/" + slug + "/r", names[0] + " and " + names[1] + " move together beyond the market, with a rank correlation of " + formatFixed(pair.r, { dp: 2 }) + ".", "relations", at, names, [put(null, "pair.r", formatFixed(pair.r, { dp: 2 }), "rank correlation beyond the market", { v: pair.r })]));
   const series = names.map((_, i) => { const c = quotes[i].closes.c; return c && c.length > 1 ? c.slice(-VIEW.pair) : null; }), days = Math.min(...series.filter(Boolean).map((c) => c.length)), ivp = rows.find((r) => r.key === "ivp"), full = ivp && ivp.v.every((x) => x !== null);
-  const order = full ? names.map((t, i) => [t, ivp.v[i]]).sort((a, b) => b[1] - a[1]) : null, top = order && order[0], low = order && order[order.length - 1];
+  const iv = rows.find((r) => r.key === "iv30"), levels = iv && iv.v.every((x) => x !== null) ? names.map((t, i) => [t, iv.v[i]]).sort((a, b) => b[1] - a[1]) : null, old = past(session, now);
   return { facts, used: facts.length, view: envelope("compare", listed(names) + " side by side", { at: moving ? moving.at : at, session: moving ? moving.session : session, ...clocked(moving), base: moving && moving.session !== session ? session : null, sub: n ? "Placed among " + n + " names" : null, open: names.map((t) => ["PRICE", t]), names, rows, r: pair ? pair.r : null,
     quotes: quotes.map((q) => ({ px: round(q.px, 4), chg: kept(q.chg), live: Boolean(q.live), session: q.session })), days: Number.isFinite(days) ? days : 0, series: series.map((c) => (c ? c.slice(-days).map((x, _, a) => round(x / a[0] - 1, 5)) : null)),
-    line: order ? top[0] + "'s volatility is " + ofYear(top[1]) + ", " + low[0] + "'s " + ofYear(low[1]).replace(/ of its year$/, low[1] > 0 && low[1] < 100 ? "" : " of its year") + "." : null }) };
+    line: levels ? levelsSaid(levels, old) + (full ? " " + yearsSaid(names.map((t, i) => [t, ivp.v[i]]).sort((a, b) => b[1] - a[1]), old) : "") : null }) };
 }

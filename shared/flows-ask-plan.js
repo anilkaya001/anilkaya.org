@@ -20,19 +20,22 @@ const levelOf = (q) => ({ ...(q.range ? { range: q.range } : q.add !== undefined
 const tickerOf = (q) => (q.names.length ? q.names[0].t : null);
 const flaggedOf = (t = "", right = null, sector = null) => ({ name: "flagged", ticker: t || "", right: right || "both", ...(!t && sector ? { sector } : {}) });
 
+const sideBySide = (q) => ({ name: "compare", tickers: q.names.map((n) => n.t), ...(q.by || q.topic === "partners" ? { by: q.by || "partners" } : {}) });
+const each = (q) => (q.names.length !== 2 ? null : q.topic === "gamma" ? q.names.map((n) => ({ name: "gamma", ticker: n.t })) : q.topic === "flow" ? q.names.map((n) => flaggedOf(n.t, q.right === "C" ? "calls" : q.right === "P" ? "puts" : null)) : null);
+
 const LEAD = {
   odds: (q) => [{ name: "odds", ticker: tickerOf(q), ...levelOf(q), ...whenOf(q) }],
   contract: (q) => [{ name: "contract", ticker: tickerOf(q), right: q.right, strike: q.strike, ...(q.greek ? { greek: q.greek } : {}), ...(q.judged ? { judge: true } : {}), ...(q.end ? { end: q.end } : {}), ...whenOf(q) }],
   move: (q) => [{ name: "move", ticker: tickerOf(q), ...(q.report ? { report: true } : { sessions: q.h }) }],
   vol: (q) => [{ name: "vol", ticker: tickerOf(q) }],
-  smile: (q) => [{ name: "smile", ticker: tickerOf(q), ...whenOf(q) }],
+  smile: (q) => [{ name: "smile", ticker: tickerOf(q), ...(q.iv ? { level: true } : {}), ...whenOf(q) }],
   gamma: (q) => [{ name: "gamma", ticker: tickerOf(q), ...(q.level ? { level: q.level } : {}) }],
   beta: (q) => [{ name: "relations", ticker: tickerOf(q), beta: true }],
   partners: (q) => [{ name: "relations", ticker: tickerOf(q) }],
   figure: (q) => [{ name: "rank", column: q.column, order: "high", sector: null, ticker: tickerOf(q) }],
   report: (q) => [{ name: "reports", ticker: tickerOf(q), ...whenOf(q) }],
-  name: (q) => [{ name: "name", ticker: tickerOf(q) }],
-  compare: (q) => [{ name: "compare", tickers: q.names.map((n) => n.t) }],
+  name: (q) => [{ name: "name", ticker: tickerOf(q), ...(q.when && q.when.kind !== "today" ? whenOf(q) : {}) }],
+  compare: (q) => (each(q) ? each(q) : [sideBySide(q)]),
   flagged: (q) => [{ ...flaggedOf(tickerOf(q), q.right, q.sector), ...whenOf(q) }],
   rank: (q) => [{ name: "rank", column: q.column, order: q.order, sector: q.sector || null, ...(q.value ? { value: true } : {}), ...(q.move ? { move: q.move } : {}) }],
   moves: (q) => [{ name: "moves", k: q.k, side: q.side, ...whenOf(q) }],
@@ -60,9 +63,9 @@ const BESIDE = {
   figure: (q) => [{ name: "name", ticker: tickerOf(q) }],
   report: (q) => [{ name: "name", ticker: tickerOf(q) }, { name: "vol", ticker: tickerOf(q) }],
   name: (q) => [{ name: "vol", ticker: tickerOf(q) }, flaggedOf(tickerOf(q))],
-  compare: (q) => (q.topic === "partners" ? [{ name: "relations", ticker: tickerOf(q) }] : q.names.length > 2 ? [] : q.names.map((n) => (q.topic === "vol" ? { name: "vol", ticker: n.t } : q.topic === "gamma" ? { name: "gamma", ticker: n.t } : q.topic === "smile" ? { name: "smile", ticker: n.t, ...whenOf(q) } : q.topic === "flow" ? flaggedOf(n.t, q.right === "C" ? "calls" : q.right === "P" ? "puts" : null) : { name: "name", ticker: n.t }))),
+  compare: (q) => (each(q) ? [sideBySide(q)] : q.topic === "partners" ? [{ name: "relations", ticker: tickerOf(q) }] : q.names.length > 2 ? [] : q.names.map((n) => (q.topic === "vol" ? { name: "vol", ticker: n.t } : q.topic === "gamma" ? { name: "gamma", ticker: n.t } : q.topic === "smile" ? { name: "smile", ticker: n.t, ...whenOf(q) } : q.topic === "flow" ? flaggedOf(n.t, q.right === "C" ? "calls" : q.right === "P" ? "puts" : null) : { name: "name", ticker: n.t }))),
   flagged: (q) => (tickerOf(q) ? [{ name: "name", ticker: tickerOf(q) }, { name: "vol", ticker: tickerOf(q) }] : q.sector ? [{ name: "rank", column: "tilt", order: q.right === "puts" ? "low" : "high", sector: q.sector }] : [{ name: "moves", k: 2, side: "both" }, { name: "rank", column: "dIv1d", order: "high", sector: null }, { name: "neuron" }]),
-  rank: (q) => { const other = PAIRED[q.column]; return Object.hasOwn(MEASURES, other || "") ? [{ name: "rank", column: other, order: other === q.column ? flip(q.order) : q.column === "rvol" || q.column === "mcap" ? "high" : q.order, sector: q.sector || null }] : []; },
+  rank: (q) => { const other = PAIRED[q.column]; return Object.hasOwn(MEASURES, other || "") ? [{ name: "rank", column: other, order: other === q.column ? flip(q.order) : q.column === "rvol" || q.column === "mcap" || other === "rvol" ? "high" : q.order, sector: q.sector || null }] : []; },
   moves: () => [{ name: "rank", column: "rvol", order: "high", sector: null }],
   reports: () => [{ name: "events", ticker: "", days: 5 }],
   events: (q) => (q.about === "drug" || q.event || q.names.length ? [] : [{ name: "reports", days: 5 }]),

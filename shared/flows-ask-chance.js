@@ -7,7 +7,7 @@ import { lawAtSessions } from "./flows-quant-card.js";
 import { instantOf } from "./flows-time.js";
 import { count, dayOf, fin, kept, pct, price, round, shortDay, strikeOf } from "./flows-ask-kit.js";
 
-export const CHANCE = Object.freeze({ lag: 2, points: 81, edge: 0.004, loose: 0.5, most: 1e7 });
+export const CHANCE = Object.freeze({ lag: 2, points: 81, edge: 0.004, loose: 0.5, most: 1e7, steady: 5 });
 
 export function modelOf(card, { cardX = null, quote = null, now = null } = {}) {
   const engine = card && card.engine, asOf = dayOf(engine && engine.asOf), day = quote && dayOf(quote.session), px = quote && fin(quote.px);
@@ -127,11 +127,12 @@ export function fitOf(card, picked) {
 export const fitSaid = (f) => (f ? f.held + " of " + count(f.n, "quote") + " inside " + (f.n === 1 ? "its spread" : "their spread") : null);
 
 export function quotesAt(model, picked, K, row, t) {
-  if (!row || picked.joined || picked.s === 0 || !(K > 0)) return null;
-  const at = atRead(model, K), q = datesOf(model).find((x) => x.s === picked.s);
-  if (at === null || !q) return null;
-  const w = wholeRange(rangeAt(boundsOf(row, { ticker: t, parse: parseOsi }), q.expiry, at, q.D));
-  return w && (w.lo > 0 || w.hi < 100) ? w : null;
+  const day = dayOf(row && row.sessionDate), q = datesOf(model).find((x) => x.s === picked.s);
+  if (!day || !q || !(fin(row.px) > 0) || picked.joined || picked.s === 0 || !(K > 0) || !model.ok || day > model.asOf) return null;
+  const since = sessionDays(day, model.asOf).length;
+  if (since > 1 || (since === 1 && picked.s < CHANCE.steady)) return null;
+  const w = wholeRange(rangeAt(boundsOf(row, { ticker: t, parse: parseOsi }), q.expiry, atRead(model, K) ?? (K * row.px) / model.spot, q.D));
+  return w && (w.lo > 0 || w.hi < 100) ? { ...w, day: since ? day : null } : null;
 }
 
 export const quotesText = (w, below = false) => { const [a, b] = below ? [100 - w.hi, 100 - w.lo] : [w.lo, w.hi]; return a === b ? a + "%" : a + " to " + b + "%"; };
@@ -174,10 +175,14 @@ export function eventSaid(t, a, on, today) {
 }
 
 const words = (text) => text.trim().split(/\s+/).length;
-export function pricedSaid(p, loose = false) { const said = chanceSaid(p); return "Options price " + (loose && !/^(?:under|over)\b| to /.test(said) ? "about " : "") + said; }
+export function pricedSaid(p, loose = false, old = null) { const said = chanceSaid(p); return "Options price" + (old ? "d " : " ") + (loose && !/^(?:under|over)\b| to /.test(said) ? "about " : "") + said; }
 
-export function chanceLine(p, event, loose = false, range = null) {
-  const lead = (range ? "Quotes allow " + chanceWords(range) : pricedSaid(p, loose)) + " ", full = lead + "that " + event + ".", tight = event.replace(/ between (\S+) and (\S+)/, " in $1\u2013$2").replace(/ outside (\S+) to (\S+)/, " outside $1\u2013$2").replace(/ (gains|loses) (\S+) or more/, " $1 over $2");
-  return words(full) <= 14 ? full : words(lead + event + ".") <= 14 ? lead + event + "." : lead + tight + ".";
+const lower = (text) => text[0].toLowerCase() + text.slice(1), brief = (text) => words(text) <= 14;
+export const wasOn = (text, more, old) => (more ? text + more.replace(/\.$/, "") + ", on " + old + "." : text + " That was on " + old + ".");
+
+export function chanceLine(p, event, { loose = false, range = null, old = null, more = "" } = {}) {
+  const lead = (range ? "Quotes allow" + (old ? "ed " : " ") + chanceWords(range) : pricedSaid(p, loose, old)) + " ", tight = event.replace(/ between (\S+) and (\S+)/, " in $1\u2013$2").replace(/ outside (\S+) to (\S+)/, " outside $1\u2013$2").replace(/ (gains|loses) (\S+) or more/, " $1 over $2");
+  const forms = [lead + "that " + event + ".", lead + event + ".", lead + tight + "."], text = forms.find(brief) || forms[2], led = old && forms.map((f) => "On " + old + " " + lower(f)).find(brief);
+  return !old ? text + more : led ? led + more : wasOn(text, more, old);
 }
 

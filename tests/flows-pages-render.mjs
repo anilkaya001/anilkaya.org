@@ -111,7 +111,7 @@ async function axeCounts(page) {
 }
 
 async function barState(page) {
-  const opener = page.locator("[data-fx-search]:visible").first();
+  const opener = page.locator("#fxSearch:visible, [data-fx-search]:visible").first();
   if (!(await opener.count())) return { present: false };
   await opener.click();
   await page.waitForFunction(() => { const d = document.getElementById("fxPal"); return d && d.open; }, null, { timeout: 8000 }).catch(() => {});
@@ -123,7 +123,7 @@ async function barState(page) {
   });
   await page.keyboard.press("Escape");
   await page.waitForTimeout(250);
-  const closed = await page.evaluate(() => ({ open: document.getElementById("fxPal").open, back: Boolean(document.activeElement && document.activeElement.closest("[data-fx-search]")) }));
+  const closed = await page.evaluate(() => ({ open: document.getElementById("fxPal").open, back: Boolean(document.activeElement && document.activeElement.closest("#fxSearch, [data-fx-search]")) }));
   return { present: true, open, closed };
 }
 

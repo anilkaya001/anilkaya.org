@@ -57,14 +57,14 @@ export function chipsOf(q) {
     case "contract": return [...names(q), chip("contract", levelText(q.strike) + (q.right === "C" ? " call" : " put")), ...dated(q, "its own date", { bare: true }), ...(q.greek ? [chip("greek", greekText(q.greek))] : []), ...(q.judged ? [chip("judge", "rich or cheap?")] : []), ...(q.end ? [chip("end", q.end === "worthless" ? "worthless?" : "in the money?")] : [])];
     case "move": return [...names(q), chip("topic", "expected move", q.guess === "topic" ? "assumed" : "read"), chip("horizon", q.report ? "through its report" : sessionsText(q.h), q.guess === "h" ? "assumed" : "read")];
     case "vol": return [...names(q), chip("topic", "implied volatility", q.guess === "topic" ? "assumed" : "read"), ...(q.judged ? [chip("judge", "rich or cheap?")] : [])];
-    case "smile": return [...names(q), chip("topic", "smile", q.guess === "topic" ? "assumed" : "read"), ...dated(q, null, { bare: true })];
+    case "smile": return [...names(q), chip("topic", q.iv ? "implied volatility" : "smile", q.guess === "topic" ? "assumed" : "read"), ...dated(q, null, { bare: true })];
     case "gamma": return [...names(q), chip("topic", "dealer gamma"), ...(q.level ? [chip("wall", WALL_SAID[q.level])] : [])];
     case "beta": return [...names(q), chip("topic", "beta")];
     case "partners": return [...names(q), chip("topic", "what moves with it")];
     case "figure": return [...names(q), chip("measure", MEASURE_SAID[q.column] || q.column)];
     case "report": return [...names(q), chip("topic", "next report"), ...dated(q)];
     case "name": return [...names(q), chip("topic", "price and levels"), ...dated(q, null, { bare: true })];
-    case "compare": return [...names(q), chip("topic", q.topic ? TOPICS[q.topic] : "side by side"), ...(q.right ? [chip("right", q.right === "C" ? "calls" : "puts")] : []), ...dated(q, null, { bare: true })];
+    case "compare": return [...names(q), chip("topic", q.topic ? TOPICS[q.topic] : q.by ? MEASURE_SAID[q.by] : "side by side"), ...(q.right ? [chip("right", q.right === "C" ? "calls" : "puts")] : []), ...dated(q, null, { bare: true })];
     case "flagged": return [...q.names.map(nameChip), chip("topic", "flagged flow"), ...(q.right ? [chip("right", q.right)] : []), ...(q.names.length || (q.lost || []).length ? [] : [scope(q)]), ...dated(q, null, { bare: true })];
     case "rank": return [chip("order", orderWord(q)), chip("measure", measureWord(q), q.guess === "measure" ? "assumed" : "read"), ...(q.move ? [chip("horizon", sessionsText(q.move), q.guess === "h" ? "assumed" : "read")] : []), scope(q), ...dated(q, null, { bare: true })];
     case "moves": return [chip("side", q.side === "up" ? "rose" : q.side === "down" ? "fell" : "moved"), chip("k", "beyond " + q.k + (q.k === 1 ? " typical day" : " typical days"), q.guess === "k" ? "assumed" : "read"), ...dated(q, null, { bare: true })];
@@ -122,14 +122,14 @@ export function sayAsk(q) {
     case "contract": return (q.end === "worthless" ? "will " : "") + who(q) + " " + levelText(q.strike) + (q.right === "C" ? " call" : " put") + (q.when ? " " + whenSaid(q.when, { bare: true }) : "") + (q.greek ? " " + greekText(q.greek) : "") + (q.judged ? " rich or cheap" : "") + (q.end === "worthless" ? " expire worthless" : q.end ? " in the money" : "");
     case "move": return "expected move for " + who(q) + (q.report ? " earnings" : q.guess === "h" && q.h === 5 ? "" : " " + sessionsText(q.h));
     case "vol": return q.judged ? "is " + who(q) + " implied volatility rich or cheap" : who(q) + " implied volatility";
-    case "smile": return who(q) + " smile" + (q.when ? " " + whenSaid(q.when, { bare: true }) : "");
+    case "smile": return who(q) + (q.iv ? " implied volatility" : " smile") + (q.when ? " " + whenSaid(q.when, { bare: true }) : "");
     case "gamma": return who(q) + (q.level ? " " + WALL_SAID[q.level] : " dealer gamma");
     case "beta": return who(q) + " beta";
     case "partners": return "what moves with " + who(q);
     case "figure": return who(q) + " " + MEASURE_SAID[q.column];
     case "report": return who(q) + " next report" + at(q);
-    case "name": return who(q) + (q.when ? " " + whenSaid(q.when, { bare: true }) : "");
-    case "compare": return "compare " + who(q) + (q.topic ? " " + { vol: "implied volatility", smile: "smile", gamma: "dealer gamma", report: "next report", flow: "flagged flow", partners: "moves with" }[q.topic] : "") + (q.right ? (q.right === "C" ? " calls" : " puts") : "") + (q.when ? " " + whenSaid(q.when, { bare: true }) : "");
+    case "name": return (q.when && q.when.kind !== "today" ? "how did " + who(q) + " do" : who(q)) + (q.when ? " " + whenSaid(q.when, { bare: true }) : "");
+    case "compare": return "compare " + who(q) + (q.topic ? " " + { vol: "implied volatility", smile: "smile", gamma: "dealer gamma", report: "next report", flow: "flagged flow", partners: "moves with" }[q.topic] : q.by ? " " + MEASURE_SAID[q.by] : "") + (q.right ? (q.right === "C" ? " calls" : " puts") : "") + (q.when ? " " + whenSaid(q.when, { bare: true }) : "");
     case "flagged": return "flagged flow" + (q.right ? " " + q.right : "") + (q.names.length ? " in " + who(q) : inSector(q)) + (q.when ? " " + whenSaid(q.when, { bare: true }) : "");
     case "rank": return orderWord(q) + " " + measureWord(q) + (q.move && !q.guess ? " " + sessionsText(q.move) : "") + inSector(q) + (q.when ? " " + whenSaid(q.when, { bare: true }) : "");
     case "moves": return "what " + (q.side === "up" ? "rose" : q.side === "down" ? "fell" : "moved") + (q.guess ? "" : " beyond " + q.k + " typical days") + (q.when ? " " + whenSaid(q.when, { bare: true }) : "");
@@ -178,7 +178,7 @@ export function settle(row, views, more = []) {
 }
 
 const opt = (text, set, on = false) => ({ text, set, on });
-const NAMED = [["price and levels", { kind: "name" }], ["implied volatility", { kind: "vol", judged: false }], ["expected move", { kind: "move", report: false, h: 10 }], ["smile", { kind: "smile" }], ["dealer gamma", { kind: "gamma" }], ["flagged flow", { kind: "flagged", right: null, sector: null }], ["next report", { kind: "report" }], ["what moves with it", { kind: "partners" }]];
+const NAMED = [["price and levels", { kind: "name" }], ["implied volatility", { kind: "vol", judged: false }], ["expected move", { kind: "move", report: false, h: 10 }], ["smile", { kind: "smile", iv: undefined }], ["dealer gamma", { kind: "gamma" }], ["flagged flow", { kind: "flagged", right: null, sector: null }], ["next report", { kind: "report" }], ["what moves with it", { kind: "partners" }]];
 const ahead = (today) => [["tomorrow", { text: "tomorrow" }], ["this week", { text: "this week" }], ["next week", { text: "next week" }], ["next month", { text: "next month" }]].map(([text, w]) => [text, { kind: "said", how: null, ...w }]);
 
 export function optionsOf(q, c, { today = null } = {}) {
@@ -208,7 +208,7 @@ export function optionsOf(q, c, { today = null } = {}) {
     case "horizon": return mark(q.kind === "move" ? HORIZONS.map((h) => opt(sessionsText(h), { h, report: false, guess: null })).concat([opt("through its report", { report: true, guess: null })]) : HORIZONS.map((h) => opt(sessionsText(h), { move: h, guess: null })));
     case "topic": {
       if (q.kind === "events") return mark([["economic releases", null, "macro"], ["drug dates", null, "drug"], ["CPI", "cpi", "macro"], ["Fed meeting", "fomc", "macro"], ["payrolls", "payrolls", "macro"], ["PCE", "pce", "macro"], ["GDP", "gdp", "macro"]].map(([text, event, about]) => opt(text, { event, about, names: [] })));
-      if (q.kind === "compare") return mark([["side by side", null], ["implied volatility", "vol"], ["dealer gamma", "gamma"], ["smile", "smile"], ["flagged flow", "flow"]].map(([text, topic]) => opt(text, { topic, right: null, when: null })));
+      if (q.kind === "compare") return mark([["side by side", null], ["implied volatility", "vol"], ["dealer gamma", "gamma"], ["smile", "smile"], ["flagged flow", "flow"]].map(([text, topic]) => opt(text, { topic, by: undefined, right: null, when: null })).concat(["si", "mcap", "chg"].map((by) => opt(MEASURE_SAID[by], { topic: null, by, right: null, when: null }))));
       return q.names.length === 1 && NAMED.some(([, set]) => set.kind === q.kind) ? mark(NAMED.map(([text, set]) => opt(text, { ...set, when: null, guess: null }))) : [];
     }
     case "order": return mark(["high", "low"].map((order) => opt(orderWord({ ...q, order }), { order })));

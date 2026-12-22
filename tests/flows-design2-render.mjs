@@ -49,9 +49,9 @@ const LEAD = /\s*<div class="fx-bar-lead hm-head" id="hmHead">[\s\S]*?<\/div>/;
 const SKY = [/\n<i class="fx-sky" id="fxSky"[^>]*><\/i>/, /<button type="button" class="fx-sky-b" id="fxSkyB"[\s\S]*?<\/button>\s*/, /\s*<div class="lx-line" id="fxSkyL"[\s\S]*?<\/div>/, /<i hidden data-defer="sky" data-src="[^"]+"><\/i>\n/];
 const PIECES = [/\n<script src="\/assets\/js\/flows-lux(?:-(?:table|home|name|macro))?\.js\?v=\d+" defer><\/script>/g, /<script src="\/assets\/js\/flows-(?:glass|door)\.js\?v=\d+" defer><\/script>\n/g, /<i hidden data-defer="(?:sheets|wall)" data-src="[^"]+" data-css="[^"]+"><\/i>\s*/g];
 const BAR_CHART = /<i hidden data-defer="bar-ask" data-src="\/assets\/js\/flows-chart\.js\?v=\d+"><\/i>\n/;
-const BAR_OPEN = /(<i hidden data-defer="bar" [^>]*data-open="[^"]*) design"/;
+const BAR_OPEN = /(<i hidden data-defer="bar" [^>]*data-open="[^"]*) design(?=[ "])/;
 const undo = (html) => {
-  let out = html.replace(BAR_CHART, "").replace(BAR_OPEN, "$1\"").replace(LINK, "").replace(WAIT, "").replace(' data-design="2" data-lux="1"', "").replace(GROUND, "").replace(PIN, "").replace('data-glance="on"', 'data-glance="off"');
+  let out = html.replace(BAR_CHART, "").replace(BAR_OPEN, "$1").replace(LINK, "").replace(WAIT, "").replace(' data-design="2" data-lux="1"', "").replace(GROUND, "").replace(PIN, "").replace('data-glance="on"', 'data-glance="off"');
   for (const re of [...PIECES, ...SKY]) out = out.replace(re, "");
   return PAGES.designOpen(html) ? out.replace(DOOR, "").replace(FOOT, "") : out;
 };

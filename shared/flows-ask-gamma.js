@@ -1,5 +1,6 @@
 import { count, dayOf, envelope, fact, figure, fin, listed, money, nothing, pct, price, put, round, shortDay, str, strikeOf } from "./flows-ask-kit.js";
 import { levelsOf, priceSaid, quoteOf, readSpot } from "./flows-ask-names.js";
+import { past } from "./flows-ask-clock.js";
 
 const sideOf = (v) => (v === null ? null : v > 0 ? "long" : v < 0 ? "short" : "level");
 const sum = (a) => a.reduce((x, y) => x + y, 0);
@@ -40,13 +41,14 @@ export function gammaLook(card, { ticker: t, level = null } = {}, { strips = nul
     figure("Largest of these strikes", strikeOf(peak[0]), "text", { k: "gexPeak", note: money(peak[1], true) }),
     lv.flip === undefined ? null : figure("Gamma flip", price(lv.flip), "text", { k: "flip", note: q.px === null ? null : pct(lv.flip / q.px - 1, 1, true) + " from the price" }),
   ].filter(Boolean);
-  const split = side !== null && side !== part, nearest = n === 1 ? "in the nearest expiry" : "in the nearest " + n, one = Object.hasOwn(ASKED, level || "") ? level : null, own = one && lv[one], where = level === "peak" ? t + "'s largest gamma strike is " + strikeOf(peak[0]) + ", at " + money(peak[1], true) + " per 1%." : own === undefined || own === null || q.px === null ? null : one === "flip" ? t + "'s dealer gamma changed sign at " + price(own) + ", " + apart(own, q.px) + "." : t + "'s " + ASKED[one] + " stood at " + strikeOf(own) + ", " + apart(own, q.px) + ".";
+  const split = side !== null && side !== part, nearest = n === 1 ? "in the nearest expiry" : "in the nearest " + n, one = Object.hasOwn(ASKED, level || "") ? level : null, own = one && lv[one], old = past(day, now), then = old ? "On " + old + " " : "", they = old ? then + "dealers were " : "Dealers are ", it = old ? "changed" : "changes";
+  const where = level === "peak" ? then + t + "'s largest gamma strike " + (old ? "was " : "is ") + strikeOf(peak[0]) + ", at " + money(peak[1], true) + " per 1%." : own === undefined || own === null || q.px === null ? null : one === "flip" ? then + t + "'s dealer gamma " + it + " sign at " + price(own) + ", " + apart(own, q.px) + "." : then + t + "'s " + ASKED[one] + (old ? " stood at " : " stands at ") + strikeOf(own) + ", " + apart(own, q.px) + ".";
   return { facts, used: facts.length, view: envelope("gamma", t + " dealer gamma by strike", { at, session: day, live: false, t, sub: "Open interest, " + count(n, "nearest expiry", "nearest expiries") + (held.last ? ", to " + shortDay(held.last) : "") + (held.front ? "; bright is " + shortDay(held.front) + " alone" : ""), open: [["GEX", t], ["HEDGE", t]],
     figures, rows, front: held.front, spot: round(q.px ?? readSpot(card), 4), levels: { ...lv }, cover, note: "Dealers long calls, short puts: the feed's convention.",
     line: where ? where
       : one ? "No " + ASKED[one] + " of " + t + (one === "pain" ? " is printed: too little expires to read one." : " is stored.")
-        : side === null ? t + "'s dealer gamma peaked at " + strikeOf(peak[0]) + " " + nearest + "."
-          : split ? "Dealers were " + side + " gamma in " + t + " overall, but " + part + " " + nearest + "."
-            : lv.flip !== undefined && q.px !== null ? "Dealers were " + side + " gamma in " + t + "; it changes sign at " + price(lv.flip) + "."
-              : "Dealers were " + side + " gamma in " + t + "; the largest near strike is " + strikeOf(peak[0]) + "." }) };
+        : side === null ? then + t + "'s dealer gamma " + (old ? "peaked" : "peaks") + " at " + strikeOf(peak[0]) + " " + nearest + "."
+          : split ? they + side + " " + t + " gamma overall, " + part + " " + nearest + "."
+            : lv.flip !== undefined && q.px !== null ? they + side + " gamma in " + t + "; it " + it + " sign at " + price(lv.flip) + "."
+              : they + side + " gamma in " + t + ", most at the " + strikeOf(peak[0]) + " strike." }) };
 }

@@ -39,9 +39,11 @@
 
   const company = (t) => { const x = bar.names(), i = t ? x.at.get(t) : undefined; return i === undefined ? null : x.nm[i]; };
 
+  const firm = (t) => { const mark = window.FlowsUI.asset; return (mark && mark.short && mark.short(t)) || company(t); };
+
   function under(v) {
-    const what = v.kind === "name" ? company(v.t) : v.sub, at = when(v);
-    return h("p", null, what ? h("span", { title: what }, what + (at ? " " : "")) : null, at ? h("span", null, (what ? MID + " " : "") + at) : null);
+    const what = v.kind === "name" ? firm(v.t) : v.sub, at = when(v);
+    return h("p", null, what ? h("span", { title: v.kind === "name" ? company(v.t) || what : what }, what + (at ? " " : "")) : null, at ? h("span", null, (what ? MID + " " : "") + at) : null);
   }
 
   function card(v, i) {

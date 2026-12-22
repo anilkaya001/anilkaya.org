@@ -88,7 +88,7 @@ function carried(M) {
     const kept = r.asks.filter((a) => a.kind !== "none");
     if (kept.length && !plan.lead.length) out.push("\u201c" + q + "\u201d was read and plans nothing");
     const chips = r.row.flatMap((c) => c.chips).filter((c) => c.state !== "unread"), texts = chips.map((c) => c.text.replace(/^(?:by|on|in) (?=[A-Z\u201c0-9])/, "")), said = plan.lead.flatMap(saidOfCall);
-    for (const s of said) if (!texts.some((t) => t === s || t === s.replace(/^(?:by|on|in) /, "") || t.endsWith(" " + s) || t === "on " + s)) out.push("\u201c" + q + "\u201d: the call holds " + s + ", the row does not (" + r.line + ")");
+    for (const s of said) if (!texts.some((t) => t === s || s === "smile" && t === "implied volatility" && plan.lead.some((c) => c.name === "smile" && c.level === true) || t === s.replace(/^(?:by|on|in) /, "") || t.endsWith(" " + s) || t === "on " + s)) out.push("\u201c" + q + "\u201d: the call holds " + s + ", the row does not (" + r.line + ")");
     if (kept.length === 1 && EXACT.has(plan.lead[0].name) && plan.lead.length === 1) for (const c of chips) if (!(c.k === "date" && c.state === "assumed") && !["topic", "end", "scope"].includes(c.k) && !said.some((s) => c.text === s || c.text.endsWith(" " + s))) out.push("\u201c" + q + "\u201d: the row says " + c.text + ", the call does not hold it (" + JSON.stringify(plan.lead[0]) + ")");
     for (const a of kept) if (a.when && !a.when.guess && !(a.when.kind === "today") && !plan.calls.some((c) => c.when && c.when.text === a.when.text)) out.push("\u201c" + q + "\u201d: the row says " + a.when.text + " and no lookup is told (" + r.line + ")");
     const fund = kept.flatMap((a) => a.names).find((n) => n.index);
@@ -186,7 +186,17 @@ function replies(M) {
   return out;
 }
 
-const BATTERIES = { keyed, turned, carried, grammar, steady, spelled, listings, offered, windows, hostile, replies };
+const BACK = [["nvda last week", "2026-12-14", "2026-12-18"], ["nvda yesterday", "2026-12-18", "2026-12-18"], ["is aapl up this week", "2026-12-21", "2026-12-21"], ["how much is tsla up this month", "2026-12-01", "2026-12-21"], ["nvda last month", "2026-11-01", "2026-11-30"], ["nvda ytd", "2026-01-01", "2026-12-21"], ["how has spy done this year", "2026-01-01", "2026-12-21"], ["how has spy done this quarter", "2026-10-01", "2026-12-21"], ["tsla past month", "2026-11-21", "2026-12-21"], ["how did amd do last year", "2025-01-01", "2025-12-31"], ["how did amd do on friday", "2026-12-18", "2026-12-18"]];
+function spans(M) {
+  return BACK.flatMap(([q, from, to]) => { const c = M.planOfRead(M.read(q)).lead[0]; return c && c.name === "name" && c.when && c.when.from === from && c.when.to === to ? [] : ["\u201c" + q + "\u201d looks back over " + JSON.stringify(c && c.when) + ", meant " + from + " to " + to]; });
+}
+
+const LED = [["flow in spy vs qqq", "flagged SPY, flagged QQQ"], ["gex for spy and nvda", "gamma SPY, gamma NVDA"], ["nvda vs amd", "compare"], ["who's down the most", "rank chg low, rank rvol high"], ["biggest winner today", "rank chg high, rank rvol high"], ["unusual volume", "rank rvol high, rank chg high"]];
+function led(M) {
+  return LED.flatMap(([q, want]) => { const got = M.planOfRead(M.read(q)).calls.map((c) => [c.name, c.ticker, c.column, c.order].filter(Boolean).join(" ")).join(", "); return got.startsWith(want) ? [] : ["\u201c" + q + "\u201d is answered by " + got + ", meant " + want + " first"]; });
+}
+
+const BATTERIES = { keyed, turned, carried, grammar, steady, spelled, listings, offered, windows, spans, led, hostile, replies };
 const whole = await load();
 const at = Date.now(), counts = {};
 for (const [name, run] of Object.entries(BATTERIES)) { const t = Date.now(), bad = run(whole); counts[name] = Date.now() - t; assert.deepEqual(bad.slice(0, 12), [], name.toUpperCase() + ": " + bad.length + " wrong"); }
@@ -196,7 +206,16 @@ const PLANTS = [
   ["a loss of a percent is a hold inside it", "read", [["lost = Boolean(m) && /^los(?:es?|ing)$/.test(m.text)", "lost = false"]], ["keyed"]],
   ["a band across the price is its nearer side", "read", [["join === \"and\" && (between || outside)", "join === \"never\""]], ["keyed"]],
   ["the far end of a percent range is dropped", "read-toks", [["if (end && (end[2] || spelt)", "if (false && (end[2] || spelt)"]], ["keyed"]],
-  ["a date no lookup uses is shown as read", "read", [["asks.push(ask(\"name\", { names: [who], when: today1() }));", "asks.push(ask(\"name\", { names: [who], when: date({ past: true, nodte: true }) }));"]], ["keyed", "carried"], true],
+  ["a date no lookup uses is shown as read", "plan", [["name: \"name\", ticker: tickerOf(q), ...(q.when && q.when.kind !== \"today\" ? whenOf(q) : {}) }]", "name: \"name\", ticker: tickerOf(q) }]"]], ["carried"]],
+  ["the week so far begins at the close", "read", [["when: back ? soFar(back.when, today) : today1()", "when: back ? back.when : today1()"]], ["spans"]],
+  ["the year so far begins in the wrong year", "read-when", [["year: Y + \"-01-01\" }[", "year: (Number(Y) - 1) + \"-01-01\" }["]], ["spans"]],
+  ["a condition that holds the only name is thrown away", "read", [["out.push(told ? [lead, m.j, \"cond\"] : [m.i, e, \"cond\"]);", "out.push([m.i, e, \"cond\"]);"]], ["keyed"]],
+  ["the difference of two terms defines one", "read", [["if (both.length === 2 && both[0] && both[1] && both[0].key !== both[1].key) {", "if (false) {"]], ["keyed"]],
+  ["a spread is a smile", "read", [["if (legs && m && way && ", "if (false && legs && m && way && "]], ["keyed"]],
+  ["what two names are compared by is not said", "row", [["q.topic ? TOPICS[q.topic] : q.by ? MEASURE_SAID[q.by] : \"side by side\"", "q.topic ? TOPICS[q.topic] : \"side by side\""]], ["keyed"]],
+  ["two flows are led by a comparison", "plan", [["compare: (q) => (each(q) ? each(q) : [sideBySide(q)]),", "compare: (q) => [sideBySide(q)],"]], ["led"]],
+  ["the volume beside the biggest loser is the smallest", "plan", [[" || other === \"rvol\" ? \"high\"", " ? \"high\""]], ["led"]],
+  ["a possessive without its mark is no name", "read-names", [["if (held && !covered(up)) { claim(held, p, 1); return; }\n", ""]], ["keyed"]],
   ["up or down is up", "read", [["{ move: 0, dir: null }) : level()", "{ move: 0, dir: \"above\" }) : level()"]], ["keyed"]],
   ["under twenty ranks the highest", "read", [["(near ? near.order : end || \"high\")", "(near ? near.order : \"high\")"]], ["keyed"]],
   ["call buying loses its side", "read-words", [["E(\"flow\", 1, \"", "E(\"flow\", 1, \"call buying|put buying|call flow|put flow|put trades|call trades|"]], ["keyed"]],
@@ -230,7 +249,7 @@ const PLANTS = [
   ["Disney is not on the list", "read-names", [["disney DIS|", ""]], ["keyed", "grammar"]],
   ["an unread word leaves the answer whole", "row", [['const open = asks.some((q) => q.kind === "none" || (q.unread || []).length > 0 ||', 'const open = asks.some((q) => q.kind === "none" ||']], ["keyed", "steady"]],
   ["an unread word is not shown", "read", [["    if (used.has(k) && !fixed) continue;", "    continue;"]], ["keyed", "steady"]],
-  ["a condition is passed over", "read", [['out.push([m.i, e, "cond"]);', ""]], ["keyed"]],
+  ["a condition is passed over", "read", [['out.push(told ? [lead, m.j, "cond"] : [m.i, e, "cond"]);', ""]], ["keyed"]],
   ["except is passed over", "read", [['out.push([m.i, e, "exc"]);', ""]], ["keyed"]],
   ["an ordinary word is a typo of ours", "read-toks", [["a.length < 6 && b.length < 7) return 0;", "a.length < 3) return 0;"]], ["spelled"]],
   ["two letters off is still a typo", "read-toks", [["return d === 2 && a.length < 9 ? 0 : d;", "return d;"]], ["spelled"]],

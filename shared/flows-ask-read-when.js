@@ -86,6 +86,9 @@ export function whensIn(toks, today, taken = () => false) {
     if (/^(?:month|year|quarter|week)$/.test(w[i]) && at(1, /^end$/)) { add(i, i + 2, ends(w[i])); continue; }
     if (/^(?:tomorrow|tmrw|tmr|tomorows)$/.test(w[i])) { const d = covered(today) ? nextSession(today) : iso(now + DAY); add(i, i + 1, { ...day(d, "tomorrow"), how: null }); continue; }
     if (w[i] === "yesterday") { const d = covered(today) ? previousSession(today) : iso(now - DAY); add(i, i + 1, { ...day(d, "yesterday"), how: null, past: true }); continue; }
+    if (w[i] === "ytd" || w[i] === "year" && at(1, /^to$/) && at(2, /^date$/)) { add(i, i + (w[i] === "ytd" ? 1 : 3), { ...span(Y + "-01-01", today, "this year", "year"), how: null, past: true }); continue; }
+    if (/^(?:past|previous)$/.test(w[i]) && at(1, /^(?:week|month|quarter|year)$/)) { const back = { week: 7, month: 30, quarter: 91, year: 365 }[w[i + 1]]; add(i, i + 2, { ...span(iso(now - back * DAY), today, "the past " + w[i + 1], w[i + 1]), how: null, past: true }); continue; }
+    if (w[i] === "last" && at(1, /^year$/)) { add(i, i + 2, { ...span((Y - 1) + "-01-01", (Y - 1) + "-12-31", "last year", "year"), how: null, past: true }); continue; }
     if (w[i] === "last" && at(1, /^(?:week|month|session|night)$/)) {
       const u = w[i + 1], back = (wd + 6) % 7, from = u === "week" ? iso(now - (back + 7) * DAY) : u === "month" ? real(M === 1 ? Y - 1 : Y, M === 1 ? 12 : M - 1, 1) : covered(today) ? previousSession(today) : iso(now - DAY), to = u === "week" ? iso(now - (back + 3) * DAY) : u === "month" ? monthEnd(M === 1 ? Y - 1 : Y, M === 1 ? 12 : M - 1) : from;
       add(i, i + 2, { ...span(from, to, "last " + u, u === "week" || u === "month" ? u : "day"), how: null, past: true }); continue;
@@ -139,6 +142,12 @@ export const whenSaid = (when, { bare = false } = {}) => {
   if (/^(?:tomorrow|yesterday|this |next |last )/.test(when.text)) return when.text;
   return (when.how || (when.kind === "day" ? "by" : "in")) + " " + when.text;
 };
+
+export function soFar(when, today) {
+  if (!when || when.past || when.kind === "today") return when;
+  const Y = today.slice(0, 4), M = Number(today.slice(5, 7)), t = Date.parse(today + "T00:00:00Z"), first = { week: iso(t - ((new Date(t).getUTCDay() + 6) % 7) * DAY), month: today.slice(0, 8) + "01", quarter: Y + "-" + String(M - ((M - 1) % 3)).padStart(2, "0") + "-01", year: Y + "-01-01" }[(/^this (\w+)$/.exec(when.text) || [])[1]];
+  return first ? { ...when, from: first, to: today, aim: today, past: true } : when;
+}
 
 export function expiryWindow(when, today) {
   if (!when || typeof today !== "string" || !when.aim || /^(?:day|today|week|month|report)$/.test(when.kind) || when.kind !== "span" && when.how !== "by") return when;

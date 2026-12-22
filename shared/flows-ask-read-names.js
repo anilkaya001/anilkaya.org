@@ -93,6 +93,8 @@ export function namesIn(toks, table = EMPTY_TABLE, subject = null, taken = () =>
     if (ix && free(p, ix.n)) { const by = ALIASES[ix.key] || { "sp 500": "SPY" }[ix.key] || null; claim(by && covered(by), p, ix.n, { index: ix.v, word: ix.v }); continue; }
     const b = phraseAt(BRANDS, w, p);
     if (b && free(p, b.n) && covered(b.v) && !(SAID_ONLY.has(b.key) && !(toks[p].cap && p > 0) && !slotted(w, p, b.n, () => false))) { claim(covered(b.v), p, b.n, { word: b.key, nm: named(b.v) }); continue; }
+    const one = !b && w[p].length > 4 && w[p].endsWith("s") && Object.hasOwn(BRANDS, w[p].slice(0, -1)) && TOPIC_NEXT.has(w[p + 1] || "") ? w[p].slice(0, -1) : null;
+    if (one && free(p, 1) && covered(BRANDS[one])) { claim(covered(BRANDS[one]), p, 1, { word: one, nm: named(BRANDS[one]) }); continue; }
     const a = phraseAt(ALIASES, w, p);
     if (a && free(p, a.n) && covered(a.v)) { claim(covered(a.v), p, a.n, { word: a.key, alias: a.key }); continue; }
     const runs = table.first.has(w[p]) ? runOf(table.first.get(w[p]), w, p) : [];
@@ -107,6 +109,8 @@ export function namesIn(toks, table = EMPTY_TABLE, subject = null, taken = () =>
     if (!/^[A-Z][A-Z0-9]{0,5}(?:[.\-/][A-Z]{1,2})?$/.test(up)) return;
     const loud = body === up && !shouted && !titled, common = COMMON.has(tok.w), index = Object.hasOwn(INDEXES, up) && (loud || cash || !common);
     if (index) { claim(INDEXES[up] && covered(INDEXES[up]), p, 1, { index: up, word: up }); return; }
+    const stem = tok.w.slice(0, -1), held = tok.w.length > 3 && tok.w.endsWith("s") && !COMMON.has(tok.w) && !COMMON.has(stem) && !TAGGED.has(tok.w) && SLIPS.has(stem) && (SURE.has(stem) || !WORDY.test(stem)) ? covered(stem.toUpperCase()) : null;
+    if (held && !covered(up)) { claim(held, p, 1); return; }
     const t = covered(up);
     if (cash) { if (t) claim(t, p, 1); else if (lost.length < CAP.lost) { lost.push({ t: "$" + up, i: p, j: p + 1 }); used.add(p); } return; }
     if (NOT_TICKERS.has(up)) return;

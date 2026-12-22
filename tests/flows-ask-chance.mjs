@@ -94,8 +94,10 @@ function battery(T, deck = DECK, C = CHANCE) {
     const wide = s0({ range: { lo: 192.92, hi: 1235.8, unit: "price", out: false } }).views[0].line;
     check(/ by Jan 15\.$| on Jan 15\.$/.test(inside.views[0].line) && / on Jan 15\.$/.test(wide), "THE DAY IS NEVER THE WORD LEFT OUT: a long range is written shorter first (" + inside.views[0].line + " / " + wide + ")");
     const KINDS = [{ kind: "above", k: 1234.5 }, { kind: "below", k: 1234.5 }, { kind: "above", k: 236, pct: [0.125] }, { kind: "below", k: 190, side: "below", pct: [-0.125] }, { kind: "between", lo: 1111.11, hi: 1235.8 }, { kind: "outside", lo: 1111.11, hi: 1235.8 }, { kind: "between", k: null, lo: 190, hi: 235, pct: [-0.125, 0.125] }, { kind: "outside", k: null, lo: 190, hi: 235, pct: [-0.125, 0.125] }];
-    const told = KINDS.flatMap((a) => [[false, null, 0.42], [true, null, 0.42], [true, null, 0.4252], [true, "26 to 62%", 0.42]].map(([loose, range, hi]) => C.chanceLine([0.42, hi], C.eventSaid("GOOGL", { k: null, ...a }, "Jan 15", false), loose, range)));
+    const every = (o) => KINDS.flatMap((a) => [[false, null, 0.42], [true, null, 0.42], [true, null, 0.4252], [true, "26 to 62%", 0.42]].map(([loose, range, hi]) => C.chanceLine([0.42, hi], C.eventSaid("GOOGL", { k: null, ...a }, "Jan 15", false), { loose, range, ...o }))), told = every({}), older = every({ old: "Dec 7" }), paired = every({ old: "Dec 7", more: " Finishing above it was 21%." });
     check(told.length === 32 && told.filter((x) => / about /.test(x)).length === 8 && told.every((x) => / Jan 15\.$/.test(x) && x.split(" ").length <= 14 && !/undefined|NaN|null/.test(x)), "EVERY HEADLINE OF A CHANCE KEEPS ITS DAY, IN FOURTEEN WORDS: " + told.filter((x) => !/ Jan 15\.$/.test(x) || x.split(" ").length > 14).join(" / "));
+    const parts = (x) => x.split(/(?<=[a-z0-9%]\.)\s+(?=[A-Z])/);
+    check([...older, ...paired].every((x) => / Dec 7\b/.test(x) && / (?:Jan 15)\b/.test(x) && /^(?:On Dec 7 (?:options|quotes)|Options priced|Quotes allowed) /.test(x) && parts(x).length <= 2 && parts(x).every((y) => y.split(" ").length <= 14)), "A CHANCE OF AN OLDER READ NAMES ITS DAY, in the past tense and two short sentences: " + [...older, ...paired].find((x) => !/ Dec 7\b/.test(x) || parts(x).length > 2 || parts(x).some((y) => y.split(" ").length > 14)));
     const either = s0({ price: 230 }), v = either.views[0], a = Number.parseInt(said(either, A + ".odds.above").said, 10), b = Number.parseInt(said(either, A + ".odds.below").said, 10);
     check(a + b === 100 && v.figures.some((f) => /below/.test(f.label)) && / above 230, .* below, on Jan 15\.$/.test(v.line), "NO SIDE STATED IS NOT ABOVE: both chances are printed and add to 100 (" + v.line + ")");
   });
@@ -125,6 +127,10 @@ function battery(T, deck = DECK, C = CHANCE) {
     check(/expires today/.test(view({ name: "odds", ticker: A, move: 0, dir: "above", when: now }, open).silence), "with none stored that is one sentence");
     const mid = view({ name: "odds", ticker: A, price: 230, dir: "above", when: whole("2027-01-06") }, closed), lo = W.aboveAt(card.engine.expiries[1], 230), hi = at(230);
     check(mid.exp === "2027-01-06" && mid.p > Math.min(lo, hi) && mid.p < Math.max(lo, hi) && mid.note === "No option expires that day; it is read between Dec 18 and Jan 15.", "A DAY BETWEEN TWO EXPIRIES IS JOINED, AND SAID SO (" + mid.note + ")");
+    const shut = view({ name: "odds", ticker: A, price: 230, dir: "above", when: whole("2026-12-25") }, closed);
+    check(shut.exp === "2026-12-24" && shut.note === "The exchange is closed on Dec 25; this is Dec 24.", "A DAY THE EXCHANGE IS CLOSED IS SAID SO, and the session before it is read (" + shut.exp + ", " + shut.note + ")");
+    const stale = view({ name: "odds", ticker: A, price: 230, dir: "above" }, { ...closed, now: NOW, today: TODAY, strips: null });
+    check(stale.live === false && stale.session === DAY && /^Options priced .* Jan 15\. That was on Dec 7\.$/.test(stale.line), "WITH NO PRICE SINCE THE LAST READ THE CHANCE IS THAT DAY'S, and says so (" + stale.line + ")");
     const past = view({ name: "odds", ticker: A, price: 230, dir: "above", when: whole("2028-01-21") }, closed).silence;
     check(/ end on Jun 18\.$/.test(past), "A DATE PAST THE LAST CURVE IS REFUSED, NEVER ANSWERED FOR ANOTHER (" + past + ")");
     check(/has passed/.test(view({ name: "odds", ticker: A, price: 230, dir: "above", when: whole("2026-12-01") }, closed).silence), "and a date behind it too");
@@ -150,8 +156,12 @@ function battery(T, deck = DECK, C = CHANCE) {
     const [lo, hi] = /(\d+) to (\d+)/.exec(v.figures[0].value).slice(1).map(Number);
     check(lo <= 100 * at(230) + 1 && hi >= 100 * at(230) - 1 && hi - lo > 2, "and it holds the curve's chance (" + lo + " to " + hi + ")");
     check(/^Options price an? \d+% chance/.test(tight.line), "a sound fit speaks first (" + tight.line + ")");
-    const live = view({ name: "odds", ticker: A, price: 230, dir: "above" }, { ...world(loose, { strips, now: NOW }) });
-    check(/^Options price about an? /.test(live.line) && !live.figures.some((f) => /Quotes/.test(f.label)), "last night's quotes say nothing of today's price (" + live.line + ")");
+    const inSession = { ...world(loose, { strips, now: NOW }), quotes: WIDE }, live = view({ name: "odds", ticker: A, price: 230, dir: "above" }, inSession), same = view({ name: "odds", ticker: A, price: 230 * card.engine.spot / 220.5, dir: "above" }, { ...world(loose), quotes: WIDE }).figures[0].value;
+    check(/^Options price about an? /.test(live.line) && live.line.endsWith(" Quotes of Dec 7 allowed " + same + " at that distance.") && live.figures.some((f) => f.label === "Quotes allowed, Dec 7" && f.value === same) && !live.figures.some((f) => f.label === "Quotes allow"), "IN A SESSION THE CURVE LEADS AND THE QUOTES' RANGE FOLLOWS, dated and at the same distance from the price (" + live.line + " / " + same + ")");
+    const soon = view({ name: "odds", ticker: A, price: 225, dir: "above", when: whole("2026-12-11") }, inSession);
+    check(!/Quotes/.test(soon.line) && !soon.figures.some((f) => /^Quotes/.test(f.label)), "a day so near that a session changes everything is left to the curve (" + soon.line + ")");
+    const tonight = { ...WIDE.get(A), sessionDate: TODAY, generatedAt: "2026-12-08T20:38:00.000Z", px: 220.5 }, fresh = view({ name: "odds", ticker: A, price: 230, dir: "above" }, { ...inSession, now: Date.parse("2026-12-08T20:50:00.000Z"), quotes: new Map([[A, tonight]]) });
+    check(/^Quotes allow /.test(fresh.line) && fresh.figures[0].label === "Quotes allow", "and quotes of the same session lead (" + fresh.line + ")");
     const far = view({ name: "odds", ticker: A, price: 420, dir: "above" }, closed);
     check(/under an? \d+% chance/.test(far.line) && far.beyond === true && /^Quotes for that day end near /.test(far.note), "PAST THE QUOTES THE CHANCE IS A BOUND, NOT A POINT (" + far.line + ")");
   });
@@ -179,11 +189,21 @@ function battery(T, deck = DECK, C = CHANCE) {
     check(near(Number(G.Delta), delta, 0.0051) && near(Number(G.Vega.replace(/[+$]/g, "")), vega, 0.51), "ITS GREEKS ARE FOR ONE CONTRACT: delta for a dollar, vega for a point (" + G.Delta + ", " + G.Vega + ")");
     check(near(v.even, K + (row[1] + row[2]) / 2, 1e-3) && v.open[0][0] === "VIEW", "its breakeven is the strike and the middle of its quote");
     const asked = (o) => run({ name: "contract", ticker: A, right: "C", strike: K, when: whole(EXP), ...o }, closed).views[0].line, two = (x) => x.toFixed(2);
-    check(v.line === "SYA101 Jan 15 230 call was quoted at " + two(row[1]) + " bid, " + two(row[2]) + " ask. Options price a " + share(at(K)) + " chance that SYA101 finishes above 230 on Jan 15.", "A CONTRACT ANSWERS WITH ITS QUOTE, then its chance (" + v.line + ")");
-    check(asked({ greek: "delta" }) === "One SYA101 Jan 15 230 call has a delta of " + two(delta) + ".", "ASKED FOR ONE GREEK IT LEADS WITH THAT GREEK (" + asked({ greek: "delta" }) + ")");
-    check(near(Number(/gains \$(\d+) for one volatility point\.$/.exec(asked({ greek: "vega" }))?.[1]), vega, 0.51) && /^One SYA101 Jan 15 230 call loses \$\d+ a day if nothing moves\.$/.test(asked({ greek: "theta" })), "in dollars for one contract (" + asked({ greek: "vega" }) + ")");
-    const gone = Number(/ an? (\d+)% chance the SYA101 Jan 15 230 call expires worthless\.$/.exec(asked({ end: "worthless" }))?.[1]), kept = Number(/ an? (\d+)% chance the SYA101 Jan 15 230 call expires in the money\.$/.exec(asked({ end: "money" }))?.[1]);
+    check(v.line === "SYA101 Jan 15 230 call: " + two(row[1]) + " bid, " + two(row[2]) + " ask on Dec 7. Options price a " + share(at(K)) + " chance that SYA101 finishes above 230 on Jan 15.", "A CONTRACT ANSWERS WITH ITS QUOTE, then its chance (" + v.line + ")");
+    check(asked({ greek: "delta" }) === "SYA101 Jan 15 230 call: a delta of " + two(delta) + " on Dec 7.", "ASKED FOR ONE GREEK IT LEADS WITH THAT GREEK (" + asked({ greek: "delta" }) + ")");
+    check(near(Number(/: \+\$(\d+) for a volatility point on Dec 7\.$/.exec(asked({ greek: "vega" }))?.[1]), vega, 0.51) && /^SYA101 Jan 15 230 call: \u2212\$\d+ a day on Dec 7\.$/.test(asked({ greek: "theta" })), "in dollars for one contract (" + asked({ greek: "vega" }) + ")");
+    const gone = Number(/ an? (\d+)% chance (?:that )?the SYA101 Jan 15 230 call expires worthless\.$/.exec(asked({ end: "worthless" }))?.[1]), kept = Number(/ an? (\d+)% chance (?:that )?the SYA101 Jan 15 230 call expires in the money\.$/.exec(asked({ end: "money" }))?.[1]);
     check(near(gone / 100, 1 - at(K), 0.0051) && near(kept / 100, at(K), 0.0051), "EXPIRING WORTHLESS IS THE OTHER SIDE OF FINISHING PAST THE STRIKE (" + gone + ", " + kept + ")");
+    const judged = (o) => run({ name: "contract", ticker: A, right: "C", strike: K, when: whole(EXP), judge: true }, { ...closed, ...o }).views[0].line.split(" on Dec 7. ")[1], dear = structuredClone(closed.quotes.get(A)), late = LATE;
+    for (const x of dear.q) if (x[0] === "SYA270115C00230000") { x[1] = Math.round((x[1] + 0.6) * 1e4) / 1e4; x[2] = Math.round((x[2] + 0.6) * 1e4) / 1e4; }
+    check(judged({}) === "The curve's " + two(call) + " lies inside that quote.", "IS IT CHEAP: a quote that holds the curve's price is neither (" + judged({}) + ")");
+    const overBy = (row[1] + row[2]) / 2 + 0.6 - call;
+    check(judged({ quotes: new Map([[A, dear]]) }) === "Its middle was " + two(overBy) + " over the curve's " + two(call) + ".", "a quote past the curve says by how much (" + judged({ quotes: new Map([[A, dear]]) }) + ")");
+    check(judged({ cards: new Map([[A, { card: LOOSE, cardX: W.cardX() }]]) }) === "The curve holds 3 of 14 quotes, too few to call it.", "A CURVE THAT MISSES ITS QUOTES CALLS NOTHING CHEAP (" + judged({ cards: new Map([[A, { card: LOOSE, cardX: W.cardX() }]]) }) + ")");
+    check(/^SYA101 Jan 15 230 call: .* ask on Dec 7\. The curve is of another read, so neither word is said\.$/.test(run({ name: "contract", ticker: A, right: "C", strike: K, when: whole(EXP), judge: true }, { ...closed, quotes: late }).views[0].line), "nor does a curve of another read");
+    const middle = (row[1] + row[2]) / 2, bs = (x) => { const w = x * Math.sqrt(T0), a = Math.log(F / K) / w + w / 2; return D * (F * Phi(a) - K * Phi(a - w)); }, own = W.bisect((x) => bs(x) - middle, 0.05, 2), even = asked({ greek: "even" });
+    check(even.startsWith("SYA101 Jan 15 230 call: breaks even at " + two(K + middle) + ", bought at its middle. Options price a ") && Math.abs(Number(/ an? (\d+)% chance of finishing past it\.$/.exec(even)[1]) - 100 * at(K + middle)) <= 0.51, "ASKED FOR ITS BREAKEVEN IT LEADS WITH IT, and the chance of passing it (" + even + ")");
+    check(asked({ greek: "iv" }) === "SYA101 Jan 15 230 call: an implied volatility of " + (100 * own).toFixed(1) + "% on Dec 7. The curve read " + (100 * vol).toFixed(1) + "%.", "and asked for its volatility, the quote's own beside the curve's (" + asked({ greek: "iv" }) + ")");
     const put = run({ name: "contract", ticker: A, right: "P", strike: 200, when: whole(EXP) }, closed).views[0];
     check(near(put.p, 1 - at(200), 5e-5) && / below 200 /.test(put.line) && put.even < 200, "a put finishes below (" + put.line + ")");
     check(/No 231 call .* nearest are 230 and 235\./.test(view({ name: "contract", ticker: A, right: "C", strike: 231, when: whole(EXP) }, closed).silence), "a strike that is not listed names the two beside it");
@@ -195,11 +215,15 @@ function battery(T, deck = DECK, C = CHANCE) {
   step("move", () => {
     const v = view({ name: "move", ticker: A, sessions: 5 }, closed), iv = card.x.vol.iv30;
     check(v.rows.length === 4 && v.rows.every(([n, m, lo, hi]) => near(m, iv * Math.sqrt(n / 252), 1e-7) && near(lo, S * Math.exp(-m), 1e-3) && near(hi, S * Math.exp(m), 1e-3)), "A MOVE IS ONE STANDARD DEVIATION, the root of the sessions over 252");
-    check(v.rows.map((r) => r[0]).join() === "1,5,10,21" && v.line === "One deviation for SYA101 over 5 sessions is 6.4% either way.", "for one, five, ten and 21 sessions (" + v.line + ")");
+    check(v.rows.map((r) => r[0]).join() === "1,5,10,21" && v.line === "One deviation for SYA101 over 5 sessions is 6.4%.", "for one, five, ten and 21 sessions (" + v.line + ")");
     const live = view({ name: "move", ticker: A, sessions: 10 }, open);
     check(near(live.rows[2][1], 0.3 * Math.sqrt(10 / 252), 1e-7) && live.live === true && near(live.spot, 220.5, 1e-9), "in the session it is the live volatility at the live price");
     const X = { ...W.cardX(), term: { eventMove: { sd: 0.071 }, silent: {} }, earnings: { next: { d: "2026-12-16", sessions: 7, confirmed: true }, events: [["2026-09-10", "postmarket", 0.05, -0.04], ["2026-06-11", "postmarket", 0.05, 0.09], ["2026-03-12", "postmarket", 0.05, 0.02]] } }, w = { ...closed, cards: new Map([[A, { card, cardX: X }]]) }, rep = run({ name: "move", ticker: A, report: true }, w);
-    check(rep.views[0].line === "Options price 7.1% either way for SYA101's report; past ones moved 4.0%." && said(rep, A + ".move.past").said === "4.0%", "for a report it is the report's own move, beside what its reports did (" + rep.views[0].line + ")");
+    check(rep.views[0].line === "Options price 7.1% either way for SYA101's report, one deviation." && said(rep, A + ".move.past").said === "4.0%" && said(rep, A + ".move.past.sd") === null, "for a report it is the report's own move, and three past ones are too few to measure (" + rep.views[0].line + ")");
+    const moved = [0.05, -0.11, 0.09, 0.02, -0.06, 0.013], days = ["2025-09-11", "2025-12-11", "2026-03-12", "2026-06-11", "2026-08-13", "2026-09-10"], usual = structuredClone(card);
+    Object.assign(usual.panels.pricedMove, { realizedHigh: S * Math.exp(0.05), realizedLow: S * Math.exp(-0.06) });
+    const many = run({ name: "move", ticker: A, report: true }, { ...closed, cards: new Map([[A, { card: usual, cardX: { ...X, earnings: { ...X.earnings, events: days.map((d, i) => [d, "postmarket", 0.05, moved[i]]) } } }]]) }), want = Math.sqrt(moved.reduce((a, m) => a + Math.log(1 + m) ** 2, 0) / 6 - (0.05 ** 2 + 0.06 ** 2) / 20), median = [...moved].map(Math.abs).sort((a, b) => a - b);
+    check(many.views[0].line === "Options price 7.1% either way for SYA101's report, one deviation. Its last 6 came to " + (100 * want).toFixed(1) + "%, measured alike." && near(many.views[0].figures.find((f) => f.k === "pastSd").value, want, 1e-9) && near(many.views[0].figures.find((f) => f.k === "pastMove").value, (median[2] + median[3]) / 2, 1e-9), "PAST REPORTS ARE MEASURED THE WAY THE OPTIONS ARE: one deviation beside one deviation, an ordinary day taken out (" + many.views[0].line + ")");
     const due = run({ name: "reports", ticker: A }, w).views[0].line;
     check(due === "SYA101's next report is dated Dec 16. Options price 7.1% either way for it.", "ASKED WHEN IT REPORTS THE DATE COMES FIRST (" + due + ")");
     const none = view({ name: "move", ticker: A, report: true }, { ...closed, cards: new Map([[A, { card, cardX: { ...X, term: { eventMove: { sd: null }, silent: { eventMove: "far" } } } }]]) });
@@ -261,9 +285,19 @@ const PLANTS = [
   ["greeks for one share under a contract's name", X, [["g = G && dollarGreeks(G, card.engine.spot)", "g = G && { ...dollarGreeks(G, card.engine.spot), vegaPt: G.vega / 100 }"]]],
   ["the greek asked for left out", X, [["Object.hasOwn(GREEK, greek || \"\")", "false"]]],
   ["worthless read as in the money", X, [["end === \"worthless\" ? [1 - p[1], 1 - p[0]] : p", "p"]]],
-  ["a contract that opens on the chance and leaves its quote", X, [["two ? name + \" was quoted at \"", "false ? name + \" was quoted at \""]]],
+  ["a contract that opens on the chance and leaves its quote", X, [["asQuoted = two ? name + \": \"", "asQuoted = false ? name + \": \""]]],
+  ["a contract called cheap on a curve that misses its quotes", X, [[": rough ? \"The curve holds \"", ": false ? \"The curve holds \""]]],
+  ["a contract judged against a curve of another read", X, [["!two ? unquoted : !same ? ", "!two ? unquoted : false ? "]]],
+  ["past reports by their median beside a deviation", X, [["dev = pastDeviation(past.map((r) => r[1]), ordinaryVariance(card))", "dev = mid"]]],
+  ["an ordinary day left in the past reports", X, [["/ moves.length - usual;", "/ moves.length;"]]],
+  ["a chance of an older read spoken as now", N, [["const old = past(q.session, now), s = picked.s", "const old = null, s = picked.s"]]],
+  ["quotes of the day before told as today's", N, [["leads = loose && w !== null && w.day === null", "leads = loose && w !== null"]]],
+  ["the quotes' range at the strike and not at its distance", CH, [["atRead(model, K) ?? (K * row.px) / model.spot", "atRead(model, K) ?? K"]]],
+  ["the quotes' range kept to the last sessions", CH, [[" || (since === 1 && picked.s < CHANCE.steady)", ""]]],
+  ["a closed day answered with no word of it", N, [["shut ? \"The exchange is closed on \"", "false ? \"The exchange is closed on \""]]],
   ["the date of a report left for the move", X, [["line: dated && due", "line: false && due"]]],
-  ["the day left out to save words", CH, [[": lead + tight + \".\";", ": tight ? (lead + event).replace(/ (?:by|on|until) \\S+ \\S+$/, \"\") + \".\" : \"\";"]]],
+  ["the day left out to save words", CH, [["forms.find(brief) || forms[2]", "forms.find((f) => words(f) <= 12) || (lead + event).replace(/ (?:by|on|until) \\S+ \\S+$/, \"\") + \".\""]]],
+  ["the day of an older read left out", CH, [["return !old ? text + more : led ? led + more : wasOn(text, more, old);", "return text + more;"]]],
   ["a refusal with nothing to press", CH, [["offer: x && {", "offer: null && {"]]],
   ["a breakeven at the ask on both sides", X, [["cp === \"C\" ? K + mid : K - mid", "K + mid"]]],
 ];

@@ -1,4 +1,4 @@
-import { freshnessState, phaseAt } from "./flows-freshness.js";
+import { PHASE_MINUTES, freshnessState, phaseAt } from "./flows-freshness.js";
 import { LIVE_KEYS } from "./flows-live.js";
 import { clock, instantOf } from "./flows-time.js";
 import { previousSession } from "./flows-calendar.js";
@@ -14,6 +14,13 @@ export function standing(key, { session = null, at = null } = {}, now = null) {
 }
 
 export const ofPrices = (universe, now) => (universe && universe.live ? standing("strips", { session: universe.sessionDate, at: str(universe.generatedAt) }, now) : { live: false, running: false, late: false });
+
+export function opened(now) {
+  const at = instantOf(now), p = at === null ? null : phaseAt(at);
+  return !p ? null : p.trading && p.minutes >= PHASE_MINUTES.open ? p.day : previousSession(p.day);
+}
+
+export const past = (session, now) => { const day = dayOf(session), last = opened(now); return day && last && day < last ? shortDay(day) : null; };
 
 export const clocked = (s) => (s && s.running && !s.live ? { live: false, running: true } : { live: Boolean(s && s.live) });
 
