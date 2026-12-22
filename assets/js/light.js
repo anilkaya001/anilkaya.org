@@ -401,8 +401,50 @@
 
   const IDEAS = Object.freeze([["foundations", "statistical-foundations-simulation-asymptotics", "Foundations"], ["ols", "ordinary-least-squares", "Ordinary least squares"], ["iv2sls", "instrumental-variables-2sls", "Instrumental variables"], ["did", "difference-in-differences", "Difference in differences"], ["panel", "panel-fixed-random-effects", "Panel data"], ["logit", "logit-probit", "Logit and probit"], ["gmm", "generalized-method-of-moments", "Method of moments"], ["mle", "maximum-likelihood-numerical-econometrics", "Maximum likelihood"], ["forecast", "univariate-time-series-forecasting", "Forecasting"], ["var", "vector-autoregression", "Vector autoregression"], ["coint", "cointegration-vecm-state-space", "Cointegration"], ["financial", "financial-econometrics-risk-factor-models", "Financial econometrics"]].map(([id, slug, title]) => Object.freeze({ id, slug, title, href: "/lab/" + slug + "/" })));
 
+  const EMPTY = Object.freeze({ f: new Float32Array(0), n: 0, groups: new Map() });
+  const dataOf = (film) => { if (!film.data) film.data = Object.freeze(film.make ? film.make(KIT) : {}); return film.data; };
+  const listOf = (film) => film.list || (film.list = [...film.pictures, film.closing || END]);
+
+  class Run {
+    constructor(film) { this.film = film; this.pen = new Pen(); this.air = new Air(); this.i = -1; this.own = null; this.back = null; this.hand = null; this.s = null; }
+    get T() { return this.pic.hold === undefined ? 8000 : this.pic.hold; }
+    get enter() { return this.pic.enter === undefined ? 1200 : this.pic.enter; }
+    finish(i, box, own) { const pic = listOf(this.film)[i], p = new Pen(), s = settle(this.film, pic, dataOf(this.film), pic.hold === undefined ? 8000 : pic.hold, own); p.start(box); pic.draw(p, s, box); return { pen: p, s }; }
+    open(i, box, how) {
+      const old = how === "fly" && this.i >= 0 ? this.air.keep() : EMPTY;
+      this.pic = listOf(this.film)[i]; this.i = i; this.box = box; this.own = null; this.back = null;
+      this.until = this.pic.drive ? Math.max(...Object.values(this.pic.drive).map((f) => f[f.length - 1][0])) : 0;
+      this.hand = how === "cut" ? null : plan(old, this.finish(i, box, null).pen);
+      if (how !== "fly") this.air.clear();
+    }
+    frame(ms, now, story = ms) {
+      this.s = settle(this.film, this.pic, dataOf(this.film), story, this.own);
+      this.pen.start(this.box);
+      this.pic.draw(this.pen, this.s, this.box);
+      const live = this.air.take(this.pen, this.hand, ms / 1000, this.enter / 1000, now);
+      if (this.hand && !live && ms >= this.enter) this.hand = null;
+      return live || story < this.until;
+    }
+    hold(v) { const t = this.pic.touch, next = typeof v === "object" ? v : { [t.key]: v }; this.own = Object.assign({}, this.own); for (const k of Object.keys(next)) { const lim = t.limits ? t.limits[k] : [t.min, t.max]; this.own[k] = lim ? clamp(next[k], lim[0], lim[1]) : next[k]; } this.back = null; }
+    free(ms) { if (!this.own) return; const story = settle(this.film, this.pic, dataOf(this.film), ms, null); this.back = Object.keys(this.own).map((k) => [k, story[k], 0]); }
+    spring(dt) {
+      if (!this.back || !this.own) return false;
+      const n = Math.max(1, Math.round(dt / 4)), step = Math.max(0.001, dt / 1000 / n);
+      let quiet = true;
+      for (const b of this.back) {
+        const lim = this.pic.touch.limits ? this.pic.touch.limits[b[0]] : [this.pic.touch.min, this.pic.touch.max], span = lim ? lim[1] - lim[0] : 1;
+        let x = this.own[b[0]] - b[1], v = b[2];
+        for (let i = 0; i < n; i++) { v += (-190 * x - 15 * v) * step; x += v * step; }
+        this.own[b[0]] = b[1] + x; b[2] = v;
+        if (Math.abs(x) > span * 4e-4 || Math.abs(v) > span * 4e-3) quiet = false;
+      }
+      if (quiet) { this.own = null; this.back = null; }
+      return true;
+    }
+  }
+
   if (typeof document === "undefined") {
-    globalThis.__LightTest = Object.freeze({ ...KIT, F, ROOM, Pen, Air, plan, settle, letter, END, IDEAS, KIT });
+    globalThis.__LightTest = Object.freeze({ ...KIT, F, ROOM, Pen, Air, plan, settle, letter, END, Run, IDEAS, KIT });
     return;
   }
 
@@ -500,8 +542,11 @@ vec3 glow(vec2 u) {
 }
 void main() {
   vec2 d = (vU - uRoom.xy) * vec2(uRoom.z, 1.0);
-  vec3 wall = uRoom.w < 0.0 ? vec3(0.0) : uVoid * (0.55 + 1.5 * pow(1.0 + dot(d, d) / 0.32, -1.5) * uRoom.w);
-  vec3 c = 1.0 - (1.0 - texture(uCore, vU).rgb) * exp(-glow(vU) - wall);
+  bool bare = uRoom.w < 0.0;
+  vec2 q = min(vU, 1.0 - vU);
+  float soft = bare ? smoothstep(0.0, 0.1, q.x) * smoothstep(0.0, 0.1, q.y) : 1.0, edge = bare ? smoothstep(0.0, 0.02, min(q.x, q.y)) : 1.0;
+  vec3 wall = bare ? vec3(0.0) : uVoid * (0.55 + 1.5 * pow(1.0 + dot(d, d) / 0.32, -1.5) * uRoom.w);
+  vec3 c = 1.0 - (1.0 - texture(uCore, vU).rgb * edge) * exp(-glow(vU) * soft - wall);
   c = mix(12.92 * c, 1.055 * pow(max(c, vec3(1e-6)), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
   o = vec4(c + (ign(gl_FragCoord.xy) - 0.5) / 255.0 * step(1e-5, c.r + c.g + c.b), 1.0);
 }`;
@@ -739,48 +784,6 @@ void main() {
     clear() { for (const e of this.held.values()) e.el.remove(); this.held.clear(); }
   }
 
-  const EMPTY = Object.freeze({ f: new Float32Array(0), n: 0, groups: new Map() });
-  const dataOf = (film) => { if (!film.data) film.data = Object.freeze(film.make ? film.make(KIT) : {}); return film.data; };
-  const listOf = (film) => film.list || (film.list = [...film.pictures, film.closing || END]);
-
-  class Run {
-    constructor(film) { this.film = film; this.pen = new Pen(); this.air = new Air(); this.i = -1; this.own = null; this.back = null; this.hand = null; this.s = null; }
-    get T() { return this.pic.hold === undefined ? 8000 : this.pic.hold; }
-    get enter() { return this.pic.enter === undefined ? 1200 : this.pic.enter; }
-    finish(i, box, own) { const pic = listOf(this.film)[i], p = new Pen(), s = settle(this.film, pic, dataOf(this.film), pic.hold === undefined ? 8000 : pic.hold, own); p.start(box); pic.draw(p, s, box); return { pen: p, s }; }
-    open(i, box, how) {
-      const old = how === "fly" && this.i >= 0 ? this.air.keep() : EMPTY;
-      this.pic = listOf(this.film)[i]; this.i = i; this.box = box; this.own = null; this.back = null;
-      this.until = this.pic.drive ? Math.max(...Object.values(this.pic.drive).map((f) => f[f.length - 1][0])) : 0;
-      this.hand = how === "cut" ? null : plan(old, this.finish(i, box, null).pen);
-      if (how !== "fly") this.air.clear();
-    }
-    frame(ms, now, story = ms) {
-      this.s = settle(this.film, this.pic, dataOf(this.film), story, this.own);
-      this.pen.start(this.box);
-      this.pic.draw(this.pen, this.s, this.box);
-      const live = this.air.take(this.pen, this.hand, ms / 1000, this.enter / 1000, now);
-      if (this.hand && !live && ms >= this.enter) this.hand = null;
-      return live || story < this.until;
-    }
-    hold(v) { const t = this.pic.touch, next = typeof v === "object" ? v : { [t.key]: v }; this.own = Object.assign({}, this.own); for (const k of Object.keys(next)) { const lim = t.limits ? t.limits[k] : [t.min, t.max]; this.own[k] = lim ? clamp(next[k], lim[0], lim[1]) : next[k]; } this.back = null; }
-    free(ms) { if (!this.own) return; const story = settle(this.film, this.pic, dataOf(this.film), ms, null); this.back = Object.keys(this.own).map((k) => [k, story[k], 0]); }
-    spring(dt) {
-      if (!this.back || !this.own) return false;
-      const n = Math.max(1, Math.round(dt / 4)), step = Math.max(0.001, dt / 1000 / n);
-      let quiet = true;
-      for (const b of this.back) {
-        const lim = this.pic.touch.limits ? this.pic.touch.limits[b[0]] : [this.pic.touch.min, this.pic.touch.max], span = lim ? lim[1] - lim[0] : 1;
-        let x = this.own[b[0]] - b[1], v = b[2];
-        for (let i = 0; i < n; i++) { v += (-190 * x - 15 * v) * step; x += v * step; }
-        this.own[b[0]] = b[1] + x; b[2] = v;
-        if (Math.abs(x) > span * 4e-4 || Math.abs(v) > span * 4e-3) quiet = false;
-      }
-      if (quiet) { this.own = null; this.back = null; }
-      return true;
-    }
-  }
-
   class Grip {
     constructor(host, run, on) {
       this.run = run; this.on = on; this.live = false; this.at = "";
@@ -829,6 +832,7 @@ void main() {
       else this.run.hold(t.key2 ? { [t.key]: this.run.s[t.key] + (dx || dy) * t.step, [t.key2]: this.run.s[t.key2] } : this.run.s[t.key] + (dx || dy) * t.step);
       e.preventDefault(); e.stopPropagation();
       this.el.dataset.used = "1";
+      this.run.air.lastN = 0;
       this.on("key");
     }
   }
@@ -1121,7 +1125,7 @@ void main() {
     if (calm()) ms = S.run.T;
     while (S.ms < ms) { const d = Math.min(16, ms - S.ms); S.ms += d; S.now += d; S.flying = S.run.frame(S.ms, S.now); }
     S.said = true; S.el.words.dataset.said = "1";
-    paint();
+    paint(); paint();
     for (const e of S.el.tags.children) if (!e.dataset.gone) { e.style.transitionDelay = "0ms"; e.classList.add("is-on"); }
     if (S.fills[i]) S.fills[i].style.transform = "scaleX(" + Math.min(1, ms / S.run.T) + ")";
     let box = [1e9, 1e9, -1e9, -1e9];
