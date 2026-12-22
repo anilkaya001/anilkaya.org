@@ -1,7 +1,6 @@
 .flows-body[data-flows-page="screen"] .flows-main {
   --sc-gap: 12px;
   --sc-pad-b: var(--sp-4);
-  container: screen / inline-size;
   height: 100vh;
   height: 100dvh;
   padding-bottom: var(--sc-pad-b);
@@ -152,7 +151,7 @@
 .sc-hb { display: grid; align-content: center; justify-items: end; gap: 3px; width: 100%; padding: 3px 8px 0 0; overflow: hidden; }
 .c-name .sc-hb, .c-nm .sc-hb, .c-sec .sc-hb { justify-items: start; }
 .sc-hb span { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; overflow: hidden; white-space: nowrap; color: var(--label-2); font: var(--t-data-sm); font-weight: 500; }
-.sc-hb small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--label-3); font: var(--t-caption2); font-weight: 400; min-height: 12px; }
+.sc-hb small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--label-3); font: var(--t-caption2); font-weight: 400; line-height: 14px; }
 .sc-hb sup { font: var(--t-caption2); line-height: 1; }
 button.sc-hb:hover span { color: var(--label-1); }
 th[data-play] .sc-hb span, th[aria-sort] .sc-hb span { color: var(--accent-ink); }
@@ -267,8 +266,11 @@ th:hover .sc-off, .sc-off:focus-visible { opacity: 1; }
 .sc-row small { color: var(--label-2); font: var(--t-caption); }
 .sc-row em { color: var(--label-2); font: var(--t-callout); font-style: normal; white-space: nowrap; }
 
+@media (min-width: 768px) {
+  .sc { container: screen / inline-size; }
+}
 @container screen (min-width: 1040px) {
-  .sc { --sc-rail: 320px; }
+  .sc > * { --sc-rail: 320px; }
   .sc-idx { padding: 0 12px; }
 }
 @media (min-width: 1360px) {
@@ -281,10 +283,10 @@ th:hover .sc-off, .sc-off:focus-visible { opacity: 1; }
   }
 }
 @container screen (min-width: 1560px) {
-  .sc { --sc-peek: 340px; }
+  .sc > * { --sc-peek: 340px; }
 }
 @container screen (min-width: 1712px) {
-  .sc { --sc-rail: 632px; --sc-cols: 1fr 1fr; --rh: clamp(37px, calc((100dvh - 446px) / var(--rows, 17)), 58px); --mw: 124px; --sc-read: inline; }
+  .sc > * { --sc-rail: 632px; --sc-cols: 1fr 1fr; --rh: clamp(37px, calc((100dvh - 446px) / var(--rows, 17)), 58px); --mw: 124px; --sc-read: inline; }
 }
 @media (max-height: 559.98px) and (min-width: 768px) {
   .flows-body[data-flows-page="screen"] .flows-main { overflow-y: auto; }

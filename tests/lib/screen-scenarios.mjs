@@ -820,9 +820,11 @@ async function fit(browser, o, { sizes = [[2560, 1440], [1920, 1080], [1440, 820
     const beside = () => page.evaluate(() => { const m = document.querySelector(".flows-main"), c = getComputedStyle(m), room = m.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight), on = Boolean(document.getElementById("scPeek").offsetWidth); return [on, innerWidth >= 1360 && room >= 1040, Math.round(room)]; });
     const [on, due, room] = await beside();
     b.must(on === due, `${name}: the peek stands beside the table only where there is room, ${room} px`);
+    if (!small) b.same(await page.evaluate(() => [getComputedStyle(document.getElementById("sc")).containerName, getComputedStyle(document.querySelector(".flows-main")).containerName]), ["screen", "none"], `${name}: the frame that changes size is the one asked for room, since WebKit does not ask again when only a container's padding changes`);
     if (hash && size[0] >= 1200) {
       await page.evaluate(() => document.body.classList.add("has-dock-open"));
-      await page.waitForTimeout(250);
+      await until(page, () => { const e = document.getElementById("scChips"), p = document.getElementById("scPeek"), room = document.getElementById("sc").offsetWidth; return /r/.test(e.dataset.more || "") === e.scrollLeft < e.scrollWidth - e.clientWidth - 1 && Boolean(p.offsetWidth) === (innerWidth >= 1360 && room >= 1040); }, null, `${name}: the page making room for the dock`, b.bad);
+      await quiet(page);
       b.same(await look(), [], `${name}, with the dock open`);
       const [on2, due2, left] = await beside();
       b.must(on2 === due2 && left < room, `${name}: with the dock open the page keeps to the ${left} px it has`);

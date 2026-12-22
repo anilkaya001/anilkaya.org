@@ -70,6 +70,7 @@ const PLANTS = [
   ["the page runs past the screen", "sheet", [["  height: 100dvh;\n", "  height: 108dvh;\n"]], "fit", D],
   ["the peek is away on a desk", "sheet", [["@media (min-width: 1360px) {\n  @container", "@media (min-width: 1600px) {\n  @container"]], "fit", D],
   ["the peek stays when the dock takes its room", "sheet", [["@media (min-width: 1360px) {\n  @container screen (min-width: 1040px)", "@media (min-width: 1360px) {\n  @container screen (min-width: 40px)"]], "fit", D],
+  ["the room is asked of an element whose padding alone changes", "sheet", [["  .sc { container: screen / inline-size; }", "  .flows-body[data-flows-page=\"screen\"] .flows-main { container: screen / inline-size; }"]], "fit", D],
   ["a measure's name is cut", "sheet", [["var(--mw, 120px)", "var(--mw, 88px)"]], "fit", D],
   ["a caption loses its tails", "sheet", [["align-self: start; padding-bottom: 3px;", "align-self: start;"]], "fit", D],
   ["the ticks run together", "rail", [["APART = 36", "APART = 14"]], "fit", D],
