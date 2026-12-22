@@ -33,6 +33,7 @@ const SWEEP = (lists) => {
   const d = document.documentElement;
   if (d.scrollHeight > innerHeight + 1) out.scroll.push("page height " + d.scrollHeight + " over " + innerHeight);
   if (d.scrollWidth > innerWidth + 1) out.scroll.push("page width " + d.scrollWidth + " over " + innerWidth);
+  for (const e of document.querySelectorAll(".ui-roll")) if (vis(e) && e.scrollWidth > e.clientWidth + 1) out.clipped.push(name(e) + " " + e.scrollWidth + ">" + e.clientWidth + ", a rolling figure");
   for (const e of document.querySelectorAll("body *")) {
     if (!vis(e) || e.closest("svg, dialog, #askDock, #fxPop, .ui-roll")) continue;
     const cs = getComputedStyle(e);
@@ -122,6 +123,7 @@ try {
       ["a reading cut at the end of its line", "overview", 1024, 768, { "/assets/css/flows-lux-home.css": [['.hx-f1 { display: flex; flex: 0 1 auto; flex-wrap: wrap;', ".hx-f1 { display: flex; flex: 0 1 auto; flex-wrap: nowrap;"]] }],
       ["a card whose last figures are cut", "moves", 1024, 768, { "/assets/css/flows-moves.css": [['.mv[data-view="sectors"] .mv-card .mv-year.lx-plot:not(.is-none) { min-height: 56px; }', ""]] }],
       ["a premium cut at the edge of a small phone", "now", 360, 780, { "/assets/js/flows-now.js": [["w < 326 ? 50 : 76, fr: w > 700 ? 1.6 : 0.7, firm: w > 700, mark: w >= 326 })", "70, fr: w > 700 ? 1.6 : 0.7, firm: w > 700 })"]] }],
+      ["a price that gives way to the words beside it", "ticker", 360, 780, { "/assets/css/flows-lux-name.css": [['grid-template-columns: max-content minmax(0, 1fr); grid-template-areas: "px chg" "px last";', 'grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "px chg" "px last";']] }],
       ["a canvas drawn at another shape than it is shown", "moves", 1440, 820, { "/assets/js/flows-lux.js": [["height: Math.round(H * dpr)", "height: Math.round(H * dpr * 0.8)"]] }],
     ];
     for (const [name, id, w, h, patch] of MUTANTS) {

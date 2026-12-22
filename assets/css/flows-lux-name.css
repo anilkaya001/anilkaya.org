@@ -387,7 +387,7 @@
   .flows-body[data-lux="1"][data-flows-page="ticker"] .flows-main { padding-inline: 10px; }
   .flows-body[data-lux="1"][data-flows-page="ticker"] .fx-bar .fx-mem { display: none; }
   .flows-body[data-lux="1"] .ft-glance[data-glance="on"] { gap: 8px; }
-  .flows-body[data-lux="1"] .ft-glance[data-glance="on"] .ft-id { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "px chg" "px last"; align-items: center; gap: 4px 12px; padding: 0 4px; }
+  .flows-body[data-lux="1"] .ft-glance[data-glance="on"] .ft-id { display: grid; grid-template-columns: max-content minmax(0, 1fr); grid-template-areas: "px chg" "px last"; align-items: center; gap: 4px 12px; padding: 0 4px; }
   .flows-body[data-lux="1"] .ft-hero.is-loading .ft-id { min-height: 44px; }
   .flows-body[data-lux="1"] .ft-glance:has(> .ft-hero.is-loading) .ft-gmain::after { min-height: 640px; }
   .flows-body[data-lux="1"] .ft-glance:has(> .ft-hero.is-loading) .ft-glance-cards::before { -webkit-mask: none; mask: none; }
@@ -405,7 +405,7 @@
   .flows-body[data-lux="1"] .ft-glance[data-glance="on"] .ft-pxv { grid-area: px; font: 400 40px / 1 var(--font-text); letter-spacing: -0.035em; }
   .flows-body[data-lux="1"] .ft-glance[data-glance="on"] #ftChg { grid-area: chg; justify-self: end; }
   .flows-body[data-lux="1"] .ft-glance[data-glance="on"] #ftChg .ui-capsule { font: 400 15px / 1 var(--font-text); }
-  .flows-body[data-lux="1"] .ft-glance[data-glance="on"] .ft-last { grid-area: last; justify-self: end; gap: 6px; color: var(--label-3); font: var(--lx-f-label); white-space: nowrap; }
+  .flows-body[data-lux="1"] .ft-glance[data-glance="on"] .ft-last { grid-area: last; flex-wrap: wrap; justify-content: flex-end; gap: 6px; height: 1.4em; overflow: hidden; color: var(--label-3); font: var(--lx-f-label); white-space: nowrap; }
   .flows-body[data-lux="1"] .ft-glance[data-glance="on"] .ft-last > :is(.ui-info, .ui-g + span:not([data-c])) { display: none; }
   .flows-body[data-lux="1"] .ft-glance[data-glance="on"] .ft-last b { color: var(--label-1); font: 500 12px / 1.2 var(--font-text); }
   .flows-body[data-lux="1"] .ft-glance[data-glance="on"] > .ft-gmain { order: 1; }
