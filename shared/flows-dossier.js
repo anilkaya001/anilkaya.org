@@ -829,9 +829,7 @@ export function buildEventsPacket(inp) {
   if (row && evGap < 2) {
     const g = gradeBySession(evGap);
     if (row.st === "gated") rec.fact("gated", "The board does not score this name", true, "bool", { grade: g, note: "names reporting inside the gate window are removed before scoring" });
-    rec.fact("impliedMove", "Move priced to the nearest weekly expiry (feed)", row.im, "fraction", { grade: g, silent: true });
-    rec.fact("benchmarkMove", "Constant-volatility benchmark for the same span", row.ev, "fraction", { grade: g, silent: true });
-    rec.fact("eventPremium", "Feed move over the benchmark", row.evp, "ratio", { grade: g, silent: true });
+    rec.fact("impliedMove", "Move priced over the next 30 days (feed), not for the report", row.im, "fraction", { grade: g, silent: true });
   }
   const macro = ev && isObj(ev.macro) && ev.macro.status === "ok" ? arr(ev.macro.rows) : null;
   if (macro && evGap < 2) {

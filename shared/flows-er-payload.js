@@ -8,7 +8,7 @@ import { scheduleRows, postRows } from "./flows-er-policy.js";
 import { reduceFilters, reduceGrammar, reduceConfigs, reduceFired, halts14 } from "./flows-er-feed.js";
 import { instantOf } from "./flows-time.js";
 
-export const EVENTRISK_VERSION = 1;
+export const EVENTRISK_VERSION = 2;
 export const EVENTRISK_BUDGET = 96 * 1024;
 export const RISK_ROWS = 60;
 export const EV_ROWS = 12;
@@ -25,6 +25,22 @@ const okBody = (r) => (isObj(r) && r.status === "ok" ? r.body : undefined);
 
 const whyOf = (r) => (isObj(r) && typeof r.status === "string" && r.status !== "ok" ? (r.status === "skipped" ? "off" : r.status) : null);
 
+export function pricedReports(events) {
+  const out = new Map();
+  const cal = isObj(events) ? events.earningsCalendar : null;
+  const put = (r, day) => {
+    const d = r ? isoDay(r.d) || day : null, em = r ? vnum(r.em) : null;
+    if (r && typeof r.t === "string" && d && em !== null && em > 0) out.set(r.t + " " + d, em);
+  };
+  if (isObj(cal)) {
+    for (const r of isObj(cal.tonight) && Array.isArray(cal.tonight.rows) ? cal.tonight.rows : []) put(r, isoDay(events.sessionDate));
+    for (const s of Array.isArray(cal.sessions) ? cal.sessions : []) {
+      for (const part of [s && s.premarket, s && s.afterhours]) for (const r of isObj(part) && Array.isArray(part.rows) ? part.rows : []) put(r, isoDay(s.date));
+    }
+  }
+  return out;
+}
+
 export function buildRisk({ events, cardX, natr, pulse, sessionDate }) {
   if (!isObj(events) || !Array.isArray(events.rows)) {
     return { status: "unavailable", why: "failed", window: { sessions: null, through: null, names: 0 }, pooled: pooledVerdict([]), rows: [] };
@@ -32,6 +48,7 @@ export function buildRisk({ events, cardX, natr, pulse, sessionDate }) {
   const dated = events.rows.filter((r) => r && typeof r.t === "string" && isoDay(r.d)).slice().sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : a.t < b.t ? -1 : a.t > b.t ? 1 : 0));
   const considered = dated.slice(0, RISK_ROWS);
   const rows = [];
+  const priced = pricedReports(events);
   for (const r of considered) {
     const cx = typeof cardX === "function" ? cardX(r.t) : null;
     const earnings = cx && isObj(cx.earnings) ? cx.earnings : null;
@@ -39,7 +56,8 @@ export function buildRisk({ events, cardX, natr, pulse, sessionDate }) {
     const next = earnings && isObj(earnings.next) && earnings.next.d === r.d ? earnings.next : null;
     const when = next ? whenOf(next.when) : null;
     const scored = scoreEvents(evs);
-    const emNow = vnum(r.im);
+    const own = earnings && next && isObj(earnings.impliedNext) ? vnum(earnings.impliedNext.em) : null;
+    const emNow = priced.get(r.t + " " + r.d) ?? (own !== null && own > 0 ? own : null);
     const today = todayOf(emNow, scored);
     const epsPart = cx && isObj(cx.er) && isObj(cx.er.parts) && isObj(cx.er.parts.eps) && isObj(cx.er.parts.eps.x) && cx.er.parts.eps.x.ok === true ? cx.er.parts.eps.x.rows : [];
     const finEps = cx && isObj(cx.dx) && isObj(cx.dx.parts) && isObj(cx.dx.parts.financials) && isObj(cx.dx.parts.financials.x) && Array.isArray(cx.dx.parts.financials.x.eps) ? cx.dx.parts.financials.x.eps : [];
