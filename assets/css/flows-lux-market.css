@@ -201,7 +201,7 @@
 .mk-crowd-l a:hover { color: var(--white-hot); }
 @media (min-width: 2000px) and (min-height: 1100px) {
   .mk-crowd { display: flex; flex: 1; flex-direction: column; gap: 8px; min-height: 0; margin-bottom: 12px; }
-  #mkBreadthB > .mk-list { flex: 0 0 416px; }
+  #mkBreadthB > .mk-list { flex: 0 0 calc(24px + 35.6px * var(--n, 11)); }
 }
 .mk-back { margin-left: 8px; color: var(--label-2); }
 .lx-rug[data-n="2"] { stroke-opacity: 0.4; }

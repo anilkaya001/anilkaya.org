@@ -48,12 +48,14 @@
   });
   const DRIVERS = [["F", "Flow", true], ["P", "Positioning", true], ["D", "Path", true], ["O", "Quality", false], ["V", "Volatility", false]];
 
+  const drivers = () => h("span", { class: "bd-drv" }, h("span", { class: "visually-hidden" }, "Drivers"), [..."FPDQV"].map((x) => h("i", { "aria-hidden": "true" }, x)));
+
   const wing = (n, r, c) => {
-    if (n.bdK === r.t + "|" + r.dr) return;
-    n.bdK = r.t + "|" + r.dr;
-    const d = r.dr;
-    n.replaceChildren(h("i", { class: "bd-mv" }, d ? (d > 0 ? "\u25b2" : "\u25bc") + Math.abs(d) : BLANK));
-    n.title = d > 0 ? "Moved " + times(d, "place") + " up" : d < 0 ? "Moved " + times(-d, "place") + " down" : "";
+    const d = r.dr, fresh = r.isNew && r.run === null, key = r.t + "|" + d + "|" + fresh;
+    if (n.bdK === key) return;
+    n.bdK = key;
+    n.replaceChildren(h("i", { class: "bd-mv" }, fresh ? "New" : d ? (d > 0 ? "\u25b2" : "\u25bc") + Math.abs(d) : BLANK));
+    n.title = fresh ? "Not on this board at the last session" : d > 0 ? "Moved " + times(d, "place") + " up" : d < 0 ? "Moved " + times(-d, "place") + " down" : "";
   };
 
   const bare = (n, w, H, why) => { T.why(n, why); T.box(n, w, H, "none" + w + "|" + H, (svg) => s("path", { class: "lx-hair", d: `M0 ${Math.round(H / 2) + 0.5}H${w}` }, svg)); };
@@ -130,7 +132,7 @@
       T.cell.bar((r) => ({ v: r.s === null ? null : Math.abs(r.s) / 100, tone: r.side > 0 ? "up" : r.side < 0 ? "down" : "white", text: r.s === null ? null : F.signed(Math.round(r.s)), why: "Not scored tonight" }), { k: "s", t: "Score", min: 104, w: wide ? "150px" : "104px", room: 34, by: (r) => (r.s === null ? null : mine ? r.s : Math.abs(r.s)) }),
       { k: "hs", t: "42 sessions", l: true, min: 86, w: wide ? "130px" : "86px", p: 2, said: "The score at each of the last 42 sessions", f: trail },
       plain("rn", "Run", 30, (r) => (r.run === null ? null : String(r.run)), { p: 4, by: (r) => r.run, said: "Sessions in a row on this side", why: (r) => (r.run === null ? null : r.run === 1 ? "On this side for the first session" : times(r.run, "session") + " in a row on this side") }),
-      { k: "fm", t: "Drivers", l: true, min: 66, w: "66px", p: 3, said: "Flow, positioning, path, quality, volatility", f: family },
+      { k: "fm", t: drivers(), l: true, min: 66, w: "66px", p: 3, said: "Drivers of the score: flow, positioning, path, quality, volatility", f: family },
       wide ? plain("ag", "Agree", 40, (r) => (r.agree === null ? null : String(Math.round(r.agree))), { p: 10, by: (r) => r.agree, said: "How far the measures agree, 0 to 100" }) : null,
       wide ? T.cell.spark((r) => ({ packed: r.spark, tone: toneOf(r.chg) }), { k: "sp", t: "Closes, 42 sessions", l: true, min: 150, w: "minmax(150px, 0.9fr)", p: 9 }) : null,
       { k: "px", t: "Last", min: 54, p: 1, by: (r) => r.px, f(n, r) { T.put(n, r.px === null ? null : F.px(r.px, 2)); T.attr(n, "data-held", r.lit || !live ? null : "1"); T.why(n, r.lit || !live ? null : "At the last close"); } },
@@ -309,7 +311,7 @@
     const B = window.FlowsUI.boardMine;
     if (own || !B) return own;
     own = B.create({
-      host: bodyHost, phone: () => PHONE.matches, href, firm, read: readOut, pair, lines: linesOf, paint: { history: trail, family, gamma }, ...ways,
+      host: bodyHost, phone: () => PHONE.matches, href, firm, read: readOut, pair, lines: linesOf, paint: { history: trail, family, gamma, drivers }, ...ways,
       today: isToday, at: (i) => (D.series && D.series.t ? D.series.t[i] : null),
       head: news,
     });

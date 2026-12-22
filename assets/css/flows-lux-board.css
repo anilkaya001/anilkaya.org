@@ -44,7 +44,9 @@
 .bd-clear:hover { color: var(--label-1); }
 .bd-lists { display: flex; align-items: center; gap: 10px; }
 .flows-body[data-lux="1"] .ui-card.bd-list { position: relative; display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; padding: 6px 0 0; overflow: hidden; }
-.flows-body[data-lux="1"] .bd-body .lx-table { --lx-row: 28px; height: auto; }
+.flows-body[data-lux="1"] .bd-body .lx-table { --lx-row: 25px; height: auto; }
+.bd-drv { display: grid; grid-template-columns: repeat(5, 13.5px); margin-left: -0.75px; }
+.bd-drv > i { font-style: normal; text-align: center; }
 .bd-body { position: relative; flex: 1; min-width: 0; min-height: 0; padding: 0 30px 8px var(--lx-in); }
 .bd-body .lx-tg { position: sticky; top: 0; z-index: 3; margin: 0 -26px 0 -8px; padding: 2px 26px 0 8px; }
 .bd-body.has-more { mask-image: linear-gradient(var(--lx-void) calc(100% - 34px), transparent); }
@@ -123,6 +125,7 @@
   .bd-body { overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--fill-1) transparent; }
 }
 @media (min-width: 2000px) {
+  .flows-body[data-lux="1"] .bd-body > .lx-table:not(.bd-strips) { --lx-row: 28px; }
   .bd-hero-b { grid-template-columns: minmax(0, 1fr) 300px; gap: 36px; }
   .bd-field { height: 190px; }
 }

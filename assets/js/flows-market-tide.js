@@ -247,11 +247,12 @@
       const m = M.okFeed(D.market), rows = M.sectorBreadth(D.universe), b = kit.body("Breadth");
       if (!rows.length) { if (D.universe !== undefined) kit.gone(b, "universe", "Breadth"); return; }
       kit.back(b);
+      b.style.setProperty("--n", rows.length);
       sectors.set(rows);
       const U = D.universe, tilt = M.column(U, "tilt"), size = M.column(U, "mcap"), big = U.t.map((t, i) => ({ t, v: tilt[i], m: size[i] })).filter((r) => num(r.v) !== null && r.m >= 5e10).sort((a, b) => a.v - b.v), b0 = m && m.breadth;
       const ends = (list) => h("span", { title: "Largest net premium for their own premium, among companies worth over $50B" }, list.flatMap((r) => [h("a", { href: kit.open(r.t) }, r.t), " " + F.pct(r.v, 0, true) + "  "]));
       if (b0) crowd.h.replaceChildren(h("span", null, h("b", { "data-tone": "down" }, F.int(b0.bear)), " sold"), h("span", null, "bought ", h("b", { "data-tone": "up" }, F.int(b0.bull))));
-      if (big.length > 12) crowd.f.replaceChildren(ends(big.slice(0, 4)), ends(big.slice(-4).reverse()));
+      if (big.length > 12) for (const n of [4, 3, 2]) { crowd.f.replaceChildren(ends(big.slice(0, n)), ends(big.slice(-n).reverse())); if (crowd.f.scrollWidth <= crowd.f.clientWidth) break; }
       L.spectrum(crowd.p, tilt, { label: "Every screened name by net premium over its own premium, most sold first." });
       const told = M.breadthSaid(m, rows);
       kit.say("Breadth", told || "Breadth by sector", told ? told.replace(/;.*$/, ".") : null);

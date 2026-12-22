@@ -298,7 +298,7 @@
   const L = window.FlowsUI.lux, T = window.FlowsUI.luxTable, K = window.FlowsUI.marketKit;
   if (!L || !T || !K) return;
   const { ink, rgba } = L;
-  const DEG = Math.PI / 180, COLS = 12, GAP = 0.6, FLOOR = 0.07, FULL_LEAN = 0.4, SIDE = 0.5, HEAD = 18, SIDEWAY = 14;
+  const DEG = Math.PI / 180, COLS = 12, GAP = 0.6, FLOOR = 0.07, FULL_LEAN = 0.4, SIDE = 0.5, HEAD = 18, inset = (W) => (W < 480 ? 12 : 14);
   const ROWS = [["stocks"], ["index", "funds"], ["other", "rest"], ["etf"]];
   const FONT = "\"Google Sans\", system-ui, sans-serif";
   const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t].map(Math.round);
@@ -396,7 +396,7 @@
     let edge = -99;
     ctx.textAlign = "left";
     for (const q of list) {
-      const w = Math.max(...q.text.map((x) => ctx.measureText(x).width)), at = Math.max(SIDEWAY, Math.min(W - SIDEWAY - w, q.x - w / 2)), x = Math.max(at, edge + 8);
+      const w = Math.max(...q.text.map((x) => ctx.measureText(x).width)), at = Math.max(inset(W), Math.min(W - inset(W) - w, q.x - w / 2)), x = Math.max(at, edge + 8);
       if (x - at > 12 || x + w > W - 4) continue;
       q.text.forEach((x0, i) => { ctx.fillStyle = UI.cssVar(i ? "--label-3" : on && on !== q.id ? "--label-3" : "--label-1"); ctx.fillText(x0, x, y + 13 * i); });
       edge = x + w;
@@ -441,7 +441,7 @@
       ctx.fillStyle = UI.cssVar("--label-1"); ctx.textAlign = side > 0 ? "left" : "right"; ctx.fillText(b, to + 7 * side, y1 - 7);
     }
     font(400, 11);
-    if (SC.old) { ctx.fillStyle = UI.cssVar("--label-3"); ctx.textAlign = "left"; ctx.fillText(say.when, SIDEWAY, y0 - 5); }
+    if (SC.old) { ctx.fillStyle = UI.cssVar("--label-3"); ctx.textAlign = "left"; ctx.fillText(say.when, inset(W), y0 - 5); }
     font(500, 12);
     const own = on && SC.tiles.find((s) => s.id === on), tag = (s) => ({ id: s.id, x: s.px, text: [s.label, s.part < 0.005 ? "<1%" : F.pct(s.part, 0)] });
     tags(ctx, (own ? [tag(own)] : SC.tiles.filter((s) => s.part >= 0.02).map(tag)), W, y1 + thick + 15, on);
@@ -466,8 +466,15 @@
       ctx.restore();
     }
     ctx.font = "500 12px " + FONT;
-    const all = SC.tiles, own = on && all.find((s) => s.id === on), last = all[all.length - 1], ends = own ? [own] : [all[0], last].filter((s, i, q) => q.indexOf(s) === i);
-    for (const s of ends) { const text = s.label + " " + say.value(s.v), w = ctx.measureText(text).width, up = s.v > 0; ctx.textAlign = "left"; ctx.fillStyle = UI.cssVar("--label-1"); ctx.fillText(text, Math.max(0, Math.min(SC.W - w, s.px - (s === last && !own ? w - s.pw / 2 : s.pw / 2))), up ? s.py - 7 : s.py + 15); }
+    const all = SC.tiles, own = on && all.find((s) => s.id === on), pad = inset(SC.W), put = [], bars = all.map((s) => [s.px - s.pw / 2, Math.min(SC.mid, s.py), s.px + s.pw / 2, Math.max(SC.mid, s.py)]);
+    ctx.textAlign = "left";
+    for (const s of own ? [own] : all.slice().sort((a, b) => Math.abs(b.v) - Math.abs(a.v)).slice(0, 10)) {
+      const text = s.label + " " + say.value(s.v), w = ctx.measureText(text).width, up = s.v > 0, x = Math.max(pad, Math.min(SC.W - pad - w, s.px - (up ? s.pw / 2 : w - s.pw / 2))), y = up ? s.py - 7 : s.py + 15, b = [x - 6, y - 11, x + w + 6, y + 3];
+      if (!own && put.concat(bars).some((q) => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1])) continue;
+      put.push(b);
+      ctx.fillStyle = UI.cssVar(put.length < 3 ? "--label-1" : "--label-2");
+      ctx.fillText(text, x, y);
+    }
   }
 
   function paintBench(ctx, SC, M, tileOf, on, text) {

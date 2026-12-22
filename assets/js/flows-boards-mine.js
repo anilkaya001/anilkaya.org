@@ -178,7 +178,7 @@
         { k: "td", t: "Net premium " + (today ? "today" : "that day"), l: true, min: 150, w: "minmax(150px, 0.9fr)", p: 3, by: (r) => { const own = P.at(r.t), list = own ? own.net.filter((v) => v !== null) : []; return list.length ? list[list.length - 1] : null; }, said: "Calls less puts, summed since the open, on one square-root scale", f: net },
         { k: "s", t: "Score", min: 56, w: "56px", p: 1, by: (r) => r.s, f: score },
         { k: "hs", t: "42 sessions", l: true, min: 88, w: wide ? "168px" : "88px", p: 2, said: "The score at each of the last 42 sessions", f: o.paint.history },
-        { k: "fm", t: "Drivers", l: true, min: 66, w: "66px", p: 5, said: "Flow, positioning, path, quality, volatility", f: o.paint.family },
+        { k: "fm", t: o.paint.drivers(), l: true, min: 66, w: "66px", p: 5, said: "Drivers of the score: flow, positioning, path, quality, volatility", f: o.paint.family },
         wide ? { k: "g", t: "Dealers", min: 56, w: "56px", p: 6, said: "The sign of the dealers' gamma, on the feed's convention", f: o.paint.gamma } : null,
         wide ? T.cell.share((r) => ({ v: r.ivr === null ? r.ivp : r.ivr, text: r.ivr === null && r.ivp === null ? undefined : String(Math.round((r.ivr === null ? r.ivp : r.ivr) * 100)), why: "No year of implied volatility" }), { k: "iv", t: "IV rank", l: true, min: 100, w: "100px", room: 28, p: 7 }) : null,
         { k: "wh", t: o.head(), l: true, min: 226, w: "minmax(226px, 1.05fr)", p: 0, f: (n, r, c) => news(n, r, c, clamp(Math.floor((c.h - 8) / 18), 1, 4)) },

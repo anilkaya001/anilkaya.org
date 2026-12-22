@@ -339,7 +339,7 @@
       const N = M.okFeed(D.voldesk), m = matrixOf(D, months ? "1Y" : "3M"), q = N && N.site ? N.site : {};
       if (!m && num(q.implied) === null) { kit.gone(corr, "voldesk", "Correlations"); if (N) kit.hush(corr, "Too few pairs were returned", "voldesk"); return; }
       kit.back(corr);
-      kit.say("Corr", moved(q) || "Correlation of daily moves", moved(q) ? "The Nasdaq-100 moved " + (q.realized21 > q.implied ? "more" : "less") + " as one than implied." : null, "Correlation, implied and realised");
+      kit.say("Corr", moved(q) || "Correlation of daily moves", moved(q) ? "Nasdaq-100: " + (q.realized21 > q.implied ? "more" : "less") + " correlated than implied." : null, "Correlation, implied and realised");
       together(scale, q);
       if (m) matrix(cplot, m);
       turned.set(m ? shifts(D) : []);
