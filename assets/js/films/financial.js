@@ -262,7 +262,7 @@
       }
       p.as("crest", { from: null }).path(each(VIEW, (i) => on(s.from + i, 0, s.sig)), { tone: "ice", k: 0.85 * s.lift, w: b.phone ? 1 : 1.4 });
       const [x1, y1] = on(s.worst + 1, -WIDE, s.sig), arm = (b.phone ? 12 : 22) * p.z;
-      p.as("next", { from: null }).beam(x1, y1, x1 + arm, y1, { tone: "ice", k: 0.85 * s.open, w: 1.1 });
+      p.as("next", { from: null }).beam(x1, y1, x1 + arm, y1, { tone: "ice", k: b.bare ? 0 : 0.85 * s.open, w: 1.1 });
       p.me(...at(X(s.worst), s.value));
       const word = per(s.next) + " the day after", aside = b.phone ? s.lift : 0, end = on(last - 1, -REACH, s.sig)[1];
       p.label("next", x1 + arm + 5, y1, word, { mid: true, tone: "ice", k: s.open * clamp(1 - 4 * aside, 0, 1) });
@@ -391,7 +391,7 @@
     },
   };
 
-  const film = { title: "Financial econometrics", poster: "company", make, pictures: [steps, wildDays, breath, tail, line], pure };
+  const film = { title: "Financial econometrics", poster: "band", make, pictures: [steps, wildDays, breath, tail, line], pure };
   if (typeof document === "undefined") { globalThis.__FilmTest = film; return; }
   L.film("financial", film);
 })();

@@ -300,8 +300,9 @@
     const crest = each(FAN * 4 - 3, (i) => ridge(1 + i / 4, 0)), line = { tone: "ice", k: 0.8 * s.open * dim, w: b.phone ? 1 : 1.4 };
     p.as("curve").beam(...at(x0, today), ...crest[0], { ...line, k: line.k * mix(1, 0.3, lift) }).path(crest, line);
     p.as("edge", { from: after ? undefined : null });
+    const along = (u) => lift + (FAN - lift) * mix(u * u, u, lift);
     for (const q of [-s.z95, s.z95]) {
-      p.path(each(49, (i) => ridge(Math.max(lift, FAN * (i / 48) ** 2), q)), { tone: "ice", core: 0.42 * s.open * dim, glow: 0, heat: 0, w: 0.55 });
+      p.path(each(49, (i) => ridge(along(i / 48), q)), { tone: "ice", core: 0.42 * s.open * dim, glow: 0, heat: 0, w: 0.55 });
     }
     const [left, mean] = at(b.x, f.mu), [now, root] = at(x0, today), [last, floor] = at(X(T + FAN), day[FAN].mean);
     p.label("mean", left, mean - 6, "average", { quiet: true, up: true, k: seen * clamp(1 - 4 * lift, 0, 1) });

@@ -100,8 +100,8 @@
     const w = clamp(pitch * 0.12, 0.45, 1), r = clamp(pitch * 0.27, 0.8, 3);
     p.as(NAME[j] + "pull", { from: null });
     for (let i = 0; i < N; i++) {
-      const q = Math.min(1, Math.abs(x[i] - at) / far);
-      p.beam(cut(X(at)), Y(i), cut(X(x[i])), Y(i), { w, core: k * (0.12 + 0.5 * q), glow: k * 0.05 * q, heat: 0 });
+      const q = Math.min(1, Math.abs(x[i] - at) / far), end = X(x[i]), out = Math.max(b.x - end, end - b.x - b.w, 0), on = k * clamp(1 - out / 90, 0.16, 1);
+      p.beam(cut(X(at)), Y(i), cut(end), Y(i), { w, core: on * (0.12 + 0.5 * q), glow: on * 0.05 * q, heat: 0 });
     }
     p.as(NAME[j], j ? { from: null } : undefined);
     for (let i = 0; i < N; i++) {
