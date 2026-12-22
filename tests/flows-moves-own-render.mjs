@@ -254,6 +254,7 @@ const WORLDS = {
     const g = await read(w);
     rule("a day on which no name passed two usual days", rowsOf(body).every((x) => x.a < 2) && g.say.startsWith("0 of "));
     viewRules(rule, g, body, "on a calm day: ", { one: true, calm: true });
+    rule("THE CARD SAYS ONCE that a day under two is neither counted nor tested", g.card.say === "No count is kept below 2 usual days." && g.card.sig === "Nor is it tested, though it counts in the correction.");
     return w;
   },
   async pending(go, rule) {
@@ -348,6 +349,7 @@ const PLANTS = [
   ["a button under the switch that takes its presses", ["phone"], { [CSS]: (s) => once(s, "  .flows-body[data-lux=\"1\"] .mv .mv-ibtn::after { inset: 0; }\n", "") }],
   ["a phone that never says which session it shows", ["phone"], { [CSS]: (s) => once(s, "  .mv .mv-stamp { display: flex; flex-wrap: wrap; flex: 1 1 0; height: 44px; line-height: 44px; }\n", "") }],
   ["A COLUMN THAT SAYS UNDER 2x ONCE A ROW", ["calm"], { [MOVES]: (s) => once(s, 'const counted = (rows) => shown() !== "own" || rows.some((r) => rarityParts(r) !== null);', "const counted = () => true;") }],
+  ["the same limit given twice in the card", ["calm"], { [OWN]: (s) => once(s, '"Nor is it tested, though it counts in the correction."', '"Below 2 usual days: not tested, but counted in the correction."') }],
   ["a range printed as the own part's size", ["calm"], { [MOVES]: (s) => once(s, '"\\u00b1" + F.pct(r.span, 2), "mut")', '"\\u00b1" + F.pct(Math.abs(r.own), 2), "mut")') }],
   ["reports mixed into the list of the day", ["night"], { [MOVES]: (s) => once(s, "return { now: S.earn ? ev : ok.filter((x) => !x.event).sort(byA)", "return { now: S.earn ? ev : ok.slice().sort(byA)") }],
 ];
