@@ -13,9 +13,10 @@
 .bd-rd b { color: var(--tone, var(--label-1)); font-weight: 500; }
 .bd-hero > .ui-mod-h[data-read] > .ui-mod-t { visibility: hidden; }
 .bd-hero-b { display: grid; grid-template-columns: minmax(0, 1fr) 236px; gap: 24px; }
-.bd-field { position: relative; height: 132px; margin: 0 -6px; cursor: crosshair; touch-action: pan-y; }
+.bd-field { position: relative; grid-area: 1 / 1; height: 132px; margin: 0 -6px; cursor: crosshair; touch-action: pan-y; }
 .bd-field:focus-visible { outline: var(--focus-ring); outline-offset: -2px; border-radius: var(--lx-r-cell); }
 .bd-cv, .bd-field > .lx-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.bd-map { grid-area: 1 / 1; z-index: 1; place-self: end; margin: 0 -2px -8px; }
 .bd-hair { stroke: var(--label-3); stroke-width: 1; fill: none; }
 .bd-edge { stroke: var(--white-hot); stroke-width: 1; fill: none; }
 .bd-field .lx-rule-b { fill-opacity: 0.5; }
@@ -61,7 +62,7 @@
 .bd-strips { position: relative; }
 .flows-body[data-lux="1"] .bd-strips .lx-tb > .lx-tr > .lx-tc { display: grid; align-content: center; height: 100%; }
 .flows-body[data-lux="1"] .bd-strips .lx-tb > .lx-tr + .lx-tr { border-top: 1px solid var(--sep); }
-.flows-body[data-lux="1"] .bd-strips .lx-tb > .lx-tr > .lx-tc.is-pair { display: flex; }
+.flows-body[data-lux="1"] .bd-strips .lx-tb > .lx-tr > .lx-tc:is(.is-pair, [data-k="g"]) { display: flex; align-items: center; justify-content: flex-end; }
 .flows-body[data-lux="1"] .bd-strips .lx-tb > .lx-tr > .lx-tc[data-k="td"] > .lx-tv { width: 56px; }
 .flows-body[data-lux="1"] .bd-strips .lx-tb > .lx-tr > .lx-tc[data-k="t"] { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 1fr 1fr; align-items: center; column-gap: 10px; row-gap: 2px; }
 .flows-body[data-lux="1"] .bd-strips .lx-tc[data-k="t"] > .ui-logo { grid-row: 1 / 3; }
@@ -71,6 +72,7 @@
 .flows-body[data-lux="1"] .bd-two > b { color: var(--tone, var(--label-1)); font: var(--lx-f-row); font-weight: 600; }
 .flows-body[data-lux="1"] .bd-two > i { color: var(--tone, var(--label-3)); font: var(--lx-f-label); font-style: normal; }
 .flows-body[data-lux="1"] .bd-strips .lx-tb > .lx-tr > .lx-tc[data-k="wh"] { gap: 3px; }
+.bd-body > .lx-table:not(.bd-strips) .lx-tb .lx-tc[data-k="wh"] { overflow: hidden; color: var(--tone, var(--label-2)); font: var(--lx-f-label); text-overflow: ellipsis; }
 .bd-ch { overflow: hidden; color: var(--label-3); font: var(--lx-f-label); text-overflow: ellipsis; white-space: nowrap; }
 .bd-ch[data-lead] { color: var(--tone, var(--label-1)); }
 .bd-ax { position: relative; height: 18px; color: var(--label-3); font: var(--lx-f-micro); font-variant-numeric: tabular-nums; }

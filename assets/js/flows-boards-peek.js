@@ -25,7 +25,7 @@
     const rows = ctx && Array.isArray(ctx.candles) ? ctx.candles.filter((k) => Array.isArray(k) && num(k[4]) > 0) : [];
     const levels = (lv && Array.isArray(lv.levels) ? lv.levels : []).filter((q) => KINDS[q.kind] && num(q.px) > 0 && !(q.kind === "max_pain" && q.thin)).map((q) => ({ name: KINDS[q.kind], px: q.px, kind: q.kind }));
     const px = z && z.profile && Array.isArray(z.profile.x) && Array.isArray(z.profile.g) ? z.profile.x.map((x, i) => [num(x), num(z.profile.g[i])]).filter((q) => q[0] !== null && q[1] !== null) : [];
-    return { days: rows.map((k) => k[0]), closes: rows.map((k) => k[4]), levels, book: px, say: ctx && ctx.lead ? ctx.lead.say : null, lo: pm ? num(pm.low) : null, hi: pm ? num(pm.high) : null, at: r.px };
+    return { days: rows.map((k) => k[0]), closes: rows.map((k) => k[4]), levels, book: px, say: ctx && ctx.lead ? ctx.lead.say : null, lo: pm ? num(pm.low) : null, hi: pm ? num(pm.high) : null, span: pm ? num(pm.horizonDays) || 30 : null, at: r.px };
   }
 
   function chart(host, m, r) {
@@ -74,7 +74,7 @@
       const facts = h("div", { class: "bd-pk-f" }), pairs = [
         ["Last session", r.prev === null ? "not scored" : F.signed(Math.round(r.prev)), r.prev],
         r.run ? ["On this side", times(r.run, "session"), null] : null,
-        m && m.lo !== null && m.hi !== null ? ["Implied range", F.px(m.lo, 2) + " to " + F.px(m.hi, 2), null] : null,
+        m && m.lo !== null && m.hi !== null ? ["Implied, " + m.span + " days", F.px(m.lo, 2) + " to " + F.px(m.hi, 2), null] : null,
         r.report ? ["Reports", F.day(r.report) + (r.days !== null && r.days >= 0 ? ", " + times(r.days, "day") : ""), null] : r.ed !== null ? ["Reports in", times(r.ed, "session"), null] : null,
         r.agree === null ? null : ["Agreement", String(Math.round(r.agree)), null],
       ].filter(Boolean);

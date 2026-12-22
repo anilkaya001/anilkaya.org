@@ -44,8 +44,9 @@
 .lx-st:hover { background: var(--fill-4); }
 .lx-st:focus-visible { outline: var(--focus-ring); outline-offset: -3px; border-radius: var(--lx-r-ctl); }
 .lx-st-h { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; min-width: 0; }
-.lx-st-n { min-width: 0; overflow: hidden; font: var(--lx-f-label); text-overflow: ellipsis; white-space: nowrap; }
-.lx-st-n i { margin-left: 5px; font: var(--lx-f-micro); }
+.lx-st-n { display: flex; align-items: baseline; min-width: 0; font: var(--lx-f-label); white-space: nowrap; }
+.lx-st-n > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.lx-st-n i { flex: none; margin-left: 5px; font: var(--lx-f-micro); }
 .lx-st-v { flex: none; color: var(--tone, var(--label-1)); font: var(--lx-f-m); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .lx-st-i { display: block; }
 .lx-st-f { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; height: 13px; min-width: 0; overflow: hidden; font: var(--lx-f-micro); font-variant-numeric: tabular-nums; white-space: nowrap; }

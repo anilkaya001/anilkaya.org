@@ -50,7 +50,7 @@
     return { get, day, has: (t) => Boolean(s && s.rows && Array.isArray(s.rows[t])), at: s && s.fresh ? s.fresh.readAt : null };
   }
 
-  const lapsed = (f) => Boolean(f && f.__ff && typeof f.__ff.stateAt === "function" && f.__ff.stateAt() === "stale");
+  const stateOf = (f) => (f && f.__ff && typeof f.__ff.stateAt === "function" ? f.__ff.stateAt() : null), lapsed = (f) => stateOf(f) === "stale";
   function prices(stream, stored) {
     const fit = (b) => { const own = ok(b); return own && !lapsed(own) && Array.isArray(own.fields) && own.rows && typeof own.rows === "object" ? own : null; }, a = fit(stream), b = fit(stored), day = (q) => q.session || q.sessionDate || "";
     if (!a || !b) return a || b;
@@ -101,7 +101,7 @@
     up.forEach((r, i) => { r.rank = i + 1; });
     down.forEach((r, i) => { r.rank = i + 1; });
     const own = (k, f) => { const b = books.find((q) => q.side === k); return b ? num(b[f]) : null; }, shown = { long: up.length, short: down.length }, pool = Object.fromEntries(["long", "short"].map((k) => [k, fits ? shown[k] : Math.max(shown[k], own(k, "cleared") || 0)]));
-    return { day, band, pool, total: fits ? scored.length : Math.max(scored.length, own("long", "scored") || 0, own("short", "scored") || 0), flows: scored.some((r) => r.flowing), scored, up, down, moves: scored.some((r) => r.dr !== null || r.isNew === true), inside: scored.filter((r) => r.side === 0), fits, sessions: n, prevDay: fits && n > 1 && T.sessions[n - 2] ? T.sessions[n - 2].d : null, live, liveDay: S.day, liveAt: S.at, horizon: first && num(first.horizonSessions), hz: ok(D.uni) && Number.isInteger(D.uni.hz) ? D.uni.hz : null, uni: U, build, at: first ? first.generatedAt : null, days: T && Array.isArray(T.sessions) ? T.sessions.map((q) => q.d) : [] };
+    return { day, band, pool, total: fits ? scored.length : Math.max(scored.length, own("long", "scored") || 0, own("short", "scored") || 0), flows: scored.some((r) => r.flowing), scored, up, down, moves: scored.some((r) => r.dr !== null || r.isNew === true), inside: scored.filter((r) => r.side === 0), fits, sessions: n, prevDay: fits && n > 1 && T.sessions[n - 2] ? T.sessions[n - 2].d : null, live, liveDay: S.day, liveAt: S.at, liveNow: live && [null, "live"].includes(stateOf(ok(D.strips))), horizon: first && num(first.horizonSessions), hz: ok(D.uni) && Number.isInteger(D.uni.hz) ? D.uni.hz : null, uni: U, build, at: first ? first.generatedAt : null, days: T && Array.isArray(T.sessions) ? T.sessions.map((q) => q.d) : [] };
   }
   const order = (r) => (r.row && num(r.row.r) !== null ? r.row.r : 1e6);
 

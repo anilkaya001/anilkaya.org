@@ -123,6 +123,7 @@
       { k: "i", t: "", min: 20, w: "20px", f: (n, r) => T.put(n, r.rank === null ? BLANK : String(r.rank)) },
       model && !model.moves ? null : { k: "mv", t: "", min: 30, w: "30px", p: 5, l: true, f: wing },
       T.cell.name({ min: 150, fr: wide ? 1.6 : 2 }),
+      mine && window.FlowsUI.boardMine ? { k: "wh", t: news(), l: true, min: 230, w: "minmax(230px, 1.5fr)", p: 1, f(n, r) { const all = linesOf(r), one = all[0]; T.put(n, one ? one.text : null, one ? one.tone || "flat" : "flat"); T.why(n, all.map((q) => q.text).join(". ") || null); } } : null,
       wide ? plain("sec", "Sector", 104, (r) => (r.sector ? M.short(r.sector) : BLANK), { l: true, p: 12, by: (r) => r.sector, first: "asc" }) : null,
       T.cell.bar((r) => ({ v: r.s === null ? null : Math.abs(r.s) / 100, tone: r.side > 0 ? "up" : r.side < 0 ? "down" : "white", text: r.s === null ? null : F.signed(Math.round(r.s)), why: "Not scored tonight" }), { k: "s", t: "Score", min: 104, w: wide ? "150px" : "104px", room: 34, by: (r) => (r.s === null ? null : mine ? r.s : Math.abs(r.s)) }),
       { k: "hs", t: "42 sessions", l: true, min: 86, w: wide ? "130px" : "86px", p: 2, said: "The score at each of the last 42 sessions", f: trail },
@@ -158,9 +159,11 @@
   const pair = (k, v, tone) => h("span", { class: "bd-rd" }, k ? h("i", null, k) : null, h("b", { "data-tone": tone && tone !== "flat" ? tone : null }, v));
 
   let pointAt = () => null, drawn = "";
+  const map = document.querySelector('nav a[href="/flows/field/"]');
+  if (map) plotHost.parentElement.append(h("a", { class: "ui-more bd-map", href: "/flows/field/", title: "Every name placed by how it moves with the others" }, "Field"));
   function field() {
     if (!model.scored.length) return;
-    const key = [S.view, (S.range || []).join(), model.day, model.scored.length, D.track && D.track.generatedAt, S.view === "watch" ? (S.names || []).join() : ""].join("|");
+    const key = [S.view, (S.range || []).join(), model.day, model.scored.length, D.track && D.track.generatedAt, D.uni && D.uni.generatedAt, S.view === "watch" ? (S.names || []).join() : ""].join("|");
     if (key === drawn) return;
     drawn = key;
     const m = model, side = M.VIEWS[S.view], mine = S.view === "watch" ? new Set(S.names || []) : null, all = m.scored.slice(), lim = Math.max(50, Math.ceil(Math.max(...all.map((r) => Math.abs(r.s))) / 10) * 10), top = Math.max(0.2, ...all.map((r) => Math.abs(r.share || 0)));
@@ -170,7 +173,7 @@
       const under = svgIn(el, W, H, "");
       el.append(cv);
       const svg = svgIn(el, W, H, "Every scored name by its score, " + MINUS + lim + " to +" + lim + ", and its net premium as a share of its own premium.");
-      for (let v = -Math.floor(lim / 20) * 20; v <= lim; v += W < 560 ? 40 : 20) { const px = Math.round(X(v)) + 0.5; s("path", { class: "lx-hair", d: `M${px} 6V${H - foot}` }, under); s("text", { class: "lx-tx-3", x: px, y: H - 4, "text-anchor": "middle", text: v === 0 ? "0" : F.signed(v) }, under); }
+      for (let v = -Math.floor(lim / 20) * 20; v <= lim; v += W < 560 ? 40 : 20) { const px = Math.round(X(v)) + 0.5; s("path", { class: "lx-hair", d: `M${px} 6V${H - foot}` }, under); if (!map || px < W - 56) s("text", { class: "lx-tx-3", x: px, y: H - 4, "text-anchor": "middle", text: v === 0 ? "0" : F.signed(v) }, under); }
       s("path", { class: "lx-rule-l", d: `M${pad} ${mid}H${W - pad}` }, under);
       s("rect", { class: "lx-rule-b", x: f1(X(-m.band)), y: 6, width: f1(Math.max(2, X(m.band) - X(-m.band))), height: H - foot - 6 }, under);
       const by = new Map(), spots = [];
@@ -289,13 +292,14 @@
   let own = null, flagged = new Map(), visit = new Map();
   const isToday = (day) => day === F.trtDay(Date.now()), when = (day) => (!day ? null : isToday(day) ? "today" : "on " + M.weekday(day));
   const linesOf = (r) => { const B = window.FlowsUI.boardMine; return B ? B.changed(r, { flag: flagged.get(r.t) || null, visit: visit.get(r.t) || null, ahead: r.ahead, scored: when(model.day), traded: when(model.live ? model.liveDay : model.day) }) : []; };
+  const news = () => (visit.size ? "Since your last visit" : "What changed");
   const strips = () => {
     const B = window.FlowsUI.boardMine;
     if (own || !B) return own;
     own = B.create({
       host: bodyHost, phone: () => PHONE.matches, href, firm, read: readOut, pair, lines: linesOf, paint: { history: trail, family, gamma }, ...ways,
       today: isToday, at: (i) => (D.series && D.series.t ? D.series.t[i] : null),
-      head: () => (visit.size ? "Since your last visit" : "What changed"),
+      head: news,
     });
     return own;
   };
@@ -308,15 +312,14 @@
   }
   function paintRows() {
     const rows = S.rows = M.pick(model, S.view, { range: S.range, q: S.q, names: S.names, firm: called }), B = window.FlowsUI.boardMine;
-    if (few() && !B) { UI.defer("bd-mine", { when: "now", label: "Your names" }).then(paintAll); bodyHost.replaceChildren(); return; }
+    if (S.view === "watch" && rows.length && !B) { UI.defer("bd-mine", { when: "now", label: "Your names" }).then(paintAll); bodyHost.replaceChildren(); return; }
+    if (S.view === "watch" && B) { flagged = B.flags(D.flags, model.live ? model.liveDay : model.day); visit = B.since(S.since); }
     const listKey = S.view + "|" + (S.names || []).join();
     if (S.listed !== listKey) { S.listed = listKey; if (S.open) shut(); }
     const on = few() ? strips().grid.root : grid.root;
     if (on.parentElement !== bodyHost || bodyHost.firstElementChild !== on) { shut(); bodyHost.replaceChildren(on); }
     bodyHost.classList.toggle("is-strips", few());
     if (few()) {
-      flagged = B.flags(D.flags, model.live ? model.liveDay : model.day);
-      visit = B.since(S.since);
       own.set(rows, B.paths(D.series, D.strips));
       settle(rows);
     } else { T.attr(grid.root, "data-fresh", rows.filter((r) => r.isNew).length * 4 <= rows.length ? "few" : null); grid.set(rows); }
@@ -462,7 +465,7 @@
   function meta() {
     const at = $("bdMeta");
     if (!model.day) { at.textContent = ""; return; }
-    at.replaceChildren(h("time", { datetime: model.day }, M.weekday(model.day).slice(0, 3) + ", " + F.day(model.day)), " close" + (model.live ? "; prices live" : ""));
+    at.replaceChildren(h("time", { datetime: model.day }, M.weekday(model.day).slice(0, 3) + ", " + F.day(model.day)), " close" + (model.liveNow ? "; prices live" : model.live && F.time(model.liveAt) !== DASH ? "; prices at " + F.time(model.liveAt) : ""));
   }
 
   const measure = () => { const gap = PHONE.matches ? 0 : tools.offsetWidth + 14; if (heroHead.dataset.gap === String(gap)) return; heroHead.dataset.gap = gap; heroHead.style.setProperty("--tools", gap + "px"); };

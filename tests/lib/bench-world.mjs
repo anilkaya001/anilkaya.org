@@ -183,6 +183,7 @@ export async function openPage(browser, world, pathname, { size = "desk", reduce
   page.asked = [];
   page.on("request", (r) => page.asked.push(new URL(r.url()).pathname));
   await page.clock.install({ time: world.now });
+  if (rest.hold && rest.hold.patient) await page.addInitScript(() => { const own = window.setTimeout; window.setTimeout = (f, ms, ...a) => (ms >= 15000 ? -1 : own(f, ms, ...a)); });
   const kept = new Map(), first = pathname.replace(/[?#].*$/, "");
   await serve(page, world, async (u) => { if (!kept.has(u.pathname)) kept.set(u.pathname, await pageHtml(u.pathname)); return kept.get(u.pathname); }, { ...rest, seen });
   kept.set(first, await pageHtml(first));
@@ -217,6 +218,43 @@ export function gate(test) {
   const until = new Promise((r) => { go = r; });
   return { test: (key) => test.test(key), until, go };
 }
+export function turns(back) {
+  const waiting = [];
+  let open = false;
+  return {
+    patient: true, test: () => !open,
+    until: (key) => new Promise((go) => { waiting.push([key, go]); }),
+    async release(page) {
+      const order = [];
+      for (let still = 0, n = -1; still < 3; n = waiting.length) { await page.waitForTimeout(200); still = waiting.length && waiting.length === n ? still + 1 : 0; }
+      for (let idle = 0; idle < 4;) {
+        if (!waiting.length) { idle++; await page.waitForTimeout(200); continue; }
+        idle = 0;
+        waiting.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+        const [key, go] = back ? waiting.pop() : waiting.shift(), landed = page.waitForEvent("requestfinished", { predicate: (r) => r.url().endsWith(key), timeout: 20000 }).catch(() => null);
+        order.push(key);
+        go();
+        await landed;
+        await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 30)))));
+      }
+      open = true;
+      return order;
+    },
+  };
+}
+export const portrait = (page, root) => page.evaluate((sel) => {
+  const host = document.querySelector(sel), seen = (n) => n.getClientRects().length > 0;
+  return { text: host.innerText.split("\n"), marks: [...host.querySelectorAll("svg")].filter(seen).map((n) => n.outerHTML.replace(/\blx[a-z]+\d+\b/g, "lx")), lights: [...host.querySelectorAll("canvas")].filter(seen).map((c) => c.toDataURL()) };
+}, root);
+export function parted(a, b) {
+  for (const k of ["text", "marks", "lights"]) {
+    const i = a[k].findIndex((x, j) => x !== b[k][j]), at = i < 0 && a[k].length !== b[k].length ? Math.min(a[k].length, b[k].length) : i;
+    if (at < 0) continue;
+    const x = String(a[k][at]), y = String(b[k][at]), c = [...x].findIndex((q, j) => q !== y[j]), from = Math.max(0, c - 60);
+    return [k, at, a[k].length, b[k].length, k === "lights" ? "" : x.slice(from, from + 150), k === "lights" ? "" : y.slice(from, from + 150)];
+  }
+  return null;
+}
 export const places = (page, ids) => page.evaluate((list) => Object.fromEntries(list.map((id) => { const r = document.getElementById(id).getBoundingClientRect(); return [id, [Math.round(r.top + scrollY), Math.round(r.left), Math.round(r.width)]]; })), ids);
 export const shifts = (page) => page.evaluate(() => new Promise((done) => {
   const out = [], watch = new PerformanceObserver((l) => { for (const e of l.getEntries()) out.push([Math.round(e.value * 1e4) / 1e4, (e.sources || []).map((q) => (q.node ? q.node.id || q.node.className || q.node.nodeName : "?")).join("+").slice(0, 80)]); });
@@ -241,7 +279,7 @@ export async function serve(page, world, html, { over = {}, patch = null, hold =
     if (u.pathname.startsWith("/api/")) {
       const key = u.pathname.replace("/api/flows/", "").replace("/api/", "") + u.search;
       seen.push(key);
-      if (hold && hold.test(key)) { if (!hold.until) return; await hold.until; }
+      if (hold && hold.test(key)) { if (!hold.until) return; await (typeof hold.until === "function" ? hold.until(key) : hold.until); }
       if (fail && fail.test(key)) return route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: { code: "internal", message: "x" } }) });
       const body = answer(world, u, over);
       if (body === null) return route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: { code: "not_found", message: "none" } }) });

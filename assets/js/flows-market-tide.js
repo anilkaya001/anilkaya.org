@@ -136,8 +136,8 @@
       cols: (w, coarse) => [
         { k: "t", t: "Book", l: true, lead: true, min: 122, w: "minmax(122px, 1fr)", p: 0, f(n, r) { if (n.mkL === r.k) return; n.mkL = r.k; n.title = r.note; n.replaceChildren(...[n.querySelector(".lx-go"), h("b", { class: "lx-tk" }, r.name)].filter(Boolean)); } },
         T.cell.spark((r) => ({ values: r.b.net, ref: 0, tone: toneOf(r.net) }), { t: "Session", l: true, min: 70, w: "minmax(70px, 1.2fr)", p: coarse ? 1 : 2 }),
-        T.cell.text((r) => usdS(r.call), { k: "c", t: "Calls", min: 68, p: 3, said: "Net premium in calls: bought less sold" }),
-        T.cell.text((r) => usdS(r.put), { k: "p", t: "Puts", min: 68, p: 3, said: "Net premium in puts: bought less sold" }),
+        T.cell.text((r) => F.money(r.call, true), { k: "c", t: "Calls", min: 68, p: 3, said: "Net premium in calls: bought less sold" }),
+        T.cell.text((r) => F.money(r.put, true), { k: "p", t: "Puts", min: 68, p: 3, said: "Net premium in puts: bought less sold" }),
         T.cell.money((r) => r.net, { k: "net", t: "Net", min: 70, p: 0 }),
       ],
       said: (r) => r.name + ", net " + usdS(r.net) + ". Draw its session.",

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { launch } from "./lib/browser.mjs";
-import { build, openPage, SECTORS, gate, places, shifts } from "./lib/bench-world.mjs";
+import { build, openPage, SECTORS, gate, turns, portrait, parted, places, shifts } from "./lib/bench-world.mjs";
 import { luxRead, readWith, luxFaults, settled } from "./lib/lux-audit.mjs";
 import { audit, focusAudit } from "./lib/design2-audit.mjs";
 
@@ -199,6 +199,17 @@ const arrived = async (page, t, v) => {
   t(JSON.stringify(now) === JSON.stringify(was), "the page keeps its places when the figures arrive", [was, now]);
   t(moved.length === 0, "nothing shifts on the way", moved);
 };
+const FIRST = new Map(), either = (id, back) => async (page, t, v) => {
+  const order = await v.gate.release(page);
+  await ready(page, id);
+  await page.waitForTimeout(1200);
+  const now = await portrait(page, "#mk");
+  t(order.length >= 6 && now.marks.length > 6, "the page asked for its reads and drew", [order, now.marks.length]);
+  if (!back) { FIRST.set(id, now); return; }
+  const gap = parted(FIRST.get(id), now);
+  t(gap === null, "the view ends the same whichever read lands last", gap);
+};
+const inTurn = (id, back) => ({ id: "order-" + id + (back ? "-back" : ""), hash: "#view=" + id, view: id, o: () => ({ size: "wide", hold: turns(back), wait: false }), steps: [either(id, back)] });
 const each = (size, keys = VIEWS) => async (page, t, v) => { for (const key of keys) { if (key !== "floor") await walk(page, key); await frame(page, t, v); await sentences(page, t); await laws(page, t); } };
 const STEPS = [
   { id: "desk", o: {}, steps: [each("desk")] },
@@ -215,6 +226,7 @@ const STEPS = [
   { id: "addresses", o: {}, steps: [sparing, moved, walked] },
   { id: "arrival", o: () => ({ hold: gate(/./), wait: false }), steps: [arrived] },
   { id: "arrival-phone", o: () => ({ size: "phone", hold: gate(/./), wait: false }), steps: [arrived] },
+  ...[false, true].flatMap((back) => VIEWS.map((id) => inTurn(id, back))),
   { id: "loading", o: { hold: /./, wait: false }, steps: [quiet("wait", "Trading floor", false)] },
   { id: "pending", o: { over: Object.fromEntries(["market", "pulse", "regime", "universe", "tide-daily", "flowalerts", "voldesk", "lk:market", "lk:breadth", "lk:vol", "lk:strips", "lk:strips:series", "lk:funds"].map((k) => [k, null])), wait: false }, steps: [quiet("quiet", "No class has a figure yet.", false)] },
   { id: "failed", o: { fail: { test: () => FAILS.on }, wait: false }, steps: [quiet("quiet", "The flagged windows could not be read.", true), async (page, t) => { FAILS.on = false; await page.locator("#mkFloor .mk-again").click(); await ready(page, "floor").catch(() => null); FAILS.on = true; t(await drawnFloor(page) > 0.05 && await page.locator("#mkHero .lx-st-i svg").count() >= 6, "asking once heals the whole page"); }] },

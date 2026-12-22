@@ -258,8 +258,8 @@
     const large = kit.list(kit.body("Dear"), {
       label: "Implied against realised, by name", key: (r) => r.t, href: (r) => kit.open(r.t), said: (r) => r.t + ", implied " + pct(r.iv) + " against " + pct(r.rv) + " realised. Open its page.", fill: [24, 28],
       peek: (r) => { if (!drawn) return; const at = drawn.mark(r ? r.t : null); read(r ? at : null); },
-      cols: (w) => [
-        T.cell.name({ min: w > 600 ? 138 : 96, fr: 1.2 }),
+      cols: (w, coarse) => [
+        T.cell.name({ min: w > 600 ? 138 : coarse ? 96 : 76, fr: w > 600 || coarse ? 1.2 : 0.5, firm: w > 600 || coarse }),
         T.cell.text((r) => pct(r.iv), { k: "iv", t: "Implied", min: 46, by: (r) => r.iv }),
         T.cell.text((r) => pct(r.rv), { k: "rv", t: "Realised", min: 52, p: 1, by: (r) => r.rv }),
         T.cell.range((r) => ({ v: Math.log(r.ratio), said: times2(r.ratio) + " the last month's realised" }), { k: "ra", t: "Ratio", min: 70, w: "minmax(70px, 1fr)", half: HALF, tone: "ice", p: 2 }),

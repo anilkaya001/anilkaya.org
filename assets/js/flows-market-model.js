@@ -127,10 +127,10 @@
   function capTide(D) {
     const m = okFeed(D.market), lb = okFeed(D.breadth), night = m && m.capTide && typeof m.capTide === "object" ? m.capTide : null;
     const live = lb && lb.cap && typeof lb.cap === "object" ? lb.cap : null, state = live && lb.__ff && typeof lb.__ff.stateAt === "function" ? lb.__ff.stateAt() : null;
-    const on = Boolean(live && state === "live" && (!m || !m.sessionDate || (lb.session && lb.session >= m.sessionDate)));
+    const newer = Boolean(live && (!m || !m.sessionDate || (lb.session && lb.session >= m.sessionDate))), on = newer && state === "live", dated = night && num(night.value) !== null && m.sessionDate ? m.sessionDate : null;
     const pick = (c, src) => ({ src, value: num(c.value), coverage: num(c.coverage), n: num(c.n), of: num(c.of), effN: num(c.effN), equal: num(c.equal), reason: typeof c.reason === "string" ? c.reason : null,
-      at: src === "live" ? c.at || readAt(lb) : null, day: src === "live" ? lb.session : m.sessionDate || null });
-    if (on && num(live.value) !== null) return pick(live, "live");
+      at: src === "nightly" ? null : c.at || readAt(lb), day: src === "nightly" ? m.sessionDate || null : lb.session });
+    if (newer && num(live.value) !== null && (on || dated === null || lb.session > dated)) return pick(live, on ? "live" : "held");
     if (night && num(night.value) !== null) return pick(night, "nightly");
     return on ? pick(live, "live") : night ? pick(night, "nightly") : null;
   }
@@ -175,10 +175,10 @@
     const c = capTide(D);
     out.push(!c || c.value === null ? { k: "cap", name: "Cap-weighted", none: c && c.reason ? CAP_WHY[c.reason] || "Withheld" : awaits(D.market, "Not measured"), title: "Cap-weighted tide", lead: c && c.reason ? CAP_WHY[c.reason] || null : null, notes: CAP_COPY } : {
       k: "cap", name: "Cap-weighted", v: F.pct(c.value, 1, true), tone: toneOf(c.value), day: c.src === "live" ? null : old(c.day), src: c.src, go: "tide",
-      left: c.equal === null ? null : "equal weights " + F.pct(c.equal, 1, true), right: c.src === "live" ? "live" : "close",
+      left: c.equal === null ? null : "unweighted " + F.pct(c.equal, 1, true), right: c.src === "live" ? "live" : c.src === "held" ? F.time(c.at) : "close",
       inst: ["needle", { v: c.value, ref: c.equal, half: roundUp(Math.max(0.02, 1.3 * Math.abs(c.value), 1.3 * Math.abs(c.equal || 0))) }],
       title: "Cap-weighted tide", lead: CAP_COPY[0],
-      facts: [["Read", c.src === "live" ? "live, " + F.time(c.at) : "at the " + (F.day(c.day) || "last") + " close"], ["Equal weights", F.pct(c.equal, 2, true)], ["Names", c.n === null ? DASH : F.int(c.n) + " of " + F.int(c.of)], ["Market value covered", F.pct(c.coverage, 0)]], notes: CAP_COPY.slice(1),
+      facts: [["Read", c.src === "nightly" ? "at the " + (F.day(c.day) || "last") + " close" : (c.src === "live" ? "live, " : "last at ") + F.time(c.at)], ["Equal weights", F.pct(c.equal, 2, true)], ["Names", c.n === null ? DASH : F.int(c.n) + " of " + F.int(c.of)], ["Market value covered", F.pct(c.coverage, 0)]], notes: CAP_COPY.slice(1),
     });
 
     const b = m && m.breadth ? m.breadth : null, bull = b ? num(b.bull) : null, bear = b ? num(b.bear) : null, all = bull === null || bear === null ? 0 : bull + bear + (num(b.flat) || 0);

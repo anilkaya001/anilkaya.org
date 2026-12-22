@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import assert from "node:assert/strict";
 import { launch } from "./lib/browser.mjs";
-import { build, openPage, SEVEN, gate, places, shifts } from "./lib/bench-world.mjs";
+import { build, openPage, SEVEN, gate, turns, portrait, parted, places, shifts } from "./lib/bench-world.mjs";
 import { luxRead, readWith, luxFaults, settled } from "./lib/lux-audit.mjs";
 import { audit, focusAudit } from "./lib/design2-audit.mjs";
 
@@ -129,7 +129,7 @@ async function glimpsed(page, t, v) {
   const row = page.locator("#bdBody .lx-tb .lx-tr").filter({ has: page.locator(".lx-tk", { hasText: /^SYA101$/ }) }), before = v.seen.filter((x) => x.startsWith("card")).length;
   t(before === 0, "no card is read before a name is asked for", before);
   await row.locator(".bd-more").click();
-  await page.waitForFunction(() => { const b = document.querySelector("#bdBody .bd-pk"); return b && /Implied range/.test(b.innerText); }, null, { timeout: 20000 }).catch(() => null);
+  await page.waitForFunction(() => { const b = document.querySelector("#bdBody .bd-pk"); return b && /Implied, 30 days/.test(b.innerText); }, null, { timeout: 20000 }).catch(() => null);
   const card = W.card("SYA101"), q = T.name.get("SYA101"), g = await page.evaluate(() => { const b = document.querySelector("#bdBody .bd-pk"); return b ? { text: b.innerText.replace(/\s+/g, " "), h: b.getBoundingClientRect().height, view: document.getElementById("bdBody").getBoundingClientRect().bottom - b.getBoundingClientRect().bottom, link: b.querySelector("a.lx-btn").getAttribute("href"), labels: [...b.querySelectorAll(".bd-pk-c text")].map((n) => n.textContent) } : null; });
   t(Boolean(g), "the row's end opens a preview in place");
   if (!g) return;
@@ -214,6 +214,19 @@ async function switched(page, t) {
   t((await page.locator("#bdHeroT").textContent()).startsWith("Magnificent 7: "), "a ready list is named in the title");
 }
 
+const MANY = names.filter((q) => q.score !== null && q.prev !== null).slice(0, 24).map((q) => q.t);
+async function many(page, t) {
+  await page.waitForFunction((n) => document.querySelectorAll('#bdBody .lx-tb .lx-tr .lx-tc[data-k="wh"]').length === n, MANY.length, { timeout: 30000 }).catch(() => null);
+  const g = await page.evaluate(() => [...document.querySelectorAll("#bdBody .lx-tb .lx-tr")].map((r) => { const c = r.querySelector('.lx-tc[data-k="wh"]'); return { t: r.querySelector(".lx-tk").textContent, what: c && c.textContent, tone: c && c.dataset.tone, all: c && c.title }; }));
+  t(g.length === MANY.length && g.every((r) => r.what && r.what.length > 4 && r.what !== "\u2014" && r.what.split(/\s+/).length <= 14 && r.all.startsWith(r.what)), "a list too long for strips still says what changed in each name", g.filter((r) => !r.what).slice(0, 4));
+  const side = (v) => sideOf({ score: v }), turned = g.filter((r) => { const q = T.name.get(r.t); return side(q.score) && side(q.prev) !== side(q.score); });
+  t(turned.length >= 3 && turned.every((r) => { const q = T.name.get(r.t); return new RegExp("^Turned " + (q.score > 0 ? "bullish" : "bearish") + " on [A-Z][a-z]+, ").test(r.what) && r.what.endsWith(", " + signed(q.prev) + " to " + signed(q.score)) && r.tone === (q.score > 0 ? "up" : "down"); }), "a name that crossed says from where to where", turned.slice(0, 3));
+}
+const cornered = async (page, t) => {
+  const g = await page.evaluate(() => { const a = document.querySelector(".bd-map"), q = a && a.getBoundingClientRect(), f = document.getElementById("bdField").getBoundingClientRect(); return a && { href: a.getAttribute("href"), text: a.textContent, inside: q.left >= f.left && q.right <= f.right + 1 && q.top >= f.top && q.bottom <= f.bottom + 9, over: [...document.querySelectorAll("#bdField text")].filter((n) => { const b = n.getBoundingClientRect(); return b.width && b.left < q.right && b.right > q.left && b.top < q.bottom && b.bottom > q.top; }).map((n) => n.textContent) }; });
+  t(Boolean(g) && g.href === "/flows/field/" && g.text === "Field" && g.inside && g.over.length === 0, "where the rail has the Field page, the field's corner leads to it", g);
+};
+
 async function visited(page, t) {
   await page.waitForFunction(() => /Since your last visit/.test(document.querySelector("#bdBody .lx-th").innerText), null, { timeout: 20000 });
   const lines = await page.evaluate(() => { const tr = [...document.querySelectorAll("#bdBody .lx-tb .lx-tr")].find((n) => n.querySelector(".lx-tk").textContent === "SYA101"); return [...tr.querySelectorAll(".bd-ch")].map((n) => n.textContent); });
@@ -221,7 +234,7 @@ async function visited(page, t) {
 }
 
 async function single(page, t, v) {
-  await page.waitForFunction(() => /Implied range/.test(document.getElementById("bdBody").innerText), null, { timeout: 30000 });
+  await page.waitForFunction(() => /Implied, 30 days/.test(document.getElementById("bdBody").innerText), null, { timeout: 30000 });
   const g = await page.evaluate(() => { const own = document.querySelector("#bdBody .bd-pk, #bdBody .bd-own"), b = own.getBoundingClientRect(), body = document.getElementById("bdBody").getBoundingClientRect(); return { text: own.innerText.replace(/\s+/g, " "), share: b.height / body.height, facts: [...document.querySelectorAll(".bd-fact")].map((n) => n.innerText.replace(/\s+/g, " ").trim()), first: document.querySelector(".bd-panes").firstElementChild.className }; }), q = T.name.get("SYA101"), rank = onSide(sideOf(q)).findIndex((x) => x.score === q.score) + 1;
   t(g.text.includes("Open SYA101") && (v.size === "phone" || g.share > 0.4), "one name opens its own preview and fills the page", g.share);
   t(g.facts[0].includes(signed(q.score)) && g.facts[0].includes("was " + signed(q.prev)) && new RegExp("^Rank " + rank + " of").test(g.facts[1]), "the readings beside the field are that name's", g.facts);
@@ -262,6 +275,17 @@ const arrived = async (page, t, v) => {
   t(JSON.stringify(now) === JSON.stringify(was), "the page keeps its places when the figures arrive", [was, now]);
   t(moved.length === 0, "nothing shifts on the way", moved);
 };
+const FIRST = new Map(), either = (id, back) => async (page, t, v) => {
+  const order = await v.gate.release(page);
+  await settle(page);
+  await page.waitForTimeout(1200);
+  const now = await portrait(page, "#bd");
+  t(order.length >= 6 && now.marks.length > 6, "the page asked for its reads and drew", [order, now.marks.length]);
+  if (!back) { FIRST.set(id, now); return; }
+  const gap = parted(FIRST.get(id), now);
+  t(gap === null, "the page ends the same whichever read lands last", gap);
+};
+const inTurn = (id, path, back, o = {}) => ({ id: "order-" + id + (back ? "-back" : ""), path, o: () => ({ ...o, hold: turns(back), wait: false }), steps: [either(id, back)] });
 const later = (path, o = {}) => ({ path, o: () => ({ ...o, hold: gate(/^(?!me\/)/), wait: false }), steps: [arrived] });
 const SINCE = { over: { "me/state": mineState(LIST), "me/since": { v: 1, state: "some", serverNow: W.now, lastVisitMs: W.now - 9e7, latestMs: W.now, session: W.last, base: null, missed: 1, status: "", groups: [{ id: "board", label: "Boards", lines: [{ t: "SYA101", rest: "crossed to bullish, +44" }], count: 1 }] } } };
 const FAILS = { on: true }, mine = { over: { "me/state": mineState(LIST) } }, STEPS = [
@@ -273,6 +297,8 @@ const FAILS = { on: true }, mine = { over: { "me/state": mineState(LIST) } }, ST
   { id: "mine", path: "/flows/watch/", o: mine, steps: [stripped(LIST), frame, laws(), crossed, switched] },
   { id: "mine-wide", path: "/flows/watch/", o: { ...mine, size: "wide" }, steps: [stripped(LIST), plain, laws()] },
   { id: "mine-since", path: "/flows/watch/", o: SINCE, steps: [visited] },
+  { id: "mine-many", path: "/flows/watch/", o: { over: { "me/state": mineState(MANY) } }, steps: [many, laws()] },
+  ...["desk", "phone"].map((size) => ({ id: "corner-" + size, path: "/flows/long/", o: { size, patch: { "/assets/js/flows-boards.js": [["nav a[href=\"/flows/field/\"]", "nav a[href=\"/flows/market/\"]"]] } }, steps: [cornered] })),
   { id: "mine-one", path: "/flows/watch/", o: { over: { "me/state": mineState(["SYA101"]) } }, steps: [single, laws()] },
   { id: "mine-one-phone", path: "/flows/watch/", o: { over: { "me/state": mineState(["SYA101"]) }, size: "phone" }, steps: [single, laws()] },
   { id: "mine-ready", path: "/flows/watch/", o: { fail: /^me\// }, steps: [alone] },
@@ -280,13 +306,14 @@ const FAILS = { on: true }, mine = { over: { "me/state": mineState(LIST) } }, ST
   { id: "arrival-wide", ...later("/flows/short/", { size: "wide" }) },
   { id: "arrival-phone", ...later("/flows/long/", { size: "phone" }) },
   { id: "arrival-mine-phone", ...later("/flows/watch/", { size: "phone", over: { "me/state": mineState(LIST) } }) },
+  ...[false, true].flatMap((back) => [inTurn("long", "/flows/long/", back, { size: "wide" }), inTurn("short", "/flows/short/", back), inTurn("mine", "/flows/watch/", back, mine), inTurn("mine-phone", "/flows/watch/", back, { ...mine, size: "phone" })]),
   { id: "loading", path: "/flows/long/", o: { hold: /^(board|scoretrack)/, wait: false }, steps: [quiet("Every scored name", false)] },
   { id: "pending", path: "/flows/long/", o: { over: { "board:long": null, "board:short": null, "board:watch": null, scoretrack: null }, wait: false }, steps: [quiet("The boards publish after the next close.", false)] },
   { id: "failed", path: "/flows/long/", o: { fail: { test: (k) => FAILS.on && /^(board|scoretrack)/.test(k) }, wait: false }, steps: [quiet("The boards could not be read.", true), async (page, t) => { FAILS.on = false; await page.locator("#bdTools button").click(); await settle(page); FAILS.on = true; t((await rowsOf(page)).length === onSide(1).length, "asking again fills the page"); }] },
 ];
 
 async function run(job, patch) {
-  const { wait, ...o } = (typeof job.o === "function" ? job.o() : job.o) || {}, v = await openPage(browser, W, job.path, { ...o, patch }), bad = [];
+  const { wait, ...o } = (typeof job.o === "function" ? job.o() : job.o) || {}, v = await openPage(browser, W, job.path, patch ? { ...o, patch } : o), bad = [];
   v.gate = o.hold;
   v.size = o.size || "desk";
   const t = (ok, why, got) => { checks++; if (!ok && !bad.some((x) => x.startsWith(why))) bad.push(why + (got === undefined ? "" : ": " + JSON.stringify(got).slice(0, 300))); };
@@ -307,10 +334,12 @@ const PLANTED = [
   ["each strip on its own scale", MN, "y = (v) => mid - clamp(v / top, -1, 1) * half;", "y = (v) => mid - clamp(v / Math.max(...own.z.map((q) => Math.abs(q || 0))), -1, 1) * half;", "/flows/watch/", [stripped(LIST)], /one scale all strips share/, mine],
   ["a crosshair an hour late", MN, "if (i >= 0) { hold({ t: tk.textContent, i }); return; }", "if (i >= 0) { hold({ t: tk.textContent, i: Math.max(0, i - 4) }); return; }", "/flows/watch/", [stripped(LIST), crossed], /nearest stored minute/, mine],
   ["a range that forgets where it began", B, "const start = line[anchor >= 0 ? anchor : at >= 0 ? at : to].r;", "const start = line[at >= 0 ? at : to].r;", "/flows/long/", [keyed], /range from the keyboard/],
+  ["a long list that keeps its news to itself", B, 'mine && window.FlowsUI.boardMine ? { k: "wh"', 'false ? { k: "wh"', "/flows/watch/", [many], /too long for strips/, { over: { "me/state": mineState(MANY) } }],
   ["a visit nobody hears about", MN, 'if (v.board) say("side", cap(v.board), toneOf(r.s));', 'if (v.boards) say("side", cap(v.boards), toneOf(r.s));', "/flows/watch/", [visited], /since the last visit/, SINCE],
   ["a tap that leaves the page", B, "if (PHONE.matches) { peek(r.t); return true; } return false; },", "return false; },", "/flows/long/", [touched], /tap brings the preview/, { size: "phone" }],
   ["strips in the order they were saved", MN, 'sorts: true, sort: "z"', "sorts: true", "/flows/watch/", [stripped(LIST)], /largest move/, mine],
   ["the thin level drawn like the rest", PK, "&& !(q.kind === \"max_pain\" && q.thin)", "", "/flows/long/", [glimpsed], /thin one is left out/],
+  ["the field deaf to the premium that lands late", B, "D.uni && D.uni.generatedAt, ", "", "/flows/long/", [either("long", true)], /whichever read lands last/, () => ({ size: "wide", hold: turns(false), wait: false })],
   ["a failed page with no way back", B, 'h("button", { type: "button", class: "lx-btn", onclick: () => { for (const k of Object.keys(FEEDS)) { D[k] = undefined; take(k); } silent(); } }, "Try again")', "", "/flows/long/", [quiet("The boards could not be read.", true)], /asked for again/, { fail: /^(board|scoretrack)/, wait: false }],
 ];
 

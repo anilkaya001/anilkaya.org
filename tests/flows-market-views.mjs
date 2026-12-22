@@ -38,8 +38,12 @@ function judge({ M, S, V, W, Q, F }) {
     for (const k of ["SPY", "QQQ", "IWM"]) { const q = w.truth.live.get(k); t(by[k].v === M.usdS(q.net) && by[k].left === F.px(q.px, 2) && by[k].right === F.pct(q.chg, 2, true) && by[k].inst[0] === "path" && by[k].inst[1].values.every((v, i) => v === q.path[i]) && q.net === q.path[q.path.length - 1], "an index fund prints its own live row and its own path"); }
     t(by.pcr.v === F.px(0.645, 2) && /under its year$/.test(by.pcr.left), "put to call is said against its year, on the right side");
     t(by.iv.left.startsWith(nth(Math.round(middle(col("ivp"))))), "the volatility cell gives the middle percentile");
-    const lit = M.capTide({ ...D, breadth: { ...D.breadth, __ff: { stateAt: () => "live" } } }), dark = M.capTide(D);
-    t(lit.src === "live" && lit.value === 0.0052 && dark.src === "nightly" && dark.value === 0.0139, "the cap-weighted tide is live only while its key is live");
+    const lit = M.capTide({ ...D, breadth: { ...D.breadth, __ff: { stateAt: () => "live" } } }), held = M.capTide(D), closed = M.capTide({ ...D, breadth: { ...D.breadth, session: D.market.sessionDate } }), gone = M.capTide({ ...D, breadth: { ...D.breadth, cap: { ...D.breadth.cap, value: null, reason: "coverage" } } });
+    t(lit.src === "live" && lit.value === 0.0052 && lit.day === w.session, "the cap-weighted tide is live while its key is live");
+    t(held.src === "held" && held.value === 0.0052 && held.day === w.session && held.at === lit.at, "once the key rests, the running session's last reading still stands before an older close");
+    t(closed.src === "nightly" && closed.value === 0.0139 && closed.day === w.last && gone.src === "nightly" && gone.value === 0.0139, "a session's own close replaces its last reading, and a withheld reading gives way to the close");
+    const cell = (x) => M.strip(x).cells.find((c) => c.k === "cap");
+    t(cell(D).right === F.time(held.at) && cell(D).day === null && cell({ ...D, breadth: undefined }).right === "close" && cell({ ...D, breadth: undefined }).day === M.weekday(w.last), "the cell says when it was read, or whose close it is", [cell(D).right, cell({ ...D, breadth: undefined }).day]);
     t(M.strip({}).cells.every((c) => c.none === "" || c.none) && M.strip({ market: { __unreadable: true } }).cells.find((c) => c.k === "breadth").none === "Could not be read" && M.strip({ market: { status: "pending" } }).cells.find((c) => c.k === "breadth").none === "Not published yet", "a cell with nothing to print gives its reason");
 
     const groups = M.sectorBreadth(U);
@@ -155,7 +159,9 @@ const PLANTED = [
   ["the live tide first, whatever it reaches", { [MODEL]: [["market = b !== null && (a === null || b > a) ? pv : lv;", "market = lv;"]] }],
   ["a tie given to the nightly", { [MODEL]: [["(a === null || b > a) ? pv : lv", "(a === null || b >= a) ? pv : lv"]] }],
   ["a tide that ends at its last stamp, net or none", { [MODEL]: [["i >= 0; i--) if (s.net[i] !== null) { const ms", "i >= 0; i--) { const ms"]] }],
-  ["a stale live read shown as live", { [MODEL]: [["live && state === \"live\" &&", "live &&"]] }],
+  ["a stale live read shown as live", { [MODEL]: [["on = newer && state === \"live\", dated", "on = newer, dated"]] }],
+  ["an older close before the running session's last reading", { [MODEL]: [["(on || dated === null || lb.session > dated)", "on"]] }],
+  ["a session's last reading after its own close", { [MODEL]: [["lb.session > dated)", "lb.session >= dated)"]] }],
   ["the sector counted by every name", { [MODEL]: [["if (tilt[i] > 0) g.bought += 1; else if (tilt[i] < 0) g.sold += 1;", "g.bought += 1;"]] }],
   ["put to call on the wrong side of its year", { [MODEL]: [["(q.z < 0 ? \"under\" : \"over\")", "(q.z < 0 ? \"over\" : \"under\")"]] }],
   ["the books sentence counts the larger side", { [MODEL]: [["up.length <= down.length ? up : down", "up.length <= down.length ? down : up"]] }],

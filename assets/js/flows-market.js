@@ -105,7 +105,7 @@
       if (strip.children[i] !== n.el) { if (strip.children[i] && strip.children[i].classList.contains("is-wait")) strip.children[i].replaceWith(n.el); else strip.insertBefore(n.el, strip.children[i] || null); }
       if (c.href) n.el.href = c.href;
       n.el.setAttribute("aria-label", said(c));
-      n.name.replaceChildren(c.name, c.sub ? h("i", null, c.sub) : "", c.day ? h("i", { title: "From the " + c.day + " session" }, c.day) : "");
+      n.name.replaceChildren(h("span", null, c.name), c.sub ? h("i", null, c.sub) : "", c.day ? h("i", { title: "From the " + c.day + " session" }, c.day) : "");
       put(n.v, waits ? "" : c.none ? DASH : c.v, c.none ? null : c.tone);
       const quiet = c.none !== undefined && c.none !== null, again = quiet && c.none === why;
       why = quiet ? c.none : null;
