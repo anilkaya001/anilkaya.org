@@ -1063,7 +1063,7 @@
   }
 
   function fitPlan() {
-    const box = mods.sizing.querySelector(".dk-size"), spare = [...box.querySelectorAll(".dk-alt-rp"), ...[...box.querySelectorAll(".dk-alt, .dk-step")].slice(1).reverse(), ...box.querySelectorAll(".dk-own, .dk-aff"), ...box.querySelectorAll(".dk-alts"), ...box.querySelectorAll(".dk-plan > .ui-split"), ...box.querySelectorAll(".dk-plan > .dk-rp"), ...[...box.querySelectorAll(".dk-plan .ui-metric")].slice(2).reverse()];
+    const box = mods.sizing.querySelector(".dk-size"), spare = [...box.querySelectorAll(".dk-alt-rp"), ...[...box.querySelectorAll(".dk-alt, .dk-step")].slice(1).reverse(), ...box.querySelectorAll(".dk-own, .dk-aff"), ...box.querySelectorAll(".dk-alts"), ...box.querySelectorAll(".dk-plan > .ui-split"), ...box.querySelectorAll(".dk-plan > .dk-rp"), ...[...box.querySelectorAll(".dk-plan .ui-metric")].slice(1).reverse()];
     for (const n of spare) n.hidden = false;
     if (NARROW.matches || !box.clientHeight) return;
     for (const n of spare) { if (box.scrollHeight <= box.clientHeight + 1) break; n.hidden = true; }
@@ -1154,7 +1154,7 @@
   function renderList() {
     const rows = view.shown || [];
     const box = mods.list;
-    $("dkLinesS").textContent = !view.all.length ? "" : anyRisk ? view.all.length + (view.all.length === 1 ? " line" : " lines") : rows.length + " of " + view.all.length + " at " + limitSaid();
+    $("dkLinesS").replaceChildren(...(!view.all.length ? [] : anyRisk ? [view.all.length + (view.all.length === 1 ? " line" : " lines")] : [rows.length + " of " + view.all.length, h("span", { class: "dk-lim" }, " at " + limitSaid())]));
     box.replaceChildren();
     mods.next.replaceChildren();
     mods.next.hidden = true;
