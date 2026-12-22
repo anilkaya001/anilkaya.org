@@ -1,0 +1,1 @@
+{"name": "zz-soft-quiz-render", "class": "N", "group": "shard", "timing": false, "medianS": 300, "shard": 2, "command": "node --import ./zz-soft/soft.mjs quiz-render.mjs", "files": ["quiz-render.mjs"], "covers": [], "timeoutS": 1300}

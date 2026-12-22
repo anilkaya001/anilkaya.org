@@ -3,10 +3,14 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { trackedFiles, walkImports, entriesOf, globMatches } from "../tests/lib/suite-registry.mjs";
+import { parseLog } from "../shared/flows-release.js";
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-export const GENERATED = ["AGENTS.md", "docs/index.md", "docs/file-map.md"];
+export const HANDBOOK = "docs/handbook.md";
+export const GENERATED = ["AGENTS.md", HANDBOOK, "docs/index.md", "docs/file-map.md"];
 export const REGIONS = ["courses", "globals", "suites-local", "filemap", "suites-server"];
+export const STATE_REGIONS = ["state"];
+export const RELEASES_SHOWN = 6;
 export const DOMAINS = [
   ["site", "The landing page, articles and site-wide assets"],
   ["lab", "The Econometrics Lab: courses, review, placement, projects and their storage"],
@@ -51,12 +55,17 @@ function loadCatalog(read) {
   return { topics: context.window.TOPIC_META, paths: context.window.LEARNING_PATHS };
 }
 
+function bankItems(read, name) {
+  const whole = JSON.parse(read(`assets/data/${name}-bank.json`));
+  return whole.items ? whole.items.length : whole.courses.reduce((n, id) => n + JSON.parse(read(`assets/data/${name}-bank/${id}.json`)).items.length, 0);
+}
+
 function coursesRegion(read) {
   const { topics, paths } = loadCatalog(read);
   const stages = topics.reduce((n, t) => n + t.stages, 0);
-  const review = JSON.parse(read("assets/data/review-bank.json")).items.length;
+  const review = bankItems(read, "review");
   const skills = JSON.parse(read("assets/data/skill-graph.json")).skills.length;
-  const variants = JSON.parse(read("assets/data/challenge-bank.json")).items.length;
+  const variants = bankItems(read, "challenge");
   const cells = topics.map((t) => `${t.id} ${t.stages}`);
   const rows = [];
   for (let i = 0; i < cells.length; i += 7) rows.push(cells.slice(i, i + 7).join(" · "));
@@ -66,8 +75,8 @@ function coursesRegion(read) {
   return [
     "",
     `\`window.TOPIC_META\` in the lightweight \`course-catalog.js\` holds ${topics.length} courses`,
-    `(${stages} stages in all, which \`tests/contracts.mjs\` and \`tests/academy-contract.mjs\``,
-    "pin):",
+    `(${stages} stages in all; \`tests/lab-source.mjs\` holds the first 365 where they are, and`,
+    "every other count is a floor):",
     "",
     "```text",
     ...rows,
@@ -149,14 +158,29 @@ function fileMapRegion() {
   ].join("\n");
 }
 
-export function replaceRegions(text, regions) {
+function stateRegion(read, manifest) {
+  const [now, ...before] = parseLog(read("docs/releases.md"));
+  const { topics } = loadCatalog(read);
+  const lessons = topics.reduce((n, t) => n + t.stages, 0);
+  return [
+    "",
+    `Newest release here: **${now.release}** (${now.day}). ${now.title}.`,
+    "",
+    ...before.slice(0, RELEASES_SHOWN - 1).map((e) => `- ${e.release} (${e.day}): ${e.title}.`),
+    "",
+    `${manifest.suites.length} test suites, ${topics.length} courses with ${lessons} lessons.`,
+    "",
+  ].join("\n");
+}
+
+export function replaceRegions(text, regions, { names = REGIONS, file = HANDBOOK } = {}) {
   const problems = [];
   let out = text;
-  for (const name of REGIONS) {
+  for (const name of names) {
     const rx = new RegExp(`(<!-- gen:${name} -->)([\\s\\S]*?)(<!-- /gen:${name} -->)`);
     const m = out.match(rx);
-    if (!m) { problems.push(`AGENTS.md has no <!-- gen:${name} --> region`); continue; }
-    if ((out.match(new RegExp(`<!-- gen:${name} -->`, "g")) || []).length !== 1) { problems.push(`AGENTS.md has more than one gen:${name} region`); continue; }
+    if (!m) { problems.push(`${file} has no <!-- gen:${name} --> region`); continue; }
+    if ((out.match(new RegExp(`<!-- gen:${name} -->`, "g")) || []).length !== 1) { problems.push(`${file} has more than one gen:${name} region`); continue; }
     out = out.replace(rx, (_, a, _b, c) => a + regions[name] + c);
   }
   return { text: out, problems };
@@ -287,13 +311,14 @@ export function buildAll({ root = ROOT, tracked = trackedFiles(root), read, matr
     filemap: fileMapRegion(),
     "suites-server": suitesServerRegion(manifest),
   };
-  const replaced = replaceRegions(rd("AGENTS.md"), regions);
-  problems.push(...replaced.problems);
+  const book = replaceRegions(rd(HANDBOOK), regions);
+  const agents = replaceRegions(rd("AGENTS.md"), { state: stateRegion(rd, manifest) }, { names: STATE_REGIONS, file: "AGENTS.md" });
+  problems.push(...book.problems, ...agents.problems);
   let index = null;
   if (withIndex && !problems.length) {
     index = indexText({ modules, tracked: all, best, read: rd, matrix: matrix || suiteMatrix(root, manifest, all) });
   }
-  return { agents: replaced.text, index, fileMap: fileMapTable(modules), problems, modules, best };
+  return { agents: agents.text, handbook: book.text, index, fileMap: fileMapTable(modules), problems, modules, best };
 }
 
 function main() {
@@ -304,7 +329,7 @@ function main() {
     process.exit(1);
   }
   const drift = [];
-  for (const [rel, text] of [["AGENTS.md", out.agents], ["docs/index.md", out.index], ["docs/file-map.md", out.fileMap]]) {
+  for (const [rel, text] of [["AGENTS.md", out.agents], [HANDBOOK, out.handbook], ["docs/index.md", out.index], ["docs/file-map.md", out.fileMap]]) {
     let current = null;
     try { current = readFileSync(path.join(ROOT, rel), "utf8"); } catch {}
     if (current === text) continue;
@@ -315,7 +340,7 @@ function main() {
     console.error(`gen-docs: ${drift.join(" and ")} differ from the generator; run node scripts/gen-docs.mjs`);
     process.exit(1);
   }
-  console.log(check ? "gen-docs: AGENTS.md, docs/index.md and docs/file-map.md are current" : "gen-docs: wrote AGENTS.md, docs/index.md and docs/file-map.md");
+  console.log(check ? `gen-docs: ${GENERATED.join(", ")} are current` : `gen-docs: wrote ${GENERATED.join(", ")}`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

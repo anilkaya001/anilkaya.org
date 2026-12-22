@@ -1,0 +1,1 @@
+{"name": "zz-soft-lab-bench-render", "class": "N", "group": "shard", "timing": false, "medianS": 300, "shard": 12, "command": "node --import ./zz-soft/soft.mjs lab-bench-render.mjs", "files": ["lab-bench-render.mjs"], "covers": [], "timeoutS": 1300}

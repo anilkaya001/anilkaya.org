@@ -93,4 +93,4 @@
 .ft-r-tag rect { fill: var(--label-1); }
 .ft-r-ctag rect { fill: var(--label-2); }
 .ft-r-tag text { fill: var(--surface-1); font: 600 11px var(--font-text); font-variant-numeric: tabular-nums; }
-@media (max-width: 760px) { .ft-r-site-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 759.98px) { .ft-r-site-grid { grid-template-columns: minmax(0, 1fr); } }

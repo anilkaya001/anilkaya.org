@@ -1,0 +1,1 @@
+{"name": "zz-soft-lab-home-render", "class": "N", "group": "shard", "timing": false, "medianS": 300, "timeoutS": 1300, "shard": 20, "command": "node --import ./zz-soft/soft.mjs lab-home-render.mjs", "files": ["lab-home-render.mjs"], "covers": []}

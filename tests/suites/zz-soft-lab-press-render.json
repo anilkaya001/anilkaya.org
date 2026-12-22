@@ -1,0 +1,1 @@
+{"name": "zz-soft-lab-press-render", "class": "N", "group": "shard", "timing": false, "medianS": 300, "timeoutS": 1300, "shard": 17, "command": "node --import ./zz-soft/soft.mjs --disable-warning=ExperimentalWarning lab-press-render.mjs", "files": ["lab-press-render.mjs"], "covers": []}

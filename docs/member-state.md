@@ -31,7 +31,12 @@ Set the key with `wrangler secret put MEMBER_STATE_KEY` (production) and the sam
 
 1. `wrangler secret put MEMBER_STATE_KEY_PREV` with the old value, then `wrangler secret put MEMBER_STATE_KEY` with the new one, and deploy.
 2. Reads of old rows keep working (the row names its key by `wl_kid`). The 03:00 ET firing re-seals up to 50 rows a night under the new key, only while both secrets are set. That firing is the repository's existing 03:00 to 03:30 Eastern window of the half-hourly housekeeping cron (`pruneDue`), worked out from the Eastern clock, so a change of clocks moves neither the window nor this sweep; the 90-day purge compares against the firing's time, and a row of exactly 90 days or 90 days less a second stays while one a second older goes.
-3. When `SELECT wl_kid, count(*) FROM member_state WHERE wl_ct IS NOT NULL GROUP BY wl_kid` shows one key id, delete `MEMBER_STATE_KEY_PREV`.
+3. Keep `MEMBER_STATE_KEY_PREV` while any list or any book is sealed under it: deleting it early loses them. The sweep covers both tables, up to 50 rows of each a night, and the count that is left is said in two places. While it is above zero the Worker logs `member rows left under the old key` with `lists` and `books` after every sweep, and the nightly's health gate prints a warning with the same two numbers. When both are zero the gate's line says the old key can be deleted. By hand, both of these must show one key id:
+
+```sql
+SELECT wl_kid, count(*) FROM member_state WHERE wl_ct IS NOT NULL GROUP BY wl_kid;
+SELECT kid, count(*) FROM member_books GROUP BY kid;
+```
 
 ### Offboarding a member
 
@@ -63,6 +68,31 @@ The server reads four stored rows (`universe`, `scoretrack`, `events`, the alert
 Every export comes from the nightly artefacts, never from a vendor call. A file that was cut says so in its name (`flows-moves-2026-10-24-TRT-cut-1000-of-1234.csv`). Each column carries its provenance in `shared/flows-columns.js` (own, aggregate or vendor), a column the licence has not cleared is held, `asof_trt` and `method_version` are the first two columns, an absent figure is an empty cell with its reason in the `absent` column, and a file stops at 1,000 rows (the response says so in `X-Export-Truncated` and `X-Export-Available`, a JSON file in its `meta`, and a CSV in a last line that reads "Cut at 1,000 of N rows, in the order of this file. The rest are not in it.", padded to the width of the header; a program that reads the file must drop a last line whose first cell starts with "Cut at"). A text cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading apostrophe, a number is written bare, and the CSV starts with a byte order mark so that a spreadsheet reads the em dash. The log keeps the rows sent, not the rows available.
 
 The member reaches the log from My list on every page ("Export history", shown when exports are on for the member) and from the Export menu on Moves and Unusual. "Download list and export log" downloads the list and the log (when, page, rows, column names); it does not hold the visit clock. Events and Political are built and held until questions 2 and 4 below are answered.
+
+## Books
+
+The Book page (`/flows/book/`, `FLOWS_BOOK`: `on`, `owner`, anything else off) keeps a reader's positions. The code is `server/books.js`, `server/routes/flows-book.js`, `server/member-store.js`, `shared/flows-book-doc.js` and `assets/js/flows-book-store.js`.
+
+Where a book lives is the reader's choice. It starts on the device (`IEWTStorage`, under the member's own scope) and nothing is sent. "In your account" moves every book into one sealed row and clears the device's copy; "On this device" moves it back and deletes the row. The account is offered only while `MEMBER_STATE_KEY` is set and the member has not chosen to keep state on the device. "Delete every book" deletes both sides in one press and one more to confirm.
+
+| Table | Row | Holds |
+|---|---|---|
+| `member_books` | one a member (`member_id`) | the sealed document (`kid`, `iv`, `ct`), its version `ver`, `updated_ms` |
+
+The document is at most five named books, 200 legs and 40 names a book. It is sealed whole, names of books included, with AES-256-GCM under a key derived from `MEMBER_STATE_KEY` for the purpose `flows-member-state/v1/books|`, so a watch list's or a question's row cannot be opened as a book. It is padded to 49,136 bytes, so an empty book and a full one store the same 65,536 characters. The nightly 03:00 ET firing re-seals it with the other vaults when the key is rotated. `DELETE /api/me/state` deletes it too. To offboard a member by hand: `DELETE FROM member_books WHERE member_id = '<name>';`.
+
+| Route | Method | Notes |
+|---|---|---|
+| `/api/me/books` | `GET` | `{ member, mode, reason, version, unreadable, max, books }` and `ETag: "b<version>"` |
+| `/api/me/books` | `PUT` | `If-Match: "b<version>"` is required (428 without, 412 with the current version when stale); a row that cannot be opened is `409 unreadable_row` unless the body says `replaceUnreadable: true`, which the page never sends: it asks the reader to delete the copy |
+| `/api/me/books` | `DELETE` | removes the row |
+| `/api/flows/book/pack` | `POST` | the names in the body, at most 40; the stored figures the page works from |
+| `/api/flows/book/quotes` | `POST` | one name in the body; its stored pre-close bids and asks, every contract of them, so the server is never told which one is held |
+| `/api/flows/book/example` | `GET` | last night's published ideas as a book, the same for every reader |
+
+The names a reader holds go to the pack and the account copy, in the body of a request, and nowhere else: not to an address, a log line, the feed or a model. `tests/server-book.mjs` and `tests/flows-book-render.mjs` hold that. The profit and loss is worked out in the reader's browser; the server never sees a figure of it.
+
+Another page keeps a structure in the open book through one call, `FlowsUI.bookPut.put({ t, legs, e, n })`: `legs` as the options engine writes them (`side` 1 or -1, `qty`, `type` `C`, `P` or `S`, `k`, `expiry`), `e` the price of one structure (a credit is negative) or null, `n` how many. `FlowsUI.bookPut.button(get)` is the button around it. `bookShell` in `shared/flows-book-shell.js` adds the script and the three files it loads on a press to the pages on `BOOK_ENTRY_PAGES`; a page joins by adding its slug there.
 
 ## Disclosures a page may make
 

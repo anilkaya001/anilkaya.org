@@ -64,7 +64,7 @@
   const citeId = (c) => (typeof c === "string" ? c : c && typeof c.id === "string" ? c.id : "");
 
   function claimsOf(reading, given) {
-    if (Array.isArray(given)) return given.slice(0, 4).map((c, i) => ({ id: String(c.id || i + 1), cites: (c.cites || []).map(citeId).map(normId).filter(Boolean) }));
+    if (Array.isArray(given)) return given.slice(0, 6).map((c, i) => ({ id: String(c.id || i + 1), cites: (c.cites || []).map(citeId).map(normId).filter(Boolean) }));
     const sec = reading && reading.sections;
     if (!sec || typeof sec !== "object") return [];
     const items = [sec.now].concat(sec.drivers || [], sec.tensions || [], sec.watch || []).filter((x) => x && Array.isArray(x.cites) && x.cites.length);
@@ -208,7 +208,7 @@
     const q = window.FlowsQuant;
     return q && typeof q.sliceFromSummary === "function" && typeof q.sliceVolK === "function" && typeof q.skewMetrics === "function" && typeof q.smileGate === "function" ? q : null;
   };
-  const MSTATE = { "svi-af": ["fit", "SVI, ARB-FREE"], essvi: ["fit", "ESSVI"], "essvi-interp": ["fit", "ESSVI, INTERPOLATED"], svi: ["fit", "FITTED SVI"], "svi-repaired": ["repaired", "SVI, REPAIRED"], ssvi: ["fit", "FITTED SSVI"], mixture: ["fit", "FITTED MIXTURE"], flat: ["none", "NO FIT"] };
+  const MSTATE = { curve: ["fit", "QUOTED CURVE"], "svi-af": ["fit", "SVI, ARB-FREE"], essvi: ["fit", "ESSVI"], "essvi-interp": ["fit", "ESSVI, INTERPOLATED"], svi: ["fit", "FITTED SVI"], "svi-repaired": ["repaired", "SVI, REPAIRED"], ssvi: ["fit", "FITTED SSVI"], mixture: ["fit", "FITTED MIXTURE"], flat: ["none", "NO FIT"] };
   const QUOTE_SPAN = [0.4, 1.8];
   const HELD = { bound: "KINKED FIT", thin: "FEW QUOTES", loose: "LOOSE FIT", flat: "NO FIT", none: "NO FIT" };
   const fitSaid = (r) => (r.state === "none" ? r.label.toLowerCase() : "fitted");
@@ -271,23 +271,24 @@
       const sm = e && e.smile && typeof e.smile === "object" ? e.smile : null;
       const gate = sm && q ? q.smileGate(sm) : null;
       const held = gate && !gate.sound ? HELD[gate.state] || HELD.none : null;
-      const st = held ? ["none", held] : sm && MSTATE[sm.method] ? MSTATE[sm.method] : ["none", "NO FIT"];
+      const kind = sm && sm.method === "curve" && sm.bent === true ? sm.base : sm && sm.method, st = held ? ["none", held] : MSTATE[kind] || ["none", "NO FIT"];
       const dte = e && num(e.dte) !== null ? e.dte : asOf ? daysBetween(asOf, d) : null;
       if (dte === null || dte <= 0) return;
       const sessions = e && num(e.sessions) !== null ? e.sessions : asOf ? sessionsBetween(asOf, d) : null;
       const T = e && num(e.T) > 0 ? e.T : null;
       const atm = sm && num(sm.atmIv) > 0 ? sm.atmIv : null;
-      const quotes = [];
-      if (ivs && Array.isArray(ivs.expiries) && Array.isArray(ivs.strike) && Array.isArray(ivs.iv)) {
+      const bands = q && e && typeof q.readBands === "function" ? q.readBands(e.bands) : [];
+      const quotes = bands.map((b) => [b.K, (b.lo + b.hi) / 2]);
+      if (!bands.length && ivs && Array.isArray(ivs.expiries) && Array.isArray(ivs.strike) && Array.isArray(ivs.iv)) {
         const c = ivs.expiries.findIndex((x) => x && String(x.expiry).slice(0, 10) === d);
         if (c >= 0) ivs.iv.forEach((r, ri) => { const v = num(r && r[c]), K = num(ivs.strike[ri] && ivs.strike[ri][c]); if (v !== null && v > 0 && K !== null) quotes.push([K, v]); });
       }
       rows.push({
-        j: rows.length, col: gj, expiry: d, dte, sessions, T, atm, F: e && e.forward ? num(e.forward.F) : null, method: sm ? sm.method : null, q: sm && sm.q && typeof sm.q === "object" ? sm.q : null, state: st[0], label: st[1], gate: gate ? gate.state : null, sound: !!(gate && gate.sound), held: st[0] === "none" ? st[1].toLowerCase() : null, heldWhy: gate && !gate.sound ? gate.why : null,
+        j: rows.length, col: gj, expiry: d, dte, sessions, T, atm, F: e && e.forward ? num(e.forward.F) : null, method: sm ? sm.method : null, shape: sm ? sm.base || sm.method : null, q: sm && sm.q && typeof sm.q === "object" ? sm.q : null, state: st[0], label: st[1], gate: gate ? gate.state : null, sound: !!(gate && gate.sound), held: st[0] === "none" ? st[1].toLowerCase() : null, heldWhy: gate && !gate.sound ? gate.why : null,
         slice: q && e && st[0] !== "none" ? q.sliceFromSummary(e) : null,
         sd: atm !== null && T !== null ? atm * Math.sqrt(T) : null,
         gamma: cells && gj >= 0 ? strikes.map((_, i) => num(cells[i] && cells[i][gj])) : null,
-        quotes, eng: sm ? { rr25: num(sm.rr25), bf25: num(sm.bf25), rmse: num(sm.rmseIvPts), n: num(sm.n), minG: sm.checks ? num(sm.checks.minG) : null } : null,
+        quotes, bands, share: sm && sm.twoSided > 0 ? num(sm.fitInTwoSided) : null, two: sm ? num(sm.twoSided) : null, eng: sm ? { rr25: num(sm.rr25), bf25: num(sm.bf25), rmse: num(sm.rmseIvPts), n: num(sm.n), minG: sm.checks ? num(sm.checks.minG) : null } : null,
       });
     });
     let liveAt = null;
@@ -306,7 +307,14 @@
     const cap = mags.length ? mags[Math.min(mags.length - 1, Math.round(0.98 * (mags.length - 1)))] : null;
     return { rows, strikes, basis, cap, why, asOf, q, liveAt, spot: spotOf(card || {}), levels: levelsOf(card || {}) };
   }
+  const MONTH = typeof document !== "undefined" && document.querySelector('i[data-layer="odds"]') ? 30 : null;
+  const monthOut = (rows) => {
+    const list = MONTH === null ? [] : rows.filter((r) => r.sound === true && r.dte >= 7 && r.dte <= 60 && Number.isFinite(r.sessions) && Array.isArray(r.gamma) && r.gamma.some((g) => Number.isFinite(g) && g !== 0));
+    return list.length ? list.reduce((a, b) => (Math.abs(b.sessions - MONTH) < Math.abs(a.sessions - MONTH) ? b : a)).expiry : null;
+  };
   const defaultExpiry = (rows) => {
+    const month = monthOut(rows);
+    if (month) return month;
     const q = quant();
     const r = q && typeof q.openingExpiry === "function" ? q.openingExpiry(rows) : rows.find((x) => x.dte >= 7) || rows[rows.length - 1];
     return r ? r.expiry : null;
@@ -436,7 +444,7 @@
     const rows = m.xp ? m.xp.rows : [];
     const gW = clamp(Math.round(W * 0.15), 80, 150), sW = clamp(Math.round(W * 0.2), 104, 230), RG = 8, LW = 64;
     const railW = LW + gW + sW + 2 * RG + 6;
-    const rail = rows.length > 0 && !narrow && W - railW - 44 >= RAIL_PLOT_MIN;
+    const rail = rows.length > 0 && !narrow && W - railW - 44 >= (window.FlowsUI.lux ? 196 : RAIL_PLOT_MIN);
     const stack = rows.length > 0 && !rail;
     const phone = narrow || stack;
     const hasProf = !phone && !rail && !cdl && m.bars.length > 0;
@@ -568,7 +576,7 @@
 
     const score = num(card.score), conv = num(card.conviction);
     const chg = scoreChange(card);
-    out.push({ id: "signal", title: "Signal", sub: conv === null ? (score === null ? "" : "no conviction") : "conviction " + conv,
+    out.push({ id: "signal", title: "Signal", sub: conv === null ? (score === null ? "" : "no agreement") : "agreement " + conv,
       fig: score === null ? fig(DASH) : fig(F.signed(score), tone(score)), unit: score === null ? "" : "score" + (chg ? ", " + F.signed(chg.v) + " in " + plural(chg.gap, "session") : ""),
       rows: FAMS.map(([k, label, signed]) => { const v = famOf(card, k); return { k: label, v, signed, text: v === null ? DASH : F.num(v, signed) }; }),
       foot: score === null ? "Scored for board names only." : "Volatility is not in the score", missing: score === null });
@@ -615,7 +623,7 @@
     out.push({ id: "earnings", title: "Earnings", sub: /post|after|amc|close/i.test(w) ? "after close" : /pre|before|bmo|open/i.test(w) ? "before open" : nx ? (nx.confirmed ? "confirmed" : "estimated") : "",
       fig: nx ? fig(F.day(nx.d), "warn") : rp ? fig(rp.d ? F.day(rp.d) : rp.sessions + "d", "warn") : fig(DASH), unit: nx ? (num(nx.sessions) === null ? "" : "in " + plural(nx.sessions, "session")) : rp && rp.sessions !== null ? "in " + plural(rp.sessions, "session") : "", events: evs, next: em, bars: evs,
       foot: !nx ? (rp ? "Report " + (rp.d ? "date" : "timing") + " from the nightly screen; no report history on the card." : E ? "No upcoming report on the calendar." : card && (card.depth === "fund" || card.depth === "index") ? "Not applicable to " + (card.depth === "index" ? "an index" : "a fund") + ": it has no earnings." : "Not on the card: no report history for this name.") : "Priced " + (em === null ? DASH + (emWhy ? " " + emWhy : "") : "±" + F.pct(em, 1)) + MID + "realised " + (realised !== null ? "±" + F.pct(realised, 1) : DASH) + MID + (both ? beat + " of " + both + " beat it" : DASH + " beat it"),
-      missing: !nx && !rp, parts: { priced: em, realised, beat, of: both } });
+      missing: !nx && !rp, parts: { priced: em, realised, beat, of: both, silent: em === null && emWhy !== "not on card" && term && term.silent ? term.silent.eventMove || null : null, why: emWhy } });
 
     const ctx = okOf(P.context) || {};
     const yr = candles(card).slice(-252);
@@ -624,7 +632,7 @@
     const pos = num(ctx.week52Pos) !== null ? ctx.week52Pos : hi !== null && hi > lo && S !== null ? (S - lo) / (hi - lo) : null;
     const r63 = yr.length > 63 ? yr[yr.length - 1].c / yr[yr.length - 64].c - 1 : null;
     const cg = okOf(P.congress);
-    out.push({ id: "range", title: "Range", sub: "52 weeks", fig: pos === null ? fig(DASH) : fig(F.pct(pos, 0)), unit: pos === null ? "" : "of the way to the high", lo, hi, pos,
+    out.push({ id: "range", title: "Range", sub: "52 weeks", fig: pos === null ? fig(DASH) : fig(F.pct(pos, 0)), unit: pos === null ? "" : "of the way to the high", lo, hi, pos, closes: yr.map((r) => r.c),
       chips: [["1W", num(ctx.r5)], ["1M", num(ctx.r21)], ["3M", r63]].map(([l, v]) => ({ k: l, v, text: v === null ? DASH : F.pct(v, 1, true), tone: tone(v) })),
       foot: pos === null ? "No 52-week range on the card." : "Congress " + (cg ? plural(cg.buys || 0, "buy") + MID + plural(cg.sells || 0, "sell") : card && (card.depth === "fund" || card.depth === "index") ? "n/a for funds" : "not on card") + (card.sector ? MID + card.sector : ""), missing: pos === null, parts: { congress: cg ? [cg.buys || 0, cg.sells || 0] : null } });
     return out;
@@ -824,7 +832,7 @@
     const dot = s("circle", { r: 4, class: "ftg-cross-d" }, cross);
     const rl = L.rail ? s("line", { x1: L.cdl ? L.rail.g0 - 4 : XT, x2: L.cdl ? L.rail.ra : L.rail.s1, y1: 0, y2: 0, class: "ftg-cross-l ftg-cross-h", hidden: "" }, svg) : null;
     const rlt = L.cdl && L.rail ? s("g", { class: "ftg-xtag", hidden: "" }, svg) : null;
-    if (rlt) { s("rect", { x: L.rail.ra + 1, y: -8, width: L.rail.rw - 2, height: 16, rx: 2 }, rlt); s("text", { x: L.rail.ra + 6, y: 3.5, class: "ftg-tx" }, rlt); }
+    if (rlt) { for (let i = 0; i < 2; i++) s("rect", { x: L.rail.ra + 1, y: -8, width: L.rail.rw - 2, height: 16, rx: 2 }, rlt); s("text", { x: L.rail.ra + 6, y: 3.5, class: "ftg-tx" }, rlt); }
     return { svg, L, cross, dot, G, rail: info, rl, rlt, selRow, repaint: () => (L.rail ? paintRail(G, L, m, selRow(), "url(#" + id + "h)", st.pick) : null) };
   }
 
@@ -851,6 +859,56 @@
     if (hi - lo < 0.1) hi = lo + 0.1;
     return { pts, sk, lo: Math.max(0, lo), hi };
   }
+  const WHISKER = 2.5, RING = Object.freeze({ under: 4, r: 2.4 });
+  const ringAt = ([x, y], r = RING.r) => "M" + f1(x - r) + "," + f1(y) + "a" + r + "," + r + " 0 1,0 " + 2 * r + ",0a" + r + "," + r + " 0 1,0 " + -2 * r + ",0";
+  function whiskers(row, dm, lo, hi, at, [put, spot]) {
+    let n = 0, d = "", rings = "";
+    const ends = [];
+    for (const b of row.bands || []) {
+      if (!(b.K >= lo && b.K <= hi) || b.hi < dm.lo || b.lo > dm.hi) continue;
+      let p = at(Math.max(b.lo, dm.lo)), r = at(Math.min(b.hi, dm.hi));
+      if (Math.abs(r - p) < RING.under) rings += ringAt(spot(b.K, (p + r) / 2));
+      if (Math.abs(r - p) < WHISKER) { const c = (p + r) / 2, side = r < p ? -1 : 1; p = c - side * WHISKER / 2; r = c + side * WHISKER / 2; }
+      d += put(b.K, f1(p), f1(r));
+      ends.push([b.K, Math.min(p, r), Math.max(p, r)]);
+      n++;
+    }
+    return { n, d, ends, rings };
+  }
+  const insideSaid = (r) => (r.state === "none" || !r.slice || !(r.bands || []).length || r.share === null ? null : F.pct(Math.floor(100 * r.share + 1e-6) / 100, 0) + " of quotes inside");
+  const segmentsOf = (pts) => pts.slice(1).map(([x, y], i) => [Math.min(x, pts[i][0]) - 5, Math.min(y, pts[i][1]) - 3, Math.max(x, pts[i][0]) + 5, Math.max(y, pts[i][1]) + 3]);
+  const widthOf = (t) => (UI.luxName ? UI.luxName.wide(t) : textW(t)) + 2;
+  function roomFor(said, [x0, y0, x1, y1], shut) {
+    const cut = said.indexOf(" "), n = said.slice(0, cut), sized = (lines) => ({ lines, w: Math.max(...lines.map((t) => widthOf(t))), h: 12 * lines.length });
+    const full = [[said], [n, said.slice(cut + 1)]].map(sized), short = [[n + " inside"], [n, "inside"]].map(sized);
+    const free = (a) => shut.every((b) => a[0] >= b[2] || b[0] >= a[2] || a[1] >= b[3] || b[1] >= a[3]);
+    for (const forms of [full, short]) for (let y = y0; y + 12 <= y1; y += 4) for (const { lines, w, h } of forms) {
+      if (w > x1 - x0 || y + h > y1) continue;
+      for (const [anchor, x, a] of [["end", x1, x1 - w - 2], ["start", x0, x0], ["middle", (x0 + x1) / 2, (x0 + x1 - w) / 2 - 1]]) if (free([a, y, a + w + 2, y + h])) return { lines, x, y: y + 10, anchor };
+    }
+    return null;
+  }
+  function sayInside(row, n, at, into) {
+    if (!at) return;
+    const el = s("text", { x: at.x, y: at.y, "text-anchor": at.anchor, class: "ftg-tx ftg-cap ftg-in" }, into), cut = at.lines[0].indexOf("%") + 1;
+    s("tspan", { class: "ftg-in-n", text: at.lines[0].slice(0, cut) }, el);
+    if (at.lines[0].length > cut) s("tspan", { text: at.lines[0].slice(cut) }, el);
+    if (at.lines[1]) s("tspan", { x: at.x, dy: 12, text: at.lines[1] }, el);
+    s("title", { text: quotesSaid(row, n) }, el);
+  }
+  function sayInHead(row, n, said, beside, el) {
+    const cut = said.indexOf(" "), word = "Smile" + MID, wide = widthOf(word + said.slice(0, cut) + " inside");
+    el.textContent = word;
+    el.classList.add("ftg-in");
+    el.setAttribute("x", f1(Math.max(+el.getAttribute("x"), +beside.getAttribute("x") + (widthOf(beside.textContent) + wide) / 2 + 8)));
+    s("tspan", { class: "ftg-in-n", text: said.slice(0, cut) }, el);
+    s("tspan", { text: " inside" }, el);
+    s("title", { text: quotesSaid(row, n) }, el);
+  }
+  const insideLine = (r) => (insideSaid(r) ? "The curve passes inside " + insideSaid(r).replace(" of quotes inside", "") + " of its " + F.num(r.two) + " two-sided quotes." : "");
+  const upright = (X) => [(K, a, b) => "M" + f1(X(K)) + "," + a + "V" + b, (K, c) => [X(K), c]];
+  const level = (Y) => [(K, a, b) => "M" + a + "," + f1(Y(K)) + "H" + b, (K, c) => [c, Y(K)]];
+  const quotesSaid = (r, n) => F.num(n) + " of " + F.num(r.two) + " two-sided quotes drawn, each from bid to ask";
   function ivTicks(lo, hi, n) {
     const span = hi - lo;
     const step = span / 0.05 > n * 2 ? 0.2 : span / 0.05 > n ? 0.1 : 0.05;
@@ -905,14 +963,16 @@
     const out = { cx, far, up: null, dn: null };
     if (!L.cdl) s("line", { x1: cx, x2: cx, y1: top, y2: plotB, class: "ftg-xc" }, G.cur);
     const gHead = (R.gW >= 120 ? "Gamma by strike" : "Gamma") + MID + F.day(row.expiry);
-    s("text", { x: (R.g0 + R.g1) / 2, y: top - 12, "text-anchor": "middle", class: "ftg-tx ftg-cap ftg-rh", "data-live": row.live ? "1" : null, text: row.live && textW(gHead + MID + "live") <= R.gW ? gHead + MID + "live" : gHead }, G.rail);
-    s("text", { x: (R.s0 + R.s1) / 2, y: top - 12, "text-anchor": "middle", class: "ftg-tx ftg-cap ftg-rh", text: (row.state === "none" && row.quotes.length ? "Quotes" : "Smile") + MID + F.day(row.expiry) }, G.rail);
+    const sHead = (row.state === "none" && row.quotes.length ? "Quotes" : "Smile") + MID + F.day(row.expiry), meet = (textW(gHead) + textW(sHead)) / 2 + 8 > (R.s0 + R.s1 - R.g0 - R.g1) / 2;
+    const gEl = s("text", { x: (R.g0 + R.g1) / 2, y: top - 12, "text-anchor": "middle", class: "ftg-tx ftg-cap ftg-rh", "data-live": row.live ? "1" : null, text: row.live && textW(gHead + MID + "live") <= R.gW ? gHead + MID + "live" : meet ? "Gamma" : gHead }, G.rail);
+    const sEl = s("text", { x: (R.s0 + R.s1) / 2, y: top - 12, "text-anchor": "middle", class: "ftg-tx ftg-cap ftg-rh", text: sHead }, G.rail);
     if (row.sd !== null && S !== null) {
       const up = S * Math.exp(row.sd), dn = S * Math.exp(-row.sd);
       out.up = up; out.dn = dn;
       const yu = clamp(y(up), top, plotB), yd = clamp(y(dn), top, plotB);
       s("rect", { x: R.g0 - 4, y: yu, width: R.s1 - R.g0 + 4, height: Math.max(0, yd - yu), class: "ftg-sig" }, G.rail);
       for (const yy of [yu, yd]) s("line", { x1: L.cdl ? R.g0 - 4 : cx, x2: R.s1, y1: yy, y2: yy, class: "ftg-sig-l" }, G.cur);
+      if (UI.lux && L.cdl) for (const [yy, lab, out] of [[yu, "+1 SD", -5], [yd, MINUS + "1 SD", 13]]) if (yy > top + 14 && yy < plotB - 14) s("text", { x: R.g0 - 3, y: yy + (m.levels.some((l) => { const d = (y(l.px) - yy) * Math.sign(out); return d > 1 && d < 17; }) ? 8 - out : out), class: "ftg-tx", text: lab }, G.cur);
       if (!L.cdl) for (const [v, yy, lab] of [[up, yu, "+1 SD " + F.px(up)], [dn, yd, MINUS + "1 SD " + F.px(dn)]]) {
         s("circle", { cx, cy: yy, r: 3.4, class: "ftg-xd" }, G.cur);
         s("text", { x: cx - 7, y: v === up ? yy + 12 : yy - 5, "text-anchor": "end", class: "ftg-tx ftg-sig-t", text: lab }, G.cur);
@@ -927,7 +987,7 @@
     for (const i of vis) { const g = row.gamma ? row.gamma[i] : null; if (g !== null && g !== undefined) mx = Math.max(mx, Math.abs(g)); }
     let pitch = Infinity;
     for (let a = 1; a < vis.length; a++) pitch = Math.min(pitch, Math.abs(y(xp.strikes[vis[a]]) - y(xp.strikes[vis[a - 1]])));
-    const th = clamp(pitch * 0.78, 1.5, 7), half = R.gW / 2 - 6;
+    const LX = UI.lux, th = LX ? clamp(pitch * 0.5, 2, 7) : clamp(pitch * 0.78, 1.5, 7), half = R.gW / 2 - 6;
     let gEdge = R.g1;
     if (!row.gamma || !vis.length || mx === 0) textLines(G.rail, cxg, (top + plotB) / 2, row.gamma ? "No gamma here" : DASH + " no gamma", R.gW - 4, "ftg-tx ftg-cap");
     else {
@@ -936,9 +996,10 @@
         if (g === null) { s("rect", { x: cxg - 3.5, y: yy, width: 7, height: th, class: "ftg-gn", "data-k": K }, G.rail); continue; }
         const wd = Math.abs(g) / mx * half;
         s("rect", { x: g >= 0 ? cxg : cxg - wd, y: yy, width: Math.max(1, wd), height: th, class: g >= 0 ? "ftg-gl" : "ftg-gs", fill: g >= 0 ? null : pat, "data-k": K }, G.rail);
+        if (LX && wd > 3) UI.lux.point(G.rail, g >= 0 ? cxg + wd : cxg - wd, y(K), { tone: g >= 0 ? "ice" : "amber", r: 1.5, k: wd / half });
       }
       const gw = gammaWord(xp, mx);
-      if (2 * textW("+" + gw) + 6 <= R.gW) {
+      if (2 * textW("+" + gw) + 16 <= R.gW) {
         s("text", { x: R.g0, y: xty, class: "ftg-tx ftg-xt-t", text: MINUS + gw }, G.rail);
         s("text", { x: R.g1, y: xty, "text-anchor": "end", class: "ftg-tx ftg-xt-t", text: "+" + gw }, G.rail);
       } else {
@@ -959,7 +1020,10 @@
         if (sx(v) - half < gEdge + 6 || sx(v) + half > R.s1 + 2) continue;
         s("text", { x: sx(v), y: xty, "text-anchor": "middle", class: "ftg-tx ftg-xt-t", text: t }, G.rail);
       }
-      const run = dm.pts.filter((p) => p[1] !== null);
+      const run = dm.pts.filter((p) => p[1] !== null), said = insideSaid(row);
+      const wk = whiskers(row, dm, m.y0, m.y1, sx, level(y));
+      if (wk.n) s("path", { d: wk.d, class: "ftg-wk", "data-n": wk.n }, G.rail);
+      if (LX && run.length > 1) for (const [w, a] of [[9, 0.05], [5, 0.09], [3, 0.16]]) s("polyline", { points: poly(run.map((p) => [sx(p[1]), y(p[0])])), class: "lx-halo", fill: "none", stroke: UI.lux.hue("white"), "stroke-width": w, "stroke-opacity": a, "stroke-linejoin": "round" }, G.rail);
       if (run.length > 1) s("polyline", { points: poly(run.map((p) => [sx(p[1]), y(p[0])])), class: "ftg-sm" }, G.rail);
       else if (row.atm !== null) {
         const ax = sx(row.atm), head = "ATM " + F.pct(row.atm, 1), tag = row.state === "none" ? row.held : null;
@@ -972,15 +1036,21 @@
         const tx = start ? Math.min(ax + 4, R.s1 - wd) : Math.max(ax - 4, R.s0 + wd);
         lines.forEach((t, i) => s("text", { x: tx, y: top + 12 + i * 12, "text-anchor": start ? "start" : "end", class: "ftg-tx ftg-nf-t", text: t }, G.rail));
       }
-      for (const [K, v] of row.quotes) if (K >= m.y0 && K <= m.y1 && v >= dm.lo && v <= dm.hi) s("circle", { cx: sx(v), cy: y(K), r: 2.3, class: "ftg-qd" }, G.rail);
-      const sk = dm.sk;
+      if (wk.rings) s("path", { d: wk.rings, class: "ftg-wo" }, G.rail);
+      if (!wk.n) for (const [K, v] of row.quotes) if (K >= m.y0 && K <= m.y1 && v >= dm.lo && v <= dm.hi) s("circle", { cx: sx(v), cy: y(K), r: 2.3, class: "ftg-qd" }, G.rail);
+      const sk = dm.sk, shut = segmentsOf(run.map((p) => [sx(p[1]), y(p[0])])).concat(wk.ends.map(([K, a, b]) => [a - 3, y(K) - 2, b + 3, y(K) + 2]));
+      const past = (x, yy, dir) => wk.ends.filter(([K]) => Math.abs(y(K) - yy) < 7).reduce((v, [, a, b]) => (dir > 0 ? Math.max(v, b + 4) : Math.min(v, a - 4)), x + dir * 8);
       if (sk) for (const [K, v, cls, lab, left] of [[sk.Kp, sk.ivp, "ftg-d25p", "25Δp", true], [sk.Kc, sk.ivc, "ftg-d25c", "25Δc", false]]) {
         if (!(K >= m.y0 && K <= m.y1) || v === null) continue;
         const px = sx(v), room = left ? px - R.s0 : R.s1 - px;
         s("circle", { cx: px, cy: y(K), r: 4.2, class: cls, "data-delta": lab }, G.rail);
-        const toLeft = left ? room >= 40 : room < 40;
-        s("text", { x: px + (toLeft ? -8 : 8), y: y(K) + 3.5, "text-anchor": toLeft ? "end" : "start", class: "ftg-tx " + cls + "-t", text: lab }, G.rail);
+        const toLeft = left ? room >= 40 : room < 40, dir = toLeft ? -1 : 1, wide = textW(lab), far = past(px, y(K), dir), tx = far + dir * wide >= R.s0 && far + dir * wide <= R.s1 ? far : px + dir * 8;
+        s("text", { x: tx, y: y(K) + 3.5, "text-anchor": toLeft ? "end" : "start", class: "ftg-tx " + cls + "-t", text: lab }, G.rail);
+        shut.push([Math.min(px, tx, tx + dir * wide) - 4, y(K) - 9, Math.max(px, tx, tx + dir * wide) + 4, y(K) + 7]);
       }
+      const at = said && roomFor(said, [R.s0 + 4, top + 2, R.s1 - 2, plotB - 4], shut.concat([S, out.up, out.dn, ...m.levels.map((l) => l.px)].filter((v) => v !== null && v >= m.y0 && v <= m.y1).map((v) => [R.s0, y(v) - 2, R.s1, y(v) + 2])));
+      if (at) sayInside(row, wk.n, at, G.rail);
+      else if (said) sayInHead(row, wk.n, said, gEl, sEl);
       if (S !== null && S >= m.y0 && S <= m.y1) {
         const v = smileAt(row, q, S);
         if (v !== null && v >= dm.lo && v <= dm.hi) s("circle", { cx: sx(v), cy: y(S), r: 4, class: "ftg-sp-r" }, G.rail);
@@ -990,7 +1060,7 @@
     return out;
   }
 
-  function railReading(m, row, K) {
+  function railParts(m, row, K) {
     const xp = m.xp, q = xp.q;
     const i = nearestStrike(xp, K);
     const iv = smileAt(row, q, K);
@@ -1000,10 +1070,10 @@
     gaps.sort((a, b) => a - b);
     const step = gaps.length ? gaps[gaps.length >> 1] : null, near = i >= 0 && step !== null && Math.abs(K - xp.strikes[i]) <= 1.5 * step;
     const parts = ["Strike " + F.px(K), iv !== null ? "IV " + F.pct(iv, 1) : "IV " + DASH];
-    if (i >= 0 && row.gamma && !near) parts.push("gamma " + DASH + ", no strike near this price");
-    else if (i >= 0 && row.gamma) parts.push("gamma " + (g === null ? DASH + (row.live ? " (not in the live read)" : " (not returned)") : GSIGN[Math.sign(g)] + gammaWord(xp, Math.abs(g)) + (row.live ? " live" : "")) + " at the " + F.px(xp.strikes[i], xp.strikes[i] % 1 ? 1 : 0) + " strike");
     if (m.S !== null) parts.push(F.pct(K / m.S - 1, 1, true) + " from spot");
-    return parts.join(MID);
+    if (i >= 0 && row.gamma && !near) parts.push("gamma " + DASH + ", no strike near");
+    else if (i >= 0 && row.gamma) parts.push("gamma " + (g === null ? DASH + (row.live ? " (not in the live read)" : " (not returned)") : GSIGN[Math.sign(g)] + gammaWord(xp, Math.abs(g)) + (row.live ? " live" : "")) + " at the " + F.px(xp.strikes[i], xp.strikes[i] % 1 ? 1 : 0) + " strike");
+    return parts;
   }
 
   function railDescribe(m, row) {
@@ -1011,12 +1081,19 @@
     const xp = m.xp, q = xp.q, sk = skewOf(row, q);
     const out = ["Strike rail for the " + F.day(row.expiry) + " expiry, " + row.dte + " days, " + fitSaid(row) + "."];
     if (row.sd !== null && m.S !== null) out.push("The priced one-sigma range is " + F.px(m.S * Math.exp(-row.sd)) + " to " + F.px(m.S * Math.exp(row.sd)) + ".");
+    if (insideLine(row)) out.push(insideLine(row));
     if (sk) out.push("The 25-delta put sits at " + F.px(sk.Kp) + " at " + F.pct(sk.ivp, 1) + " and the call at " + F.px(sk.Kc) + " at " + F.pct(sk.ivc, 1) + ", risk reversal (put minus call) " + volPts(sk.rr) + " vol points.");
     else out.push(row.state === "none" ? (row.heldWhy || "No curve was fitted at this expiry.") + (row.atm !== null ? " At-the-money level " + F.pct(row.atm, 1) + "." : "") : xp.why.smile || "");
     out.push(!row.gamma ? "Gamma by strike: " + (xp.why.gamma || "none for this expiry") + "."
       : row.live ? "Dealer gamma by strike for this expiry is the feed's live book at " + F.time(row.live.at) + ", " + row.live.n + " of the card's " + row.live.of + " strikes, drawn beside it " + DEALER_CLAUSE + "."
         : "Dealer gamma by strike for this expiry is drawn beside it " + DEALER_CLAUSE + (row.liveWhy ? ", from the nightly book: live gamma is not drawn because " + row.liveWhy : "") + ".");
     return out.join(" ");
+  }
+
+  function strikeView(m, row) {
+    const xp = m.xp, dom = domainOf(row, xp.q, m), said = insideSaid(row);
+    const inside = (svg, o) => sayInside(row, o.n, o.head && o.head + widthOf(said) + 14 <= o.end ? { lines: [said], x: o.end, y: 11, anchor: "end" } : roomFor(said, o.box, segmentsOf(o.run).concat(o.shut)), svg);
+    return { quoted: (X, Y) => whiskers(row, dom, m.y0, m.y1, Y, upright(X)), inside: said ? inside : null, row, dom, lo: m.y0, hi: m.y1, spot: m.S, marks: m.levels, strikes: xp.strikes, axis: niceTicks(m.y0, m.y1, 4), traded: xp.basis === "traded", ticks: dom.lo === null ? [] : ivTicks(dom.lo, dom.hi, 3), day: F.day(row.expiry), say: [railParts(m, row).join(MID), insideLine(row)].filter(Boolean).join(". "), why: xp.why, word: (v) => (xp.basis === "traded" ? F.num(v) : F.money(v, true)) };
   }
 
   function miniRail(m, row, W, o) {
@@ -1052,7 +1129,8 @@
     if (S !== null) s("line", { x1: X(S), x2: X(S), y1: 14, y2: gh - 14, class: "ftg-spotline" }, gv);
     const sh = o.sh || 118, ST = o.titles === false ? 8 : 18, SB = sh - 16;
     const sv = s("svg", { class: "ftg-msvg", viewBox: "0 0 " + W + " " + sh, width: "100%", height: sh, role: "img", "aria-label": "Volatility smile for the " + F.day(row.expiry) + " expiry" });
-    if (o.titles !== false) s("text", { x: PL, y: 10, class: "ftg-tx ftg-cap", text: (row.state === "none" && row.quotes.length ? "Quotes" : "Smile") + MID + F.day(row.expiry) + (row.state === "none" && row.held ? MID + row.held : "") }, sv);
+    const head = (row.state === "none" && row.quotes.length ? "Quotes" : "Smile") + MID + F.day(row.expiry) + (row.state === "none" && row.held ? MID + row.held : ""), said = insideSaid(row);
+    if (o.titles !== false) s("text", { x: PL, y: 10, class: "ftg-tx ftg-cap", text: head }, sv);
     const dm = domainOf(row, q, m);
     if (dm.lo === null) s("text", { x: W / 2, y: sh / 2, "text-anchor": "middle", class: "ftg-tx ftg-cap", text: xp.why.smile || "No smile at this expiry" }, sv);
     else {
@@ -1061,10 +1139,17 @@
       const ticks = ivTicks(dm.lo, dm.hi, 3);
       s("path", { d: ticks.map((v) => "M" + PL + "," + f1(Y(v)) + "H" + (W - PR)).join(""), class: "ftg-grid" }, sv);
       for (const v of ticks) s("text", { x: PL + 2, y: Y(v) - 2 > (o.titles === false ? 9 : 20) ? Y(v) - 2 : Y(v) + 10, class: "ftg-tx ftg-xt-t", text: fmtPct(v) }, sv);
-      const run = dm.pts.filter((p) => p[1] !== null);
+      const run = dm.pts.filter((p) => p[1] !== null), wk = whiskers(row, dm, lo, hi, Y, upright(X));
+      if (wk.n) s("path", { d: wk.d, class: "ftg-wk", "data-n": wk.n }, sv);
       if (run.length > 1) s("polyline", { points: poly(run.map((p) => [X(p[0]), clamp(Y(p[1]), ST, SB)])), class: "ftg-sm" }, sv);
       else if (row.atm !== null) s("line", { x1: PL, x2: W - PR, y1: Y(row.atm), y2: Y(row.atm), class: "ftg-nf" }, sv);
-      for (const [K, v] of row.quotes) if (K >= lo && K <= hi && v >= dm.lo && v <= dm.hi) s("circle", { cx: X(K), cy: Y(v), r: 2.3, class: "ftg-qd" }, sv);
+      if (wk.rings) s("path", { d: wk.rings, class: "ftg-wo" }, sv);
+      if (!wk.n) for (const [K, v] of row.quotes) if (K >= lo && K <= hi && v >= dm.lo && v <= dm.hi) s("circle", { cx: X(K), cy: Y(v), r: 2.3, class: "ftg-qd" }, sv);
+      if (said) {
+        const inHead = o.titles !== false && textW(head) + textW(said) <= wd;
+        const shut = segmentsOf(run.map((p) => [X(p[0]), clamp(Y(p[1]), ST, SB)])).concat(wk.ends.map(([K, a, b]) => [X(K) - 2, a - 3, X(K) + 2, b + 3]), S !== null ? [[X(S) - 2, ST, X(S) + 2, SB]] : []);
+        sayInside(row, wk.n, inHead ? { lines: [said], x: W - PR, y: 10, anchor: "end" } : roomFor(said, [PL + 34, ST, W - PR, SB - 2], shut), sv);
+      }
       if (dm.sk) for (const [K, v, cls] of [[dm.sk.Kp, dm.sk.ivp, "ftg-d25p"], [dm.sk.Kc, dm.sk.ivc, "ftg-d25c"]]) if (K >= lo && K <= hi && v >= dm.lo && v <= dm.hi) s("circle", { cx: X(K), cy: Y(v), r: 4, class: cls }, sv);
       if (S !== null) s("line", { x1: X(S), x2: X(S), y1: ST, y2: SB, class: "ftg-spotline" }, sv);
       s("text", { x: PL, y: sh - 3, class: "ftg-tx ftg-xt-t", text: F.px(lo, 0) }, sv);
@@ -1223,15 +1308,17 @@
     for (const el of grid.querySelectorAll(".ftg-card")) fitCard(el);
   }
 
-  function cardEl(c) {
+  function cardEl(c, own) {
     const id = "ftgc-" + c.id + "-" + ++uid;
-    const body = cardChart(c);
+    const LX = UI.luxName && UI.luxName.card(c, own);
+    const body = LX ? LX.body : cardChart(c);
     const footParts = c.foot;
     const el = h("section", { class: "ftg-card", id, "data-card": c.id, tabindex: 0, "aria-labelledby": id + "-t", "aria-describedby": id + "-d", "data-missing": c.missing ? "1" : null },
       h("div", { class: "ftg-ch" }, h("h3", { id: id + "-t" }, c.title), h("span", { class: "ftg-sub" }, c.sub), h("span", { class: "ftg-badges" })),
       h("div", { class: "ftg-fig" }, h("span", { class: "ftg-f", "data-tone": c.fig.tone }, c.fig.text), h("span", { class: "ftg-u", title: c.unit || null }, c.unit)),
       body ? h("div", { class: "ftg-cb", "data-tall": WIDE && TALL_CARDS.includes(c.id) ? "" : null }, body) : null,
-      c.chips ? h("div", { class: "ftg-chips" }, c.chips.map((k) => h("span", { class: "ftg-chip", "data-tone": k.tone }, h("span", { class: "ftg-ck" }, k.k), " " + k.text))) : null,
+      LX ? LX.parts : null,
+      !LX && c.chips ? h("div", { class: "ftg-chips" }, c.chips.map((k) => h("span", { class: "ftg-chip", "data-tone": k.tone }, h("span", { class: "ftg-ck" }, k.k), " " + k.text))) : null,
       h("p", { class: "ftg-foot", title: typeof footParts === "string" ? footParts : null }, footParts),
       h("span", { class: "visually-hidden", id: id + "-d" }, c.title + ", " + c.sub + ". " + c.fig.text + " " + c.unit + ". " + footParts));
     const on = () => { const ids = (el.getAttribute("data-claims") || "").split(" ").filter(Boolean); if (ids.length) emit(ids[0], "card"); };
@@ -1256,6 +1343,7 @@
     const cdlHost = h("div", { class: "ftg-cdl", hidden: "" });
     svgBox.append(cdlHost);
     const lrow = h("div", { class: "ftg-lrow" }, legendEl, readEl);
+    const readRail = (K) => readEl.replaceChildren(...[F.day(st.chart.selRow().expiry)].concat(railParts(st.m, st.chart.selRow(), K)).map((t, i) => h("span", null, (i ? MID : "") + t)));
     root.append(svgBox, railBox, lrow, descEl);
     if (chartHost) { chartHost.classList.add("ftg-host"); chartHost.replaceChildren(root); }
     const grid = h("div", { class: "ftg-cards-in" });
@@ -1310,13 +1398,19 @@
     const nearest = (px) => { const xs = st.chart.L.xs; let b = 0; for (let i = 1; i < xs.length; i++) if (Math.abs(xs[i] - px) < Math.abs(xs[b] - px)) b = i; return b; };
 
     const emitExpiry = (iso, source) => document.dispatchEvent(new CustomEvent("ft:expiry", { bubbles: true, detail: { expiry: iso, source } }));
-    const chipRow = () => h("div", { class: "ftg-xchips", role: "group", "aria-label": "Expiry" }, st.m.xp.rows.map((r) => h("button", { class: "ftg-xchip", type: "button", "aria-pressed": String(r.expiry === st.expiry), "data-expiry": r.expiry, onclick: () => st.pick(r.expiry, false), onfocus: (e) => e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" }) }, F.day(r.expiry), h("i", null, r.dte + "d"))));
+    const chipRow = () => h("div", { class: "ftg-xchips", role: "group", "aria-label": st.saidAs || "Expiry" }, st.m.xp.rows.map((r) => h("button", { class: "ftg-xchip", type: "button", title: st.because ? st.because[r.expiry] : null, "aria-pressed": String(r.expiry === st.expiry), "data-expiry": r.expiry, onclick: () => st.pick(r.expiry, false), onfocus: (e) => e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" }) }, F.day(r.expiry), h("i", null, st.said ? st.said[r.expiry] || UI.DASH : r.dte + "d"))));
     const paintStack = () => {
-      const c = st.chart;
+      const c = st.chart, was = railBox.querySelector(".ftg-xchips"), left = was ? was.scrollLeft : null;
       railBox.replaceChildren();
       if (!c || !(c.L.stack || c.L.cdl) || !st.m.xp.rows.length) return;
-      railBox.append(chipRow());
-      if (c.L.stack) railBox.append(miniRail(st.m, c.selRow(), Math.max(200, st.W)));
+      const row = chipRow(), on = row.querySelector('[aria-pressed="true"]');
+      railBox.append(row);
+      if (on) requestAnimationFrame(() => {
+        if (row.scrollWidth <= row.clientWidth) return;
+        const a = on.offsetLeft - row.firstChild.offsetLeft, room = row.clientWidth - 40;
+        row.scrollLeft = left === null ? a - (room - on.offsetWidth) / 2 : clamp(left, a + on.offsetWidth - room, a);
+      });
+      if (c.L.stack) railBox.append(UI.luxName ? UI.luxName.strikes(strikeView(st.m, c.selRow())) : miniRail(st.m, c.selRow(), Math.max(200, st.W)));
     };
     const EASE_OUT = "cubic-bezier(0.2, 0.8, 0.2, 1)";
     const animateRail = (svg, prevX) => {
@@ -1357,6 +1451,14 @@
     st.pick = (iso, refocus) => setExpiry(iso, "chart", refocus);
     const onExpiry = (e) => { const d = e.detail || {}; if (d.source !== "chart" && typeof d.expiry === "string" && d.expiry !== st.expiry) setExpiry(d.expiry, null, false); };
     document.addEventListener("ft:expiry", onExpiry);
+    const onOdds = (e) => {
+      st.said = (e.detail && e.detail.said) || null;
+      st.because = (st.said && e.detail.because) || null;
+      st.saidAs = st.said && e.detail.label ? e.detail.label + ", by expiry" : null;
+      for (const g of railBox.querySelectorAll(".ftg-xchips")) g.setAttribute("aria-label", st.saidAs || "Expiry");
+      for (const b of railBox.querySelectorAll(".ftg-xchip")) { const r = st.m.xp.rows.find((x) => x.expiry === b.dataset.expiry); if (r) b.querySelector("i").textContent = st.said ? st.said[r.expiry] || UI.DASH : r.dte + "d"; if (st.because && st.because[b.dataset.expiry]) b.title = st.because[b.dataset.expiry]; else b.removeAttribute("title"); }
+    };
+    document.addEventListener("ft:odds", onOdds);
 
     const paintChart = () => {
       if (st.dead || !chartHost || chartHost.hidden) return;
@@ -1367,8 +1469,8 @@
       legendEl.replaceChildren(...legend(st.m, layout(st.m, W, 400)));
       if (st.cdl.on && st.m.xp.rows.length && !railBox.querySelector(".ftg-xchips")) railBox.replaceChildren(chipRow());
       const room = chartHost.clientHeight - (root.offsetHeight - svgBox.offsetHeight);
-      const fit = matchMedia("(min-width: 1100px)").matches && room >= 250;
-      const Hh = fit ? clamp(Math.floor(room) - 20, 230, WIDE ? CHART_TALL : 640) : W < 520 ? (st.cdl.on ? clamp(Math.round(W * 0.95), 300, 420) : clamp(Math.round(W * 0.54), 170, 260)) : clamp(Math.min(Math.round(W * 0.396), matchMedia("(min-width: 900px)").matches && room > 99 ? ~~room - 20 : 520), 200, 520);
+      const fit = matchMedia(window.FlowsUI.lux ? "(min-width: 900px)" : "(min-width: 1100px)").matches && room >= 250;
+      const Hh = fit ? clamp(Math.floor(room) - (window.FlowsUI.lux ? 6 : 20), 230, WIDE ? CHART_TALL : 640) : W < 520 ? (st.cdl.on ? clamp(Math.round(W * 0.95), 300, 420) : clamp(Math.round(W * 0.54), 170, 260)) : clamp(Math.min(Math.round(W * 0.396), matchMedia("(min-width: 900px)").matches && room > 99 ? ~~room - 20 : 520), 200, 520);
       st.W = W;
       st.H = Hh;
       const had = st.cur;
@@ -1380,6 +1482,7 @@
       root.insertBefore(lrow, W < 520 ? railBox : descEl);
       cdlHost.hidden = !st.cdl.on;
       if (st.cdl.on) { cdlHost.style.width = c.L.cw + "px"; cdlHost.style.height = Hh + "px"; }
+      lrow.style.maxWidth = st.cdl.on && c.L.rail ? W - c.L.cw - 8 + "px" : "";
       if (!st.entered) { st.entered = true; animateRail(c.svg, null); }
       paintStack();
       legendEl.replaceChildren(...legend(st.m, c.L));
@@ -1406,7 +1509,7 @@
           c.rl.setAttribute("y2", py);
           if (c.rlt) { c.rlt.removeAttribute("hidden"); c.rlt.setAttribute("transform", "translate(0," + py + ")"); c.rlt.lastChild.textContent = F.px(K, st.m.y1 < 1 ? 4 : 2); }
           st.railHover = true;
-          readEl.textContent = railReading(st.m, c.selRow(), K);
+          readRail(K);
           return;
         }
         st.railHover = false;
@@ -1421,12 +1524,14 @@
       apply();
       if (had !== null && !c.L.cdl) showCross(had);
       if (st.hook && !st.cdl.on) st.hook.drawn();
+      else if (st.hook && st.hook.placed) st.hook.placed();
     };
     const paintCards = () => {
       if (st.dead || !cardsHost) return;
-      const list = cards(st.card, st.x);
-      grid.replaceChildren(...list.map((c) => cardEl(c)));
-      if (WIDE) grid.querySelectorAll(".ftg-card").forEach((el, i) => {
+      const LN = UI.luxName, own = { card: st.card, x: st.x }, list = LN ? LN.deck(cards(st.card, st.x), st.card, st.x, matchMedia("(min-width: 2000px) and (min-height: 1100px)").matches ? 8 : 6) : cards(st.card, st.x);
+      if (LN) grid.style.setProperty("--n", String(list.length));
+      grid.replaceChildren(...list.map((c) => cardEl(c, own)));
+      if (WIDE && !LN) grid.querySelectorAll(".ftg-card").forEach((el, i) => {
         const box = el.querySelector(".ftg-cb"), svg = box && box.querySelector("svg");
         if (!svg) return;
         const w = Math.max(CARD_W, Math.floor(box.clientWidth)), t = box.hasAttribute("data-tall") ? Math.min(CARD_TALL, Math.max(CARD_H, Math.floor(box.clientHeight) - 2)) : CARD_H;
@@ -1499,7 +1604,7 @@
         c.rl.setAttribute("y1", yy);
         c.rl.setAttribute("y2", yy);
         if (c.rlt) { c.rlt.removeAttribute("hidden"); c.rlt.setAttribute("transform", "translate(0," + yy + ")"); c.rlt.lastChild.textContent = F.px(px, st.m.y1 < 1 ? 4 : 2); }
-        readEl.textContent = railReading(st.m, c.selRow(), px);
+        readRail(px);
         st.linked = true;
       },
       attach(hook) { st.hook = hook; return { st, root, grid, desc: descEl, paintChart, paintCards, setClaims }; },
@@ -1519,6 +1624,7 @@
         st.dead = true;
         document.removeEventListener("ft:focus", focus);
         document.removeEventListener("ft:expiry", onExpiry);
+        document.removeEventListener("ft:odds", onOdds);
         if (ro) ro.disconnect();
         if (rc) rc.disconnect();
         cancelAnimationFrame(st.raf);
@@ -1530,6 +1636,6 @@
     };
   }
 
-  const glance = Object.freeze({ mount, model: Object.assign(model, { layout, cluster, cards, readout, describe, claims: claimsOf, evidence, evidenceOf: (layer) => EVIDENCE[layer] || null, stepsFor, expiries: expiryModel, liveColumn, LIVE_GAMMA, levels: levelsOf, defaultExpiry, skew: skewOf, smileAt, railReading, miniRail, quant, pathClock }) });
+  const glance = Object.freeze({ mount, model: Object.assign(model, { layout, cluster, cards, readout, describe, claims: claimsOf, evidence, evidenceOf: (layer) => EVIDENCE[layer] || null, stepsFor, expiries: expiryModel, liveColumn, LIVE_GAMMA, levels: levelsOf, defaultExpiry, skew: skewOf, smileAt, railReading: (m, row, K) => railParts(m, row, K).join(MID), miniRail, strikeView, quant, pathClock }) });
   window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { tickerGlance: glance }));
 })();

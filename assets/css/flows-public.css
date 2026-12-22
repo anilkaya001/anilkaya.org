@@ -42,3 +42,5 @@
   margin-top: var(--sp-2);
   color: var(--label-2);
 }
+
+.fx-tools :is(.ab-art, .fx-tools-c) { display: none; }

@@ -1,0 +1,1 @@
+{"name": "zz-soft-browser", "class": "W", "group": "shard", "timing": false, "medianS": 300, "shard": 3, "files": ["regression.mjs"], "covers": [], "timeoutS": 1300, "command": "node --import ./zz-soft/soft.mjs regression.mjs"}

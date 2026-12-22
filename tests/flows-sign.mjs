@@ -156,7 +156,11 @@ ok(files.length >= 10,
     ...(CSS_ALL.match(/\.[\w-]+(?:\s+\w+)?\.is-flat\s*\{[^}]*\}/g) || []),
     ...(CSS_ALL.match(/[^{}]*\[data-tone="flat"\][^{}]*\{[^}]*\}/g) || []),
   ];
-  ok(flatRules.length >= 5, `the neutral rules exist as a family, as .is-flat classes and as the Depth foundation's data-tone="flat" (${flatRules.length} of them)`);
+  ok(flatRules.some((r) => /^[^{]*\[data-tone="flat"\]\s*\{[^}]*--tone:/.test(r.trim())), `the flat tone has a colour of its own in the shared sheet (${flatRules.length} neutral rules)`);
+  for (const [name, wrong] of [["no flat tone", CSS_ALL.replaceAll('[data-tone="flat"]', '[data-tone="gone"]')], ["a flat tone with no colour", CSS_ALL.replace(/(\[data-tone="flat"\]\s*\{)[^}]*--tone:[^}]*/, "$1")]]) {
+    const left = wrong.match(/[^{}]*\[data-tone="flat"\][^{}]*\{[^}]*\}/g) || [];
+    ok(!left.some((r) => /^[^{]*\[data-tone="flat"\]\s*\{[^}]*--tone:/.test(r.trim())), `PLANTED WRONG SHEET "${name}" is seen`);
+  }
   for (const r of flatRules) {
     ok(!/--flow-up|--flow-down|--up\b|--down\b|--up-mark|--down-mark/.test(r),
        `a neutral rule never reaches for a directional colour: ${r.trim().slice(0, 70)}`);
@@ -316,7 +320,7 @@ ok(files.length >= 10,
      "heatmap draws a null cell as a dashed void with no fill");
   ok(/if \(v === 0\) \{ s\("rect", \{ \.\.\.cell, fill: paint\("--fill-4"\), class: "zero" \}/.test(heat),
      "and an exact zero as a drawn neutral cell: zero is a reading, absence is not");
-  const tk = stripComments(readFileSync(new URL("flows-ticker.js", JS_DIR), "utf8"));
+  const tk = files.filter((f) => /^flows-ticker/.test(f)).map((f) => stripComments(readFileSync(new URL(f, JS_DIR), "utf8"))).join("\n");
   ok(/keyOf\("--label-4", "void", "Not quoted"\)/.test(tk) && !/keyOf\("--fill-4", "", "Not quoted"\)/.test(tk),
      "the Surface legend keys an unquoted cell as the void the kernel draws for it, not as a filled --fill-4 square, which is now an exact zero");
   ok(/\.ui-key > i\.is-void \{[^}]*background: none;[^}]*border: 1px dashed var\(--c\);/.test(CSS),

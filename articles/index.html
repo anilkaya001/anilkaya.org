@@ -3,17 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-
-  <title>Articles — Anıl Kaya</title>
+  <title>Articles | Anıl Kaya</title>
   <meta name="description" content="Articles by Anıl Kaya will be published here.">
   <meta name="robots" content="noindex,follow">
   <meta name="author" content="Anıl Kaya">
-  <meta name="theme-color" content="#0a0a08">
-  <meta name="color-scheme" content="dark">
   <link rel="canonical" href="https://anilkaya.org/articles/">
-
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Articles — Anıl Kaya">
+  <meta property="og:title" content="Articles | Anıl Kaya">
   <meta property="og:description" content="Articles by Anıl Kaya will be published here.">
   <meta property="og:url" content="https://anilkaya.org/articles/">
   <meta property="og:site_name" content="Anıl Kaya">
@@ -22,15 +18,19 @@
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="https://anilkaya.org/assets/img/og.png">
-
+  <meta name="theme-color" content="#07080b">
+  <meta name="color-scheme" content="dark">
   <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/img/icon-180.png">
+  <link rel="manifest" href="/site.webmanifest">
   <link rel="preload" href="/assets/fonts/GoogleSans-latin.woff2?v=428" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/assets/css/base.css?v=544">
-  <link rel="stylesheet" href="/assets/css/article.css?v=544">
-  <link rel="stylesheet" href="/assets/css/ground.css?v=544">
-  <script src="/assets/js/nav.js?v=544" defer></script>
-  <script src="/assets/js/year.js?v=544" defer></script>
-
+  <style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
+  <link rel="expect" href="#main" blocking="render">
+  <link rel="stylesheet" href="/assets/css/site.css?v=552">
+  <link rel="stylesheet" href="/assets/css/site-read.css?v=552">
+  <script src="/assets/js/site.js?v=552" defer></script>
+  <script src="/assets/js/light.js?v=552" defer></script>
+  <script src="/assets/js/ideas.js?v=552" defer></script>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -55,45 +55,128 @@
   }
   </script>
 </head>
-
 <body>
-  <canvas class="fx-ground" id="fxGround" aria-hidden="true" data-src="/assets/js/flows-glass.js?v=544"></canvas>
+  <a class="skip" href="#main">Skip to the content</a>
   <header class="topbar">
-    <a class="topbar__brand" href="/" aria-label="Home">&#949;</a>
+    <a class="topbar__brand" href="/" aria-label="Anıl Kaya, home">&#949;</a>
     <nav class="pill" aria-label="Primary">
       <a href="/">Home</a>
-      <a href="/articles/" class="is-active" aria-current="page">Articles</a>
-      <a href="/lab/"><span class="lab-full">Econometrics&nbsp;Lab</span><span class="lab-short">Lab</span></a>
+      <a href="/lab/">Lab</a>
       <a href="/flows/">Flows</a>
+      <a href="/articles/" class="is-active" aria-current="page">Articles<i class="pill__here" aria-hidden="true"></i></a>
     </nav>
-    <a class="topbar__social social-btn" href="https://www.linkedin.com/in/anillkaya" target="_blank" rel="me noopener" aria-label="Anıl Kaya on LinkedIn">
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <defs><linearGradient id="lkg" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color="#c9c6ac"/><stop offset=".55" stop-color="#da9100"/><stop offset="1" stop-color="#af983f"/>
-        </linearGradient></defs>
-        <path fill="url(#lkg)" d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.225 0z"/>
-      </svg>
-    </a>
+    <a class="topbar__social" href="https://www.linkedin.com/in/anillkaya" target="_blank" rel="me noopener" aria-label="Anıl Kaya on LinkedIn"></a>
   </header>
-
-  <main class="prose">
-    <div class="article-head">
-      <p class="article-head__kicker">Writing</p>
-      <h1>Articles</h1>
-    </div>
-
-    <div class="post-empty">
-      <p>Nothing is published here yet.</p>
-      <p>The Econometrics Lab is where the material lives in the meantime: twelve
-        interactive courses that run real Python — estimation, inference, and the
-        assumptions behind each model — directly in your browser.</p>
-      <a class="btn btn--gold" href="/lab/">Enter the Econometrics Lab&nbsp;→</a>
-    </div>
+  <main id="main" tabindex="-1" class="ideas">
+    <header class="ideas__h">
+      <h1 class="hero-t">Articles</h1>
+      <p class="lead">No article is published yet.</p>
+    </header>
+    <section aria-labelledby="ideas-t">
+      <h2 id="ideas-t">Ideas to play, one minute each</h2>
+      <ol class="ideas__list" style="--ideas:12">
+        <li class="is-on" data-idea="foundations">
+          <div class="ideas__pic" aria-hidden="true"></div>
+          <h3><a class="ideas__t" href="/lab/statistical-foundations-simulation-asymptotics/#play" data-play="foundations">Foundations</a></h3>
+          <div class="ideas__more">
+            <p>A number computed from data is one draw from a distribution nobody sees. How to picture it, draw it again, test it honestly, and find who holds it up.</p>
+            <p class="btns"><a class="btn" href="/lab/statistical-foundations-simulation-asymptotics/#play" data-play="foundations" tabindex="-1" aria-hidden="true">Play the idea</a> <a class="btn btn--quiet" href="/lab/statistical-foundations-simulation-asymptotics/" aria-label="Open the course: Foundations">Open the course</a></p>
+          </div>
+        </li>
+        <li data-idea="ols">
+          <div class="ideas__pic" aria-hidden="true"></div>
+          <h3><a class="ideas__t" href="/lab/ordinary-least-squares/#play" data-play="ols">Ordinary least squares</a></h3>
+          <div class="ideas__more">
+            <p>The line of best fit, how it’s computed, inference, and the assumptions behind it.</p>
+            <p class="btns"><a class="btn" href="/lab/ordinary-least-squares/#play" data-play="ols" tabindex="-1" aria-hidden="true">Play the idea</a> <a class="btn btn--quiet" href="/lab/ordinary-least-squares/" aria-label="Open the course: Ordinary least squares">Open the course</a></p>
+          </div>
+        </li>
+        <li data-idea="iv2sls">
+          <div class="ideas__pic" aria-hidden="true"></div>
+          <h3><a class="ideas__t" href="/lab/instrumental-variables-2sls/#play" data-play="iv2sls">Instrumental variables</a></h3>
+          <div class="ideas__more">
+            <p>When OLS is biased by endogeneity, and how an instrument plus 2SLS rescues it.</p>
+            <p class="btns"><a class="btn" href="/lab/instrumental-variables-2sls/#play" data-play="iv2sls" tabindex="-1" aria-hidden="true">Play the idea</a> <a class="btn btn--quiet" href="/lab/instrumental-variables-2sls/" aria-label="Open the course: Instrumental variables">Open the course</a></p>
+          </div>
+        </li>
+        <li data-idea="did">
+          <div class="ideas__pic" aria-hidden="true"></div>
+          <h3><a class="ideas__t" href="/lab/difference-in-differences/#play" data-play="did">Difference in differences</a></h3>
+          <div class="ideas__more">
+            <p>Treatment effects from before/after × treated/control, parallel trends, event studies.</p>
+            <p class="btns"><a class="btn" href="/lab/difference-in-differences/#play" data-play="did" tabindex="-1" aria-hidden="true">Play the idea</a> <a class="btn btn--quiet" href="/lab/difference-in-differences/" aria-label="Open the course: Difference in differences">Open the course</a></p>
+          </div>
+        </li>
+        <li data-idea="panel">
+          <div class="ideas__pic" aria-hidden="true"></div>
+          <h3><a class="ideas__t" href="/lab/panel-fixed-random-effects/#play" data-play="panel">Panel data</a></h3>
+          <div class="ideas__more">
+            <p>Unobserved heterogeneity, pooled-OLS bias, the within estimator, FE vs RE.</p>
+            <p class="btns"><a class="btn" href="/lab/panel-fixed-random-effects/#play" data-play="panel" tabindex="-1" aria-hidden="true">Play the idea</a> <a class="btn btn--quiet" href="/lab/panel-fixed-random-effects/" aria-label="Open the course: Panel data">Open the course</a></p>
+          </div>
+        </li>
+        <li data-idea="logit">
+          <div class="ideas__pic" aria-hidden="true"></div>
+          <h3><a class="ideas__t" href="/lab/logit-probit/#play" data-play="logit">Logit and probit</a></h3>
+          <div class="ideas__more">
+            <p>Binary outcomes: the logistic model, odds ratios, marginal effects, classification.</p>
+            <p class="btns"><a class="btn" href="/lab/logit-probit/#play" data-play="logit" tabindex="-1" aria-hidden="true">Play the idea</a> <a class="btn btn--quiet" href="/lab/logit-probit/" aria-label="Open the course: Logit and probit">Open the course</a></p>
+          </div>
+        </li>
+        <li data-idea="gmm">
+          <div class="ideas__pic" aria-hidden="true"></div>
+          <h3><a class="ideas__t" href="/lab/generalized-method-of-moments/#play" data-play="gmm">Method of moments</a></h3>
+          <div class="ideas__more">
+            <p>Moment conditions as a unifying estimator, IV-GMM, over-identification, efficiency.</p>
+            <p class="btns"><a class="btn" href="/lab/generalized-method-of-moments/#play" data-play="gmm" tabindex="-1" aria-hidden="true">Play the idea</a> <a class="btn btn--quiet" href="/lab/generalized-method-of-moments/" aria-label="Open the course: Method of moments">Open the course</a></p>
+          </div>
+        </li>
+        <li data-idea="mle">
+          <div class="ideas__pic" aria-hidden="true"></div>
+          <h3><a class="ideas__t" href="/lab/maximum-likelihood-numerical-econometrics/#play" data-play="mle">Maximum likelihood</a></h3>
+          <div class="ideas__more">
+            <p>Likelihoods written row by row, standard errors from one hill, routines that stop too early, false laws with true answers, hidden groups, and penalties.</p>
+            <p class="btns"><a class="btn" href="/lab/maximum-likelihood-numerical-econometrics/#play" data-play="mle" tabindex="-1" aria-hidden="true">Play the idea</a> <a class="btn btn--quiet" href="/lab/maximum-likelihood-numerical-econometrics/" aria-label="Open the course: Maximum likelihood">Open the course</a></p>
+          </div>
+        </li>
+        <li data-idea="forecast">
+          <div class="ideas__pic" aria-hidden="true"></div>
+          <h3><a class="ideas__t" href="/lab/univariate-time-series-forecasting/#play" data-play="forecast">Forecasting</a></h3>
+          <div class="ideas__more">
+            <p>Stationarity, ACF/PACF, ARMA and ARIMA modeling, diagnostics, and honest rolling-origin forecast evaluation.</p>
+            <p class="btns"><a class="btn" href="/lab/univariate-time-series-forecasting/#play" data-play="forecast" tabindex="-1" aria-hidden="true">Play the idea</a> <a class="btn btn--quiet" href="/lab/univariate-time-series-forecasting/" aria-label="Open the course: Forecasting">Open the course</a></p>
+          </div>
+        </li>
+        <li data-idea="var">
+          <div class="ideas__pic" aria-hidden="true"></div>
+          <h3><a class="ideas__t" href="/lab/vector-autoregression/#play" data-play="var">Vector autoregression</a></h3>
+          <div class="ideas__more">
+            <p>Joint dynamics of several series: estimation, impulse responses, Granger causality.</p>
+            <p class="btns"><a class="btn" href="/lab/vector-autoregression/#play" data-play="var" tabindex="-1" aria-hidden="true">Play the idea</a> <a class="btn btn--quiet" href="/lab/vector-autoregression/" aria-label="Open the course: Vector autoregression">Open the course</a></p>
+          </div>
+        </li>
+        <li data-idea="coint">
+          <div class="ideas__pic" aria-hidden="true"></div>
+          <h3><a class="ideas__t" href="/lab/cointegration-vecm-state-space/#play" data-play="coint">Cointegration</a></h3>
+          <div class="ideas__more">
+            <p>Unit roots, cointegration rank, error correction, Kalman filtering, latent states, and real-time nowcasting.</p>
+            <p class="btns"><a class="btn" href="/lab/cointegration-vecm-state-space/#play" data-play="coint" tabindex="-1" aria-hidden="true">Play the idea</a> <a class="btn btn--quiet" href="/lab/cointegration-vecm-state-space/" aria-label="Open the course: Cointegration">Open the course</a></p>
+          </div>
+        </li>
+        <li data-idea="financial">
+          <div class="ideas__pic" aria-hidden="true"></div>
+          <h3><a class="ideas__t" href="/lab/financial-econometrics-risk-factor-models/#play" data-play="financial">Financial econometrics</a></h3>
+          <div class="ideas__more">
+            <p>Returns, volatility clustering, ARCH/GARCH, VaR and Expected Shortfall, factor models, and backtesting.</p>
+            <p class="btns"><a class="btn" href="/lab/financial-econometrics-risk-factor-models/#play" data-play="financial" tabindex="-1" aria-hidden="true">Play the idea</a> <a class="btn btn--quiet" href="/lab/financial-econometrics-risk-factor-models/" aria-label="Open the course: Financial econometrics">Open the course</a></p>
+          </div>
+        </li>
+      </ol>
+    </section>
   </main>
-
   <footer class="site-footer">
-    <p>© <span id="y">2026</span> Anıl Kaya · <a href="/">anilkaya.org</a></p>
+    <p>&copy; Anıl Kaya</p>
+    <p>In Econometrics We Trust</p>
   </footer>
-  <script src="/assets/js/flows-glass.js?v=544" defer></script>
 </body>
 </html>

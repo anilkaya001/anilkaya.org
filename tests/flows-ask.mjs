@@ -877,6 +877,11 @@ const byId = (id) => INDEX.facts.find((f) => f.id === id);
      "a read that shaped every row says so with a measured 0 rather than by leaving " +
      "the clause out — Number(null) is 0 and this one was counted");
 
+  const dayLong = buildFactIndex({ flowalerts: { ...ALERTS, seen: 620, shed: 440, cap: 180, rows: Array.from({ length: 180 }, () => ALERTS.rows[0]), record: { date: "2026-12-21", reads: 51, union: 620, entered: 440, everEntered: 20400 } } }).facts.find((f) => f.id === "flowalerts/coverage");
+  eq(dayLong.say, "The feed flagged 20,400 windows today across 51 reads. The page holds the 180 largest by premium.",
+     "a record of many reads states what the feed flagged all day, never the 620 that met in its last read");
+  eq([dayLong.n.flaggedToday, dayLong.n.reads, dayLong.n.keptAlerts].join(), "20400,51,180", "and pins the three figures it says");
+
   const uncounted = buildFactIndex({ flowalerts: { ...ALERTS, unusable: null } });
   const quietOn = uncounted.facts.find((f) => f.id === "flowalerts/coverage");
   ok(!/could not read/.test(quietOn.say),
@@ -1174,10 +1179,20 @@ import { chromium } from "playwright";
     const chipText = host.infos.filter((i) => i.fact).map((i) => i.text).join(" \n ");
     const how = (host.infos.find((i) => /ak-how/.test(i.cls)) || { text: "" }).text;
 
-    eq(times(host.open, "The long board cleared 44 names."), 0,
+    eq(times(host.open, "The long board cleared 44 names."), 1,
+       "a fact that carries no figure is drawn as its sentence, once: a dash over the word " +
+       "Reading told the reader nothing, and the answer's dashed lines are not painted beside it");
+    const figured = await ask(page, {
+      answer: plainAnswer, llm: false, guard: null, capped: false,
+      facts: facts.map((f, i) => ({ ...f, n: { cleared: [44, 53][i] } })),
+      silences: null, why: "", model: null, note: null,
+    }, "what cleared?");
+    eq(times(figured.open, "The long board cleared 44 names."), 0,
        "when the answer IS the fact list, no sentence is painted on the surface: the " +
        "deterministic answer's dashed lines become the figures, and the list below them used " +
        "to restate every one of them, so the page said everything it had to say twice");
+    eq(times(figured.infos.filter((i) => i.fact).map((i) => i.text).join(" \n "), "The long board cleared 44 names."), 1,
+       "and the sentence of a fact with a figure is one tap away on that figure");
     eq(times(chipText, "The long board cleared 44 names."), 1,
        "and each sentence is carried ONCE, in the disclosure of the figure that draws it — " +
        "never a second copy wearing the authority of evidence for the first");
@@ -1592,8 +1607,8 @@ import { chromium } from "playwright";
      "a boarded name's standing names its rank WITH the side's row count, in the sentence and in n");
   ok(!/rank/.test(stZ.say) && !("boardRank" in stZ.n),
      "a name no board holds gets no rank clause rather than a rank on a board that is not there");
-  ok(/conviction 96 of 100/.test(st46.say) && st46.n.convictionOf100 === 96,
-     "conviction is printed over its 100, never bare");
+  ok(/agreement 96 of 100/.test(st46.say) && st46.n.convictionOf100 === 96,
+     "the agreement is printed over its 100, never bare");
 
   const g46 = one("SYN46", "gamma"), g47 = one("SYN47", "gamma"), g90 = one("SYN90", "gamma");
   ok(/no strike-sum crossing is published \(0 crossings\)/.test(g46.say) && g46.n.crossings === 0 && !("strikeSumCrossingPx" in g46.n),

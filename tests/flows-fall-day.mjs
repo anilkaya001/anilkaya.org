@@ -61,6 +61,14 @@ function leafBattery(M) {
   const bad = [];
   const want = (c, m) => { if (!c) bad.push(m); };
   const run = (name, f) => { try { f(); } catch (e) { bad.push(name + " threw: " + e.message); } };
+  run("gates", () => {
+    const full = M.fallDayGates('{"small":3,"pass":1,"fund":-2}', '{"strong":{"n":1,"pc":5},"flag":{"n":1.5,"pc":2}}');
+    want(JSON.stringify(full) === JSON.stringify({ funnel: { small: 3, pass: 1 }, levels: { watch: null, flag: null, strong: { n: 1, pc: 5 } } }), "GATES: a kept session's gates read back from their text, only whole counts (" + JSON.stringify(full) + ")");
+    for (const [f, l] of [[null, null], ["{}", "{}"], ["{broken", "[]"], ['{"small":"3"}', '{"strong":null}']]) {
+      const none = M.fallDayGates(f, l);
+      want(none.funnel === null && none.levels === null, "gates that were not kept are null, never empty or zero (" + JSON.stringify([f, l, none]) + ")");
+    }
+  });
   run("due", () => {
     want(M.fallDayDue(CLOSE + 5 * MIN - 1) === null, "DUE: not before five minutes after the close");
     want(M.fallDayDue(CLOSE + 5 * MIN) === DAY, "due from five minutes after the close");
@@ -195,12 +203,15 @@ async function storeBattery(S) {
       const f = d1();
       for (let i = 0; i < 35; i++) {
         const day = new Date(Date.UTC(2026, 9, 1 + i)).toISOString().slice(0, 10);
-        f.db.prepare("INSERT INTO flows_fall_day (session, written_at, n, payload) VALUES (?, ?, ?, ?)").run(day, Date.UTC(2026, 9, 1 + i, 21, 30), i, JSON.stringify({ v: 1, session: day, clusters: [] }));
+        f.db.prepare("INSERT INTO flows_fall_day (session, written_at, n, payload) VALUES (?, ?, ?, ?)").run(day, Date.UTC(2026, 9, 1 + i, 21, 30), i, i === 33 ? "{broken" : i === 32 ? JSON.stringify({ v: 1, session: day, clusters: [] }) : JSON.stringify({ v: 1, session: day, clusters: [], funnel: { small: 900 + i, pass: 40, "Not a gate": 7, fund: -1 }, levels: { watch: { n: 30, pc: 5000 }, flag: { n: 8, pc: 700 }, strong: { n: 2, pc: 300 } } }));
       }
       const days = await S.readFallDays({ DB: f.D1 }, { limit: 999 });
       want(days.length === 30, "LIST: at most thirty sessions (" + days.length + ")");
       want(days[0].session === "2026-11-04" && days[29].session === "2026-10-06", "newest first (" + (days[0] && days[0].session) + ")");
       want(days[0].n === 34 && days[0].writtenAt === new Date(Date.UTC(2026, 9, 35, 21, 30)).toISOString(), "with the count and the write time");
+      want(JSON.stringify(days[0].funnel) === JSON.stringify({ small: 934, pass: 40 }) && JSON.stringify(days[0].levels) === JSON.stringify({ watch: { n: 30, pc: 5000 }, flag: { n: 8, pc: 700 }, strong: { n: 2, pc: 300 } }), "GATES: each session of the list carries its funnel and its levels, a key that is no gate and a negative count left out (" + JSON.stringify(days[0].funnel) + ")");
+      want(days[1].session === "2026-11-03" && days[1].funnel === null && days[1].levels === null, "a session whose document cannot be read is still listed, its gates null");
+      want(days[2].funnel === null && days[2].levels === null, "and one kept without gates has null gates, never zeros (" + JSON.stringify(days[2]) + ")");
       const last = await S.readFallDayLast({ DB: f.D1 });
       want(last && last.session === "2026-11-04", "LAST: the newest kept session");
       const doc = await S.readFallDayDoc({ DB: f.D1 }, "2026-10-05");
@@ -322,6 +333,10 @@ deep(await storeBattery(STORE), [], "THE STORE: the tick's gates, one write a se
 }
 
 const PLANTS = [
+  ["the list's gates left off", "server/fall-day.js", [[", ...fallDayGates(r.funnel, r.levels) }", " }"]]],
+  ["an unreadable document breaks the list", "server/fall-day.js", [["CASE WHEN json_valid(payload) THEN json_extract(payload, '$.funnel') END AS funnel", "json_extract(payload, '$.funnel') AS funnel"]]],
+  ["the levels read from the funnel", "server/fall-day.js", [["json_extract(payload, '$.levels')", "json_extract(payload, '$.funnel')"]]],
+  ["gates that were not kept read as empty", "shared/flows-fall-day.js", [["Object.keys(g.funnel).length ? g.funnel : null", "g.funnel"]]],
   ["due at the close", "shared/flows-fall-day.js", [["at >= close + FALL_DAY.dueAfterMs", "at >= close"]]],
   ["due on a holiday", "shared/flows-fall-day.js", [["!isTradingDay(day, clock)", "false"]]],
   ["a window that never ends", "shared/flows-fall-day.js", [[" && at < close + FALL_DAY.windowMs", ""]]],

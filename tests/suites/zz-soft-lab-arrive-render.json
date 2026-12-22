@@ -1,0 +1,1 @@
+{"name": "zz-soft-lab-arrive-render", "class": "N", "group": "shard", "timing": false, "medianS": 300, "shard": 15, "command": "node --import ./zz-soft/soft.mjs lab-arrive-render.mjs", "files": ["lab-arrive-render.mjs"], "covers": [], "timeoutS": 1300}
