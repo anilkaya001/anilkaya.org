@@ -2,6 +2,10 @@ import { CHAIN_MAX_PAGES, CHAIN_PAGE_SIZE, mergeChainPages } from "../../shared/
 import { printOf } from "../../shared/flows-basis.js";
 import { pathFor } from "../../shared/flows-vendor-ops.js";
 import { PRECLOSE, QUOTES_KIND, orderNames, precloseAction, quotesKey, snapBody } from "../../shared/flows-preclose.js";
+import { FOCUS_FUNDS } from "../../shared/flows-focus.js";
+import { INDEX_TICKERS } from "./universe.mjs";
+
+export const CARDED_FUNDS = Object.freeze([...new Set([...INDEX_TICKERS, ...FOCUS_FUNDS])]);
 
 export const PRECLOSE_LANES = 6;
 
@@ -130,8 +134,8 @@ export async function runPrecloseRead({
 export function precloseSaid(out) {
   if (out.status === "left") return `preclose: nothing to do (${out.why})`;
   if (out.status === "failed") return `preclose: FAILED — ${out.why}`;
-  const from = `of ${out.names} name(s): ` + (out.funds ? `${out.funds} fund(s), ` : "") + (out.today === null ? "no screener read today, " : `${out.today} on today's screener, `) +
-    `${out.stored} in the stored universe`;
+  const from = `of ${out.names} name(s): ` + (out.today === null ? "no screener read today, " : `${out.today} on today's screener, `) +
+    `${out.stored} in the stored universe` + (out.funds ? `, ${out.funds} carded fund(s) first` : "");
   return `preclose ${out.day}: ${out.written} of ${out.todo} name(s) written (${out.contracts} contract(s), ${out.twoSided} two-sided) ${from}; ` +
     `${out.already} already held, ${out.noPrint} without a regular-session print, ${out.noQuotes} without a two-sided quote, ` +
     `${out.failed} failed, ${out.late} left when the window shut, ${out.calls} feed call(s) in ${Math.round(out.ms / 1000)} s` +

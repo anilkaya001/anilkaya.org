@@ -1,7 +1,6 @@
 import { appendFileSync } from "node:fs";
 import { PRECLOSE, QUOTES_KIND } from "../shared/flows-preclose.js";
-import { QUOTE_FUNDS } from "../shared/flows-floor-funds.js";
-import { precloseSaid, runPrecloseRead } from "./flows-legs/preclose.mjs";
+import { CARDED_FUNDS, precloseSaid, runPrecloseRead } from "./flows-legs/preclose.mjs";
 import { harvestScreener } from "./flows-legs/universe.mjs";
 import { eligible } from "./flows-nightly/rank.mjs";
 import { UNIVERSE } from "./flows-nightly/vendor-params.mjs";
@@ -48,10 +47,9 @@ async function main() {
     if (refused) throw new Error(refused);
   }
   const deps = DRY_RUN ? fakePrecloseDeps() : {
-    sleep, uw, listQuotes,
+    sleep, uw, listQuotes, funds: CARDED_FUNDS,
     readUniverse: async () => (await readStored("universe")).payload,
     readToday: () => readToday(),
-    funds: QUOTE_FUNDS,
   };
   const out = await runPrecloseRead({ ...deps, publish, retire, log: (line) => console.log(line) });
   const line = precloseSaid(out);

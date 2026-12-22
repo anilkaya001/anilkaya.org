@@ -4,12 +4,14 @@ import path from "node:path";
 import * as LEAF from "../shared/flows-preclose.js";
 import * as LEG from "../scripts/flows-legs/preclose.mjs";
 import * as SECTION from "../scripts/flows-nightly/sections/preclose.mjs";
+import { INDEX_TICKERS } from "../scripts/flows-legs/universe.mjs";
+import { dossierRoster } from "../scripts/flows-legs/index-dossier.mjs";
+import { FOCUS_FUNDS } from "../shared/flows-focus.js";
 import * as STORE from "../server/store.js";
 import * as DOOR from "../shared/flows-door.js";
 import { CHAIN_MAX_PAGES, CHAIN_PAGE_SIZE } from "../shared/flows-chain.js";
 import { isTradingDay } from "../shared/flows-freshness.js";
 import { BUDGETS } from "../shared/flows-vendor-ops.js";
-import { FLOOR_FUNDS, QUOTE_FUNDS } from "../shared/flows-floor-funds.js";
 import { productOf, PAYLOAD_CAP_BYTES } from "../shared/flows-products.js";
 import { validate } from "../shared/flows-contracts.js";
 import { smileGate } from "../shared/flows-gate.js";
@@ -185,7 +187,7 @@ function leafBattery(L) {
   say(cardsSum.cards?.why?.thin === 2, "as a copy");
   say(JSON.stringify(L.orderNames({ today: ["SYX003", "SYX001", "bad name"], stored: ["SYX001", "SYX002", 7, "SYX002"] })) === JSON.stringify(["SYX003", "SYX001", "SYX002"]), "TODAY'S SCREENER NAMES ARE READ FIRST, then the stored universe's, each once and only tickers");
   say(JSON.stringify(L.orderNames({ today: null, stored: ["SYX002", "SYX001"] })) === JSON.stringify(["SYX002", "SYX001"]) && L.orderNames().length === 0, "with no screener read the stored universe is the list, as it stands");
-  say(JSON.stringify(L.orderNames({ funds: ["SPY", "QQQ"], today: ["SYX003", "SPY"], stored: ["SYX001", "QQQ"] })) === JSON.stringify(["SPY", "QQQ", "SYX003", "SYX001"]), "THE FUNDS A READER CAN OPEN ARE READ BEFORE ANY OTHER NAME, each once");
+  say(JSON.stringify(L.orderNames({ funds: ["SYX007", "SYX001"], today: ["SYX003", "SYX001"], stored: ["SYX002", "SYX007"] })) === JSON.stringify(["SYX007", "SYX001", "SYX003", "SYX002"]), "THE CARDED FUNDS COME BEFORE EVERY NAME, each once");
   say(L.quotesPrevKey("SYX001") === "quotes-prev:SYX001" && L.QUOTES_PREV_KIND === "quotes-prev", "the kept copy's key is quotes-prev:<ticker>");
   sum.pre.spread[0] = 99; sum.pre.gate.sound = 99;
   say(tally.spread[0] === 1 && tally.gate.sound === 1, "as a copy");
@@ -264,27 +266,21 @@ async function legBattery(M) {
       say(rr.status === "read" && rr.names === 5 && rr.today === null && rr.written === 5 && /no screener read today/.test(M.precloseSaid(rr)),
         "A SCREENER READ THAT FAILS OR COMES BACK EMPTY LEAVES THE STORED UNIVERSE AS THE LIST, never a failed run");
     }
+    const fw = world({ names: NAMES, already: new Map([["quotes:SYX008", "2026-12-04"]]) });
+    const fr = await run(fw, { funds: ["SYX008", "SYX001"], readToday: async () => ["SYX003"], retire: fw.deps.retire });
+    const fo = fw.calls.filter((c) => c.op === "state").map((c) => c.ticker);
+    say(fr.names === 6 && fr.funds === 2 && fr.written === 6 && JSON.stringify(fo) === JSON.stringify(["SYX008", "SYX001", "SYX003", "SYX002", "SYX004", "SYX005"]) && fw.retired.length === 0 && /, 2 carded fund\(s\) first/.test(M.precloseSaid(fr)),
+      "THE CARDED FUNDS ARE READ FIRST, so a short window costs a name at the end of the list and never SPY, and their keys are not retired");
     const g = world({ names: NAMES });
     const rg = await run(g, { readToday: async (day) => (day === DAY ? ["SYX002"] : ["SYX008"]) });
     say(rg.today === 1 && g.calls[0].ticker === "SYX002", "the screener is asked for the session the window belongs to");
   }
 
   {
-    const w = world({ names: NAMES });
-    const r = await run(w, { funds: ["SPY", "GLD"], readToday: async () => ["SYX003", "SPY"] });
-    const order = w.calls.filter((c) => c.op === "state").map((c) => c.ticker);
-    say(r.status === "read" && r.names === 7 && r.funds === 2 && r.written === 7 && JSON.stringify(order.slice(0, 3)) === JSON.stringify(["SPY", "GLD", "SYX003"]),
-      "THE FUNDS ARE READ FIRST, though the stored universe lacks them");
-    say(/of 7 name\(s\): 2 fund\(s\), 2 on today's screener, 5 in the stored universe/.test(M.precloseSaid(r)) && !/fund/.test(M.precloseSaid(await run(world({ names: NAMES })))), "the line counts them, and says nothing of funds when none was asked");
-    const held = world({ names: NAMES, already: new Map([["quotes:SPY", "2026-12-04"], ["quotes:SYX009", "2026-12-04"]]) });
-    const rh = await run(held, { funds: ["SPY"] });
-    say(rh.retired === 1 && JSON.stringify(held.retired) === JSON.stringify(["quotes:SYX009"]), "a fund's key is never retired for want of a place in the stored universe");
-  }
-
-  {
     const w = world({ names: NAMES, at: START - 25 * MIN });
     const r = await run(w);
     say(r.status === "read" && r.written === 5, "a start before the window waits for it and then reads");
+    say(!/fund/.test(M.precloseSaid(r)), "and a line that says nothing of funds when none was asked for");
     say(w.sleeps.length === 3 && w.sleeps.every((ms) => ms <= M.PRECLOSE_BEAT_MS) && w.sleeps.reduce((a, b) => a + b, 0) === 25 * MIN, "in beats of at most ten minutes that add up to the wait");
     say(w.calls.length > 0 && w.calls.every((c) => c.at >= START), "and makes no feed call before the window opens");
   }
@@ -670,10 +666,13 @@ ok(widest.n === 1500 && JSON.stringify(widest).length < product.capBytes, `the w
 eq(validate("quotes:NVDA", bodyOf(LEAF, { ticker: "NVDA" })).ok, true, "the payload contract passes a body the reader writes");
 eq(validate("quotes:NVDA", { ...bodyOf(LEAF, { ticker: "NVDA" }), q: [["X", 2, 1]] }).ok, false, "and refuses a crossed row");
 eq(validate("quotes:NVDA", { ...bodyOf(LEAF, { ticker: "NVDA" }), px: null }).ok, false, "and a body with no spot");
-eq(QUOTE_FUNDS.slice(), ["SPY", "QQQ", "IWM", "DIA", "XLK", "XLC", "XLY", "XLP", "XLV", "XLF", "XLI", "XLB", "XLRE", "XLU", "XLE", "SLV", "GDX", "GLD"].sort((a, b) => QUOTE_FUNDS.indexOf(a) - QUOTE_FUNDS.indexOf(b)), "the funds the reader takes: the index funds, the sector funds and three of metal");
-ok(QUOTE_FUNDS.length === 18 && new Set(QUOTE_FUNDS).size === 18 && QUOTE_FUNDS.every((t) => [...FLOOR_FUNDS.funds, ...FLOOR_FUNDS.etf, ...FLOOR_FUNDS.other.Commodities].includes(t)), "each from the one table of funds");
-ok(QUOTE_FUNDS.length * LEAF.PRECLOSE.CALLS_PER_NAME === 72 && 928 * 2 + 72 * 2 < LEAF.PRECLOSE.MAX_CALLS, "at seventy-two feed calls at most, inside the reader's ceiling");
-ok(/funds: QUOTE_FUNDS,/.test(read("scripts/flows-preclose.mjs")) && !/funds: QUOTE_FUNDS/.test(read("scripts/flows-preclose.mjs").split("async function main")[0]), "the reader's command hands them over");
+eq([...LEG.CARDED_FUNDS], dossierRoster({ index: INDEX_TICKERS, funds: FOCUS_FUNDS }).tickers, "EVERY FUND THAT HAS A CARD, and so a curve to draw on, HAS ITS QUOTES READ: the reader's list is the nightly's own");
+ok(/sleep, uw, listQuotes, funds: CARDED_FUNDS,/.test(read("scripts/flows-preclose.mjs")), "and the reader is started with it");
+{
+  const nightly = JSON.stringify(dossierRoster({ index: INDEX_TICKERS, funds: FOCUS_FUNDS }).tickers);
+  const short = await loadMutated("scripts/flows-legs/preclose.mjs", [["...INDEX_TICKERS, ...FOCUS_FUNDS", "...INDEX_TICKERS, ...FOCUS_FUNDS.slice(0, 3)"]]);
+  ok(JSON.stringify([...LEG.CARDED_FUNDS]) === nightly && JSON.stringify([...short.CARDED_FUNDS]) !== nightly, "PLANTED WRONG BUILD caught: a reader whose list leaves out a fund the nightly builds a card for");
+}
 const prev = productOf("quotes-prev:NVDA");
 ok(prev && prev.id === "quotes-prev" && prev.capBytes === product.capBytes && prev.exec === "store", "the registry owns the kept copy, at the same byte cap, and names the store as its writer");
 eq(validate("quotes-prev:NVDA", bodyOf(LEAF, { ticker: "NVDA" })).ok, true, "under the same contract");
@@ -818,7 +817,7 @@ const LEAF_PLANTS = [
   ["the card count carried in shadow mode", [["if (mode === \"cards\" && cards) out.cards", "if (cards) out.cards"]]],
   ["the stored universe read before today's names", [["  add(today);\n  add(stored);", "  add(stored);\n  add(today);"]]],
   ["the funds left out", [["  add(funds);\n", ""]]],
-  ["the funds read last", [["  add(funds);\n  add(today);\n  add(stored);", "  add(today);\n  add(stored);\n  add(funds);"]]],
+  ["the funds after the names", [["  add(funds);\n  add(today);\n  add(stored);", "  add(today);\n  add(stored);\n  add(funds);"]]],
   ["crossed quotes kept", [["bid < 0 || !(ask > 0) || ask < bid) continue;", "bid < 0 || !(ask > 0)) continue;"]]],
   ["one-sided quotes dropped", [["ask === null || bid < 0 ||", "ask === null || !(bid > 0) ||"]]],
   ["the order follows the feed's pages", [[".sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))", ""]]],
@@ -862,10 +861,10 @@ const LEG_PLANTS = [
   ["a fixture run leaves its bodies unmarked", [["rows: chain.rows, fixture });", "rows: chain.rows });"]]],
   ["done whatever was written", [["out.done = (out.already + out.written) / names.length >= PRECLOSE.DONE_SHARE;", "out.done = true;"]]],
   ["today's screener names ignored", [["const names = orderNames({ funds, today, stored });", "const names = orderNames({ funds, today: null, stored });"]]],
-  ["the funds not handed on", [["const names = orderNames({ funds, today, stored });", "const names = orderNames({ today, stored });"]]],
-  ["the line forgets the funds", [["(out.funds ? `${out.funds} fund(s), ` : \"\")", "\"\""]]],
+  ["the carded funds not read", [["const names = orderNames({ funds, today, stored });", "const names = orderNames({ today, stored });"]]],
   ["a failed screener read fails the run", [["try { today = await readToday(day); } catch { today = null; }", "today = await readToday(day);"]]],
   ["the screener asked for no day", [["today = await readToday(day);", "today = await readToday();"]]],
+  ["the line forgets the funds", [["(out.funds ? `, ${out.funds} carded fund(s) first` : \"\")", "\"\""]]],
 ];
 const SECTION_PATH = "scripts/flows-nightly/sections/preclose.mjs";
 const SECTION_PLANTS = [
