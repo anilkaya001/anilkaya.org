@@ -395,6 +395,10 @@
     delete document.body.dataset.lxFrom;
     for (const el of document.querySelectorAll("[data-lx-open]")) delete el.dataset.lxOpen;
   });
+  if (document.prerendering) {
+    const kept = () => document.cookie.split("; ").filter((c) => /^(fn_rail|fx_side|fx_snow)=/.test(c)).sort().join(), then = kept();
+    document.addEventListener("prerenderingchange", () => { if (kept() !== then) location.reload(); }, { once: true });
+  }
   addEventListener("pagereveal", (e) => {
     const from = e.viewTransition && window.navigation && navigation.activation && navigation.activation.from, t = from && from.url ? named(from.url) : "";
     if (!t || named(location.href)) return;
