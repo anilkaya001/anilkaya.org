@@ -420,7 +420,7 @@
     const heads = ["Price", "Options", kind() === "site" ? "Site's law" : "You", "Ideal"];
     return c ? [[...heads, "Structure"], rows] : [heads, rows.map((r) => r.slice(0, 4))];
   }
-  const headed = () => "chance below, and " + (kind() === "market" ? "above" : card() ? "what it pays" : "the ideal's pay");
+  const headed = () => "chance below, and " + (kind() === "market" ? "above" : card() ? "what it pays" : "ideal pay");
   function paintCard() {
     const c = card(), own = kind() === "mine", reading = !c && st.out.why === "strikes" && st.why === "reading";
     if (!reading) root.toggleAttribute("data-bare", !(c && own));
