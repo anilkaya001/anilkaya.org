@@ -63,7 +63,7 @@
   const UI = window.FlowsUI, L = UI && UI.lux;
   if (!L || UI.movesScene) return;
   const { h, s, F } = UI;
-  const { f1, hue, beam, stage, svgIn, fade, nextId, sheet, light } = L;
+  const { f1, hue, beam, stage, svgIn, fade, nextId, canvasIn, light } = L;
   const toneOf = (z) => (z > 0 ? "up" : z < 0 ? "down" : "flat");
   const minus = (v) => String(v).replace("-", "\u2212");
 
@@ -102,7 +102,7 @@
       const line = "M" + curve.map((c) => f1(c[0]) + " " + f1(c[1])).join("L");
       for (const z of [-2, 2]) s("path", { class: "lx-hair", d: `M${Math.round(X(z)) + 0.5} ${head}V${base}` }, svgB);
       s("path", { d: line + `V${base}H0Z`, fill: fade(svgB, "ice", 0.13, 0.02, nextId("m")) }, svgB);
-      const cv = sheet(el, W, H);
+      const cv = canvasIn(el, W, H);
       lights(cv, G.lights, base, G.p, top);
       const svg = svgIn(el, W, H, "");
       beam(svg, line, { tone: "ice", w: 1.3, k: 0.5 });
@@ -252,7 +252,7 @@
       const lim = LIM, pitch = Math.max(2.5, Math.min(o.pitch, (W - 12) / (2 * lim) / 4.5)), G = pile(rows, W, H - 3, { lim, side: 6, max: pitch, min: pitch }), top = o.top, base = H - 1;
       const back = svgIn(el, W, H, "");
       for (const z of [-2, 0, 2]) s("path", { class: z ? "lx-hair" : "lx-rule-l", d: `M${Math.round(G.cx + z * G.U) + 0.5} 0V${H}` }, back);
-      lights(sheet(el, W, H), G.lights, base, G.p, top);
+      lights(canvasIn(el, W, H), G.lights, base, G.p, top);
       const svg = svgIn(el, W, H, "");
       if (Number.isFinite(o.median)) beam(svg, `M${f1(G.cx + hold(o.median, -lim, lim) * G.U)} ${H}V${Math.max(2, H - 15)}`, { tone: "white", w: 1.8, k: 0.7, cap: "butt" });
     });

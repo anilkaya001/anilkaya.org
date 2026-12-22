@@ -62,7 +62,7 @@
     const x = linear(x0, x1, left, right), up = linear(ax.lo, ax.cap, base, EDGE.top), y = (v) => up(hold(v, ax.lo, ax.cap));
     const box = h("div", { class: "tl-scrub dk-plot" });
     host.append(box);
-    const ctx = L ? L.sheet(box, w, H) : null;
+    const ctx = L ? L.canvasIn(box, w, H) : null;
     const svg = C.svgRoot(box, w, H, false, o.said);
     let last = Infinity;
     for (const t of ax.ticks) {
