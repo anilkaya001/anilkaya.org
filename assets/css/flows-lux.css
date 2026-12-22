@@ -521,7 +521,7 @@
 .flows-body[data-lux="1"] .lx-x:hover, .flows-body[data-lux="1"] .ui-pop-x:hover { background: var(--fill-3); color: var(--label-1); }
 .flows-body[data-lux="1"] .lx-x .ui-g, .flows-body[data-lux="1"] .ui-pop-x .ui-g { font-size: 15px; stroke-width: 1.8; }
 .flows-body[data-lux="1"] dialog { --dg-x: 18px; --dg-t: 14px; }
-.flows-body[data-lux="1"] dialog[open]:not(.ui-pal, .hm-sheet) { display: flex; flex-direction: column; overflow: hidden; }
+.flows-body[data-lux="1"] dialog[open]:not(.ui-pal, .hm-sheet, .mn) { display: flex; flex-direction: column; overflow: hidden; }
 .flows-body[data-lux="1"] dialog > :is(.dg, .nm-dg, .bd-dg, .dk-sc-body) { display: flex; flex: 1 1 auto; flex-direction: column; gap: 8px; box-sizing: border-box; width: auto; min-height: 0; max-height: none; padding: var(--dg-t) var(--dg-x) var(--dg-x); }
 .flows-body[data-lux="1"] dialog > :is(.fd-dlg-in, .fl-dg, .er-sheet-in) { display: flex; flex: 1 1 auto; flex-direction: column; gap: 0; height: auto; min-height: 0; max-height: none; padding: 0; }
 .flows-body[data-lux="1"] dialog :is(.fd-dlg-in > header, .er-sheet-in > header, .fl-dh, .st-dh, .fb-dlg-h) { display: flex; flex: none; align-items: center; gap: 10px; min-height: 20px; margin: 0; padding: var(--dg-t) var(--dg-x) 10px; border: 0; }
@@ -562,8 +562,8 @@
 .flows-body[data-lux="1"] .ui-pop > :last-child > :last-child { margin-bottom: 0; }
 .flows-body[data-lux="1"] .ui-pill { height: auto; padding: 0; gap: 5px; background: none; color: var(--label-3); font: var(--lx-f-label); }
 @media (max-width: 767.98px) {
-  .flows-body[data-lux="1"][data-flows-page] dialog[open]:not(.ui-pal) { inset: auto 0 0; width: 100%; max-width: none; max-height: min(88dvh, calc(100dvh - var(--safe-t) - 24px)); margin: 0; padding-top: 14px; padding-bottom: var(--safe-b); border-radius: var(--lx-r) var(--lx-r) 0 0; }
-  .flows-body[data-lux="1"][data-flows-page] dialog[open]:not(.ui-pal)::before, .flows-body[data-lux="1"] .ui-pop::before { content: ""; position: absolute; top: 6px; left: calc(50% - 18px); z-index: 4; display: block; width: 36px; height: 4px; margin: 0; border-radius: 2px; background: var(--fill-1); }
+  .flows-body[data-lux="1"][data-flows-page] dialog[open]:not(.ui-pal, .mn) { inset: auto 0 0; width: 100%; max-width: none; max-height: min(88dvh, calc(100dvh - var(--safe-t) - 24px)); margin: 0; padding-top: 14px; padding-bottom: var(--safe-b); border-radius: var(--lx-r) var(--lx-r) 0 0; }
+  .flows-body[data-lux="1"][data-flows-page] dialog[open]:not(.ui-pal, .mn)::before, .flows-body[data-lux="1"] .ui-pop::before { content: ""; position: absolute; top: 6px; left: calc(50% - 18px); z-index: 4; display: block; width: 36px; height: 4px; margin: 0; border-radius: 2px; background: var(--fill-1); }
   .flows-body[data-lux="1"] .lx-x, .flows-body[data-lux="1"] .ui-pop-x { width: 44px; height: 44px; margin: -12px -12px -12px auto; }
   .flows-body[data-lux="1"] dialog { --dg-x: 16px; --dg-t: 10px; }
   .flows-body[data-lux="1"] dialog :is(.dg > .x > .link:last-child, .nm-dx > .nm-link:last-child, .bd-dg > button:last-child, .dk-sc-act > .dk-pill-main, .hm-sheet-x, .fb-dlg-h > button, .fd-dlg-x, .fl-x, .st-x, .er-x) { width: 44px; height: 44px; margin: -12px -12px -12px auto; }
@@ -579,11 +579,11 @@
   .flows-body[data-lux="1"] .ui-pop-h h3 { font: var(--lx-f-s); }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .flows-body[data-lux="1"][data-flows-page] dialog[open]:not(.ui-pal) { animation: lx-rise 220ms var(--ease-out) both; }
-  .flows-body[data-lux="1"] dialog[open]::backdrop { animation: lx-dim 180ms linear both; }
+  .flows-body[data-lux="1"][data-flows-page] dialog[open]:not(.ui-pal, .mn) { animation: lx-rise 220ms var(--ease-out) both; }
+  .flows-body[data-lux="1"] dialog[open]:not(.mn)::backdrop { animation: lx-dim 180ms linear both; }
 }
 @media (prefers-reduced-motion: no-preference) and (max-width: 767.98px) {
-  .flows-body[data-lux="1"][data-flows-page] dialog[open]:not(.ui-pal) { animation: lx-lift 320ms var(--ease-out) both; }
+  .flows-body[data-lux="1"][data-flows-page] dialog[open]:not(.ui-pal, .mn) { animation: lx-lift 320ms var(--ease-out) both; }
 }
 @keyframes lx-rise { from { opacity: 0; translate: 0 8px; } }
 @keyframes lx-lift { from { translate: 0 100%; } }
