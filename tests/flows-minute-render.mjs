@@ -217,7 +217,7 @@ try {
   const F = "/assets/js/flows-minute.js", A = "/assets/js/flows-minute-art.js", B = "/assets/js/flows-minute-boot.js";
   const HOME_CSS = "/assets/css/flows-lux-home.css";
   const PLANTS = only ? [] : [
-    ["the control of a phone under its tile", "opening", { [HOME_CSS]: [["grid-area: play; position: relative;", "grid-area: 3 / 1; position: relative;"]] }],
+    ["the control of a phone under its tile", "opening", { [HOME_CSS]: [["grid-area: play; position: relative;", "position: absolute; top: 100%;"]] }],
     ["an overnight mark cut by the control", "opening", { [HOME_CSS]: [["@container nv (max-width: 399.98px) {", "@container nv (max-width: 99.98px) {"]] }],
     ["no control on a phone", "opening", { [HOME_CSS]: [[".hm-play.is-tile { grid-area: play; position: relative; display: inline-flex;", ".hm-play.is-tile { grid-area: play; position: relative; display: none;"]] }],
     ["the focus lost on closing", "opening", { [F]: [["S.el.dlg.close();", ""], ["if (S.back && S.back.isConnected && S.back.focus) S.back.focus();", ""]] }],
