@@ -68,8 +68,8 @@
 }
 @media (pointer: coarse) { .wy-tb a, .wy-go :is(a, button) { min-height: 44px; } }
 @media (forced-colors: active) {
-  .flows-body[data-lux="1"] .wy-pop .wy-track i, .flows-body[data-lux="1"] .wy-pop .wy-side i, .flows-body[data-lux="1"] .wy-pop .wy-usual i[data-part], .flows-body[data-lux="1"] .wy-pop .wy-track::before, .flows-body[data-lux="1"] .wy-pop .wy-side::before, .flows-body[data-lux="1"] .wy-pop .wy-track u { forced-color-adjust: none; background: CanvasText; }
-  .flows-body[data-lux="1"] .wy-pop .wy-track i[data-sure="0"] { border-color: CanvasText; background: Canvas; }
+  .flows-body[data-lux="1"] .wy-pop .wy-track i, .flows-body[data-lux="1"] .wy-pop .wy-track i[data-tone], .flows-body[data-lux="1"] .wy-pop .wy-side i, .flows-body[data-lux="1"] .wy-pop .wy-side i[data-tone], .flows-body[data-lux="1"] .wy-pop .wy-usual i[data-part], .flows-body[data-lux="1"] .wy-pop .wy-track::before, .flows-body[data-lux="1"] .wy-pop .wy-side::before, .flows-body[data-lux="1"] .wy-pop .wy-track u { forced-color-adjust: none; background: CanvasText; }
+  .flows-body[data-lux="1"] .wy-pop .wy-track i[data-sure="0"], .flows-body[data-lux="1"] .wy-pop .wy-track i[data-sure="0"][data-tone] { border-color: CanvasText; background: Canvas; }
   .flows-body[data-lux="1"] .wy-pop .wy-usual i[data-part="group"] { background: Highlight; }
   .flows-body[data-lux="1"] .wy-pop .wy-usual i[data-part="own"] { background: GrayText; }
 }

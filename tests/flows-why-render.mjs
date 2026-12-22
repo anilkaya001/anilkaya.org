@@ -128,13 +128,13 @@ const pop = (page) => page.evaluate((rgbOf) => {
   const p = document.getElementById("fxPop");
   if (!p || !p.matches(":popover-open")) return null;
   const rgb = new Function("return " + rgbOf)(), q = (s) => [...p.querySelectorAll(s)], flat = (n) => n.textContent.replace(/\s+/g, " ").trim(), r = p.getBoundingClientRect(), lum = (c) => c.map((v) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; }).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
-  const ground = lum(rgb(getComputedStyle(p).backgroundColor)), faint = q(".wy-pop :is(dt, dd, b, span, p, h4, th, td, li, a, button)").filter((n) => [...n.childNodes].some((k) => k.nodeType === 3 && k.textContent.trim()) && !n.closest(".visually-hidden")).map((n) => [flat(n).slice(0, 30), (lum(rgb(getComputedStyle(n).color)) + 0.05) / (ground + 0.05)]).filter((x) => x[1] < 4.5);
+  const under = getComputedStyle(p).backgroundColor, ground = lum(rgb(under)), faint = q(".wy-pop :is(dt, dd, b, span, p, h4, th, td, li, a, button)").filter((n) => [...n.childNodes].some((k) => k.nodeType === 3 && k.textContent.trim()) && !n.closest(".visually-hidden")).map((n) => [flat(n).slice(0, 30), (lum(rgb(getComputedStyle(n).color, under)) + 0.05) / (ground + 0.05)]).filter((x) => x[1] < 4.5);
   return {
     title: p.querySelector("h3").textContent, when: q(".ui-pill").map(flat).join(), lead: q(".ui-lead").map(flat).join(" "), retry: q(".ui-btn").map(flat), faint,
     rows: q(".wy-row").map((n) => { const track = n.querySelector(".wy-track"), t = track.getBoundingClientRect(), i = track.querySelector("i"), b = i.getBoundingClientRect(), u = track.querySelector("u"), s = u && u.getBoundingClientRect(), how = n.querySelector(".wy-how"); return { name: n.querySelector("dt").textContent, said: n.querySelector(".wy-fig b").textContent, tone: n.querySelector(".wy-fig b").dataset.tone || null, side: n.querySelector(".wy-fig span") ? n.querySelector(".wy-fig span").textContent : null, how: how ? flat(how) : null, sure: i.dataset.sure, hollow: getComputedStyle(i).backgroundImage === "none" && getComputedStyle(i).backgroundColor === "rgba(0, 0, 0, 0)", a: (b.left - t.left) / t.width, b: (b.right - t.left) / t.width, lo: s ? (s.left - t.left) / t.width : null, hi: s ? (s.right - t.left) / t.width : null, total: n.classList.contains("is-total") }; }),
     says: q(".wy-say").map(flat), keys: q(".wy-key").map(flat), shares: q(".wy-usual li").map(flat), widths: q(".wy-share i").map((n) => n.getBoundingClientRect().width), head: q(".wy-h").map(flat),
     names: q(".wy-tb tbody tr").map((n) => [n.querySelector("a").textContent, n.children[1].textContent, n.querySelector("td b").textContent, n.querySelector("a").getAttribute("href"), n.querySelector("a").getBoundingClientRect().height]), go: q(".wy-go > *").map((n) => [flat(n), n.getAttribute("href"), n.getBoundingClientRect().height]),
-    inside: r.left >= -0.5 && r.right <= innerWidth + 0.5 && r.top >= -0.5 && r.bottom <= innerHeight + 0.5, side: p.scrollWidth - p.clientWidth, cut: q(".wy-pop *").filter((n) => n.scrollWidth > n.clientWidth + 1 && getComputedStyle(n).overflowX !== "visible").length, focus: p.contains(document.activeElement), html: p.querySelectorAll("img, script").length,
+    inside: r.left >= -0.5 && r.right <= innerWidth + 0.5 && r.top >= -0.5 && r.bottom <= innerHeight + 0.5, side: p.scrollWidth - p.clientWidth, cut: q(".wy-pop *").filter((n) => n.scrollWidth > n.clientWidth + 1 && getComputedStyle(n).overflowX !== "visible" && !n.closest(".visually-hidden")).map((n) => flat(n).slice(0, 40)), box: [r.left, r.top, r.right, r.bottom].map(Math.round), focus: p.contains(document.activeElement), html: p.querySelectorAll("img, script").length,
   };
 }, colour);
 
@@ -157,7 +157,9 @@ const panel = (rule, p, s, where, o = {}) => {
   rule(where + "THE OTHERS ARE LISTED BY THEIR MOVE BEYOND THE MARKET, the figure their mean is made of, beside their own", others.length === 0 || (p.names.length === Math.min(others.length, o.most || 7) && p.names.every((n, i) => n[0] === others[i].t && n[1] === bp(others[i].move) && n[2] === bp(others[i].beyond) && n[3] === "/flows/ticker/?t=" + others[i].t)));
   rule(where + "a name on its report day is left out of the mean and named", s.left.length ? p.says.some((x) => x.startsWith("Left out, on a report day: ") && s.left.slice(0, 3).every((m) => x.includes(m.t + " " + bp(m.move)))) : !p.says.some((x) => /Left out/.test(x)));
   rule(where + "it leads on to every name's own part, to the groups and to the days like it", p.go.map((g) => g.slice(0, 2).join(" ")).join() === "Every name on its own /flows/moves/#view=own,All groups /flows/market/#view=relations,Days like this ");
-  rule(where + "all of it is on the screen, whole and read at 4.5 to 1 or better", p.inside && p.side <= 0 && p.cut === 0 && p.html === 0 && (p.faint.length === 0 || (SHOW && console.log(where, p.faint), false)));
+  if (SHOW && (!p.inside || p.side > 0 || p.cut.length || p.html || p.faint.length)) console.log(JSON.stringify({ where, box: p.box, side: p.side, cut: p.cut, html: p.html, faint: p.faint }));
+  rule(where + "all of it is on the screen, and whole", p.inside && p.side <= 0 && p.cut.length === 0 && p.html === 0);
+  rule(where + "every word of it reads at 4.5 to 1 or better", p.faint.length === 0);
 };
 const press = async (w) => { await w.page.evaluate(() => document.querySelector('#ftChips .ln-cell[data-cell="day"]').click()); await w.run(400, 100); return pop(w.page); };
 const drawn = (w) => w.until(() => Boolean(document.querySelector('#ftChips .ln-cell[data-cell="day"] .ln-m')));
@@ -192,6 +194,17 @@ const WORLDS = {
     glyph(rule, c, s, "in the session: ");
     rule("IN THE SESSION the cell's words carry the rows' own time", c.words.endsWith(" \u00b7 " + clock(s.readAt)) && c.fig === bp(s.move));
     panel(rule, await press(w), s, "in the session: ");
+    return w;
+  },
+  async mixed(open, rule) {
+    const body = answerFor("SYA101", changes({ SYA101: 0.02, SYA102: 0.031, SYA103: -0.005, SYA104: 0.0711, SYA105: 0.028, SYA106: 0.012 }, 0.025, at(6))), s = body.split, w = await open({ now: OPEN, api: live({ read: body, chg: s.move / 1e4 }) });
+    if (!(await drawn(w))) { rule("the split is drawn", false); return w; }
+    await w.run(800);
+    const c = await cell(w.page), by = (k) => s.members.slice().sort((a, b) => Math.abs(b[k]) - Math.abs(a[k])).map((m) => m.t).join();
+    rule("this day has an own part whose sign is not decided, and others whose order turns once the market is taken out", s.parts[2].sure === false && by("move") !== by("beyond"));
+    glyph(rule, c, s, "on a day the market carried: ");
+    rule("A PART WHOSE SIGN IS NOT DECIDED IS NEVER NAMED AS THE REASON", !/own/.test(c.words) && /market/.test(c.words));
+    panel(rule, await press(w), s, "on a day the market carried: ");
     return w;
   },
   async fallen(open, rule) {
@@ -247,7 +260,7 @@ const WORLDS = {
     if (!(await drawn(w))) { rule("the split is drawn", false); return w; }
     const c = await cell(w.page), p = await press(w);
     glyph(rule, c, s, "with two others priced: ");
-    rule("WITH TOO FEW OTHERS PRICED no group part is guessed, and nothing is called its own", s.missing === "few" && p !== null && p.rows.map((r) => r.name).join() === "The market,Beyond the market," + T && !/own/.test(c.words) && p.says.some((x) => /^In its year.*Only \d of its \d group names are priced now\.$/.test(x) || /^Only \d of its \d group names are priced now\./.test(x)));
+    rule("WITH TOO FEW OTHERS PRICED no group part is guessed, and nothing is called its own", s.missing === "few" && p !== null && p.rows.map((r) => r.name).join("|") === "The market|Beyond the market, after its report|" + T && !/own/.test(c.words) && p.says.some((x) => /^In its year.*Only \d of its \d group names are priced now\.$/.test(x) || /^Only \d of its \d group names are priced now\./.test(x)));
     return w;
   },
   async states(open, rule) {
@@ -294,7 +307,7 @@ const WORLDS = {
     if (!(await drawn(w))) { rule("the split is drawn", false); return w; }
     const p = await press(w);
     panel(rule, p, NIGHT.split, "on a phone: ", { most: 5 });
-    rule("ON A PHONE every name and link is a thumb tall", p !== null && p.names.length === 5 && [...p.names.map((n) => n[4]), ...p.go.map((g) => g[2])].every((h) => h >= 43.5));
+    rule("ON A PHONE every name and link is a thumb tall", p !== null && p.names.length === Math.min(5, NIGHT.split.members.length) && [...p.names.map((n) => n[4]), ...p.go.map((g) => g[2])].every((h) => h >= 43.5));
     return w;
   },
   async tablet(open, rule) {
@@ -327,14 +340,14 @@ const WORLDS = {
 
 const PLANTS = [
   ["every bar drawn upward", ["night"], { [NAME]: (s) => once(s, "y: f1((m.v >= 0 ? mid - len : mid)", "y: f1((mid - len)") }],
-  ["an undecided sign drawn as firmly as any", ["live"], { [SCRIPT]: (s) => once(s, 'sure: p.sure !== false, tone: tone(p.v)', "sure: true, tone: tone(p.v)") }],
-  ["AN UNDECIDED PART WITH A SOLID BAR IN THE SPLIT", ["live"], { [SHEET]: (s) => once(s, '.flows-body[data-lux="1"] .wy-pop .wy-track i[data-sure="0"] { border: 1px solid var(--label-3); background: none; }\n', "") }],
+  ["an undecided sign drawn as firmly as any", ["mixed"], { [SCRIPT]: (s) => once(s, 'sure: p.sure !== false, tone: tone(p.v)', "sure: true, tone: tone(p.v)") }],
+  ["AN UNDECIDED PART WITH A SOLID BAR IN THE SPLIT", ["mixed"], { [SHEET]: (s) => once(s, '.flows-body[data-lux="1"] .wy-pop .wy-track i[data-sure="0"] { border: 1px solid var(--label-3); background: none; }\n', "") }],
   ["THE HEADER'S NEWER PRICE CHARGED TO THE NAME", ["fallen"], { [SCRIPT]: (s) => once(s, "      api.state = s;\n", "      const hq = s && window.FlowsUI.luxName.now(raw.card);\n      if (hq && hq.prev) { const d = Math.round((hq.px / hq.prev - 1) * 1e4) - s.move; s.parts[s.parts.length - 1].v += d; s.move += d; }\n      api.state = s;\n") }],
   ["rows never read again", ["fallen"], { [SCRIPT]: (s) => once(s, "if (wait !== null && (failed || !api.lack || api.lack === \"unpriced\")) timer = setTimeout(() => load(true), wait);", "") }],
   ["the night's split told as today's", ["never"], { [SCRIPT]: (s) => once(s, "const n = raw.card.lite ? null :", "const n = null; void 0; const m1 = raw.card.lite ? null :") }],
   ["a report day told like any other", ["report"], { [SCRIPT]: (s) => once(s, 'after = !s.reacted ? "" :', 'after = s.reacted ? "" :') }],
   ["a report with no record told as an ordinary day", ["silent"], { [SCRIPT]: (s) => once(s, ': ", after its report", own', ': "", own') }],
-  ["the others listed by their whole move", ["night"], { [SCRIPT]: (s) => once(s, "sort((a, b) => Math.abs(b.beyond) - Math.abs(a.beyond)", "sort((a, b) => Math.abs(b.move) - Math.abs(a.move)") }],
+  ["the others listed by their whole move", ["mixed"], { [SCRIPT]: (s) => once(s, "sort((a, b) => Math.abs(b.beyond) - Math.abs(a.beyond)", "sort((a, b) => Math.abs(b.move) - Math.abs(a.move)") }],
   ["who was left out of the mean is not said", ["night"], { [SCRIPT]: (s) => once(s, "s.left.length ? h(\"p\", { class: \"wy-say\" }", "false ? h(\"p\", { class: \"wy-say\" }") }],
   ["an unread group called its own on the page", ["few"], { [SCRIPT]: (s) => once(s, 'id === "own" ? own : "Beyond the market" + after', "own") }],
   ["a failed read with no way back", ["failed"], { [SCRIPT]: (s) => once(s, 'retry: lack === "failed" ? () => load(true) : null', "retry: null") }],

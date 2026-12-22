@@ -2,7 +2,9 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as SPLIT from "../../shared/flows-attrib.js";
+import { phaseAt } from "../../shared/flows-freshness.js";
 import { STRIP_FIELDS } from "../../shared/flows-live.js";
+import { phaseView } from "../../shared/flows-live-worker.js";
 import * as PAGES from "../../shared/flows-pages.js";
 import { relationsOf } from "../../shared/flows-relations.js";
 import { nightlyEmit } from "./nightly-emit.mjs";
@@ -39,7 +41,7 @@ export const strips = (rows, readAt, session = DAY) => ({
   rows: Object.fromEntries(Object.entries(rows).map(([t, [px, prev]]) => [t, STRIP_FIELDS.map(([n]) => (n === "px" ? px : n === "prev" ? prev : n === "chg" ? px / prev - 1 : null))])),
 });
 
-export async function openName(browser, { size = "desk", now = CLOSED, api = () => null, patch = {}, gone = [], ticker = T, hash = "", html = PAGE, media = {} } = {}) {
+export async function openName(browser, { size = "desk", now = CLOSED, api = () => null, patch = {}, gone = [], ticker = T, hash = "", html = PAGE, media = {}, hold = {} } = {}) {
   const [width, height] = SIZE[size] || size, touch = size === "phone";
   const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, reducedMotion: "reduce", ...media }), page = await ctx.newPage();
   const W = { page, errors: [], asked: [], now: () => now + (W.gone || 0), close: () => ctx.close() };
@@ -50,6 +52,7 @@ export async function openName(browser, { size = "desk", now = CLOSED, api = () 
     const u = new URL(route.request().url()), q = u.searchParams, json = (body, status = 200) => route.fulfill({ status, contentType: "application/json", headers: { "X-Server-Now": String(W.now()) }, body: JSON.stringify(body) });
     if (u.pathname.startsWith("/assets/")) {
       const f = path.join(ROOT, u.pathname);
+      if (hold[u.pathname]) await hold[u.pathname];
       if (!existsSync(f) || gone.includes(u.pathname)) return route.fulfill({ status: 404, body: "" });
       if (patch[u.pathname]) return route.fulfill({ contentType: MIME[path.extname(f)], body: patch[u.pathname](readFileSync(f, "utf8")) });
       return route.fulfill({ path: f, contentType: MIME[path.extname(f)] || "application/octet-stream" });
@@ -62,6 +65,7 @@ export async function openName(browser, { size = "desk", now = CLOSED, api = () 
     if (["card", "card-x", "hist"].includes(r)) return json(emitted(r + "-" + q.get("t")) || { status: "absent" });
     if (r === "relations") return json(answerFor("SYA101"));
     if (["universe", "roster", "focus", "meta", "regime", "events"].includes(r)) return json(emitted(r) || { status: "pending" });
+    if (r === "now") return json({ status: "ok", serverNow: W.now(), phase: phaseView(phaseAt(W.now())), keys: {} });
     if (r === "bars") return json({ error: { code: "chain_upstream" } }, 502);
     return json({ status: "pending" });
   });
@@ -72,4 +76,4 @@ export async function openName(browser, { size = "desk", now = CLOSED, api = () 
   return W;
 }
 
-export const colour = `(v) => { const c = document.createElement("canvas").getContext("2d", { willReadFrequently: true }); c.fillStyle = "#000"; c.fillRect(0, 0, 1, 1); c.fillStyle = v; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3); }`;
+export const colour = `(v, on) => { const c = document.createElement("canvas").getContext("2d", { willReadFrequently: true }); for (const f of ["#000", on, v]) if (f) { c.fillStyle = f; c.fillRect(0, 0, 1, 1); } return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3); }`;

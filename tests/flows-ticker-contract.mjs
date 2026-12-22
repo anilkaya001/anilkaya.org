@@ -187,7 +187,7 @@ async function pickView(page, mod, label) {
   return true;
 }
 
-const MODULES = ["m-worlds", "m-signal", "m-gamma", "m-hedge", "m-vol", "m-flow", "m-tape", "m-events", "m-pos", "m-context", "m-movelab", "m-days", "m-volmap", "m-network"];
+const MODULES = ["m-worlds", "m-signal", "m-gamma", "m-hedge", "m-vol", "m-flow", "m-tape", "m-events", "m-pos", "m-context", "m-movelab", "m-volmap", "m-network"];
 
 {
   for (const k of SENTINEL_KEYS) ok(!TICKER_PANEL_KEYS.includes(k), `the sentinel "${k}" is not a card.panels key`);
@@ -365,7 +365,7 @@ try {
     eq(fold.ideas.length, 3, "1440x900: the engine's three ranked ideas are drawn");
     ok(fold.ideas.every(([t]) => t >= fold.dock.bottom), `1440x900: and all three follow the glance frame, below the dock (${fold.ideas.map(([t]) => Math.round(t)).join(", ")})`);
     const words = await page.evaluate(() => document.body.innerText.split(/\s+/).filter((w) => /[A-Za-z]/.test(w)).length);
-    ok(words < 1089, `the whole page carries ${words} words of surface text — the method lives behind the disclosures, an order of magnitude under the 5,006 the station grid printed; the line was 1,054 until the volatility map put its two-word name in the dock and in the section index, and 1,058 until the arbitrage-free surface gave the near weekly a sound curve, whose 7d button joins Two worlds, and 1,070 once the verdict says it shows the 3 ranked first of 5 priced structures (9 words) and the keyboard route to the modules is on the page (3), and 1,088 once Days like this put its heading, its name in the dock and in the section index and its waiting state on the page (11) and the header says when the split of the move comes (7)`);
+    ok(words < 1071, `the whole page carries ${words} words of surface text — the method lives behind the disclosures, an order of magnitude under the 5,006 the station grid printed; the line was 1,054 until the volatility map put its two-word name in the dock and in the section index, and 1,058 until the arbitrage-free surface gave the near weekly a sound curve, whose 7d button joins Two worlds, and 1,070 once the verdict says it shows the 3 ranked first of 5 priced structures (9 words) and the keyboard route to the modules is on the page (3)`);
     await page.close();
   }
 
@@ -2114,7 +2114,7 @@ try {
         unavailable: [...document.querySelectorAll("#ftGrid .ui-silent[data-state=unavailable], #ftGrid .ui-tile [data-state=unavailable], #ftGrid .ft-crow [data-state=unavailable]")].filter(vis).map((n) => (n.closest("[id]") || {}).id + ":" + ((n.closest(".ui-metric") || n).innerText || "").replace(/\s+/g, " ").trim()),
       };
     });
-    eq(got.mods.join(" "), "m-worlds m-gamma m-hedge m-vol m-flow m-tape m-context m-days m-volmap m-network", "an index dossier draws the two worlds the engine now prices for an index, leaves out every module an index card never carries (the score, earnings, insiders and short interest), and keeps Days like this, which reads the daily candles an index card carries, the volatility map, which reads its fitted expiries, and the Flow network, which reads the name's own flagged windows");
+    eq(got.mods.join(" "), "m-worlds m-gamma m-hedge m-vol m-flow m-tape m-context m-volmap m-network", "an index dossier draws the two worlds the engine now prices for an index, leaves out every module an index card never carries (the score, earnings, insiders and short interest), and keeps the volatility map, which reads the fitted expiries an index card carries, and the Flow network, which reads the name's own flagged windows");
     eq(got.read, "card", "a verdict still being worded by the Neuron shows the card's own reading at once");
     ok(/^The greeks imply an? [a-z -]+ state/.test(got.line) && !/No read/.test(got.line), `and it is the implied-state reading the card carries, not a bare wait (${got.line})`);
     eq(got.vStates.filter((x) => x === "pending").length, 0, "with no pending pill on the verdict");

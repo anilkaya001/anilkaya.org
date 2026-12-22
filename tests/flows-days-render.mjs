@@ -1,480 +1,552 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
 import vm from "node:vm";
-import { fileURLToPath } from "node:url";
-import * as FLOWS_PAGES from "../shared/flows-pages.js";
-import { analogue, ANALOGUE, MEASURES } from "../shared/flows-quant-analogue.js";
-import { formatFixed } from "../shared/flows-display-round.js";
-import { nightlyEmit } from "./lib/nightly-emit.mjs";
-import { bootUI } from "./lib/ui-boot.mjs";
+import { ANALOGUE, MEASURES, analogue, sessionsOf } from "../shared/flows-quant-analogue.js";
+import { fixedUnitDp, formatFixed, formatScaled } from "../shared/flows-display-round.js";
+import { smileGate } from "../shared/flows-gate.js";
+import { sliceFromSummary } from "../shared/flows-quant-card.js";
+import { sliceVolK } from "../shared/flows-quant-smile.js";
 import { launch } from "./lib/browser.mjs";
+import { CLOSED, DAY0, PAGE, T, answerFor, colour, emitted, file, openName } from "./lib/name-page.mjs";
+import { bootUI } from "./lib/ui-boot.mjs";
+import { makeRng } from "./truth/rng.mjs";
 
-const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
-const SCRIPT = "/assets/js/flows-ticker-days.js";
-const BUNDLE = "/assets/js/flows-quant-analogue.bundle.js";
-const SHEET = "/assets/css/flows-ticker-days.css";
-const TICKER = "/assets/js/flows-ticker.js";
-const text = (p) => fs.readFileSync(path.join(ROOT, p.slice(1)), "utf8");
+const SCRIPT = "/assets/js/flows-ticker-days.js", SHEET = "/assets/css/flows-ticker-days.css", BUNDLE = "/assets/js/flows-quant-analogue.bundle.js", FRAME = "/assets/js/flows-lux-sheets.js", NAME = "/assets/js/flows-lux-name.js";
+const ONLY = process.env.DAYS_ONLY ? new RegExp(process.env.DAYS_ONLY) : null, SHOW = process.env.DAYS_SHOW;
 let checks = 0, planted = 0;
 const ok = (c, m) => { assert.ok(c, m); checks++; };
-const eq = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
-const plain = (v) => JSON.parse(JSON.stringify(v === undefined ? null : v));
-const same = (a, b) => JSON.stringify(plain(a)) === JSON.stringify(plain(b));
-const once = (src, from, to) => { const n = src.split(from).length - 1; if (n !== 1) throw new Error("planted build did not apply: " + JSON.stringify(from.slice(0, 60)) + " matched " + n + " times"); return src.replace(from, () => to); };
-
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const dayOf = (d) => MONTHS[+d.slice(5, 7) - 1] + " " + +d.slice(8, 10);
-const pct = (v, dp, plus) => formatFixed(v, { dp, shift: 2, suffix: "%", plus: !!plus });
-const DASH = "\u2014", H = [1, 5, 10];
-
-const EMIT = nightlyEmit();
-const rd = (f) => JSON.parse(fs.readFileSync(path.join(EMIT, f), "utf8"));
-const maybe = (f) => (fs.existsSync(path.join(EMIT, f)) ? rd(f) : { status: "absent" });
-const nameOf = (t) => ({ t, card: rd(`-card-${t}.json`), hist: maybe(`-hist-${t}.json`) });
-
-function rawOf({ card, hist }) {
-  const rows = card.panels.context.candles, days = rows.map((k) => k[0]), closes = rows.map((k) => k[4]);
-  const breaks = (card.panels.context.breaks || []).map((b) => b.date);
-  if (!hist || !Array.isArray(hist.dd)) return { days, closes, breaks, hist: null };
-  const day = (n) => { const d = new Date(Date.UTC(+hist.d0.slice(0, 4), +hist.d0.slice(5, 7) - 1, +hist.d0.slice(8, 10) + n)); return d.toISOString().slice(0, 10); };
-  const wide = (s) => (s && s.x.length === hist.dd.length ? s.x.map((v) => (v === null ? null : s.s >= 0 ? v * Math.pow(10, s.s) : v / Math.pow(10, -s.s))) : null);
-  return { days, closes, breaks, hist: { days: hist.dd.map(day), g: wide(hist.gex && hist.gex.g), np: wide(hist.volume && hist.volume.np), pc: wide(hist.volume && hist.volume.pc), oi: wide(hist.volume && hist.volume.oi) } };
-}
-
-const pool = fs.readdirSync(EMIT).map((f) => /^-card-(SYN\d{3}|[A-Z]{1,5})\.json$/.exec(f)).filter(Boolean).map((m) => m[1]).sort();
-const NAMES = {};
-for (const t of ["AAPL", ...pool]) {
-  const x = nameOf(t);
-  if (!((x.card.panels || {}).context || {}).candles) continue;
-  const raw = rawOf(x), q = analogue(raw), kind = q.status === "ok" ? (q.finding ? "found" : x.hist.dd ? "quiet" : "fund") : q.status;
-  if (!NAMES[kind]) NAMES[kind] = { ...x, raw, q };
-  if (["quiet", "found", "none", "fund"].every((k) => NAMES[k])) break;
-}
-ok(["quiet", "found", "none", "fund"].every((k) => NAMES[k]), "THE DRY RUN HOLDS EACH STATE: " + Object.entries(NAMES).map(([k, v]) => k + " " + v.t).join(", "));
-NAMES.thin = (() => { const x = plain({ card: NAMES.quiet.card, hist: NAMES.quiet.hist }); x.card.panels.context.candles = x.card.panels.context.candles.slice(-150); const raw = rawOf(x); return { t: NAMES.quiet.t, ...x, raw, q: analogue(raw) }; })();
-ok(NAMES.thin.q.status === "thin" && NAMES.thin.q.eligible < 100, "a record of 150 sessions is too short to compare");
-
-const least = (q) => Math.floor(Math.min(...q.worth) + 1e-9);
-const count = (n, w) => n + " " + w + (n === 1 ? "" : "s");
-function wantStory({ q }) {
-  const now = dayOf(q.today ? q.today.day : "2026-01-01");
-  if (q.status === "thin") return ["Too few sessions to compare.", `${q.eligible} of the 100 needed have ten sessions after them.`];
-  if (q.status === "none") {
-    const near = q.cases.slice().sort((a, b) => a.far - b.far)[0], z = q.today.scaled.map((v) => (v === null ? -1 : Math.abs(v))), worst = MEASURES[z.indexOf(Math.max(...z))];
-    const what = { r1: "its last session", r5: "its last 5 sessions", r21: "its last 21 sessions", vol: "its volatility", high: "its distance from the high", gamma: "dealer gamma", premium: "net premium", putcall: "put to call volume", interest: "the change in open interest" }[worst];
-    return [`No close match since ${dayOf(q.from)}.`, (near ? `The nearest, ${dayOf(near.day)}, is ${pct(near.far, 0)} of an ordinary distance away.` : "Every session is further off than an ordinary one.") + ` What sets ${now} apart: ${what}.`];
-  }
-  const found = `${count(q.cases.length, "session")} since ${dayOf(q.from)} looked like ${now}.`, worth = `They count as ${count(least(q), "separate case")}.`;
-  if (!q.finding) return ["No different from any other day.", found + " " + worth];
-  const j = H.indexOf(q.finding.horizon);
-  return [`The ${j ? H[j] + " sessions" : "session"} after ran ${q.finding.up ? "stronger" : "weaker"} than usual.`, `${found} They did better than ${pct(q.beat[j], 0)} of ordinary sessions. ${worth} Chance alone does this ${pct(q.p, 1)} of the time.`];
-}
-
-function figuresOf({ raw, q }, i) {
-  const { days, closes, hist } = raw, ch = (n) => closes[i] / closes[i - n] - 1;
-  const r = Array.from({ length: 21 }, (_, k) => Math.log(closes[i - k] / closes[i - k - 1])), m = r.reduce((a, b) => a + b, 0) / 21, sd = Math.sqrt(r.reduce((a, v) => a + (v - m) ** 2, 0) / 20);
-  const out = [pct(ch(1), 1, true), pct(ch(5), 1, true), pct(ch(21), 1, true), pct(closes[i] / Math.max(...closes.slice(i - 62, i + 1)) - 1, 1, true), pct(sd * Math.sqrt(252), 0)];
-  if (!hist) return out;
-  const at = (key, d) => { const k = hist.days.indexOf(d); return k < 0 || !hist[key] ? null : hist[key][k]; };
-  const g = at("g", days[i]), past = days.slice(Math.max(0, i - 251), i + 1).map((d) => at("g", d)).filter((v) => v !== null);
-  out.push(g === null || q.left.includes("gamma") ? null : pct((past.filter((v) => v < g).length + past.filter((v) => v <= g).length) / 2 / past.length, 0));
-  out.push(null);
-  out.push(at("pc", days[i]) === null ? null : formatFixed(at("pc", days[i]), { dp: 2 }));
-  const a = at("oi", days[i]), b = at("oi", days[i - 1]);
-  out.push(a === null || b === null ? null : pct(a / b - 1, 1, true));
-  return out;
-}
-
+const plain = (v) => JSON.parse(JSON.stringify(v === undefined ? null : v)), same = (a, b) => JSON.stringify(plain(a)) === JSON.stringify(plain(b));
+const once = (src, from, to) => { const n = src.split(from).length - 1; if (n !== 1) throw new Error("planted build did not apply: " + JSON.stringify(from.slice(0, 70)) + " matched " + n + " times"); return src.replace(from, () => to); };
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], dayOf = (d) => MONTHS[+d.slice(5, 7) - 1] + " " + +d.slice(8, 10);
+const pct = (v, dp, plus) => formatFixed(v, { dp, shift: 2, suffix: "%", plus: !!plus }), px = (v, dp) => formatFixed(v, { dp }), many = (n, w) => n + " " + w + (n === 1 ? "" : "s");
+const DASH = "\u2014", H = [1, 5, 10], near = (a, b, e) => Math.abs(a - b) <= e;
 const F = bootUI().F;
-const context = (extra = {}) => { const ctx = { Math, Number, Array, Object, String, Date, JSON, Map, Set, Promise, WeakMap, Float64Array, Int32Array, ...extra }; ctx.globalThis = ctx; vm.createContext(ctx); return ctx; };
+const words = (t) => String(t).split(/(?<=[.!?;]) /).every((x) => x.trim().split(/\s+/).length <= 14);
+
+function middleOf(v) { const s = v.slice().sort((a, b) => a - b), n = s.length; return n % 2 ? s[n >> 1] : (s[(n >> 1) - 1] + s[n >> 1]) / 2; }
+
+function nameOf(t, over = {}) {
+  const card = plain(over.card || emitted("card-" + t)), hist = over.hist === undefined ? emitted("hist-" + t) : over.hist, cardX = over.cardX === undefined ? emitted("card-x-" + t) : over.cardX;
+  const rows = card.panels.context.candles, days = rows.map((k) => k[0]), closes = rows.map((k) => k[4]), breaks = new Set((card.panels.context.breaks || []).map((b) => b.date));
+  const step = closes.map((c, i) => (i && !breaks.has(days[i]) && !breaks.has(days[i - 1]) ? Math.log(c / closes[i - 1]) : null));
+  const typical = (i) => { const v = step.slice(Math.max(0, i - 251), i + 1).filter((r) => r !== null), m = middleOf(v); return 1.4826 * middleOf(v.map((r) => Math.abs(r - m))); };
+  const events = (((cardX || {}).earnings || {}).events || []), on = new Map();
+  for (const [d, when] of events) {
+    if (d < days[0]) continue;
+    const i = days.findIndex((x) => x >= d);
+    if (i < 0) continue;
+    const day = days[i] === d ? i + 1 : i;
+    if (when !== "postmarket") on.set(i, d);
+    if (when !== "premarket" && day < days.length) on.set(day, d);
+  }
+  const windows = (n) => { const out = []; for (let i = 0; i + n < days.length; i++) { let whole = true, report = false; for (let k = i; k <= i + n; k++) { if (breaks.has(days[k])) whole = false; if (k > i && on.has(k)) report = true; } if (whole) out.push({ i, from: days[i], to: days[i + n], move: closes[i + n] / closes[i] - 1, report }); } return out; };
+  const next = ((cardX || {}).earnings || {}).next, q = analogue(sessionsOf(card, hist && hist.dd ? hist : null));
+  return { t, card, hist, cardX, days, closes, breaks, step, typical, on, windows, next: next && Number.isFinite(next.sessions) ? next.sessions : null, q, priced: pricedOf(card), now: typical(days.length - 1) };
+}
+
+function normal(x) {
+  let term = x, sum = x;
+  for (let k = 1; k < 400 && Math.abs(term) > 1e-17; k++) { term *= (x * x) / (2 * k + 1); sum += term; }
+  return 0.5 + sum * Math.exp((-x * x) / 2) / Math.sqrt(2 * Math.PI);
+}
+
+function pricedOf(card) {
+  const eng = card.engine;
+  if (!eng || !Array.isArray(eng.expiries)) return [];
+  return eng.expiries.map((e) => {
+    const gate = e.smile && e.forward ? smileGate(e.smile) : { state: "none" };
+    if (e.sessions < 3 || !(gate.sound || gate.state === "flat")) return null;
+    const sl = sliceFromSummary(e), call = (K) => { const k = Math.log(K / sl.F), w = sliceVolK(sl, k) ** 2 * sl.T, r = Math.sqrt(w), d1 = (-k + w / 2) / r; return sl.F * normal(d1) - K * normal(d1 - r); };
+    const under = (K) => { const d = sl.F * 2e-5; return 1 + (call(K + d) - call(K - d)) / (2 * d); };
+    const at = (u) => { let lo = eng.spot * 0.3, hi = eng.spot * 2.6; for (let i = 0; i < 46; i++) { const m = (lo + hi) / 2; if (under(m) < u) lo = m; else hi = m; } return (lo + hi) / 2; };
+    return { expiry: e.expiry, sessions: e.sessions, sd: (at(0.8413) - at(0.1587)) / 2 / eng.spot };
+  }).filter(Boolean);
+}
+const tells = (said, v, dp, sign = "") => [1 - 2e-4, 1, 1 + 2e-4].some((k) => said === sign + pct(v * k, dp));
+const horizonOf = (list, n) => { const l = list.slice().sort((a, b) => a.sessions - b.sessions); if (!l.length) return null; if (n <= l[0].sessions) return l[0].sd * Math.sqrt(n / l[0].sessions); for (let i = 1; i < l.length; i++) if (n <= l[i].sessions) { const a = l[i - 1], b = l[i], u = (n - a.sessions) / (b.sessions - a.sessions); return Math.sqrt(a.sd ** 2 + u * (b.sd ** 2 - a.sd ** 2)); } const e = l[l.length - 1]; return e.sd * Math.sqrt(n / e.sessions); };
+const shownOf = (q) => { const by = new Map(q.cases.map((c) => [c.i, { ...c, counted: true }])); for (const c of q.near) if (!by.has(c.i)) by.set(c.i, c); return [...by.values()].sort((a, b) => a.i - b.i); };
+
+const context = () => { const ctx = { Math, Number, Array, Object, String, Date, JSON, Map, Set, Promise, WeakMap, RegExp, Float64Array }; ctx.globalThis = ctx; vm.createContext(ctx); return ctx; };
 const load = (src) => { const ctx = context(); vm.runInContext(src, ctx); return ctx.__DaysTest; };
-const PURE = text(SCRIPT);
+const PURE = file(SCRIPT), X = nameOf(T);
+ok(X.q.status === "ok" && X.q.cases.length >= 8 && X.priced.length >= 3 && X.on.size >= 3, "the dry run's " + T + " has near sessions, priced expiries and reports");
 
-function copyBattery(D) {
-  const bad = [];
-  const rule = (name, pass) => { if (pass !== true) bad.push(name); };
-  for (const k of ["quiet", "fund"]) {
-    const x = NAMES[k], got = plain(D.inputOf(x.card, x.hist));
-    rule(`${k}: THE PAGE HANDS THE READER THE RECORD AS IT IS: days, closes, splits and each history series in its own units`, same(got.days, x.raw.days) && same(got.closes, x.raw.closes) && same(got.breaks, x.raw.breaks) && (x.raw.hist ? same(got.hist.days, x.raw.hist.days) && ["g", "np", "pc", "oi"].every((s) => got.hist[s].every((v, i) => (v === null) === (x.raw.hist[s][i] === null) && (v === null || Math.abs(v - x.raw.hist[s][i]) <= 1e-9 * Math.max(1, Math.abs(v))))) : got.hist === null));
-  }
-  rule("a history whose series is not its days' length is no series", (() => { const x = NAMES.quiet, h = plain(x.hist); h.gex.g.x.pop(); const got = plain(D.inputOf(x.card, h)); return got.hist.g === null && Array.isArray(got.hist.np); })());
-  rule("a card with no candles and a row with no close hand over nothing to read", (() => { const x = plain(NAMES.quiet.card); x.panels.context.candles[3][4] = null; return plain(D.inputOf(x, null)).days.length === NAMES.quiet.raw.days.length - 1 && plain(D.inputOf({ panels: {} }, null)).days.length === 0; })());
-  for (const k of ["quiet", "found", "none", "fund", "thin"]) {
-    const s = D.story(NAMES[k].q, F), w = wantStory(NAMES[k]);
-    rule(`${k}: the finding and its reason are said as they stand`, s.head === w[0] && s.lines.join(" ") === w[1]);
-    rule(`${k}: no sentence runs past fourteen words`, [s.head, ...s.lines].join(" ").split(/(?<=[.!?]) /).every((t) => t.trim().split(/\s+/).length <= 14));
-  }
-  const up = { ...NAMES.found.q, finding: { horizon: 10, up: true }, beat: [0.5, 0.52, 0.64], p: 0.021 };
-  rule("a stronger ten sessions is told as such", D.story(up, F).head === "The 10 sessions after ran stronger than usual." && D.story(up, F).lines[1] === "They did better than 64% of ordinary sessions." && / Chance alone does this 2\.1% of the time\.$/.test(D.story(up, F).lines[2]));
-  rule("a record with a gap at its end is not compared", D.story({ status: "unread" }, F).head === "This session cannot be compared.");
+function battery(D) {
+  const bad = [], rule = (name, pass) => { if (pass !== true) bad.push(name); }, rng = makeRng("days:words"), q = X.q;
+  rule("the page holds the leaf's measures and horizons", same(plain(D.ORDER), MEASURES) && same(plain(D.HORIZONS), ANALOGUE.HORIZONS) && same(D.MEASURES.map((m) => m[0]).slice().sort(), MEASURES.slice().sort()));
 
-  const x = NAMES.quiet, input = D.inputOf(x.card, x.hist), order = ["r1", "r5", "r21", "high", "vol", "gamma", "premium", "putcall", "interest"];
-  for (const [name, c] of [["the last session", { ...x.q.today, typical: x.q.typical }], ["a case", x.q.cases[2]]]) {
-    const i = x.raw.days.indexOf(c.day), want = figuresOf(x, i), got = order.map((id) => D.figure(id, c, input, F));
-    rule(`WHAT WAS KNOWN on ${name} is worked from the closes and the history alone`, want.every((v, k) => (order[k] === "premium" ? got[k] === F.money(x.raw.hist.np[x.raw.hist.days.indexOf(c.day)], true) : got[k] === v)));
-  }
+  const two = [{ sessions: 20, sd: 0.09 }, { sessions: 5, sd: 0.05 }, { sessions: 8, sd: null }];
+  rule("THE PRICED MOVE BETWEEN TWO EXPIRIES grows with their variance, and with time beyond them", [[5, 0.05], [20, 0.09], [10, Math.sqrt(0.0025 + (0.0081 - 0.0025) / 3)], [1, 0.05 * Math.sqrt(1 / 5)], [40, 0.09 * Math.SQRT2]].every(([n, v]) => near(D.impliedAt(two, n), v, 1e-12)) && D.impliedAt([], 5) === null && D.impliedAt(two, 0) === null);
+  rule("the sheet opens on the expiry nearest five sessions away", D.opening([{ sessions: 3 }, { sessions: 4 }, { sessions: 9 }]) === 1 && D.opening([{ sessions: 38 }, { sessions: 18 }]) === 1 && D.opening([]) === -1);
 
-  for (const [w, h] of [[960, 260], [340, 220], [1700, 460]]) {
-    const L = D.layout(x.q, { width: w, height: h }), flat = [...L.cases, L.now, L.usual, L.middle, ...L.bands].flat();
-    rule(`${w} wide: every path lies inside the plot, today on its middle line`, flat.every(([a, b]) => a >= L.x0 - 1e-6 && a <= L.x1 + 1e-6 && b >= L.y0 - 1e-6 && b <= L.y1 + 1e-6) && Math.abs(L.mid - (L.x0 + L.x1) / 2) < 1e-9 && Math.abs(L.x(10) - L.x1) < 1e-9 && Math.abs(L.x(-10) - L.x0) < 1e-9);
-    const did = (i, n, typical) => Array.from({ length: n - -10 + 1 }, (_, k) => [L.x(k - 10), L.y(Math.log(x.raw.closes[i + k - 10] / x.raw.closes[i]) / typical)]), at = (got, want) => got.length === want.length && got.every((p, k) => Math.abs(p[0] - want[k][0]) < 1e-9 && Math.abs(p[1] - want[k][1]) < 1e-6);
-    rule(`${w} wide: each path runs from ten sessions before to ten after, as the closes did`, x.q.cases.every((c, k) => at(L.cases[k], did(x.raw.days.indexOf(c.day), 10, c.typical))) && at(L.now, did(x.raw.days.length - 1, 0, x.q.typical)));
-    const pair = (off) => { const E = D.layout({ ...x.q, middle: x.q.middle.map((_, k) => x.q.fan[2][21 + k] + off) }, { width: w, height: h }).ends; return Math.abs(E[0].at - E[1].at) >= 12.99 && (E[0].at < E[1].at) === (off > 0); };
-    rule(`${w} wide: the two end labels never touch and keep their order`, L.ends.length === 2 && Math.abs(L.ends[0].at - L.ends[1].at) >= 12.99 && pair(0.02) && pair(-0.02));
-    rule(`${w} wide: a lopsided year still has three steps on its scale`, Array.from({ length: 576 }, (_, i) => [-0.7 * (1 + (i % 24)), 0.6 * (1 + Math.floor(i / 24))]).every(([a, b]) => { const flat = x.q.fan.map((v) => v.map(() => 0)), one = { ...x.q.cases[0], path: x.q.cases[0].path.map((_, k) => (k === 25 ? a : k === 26 ? b : 0)) }, t = D.layout({ ...x.q, fan: flat, cases: [one], today: { ...x.q.today, path: x.q.today.path.map(() => 0) }, middle: null }, { width: w, height: h }).ticks; return t.length >= 3 && t.length <= 16 && t.includes(0); }));
-    rule(`${w} wide: the steps are round, with zero among them`, L.ticks.length >= 3 && L.ticks.includes(0) && L.ticks.every((v, i, a) => !i || Math.abs(v - a[i - 1] - (a[1] - a[0])) < 1e-9));
-    const T = D.timeline(x.q, input, w), xs = T.marks.map((m) => m.x);
-    rule(`${w} wide: THE MARKS STAND ON THEIR OWN DATES, taller when nearer`, xs.every((v, i) => (!i || v > xs[i - 1]) && Math.abs(v - (T.x0 + ((x.q.cases[i].i - x.raw.days.indexOf(x.q.from)) / (x.raw.days.length - 1 - x.raw.days.indexOf(x.q.from))) * (T.x1 - T.x0))) < 1e-6) && T.marks.every((a, i) => T.marks.every((b, j) => (x.q.cases[i].weight > x.q.cases[j].weight ? a.h > b.h : true))) && Math.abs(T.today - T.x1) < 1e-9);
-    rule(`${w} wide: the months are far enough apart to read`, T.months.every((m, i, a) => !i || m.x - a[i - 1].x >= 25.9));
-  }
-  rule("a measure's mark stays on its track", D.place(0) === 0.5 && D.place(4) === 1 && D.place(-9) === 0 && D.place(2) === 0.75);
-  rule("what sets a session apart is its furthest measure", D.apart({ today: { scaled: [0.1, -0.4, null, 1.2, -3.1, null, null, null, 0.2] } })[0] === "high");
+  const day = dayOf(q.today.day), v = (over) => plain(D.verdict({ ...q, ...over }, F));
+  rule("the heading counts the nearest and says since when", v({}).head === "The " + q.cases.length + " nearest sessions since " + dayOf(q.from) + "." && v({}).lines[0] === "Six or more apart; moves at today\u2019s typical day, " + pct(Math.expm1(X.now), 1) + ".");
+  rule("a short record says how many sessions it has of the hundred it needs", v({ status: "thin", eligible: 41 }).head === "Too few sessions to compare." && v({ status: "thin", eligible: 41 }).lines[0] === "41 of the 100 needed have ten sessions after them.");
+  const odd = { ...q.today, scaled: MEASURES.map((_, i) => (i === 3 ? -3.4 : 0.6)) };
+  rule("WITH NOTHING CLOSE it says so and names what sets the day apart", v({ status: "none", today: odd }).head === "No session since " + dayOf(q.from) + " is close enough." && v({ status: "none", today: odd }).lines.join() === "What sets " + day + " apart: its volatility.");
+  rule("a session with a gap behind it is not compared", v({ status: "unread", today: null }).head === "This session cannot be compared.");
+
+  const night = { day: q.today.day, read: 783, named: 0, mine: null }, f = (over, n) => plain(D.finding({ ...q, ...over }, n, F)), found = { finding: { horizon: 5, up: true }, p: 0.031 };
+  rule("NO DIFFERENCE IS SAID AS WHAT THE YEAR CAN SHOW, with the night's count beside it", f({}, night).head === "No difference this year can show." && f({}, night).count === "None tonight among 783 names." && f({}, night).p === null && f({}, night).named === false);
+  rule("A DIFFERENCE BY ITSELF IS NEVER CALLED A FINDING once the names are read together", f(found, { ...night, named: 2 }).named === false && f(found, { ...night, named: 2 }).head === "A difference by itself, not once 783 names are read together." && f(found, { ...night, named: 2 }).count === "2 tonight among 783 names." && f(found, { ...night, named: 2 }).p === "Chance alone does this 3.1% of the time.");
+  rule("with no night's count it says that the other names have not been read", f(found, null).head === "A difference by itself, not yet read against tonight\u2019s other names." && f(found, null).count === null && f({}, null).count === null);
+  rule("ANOTHER NIGHT'S COUNT IS NOT TOLD AS TONIGHT'S", f({}, { ...night, day: "2026-01-02" }).count === null && f(found, { ...night, day: "2026-01-02", mine: [5, 1, 0.0001] }).named === false);
+  rule("A NAMED DIFFERENCE says its horizon, its side and its chance", (() => { const g = f(found, { ...night, named: 3, mine: [5, 0, 0.0002] }), h1 = f(found, { ...night, named: 1, mine: [1, 1, 0.0002] }); return g.named && g.up === false && g.horizon === 5 && g.head === "The 5 sessions after ran weaker than an ordinary one." && g.p === "Chance alone does this 0.02% of the time." && g.count === "3 tonight among 783 names, this one included." && h1.head === "The session after ran stronger than an ordinary one."; })());
+  rule("a short record has no verdict", D.finding({ ...q, status: "none" }, night, F) === null);
+
+  const sample = Array.from({ length: 178 }, () => rng.normal() * 0.02 + 0.003), sorted = sample.slice().sort((a, b) => a - b), mean = sample.reduce((a, b) => a + b, 0) / 178, sd = Math.sqrt(sample.reduce((a, b) => a + (b - mean) ** 2, 0) / 177), at = (u) => sorted[Math.min(177, Math.floor(u * 178))], band = 0.9 * Math.min(sd, (at(0.75) - at(0.25)) / 1.349) * 178 ** -0.2;
+  rule("the grey half is a density of every session, by its definition", plain(D.density(sample, -0.09, 0.09, 40)).every(([x, d]) => near(d, sample.reduce((a, s) => a + Math.exp(-0.5 * ((x - s) / band) ** 2), 0) / (178 * band * Math.sqrt(2 * Math.PI)), 1e-9)));
+  const pts = Array.from({ length: 60 }, () => ({ y: rng.uniform() * 90 })), placed = plain(D.swarm(pts, 3));
+  rule("NO DOT HIDES ANOTHER, and each stands as near its axis as it can", placed.length === 60 && placed.every((a, i) => placed.every((b, j) => i === j || Math.abs(a.off - b.off) > 5.9 || Math.abs(a.y - b.y) >= 6 - 1e-9) && (a.off === 0 || placed.some((b) => near(b.off, a.off - 6, 1e-9) && Math.abs(b.y - a.y) < 6))));
+
+  const moved = [...X.on].sort((a, b) => a[0] - b[0]).map(([i, d]) => ({ on: X.days[i], said: d })), ahead = (days, i, list) => { const r = list.map((m) => [days.indexOf(m.on) - i, m]).filter(([k]) => k > 0 && k <= 10).sort((a, b) => a[0] - b[0])[0]; return r ? { after: r[0], on: r[1].on, said: r[1].said } : null; };
+  const seen = { ...q, cases: plain(D.marked(q.cases, X.days, moved, ahead)), near: plain(D.marked(q.near, X.days, moved, ahead)) }, G = D.halves(seen, X.priced, { width: 800, height: 520 }), shown = shownOf(q);
+  const y = (m) => G.y1 - ((m - G.lo) / (G.hi - G.lo)) * (G.y1 - G.y0);
+  rule("EVERY NEAR SESSION STANDS AT WHAT FOLLOWED IT, at today's typical day, at every horizon", G.cols.every((c, j) => c.dots.length === shown.length && c.dots.every((d) => { const s = shown[d.k], m = Math.expm1(Math.log(X.closes[s.i + H[j]] / X.closes[s.i]) / X.typical(s.i) * X.now); return near(d.y, y(m), 1e-6) && d.x < c.x && d.counted === (s.counted === true); })));
+  rule("a dot is ringed only when a report fell inside its own horizon", G.cols.every((c, j) => c.dots.every((d) => { const s = shown[d.k]; let hit = false; for (let k = 1; k <= H[j]; k++) if (X.on.has(s.i + k)) hit = true; return d.report === hit; })) && G.cols[2].dots.some((d) => d.report));
+  const all = X.days.map((_, i) => i).filter((i) => i >= X.days.indexOf(q.from) && i + 10 < X.days.length);
+  rule("THE GREY TICK IS THE MIDDLE OF EVERY SESSION, and the grey half ends where the year does", all.length === q.eligible && G.cols.every((c, j) => { const m = all.map((i) => Math.expm1(Math.log(X.closes[i + H[j]] / X.closes[i]) / X.typical(i) * X.now)), ys = c.year.map((p) => p[1]); return near(c.usual, middleOf(m), 1e-9) && near(Math.max(...ys), y(Math.min(...m)), 1e-6) && near(Math.min(...ys), y(Math.max(...m)), 1e-6) && c.year.every((p) => p[0] >= c.x - 1e-9 && p[0] <= c.x + c.half + 1e-9); }));
+  rule("the brackets are the priced move at that horizon", G.cols.every((c, j) => near(c.implied, horizonOf(X.priced, H[j]), 1e-9)));
+  rule("every step of the scale is one, two or five", [0.003, 0.011, 0.04, 0.07, 0.6].map((s) => Number(D.niceStep(s).toPrecision(6))).join() === "0.005,0.02,0.05,0.1,1" && plain(G.ticks).every((t) => near(t / G.step, Math.round(t / G.step), 1e-9)));
+
+  const W5 = X.windows(5).map((w) => ({ ...w, at: w.i + 5 })), L = D.yearLine(W5, 0.03, { width: 600, height: 140 });
+  rule("the year's line places every window in time and size, and its band is the priced move", near(L.y(0.03), L.up, 1e-9) && near(L.y(-0.03), L.down, 1e-9) && near(L.x(W5[0].at), 1.5, 1e-9) && near(L.x(W5[W5.length - 1].at), 598.5, 1e-9) && L.runs.flat().length === W5.length && L.beyond === W5.filter((w) => Math.abs(w.move) > 0.03).length && L.most.move === Math.max(...W5.map((w) => w.move)) && L.least.move === Math.min(...W5.map((w) => w.move)));
+  rule("a stretch with a report inside is marked once", (() => { let n = 0; W5.forEach((w, i) => { if (w.report && !(i && W5[i - 1].report && W5[i - 1].at === w.at - 1)) n++; }); return n > 0 && L.held.length === n; })());
+  const torn = W5.filter((_, i) => i < 90 || i > 99);
+  rule("no line is drawn over windows that are missing", D.yearLine(torn, 0.03, { width: 600, height: 140 }).runs.length === 2);
+  rule("the names of the months never touch", L.months.every((m, i) => !i || m.x - L.months[i - 1].x >= 33));
+  const label = (w) => D.berth(L, w, 38, 0, 600), free = (w) => { const b = label(w); if (!b) return true; const x0 = b.anchor === "start" ? b.x : b.x - 38, x1 = x0 + 38; return x0 >= 0 && x1 <= 600 && !W5.some((p, i) => { if (!i || p.at !== W5[i - 1].at + 1) return false; const a = [L.x(W5[i - 1].at), L.y(W5[i - 1].move)], c = [L.x(p.at), L.y(p.move)]; return c[0] > x0 && a[0] < x1 && Math.max(a[1], c[1]) > b.y - 9 && Math.min(a[1], c[1]) < b.y + 2; }); };
+  rule("a figure on the line never lies on it", W5.every(free) && W5.some((w) => label(w)));
+
+  const c = q.cases[0], said = D.spoken(c, F);
+  rule("a near session is read out with what followed it", said === dayOf(c.day) + ": " + pct(c.change[0], 1, true) + " after one session, " + pct(c.change[1], 1, true) + " after 5 sessions and " + pct(c.change[2], 1, true) + " after 10 sessions." && D.spoken({ ...c, report: { said: "2026-04-29" } }, F) === said + " It crosses the Apr 29 report.");
+  rule("WHY A NEAR SESSION IS NOT COUNTED is its own reason", D.aside({ far: 0.414, counted: true }, F) === "0.41 \u00d7 the usual distance" && D.aside({ far: 1.02, counted: false, why: "far" }, F) === "1.02 \u00d7 the usual distance, too far to count" && D.aside({ far: 0.3, counted: false, why: "beside" }, F) === "0.30 \u00d7 the usual distance, beside a counted one");
+  rule("a window is read out with its days, its move and its side of the priced one", D.window1({ from: "2026-04-01", to: "2026-04-09", move: 0.052, report: true }, 0.05, F) === "Apr 1 to Apr 9: +5.2%, beyond, with a report." && D.window1({ from: "2026-04-01", to: "2026-04-09", move: -0.05, report: false }, 0.05, F) === "Apr 1 to Apr 9: \u22125.0%, inside.");
+  const flows = ["gamma", "premium", "putcall"];
+  rule("a name without its options history says which kind of without", D.lack({ left: [] }, null, F) === null && D.lack({ left: flows.slice(1) }, null, F) === null && D.lack({ left: flows }, { failed: true }, F).again === true && /could not be read/.test(D.lack({ left: flows }, { failed: true }, F).text) && D.lack({ left: flows }, { off: "2026-08-20" }, F).text === "Its options history ends Aug 20, so prices alone are compared." && D.lack({ left: flows }, { status: "absent" }, F).again === false && /No options history is on record/.test(D.lack({ left: flows }, { status: "absent" }, F).text));
+  rule("a measure's place on its track is held to the track", D.place(0) === 0.5 && D.place(9) === 1 && D.place(-9) === 0 && near(D.place(1), 0.625, 1e-12));
+  const told = [v({}), v({ status: "thin", eligible: 41 }), v({ status: "none", today: odd }), v({ status: "unread", today: null })].flatMap((x) => [x.head, ...x.lines]).concat([f({}, night), f(found, night), f(found, null), f(found, { ...night, named: 3, mine: [5, 0, 0.0002] })].flatMap((x) => [x.head, x.count, x.p].filter(Boolean)), [{ failed: true }, { off: "2026-08-20" }, null].map((h) => D.lack({ left: flows }, h, F).text));
+  rule("no sentence runs past fourteen words", told.every(words));
   return bad;
 }
-
 {
-  const ctx = context();
-  vm.runInContext(text(BUNDLE), ctx);
-  for (const k of ["quiet", "found", "none", "fund"]) ok(same(ctx.FlowsQuant.analogue.analogue(NAMES[k].raw), NAMES[k].q), `THE BUNDLE IS THE LEAF: ${NAMES[k].t} reads the same to the last digit`);
-  ok(same(analogue(NAMES.quiet.raw), NAMES.quiet.q) && NAMES.quiet.q.p === analogue(NAMES.quiet.raw).p, "and a second reading of one record gives the same chance");
+  const bad = battery(load(PURE));
+  assert.deepEqual(bad, [], "the page's own reading breaks a rule: " + bad.join(" | "));
+  checks += 34;
 }
-eq(copyBattery(load(PURE)), [], "THE MODULE'S OWN ARITHMETIC: every rule holds");
 for (const [name, from, to] of [
-  ["a history read without its scale", "v * f : null", "v : null"],
-  ["the days of a history off by one", "t0 + d * 864e5", "t0 + (d + 1) * 864e5"],
-  ["opens taken for closes", "closes: rows.map((k) => k[4])", "closes: rows.map((k) => k[1])"],
-  ["volatility left unannualised", "* c.typical * Math.sqrt(252)", "* c.typical"],
-  ["a change of open interest against the same day", 'at("oi", input.days[i - 1])', 'at("oi", input.days[i])'],
-  ["moves printed in typical days", "F.pct(Math.expm1(v * c.typical), 1, true)", "F.pct(v / 100, 1, true)"],
-  ["the count given without what it is worth", 'const least = (q) => Math.floor(Math.min(...q.worth) + 1e-9);', "const least = (q) => q.cases.length;"],
-  ["a finding told the wrong way round", 'q.finding.up ? "stronger" : "weaker"', 'q.finding.up ? "weaker" : "stronger"'],
-  ["the best horizon confused with the first", "j = HORIZONS.indexOf(n)", "j = 0"],
-  ["the furthest case called the nearest", "q.cases.reduce((a, c) => (a === null || c.far < a.far ? c : a), null)", "q.cases.reduce((a, c) => (a === null || c.far > a.far ? c : a), null)"],
-  ["paths drawn from the first session of the month before", "path.slice(path.length - 1 - 2 * SPAN)", "path.slice(0, 2 * SPAN + 1)"],
-  ["a scale with two steps on it", "while (Math.floor(hi / gap) - Math.ceil(lo / gap) < 2) gap = niceStep(gap * 0.45);", ""],
-  ["end labels left where they fall", "if (ends.length === 2 && Math.abs(ends[0].y - ends[1].y) < 13) {", "if (false) {"],
-  ["marks spaced by their order", "marks: q.cases.map((c) => ({ x: x(c.i)", "marks: q.cases.map((c, i) => ({ x: x0 + (i / q.cases.length) * (x1 - x0)"],
-  ["marks shorter when nearer", "GEO.STEM + c.weight *", "GEO.STEM + (1 - c.weight) *"],
+  ["a priced move laid between expiries in a straight line", "return Math.sqrt(a.sd * a.sd * (1 - u) + b.sd * b.sd * u);", "return a.sd * (1 - u) + b.sd * u;"],
+  ["the first expiry's move told for every horizon", "if (!a || b.sessions === n) return b.sd * Math.sqrt(n / b.sessions);", "if (!a || b.sessions === n) return b.sd;"],
+  ["the sheet opened on the nearest expiry", "Math.abs(e.sessions - WANT) < Math.abs(list[b].sessions - WANT)", "e.sessions < list[b].sessions"],
+  ["A DIFFERENCE BY ITSELF CALLED A FINDING", 'if (q.finding) return { named: false, head: read ? "A difference by itself, not once "', 'if (q.finding) return { named: true, up: q.finding.up, horizon: q.finding.horizon, head: read ? "A difference by itself, not once "'],
+  ["LAST NIGHT'S COUNT TOLD AS TONIGHT'S", "const read = night && night.day === q.today.day && night.read > 0 ? night : null", "const read = night && night.read > 0 ? night : null"],
+  ["no difference told as a fact about the name", '"No difference this year can show."', '"No different from any other day."'],
+  ["a near session beside a counted one told as too far", 'beside: ", beside a counted one"', 'beside: ", too far to count"'],
+  ["what followed drawn at its own typical day", "const t = q.typical, move = (v) => Math.expm1(v * t)", "const t = q.cases[0].typical, move = (v) => Math.expm1(v * t)"],
+  ["a report ten sessions on ringed at one", "shown[i].report.after <= n)", "shown[i].report.after <= 10)"],
+  ["the mean of the year told as its middle", "usual: m % 2 ? sorted[m >> 1] : (sorted[(m >> 1) - 1] + sorted[m >> 1]) / 2", "usual: sorted.reduce((p, r) => p + r, 0) / m"],
+  ["dots laid over each other", "while (kept.some((k) => Math.abs(k.off - off) < 1e-9 && Math.abs(k.y - p.y) < 2 * r)) off += 2 * r;", ""],
+  ["the grey half drawn with a bandwidth of its own", "h = 0.9 * Math.min(sd, iqr > 0 ? iqr : sd) * v.length ** -0.2 || 0.1", "h = 0.4 * Math.min(sd, iqr > 0 ? iqr : sd) * v.length ** -0.2 || 0.1"],
+  ["a line drawn across missing windows", "if (r && w.at === r[r.length - 1].at + 1) r.push(w); else runs.push([w]);", "if (r) r.push(w); else runs.push([w]);"],
+  ["a figure laid over the line", "&& !hit(s[2])).map(", ").map("],
+  ["the band drawn at the largest window", "up: y(sd), down: y(-sd)", "up: y(top), down: y(low)"],
+  ["the report a window crossed left out when it is read out", '(c.report ? " It crosses the " + F.day(c.report.said) + " report." : "")', '""'],
+  ["a failed history told as none on record", "if (hist && hist.failed) return", "if (hist && hist.never) return"],
+  ["what sets the day apart taken from the first measure", "Math.abs(v) > Math.abs(q.today.scaled[best])", "false"],
 ]) {
   let bad;
-  try { bad = copyBattery(load(once(PURE, from, to))); } catch (e) { if (/planted build/.test(e.message)) throw e; bad = ["it threw: " + e.message]; }
+  try { bad = battery(load(once(PURE, from, to))); } catch (e) { if (/planted build/.test(e.message)) throw e; bad = ["it threw: " + e.message]; }
   assert.ok(bad.length > 0 && !/^it threw/.test(bad[0]), `PLANTED, ${name}: ${bad[0] || "no rule caught it"}`);
+  if (SHOW) console.log("  planted " + name + ": " + bad[0]);
   planted++;
 }
-
-const MIME = { ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".json": "application/json", ".txt": "text/plain" };
-const NOW = Date.parse("2026-08-24T22:00:00Z");
-const PLAIN = String(FLOWS_PAGES.tickerPage({ username: "u" })), DESIGNED = FLOWS_PAGES.designShell(PLAIN, true);
-const PLANTS = [
-  ["the module read before it is opened", ["quiet"], { [TICKER]: (s) => once(s, 'UI.defer("days", { when: "visible", el: host, label: "The comparison" })', 'UI.defer("days")') }],
-  ["the first case open at first, not the nearest", ["quiet"], { [SCRIPT]: (s) => once(s, "near = cases.reduce((a, c, i) => (a < 0 || c.far < cases[a].far ? i : a), -1)", "near = 0") }],
-  ["today's path drawn past the centre", ["quiet"], { [SCRIPT]: (s) => once(s, "now: line(now, -SPAN)", "now: line(now, 0)") }],
-  ["the bands swapped", ["quiet"], { [SCRIPT]: (s) => once(s, "bands: [[0, 4], [1, 3]]", "bands: [[1, 3], [0, 4]]") }],
-  ["a case drawn under another's date", ["quiet"], { [SCRIPT]: (s) => once(s, 's("polyline", { class: "dy-hot", points: points(L.cases[i]) }, gHot);', 's("polyline", { class: "dy-hot", points: points(L.cases[(i + 1) % L.cases.length]) }, gHot);') }],
-  ["the column of the open case not redrawn", ["quiet"], { [SCRIPT]: (s) => once(s, 'm.was.textContent = c ? figure(m.id, c, api.input, F) || DASH : "";', 'if (!m.was.textContent) m.was.textContent = c ? figure(m.id, c, api.input, F) || DASH : "";') }],
-  ["the usual printed as the middle", ["quiet"], { [SCRIPT]: (s) => once(s, "percent(q.usual[j])", "percent(q.middle[n])") }],
-  ["a table with its last case cut", ["quiet"], { [SCRIPT]: (s) => once(s, 'h("tbody", null, cases.map((c) => h("tr", null, h("th", { scope: "row" }, F.day(c.day))', 'h("tbody", null, cases.slice(1).map((c) => h("tr", null, h("th", { scope: "row" }, F.day(c.day))') }],
-  ["arrow keys that run backwards", ["quiet"], { [SCRIPT]: (s) => once(s, 'e.key === "ArrowRight" || e.key === "ArrowUp" ? Math.min(last, at + 1)', 'e.key === "ArrowRight" || e.key === "ArrowUp" ? Math.max(0, at - 1)') }],
-  ["Escape that closes the sheet under an open case", ["quiet"], { [SCRIPT]: (s) => once(s, 'if (S.sel !== null) line.setAttribute("data-esc", "first"); else line.removeAttribute("data-esc");', "") }],
-  ["labels in the page's own size", ["quiet"], { [SHEET]: (s) => once(s, "font: 11px var(--font-text);", "") }],
-  ["the picture left out of words", ["quiet"], { [SCRIPT]: (s) => once(s, 'desc.textContent = told.head + " " + told.lines.join(" ")', 'desc.textContent = "" + (told.lines.length ? "" : "")') }],
-  ["a finding with no colour on its horizon", ["found"], { [SCRIPT]: (s) => once(s, 'off ? (q.beat[j] > 0.5 ? "up" : "down") : null', "null") }],
-  ["every horizon coloured", ["found"], { [SCRIPT]: (s) => once(s, 'off ? (q.beat[j] > 0.5 ? "up" : "down") : null', 'q.beat[j] > 0.5 ? "up" : "down"') }],
-  ["a middle drawn when nothing matched", ["none"], { [SCRIPT]: (s) => once(s, "middle: q.middle ? line(q.middle, 0) : null,", "middle: line(q.middle || fan[2], 0),") }],
-  ["a fund listed with measures it does not have", ["fund"], { [SCRIPT]: (s) => once(s, "MEASURES.filter((m) => !(lack && q.left.includes(m[0])))", "MEASURES") }],
-  ["a history still on its way read as none", ["late"], { [SCRIPT]: (s) => once(s, 'if (raw.hist && raw.hist.loading) { say("Reading this name\'s year of sessions."); return; }', "") }],
-  ["a waiting module that says it is quiet", ["late"], { [TICKER]: (s) => once(s, 'ST("quiet", "The comparison loads when this module comes into view.", "Loading")', 'ST("quiet", "The comparison loads when this module comes into view.")') }],
-  ["a row of dates too short for a thumb", ["phone"], { [SHEET]: (s) => once(s, "min-width: 0; height: 44px;", "min-width: 0; height: 30px;") }],
-  ["labels that meet on a phone", ["phone"], { [SCRIPT]: (s) => once(s, "if (n > 1 || L.step > 32) s(", "if (true) s(") }],
-  ["a drawing that keeps its first width", ["page"], { [SCRIPT]: (s) => once(s, "const w = Math.round(stage.clientWidth), ht", "const w = 640, ht") }],
-  ["forced colours left to the page's own", ["forced"], { [SHEET]: (s) => once(s, "  .dy-mark.is-hot, .dy-middle { stroke: Highlight; }\n", "") }],
-  ["a drawing without its sheet", ["lost"], { [SCRIPT]: (s) => once(s, 'if (!ok) { say("This module could not load its styles. Reload the page to try again."); return; }', "") }],
-];
-for (const [name, , mutate] of PLANTS) for (const [file, build] of Object.entries(mutate)) ok(build(text(file)) !== text(file), `PLANTED, ${name}: the build applies`);
-
-const browser = await launch();
-
-async function world(x, { html = PLAIN, mutate = {}, viewport = { width: 1440, height: 900 }, touch = false, hold = false, lost = null, hash = "" } = {}) {
-  const ctx = await browser.newContext({ viewport, reducedMotion: "reduce", hasTouch: touch, isMobile: touch });
-  const page = await ctx.newPage();
-  page.setDefaultTimeout(20000);
-  const W = { page, errors: [], asked: [], open: () => {} };
-  const held = new Promise((done) => { W.open = done; }), gate = hold === true ? held : null, files = hold === "files" ? held : null;
-  page.on("pageerror", (e) => W.errors.push(String(e)));
-  await page.route("**/*", async (route) => {
-    const u = new URL(route.request().url());
-    const json = (body) => route.fulfill({ contentType: "application/json", body: JSON.stringify(body) });
-    if (u.pathname.startsWith("/assets/")) {
-      const f = path.join(ROOT, u.pathname);
-      if (/ticker-days|quant-analogue/.test(u.pathname)) { W.asked.push(u.pathname); await files; }
-      if (!fs.existsSync(f) || u.pathname === lost) return route.fulfill({ status: 404, body: "" });
-      if (mutate[u.pathname]) return route.fulfill({ contentType: MIME[path.extname(f)], body: mutate[u.pathname](fs.readFileSync(f, "utf8")) });
-      return route.fulfill({ path: f, contentType: MIME[path.extname(f)] || "application/octet-stream" });
-    }
-    if (u.pathname === "/api/flows/now") return json({ serverNow: NOW, expected: x.card.sessionDate, phase: { phase: "closed", session: x.card.sessionDate, trading: false, lastClosed: x.card.sessionDate, endsAt: null }, keys: {}, quote: null });
-    if (u.pathname === "/api/flows/hist") { await gate; return json(x.hist); }
-    if (u.pathname.startsWith("/api/flows/")) { const key = u.pathname.slice("/api/flows/".length); return json(key === "card" ? x.card : { status: "pending" }); }
-    if (u.pathname.startsWith("/flows/")) return route.fulfill({ contentType: "text/html; charset=utf-8", body: html });
-    return route.fulfill({ status: 404, body: "" });
-  });
-  await page.routeWebSocket(/\/api\/rt\/ws/, (ws) => ws.close({ code: 4011, reason: "off" }));
-  await page.clock.install({ time: new Date(NOW) });
-  await page.goto("https://example.test/flows/ticker/?t=" + x.t + hash, { waitUntil: "load" });
-  await page.waitForFunction(() => document.querySelector('#ftDock [data-mod="m-days"]'));
-  W.close = () => { W.open(); return ctx.close(); };
-  return W;
+{
+  const css = file(SHEET);
+  ok(!/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(|!important/.test(css) && !/\/\*/.test(css) && !/#[0-9a-fA-F]{6}\b/.test(PURE), "THE SHEET AND THE SCRIPT hold no colour literal, no comment and nothing forced");
+  ok(/<i hidden data-defer="days" data-src="[^"]+flows-quant-analogue\.bundle\.js\?v=\d+"><\/i>\s*<i hidden data-defer="days" data-src="[^"]+flows-ticker-days\.js\?v=\d+" data-css="[^"]+flows-ticker-days\.css\?v=\d+" id="ftDays"><\/i>/.test(PAGE) && !/<script[^>]+(flows-ticker-days|analogue)/.test(PAGE), "THE PAGE declares the comparison's own group, its reader before it, and ships no script for it");
 }
 
-const settle = (page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-const openDays = async (w) => { await w.page.click('#ftDock [data-mod="m-days"]'); await w.page.waitForFunction(() => { const m = document.getElementById("m-days"); return m && (m.querySelector(".dy") || m.querySelector(".dy-none")); }); await settle(w.page); };
+const READ = (rgbOf) => {
+  const m = document.getElementById("m-days");
+  if (!m) return null;
+  const rgb = new Function("return " + rgbOf)(), all = (s, n = m) => [...n.querySelectorAll(s)], flat = (n) => (n ? n.textContent.replace(/\s+/g, " ").trim() : null), num = (n, a) => Number(n.getAttribute(a)), vis = (n) => n.getClientRects().length > 0 && n.getBoundingClientRect().width > 1.5 && !n.closest(".visually-hidden");
+  const lum = (c) => c.map((v) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; }).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const box = m.querySelector(".ls-b") || m, r = m.getBoundingClientRect(), pic = m.querySelector(".dy-pic svg"), win = m.querySelector(".dy-win"), line = m.querySelector(".dy-wpic svg"), text = (svg) => (svg ? all("text", svg).map((t) => ({ t: t.textContent, x: num(t, "x"), y: num(t, "y"), c: t.getAttribute("class"), a: t.getAttribute("text-anchor") })) : []);
+  const inks = all("*").filter((n) => vis(n) && !n.closest("svg") && [...n.childNodes].some((k) => k.nodeType === 3 && k.textContent.trim())), ground = getComputedStyle(document.querySelector(".ft-sheet") || m).backgroundColor, under = rgb(ground), lit = lum(under);
+  const scroller = m.closest(".ft-sheet-b");
+  return {
+    say: flat(m.querySelector(".ls-say")), title: (m.querySelector(".ls-say") || {}).title || "", h2: flat(m.querySelector("h2")), tabs: all(".ls-tools .ui-seg button").map(flat), on: flat(m.querySelector('.ls-tools .ui-seg [aria-selected="true"]')), none: all(".ls-none").filter(vis).map(flat),
+    figs: all(".ls-figs > div").map((d) => [...d.children].map(flat)), soon: Boolean(m.querySelector(".dy-soon")), head: flat(m.querySelector(".dy-fill .ls-ph h3")), sub: flat(m.querySelector(".dy-fill .ls-ph span")), keys: all(".dy-k").map(flat),
+    pic: pic ? { W: pic.viewBox.baseVal.width, H: pic.viewBox.baseVal.height, label: pic.getAttribute("aria-label"), texts: text(pic), axis: all(".dy-axis", pic).map((p) => Number(/^M([\d.]+)/.exec(p.getAttribute("d"))[1])), year: all(".dy-year", pic).length, dots: all(".dy-dot", pic).map((d) => ({ k: Number(d.dataset.k), x: num(d, "cx"), y: num(d, "cy"), counted: d.dataset.counted === "1", report: d.dataset.report === "1", o: d.getAttribute("fill-opacity"), dim: d.hasAttribute("data-dim"), fill: getComputedStyle(d).fill, stroke: getComputedStyle(d).stroke })), usual: all(".dy-usual", pic).map((p) => Number(/^M[\d.]+ ([\d.]+)/.exec(p.getAttribute("d"))[1])), jaw: all(".dy-jaw", pic).map((p) => { const q = /^M[\d.]+ ([\d.]+)h6V([\d.]+)h-6$/.exec(p.getAttribute("d")); return [Number(q[1]), Number(q[2])]; }), lit: pic.querySelector(".dy-lit").childElementCount } : null,
+    near: all(".dy-near").map((b) => ({ day: b.querySelector("b").firstChild.textContent, report: flat(b.querySelector("em")), far: flat(b.querySelector("span")), move: flat(b.querySelector("i")), on: b.getAttribute("aria-pressed"), counted: b.dataset.counted, h: b.getBoundingClientRect().height })),
+    table: all(".dy-out tbody tr").map((t) => { const track = t.querySelector(".dy-track").getBoundingClientRect(), c = t.querySelector(".dy-chance").getBoundingClientRect(), a = t.querySelector(".dy-at").getBoundingClientRect(); return { cells: [...t.children].map(flat), tone: t.querySelector("b").dataset.tone || null, from: (c.left - track.left) / track.width, to: (c.right - track.left) / track.width, at: (a.left + a.width / 2 - track.left) / track.width }; }), find: flat(m.querySelector(".dy-find")), named: Boolean(m.querySelector('.dy-find[data-named="1"]')),
+    sizes: all("table.visually-hidden tbody tr").map((t) => [...t.children].map(flat)),
+    state: { days: all(".dy-state thead th").map(flat), rows: all(".dy-state tbody tr").map((t) => { const track = t.querySelector(".dy-track").getBoundingClientRect(), at = (s) => { const n = t.querySelector(s); if (!n) return null; const b = n.getBoundingClientRect(); return (b.left + b.width / 2 - track.left) / track.width; }; return { name: flat(t.querySelector("th")), now: flat(t.children[2]), then: flat(t.children[3]), a: at(".dy-at"), b: at(".dy-then") }; }), note: flat(m.querySelector(".dy-state .ls-key")), again: Boolean(m.querySelector(".dy-state .ui-btn")) },
+    win: win && !win.hidden && line ? { head: flat(win.querySelector("h3")), sub: flat(win.querySelector(".ls-ph span")), W: line.viewBox.baseVal.width, H: line.viewBox.baseVal.height, texts: text(line), band: [num(line.querySelector(".dy-band"), "y"), num(line.querySelector(".dy-band"), "height")], line: all(".dy-in", line).flatMap((p) => [...p.getAttribute("d").matchAll(/[ML]([-\d.]+) ([-\d.]+)/g)].map((q) => [Number(q[1]), Number(q[2])])), held: all(".dy-held", line).length } : null,
+    down: scroller ? scroller.scrollHeight - scroller.clientHeight : 0, side: Math.max(box.scrollWidth - box.clientWidth, scroller ? scroller.scrollWidth - scroller.clientWidth : 0, document.documentElement.scrollWidth - innerWidth),
+    out: inks.filter((n) => { const b = n.getBoundingClientRect(); return b.width && (b.left < r.left - 0.6 || b.right > r.right + 0.6); }).map((n) => flat(n).slice(0, 40)), cut: all("*").filter((n) => vis(n) && !n.closest("svg") && n.scrollWidth > n.clientWidth + 1 && /hidden|clip/.test(getComputedStyle(n).overflowX) && !n.matches(".ui-seg, .ls-tools")).map((n) => (n.className || n.tagName) + ": " + flat(n).slice(0, 40)),
+    faint: inks.map((n) => [flat(n).slice(0, 30), (lum(rgb(getComputedStyle(n).color, ground)) + 0.05) / (lit + 0.05)]).filter((x) => x[1] < 4.5), html: all("img, script, iframe").length, busy: m.hasAttribute("data-dressing"), focus: m.contains(document.activeElement) || Boolean(scroller && scroller.closest(".ft-sheet").contains(document.activeElement)),
+  };
+};
+const read = (w) => w.page.evaluate(READ, colour);
+const press = async (w) => { await w.page.evaluate(() => { const b = document.querySelector('.ft-dock-b[data-mod="m-days"]'); if (b) b.click(); }); };
+const painted = (w, most) => w.until(() => { const m = document.getElementById("m-days"); return Boolean(m && !m.hasAttribute("data-dressing") && m.querySelector('.ls-b[data-sheet="days"]') && !m.querySelector(".ls-load") && m.querySelector(".ls-figs, .ls-none")); }, null, most);
+const open = async (w, o = {}) => { await w.until(() => Boolean(document.querySelector('.ft-dock-b[data-mod="m-days"]'))); await press(w); const done = await painted(w); await w.run(o.wait || 900, 150); return done; };
+const nightOf = (over = {}) => ({ day: DAY0, q: 0.1, names: 82, read: 76, chance: 5, named: 0, mine: null, ...over });
+const api = (o = {}) => async (r, q, W) => {
+  if (r === "relations") return o.relations ? o.relations(q, W) : { body: answerFor("SYA101", null, { days: o.night === undefined ? nightOf() : o.night }) };
+  if (r === "card" && o.card) return { body: o.card };
+  if (r === "card-x" && o.cardX !== undefined) return { body: o.cardX };
+  if (r === "hist" && o.hist !== undefined) return typeof o.hist === "function" ? o.hist(q, W) : { body: o.hist };
+  return null;
+};
 
-const facts = (page) => page.evaluate(() => {
-  const mod = document.getElementById("m-days"), dy = mod ? mod.querySelector(".dy") : null, flat = (n) => (n ? n.textContent.replace(/\s+/g, " ").trim() : null);
-  const out = { module: !!mod, dy: !!dy, note: flat(mod && mod.querySelector(".dy-none")), wide: document.documentElement.scrollWidth - document.documentElement.clientWidth, sheets: document.querySelectorAll('link[href*="flows-ticker-days.css"]').length };
-  if (!dy) return out;
-  const q = (s) => [...dy.querySelectorAll(s)], pts = (n) => n.getAttribute("points").trim().split(/\s+/).map((p) => p.split(",").map(Number)), num = (n, a) => +n.getAttribute(a);
-  const svg = dy.querySelector(".dy-svg"), strip = dy.querySelector(".dy-strip"), line = dy.querySelector(".dy-line"), body = document.querySelector(".ft-sheet-b");
-  const boxes = (root) => [...root.querySelectorAll("text")].map((t) => { const b = t.getBBox(); return { text: t.textContent, x: b.x, y: b.y, r: b.x + b.width, b: b.y + b.height, w: b.width, size: getComputedStyle(t).fontSize }; });
-  Object.assign(out, {
-    head: flat(dy.querySelector(".dy-find")), sub: flat(dy.querySelector(".dy-sub")), state: dy.dataset.state, finding: dy.dataset.finding || null, sheet: body ? body.scrollHeight - body.clientHeight : null,
-    note2: flat(dy.querySelector(".dy-note")), known: q(".dy-state tbody tr").map((r) => [...r.children].map((c) => c.textContent)), knownHead: q(".dy-state thead th").map(flat), marks: q(".dy-state .dy-now").map((n) => parseFloat(n.style.getPropertyValue("--p"))),
-    beats: q(".dy-out tbody tr").map((r) => [...r.children].map((c) => c.textContent)), dots: q(".dy-out .dy-dot").map((n) => [parseFloat(n.style.getPropertyValue("--p")), n.dataset.tone || null]), chance: q(".dy-out .dy-chance").map((n) => [parseFloat(n.style.getPropertyValue("--p")), parseFloat(n.style.getPropertyValue("--q"))]),
-    twin: q(".dy-table tbody tr").map((r) => [...r.children].map((c) => c.textContent)), keys: q(".dy-key").map(flat), read: flat(dy.querySelector(".dy-read")),
-  });
-  if (!svg) return out;
-  const vb = svg.viewBox.baseVal, sb = strip.viewBox.baseVal, r = svg.getBoundingClientRect(), lr = line.getBoundingClientRect();
-  return Object.assign(out, {
-    w: vb.width, h: vb.height, drawn: [r.width, r.height], stage: dy.querySelector(".dy-stage").clientWidth, texts: boxes(svg), stripTexts: boxes(strip), stripW: sb.width,
-    grid: q(".dy-g-back .dy-grid, .dy-g-back .dy-zero").map((n) => num(n, "y1")), mid: num(svg.querySelector(".dy-mid"), "x1"), steps: q(".dy-step").map((n) => num(n, "x1")),
-    paths: q(".dy-path").map(pts), was: q(".dy-was").map(pts), glow: q(".dy-glow").length, now: q(".dy-today").map(pts), usual: q(".dy-usual").map(pts), middle: q(".dy-middle").map(pts), bands: q(".dy-band").map(pts), hot: q(".dy-hot").map(pts), dotsHot: q(".dy-hot-at").map((n) => [num(n, "cx"), num(n, "cy")]),
-    bars: q(".dy-mark").map((n) => ({ x: num(n, "x1"), h: num(n, "y1") - num(n, "y2"), hot: n.classList.contains("is-hot") })), role: line.getAttribute("role"), aria: ["aria-label", "aria-valuemin", "aria-valuemax", "aria-valuenow", "aria-valuetext"].map((a) => line.getAttribute(a)), line: { x: lr.x, y: lr.y, w: lr.width, h: lr.height },
-    said: (document.getElementById(svg.getAttribute("aria-describedby")) || {}).textContent || null, focus: document.activeElement === line, esc: line.getAttribute("data-esc"), moving: document.getAnimations().filter((a) => a.effect && dy.contains(a.effect.target)).length,
-  });
-});
+function sheetRules(rule, g, x, where, o = {}) {
+  if (!g) { rule(where + "the sheet is drawn", false); return; }
+  const { q } = x, e = x.priced.find((p) => dayOf(p.expiry) === g.on) || x.priced[0], pick = x.priced.reduce((b, p) => (Math.abs(p.sessions - 5) < Math.abs(b.sessions - 5) ? p : b), x.priced[0]);
+  if (e) {
+    const list = x.windows(e.sessions), into = list.filter((w) => Math.abs(w.move) <= e.sd), held = list.filter((w) => w.report), share = pct(into.length / list.length, 0), day = dayOf(e.expiry), m = /^Options price \u00b1(\S+) to (\w+ \d+)\. The year stayed inside (\S+) of the time\.$/.exec(g.say) || (o.short && /^Priced \u00b1(\S+) to (\w+ \d+); the year held (\S+)\.$/.exec(g.say));
+    if (!o.told) rule(where + "THE FIRST LINE IS WHAT OPTIONS PRICE AGAINST WHAT THE YEAR DID, both by another count", Boolean(m) && tells(m[1], e.sd, 1) && m[2] === day && m[3] === share);
+    if (!o.kept) rule(where + "it opens on the expiry nearest five sessions away, beside every other priced one", x.priced.length < 2 || (g.on === dayOf(pick.expiry) && g.tabs.join() === x.priced.slice(0, 8).map((p) => dayOf(p.expiry)).join()));
+    const soon = x.next !== null && x.next <= e.sessions;
+    rule(where + "THE COUNT OF WINDOWS, the separate ones among them and those with a report are what a direct count gives", same(g.figs, [["Windows inside", into.length + " of " + list.length, Math.max(1, Math.floor(list.length / e.sessions)) + " separate at most"], ["A bell would hold", "68%", "the year held " + share], ["With a report", held.length ? held.filter((w) => Math.abs(w.move) <= e.sd).length + " of " + held.length : DASH, soon ? "one before " + day : held.length ? "stayed inside" : "none in the year"]]) && g.soon === soon);
+    if (g.win) {
+      const mid = g.win.band[0] + g.win.band[1] / 2, unit = g.win.band[1] / 2 / e.sd, step = (g.win.W - 3) / Math.max(1, list[list.length - 1].i - list[0].i);
+      rule(where + "EVERY WINDOW OF THE YEAR IS DRAWN at its own day and size, on the priced band", g.win.line.length === list.length && list.every((w, i) => near(g.win.line[i][1], mid - w.move * unit, 0.35) && near(g.win.line[i][0], 1.5 + (w.i - list[0].i) * step, 0.35)) && g.win.held === list.filter((w, i) => w.report && !(i && list[i - 1].report && list[i - 1].i === w.i - 1)).length);
+      if (!o.bareLine) rule(where + "and says what is lit", g.win.head === "Every " + e.sessions + "-session window" && tells(/^lit beyond \u00b1(\S+?)(,|$)/.exec(g.win.sub)[1], e.sd, 1) && /a report inside$/.test(g.win.sub) === held.length > 0);
+    } else if (!o.noLine) rule(where + "the year's line is drawn", false);
+  } else rule(where + "with nothing priced it says so, and leads with the comparison", g.none.some((n) => n === "No fitted expiry on this card, so nothing is priced against its year.") && g.tabs.length === 0 && !g.win);
 
-const caseSaid = (c) => `${dayOf(c.day)}: ${pct(c.far, 0)} of an ordinary distance. The next 1, 5 and 10 sessions moved ${pct(c.change[0], 1, true)}, ${pct(c.change[1], 1, true)} and ${pct(c.change[2], 1, true)}.`;
-const nearestOf = (q) => q.cases.reduce((a, c, i) => (a < 0 || c.far < q.cases[a].far ? i : a), -1);
-const NAMESOF = ["1-session move", "5-session move", "21-session move", "From its high", "Volatility", "Dealer gamma rank", "Net premium", "Put to call", "Open interest change"];
-
-function pictureRules(rule, f, x, where) {
-  const { q, raw } = x, at = (k) => f.mid + k * ((f.steps[2] - f.mid) / 10);
-  const ticks = f.texts.filter((t) => t.x < 34 && /^[+\u2212]?\d+(\.\d)?$/.test(t.text)).map((t) => +t.text.replace("\u2212", "-").replace("+", "")), slope = ticks.length > 1 ? (f.grid[ticks.length - 1] - f.grid[0]) / (ticks[ticks.length - 1] - ticks[0]) : NaN;
-  if (process.env.DAYS_SHOW === "2") console.log("   ", JSON.stringify([where, ticks, f.grid, f.steps, f.mid, slope, f.w, f.stage, f.drawn]));
-  const value = (y) => ticks[0] + (y - f.grid[0]) / slope, near = (a, b) => Math.abs(a - b) <= 0.16 / Math.abs(slope) + 1e-9;
-  const alive = (path, from, want) => path.length === want.length && path.every(([a, b], i) => Math.abs(a - at(from + i)) < 0.11 && near(value(b), want[i]));
-  rule(where + "the plot has its scale, and today stands at its centre", ticks.length === f.grid.length && ticks.length >= 3 && slope < 0 && Math.abs(f.steps[0] - at(1)) < 0.11 && Math.abs(f.steps[1] - at(5)) < 0.11 && f.w === f.stage && Math.abs(f.drawn[0] - f.w) < 1);
-  const moved = (i, from, to, typical) => Array.from({ length: to - from + 1 }, (_, k) => Math.log(raw.closes[i + from + k] / raw.closes[i]) / typical);
-  rule(where + "EACH PATH IS WHAT THE PRICE DID after its session, in that session's typical days", f.paths.length === q.cases.length && f.glow === q.cases.length && q.cases.every((c, k) => alive(f.paths[k], 0, moved(raw.days.indexOf(c.day), 0, 10, c.typical)) && alive(f.was[k], -10, moved(raw.days.indexOf(c.day), -10, 0, c.typical))));
-  rule(where + "today's own path ends at the centre", f.now.length === 1 && alive(f.now[0], -10, moved(raw.days.length - 1, -10, 0, q.typical)));
-  rule(where + "behind them stand every session's middle and the two bands", f.usual.length === 1 && alive(f.usual[0], 0, q.fan[2].slice(21)) && f.bands.length === 2 && f.bands.every((b, k) => b.length === 22 && alive(b.slice(0, 11), 0, q.fan[k].slice(21)) && alive(b.slice(11).reverse(), 0, q.fan[4 - k].slice(21))));
-  rule(where + "their middle is drawn only when there is one", q.middle ? f.middle.length === 1 && alive(f.middle[0], 0, q.middle) : f.middle.length === 0);
-  const clash = (list) => list.some((a, i) => list.some((b, j) => j > i && a.x < b.r - 0.5 && b.x < a.r - 0.5 && a.y < b.b - 2 && b.y < a.b - 2));
-  rule(where + "no label touches another or leaves the drawing", !clash(f.texts) && !clash(f.stripTexts) && f.texts.every((t) => t.x >= -0.5 && t.r <= f.w + 0.5 && t.size === "11px") && f.stripTexts.every((t) => t.r <= f.stripW + 0.5));
-  rule(where + "one mark for each case, the nearest lit", f.bars.length === q.cases.length && f.bars.every((b, i) => b.hot === (i === nearestOf(q))));
+  if (q.year) {
+    const D = load(PURE), told = plain(D.verdict(q, F)), shown = shownOf(q), P = g.pic, move = (i, n) => Math.expm1(Math.log(x.closes[i + n] / x.closes[i]) / x.typical(i) * x.now);
+    rule(where + "its heading is the comparison's", g.head + "." === told.head && g.sub === told.lines.join(" "));
+    const ticks = P.texts.filter((t) => t.a === "end" && /^[+\u2212]?\d+(\.\d)?%$/.test(t.t) && t.x < 60).map((t) => [(t.t[0] === "\u2212" ? -1 : 1) * parseFloat(t.t.replace(/[+\u2212%]/g, "")) / 100, t.y - 4]), a = ticks[0], b = ticks[ticks.length - 1], y = (v) => a[1] + ((v - a[0]) / (b[0] - a[0])) * (b[1] - a[1]);
+    rule(where + "EACH NEAR SESSION'S DOT IS READ OFF THE SCALE at the move that followed it", ticks.length >= 3 && P.dots.length === 3 * shown.length && [0, 1, 2].every((j) => shown.every((s, k) => P.dots.some((d) => d.k === k && d.x < P.axis[j] && d.x > (j ? P.axis[j - 1] : 0) && near(d.y, y(move(s.i, H[j])), 0.9)))));
+    rule(where + "counted ones are filled, brighter when nearer, and the others hollow", P.dots.every((d) => { const s = shown[d.k]; return d.counted === (s.counted === true) && (d.counted ? near(Number(d.o), 0.3 + 0.7 * s.weight, 0.051) && d.fill !== "none" : d.fill === "none"); }) && new Set(P.dots.filter((d) => d.counted).map((d) => d.o)).size > 1);
+    rule(where + "a ring marks a report inside the horizon", [0, 1, 2].every((j) => P.dots.filter((d) => d.x < P.axis[j] && d.x > (j ? P.axis[j - 1] : 0)).every((d) => { let hit = false; for (let k = 1; k <= H[j]; k++) if (x.on.has(shown[d.k].i + k)) hit = true; return d.report === hit; })));
+    const usual = H.map((n) => middleOf(x.days.map((_, i) => i).filter((i) => i >= x.days.indexOf(q.from) && i + 10 < x.days.length).map((i) => move(i, n)))), im = H.map((n) => horizonOf(x.priced, n)), over = (j, cls) => P.texts.filter((t) => t.y === 31 && t.c === cls && t.x > (j ? P.axis[j - 1] + 20 : 0) && t.x < P.axis[j] + (P.axis[1] - P.axis[0]) * 0.55).map((t) => t.t);
+    rule(where + "THE MIDDLES STAND OVER THEIR HALVES as figures and as ticks", [0, 1, 2].every((j) => over(j, "lx-tx-3").includes(pct(usual[j], 1, true)) && near(P.usual[j], y(usual[j]), 0.9) && (q.middle ? over(j, "lx-tx-1").includes(pct(Math.expm1(q.middle[H[j]] * x.now), 1, true)) : over(j, "lx-tx-1").length === 0)));
+    if (SHOW && x.priced.length) console.log(JSON.stringify({ jaw: P.jaw, want: im.map((v) => [y(v), y(-v), v]), over: [0, 1, 2].map((j) => over(j, "dy-tx-ice")), axis: P.axis }));
+    rule(where + "the brackets are the priced move at each horizon", x.priced.length ? P.jaw.length === 3 && [0, 1, 2].every((j) => near(P.jaw[j][0], y(im[j]), 1) && near(P.jaw[j][1], y(-im[j]), 1) && (!over(j, "dy-tx-ice").length || tells(over(j, "dy-tx-ice")[0].slice(1), im[j], 1))) : P.jaw.length === 0);
+    rule(where + "a reader who cannot see the picture has its figures", g.sizes.length === 3 && g.sizes.every((c, j) => c[0] === "+" + H[j] && c[1] === (q.middle ? pct(Math.expm1(q.middle[H[j]] * x.now), 1, true) : DASH) && c[2] === pct(usual[j], 1, true) && (im[j] === null ? c[3] === DASH : tells(c[3].slice(1), im[j], 1))) && P.label === "What followed the " + q.cases.length + " nearest sessions and every session of the year, one, five and ten sessions on");
+    rule(where + "THE THREE NEAREST ARE THE TRUE NEAREST, each with its distance, its reason and its day", g.near.length === 3 && q.near.every((c, i) => { const v = g.near[i]; let r = null; for (let k = 1; k <= 10 && !r; k++) if (x.on.has(c.i + k)) r = x.on.get(c.i + k); return v.day === dayOf(c.day) && v.far === px(c.far, 2) + " \u00d7 the usual distance" + (c.counted ? "" : c.why === "beside" ? ", beside a counted one" : ", too far to count") && v.move === pct(x.closes[c.i] / x.closes[c.i - 1] - 1, 1, true) + " that day" && v.report === (r ? "report " + dayOf(r) : null); }));
+    rule(where + "the key names what is drawn and nothing else", same(g.keys, [q.cases.length ? many(q.cases.length, "nearest session") + ", brighter when nearer" : null, "all " + q.eligible + " since " + dayOf(q.from), x.priced.length ? "options, one standard deviation" : null, shown.some((s) => !s.counted) ? "near, not counted" : null, shown.some((s) => { for (let k = 1; k <= 10; k++) if (x.on.has(s.i + k)) return true; return false; }) ? "a report fell inside" : null].filter(Boolean)));
+    if (q.status === "ok") {
+      const f = plain(D.finding(q, o.night === undefined ? nightOf() : o.night, F));
+      rule(where + "HOW OFTEN THE NEAREST DID BETTER stands on the band that chance alone fills", g.table.length === 3 && g.table.every((t, j) => { const [lo, hi] = q.band[j].map((v) => Math.max(0, Math.min(1, v))), named = f.named && f.horizon === H[j]; return same(t.cells, ["+" + H[j], pct(q.beat[j], 0), pct(lo, 0) + " to " + pct(hi, 0), px(q.worth[j], 1)]) && near(t.from, lo, 0.012) && near(t.to, hi, 0.012) && near(t.at, q.beat[j], 0.012) && t.tone === (named ? (f.up ? "up" : "down") : null); }));
+      rule(where + "WHAT IT AMOUNTS TO IS SAID, with the night's count", g.find === [f.head, f.p, f.count].filter(Boolean).join(" ") && g.named === f.named);
+    } else rule(where + "with nothing close enough there is no test", g.table.length === 0 && g.find === null);
+    const first = q.near[0], at = (n, i) => { const k = x.closes; return k[i] / k[i - n] - 1; }, vol = (i) => { const v = Array.from({ length: 21 }, (_, k) => x.step[i - k]), m = v.reduce((p, c) => p + c, 0) / 21; return Math.sqrt(v.reduce((p, c) => p + (c - m) ** 2, 0) / 20 * 252); }, high = (i) => x.closes[i] / Math.max(...x.closes.slice(i - 62, i + 1)) - 1, last = x.days.length - 1;
+    const five = (i) => [pct(at(1, i), 1, true), pct(at(5, i), 1, true), pct(at(21, i), 1, true), pct(high(i), 1, true), pct(vol(i), 0)];
+    rule(where + "THE TWO DAYS ARE COMPARED IN THEIR OWN FIGURES, today's and the nearest's", g.state.days[1] === dayOf(q.today.day) && g.state.days[2] === dayOf(first.day) && same(g.state.rows.slice(0, 5).map((r) => r.now), five(last)) && same(g.state.rows.slice(0, 5).map((r) => r.then), five(first.i)) && g.state.rows.map((r) => r.name).slice(0, 5).join() === "1-session move,5-session move,21-session move,From its 63-session high,21-session volatility");
+    const H0 = x.hist, on = (d) => { const z = Date.parse(H0.d0 + "T00:00:00Z"); return H0.dd.findIndex((n) => new Date(z + n * 864e5).toISOString().slice(0, 10) === d); }, val = (s, d) => { const k = on(d); return k < 0 || !s || s.x[k] === null ? null : s.x[k] * 10 ** s.s; };
+    if (q.left.length === 0) rule(where + "and in the options figures of the two closes", g.state.rows.length === 8 && [[q.today.day, "now"], [first.day, "then"]].every(([d, k]) => { const gam = val(H0.gex.g, d), upto = x.days.slice(Math.max(0, x.days.indexOf(d) - 251), x.days.indexOf(d) + 1).map((v) => val(H0.gex.g, v)).filter((v) => v !== null); return g.state.rows[5][k] === pct((upto.filter((v) => v < gam).length + upto.filter((v) => v <= gam).length) / 2 / upto.length, 0) && g.state.rows[6][k] === formatScaled(val(H0.volume.np, d), fixedUnitDp(), "$", true) && g.state.rows[7][k] === px(val(H0.volume.pc, d), 2); }));
+    rule(where + "each stands on its track where its measure puts it", g.state.rows.every((r) => { const id = ["r1", "r5", "r21", "high", "vol", "gamma", "premium", "putcall"][g.state.rows.indexOf(r)], j = MEASURES.indexOf(id), p = (z) => Math.max(0, Math.min(1, 0.5 + z / 8)); return near(r.a, p(q.today.scaled[j]), 0.03) && near(r.b, p(first.scaled[j]), 0.03); }));
+  }
+  if (SHOW && (g.side > 0 || g.out.length || g.cut.length || g.faint.length || (o.fits && g.down > 1))) console.log(JSON.stringify({ where, side: g.side, down: g.down, out: g.out, cut: g.cut, faint: g.faint }));
+  rule(where + "nothing is cut, runs sideways or leaves its sheet", g.side <= 0 && g.out.length === 0 && g.cut.length === 0 && g.html === 0 && g.busy === false);
+  if (o.fits) rule(where + "THE WHOLE OF IT FITS ITS SHEET with no scroll", g.down <= 1);
+  rule(where + "every word reads at 4.5 to 1 or better", g.faint.length === 0);
 }
 
 const WORLDS = {
-  async quiet(mutate, rule) {
-    const x = NAMES.quiet, { q } = x, w = await world(x, { mutate });
-    try {
-      await w.page.clock.runFor(2500);
-      await settle(w.page);
-      rule("nothing of the module is asked for before it is opened", w.asked.length === 0);
-      await openDays(w);
-      const f = await facts(w.page), n = nearestOf(q), c = q.cases[n], say = wantStory(x);
-      if (!f.dy) { rule("the module is drawn", false); return w.errors; }
-      rule("THE FINDING STANDS FIRST and is an honest one", f.head === say[0] && f.head === "No different from any other day." && f.sub === say[1] && f.finding === null);
-      pictureRules(rule, f, x, "");
-      rule("THE NEAREST CASE IS OPEN AT FIRST, and read out", f.read === caseSaid(c) && f.hot.length === 1 && f.hot[0].length === 21 && f.dotsHot.length === 3 && JSON.stringify(f.hot[0].slice(10)) === JSON.stringify(f.paths[n]) && f.keys[1] === dayOf(c.day) && f.keys[0] === dayOf(q.today.day));
-      const now = figuresOf(x, x.raw.days.length - 1), then = figuresOf(x, x.raw.days.indexOf(c.day));
-      rule("what was known at each close is listed for both sessions", JSON.stringify(f.known.map((r) => r[0])) === JSON.stringify(NAMESOF) && f.known.every((r, i) => (i === 6 ? /^[+\u2212]?<?\$/.test(r[2]) && /^[+\u2212]?<?\$/.test(r[3]) : r[2] === (now[i] || DASH) && r[3] === (then[i] || DASH))) && f.knownHead.slice(1).join() === dayOf(q.today.day) + "," + dayOf(c.day));
-      rule("each horizon gives the share of ordinary sessions beaten, inside what chance does", f.beats.length === 3 && f.beats.every((r, j) => r[0] === String(H[j]) && r[1] === pct(q.beat[j], 0) && r[3] === pct(Math.exp(q.middle[H[j]] * q.typical) - 1, 1, true) && r[4] === pct(Math.exp(q.usual[j] * q.typical) - 1, 1, true)) && f.dots.every((d, j) => Math.abs(d[0] - q.beat[j]) < 1e-3 && d[1] === null) && f.chance.every((b, j) => Math.abs(b[0] - q.band[j][0]) < 1e-3 && Math.abs(b[1] - q.band[j][1]) < 1e-3));
-      rule("A TABLE HOLDS THE SAME CASES", f.twin.length === q.cases.length && f.twin.every((r, i) => r[0] === dayOf(q.cases[i].day) && r[1] === pct(q.cases[i].far, 0) && H.every((_, j) => r[2 + j].startsWith(pct(q.cases[i].change[j], 1, true) + " \u00b7 "))));
-      rule("the drawing is described in words", (f.said || "").startsWith(say[0] + " " + say[1]) && H.every((h, j) => f.said.includes("Over " + count(h, "session") + " they beat an ordinary one " + pct(q.beat[j], 0) + " of the time.")));
-      rule("the row of dates is one control with a name, a place and a reading", f.role === "slider" && f.aria[0] === "Sessions like " + dayOf(q.today.day) && f.aria[1] === "1" && f.aria[2] === String(q.cases.length) && f.aria[3] === String(n + 1) && f.aria[4] === caseSaid(c) && f.line.h >= 44);
-      rule("it stands still, asks for its sheet once and never runs sideways", f.moving === 0 && f.wide <= 0 && f.sheets === 1);
-
-      const other = n > 3 ? 1 : q.cases.length - 2;
-      await w.page.mouse.move(f.line.x + f.bars[other].x, f.line.y + 20);
-      await settle(w.page);
-      const h1 = await facts(w.page), there = figuresOf(x, x.raw.days.indexOf(q.cases[other].day));
-      rule("POINTING AT A MARK opens that session, with what was known at its close", h1.known.every((r, i) => i === 6 || r[3] === (there[i] || DASH)) && h1.read === caseSaid(q.cases[other]) && h1.bars[other].hot && !h1.bars[n].hot && h1.knownHead[2] === dayOf(q.cases[other].day) && h1.keys[1] === dayOf(q.cases[other].day));
-      await w.page.mouse.move(5, 5);
-      await settle(w.page);
-      rule("and leaving it goes back to the nearest", (await facts(w.page)).read === caseSaid(c));
-      await w.page.focus("#m-days .dy-line");
-      const press = async (key) => { await w.page.keyboard.press(key); await settle(w.page); return facts(w.page); };
-      const right = await press("ArrowRight"), i1 = Math.min(q.cases.length - 1, n + 1);
-      rule("the arrow keys walk the cases in the order of their dates", right.read === caseSaid(q.cases[i1]) && right.aria[3] === String(i1 + 1) && right.focus && (await press("ArrowLeft")).read === caseSaid(q.cases[i1 - 1]));
-      rule("Home and End reach the first and the last", (await press("Home")).read === caseSaid(q.cases[0]) && (await press("End")).read === caseSaid(q.cases[q.cases.length - 1]));
-      const esc = await press("Escape");
-      rule("ESCAPE LETS GO OF THE SESSION FIRST, the sheet stays", esc.dy && esc.read === caseSaid(c) && esc.esc === null);
-      await w.page.keyboard.press("Escape");
-      await settle(w.page);
-      rule("and the next Escape closes the sheet", await w.page.evaluate(() => { const s = document.getElementById("ftSheet"); return !s || s.hidden || !s.contains(document.getElementById("m-days")); }));
-      return w.errors;
-    } finally { await w.close(); }
+  async quiet(go, rule) {
+    const w = await go({ api: api() });
+    if (!(await open(w))) { rule("the sheet is drawn", false); return w; }
+    let g = await read(w);
+    sheetRules(rule, g, X, "", { fits: true });
+    const shown = shownOf(X.q), D = load(PURE), k0 = shown.findIndex((s) => s.day === X.q.near[0].day), moved = [...X.on], cross = (s) => { let r = null; for (let k = 1; k <= 10 && !r; k++) if (X.on.has(s.i + k)) r = { said: X.on.get(s.i + k) }; return D.spoken({ ...s, report: r }, F); };
+    void moved;
+    await w.page.locator(".dy-near").first().click();
+    await w.run(200, 100);
+    g = await read(w);
+    rule("PRESSING A NEAR SESSION LIGHTS ITS PATH, dims the others and reads it out", g.near[0].on === "true" && g.pic.lit >= 4 && g.pic.dots.every((d) => d.dim === (d.k !== k0)) && g.say === cross(shown[k0]) && g.state.days[2] === dayOf(shown[k0].day));
+    await w.page.locator(".dy-pic svg").focus();
+    await w.page.keyboard.press("End");
+    await w.run(200, 100);
+    g = await read(w);
+    rule("the arrow keys walk the near sessions in the order of the year", g.say === cross(shown[shown.length - 1]) && g.state.days[2] === dayOf(shown[shown.length - 1].day) && g.near.every((n) => n.on === (n.day === dayOf(shown[shown.length - 1].day) ? "true" : "false")));
+    await w.page.keyboard.press("ArrowLeft");
+    await w.run(200, 100);
+    rule("one at a time", (await read(w)).say === cross(shown[shown.length - 2]));
+    await w.page.keyboard.press("Escape");
+    await w.run(200, 100);
+    g = await read(w);
+    rule("ESCAPE LETS GO OF THE PATH AND KEEPS THE SHEET", g !== null && g.pic.lit === 0 && g.pic.dots.every((d) => !d.dim) && /^Options price/.test(g.say) && (await w.page.evaluate(() => Boolean(document.querySelector(".ft-sheet #m-days")))));
+    const dot = g.pic.dots.find((d) => d.k === 1 && d.x > g.pic.axis[1]), box = await w.page.locator(".dy-pic svg").boundingBox();
+    await w.page.mouse.move(box.x + dot.x * box.width / g.pic.W, box.y + dot.y * box.height / g.pic.H);
+    await w.run(200, 100);
+    g = await read(w);
+    rule("a pointer on a dot reads its session, and leaving gives the line back", g.say === cross(shown[1]) && g.pic.lit >= 4);
+    await w.page.mouse.move(4, 4);
+    await w.run(200, 100);
+    rule("the first line returns", /^Options price/.test((await read(w)).say));
+    const line = await w.page.locator(".dy-wpic svg").boundingBox();
+    await w.page.mouse.move(line.x + line.width / 2, line.y + 20);
+    await w.run(200, 100);
+    g = await read(w);
+    const list = X.windows(X.priced[0].sessions), mid = list.reduce((b, v) => (Math.abs(v.i - (list[0].i + list[list.length - 1].i) / 2) < Math.abs(b.i - (list[0].i + list[list.length - 1].i) / 2) ? v : b));
+    rule("A WINDOW UNDER THE POINTER is read out with its days and its move", list.some((v) => Math.abs(v.i - mid.i) <= 1 && g.say.startsWith(dayOf(v.from) + " to " + dayOf(v.to) + ": " + pct(v.move, 1, true) + ", " + (Math.abs(v.move) <= X.priced[0].sd ? "inside" : "beyond"))));
+    await w.page.mouse.move(4, 4);
+    await w.page.locator('.ls-tools .ui-seg button').nth(1).click();
+    await w.run(500, 100);
+    g = await read(w);
+    rule("ANOTHER EXPIRY PRICES AND COUNTS ITS OWN HORIZON", g.on === dayOf(X.priced[1].expiry) && X.priced[1].sessions !== X.priced[0].sessions);
+    sheetRules(rule, g, X, "after another expiry: ", { fits: true, kept: true });
+    await w.page.keyboard.press("Escape");
+    await w.run(400, 100);
+    await press(w);
+    await painted(w);
+    await w.run(900, 150);
+    rule("the expiry a reader chose is kept when the sheet is opened again", (await read(w)).on === dayOf(X.priced[1].expiry));
+    const said = await w.page.evaluate(() => { const i = window.FlowsUI.daysLike.info(); return [i.lead, ...i.sections.flatMap((s) => s.lines)]; });
+    rule("no line behind the button runs past fourteen words", said.length > 10 && said.every(words));
+    rule("nothing but the page's own reads is asked for", w.asked.filter((x) => x === "hist").length === 1 && w.asked.filter((x) => x === "relations").length === 1);
+    return w;
   },
-  async found(mutate, rule) {
-    const x = NAMES.found, { q } = x, w = await world(x, { mutate, html: DESIGNED });
-    try {
-      await openDays(w);
-      const f = await facts(w.page), say = wantStory(x), j = H.indexOf(q.finding.horizon);
-      if (!f.dy) { rule("the module is drawn in the new design", false); return w.errors; }
-      rule("A DIFFERENCE IS NAMED with what chance does", f.head === say[0] && f.sub === say[1] && f.finding === (q.finding.up ? "up" : "down") && / Chance alone does this \d+\.\d% of the time\.$/.test(f.sub));
-      rule("and only the horizon beyond chance carries a colour", f.dots[j][1] === (q.beat[j] > 0.5 ? "up" : "down") && f.dots.every((d, k) => (d[1] !== null) === (q.beat[k] < q.band[k][0] || q.beat[k] > q.band[k][1])));
-      pictureRules(rule, f, x, "in the new design: ");
-      rule("in the new design the open module is seen whole, with nothing to scroll", f.sheet <= 1);
-      return w.errors;
-    } finally { await w.close(); }
+  async named(go, rule) {
+    const x = nameOf("SYN007"), night = nightOf({ named: 1, mine: [x.q.finding.horizon, x.q.finding.up ? 1 : 0, 0.0002] }), w = await go({ ticker: "SYN007", api: api({ night }) });
+    if (!(await open(w))) { rule("the sheet is drawn", false); return w; }
+    const g = await read(w);
+    sheetRules(rule, g, x, "a named difference: ", { night });
+    rule("A NAMED DIFFERENCE TAKES ITS COLOUR at its own horizon and nowhere else", g.named && g.table.filter((t) => t.tone).length === 1);
+    return w;
   },
-  async none(mutate, rule) {
-    const x = NAMES.none, w = await world(x, { mutate });
-    try {
-      await openDays(w);
-      const f = await facts(w.page), say = wantStory(x);
-      if (!f.dy) { rule("a session with no match is drawn", false); return w.errors; }
-      rule("WITH NO CLOSE MATCH the module says so and what sets the session apart", f.head === say[0] && f.sub === say[1] && f.beats.length === 0 && f.state === "none");
-      pictureRules(rule, f, x, "with no match: ");
-      return w.errors;
-    } finally { await w.close(); }
+  async alone(go, rule) {
+    const x = nameOf("SYN007"), night = nightOf({ named: 0 }), w = await go({ ticker: "SYN007", api: api({ night }) });
+    if (!(await open(w))) { rule("the sheet is drawn", false); return w; }
+    const g = await read(w);
+    sheetRules(rule, g, x, "a difference by itself: ", { night });
+    rule("A DIFFERENCE THAT DOES NOT SURVIVE THE NIGHT TAKES NO COLOUR", x.q.finding !== null && !g.named && g.table.every((t) => t.tone === null) && /^A difference by itself, not once 76 names are read together\./.test(g.find));
+    return w;
   },
-  async fund(mutate, rule) {
-    const x = NAMES.fund, w = await world(x, { mutate });
-    try {
-      await openDays(w);
-      const f = await facts(w.page), want = figuresOf(x, x.raw.days.length - 1);
-      if (!f.dy) { rule("a name with no option history is drawn", false); return w.errors; }
-      rule("WITH NO OPTION HISTORY five measures stand and the module says so", f.known.length === 5 && f.known.every((r, i) => r[2] === want[i]) && f.note2 === "Price measures only: this name has no option history on record." && f.head === wantStory(x)[0]);
-      return w.errors;
-    } finally { await w.close(); }
+  async other(go, rule) {
+    const night = nightOf({ day: "2026-08-21" }), w = await go({ api: api({ night }) });
+    if (!(await open(w))) { rule("the sheet is drawn", false); return w; }
+    sheetRules(rule, await read(w), X, "beside another night's count: ", { night, fits: true });
+    return w;
   },
-  async thin(mutate, rule) {
-    const x = NAMES.thin, w = await world(x, { mutate });
-    try {
-      await openDays(w);
-      const f = await facts(w.page), say = wantStory(x);
-      rule("A SHORT RECORD is not compared", f.dy && f.head === say[0] && f.sub === say[1] && f.paths === undefined);
-      return w.errors;
-    } finally { await w.close(); }
+  async none(go, rule) {
+    const x = nameOf("AMZN"), w = await go({ ticker: "AMZN", api: api() });
+    rule("the dry run holds a name with too little that is near", x.q.status === "none");
+    if (!(await open(w))) { rule("the sheet is drawn", false); return w; }
+    sheetRules(rule, await read(w), x, "nothing close enough: ", { fits: true });
+    return w;
   },
-  async late(mutate, rule) {
-    const x = NAMES.quiet, y = await world(x, { mutate, hold: "files" });
-    try {
-      await y.page.click('#ftDock [data-mod="m-days"]');
-      await y.page.waitForFunction(() => document.querySelector("#m-days .ui-silent"));
-      rule("WHILE ITS FILES ARE ON THEIR WAY the module says it is loading, never that it is quiet", await y.page.evaluate(() => { const n = document.querySelector("#m-days .ui-silent"); return n.querySelector(".ui-silent-t").textContent === "Loading" && n.getAttribute("aria-label") === "Loading: Days like this"; }));
-      y.open();
-      rule("and it is drawn in the same place when they land", await y.page.waitForFunction(() => document.querySelector("#m-days .dy-svg .dy-path") && !document.querySelector("#m-days .ui-silent"), null, { timeout: 9000 }).then(() => true, () => false));
-    } finally { await y.close(); }
-    const w = await world(x, { mutate, hold: true });
-    try {
-      await openDays(w);
-      const a = await facts(w.page);
-      rule("WHILE THE HISTORY IS ON ITS WAY nothing is judged on prices alone", a.dy === false && a.note === "Reading this name's year of sessions.");
-      w.open();
-      await w.page.waitForFunction(() => document.querySelector("#m-days .dy-svg .dy-path"), null, { timeout: 9000 }).catch(() => {});
-      await settle(w.page);
-      const b = await facts(w.page);
-      rule("and when it lands the open module is read once, whole", b.dy && b.known.length === 9 && b.head === wantStory(x)[0] && b.read === caseSaid(x.q.cases[nearestOf(x.q)]));
-      return y.errors.concat(w.errors);
-    } finally { await w.close(); }
+  async fund(go, rule) {
+    const x = nameOf("GDX"), w = await go({ ticker: "GDX", api: api() });
+    if (!(await open(w))) { rule("the sheet is drawn", false); return w; }
+    const g = await read(w);
+    sheetRules(rule, g, x, "a fund: ", { fits: true });
+    rule("A FUND WITH NO OPTIONS HISTORY is compared by its prices, and says so", x.q.left.length === 3 && g.state.rows.length === 5 && g.state.note === "No options history is on record, so prices alone are compared." && !g.state.again);
+    return w;
   },
-  async phone(mutate, rule) {
-    const x = NAMES.quiet, { q } = x, w = await world(x, { mutate, viewport: { width: 390, height: 844 }, touch: true, html: DESIGNED });
-    try {
-      await openDays(w);
-      const f = await facts(w.page);
-      if (!f.dy) { rule("the module is drawn on a phone", false); return w.errors; }
-      pictureRules(rule, f, x, "on a phone: ");
-      rule("ON A PHONE nothing runs off the screen and the row of dates is a thumb tall", f.wide <= 0 && f.line.h >= 44 && f.w > 300 && f.h >= 200);
-      const other = nearestOf(q) > 3 ? 0 : q.cases.length - 1;
-      await w.page.evaluate(() => document.querySelector("#m-days .dy-line").scrollIntoView({ block: "center" }));
-      await settle(w.page);
-      const g = await facts(w.page);
-      await w.page.touchscreen.tap(g.line.x + g.bars[other].x, g.line.y + 20);
-      await settle(w.page);
-      const t = await facts(w.page);
-      rule("and a tap opens a session and keeps it open", t.read === caseSaid(q.cases[other]) && t.bars[other].hot);
-      await w.page.tap("#m-days .dy-twin summary");
-      await settle(w.page);
-      rule("its table opens inside the screen", await w.page.evaluate(() => { const t = document.querySelector("#m-days .dy-twin-in"), r = t.getBoundingClientRect(); return r.width > 200 && r.right <= innerWidth + 0.5 && t.querySelector("tbody tr").getBoundingClientRect().height > 10; }) && (await facts(w.page)).wide <= 0);
-      return w.errors;
-    } finally { await w.close(); }
+  async bare(go, rule) {
+    const x = nameOf("SYN044"), w = await go({ ticker: "SYN044", api: api() });
+    if (!(await open(w))) { rule("the sheet is drawn", false); return w; }
+    const g = await read(w);
+    sheetRules(rule, g, x, "with nothing priced: ", { told: true });
+    rule("with nothing priced the first line is the comparison's", x.priced.length === 0 && g.say === plain(load(PURE).verdict(x.q, F)).head);
+    return w;
   },
-  async page(mutate, rule) {
-    const x = NAMES.quiet, w = await world(x, { mutate, viewport: { width: 2560, height: 1440 }, hash: "#ftGrid" });
-    try {
-      await w.page.waitForFunction(() => { const m = document.getElementById("m-days"); return m && m.closest("#ftGrid"); });
-      await w.page.evaluate(() => document.getElementById("m-days").scrollIntoView({ block: "center" }));
-      await w.page.waitForFunction(() => document.querySelector("#m-days .dy-svg .dy-path"));
-      await settle(w.page);
-      const f = await facts(w.page);
-      pictureRules(rule, f, x, "in the one-page view: ");
-      rule("IN THE ONE-PAGE VIEW it is drawn across the page", f.w > 1200 && f.wide <= 0);
-      return w.errors;
-    } finally { await w.close(); }
+  async thin(go, rule) {
+    const card = plain(emitted("card-" + T));
+    card.panels.context.candles = card.panels.context.candles.slice(-150);
+    const x = nameOf(T, { card }), w = await go({ api: api({ card }) });
+    if (!(await open(w))) { rule("the sheet is drawn", false); return w; }
+    const g = await read(w);
+    sheetRules(rule, g, x, "a short record: ", { fits: true });
+    rule("A RECORD TOO SHORT TO COMPARE still counts its windows, and says what it lacks", x.q.status === "thin" && g.pic === null && g.none.includes("Too few sessions to compare. " + x.q.eligible + " of the 100 needed have ten sessions after them."));
+    return w;
   },
-  async forced(mutate, rule) {
-    const w = await world(NAMES.quiet, { mutate });
-    try {
-      await openDays(w);
-      await w.page.emulateMedia({ forcedColors: "active" });
-      await settle(w.page);
-      const c = await w.page.evaluate(() => {
-        const probe = (v) => { const n = document.createElement("i"); n.style.color = v; document.body.append(n); const c = getComputedStyle(n).color; n.remove(); return c; }, at = (s, p) => [...new Set([...document.querySelectorAll("#m-days " + s)].map((n) => getComputedStyle(n)[p]))].join("|");
-        return { ink: probe("CanvasText"), hi: probe("Highlight"), today: at(".dy-today", "stroke"), path: at(".dy-path", "stroke"), middle: at(".dy-middle", "stroke"), text: at(".dy-svg text", "fill"), glow: at(".dy-glow", "display"), lit: at(".dy-mark.is-hot", "stroke") };
-      });
-      rule("IN FORCED COLOURS every line takes the reader's ink, the middle and the open case their highlight", c.today === c.ink && c.path === c.ink && c.text === c.ink && c.middle === c.hi && c.lit === c.hi && c.glow === "none");
-      return w.errors;
-    } finally { await w.close(); }
+  async failed(go, rule) {
+    let down = true;
+    const w = await go({ api: api({ hist: () => (down ? { body: { error: { code: "x" } }, status: 500 } : null) }) }), x = nameOf(T, { hist: null });
+    if (!(await open(w))) { rule("the sheet is drawn", false); return w; }
+    let g = await read(w);
+    sheetRules(rule, g, x, "its history failed: ", { fits: true });
+    rule("A HISTORY THAT COULD NOT BE READ is not called missing, and can be asked for again", /^Its options history could not be read, so prices alone are compared\. ?Retry$/.test(g.state.note) && g.state.again);
+    down = false;
+    await w.page.locator(".dy-state .ui-btn").click();
+    await w.until(() => document.querySelectorAll(".dy-state tbody tr").length === 8);
+    await w.run(900, 150);
+    g = await read(w);
+    sheetRules(rule, g, X, "after a retry: ", { fits: true });
+    return w;
   },
-  async lost(mutate, rule) {
-    const errors = [];
-    for (const [lost, say] of [[SHEET, "This module could not load its styles. Reload the page to try again."]]) {
-      const w = await world(NAMES.quiet, { mutate, lost });
-      try { await openDays(w); const f = await facts(w.page); rule("a sheet that cannot be loaded leaves one sentence, never an unstyled drawing", f.dy === false && f.note === say); errors.push(...w.errors); } finally { await w.close(); }
-    }
-    const bare = plain({ card: NAMES.quiet.card, hist: NAMES.quiet.hist });
-    bare.card.panels.context.candles = [];
-    const w = await world({ t: NAMES.quiet.t, ...bare }, { mutate });
-    try { const b = await w.page.evaluate(() => { const b = document.querySelector('#ftDock [data-mod="m-days"]'); return { off: b.getAttribute("aria-disabled"), why: b.title, mod: !!document.getElementById("m-days") }; }); rule("a card with no candles has no module, and its button says why", b.off === "true" && b.why === "Not on this card: no daily candles to compare." && !b.mod); errors.push(...w.errors); } finally { await w.close(); }
-    return errors;
+  async behind(go, rule) {
+    const old = { ...emitted("hist-" + T), sessionDate: "2026-08-21" }, w = await go({ api: api({ hist: { ...old, dd: old.dd.slice(0, -1), gex: { ...old.gex, g: { ...old.gex.g, x: old.gex.g.x.slice(0, -1) } }, volume: { ...old.volume, np: { ...old.volume.np, x: old.volume.np.x.slice(0, -1) }, pc: { ...old.volume.pc, x: old.volume.pc.x.slice(0, -1) } } } }) });
+    if (!(await open(w))) { rule("the sheet is drawn", false); return w; }
+    const g = await read(w);
+    rule("A HISTORY THAT ENDS A SESSION EARLIER says when, and is not read as today's", g.state.rows.length === 5 && g.state.note === "Its options history ends Aug 21, so prices alone are compared." && !g.state.again);
+    return w;
+  },
+  async late(go, rule) {
+    let bring = () => {};
+    const gate = new Promise((done) => { bring = done; }), w = await go({ api: api({ hist: async () => { await gate; return null; } }) });
+    await w.until(() => Boolean(document.querySelector('.ft-dock-b[data-mod="m-days"]')));
+    await press(w);
+    await w.until(() => /Reading this name/.test((document.querySelector("#m-days .ls-say") || {}).textContent || ""));
+    const first = await read(w);
+    rule("WHILE ITS YEAR IS STILL ON THE WAY it says so and draws nothing", first !== null && first.say === "Reading this name\u2019s year of sessions." && first.pic === null && first.figs.length === 0);
+    bring();
+    await w.until(() => Boolean(document.querySelector("#m-days .dy-pic svg")));
+    await w.run(900, 150);
+    sheetRules(rule, await read(w), X, "once it has arrived: ", { fits: true });
+    return w;
+  },
+  async files(go, rule) {
+    let bring = () => {};
+    const gate = new Promise((done) => { bring = done; }), w = await go({ api: api(), hold: { [BUNDLE]: gate } });
+    await w.until(() => Boolean(document.querySelector('.ft-dock-b[data-mod="m-days"]')));
+    await press(w);
+    await w.run(1200, 100);
+    const first = await w.page.evaluate(() => { const m = document.getElementById("m-days"), p = m && m.querySelector(".ls-load .ls-none"), r = p && p.getBoundingClientRect(); return { title: m && m.querySelector("h2") ? m.querySelector("h2").textContent : null, says: p ? p.textContent : null, seen: Boolean(r && r.height > 0 && getComputedStyle(m.querySelector(".ls-b")).opacity !== "0") }; });
+    rule("WHILE ITS FILES ARE ON THE WAY the sheet is titled and says it is loading, never blank", first.title === "Days like this" && first.says === "Loading this view." && first.seen);
+    bring();
+    rule("and it is drawn when they arrive", await w.until(() => Boolean(document.querySelector("#m-days .dy-pic svg"))));
+    return w;
+  },
+  async lost(go, rule) {
+    const gone = [SCRIPT], w = await go({ api: api(), gone });
+    await w.until(() => Boolean(document.querySelector('.ft-dock-b[data-mod="m-days"]')));
+    await press(w);
+    await w.until(() => [...document.querySelectorAll("#m-days button")].some((b) => /Retry/.test(b.textContent)));
+    const first = await w.page.evaluate(() => [...document.querySelectorAll("#m-days button")].map((b) => b.textContent.trim()).join());
+    rule("A FILE THAT IS LOST leaves a way to ask again", /Retry/.test(first));
+    gone.length = 0;
+    await w.page.evaluate(() => [...document.querySelectorAll("#m-days button")].find((b) => /Retry/.test(b.textContent)).click());
+    rule("which draws the sheet once the file is there", await w.until(() => Boolean(document.querySelector("#m-days .dy-pic svg"))));
+    return w;
+  },
+  async unstyled(go, rule) {
+    const w = await go({ api: api(), gone: [SHEET] });
+    await open(w);
+    const g = await w.page.evaluate(() => { const m = document.getElementById("m-days"); return { none: [...m.querySelectorAll(".ls-none")].map((n) => n.textContent).join(), svg: m.querySelectorAll(".dy-pic, .dy-near").length }; });
+    rule("WITH ITS STYLES LOST nothing is drawn without them, and it says so", g.none === "The styles of this view could not be read." && g.svg === 0);
+    return w;
+  },
+  async due(go, rule) {
+    const cardX = plain(emitted("card-x-" + T));
+    cardX.earnings.next = { ...cardX.earnings.next, sessions: 3 };
+    const x = nameOf(T, { cardX }), w = await go({ api: api({ cardX }) });
+    if (!(await open(w))) { rule("the sheet is drawn", false); return w; }
+    const g = await read(w);
+    sheetRules(rule, g, x, "a report due: ", { fits: true });
+    rule("A REPORT DUE BEFORE THE EXPIRY IS SAID beside the count of those the year held", g.soon && g.figs[2][2] === "one before " + dayOf(x.priced[0].expiry));
+    return w;
+  },
+  async silent(go, rule) {
+    const x = nameOf(T, { cardX: { status: "absent" } }), w = await go({ api: api({ cardX: { status: "absent" } }) });
+    if (!(await open(w))) { rule("the sheet is drawn", false); return w; }
+    const g = await read(w);
+    sheetRules(rule, g, x, "with no reports on record: ", { fits: true });
+    rule("with no report on record there is a dash and no ring", g.figs[2][1] === DASH && g.pic.dots.every((d) => !d.report) && g.near.every((n) => n.report === null));
+    return w;
+  },
+  async plainless(go, rule) {
+    const card = plain(emitted("card-" + T));
+    delete card.panels.context.candles;
+    const w = await go({ api: api({ card }) });
+    await w.until(() => Boolean(document.querySelector('.ft-dock-b[data-mod="m-movelab"], .ft-dock .ui-more, .ft-dock button')));
+    await w.run(1500, 150);
+    rule("a card with no daily prices has no such sheet, and the dock says why", await w.page.evaluate(() => !document.querySelector('button.ft-dock-b[data-mod="m-days"]') && /Days like this/.test(document.querySelector(".ft-dock").textContent + [...document.querySelectorAll(".ft-dock [title]")].map((n) => n.title).join())));
+    return w;
+  },
+  async phone(go, rule) {
+    const w = await go({ size: "phone", api: api() });
+    if (!(await open(w))) { rule("the sheet is drawn", false); return w; }
+    const g = await read(w);
+    sheetRules(rule, g, X, "on a phone: ");
+    rule("ON A PHONE every named session is a thumb tall", g.near.every((n) => n.h >= 44));
+    return w;
+  },
+  async tablet(go, rule) {
+    const w = await go({ size: "tablet", api: api() });
+    if (!(await open(w))) { rule("the sheet is drawn", false); return w; }
+    sheetRules(rule, await read(w), X, "at 1024: ", { fits: true, short: true, bareLine: true });
+    return w;
+  },
+  async wide(go, rule) {
+    const w = await go({ size: "wide", api: api() });
+    await w.until(() => { const c = [...document.querySelectorAll(".ftg-card")].find((n) => /Days like this/.test(n.textContent)); return Boolean(c && c.querySelector("svg .dy-band")); });
+    await w.run(600, 150);
+    const c = await w.page.evaluate(() => { const n = [...document.querySelectorAll(".ftg-card")].find((k) => /Days like this/.test(k.textContent)); if (!n) return null; const flat = (q) => { const e = n.querySelector(q); return e ? e.textContent.replace(/\s+/g, " ").trim() : null; }; return { sub: flat(".ftg-sub"), fig: flat(".ftg-f"), unit: flat(".ftg-u"), foot: flat(".ftg-foot"), cells: [...n.querySelectorAll(".lx-cells > *")].map((e) => [...e.children].map((k) => k.textContent.trim())), line: [...n.querySelectorAll(".dy-in")].flatMap((p) => [...p.getAttribute("d").matchAll(/[ML]([-\d.]+) ([-\d.]+)/g)]).length }; });
+    const e = X.priced.reduce((b, p) => (Math.abs(p.sessions - 5) < Math.abs(b.sessions - 5) ? p : b)), list = X.windows(e.sessions), into = list.filter((v) => Math.abs(v.move) <= e.sd), held = list.filter((v) => v.report);
+    rule("ON A LARGE SCREEN THE YEAR HAS ITS OWN CARD among the others, with the sheet's own figures", c !== null && c.sub === "the year against " + dayOf(e.expiry) && c.fig === pct(into.length / list.length, 0) && c.unit === "of " + e.sessions + "-session windows inside" && c.line === list.length && c.cells.length === 3 && tells(c.cells[0][1].slice(1), e.sd, 1) && c.cells[1][1] === String(Math.floor(list.length / e.sessions)) && c.cells[2][1] === held.filter((v) => Math.abs(v.move) <= e.sd).length + " of " + held.length);
+    if (!(await open(w))) { rule("the sheet is drawn", false); return w; }
+    sheetRules(rule, await read(w), X, "at 2560: ", { fits: true });
+    return w;
+  },
+  async page(go, rule) {
+    const w = await go({ hash: "#m-days", api: api() });
+    rule("the sheet is drawn in the one-page view", await painted(w, 220));
+    await w.run(2500, 150);
+    const at = await w.page.evaluate(() => { const m = document.getElementById("m-days").getBoundingClientRect(), bar = [...document.querySelectorAll("#fxIndex, .fx-bar, .flows-bar, header")].filter((n) => /sticky|fixed/.test(getComputedStyle(n).position)).reduce((a, n) => Math.max(a, n.getBoundingClientRect().bottom), 0); return { top: m.top, bar, tall: innerHeight }; });
+    rule("A LINK TO THE SHEET LANDS ON IT, once the sheets above have grown", at.top >= at.bar - 2 && at.top < at.bar + 60);
+    sheetRules(rule, await read(w), X, "in the one-page view: ");
+    return w;
+  },
+  async forced(go, rule) {
+    const w = await go({ api: api() });
+    if (!(await open(w))) { rule("the sheet is drawn", false); return w; }
+    await w.page.emulateMedia({ forcedColors: "active" });
+    await w.run(300, 100);
+    const c = await w.page.evaluate(() => { const i = document.createElement("i"); i.style.color = "CanvasText"; document.body.append(i); const ink = getComputedStyle(i).color; i.remove(); const back = (s) => [...document.querySelectorAll(s)].map((n) => getComputedStyle(n).backgroundColor); return { ink, at: back("#m-days .dy-at"), chance: back("#m-days .dy-chance") }; });
+    rule("in forced colours the marks take the reader's ink and stand apart from the band", c.at.length > 3 && c.at.every((v) => v === c.ink) && c.chance.length === 3 && c.chance.every((v) => v !== c.ink));
+    return w;
   },
 };
 
-async function battery(names, mutate = {}) {
+const PLANTS = [
+  ["PRICED FROM THE CARD'S TEN-SESSION FIGURE", ["quiet"], { [SCRIPT]: (s) => once(s, "sd: w.sdQ }", "sd: x.card.panels.pricedMove.impliedMove }") }],
+  ["windows of ten sessions beside a five-session price", ["quiet"], { [SCRIPT]: (s) => once(s, "R.Q.windowsInside({ ...R.input, reports: R.reports }, { sessions: e.sessions, move: e.sd })", "R.Q.windowsInside({ ...R.input, reports: R.reports }, { sessions: 10, move: e.sd })") }],
+  ["overlapping windows told as separate", ["quiet"], { [SCRIPT]: (s) => once(s, 'h("i", null, F.int(w.separate) + " separate at most")', 'h("i", null, F.int(w.windows) + " separate at most")') }],
+  ["an expiry whose picture stays at the last one", ["quiet"], { [SCRIPT]: (s) => once(s, "drawYear(el, W, H, all, e.sd, { label:", "drawYear(el, W, H, windowsAt(R, list[0]), list[0].sd, { label:") }],
+  ["the nearest named are the first of the counted", ["quiet"], { [SCRIPT]: (s) => once(s, "const near = (q.near || []).slice(0, NEAR), shown", "const near = q.cases.slice(0, NEAR).map((c) => ({ ...c, counted: true })), shown") }],
+  ["a path that lights the wrong session", ["quiet"], { [SCRIPT]: (s) => once(s, "const k = shown.findIndex((d) => d.day === c.day), b = h(", "const k = near.indexOf(c), b = h(") }],
+  ["Escape closes the sheet with a path lit", ["quiet"], { [SCRIPT]: (s) => once(s, 'if (e.key === "Escape" && api.sel !== null) { e.preventDefault(); e.stopPropagation(); api.pick(null); return; }', "").replace('svg.dataset.esc = "first";\n      const pts', "const pts") }],
+  ["the chosen expiry forgotten", ["quiet"], { [SCRIPT]: (s) => once(s, "KEPT.set(key, list[k].expiry);", "") }],
+  ["A DIFFERENCE COLOURED THOUGH IT DID NOT SURVIVE", ["alone"], { [SCRIPT]: (s) => once(s, "on = Boolean(g && g.named && g.horizon === n)", "on = Boolean(q.finding && q.finding.horizon === n)") }],
+  ["another night's count told as tonight's", ["other"], { [SCRIPT]: (s) => once(s, "night.day === q.today.day && ", "") }],
+  ["a middle drawn for sessions that were not close", ["none"], { [SCRIPT]: (s) => once(s, "middle: q.middle ? move(q.middle[n]) : null", "middle: q.middle ? move(q.middle[n]) : move(q.near[0].ahead[j])") }],
+  ["a failed history told as none, with no way back", ["failed"], { [SCRIPT]: (s) => once(s, "if (hist && hist.failed) return", "if (hist && hist.never) return") }],
+  ["yesterday's history read as today's", ["behind"], { [SCRIPT]: (s) => once(s, 'if (hist && hist.off) return { text: "Its options history ends "', 'if (hist && hist.never) return { text: "Its options history ends "') }],
+  ["a comparison drawn before its history has come", ["late"], { [SCRIPT]: (s) => once(s, "if (x.hist && x.hist.loading) {", "if (false) {") }],
+  ["A BLANK SHEET WHILE ITS FILES LOAD", ["files"], { [FRAME]: (s) => once(s, "}), 240);", "}), 24e5);") }],
+  ["drawn without its styles", ["unstyled"], { [SCRIPT]: (s) => once(s, "onerror: () => done(false)", "onerror: () => done(true)") }],
+  ["a report due before the expiry left unsaid", ["due"], { [SCRIPT]: (s) => once(s, "const soon = R.next !== null && R.next <= e.sessions,", "const soon = false,") }],
+  ["a gap where the year's line belongs", ["page"], { [SHEET]: (s) => once(s, '@media (min-width: 768px) { .flows-body[data-lux="1"] #ftGrid .dy-win { min-height: 156px; } }\n', "").replace("(max-height: 59px)", "(max-height: 127px)") }],
+  ["a link that lands above the sheet", ["page"], { "/assets/js/flows-ticker.js": (s) => once(s, "    grown.observe(gridEl);\n", "") }],
+  ["the first line cut to its first half at 1024", ["tablet"], { [SCRIPT]: (s) => once(s, ' + " of the time.", "Priced \\u00b1" + F.pct(e.sd, 1) + " to " + F.day(e.expiry) + "; the year held " + F.pct(w.share, 0) + "."]', ' + " of the time."]') }],
+  ["a phone's sessions too short to press", ["phone"], { [SHEET]: (s) => once(s, "  .dy-near { grid-template-columns: minmax(0, 1fr) auto; min-height: 44px; }\n", "  .dy-near { grid-template-columns: minmax(0, 1fr) auto; min-height: 0; padding-block: 0; }\n") }],
+  ["the large card counts another horizon", ["wide"], { [SCRIPT]: (s) => once(s, "i = R ? opening(R.priced) : -1", "i = R ? R.priced.length - 1 : -1") }],
+  ["marks lost in forced colours", ["forced"], { [SHEET]: (s) => once(s, "  .dy-track .dy-chance { background: GrayText; }\n", "") }],
+];
+for (const [name, , patch] of PLANTS) for (const [f, build] of Object.entries(patch)) ok(build(file(f)) !== file(f), `PLANTED, ${name}: the build applies`);
+void NAME; void CLOSED;
+
+const need = Object.keys(WORLDS).filter((n) => !ONLY || ONLY.test(n));
+const browser = need.length || (ONLY && ONLY.test("plants")) ? await launch() : null;
+async function run(names, patch = {}) {
   const bad = [];
   for (const name of names) {
-    const rule = (what, pass) => { if (pass !== true) bad.push(what); };
-    try { const errors = await WORLDS[name](mutate, rule); if (errors.length) bad.push("a page error in the " + name + " world: " + errors[0].slice(0, 160)); } catch (e) { bad.push("the " + name + " world could not finish: " + String(e && e.message ? e.message : e).split("\n")[0].slice(0, 160)); }
+    let ruled = 0;
+    const go = (o) => openName(browser, { ...o, patch });
+    const rule = (what, pass) => { ruled++; if (pass !== true) bad.push(name + ": " + what); };
+    try { const w = await WORLDS[name](go, rule); if (w.errors.length && !/Failed to load/.test(w.errors[0])) bad.push(name + ": a page error, " + w.errors[0].slice(0, 160)); await w.close(); } catch (e) { bad.push(name + ": could not finish, " + String(e && e.message ? e.message : e).split("\n")[0].slice(0, 180)); }
+    if (!Object.keys(patch).length) checks += ruled;
   }
   return bad;
 }
-const show = (line) => { if (process.env.DAYS_SHOW) console.log("  " + line); };
-const only = process.env.DAYS_ONLY ? process.env.DAYS_ONLY.split(",") : null;
-
-for (const name of Object.keys(WORLDS)) {
-  if (only && !only.includes(name)) continue;
-  const t0 = Date.now(), bad = await battery([name]);
-  show(`${name} world ${Date.now() - t0} ms ${bad.join(" | ")}`);
-  eq(bad, [], `DAYS LIKE THIS, the ${name} world: every rule holds on the served files`);
+for (const name of need) {
+  const t0 = Date.now(), bad = await run([name]);
+  if (SHOW) console.log(`  ${name} ${Date.now() - t0} ms ${bad.join(" | ")}`); else assert.deepEqual(bad, [], "DAYS LIKE THIS: " + bad.join(" | "));
 }
-
-{
-  ok(/<i hidden data-defer="days" data-src="\/assets\/js\/flows-quant-analogue\.bundle\.js\?v=\d+"><\/i>\s*<i hidden data-defer="days" data-src="\/assets\/js\/flows-ticker-days\.js\?v=\d+" data-css="\/assets\/css\/flows-ticker-days\.css\?v=\d+" id="ftDays"><\/i>/.test(PLAIN) && !/<script[^>]+(flows-ticker-days|quant-analogue)/.test(PLAIN), "THE PAGE declares the reader and then the module as one deferred group, and ships no script for them");
-  const css = text(SHEET);
-  ok(!/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/.test(css) && !/\/\*/.test(css) && !/@keyframes|animation|transition/.test(css), "THE SHEET holds no colour literal, no comment and no motion");
-}
-
-for (const [name, worlds, mutate] of PLANTS) {
-  if (only) break;
-  const bad = await battery(worlds, mutate);
-  assert.ok(bad.length > 0, `PLANTED, ${name}: no rule caught it`);
-  show(`planted ${name}: ${bad[0]}`);
+for (const [name, worlds, patch] of PLANTS) {
+  if (ONLY && !ONLY.test("plants")) continue;
+  const bad = await run(worlds, patch), real = bad.filter((b) => !/could not finish/.test(b));
+  if (SHOW) console.log(`  planted ${name}: ${bad[0] || "NOT CAUGHT"}`); else assert.ok(real.length > 0, `PLANTED, ${name}: ${bad[0] || "no rule caught it"}`);
   planted++;
 }
-
-await browser.close();
-console.log(`✓ flows-days-render: ${checks} assertions, ${planted} planted wrong builds caught; ${Object.entries(NAMES).map(([k, v]) => `${k} ${v.t}`).join(", ")}; every path, band, mark and figure is worked again from the closes at 390, 1440 and 2560 px (${ANALOGUE.DRAWS} draws a name).`);
+if (browser) await browser.close();
+console.log(`\u2713 flows-days-render: ${checks} assertions, ${planted} planted wrong builds caught; what options price against what the year did, the nearest sessions beside every other, the test and the two days, each figure by another count, in every state the sheet can be in, on a phone, at 1024 and at 2560 px.`);
