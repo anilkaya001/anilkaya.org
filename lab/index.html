@@ -33,6 +33,7 @@
   <script src="/assets/js/site.js?v=546" defer></script>
   <script src="/assets/js/lab-suite.bundle.js?v=546" defer></script>
   <script src="/assets/js/review-catalog.js?v=546" defer></script>
+  <script src="/assets/js/light.js?v=546" defer></script>
   <script src="/assets/js/lab-sky.js?v=546" defer></script>
   <script src="/assets/js/lab-ui.js?v=546" defer></script>
 
@@ -281,8 +282,11 @@
         <output id="courseResults" for="courseSearch levelFilter statusFilter">12 courses</output>
         <div class="lb-tools" role="search">
           <label class="lb-find"><span class="visually-hidden">Search courses and skills</span><input id="courseSearch" type="search" placeholder="Search" autocomplete="off" enterkeyhint="search"></label>
+          <button id="filterMore" type="button" aria-expanded="false" aria-controls="filterBox">Filter</button>
+          <div class="lb-filter" id="filterBox">
           <label class="lb-pick"><span class="visually-hidden">Level</span><select id="levelFilter"><option value="all">Every level</option><option value="Beginner">Beginner</option><option value="Intermediate">Intermediate</option><option value="Advanced">Advanced</option><option value="Expert">Expert</option></select></label>
           <label class="lb-pick"><span class="visually-hidden">Status</span><select id="statusFilter"><option value="all">Any status</option><option value="not-started">Not started</option><option value="in-progress">In progress</option><option value="completed">Completed</option></select></label>
+          </div>
         </div>
       </div>
       <div class="lb-hits" id="skillHits" hidden></div>

@@ -44,15 +44,11 @@
     return `/lab/${encodeURIComponent(topic.slug)}/${index > 0 ? `#s${index}` : ""}`;
   }
 
-  function hairline(percent, label) {
-    return el("span", { class: "hairline", role: "progressbar", "aria-label": label, "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": percent }, el("i", { style: "--v:" + percent / 100 }));
-  }
-
-  const film = (id) => (window.Light && typeof window.Light.play === "function" ? (from) => window.Light.play(id, { from }) : null);
+  const films = () => !!(window.Light && typeof window.Light.play === "function");
   function playable(link, topic) {
     link.href = `/lab/${topic.slug}/#play`;
+    link.dataset.play = topic.id;
     link.setAttribute("aria-label", "Play the idea of " + topic.title);
-    link.onclick = (event) => { const run = film(topic.id); if (!run || event.metaKey || event.ctrlKey || event.shiftKey) return; event.preventDefault(); run(link); };
     return link;
   }
 
@@ -187,13 +183,13 @@
     if (!box || !m) return;
     const cta = $("heroPrimaryCta"), aside = $("skyAside"), back = $("skyBack"), note = $("skyNote"), play = $("skyPlay");
     const skill = view.skill && skillById[view.skill], path = !skill && view.path;
-    const mode = skill ? "skill" : path ? "path" : "next";
+    const mode = skill ? "skill" : path ? "path" : fresh ? "news" : "next";
     if (box.dataset.view !== mode || box.dataset.of !== (view.skill || "")) { box.dataset.view = mode; box.dataset.of = view.skill || ""; box.classList.remove("is-new"); void box.offsetWidth; box.classList.add("is-new"); }
     back.hidden = !skill && !path;
     note.hidden = !skill && !path && !fresh;
     aside.hidden = !!(skill || path);
     const topicOf = skill ? byId[skill.courseId] : path ? null : m.active.topic;
-    play.hidden = !topicOf || !film(topicOf.id);
+    play.hidden = !topicOf || !films();
     if (topicOf) playable(play, topicOf);
     if (skill) {
       const topic = byId[skill.courseId], star = sky.light().stars[skill.id], own = sky.light().lessons[skill.courseId].filter((l) => l.skill === skill.order);
@@ -349,12 +345,36 @@
     text("skillsTitle", query ? `${matched} of ${SKILLS.length} skills` : `${SKILLS.length} skills`);
   }
 
+  const ideas = new Map();
+  function ideaOf(topic, state) {
+    let idea = ideas.get(topic.id);
+    if (!idea) {
+      const still = el("span", { class: "lb-still", "aria-hidden": "true" }), lessons = el("span"), line = el("i");
+      const play = playable(el("a", { class: "lb-play" }, still, el("span", { class: "lb-tri", "aria-hidden": "true" }, "Play")), topic);
+      const bar = el("span", { class: "hairline", role: "progressbar", "aria-label": topic.title + " completion", "aria-valuemin": 0, "aria-valuemax": 100 }, line);
+      const card = el("a", { class: "model-card" }, el("h3", null, topic.title), el("p", { class: "lb-meta" }, el("span", { class: "model-card__badge" }, topic.level), " ", lessons), bar);
+      const root = el("div", { class: "lb-idea", "data-course": topic.id }, play, card);
+      idea = { root, card, lessons, line, bar };
+      ideas.set(topic.id, idea);
+      if (window.Lab && window.Lab.sky && window.Lab.sky.still) window.Lab.sky.still(still, topic.id);
+      if (window.Light && typeof window.Light.poster === "function") window.Light.poster(still, topic.id);
+    }
+    idea.card.href = hrefFor(topic, state.firstOpen);
+    idea.card.dataset.status = state.status;
+    idea.lessons.textContent = state.done.length ? state.done.length + " of " + topic.stages + " lessons" : topic.stages + " lessons";
+    idea.line.style.setProperty("--v", String(state.percent / 100));
+    idea.bar.setAttribute("aria-valuenow", String(state.percent));
+    return idea.root;
+  }
+
   function renderGrid() {
     const grid = $("labGrid");
     if (!grid) return;
     const query = ($("courseSearch")?.value || "").trim().toLowerCase();
     const level = $("levelFilter")?.value || "all";
     const status = $("statusFilter")?.value || "all";
+    const more = $("filterMore"), on = (level !== "all") + (status !== "all");
+    if (more) { more.textContent = on ? "Filter, " + on + " on" : "Filter"; more.dataset.on = on ? "1" : "0"; }
     const snapshot = progress();
     const order = PATHS[0] ? PATHS[0].courses : [], place = (topic) => { const at = order.indexOf(topic.id); return at < 0 ? order.length : at; };
     const visible = [...META].sort((a, b) => place(a) - place(b)).filter((topic) => {
@@ -362,16 +382,7 @@
       const haystack = [topic.title, topic.shortTitle, topic.blurb, ...(topic.tags || []), ...(topic.outcomes || [])].join(" ").toLowerCase();
       return (!query || haystack.includes(query)) && (level === "all" || topic.level === level) && (status === "all" || state.status === status);
     });
-    const cards = visible.map((topic) => {
-      const state = courseState(topic, snapshot);
-      const play = playable(el("a", { class: "lb-play" }, el("span", { class: "lb-still", "aria-hidden": "true" }), el("span", { class: "lb-tri", "aria-hidden": "true" }, "Play")), topic);
-      const card = el("a", { class: "model-card", href: hrefFor(topic, state.firstOpen), "data-status": state.status },
-        el("h3", null, topic.title), el("p", { class: "lb-meta" }, el("span", { class: "model-card__badge" }, topic.level), " ", el("span", null, state.done.length ? state.done.length + " of " + topic.stages + " lessons" : topic.stages + " lessons")), hairline(state.percent, topic.title + " completion"));
-      return el("div", { class: "lb-idea", "data-course": topic.id }, play, card);
-    });
-    grid.replaceChildren(...cards);
-    grid.dataset.live = "1";
-    stills(grid);
+    grid.replaceChildren(...visible.map((topic) => ideaOf(topic, courseState(topic, snapshot))));
 
     text("courseResults", `${visible.length} ${visible.length === 1 ? "course" : "courses"}`);
     const empty = $("courseEmptyState");
@@ -382,14 +393,6 @@
       box.replaceChildren(...(hits.length ? [el("h3", null, plural(hits.length, "skill")), el("ul", null, ...hits.slice(0, 12).map((skill) => el("li", null, skillRow(skill))))] : []));
     }
     if (sky) sky.find(query && hits.length ? hits.map((skill) => skill.id) : null);
-  }
-
-  function stills(grid) {
-    for (const host of grid.querySelectorAll(".lb-still")) {
-      const id = host.closest("[data-course]").dataset.course;
-      if (window.Light && typeof window.Light.poster === "function") window.Light.poster(host, id);
-      else if (window.Lab && window.Lab.sky && window.Lab.sky.still) window.Lab.sky.still(host, id);
-    }
   }
 
   function skyNow(m) {
@@ -548,6 +551,7 @@
     $("courseSearch")?.addEventListener("input", renderGrid);
     $("levelFilter")?.addEventListener("change", renderGrid);
     $("statusFilter")?.addEventListener("change", renderGrid);
+    $("filterMore")?.addEventListener("click", (event) => { const open = event.currentTarget.getAttribute("aria-expanded") !== "true"; event.currentTarget.setAttribute("aria-expanded", String(open)); $("filterBox").classList.toggle("is-open", open); });
     $("resetConfirm")?.addEventListener("click", confirmReset);
     $("sessionMinutes")?.addEventListener("change", (event) => {
       const preferences = { ...store().preferences(), sessionMinutes: Number(event.currentTarget.value) };

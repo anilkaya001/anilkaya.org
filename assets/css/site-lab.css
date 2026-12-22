@@ -11,7 +11,7 @@
 .lb-note span::before { content: ""; display: inline-block; width: 3px; height: 3px; margin: 0 9px 3px; border-radius: 50%; background: currentColor; }
 .lb-note [data-due] { color: var(--warn); }
 .lb-w:is([data-view="skill"], [data-view="path"]) { --lb-say: clamp(30px, 2.9vw, 60px); }
-.lb-w:is([data-view="skill"], [data-view="path"]) .eye { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.lb-w:not([data-view="next"])[data-view] .eye { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .lb-do { margin-top: var(--s-24); }
 .lb-do [data-due] { color: var(--warn); }
 .lb-fig { display: flex; gap: var(--s-32); margin-top: clamp(20px, 5vh, 56px); }
@@ -54,6 +54,10 @@
 .lb-tri { position: absolute; left: 14px; bottom: 12px; display: inline-flex; align-items: center; gap: 8px; color: var(--label-2); font: var(--t-13); transition: color 160ms linear; }
 .lb-tri::before { content: ""; width: 12px; height: 12px; background: currentColor; -webkit-mask: var(--g-play) center / contain no-repeat; mask: var(--g-play) center / contain no-repeat; }
 .lb-play:hover .lb-tri { color: var(--white-hot); }
+.lb-still[data-film="on"] .sky-still, .lb-still[data-film="none"] .fm-room { display: none; }
+.lb-still .fm-room { position: absolute; inset: 0; height: 100%; }
+.lb-filter { display: contents; }
+#filterMore { display: none; }
 .model-card { display: block; padding-top: var(--s-12); text-decoration: none; }
 .model-card h3 { font: 500 17px / 24px var(--font-text); letter-spacing: -0.01em; }
 .lb-meta { margin-top: 2px; font: var(--t-13); color: var(--label-3); }
@@ -114,7 +118,11 @@
   .lb-posters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-32) var(--s-12); }
   .lb-tri { left: 10px; bottom: 8px; }
   .model-card h3 { font: 500 15px / 20px var(--font-text); }
-  .lb-tools { width: 100%; margin-left: 0; gap: var(--s-16); }
+  .lb-tools { width: 100%; flex-wrap: wrap; margin-left: 0; gap: 0 var(--s-24); }
+  #filterMore { display: block; min-height: 44px; padding: 0; border: 0; background: none; color: var(--label-2); font: 400 16px / 20px var(--font-text); }
+  #filterMore[data-on="1"], #filterMore[aria-expanded="true"] { color: var(--label-1); }
+  .lb-filter { display: none; }
+  .lb-filter.is-open { display: flex; width: 100%; gap: var(--s-32); }
   .lb-find { flex: 1; }
   .lb-find input { width: 100%; }
   .lb-more { margin-top: var(--s-64); gap: var(--s-48); }

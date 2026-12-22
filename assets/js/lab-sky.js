@@ -223,7 +223,7 @@
     over: "position:absolute;inset:0;overflow:hidden;pointer-events:none",
     name: "position:absolute;left:0;top:0;font:400 12px/14px var(--font-text);color:var(--label-3);white-space:nowrap;will-change:transform",
     breath: "position:absolute;left:0;top:0;width:0;height:0",
-    lung: "position:absolute;left:-34px;top:-34px;width:68px;height:68px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--white-hot) 92%,transparent) 0 2.6px,color-mix(in srgb,var(--white) 46%,transparent) 4px,color-mix(in srgb,var(--white) 15%,transparent) 11px,transparent 33px)",
+    lung: "position:absolute;left:-46px;top:-46px;width:92px;height:92px;max-width:none",
     tip: "position:absolute;left:0;top:0;font:500 13px/18px var(--font-text);color:var(--label-1);white-space:nowrap;text-shadow:0 0 8px var(--lx-void),0 0 3px var(--lx-void)",
     tags: "font:400 13px/18px var(--font-text)",
     tag: "position:absolute;left:0;top:0;white-space:nowrap",
@@ -247,7 +247,7 @@
     const g = canvas.getContext("2d");
     let W = 0, H = 0, dpr = 1, kind = "wide", P = null, light = lightOf(courses, skills, {}), tone = null, glow = null;
     let cam = { x: 0, y: 0, s: 1 }, fly = null, frame = 0, near = null, chosen = null, focus = null, run = null, birth = null, fresh = null, ended = false, asked = false, unborn = !!options.wait, found = null;
-    let lean = [0, 0], tilt = [0, 0], big = 1;
+    let lean = [0, 0], tilt = [0, 0], big = 1, soft = 1;
     let state = {}, pathIds = null, breath = null;
     const free = () => (options.free ? options.free(W, H) : { x: W * 0.06, y: H * 0.08, w: W * 0.88, h: H * 0.84 });
 
@@ -265,11 +265,13 @@
     breath.className = "sky-b";
     breath.style.cssText = LOOK.breath;
     breath.hidden = true;
-    const lung = document.createElement("i");
+    tone = inks(host);
+    glow = { white: glowOf(tone.white[0]), ice: glowOf(tone.ice[0]), amber: glowOf(tone.amber[0]) };
+    const lung = glowOf(tone.white[1]);
     lung.style.cssText = LOOK.lung;
     breath.append(lung);
     over.append(breath);
-    if (!REDUCED.matches && lung.animate) lung.animate([{ opacity: 0.6, transform: "scale(0.8)" }, { opacity: 1, transform: "scale(1.12)" }], { duration: 1750, direction: "alternate", iterations: Infinity, easing: "ease-in-out" });
+    if (!REDUCED.matches && lung.animate) lung.animate([{ opacity: 0.55, transform: "scale(0.72)" }, { opacity: 1, transform: "scale(1.15)" }], { duration: 1750, direction: "alternate", iterations: Infinity, easing: "ease-in-out" });
     const tip = document.createElement("span");
     tip.className = "sky-t";
     tip.style.cssText = LOOK.tip;
@@ -368,9 +370,7 @@
     }
     function beam(list, w, k, a, which) {
       trace(list);
-      g.lineCap = "butt";
-      for (const [m, share] of HALO) { g.lineWidth = m * w; g.strokeStyle = css(tone[which][0], a * share * k); g.stroke(); }
-      g.lineCap = "round";
+      for (const [m, share] of HALO) { g.lineWidth = Math.max(w, m * soft); g.strokeStyle = css(tone[which][0], a * share * k); g.stroke(); }
       g.lineWidth = 1.2 * w; g.strokeStyle = css(tone[which][1], a * (0.5 + 0.5 * k)); g.stroke();
     }
     const cut = (list, cum, a, b) => {
@@ -428,7 +428,7 @@
 
     function traveller(p) {
       const [x, y] = X(p);
-      lamp(x, y, 74 * big, 1, "white"); dot(x, y, 2 * big, tone.white[1], 1);
+      lamp(x, y, 72 * Math.max(0.7, soft), 1, "white"); dot(x, y, 2 * big, tone.white[1], 1);
     }
 
     function draw(now) {
@@ -441,6 +441,7 @@
       g.globalCompositeOperation = "lighter";
       g.lineCap = "round"; g.lineJoin = "round";
       const zoom = clamp((cam.s - 1) / 1.2, 0, 1), grow = Math.sqrt(cam.s) * big, on_ = focus || (chosen && byId[chosen].courseId) || (near && byId[near].courseId);
+      soft = clamp((kind === "tall" ? 0.5 : 1) * big * cam.s ** 0.6, 0.5, 1.5);
       const age = birth ? now - birth : 1e9, rank = birth ? (state.order || []) : [];
       const grown = (id) => { if (!birth) return N; const n = Math.max(0, rank.indexOf(id)); return N * ease((age - 70 * n) / 760); };
       const shade = (id) => (found ? (found.courses.has(id) ? 1 : 0.28) : pathIds && !pathIds.includes(id) ? 0.3 : on_ && zoom > 0.1 && id !== on_ ? 1 - 0.72 * zoom : 1);
@@ -469,7 +470,7 @@
           if (!born) continue;
           const own = lit.filter((l) => l.skill === k + 1), road = q.roads[k], done = own.map((l) => l.done && lately(c.id + ":" + l.index) > 0), to = light.stars[list[k]];
           trace(q.segs[k]);
-          g.lineWidth = 0.8 * big; g.strokeStyle = css(tone.white[0], 0.1 * hot * sh * born); g.stroke();
+          g.lineWidth = 0.8 * big; g.strokeStyle = css(tone.white[0], 0.125 * hot * sh * born); g.stroke();
           const whole = done.length > 0 && done.every(Boolean), strength = 0.24 + 0.76 * (lately(to.id) < 0 ? (fresh.was.get(to.id) || 0) : to.level) / 5;
           let from = done[0] ? 0 : null, last = 0;
           own.forEach((l, j) => {
@@ -498,12 +499,12 @@
           if (q.stems) { trace([q.feet[i], p]); g.lineWidth = 0.75 * big; g.strokeStyle = css(tone.white[0], (bright ? 0.36 : 0.12) * hot * sh * born); g.stroke(); }
           if (bright) {
             const k = Math.max(0.2, lv / 5), more = Math.max(1, v);
-            lamp(x, y, (15 + 31 * k) * Math.sqrt(grow * cam.s) * big ** 0.5 * more ** 0.6, (0.5 + 0.5 * k) * sight, which);
+            lamp(x, y, (17 + 31 * k) * soft * more ** 0.6, (0.5 + 0.5 * k) * sight, which);
             dot(x, y, (0.85 + 0.75 * k) * grow, tone[which][1], (0.75 + 0.25 * k) * sight);
           } else {
             dot(x, y, 1.15 * grow, tone.white[0], (s.done ? 0.8 : 0.44) * Math.min(1, hot) * sight);
           }
-          if (hit || pick) { lamp(x, y, 40 * grow, 0.6, "white"); g.beginPath(); g.arc(x, y, 8 * grow, 0, TAU); g.lineWidth = 1; g.strokeStyle = css(tone.white[1], 0.8); g.stroke(); }
+          if (hit || pick) { lamp(x, y, 42 * Math.max(0.7, soft), 0.6, "white"); g.beginPath(); g.arc(x, y, 8 * grow, 0, TAU); g.lineWidth = 1; g.strokeStyle = css(tone.white[1], 0.8); g.stroke(); }
         });
       }
 
@@ -563,7 +564,6 @@
       W = w; H = h; kind = now;
       dpr = Math.min(window.devicePixelRatio || 1, 2.5, Math.sqrt(6e6 / (W * H)));
       canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
-      if (!tone) { tone = inks(host); glow = { white: glowOf(tone.white[0]), ice: glowOf(tone.ice[0]), amber: glowOf(tone.amber[0]) }; }
       const box = options.box ? options.box(W, H) : { x: 0, y: 0, w: W, h: H };
       P = placed(box.w, box.h, kind, box);
       big = clamp(P.f, 1, 2) ** 0.55;
