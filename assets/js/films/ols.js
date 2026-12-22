@@ -43,7 +43,7 @@
   const spot = (n) => Math.round((clamp(n, LEAST, MOST) - LEAST) / STEP);
 
   function cloud(box, alone) {
-    const side = box.phone ? 0 : box.small ? 40 : 64, w = box.w - side - (box.phone ? 0 : box.small ? 24 : 40),
+    const wide = box.phone || alone, side = wide ? 0 : box.small ? 40 : 64, w = box.w - side - (wide ? 0 : box.small ? 24 : 40),
       h = box.phone && !alone ? box.h - 74 : box.h,
       X = (v) => box.x + (v + 3.05) / 6.1 * w, u = h / 9, Y = (v) => box.y + h - (v + 3.6) * u;
     return { X, Y, u, w, h, base: box.y + h, col: box.x + box.w - side / 2, row: box.y + box.h - 10 };

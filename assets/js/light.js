@@ -1403,7 +1403,7 @@ void main() {
       S.film = film;
     }
     if (own) S.run.hold(own);
-    ms = calm() ? S.run.T : Math.min(ms, (Number.isFinite(S.run.T) ? S.run.T : S.run.enter) + 1000);
+    ms = calm() ? S.ms : Math.min(ms, (Number.isFinite(S.run.T) ? S.run.T : S.run.enter) + 1000);
     if (ms - S.ms > 640) { S.now += ms - S.ms - 640; S.ms = ms - 640; }
     while (S.ms < ms) { const d = Math.min(16, ms - S.ms); S.ms += d; S.now += d; S.flying = S.run.frame(S.ms, S.now); }
     S.said = true; S.el.words.dataset.said = "1";
