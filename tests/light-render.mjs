@@ -14,16 +14,18 @@ const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta n
 
 const browser = await launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 
+const LAST = new Map(), run = async (name, o) => { try { return await STEPS[name](o); } catch (e) { return [`${name} stopped: ${String(e.message).split("\n")[0]} at ${(/light-render\.mjs:(\d+)/.exec(e.stack) || [])[1]} ${[...LAST.values()].flat().slice(0, 3).join(" ")}`]; } };
+
 async function open(o = {}) {
   const [width, height] = SIZES[o.size || "phone"], asks = [], errors = [];
-  const context = await browser.newContext({ viewport: { width, height }, reducedMotion: o.reduced ? "reduce" : "no-preference" }), page = await context.newPage();
+  const context = await browser.newContext({ viewport: { width, height }, hasTouch: !!o.touch, isMobile: !!o.touch, reducedMotion: o.reduced ? "reduce" : "no-preference" }), page = await context.newPage();
   page.on("pageerror", (e) => errors.push(String(e.message)));
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
   await page.route("**/*", async (route) => {
     const u = new URL(route.request().url());
     if (u.origin !== HOST) return route.abort();
     if (!u.pathname.startsWith("/assets/")) return route.fulfill({ contentType: "text/html", body: PAGE });
-    if (!u.pathname.endsWith(".woff2")) asks.push(u.pathname + u.search);
+    if (/\.(js|css)$/.test(u.pathname)) asks.push(u.pathname + u.search);
     let body;
     try { body = readFileSync(new URL("." + u.pathname, ROOT)); } catch { return route.fulfill({ status: 404, body: "" }); }
     for (const [from, to] of (o.patch && o.patch[u.pathname]) || []) body = Buffer.from(String(body).replace(from, () => to));
@@ -32,6 +34,7 @@ async function open(o = {}) {
   await page.goto(HOST + "/a/page" + (o.hash || ""), { waitUntil: "load" });
   await page.waitForFunction(() => window.Light);
   if (o.accept !== false) await page.evaluate(() => Light.accept(true));
+  LAST.set(o, errors);
   return { page, context, asks, errors };
 }
 const shown = (page) => page.waitForFunction(() => { const d = document.querySelector("dialog.fm"); return d && d.dataset.state === "on"; }, null, { timeout: 60000 });
@@ -69,6 +72,8 @@ const STEPS = {
         t(got.live.includes(want.say) && got.live.includes(want.figure), `${id} ${i + 1}: a screen reader hears the finished picture once`);
       }
     }
+    await page.mouse.move(200, 500); await page.mouse.wheel(0, 700); await page.keyboard.press("PageDown"); await page.waitForTimeout(300);
+    t((await page.evaluate(() => scrollY)) === 0, "the page behind does not scroll away");
     await page.keyboard.press("Escape");
     const after = await page.evaluate(() => ({ gone: !document.querySelector("dialog"), back: document.activeElement && document.activeElement.id }));
     t(after.gone && after.back === "go", "Escape closes it and gives the focus back");
@@ -177,6 +182,26 @@ const STEPS = {
     await context.close();
     return bad;
   },
+  async flick(o) {
+    const bad = [], t = (c, m) => { checks++; if (!c) bad.push(m); }, { page, context } = await open({ ...o, touch: true }), cdp = await context.newCDPSession(page);
+    const send = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+    const flick = async (x0, y0, x1, y1) => { await send("touchStart", x0, y0); for (let i = 1; i <= 5; i++) { await send("touchMove", x0 + (x1 - x0) * i / 5, y0 + (y1 - y0) * i / 5); await page.waitForTimeout(12); } await send("touchEnd"); };
+    await play(page);
+    const spot = await page.evaluate(() => { const r = document.querySelector(".fm-b.is-pause").getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+    let kept = 0;
+    for (let i = 0; i < 4; i++) {
+      const was = (await state(page)).paused;
+      await flick(i % 2 ? 90 : 330, 700, i % 2 ? 330 : 90, 690);
+      await page.waitForTimeout(100);
+      await send("touchStart", ...spot); await page.waitForTimeout(20); await send("touchEnd");
+      await page.waitForTimeout(250);
+      if ((await state(page)).paused !== was) kept++;
+    }
+    t(kept === 4, `a tap right after a quick swipe counts (${kept} of 4)`);
+    t((await state(page)).i === 0, "and every swipe turned one picture");
+    await context.close();
+    return bad;
+  },
   async still(o) {
     const bad = [], t = (c, m) => { checks++; if (!c) bad.push(m); }, { page, context, errors } = await open({ ...o, reduced: true, hash: "#play=panel.3" });
     await shown(page);
@@ -276,14 +301,15 @@ const only = process.env.LIGHT_ONLY ? process.env.LIGHT_ONLY.split(",") : null, 
 const lanes = async (n, work) => { await Promise.all(Array.from({ length: n }, async () => { while (work.length) await work.shift()(); })); };
 try {
   const names = only || (plant ? [] : Object.keys(STEPS)), found = {};
-  await lanes(2, names.map((n) => async () => { found[n] = await STEPS[n]({}); }));
-  for (const n of names) assert.deepEqual(found[n], [], n);
+  await lanes(2, names.map((n) => async () => { found[n] = await run(n, {}); }));
+  assert.deepEqual(Object.fromEntries(Object.entries(found).filter(([, bad]) => bad.length)), {}, "the engine in a browser");
   const E = "/assets/js/light.js", C = "/assets/css/film.css", O = "/assets/js/films/ols.js";
   const PLANTS = only ? [] : [
     ["a dialog that is not modal", "opening", { [E]: [["S.el.dlg.showModal();", "S.el.dlg.show();"]] }],
     ["the focus lost on closing", "opening", { [E]: [["if (S.back && S.back.isConnected && S.back.focus) S.back.focus();", ""]] }],
     ["the film loaded with the page", "opening", { [E]: [["  addEventListener(\"hashchange\", ask);", "  addEventListener(\"hashchange\", ask); load(\"ols\");"]] }],
     ["the sentence of another state", "opening", { [E]: [["write(el.say, l.say);", "write(el.say, S.once || (S.once = l.say));"]] }],
+    ["a page that scrolls behind the film", "opening", { [E]: [["for (const type of [\"touchmove\", \"wheel\"]) el.dlg", "for (const type of [\"touchmove\"]) el.dlg"]] }],
     ["a control too small for a finger", "opening", { [C]: [[".fm-b { width: 44px; height: 44px;", ".fm-b { width: 32px; height: 32px;"]] }],
     ["a pause that does not stop the time", "playing", { [E]: [["stand = S.held || S.paused || S.grab || S.stay", "stand = S.held || S.grab || S.stay"]] }],
     ["a held picture that runs on", "playing", { [E]: [["stand = S.held || S.paused || S.grab || S.stay", "stand = S.paused || S.grab || S.stay"]] }],
@@ -293,18 +319,19 @@ try {
     ["a figure that waits for the finger to leave", "finger", { [E]: [["if (S.pic.id !== \"end\") speak(S.pic, S.run.s);", "if (S.pic.id !== \"end\" && !S.grab) speak(S.pic, S.run.s);"]] }],
     ["a touched picture that turns by itself", "finger", { [E]: [["if (what === \"drop\" || what === \"key\") { S.stay = true;", "if (what === \"drop\" || what === \"key\") { S.stay = false;"]] }],
     ["arrows that turn the page from the handle", "finger", { [E]: [["e.preventDefault(); e.stopPropagation();\n      this.el.dataset.used", "e.preventDefault();\n      this.el.dataset.used"]] }],
-    ["a line that does not swing home", "finger", { [O]: [["step: 0.05, back: true,", "step: 0.05,"]] }],
+    ["a line that does not swing home", "finger", { [O]: [["max: 1, step: 0.05, back: true, label: \"Slope of the line\"", "max: 1, step: 0.05, label: \"Slope of the line\""]] }],
+    ["a drag that eats the next tap", "flick", { [E]: [["for (const type of [\"touchmove\", \"wheel\"]) el.dlg", "for (const type of [\"wheel\"]) el.dlg"]] }],
     ["pictures that turn under reduced motion", "still", { [E]: [["const calm = () => REDUCED.matches || !S.lens.live;", "const calm = () => false;"]] }],
     ["a deck that stops at the start of its story", "still", { [E]: [["S.ms = Number.isFinite(S.run.T) ? S.run.T : 1e9;", "S.ms = 0;"]] }],
-    ["labels on top of each other", "fit", { [O]: [["p.label(\"least\", c.col - wide - 14, base - least,", "p.label(\"least\", c.col - wide - 14, base - least,"], ["{ align: \"c\" }).label(\"least\"", "{ align: \"c\" }).label(\"twice\", box.x, box.foot, \"their sum\", {}).label(\"thrice\", box.x + 4, box.foot + 3, \"their sum\", {}).label(\"least\""]] }],
-    ["a picture that climbs into the words", "fit", { [E]: [["y = split ? top : Math.max(least, words + (phone ? 18 : 18))", "y = split ? top : top"]] }],
+    ["labels on top of each other", "fit", { [O]: [["p.label(\"sum\", c.col, box.foot, \"their sum\", { align: \"c\" })", "p.label(\"twice\", c.col - 9, box.foot + 4, \"their sum\", { align: \"c\" }).label(\"sum\", c.col, box.foot, \"their sum\", { align: \"c\" })"]] }],
+    ["a picture that climbs into the words", "fit", { [E]: [["y = split ? 86 : Math.max(least, words + 18)", "y = split ? 86 : top"]] }],
     ["a poster that loads at once", "figures", { [E]: [["if (!list[list.length - 1].isIntersecting || T.seen) return;", "if (T.seen) return;"]] }],
     ["a figure deaf to the finger", "figures", { [E]: [["room.addEventListener(\"pointerdown\"", "grip.el.style.pointerEvents = \"none\"; room.addEventListener(\"nothing\""]] }],
     ["a stage that never rests", "figures", { [E]: [["if (paint(t, true) === false) { awake = false; last = 0; return; }", "paint(t, true);"]] }],
   ].filter(([title]) => !plant || plant.test(title));
   for (const [name, , patch] of PLANTS) for (const [file, edits] of Object.entries(patch)) for (const [from] of edits) assert.equal(readFileSync(new URL("." + file, ROOT), "utf8").split(from).length, 2, `the planted build "${name}" no longer applies exactly once to ${file}: ${from}`);
   const alive = [];
-  await lanes(2, PLANTS.map(([name, step, patch]) => async () => { const bad = await STEPS[step]({ patch, sizes: ["desk"], films: ["ols"] }).catch((e) => [String(e.message)]); if (!bad.length) alive.push(name); }));
+  await lanes(2, PLANTS.map(([name, step, patch]) => async () => { const bad = await run(step, { patch, sizes: ["desk"], films: ["ols"] }); if (!bad.length) alive.push(name); }));
   assert.deepEqual(alive, [], "planted wrong builds that passed");
   console.log(`\u2713 light-render: ${checks} assertions \u2014 ${FILMS.length} films open on one press, say what their numbers say, stop, turn and answer a finger in the same frame, stand finished under reduced motion and keep every label clear at five sizes, ${PLANTS.length} planted wrong builds caught`);
 } finally {
