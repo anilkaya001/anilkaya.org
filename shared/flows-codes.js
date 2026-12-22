@@ -29,7 +29,7 @@ const ROWS = [
   row("name", "ODDS", "Chance of a price", "odds probability chance finish above below distribution density market implied model worlds touch", null, TICKER + "#worlds", { glyph: "quad" }),
   row("name", "GEX", "Dealer gamma by strike", "gamma gex dealer exposure call wall put wall flip max pain levels", null, TICKER + "#gamma", { glyph: "gamma" }),
   row("name", "FLOW", "Option flow today", "flow premium net aggressor path calls puts bought sold", null, TICKER + "#flow", { glyph: "unusual" }),
-  row("name", "FIN", "Financials", "financials revenue income margin balance sheet cash debt valuation earnings per share analysts holders segments fundamentals", null, TICKER + "#fin", { glyph: "stack", needNamed: "design" }),
+  row("name", "FIN", "Financials", "financials revenue sales income profit margin balance sheet cash debt pe ratio multiple valuation overvalued undervalued earnings per share eps growth analyst analysts rating target owns owners holders segments fundamentals", null, TICKER + "#fin", { glyph: "stack", needNamed: "design" }),
   row("name", "MOVE", "How far it moves", "move lab typical day size ladder rare moves with partners correlation", null, TICKER + "#movelab", { glyph: "wave" }),
   row("name", "IDEAS", "Priced structures", "ideas structures trades engine spreads candidates", null, TICKER + "#ideas", { glyph: "flask" }),
   row("name", "MAP", "Volatility map", "volatility map cone heat expiry strike", null, TICKER + "#volmap", { glyph: "boards" }),
@@ -72,7 +72,7 @@ const ROWS = [
   row("money", "POS", "Holders and insiders", "positioning holders institutions rotation sectors", "/flows/positioning/", TICKER + "#pos", { glyph: "stack", namedTitle: "Shorts and insiders" }),
   row("money", "FUND", "Fund filings", "13f filings funds institutions holdings quarter", MONEY + "books", null, { glyph: "stack" }),
   row("money", "INSD", "Insider trades", "insider insiders buying selling form 4 officers directors", MONEY + "insiders", null, { glyph: "stack" }),
-  row("money", "SHRT", "Short side", "short interest borrow failures deliver squeeze", MONEY + "short", null, { glyph: "short" }),
+  row("money", "SHRT", "Short side", "short interest borrow fee rate failures deliver squeeze", MONEY + "short", null, { glyph: "short" }),
 
   row("macro", "MACRO", "Macro overview", "macro overview economy cross asset", "/flows/macro/", null, { glyph: "globe" }),
   row("macro", "RATES", "Rates and the curve", "rates treasury yields curve 2s10s bonds", MACRO + "rates", null, { glyph: "globe" }),

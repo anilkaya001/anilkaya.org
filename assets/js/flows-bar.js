@@ -433,7 +433,7 @@
     ask: (text) => { UI.shell.openPalette(String(text || "")); ask(text); },
     close: () => dlg.close(),
     mode, follow, reader, status: (text) => { status.textContent = text; },
-    names: () => S.index, quote: quoteOf, codes: () => S.codes, page, subject: subjectOf,
+    names: () => S.index, recents: () => [...new Set(S.recent.map((k) => kit.splitKey(k).t).filter(Boolean))], quote: quoteOf, codes: () => S.codes, page, subject: subjectOf,
     stats: () => ({ cost: S.cost, rows: S.rows.length, sel: S.sel, mode: S.mode }),
   });
   window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { bar }));

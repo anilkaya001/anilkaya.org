@@ -123,6 +123,7 @@ export async function askToolData(env, keys, { read, readMany = null, label, fal
   }
   if (want.has("neuron")) jobs.push(["neuron", readNowBody(env, { label }).catch(() => null)]);
   if (want.has("waterfall")) jobs.push(["waterfall", fallRows(env, { open: fallOpen, day: fallDay })]);
+  if (want.has("night")) jobs.push(["night", read(env, "market").then((s) => (s ? parse(s.payload) : null), () => null)]);
   if (want.has("events")) jobs.push(["events", read(env, "events").then((s) => (s ? parse(s.payload) : null), () => null)]);
   if (want.has("ledger")) jobs.push(["ledger", typeof ledger === "function" ? Promise.resolve().then(() => ledger(env, now)).catch(() => null) : Promise.resolve(null)]);
   const vals = await Promise.all(jobs.map(([, p]) => p));
