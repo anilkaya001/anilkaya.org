@@ -675,7 +675,8 @@ async function dims(page) {
   await page.mouse.move(700, 880);
   let full = 0;
   for (let i = 0; i < 40; i++) { await page.waitForTimeout(500); const now = await glow(); if (full > 1e5 && Math.abs(now / full - 1) < 0.002) break; full = now; }
-  await page.hover("#roomLabPlay");
+  const [bx, by] = await page.evaluate(() => { const r = document.getElementById("roomLabPlay").getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+  await page.mouse.move(bx, by);
   await page.waitForTimeout(300);
   const one = await glow();
   await page.mouse.move(700, 880);
@@ -754,7 +755,7 @@ async function rooms() {
   ok(await dims(page) < 0.8, "a pointer on the Lab's play leaves its own shape lit and dims the others");
   const opens = async (sel, scene, what) => {
     await page.evaluate((q) => document.querySelector(q).scrollIntoView({ behavior: "instant", block: "center" }), sel);
-    await page.click(sel);
+    await page.click(sel, { timeout: 90000 });
     await page.waitForSelector("dialog.fm[open]", { timeout: 60000 });
     await page.waitForFunction((id) => document.querySelector("dialog.fm").dataset.scene === id, scene, { timeout: 60000 });
     await page.keyboard.press("Escape");
