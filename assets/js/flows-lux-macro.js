@@ -289,8 +289,11 @@
     }
     return [...by.values()].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
   }
+  const markets = (odds) => new Map((odds && Array.isArray(odds.events) ? odds.events : []).filter((e) => e.markets && e.markets.length).map((e) => [e.at + "|" + e.event, e.markets[0]]));
+  const marketSaid = (m) => (m.outcome ? m.outcome + ": " : "") + m.question + (m.thin ? " Thin market." : "");
+  const marketPx = (m) => F.pct(m.price, 0) + (m.thin ? " \u25cb" : "");
   const upNext = (rows, now) => { const n = rows.find((r) => Date.parse(r.at) > now); return n ? [h("span", null, "Next"), h("b", null, n.name), h("span", null, F.day(n.day) + " " + F.time(n.at))] : null; };
 
   const flow = () => PHONE.matches;
-  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { bench: Object.freeze({ ...pure, $, known, json, views, sheet, more, span, say, rest, read, absent, present, wait, scrub, months, scale, trace, lastOf, lines, stacked, weekday, dated, releases, upNext, flow, PHONE, WIDE }) }));
+  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { bench: Object.freeze({ ...pure, $, known, json, views, sheet, more, span, say, rest, read, absent, present, wait, scrub, months, scale, trace, lastOf, lines, stacked, weekday, dated, releases, markets, marketSaid, marketPx, upNext, flow, PHONE, WIDE }) }));
 })();

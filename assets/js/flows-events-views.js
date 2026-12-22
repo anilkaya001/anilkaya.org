@@ -58,18 +58,18 @@
     K.reportCell({ min: 88, w: "minmax(88px, 1fr)", t: "Last 12" }),
     { k: "p", t: "Priced", min: 62, f: B.stacked((r) => ({ a: r.priced === null ? U.DASH : K.both(r.priced, 1), b: mean(r) === null ? U.DASH : "past " + ofIt(mean(r)) })) },
   ] : [
-    nameOf({ min: 172, fr: 1 }),
+    nameOf({ min: w < 700 ? 140 : 172, fr: 1 }),
     { k: "d", t: "Reports", l: true, min: 42, by: byDate, first: "asc", f: (n, r) => put(n, F.day(r.d)) },
     { k: "h", t: "When", l: true, min: 34, f: (n, r) => { put(n, whenShort(r)); why(n, whenSaid(r)[0].toUpperCase() + whenSaid(r).slice(1)); } },
     { k: "p", t: "Priced", min: 48, by: (r) => r.priced, f: (n, r) => { put(n, r.priced === null ? null : K.both(r.priced, 1)); why(n, K.reportSaid(r)); } },
     K.reportCell({ min: 120, w: "minmax(120px, 1.25fr)", t: "Its last 12 moves" }),
-    { k: "b", t: "Beat implied", said: "Past reports that moved more than was implied", min: 66, by: (r) => (beat(r) === null ? null : r.hist.beat), f: (n, r) => { put(n, beat(r) === null ? null : beat(r) + " of " + r.hist.n); why(n, beat(r) === null ? few() : null); } },
-    forest({ min: 110 }),
+    { k: "b", t: "Beat implied", said: "Past reports that moved more than was implied", min: 66, p: 1, by: (r) => (beat(r) === null ? null : r.hist.beat), f: (n, r) => { put(n, beat(r) === null ? null : beat(r) + " of " + r.hist.n); why(n, beat(r) === null ? few() : null); } },
+    forest({ min: 110, p: 2 }),
     { k: "a", t: "Of implied", said: "Past moves over what was implied, averaged", min: 52, by: mean, first: "asc", f: (n, r) => { put(n, mean(r) === null ? null : ofIt(mean(r))); why(n, mean(r) === null ? few() : null); } },
-    { k: "m", t: "Median", said: "The median past report move", min: 46, p: 2, by: (r) => r.past, f: (n, r) => put(n, r.past === null ? null : K.both(r.past, 1)) },
-    { k: "v", t: "IV rank", said: "Implied volatility within its past year", min: 44, p: 3, by: (r) => r.raw.ivr, f: (n, r) => put(n, known(r.raw.ivr) ? F.num(Math.round(r.raw.ivr * 100)) : null) },
-    { k: "f", t: "Call tilt", said: "Bullish less bearish premium, a share of both", min: 48, p: 4, by: (r) => r.raw.pt, f: (n, r) => put(n, known(r.raw.pt) ? F.pct(r.raw.pt, 0, true) : null, L.toneOf(r.raw.pt)) },
-    { k: "s", t: "Score", min: 40, p: 5, by: (r) => r.raw.s, f: (n, r) => { put(n, known(r.raw.s) ? U.fmtSigned(Math.round(r.raw.s)) : null, L.toneOf(r.raw.s)); why(n, known(r.raw.s) ? null : "Not on a board tonight"); } },
+    { k: "m", t: "Median", said: "The median past report move", min: 46, p: 3, by: (r) => r.past, f: (n, r) => put(n, r.past === null ? null : K.both(r.past, 1)) },
+    { k: "v", t: "IV rank", said: "Implied volatility within its past year", min: 44, p: 4, by: (r) => r.raw.ivr, f: (n, r) => put(n, known(r.raw.ivr) ? F.num(Math.round(r.raw.ivr * 100)) : null) },
+    { k: "f", t: "Call tilt", said: "Bullish less bearish premium, a share of both", min: 48, p: 5, by: (r) => r.raw.pt, f: (n, r) => put(n, known(r.raw.pt) ? F.pct(r.raw.pt, 0, true) : null, L.toneOf(r.raw.pt)) },
+    { k: "s", t: "Score", min: 40, p: 6, by: (r) => r.raw.s, f: (n, r) => { put(n, known(r.raw.s) ? U.fmtSigned(Math.round(r.raw.s)) : null, L.toneOf(r.raw.s)); why(n, known(r.raw.s) ? null : "Not on a board tonight"); } },
   ]);
 
   function drawPast(r) {
@@ -162,7 +162,7 @@
     const host = hostOf("evOneB"), r = S.model.reports.find((x) => x.t === S.one);
     if (!host || !r) return;
     if (!one) { one = onePane(host, $("evOneM"), false); one.go = $("evOne").querySelector(".ui-mod-h"); }
-    $("evOneT").textContent = r.t + ", report by report";
+    $("evOneT").textContent = r.t + (host.clientWidth < 420 ? "" : ", report by report");
     B.rest($("evOneM"), oneMeta(r));
     const had = one.go.querySelector("a.ui-more");
     if (had) had.remove();
@@ -198,9 +198,9 @@
 
   function drawReacted(rows) {
     return (el, W, H) => {
-      const svg = L.svgIn(el, W, H, ""), g = s("g", null, svg), gl = W < 560 ? 30 : 40, foot = 40, n = rows.length, col = Math.min((W - gl) / n, 150), x0 = gl + ((W - gl) - col * n) / 2, X = (i) => x0 + (i + 0.5) * col, bar = clamp(col * 0.4, 10, 44);
+      const svg = L.svgIn(el, W, H, ""), g = s("g", null, svg), gl = W < 560 ? 30 : 40, n = rows.length, col = Math.min((W - gl) / n, W > 1200 ? 240 : 150), size = col < 46 ? 6.7 : 7.8, step = Math.max(...rows.map((r) => r.t.length)) * size > col - 3 ? 13 : 0, foot = 40 + step, x0 = gl + ((W - gl) - col * n) / 2, X = (i) => x0 + (i + 0.5) * col, bar = clamp(col * 0.4, 10, 84);
       const up = Math.max(0.02, ...rows.map((r) => Math.max(r.v, r.im || 0))) * 1.08, dn = Math.max(0.02, ...rows.map((r) => Math.max(-r.v, r.im || 0))) * 1.08, Y = (v) => 12 + (up - v) / (up + dn) * (H - foot - 18), mid = Math.round(Y(0)) + 0.5;
-      const t = B.ticks(-dn, up, clamp(Math.round(H / 130), 3, 6));
+      const t = B.ticks(-dn, up, clamp(Math.round(H / 130), 3, 9));
       for (const v of t.at) { const y = Math.round(Y(v)) + 0.5; s("path", { class: v ? "lx-hair" : "lx-rule-l", d: `M${gl} ${y}H${W}` }, g); s("text", { class: "lx-tx-3", x: 0, y: y + 4, text: v ? F.pct(v, t.by < 0.01 ? 1 : 0, true) : "0" }, g); }
       const cut = rows.findIndex((r) => !(r.ratio > 1));
       if (cut > 0 && cut < n) {
@@ -218,7 +218,7 @@
         point(g, x, Y(r.v), { tone, r: 3.4, k: out ? 1 : 0.2 });
         const lab = Y(r.v) + (r.v < 0 ? 18 : -10), side = known(r.im) && Math.abs(lab - Y(r.v < 0 ? -r.im : r.im)) < 9;
         s("text", { class: out ? "lx-tx-1" : "lx-tx-2", x: f1(side ? x + bar / 2 + 5 : x), y: f1(side ? Y(r.v) + 4 : lab), "text-anchor": side ? "start" : "middle", text: F.pct(r.v, 1, true) }, g);
-        s("text", { class: out ? "bx-n1" : "bx-n2", x: f1(x), y: H - 20, "text-anchor": "middle", text: r.t }, g);
+        s("text", { class: col < 46 ? (out ? "lx-tx-1" : "lx-tx-2") : out ? "bx-n1" : "bx-n2", x: f1(x), y: H - 20 - (i % 2 ? 0 : step), "text-anchor": "middle", text: r.t }, g);
         s("text", { class: out ? "lx-tx-1" : "lx-tx-3", x: f1(x), y: H - 4, "text-anchor": "middle", text: r.ratio === null ? U.DASH : ofIt(r.ratio) }, g);
       });
     };
@@ -304,7 +304,7 @@
     for (const [t, v, sig] of (E.recent && E.recent.rows) || []) add({ t, v, sig, ago: 0, day });
     for (const [t, ago] of (E.recent && E.recent.laterRows) || []) add({ t, v: null, sig: null, ago, day: dayOf(ago) });
     if (!list.length) { after = null; host.replaceChildren(); B.absent(host, "No screened name reported in the last five sessions."); return; }
-    if (!after) after = T.table(host, { label: "After the report", key: (r) => r.t, get scroll() { return B.flow(); }, get fill() { return [26, B.WIDE.matches ? 88 : 52]; }, cols: afterCols, href: (r) => "/flows/ticker/?t=" + encodeURIComponent(r.t), said: (r) => r.t + ", reacted " + (r.day ? F.day(r.day) : r.ago + " sessions ago") });
+    if (!after) after = T.table(host, { label: "After the report", key: (r) => r.t, get scroll() { return B.flow(); }, get fill() { return [26, B.WIDE.matches ? 140 : 72]; }, cols: afterCols, href: (r) => "/flows/ticker/?t=" + encodeURIComponent(r.t), said: (r) => r.t + ", reacted " + (r.day ? F.day(r.day) : r.ago + " sessions ago") });
     after.set(list);
     B.rest($("evJstM"), "five sessions to " + F.day(day));
     const names = list.map((r) => r.t).slice(0, 30).join(",");
@@ -351,15 +351,36 @@
   const fdaSaid = (r) => r.t + ", " + r.kind + ", " + (tgtSaid(r.tgt) || "no date stated");
   const openName = (r) => (r.t ? "/flows/ticker/?t=" + encodeURIComponent(r.t) : null);
 
+  const named = (rows) => rows.filter((r) => !r.band).length;
+  function onwards(rows, n) {
+    const next = rows[n], last = rows[n - 1];
+    if (!next || last.band) return next ? rows.slice(n - 1) : [];
+    const b = next.band ? null : rows.slice(0, n).filter((r) => r.band).pop();
+    return b ? [{ ...b, band: b.band + ", continued", key: b.key + "+", note: "" }, ...rows.slice(n)] : rows.slice(n);
+  }
   function listOf(id, label, rows, o) {
-    const host = hostOf(id + "B"), pane = $(id), cap = B.flow() ? o.phone || 8 : null;
-    if (!pane.evT) {
-      const all = B.more("All", () => B.sheet(label, pane.evNote || "", (body) => T.table(body, { ...o, label, scroll: true, fit: () => { if (o.axis) o.axis(body); } }).set(pane.evRows)), "All of " + label);
-      pane.querySelector(".ui-mod-h").append(all);
-      pane.evT = T.table(host, { ...o, label, fill: [24, 32], get scroll() { return B.flow(); }, fit: (shown) => { const n = pane.evRows.filter((r) => !r.band).length - pane.evT.rows.slice(0, shown).filter((r) => !r.band).length; all.hidden = n < 1; all.textContent = "+" + n + " more"; if (o.axis) o.axis(host); } });
+    const host = hostOf(id + "B"), pane = $(id), cap = o.brief || B.flow() ? o.phone || 8 : null, wide = B.WIDE.matches && !o.brief, split = wide && rows.length > (host.clientHeight - 24) / 28 ? 2 : 0;
+    if (!pane.evAll) {
+      pane.evAll = B.more("All", () => B.sheet(label, pane.evNote || "", (body) => T.table(body, { ...o, label, scroll: true, fit: () => { if (o.axis) o.axis(body); } }).set(pane.evRows)), "All of " + label);
+      pane.querySelector(".ui-mod-h").append(pane.evAll);
     }
     pane.evRows = rows;
-    pane.evT.set(cap ? rows.slice(0, cap) : rows);
+    const count = () => { const n = named(pane.evRows) - pane.evT.reduce((a, t) => a + named(t.rows.slice(0, t.shown)), 0); pane.evAll.hidden = n < 1; pane.evAll.textContent = "+" + n + " more"; if (o.axis) o.axis(host); };
+    if (pane.evSplit !== split) {
+      pane.evSplit = split;
+      host.replaceChildren();
+      host.classList.toggle("is-split", split > 0);
+      if (split) host.style.setProperty("--split", o.split || "repeat(2, minmax(0, 1fr))"); else host.style.removeProperty("--split");
+      pane.evT = [];
+      const next = () => {
+        const [a, b] = pane.evT, n = a.shown, last = pane.evRows[n - 1];
+        for (const el of a.root.querySelectorAll(".lx-band")) el.classList.remove("is-last");
+        if (n < pane.evRows.length && last.band) a.root.querySelector(".lx-tb").lastElementChild.classList.add("is-last");
+        if (b) b.set(onwards(pane.evRows, n));
+      };
+      for (let i = 0; i < (split || 1); i++) { const at = split ? h("div", { class: "bx-b" }) : host; if (split) host.append(at); pane.evT.push(T.table(at, { ...o, label, fill: o.brief || split ? null : [24, wide ? 40 : 32], get scroll() { return !!o.brief || B.flow(); }, fit: split && !i ? next : count })); }
+    }
+    pane.evT[0].set(cap ? rows.slice(0, cap) : rows);
   }
 
   function paintFda() {
@@ -387,7 +408,7 @@
     if (!S.risk) return riskless("evIss");
     const rows = issueRows(), n = rows.filter((r) => r.t).length;
     if (!n) return B.absent(hostOf("evIssB"), "No listing or delisting was read.");
-    listOf("evIss", "New issues", rows, { key: (r) => r.key, href: openName, said: (r) => r.t + ", " + (r.name || ""), phone: 8, cols: [nameOf({ min: 160 }), { k: "v", t: "Kind", min: 44, f: (q, r) => { put(q, r.v); why(q, r.said || null); } }, { k: "d", t: "Date", min: 44, f: (q, r) => put(q, r.d ? F.day(r.d) : null) }] });
+    listOf("evIss", "New issues", rows, { key: (r) => r.key, href: openName, said: (r) => r.t + ", " + (r.name || ""), phone: 8, cols: [nameOf({ min: 160 }), { k: "v", t: "Kind", min: 68, f: (q, r) => { put(q, r.v); why(q, r.said || null); } }, { k: "d", t: "Date", min: 44, f: (q, r) => put(q, r.d ? F.day(r.d) : null) }] });
     B.rest($("evIssM"), "listed to " + F.day(S.risk.issues.listed.asOf));
   }
 
@@ -398,7 +419,7 @@
     if (plan.length) { out.push({ band: "Schedule", key: "=plan", note: "as published" }); plan.forEach((r, i) => out.push({ key: "p" + i, at: r.at, text: r.text })); }
     if (posts.length) { out.push({ band: "Posts", key: "=post", note: "quoted, cut at 280 characters" }); posts.forEach((r, i) => out.push({ key: "q" + i, at: r.at, text: r.text })); }
     if (!out.length) return B.absent(hostOf("evPolB"), "No schedule or post was read.");
-    listOf("evPol", "Policy", out, { key: (r) => r.key, phone: 8, cols: [{ k: "d", t: "TRT", l: true, min: 78, f: (n, r) => put(n, F.day(F.trtDay(r.at)) + " " + F.time(r.at, false)) }, { k: "x", t: "What", l: true, lead: true, min: 120, w: "minmax(120px, 1fr)", f: (n, r) => { n.classList.add("bx-cut"); put(n, r.text); why(n, r.text); } }] });
+    listOf("evPol", "Policy", out, { key: (r) => r.key, phone: 8, split: "minmax(0, 0.8fr) minmax(0, 1fr)", cols: [{ k: "d", t: "TRT", l: true, min: 78, f: (n, r) => put(n, F.day(F.trtDay(r.at)) + " " + F.time(r.at, false)) }, { k: "x", t: "What", l: true, lead: true, min: 120, w: "minmax(120px, 1fr)", f: (n, r) => { n.classList.add("bx-cut"); put(n, r.text); why(n, r.text); } }] });
     $("evPol").evNote = "quoted as published; times in TRT";
     B.rest($("evPolM"), "quoted, not judged");
   }
@@ -409,7 +430,7 @@
     if (!own) return;
     own.hidden = !rows.length;
     if (!rows.length) return;
-    listOf("evHal", "Halts", rows.map((r, i) => ({ ...r, key: "h" + i, ms: r.ts || Date.parse(r.at) })).sort((a, b) => b.ms - a.ms), { key: (r) => r.key, href: openName, said: (r) => r.t + ", " + (r.state || ""), phone: 6, cols: [nameOf({ min: 90, firm: false }), { k: "s", t: "State", l: true, min: 60, f: (n, r) => put(n, r.state ? r.state.replace(/_/g, " ") : null) }, { k: "x", t: "Reason", l: true, min: 110, w: "minmax(110px, 1fr)", f: (n, r) => put(n, HALTS[r.reason] || r.reason || "no reason given") }, { k: "d", t: "TRT", min: 78, f: (n, r) => put(n, known(r.ms) ? F.day(F.trtDay(r.ms)) + " " + F.time(r.ms, false) : null) }] });
+    listOf("evHal", "Halts", rows.map((r, i) => ({ ...r, key: "h" + i, ms: r.ts || Date.parse(r.at) })).sort((a, b) => b.ms - a.ms), { key: (r) => r.key, href: openName, said: (r) => r.t + ", " + (r.state || ""), brief: true, phone: 6, cols: [nameOf({ min: 90, firm: false }), { k: "s", t: "State", l: true, min: 60, f: (n, r) => put(n, r.state ? r.state.replace(/_/g, " ") : null) }, { k: "x", t: "Reason", l: true, min: 110, w: "minmax(110px, 1fr)", f: (n, r) => put(n, HALTS[r.reason] || r.reason || "no reason given") }, { k: "d", t: "TRT", min: 78, f: (n, r) => put(n, known(r.ms) ? F.day(F.trtDay(r.ms)) + " " + F.time(r.ms, false) : null) }] });
     B.rest($("evHalM"), "times in TRT");
   }
   let rail = null;

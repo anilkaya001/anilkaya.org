@@ -6,7 +6,7 @@ import { RESET_SAID } from "./flows-ai.js";
 import { clock as trtClock, stamp as trtStamp } from "./flows-time.js";
 import { etDayOf, isSession, shiftDay } from "./flows-quant-time.js";
 import { ledgerBody, LEDGER_DESCRIPTION, LEDGER_STYLES, LEDGER_SCRIPTS } from "./flows-page-ledger.js";
-import { positioningBody, POSITIONING_DESCRIPTION, POSITIONING_STYLES, POSITIONING_SCRIPTS } from "./flows-page-positioning.js";
+import { positioningBody, POSITIONING_DESCRIPTION, POSITIONING_SCRIPTS } from "./flows-page-positioning.js";
 import { HORIZON_SESSIONS } from "./flows-horizon.js";
 import { eventsBody, EVENTS_DESCRIPTION, EVENTS_SCRIPTS, EVENTS_DEFER } from "./flows-page-events.js";
 import { macroBody, MACRO_DESCRIPTION, MACRO_STYLES, MACRO_SCRIPTS, MACRO_DEFER } from "./flows-page-macro.js";
@@ -1597,9 +1597,8 @@ export function positioningPage({ username = "", now = Date.now() } = {}) {
     active: "positioning",
     username,
     chrome: false,
-    styles: POSITIONING_STYLES,
     scripts: POSITIONING_SCRIPTS,
-    body: positioningBody(glyph, sessionCalendar(now)),
+    body: positioningBody({ past: pastSessions(now) }),
   });
 }
 

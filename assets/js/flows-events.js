@@ -11,7 +11,7 @@
   const TAGS = Object.freeze(["fomc", "cpi", "payrolls", "pce", "ppi", "gdp", "retail", "ism"]);
 
   const S = {
-    events: null, ahead: null, risk: null, riskAt: root.dataset.risk === "on" ? "wait" : "off", pending: true, bad: false,
+    events: null, ahead: null, odds: null, risk: null, riskAt: root.dataset.risk === "on" ? "wait" : "off", pending: true, bad: false,
     view: "ahead", day: null, today: "", model: null, extra: null, refocus: false,
   };
   const lack = () => (S.pending ? "" : S.bad ? "The calendar could not be read just now." : "Tonight's run has not published this yet.");
@@ -46,7 +46,7 @@
     for (const x of (E.earningsCalendar && E.earningsCalendar.sessions) || []) for (const k of ["premarket", "afterhours"]) for (const r of (x[k] && x[k].rows) || []) soon.set(r.t, r);
     const reports = (E.rows || []).map((r) => reportOf(r, risk, soon));
     for (const r of reports) { const x = place(r.d); if (x) x.reports.push(r); }
-    const calendar = B.releases((E.macro && E.macro.rows) || []);
+    const calendar = B.releases((E.macro && E.macro.rows) || [], B.markets(S.odds));
     for (const r of calendar) { const x = place(r.session || r.day); if (x) x.releases.push({ ...r, key: "m" + r.key, type: "release" }); }
     const fda = fdaRows(E);
     for (const r of fda) if (r.fixed) { const x = place(r.tgt.from); if (x) x.dates.push({ key: r.key, type: "fda", t: r.t, text: r.kind + (r.drug ? ", " + r.drug : ""), said: r.ind || null }); }
@@ -118,7 +118,7 @@
       s("rect", { x: f1(a), y: 0, width: f1(w), height: f1(Y(M.most.move)), fill: L.fade(svg, "white", 0, 0.1, L.nextId("ev")) }, g);
     }
     const sizes = M.reports.flatMap((r) => [r.priced, r.past]).filter(known), top = Math.max(0.05, ...sizes) * 1.04, Z = (v) => floor - v / top * (floor - roof);
-    for (const v of B.ticks(0, top, slim ? 3 : 4).at) { const y = Math.round(Z(v)) + 0.5; s("path", { class: v ? "lx-hair" : "lx-ref", d: `M${gl} ${y}H${W}` }, g); if (v) s("text", { class: "lx-tx-3", x: 0, y: y + 4, text: F.pct(v, 0) }, g); }
+    for (const v of B.ticks(0, top, clamp(Math.round((floor - roof) / 95), 3, 7)).at) { const y = Math.round(Z(v)) + 0.5; s("path", { class: v ? "lx-hair" : "lx-ref", d: `M${gl} ${y}H${W}` }, g); if (v) s("text", { class: "lx-tx-3", x: 0, y: y + 4, text: F.pct(v, 0) }, g); }
     s("text", { class: "lx-tx-3", x: gl, y: 11, text: slim ? "Light: priced for the report. Dot: median past move." : "Reports. Light: the move priced. Dot: the median of the last 12." }, g);
     D.forEach((x, i) => { if (i && x.d.slice(0, 7) !== D[i - 1].d.slice(0, 7)) s("path", { class: "lx-hair", d: `M${Math.round(X(i) - col / 2) + 0.5} ${roof - 6}V${H - foot}` }, g); });
     const names = [], dots = [];
@@ -129,7 +129,7 @@
         if (y1 !== null && y0 !== null) s("path", { class: "ev-stem", d: `M${f1(px)} ${f1(y0)}V${f1(y1)}` }, g);
         if (y0 !== null) { s("circle", { class: "ev-past", cx: f1(px), cy: f1(y0), r: 1.7 }, g); dots.push({ x: px, y: y0, o: r.t }); }
         if (y1 !== null) { point(g, px, y1, { tone: "white", r: slim ? 2 : 2.5, k: r.past ? clamp((r.priced / r.past - 1) / 2, 0.15, 1) : 0.15 }); dots.push({ x: px, y: y1, o: r.t }); }
-        names.push({ text: r.t, lit: r.priced !== null, y: y1 ?? y0, o: r.t, x: px, day: x.i, k });
+        names.push({ text: r.t + (col > 66 ? " " + (r.priced !== null ? both(r.priced, 1) : F.pct(r.past, 1)) : ""), lit: r.priced !== null, y: y1 ?? y0, o: r.t, x: px, day: x.i, k });
       });
     }
     const loose = [], taken = [];
@@ -144,7 +144,7 @@
       s("path", { class: q.main ? "ev-mark" : "ev-mark is-low", d: `M${f1(q.at)} ${f1(y - 8)}v9` }, g);
       s("text", { class: q.day.d === S.day ? "lx-tx-1" : "lx-tx-2", x: f1(q.at + (q.back ? -6 : 6)), y: f1(y), "text-anchor": q.back ? "end" : "start", text: q.t }, g);
     }
-    for (const v of read ? B.ticks(0, hi, 3).at : []) if (v) { const y = Math.round(Y(v)) + 0.5; s("path", { class: "lx-hair", d: `M${gl} ${y}H${W}` }, g); s("text", { class: "lx-tx-3", x: 0, y: y + 4, text: F.pct(v, 1) }, g); }
+    for (const v of read ? B.ticks(0, hi, clamp(Math.round(tall / 80), 3, 6)).at : []) if (v) { const y = Math.round(Y(v)) + 0.5; s("path", { class: "lx-hair", d: `M${gl} ${y}H${W}` }, g); s("text", { class: "lx-tx-3", x: 0, y: y + 4, text: F.pct(v, B.step(hi / clamp(Math.round(tall / 80), 3, 6)) < 0.001 ? 2 : 1) }, g); }
     s("text", { class: "lx-tx-3", x: gl, y: f1(shelf + 10), text: !read ? "The move priced for each session was not read." : slim ? "One session, priced" : "One session, one standard deviation" }, g);
     const lo = Math.min(...M.steps.SPY.map((q) => q.move).filter(known)), peak = Math.max(...M.steps.SPY.map((q) => q.move).filter(known)), tags = [];
     for (const [t, tone] of FUNDS.slice().reverse()) {
@@ -170,13 +170,17 @@
     for (const q of B.spread(tags, 13, shelf, base - 4)) s("text", { class: q.t === "SPY" ? "lx-tx-1" : "lx-tx-3", x: f1(q.x + (slim ? 5 : 7)), y: f1(q.y), text: q.t }, g);
     if (last >= 0 && last < n - 1) s("text", { class: "lx-tx-3", x: f1(W), y: f1(shelf + 10), "text-anchor": "end", text: (slim ? "to " : "last expiry read, ") + F.day(D[last].d) }, g);
     s("path", { class: "lx-ref", d: `M${gl} ${base + 0.5}H${W}` }, g);
-    D.forEach((x, i) => {
-      const on = x.d === S.day, cls = on ? "lx-tx-1" : x === now ? "lx-tx-2" : "lx-tx-3", month = !i || x.d.slice(0, 7) !== D[i - 1].d.slice(0, 7);
-      if (slim) {
-        const near = chosen && !on && Math.abs(i - chosen.i) * col < 26, first = B.weekday(x.d) === "Mon" || month;
-        if (on || (first && !near)) s("text", { class: cls, x: f1(X(i)), y: H - 4, "text-anchor": "middle", text: month && i && !on ? F.day(x.d).slice(0, 3) : String(+x.d.slice(8)) }, g);
-        return;
+    const monthAt = (i) => !i || D[i].d.slice(0, 7) !== D[i - 1].d.slice(0, 7);
+    if (slim) {
+      const kept = [], rank = (x) => (x.d === S.day ? 0 : monthAt(x.i) && x.i ? 1 : B.weekday(x.d) === "Mon" ? 2 : 9);
+      for (const x of D.slice().sort((a, b) => rank(a) - rank(b) || a.i - b.i)) {
+        const k = rank(x), at = X(x.i);
+        if (k > 2 || kept.some((q) => Math.abs(q - at) < 27)) continue;
+        kept.push(at);
+        s("text", { class: k ? "lx-tx-3" : "lx-tx-1", x: f1(at), y: H - 4, "text-anchor": "middle", text: k === 1 ? F.day(x.d).slice(0, 3) : String(+x.d.slice(8)) }, g);
       }
+    } else D.forEach((x, i) => {
+      const on = x.d === S.day, cls = on ? "lx-tx-1" : x === now ? "lx-tx-2" : "lx-tx-3", month = monthAt(i);
       s("text", { class: cls, x: f1(X(i)), y: base + 14, "text-anchor": "middle", text: x === now ? "Today" : B.weekday(x.d) }, g);
       s("text", { class: cls, x: f1(X(i)), y: base + 28, "text-anchor": "middle", text: month && col > 34 ? F.day(x.d) : String(+x.d.slice(8)) }, g);
     });
@@ -236,7 +240,8 @@
       f(n, r, c) {
         const d = get(r), y = Math.round(c.h / 2) + 0.5, top = S.model ? S.model.top : 0.2, X = (v) => c.w / 2 + clamp(v, -top, top) / top * (c.w / 2 - 3), tall = clamp(c.h * 0.32, 5, 11);
         T.why(n, d ? d.said : null);
-        T.box(n, c.w, c.h, [c.w, c.h, top, d && d.im, d && d.v, d && d.past, d && d.moves && d.moves.join()].join("|"), (svg) => {
+        T.box(n, c.w, c.h, [c.w, c.h, top, d && d.market && d.market.price, d && d.im, d && d.v, d && d.past, d && d.moves && d.moves.join()].join("|"), (svg) => {
+          if (d && d.market) { s("text", { class: "lx-tx-2", x: c.w, y: f1(c.h / 2 + 4), "text-anchor": "end", text: "odds " + B.marketPx(d.market) }, svg); return; }
           if (!d) return;
           const mid = Math.round(c.w / 2) + 0.5;
           s("path", { class: "lx-rule-l", d: `M0 ${y}H${c.w}M${mid} ${y - 3}v6` }, svg);
@@ -248,8 +253,9 @@
       },
     };
   }
-  const reportSaid = (r) => [r.priced === null ? "No move is priced for this report yet" : "Priced " + both(r.priced, 1) + (r.from === "own" ? ", one standard deviation, from its own surface" : ", the feed's expected move"), r.moves.length ? "the ticks are its last " + r.moves.length + " report moves" + (r.inside === null ? "" : ", " + r.inside + " of them inside") : r.past === null ? "too few past reports" : "the bar is its median past move"].join("; ") + ".";
-  const reportCell = (o) => moves((r) => (r.type === "report" ? { im: r.priced, moves: r.moves, past: r.past, said: reportSaid(r) } : null), o);
+  const ticksSaid = (r) => (r.moves.length ? "Its last " + r.moves.length + " moves are the ticks" + (r.inside === null ? "." : ", " + r.inside + " inside.") : r.past === null ? "Too few past reports." : "The bar is its median past move.");
+  const reportSaid = (r) => (r.priced === null ? "No move is priced for this report yet." : "Priced " + both(r.priced, 1) + (r.from === "own" ? ", one standard deviation, from its own surface." : ", the feed's expected move.")) + " " + ticksSaid(r);
+  const reportCell = (o) => moves((r) => (r.type === "report" ? { im: r.priced, moves: r.moves, past: r.past, said: reportSaid(r) } : r.market ? { market: r.market, said: B.marketSaid(r.market) } : null), o);
 
   const WHEN = { premarket: "open", postmarket: "close" };
   function agendaRows(from) {
@@ -357,11 +363,10 @@
     paint();
     status.textContent = S.events ? "Calendar loaded." : lack();
     if (S.refocus) { S.refocus = false; const to = $("evRetry"); if (to) to.focus(); else { status.tabIndex = -1; status.focus(); } }
-    if (!risk) return;
-    const r = await risk;
-    S.risk = r.body && r.body.v === 1 ? r.body : null;
-    S.riskAt = S.risk ? "ok" : r.body && r.body.status === "pending" ? "pending" : "bad";
-    if (S.events) paint();
+    const [r, o] = await Promise.all([risk, S.events && root.dataset.odds === "on" ? B.json("/api/flows/macro?part=odds") : null]);
+    S.odds = o && o.body ? o.body.odds || null : null;
+    if (r) { S.risk = r.body && r.body.v === 1 ? r.body : null; S.riskAt = S.risk ? "ok" : r.body && r.body.status === "pending" ? "pending" : "bad"; }
+    if (S.events && (r || S.odds)) paint();
   }
   function retry() { if (S.pending) return; S.refocus = true; load(); }
 

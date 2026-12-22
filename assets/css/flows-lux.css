@@ -393,7 +393,8 @@
 .flows-body[data-lux="1"] .lx-go:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
 .flows-body[data-lux="1"] .lx-tb > .lx-tr:is(:hover, [data-on]):has(.lx-go) { background-color: var(--fill-4); box-shadow: -8px 0 0 var(--fill-4), 8px 0 0 var(--fill-4); }
 .flows-body[data-lux="1"] .lx-tb > .lx-tr[data-on] { background-color: var(--fill-3); box-shadow: -8px 0 0 var(--fill-3), 8px 0 0 var(--fill-3); }
-.flows-body[data-lux="1"] .lx-ts { height: 18px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.flows-body[data-lux="1"] .lx-tr.lx-th:has(.lx-ts) { height: 24px; }
+.flows-body[data-lux="1"] .lx-ts { height: 24px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .flows-body[data-lux="1"] .lx-ts:hover, .flows-body[data-lux="1"] .lx-tc[aria-sort] .lx-ts { color: var(--label-1); }
 .flows-body[data-lux="1"] .lx-ts:focus-visible { outline: var(--focus-ring); outline-offset: 2px; border-radius: 3px; }
 .flows-body[data-lux="1"] .lx-tc[aria-sort="descending"] .lx-ts::after { content: "\2193"; margin-left: 3px; }

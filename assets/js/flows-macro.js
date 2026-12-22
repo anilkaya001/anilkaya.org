@@ -245,10 +245,9 @@
 
   function releases() {
     const rows = S.events && S.events.macro && Array.isArray(S.events.macro.rows) ? S.events.macro.rows : [], odds = S.macro && S.macro.odds && Array.isArray(S.macro.odds.events) ? S.macro.odds.events : [];
-    return B.releases(rows.length ? rows : odds, new Map(odds.filter((e) => e.markets && e.markets.length).map((e) => [e.at + "|" + e.event, e.markets[0]])));
+    return B.releases(rows.length ? rows : odds, B.markets(S.macro && S.macro.odds));
   }
-  const priceSaid = (mk) => (mk.outcome ? mk.outcome + ": " : "") + mk.question + (mk.thin ? " Thin market." : "");
-  const oddsCol = { k: "o", t: "Odds", min: 46, p: 1, said: "A prediction market's own price, not a forecast", f: (n, r) => { put(n, r.market ? F.pct(r.market.price, 0) + (r.market.thin ? " \u25cb" : "") : null); T.why(n, r.market ? priceSaid(r.market) : "No prediction market matches this release"); } };
+  const oddsCol = { k: "o", t: "Odds", min: 46, p: 1, said: "A prediction market's own price, not a forecast", f: (n, r) => { put(n, r.market ? B.marketPx(r.market) : null); T.why(n, r.market ? B.marketSaid(r.market) : "No prediction market matches this release"); } };
   const releaseCol = (min) => ({ k: "e", t: "Release", l: true, min, w: `minmax(${min}px, 1fr)`, f: (n, r) => { n.classList.add("bx-cut"); put(n, r.name); T.why(n, r.name); } });
   const whenCols = (rows, w) => {
     const odds = rows.some((r) => r.market), next = rows.some((r) => r.next.length), size = (get, least) => Math.max(least, ...rows.map((r) => Math.ceil(get(r).length * 6.9)));
@@ -472,7 +471,7 @@
   B.PHONE.addEventListener("change", paint);
 
   window.FlowsUI = Object.freeze({ ...window.FlowsUI, macro: Object.freeze({
-    state: () => S, kit: Object.freeze({ GROUPS, SAID, COL, num, px, bp, contract, closes, datesOf, back, withheld, lack, blank, grouped, said, releases, dated, whenCols, moveSaid, economy, priceSaid, needed, loadLive, tabs, MONTHS }),
+    state: () => S, kit: Object.freeze({ GROUPS, SAID, COL, num, px, bp, contract, closes, datesOf, back, withheld, lack, blank, grouped, said, releases, dated, whenCols, moveSaid, economy, needed, loadLive, tabs, MONTHS }),
     attach(extra) { S.extra = extra; if (S.view === "markets" || S.view === "odds") paint(); },
   }) });
 
