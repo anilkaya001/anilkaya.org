@@ -170,7 +170,7 @@ def quote(price, spread, tick, u):
     return (lo, hi if hi > lo else round(lo + tick, 2))
 
 
-def expiry(rng, law, S, days, sd, lo, hi, step, tick_of, spread_of):
+def expiry(rng, law, S, days, sd, lo, hi, step, tick_of, spread_of, stale=0, thin=1):
     T = days / 365
     F, D = S * math.exp((RATE - YIELD) * T), math.exp(-RATE * T)
     above, call = law
@@ -179,17 +179,19 @@ def expiry(rng, law, S, days, sd, lo, hi, step, tick_of, spread_of):
     strikes = [round(i * step, 2) for i in range(first, last + 1)]
     for K in strikes:
         k = math.log(K / F)
-        c = F * call(k)
         both = abs(k) <= 0.02
-        for kind, price in (("C", D * c), ("P", D * (c - F + K))):
+        for kind in "CP":
             if not both and (kind == "P") != (k < 0):
                 continue
+            f = F + stale * float(rng.normal()) if stale else F
+            c = f * call(math.log(K / f))
+            price = D * c if kind == "C" else D * (c - f + K)
             tick, spread = tick_of(price), spread_of(price)
             bid, ask = quote(price, max(spread, tick), tick, float(rng.uniform(0.2, 0.8)))
             if bid > 0 and ask - bid <= 0.6 * (ask + bid) / 2:
                 rows.append([K, kind, bid, ask])
     seen = sorted({r[0] for r in rows})
-    for a, b in zip(seen[:-1], seen[1:]):
+    for a, b in list(zip(seen[:-1], seen[1:]))[::thin]:
         K = (a + b) / 2
         mids.append([K, F * call(math.log(K / F))])
     chance = [[F * math.exp(z * sd), above(z * sd)] for z in np.linspace(-3, 2.5, 45)]
@@ -242,6 +244,17 @@ def worlds():
         sd = 0.085 if days == 21 else 0.13
         rows.append(expiry(rng, law, 250.0, days, sd, math.exp(-3.2 * sd), math.exp(2.4 * sd), 2.5, nickel, lambda p: 0.03 * p ** 0.75))
     out.append({"id": "SYA101", "kind": "a mixture of three lognormals: a long left tail", "expiries": rows})
+    rng = np.random.default_rng(105)
+    daily = dict(v0=0.0165, kappa=3.0, theta=0.034, sigma=0.75, rho=-0.76, lam=0.55, mu=-0.09, delta=0.1)
+    rows = []
+    for days, lo, hi, step in ((1, 0.974, 1.014, 1), (2, 0.955, 1.02, 1), (3, 0.941, 1.024, 1), (7, 0.932, 1.029, 1), (8, 0.888, 1.03, 2), (9, 0.88, 1.037, 2), (10, 0.803, 1.044, 2)):
+        T = days / 365
+        law = bates_law(T, daily)
+        sd = 0.13 * math.sqrt(T)
+        rows.append(expiry(rng, law, 700.0, days, sd, lo, hi, step, penny, lambda p: 0.004 * p, 0.02, 4))
+        if days == 1:
+            checks["SYA105:1"] = bates_checked(T, daily, [-2 * sd, 1.5 * sd])
+    out.append({"id": "SYA105", "kind": "an index with an expiry almost every day: penny quotes, each struck at a forward two cents off", "expiries": rows})
     return out, checks
 
 

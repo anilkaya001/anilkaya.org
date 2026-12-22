@@ -195,6 +195,15 @@ ok(FIX.provenance.quadratureAgainstMpmath < 1e-10, "and its quadrature agrees wi
 const base = battery(pristine);
 assert.deepEqual(base, [], "THE CURVE PASSES EVERY RULE");
 checks += asked;
+{
+  const M = pristine, { truth, list } = WORLDS.SYA105, got = M.curveChain(list), final = got.map((g, i) => g.slice || list[i].slice);
+  const held = final.map((s, i) => inside(M, s, list[i].points)), was = list.map((e) => inside(M, e.slice, e.points)), off = final.map((s, i) => errors(M, s, truth[i], list[i].points)), before = list.map((e, i) => errors(M, e.slice, truth[i], e.points));
+  if (process.env.CURVE_SHOW) console.log("  SYA105", held.map((h, i) => `${truth[i].days}d ${was[i].hit}->${h.hit}/${h.n} chance ${(100 * before[i].chance).toFixed(2)}->${(100 * off[i].chance).toFixed(2)} price ${(1e4 * before[i].call).toFixed(2)}->${(1e4 * off[i].call).toFixed(2)} bp`).join(", "));
+  ok(was.every((h) => h.hit < 0.3 * h.n) && held.every((h) => h.hit >= 0.97 * h.n), "AN INDEX WITH AN EXPIRY ALMOST EVERY DAY: where the slices held under three quotes in ten, every curve holds 97 in a hundred, though each quote was struck two cents off");
+  ok(got.every((g, i) => g.mode === "curve" && roomLeft(M, list, final, i) === 0), "and none is left with room it does not use");
+  ok(off.every((e, i) => e.chance <= 0.01 && e.chance < before[i].chance / 2 && e.call <= 5e-5 && e.call < before[i].call / 4), "the chance of finishing above a strike is out by a point at most and by under half the slice's error, and an option by half a basis point of the forward");
+  ok(final.every((s, i) => dense(M, s) >= -1e-6 && (i === 0 || lift(M, final[i - 1], s) >= 0)), "with no negative density and no expiry under the one before it, a day apart or not");
+}
 
 const PLANTS = [
   ["the unit of the code and of the reader differ", { [FORM]: [["Math.round((r - 1) / CURVE_FORM.UNIT)", "Math.round((r - 1) / 1.5e-4)"]] }],
@@ -246,4 +255,4 @@ for (const [name, transforms] of PLANTS) {
   assert.ok(found.length > 0, "PLANTED WRONG BUILD FAILS: " + name + " (nothing was reported)");
   if (process.env.CURVE_SHOW) console.log("  " + name + " -> " + found.map((x) => x.slice(0, 90)).join(" | "));
 }
-console.log(`✓ flows-curve: ${checks} assertions, ${planted} planted wrong builds each failed: the curve of an expiry against option worlds with known laws (mixtures, a report with two peaks, stochastic volatility with and without jumps), its stored form, its density and calendar on that form, its held-out rule and what it keeps when it is refused`);
+console.log(`✓ flows-curve: ${checks} assertions, ${planted} planted wrong builds each failed: the curve of an expiry against option worlds with known laws (mixtures, a report with two peaks, stochastic volatility with and without jumps, an index with an expiry almost every day), its stored form, its density and calendar on that form, its held-out rule and what it keeps when it is refused`);
