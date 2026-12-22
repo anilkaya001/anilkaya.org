@@ -47,7 +47,6 @@ export function bootLux(patches = [], { tokens = {}, reduced = true, files = [],
   const document = {
     body, documentElement: new Node("html"), styleSheets: [], getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], addEventListener() {},
     createElement: (t) => new Node(t), createElementNS: (ns, t) => new Node(t),
-    createRange: () => { let held = null; return { selectNodeContents(n) { held = n; }, getBoundingClientRect: () => (held ? held.getBoundingClientRect() : { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }) }; },
   };
   const win = { matchMedia: () => ({ matches: reduced, addEventListener() {}, addListener() {} }), addEventListener() {}, location: { pathname: "/flows/" }, devicePixelRatio: 1, innerWidth: 1440, innerHeight: 900 };
   const ctx = {
