@@ -615,7 +615,7 @@
     out.push({ id: "earnings", title: "Earnings", sub: /post|after|amc|close/i.test(w) ? "after close" : /pre|before|bmo|open/i.test(w) ? "before open" : nx ? (nx.confirmed ? "confirmed" : "estimated") : "",
       fig: nx ? fig(F.day(nx.d), "warn") : rp ? fig(rp.d ? F.day(rp.d) : rp.sessions + "d", "warn") : fig(DASH), unit: nx ? (num(nx.sessions) === null ? "" : "in " + plural(nx.sessions, "session")) : rp && rp.sessions !== null ? "in " + plural(rp.sessions, "session") : "", events: evs, next: em, bars: evs,
       foot: !nx ? (rp ? "Report " + (rp.d ? "date" : "timing") + " from the nightly screen; no report history on the card." : E ? "No upcoming report on the calendar." : card && (card.depth === "fund" || card.depth === "index") ? "Not applicable to " + (card.depth === "index" ? "an index" : "a fund") + ": it has no earnings." : "Not on the card: no report history for this name.") : "Priced " + (em === null ? DASH + (emWhy ? " " + emWhy : "") : "±" + F.pct(em, 1)) + MID + "realised " + (realised !== null ? "±" + F.pct(realised, 1) : DASH) + MID + (both ? beat + " of " + both + " beat it" : DASH + " beat it"),
-      missing: !nx && !rp, parts: { priced: em, realised, beat, of: both } });
+      missing: !nx && !rp, parts: { priced: em, realised, beat, of: both, silent: em === null && emWhy !== "not on card" && term && term.silent ? term.silent.eventMove || null : null, why: emWhy } });
 
     const ctx = okOf(P.context) || {};
     const yr = candles(card).slice(-252);

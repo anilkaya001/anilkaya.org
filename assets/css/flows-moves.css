@@ -69,7 +69,7 @@
 .mv .mv-srow[aria-pressed="true"], .mv-dlg .mv-srow[aria-pressed="true"] { background-color: var(--fill-3); }
 .mv .mv-srow:disabled { cursor: default; }
 .mv-srow:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
-.mv-sn { display: flex; align-items: baseline; gap: 8px; min-width: 0; padding-left: 8px; overflow: hidden; }
+.mv-sn { display: flex; align-items: baseline; gap: 8px; min-width: 0; margin-block: -4px; padding: 4px 0 4px 8px; overflow: hidden; }
 .mv-sn b { flex: none; color: var(--label-1); font-weight: 500; }
 .mv-sn .sub { min-width: 0; overflow: hidden; color: var(--label-3); font: var(--lx-f-label, var(--t-caption)); }
 .mv-ss { height: 100%; }
@@ -150,7 +150,7 @@
   .mv-hero .mv-foot { flex-wrap: wrap; line-height: 1.4; }
   .mv-sh, .mv .mv-srow, .mv-dlg .mv-srow { grid-template-columns: 108px minmax(0, 1fr) 34px 56px; gap: 0 8px; font-size: 12px; }
   .mv-sn .sub { display: none; }
-  .mv-sn, .mv-sb { padding: 0; }
+  .mv-sn, .mv-sb { margin-block: 0; padding: 0; }
   .mv .mv-sn b { flex: 0 1 auto; line-height: 1.2; white-space: normal; }
   .mv-names { padding-bottom: 8px; }
   .flows-body .mv .mv-names .ui-mod-h { flex-wrap: wrap; gap: 8px; }

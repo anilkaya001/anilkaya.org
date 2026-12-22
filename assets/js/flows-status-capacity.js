@@ -5,7 +5,7 @@
   const kit = UI && UI.statusKit;
   if (!kit) return;
   const {
-    h, DASH, num, whole, count, trt, clockSec, span, usd, median, table, facts, fill, unread, okBody, whyOf, state, vendorReading, vendorTurn, vendorWindow, capOf, sameDay, dayOf, landing, landedSaid, paintAi,
+    h, DASH, num, whole, count, trt, clockSec, span, usd, median, table, facts, fill, unread, okBody, whyOf, state, vendorReading, vendorTurn, vendorWindow, capOf, sameDay, dayOf, landing, landedSaid, everyOf, paintAi,
   } = kit;
   const { s, F, lux: L, luxTable: T } = UI;
   if (!L || !T) return;
@@ -19,7 +19,7 @@
     return now < w.end ? ms >= w.start && ms < w.end : ms >= w.end && ms <= now;
   };
   const pct = (used, cap) => (num(used) === null || !(num(cap) > 0) ? null : used / cap);
-  const pctText = (p) => (p === null ? DASH : (p * 100 < 10 ? (p * 100).toFixed(1) : Math.round(p * 100)) + "%");
+  const pctText = (p) => (p === null ? DASH : F.pct(p, Math.abs(p) < 0.1 ? 1 : 0));
 
   function gauge(used, cap, marks) {
     const p = pct(used, cap);
@@ -220,10 +220,10 @@
       h("p", { class: "st-foot" }, "The run that " + landedSaid(now) + ", counted per attempt, retries included. The run names its most-called operations and counts the rest together."));
   }
 
-  const OPERATIONS = { "contract-historic": "Contract history", "rr-skew": "Risk reversals", "option-contracts": "Option contracts", "multi-leg": "Multi-leg trades", "ohlc-1d": "Daily bars", "iv-rank": "IV rank", "flow-per-strike": "Flow by strike", "stock-state": "Quotes" };
+  const OPERATIONS = { "contract-historic": "Contract history", "rr-skew": "Risk reversals", "option-contracts": "Option contracts", "multi-leg": "Multi-leg trades", "ohlc-1d": "Daily bars", "iv-rank": "IV rank", "flow-per-strike": "Flow by strike", "stock-state": "Quotes", "spot-exposures-expiry-strike": "Gamma by strike", "spot-exposures": "Gamma in the session", "oi-change": "Open interest", "max-pain": "Max pain", darkpool: "Off-exchange prints", profile: "Company profile", info: "Company facts", "greek-exposure": "Dealer greeks", "volatility-term-structure": "Term structure", other: "Other reads" };
   const CALLERS = { "Nightly run": "Nightly run", "Tier 1 (Worker)": "Tier 1", "Focus (Worker)": "Focus", "Tier 2 (Actions)": "Tier 2", "Everything else on the key": "Everything else" };
   const SURFACES = { board: "Market brief", neuron: "The Neuron", ask: "Ask", read: "Readings", fall: "Waterfall notes", now: "Live note", night: "Night notes" };
-  const LIMITS = { UW_ONDEMAND: ["On-demand reads, all members", "Kept copy"], MEMBER_VENDOR: ["On-demand reads, one member", "Kept copy"], AI_ASK: ["Questions, one member", "Refused"], LAB_WRITE: ["Lab writes, one user", "Sent later"], "Rail feed calls": ["Feed calls, the rail", "That topic slows"], "Tier 2 calls": ["Feed calls, one Tier 2 pass", "Pass ends early"], "Model neurons": ["Model neurons", "Written by rule"], "Model calls": ["Model calls", "Written by rule"], "Model readings": ["Neurons for readings", "Written by rule"], "D1 daily quota": ["Store, a day", "Last good copy"] };
+  const LIMITS = { UW_ONDEMAND: ["On demand, all members", "Kept copy"], MEMBER_VENDOR: ["On demand, one member", "Kept copy"], AI_ASK: ["Questions, one member", "Refused"], LAB_WRITE: ["Lab writes, one user", "Sent later"], "Rail feed calls": ["Feed calls, the rail", "That topic slows"], "Tier 2 calls": ["Feed calls, one Tier 2 pass", "Pass ends early"], "Model neurons": ["Model neurons", "Written by rule"], "Model calls": ["Model calls", "Written by rule"], "Model readings": ["Neurons for readings", "Written by rule"], "D1 daily quota": ["Store, a day", "Last good copy"] };
   const PLATFORM = [["d1.read", "Store rows read"], ["d1.write", "Store rows written"], ["do.req", "Rail object requests"], ["cf.req", "Site requests"]];
   const named = (map, key) => map[key] || (kit.panels.titled ? kit.panels.titled(key) : String(key));
 
@@ -253,28 +253,61 @@
     s("path", { d: edge + "V" + base + "Z", fill: L.fade(svg, "white", 0.2, 0.02, L.nextId("ld")) }, svg);
     s("path", { d: edge + "V" + base, fill: "none", stroke: "var(--label-3)", "stroke-width": 1, "stroke-opacity": 0.55 }, svg);
     for (const q of list) if (q.calls > 0 && X(q.ms) - X(0) > 1.5) L.beam(svg, "M" + L.f1(X(q.from)) + " " + L.f1(Y(q.rate)) + "H" + L.f1(X(q.from + q.ms)), { tone: "white", w: 1.6, k: q.rate / peak.rate, cap: "butt" });
-    if (line !== null) { s("path", { class: "lx-ref", d: "M0 " + L.f1(Y(line)) + "H" + W, style: "stroke: var(--label-2)" }, svg); s("text", { class: "lx-tx-2", x: pad.l, y: L.f1(Y(line) - 5), text: whole(line) + " a minute, the working line" }, svg); }
-    for (const q of list) {
-      const wide = X(q.ms) - X(0), name = named({}, q.id), x = X(q.from) + 6, y = Y(q.rate) + 15;
-      if (wide < textWide(name) + 12 || y > base - 16) continue;
-      const over = line !== null && Math.abs(Y(line) - y) < 18 ? Y(line) + 16 : y;
-      s("text", { class: "lx-tx-1", x: L.f1(x), y: L.f1(over), text: name }, svg);
-      if (over + 14 < base - 2) s("text", { class: "lx-tx-2", x: L.f1(x), y: L.f1(over + 14), text: whole(q.rate) + (wide > textWide(whole(q.rate) + " a minute") + 12 ? " a minute" : "") }, svg);
+    const bars = list.map((q) => [X(q.from), Y(q.rate), X(q.from + q.ms), base]), put = [], meets = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1], clear = (box) => !put.some((b) => meets(box, b)) && box[2] < W - 6;
+    if (line !== null) {
+      const y = Y(line), low = bars.filter((b) => b[1] > y + 8 || b[1] < y - 24).sort((a, b) => (b[1] > y) - (a[1] > y) || b[2] - b[0] - (a[2] - a[0]))[0] || [pad.l, y, W, base], text = [whole(line) + " a minute, the working line", whole(line) + " a minute"].find((v) => textWide(v) + 10 < low[2] - low[0]) || whole(line), w = textWide(text), x = low[0] + 6;
+      s("path", { class: "lx-ref", d: "M0 " + L.f1(y) + "H" + W, style: "stroke: var(--label-2)" }, svg);
+      s("text", { class: "lx-tx-2", x: L.f1(x), y: L.f1(y - 5), text }, svg);
+      put.push([x - 4, y - 18, x + w + 4, y + 2]);
     }
-    const every = total > 36e5 * 0.7 && W > 520 ? 6e5 : total > 6e5 ? 12e5 : Math.max(6e4, Math.ceil(total / 3 / 6e4) * 6e4);
+    for (const q of list.slice().sort((a, b) => b.calls - a.calls)) {
+      const wide = X(q.ms) - X(0), name = named({}, q.id), x = X(q.from) + 6, y = Y(q.rate) + 15, rate = whole(q.rate);
+      if (!(q.calls > 0)) continue;
+      if (wide >= textWide(name) + 12 && y <= base - 16) {
+        const over = line !== null && Y(line) > y - 14 && Y(line) < y + 18 ? Y(line) + 16 : y;
+        s("text", { class: "lx-tx-1", x: L.f1(x), y: L.f1(over), text: name }, svg);
+        if (over + 14 < base - 2) s("text", { class: "lx-tx-2", x: L.f1(x), y: L.f1(over + 14), text: rate + (wide > textWide(rate + " a minute") + 12 ? " a minute" : "") }, svg);
+        put.push([x - 4, over - 12, x + textWide(name) + 4, over + 18]);
+        continue;
+      }
+      const w = textWide(name + " " + rate), a = X(q.from), box = [a - 3, Y(q.rate) - 18, a + w + 3, Y(q.rate) - 3];
+      if (wide < 4 || !clear(box) || bars.some((b) => b[1] < Y(q.rate) - 1 && meets(box, b))) continue;
+      const t = s("text", { class: "lx-tx-1", x: L.f1(a), y: L.f1(Y(q.rate) - 6) }, svg);
+      t.append(name + " ", s("tspan", { class: "lx-tx-2", text: rate }));
+      put.push(box);
+    }
+    const every = everyOf(total, W);
     if (start !== null) for (let t = Math.ceil(start / every) * every; t <= end; t += every) { const x = X(t - start); if (x > 24 && x < W - 24) s("text", { class: "lx-tx-3", x: L.f1(x), y: H - 5, "text-anchor": "middle", text: F.time(t, false) }, svg); }
+  }
+
+  function drawDays(el, W, H) {
+    const now = Date.now(), ops = okBody("ops"), days = (ops && ops.ledger && Array.isArray(ops.ledger.days) ? ops.ledger.days : []).slice(0, 7).map((d, i) => { const r = i === 0 ? vendorReading(now) : null; return { day: d.day, v: r && r.today ? num(r.daily) : num(d && d.vendor && d.vendor.dailyMax), now: i === 0 }; }).reverse(), has = days.filter((d) => d.v !== null);
+    if (!has.length) { el.replaceChildren(h("p", { class: "pw-none" }, "No session has a count of the key.")); return; }
+    const top = Math.max(...has.map((d) => d.v)) * 1.06, pad = { t: 24, b: 24 }, base = H - pad.b, X = (i) => 60 + (i + 0.5) / days.length * (W - 74), Y = (v) => base - v / top * (base - pad.t), mid = median(has.filter((d) => !d.now).map((d) => d.v));
+    const svg = L.svgIn(el, W, H, "Feed calls on the whole key by the close of each session, oldest first. " + days.map((d) => dayOf(d.day) + " " + (d.v === null ? "not counted" : whole(d.v))).join(", ") + ".");
+    s("path", { class: "lx-hair", d: "M0 " + L.f1(base) + "H" + W }, svg);
+    if (mid !== null) { s("path", { class: "lx-ref", d: "M0 " + L.f1(Y(mid)) + "H" + W }, svg); s("text", { class: "lx-tx-3", x: 14, y: L.f1(Y(mid) - 5), text: "median" }, svg); }
+    days.forEach((d, i) => {
+      const x = X(i);
+      s("text", { class: d.now ? "lx-tx-1" : "lx-tx-3", x: L.f1(x), y: H - 7, "text-anchor": "middle", text: d.now ? "Today" : dayOf(d.day) }, svg);
+      if (d.v === null) { s("text", { class: "lx-tx-3", x: L.f1(x), y: base - 6, "text-anchor": "middle", text: DASH }, svg); return; }
+      L.beam(svg, "M" + L.f1(x) + " " + base + "V" + L.f1(Y(d.v)), { tone: "white", w: d.now ? 2.4 : 1.6, k: d.now ? 1 : 0.35 });
+      L.point(svg, x, Y(d.v), { tone: "white", r: d.now ? 3 : 2, k: d.now ? 1 : 0.5 });
+      s("text", { class: d.now ? "lx-tx-1" : "lx-tx-2", x: L.f1(x), y: L.f1(Y(d.v) - 10), "text-anchor": "middle", text: whole(d.v) }, svg);
+    });
   }
 
   const listOf = (id, label, cols, more) => {
     const el = $(id);
     if (!el) return null;
     const foot = $(id + "More");
-    const t = T.table(el, { label, key: (r) => r.id, cols, fill: [24, 28], fit(shown, total) { if (foot) { foot.hidden = total <= shown; if (total > shown) foot.textContent = "+" + (total - shown) + " " + more + (total - shown === 1 ? "" : "s"); } } });
-    return { set(rows) { el.style.setProperty("--n", String(rows.length)); t.set(rows); }, clear() { el.style.setProperty("--n", "0"); t.set([]); } };
+    let all = [];
+    const t = T.table(el, { label, key: (r) => r.id, cols, fill: [24, 28], fit(shown) { const n = all.slice(shown).filter((r) => r.band === undefined).length; if (!foot) return; foot.hidden = n === 0; if (n) foot.textContent = "+" + n + " " + more + (n === 1 ? "" : "s"); } });
+    return { set(rows) { all = rows; el.style.setProperty("--n", String(rows.length)); t.set(rows); }, clear() { all = []; el.style.setProperty("--n", "0"); t.set([]); } };
   };
   const lead = (o) => ({ k: "nm", l: true, lead: true, min: 108, w: "minmax(108px, 1.1fr)", p: 0, f(n, r) { T.put(n, r.name); T.why(n, r.why || null); }, ...o });
-  const callers = listOf("cCallers", "Feed calls today by caller", () => [lead({ t: "Today, by caller" }), T.cell.bar((r) => ({ v: r.share, text: r.n === null ? null : whole(r.n), why: r.why }), { k: "n", t: "Calls", min: 104, w: "minmax(104px, 1fr)", p: 0, room: 52 })], "caller");
-  const mixed = listOf("cOps", "The night's feed calls by operation", () => [lead({ t: "The night, by operation" }), T.cell.bar((r) => ({ v: r.share, text: whole(r.n) }), { k: "n", t: "Calls", min: 104, w: "minmax(104px, 1fr)", p: 0, room: 52 }), T.cell.text((r) => (r.bad === null ? null : whole(r.bad)), { k: "bd", t: "Refused", min: 46, p: 1, said: "Attempts that did not come back with an answer" })], "operation");
+  const callers = listOf("cCallers", "Feed calls today by caller", () => [lead({ t: "Today, by caller" }), T.cell.bar((r) => ({ v: r.share, text: r.n === null ? null : whole(r.n), why: r.why }), { k: "n", t: "Calls", min: 104, w: "minmax(104px, 1fr)", p: 0, room: 52 })], "stage");
+  const mixed = listOf("cOps", "The night's feed calls by operation", () => [lead({ t: "The night, by operation" }), T.cell.bar((r) => ({ v: r.share, text: whole(r.n) }), { k: "n", t: "Calls", min: 104, w: "minmax(104px, 1fr)", p: 0, room: 52 }), T.cell.text((r) => (r.code !== undefined ? r.code : r.bad === null ? null : whole(r.bad)), { k: "bd", t: "Refused", min: 46, p: 1, said: "Attempts that did not come back with an answer" })], "operation");
   const spoken = listOf("cSurf", "Model calls today by surface", () => [lead({ t: "Written today" }), T.cell.bar((r) => ({ v: r.share, text: whole(r.n) }), { k: "n", t: "Calls", min: 84, w: "minmax(84px, 1fr)", p: 0, room: 36 }), T.cell.text((r) => r.mean, { k: "mn", t: "Typical", min: 48, p: 0 }), T.cell.text((r) => r.long, { k: "lg", t: "Longest", min: 48, p: 2 }), T.cell.text((r) => r.bad, { k: "bd", t: "Refused", min: 46, p: 1, said: "Replies the wording checks turned away" })], "surface");
   const limits = listOf("cLimits", "Every limit the site keeps or pays by", () => [lead({ t: "Limit", w: "minmax(150px, 1.5fr)", min: 150 }), T.cell.text((r) => r.cap, { k: "cp", t: "Allowed", min: 92, w: "minmax(92px, 1fr)", p: 0, why: (r) => r.why || null }), T.cell.text((r) => r.past, { k: "ps", t: "Past it", min: 96, w: "minmax(96px, 0.9fr)", p: 1 })], "limit");
 
@@ -291,11 +324,14 @@
       h("span", { class: "lx-lead-r sw-facts" }, past.length ? fact(whole(median(past)), "median session", "The median of the counter at the close over the " + past.length + " sessions before") : null, fact(calls ? whole(calls.minuteTotal) + " of " + whole(calls.perMinute) : DASH, "rail, this minute", calls ? null : rail ? "The rail sent no call count" : "The rail was not read: " + whyOf("rail")))));
     $("cVendorMeta").textContent = "the whole key" + (reading && today !== null ? ", read " + trt(reading.at, now) : "");
     const split = consumers(ops, now), rows = split.rows.filter((r) => r[0] !== "Nightly run" || num(r[1]) !== null), top = Math.max(1, ...rows.map((r) => num(r[1]) || 0));
-    callers.set(rows.map((r) => ({ id: r[0], name: CALLERS[r[0]] || r[0], n: num(r[1]), share: num(r[1]) === null ? null : Math.max(0, r[1]) / top, why: r[2] })));
-    const meta = okBody("meta"), mix = mixOf(meta) || [], all = meta && meta.vendor ? num(meta.vendor.n) : null, rest = restOf(mix, all), most = Math.max(1, ...mix.map((m) => num(m.n)), rest ? rest.n : 0), bad = meta && meta.vendor ? num(meta.vendor.bad) : null;
-    mixed.set([...mix.map((m) => ({ id: m.op, name: named(OPERATIONS, m.op), n: num(m.n), share: num(m.n) / most, bad: num(m.bad) })), ...(rest ? [{ id: "~", name: "Every other", n: rest.n, share: rest.n / most, bad: bad === null ? null : rest.bad(bad) }] : [])]);
+    const meta = okBody("meta"), run = pace(meta && meta.stages).filter((q) => q.calls > 0).sort((a, b) => b.calls - a.calls), longest = Math.max(1, ...run.map((q) => q.calls));
+    callers.set([...rows.map((r) => ({ id: r[0], name: CALLERS[r[0]] || r[0], n: num(r[1]), share: num(r[1]) === null ? null : Math.max(0, r[1]) / top, why: r[2] })), ...(run.length ? [{ id: "~night", band: "The night, by stage" }, ...run.map((q) => ({ id: "s:" + q.id, name: named({}, q.id), n: q.calls, share: q.calls / longest, why: "At " + whole(q.rate) + " a minute for " + span(q.ms) }))] : [])]);
+    const mix = mixOf(meta) || [], all = meta && meta.vendor ? num(meta.vendor.n) : null, rest = restOf(mix, all), lost = meta && meta.vendor && Array.isArray(meta.vendor.fails) ? meta.vendor.fails.filter((f) => f && num(f.bad) > 0) : [], worst = Math.max(1, ...lost.map((f) => num(f.bad))), most = Math.max(1, ...mix.map((m) => num(m.n)), rest ? rest.n : 0), bad = meta && meta.vendor ? num(meta.vendor.bad) : null;
+    mixed.set([...mix.map((m) => ({ id: m.op, name: named(OPERATIONS, m.op), n: num(m.n), share: num(m.n) / most, bad: num(m.bad) })), ...(rest ? [{ id: "~", name: "Every other", n: rest.n, share: rest.n / most, bad: bad === null ? null : rest.bad(bad) }] : []), ...(lost.length ? [{ id: "~lost", band: "Not answered", note: "with the feed's code" }, ...lost.map((f) => ({ id: "f:" + f.op, name: named(OPERATIONS, f.op), n: num(f.bad), share: num(f.bad) / worst, code: Object.keys(f.codes || {}).join(" ") || null, why: whole(f.bad) + " of " + whole(f.n) + " calls" }))] : [])]);
     const drawn = [meta && meta.generatedAt, JSON.stringify(landing()), ops.lines && ops.lines["uw.min"] ? ops.lines["uw.min"].cap : null].join("|");
     if (plot && plotted !== drawn) { plotted = drawn; plot.set(drawLoad); }
+    const by = JSON.stringify([today, (ops.ledger && ops.ledger.days || []).map((d) => d && d.vendor && d.vendor.dailyMax)]);
+    if (days && daily !== by) { daily = by; days.set(drawDays); }
   }
 
   function gaugeRow(id, name, used, cap, o) {
@@ -341,8 +377,8 @@
     return [...first, ...(spend && num(spend.neurons) !== null && cap ? [["; "], [whole(spend.neurons), 1], [" of " + whole(cap.neurons) + " neurons spent"]] : []), ["."]];
   }
 
-  let plotted = "";
-  const plot = $("cLoad") ? L.stage($("cLoad"), drawLoad) : null;
+  let plotted = "", daily = "";
+  const plot = $("cLoad") ? L.stage($("cLoad"), drawLoad) : null, days = $("cDays") ? L.stage($("cDays"), drawDays) : null;
 
   function capacity(now) {
     paintAi(state().D.ai, now);

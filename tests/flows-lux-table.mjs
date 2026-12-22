@@ -32,6 +32,7 @@ function judgePure(T) {
     t(T.rowsThatFit(H, 18, row, 999) === n && T.rowsThatFit(H, 18, row, 3) === Math.min(3, n), "as many rows as the box holds and no more");
   }
   for (let n = 1; n < 40; n++) { const h = T.rowHeight(500, 18, n, 22, 40); t(h >= 22 && h <= 40 && (h === 22 || 18 + n * h <= 500) && (h === 40 || 18 + n * (h + 1) > 500), "rows grow to fill the box inside their bounds"); }
+  t(T.rowHeight(281, 18, 37, 24, 30) === 26 && T.rowHeight(281, 18, 10, 24, 30) === 26 && T.rowHeight(281, 18, 11, 24, 30) === 26 && T.rowHeight(30, 18, 37, 24, 30) === 24, "a list longer than its box still ends at the edge of the box");
   for (let k = 0; k < 120; k++) {
     const rows = Array.from({ length: 30 }, (_, i) => ({ i, v: r() < 0.2 ? null : Math.round(6 * r()), s: "abcde"[Math.floor(5 * r())] })), was = JSON.stringify(rows);
     for (const first of ["asc", "desc"]) {
@@ -209,13 +210,27 @@ async function judgePage(o = {}) {
     await context.close();
   }
   {
-    const row = { px: 1, chg: 0, im: 0.01, net: 0, s: 0, cl: [1, 2], q: 0.5 }, { page, context } = await mount({ ...o, w: 1220, rows: [{ t: "SYT100", ...row }, { t: "SYT101", name: "Orbel International Inc", ...row }, { t: "SYT102", ...row }, { t: "SYT103", ...row }], served: { SYT100: ["Vale Group, Inc.", "Vale Group"], SYT101: ["Orbel Inc.", "Orbel Works"], SYT103: ["Orla Harbor Semiconductors, Inc.", "Orla Harbor Semiconductors"] }, calm: true });
-    const names = () => page.evaluate(() => [...document.querySelectorAll(".lx-tf")].map((e) => e.textContent).join("|")), wide = "Vale Group|Orbel||Orla Harbor Semiconductors";
+    const row = { px: 1, chg: 0, im: 0.01, net: 0, s: 0, cl: [1, 2], q: 0.5 }, { page, context } = await mount({ ...o, w: 1220, rows: [{ t: "SYT100", ...row }, { t: "SYT101", name: "Orbel International Inc", ...row }, { t: "SYT102", ...row }, { t: "SYT103", ...row }, { t: "SYT104", ...row }, { t: "SYT105", ...row }], served: { SYT104: ["Orbel N.V. Semiconductors", "Orbel N.V. Semiconductors"], SYT105: ["Applied Harbor Instruments Works", "Applied Harbor Instruments Works"], SYT100: ["Vale Group, Inc.", "Vale Group"], SYT101: ["Orbel Inc.", "Orbel Works"], SYT103: ["Orla Harbor Semiconductors, Inc.", "Orla Harbor Semiconductors"] }, calm: true });
+    const names = () => page.evaluate(() => [...document.querySelectorAll(".lx-tf")].map((e) => e.textContent).join("|")), wide = "Vale Group|Orbel||Orla Harbor Semiconductors|Orbel N.V. Semiconductors|Applied Harbor Instruments Works";
     const at = async (w, want) => { await page.evaluate((x) => { document.getElementById("host").style.width = x + "px"; }, w); await page.waitForFunction((x) => [...document.querySelectorAll(".lx-tf")].map((e) => e.textContent).join("|") === x, want, { timeout: 4000 }).catch(() => {}); return names(); };
     await page.waitForFunction(() => document.querySelector(".lx-tf").textContent).catch(() => {});
     t((await names()) === wide, "a name the list serves is printed as it is served, a row's own is made plain, and an unknown one is left out");
-    const tight = await at(430, "Vale Group|Orbel||Orla Harbor");
-    t(tight === "Vale Group|Orbel||Orla Harbor" && (await page.evaluate(() => [...document.querySelectorAll(".lx-tf")].every((e) => e.scrollWidth <= e.clientWidth))), "where the served name would be cut its plain form stands instead, whole: " + tight);
+    const fits = () => page.evaluate(() => {
+      const e = [...document.querySelectorAll(".lx-tf")][5], held = e.textContent, probe = document.createElement("span"), long = (x) => { probe.textContent = x; return probe.getBoundingClientRect().width; };
+      e.textContent = "Applied Harbor Instruments Works ".repeat(4).trim();
+      const room = e.getBoundingClientRect().width;
+      e.textContent = held;
+      Object.assign(probe.style, { position: "absolute", whiteSpace: "nowrap", font: getComputedStyle(e).font, letterSpacing: getComputedStyle(e).letterSpacing });
+      document.body.append(probe);
+      const words = held && "Applied Harbor Instruments Works".split(" ");
+      let n = words.length;
+      while (n > 2 && long(words.slice(0, n).join(" ")) > room + 0.05) n--;
+      probe.remove();
+      return words.slice(0, n).join(" ");
+    });
+    const tight = await at(430, "Vale Group|Orbel||Orla Harbor|Orbel|" + await (async () => { await page.evaluate(() => { document.getElementById("host").style.width = "430px"; }); await page.waitForTimeout(300); return fits(); })()), last = tight.split("|").pop();
+    t(tight.startsWith("Vale Group|Orbel||Orla Harbor|Orbel|") && (await page.evaluate(() => [...document.querySelectorAll(".lx-tf")].slice(0, 5).every((e) => e.scrollWidth <= e.clientWidth))), "where the served name would be cut its plain form stands instead, whole: " + tight);
+    t(last === (await fits()) && last !== "Applied Harbor Instruments Works", "a name with no plainer form is cut between its words, and not to one loose word: " + last);
     t((await at(1220, wide)) === wide, "and the served name returns with the room");
     t((await page.evaluate(() => window.FlowsUI.luxTable.firm("SYT100") + "|" + window.FlowsUI.luxTable.firm("SYT102"))) === "Vale Group|", "and a page that asks reads the same name");
     await context.close();
@@ -246,8 +261,9 @@ const PAGE = [
   ["no words for an absent implied day", [['d.why || "No implied volatility for this name"', '""']]],
   ["the arrow keys unheard", [['go.addEventListener("keydown", (e) => step(e, go));', ""]]],
   ["a served name cut a second time", [["n.lxF = firm(n.dataset.t);", "n.lxF = plainName(firm(n.dataset.t));"]]],
-  ["a name cut where its plain form fits", [["if (cut[i]) n.textContent = plainName(n.lxF);", ""]]],
-  ["the plain form kept where there is room", [["if (cut[i]) n.textContent = plainName(n.lxF);", "n.textContent = plainName(n.lxF);"]]],
+  ["a name cut where its plain form fits", [["for (const n of over(long)) n.textContent = plainName(n.lxF);", ""]]],
+  ["the plain form kept where there is room", [["for (const n of over(long)) n.textContent = plainName(n.lxF);", "for (const n of long) n.textContent = plainName(n.lxF);"]]],
+  ["a name cut inside a word", [["for (let pass = 0; pass < 5 && open.length; pass++) {", "for (let pass = 0; pass < 0; pass++) {"]]],
   ["columns that never adapt", [["const key = next.map((c) => c.k + \":\" + (c.w || c.min) + \":\" + (c.t || \"\")).join(\"|\")", "const key = \"one\""]]],
   ["rows that move under the pointer", [["(over || Boolean(body.querySelector(\":focus-visible\")))", "false"]]],
   ["rows that jump to their new place", [["if (from) glide(list, from, H);", ""]]],

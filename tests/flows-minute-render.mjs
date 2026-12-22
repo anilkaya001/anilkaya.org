@@ -106,7 +106,7 @@ const STEPS = {
     await press(page);
     await advance(page, 700);
     const early = await page.textContent(".mn-fig"), full = MODEL.figureText(WANT.scenes[0].figure), pts = WANT.scenes[0].tide.pts;
-    t(early !== full && pts.some((p) => MODEL.figureText({ unit: "money", v: p.net }) === early), "the figure runs with the light through the session's own readings");
+    t(early !== full && pts.some((p) => MODEL.figureText({ ...WANT.scenes[0].figure, v: p.net }) === early), "the figure runs with the light through the session's own readings");
     await advance(page, 2600);
     t((await page.textContent(".mn-fig")) === full, "and stops at the last one");
     const shownAt = (c) => page.evaluate((q) => Number(getComputedStyle(document.querySelector(q)).opacity), c);

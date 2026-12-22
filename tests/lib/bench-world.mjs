@@ -129,6 +129,7 @@ export function build({ seed = 1, session = "2026-12-08", open = "14:30", reads 
   const curve = (a, b) => ({ status: "ok", date: last, tenors: [1, 5, 7, 14, 30, 60, 90, 180, 365], iv: [0, 0.2, 0.3, 0.45, 0.6, 0.75, 0.82, 0.93, 1].map((q) => Math.round((a + (b - a) * q) * 1e4) / 1e4), ts: 0.1, fs: 0.1, steep: 1.2, shape: "contango", frontInverted: false, ivp: 40, rv20: 0.3, close: 700 });
   const regime = {
     v: 1, status: "ok", generatedAt, sessionDate: last, volCurve: { status: "ok", byIndex: { SPY: curve(0.1, 0.19), QQQ: curve(0.14, 0.26), IWM: curve(0.12, 0.24) } }, zeroDte: { status: "ok" }, etfTide: { status: "ok", byEtf: {} }, impliedCorrelation: { status: "ok", byIndex: {} },
+    fundFlows: { status: "ok", byEtf: Object.fromEntries([["SPY", -6016716875, -29102609889, -2.82, 255, -2], ["QQQ", 0, 2631968265, -0.07, 195, -2], ["IWM", 3426844750, 3232624338, 1.7, 223, -3]].map(([t, usd, sum, z, n, back]) => [t, { status: "ok", date: addSessions(last, back), sameSession: false, changeShares: Math.sign(usd) * 1e6, changeUsd: usd, fomc: false, cum20Usd: sum, z20: z, n, reason: null, window: 20 }])) },
     sectors: { status: "ok", rows: SECTORS.map((q) => ({ sector: q, status: "ok", date: last, sameSession: true, ncp: 3e6, npp: 1e6, net: Math.round(2e7 * gauss(r)), dir: 1, vol: 1, points: 390 })) },
   };
   const tickers = ["SPY", "QQQ", "IWM", "DIA", "XLK", "XLE", "XLF"];

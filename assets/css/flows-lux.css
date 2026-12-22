@@ -468,6 +468,7 @@
 .flows-body[data-lux="1"] .lx-tc.is-pair { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
 .flows-body[data-lux="1"] .lx-tc.is-pair > .lx-tv { order: 2; flex: none; min-width: 28px; }
 .flows-body[data-lux="1"] .lx-mk { display: block; flex: none; overflow: visible; }
+.flows-body[data-lux="1"] .lx-tc.is-pair > .lx-mk { flex: 0 1 auto; min-width: 0; }
 .flows-body[data-lux="1"] .lx-tc:has(> .lx-mk) { overflow: visible; }
 .flows-body[data-lux="1"] .lx-go { position: absolute; inset: 0 -8px; z-index: 1; padding: 0; border: 0; border-radius: var(--lx-r-cell); background: none; cursor: pointer; }
 .flows-body[data-lux="1"] .lx-go:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
@@ -711,7 +712,7 @@
  .flows-body[data-lux="1"] .hm-head:has(> .orc-strip > .orc-home-i) .lx-line-i { display: none; }
 }
 .flows-body[data-lux="1"]:has(> #fxOracle.has-pill) .lx-line-i { display: none; }
-@media (min-width: 1360px) {
+@media (min-width: 1240px) {
  .flows-body[data-lux="1"] .lx-line-i > span { display: inline; }
 }
 .flows-body[data-lux="1"] .ui-pop .lx-sky-d { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin: 12px 0 0; }

@@ -85,8 +85,9 @@ function judgeName(N) {
     t(q.split === split && q.list.length === n, "reads of one book disagree when two of size have opposite signs: " + [feed, strikes, at].join());
   }
 
-  const stood = (spot, flip, feed, strikes, own) => { const c = makeCard(); c.spot = spot; c.regime.bookGamma = strikes; c.panels.levels.zeroGamma = flip === null ? undefined : { px: flip, profile: null }; return N.stand(c, feed, F, own); };
+  const stood = (spot, flip, feed, strikes, own, at) => { const c = makeCard(); c.spot = spot; c.regime.bookGamma = strikes; c.panels.levels.zeroGamma = flip === null ? undefined : { px: flip, profile: null }; return N.stand(c, feed, F, own, at); };
   t(stood(141.22, 129.03, 334e6, 135e6) === "Dealers are long gamma; the flip is 8.6% below, at 129.03.", "the bar says where the book stands and how far its flip is");
+  t(stood(141.22, 129.03, 334e6, 135e6, false, 141.05) === "Dealers are long gamma; the flip is 8.5% below, at 129.03.", "and measures it from the price printed beside it when the day has moved on");
   t(stood(100, 103.5, -9e6, -3e6) === "Dealers are short gamma; the flip is 3.5% above, at 103.50.", "a short book says where the book stands from below its flip");
   t(stood(100, 100.03, -9e6, null) === "Dealers are short gamma; the flip is at the price, 100.03.", "a flip at the price is not a distance of nothing");
   t(stood(100, null, 9e6, 3e6) === "Dealers are long gamma, with no flip on record." && stood(0, 103.5, 9e6, 3e6) === "Dealers are long gamma, with no flip on record.", "a book without a curve has no flip on record");
@@ -274,7 +275,10 @@ function judgeWall(W, N) {
     t(open.cols.length === 1 && open.cols[0].parts[0].rows * open.cols[0].parts[0].sub >= gs[1].rows.length, "an opened sector shows every name it has");
   }
   t(W.groups({ status: "pending" }, null, null).length === 0 && W.groups(null, null, null).length === 0, "no screen, no wall");
-  { const u = makeScreen(5, 40), depth = Object.fromEntries(["GLD", "IWM", "QQQ", "SIL", "SPY"].map((k) => [k, "fund"])), funds = W.groups(u, { sessionDate: LAST, depth }, null)[0]; t(funds.name === W.FUNDS && funds.rows.slice(0, 3).map((q) => q.t).join() === "SPY,QQQ,IWM" && funds.rows.slice(-2).map((q) => q.t).join() === "GLD,SIL", "the index funds stand first among the funds"); }
+  { const u = makeScreen(5, 40), depth = Object.fromEntries(["GLD", "IWM", "QQQ", "SIL", "SPY"].map((k) => [k, "fund"])), day = { session: LAST, fields: ["chg"], rows: Object.fromEntries(Object.keys(depth).map((k) => [k, [0.001]])) }, funds = W.groups(u, { sessionDate: LAST, depth }, null, day)[0]; t(funds.name === W.FUNDS && funds.rows.slice(0, 3).map((q) => q.t).join() === "SPY,QQQ,IWM" && funds.rows.slice(-2).map((q) => q.t).join() === "GLD,SIL", "the index funds stand first among the funds"); }
+  { const u = makeScreen(5, 40), depth = Object.fromEntries(["GLD", "IWM", "QQQ", "SIL", "SPY"].map((k) => [k, "fund"])), strips = { session: LAST, fields: ["px", "chg"], rows: { QQQ: [100, -0.0125], SIL: [20, 0.004] } }, funds = (x) => W.groups(u, { sessionDate: LAST, depth }, { status: "ok", sessionDate: LAST, rows: { GLD: { chg: 0.01 } } }, x)[0].rows.filter((q) => depth[q.t]).map((q) => q.t + ":" + q.chg).join();
+    t(funds(strips) === "QQQ:-0.0125,GLD:0.01,SIL:0.004,SPY:null,IWM:null", "a fund takes its day from the live row of the same session, and those with no day stand last");
+    t(funds({ ...strips, session: "2099-01-04" }) === "GLD:0.01,SPY:null,QQQ:null,IWM:null,SIL:null" && funds(null) === "GLD:0.01,SPY:null,QQQ:null,IWM:null,SIL:null", "but never from another session\u2019s"); }
   { const u = makeScreen(9, 60), i = 23, s = W.seatOf(u, u.t[i]); t(s && s.lite && s.ticker === u.t[i] && s.rank === 24 && s.sessionDate === LAST && s.sector === (SECTORS[u.sec[i]] || null) && Object.keys(u.cols).every((k) => (u.cols[k][i] === null ? s.u[k] === null : near(s.u[k], u.cols[k][i] / u.units[k][1]))) && W.seatOf(u, "SYX999") === null && W.seatOf({ status: "pending" }, "SYA100") === null, "a card on its way is read from the screen\u2019s own row"); }
   t(W.lit(0) < W.lit(0.7) && W.lit(0.7) < W.lit(1.5) && W.lit(4) === W.lit(1.5) && W.lit(-1) === W.lit(1) && W.lit(null) > 0.5 && W.lit(0) >= 0.55, "brightness is the size of the move, and the quietest name can still be read");
 
@@ -305,7 +309,10 @@ const WRONG = [
   [NAME, /no flip on record/, ['d === null ? ", with no flip on record."', 'd === null ? "."']],
   [NAME, /takes one side of them/, ["own || !told || /gamma/i.test(told)", "own || !told"]],
   [NAME, /reads disagree/, ["if (!g || (r.split && !own)) return null;", "if (!g) return null;"]],
-  [NAME, /carries no spot of its own/, ["spot = num(card && card.spot) ?? num(last(bars(card).px)), r = reads", "spot = num(card && card.spot), r = reads"]],
+  [NAME, /carries no spot of its own/, ["num(card && card.spot) ?? num(last(bars(card).px)), r = reads", "num(card && card.spot), r = reads"]],
+  [NAME, /from the price printed beside it/, ["spot = num(at) ?? num(card && card.spot)", "spot = num(card && card.spot)"]],
+  [WALL, /from another session/, ["strips && strips.session === u.sessionDate && ", "strips && "]],
+  [WALL, /those with no day stand last/, ["(name === FUNDS ? (a.chg === null) - (b.chg === null) : 0) || ", ""]],
   [NAME, /implied by the previous close/, ["ivs.find((r) => r.date < card.sessionDate)", "ivs.find((r) => r.date <= card.sessionDate)"]],
   [NAME, /each day\u2019s own close/, ["v * at.get(on[i]) ** 2 / 100", "v * px[px.length - 1] ** 2 / 100"]],
   [NAME, /lone figure/, ["near.length >= LEAST ?", "near.length >= 999 ?"]],

@@ -1069,6 +1069,12 @@ export function unknownEntries(dossier) {
   return out;
 }
 
+function bookAgainstFlip(v) {
+  const book = v.num("options.engine.gex.book", 1), flip = v.num("options.engine.level.flip", 1), px = v.num("price.last", 1);
+  if (!book || flip === null || px === null || px === flip || book > 0 === px > flip) return null;
+  return px > flip ? "above" : "below";
+}
+
 function tensionsFor(held, v) {
   const has = (code) => held.find((t) => t.code === code) || null;
   const out = [];
@@ -1076,6 +1082,10 @@ function tensionsFor(held, v) {
     const ids = v.have(evidence);
     if (ids.length) out.push({ text, cites: ids });
   };
+  const split = bookAgainstFlip(v);
+  if (split !== null) {
+    add("The strikes sum to " + v.show("options.engine.gex.book") + ", yet price is " + split + " the flip at " + v.show("options.engine.level.flip") + ".", ["options.engine.gex.book", "options.engine.level.flip", "price.last"]);
+  }
   if (has("trend-extended-up") && has("flow-led-puts")) {
     add("Price is stretched up, " + v.side("price.sma50") + " its 50-day average, yet today's option premium leans to puts (" + v.show("flow.strip.lean") + ").", ["price.sma50", "flow.strip.lean"]);
   }
@@ -1157,7 +1167,7 @@ export function readingFallback(dossier, tags) {
   sections.tensions = tensionsFor(held, v);
 
   const watch = [];
-  if (v.get("options.engine.level.flip")) {
+  if (v.get("options.engine.level.flip") && bookAgainstFlip(v) === null) {
     watch.push({
       text: "Below the gamma flip at " + v.show("options.engine.level.flip") + " the dealer book is net short gamma; above it, net long.",
       cites: ["options.engine.level.flip"],
