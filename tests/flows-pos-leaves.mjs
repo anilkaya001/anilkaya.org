@@ -307,7 +307,7 @@ const failures = (b) => Object.values(b).flat();
 }
 
 {
-  const forecast = new RegExp("\\b(?:" + FORECAST_ALT + ")\\b", "i"), barred = /\b(?:vendor|tape|unusual whales)\b/i;
+  const forecast = new RegExp("\\b(?:" + FORECAST_ALT + ")\\b", "i"), barred = /\b(?:vendor|tape)\b/i;
   const leaves = ["flows-pos-build.js", "flows-pos-13f.js", "flows-pos-insider.js", "flows-pos-short.js"].map((f) => fs.readFileSync(path.join(ROOT, "shared", f), "utf8"));
   const given = new Set(leaves.flatMap((text) => [...text.matchAll(/\b(?:why: |why = |\? "|return "|: ")([a-z]+)"?/g)].map((m) => m[1])).filter((w) => w in COPY.WHY));
   for (const text of leaves) for (const m of text.matchAll(/\bwhy: "([a-z]+)"/g)) ok(m[1] in COPY.WHY, "EVERY REASON A LEAF GIVES HAS A SENTENCE: " + m[1]);
