@@ -34,7 +34,7 @@
     if (unit === "x") return F.px(v, dp) + TIMES;
     return o.signed ? F.signed(v, dp) : F.px(v, dp);
   }
-  const chance = (p) => (num(p) === null ? DASH : p > 0.995 ? ">99%" : p < 0.005 ? "<1%" : F.pct(p, 0));
+  const chance = (p) => (num(p) === null ? DASH : p < 0.01 ? "<1%" : p > 0.99 ? ">99%" : F.pct(p, 0));
 
   const mark = (t, size) => (UI.asset ? UI.asset.mark(t, { size }) : h("span", { class: "qb-tile", "aria-hidden": "true" }, String(t).slice(0, 2)));
   const nameLink = (t) => h("a", { class: "qv-nm", href: "/flows/ticker/?t=" + encodeURIComponent(t) }, mark(t, 18), h("b", null, t));

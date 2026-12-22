@@ -84,7 +84,7 @@ export function contractLook(card, { ticker: t, right = "C", strike: K, when = n
     exp, s, right: cp, k: K, bid, ask, mid: round(mid, 4), fair: round(fair, 4), within, even: round(even, 4), spot: round(S, 4), marks, hill, kq: range && range.map((x) => round(x, 4)), p: p ? kept(p[0]) : null, flow,
     greeks: g ? [["Delta", formatFixed(G.delta, { dp: 2 }), "for one dollar"], ["Gamma", formatFixed(G.gamma, { dp: 3 }), "delta for one dollar"], ["Vega", money(g.vegaPt, true), "a volatility point"], ["Theta", money(g.thetaDay, true), "a day"]] : [],
     read: { t, touch: false, dir: asked.side, lo: null, hi: null, unit: "price", k: K, right: cp, exp, today: exp === today, joined: null, dates: held.map((x) => ({ e: x.expiry, n: x.s })) },
-    note: !two ? "No two-sided quote is stored for it." : !same ? "The quote and the curve are of two reads." : curve === null ? "No sound curve reaches this strike." : "Greeks are for one contract of 100 shares, at the quote's own read.",
+    note: !two ? "No two-sided quote is stored for it." : !same ? "The quote and the curve are of two reads." : curve === null ? "No sound curve reaches this strike." : "Delta and gamma per share; vega and theta per contract, at the quote's read.",
     line: p && (end === "worthless" || end === "money") ? chanceLine(reads(p, end), "the " + name + " expires " + (end === "money" ? "in the money" : "worthless"), { loose: rough, old })
       : g && Object.hasOwn(GREEK, greek || "") ? name + ": " + GREEK[greek](G, g) + " on " + shortDay(card.sessionDate) + "."
         : greek === "even" ? (even === null ? unquoted : name + ": breaks even at " + price(even) + ", bought at its middle." + (pe ? " " + pricedSaid(pe, rough, old) + " of finishing past it." : ""))
