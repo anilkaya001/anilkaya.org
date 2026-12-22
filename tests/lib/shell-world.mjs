@@ -17,7 +17,7 @@ export const SIZES = Object.freeze({ d: [1440, 900], w: [2560, 1440], t: [1024, 
 const MIME = { ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json", ".webp": "image/webp", ".txt": "text/plain" };
 
 const vars = Object.fromEntries([...readFileSync(path.join(ROOT, "wrangler.toml"), "utf8").matchAll(/^(FLOWS_[A-Z0-9_]+)\s*=\s*"([^"]*)"/gm)].map((m) => [m[1], m[2]]));
-export const ENV = Object.freeze({ ...vars, FLOWS_DESIGN: "2", FLOWS_SNOW: "off", FLOWS_FALL: "on" });
+export const ENV = Object.freeze({ ...vars, FLOWS_DESIGN: "2", FLOWS_SNOW: "off", FLOWS_FALL: "on", FLOWS_SHEETS: "" });
 
 const dayBack = (n) => new Date(Date.parse("2026-08-21T00:00:00Z") - n * 86400000).toISOString().slice(0, 10);
 const year = Array.from({ length: 200 }, (_, i) => [dayBack(199 - i), Math.round(4e8 * Math.sin(i * 1.7) + 9e7 * Math.cos(i * 0.31))]);
