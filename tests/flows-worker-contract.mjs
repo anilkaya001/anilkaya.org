@@ -217,7 +217,7 @@ try {
          "with the Depth primitives, the chart library, the freshness layer and the pricing bundle FIRST — the controller builds every module out of FlowsUI and fails closed without it");
       ok(!tickHtml.includes("/assets/js/flows-panels.js") && !tickHtml.includes("/assets/js/flows-drawers.js"),
          "and no longer the retired panel library or its deferred drawers");
-      ok(tickHtml.includes("/assets/css/flows-ticker.css"), "with the route stylesheet linked through the per-route hook");
+      ok(tickHtml.includes("/assets/css/pages/ticker.css") && !tickHtml.includes("/assets/css/flows-ticker.css"), "with its one compiled stylesheet, which holds the route's own rules");
       ok(/<div class="ft-grid" id="ftGrid" hidden><\/div>/.test(tickHtml),
          "the ticker page carries the module grid, served hidden and empty: its modules are built from the card, so nothing reads as a finding before one lands");
       ok(!tickHtml.includes('id="ftZoom"'), "and no enlarge dialog: every chart is drawn in its module at full width");
