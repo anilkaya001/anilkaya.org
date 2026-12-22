@@ -211,6 +211,12 @@ const WORLDS = {
     glyph(rule, c, s, "on a day the market carried: ");
     rule("A PART WHOSE SIGN IS NOT DECIDED IS NEVER NAMED AS THE REASON", !/own/.test(c.words) && /market/.test(c.words));
     panel(rule, await press(w), s, "on a day the market carried: ");
+    await w.page.setViewportSize({ width: 900, height: 700 });
+    await w.run(17 * 6e4, 6e4);
+    await w.run(900, 150);
+    const thin = await cell(w.page);
+    if (SHOW) console.log("  narrow strip: " + JSON.stringify([thin.words, thin.whole, thin.box.w]));
+    rule("IN A NARROW STRIP the words give way to the rows' time, and nothing is cut", thin.whole && thin.inside && thin.words.startsWith(clock(s.readAt)));
     return w;
   },
   async fallen(open, rule) {
@@ -236,11 +242,6 @@ const WORLDS = {
     glyph(rule, c, NIGHT.split, "with no live rows: ");
     rule("WITH NO LIVE ROWS THE NIGHT'S SPLIT STANDS IN BY ITS OWN DAY, and is asked again every five minutes", c.words.startsWith(dayOf(DAY0) + ": ") && c.label.includes(" on " + dayOf(DAY0) + ": ") && n >= 3 && n <= 6);
     panel(rule, await press(w), NIGHT.split, "with no live rows: ");
-    await w.page.setViewportSize({ width: 780, height: 700 });
-    await w.run(900, 150);
-    const thin = await cell(w.page);
-    if (SHOW) console.log("  narrow strip: " + JSON.stringify([thin.words, thin.whole, thin.box.w]));
-    rule("IN A NARROW STRIP the words give way to the day, and nothing is cut", thin.whole && thin.inside && thin.words.startsWith(dayOf(DAY0)));
     return w;
   },
   async unpriced(open, rule) {
@@ -353,7 +354,7 @@ const WORLDS = {
 
 const PLANTS = [
   ["two sentences run together and broken anywhere", ["report"], { [SHEET]: (s) => once(s, '.flows-body[data-lux="1"] .wy-pop .wy-how span { display: inline-block; }\n', "") }],
-  ["a narrow strip that cuts its words", ["never"], { [SCRIPT]: (s) => once(s, '.map((w) => dated + ": " + w).concat(dated)', '.map((w) => dated + ": " + w)') }],
+  ["a narrow strip that cuts its words", ["mixed"], { [SCRIPT]: (s) => once(s, '.map((w) => dated + ": " + w).concat(dated)', '.map((w) => dated + ": " + w)') }],
   ["every bar drawn upward", ["night"], { [NAME]: (s) => once(s, "y: f1((m.v >= 0 ? mid - len : mid)", "y: f1((mid - len)") }],
   ["an undecided sign drawn as firmly as any", ["mixed"], { [SCRIPT]: (s) => once(s, 'sure: p.sure !== false, tone: tone(p.v)', "sure: true, tone: tone(p.v)") }],
   ["AN UNDECIDED PART WITH A SOLID BAR IN THE SPLIT", ["mixed"], { [SHEET]: (s) => once(s, '.flows-body[data-lux="1"] .wy-pop .wy-track i[data-sure="0"] { border: 1px solid var(--label-3); background: none; }\n', "") }],
