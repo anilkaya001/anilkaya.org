@@ -248,7 +248,7 @@ function marketRules(T) {
     const P = W.cellsOf(U, "ivp"), G = W.cellsOf(U, "vrp");
     for (const [order, word] of [["low", "cheap"], ["high", "rich"]]) {
       const v = rank({ order, value: true }).view, want = U.t.filter((t, i) => (order === "low" ? P[i] <= 25 && G[i] < 0 : P[i] >= 75 && G[i] > 0));
-      same([v.of, new Set(v.rows.map((r) => r[0])).size, v.rows.every((r) => want.includes(r[0]))], [want.length, Math.min(20, want.length), true], "ONLY A NAME THAT IS " + word.toUpperCase() + " BY BOTH MEASURES CAN LEAD (" + v.line + ")");
+      same([v.of, new Set(v.rows.map((r) => r[0])).size, v.rows.every((r) => want.includes(r[0]))], [want.length, Math.min(KIT.VIEW.rank, want.length), true], "ONLY A NAME THAT IS " + word.toUpperCase() + " BY BOTH MEASURES CAN LEAD (" + v.line + ")");
       check(v.line.startsWith("On Dec 7 " + v.rows[0][0] + " was " + (order === "low" ? "cheapest" : "richest") + ". It stood ") && / (?:over|under) realised\.$/.test(v.line), "and the sentence carries both");
     }
     const odd = structuredClone(U); odd.cols.ivp[3] = 1; odd.cols.vrp[3] = 400;

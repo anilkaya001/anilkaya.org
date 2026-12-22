@@ -242,6 +242,8 @@ async function lookBattery(S) {
   check(part.plans === 1 && part.ran[0] === "vol", "one with a word not read asks it once, and leads with what was read");
   const wall = await ask("chance " + A + " touches its call wall"), lv = W.card().panels.levels.levels.find((x) => x.kind === "call_wall");
   check(wall.first.price === lv.px && wall.views[0].read.at === lv.px, "a wall is the level the card stores (" + JSON.stringify(wall.first) + ")");
+  const short = W.board("short").rows[4].t, table = nameTable({ t: U.t.concat(short), nm: U.t.map(() => null).concat(null) }), onBoard = await S.lookUp({ question: "is " + short + " on the board", read: readQuestion("is " + short + " on the board", { table, today: W.TODAY }), names: OPEN_TOOLS, gather: async () => ({ universe: U, boards: new Map([["long", W.board("long")], ["short", W.board("short")]]) }) });
+  check(onBoard.views[0] && onBoard.views[0].t === short && /number 5 of 26 on the Bearish board/.test(onBoard.lead[0] || "") && /not on the Bullish board/.test(onBoard.lead[1] || ""), "ON EITHER BOARD: the one that holds the name comes first, in the sentence and in the pictures (" + JSON.stringify([onBoard.views.map((v) => v.title + " " + v.t), onBoard.lead]) + ")");
   const two = await ask("is " + A + " vol rich and when does it report");
   check(two.lead.length === 2 && two.lead[0] !== two.lead[1], "two questions have two lines (" + JSON.stringify(two.lead) + ")");
   const docs = new Map([["card:" + A, W.card()], ["card-x:" + A, W.cardX()], ["card:" + B, W.card(B, { S: 88.2, seed: 23 })], ["universe", U]]), row = (id) => (docs.has(id) ? { payload: JSON.stringify(docs.get(id)) } : null), asked = [], store = { read: async (env, id) => row(id), readMany: async (env, ids) => new Map(ids.filter((id) => docs.has(id)).map((id) => [id, row(id)])), now: W.NOW };
@@ -261,7 +263,8 @@ for (const [title, transforms] of [
   ["a planner asked for a question read whole", [["const whole = read.whole && own.calls.length > 0", "const whole = false && own.calls.length > 0"]]],
   ["a wall taken for another", [["levelsOf(card)[c.at]", "levelsOf(card).put"]]],
   ["a card that loses its companion on the second read", [["...byField(a, b, \"cards\")", "...joined(a, b, \"cards\")"]]],
-  ["the second question's line dropped", [["answers(own.lead).slice(0, 3)", "answers(own.lead).slice(0, 1)"]]],
+  ["the second question's line dropped", [["answers(held(own.lead, data)).slice(0, 3)", "answers(held(own.lead, data)).slice(0, 1)"]]],
+  ["the board that does not hold the name comes first", [["const two = calls.filter((c) => c.name === \"board\" && c.ticker && !c.lost);", "const two = [];"]]],
   ["work that goes on after the reader left", [["const pointed = Boolean(page && page.sel), gone = () => Boolean(signal && signal.aborted)", "const pointed = Boolean(page && page.sel), gone = () => false"]]],
 ]) ok((await lookBattery(await loadMutated("server/ask-tools.js", transforms))).length > 0, "PLANTED (the look-up): " + title + " must fail");
 
@@ -279,5 +282,5 @@ deep(feed.calls.length, 0, "IN ALL OF THIS THE FEED WAS NEVER CALLED");
 feed.restore();
 cache.restore();
 restoreClock();
-console.log(`\u2713 flows-ask-steps: ${checks} checks; the instruments leave before the sentence, the guard and the refusals stand, a name that is not covered asks no model, and 10 planted wrong builds fail`);
+console.log(`\u2713 flows-ask-steps: ${checks} checks; the instruments leave before the sentence, the guard and the refusals stand, a name that is not covered asks no model, and 11 planted wrong builds fail`);
 process.exit(0);

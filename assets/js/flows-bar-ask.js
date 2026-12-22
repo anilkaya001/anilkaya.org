@@ -70,7 +70,7 @@
 
   const bare = (on) => { if (on) dlg.dataset.bare = "1"; else delete dlg.dataset.bare; };
   const slim = (on) => { if (on) dlg.dataset.slim = "1"; else delete dlg.dataset.slim; };
-  const size = () => { bare(S.cards.length === 1 && still(S.cards[0]) && !S.cards[0].el.querySelector(".qb-vf")); slim(S.cards.length > 0 && !dlg.dataset.bare && S.cards.every(still)); };
+  const size = () => { bare(S.cards.length === 1 && still(S.cards[0]) && !S.cards[0].el.querySelector(".qb-vf")); slim(S.cards.length > 0 && !dlg.dataset.bare && S.cards.every((c) => still(c) || /^(?:reports|events)$/.test(c.v.kind))); };
   const drop = () => { for (const c of S.cards) { if (c.drawn) c.drawn.destroy(); c.el.remove(); } S.cards = []; };
 
   function add(views) {

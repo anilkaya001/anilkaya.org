@@ -190,6 +190,7 @@
 }
 @container qbv (min-width: 640px) {
   .qv-pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; }
+  .qv-pair > :only-child { grid-column: 1 / -1; }
   .qv-pair.is-contract { grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr); }
   .qv-pair.is-fl { grid-template-columns: minmax(0, 3fr) minmax(300px, 2fr); }
   .qv-pair.is-cmp { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
