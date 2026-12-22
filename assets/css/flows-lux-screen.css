@@ -430,6 +430,10 @@ th:hover .sc-off, .sc-off:focus-visible { opacity: 1; }
   .sc-on button { min-height: 40px; }
   .sc .sc-sm { min-height: 40px; }
 }
+@media (max-width: 767.98px) {
+  .sc-sh { min-height: 62px; margin-top: -14px; padding-top: 18px; }
+  .sc-sheet[data-kind="peek"] .sc-sh { top: 0; left: 0; height: 44px; min-height: 0; margin: 0; padding-top: 28px; }
+}
 @media (pointer: coarse) {
   .sc-th { width: 44px; margin-left: -22px; opacity: 0.32; }
   .sc-th::before { left: 21.5px; }

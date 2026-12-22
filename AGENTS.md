@@ -1534,7 +1534,7 @@ string and run fine, and a suite can need a server without naming it. Each
 entry below was run and timed.
 
 <!-- gen:suites-local -->
-`tests/suites/` registers 407 suites: 314 that need only Node (N), 82 that also
+`tests/suites/` registers 413 suites: 320 that need only Node (N), 82 that also
 need Playwright's Chromium (C) and 11 that boot workerd (W). The class is derived from
 each suite's import closure, so this list cannot drift from it. A name is the
 `test:<name>` script in `tests/package.json`: run one with `npm run test:<name>` or
@@ -1552,13 +1552,14 @@ flows-bars-ind            flows-basis               flows-bench               fl
 flows-boards-render       flows-brief               flows-calendar            flows-calibration
 flows-cap-tide            flows-card-pack           flows-chain-panels        flows-closes
 flows-contracts           flows-conviction          flows-copy-lint           flows-coverage
-flows-d1-budget           flows-data-fixes          flows-day-story           flows-decisions-closed
-flows-deepen              flows-defer-render        flows-desk-audit          flows-desk-calls
-flows-desk-sc             flows-dispatch-check      flows-dispersion          flows-door
-flows-door-v2             flows-dossier             flows-dossier-reads       flows-dupire
-flows-early-render        flows-engine-budget       flows-er-leaves           flows-er-nightly
-flows-er-route            flows-er-rt               flows-er-switch           flows-essvi
-flows-events              flows-events-render       flows-evt                 flows-fact-ids
+flows-curve               flows-curve-nightly       flows-curve-readers       flows-d1-budget
+flows-data-fixes          flows-day-story           flows-decisions-closed    flows-deepen
+flows-defer-render        flows-desk-audit          flows-desk-calls          flows-desk-sc
+flows-dispatch-check      flows-dispersion          flows-door                flows-door-v2
+flows-dossier             flows-dossier-reads       flows-dupire              flows-early-render
+flows-engine-budget       flows-er-leaves           flows-er-nightly          flows-er-route
+flows-er-rt               flows-er-switch           flows-essvi               flows-events
+flows-events-render       flows-evt                 flows-exercise            flows-fact-ids
 flows-fall-day            flows-fall-debrief        flows-fall-note           flows-fall-out
 flows-feed-catalog        flows-feed-spec-refresh   flows-field-layout        flows-field-map
 flows-field-model         flows-field-read          flows-field-render        flows-field-render-b
@@ -1594,34 +1595,34 @@ flows-pos-nightly         flows-pos-plan            flows-pos-render          fl
 flows-pos-switch          flows-positioning         flows-preclose            flows-premium-rank
 flows-private-render      flows-probe               flows-public              flows-pulse
 flows-push                flows-quant               flows-quant-audit         flows-quant-card
-flows-read-failures       flows-readers             flows-reading             flows-reading-slots
-flows-reading-terminal    flows-reading-truth       flows-reading-worker      flows-reads
-flows-ready               flows-rebuild             flows-record              flows-registry-contract
-flows-relations           flows-release             flows-reports             flows-rotation
-flows-rotation-flow       flows-rotation-render     flows-round               flows-rt
-flows-rt-fall             flows-rt-gamma            flows-rt-netflow          flows-rt-prints
-flows-scores              flows-screen              flows-screen-night        flows-screen-page-a
-flows-screen-page-b       flows-screen-page-c       flows-screen-query        flows-screen-source
-flows-sfc                 flows-sfc-render          flows-sfc-route           flows-sfc-view
-flows-sheets              flows-sheets-render       flows-sides               flows-sign
-flows-sky                 flows-smile-floor         flows-snow                flows-snow-render
-flows-speculate           flows-starts              flows-stats               flows-stock
-flows-strategy-render-a   flows-strategy-render-b   flows-strategy-render-c   flows-sweep
-flows-tape-stats          flows-targets             flows-tide-daily          flows-tide-later-render
-flows-time                flows-transport           flows-truth               flows-universe
-flows-unusual             flows-variation           flows-vendor-budget       flows-vendor-extras
-flows-verdict             flows-vol                 flows-voldesk             flows-volmap
-flows-warnings            flows-weight              flows-write-batch         flows-ws-probe
-lab-write                 launch-readiness          mark                      markets
-mastery                   math-browser              math-darkpool             math-dealer
-math-duplicates           math-flow                 math-format               math-print
-math-short                math-sigma                math-site                 math-time
-math-units                math-vol                  pipeline                  route-matrix
-server-ai                 server-desk               server-desk-sc            server-field
-server-flowlab            server-identity           server-ingest             server-kernel
-server-log                server-macro              server-odds               server-ops
-server-oracle             server-pages              server-router             server-rt
-server-voldesk            staging
+flows-quant-qp            flows-read-failures       flows-readers             flows-reading
+flows-reading-slots       flows-reading-terminal    flows-reading-truth       flows-reading-worker
+flows-reads               flows-ready               flows-rebuild             flows-record
+flows-registry-contract   flows-relations           flows-release             flows-reports
+flows-rotation            flows-rotation-flow       flows-rotation-render     flows-round
+flows-rt                  flows-rt-fall             flows-rt-gamma            flows-rt-netflow
+flows-rt-prints           flows-scores              flows-screen              flows-screen-night
+flows-screen-page-a       flows-screen-page-b       flows-screen-page-c       flows-screen-query
+flows-screen-source       flows-sfc                 flows-sfc-render          flows-sfc-route
+flows-sfc-view            flows-sheets              flows-sheets-render       flows-sides
+flows-sign                flows-sky                 flows-smile-floor         flows-snow
+flows-snow-render         flows-speculate           flows-starts              flows-stats
+flows-stock               flows-strategy-render-a   flows-strategy-render-b   flows-strategy-render-c
+flows-sweep               flows-tape-stats          flows-targets             flows-tide-daily
+flows-tide-later-render   flows-time                flows-transport           flows-truth
+flows-universe            flows-unusual             flows-variation           flows-vendor-budget
+flows-vendor-extras       flows-verdict             flows-vol                 flows-voldesk
+flows-volmap              flows-warnings            flows-weight              flows-whiskers-render
+flows-write-batch         flows-ws-probe            lab-write                 launch-readiness
+mark                      markets                   mastery                   math-browser
+math-darkpool             math-dealer               math-duplicates           math-flow
+math-format               math-print                math-short                math-sigma
+math-site                 math-time                 math-units                math-vol
+pipeline                  route-matrix              server-ai                 server-desk
+server-desk-sc            server-field              server-flowlab            server-identity
+server-ingest             server-kernel             server-log                server-macro
+server-odds               server-ops                server-oracle             server-pages
+server-router             server-rt                 server-voldesk            staging
 ```
 
 Confirmed to run with no server but with Chromium (C; set `PLAYWRIGHT_BROWSERS_PATH`):

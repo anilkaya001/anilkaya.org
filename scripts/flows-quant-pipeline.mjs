@@ -9,6 +9,8 @@ import {
 import { median } from "../shared/flows-stats.js";
 import { skewMetrics } from "../shared/flows-quant-smile.js";
 import { closeUtcMs, isSession, parseDay, isoDay } from "../shared/flows-quant-time.js";
+import { curveSolver } from "./flows-legs/curves.mjs";
+import { exerciseSolver } from "./flows-legs/exercise.mjs";
 
 export const PARITY_SYMBOLS = QUANT_CARD_LINES.PARITY_SYMBOLS;
 
@@ -162,7 +164,7 @@ export function preparePass({ rowsByTicker, sessionDate, rate, spotOf, atrOf, ex
     const chain = chainRowsByExpiry(rowsByTicker.get(ticker), { ticker, sessionDate });
     if (!chain.expiries.length) continue;
     const event = eventOf(ticker);
-    const { built, input } = buildSlices(chain.expiries, { spot, asOfMs, rate: rate.r, event });
+    const { built, input } = buildSlices(chain.expiries, { spot, asOfMs, rate: rate.r, event, curve: curveSolver(process.env.FLOWS_CURVE), exercise: exerciseSolver(process.env.FLOWS_EXERCISE, ticker) });
     if (!built.length) continue;
     const book = openInterestGammaBook(expiriesOf(ticker) || [], { asOf: sessionDate });
     const zero = zeroGammaOf(built, { spot, atr: atrOf(ticker), vendorGross: vendorGrossPer1pct(book.gross, spot, gammaUnit) });
@@ -204,7 +206,7 @@ export function engineBlock({ ticker, sessionDate, spot, atr, card, prep, rate, 
   return runCardEngine({
     ticker, asOfMs: prep.asOfMs, spot, rate, expiries: prep.input, facts, state, pLaw: law, levels,
     event: engineEvent(event, jump, facts), zeroGamma: prep.zero ? { px: prep.zero.px, count: prep.zero.count, coverage: prep.zero.coverage, g: prep.zero.g } : null,
-    atr, stale: false, rank: rankModeOf(process.env.FLOWS_RANK),
+    atr, stale: false, rank: rankModeOf(process.env.FLOWS_RANK), curve: curveSolver(process.env.FLOWS_CURVE), exercise: exerciseSolver(process.env.FLOWS_EXERCISE, ticker),
   });
 }
 
@@ -223,10 +225,16 @@ export function leadIdea(block) {
 const ENCODER = new TextEncoder();
 export const bytesOf = (value) => ENCODER.encode(JSON.stringify(value)).length;
 
-export function attachEngine(card, block, { cap = QUANT_PIPELINE_LINES.INGEST_CAP } = {}) {
-  if (!block) return { card, extra: null, bytes: bytesOf(card), split: false };
-  const whole = { ...card, engine: block };
-  const bytes = bytesOf(whole);
+const withoutBands = (block) => ({ ...block, expiries: block.expiries.map(({ bands, ...e }) => e) });
+
+export function attachEngine(card, engine, { cap = QUANT_PIPELINE_LINES.INGEST_CAP } = {}) {
+  if (!engine) return { card, extra: null, bytes: bytesOf(card), split: false };
+  let block = engine, whole = { ...card, engine: block }, bytes = bytesOf(whole);
+  if (bytes > cap && Array.isArray(block.expiries) && block.expiries.some((e) => e.bands)) {
+    block = withoutBands(block);
+    whole = { ...card, engine: block };
+    bytes = bytesOf(whole);
+  }
   if (bytes <= cap) return { card: whole, extra: null, bytes, split: false };
   const extra = { ticker: card.ticker, sessionDate: card.sessionDate, generatedAt: card.generatedAt, engine: block };
   const pointer = { status: "split", key: "card-x:" + card.ticker, bytes: bytesOf(extra) };
