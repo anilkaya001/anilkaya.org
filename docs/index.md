@@ -4168,7 +4168,7 @@ The fail-late runner, its contract, the suite registry (one file and one shard p
 
 ### `tests/worker-server.mjs`
 
-Boots `wrangler dev` for the suites that need workerd; honours `FLOWS_TEST_SANDBOX=1`. `FLOWS_SPECULATE` is off there: a page the browser prepares in advance on a loopback address is refused its own reads.
+Boots `wrangler dev` for the suites that need workerd; honours `FLOWS_TEST_SANDBOX=1`. `FLOWS_SPECULATE` is off there: with it on, a board opened after a sign-in by mouse stayed waiting for its rows, and the cause is not established.
 
 | File | Exports | Suites |
 |---|---|---|
