@@ -1,5 +1,5 @@
 import { MEMBER_LIMITS, DAY_MS } from "../shared/flows-member-state.js";
-import { VAULTS, keyId, open, openText, seal, sealText, pickSecret, secretUsable } from "../shared/flows-member-crypto.js";
+import { keyId, open, seal, pickSecret, secretUsable } from "../shared/flows-member-crypto.js";
 
 const STATE_SQL =
   "SELECT member_id, wl_kid, wl_iv, wl_ct, wl_ver, device_only, seen_ms, visit_ms, prev_seen_ms, updated_ms FROM member_state WHERE member_id = ?1";
@@ -45,23 +45,7 @@ const SWEEP_SQL = "SELECT member_id, wl_kid, wl_iv, wl_ct, wl_ver FROM member_st
 const RESEAL_SQL =
   "UPDATE member_state SET wl_kid = ?2, wl_iv = ?3, wl_ct = ?4 WHERE member_id = ?1 AND wl_ver = ?5 AND wl_kid = ?6";
 
-const LEFT_SQL =
-  "SELECT (SELECT count(*) FROM member_state WHERE wl_kid IS NOT NULL AND wl_kid <> ?1) AS lists, " +
-  "(SELECT count(*) FROM member_books WHERE kid <> ?1) AS books";
-
-const BOOKS_SQL = "SELECT member_id, kid, iv, ct, ver FROM member_books WHERE member_id = ?1";
-
-const BOOKS_PUT_SQL =
-  "INSERT INTO member_books (member_id, kid, iv, ct, ver, updated_ms) " +
-  "SELECT ?1, ?2, ?3, ?4, ?6, ?7 WHERE ?5 = 0 OR EXISTS (SELECT 1 FROM member_books WHERE member_id = ?1) " +
-  "ON CONFLICT(member_id) DO UPDATE SET kid = excluded.kid, iv = excluded.iv, ct = excluded.ct, " +
-  "ver = excluded.ver, updated_ms = excluded.updated_ms WHERE member_books.ver = ?5";
-
-const BOOKS_DELETE_SQL = "DELETE FROM member_books WHERE member_id = ?1";
-
-const BOOKS_SWEEP_SQL = "SELECT member_id, kid, iv, ct, ver FROM member_books WHERE kid <> ?1 LIMIT 50";
-
-const BOOKS_RESEAL_SQL = "UPDATE member_books SET kid = ?2, iv = ?3, ct = ?4 WHERE member_id = ?1 AND ver = ?5 AND kid = ?6";
+const REMAINING_SQL = "SELECT count(*) AS n FROM member_state WHERE wl_kid IS NOT NULL AND wl_kid <> ?1";
 
 const changes = (result) => (result && result.meta && Number.isFinite(Number(result.meta.changes)) ? Number(result.meta.changes) : 0);
 const rowsOf = (result) => (result && Array.isArray(result.results) ? result.results : []);
@@ -84,31 +68,6 @@ export function shapeRow(raw) {
   };
 }
 
-export function shapeVault(raw) {
-  if (raw === null || raw === undefined) return null;
-  return { memberId: String(raw.member_id), kid: int(raw.kid), iv: text(raw.iv), ct: text(raw.ct), version: int(raw.ver) || 0 };
-}
-
-async function sweepVault(d, kid, secrets, current, vault, sweepSql, resealSql) {
-  let resealed = 0;
-  for (const raw of rowsOf(await d.prepare(sweepSql).bind(kid).all())) {
-    const r = shapeVault(raw), old = await pickSecret(secrets, r.kid);
-    if (old === null) continue;
-    try {
-      const sealed = await sealText(vault, current, r.memberId, r.version, await openText(vault, old, r.memberId, r.version, r.iv, r.ct));
-      resealed += changes(await d.prepare(resealSql).bind(r.memberId, sealed.kid, sealed.iv, sealed.ct, r.version, r.kid).run());
-    } catch {
-      continue;
-    }
-  }
-  return resealed;
-}
-
-async function leftUnder(d, kid) {
-  const row = await d.prepare(LEFT_SQL).bind(kid).first();
-  return { lists: int(row && row.lists) || 0, books: int(row && row.books) || 0 };
-}
-
 async function sweep(d, now, secrets) {
   const pruned = changes(await d.prepare(EXPORT_PRUNE_SQL).bind(now - MEMBER_LIMITS.exportLogDays * DAY_MS).run());
   const current = secrets.find((s) => secretUsable(s));
@@ -128,9 +87,8 @@ async function sweep(d, now, secrets) {
       continue;
     }
   }
-  const books = await sweepVault(d, kid, secrets, current, VAULTS.books, BOOKS_SWEEP_SQL, BOOKS_RESEAL_SQL);
-  const left = await leftUnder(d, kid);
-  return { pruned, resealed, remaining: left.lists + left.books, books, left };
+  const left = await d.prepare(REMAINING_SQL).bind(kid).first();
+  return { pruned, resealed, remaining: int(left && left.n) };
 }
 
 export function createMemberStore({ schemaSql }) {
@@ -174,33 +132,9 @@ export function createMemberStore({ schemaSql }) {
     async remove(env, memberId, now) {
       const d = await db(env);
       if (d === null) return undefined;
-      const [state, kept, books] = await d.batch([d.prepare(DELETE_SQL).bind(memberId, now), d.prepare(EXPORT_KEPT_SQL).bind(memberId), d.prepare(BOOKS_DELETE_SQL).bind(memberId)]);
+      const [state, kept] = await d.batch([d.prepare(DELETE_SQL).bind(memberId, now), d.prepare(EXPORT_KEPT_SQL).bind(memberId)]);
       const left = rowsOf(kept)[0] || {};
-      return { state: changes(state), books: changes(books), exports: int(left.n) || 0, lastExportMs: int(left.last_ms) };
-    },
-
-    async readBooks(env, memberId) {
-      const d = await db(env);
-      if (d === null) return undefined;
-      const [books, state] = await d.batch([d.prepare(BOOKS_SQL).bind(memberId), d.prepare(STATE_SQL).bind(memberId)]);
-      const row = shapeRow(rowsOf(state)[0] || null);
-      return { row: shapeVault(rowsOf(books)[0] || null), deviceOnly: row !== null && row.deviceOnly };
-    },
-
-    async putBooks(env, memberId, { expected, kid, iv, ct, now }) {
-      const d = await db(env);
-      if (d === null) return undefined;
-      const [written, read] = await d.batch([
-        d.prepare(BOOKS_PUT_SQL).bind(memberId, kid, iv, ct, expected, expected + 1, now),
-        d.prepare(BOOKS_SQL).bind(memberId),
-      ]);
-      return { ok: changes(written) === 1, row: shapeVault(rowsOf(read)[0] || null) };
-    },
-
-    async removeBooks(env, memberId) {
-      const d = await db(env);
-      if (d === null) return undefined;
-      return changes(await d.prepare(BOOKS_DELETE_SQL).bind(memberId).run());
+      return { state: changes(state), exports: int(left.n) || 0, lastExportMs: int(left.last_ms) };
     },
 
     async exportsInWindow(env, memberId, now) {
@@ -229,12 +163,6 @@ export function createMemberStore({ schemaSql }) {
       if (d === null) return undefined;
       const result = await d.prepare(EXPORT_LIST_SQL).bind(memberId, now - MEMBER_LIMITS.exportLogDays * DAY_MS, MEMBER_LIMITS.exportLogListMax).all();
       return rowsOf(result).map((r) => ({ page: String(r.page), rows: int(r.n_rows) || 0, cols: String(r.cols).split(","), atMs: int(r.at_ms) || 0 }));
-    },
-
-    async sealsLeft(env, secrets = []) {
-      const usable = secrets.filter((s) => secretUsable(s));
-      if (!env || !env.DB || usable.length < 2) return null;
-      return leftUnder(env.DB, await keyId(usable[0])).catch(() => null);
     },
 
     async housekeeping(env, now, secrets = []) {
