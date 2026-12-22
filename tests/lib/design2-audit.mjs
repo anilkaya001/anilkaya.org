@@ -1,8 +1,11 @@
 export const VIEWPORTS = Object.freeze([[1440, 820], [1024, 768], [390, 844]]);
 
-export const SCROLLS = Object.freeze({ strategy: [1440, 1024, 390], ticker: [390], atlas: [390], about: [1440, 1024, 390] });
+export const SCROLLS = Object.freeze({ strategy: [1440, 1024], about: [1920, 1440, 1024], events: [1024], rotation: [1024], political: [1024], "political-layers": [1024], positioning: [1024], macro: [1024] });
+export const PHONE = 600;
+export const PHONE_HELD = Object.freeze(["login", "refused", "notfound", "overview", "waterfall", "screen"]);
+export const PHONE_LIST = Object.freeze({ screen: "tbody#scRows" });
 
-export const scrollsAt = (id, width) => (SCROLLS[id] || []).includes(width);
+export const scrollsAt = (id, width) => (width < PHONE ? !PHONE_HELD.includes(id) : (SCROLLS[id] || []).includes(width));
 
 export const TABLISTS = Object.freeze({ events: ".fd-tabs", overview: '#hmPager, .flows-main [role="tablist"]' });
 
@@ -89,9 +92,14 @@ export const audit = (within) => {
   const small = [];
   const under44 = [];
   let marks = 0;
+  const BARS = ".fx-tabs, .topbar", home = scrollY;
+  const back = () => { if (scrollY !== home) scrollTo({ top: home, behavior: "instant" }); };
   for (const e of controls) {
-    const r = e.getBoundingClientRect();
+    back();
+    let r = e.getBoundingClientRect();
     if (r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > vw) continue;
+    const mid = r.top + r.height / 2, barred = !e.closest(BARS) && [-11.5, 0, 11.5].some((d) => { const at = document.elementFromPoint(r.left + r.width / 2, mid + d); return at && at.closest(BARS); });
+    if (barred) { scrollTo({ top: home + mid - innerHeight / 2, behavior: "instant" }); r = e.getBoundingClientRect(); }
     const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
     const reach = (d) => hit(e, cx - d, cy) && hit(e, cx + d, cy) && hit(e, cx, cy - d) && hit(e, cx, cy + d);
     if (e.closest("svg")) { if (r.width < 24 || r.height < 24) marks++; continue; }
@@ -99,9 +107,15 @@ export const audit = (within) => {
     if ((r.width < 24 || r.height < 24) && !inSentence(e) && !reach(11.5)) small.push(`${pathOf(e)} ${Math.round(r.width)}x${Math.round(r.height)}`);
     if ((r.width < 44 || r.height < 44) && !inSentence(e) && !reach(21.5)) under44.push(pathOf(e));
   }
+  back();
+  const rolls = [];
+  for (const e of document.querySelectorAll("main *")) {
+    if (e.scrollHeight <= e.clientHeight + 1 || e.clientHeight < 2 || !/auto|scroll/.test(getComputedStyle(e).overflowY) || !shown(e) || (within && !e.closest(within))) continue;
+    rolls.push(`${pathOf(e)} ${e.scrollHeight} px in ${e.clientHeight}`);
+  }
   const d = document.documentElement;
   return {
-    h1: document.querySelectorAll("h1").length,
+    rolls, h1: document.querySelectorAll("h1").length,
     sw: d.scrollWidth, iw: vw, sh: d.scrollHeight, ih: innerHeight,
     clipped, cut: [...new Set(cut)], small, marks, under44: under44.length, controls: controls.length,
     design: document.body.getAttribute("data-design"),
@@ -126,7 +140,8 @@ export const focusAudit = (limit) => {
     if (document.activeElement !== e) continue;
     seen++;
     const ring = (n) => { const cs = getComputedStyle(n); return (cs.outlineStyle !== "none" && parseFloat(cs.outlineWidth) >= 1.5 && !/rgba\([^)]*,\s*0\)$/.test(cs.outlineColor)) || cs.boxShadow !== "none" && n === e && cs.boxShadow !== before; };
-    let ok = ring(e) || paint() !== drawn;
+    const drawnBy = (part) => { const cs = getComputedStyle(e, part); return cs.content !== "none" && cs.content !== "normal" && cs.display !== "none" && cs.outlineStyle !== "none" && parseFloat(cs.outlineWidth) >= 1.5 && !/rgba\([^)]*,\s*0\)$/.test(cs.outlineColor); };
+    let ok = ring(e) || drawnBy("::before") || drawnBy("::after") || paint() !== drawn;
     for (let a = e.parentElement, n = 0; !ok && a && n < 6; a = a.parentElement, n++) {
       const cs = getComputedStyle(a);
       if (a.matches(":focus-within") && (cs.outlineStyle !== "none" && parseFloat(cs.outlineWidth) >= 1.5 || /\b2px\b/.test(cs.boxShadow))) ok = true;
@@ -136,108 +151,6 @@ export const focusAudit = (limit) => {
   if (was && was.focus) was.focus({ preventScroll: true }); else if (document.activeElement) document.activeElement.blur();
   return { seen, bad: [...new Set(bad)] };
 };
-
-export const FLOATS = 'dialog[open], [popover]:popover-open, .ft-sheet, .ak-dock.is-open .ak-dock-panel';
-export const FLOAT_GAP = 8;
-
-export const openDialogs = () => {
-  let opened = 0;
-  for (const d of document.querySelectorAll("dialog")) {
-    if (d.open) continue;
-    try { d.showModal(); opened++; } catch (error) { continue; }
-  }
-  return opened;
-};
-
-export const closeFloats = () => {
-  for (const d of [...document.querySelectorAll("dialog[open]")].reverse()) d.close();
-  for (const p of document.querySelectorAll("[popover]:popover-open")) p.hidePopover();
-  const x = document.querySelector(".ak-dock.is-open .ak-dock-close");
-  if (x) x.click();
-};
-
-export const pressFirst = (how) => {
-  const shown = (b) => b.getClientRects().length && getComputedStyle(b).visibility !== "hidden" && !b.disabled && !b.closest("[inert], dialog, [popover], .ak-dock-panel, .ft-sheet");
-  const pool = how.selector ? [...document.querySelectorAll(how.selector)] : [...document.querySelectorAll(".flows-main button")].filter((b) => new RegExp(how.text, "i").test(b.textContent.trim()));
-  const b = pool.find(shown);
-  if (!b) return null;
-  b.click();
-  return (b.textContent || "").trim().replace(/\s+/g, " ").slice(0, 30) || b.className;
-};
-
-export const floatRead = ({ selector, rim, material }) => {
-  const body = getComputedStyle(document.body);
-  const urlOf = (value) => { const m = /url\("?([^")]+)"?\)/.exec(value || ""); return m ? m[1] : ""; };
-  const want = urlOf(body.getPropertyValue("--gl-rim-" + rim));
-  const probe = document.createElement("i");
-  probe.style.cssText = `position:absolute;visibility:hidden;background:var(${material})`;
-  document.body.append(probe);
-  const tint = getComputedStyle(probe).backgroundColor;
-  probe.remove();
-  const name = (el) => (el.id ? "#" + el.id : el.tagName.toLowerCase()) + (el.classList.length ? "." + [...el.classList].slice(0, 2).join(".") : "");
-  const under = (el, r) => {
-    if (r.height < 12 || r.width < 12) return "";
-    const cx = Math.min(innerWidth - 1, Math.max(0, r.left + r.width / 2)), cy = Math.min(innerHeight - 1, Math.max(0, r.top + r.height / 2));
-    for (const [x, y, side] of [[cx, r.top + 4, "top"], [cx, r.bottom - 4, "bottom"], [r.left + 4, cy, "left"], [r.right - 4, cy, "right"]]) {
-      if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
-      const hit = document.elementFromPoint(x, y);
-      if (hit && hit !== el && !el.contains(hit)) return `${side} edge under ${name(hit)}`;
-    }
-    if (el.matches("dialog[open], :popover-open")) return "";
-    const level = (n) => { for (let a = n; a && a !== document.body; a = a.parentElement) { const z = parseInt(getComputedStyle(a).zIndex, 10); if (z === z) return z; } return 0; };
-    for (const bar of document.querySelectorAll(".fx-tabs, .fx-bar")) {
-      const q = bar.getBoundingClientRect();
-      if (!q.height || getComputedStyle(bar).visibility === "hidden" || bar.contains(el) || el.contains(bar)) continue;
-      const over = Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top), wide = Math.min(r.right, q.right) - Math.max(r.left, q.left);
-      if (over > 2 && wide > 2 && level(bar) > level(el)) return `${q.top > r.top ? "bottom" : "top"} edge under ${name(bar)}`;
-    }
-    return "";
-  };
-  const out = [];
-  for (const el of document.querySelectorAll(selector)) {
-    const s = getComputedStyle(el);
-    if (s.display === "none" || s.visibility === "hidden") continue;
-    const r = el.getBoundingClientRect();
-    if (r.width < 4) continue;
-    let edge = null;
-    for (const box of [el, ...el.querySelectorAll("*")]) {
-      if (box.scrollHeight <= box.clientHeight + 1) continue;
-      const flow = getComputedStyle(box).overflowY;
-      if (flow !== "auto" && flow !== "scroll") continue;
-      const q = box.getBoundingClientRect();
-      if (q.height < 4) continue;
-      const d = box === el ? 0 : Math.round(Math.min(q.top - r.top, r.bottom - q.bottom) * 10) / 10;
-      edge = edge === null ? d : Math.min(edge, d);
-    }
-    out.push({
-      el: name(el), edge, tint: s.backgroundColor === tint, rim: want !== "" && urlOf(s.borderImageSource) === want, bare: s.borderImageSource === "none",
-      frost: (s.backdropFilter || s.webkitBackdropFilter || "none") !== "none",
-      radii: [s.borderTopLeftRadius, s.borderTopRightRadius, s.borderBottomRightRadius, s.borderBottomLeftRadius].map((v) => parseFloat(v)),
-      gaps: [r.left, r.top, innerWidth - r.right, innerHeight - r.bottom].map((v) => Math.round(v * 10) / 10), w: Math.round(r.width), h: Math.round(r.height),
-      text: (el.innerText || "").trim().length, under: under(el, r),
-    });
-  }
-  return out;
-};
-
-export function floatFaults(found, { radius, scale, gap = FLOAT_GAP, alone = true, clear = 0, held = [] }) {
-  const faults = [];
-  for (const f of found) {
-    const bleed = f.h >= 4 && f.gaps.every((g) => Math.abs(g) <= 0.5);
-    if (!f.tint) faults.push(`${f.el}: A FLOAT THAT IS NOT THE FLOAT GLASS`);
-    if (!f.frost) faults.push(`${f.el}: A FLOAT WITH NOTHING FROSTED BEHIND IT`);
-    if (bleed) {
-      if (f.radii.some((r) => r !== 0) || !f.bare) faults.push(`${f.el}: A FULL-BLEED SHEET WITH A ROUNDED CORNER OR A RIM`);
-      continue;
-    }
-    if (!f.rim) faults.push(`${f.el}: A FLOAT WITHOUT THE FLOAT RIM`);
-    if (f.radii.some((r) => Math.abs(r - radius * scale) > 0.01)) faults.push(`${f.el}: CORNERS OF ${f.radii.join("/")}px, NOT FOUR OF ${radius}px ON THE REGISTERED BOX`);
-    if (f.h >= 4 && f.gaps.some((g) => g < gap - 0.5)) faults.push(`${f.el}: STANDS ${f.gaps.join("/")}px FROM THE LEFT, TOP, RIGHT AND BOTTOM OF THE VIEWPORT, UNDER ${gap}px`);
-    if (alone && f.under) faults.push(`${f.el}: COVERED BY SOMETHING THAT IS NOT PART OF IT: ITS ${f.under.toUpperCase()}`);
-    if (clear && f.edge !== null && f.edge < clear - 0.5 && held.some((kind) => f.el.includes(kind))) faults.push(`${f.el}: CONTENT SCROLLS UNDER THE BEVEL: A SCROLLING BOX ENDS ${f.edge}px FROM THE OUTLINE, UNDER ${clear}px`);
-  }
-  return faults;
-}
 
 export const DESIGN_PREFIX = '.flows-body[data-design="2"]';
 

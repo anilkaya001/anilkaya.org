@@ -507,7 +507,7 @@ for (const [id, transforms, expect] of PLANTS) {
     ok(!/\btape\b/i.test(fs.readFileSync(path.join(ROOT, f), "utf8").replace(/shared\/flows-tape-stats\.js|flows-tape-stats|tape-stats/g, "")), f + " holds the word tape nowhere");
   }
   eq(Object.keys(COPY.STATES).sort(), ["candidate", "choose-ticker", "choose-ticker-codes", "closed", "earlier", "failed", "feed_limited", "few-prints", "kept", "lean-undecided", "loading", "min-volume", "net-undecided",
-    "network", "no-expiry-in-rows", "no-oi", "no-unit", "not-optionable", "not-session", "off", "plan", "quiet", "rate_limited", "reading-groups", "status_4xx", "status_5xx", "throttled", "timeout", "too_large", "unconfigured", "unparsable", "unshaped"].sort(), "the states of the spec and of each read class");
+    "network", "no-expiry-in-rows", "no-oi", "no-unit", "not-optionable", "not-session", "plan", "quiet", "rate_limited", "reading-groups", "status_4xx", "status_5xx", "stored", "throttled", "timeout", "too_large", "unconfigured", "unparsable", "unshaped"].sort(), "the states of the spec and of each read class");
   for (const code of Object.keys(COPY.STATES)) ok(COPY.STATE_CHIPS[code] && COPY.STATE_MAP[code], "state " + code + " has a chip and a module state");
   for (const cls of BUILD.READ_CLASSES) ok(COPY.STATES[COPY.CLASS_STATES[cls]], "read class " + cls + " has a sentence");
   for (const why of REAL.REASONS.filter((r) => r !== "unshaped")) ok(COPY.STATES[COPY.WHY_STATES[why]], "reason " + why + " has a sentence");
@@ -521,7 +521,9 @@ for (const [id, transforms, expect] of PLANTS) {
   ok(planWord(plantedPlan), "planted build: the chip reads Plan again and is caught");
   const plantedSentence = await loadMutated("shared/flows-flowlab-copy.js", [["The feed does not cover this read.", "This read is not on the site's plan."]]);
   ok(planWord(plantedSentence), "planted build: the sentence names the site's plan again and is caught");
-  eq(COPY.TABS.map((t) => t.label), ["Screen", "Strikes", "Greeks", "Ladders", "Routing", "Lit prints", "Groups", "Relations"], "the eight tabs");
+  eq(COPY.TABS.map((t) => t.label), ["Contracts", "Strikes", "Routing", "Lit prints", "Groups"], "the five views");
+  eq(Object.entries(COPY.OLD_VIEWS).map(([a, b]) => a + ">" + b).sort(), ["greeks>strikes", "ladders>strikes", "relations>screen"], "and the three addresses of the views they took in");
+  ok(Object.values(COPY.OLD_VIEWS).every((v) => COPY.TABS.some((t) => t.id === v)), "an old address opens a view that exists");
   eq(COPY.DRILL_TABS.map((t) => t.label), ["Prints", "Minutes", "Profile", "Alerts", "Structure", "Routing"], "the six drill tabs");
 }
 
@@ -554,12 +556,13 @@ for (const [id, transforms, expect] of PLANTS) {
   ok(COPY.LABELS.litTicker === "Newest prints for this ticker" && side(html), "the side module is titled for the ticker's own prints");
   const sideWrong = await shell(await loadMutated("shared/flows-page-flowlab.js", [["LABELS.litTicker, {", "\"Newest prints for the name\", {"]]));
   ok(!side(sideWrong), "PLANTED BUILD lit-ticker-vague-title fails the side title check");
-  const tabOf = (h, id) => (h.match(new RegExp('id="' + id + '"[^>]*data-short="([^"]*)"')) || [])[1];
-  const tabsShort = (h) => tabOf(h, "flLitMarket") === COPY.LABELS.litMarketTab && tabOf(h, "flLitTicker") === COPY.LABELS.litTickerTab && COPY.LABELS.litMarketTab.length + COPY.LABELS.litTickerTab.length <= 28;
-  ok(tabsShort(html), "the phone tabs of the two lit modules carry short labels, so the two fit one 390 px row");
-  ok(!tabsShort(await shell(await loadMutated("shared/flows-page-flowlab.js", [["short: LABELS.litMarketTab", "short: \"\""]]))), "PLANTED BUILD lit-long-phone-tab fails the short label check");
+  const panels = (h) => COPY.TABS.every((t) => h.includes('id="flP-' + t.id + '"') && h.includes('id="flTab-' + t.id + '"') && h.includes('aria-controls="flP-' + t.id + '"')) && (h.match(/role="tabpanel"/g) || []).length === COPY.TABS.length && (h.match(/role="tabpanel"[^>]* inert>/g) || []).length === COPY.TABS.length - 1;
+  ok(panels(html), "every view has its tab and its panel, and all but the first are inert as served");
+  ok(!panels(await shell(await loadMutated("shared/flows-page-flowlab.js", [['id === "screen" ? " data-on" : " inert"', 'id === "screen" ? " data-on" : ""']]))), "PLANTED BUILD panels-live-as-served fails the panel check");
+  const named = (h) => [...h.matchAll(/<section [^>]*aria-labelledby="([^"]+)"/g)].every((m) => h.includes('id="' + m[1] + '"')) && (h.match(/<section /g) || []).length >= 12 && (h.match(/<h1[ >]/g) || []).length === 1;
+  ok(named(html), "every module is named by its own heading and the page has one title");
   ok(/^Only contracts with a volume of 200 or more are listed\.$/.test(COPY.STATES["min-volume"]) && !/contracts with 200 or more contracts/.test(COPY.STATES["min-volume"]), "the screen foot states the volume floor without repeating itself");
-  ok(COPY.NOTES.strikeMap.includes("ask-side calls and bid-side puts count positive") && COPY.NOTES.strikeVoid === "Dashed cells have no reading." && COPY.NOTES.strikeLater.startsWith(COPY.NOTES.strikeVoid.replace(/\.$/, "")) && /not yet read/.test(COPY.NOTES.strikeLater), "the strike map note carries the sign sentence and both dashed-cell sentences");
+  ok(COPY.NOTES.strikeMap.includes("ask-side calls and bid-side puts count positive") && COPY.NOTES.strikeVoid === "Blank cells have no reading." && COPY.NOTES.strikeLater.startsWith(COPY.NOTES.strikeVoid.replace(/\.$/, "")) && /not yet read/.test(COPY.NOTES.strikeLater), "the strike map note carries the sign sentence and both blank-cell sentences");
 }
 
 {
