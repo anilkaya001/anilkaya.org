@@ -570,8 +570,6 @@
     if (first) first.focus();
   }
 
-  function leave(page, go) { if (quiz) quiz.turn(page, go); else go(); }
-
   function promptLine(question, blank) {
     const prompt = el("div", "q-line placement-question__prompt");
     prompt.id = "placementQuestionPrompt";
@@ -651,7 +649,7 @@
       const draft = readResponse(form, question);
       if (draft.answered) session.responses[session.index] = draft.value;
       session.index -= 1;
-      leave(form, renderQuestion);
+      renderQuestion();
     };
     back.addEventListener("click", goBack);
     session.back = goBack;
@@ -672,11 +670,12 @@
       session.responses[session.index] = answer.value;
       if (!last) {
         session.index += 1;
-        leave(form, renderQuestion);
+        renderQuestion();
       } else {
         void finishDiagnostic(next);
       }
     });
+    if (film) quiz.fade(app);
     live.replaceChildren(top, form);
     mode(true);
     announce(`Question ${session.index + 1} of ${session.questions.length}. ${question.topicTitle}.`, "quiet");
@@ -739,12 +738,13 @@
     next.type = back.type = "button";
     back.setAttribute("aria-label", "Back");
     back.hidden = at === 0;
-    replay.go = () => { if (replay.at === list.length - 1) showResult(); else { replay.at += 1; leave(page, renderMarked); } };
-    replay.back = () => { if (replay.at > 0) { replay.at -= 1; leave(page, renderMarked); } };
+    replay.go = () => { if (replay.at === list.length - 1) showResult(); else { replay.at += 1; renderMarked(); } };
+    replay.back = () => { if (replay.at > 0) { replay.at -= 1; renderMarked(); } };
     next.addEventListener("click", replay.go);
     back.addEventListener("click", replay.back);
     actions.append(next, back);
     page.append(actions);
+    if (film) quiz.fade(app);
     live.replaceChildren(top, page);
     mode(true);
     if (film) { film.show(quiz.art.specFor(question)); setTimeout(() => { if (page.isConnected) film.verdict(detail.correct); }, quiz.reduced() ? 0 : 1150); }

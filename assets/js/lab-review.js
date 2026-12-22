@@ -366,7 +366,7 @@
   function setFeedback(feedback, kind, title, lines = [], saveText = "") {
     feedback.className = `q-why review-feedback is-new${kind ? ` is-${kind}` : ""}`;
     feedback.replaceChildren(el("strong", "", title), ...lines);
-    if (saveText) feedback.append(el("p", "q-note review-feedback__save", saveText));
+    if (saveText) { const note = el("p", "q-note review-feedback__save", saveText); feedback.append(note); if (quiz) quiz.kept(byId("reviewApp"), note, saveText); }
     feedback.hidden = false;
     feedback.focus({ preventScroll: true });
     if (film) film.fit();
@@ -479,6 +479,7 @@
     if (hint) answers.append(hint);
     answers.append(feedback);
     form.append(words, picture, answers, actions);
+    if (film) quiz.fade(byId("reviewApp"));
     host.replaceChildren(form);
     scrollTo(0, 0);
     if (film) film.show(quiz.art.specFor(item));
@@ -542,7 +543,7 @@
             if (state.index === state.items.length - 1) finishSession();
             else {
               state.index += 1;
-              if (quiz) quiz.turn(form, renderQuestion); else renderQuestion();
+              renderQuestion();
             }
           }, { once: true });
           actions.prepend(next);

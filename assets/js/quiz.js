@@ -110,6 +110,14 @@
     };
     host.replaceChildren();
     copy(made.content, host);
+    for (const set of host.querySelectorAll(".mx")) {
+      const after = set.nextSibling, tail = after && after.nodeType === 3 && /^[.,;:!?)\]%\u201d\u2019]+/.exec(after.data);
+      if (!tail) continue;
+      const whole = el("span", "mx-end");
+      set.before(whole);
+      after.data = after.data.slice(tail[0].length);
+      whole.append(set, tail[0]);
+    }
     return host;
   }
   function glyphs(list) {
@@ -265,6 +273,7 @@
         let to = m ? packed(m, share) : null, from;
         if (o) { from = o.st.slice(); from[5] /= outs.get(i); from[6] /= outs.get(i); } else { const q = m.from || m.p; from = [q[0], q[1], q[2], q[3], m.hw, 0, 0, TONE[m.tone]]; }
         if (!to) { to = o.st.slice(); to[5] = to[6] = 0; }
+        if (!L.live) for (const s of [from, to]) if (Math.hypot(s[2] - s[0], s[3] - s[1]) < 0.5) s[6] *= 0.4;
         const f = { key: m ? m.key : o.key, a: from, b: to, d: cut ? 0 : (m && m.d) || 0, dur: cut ? 0.001 : (m && m.dur) || 0.6, curl: cut ? 0 : (m && m.curl) || 0, ha: o ? o.heat : m.heat || 0, hb: m ? m.heat || 0 : 0 };
         S.until = Math.max(S.until, f.d + f.dur);
         S.fil.push(f);
@@ -298,7 +307,7 @@
       }
     }
 
-    function put(x, y) { S.spot = [x, y]; you.style.transform = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px)"; }
+    function put(x, y) { S.spot = [x, y]; you.classList.toggle("is-near", x < 44 || x > S.W - 44); you.style.transform = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px)"; }
     function fly(x, y, o = {}) {
       const from = S.spot, still = o.cut || REDUCED.matches || !from;
       you.dataset.on = "1";
@@ -371,6 +380,7 @@
     let wait = 0;
     const seen = new ResizeObserver(() => { const w = Math.round(film.getBoundingClientRect().width), h = Math.round(cv.getBoundingClientRect().height); if (w === S.W && h === S.H) return; clearTimeout(wait); wait = setTimeout(lay, 90); });
     seen.observe(cv);
+    addEventListener("scroll", () => film.toggleAttribute("data-over", scrollY > 6), { passive: true });
     document.addEventListener("visibilitychange", () => { if (!document.hidden && S.lamp && !S.raf) S.raf = requestAnimationFrame(tick); });
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (S.spec) lay(); });
 
@@ -432,21 +442,35 @@
     return api;
   }
 
-  let leaving = false;
-  function turn(form, go) {
-    if (leaving) return;
-    if (!form || !form.animate || REDUCED.matches) { go(); return; }
-    leaving = true;
-    form.inert = true;
-    for (const n of form.children) if (!n.classList.contains("q-pic")) n.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: "linear", fill: "forwards" });
-    setTimeout(() => { leaving = false; go(); }, 120);
+  function fade(film) {
+    const old = film.querySelector(".q-live .q-ask");
+    if (!old || REDUCED.matches || !film.animate) return;
+    const r = old.getBoundingClientRect(), host = el("div", "q-ghost");
+    host.inert = true;
+    host.setAttribute("aria-hidden", "true");
+    for (const n of [old, ...old.querySelectorAll("*")]) {
+      for (const name of ["id", "name", "for", "role", "tabindex", "aria-labelledby", "aria-describedby"]) n.removeAttribute(name);
+      if (typeof n.className === "string") n.className = n.className.replace(/(?:^|\s)(?:is-new|(?:review|placement)-\S+)/g, "");
+    }
+    old.style.cssText = "width:" + r.width + "px;height:" + r.height + "px";
+    host.append(old);
+    film.append(host);
+    film.dataset.turned = "";
+    queueMicrotask(() => { const at = film.getBoundingClientRect(); old.style.left = (r.left - at.left) + "px"; old.style.top = (r.top - at.top) + "px"; });
+    host.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 130, easing: "linear", fill: "forwards" }).finished.catch(() => {}).then(() => host.remove());
+  }
+
+  function kept(film, note, text) {
+    const short = text.length < 32, at = film.querySelector(".q-head .q-save");
+    note.textContent = text;
+    note.classList.toggle("is-said", short && Boolean(at));
+    if (short && at) at.textContent = text.replace(/\.$/, "");
   }
 
   function hands(film, on) {
     const typing = (t) => t && t.matches && t.matches("input[type='text'], textarea, select");
     const pressing = (t) => t && t.closest && t.closest("button, a, summary");
     document.addEventListener("keydown", (e) => {
-      if (leaving && e.key !== "Tab") { e.preventDefault(); return; }
       if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || !film.isConnected || !on.live()) return;
       const t = e.target, k = e.key;
       if (k === "Enter" && !pressing(t)) { e.preventDefault(); on.go(); return; }
@@ -464,7 +488,7 @@
     film.addEventListener("pointerup", (e) => {
       const p = from;
       from = null;
-      if (!p || leaving || !on.live()) return;
+      if (!p || !on.live()) return;
       const dx = e.clientX - p.x, dy = e.clientY - p.y;
       if (Math.abs(dx) < SWIPE || Math.abs(dx) < Math.abs(dy) * 1.4) return;
       if (dx < 0) on.go(); else if (on.back) on.back();
@@ -497,5 +521,5 @@
     if (box.bottom > room) scrollBy({ top: Math.min(box.bottom - room + 12, box.top - 80), behavior: REDUCED.matches ? "auto" : "smooth" });
   }
 
-  me.frame = Object.freeze({ stage, bars, typeset, say, gap, big, tell, reasons, glyphs, turn, hands, pick, walk, reveal, art: ART, accept(v) { accept = v; stages.forEach((again) => again()); }, reduced: () => REDUCED.matches });
+  me.frame = Object.freeze({ stage, bars, typeset, say, gap, big, tell, reasons, glyphs, fade, kept, hands, pick, walk, reveal, art: ART, accept(v) { accept = v; stages.forEach((again) => again()); }, reduced: () => REDUCED.matches });
 })();

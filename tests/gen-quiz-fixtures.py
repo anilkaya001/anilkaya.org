@@ -8,6 +8,7 @@ import scipy
 import statsmodels
 import statsmodels.api as sm
 from scipy import integrate, linalg, optimize, special, stats
+from statsmodels.tsa.stattools import acf
 from statsmodels.tsa.vector_ar.var_model import VARProcess
 
 HERE = pathlib.Path(__file__).resolve()
@@ -89,6 +90,16 @@ def pools():
     return out
 
 
+def memories():
+    out = []
+    for n, a in ((60, 0.3), (200, 0.7), (200, -0.5)):
+        y = np.zeros(n)
+        for t in range(1, n):
+            y[t] = a * y[t - 1] + rng.standard_normal()
+        out.append({"y": y.tolist(), "acf": acf(y, nlags=20, adjusted=False, fft=False).tolist()})
+    return out
+
+
 z = np.linspace(-6, 6, 97)
 roots = np.linalg.eigvals(A)
 body = {
@@ -111,6 +122,7 @@ body = {
     "tail": {"p": 0.01, "z": float(-stats.norm.ppf(0.01))},
     "beliefs": beliefs(),
     "pools": pools(),
+    "memories": memories(),
 }
 OUT.write_text(json.dumps(body, separators=(",", ":")) + "\n")
 print(OUT.name, OUT.stat().st_size)

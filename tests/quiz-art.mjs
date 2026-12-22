@@ -68,6 +68,23 @@ const JUDGES = {
       close(s.ols(w.x, w.y).slope, w.pooled, "pooled slope", 1e-9);
     }
   },
+  settling(art) {
+    for (const w of FIX.memories) art.stats.acf(w.y, 20).forEach((v, k) => close(v, w.acf[k], "autocorrelation at lag " + k, 1e-9));
+    for (const b of BOXES) for (let n = 0; n < 8; n++) {
+      const p = art.plate({ of: "settle", seed: 100 + n }, b), q = art.plate({ of: "memory", seed: 200 + n }, b), lane = p.ask.marks.filter((m) => m.key.startsWith("a0_")), edge = p.ask.marks.filter((m) => /^u\d/.test(m.key)), mid = b.y + b.h / 2, unit = (mid - edge[0].p[1]) / (1.96 / 2);
+      const i = (x) => 4 * 60 ** ((x - b.x) / b.w); for (const m of lane) close((mid - m.p[1]) / unit, p.own[0][Math.round(i(m.p[0])) - 1], "a running average is drawn where it is", 1e-6); for (const m of edge) close((mid - m.p[1]) / unit, 1.96 / Math.sqrt(i(m.p[0])), "the funnel narrows with the root of the draws", 1e-6);
+      assert(Math.max(...p.own.map((v) => Math.abs(v[239]))) < 0.35, "an average does not settle"); assert.deepEqual(said(p.ask), ["4 draws", "240 draws"]);
+      const far = q.a.filter((v) => Math.abs(v) > 1.96 / Math.sqrt(200)).length; assert.equal(q.ask.marks.filter((m) => /^o\d/.test(m.key) && m.k > 1).length, far, "a lag inside the band is lit"); close(q.a[0], 1, "lag nought"); const top = q.ask.marks.find((m) => m.key === "o0").p[1], zero = q.ask.marks.find((m) => m.key === "ax").p[1]; q.a.forEach((v, k) => close((zero - q.ask.marks.find((m) => m.key === "o" + k).p[1]) / (zero - top), v, "a stem is its autocorrelation", 1e-9));
+    }
+  },
+  matching(art) {
+    const known = new Set(Object.values(art.COURSE).flat().concat(art.SKILL.map((s) => s[2])));
+    for (const of of known) for (const b of BOXES) assert(art.plate({ of, seed: 7, m: 4 }, b).ask.marks.length > 10, of + " draws nothing");
+    const world = {}; vm.runInThisContext("(function (window) {" + read("assets/js/skill-catalog.js") + "\n})")(world); const by = {};
+    for (const s of world.SKILL_CATALOG) (by[s.courseId] = by[s.courseId] || new Set()).add(art.specFor({ id: s.id + ":v1", skillId: s.id, courseId: s.courseId, title: s.title, prompt: "Which reading is sound?" }).of);
+    for (const [course, plates] of Object.entries(by)) assert(plates.size >= 2, course + " draws one picture for every skill");
+    const loose = art.specFor({ id: "x", courseId: "coint", skillIds: ["coint.spurious-regression"], title: "Spurious regression", prompt: "Two walks." }); assert.equal(said(art.plate(loose, BOXES[0]).ask)[0], "two walks, no tie"); assert.equal(art.plate(loose, BOXES[0]).ask.marks.filter((m) => m.key.startsWith("g")).length, 0); assert.equal(said(art.plate(art.specFor({ id: "x", courseId: "coint", skillIds: ["coint.engle-granger"], title: "", prompt: "" }), BOXES[0]).ask)[0], "two walks, one tie");
+  },
   weighing(art) {
     for (const w of FIX.beliefs) { const g = art.stats.blend(w.m, w.s, w.avg, w.se); close(g.mean, w.mean, "belief after the data", 1e-8); close(g.sd, w.sd, "its width", 1e-8); }
     for (const w of FIX.pools) close(art.stats.pooled(w.e, w.se), w.mean, "weighted average", 1e-10);
@@ -314,6 +331,12 @@ const PLANTED = [
   ["two marks of one name", "honest", [["dot(\"d\" + i, X(gap[i]), tops[i]", "dot(\"b\" + i, X(gap[i]), tops[i]"], ["strip(\"t\", range(n, (t) => [X(t), Y(c[t])])", "strip(\"s\", range(n, (t) => [X(t), Y(c[t])])"]]],
   ["a loss coloured red", "honest", [["\"two walks, one tie\"", "\"two walks, one tie at NaN\""]]],
   ["labels in one place", "labels", [["y: Y(1) + 8, text: \"1\", align: \"l\" }, { x: b.x + b.w, y: Y(0) - 8, text: \"0\", align: \"r\", up: true }", "y: Y(1) + 8, text: \"1\", align: \"l\" }, { x: b.x, y: Y(1) + 8, text: \"0\", align: \"l\" }"]]],
+  ["an autocorrelation over its own overlap", "settling", [["d.slice(k).reduce((q, v, t) => q + v * d[t], 0) / all)", "d.slice(k).reduce((q, v, t) => q + v * d[t], 0) / all * d.length / (d.length - k))"]]],
+  ["an average of the last draws only", "settling", [["return s / (i + 1); }); }), seen", "return s / (i + 2); }); }), seen"], ["own[0][from - 1])], own, wide }", "own[0][from - 1])], own: own.map((p) => p.map((v, i) => v * (i + 2) / (i + 1))), wide }"]]],
+  ["a funnel that narrows with the draws", "settling", [["const wide = (i) => 1.96 / Math.sqrt(i)", "const wide = (i) => 1.96 * 2 / i"]]],
+  ["every lag lit", "settling", [["far = a.map((v) => Math.abs(v) > edge)", "far = a.map(() => true)"]]],
+  ["one picture for every skill of a course", "matching", [["of: near ? near[2] : list[seed % list.length]", "of: list[0]"]]],
+  ["two walks tied that are not", "matching", [["...(near ? near[3] : null)", "...null"]]],
   ["a belief that ignores the prior", "weighing", [["mean: (a * m + b * avg) / (a + b)", "mean: avg"]]],
   ["an average that forgets the weights", "weighing", [["const w = se.map((v) => 1 / (v * v))", "const w = se.map(() => 1)"]]],
   ["a jump read off the last points", "weighing", [["gap = R.level - L.level", "gap = fit(R, 0.05) - fit(L, -0.05)"]]],

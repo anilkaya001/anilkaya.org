@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { extname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
 import { launch } from "./lib/browser.mjs";
+
+const AXE = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 
 const ROOT = resolve(fileURLToPath(new URL("../", import.meta.url)));
 const ORIGIN = "https://example.test";
@@ -24,7 +27,7 @@ const REVIEW = [
 const OUTLINES = { "mI-beta": "M0 0H500V700H0Z" }, BETA = '<span class="mx" role="img" aria-label="beta hat" style="width:1.5em;vertical-align:-0.2em;position:fixed;inset:0;background:url(https://elsewhere.test/x)"><svg viewBox="0 -700 1500 900" aria-hidden="true" onload="window.__bad=1"><g transform="scale(1 -1)"><use href="#mI-beta" x="100"/></g></svg></span>';
 const RICH = ["endogeneity", "instrument-relevance", "exclusion-restriction", "first-stage", "two-stage-least-squares", "weak-instrument-diagnostics", "overidentification"].map((name, i) => {
   const skillId = "iv2sls." + name, choices = [0, 1, 2, 3].map((k) => `Choice ${k + 1} of ${name}`), why = [0, 1, 2, 3].map((k) => `Because of ${k + 1} in ${name}.`);
-  return { id: skillId + ":v1", variantId: "v1", skillId, courseId: "iv2sls", type: "quiz", title: name, prompt: `Case ${i + 1}: what is β̂ here?`, promptHtml: `Case ${i + 1}: <em>what</em> is ${BETA} here<img src="https://elsewhere.test/i.png" onerror="window.__bad=1"><script>window.__bad=1</script><a href="javascript:window.__bad=1" onclick="window.__bad=1">?</a>${i === 2 ? '</p><div class="tablewrap" style="position:fixed"><table><thead><tr><th scope="col">z</th><th scope="col">b</th><th scope="col">F</th></tr></thead><tbody><tr><th scope="row">rain</th><td>1</td><td class="is-right q-you">9</td></tr></tbody></table></div><pre><code>coef 1\nse 2</code></pre><p>' : ""}`, choices, choicesHtml: choices.map((c, k) => (k === 1 ? c.replace("Choice", BETA + "Choice") : c)), ...(i === 4 ? {} : { why, whyHtml: why.map((w) => w.replace("Because", "<strong>Because</strong>")) }), answer: (i + 1) % 4, hint: "Look again.", explain: `The first sentence of ${name}. The second one follows.`, explainHtml: `The <em>first</em> sentence of ${name}. The second one follows.` };
+  return { id: skillId + ":v1", variantId: "v1", skillId, courseId: "iv2sls", type: "quiz", title: name, prompt: `Case ${i + 1}: what is β̂ here?`, promptHtml: `Case ${i + 1}: <em>what</em> is ${BETA}${i === 3 ? ", then," : ""} here<img src="https://elsewhere.test/i.png" onerror="window.__bad=1"><script>window.__bad=1</script><a href="javascript:window.__bad=1" onclick="window.__bad=1">?</a>${i === 2 ? '</p><div class="tablewrap" style="position:fixed"><table><thead><tr><th scope="col">z</th><th scope="col">b</th><th scope="col">F</th></tr></thead><tbody><tr><th scope="row">rain</th><td>1</td><td class="is-right q-you">9</td></tr></tbody></table></div><pre><code>coef 1\nse 2</code></pre><p>' : ""}`, choices, choicesHtml: choices.map((c, k) => (k === 1 ? c.replace("Choice", BETA + "Choice") : c)), ...(i === 4 ? {} : { why, whyHtml: why.map((w) => w.replace("Because", "<strong>Because</strong>")) }), answer: (i + 1) % 4, hint: "Look again.", explain: `The first sentence of ${name}. The second one follows.`, explainHtml: `The <em>first</em> sentence of ${name}. The second one follows.` };
 });
 
 let browser;
@@ -131,12 +134,21 @@ const STEPS = {
     }
     await page.getByRole("heading", { name: "83% correct" }).waitFor(); assert.equal(right, 5); assert.equal(await page.locator(".q-back-on li").count(), 3); assert.match(await page.locator(".q-back-on").textContent(), /level 0 to 2 of 5/); await page.locator(".q-pic--sky .sky-cv").waitFor(); assert.deepEqual(errors, []); await close();
   },
+  async turn(edits) {
+    const { page, errors, close } = await open("/lab/challenge/", { edits, motion: true }), press = "document.querySelector(\".review-form button[type='submit']\")"; await page.locator("#challengePosition").waitFor();
+    await page.keyboard.press("1"); await page.keyboard.press("Enter"); await page.waitForFunction(`document.querySelector("#challengeFeedback:not([hidden])") && !${press}.disabled`);
+    const saved = () => page.evaluate(() => { const note = document.querySelector("#challengeFeedback .q-note"), head = document.querySelector(".q-save"), stands = (n) => n.getBoundingClientRect().width > 2; return [note.textContent, stands(note), head.textContent, stands(head)]; });
+    assert.deepEqual(await saved(), ["Saved on this device.", false, "Saved on this device", true], "a large screen says twice where an answer was saved"); await page.setViewportSize({ width: PHONE[0], height: PHONE[1] }); assert.deepEqual(await saved(), ["Saved on this device.", true, "Saved on this device", false], "a phone does not say where an answer was saved");
+    const now = await page.evaluate(`(() => { ${press}.click(); const old = document.querySelector(".q-ghost"); return { stands: document.querySelector("#challengePosition").textContent, forms: document.querySelectorAll(".review-form").length, taken: document.querySelectorAll(".review-form input:checked").length, old: old && [old.inert, old.getAttribute("aria-hidden"), old.querySelectorAll("[id], [name]").length, old.textContent.length > 20] }; })()`);
+    assert.deepEqual(now, { stands: "Question 2 of 6", forms: 1, taken: 0, old: [true, "true", 0, true] }, "the next question does not stand at once"); await page.waitForFunction(() => !document.querySelector(".q-ghost")); await page.keyboard.press("2"); assert.deepEqual((await film(page)).checked, ["1"]);
+    assert.deepEqual(errors, []); await close();
+  },
   async reasons(edits) {
     const { page, asked, errors, close } = await open("/lab/challenge/?course=iv2sls", { edits, banks: { "challenge-bank": { schemaVersion: 1, items: RICH, glyphs: OUTLINES } } }), text = (q) => page.locator(q).evaluateAll((all) => all.map((n) => n.textContent)); let held = null;
     for (const [i, item] of RICH.entries()) {
       await page.waitForFunction((want) => document.querySelector("#challengePosition")?.textContent === want, `Question ${i + 1} of ${RICH.length}`);
-      const set = await page.evaluate(() => { const own = document.querySelector(".q-line .mx"), use = own.querySelector("use"), r = own.getBoundingClientRect(), line = document.querySelector(".q-line"); return { said: own.getAttribute("aria-label"), role: own.getAttribute("role"), outline: document.querySelector(use.getAttribute("href"))?.getAttribute("d"), em: r.width / parseFloat(getComputedStyle(line).fontSize), place: getComputedStyle(own).position, words: line.textContent, tags: [...document.querySelectorAll(".q-film :is(img, a[href^='javascript'], script, iframe, style)")].length, on: [...document.querySelectorAll(".q-line *")].some((n) => [...n.attributes].some((a) => /^on|^srcset$/.test(a.name))), row: document.querySelectorAll(".q-row .mx").length }; });
-      assert.equal(set.said, "beta hat"); assert.equal(set.role, "img"); assert.equal(set.outline, OUTLINES["mI-beta"], "a formula has no outline"); assert(Math.abs(set.em - 1.5) < 0.06, "a formula of another size: " + set.em); assert.equal(set.place, "static", "a question can lay itself over the page"); assert.equal(set.words, item.promptHtml.replace(/<script.*?<\/script>/g, "").replace(/<[^>]*>/g, ""), "the words of a question changed"); assert.equal(set.tags, 0); assert.equal(set.on, false); assert.equal(set.row, 1);
+      const set = await page.evaluate(() => { const own = document.querySelector(".q-line .mx"), use = own.querySelector("use"), r = own.getBoundingClientRect(), line = document.querySelector(".q-line"); return { said: own.getAttribute("aria-label"), role: own.getAttribute("role"), outline: document.querySelector(use.getAttribute("href"))?.getAttribute("d"), em: r.width / parseFloat(getComputedStyle(line).fontSize), place: getComputedStyle(own).position, words: line.textContent, tags: [...document.querySelectorAll(".q-film :is(img, a[href^='javascript'], script, iframe, style)")].length, on: [...document.querySelectorAll(".q-line *")].some((n) => [...n.attributes].some((a) => /^on|^srcset$/.test(a.name))), row: document.querySelectorAll(".q-row .mx").length, end: [...document.querySelectorAll(".q-line .mx-end")].map((n) => n.textContent + getComputedStyle(n).whiteSpace) }; });
+      assert.equal(set.said, "beta hat"); assert.equal(set.role, "img"); assert.equal(set.outline, OUTLINES["mI-beta"], "a formula has no outline"); assert(Math.abs(set.em - 1.5) < 0.06, "a formula of another size: " + set.em); assert.equal(set.place, "static", "a question can lay itself over the page"); assert.equal(set.words, item.promptHtml.replace(/<script.*?<\/script>/g, "").replace(/<[^>]*>/g, ""), "the words of a question changed"); assert.equal(set.tags, 0); assert.equal(set.on, false); assert.equal(set.row, 1); assert.deepEqual(set.end, i === 3 ? [",nowrap"] : [], "a formula lets go of the comma after it");
       if (i === 2) held = await page.evaluate(() => { const t = document.querySelector(".q-line .q-table table"), p = document.querySelector(".q-line pre code"); return [t.rows.length, t.rows[0].cells.length, p.textContent.split("\n").length - 1, t.rows[0].cells[0].scope, t.rows[1].cells[0].scope, t.rows[1].cells[2].className]; });
       const taken = i % 2 ? item.answer : (item.answer + 1) % 4; await page.keyboard.press(String(taken + 1)); await page.keyboard.press("Enter"); await page.locator(`#challengeFeedback.${i % 2 ? "is-correct" : "is-incorrect"}`).waitFor();
       assert.deepEqual(await text(".q-because"), !item.why ? [] : [...(i % 2 ? [] : ["Your answer: " + item.why[taken]]), "The right answer: " + item.why[item.answer]], "the reason of the choice taken comes first, then the right one's"); assert.equal(await page.locator(".q-row:visible").count(), !item.why ? 4 : i % 2 ? 1 : 2);
@@ -190,6 +202,14 @@ const STEPS = {
     }
     assert.deepEqual(errors, []); await close();
   },
+  async clean(edits) {
+    const audit = async (page, what) => { if (!(await page.evaluate(() => !!window.axe))) await page.evaluate(AXE); const found = await page.evaluate(async () => (await window.axe.run(document, { resultTypes: ["violations"] })).violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(" | ")}`)); assert.deepEqual(found, [], what + " fails the audit"); };
+    for (const size of [DESK, PHONE]) {
+      const a = await open("/lab/placement/", { size, edits }), at = " at " + size[0]; await audit(a.page, "the cover" + at); await begin(a.page); await audit(a.page, "a question" + at);
+      for (const [i, q] of PLACEMENT.entries()) { if (i === 2 || i === 4) await audit(a.page, "question " + (i + 1) + at); await answer(a.page, q, i % 3 !== 1); if (i < 14) await question(a.page, i + 2); } await a.page.getByRole("heading", { name: "Applied practitioner", exact: true }).waitFor(); await a.page.locator(".q-pic--sky[data-lit]").waitFor(); await audit(a.page, "the result" + at); await a.close();
+      const b = await open("/lab/challenge/?course=iv2sls", { size, edits, banks: { "challenge-bank": { schemaVersion: 1, items: RICH, glyphs: OUTLINES } } }); await b.page.locator("#challengePosition").waitFor(); await b.page.keyboard.press("1"); await b.page.keyboard.press("Enter"); await b.page.locator("#challengeFeedback.is-incorrect, #challengeFeedback.is-correct").waitFor(); await audit(b.page, "a marked answer" + at); await b.close();
+    }
+  },
   async bare(edits) {
     for (const missing of [["/quiz-art.js"], ["/quiz.js"], ["/flows-light.js"], ["/lab-sky.js"]]) {
       const { page, close } = await open("/lab/placement/", { missing, edits, size: PHONE }); await begin(page);
@@ -214,6 +234,9 @@ const PLANTED = [
   ["a missed question looks like a clean one", "review", { "lab-review.js": [["(state.missed.has(item.id) ? \"off\" : \"on\")", "\"on\""]] }],
   ["a phone keeps every row", "review", { "site-quiz.css": [[".is-marked .q-row:not(.is-right, .is-miss) { display: none; }", ""]] }],
   ["a challenge that marks the chosen row right", "challenge", { "challenge.js": [["row.classList.toggle(\"is-right\", index === item.answer);", "row.classList.toggle(\"is-right\", index === Number(selected.value));"]] }],
+  ["a question that waits for the old one to leave", "turn", { "challenge.js": [["{ state.index++; render(); }", "{ state.index++; setTimeout(render, 120); }"]] }],
+  ["an old question that keeps its names", "turn", { "quiz.js": [["for (const name of [\"id\", \"name\", ", "for (const name of ["]] }],
+  ["where it was saved, said twice", "turn", { "site-quiz.css": [[".q-why .q-note.is-said { position: absolute;", ".q-why .q-note.is-never { position: absolute;"]] }],
   ["a question written into the page as it comes", "reasons", { "quiz.js": [["    copy(made.content, host);", "    host.innerHTML = html;"]] }],
   ["formulas without their outlines", "reasons", { "challenge.js": [["      if (quiz) parts.forEach((part) => quiz.glyphs(part.glyphs));\n", ""]] }],
   ["the right one's reason first", "reasons", { "quiz.js": [["\"The right answer: \")].filter(Boolean);", "\"The right answer: \")].reverse().filter(Boolean);"]] }],
@@ -222,6 +245,8 @@ const PLANTED = [
   ["a wrong try that hears why the right one is right", "nudge", { "lab-review.js": [["const nudge = reasons(item, taken, -1);", "const nudge = reasons(item, taken, item.answer);"]] }],
   ["every course for one course", "courses", { "challenge.js": [["whole.courses.filter((id) => wanted.has(id))", "whole.courses"]] }],
   ["a review that fetches all it might ever ask", "courses", { "lab-review.js": [["if (due) met = met.filter((id) => due.has(id));", "void due;"]] }],
+  ["a field without a name", "clean", { "placement.js": [["    input.setAttribute(\"aria-label\", question.type === \"numeric\" ? \"Numeric answer\" : \"Answer for the blank\");\n", ""]] }],
+  ["a comma that falls off its formula", "reasons", { "quiz.js": [["      if (!tail) continue;", "      if (tail || !tail) continue;"]] }],
   ["no picture without WebGL2", "light", { "quiz.js": [["      if (!S.lamp) return null;", "      if (!S.lamp || !S.lamp.live) return null;"]] }],
   ["a lost light that never returns", "light", { "quiz.js": [["setTimeout(renew, 0); } });", "void renew; } });"]] }],
   ["a row wider than a phone", "layout", { "site-quiz.css": [[".q-rows { min-width: 0;", ".q-rows { min-width: 460px;"]] }],

@@ -70,7 +70,7 @@
     host.hidden = false;
     host.className = "q-why review-feedback is-new is-" + kind;
     host.replaceChildren(el("strong", "", title), ...lines);
-    if (note) host.append(el("p", "q-note review-feedback__save", note));
+    if (note) { const at = el("p", "q-note review-feedback__save", note); host.append(at); if (quiz) quiz.kept(app, at, note); }
     host.focus({ preventScroll: true });
     if (quiz) quiz.reveal(host);
   }
@@ -114,6 +114,7 @@
     help.dataset.plain = "";
     actions.append(submit, help);
     form.append(words, picture, answers, actions);
+    if (film) quiz.fade(app);
     live.replaceChildren(top(), form);
     mode(true);
     if (film) film.show(quiz.art.specFor(item));
@@ -131,7 +132,7 @@
     });
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
-      if (answered) { if (!submit.disabled) { submit.disabled = true; state.index++; if (quiz && state.index < state.items.length) quiz.turn(form, render); else render(); } return; }
+      if (answered) { if (!submit.disabled) { state.index++; render(); } return; }
       const selected = form.querySelector('input[name="answer"]:checked');
       if (!selected) { why(feedback, "hint", "Choose an answer first.", []); return; }
       answered = true;
@@ -155,7 +156,8 @@
       if (quiz) quiz.reveal(feedback);
       const result = window.Auth?.recordSkillAttempt ? await window.Auth.recordSkillAttempt(item.skillId, item.id, { correct, hinted }) : null;
       if (!form.isConnected) return;
-      feedback.querySelector(".q-note").textContent = result?.synced ? "Saved to your account." : "Saved on this device.";
+      const note = feedback.querySelector(".q-note"), where = result?.synced ? "Saved to your account." : "Saved on this device.";
+      if (quiz) quiz.kept(app, note, where); else note.textContent = where;
       submit.disabled = false;
       submit.textContent = state.index === state.items.length - 1 ? "See results" : "Next question";
     });
