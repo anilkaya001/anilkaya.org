@@ -114,7 +114,7 @@ export function compareBy(world, sort, i, j) {
   return i - j;
 }
 
-export function nearly(world, filters, sort, share = 0.05) {
+export function nearly(world, filters, sort, share = answer(world, filters).pass.length ? 0.1 : 1) {
   const { u, cells } = world, sets = filters.map((f) => passes(world, f)), out = [];
   for (let i = 0; i < u.t.length; i++) {
     const lost = filters.map((_, j) => j).filter((j) => !sets[j].has(i)), f = filters[lost[0]], col = lost.length === 1 && f.k ? cells[f.k] : null;

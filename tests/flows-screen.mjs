@@ -314,7 +314,8 @@ const PLANTS = [
   ["names of the same value stand between it and the limit", { "flows-screen.js": [["low - last : first - high", "low - first : first - high"]] }],
   ["names of the same value stand between it and an upper limit", { "flows-screen.js": [["low - last : first - high", "low - last : last - high"]] }],
   ["a crowd at one value is nearly in", { "flows-screen.js": [["(between + (last - first) / 2) / c.n", "between / c.n"]] }],
-  ["a name far from the limit is nearly in", { "flows-screen.js": [["if (far <= NEAR_SHARE) out.push", "if (far <= 2 * NEAR_SHARE) out.push"]] }],
+  ["a name far from the limit is nearly in", { "flows-screen.js": [["run.n ? NEAR_SHARE : 1", "run.n ? 2 * NEAR_SHARE : 1"]] }],
+  ["when no name passes only the close ones are told", { "flows-screen.js": [["run.n ? NEAR_SHARE : 1", "NEAR_SHARE"]] }],
   ["names equally near lose the list's order", { "flows-screen.js": [["a.far - b.far || stands[a.i] - stands[b.i]", "a.far - b.far || a.i - b.i"]] }],
   ["the last word of names is cut", { "flows-screen.js": [["for (let w = 0, i = 0; i < n; w++) {", "for (let w = 0, i = 0; i + 1 < n; w++) {"]] }],
 ];

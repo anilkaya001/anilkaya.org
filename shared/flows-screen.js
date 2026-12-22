@@ -6,7 +6,7 @@ export const ABSENT = STRIDE - 1;
 export const NO_SECTOR = 255;
 export const CLOSEST = 5;
 export const UNDATED_SESSIONS = 40;
-export const NEAR_SHARE = 0.05;
+export const NEAR_SHARE = 0.1;
 
 const EPS = 1e-6, TIE = 1 + 1e-12;
 const whole = (x) => (x < 0 ? -Math.round(-x) : Math.round(x)) + 0;
@@ -331,7 +331,7 @@ const below = (sorted, v) => { let a = 0, b = sorted.length; while (a < b) { con
 const upTo = (sorted, v) => { let a = 0, b = sorted.length; while (a < b) { const m = (a + b) >> 1; if (sorted[m] <= v) a = m + 1; else b = m; } return a; };
 
 export function nearlyIn(S, run, filters, order) {
-  const W = S.words, stands = new Uint16Array(S.n), out = [];
+  const W = S.words, reach = run.n ? NEAR_SHARE : 1, stands = new Uint16Array(S.n), out = [];
   for (let at = 0; at < order.length; at++) stands[order[at]] = at;
   for (let j = 0; j < run.live; j++) {
     const b = run.bounds[j];
@@ -341,7 +341,7 @@ export function nearlyIn(S, run, filters, order) {
       const i = run.spare[q], v = c.cells[i];
       if (v !== v || (v >= b.lo && v <= b.hi)) continue;
       const first = below(c.sorted, v), last = upTo(c.sorted, v), between = v < b.lo ? low - last : first - high, far = (between + (last - first) / 2) / c.n;
-      if (far <= NEAR_SHARE) out.push({ i, j, between, far });
+      if (far <= reach) out.push({ i, j, between, far });
     }
   }
   return out.sort((a, b) => a.far - b.far || stands[a.i] - stands[b.i]);

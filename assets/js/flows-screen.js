@@ -624,7 +624,9 @@
     seat();
   });
   $("scSheetX").addEventListener("click", () => $("scSheet").close());
-  $("scSheet").addEventListener("click", (e) => { if (e.target === $("scSheet")) $("scSheet").close(); });
+  let began = null;
+  $("scSheet").addEventListener("pointerdown", (e) => { began = e.target; });
+  $("scSheet").addEventListener("click", (e) => { if (e.target === e.currentTarget && began === e.target) e.currentTarget.close(); });
   $("scMeas").addEventListener("click", () => openSheet("rail", "Measures"));
   $("scCount").addEventListener("click", () => { if (!ctx.S) return; if (state.focus >= 0) focus(-1); if (!beside) openSheet("peek", ""); });
   function peek(force) {
@@ -661,7 +663,7 @@
     { title: "Filters", lines: ["The plus counts the names a filter alone keeps out.", "Press its words to change it."] },
     { title: "Histograms", lines: ["Grey is every name. The white part passes every other filter.", "Bar height follows the square root. The end bars hold all beyond.", "The outlined bar counts names with no value."] },
     { title: "Scatter", lines: ["A light is a name, sized by market value.", "Drag across it to set both limits."] },
-    { title: "Table and quick look", lines: ["The line under a figure is its place among all names.", "Nearly in holds names one filter short, within 5% of names.", "The light is the name, the bar is the set\u2019s median.", "Shift-click a second heading to sort by both."] },
+    { title: "Table and quick look", lines: ["The line under a figure is its place among all names.", "Nearly in holds names one filter short, within 10% of names.", "The light is the name, the bar is the set\u2019s median.", "Shift-click a second heading to sort by both."] },
     { title: "Dealers", lines: [...new Set(dealers.map((m) => m.note))].map((x, j) => (j ? "Delta and vanna: " + x[0].toLowerCase() + x.slice(1) : x)) },
     { title: "Words", lines: ["Ranges, ranks, sectors and names, joined with commas.", "A word it does not know refuses its whole clause."] },
     { title: "Keys", lines: ["Slash types, arrows move, Enter opens, Space peeks."] },

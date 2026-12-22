@@ -12,7 +12,7 @@
   K.parts.table = (ctx) => {
     const table = ctx.$("scT"), head = ctx.$("scHead"), body = ctx.$("scRows"), bar = head.parentElement;
     const pool = [], marks = new Map(), also = [], alsoHead = h("tr"), alsoRows = h("tbody"), alsoT = h("table", { class: "sc-t" }, h("thead", { class: "visually-hidden" }, alsoHead), alsoRows);
-    const near = h("section", { class: "sc-near", "aria-label": "Nearly in", hidden: "" }, h("h2", { class: "sc-gt" }, "Nearly in", h("small", null, "one filter short, nearest first")), alsoT), main = table.parentElement, both = [table, alsoT];
+    const near = h("section", { class: "sc-near", "aria-label": "Nearly in", hidden: "" }, h("h2", { class: "sc-gt" }, document.createTextNode(""), h("small")), alsoT), main = table.parentElement, both = [table, alsoT];
     let cols = [], sig = "", rows = new Uint16Array(0), tall = 28, version = 0, still = 0, wide = 0, high = 0, seen = 0, tail = -1, phone = false;
 
     const markOf = (t) => {
@@ -150,7 +150,11 @@
     function short() {
       const lead = rows.length ? rows.length * tall : NEAR.lead, room = Math.floor((high - lead - NEAR.head) / tall), list = ctx.S && room >= NEAR.least ? ctx.nearly().slice(0, room) : [], on = list.length > 0;
       if (near.hidden === on) { near.hidden = !on; main.toggleAttribute("data-near", on); }
-      if (on) near.style.top = body.offsetTop + lead + "px";
+      if (on) {
+        near.style.top = body.offsetTop + lead + "px";
+        put(near.firstChild.firstChild, rows.length ? "Nearly in" : "Nearest");
+        near.firstChild.lastChild.textContent = rows.length ? "one filter short, nearest first" : "one filter short";
+      }
       while (also.length < list.length) { const tr = h("tr", null, ...cols.map(plain)); tr._i = -1; also.push(tr); alsoRows.append(tr); }
       also.forEach((tr, at) => {
         const x = list[at], key = x ? x.i + ":" + x.j + ":" + x.between + ":" + version : "";

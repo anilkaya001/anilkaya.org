@@ -532,6 +532,23 @@ async function look(o) {
   return finish(b, lean);
 }
 
+async function hands(o) {
+  const b = book(), slow = { "/api/flows/lk": () => new Promise((done) => setTimeout(() => done({ body: WORLD.strips, headers: freshHeaders("live") }), 900)) };
+  const p = await openPage(o, { hash: "q=" + encodeURIComponent("IV percentile under 60"), answers: slow, settle: false });
+  await p.until(() => p.rows().length > 3 && !p.$$(".sc-m[data-late=\"wait\"]").length, "the names", b);
+  p.$("#scT").focus();
+  p.key("ArrowDown", "#scT");
+  await p.until(() => p.$$("#scPeek .sc-kb").length || /No name moves/.test(p.txt("#scPeek .sc-pm")), "the related names", b);
+  const link = p.$("#scPeek .sc-do a"), price = p.txt("#scPeek .sc-pp");
+  link.focus();
+  await p.until(() => p.txt("#scPeek .sc-pp") !== price, "the live price beside the close", b);
+  b.same([p.$("#scPeek .sc-do a") === link, p.doc.activeElement === link], [true, true], "a live price that lands leaves the buttons where they are, and the keyboard on them");
+  p.press('#scHead [data-k="ivp"]');
+  await p.still();
+  b.same([p.$("#scPeek .sc-do a") === link, p.names(1)[0] !== link.textContent.replace("Open ", "")], [true, true], "and so does another order of the list");
+  return finish(b, p);
+}
+
 async function since(o) {
   const b = book(), text = "IV percentile under 40, Up at least 0.5%", want = sinceText(text), p = await openPage(o), named = NAMED_SCREENS.find((s) => s.id === "cheap");
   p.type(text);
@@ -760,6 +777,15 @@ async function phone(o) {
   p.press("#scRows tr .c-m");
   await p.still();
   b.must(sheet() && p.txt("#scSheetC") === "", "a tap on a row opens its quick look, with no count over the price");
+  const veil = p.$("#scSheet"), press = (from, to) => { from.dispatchEvent(new Ev("pointerdown", { bubbles: true, clientX: 9, clientY: 9 })); to.dispatchEvent(new Ev("click", { bubbles: true })); };
+  press(p.$("#scSheet .sc-pp"), veil);
+  await p.still();
+  b.must(sheet(), "a press that began on the quick look and ended beside it leaves it open");
+  press(veil, veil);
+  await p.until(() => !sheet(), "a press beside the sheet closing it", b);
+  await wait(40);
+  p.press("#scRows tr .c-m");
+  await p.still();
   p.press("#scSheetX");
   await p.until(() => !sheet(), "the cross closing the sheet", b);
   await wait(40);
@@ -834,7 +860,7 @@ async function nearby(o) {
     const own = namesOf(q).length, fits = roomOf(own ? own * tall : 128), list = fits >= 3 ? told(q, fits) : [];
     b.same([names(p), p.$(".sc-near").hidden], [list, !list.length], `${q}: ${own} pass, ${near(q).length} nearly`);
   }
-  b.must(!p.$("#scNone").hidden && p.$(".sc-main").hasAttribute("data-near"), "when no name passes, those that nearly do stand under the message");
+  b.must(!p.$("#scNone").hidden && p.$(".sc-main").hasAttribute("data-near") && rows(p).length > 1 && p.txt(".sc-near h2") === "Nearestone filter short", "when no name passes the nearest stand under the message, however far, and are called that");
   finish(b, p);
   const ask = "Report within 5 sessions, IV percentile under 50", hand = await openPage(o, { size: [390, 844], touch: true, hash: "q=" + encodeURIComponent(ask) }), g = filtersOf(ask), close = near(ask).slice(0, roomOf(namesOf(ask).length * 52, 560, 52));
   await hand.still();
@@ -892,4 +918,4 @@ async function lights(o) {
   return finish(b, p);
 }
 
-export const WALKS = Object.freeze({ hostile, rest, words, doors, address, sorting, brush, keys, bars, table, look, lights, since, extras, live, states, menus, phone, nearby });
+export const WALKS = Object.freeze({ hostile, rest, words, doors, address, sorting, brush, keys, bars, table, look, lights, since, extras, live, states, menus, phone, nearby, hands });

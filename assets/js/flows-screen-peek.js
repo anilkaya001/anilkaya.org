@@ -18,6 +18,7 @@
     const top = h("div", { class: "sc-ph" }), more = h("div", { class: "sc-pm" }), list = h("div", { class: "sc-pl", tabindex: "0", role: "group", "aria-label": "Every measure" });
     const rest = h("div", { class: "sc-pl sc-rest", hidden: "" });
     const node = h("div", { class: "sc-pk" }, top, more, list, rest);
+    const kept = { head: null, body: null };
     let drawn = "", was = "";
     const set = { h: h("h2", { id: "scPkT" }, " "), p: h("p", null, " "), key: null };
     set.el = h("div", { class: "sc-pt" }, set.h, set.p);
@@ -56,18 +57,21 @@
 
     function name(i) {
       const { S } = ctx, t = S.t[i], day = K.columnOf(S, "chg").cells[i], lost = K.failing(S, ctx.run, i).map((j) => K.printFilter(ctx.filters()[j]));
-      top.replaceChildren(
+      const { now, said } = ctx.liveSaid(), head = JSON.stringify([t, ctx.company(i), ctx.sector(i), ctx.text("px", i), ctx.text("chg", i), ctx.day(), ctx.onLive(), now, said, ctx.liveOf(t)]), body = JSON.stringify([t, lost, ctx.linkState, ctx.nameMark, Boolean(kinOf(i)), ctx.peekShown(), ROOM.matches]);
+      if (head !== kept.head) top.replaceChildren(
         UI.asset ? UI.asset.mark(t, { size: 28 }) : "",
         h("div", { class: "sc-pt" }, h("h2", { id: "scPkT" }, t), h("p", null, [ctx.company(i), ctx.sector(i)].filter(Boolean).join(", "))),
         h("div", { class: "sc-pp" }, h("p", null, h("b", null, ctx.text("px", i) === "\u2014" ? "\u2014" : "$" + ctx.text("px", i)), h("span", { "data-tone": tone(day), title: "Day change, " + ctx.day() }, day === day ? ctx.text("chg", i) : "\u2014")), later(t) || ""),
       );
-      more.replaceChildren(...[
+      if (body !== kept.body) more.replaceChildren(...[
         lost.length ? h("p", { class: "sc-pn sc-lost" }, "Fails " + lost.join("; ")) : null,
         near(i),
         h("div", { class: "sc-do" }, h("a", { class: "lx-btn", href: "/flows/ticker/?t=" + encodeURIComponent(t) }, `Open ${t}`),
           kinOf(i) ? h("button", { type: "button", class: "sc-link", title: `Show only names that move with ${t}`, onclick: () => ctx.add([{ kind: "near", t }]) }, "Names that move with it") : null,
           ctx.peekShown() ? h("button", { type: "button", class: "sc-link", onclick: () => ctx.focus(-1) }, "Back to the set") : null),
       ].filter(Boolean));
+      kept.head = head;
+      kept.body = body;
     }
 
     function none() {
@@ -120,7 +124,7 @@
       if (key === drawn) return;
       drawn = key;
       const of = i >= 0 ? "name" : !ctx.filters().length ? "rest" : ctx.run.n ? "set" : "none";
-      if (of !== was) { was = node.dataset.of = of; set.key = null; }
+      if (of !== was) { was = node.dataset.of = of; set.key = kept.head = kept.body = null; }
       hide(list, of === "rest" || of === "none");
       hide(rest, of !== "rest");
       if (of === "rest") { screens(); return; }
@@ -150,6 +154,6 @@
     }
 
     WIDE.addEventListener("change", () => { drawn = ""; paint(); });
-    return { node, paint, reset() { lines.clear(); drawn = ""; set.key = null; } };
+    return { node, paint, reset() { lines.clear(); drawn = ""; set.key = kept.head = kept.body = null; } };
   };
 })();
