@@ -147,6 +147,13 @@ async function seasons(o, p = PAY) {
     const r = rows.find((q) => q.t.parts.includes(f[0])) || {}, few = f[2] === null || f[2] === undefined;
     bad.is([(r.ak || {}).text, (r.a || {}).title], few ? [DASH, "Fewer than 8 years: no share is shown"] : [`${f[2]} of ${f[1]}`, `Up in ${f[2]} of ${f[1]} years: ${pct(f[3], 0)} to ${pct(f[4], 0)} at 95%`], f[0] + " prints its count and its interval");
   }
+  const enough = src.filter((f) => f[2] !== null && f[2] !== undefined), years = enough.map((f) => f[1]), n = [...new Set(years)].sort((a, b) => years.filter((x) => x === b).length - years.filter((x) => x === a).length || b - a)[0], bin = (f) => Math.round(f[2] / f[1] * n), pile = await o.page.evaluate(() => { const g = document.querySelector("#mcSeaB .mc-luck svg g"); return g ? [...g.querySelectorAll("text")].map((t) => ({ t: t.textContent, x: Number(t.getAttribute("x")), y: Number(t.getAttribute("y")) })) : null; });
+  if (enough.length > 2) {
+    const mid = pile.find((q) => q.t === "half the years"), own = enough.map((f) => ({ f, q: pile.find((q) => q.t === f[0]) })), far = own.filter((e) => e.q).sort((a, b) => Math.abs(bin(b.f) - n / 2) - Math.abs(bin(a.f) - n / 2))[0], unit = (far.q.x - mid.x) / (bin(far.f) - n / 2);
+    bad.that(own.every((e) => e.q), "every fund with enough years stands in the pile");
+    bad.that(unit > 0 && own.every((e) => e.q && Math.abs(e.q.x - mid.x - (bin(e.f) - n / 2) * unit) < 0.7), "each at its own share of the years: " + own.map((e) => e.f[0] + " " + (e.q ? ((e.q.x - mid.x) / unit + n / 2).toFixed(2) : "none") + "/" + bin(e.f)).join(", "));
+    bad.that(own.every((e) => own.every((q) => q === e || !q.q || !e.q || bin(q.f) !== bin(e.f) || Math.abs(q.q.y - e.q.y) > 10)), "and none on top of another");
+  }
   const geo = await o.page.evaluate(() => [...document.querySelectorAll('#mcSeaB .lx-tr:not(.lx-th)')].map((r) => { const n = r.querySelector('[data-k="a"]'), svg = n.querySelector("svg"); return { t: r.querySelector(".lx-tk").textContent, w: Number(svg.getAttribute("width")), at: [...svg.querySelectorAll("circle")].map((c) => Number(c.getAttribute("cx"))).pop(), ends: [...svg.querySelectorAll("path")].map((q) => q.getAttribute("d")).filter((d) => /^M[\d.]+ [\d.]+H/.test(d) && !/^M0 /.test(d)).map((d) => d.match(/^M([\d.]+) [\d.]+H([\d.]+)/).slice(1).map(Number))[0] }; }));
   for (const g of geo) {
     const f = src.find((q) => q[0] === g.t);
@@ -401,6 +408,7 @@ const PLANTS = [
   ["contracts with no side counted as sold", HOLD.markets, { [VIEWS]: [["const side = b.buy[1] + b.sell[1];", "const side = b.buy[1] + b.sell[1] + b.none[1] + b.crossed[1];"]] }],
   ["a settlement with no day", HOLD.markets, { [VIEWS]: [['"settled " + ', '"" && "settled " + ']] }],
   ["an interval drawn on its share alone", HOLD.seasons, { [VIEWS]: [["`M${f1(X(d.lo))} ${y}H${f1(X(d.hi))}M${f1(X(d.lo))}", "`M${f1(at)} ${y}H${f1(at)}M${f1(X(d.lo))}"]] }],
+  ["a name one year from its own count", HOLD.seasons, { [VIEWS]: [["const k = at(r), up = held.get(k) || 0", "const k = at(r) + 1, up = held.get(k) || 0"]] }],
   ["a coin flip counted as a season", HOLD.seasons, { [PAGE]: [["r[3] > 0.5 || r[4] < 0.5", "r[2] / r[1] > 0.5"]] }],
   ["a gap bridged", HOLD.gaps, { [HELP]: [["for (const part of runs(pts)) {", "for (const part of [pts.filter(Boolean)]) {"]] }],
   ["a failed read worded as unpublished", [{ answer: CASES[500] }, "overview", failed], { [PAGE]: [["S.bad = !m.body || m.body.status === \"unreadable\";", "S.bad = false;"]] }],

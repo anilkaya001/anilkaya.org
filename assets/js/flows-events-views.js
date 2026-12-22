@@ -273,7 +273,7 @@
     cutAt = splits();
     if (!cutAt) { split = null; host.replaceChildren(); return B.absent(host, "Too few past reports are stored to split."); }
     if (!split) split = T.table(host, {
-      label: "Share of past reports that moved more than implied, by group", key: (r) => r.key, fill: [22, 30], said: splitSaid,
+      label: "Share of past reports that moved more than implied, by group", key: (r) => r.key, fill: [22, 44], said: splitSaid,
       cols: () => [
         { k: "s", t: "Group", l: true, min: 116, w: "minmax(116px, 0.5fr)", f: (n, r) => put(n, r.name) },
         { k: "n", t: "Reports", min: 48, f: (n, r) => put(n, F.int(r.n)) },

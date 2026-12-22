@@ -30,10 +30,10 @@
     const off = (d) => (d.r.t === S.one ? 12 : 7), dots = rows.map((r, i) => ({ r, i, x: X(r.notional), y: Y(r.share) })), taken = dots.map((d) => [d.x - 5, d.y - 5, d.x + 5, d.y + 5]), hit = (b, own) => b[0] < gl || b[2] > W || b[1] < 0 || b[3] > H - foot || taken.some((q, k) => k !== own && b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]);
     for (const d of dots.slice().reverse()) { const on = d.r.t === S.one; point(g, d.x, d.y, { tone: "white", r: on ? 3.4 : 2.4, k: on ? 1 : clamp(1 - d.i / rows.length, 0.05, 0.8) }); if (on) s("circle", { class: "po-ring", cx: f1(d.x), cy: f1(d.y), r: 8 }, g); }
     for (const d of dots.slice().sort((a, b) => (b.r.t === S.one) - (a.r.t === S.one) || a.i - b.i)) {
-      const w = d.r.t.length * 7.4, at = [[1, 0], [-1, 0], [0, -1], [0, 1]].map(([sx, sy]) => (sy ? [d.x - w / 2, d.y + sy * 13 - 6, d.x + w / 2, d.y + sy * 13 + 6, "middle"] : [sx > 0 ? d.x + off(d) : d.x - off(d) - w, d.y - 6, sx > 0 ? d.x + off(d) + w : d.x - off(d), d.y + 6, sx > 0 ? "start" : "end"])).find((b) => !hit(b, d.i));
+      const said = d.i === 0 ? d.r.t + " " + F.pct(d.r.share, 0) : d.r.t, w = said.length * 7.4, at = [[1, 0], [-1, 0], [0, -1], [0, 1]].map(([sx, sy]) => (sy ? [d.x - w / 2, d.y + sy * 13 - 6, d.x + w / 2, d.y + sy * 13 + 6, "middle"] : [sx > 0 ? d.x + off(d) : d.x - off(d) - w, d.y - 6, sx > 0 ? d.x + off(d) + w : d.x - off(d), d.y + 6, sx > 0 ? "start" : "end"])).find((b) => !hit(b, d.i));
       if (!at) continue;
       taken.push(at.slice(0, 4));
-      s("text", { class: d.r.t === S.one ? "lx-tx-1" : d.i < 8 ? "lx-tx-2" : "lx-tx-3", x: f1(at[4] === "middle" ? d.x : at[4] === "start" ? at[0] : at[2]), y: f1((at[1] + at[3]) / 2 + 4), "text-anchor": at[4], text: d.r.t }, g);
+      s("text", { class: d.i === 0 ? "bx-n1" : d.r.t === S.one ? "lx-tx-1" : d.i < 8 ? "lx-tx-2" : "lx-tx-3", x: f1(at[4] === "middle" ? d.x : at[4] === "start" ? at[0] : at[2]), y: f1((at[1] + at[3]) / 2 + 4), "text-anchor": at[4], text: said }, g);
     }
     el.poAt = (px, py) => { let best = null; for (const d of dots) { const q = Math.hypot(d.x - px, d.y - py); if (q < 26 && (!best || q < best.q)) best = { q, d }; } return best ? best.d.r : null; };
   }
