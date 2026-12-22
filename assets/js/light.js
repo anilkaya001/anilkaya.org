@@ -74,14 +74,14 @@
   }
 
   const pdf = (x) => Math.exp(-0.5 * x * x) / Math.sqrt(TAU);
-  function cdf(x) {
-    if (x < 0) return 1 - cdf(-x);
-    if (x > 38) return 1;
-    if (x < 4) { let t = x, s = x; for (let k = 3; t > 1e-18 * s; k += 2) { t *= x * x / k; s += t; } return 0.5 + pdf(x) * s; }
+  function tail(x) {
+    if (x < 0) return 1 - tail(-x);
+    if (x < 3) { let t = x, s = x; for (let k = 3; t > 1e-18 * s; k += 2) { t *= x * x / k; s += t; } return 0.5 - pdf(x) * s; }
     let c = x;
-    for (let k = 90; k > 0; k--) c = x + k / c;
-    return 1 - pdf(x) / c;
+    for (let k = 160; k > 0; k--) c = x + k / c;
+    return pdf(x) / c;
   }
+  const cdf = (x) => (x < 0 ? tail(-x) : 1 - tail(x));
   function tIn(t, df) {
     const u = Math.atan(Math.abs(t) / Math.sqrt(df)), c = Math.cos(u), s = Math.sin(u), odd = df % 2;
     let term = odd ? c : 1, sum = df === 1 ? 0 : term;
@@ -101,7 +101,7 @@
     if (k % 2 === 0) { term = 1; sum = 1; for (let j = 1; j < k / 2; j++) { term *= h / j; sum += term; } return Math.exp(-h) * sum; }
     term = Math.sqrt(h) / (Math.sqrt(Math.PI) / 2); sum = k > 1 ? term : 0;
     for (let j = 1; j < (k - 1) / 2; j++) { term *= h / (j + 0.5); sum += term; }
-    return 2 * (1 - cdf(Math.sqrt(x))) + Math.exp(-h) * sum;
+    return 2 * tail(Math.sqrt(x)) + Math.exp(-h) * sum;
   }
 
   const width = (v) => { const s = sorted(v), q = (quantile(s, 0.75, true) - quantile(s, 0.25, true)) / 1.34, d = sd(v); return 0.9 * (q > 0 ? Math.min(q, d) : d) * v.length ** -0.2; };
@@ -207,7 +207,7 @@
     }
     point(x, y, o = NONE) { return this.lit(x, y, x, y, o.r === undefined ? 2.2 : o.r, o); }
     beam(x0, y0, x1, y1, o = NONE) { return this.lit(x0, y0, x1, y1, o.w === undefined ? 1 : o.w, o); }
-    me(x, y, o = NONE) { this.as("me"); return this.mark(x, y, x, y, (o.r === undefined ? (this.box && this.box.phone ? 3 : 4.2) : o.r) * this.z, o.core === undefined ? 3 : o.core, o.glow === undefined ? 4 : o.glow, 1, TONE[o.tone] || 0, 0); }
+    me(x, y, o = NONE) { this.as("me"); return this.mark(x, y, x, y, (o.r === undefined ? (this.box && this.box.small ? 3 : 4.2) : o.r) * this.z, o.core === undefined ? 3 : o.core, o.glow === undefined ? 4 : o.glow, 1, TONE[o.tone] || 0, 0); }
     hairline(x0, y0, x1, y1, o = NONE) { return this.mark(x0, y0, x1, y1, 0.5, o.k === undefined ? 0.17 : o.k, 0, 0, TONE[o.tone] || 0, o.d || 0); }
     path(pts, o = NONE) {
       const flat = typeof pts[0] === "number", n = flat ? pts.length / 2 : pts.length, X = flat ? (i) => pts[2 * i] : (i) => pts[i][0], Y = flat ? (i) => pts[2 * i + 1] : (i) => pts[i][1];
@@ -221,7 +221,7 @@
       return this;
     }
     area(pts, y0, o = NONE) {
-      const gap = o.gap || (this.box && this.box.phone ? 2.6 : 4), n = pts.length, a = pts[0][0], b = a + (pts[n - 1][0] - a) * (o.upto === undefined ? 1 : clamp(o.upto, 0, 1)), m = Math.max(1, Math.floor((pts[n - 1][0] - a) / gap)), core = o.core === undefined ? 0.1 : o.core, glow = o.glow === undefined ? 0.03 : o.glow, tone = TONE[o.tone] || 0;
+      const gap = o.gap || (this.box && this.box.small ? 2.6 : 4), n = pts.length, a = pts[0][0], b = a + (pts[n - 1][0] - a) * (o.upto === undefined ? 1 : clamp(o.upto, 0, 1)), m = Math.max(1, Math.floor((pts[n - 1][0] - a) / gap)), core = o.core === undefined ? 0.1 : o.core, glow = o.glow === undefined ? 0.03 : o.glow, tone = TONE[o.tone] || 0;
       for (let j = 0, i = 0; j <= m; j++) {
         const x = a + (pts[n - 1][0] - a) * j / m;
         if (x > b + 1e-6) break;
@@ -378,13 +378,31 @@
     return s;
   }
 
-  const MATH = Object.freeze({ mean, variance, sd, sorted, quantile, line, solve, fit, pdf, cdf, tIn, tOut, chi2, width, density, pile, smooth });
+  const STROKE = Object.freeze({ start: 138, length: 45, tall: 18, turns: [[222, 9.4, 4.6], [-184, 20.4, 1.55], [220, 33, 6]] });
+  function letter(n = 260) {
+    const X = [0], Y = [0], ds = STROKE.length / n, rad = Math.PI / 180;
+    for (let i = 0; i < n; i++) { let a = STROKE.start; for (const [by, at, wide] of STROKE.turns) a += by * cdf(((i + 0.5) * ds - at) / wide); X.push(X[i] + ds * Math.cos(a * rad)); Y.push(Y[i] - ds * Math.sin(a * rad)); }
+    const x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y), k = STROKE.tall / (y1 - y0);
+    return X.map((x, i) => [(x - (x0 + x1) / 2) * k, (Y[i] - (y0 + y1) / 2) * k]);
+  }
+  let mark = null;
+  const END = Object.freeze({
+    id: "end", kind: "End", enter: 1700, hold: Infinity,
+    draw(p, s, box) {
+      if (!mark) mark = letter();
+      const k = Math.min(box.W * 0.62, box.H * 0.38, 420) / 24, cx = box.W / 2, cy = box.H * (box.phone ? 0.38 : 0.36), pts = mark.map(([x, y]) => [cx + x * k, cy + y * k]), e = pts[pts.length - 1];
+      p.as("letter", { lag: 0.5, curl: 0.5 }).path(pts, { w: Math.max(1.6, k * 0.26), core: 1.9, glow: 0.9, heat: 0.8 });
+      p.me(e[0], e[1], { r: Math.max(2.4, k * 0.42), glow: 2.4 });
+    },
+  });
+
+  const MATH = Object.freeze({ mean, variance, sd, sorted, quantile, line, solve, fit, pdf, cdf, tail, tIn, tOut, chi2, width, density, pile, smooth });
   const KIT = Object.freeze({ TONES, TONE, clamp, mix, ease, along, scatter, rng, math: MATH, eye, fixed, signed, pct });
 
   const IDEAS = Object.freeze([["foundations", "statistical-foundations-simulation-asymptotics", "Foundations"], ["ols", "ordinary-least-squares", "Ordinary least squares"], ["iv2sls", "instrumental-variables-2sls", "Instrumental variables"], ["did", "difference-in-differences", "Difference in differences"], ["panel", "panel-fixed-random-effects", "Panel data"], ["logit", "logit-probit", "Logit and probit"], ["gmm", "generalized-method-of-moments", "Method of moments"], ["mle", "maximum-likelihood-numerical-econometrics", "Maximum likelihood"], ["forecast", "univariate-time-series-forecasting", "Forecasting"], ["var", "vector-autoregression", "Vector autoregression"], ["coint", "cointegration-vecm-state-space", "Cointegration"], ["financial", "financial-econometrics-risk-factor-models", "Financial econometrics"]].map(([id, slug, title]) => Object.freeze({ id, slug, title, href: "/lab/" + slug + "/" })));
 
   if (typeof document === "undefined") {
-    globalThis.__LightTest = Object.freeze({ ...KIT, F, ROOM, Pen, Air, plan, settle, IDEAS, KIT });
+    globalThis.__LightTest = Object.freeze({ ...KIT, F, ROOM, Pen, Air, plan, settle, letter, END, IDEAS, KIT });
     return;
   }
 
@@ -651,7 +669,7 @@ void main() {
     g.globalCompositeOperation = "source-over";
   }
 
-  const boxOf = (W, H) => { const phone = W < 700; return { x: 0, y: 0, w: W, h: H, W, H, foot: H, phone, unit: phone ? 3.4 : W > 2000 ? 6 : 4.6, bare: false }; };
+  const boxOf = (W, H) => { const phone = W < 700; return { x: 0, y: 0, w: W, h: H, W, H, foot: H, phone, small: phone, unit: phone ? 3.4 : W > 2000 ? 6 : 4.6, bare: false }; };
 
   function pen(ctx, box) {
     if (ctx instanceof Pen) return ctx;
@@ -711,7 +729,7 @@ void main() {
         const tone = o.tone || "";
         if (tone !== e.tone) { if (tone) e.el.dataset.tone = tone; else delete e.el.dataset.tone; e.tone = tone; }
         if (!e.w) { e.w = e.el.offsetWidth; e.h = e.el.offsetHeight; }
-        const pad = box.phone ? 10 : 16, left = clamp(x - (o.align === "c" ? e.w / 2 : o.align === "r" ? e.w : 0), pad, Math.max(pad, box.W - pad - e.w)), top = y - (o.mid ? e.h / 2 : o.up ? e.h : 0), at = "translate(" + Math.round(left * 4) / 4 + "px," + Math.round(top * 4) / 4 + "px)";
+        const pad = box.small ? 8 : 16, left = clamp(x - (o.align === "c" ? e.w / 2 : o.align === "r" ? e.w : 0), pad, Math.max(pad, box.W - pad - e.w)), top = y - (o.mid ? e.h / 2 : o.up ? e.h : 0), at = "translate(" + Math.round(left * 4) / 4 + "px," + Math.round(top * 4) / 4 + "px)";
         if (at !== e.at) e.el.style.transform = e.at = at;
         const k = o.k === undefined ? 1 : Math.round(clamp(o.k, 0, 1) * 50) / 50;
         if (k !== e.k) { e.el.style.setProperty("--k", k); e.k = k; }
@@ -737,13 +755,13 @@ void main() {
       this.hand = how === "cut" ? null : plan(old, this.finish(i, box, null).pen);
       if (how !== "fly") this.air.clear();
     }
-    frame(ms, now) {
-      this.s = settle(this.film, this.pic, dataOf(this.film), ms, this.own);
+    frame(ms, now, story = ms) {
+      this.s = settle(this.film, this.pic, dataOf(this.film), story, this.own);
       this.pen.start(this.box);
       this.pic.draw(this.pen, this.s, this.box);
       const live = this.air.take(this.pen, this.hand, ms / 1000, this.enter / 1000, now);
       if (this.hand && !live && ms >= this.enter) this.hand = null;
-      return live || ms < this.until;
+      return live || story < this.until;
     }
     hold(v) { const t = this.pic.touch, next = typeof v === "object" ? v : { [t.key]: v }; this.own = Object.assign({}, this.own); for (const k of Object.keys(next)) { const lim = t.limits ? t.limits[k] : [t.min, t.max]; this.own[k] = lim ? clamp(next[k], lim[0], lim[1]) : next[k]; } this.back = null; }
     free(ms) { if (!this.own) return; const story = settle(this.film, this.pic, dataOf(this.film), ms, null); this.back = Object.keys(this.own).map((k) => [k, story[k], 0]); }
@@ -815,19 +833,6 @@ void main() {
     }
   }
 
-  const EPSILON = "M17.4 7.9C16.4 6.1 14.4 5 12 5C9.1 5 7 6.4 7 8.5C7 10.6 8.9 11.9 11.6 11.9H13.6H11.6C8.4 11.9 6.2 13.3 6.2 15.5C6.2 17.8 8.6 19.2 11.9 19.2C14.6 19.2 16.9 18 18 15.9";
-  let letter = null;
-  const END = Object.freeze({
-    id: "end", kind: "End", enter: 1700, hold: Infinity,
-    draw(p, s, box) {
-      if (!letter) { const q = document.createElementNS("http://www.w3.org/2000/svg", "path"); q.setAttribute("d", EPSILON); const L = q.getTotalLength(); letter = Array.from({ length: 261 }, (_, i) => { const a = q.getPointAtLength(L * i / 260); return [a.x - 12, a.y - 12]; }); }
-      const size = Math.min(box.W * 0.62, box.H * 0.38, 420), k = size / 24, cx = box.W / 2, cy = box.H * (box.phone ? 0.38 : 0.36), pts = letter.map(([x, y]) => [cx + x * k, cy + y * k]);
-      p.as("letter", { lag: 0.5, curl: 0.5 }).path(pts, { w: Math.max(1.6, k * 0.3), core: 1.9, glow: 0.9, heat: 0.8 });
-      const e = pts[pts.length - 1];
-      p.me(e[0], e[1], { r: Math.max(2.4, k * 0.42), glow: 2.4 });
-    },
-  });
-
   const films = new Map(), coming = new Map();
   function film(id, def) { const f = Object.assign({}, def, { id, data: null, list: null }); films.set(id, f); return f; }
   function load(id) {
@@ -847,7 +852,8 @@ void main() {
   }
 
   const said = (v) => (v && typeof v === "object" ? v : { text: v === null || v === undefined ? "" : String(v), tone: "" });
-  const lineOf = (pic, s) => ({ kind: typeof pic.kind === "function" ? pic.kind(s) : pic.kind || "", figure: said(pic.figure ? pic.figure(s) : ""), say: pic.say ? pic.say(s) : "", note: typeof pic.note === "function" ? pic.note(s) : pic.note || "" });
+  const told = (v, s) => (typeof v === "function" ? v(s) : v || "");
+  const lineOf = (pic, s) => ({ kind: told(pic.kind, s), figure: said(told(pic.figure, s)), say: told(pic.say, s), note: told(pic.note, s) });
 
   const icon = { pause: "M6 4.2v9.6M12 4.2v9.6", play: "M6 4l8 5-8 5z", close: "M4.5 4.5l9 9M13.5 4.5l-9 9", text: "M3.5 5h11M3.5 9h11M3.5 13h7" };
   const HOLD_MS = 220, SWIPE = 72, SLIP = 10, GO_ON = "Tap to go on";
@@ -895,7 +901,7 @@ void main() {
   function placed() {
     const { W, H, phone, mx, top, split, unit } = S.c, r = S.el.words.getBoundingClientRect(), words = S.el.words.hidden ? 0 : r.bottom;
     const least = split ? top : top + (phone ? 150 : Math.round(clamp(H * 0.24, 170, 330))), y = split ? top : Math.max(least, words + (phone ? 18 : 18)), bottom = H - (phone ? 92 : 104);
-    const box = { x: split ? mx + W * 0.34 : mx, y, w: split ? W - 2 * mx - W * 0.34 : W - 2 * mx, h: Math.max(80, bottom - y - 22), foot: bottom, W, H, top, phone, split, unit, words, bare: false };
+    const box = { x: split ? mx + W * 0.34 : mx, y, w: split ? W - 2 * mx - W * 0.34 : W - 2 * mx, h: Math.max(80, bottom - y - 22), foot: bottom, W, H, top, phone, small: phone, split, unit, words, bare: false };
     S.lens.room[0] = 0.5; S.lens.room[1] = 1 - (y + box.h * 0.5) / H;
     return box;
   }
@@ -933,7 +939,8 @@ void main() {
     S.i = n; S.pic = pic; S.ms = 0; S.said = false; S.grab = false; S.stay = false;
     S.el.last.hidden = !last; S.el.words.hidden = last;
     if (!last) {
-      const fin = S.run.finish(n, S.box || Object.assign(placed(), {}), null), l = speak(pic, fin.s);
+      const fin = S.run.finish(n, S.box || placed(), null), l = speak(pic, fin.s);
+      S.el.words.dataset.long = l.figure.text.length > 10 ? "1" : "0";
       S.el.words.dataset.on = "0"; S.el.words.dataset.said = "0";
       void S.el.words.offsetWidth;
       S.el.words.dataset.on = "1";
@@ -1123,20 +1130,20 @@ void main() {
     return { scene: S.pic.id, marks: S.run.air.n, live: S.lens.live, box, frames: S.lens.frames(), figure: S.el.fig.textContent, say: S.el.say.textContent, note: S.el.note.textContent };
   }
 
-  const settleBox = (W, H, bare) => { const phone = W < 520, px = Math.round(W * (bare ? 0.07 : 0.05)) + 4, top = bare ? Math.round(H * 0.1) : 18, foot = bare ? Math.round(H * 0.1) : 34; return { x: px, y: top, w: W - 2 * px, h: H - top - foot, foot: H - foot + 10, W, H, top, phone, split: false, unit: phone ? 3.4 : 4.6, words: 0, bare }; };
+  const settleBox = (W, H, bare) => { const phone = W < 1.3 * H, small = W < 520, px = Math.round(W * (bare ? 0.07 : 0.05)) + 4, top = bare ? Math.round(H * 0.1) : 18, foot = bare ? Math.round(H * 0.1) : 34; return { x: px, y: top, w: W - 2 * px, h: H - top - foot, foot: H - foot + 10, W, H, top, phone, small, split: false, unit: small ? 3.4 : 4.6, words: 0, bare }; };
+  const POSTER = 480;
 
   function alive(host, id, which, o) {
     const cv = h("canvas", { class: "fm-still", "aria-hidden": "true" }), tags = o.bare ? null : h("div", { class: "fm-tags", "aria-hidden": "true" }), line = o.bare ? null : h("p", { class: "fm-figline" }, h("b"), h("span"));
-    const T = { run: null, box: null, ms: 0, now: 0, last: 0, raf: 0, seen: false, dirty: false, flying: false, grab: false, over: false, ended: false }, words = tags ? new Words(tags) : null;
+    const T = { run: null, box: null, at: 0, k: 1, W: 0, H: 0, ms: 0, now: 0, last: 0, raf: 0, seen: false, dirty: false, flying: false, grab: false, over: false, ended: false }, words = tags ? new Words(tags) : null;
     const room = h("div", { class: "fm-room" }, cv, tags);
     host.classList.add(o.bare ? "fm-poster" : "fm-fig-host");
     host.prepend(room);
     if (line) host.append(line);
     let grip = null;
     const paint = () => {
-      const r = room.getBoundingClientRect();
-      T.flying = T.run.frame(T.ms, T.now);
-      still(cv, Math.round(r.width), Math.round(r.height), window.devicePixelRatio || 1, T.run.air, true);
+      T.flying = T.run.frame(T.ms, T.now, o.bare ? T.run.T : T.ms);
+      still(cv, T.box.W, T.box.H, (window.devicePixelRatio || 1) * T.k, T.run.air, true);
       if (words) words.put(T.run.pen.tags, T.box, 0);
       if (line) { const l = lineOf(T.run.pic, T.run.s); write(line.firstChild, l.figure.text); write(line.lastChild, l.say); line.firstChild.dataset.tone = l.figure.tone || ""; }
       if (grip && T.run.pic.touch) grip.place(T.ms >= T.run.enter);
@@ -1147,7 +1154,7 @@ void main() {
       if (T.ended || document.hidden) { T.last = 0; return; }
       const dt = Math.min(50, at - (T.last || at));
       T.last = at; T.now += dt;
-      const end = Math.max(T.run.until, T.run.enter) + 60;
+      const end = (o.bare ? T.run.enter : Math.max(T.run.until, T.run.enter)) + 60;
       if (T.ms < end && !T.grab) T.ms = Math.min(end, T.ms + dt * (o.bare ? 1.4 : 1));
       else if (T.grab && T.ms < end) T.ms = end;
       const sprung = T.run.spring(dt);
@@ -1158,11 +1165,24 @@ void main() {
     const size = () => {
       if (!T.run) return;
       const r = room.getBoundingClientRect(), W = Math.round(r.width), H = Math.round(r.height);
-      if (W < 40 || H < 40 || (T.box && T.box.W === W && T.box.H === H)) return;
+      if (W < 40 || H < 40 || (T.box && T.W === W && T.H === H)) return;
       const first = !T.box;
-      T.box = settleBox(W, H, o.bare);
+      T.W = W; T.H = H; T.k = o.bare ? Math.min(1, W / POSTER) : 1;
+      T.box = settleBox(Math.round(W / T.k), Math.round(H / T.k), o.bare);
       T.run.open(T.at, T.box, first && !REDUCED.matches ? "born" : "cut");
       if (!first || REDUCED.matches) T.ms = T.run.T;
+      if (grip) grip.set(T.run);
+      paint(); wake();
+    };
+    const placeOf = (f, want) => (typeof want === "number" ? clamp(want, 0, f.pictures.length - 1) : Math.max(0, f.pictures.findIndex((p) => p.id === want)));
+    const show = (want) => {
+      which = want;
+      if (!T.run || !T.box) return;
+      const n = placeOf(T.run.film, want);
+      if (n === T.at) return;
+      T.at = n; T.grab = false; T.over = false;
+      T.run.open(n, T.box, REDUCED.matches ? "cut" : "fly");
+      T.ms = REDUCED.matches ? T.run.T : 0;
       if (grip) grip.set(T.run);
       paint(); wake();
     };
@@ -1171,8 +1191,7 @@ void main() {
       T.seen = true; io.disconnect();
       Promise.all([load(id), sheet()]).then(([f]) => {
         if (T.ended) return;
-        const want = which === undefined ? f.poster || 0 : which;
-        T.at = typeof want === "number" ? want : Math.max(0, f.pictures.findIndex((p) => p.id === want));
+        T.at = placeOf(f, which === undefined ? f.poster || 0 : which);
         T.run = new Run(f);
         if (!o.bare) { grip = new Grip(room, T.run, (what) => { T.grab = what === "take" ? true : what === "drop" ? false : T.grab; T.dirty = true; wake(); }); room.addEventListener("pointerdown", (e) => { if (!e.button && !e.target.closest(".fm-grip") && grip.near(e)) grip.take(e); }); }
         ro.observe(room); size();
@@ -1194,7 +1213,7 @@ void main() {
       const leave = () => { if (T.over && T.run.own) { T.over = false; T.run.free(T.run.T); wake(); } };
       host.addEventListener("pointermove", lean); host.addEventListener("pointerleave", leave);
     }
-    return Object.freeze({ host, run: () => T.run, paint: () => { if (T.run) { T.dirty = true; wake(); } }, end() { T.ended = true; cancelAnimationFrame(T.raf); ro.disconnect(); io.disconnect(); room.remove(); if (line) line.remove(); } });
+    return Object.freeze({ host, show, run: () => T.run, paint: () => { if (T.run) { T.dirty = true; wake(); } }, end() { T.ended = true; cancelAnimationFrame(T.raf); ro.disconnect(); io.disconnect(); room.remove(); if (line) line.remove(); } });
   }
   const poster = (host, id, o = {}) => alive(host, id, o.picture, { ...o, bare: true });
   const touch = (host, id, picture, o = {}) => alive(host, id, picture, { ...o, bare: false });
