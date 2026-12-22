@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { loadScreen } from "./lib/screen-variant.mjs";
 import { universeOf, relationsOf, extrasOf, nightBefore, drawer, SECTOR_NAMES, EXTRA_UNITS } from "./lib/screen-world.mjs";
-import { truthOf, answer, passes, compareBy, placeIn, medianOf, joinedBy, changed } from "./lib/screen-oracle.mjs";
+import { truthOf, answer, passes, compareBy, placeIn, medianOf, joinedBy, changed, nearly } from "./lib/screen-oracle.mjs";
 import { compare, assertBudget, cpuNow, CPU_CLOCK } from "./lib/cpu-budget.mjs";
 import * as ENGINE from "../shared/flows-screen.js";
 import * as BINS from "../shared/flows-screen-bins.js";
@@ -139,6 +139,8 @@ function battery(E, B, { rounds = 14, sample = SAMPLE } = {}) {
       const order = E.orderOf(S, keys), told = Array.from({ length: n }, (_, i) => i).sort((a, b) => compareBy(world, keys, a, b));
       same([...order], told, "order " + JSON.stringify(keys));
       same([...E.rowsOf(order, run.pass)], told.filter((i) => want.pass.includes(i)), "passing names in order " + JSON.stringify(keys));
+      const tell = (list) => list.map((x) => [x.i, x.j, x.between].join());
+      same(tell(E.nearlyIn(S, run, filters, order)), tell(nearly(world, filters, keys)), `names one filter short, nearest first ${text} ${JSON.stringify(keys)}`);
     }
     const all = Uint16Array.from({ length: n }, (_, i) => i), some = all.filter(() => d.chance(0.3)), mask = new Uint32Array(S.words), shape = (some.forEach((i) => { mask[i >> 5] |= 1 << (i & 31); }), E.profileOf(S, mask, some));
     for (const c of S.cols) {
@@ -306,6 +308,14 @@ const PLANTS = [
   ["the median of an even set is the upper of its two middles", { "flows-screen.js": [["return { n, value: (first + c.sorted[j]) / 2 };", "return { n, value: c.sorted[j] };"]] }],
   ["the middle stands one name too high", { "flows-screen.js": [["(100 * (below(c.sorted, v) + upTo(c.sorted, v))) / (2 * c.n)", "(100 * upTo(c.sorted, v)) / c.n"]] }],
   ["a run forgets that a filter was not applied", { "flows-screen.js": [["  for (let w = 0; w < words; w++) out[base + w] = full[w];\n  return false;\n}", "  for (let w = 0; w < words; w++) out[base + w] = full[w];\n  return true;\n}"]] }],
+  ["a name with no value is one filter short", { "flows-screen.js": [["if (v !== v || (v >= b.lo && v <= b.hi)) continue;", "if (v >= b.lo && v <= b.hi) continue;"]] }],
+  ["a name that fails two filters is one filter short", { "flows-screen.js": [["k = rowsIn(run.others, j * W, W, run.spare);", "k = rowsIn(S.full, 0, W, run.spare);"]] }],
+  ["the distance to a limit is in the measure's own units", { "flows-screen.js": [["far = (between + (last - first) / 2) / c.n;", "far = (v < b.lo ? b.lo - v : v - b.hi) / 1e4;"]] }],
+  ["names of the same value stand between it and the limit", { "flows-screen.js": [["low - last : first - high", "low - first : first - high"]] }],
+  ["names of the same value stand between it and an upper limit", { "flows-screen.js": [["low - last : first - high", "low - last : last - high"]] }],
+  ["a crowd at one value is nearly in", { "flows-screen.js": [["(between + (last - first) / 2) / c.n", "between / c.n"]] }],
+  ["a name far from the limit is nearly in", { "flows-screen.js": [["if (far <= NEAR_SHARE) out.push", "if (far <= 2 * NEAR_SHARE) out.push"]] }],
+  ["names equally near lose the list's order", { "flows-screen.js": [["a.far - b.far || stands[a.i] - stands[b.i]", "a.far - b.far || a.i - b.i"]] }],
   ["the last word of names is cut", { "flows-screen.js": [["for (let w = 0, i = 0; i < n; w++) {", "for (let w = 0, i = 0; i + 1 < n; w++) {"]] }],
 ];
 

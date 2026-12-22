@@ -7,11 +7,12 @@
   const CONTEXT = ["iv30", "ivp", "vrp", "tilt", "chg", "mcap", "ed", "gexAdv", "zd", "si", "spr", "ovr", "rvol", "rv20", "skew", "dIv1w", "ts", "im30", "erq", "rsi", "secDiv", "insd", "oi"];
   const WIDE = { who: 164, name: 92, nm: 168, some: 96, sec: 84, live: 126, m: 74 }, SPAN = { pts: 66, tpts: 62, bp: 62, cash: 66, usd: 64, count: 58 };
   const EXPLAIN = "Its line is the place among all names.";
-  const OVER = 5, PAD = 22;
+  const OVER = 5, PAD = 22, NEAR = Object.freeze({ head: 40, lead: 128, least: 3 });
 
   K.parts.table = (ctx) => {
     const table = ctx.$("scT"), head = ctx.$("scHead"), body = ctx.$("scRows"), bar = head.parentElement;
-    const pool = [], marks = new Map();
+    const pool = [], marks = new Map(), also = [], alsoHead = h("tr"), alsoRows = h("tbody"), alsoT = h("table", { class: "sc-t" }, h("thead", { class: "visually-hidden" }, alsoHead), alsoRows);
+    const near = h("section", { class: "sc-near", "aria-label": "Nearly in", hidden: "" }, h("h2", { class: "sc-gt" }, "Nearly in", h("small", null, "one filter short, nearest first")), alsoT), main = table.parentElement, both = [table, alsoT];
     let cols = [], sig = "", rows = new Uint16Array(0), tall = 28, version = 0, still = 0, wide = 0, high = 0, seen = 0, tail = -1, phone = false;
 
     const markOf = (t) => {
@@ -19,7 +20,8 @@
       if (!m) { m = UI.asset ? UI.asset.mark(t, { size: phone ? 30 : 20 }) : h("span"); marks.set(t, m); }
       return m;
     };
-    table.toggleAttribute("data-bare", !UI.asset);
+    const dress = (k, v) => { for (const t of both) t.style.setProperty(k, v); };
+    for (const t of both) t.toggleAttribute("data-bare", !UI.asset);
     const unnamed = () => !UI.asset || ["pending", "unavailable"].includes(UI.asset.status());
 
     const titleOf = (k) => (k === "chg" ? "Day, " + ctx.day() : k === "px" && ctx.onLive() ? "Last" : K.measureOf(k).head);
@@ -80,15 +82,17 @@
       if (next === sig) return;
       sig = next;
       version++;
-      table.toggleAttribute("data-two", cols.some((c) => c.id === "live"));
+      for (const t of both) t.toggleAttribute("data-two", cols.some((c) => c.id === "live"));
       const had = document.activeElement && head.contains(document.activeElement) ? document.activeElement.dataset.k : null;
-      table.style.setProperty("--cols", cols.map((c) => (c.grow ? `minmax(${c.w}px,1fr)` : c.w + "px")).join(" "));
-      table.style.setProperty("--min", (phone ? 0 : cols.reduce((a, c) => a + c.w, PAD)) + "px");
+      dress("--cols", cols.map((c) => (c.grow ? `minmax(${c.w}px,1fr)` : c.w + "px")).join(" "));
+      dress("--min", (phone ? 0 : cols.reduce((a, c) => a + c.w, PAD)) + "px");
       head.replaceChildren(...cols.map(heading));
       const stops = [...head.querySelectorAll(".sc-hb[data-k]")], first = stops.find((b) => b.dataset.k === had) || stops[0];
       if (first) { first.tabIndex = 0; if (had) first.focus({ preventScroll: true }); }
       table.setAttribute("aria-colcount", String(cols.length));
+      alsoHead.replaceChildren(...cols.map((c) => h("th", { scope: "col" }, c.id === "m" ? titleOf(c.k) : { name: "Name", nm: "Company", sec: "Sector", live: "Later price" }[c.id])));
       for (const tr of pool) { tr.replaceChildren(...cols.map(cell)); tr._v = -1; tr._stop = false; }
+      for (const tr of also) { tr.replaceChildren(...cols.map(plain)); tr._v = -1; tr._i = -1; }
     }
 
     const text = () => document.createTextNode("");
@@ -103,6 +107,7 @@
       td._p = td._tone = "";
       return td;
     };
+    const plain = (c) => { const td = cell(c); td.removeAttribute("role"); return td; };
     const put = (node, said) => { if (node.data !== said) node.data = said; };
 
     function fill(tr, i) {
@@ -134,6 +139,31 @@
           put(td._n, now ? "" : "\u2014");
         }
       }
+    }
+
+    const missed = (x) => `${K.printFilter(ctx.filters()[x.j])}: ${x.between ? `${UI.F.int(x.between)} ${x.between === 1 ? "name stands" : "names stand"} between` : "the next name out"}`;
+    const linkOf = (tr) => tr.firstChild.children[1];
+    function told() {
+      const open = also.findIndex((tr) => tr._i >= 0 && tr._i === ctx.state.focus);
+      also.forEach((tr, at) => { if (at === open) tr.setAttribute("aria-current", "true"); else tr.removeAttribute("aria-current"); if (tr._i >= 0) linkOf(tr).tabIndex = at === Math.max(0, open) ? 0 : -1; });
+    }
+    function short() {
+      const lead = rows.length ? rows.length * tall : NEAR.lead, room = Math.floor((high - lead - NEAR.head) / tall), list = ctx.S && room >= NEAR.least ? ctx.nearly().slice(0, room) : [], on = list.length > 0;
+      if (near.hidden === on) { near.hidden = !on; main.toggleAttribute("data-near", on); }
+      if (on) near.style.top = body.offsetTop + lead + "px";
+      while (also.length < list.length) { const tr = h("tr", null, ...cols.map(plain)); tr._i = -1; also.push(tr); alsoRows.append(tr); }
+      also.forEach((tr, at) => {
+        const x = list[at], key = x ? x.i + ":" + x.j + ":" + x.between + ":" + version : "";
+        tr.hidden = !x;
+        if (tr._key === key) return;
+        tr._key = key;
+        if (!x) { tr._i = -1; return; }
+        const k = ctx.filters()[x.j].k, said = missed(x);
+        fill(tr, x.i);
+        for (const td of tr.children) { const at2 = td.dataset.k === k; td.toggleAttribute("data-miss", at2); if (at2) { td._tip = true; td.title = said; } }
+        if (phone) { const td = tr.firstChild; put(td._y, `${K.measureOf(k).label} ${ctx.text(k, x.i)}`); td.lastChild.title = said; }
+      });
+      told();
     }
 
     const end = h("tr", { class: "sc-end", role: "presentation", "aria-hidden": "true" });
@@ -173,12 +203,13 @@
         if (!tr._off) { tr._off = true; tr._at = -1; tr.style.visibility = "hidden"; tr.style.transform = ""; }
         if (tr._on) { tr._on = false; tr.setAttribute("aria-selected", "false"); tr.removeAttribute("id"); }
       }
+      told();
     }
 
     function settle() {
       if (ctx.busy()) { rest(); return; }
-      for (const tr of pool) {
-        if (tr._i < 0) continue;
+      for (const tr of [...pool, ...also]) {
+        if (!(tr._i >= 0)) continue;
         if (tr._late) { tr._late = false; tr.firstChild.firstChild.replaceChildren(markOf(ctx.S.t[tr._i])); }
       }
       if (body.contains(document.activeElement)) return;
@@ -195,6 +226,7 @@
       if (deep !== tail) { tail = deep; end.style.transform = `translateY(${deep - 1}px)`; table.setAttribute("aria-rowcount", String(rows.length + 1)); }
       if (!keep && seen) { seen = 0; body.scrollTop = 0; } else if (seen > last) seen = last;
       paint();
+      short();
       rest();
     }
 
@@ -205,7 +237,7 @@
     };
     const move = (at) => { if (!rows.length) return; const to = Math.max(0, Math.min(rows.length - 1, at)); ctx.focus(rows[to]); reveal(to); paint(); };
 
-    body.addEventListener("scroll", () => { seen = body.scrollTop; if (bar.scrollLeft !== body.scrollLeft) bar.scrollLeft = body.scrollLeft; paint(); rest(); }, { passive: true });
+    body.addEventListener("scroll", () => { seen = body.scrollTop; if (bar.scrollLeft !== body.scrollLeft) bar.scrollLeft = alsoRows.scrollLeft = body.scrollLeft; paint(); rest(); }, { passive: true });
     bar.addEventListener("scroll", () => { if (body.scrollLeft !== bar.scrollLeft) body.scrollLeft = bar.scrollLeft; }, { passive: true });
     table.addEventListener("keydown", (e) => {
       if (e.target !== table) {
@@ -217,39 +249,51 @@
         return;
       }
       const at = rows.indexOf(ctx.state.focus), page = Math.max(1, Math.floor(high / tall) - 1);
+      if (e.key === "ArrowDown" && at === rows.length - 1 && !near.hidden) { e.preventDefault(); pick(0); return; }
       const to = { ArrowDown: at + 1, ArrowUp: at < 0 ? 0 : at - 1, PageDown: at + page, PageUp: at - page, Home: 0, End: rows.length - 1 }[e.key];
       if (to !== undefined) { e.preventDefault(); move(to); return; }
       if (e.key === "Enter" && at >= 0) { e.preventDefault(); location.href = "/flows/ticker/?t=" + encodeURIComponent(ctx.S.t[rows[at]]); }
       if (e.key === " ") { e.preventDefault(); if (at < 0) move(0); ctx.peek(true); }
       if (e.key === "Escape" && at >= 0) { e.preventDefault(); ctx.focus(-1); paint(); }
     });
-    body.addEventListener("click", (e) => {
-      const tr = e.target.closest("tr");
-      if (!tr || tr._i < 0 || (e.target.closest("a") && !phone)) return;
-      if (phone) e.preventDefault();
-      if (!phone) table.focus({ preventScroll: true });
-      ctx.focus(ctx.peekShown() && ctx.state.focus === tr._i ? -1 : tr._i);
-      paint();
-      if (!ctx.peekShown()) ctx.peek(true);
+    const pick = (at) => { const tr = also[at]; if (!tr || !(tr._i >= 0)) return; ctx.focus(tr._i); linkOf(tr).focus({ preventScroll: true }); };
+    alsoRows.addEventListener("keydown", (e) => {
+      const at = also.indexOf(e.target.closest("tr")), by = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+      if (by) { e.preventDefault(); if (at + by < 0 && rows.length) { table.focus({ preventScroll: true }); move(rows.length - 1); } else pick(at + by); }
+      if (e.key === " ") { e.preventDefault(); ctx.focus(also[at]._i); ctx.peek(true); }
+      if (e.key === "Escape") { e.preventDefault(); ctx.focus(-1); table.focus({ preventScroll: true }); }
     });
-    body.addEventListener("dblclick", (e) => {
-      const tr = e.target.closest("tr");
-      if (tr && tr._i >= 0 && !phone) location.href = "/flows/ticker/?t=" + encodeURIComponent(ctx.S.t[tr._i]);
-    });
-    body.addEventListener("pointerover", (e) => {
-      const td = e.target.closest("td"), tr = td && td.parentElement;
-      if (!tr || !(tr._i >= 0)) return;
-      const c = cols[[...tr.children].indexOf(td)], i = tr._i;
-      const said = c.id === "nm" ? ctx.company(i) || "no company name on record" : c.id === "live" ? (ctx.liveOf(ctx.S.t[i]) ? "" : "not on the live roster") : td._gone ? ctx.why(c.k, i) : "";
-      if (said) { td._tip = true; td.title = said; }
-    });
+    for (const box of [body, alsoRows]) {
+      box.addEventListener("click", (e) => {
+        const tr = e.target.closest("tr");
+        if (!tr || !(tr._i >= 0) || (e.target.closest("a") && !phone)) return;
+        if (phone) e.preventDefault();
+        if (!phone) (box === body ? table : linkOf(tr)).focus({ preventScroll: true });
+        ctx.focus(ctx.peekShown() && ctx.state.focus === tr._i ? -1 : tr._i);
+        paint();
+        if (!ctx.peekShown()) ctx.peek(true);
+      });
+      box.addEventListener("dblclick", (e) => {
+        const tr = e.target.closest("tr");
+        if (tr && tr._i >= 0 && !phone) location.href = "/flows/ticker/?t=" + encodeURIComponent(ctx.S.t[tr._i]);
+      });
+      box.addEventListener("pointerover", (e) => {
+        const td = e.target.closest("td"), tr = td && td.parentElement;
+        if (!tr || !(tr._i >= 0)) return;
+        const c = cols[[...tr.children].indexOf(td)], i = tr._i;
+        const said = c.id === "nm" ? ctx.company(i) || "no company name on record" : c.id === "live" ? (ctx.liveOf(ctx.S.t[i]) ? "" : "not on the live roster") : td._gone ? ctx.why(c.k, i) : "";
+        if (said) { td._tip = true; td.title = said; }
+      });
+    }
     body.append(end);
+    main.append(near);
     new ResizeObserver(() => {
       const w = body.clientWidth, hh = body.clientHeight, small = ctx.phone();
       if (!w || (w === wide && hh === high && small === phone)) return;
       wide = w;
       high = hh;
-      table.style.setProperty("--bar", body.offsetWidth - w + "px");
+      dress("--bar", body.offsetWidth - w + "px");
+      main.style.setProperty("--at", body.offsetTop + "px");
       if (small !== phone) { phone = small; marks.clear(); sig = ""; }
       tall = parseFloat(getComputedStyle(table).getPropertyValue("--row")) || 28;
       table.style.setProperty("--rest", (phone ? 0 : Math.max(0, table.clientHeight - bar.offsetHeight - 6) % tall) + "px");
@@ -260,7 +304,7 @@
 
     return {
       show, paint, step: (by) => move(rows.indexOf(ctx.state.focus) + by), layout: () => { sig = ""; show(rows, true); },
-      refresh(list) { version++; if (list) rows = list; paint(); },
+      refresh(list) { version++; if (list) rows = list; paint(); short(); },
       at: (i) => rows.indexOf(i),
       reveal: (i) => { const at = rows.indexOf(i); if (at >= 0) { reveal(at); paint(); } },
       columns: () => cols.filter((c) => c.id === "m").map((c) => c.k),

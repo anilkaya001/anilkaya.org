@@ -666,9 +666,10 @@ async function looked(b, page, filter, want) {
   });
   b.must(one.every((l) => l.tr > 40), "each measure has a track");
   const marks = await page.evaluate(() => [...document.querySelectorAll("#scPeek .sc-pl:not(.sc-rest) .sc-p")].flatMap((p) => {
-    const box = p.getBoundingClientRect(), of = (e) => (e && !e.hidden ? e.getBoundingClientRect() : null), dot = of(p.querySelector(".dt")), bar = of(p.querySelector(".md")), words = document.createRange(), n = p.querySelector(".n");
+    const box = p.getBoundingClientRect(), of = (e) => (e && !e.hidden ? e.getBoundingClientRect() : null), dot = of(p.querySelector(".dt")), bar = of(p.querySelector(".md")), words = document.createRange(), n = p.querySelector(".n"), pen = document.createElement("canvas").getContext("2d");
     words.selectNodeContents(n);
-    const w = words.getBoundingClientRect(), base = w.top + (w.height * 3) / 4, out = [];
+    pen.font = getComputedStyle(n).font;
+    const w = words.getBoundingClientRect(), m = pen.measureText(n.textContent), base = w.bottom - m.fontBoundingBoxDescent + m.actualBoundingBoxDescent, out = [];
     if (dot && (dot.left < box.left - 0.1 || dot.right > box.right + 0.1)) out.push(`${n.textContent}: its light is cut at the end of the track`);
     for (const [r, what] of [[dot, "light"], [bar, "set's bar"]]) if (r && r.left < w.right && r.right > w.left && r.top < base && r.bottom > w.top) out.push(`${n.textContent}: the ${what} runs into the words`);
     return out;
@@ -1029,6 +1030,32 @@ async function doors(browser, o) {
 }
 
 const J = (body, status = 200, headers = {}) => ({ status, contentType: "application/json", headers, body: JSON.stringify(body) });
+
+async function nearby(browser, o, { sizes = [[1440, 820], [1024, 768], PHONE, WIDE] } = {}) {
+  const b = book();
+  for (const size of sizes) for (const q of ["Report within 5 sessions, IV percentile under 50", "Energy, RSI over 95"]) {
+    const hand = size[0] < 900, s = await openScreen(browser, { ...o, size, touch: hand, hash: "q=" + encodeURIComponent(q) }), { page } = s, name = `${size.join("x")}, ${q}`, many = namesOf(q).length;
+    await until(page, () => { const e = document.querySelector(".sc-near"); return e && !e.hidden && e.querySelector("tbody tr:not([hidden]) td").textContent; }, null, `${name}: the names one filter short`, b.bad);
+    await quiet(page);
+    const got = await page.evaluate(() => {
+      const box = (e) => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, r: r.right, b: r.bottom, h: r.height }; }, near = document.querySelector(".sc-near"), rows = [...near.querySelectorAll("tbody tr:not([hidden])")], list = [...document.querySelectorAll("#scRows tr")].filter((r) => r._i >= 0), none = document.getElementById("scNone"), probe = document.createElement("i");
+      probe.style.color = "var(--warn)";
+      near.append(probe);
+      const warn = getComputedStyle(probe).color, short = rows.map((r) => r.querySelector("[data-miss]") || r.querySelector(".sc-co"));
+      probe.remove();
+      return {
+        rows: rows.map(box), head: box(near.querySelector("h2")), panel: box(document.getElementById("scMain")), last: list.length ? Math.max(...list.map((r) => box(r).b)) : null, none: none.hidden ? null : box(none), words: none.hidden ? null : Math.max(...[...none.children].map((e) => box(e).b)),
+        cells: [...rows[0].children].map((e) => [box(e).x, box(e).r]), heads: [...document.querySelectorAll("#scHead th")].map((e) => [box(e).x, box(e).r]), warned: short.every((e) => e && getComputedStyle(e).color === warn), plain: rows.every((r) => [...r.querySelectorAll("td.c-m:not([data-miss])")].every((e) => getComputedStyle(e).color !== warn)),
+      };
+    });
+    b.must(got.rows.length >= 2 && got.rows.every((r, i) => !i || Math.abs(r.y - got.rows[i - 1].b) < 0.6) && got.rows.every((r) => r.h > 27 && r.b <= got.panel.b + 0.6), `${name}: they stand row under row inside the panel`);
+    b.must(got.head.y >= (many ? got.last : got.words) - 0.6 && got.head.b <= got.rows[0].y + 0.6 && (many ? got.none === null : got.none.b <= got.head.y + 0.6), `${name}: under their heading, which stands clear of what is above it: ${JSON.stringify([got.last, got.none, got.head])}`);
+    b.must(got.cells.length === got.heads.length && got.cells.every(([x, r], i) => Math.abs(x - got.heads[i][0]) < 1 && Math.abs(r - got.heads[i][1]) < 1), `${name}: in the columns of the list`);
+    b.must(got.warned && got.plain, `${name}: with the figure that misses, and no other, in amber`);
+    await finish(b, s);
+  }
+  return b;
+}
 
 async function states(browser, o, { pick = null } = {}) {
   const b = book(), wants = (name) => !pick || pick.includes(name);
@@ -1440,5 +1467,5 @@ async function access(browser, o, { axe, pick = null } = {}) {
   return b;
 }
 
-export const SCENARIOS = Object.freeze({ rest, brush, thumbs, words, doors, sorting, address, table, peek, scatter, menus, phone, states, since, extras, live, hostile, fit, small, access });
+export const SCENARIOS = Object.freeze({ rest, brush, thumbs, words, doors, sorting, address, table, peek, scatter, menus, phone, states, since, extras, live, hostile, nearby, fit, small, access });
 export { LEAN, LIVE, MEASURE_AT, OPEN, WORDY, cellText, findingsOf, middleText, place, sinceText };

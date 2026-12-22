@@ -6,7 +6,7 @@ import { launch } from "./lib/browser.mjs";
 import { ROOT } from "./lib/screen-page.mjs";
 import { SCENARIOS } from "./lib/screen-scenarios.mjs";
 
-const PARTS = [["rest", "brush", "thumbs", "words", "doors", "sorting", "address", "table"], ["peek", "scatter", "menus", "phone", "states", "hostile"], ["since", "extras", "live", "access", "fit", "small"]];
+const PARTS = [["rest", "brush", "thumbs", "words", "doors", "sorting", "address", "table"], ["peek", "scatter", "menus", "phone", "states", "hostile", "nearby"], ["since", "extras", "live", "access", "fit", "small"]];
 assert.deepEqual(PARTS.flat().sort(), Object.keys(SCENARIOS).sort(), "every scenario is in one part");
 const arg = (name) => (process.argv.find((a) => a.startsWith(`--${name}=`)) || "").slice(name.length + 3);
 const part = /^(\d+)\/(\d+)$/.exec(arg("part")), only = arg("only").split(",").filter(Boolean);

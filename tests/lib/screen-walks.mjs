@@ -3,7 +3,7 @@ import path from "node:path";
 import { boot, Ev } from "./page-dom.mjs";
 import { ORIGIN, ROOT, freshHeaders, pageHTML, worldOf } from "./screen-page.mjs";
 import { LEAN, LIVE, OPEN, TRUTH, WORDY, WORLD, cellText, filtersOf, findingsOf, middleText, namesOf, outUndated, place, said, sinceText } from "./screen-scenarios.mjs";
-import { answer, placeIn } from "./screen-oracle.mjs";
+import { answer, nearly, placeIn } from "./screen-oracle.mjs";
 import { printFilter, printQuery } from "../../shared/flows-screen-query.js";
 import { NAMED_SCREENS } from "../../shared/flows-screen-named.js";
 import { MEASURES } from "../../shared/flows-screen-measures.js";
@@ -793,6 +793,58 @@ async function phone(o) {
   return finish(b, row);
 }
 
+async function nearby(o) {
+  const b = book(), tall = 28, high = 700, near = (q) => nearly(TRUTH, filtersOf(q), CAP), rows = (p) => p.$$(".sc-near tbody tr").filter((r) => !r.hidden), names = (p) => rows(p).map((r) => r.querySelector(".sc-tk").textContent);
+  const stands = (x) => (x.between ? `${x.between} ${x.between === 1 ? "name stands" : "names stand"} between` : "the next name out"), told = (q, room) => near(q).slice(0, room).map((x) => U.t[x.i]), roomOf = (lead, h2 = high, row = tall) => Math.floor((h2 - lead - 40) / row);
+  const text = "IV percentile 20 to 25, RSI 40 to 60", f = filtersOf(text), n = namesOf(text), want = near(text), p = await openPage(o, { hash: "q=" + encodeURIComponent(text) }), room = roomOf(n.length * tall);
+  await p.still();
+  b.must(n.length > 5 && want.length > room && new Set(want.slice(0, room).map((x) => x.j)).size === 2, `the world holds a short list, and more names just outside it than there is room for: ${n.length}, ${want.length} for ${room}`);
+  b.same([p.count(), p.names(99), names(p)], [counted(text), n, told(text, room)], "under a short list stand the names one filter short, nearest first, and neither the count nor the list holds them");
+  b.same([p.txt(".sc-near h2"), p.$(".sc-near").style.top], ["Nearly inone filter short, nearest first", `${160 + n.length * tall}px`], "under their own name, right below the last one that passes");
+  rows(p).forEach((r, at) => {
+    const x = want[at], k = f[x.j].k, cells = r.children.filter((c) => c.dataset.k);
+    b.same(cells.filter((c) => c.hasAttribute("data-miss")).map((c) => [c.dataset.k, c.textContent, c.title]), [[k, cellText(k, TRUTH.cells[k][x.i]), `${printFilter(f[x.j])}: ${stands(x)}`]], `${U.t[x.i]} says which figure misses, and by how many names`);
+    b.same(cells.map((c) => c.textContent), cells.map((c) => cellText(c.dataset.k, TRUTH.cells[c.dataset.k][x.i])), "and prints the figures of the row it is");
+  });
+  const lit = p.$("#scMapC").getContext("2d").marks.filter((m) => m.kind === "light" && m.a > 0.5).length;
+  b.same(lit, answer(TRUTH, f).pass.filter((i) => TRUTH.cells.vrp[i] !== null).length, "the scatter lights the names that pass alone");
+  p.press("#scCopy");
+  p.press(p.item("separated by commas"));
+  await p.until(() => p.said() === "The tickers are copied.", "the copy", b);
+  b.same(p.win._clip, n.join(", "), "and only they are copied");
+  p.$("#scT").focus();
+  p.key("End", "#scT");
+  p.key("ArrowDown", "#scT");
+  await p.still();
+  b.same([p.peek(), p.doc.activeElement.textContent, p.txt("#scPeek .sc-lost")], [names(p)[0], names(p)[0], "Fails " + printFilter(f[want[0].j])], "the arrow goes on from the last name into them, and the quick look says what the name fails");
+  const on = (key) => p.doc.activeElement.dispatchEvent(new Ev("keydown", { key, bubbles: true }));
+  on("ArrowDown");
+  await p.still();
+  b.same([p.peek(), rows(p).map((r) => r.getAttribute("aria-current")).indexOf("true"), rows(p).filter((r) => r.querySelector("a").tabIndex === 0).length], [names(p)[1], 1, 1], "on through them, with one stop for the Tab key");
+  on("ArrowUp");
+  on("ArrowUp");
+  await p.still();
+  b.same([p.peek(), p.doc.activeElement.id], [n.at(-1), "scT"], "and back into the list");
+  p.press(rows(p)[3].children[2]);
+  await p.still();
+  b.same([p.peek(), rows(p)[3].hasAttribute("aria-current")], [names(p)[3], true], "a press opens its quick look");
+  for (const q of ["IV percentile under 60", "Energy", "Top 5 by market cap", "Insiders over $1M", "Energy, RSI over 95"]) {
+    await p.go(q, b);
+    await p.still();
+    const own = namesOf(q).length, fits = roomOf(own ? own * tall : 128), list = fits >= 3 ? told(q, fits) : [];
+    b.same([names(p), p.$(".sc-near").hidden], [list, !list.length], `${q}: ${own} pass, ${near(q).length} nearly`);
+  }
+  b.must(!p.$("#scNone").hidden && p.$(".sc-main").hasAttribute("data-near"), "when no name passes, those that nearly do stand under the message");
+  finish(b, p);
+  const ask = "Report within 5 sessions, IV percentile under 50", hand = await openPage(o, { size: [390, 844], touch: true, hash: "q=" + encodeURIComponent(ask) }), g = filtersOf(ask), close = near(ask).slice(0, roomOf(namesOf(ask).length * 52, 560, 52));
+  await hand.still();
+  b.same(rows(hand).map((r) => r.querySelector(".sc-co").textContent), close.map((x) => { const k = g[x.j].k; return `${MEASURES.find((m) => m.k === k).label} ${cellText(k, TRUTH.cells[k][x.i])}`; }), "on a phone the second line says what misses");
+  hand.press(rows(hand)[0].children[1]);
+  await hand.still();
+  b.must(hand.$("#scSheet").open === true && hand.peek() === names(hand)[0], "and a tap opens its quick look");
+  return finish(b, hand);
+}
+
 async function hostile(o) {
   const b = book(), bad = '<img src=x onerror="window.__hit=1">\u202egnp', p = await openPage(o, { world: { ...WORLD, names: { ...WORLD.names, nm: WORLD.names.nm.map(() => bad) } } });
   p.$("#scT").focus();
@@ -840,4 +892,4 @@ async function lights(o) {
   return finish(b, p);
 }
 
-export const WALKS = Object.freeze({ hostile, rest, words, doors, address, sorting, brush, keys, bars, table, look, lights, since, extras, live, states, menus, phone });
+export const WALKS = Object.freeze({ hostile, rest, words, doors, address, sorting, brush, keys, bars, table, look, lights, since, extras, live, states, menus, phone, nearby });

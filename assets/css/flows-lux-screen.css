@@ -189,7 +189,18 @@ th:hover .sc-off, .sc-off:focus-visible { opacity: 1; }
 .sc-t td.c-live :is(em, i) { grid-area: 1 / 2; font-style: normal; }
 .sc-t td.c-live i { color: var(--label-4); }
 .sc-t tbody .sc-end { height: 1px; min-width: 0; visibility: hidden; }
-.sc-none { position: absolute; inset: 30px 0 0; display: grid; place-content: center; justify-items: center; gap: 14px; color: var(--label-2); font: var(--lx-f-body); text-align: center; }
+.sc-near { position: absolute; right: 0; left: 0; }
+.sc-near[hidden], .sc-near tr[hidden] { display: none; }
+.sc-near > .sc-gt { box-sizing: border-box; align-items: baseline; justify-content: flex-start; gap: 10px; height: 40px; padding: 17px var(--lx-in) 0; }
+.sc-near > .sc-gt small { overflow: hidden; color: var(--label-3); font: var(--lx-f-label); text-overflow: ellipsis; white-space: nowrap; }
+.sc-near .sc-t { display: block; padding: 0; }
+.sc-near .sc-t tbody { overflow: hidden; margin: 0; }
+.sc-near .sc-t tbody tr { position: relative; }
+.sc-near .sc-t tbody tr[aria-current] { background-color: var(--fill-3); }
+.sc-near .sc-t tr:not([aria-current]) :is(.sc-tk, td.c-m) { color: var(--label-3); }
+.sc-near .sc-t tr td.c-m[data-miss], .sc-near .sc-co { color: var(--warn); }
+.sc-main[data-near] .sc-none { bottom: auto; height: 128px; }
+.sc-none { position: absolute; inset: var(--at, 30px) 0 0; display: grid; place-content: center; justify-items: center; gap: 14px; color: var(--label-2); font: var(--lx-f-body); text-align: center; }
 .sc-none[hidden] { display: none; }
 .sc-none[data-state="loading"] { background: repeating-linear-gradient(transparent 0 27px, var(--sep) 27px 28px) var(--lx-in) 0 / calc(100% - 2 * var(--lx-in)) 100% no-repeat; mask-image: linear-gradient(var(--lx-void), transparent 62%); }
 .sc-none[data-state="loading"] p { opacity: 0; }

@@ -114,6 +114,19 @@ export function compareBy(world, sort, i, j) {
   return i - j;
 }
 
+export function nearly(world, filters, sort, share = 0.05) {
+  const { u, cells } = world, sets = filters.map((f) => passes(world, f)), out = [];
+  for (let i = 0; i < u.t.length; i++) {
+    const lost = filters.map((_, j) => j).filter((j) => !sets[j].has(i)), f = filters[lost[0]], col = lost.length === 1 && f.k ? cells[f.k] : null;
+    if (!col || col[i] === null) continue;
+    const per = PER[f.k], e = 1e-7 / per, short = (q) => (f.kind === "top" ? f.side !== "bottom" : f.lo !== null && !(f.loOpen ? col[q] / per > f.lo + e : col[q] / per >= f.lo - e)), over = (q) => (f.kind === "top" ? f.side === "bottom" : f.hi !== null && !(f.hiOpen ? col[q] / per < f.hi - e : col[q] / per <= f.hi + e));
+    const low = short(i), between = u.t.filter((_, q) => col[q] !== null && !sets[lost[0]].has(q) && (low ? short(q) && col[q] > col[i] : over(q) && col[q] < col[i])).length;
+    const far = (between + col.filter((v) => v === col[i]).length / 2) / col.filter((v) => v !== null).length;
+    if (far <= share) out.push({ i, j: lost[0], between, far });
+  }
+  return out.sort((a, b) => a.far - b.far || compareBy(world, sort, a.i, b.i));
+}
+
 export function changed(now, was, filters) {
   const measured = filters.filter((f) => f.k), near = filters.some((f) => f.kind === "near");
   if (near) return { why: "near" };
