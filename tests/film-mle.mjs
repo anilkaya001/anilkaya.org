@@ -49,7 +49,13 @@ function judge(own, whole = false) {
   }
   for (const [name, list] of [["one", [{ m: 497, w: 3.5 }, { m: 505, w: 5 }]], ["product", [{ m: 500, w: 3 }]]]) for (const v of list) { const p = own.pic(name).touch, s = own.at(name, undefined, v), box = SIZES.phone, r = p.of(...p.at(s, box), s, box); t(near(r.m, v.m, 1e-6) && near(r.w, v.w, 1e-6), `the finger on ${name} reads the curve it holds`); }
   for (const v of [{ m: 501, w: 3 }, { m: 504, w: 4 }, { m: 502.4, w: 5 }]) for (const size of ["phone", "desk"]) { const p = own.pic("hill").touch, s = own.at("hill", undefined, v), box = SIZES[size], r = p.of(...p.at(s, box), s, box); t(Math.abs(r.m - v.m) < 0.03 && Math.abs(r.w - v.w) < 0.03, `${size}: the finger on the hill finds the ground it stands on`); }
-  for (const n of [40, 100, 390]) { const p = own.pic("sure").touch, s = own.at("sure", undefined, { n }), box = SIZES.desk; t(Math.abs(p.of(...p.at(s, box), s, box) - n * (d.d.s / d.by[n].s) ** 2) < n * 0.02, `the finger on the cut at ${n} bags reads their number`); }
+  for (const size of ["phone", "desk"]) {
+    const p = own.pic("sure").touch, box = SIZES[size], from = own.at("sure", undefined, { n: 100 }), x0 = p.at(from, box)[0];
+    for (const n of [25, 40, 100, 390, 400]) { const s = own.at("sure", undefined, { n }); t(p.of(...p.at(s, box), s, box) === n, `the finger on the cut at ${n} bags reads their number (${size})`); }
+    let s = from, off = 0;
+    for (let u = -24; u <= 48; u += 4) { s = own.at("sure", undefined, { n: p.of(x0 + u, 0, s, box) }); off = Math.max(off, Math.abs(p.at(s, box)[0] - x0 - u)); }
+    t(off < 2.5, `the end of the cut stays under the finger (${size}, ${off.toFixed(2)} px off at most)`);
+  }
   if (whole) { bad.push(...lint(own)); checks++; }
   return bad;
 }
@@ -71,7 +77,8 @@ const PLANTS = [
   ["the product of all hundred while they still fall", "s.z = zeros(landed ? sums(landed) : s.d, s.m, s.w);", "s.z = zeros(s.d, s.m, s.w);"],
   ["heights that forget the width", "/ (s * Math.sqrt(2 * Math.PI));", "/ (3.4 * Math.sqrt(2 * Math.PI));"],
   ["bags drawn from another seed", "SEED = \"mle 22\"", "SEED = \"mle 23\""],
-  ["a hill kept from another number of bags", "s.mid, s.top0, s.wide, s.deep, s.near, s.turn, d.n].join();", "s.mid, s.wide, s.deep, s.near, s.turn].join();"],
+  ["a hill kept from another number of bags", "s.mid, s.top0, s.wide, s.deep, s.near, s.turn, d.n].join();", "s.wide, s.deep, s.near, s.turn].join();"],
+  ["a view that does not follow the summit", "s.mid = mix(s.d.m, s.b.m, s.near);", "s.mid = s.d.m;"],
   ["lines that stick out of the hill at its feet", "const u = mix(from, to, j / cols), z =", "const u = -1 + 2 * j / cols, z ="],
 ];
 const alive = [];
