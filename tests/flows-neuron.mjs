@@ -1254,9 +1254,9 @@ const CARD = {
   ok(report.files >= closure("worker.js").length && report.files > 40, `the guard reads ${report.files} modules, the closure of worker.js among them`);
   const outside = report.brokerSites.filter((c) => c.file !== AI_BROKER);
   ok(report.askSites.length === 1 && report.askSites[0].file === AI_BROKER && report.askSites[0].arg === "deps.ai()" && outside.length >= 5 &&
-    report.brokerDeps.length === 1 && report.cappedDeps.length === 4 &&
+    report.brokerDeps.length === 1 && report.cappedDeps.length === 5 &&
     report.metered.length === 1 && report.metered[0].args.length === 2 && report.cappedDeps.every((d) => d.args.length === 2),
-    `and the one askModels call site is the broker's, handed deps.ai(), which the Worker's one aiDeps builds over the metered binding, the reading's capped dep, the Waterfall note's, the live read's or the overnight read's, each built by cappedAi with env and a second argument that is not a null, undefined or void literal, with ${outside.length} aiCall sites over it (that it reads the day's spend is proved by driving worker.js past the cap in flows-reading-worker)`);
+    `and the one askModels call site is the broker's, handed deps.ai(), which the Worker's one aiDeps builds over the metered binding, the reading's capped dep, the Waterfall note's, the live read's, the overnight read's or the market reading's, each built by cappedAi with env and a second argument that is not a null, undefined or void literal, with ${outside.length} aiCall sites over it (that it reads the day's spend is proved by driving worker.js past the cap in flows-reading-worker)`);
   const toml = readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8");
   ok(/FLOWS_AI_DAILY_CAP_NEURONS\s*=\s*"\d+"/.test(toml) && /FLOWS_AI_DAILY_CAP_CALLS\s*=\s*"\d+"/.test(toml),
     "and the cap is written down in wrangler.toml, where a deploy shows it");
@@ -1966,7 +1966,7 @@ const CARD = {
       await Promise.all(bg);
     };
     const board = (scope = "board") => f.db.prepare("SELECT text, llm, model, fingerprint, guard, generated_at FROM flows_ai_summary WHERE scope = ?").get(scope);
-    await fire("2026-10-02T14:45:00.000Z");
+    await fire("2026-10-02T14:45:30.000Z");
     const b1 = board();
     ok(b1 && b1.llm === 1 && b1.text === ai.text, "THE BOARD SUMMARY: a vetted model summary is written for the session");
     ai.text = "44 names lean bullish today and 87 names will rally tomorrow.";
@@ -2013,7 +2013,7 @@ const CARD = {
       await Promise.all(bg);
     };
     const board = () => f.db.prepare("SELECT text, llm, model, guard FROM flows_ai_summary WHERE scope = 'board'").get();
-    await fire("2026-10-02T14:45:00.000Z");
+    await fire("2026-10-02T14:45:30.000Z");
     same(ai.models, [MODEL],
       "THE SCHEDULED BOARD SUMMARY ASKS THE PRIMARY ONLY: with a fallback configured and the primary out of capacity, no second model is asked");
     const b1 = board();
@@ -2053,7 +2053,7 @@ const CARD = {
     };
     const board = () => f.db.prepare("SELECT text, llm, model, guard, generated_at FROM flows_ai_summary WHERE scope = 'board'").get();
     const guard = finish === "length" ? "unreachable:length" : "unreachable:empty";
-    await fire("2026-10-02T14:45:00.000Z");
+    await fire("2026-10-02T14:45:30.000Z");
     same(ai.models, [MODEL],
       "A PRIMARY THAT ANSWERS WITH NO TEXT (finish " + finish + ") IS NOT FAILED OVER EITHER: with a fallback configured, the models asked are the primary alone");
     const b1 = board();
@@ -2113,7 +2113,7 @@ const CARD = {
       };
       const board = () => f.db.prepare("SELECT text, llm, model, guard, generated_at FROM flows_ai_summary WHERE scope = 'board'").get();
       const tag = (live ? "overlay on" : "no overlay") + ", finish " + finish;
-      await fire("2026-10-02T14:45:00.000Z");
+      await fire("2026-10-02T14:45:30.000Z");
       same(ai.models, [MODEL], "a billed no-text reply on the board asks the primary alone (" + tag + ")");
       const b1 = board();
       ok(b1 && b1.llm === 0 && b1.guard === (finish === "length" ? "unreachable:length" : "unreachable:empty"),

@@ -13,8 +13,8 @@ import { AI_REJECT_SLOTS, foldCounters } from "../shared/flows-ai-broker.js";
 export const OPS_LEDGER_DAYS = 7;
 
 export const OPS_SWITCHES = Object.freeze([
-  "FLOWS_RT_MODE", "FLOWS_RT_AUDIENCE", "FLOWS_RT_UPSTREAM", "FLOWS_RT_SOCKET_HOURS", "FLOWS_FALL", "FLOWS_FALL_WATCH", "FLOWS_FALL_NOTE", "FLOWS_FALL_PUSH", "FLOWS_NOW_READ", "FLOWS_NIGHT_READ", "FLOWS_DAY_BRIEF", "FLOWS_ASK_TOOLS", "FLOWS_READ_MODE", "FLOWS_LIVE_MODE",
-  "FLOWS_PREMARKET_NEWS", "FLOWS_PRECLOSE_DISPATCH", "FLOWS_READY", "FLOWS_HEALTH", "FLOWS_SCENES", "FLOWS_FLOOR_FUNDS", "FLOWS_MOVES", "FLOWS_ROTATION", "FLOWS_2", "FLOWS_DESIGN", "FLOWS_RESEARCH", "FLOWS_LEDGER", "FLOWS_HOME_NET", "FLOWS_FRONT_DOOR",
+  "FLOWS_RT_MODE", "FLOWS_RT_AUDIENCE", "FLOWS_RT_UPSTREAM", "FLOWS_RT_SOCKET_HOURS", "FLOWS_FALL", "FLOWS_FALL_WATCH", "FLOWS_FALL_NOTE", "FLOWS_FALL_PUSH", "FLOWS_NOW_READ", "FLOWS_NIGHT_READ", "FLOWS_MARKET_READ", "FLOWS_DAY_BRIEF", "FLOWS_SPECULATE", "FLOWS_SHEETS", "FLOWS_ASK_TOOLS", "FLOWS_READ_MODE", "FLOWS_LIVE_MODE",
+  "FLOWS_PREMARKET_NEWS", "FLOWS_PRECLOSE_DISPATCH", "FLOWS_READY", "FLOWS_HEALTH", "FLOWS_SCENES", "FLOWS_FLOOR_FUNDS", "FLOWS_MOVES", "FLOWS_ROTATION", "FLOWS_SCREEN", "FLOWS_FIELD", "FLOWS_DESIGN", "FLOWS_RESEARCH", "FLOWS_LEDGER", "FLOWS_HOME_NET", "FLOWS_FRONT_DOOR",
   "FLOWS_OPS", "FLOWS_FLOWLAB", "FLOWS_FLOWLAB_NIGHTLY", "FLOWS_FLOWLAB_ANALYTICS", "FLOWS_POSITIONING", "FLOWS_POSITIONING_NIGHTLY", "FLOWS_POSITIONING_CAP", "FLOWS_EVENTRISK", "FLOWS_EVENTRISK_NIGHTLY", "FLOWS_EVENTRISK_CAP", "FLOWS_EVENTRISK_HALTS",
 ]);
 
@@ -25,7 +25,7 @@ export const RATE_LIMITS = Object.freeze([
   Object.freeze({ name: "LAB_WRITE", limit: 30, periodS: 60 }),
 ]);
 
-export const COVERAGE_KEYS = Object.freeze([...new Set([...NOW_NIGHTLY_KEYS, "universe", "regime", "ideas", "roster", "calib", "dispersion", "relations", "tide-daily", "rotation-flow", "deepen", "eventrisk", "er-sectors"])]);
+export const COVERAGE_KEYS = Object.freeze([...new Set([...NOW_NIGHTLY_KEYS, "universe", "regime", "ideas", "roster", "calib", "dispersion", "relations", "universe-x", "field-map", "tide-daily", "market-dossier", "rotation-flow", "deepen", "eventrisk", "er-sectors"])]);
 
 const LIVE_IDS = Object.freeze(Object.keys(LIVE_KEYS));
 

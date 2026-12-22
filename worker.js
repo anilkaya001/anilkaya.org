@@ -50,9 +50,14 @@ import { flowsEventRiskRows } from "./server/routes/flows-eventrisk.js";
 import { eventRiskOpen } from "./shared/flows-er-switch.js";
 import { flowsOracleRows } from "./server/routes/flows-oracle.js";
 import { flowsIdentityRows, keepsOwnCache } from "./server/routes/flows-identity.js";
+import { flowsOddsRows } from "./server/routes/flows-odds.js";
 import { flowsLedgerRows, ledgerReader } from "./server/routes/flows-ledger.js";
 import { flowsRotationRows } from "./server/routes/flows-rotation.js";
+import { flowsFieldRows } from "./server/routes/flows-field.js";
+import { flowsAheadRows } from "./server/routes/flows-ahead.js";
 import { flowsClosesRows } from "./server/routes/flows-closes.js";
+import { flowsPayoffsRows } from "./server/routes/flows-payoffs.js";
+import { flowsSkyRows } from "./server/routes/flows-sky.js";
 import { flowsFallRows } from "./server/routes/flows-fall.js";
 import { flowsPushRows } from "./server/routes/flows-push.js";
 import { fallDayTick, readFallDayDoc, readFallDays, readFallRepeat } from "./server/fall-day.js";
@@ -76,6 +81,9 @@ import { aiCall, pruneAiOutcomes } from "./server/ai.js";
 import { createMeter, pruneAiHolds, spendFrom, spendStatements } from "./server/ai-meter.js";
 import { nowReadTick, readNowBody } from "./server/neuron-now.js";
 import { NIGHT_ROW_SQL, nightBody, nightReadTick } from "./server/neuron-night.js";
+import { MARKET_SHARE, marketBody, marketMode, marketReadTick, readMarketRow } from "./server/market-read.js";
+import { flowsMarketReadRows } from "./server/routes/flows-market-read.js";
+import * as FLOWS_MARKET_ASK from "./shared/flows-market-ask.js";
 import { askToolData } from "./server/ask-tools.js";
 import { applySchema } from "./server/schema.js";
 import { chainFor } from "./shared/flows-ai-broker.js";
@@ -2017,6 +2025,30 @@ async function nightSayFor(env, facts) {
   return { by: "model", raw: vet.raw, text: vet.text, model: said.model || null, guard: trimmed };
 }
 
+function marketSayDeps(env) {
+  return {
+    ai: () => cappedAi({ ...env, FLOWS_AI_DAILY_CAP_NEURONS: String(Math.floor(aiCapNeurons(env) * MARKET_SHARE)) }, aiMeter(env)),
+  };
+}
+
+async function marketSayFor(env, dossier, held) {
+  const chain = readChain(env);
+  if (!env.AI || !chain.length) return { ok: false, guard: "no-model" };
+  const deps = marketSayDeps(env), prompt = FLOWS_MARKET_ASK.marketPrompt(dossier, held);
+  let used = null, billed = null;
+  const said = await aiCall(env, aiDeps(env, deps.ai), { surface: "market", chain, messages: prompt.messages, opts: { ...prompt.opts, schema: prompt.schema }, onUsage: (model, usage) => { billed = model; used = usage; } });
+  const model = said.model || null, cost = FLOWS_READING.neuronCost(env, billed || model, used), neurons = cost ? cost.neurons : null;
+  if (!said.text) return { ok: false, guard: typeof said.guard === "string" ? said.guard : "unreachable", model, neurons };
+  const vet = FLOWS_MARKET_ASK.vetMarket(said.text, dossier, { themes: held });
+  if (!vet.ok) {
+    const guard = vet.why === "json" ? "market:unparsable" : "market:refused";
+    await said.call.settle({ llm: false, guard }, vet.why + " " + vet.detail);
+    return { ok: false, guard, model, neurons };
+  }
+  await said.call.settle({ llm: true, guard: null });
+  return { ok: true, reading: vet.reading, model, neurons };
+}
+
 function readingDeps(env, ctx, ticker, session) {
   const deps = {
     assemble: (opts) => FLOWS_DOSSIER.assembleDossier(env, ctx, ticker, dossierDeps(env, ctx, session), opts),
@@ -3488,7 +3520,8 @@ async function buildMacroNow(env, vf, { part, pair, symbols }) {
 const ROUTER = createRouter(flowsReadRows({ readServed, readFlowsPayload, readWithOverlay, passthrough, recallLastGood, storeGone,
   absentKey, cardWithEngine, briefWithLive, briefFeedsAhead, nightlyFreshHeaders, splitEngineMark: SPLIT_ENGINE_MARK,
   positioningOpen: (env, session) => positioningMode(env, Boolean(session) && rtIsOwner(rtSwitches(env), session.username)),
-  erClosed: (env, session) => !eventRiskOpen(env, rtIsOwner(rtSwitches(env), session.username)) }),
+  erClosed: (env, session) => !eventRiskOpen(env, rtIsOwner(rtSwitches(env), session.username)),
+  pickCards: (env, keys, part) => FLOWS_STORE.pick(env, keys, part) }),
 flowsDeskRows({ scRefreshAllowed, vendorGate, serveCachedVendorRead, buildChainPayload, buildStrategyContext, buildStrategyExpiry, quoteResponse }),
 flowsBarsRows({ vendorGate, serveCachedVendorRead, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username), readClock: sessionClock, ttlFor: copyTtl, failTtlFor: failTtl, now: chainReadMs, flights: state.barsFlights }),
 flowsFlowlabRows({ vendorGate, serveCachedVendorRead, readServed, passthrough, builders: FLOWLAB_BUILDERS, now: chainReadMs, flights: state.flowlabFlights,
@@ -3496,6 +3529,7 @@ flowsFlowlabRows({ vendorGate, serveCachedVendorRead, readServed, passthrough, b
 flowsAiRows({ askSpend, summaryResponse, readFlowsSummary, neuronProvenance, ensureFlowsTables, dossierResponse, askQuestion, askAnswer,
   readFlowsPayload, briefWithLive, askFloodPeriodS: ASK_FLOOD_PERIOD_S, aiCap: FLOWS_READING.aiCapOf,
   neuronLive: (env, session) => readNowBody(env, { label: modelName, owner: rtIsOwner(rtSwitches(env), session && session.username) }) }),
+flowsMarketReadRows({ ensureFlowsTables, modelName, marketMode, marketBody, readMarketRow }),
 flowsIngestRows({ store: FLOWS_STORE, ensureFlowsTables, storeGone, passthrough }),
 flowsReadyRows({ store: FLOWS_STORE, ensureFlowsTables, readClock: FLOWS_LIVE.readClock, railReadiness,
   isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
@@ -3517,12 +3551,17 @@ flowsOracleRows({ store: FLOWS_STORE, ensureFlowsTables, isOwner: (env, username
 flowsVoldeskRows({ store: FLOWS_STORE, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username), passthrough, recallLastGood, storeGone }),
 flowsLedgerRows({ store: FLOWS_STORE, ensureFlowsTables, readLiveRows: FLOWS_LIVE.readLiveRows, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
 flowsRotationRows({ store: FLOWS_STORE, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
+flowsFieldRows({ store: FLOWS_STORE, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
 flowsClosesRows({ store: FLOWS_STORE }),
+flowsAheadRows({ store: FLOWS_STORE }),
+flowsPayoffsRows({ store: FLOWS_STORE }),
+flowsSkyRows({ store: FLOWS_STORE, readLiveRows: FLOWS_LIVE.readLiveRows }),
 flowsFallRows({ ensureFlowsTables, readRepeat: readFallRepeat, readDays: readFallDays, readDay: async (env, d) => withOutcomes(env, await readFallDayDoc(env, d)), readRecord: readFallRecord, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
 flowsPushRows({ isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
 flowsMeRows({ store: MEMBER_STORE, flowsStore: FLOWS_STORE, readLiveRows: FLOWS_LIVE.readLiveRows, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
 flowsMacroRows({ readServed, passthrough, macroOn, macroLiveOn, serveCachedVendorRead, vendorGate, buildNow: buildMacroNow, nightlyFreshHeaders, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
 flowsIdentityRows({ readFlowsPayload, storeGone }),
+flowsOddsRows({ readWithFirst: (env, key, family) => FLOWS_STORE.readWithFirst(env, key, family), storeGone }),
 flowsFilmRows(),
 flowsPageRows({ currentFlowsUser, readFlowsSummary: readHomeSummary, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username), macroOn, macroLiveOn,
   scenesOn: (env, username) => {
@@ -4308,6 +4347,12 @@ export default {
       if (FLOWS_NIGHT.nightMode(env) === "off") return;
       await ensureFlowsTables(env);
       return nightReadTick(env, at, { say: (facts) => nightSayFor(env, facts) });
+    })());
+
+    guard("flows market reading failed", (async () => {
+      if (marketMode(env) === "off") return;
+      await ensureFlowsTables(env);
+      return marketReadTick(env, at, { say: (dossier, held) => marketSayFor(env, dossier, held) });
     })());
 
     guard("flows waterfall archive failed", (async () => {

@@ -941,8 +941,13 @@ assert(read("wrangler.toml").includes('run_worker_first = ["/*", "!/assets/*"]')
     assert.deepEqual(Object.fromEntries(rules.get(pattern) || []), { "Cache-Control": value },
       `_headers ${pattern} must carry exactly Cache-Control: ${value}`);
   }
-  assert.deepEqual([...rules.keys()].sort(), ["/assets/*", ...Object.keys(policy)].sort(),
-    "_headers holds exactly the asset rules; any other response policy belongs in worker.js");
+  const typed = { "/assets/data/flows-speculation.json": "application/speculationrules+json" };
+  for (const [file, type] of Object.entries(typed)) {
+    assert.deepEqual(Object.fromEntries(rules.get(file) || []), { "Content-Type": type }, `_headers ${file} must carry exactly Content-Type: ${type}`);
+    assert(existsSync(path.join(ROOT, file)), `_headers names ${file}, which is not in the tree`);
+  }
+  assert.deepEqual([...rules.keys()].sort(), ["/assets/*", ...Object.keys(policy), ...Object.keys(typed)].sort(),
+    "_headers holds exactly the asset rules and one file's own type; any other response policy belongs in worker.js");
   const children = readdirSync(path.join(ROOT, "assets"))
     .map((name) => statSync(path.join(ROOT, "assets", name)).isDirectory() ? `/assets/${name}/*` : `/assets/${name}`).sort();
   assert.deepEqual(children, Object.keys(policy).sort(), "every entry under assets/ needs its own Cache-Control rule in _headers");
@@ -1395,13 +1400,13 @@ assert(cookie("session", "a.b", { maxAge: 10 }).includes("Max-Age=10"), "cookie 
 
 let globalCount = 0;
 {
-  const agents = read("AGENTS.md");
-  const paragraph = agents.match(/production globals are\s+deliberate:([\s\S]*?)The rail's browser/);
-  assert(paragraph, "AGENTS.md no longer states the production global allowlist where this check reads it");
+  const handbook = read("docs/handbook.md");
+  const paragraph = handbook.match(/production globals are\s+deliberate:([\s\S]*?)The rail's browser/);
+  assert(paragraph, "docs/handbook.md no longer states the production global allowlist where this check reads it");
   const allowed = new Set([...paragraph[1].matchAll(/`([A-Za-z_$][\w$]*)`/g)].map((m) => m[1]));
-  assert(allowed.size >= 14, `the allowlist read from AGENTS.md has ${allowed.size} names, so the pattern has drifted`);
-  const authoring = agents.match(/`([A-Za-z_$][\w$]*)` is an authoring\/generator input/);
-  assert(authoring, "AGENTS.md no longer names the authoring-only global");
+  assert(allowed.size >= 14, `the allowlist read from docs/handbook.md has ${allowed.size} names, so the pattern has drifted`);
+  const authoring = handbook.match(/`([A-Za-z_$][\w$]*)` is an authoring\/generator input/);
+  assert(authoring, "docs/handbook.md no longer names the authoring-only global");
   allowed.add(authoring[1]);
   const UI_FILE = path.join("assets", "js", "flows-ui.js");
   const REGEX_BEFORE = /[(,=:[!&|?{};+\-*%<>~^]/;
@@ -1567,11 +1572,11 @@ let globalCount = 0;
     }
   }
   assert.deepEqual(offenders, [],
-    `every global a script under assets/js creates is on the AGENTS.md allowlist (Design and accessibility ` +
+    `every global a script under assets/js creates is on the handbook's allowlist (Design and accessibility ` +
     `invariants); list a deliberate one there or keep it inside the script's IIFE: ${offenders.join("; ")}`);
   const stale = [...allowed].filter((name) => !seen.has(name));
   assert.deepEqual(stale, [],
-    `every name on the AGENTS.md allowlist is still created by a script, so the list is not a budget for a ` +
+    `every name on the handbook's allowlist is still created by a script, so the list is not a budget for a ` +
     `global that is gone: ${stale.join(", ")}`);
   assert(hooks >= 2, `the scan saw ${hooks} document-free test hooks; it should see the desk's and the placement's`);
   const elsewhere = path.join("assets", "js", "x.js");

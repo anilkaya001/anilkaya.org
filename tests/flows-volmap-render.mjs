@@ -159,7 +159,7 @@ const WORLDS = {
   async desk(mutate, rule) {
     const w = await world({ mutate, gated: true });
     try {
-      await w.page.waitForTimeout(600);
+      for (let still = 0, n = -1, i = 0; still < 5 && i < 60; i++) { await w.page.waitForTimeout(200); still = w.asked.api.length === n ? still + 1 : 0; n = w.asked.api.length; }
       const askedBefore = w.asked.api.length;
       await openMap(w);
       await w.page.waitForFunction(() => { const m = document.getElementById("m-volmap"); return m && (m.querySelector('[aria-busy="true"]') || m.querySelector(".vm") || m.querySelector(".vm-unstyled")); }, null, { timeout: 20000 });
@@ -422,7 +422,7 @@ const PLANTS = [
   ["the narrow-container padding rule removed", { [SHEET]: (s) => once(s, "@container mod (max-width: 460px) { .vm-bar .ui-seg .ui-seg-i { padding: 0 10px; } }\n", "") }],
   ["equal columns kept", { [SHEET]: (s) => once(s, ".vm-bar .ui-seg { grid-auto-columns: auto; }\n", "") }],
   ["the dock offers a map the card cannot draw", { [TICKER_JS]: (s) => once(s, 'if (!UI.defer || !$("ftVolMap") || !engine || !Array.isArray(engine.expiries) || !engine.expiries.length) return;', 'if (!UI.defer || !$("ftVolMap")) return;') }],
-  ["the reading line ignores the page's expiry", { [SCRIPT]: (s) => once(s, "const pick = m.rows.find((r) => r.expiry === want && r.sd !== null) || ", "const pick = ") }],
+  ["the reading line ignores the page's expiry", { [SCRIPT]: (s) => once(s, "const restRow = (m, want) => m.rows.find((r) => r.expiry === want && r.sd !== null) || ", "const restRow = (m, want) => ") }],
   ["the map never keeps the page's expiry reader", { [SCRIPT]: (s) => once(s, 'want: typeof raw.expiry === "function" ? raw.expiry : null,', "want: null,") }],
   ["a report's expiry before the last mapped one called after it", { [SCRIPT]: (s) => once(s, "lastDay !== null && m.event.expiry < lastDay ? ", "false ? ") }],
   ["the page declares no sheet", { html: (h) => h }],

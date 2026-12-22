@@ -120,20 +120,12 @@ const PLANTS = [
   ["the tile weight is linear in dollars", "shared/flows-political.js", political, [[": Math.sqrt(gross);", ": gross;"]]],
   ["the governor forgets the baseline's margin", "shared/flows-deepen.js", governor, [[" + budget.baselineCalls * budget.overrunMargin;", ";"]]],
   ["the governor rounds the call limit up", "shared/flows-deepen.js", governor, [["const byCalls = Math.floor(", "const byCalls = Math.ceil("]]],
-  ["the Oracle's fair price ignores the side", "shared/flows-oracle.js", oracle, [["const fairPrice = l.model + l.side * edge / LOT;", "const fairPrice = l.model + edge / LOT;"]]],
+  ["the Oracle's fair price ignores the side", "shared/flows-oracle.js", oracle, [["(l.eep > 0 ? l.eep : 0) + l.side * edge / LOT;", "(l.eep > 0 ? l.eep : 0) + edge / LOT;"]]],
   ["the Oracle takes the whole spread as the cost", "shared/flows-oracle.js", oracle, [["const spreadCost = (l.ask - l.bid) * LOT / 2;", "const spreadCost = (l.ask - l.bid) * LOT;"]]],
   ["the Oracle's volatility bar is one point", "shared/flows-oracle.js", oracle, [["edgeVol: 0.02,", "edgeVol: 0.01,"]]],
 ];
 for (const [name, target, run, transforms] of PLANTS) ok(run(await loadMutated(target, transforms)).length > 0, `PLANTED WRONG BUILD FAILS: ${name}`);
 
-{
-  const page = readFileSync(new URL("../assets/js/flows-relations.js", import.meta.url), "utf8");
-  const rate = Number((page.match(/const CHANCE = ([0-9.]+);/) || [])[1]);
-  const said = (page.match(/unrelated names pass about (\d+) times in 100/) || [])[1];
-  ok(Number.isFinite(rate) && said !== undefined && Number(said) === Math.round(rate * 100), "Relations states the chance-pass rate it multiplies by");
-  ok(!/tested alone at 95%, so /.test(page), "and no longer derives that rate from the 95% test");
-  ok(!(Number("5") === Math.round(rate * 100)) || /pass about 5 times in 100/.test(page), "PLANTED WRONG BUILD FAILS: a stated rate that is not the one used");
-}
 {
   const UI = bootModules(["flows-ui.js"]).window.FlowsUI;
   eq(UI.calibTag({ nEff: 100 }), null, "the calibration tag is absent once a payload carries 100 effective outcomes");

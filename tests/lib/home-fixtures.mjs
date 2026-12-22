@@ -36,7 +36,7 @@ function assertAnchors(patch) {
   }
 }
 
-export async function openHome(browser, { viewport = { width: 1440, height: 820 }, net = true, summary = FIX.summary, alerts = null, universe = null, reduced = false, coarse = false, hash = "", patch = null, overrides = {}, rich = false, dock = false, now = RICH_NOW, onRoute = null, shell = false, stale = null, design = false, cookie = "", mutate = null, clock = null } = {}) {
+export async function openHome(browser, { viewport = { width: 1440, height: 820 }, net = true, summary = FIX.summary, alerts = null, universe = null, reduced = false, coarse = false, hash = "", patch = null, overrides = {}, rich = false, dock = false, now = RICH_NOW, onRoute = null, shell = false, stale = null, design = false, read = false, cookie = "", mutate = null, clock = null } = {}) {
   assertAnchors(patch);
   const context = await browser.newContext({ viewport, reducedMotion: reduced ? "reduce" : "no-preference", hasTouch: coarse, isMobile: coarse });
   const page = await context.newPage();
@@ -48,7 +48,7 @@ export async function openHome(browser, { viewport = { width: 1440, height: 820 
   else if (Number.isFinite(clock)) await page.clock.install({ time: clock });
   const alertRows = alerts || (rich ? emitRead(dir, "flowalerts") : alertsFixture());
   const universeBody = universe || (rich ? emitRead(dir, "universe") : universeFixture());
-  const bare = PAGES_MOD.overviewPage({ username: "test", summary, net, design });
+  const bare = PAGES_MOD.overviewPage({ username: "test", summary, net, design, read });
   const worn = shell ? memberShell(PAGES_MOD.oracleShell(bare, "on", "overview"), { slug: "overview", on: true }) : bare;
   const dressed = design ? PAGES_MOD.railShell(PAGES_MOD.designShell(PAGES_MOD.assetShell(worn, true), true), cookie) : worn;
   const html = mutate ? mutate(dressed) : dressed;

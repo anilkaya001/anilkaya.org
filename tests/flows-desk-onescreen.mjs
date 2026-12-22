@@ -1,263 +1,227 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { chromium } from "playwright";
-import { syxChain, nvdaAfter, openDesk, showView, REPO } from "./desk-fixtures.mjs";
+import { bothChain, syxChain, openDesk, showView, REPO } from "./desk-fixtures.mjs";
 
 let checks = 0;
 const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
 const eq = (a, b, msg) => { assert.deepStrictEqual(a, b, msg); checks++; };
 
-const VIEWPORTS = [[1440, 820], [1024, 768], [390, 844]];
-const payloads = () => ({
-  SYX101: syxChain("SYX101", { spot: 100 }),
-  SYX102: syxChain("SYX102", { spot: 52.4, start: 30, facts: [{ id: "carry.implied", v: 0.08, u: "frac", g: 3 }] }),
-  NVDA: nvdaAfter(),
-});
-
+const SIZES = [[1440, 900], [1440, 820], [1920, 1080], [2560, 1440], [1366, 650], [1280, 800], [1200, 800], [1180, 740], [1024, 768], [900, 700], [390, 844], [360, 740], [320, 568]];
+const payloads = (q) => {
+  const calls = /strategy=sc/.test(q), make = calls ? syxChain : bothChain;
+  return { SYX101: make("SYX101", { spot: 100 }), SYX102: make("SYX102", { spot: 52.5, start: 30 }), SYX103: make("SYX103", { spot: 812, start: 60 }) };
+};
 const STATES = [
-  ["empty desk", "", 0],
-  ["puts", "?t=SYX101,SYX102,NVDA&strategy=csp", 12],
-  ["calls", "?t=SYX101,SYX102,NVDA&strategy=cc", 12],
-  ["short calls, contracts only", "?t=SYX101,SYX102,NVDA&strategy=sc", 12],
-  ["short calls with buying power", "?t=SYX101,SYX102,NVDA&strategy=sc&bp=25000", 12],
+  ["nothing to open on", "?risk=d30", 0],
+  ["puts and calls inside the accepted risk", "?t=SYX101,SYX102,SYX103&strategy=both&risk=d30", 1],
+  ["a balance on every line", "?t=SYX101,SYX102,SYX103&strategy=both&risk=any&bp=250000", 1],
+  ["short calls with a balance", "?t=SYX101,SYX102,SYX103&strategy=sc&risk=any&bp=250000", 1],
 ];
 
 const measure = () => {
-  const de = document.documentElement;
-  const visible = (n) => !n.closest("[inert]") && getComputedStyle(n).visibility !== "hidden" && n.getBoundingClientRect().height > 0;
-  const clipped = [...document.querySelectorAll(".dk-panel > .ui-mod")].filter(visible).filter((m) => m.scrollHeight > m.clientHeight + 1 || m.scrollWidth > m.clientWidth + 8).map((m) => m.id + " " + m.scrollWidth + "x" + m.scrollHeight + " in " + m.clientWidth + "x" + m.clientHeight);
-  const offscreen = [...document.querySelectorAll(".dk-panel > .ui-mod")].filter(visible).filter((m) => { const q = m.getBoundingClientRect(); return q.bottom > innerHeight + 1 || q.top < 0 || q.right > innerWidth + 1; }).map((m) => m.id);
-  const leaving = [];
-  for (const m of document.querySelectorAll(".dk-panel > .ui-mod")) {
-    if (!visible(m)) continue;
+  const de = document.documentElement, wide = innerWidth >= 900, end = Math.max(innerHeight, !wide ? 0 : innerWidth < 1200 ? 760 : 720), bad = [];
+  const seen = (n) => { const r = n.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(n).visibility !== "hidden"; };
+  if (wide && de.scrollHeight > end + 1) bad.push(`the page scrolls: ${de.scrollHeight} in ${innerHeight}, where it needs ${end}`);
+  if (de.scrollWidth > innerWidth) bad.push(`the page scrolls sideways: ${de.scrollWidth} in ${innerWidth}`);
+  const mods = [...document.querySelectorAll(".dk-panel > .ui-mod")].filter(seen);
+  for (const m of mods) {
     const r = m.getBoundingClientRect();
-    for (const c of m.querySelectorAll(".ui-mod-h > *, .dk-scatter svg, .tl-legend, .dk-assume, .dk-plan, .dk-row:not([hidden])")) {
+    if (r.left < -1 || r.right > innerWidth + 1) bad.push(`${m.id} is wider than the window`);
+    if (wide && (r.top < 0 || r.bottom > end + 1)) bad.push(`${m.id} runs past the window's end`);
+    if (m.scrollHeight > m.clientHeight + 1) bad.push(`${m.id} hides ${m.scrollHeight - m.clientHeight} px of itself`);
+    for (const c of m.querySelectorAll(".ui-mod-h > *, .dk-right > *, svg.ui-chart, .dk-stage svg, .dk-pay svg, .dk-legend, .dk-pairs > div, .dk-row, .dk-row .dk-c, .dk-row > .ui-info, .dk-head, .dk-head > span, .dk-plan, .dk-step, .dk-alt")) {
+      if (!seen(c)) continue;
       const q = c.getBoundingClientRect();
-      if (!q.width || !q.height || c.closest("[hidden]")) continue;
-      if (q.left < r.left - 1 || q.right > r.right + 1 || q.bottom > r.bottom + 1) leaving.push(m.id + " > " + (c.className.baseVal === undefined ? c.className : "svg").toString().slice(0, 30));
+      if (q.left < r.left - 1 || q.right > r.right + 1 || q.bottom > r.bottom + 1) bad.push(`${m.id}: ${String(c.className.baseVal === undefined ? c.className : c.className.baseVal || "svg").slice(0, 24)} leaves its pane`);
     }
   }
-  const panels = [...document.querySelectorAll(".dk-panel")].map((p) => ({ id: p.dataset.panel, inert: p.inert, hidden: getComputedStyle(p).visibility === "hidden" }));
-  return { sh: de.scrollHeight, ih: innerHeight, sw: de.scrollWidth, iw: innerWidth, clipped, offscreen, leaving, panels, view: document.getElementById("dkGrid").dataset.view, bar: (() => { const bar = document.querySelector(".dk-bar"); const notes = [...bar.children].filter((c) => !c.classList.contains("dk-row1") && !c.classList.contains("dk-row2") && c.getBoundingClientRect().height > 0); return bar.getBoundingClientRect().height - notes.reduce((t, c) => t + c.getBoundingClientRect().height + 8, 0); })() };
+  for (let i = 0; i < mods.length; i++) for (let j = i + 1; j < mods.length; j++) {
+    const a = mods[i].getBoundingClientRect(), b = mods[j].getBoundingClientRect();
+    if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) bad.push(`${mods[i].id} and ${mods[j].id} overlap`);
+  }
+  for (const n of document.querySelectorAll(".dk-say, .dk-fact dt, .dk-fact dd, .dk-pairs dt, .dk-row .dk-sub, .dk-row .dk-k, .dk-row .dk-meta, .dk-c, .dk-step > *, .dk-plan .ui-metric-l, .dk-plan .ui-metric-v, .dk-head > span, #dkGrid .ui-mod-h > .lx-meta, .dk-rep-l")) {
+    if (!seen(n) || n.closest("[hidden]")) continue;
+    const s = getComputedStyle(n);
+    if (n.scrollWidth > n.clientWidth + 1 && s.overflowX !== "visible") bad.push(`cut: "${n.textContent.slice(0, 40)}"`);
+  }
+  const strip = document.querySelector(".dk-chips").getBoundingClientRect(), first = document.querySelector(".desk-chip .dk-chip-px");
+  if (wide && first && first.getBoundingClientRect().right > strip.right + 1) bad.push(`the list of symbols has ${Math.round(strip.width)} px and does not show its first one`);
+  const list = document.getElementById("dkList").getBoundingClientRect(), past = [...document.querySelectorAll("#dkList .dk-row .dk-c, #dkList .dk-row > .ui-info, #dkList .dk-head > span")].filter((c) => seen(c) && c.getBoundingClientRect().right > list.right - 7);
+  if (past.length) bad.push(`${past.length} cells run past the list by ${Math.round(Math.max(...past.map((c) => c.getBoundingClientRect().right)) - list.right + 8)} px`);
+  for (const row of [...document.querySelectorAll("#dkList .dk-row")].filter(seen).slice(0, 6)) {
+    const words = [], walk = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+    for (let t; (t = walk.nextNode());) {
+      const p = t.parentElement;
+      if (!t.data.trim() || !seen(p) || p.closest("small, .dk-earn-t, .visually-hidden")) continue;
+      const g = document.createRange();
+      g.selectNodeContents(t);
+      for (const q of g.getClientRects()) {
+        let [l, r, top, end] = [q.left, q.right, q.top, q.bottom];
+        for (let n = p; n && n !== row; n = n.parentElement) if (getComputedStyle(n).overflowX !== "visible" && getComputedStyle(n).display !== "contents") { const c = n.getBoundingClientRect(); l = Math.max(l, c.left); r = Math.min(r, c.right); }
+        if (r - l > 1) words.push([l, r, top, end, t.data.trim(), t]);
+      }
+    }
+    for (let i = 0; i < words.length; i++) for (let j = i + 1; j < words.length; j++) {
+      const a = words[i], b = words[j];
+      if (a[5] !== b[5] && Math.min(a[1], b[1]) - Math.max(a[0], b[0]) > 1.5 && Math.min(a[3], b[3]) - Math.max(a[2], b[2]) > 4) bad.push(`"${a[4]}" lies over "${b[4]}"`);
+    }
+  }
+  for (const t of document.querySelectorAll(".dk-stage svg text")) {
+    const q = t.getBoundingClientRect(), b = t.ownerSVGElement.getBoundingClientRect();
+    if (q.width && (q.left < b.left - 1 || q.right > b.right + 1)) bad.push(`"${t.textContent}" leaves the picture`);
+  }
+  const stage = document.querySelector(".dk-stage").getBoundingClientRect(), plot = document.querySelector(".dk-plot > svg");
+  if (plot && Math.abs(plot.getBoundingClientRect().height - stage.height) > 1) bad.push(`the picture is ${Math.round(plot.getBoundingClientRect().height)} px in a stage of ${Math.round(stage.height)}`);
+  return { bad: [...new Set(bad)], tall: innerHeight, view: document.getElementById("dkGrid").dataset.view, mods: mods.map((m) => m.id), stage: stage.height, pay: document.getElementById("dkPay").clientHeight, rows: [...document.querySelectorAll("#dkList .dk-row")].filter((r) => !r.hidden).length, total: document.querySelectorAll("#dkList .dk-row").length };
 };
 
 const dialogRead = (sel) => {
-  const d = document.querySelector(sel), r = d.getBoundingClientRect();
-  return { dx: r.left + r.width / 2 - innerWidth / 2, dy: r.top + r.height / 2 - innerHeight / 2, bg: getComputedStyle(d).backgroundColor };
-};
-const dialogBad = (label, v, d) => {
-  const out = [];
-  if (Math.abs(d.dx) > 2 || Math.abs(d.dy) > 2) out.push(`${label} ${v}: dialog off centre by ${Math.round(d.dx)}, ${Math.round(d.dy)}`);
-  if (!/^rgb\(/.test(d.bg)) out.push(`${label} ${v}: dialog background is not opaque (${d.bg})`);
-  return out;
+  const d = document.querySelector(sel), r = d.getBoundingClientRect(), phone = innerWidth < 900;
+  const bad = [];
+  if (r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1) bad.push("the sheet leaves the window");
+  if (Math.abs(r.left + r.width / 2 - innerWidth / 2) > 2) bad.push("the sheet is off centre");
+  if (phone && Math.abs(r.bottom - innerHeight) > 2) bad.push("the sheet does not sit on the phone's bottom edge");
+  if (!phone && Math.abs(r.top + r.height / 2 - innerHeight / 2) > 2) bad.push("the sheet is off the middle");
+  const l = d.querySelector(".dk-all-list");
+  if (l && l.scrollWidth > l.clientWidth + 1) bad.push(`the list scrolls sideways: ${l.scrollWidth} in ${l.clientWidth}`);
+  const cut = l ? [...l.querySelectorAll(".dk-k, .dk-meta, .dk-c, .dk-sub")].filter((n) => n.getClientRects().length > 0 && getComputedStyle(n).overflowX !== "visible" && n.scrollWidth > n.clientWidth + 1) : [];
+  if (cut.length) bad.push(`cut in ${cut.length} places: "${cut[0].textContent.slice(0, 40)}"`);
+  return bad;
 };
 
-async function sweep(page, label, w) {
-  const bad = [];
-  const views = await page.evaluate(() => [...document.querySelectorAll("#dkTabs [role=tab]")].filter((t) => !t.hidden).map((t) => t.dataset.tab));
-  for (const v of views) {
-    await showView(page, v);
-    await page.waitForTimeout(250);
-    const m = await page.evaluate(measure);
-    if (m.sh > m.ih + 1) bad.push(`${label} ${v}: page scrolls ${m.sh} > ${m.ih}`);
-    if (m.sw > m.iw) bad.push(`${label} ${v}: sideways scroll ${m.sw} > ${m.iw}`);
-    if (m.clipped.length) bad.push(`${label} ${v}: clipped ${m.clipped.join("; ")}`);
-    if (m.offscreen.length) bad.push(`${label} ${v}: ${m.offscreen.join(", ")} is not inside the viewport`);
-    if (m.leaving.length) bad.push(`${label} ${v}: leaves its module ${[...new Set(m.leaving)].join("; ")}`);
-    for (const p of m.panels) {
-      const active = p.id === m.view;
-      if (active === p.inert || active === p.hidden) bad.push(`${label} ${v}: panel ${p.id} inert=${p.inert} hidden=${p.hidden}`);
-    }
-    if (w >= 1024 && m.bar > 112) bad.push(`${label} ${v}: bar ${m.bar}px over 112`);
-    if (w < 640 && m.bar > 150) bad.push(`${label} ${v}: bar ${m.bar}px over 150`);
-    if (v === "lines" && w >= 1440) {
-      const cut = await page.evaluate(() => [...document.querySelectorAll("#dkList .dk-row:not([hidden]) .dk-prem .dk-sub")].filter((n) => n.getBoundingClientRect().height > 0 && n.scrollWidth > n.clientWidth + 1).map((n) => n.textContent));
-      if (cut.length) bad.push(`${label} ${v}: Premium sub-line cut: ${[...new Set(cut)].join("; ")}`);
-    }
-    if (v === "lines" && await page.locator("#dkShowAll").isVisible()) {
-      await page.locator("#dkShowAll").click();
-      await page.waitForSelector(".dk-all-dlg[open]");
-      await page.waitForTimeout(150);
-      const d = await page.evaluate(() => { const l = document.querySelector(".dk-all-dlg .dk-all-list"); const k = l.querySelector(".dk-row:not([hidden]) .dk-main"); const t = k && k.querySelector(".dk-t"); const u = k && k.querySelector(".dk-k"); return { sw: l.scrollWidth, cw: l.clientWidth, stacked: !!(t && u) && u.getBoundingClientRect().top >= t.getBoundingClientRect().bottom - 1 }; });
-      if (d.sw > d.cw + 1) bad.push(`${label} ${v}: the Show all list scrolls sideways ${d.sw} > ${d.cw}`);
-      if (d.stacked) bad.push(`${label} ${v}: the Show all rows stack the ticker over the strike`);
-      bad.push(...dialogBad(label, v + " Show all", await page.evaluate(dialogRead, ".dk-all-dlg")));
-      await page.keyboard.press("Escape");
-      await page.waitForFunction(() => !document.querySelector(".dk-all-dlg[open]"));
-    }
-  }
+const settled = (page) => page.evaluate(() => Promise.all(document.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => null))).then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))));
+
+async function sweep(page, w, { deep = true } = {}) {
+  const out = [];
+  const first = await page.evaluate(measure);
+  out.push(...first.bad);
+  if (first.view !== "frontier" || first.mods.join() !== "dkFrontierM,dkReadM,dkLinesM,dkSizingM") out.push(`the page opens on ${first.view} with ${first.mods.join()}`);
+  if (first.stage < 170) out.push(`the frontier has ${Math.round(first.stage)} px`);
+  if (first.pay < 110) out.push(`the payoff has ${Math.round(first.pay)} px`);
+  if (first.total && first.rows < Math.min(first.total, w >= 2000 ? 12 : w >= 1200 && first.tall >= 800 ? 5 : 3)) out.push(`${first.rows} of ${first.total} lines`);
+  if (!deep || !first.total) return { bad: out, first };
+  if (await page.locator("#dkShowAll").isVisible()) {
+    if ((await page.locator("#dkShowAll").textContent()).trim() !== "All " + first.total) out.push("the button does not count every line");
+    await page.locator("#dkShowAll").click();
+    await page.waitForSelector(".dk-all-dlg[open]");
+    await settled(page);
+    out.push(...(await page.evaluate(dialogRead, ".dk-all-dlg")).map((x) => "every line: " + x));
+    if ((await page.locator(".dk-all-dlg .dk-row").count()) !== first.total) out.push("the sheet does not hold every line");
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !document.querySelector(".dk-all-dlg[open]"));
+    if ((await page.evaluate(() => document.activeElement && document.activeElement.id)) !== "dkShowAll") out.push("focus does not return to the button");
+  } else if (first.rows < first.total) out.push("lines are hidden with no way to them");
   if (await page.locator("#dkTerms").isVisible()) {
     await page.locator("#dkTerms").click();
     await page.waitForSelector("#dkScDialog[open]");
-    bad.push(...dialogBad(label, "terms", await page.evaluate(dialogRead, "#dkScDialog")));
+    await settled(page);
+    out.push(...(await page.evaluate(dialogRead, "#dkScDialog")).map((x) => "terms: " + x));
     await page.keyboard.press("Escape");
     await page.waitForFunction(() => !document.querySelector("#dkScDialog[open]"));
   }
-  if (w < 640 && await page.locator("#dkFilterBtn").isVisible()) {
-    await page.locator("#dkFilterBtn").click();
-    await page.waitForSelector("#dkFilterDlg[open]");
-    bad.push(...dialogBad(label, "filters", await page.evaluate(dialogRead, "#dkFilterDlg")));
-    await page.keyboard.press("Escape");
-    await page.waitForFunction(() => !document.querySelector("#dkFilterDlg[open]"));
-  }
-  return bad;
+  return { bad: out, first };
 }
+
+const ready = async (page, rows) => {
+  if (rows) await page.waitForFunction(() => document.querySelectorAll("#dkList .dk-row").length > 0 && document.querySelectorAll(".desk-chip.is-ok").length === document.querySelectorAll(".desk-chip").length && document.querySelector("#dkPay svg, #dkPay canvas"), null, { timeout: 45000 });
+  await page.evaluate(() => document.fonts.ready.then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))));
+  await page.waitForTimeout(350);
+};
+
+const part = /^--part=(\d+)\/(\d+)$/.exec(process.argv.find((a) => a.startsWith("--part=")) || "--part=1/1"), at = Number(part[1]), of = Number(part[2]);
+let turn = 0;
+const mine = () => turn++ % of === at - 1;
 
 const browser = await chromium.launch();
 const errors = [];
 
 try {
-  for (const [w, h] of VIEWPORTS) {
-    for (const [name, query] of STATES) {
-      const page = await openDesk(browser, { payloads: payloads(), query, errors, viewport: { width: w, height: h } });
-      await page.waitForTimeout(query ? 2500 : 1200);
-      const bad = await sweep(page, `${w}x${h} ${name}`, w);
-      eq(bad, [], `${w}x${h} ${name}: one screen, nothing clipped, inactive panels inert and hidden`);
+  for (const [w, h] of SIZES) {
+    for (const [name, query, rows] of STATES) {
+      if (!mine()) continue;
+      const page = await openDesk(browser, { payloads: payloads(query), query, errors, viewport: { width: w, height: h } });
+      await ready(page, rows);
+      const { bad, first } = await sweep(page, w);
+      eq(bad, [], `${w}x${h}, ${name}: one screen on a desk and one column on a phone, nothing cut, nothing outside its pane (${first.rows} of ${first.total} lines, frontier ${Math.round(first.stage)} px)`);
       await page.close();
     }
   }
 
-  for (const [w, h] of VIEWPORTS) {
-    const page = await openDesk(browser, { payloads: payloads(), query: "?t=SYX101,SYX102,NVDA&strategy=sc", errors, viewport: { width: w, height: h } });
-    await page.waitForFunction(() => document.querySelectorAll("#dkList .dk-row[data-strategy='sc']").length >= 12, null, { timeout: 20000 });
-    await showView(page, "lines");
-    await page.waitForTimeout(300);
-    const total = await page.evaluate(() => document.querySelectorAll("#dkList .dk-row").length);
-    const shown = await page.evaluate(() => [...document.querySelectorAll("#dkList .dk-row")].filter((r) => !r.hidden).length);
-    ok(shown >= 1 && shown <= total, `${w}: the fitter keeps ${shown} of ${total} lines`);
-    if (shown < total) {
-      const label = await page.locator("#dkShowAll").textContent();
-      eq(label.trim(), `Show all ${total}`, `${w}: the button counts every line`);
-      await page.locator("#dkShowAll").click();
-      await page.waitForSelector(".dk-all-dlg[open]");
-      eq(await page.evaluate(() => document.querySelectorAll(".dk-all-dlg .dk-row").length), total, `${w}: the dialog holds every line`);
-      const g = await page.evaluate(() => { const d = document.querySelector(".dk-all-dlg"); const r = d.getBoundingClientRect(); return { h: r.height, ih: innerHeight, sh: document.documentElement.scrollHeight }; });
-      ok(g.h <= g.ih + 1 && g.sh <= g.ih + 1, `${w}: the dialog fits the viewport and the page behind does not scroll`);
-      await page.keyboard.press("Escape");
-      await page.waitForFunction(() => !document.querySelector(".dk-all-dlg[open]"));
-      eq(await page.evaluate(() => document.activeElement.id), "dkShowAll", `${w}: focus returns to the button`);
-    } else {
-      eq(await page.locator("#dkShowAll").isHidden(), true, `${w}: no Show all button when every line fits`);
-    }
+  if (mine()) {
+    const page = await openDesk(browser, { payloads: payloads(""), query: "?t=SYX101,SYX102&strategy=both&risk=d30", errors, viewport: { width: 1440, height: 900 } });
+    await ready(page, 1);
+    const names = await page.$$eval("#dkTabs [role=tab]:not([hidden])", (t) => t.map((x) => x.dataset.tab));
+    ok(names.join() === "frontier" || names.join() === "frontier,smile", "the desk has one view for the work and, when a smile is published, one for the smile: no tab stands between a reader and the lines or the balance (" + names.join() + ")");
     await page.close();
   }
 
-  {
-    const page = await openDesk(browser, { payloads: payloads(), query: "?t=SYX101,SYX102&strategy=sc", errors, viewport: { width: 1440, height: 820 } });
-    await page.waitForFunction(() => document.querySelectorAll("#dkList .dk-row[data-strategy='sc']").length >= 12, null, { timeout: 20000 });
-    const names = await page.$$eval("#dkTabs [role=tab]:not([hidden])", (t) => t.map((x) => x.dataset.tab));
-    ok(names[0] === "frontier" && names.includes("lines"), "the tablist opens on the Frontier");
+  if (mine()) {
+    const surface = { status: "ok", asOf: "2026-09-29", expiries: ["2026-10-09", "2026-10-23"], rows: [], reason: null };
+    const page = await openDesk(browser, { payloads: { SYX101: { ...bothChain("SYX101", { spot: 100 }), ivSurface: { ...surface, status: "thin", reason: "too few quotes" } } }, query: "?t=SYX101&strategy=both&risk=d30", errors, viewport: { width: 1440, height: 900 } });
+    await ready(page, 1);
+    const tabs = page.locator("#dkTabs");
+    ok(await tabs.isVisible(), "a name with a smile to speak of brings the two views");
     await page.locator("#dkT-frontier").focus();
     await page.keyboard.press("ArrowRight");
-    eq(await page.evaluate(() => document.getElementById("dkGrid").dataset.view), "lines", "ArrowRight moves to Lines");
-    eq(await page.evaluate(() => document.activeElement.id), "dkT-lines", "and focus follows");
-    await page.keyboard.press("End");
-    const last = await page.evaluate(() => document.getElementById("dkGrid").dataset.view);
-    eq(last, names[names.length - 1], "End goes to the last tab");
+    eq(await page.evaluate(() => [document.getElementById("dkGrid").dataset.view, document.activeElement.id, location.hash]), ["smile", "dkT-smile", "#view=smile"], "the arrow moves to the smile, focus follows and the address says so");
+    eq((await page.evaluate(measure)).mods, ["deskSurface"], "the smile has the stage to itself: the frontier's four panes are gone from it");
+    ok(/too few quotes/.test(await page.locator("#dkSmile").textContent()), "a smile that cannot be drawn says why");
     await page.keyboard.press("Home");
-    eq(await page.evaluate(() => document.getElementById("dkGrid").dataset.view), "frontier", "Home goes to the first");
-    ok((await page.evaluate(() => location.hash)) === "#view=frontier", "the address follows with replaceState");
-    await page.evaluate(() => { location.hash = "#view=lines"; });
-    await page.waitForFunction(() => document.getElementById("dkGrid").dataset.view === "lines");
-    ok(true, "following another address changes the view");
+    eq(await page.evaluate(() => document.getElementById("dkGrid").dataset.view), "frontier", "Home returns");
     await page.evaluate(() => { location.hash = "#view=nonsense"; });
     await page.waitForFunction(() => document.getElementById("dkGrid").dataset.view === "frontier");
-    ok(true, "an unknown view falls back to the Frontier");
-    const rel = await page.evaluate(() => [...document.querySelectorAll("#dkTabs [role=tab]")].every((t) => document.getElementById(t.getAttribute("aria-controls")).getAttribute("aria-labelledby") === t.id));
-    ok(rel, "every tab and panel name each other");
-    await page.close();
-  }
-
-  {
-    const p2 = await openDesk(browser, { payloads: payloads(), query: "?t=SYX101,SYX102&strategy=sc", errors, viewport: { width: 390, height: 844 } });
-    await p2.waitForFunction(() => document.querySelectorAll("#dkList .dk-row[data-strategy='sc']").length >= 12, null, { timeout: 20000 });
-    const tabs = await p2.$$eval("#dkTabs [role=tab]:not([hidden])", (t) => t.map((x) => x.dataset.tab));
-    ok(tabs.includes("plan"), "a phone has a Plan tab holding Sizing");
-    ok(await p2.evaluate(() => !!document.querySelector("#dkP-plan #dkSizingM")), "and Sizing lives in it");
-    ok(await p2.locator("#dkFilterBtn").isVisible(), "the phone has one Filters button");
-    await p2.locator("#dkFilterBtn").click();
-    await p2.waitForSelector("#dkFilterDlg[open]");
-    const inside = await p2.evaluate(() => [...document.querySelectorAll("#dkFilterDlg .ui-seg, #dkFilterDlg #dkTerms")].length);
-    ok(inside >= 3, `the dialog holds Sell, Tenor and Terms (${inside})`);
-    await p2.keyboard.press("Escape");
-    await p2.waitForFunction(() => !document.querySelector("#dkFilterDlg[open]"));
-    await p2.close();
-  }
-
-  const board = (u) => (u.pathname === "/api/flows/board" ? { status: "ok", rows: [{ t: "SYX101" }] } : null);
-  const frozen = async (p) => { const cdp = await p.context().newCDPSession(p); await cdp.send("Animation.enable"); await cdp.send("Animation.setPlaybackRate", { playbackRate: 0 }); };
-  const emptyStage = () => {
-    const vis = (id) => { const n = document.getElementById(id); if (!n || n.closest("[inert]")) return false; const r = n.getBoundingClientRect(), cs = getComputedStyle(n); return r.height > 40 && cs.visibility !== "hidden" && Number(cs.opacity) > 0.99 && r.bottom <= innerHeight + 1; };
-    const tab = document.getElementById("dkT-lines"), go = document.querySelector(".dk-suggest"), find = document.querySelector(".dk-find");
-    const gs = go ? getComputedStyle(go) : null, gr = go && go.getBoundingClientRect(), fr = find.getBoundingClientRect();
-    return { view: document.getElementById("dkGrid").dataset.view, linesTab: tab.hidden, frontier: vis("dkFrontierM"), quiet: !!document.querySelector("#dkFrontierM .ui-silent"), sizing: vis("dkSizingM") || !!document.querySelector("#dkP-plan #dkSizingM"),
-      go: go ? { text: go.textContent, bg: gs.backgroundColor, color: gs.color, ring: gs.boxShadow, mid: gr.top < fr.bottom ? Math.abs((gr.top + gr.bottom) / 2 - (fr.top + fr.bottom) / 2) : Math.abs(gr.left - fr.left), h: gr.height, need: matchMedia("(pointer: coarse)").matches ? 44 : 36 } : null };
-  };
-  for (const [w, h] of [[1920, 1080], [1440, 820], [390, 844]]) {
-    const page = await openDesk(browser, { payloads: payloads(), query: "#view=lines", errors, viewport: { width: w, height: h }, api: board });
-    await page.waitForSelector(".dk-suggest", { timeout: 10000 });
-    await page.waitForTimeout(1900);
-    const m = await page.evaluate(emptyStage);
-    eq([m.view, m.linesTab], ["frontier", true], `${w}x${h} AN EMPTY DESK asked for #view=lines opens the Frontier and hides the Lines tab, so no blank stage is reachable (${m.view}, Lines tab hidden ${m.linesTab})`);
-    ok(m.frontier && m.quiet, `${w}x${h}: the Frontier module is on screen with its quiet state inviting a symbol`);
-    ok(m.go && m.go.text === "Try SYX101" && m.go.color === "rgb(245, 245, 247)" && !/^rgb\(13, 16, 23\)$/.test(m.go.bg) && /inset/.test(m.go.ring) && m.go.mid <= 2, `${w}x${h}: the suggestion chip is drawn in Flows tokens (label colour, a translucent fill and an inset rule) and sits on the search box's centre line, or under its left edge where the row wraps (${JSON.stringify(m.go)})`);
-    ok(m.go && m.go.h >= m.go.need - 0.5, `${w}x${h}: the chip is a full-size target (${m.go && m.go.h} px)`);
-    await page.close();
-  }
-  {
-    const page = await openDesk(browser, { payloads: payloads(), query: "?t=SYX101", errors, viewport: { width: 1440, height: 820 } });
-    await page.waitForFunction(() => document.querySelectorAll("#dkList .dk-row").length > 0, null, { timeout: 20000 });
-    await page.evaluate(() => { location.hash = "view=lines"; });
-    await page.waitForFunction(() => document.getElementById("dkGrid").dataset.view === "lines");
+    ok(await page.evaluate(() => [...document.querySelectorAll("#dkTabs [role=tab]")].every((t) => document.getElementById(t.getAttribute("aria-controls")).getAttribute("aria-labelledby") === t.id)), "every tab and panel name each other");
+    await showView(page, "smile");
     await page.locator("#deskClear").click();
     await page.waitForFunction(() => document.querySelectorAll(".desk-chip").length === 0, null, { timeout: 8000 });
-    await page.waitForTimeout(1900);
-    const m = await page.evaluate(emptyStage);
-    eq([m.view, m.linesTab, m.frontier], ["frontier", true, true], `clearing the book while on Lines falls back to the Frontier with the Lines tab hidden (${m.view})`);
-    await page.close();
-  }
-  for (let i = 0; i < 4; i++) {
-    const page = await openDesk(browser, { payloads: payloads(), query: "", errors, viewport: { width: 1440, height: 820 }, api: board, before: frozen });
-    await page.waitForTimeout(2200);
-    const m = await page.evaluate(emptyStage);
-    ok(m.frontier && m.sizing, `LOAD ${i + 1} AT 1440x820 WITH NO ANIMATION FRAME (a background tab, a headless capture): the Frontier and Sizing cards are on screen, not stuck at their entrance animation's first frame (${JSON.stringify(m)})`);
+    eq((await page.evaluate(measure)).view, "frontier", "clearing the desk from the smile falls back to the frontier");
     await page.close();
   }
 
   const SRC = (rel) => fs.readFileSync(new URL(rel, REPO), "utf8");
+  const BOTH = STATES[2][1], RISK = STATES[1][1], SC = STATES[3][1], three = payloads(RISK);
+  const smiling = { ...three, SYX101: { ...three.SYX101, ivSurface: { status: "thin", asOf: "2026-09-29", expiries: [], rows: [], reason: "too few quotes" } } };
   const MUT = [
-    ["an unfitted lines list", "assets/js/flows-desk.js", [["while (kept > 1 && over()) rows[--kept].hidden = true;", "void kept;"]]],
-    ["a Premium sub-line that spells the buying-power limit out", "assets/js/flows-desk-calls.js", [["sc.limited ? groupN(sc.n) + \" of \" + groupN(sc.asked) + \" · cash\" : groupN(sc.n) + \" × · bid \"", "sc.limited ? sc.n + \" × of \" + sc.asked + \" · limited by buying power\" : groupN(sc.n) + \" × · bid \""]]],
-    ["an active panel left inert", "assets/js/flows-desk.js", [["panels[x].inert = !on;", "panels[x].inert = true;"]]],
-    ["inactive panels stay interactive", "assets/js/flows-desk.js", [["panels[x].inert = !on;", "panels[x].inert = false;"]]],
-    ["a fixed 300 px chart on a short stage", "assets/js/flows-desk.js", [["if (!(stage > 0)) return w < 600 ? 240 : 300;", "return 420;"]]],
-    ["the bar grows past its budget", "assets/css/flows-desk.css", [[".flows-body[data-flows-page=\"desk\"] .dk-bar { flex: none;", ".flows-body[data-flows-page=\"desk\"] .dk-bar { min-height: 220px; flex: none;"]]],
-    ["a terms dialog with no auto margin", "assets/css/flows-desk.css", [["  margin: auto;\n  background: var(--mat-opaque);", "  background: var(--mat-opaque);"]]],
-    ["a terms dialog on a translucent fill", "assets/css/flows-desk.css", [["  margin: auto;\n  background: var(--mat-opaque);", "  margin: auto;\n  background: var(--fill-1);"]]],
-    ["panels stack in the flow", "assets/css/flows-desk.css", [[".dk-panel { position: absolute; inset: 0;", ".dk-panel { position: relative;"]]],
-    ["a Show all list that keeps the wide table on a phone", "assets/css/flows-desk.css", [[".dk-all-dlg .dk-all-list { overflow: auto; min-height: 0; container: mod / inline-size; }", ".dk-all-dlg .dk-all-list { overflow: auto; min-height: 0; }"]]],
+    ["a list that is never fitted", "assets/js/flows-desk.js", [["while (kept > 1 && over()) rows[--kept].hidden = true;", "void kept;"]], RISK.replace("d30", "any"), [1440, 900]],
+    ["a picture that keeps one height whatever its stage", "assets/js/flows-desk.js", [["const H = host.clientHeight || 300;\n    const fronts", "const H = 420;\n    const fronts"]], RISK, [1440, 820]],
+    ["a control row that grows", "assets/css/flows-desk.css", [["min-width: 0; min-height: 32px; margin-bottom: 12px; }", "min-width: 0; min-height: 320px; margin-bottom: 12px; }"]], RISK, [1440, 820]],
+    ["a plan that is never fitted to a short pane", "assets/js/flows-desk.js", [["if (box.scrollHeight <= box.clientHeight + 1) break; n.hidden = true; }", "break; }"]], BOTH, [1024, 768]],
+    ["a line's name cut off beside Sizing", "assets/css/flows-desk.css", [["  .dk-cov { display: none; }\n", ""]], RISK, [1440, 900]],
+    ["a balance that keeps every column on a laptop", "assets/css/flows-desk.css", [["@container dk-list (max-width: 905px) {", "@container dk-list (max-width: 5px) {"]], BOTH, [1280, 800]],
+    ["a short window that squeezes the desk", "assets/css/flows-desk.css", [["min-height: 720px; ", ""]], BOTH, [1366, 650]],
+    ["a short tablet window that squeezes short calls", "assets/css/flows-desk.css", [["  .flows-body[data-flows-page=\"desk\"] .flows-main { min-height: 760px; }\n", ""]], SC, [900, 700]],
+    ["a control row that leaves the symbols no room", "assets/css/flows-desk.css", [["  .dk-cap, .dk-terms-v { display: none; }\n", ""]], SC, [1200, 800]],
+    ["a caption cut off beside its switch", "assets/css/flows-desk.css", [["  .dk-lim { display: none; }\n", ""]], BOTH, [900, 700]],
+    ["a ladder left as long as it was drawn", "assets/js/flows-desk.js", [["mods.best.append(ladder(view.pick.r));\n      fitPlan();\n", "mods.best.append(ladder(view.pick.r));\n"]], RISK, [1440, 900]],
+    ["a chip's hidden words left to widen the page", "assets/css/flows-desk.css", [[".dk-chipw { position: relative; ", ".dk-chipw { "], [".dk-chips { position: relative; ", ".dk-chips { "]], RISK, [390, 844]],
+    ["a chosen line's name that runs off a narrow picture", "assets/js/flows-lux-desk.js", [["fits = spots.filter(inside);", "fits = spots;"]], RISK.replace("d30", "any"), [320, 568]],
+    ["the smile left under the frontier", "assets/css/flows-desk.css", [[".dk-grid[data-view=\"frontier\"] > #dkP-smile, .dk-grid[data-view=\"smile\"] > #dkP-frontier { display: none; }\n", ""]], RISK, [1440, 900], smiling],
+    ["a phone that keeps the desk's columns", "assets/css/flows-desk.css", [["  .dk-four { grid-template-columns: minmax(0, 1fr); gap: 8px; }\n", "  .dk-four { grid-template-columns: repeat(4, 200px); gap: 8px; }\n"]], RISK, [390, 844]],
+    ["a short call's premium laid over its ratio on a phone", "assets/css/flows-desk.css", [["  .dk-list .dk-row[data-strategy=\"sc\"]:not([data-ratio]) .dk-prem { display: block; }\n", "  .dk-list .dk-row[data-strategy=\"sc\"] .dk-prem { display: block; }\n"]], SC, [390, 844]],
+    ["short calls that keep every column on a tablet", "assets/css/flows-desk.css", [["  .dk-list.is-sc :is(.dk-row, .dk-head) { grid-template-columns: 20px minmax(92px, 1fr) minmax(138px, 1fr) minmax(146px, 1.1fr) minmax(46px, 0.6fr) minmax(52px, 0.7fr) minmax(62px, 0.8fr) 16px 20px; }\n  .dk-list.is-sc :is(.dk-prem, .dk-collat, .dk-k span, [data-c=\"Premium\"], [data-c=\"Collateral\"]) { display: none; }\n", ""]], SC, [1024, 768]],
+    ["a wide sheet on a phone", "assets/css/flows-lux-tools.css", [["{ width: 100vw; max-width: 100vw; margin: auto 0 0; }", "{ width: 1080px; max-width: none; margin: auto; }"]], BOTH, [390, 844]],
+    ["terms that open in a corner", "assets/css/flows-lux-tools.css", [["max-height: calc(100dvh - 24px); margin: auto; padding: 0;", "max-height: calc(100dvh - 24px); margin: 0; padding: 0;"]], SC, [1440, 900]],
   ];
-  for (const [name, rel, edits] of MUT) {
+  let planted = 0;
+  for (const [name, rel, edits, query, [w, h], world] of MUT) {
     let text = SRC(rel);
     for (const [from, to] of edits) {
-      assert.equal(text.split(from).length - 1, 1, `mutant "${name}" applies exactly once`);
+      eq(text.split(from).length - 1, 1, `the planted build "${name}" applies exactly once`);
       text = text.replace(from, () => to);
     }
-    const bad = [];
-    for (const [w, h] of VIEWPORTS) {
-      const page = await openDesk(browser, { payloads: payloads(), query: "?t=SYX101,SYX102,NVDA&strategy=sc&bp=25000", errors: [], viewport: { width: w, height: h },
-        before: async (p) => {
-          await p.route(new RegExp("/" + rel.replace(/[.]/g, "\\.") + "(\\?.*)?$"), (r) => r.fulfill({ contentType: rel.endsWith(".css") ? "text/css" : "text/javascript", body: text }));
-        } });
-      await page.waitForTimeout(2500);
-      try { bad.push(...(await sweep(page, `${w}`, w))); } catch (e) { bad.push("threw " + String(e.message).split("\n")[0]); }
-      await page.close();
-    }
+    if (!mine()) continue;
+    const page = await openDesk(browser, { payloads: world || payloads(query), query, errors: [], viewport: { width: w, height: h },
+      before: (p) => p.route(new RegExp("/" + rel.replace(/[.]/g, "\\.") + "(\\?.*)?$"), (r) => r.fulfill({ contentType: rel.endsWith(".css") ? "text/css" : "text/javascript", body: text })) });
+    let bad = [];
+    try { await ready(page, 1); bad = (await sweep(page, w)).bad; } catch (e) { bad = ["stopped: " + String(e.message).split("\n")[0]]; }
     ok(bad.length > 0, `PLANTED WRONG BUILD IS CAUGHT: ${name}`);
+    if (process.env.SHOW) console.log(`  ${name}: ${bad.slice(0, 2).join("; ")}`);
+    planted++;
+    await page.close();
   }
   eq(errors, [], "no page error");
+  console.log(`✓ flows-desk-onescreen${of > 1 ? ` (part ${at} of ${of})` : ""}: ${checks} assertions; ${planted} planted wrong builds here of ${MUT.length}`);
 } finally {
   await browser.close();
 }
-
-console.log(`flows-desk-onescreen: ${checks} checks`);

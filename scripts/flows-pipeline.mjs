@@ -32,6 +32,8 @@ import { runClose } from "./flows-nightly/sections/close.mjs";
 import { runContext } from "./flows-nightly/sections/context.mjs";
 import { runFocus } from "./flows-nightly/sections/focus.mjs";
 import { runRelationsStage } from "./flows-nightly/sections/relations.mjs";
+import { runScreenStage } from "./flows-nightly/sections/screen.mjs";
+import { runFieldMapStage } from "./flows-nightly/sections/field-map.mjs";
 import { runRotationFlowStage } from "./flows-nightly/sections/rotation-flow.mjs";
 import { runTideDailyStage } from "./flows-nightly/sections/tide-daily.mjs";
 import { runPreclose } from "./flows-nightly/sections/preclose.mjs";
@@ -40,10 +42,12 @@ import { openTransport, runDeepenLedger, runDeepenPlan } from "./flows-nightly/s
 import { pathFor } from "../shared/flows-vendor-ops.js";
 import { processCpuMs, runCompute } from "./flows-nightly/sections/compute.mjs";
 import { runOraclePrep, runOraclePublish } from "./flows-nightly/sections/oracle.mjs";
+import { runOddsLog } from "./flows-nightly/sections/odds-log.mjs";
 import { runMacroStage, runPmNames, runPmSectors } from "./flows-nightly/sections/macro.mjs";
 import { runVolAuditSection, runVoldeskStage, volAuditFailed } from "./flows-nightly/sections/voldesk.mjs";
 import { voldeskBuildOn } from "../shared/flows-voldesk.js";
 import { runFlowlab } from "./flows-nightly/sections/flowlab.mjs";
+import { runMarketDossierStage } from "./flows-nightly/sections/market-dossier.mjs";
 
 export {
   CALL_BUDGET, CALL_COST, CALL_OVERRUN_MARGIN, CHAIN_RESERVE_MS, DEADLINE_MS, DEEP_NAMES, DEEP_RULE,
@@ -319,13 +323,17 @@ async function main() {
     await runCompute(ctx);
     await runEventRisk(ctx);
     await runRelationsStage(ctx);
+    await runScreenStage(ctx);
+    await runFieldMapStage(ctx);
     await runOraclePublish(ctx);
+    await runOddsLog(ctx);
     await runPmSectors(ctx);
     await runVoldeskStage(ctx);
     await stages.run("deepen-ledger", () => runDeepenLedger(ctx), (error) => {
       console.warn(`  deepen ledger: ${error.message} — the next run re-reads what the store holds`);
     });
     await runFlowlab(ctx);
+    await runMarketDossierStage(ctx);
     await runClose(ctx);
   } finally {
     deferCardX(false);

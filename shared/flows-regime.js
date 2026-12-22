@@ -233,12 +233,14 @@ export function fundFlowSummary(rows, { sessionDate = null, window = FUND_FLOW_W
   const latest = list[list.length - 1];
   const cum = sums.length ? sums[sums.length - 1] : null;
   const z = ownZ(sums.slice(0, -1), cum, { min });
+  const earlier = sums.slice(0, -1).filter((v) => v !== null);
+  const below = cum === null || earlier.length < min ? null : (earlier.filter((v) => v < cum).length + earlier.filter((v) => v === cum).length / 2) / earlier.length;
   return {
     status: "ok",
     date: latest.d,
     sameSession: sessionDate ? latest.d === sessionDate : null,
     changeShares: latest.shares, changeUsd: latest.usd, fomc: latest.fomc,
-    cum20Usd: cum, z20: z.z, n: z.n, reason: z.reason,
+    cum20Usd: cum, z20: z.z, below20: below === null ? null : Math.round(1000 * below) / 1000, n: z.n, reason: z.reason,
     window,
     rule: "z of the latest 20-session sum of change_prem against the earlier 20-session sums in the returned year",
   };

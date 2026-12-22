@@ -3,7 +3,8 @@ import path from "node:path";
 import { chromium } from "playwright";
 import * as PAGES from "../shared/flows-pages.js";
 import { memberShell } from "../shared/flows-member-shell.js";
-import { SPECS, mount, dropEmit } from "./lib/page-world.mjs";
+import { skyShell } from "../shared/flows-sky-shell.js";
+import { SPECS, NOW, mount, dropEmit } from "./lib/page-world.mjs";
 import { open, settle, waitOracle, harnessHtml } from "./lib/oracle-world.mjs";
 import * as FX from "./lib/oracle-fixtures.mjs";
 
@@ -19,6 +20,8 @@ const SIZES = [[1920, 1080], [1440, 820], [1024, 768], [390, 844]];
 const BARLESS = new Set(["login", "about"]);
 const SLUG = { "political-layers": "political" };
 const slugOf = (spec) => SLUG[spec.id] || spec.id;
+const rawOf = (spec) => String(PAGES[spec.fn]({ username: "anilkaya", design: true, ...(spec.args || {}) }));
+const served = (spec) => skyShell(PAGES.railShell(PAGES.designShell(memberShell(PAGES.oracleShell(rawOf(spec), "on", slugOf(spec)), { slug: slugOf(spec), on: true }), true), ""), "", NOW);
 
 const pageFunctions = Object.keys(PAGES.FLOWS_PAGES).filter((k) => typeof PAGES.FLOWS_PAGES[k] === "function").sort();
 eq(SPECS.map((s) => s.fn).filter((fn, i, all) => all.indexOf(fn) === i).sort(), pageFunctions, "every page function in FLOWS_PAGES is swept, Macro and Positioning included");
@@ -46,8 +49,8 @@ const CLEAR = () => {
   const sp = document.querySelector("#fxBar .fx-bar-sp");
   if (sp) { const r = sp.getBoundingClientRect(); out.room = { x: r.left, y: r.top, r: r.right, b: r.bottom }; }
   out.bar = [...document.getElementById("fxBar").children].map((c) => (c.id || c.className.split(" ")[0]) + ":" + Math.round(c.getBoundingClientRect().left) + "-" + Math.round(c.getBoundingClientRect().right));
-  const fl = document.querySelector("#fxBar.has-hero:not(.is-scrolled) .fx-fresh-l");
-  out.freshCut = !!fl && fl.getClientRects().length > 0 && fl.scrollWidth > fl.clientWidth;
+  const fl = document.querySelector("#fxBar .fx-fresh-l");
+  out.freshCut = !!fl && fl.getClientRects().length > 0 && fl.scrollWidth > fl.clientWidth ? fl.scrollWidth + " in " + fl.clientWidth : "";
   if (!out.surfaces.length) return out;
   const clipOf = (el, self) => {
     let box = { x: 0, y: 0, r: innerWidth, b: innerHeight };
@@ -77,7 +80,7 @@ const CLEAR = () => {
       }
     }
   };
-  const skip = (e) => !e || e.closest("#fxOracle, #orcSlot, script, style, template, noscript, .visually-hidden, dialog:not([open])");
+  const skip = (e) => !e || e.closest("#fxOracle, #orcSlot, body > :is(.fx-ground, .fx-eave, .fx-yard, .fx-snow, .fx-sky), script, style, template, noscript, .visually-hidden, dialog:not([open])");
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
     const t = n.nodeValue.trim();
@@ -111,7 +114,7 @@ const STATES = {
     pill.style.setProperty("--pw", "300px");
     host.classList.add("has-pill");
     const toast = host.querySelector(".orc-toast");
-    toast.textContent = "SYX101 · lean flipped toward calls on heavy flow across the session";
+    toast.textContent = "SYX101 · lean flipped toward calls on heavy flow across the session, for the third time since the open, with the largest window of the day on the ask side and the next one an hour behind it";
     toast.hidden = false;
     toast.classList.add("is-on");
     window.dispatchEvent(new Event("resize"));
@@ -167,9 +170,7 @@ async function sweepSpec(spec, width, height, patch = null) {
   page.on("pageerror", (e) => errors.push(String(e).slice(0, 200)));
   const tag = `${spec.id}@${width}x${height}`;
   try {
-    const raw = String(PAGES[spec.fn]({ username: "anilkaya", ...(spec.args || {}) }));
-    const html = memberShell(PAGES.oracleShell(raw, "on", slugOf(spec)), { slug: slugOf(spec), on: true });
-    await mount(page, html, spec.url, patch);
+    await mount(page, served(spec), spec.url, patch);
     await page.waitForFunction(() => { const o = document.getElementById("fxOracle"); return o && !o.hidden && o.querySelector(".orc-orb"); }, null, { timeout: 20000 });
     await page.waitForTimeout(300);
     const tabs = await page.$$eval("main [role=tablist] [role=tab]", (l) => l.filter((t) => t.getBoundingClientRect().width > 0).map((t) => t.id || t.dataset.tab || t.textContent.trim()));
@@ -183,15 +184,19 @@ async function sweepSpec(spec, width, height, patch = null) {
         }
         for (const [state, fn] of Object.entries(STATES)) {
           await page.evaluate(fn);
-          await page.waitForTimeout(60);
-          const r = await page.evaluate(CLEAR);
+          let r = null;
+          for (let tries = patch ? 3 : 15; tries > 0; tries--) {
+            await page.waitForTimeout(60);
+            r = await page.evaluate(CLEAR);
+            if (!r.hits.length && !r.sayOutside.length) break;
+          }
           if (SHOTS && !patch && state !== "undo" && (width === 1440 || width === 390) && !v) await page.screenshot({ path: path.join(SHOTS, `${spec.id}-${width}x${height}-${dock ? "dock" : "nodock"}-${state}.png`) });
           await page.evaluate(RESET);
           const fail = [...r.hits, ...r.sayOutside];
           if (fail.length && process.env.ORB_DEBUG) fail.push("bar " + r.bar.join(" "));
-          if (!dock || width >= 768) {
+          if (!dock || width >= 1200) {
             if (state === "calm" && !r.surfaces.some((s) => s.name === "orb")) fail.push("the orb is not shown");
-            if (state === "calm" && r.freshCut) fail.push("the freshness label is cut to make room for the orb");
+            if (state === "calm" && r.freshCut) fail.push("the freshness label is cut to make room for the orb: " + r.freshCut + " px");
             if (state === "undo" && !r.surfaces.some((s) => s.name === "restore")) fail.push("the restore control is not shown");
           }
           out.push({ tag, view: v || "-", dock, state, fail, surfaces: r.surfaces.map((s) => s.name) });
@@ -212,7 +217,7 @@ try {
   for (const [i, spec] of SPECS.entries()) {
     if (!mine(i) || process.env.MUTANTS_ONLY) continue;
     if (BARLESS.has(spec.id)) {
-      const raw = String(PAGES[spec.fn]({ username: "anilkaya", ...(spec.args || {}) }));
+      const raw = rawOf(spec);
       eq(PAGES.oracleShell(raw, "on", spec.id), raw, `${spec.id}: a page with no bar carries no orb, so there is nothing to cover`);
       continue;
     }
@@ -257,8 +262,7 @@ try {
 
   if (!ONLY && mine(0)) {
     const spec = SPECS.find((x) => x.id === "long");
-    const raw = String(PAGES[spec.fn]({ username: "anilkaya", ...(spec.args || {}) }));
-    const html = memberShell(PAGES.oracleShell(raw, "on", slugOf(spec)), { slug: slugOf(spec), on: true });
+    const html = served(spec);
     ok(/<\/header>\n<div id="fxOracle"/.test(html), "the orb's host follows the top bar in the page, so keyboard order reaches it straight after the bar's controls");
     for (const touch of [false, true]) {
       const ctx = await browser.newContext({ viewport: { width: 1024, height: 768 }, hasTouch: touch, isMobile: false, reducedMotion: "reduce" });
@@ -292,13 +296,13 @@ try {
       ["the toast is not held to the free span", "events", 1440, 820, { "/assets/css/flows-oracle.css": [["  max-width: var(--say-w, 0px);\n", "  max-width: none;\n"]] }],
       ["the room check lets a message into a span too narrow for it", "events", 390, 844, { "/assets/js/flows-oracle.js": [["host.setAttribute(\"data-room\", r && w >= need ? \"1\" : \"0\");", "host.setAttribute(\"data-room\", \"1\");"], ["host.style.setProperty(\"--say-w\", Math.max(0, w) + \"px\");", "host.style.setProperty(\"--say-w\", Math.max(160, w) + \"px\");"]] }],
       ["the Undo control spreads left from the slot over the bar", "watch", 1024, 768, { "/assets/css/flows-oracle.css": [[".orc-pill, .orc-toast, .orc[data-room=\"1\"] .orc-restore.is-undo {", ".orc-pill, .orc-toast {"]] }],
-      ["the hidden bar title keeps its width and the freshness label is cut", "overview", 390, 844, { "/assets/css/flows.css": [[".fx-bar.has-hero:has(.orc-slot):not(.is-scrolled) .fx-bar-t { flex-basis: 0; }", ""]] }],
+      ["Home's title keeps three fifths of a phone's bar and the freshness label is cut", "overview", 390, 844, { "/assets/css/flows-lux-home.css": [["gap: 2px; min-width: 0; height: auto; margin-left: 4px; }", "gap: 2px; min-width: 60%; height: auto; margin-left: 4px; }"]] }, /the freshness label is cut/],
       ["the Undo label is cut when the bar is narrower than the control", "rotation", 390, 844, { "/assets/js/flows-oracle.js": [["      need = Math.max(96, restore.scrollWidth + 2);\n", ""]] }],
       ["the orb stays on top of an open Ask dock on a phone", "overview", 390, 844, { "/assets/css/flows-oracle.css": [["  .has-dock-open .orc:not(.is-open) { visibility: hidden; }\n", "  .has-dock-open .orc:not(.is-open) { top: auto; bottom: 120px; }\n"]] }],
     ];
-    for (const [name, id, w, h, patch] of MUTANTS.filter((m, i) => mine(i))) {
+    for (const [name, id, w, h, patch, want = /./] of MUTANTS.filter((m, i) => mine(i))) {
       const seen = await sweepSpec(byId(id), w, h, patch);
-      const caught = seen.some((e) => e.fail.length && !e.fail.some((f) => /^fatal/.test(f)));
+      const caught = seen.some((e) => e.fail.some((f) => want.test(f)) && !e.fail.some((f) => /^fatal/.test(f)));
       ok(true, name);
       if (!caught) uncaught.push(name + " " + JSON.stringify(seen.filter((e) => e.fail.length).slice(0, 2)));
     }

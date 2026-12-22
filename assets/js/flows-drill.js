@@ -196,12 +196,12 @@
         const inVa = x.valueArea && q.px >= x.valueArea.lo && q.px <= x.valueArea.hi;
         const w = (q.v / max) * (W - L - 8);
         s("rect", { x: L, y: y + 0.5, width: Math.max(1, w), height: Math.max(1, rh - 1), class: inVa ? "bar lit" : "bar off", "data-poc": q.px === x.poc ? "1" : null }, svg);
-        if (i % Math.max(1, Math.ceil(12 / rh)) === 0) s("text", { x: L - 6, y: y + rh / 2 + 3.5, text: money(q.px), "text-anchor": "end" }, svg);
+        if (i % Math.max(1, Math.ceil(12 / rh)) === 0) s("text", { x: L - 6, y: y + rh / 2 + 3.5, text: price(q.px), "text-anchor": "end" }, svg);
       });
     };
     host._draw = draw;
     draw();
-    note("Point of control " + money(x.poc) + ". Volume-weighted price " + money(x.vwapC) + ". Value area " + (x.valueArea ? money(x.valueArea.lo) + " to " + money(x.valueArea.hi) : DASH) + ".");
+    note("Point of control " + price(x.poc) + ". Volume-weighted price " + price(x.vwapC) + ". Value area " + (x.valueArea ? price(x.valueArea.lo) + " to " + price(x.valueArea.hi) : DASH) + ".");
   }
 
   async function paintAlerts() {

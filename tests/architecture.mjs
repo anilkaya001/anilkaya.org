@@ -35,7 +35,7 @@ function withEdits(base, edits) {
 const posix = (p) => p.split(path.sep).join("/");
 const isModule = (f) => /\.(?:m?js)$/.test(f);
 const GRAPH_ROOTS = /^(?:worker\.js|shared\/|server\/|scripts\/)/;
-const UNFOLLOWABLE = ["scripts/launch-readiness.mjs", "scripts/render-preview.mjs"];
+const UNFOLLOWABLE = ["scripts/build-flows-sheets.mjs", "scripts/launch-readiness.mjs", "scripts/render-preview.mjs"];
 
 function graph(tree) {
   const set = new Set(tree.files);
@@ -391,7 +391,7 @@ function floor(tree) {
   return { problems, seen };
 }
 
-const GLOBAL_PROOF = "every global a script under assets/js creates is on the AGENTS.md allowlist";
+const GLOBAL_PROOF = "every global a script under assets/js creates is on the handbook's allowlist";
 
 function run(tree) {
   const g = graph(tree);
@@ -439,8 +439,8 @@ const real = run(realTree);
   eq(FLOORS.flows.safari, 17, "the Flows floor is Safari 17 (the Popover API)");
   eq(FEATURES.find((f) => f.id === "Popover API").min.safari, 17, "and the table lists the Popover API at 17");
   eq(FEATURES.find((f) => f.id === "regex lookbehind").min.safari, 16.4, "and the lookbehind at 16.4, the Lab floor");
-  expect(moduleSource("tests/contracts.mjs"), GLOBAL_PROOF, { min: 1, why: "contracts.mjs holds the global allowlist against AGENTS.md" });
-  expect(moduleSource("AGENTS.md"), "This list is an ALLOWLIST", { min: 1, why: "AGENTS.md states the allowlist the contract reads" });
+  expect(moduleSource("tests/contracts.mjs"), GLOBAL_PROOF, { min: 1, why: "contracts.mjs holds the global allowlist against the handbook" });
+  expect(moduleSource("docs/handbook.md"), "This list is an ALLOWLIST", { min: 1, why: "docs/handbook.md states the allowlist the contract reads" });
 }
 
 const bad = (list) => list.length > 0;
