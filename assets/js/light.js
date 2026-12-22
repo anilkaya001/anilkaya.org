@@ -542,8 +542,11 @@ vec3 glow(vec2 u) {
 }
 void main() {
   vec2 d = (vU - uRoom.xy) * vec2(uRoom.z, 1.0);
-  vec3 wall = uRoom.w < 0.0 ? vec3(0.0) : uVoid * (0.55 + 1.5 * pow(1.0 + dot(d, d) / 0.32, -1.5) * uRoom.w);
-  vec3 c = 1.0 - (1.0 - texture(uCore, vU).rgb) * exp(-glow(vU) - wall);
+  bool bare = uRoom.w < 0.0;
+  vec2 q = min(vU, 1.0 - vU);
+  float soft = bare ? smoothstep(0.0, 0.1, q.x) * smoothstep(0.0, 0.1, q.y) : 1.0, edge = bare ? smoothstep(0.0, 0.02, min(q.x, q.y)) : 1.0;
+  vec3 wall = bare ? vec3(0.0) : uVoid * (0.55 + 1.5 * pow(1.0 + dot(d, d) / 0.32, -1.5) * uRoom.w);
+  vec3 c = 1.0 - (1.0 - texture(uCore, vU).rgb * edge) * exp(-glow(vU) * soft - wall);
   c = mix(12.92 * c, 1.055 * pow(max(c, vec3(1e-6)), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
   o = vec4(c + (ign(gl_FragCoord.xy) - 0.5) / 255.0 * step(1e-5, c.r + c.g + c.b), 1.0);
 }`;
@@ -829,6 +832,7 @@ void main() {
       else this.run.hold(t.key2 ? { [t.key]: this.run.s[t.key] + (dx || dy) * t.step, [t.key2]: this.run.s[t.key2] } : this.run.s[t.key] + (dx || dy) * t.step);
       e.preventDefault(); e.stopPropagation();
       this.el.dataset.used = "1";
+      this.run.air.lastN = 0;
       this.on("key");
     }
   }
@@ -1121,7 +1125,7 @@ void main() {
     if (calm()) ms = S.run.T;
     while (S.ms < ms) { const d = Math.min(16, ms - S.ms); S.ms += d; S.now += d; S.flying = S.run.frame(S.ms, S.now); }
     S.said = true; S.el.words.dataset.said = "1";
-    paint();
+    paint(); paint();
     for (const e of S.el.tags.children) if (!e.dataset.gone) { e.style.transitionDelay = "0ms"; e.classList.add("is-on"); }
     if (S.fills[i]) S.fills[i].style.transform = "scaleX(" + Math.min(1, ms / S.run.T) + ")";
     let box = [1e9, 1e9, -1e9, -1e9];

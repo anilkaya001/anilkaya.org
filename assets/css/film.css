@@ -75,7 +75,7 @@ dialog.fm:focus-visible { outline: none; }
 .fm-say[data-on="1"] > .fm-line { transition-delay: 160ms; }
 .fm-say[data-on="1"] > .fm-note { transition-delay: 320ms; }
 .fm-tags { position: absolute; inset: 0; pointer-events: none; }
-.fm-tag { position: absolute; left: 0; top: 0; font-size: 12px; line-height: 16px; white-space: nowrap; color: var(--label-2); font-variant-numeric: tabular-nums; opacity: 0; transition: opacity 240ms ease; }
+.fm-tag { position: absolute; left: 0; top: 0; font-size: 12px; line-height: 16px; white-space: nowrap; color: var(--label-2); font-variant-numeric: tabular-nums; text-shadow: 0 0 2px var(--lx-void), 0 0 4px var(--lx-void), 0 0 8px var(--lx-void); opacity: 0; transition: opacity 240ms ease; }
 .fm-tag.is-on { opacity: var(--k, 1); transition-duration: 420ms; }
 .fm-tag.is-hot { color: var(--label-1); font-weight: 600; }
 .fm-tag.is-fig { font-size: 14px; font-weight: 600; color: var(--label-1); }

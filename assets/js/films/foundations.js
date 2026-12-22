@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const node = typeof document === "undefined", L = node ? globalThis.__LightTest : window.Light;
+  const L = typeof document === "undefined" ? globalThis.__LightTest : window.Light;
   const { clamp, mix, ease, rng, math, fixed, TONE } = L;
   const MEAN = 5, EACH = 30, LOTS = 300, N = EACH * LOTS, LONG = 28, GHOSTS = 100, REACH = 2000, FIRST = 5, STOPS = 44, BOOT = 1000, AIR = 260;
   const min = (v, d = 1) => fixed(v, d) + " min";
@@ -60,12 +60,15 @@
     say: "The shape appears: most waits are short, and a few are very long.",
     note: (s) => `Of all ${fixed(N)}: average ${fixed(s.average, 2)} minutes, median ${fixed(s.median, 2)}.`,
     draw(p, s, box) {
-      const g = dust(s, box), { c } = g, o = { r: Math.min(g.pw, g.dy) * 0.37 / p.z, k: 0, glow: 0, heat: 0 };
+      const g = dust(s, box), { c } = g, o = { r: Math.min(g.pw, g.dy) * 0.37 / p.z, k: 0, glow: 0, heat: 0 }, full = new Uint16Array(g.pile.full.length), high = new Uint16Array(N);
+      for (let i = 0; i < N && i < s.land; i++) if (s.wait[i] < LONG) high[i] = full[g.pile.col[i]]++;
       p.as("axis").hairline(box.x, c.base + 1, box.x + box.w, c.base + 1, { k: 0.2 });
       p.as("draw", { from: null });
-      for (let i = 0; i < N; i++) { const q = clamp((s.land - i) / AIR, 0, 1); o.core = i && q > 0 && s.wait[i] < LONG ? 0.8 + 0.6 * (1 - q) : 0; p.point(g.x(i), q < 1 ? mix(box.y, g.y(i), q * q) : g.y(i), o); }
+      for (let i = 0; i < N; i++) { const q = clamp((s.land - i) / AIR, 0, 1), up = (high[i] + 1) / Math.max(1, full[g.pile.col[i]]); o.core = i && q > 0 && s.wait[i] < LONG ? (q < 1 ? 1.4 : 0.3 + 1.5 * up ** 6) : 0; o.heat = up > 0.97 ? 0.6 : 0; p.point(g.x(i), q < 1 ? mix(box.y, g.y(i), q * q) : g.y(i), o); }
+      const pts = shape(box, c, N * g.pw / c.ppu * g.dy);
+      p.as("law").path(pts, { tone: "ice", w: box.small ? 1 : 1.4, k: (i) => (0.3 + 0.6 * Math.sqrt(1 - i / 150)) * s.mark });
       p.as("marks", { from: null });
-      for (const [name, v, up] of [["median", s.median, 0.86], ["average", s.average, 0.7]]) { const x = c.X(v), y = c.base - box.h * up * s.mark; p.beam(x, c.base, x, y, { w: 0.9, k: 0.8 * s.mark, tone: "amber", glow: 0.2 * s.mark }); if (s.mark > 0.9) p.label(name, x + 8, y, name + " " + fixed(v, 1), { tone: "amber", hot: true }); }
+      for (const [name, v, up] of [["median", s.median, 0.86], ["average", s.average, 0.7]]) { const x = c.X(v), y = c.base - box.h * up * s.mark; p.beam(x, c.base, x, y, { w: 1, k: 0.9 * s.mark, glow: 0.3 * s.mark }); if (s.mark > 0.9) p.label(name, x + 8, y, name + " " + fixed(v, 1), { hot: true }); }
       p.me(g.x(0), g.y(0), { r: box.small ? 2.6 : 3.4 });
       ticks(p, box, c, box.small ? [0, 5, 10, 15, 20] : [0, 5, 10, 15, 20, 25], "min");
       if (s.mark > 0.9) p.label("long", box.x + box.w, c.base - 10, `${s.long} waited over ${LONG}`, { align: "r", up: true });
@@ -100,8 +103,8 @@
       const e = c.X(MEAN + g.sd), h = c.base - cap(law(MEAN + g.sd) * g.top);
       p.as("edge", { from: null }).beam(c.X(MEAN), h, mix(c.X(MEAN), e, s.grow), h, { w: 0.8, k: 0.75 * s.grow });
       p.me(g.x(g.own), g.y(g.own), { r: Math.max(o.r * 1.2, 3) });
-      ticks(p, box, c, [0, 2, 4, 6, 8, 10], "min");
-      if (beyond) p.label("beyond", box.x + box.w, c.base - 10, `${beyond} beyond ${SPAN}`, { align: "r", up: true });
+      ticks(p, box, c, box.small ? [0, 3, 6, 9] : [0, 2, 4, 6, 8, 10], "min");
+      if (beyond) p.label("beyond", box.x + box.w, box.foot, `${beyond} over ${SPAN}`, { align: "r" });
     },
     touch: {
       key: "n", min: 1, max: EACH, step: 1, back: true, after: 5000, label: "Waits in each average", hint: "Pull the edge of the bell out",
@@ -135,7 +138,7 @@
       const x = c.X(s.count), y0 = c.Y(Math.min(WALL, MEAN + s.half)), y1 = c.Y(Math.max(0, MEAN - s.half));
       p.as("now", { from: null }).beam(x, y0, x, y1, { w: 0.7, k: 0.45, tone: "ice" });
       p.as("stand", { from: null });
-      for (let g = 1; g <= GHOSTS; g++) { const v = s.paths[g][s.stop], out = Math.abs(v - MEAN) > s.half; p.mark(x - (phone ? 5 : 8), c.Y(v), x + (phone ? 5 : 8), c.Y(v), 0.6, v > WALL ? 0 : out ? 1.3 : 0.4, out ? 0.12 : 0, 0, out ? TONE.amber : 0, 0); }
+      for (let g = 1; g <= GHOSTS; g++) { const v = s.paths[g][s.stop], out = Math.abs(v - MEAN) > s.half && v <= WALL; p.mark(x, c.Y(v), x, c.Y(v), (phone ? 1.6 : 2.2) * p.z, out ? 1.6 : 0, out ? 0.5 : 0, out ? 0.5 : 0, TONE.amber, 0); }
       p.as("ours", { from: null });
       for (let i = 0; i < n; i++) { const q = clamp(up - i, 0, 1), a = s.paths[0][i], b = mix(a, s.paths[0][i + 1], q); p.beam(X[i], c.Y(a), mix(X[i], X[i + 1], q), c.Y(b), { w: phone ? 1 : 1.4, k: q ? 0.92 : 0, core: q ? undefined : 0, glow: q ? 0.55 : 0 }); }
       p.me(mix(X[Math.min(n - 1, Math.floor(up))], X[Math.min(n, Math.floor(up) + 1)], up - Math.floor(up)), c.Y(between(s.paths[0], s.u)));
@@ -210,6 +213,6 @@
   };
 
   const film = { title: "Foundations", poster: "funnel", make: () => { const d = make(), queue0 = new Array(BOOT); d.place.forEach((k, i) => { queue0[k] = i; }); return { ...d, queue0, at_: (i) => d.at[i] }; }, pictures: [one, many, averages, funnel, bootstrap], pure: { MEAN, EACH, LOTS, N, GHOSTS, BOOT, lawOf } };
-  if (node) { globalThis.__FilmTest = film; return; }
+  if (typeof document === "undefined") { globalThis.__FilmTest = film; return; }
   L.film("foundations", film);
 })();

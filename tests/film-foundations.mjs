@@ -48,6 +48,10 @@ function judge(own) {
     for (const ms of [2000, 4100]) { const pen = own.draw("many", box, ms), landed = pen.groups.get("draw").at.filter((i, k) => Math.abs(pen.f[i * F + 1] - rest[k]) < 1e-3).length; t(Math.abs(landed - own.at("many", ms).count) <= 3 && own.text("many", ms).figure === L.fixed(own.at("many", ms).count), `${size}: the figure at ${ms} is the number of lights that have landed (${landed})`); }
     const stand = (u) => { const pen = own.draw("funnel", box, undefined, { u }), at = pen.groups.get("stand").at; return at.filter((i) => pen.f[i * F + 8] === L.TONE.amber && lit(pen, i)).length; };
     for (const [i, , , , inside] of w.stops.slice(2)) t(stand(i / 44) === 100 - inside, `${size}: the amber ones are those outside the funnel at stop ${i}`);
+    { const pen = own.draw("many", box), at = pen.groups.get("law").at, c = box.w / 28, dust = pen.groups.get("draw").at, rows = new Map(); for (const i of dust) if (lit(pen, i)) { const x = pen.f[i * F]; rows.set(x, (rows.get(x) || 0) + 1); }
+      const xs = [...rows.keys()].sort((a, b) => a - b), pitch = xs[1] - xs[0], tall = (x) => { const j = Math.min(at.length - 1, Math.floor((x - box.x) / (box.w / at.length))); return box.y + box.h - pen.f[at[j] * F + 1]; }, step = Math.min(...dust.filter((i) => lit(pen, i)).map((i) => box.y + box.h - pen.f[i * F + 1])) * 2, sum = [0, 0];
+      for (const x of xs.slice(0, Math.floor(xs.length / 3))) { sum[0] += rows.get(x) * step; sum[1] += tall(x); }
+      t(Math.abs(sum[0] / sum[1] - 1) < 0.03 && pitch > 0 && c > 0, `${size}: the piles stand as high as the law says (${(sum[0] / sum[1]).toFixed(3)})`); }
     const pen = own.draw("averages", box), at = pen.groups.get("mean").at, xs = at.map((i) => pen.f[i * F]), mid = xs.reduce((a, b) => a + b, 0) / xs.length, truth = box.x + 5 / 12 * box.w;
     t(at.length === 300 && Math.abs(mid - truth) < box.w * 0.012, `${size}: three hundred averages stand around five`);
     for (const n of [1, 3, 30]) { const q = own.draw("averages", box, undefined, { n }), seen = q.groups.get("mean").at.filter((i) => lit(q, i)).length, inside = d.ranked[n - 1].filter((v) => v < 12).length; t(Math.abs(seen - inside) <= 1, `${size}: with ${n} in each average the frame holds ${inside} (${seen})`); }
@@ -74,7 +78,7 @@ const PLANTS = [
   ["the law of a sum, not of an average", "(n - 1) * Math.log(n * m / MEAN) - n * m / MEAN - f", "(n - 1) * Math.log(m / MEAN) - m / MEAN - f"],
   ["the average printed as the median", "average ${fixed(s.average, 2)} minutes, median ${fixed(s.median, 2)}", "average ${fixed(s.median, 2)} minutes, median ${fixed(s.average, 2)}"],
   ["long waits not counted", "q + (v >= LONG ? 1 : 0)", "q + (v > 2 * LONG ? 1 : 0)"],
-  ["amber for those inside", "out = Math.abs(v - MEAN) > s.half; p.mark", "out = Math.abs(v - MEAN) <= s.half; p.mark"],
+  ["amber for those inside", "out = Math.abs(v - MEAN) > s.half && v", "out = Math.abs(v - MEAN) <= s.half && v"],
   ["lights that land before they are counted", "s.count = clamp(Math.round(s.land - AIR), 1, N)", "s.count = clamp(Math.round(s.land * 1.2), 1, N)"],
   ["a finger that forgets the square", "line(box, 0, SPAN).back(x) - MEAN)) ** 2", "line(box, 0, SPAN).back(x) - MEAN)) ** 1"],
   ["averages beyond the frame heaped at its edge", "out = g.v[k] >= SPAN; if", "out = false; if"],

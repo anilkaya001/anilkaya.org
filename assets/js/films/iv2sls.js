@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const node = typeof document === "undefined", L = node ? globalThis.__LightTest : window.Light;
+  const L = typeof document === "undefined" ? globalThis.__LightTest : window.Light;
   const { clamp, mix, ease, rng, math, fixed, signed, TONE } = L;
   const N = 200, HALF = N / 2, REPS = 1000, TRUE_B = 0.3, GAMMA = 1.2, JUMP = 2, NOISE_X = 0.9, NOISE_Y = 0.6, LO = -0.5, HI = 1.5, TIGHT = Math.sqrt(GAMMA * GAMMA + NOISE_Y * NOISE_Y) / JUMP / Math.sqrt(N / 4);
 
@@ -67,7 +67,7 @@
       p.as("truth", { from: null });
       const t = (v) => s.my + TRUE_B * (v - s.ols.mx);
       p.dash(f.X(s.x0), f.Y(t(s.x0)), f.X(s.x1), f.Y(t(s.x1)), { k: 0.5 * s.shown });
-      if (s.shown > 0.9) p.label("truth", f.X(s.x0) + 10, f.Y(t(s.x0)) - 7, "truth " + signed(TRUE_B, 2), { up: true });
+      if (s.shown > 0.9) p.label("truth", box.x + box.w, f.Y(t(s.x1)) + 6 + 70 * (f.Y(t(s.x0)) - f.Y(t(s.x1))) / box.w, "truth " + signed(TRUE_B, 2), { align: "r" });
       p.as("line", { from: null });
       const wrong = s.shown > 0.5 && Math.abs(s.b - TRUE_B) > 0.06, e = through(p, s, box, f, s.ols.mx, s.my, s.b, { tone: wrong ? "amber" : "ice", w: thick(box), core: 2 * Math.min(1, s.grow * 4), glow: mix(0.9, 0.4, s.shown) * Math.min(1, s.grow * 4), heat: 0.65 }, s.grow);
       if (s.grow > 0.98) p.label("slope", e[2] + 10, e[3] + 9, "line " + signed(s.b, 2), { hot: true, tone: wrong ? "amber" : "ice" });
@@ -212,7 +212,7 @@
       const q = g.inset, a = q.x + q.w * 0.22, b = q.x + q.w * 0.68, l = q.w * 0.15;
       p.as("small", { from: null }).hairline(q.x, q.y + q.h, q.x + q.w, q.y + q.h, { k: 0.2 });
       p.beam(a - l, g.lift(0), a + l, g.lift(0), { w: 1, k: 0.6, tone: "ice" }).dash(a + l, g.lift(0), b, g.lift(0), { k: 0.35 }).beam(b - l, g.lift(s.pi), b + l, g.lift(s.pi), { w: 1.1, k: 0.9, tone: "ice" }).beam(b, g.lift(0), b, g.lift(s.pi), { w: 1.2, k: 0.7 });
-      p.label("lost", a, q.y + q.h + 6, "lost", { align: "c" }).label("won", b, q.y + q.h + 6, "won", { align: "c" }).label("years", q.x + q.w, g.lift(s.pi) - 10, signed(s.pi, 1) + " years", { align: "r", up: true, hot: true });
+      p.label("lost", a, q.y + q.h + 6, "lost", { align: "c" }).label("won", b, q.y + q.h + 6, "won", { align: "c" }).label("years", q.x + q.w, g.lift(s.pi) - (small ? 20 : 12), signed(s.pi, 1) + " years", { align: "r", up: true, hot: true });
       p.label("truth", g.X(TRUE_B), box.foot, "truth " + signed(TRUE_B, 2), { align: small ? "r" : "c", hot: true }).label("lie", g.X(s.lie) + 6, g.base - box.h * 0.6, small ? "plain line" : "where the plain line goes", { up: false, tone: "amber" });
       for (const v of small ? [-0.5, 1, 1.5] : [-0.5, 0, 0.5, 1, 1.5]) p.label("t" + v, g.X(v), box.foot, fixed(v, 1), { align: "c" });
     },
@@ -225,6 +225,6 @@
   };
 
   const film = { title: "Instrumental variables", poster: "first", make, pictures: [hidden, lottery, first, second, weak], pure: { N, REPS, TRUE_B, GAMMA, JUMP, groups } };
-  if (node) { globalThis.__FilmTest = film; return; }
+  if (typeof document === "undefined") { globalThis.__FilmTest = film; return; }
   L.film("iv2sls", film);
 })();
