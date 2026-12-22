@@ -1,8 +1,9 @@
 export const SMILE_GATE = Object.freeze({
   KINK_OVER_SPACING: 0.45,
   SIGMA_EDGE: 0.00505,
-  MIN_QUOTES: Object.freeze({ svi: 7, "svi-repaired": 7, ssvi: 4, mixture: 6, essvi: 3, "essvi-interp": 0, "svi-af": 7 }),
+  MIN_QUOTES: Object.freeze({ svi: 7, "svi-repaired": 7, ssvi: 4, mixture: 6, essvi: 3, "essvi-interp": 0, "svi-af": 7, curve: 6 }),
   RMSE_PTS: 3,
+  RMSE_OF_LEVEL: 0.08,
   WIDE_RMSE_PTS: 8,
   WIDE_IN_SPREAD: 0.8,
   WIDE_MIN_TWO_SIDED: 3,
@@ -21,6 +22,8 @@ const SMILE_WHY = Object.freeze({
 const verdicts = Object.freeze(Object.fromEntries(GATE_STATES.map((state) => [state, Object.freeze({ state, sound: state === "sound", why: state === "sound" ? null : SMILE_WHY[state] })])));
 
 const fin = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+
+export const judgedAs = (smile) => (smile && smile.method === "curve" && smile.bent === true ? smile.base : smile ? smile.method : null);
 
 export function kinkWidth(method, params) {
   const p = params && typeof params === "object" ? params : {};
@@ -41,10 +44,23 @@ export function quoteGap(smile) {
 }
 
 function kinked(smile) {
-  const width = kinkWidth(smile.method, smile.params);
+  const method = judgedAs(smile), width = kinkWidth(method, smile.params);
   if (width === null) return false;
   const gap = quoteGap(smile);
-  return gap === null ? smile.method !== "ssvi" && width <= SMILE_GATE.SIGMA_EDGE : width < SMILE_GATE.KINK_OVER_SPACING * gap;
+  return gap === null ? method !== "ssvi" && width <= SMILE_GATE.SIGMA_EDGE : width < SMILE_GATE.KINK_OVER_SPACING * gap;
+}
+
+export const OWN_CURVE_QUOTES = 8;
+
+export function ownFit(smile) {
+  const method = judgedAs(smile);
+  if (method !== "curve") return method === "svi";
+  return smile.base === "svi" || (fin(smile.twoSided) >= OWN_CURVE_QUOTES && fin(smile.fitInTwoSided) >= SMILE_GATE.WIDE_IN_SPREAD);
+}
+
+export function missLine(smile) {
+  const level = judgedAs(smile) === "curve" ? fin(smile.atmIv) : null;
+  return level !== null && level > 0 ? Math.min(SMILE_GATE.RMSE_PTS, 100 * SMILE_GATE.RMSE_OF_LEVEL * level) : SMILE_GATE.RMSE_PTS;
 }
 
 export function insideWideQuotes(smile) {
@@ -55,14 +71,14 @@ export function insideWideQuotes(smile) {
 
 export function smileGate(smile) {
   if (!smile || typeof smile !== "object" || typeof smile.method !== "string") return verdicts.none;
-  const m = smile.method;
+  const m = judgedAs(smile);
   if (m === "flat") return verdicts.flat;
   const min = SMILE_GATE.MIN_QUOTES[m];
   if (min === undefined) return verdicts.none;
   const n = fin(smile.n), rmse = fin(smile.rmseIvPts);
   if (kinked(smile)) return verdicts.bound;
   if (n !== null && n < min) return verdicts.thin;
-  if (rmse !== null && rmse > SMILE_GATE.RMSE_PTS && !insideWideQuotes(smile)) return verdicts.loose;
+  if (rmse !== null && rmse > missLine(smile) && !insideWideQuotes(smile)) return verdicts.loose;
   return verdicts.sound;
 }
 

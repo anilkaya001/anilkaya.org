@@ -162,6 +162,7 @@
 .flows-body[data-lux="1"] .ab-a { fill: var(--white); fill-opacity: 0.09; }
 .flows-body[data-lux="1"] .ab-hill { fill-opacity: 0.13; }
 .flows-body[data-lux="1"] .ab-s { stroke: var(--ab); stroke-width: 1.2; stroke-opacity: 0.42; }
+.flows-body[data-lux="1"] .ab-w { stroke: var(--ab); stroke-width: 5.6; stroke-opacity: 0.55; }
 
 .flows-body[data-lux="1"] .fx-doc[data-doc="about"] { padding-top: 0; }
 .flows-body[data-lux="1"] .fx-doc > :is(.fx-door-hero, .fx-doc-release) { column-span: all; }

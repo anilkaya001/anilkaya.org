@@ -2674,7 +2674,7 @@ const cronMinutes = (cron) => {
     const ingestSrc = moduleSource("server/routes/flows-ingest.js");
     expect(ingestSrc, 'if (!tokenKind) throw new HttpError(401', { min: 1, max: 1, why: "the ingest route's credential check" });
     expect(ingestSrc, 'if (key === "clock")', { min: 1, max: 1, why: "the ingest route's clock key" });
-    ok(/if \(key === "clock"\) \{\s*requireMethod\(request, \["GET"\]\);\s*await ensureFlowsTables\(env\);\s*return FLOWS_LIVE\.serveIngestClock\(env, \{ json, lab: tokenKind === "nightly" \}\);/
+    ok(/if \(key === "clock"\) \{\s*requireMethod\(request, \["GET"\]\);\s*await ensureFlowsTables\(env\);\s*return FLOWS_LIVE\.serveIngestClock\(env, \{ json, lab: tokenKind === "nightly", sealsLeft \}\);/
       .test(ingestSrc) && ingestSrc.indexOf('if (key === "clock")') > ingestSrc.indexOf('if (!tokenKind) throw new HttpError(401'),
     "the ingest route serves the clock to a verified credential only, and to GET only");
     eq(resetPublishRetryBudget(), 0, "the publish retry budget can be reset, and a fresh process has spent none of it");
