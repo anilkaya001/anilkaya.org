@@ -87,6 +87,7 @@ const dated = (id, source, over = {}) => product(id, "dated", { pattern: source,
 const DATED = [
   dated("board:dated", "^board:(long|short):\\d{4}-\\d{2}-\\d{2}$", { required: ["rows", "sessionDate", "side"] }),
   dated("scores:dated", "^scores:\\d{4}-\\d{2}-\\d{2}$", { required: ["rows", "sessionDate"] }),
+  dated("odds-log:dated", "^odds-log:\\d{4}-\\d{2}-\\d{2}$", { capBytes: 60 * 1024, required: ["v", "sessionDate", "generatedAt", "lines", "ex", "t", "e", "p"] }),
   dated("ideas:dated", "^ideas:\\d{4}-\\d{2}-\\d{2}(:r\\d+)?$", { permanent: true }),
   dated("ideas-out:dated", "^ideas-out:\\d{4}-\\d{2}-\\d{2}(:r\\d+)?$", { permanent: true }),
 ];

@@ -3,7 +3,7 @@ import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { chromium } from "playwright";
 import { ROUTES, openShell } from "./lib/shell-world.mjs";
-import { audit, scrollsAt } from "./lib/design2-audit.mjs";
+import { audit, decked, scrollsAt } from "./lib/design2-audit.mjs";
 
 const ONLY = process.env.LAYOUT_SWEEP_ONLY ? new RegExp(process.env.LAYOUT_SWEEP_ONLY) : null;
 
@@ -35,7 +35,7 @@ const SWEEP = (lists) => {
   if (d.scrollWidth > innerWidth + 1) out.scroll.push("page width " + d.scrollWidth + " over " + innerWidth);
   for (const e of document.querySelectorAll(".ui-roll")) if (vis(e) && e.scrollWidth > e.clientWidth + 1) out.clipped.push(name(e) + " " + e.scrollWidth + ">" + e.clientWidth + ", a rolling figure");
   for (const e of document.querySelectorAll("body *")) {
-    if (!vis(e) || e.closest("svg, dialog, #askDock, #fxPop, .ui-roll")) continue;
+    if (!vis(e) || e.closest("svg, dialog, #fxPop, .ui-roll")) continue;
     const cs = getComputedStyle(e);
     if (e.clientWidth <= 2 || e.clientHeight <= 2 || (e.parentElement && (e.parentElement.clientWidth <= 2 || e.parentElement.clientHeight <= 2))) continue;
     const clamped = (n) => { for (; n && n !== document.body; n = n.parentElement) { const c = getComputedStyle(n); if ((c.webkitLineClamp && c.webkitLineClamp !== "none") || (c.lineClamp !== undefined && c.lineClamp !== "none" && c.lineClamp !== "")) return true; } return false; };
@@ -82,6 +82,7 @@ async function sweepSpec(spec, width, height, patch = null, first = false) {
       const r = await page.evaluate(SWEEP, LISTS);
       if (coarse) r.clipped.push(...(await page.evaluate(audit)).clipped);
       if (coarse || scrollsAt(spec.id, width)) r.scroll = r.scroll.filter((x) => x.startsWith("page width"));
+      r.inner = decked(spec.id, width, r.inner);
       if (process.env.SHOTS && !patch) await page.screenshot({ path: path.join(process.env.SHOTS, `${spec.id}-${width}x${height}${v ? "-" + v.replace(/\W+/g, "_") : ""}.png`) });
       out.push({ page: spec.id, size: width + "x" + height, view: v, one: !spec.open, ...r, errors });
     }

@@ -200,6 +200,7 @@
 .flows-body[data-lux="1"] .ftsf-chip[data-state="fit"] .ftsf-fit { display: none; }
 .flows-body[data-lux="1"] .ftsf-chip:hover { background: var(--fill-4); }
 .flows-body[data-lux="1"] .ftsf-chip[aria-pressed="true"] { background: var(--fill-2); box-shadow: none; color: var(--label-1); }
+.flows-body[data-lux="1"] .ftsf-odds { color: var(--label-1); font: var(--lx-f-micro); }
 .flows-body[data-lux="1"] .ftsf-chips { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
 .flows-body[data-lux="1"] .ftsf-chip { flex: none; }
 .flows-body[data-lux="1"] .ftsf-vb { height: 26px; min-height: 0; padding: 0 9px; border: 0; border-image: none; border-radius: var(--lx-r-cell); background: none; box-shadow: none; color: var(--label-3); font: 400 12px / 1 var(--font-text); }

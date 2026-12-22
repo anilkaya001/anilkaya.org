@@ -232,6 +232,7 @@ const readBattery = async () => {
     [/data-v="feed"/g, 'data-v="tape"'],
     ["The feed carries no party per filing, so no party split is shown or inferred.", "The vendor feed carries no party field, so no Republican or Democrat split is shown or inferred."],
     [/<symbol id="g-globe"[^>]*>.*?<\/symbol>/g, ""],
+    [/<symbol id="g-work"[^>]*>.*?<\/symbol>/g, ""],
     ["Funds vs each other \u00b7 not a forecast", "States, not a forecast"],
     [/\n {6}<li><strong>Macro\.<\/strong>[^\n]*<\/li>/, ""],
     [/\s*<section class="fx-doc-term" id="[a-z0-9-]+" aria-labelledby="[a-z0-9-]+">(?:(?!<\/section>)[\s\S])*<a href="\/flows\/macro\/">Macro<\/a>(?:(?!<\/section>)[\s\S])*<\/section>/g, ""],
@@ -249,7 +250,7 @@ const readBattery = async () => {
       const M = await import(pathToFileURL(path.join(root, "shared/flows-pages.js")).href);
       const out = {};
       for (const [name, fn] of Object.entries(M.FLOWS_PAGES)) {
-        if (typeof fn !== "function" || name === "positioningPage" || name === "macroPage") continue;
+        if (typeof fn !== "function" || name === "positioningPage" || name === "macroPage" || name === "workPage") continue;
         for (const [label, args] of [["member", { username: "test" }], ["owner", { username: "test", owner: true }]]) {
           let html = fn(args);
           for (const [from, to] of NORMALISE) html = html.replace(from, to);
@@ -271,7 +272,7 @@ const readBattery = async () => {
   }
   const want = JSON.parse(fs.readFileSync(FIXTURE, "utf8"));
   const got = await render(ROOT);
-  eq(Object.keys(got).sort(), Object.keys(want.pages).sort(), "the baseline covers every page function but the new ones (Positioning, the Macro page of the package after it, the Fire & Forget Digest and the Wires page), as member and as owner");
+  eq(Object.keys(got).sort(), Object.keys(want.pages).sort(), "the baseline covers every page function but the new ones (Positioning, the Macro page of the package after it, the Fire & Forget Digest, the Wires page and the Workspace), as member and as owner");
   const moved = Object.keys(want.pages).filter((k) => want.pages[k] !== got[k]);
   eq(moved, [], "WITH BOTH SWITCHES OFF EVERY EXISTING PAGE RENDERS BYTE FOR BYTE AS ORIGIN/MAIN RENDERS IT (version tokens, the declared renames and what the Macro package adds to every page aside: its glyph in the sprite, its About line and its glossary entries; and the ticker calendar's sessions before today): " + moved.join(", "));
 }

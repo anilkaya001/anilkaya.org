@@ -17,6 +17,7 @@ import { boardsBody, BOARD_VIEWS, BOARDS_READS, MINE_READS } from "./flows-page-
 import { eventsBody, EVENTS_DESCRIPTION, EVENTS_SCRIPTS, EVENTS_DEFER } from "./flows-page-events.js";
 import { macroBody, MACRO_DESCRIPTION, MACRO_STYLES, MACRO_SCRIPTS, MACRO_DEFER } from "./flows-page-macro.js";
 import { flowlabBody, FLOWLAB_DESCRIPTION, FLOWLAB_STYLES, FLOWLAB_SCRIPTS } from "./flows-page-flowlab.js";
+import { workBody, WORK_DESCRIPTION, WORK_GLYPH, WORK_SCRIPTS, WORK_SHEETS, WORK_TITLE } from "./flows-page-work.js";
 import { NIGHT_GROUPS, changeTag, nightChip, nightSaid } from "./flows-neuron-night.js";
 
 export const CALENDAR_BACK_DAYS = 14;
@@ -131,6 +132,7 @@ const GLYPHS = {
   bubble: '<path d="M6 5h12a2.5 2.5 0 0 1 2.5 2.5v7A2.5 2.5 0 0 1 18 17h-6.2l-4.3 3.4V17H6a2.5 2.5 0 0 1-2.5-2.5v-7A2.5 2.5 0 0 1 6 5z"/>',
   track: '<path d="M3 13h3.2l2.3-6 3.4 11 3.2-8.5 1.9 3.5H21"/>',
   sidebar: '<rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="M9.5 5v14"/>',
+  work: WORK_GLYPH,
   boards: '<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',
   bars: '<path d="M6 18v-3M12 18v-7M18 18V7"/>',
   globe: '<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="3.8" ry="9"/><path d="M3 12h18"/>',
@@ -198,6 +200,7 @@ export const FLOWS_NAV = [
     { key: "positioning", href: "/flows/positioning/", label: "Positioning", glyph: "stack", switched: true },
   ] },
   { group: "Tools", id: "railTools", items: [
+    { key: "work", href: "/flows/work/", label: "Workspace", glyph: "work", switched: true },
     { key: "strategy", href: "/flows/strategy/", label: "Strategy", glyph: "payoff" },
     { key: "desk", href: "/flows/desk/", label: "Premium desk", glyph: "layers" },
   ] },
@@ -211,9 +214,10 @@ const groupKeys = (id) => FLOWS_NAV.find((g) => g.id === id).items.map((it) => i
 
 export const FLOWS_TABS = Object.freeze([
   { href: "/flows/", label: "Home", glyph: "home", keys: ["overview"] },
-  { href: "/flows/long/", label: "Boards", glyph: "boards", group: "railBoards", keys: [...groupKeys("railBoards"), "watch"] },
-  { href: "/flows/ticker/", label: "Search", glyph: "search", keys: ["ticker"], search: true },
+  { href: "/flows/long/", label: "Boards", glyph: "boards", group: "railBoards", keys: groupKeys("railBoards") },
+  { href: "/flows/ticker/", label: "Search", glyph: "neuron", keys: ["ticker"], search: true },
   { href: "/flows/market/", label: "Market", glyph: "market", group: "railMarket", keys: groupKeys("railMarket") },
+  { href: "/flows/watch/", label: "Watch", glyph: "star", keys: ["watch"] },
 ].map((tab) => Object.freeze({ ...tab, keys: Object.freeze(tab.keys) })));
 
 const TABS = FLOWS_TABS;
@@ -298,41 +302,52 @@ const toolbar = (title, active, hero, lead = "") => `
           aria-expanded="false" aria-label="Sidebar">${glyph("sidebar")}</button>
   <span class="fx-bar-t" id="fxBarT" aria-hidden="true">${title}</span>${lead}
   <span class="fx-bar-sp"></span>
-  <a class="fx-search" id="fxSearch" href="/flows/ticker/" aria-haspopup="dialog" aria-label="Search"
-     aria-keyshortcuts="Meta+K Control+K">${glyph("search")}<span class="fx-search-l">Search</span><kbd>&#8984;K</kbd></a>${dockTab(active)}
+  <a class="fx-search" id="fxSearch" href="/flows/ticker/" aria-haspopup="dialog" aria-label="Search or ask"
+     aria-keyshortcuts="Meta+K Control+K /">${glyph("neuron")}<span class="fx-search-l">Search or ask</span><kbd>&#8984;K</kbd></a>
   <button type="button" class="ui-fresh" id="fxFresh" data-state="pending"
           aria-haspopup="dialog" aria-label="Freshness">${glyph("pending")}<span class="fx-fresh-l">Session</span></button>
 </header>`;
 
 const tabbar = (active) => `
 <nav class="fx-tabs" id="fxTabs" aria-label="Sections">${TABS.map((t) => `
-  <a href="${t.href}"${t.search ? " data-fx-search" : ""}${t.keys.includes(active) ? ' aria-current="true"' : ""}>${glyph(t.glyph)}<span>${t.label}</span></a>`).join("")}
-  ${active === "ask"
-    ? `<a href="/flows/ask/" aria-current="true">${glyph("neuron")}<span>Ask</span></a>`
-    : `<button type="button" id="fxTabAsk" class="fx-tab-ask" aria-controls="askDockPanel" aria-expanded="false">${glyph("neuron")}<span>Ask</span></button>`}
+  <a href="${t.href}"${t.search ? ' data-fx-search aria-haspopup="dialog" aria-label="Search or ask"' : ""}${t.keys.includes(active) ? ' aria-current="true"' : ""}>${glyph(t.glyph)}<span>${t.label}</span></a>`).join("")}
 </nav>`;
 
-const dockTab = (active) => (active === "ask" ? "" : `
-  <button type="button" class="ak-dock-tab" id="askDockTab"
-          aria-expanded="false" aria-controls="askDockPanel"
-          aria-keyshortcuts="?" title="Ask about what has been published — press ? to open">${glyph("neuron")}<span class="ak-dock-tab-l">Ask</span><span class="ak-dock-tab-k" aria-hidden="true">?</span></button>`);
+const BAR_OPEN = "overview long short watch market network now desk strategy ticker events political atlas about";
 
-const dock = (active) => (active === "ask" ? "" : `
-<aside class="ak-dock" id="askDock" data-src="${v("/assets/js/flows-ask.js")}" data-css="${v("/assets/css/flows-ask.css")} ${v("/assets/css/flows-nn.css")}">
-  <div class="ak-dock-scrim" hidden></div>
-  <div class="ak-dock-panel" id="askDockPanel" role="complementary"
-       aria-label="Ask about the published readings" hidden tabindex="-1">
-    <div class="ak-dock-head nn-host" id="askDockHead" data-nn="off">
-      <i class="nn-edge is-line" aria-hidden="true"><i></i><i></i><i></i><i></i></i>
-      <p class="ak-dock-title">${glyph("neuron")}Ask</p>
-      <button type="button" class="ak-dock-close lx-x" aria-label="Close the assistant">${glyph("x")}</button>
-    </div>
-    <p class="visually-hidden" id="askStatus" role="status"></p>
-    <div id="askApp" data-mode="dock"></div>
+const BAR_CHART = `<i hidden data-defer="bar-ask" data-src="${v("/assets/js/flows-chart.js")}"></i>
+`;
+
+const BAR_SHEETS = `data-css="${v("/assets/css/flows-bar-ask.css")} ${v("/assets/css/flows-bar-views.css")}"`;
+const BAR_VIEWS = `<i hidden data-defer="bar-ask" data-src="${v("/assets/js/flows-bar-views.js")}" ${BAR_SHEETS}></i>
+<i hidden data-defer="bar-ask" data-src="${v("/assets/js/flows-bar-ask.js")}"></i>`;
+const BAR_ANSWER = `<i hidden data-defer="bar-ask" data-src="${v("/assets/js/flows-bar-ask.js")}" ${BAR_SHEETS}></i>`;
+
+const barDialog = (active) => `
+<dialog class="ui-pal qb" id="fxPal" aria-label="Search or ask" data-mode="find">
+  <div class="ui-pal-in qb-in nn-host" id="fxPalN" data-nn="idle">
+    <i class="nn-edge is-line" aria-hidden="true"><i></i><i></i><i></i><i></i></i>
+    ${glyph("neuron")}
+    <input id="fxPalQ" type="search" placeholder="Name, code or question" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" maxlength="400" enterkeyhint="go" aria-label="Name, code or question" role="combobox" aria-expanded="true" aria-controls="fxPalL" aria-autocomplete="list">
+    <button type="button" class="fx-iconbtn qb-x" id="fxPalX" aria-label="Close">${glyph("x")}</button>
   </div>
-</aside>
-<i class="nn-host nn-veil" id="nnScreen" data-nn="off" aria-hidden="true"><i class="nn-edge"><i></i><i></i><i></i><i></i></i></i>
-<script src="${v("/assets/js/flows-dock.js")}" defer></script>`);
+  <div class="qb-b" id="fxPalB">
+    <ul class="ui-pal-list" id="fxPalL" role="listbox" aria-label="Results"></ul>
+  </div>
+</dialog>
+<i hidden data-defer="bar" data-src="${v("/assets/js/flows-bar-kit.bundle.js")}" data-css="${v("/assets/css/flows-bar.css")} ${v("/assets/css/flows-nn.css")}" data-open="${BAR_OPEN}"></i>
+<i hidden data-defer="bar" data-src="${v("/assets/js/flows-bar.js")}"></i>
+<i hidden data-defer="bar-read" data-src="${v("/assets/js/flows-bar-read.bundle.js")}"></i>
+<i hidden data-defer="bar-read" data-src="${v("/assets/js/flows-bar-row.js")}"></i>
+${BAR_CHART}${BAR_VIEWS}
+<i hidden data-defer="define" data-src="${v("/assets/js/flows-define.bundle.js")}"></i>
+<i hidden data-defer="define" data-src="${v("/assets/js/flows-bar-define.js")}"></i>`;
+
+export function barShell(html, open) {
+  if (typeof html !== "string" || !Array.isArray(open)) return html;
+  const words = open.filter((w) => /^[a-z0-9]{1,16}$/.test(w)).join(" "), charted = /<script[^>]*\/assets\/js\/flows-chart\.js/.test(html), drawn = /<script[^>]*\/assets\/js\/flows-bar-views\.js/.test(html);
+  return (charted ? html.replace(BAR_CHART, "") : html).replace(BAR_VIEWS, () => (drawn ? BAR_ANSWER : BAR_VIEWS)).replace(`data-open="${BAR_OPEN}"`, () => `data-open="${words}"`);
+}
 
 export function modelName(id) {
   if (typeof id !== "string" || !id) return "a language model";
@@ -433,7 +448,7 @@ function neuronVerdict(summary) {
           <span class="ui-state hm-mark" data-state="quiet" title="Quiet" aria-label="Quiet: the written summary for this session has not been generated yet.">${glyph("quiet")}</span></div>
       </div>
     </div>
-    <button type="button" class="hm-ask" aria-controls="askDockPanel">${glyph("neuron")}<span>Ask Neuron</span></button>
+    <button type="button" class="hm-ask" data-fx-search>${glyph("neuron")}<span>Ask Neuron</span></button>
   </section>`;
   }
   const text = String(summary.text).trim();
@@ -461,7 +476,7 @@ function neuronVerdict(summary) {
     : `${rest ? `<p class="hm-verdict-rest">${escapeHTML(rest)}</p>` : ""}
       <p class="hm-verdict-src"${summary.llm && summary.model ? ` title="${escapeHTML(summary.model)}"` : ""}>${neuronProvenance(summary)}</p>`}
     </div>
-    <button type="button" class="hm-ask" aria-controls="askDockPanel">${glyph("neuron")}<span>Ask Neuron</span></button>
+    <button type="button" class="hm-ask" data-fx-search>${glyph("neuron")}<span>Ask Neuron</span></button>
   </section>`;
 }
 
@@ -488,7 +503,7 @@ ${lead}
 ${body}
 </main>
 ${tabbar(active)}
-${dock(active)}`;
+${barDialog(active)}`;
 };
 
 export function loginPage({ error = "", name = "" } = {}) {
@@ -559,8 +574,8 @@ ${body}
 </body>
 </html>`;
 
-export function aboutPage({ positioning = false, waterfall = false } = {}) {
-  const shown = { positioning, waterfall };
+export function aboutPage({ positioning = false, waterfall = false, work = false } = {}) {
+  const shown = { positioning, waterfall, work };
   return doc("Flows — About", "What Flows is: options-flow research for US equities, what it promises about its figures, and what it is not.", `
 ${doorHero()}
   <section class="fx-tools" aria-labelledby="aWhat">
@@ -607,8 +622,9 @@ ${doorHero()}
   <section aria-labelledby="aKeys">
     <h2 id="aKeys">Keyboard</h2>
     <ul>
-      <li><kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>&#8984;</kbd> <kbd>K</kbd> on a Mac) opens the search for a name.</li>
-      <li><kbd>?</kbd> opens Ask, and <kbd>Esc</kbd> closes whatever is open.</li>
+      <li><kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>&#8984;</kbd> <kbd>K</kbd> on a Mac) or <kbd>/</kbd> opens the bar. Type a name, a code or a question.</li>
+      <li><kbd>?</kbd> explains the figure in focus. Hold <kbd>Alt</kbd> to light every figure you can ask about. On a phone, press and hold one.</li>
+      <li><kbd>Esc</kbd> closes whatever is open.</li>
       <li>Tabs and switches take the arrow keys, <kbd>Home</kbd> and <kbd>End</kbd>.</li>
     </ul>
   </section>
@@ -1504,7 +1520,7 @@ ${UI_CHART_SCRIPTS}
 </html>`;
 }
 
-export function tickerPage({ username = "", scenes = false, privateLens = false, research = false, design = false, bars = false, now = Date.now() } = {}) {
+export function tickerPage({ username = "", scenes = false, privateLens = false, research = false, design = false, bars = false, odds = false, now = Date.now() } = {}) {
   return flowsDocument({
     title: "Ticker",
     description: "One name's options dossier: price against the priced move, the Neuron verdict with priced structures, and the dealer book, volatility, flow and positioning behind it.",
@@ -1580,7 +1596,9 @@ export function tickerPage({ username = "", scenes = false, privateLens = false,
   <i hidden data-defer="volmap" data-src="${v("/assets/js/flows-ticker-volmap.js")}" data-css="${v("/assets/css/flows-ticker-volmap.css")}" id="ftVolMap"></i>
   <i hidden data-defer="live" data-src="${v("/assets/js/flows-ticker-live.js")}" id="ftLive"></i>${bars ? `
   <i hidden data-defer="bars" data-src="${v("/assets/js/flows-bars-ind.js")}" data-css="${v("/assets/css/flows-bars.css")}"></i>
-  <i hidden data-defer="bars" data-src="${v("/assets/js/flows-bars.js")}" id="ftBars"></i>` : ""}${research ? `
+  <i hidden data-defer="bars" data-src="${v("/assets/js/flows-bars.js")}" id="ftBars"></i>` : ""}${bars && odds ? `
+  <i hidden data-defer="odds" data-src="${v("/assets/js/flows-quant-odds.bundle.js")}"></i>
+  <i hidden data-defer="odds" data-src="${v("/assets/js/flows-ticker-odds.js")}" data-layer="odds" data-label="Odds" data-sizes="1d 1w" data-lost="The field did not load." id="ftOdds"></i>` : ""}${research ? `
   <i hidden data-defer="response" data-src="${v("/assets/js/flows-research-model.bundle.js")}" data-css="${v("/assets/css/flows-ticker-response.css")}"></i>
   <i hidden data-defer="response" data-src="${v("/assets/js/flows-ticker-response.js")}" id="ftResponse"></i>` : ""}${privateLens ? `
   <i hidden data-defer="private" data-src="${v("/assets/js/flows-ticker-private.js")}" data-css="${v("/assets/css/flows-ticker-private.css")}" id="ftPrivate"></i>` : ""}${scenes ? `
@@ -1607,6 +1625,10 @@ export function politicalPage({ username = "", now = Date.now() } = {}) {
     scripts: POLITICAL_SCRIPTS,
     body: politicalBody({ past: pastSessions(now) }),
   });
+}
+
+export function workPage({ username = "" } = {}) {
+  return flowsDocument({ title: WORK_TITLE, description: WORK_DESCRIPTION, active: "work", username, chrome: false, chart: true, scripts: WORK_SCRIPTS, body: workBody(glyph) });
 }
 
 export function strategyPage({ username = "" } = {}) {
@@ -1841,12 +1863,13 @@ const LUX_CSS = Object.freeze({
   macro: `<link rel="stylesheet" href="${v("/assets/css/flows-lux-macro.css")}">\n`,
   tools: `<link rel="stylesheet" href="${v("/assets/css/flows-lux-tools.css")}">\n`,
   own: `<link rel="stylesheet" href="${v("/assets/css/flows-lux-own.css")}">\n`,
+  work: WORK_SHEETS.map((href) => `<link rel="stylesheet" href="${v(href)}">\n`).join(""),
 });
 const LUX_SHEETS = Object.freeze({
   overview: LUX_CSS.home, ticker: LUX_CSS.name, market: LUX_CSS.market, long: LUX_CSS.board, short: LUX_CSS.board, watch: LUX_CSS.board,
   macro: LUX_CSS.macro, rotation: LUX_CSS.macro, positioning: LUX_CSS.macro, events: LUX_CSS.macro, political: LUX_CSS.macro,
   moves: LUX_CSS.tools, flowlab: LUX_CSS.tools, ledger: LUX_CSS.tools, waterfall: LUX_CSS.tools, desk: LUX_CSS.tools, strategy: LUX_CSS.tools,
-  now: LUX_CSS.own, network: LUX_CSS.own, status: LUX_CSS.own, atlas: LUX_CSS.own,
+  now: LUX_CSS.own, network: LUX_CSS.own, status: LUX_CSS.own, atlas: LUX_CSS.own, work: LUX_CSS.work,
 });
 const LUX_SCRIPT = `<script src="${v("/assets/js/flows-lux.js")}" defer></script>\n<script src="${v("/assets/js/flows-lux-table.js")}" defer></script>`;
 const LUX_HOME = `\n<script src="${v("/assets/js/flows-lux-home.js")}" defer></script>`;
@@ -1856,7 +1879,7 @@ const LUX_PAGE = Object.freeze({ overview: LUX_HOME, ticker: LUX_NAME, macro: LU
 
 export const DESIGN_PAGES = Object.freeze([
   "overview", "long", "short", "watch", "market", "events", "moves", "rotation", "political", "positioning", "ledger",
-  "macro", "flowlab", "ticker", "status", "atlas", "network", "now", "strategy", "desk", "waterfall", "login", "doc",
+  "macro", "flowlab", "ticker", "status", "atlas", "network", "now", "strategy", "work", "desk", "waterfall", "login", "doc",
 ]);
 
 export function designPageOf(html) {
@@ -1954,10 +1977,19 @@ export function fallNav(html, on, slug) {
   return html.replace(FALL_NAV_ANCHOR, () => "\n      " + FALL_NAV_ITEM + FALL_NAV_ANCHOR);
 }
 
+const WORK_NAV_ANCHOR = '<a href="/flows/strategy/"';
+const WORK_NAV_ITEM = `<a href="/flows/work/" data-work-nav>${glyph("work")}<span class="rail-label">${WORK_TITLE}</span></a>`;
+
+export function workNav(html, on, slug) {
+  if (typeof html !== "string" || on !== true || slug === "work") return html;
+  const rail = html.indexOf('id="railTools"'), at = rail < 0 ? -1 : html.indexOf(WORK_NAV_ANCHOR, rail);
+  return at < 0 || html.includes("data-work-nav") ? html : html.slice(0, at) + WORK_NAV_ITEM + "\n      " + html.slice(at);
+}
+
 export const FLOWS_PAGES = {
   atlasPage,
   loginPage, aboutPage, overviewPage, sidePage, watchPage, marketPage, networkPage, nowPage, deskPage,
   politicalPage, positioningPage,
-  tickerPage, unusualPage, movesPage, rotationPage, flowlabPage, ledgerPage, macroPage, statusPage, eventsPage, strategyPage, waterfallPage, ASSET_VERSION,
+  tickerPage, unusualPage, movesPage, rotationPage, flowlabPage, ledgerPage, macroPage, statusPage, eventsPage, strategyPage, workPage, waterfallPage, ASSET_VERSION,
 };
 

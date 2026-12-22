@@ -74,6 +74,10 @@ function judge(A) {
   need(A.boardRows().every((r) => r.walk.length === 26 && r.walk.every(Number.isFinite)), "a board row has no walk");
   need(A.candleRun().every((b) => b.h >= Math.max(b.o, b.c) && b.l <= Math.min(b.o, b.c)), "a bar's range does not hold its open and close");
   need(A.fallStreaks().every((s) => s.score > 0 && s.score <= 1), "a print's score leaves its scale");
+  const panes = A.workPanes(), area = panes.reduce((a, q) => a + q.w * q.h, 0);
+  need(near(area, 300 * 160, 1e-6) && panes.every((q) => q.x >= 10 - 1e-9 && q.y >= 10 - 1e-9 && q.x + q.w <= 310 + 1e-9 && q.y + q.h <= 170 + 1e-9), "the workspace's panes do not fill their frame");
+  need(panes.every((q) => near((q.w * q.h) / area, q.share, 1e-9)), "a pane of the workspace is not its share of the frame");
+  need(panes.every((q, i) => panes.slice(i + 1).every((o) => Math.min(q.x + q.w, o.x + o.w) - Math.max(q.x, o.x) <= 1e-9 || Math.min(q.y + q.h, o.y + o.h) - Math.max(q.y, o.y) <= 1e-9)), "two panes of the workspace overlap");
   need([...A.SECTORS].every((v, i, all) => !i || v < all[i - 1]), "the sectors are not in order");
 
   const all = A.toolPlates(() => true), none = A.toolPlates(() => false), one = A.toolPlates((id) => id === "macro");
@@ -86,14 +90,15 @@ assert.deepEqual(judge(LIVE), []);
 ok(true, "every drawing");
 
 {
-  const html = aboutPage({ positioning: true, waterfall: true });
+  const html = aboutPage({ positioning: true, waterfall: true, work: true });
   ok((html.match(/class="ab-art"/g) || []).length === LIVE.TOOLS.length, "ABOUT SHOWS EVERY TOOL AS A PICTURE");
   ok(/Drawings from stated formulas, not market data\./.test(html), "and says that the pictures are not market data");
-  ok((aboutPage({}).match(/class="ab-art"/g) || []).length === LIVE.TOOLS.length - 2, "a page that is not open to members has no picture");
+  ok((aboutPage({}).match(/class="ab-art"/g) || []).length === LIVE.TOOLS.length - 3, "a page that is not open to members has no picture");
   ok(html.length < 64000, `About weighs ${html.length} bytes before compression, under 64 KB`);
 }
 
 const PLANTS = [
+  ["the workspace's panes are of equal height", [["const tall = (h * sum) / heavy", "const tall = (h * 1) / 2 + 0 * sum / heavy"]]],
   ["a ledger row that does not foot", [["row[2] = rows[i] - row[0] - row[1];", "row[2] = rows[i] - row[0];"]]],
   ["a column total that is not the sum of its flows", [["cells.reduce((s, row) => s + row[j], 0)", "cells.reduce((s, row) => s + row[j], 1)"]]],
   ["tiles of equal area", [["let left = weights.map((v) => v / total * w * h);", "let left = weights.map(() => w * h / weights.length);"]]],

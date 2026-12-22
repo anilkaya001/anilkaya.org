@@ -145,6 +145,12 @@ function status() {
   return line([[138, 4], [138, 86]], "h") + lines(share.map((_, i) => [[6, 10 + i * 11.6], [154, 10 + i * 11.6]]), "e") + share.map((v, i) => line([[6, 10 + i * 11.6], [6 + 136 * v, 10 + i * 11.6]], i ? "k" : "c")).join("") + dots(share.slice(1).map((v, i) => [6 + 136 * v, 21.6 + i * 11.6]), "d2") + dots([[6 + 136 * share[0], 10]], "d3");
 }
 
+function work(w) {
+  const x = Math.round(w * 0.56), r = w - 4, m = Math.round((x + r) / 2), next = dice(17), tide = walk(9, 20, 12, x - 16, 30, 9, 0.5).map(([a, b]) => [a, Math.min(60, Math.max(14, b))]);
+  return line([[4, 4], [r, 4], [r, 86], [4, 86], [4, 4]], "e") + lines([[[x, 4], [x, 86]], [[x, 42], [r, 42]], [[m, 42], [m, 86]], [[4, 68], [x, 68]]], "e") + curve(tide, "c") + dots([tide[tide.length - 1]], "d3")
+    + lines(range(7, (i) => { const at = x + 8 + (i * (r - x - 16)) / 6; return [[at, 36], [at, 36 - 5 - 20 * next()]]; }), "b") + lines(range(4, (i) => [[x + 6, 52 + i * 9], [x + 6 + (m - x - 14) * (0.95 - i * 0.2), 52 + i * 9]]), "k") + dots(range(5, () => [m + 8 + (r - m - 16) * next(), 50 + 28 * next()]), "d2") + lines(range(5, (i) => [[12 + (i * (x - 24)) / 4.4, 77], [12 + ((i + 0.6) * (x - 24)) / 4.4, 77]]), "k");
+}
+
 const GROUPS = Object.freeze([
   ["Where is the money going?", [
     ["Market", "/flows/market/", "The tide, sectors and the floor", market],
@@ -176,6 +182,7 @@ const GROUPS = Object.freeze([
   ]],
   ["What does it add up to?", [
     ["Home", "/flows/", "The session on one screen, with the Neuron's brief", home],
+    ["Workspace", "/flows/work/", "A screen you lay out yourself", work, "hasWork"],
   ], "rest"],
   ["Is it working?", [
     ["Status", "/flows/status/", "Freshness and limits", status, "owner"],
@@ -198,7 +205,7 @@ export function atlasGroups(access = {}) {
 }
 
 function tool([label, href, line2, draw], span) {
-  const w = W * span + (span - 1) * 12;
+  const w = Math.round(W * span + (span - 1) * 12);
   return `
         <li><a class="am-t" href="${href}"><svg viewBox="0 0 ${w} ${H}" preserveAspectRatio="none" aria-hidden="true" focusable="false">${draw(w)}</svg><b>${label}</b><span>${line2}</span></a></li>`;
 }
@@ -213,7 +220,7 @@ export function atlasBody(access = {}) {
     <nav class="am-map" aria-label="Every page, by question">${groups.map((g, i) => `
       <section class="ui-card ui-mod am-q" data-n="${g.tools.length}" data-span="${g.span}" aria-labelledby="am-q${i}">
         <h2 id="am-q${i}">${g.ask}</h2>
-        <ul>${g.tools.map((t) => tool(t, g.rest ? g.span : 1)).join("")}
+        <ul>${g.tools.map((t) => tool(t, g.rest ? g.span / g.tools.length : 1)).join("")}
         </ul>
       </section>`).join("")}
     </nav>

@@ -321,7 +321,7 @@ const { css, report } = await buildGlass();
   }
   eq(wrong, [], "IN THE PATH TIER A RADIUS UNDER THE FLOOR TAKES ITS HUGGING ARC AS A PLAIN LENGTH AND IS NOT CLIPPED, AND EVERY OTHER KNOWN RADIUS IS CLIPPED TO ITS PATH WITH THE HUGGING ARC AS ITS RIM");
   eq([paths, arcs], [report.paths, report.arcs], `${report.paths} selectors are clipped and ${report.arcs} sit under the floor`);
-  ok(report.paths > 60 && report.arcs > 210 && report.pillPaths > 10 && report.pillArcs > 30, "panes, sheets and 44 px capsules are on the path; chips, buttons and small capsules are on the arc");
+  ok(report.paths > 50 && report.arcs > 210 && report.pillPaths > 10 && report.pillArcs > 30, "panes, sheets and 44 px capsules are on the path; chips, buttons and small capsules are on the arc");
   ok(mirror.filter((r) => /^border-radius: [^;]+; --g2-k: initial(?: !important)?; --g2-f: initial(?: !important)?;$/.test(r.body)).length > 300 && !mirror.some((r) => /--g2-k: [^;]+; (?!--g2-f: )/.test(r.body)), "every radius rule of the path tier sets the clip and the ring together with the radius, so a smaller radius on the same element clears the clip of a larger one");
 
   const cutList = splitSelectors(/^\s*(.+) \{ clip-path: var\(--g2-k\); \}$/m.exec(scoped)[1]);

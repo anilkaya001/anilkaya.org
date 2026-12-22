@@ -255,6 +255,15 @@ function build(f, over = {}) {
 }
 
 {
+  const pages = readFileSync(new URL("../server/routes/flows-pages.js", import.meta.url), "utf8");
+  const gates = [...new Set([...pages.matchAll(/gateWord\(env, "([A-Z_]+)"\)|\bgate: "([A-Z_]+)"/g)].map((m) => m[1] || m[2]))];
+  const unlisted = (list) => gates.filter((name) => !list.includes(name));
+  ok(gates.length >= 6 && gates.includes("FLOWS_WORK"), "the pages that open by a switch of their own are read from the route table (" + gates.join(", ") + ")");
+  eq(unlisted(OPS_SWITCHES), [], "EVERY PAGE THAT OPENS BY A SWITCH OF ITS OWN shows that switch to the owner");
+  eq(unlisted(OPS_SWITCHES.filter((name) => name !== "FLOWS_WORK")), ["FLOWS_WORK"], "PLANTED WRONG BUILD caught: a page whose switch the owner cannot see");
+}
+
+{
   const clock = { day: DAY, trading: 1, tier1At: NOW, tier1OkAt: NOW, tier1Why: "written" };
   const rows = [{ id: "live:market", read_at: NOW - 30000, session: DAY, cadence_s: 300, source: "worker", writer: "w", updated_at: NOW, vendor_at: new Date(NOW - 36000).toISOString() }];
   const v = liveView(rows, NOW, clock)[0];

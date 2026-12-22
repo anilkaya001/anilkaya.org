@@ -14,7 +14,7 @@ import { census, censusFaults } from "./lib/optics-world.mjs";
 import * as G from "../shared/flows-g2.js";
 import { buildGlass, parseRules, spreadIs, GLASS_LENSES, GLASS_RIMS } from "../scripts/build-flows-glass.mjs";
 import { fakeD1 } from "./lib/d1-fake.mjs";
-import { audit, focusAudit, pressTab, PHONE, scrollsAt, sheetProblems, tabNames, TABLISTS, VIEWPORTS } from "./lib/design2-audit.mjs";
+import { audit, decked, focusAudit, pressTab, PHONE, scrollsAt, sheetProblems, tabNames, TABLISTS, VIEWPORTS } from "./lib/design2-audit.mjs";
 import { measureText, low } from "./lib/glass-world.mjs";
 import { loadMutated } from "./truth/mutants.mjs";
 
@@ -38,18 +38,23 @@ const ALL = [
   { id: "refused", html: () => PAGES.loginPage({ error: REFUSED }), url: "/flows/login" },
 ];
 const render = (spec) => (spec.html ? spec.html() : String(PAGES[spec.fn]({ ...ARGS, ...(spec.args || {}) })));
-const OWN = "flows-(?:d2|g2|glass|lux(?:-[a-z]+)*|door)";
+const OWN = "flows-(?:d2|g2|glass|lux(?:-[a-z]+)*|door|bar(?:-ask|-views)?)";
 const LINK = new RegExp(`(?:<link rel="stylesheet" href="/assets/css/${OWN}\\.css\\?v=\\d+">\\n)+(?=</head>)`);
 const WAIT = '<link rel="expect" href="#flowsMain" blocking="render">\n';
 const GROUND = /\n<canvas class="fx-ground" id="fxGround" aria-hidden="true" data-src="\/assets\/js\/flows-glass\.js\?v=\d+"><\/canvas>/;
 const DOOR = /\n<canvas class="fx-door" aria-hidden="true"[^>]*><\/canvas>/;
 const FOOT = /<footer class="fx-door-f">[\s\S]*?<\/footer>\n/;
 const PIN = /<button type="button" class="fx-pin" id="fxPin"[\s\S]*?<\/button>/;
+const ALONE = Object.freeze([
+  { path: "/flows/work/", name: "Workspace", gate: "FLOWS_WORK", row: /\n {6}<a href="\/flows\/work\/" data-work-nav><svg[\s\S]*?<\/svg><span class="rail-label">Workspace<\/span><\/a>/ },
+]);
 const LEAD = /\s*<div class="fx-bar-lead hm-head" id="hmHead">[\s\S]*?<\/div>/;
 const SKY = [/\n<i class="fx-sky" id="fxSky"[^>]*><\/i>/, /<button type="button" class="fx-sky-b" id="fxSkyB"[\s\S]*?<\/button>\s*/, /\s*<div class="lx-line" id="fxSkyL"[\s\S]*?<\/div>/, /<i hidden data-defer="sky" data-src="[^"]+"><\/i>\n/];
 const PIECES = [/\n<script src="\/assets\/js\/flows-lux(?:-(?:table|home|name|macro))?\.js\?v=\d+" defer><\/script>/g, /<script src="\/assets\/js\/flows-(?:glass|door)\.js\?v=\d+" defer><\/script>\n/g, /<i hidden data-defer="(?:sheets|wall)" data-src="[^"]+" data-css="[^"]+"><\/i>\s*/g];
+const BAR_CHART = /<i hidden data-defer="bar-ask" data-src="\/assets\/js\/flows-chart\.js\?v=\d+"><\/i>\n/;
+const BAR_OPEN = /(<i hidden data-defer="bar" [^>]*data-open="[^"]*) design(?=[ "])/;
 const undo = (html) => {
-  let out = html.replace(LINK, "").replace(WAIT, "").replace(' data-design="2" data-lux="1"', "").replace(GROUND, "").replace(PIN, "").replace('data-glance="on"', 'data-glance="off"');
+  let out = html.replace(BAR_CHART, "").replace(BAR_OPEN, "$1").replace(LINK, "").replace(WAIT, "").replace(' data-design="2" data-lux="1"', "").replace(GROUND, "").replace(PIN, "").replace('data-glance="on"', 'data-glance="off"');
   for (const re of [...PIECES, ...SKY]) out = out.replace(re, "");
   return PAGES.designOpen(html) ? out.replace(DOOR, "").replace(FOOT, "") : out;
 };
@@ -85,11 +90,11 @@ const frame = (html) => { const i = html.indexOf("<main"), j = html.indexOf("</m
     if (DESIGN_PAGES.includes(key)) {
       const sheets = sheetsOf(on), at = sheets.indexOf("flows-d2"), mine = sheets.slice(at), scripts = [...on.matchAll(/<script src="\/assets\/js\/(flows-[a-z0-9-]+)\.js\?v=\d+" defer><\/script>/g)].map((m) => m[1]);
       ok(on !== html && on.includes(' data-design="2" data-lux="1"') && LINK.test(on), `${spec.id}: the switch marks the body and links the design's sheets as the last in the head`);
-      eq([mine.slice(0, 5), mine.slice(5).filter((name) => !/^flows-(?:lux-[a-z-]+|door)$/.test(name)), new Set(sheets).size], [COMMON, [], sheets.length], `${spec.id}: the design sheet, the mirror of every radius, the optics, the lamp and the design's kit follow every older sheet in that order, a page's own after them, each linked once (${mine.join(", ")})`);
+      eq([mine.slice(0, 5), mine.slice(5).filter((name) => !(spec.id === "work" ? /^flows-(?:lux-[a-z-]+|bar(?:-ask|-views)?)$/ : /^flows-(?:lux-[a-z-]+|door)$/).test(name)), new Set(sheets).size], [COMMON, [], sheets.length], `${spec.id}: the design sheet, the mirror of every radius, the optics, the lamp and the design's kit follow every older sheet in that order, a page's own after them, each linked once (${mine.join(", ")})`);
       ok(GROUND.test(on) && on.split('id="fxGround"').length === 2 && scripts.filter((name) => name === "flows-glass").length === 1 && !/fxEave|fxYard/.test(on), `${spec.id}: the ground's canvas is the first child of the body and its client is asked for once; no garland and no yard`);
       eq([on.split('class="fx-door"').length - 1, scripts.filter((name) => name === "flows-door").length, mine.filter((name) => name === "flows-door").length], PAGES.designOpen(html) || spec.id === "about" ? [1, 1, 1] : [0, 0, 0], `${spec.id}: the front door's picture, its client and its sheet are on the public pages, once each, and on no other`);
       eq([on.includes(WAIT), scripts.filter((name) => name === "flows-lux").length], html.includes('id="flowsMain"') ? [true, 1] : [false, 0], `${spec.id}: a shell page paints once its main region is parsed and carries the kit once`);
-      eq(undo(on), html, `${spec.id}: THE SWITCH ADDS THE BODY'S MARK, THE DESIGN'S OWN FILES, THE GROUND AND, ON A PUBLIC PAGE, ITS PICTURE, AND NOTHING ELSE`);
+      eq(undo(on), html.replace(BAR_CHART, ""), `${spec.id}: THE SWITCH ADDS THE BODY'S MARK, THE DESIGN'S OWN FILES, THE GROUND AND, ON A PUBLIC PAGE, ITS PICTURE, AND NOTHING ELSE`);
       eq(designShell(on, true), on, `${spec.id}: applying the switch twice changes nothing`);
     } else {
       eq(on, html, `${spec.id}: a page that is not on DESIGN_PAGES stays in the current design with the switch on`);
@@ -103,7 +108,7 @@ const frame = (html) => { const i = html.indexOf("<main"), j = html.indexOf("</m
   eq(ALL.filter((spec) => !DESIGN_PAGES.includes(designPageOf(render(spec)))).map((s) => s.id), [], "NO FLOWS PAGE IS LEFT IN THE CURRENT DESIGN WITH THE SWITCH ON");
 }
 
-const OPEN = { FLOWS_MOVES: "on", FLOWS_ROTATION: "on", FLOWS_LEDGER: "on", FLOWS_FLOWLAB: "on", FLOWS_POSITIONING: "on", FLOWS_MACRO: "on" };
+const OPEN = { FLOWS_MOVES: "on", FLOWS_ROTATION: "on", FLOWS_WORK: "on", FLOWS_LEDGER: "on", FLOWS_FLOWLAB: "on", FLOWS_POSITIONING: "on", FLOWS_MACRO: "on" };
 const routes = (rows) => {
   const table = createRouter(rows({
     currentFlowsUser: async (request) => { const who = request.headers.get("X-Test-User"); return who ? { username: who } : null; },
@@ -132,6 +137,15 @@ async function routeFailures(rows) {
     for (const pathname of PATHS) {
       for (const user of [null, "member", "anilkaya"]) {
         const base = await call(pathname, user, OPEN);
+        const alone = user && ALONE.find((page) => page.path === pathname);
+        if (alone) {
+          const drawn = await call(pathname, user, { ...OPEN, FLOWS_DESIGN: "2" });
+          for (const value of [undefined, "1", "off"]) if (!/^refused 404 /.test(await call(pathname, user, { ...OPEN, FLOWS_DESIGN: value }))) fails.push(`${pathname} as ${user}: a page the new design alone has was served with FLOWS_DESIGN=${value}`);
+          if (!drawn.includes(' data-design="2" data-lux="1"') || !DESIGN_PAGES.includes(designPageOf(drawn))) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 did not serve the page the new design alone has`);
+          if (!/^refused 404 /.test(await call(pathname, user, { ...OPEN, FLOWS_DESIGN: "2", [alone.gate]: "off" }))) fails.push(`${pathname} as ${user}: ${alone.gate}=off still serves the page`);
+          if ((await call(pathname, user, { ...OPEN, FLOWS_DESIGN: "owner" })) !== (user === "anilkaya" ? drawn : base)) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=owner is not the owner's alone`);
+          continue;
+        }
         for (const value of ["1", "", "on", "off", "two", "20"]) {
           if (await call(pathname, user, { ...OPEN, FLOWS_DESIGN: value }) !== base) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=${JSON.stringify(value)} moved the page`);
         }
@@ -139,12 +153,23 @@ async function routeFailures(rows) {
         const key = designPageOf(base);
         const listed = DESIGN_PAGES.includes(key);
         const all = await call(pathname, user, { ...OPEN, FLOWS_DESIGN: "2" });
+        const shut = Object.fromEntries(ALONE.map((page) => [page.gate, "off"]));
+        const plain = await call(pathname, user, { ...OPEN, FLOWS_DESIGN: "2", ...shut });
         if ((all !== base) !== listed) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 ${listed ? "left a listed page in the current design" : "changed a page that is not listed"}`);
         const bento = all.includes(" data-bento");
         if ((key === "overview" && all !== base) !== bento) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 ${bento ? "served the bento where Home is not" : "served Home without the bento"}`);
+        if (all.includes('id="fxPal"') && BAR_OPEN.test(all) !== listed) fails.push(`${pathname} as ${user}: the finder ${listed ? "is not told that the design's own pages are open" : "is told of pages that are not"}`);
         const fin = FIN.test(all);
         if ((key === "ticker" && all !== base) !== fin) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 ${fin ? "declared the financials group off a name's page" : "served a name's page without its financials group"}`);
-        if (bento ? homeFrame(undo(all)) !== homeFrame(base) || all.includes('id="hmAlerts"') || all.includes('id="ccVerdict"') : undo(all).replace(FIN, "") !== base) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 changed more than the attribute, the links, the rail's pin, on Home the stage, its title and its own files and, on a name's page, the financials group`);
+        if ((all.match(/\/assets\/js\/flows-chart\.js/g) || []).length !== 1 && all.includes('id="fxPal"')) fails.push(`${pathname} as ${user}: the chart file the bar draws with is not named exactly once`);
+        if (bento ? homeFrame(undo(plain)) !== homeFrame(base.replace(BAR_CHART, "")) || plain.includes('id="hmAlerts"') || plain.includes('id="ccVerdict"') : undo(plain).replace(FIN, "") !== base.replace(BAR_CHART, "")) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 changed more than the attribute, the links, the rail's pin, on Home the stage, its title and its own files and, on a name's page, the financials group`);
+        for (const page of ALONE) {
+          const { [page.gate]: _, ...others } = shut, one = await call(pathname, user, { ...OPEN, FLOWS_DESIGN: "2", ...others });
+          const rest = one.replace(page.row, "").replace(/(data-open="[^"]*?) work(?=[ "])/, "$1"), named = pathname === "/flows/about/" || (pathname === "/flows/atlas/" && user !== null);
+          if (plain.includes(page.path)) fails.push(`${pathname} as ${user}: ${page.name} is named with its own switch off`);
+          if (named ? rest === plain || !rest.includes(page.name) : rest !== plain) fails.push(`${pathname} as ${user}: ${page.gate} did not add the row of ${page.name} in the rail and its place among all pages, and nothing else`);
+          if (listed && one.includes('id="fxSide"') !== page.row.test(one)) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 ${page.row.test(one) ? `names ${page.name} on a page with no rail` : `left ${page.name} out of the rail`}`);
+        }
         if (listed && all.includes('id="fxSide"') !== PIN.test(all)) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 ${PIN.test(all) ? "pinned a page with no rail" : "left a rail without its pin"}`);
         const mine = await call(pathname, user, { ...OPEN, FLOWS_DESIGN: "owner" });
         const signedInOwner = user === "anilkaya" && !base.includes('<main class="flows-auth"') && !base.includes('<main class="fx-doc"');
@@ -158,7 +183,7 @@ async function routeFailures(rows) {
 }
 
 {
-  eq(await routeFailures(flowsPageRows), [], "THROUGH THE ROUTE TABLE, FOR EVERY PAGE AND CALLER: 1, an empty value, on, off and a misspelling are byte for byte the page with no switch; 2 changes exactly the listed pages by one attribute and the design links, the pin in the rail's head, on Home the stage, its title and its own files and, on a name's page, the declaration of its financials group; owner reaches a signed-in owner alone, and never the public pages, which read no session");
+  eq(await routeFailures(flowsPageRows), [], "THROUGH THE ROUTE TABLE, FOR EVERY PAGE AND CALLER: 1, an empty value, on, off and a misspelling are byte for byte the page with no switch; 2 changes exactly the listed pages by one attribute and the design links, the pin in the rail's head, the rows of the pages the new design alone has, on Home the stage, its title and its own files and, on a name's page, the declaration of its financials group; owner reaches a signed-in owner alone, and never the public pages, which read no session");
   const wrongRoute = [
     ["the shipped value 1 turns the design on", [['return mode === "2" || (mode === "owner" && owner === true);', 'return mode === "1" || mode === "2" || (mode === "owner" && owner === true);']]],
     ["owner opens the design to members", [['return mode === "2" || (mode === "owner" && owner === true);', 'return mode === "2" || mode === "owner";']]],
@@ -166,7 +191,9 @@ async function routeFailures(rows) {
     ["the sign-in page ignores the switch", [["handler: ({ env }) => html(dressed(FLOWS_PAGES.loginPage(), env, false)),", "handler: () => html(FLOWS_PAGES.loginPage()),"]]],
     ["Home keeps the current stage under the switch", [["net: homeNet(env, owner), design: designOn(env, owner) })", "net: homeNet(env, owner), design: false })"]]],
     ["a name's page served without its financials group under the switch", [["research: researchOn(env, owner), design: designOn(env, owner), bars:", "research: researchOn(env, owner), design: false, bars:"]]],
-    ["the rail's pin is never served", [["railShell(dressed(sideShell(owner ? ownerNav(railed) : railed, cookie), env, owner), cookie)", "dressed(sideShell(owner ? ownerNav(railed) : railed, cookie), env, owner)"]]],
+    ["the rail's pin is never served", [["railShell(dressed(sideShell(owner ? ownerNav(barred) : barred, cookie), env, owner), cookie)", "dressed(sideShell(owner ? ownerNav(barred) : barred, cookie), env, owner)"]]],
+    ["the rail names the Workspace in the current design", [["const workOpen = (env, owner) => designOn(env, owner) && pageGateOpen(", "const workOpen = (env, owner) => pageGateOpen("]]],
+    ["the Workspace is served in the current design", [["if (session && page.drawn && !designOn(env, isOwner(env, session.username))) throw HttpError.of(\"not_found\");", ""]]],
     ["the sky is served with the switch off", [["skyShell(railShell(", "((page) => page.replace('<button type=\"button\" class=\"ui-fresh\" id=\"fxFresh\"', '<i class=\"fx-sky\" id=\"fxSky\"></i><button type=\"button\" class=\"ui-fresh\" id=\"fxFresh\"'))(railShell("]]],
     ["a signed-out visitor gets the new sign-in page under owner", [["if (!session) return html(dressed(FLOWS_PAGES.loginPage(), env, false));", "if (!session) return html(dressed(FLOWS_PAGES.loginPage(), env, true));"]]],
   ];
@@ -259,7 +286,8 @@ function layoutFaults(m, spec, width, errors) {
   if (m.h1 !== 1) bad.push(`${m.h1} h1 elements`);
   if (m.sw > m.iw) bad.push(`horizontal scroll of ${m.sw - m.iw}px`);
   if (!scrollsAt(spec.id, width) && m.sh > m.ih + 1) bad.push(`page scroll of ${m.sh - m.ih}px on a one-screen page`);
-  if (width < PHONE && m.rolls.length) bad.push(`a scroll inside the phone's one column: ${m.rolls.slice(0, 3).join(" | ")}`);
+  const rolls = decked(spec.id, width, m.rolls);
+  if (width < PHONE && rolls.length) bad.push(`a scroll inside the phone's one column: ${rolls.slice(0, 3).join(" | ")}`);
   if (m.clipped.length) bad.push(`clipped: ${m.clipped.slice(0, 3).join(" | ")}`);
   if (m.small.length) bad.push(`targets under 24px: ${m.small.slice(0, 4).join(" | ")}`);
   if (errors.length) bad.push(`page error: ${errors[0]}`);

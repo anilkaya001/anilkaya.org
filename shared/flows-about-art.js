@@ -251,7 +251,33 @@ function waterfall() {
   return parts + strong.map((s) => { const y = s.y + 6 + 20 * s.score; return lit(`M${n1(s.x)} ${n1(s.y)}V${n1(y)}`, "u") + dot(s.x, y, 2.2, "u"); }).join("");
 }
 
-const DRAW = Object.freeze({ home, waterfall, boards, market, moves, rotation, flowlab, ledger, macro, events, political, positioning, ticker, strategy, desk, ask });
+export const PANES = Object.freeze([[3, 0, 0], [1.3, 0, 1], [1, 0, 1], [1.5, 1, 0], [1.2, 1, 1]].map((p) => Object.freeze(p)));
+export function workPanes(x0 = 10, y0 = 10, w = W - 20, h = H - 20) {
+  const heavy = (f) => PANES.filter(f).reduce((a, p) => a + p[0], 0), all = heavy(() => true), out = [];
+  let x = x0;
+  for (const c of [0, 1]) {
+    const wide = (w * heavy((p) => p[1] === c)) / all;
+    let y = y0;
+    for (const r of [0, 1]) {
+      const row = PANES.filter((p) => p[1] === c && p[2] === r), sum = row.reduce((a, p) => a + p[0], 0);
+      const tall = (h * sum) / heavy((p) => p[1] === c);
+      let at = x;
+      for (const p of row) { out.push({ x: at, y, w: (wide * p[0]) / sum, h: tall, share: p[0] / all }); at += (wide * p[0]) / sum; }
+      y += tall;
+    }
+    x += wide;
+  }
+  return out;
+}
+function work() {
+  const [a, b, c, d, e] = workPanes(), next = rng(29), days = tideDays(34, 23).map((q) => q.level), lo = Math.min(...days), hi = Math.max(...days);
+  const tide = days.map((v, i) => [a.x + 10 + (i * (a.w - 20)) / 33, a.y + a.h - 12 - ((v - lo) / (hi - lo)) * (a.h - 28)]), hill = Array.from({ length: 25 }, (_, i) => { const u = (i - 12) / 4.4; return [d.x + 8 + (i * (d.w - 16)) / 24, d.y + d.h - 10 - (d.h - 26) * Math.exp((-u * u) / 2)]; });
+  const bars = Array.from({ length: 8 }, (_, i) => `M${n1(b.x + 12 + (i * (b.w - 24)) / 7)} ${n1(b.y + b.h - 9)}v${n1(-(6 + (b.h - 24) * next()))}`).join(""), rows = Array.from({ length: 5 }, (_, i) => `M${n1(e.x + 10)} ${n1(e.y + 13 + (i * (e.h - 24)) / 4)}h${n1((e.w - 20) * (0.92 - i * 0.16))}`).join("");
+  return path("ab-r", [a, b, c, d, e].map((q) => box(q.x, q.y, q.w, q.h)).join("")) + path("ab-b ab-u", bars) + path("ab-k", rows) + lit(line(tide)) + path("ab-a ab-hill", line([[hill[0][0], d.y + d.h - 10], ...hill, [hill[24][0], d.y + d.h - 10]]) + "z") + path("ab-c ab-w", line(hill))
+    + dot(tide[33][0], tide[33][1], 2.6) + Array.from({ length: 5 }, () => dot(c.x + 12 + (c.w - 24) * next(), c.y + 12 + (c.h - 24) * next(), 1.8)).join("");
+}
+
+const DRAW = Object.freeze({ home, waterfall, boards, market, moves, rotation, flowlab, ledger, macro, events, political, positioning, ticker, work, strategy, desk, ask });
 
 export const TOOLS = Object.freeze([
   ["ticker", "Ticker", "One name: price, dealer gamma, volatility, flow and a written reading."],
@@ -267,6 +293,7 @@ export const TOOLS = Object.freeze([
   ["events", "Events", "Who reports next, and the move each report is priced for."],
   ["political", "Political", "What members of Congress disclosed, in the ranges they file."],
   ["positioning", "Positioning", "How 13F filers moved between sectors, and where insiders and shorts stand."],
+  ["work", "Workspace", "A screen laid out by codes or a sentence, its panes linked by name."],
   ["strategy", "Strategy", "A structure priced on the name's own smile, over the density it implies."],
   ["desk", "Premium desk", "Every premium sale ranked by what it pays for its collateral."],
   ["ask", "Ask", "A question answered from the published figures, each one cited."],

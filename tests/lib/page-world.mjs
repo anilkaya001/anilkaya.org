@@ -26,6 +26,7 @@ export const SPECS = [
   { id: "events", fn: "eventsPage", url: "/flows/events/" },
   { id: "moves", fn: "movesPage", url: "/flows/moves/" },
   { id: "rotation", fn: "rotationPage", url: "/flows/rotation/" },
+  { id: "work", fn: "workPage", url: "/flows/work/" },
   { id: "waterfall", fn: "waterfallPage", url: "/flows/waterfall/" },
   { id: "atlas", fn: "atlasPage", url: "/flows/atlas/" },
   { id: "political", fn: "politicalPage", url: "/flows/political/" },

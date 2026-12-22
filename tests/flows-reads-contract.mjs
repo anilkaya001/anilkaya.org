@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { WORK_ROW_CEILING } from "../server/work-views.js";
 import { FLOWS_COOKIE, sessionEpoch, signFlowsSession } from "../shared/flows-auth.js";
 import { FIXTURE_ROSTER } from "./lib/fixture-roster.mjs";
 import * as W from "../shared/flows-live-worker.js";
@@ -842,12 +843,16 @@ const PRAGMA_RE = /^PRAGMA table_info\(flows_(clock|ledger)\)/;
     ["/api/flows/meta", 1], ["/api/flows/universe", 1], ["/api/flows/universe?cols=t,sec,chg,iv30p,ed", 1], ["/api/flows/roster", 1], ["/api/flows/ideas", 3], ["/api/flows/movers", 1],
     ["/api/flows/sectors", 1], ["/api/flows/political", 1], ["/api/flows/political?part=trail", 1 + TRAIL.namesMax], ["/api/flows/unusual", 1], ["/api/flows/record", 1], ["/api/flows/calib", 1], ["/api/flows/dispersion", 1], ["/api/flows/relations", 1], ["/api/flows/relations?t=NVDA", 1], ["/api/flows/tide-daily", 1],
     ["/api/flows/card-x?t=NVDA", 2], ["/api/flows/card-x?t=ZZZZ", 3], ["/api/flows/brief", 7], ["/api/flows/ai-usage", 4], ["/api/flows/neuron-live", 2],
-    ["/api/flows/ask", 9, { init: ASK({ question: "what is the market doing" }) }],
+    ["/api/flows/ask", 10, { init: ASK({ question: "what is the market doing" }) }],
     ["/api/flows/ask", 28, { init: ASK({ question: "what about NVDA", subject: "NVDA" }) }],
-    ["/api/flows/ask", 9 + 4, { tools: true, init: ASK({ question: "what flow is flagged today, which names moved and who reports" }) }],
+    ["/api/flows/ask", 10 + 5, { tools: true, init: ASK({ question: "what flow is flagged today, which names moved and who reports" }) }],
+    ["/api/flows/ask", 29, { tools: true, init: ASK({ question: "correlation between NVDA and AMD" }) }],
     ["/api/flows/ask", 28 + 4, { tools: true, init: ASK({ question: "which names move together with NVDA and what has the neuron read", subject: "NVDA" }) }],
     ["/api/flows/ask", 9 + 1 + LEDGER_ROW_CEILING, { tools: true, init: ASK({ question: "what macro data is due and what did takers buy in the ledger" }) }],
     ["/api/flows/ask", 9 + 1 + LEDGER_ROW_CEILING, { tools: true, init: ASK({ question: "explain this", page: "ledger", view: "flow" }) }],
+    ["/api/flows/views", 10, { owner: true, init: ASK({ panes: ["TIDE", "SECT", "MOVES", "FLAG", "NVDA.PRICE", "NVDA.GEX"] }) }],
+    ["/api/flows/views", WORK_ROW_CEILING + 2, { owner: true, init: ASK({ panes: ["LEDG", "BULL", "BEAR", "ECON", "EARN", "RATES", "CROSS", "RANK.RICH", "VS.NVDA.AMD.LITE.MU", "NVDA.ODDS", "NVDA.PEERS", "NVDA.FDA"] }) }],
+    ["/api/flows/layout", 12, { owner: true, init: ASK({ text: "NVDA into earnings" }) }],
     ["/api/flows/live?t=NVDA", 2, { vendor: true }],
     ["/api/flows/chain?t=NVDA", 3, { vendor: true, status: 404 }],
     ["/api/flows/strategy?t=NVDA", 3, { vendor: true, status: 502 }],
@@ -875,6 +880,7 @@ const PRAGMA_RE = /^PRAGMA table_info\(flows_(clock|ledger)\)/;
     ["/api/flows/eventrisk?part=sectors", EVENTRISK_ROW_CEILING, { owner: true }],
     ["/api/flows/eventrisk?t=NVDA", EVENTRISK_ROW_CEILING, { owner: true }],
     ["/api/flows/eventrisk?part=quote&t=NVDA", 0, { ownerVendor: true }],
+    ["/api/flows/odds?t=NVDA", 2],
     ["/api/flows/bars?t=NVDA&tf=1d", 0, { bars: true }],
     ["/api/flows/bars?t=NVDA&tf=5m", 0, { bars: true }],
     ["/api/flows/flowlab/screen?preset=premium", 0, { lab: true }],
