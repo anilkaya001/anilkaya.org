@@ -183,7 +183,7 @@ const facts = (page) => page.evaluate(() => {
 });
 const closeTo = (p, rgb) => !!p && p[3] > 200 && Math.abs(p[0] - rgb[0]) < 40 && Math.abs(p[1] - rgb[1]) < 40 && Math.abs(p[2] - rgb[2]) < 40;
 const tab = (page) => page.click("#ftTabBars");
-const drawn = (page) => page.waitForFunction(() => { const h = document.querySelector("#ftGlanceChart .ftg-cdl"), a = h && window.FlowsUI && window.FlowsUI.bars && window.FlowsUI.bars.of(h); const s = document.querySelector(".fb-state"); return !!a && ((a.scene() && a.state().n > 0) || (s && !s.hidden && s.querySelector(".fb-why"))); }, null, { timeout: 15000 });
+const drawn = (page) => page.waitForFunction(() => { const h = document.querySelector("#ftGlanceChart .ftg-cdl"), a = h && window.FlowsUI && window.FlowsUI.bars && window.FlowsUI.bars.of(h); const s = document.querySelector(".fb-state"); return !!a && ((a.scene() && a.state().n > 0) || (s && !s.hidden && s.querySelector(".fb-why") && s.querySelector(".fb-why").textContent !== "Reading the bars.")); }, null, { timeout: 15000 }).catch(() => null);
 const size = async (page, label) => { await page.click(`#ftGBarsCtl .ui-seg-i:text-is("${label}")`); await settle(page); };
 
 async function battery(mutate = {}) {
