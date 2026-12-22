@@ -787,10 +787,19 @@
     if (changed) paint();
   }
 
+  function rowEnd(left) {
+    var main = document.getElementById("flowsMain"), bar = document.getElementById("fxBar").getBoundingClientRect(), end = left;
+    if (main) main.querySelectorAll('h1, h1 ~ *, [role="tablist"], nav').forEach(function (el) {
+      var b = el.getBoundingClientRect();
+      if (b.width > 1 && b.bottom > bar.top + 4 && b.top < bar.bottom - 4 && b.right > end && getComputedStyle(el).visibility !== "hidden") end = b.right + 8;
+    });
+    return end;
+  }
+
   function placeSay() {
     var sp = document.querySelector("#fxBar .fx-bar-sp");
     var r = sp ? sp.getBoundingClientRect() : null;
-    var w = r ? Math.floor(r.width) - 8 : 0;
+    var w = r ? Math.floor(r.right - rowEnd(r.left)) - 8 : 0;
     var need = 96;
     if (restore && restore.classList.contains("is-undo") && !restore.hidden) {
       host.setAttribute("data-room", "1");
