@@ -325,7 +325,7 @@ const dock = (active) => (active === "ask" ? "" : `
     <div class="ak-dock-head nn-host" id="askDockHead" data-nn="off">
       <i class="nn-edge is-line" aria-hidden="true"><i></i><i></i><i></i><i></i></i>
       <p class="ak-dock-title">${glyph("neuron")}Ask</p>
-      <button type="button" class="ak-dock-close" aria-label="Close the assistant">${glyph("x")}</button>
+      <button type="button" class="ak-dock-close lx-x" aria-label="Close the assistant">${glyph("x")}</button>
     </div>
     <p class="visually-hidden" id="askStatus" role="status"></p>
     <div id="askApp" data-mode="dock"></div>
@@ -650,7 +650,7 @@ const homeNetModule = (net) => net ? `
 
 const HOME_PAGES = [["now", "Now"], ["flow", "Flow"], ["names", "Names"], ["glance", "Glance"]];
 
-const playDay = (cls = "") => `<button type="button" class="hm-play${cls}" data-minute aria-haspopup="dialog"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><path d="M3 1.8v8.4L10 6z" fill="currentColor"/></svg><span>Play the day</span></button>`;
+const playDay = (cls = "") => `<button type="button" class="hm-play${cls}" data-minute aria-haspopup="dialog"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><path d="M3 1.8v8.4L10 6z" fill="currentColor"/></svg><span>Play<span> the day</span></span></button>`;
 
 const HOME_LEAD = `
   <div class="fx-bar-lead hm-head" id="hmHead">
@@ -704,6 +704,7 @@ function neuronBento(summary, year) {
           <div class="hm-verdict-meta"><span class="hm-verdict-by">Neuron</span>
             <span class="ui-state hm-mark" data-state="quiet" title="Quiet" aria-label="Quiet: the written summary for this session has not been generated yet.">${glyph("quiet")}</span></div>
         </div>
+        ${playDay(" is-tile")}
       </div>
     </section>`;
   }
@@ -716,17 +717,18 @@ function neuronBento(summary, year) {
   const night = nightShown(summary) ? nightParts(summary, { headline, rest, src: neuronProvenance(summary), at }) : null;
   const llm = night ? night.llm : summary.llm;
   const said = night ? night.more : rest;
+  const lead = said && (night ? night.head : headline).length <= 64;
   return `
-    <section class="ui-card hm-verdict nn-host${llm ? " is-llm" : ""}" id="hmVerdict" data-page="now" data-nn="${llm ? "idle" : "plain"}"${night ? night.attrs : ""} aria-labelledby="hmVerdictT">${llm ? '<i class="nn-edge" aria-hidden="true"><i></i><i></i><i></i><i></i></i>' : ""}
+    <section class="ui-card hm-verdict nn-host${llm ? " is-llm" : ""}" id="hmVerdict" data-page="now" data-nn="${llm ? "idle" : "plain"}"${night ? night.attrs : ""}${lead ? " data-lead" : ""} aria-labelledby="hmVerdictT">${llm ? '<i class="nn-edge" aria-hidden="true"><i></i><i></i><i></i><i></i></i>' : ""}
       <div class="hm-verdict-h">
         ${orb}
         <div class="hm-verdict-b">
           <div class="hm-verdict-text"><h2 class="hm-verdict-line" id="hmVerdictT">${escapeHTML(night ? night.head : headline)}</h2>${said ? ` <span class="hm-verdict-rest">${escapeHTML(said)}</span>` : ""}</div>
           <div class="hm-verdict-meta"><span class="hm-verdict-by${llm ? " nn-word" : ""}">Neuron</span>${night ? night.chip : when}</div>
         </div>
+        ${playDay(" is-tile")}
         <button class="hm-more" type="button" id="hmNeuronMore" aria-expanded="false" aria-controls="hmNeuronX" aria-haspopup="dialog" aria-label="More from the Neuron">${glyph("next")}</button>
       </div>
-      ${playDay(" is-tile")}
       <div class="hm-verdict-x" id="hmNeuronX" hidden>
         ${night ? night.list + night.src + night.tpl : `<p class="hm-verdict-src"${summary.llm && summary.model ? ` title="${escapeHTML(summary.model)}"` : ""}>${neuronProvenance(summary)}</p>`}
       </div>
@@ -1346,7 +1348,7 @@ export function waterfallPage({ username = "", push = false } = {}) {
     </div>
     <section class="ui-card ui-mod wf-hero" id="wfHero" aria-labelledby="wfHeroT">
       <header class="ui-mod-h wf-hh"><h2 class="ui-mod-t" id="wfHeroT">Gates</h2><span class="lx-meta" id="wfHeroM">prints left, log scale</span></header>
-      <header class="ui-mod-h wf-hh is-field"><h2 class="ui-mod-t" id="wfFieldT">Strong clusters</h2><span class="lx-meta" id="wfFieldM">by time and score</span><span class="wf-sides" id="wfSides"><span class="wf-side is-up" title="Clusters of calls bought, with their premium"></span><span class="wf-side is-down" title="Clusters of puts bought, with their premium"></span></span></header>
+      <header class="ui-mod-h wf-hh is-field"><h2 class="ui-mod-t" id="wfFieldT">Strong clusters</h2><span class="lx-meta" id="wfFieldM">time and score</span><span class="wf-sides" id="wfSides"><span class="wf-side is-up" title="Clusters of calls bought, with their premium"></span><span class="wf-side is-down" title="Clusters of puts bought, with their premium"></span></span></header>
       <div class="wf-scene lx-plot lx-bleed" id="wfScene" tabindex="0" role="group" aria-roledescription="chart" aria-label="Prints left after each gate, then the strong clusters by time. Arrow keys read each one."></div>
       <dl class="wf-strip" id="wfStrip">
         <div class="wf-k" data-k="read"><dt>Read</dt><dd id="wfRead">—</dd></div>
@@ -1572,6 +1574,7 @@ export function tickerPage({ username = "", scenes = false, privateLens = false,
     <p data-k="wh-pending" data-w="Pending">Publishes with tonight&#39;s run.</p>
     <p data-k="legacy-vo">This card was built before the volatility and quality readings became gauges, so they are withheld rather than redrawn under a meaning they did not have.</p>
   </div>
+  <i hidden data-defer="volread" data-src="${v("/assets/js/flows-ticker-vol.js")}"></i>
   <i hidden data-defer="movelab" data-src="${v("/assets/js/flows-ticker-movelab.js")}" id="ftMoveLab"></i>
   <i hidden data-defer="network" data-src="${v("/assets/js/flows-ticker-network.js")}" data-css="${v("/assets/css/flows-ticker-network.css")}" id="ftNetwork"></i>
   <i hidden data-defer="volmap" data-src="${v("/assets/js/flows-ticker-volmap.js")}" data-css="${v("/assets/css/flows-ticker-volmap.css")}" id="ftVolMap"></i>

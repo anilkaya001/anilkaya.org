@@ -4,6 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { revealBelow } from "./lib/below-fold.mjs";
 import { startWorker, FLOWS_PASSWORD, FLOWS_TEST_USER } from "./worker-server.mjs";
+import { designShell } from "../shared/flows-pages.js";
 import { buildScoreTrack } from "../shared/flows-scores.js";
 
 let checks = 0;
@@ -1540,6 +1541,10 @@ try {
     ok(/^top 5 of 12 — /.test(onePop.bullLabel || ""), `in words to assistive tech (${onePop.bullLabel})`);
     eq(onePop.bearSub, "top 4 of 9", "on both sides");
 
+    await page.route(url("/flows/long/"), async (route) => {
+      const got = await route.fetch();
+      await route.fulfill({ response: got, body: designShell(await got.text(), true) });
+    });
     await page.goto(url("/flows/long/"), { waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => document.querySelectorAll("#bdBody .lx-tb .lx-tr").length === 5, null, { timeout: 15000 });
     const onBoard = await page.evaluate(() => {
@@ -1555,6 +1560,7 @@ try {
        "two are the pair the rail puts a link between");
     eq(onBoard.status, "The strongest 5 of 12 names that lean bullish.",
        "and the board's own title and status line reconcile that pool against the rows it drew");
+    await page.unroute(url("/flows/long/"));
 
     await post("board:long", board("long", bullRows, SESSION, { deep: 4 }));
     await post("board:short", board("short", bearRows, SESSION, { deep: 4 }));

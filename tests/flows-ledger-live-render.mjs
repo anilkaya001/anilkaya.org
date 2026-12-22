@@ -9,7 +9,7 @@ import { fingerprintOf } from "../shared/flows-ledger-book.js";
 import { parseScope } from "../shared/flows-sfc-view.js";
 import { mulberry32, between } from "./lib/sfc-rng.mjs";
 import { expectedHeld, project } from "./lib/ledger-stream.mjs";
-import { mountLive, liveWorld, serverBook, streamRow, HTML, HTML_OFF, NOW, ROOT } from "./lib/ledger-live-world.mjs";
+import { mountLive, liveWorld, serverBook, streamRow, HTML, HTML_OFF, HTML_PAID, NOW, ROOT } from "./lib/ledger-live-world.mjs";
 import { lintText, htmlToText } from "./lib/copy-lint.mjs";
 import { MINUS, DASH, SIZES, COLOUR_LITERAL, LIVE_JS, CTL_JS, LIVE_CSS, once, PERF_HOOK, statusOf, mount, mountHooked, shownLedger, expectedLedger, num, audit, expected, Sim } from "./lib/ledger-live-rig.mjs";
 
@@ -47,17 +47,18 @@ const browser = await launch();
 }
 
 {
-  for (const [w, h] of SIZES) {
-    const m = await mount(browser, w, h, { settle: 300 });
-    eq(m.errors, [], `${w}x${h}: no page error and no failed request`);
-    eq(await audit(m.page), [], `${w}x${h}: one screen with the live strip, nothing clipped, nothing cut`);
+  for (const [w, h] of SIZES) for (const [view, html] of [["the books", HTML], ["who paid", HTML_PAID]]) {
+    const at = `${w}x${h}, ${view}`;
+    const m = await mount(browser, w, h, { html, settle: 300 });
+    eq(m.errors, [], `${at}: no page error and no failed request`);
+    eq(await audit(m.page), [], `${at}: one screen with the live strip, nothing clipped, nothing cut`);
     const st = await statusOf(m.page);
-    eq([st.active, st.paused, st.parity.state, st.drift.count], [true, null, "ok", 0], `${w}x${h}: live, not paused, the server's hash matched and no drift`);
-    eq(m.asked.filter((u) => u.includes("part=book")).length, 1, `${w}x${h}: one book read`);
-    ok(/part=book&v=\d+/.test(m.asked.find((u) => u.includes("part=book"))), `${w}x${h}: stamped with the heartbeat's update time`);
-    eq(m.R.conns, 1, `${w}x${h}: one socket`);
+    eq([st.active, st.paused, st.parity.state, st.drift.count], [true, null, "ok", 0], `${at}: live, not paused, the server's hash matched and no drift`);
+    eq(m.asked.filter((u) => u.includes("part=book")).length, 1, `${at}: one book read`);
+    ok(/part=book&v=\d+/.test(m.asked.find((u) => u.includes("part=book"))), `${at}: stamped with the heartbeat's update time`);
+    eq(m.R.conns, 1, `${at}: one socket`);
     const text = await m.page.textContent("#sfLive");
-    ok(/Live/.test(text) && /Socket/.test(text), `${w}x${h}: the strip says Live and the transport: ${text.trim().slice(0, 60)}`);
+    ok(/Live/.test(text) && /Socket/.test(text), `${at}: the strip says Live and the transport: ${text.trim().slice(0, 60)}`);
     await m.ctx.close();
   }
 }

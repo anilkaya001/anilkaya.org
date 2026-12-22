@@ -193,8 +193,8 @@
       const whole = now.k === "market", span = M.known(now.b.net), at = now.b.at;
       kit.say("Tide", whole ? M.tideSaid(t) : now.name + ": net tide is " + usdS(now.net) + ".");
       kit.note("Tide", now.b.day ? F.day(now.b.day) + (at && F.time(at) !== DASH ? ", " + F.time(at) : "") : "", whole ? null : h("button", { type: "button", class: "ui-more mk-back", onclick: () => { pick = "market"; paint(); } }, "Whole market"));
-      line.replaceChildren(facts(whole ? [t.prev ? [weekday(t.prev.d), usdS(t.prev.net), toneOf(t.prev.net)] : null, t.mid === null ? null : ["median", usdS(t.mid)], ["high", usdS(t.hi)], ["low", usdS(t.lo)], t.zero ? ["0DTE", usdS(M.lastOf(t.zero.net)), toneOf(M.lastOf(t.zero.net))] : null, t.stand ? ["percentile", M.nth(t.stand.pct) + " of " + t.stand.n] : null]
-        : [["high", usdS(Math.max(...span))], ["low", usdS(Math.min(...span))]]));
+      line.replaceChildren(facts(whole ? [["Session high", usdS(t.hi)], ["low", usdS(t.lo)], t.zero ? ["0DTE", usdS(M.lastOf(t.zero.net)), toneOf(M.lastOf(t.zero.net))] : null, t.prev ? [weekday(t.prev.d) + " close", usdS(t.prev.net), toneOf(t.prev.net)] : null, t.mid === null ? null : [t.past.length > 240 ? "year's median" : "median of " + t.past.length, usdS(t.mid)], t.stand ? ["percentile", M.nth(t.stand.pct) + " of " + t.stand.n] : null]
+        : [["Session high", usdS(Math.max(...span))], ["low", usdS(Math.min(...span))]]));
       const twin = t.held.QQQ, own = twin && twin.px && twin.t.length === now.b.t.length && twin.day === now.b.day ? twin.px : null, strip = own ? null : pathFor(D, now.b);
       chart(plot, now.b, { label: now.name + ": net premium in calls and puts through the session.", price: own || strip, priceName: "QQQ" });
       if (whole) year(ledger, t); else ledger.hidden = true;

@@ -1534,7 +1534,7 @@ string and run fine, and a suite can need a server without naming it. Each
 entry below was run and timed.
 
 <!-- gen:suites-local -->
-`tests/suites/` registers 371 suites: 285 that need only Node (N), 75 that also
+`tests/suites/` registers 369 suites: 285 that need only Node (N), 73 that also
 need Playwright's Chromium (C) and 11 that boot workerd (W). The class is derived from
 each suite's import closure, so this list cannot drift from it. A name is the
 `test:<name>` script in `tests/package.json`: run one with `npm run test:<name>` or
@@ -1566,9 +1566,9 @@ flows-flowlab             flows-flowlab-nightly     flows-flowlab-onescreen   fl
 flows-focus-ring-render   flows-focus-ring-sweep    flows-forward             flows-forward-lab
 flows-freshness           flows-g2                  flows-garch               flows-gate
 flows-gate-render         flows-glass-render        flows-guard-lexicon       flows-home-below-render
-flows-home-bento-render   flows-home-composition    flows-home-net-render     flows-home-news-render
-flows-home-onescreen      flows-home-reporting-render flows-horizon             flows-horizon-lint
-flows-identity            flows-lean                flows-ledger              flows-ledger-book
+flows-home-bento-render   flows-home-net-render     flows-home-news-render    flows-home-onescreen
+flows-home-reporting-render flows-horizon             flows-horizon-lint        flows-identity
+flows-lab-scene           flows-lean                flows-ledger              flows-ledger-book
 flows-ledger-live         flows-ledger-live-plants-a flows-ledger-live-plants-b flows-ledger-live-render
 flows-ledger-live-render-b flows-legs                flows-light               flows-live
 flows-lsv                 flows-lux                 flows-lux-home            flows-lux-home-render
@@ -1585,7 +1585,7 @@ flows-oracle-core         flows-oracle-fall-render  flows-oracle-home-render  fl
 flows-oracle-render       flows-oracle-restore-render flows-overlay             flows-payload-shape
 flows-payoffs             flows-permits             flows-pipeline-chaos      flows-pipeline-mutants
 flows-plain-names         flows-plan-facts          flows-political           flows-political-render
-flows-popout-render       flows-pos-firstpaint      flows-pos-leaves          flows-pos-nightly
+flows-political-trail     flows-popout-render       flows-pos-leaves          flows-pos-nightly
 flows-pos-plan            flows-pos-render          flows-pos-route           flows-pos-switch
 flows-positioning         flows-preclose            flows-premium-rank        flows-private-render
 flows-probe               flows-public              flows-pulse               flows-push
@@ -1626,19 +1626,19 @@ flows-design2-render      flows-desk-audit-render   flows-desk-calls-render   fl
 flows-desk-onescreen      flows-desk-ratio          flows-desk-scene          flows-desk-wiring
 flows-export              flows-fall-past-render    flows-fall-repeat         flows-fixture-guard-render
 flows-flow-net-render     flows-focus-keep-render   flows-focus-resize-sweep-a flows-focus-resize-sweep-b
-flows-focus-resize-sweep-c flows-focus-resize-sweep-d flows-glance-frame-render flows-glance-live-render
-flows-glance-render       flows-ground-render       flows-index               flows-kit
-flows-layout-sweep        flows-layout-sweep-b      flows-link                flows-movelab-render
-flows-moves0              flows-net-render          flows-optics-render       flows-orb-clear-render-a
-flows-orb-clear-render-b  flows-orb-clear-render-c  flows-orb-clear-render-d  flows-pages-render
-flows-preclose-cards-a    flows-preclose-cards-b    flows-preclose-cards-c    flows-push-render
-flows-readers-render      flows-reading-render      flows-render              flows-response-render
-flows-rim-render          flows-rt-client           flows-sfc-firstpaint      flows-shell-render-a
-flows-shell-render-b      flows-shell-render-c      flows-shell-render-d      flows-side-keep-render
-flows-status-render       flows-strip               flows-surface-render      flows-ticker
-flows-ticker-age-render   flows-ticker-firstpaint-render flows-volmap-render       flows-waterfall-render-a
-flows-waterfall-render-b  flows-waterfall-render-c  flows-wide-render         landing-motion
-market-ticker             placement                 site-ground-render
+flows-glance-frame-render flows-glance-live-render  flows-glance-render       flows-ground-render
+flows-index               flows-kit                 flows-layout-sweep        flows-layout-sweep-b
+flows-link                flows-movelab-render      flows-moves0              flows-net-render
+flows-optics-render       flows-orb-clear-render-a  flows-orb-clear-render-b  flows-orb-clear-render-c
+flows-orb-clear-render-d  flows-pages-render        flows-preclose-cards-a    flows-preclose-cards-b
+flows-preclose-cards-c    flows-push-render         flows-readers-render      flows-reading-render
+flows-render              flows-response-render     flows-rim-render          flows-rt-client
+flows-sfc-firstpaint      flows-shell-render-a      flows-shell-render-b      flows-shell-render-c
+flows-shell-render-d      flows-side-keep-render    flows-status-render       flows-strip
+flows-surface-render      flows-ticker              flows-ticker-age-render   flows-ticker-firstpaint-render
+flows-volmap-render       flows-waterfall-render-a  flows-waterfall-render-b  flows-waterfall-render-c
+flows-wide-render         landing-motion            market-ticker             placement
+site-ground-render
 ```
 <!-- /gen:suites-local -->
 

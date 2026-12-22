@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const GAP = 12, HOLD_MS = 2500, FLASH_MS = 1000, STILL_MS = 2000, MOVE_MS = 320, EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
+  const GAP = 12, ROOM = 36, HOLD_MS = 2500, FLASH_MS = 1000, STILL_MS = 2000, MOVE_MS = 320, EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const known = (v) => typeof v === "number" && Number.isFinite(v);
 
@@ -33,6 +33,11 @@
     return tag.map((t) => t[0]);
   }
 
+  function keepOrder(rows, was) {
+    let after = -1, i = 0;
+    return rows.map((r) => { const at = was(r); if (at === undefined) return [after, ++i, r]; after = at; i = 0; return [at, 0, r]; }).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((q) => q[2]);
+  }
+
   function impliedDay(w, v, im) {
     if (!known(v) || !known(im) || im <= 0) return null;
     const c = (w - 1) / 2, u = c / 2, z = v / im;
@@ -62,7 +67,7 @@
     return n;
   }
 
-  const pure = Object.freeze({ fitColumns, rowsThatFit, rowHeight, sortRows, impliedDay, impliedPast, rangeMark, plainName });
+  const pure = Object.freeze({ fitColumns, rowsThatFit, rowHeight, sortRows, keepOrder, impliedDay, impliedPast, rangeMark, plainName });
   if (typeof document === "undefined") { globalThis.__LuxTableTest = pure; return; }
 
   const UI = window.FlowsUI, L = UI && UI.lux;
@@ -101,7 +106,7 @@
     const root = h("div", { class: "lx-table", role: "table", "aria-label": o.label || null }, h("div", { class: "lx-tg", role: "rowgroup" }, head), body);
     host.append(root);
     const made = new Map(), order = { key: o.sort || null, first: o.first || null };
-    let rows = [], cols = [], sig = "", said = "", raf = 0, shown = 0, held = null, over = false, born = null;
+    let rows = [], cols = [], sig = "", said = "", raf = 0, shown = 0, held = null, over = false, born = null, filled = false;
     const still = () => born !== null && performance.now() - born > HOLD_MS && (over || Boolean(body.querySelector(":focus-visible")));
 
     const heads = () => cols.map((c) => {
@@ -127,7 +132,7 @@
       const c = order.key && cols.concat(o.cols).find((x) => x && x.k === order.key && x.by);
       const now = c ? sortRows(rows, c.by, order.first || c.first || "desc") : rows, at = held && still() ? new Map(held.map((k, i) => [k, i])) : null;
       if (!at || now.filter((r) => at.has(o.key(r))).length * 2 < now.length) { held = now.map(o.key); return now; }
-      return now.map((r, i) => [at.has(o.key(r)) ? at.get(o.key(r)) : held.length + i, r]).sort((a, b) => a[0] - b[0]).map((q) => q[1]);
+      return keepOrder(now, (r) => at.get(o.key(r)));
     }
 
     function build(r) {
@@ -194,15 +199,17 @@
       }
       if (mark !== said) { said = mark; head.replaceChildren(...heads()); }
       const sorted = inOrder(), hh = head.offsetHeight;
-      if (o.fill && rows.length && !coarse) root.style.setProperty("--lx-row", rowHeight(H - (o.spare || 0), hh, Math.min(rows.length, o.most || rows.length), o.fill[0], o.fill[1]) + "px");
+      const fill = rows.length && !coarse ? o.fill : null;
+      if (fill) root.style.setProperty("--lx-row", rowHeight(H - (o.spare || 0), hh, Math.min(rows.length, o.most || rows.length), fill[0], fill[1]) + "px");
+      else if (filled) root.style.removeProperty("--lx-row");
+      filled = !!fill;
       const rh = parseFloat(getComputedStyle(root).getPropertyValue("--lx-row")) || 26;
-      let n = o.scroll ? sorted.length : Math.min(o.most || Infinity, rowsThatFit(H, hh, rh, sorted.length));
+      let n = Math.min(o.most || Infinity, o.scroll ? sorted.length : rowsThatFit(H, hh, rh, sorted.length));
       while (n > 1 && n < sorted.length && sorted[n - 1].band !== undefined) n--;
       const list = sorted.slice(0, n);
       const wide = new Map([...head.children].map((c) => [c.dataset.k, c.clientWidth]));
-      const keep = new Set(list.map(o.key));
+      const keep = new Set(list.map(o.key)), from = places(list);
       for (const [k, m] of made) if (!keep.has(k)) { m.el.remove(); made.delete(k); }
-      const from = places(list);
       list.forEach((r, i) => {
         const k = o.key(r);
         let m = made.get(k);
@@ -234,7 +241,7 @@
     body.addEventListener("focusout", ask);
     return Object.freeze({
       root, set(next) { rows = Array.isArray(next) ? next : []; paint(); }, paint, ask,
-      get shown() { return shown; }, get rows() { return rows; }, order: () => ({ ...order }),
+      get shown() { return shown; }, get rows() { return inOrder(); }, order: () => ({ ...order }),
       sortBy(k, first) { order.key = k; order.first = first || null; held = null; paint(); },
     });
   }
@@ -266,11 +273,11 @@
   }
 
   function settle(nodes, width) {
-    const due = nodes.map((n) => [n, (n.lxF || "") + "|" + width(n)]).filter(([n, at]) => n.lxS !== at), long = [];
+    const due = nodes.filter((n) => n.lxF !== undefined).map((n) => [n, n.lxF + "|" + width(n)]).filter(([n, at]) => n.lxS !== at), long = [];
     for (const [n, at] of due) {
       n.lxS = at;
-      if (n.textContent !== (n.lxF || "")) n.textContent = n.lxF || "";
-      if (plainName(n.lxF) !== (n.lxF || "")) long.push(n);
+      if (n.textContent !== n.lxF) n.textContent = n.lxF;
+      if (plainName(n.lxF) !== n.lxF) long.push(n);
     }
     const cut = long.map((n) => n.scrollWidth > n.clientWidth);
     long.forEach((n, i) => { if (cut[i]) n.textContent = plainName(n.lxF); });
@@ -322,7 +329,7 @@
         if (!n.lxS) { n.lxS = h("span", { class: "lx-tv" }); n.append(n.lxS); n.classList.add("is-pair"); }
         put(n.lxS, v === null ? null : say);
         why(n, v === null ? d.why || "Not on this row" : d.said);
-        const w = Math.max(16, c.w - (o.room || 34)), y = Math.round(c.h / 2) + 0.5;
+        const w = Math.max(16, c.w - Math.max(ROOM, o.room || 0)), y = Math.round(c.h / 2) + 0.5;
         box(n, w, c.h, v === null ? "none" : [w, c.h, v, d.mark].join("|"), (svg) => {
           s("path", { class: "lx-rule-l", d: `M0 ${y}H${w}M0.5 ${y - 3}V${y}M${w - 0.5} ${y - 3}V${y}` }, svg);
           if (v === null) return;
@@ -338,7 +345,7 @@
     bar: (get, o = {}) => ({
       k: "br", t: "", min: 76, w: "minmax(76px, 0.8fr)", ...o, by: o.by || ((r) => isNum((get(r) || {}).v)),
       f(n, r, c) {
-        const d = get(r) || {}, v = isNum(d.v), y = Math.round(c.h / 2) + 0.5, room = o.room || 34, w = Math.max(0, c.w - room);
+        const d = get(r) || {}, v = isNum(d.v), y = Math.round(c.h / 2) + 0.5, w = Math.max(0, c.w - Math.max(ROOM, o.room || 0));
         if (!n.lxS) { n.lxS = h("span", { class: "lx-tv" }); n.append(n.lxS); n.classList.add("is-pair"); }
         put(n.lxS, d.text === undefined ? (v === null ? null : F.pct(v, 0)) : d.text);
         why(n, v === null ? d.why || "Not on this row" : d.said);
