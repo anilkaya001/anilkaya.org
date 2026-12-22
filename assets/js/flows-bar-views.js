@@ -196,7 +196,7 @@
       if (v.asked && K !== null) { line(svg, x(K), top - 4, x(K), H - bot, null, { stroke: ink("--label-1"), "stroke-width": 1.4 }); tags.push({ x: x(K), text: F.strike(K) + " asked", cls: "tx-1 tx-b" }); }
       tags.sort((a, b) => (a.cls ? -1 : 1) - (b.cls ? -1 : 1));
       const put = [];
-      for (const t of tags) { const half = wide(t.text) / 2 + 3, met = put.find((q) => Math.abs(q.cx - t.x) < q.half + half), cx = clamp(!met ? t.x : t.x < met.x ? Math.min(t.x, met.x - half) : Math.max(t.x, met.x + half), half, w - half); put.push({ x: t.x, cx, half }); text(svg, cx, met ? 21 : 9, t.text, t.cls || null, { "text-anchor": "middle" }); }
+      for (const t of tags) { const half = wide(t.text) / 2 + 3, met = put.find((q) => Math.abs(q.cx - t.x) < q.half + half), cx = clamp(!met ? t.x : t.x < met.x ? Math.min(t.x, met.x - half) : Math.max(t.x, met.x + half), half, w - half); put.push({ x: t.x, cx, half }); text(svg, cx, 9 + (met ? 12 : 0), t.text, t.cls || null, { "text-anchor": "middle" }); }
       xLabels(svg, C.niceTicks(S[0][0], S[S.length - 1][0], w < 420 ? 4 : 7).map((k) => ({ x: x(k), text: F.strike(k) })), H - 5, 0, w);
       C.scrub(el, svg, { xs: S.map((p) => x(p[0])), top, bottom: H - bot, label: "Probability by price for " + v.t, onMove: (i) => { const p = below ? 1 - S[i][1] : S[i][1], m = M[i] ? (below ? 1 - M[i][1] : M[i][1]) : null; return { parts: [C.part((below ? "below " : "at or above ") + F.px(S[i][0], 1), "k"), h("b", null, F.pct(p, p < 0.1 || p > 0.9 ? 1 : 0)), m === null ? null : C.part("model " + F.pct(m, m < 0.1 || m > 0.9 ? 1 : 0), "k")], dots: [{ x: x(S[i][0]), y: y(D[i][1]), color: "--s-blue" }] }; } });
     };
