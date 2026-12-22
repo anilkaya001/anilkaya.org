@@ -63,9 +63,9 @@
 
   function trace(p, f, X, Y, o = {}) {
     p.as(o.name || "curve", o.way);
-    const to = SEG * (o.upto === undefined ? 1 : o.upto);
-    for (let i = 0; i < SEG && i < to; i++) {
-      const a = i / SEG * MOST, b = (i + 1) / SEG * MOST, u = f(a), v = f(b), out = u > 1.0001 || u < -0.0001;
+    const seg = p.box.W < 520 ? SEG / 2 : SEG, to = seg * (o.upto === undefined ? 1 : o.upto);
+    for (let i = 0; i < seg && i < to; i++) {
+      const a = i / seg * MOST, b = (i + 1) / seg * MOST, u = f(a), v = f(b), out = u > 1.0001 || u < -0.0001;
       p.lit(X(a), Y(u), X(b), Y(v), o.w || (p.box.phone ? 1.05 : 1.35), { tone: out ? "amber" : o.tone || "ice", k: o.k || 0.82 });
     }
   }

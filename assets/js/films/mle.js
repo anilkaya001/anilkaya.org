@@ -60,8 +60,9 @@
   }
   const grip = (hint) => ({ key: "m", key2: "w", limits: { m: [494, 510], w: [2.7, 8] }, step: 0.2, step2: -0.1, hint, label: "Centre and width of the curve", text: (s) => "centre " + fixed(s.m, 1) + ", width " + fixed(s.w, 1), at: (s, box) => { const c = flat(box); return [c.X(s.m), c.Y(tall(s.m, s.m, s.w))]; }, of: (x, y, s, box) => ({ m: G0 + (x - box.x) / box.w * (G1 - G0), w: 1 / (Math.max(0.03, (box.y + box.h - y) / box.h * TALL) * Math.sqrt(2 * Math.PI)) }) });
 
+  const WIDE = 4.7, DEEP = 88, slim = (box) => box.w < box.h * 1.2;
   function camera(s, box, wide, deep) {
-    const near = s.near || 0, yaw = s.yaw * Math.PI / 180, pitch = s.pitch * Math.PI / 180, deepness = (1 - (s.turn || 0)) / 3.6, A = box.phone ? 1 : mix(1.5, 2.2, near), B = box.phone ? 1.05 : 0.95, Z = box.phone ? mix(1.95, 2.3, near) : mix(1, 1.55, near);
+    const near = s.near || 0, yaw = s.yaw * Math.PI / 180, pitch = s.pitch * Math.PI / 180, deepness = (1 - (s.turn || 0)) / 3.6, A = slim(box) ? 1 : mix(1.5, 2.2, near), B = slim(box) ? 1.05 : 0.95, Z = slim(box) ? mix(1.95, 2.3, near) : mix(1, 1.55, near);
     const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), l0 = Math.log(2), l1 = Math.log(7.6), m0 = s.mid - wide;
     const raw = (u, v, z, o) => { const x = u * A, y = v * B, a = x * cy - y * sy, b = x * sy + y * cy, q = 1 / (1 + (b * cp - z * Z * sp) * deepness); o[0] = a * q; o[1] = -((z - 0.42) * Z * cp + b * sp) * q; return o; };
     const lim = [1e9, 1e9, -1e9, -1e9];
@@ -77,10 +78,10 @@
     const id = [box.phone, box.x, box.y, box.w, box.h, s.yaw, s.pitch, s.mid, s.top0, s.wide, s.deep, s.near, s.turn, d.n].join();
     if (kept.has(id)) return kept.get(id);
     const rows = box.phone ? 38 : 50, cols = box.phone ? 44 : 84, bins = Math.ceil(box.W / 2) + 2, sky = new Float32Array(bins).fill(1e9), X = new Float64Array(cols + 1), Y = new Float64Array(cols + 1), Z = new Float64Array(cols + 1), o = [0, 0], out = new Float32Array((rows + 1) * cols * 5);
-    const bin = (x) => clamp(Math.round(x / 2), 0, bins - 1);
+    const bin = (x) => clamp(Math.round(x / 2), 0, bins - 1), band = Math.min(1, 1.6 * Math.sqrt((s.deep || DEEP) / d.n));
     for (let i = 0, q = 0; i <= rows; i++) {
-      const v = -1 + 2 * i / rows, w = c.W(v), peak = c.z(hill(d, d.m, w)), bend = (peak - c.z(hill(d, d.m + 1, w)));
-      for (let j = 0; j <= cols; j++) { const u = -1 + 2 * j / cols, z = Math.max(0, peak - bend * (c.M(u) - d.m) ** 2); c.put(u, v, z, o); X[j] = o[0]; Y[j] = o[1]; Z[j] = z; }
+      const t = -1 + 2 * i / rows, v = mix(t, clamp(c.V(d.s) + t * band, -1, 1), s.near || 0), w = c.W(v), peak = c.z(hill(d, d.m, w)), bend = peak - c.z(hill(d, d.m + 1, w)), foot = peak > 0 ? Math.sqrt(peak / bend) : 0, from = c.U(d.m - foot), to = c.U(d.m + foot);
+      for (let j = 0; j <= cols; j++) { const u = clamp(-1 + 2 * j / cols, from, to), z = Math.max(0, peak - bend * (c.M(u) - d.m) ** 2); c.put(u, v, z, o); X[j] = o[0]; Y[j] = o[1]; Z[j] = z; }
       for (let j = 0; j < cols; j++, q += 5) {
         const z = (Z[j] + Z[j + 1]) / 2;
         if (z <= 0.002 || (Y[j] + Y[j + 1]) / 2 > sky[bin((X[j] + X[j + 1]) / 2)] + 0.6) continue;
@@ -108,12 +109,19 @@
     for (const g of [500, 502, 504, 506]) { const u = c.U(g); if (u < -1.01 || u > 1.01) continue; const q = c.put(u, -1, 0); p.label("m" + g, q[0] - 4, q[1] + (box.phone ? 4 : 7), (g === 502 ? "centre " : "") + g + " g", { align: "r", k }); }
     for (const w of [3, 4, 6]) { const q = c.put(1, c.V(w), 0); p.label("w" + w, q[0] + 7, q[1], (w === 3 ? "width " : "") + w + " g", { mid: true, k }); }
   }
-  const find = (c, x, y, s, d) => { let best = 1e9, at = [d.m, d.s]; for (let i = 0; i <= 60; i++) for (let j = 0; j <= 60; j++) { const v = -1 + i / 30, u = -1 + j / 30, m = c.M(u), w = c.W(v), l = hill(d, m, w); if (c.z(l) <= 0) continue; const q = c.spot(m, w, l), e = (q[0] - x) ** 2 + (q[1] - y) ** 2 + 260 * ((m - s.m) / 4.7) ** 2 + 260 * Math.log(w / s.w) ** 2; if (e < best) { best = e; at = [m, w]; } } return at; };
-  const WIDE = 4.7, DEEP = 88;
-  const room = (s, box) => { const t = s.turn || 0; return box.phone ? { ...box, y: box.y + box.h * 0.17 * (1 - t), h: box.h * (0.83 + 0.17 * t) } : { ...box, x: box.x + box.w * 0.25 * (1 - t), w: box.w * (0.75 + 0.25 * t) }; };
+  function find(c, x, y, s, d) {
+    const o = [0, 0], cost = (u, v) => { if (Math.abs(u) > 1 || Math.abs(v) > 1) return 1e9; const m = c.M(u), w = c.W(v), l = hill(d, m, w); if (c.z(l) <= 0) return 1e9; c.spot(m, w, l, o); return (o[0] - x) ** 2 + (o[1] - y) ** 2 + 260 * ((m - s.m) / 4.7) ** 2 + 260 * Math.log(w / s.w) ** 2; };
+    const slide = (at) => { let e = cost(...at); for (let h = 0.06; h > 3e-4; h /= 2) for (let k = 0, moved = true; moved && k < 12; k++) { moved = false; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const q = [at[0] + j * h, at[1] + i * h], v = cost(...q); if (v < e) { e = v; at = q; moved = true; } } } return [e, at]; };
+    let best = 1e9, near = [c.U(d.m), c.V(d.s)];
+    for (let i = -14; i <= 14; i++) for (let j = -14; j <= 14; j++) { const e = cost(j / 14, i / 14); if (e < best) { best = e; near = [j / 14, i / 14]; } }
+    const [p, q] = [slide(near), slide([c.U(s.m), c.V(s.w)])], at = p[0] < q[0] - 1 ? p[1] : q[1];
+    return [c.M(at[0]), c.W(at[1])];
+  }
+  const room = (s, box) => { const t = box.bare ? 1 : s.turn || 0; return slim(box) ? { ...box, y: box.y + box.h * 0.17 * (1 - t), h: box.h * (0.83 + 0.17 * t) } : { ...box, x: box.x + box.w * 0.25 * (1 - t), w: box.w * (0.75 + 0.25 * t) }; };
   const view = (s, box) => camera(s, room(s, box), s.wide || WIDE, s.deep || DEEP);
   function small(p, s, box, m, w, k = 1) {
-    const q = box.phone ? { x: box.x, y: box.y + 2, w: box.w * 0.42, h: box.h * 0.17 } : { x: box.x, y: box.y + box.h * 0.26, w: box.w * 0.23, h: box.h * 0.5 }, X = (g) => q.x + (g - G0) / (G1 - G0) * q.w, base = q.y + q.h, Y = (v) => base - Math.min(1.12, v / 0.17) * q.h, top = tall(m, m, w), o = { w: box.phone ? 0.45 : 0.6 };
+    if (box.bare) return;
+    const q = slim(box) ? { x: box.x, y: box.y + 2, w: box.w * 0.42, h: box.h * 0.17 } : { x: box.x, y: box.y + box.h * 0.26, w: box.w * 0.23, h: box.h * 0.5 }, X = (g) => q.x + (g - G0) / (G1 - G0) * q.w, base = q.y + q.h, Y = (v) => base - Math.min(1.12, v / 0.17) * q.h, top = tall(m, m, w), o = { w: box.phone ? 0.45 : 0.6 };
     p.as("axis").hairline(q.x, base, q.x + q.w, base, { k: 0.3 * k });
     p.as("obs"); for (let i = 0; i < N; i++) { const h = tall(s.x[i], m, w); o.k = k * (0.1 + 0.4 * h / top); p.beam(X(s.x[i]), base, X(s.x[i]), Y(h), o); }
     p.as("curve").path(Array.from({ length: SEG + 1 }, (_, i) => { const g = G0 + (G1 - G0) * i / SEG; return [X(g), Y(tall(g, m, w))]; }), { tone: "ice", w: box.phone ? 0.8 : 1.1, k: 0.8 * k });
