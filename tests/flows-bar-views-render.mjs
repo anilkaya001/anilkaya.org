@@ -20,6 +20,7 @@ VIEW.live = recast(runTools([CALLS.vol], { ...DATA, strips: W.strips(RAW) }).vie
 const ivAt = (d) => VIEW.vol.tenors.find((t) => t.d === d).iv;
 VIEW.near = { ...VIEW.vol, rv: (ivAt(30) + ivAt(90)) / 2, model: ivAt(90) };
 VIEW.late = { ...VIEW.above, by: ["2026-12-11", "2026-12-14", "2026-12-16", "2026-12-18", "2026-12-24", "2026-12-31", "2027-01-08", VIEW.above.exp, "2027-01-22", "2027-02-19"].map((e, i) => ({ e, p: 0.05 + i * 0.03 })) };
+VIEW.sure = { ...VIEW.above, by: VIEW.late.by.slice(0, 6).map((b, i) => ({ ...b, p: [0, 0.004, 0.3, 0.6, 0.997, 1][i] })) };
 VIEW.apart = { ...VIEW.pair, points: VIEW.pair.points.map((p) => [p[0], p[1], -1.4 * p[1] + 0.1 * p[2]]), fit: [0, -1.4] };
 VIEW.quiet = { ...VIEW.reports, total: 0, days: VIEW.reports.days.map((d) => ({ ...d, n: 0, rows: [] })), later: VIEW.reports.days.flatMap((d) => d.rows.map((r) => [r[0], "2027-01-14", r[1], null])).slice(0, 8) };
 const ALL = Object.keys(VIEW), LISTS = ["flagged", "moves", "rank", "board", "partners", "ledger"];
@@ -98,6 +99,7 @@ function judge(got, { w, h }) {
     const [x1, y1, x2, y2] = g.ends, back = (q) => (q - x(0)) / (x(1) - x(0)), on = (q, r) => Math.abs(y(v.fit[0] + v.fit[1] * back(q)) - r) < 1.6;
     t(g.ends.length === 4 && on(x1, y1) && on(x2, y2), at(g) + "THE LINE IS THE LINE OF BEST FIT (" + g.ends + ")");
   }
+  if (of.sure) t(/<1%/.test(of.sure.words) && />99%/.test(of.sure.words) && !/(?:^|\s)(?:0|100)%/.test(of.sure.words), at(of.sure) + "A CHANCE IS NEVER PRINTED AS NEVER OR ALWAYS");
   if (of.traded) { const R = VIEW.traded.days[0].rows.filter((r) => r[2] !== null), said = (q) => (q > 0 ? "+" : q < 0 ? "\u2212" : "") + (100 * Math.abs(q)).toFixed(2) + "%"; t(R.length > 1 && R.every((r) => of.traded.words.includes(said(r[2]))), at(of.traded) + "A REPORT THAT HAS TRADED STANDS WITH ITS MOVE (" + R.map((r) => said(r[2])) + ")"); }
   if (of.quiet) t(!of.quiet.cal && of.quiet.rows === VIEW.quiet.later.length && VIEW.quiet.later.length > 2, at(of.quiet) + "A ROW OF EMPTY DAYS is not drawn over the list that answers (" + of.quiet.cal + ", " + of.quiet.rows + ")");
   if (of.sectors) t(of.sectors.rows === VIEW.sectors.rows.length && VIEW.sectors.rows.every((r, i) => of.sectors.tones[i] === (r[1] > 0 ? "up" : r[1] < 0 ? "down" : of.sectors.tones[i])), at(of.sectors) + "EVERY SECTOR IS LISTED, green above zero and red below");
@@ -149,6 +151,7 @@ const PLANTS = [
   ["a name's label under its own line", FILE, [["text(svg, m < 0 ? w - 12 : left + 6, top + 9, a + \", daily move\", \"lx-tx-3\", m < 0 ? \"end\" : null);", "text(svg, left + 6, top + 9, a + \", daily move\", \"lx-tx-3\");"]], { sizes: [{ w: 495 }], keys: ["apart"] }],
   ["a day of reports with no moves", FILE, [["alone && moved ? went(r) : null", "null"]], { sizes: [{ w: 495 }], keys: ["traded"] }],
   ["five empty days above the answer", FILE, [["const grid = days.some((d) => d.n > 0) ||", "const grid = days.length > 0 ||"]], { sizes: [{ w: 374 }], keys: ["quiet"] }],
+  ["a chance printed as never", FILE, [["p > 0.995 ? \">99%\" : p < 0.005 ? \"<1%\" : F.pct(p, 0)", "F.pct(p, 0)"]], { sizes: [{ w: 495 }], keys: ["sure"] }],
   ["the first six days whatever was asked", FILE, [["near = window9(all, on, 6);", "near = all.slice(0, 6);"]], { sizes: [{ w: 374 }], keys: ["late"] }],
   ["a column narrower than its own heading", SHEET, [["54px 30px 50px; gap: 0 5px; }", "54px 30px 46px; gap: 0 5px; }"]], { sizes: [{ w: 374 }], keys: ["sectors"] }],
   ["a wide screen's rows counted at a laptop's height", FILE, [["(parseFloat(getComputedStyle(host).getPropertyValue(\"--qv-h\")) || 24)", "24"]], { sizes: [TALL], keys: ["moves"] }],
