@@ -388,8 +388,8 @@
         p.as("chord", { from: null }).beam(l, y, r, y, { w: small(box) ? 1.6 : 2.4, k: open ? 0.95 : 0 }).beam(l, y, l, foot, { w: 0.7, k: 0.34 }).beam(r, y, r, foot, { w: 0.7, k: 0.34 });
         p.as("fall", { from: null }).beam(a[0], a[1], a[0], mix(a[1], y, fell), { w: small(box) ? 0.7 : 0.9, k: 0.6 });
         const roomy = xh - xl > (small(box) ? 110 : 120 * p.z), ly = roomy ? y + 12 : base - 26, out = roomy ? -9 : 9;
-        p.label("lo", l - out, ly, fixed(lo, 1), { align: roomy ? "l" : "r", fig: true, k: open });
-        p.label("hi", r + out, ly, fixed(hi, 1), { align: roomy ? "r" : "l", fig: true, k: open });
+        p.label("lo", l - out, ly, fixed(lo, 1), { align: roomy ? "l" : "r", fig: true, k: clamp(4 * open - 3, 0, 1) });
+        p.label("hi", r + out, ly, fixed(hi, 1), { align: roomy ? "r" : "l", fig: true, k: clamp(4 * open - 3, 0, 1) });
         p.label("cut", beside ? xm + 9 : xm - clear, a[1] + deep / 2 + 4, "1.92", { align: beside ? "l" : "r", mid: true, fig: true, k: fell });
       }
       p.me(a[0], a[1]);

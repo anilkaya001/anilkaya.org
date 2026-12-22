@@ -110,7 +110,8 @@
       return (fans[m] = out);
     };
     const agree = () => { const f = fan(5); let h = 1; while (h <= H && f[h * FAN + FAN - 1] < 0) h++; return h - 1; };
-    return { rows, y, est, u, R, S, low, spot, peak, echoes, best, top, draws, fan, agree, known: [0, 1, 2].map((i) => known(rows, u, i)) };
+    const walls = [0, 1, 2].map((i) => [0, 1, 2].map((j) => Array.from({ length: H }, (_, k) => S[k * 9 + i * 3 + j])));
+    return { rows, y, est, u, R, S, walls, low, spot, peak, echoes, best, top, draws, fan, agree, known: [0, 1, 2].map((i) => known(rows, u, i)) };
   };
 
   const thick = (box) => (small(box) ? 0.9 : 1.2), wide = (box) => (box.W > 1440 ? Math.min(1.7, box.W / 1440) : 1);
@@ -326,14 +327,19 @@
     note: (s) => (s.done ? "At each quarter, 25 refits lie between two lines. " : "") + "This is how the method scatters, not where the truth is.",
     draw(p, s, box) {
       const c = neck(box, Math.abs(s.R[8]) * 1.02), a = s.go < 0 ? null : s.fan(clamp(Math.floor(s.go), 0, 5)), b = s.fan(clamp(Math.ceil(s.go), 0, 5)),
-        u = s.go < 0 ? ease(s.go + 1) : ease(s.go - Math.floor(s.go)), w = small(box) ? 0.5 : 0.6;
+        u = s.go < 0 ? ease(s.go + 1) : ease(s.go - Math.floor(s.go)), w = small(box) ? 0.5 : 0.6, fine = small(box) ? 1 : 2;
       frets(p, box, c, (i) => 6 + (Math.max(0, s.R[H * 9 + i * 3 + 2], s.R[(H - 2) * 9 + i * 3 + 2]) + 0.17) * c.K);
       for (let i = 0; i < 3; i++) {
-        const v = (h, q) => { const at = (i * (H + 1) + h) * FAN + q; return mix(a ? a[at] : s.R[h * 9 + i * 3 + 2], b[at], u); };
+        const line = (q) => Array.from({ length: H + 1 }, (_, h) => { const at = (i * (H + 1) + h) * FAN + q; return mix(a ? a[at] : s.R[h * 9 + i * 3 + 2], b[at], u); });
         p.as("fan" + i, { from: "veil" + i });
         for (let q = 0; q < FAN; q++) {
-          const edge = q === 0 || q === FAN - 1, near = 1 - Math.abs(q - 19) / 19, k = edge ? 0.55 : q === 19 ? 1.6 : 0.1 + 0.34 * near ** 2;
-          for (let h = 0; h < H; h++) p.mark(c.X(h, i), c.base(i) - v(h, q) * c.K, c.X(h + 1, i), c.base(i) - v(h + 1, q) * c.K, edge ? w * 1.4 : q === 19 ? w * 1.8 : w, k, edge ? 0.03 : q === 19 ? 0.3 : 0, q === 19 ? 0.7 : 0, L.TONE[TONE[i]], 0);
+          const edge = q === 0 || q === FAN - 1, middle = q === 19, near = 1 - Math.abs(q - 19) / 19, k = edge ? 0.55 : middle ? 1.6 : 0.1 + 0.34 * near ** 2,
+            v = line(q), Y = (h) => c.base(i) - wave(v, h) * c.K;
+          for (let j = 0, x = c.X(0, i), y = Y(0); j < H * fine; j++) {
+            const x1 = c.X((j + 1) / fine, i), y1 = Y((j + 1) / fine);
+            p.mark(x, y, x1, y1, edge ? w * 1.4 : middle ? w * 1.8 : w, k, edge ? 0.03 : middle ? 0.3 : 0, middle ? 0.7 : 0, L.TONE[TONE[i]], 0);
+            x = x1; y = y1;
+          }
         }
       }
       if (s.held) {
@@ -363,10 +369,7 @@
     },
     draw(p, s, box) {
       const c = this.wall(box), gap = small(box) ? 3 : 5.4 * wide(box), rise = (h) => ease(clamp(s.grow * 1.7 - (h - 1) / (H - 1) * 0.7, 0, 1)),
-        n = Math.floor((c.X(H, 0) - c.X(1, 0)) / gap), part = (h, i, j) => {
-        const a = Math.min(H - 1, Math.floor(h)), u = h - a, at = (q) => s.S[(q - 1) * 9 + i * 3 + j];
-        return mix(at(a), at(a + 1), u);
-      };
+        n = Math.floor((c.X(H, 0) - c.X(1, 0)) / gap), part = (h, i, j) => wave(s.walls[i][j], h - 1), fine = small(box) ? 1 : 2;
       p.as("fret", { from: null });
       for (let i = 0; i < 3; i++) p.hairline(c.X(1, i), c.base(i), c.X(H, i), c.base(i), { k: 0.3 });
       for (const h of [1, 4, 8, 12, 16, 20, 24]) {
@@ -384,7 +387,7 @@
       }
       for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) {
         const pts = [];
-        for (let h = 1; h <= H; h++) pts.push([c.X(h, i), c.base(i) - (part(h, i, 0) + (j ? part(h, i, 1) : 0)) * rise(h) * c.tall]);
+        for (let q = fine; q <= H * fine; q++) { const h = q / fine; pts.push([c.X(h, i), c.base(i) - (part(h, i, 0) + (j ? part(h, i, 1) : 0)) * rise(h) * c.tall]); }
         p.as("edge" + i + j, { from: null }).path(pts, { tone: TONE[j], w: small(box) ? 0.8 : 1.1, k: i ? 0.42 : 0.7 });
       }
       NAMES.forEach((name, i) => p.label("n" + i, c.X(H, i), c.base(i) - c.tall - 3, i === 2 ? "in the rate" : "in " + name, { align: "r", up: true, tone: TONE[i] }));
