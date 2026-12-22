@@ -39,7 +39,7 @@
   const LOT = 100;
   const sg = (v) => (v < 0 ? MINUS : v > 0 ? "+" : "");
   const usd = F.unit.of("money");
-  const gusd = (v) => (isNum(v) === null ? DASH : Math.abs(v) < 10 ? usd(v, true) : sg(Math.round(v)) + "$" + Math.abs(Math.round(v)).toLocaleString("en-US"));
+  const gusd = (v) => (isNum(v) === null ? DASH : Math.abs(v) < 10 ? usd(v, true) : sg(v) + "$" + Math.round(Math.abs(v)).toLocaleString("en-US"));
   const whole = (v) => (isNum(v) === null ? DASH : PS.whole(v));
   const kf = (K) => (isNum(K) === null ? DASH : String(+(+K).toFixed(2)));
   const pct = F.unit.of("pct");
@@ -393,7 +393,7 @@
   const TB = UI.luxTable || null;
   const cap = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);
   const cents = (v) => F.px(v, 2);
-  const cash = (v) => "$" + Math.abs(Math.round(v)).toLocaleString("en-US");
+  const cash = (v) => "$" + Math.round(Math.abs(v)).toLocaleString("en-US");
   const lotMoney = (v) => (Math.abs(v) >= 1e5 ? F.money(Math.abs(v)) : Math.abs(v) < 10 ? "$" + F.px(Math.abs(v), 2) : cash(v));
   const chance = (v) => (isNum(v) === null ? null : v >= 0.9995 ? ">99.9%" : v > 0 && v < 0.0005 ? "<0.1%" : pct(v, 0));
   const lower = (id) => (NAMES[id] || "position").toLowerCase();
