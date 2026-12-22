@@ -94,6 +94,8 @@ const lookFirst = (page) => page.evaluate(() => {
   const go = all("#ftDock .ft-dock-go"), kin = all("#ftDock .ft-dock-b[data-mod]:not([aria-disabled])").find(shown);
   t(go.length === 1 && shown(go[0]) && go[0].getAttribute("href") === "/flows/draw/?t=AAPL" && go[0].getAttribute("aria-label") === "Draw your view" && !go[0].hasAttribute("aria-pressed"), "the dock leads to Draw your view, with this name");
   t(go.length && kin && getComputedStyle(go[0]).color === getComputedStyle(kin).color && Math.abs(box(go[0]).height - box(kin).height) <= 1, "the way to Draw stands among the modules in their ink");
+  const docked = all("#ftDock .ft-dock-b").filter(shown).map(box), gaps = [...new Set(docked.slice(1).map((b, i) => Math.round(b.left - docked[i].right)))];
+  if (!stacked) t(gaps.length === 1, "the dock's words do not stand at one distance: " + gaps.join(", "));
 
   const bar = document.querySelector(".ft-strip-line");
   if (W >= 1800) t(shown(bar) && whole(bar) && bar.textContent.trim().endsWith(".") && !/strike-sum|ladder|open-interest book|greeks imply/.test(bar.textContent), "the bar says one thing in the reader's words, not " + JSON.stringify(bar && bar.textContent));
@@ -375,6 +377,7 @@ const WRONG = [
   ["the way to Draw takes the dock a second row", /past its window/, CSS, "@media (min-width: 900px) and (max-width: 999.98px) { .flows-body[data-lux=\"1\"] .ft-dock-go span { display: none; } }\n", "", (o) => first("narrow", o)],
   ["the way to Draw names no stock", /leads to Draw/, TICKER, "\"/flows/draw/?t=\" + encodeURIComponent(STATE.card.ticker)", "\"/flows/draw/\"", (o) => first("desk", o)],
   ["the way to Draw looks like the module that is open", /in their ink/, CSS, ".ft-dock-go { display: inline-flex; align-items: center; text-decoration: none; }", ".ft-dock-go { display: inline-flex; align-items: center; text-decoration: none; color: var(--label-1); }", (o) => first("desk", o)],
+  ["the first link of the dock is taken for its first button", /at one distance/, CSS, ".ft-dock-b[data-mod]:first-of-type { margin-left: -4px; }", ".ft-dock-b:first-of-type { margin-left: -4px; }", (o) => first("desk", o)],
   ["the page behind a sheet can still be reached", /out of reach/, TICKER, "for (const n of behind) n.inert = true;", "", (o) => dock("desk", { ...o, most: 1 })],
   ["a sheet's sentence ends in dots", /sentence is cut/, SHEETS, "phone.matches ? [said] : shorter(said)", "[said]", (o) => dock("tablet", { ...o, only: "m-network" })],
   ["the Gamma table keeps every step on a short window", /Gamma view runs past/, "flows-lux-sheets.css", ".ls-gvs tr[data-step] { display: none; }", ".ls-gvs tr[data-step] { display: table-row; }", (o) => gammaView("tablet", o)],

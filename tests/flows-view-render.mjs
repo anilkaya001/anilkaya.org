@@ -405,6 +405,12 @@ if (runs("sad")) {
 
 if (runs("fit")) {
   const sizes = (rows) => rows.filter(([w, h]) => flag("size").test(`${w}x${h}`)), height = (page) => page.evaluate(() => document.getElementById("vwPlot").clientHeight);
+  const longest = (page) => page.evaluate(() => {
+    const r = document.querySelector("#vwOthers .vw-other"), v = document.getElementById("vwStakeV"), out = [];
+    if (r) { r.querySelector("span > b").textContent = "Long call, call debit spread"; r.querySelector("span > small").textContent = "+430 call, +480 call, \u2212550 call"; for (const e of r.querySelectorAll("b, small")) if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1 || e.getBoundingClientRect().bottom > r.getBoundingClientRect().bottom) out.push(`"${e.textContent}" is cut`); } else out.push("no runner-up to read");
+    if (v.getClientRects().length && v.offsetHeight > 26) out.push(`"${v.textContent}" breaks in its middle`);
+    return out;
+  });
   for (const [w, h] of sizes([[2560, 1440], [1920, 1080], [1440, 900], [1024, 768]])) {
     const m = await W.open({ width: w, height: h, api: { lk: () => strips() } });
     clean([...await fits(m.page, `${w}x${h}`), ...await clear(m.page, `${w}x${h}`)], `${w}x${h}: one screen, nothing clipped, no small target, the card and its table show all of themselves`);
@@ -422,7 +428,8 @@ if (runs("fit")) {
     const d = await texts(m.page), t = truth(DAYS.month), c = t.cards[0], fit = worth(t.law, t.view, c.legs).fit;
     ok(d.trade && d.trade[0] === c.name && d.trade[1].startsWith("costs " + money(crossed(c.legs) * 100, false) + ", fit ") && near(Number(/fit (\d+)%$/.exec(d.trade[1])[1]), fit * 100, 0.55), `PHONE ${w}x${h}: the first screen names the trade: ${d.trade}`);
     clean(await numbers(m.page, t, "site", `${w}x${h}`, { slim: true }), `PHONE ${w}x${h}: and every figure is the one a desk prints`);
-    for (const id of ["quiet", "wild", "lower"]) { await press(m.page, id); clean([...await fits(m.page, `${w}x${h} ${id}`, { scrolls: true }), ...await clear(m.page, `${w}x${h} ${id}`)], `PHONE ${w}x${h}: and with the ${id} view`); }
+    clean(await longest(m.page), `PHONE ${w}x${h}: the longest runner-up is read whole`);
+    for (const id of ["quiet", "wild", "lower"]) { await press(m.page, id); clean([...await longest(m.page), ...await fits(m.page, `${w}x${h} ${id}`, { scrolls: true }), ...await clear(m.page, `${w}x${h} ${id}`)], `PHONE ${w}x${h}: and with the ${id} view`); }
     await press(m.page, "market");
     eq((await texts(m.page)).guide, ["Drag the curve to move it.", "Drag an end to widen or lean it.", "Pinch to widen both ends."], `PHONE ${w}x${h}: the guide names what a thumb can do, not a wheel`);
     await m.ctx.close();
@@ -460,10 +467,10 @@ if (runs("fit")) {
     await press(page, "higher");
     return page.evaluate(() => {
       const s = window.FlowsUI.view.stage, L = s.layout, c = document.getElementById("vwCanvas"), k = c.width / L.W, o = s.frame, x = L.W * 0.36, out = [];
-      for (const [name, ys, most] of [["the options' curve", s.market, 0], ["your curve", s.yours, 0.6]]) {
-        const y = s.at(ys, x), q = { x0: x - 20, x1: x + 20, y0: y - 7, y1: y + 6 }, hot = (labels) => { s.draw({ ...o, labels }); const d = c.getContext("2d").getImageData(Math.round(q.x0 * k), Math.round(q.y0 * k), Math.round(40 * k), Math.round(13 * k)).data; let n = 0; for (let i = 0; i < d.length; i += 4) if ((0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) * d[i + 3] / 255 > 200) n++; return n; };
+      for (const [name, ys, least, most] of [["the options' curve", s.market, 120, 0], ["your curve", s.yours, 235, 0.3]]) {
+        const y = s.at(ys, x), q = { x0: x - 20, x1: x + 20, y0: y - 7, y1: y + 6 }, hot = (labels) => { s.draw({ ...o, labels }); const d = c.getContext("2d").getImageData(Math.round(q.x0 * k), Math.round(q.y0 * k), Math.round(40 * k), Math.round(13 * k)).data; let n = 0; for (let i = 0; i < d.length; i += 4) if ((0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) * d[i + 3] / 255 > least) n++; return n; };
         const whole = hot([]), cut = hot([q]);
-        if (!(whole > 20)) out.push(`${name} is not where it should be`);
+        if (!(whole > 20)) out.push(`${name} is not where it should be: ${whole} bright points`);
         if (cut > whole * most) out.push(`${name} runs through a grip's price: ${cut} of ${whole} bright points`);
       }
       s.draw(o);
@@ -485,6 +492,7 @@ if (runs("fit")) {
     ["the table's words are cut short", swap(VIEWJS, [["const headed = () => \"chance below, and \"", "const headed = () => \"the chance of a price below each one, and \""]]), stand({ scrolls: true }), { ...phone, width: 320, height: 568 }],
     ["the presets run off a phone", swap(CSS, [[".vw #vwTop > .vw-presets { order: 3; margin: 0 -14px -8px; padding: 0 6px; }", ".vw #vwTop > .vw-presets { order: 3; margin: 0; overflow: visible; }"]]), stand({ scrolls: true }), phone],
     ["the card is cut at 1024 by 768", swap(CSS, [[".vw-stake { flex: 1 1 0; display: flex; flex-direction: column; min-height: 168px; }", ".vw-stake { flex: none; display: flex; flex-direction: column; min-height: 420px; }"]]), stand({}, "quiet"), small],
+    ["a long runner-up is cut on a phone", swap(CSS, [["  .vw-other :is(b, small) { white-space: normal; }\n", ""]]), (m) => longest(m.page), { ...phone, width: 320, height: 568 }],
     ["a phone is told to scroll", swap(VIEWJS, [["matchMedia(\"(pointer: coarse)\").matches ? \"Pinch to widen both ends.\" : \"Scroll or pinch to widen both ends.\"", "\"Scroll or pinch to widen both ends.\""]]), async (m) => { await press(m.page, "market"); return (await texts(m.page)).guide.filter((x) => /scroll/i.test(x)); }, phone],
     ["a phone does not name the trade first", swap(CSS, [[".vw-trade:not([hidden]) { display: flex;", ".vw-trade:not([hidden]) { display: none;"]]), async (m) => ((await texts(m.page)).trade ? [] : ["no trade is named"]), phone],
     ["a changed size leaves the picture empty until the next frame", swap(VIEWJS, [["goals(); paintCard(); ease(0); paint(); last = 0; wake();", "goals(); paintCard(); last = 0; wake();"]]), (m) => resized(m.page)],

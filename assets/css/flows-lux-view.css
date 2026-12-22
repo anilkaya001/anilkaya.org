@@ -73,9 +73,9 @@
 .vw[data-input="pointer"] .vw-h:focus-visible > i { outline: none; }
 .vw[data-drag] .vw-plot { cursor: grabbing; }
 @media (prefers-reduced-motion: no-preference) {
-  .vw[data-first][data-state="ok"]:not([data-user]) .vw-h[data-h="1"]:not(:focus-visible) > i { animation: vw-ring 1.5s var(--ease-out) 0.8s 2; }
+  .vw[data-first][data-state="ok"]:not([data-user]) .vw-h[data-h="1"]:not(:focus-visible) > i { animation: vw-ring 1.4s ease-in-out 0.8s 2; }
 }
-@keyframes vw-ring { from { outline: 1.5px solid var(--white-hot); outline-offset: 0; } to { outline: 1.5px solid transparent; outline-offset: 18px; } }
+@keyframes vw-ring { from { outline: 2px solid var(--white-hot); outline-offset: 0; } to { outline: 2px solid transparent; outline-offset: 20px; } }
 .vw:is([data-state="next"], [data-state="off"], [data-state="loading"]) :is(#vwCanvas, .vw-svg, .vw-say, .vw-presets, #vwAll, #vwShare) { visibility: hidden; }
 .vw[data-state="off"] > .ui-mod { visibility: hidden; }
 .vw-off { display: grid; justify-items: start; gap: 12px; color: var(--label-2); font: 400 13px / 1.5 var(--font-text); }
@@ -118,7 +118,7 @@
 .vw-figs dt { color: var(--label-2); }
 .vw-figs dd { margin: 0; color: var(--tone, var(--label-1)); font-weight: 500; white-space: nowrap; }
 .vw-stake { flex: 1 1 0; display: flex; flex-direction: column; min-height: 168px; }
-.vw-stake header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.vw-stake header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 8px; white-space: nowrap; }
 .vw :is(.vw-stake h3, .vw-others h3, .vw-figs-h) { margin: 0; color: var(--label-3); font: var(--lx-f-label, var(--t-caption)); }
 .vw-stake header b { color: var(--label-1); font: 500 15px / 1.2 var(--font-text); }
 .vw-stake-p { flex: 1; min-height: 0; margin-top: 4px; }
@@ -198,9 +198,14 @@
   .vw-facts { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 12px; }
   .vw-facts > :nth-child(n + 4) { display: flex; grid-column: 1 / -1; justify-content: space-between; align-items: baseline; }
   .vw-stake { min-height: 220px; }
-  .vw .vw-other { height: 52px; }
+  .vw .vw-other { height: auto; min-height: 52px; padding-block: 8px; }
+  .vw-other :is(b, small) { white-space: normal; }
 }
-@media (max-width: 359.98px) { .vw .vw-title h1 > span { display: none; } }
+@media (max-width: 359.98px) {
+  .vw .vw-title h1 > span { display: none; }
+  .vw .vw-other { grid-template-columns: minmax(0, 1fr) auto; }
+  .vw .vw-other > .vw-mini { display: none; }
+}
 @media (pointer: coarse) {
   .flows-body .vw .vw-names a { min-height: 44px; }
   .vw .lx-ib { min-width: 44px; min-height: 44px; }
