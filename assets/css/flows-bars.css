@@ -69,7 +69,7 @@
   .fb-chip { height: 32px; }
   .fb-x { width: 44px; height: 44px; margin: -6px 0; }
   .fb[data-ahead] .fb-read { row-gap: 24px; clip-path: inset(-8px -14px -20px -4px); }
-  .fb-read .fb-unpin::after { content: ""; position: absolute; inset: -4px -10px -16px; }
+  .fb-read .fb-unpin::after { content: ""; position: absolute; inset: -5px -11px -17px; }
   .fb-field input { height: 44px; }
 }
 @media (forced-colors: active) {

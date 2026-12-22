@@ -325,7 +325,7 @@
         const names = [rungs.map((r) => money(r.px))].concat(G.fr.dom[1] - G.fr.dom[0] >= LOOK.WHOLE * (L.price.y1 - L.price.y0) ? [rungs.map((r) => F.px(r.px, 0))] : []).find(room) || null, tight = !names;
         const wideAs = tight ? wing : Math.max(...names.map(wide)) + 10 + wing, right = x1 - xc >= wideAs + 10, edge = right ? xc + 7 + wideAs : xc - 6, note = "last quote", told = (right ? x1 - xc : LOOK.COVER * (xc - x0)) >= wide(note) + 10;
         const out = (i) => (told && rungs[i].last ? 13 : 0), at = rungs.map((r) => G.Y(r.px) + (right ? 0 : r.p > 0.505 ? 8 : -8)), kept = clear(rungs, at), ys = place(kept.map((i) => at[i]), LOOK.GAP, L.price.y0 + 8 + out(0), L.price.y1 - 8 - out(end));
-        const hand = mark !== null && mark >= G.n ? G.X(mark) : null, over = hand !== null && hand > edge - wideAs - ridgeOf(L) - 8 && hand < edge + 8;
+        const hand = mark !== null && mark >= G.n ? G.X(mark) : null, swell = ridgeOf(L), from = hand + swell < L.x1 ? hand : hand - swell, over = hand !== null && from + swell > edge - wideAs - 8 && from < edge + 8;
         if (!over) kept.forEach((i, j) => { const up = out(i) && !i, down = out(i) && i; boxes.push([edge - wideAs, ys[j] - (up ? 21 : 8), edge, ys[j] + (down ? 21 : 8)]); });
         if (!over) set = () => kept.forEach((i, j) => {
           ctx.textAlign = "right";

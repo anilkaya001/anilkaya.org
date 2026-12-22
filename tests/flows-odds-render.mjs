@@ -194,7 +194,7 @@ async function battery(patch = {}, only = null) {
     await w.close();
     for (const view of [[390, 844], [320, 640]]) {
       const z = await open("phone", { patch, view, use: setting("report", { times: 10, step: 50 }) }), g = await facts(z.page), at = (n) => g.canvas.x + g.X0 + (n - 0.5) * ((g.plot - g.X0) / (g.view.to - 260)), read = () => z.page.evaluate(() => { const e = document.querySelector(".fb-read"), a = e.getBoundingClientRect(), all = [...e.children].map((n) => ({ t: n.textContent, b: n.getBoundingClientRect() })).filter((n) => n.b.width), own = all.filter((n) => n.b.top < a.top + 8); return { own: own.map((n) => n.t), right: Math.max(...own.map((n) => n.b.right)), edge: document.querySelector(".fb-canvas").getBoundingClientRect().right, all: all.map((n) => n.t) }; });
-      const days = [z.use.model.report.session, z.use.model.knots[1].s, 3], seen = [];
+      const days = [z.use.model.report.session, z.use.model.knots[1].s, 9], seen = [];
       for (const n of days) { await finger(z.page, at(n), g.canvas.y + 0.35 * g.canvas.h); await beat(z.page, 5); seen.push(await read()); }
       if (SHOTS) await z.page.screenshot({ path: path.join(SHOTS, "dear-" + view[0] + ".png") });
       rule("dear: UNDER A FINGER AT " + view[0] + " PIXELS THE DATE, THE PRICE AND ITS CHANCE STAY, WHATEVER ELSE HAS TO GO", seen.every((r, i) => r.own[0] === day(z.use.model.dates[days[i]]) && /^[\d,]{4,}\.\d\d$/.test(r.own[1]) && /% finish at or above$/.test(r.own[2]) && r.right <= r.edge + 0.5 && r.all.length > 3), JSON.stringify(seen));
@@ -256,7 +256,7 @@ if (!ONLY) for (const [name, group, patch] of [
   ["a long reading run into the column's heading", "dear", { "flows-bars.css": [["height: 1lh; row-gap: 14px; clip-path: inset(-6px -4px); max-width: calc(100% - 180px);", ""]] }],
   ["what does not fit left standing on the chips", "dear", { "flows-bars.css": [["height: 1lh; row-gap: 14px; clip-path: inset(-6px -4px); max-width", "height: 1lh; max-width"]] }],
   ["a cross cut to the height of its line", "phone", { "flows-lux-name.css": [["height: 1lh; clip-path: inset(-6px -4px); white-space: nowrap;", "height: 1lh; overflow: hidden; white-space: nowrap;"]] }],
-  ["a cross a finger misses", "phone", { "flows-bars.css": [[".fb-read .fb-unpin::after { content: \"\"; position: absolute; inset: -4px -10px -16px; }", ""]] }],
+  ["a cross a finger misses", "phone", { "flows-bars.css": [[".fb-read .fb-unpin::after { content: \"\"; position: absolute; inset: -5px -11px -17px; }", ""]] }],
   ["a chance that goes with its note", "dear", { [PAGE]: [["h(\"span\", { class: \"fb-soft\" }, \" finish at or above\")));", "h(\"span\", { class: \"fb-soft\" }, \" finish at or above\" + (beside(m) && \", \" + beside(m)))));"], ["if (m.p !== null && beside(m)) out.push(", "if (false) out.push("]] }],
   ["a record the first opening leaves out", "info", { [PAGE]: [["if (since && info.getAttribute(\"aria-expanded\") === \"true\") UI.openInfo(info);", ""]] }],
   ["a rail that reads without its date", "tablet", { "flows-ticker-glance.js": [["[F.day(st.chart.selRow().expiry)].concat(railParts(st.m, st.chart.selRow(), K))", "railParts(st.m, st.chart.selRow(), K)"]] }],
