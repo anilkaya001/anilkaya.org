@@ -42,8 +42,8 @@
   const said = (v) => fixed(v, v > 0.99 ? 1 : 0, 2) + "%";
   const spot = (n) => Math.round((clamp(n, LEAST, MOST) - LEAST) / STEP);
 
-  function cloud(box) {
-    const side = box.phone ? 0 : box.small ? 40 : 64, w = box.w - side - (box.phone ? 0 : box.small ? 24 : 40), h = box.phone ? box.h - 74 : box.h,
+  function cloud(box, alone) {
+    const side = box.phone ? 0 : box.small ? 40 : 64, w = box.w - side - (box.phone ? 0 : box.small ? 24 : 40), h = box.phone && !alone ? box.h - 74 : box.h,
       X = (v) => box.x + (v + 3.05) / 6.1 * w, u = h / 9, Y = (v) => box.y + h - (v + 3.6) * u;
     return { X, Y, u, w, h, base: box.y + h, col: box.x + box.w - side / 2, row: box.y + box.h - 10 };
   }
@@ -64,7 +64,7 @@
     say: (s) => (s.count < 2 ? "One observation: an x and a y." : "Each light is one observation: an x and a y."),
     note: "Simulated here: y = 1 + 0.8x + noise, so the truth is known.",
     draw(p, s, box) {
-      const c = cloud(box), mx = c.X(s.x[s.mine]), my = c.Y(s.y[s.mine]), o = { r: box.small ? 2.1 : 2.8, k: 0, glow: 0 };
+      const c = cloud(box, true), mx = c.X(s.x[s.mine]), my = c.Y(s.y[s.mine]), o = { r: box.small ? 2.1 : 2.8, k: 0, glow: 0 };
       axes(p, box, c, 1);
       p.as("obs", { from: null });
       for (let i = 0, k = 0; i < N; i++) {
@@ -141,10 +141,10 @@
   };
 
   function basin(s, box) {
-    const phone = box.phone, tight = phone && box.h < 300, wide = !phone && !box.bare;
-    const unit = phone ? Math.min(box.w / 1.72, box.h * (tight ? 0.68 : 0.42)) : box.bare ? Math.min(box.w / 1.9, box.h / 1.5) : Math.min((box.foot - box.top) / 1.55, box.W * 0.27);
-    const cx = wide ? box.x + box.w * 0.71 : box.x + box.w / 2,
-      cy = phone ? box.y + unit * 1.0 : box.bare ? box.y + box.h * 0.62 : box.top + (box.foot - box.top) * 0.6;
+    const phone = box.phone, tight = phone && box.h < 300, wide = !phone && !box.bare, room = box.foot - box.top;
+    const unit = phone ? Math.min(box.w / 1.72, box.h * (tight ? 0.68 : 0.42)) : box.bare ? Math.min(box.w / 1.9, box.h / 1.5) : Math.min(room / 1.55, box.small ? box.w * 0.36 : box.W * 0.27);
+    const cx = wide ? box.x + box.w * (box.small ? 0.64 : 0.71) : box.x + box.w / 2,
+      cy = phone ? box.y + unit * 1.0 : box.bare ? box.y + box.h * 0.62 : box.top + room * (box.words && box.W < 1200 && !box.small ? 0.66 : 0.6);
     const at = eye({ yaw: s.yaw, pitch: mix(0.03, 0.56, s.lift), dist: 4, fov: 3.2, x: cx, y: cy, unit }), up = 0.95;
     const high = phone ? 128 : Math.min(box.h * 0.64, box.w * 0.24);
     const inset = tight || box.bare ? null : { x: box.x, y: box.y + box.h - high, w: phone ? box.w : Math.min(box.w * 0.29, 640), h: high };

@@ -150,6 +150,7 @@
       for (let g = 0; g < G; g++) {
         const x0 = f.X(s.gx[g]), y0 = f.Y(s.gy[g]), x1 = f.X(s.q.mx + l * (s.gx[g] - s.q.mx)), y1 = f.Y(s.q.my + l * (s.gy[g] - s.q.my));
         p.beam(x0, y0, x1, y1, { w: 0.6, k: 0.5 * Math.sqrt(s.pull * l), tone: "flat", glow: 0 });
+        p.point(x0, y0, { r: box.small ? 1.6 : 2.2, k: 0.7 * Math.sqrt(s.pull * l), tone: "flat", glow: 0 });
       }
       p.as("star");
       const o = { w: 0.6, k: 0 };
