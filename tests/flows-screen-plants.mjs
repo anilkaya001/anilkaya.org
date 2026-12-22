@@ -44,6 +44,7 @@ const PLANTS = [
   ["the set's median is the name's", "peek", [["if (some) place(line.set, \"--p\", spot(p.median));", "if (some) place(line.set, \"--p\", spot(50));"]], "peek"],
 
   ["words write the address as they are typed", "page", [["    state.draft = got.filters;\n    offer(q, got);", "    state.filters = got.filters;\n    write(true);\n    offer(q, got);"]], "words"],
+  ["an empty box offers nothing", "page", [["if (ctx.S && !$(\"scQ\").value && list.hidden) unfold(", "if (false) unfold("]], "words"],
   ["unknown words vanish", "page", [['    $("scQ").value = rest;\n', '    $("scQ").value = "";\n']], "words"],
   ["a chip counts every name", "page", [["ctx.run.without[j] - ctx.run.n) : \"\")", "ctx.run.without[j]) : \"\")"]], "brush"],
   ["every move paints at once", "page", [["if (frame) return; frame = requestAnimationFrame(() => { frame = 0; paint(keep); });", "paint(keep);"]], "brush"],

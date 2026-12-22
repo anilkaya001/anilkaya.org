@@ -1,3 +1,4 @@
+import { faultsOf, GUTTER, MODULES, wideRead } from "./wide-audit.mjs";
 import { openScreen, worldOf, freshHeaders } from "./screen-page.mjs";
 import { truthOf, answer, compareBy, shareAtOrBelow } from "./screen-oracle.mjs";
 import { parseQuery, printFilter, printQuery } from "../../shared/flows-screen-query.js";
@@ -252,7 +253,15 @@ async function thumbs(browser, o) {
 async function words(browser, o) {
   const b = book(), s = await openScreen(browser, { ...o, world: WORLD, size: DESK }), { page } = s;
   await page.keyboard.press("/");
-  b.same((await stateOf(page)).focus, "scQ", "the slash key goes to the words");
+  const blank = await stateOf(page);
+  b.same([blank.focus, blank.sug], ["scQ", NAMED_SCREENS.map((x) => x.q)], "the slash key goes to the words, and an empty box offers the named screens' own");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await quiet(page);
+  const lent = await stateOf(page);
+  b.same([lent.words, lent.count, lent.hash, lent.sug], [NAMED_SCREENS[0].q, `${namesOf(NAMED_SCREENS[0].q).length} of ${WORLD.u.n} names`, "", []], "one that is picked is typed and previewed, and nothing is kept yet");
+  await page.keyboard.press("Escape");
+  b.same((await stateOf(page)).words, "", "Escape lets it go");
   await page.keyboard.type("iv rank under 40, no report in 21, energy or tech");
   await quiet(page);
   const typing = await stateOf(page), text = "IV percentile under 40, No report within 21 sessions, Energy or Technology";
@@ -569,7 +578,7 @@ async function scatter(browser, o) {
 
 async function menus(browser, o) {
   const b = book(), s = await openScreen(browser, { ...o, world: WORLD, size: DESK, hash: "q=Energy&sort=si:-1" }), { page } = s;
-  await s.ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: "https://screen.test" });
+  const clip = await s.ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: "https://screen.test" }).then(() => true, () => false);
   const open = () => page.evaluate(() => { const p = document.getElementById("fxPop"); return Boolean(p) && p.matches(":popover-open"); });
   const rows = () => page.evaluate(() => [...document.querySelectorAll("#fxPop .sc-row")].map((r) => [r.querySelector("b").textContent, r.querySelector("em") ? r.querySelector("em").textContent : null]));
   const held = () => page.evaluate(() => navigator.clipboard.readText());
@@ -587,9 +596,11 @@ async function menus(browser, o) {
   await page.goBack();
   await counted(page, namesOf("Energy").length, b.bad, "the screen before it");
   const copy = async (at) => { await page.click("#scCopy"); await page.click(`#fxPop .sc-row >> nth=${at}`); await quiet(page); return held(); };
-  b.same(await copy(0), await page.evaluate(() => location.href), "Copy gives the address");
-  b.same(await copy(1), namesOf("Energy", [{ k: "si", d: -1 }]).join(", "), "the tickers in the table's order");
-  b.same(await copy(2), "Energy", "and the question in words");
+  if (clip) {
+    b.same(await copy(0), await page.evaluate(() => location.href), "Copy gives the address");
+    b.same(await copy(1), namesOf("Energy", [{ k: "si", d: -1 }]).join(", "), "the tickers in the table's order");
+    b.same(await copy(2), "Energy", "and the question in words");
+  }
   await page.click(".sc-id .ui-info");
   await quiet(page);
   b.must((await open()) && (await page.evaluate(() => document.getElementById("fxPop").textContent)).includes("Grey bars are every name"), "the info button says how to read it");
@@ -805,6 +816,7 @@ async function fit(browser, o, { sizes = [[2560, 1440], [1920, 1080], [1440, 820
       return [...new Set(out)].slice(0, 8);
     }, [CLIP_OK, Boolean(hash)]);
     b.same(await look(), [], name);
+    if (size[0] >= 2000) b.same(faultsOf(await page.evaluate(wideRead, { modules: MODULES, gutter: GUTTER })), [], `${name}: the site's audit of a wide screen finds nothing`);
     const beside = () => page.evaluate(() => { const m = document.querySelector(".flows-main"), c = getComputedStyle(m), room = m.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight), on = Boolean(document.getElementById("scPeek").offsetWidth); return [on, innerWidth >= 1360 && room >= 1040, Math.round(room)]; });
     const [on, due, room] = await beside();
     b.must(on === due, `${name}: the peek stands beside the table only where there is room, ${room} px`);

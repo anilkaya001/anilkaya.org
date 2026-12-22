@@ -140,7 +140,7 @@
   let chipped = "", laid = "", known = [];
   const strip = $("scChips"), wipe = h("button", { type: "button", class: "sc-link sc-clear", hidden: "", onclick: () => clear() }, "Clear");
   strip.after(wipe);
-  const edges = () => { const x = strip.scrollLeft, end = strip.scrollWidth - strip.clientWidth, more = (x > 1 ? "l" : "") + (x < end - 1 ? "r" : ""); if (more) strip.dataset.more = more; else delete strip.dataset.more; };
+  const edges = () => { const x = strip.scrollLeft, end = strip.scrollWidth - strip.clientWidth, more = (x > 1 ? "l" : "") + (x < end - 1 ? "r" : ""); if ((strip.dataset.more || "") === more) return; if (more) strip.dataset.more = more; else delete strip.dataset.more; };
   strip.addEventListener("scroll", edges, { passive: true });
   strip.addEventListener("wheel", (e) => { if (strip.scrollWidth <= strip.clientWidth || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return; e.preventDefault(); strip.scrollLeft += e.deltaY; }, { passive: false });
   new ResizeObserver(edges).observe(strip);
@@ -304,8 +304,12 @@
         out.push({ text: s.text, hint: s.k ? K.measureOf(s.k).sub : s.kind === "sector" ? "sector" : "", more: Boolean(s.k) });
       }
     }
+    unfold(out.map((o) => ({ ...o, at: tail.at })));
+  }
+  const teach = () => { if (ctx.S && !$("scQ").value && list.hidden) unfold(K.NAMED_SCREENS.map((s) => ({ text: s.q, hint: s.name, at: 0 }))); };
+  function unfold(out) {
     if (!out.length) { shut(); return; }
-    options = out.map((o) => ({ ...o, at: tail.at }));
+    options = out;
     picked = -1;
     list.hidden = false;
     list.replaceChildren(...options.map((o, j) => {
@@ -333,6 +337,7 @@
   function show(i) { ask(true); waits.push(() => { focus(i); table.reveal(i); if (!beside) peek(true); }); }
 
   $("scQ").addEventListener("input", typed);
+  $("scQ").addEventListener("click", teach);
   $("scQ").addEventListener("focus", () => { if ($("scQ").value) typed(); });
   $("scQ").addEventListener("blur", () => { shut(); if ($("scQ").value && state.draft.length) { settleDraft(); commit(); } });
   $("scQ").addEventListener("keydown", (e) => {
@@ -356,6 +361,7 @@
     if (t && t.closest("input, textarea, select, [contenteditable]")) return;
     e.preventDefault();
     $("scQ").focus();
+    teach();
   });
 
   const parseSort = (text) => String(text || "").split(",").map((x) => x.split(":")).filter(([k, d]) => (K.measureOf(k) || Object.hasOwn(FIELDS, k)) && (d === "1" || d === "-1")).slice(0, 4).map(([k, d]) => ({ k, d: Number(d) }));
