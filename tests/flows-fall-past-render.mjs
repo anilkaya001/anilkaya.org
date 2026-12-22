@@ -345,7 +345,7 @@ try {
 
   {
     const w = await world(browser, { viewport: { width: 1440, height: 820 }, days: { v: 1, days: [] } });
-    await w.page.waitForFunction(() => document.getElementById("wf").dataset.source === "none", null, { timeout: 8000 });
+    await w.page.waitForFunction(() => document.getElementById("wf").dataset.source === "none" && !/^Connecting/.test(document.getElementById("wfSay").textContent), null, { timeout: 15000 });
     const e = await w.page.evaluate(() => ({ say: document.getElementById("wfSay").textContent, hero: getComputedStyle(document.getElementById("wfHero")).display, days: document.getElementById("wfDays").hidden }));
     deep(e, { say: "The live rail is not open to this account.", hero: "none", days: true }, "EMPTY: with no stored session and no rail the page says why and draws no empty picture");
     await w.ctx.close();

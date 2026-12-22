@@ -336,7 +336,7 @@ async function battery(browser, served = {}) {
   } else want(false, "norms");
 
   want(!(await page.$("#wfFreeze")), "freeze");
-  await page.hover("#wfList");
+  await page.hover("#wfList", { timeout: 6000 }).catch(() => want(false, "freeze"));
   R.now = LATE + 5000;
   const frozen = W.printOf({ id: "late-2", t: W.NAMES[3], at: LATE + 4500, right: "c", strike: 120, spot: 100, oi: 150, size: 2000, price: 0.9, vol: 2600, dte: 9, delta: 0.3, sweep: true, bid: 0.8, ask: 0.9, iv: 0.5 });
   const held = w.book.add(frozen);
@@ -413,7 +413,7 @@ const PLANTS = [
   { id: "arrivals-unmarked", why: "arrival", t: [["        S.born.set(r.id, at);\n", ""]] },
   { id: "lag-reversed", why: "lag", t: [["S.lag.push(change.at - r.ts);", "S.lag.push(r.ts - change.at);"]] },
   { id: "side-filter-ignored", why: "filters", t: [["    if (f.right && row.r !== f.right) return false;\n", ""]] },
-  { id: "sentence-counts-the-flagged", why: "sentence", t: [["const passed = F.int(f.rows[f.rows.length - 1].n), strong = lv.strong", "const passed = F.int(f.rows[f.rows.length - 1].n), strong = lv.flag"]] },
+  { id: "sentence-counts-the-flagged", why: "sentence", t: [["strong = lv.strong ? F.int(lv.strong.n) : null", "strong = lv.flag ? F.int(lv.flag.n) : null"]] },
   { id: "every-cluster-lit", why: "lights", t: [["cascade: cascadeOf(src), clusters: src.clusters.filter((c) => c.s >= STRONG_AT), none })", "cascade: cascadeOf(src), clusters: src.clusters.slice(1).filter((c) => c.s >= STRONG_AT), none })"]] },
   { id: "funnel-gate-dropped", why: "funnel", t: [["    [\"duplicate\", \"Seen before\"],\n", ""]] },
   { id: "flagged-without-strong", why: "strip", t: [["{ n: lv.flag.n + lv.strong.n, pc: lv.flag.pc + lv.strong.pc }", "{ n: lv.flag.n, pc: lv.flag.pc }"]] },
@@ -461,12 +461,13 @@ const PLANTS = [
   { id: "keys-dead", why: "keys", t: [["      if (e.key !== \"ArrowDown\" && e.key !== \"ArrowUp\" && e.key !== \"Home\" && e.key !== \"End\") return;", "      return;"]] },
 ];
 
-const mine = PLANTS.filter((_, k) => k % PART.n === PART.i - 1);
+const only = process.env.WF_PLANT ? new RegExp(process.env.WF_PLANT) : null;
+const mine = PLANTS.filter((p, k) => k % PART.n === PART.i - 1 && (!only || only.test(p.id)));
 const browser = await chromium.launch(process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {});
 try {
-  eq(await battery(browser), [], "THE SHIPPED PAGE passes every probe: order, fit, count, segments, levels, premium, side, strip, notes, funnel, filters, detail, text, fda, news, arrival, announce, lag, freeze, keys, closed, off and link");
+  if (!only) eq(await battery(browser), [], "THE SHIPPED PAGE passes every probe: order, fit, count, segments, levels, premium, side, strip, notes, funnel, filters, detail, text, fda, news, arrival, announce, lag, freeze, keys, closed, off and link");
 
-  for (const [width, height] of PART.i === 1 ? [[1440, 820], [1024, 768], [390, 844], [320, 640]] : []) {
+  for (const [width, height] of PART.i === 1 && !only ? [[1440, 820], [1024, 768], [390, 844], [320, 640]] : []) {
     const w = world();
     const o = await W.openWaterfall(browser, { viewport: { width, height }, rows: w.rows, meta: w.meta });
     await o.page.waitForFunction(() => document.querySelectorAll("#wfList .wf-r").length > 0, null, { timeout: 15000 });
@@ -514,15 +515,18 @@ try {
     await o.ctx.close();
   }
 
+  const missed = [];
   for (const p of mine) {
     let body = SRC;
     for (const [a, b] of p.t) {
       assert.equal(body.split(a).length, 2, `planted ${p.id}: its anchor is in the page script exactly once`);
       body = body.replace(a, b);
     }
-    const bad = await battery(browser, { [SERVED]: body });
-    ok(bad.includes(p.why), `PLANTED WRONG BUILD ${p.id} is caught by the ${p.why} probe (failed: ${bad.join(", ") || "none"})`);
+    const bad = await battery(browser, { [SERVED]: body }).catch((e) => ["threw: " + String(e && e.message).split("\n")[0]]);
+    checks++;
+    if (!bad.includes(p.why)) missed.push(`${p.id} slips past the ${p.why} probe (failed: ${bad.join(", ") || "none"})`);
   }
+  eq(missed, [], "EVERY PLANTED WRONG BUILD is caught by its own probe");
 } finally {
   await browser.close();
 }

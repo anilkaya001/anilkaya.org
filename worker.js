@@ -53,6 +53,7 @@ import { flowsIdentityRows, keepsOwnCache } from "./server/routes/flows-identity
 import { flowsLedgerRows, ledgerReader } from "./server/routes/flows-ledger.js";
 import { flowsRotationRows } from "./server/routes/flows-rotation.js";
 import { flowsClosesRows } from "./server/routes/flows-closes.js";
+import { flowsPayoffsRows } from "./server/routes/flows-payoffs.js";
 import { flowsFallRows } from "./server/routes/flows-fall.js";
 import { flowsPushRows } from "./server/routes/flows-push.js";
 import { fallDayTick, readFallDayDoc, readFallDays, readFallRepeat } from "./server/fall-day.js";
@@ -3506,6 +3507,7 @@ flowsVoldeskRows({ store: FLOWS_STORE, isOwner: (env, username) => rtIsOwner(rtS
 flowsLedgerRows({ store: FLOWS_STORE, ensureFlowsTables, readLiveRows: FLOWS_LIVE.readLiveRows, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
 flowsRotationRows({ store: FLOWS_STORE, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
 flowsClosesRows({ store: FLOWS_STORE }),
+flowsPayoffsRows({ store: FLOWS_STORE }),
 flowsFallRows({ ensureFlowsTables, readRepeat: readFallRepeat, readDays: readFallDays, readDay: async (env, d) => withOutcomes(env, await readFallDayDoc(env, d)), readRecord: readFallRecord, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
 flowsPushRows({ isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
 flowsMeRows({ store: MEMBER_STORE, flowsStore: FLOWS_STORE, readLiveRows: FLOWS_LIVE.readLiveRows, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),

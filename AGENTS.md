@@ -1515,7 +1515,7 @@ string and run fine, and a suite can need a server without naming it. Each
 entry below was run and timed.
 
 <!-- gen:suites-local -->
-`tests/suites/` registers 359 suites: 273 that need only Node (N), 72 that also
+`tests/suites/` registers 363 suites: 277 that need only Node (N), 72 that also
 need Playwright's Chromium (C) and 14 that boot workerd (W). The class is derived from
 each suite's import closure, so this list cannot drift from it. A name is the
 `test:<name>` script in `tests/package.json`: run one with `npm run test:<name>` or
@@ -1561,23 +1561,24 @@ flows-net-map-render      flows-neuron              flows-neuron-night        fl
 flows-neuron-screen       flows-news                flows-night-render        flows-nn-render
 flows-now-render          flows-optics              flows-oracle              flows-oracle-core
 flows-oracle-fall-render  flows-oracle-home-render  flows-oracle-live         flows-oracle-render
-flows-oracle-restore-render flows-overlay             flows-payload-shape       flows-permits
-flows-pipeline-chaos      flows-pipeline-mutants    flows-plan-facts          flows-political
-flows-political-render    flows-popout-render       flows-pos-firstpaint      flows-pos-leaves
-flows-pos-nightly         flows-pos-plan            flows-pos-render          flows-pos-route
-flows-pos-switch          flows-positioning         flows-preclose            flows-premium-rank
-flows-private-render      flows-probe               flows-public              flows-pulse
-flows-push                flows-quant               flows-quant-audit         flows-quant-card
-flows-read-failures       flows-readers             flows-reading             flows-reading-slots
-flows-reading-terminal    flows-reading-worker      flows-reads               flows-ready
-flows-rebuild             flows-record              flows-registry-contract   flows-relations
-flows-relations-daily-render flows-relations-render    flows-release             flows-reports
-flows-rotation            flows-rotation-flow       flows-rotation-render     flows-round
-flows-rt                  flows-rt-fall             flows-rt-gamma            flows-rt-netflow
-flows-rt-prints           flows-scores              flows-sfc                 flows-sfc-render
-flows-sfc-route           flows-sfc-view            flows-sides               flows-sign
-flows-skyline-render      flows-smile-floor         flows-snow                flows-snow-render
-flows-starts              flows-stats               flows-stock               flows-sweep
+flows-oracle-restore-render flows-overlay             flows-payload-shape       flows-payoffs
+flows-permits             flows-pipeline-chaos      flows-pipeline-mutants    flows-plan-facts
+flows-political           flows-political-render    flows-popout-render       flows-pos-firstpaint
+flows-pos-leaves          flows-pos-nightly         flows-pos-plan            flows-pos-render
+flows-pos-route           flows-pos-switch          flows-positioning         flows-preclose
+flows-premium-rank        flows-private-render      flows-probe               flows-public
+flows-pulse               flows-push                flows-quant               flows-quant-audit
+flows-quant-card          flows-read-failures       flows-readers             flows-reading
+flows-reading-slots       flows-reading-terminal    flows-reading-worker      flows-reads
+flows-ready               flows-rebuild             flows-record              flows-registry-contract
+flows-relations           flows-relations-daily-render flows-relations-render    flows-release
+flows-reports             flows-rotation            flows-rotation-flow       flows-rotation-render
+flows-round               flows-rt                  flows-rt-fall             flows-rt-gamma
+flows-rt-netflow          flows-rt-prints           flows-scores              flows-sfc
+flows-sfc-render          flows-sfc-route           flows-sfc-view            flows-sides
+flows-sign                flows-skyline-render      flows-smile-floor         flows-snow
+flows-snow-render         flows-starts              flows-stats               flows-stock
+flows-strategy-render-a   flows-strategy-render-b   flows-strategy-render-c   flows-sweep
 flows-tape-stats          flows-targets             flows-tide-daily          flows-tide-later-render
 flows-time                flows-transport           flows-truth               flows-universe
 flows-unusual             flows-variation           flows-vendor-budget       flows-vendor-extras

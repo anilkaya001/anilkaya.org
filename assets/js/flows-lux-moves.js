@@ -63,56 +63,12 @@
   const UI = window.FlowsUI, L = UI && UI.lux;
   if (!L || UI.movesScene) return;
   const { h, s, F } = UI;
-  const { f1, hue, ink, rgba, beam, stage, svgIn, fade, nextId } = L;
-  const TONE = Object.freeze({ up: ["--up", "--up-hot"], down: ["--down", "--down-hot"], flat: ["--white", "--white-hot"] });
+  const { f1, hue, beam, stage, svgIn, fade, nextId, sheet, light } = L;
   const toneOf = (z) => (z > 0 ? "up" : z < 0 ? "down" : "flat");
   const minus = (v) => String(v).replace("-", "\u2212");
 
-  const SPRITES = new Map();
-  function sprite(tone) {
-    const [a, b] = TONE[tone].map(ink), key = tone + a + b;
-    if (SPRITES.has(key)) return SPRITES.get(key);
-    const cv = document.createElement("canvas"), n = 104, g = cv.getContext("2d");
-    cv.width = cv.height = n;
-    const f = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2);
-    f.addColorStop(0, rgba(b, 1));
-    f.addColorStop(0.2, rgba(b, 0.96));
-    f.addColorStop(0.34, rgba(a, 0.92));
-    f.addColorStop(0.4, rgba(a, 0.3));
-    f.addColorStop(0.66, rgba(a, 0.09));
-    f.addColorStop(1, rgba(a, 0));
-    g.fillStyle = f;
-    g.fillRect(0, 0, n, n);
-    SPRITES.set(key, cv);
-    return cv;
-  }
-
-  function sheet(host, W, H) {
-    const dpr = Math.min(3, window.devicePixelRatio || 1), cv = h("canvas", { class: "lx-cv", width: Math.round(W * dpr), height: Math.round(H * dpr), "aria-hidden": "true" });
-    host.append(cv);
-    const g = cv.getContext("2d");
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    return g;
-  }
-
   function lights(g, list, base, p, top) {
-    g.globalCompositeOperation = "lighter";
-    for (const l of list) {
-      const { q } = l, tone = toneOf(q.z), r = coreOf(q.cap, top, p), y = base - l.y, k = (0.3 + 0.7 * Math.min(1, Math.abs(q.z) / 2.2)) * (q.lit === false ? 0.13 : 1);
-      g.globalAlpha = k;
-      if (q.event) {
-        g.strokeStyle = rgba(ink(TONE[tone][1]), 1);
-        g.lineWidth = Math.max(0.9, r * 0.3);
-        g.beginPath();
-        g.arc(l.x, y, r * 0.98, 0, 2 * Math.PI);
-        g.stroke();
-      } else {
-        const R = r * 2.9;
-        g.drawImage(sprite(tone), l.x - R, y - R, 2 * R, 2 * R);
-      }
-    }
-    g.globalAlpha = 1;
-    g.globalCompositeOperation = "source-over";
+    for (const l of list) light(g, l.x, base - l.y, coreOf(l.q.cap, top, p), { tone: toneOf(l.q.z), hollow: l.q.event, k: (0.3 + 0.7 * Math.min(1, Math.abs(l.q.z) / 2.2)) * (l.q.lit === false ? 0.13 : 1) });
   }
 
   const pen = document.createElement("canvas").getContext("2d");
@@ -264,7 +220,8 @@
       const to = { ArrowRight: from + 1, ArrowUp: from + 1, ArrowLeft: from - 1, ArrowDown: from - 1, PageUp: from + 10, PageDown: from - 10, Home: 0, End: last }[e.key];
       if (to !== undefined) { e.preventDefault(); look(order[hold(to, 0, last)].id); return; }
       if (e.key === "Escape" && S.at) { e.stopPropagation(); look(null); return; }
-      if ((e.key === "Enter" || e.key === " ") && S.at && o.pick) { e.preventDefault(); o.pick(S.at); }
+      const at = S.at || (order.some((l) => l.id === S.sel) ? S.sel : null);
+      if ((e.key === "Enter" || e.key === " ") && at && o.pick) { e.preventDefault(); o.pick(at); }
     });
     host.addEventListener("focusout", () => look(null));
 

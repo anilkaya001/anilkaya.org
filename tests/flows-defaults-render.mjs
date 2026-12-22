@@ -75,28 +75,25 @@ try {
         if (body === null) return route.fulfill({ status: 404, body: "" });
         return route.fulfill({ contentType: MIME[u.pathname.split(".").pop()] || "application/octet-stream", body });
       }
-      return route.fulfill({ contentType: "text/html; charset=utf-8", body: pages.strategyPage({ username: "tester" }) });
+      return route.fulfill({ contentType: "text/html; charset=utf-8", body: pages.designShell(pages.strategyPage({ username: "tester" }), true) });
     });
     await page.goto("https://x.test/flows/strategy/", { waitUntil: "domcontentloaded" });
     await page.waitForTimeout(1500);
-    const before = asked.length;
-    const button = await page.$(".dk-suggest");
-    const label = button ? (await button.textContent()).trim() : null;
-    if (button) { await button.click(); await page.waitForTimeout(1200); }
-    const url = page.url();
+    const say = await page.textContent("#sgSay"), url = page.url();
+    await page.fill("#sgTicker", "nvda");
+    await page.click(".sg-load");
+    await page.waitForTimeout(900);
+    const after = asked.slice(), note = await page.textContent("#sgNote"), at = page.url();
     await page.close();
-    return { asked, url, before, label };
+    return { say, url, after, note, at };
   };
-  const withBoard = await strategy(boardApi);
-  eq(withBoard.label, "Try NVDA", "THE STRATEGY LAB OPENED WITH NO SYMBOL OFFERS THE TOP BULLISH NAME as a button");
-  eq(withBoard.before, 0, "and asks for no context until it is pressed");
-  eq(withBoard.asked[0], "NVDA", "pressing it makes the first context request, for the board's first row");
-  ok(/t=NVDA/.test(withBoard.url), "and records it in the address");
-  const without = await strategy(() => null);
-  eq(without.asked.length, 0, "with no board published it asks for nothing");
-  eq(without.label, null, "and offers no button");
+  const bare = await strategy(boardApi);
+  eq(bare.say, "Tonight's ideas are not published yet.", "THE STRATEGY PAGE OPENED WITH NO SYMBOL stands on the night's stored ideas, and says so where there are none, instead of proposing a name");
+  ok(!/[?#]/.test(bare.url), "with nothing added to the address");
+  eq(bare.after.join(","), "NVDA", "the feed is asked once, for the symbol the reader enters and only then");
+  ok(/NVDA/.test(bare.note) && /t=NVDA/.test(bare.at), "a book that cannot be read is said by name, and the address keeps the symbol: " + bare.note);
 } finally {
   await browser.close();
 }
 
-console.log(`✓ flows-defaults-render: ${checks} assertions — the premium desk and the strategy lab opened with no symbol take the top bullish board name, keep a symbol that is already in the address, invent nothing when no board is published, and the empty desk fits one screen on a phone`);
+console.log(`✓ flows-defaults-render: ${checks} assertions — the premium desk opened with no symbol offers the top bullish board name, keeps a symbol that is already in the address and invents nothing when no board is published; the strategy page opens on the stored ideas and asks the feed only for a symbol the reader enters, and the empty desk fits one screen on a phone`);

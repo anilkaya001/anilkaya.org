@@ -1,4 +1,6 @@
-.flows-body[data-flows-page="waterfall"] .flows-main { padding-bottom: 12px; }
+@media (min-width: 900px) {
+  .flows-body[data-flows-page="waterfall"] .flows-main { padding-bottom: 12px; }
+}
 .flows-body[data-flows-page="waterfall"] .flows-main > * { max-width: none; }
 .flows-body[data-flows-page="waterfall"] .flows-main > .visually-hidden { width: 1px; max-width: 1px; margin: -1px; }
 .wf { min-width: 0; font-variant-numeric: tabular-nums; }

@@ -47,6 +47,7 @@ export const FIRST_READS = Object.freeze({
   watch: reads("board?side=watch", "scoretrack"),
   market: reads("flowalerts", "market", "sectors", "movers", "pulse", "board?side=long", "board?side=short", "regime", "universe", "lk?k=market,breadth,vol,strips"),
   moves: reads("universe?cols=t,sec,chg,iv30p,sig,f2,f3,ed,rd,mcap"),
+  strategy: reads("payoffs"),
   ticker: reads("card?t={t}", "summary?t={t}", "card-x?t={t}", "hist?t={t}"),
 });
 const early = (key) => (FIRST_READS[key] ? `<script id="fxEarly" src="${v("/assets/js/flows-early.js")}" data-reads="${FIRST_READS[key].join(" ")}"></script>\n` : "");
@@ -1827,117 +1828,94 @@ export function politicalPage({ username = "", layers = false } = {}) {
 export function strategyPage({ username = "" } = {}) {
   return flowsDocument({
     title: "Strategy",
-    description: "Price any listed option structure on the smile, with the same engine as the server.",
-    active: "strategy", username, chrome: false, chart: true,
-    styles: ["/assets/css/flows-tools.css"],
-    scripts: ["/assets/js/flows-quant.bundle.js", "/assets/js/flows-strategy.js"],
+    description: "Tonight's structures and any you build, drawn as profit and loss over the outcomes the options and the name's own model expect.",
+    active: "strategy", username, chrome: false, first: "strategy",
+    styles: ["/assets/css/flows-strategy.css"],
+    scripts: ["/assets/js/flows-quant.bundle.js", "/assets/js/flows-lux-payoff.js", "/assets/js/flows-strategy.js"],
     body: `
-  <div class="tl" id="sgMain">
-    <header class="tl-hero" id="sgHero" data-fx-hero>
-      <div class="tl-id">
-        <h1 class="tl-t"><span id="sgTitle" data-fx-title>Strategy</span><span class="tl-sub" id="sgSub"></span></h1>
-        <div class="tl-px" id="sgPx"></div>
+  <p class="visually-hidden" id="sgStatus" role="status">Reading tonight's ideas.</p>
+  <div class="sg" id="sgMain" data-mode="ideas" data-empty="1">
+    <div class="sg-title" data-fx-hero>
+      <h1 id="sgTitle" data-fx-title>Strategy</h1>
+      <div class="sg-views" id="sgViews"></div>
+      <span class="sg-stamp" id="sgStamp"></span>
+      <div class="sg-tools">
+        <form class="sg-find" id="sgEntry" role="search" autocomplete="off" action="/flows/strategy/" method="get">
+          <label class="visually-hidden" for="sgTicker">Symbol</label>
+          <input id="sgTicker" name="t" type="text" inputmode="latin" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Symbol" enterkeyhint="go" maxlength="10">
+          <button type="submit" class="sg-load">Load</button>
+        </form>
+        <button type="button" class="lx-ib" id="sgInfo" aria-label="How to read this page" title="How to read this page" aria-haspopup="dialog">${glyph("info")}</button>
       </div>
-      <form class="tl-find" id="sgEntry" role="search" autocomplete="off" action="/flows/strategy/" method="get">
-        <label class="visually-hidden" for="sgTicker">Symbol</label>
-        ${glyph("search")}
-        <input id="sgTicker" name="t" type="text" inputmode="latin" autocapitalize="characters" autocorrect="off"
-               spellcheck="false" placeholder="Symbol" enterkeyhint="go">
-        <button type="submit" class="sg-load">Load</button>
-      </form>
-    </header>
-    <p class="visually-hidden" id="sgStatus" role="status">Enter a symbol to begin.</p>
-    <section class="ui-card tl-build" id="sgPick" aria-labelledby="sgPickH" hidden>
-      <h2 class="visually-hidden" id="sgPickH">Structure and expiry</h2>
+    </div>
+    <div class="sg-lead">
+      <p class="sg-say" id="sgSay">Reading tonight's ideas.</p>
+      <dl class="sg-facts" id="sgFacts"></dl>
+    </div>
+    <p class="sg-note" id="sgNote" hidden></p>
+    <section class="ui-card ui-mod sg-pay" id="sgPay" aria-labelledby="sgPayT">
+      <header class="ui-mod-h"><h2 class="ui-mod-t" id="sgPayT">Payoff</h2><span class="lx-meta" id="sgPayM"></span><span class="sg-acts" id="sgActs"></span></header>
+      <div class="sg-stage">
+        <div class="sg-rail" id="sgRail" role="group" aria-label="Strikes" hidden></div>
+        <div class="sg-scene lx-plot" id="sgPayoff" tabindex="0" role="img" aria-label="Payoff"></div>
+      </div>
     </section>
-    <div class="ui-grid tl-grid" id="sgGrid"></div>
+    <section class="ui-card ui-mod sg-pick" id="sgPick" aria-labelledby="sgPickT">
+      <header class="ui-mod-h"><h2 class="ui-mod-t" id="sgPickT">Tonight's ideas</h2><span class="lx-meta" id="sgPickM"></span><span class="sg-right"><span id="sgDirC" hidden></span><button type="button" class="ui-more" id="sgAll" aria-haspopup="dialog" hidden>All</button></span></header>
+      <div class="sg-exp" id="sgExp" role="radiogroup" aria-label="Expiry" hidden></div>
+      <div class="sg-list" id="sgList"></div>
+      <div class="sg-tiles" id="sgTiles" role="radiogroup" aria-label="Structure" hidden></div>
+    </section>
+    <section class="ui-card ui-mod sg-pos" id="sgPos" aria-labelledby="sgPosT">
+      <header class="ui-mod-h"><h2 class="ui-mod-t" id="sgPosT">The position</h2><span class="lx-meta" id="sgPosM"></span><span class="sg-right"><span id="sgBasisC" hidden></span><button type="button" class="ui-more" id="sgMore" aria-haspopup="dialog" title="Every figure of this position">All figures</button></span></header>
+      <div class="sg-body" id="sgPosB"></div>
+    </section>
   </div>
   <section id="sgRefusePanel" hidden aria-labelledby="sgRefuseH">
-    <h2 id="sgRefuseH">What this page will not tell you</h2>
-    <dl class="sg-refuse">
+    <h2 id="sgRefuseH">What this page leaves out</h2>
+    <dl>
       <dt>Buying power reduction</dt>
-      <dd>Refused. It is a broker&#39;s number, not the market&#39;s: the same short put reduces buying power by
-        different amounts at two brokers on the same afternoon, and by different amounts again in a
-        portfolio-margin account. Nothing in the feed&#39;s specification mentions buying power, margin or
-        collateral anywhere in its 28,755 lines. The capital shown here is the maximum loss of a defined-risk
-        position, or the exchange&#39;s Reg-T minimum formula for an uncovered one, and it is labelled as such.</dd>
-      <dt>Conditional value at risk</dt>
-      <dd>Published only under the real-world law. A tail expectation is an average over a distribution; this page
-        takes it over the GARCH law the name&#39;s card publishes, at expiry, and prints nothing when no card
-        carries one. It never takes a tail over the risk-neutral density, which prices risk rather than
-        forecasting it.</dd>
+      <dd>It is a broker&#39;s number and differs between two brokers on one afternoon. Capital here is the most a defined
+        position can lose, or the exchange&#39;s minimum formula for an uncovered one, and says which.</dd>
+      <dt>A tail under the options&#39; own odds</dt>
+      <dd>The mean of the worst 5% is taken under the name&#39;s own model and is a dash when no card carries one. Option
+        prices weigh risk; they do not forecast it.</dd>
       <dt>Beta-weighted delta</dt>
-      <dd>Published, with its terms stated. It is not delta times beta. It is delta &#215; beta &#215; (this
-        stock&#39;s price &#247; the index&#39;s price), so it needs a reference index and that index&#39;s live
-        price, and it is a different number against a different index. When either is missing the reading is an
-        em dash, never a zero.</dd>
+      <dd>It is delta &#215; beta &#215; (this stock&#39;s price &#247; the index&#39;s price), so it needs a live index price.
+        Without one it is a dash, never a zero.</dd>
       <dt>A share leg</dt>
-      <dd>Offered. A covered call and a collar carry 100 shares per lot, valued at spot, so their payoff and their
-        capital include the stock.</dd>
+      <dd>A covered call and a collar carry 100 shares a lot at the price now, so their payoff and capital include the stock.</dd>
     </dl>
-    <p>The expiry line is model-free. At expiry an option is worth its intrinsic value, so the solid line is
-      arithmetic on the strikes, the premiums and the underlying: no volatility, no interest rate, no dividend
-      and no distribution. The maximum profit, the maximum loss and the breakevens are read off that line and are
-      exact to the quotes they were built from. A position with unbounded loss reports unbounded rather than a
-      large number, because there is no number there to report.</p>
-    <p>The today line re-prices every leg on this expiry&#39;s fitted smile with Black-76 against a put-call parity
-      forward, so the dividend is implied by the book rather than assumed, and the rate is the card&#39;s. It
-      holds the smile sticky in moneyness as spot moves. It is least accurate where the smile is extrapolated,
-      beyond the last quoted strike, and it is only as good as the fit grade beside it.</p>
-    <p>Options can lose their entire premium, and a short call&#39;s loss has no upper bound. This is a
-      calculator, not advice.</p>
   </section>
   <div id="sgCopy" hidden>
-      <p data-k="ctx-dash">An em dash for beta means the feed has none, never a beta of zero.</p>
-      <p data-k="ctx-earn">A contract that outlives an earnings report is a different trade at the same premium.</p>
-      <p data-k="about">Pick a name and a structure; the engine chooses each strike by delta on this expiry&#39;s fitted smile and prices the position exactly as the server does. Drag a strike and everything re-prices in the page.</p>
-      <p data-k="struct">Twenty-two structures from the engine&#39;s catalogue. Each chooses its expiry inside its own window of days to expiry and its strikes by forward delta on the fitted smile, snapped to a listed, two-sided strike.</p>
-      <p data-k="struct-risk">A tile marked with the slashed shield sells an option no other leg of it covers. Its capital is the exchange&#39;s Reg-T formula rather than a maximum loss, its grade is capped at 2, and a short call among its legs can lose without limit.</p>
-      <p data-k="struct-picks">Numbered tiles are the engine&#39;s own ranking on this expiry, by expected value under the real-world law per dollar of capital, among structures graded at least 1.</p>
-      <p data-k="struct-nopick">The engine ranked nothing on this expiry, so no tile is numbered.</p>
-      <p data-k="exp">Each chip is one listed expiry, with its calendar days to expiry from the session and a bar for how many contracts it lists. Chips inside the structure&#39;s window are underlined. The book is read one expiry at a time.</p>
-      <p data-k="exp-oi">The list came from open interest rather than the session&#39;s activity, so no expiry carries its contract count.</p>
-      <p data-k="payoff">Profit and loss per lot against the underlying. The white line is the payoff at expiry; the blue line is the position&#39;s value today on the fitted smile.</p>
-      <p data-k="payoff-exact">The expiry line is model-free and it is exact: at expiry an option is worth its intrinsic value, so nothing on that line needs a volatility, a rate or a distribution. Profit is above the zero rule and loss below it; the sign is carried by position, never by colour alone, and the green columns mark where the position ends in profit.</p>
-      <p data-k="payoff-today">The today line re-prices every leg on the fitted smile with Black-76 against a put-call parity forward, holding the smile sticky in moneyness as spot moves. It is least accurate where the smile is extrapolated, beyond the last quoted strike.</p>
-      <p data-k="payoff-pu">The position is net long calls, so its profit rises without limit as the underlying rises. There is no number there, so none is printed.</p>
-      <p data-k="payoff-lu">The position is net short calls. A share has no upper bound, so neither does this loss, which is why it is reported as unbounded and not as a large number.</p>
-      <p data-k="payoff-put">A share cannot trade below zero, so this loss is bounded: the &#39;unlimited downside&#39; often said of a naked short put is not what the arithmetic says.</p>
-      <p data-k="payoff-drag">Drag a strike handle, or focus it and use the arrow keys, to move a leg to the next listed strike with a two-sided quote. Everything on the page re-prices in the browser, with the same engine code the server runs.</p>
-      <p data-k="odds">The chance the position ends in profit at expiry, under the market&#39;s own risk-neutral density read off the smile (implied) and under the real-world law simulated from this name&#39;s GARCH model (real world). The gap between them is the edge the position carries if the model is right.</p>
-      <p data-k="odds-ev">Discounted expectation of the payoff under each law, less the position&#39;s cost at the chosen basis, per lot. Under the implied density a position bought at its model value is worth zero by construction, so a negative implied EV is the spread you pay to trade.</p>
-      <p data-k="odds-grade">The weakest of five parts: the smile fit, the legs&#39; liquidity, the real-world model, whether the edge keeps its sign under three laws, and how an earnings date inside the expiry is handled.</p>
-      <p data-k="greeks">Dollar greeks of the whole position per lot, from Black-Scholes at each leg&#39;s own smile volatility with the carry the parity forward implies. Theta and charm are per calendar day.</p>
-      <p data-k="greeks-bw">Withheld. It needs the position delta, this name&#39;s beta and a live price for the reference index, and at least one of those is absent. It is NOT delta times beta, so there is no cheaper version of it to print instead.</p>
-      <p data-k="greeks-ror">Expected value under the real-world law divided by the capital the position ties up: the engine&#39;s own ranking key.</p>
-      <p data-k="scen">Profit and loss per lot if spot moves by a multiple of the expiry&#39;s at-the-money sigma, at four points in time, with implied volatility shifted in parallel by the control above.</p>
-      <p data-k="scen-method">Every cell re-prices every leg on the fitted smile, sticky in moneyness, at the chosen basis. The ringed cell is today at spot with volatility unchanged, which equals the today line at spot.</p>
-      <p data-k="legs">One row per leg. Buy and Sell switch a leg&#39;s side, the stepper sets how many contracts, and editing any of these turns the structure into a custom position.</p>
-      <p data-k="legs-mid">Halfway between bid and ask; no one is obliged to trade there</p>
-      <p data-k="legs-fill">Mid plus a quarter of the spread, the engine&#39;s execution assumption</p>
-      <p data-k="legs-nat">The ask on every buy and the bid on every sell: what crossing the spread costs</p>
+      <p data-k="about">Ideas are the structures the engine kept tonight, one for each name, on the quotes stored with the name&#39;s card. Build reads a name&#39;s book now and lets you move every strike.</p>
+      <p data-k="pic">The thick line is profit or loss a lot at expiry. It is arithmetic on strikes and premiums, so it is exact to the quotes.</p>
+      <p data-k="lights">Each light is one outcome in 200 under the name&#39;s own model of its moves, green where the position gains. The pale curve holds as many outcomes as options priced.</p>
+      <p data-k="today">The dashed line is the position&#39;s value today, every leg priced again on the fitted smile. It is least sure beyond the last quoted strike.</p>
+      <p data-k="drag">In Build, drag a strike or focus it and use the arrow keys. It stops at listed strikes with a two-sided quote.</p>
+      <p data-k="rule">Best grade first, then the average outcome for each dollar at risk. The average is under the name&#39;s own model, at the fill.</p>
+      <p data-k="band">The bar shows how far that average moves when the model is changed. A bar that crosses zero has no settled sign.</p>
+      <p data-k="grade">The grade is the weakest of five parts: the smile&#39;s fit, the legs&#39; liquidity, the model, whether the edge keeps its sign, and how a report inside the expiry is handled.</p>
+      <p data-k="fill">Fill is the mid plus a quarter of the spread. Mid is halfway; natural is the ask on every buy and the bid on every sale.</p>
+      <p data-k="link">A link to a built position carries its contracts and never their prices, so tomorrow it reads the book again.</p>
+      <p data-k="not">Options can lose their whole premium, and a short call&#39;s loss has no upper bound. This is a calculator, not advice.</p>
+      <p data-k="payoff-pu">Net long calls, so its profit rises as long as the stock does. There is no number there to print.</p>
+      <p data-k="payoff-lu">Net short calls, and a share has no upper bound, so neither does this loss.</p>
+      <p data-k="greeks-bw">Beta-weighted delta needs this name&#39;s beta and a live index price, and at least one is absent.</p>
       <p data-k="no-legs">No listed strikes on {d} reach the deltas a {s} is built from.</p>
-      <p data-k="why-jade">These strikes no longer make a jade lizard: the credit does not cover the call spread&#39;s width, so the position carries upside risk the structure exists to remove.</p>
-      <p data-k="why-quote">A leg has no two-sided quote on the book the engine read, so the position has no mid to price from.</p>
-      <p data-k="ctx">every reading on this page is measured from. Re-loading the symbol re-reads it; picking another expiry does not, because a second read per pick would spend a shared feed quota to re-learn a number the page already holds and can date.</p>
-      <p data-k="exp-q">{n} of {m} contracts read at {d} carry a two-sided quote. Strike handles snap only to those.</p>
-      <p data-k="exp-cut">{w} of this expiry is CUT OFF: the provider caps a page at {n} contracts and this page reads {p} of them per side, so strikes beyond those are not listed here at all.</p>
-      <p data-k="exp-off">the provider returned belonged to a different expiry or option type and were dropped, so treat the strike list as incomplete.</p>
+      <p data-k="why-jade">The credit no longer covers the call spread&#39;s width, so these strikes do not make a jade lizard.</p>
+      <p data-k="why-quote">A leg has no two-sided quote on this book, so the position has no mid to price from.</p>
       <p data-k="no-back">No listed expiry sits in a {s}&#39;s back-month window behind {d}.</p>
-      <p data-k="st-fail">Nothing below was read — this is the request failing, not the market being quiet.</p>
-      <p data-k="st-list">the expiry list did not come back, so there is nothing to pick from. The price above was read; this one request was not.</p>
-      <p data-k="st-none">was read and lists no option expiries. That is a reading about the name, not a failure of this page.</p>
-      <p data-k="st-book">Nothing is priced because nothing was read, which is not the same as this expiry being empty.</p>
-      <p data-k="no-q">The engine bundle did not load, so nothing on the smile can be computed in this page.</p>
+      <p data-k="st-fail">The request failed; it says nothing about the market.</p>
+      <p data-k="st-list">the expiry list did not come back. The price was read; this one request was not.</p>
+      <p data-k="st-none">was read and lists no option expiries.</p>
+      <p data-k="st-book">Nothing is priced because nothing was read.</p>
       <p data-k="no-fit">No smile could be fitted to this expiry&#39;s quotes, so no leg can be priced on it.</p>
-      <p data-k="bad-read">did not come back. Nothing here is computed from a partial position.</p>
-      <p data-k="bad-gone">is no longer listed at that expiry. The contract was read for and is not in the book, so remove the leg.</p>
-      <p data-k="bad-quote">A position with one unpriced leg has an unknown cost, not a smaller one.</p>
-      <p data-k="law-none">no card with a GARCH law is published for {t} this session, so there is no real-world distribution to take a probability over</p>
-      <p data-k="pts">Profit and loss at expiry at each turning point; between two rows it is a straight line.</p>
-      <p data-k="bad-sym">That is not a symbol this page accepts: one to ten characters, starting with a letter.</p>
-      <p data-k="empty">No symbol yet. Enter one above and the lab reads its option book, fits the smile and prices the structure you pick on it.</p>
-      <p data-k="legs-link">A link to this page carries the legs as contracts with signed quantities and never their prices: a quote is a fact about a moment, and a link opened tomorrow re-reads the book.</p>
+      <p data-k="bad-read">did not come back, and a part of a position is never priced.</p>
+      <p data-k="bad-gone">is not in the book at that expiry any more, so remove the leg.</p>
+      <p data-k="bad-quote">With one leg unpriced the cost is unknown.</p>
+      <p data-k="bad-sym">That is not a symbol: one to ten characters, starting with a letter.</p>
+      <p data-k="empty">The page reads its book, fits the smile and prices the structure you pick.</p>
   </div>`,
   });
 }

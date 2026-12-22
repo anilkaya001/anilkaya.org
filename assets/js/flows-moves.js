@@ -257,7 +257,7 @@
   };
 
   const VIEWS = Object.freeze(["field", "scales", "sectors"]);
-  const S = { rows: null, known: new Map(), day: null, generatedAt: null, live: null, frozen: false, frozenAt: null, held: [], listHeld: false, dirty: false, model: null, sel: null, view: "field", dir: null, earn: false, sector: "", hit: [], geo: null, hz: null, ahead: null, rdOn: false, more: false };
+  const S = { rows: null, known: new Map(), day: null, generatedAt: null, live: null, frozen: false, frozenAt: null, held: [], listHeld: false, dirty: false, model: null, sel: null, view: "field", dir: null, earn: false, sector: "", hit: [], geo: null, hz: null, ahead: null, rdOn: false };
   const EARN_EVENT = Object.freeze({ reaction: true, unstated: true, after: true, ahead: true, clear: false, undated: false });
   const earn = (r, hz, j) => {
     const st = hz == null || !Number.isInteger(j) ? null : F.earn(r, hz, j);
@@ -396,7 +396,7 @@
     m.classList.toggle("is-read", Boolean(x));
     if (x && document.activeElement === $("mvField")) $("mvFieldSaid").textContent = text;
   }
-  const LEGEND = () => (NARROW.matches ? (S.view === "field" ? "the curve is what options priced" : S.view === "scales" ? "up: implied days" : "") : S.view === "scales" ? "typical days across, implied days up" : S.view === "sectors" ? "each light a name, each row a sector" : "a light a name, larger by market value" + (W ? "; hollow, a report within " + W.n + " sessions" : ""));
+  const LEGEND = () => (NARROW.matches ? (S.view === "field" ? (filtered() ? "" : "curve: what options priced") : S.view === "scales" ? "up: implied days" : "") : S.view === "scales" ? "typical days across, implied days up" : S.view === "sectors" ? "each light a name, each row a sector" : "a light a name, larger by market value" + (W ? "; hollow, a report within " + W.n + " sessions" : ""));
 
   function paintHero(M) {
     const v = S.view;
@@ -539,10 +539,10 @@
     const { cell, put, why } = T;
     const sided = (k, t, min, p, get, o = {}) => ({ k, t, min, p, by: (r) => (num(get(r)) === null ? null : Math.abs(get(r))), f: (n, r) => { const v = num(get(r)); put(n, v === null ? null : signed(v), v === null ? null : toneOf(dirOf(v))); why(n, v === null ? o.none : null); }, ...o });
     return [
-      { k: "i", t: "", min: 20, w: "20px", p: 6, f: (n, r, c) => put(n, String(c.i + 1)) },
+      { k: "i", t: "", min: all ? 32 : 20, w: all ? "32px" : "20px", p: 6, f: (n, r, c) => put(n, String(c.i + 1)) },
       cell.name({ min: 132, fr: 1.7 }),
       all ? null : cell.spark((r) => lineOf(r.t), { t: "42 sessions", p: 5, min: 84, fr: 1 }),
-      cell.day((r) => r.chg, { min: 52, f: (n, r) => put(n, pct(r.chg), toneOf(dirOf(r.chg))) }),
+      { k: "chg", t: "Day", min: 58, by: (r) => num(r.chg), f: (n, r) => put(n, pct(r.chg), toneOf(dirOf(r.chg))) },
       cell.implied((r) => ({ v: r.chg, im: r.iv / SQRT_YEAR }), { t: "In its implied day", min: 92, p: 3, w: "minmax(92px, 0.9fr)" }),
       { ...sided("m", "Implied days", 66, 0, (r) => r.m), said: "The move over the move options priced for one day" },
       sided("td", "Typical days", 66, 4, (r) => r.z, { none: "No typical day is published for this name.", said: "The move over the name's own ordinary daily move" }),
@@ -566,8 +566,7 @@
     $("mvNowH").textContent = S.earn ? "Around a report" : "Largest moves";
     note(rows.length ? "" : S.earn ? "No name matches that reports within " + sessionsText(S.hz) + "." : "No name matches the filters.");
     host.hidden = !rows.length;
-    if (NARROW.matches) host.style.height = rows.length ? 20 + 44 * Math.min(rows.length, S.more ? rows.length : 8) + "px" : "";
-    else host.style.height = "";
+    host.style.height = NARROW.matches && rows.length ? 20 + 44 * Math.min(rows.length, 8) + "px" : "";
     if (!T) {
       host.replaceChildren(...rows.slice(0, 12).map((x) => { const p = el("p", "mv-plain", nameSaid(x)); p.dataset.t = x.t; return p; }));
       return;
@@ -592,9 +591,10 @@
   }
 
   function openAll() {
-    if (NARROW.matches) { S.more = true; paintNames(); return; }
     const rows = lists(S.model).now, dlg = el("dialog", "mv-dlg tl-dlg is-wide mv-every"), box = el("div", "dg"), h2 = el("h2", "", (S.earn ? "Around a report, " : "Largest moves, ") + F.int(rows.length)), host = el("div", "mv-every-t tl-scroll"), x = el("div", "x"), close = el("button", "link", "Close");
     h2.id = "mvEveryT";
+    h2.tabIndex = -1;
+    h2.autofocus = true;
     dlg.id = "mvEvery";
     dlg.setAttribute("aria-labelledby", "mvEveryT");
     close.type = "button";
@@ -605,7 +605,7 @@
     dlg.addEventListener("close", () => dlg.remove());
     document.querySelector(".flows-main").append(dlg);
     dlg.showModal();
-    T.table(host, { label: "Every name in this list", cols: nameCols(true), key: (r) => r.t, sorts: true, scroll: true, said: nameSaid, pick: (r) => { dlg.close(); select(r.t, { now: true }); } }).set(rows);
+    T.table(host, { label: "Every name in this list", cols: nameCols(true), key: (r) => r.t, sorts: true, scroll: true, said: nameSaid, pick: (r) => { dlg.close(); select(r.t, { now: true, open: true }); } }).set(rows);
   }
 
   function wantCloses(rows) {
@@ -1011,7 +1011,7 @@
     S.seg = {
       view: seg($("mvView"), "Picture", [{ label: "Field" }, { label: "Two scales" }, { label: "Sectors" }], 0, (i) => setView(VIEWS[i])),
       dir: seg($("mvDir"), "Direction", [{ label: "Both", title: "Up and down" }, { label: "▲", title: "Up only" }, { label: "▼", title: "Down only" }], 0, (i) => { S.dir = [null, "up", "down"][i]; redraw(); }),
-      earn: seg($("mvEarn"), "Reports", [{ label: "No report", title: "Names with no report near" }, { label: "Report near", title: "Names with a report near, ranked apart" }], 0, (i) => { S.earn = i === 1; S.more = false; redraw(); }),
+      earn: seg($("mvEarn"), "Reports", [{ label: "No report", title: "Names with no report near" }, { label: "Report near", title: "Names with a report near, ranked apart" }], 0, (i) => { S.earn = i === 1; redraw(); }),
     };
     for (const b of $("mvDir").querySelectorAll("button")) b.setAttribute("aria-label", b.title);
     const plot = $("mvPlot");
@@ -1072,7 +1072,7 @@
     const again = () => { clearTimeout(rz); rz = setTimeout(() => { if (!S.model) return; if (S.view === "scales") drawPlot(); else if (S.view === "sectors") paintSectors(); paintNames(); delete $("mvDetail").dataset.key; renderSel(); }, 60); };
     const ro = new ResizeObserver(again);
     for (const id of ["mv", "mvPlot", "mvSec", "mvRail"]) ro.observe($(id));
-    NARROW.addEventListener("change", () => { if (!NARROW.matches && $("mvCardDlg").open) $("mvCardDlg").close(); S.more = false; again(); });
+    NARROW.addEventListener("change", () => { if (!NARROW.matches && $("mvCardDlg").open) $("mvCardDlg").close(); again(); });
   }
 
   function fail(kind, text, retry) {

@@ -381,6 +381,13 @@
     .lt-meter { corner-shape: superellipse(1.6); border-radius: 13px; }
     .lt-gauge { corner-shape: superellipse(1.6); border-radius: 9.1px; }
     .lt-bars-t { corner-shape: superellipse(1.6); border-radius: 6.5px; }
+    .sg-find { corner-shape: superellipse(1.6); border-radius: 13.52px; }
+    .sg-scene:focus-visible { corner-shape: superellipse(1.6); border-radius: 10.14px; }
+    .sg .sg-handle { corner-shape: superellipse(1.6); border-radius: 10.14px; }
+    .sg .sg-day { corner-shape: superellipse(1.6); border-radius: 10.14px; }
+    .sg .sg-tile { corner-shape: superellipse(1.6); border-radius: 10.14px; }
+    .sg .sg-leg button { corner-shape: superellipse(1.6); border-radius: 10.14px; }
+    .sg-heat td::before { corner-shape: superellipse(1.6); border-radius: 3.9px; }
     .fm-star { corner-shape: round; border-radius: var(--r-pill); }
     .ft-more { corner-shape: superellipse(1.25); border-radius: 1298.7px / 999px; }
     .ft-idea { corner-shape: superellipse(1.6); border-radius: 18.2px; }
@@ -1233,6 +1240,20 @@
     .lt-gauge { border-radius: 4.885px; --g2-k: initial; --g2-f: initial; }
     .lt-bars-t { border-radius: 3.4893px; --g2-k: initial; --g2-f: initial; }
     .lt-details summary:focus-visible { --g2-o: 2px; }
+    .sg-find { border-radius: 9.4349px; --g2-k: initial; --g2-f: initial; }
+    .sg-find:focus-within { --g2-o: 0px; }
+    .sg-scene:focus-visible { border-radius: 7.0762px; --g2-k: initial; --g2-f: initial; }
+    .sg-scene:focus-visible { --g2-o: 2px; }
+    .sg .sg-handle { border-radius: 7.0762px; --g2-k: initial; --g2-f: initial; }
+    .sg .sg-handle:focus-visible { --g2-o: 1px; }
+    .sg .sg-day { border-radius: 7.0762px; --g2-k: initial; --g2-f: initial; }
+    .sg .sg-day:focus-visible { --g2-o: -2px; }
+    .sg .sg-tile { border-radius: 7.0762px; --g2-k: initial; --g2-f: initial; }
+    .sg .sg-tile:focus-visible { --g2-o: -2px; }
+    .sg .sg-leg button { border-radius: 7.0762px; --g2-k: initial; --g2-f: initial; }
+    .sg .sg-leg button:focus-visible { --g2-o: -2px; }
+    .sg-heat td::before { border-radius: 2.7216px; --g2-k: initial; --g2-f: initial; }
+    .sg-heat .is-here { --g2-o: -1px; }
     .fm-star { border-radius: var(--r-pill); --g2-k: initial; --g2-f: initial; }
     .fm-star:focus-visible { --g2-o: 0px; }
     .ft-more { border-radius: 20.1975px / 15.5365px; --g2-k: initial; --g2-f: initial; }
@@ -1845,7 +1866,9 @@
       .sf-ph h2 { clip-path: inset(50%) !important; }
     }
     .st-dlg { --g2-k: initial !important; --g2-f: initial !important; }
+    .sg .sg-handle { --g2-k: initial !important; --g2-f: initial !important; }
     @media (pointer: coarse) {
+      .sg .sg-handle { --g2-k: initial !important; --g2-f: initial !important; }
       .ft-more { --g2-k: initial !important; --g2-f: initial !important; }
     }
     .ft-fam-t { --g2-k: initial !important; --g2-f: initial !important; }
