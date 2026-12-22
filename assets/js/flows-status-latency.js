@@ -136,7 +136,7 @@
     const cs = getComputedStyle(host);
     const gap = parseFloat(cs.rowGap) || 0;
     const room = Math.floor(host.clientHeight - (parseFloat(cs.paddingTop) || 0) - (parseFloat(cs.paddingBottom) || 0) - legend.offsetHeight - text.offsetHeight - 2 * gap - 8);
-    const height = Math.max(64, Math.min(360, room));
+    const height = Math.max(64, Math.min(760, room));
     fill($("stSessionTbl"), table("Tier 2 quote age by pass", ["Pass", "p50", "p90", "Largest"], t.map((_, i) => [labels[i], p50[i] === null ? DASH : span(p50[i] * 1000), p90[i] === null ? DASH : span(p90[i] * 1000), mx[i] === null ? DASH : span(mx[i] * 1000)])));
     const C = window.FlowsUI.chart;
     if (!C || typeof C.plot !== "function") {
