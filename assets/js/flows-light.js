@@ -248,7 +248,7 @@ void main() {
     function plain(t) {
       const g = canvas.getContext("2d");
       if (!g) return false;
-      const css = (c, a) => "rgba(" + c.map((v) => Math.round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055))).join(",") + "," + Math.max(0, Math.min(1, a)).toFixed(3) + ")";
+      const css = (c, a) => "rgba(" + c.map((v) => Math.round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055))).join(",") + "," + Math.max(0, Math.min(1, a)) + ")";
       g.setTransform(scale, 0, 0, scale, 0, 0);
       g.globalCompositeOperation = "source-over";
       g.fillStyle = css(dark, 1);

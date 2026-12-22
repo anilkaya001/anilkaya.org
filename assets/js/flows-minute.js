@@ -2,8 +2,8 @@
   "use strict";
 
   const UI = window.FlowsUI;
-  if (!UI || !UI.light || !UI.minuteArt || !UI.minuteModel || UI.minute) return;
-  const { h, s, F, glyph, light, minuteModel: MODEL, minuteArt: ART } = UI;
+  if (!UI || !UI.lux || !UI.light || !UI.minuteArt || !UI.minuteModel || UI.minute) return;
+  const { h, s, F, glyph, light, minuteModel: MODEL, minuteArt: ART, lux: { f1 } } = UI;
   const { TONE, STRIDE } = light;
   const REDUCED = matchMedia("(prefers-reduced-motion: reduce)");
   const HOLD_MS = 220, SWIPE = 72, SLIP = 10, LATE_MS = 2600;
@@ -139,8 +139,8 @@
       if (t.more) el.append(h("i", null, "+" + t.more));
       if (t.legend) for (const [tone, text] of t.legend) el.append(h("span", { class: "mn-key", "data-tone": tone }, text));
       if (t.text) el.append(t.text);
-      el.style.left = t.x.toFixed(1) + "px";
-      el.style.top = t.y.toFixed(1) + "px";
+      el.style.left = f1(t.x) + "px";
+      el.style.top = f1(t.y) + "px";
       S.el.tags.append(el);
       const wait = instant || REDUCED.matches ? 0 : t.wait === undefined ? 260 : t.wait;
       if (!wait) el.classList.add("is-on"); else { el.style.transitionDelay = wait + "ms"; requestAnimationFrame(() => { if (!el.dataset.gone) el.classList.add("is-on"); }); }
@@ -215,7 +215,7 @@
       S.t += dt;
       step();
       const at = S.t - S.base, T = S.plate.T;
-      if (S.fills[S.i]) S.fills[S.i].style.transform = "scaleX(" + Math.min(1, at / T).toFixed(4) + ")";
+      if (S.fills[S.i]) S.fills[S.i].style.transform = "scaleX(" + Math.min(1, at / T) + ")";
       if (!S.said && at >= (S.plate.say || 0)) { S.said = true; S.el.words.dataset.said = "1"; }
       const cnt = S.plate.beats[0].count;
       if (cnt && at < cnt.ms + 60) { const v = cnt.at(clampN((at - 150) / (cnt.ms - 150), 0, 1)); S.el.fig.textContent = MODEL.figureText({ ...S.sc.figure, v }); S.el.fig.dataset.tone = v > 0 ? "up" : v < 0 ? "down" : "white"; }
