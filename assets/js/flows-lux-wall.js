@@ -203,7 +203,7 @@
     return true;
   }
 
-  const held = { u: null };
+  const held = { u: null, with: new Map() };
   const screen = () => held.u || (held.u = get("/api/flows/universe"));
   const seat = (t) => screen().then((u) => seatOf(u, t));
   const panel = (d) => h("article", { class: "ftg-card lw-card", "aria-label": d.title }, h("div", { class: "ftg-ch" }, h("h3", null, d.title), h("span", { class: "ftg-sub" }, d.sub)), h("div", { class: "lw-list", role: "list" }, d.body));
@@ -217,7 +217,8 @@
   }
 
   async function partners(ticker) {
-    const r = await get("/api/flows/relations?t=" + encodeURIComponent(ticker)), list = r && r.status === "ok" && Array.isArray(r.partners) ? r.partners.filter((p) => p && typeof p.t === "string" && num(p.r) !== null) : [];
+    if (!held.with.has(ticker)) held.with.set(ticker, get("/api/flows/relations?t=" + encodeURIComponent(ticker)));
+    const r = await held.with.get(ticker), list = r && r.status === "ok" && Array.isArray(r.partners) ? r.partners.filter((p) => p && typeof p.t === "string" && num(p.r) !== null) : [];
     return list.length ? panel({ title: "Moves with", sub: "beyond the market", body: list.slice(0, 5).map((p) => h("a", { class: "lw-q", role: "listitem", href: href(p.t) }, h("span", null, p.t), h("span", { class: "lw-bar", "aria-hidden": "true", style: { "--w": clamp(Math.abs(p.r), 0, 1).toFixed(3) } }), h("b", null, F.px(p.r, 2)))) }) : null;
   }
 
@@ -225,7 +226,8 @@
     const [u, more] = await Promise.all([screen(), partners(card.ticker), styled]);
     if (!hosts.strip.isConnected) return false;
     const C = u && u.status === "ok" && u.sessionDate === card.sessionDate ? columns(u) : {};
-    const row = cells(card, C, M), list = deck(card, C, M).map(measures).concat(more ? [more] : []);
+    const T = UI.luxName.now(card), was = T ? T.was + " \u00b7 " : "";
+    const row = cells(card, C, M).map((c) => ({ ...c, was: Boolean(T), note: was + c.note })), list = deck(card, C, M).map(measures).concat(more ? [more] : []);
     UI.luxName.cells(hosts.strip, row, null, "Against every name in the screen");
     hosts.cards.replaceChildren(h("div", { class: "ftg-cards-in", style: { "--n": String(list.length || 1) } }, list));
     return row.length > 0;

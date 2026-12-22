@@ -410,7 +410,7 @@
     }
     A.load().then(() => {
       if (STATE.card !== card || !sub.isConnected) return;
-      sub.replaceChildren(...[heroName(card), kindTag(card)].filter(Boolean));
+      sub.replaceChildren(...[heroName(card), kindTag(card)].filter(Boolean)); sub.title = heroName(card);
     });
   }
 
@@ -421,7 +421,7 @@
     const pm = okOf(P.pricedMove) || {};
     $("ftHeroT").textContent = card.ticker;
     const sub = $("ftHeroSub");
-    sub.replaceChildren(...[heroName(card), kindTag(card)].filter(Boolean));
+    sub.replaceChildren(...[heroName(card), kindTag(card)].filter(Boolean)); sub.title = heroName(card);
     heroIdentity(card, sub);
     renderFlags(card);
     paintPrice(card, true);
@@ -912,6 +912,7 @@
   const nnLoad = () => { UI.defer("nn-orb", { when: "idle" }).then(() => { if (window.FlowsUI.nnOrb) window.FlowsUI.nnOrb.scan(); }); };
   const GLANCE = { mount: null, ready: false, focus: null, read: null, claims: [], idx: null, pop: null, popBtn: null, sheet: null, expiry: null, worlds: null };
   const SURF = { view: "price", api: null, load: null, tabs: null, seq: 0, pair: false };
+  const ONE = UI.luxName && typeof matchMedia === "function" ? matchMedia("(max-width: 899.98px)") : null;
   const ROOMY = document.body.dataset.design === "2" && typeof matchMedia === "function" ? matchMedia("(min-width: 2000px) and (min-height: 1100px)") : null;
   const RESPONSE = { api: null, load: null };
   const BARS = { api: null, load: null, host: null };
@@ -1107,7 +1108,7 @@
   function paintRail(read) {
     if (!railEl) return;
     closePop(false);
-    railEl.hidden = !STATE.glance || (SURF.view !== "price" && SURF.view !== "bars");
+    railEl.hidden = !railRoom(SURF.view);
     railEl.replaceChildren(nnEdge());
     GLANCE.focus = null;
     railEl.dataset.focus = "";
@@ -1298,6 +1299,8 @@
   const CHART_TITLES = { price: "Price, levels and the month ahead", surface: "Volatility surface and dealer gamma terrain", response: "Dealer gamma and price response", bars: "Price chart and indicators" };
   const linkedResponse = () => new URLSearchParams(location.search).get("chart") === "response";
 
+  const railRoom = (view) => Boolean(STATE.glance && (view === "price" || view === "bars" || (ONE && ONE.matches)));
+
   function setView(view) {
     const bars = Boolean($("ftBars")), home = bars ? "bars" : "price";
     if (view === "price" && bars) view = "bars";
@@ -1329,12 +1332,12 @@
     const range = $("ftGRange"), reset = $("ftGReset");
     if (range) range.hidden = view !== "price";
     if (reset) reset.hidden = view !== "surface" && !pair;
-    railEl.hidden = !STATE.glance || (view !== "price" && view !== "bars");
+    railEl.hidden = !railRoom(view);
     if (view === "surface" || pair) loadSurface();
     else { dropSurface(); b.replaceChildren(); }
     if (view === "response") loadResponse();
     if (view === "bars") loadBars();
-    if (view === "price" || view === "bars") fitClaims();
+    if (!railEl.hidden) fitClaims();
   }
 
   function paintTabs() {
@@ -1370,6 +1373,7 @@
     if (reset && !reset.firstChild) { reset.hidden = true; reset.append(h("button", { class: "ft-gbtn", type: "button", onclick: () => { if (SURF.api) SURF.api.reset(); } }, "Reset view")); }
     if (linked) setView(linked);
     else if (ROOMY) { setView(SURF.view); if (!ROOMY.onchange) ROOMY.onchange = () => setView(SURF.view); }
+    if (ONE && !ONE.onchange) ONE.onchange = () => { railEl.hidden = !railRoom(SURF.view); if (!railEl.hidden) fitClaims(); };
   }
 
   const BEHIND = "body > .flows-skip, #fxSide, #fxScrim, #fxBar, #flowsMain, #fxTabs, #askDock";
@@ -1445,7 +1449,7 @@
     const tabs = mods.map(([m, label], i) => h("button", { class: "ft-sheet-tab", type: "button", role: "tab", id: "ftTab" + i, "data-mod": m, "aria-selected": "false", tabindex: "-1" }, label));
     const head = h("div", { class: "ft-sheet-h", role: "tablist", "aria-label": "Open in place" }, tabs);
     const x = h("button", { class: "ft-sheet-x", type: "button", "aria-label": "Close" }, glyph("x"));
-    const bar = h("div", { class: "ft-sheet-h ft-sheet-top" }, h("div", { class: "ft-sheet-h", style: { flex: "1 1 0", minWidth: 0 } }, head), h("span", { class: "ft-sheet-k" }, "Esc"), x);
+    const bar = h("div", { class: "ft-sheet-h ft-sheet-top" }, h("div", { class: "ft-sheet-h ft-sheet-tabs", style: { flex: "1 1 0", minWidth: 0 } }, head), h("span", { class: "ft-sheet-k" }, "Esc"), x);
     const body = h("div", { class: "ft-sheet-b", role: "tabpanel" });
     const shell = h("section", { class: "ft-sheet", role: "dialog", "aria-modal": "true" }, bar, body);
     const main = $("flowsMain");
@@ -3319,6 +3323,7 @@
 
   async function showWall(o) {
     setGlance(false);
+    gridEl.hidden = true;
     heroEl.hidden = true;
     pickerEl.hidden = false;
     pickerEl.replaceChildren(h("header", { class: "lw-h" }, h("div", { class: "lw-t", id: "ftPickerT", role: "heading", "aria-level": "1" }, o.title), h("p", { class: "lw-say" }, o.why || "Loading the names.")));
@@ -3365,10 +3370,15 @@
     if (STATE.neuron && !STATE.neuron.loading) renderVerdict(card, STATE.neuron);
     paintFreshness(card);
     liteChart(card);
+    paintSeat(card);
+    STATE.first = false;
+  }
+
+  function paintSeat(card) {
+    if (!walled()) return;
     UI.defer("wall", { when: "now", el: $("ftGlanceCards"), label: "The screen\u2019s row" }).then(() => {
       if (STATE.card === card) return window.FlowsUI.luxWall.lite(card, { strip: $("ftChips"), cards: $("ftGlanceCards") });
     }).catch((e) => console.error("flows-ticker: the screen's row failed", e));
-    STATE.first = false;
   }
 
   function paintLite(card) {
@@ -3497,6 +3507,7 @@
   async function noTicker() {
     if (walled()) { sayStatus("Choose a name."); if (await showWall({ title: "Choose a name" })) { sayStatus(""); return; } }
     setGlance(false);
+    gridEl.hidden = true;
     heroEl.hidden = true;
     sayStatus("Choose a name.");
     const { all, roster } = await namesFor();
@@ -3686,7 +3697,7 @@
 
   function startLive(t) {
     streamQuote(t);
-    if (UI.luxName && STATE.card && !STATE.card.lite) UI.luxName.follow((turned) => { paintPrice(STATE.card, false); if (turned) glanceUpdate(); });
+    if (UI.luxName && STATE.card) UI.luxName.follow((turned) => { paintPrice(STATE.card, false); if (turned) { if (STATE.card.lite) paintSeat(STATE.card); else glanceUpdate(); } }, STATE.card);
     if (typeof UI.heartbeat !== "function") return;
     const lite = !!(STATE.card && STATE.card.lite);
     STATE.hb = UI.heartbeat({

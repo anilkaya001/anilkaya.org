@@ -318,32 +318,34 @@
     for (const n of over()) put(n.lnn, n.lnn.textContent.replace(/^\S+ \u00b7 /, ""));
   }
 
-  const NOW = { row: null, asked: 0, args: null, wake: null };
+  const NOW = { row: null, asked: 0, card: null, paint: null, wake: null };
   function now(card) {
     const r = NOW.row, m = UI.freshness.market();
     return r && card && r.ticker === card.ticker && r.session > card.sessionDate ? { ...r, going: m.open && m.today === r.session, was: whenOf(card.sessionDate, r.session, F) } : null;
   }
   function take(body) {
-    if (!NOW.args) return;
-    const card = NOW.args[1], t = today(body, card.ticker), had = now(card);
+    const card = NOW.card;
+    if (!card) return;
+    const t = today(body, card.ticker), had = now(card);
     if (!t || !(t.session > card.sessionDate) || (had && had.at > t.at)) return;
     NOW.row = t;
     const got = now(card);
     if (had && Object.keys(t).every((k) => t[k] === had[k])) return;
-    paintStrip(...NOW.args);
+    if (NOW.paint) NOW.paint();
     if (NOW.wake) NOW.wake(!had || had.session !== got.session);
   }
   function read() {
-    const m = UI.freshness.market(), card = NOW.args && NOW.args[1];
+    const m = UI.freshness.market(), card = NOW.card;
     if (!card || !m.weekday || !(m.today > card.sessionDate) || Date.now() - NOW.asked < 24e4) return;
     NOW.asked = Date.now();
     fetch("/api/flows/lk?k=strips", { headers: { Accept: "application/json" } }).then((r) => (r.ok ? r.json() : null)).then(take).catch(() => {});
   }
-  const follow = (wake) => { NOW.wake = wake; read(); };
+  const follow = (wake, card) => { NOW.wake = wake; if (card && !NOW.card) NOW.card = card; read(); };
 
   const TOTAL = { v: null };
   function paintStrip(host, card, cardX, hist, info) {
-    NOW.args = [host, card, cardX, hist, info];
+    NOW.card = card;
+    NOW.paint = () => paintStrip(host, card, cardX, hist, info);
     const cells = strip(card, cardX, hist, F, now(card)), gex = cells.find((c) => c.id === "gex");
     TOTAL.v = gex ? num(gex.v) : null;
     paintCells(host, cells, info, "Today inside its own year");
@@ -375,6 +377,56 @@
     for (const n of [...row.children]) if (!cells.some((c) => c.id === n.dataset.cell)) n.remove();
     fitLabels(row);
     if (row.scrollLeft !== left) row.scrollLeft = left;
+  }
+
+  const LEVEL = Object.freeze({ call_wall: ["Call", "call"], put_wall: ["Put", "put"], gamma_flip: ["Flip", "flip"], max_pain: ["Pain", "pain"] });
+  function berths(list, room) {
+    const kept = [];
+    for (const l of list) { const a = bound(l.x - l.w / 2, 0, room - l.w), b = a + l.w; if (l.x >= 0 && l.x <= room && kept.every((k) => b + 7 <= k.a || a >= k.b + 7)) kept.push({ ...l, a, b }); }
+    return kept;
+  }
+  function strikes(d) {
+    const el = h("div", { class: "lx-plot ln-strikes" }), { row, dom, lo, hi, spot, marks } = d;
+    stage(el, (host, W, H) => {
+      const svg = svgIn(host, W, H, d.say), R = W - 34, X = (K) => (K - lo) / (hi - lo) * R, inside = (K) => num(K) !== null && K >= lo && K <= hi;
+      const a0 = 18, a1 = 18 + Math.round((H - 62) * 0.56), b0 = a1 + 30, b1 = H - 18, id = nextId("h");
+      s("rect", { width: 2, height: 4, class: "ftg-hatch" }, s("pattern", { id, width: 4, height: 4, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" }, s("defs", null, svg)));
+      if (num(row.sd) !== null && num(spot) !== null) { const p = bound(X(spot * Math.exp(-row.sd)), 0, R), q = bound(X(spot * Math.exp(row.sd)), 0, R); s("path", { class: "ftg-sig", d: "M" + f1(p) + " " + a0 + "H" + f1(q) + "V" + a1 + "H" + f1(p) + "ZM" + f1(p) + " " + b0 + "H" + f1(q) + "V" + b1 + "H" + f1(p) + "Z" }, svg); }
+      const lines = marks.filter((m) => LEVEL[m.kind] && inside(m.px));
+      for (const m of lines) s("path", { class: "ftg-lv ftg-lv-" + m.kind, d: "M" + f1(X(m.px)) + " " + a0 + "V" + a1 + "M" + f1(X(m.px)) + " " + b0 + "V" + b1 }, svg);
+      if (inside(spot)) s("path", { class: "ftg-spotline", d: "M" + f1(X(spot)) + " " + a0 + "V" + a1 + "M" + f1(X(spot)) + " " + b0 + "V" + b1 }, svg);
+
+      text(svg, 0, 11, (row.state === "none" && row.quotes.length ? "Quotes" : "Smile") + " \u00b7 " + d.day + (row.state === "none" && row.held ? " \u00b7 " + row.held : ""), "lx-tx-2 ln-over");
+      if (dom.lo === null) text(svg, R / 2, (a0 + a1) / 2, d.why.smile || "No smile at this expiry", "lx-tx-3", "middle");
+      else {
+        const Y = (v) => a1 - (bound(v, dom.lo, dom.hi) - dom.lo) / (dom.hi - dom.lo) * (a1 - a0);
+        for (const v of d.ticks) { s("path", { class: "lx-hair", d: "M0 " + f1(Y(v)) + "H" + f1(R) }, svg); text(svg, W, Y(v) + 4, F.pct(v, 0), "lx-tx-3", "end"); }
+        const run = dom.pts.filter((p) => p[1] !== null).map((p) => [X(p[0]), Y(p[1])]);
+        if (run.length > 1) beam(svg, smooth(run), { tone: "white", w: 1.5, k: 0.45 });
+        else if (num(row.atm) !== null) s("path", { class: "ftg-nf", d: "M0 " + f1(Y(row.atm)) + "H" + f1(R) }, svg);
+        for (const [K, v] of row.quotes) if (inside(K) && v >= dom.lo && v <= dom.hi) s("circle", { class: "ftg-qd", cx: f1(X(K)), cy: f1(Y(v)), r: 1.8 }, svg);
+        for (const [K, v, cls] of dom.sk ? [[dom.sk.Kp, dom.sk.ivp, "ftg-d25p"], [dom.sk.Kc, dom.sk.ivc, "ftg-d25c"]] : []) if (inside(K) && v >= dom.lo && v <= dom.hi) s("circle", { class: cls, cx: f1(X(K)), cy: f1(Y(v)), r: 3.6 }, svg);
+      }
+
+      const seen = d.strikes.map((K, i) => [K, row.gamma ? row.gamma[i] : null]).filter(([K, g]) => inside(K) && g !== undefined), big = seen.filter(([, g]) => num(g) !== null && g !== 0).sort((p, q) => Math.abs(q[1]) - Math.abs(p[1]))[0];
+      text(svg, 0, b0 - 8, d.traded ? "Traded by strike" : "Dealer gamma by strike, per 1%", "lx-tx-2 ln-over");
+      if (!big) { text(svg, R / 2, (b0 + b1) / 2, row.gamma ? "No gamma at these strikes" : d.why.gamma || "No gamma at this expiry", "lx-tx-3", "middle"); s("path", { class: "lx-hair", d: "M0 " + b1 + "H" + f1(R) }, svg); }
+      else {
+        const up = Math.max(0, ...seen.map(([, g]) => g || 0)), dn = Math.min(0, ...seen.map(([, g]) => g || 0)), top = b0 + (big[1] > 0 ? 13 : 3), foot = b1 - (big[1] < 0 ? 13 : 3), G = (g) => top + (up - g) / (up - dn) * (foot - top);
+        const pitch = seen.reduce((m, [K], i) => (i ? Math.min(m, Math.abs(X(K) - X(seen[i - 1][0]))) : m), Infinity), w = bound(pitch * 0.7, 1.5, 9), z = G(0);
+        s("path", { class: "lx-hair", d: "M0 " + f1(z) + "H" + f1(R) }, svg);
+        for (const [K, g] of seen) {
+          if (num(g) === null) { s("rect", { class: "ftg-gn", x: f1(X(K) - w / 2), y: f1(z - 3.5), width: f1(w), height: 7 }, svg); continue; }
+          const y = G(g);
+          s("rect", { class: g >= 0 ? "ftg-gl" : "ftg-gs", x: f1(X(K) - w / 2), y: f1(Math.min(y, z)), width: f1(w), height: f1(Math.max(1, Math.abs(y - z))), ...(g < 0 ? { fill: "url(#" + id + ")" } : {}) }, svg);
+        }
+        const say = d.word(big[1]);
+        text(svg, bound(X(big[0]), say.length * 3.2, R - say.length * 3.2), big[1] > 0 ? G(big[1]) - 4 : G(big[1]) + 11, say, "lx-tx-1 ln-over", "middle");
+      }
+      const wide = (t) => t.length * 6, names = (inside(spot) ? [{ x: X(spot), t: F.px(spot), cls: "lx-tx-1" }] : []).concat(["call_wall", "put_wall", "gamma_flip", "max_pain"].flatMap((k) => lines.filter((m) => m.kind === k).map((m) => ({ x: X(m.px), t: LEVEL[k][0] + " " + F.px(m.px, m.px % 1 ? 2 : 0), cls: "ln-lv-" + LEVEL[k][1] })))).concat(d.axis.map((K) => ({ x: X(K), t: F.px(K, K % 1 ? 1 : 0), cls: "lx-tx-3" })));
+      for (const l of berths(names.map((q) => ({ ...q, w: wide(q.t) })), W)) text(svg, l.a + l.w / 2, H - 4, l.t, l.cls, "middle");
+    });
+    return el;
   }
 
   const cell = (k, text, tone) => h("span", { class: "lx-cell", "data-tone": tone || null }, h("span", null, k), h("b", null, text));
@@ -725,5 +777,5 @@
   addEventListener("resize", ask);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(ask);
 
-  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { luxName: Object.freeze({ total: () => TOTAL.v, card, deck, strip: paintStrip, cells: paintCells, now, take, follow, beat: read, held, trace, claims, cited, runs, spans, fitReading, say, model }) }));
+  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { luxName: Object.freeze({ total: () => TOTAL.v, card, deck, strip: paintStrip, cells: paintCells, now, take, follow, beat: read, held, trace, strikes, claims, cited, runs, spans, fitReading, say, model }) }));
 })();
