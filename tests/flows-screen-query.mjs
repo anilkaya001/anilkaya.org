@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { loadScreen } from "./lib/screen-variant.mjs";
-import { UNDERSTOOD, SORTED, REFUSED, STRICT, TICKERS, gt, lt, ge, le, span, top, sec, not, near } from "./lib/screen-phrases.mjs";
+import { UNDERSTOOD, SORTED, REFUSED, STRICT, EXCLUDE, PLAIN, TICKERS, gt, lt, ge, le, span, top, sec, not, near } from "./lib/screen-phrases.mjs";
 import { lintText } from "./lib/copy-lint.mjs";
 import { drawer, SECTOR_NAMES, universeOf, extrasOf } from "./lib/screen-world.mjs";
 import * as Q from "../shared/flows-screen-query.js";
@@ -58,6 +58,15 @@ function battery(P) {
   for (const t of TICKERS) for (const strict of [true, false]) {
     const got = P.parseQuery(P.printQuery([near(t), top("ivp", 10)]), { tickers: TICKERS, strict });
     must(J(got.filters) === J([near(t), top("ivp", 10)]) && !got.left.length, `moves with ${t} is not read back`);
+  }
+  for (const word of EXCLUDE) for (const strict of [true, false]) {
+    const of = (text) => P.parseQuery(text, { tickers: TICKERS, strict });
+    must(J(of(`${word} tech`).filters) === J([not("Technology")]), `${J(word + " tech")} reads ${P.printQuery(of(`${word} tech`).filters)}`);
+    for (const plain of PLAIN) {
+      const own = of(plain).filters.map(J), got = of(`${word} ${plain}`);
+      must(own.length === 1 && !got.filters.some((f) => own.includes(J(f))), `${J(`${word} ${plain}`)} is answered with the names it leaves out`);
+      must(got.filters.length === 0 || /report/.test(plain), `${J(`${word} ${plain}`)} keeps ${P.printQuery(got.filters)}`);
+    }
   }
   for (const [text, want, sort] of SORTED) {
     const got = read(text);
@@ -180,8 +189,14 @@ const PLANTS = [
   ["a wrong unit is ignored", { "flows-screen-query.js": [["other = u ? null : ANY_UNIT.at(T, n.next)", "other = null"]] }],
   ["dollars fit every measure", { "flows-screen-query.js": [["if (n.usd && kind !== \"usd\" && kind !== \"cap\" && kind !== \"cash\")", "if (false)"]] }],
   ["a percent of shares is a hundredth of a bp", { "flows-screen-query.js": [["bp: unit([[1, BP_WORDS], [100, PCT_WORDS]])", "bp: unit([[1, BP_WORDS], [1, PCT_WORDS]])"]] }],
+  ["all but tech is tech", { "flows-screen-query.js": [[", ...WHOLE.flatMap((w) => BUT.flatMap((x) => [`${w} ${x}`, `${w}, ${x}`]))]", "]"]] }],
+  ["all is stepped over before the word that turns it round", { "flows-screen-query.js": [["if (r.bad && !r.hold && FILL.has(read.w(i)))", "if (r.bad && FILL.has(read.w(i)))"]] }],
+  ["a list after not keeps its second sector", { "flows-screen-query.js": [["[\"or\", \"and\", \",\", \"/\", \"+\", ...(not ? [\"nor\"] : [])]", "(not ? [\"or\", \"nor\", \"/\"] : [\"or\", \"and\", \",\", \"/\", \"+\"])"]] }],
+  ["ago is read as ahead", { "flows-screen-query.js": [["const past = f.k === \"ed\" && AWAY.rd.has(w(j)), k = past ? \"rd\" : f.k;", "const k = f.k; while (AWAY.rd.has(w(j))) j++;"]] }],
+  ["the name of a measure keeps the figure after it", { "flows-screen-query.js": [["let less = MEASURE_BOOK.shorter(T, i, hit.next); less;", "let less = null; less;"]] }],
+  ["or more is left over after a move", { "flows-screen-query.js": [["const way = op ? null : post(a.next); return", "const way = null; return"]] }],
   ["not tech is tech", { "flows-screen-query.js": [["not ? { kind: \"sector\", out: names } : { kind: \"sector\", in: names }", "{ kind: \"sector\", in: names }"]] }],
-  ["no report within is report within", { "flows-screen-query.js": [["if (no) return { items: [range(\"ed\", a.v, null, true)]", "if (no) return { items: [range(\"ed\", null, a.v)]"]] }],
+  ["no report within is report within", { "flows-screen-query.js": [["if (no) return dated(range(\"ed\", a.v, null, true)", "if (no) return dated(range(\"ed\", null, a.v)"]] }],
   ["earnings in five is read as within five", { "flows-screen-query.js": [["      if (!ahead.value) return { bad: fail(SAY.near, i) };\n", ""]] }],
   ["a contradiction is dropped in silence", { "flows-screen-query.js": [["else drop(i, r.next, both === undefined ? SAY.one : `This contradicts ${printFilter(filters[at])}.`, false);", ""]] }],
   ["the later limit wins inside one text", { "flows-screen-query.js": [["      if (both) filters[at] = both;", "      if (both) filters[at] = f;"]] }],
@@ -197,7 +212,7 @@ const PLANTS = [
   ["a new limit throws the other away", { "flows-screen-query.js": [["out[at] = join(f.lo !== null ? { ...old, lo: null, loOpen: false } : { ...old, hi: null, hiOpen: false }, f) || f;", "out[at] = f;"]] }],
   ["iv rank is read as the percentile", { "flows-screen-measures.js": [["[\"iv rank\", \"ivr\", \"implied volatility rank\"", "[\"iv ranking\", \"ivr\", \"implied volatility rank\""], ["[\"iv percentile\", \"ivp\"", "[\"iv percentile\", \"iv rank\", \"ivp\""]] }],
   ["what is understood is applied beside a refused word", { "flows-screen-query.js": [["      filters.splice(0, filters.length, ...was[0]);\n", ""]] }],
-  ["not is skipped before anything but a sector", { "flows-screen-query.js": [["if (!vague && NOT_BOOK.at(T, i)) return { bad: fail(SAY.not, i), whole: true, open: false };", "if (!vague && NOT_BOOK.at(T, i)) return { bad: fail(null, i), open: false };"]] }],
+  ["not is skipped before anything but a sector", { "flows-screen-query.js": [["if (not) return { bad: fail(SAY.not, i), whole: true, hold: true, next: Math.max(not.next, i + 1), open: false };", "if (not) return { bad: fail(null, i), open: false };"]] }],
   ["a bare second limit is refused", { "flows-screen-query.js": [["if (more && !more.bad && more.f.kind === \"range\")", "if (false)"]] }],
   ["a ticker that is also a small word is skipped", { "flows-screen-query.js": [["j = tickers && plain && tickers.has(text.slice(plain.at, plain.end).toUpperCase()) ? n.next : fill(n.next);", "j = fill(n.next);"]] }],
   ["insiders buying a sum is read as basis points", { "flows-screen-query.js": [["k === \"ins3m\" ? [[\"insd\", \"cash\"], [k, \"bp\"]] : ", ""]] }],

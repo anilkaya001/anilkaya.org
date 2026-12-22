@@ -109,11 +109,15 @@ const STATE_BOOK = phraseBook([
 const DIRECTION_BOOK = book({ 1: ["up", "gained", "rose", "up by"], "-1": ["down", "lost", "fell", "dropped", "down by"], 0: ["moved", "moved by", "moving", "moves"] });
 const DAY_TAIL = phraseBook(["on the day", "today", "in the session", "that day", "either way"].map((w) => [w, true]));
 const EVENT_BOOK = phraseBook(["earnings report", "earnings", "report", "reports", "reporting", "results", "earnings date"].map((w) => [w, true]));
-const AHEAD_BOOK = phraseBook([["within the next", 1], ["within", 1], ["in the next", 1], ["inside the next", 1], ["inside", 1], ["over the next", 1], ["during the next", 1], ["for the next", 1], ["for at least", 1], ["for", 1], ["in", 0]]);
+const LAST = ["within", "in", "over", "during", "inside"].flatMap((w) => ["the last", "the past", "the previous", "last", "past"].map((x) => [`${w} ${x}`, -1]));
+const AHEAD_BOOK = phraseBook([["within the next", 1], ["within", 1], ["in the next", 1], ["inside the next", 1], ["inside", 1], ["over the next", 1], ["during the next", 1], ["for the next", 1], ["for at least", 1], ["for", 1], ["in", 0], ...LAST]);
 const PAST_BOOK = phraseBook(["reported within the last", "reported within the past", "reported within", "reported in the last", "reported in the past", "reported over the last", "reported over the past", "reported inside"].map((w) => [w, true]));
 const NEAR_BOOK = phraseBook(["moves with", "move with", "moving with", "moved with", "related to", "linked to", "peers of"].map((w) => [w, true]));
 const GAIN_BOOK = book({ 1: ["gainers", "risers", "advancers", "winners"], "-1": ["losers", "fallers", "decliners"] });
-const NOT_BOOK = phraseBook(["not in", "not", "non", "no", "ex", "excluding", "except for", "except", "without", "outside", "other than"].map((w) => [w, true]));
+const BUT = ["but", "but for", "but not", "except", "except for", "other than", "excluding", "apart from", "aside from", "besides", "outside", "outside of", "save", "minus"];
+const WHOLE = ["all", "any", "every", "everything", "anything", "everyone", ...["all", "any", "every", "all the", "all other"].flatMap((w) => ["name", "names", "stock", "stocks", "company", "companies", "ticker", "tickers", "sector", "sectors"].map((x) => `${w} ${x}`))];
+const NOT_BOOK = phraseBook(["not in", "not", "non", "no", "ex", "exclude", "excluding", "except for", "except", "without", "outside", "outside of", "other than", "apart from", "aside from", "besides", "neither", "avoid", "avoiding", "skip", "omit", "minus", "leave out", "but not", ...WHOLE.flatMap((w) => BUT.flatMap((x) => [`${w} ${x}`, `${w}, ${x}`]))].map((w) => [w, true]));
+const ONLY_BOOK = phraseBook(["nothing but", "none but", "nothing except", "nothing other than"].map((w) => [w, true]));
 const SIGN_BOOK = book({ 1: ["positive"], "-1": ["negative"] });
 const SORT_BOOK = phraseBook(["sort by", "sorted by", "order by", "ordered by", "ranked by", "rank by"].map((w) => [w, true]));
 const FIELD_BOOK = phraseBook([["ticker", "t"], ["symbol", "t"], ["company", "nm"], ["company name", "nm"], ["name", "nm"], ["sector", "sec"]]);
@@ -131,6 +135,7 @@ const UNSURE = phraseBook([
   ["priced move", "Say 5-day priced move or 30-day priced move."], ["iv change", "Say 1-day IV change or 1-week IV change."],
   ...["large cap", "mega cap", "mid cap", "small cap", "large caps", "mega caps", "mid caps", "small caps"].map((w) => [w, "Say a size, such as cap over 50b."]),
   ["quiet", "Say how quiet, such as moved less than 1 typical day."],
+  ...["tight", "wide"].map((w) => [w, "Say how wide, such as option spread under 10%."]),
   ...["oversold", "overbought"].map((w) => [w, "Say a level, such as RSI under 30."]),
   ...["cheap", "rich", "expensive", "high", "low", "heavy", "big", "small", "large", "volatile", "liquid"].map((w) => [w, "Say a measure and a number, such as IV percentile under 20."]),
   ...["call tilt", "put tilt", "tilted to calls", "tilted to puts", "tilt to calls", "tilt to puts"].map((w) => [w, SIGN]),
@@ -150,6 +155,7 @@ const SAY = Object.freeze({
   name: "Say a ticker, such as moves with NVDA.",
   not: "Not works with sectors only, such as not tech.",
   many: "Say how many, such as top 10 gainers.",
+  past: "Say a count, such as reported within 5 sessions.",
 });
 
 const soft = (label) => (/^[A-Z][a-z]/.test(label) ? label[0].toLowerCase() + label.slice(1) : label);
@@ -193,6 +199,8 @@ function reader(T, text, tickers) {
   const inherit = (a, b, kind) => ((kind === "cap" || kind === "cash") && a.bare && b.unit ? { ...a, v: times(a.raw, b.mul), bare: false } : a);
   const loose = (v, m) => (v.bare ? fail(`${m.label} needs a size, say ${EXAMPLE[m.kind]}.`, null) : null);
 
+  const post = (i) => { const p = POST_BOOK.at(T, i); return p && !figure(p.next) ? p : null; };
+
   function span(i, m, join) {
     const a = amount(i, m.kind, m.label);
     if (!a) return null;
@@ -234,9 +242,9 @@ function reader(T, text, tickers) {
     if (T[j] && (T[j].t === "n" || T[j].t === "$")) {
       const a = amount(j, m.kind, m.label);
       if (a && a.bad) return a;
-      const post = a ? POST_BOOK.at(T, a.next) : null, bad = a && post ? loose(a, m) : null;
+      const way = a ? post(a.next) : null, bad = a && way ? loose(a, m) : null;
       if (bad) return { bad: { ...bad, at: j } };
-      if (post) return { f: range(m.k, ...byOp(post.value, a.v)), next: post.next, notes: [a.note] };
+      if (way) return { f: range(m.k, ...byOp(way.value, a.v)), next: way.next, notes: [a.note] };
       return { bad: fail(`After ${m.label}, say over, under or a range.`, j), open: Boolean(a) && a.next >= T.length };
     }
     const sign = SIGN_BOOK.at(T, j);
@@ -285,7 +293,7 @@ function reader(T, text, tickers) {
     if (!op && !(T[from] && figure(from))) return null;
     for (const [key, kind] of kinds) {
       const a = amount(from, kind, measureOf(key).label);
-      if (a && !a.bad && a.v >= 0 && (a.unit || kinds.length === 1 || (kind === "cash" && !a.bare && a.v > 0))) return { f: sided(key, side, op ? op.value : "ge", a.v), next: a.next, notes: [a.note], op: Boolean(op) };
+      if (a && !a.bad && a.v >= 0 && (a.unit || kinds.length === 1 || (kind === "cash" && !a.bare && a.v > 0))) { const way = op ? null : post(a.next); return { f: sided(key, side, op ? op.value : way ? way.value : "ge", a.v), next: way ? way.next : a.next, notes: [a.note], op: Boolean(op) }; }
     }
     return { bad: fail(kinds.length > 1 ? (kinds[0][0] === "insd" ? "Say a size, such as insiders buying over $1m." : SAY.size) : `Say a figure, such as ${EXAMPLE[kinds[0][1]]}.`, i), open: from >= T.length || (figure(from) || { next: 0 }).next >= T.length };
   }
@@ -317,16 +325,24 @@ function reader(T, text, tickers) {
     return { items: [sided("chg", side, "gt", 0)], next: j, notes: [] };
   }
 
-  const AWAY = new Set(["away", "out", "ahead", "off", "ago", "from", "now"]);
-  const beyond = (j) => { while (AWAY.has(w(j))) j++; return j; };
+  const AWAY = { ed: new Set(["away", "out", "ahead", "off", "from", "now"]), rd: new Set(["ago", "back", "earlier"]) }, NOW = new Set(["now"]);
+  const beyond = (j, k) => { while ((AWAY[k] || NOW).has(w(j))) j++; return j; };
+  function dated(f, j, notes) {
+    const past = f.k === "ed" && AWAY.rd.has(w(j)), k = past ? "rd" : f.k;
+    return { items: [{ ...f, k }], next: beyond(j, k), notes };
+  }
   const sessions = (j, m) => amount(j, "sess", m.label) || (["week", "month"].includes(w(j)) ? { ...(({ value, next }) => ({ v: value.mul, next, note: value.note }))(UNITS.sess.at(T, j)) } : null);
 
   function report(i) {
     const past = PAST_BOOK.at(T, i);
     if (past) {
       const a = sessions(past.next, measureOf("rd"));
-      if (!a || a.bad) return { bad: fail("Say a count, such as reported within 5 sessions.", i), open: past.next >= T.length };
-      return { items: [range("rd", null, a.v)], next: beyond(a.next), notes: [a.note] };
+      if (!a || a.bad) return { bad: fail(SAY.past, i), open: past.next >= T.length };
+      return dated(range("rd", null, a.v), a.next, [a.note]);
+    }
+    if (w(i) === "reported") {
+      const c = i + 1 < T.length ? comparison(i + 1, measureOf("rd")) : null;
+      return c && !c.bad ? dated(c.f, c.next, c.notes) : { bad: fail(SAY.past, i), open: i + 1 >= T.length || Boolean(c && c.open) };
     }
     let j = i;
     const no = w(j) === "no" || w(j) === "without" || w(j) === "not";
@@ -339,17 +355,18 @@ function reader(T, text, tickers) {
     const ahead = AHEAD_BOOK.at(T, j), m = measureOf("ed");
     if (ahead) {
       const s = !no ? span(ahead.next, m, ["to", "-", "and"]) : null;
-      if (s && !s.bad) return { items: [range("ed", s.lo, s.hi)], next: beyond(s.next), notes: s.notes };
+      if (s && !s.bad) return dated(range(ahead.value < 0 ? "rd" : "ed", s.lo, s.hi), s.next, s.notes);
       const a = sessions(ahead.next, m);
       if (!a || a.bad) return { bad: a && a.bad ? { ...a.bad, at: i } : fail(no ? SAY.far : SAY.near, i), open: ahead.next >= T.length };
-      if (no) return { items: [range("ed", a.v, null, true)], next: beyond(a.next), notes: [a.note] };
+      if (ahead.value < 0) return dated(no ? range("rd", a.v, null, true) : range("rd", null, a.v), a.next, [a.note]);
+      if (no) return dated(range("ed", a.v, null, true), a.next, [a.note]);
       if (!ahead.value) return { bad: fail(SAY.near, i) };
-      return { items: [range("ed", null, a.v)], next: beyond(a.next), notes: [a.note] };
+      return dated(range("ed", null, a.v), a.next, [a.note]);
     }
     if (no) return { bad: fail(SAY.far, i), open: j >= T.length };
     const c = comparison(j, m);
     if (c && c.bad) return { ...c, bad: { ...c.bad, at: i } };
-    if (c) return { items: [c.f], next: beyond(c.next), notes: c.notes };
+    if (c) return dated(c.f, c.next, c.notes);
     return { bad: fail(SAY.near, i), open: j >= T.length };
   }
 
@@ -377,7 +394,7 @@ function reader(T, text, tickers) {
     for (;;) {
       let q = j;
       while (["names", "stocks", "sector", "sectors", "companies", "shares"].includes(w(q))) q++;
-      if (!(not ? ["or", "nor", "/"] : ["or", "and", ",", "/", "+"]).includes(w(q))) { j = q; break; }
+      if (!["or", "and", ",", "/", "+", ...(not ? ["nor"] : [])].includes(w(q))) { j = q; break; }
       while (["or", "and", ",", "in"].includes(w(q + 1))) q++;
       const more = SECTOR_BOOK.at(T, q + 1);
       if (!more) { while (["names", "stocks", "sector", "sectors", "companies", "shares"].includes(w(j))) j++; break; }
@@ -393,8 +410,14 @@ function reader(T, text, tickers) {
     const event = EVENT_BOOK.at(T, i);
     if (event && event.next >= hit.next) return null;
     const m = measureOf(hit.value.k), c = comparison(hit.next, m);
+    if (!c || c.bad) {
+      for (let less = MEASURE_BOOK.shorter(T, i, hit.next); less; less = MEASURE_BOOK.shorter(T, i, less.next)) {
+        const again = comparison(less.next, measureOf(less.value.k));
+        if (again && !again.bad) return { items: [again.f], next: beyond(again.next, less.value.k), notes: again.notes };
+      }
+    }
     if (c && c.bad) return { ...c, bad: { ...c.bad, at: i } };
-    if (c) return { items: [c.f], next: beyond(c.next), notes: [hit.value.note, ...c.notes] };
+    if (c) return { items: [c.f], next: beyond(c.next, m.k), notes: [hit.value.note, ...c.notes] };
     if (m.k === "ins3m") return { items: [sided("ins3m", 1, "gt", 0)], next: hit.next, notes: [] };
     return { bad: fail(`After ${m.label}, say ${EXAMPLE[m.kind]}.`, i), open: fill(hit.next) >= T.length, k: m.k };
   }
@@ -432,7 +455,7 @@ function reader(T, text, tickers) {
       if (!m) continue;
       const at = measureOf(m.value.k), a = amount(from, at.kind, at.label);
       if (!a || a.bad) return a ? { bad: { ...a.bad, at: i } } : null;
-      const post = op ? null : POST_BOOK.at(T, a.next), way = op ? op.value : post ? post.value : null, end = post ? post.next : a.next;
+      const more = op ? null : post(a.next), way = op ? op.value : more ? more.value : null, end = more ? more.next : a.next;
       if (!way || fill(end) !== fill(j)) continue;
       const bad = loose(a, at);
       if (bad) return { bad: { ...bad, at: i } };
@@ -475,8 +498,8 @@ function reader(T, text, tickers) {
       if (r && !worst) worst = r;
     }
     if (worst) return worst;
-    const vague = UNSURE.at(T, i);
-    if (!vague && NOT_BOOK.at(T, i)) return { bad: fail(SAY.not, i), whole: true, open: false };
+    const vague = UNSURE.at(T, i), not = vague ? null : NOT_BOOK.at(T, i);
+    if (not) return { bad: fail(SAY.not, i), whole: true, hold: true, next: Math.max(not.next, i + 1), open: false };
     return vague ? { bad: fail(vague.value, i), whole: vague.value === SIGN, open: false } : { bad: fail(null, i), open: false };
   }
 
@@ -504,12 +527,14 @@ export function parseQuery(text, { tickers = null, strict = false } = {}) {
   let sort = null, i = 0, or = -1, any = false, from = 0, was = [[], null], last = null;
   const drop = (from, to, say, open) => left.push({ at: T[from].at, end: T[to - 1].end, text: source.slice(T[from].at, T[to - 1].end), say, open: Boolean(open) });
   while (i < T.length) {
+    const only = ONLY_BOOK.at(T, i);
+    if (only) { i = only.next; continue; }
     if (JOIN.has(read.w(i))) { if (read.w(i) === ",") last = null; i++; or = -1; from = i; was = [filters.slice(), sort]; continue; }
     if (read.w(i) === "or") { or = i; i++; continue; }
     let r = read.clause(i);
     const more = r.bad && last && or < 0 ? read.comparison(i, measureOf(last)) : null;
     if (more && !more.bad && more.f.kind === "range") r = { items: [more.f], next: more.next, notes: more.notes };
-    if (r.bad && FILL.has(read.w(i))) { i++; continue; }
+    if (r.bad && !r.hold && FILL.has(read.w(i))) { i++; continue; }
     if (strict && (r.bad || (or >= 0 && any))) {
       let end = r.next || i + 1;
       while (end < T.length && !JOIN.has(read.w(end))) end++;

@@ -82,5 +82,12 @@ export function phraseBook(entries) {
       }
       return found;
     },
+    shorter: (tokens, i, next) => {
+      for (let len = next - i - 1; len > 0; len--) {
+        const key = tokens.slice(i, i + len).map((t) => t.s).join(" ");
+        if (at.has(key)) return { value: at.get(key), next: i + len };
+      }
+      return null;
+    },
   });
 }
