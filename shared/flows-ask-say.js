@@ -48,8 +48,17 @@ const SYSTEM = [
 
 export const SAY_SCHEMA = Object.freeze({ name: "sentence", schema: { type: "object", additionalProperties: false, properties: { say: { type: "string" } }, required: ["say"] } });
 
+const DIGITS = "\\$?\\d(?:[\\d,.]*\\d)?", COUNT = DIGITS + "\\s?(?:k|m|mm|bn|thousand|million|billion)?";
+const HELD = [
+  [new RegExp("(?:" + COUNT + ")\\s*(shares?|shs|contracts?|lots?|dollars|bucks|usd)\\b", "gi"), "$1"],
+  [new RegExp(DIGITS + "\\s?(?:k|m|mm|bn|thousand|million|billion)\\b", "gi"), "an amount"],
+  [new RegExp("\\b(my|have|own|hold|holding|bought|buying|sold|selling|short|long)\\s+(?:about |around |over |some )?" + COUNT + "(?=\\s)", "gi"), "$1"],
+  [new RegExp("\\b((?:bought|sold|paid|cost|basis|average|avg|entry|entered|own|hold|holding|in|out)\\b[^.?!,;]{0,28}?\\b(?:at|of|is|for|was)|@|basis|average|avg|entry|paid)\\s+" + DIGITS, "gi"), "$1 a price"],
+];
+export const unheld = (text) => HELD.reduce((s, [re, to]) => s.replace(re, to), String(text || "")).replace(/\s+/g, " ").trim();
+
 export function sayPrompt({ question, line, places, told = "", refused = null }) {
-  const lines = ["Question: " + String(question || "").replace(/\s+/g, " ").slice(0, 400), "Read as: " + line, "Already printed: " + (told || "nothing"), "", "Places (place | figure | what it is | side):"];
+  const lines = ["Question: " + unheld(question).slice(0, 400), "Read as: " + line, "Already printed: " + (told || "nothing"), "", "Places (place | figure | what it is | side):"];
   for (const x of places.values()) lines.push("[[" + x.p + "]] | " + x.said + " | " + (x.t ? x.t + ", " : "") + x.say + " | " + (x.side || "none"));
   if (refused) lines.push("", "Your last answer was refused: " + refused + ". Write another that keeps every rule.");
   return { system: SYSTEM, user: lines.join("\n") };

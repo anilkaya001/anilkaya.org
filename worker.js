@@ -6,6 +6,7 @@ import {
 } from "./shared/flows-auth.js";
 import { FLOWS_PAGES, modelName, neuronProvenance, notFoundPage } from "./shared/flows-pages.js";
 import * as FLOWS_ASK from "./shared/flows-ask.js";
+import { unheld } from "./shared/flows-ask-say.js";
 import * as FLOWS_NEURON from "./shared/flows-neuron.js";
 import * as FLOWS_SCREEN from "./shared/flows-neuron-screen.js";
 import { sessionsBetween } from "./shared/flows-cross.js";
@@ -2235,7 +2236,7 @@ async function askQuestion(request) {
 async function askPlan(env, question, subject, names, page = null) {
   const chain = readChain(env);
   if (!env.AI || !chain.length) return { plan: null, guard: "no-model" };
-  const { system, user } = FLOWS_TOOLS.planPrompt(question, subject, names, page);
+  const { system, user } = FLOWS_TOOLS.planPrompt(unheld(question), subject, names, page);
   const said = await aiCall(env, aiDeps(env), { surface: "plan", chain,
     messages: [{ role: "system", content: system }, { role: "user", content: user }],
     opts: { maxTokens: FLOWS_TOOLS.ASK_TOOL.maxTokens, temperature: FLOWS_TOOLS.ASK_TOOL.temperature, schema: FLOWS_TOOLS.planSchema(names) } });
@@ -2344,7 +2345,7 @@ async function askBody(question, env, index, updatedAt, subject, ctx, session, p
         "pipeline's own wording. Every figure in it was measured." });
   }
 
-  const built = FLOWS_ASK.promptFor((dossier.facts.length ? selected.concat(dossier.promptFacts) : selected).concat(tools.facts), framed, age);
+  const built = FLOWS_ASK.promptFor((dossier.facts.length ? selected.concat(dossier.promptFacts) : selected).concat(tools.facts), unheld(framed), age);
   const system = [built.system, dossier.facts.length ? dossier.rule : null, tools.views.length ? ASK_BRIEF_RULE : null].filter(Boolean).join("\n\n");
   const user = dossier.about ? built.user + "\n\n" + dossier.about : built.user;
   let afterCall = null;

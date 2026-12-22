@@ -157,10 +157,9 @@
     if (Array.isArray(b.views)) add(b.views);
     if (S.stale) { S.stale = false; drop(); delete grid.dataset.stale; }
     if (!S.cards.length) { bare(true); grid.dataset.n = "0"; grid.removeAttribute("data-wait"); grid.replaceChildren(); }
-    const heard = voice(b);
+    nn(voice(b) ? "spoke" : "idle");
     sources(b);
     follow(b);
-    nn(heard ? "spoke" : "idle");
     bar.status((S.cards.length ? S.cards.length + (S.cards.length === 1 ? " instrument. " : " instruments. ") : "") + [...said.children].map((p) => p.textContent).join(" "));
   }
 

@@ -24,6 +24,8 @@ export function roundAbove(price) {
   return String(k);
 }
 
+const sectorOf = (r) => (Array.isArray(r) ? [r[1], r[0]].find((x) => typeof x === "string" && x) || null : null);
+
 const leadOf = (v) => {
   if (v.kind === "sectors") return null;
   if (good(v.t)) return v.t;
@@ -47,8 +49,8 @@ export function followUps(views, question = "") {
   const funds = shown.find((v) => v.kind === "sectors" && Array.isArray(v.rows) && v.rows.length > 1), own = funds && funds.rows.find((r) => r[0] === funds.mark);
   if (first.kind === "tide" || first.kind === "sectors") {
     if (!funds) add(MARKET.sectors);
-    else if (own) add(SAY.cheap(own[1]));
-    else for (const r of [funds.rows[0], funds.rows[funds.rows.length - 1]]) add(SAY.sector(r[1]));
+    else if (own) add(SAY.cheap(sectorOf(own)));
+    else for (const s of [funds.rows[0], funds.rows[funds.rows.length - 1]].map(sectorOf)) if (s) add(SAY.sector(s));
     if (!has("tide")) add(MARKET.tide);
     if (!has("ledger")) add(MARKET.ledger);
   }

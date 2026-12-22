@@ -218,7 +218,7 @@ function frame(ctx, a, b, shared) {
   }
 
   function odds() {
-    const chance = is("chance"), sided = is("above", "below", "between", "outside", "within", "either"), walled = is("wall") && !priced.length && !pcts.length && (names.length > 0 || carried.length > 0) && !past && (chance || (future || is("finish") || whens.some((w) => !w.when.past && w.when.kind !== "today")) && (sided || is("touch", "stay"))), measured = is("measure", "iv", "gamma", "shortgamma", "smile", "sig") && !chance && !walled, group = is("wide") && !chance && !names.length;
+    const chance = is("chance"), sided = is("above", "below", "between", "outside", "within", "either"), walled = of("wall").some((m) => val(m, "wall") !== "all") && !priced.length && !pcts.length && (names.length > 0 || carried.length > 0) && !past && (chance || (future || is("finish") || whens.some((w) => !w.when.past && w.when.kind !== "today")) && (sided || is("touch", "stay"))), measured = is("measure", "iv", "gamma", "shortgamma", "smile", "sig") && !chance && !walled, group = is("wide") && !chance && !names.length;
     if (measured || group || is("moved") && !chance) return false;
     const price = priced.length > 0, pct = pcts.length > 0, market = !names.length && !lost.length && (is("market") || (chance || future) && !odd && !priced.length && !carried.length && (is("up") !== is("down") || pcts.length > 0) && !is("measure", "iv", "flow", "wide", "gamma", "report", "event", "macro") && !sector), who = names.length ? names : market ? [{ t: MARKET, state: "assumed" }] : carried.slice(0, 1);
     const up2 = is("up"), down2 = is("down"), only = names.length === 1 && priced.length === 1 && priced[0].kind === "price" && marks.length === 0 && range(a, b).every((k) => used.has(k) || GLUE.has(toks[k].w) || k === priced[0].i || whens.some((w) => k >= w.i && k < w.j));
@@ -370,16 +370,17 @@ function frame(ctx, a, b, shared) {
     }
     const t = typical();
     use("moved", "up", "down", "move", "wide", "high", "market");
-    asks.push(ask("moves", { side: dirs, k: t.k, guess: t.guess, when: date({ past: true, nodte: true }) }));
+    const many = range(a, b).some((k) => toks[k].w === "how" && word(k + 1) === "many");
+    asks.push(ask("moves", { side: dirs, k: t.k, guess: t.guess, ...(many && t.guess === "k" ? { count: true } : {}), when: date({ past: true, nodte: true }) }));
     return true;
   }
 
   function pair() {
     const list = names.length === 1 && is("compare") && pronoun && carried.length && carried[0].t !== names[0].t ? [carried[0], names[0]] : names.length === 1 && is("compare") && is("market") && names[0].t !== MARKET ? [names[0], { t: MARKET, state: "assumed" }] : names;
     if (list.length < 2) return false;
-    const topic = is("gamma", "shortgamma") ? "gamma" : is("smile") ? "smile" : is("iv", "value") || of("measure").some((m) => VOL_KEYS.has(val(m, "measure"))) ? "vol" : is("report") ? "report" : is("flow", "call", "put") ? "flow" : is("partners") ? "partners" : null, by = topic ? null : of("measure").map((m) => val(m, "measure")).find((k) => /^(?:si|mcap|chg|tilt)$/.test(k)) || null;
+    const topic = is("beta") && list.length === 2 ? "beta" : is("gamma", "shortgamma") ? "gamma" : is("smile") ? "smile" : is("iv", "value") || of("measure").some((m) => VOL_KEYS.has(val(m, "measure"))) ? "vol" : is("report") ? "report" : is("flow", "call", "put") ? "flow" : is("partners") ? "partners" : null, by = topic ? null : of("measure").map((m) => val(m, "measure")).find((k) => /^(?:si|mcap|chg|tilt)$/.test(k)) || null;
     use("compare", "price", "all", "wide", "high", "low", "lead"); of("measure").filter((m) => /^(?:si|mcap|chg|tilt)$/.test(val(m, "measure"))).forEach(eat); if (!nums.length) use("above", "below"); if (list !== names) use("market"); if (!nums.length) use("between");
-    ({ gamma: () => use("gamma", "shortgamma"), smile: () => { use("smile", "steep"); }, vol: () => { use("iv", "value", "option"); if (!nums.length) use("up", "down"); of("measure").filter((m) => VOL_KEYS.has(val(m, "measure"))).forEach(eat); }, report: () => use("report"), flow: () => use("flow", "call", "put", "option"), partners: () => use("partners") }[topic] || (() => use("up", "down", "move")))();
+    ({ gamma: () => use("gamma", "shortgamma"), smile: () => { use("smile", "steep"); }, vol: () => { use("iv", "value", "option"); if (!nums.length) use("up", "down"); of("measure").filter((m) => VOL_KEYS.has(val(m, "measure"))).forEach(eat); }, report: () => use("report"), flow: () => use("flow", "call", "put", "option"), partners: () => use("partners", "move"), beta: () => { use("beta"); range(a, b).filter((k) => toks[k].w === "to").forEach((k) => used.add(k)); } }[topic] || (() => use("up", "down", "move")))();
     asks.push(ask("compare", { names: list, topic, ...(by ? { by } : {}), right: topic === "flow" ? right : null, when: topic === "smile" ? date() : null }));
     return true;
   }
@@ -410,7 +411,7 @@ function frame(ctx, a, b, shared) {
   }
 
   function vol() {
-    const ms = of("measure"), own = ms.filter((m) => VOL_KEYS.has(val(m, "measure"))), other = ms.find((m) => !VOL_KEYS.has(val(m, "measure")));
+    const ms = of("measure"), own = ms.filter((m) => VOL_KEYS.has(val(m, "measure"))), other = ms.find((m) => !VOL_KEYS.has(val(m, "measure")) || names.length > 0 && /^dIv1[dw]$/.test(val(m, "measure")));
     if (names.length && other && !(is("iv") && val(other, "measure") === "rvol" && /^unusual/.test(other.text))) {
       eat(other); use("define"); of("high", "low").forEach(eat);
       asks.push(ask("figure", { names: [names[0]], column: val(other, "measure") }));
@@ -423,7 +424,8 @@ function frame(ctx, a, b, shared) {
     const judged = is("value") || is("high", "low") && !own.length;
     const bare = !is("iv", "option") && !own.length;
     use("iv", "value", "option", "market"); own.forEach(eat); of("high", "low", "compare", "above", "define").forEach((m) => { if (!tagsOf(m).includes("compare") || own.length || is("iv")) eat(m); });
-    asks.push(ask("vol", { names: who1(MARKET), judged, guess: bare ? "topic" : null }));
+    const keys = own.map((m) => val(m, "measure")), about = keys.includes("rv20") && is("iv") ? "vrp" : keys.find((k) => /^(?:ts|rv20|vrp|ivp)$/.test(k)) || null;
+    asks.push(ask("vol", { names: who1(MARKET), judged, ...(about ? { about } : {}), guess: bare ? "topic" : null }));
     return true;
   }
 

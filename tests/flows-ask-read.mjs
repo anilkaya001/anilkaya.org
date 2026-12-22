@@ -54,7 +54,8 @@ const num = (v) => { const s = (Math.round(v * 100) / 100).toString(); return s;
 const ORDER = { gexAdv: ["most positive", "most negative"], chg: ["largest", "lowest"], mcap: ["largest", "smallest"] };
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const banded = (r, p) => (r.lo < 0 && r.hi > 0 ? (r.out ? "outside \u2212" + p(r.lo) + " to +" : "between \u2212" + p(r.lo) + " and +") + p(r.hi) : r.lo > 0 ? "up " + p(r.lo) + " to " + p(r.hi) : "down " + p(r.hi) + " to " + p(r.lo));
-const WALLS = { call: "the call wall", put: "the put wall", flip: "the gamma flip", pain: "max pain", peak: "the largest strike" };
+const WALLS = { call: "the call wall", put: "the put wall", flip: "the gamma flip", pain: "max pain", peak: "the largest strike", all: "its levels" };
+const VOL_SAID = { term: "term structure", rv: "realised volatility", vrp: "volatility premium", iv: "implied volatility" };
 function saidOfCall(c) {
   const when = c.when ? [c.when.text] : [];
   if (c.name === "odds") {
@@ -66,8 +67,10 @@ function saidOfCall(c) {
   if (c.name === "contract") return [c.ticker, num(c.strike) + (c.right === "C" ? " call" : " put"), ...(c.greek ? [{ even: "breakeven", iv: "implied volatility" }[c.greek] || c.greek] : []), ...(c.judge ? ["rich or cheap?"] : []), ...when];
   if (c.name === "gamma") return [c.ticker, ...(c.level ? [WALLS[c.level]] : [])];
   if (c.name === "smile") return [c.ticker, "smile", ...when];
+  if (c.name === "vol") return [c.ticker, ...(c.lead ? [VOL_SAID[c.lead]] : [])];
+  if (c.name === "pair") return [...c.tickers, c.beta ? "beta" : "correlation"];
   if (c.name === "rank" && !c.ticker) { const words = c.value ? ["richest", "cheapest"] : c.move ? ["largest", "smallest"] : ORDER[c.column] || ["highest", "lowest"]; return [words[c.order === "low" ? 1 : 0], c.sector ? "in " + c.sector : "every name", ...(c.move ? ["over " + c.move + (c.move === 1 ? " session" : " sessions")] : [])]; }
-  if (c.name === "moves") return [{ up: "rose", down: "fell", both: "moved" }[c.side], "beyond " + c.k + " typical days", ...when];
+  if (c.name === "moves") return [{ up: "rose", down: "fell", both: "moved" }[c.side], c.count ? "how many" : "beyond " + c.k + " typical days", ...when];
   if (c.name === "flagged") return ["flagged flow", ...(c.ticker ? [c.ticker] : []), ...(c.right === "both" ? [] : [c.right]), ...(c.sector ? ["in " + c.sector] : []), ...when];
   if (c.name === "compare") return c.tickers;
   if (c.name === "board") return c.ticker ? [c.ticker] : [c.side === "down" ? "Bearish board" : "Bullish board"];
@@ -145,7 +148,7 @@ function listings(M) {
 const VIEW = { kind: "name", t: "NVDA", px: 141.05 };
 function offered(M) {
   const list = new Set(["overview", "market", "events", "long", "short", "moves", "macro"].flatMap((p) => starters(p)).concat(starters("ticker", "NVDA")));
-  for (const v of [VIEW, { kind: "compare", names: ["AMD", "NVDA"] }, { kind: "tide" }, { kind: "sectors", rows: [["XLK", "Technology"], ["XLE", "Energy"]] }, { kind: "screen", rows: [["AMD"], ["NVDA"]] }, { kind: "partners", t: "NVDA", rows: [["AMD"]] }, { kind: "flagged", rows: [] }]) for (const q of followUps([v])) list.add(q);
+  for (const v of [VIEW, { kind: "compare", names: ["AMD", "NVDA"] }, { kind: "tide" }, { kind: "sectors", rows: [["Energy", 9762082, "XLE"], ["Technology", -92900000, "XLK"]] }, { kind: "sectors", mark: "Energy", rows: [["Energy", 9762082, "XLE"], ["Technology", -92900000, "XLK"]] }, { kind: "screen", rows: [["AMD"], ["NVDA"]] }, { kind: "partners", t: "NVDA", rows: [["AMD"]] }, { kind: "flagged", rows: [] }]) for (const q of followUps([v])) list.add(q);
   for (const q of followUps([])) list.add(q);
   for (const k of Object.keys(DEFS)) for (const q of [askable(k), askable(k, "NVDA")]) if (q) list.add(q);
   return [...list].filter((q) => !M.read(q).whole).map((q) => "the site offers \u201c" + q + "\u201d and reads " + M.read(q).line);
@@ -191,12 +194,18 @@ function spans(M) {
   return BACK.flatMap(([q, from, to]) => { const c = M.planOfRead(M.read(q)).lead[0]; return c && c.name === "name" && c.when && c.when.from === from && c.when.to === to ? [] : ["\u201c" + q + "\u201d looks back over " + JSON.stringify(c && c.when) + ", meant " + from + " to " + to]; });
 }
 
-const LED = [["flow in spy vs qqq", "flagged SPY, flagged QQQ"], ["gex for spy and nvda", "gamma SPY, gamma NVDA"], ["nvda vs amd", "compare"], ["who's down the most", "rank chg low, rank rvol high"], ["biggest winner today", "rank chg high, rank rvol high"], ["unusual volume", "rank rvol high, rank chg high"]];
+const LED = [["flow in spy vs qqq", "flagged SPY, flagged QQQ"], ["gex for spy and nvda", "gamma SPY, gamma NVDA"], ["nvda vs amd", "compare chg"], ["correlation between nvda and amd", "pair, compare, relations NVDA"], ["beta of nvda to amd", "pair, compare, relations NVDA"], ["who's down the most", "rank chg low, rank rvol high"], ["biggest winner today", "rank chg high, rank rvol high"], ["unusual volume", "rank rvol high, rank chg high"]];
 function led(M) {
-  return LED.flatMap(([q, want]) => { const got = M.planOfRead(M.read(q)).calls.map((c) => [c.name, c.ticker, c.column, c.order].filter(Boolean).join(" ")).join(", "); return got.startsWith(want) ? [] : ["\u201c" + q + "\u201d is answered by " + got + ", meant " + want + " first"]; });
+  return LED.flatMap(([q, want]) => { const got = M.planOfRead(M.read(q)).calls.map((c) => [c.name, c.ticker, c.by, c.column, c.order].filter(Boolean).join(" ")).join(", "); return got.startsWith(want) ? [] : ["\u201c" + q + "\u201d is answered by " + got + ", meant " + want + " first"]; });
 }
 
-const BATTERIES = { keyed, turned, carried, grammar, steady, spelled, listings, offered, windows, spans, led, hostile, replies };
+const HOLDINGS = [["i own 500 shares of nvda at 120, is its vol rich", ["500", "120"]], ["bought 200 nvda at 118.50 should i sell", ["200", "118.50"]], ["my 1,200 tsla shares are down", ["1,200"]], ["i have $50k in spy what is the expected move", ["50"]], ["short 10 contracts of nvda 150c jan 15", ["10 "]], ["is nvda rich, my cost basis is 98.40", ["98.40"]], ["avg 131.20 on amd, chance it gets back to 140 by feb", ["131.20"]], ["got in at 88 on pltr", ["88"]], ["long 3 lots amd 520 calls", ["3 "]]], PLAIN = ["chance nvda finishes above 160 by jan 15", "nvda 150c jan 15", "spy between 700 and 740 by jan 8", "names under 20 iv rank", "nvda up 10% by jan 15", "is the nvda 150 call cheap", "top 10 gainers"];
+function held(M) {
+  const told = (q) => M.sayPrompt({ question: q, line: "", places: new Map() }).user.split("\n")[0].slice("Question: ".length);
+  return HOLDINGS.flatMap(([q, gone]) => gone.filter((x) => told(q).includes(x)).map((x) => "a model is told " + x.trim() + " of \u201c" + q + "\u201d: " + told(q))).concat(PLAIN.filter((q) => told(q) !== q).map((q) => "a question that holds nothing is told as " + told(q)));
+}
+
+const BATTERIES = { keyed, turned, carried, grammar, steady, spelled, listings, offered, windows, spans, led, held, hostile, replies };
 const whole = await load();
 const at = Date.now(), counts = {};
 for (const [name, run] of Object.entries(BATTERIES)) { const t = Date.now(), bad = run(whole); counts[name] = Date.now() - t; assert.deepEqual(bad.slice(0, 12), [], name.toUpperCase() + ": " + bad.length + " wrong"); }
@@ -213,7 +222,12 @@ const PLANTS = [
   ["the difference of two terms defines one", "read", [["if (both.length === 2 && both[0] && both[1] && both[0].key !== both[1].key) {", "if (false) {"]], ["keyed"]],
   ["a spread is a smile", "read", [["if (legs && m && way && ", "if (false && legs && m && way && "]], ["keyed"]],
   ["what two names are compared by is not said", "row", [["q.topic ? TOPICS[q.topic] : q.by ? MEASURE_SAID[q.by] : \"side by side\"", "q.topic ? TOPICS[q.topic] : \"side by side\""]], ["keyed"]],
-  ["two flows are led by a comparison", "plan", [["compare: (q) => (each(q) ? each(q) : [sideBySide(q)]),", "compare: (q) => [sideBySide(q)],"]], ["led"]],
+  ["two flows are led by a comparison", "plan", [[" : each(q) || [sideBySide(q)]),", " : [sideBySide(q)]),"]], ["led"]],
+  ["a correlation is led by a comparison", "plan", [["compare: (q) => (PAIR(q) ? [{ name: \"pair\", tickers: q.names.map((n) => n.t), beta: q.topic === \"beta\" }] : each(q)", "compare: (q) => (each(q)"]], ["led", "carried"]],
+  ["two names side by side lead with volatility", "plan", [[" : q.topic ? {} : { by: \"chg\" }) });", " : {}) });"]], ["led"]],
+  ["a term structure is read as volatility", "read", [["...(about ? { about } : {}), guess: bare", "guess: bare"]], ["keyed"]],
+  ["how many rose is which rose", "read", [["...(many && t.guess === \"k\" ? { count: true } : {}),", ""]], ["keyed"]],
+  ["the key levels are one number", "read-words", [["E(\"wall\", \"all\", \"key levels|levels|", "E(\"wall\", \"all\", \""]], ["keyed"]],
   ["the volume beside the biggest loser is the smallest", "plan", [[" || other === \"rvol\" ? \"high\"", " ? \"high\""]], ["led"]],
   ["a possessive without its mark is no name", "read-names", [["if (held && !covered(up)) { claim(held, p, 1); return; }\n", ""]], ["keyed"]],
   ["up or down is up", "read", [["{ move: 0, dir: null }) : level()", "{ move: 0, dir: \"above\" }) : level()"]], ["keyed"]],
@@ -276,6 +290,7 @@ const PLANTS = [
   ["a sector is lost on the way", "plan", [["rank: (q) => [{ name: \"rank\", column: q.column, order: q.order, sector: q.sector || null,", "rank: (q) => [{ name: \"rank\", column: q.column, order: q.order, sector: null,"]], ["carried"]],
   ["the canonical sentence drops its date", "row", [['const at = (q, lead = " ") => (q.when ? lead + whenSaid(q.when) : "");', 'const at = () => "";']], ["turned"]],
   ["pressing above keeps below", "row", [['if (q.price !== undefined) return mark(["above", "below"]', 'if (q.price !== undefined) return mark(["above", "above"]']], ["turned"], true],
+  ["what the reader holds is told to a model", "say", [["\"Question: \" + unheld(question).slice(0, 400)", "\"Question: \" + String(question).slice(0, 400)"]], ["held"]],
   ["a digit passes the check", "say", [['  if (/\\d/.test(numbers)) return no("number", "a digit was written outside a place");\n', ""]], ["replies"]],
   ["a name beside another's figure passes", "say", [["if (near && near.t !== s.place.t) return no(", "if (false) return no("]], ["replies"]],
   ["a side is not compared", "say", [["if (own.place.side !== look.side) return no(", "if (false) return no("]], ["replies"]],
