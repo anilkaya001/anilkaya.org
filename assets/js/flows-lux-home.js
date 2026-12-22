@@ -919,7 +919,7 @@
       if (!box.closest("dialog")) {
         const fits = () => wrap.scrollHeight <= wrap.clientHeight + 1;
         let n = parts.length;
-        while (n > 1 && !fits()) { parts[--n].hidden = true; mark(parts[n - 1]); }
+        while (n > (lead ? 1 : 0) && !fits()) { parts[--n].hidden = true; mark(n ? parts[n - 1] : line); }
         if (!fits()) {
           const tall = parseFloat(getComputedStyle(wrap).lineHeight), whole = Math.max(1, Math.floor((wrap.clientHeight + 1) / tall));
           const left = lead ? Math.floor((wrap.getBoundingClientRect().top + wrap.clientHeight - rest.getBoundingClientRect().top + 1) / tall) : whole;

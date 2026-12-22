@@ -330,7 +330,7 @@ try {
     eq(await idle(none.page), ["hmLean"], "PLANTED WRONG BUILD FAILS: a switch over a pane that could not be read");
     await none.context.close();
     for (const [title, size, patch, text, want] of [
-      ["sentences left out without a word", 2, { [PAINT]: [["mark(parts[n - 1]); }", "}"]] }, "longest", /CUT WITHOUT A MARK/],
+      ["sentences left out without a word", 2, { [PAINT]: [["mark(n ? parts[n - 1] : line); }", "}"]] }, "longest", /CUT WITHOUT A MARK/],
       ["words that run under the edge", 0, { [PAINT]: [["const fits = () => wrap.scrollHeight <= wrap.clientHeight + 1;", "const fits = () => true;"]] }, "longest", /CUT WITHOUT A MARK/],
       ["a headline lost in its paragraph", 0, { [PAINT]: [["lead = parts.length > 0 && line.textContent.trim().length <= LEAD_MOST", "lead = false"]] }, "example", /DOES NOT STAND ALONE/],
       ["a minus parted from its dollars", 5, { [PAINT]: [['.replace(/\\u2212(?=[$\\u20ac\\u00a3])/g, "\\u2212\\u2060")', ""]] }, "bare", /BETWEEN THE MINUS/],
