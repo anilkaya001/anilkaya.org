@@ -20,8 +20,8 @@ export const BRIEF = Object.freeze({
     drop: /^engine\.move\.mad\./,
   }),
   events: Object.freeze({
-    first: list("next sessions when impliedMove eventPremium dividend.next dividend.expected"),
-    skip: list("confirmed macroCount benchmarkMove dividend.last dividend.cadence dividend.history split.last split.history"),
+    first: list("next sessions when dividend.next dividend.expected"),
+    skip: list("confirmed macroCount impliedMove dividend.last dividend.cadence dividend.history split.last split.history"),
   }),
   earnings: Object.freeze({
     first: list("next.priced react.medianMove react.medianExpected react.ratio react.beat move.q1 eps.last eps.surprise eps.beats move.q2 move.q3 move.q4 react.drift"),
