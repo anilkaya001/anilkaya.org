@@ -188,6 +188,8 @@ function inspect(UI) {
   attempt("faults", () => {
     const own = (o) => Q.troubles(o).map((t) => t.id + (t.retry ? "!" : "")).join(" ");
     say(own({ windows: 5 }) === "" && own({ live: "failed", windows: 5 }) === "live!" && own({ map: "failed", windows: 5 }) === "map!" && own({ placed: "sector", windows: 5 }) === "sector" && own({ mapDay: NIGHT, night: DAY, windows: 5 }) === "days" && own({ windows: 0 }) === "windows", "faults: each says its own line, with a retry where one helps");
+    const lost = ["SYZ999", "SPY", "SPX"].map((t) => Q.troubles({ want: t, windows: 5 }));
+    say(lost.every((l) => l.length === 1 && !l[0].retry && words(l[0].text) <= 14) && lost.map((l) => l[0].text).join("|") === "SYZ999 has no light on this map.|SPY is read with the market, in the middle.|SPX is read with the market, in the middle." && lost.map((l) => l[0].open).join() === "SYZ999,SPY,SPX", "faults: an address for a name without a light says so, and where the name can be read: " + JSON.stringify(lost));
     say(Q.troubles({ map: "failed", live: "failed", placed: "sector", mapDay: NIGHT, night: DAY, windows: 0 }).every((t) => words(t.text) <= 14 && /\.$/.test(t.text)), "faults: in plain sentences");
   });
 
@@ -257,6 +259,8 @@ const wrong = [
   ["a report without a time told as a day", { [READ]: [["next.filter((i) => !R.open[i])", "next.slice()"], ["next.filter((i) => R.open[i])", "[]"]] }, /not told as a day/],
   ["a group inside the line called the furthest", { [READ]: [["judged(R).filter((g) => past(R, g.v))", "judged(R)"]] }, /past the line a light must pass/],
   ["a lean without its base", { [READ]: [["(sided > 0.995 ?", "(true ?"]] }, /of how much/],
+  ["an address for a name off the map left unanswered", { [READ]: [["if (o.want) out.push", "if (o.wants) out.push"]] }, /without a light says so/],
+  ["the market's own funds called missing", { [READ]: [["M.HUB_NAMES.includes(o.want) ?", "o.want === null ?"]] }, /without a light says so/],
   ["the end of the replay a view of its own", { [READ]: [["minute < session.end ? M.replayAt", "minute <= session.end ? M.replayAt"]] }, /resting view/],
 ];
 for (const [name, patches, expect] of wrong) {

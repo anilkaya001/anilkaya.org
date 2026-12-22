@@ -360,6 +360,13 @@ async function judgeAddress(browser, opts = {}) {
   await settle(page);
   const seen = (await lights(page))[AT.get(who)], view = await page.evaluate(() => window.FlowsUI.field.view());
   say(Math.abs(seen.x - view.W / 2) < view.W * 0.25 && Math.abs(seen.y - view.H / 2) < view.H * 0.25, "address: a link to a name and a depth opens on the name: " + [seen.x, seen.y, view.W, view.H].map(Math.round));
+  await goHash(page, "#s=SYX999");
+  const gone = [(await state(page)).sel, await text(page, "fldNotes"), await page.locator("#fldNotes a").getAttribute("href").catch(() => null), await page.evaluate(() => location.hash)];
+  await page.focus("#fldCur");
+  await page.keyboard.press("ArrowRight");
+  await settle(page);
+  const after = [(await state(page)).sel, await page.evaluate(() => document.getElementById("fldNotes").checkVisibility()), await page.evaluate(() => location.hash)];
+  say(gone[0] === null && gone[1] === "SYX999 has no light on this map.Open SYX999" && gone[2] === "/flows/ticker/?t=SYX999" && gone[3] === "#s=SYX999" && after[0] !== null && after[1] === false && after[2].includes("s=" + after[0]), "address: a name without a light is answered in words, until another is chosen: " + JSON.stringify([gone, after]));
   if (errors.length) faults.push("address: page error " + errors[0]);
   await context.close();
   return faults;
@@ -530,6 +537,7 @@ try {
       ["opposites said to be apart on a night without any", "flows-field.js", [["(t && t.apart > 0 ? \"Names that move against each other are kept apart. \" : \"\")", "\"Names that move against each other are kept apart. \""]], judgeSheet, /only where the night knows/],
       ["the resting view read aloud over a shared minute", "flows-field.js", [["begun = true; obey(true); dawn();", "begun = true; tell(\"The field: \"); obey(true); dawn();"], [" tell(\"The field: \" + Q.names(S.field.n) + \". \"); wake();", " wake();"], ["setMinute(m, { ms: 0 }); tell(); }", "setMinute(m, { ms: 0 }); }"]], judgeReplay, /read aloud is what is shown/],
       ["a name without any figure called older", "flows-field-panels.js", [["const old = rows.filter((r) => R.state[r.i] === Q.HELD).length;", "const old = rows.filter((r) => R.state[r.i] !== Q.READ).length;"]], judgeList, /only a name that has an older figure/],
+      ["a note about one name kept beside another", "flows-field.js", [["if (i >= 0) { S.want = null; notes(); label(i); }", "if (i >= 0) label(i);"]], judgeAddress, /answered in words/],
       ["a place among another minute's names", "flows-field.js", [["S.reads.clear(); S.ranks.clear();", "S.reads.clear();"]], judgeRank, /same minute's names/],
     ];
     let held = 0;

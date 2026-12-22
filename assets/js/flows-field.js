@@ -281,7 +281,7 @@
     if (o.dive) S.zGoal = Math.max(S.cam.z, 5.5);
     restyle(260);
     peek();
-    if (i >= 0) label(i); else resting();
+    if (i >= 0) { S.want = null; notes(); label(i); } else resting();
     if (S.view === "map" && S.fit && i >= 0) { if (o.dive) reveal(i, Math.max(S.cam.z, 5.5)); else if (S.cam.z > 1.02 && covered(i)) reveal(i); }
     if (S.view === "list") table();
     keep();
@@ -314,11 +314,11 @@
   }
   let told = null;
   function notes() {
-    const f = S.field, own = Q.troubles({ map: S.faults.map, live: S.faults.live, placed: f && f.truth && f.truth.pairs === 0 ? "sector" : null, mapDay: f ? f.day : null, night: S.m ? S.m.night : null, windows: S.lead && S.lead.status === "ok" && S.windows ? S.windows.rows.length : null }), text = own.map((o) => o.id).join() + (f ? f.day : "");
+    const f = S.field, own = Q.troubles({ want: S.want, map: S.faults.map, live: S.faults.live, placed: f && f.truth && f.truth.pairs === 0 ? "sector" : null, mapDay: f ? f.day : null, night: S.m ? S.m.night : null, windows: S.lead && S.lead.status === "ok" && S.windows ? S.windows.rows.length : null }), text = own.map((o) => o.text).join(" ");
     if (text === told) return;
     told = text;
     const box = $("fldNotes");
-    box.replaceChildren(...own.map((o) => h("span", { "data-id": o.id }, o.text, o.retry ? h("button", { type: "button", class: "ui-more", onclick: () => { delete S.faults[o.id]; notes(); load(); } }, "Try again") : null)));
+    box.replaceChildren(...own.map((o) => h("span", { "data-id": o.id }, o.text, o.retry ? h("button", { type: "button", class: "ui-more", onclick: () => { delete S.faults[o.id]; notes(); load(); } }, "Try again") : null, o.open ? h("a", { class: "ui-more", href: "/flows/ticker/?t=" + encodeURIComponent(o.open) }, "Open " + o.open) : null)));
     box.hidden = !own.length;
     if (S.fit) refit(0);
   }
@@ -357,7 +357,7 @@
     keep();
   }
 
-  const tell = (lead) => { status.textContent = (lead || S.R.key + ". ") + $("fldSaid").textContent; };
+  const tell = (lead) => { status.textContent = (lead || S.R.key + ". ") + $("fldSaid").textContent + (told ? " " + told : ""); };
 
   const markOf = (m) => { if (m === null) return "now"; const r = M.readAtMinute(S.session, m); return r ? r.m + (m - r.m > Q.GAP_MIN ? "l" : "") : "no" + Math.floor(m); };
   const clock = () => { if (S.session) bar.paint({ minute: S.minute, playing: S.playing, said: Q.windowsSaid(S.session, S.windows, S.minute, BRIEF.matches), lean: Q.leanSaid(S.session, S.minute, BRIEF.matches) }); };
@@ -428,6 +428,7 @@
     if (!S.field || !S.m) return;
     const i = o.s ? S.field.at.get(o.s) : undefined;
     S.want = o.s && i === undefined ? o.s : null;
+    notes();
     if (S.session && (o.m !== null || S.minute !== null)) setMinute(o.m, { ms: first ? 0 : 260 });
     redraw(first ? 0 : 260);
     select(i === undefined ? -1 : i);

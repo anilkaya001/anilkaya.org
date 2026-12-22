@@ -113,6 +113,7 @@
 
   function troubles(o) {
     const out = [];
+    if (o.want) out.push({ id: "want", text: o.want + (M.HUB_NAMES.includes(o.want) ? " is read with the market, in the middle." : " has no light on this map."), retry: false, open: o.want });
     if (o.map === "failed") out.push({ id: "map", text: "Tonight's map could not be read.", retry: true });
     if (o.live === "failed") out.push({ id: "live", text: "Live prices could not be read.", retry: true });
     if (o.placed === "sector") out.push({ id: "sector", text: "Placed by sector: tonight's relations are missing.", retry: false });
