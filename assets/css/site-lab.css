@@ -41,11 +41,15 @@
 .lb-tools { display: flex; align-items: center; gap: var(--s-24); margin-left: auto; }
 .lb-tools :is(input, select), .lb-skills input, .session-control select { min-height: 44px; padding: 0; border: 0; border-radius: var(--lx-r-ctl); background: none; color: var(--label-2); font: 400 16px / 20px var(--font-text); }
 .lb-tools :is(input, select):hover, .session-control select:hover { color: var(--label-1); }
+.lb-tools select, .session-control select { padding-right: 20px; -webkit-appearance: none; appearance: none; field-sizing: content; cursor: pointer; }
+.lb-pick, .session-control { position: relative; }
+.lb-pick::after, .session-control::after { content: ""; position: absolute; right: 0; top: 50%; width: 11px; height: 11px; margin-top: -4px; background: var(--label-2); -webkit-mask: var(--g-next) center / contain no-repeat; mask: var(--g-next) center / contain no-repeat; transform: rotate(90deg); pointer-events: none; }
 .lb-tools option, .session-control option { background: var(--surface-2); color: var(--label-1); }
 .lb-find input { width: 190px; padding-left: 26px !important; background: linear-gradient(currentColor, currentColor) 0 0 / 0 0 no-repeat; }
 .lb-find { position: relative; }
 .lb-find::before { content: ""; position: absolute; left: 2px; top: 15px; width: 11px; height: 11px; border: 1.5px solid var(--label-3); border-radius: 50%; }
 .lb-find::after { content: ""; position: absolute; left: 12px; top: 26px; width: 6px; height: 1.5px; background: var(--label-3); transform: rotate(45deg); transform-origin: 0 50%; }
+@media (forced-colors: active) { .lb-find::after, .lb-pick::after, .session-control::after { background: CanvasText; forced-color-adjust: none; } }
 
 .lb-posters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-48) var(--s-24); }
 .lb-idea { min-width: 0; }
