@@ -13,7 +13,7 @@
 
     const inks = () => {
       const at = getComputedStyle(ctx.root), of = (name) => at.getPropertyValue(name).trim();
-      return { all: of("--sc-all"), on: of("--sc-on"), pick: of("--sc-pick"), out: of("--sc-out"), mid: of("--sc-mid") };
+      return { all: of("--sc-all"), lit: of("--sc-lit"), out: of("--sc-out") };
     };
 
     for (const el of box.querySelectorAll(".sc-m")) {
@@ -41,12 +41,13 @@
       }
     });
 
-    const bar = (g, bins, w, tall, count, peak, tone) => {
+    const bars = (g, r, w, tall, peak, part, tone) => {
+      const bins = r.col.axis.count;
       g.fillStyle = tone;
       for (let b = 0; b < bins; b++) {
-        const v = count(b);
+        const all = r.col.all[b], v = part ? part(b) : all;
         if (!v) continue;
-        const x0 = Math.round((b * w) / bins), x1 = Math.round(((b + 1) * w) / bins), hgt = Math.max(1.5, Math.sqrt(v / peak) * tall);
+        const x0 = Math.round((b * w) / bins), x1 = Math.round(((b + 1) * w) / bins), whole = Math.max(1.5, Math.sqrt(all / peak) * tall), hgt = part ? Math.max(1, (whole * v) / all) : whole;
         g.fillRect(x0, r1(tall - hgt) + HEAD, Math.max(1, x1 - x0 - (w / bins >= 3 ? 1 : 0)), r1(hgt));
       }
     };
@@ -64,19 +65,19 @@
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.clearRect(0, 0, r.w, r.h);
       const w = r.w - GONE, tall = r.h - HEAD, gone = r.col.missing, peak = Math.max(r.col.peak, gone > r.col.peak ? 0 : gone);
-      bar(g, bins, w, tall, (b) => r.col.all[b], peak, ink.all);
+      bars(g, r, w, tall, peak, null, ink.all);
       if (bound) {
         const a = K.placeOf(r.col.axis, bound.lo - 0.5) * bins, z = K.placeOf(r.col.axis, bound.hi + 0.5) * bins;
         const within = (b) => b + 0.5 > a && b + 0.5 < z;
-        bar(g, bins, w, tall, (b) => (within(b) ? 0 : counts[base + b]), peak, ink.out);
-        bar(g, bins, w, tall, (b) => (within(b) ? counts[base + b] : 0), peak, ink.pick);
-      } else bar(g, bins, w, tall, (b) => counts[base + b], peak, ink.on);
+        bars(g, r, w, tall, peak, (b) => (within(b) ? 0 : counts[base + b]), ink.out);
+        bars(g, r, w, tall, peak, (b) => (within(b) ? counts[base + b] : 0), ink.lit);
+      } else if (ctx.run.n < ctx.S.n) bars(g, r, w, tall, peak, (b) => counts[base + b], ink.lit);
       if (gone) {
-        const reach = (v) => Math.max(2, Math.min(1, Math.sqrt(v / peak)) * tall), full = r1(reach(gone)), part = counts[base + K.ABSENT];
+        const full = r1(Math.max(2, Math.min(1, Math.sqrt(gone / peak)) * tall)), part = counts[base + K.ABSENT], lit = r1(Math.max(1, (full * part) / gone));
         g.strokeStyle = ink.out;
         g.lineWidth = 1;
         g.strokeRect(r.w - 5.5, HEAD + tall - full + 0.5, 5, full - 0.5);
-        if (part) { g.fillStyle = ink.out; g.fillRect(r.w - 6, HEAD + tall - r1(reach(part)), 6, r1(reach(part))); }
+        if (part) { g.fillStyle = ink.out; g.fillRect(r.w - 6, HEAD + tall - lit, 6, lit); }
       }
     }
 
@@ -138,8 +139,9 @@
     });
 
     function wire(r) {
-      let drag = null, frame = 0;
+      let drag = null;
       const place = (e) => { const at = r.host.getBoundingClientRect(); return clamp((e.clientX - at.left) / Math.max(1, at.width - GONE), 0, 1); };
+      const past = (e) => { const at = r.host.getBoundingClientRect(); return e.clientX > at.right - GONE + 2; };
       const value = (p, side) => { const edge = EDGE / (r.w - GONE); return (p <= edge && side === "lo") || (p >= 1 - edge && side === "hi") ? null : K.snapAt(r.col.axis, p, r.w - GONE, side); };
       const apply = (a, z) => {
         let lo = value(Math.min(a, z), "lo"), hi = value(Math.max(a, z), "hi");
@@ -168,11 +170,12 @@
         else { const d = clamp(p - from, a === 0 ? 0 : -a, z === 1 ? 0 : 1 - z); apply(a === 0 ? 0 : a + d, z === 1 ? 1 : z + d); }
       };
       r.host.addEventListener("pointermove", (e) => {
-        if (!drag || e.pointerId !== drag.id) { if (r.col && e.pointerType === "mouse") read(r, place(e)); return; }
+        if (!drag || e.pointerId !== drag.id) { if (r.col && e.pointerType === "mouse") { if (past(e) && r.col.missing) none(r); else read(r, place(e)); } return; }
         if (!drag.begun) {
           if (Math.abs(e.clientX - drag.x) < 3) return;
           drag.begun = true;
           r.el.setAttribute("data-drag", "");
+          ctx.glow(null);
           ctx.begin();
         }
         step(e);
@@ -188,7 +191,7 @@
       r.host.addEventListener("pointercancel", (e) => end(e, false));
       r.host.addEventListener("lostpointercapture", (e) => end(e, true));
       r.host.addEventListener("dblclick", () => { if (r.col) ctx.drop(r.k); });
-      r.host.addEventListener("pointerleave", () => { cancelAnimationFrame(frame); r.said = ""; if (r.col) limits(r); });
+      r.host.addEventListener("pointerleave", () => { ctx.glow(null); r.said = ""; if (r.col) limits(r); });
       r.name.addEventListener("click", (e) => { if (r.col) ctx.sortBy(r.k, e.shiftKey); });
       for (const node of [r.lo, r.hi]) {
         node.addEventListener("keydown", (e) => {
@@ -215,6 +218,13 @@
       const lo = b === 0 ? r.col.sorted[0] : axis.starts[b], hi = b === axis.count - 1 ? r.col.sorted[r.col.n - 1] : axis.starts[b + 1] - 1;
       const text = `${UI.F.int(ctx.run.counts[base + b])} of ${UI.F.int(r.col.all[b])} at ${ctx.pair(r.k, lo, Math.max(lo, hi))}`;
       if (r.unit.textContent !== text) { r.unit.textContent = text; r.said = ""; }
+      ctx.glow(r.k, b);
+    }
+    function none(r) {
+      const n = r.col.missing, at = ctx.filters().findIndex((f) => f.k === r.k), pass = at >= 0 && ctx.boundOf(r.k) ? K.valueless(ctx.S, ctx.run, at, r.k) : ctx.run.counts[r.col.at * K.STRIDE + K.ABSENT];
+      const text = `${UI.F.int(n)} ${n === 1 ? "name has" : "names have"} no value` + (ctx.run.n < ctx.S.n ? `, ${UI.F.int(pass)} of them ${at >= 0 ? "pass the rest" : "pass"}` : "");
+      if (r.unit.textContent !== text) { r.unit.textContent = text; r.said = ""; }
+      ctx.glow(null);
     }
 
     const open = () => [...rows.values()].filter((r) => r.col);
@@ -256,9 +266,11 @@
       paint,
       open() {
         for (const r of rows.values()) {
-          const col = K.columnOf(ctx.S, r.k);
-          r.el.hidden = !col.open;
+          const col = K.columnOf(ctx.S, r.k), wait = !col.open && ctx.waitingFor(r.k);
+          r.el.hidden = !col.open && !wait;
+          if (r.m.late) r.el.dataset.late = wait ? "wait" : "";
           r.col = col.open ? col : null;
+          r.said = r.drawn = "";
           if (!r.col) continue;
           for (const node of [r.lo, r.hi]) {
             node.removeAttribute("aria-disabled");
@@ -271,9 +283,11 @@
         }
         for (const b of secs) b.tabIndex = 0;
         const list = open();
-        const most = Math.max(...[...box.firstElementChild.children].map((c) => list.filter((r) => c.contains(r.el)).length));
-        if (most !== 17) ctx.root.style.setProperty("--rows", String(most));
+        live = -1;
         if (list.length) rove(list[0]);
+      },
+      late() {
+        for (const r of rows.values()) if (r.m.late && !r.col) { const wait = ctx.waitingFor(r.k); r.el.dataset.late = wait ? "wait" : ""; r.el.hidden = !wait; }
       },
       recolor() { ink = null; for (const r of rows.values()) r.drawn = ""; for (const r of near) draw(r); },
       reveal(k) {

@@ -54,7 +54,7 @@ eq(table.rows.filter((r) => r.path.length > "/flows/".length && !r.path.endsWith
   const GATED = ["moves", "rotation", "screen", "waterfall", "positioning", "ledger", "flowlab", "macro", "status"].map((slug) => "/flows/" + slug + "/");
   const ALWAYS = ["", "market", "now", "network", "long", "short", "watch", "ticker", "events", "political", "strategy", "desk"].map((slug) => "/flows/" + (slug ? slug + "/" : ""));
   const drawn = (html) => { for (const a of html.split('<a class="am-t"').slice(1)) if (!/<svg [^>]*aria-hidden="true"[^>]*>(?:<path class="[a-z][0-9]?" d="M[^"]+"\/>){2,}<\/svg><b>[^<]+<\/b><span>[^<]+<\/span><\/a>/.test(a)) return a.slice(0, 60); return ""; };
-  const member = map(await (await call("member", "/flows/atlas/")).text()), owner = map(await (await call("anilkaya", "/flows/atlas/", { FLOWS_MACRO: "on", FLOWS_FLOWLAB: "on" })).text());
+  const member = map(await (await call("member", "/flows/atlas/")).text()), owner = map(await (await call("anilkaya", "/flows/atlas/", { FLOWS_DESIGN: "owner", FLOWS_MACRO: "on", FLOWS_FLOWLAB: "on" })).text());
   eq(links(member).sort(), ALWAYS.slice().sort(), "a member's map holds the tools that carry no switch, each once, and none that is closed to them");
   eq(links(owner).sort(), [...ALWAYS, ...GATED].sort(), "an owner's map holds every page of Flows, each once");
   eq([drawn(member), drawn(owner)], ["", ""], "and every tool is a drawing with its name and one line, hidden from a screen reader where it is only a picture");
@@ -120,6 +120,7 @@ const withScreenEntry = (page) => {
   return parts.length === 2 ? parts[0] + "\n      " + SCREEN_ENTRY + RAIL_BOARDS + parts[1] : page;
 };
 const screenWord = (env) => { const w = word(env.FLOWS_SCREEN); return w === "on" || w === "off" ? w : "owner"; };
+const drawnOn = (env, owner) => { const w = word(env.FLOWS_DESIGN); return w === "2" || (w === "owner" && owner === true); };
 const fallWord = (env) => { const w = word(env.FLOWS_FALL); return w === "on" || w === "off" ? w : "owner"; };
 
 function oldChain(path, rc, d) {
@@ -141,7 +142,7 @@ function oldChain(path, rc, d) {
       }
     }
     const FLOWS_PUBLIC = {
-      "/flows/about/": () => FLOWS_PAGES.aboutPage({ positioning: posWord(env) === "on", screen: screenWord(env) === "on" }),
+      "/flows/about/": () => FLOWS_PAGES.aboutPage({ positioning: posWord(env) === "on", screen: drawnOn(env, false) && screenWord(env) === "on" }),
     };
     if (Object.hasOwn(FLOWS_PUBLIC, path) && String(env.FLOWS_FRONT_DOOR || "on").trim().toLowerCase() !== "off") {
       requireMethod(request, ["GET", "HEAD"]);
@@ -184,6 +185,7 @@ function oldChain(path, rc, d) {
       if (session && gateOf) {
         const mode = String(env[gateOf] || "owner").trim().toLowerCase();
         if (mode === "off" || (mode !== "on" && !d.isOwner(env, session.username))) throw HttpError.of("not_found");
+        if (path === "/flows/screen/" && !drawnOn(env, d.isOwner(env, session.username))) throw HttpError.of("not_found");
       }
       if (session && path === "/flows/macro/") { d.isOwner(env, session.username); throw HttpError.of("not_found"); }
       const summary = session && path === "/flows/" ? await d.readFlowsSummary(env, "board") : null;
@@ -196,7 +198,7 @@ function oldChain(path, rc, d) {
       const drawn = session ? FLOWS_ROUTES[path](session.username, summary, owner, env) : FLOWS_PAGES.loginPage();
       const placed = session && path !== "/flows/positioning/" && (posWord(env) === "on" || (posWord(env) === "owner" && owner)) ? withPositioningEntry(drawn) : drawn;
       const fallen = session && path !== "/flows/waterfall/" && (fallWord(env) === "on" || (fallWord(env) === "owner" && owner)) ? withFallEntry(placed) : placed;
-      const page = session && path !== "/flows/screen/" && (screenWord(env) === "on" || (screenWord(env) === "owner" && owner)) ? withScreenEntry(fallen) : fallen;
+      const page = session && path !== "/flows/screen/" && drawnOn(env, owner) && (screenWord(env) === "on" || (screenWord(env) === "owner" && owner)) ? withScreenEntry(fallen) : fallen;
       const body = session && owner ? ownerNav(page) : page;
       return new Response(body, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } });
     }
@@ -354,7 +356,7 @@ ok(compared >= 5000, "every path, query, method and member was compared with the
   const SIDEBAR_PAGES = ["", "long", "short", "watch", "market", "network", "now", "desk", "strategy", "ticker", "moves", "rotation", "screen", "waterfall", "flowlab", "ledger", "macro", "events", "political", "positioning", "status"];
   for (const slug of SIDEBAR_PAGES) {
     const path = "/flows/" + (slug ? slug + "/" : "");
-    const env = { FLOWS_MOVES: "on", FLOWS_ROTATION: "on", FLOWS_SCREEN: "on", FLOWS_RESEARCH: "on", FLOWS_LEDGER: "on", FLOWS_FLOWLAB: "on", FLOWS_POSITIONING: "on", FLOWS_MACRO: "on", FLOWS_FALL: "on" };
+    const env = { FLOWS_DESIGN: "2", FLOWS_MOVES: "on", FLOWS_ROTATION: "on", FLOWS_SCREEN: "on", FLOWS_RESEARCH: "on", FLOWS_LEDGER: "on", FLOWS_FLOWLAB: "on", FLOWS_POSITIONING: "on", FLOWS_MACRO: "on", FLOWS_FALL: "on" };
     const call = (deps) => createRouter(flowsPageRows({ ...deps, macroOn: (e) => e.FLOWS_MACRO === "on" })).find(path).handler({ ...rc(path), env }).then((r) => r.text());
     const asOwner = await call(scenario({ username: "anilkaya" }).deps);
     ok(!asOwner.includes("railOps") && !asOwner.includes(">Operations<") && !asOwner.includes('href="/flows/status/"') && !asOwner.includes("view=latency"), path + ": NO SIDEBAR CARRIES AN OPERATIONS GROUP, a Status link or a Latency link, an owner's included");
@@ -410,7 +412,7 @@ ok(compared >= 5000, "every path, query, method and member was compared with the
 
   const member = { username: "member<x>" };
   const NAV_PAGES = ["", "long", "short", "watch", "market", "network", "now", "desk", "strategy", "ticker", "moves", "rotation", "screen", "flowlab", "ledger", "events", "political"];
-  const navEnv = { FLOWS_MOVES: "on", FLOWS_ROTATION: "on", FLOWS_SCREEN: "on", FLOWS_LEDGER: "on", FLOWS_FLOWLAB: "on", FLOWS_FALL: "on" };
+  const navEnv = { FLOWS_DESIGN: "2", FLOWS_MOVES: "on", FLOWS_ROTATION: "on", FLOWS_SCREEN: "on", FLOWS_LEDGER: "on", FLOWS_FLOWLAB: "on", FLOWS_FALL: "on" };
   {
     const POS_PAGES = NAV_PAGES;
     const entry = '<a href="/flows/positioning/" data-pos-nav>';
@@ -451,10 +453,14 @@ ok(compared >= 5000, "every path, query, method and member was compared with the
       ok((await draw(owner, slug, base)).includes(entry) && !(await draw(owner, slug, { ...base, FLOWS_SCREEN: "off" })).includes("data-screen-nav"), path + ": an owner has it while the page is open to owners, and nobody has it while it is off");
       ok((withScreenEntry(open).match(/data-screen-nav/g) || []).length === 2, path + ": PLANTED WRONG BUILD caught: a shell that adds the entry twice is counted as two");
     }
-    eq((await draw(member, "screen", { FLOWS_SCREEN: "on" })).match(/<a href="\/flows\/screen\/"[^>]*>/g), ['<a href="/flows/screen/" class="is-on" aria-current="page">'], "the Screener marks its own entry as the current page and adds no second one");
+    eq((await draw(member, "screen", { FLOWS_DESIGN: "2", FLOWS_SCREEN: "on" })).match(/<a href="\/flows\/screen\/"[^>]*>/g), ['<a href="/flows/screen/" class="is-on" aria-current="page">'], "the Screener marks its own entry as the current page and adds no second one");
     for (const [user, word, want] of [[member, "on", 200], [member, "owner", 404], [member, undefined, 404], [member, "members", 404], [owner, "owner", 200], [owner, undefined, 200], [owner, "off", 404]]) {
-      const got = await draw(user, "screen", word === undefined ? {} : { FLOWS_SCREEN: word }).then(() => 200, (e) => e.status);
+      const got = await draw(user, "screen", word === undefined ? { FLOWS_DESIGN: "2" } : { FLOWS_DESIGN: "2", FLOWS_SCREEN: word }).then(() => 200, (e) => e.status);
       eq(got, want, `the Screener answers ${want} to ${user === owner ? "an owner" : "a member"} while FLOWS_SCREEN is ${word}`);
+    }
+    for (const [user, design, want] of [[member, "2", 200], [member, "owner", 404], [member, "1", 404], [member, undefined, 404], [owner, "owner", 200], [owner, undefined, 404]]) {
+      const env = { FLOWS_SCREEN: "on", ...(design ? { FLOWS_DESIGN: design } : {}) }, got = await draw(user, "screen", env).then(() => 200, (e) => e.status), home = await draw(user, "", env);
+      eq([got, home.includes("data-screen-nav")], [want, want === 200], `the Screener is a page of the new design alone: ${want} to ${user === owner ? "an owner" : "a member"} while FLOWS_DESIGN is ${design}, and the sidebar agrees`);
     }
     ok(/^FLOWS_SCREEN = "on"$/m.test(wrangler), "wrangler.toml ships the Screener open to every signed-in member");
   }

@@ -4,19 +4,15 @@
   if (!K) return;
 
   const { h } = UI;
-  const LEFT = 52, FOOT = 26, TOP = 8, RIGHT = 14, REACH = 14;
+  const LEFT = 50, FOOT = 24, TOP = 6, RIGHT = 14, REACH = 14, HALO = 2.9, REST = 0.66, DIM = 0.13;
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
   K.parts.scatter = (ctx) => {
     const host = ctx.$("scMapP"), places = new Map();
-    let w = 0, high = 0, hover = -1, drag = null, ink = null, drawn = "";
+    let w = 0, high = 0, hover = -1, drag = null, ink = null, drawn = "", lamp = null, sizes = null;
 
     const axisSelect = (side, name) => {
       const el = h("select", { id: "scAx" + side, "aria-label": name });
-      for (const [g, label] of K.SCREEN_GROUPS) {
-        const list = K.MEASURES.filter((m) => m.g === g && K.columnOf(ctx.S, m.k).open);
-        if (list.length) el.append(h("optgroup", { label }, ...list.map((m) => h("option", { value: m.k }, m.label))));
-      }
       el.addEventListener("change", () => {
         const { x, y } = ctx.state, k = el.value;
         hover = -1;
@@ -25,10 +21,14 @@
       return el;
     };
     const sy = axisSelect("Y", "Measure up the side"), sx = axisSelect("X", "Measure along the foot");
-    const swap = h("button", { type: "button", class: "sc-link sc-swap", onclick: () => ctx.axes(ctx.state.y, ctx.state.x) }, "Swap");
-    const said = h("p", { class: "sc-ms-n", title: "Rank correlation of the names that pass every filter" }), canvas = h("canvas", { role: "img", id: "scMapC" }), plot = h("div", { class: "sc-plot" }, canvas);
-    const held = (el, way) => { const v = UI.s("svg", { viewBox: "0 0 8 8", "aria-hidden": "true" }); v.append(UI.s("path", { d: "M1 2.5h6L4 6.5z" })); return h("span", { class: "ui-tag sc-sl" }, h("small", { "aria-hidden": "true" }, way), el, v); };
-    host.replaceChildren(h("div", { class: "sc-mh" }, held(sy, "Up"), h("span", { class: "sc-vs" }, "against"), held(sx, "Across"), swap, said), plot);
+    const stock = () => { for (const el of [sx, sy]) el.replaceChildren(...K.SCREEN_GROUPS.map(([g, label]) => { const list = K.MEASURES.filter((m) => m.g === g && K.columnOf(ctx.S, m.k).open); return list.length ? h("optgroup", { label }, ...list.map((m) => h("option", { value: m.k }, m.label))) : null; }).filter(Boolean)); };
+    const said = h("p", { class: "sc-ms-n" }), canvas = h("canvas", { role: "img", id: "scMapC" }), plot = h("div", { class: "sc-plot" }, canvas);
+    const chosen = (el, way) => { const v = UI.s("svg", { viewBox: "0 0 8 8", "aria-hidden": "true" }); v.append(UI.s("path", { d: "M1 2.5h6L4 6.5z" })); return h("span", { class: "sc-sl" }, h("small", { "aria-hidden": "true" }, way), el, v); };
+    stock();
+    host.replaceChildren(h("div", { class: "sc-mh" }, chosen(sy, "Up"), h("span", { class: "sc-vs" }, "against"), chosen(sx, "Across"), said), plot);
+
+    const axis = (k) => (K.columnOf(ctx.S, k).open ? k : null);
+    const axes = () => { const x = axis(ctx.state.x), y = axis(ctx.state.y); return x && y ? { x, y } : { x: axis("ivp") || "mcap", y: axis("vrp") || "chg" }; };
 
     const spread = (t) => { let v = 2166136261; for (let i = 0; i < t.length; i++) v = Math.imul(v ^ t.charCodeAt(i), 16777619); return ((v >>> 0) % 1000) / 1000 - 0.5; };
     function placesOf(k) {
@@ -41,7 +41,14 @@
       return p;
     }
     const px = (p) => LEFT + p * (w - LEFT - RIGHT), py = (p) => TOP + (1 - p) * (high - TOP - FOOT);
-    const inks = () => { const s = getComputedStyle(ctx.root), of = (n) => s.getPropertyValue(n).trim(); return { on: of("--sc-on"), pick: of("--sc-pick"), out: of("--sc-out"), mid: of("--sc-line"), text: of("--sc-text"), dim: of("--sc-dim"), soft: of("--sc-soft"), wash: of("--sc-wash"), halo: of("--sc-halo"), font: `${of("--fs-micro")} ${getComputedStyle(host).fontFamily}` }; };
+    const inks = () => { const s = getComputedStyle(ctx.root), of = (n) => s.getPropertyValue(n).trim(); return { lit: of("--sc-lit"), out: of("--sc-out"), mid: of("--sc-line"), text: of("--sc-text"), dim: of("--sc-dim"), soft: of("--sc-soft"), hand: of("--sc-hand"), wash: of("--sc-all"), halo: of("--sc-halo"), font: `11px ${getComputedStyle(host).fontFamily}` }; };
+    function bulb() {
+      if (lamp) return lamp;
+      const n = 104, cv = h("canvas", { width: n, height: n }), g = cv.getContext("2d");
+      if (UI.lux) UI.lux.light(g, n / 2, n / 2, n / (2 * HALO)); else { g.fillStyle = ink.text; g.beginPath(); g.arc(n / 2, n / 2, n / (2 * HALO), 0, 6.2832); g.fill(); }
+      return (lamp = cv);
+    }
+    const radii = () => { if (!sizes) sizes = Float32Array.from(K.columnOf(ctx.S, "mcap").cells, (c) => clamp(0.95 * ((c === c ? c : 10) / 10) ** 0.21, 1.1, 5)); return sizes; };
 
     function rankLink(rows, a, b) {
       const both = [...rows].filter((i) => a[i] === a[i] && b[i] === b[i]), n = both.length;
@@ -50,18 +57,18 @@
       const ra = ranks(a), rb = ranks(b), m = (n + 1) / 2;
       let ab = 0, aa = 0, bb = 0;
       for (const i of both) { const x = ra.get(i) - m, y = rb.get(i) - m; ab += x * y; aa += x * x; bb += y * y; }
-      return aa && bb ? ab / Math.sqrt(aa * bb) : null;
+      return aa && bb ? { r: ab / Math.sqrt(aa * bb), n } : null;
     }
 
     function paint() {
       if (host.hidden || !w || !ctx.run) return;
-      const { x, y } = ctx.state, key = [ctx.stamp, ctx.state.focus, hover, x, y, w, high, drag ? [drag.x0, drag.y0, drag.x1, drag.y1] : ""].join();
+      const { x, y } = axes(), key = [ctx.stamp, ctx.stampNamed, ctx.state.focus, hover, x, y, w, high, ctx.lit ? ctx.lit.id : "", drag ? [drag.x0, drag.y0, drag.x1, drag.y1] : ""].join();
       if (key === drawn) return;
       drawn = key;
       if (sx.value !== x) sx.value = x;
       if (sy.value !== y) sy.value = y;
       if (!ink) ink = inks();
-      const { S, run } = ctx, X = placesOf(x), Y = placesOf(y), cx = K.columnOf(S, x), cy = K.columnOf(S, y), dpr = Math.min(3, window.devicePixelRatio || 1), g = canvas.getContext("2d");
+      const { S, run, lit } = ctx, X = placesOf(x), Y = placesOf(y), cx = K.columnOf(S, x), cy = K.columnOf(S, y), dpr = Math.min(3, window.devicePixelRatio || 1), g = canvas.getContext("2d");
       const W = Math.round(w * dpr), H = Math.round(high * dpr);
       if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -71,60 +78,67 @@
       g.strokeStyle = ink.mid;
       g.fillStyle = ink.dim;
       const line = (x0, y0, x1, y1) => { g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); };
-      g.textAlign = "center";
       g.textBaseline = "alphabetic";
-      for (const t of K.ticksOf(cx.axis, cx.m, Math.max(0.08, 74 / w))) { const at = Math.round(px(t.p)) + 0.5; line(at, TOP, at, high - FOOT); g.fillText(ctx.tick(x, t.c), at, high - FOOT + 15); }
+      for (const t of K.ticksOf(cx.axis, cx.m, Math.max(0.08, 74 / w))) { const at = Math.round(px(t.p)) + 0.5; line(at, TOP, at, high - FOOT); g.textAlign = t.p < 0.04 ? "left" : t.p > 0.96 ? "right" : "center"; g.fillText(ctx.tick(x, t.c), at, high - FOOT + 15); }
       g.textAlign = "right";
       g.textBaseline = "middle";
       for (const t of K.ticksOf(cy.axis, cy.m, Math.max(0.1, 40 / high))) { const at = Math.round(py(t.p)) + 0.5; line(LEFT, at, w - RIGHT, at); g.fillText(ctx.tick(y, t.c), LEFT - 8, at); }
+      g.strokeStyle = ink.dim;
+      g.setLineDash([1, 3]);
+      if (cy.m.signed) { const at = Math.round(py(K.placeOf(cy.axis, 0))) + 0.5; line(LEFT, at, w - RIGHT, at); }
+      if (cx.m.signed) { const at = Math.round(px(K.placeOf(cx.axis, 0))) + 0.5; line(at, TOP, at, high - FOOT); }
+      g.setLineDash([]);
       const bx = ctx.boundOf(x), by = ctx.boundOf(y);
       if ((bx || by) && !drag) {
         const a = bx ? K.placeOf(cx.axis, bx.lo - 0.5) : 0, z = bx ? K.placeOf(cx.axis, bx.hi + 0.5) : 1, b = by ? K.placeOf(cy.axis, by.lo - 0.5) : 0, q = by ? K.placeOf(cy.axis, by.hi + 0.5) : 1;
         box(g, px(a), py(q), px(z), py(b));
       }
-      const dot = (i, r, tone) => { g.fillStyle = tone; g.beginPath(); g.arc(px(X[i]), py(Y[i]), r, 0, 6.2832); g.fill(); };
-      const seen = (i) => X[i] === X[i] && Y[i] === Y[i];
-      for (let i = 0; i < S.n; i++) if (seen(i) && !K.holds(run.pass, i)) dot(i, 1.75, ink.out);
+      const seen = (i) => X[i] === X[i] && Y[i] === Y[i], image = bulb(), R = radii(), all = run.n === S.n, inBar = (i) => !lit || lit.col.bin[i] === lit.bin;
+      const dot = (i) => { const r = R[i] * HALO; g.drawImage(image, px(X[i]) - r, py(Y[i]) - r, 2 * r, 2 * r); };
+      g.globalCompositeOperation = "lighter";
+      g.globalAlpha = DIM;
+      for (let i = 0; i < S.n; i++) if (seen(i) && !(K.holds(run.pass, i) && inBar(i))) dot(i);
+      g.globalAlpha = all && !lit ? REST : 1;
       let n = 0;
-      for (let q = run.n - 1; q >= 0; q--) if (seen(run.rows[q])) { dot(run.rows[q], 3, run.n < S.n ? ink.pick : ink.on); n++; }
-      labels(g, X, Y, seen);
+      for (let q = run.n - 1; q >= 0; q--) { const i = run.rows[q]; if (!seen(i)) continue; n++; if (inBar(i)) dot(i); }
+      g.globalCompositeOperation = "source-over";
+      g.globalAlpha = 1;
+      labels(g, X, Y, seen, inBar);
       if (drag) box(g, drag.x0, drag.y0, drag.x1, drag.y1);
-      const rho = rankLink(run.rows.subarray(0, run.n), cx.cells, cy.cells), link = rho === null ? "" : `correlation ${UI.F.signed(rho, 2)}`;
-      const lost = run.n - n, text = [link, lost ? `${UI.F.int(lost)} without both` : ""].filter(Boolean).join(" \u00b7 ");
-      if (said.textContent !== text) said.textContent = text;
-      canvas.setAttribute("aria-label", `${UI.F.int(n)} names, ${cx.m.label} along the foot and ${cy.m.label} up the side. ${link ? "Rank " + link + "." : ""} The histograms of both measures set the same limits from the keyboard.`);
+      const rho = rankLink(run.rows.subarray(0, run.n), cx.cells, cy.cells), link = rho === null ? "" : `rank correlation ${UI.F.signed(rho.r, 2)}, ${UI.F.int(rho.n)} names`;
+      if (link) { g.font = `400 ${ink.font}`; g.textAlign = "right"; g.textBaseline = "alphabetic"; g.fillStyle = ink.dim; outlined(g, link, w - RIGHT, high - FOOT - 8); }
+      const i = hover >= 0 ? hover : -1;
+      said.replaceChildren(...(i >= 0 ? [h("b", null, S.t[i]), ` ${ctx.text(y, i)}, ${ctx.text(x, i)}`] : []));
+      canvas.setAttribute("aria-label", `${UI.F.int(n)} names, ${cx.m.label} along the foot and ${cy.m.label} up the side.${link ? " Rank " + link.slice(5) + "." : ""} The histograms of both measures set the same limits from the keyboard.`);
     }
+    const outlined = (g, text, x, y) => { g.strokeStyle = ink.halo; g.lineWidth = 3; g.lineJoin = "round"; g.strokeText(text, x, y); g.lineWidth = 1; g.fillText(text, x, y); };
 
     function box(g, x0, y0, x1, y1) {
       const l = Math.min(x0, x1), t = Math.min(y0, y1), bw = Math.abs(x1 - x0), bh = Math.abs(y1 - y0);
-      g.globalAlpha = 0.5;
+      g.globalAlpha = 0.34;
       g.fillStyle = ink.wash;
       g.fillRect(l, t, bw, bh);
-      g.strokeStyle = ink.pick;
+      g.globalAlpha = 0.6;
+      g.strokeStyle = ink.hand;
       g.strokeRect(Math.round(l) + 0.5, Math.round(t) + 0.5, Math.round(bw), Math.round(bh));
       g.globalAlpha = 1;
     }
 
-    function labels(g, X, Y, seen) {
-      const { S, run, state } = ctx, taken = [], most = Math.round(clamp((w * high) / 16000, 6, 34));
-      g.font = `600 ${ink.font}`;
+    function labels(g, X, Y, seen, inBar) {
+      const { S, run, state } = ctx, R = radii(), taken = [], most = Math.round(clamp((w * high) / 16000, 6, 34));
+      g.font = `500 ${ink.font}`;
       g.textBaseline = "middle";
       g.textAlign = "left";
       const put = (i, sure) => {
         if (!seen(i)) return false;
         const x0 = px(X[i]), y0 = py(Y[i]), tw = g.measureText(S.t[i]).width;
-        for (const [ax, ay] of [[x0 + 6, y0], [x0 - 6 - tw, y0], [x0 - tw / 2, y0 - 10], [x0 - tw / 2, y0 + 10]]) {
+        for (const [ax, ay] of [[x0 + 4 + R[i], y0], [x0 - 4 - R[i] - tw, y0], [x0 - tw / 2, y0 - 8 - R[i]], [x0 - tw / 2, y0 + 8 + R[i]]]) {
           const r = [ax - 2, ay - 6, ax + tw + 2, ay + 6];
           if (r[0] < LEFT || r[2] > w - 2 || r[1] < 0 || r[3] > high - FOOT + 2) continue;
           if (!sure && taken.some((q) => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1])) continue;
           taken.push(r);
-          g.strokeStyle = ink.halo;
-          g.lineWidth = 3;
-          g.lineJoin = "round";
-          g.strokeText(S.t[i], ax, ay);
-          g.lineWidth = 1;
           g.fillStyle = sure ? ink.text : ink.soft;
-          g.fillText(S.t[i], ax, ay);
+          outlined(g, S.t[i], ax, ay);
           return true;
         }
         return false;
@@ -134,18 +148,19 @@
         g.strokeStyle = ink.text;
         g.lineWidth = 1.5;
         g.beginPath();
-        g.arc(px(X[i]), py(Y[i]), 6, 0, 6.2832);
+        g.arc(px(X[i]), py(Y[i]), 4 + R[i], 0, 6.2832);
         g.stroke();
         g.lineWidth = 1;
         put(i, true);
       }
+      const order = ctx.order(), few = Math.min(order.length, 400);
       let done = 0;
-      for (let q = 0; q < run.n && done < most; q++) { const i = run.rows[q]; if (i !== state.focus && i !== hover && put(i, false)) done++; }
+      for (let q = 0; q < few && done < most; q++) { const i = order[q]; if (i !== state.focus && i !== hover && inBar(i) && put(i, false)) done++; }
     }
 
     const at = (e) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
     const closest = (x0, y0) => {
-      const X = placesOf(ctx.state.x), Y = placesOf(ctx.state.y);
+      const { x, y } = axes(), X = placesOf(x), Y = placesOf(y);
       let best = -1, far = REACH * REACH;
       for (let i = 0; i < ctx.S.n; i++) {
         const d = (px(X[i]) - x0) ** 2 + (py(Y[i]) - y0) ** 2 + (K.holds(ctx.run.pass, i) ? 0 : 40);
@@ -162,7 +177,7 @@
     });
     canvas.addEventListener("pointermove", (e) => {
       const [x1, y1] = at(e);
-      if (!drag) { const i = closest(x1, y1); if (i !== hover) { hover = i; canvas.style.cursor = i >= 0 ? "pointer" : ""; canvas.title = i >= 0 ? `${ctx.S.t[i]} ${ctx.company(i) || ""}` : ""; paint(); } return; }
+      if (!drag) { const i = closest(x1, y1); if (i !== hover) { hover = i; canvas.style.cursor = i >= 0 ? "pointer" : ""; paint(); } return; }
       if (!drag.begun && Math.hypot(x1 - drag.x0, y1 - drag.y0) < 4) return;
       drag.begun = true;
       drag.x1 = clamp(x1, LEFT, w - RIGHT);
@@ -180,14 +195,15 @@
         return lo === null && hi === null ? null : { kind: "range", k, lo: lo === null ? null : lo / c.m.per, hi: hi === null ? null : Math.max(hi, lo === null ? hi : lo) / c.m.per, loOpen: false, hiOpen: false };
       };
       const iw = w - LEFT - RIGHT, ih = high - TOP - FOOT, ax = (v) => clamp((v - LEFT) / iw, 0, 1), ay = (v) => clamp(1 - (v - TOP) / ih, 0, 1);
-      ctx.both([ctx.state.x, ctx.state.y], [side(ctx.state.x, Math.min(ax(d.x0), ax(d.x1)), Math.max(ax(d.x0), ax(d.x1)), iw), side(ctx.state.y, Math.min(ay(d.y0), ay(d.y1)), Math.max(ay(d.y0), ay(d.y1)), ih)].filter(Boolean));
+      const at2 = axes();
+      ctx.both([at2.x, at2.y], [side(at2.x, Math.min(ax(d.x0), ax(d.x1)), Math.max(ax(d.x0), ax(d.x1)), iw), side(at2.y, Math.min(ay(d.y0), ay(d.y1)), Math.max(ay(d.y0), ay(d.y1)), ih)].filter(Boolean));
     };
     canvas.addEventListener("pointerup", (e) => finish(e, true));
     canvas.addEventListener("pointercancel", (e) => finish(e, false));
     canvas.addEventListener("pointerleave", () => { if (hover >= 0 && !drag) { hover = -1; paint(); } });
-    canvas.addEventListener("dblclick", () => ctx.both([ctx.state.x, ctx.state.y], []));
+    canvas.addEventListener("dblclick", () => { const { x, y } = axes(); if (ctx.boundOf(x) || ctx.boundOf(y)) ctx.both([x, y], []); });
     new ResizeObserver(() => { const nw = plot.clientWidth, nh = plot.clientHeight; if (nw === w && nh === high) return; w = nw; high = nh; paint(); }).observe(plot);
 
-    return { paint, open() { drawn = ""; w = plot.clientWidth; high = plot.clientHeight; paint(); }, close() { hover = -1; drag = null; }, recolor() { ink = null; drawn = ""; paint(); } };
+    return { paint, open() { drawn = ""; w = plot.clientWidth; high = plot.clientHeight; paint(); }, close() { hover = -1; drag = null; }, recolor() { ink = lamp = null; drawn = ""; paint(); }, reset() { places.clear(); sizes = null; hover = -1; drawn = ""; stock(); paint(); } };
   };
 })();

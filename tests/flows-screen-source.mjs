@@ -4,8 +4,9 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import * as PAGES from "../shared/flows-pages.js";
-import { SCREEN_DEFER, SCREEN_DESCRIPTION, SCREEN_SCRIPTS, SCREEN_STYLES } from "../shared/flows-page-screen.js";
-import { MEASURES, NOT_OFFERED } from "../shared/flows-screen-measures.js";
+import { SCREEN_DEFER, SCREEN_DESCRIPTION, SCREEN_SCRIPTS } from "../shared/flows-page-screen.js";
+import { parseQuery } from "../shared/flows-screen-query.js";
+import { MEASURES, NOT_OFFERED, SCREEN_GROUPS } from "../shared/flows-screen-measures.js";
 import { NAMED_SCREENS } from "../shared/flows-screen-named.js";
 import { htmlToText, lintText } from "./lib/copy-lint.mjs";
 import { nullAppends } from "./lib/member-null-guard.mjs";
@@ -13,8 +14,9 @@ import { nullAppends } from "./lib/member-null-guard.mjs";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (f) => fs.readFileSync(path.join(ROOT, f), "utf8");
 const OWN = ["assets/js/flows-screen.js", "assets/js/flows-screen-rail.js", "assets/js/flows-screen-table.js", "assets/js/flows-screen-peek.js", "assets/js/flows-screen-scatter.js"];
-const SHEET = "assets/css/flows-screen.css", PAGE = "shared/flows-page-screen.js";
-const ASKED = ["/api/flows/lk?k=strips", "/api/flows/relations", "/api/flows/universe"];
+const SHEET = "assets/css/flows-lux-screen.css", PAGE = "shared/flows-page-screen.js";
+const ASKED = ["/api/flows/lk?k=strips", "/api/flows/relations", "/api/flows/universe", "/api/flows/universe-prev", "/api/flows/universe-x"];
+const SIZES = new Set(["11px", "12px", "13px", "15px", "16px", "20px"]), SMALL = /^(?:50%|2px|3px|1\.5px|3\.5px)$/;
 
 let checks = 0;
 const ok = (c, m) => { assert.ok(c, m); checks++; };
@@ -43,8 +45,8 @@ export function sheetFaults(css) {
   const out = [];
   for (const m of css.matchAll(COLOUR)) out.push(`colour: ${m[0]}`);
   if (/!important/.test(css)) out.push("!important");
-  if (/border(?:-\w+)*-radius:(?!\s*var\(--r-[\w-]+\);)|corner-shape/.test(css)) out.push("a radius of its own");
-  for (const m of css.matchAll(/(?<![\w-])font(?:-size)?\s*:\s*([^;}]+)/g)) if (/\d(?:px|rem|em|pt)\b/.test(m[1]) && m[1].trim() !== "max(16px, var(--fs-body))") out.push(`type off the scale: ${m[1].trim()}`);
+  for (const m of css.matchAll(/border(?:-\w+)*-radius:\s*([^;}]+)/g)) if (!/^var\(--lx-r(?:-ctl|-cell)?\)$/.test(m[1].trim()) && !SMALL.test(m[1].trim())) out.push("a radius of its own: " + m[1].trim());
+  for (const [, who, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) if (!/\.ui-g\b/.test(who)) for (const m of body.matchAll(/(?<![\w-])font(?:-size)?\s*:\s*([^;}]+)/g)) for (const [size] of m[1].matchAll(/[\d.]+(?:px|rem|em|pt)\b/g)) if (!SIZES.has(size)) out.push(`type off the scale: ${m[1].trim()}`);
   for (const m of css.matchAll(/(?<![\w-])(?:animation|transition)\s*:\s*([^;}]+)/g)) if (m[1].trim() !== "none" && !/prefers-reduced-motion: no-preference\)[^@]*$/.test(css.slice(0, m.index))) out.push(`motion without asking: ${m[1].trim()}`);
   return out;
 }
@@ -58,7 +60,7 @@ const main = html.slice(html.indexOf('<div class="sc" id="sc"'), html.indexOf("<
 
 for (const f of OWN) eq(scriptFaults(source[f]), [], f);
 eq(sheetFaults(source[SHEET]), [], SHEET);
-eq([...new Set(OWN.flatMap((f) => [...source[f].matchAll(/\bfetch\(\s*("[^"]*"|`[^`]*`|[^,)]+)/g)].map((m) => m[1].replace(/^"|"$/g, ""))))].sort(), ASKED, "the page reads three stored rows and nothing else");
+eq([...new Set(OWN.flatMap((f) => [...source[f].matchAll(/\bfetch\(\s*("[^"]*"|`[^`]*`|[^,)]+)/g)].map((m) => m[1].replace(/^"|"$/g, ""))))].sort(), ASKED, "the page reads five stored rows and nothing else");
 eq(OWN.flatMap((f) => [...source[f].matchAll(/document\.cookie\s*=/g)]).length, 1, "one cookie is written, in one place");
 ok(OWN.every((f) => !/\bwindow\.(?!FlowsUI\b|matchMedia\b|devicePixelRatio\b|requestIdleCallback\b|addEventListener\b|innerHeight\b|innerWidth\b)\w+/.test(source[f])), "and no global of its own");
 
@@ -73,13 +75,21 @@ ok(levels.every((l, i) => !i || l <= levels[i - 1] + 1), "no heading level is sk
 const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
 eq(ids.filter((x, i) => ids.indexOf(x) !== i), [], "every id is one element's");
 ok([...main.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)].every((m) => /aria-label="[^"]+"/.test(m[1]) || m[2].replace(/<[^>]*>/g, "").trim()), "every button has a name");
-eq([...main.matchAll(/class="sc-m" data-k="(\w+)"/g)].map((m) => m[1]), MEASURES.map((m) => m.k), "every measure has its histogram in the served page");
+eq([...main.matchAll(/class="sc-m" data-k="(\w+)"/g)].map((m) => m[1]), SCREEN_GROUPS.flatMap(([g]) => MEASURES.filter((m) => m.g === g).map((m) => m.k)), "every measure has its histogram in the served page, group by group");
+eq(SCREEN_GROUPS.map((g) => g[1]), ["Volatility", "Flow", "Dealers", "Events", "Price", "Ownership", "Trading"], "volatility and flow come first, and price only after events");
 eq((main.match(/role="slider"/g) || []).length, MEASURES.length * 2, "with two handles each");
-eq([...main.matchAll(/data-defer="([^"]+)" data-src="([^"?]+)/g)].map((m) => [m[1], m[2]]), SCREEN_DEFER.map((d) => [...d]), "the live reader and the scatter wait their turn");
+eq([...main.matchAll(/data-defer="([^"]+)" data-src="([^"?]+)/g)].map((m) => [m[1], m[2]]), SCREEN_DEFER.map((d) => [...d]), "the scatter, the live reader and the file writer wait their turn");
 const eager = [...html.matchAll(/<script[^>]*\bsrc="([^"?]+)/g)].map((m) => m[1]);
 eq(eager.filter((s) => /flows-screen/.test(s)), [...SCREEN_SCRIPTS], "the page's scripts in the order they need each other");
-eq([...html.matchAll(/<link rel="stylesheet" href="([^"?]+)/g)].map((m) => m[1]).filter((s) => /flows-screen/.test(s)), [...SCREEN_STYLES], "and its one sheet");
-for (const f of [...SCREEN_SCRIPTS, ...SCREEN_STYLES, ...SCREEN_DEFER.map((d) => d[1])]) ok(fs.existsSync(path.join(ROOT, f)), `${f} is in the tree`);
+const drawn = PAGES.designShell(html, true);
+eq([...drawn.matchAll(/<link rel="stylesheet" href="([^"?]+)/g)].map((m) => m[1]).filter((s) => /screen/.test(s)), ["/" + SHEET], "and its one sheet, linked with the design");
+ok(MEASURES.every((m) => { const esc = (t) => t.replace(/&/g, "&amp;").replace(/'/g, "&#39;").replace(/</g, "&lt;"), at = main.indexOf(`data-k="${m.k}"`), title = /title="([^"]*)"/.exec(main.slice(at))[1]; return title === esc([m.def, m.note].filter(Boolean).join(" ")); }), "each measure's definition and its note stand in its title");
+{
+  const hint = /placeholder="([^"]+)"/.exec(main)[1], got = parseQuery(hint, { strict: true });
+  ok(got.left.length === 0 && got.filters.length === 3 && got.filters[0].k === "ivp", "the example in the box is a question the box understands whole, of the measure it names: " + hint);
+}
+ok(/@media \(pointer: coarse\) \{\n {2}\.sc-th \{ width: 44px;/.test(source[SHEET]), "a finger's handles are 44 pixels wide at any screen width");
+for (const f of [...SCREEN_SCRIPTS, "/" + SHEET, ...SCREEN_DEFER.map((d) => d[1])]) ok(fs.existsSync(path.join(ROOT, f)), `${f} is in the tree`);
 ok(PAGES.DESIGN_PAGES.includes("screen"), "the page takes the site's design");
 ok(PAGES.FLOWS_NAV.some(({ group, items }) => group === "Today" && items.some((i) => i.href === "/flows/screen/" && i.label === "Screener")), "the sidebar lists it in its first group");
 ok(/^FLOWS_SCREEN = "on"$/m.test(read("wrangler.toml")), "the switch ships on");
@@ -95,12 +105,13 @@ const PLANTS = [
   ["a clock in the reader's zone", () => scriptFaults(swap(source[CTRL], "F.time(universe.generatedAt)", "new Date(universe.generatedAt).toLocaleTimeString()"))],
   ["a null handed to the page", () => scriptFaults(swap(source[CTRL], '$("scNone").replaceChildren(h("p", null, h("b", null, text)));', '$("scNone").replaceChildren(h("p", null, h("b", null, text)), null);'))],
   ["a write to the server", () => scriptFaults(swap(source[CTRL], 'fetch("/api/flows/relations", { ', 'fetch("/api/flows/relations", { method: "POST", '))],
-  ["a colour in the sheet", () => sheetFaults(swap(source[SHEET], "--sc-pick: var(--accent-ink);", "--sc-pick: #3d8bff;"))],
+  ["a colour in the sheet", () => sheetFaults(swap(source[SHEET], "--sc-hand: var(--white);", "--sc-hand: #3d8bff;"))],
   ["a corner of its own", () => sheetFaults(swap(source[SHEET], ".sc-ask { position: relative;", ".sc-ask { border-radius: 9px; position: relative;"))],
   ["a rule that shouts", () => sheetFaults(swap(source[SHEET], ".sc-none[hidden] { display: none; }", ".sc-none[hidden] { display: none !important; }"))],
-  ["type off the site's scale", () => sheetFaults(swap(source[SHEET], ".sc-hb sup { font: var(--t-caption2);", ".sc-hb sup { font: 500 9px / 1 var(--font-text);"))],
+  ["type off the site's scale", () => sheetFaults(swap(source[SHEET], ".sc-hb sup { font: var(--lx-f-micro);", ".sc-hb sup { font: 500 9px / 1 var(--font-text);"))],
   ["a sheet that slides whatever the reader asked", () => sheetFaults(swap(source[SHEET], ".sc-ask { position: relative;", ".sc-ask { transition: opacity 200ms; position: relative;"))],
   ["a sentence that runs on", () => copyFaults(sentences(swap(source[PEEK], "No name moves with it beyond the market.", "No other name in the whole nightly universe was found to move together with it beyond the market.")))],
+  ["a corner off the design's scale", () => sheetFaults(swap(source[SHEET], ".sc-chip { display: inline-flex; flex: none; align-items: center; height: 28px; border-radius: var(--lx-r-ctl);", ".sc-chip { border-radius: 14px;"))],
   ["a promise", () => copyFaults(sentences(swap(source[PEEK], "No name moves with it beyond the market.", "These names will move with it.")))],
 ];
 for (const [name, faults] of PLANTS) { const got = faults(); if (process.env.SHOW_PLANTS) console.log(name.padEnd(48), got[0] || "SURVIVED"); ok(got.length > 0, `a planted fault survived: ${name}`); }

@@ -4,18 +4,19 @@
   if (!K) return;
 
   const { h } = UI;
-  const CONTEXT = ["mcap", "iv30", "ivp", "vrp", "gexAdv", "tilt", "zd", "ed", "si", "rvol", "rv20", "dIv1w", "ts", "im30", "erq", "rsi", "secDiv", "ins3m"];
-  const WIDE = { who: 190, name: 88, nm: 132, some: 56, sec: 92, px: 72, chg: 68, live: 120, m: 78, least: 68 };
+  const CONTEXT = ["iv30", "ivp", "vrp", "tilt", "chg", "mcap", "ed", "gexAdv", "zd", "si", "spr", "ovr", "rvol", "rv20", "skew", "dIv1w", "ts", "im30", "erq", "rsi", "secDiv", "insd", "oi"];
+  const WIDE = { who: 176, name: 96, nm: 150, some: 64, sec: 84, live: 126, m: 74, least: 66, ed: 88 };
+  const EXPLAIN = "Its line is the place among all names.";
   const OVER = 5, PAD = 22;
 
   K.parts.table = (ctx) => {
     const table = ctx.$("scT"), head = ctx.$("scHead"), body = ctx.$("scRows"), bar = head.parentElement;
     const pool = [], marks = new Map();
-    let cols = [], sig = "", rows = new Uint16Array(0), tall = 32, version = 0, still = 0, wide = 0, high = 0, seen = 0, tail = -1, phone = false;
+    let cols = [], sig = "", rows = new Uint16Array(0), tall = 28, version = 0, still = 0, wide = 0, high = 0, seen = 0, tail = -1, phone = false;
 
     const markOf = (t) => {
       let m = marks.get(t);
-      if (!m) { m = UI.asset ? UI.asset.mark(t, { size: phone ? 32 : 20 }) : h("span"); marks.set(t, m); }
+      if (!m) { m = UI.asset ? UI.asset.mark(t, { size: phone ? 30 : 20 }) : h("span"); marks.set(t, m); }
       return m;
     };
     table.toggleAttribute("data-bare", !UI.asset);
@@ -28,25 +29,21 @@
         const spare = Math.max(0, Math.floor((W - PAD - WIDE.who - 158) / WIDE.m)), rest = [...new Set([...play, ...CONTEXT])].filter((k) => k !== lead && own(k)).slice(0, spare);
         return [{ id: "name", w: 0, grow: true }, { id: "m", k: lead, w: 88, play: true }, ...rest.map((k) => ({ id: "m", k, w: WIDE.m, play: play.includes(k) })), { id: "m", k: "chg", w: 70 }];
       }
-      const measured = play.filter((k) => k !== "px" && k !== "chg"), bare = W - PAD - WIDE.name, tight = (w) => w < measured.length * WIDE.least;
-      const px = play.includes("px") || !tight(bare - WIDE.px - WIDE.chg), chg = px || play.includes("chg") || !tight(bare - WIDE.chg), base = bare - (px ? WIDE.px : 0) - (chg ? WIDE.chg : 0);
-      const m = base - measured.length * WIDE.m > WIDE.nm ? WIDE.m : WIDE.least, room = base - measured.length * m, whole = room > WIDE.nm, some = room > WIDE.some && !unnamed();
-      const list = [{ id: "name", w: WIDE.name, grow: !some }];
-      let left = room;
-      if (some) { list.push({ id: "nm", w: Math.min(WIDE.nm, room), grow: true }); left -= WIDE.nm; }
-      if (left > WIDE.sec && !ctx.oneSector()) { list.push({ id: "sec", w: WIDE.sec }); left -= WIDE.sec; }
-      if (px) list.push({ id: "m", k: "px", w: WIDE.px, play: play.includes("px") });
-      if (chg) list.push({ id: "m", k: "chg", w: WIDE.chg, play: play.includes("chg") });
-      if (live && left > WIDE.live) { list.push({ id: "live", w: WIDE.live }); left -= WIDE.live; }
-      for (const k of measured) list.push({ id: "m", k, w: m, play: true });
-      let more = whole || unnamed() ? Math.floor((left - (W > 1200 ? 90 : W > 900 ? 40 : 0)) / m) : 0;
-      for (const k of CONTEXT) {
-        if (more <= 0) break;
-        const c = K.columnOf(ctx.S, k);
-        if (measured.includes(k) || !c.open) continue;
-        list.push({ id: "m", k, w: m });
-        more--;
+      const [lead] = ctx.state.sort, idle = ctx.state.sort.length === 1 && lead.k === "mcap" && lead.d === -1 && !ctx.state.pins.includes("mcap") && !ctx.filters().some((f) => f.k === "mcap");
+      const own = idle ? play.filter((k) => k !== "mcap") : play, rest = CONTEXT.filter((k) => !own.includes(k) && K.columnOf(ctx.S, k).open), first = rest.slice(0, 6), known = !unnamed();
+      const wideOf = (k, m) => (k === "ed" ? WIDE.ed : m), sum = (list, m) => list.reduce((at, k) => at + wideOf(k, m), 0), bare = W - PAD - WIDE.name;
+      const m = bare - sum([...own, ...first], WIDE.m) >= (known ? WIDE.nm : 0) ? WIDE.m : WIDE.least, tail = [];
+      let left = bare - sum(own, m);
+      for (const k of first) { if (left - wideOf(k, m) < (known ? WIDE.some : 0)) break; tail.push(k); left -= wideOf(k, m); }
+      const some = known && left >= WIDE.some, list = [{ id: "name", w: WIDE.name, grow: !some }];
+      if (some) { const w = Math.min(WIDE.nm, left); list.push({ id: "nm", w, grow: true }); left -= w; }
+      if (tail.length === first.length) {
+        if (live && left > WIDE.live) { tail.push("live"); left -= WIDE.live; }
+        if (left > WIDE.sec + 40 && !ctx.oneSector()) { list.push({ id: "sec", w: WIDE.sec }); left -= WIDE.sec; }
+        for (const k of rest.slice(6)) { if (left - (W > 1000 ? 80 : 0) < wideOf(k, m)) break; tail.push(k); left -= wideOf(k, m); }
       }
+      for (const k of own) list.push({ id: "m", k, w: wideOf(k, m), play: true });
+      for (const k of tail) list.push(k === "live" ? { id: "live", w: WIDE.live } : { id: "m", k, w: wideOf(k, m) });
       return list;
     }
 
@@ -55,14 +52,14 @@
     function heading(c) {
       const { sort } = ctx.state, key = c.id === "m" ? c.k : c.id === "name" ? "t" : c.id, at = sort.findIndex((x) => x.k === key), on = at >= 0 ? sort[at] : null;
       const m = c.id === "m" ? K.measureOf(c.k) : null;
-      const label = m ? m.head : c.id === "name" ? "Name" : c.id === "nm" ? "Company" : "Sector";
+      const label = c.k === "chg" ? "Day, " + ctx.day() : m ? (c.k === "px" && ctx.onLive() ? "Last" : m.head) : c.id === "name" ? "Name" : c.id === "nm" ? "Company" : "Sector";
       const th = h("th", { role: "columnheader", scope: "col", class: "c-" + (m ? "m" : c.id), "data-play": c.play ? "" : null, "aria-sort": on && at === 0 ? (on.d < 0 ? "descending" : "ascending") : null });
       if (c.id === "live") {
         const { now, said, text } = ctx.liveSaid();
-        th.append(h("span", { class: "sc-hb", title: text }, h("span", null, now ? h("i", { class: "sc-dot", "aria-hidden": "true" }) : null, now ? "Live" : "Latest"), h("small", null, said)));
+        th.append(h("span", { class: "sc-hb", title: text }, h("span", null, (now ? "Live, " : "Close, ") + said)));
         return th;
       }
-      const b = h("button", { type: "button", class: "sc-hb", tabindex: "-1", "data-k": key, title: m ? m.def : null }, h("span", null, label, on ? arrow(on.d) : null, on && sort.length > 1 ? h("sup", null, String(at + 1)) : null), h("small", null, m ? ctx.unit(c.k) : ""));
+      const b = h("button", { type: "button", class: "sc-hb", tabindex: "-1", "data-k": key, title: m ? `${m.label}, ${m.sub}. ${ctx.about(m)}${c.play ? " " + EXPLAIN : ""}` : null }, h("span", null, label), on ? arrow(on.d) : null, on && sort.length > 1 ? h("sup", null, String(at + 1)) : null);
       b.addEventListener("click", (e) => ctx.sortBy(key, e.shiftKey));
       th.append(b);
       if (m && ctx.state.pins.includes(c.k)) {
@@ -75,10 +72,11 @@
 
     function layout() {
       cols = choose();
-      const next = cols.map((c) => c.id + (c.k || "") + (c.play ? "!" : "")).join() + JSON.stringify(ctx.state.sort) + ctx.state.pins + phone + ctx.liveSaid().said;
+      const next = cols.map((c) => c.id + (c.k || "") + (c.play ? "!" : "")).join() + JSON.stringify(ctx.state.sort) + ctx.state.pins + phone + ctx.liveSaid().said + ctx.day();
       if (next === sig) return;
       sig = next;
       version++;
+      table.toggleAttribute("data-two", cols.some((c) => c.id === "live"));
       const had = document.activeElement && head.contains(document.activeElement) ? document.activeElement.dataset.k : null;
       table.style.setProperty("--cols", cols.map((c) => (c.grow ? `minmax(${c.w}px,1fr)` : c.w + "px")).join(" "));
       table.style.setProperty("--min", (phone ? 0 : cols.reduce((a, c) => a + c.w, PAD)) + "px");
@@ -112,11 +110,11 @@
         if (td._tip) { td._tip = false; td.removeAttribute("title"); }
         if (c.id === "m") {
           const col = S.cols[K.MEASURE_AT[c.k]], v = col.cells[i], gone = v !== v, p = gone ? "0" : col.rank[i].toFixed(2);
-          put(td._x, gone ? "\u2014" : ctx.bare(c.k, i));
+          put(td._x, gone ? "\u2014" : ctx.text(c.k, i));
           const tone = gone || !col.m.tone || !(c.play || c.k === "chg") ? "" : v > 0 ? "up" : v < 0 ? "down" : "";
           if (td._tone !== tone) { td._tone = tone; td.dataset.tone = tone; }
           if (td._p !== p) { td._p = p; td.style.setProperty("--p", p); }
-          if (gone !== (td._gone === true)) { td._gone = gone; if (gone) td.setAttribute("aria-label", ctx.why(c.k, i)); else td.removeAttribute("aria-label"); }
+          if (gone !== (td._gone === true)) { td._gone = gone; td.toggleAttribute("data-gone", gone); if (gone) td.setAttribute("aria-label", ctx.why(c.k, i)); else td.removeAttribute("aria-label"); }
         } else if (c.id === "name") {
           const hold = td.firstChild;
           put(td._x, t);
@@ -249,7 +247,7 @@
       high = hh;
       table.style.setProperty("--bar", body.offsetWidth - w + "px");
       if (small !== phone) { phone = small; marks.clear(); sig = ""; }
-      tall = phone ? 56 : 32;
+      tall = parseFloat(getComputedStyle(table).getPropertyValue("--row")) || 28;
       tail = -1;
       for (const tr of pool) tr._at = -1;
       if (ctx.S) show(rows, true);

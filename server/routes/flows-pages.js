@@ -49,7 +49,7 @@ export const dressed = (page, env, owner) => snowShell(designShell(page, designO
 
 const gateWord = (env, key) => String(env[key] || "owner").trim().toLowerCase();
 const pageGateOpen = (mode, owner) => mode !== "off" && (mode === "on" || owner === true);
-const screenOpen = (env, owner) => pageGateOpen(gateWord(env, "FLOWS_SCREEN"), owner);
+const screenOpen = (env, owner) => designOn(env, owner) && pageGateOpen(gateWord(env, "FLOWS_SCREEN"), owner);
 
 const atlasAccess = (env, owner, macroOn) => ({
   owner,
@@ -88,7 +88,7 @@ const PAGES = Object.freeze([
   { slug: "ticker", render: (username, summary, owner, scenes, env, voldesk, gates) => FLOWS_PAGES.tickerPage({ username, scenes, privateLens: gates.macroOn(env, owner), research: researchOn(env, owner), design: designOn(env, owner), bars: barsMode(env, owner) === "on" }) },
   { slug: "moves", gate: "FLOWS_MOVES", render: (username) => FLOWS_PAGES.movesPage({ username }) },
   { slug: "rotation", gate: "FLOWS_ROTATION", render: (username) => FLOWS_PAGES.rotationPage({ username }) },
-  { slug: "screen", gate: "FLOWS_SCREEN", render: (username) => FLOWS_PAGES.screenPage({ username }) },
+  { slug: "screen", gate: "FLOWS_SCREEN", drawn: true, render: (username) => FLOWS_PAGES.screenPage({ username }) },
   { slug: "waterfall", gate: "FLOWS_FALL", render: (username, summary, owner, scenes, env) => FLOWS_PAGES.waterfallPage({ username, push: pushOpen(env, owner) }) },
   { slug: "flowlab", flowlab: true, render: (username) => FLOWS_PAGES.flowlabPage({ username }) },
   { slug: "ledger", gate: "FLOWS_LEDGER", render: (username, summary, owner, scenes, env, voldesk, gates) => FLOWS_PAGES.ledgerPage({ username, live: ledgerLiveOn(env, owner), books: gates.asked.get("v") === "books" }) },
@@ -101,7 +101,7 @@ const PAGES = Object.freeze([
 ]);
 
 const PUBLIC_PAGES = Object.freeze([
-  { slug: "about", render: (env) => FLOWS_PAGES.aboutPage({ positioning: positioningWord(env) === "on", waterfall: fallMode(env) === "on", screen: gateWord(env, "FLOWS_SCREEN") === "on" }) },
+  { slug: "about", render: (env) => FLOWS_PAGES.aboutPage({ positioning: positioningWord(env) === "on", waterfall: fallMode(env) === "on", screen: designOn(env, false) && gateWord(env, "FLOWS_SCREEN") === "on" }) },
 ]);
 
 export const FLOWS_PAGE_SLUGS = Object.freeze(PAGES.map((page) => page.slug));
@@ -160,6 +160,7 @@ export function flowsPageRows(deps) {
           const mode = gateWord(env, page.gate);
           if (!pageGateOpen(mode, mode !== "off" && mode !== "on" && isOwner(env, session.username))) throw HttpError.of("not_found");
         }
+        if (session && page.drawn && !designOn(env, isOwner(env, session.username))) throw HttpError.of("not_found");
         if (session && page.open === "macro" && !macroOn(env, isOwner(env, session.username))) throw HttpError.of("not_found");
         const summary = session && page.summary ? await readFlowsSummary(env, "board") : null;
         if (!session) return html(dressed(FLOWS_PAGES.loginPage(), env, false));

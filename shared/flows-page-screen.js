@@ -53,7 +53,7 @@ export function screenBody(glyph, version = (path) => path) {
         <div class="sc-box">${glyph("search")}<input id="scQ" type="text" inputmode="search" enterkeyhint="done" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="400" role="combobox" aria-label="Describe the names you want" aria-expanded="false" aria-controls="scSug" aria-autocomplete="list" aria-describedby="scSaid" placeholder="iv percentile under 20, no report in ${HORIZON_SESSIONS}, tech"><kbd aria-hidden="true">/</kbd><button type="button" class="sc-x-b" id="scQx" aria-label="Clear the words" hidden>${glyph("x")}</button></div>
         <ul class="ui-exp-m sc-sug" id="scSug" role="listbox" aria-label="Suggestions" hidden></ul>
       </div>
-      <div class="sc-tally"><button type="button" class="sc-count" id="scCount" title="The set, measure by measure"><b>\u2014</b> <span>names</span></button><button type="button" class="sc-since" id="scSince" aria-haspopup="dialog" hidden></button></div>
+      <div class="sc-tally"><button type="button" class="sc-count" id="scCount" title="The set, measure by measure"><b>\u2014</b> <span>names</span></button><button type="button" class="sc-since" id="scSince" aria-haspopup="dialog" hidden>Since the night before</button></div>
       <button type="button" class="lx-btn sc-named" id="scNamed" aria-haspopup="dialog">Screens</button>
     </header>
     <div class="sc-line" id="scLine">
