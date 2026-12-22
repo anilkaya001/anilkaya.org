@@ -50,10 +50,11 @@ function battery(P) {
     const kept = P.parseQuery(text, { tickers: TICKERS, strict: true });
     must(J(kept.filters) === J(want) && kept.left.length === 0, `${J(text)} once entered reads ${P.printQuery(kept.filters)}`);
   }
-  for (const [text, want, word] of STRICT) {
+  for (const [text, want, word, say] of STRICT) {
     const got = P.parseQuery(text, { tickers: TICKERS, strict: true }), lost = got.left[0];
     must(J(got.filters) === J(want), `${J(text)} once entered keeps ${P.printQuery(got.filters)}`);
     must(Boolean(lost) && lost.word === word && lost.text.includes(word) && text.slice(lost.at, lost.end) === lost.text, `${J(text)} names ${J(lost && lost.word)}`);
+    must(!say || say.test((lost && lost.say) || ""), `${J(text)} once entered says ${J(lost && lost.say)}`);
   }
   for (const t of TICKERS) for (const strict of [true, false]) {
     const got = P.parseQuery(P.printQuery([near(t), top("ivp", 10)]), { tickers: TICKERS, strict });
@@ -79,6 +80,12 @@ function battery(P) {
     must(!say || say.test(why || ""), `${J(text)} says ${J(why)}`);
     must(say !== null || !left || why === null, `${J(text)} has no reason to give, and gives ${J(why)}`);
     must(got.left.every((l) => text.slice(l.at, l.end) === l.text), `${J(text)} points at the words it names`);
+  }
+  for (const m of MEASURES) {
+    const size = m.kind === "cap" || m.kind === "cash" ? "2b" : "2", got = read(`${m.head} over ${size}`), sorted = read(`sort by ${m.head}`);
+    if (P.TWO_MEANINGS.includes(m.head)) { must(!got.filters.length && Boolean(got.left[0] && got.left[0].say), `the heading ${m.head} means two things, and the box does not say what to write`); continue; }
+    must(got.filters.length === 1 && got.filters[0].k === m.k && !got.left.length, `the heading ${m.head} over a column is read as ${P.printQuery(got.filters) || J(got.left.map((l) => l.say))}`);
+    must(J(sorted.sort) === J([{ k: m.k, d: m.first }]), `sort by ${m.head} sorts by ${J(sorted.sort)}`);
   }
   const d = drawer(20261221);
   for (let q = 0; q < 1500; q++) {
@@ -218,6 +225,11 @@ const PLANTS = [
   ["insiders buying a sum is read as basis points", { "flows-screen-query.js": [["k === \"ins3m\" ? [[\"insd\", \"cash\"], [k, \"bp\"]] : ", ""]] }],
   ["losers are read as gainers", { "flows-screen-query.js": [["side: who.value === \"1\" ? \"top\" : \"bottom\"", "side: \"top\""]] }],
   ["put tilt is read as tilt", { "flows-screen-query.js": [["whole: vague.value === SIGN, open: false", "open: false"]] }],
+  ["the box does not know the page's own headings", { "flows-screen-query.js": [["  ...MEASURES.filter((m) => !TWO_MEANINGS.includes(m.head)).map((m) => [m.head, { k: m.k }]),\n", ""]] }],
+  ["a heading with two meanings is guessed", { "flows-screen-query.js": [["MEASURES.filter((m) => !TWO_MEANINGS.includes(m.head))", "MEASURES"]] }],
+  ["insiders alone is read as buying", { "flows-screen-query.js": [[" && T.slice(i, hit.next).some((t) => t.s.startsWith(\"buy\"))", ""]] }],
+  ["a refused or gives no reason", { "flows-screen-query.js": [["r.bad && r.bad.say && r.bad.say !== SAY.first ? r.bad.say : or >= 0 ? SAY.or : r.bad.say", "r.bad ? r.bad.say : SAY.or"]] }],
+  ["one measure against another asks for a figure", { "flows-screen-query.js": [["!other ? `${m.label}", "true ? `${m.label}"]] }],
   ["a share over a hundred is taken", { "flows-screen-query.js": [["n.v > 0 && n.v <= 100", "n.v >= 0"]] }],
 ];
 

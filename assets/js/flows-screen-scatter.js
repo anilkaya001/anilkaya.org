@@ -4,7 +4,7 @@
   if (!K) return;
 
   const { h } = UI;
-  const IN = 14, LEFT = 50, FOOT = 24, TOP = 22, RIGHT = 14, REACH = 14, HALO = 2.9, REST = 0.66, DIM = 0.13, CELL = 6, CROWD = 3, EACH = 420, LEAST = 0.6;
+  const IN = 14, LEFT = 50, FOOT = 24, TOP = 22, RIGHT = 14, REACH = 14, HALO = 2.9, REST = 0.66, DIM = 0.13, CELL = 6, CROWD = 3, EACH = 420, LEAST = 0.6, ENOUGH = 20;
   const { clamp } = UI.lux;
 
   K.parts.scatter = (ctx) => {
@@ -23,7 +23,7 @@
     const sy = axisSelect("Y", "Measure up the side"), sx = axisSelect("X", "Measure along the foot");
     const stock = () => { for (const el of [sx, sy]) el.replaceChildren(...K.SCREEN_GROUPS.map(([g, label]) => { const list = K.MEASURES.filter((m) => m.g === g && K.columnOf(ctx.S, m.k).open); return list.length ? h("optgroup", { label }, ...list.map((m) => h("option", { value: m.k }, m.label))) : null; }).filter(Boolean)); };
     const said = h("p", { class: "sc-ms-n" }), canvas = h("canvas", { role: "img", id: "scMapC" }), plot = h("div", { class: "sc-plot" }, canvas);
-    const chosen = (el, way) => { const v = UI.s("svg", { viewBox: "0 0 8 8", "aria-hidden": "true" }); v.append(UI.s("path", { d: "M1 2.5h6L4 6.5z" })); return h("span", { class: "sc-sl" }, h("small", { "aria-hidden": "true" }, way), el, v); };
+    const chosen = (el, way) => h("span", { class: "sc-sl" }, h("small", { "aria-hidden": "true" }, way), el);
     stock();
     host.replaceChildren(h("div", { class: "sc-mh" }, chosen(sy, "Up"), h("span", { class: "sc-vs" }, "against"), chosen(sx, "Across"), said), plot);
 
@@ -54,7 +54,7 @@
 
     function rankLink(rows, a, b) {
       const both = [...rows].filter((i) => a[i] === a[i] && b[i] === b[i]), n = both.length;
-      if (n < 8) return null;
+      if (n < ENOUGH) return null;
       const ranks = (v) => { const o = both.slice().sort((p, q) => v[p] - v[q]), r = new Map(); for (let i = 0; i < n;) { let j = i; while (j < n && v[o[j]] === v[o[i]]) j++; for (let q = i; q < j; q++) r.set(o[q], (i + j + 1) / 2); i = j; } return r; };
       const ra = ranks(a), rb = ranks(b), m = (n + 1) / 2;
       let ab = 0, aa = 0, bb = 0;

@@ -4,7 +4,7 @@
   if (!K) return;
 
   const { h } = UI;
-  const GONE = 10, HEAD = 2, EDGE = 2.5, APART = 36;
+  const GONE = 10, HEAD = 2, EDGE = 2.5, APART = 36, ROOMY = 180;
   const { clamp, f3 } = UI.lux;
 
   K.parts.rail = (ctx) => {
@@ -42,13 +42,13 @@
     });
 
     const bars = (g, r, w, tall, peak, part, tone) => {
-      const bins = r.col.axis.count;
+      const bins = r.col.axis.count, gap = w >= ROOMY ? 1 : 0;
       g.fillStyle = tone;
       for (let b = 0; b < bins; b++) {
         const all = r.col.all[b], v = part ? part(b) : all;
         if (!v) continue;
         const x0 = Math.round((b * w) / bins), x1 = Math.round(((b + 1) * w) / bins), whole = Math.max(1.5, Math.sqrt(all / peak) * tall), hgt = part ? Math.max(1, (whole * v) / all) : whole;
-        g.fillRect(x0, r1(tall - hgt) + HEAD, Math.max(1, x1 - x0 - (w / bins >= 3 ? 1 : 0)), r1(hgt));
+        g.fillRect(x0, r1(tall - hgt) + HEAD, Math.max(1, x1 - x0 - gap), r1(hgt));
       }
     };
     const r1 = (v) => Math.round(v * 2) / 2;
@@ -206,10 +206,10 @@
           if (e.key === "Home" || e.key === "End") { e.preventDefault(); if (side === "lo") put(e.key === "Home" ? null : hi, hi); else put(lo, e.key === "End" ? null : lo); return; }
           if (!sign) return;
           e.preventDefault();
-          const first = r.col.sorted[0], last = r.col.sorted[r.col.n - 1], now = side === "lo" ? (lo === null ? first - 1 : lo) : hi === null ? last + 1 : hi;
+          const first = r.col.sorted[0], last = r.col.sorted[r.col.n - 1], now = side === "lo" ? (lo === null ? first : lo) : hi === null ? last : hi;
           const step = K.stepAt(axis, K.placeOf(axis, now), r.w - GONE) * (e.shiftKey ? 5 : 1), next = Math.round((now + sign * step) / step) * step;
-          if (side === "lo") put(next < first ? null : hi === null ? next : Math.min(next, hi), hi);
-          else put(lo, next > last ? null : lo === null ? next : Math.max(next, lo));
+          if (side === "lo") put(next <= first ? null : hi === null ? next : Math.min(next, hi), hi);
+          else put(lo, next >= last ? null : lo === null ? next : Math.max(next, lo));
         });
         node.addEventListener("focus", () => rove(r));
       }

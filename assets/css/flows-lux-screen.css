@@ -204,7 +204,6 @@ th:hover .sc-off, .sc-off:focus-visible { opacity: 1; }
 @supports (field-sizing: content) { .sc-sl select { field-sizing: content; } }
 .sc-sl :is(option, optgroup) { background: var(--surface-2); color: var(--label-1); }
 .sc-sl small { display: none; }
-.sc-sl svg { position: absolute; top: calc(50% - 3px); right: 2px; width: 7px; height: 7px; fill: var(--label-3); pointer-events: none; }
 .sc-ms-n { flex: 1; min-width: 0; overflow: hidden; color: var(--label-3); text-align: right; text-overflow: ellipsis; }
 .sc-ms-n b { color: var(--label-1); font-weight: 500; }
 .sc-plot { position: relative; flex: 1; min-height: 0; }
@@ -254,8 +253,8 @@ th:hover .sc-off, .sc-off:focus-visible { opacity: 1; }
 .sc-p .n { overflow: hidden; color: var(--label-2); text-overflow: ellipsis; white-space: nowrap; }
 .sc-p .v { color: var(--label-1); text-align: right; white-space: nowrap; }
 .sc-p[data-gone] .v { color: var(--label-3); }
-.sc-p .tr { position: relative; height: 100%; }
-.sc-p .tr::before { content: ""; position: absolute; top: 50%; right: 0; left: 0; height: 1px; background: var(--sep-strong); }
+.sc-p .tr { position: relative; height: 100%; margin: 0 3px; }
+.sc-p .tr::before { content: ""; position: absolute; top: 50%; right: -3px; left: -3px; height: 1px; background: var(--sep-strong); }
 .sc-p .tr::after { content: ""; position: absolute; top: calc(50% - 2px); left: 50%; width: 1px; height: 5px; background: var(--sep-strong); }
 .sc-p i { position: absolute; }
 .sc-p i[hidden] { display: none; }
@@ -309,6 +308,7 @@ th:hover .sc-off, .sc-off:focus-visible { opacity: 1; }
 @media (min-width: 1200px) and (max-width: 2199.98px) {
   .sc-p { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding-bottom: 4px; --lh: 24px; }
   .sc-p .tr { position: absolute; right: 0; bottom: -1px; left: 0; height: 9px; }
+  .sc-p .md { top: calc(50% - 3px); height: 7px; }
 }
 @media (min-width: 1200px) and (max-width: 1899.98px) {
   .has-dock-open .sc-body { grid-template-columns: var(--rail) minmax(0, 1fr); }
@@ -318,6 +318,7 @@ th:hover .sc-off, .sc-off:focus-visible { opacity: 1; }
 }
 @media (min-width: 1200px) and (max-width: 1399.98px) {
   .sc { --side: 380px; --rail: 292px; --mw: 132px; }
+  .sc-side > .sc-map { height: clamp(240px, 39%, 460px); }
   .sc-id .sc-stamp { display: none; }
 }
 @media (min-width: 1700px) {

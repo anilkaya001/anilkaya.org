@@ -33,7 +33,7 @@
           lines.set(m.k, line);
           return line.el;
         });
-        return h("section", { class: "sc-pg", "data-g": g }, h("h3", { class: "sc-gt" }, name), g === "deal" && notes[0] ? h("p", null, notes[0]) : null, h("div", { role: "list" }, ...items));
+        return h("section", { class: "sc-pg", "data-g": g }, h("h3", { class: "sc-gt" }, name), ["deal", "trade"].includes(g) && notes[0] ? h("p", null, notes[0]) : null, h("div", { role: "list" }, ...items));
       }).filter(Boolean)));
     }
 

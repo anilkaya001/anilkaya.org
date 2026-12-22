@@ -157,7 +157,7 @@ export const MEASURES = Object.freeze([
     ["volatility of iv", "volatility of volatility", "vol of vol", "vov", "vol of iv"], { sub: "% a year, last 60 days", late: true }),
 
   M("spr", "trade", "Option spread", "Spread", "pct", 1, "log", "Median quoted spread of the name's options, over their mid price.",
-    ["option spread", "spread", "options spread", "median spread", "median option spread", "quoted spread", "option spreads"], { first: 1, sub: "% of the option's mid", late: true }),
+    ["option spread", "spread", "options spread", "median spread", "median option spread", "quoted spread", "option spreads"], { first: 1, sub: "% of the option's mid", note: "Quotes are read after the close, when spreads are wider.", late: true }),
   M("ovr", "trade", "Option volume", "Opt vol", "x", 2, "log", "Contracts traded against the name's own 20-day average.",
     ["option volume", "options volume", "relative option volume", "option volume vs average", "options volume vs average"], { sub: "× its 20-day average", late: true }),
   M("oi", "trade", "Open interest", "OI", "count", 0, "log", "Option contracts open across every strike and expiry.",

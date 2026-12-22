@@ -71,7 +71,7 @@ const RESTS_ON = {
   im5: [/half the time/, /5 days out/], im30: [/half the time/, /30 days out/], ts: [/30-day over 90-day/], fs: [/7-day over 30-day/], tilt: [/Calls bought and puts sold, less the reverse/, /bullish up/], secDiv: [/less that of its sector/],
   dDelta: [/daily share volume/], dVega: [/daily dollar volume/], gexAdv: [/1% move/, /daily dollar volume/, /dealers long calls, short puts/], dex: [/1% move/, /no convention for its sign/], vanna: [/1% move/, /no convention for its sign/],
   ed: [/from the nightly session/, /nearer session when the report's hour is not stated/], erq: [/over the moves options had priced/, /12 quarters/], insd: [/buys less sells/, /three months/], ins3m: [/buys less sells/, /shares outstanding/],
-  skew: [/25-delta put less the call/, /30 days/], vov: [/day to day, annualised/], spr: [/Median quoted spread/, /mid price/], sig: [/past year/], f2: [/last 252/, /2 typical days/], f3: [/last 252/, /3 typical days/],
+  skew: [/25-delta put less the call/, /30 days/], vov: [/day to day, annualised/], spr: [/Median quoted spread/, /mid price/, /read after the close/], sig: [/past year/], f2: [/last 252/, /2 typical days/], f3: [/last 252/, /3 typical days/],
 };
 const unsaid = (list) => list.flatMap((m) => { const all = [m.sub, m.def, m.note].filter(Boolean).join(" "); return (RESTS_ON[m.k] || []).filter((re) => !re.test(all)).map((re) => `${m.k} does not say ${re.source}`); });
 ok(Object.keys(RESTS_ON).every((k) => MEASURES.some((m) => m.k === k)), "every measure held to its words exists");
@@ -124,6 +124,7 @@ const PLANTS = [
   ["a corner off the design's scale", () => sheetFaults(swap(source[SHEET], ".sc-chip { display: inline-flex; flex: none; align-items: center; height: 28px; border-radius: var(--lx-r-ctl);", ".sc-chip { border-radius: 14px;"))],
   ["a priced move without its odds", () => unsaid(MEASURES.map((m) => ({ ...m, sub: String(m.sub).replace("half the time", "expected"), def: m.def.replace("about half the time", "on average") })))],
   ["dealer figures without the feed's convention", () => unsaid(MEASURES.map((m) => ({ ...m, note: null })))],
+  ["a spread that does not say when it was quoted", () => unsaid(MEASURES.map((m) => (m.k === "spr" ? { ...m, note: null } : m)))],
   ["a skew that does not say which side is over", () => unsaid(MEASURES.map((m) => ({ ...m, def: m.def.replace("put less the call", "put and call") })))],
   ["a promise", () => copyFaults(sentences(swap(source[PEEK], "No name moves with it beyond the market.", "These names will move with it.")))],
 ];

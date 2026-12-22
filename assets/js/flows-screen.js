@@ -175,7 +175,7 @@
     if (c.why === "near") return `Names that move together have no read of ${priorDay()}`;
     if (c.why) return `${K.measureOf(c.f.k).label} was not kept on ${priorDay()}`;
     const tail = c.blind.length ? `, ${F.int(c.blind.length)} unknown` : "";
-    return c.came.length || c.left.length ? `${F.int(c.came.length)} came in, ${F.int(c.left.length)} left since ${priorDay()}${tail}` : `No change since ${priorDay()}${tail}`;
+    return c.came.length || c.left.length ? `${F.int(c.came.length)}\u00a0came\u00a0in, ${F.int(c.left.length)}\u00a0left since\u00a0${priorDay().replace(" ", "\u00a0")}${tail}` : `No change since ${priorDay()}${tail}`;
   }
   function sinceShow() {
     change = ctx.onLive() ? null : compared(shown);
@@ -207,7 +207,7 @@
   strip.addEventListener("scroll", edges, { passive: true });
   strip.addEventListener("wheel", (e) => { if (strip.scrollWidth <= strip.clientWidth || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return; e.preventDefault(); strip.scrollLeft += e.deltaY; }, { passive: false });
   new ResizeObserver(edges).observe(strip);
-  const undated = (j) => { let n = 0; if (!ctx.run.applied[j] || !K.unreported(shown[j])) return 0; const { cells } = K.columnOf(ctx.S, "ed"); for (let q = 0; q < ctx.run.n; q++) if (cells[ctx.run.rows[q]] !== cells[ctx.run.rows[q]]) n++; return n; };
+  const undated = (j) => (ctx.run.applied[j] && K.unreported(shown[j]) ? K.valueless(ctx.S, ctx.run, j, "ed") : 0);
   const more = (j) => [ctx.run.applied[j] && ctx.run.without[j] > ctx.run.n ? "+" + F.int(ctx.run.without[j] - ctx.run.n) : "", undated(j) ? F.int(undated(j)) + " undated" : ""].filter(Boolean).join(", ");
   function chipText(f, j = shown.indexOf(f)) {
     const text = K.printFilter(f);

@@ -306,7 +306,7 @@ async function words(browser, o) {
   b.same(await box(), "", "Escape lets it go");
   await page.keyboard.type("iv percentile under 40, no report in 21, energy or tech or utilities");
   await quiet(page);
-  const typing = await stateOf(page), text = "IV percentile under 40, No report within 21 sessions, Energy or Technology or Utilities", undated = answer(TRUTH, filtersOf(text)).pass.filter((i) => TRUTH.cells.ed[i] === null).length;
+  const typing = await stateOf(page), text = "IV percentile under 40, No report within 21 sessions, Energy or Technology or Utilities", undated = outUndated(text);
   b.same(typing.chips.map((c) => [c.text, c.draft]), filtersOf(text).map((f) => [printFilter(f), true]), "the words show as drafts while they are typed");
   b.same(typing.count, `${namesOf(text).length} of ${N} names`, "and the count previews them");
   b.same(typing.hash, "", "the address waits");
@@ -315,7 +315,7 @@ async function words(browser, o) {
   const kept = await stateOf(page);
   b.same([kept.words, kept.chips.map((c) => [c.text, c.draft]), kept.hash], ["", filtersOf(text).map((f) => [printFilter(f), false]), "#q=" + text], "Enter keeps them");
   b.same(kept.focus, "scQ", "and stays for the next words");
-  b.must(undated > 0 && kept.chips[1].more.endsWith(`${undated} undated`), `the chip counts the names it keeps without a next date: ${kept.chips[1].more}, for ${undated}`);
+  b.must(undated > 0 && kept.chips[1].more.endsWith(`, ${undated} undated`), `the chip says how many of the names it leaves out have no date: ${kept.chips[1].more}, for ${undated}`);
   await page.keyboard.type("banana, si over 2");
   await page.keyboard.press("Enter");
   await quiet(page);
@@ -590,7 +590,7 @@ async function peek(browser, o, { pick = null } = {}) {
       await quiet(page);
       await page.focus("#scT");
       await page.keyboard.press("ArrowDown");
-      await until(page, () => document.querySelector("#scPeek .sc-pm > .sc-pn"), null, "a word on the live price", b.bad);
+      await until(page, () => document.querySelector("#scPeek .sc-ph .sc-lv"), null, "a word on the live price", b.bad);
       await until(page, () => !/Loading/.test(document.querySelector("#scPeek .sc-pm").textContent), null, "the related names", b.bad);
       await page.keyboard.press("Home");
       for (let i = 0; i < 14; i++) {
@@ -665,6 +665,15 @@ async function looked(b, page, filter, want) {
     else b.must(Math.abs(one[at].dot - stands(m.k, v)) < 0.002 && one[at].why.toLowerCase().startsWith(place(stands(m.k, v))), `${m.k}'s light stands at its place, not at ${one[at].dot}: ${one[at].why.slice(0, 40)}`);
   });
   b.must(one.every((l) => l.tr > 40), "each measure has a track");
+  const marks = await page.evaluate(() => [...document.querySelectorAll("#scPeek .sc-pl:not(.sc-rest) .sc-p")].flatMap((p) => {
+    const box = p.getBoundingClientRect(), of = (e) => (e && !e.hidden ? e.getBoundingClientRect() : null), dot = of(p.querySelector(".dt")), bar = of(p.querySelector(".md")), words = document.createRange(), n = p.querySelector(".n");
+    words.selectNodeContents(n);
+    const w = words.getBoundingClientRect(), base = w.top + (w.height * 3) / 4, out = [];
+    if (dot && (dot.left < box.left - 0.1 || dot.right > box.right + 0.1)) out.push(`${n.textContent}: its light is cut at the end of the track`);
+    for (const [r, what] of [[dot, "light"], [bar, "set's bar"]]) if (r && r.left < w.right && r.right > w.left && r.top < base && r.bottom > w.top) out.push(`${n.textContent}: the ${what} runs into the words`);
+    return out;
+  }));
+  b.same(marks, [], "every light is whole and no mark lies on a measure's name");
   await until(page, () => !/Loading/.test(document.querySelector("#scPeek .sc-pm").textContent), null, "the related names", b.bad);
   const kin = await page.evaluate(() => [...document.querySelectorAll(".sc-kb")].map((k) => [k.firstChild.textContent, k.lastChild.textContent]));
   const at = WORLD.rel.t.indexOf(t), mine = new Map();
@@ -697,6 +706,7 @@ async function looked(b, page, filter, want) {
   b.same(lost, "Fails " + filtersOf(filter).filter((_, q) => !sets[q].has(j)).map(printFilter).join("; "), "a name outside the set says which filters it fails");
 }
 
+export const outUndated = (text) => { const list = filtersOf(text), { others, sets } = answer(TRUTH, list), j = list.findIndex((f) => f.k === "ed"); return others[j].filter((i) => !sets[j].has(i) && TRUTH.cells.ed[i] === null).length; };
 const spread = (t) => { let v = 2166136261; for (const c of t) v = Math.imul(v ^ c.charCodeAt(0), 16777619); return ((v >>> 0) % 1000) / 1000 - 0.5; };
 const lightsOf = (page, spots) => page.evaluate((list) => { const c = document.getElementById("scMapC"), g = c.getContext("2d"), d = c.width / c.getBoundingClientRect().width; return list.map(([px, py]) => { const im = g.getImageData(Math.round((px - 1.5) * d), Math.round((py - 1.5) * d), Math.max(1, Math.round(3 * d)), Math.max(1, Math.round(3 * d))).data; let top = 0; for (let i = 3; i < im.length; i += 4) top = Math.max(top, im[i]); return top; }); }, spots);
 
@@ -721,6 +731,8 @@ async function scatter(browser, o) {
   const x = rank("ivp"), y = rank("vrp"), m = (both.length + 1) / 2, dot = (p, q) => p.reduce((c, v, i) => c + (v - m) * (q[i] - m), 0), rho = dot(x, y) / Math.sqrt(dot(x, x) * dot(y, y));
   const told = (Math.round(Math.abs(rho) * 100) / 100).toFixed(2), sign = told === "0.00" ? "" : rho < 0 ? MINUS : "+";
   b.must(a.label.includes(` Rank correlation ${sign}${told}, ${both.length} names.`), `the rank correlation is ${sign}${told}, not ${a.label}`);
+  const menus = await page.evaluate(() => [...document.querySelectorAll(".sc-sl")].map((e) => { const s = e.querySelector("select"), c = getComputedStyle(s); return [e.querySelectorAll("svg").length, c.backgroundImage.split("gradient(").length - 1, Math.round(s.getBoundingClientRect().width - s.clientWidth)]; }));
+  b.same(menus, [[0, 2, 0], [0, 2, 0]], "each axis menu carries one arrow, the kit's own");
   const far = (i, list) => { const [p, q] = spot(i); return list.every((j) => { const [r, v] = spot(j); return Math.hypot(p - r, q - v) > 16; }); }, dim = all.filter((i) => !pass.includes(i));
   const on = await lightsOf(page, both.filter((i) => far(i, dim)).slice(0, 40).map(spot)), offs = await lightsOf(page, dim.filter((i) => far(i, both)).slice(0, 40).map(spot)), mean = (l) => l.reduce((p, v) => p + v, 0) / l.length;
   b.must(on.length > 5 && offs.length > 5 && mean(on) > 1.6 * mean(offs), `a filter lights the names that pass and dims the rest: ${mean(on).toFixed(0)} over ${mean(offs).toFixed(0)}`);
@@ -1082,7 +1094,7 @@ async function states(browser, o, { pick = null } = {}) {
   return b;
 }
 
-const sinceText = (text) => { const c = changed(TRUTH, BEFORE, filtersOf(text)); return c.why ? c : { ...c, line: (c.came.length || c.left.length ? `${c.came.length} came in, ${c.left.length} left since Aug 21` : "No change since Aug 21") + (c.blind.length ? `, ${c.blind.length} unknown` : "") }; };
+const sinceText = (text) => { const c = changed(TRUTH, BEFORE, filtersOf(text)); return c.why ? c : { ...c, line: (c.came.length || c.left.length ? `${c.came.length}\u00a0came\u00a0in, ${c.left.length}\u00a0left since\u00a0Aug\u00a021` : "No change since Aug 21") + (c.blind.length ? `, ${c.blind.length} unknown` : "") }; };
 
 async function since(browser, o, { pick = null } = {}) {
   const b = book(), wants = (name) => !pick || pick.includes(name), PREV = "/api/flows/universe-prev";

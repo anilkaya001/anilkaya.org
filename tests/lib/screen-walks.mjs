@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { boot, Ev } from "./page-dom.mjs";
 import { ORIGIN, ROOT, freshHeaders, pageHTML, worldOf } from "./screen-page.mjs";
-import { LEAN, LIVE, OPEN, TRUTH, WORDY, WORLD, cellText, filtersOf, findingsOf, middleText, namesOf, place, said, sinceText } from "./screen-scenarios.mjs";
+import { LEAN, LIVE, OPEN, TRUTH, WORDY, WORLD, cellText, filtersOf, findingsOf, middleText, namesOf, outUndated, place, said, sinceText } from "./screen-scenarios.mjs";
 import { answer, placeIn } from "./screen-oracle.mjs";
 import { printFilter, printQuery } from "../../shared/flows-screen-query.js";
 import { NAMED_SCREENS } from "../../shared/flows-screen-named.js";
@@ -103,7 +103,7 @@ async function rest(o) {
 }
 
 async function words(o) {
-  const b = book(), p = await openPage(o), text = "IV percentile under 40, No report within 21 sessions, Energy or Technology or Utilities", undated = answer(TRUTH, filtersOf(text)).pass.filter((i) => TRUTH.cells.ed[i] === null).length;
+  const b = book(), p = await openPage(o), text = "IV percentile under 40, No report within 21 sessions, Energy or Technology or Utilities", undated = outUndated(text);
   p.key("/", "body");
   b.same([p.doc.activeElement.id, p.$$("#scSug li").map((l) => l.firstChild.textContent)], ["scQ", NAMED_SCREENS.map((s) => s.q)], "the slash key goes to the words, and an empty box offers the named screens' own");
   p.type("iv percentile under 40, no report in 21, energy or tech or utilities");
@@ -113,7 +113,7 @@ async function words(o) {
   await p.still();
   b.same([p.words(), p.chips().map((c) => [c.text, c.draft]), p.hash()], ["", filtersOf(text).map((f) => [printFilter(f), false]), "#q=" + text], "Enter keeps them");
   b.must(p.heads().includes("mcap"), `the column the list is sorted by is always there: ${p.heads()}`);
-  b.must(undated > 0 && p.chips()[1].more.endsWith(`, ${undated} undated`), `the chip counts the names it keeps without a next date: ${p.chips()[1].more}`);
+  b.must(undated > 0 && p.chips()[1].more.endsWith(`, ${undated} undated`), `the chip says how many of the names it leaves out have no date: ${p.chips()[1].more}, for ${undated}`);
   const others = answer(TRUTH, filtersOf(text)).others.map((x) => x.length), n = namesOf(text).length;
   p.chips().forEach((c, i) => b.must(c.more.startsWith(others[i] > n ? `+${others[i] - n}` : ""), `the chip says how many more pass without it: ${c.more}, for ${others[i] - n}`));
   p.type("banana, si over 2");
@@ -397,6 +397,14 @@ async function keys(o) {
   of("lo").focus();
   const stops = p.$$('.sc-m [tabindex="0"]').filter((x) => !x.closest(".sc-m").hidden);
   b.same(stops.map((x) => x.closest(".sc-m").dataset.k), [k, k, k], "one measure at a time holds the tab stops: its name and its two limits");
+  const held = TRUTH.cells.rsi.filter((v) => v !== null), ends = [Math.min(...held), Math.max(...held)];
+  for (const [side, key, back, at] of [["hi", "ArrowLeft", "ArrowRight", ends[1]], ["lo", "ArrowRight", "ArrowLeft", ends[0]]]) {
+    await press(side, key);
+    const v = f() && (side === "hi" ? f().hi : f().lo);
+    b.must(v !== null && (side === "hi" ? v < at : v > at) && namesOf(p.chips()[0].text).length < held.length, `the first press on a free limit leaves a name out: ${p.chips()[0] && p.chips()[0].text}`);
+    await press(side, back);
+    b.same(p.chips(), [], "and the press back frees it again");
+  }
   for (let i = 0; i < 3; i++) await press("lo", "ArrowRight");
   const one = f().lo;
   b.must(f().hi === null && one > 0 && now("lo") === one, `the slider says the limit it stands on: ${now("lo")}, ${one}`);
@@ -430,6 +438,7 @@ async function bars(o) {
     const c = col(m.k), want = [...c.all].filter((v) => v), got = ink(m.k).filter((r) => r.tone === "--sc-all");
     b.same(got.map((r) => r.h), want.map((v) => root(whole(c, v, peak(c)))), `${m.k}: one bar for each bin that holds a name, by the root of its count`);
     b.must(got.every((r) => r.y + r.h === foot), `${m.k}: every bar stands on the line`);
+    b.same(got.map((r) => r.w), [...c.all].map((v, q) => (v ? Math.round(((q + 1) * 120) / c.axis.count) - Math.round((q * 120) / c.axis.count) : 0)).filter(Boolean), `${m.k}: on a desk every histogram is one shape, without gaps`);
   }
   await p.go(text, b);
   await p.still();
@@ -500,6 +509,7 @@ async function look(o) {
     if (v === null) b.must(l.dot === null && l.said.length > 8, `${k} is a dash with its reason: ${l.said}`); else b.must(Math.abs(l.dot - placeIn(TRUTH.cells[k], v)) < 0.0011 && l.said === ", " + place(placeIn(TRUTH.cells[k], v)), `${k}'s light stands at its place: ${l.dot}, ${l.said}`);
   });
   b.must(lines().some((l, at) => OPEN[at].note && l.tip.includes(OPEN[at].note)), "a line whose measure rests on a convention carries it");
+  b.same(p.$$("#scPeek .sc-pg").filter((x) => x.querySelector("p")).map((x) => [x.dataset.g, x.querySelector("p").textContent]), ["deal", "trade"].map((g) => [g, OPEN.find((m) => m.g === g && m.note).note]), "the pane says in words whose convention the dealer figures follow, and when the spreads were read");
   const undated = want.findIndex((x, q) => q > 3 && TRUTH.cells.ed[U.t.indexOf(x)] === null), last = TRUTH.cells.rd[U.t.indexOf(want[undated])];
   for (let q = 3; q < undated; q++) p.key("ArrowDown", "#scT");
   await p.still();
@@ -809,6 +819,14 @@ async function lights(o) {
     b.must(held.length > 40 && part < 0.75, `${held.length} names in a band ${(band.at[0] - 50).toFixed(0)} wide stay apart as well: ${part.toFixed(2)}`);
     finish(b, p);
   }
+  const few = await openPage(o), word = () => / Rank correlation /.test(few.$("#scMapC").getAttribute("aria-label"));
+  for (const text of ["Top 10 by market cap", "Top 60 by market cap"]) {
+    await few.go(text, b);
+    await few.still();
+    const n = answer(TRUTH, filtersOf(text)).pass.filter((i) => TRUTH.cells.vrp[i] !== null && TRUTH.cells.ivp[i] !== null).length;
+    b.same([word(), few.$("#scMapC").getContext("2d").said.some((x) => /rank correlation/.test(x))], [n >= 20, n >= 20], `a rank correlation is told of ${n} names only when there are twenty`);
+  }
+  finish(b, few);
   const p = await openPage(o, { size: [1440, 900] }), hand = () => marks(p).filter((m) => m.kind === "line" && m.tone === "--sc-hand").map((m) => (m.at[0] === m.at[2] ? "across" : "up")).sort().join(" ");
   for (const [text, want] of [["IV percentile under 60", "across"], ["IV percentile 20 to 60", "across across"], ["IV less realised over 0 pts", "up"], ["IV percentile over 20, IV less realised \u221220 to 10 pts", "across up up"], ["RSI over 50", ""]]) {
     await p.go(text, b);
