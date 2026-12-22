@@ -113,7 +113,7 @@
   const home = tall ? REST_TALL : REST;
   const S = {
     W: 0, H: 0, roll: 0, dpr: 1, unit: 1, f: 1, cx: 0, cy: 0, foot: 0, age: 0, t: 0, yaw: 0, pitch: PITCH, dip: 0, dipTo: 0, dipV: 0,
-    me: home.slice(), goal: home.slice(), want: home.slice(), up: 0, dim: 1, k: 1, at: null, edge: EDGE_X, high: REACH_Y, deepest: -REACH_Y, pull: 0, grip: 0, spread: 1, spreadV: 0, squash: 1, manual: false, held: false, touched: false, sea: 1e5, lift: 0, r2: 0, from: 0, to: 0, front: 9, on: false, live: null, frames: 0, zones: [], kept: false, most: 9, slow: 0, home: home[1],
+    me: home.slice(), goal: home.slice(), want: home.slice(), up: 0, dim: 1, lamp: 0, k: 1, at: null, edge: EDGE_X, high: REACH_Y, deepest: -REACH_Y, pull: 0, grip: 0, spread: 1, spreadV: 0, squash: 1, manual: false, held: false, touched: false, sea: 1e5, lift: 0, r2: 0, from: 0, to: 0, front: 9, on: false, live: null, frames: 0, zones: [], kept: false, most: 9, slow: 0, home: home[1],
   };
   const cam = { c: [0, 0, 0], r: [1, 0, 0], u: [0, 1, 0], f: [0, 0, 1] };
   let qx = 0, qy = 0, qd = 1;
@@ -160,7 +160,7 @@
   function geometry() {
     strokes = 0;
     const show = (x) => soft((S.front - x) / 0.5), low = varAt(inv, 0, 0), [x0, y0] = S.me, foot = D[0] + D[1] * x0, h = y0 - foot, tallLamp = 0.3 + Math.abs(h) * 0.6;
-    const here = S.pull * S.dim, m = S.k, glow = S.dim, apart = here * S.squash, held = S.r2 * S.r2 * 2.3;
+    const here = S.lamp, m = S.k, glow = S.dim, apart = here * S.squash, held = S.r2 * S.r2 * 2.3;
     let px = 0, py = 0, gx = 0, gy = 0, lx = 0, ly = 0;
     for (let i = 0; i <= SEG; i++) {
       const x = -SHEET.x + 2 * SHEET.x * i / SEG, sure = low / varAt(inv, x, 0), lit = sure * held + here * 1.5 * (1 + (x - x0) * (x - x0) / (tallLamp * tallLamp)) ** -1.5;
@@ -384,13 +384,13 @@ void main() {
       gl.uniform3f(u.uD, FLOOR.y, 0, 0); gl.uniform2f(u.uE, FLOOR.x, FLOOR.z);
       gl.uniform4f(u.uG, FLOOR.step, FLOOR.step, 0.05 * S.dim, 99);
       const up = y0 - FLOOR.y;
-      gl.uniform4f(u.uL, x0, 0, 0.5 * up, 0.55 * S.pull * S.dim / Math.max(1, up * up));
+      gl.uniform4f(u.uL, x0, 0, 0.5 * up, 0.55 * S.lamp / Math.max(1, up * up));
       gl.uniform4f(u.uT, FLOOR.x, FLOOR.z, 0.02, S.dpr);
       gl.uniformMatrix3fv(u.uN, false, [1, 0, 0, 0, 0.5, 0, 0, 0, 0.3]);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       gl.uniform3f(u.uD, D[0], D[1], D[2]); gl.uniform2f(u.uE, SHEET.x, SHEET.z);
       gl.uniform4f(u.uG, SHEET.dx, SHEET.dz, 0.98 * S.r2 * S.r2 * S.dim, S.front);
-      gl.uniform4f(u.uL, x0, 0, 0.3 + 0.6 * h, 0.9 * S.pull * S.dim / (0.5 + h));
+      gl.uniform4f(u.uL, x0, 0, 0.3 + 0.6 * h, 0.9 * S.lamp / (0.5 + h));
       gl.uniform4f(u.uT, SHEET.x, SHEET.z, 0.05, S.dpr);
       gl.uniformMatrix3fv(u.uN, false, [inv[0], inv[1], inv[2], inv[1], inv[3], inv[4], inv[2], inv[4], inv[5]].map((v) => v / low));
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -494,8 +494,8 @@ void main() {
       g.fillStyle = room;
       g.fillRect(0, 0, S.W, S.H);
       const [x0, y0] = S.me, h = Math.abs(y0 - D[0] - D[1] * x0), low = varAt(inv, 0, 0), up = y0 - FLOOR.y;
-      plate([FLOOR.y, 0, 0], FLOOR.x, FLOOR.z, FLOOR.step, FLOOR.step, 0.05 * S.dim, [1, 0, 0, 0.5, 0, 0.3], [x0, 0.5 * up, 0.55 * S.pull * S.dim / Math.max(1, up * up)], 99, ice, 0.7);
-      plate(D, SHEET.x, SHEET.z, SHEET.dx, SHEET.dz * 1.5, 0.98 * S.r2 * S.r2 * S.dim, Array.from(inv, (v) => v / low), [x0, 0.3 + 0.6 * h, 0.9 * S.pull * S.dim / (0.5 + h)], S.front, ice, 0.8);
+      plate([FLOOR.y, 0, 0], FLOOR.x, FLOOR.z, FLOOR.step, FLOOR.step, 0.05 * S.dim, [1, 0, 0, 0.5, 0, 0.3], [x0, 0.5 * up, 0.55 * S.lamp / Math.max(1, up * up)], 99, ice, 0.7);
+      plate(D, SHEET.x, SHEET.z, SHEET.dx, SHEET.dz * 1.5, 0.98 * S.r2 * S.r2 * S.dim, Array.from(inv, (v) => v / low), [x0, 0.3 + 0.6 * h, 0.9 * S.lamp / (0.5 + h)], S.front, ice, 0.8);
       const at = (i) => { const fit = F[0] + F[1] * xs[i] + F[2] * zs[i], y = fit + S.spread * (ys[i] - fit), on = D[0] + D[1] * xs[i] + D[2] * zs[i]; return [y, on, (y - on) / sigma]; };
       const beams = bins();
       for (let i = 0; i < BEAMS; i++) {
@@ -606,6 +606,7 @@ void main() {
     aimCamera();
     S.front = -2.6 + 5.6 * soft((S.age - 0.2) / 0.95);
     S.pull = soft((S.age - 0.92) / 0.4);
+    S.lamp = S.pull * S.dim * (tall ? 1 : 1 - soft((S.dip - LOW - 0.04) / 0.2));
     S.up = 1.1 * (1 - out3((S.age - 0.86) / 0.5));
     if (S.aim && !S.held) S.goal = worldOf(S.aim[0], S.aim[1]);
     if (!S.touched && !calm) { const u = clamp((S.age - NOD_AT) / NOD_S, 0, 1); S.goal[1] = S.home - NOD * Math.sin(Math.PI * u) ** 2; if (u > 0 && u < 1) S.want[1] = S.goal[1]; }
@@ -665,7 +666,7 @@ void main() {
     const inked = (el) => { const r = document.createRange(); r.selectNodeContents(el); const a = box(el), b = box(r); return [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]; };
     S.zones = seen(pin.querySelectorAll("[data-cap]")).map((el) => ({ r: inked(el), cap: Number(el.dataset.cap) }));
     if (W >= 768) for (const el of seen(document.querySelectorAll(".topbar .pill, .topbar__social"))) { const q = el.getBoundingClientRect(); S.zones.push({ r: [q.left - 6, q.top - 40, q.right + 6, q.bottom], cap: 0.16 }); }
-    for (const el of seen(scene.querySelectorAll(".day__say, .day__zone, .disclaimer__summary"))) { const q = box(el, 4); if (q[3] < top + 2) S.zones.push({ r: [q[0], q[1] - top, q[2], Math.min(q[3], top - 6) - top], cap: 0.2, day: true }); }
+    for (const el of seen(scene.querySelectorAll(".day__say, .day__zone, .disclaimer__summary"))) { const q = box(el, 4); if (q[3] < top + 2) S.zones.push({ r: [q[0], q[1] - top, q[2], Math.min(q[3], top - 6) - top], cap: 0.16, day: true }); }
     S.zones.length = Math.min(10, S.zones.length);
     const hero = pin.querySelector(".hero"), foot = say.box && !say.box.hidden ? box(say.box, 0)[1] : H * 0.86;
     const over = hero ? box(hero, 0)[3] : 0;
@@ -807,7 +808,7 @@ void main() {
     run(sec) { S.manual = true; for (let t = 0; t < sec; t += 1 / 60) advance(1 / 60); paint(); return this.state(); },
     free() { S.manual = false; wake(); },
     rows: () => ({ xs, ys, zs, n: N, w: W0, me: S.want.slice(), drawn: S.me.slice() }),
-    state: () => ({ light: S.light && S.light.kind, n: N, w: W0, age: S.age, from: S.from, to: S.to, r2: S.r2, plane: Array.from(D), fit: Array.from(F), bare: Array.from(F0), spread: S.spread, held: S.held, me: S.want.slice(), at: S.at && S.at.slice(), frames: S.frames, dip: S.dip, awake: awake(), size: [cv.width, cv.height, S.dpr], strokes, zones: S.zones.length, fault: cv.dataset.fault || null }),
+    state: () => ({ light: S.light && S.light.kind, n: N, w: W0, age: S.age, from: S.from, to: S.to, r2: S.r2, plane: Array.from(D), fit: Array.from(F), bare: Array.from(F0), spread: S.spread, held: S.held, me: S.want.slice(), at: S.at && S.at.slice(), frames: S.frames, dip: S.dip, fold: S.dipTo, awake: awake(), size: [cv.width, cv.height, S.dpr], strokes, zones: S.zones.length, fault: cv.dataset.fault || null }),
   });
   start();
 })();

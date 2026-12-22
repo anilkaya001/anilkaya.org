@@ -41,7 +41,7 @@
 
   const sky = document.getElementById("roomSky");
   soon(sky, () => Promise.all(["course-catalog.js", "skill-catalog.js", "storage.js", "lab-sky.js"].map(load)).then(() => {
-    const S = window.IEWTStorage, courses = window.TOPIC_META || [], skills = window.SKILL_CATALOG || [], small = matchMedia("(max-width: 767.98px)"), view = window.Lab.sky(sky, { kind: () => (small.matches ? "tall" : "wide"), box: (W, H) => (small.matches ? { x: 14, y: 20, w: W - 28, h: H - 28 } : { x: W * 0.03, y: H * 0.08, w: W * 0.94, h: H * 0.84 }) }), note = document.getElementById("roomSkyNote");
+    const S = window.IEWTStorage, courses = window.TOPIC_META || [], skills = window.SKILL_CATALOG || [], small = matchMedia("(max-width: 767.98px), (max-aspect-ratio: 1/1)"), view = window.Lab.sky(sky, { kind: () => (small.matches ? "tall" : "wide"), box: (W, H) => (small.matches ? { x: 14, y: 20, w: W - 28, h: H - 28 } : { x: W * 0.03, y: H * 0.08, w: W * 0.94, h: H * 0.84 }) }), note = document.getElementById("roomSkyNote");
     let progress = S ? S.progress() : {}, mastery = S && S.skillMastery ? S.skillMastery() : {};
     const now = new Date(), own = Object.values(progress).some((c) => c && c.done && c.done.length) || Object.values(mastery).some((m) => m && m.level > 0);
     if (!own) {

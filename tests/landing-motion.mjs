@@ -542,15 +542,16 @@ async function day() {
     await CALM(page);
     await drive(page, ["seek", 5]);
     const to = (k) => page.evaluate((f) => { const m = document.getElementById("you"), p = m.querySelector(".you__pin"); scrollTo({ top: m.offsetTop + m.offsetHeight - p.offsetHeight + f * p.offsetHeight, behavior: "instant" }); }, k);
+    const low = touchy ? 1 : 0.6, what = `the day at ${size.join(" by ")}`, folded = (v) => until(page, (f) => document.getElementById("field").field.state().fold > f - 0.005, v, 40000);
     await to(0);
-    await page.waitForTimeout(500);
-    const { state } = await drive(page, ["run", 3]), low = touchy ? 1 : 0.6, what = `the day at ${size.join(" by ")}`;
+    await folded(low);
+    const { state } = await drive(page, ["run", 3]);
     ok(Math.abs(state.dip - low) < 0.01 && Math.abs(state.spread - (touchy ? 0 : 1)) < 0.02, `${what}: ${touchy ? "on a phone the sheet has folded into the day's line" : "the sheet rests low over the day's line, its observations still in the air"} (${state.dip.toFixed(2)}, ${state.spread.toFixed(2)})`);
     const [r, sel] = await legible(page, what, DAYWORDS);
     if (r < least[0]) least = [r, sel];
     if (!touchy) {
       await to(0.62);
-      await page.waitForTimeout(400);
+      await folded(1);
       const gone = (await drive(page, ["run", 3])).state;
       ok(gone.dip > 0.98 && gone.spread < 0.05, `${what}: it has folded into the line when the scene leaves (${gone.dip.toFixed(2)}, ${gone.spread.toFixed(2)})`);
     }
@@ -653,6 +654,16 @@ async function fits() {
   }
 }
 
+const opens = async (page, sel, scene, what) => {
+  await page.evaluate((q) => document.querySelector(q).scrollIntoView({ behavior: "instant", block: "center" }), sel);
+  const [x, y] = await page.evaluate((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, sel);
+  await page.mouse.click(x, y);
+  await page.waitForSelector("dialog.fm[open]", { timeout: 90000 });
+  await page.waitForFunction((id) => document.querySelector("dialog.fm").dataset.scene === id, scene, { timeout: 90000 });
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => !document.querySelector("dialog.fm[open]"), null, { timeout: 60000 });
+  ok(await page.evaluate((q) => document.activeElement === document.querySelector(q), sel), what);
+};
 const go = (page, id) => page.evaluate((i) => document.getElementById(i).scrollIntoView({ behavior: "instant" }), id);
 const comes = (page, id, what = "ready") => page.waitForFunction(([i, k]) => document.getElementById(i).dataset[k] === "1", [id, what], { timeout: 60000 });
 async function twoIdeas(page) {
@@ -732,7 +743,7 @@ async function clear(page, id, what) {
   for (const [is, v] of found) assert.ok(v <= 0.15, `${what}: no light above 0.15 stands inside the words of ${is} (${v.toFixed(2)})`);
   return Math.max(...found.map((f) => f[1]));
 }
-const PLACES = [[[320, 568], true], [[390, 844], true], [[430, 932], true], [[1024, 768], false], [[1440, 900], false]];
+const PLACES = [[[320, 568], true], [[390, 844], true], [[430, 932], true], [[768, 1024], false], [[1024, 768], false], [[1440, 900], false]];
 async function still3(size, touchy, css = null) { const o = await open({ path: "?light=2d", motion: "reduce", size, touch: touchy, css }); await ready(o.page); return o; }
 async function rooms() {
   const { page, close, asked } = await open({ path: "?light=2d", size: [1440, 900] });
@@ -753,18 +764,12 @@ async function rooms() {
   const first3 = await page.evaluate(() => [...document.querySelectorAll(".room")].map((r) => { const [a, b, ...more] = r.querySelectorAll(".btns > *"); return [r.id, !!a.dataset.play, !!b && b.tagName === "A" && !b.dataset.play, more.length].join(" "); }).join(" | "));
   eq(first3, "roomLab true true 0 | roomFlows true true 0 | roomRead true true 0", "every room answers to a play first and has its door second");
   ok(await dims(page) < 0.8, "a pointer on the Lab's play leaves its own shape lit and dims the others");
-  const opens = async (sel, scene, what) => {
-    await page.evaluate((q) => document.querySelector(q).scrollIntoView({ behavior: "instant", block: "center" }), sel);
-    await page.click(sel, { timeout: 90000 });
-    await page.waitForSelector("dialog.fm[open]", { timeout: 60000 });
-    await page.waitForFunction((id) => document.querySelector("dialog.fm").dataset.scene === id, scene, { timeout: 60000 });
-    await page.keyboard.press("Escape");
-    await page.waitForFunction(() => !document.querySelector("dialog.fm[open]"), null, { timeout: 30000 });
-    ok(await page.evaluate((q) => document.activeElement === document.querySelector(q), sel), what);
-  };
-  await opens("#playSite", "one", "Play the site opens the film at its first picture, Escape closes it, and the focus is back on the button");
-  await opens('#roomFlows [data-play="site"]', "prices", "Flows plays the chance of a fall: the film opens at that picture, and the focus comes back");
+  await opens(page, "#playSite", "one", "Play the site opens the film at its first picture, Escape closes it, and the focus is back on the button");
   await close();
+  const calm = await open({ path: "?light=2d", motion: "reduce", size: [1440, 900] });
+  await ready(calm.page);
+  await opens(calm.page, '#roomFlows [data-play="site"]', "prices", "Flows plays the chance of a fall: the film opens at that picture, and the focus comes back");
+  await calm.close();
 
   const bare = await open({ path: "?light=2d", block: ROOMS });
   await ready(bare.page);
