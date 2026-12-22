@@ -454,22 +454,19 @@ function pageBattery(P, C) {
   rule("A WEEKLY BAR STANDS AT ITS WEEK'S LAST OPEN SESSION, WHATEVER DAY THE FEED DATES IT", () => ["2026-12-21", "2026-12-23", "2026-12-25"].every((d) => same(P.lastOf(d, 143, "2026-12-23", ["2026-12-22", 1, 1, 1, 142]), { day: "2026-12-23", px: 143 })));
   rule("BARS THAT LAG THE CARD GIVE WAY TO THE CARD'S OWN CLOSE", () => same(P.lastOf("2026-12-11", 137.77, "2026-12-18", ["2026-12-18", 1, 1, 1, 141.22]), { day: "2026-12-18", px: 141.22 }) && same(P.lastOf("2026-12-17", 138, null, ["2026-12-18", 1, 1, 1, 141.22]), { day: "2026-12-18", px: 141.22 }) && same(P.lastOf("2026-12-17", 138, null, ["2026-12-18", 1, 1, 1, null]), { day: "2026-12-17", px: 138 }));
 
-  for (const [n, slots, width, gut] of [[251, 27, 638, 104], [251, 27, 472, 104], [251, 18, 280, 82], [251, 13, 472, 100], [30, 27, 472, 104]]) {
-    rule(`THE OPENING VIEW FILLS ${width} PX WITH CANDLES, FIELD AND LABELS AT ONE SCALE`, () => {
-      const v = P.homeOf(n, slots, width, gut, false), past = n - v.from, one = width / (v.to - v.from);
-      return v.from >= 0 && Math.abs(one * (past + slots) + gut - width) < 1e-6 && (past === n || past >= 1.5 * slots - 0.5) && past >= Math.min(n, 26) && one <= P.LOOK.WIDEST + 1e-9;
-    });
-  }
-  rule("AT THE DEFAULT HORIZON THREE FIFTHS ARE CANDLES AND TWO FIFTHS FIELD", () => { const v = P.homeOf(251, 27, 472, 104, false), past = 251 - v.from; return Math.abs(past / (past + 27) - 0.6) < 0.01; });
-  rule("A SHORT WEEKLY FIELD IS NOT CROWDED OUT BY CANDLES", () => 251 - P.homeOf(251, 5, 472, 104, true).from === 14);
+  const share = (v) => (v.to - 251) / (v.to - v.from);
+  rule("AT 1440 THE LIGHT TAKES A THIRD OF THE PLOT AND THE CANDLES KEEP AT LEAST FIVE WEEKS", () => [[27, 540], [27, 566], [22, 560], [18, 540], [13, 540]].every(([slots, w]) => { const v = C.aheadView(251, slots, w, false); return v.to === 251 + slots && share(v) >= 0.33 && 251 - v.from >= 26 && w / (v.to - v.from) <= 18 + 1e-9; }));
+  rule("ON A WIDE SCREEN THE CANDLES KEEP THREE MONTHS AND THE LIGHT A QUARTER", () => { const v = C.aheadView(251, 27, 980, false); return 251 - v.from >= 62 && share(v) >= 0.26 && share(v) < 0.33; });
+  rule("A NEAR DATE IS NEVER DRAWN AS A FEW FAT CANDLES", () => [3, 5, 8].every((slots) => { const v = C.aheadView(251, slots, 560, false); return 251 - v.from >= 26 && 560 / (v.to - v.from) <= 18; }));
+  rule("A YOUNG NAME SHOWS EVERY BAR IT HAS", () => same(C.aheadView(12, 27, 560, false), { from: 0, to: 39 }));
+  rule("A WEEKLY FIELD KEEPS FOURTEEN WEEKS OF CANDLES OR MORE", () => { const v = C.aheadView(251, 6, 560, true); return 251 - v.from >= 14 && 560 / (v.to - v.from) <= 24; });
+  rule("WITH A FIELD ON, THE VIEW MAY NOT RUN PAST ITS LAST SESSION; WITHOUT ONE IT KEEPS ITS MARGIN", () => C.panView({ from: 200, to: 278 }, 278, 40, 0).to === 278 && C.panView({ from: 121, to: 254 }, 251, 40).to === 251 + C.GEO.RIGHT && C.zoomView({ from: 200, to: 278 }, 278, 50, 240, 0).to <= 278);
 
-  rule("LIGHT IS WHOLE AT THE MEDIAN, NONE AT A CERTAINTY, AND THE SAME ON BOTH SIDES", () => P.glow(0.5) === 1 && P.glow(0) === 0 && P.glow(1) === 0 && [0.03, 0.2, 0.41].every((p) => Math.abs(P.glow(p) - P.glow(1 - p)) < 1e-12));
-  rule("LIGHT RISES ALL THE WAY TO THE MEDIAN", () => { for (let i = 1; i <= 100; i++) if (!(P.glow(i / 200) > P.glow((i - 1) / 200))) return false; return true; });
-  rule("A PIXEL'S COLOUR AND ALPHA ARE ITS OWN CHANCE'S LIGHT", () => {
-    const ramp = Uint8ClampedArray.from({ length: 1024 }, (_, i) => (i % 4 === 3 ? 255 : (i >> 2) % 256)), chances = [0.5, 0.31, 0.08, 1, 0, 0.77], out = P.light(Float64Array.from(chances), ramp, new Uint8ClampedArray(24));
-    return chances.every((p, r) => { const g = P.glow(p); return out[r * 4] === ramp[Math.round(g * 255) * 4] && out[r * 4 + 3] === Math.round(255 * P.LOOK.LIGHT * g); });
-  });
-  rule("A WITHHELD SESSION IS DARK", () => { const out = P.light(Float64Array.of(NaN, NaN), new Uint8ClampedArray(1024).fill(200), new Uint8ClampedArray(8)); return out[3] === 0 && out[7] === 0; });
+  rule("THE LIGHT'S CLOCK RUNS FROM THE LAST CLOSE THROUGH EVERY SESSION", () => P.timeAt(days, 0, 0) === 0 && days.every((x, j) => P.timeAt(days, j + 1, 0) === x) && Math.abs(P.timeAt(days, 4.5, 0) - 4.5) < 1e-12 && P.timeAt(days, 99, 0) === 27);
+  rule("AND ON WEEKLY BARS THROUGH EACH WEEK'S OWN LAST SESSION", () => weeks.every((x, j) => P.timeAt(weeks, j + 1, 0) === x) && P.timeAt(weeks, 0.5, 0) === weeks[0] / 2 && [...Array(60)].every((_, i) => P.timeAt(weeks, (i + 1) / 10, 0) >= P.timeAt(weeks, i / 10, 0)));
+  rule("LIGHT RISES WITH THE DENSITY, NEVER PAST WHOLE, AND NOTHING IS NO LIGHT", () => { for (let i = 1; i <= 200; i++) if (!(P.tone(i / 40) > P.tone((i - 1) / 40)) || !(P.tone(i / 40) < 1)) return false; return P.tone(0) === 0 && P.tone(NaN) === 0 && P.tone(-1) === 0; });
+  rule("THE BEAM DIMS AS IT WIDENS", () => { const far = leaf.spreadAt(m, 27), peak = (s) => { const f = leaf.glow(m, s, Float64Array.of(leaf.quantile(m, s, 0.5)), new Float64Array(1))[0]; return P.tone(f * far); }; return peak(1) > peak(5) && peak(5) > peak(14) && peak(14) > peak(27) && peak(27) > 0.35 && peak(27) < 0.65; });
+  rule("THE QUOTES' RANGE IS SAID ONLY WHEN IT SAYS SOMETHING", () => P.rangeSaid({ lo: 27, hi: 41 }) === "quotes 27 to 41" && P.rangeSaid({ lo: 35, hi: 35 }) === "quotes 35" && P.rangeSaid({ lo: 0, hi: 100 }) === "" && P.rangeSaid(null) === "" && P.rangeSaid({ lo: 0, hi: 9 }) === "quotes 0 to 9");
 
   let seed = 11;
   const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
@@ -493,12 +490,6 @@ function pageBattery(P, C) {
     return true;
   });
   rule("LABELS WITH ROOM STAY WHERE THEY POINT", () => same(P.place([50, 80, 120], 14, 40, 200), [50, 80, 120]));
-  const items = (extra = []) => [["edge", 45, 0.05], ["half", 90, 0.25], ["mid", 110, 0.5], ["half", 130, 0.75], ["edge", 190, 0.95], ["level", 100, 0.3], ["level", 112, 0.52], ["pin", 95, 0.28], ...extra].map(([kind, y, p]) => ({ kind, y, p }));
-  rule("THE LADDER READS DOWN IN PRICE", () => { const rows = P.ladder(items(), 14, 40, 200, 30, 210); return rows.length === 8 && rows.every((r, i) => !i || (r.y >= rows[i - 1].y && r.at >= rows[i - 1].at + 14 - 1e-9)); });
-  rule("WHEN THERE IS NO ROOM THE QUARTERS GO FIRST AND THE PIN NEVER", () => { const kinds = P.ladder(items(), 14, 40, 100, 30, 210).map((r) => r.kind); return kinds.length === 5 && kinds.includes("pin") && kinds.filter((k) => k === "edge").length === 2 && kinds.includes("mid") && !kinds.includes("half"); });
-  rule("A PRICE OUT OF SIGHT HAS NO LABEL", () => P.ladder(items([["level", 400, 0.99], ["level", -20, 0.01]]), 14, 40, 200, 30, 210).length === 8);
-  rule("A PRICE JUST UNDER THE PANE'S EDGE KEEPS ITS LABEL", () => P.ladder([{ kind: "edge", y: 31, p: 0.05 }], 14, 52, 200, 30, 210)[0].at === 52);
-
   rule("A TAP SETTLES ON A ROUND PRICE NO FINER THAN A PIXEL", () => P.nice(0.505) === 1 && P.nice(0.3) === 0.5 && P.nice(0.013) === 0.02 && P.nice(0.0001) === 0.01 && P.snap(149.87, 0.5, []) === 150 && P.snap(12.347, 0.013, []) === 12.34);
   rule("OR ON THE LEVEL IT IS OVER", () => P.snap(151.6, 0.5, [{ px: 150.25 }, { px: 129.03 }]) === 150.25 && P.snap(153, 0.5, [{ px: 150.25 }]) === 153);
   rule("THE ADDRESS HOLDS THE PIN", () => P.pinIn("#pin=150") === 150 && P.pinIn("#pin=150.25") === 150.25 && P.pinIn("#a=1&pin=12.5") === 12.5);
@@ -508,18 +499,13 @@ function pageBattery(P, C) {
   rule("ABOVE AND BELOW ADD TO A HUNDRED", () => { for (let i = 0; i <= 2000; i++) { const p = i / 2000, a = W.share(p), b = W.rest(p); if (/^\d+%$/.test(a) ? parseInt(a, 10) + parseInt(b, 10) !== 100 : !same([a, b].sort(), ["<1%", ">99%"])) return false; } return true; });
   rule("NEITHER IS EVER CERTAIN", () => W.share(0.997) === ">99%" && W.share(0.0004) === "<1%" && W.rest(0.0004) === ">99%" && W.share(0.99) === "99%" && W.share(0.01) === "1%");
   rule("A SHARE IS THE SITE'S OWN ROUNDING", () => { for (let i = 10; i <= 990; i++) if (W.share(i / 1000) !== PCT(i / 1000, 0)) return false; return W.share(0.305) === "31%" && W.rest(0.305) === "69%"; });
-  rule("THE PROFILE UNDER THE CROSSHAIR IS THE DENSITY OF THE SAME COLUMN", () => {
-    const K = Float64Array.from({ length: 201 }, (_, i) => 140 - i * 0.4), at = leaf.column(m, 18, K, new Float64Array(201)), W = P.profile(at), d = Array.from({ length: 200 }, (_, i) => leaf.density(m, 18, 140 - (i + 0.5) * 0.4)), top = Math.max(...d);
-    return W.length === 200 && Math.max(...W) === 1 && W.every((w, i) => Math.abs(w - d[i] / top) < 2e-3) && P.profile(new Float64Array(9).fill(0.4)) === null;
-  });
-
   const b = { unit: "day", n: 3, t: [1, 2, 3].map((d) => 1700000000 + d * 86400), o: [10, 11, 12], h: [12, 13, 14], l: [9, 10, 11], c: [11, 12, 13], v: [1, 1, 1], m: null }, L = C.layout(400, 300, 0, 26);
   const line = [{ key: "x", color: "--c", spec: { pane: "price", id: "sma" }, data: { lines: { value: [50, 50, 50] } } }];
   rule("THE CHART HANDS THE LAYER THE CANDLES' OWN RANGE AND DRAWS ON WHAT IT GETS BACK", () => { let got = null; const fr = C.frame(b, { from: 0, to: 6 }, L, line, C.ranks(b, false), [], null, (d) => { got = d; return [5, 20]; }); return got[0] > 8 && got[1] < 15 && fr.dom[0] === 5 && fr.dom[1] === 20; });
   rule("A PRICE SCALE THE READER DRAGGED STANDS", () => C.frame(b, { from: 0, to: 6 }, L, line, C.ranks(b, false), [], [1, 90], () => [5, 20]).dom[1] === 90);
   rule("WITH NO LAYER THE SCALE FITS THE LINES AS BEFORE", () => C.frame(b, { from: 0, to: 6 }, L, line, C.ranks(b, false), [], null).dom[1] > 50);
   const enc = (l) => l.join(","), dec = (x) => (x ? x.split(",") : []);
-  rule("ONLY AN ODDS SWITCH TURNED OFF IS KEPT", () => C.prefText("1d", false, ["sma:20"], enc) === "1d|0|sma:20" && C.prefText("1d", false, ["sma:20"], enc, false) === "1d|0|sma:20" && C.prefText("1w", true, [], enc, true) === "1w|1||0" && C.prefOf("1w|1||0", dec).dark === true && C.prefOf("1w|1|", dec).dark === false && C.prefOf("", dec).dark === false);
+  rule("THE COOKIE KEEPS A PICTURE TURNED OFF OR ANOTHER ONE CHOSEN, AND NOTHING FOR THE FIRST", () => C.prefText("1d", false, ["sma:20"], enc) === "1d|0|sma:20" && C.prefText("1d", false, ["sma:20"], enc, null) === "1d|0|sma:20" && C.prefText("1w", true, [], enc, "0") === "1w|1||0" && C.prefText("1d", false, [], enc, "press") === "1d|0||press" && C.prefOf("1w|1||0", dec).pick === "0" && C.prefOf("1w|1||press", dec).pick === "press" && C.prefOf("1w|1|", dec).pick === null && C.prefOf("", dec).pick === null && C.prefOf("1d|0||<b>", dec).pick === null);
   return bad;
 }
 {
@@ -533,15 +519,13 @@ const WORN = [
   ["a report already traded drawn ahead", PAGE, [["s >= dates.length || past(dates[s], lastBar, weekly) ? -1", "s >= dates.length ? -1"]]],
   ["a weekly bar taken for the day it is dated", PAGE, [["session && weekOf(session) === weekOf(bar) ? session : bar", "bar"]]],
   ["the price of bars that lag the card", PAGE, [["Array.isArray(own) && String(own[0]) > day && fin(own[4])", "false"]]],
-  ["no room left for the labels", PAGE, [["to: n + slots + (gutter * (back + slots)) / room", "to: n + slots"]]],
-  ["as many candles as sessions ahead", PAGE, [["Math.round(1.5 * slots)", "slots"]]],
-  ["light by the chance above, not by how central", PAGE, [["Math.max(0, 1 - Math.abs(2 * p - 1))", "p"]]],
-  ["the light's colour and alpha from different rows", PAGE, [["out[r * 4 + 3] = Math.round(255 * LOOK.LIGHT * g);", "out[r * 4 + 3] = Math.round(255 * LOOK.LIGHT * glow(P[0]));"]]],
-  ["a withheld session lit", PAGE, [["P[r] === P[r] ? glow(P[r]) : 0", "P[r] === P[r] ? glow(P[r]) : 1"]]],
+  ["the light's clock one session late", PAGE, [["a = j ? slots[j - 1] : start;", "a = slots[j];"]]],
+  ["weeks of equal length", PAGE, [["return a + (slots[j] - a) * clamp(u - j, 0, 1);", "return start + (slots[slots.length - 1] - start) * u / slots.length;"]]],
+  ["light that does not fade with the density", PAGE, [["(v > 0 ? 1 - Math.exp(-LOOK.GAIN * v) : 0)", "(v > 0 ? 1 : 0)"]]],
+  ["light past whole", PAGE, [["(v > 0 ? 1 - Math.exp(-LOOK.GAIN * v) : 0)", "(v > 0 ? LOOK.GAIN * v : 0)"]]],
+  ["a range that says nothing printed", PAGE, [["(w.lo <= 0 && w.hi >= 100)", "false"]]],
   ["labels left on top of each other", PAGE, [["for (const [sum, k] of blocks) {", "return ys.slice();\n    for (const [sum, k] of blocks) {"]]],
   ["labels stacked from the top", PAGE, [["if (a[0] / a[1] <= b[0] / b[1]) break;", ""]]],
-  ["the pin dropped when room runs out", PAGE, [["{ pin: 0, edge: 1,", "{ pin: 9, edge: 1,"]]],
-  ["labels for prices out of sight", PAGE, [["const keep = items.filter((it) => it.y >= top - 1 && it.y <= bottom + 1);", "const keep = items.slice();"]]],
   ["a tap that ignores the level under it", PAGE, [["if (near) return near.px;", ""]]],
   ["a pin finer than a pixel", PAGE, [["const step = nice(per);", "const step = 0.0001;"]]],
   ["any text after pin= believed", PAGE, [["part && /^pin=\\d{1,7}(\\.\\d{1,4})?$/.test(part) ? Number(part.slice(4)) : NaN", "part ? parseFloat(part.slice(4)) : NaN"]]],
@@ -549,10 +533,15 @@ const WORN = [
   ["a pin that runs into the shared selection", PAGE, [['(/^l=/.test(rest) ? ";" : "&")', '"&"']]],
   ["above and below rounded apart", PAGE, [["pct(1 - parseInt(share(p), 10) / 100, 0)", "pct(1 - p, 0)"]]],
   ["a certainty printed", PAGE, [['p > 0.99 ? ">99%" : pct(p, 0)', "pct(p, 0)"]]],
-  ["the profile drawn from the chance itself", PAGE, [["W[r] = Math.max(0, P[r + 1] - P[r]);", "W[r] = P[r];"]]],
+  ["as many candles as sessions ahead", CHART, [["Math.round(by * slots)", "slots"], ["GEO.BACK, Math.ceil(width / (weekly ? GEO.WEEK : GEO.SLOT)) - slots", "0"]]],
+  ["the old opening of a hundred and thirty bars", CHART, [["const back = Math.max(Math.round(by * slots),", "const back = Math.max(GEO.OPEN, Math.round(by * slots),"]]],
+  ["a few fat candles before a near date", CHART, [["weekly ? GEO.WEEKS : GEO.BACK, Math.ceil(width / (weekly ? GEO.WEEK : GEO.SLOT)) - slots", "4"]]],
+  ["the same view on a wide screen", CHART, [["width >= GEO.WIDE ? GEO.FAR : GEO.NEAR", "GEO.NEAR"]]],
+  ["an empty margin after the field", CHART, [["const most = n + (pad === undefined ? GEO.RIGHT : pad);", "const most = n + GEO.RIGHT;"]]],
   ["the layer's range thrown away", CHART, [["fit ? fit(domain(b, i0, i1, [])) : domain(", "fit ? domain(b, i0, i1, []) : domain("]]],
   ["the lines' range handed to the layer", CHART, [["fit ? fit(domain(b, i0, i1, []))", "fit ? fit(domain(b, i0, i1, over.flatMap((it) => Object.values(it.data.lines))))"]]],
-  ["the switch forgotten in the cookie", CHART, [['.concat(off ? "0" : [])', ""]]],
+  ["the choice forgotten in the cookie", CHART, [[".concat(pick || [])", ""]]],
+  ["any word in the cookie believed", CHART, [["/^(0|[a-z]{2,12})$/.test(parts[3] || \"\") ? parts[3] : null", "parts[3] || null"]]],
 ];
 for (const [name, rel, transforms] of WORN) {
   const bad = pageBattery(script(PAGE, "__FlowsOddsTest", rel === PAGE ? transforms : []), script(CHART, "__FlowsBarsTest", rel === CHART ? transforms : []));

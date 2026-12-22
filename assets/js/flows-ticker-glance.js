@@ -306,7 +306,14 @@
     const cap = mags.length ? mags[Math.min(mags.length - 1, Math.round(0.98 * (mags.length - 1)))] : null;
     return { rows, strikes, basis, cap, why, asOf, q, liveAt, spot: spotOf(card || {}), levels: levelsOf(card || {}) };
   }
+  const MONTH = typeof document !== "undefined" && document.querySelector('i[data-layer="odds"]') ? 30 : null;
+  const monthOut = (rows) => {
+    const list = MONTH === null ? [] : rows.filter((r) => r.sound === true && r.dte >= 7 && r.dte <= 60 && Number.isFinite(r.sessions) && Array.isArray(r.gamma) && r.gamma.some((g) => Number.isFinite(g) && g !== 0));
+    return list.length ? list.reduce((a, b) => (Math.abs(b.sessions - MONTH) < Math.abs(a.sessions - MONTH) ? b : a)).expiry : null;
+  };
   const defaultExpiry = (rows) => {
+    const month = monthOut(rows);
+    if (month) return month;
     const q = quant();
     const r = q && typeof q.openingExpiry === "function" ? q.openingExpiry(rows) : rows.find((x) => x.dte >= 7) || rows[rows.length - 1];
     return r ? r.expiry : null;
@@ -1321,7 +1328,7 @@
     const nearest = (px) => { const xs = st.chart.L.xs; let b = 0; for (let i = 1; i < xs.length; i++) if (Math.abs(xs[i] - px) < Math.abs(xs[b] - px)) b = i; return b; };
 
     const emitExpiry = (iso, source) => document.dispatchEvent(new CustomEvent("ft:expiry", { bubbles: true, detail: { expiry: iso, source } }));
-    const chipRow = () => h("div", { class: "ftg-xchips", role: "group", "aria-label": "Expiry" }, st.m.xp.rows.map((r) => h("button", { class: "ftg-xchip", type: "button", "aria-pressed": String(r.expiry === st.expiry), "data-expiry": r.expiry, onclick: () => st.pick(r.expiry, false), onfocus: (e) => e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" }) }, F.day(r.expiry), h("i", null, r.dte + "d"))));
+    const chipRow = () => h("div", { class: "ftg-xchips", role: "group", "aria-label": "Expiry" }, st.m.xp.rows.map((r) => h("button", { class: "ftg-xchip", type: "button", "aria-pressed": String(r.expiry === st.expiry), "data-expiry": r.expiry, onclick: () => st.pick(r.expiry, false), onfocus: (e) => e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" }) }, F.day(r.expiry), h("i", null, st.said ? st.said[r.expiry] || UI.DASH : r.dte + "d"))));
     const paintStack = () => {
       const c = st.chart, was = railBox.querySelector(".ftg-xchips"), left = was ? was.scrollLeft : null;
       railBox.replaceChildren();
@@ -1374,6 +1381,11 @@
     st.pick = (iso, refocus) => setExpiry(iso, "chart", refocus);
     const onExpiry = (e) => { const d = e.detail || {}; if (d.source !== "chart" && typeof d.expiry === "string" && d.expiry !== st.expiry) setExpiry(d.expiry, null, false); };
     document.addEventListener("ft:expiry", onExpiry);
+    const onOdds = (e) => {
+      st.said = (e.detail && e.detail.said) || null;
+      for (const b of railBox.querySelectorAll(".ftg-xchip")) { const r = st.m.xp.rows.find((x) => x.expiry === b.dataset.expiry); if (r) b.querySelector("i").textContent = st.said ? st.said[r.expiry] || UI.DASH : r.dte + "d"; }
+    };
+    document.addEventListener("ft:odds", onOdds);
 
     const paintChart = () => {
       if (st.dead || !chartHost || chartHost.hidden) return;
@@ -1537,6 +1549,7 @@
         st.dead = true;
         document.removeEventListener("ft:focus", focus);
         document.removeEventListener("ft:expiry", onExpiry);
+        document.removeEventListener("ft:odds", onOdds);
         if (ro) ro.disconnect();
         if (rc) rc.disconnect();
         cancelAnimationFrame(st.raf);
