@@ -1,7 +1,7 @@
 {
  "flows-lux-board.css": {
   "colour": 0,
-  "size": 5,
+  "size": 1,
   "radius": 0,
   "important": 0,
   "comment": 0
@@ -22,7 +22,7 @@
  },
  "flows-lux-market.css": {
   "colour": 0,
-  "size": 3,
+  "size": 0,
   "radius": 0,
   "important": 0,
   "comment": 0

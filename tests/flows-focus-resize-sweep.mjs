@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { DESIGNS, SETTLED, FREEZE, htmlAt, extra, memberPage, mount, dropEmit, specs } from "./lib/sweep-world.mjs";
+import { SHIPPED, SETTLED, FREEZE, htmlAt, extra, memberPage, mount, dropEmit, specs } from "./lib/sweep-world.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ONLY = process.env.FOCUS_RESIZE_ONLY ? new RegExp(process.env.FOCUS_RESIZE_ONLY) : null;
@@ -17,7 +17,7 @@ const VIEWS = [
   { tag: "desk", width: 1440, height: 820, drop: 80 },
   { tag: "phone", width: 390, height: 844, drop: 30 },
 ];
-const COMBOS = DESIGNS.flatMap((design) => VIEWS.map((view) => ({ design, view, name: `${design.tag}, ${view.tag}` })));
+const COMBOS = VIEWS.map((view) => ({ view, name: view.tag }));
 const part = (process.argv.find((a) => a.startsWith("--part=")) || "").slice(7);
 const chosen = part ? [COMBOS[Number(part.split("/")[0]) - 1]] : COMBOS;
 assert.ok(chosen.every(Boolean), "an unknown part: " + part);
@@ -64,7 +64,7 @@ async function resize(raw, width, height) {
 }
 
 async function sweep(spec, combo, patch = null) {
-  const { design, view } = combo;
+  const { view } = combo;
   const ctx = await browser.newContext({ viewport: { width: view.width, height: view.height }, deviceScaleFactor: 1, reducedMotion: "reduce" });
   const raw = await ctx.newPage();
   const page = memberPage(raw);
@@ -72,7 +72,7 @@ async function sweep(spec, combo, patch = null) {
   raw.on("pageerror", (e) => rec.errors.push(String(e).slice(0, 120)));
   try {
     const [pathname, search = ""] = spec.url.split("?");
-    const first = await htmlAt(design.env, pathname, search ? "?" + search : "");
+    const first = await htmlAt(SHIPPED, pathname, search ? "?" + search : "");
     await mount(page, first ? first.text : "", spec.url, patch, extra);
     await raw.addStyleTag({ content: FREEZE });
     await raw.waitForFunction(SETTLED, null, { timeout: 60000 });
@@ -157,8 +157,8 @@ const PLANTS = [
 const jobs = [];
 if (!PLANTS_ONLY) for (const combo of chosen) for (const spec of specs) if (!ONLY || ONLY.test(spec.id)) jobs.push({ spec, combo });
 const planted = [];
-if (!ONLY && (PLANTS_ONLY || chosen.some((c) => c.name === "design 2, desk"))) {
-  const combo = COMBOS.find((c) => c.name === "design 2, desk");
+if (!ONLY && (PLANTS_ONLY || chosen.some((c) => c.name === "desk"))) {
+  const combo = COMBOS.find((c) => c.name === "desk");
   for (const [name, ids, patch] of PLANTS) for (const id of ids) planted.push({ spec: specs.find((s) => s.id === id), combo, name, patch });
 }
 

@@ -163,7 +163,7 @@ const OWN_TITLE = new Set(["/flows/2/", "/flows/strategy/"]);
 async function bars(browser, { patch = null, list = BARS, sizes = ["d", "n", "w", "t", "m", "k"] } = {}) {
   const fails = [], need = (cond, msg) => { checks++; if (!cond) fails.push(msg); };
   for (const path of list) {
-    for (const group of [sizes.filter((z) => !"mk".includes(z)), sizes.filter((z) => "mk".includes(z))]) {
+    for (const group of [sizes.filter((z) => "dnw".includes(z)), sizes.filter((z) => z === "t"), sizes.filter((z) => "mk".includes(z))]) {
       if (!group.length) continue;
       const { page, ctx } = await openShell(browser, path, { size: group[0], patch, user: "anilkaya" });
       for (const size of group) {
@@ -185,9 +185,11 @@ const WATCH = `(() => {
   addEventListener("load", () => addEventListener("pageswap", (e) => keep("swap", { moves: Boolean(e.viewTransition), names: names() })));
 })()`;
 
+const LEAVES = { d: "/flows/long/", m: "/flows/#page=names" };
+
 async function travel(browser, size, { patch = null, motion = true, tries = 3 } = {}) {
   const fails = [], need = (cond, msg) => { checks++; if (!cond) fails.push(`from a row to its page at ${size}: ${msg}`); };
-  const { page, ctx } = await openShell(browser, "/flows/long/", { size, patch, motion, wait: false });
+  const { page, ctx } = await openShell(browser, LEAVES[size], { size, patch, motion, wait: false });
   try {
     await page.addInitScript(WATCH);
     await page.reload({ waitUntil: "load" });
@@ -196,7 +198,7 @@ async function travel(browser, size, { patch = null, motion = true, tries = 3 } 
     const row = page.locator('main a[href*="/flows/ticker/?t="]').filter({ visible: true }).nth(2);
     const name = new URL(await row.getAttribute("href"), ORIGIN).searchParams.get("t");
     if (size === "m") await row.tap(); else await row.click();
-    await page.waitForURL((u) => u.pathname === "/flows/ticker/");
+    if (!(await page.waitForURL((u) => u.pathname === "/flows/ticker/", { timeout: 15000 }).then(() => true, () => false))) { need(false, `a pressed row of ${LEAVES[size]} does not open its page`); return fails; }
     await page.waitForTimeout(700);
     const log = await page.evaluate(() => JSON.parse(sessionStorage.getItem("vt") || "[]")), swap = (log.find(([k]) => k === "swap") || [])[1], reveal = (log.find(([k]) => k === "reveal") || [])[1];
     if (!swap || !reveal) { need(false, "the browser never told of the change of page"); return fails; }
@@ -295,7 +297,7 @@ const WRONG = {
     ["the bar's room is taken as a fixed 120 px", ["/flows/market/", "/flows/moves/"], ["d"], { [LUX]: [["{ --bar-end: 436px;", "{ --bar-end: 120px;"]], [KIT]: [["if (end > 0 && end !== held)", "if (false)"]] }],
     ["Status's tabs over the bar's controls", ["/flows/status/"], ["d"], { [LUX]: [["margin: 6px var(--bar-r) 0 0; }", "margin: 6px 0 0; }"]] }],
     ["the bar's controls too small for a finger", ["/flows/long/"], ["m"], { [LUX]: [["::after { content: \"\"; position: absolute; inset: calc((100% - 44px) / 2) -2px; }", "::after { content: none; }"]] }],
-    ["a long title over the phone's controls", ["/flows/ledger/"], ["m"], { [LUX]: [['.fx-mem[data-member-open="since"] { display: none; }', '.fx-mem[data-member-open="since"] { display: flex; }'], ["max-width: calc(100vw - 58px - var(--bar-end)); overflow: hidden;", "max-width: none; overflow: visible;"]] }],
+    ["a long title over the phone's controls", ["/flows/ledger/"], ["m"], { [LUX]: [['.fx-mem[data-member-open="since"] { display: none; }', '.fx-mem[data-member-open="since"] { display: flex; }'], ["max-width: calc(100vw - 62px - var(--bar-end)); overflow: hidden;", "max-width: none; overflow: visible;"]] }],
   ],
   travel: [
     ["no row is named", { [KIT]: [['    opened.dataset.lxOpen = "1";', ""]] }],

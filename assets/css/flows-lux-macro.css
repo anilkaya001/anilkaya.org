@@ -177,7 +177,7 @@
 .flows-body[data-lux="1"] .pl-dark { fill: var(--fill-4); }
 .flows-body[data-lux="1"] .pl-plot { flex: none; height: clamp(190px, 45%, 420px); }
 .flows-body[data-lux="1"] .pl-rows { flex: 1; min-height: 0; }
-.flows-body[data-lux="1"] .pl-way { margin-right: 6px; color: var(--tone); font-size: 9px; font-style: normal; }
+.flows-body[data-lux="1"] .pl-way { margin-right: 5px; color: var(--tone); font-size: 11px; font-style: normal; }
 .flows-body[data-lux="1"] .pl-did { color: var(--label-1); font-weight: 500; }
 .flows-body[data-lux="1"] .pl-read { min-height: 16px; margin: 0; }
 .flows-body[data-lux="1"] .ev-hero { cursor: pointer; }
