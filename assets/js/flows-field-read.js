@@ -46,7 +46,7 @@
   const inside = (lens, filter, v) => { if (!filter) return true; const q = placeOf(lens, v); return real(q) && q >= filter[0] - 1e-9 && q <= filter[1] + 1e-9; };
 
   function headline(R, filter, hz) {
-    const { lens, field, count: c, values } = R, by = R.rep ? "By " + F.tick(R.minute) + ", " : "", who = R.today ? " names read" : " names", night = F.day(R.night || "");
+    const { lens, field, count: c, values } = R, by = R.rep ? "By " + F.tick(R.at === null ? R.minute : R.at) + ", " : "", who = R.today ? " names read" : " names", night = F.day(R.night || "");
     if (filter) {
       let own = 0, old = 0;
       const per = field.sectors.map((name) => ({ name, n: 0 }));
@@ -130,6 +130,6 @@
   }
 
   window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, {
-    fieldRead: Object.freeze({ NONE, HELD, READ, ENOUGH, PACK, GAP_MIN, NEAREST, enough, reading, standing, leads, part, pack, bounds, placeOf, inside, headline, stamp, rest, windowsSaid, leanSaid, troubles, newest, pace, company, hubSaid, clamp }),
+    fieldRead: Object.freeze({ NONE, HELD, READ, ENOUGH, PACK, GAP_MIN, NEAREST, enough, reading, standing, leads, part, pack, bounds, placeOf, inside, headline, stamp, rest, windowsSaid, leanSaid, troubles, newest, pace, company, hubSaid, names }),
   }));
 })();

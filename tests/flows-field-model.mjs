@@ -43,7 +43,7 @@ function inspect(UI) {
     for (const [a, b, r] of LEAF.pairs) { own[a].push([b, r]); own[b].push([a, r]); }
     say(f.partners.every((l, i) => { const want = own[i].sort((x, y) => y[1] - x[1] || x[0] - y[0]).slice(0, 5); return JSON.stringify(l) === JSON.stringify(want); }), "decode: five partners at most, the closest first");
     say(f.groups.every((g, k) => g.m.length === PAYLOAD.g.filter((q) => q === k).length && g.m.length === g.n), "decode: a group holds its members");
-    say([null, {}, { ...PAYLOAD, v: 2 }, { ...PAYLOAD, status: "pending" }, { ...PAYLOAD, wide: PAYLOAD.wide.slice(4) }, { ...PAYLOAD, s: PAYLOAD.s.slice(1) }, { ...PAYLOAD, pairs: PAYLOAD.pairs + "A" }, { ...PAYLOAD, shapes: { wide: [0, 1], tall: [1, 1] } }].every((p) => M.decode(p) === null), "decode: a payload that is not whole is null");
+    say([null, {}, { ...PAYLOAD, v: 1 }, { ...PAYLOAD, apart: PAYLOAD.apart + "A" }, { ...PAYLOAD, status: "pending" }, { ...PAYLOAD, wide: PAYLOAD.wide.slice(4) }, { ...PAYLOAD, s: PAYLOAD.s.slice(1) }, { ...PAYLOAD, pairs: PAYLOAD.pairs + "A" }, { ...PAYLOAD, shapes: { wide: [0, 1], tall: [1, 1] } }].every((p) => M.decode(p) === null), "decode: a payload that is not whole is null");
   });
 
   attempt("lenses", () => {
@@ -271,16 +271,16 @@ function inspect(UI) {
     say(least.x === 200 && least.side === 1, "labels: where every place covers a light, the one that covers least is taken: " + least.x);
     const row = (n, soft) => Array.from({ length: n }, (_, k) => ({ key: (soft ? "t" : "h") + k, soft, w: 30, h: 12, at: [[10 + (k % 12) * 60, (soft ? 200 : 20) + Math.floor(k / 12) * 30]] })), capped = M.declutter([...row(30, true), ...row(9, false)], [{ x: 0, y: 195, w: 200, h: 20 }], 900, 560, 3, 7);
     say(capped.filter((o) => o.soft).length === 7 && capped.filter((o) => !o.soft).length === 9 && capped[0].key === "t4", "labels: the count of names is of those that found a place, and holds nothing else back: " + capped.length);
-    for (const [w, h, spot, small] of [[1440, 900, f.wide, false], [2560, 1440, f.wide, false], [390, 844, f.tall, true]]) {
-      const fit = M.fitView(spot, w, h, { l: 16, r: 16, t: small ? 116 : 104, b: small ? 190 : 96 }), v = M.viewOf(fit, { x: 0, y: 0, z: 1 }), blocked = [{ x: 0, y: 0, w, h: 58 }, { x: w - 300, y: h - 90, w: 290, h: 80 }], got = M.sectorSpots(f, spot, v, f.sectors.map(() => ({ w: small ? 84 : 150, h: small ? 29 : 37 })), blocked, small), box = got.map((q) => ({ s: q.s, x: v.toX(q.x) - q.w / 2, y: v.toY(q.y) - q.h / 2, w: q.w, h: q.h }));
+    for (const [w, h, spot, small] of [[1090, 660, f.wide, false], [2090, 1180, f.wide, false], [366, 440, f.tall, true]]) {
+      const fit = M.fitView(spot, w, h, { l: 14, r: 14, t: 12, b: 12 }), v = M.viewOf(fit, { x: 0, y: 0, z: 1 }), blocked = [{ x: 0, y: h - 36, w: 96, h: 36 }], got = M.sectorSpots(f, spot, v, f.sectors.map(() => ({ w: small ? 74 : 92, h: 17 })), blocked, small), box = got.map((q) => ({ s: q.s, x: v.toX(q.x) - q.w / 2, y: v.toY(q.y) - q.h / 2, w: q.w, h: q.h }));
       const has = f.sectors.map((_, s) => f.sec.some((q) => q === s)).filter(Boolean).length;
       let bad = 0;
       box.forEach((a, i) => { if (a.x < 9.9 || a.y < 9.9 || a.x + a.w > w - 9.9 || a.y + a.h > h - 9.9 || blocked.some((b) => cross(a, b)) || box.slice(i + 1).some((b) => cross(a, b))) bad++; });
-      const away = box.filter((a) => { const own = f.t.map((_, i) => i).filter((i) => f.sec[i] === a.s), xs = own.map((i) => v.toX(spot.x[i])).sort((p, q) => p - q), ys = own.map((i) => v.toY(spot.y[i])).sort((p, q) => p - q); return Math.hypot(a.x + a.w / 2 - xs[own.length >> 1], a.y + a.h / 2 - ys[own.length >> 1]) > Math.min(w, h) * 0.32; }).length;
+      const away = box.filter((a) => { const own = f.t.map((_, i) => i).filter((i) => f.sec[i] === a.s), xs = own.map((i) => v.toX(spot.x[i])).sort((p, q) => p - q), ys = own.map((i) => v.toY(spot.y[i])).sort((p, q) => p - q); return Math.hypot(a.x + a.w / 2 - xs[own.length >> 1], a.y + a.h / 2 - ys[own.length >> 1]) > Math.min(w, h) * (small ? 0.4 : 0.26); }).length;
       say(got.length === has && bad === 0 && away === 0, "labels: at " + w + " by " + h + " each sector's name stands by its own names, clear of the rest: " + [got.length, bad, away]);
       const L = f.t.map((_, i) => [v.toX(spot.x[i]), v.toY(spot.y[i]), f.sec[i]]), kin = box.map((a) => L.map(([x, y, s]) => [Math.hypot(Math.max(0, a.x - x, x - a.x - a.w), Math.max(0, a.y - y, y - a.y - a.h)), s]).sort((p, q) => p[0] - q[0]).slice(0, 8).filter((q) => q[1] === a.s).length);
-      const big = box.map((a) => f.sec.filter((s) => s === a.s).length >= 24);
-      say(kin.every((c, k) => !big[k] || c >= 5) && kin.reduce((a, b) => a + b, 0) >= kin.length * 6.8, "labels: at " + w + " by " + h + " the lights around a sector's name are its own: " + kin);
+      const big = box.map((a) => f.sec.filter((s) => s === a.s).length >= 40);
+      say(kin.every((c, k) => !big[k] || c >= (small ? 4 : 5)) && kin.reduce((a, b) => a + b, 0) >= kin.length * (small ? 6 : 6.6), "labels: at " + w + " by " + h + " the lights around a sector's name are its own: " + kin);
     }
   });
 

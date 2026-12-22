@@ -17,7 +17,7 @@ import { boardsBody, BOARD_VIEWS, BOARDS_READS, MINE_READS } from "./flows-page-
 import { eventsBody, EVENTS_DESCRIPTION, EVENTS_SCRIPTS, EVENTS_DEFER } from "./flows-page-events.js";
 import { macroBody, MACRO_DESCRIPTION, MACRO_STYLES, MACRO_SCRIPTS, MACRO_DEFER } from "./flows-page-macro.js";
 import { flowlabBody, FLOWLAB_DESCRIPTION, FLOWLAB_STYLES, FLOWLAB_SCRIPTS } from "./flows-page-flowlab.js";
-import { fieldBody, FIELD_DESCRIPTION, FIELD_GLYPH, FIELD_SCRIPTS, FIELD_STYLES, FIELD_TITLE } from "./flows-page-field.js";
+import { fieldBody, FIELD_DESCRIPTION, FIELD_GLYPH, FIELD_SCRIPTS, FIELD_SHEET, FIELD_STYLES, FIELD_TITLE } from "./flows-page-field.js";
 import { NIGHT_GROUPS, changeTag, nightChip, nightSaid } from "./flows-neuron-night.js";
 
 export const CALENDAR_BACK_DAYS = 14;
@@ -56,7 +56,7 @@ export const FIRST_READS = Object.freeze({
   watch: reads(...MINE_READS),
   market: reads("flowalerts", "market", "pulse", "regime", "universe", "tide-daily", "lk?k=market,breadth,vol,strips,strips:series"),
   moves: reads("universe?cols=t,sec,chg,iv30p,sig,f2,f3,ed,rd,mcap"),
-  field: reads("field", "universe?cols=t,px,chg,mcap,sig,ivp,vrp,tilt,gexAdv,ed,rd,iv30", "lk?k=strips,strips:series,alerts", "flowalerts"),
+  field: reads("field", "universe?cols=t,px,chg,mcap,sig,ivp,vrp,tilt,gexAdv,ed,rd,iv30", "lk?k=strips,strips:series,alerts"),
   strategy: reads("payoffs"),
   ticker: reads("card?t={t}", "summary?t={t}", "card-x?t={t}", "hist?t={t}"),
 });
@@ -1849,12 +1849,13 @@ const LUX_CSS = Object.freeze({
   macro: `<link rel="stylesheet" href="${v("/assets/css/flows-lux-macro.css")}">\n`,
   tools: `<link rel="stylesheet" href="${v("/assets/css/flows-lux-tools.css")}">\n`,
   own: `<link rel="stylesheet" href="${v("/assets/css/flows-lux-own.css")}">\n`,
+  field: `<link rel="stylesheet" href="${v(FIELD_SHEET)}">\n`,
 });
 const LUX_SHEETS = Object.freeze({
   overview: LUX_CSS.home, ticker: LUX_CSS.name, market: LUX_CSS.market, long: LUX_CSS.board, short: LUX_CSS.board, watch: LUX_CSS.board,
   macro: LUX_CSS.macro, rotation: LUX_CSS.macro, positioning: LUX_CSS.macro, events: LUX_CSS.macro, political: LUX_CSS.macro,
   moves: LUX_CSS.tools, flowlab: LUX_CSS.tools, ledger: LUX_CSS.tools, waterfall: LUX_CSS.tools, desk: LUX_CSS.tools, strategy: LUX_CSS.tools,
-  now: LUX_CSS.own, network: LUX_CSS.own, status: LUX_CSS.own, atlas: LUX_CSS.own,
+  now: LUX_CSS.own, network: LUX_CSS.own, status: LUX_CSS.own, atlas: LUX_CSS.own, field: LUX_CSS.field,
 });
 const LUX_SCRIPT = `<script src="${v("/assets/js/flows-lux.js")}" defer></script>\n<script src="${v("/assets/js/flows-lux-table.js")}" defer></script>`;
 const LUX_HOME = `\n<script src="${v("/assets/js/flows-lux-home.js")}" defer></script>`;

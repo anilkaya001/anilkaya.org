@@ -85,7 +85,7 @@ function inspect(UI) {
       const f = X.f, R = Q.reading(f, X.m, lens, X.s, minute), [a, b] = Q.headline(R, null, 21), want = truth(world, f, lens.id, minute), at = name + " " + lens.id + " at " + minute, own = want.map((w, i) => ({ i, v: w.now })).filter((x) => !Number.isNaN(x.v)), up = own.filter((x) => x.v > 0).length, dn = own.filter((x) => x.v < 0).length;
       say(words(a) <= 14 && words(b) <= 14 && /\.$/.test(a) && (b === "" || /\.$/.test(b)), "headlines: " + at + ": no sentence past fourteen words: " + a + " | " + b);
       if (!own.length) { say(/^No price had been read by \d\d:\d\d\.$/.test(a) && b === "", "headlines: " + at + ": with nothing read it says so: " + a); continue; }
-      const by = minute !== null && ["move", "flow"].includes(lens.id) ? "By " + tick(minute) + ", " : "", live = ["move", "flow"].includes(lens.id) && (name === "live" || minute !== null);
+      const by = minute !== null && ["move", "flow"].includes(lens.id) ? "By " + tick(Math.max(...world.series.t.map((t) => Math.floor(minuteOf(t))).filter((q) => q <= minute))) + ", " : "", live = ["move", "flow"].includes(lens.id) && (name === "live" || minute !== null);
       const first = {
         move: by + whole(up) + " of " + whole(own.length) + (live ? " names read" + (up === 1 ? " is" : " are") + " up." : " names closed up."),
         flow: by + own.filter((x) => x.v > 0.05).length + " lean bullish, " + own.filter((x) => x.v < -0.05).length + " bearish, " + own.filter((x) => Math.abs(x.v) <= 0.05).length + " near zero.",

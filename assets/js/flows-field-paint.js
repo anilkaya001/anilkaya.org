@@ -77,21 +77,11 @@
     return {
       kind: "2d",
       paint(sc) {
-        const v = sc.view, { spot, rgb, glow, alpha, rad, ring, halo, n, min } = sc;
+        const v = sc.view, { spot, rgb, glow, alpha, rad, ring, n, min } = sc;
         x.setTransform(sc.dpr, 0, 0, sc.dpr, 0, 0);
         x.globalCompositeOperation = "source-over";
         x.globalAlpha = 1;
         x.clearRect(0, 0, v.W, v.H);
-        if (sc.nebula && sc.nebula.a > 0) {
-          const b = sc.nebula;
-          x.globalCompositeOperation = "lighter";
-          x.globalAlpha = b.a;
-          x.imageSmoothingEnabled = true;
-          x.drawImage(b.canvas, v.toX(b.x0), v.toY(b.y0), (b.x1 - b.x0) * v.s, (b.y1 - b.y0) * v.s);
-          x.globalAlpha = 1;
-          x.globalCompositeOperation = "source-over";
-        }
-        for (const l of sc.links) lines(l, v);
         x.globalCompositeOperation = "lighter";
         discs(sc.discs, v, true);
         for (let i = 0; i < n; i++) {
@@ -99,7 +89,7 @@
           if (g < 0.02) continue;
           const X = v.toX(spot.x[i]), Y = v.toY(spot.y[i]), R = Math.max(min, rad[i] * v.k), H = reachOf(R, g);
           if (X + H < 0 || Y + H < 0 || X - H > v.W || Y - H > v.H) continue;
-          x.globalAlpha = HALO_GAIN * g * halo[i];
+          x.globalAlpha = HALO_GAIN * g;
           x.drawImage(haloFor(rgb[i * 3], rgb[i * 3 + 1], rgb[i * 3 + 2]), X - H, Y - H, H * 2, H * 2);
         }
         x.globalCompositeOperation = "source-over";
@@ -181,9 +171,6 @@ void main(){
   float w=uW*.5+1.;vec2 s=mix(a,b,aQ.x*.5+.5)+n*aQ.y*w;vN=aQ.y*w;fA=aA/(1.+uFade*dot(b-a,b-a));gl_Position=clip(s);
 }`;
   const LINE_FS = HEAD + "uniform vec4 uRGB;uniform float uW;in float vN;flat in float fA;out vec4 oC;void main(){float a=fA*uRGB.a*clamp(uW*.5-abs(vN)+.5,0.,1.);oC=vec4(uRGB.rgb*a,a);}";
-  const CLOUD_VS = HEAD + PLANE + "layout(location=0) in vec2 aQ;uniform vec4 uB;out vec2 vT;void main(){vec2 u=aQ*.5+.5;vT=u;gl_Position=clip(seat(mix(uB.xy,uB.zw,u)));}";
-  const CLOUD_FS = HEAD + "uniform sampler2D uT;uniform float uA;in vec2 vT;out vec4 oC;void main(){oC=texture(uT,vT)*uA;}";
-
   function painterGl(canvas, accept, onLost) {
     let gl = null;
     try { gl = canvas.getContext("webgl2", { alpha: true, antialias: false, depth: false, stencil: false, premultipliedAlpha: true, preserveDrawingBuffer: accept, powerPreference: "default", failIfMajorPerformanceCaveat: !accept }); } catch (_) { return null; }
@@ -202,8 +189,8 @@ void main(){
       if (!gl.getProgramParameter(p, gl.LINK_STATUS)) return null;
       return { p, u: Object.fromEntries(names.map((k) => [k, gl.getUniformLocation(p, k)])) };
     };
-    const light = build(LIGHT_VS, LIGHT_FS, ["uV", "uC", "uMin", "uHalo"]), disc = build(DISC_VS, DISC_FS, ["uV", "uC"]), line = build(LINE_VS, LINE_FS, ["uV", "uC", "uW", "uFade", "uRGB"]), cloud = build(CLOUD_VS, CLOUD_FS, ["uV", "uC", "uB", "uT", "uA"]);
-    if (!light || !disc || !line || !cloud) return null;
+    const light = build(LIGHT_VS, LIGHT_FS, ["uV", "uC", "uMin", "uHalo"]), disc = build(DISC_VS, DISC_FS, ["uV", "uC"]), line = build(LINE_VS, LINE_FS, ["uV", "uC", "uW", "uFade", "uRGB"]);
+    if (!light || !disc || !line) return null;
     const quad = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, quad);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
@@ -223,12 +210,12 @@ void main(){
       gl.bindVertexArray(null);
       return { vao, buffers };
     };
-    const lights = mesh([[[1, 2]], [[2, 4], [3, 4]]]), rings = mesh([[[1, 2], [2, 4], [3, 2]]]), restLines = [0, 1, 2].map(() => mesh([[[1, 4], [2, 1]]])), tieLines = mesh([[[1, 4], [2, 1]]]), blank = mesh([]);
+    const lights = mesh([[[1, 2]], [[2, 4], [3, 4]]]), rings = mesh([[[1, 2], [2, 4], [3, 2]]]), tieLines = mesh([[[1, 4], [2, 1]]]);
     const load = (slot, data, hint) => {
       gl.bindBuffer(gl.ARRAY_BUFFER, slot.b);
       if (data.length > slot.room) { gl.bufferData(gl.ARRAY_BUFFER, data, hint); slot.room = data.length; } else gl.bufferSubData(gl.ARRAY_BUFFER, 0, data);
     };
-    const tex = gl.createTexture(), seen = { place: null, look: null, l0: null, l1: null, l2: null, ties: null, cloud: null, fresh: null };
+    const seen = { place: null, look: null, ties: null };
     let looks = new Float32Array(0), dead = false;
     canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); if (!dead) { dead = true; onLost(); } }, { once: true });
     const wire = (l) => { const d = new Float32Array(l.n * 5); for (let k = 0; k < l.n; k++) { d.set(l.seg.subarray(k * 4, k * 4 + 4), k * 5); d[k * 5 + 4] = l.a[k]; } return d; };
@@ -265,31 +252,10 @@ void main(){
         if (seen.place !== sc.spot) { const d = new Float32Array(n * 2); for (let i = 0; i < n; i++) { d[i * 2] = sc.spot.x[i]; d[i * 2 + 1] = sc.spot.y[i]; } load(lights.buffers[0], d, gl.STATIC_DRAW); seen.place = sc.spot; }
         if (seen.look !== sc.look) {
           if (looks.length !== n * 8) looks = new Float32Array(n * 8);
-          for (let i = 0; i < n; i++) { const q = i * 8; looks[q] = sc.rgb[i * 3]; looks[q + 1] = sc.rgb[i * 3 + 1]; looks[q + 2] = sc.rgb[i * 3 + 2]; looks[q + 3] = sc.alpha[i]; looks[q + 4] = sc.rad[i]; looks[q + 5] = sc.glow[i]; looks[q + 6] = sc.ring[i]; looks[q + 7] = sc.halo[i]; }
+          for (let i = 0; i < n; i++) { const q = i * 8; looks[q] = sc.rgb[i * 3]; looks[q + 1] = sc.rgb[i * 3 + 1]; looks[q + 2] = sc.rgb[i * 3 + 2]; looks[q + 3] = sc.alpha[i]; looks[q + 4] = sc.rad[i]; looks[q + 5] = sc.glow[i]; looks[q + 6] = sc.ring[i]; looks[q + 7] = 1; }
           load(lights.buffers[1], looks, gl.DYNAMIC_DRAW);
           seen.look = sc.look;
         }
-        if (sc.nebula && sc.nebula.a > 0) {
-          const b = sc.nebula;
-          add();
-          pose(cloud, v);
-          gl.activeTexture(gl.TEXTURE0);
-          gl.bindTexture(gl.TEXTURE_2D, tex);
-          if (seen.cloud !== b.canvas || b.fresh !== seen.fresh) {
-            gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, b.canvas);
-            for (const [k, w] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, w);
-            seen.cloud = b.canvas;
-            seen.fresh = b.fresh;
-          }
-          gl.uniform1i(cloud.u.uT, 0);
-          gl.uniform1f(cloud.u.uA, b.a);
-          gl.uniform4f(cloud.u.uB, b.x0, b.y0, b.x1, b.y1);
-          gl.bindVertexArray(blank.vao);
-          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-        }
-        over();
-        sc.links.forEach((l, k) => strokes(l, restLines[k], "l" + k, v));
         add();
         round(sc.discs.filter((d) => d.glow && d.a > 0), v);
         pose(light, v);
@@ -312,33 +278,6 @@ void main(){
     };
   }
 
-  function cloudOf(spot, weight, rgb, cols, rows, sigma) {
-    const pad = 1.18, x0 = -spot.A * pad, y0 = -spot.B * pad, w = 2 * spot.A * pad / cols, h = 2 * spot.B * pad / rows, field = new Float32Array(cols * rows), k = 1 / (2 * sigma * sigma), span = sigma * 3;
-    let max = 0;
-    for (let i = 0; i < weight.length; i++) {
-      if (!(weight[i] > 0)) continue;
-      const cx = (spot.x[i] - x0) / w, cy = (spot.y[i] - y0) / h, rx = Math.ceil(span / w), ry = Math.ceil(span / h);
-      for (let q = Math.max(0, Math.floor(cy - ry)); q < Math.min(rows, cy + ry); q++) for (let p = Math.max(0, Math.floor(cx - rx)); p < Math.min(cols, cx + rx); p++) {
-        const dx = (p + 0.5 - cx) * w, dy = (q + 0.5 - cy) * h;
-        field[q * cols + p] += weight[i] * Math.exp(-(dx * dx + dy * dy) * k);
-      }
-    }
-    for (let i = 0; i < field.length; i++) if (field[i] > max) max = field[i];
-    const c = document.createElement("canvas");
-    c.width = cols;
-    c.height = rows;
-    const x = c.getContext("2d"), img = x.createImageData(cols, rows);
-    for (let i = 0; i < field.length; i++) {
-      const t = max > 0 ? Math.sqrt(field[i] / max) : 0;
-      img.data[i * 4] = byte(rgb[0]);
-      img.data[i * 4 + 1] = byte(rgb[1]);
-      img.data[i * 4 + 2] = byte(rgb[2]);
-      img.data[i * 4 + 3] = Math.round(t * t * (3 - 2 * t) * 255);
-    }
-    x.putImageData(img, 0, 0);
-    return { canvas: c, x0, y0, x1: x0 + w * cols, y1: y0 + h * rows };
-  }
-
   function make(host, want, onLost) {
     const fresh = () => { const c = document.createElement("canvas"); c.className = "fld-c"; c.setAttribute("aria-hidden", "true"); return c; };
     let canvas = fresh(), p = want === "2d" ? null : painterGl(canvas, want === "gl", () => { canvas.remove(); onLost(); });
@@ -348,5 +287,5 @@ void main(){
     return { ...p, canvas, drop() { p.free(); canvas.remove(); } };
   }
 
-  window.FlowsUI = Object.freeze(Object.assign({}, UI, { fieldPaint: Object.freeze({ make, cloudOf, reachOf, haloAt, hollowOf, orbAt, rimOf, HALO_GAIN, RIM }) }));
+  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { fieldPaint: Object.freeze({ make, reachOf, haloAt, hollowOf, orbAt, rimOf, HALO_GAIN, RIM }) }));
 })();

@@ -13,7 +13,7 @@
 
   const DIGITS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
   const DIGIT_AT = new Map([...DIGITS].map((c, i) => [c, i]));
-  const KEEP = 5;
+  const KEEP = 5, FOES = 3;
   const HUB_NAMES = Object.freeze(["SPX", "SPXW", "XSP", "NDX", "NDXP", "RUT", "RUTW", "MRUT", "DJX", "VIX", "VIXW", "SPY", "QQQ", "IWM", "DIA"]);
   const HUB_FUNDS = Object.freeze(["SPY", "QQQ", "IWM"]);
 
@@ -48,7 +48,7 @@
   }
 
   function decode(p) {
-    if (!p || typeof p !== "object" || p.v !== 1 || p.status !== "ok" || !Array.isArray(p.t) || !p.t.length || !p.shapes) return null;
+    if (!p || typeof p !== "object" || p.v !== 2 || p.status !== "ok" || !Array.isArray(p.t) || !p.t.length || !p.shapes) return null;
     const n = p.t.length, spots = {};
     if ([p.s, p.g, p.r, p.bm, p.r2].some((c) => !Array.isArray(c) || c.length !== n)) return null;
     for (const name of ["wide", "tall"]) {
@@ -58,18 +58,19 @@
       for (let i = 0; i < n; i++) { x[i] = (flat[i * 2] - 2048) / p.unit; y[i] = (flat[i * 2 + 1] - 2048) / p.unit; }
       spots[name] = { x, y, A: half[0], B: half[1] };
     }
-    const pairs = unpackPairs(p.pairs, n);
-    if (pairs === null) return null;
-    const own = Array.from({ length: n }, () => []);
-    for (const [a, b, r] of pairs) { if (b >= n) return null; own[a].push([b, r]); own[b].push([a, r]); }
+    const pairs = unpackPairs(p.pairs, n), foes = unpackPairs(p.apart, n);
+    if (pairs === null || foes === null) return null;
+    const own = Array.from({ length: n }, () => []), far = Array.from({ length: n }, () => []);
+    for (const [into, rows] of [[own, pairs], [far, foes]]) for (const [a, b, r] of rows) { if (b >= n) return null; into[a].push([b, r]); into[b].push([a, r]); }
+    const closest = (l, k) => l.sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, k);
     const at = new Map(p.t.map((t, i) => [t, i]));
     const members = list(p.groups).map(() => []);
     p.g.forEach((g, i) => { if (members[g]) members[g].push(i); });
     return {
       n, t: p.t, at, sec: p.s, group: p.g, r: Float64Array.from(p.r, (v) => v / 10), bm: p.bm, r2: p.r2,
       sectors: list(p.sectors), groups: list(p.groups).map((g, k) => ({ ...g, m: members[k] })), pairs,
-      partners: own.map((l) => l.sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, KEEP)),
-      wide: spots.wide, tall: spots.tall, hub: p.hub, size: p.size, truth: p.truth, basis: p.basis, day: p.sessionDate, from: p.from,
+      partners: own.map((l) => closest(l, KEEP)), against: far.map((l) => closest(l, FOES)), apart: foes.length,
+      wide: spots.wide, tall: spots.tall, hub: p.hub, size: p.size, truth: p.truth, basis: p.basis, day: p.sessionDate, from: p.from, night: p.night || null,
     };
   }
 
