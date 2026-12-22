@@ -163,14 +163,16 @@
 .qv-ask { display: inline-flex; align-items: center; justify-content: space-between; gap: 12px; align-self: flex-start; min-height: 32px; margin-top: 12px; padding: 0 12px; border: 0; border-radius: var(--lx-r-ctl, 8px); background: var(--fill-3); color: var(--label-1); font: var(--qv-row); font-weight: 400; cursor: pointer; }
 .qv-ask .ui-g { color: var(--label-3); font-size: 13px; }
 
+@container qbv (max-width: 760px) { .qv-cal { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container qbv (max-width: 440px) { .qv-cal { grid-template-columns: minmax(0, 1fr); } }
 @container qbv (max-width: 600px) {
   .qb-vf [data-spare] { display: none; }
 }
 @container qbv (max-width: 480px) {
   .qb-ans .qb-vf { gap: 8px 18px; }
   .qb-vf .is-lead .qv-g { width: 88px; }
-  :is(.qv-th, .qv-rows).is-sec { --cols: 142px minmax(24px, 1fr) 62px 32px 50px; gap: 0 6px; }
-  .qv-rows.is-sec > li { gap: 0 6px; }
+  :is(.qv-th, .qv-rows).is-sec { --cols: 150px minmax(24px, 1fr) 54px 30px 46px; gap: 0 5px; }
+  .qv-rows.is-sec > li { gap: 0 5px; }
   .qv-th.is-sec > :last-child, .qv-rows.is-sec > li > :last-child, .qv-ways > span { display: none; }
   .qv-rows.is-led > li, .qb-ans .qv-th.is-led { grid-template-columns: 118px minmax(40px, 1fr) 66px 52px; }
   .qv-t.is-cmp tbody th { white-space: normal; }
@@ -178,7 +180,7 @@
   .qv-t.is-cmp :is(th, td):nth-child(2) { width: 24%; min-width: 56px; padding-inline: 4px 10px; }
   .qv-t.is-cmp thead th:nth-child(2) { font-size: 0; }
   .qv-t.is-cmp:is([data-n="3"], [data-n="4"]) :is(th, td):nth-child(2) { display: none; }
-  .qv-by li:nth-child(n + 7) { display: none; }
+  .qv-by li[data-far] { display: none; }
 }
 @container qbv (min-width: 640px) {
   .qv-pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; }
@@ -205,7 +207,6 @@
   .qv-c.is-hist { height: 48px; }
   .qv-c.is-bleed { margin-inline: calc(-1 * var(--sp-5)); }
   .qv-c.is-bleed > .ui-readout { left: var(--sp-5) !important; }
-  .qv-cal { grid-template-columns: minmax(0, 1fr); }
   .qv-rows.is-sec { flex: none; min-height: 0; }
   .qb-ans .qv-greeks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

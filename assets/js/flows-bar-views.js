@@ -56,6 +56,13 @@
     }
   }
 
+  const steps3 = (lo, hi, said, y, top, bottom) => C.niceTicks(lo, hi, 3).filter((q) => y(q) > top && y(q) < bottom).map((q) => ({ q, t: said(q) }));
+  const roomOf = (ticks) => Math.ceil(Math.max(0, ...ticks.map((k) => wide(k.t)))) + 8;
+
+  function levels(svg, ticks, y, x0, x1, end) {
+    for (const k of ticks) { rule(svg, x0, y(k.q), x1, y(k.q)); text(svg, end ? x1 + 8 : x0 - 8, y(k.q) + 3.8, k.t, "lx-tx-3 is-ax", end ? "start" : "end"); }
+  }
+
   function stack(items, lo, hi) {
     const rows = [], put = items.map((t) => {
       const half = wide(t.text) / 2, cx = clamp(t.x, lo + half, hi - half);
@@ -110,7 +117,7 @@
       beam(svg, line, { w: 1.4, k: 0.45 });
       if (Math.abs(last(c) - now) > 1e-9) path(svg, run(x1, y(last(c)), x1, y(now)), { w: 1.4 });
       dot(svg, x1, y(now), { r: 2.6, k: 1 });
-      gutter(svg, [{ y: y(now), text: F.px(now), cls: "lx-tx-1" }, ...near.map(([k, label]) => ({ y: y(lv[k]), text: label + " " + levelText(k, lv[k]), fill: LVL[k] }))], w - right + 10, top, H - bot);
+      gutter(svg, [{ y: y(now), text: F.px(now), cls: "lx-tx-1" }, ...near.map(([k, label]) => ({ y: y(lv[k]), text: label + " " + levelText(k, lv[k]), fill: LVL[k] }))], w - right + 10, top, H - bot - 8);
       if (days) along(svg, C.dateTicks(days, (i) => x(i), 5, 2, x1, w < 420).map((t) => ({ x: x(t.i), text: t.text })), H - 5, 0, x1 - 6);
       cross(el, svg, { xs: c.map((_, i) => x(i)), top, bottom: H - bot, label: v.t + " daily closes", onMove: (i) => ({ parts: [key(days ? F.day(days[i]) : c.length - 1 - i + " sessions back"), val(F.px(c[i]))], dots: [{ x: x(i), y: y(c[i]), color: "--label-1", r: 3 }] }) });
     };
@@ -120,26 +127,33 @@
     const T = list(v.tenors);
     return (el, w, animate) => {
       if (T.length < 2) { el.append(quiet("No term of implied volatility is stored.")); return; }
-      const [svg, H] = plot(el, w, animate, v.t + " implied volatility by days to expiry, against its own year"), right = 92, top = 12, bot = 18, x = C.scale("log", T[0].d, last(T).d, 10, w - right), here = T[0].d <= 30 && last(T).d >= 30;
+      const [svg, H] = plot(el, w, animate, v.t + " implied volatility by days to expiry, against its own year"), right = 92, bot = 18, here = T[0].d <= 30 && last(T).d >= 30;
       const now = here && v.now && num(v.now.v) !== null ? v.now.v : null, core = T.flatMap((t) => [t.q1, t.md, t.q3, t.iv]).concat(now).filter((q) => num(q) !== null), ends = T.flatMap((t) => [t.lo, t.hi]).filter((q) => num(q) !== null);
       let lo = Math.min(...core), hi = Math.max(...core);
       const wing = (hi - lo) * 0.5 || 0.02;
       lo = Math.max(lo - wing, Math.min(lo, ...ends));
       hi = Math.min(hi + wing, Math.max(hi, ...ends));
-      const room = hi - lo, refs = [["rv", "realised"], ["model", "site's model"]].filter(([k]) => here && num(v[k]) !== null).map(([k, label]) => ({ v: v[k], label, off: v[k] > hi + room * 0.35 ? 1 : v[k] < lo - room * 0.35 ? -1 : 0 }));
+      const room = hi - lo, refs = [["rv", "realised"], ["model", "site's model"]].filter(([k]) => here && num(v[k]) !== null).map(([k, label]) => ({ k, v: v[k], label, off: v[k] > hi + room * 0.35 ? 1 : v[k] < lo - room * 0.35 ? -1 : 0 }));
       for (const r of refs) if (!r.off) { lo = Math.min(lo, r.v); hi = Math.max(hi, r.v); }
-      const pad = (hi - lo) * 0.07, y = C.lin(Math.max(0, lo - pad), hi + pad, H - bot, top), band = (a, b) => C.monoPath(T.map((t) => [x(t.d), y(t[a])])) + "L" + C.monoPath([...T].reverse().map((t) => [x(t.d), y(t[b])])).slice(1) + "Z", known = (...k) => T.every((t) => k.every((q) => num(t[q]) !== null));
-      for (const q of C.niceTicks(lo, hi, 3)) if (y(q) > top + 10 && y(q) < H - bot - 4) { rule(svg, 0, y(q), w - right, y(q)); text(svg, 0, y(q) - 4, F.pct(q, 0)); }
-      if (known("lo", "hi")) s("path", { d: band("hi", "lo"), fill: ink("white"), "fill-opacity": 0.05, "clip-path": C.clipRect(svg, 0, 0, w, H - bot) }, svg);
+      const top = refs.length ? 26 : 12, pad = (hi - lo) * 0.07, y = C.lin(Math.max(0, lo - pad), hi + pad, H - bot, top), ticks = steps3(lo, hi, (q) => F.pct(q, 0), y, top, H - bot - 4), left = roomOf(ticks), x = C.scale("log", T[0].d, last(T).d, left + 6, w - right), band = (a, b) => C.monoPath(T.map((t) => [x(t.d), y(t[a])])) + "L" + C.monoPath([...T].reverse().map((t) => [x(t.d), y(t[b])])).slice(1) + "Z", known = (...k) => T.every((t) => k.every((q) => num(t[q]) !== null));
+      levels(svg, ticks, y, left, w - right);
+      if (known("lo", "hi")) s("path", { d: band("hi", "lo"), fill: ink("white"), "fill-opacity": 0.05, "clip-path": C.clipRect(svg, 0, top - 6, w, H - bot - top + 6) }, svg);
       if (known("q1", "q3")) s("path", { d: band("q3", "q1"), fill: ink("white"), "fill-opacity": 0.1 }, svg);
       if (known("md")) path(svg, C.monoPath(T.map((t) => [x(t.d), y(t.md)])), { tone: "dim", w: 1, dash: "1 3" });
       beam(svg, C.monoPath(T.map((t) => [x(t.d), y(t.iv)])), { tone: "ice", w: 1.6, k: 0.7 });
       for (const t of T) dot(svg, x(t.d), y(t.iv), { tone: "ice", r: 2, k: 0.3 });
-      const x30 = here ? x(30) : 0, tags = refs.map((r) => ({ ...r, y: r.off ? (r.off > 0 ? top : H - bot - 4) : y(r.v), text: r.label + " " + F.pct(r.v, 0) + (r.off > 0 ? " \u2191" : r.off < 0 ? " \u2193" : "") }));
-      for (const r of C.spread(tags.map((t) => ({ ...t, y0: t.y })), 13, top, H - bot - 4)) { if (!r.off) path(svg, run(x30 - 6, r.y0, x30 + 6, r.y0), { w: 1.6 }); text(svg, x30 + 11, r.y + 3.8, r.text, "lx-tx-2"); }
+      const x30 = here ? x(30) : 0;
+      let lead = left;
+      for (const r of refs) {
+        const t = r.label + " " + F.pct(r.v, 0) + (r.off > 0 ? " \u2191" : r.off < 0 ? " \u2193" : ""), dash = r.k === "model" ? "3 2" : null;
+        path(svg, run(lead, 8, lead + 13, 8), { w: 1.6, dash });
+        text(svg, lead + 18, 11.8, t, "lx-tx-2");
+        lead += 18 + wide(t) + 14;
+        if (!r.off) path(svg, run(x30 - 8, y(r.v), x30 + 8, y(r.v)), { w: 1.8, dash });
+      }
       if (now !== null) { const t30 = T.find((t) => t.d === 30); if (t30) path(svg, run(x30, y(t30.iv), x30, y(now)), { tone: "ice", w: 1.2 }); s("circle", { cx: fx(x30), cy: fx(y(now)), r: 3.4, fill: ink("--lx-void"), stroke: ink("ice"), "stroke-width": 1.5 }, svg); }
       gutter(svg, [{ y: y(last(T).iv), text: F.pct(last(T).iv, 0) + " implied", cls: "lx-tx-1", fill: "ice" }, known("md") ? { y: y(last(T).md), text: F.pct(last(T).md, 0) + " its median", cls: "lx-tx-3" } : null], w - right + 10, top, H - bot);
-      along(svg, T.map((t) => ({ x: x(t.d), text: t.d + "d" })), H - 5, 0, w - right + 12);
+      along(svg, T.map((t) => ({ x: x(t.d), text: t.d + "d" })), H - 5, left, w - right + 12);
       cross(el, svg, { xs: T.map((t) => x(t.d)), top, bottom: H - bot, label: v.t + " implied volatility by days to expiry", onMove: (i) => { const t = T[i]; return { parts: [key(t.d + " days"), val(F.pct(t.iv, 1)), num(t.p) === null ? null : key("above " + F.int(t.p) + "% of its year"), num(t.md) === null ? null : key("median " + F.pct(t.md, 1))], dots: [{ x: x(t.d), y: y(t.iv), color: token("ice"), r: 3 }] }; } });
     };
   }
@@ -151,17 +165,18 @@
     const K = list(v.curve), Q = list(v.ticks).filter((q) => num(q[1]) !== null && num(q[2]) !== null);
     return (el, w, animate) => {
       if (K.length < 3) { el.append(quiet("No fitted curve is stored.")); return; }
-      const [svg, H] = plot(el, w, animate, v.t + " implied volatility by strike for " + F.day(v.exp) + ", with each quote from bid to ask"), top = 28, bot = 18, xs = K.map((p) => p[0]), x = C.lin(xs[0], last(xs), 2, w - 2), cut = K.map((p) => p[1]), floor = Math.min(...cut), roof = Math.max(...cut), room = roof - floor || 0.02;
+      const [svg, H] = plot(el, w, animate, v.t + " implied volatility by strike for " + F.day(v.exp) + ", with each quote from bid to ask"), top = 28, bot = 18, xs = K.map((p) => p[0]), cut = K.map((p) => p[1]), floor = Math.min(...cut), roof = Math.max(...cut), room = roof - floor || 0.02;
       const lo = Math.max(0, Math.min(floor - room * 0.12, ...Q.map((q) => Math.max(q[1], floor - room * 0.35)))), hi = Math.max(roof + room * 0.08, ...Q.map((q) => Math.min(q[2], roof + room * 0.35))), y = C.lin(lo, hi, H - bot, top), inside = (k) => k >= xs[0] && k <= last(xs);
-      for (const q of C.niceTicks(lo, hi, 3)) if (y(q) > top + 4 && y(q) < H - bot - 4) { rule(svg, 0, y(q), w, y(q)); text(svg, w, y(q) - 4, F.pct(q, 0), "lx-tx-3", "end"); }
-      const cage = C.clipRect(svg, 0, top - 6, w, H - bot - top + 8);
+      const ticks = steps3(lo, hi, (q) => F.pct(q, 0), y, top + 4, H - bot - 4), edge = w - roomOf(ticks), x = C.lin(xs[0], last(xs), 2, edge - 2);
+      levels(svg, ticks, y, 0, edge, true);
+      const cage = C.clipRect(svg, 0, top - 6, edge, H - bot - top + 8);
       for (const [k, b, a] of Q) if (inside(k)) { const m = volAt(K, k), holds = m >= b - 1e-9 && m <= a + 1e-9; s("path", { d: run(x(k), y(b), x(k), y(a)), stroke: ink(holds ? "white" : "dim"), "stroke-opacity": holds ? 0.95 : 0.55, "stroke-width": holds ? 2 : 1.2, fill: "none", "clip-path": cage, class: holds ? "is-in" : "is-out" }, svg); }
       beam(svg, C.monoPath(K.map((p) => [x(p[0]), y(p[1])])), { tone: "ice", w: 1.6, k: 0.7 });
       const tops = [];
       if (num(v.spot) !== null && inside(v.spot)) { rule(svg, x(v.spot), top - 4, x(v.spot), H - bot, "lx-ref"); tops.push({ x: x(v.spot), text: spotName + " " + F.px(v.spot), cls: "lx-tx-1" }); }
       for (const [k, word] of [[v.put25, "put"], [v.call25, "call"]]) if (num(k) !== null && inside(k)) { const m = volAt(K, k); dot(svg, x(k), y(m), { tone: "ice", r: 2.8, k: 0.9 }); tops.push({ x: x(k), text: "25" + DELTA + " " + word + " " + F.pct(m, 0), fill: "ice" }); }
       stack(tops, 0, w).draw(svg);
-      along(svg, C.niceTicks(xs[0], last(xs), w < 420 ? 4 : 7).map((k) => ({ x: x(k), text: F.strike(k) })), H - 5, 0, w);
+      along(svg, C.niceTicks(xs[0], last(xs), w < 420 ? 4 : 7).map((k) => ({ x: x(k), text: F.strike(k) })), H - 5, 0, edge + 6);
       cross(el, svg, { xs: xs.map((k) => x(k)), top, bottom: H - bot, label: v.t + " implied volatility by strike", onMove: (i) => { const near = Q.length ? Q.reduce((a, b) => (Math.abs(b[0] - xs[i]) < Math.abs(a[0] - xs[i]) ? b : a)) : null; return { parts: [key("strike " + F.px(xs[i], 1)), val(F.pct(K[i][1], 1)), near && Math.abs(near[0] - xs[i]) < (last(xs) - xs[0]) / 60 ? key(F.strike(near[0]) + " quoted " + F.pct(near[1], 1) + " to " + F.pct(near[2], 1)) : null], dots: [{ x: x(xs[i]), y: y(K[i][1]), color: token("ice"), r: 3 }] }; } });
     };
   }
@@ -240,7 +255,8 @@
   function byDate(v) {
     const all = list(v.by).filter((b) => num(b.p) !== null);
     if (all.length < 2 || v.kind2 === "where") return null;
-    return h("ol", { class: "qv-by", "aria-label": "The same chance by stored date" }, window9(all, all.findIndex((b) => b.e === v.exp), 9).map((b) => h("li", { "data-on": b.e === v.exp ? "1" : null }, h("b", { "data-ask": "none" }, chance(b.p)), h("i", { style: { "--p": clamp(b.p, 0, 1) }, "aria-hidden": "true" }), h("span", null, F.day(b.e)))));
+    const on = all.findIndex((b) => b.e === v.exp), near = window9(all, on, 6);
+    return h("ol", { class: "qv-by", "aria-label": "The same chance by stored date" }, window9(all, on, 9).map((b) => h("li", { "data-on": b.e === v.exp ? "1" : null, "data-far": near.includes(b) ? null : "1" }, h("b", { "data-ask": "none" }, chance(b.p)), h("i", { style: { "--p": clamp(b.p, 0, 1) }, "aria-hidden": "true" }), h("span", null, F.day(b.e)))));
   }
 
   function drawQuote(v) {
@@ -265,21 +281,21 @@
     const R = list(v.rows), c = list(v.closes);
     return (el, w, animate) => {
       if (!R.length) { el.append(quiet(v.note || "No move is stored.")); return; }
-      const [svg, H] = plot(el, w, animate, v.t + ", one standard deviation either way over " + R.map((r) => r[0]).join(", ") + " sessions"), top = 14, bot = 18, right = 8, far = last(R), x0 = c.length > 1 ? w * 0.3 : 6, x = C.lin(0, far[0], x0, w - right - 46), S = v.spot, lo = Math.min(...c, far[2]), hi = Math.max(...c, far[3]), pad = (hi - lo) * 0.06, y = C.lin(lo - pad, hi + pad, H - bot, top), at = (q, k) => [x(q), y(S * Math.exp((k * Math.log(far[3] / S) * Math.sqrt(q)) / Math.sqrt(far[0])))], q = Array.from({ length: 43 }, (_, i) => (i / 42) ** 2 * far[0]), up = q.map((i) => at(i, 1)), dn = q.map((i) => at(i, -1));
-      for (const t of C.niceTicks(lo, hi, 3)) if (y(t) > top && y(t) < H - bot - 4) { rule(svg, 0, y(t), w, y(t)); text(svg, 0, y(t) - 4, F.strike(t)); }
+      const [svg, H] = plot(el, w, animate, v.t + ", one standard deviation either way over " + R.map((r) => r[0]).join(", ") + " sessions"), top = 22, bot = 18, far = last(R), S = v.spot, lo = Math.min(...c, far[2]), hi = Math.max(...c, far[3]), pad = (hi - lo) * 0.06, y = C.lin(lo - pad, hi + pad, H - bot, top), ticks = steps3(lo, hi, F.strike, y, top, H - bot - 4), left = roomOf(ticks), x0 = c.length > 1 ? left + (w - left) * 0.28 : left + 6, x = C.lin(0, far[0], x0, w - 54), at = (q, k) => [x(q), y(S * Math.exp((k * Math.log(far[3] / S) * Math.sqrt(q)) / Math.sqrt(far[0])))], q = Array.from({ length: 43 }, (_, i) => (i / 42) ** 2 * far[0]), up = q.map((i) => at(i, 1)), dn = q.map((i) => at(i, -1));
+      levels(svg, ticks, y, left, w);
       s("path", { d: poly(up) + poly([...dn].reverse()).replace("M", "L") + "Z", fill: ink("ice"), "fill-opacity": 0.1 }, svg);
       for (const p of [up, dn]) path(svg, poly(p), { tone: "ice", w: 1.2, a: 0.8 });
       path(svg, run(x0, y(S), x(far[0]), y(S)), { w: 1, a: 0.5, dash: "1 3" });
-      if (c.length > 1) beam(svg, C.monoPath(c.map((p, i) => [C.lin(0, c.length - 1, 0, x0)(i), y(p)])), { w: 1.4, k: 0.4 });
+      if (c.length > 1) beam(svg, C.monoPath(c.map((p, i) => [C.lin(0, c.length - 1, left, x0)(i), y(p)])), { w: 1.4, k: 0.4 });
       let end = -Infinity;
       for (const [n, m, a, b] of R) {
         const on = n === v.n, px = x(n);
         beam(svg, run(px, y(b), px, y(a)), { tone: "ice", w: on ? 2 : 1.2, k: on ? 1 : 0, a: on ? null : 0.7, cap: "butt" });
         const t = PM + F.pct(m, 1), half = wide(t) / 2;
-        if (on || px - half > end + 4) { text(svg, Math.min(px, w - half), Math.max(10, y(b) - 5), t, on ? "lx-tx-1" : "lx-tx-2", "middle", on ? "ice" : null); end = Math.max(end, px + half); }
+        if (on || px - half > end + 4) { text(svg, Math.min(px, w - half), 10, t, on ? "lx-tx-1" : "lx-tx-2", "middle", on ? "ice" : null); end = Math.max(end, px + half); }
       }
       dot(svg, x0, y(S), { r: 2.6, k: 1 });
-      along(svg, [{ x: x0, text: F.px(S), cls: "lx-tx-1" }, ...R.map((r) => ({ x: x(r[0]), text: String(r[0]), cls: r[0] === v.n ? "lx-tx-1" : "lx-tx-3" })), { x: w - 26, text: "sessions" }], H - 5, 0, w);
+      along(svg, [{ x: x0, text: F.px(S), cls: "lx-tx-1" }, ...R.map((r, i) => ({ x: x(r[0]), text: r[0] + (i === R.length - 1 ? " sessions" : ""), cls: r[0] === v.n ? "lx-tx-1" : "lx-tx-3" }))], H - 5, left, w);
       cross(el, svg, { xs: R.map((r) => x(r[0])), top, bottom: H - bot, label: v.t + " implied move by sessions", onMove: (i) => { const [n, m, a, b] = R[i]; return { parts: [key(n + (n === 1 ? " session" : " sessions")), val(PM + F.pct(m, 1)), key(F.px(a) + " to " + F.px(b))] }; } });
     };
   }
@@ -288,10 +304,11 @@
     const P = list(v.past), sd = num(v.sd);
     return (el, w, animate) => {
       if (!P.length) { el.append(quiet("No past report is stored for " + v.t + ".")); return; }
-      const [svg, H] = plot(el, w, animate, v.t + ", its move at each of the last " + P.length + " reports" + (sd === null ? "" : ", against " + F.pct(sd, 1) + " priced now")), top = 14, bot = 18, right = sd === null ? 4 : 86, big = Math.max(...P.map((p) => Math.abs(p[1])), sd || 0) * 1.12 || 0.01, y = C.lin(-big, big, H - bot, top), step = (w - right) / P.length, x = (i) => step * (i + 0.5), bw = clamp(step * 0.3, 3, 12);
+      const [svg, H] = plot(el, w, animate, v.t + ", its move at each of the last " + P.length + " reports" + (sd === null ? "" : ", against " + F.pct(sd, 1) + " priced now")), top = 18, bot = 34, right = sd === null ? 4 : 86, big = Math.max(...P.map((p) => Math.abs(p[1])), sd || 0) || 0.01, y = C.lin(-big, big, H - bot, top), step = (w - right) / P.length, x = (i) => step * (i + 0.5), bw = clamp(step * 0.3, 3, 12);
       if (sd !== null) { s("rect", { x: 0, y: fx(y(sd)), width: fx(w - right), height: fx(y(-sd) - y(sd)), fill: ink("ice"), "fill-opacity": 0.1 }, svg); for (const q of [sd, -sd]) path(svg, run(0, y(q), w - right, y(q)), { tone: "ice", w: 1.2, a: 0.85 }); gutter(svg, [{ y: y(sd), text: PM + F.pct(sd, 1) + " now", cls: "lx-tx-1", fill: "ice" }], w - right + 8, top, H - bot); }
       s("path", { class: "lx-rule-l", d: run(0, y(0), w - right, y(0)) }, svg);
-      P.forEach(([, m], i) => { const t = m >= 0 ? "up" : "down"; s("rect", { x: fx(x(i) - bw / 2), y: fx(Math.min(y(0), y(m))), width: fx(bw), height: fx(Math.max(1, Math.abs(y(m) - y(0)))), rx: 1, fill: ink(t), "fill-opacity": sd !== null && Math.abs(m) > sd ? 1 : 0.55 }, svg); if (step > 42) text(svg, x(i), m >= 0 ? y(m) - 5 : y(m) + 12, F.pct(m, 1, true), "lx-tx-2", "middle"); });
+      const clear = (m) => { const up = m >= 0, at = up ? y(m) - 5 : y(m) + 12, line = sd === null ? null : y(up ? sd : -sd); return line !== null && line > at - 11 && line < at + 4 ? (up ? line - 4 : line + 12) : at; };
+      P.forEach(([, m], i) => { const t = tone(m) || "dim"; s("rect", { x: fx(x(i) - bw / 2), y: fx(Math.min(y(0), y(m))), width: fx(bw), height: fx(Math.max(1, Math.abs(y(m) - y(0)))), rx: 1, fill: ink(t), "fill-opacity": sd !== null && Math.abs(m) > sd ? 1 : 0.55 }, svg); if (step > 42) text(svg, x(i), clear(m), F.pct(m, 1, true), "lx-tx-2", "middle"); });
       along(svg, P.map((p, i) => ({ x: x(i), text: F.day(p[0]) })), H - 5, 0, w - right);
       cross(el, svg, { xs: P.map((_, i) => x(i)), top, bottom: H - bot, first: true, label: v.t + " past report moves", onMove: (i) => ({ parts: [key(F.day(P[i][0]) + ", " + P[i][0].slice(0, 4)), val(F.pct(P[i][1], 1, true), tone(P[i][1])), sd === null ? null : key(F.px(Math.abs(P[i][1]) / sd, 1) + TIMES + " what is priced now")] }) });
     };
@@ -307,10 +324,9 @@
     const P = list(v.points).filter((p) => Array.isArray(p) && p.length > 3 && p.every((q) => num(q) !== null));
     return (el, w, animate) => {
       if (P.length < 2) { el.append(quiet("No tide is stored for the session.")); return; }
-      const end = last(P), [svg, H] = plot(el, w, animate, "Net calls and net puts from " + F.time(P[0][0]) + " to " + F.time(end[0]) + "; the tide between them is " + F.money(end[1], true)), right = 92, top = 10, bot = 18, from = Math.min(num(v.from) ?? P[0][0], P[0][0]), to = Math.max(num(v.to) ?? end[0], end[0]), x = C.lin(from, to, 0, w - right), all = P.flatMap((p) => [p[2], p[3]]).concat(0), lo = Math.min(...all), hi = Math.max(...all), pad = (hi - lo) * 0.06 || 1, y = C.lin(lo - pad, hi + pad, H - bot, top), way = (k) => poly(P.map((p) => [x(p[0]), y(p[k])]));
-      const grid = C.niceTicks(lo, hi, 3).filter((q) => Math.abs(y(q) - y(0)) > 14 && y(q) > top + 8 && y(q) < H - bot - 4);
-      for (const q of grid) rule(svg, 0, y(q), w - right, y(q));
-      s("path", { class: "lx-rule-l", d: run(0, y(0), w - right, y(0)) }, svg);
+      const end = last(P), [svg, H] = plot(el, w, animate, "Net calls and net puts from " + F.time(P[0][0]) + " to " + F.time(end[0]) + "; the tide between them is " + F.money(end[1], true)), right = 92, top = 10, bot = 18, from = Math.min(num(v.from) ?? P[0][0], P[0][0]), to = Math.max(num(v.to) ?? end[0], end[0]), all = P.flatMap((p) => [p[2], p[3]]).concat(0), lo = Math.min(...all), hi = Math.max(...all), pad = (hi - lo) * 0.06 || 1, y = C.lin(lo - pad, hi + pad, H - bot, top), ticks = steps3(lo, hi, F.money, y, top, H - bot - 4), left = roomOf(ticks), x = C.lin(from, to, left, w - right), way = (k) => poly(P.map((p) => [x(p[0]), y(p[k])]));
+      levels(svg, ticks, y, left, w - right);
+      s("path", { class: "lx-rule-l", d: run(left, y(0), w - right, y(0)) }, svg);
       const area = way(2) + poly([...P].reverse().map((p) => [x(p[0]), y(p[3])])).replace("M", "L") + "Z", over = C.clipRect(svg, 0, 0, w, H), t = tone(end[1]) === "down" ? "down" : "up";
       s("path", { d: area, fill: ink(t), "fill-opacity": 0.13, "clip-path": over }, svg);
       const hatch = P.filter((_, i) => i % Math.max(1, Math.round((P.length * 9) / Math.max(1, x(end[0]) - x(P[0][0])))) === 0);
@@ -319,8 +335,7 @@
       beam(svg, way(2), { tone: "up", w: 1.4, k: 0.4 });
       beam(svg, run(x(end[0]), y(end[2]), x(end[0]), y(end[3])), { tone: t, w: 2, k: 0.9, cap: "butt" });
       gutter(svg, [{ y: y(end[2]), text: "Calls " + F.money(end[2], true), cls: "lx-tx-1" }, { y: y(end[3]), text: "Puts " + F.money(end[3], true), cls: "lx-tx-1" }, { y: (y(end[2]) + y(end[3])) / 2, text: "Net " + F.money(end[1], true), cls: "lx-tx-1", fill: t }], x(end[0]) + 9, top, H - bot);
-      for (const q of grid) text(svg, 0, y(q) - 4, F.money(q));
-      along(svg, hourTicks(from, to, x, w), H - 5, 0, w - right + 8);
+      along(svg, hourTicks(from, to, x, w), H - 5, left, w - right + 8);
       cross(el, svg, { xs: P.map((p) => x(p[0])), top, bottom: H - bot, label: "The tide by minute", onMove: (i) => { const p = P[i]; return { parts: [key(F.time(p[0])), val("net " + F.money(p[1], true), tone(p[1])), key("calls " + F.money(p[2], true)), key("puts " + F.money(p[3], true))], dots: [{ x: x(p[0]), y: y(p[2]), color: token("up"), r: 3 }, { x: x(p[0]), y: y(p[3]), color: token("down"), r: 3 }] }; } });
     };
   }
@@ -350,10 +365,10 @@
       for (const m of [...marks].sort((a, b) => b.r[4] - a.r[4])) {
         if (!room) break;
         const t = v.t ? leg(m.r) + " " + F.day(m.r[3]) : m.r[0], tw = wide(t), spots = [[m.x + m.q + 5, m.y + 4], [m.x - m.q - 5 - tw, m.y + 4], [m.x - tw / 2, m.y - m.q - 5], [m.x - tw / 2, m.y + m.q + 12]];
-        const at = spots.find(([a, b]) => a > left && a + tw < w && b > 10 && b < H - bot - 2 && boxes.every((q) => a + tw < q[0] || a > q[2] || b < q[1] || b - 9 > q[3]));
+        const at = spots.find(([a, b]) => a > left && a + tw < w && b > 10 && b < H - bot - 2 && boxes.every((q) => a + tw + 4 < q[0] || a - 4 > q[2] || b + 1 < q[1] || b - 11 > q[3]));
         if (!at) continue;
         room--;
-        boxes.push([at[0], at[1] - 9, at[0] + tw, at[1]]);
+        boxes.push([at[0], at[1] - 11, at[0] + tw, at[1] + 1]);
         text(svg, at[0], at[1], t, "lx-tx-1");
       }
       along(svg, hourTicks(from, to, x, w), H - 5, left - 8, w);
@@ -384,7 +399,7 @@
 
   function movesBody(v, host, o) {
     const n = room(host, o, v.dist ? 76 : 22, 20), rows = list(v.rows).slice(0, n), big = Math.max(...rows.map((r) => Math.abs(r[2])), v.k || 2) * 1.02, out = [];
-    if (v.dist) { const strip = h("div", { class: "qv-c is-hist" }); mount(strip, histogram(v, { label: "Every name's move in typical days", on: (m) => Math.abs(m) >= v.k, color: (m) => (m > 0 ? "up" : "down"), marks: [{ v: -v.k, text: F.signed(-v.k, 0) }, { v: 0, text: "0 typical days" }, { v: v.k, text: F.signed(v.k, 0) }] })); out.push(strip); }
+    if (v.dist) { const strip = h("div", { class: "qv-c is-hist" }); mount(strip, histogram(v, { label: "Every name's move in typical days", on: (m) => Math.abs(m) >= v.k, color: (m) => tone(m) || "dim", marks: [{ v: -v.k, text: F.signed(-v.k, 0) }, { v: 0, text: "0 typical days" }, { v: v.k, text: F.signed(v.k, 0) }] })); out.push(strip); }
     out.push(rows.length ? h("ol", { class: "qv-rows is-mv" }, rows.map((r) => h("li", null, nameLink(r[0]), h("span", { class: "qv-k" }, r[3] ? "report" : ""), signed(r[2], big), h("b", { class: "qv-n", "data-ask": "days" }, F.px(Math.abs(r[2]), 1) + TIMES), day(r[1])))) : quiet(v.line));
     return out;
   }
@@ -394,13 +409,13 @@
 
   function screenBody(v, host, o) {
     const value = v.column === "value", board = v.column === "score", beside = (v.dist ? 60 : 0) + (value ? 18 : 0) + (v.mark ? 26 : 0), rows = list(v.rows).slice(0, room(host, o, beside, 20)), vals = rows.map((r) => r[1]).concat(v.mark ? [v.mark.v] : []), lo = v.full ? v.full[0] : Math.min(0, ...vals), hi = v.full ? v.full[1] : Math.max(0, ...vals), at = (q) => (hi - lo ? (q - lo) / (hi - lo) : 0), f = { dp: v.dp, signed: v.signed }, k = value ? "ivp" : v.column, out = [];
-    const line = (t, q, i, on, m) => h("li", { "data-on": on ? "1" : null }, h("span", { class: "qv-i" }, String(i)), nameLink(t), upto(at(Math.min(0, q)), at(Math.max(0, q)), v.dir ? tone(q) : PRICED.test(v.column) ? "ice" : null), board ? h("small", { class: "qv-mv", title: placesSaid(m) }, m === "new" ? "new" : num(m) ? [glyph(m > 0 ? "up" : "down"), String(Math.abs(m)), h("span", { class: "visually-hidden" }, m > 0 ? " places higher" : " places lower")] : null) : null, h("b", { class: "qv-n", "data-ask": k, "data-tone": v.dir ? tone(q) : null }, say(v.unit, q, f)), value ? h("span", { class: "qv-n", "data-ask": "vrp" }, num(m) === null ? DASH : F.pts(m, 1) + " pts") : null);
+    const line = (t, q, i, on, m) => h("li", { "data-on": on ? "1" : null }, h("span", { class: "qv-i" }, String(i)), nameLink(t), upto(at(Math.min(0, q)), at(Math.max(0, q)), v.dir ? tone(q) : PRICED.test(v.column) ? "ice" : null), board ? h("small", { class: "qv-mv", title: placesSaid(m) }, m === "new" ? "new" : num(m) ? [glyph(tone(m)), String(Math.abs(m)), h("span", { class: "visually-hidden" }, m > 0 ? " places higher" : " places lower")] : null) : null, h("b", { class: "qv-n", "data-ask": k, "data-tone": v.dir ? tone(q) : null }, say(v.unit, q, f)), value ? h("span", { class: "qv-n", "data-ask": "vrp" }, num(m) === null ? DASH : F.pts(m, 1) + " pts") : null);
     if (value) out.push(heads("is-va", ["", "", "Place in its year", "", "Less realised"]));
     out.push(h("ol", { class: "qv-rows " + (board ? "is-bd" : value ? "is-va" : "is-sc") }, rows.map((r, i) => line(r[0], r[1], i + 1, v.t === r[0], r[2])), v.mark ? line(v.mark.t, v.mark.v, v.mark.n, true, v.mark.gap) : null));
     if (v.dist) {
       const strip = h("div", { class: "qv-c is-hist" }), edge = rows.length ? last(rows)[1] : null, high = v.order !== "low", marks = [{ v: v.dist.median, text: "median " + say(v.unit, v.dist.median, f) }];
       if (v.mark) marks.push({ v: v.mark.v, text: v.mark.t, solid: true });
-      mount(strip, histogram(v, { label: F.int(v.dist.n) + " names by " + v.title.toLowerCase(), on: (m) => edge !== null && (high ? m >= edge : m <= edge), color: (m) => (v.dir ? (m < 0 ? "down" : "up") : PRICED.test(v.column) ? "ice" : "white"), marks }));
+      mount(strip, histogram(v, { label: F.int(v.dist.n) + " names by " + v.title.toLowerCase(), on: (m) => edge !== null && (high ? m >= edge : m <= edge), color: (m) => (v.dir ? tone(m) || "dim" : PRICED.test(v.column) ? "ice" : "white"), marks }));
       out.push(strip);
     }
     return out;
@@ -410,11 +425,12 @@
   const weekday = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(d || "") ? ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date(d + "T12:00:00Z").getUTCDay()] : "");
   const size = (q) => h("span", { class: "qv-n qv-k", "data-ask": "mcap" }, num(q) === null ? DASH : F.money(q));
 
-  function reportsBody(v) {
-    const days = list(v.days), later = list(v.later), rest = later.length ? h("ol", { class: "qv-rows is-later" }, later.map((r) => h("li", null, nameLink(r[0]), h("span", { class: "qv-n" }, F.day(r[1])), size(r[2])))) : null;
-    return [days.length ? h("ol", { class: "qv-cal", style: { "--n": days.length } }, days.map((d) => h("li", null, h("p", null, h("b", null, weekday(d.d)), h("span", null, F.day(d.d)), h("em", null, d.n ? String(d.n) : DASH)),
+  function reportsBody(v, host) {
+    const per = host.clientWidth && host.clientWidth < 700 ? 4 : 9, days = list(v.days).map((d) => ({ ...d, rows: list(d.rows).slice(0, per) })), later = list(v.later), rest = later.length ? h("ol", { class: "qv-rows is-later" }, later.map((r) => h("li", null, nameLink(r[0]), h("span", { class: "qv-n" }, F.day(r[1])), size(r[2])))) : null;
+    const grid = days.some((d) => d.n > 0) || days.length && !later.length;
+    return [grid ? h("ol", { class: "qv-cal", style: { "--n": days.length } }, days.map((d) => h("li", null, h("p", null, h("b", null, weekday(d.d)), h("span", null, F.day(d.d)), h("em", null, d.n ? String(d.n) : DASH)),
       h("ul", { class: "qv-rows is-rep" }, list(d.rows).map((r) => h("li", null, nameLink(r[0]), h("small", { class: "qv-k", title: WHEN[r[3]] || null }, r[3] === "bmo" ? "open" : r[3] === "amc" ? "close" : ""), size(r[1])))), d.n > list(d.rows).length ? h("p", { class: "qv-k" }, "and " + (d.n - d.rows.length) + " more") : null))) : null,
-    days.length && rest ? h("p", { class: "qv-cap" }, "Then, the largest by date") : null, rest];
+    rest ? h("p", { class: "qv-cap" }, grid ? "Then, the largest by date" : "The largest, by date") : null, rest];
   }
 
   function eventsBody(v) {
@@ -454,12 +470,12 @@
     return (el, w, animate) => {
       const kept = L.map((c, i) => ({ c, i })).filter((q) => Array.isArray(q.c) && q.c.length > 1);
       if (!kept.length) { el.append(quiet("No daily closes are stored for these names.")); return; }
-      const n = Math.max(...kept.map((q) => q.c.length)), [svg, H] = plot(el, w, animate, "Closes over " + n + " sessions, each from zero"), right = 84, top = 8, bot = 18, all = kept.flatMap((q) => q.c), lo = Math.min(0, ...all), hi = Math.max(0, ...all), pad = (hi - lo) * 0.06 || 0.01, y = C.lin(lo - pad, hi + pad, H - bot, top), x = C.lin(0, n - 1, 0, w - right);
-      for (const q of C.niceTicks(lo, hi, 3)) if (q !== 0 && y(q) > top + 8 && y(q) < H - bot - 4) { rule(svg, 0, y(q), w - right, y(q)); text(svg, 0, y(q) - 4, F.pct(q, 0, true)); }
-      s("path", { class: "lx-rule-l", d: run(0, y(0), w - right, y(0)) }, svg);
+      const n = Math.max(...kept.map((q) => q.c.length)), [svg, H] = plot(el, w, animate, "Closes over " + n + " sessions, each from zero"), right = 84, top = 8, bot = 18, all = kept.flatMap((q) => q.c), lo = Math.min(0, ...all), hi = Math.max(0, ...all), pad = (hi - lo) * 0.06 || 0.01, y = C.lin(lo - pad, hi + pad, H - bot, top), ticks = steps3(lo, hi, (q) => (q === 0 ? "0%" : F.pct(q, 0, true)), y, top, H - bot - 4), left = roomOf(ticks), x = C.lin(0, n - 1, left, w - right);
+      levels(svg, ticks, y, left, w - right);
+      s("path", { class: "lx-rule-l", d: run(left, y(0), w - right, y(0)) }, svg);
       for (const { c, i } of [...kept].reverse()) { beam(svg, C.monoPath(c.map((q, k) => [x(k), y(q)])), { tone: SERIES[i], w: 1.5, k: 0.45 }); dot(svg, x(c.length - 1), y(last(c)), { tone: SERIES[i], r: 2.2, k: 0.7 }); }
       gutter(svg, kept.map(({ c, i }) => ({ y: y(last(c)), text: v.names[i] + " " + F.pct(last(c), 0, true), cls: "lx-tx-1", fill: SERIES[i] })), w - right + 10, top, H - bot);
-      along(svg, [{ x: 0, text: n - 1 + " sessions back" }, { x: w - right, text: "last close" }].map((t, i) => ({ ...t, x: i ? w - right - wide(t.text) / 2 : wide(t.text) / 2 })), H - 5, 0, w - right);
+      along(svg, [{ x: 0, text: n - 1 + " sessions back" }, { x: w - right, text: "last close" }].map((t, i) => ({ ...t, x: i ? w - right - wide(t.text) / 2 : left + wide(t.text) / 2 })), H - 5, left, w - right);
       cross(el, svg, { xs: Array.from({ length: n }, (_, k) => x(k)), top, bottom: H - bot, label: "Closes from zero", onMove: (k) => ({ parts: [key(n - 1 - k ? n - 1 - k + " back" : "last close"), ...kept.flatMap(({ c, i }) => [key(v.names[i]), val(F.pct(c[k], 1, true))])], dots: kept.map(({ c, i }) => ({ x: x(k), y: y(c[k]), color: token(SERIES[i]), r: 3 })) }) });
     };
   }
@@ -488,7 +504,7 @@
     gamma: (v) => ({ head: ["Strike", "These expiries", v.front ? F.day(v.front) : "First expiry"], rows: list(v.rows).map((r) => [F.strike(r[0]), num(r[1]) === null ? DASH : F.money(r[1], true), num(r[2]) === null ? DASH : F.money(r[2], true)]).reverse() }),
     odds: (v) => { const under = v.read && v.read.dir === "below", f = (q) => (num(q) === null ? DASH : pp(under ? 1 - q : q)); return { head: ["Price", under ? "Options, below" : "Options, above", "Site's model"], rows: list(v.hill).filter((_, i) => i % 3 === 0).map((p, i) => [F.px(p[0], 1), f(p[1]), f(v.own ? v.own[i * 3] : null)]) }; },
     contract: (v) => ({ head: ["Measure", "Value"], rows: v.figures.map((f) => [f.label, say(f.unit, f.value, f)]).concat(num(v.fair) === null ? [] : [["Value on the curve", F.px(v.fair)]], list(v.greeks).map(([k, t, per]) => [k + ", " + per, t])) }),
-    move: (v) => (list(v.rows).length ? { head: ["Sessions", "One deviation", "From", "To"], rows: v.rows.map((r) => [String(r[0]), PM + F.pct(r[1], 1), F.px(r[2]), F.px(r[3])]) } : { head: ["Report", "Move"], rows: list(v.past).map((p) => [F.day(p[0]) + ", " + p[0].slice(0, 4), F.pct(p[1], 1, true)]).reverse() }),
+    move: (v) => (list(v.rows).length ? { head: ["Sessions", "One deviation", "From", "To"], rows: v.rows.map((r) => [String(r[0]), PM + F.pct(r[1], 1), F.px(r[2]), F.px(r[3])]) } : { head: ["Report", "Move"], rows: list(v.past).length ? list(v.past).map((p) => [F.day(p[0]) + ", " + p[0].slice(0, 4), F.pct(p[1], 1, true)]).reverse() : list(v.figures).map((f) => [f.label, say(f.unit, f.value, f)]) }),
     define: (v) => ({ head: ["Term", "Meaning"], rows: [[v.title, v.what + " " + v.how], ...v.figures.map((f) => [f.label, say(f.unit, f.value, f)])] }),
     flagged: (v) => ({ head: ["Time", "Name", "Contract", "Expiry", "Premium", "Side"], rows: list(v.rows).map((r) => [num(r[5]) === null ? DASH : F.time(r[5], false), r[0], leg(r), F.day(r[3]), F.money(r[4]), sides(r)]) }),
     moves: (v) => ({ head: ["Name", "Move", "Typical days", "Report"], rows: list(v.rows).map((r) => [r[0], F.pct(r[1], 2, true), F.signed(r[2], 1), r[3] ? "yes" : ""]) }),
@@ -513,8 +529,8 @@
     if (X) X.rule(el, { lo: 0, hi: 100, v: clamp(q, 0, 100), from: 0, tone: t, k: 0.75, ticks: 10, major: 5, tall: 9 });
     return el;
   }
-  const figures = (v) => list(v.figures).map((f, i) => {
-    const said = say(f.unit, f.value, f), t = toneOf(f), lead = i === 0, share = lead && f.k === "odds" && num(v.p) !== null && v.kind2 !== "touch" ? v.p * 100 : num(f.rail);
+  const figures = (v) => list(v.figures).map((f, i, all) => {
+    const said = say(f.unit, f.value, f), t = toneOf(f), lead = i === Math.max(0, all.findIndex((q) => q.on)), share = lead && f.k === "odds" && num(v.p) !== null && v.kind2 !== "touch" ? v.p * 100 : num(f.rail);
     return h("div", { class: lead ? "is-lead" : null, "data-on": f.on ? "1" : null, "data-spare": f.spare ? "1" : null }, h("dt", null, f.k === "oddsModel" ? h("i", { class: "qv-dash", "aria-hidden": "true" }) : null, f.label), h("dd", null, h("b", { "data-ask": f.k || "none", "data-tone": t }, X ? X.fig(said, { size: lead ? "l" : "m", tone: t }) : said), share === null ? null : gauge(share, ["odds", "iv30", "ivp", "ivrank"].includes(f.k) ? "ice" : "white")), f.note ? h("dd", { class: "is-note" }, f.note) : null);
   });
 

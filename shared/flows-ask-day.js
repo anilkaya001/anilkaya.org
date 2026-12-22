@@ -1,7 +1,7 @@
 import { dayOf, envelope, fact, figure, fin, kept, money, nothing, pct, put, round, shortDay, signOf, str } from "./flows-ask-kit.js";
 import { CLASSIFIED_FLOOR_CENTS } from "./flows-sides.js";
 import { boundaries, clock, instantOf } from "./flows-time.js";
-import { notKept, readOf, standing } from "./flows-ask-clock.js";
+import { clocked, notKept, readOf, standing } from "./flows-ask-clock.js";
 
 const HOUR = 36e5, END = 6e5;
 export const DAY_VIEW = Object.freeze({ points: 90, least: 2, floor: CLASSIFIED_FLOOR_CENTS / 100 });
@@ -38,10 +38,10 @@ export function tideLook(doc, { when = null } = {}, { now = null } = {}) {
     hour === null ? null : fact("tide/hour", "The tide moved by " + money(hour, true) + " over the last hour read.", "tide", at, [], [put(null, "tide.hour", money(hour, true), "the tide's change over the last hour read", { v: hour, side: signOf(hour) })]),
     other ? fact("tide/day", other, "tide", at) : null,
   ].filter(Boolean);
-  return { facts, used: facts.length, view: envelope("tide", "Market tide", { at, session: day, live: st.live, sub: "Net option premium, " + shortDay(day), open: [["TIDE", null], ["SECT", null]],
+  return { facts, used: facts.length, view: envelope("tide", "Market tide", { at, session: day, ...clocked(st), sub: "Net option premium, " + shortDay(day), open: [["TIDE", null], ["SECT", null]],
     from: hours ? Math.min(hours.open.ms, rows[0].at) : rows[0].at, to: Math.max(hours ? hours.close.ms : last.at, last.at), points: shown.map((r) => [r.at, Math.round(r.n), Math.round(r.c), Math.round(r.p)]),
     figures: [figure("Tide", last.n, "money", { k: "tide", signed: true }), figure("Net calls", last.c, "money", { k: "netCalls", signed: true }), figure("Net puts", last.p, "money", { k: "netPuts", signed: true }), hour === null ? null : figure("Last hour read", hour, "money", { k: "tideHour", signed: true })].filter(Boolean),
-    note: other || "Calls bought less sold, minus the same for puts.",
+    other, note: "Calls bought less sold, minus the same for puts.",
     line: head + (extreme ? "at its " + extreme + " of the session, " + stand + tail + "." : "at " + stand + tail + (since === null || tail ? "." : ", " + zero(side) + " " + since + ".")),
   }) };
 }
@@ -73,7 +73,7 @@ function fundsOnly(doc, sector, now) {
   if (rows.length < DAY_VIEW.least || !day) return nothing("No premium by sector is stored for the session.");
   const st = standing("market", { session: day, at }, now), told = rows.filter((r) => !thin(r)), top = (told.length ? told : rows)[0], mine = sector ? rows.find((r) => r.name === sector) : null, r = mine || top, on = st.running ? "" : " on " + shortDay(day);
   const facts = rows.map((x) => fact("sectors/fund/" + x.t, "Options on " + x.t + ", the " + x.name + " fund, leaned " + pct(x.lean, 1, true) + (x.gross === null ? "" : " on " + money(x.gross) + " of premium") + ".", "sectors", at, [x.t], [put(x.t, "lean", pct(x.lean, 1, true), "net over gross premium in the fund's own options", { v: x.lean, side: way(x.lean) })]));
-  return { facts, used: rows.length, silence: "Every name's premium by sector was not read.", view: envelope("sectors", "Sector funds, by their own options", { at, session: day, live: st.live, sub: "Net over gross premium in each fund, " + shortDay(day), open: [["SECT", null]], funds: true, rows: rows.map((x) => [x.name, null, x.t, round(x.lean, 6), kept(x.chg), x.gross]), mark: mine ? mine.name : null, note: "Each fund's own options, not the names in the sector.",
+  return { facts, used: rows.length, silence: "Every name's premium by sector was not read.", view: envelope("sectors", "Sector funds, by their own options", { at, session: day, ...clocked(st), sub: "Net over gross premium in each fund, " + shortDay(day), open: [["SECT", null]], funds: true, rows: rows.map((x) => [x.name, null, x.t, round(x.lean, 6), kept(x.chg), x.gross]), mark: mine ? mine.name : null, note: "Each fund's own options, not the names in the sector.",
     line: r.t + "'s options lean" + (st.running ? "" : "ed") + (mine ? " " : " most ") + way(r.lean) + on + ", " + pct(r.lean, 1, true) + (r.gross === null ? "." : ", on " + money(r.gross) + ".") }) };
 }
 
@@ -91,10 +91,10 @@ export function sectorsLook(breadth, market, { sector = null, when = null } = {}
     other ? fact("sectors/other", other, "sectors", at) : null,
   ].filter(Boolean);
   const lead = st.live ? "Premium leans" : st.running ? "Premium leaned" : "On " + shortDay(day) + " premium leaned", pair = low.net < 0 ? lead + " most bearish in " + low.name + ", " + money(low.net, true) + ". " + (first.net > 0 ? "Most bullish " + (st.live ? "is " : "was ") : "Least " + (st.live ? "is " : "was ")) + first.name + ", " + money(first.net, true) + "." : lead + " most bullish in " + first.name + ", " + money(first.net, true) + ". Least " + (st.live ? "is " : "was ") + low.name + ", " + money(low.net, true) + ".";
-  return { facts, used: n, view: envelope("sectors", "Premium by sector", { at, session: day, live: st.live, sub: "Every name's net option premium, " + shortDay(day), open: [["SECT", null], ["TIDE", null]],
+  return { facts, used: n, view: envelope("sectors", "Premium by sector", { at, session: day, ...clocked(st), sub: "Every name's net option premium, " + shortDay(day), open: [["SECT", null], ["TIDE", null]],
     figures: [figure("All " + n + " sectors", sum, "money", { k: "sectorNet", signed: true }), figure("Below zero", sold + " of " + n, "text", { k: "sectorSold" }), of ? figure(of.t + "'s own options", of.lean, "pct", { k: "sector", signed: true, note: of.gross === null ? null : "on " + money(of.gross) }) : null].filter(Boolean),
     rows: rows.map((r) => { const f = funds.get(r.name); return [r.name, Math.round(r.net), r.fund, f ? round(f.lean, 6) : null, f ? kept(f.chg) : null, f ? f.gross : null]; }), mark: own ? own.name : null, floor: DAY_VIEW.floor,
-    note: other || (funds.size ? "Fund columns read that fund's own options and its move." : "The funds were read in another session, so they are left out."),
+    other, note: (funds.size ? "Fund columns read that fund's own options and its move." : "The funds were read in another session, so they are left out."),
     line: own ? own.name + " names stood at " + money(own.net, true) + (st.running ? "" : " on " + shortDay(day)) + ", number " + (mine + 1) + " of " + n + "." : pair,
   }) };
 }

@@ -244,6 +244,9 @@ async function thumb(browser, S, t) {
   t.ok(got.above, "and stand over the field, under the thumb");
   const small = await page.evaluate(() => [...document.querySelectorAll("#fxPalA a, #fxPalA button, #fxPalA summary")].map((n) => { const r = n.getBoundingClientRect(); if (!r.width || n.closest("[hidden]")) return null; const x = Math.min(innerWidth - 1, Math.max(0, r.left + r.width / 2)); return r.height >= 43.5 ? null : [n.className || n.tagName, Math.round(r.width), Math.round(r.height), Math.round(x)]; }).filter(Boolean));
   t.eq(small, [], "every link and button of the answer is a full touch high");
+  await page.fill("#fxPalQ", Q + " if the bond market calms");
+  t.ok(await until(page, () => document.querySelector("#fxPalR .qb-ch[data-s='unread']")), "a condition is struck here too");
+  t.ok(await page.evaluate(() => { const n = document.querySelector("#fxPalR .qb-ch[data-s='unread']").getBoundingClientRect(), all = [...document.querySelectorAll("#fxPalR .qb-ch")]; return n.left >= 0 && n.left < 120 && n.width > 60 && all[0].dataset.s === "unread"; }), "AND WHAT WAS NOT READ STANDS FIRST, where the thumb row begins, never out of sight on the right");
   t.eq(errors, [], "no error");
   await close();
 }
@@ -291,6 +294,7 @@ const PLANTS = [
   ["the cursor is lost with the menu", turned, { "flows-bar-row.js": [["if (at && at.focus) at.focus({ preventScroll: true });\n    if (S.change)", "if (S.change)"]] }],
   ["a closed sheet goes on asking", left, { "flows-bar-ask.js": [["S.seq++; if (S.abort) S.abort.abort(); nn(", "S.seq++; nn("]] }],
   ["chips too low for a thumb", thumb, { "flows-bar.css": [[".qb-ch { min-height: 44px; padding: 0 13px;", ".qb-ch { min-height: 30px; padding: 0 13px;"]] }],
+  ["the struck words out of sight on a phone", thumb, { "flows-bar-row.js": [["const first = NARROW.matches && unread,", "const first = false,"]] }],
   ["Alt lights the page at once", lamp, { "flows-bar.js": [["const LAMP_MS = 150;", "const LAMP_MS = 0;"]] }],
   ["the second answer in small print", two, { "flows-bar-ask.css": [[".qb-sent[data-n] p {", ".qb-sent[data-never] p {"]] }],
   ["the readable day is not offered", nearest, { "flows-bar-ask.js": [["(near ? [h(\"button\"", "(false ? [h(\"button\""]] }],

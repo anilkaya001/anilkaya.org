@@ -13,7 +13,7 @@ function slotsOf(events) {
 }
 
 const spanOf = (when) => { const from = dayOf(when && when.from), to = dayOf(when && when.to); return from && to ? { from, to } : null; };
-export const spanSaid = (s) => (s.from === s.to ? "on " + shortDay(s.to) : `from ${shortDay(s.from)} to ` + shortDay(s.to));
+export const spanSaid = (s) => (s.from === s.to ? "on " + shortDay(s.to) : `from ${shortDay(s.from)} to ${shortDay(s.to)}`);
 
 export function reportRows(universe, { days = 5, when = null, sector = null } = {}) {
   const ed = universeOk(universe) ? columnOf(universe, "ed") : null, mcap = universeOk(universe) ? columnOf(universe, "mcap") : null, base = dayOf(universe && universe.sessionDate), span = spanOf(when), out = [], dates = new Map(), si = sector && universe && Array.isArray(universe.sectors) ? universe.sectors.indexOf(sector) : -1;
@@ -55,7 +55,7 @@ export function reportsView(universe, { days = 5, when = null, sector = null, ti
   if (!near.length && !beyond.length && !span) return null;
   return envelope("reports", (sector ? sector + " reports" : "Reports") + (TIMED[time] || "") + ", " + (span ? spanSaid(span) : "next " + count(days, "session")), { at: str(universe.generatedAt), session: base, sub: n > 1 ? count(n, "name") + ", largest first" : null, open: [["EARN", null]],
     days: near, total: n, later: beyond, span, note: TIMED[time] ? "Names whose time is not stated are left out." : "Each name sits on the session that trades its report.",
-    line: first && n === 1 ? first.t + " is the only screened name" + (sector ? " of " + sector : "") + " reporting" + (TIMED[time] || "") + (span ? " " + spanSaid(span) : " by " + shortDay(first.d)) + "." : first ? first.t + " is the largest, trading its report on " + shortDay(first.d) + "." : "No screened name" + of + " trades a report " + (span ? spanSaid(span) : "in the next " + count(days, "session")) + "." });
+    line: first && n === 1 ? first.t + " is the only screened name" + (sector ? " of " + sector : "") + " reporting" + (TIMED[time] || "") + (span ? " " + spanSaid(span) : " by " + shortDay(first.d)) + "." : first ? first.t + " is the largest, trading its report on " + shortDay(first.d) + "." : "No screened name" + of + " trades a report " + (span ? spanSaid(span) : "in the next " + count(days, "session")) + "." + (beyond.length ? " Of the largest, " + beyond[0][0] + " comes first, on " + shortDay(beyond[0][1]) + "." : "") });
 }
 
 const RELEASE = Object.freeze({

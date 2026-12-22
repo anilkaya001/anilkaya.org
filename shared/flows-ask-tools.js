@@ -16,7 +16,7 @@ import { MARKET_OWN, defineLook } from "./flows-ask-define.js";
 import { SECTOR_FUND, sectorsLook, tideLook } from "./flows-ask-day.js";
 import { boardLook, flaggedView, heldOf, ledgerView, movesView, partnersView, rankLook } from "./flows-ask-market.js";
 import { RELEASE_SAID, drugsAhead, eventsView, macroEnd, macroRows, reachOf, reportsView, spanSaid, timedRows } from "./flows-ask-calendar.js";
-import { notKept, standing } from "./flows-ask-clock.js";
+import { notKept, ofPrices, standing } from "./flows-ask-clock.js";
 
 export const ASK_TOOLS_SWITCH = "FLOWS_ASK_TOOLS";
 
@@ -315,11 +315,13 @@ function column(universe, key) {
 
 const universeReady = (u) => Boolean(u) && u.status === "ok" && Array.isArray(u.t);
 
-export function movesFacts(universe, { k = 2, side = "both", when = null } = {}) {
+const soFar = (universe, now) => (ofPrices(universe, now).running ? " by " + clock(universe.generatedAt) : "");
+
+export function movesFacts(universe, { k = 2, side = "both", when = null } = {}, { now = null } = {}) {
   if (!universeReady(universe)) return { facts: [], used: 0, silence: "The nightly universe is not published, so no move was measured." };
   const chg = column(universe, "chg"), sig = column(universe, "sig");
   if (!chg || !sig) return { facts: [], used: 0, silence: "The universe carries no move or typical move." };
-  const session = sessionOf(universe), day = session ? " of " + shortDay(session) : "", all = [];
+  const session = sessionOf(universe), day = (session ? " of " + shortDay(session) : "") + soFar(universe, now), all = [];
   for (let i = 0; i < universe.t.length; i++) {
     const c = chg[i], s = sig[i];
     if (!finite(c) || !finite(s) || s <= 0 || c <= -1) continue;
@@ -346,7 +348,7 @@ const COLUMN_SAY = Object.freeze({
 
 const COLUMN_SAID = Object.freeze({ chg: (v) => signedPct(v), iv30: (v) => formatFixed(100 * v, { dp: 1, suffix: "%" }), dIv1d: (v) => formatFixed(100 * v, { dp: 1, plus: true }) + " points", mcap: (v) => money(v) });
 
-export function screenFacts(universe, { column: key = "chg", order = "high" } = {}) {
+export function screenFacts(universe, { column: key = "chg", order = "high" } = {}, { now = null } = {}) {
   if (!universeReady(universe)) return { facts: [], used: 0, silence: "The nightly universe is not published, so nothing was ranked." };
   const vals = column(universe, key);
   if (!vals) return { facts: [], used: 0, silence: "The universe does not carry " + SCREEN_COLUMNS[key] + "." };
@@ -356,7 +358,7 @@ export function screenFacts(universe, { column: key = "chg", order = "high" } = 
   rows.sort((a, b) => (order === "low" ? a.v - b.v : b.v - a.v) || (a.t < b.t ? -1 : 1));
   const at = typeof universe.generatedAt === "string" ? universe.generatedAt : null;
   const facts = rows.slice(0, ASK_TOOL.screen).map((r, i) => fact("screen/" + key + "/" + r.t,
-    r.t + " " + COLUMN_SAY[key](r.v) + " in the session" + (session ? " of " + shortDay(session) : "") + ", " + (order === "low" ? "lowest" : "highest") + " number " + (i + 1) + " of " + rows.length + " names by " + SCREEN_COLUMNS[key] + ".", "universe", at, [r.t], [put(r.t, key === "chg" ? "day" : key, COLUMN_SAID[key](r.v), SCREEN_COLUMNS[key], { v: r.v, side: key === "chg" || key === "dIv1d" ? signOf(r.v) : null }), put(r.t, key + ".rank", String(i + 1), "its place by " + SCREEN_COLUMNS[key], { v: i + 1 })]));
+    r.t + " " + COLUMN_SAY[key](r.v) + " in the session" + (session ? " of " + shortDay(session) : "") + soFar(universe, now) + ", " + (order === "low" ? "lowest" : "highest") + " number " + (i + 1) + " of " + rows.length + " names by " + SCREEN_COLUMNS[key] + ".", "universe", at, [r.t], [put(r.t, key === "chg" ? "day" : key, COLUMN_SAID[key](r.v), SCREEN_COLUMNS[key], { v: r.v, side: key === "chg" || key === "dIv1d" ? signOf(r.v) : null }), put(r.t, key + ".rank", String(i + 1), "its place by " + SCREEN_COLUMNS[key], { v: i + 1 })]));
   return { facts, used: facts.length };
 }
 
@@ -597,7 +599,7 @@ const newest = (d) => overlayLive(d.universe, d.strips);
 
 function movesLook(d, c) {
   const u = newest(d), live = u && u !== d.universe && !notKept("", c.when, sessionOf(u)) ? u : d.universe;
-  return { ...movesFacts(live, c), view: movesView(live, c) };
+  return { ...movesFacts(live, c, d), view: movesView(live, c, d) };
 }
 
 const THEME = Object.freeze({ GDX: "gold", GDXJ: "gold", GLD: "gold", IAU: "gold", SLV: "silver", SIL: "silver", SILJ: "silver", COPX: "copper", CPER: "copper" });
@@ -631,13 +633,15 @@ function relationsLook(d, c) {
 const cardOf = (d, t) => (d.cards && d.cards.get(t)) || {};
 const ofCard = (look) => (d, c) => { const { card = null, cardX = null } = cardOf(d, c.ticker); return look(card, c, { universe: d.universe || null, strips: d.strips || null, quotes: d.quotes || null, alerts: d.alerts || null, night: d.night || null, now: finite(d.now) ? d.now : null, today: d.today || null, cardX }); };
 
+const orNone = (out) => (out.view || out.silence || !/^No(?:ne of| flagged window) /.test((out.facts[0] || {}).say || "") ? out : { ...out, silence: out.facts[0].say.replace(/ (?:for|in) the session of .*$/, ".") });
+
 function flaggedLook(d, c) {
   if (!d.alerts) return { facts: [], used: 0, silence: "The session's flagged windows could not be read." };
-  if (!c.sector) return { ...flaggedFacts(d.alerts, c, d), view: flaggedView(d.alerts, c, d) };
+  if (!c.sector) return orNone({ ...flaggedFacts(d.alerts, c, d), view: flaggedView(d.alerts, c, d) });
   const u = universeReady(d.universe) ? d.universe : null, si = u && Array.isArray(u.sectors) ? u.sectors.indexOf(c.sector) : -1;
   if (si < 0) return { facts: [], used: 0, silence: "The nightly universe is not published, so no sector was read." };
   const inside = new Set(u.t.filter((_, i) => u.sec[i] === si)), all = Array.isArray(d.alerts.rows) ? d.alerts.rows : [], record = { ...d.alerts, held: all.length, rows: all.filter((r) => r && inside.has(r.t)) };
-  return { ...flaggedFacts(record, c, d), view: flaggedView(record, c, d) };
+  return orNone({ ...flaggedFacts(record, c, d), view: flaggedView(record, c, d) });
 }
 
 const ranked = (d, c) => (c.column === "chg" ? newest(d) : d.universe);
@@ -645,8 +649,8 @@ const ranked = (d, c) => (c.column === "chg" ? newest(d) : d.universe);
 const RUN = Object.freeze({
   flagged: flaggedLook,
   moves: movesLook,
-  screen: (d, c) => ({ ...screenFacts(ranked(d, c), c), view: rankLook(ranked(d, c), c).view }),
-  rank: (d, c) => rankLook(ranked(d, c), c, { mark: c.ticker || null }),
+  screen: (d, c) => ({ ...screenFacts(ranked(d, c), c, d), view: rankLook(ranked(d, c), c, d).view }),
+  rank: (d, c) => rankLook(ranked(d, c), c, { mark: c.ticker || null, now: d.now }),
   tide: (d, c) => tideLook(d.market, c, d),
   sectors: (d, c) => sectorsLook(d.breadth, d.market, c, d),
   board: (d, c) => boardLook((d.boards && d.boards.get(c.side === "down" ? "short" : "long")) || null, c),
@@ -669,7 +673,7 @@ export function runTools(plan, data) {
     let out;
     try { out = RUN[c.name](d, c); } catch { out = { facts: [], silence: "A stored row was broken, so that part was not read.", broken: true }; }
     for (const f of out.facts) if (!seen.has(f.id)) { seen.add(f.id); facts.push(f); }
-    if (out.silence) silences.push({ tool: c.name, say: out.silence, ...(out.read ? { read: out.read } : {}) });
+    if (out.silence && !silences.some((s) => s.say === out.silence)) silences.push({ tool: c.name, say: out.silence, ...(out.read ? { read: out.read } : {}) });
     if (out.view) views.push({ ...out.view, id: own(c.name + (c.ticker || c.tickers ? ":" + (c.ticker || c.tickers.join("-")) : c.column ? ":" + c.column + ":" + c.order : c.sector ? ":" + c.sector : c.name === "board" ? ":" + c.side : "")) });
     ran.push({ ...c, facts: out.facts.length, ...(out.broken ? { broken: true } : {}) });
   }

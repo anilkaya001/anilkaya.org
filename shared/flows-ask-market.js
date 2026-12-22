@@ -3,21 +3,21 @@ import { formatFixed } from "./flows-display-round.js";
 import { boundaries, clock } from "./flows-time.js";
 import { cleanLabel } from "./flows-dossier.js";
 import { askShareRead, askSplit } from "./flows-tape-stats.js";
-import { notKept, standing } from "./flows-ask-clock.js";
+import { clocked, notKept, ofPrices, standing } from "./flows-ask-clock.js";
 
 const session = (u) => dayOf(u && u.sessionDate);
 const grouped = (n) => formatFixed(n, { dp: 0, group: true });
 
 const within = (universe, sector) => { const si = sector && Array.isArray(universe.sectors) ? universe.sectors.indexOf(sector) : -1; return { si, inside: (i) => si < 0 || (Array.isArray(universe.sec) && universe.sec[i] === si), where: si < 0 ? "" : " in " + sector }; };
 
-export function rankLook(universe, { column = "iv30", order = "high", sector = null, value = false, move = null } = {}, { mark = null } = {}) {
+export function rankLook(universe, { column = "iv30", order = "high", sector = null, value = false, move = null } = {}, { mark = null, now = null } = {}) {
   const m = Object.hasOwn(MEASURES, column) ? MEASURES[column] : null;
   if (!universeOk(universe)) return nothing("The nightly universe is not published, so nothing was ranked.");
   if (value === true) return valueLook(universe, { order, sector }, { mark });
   const vals = m ? columnOf(universe, column) : null, h = column === "iv30" && VIEW.moves1.includes(move) ? move : null, say = h ? "one standard deviation over " + count(h, "session") : m && m.say, label = h ? "implied move, " + count(h, "session") : m && m.label, unit = h ? "pm" : m && m.unit;
   if (!vals) return nothing("The universe does not carry " + (m ? m.say : "that measure") + ".");
   const { si, inside, where } = within(universe, sector), rows = [], shown = (v) => (h ? "\u00b1" + pct(v) : said(m.unit, v, m));
-  for (let i = 0; i < universe.t.length; i++) { const v = h ? moveOver(vals[i], h) : fin(vals[i]); if (v !== null && inside(i)) rows.push({ t: universe.t[i], v }); }
+  for (let i = 0; i < universe.t.length; i++) { const v = h ? moveOver(vals[i], h) : fin(vals[i]); if (v !== null && inside(i) && (column !== "mcap" || v > 0)) rows.push({ t: universe.t[i], v }); }
   if (!rows.length) return nothing("No name" + where + " carries " + say + ".");
   rows.sort((a, b) => (order === "low" ? a.v - b.v : b.v - a.v) || (a.t < b.t ? -1 : 1));
   const at = str(universe.generatedAt), day = session(universe), top = rows.slice(0, VIEW.rank), dist = histogram(rows.map((x) => x.v)), i0 = mark ? rows.findIndex((x) => x.t === mark) : -1, slug = "rank/" + column + (h ? h : "") + "/" + order + (si < 0 ? "" : "/" + sector), live = Boolean(universe.live), key = column === "chg" ? "day" : h ? "move" + h : column, from = order === "low" ? "lowest" : "highest";
@@ -25,10 +25,11 @@ export function rankLook(universe, { column = "iv30", order = "high", sector = n
   const facts = top.slice(0, 8).map(row);
   if (i0 >= 8) facts.push(row(rows[i0], i0));
   if (dist) facts.push(fact(slug + "/median", "The median name" + where + " by " + say + " stood at " + shown(dist.median) + ".", "universe", at, [], [put(null, key + ".median", shown(dist.median), "the median name's " + label, { v: dist.median })]));
-  const on = m.day ? " on " + shortDay(day) : "";
-  return { facts, used: top.length, view: envelope("screen", (order === "low" ? m.low : m.high) + " " + label + (si < 0 ? "" : ", " + sector), { at, session: day, live: false, sub: count(rows.length, "name") + (live ? " with a live price" : ""), note: h ? "One standard deviation from the stored volatility." : say.toLowerCase() === label.toLowerCase() ? null : capital(say) + ".", open: [["SCRN", null], column === "gexAdv" ? ["GEX", top[0].t] : column === "chg" ? ["MOVES", null] : [VOL_MEASURES.includes(column) ? "VOL" : order === "low" && m.dir ? "BEAR" : "BULL", null]],
+  const st = ofPrices(universe, now), on = st.running ? " by " + clock(at) : " on " + shortDay(day), spoken = h ? h + "-session implied move" : m.line || label, first = top[0], way = column === "chg" && (order === "low" ? first.v < 0 : first.v > 0) ? (order === "low" ? (st.running ? " is down" : " fell") : st.running ? " is up" : " rose") : null;
+  const lead = way ? first.t + way + " the most" + where : first.t + (st.running ? " has the " : " had the ") + (order === "low" ? m.low : m.high).toLowerCase() + " " + spoken + where, tail = ", " + shown(first.v) + ".", led = [lead + on + tail, lead + tail].find((x, i) => i > 0 || x.split(" ").length <= 14);
+  return { facts, used: top.length, view: envelope("screen", (order === "low" ? m.low : m.high) + " " + label + (si < 0 ? "" : ", " + sector), { at, session: day, ...clocked(st), sub: count(rows.length, "name") + (live ? (st.running ? " with a live price, " + shortDay(day) : " with a price") : ""), note: h ? "One standard deviation from the stored volatility." : st.running ? "The move so far, from the close before." : say.toLowerCase() === label.toLowerCase() ? null : capital(say) + ".", open: [["SCRN", null], column === "gexAdv" ? ["GEX", top[0].t] : column === "chg" ? ["MOVES", null] : [VOL_MEASURES.includes(column) ? "VOL" : order === "low" && m.dir ? "BEAR" : "BULL", null]],
     column: h ? "move" + h : column, unit, dp: m.dp, signed: m.signed, dir: m.dir, order, sector: si < 0 ? null : sector, of: rows.length, rows: top.map((x) => [x.t, kept(x.v)]), full: m.unit === "of100" ? [0, 100] : null, dist, mark: i0 >= VIEW.rank ? { t: mark, v: kept(rows[i0].v), n: i0 + 1 } : null,
-    line: i0 >= 0 ? mark + "'s " + label + (m.day ? on + " was " : " is ") + shown(rows[i0].v) + ", number " + (i0 + 1) + " of " + rows.length + "." : capital(label) + on + ": " + top[0].t + (order === "low" ? " is lowest at " + shown(top[0].v) + "." : " leads at " + shown(top[0].v) + (dist ? ", the median name " + shown(dist.median) + "." : ".")) }) };
+    line: i0 >= 0 ? mark + "'s " + spoken + (st.running ? on + " is " : on + " was ") + shown(rows[i0].v) + ", number " + (i0 + 1) + " of " + rows.length + "." : led }) };
 }
 
 function valueLook(universe, { order, sector }, { mark }) {
@@ -65,7 +66,7 @@ export function boardLook(board, { side = "up", ticker = "", when = null } = {})
   const own = ticker ? rows.findIndex((r) => r.t === ticker) : -1, mine = own < 0 ? null : rows[own], n = mine && (fin(mine.r) ?? own + 1);
   if (mine && own >= 8) facts.push(fact(slug + "/" + ticker, ticker + " is number " + n + " on " + name + " with a score of " + score(mine.s) + ".", "board", at, [ticker], [put(ticker, "score", score(mine.s), "its score", { v: mine.s, side: signOf(mine.s) }), put(ticker, "board.rank", String(n), "its place on " + name, { v: n })]));
   if (ticker && !mine) facts.push(fact(slug + "/" + ticker, ticker + " is not on " + name + " of " + shortDay(day) + ".", "board", at, [ticker]));
-  return { facts, used: Math.min(8, rows.length), view: envelope("screen", word + " board, strongest first", { at, session: day, live: false, sub: count(rows.length, "name"), open: [[code, null]], note: other || "Scores run from \u2212100 to 100; places are against the board before.",
+  return { facts, used: Math.min(8, rows.length), view: envelope("screen", word + " board, strongest first", { at, session: day, live: false, sub: count(rows.length, "name"), open: [[code, null]], other, note: "Scores run from \u2212100 to 100; places are against the board before.",
     figures: [figure("New", String(fresh.length), "text", { k: "fresh" }), figure("Higher and lower in rank", up.length + " and " + down.length, "text", { k: "places" })],
     column: "score", unit: "num", dp: 0, signed: true, dir: true, order: side === "down" ? "low" : "high", sector: null, of: rows.length, rows: rows.slice(0, VIEW.rank).map((r) => [r.t, r.s, r.nw === true ? "new" : fin(r.dr)]), full: side === "down" ? [-100, 0] : [0, 100], dist: null, mark: mine && own >= VIEW.rank ? { t: ticker, v: mine.s, n, gap: mine.nw === true ? "new" : fin(mine.dr) } : null, t: mine ? ticker : null,
     line: mine ? ticker + " is number " + n + " of " + rows.length + " on " + name + ", at " + score(mine.s) + "." : ticker ? ticker + " is not on " + name + " of " + shortDay(day) + "." : rows[0].t + " leads " + name + " at " + score(rows[0].s) + "; " + (fresh.length === 1 ? "one name is new." : (fresh.length || "no") + " names are new.") }) };
@@ -97,13 +98,13 @@ export function flaggedView(record, { ticker = "", right = "both", sector = null
   const lead = (ticker ? "Its largest " : "The largest ") + (st.live ? "is " : "was ") + (ticker ? "" : top[0] + " ") + (top[1] === "C" ? "calls" : "puts") + ", " + money(top[4]) + on + ".";
   const first = right === "both" && !ticker && !sector ? (held.capped ? "Of " + all + ", calls hold " : "Calls hold ") + pct(share(sum.calls), 0) + " of " + (held.capped ? "premium." : "the premium in " + count(rows.length, "flagged window") + ".")
     : (ticker || sector || "Puts and calls") + (held.capped ? " has " + rows.length + " of " + all : " has " + count(rows.length, "flagged window")) + ", " + money(sum.all) + ".";
-  return envelope("flagged", ticker ? ticker + " flagged " + what : sector ? "Flagged " + what + ", " + sector : "Flagged " + what + " of the session", { at, session: day, live: st.live, t: ticker || null, sub: (held.capped ? grouped(held.n) + " held" + (held.read ? " of " + grouped(held.read) + " read" : "") : "All " + grouped(held.n) + " held") + ", " + shortDay(day), open: [ticker ? ["FLOW", ticker] : ["NET", null], ["LEDG", ticker || null]],
+  return envelope("flagged", ticker ? ticker + " flagged " + what : sector ? "Flagged " + what + ", " + sector : "Flagged " + what + " of the session", { at, session: day, ...clocked(st), t: ticker || null, sub: (held.capped ? grouped(held.n) + " held" + (held.read ? " of " + grouped(held.read) + " read" : "") : "All " + grouped(held.n) + " held") + ", " + shortDay(day), open: [ticker ? ["FLOW", ticker] : ["NET", null], ["LEDG", ticker || null]],
     figures: [figure("Premium in these", sum.all, "money", { k: "held", note: count(rows.length, right === "both" ? "window" : right.slice(0, -1) + " window") }), right === "both" ? figure("In calls", share(sum.calls), "pct", { k: "callShare", dp: 0 }) : null, figure("Bullish less bearish", net, "money", { k: "bull", signed: true, note: pct(share(sum.none), 0) + " with no side" })].filter(Boolean),
-    from: b ? b.open.ms : null, to: b ? b.close.ms : null, of: rows.length, rows: rows.slice(0, VIEW.flagged), note: other || "Calls bought or puts sold count as bullish, by convention.",
+    from: b ? b.open.ms : null, to: b ? b.close.ms : null, of: rows.length, rows: rows.slice(0, VIEW.flagged), other, note: "Calls bought or puts sold count as bullish, by convention.",
     line: right === "both" || ticker || sector ? first + " " + lead : (held.capped ? "Among " + all + ", " : "") + (held.capped ? right : capital(right)) + " carry " + money(sum.all) + ". " + lead });
 }
 
-export function movesView(universe, { k = 2, side = "both", when = null } = {}) {
+export function movesView(universe, { k = 2, side = "both", when = null } = {}, { now = null } = {}) {
   if (!universeOk(universe)) return null;
   const chg = columnOf(universe, "chg"), sig = columnOf(universe, "sig"), rd = universe.cols && Array.isArray(universe.cols.rd) ? columnOf(universe, "rd") : null, ed = universe.cols && Array.isArray(universe.cols.ed) ? columnOf(universe, "ed") : null, live = Boolean(universe.live), aheadBy = live && Array.isArray(universe.ahead) ? universe.ahead.indexOf(session(universe)) + 1 : 0;
   if (!chg || !sig) return null;
@@ -115,13 +116,13 @@ export function movesView(universe, { k = 2, side = "both", when = null } = {}) 
   }
   if (!all.length) return null;
   const sided = all.filter((x) => (side === "up" ? x[2] > 0 : side === "down" ? x[2] < 0 : true)).sort((a, b) => (Math.abs(b[2]) - Math.abs(a[2])) || (a[0] < b[0] ? -1 : 1)), hits = sided.filter((x) => Math.abs(x[2]) >= k), up = hits.filter((x) => x[2] > 0).length, down = hits.length - up;
-  const edge = 5, bins = VIEW.bins, counts = new Array(bins).fill(0), first = sided[0], word = k + " typical days", day = session(universe), other = notKept("The move", when, day);
+  const edge = 5, bins = VIEW.bins, counts = new Array(bins).fill(0), first = sided[0], word = k + " typical days", day = session(universe), other = notKept("The move", when, day), st = ofPrices(universe, now), then = st.running ? "By " + clock(str(universe.generatedAt)) : "On " + shortDay(day);
   for (const x of all) counts[Math.min(bins - 1, Math.max(0, Math.floor(((Math.max(-edge, Math.min(edge, x[2])) + edge) / (2 * edge)) * bins)))]++;
-  const far = first && first[0] + (hits.length ? " moved the furthest, " : " went furthest, ") + pct(first[1], 1, true) + ", " + formatFixed(Math.abs(first[2]), { dp: 1 }) + " of its typical days.";
-  return envelope("moves", "Moves beyond " + word + (side === "both" ? "" : ", " + side), { at: str(universe.generatedAt), session: day, live: false, sub: count(all.length, "name") + (live ? " with a live price, " : ", ") + shortDay(day), open: [["MOVES", null], ["ROT", null]],
-    figures: [figure("Beyond " + word, String(hits.length), "text", { k: "beyond", note: pct(hits.length / all.length, 1) + " of names" }), side === "both" ? figure("Up and down", up + " and " + down, "text", { k: "upDown" }) : null, figure("With a report", String(hits.filter((h) => h[3]).length), "text", { k: "withReport", note: "in its reaction session" })].filter(Boolean),
-    k, side, of: hits.length, rows: (hits.length ? hits : sided.slice(0, 8)).slice(0, VIEW.moves), dist: { lo: -edge, hi: edge, counts, n: all.length }, note: other || (hits.length ? null : "None went that far, so the furthest are shown."),
-    line: hits.length ? "On " + shortDay(day) + " " + far : "On " + shortDay(day) + " no name moved " + word + "." + (first ? " " + far : "") });
+  const far = first && first[0] + (hits.length ? (st.running ? " had moved the furthest, " : " moved the furthest, ") : " went furthest, ") + pct(first[1], 1, true) + ", " + formatFixed(Math.abs(first[2]), { dp: 1 }) + " of its typical days.";
+  return envelope("moves", "Moves beyond " + word + (side === "both" ? "" : ", " + side), { at: str(universe.generatedAt), session: day, ...clocked(st), sub: count(all.length, "name") + (live ? (st.running ? " with a live price, " + shortDay(day) : " with a price") : ""), open: [["MOVES", null], ["ROT", null]],
+    figures: [figure("Beyond " + word, String(hits.length), "text", { k: "beyond", note: (hits.length ? pct(hits.length / all.length, 1) + " of " : "of ") + count(all.length, "name") }), side === "both" ? figure("Up and down", up + " and " + down, "text", { k: "upDown" }) : null, figure("With a report", String(hits.filter((h) => h[3]).length), "text", { k: "withReport", note: "in its reaction session" })].filter(Boolean),
+    k, side, of: hits.length, rows: (hits.length ? hits : sided.slice(0, 8)).slice(0, VIEW.moves), dist: { lo: -edge, hi: edge, counts, n: all.length }, other, note: (hits.length ? null : "None went that far, so the furthest are shown."),
+    line: hits.length ? then + " " + far : then + " no name " + (st.running ? "had " : "") + "moved " + word + "." + (first ? " " + far : "") });
 }
 
 export function partnersView(rel, { universe = null, strips = null, asked = null, now = null, beta = false } = {}) {
@@ -144,8 +145,8 @@ export function ledgerView(v, { when = null } = {}, { now = null } = {}) {
   if (!(total > 0)) return null;
   const rows = (v.sectors && Array.isArray(v.sectors.rows) ? v.sectors.rows : []).filter((r) => r && r.key && r.kind !== "total" && fin(r.premium) > 0).sort((x, y) => y.premium - x.premium).slice(0, VIEW.sectors).map((r) => [cleanLabel(r.key, 30), Math.round(r.premium / 100), fin(r.takerC) === null ? null : Math.round(r.takerC / 100), Math.round((fin(r.uC) ?? 0) / 100)]);
   const lo = fin(L.lo), hi = fin(L.hi), text = str(L.line && L.line.text), at = str(P.asOf), day = dayOf(P.session), st = standing("alerts", { session: day, at }, now), other = notKept("The ledger", when, day), late = Array.isArray(v.periods) && P.id !== "intraday" ? v.periods.find((x) => x && x.id === "intraday") : null, why = str(P.reason) || (late && /^No (?:live )?read/.test(str(late.reason) || "") ? late.reason : null), of = v.scope && Number.isInteger(v.scope.held) ? "The " + grouped(v.scope.held) + " largest flagged windows held" + (Number.isInteger(v.scope.seen) ? " of " + grouped(v.scope.seen) + " read" : "") : null, past = st.running ? "" : "On " + shortDay(day) + " ";
-  return envelope("ledger", "Premium bought and sold", { at, session: day, live: P.source === "live" && st.live, sub: of, open: [["LEDG", null], ["FLOOR", null]],
+  return envelope("ledger", "Premium bought and sold", { at, session: day, ...clocked(P.source === "live" ? st : null), sub: of, open: [["LEDG", null], ["FLOOR", null]],
     figures: [figure("Bought, ask side", bought / 100, "money", { k: "bought" }), figure("Sold, bid side", sold / 100, "money", { k: "bidSide" }), figure("Side unknown", unknown / 100, "money", { k: "noSide" })],
-    bought: Math.round(bought / 100), sold: Math.round(sold / 100), unknown: Math.round(unknown / 100), lo, hi, calls: Math.round((get("callsAsk") - get("callsBid")) / 100), puts: Math.round((get("putsAsk") - get("putsBid")) / 100), rows, note: other || why || "Held flagged windows only, not every trade.",
+    bought: Math.round(bought / 100), sold: Math.round(sold / 100), unknown: Math.round(unknown / 100), lo, hi, calls: Math.round((get("callsAsk") - get("callsBid")) / 100), puts: Math.round((get("putsAsk") - get("putsBid")) / 100), rows, other, note: why || "Held flagged windows only, not every trade.",
     line: text && !past ? text : past + (past ? "takers" : "Takers") + " bought " + money(bought / 100) + " and sold " + money(sold / 100) + " in the held windows." });
 }

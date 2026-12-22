@@ -3,7 +3,7 @@ import { formatFixed } from "./flows-display-round.js";
 import { closesOfCard } from "./flows-closes.js";
 import { addSessions } from "./flows-calendar.js";
 import { clock } from "./flows-time.js";
-import { standing } from "./flows-ask-clock.js";
+import { clocked, standing } from "./flows-ask-clock.js";
 import { impliedVolB76 } from "./flows-quant-bs.js";
 import { skewMetrics, sliceVolK } from "./flows-quant-smile.js";
 import { sliceFromSummary } from "./flows-quant-card.js";
@@ -45,9 +45,13 @@ function gapsOf(card, n) {
   return days.length === n && n > 1 ? days.slice(1).map((d, i) => d - days[i]) : null;
 }
 
-const missing = (t) => nothing("No card is stored for " + t + ", so nothing about it was drawn.");
+const FIRM = /(?:,|\s+(?:&|and))?\s+(?:inc|incorporated|corp|corporation|co|company|ltd|limited|plc|llc|n\.v|s\.a)\.?$/i;
+export const firmSaid = (nm) => { const own = str(nm), short = own ? own.replace(FIRM, "").replace(FIRM, "").trim() : ""; return short.length > 1 ? short : own; };
+
+const missing = (t) => nothing(t + " is not among the names read each night.");
+const curveless = (t) => nothing("No option curve of " + t + " is stored.");
 const stamped = (card) => ({ at: str(card.generatedAt), session: dayOf(card.sessionDate), live: false });
-const dated = (q, day) => ({ at: q.at, session: q.session, live: q.live, base: q.src === "strips" && day && day !== q.session ? day : null });
+const dated = (q, day) => ({ at: q.at, session: q.session, ...clocked(q), base: q.src === "strips" && day && day !== q.session ? day : null });
 
 export function priceSaid(t, q, more = "") {
   const px = price(q.px), chg = q.chg === null ? "" : ", " + pct(q.chg, 2, true);
@@ -99,7 +103,7 @@ export function nameLook(card, { ticker: t, price: asked = null, beside = false 
   if (walls.length) facts.push(fact("name/" + t + "/levels", t + "'s stored levels are " + listed(walls) + ".", "card", at, [t], levelPuts(t, lv)));
   if (days !== null) facts.push(fact("name/" + t + "/report", t + "'s next report is dated " + shortDay(next.d) + ", " + count(days, "session") + " after " + shortDay(day) + (sure ? "" : ", a date the feed has not confirmed") + ".", "card", at, [t], [put(t, "report", shortDay(next.d), "the date of its next report")]));
   return { facts: facts.filter(Boolean), used: facts.length, view: envelope("name", t + ", price and levels", {
-    ...dated(q, day), t, sub: str(card.nm), open: [["PRICE", t]], figures,
+    ...dated(q, day), t, sub: firmSaid(card.nm), open: [["PRICE", t]], figures,
     px: round(q.px, 4), chg: kept(q.chg), closes: q.closes.c || [], first: q.closes.first || null, last: q.closes.d || null, gaps: q.closes.c ? gapsOf(card, q.closes.c.length) : null, levels: lv, asked: fin(asked),
     band: m === null ? null : { lo: round(q.px * Math.exp(-m), 4), hi: round(q.px * Math.exp(m), 4), n: 10 }, line: priceSaid(t, q, walls.length ? "; " + walls[0].replace(/^the /, "") : ""),
   }) };
@@ -168,7 +172,7 @@ function ticksOf(card, e, row) {
 const readBack = (t, picked, model, asked) => ({ t, touch: Boolean(asked && asked.touch), dir: asked ? asked.side : null, lo: asked && asked.lo !== null ? round(asked.lo, 4) : null, hi: asked && asked.hi !== null ? round(asked.hi, 4) : null, unit: asked && asked.pct ? "pct" : "price", k: asked && asked.k !== null ? round(asked.k, 4) : null, exp: picked.day, today: picked.s === 0 || picked.today, joined: picked.joined, dates: heldDays(model).map((q) => ({ e: q.expiry, n: q.s })) });
 
 export function smileLook(card, { ticker: t, when = null } = {}, { cardX = null, strips = null, quotes = null, now = null, today = null } = {}) {
-  if (!card || !card.engine) return missing(t);
+  if (!card || !card.engine) return curveless(t);
   const at = str(card.generatedAt), { model, why } = modelOf(card, { cardX, quote: quoteOf(card, strips, t, { bars: 2, now }), now }), picked = why ? { why } : pickDay(model, when, { t, today, report: reportOf(cardX) });
   if (picked.why) return nothing(picked.why, picked.offer);
   if (picked.joined) return nothing("No option of " + t + " expires on " + shortDay(picked.day) + ", so no smile is drawn for it.");
@@ -178,7 +182,7 @@ export function smileLook(card, { ticker: t, when = null } = {}, { cardX = null,
   const volK = (K) => sliceVolK(slice, Math.log(K / F)), atm = sliceVolK(slice, 0), p25 = sk ? sk.strikes.put25 : null, c25 = sk ? sk.strikes.call25 : null, vp = p25 === null ? null : volK(p25), vc = c25 === null ? null : volK(c25), rr = vp === null || vc === null ? null : vp - vc, fly = rr === null ? null : (vp + vc) / 2 - atm;
   const fit = fitOf(card, picked), row = quotes && quotes.get(t), ticks = ticksOf(card, e, row), on = shortDay(picked.day), steep = rr === null ? null : points(Math.abs(rr)) + " points " + (rr >= 0 ? "over" : "under");
   const facts = [fact("smile/" + t + "/" + picked.day, t + "'s implied volatility for " + on + " was " + pct(atm) + " at the money" + (steep ? ", with its 25-delta put " + steep + " its 25-delta call" : "") + (fit ? ", " + fitSaid(fit) : "") + ".", "card", at, [t], [put(t, "atm", pct(atm), "at-the-money volatility for " + on, { v: atm }), rr === null ? null : put(t, "skew", points(Math.abs(rr)) + " points", "25-delta put against 25-delta call", { v: rr, side: rr >= 0 ? "over" : "under" })])];
-  return { facts, used: 1, view: envelope("smile", t + " smile for " + on, { ...stamped(card), t, sub: [fitSaid(fit), count(e.sessions, "session") + " out on " + shortDay(card.sessionDate)].filter(Boolean).join(", "), open: [["SURF", t], ["MAP", t]],
+  return { facts, used: 1, view: envelope("smile", t + " smile for " + on, { ...stamped(card), t, sub: fitSaid(fit) || null, open: [["SURF", t], ["MAP", t]],
     figures: [figure("At the money", atm, "pct", { k: "atm" }), rr === null ? null : figure("25\u0394 put less call", rr, "pts", { k: "skew", signed: true }), fly === null ? null : figure("25\u0394 wings less at the money", fly, "pts", { k: "fly", signed: true })].filter(Boolean),
     exp: picked.day, F: round(F, 4), spot: round(readSpot(card), 4), atm: kept(atm), curve, ticks: ticks || [], put25: p25 === null ? null : round(p25, 4), call25: c25 === null ? null : round(c25, 4), read: readBack(t, picked, model, null), note: ticks ? null : "The quotes behind this curve are not stored.",
     line: steep ? "A 25-delta put carries " + points(Math.abs(rr)) + " volatility points " + (rr >= 0 ? "more" : "less") + " than the call." : t + "'s " + on + " volatility was " + pct(atm) + " at the money." }) };
@@ -190,7 +194,7 @@ const sidesOf = { above: "above", below: "below", between: "between", outside: "
 
 export function oddsLook(card, call = {}, { cardX = null, strips = null, quotes = null, now = null, today = null } = {}) {
   const t = call.ticker;
-  if (!card || !card.engine) return missing(t);
+  if (!card || !card.engine) return curveless(t);
   const q = quoteOf(card, strips, t, { bars: 2, now }), at = str(card.generatedAt), { model, why } = modelOf(card, { cardX, quote: q, now });
   if (why) return nothing(why + " No chance is read for " + t + ".");
   const picked = pickDay(model, call.when || null, { t, today, report: reportOf(cardX) });
@@ -214,14 +218,14 @@ export function oddsLook(card, call = {}, { cardX = null, strips = null, quotes 
   const carried = Math.abs(model.ok ? model.read.move : 1) < 5e-5 ? "" : ", carried from the " + shortDay(day) + " curves to " + price(S), facts = [], place = asked.kind === "either" ? "odds.above" : asked.kind === "touch" ? "touch" : "odds";
   if (p) facts.push(fact(id + "/" + (marks.join("-") || "where") + "/" + asked.kind, "The market-implied chance that " + event + (asked.pct && asked.lo !== null ? ", " + (asked.kind === "between" ? "from " : "outside ") + strikeOf(round(asked.lo, 2)) + " to " + strikeOf(round(asked.hi, 2)) + "," : "") + " is " + text + (asked.kind === "either" ? ", and below it " + rest(p[0]) : "") + carried + ".", "card", at, [t], [put(t, place, text, asked.kind === "touch" ? "chance of touching it on the way" : "market-implied chance", { v: exact ? (p[0] + p[1]) / 2 : null, side: asked.stay ? null : asked.kind === "either" ? "above" : sidesOf[asked.kind] }), asked.kind === "either" ? put(t, "odds.below", rest(p[0]), "market-implied chance of finishing below", { v: 1 - p[0], side: "below" }) : null, K === null ? null : put(t, "asked", K, "the price asked about", { v: asked.k }), asked.lo === null ? null : put(t, "asked.lo", strikeOf(round(asked.lo, 2)), "the lower price asked about", { v: asked.lo }), asked.hi === null ? null : put(t, "asked.hi", strikeOf(round(asked.hi, 2)), "the upper price asked about", { v: asked.hi })]));
   if (finish && !asked.stay) facts.push(fact(id + "/finish", "The chance of finishing " + (asked.k > S ? "above " : "below ") + K + " is " + chanceText(finish) + "; touching on the way is likelier than finishing there.", "card", at, [t], [put(t, "odds", chanceText(finish), "chance of finishing past it", { v: finish[0], side: asked.k > S ? "above" : "below" })]));
-  if (w) facts.push(fact(id + "/quotes", "The quotes of call and put spreads allow " + range + " for the same.", "quotes", str(row.generatedAt), [t], [put(t, "quotes", range, "the range the listed quotes allow")]));
+  if (w) facts.push(fact(id + "/quotes", "The listed call and put spreads allow " + range + " for the same.", "quotes", str(row.generatedAt), [t], [put(t, "quotes", range, "the range the listed quotes allow")]));
   if (m !== null) facts.push(fact(id + "/model", "The site's model-implied chance of the same is " + share(m) + ".", "card", at, [t], [put(t, "odds.model", share(m), "the site's own model's chance", { v: m, side: asked.kind === "either" ? "above" : sidesOf[asked.kind] })]));
   if (half) facts.push(fact(id + "/band", "For " + on + " options place half of the finishes of " + t + " between " + price(band[1]) + " and " + price(band[3]) + ".", "card", at, [t], [put(t, "half.lo", price(band[1]), "a quarter of finishes fall below it", { v: band[1] }), put(t, "half.hi", price(band[3]), "a quarter of finishes fall above it", { v: band[3] })]));
   facts.push(fact(id + "/spot", priceSaid(t, q), q.src, q.at || at, [t], pricePuts(t, q)));
   if (fit) facts.push(fact(id + "/fit", "The curve behind it holds " + fitSaid(fit) + ".", "card", at, [t], [put(t, "fit", fit.held + " of " + fit.n, "quotes inside their spread", { v: fit.share })]));
   const title = asked.kind === "where" ? t + ", where it finishes " + (s === 0 ? "today" : "on " + on) : asked.kind === "either" ? t + ", above or below " + K + (s === 0 ? " today" : " on " + on) : event, head = asked.kind === "touch" ? (asked.stay ? "Never touches it" : "Touches it on the way") : asked.kind === "either" ? "Finishes above " + K : "Options price";
   return { facts, used: facts.length, view: envelope("odds", title.length <= 64 ? title : t + " on " + on, {
-    at: q.at || at, session: q.session, live: q.live, base: q.src === "strips" && day !== q.session ? day : null, t, sub: [fitSaid(fit), s === 0 ? "what is left of today" : count(s, "session") + " out"].filter(Boolean).join(", "), open: [["ODDS", t], ["SURF", t]],
+    at: q.at || at, session: q.session, ...clocked(q), base: q.src === "strips" && day !== q.session ? day : null, t, sub: [fitSaid(fit), s === 0 ? "what is left of today" : count(s, "session") + " out"].filter(Boolean).join(", "), open: [["ODDS", t], ["SURF", t]],
     figures: [p ? (leads ? figure("Quotes allow", range, "text", { k: "quotes" }) : figure(head, text, "text", { k: "odds" })) : null, leads ? figure("The fitted curve", text, "text", { k: "odds" }) : null, asked.kind === "either" ? figure("Finishes below", rest(p[0]), "text", { k: "odds" }) : null, finish && !asked.stay ? figure("Finishes past it", chanceText(finish), "text", { k: "odds" }) : null, range && !leads ? figure("Quotes allow", range, "text", { k: "quotes" }) : null, m === null ? null : figure("Site's model", share(m), "text", { k: "oddsModel" }), asked.k !== null && !asked.flat && Math.abs(asked.k / S - 1) >= 5e-4 ? figure("From the price", asked.k / S - 1, "pct", { k: "from", signed: true, spare: true }) : null, half ? figure("Half finish inside", half, "text", { k: "half", spare: asked.kind !== "where" }) : null].filter(Boolean).slice(0, 5),
     exp: picked.day, s, kind2: asked.kind, k: asked.k === null ? null : round(asked.k, 4), marks, p: p ? kept(p[0]) : null, spot: round(S, 4), kq: kq && kq.map((x) => round(x, 4)), beyond, band, by, hill, own: own ? hill.map((x) => round(own(x[0]), 5)) : null, fit, read: readBack(t, picked, model, asked), note: notes[0] || null, more: notes.slice(1), line: says + second,
   }) };

@@ -33,7 +33,7 @@ export function defineLook(card, { ticker: t = "", key = "" } = {}, { universe =
   if (whole && has) facts.push(fact("define/" + key + "/market", "Across the screened names it was " + text + " in the session of " + shortDay(day) + ".", "market", at, [], [put(null, key, text, low(about), { v, side: signOf(v) })]));
   if (t && has) facts.push(fact("define/" + key + "/" + t, t + "'s " + low(about) + " was " + text + " in the session of " + shortDay(day) + (p && !own && p.pct !== null ? ", above " + p.pct + "% of " + p.n + " names" : "") + ".", own ? "card" : "universe", at, [t], [put(t, "own", text, low(about), { v, side: signOf(v) })]));
   const place = p && p.dist && p.pct !== null ? { pct: p.pct, n: p.n, dist: p.dist, v: kept(p.value) } : null;
-  return { facts, used: facts.length, view: envelope("define", d.title, { at, session: day, live: false, t: t || null, sub: null, open: [], key, what: d.what, how: d.how,
+  return { facts, used: facts.length, view: envelope("define", d.title, { at: (t || whole) && has ? at : null, session: (t || whole) && has ? day : null, live: false, t: t || null, sub: null, open: [], key, what: d.what, how: d.how,
     figures: (t || whole) && has ? [figure(t ? t + ", " + low(about) : "On " + shortDay(day), text, "text", { k: Object.hasOwn(measured, "see") ? null : see, note: p && p.year !== null && p.year !== undefined && !own ? ofYear(p.year) : place ? "above " + place.pct + "% of " + place.n + " names" : null, rail: own ? own.rail ?? null : p && p.year !== null && p.year !== undefined ? p.year : place ? place.pct : null })] : [],
     place, next: askable(key, t || null), note: t && !has && ready ? "No figure of its own is stored for " + t + "." : null, line: d.what }) };
 }

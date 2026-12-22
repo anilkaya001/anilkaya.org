@@ -12,6 +12,10 @@ export function standing(key, { session = null, at = null } = {}, now = null) {
   return { live, running: true, late: !live };
 }
 
+export const ofPrices = (universe, now) => (universe && universe.live ? standing("strips", { session: universe.sessionDate, at: str(universe.generatedAt) }, now) : { live: false, running: false, late: false });
+
+export const clocked = (s) => (s && s.running && !s.live ? { live: false, running: true } : { live: Boolean(s && s.live) });
+
 export const whenSaid = (s, { session, at }) => (s.running ? "at " + clock(at) : "on " + shortDay(session));
 
 export function otherDay(when, day) {

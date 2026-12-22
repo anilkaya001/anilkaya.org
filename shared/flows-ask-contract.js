@@ -10,7 +10,7 @@ import { quoted } from "./flows-quant-odds.js";
 import { askShareRead } from "./flows-tape-stats.js";
 import { askedOf, chanceLine, chanceOf, chanceText, eventSaid, fitOf, fitSaid, heldDays, hillOf, modelOf, pickDay, pricedSaid } from "./flows-ask-chance.js";
 import { engineAt, priceSaid, quoteOf, reportOf, sameQuotes } from "./flows-ask-names.js";
-import { standing } from "./flows-ask-clock.js";
+import { clocked, standing } from "./flows-ask-clock.js";
 
 const cents = (v) => formatFixed(v, { dp: 2 });
 const apart = (a, b) => Math.abs(Date.parse(a) - Date.parse(b));
@@ -47,7 +47,7 @@ function onStrike(alerts, c) {
 const GREEK = Object.freeze({ delta: (G) => "has a delta of " + formatFixed(G.delta, { dp: 2 }) + ".", gamma: (G) => "gains " + formatFixed(G.gamma, { dp: 3 }) + " of delta for a dollar.", vega: (G, g) => "gains " + money(g.vegaPt) + " for one volatility point.", theta: (G, g) => (g.thetaDay < 0 ? "loses " : "gains ") + money(Math.abs(g.thetaDay)) + " a day if nothing moves." });
 
 export function contractLook(card, { ticker: t, right = "C", strike: K, when = null, greek = null, end = null } = {}, { cardX = null, strips = null, quotes = null, alerts = null, now = null, today = null } = {}) {
-  if (!card || !card.engine) return nothing("No card is stored for " + t + ", so nothing about it was drawn.");
+  if (!card || !card.engine) return nothing("No option curve of " + t + " is stored.");
   if (!(fin(K) > 0)) return nothing("That strike could not be read.");
   const cp = right === "P" ? "P" : "C", word = cp === "C" ? "call" : "put", row = quotes && quotes.get(t), chain = chainOf(row, t), q = quoteOf(card, strips, t, { bars: 2, now }), { model, why } = modelOf(card, { cardX, quote: q, now }), held = heldDays(model), listedDays = [...chain.keys()].sort();
   let exp = expiryOf(listedDays, when, today);
@@ -103,21 +103,21 @@ function reportMove(t, card, cardX, q, when, dated) {
   return { facts, used: facts.length, view: envelope("move", t + ", the move for its report", { at, session: day, live: false, t, sub: due ? "Next on " + shortDay(due) + (next.confirmed === true ? "" : ", not confirmed") : null, open: [["PRICE", t], ["EARN", null]],
     figures: [sd > 0 ? figure("One deviation, report alone", sd, "pm", { k: "erImplied", note: price(lo) + " to " + price(hi) }) : null, mid === null ? null : figure("Median past move", mid, "pm", { k: "pastMove", note: "over " + count(past.length, "report") })].filter(Boolean),
     report: due, sd: kept(sd), past, rows: [], spot: round(q.px, 4), closes: [], n: null, read: { t, exp: due, today: false, joined: null, dates: [] }, note: sd > 0 ? null : whyNot,
-    line: dated && due && inside(due, when) === null ? t + "'s next report is dated " + shortDay(due) + (next.confirmed === true ? "." : ", not confirmed.") + (sd > 0 ? " Options price " + pct(sd) + " either way for it." : mid === null ? "" : " Past ones moved " + pct(mid) + " at the median.") : due && inside(due, when) !== null ? t + "'s next report is dated " + shortDay(due) + ", " + (inside(due, when) ? "inside" : "outside") + " the dates asked about." : sd > 0 ? "Options price " + pct(sd) + " either way for " + t + "'s report" + (mid === null ? ", one deviation." : "; past ones moved " + pct(mid) + ".") : mid === null ? whyNot : t + " moved " + pct(mid) + " at the median over its last " + count(past.length, "report") + "." }) };
+    line: dated && due && inside(due, when) === null ? t + "'s next report is dated " + shortDay(due) + (next.confirmed === true ? "." : ", not confirmed.") + (sd > 0 ? " Options price " + pct(sd) + " either way for it." : mid === null ? "" : " Past ones moved " + pct(mid) + " at the median.") : due && inside(due, when) !== null ? t + "'s next report is dated " + shortDay(due) + ", " + (inside(due, when) ? "inside" : "outside") + " the dates asked about." : sd > 0 ? "Options price " + pct(sd) + " either way for " + t + "'s report" + (mid === null ? ", one deviation." : "; past ones moved " + pct(mid) + ".") : mid === null ? whyNot : (due && code === "far" ? t + "'s next report is too far out to price" : due && NO_REPORT[code] ? "Options price no clear move for " + t + "'s report" : "No move for " + t + "'s next report is stored") + "; past ones moved " + pct(mid) + "." }) };
 }
 
 export function moveLook(card, { ticker: t, sessions = null, report = false, when = null, dated = false } = {}, { cardX = null, strips = null, universe = null, now = null } = {}) {
   const row = rowOf(universe, t);
-  if (!card || !card.panels) { if (!row) return nothing("No card is stored for " + t + ", so nothing about it was drawn."); if (report) return nothing("No report history is stored for " + t + "."); }
+  if (!card || !card.panels) { if (!row) return nothing(t + " is not among the names read each night."); if (report) return nothing("No report history is stored for " + t + "."); }
   const q = card && card.panels ? quoteOf(card, strips, t, { now }) : { px: row("px"), chg: row("chg"), src: "universe", live: false, running: false, at: str(universe.generatedAt), session: dayOf(universe.sessionDate), closes: {} };
   if (report) return reportMove(t, card, cardX, q, when, dated);
   const s = stripOf(strips, t), day = q.session, fresh = q.src === "strips" && s && s.iv30 > 0 ? s.iv30 : null, iv = fresh ?? fin(card && card.x && card.x.vol && card.x.vol.iv30) ?? (row ? row("iv30") : null), at = q.at || str(card && card.generatedAt);
   if (!(iv > 0) || !(q.px > 0)) return nothing("No implied volatility is stored for " + t + ".");
-  const days = VIEW.moves1.includes(sessions) || !Number.isInteger(sessions) || sessions < 1 || sessions > VIEW.moveMost ? VIEW.moves1.slice() : [...VIEW.moves1, sessions].sort((a, b) => a - b), n = Number.isInteger(sessions) && days.includes(sessions) ? sessions : 5;
+  const over = Number.isInteger(sessions) ? sessions : 0, days = VIEW.moves1.includes(over) || over < 1 || over > VIEW.moveMost ? VIEW.moves1.slice() : [...VIEW.moves1, sessions].sort((a, b) => a - b), n = Number.isInteger(sessions) && days.includes(sessions) ? sessions : 5;
   const rows = days.map((d) => { const m = moveOver(iv, d); return [d, kept(m), round(q.px * Math.exp(-m), 4), round(q.px * Math.exp(m), 4)]; }), mine = rows.find((r) => r[0] === n);
   const facts = [fact("move/" + t, "One standard deviation of " + t + "'s stored volatility, " + pct(iv) + " a year, is " + rows.map((r) => pct(r[1]) + " over " + count(r[0], "session")).join(", ") + ".", q.src === "strips" ? "strips" : "card", at, [t], [...rows.map((r) => put(t, "move" + r[0], pct(r[1]), "one standard deviation over " + count(r[0], "session"), { v: r[1] })), put(t, "iv30", pct(iv), "30-day implied volatility", { v: iv })]),
     fact("move/" + t + "/band", "Over " + count(n, "session") + " that runs from " + price(mine[2]) + " to " + price(mine[3]) + ", from " + price(q.px) + ".", q.src, at, [t], [put(t, "band.lo", price(mine[2]), "the lower end of that move", { v: mine[2] }), put(t, "band.hi", price(mine[3]), "the upper end of that move", { v: mine[3] }), put(t, "px", price(q.px), "price", { v: q.px })])];
-  return { facts, used: rows.length, view: envelope("move", t + ", the move options imply", { at, session: day, live: q.live, t, sub: "One standard deviation at " + pct(iv) + " a year", open: [["PRICE", t], ["ODDS", t]],
+  return { facts, used: rows.length, view: envelope("move", t + ", the move options imply", { at, session: day, ...clocked(q), t, sub: "One standard deviation at " + pct(iv) + " a year", open: [["PRICE", t], ["ODDS", t]],
     figures: rows.map((r) => figure(count(r[0], "session"), r[1], "pm", { k: "move" + r[0], note: price(r[2]) + " to " + price(r[3]), on: r[0] === n })), rows, n, spot: round(q.px, 4), closes: (q.closes.c || []).slice(-21), iv: kept(iv), report: null, past: [], sd: null, read: { t, exp: null, today: false, joined: null, dates: [], sessions: n }, note: "About two thirds of outcomes fall inside one deviation.",
     line: "One deviation for " + t + " over " + count(n, "session") + " is " + pct(mine[1]) + " either way." }) };
 }
