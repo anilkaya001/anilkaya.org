@@ -111,11 +111,12 @@
   .qb-views[data-n="3"] > .qb-v:first-child { grid-column: auto; }
   .qb-v { min-height: 0; padding: var(--sp-5) var(--sp-5) var(--sp-6); border-left: 0; }
   .qb-v[data-fit] .qb-vb { contain: none; min-height: 0; }
-  .qb-vh { align-items: flex-start; }
-  .qb-vh > div { padding-top: 2px; }
-  .qb-vh :is(h3, p) { display: block; white-space: normal; text-wrap: balance; }
+  .qb-vh { flex-wrap: wrap; gap: 2px var(--sp-3); }
+  .qb-vh > div { display: contents; }
+  .qb-vh :is(h3, p) { display: block; white-space: normal; text-wrap: pretty; }
+  .qb-vh h3 { flex: 1 1 0; min-width: 0; }
+  .qb-vh p { flex: 1 0 100%; order: 1; }
   .qb-vh:has(> .ui-logo ~ .ui-logo ~ .ui-logo) > .ui-logo { display: none; }
-  .qb-flip, .qb-open { margin-top: -6px; }
   .qb-vf { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3) var(--sp-5); }
 }
 @media (prefers-reduced-motion: no-preference) {
