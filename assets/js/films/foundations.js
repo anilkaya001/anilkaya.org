@@ -239,7 +239,7 @@
     const c = line(box, 0, FAR), floor = c.base, stage = box.y + box.h * 0.5, high = box.h * 0.49,
       p = clamp(Math.sqrt(high * 0.9 * 0.86 * c.ppu * 2.5066 / BOOT), 2.2, 13), cols = Math.max(30, Math.round(box.w / p)), pw = box.w / cols,
       pile = math.pile(s.list, 0, FAR, cols), dy = Math.min(p, high * 0.97 / pile.most), rows = box.phone ? 10 : box.small ? 7 : 13,
-      lift = box.small ? 30 : 22, step = (floor - stage - lift - 12) / rows;
+      lift = box.small ? 30 : 22, step = (floor - stage - lift - 26) / rows;
     return { c, floor, stage, high, pw, dy, pile, rows, step, top: BOOT * pw / c.ppu * dy, Y: (q) => floor - lift - (q + 0.5) * step };
   }
   const bootstrap = {

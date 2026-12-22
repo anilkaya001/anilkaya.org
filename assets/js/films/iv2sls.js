@@ -141,7 +141,7 @@
     drive: { jump: [[1300, 0], [2600, 1]] },
     figure: (s) => `${signed(s.g.dx, 1)} years`,
     say: (s) => `The first stage: winners stay ${fixed(s.g.dx, 1)} years longer, by luck alone.`,
-    note: (s) => `First-stage F is ${fixed(s.F)}. Above about 10 an instrument is called strong.`,
+    note: (s) => `First-stage F is ${fixed(s.F)}. The rule of thumb asks for more than 10.`,
     draw(p, s, box) {
       const g = stacks(s, box, s.x, s.x0, s.x1), o = { r: Math.min(g.W, g.H) * 0.34 / p.z, k: 0.5 }, A = g.X0[0] + g.half, B = g.X0[1] - g.half,
         y0 = g.y(s.g.x0), y1 = g.y(s.g.x1);

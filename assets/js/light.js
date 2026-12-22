@@ -859,7 +859,7 @@ void main() {
       const j = i * F, core = f[j + 5], glow = f[j + 6], heat = f[j + 7], a = toneOf(f, j, ink), b = toneOf(f, j, hot), dot = Math.hypot(f[j + 2] - f[j], f[j + 3] - f[j + 1]) < 0.5;
       if (core + glow < 1e-3) continue;
       g.lineCap = dot ? "round" : "butt";
-      for (const [wide, k] of glow > 0.02 ? [[5, 0.05 * glow], [2.2, 0.07 * glow], [0, core]] : [[0, core]]) {
+      for (const [wide, k] of glow > 0.02 ? [[5, 0.05 * glow], [2.2, 0.07 * glow], [0, core]] : [[0, core < 0.3 ? core * 0.55 : core]]) {
         g.strokeStyle = "rgb(" + a.map((v, q) => Math.round(toCode(1 - Math.exp(-k * mix(v, b[q], heat))))).join(",") + ")";
         g.lineWidth = Math.max(2 * f[j + 4] + wide, 0.8 / scale);
         g.beginPath(); g.moveTo(f[j], f[j + 1]); g.lineTo(f[j + 2] + (dot ? 0.01 : 0), f[j + 3]); g.stroke();
