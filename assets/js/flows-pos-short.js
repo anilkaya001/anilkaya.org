@@ -4,7 +4,7 @@
   const U = window.FlowsUI, B = U && U.bench, V = U && U.positioning;
   if (!B || !V) return;
   const { h, s, F } = U, L = U.lux, T = U.luxTable, { put, why, box, cell } = T, { $, known } = B, { beam, point, f1, clamp } = L, K = V.kit;
-  const S = V.state(), MID = " \u00b7 ", NAMES = 40;
+  const S = V.state(), MID = " \u00b7 ";
   const drill = new Map();
   let fails = null, sold = null, field = null, kin = null, one = null, seeking = false;
 
@@ -30,10 +30,10 @@
     const off = (d) => (d.r.t === S.one ? 12 : 7), dots = rows.map((r, i) => ({ r, i, x: X(r.notional), y: Y(r.share) })), taken = dots.map((d) => [d.x - 5, d.y - 5, d.x + 5, d.y + 5]), hit = (b, own) => b[0] < gl || b[2] > W || b[1] < 0 || b[3] > H - foot || taken.some((q, k) => k !== own && b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]);
     for (const d of dots.slice().reverse()) { const on = d.r.t === S.one; point(g, d.x, d.y, { tone: "white", r: on ? 3.4 : 2.4, k: on ? 1 : clamp(1 - d.i / rows.length, 0.05, 0.8) }); if (on) s("circle", { class: "po-ring", cx: f1(d.x), cy: f1(d.y), r: 8 }, g); }
     for (const d of dots.slice().sort((a, b) => (b.r.t === S.one) - (a.r.t === S.one) || a.i - b.i)) {
-      const w = d.r.t.length * 7.4, at = [[1, 0], [-1, 0], [0, -1], [0, 1]].map(([sx, sy]) => (sy ? [d.x - w / 2, d.y + sy * 13 - 6, d.x + w / 2, d.y + sy * 13 + 6, "middle"] : [sx > 0 ? d.x + off(d) : d.x - off(d) - w, d.y - 6, sx > 0 ? d.x + off(d) + w : d.x - off(d), d.y + 6, sx > 0 ? "start" : "end"])).find((b) => !hit(b, d.i));
+      const said = d.i === 0 ? d.r.t + " " + F.pct(d.r.share, 0) : d.r.t, w = said.length * 7.4, at = [[1, 0], [-1, 0], [0, -1], [0, 1]].map(([sx, sy]) => (sy ? [d.x - w / 2, d.y + sy * 13 - 6, d.x + w / 2, d.y + sy * 13 + 6, "middle"] : [sx > 0 ? d.x + off(d) : d.x - off(d) - w, d.y - 6, sx > 0 ? d.x + off(d) + w : d.x - off(d), d.y + 6, sx > 0 ? "start" : "end"])).find((b) => !hit(b, d.i));
       if (!at) continue;
       taken.push(at.slice(0, 4));
-      s("text", { class: d.r.t === S.one ? "lx-tx-1" : d.i < 8 ? "lx-tx-2" : "lx-tx-3", x: f1(at[4] === "middle" ? d.x : at[4] === "start" ? at[0] : at[2]), y: f1((at[1] + at[3]) / 2 + 4), "text-anchor": at[4], text: d.r.t }, g);
+      s("text", { class: d.i === 0 ? "bx-n1" : d.r.t === S.one ? "lx-tx-1" : d.i < 8 ? "lx-tx-2" : "lx-tx-3", x: f1(at[4] === "middle" ? d.x : at[4] === "start" ? at[0] : at[2]), y: f1((at[1] + at[3]) / 2 + 4), "text-anchor": at[4], text: said }, g);
     }
     el.poAt = (px, py) => { let best = null; for (const d of dots) { const q = Math.hypot(d.x - px, d.y - py); if (q < 26 && (!best || q < best.q)) best = { q, d }; } return best ? best.d.r : null; };
   }
@@ -121,7 +121,7 @@
     return (el, W, H) => {
       const svg = L.svgIn(el, W, H, ""), g = s("g", null, svg), gl = 40, two = d.days.length > 1, low = two ? clamp(H * 0.4, 74, 190) : 0, base = H - low - (two ? 24 : 16);
       if (d.fails.length) {
-        const n = d.fails.length, day = (q) => Date.parse(q + "T00:00:00Z") / 864e5, from = day(d.fails[0][0]), span = Math.max(1, day(d.fails[n - 1][0]) - from), step = (W - gl - 46) / (span + 1), X = (i) => gl + (day(d.fails[i][0]) - from + 0.5) * step, top = Math.max(1, ...d.fails.map((r) => r[1])), Y = (v) => 14 + (1 - v / top) * (base - 16), px = d.fails.map((r) => (r[2] > 0 ? r[2] / 100 : null)), ks = px.filter(known), lo = Math.min(...ks), hi = Math.max(...ks), P = (v) => 20 + (hi - v) / ((hi - lo) || 1) * (base - 40);
+        const n = d.fails.length, day = (q) => Date.parse(q + "T00:00:00Z") / 864e5, from = day(d.fails[0][0]), span = Math.max(1, day(d.fails[n - 1][0]) - from), step = (W - gl - 46) / (span + 1), X = (i) => gl + (day(d.fails[i][0]) - from + 0.5) * step, top = Math.max(1, ...d.fails.map((r) => r[1])), Y = (v) => 24 + (1 - v / top) * (base - 26), px = d.fails.map((r) => (r[2] > 0 ? r[2] / 100 : null)), ks = px.filter(known), lo = Math.min(...ks), hi = Math.max(...ks), P = (v) => 28 + (hi - v) / ((hi - lo) || 1) * (base - 48);
         for (const v of B.ticks(0, top, 2).at) { const y = Math.round(Y(v)) + 0.5; s("path", { class: v ? "lx-hair" : "lx-ref", d: `M${gl} ${y}H${W - 46}` }, g); s("text", { class: "lx-tx-3", x: gl - 8, y: y + 4, "text-anchor": "end", text: v ? F.num(v) : "0" }, g); }
         s("text", { class: "lx-tx-3", x: gl, y: 9, text: "Shares failed by settlement day; the line is the price" }, g);
         d.fails.forEach((r, i) => beam(g, `M${f1(X(i))} ${f1(base)}V${f1(Math.min(base - 1, Y(r[1])))}`, { tone: "white", w: clamp(step * 0.6, 1.4, 7), k: 0, a: 0.28 + 0.72 * r[1] / top, cap: "butt" }));
@@ -181,10 +181,10 @@
       host.replaceChildren(one.facts, one.plot, one.note);
     }
     const d = got && got !== "wait" && got !== "bad" ? got : null, last = d && d.fails.length ? d.fails[d.fails.length - 1] : null, days = d ? d.days : [], day = days[days.length - 1], ten = days.length ? days.reduce((q, x) => q + x[1], 0) / days.reduce((q, x) => q + x[2], 0) : null, bought = d ? d.ins.reduce((q, r) => q + (r[1] || 0), 0) : null, gone = d ? d.ins.reduce((q, r) => q + (r[2] || 0), 0) : null;
-    const none = got === "bad" ? "Its history could not be read just now" : got === "wait" || !got ? "Reading its history" : "Not read for this name yet";
+    const under = a.length ? Math.min(...a.map((r) => r.share).filter(known)) : null, none = got === "bad" ? "Its history could not be read just now" : got === "wait" || !got ? "Reading its history" : "Not read for this name yet";
     L.facts(one.facts, [
       { k: "Failed", v: f ? F.num(f.q) : last ? F.num(last[1]) : null, why: f ? "Settled " + F.day(f.date) : last ? "Settled " + F.day(last[0]) : none },
-      { k: "Of a day", v: f && known(f.share) ? F.pct(f.share, 1) : null, why: f ? null : "Not among the " + NAMES + " largest" },
+      { k: "Of a day", v: f && known(f.share) ? F.pct(f.share, 1) : last && under !== null ? "<" + F.pct(under, 1) : null, why: f ? null : last && under !== null ? "Smaller than the " + a.length + " largest" : none },
       { k: "Sold short", v: day ? F.pct(day[1] / day[2], 0) : v ? F.pct(v.ratio, 0) : null, why: day ? "Of volume on " + F.day(day[0]) : v ? null : none },
       { k: "Ten days", v: ten !== null ? F.pct(ten, 0) : v && known(v.ratio10) ? F.pct(v.ratio10, 0) : null, why: ten !== null || v ? null : none },
       { k: "Insiders bought", v: d && d.ins.length ? F.int(bought) : null, why: d && d.ins.length ? "Since " + F.day(d.ins[d.ins.length - 1][0]) : none },

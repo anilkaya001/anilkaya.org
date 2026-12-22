@@ -105,6 +105,9 @@
 @media (min-width: 900px) {
   :is(.fl-panel[data-alone], .fl:not([data-one]) .fl-panel[data-view="routing"]) > .fl-mod:has(.fl-state:not([data-code="loading"])) { align-self: start; }
 }
+@media (min-width: 1200px) and (max-height: 859.98px) {
+  .fl-pick .fl-words { display: none; }
+}
 @media (min-width: 900px) and (max-width: 1199.98px) {
   .flows-body[data-flows-page="flowlab"] .flows-main { min-height: 764px; }
   .fl-title { min-height: 32px; margin-bottom: 8px; }
@@ -150,6 +153,7 @@
   .fl-sel { flex: 1; }
   .fl-sel select { width: 100%; max-width: none; height: 44px; font-size: 16px; }
   .fl-meter { grid-template-columns: 124px minmax(0, 1fr) 58px; }
+  .fl-body, .fl-half { flex: none; }
   .fl-half .fl-plot { flex: none; height: 96px; }
   .fl-tall { height: 220px; }
 }

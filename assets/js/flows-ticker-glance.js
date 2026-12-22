@@ -1548,6 +1548,6 @@
     };
   }
 
-  const glance = Object.freeze({ mount, model: Object.assign(model, { layout, cluster, cards, readout, describe, claims: claimsOf, evidence, evidenceOf: (layer) => EVIDENCE[layer] || null, stepsFor, expiries: expiryModel, liveColumn, LIVE_GAMMA, levels: levelsOf, defaultExpiry, skew: skewOf, smileAt, railReading, miniRail, quant, pathClock }) });
+  const glance = Object.freeze({ mount, model: Object.assign(model, { layout, cluster, cards, readout, describe, claims: claimsOf, evidence, evidenceOf: (layer) => EVIDENCE[layer] || null, stepsFor, expiries: expiryModel, liveColumn, LIVE_GAMMA, levels: levelsOf, defaultExpiry, skew: skewOf, smileAt, railReading, miniRail, strikeView, quant, pathClock }) });
   window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { tickerGlance: glance }));
 })();
