@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { launch } from "./lib/browser.mjs";
 import * as W from "./lib/member-render-world.mjs";
+import { scrollsAt } from "./lib/design2-audit.mjs";
 import { SCENARIOS } from "./lib/member-render-scenarios.mjs";
 import { loadMutated } from "./truth/mutants.mjs";
 import { T, ok, eq, killed } from "./lib/member-batteries.mjs";
@@ -57,7 +58,7 @@ const overlaps = (list) => {
 
 async function onescreen(slug) {
   for (const [w, h] of W.VIEWPORTS) {
-    const mobile = w <= 430;
+    const mobile = w <= 430, column = mobile || scrollsAt(slug, w);
     const baseline = await W.open(browser, slug, { w, h, mobile, shell: false, state: W.fakeMe({}) });
     let base;
     let before;
@@ -78,7 +79,7 @@ async function onescreen(slug) {
             await p.page.waitForTimeout(200);
           }
           const f = await W.fits(p.page);
-          ok(f.h && (mobile ? f.sh <= Math.max(before.sh, before.ih) + 1 : f.v), tag + ": " + (mobile ? "the member's buttons add no height to a phone's column and nothing moves sideways" : "the page does not scroll") + " (" + JSON.stringify({ ...f, before: before.sh }) + ")");
+          ok(f.h && (column ? f.sh <= Math.max(before.sh, before.ih) + 1 : f.v), tag + ": " + (column ? "the member's buttons add no height to a page that scrolls and nothing moves sideways" : "the page does not scroll") + " (" + JSON.stringify({ ...f, before: before.sh }) + ")");
           const geo = await measure(p.page, HEADERS[slug], menu);
           const own = geo.kids.filter((k) => k.mine);
           const rest = { ...geo, kids: geo.kids.filter((k) => !k.mine) };
