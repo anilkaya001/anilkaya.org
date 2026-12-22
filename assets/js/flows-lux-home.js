@@ -20,15 +20,16 @@
 
   const nth = (n) => n + (n % 100 > 10 && n % 100 < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
 
-  function placeNames(points, W, H, wide, tall, taken = []) {
+  function placeNames(points, W, H, wide, tall, taken = [], dots = []) {
     const out = [], boxes = taken.slice();
     const free = (b) => b.x >= 1 && b.y >= 1 && b.x + b.w <= W - 1 && b.y + b.h <= H - 1 && boxes.every((q) => b.x + b.w <= q.x || q.x + q.w <= b.x || b.y + b.h <= q.y || q.y + q.h <= b.y);
+    const over = (b) => dots.reduce((n, d) => n + (d.x > b.x - 2 && d.x < b.x + b.w + 2 && d.y > b.y - 1 && d.y < b.y + b.h + 1 ? 1 : 0), 0);
     for (const p of points) {
       const w = wide(p), spots = [[5, -tall / 2], [-w - 5, -tall / 2], [-w / 2, -tall - 4], [-w / 2, 4], [5, -tall - 1], [-w - 5, -tall - 1], [5, 1], [-w - 5, 1], [9, -tall - 6], [-w - 9, -tall - 6], [9, 7], [-w - 9, 7]];
-      const spot = spots.map(([dx, dy]) => ({ x: p.x + dx, y: p.y + dy, w, h: tall })).find(free);
+      const spot = spots.map(([dx, dy]) => ({ x: p.x + dx, y: p.y + dy, w, h: tall })).filter(free).map((b, i) => ({ b, i, n: over(b) })).sort((a, b) => a.n - b.n || a.i - b.i)[0];
       if (!spot) continue;
-      boxes.push(spot);
-      out.push({ p, ...spot });
+      boxes.push(spot.b);
+      out.push({ p, ...spot.b });
     }
     return out;
   }
@@ -40,6 +41,7 @@
     const about = row.major === true || (Array.isArray(row.tickers) && row.tickers.some((t) => names.has(t)));
     return !WIRES.includes(sourceKey(row.source)) ? (about ? 0 : 1) : NOTICE.test(row.headline) ? 4 : about ? 2 : 3;
   }
+  const credit = (text) => { const m = /^(.*\S)(\s[-\u2013\u2014]\s\S.{0,23})$/.exec(text); return m && m[2].trim().split(/\s+/).length <= 4 ? [m[1], m[2]] : [text, ""]; };
   const tidy = (text) => String(text).replace(/\s+/g, " ").replace(/(?:\s+(?:https?:\/\/|www\.)\S*)+$/i, "").replace(/\s+[-\u2013\u2014|:]+$/, "").trim() || String(text).trim();
   const opening = (text) => String(text).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(" ").slice(0, 5).join(" ");
   function newsPick(rows, names, most) {
@@ -50,7 +52,7 @@
       .map((x, i) => ({ r: x.r, i, tier: newsTier(x.r, names) })).sort((a, b) => a.tier - b.tier || a.i - b.i).slice(0, most).sort((a, b) => a.i - b.i);
   }
 
-  const pure = Object.freeze({ spreadOut, standing, nth, placeNames, newsTier, newsPick, tidy, WIRES, NOTICE });
+  const pure = Object.freeze({ spreadOut, standing, nth, placeNames, newsTier, newsPick, tidy, credit, WIRES, NOTICE });
   if (typeof document === "undefined") { globalThis.__LuxHomeTest = pure; return; }
 
   const UI = window.FlowsUI, L = UI && UI.lux, T = UI && UI.luxTable;
@@ -63,6 +65,7 @@
   const pct = (v, dp = 2) => F.pct(v, dp, true);
   const nameHref = (t) => "/flows/ticker/?t=" + encodeURIComponent(t) + "&s=signal&from=overview";
   const roomy = () => innerWidth >= 2000 && innerHeight >= 1100;
+  const inset = () => (roomy() ? 16 : 14);
   const phone = () => $("hmStage").dataset.fit === "s";
   const inSheet = (id) => Boolean($(id) && $(id).hasAttribute("data-sheet"));
   const mark = (t, size) => { const A = window.FlowsUI.asset; return A && A.mark ? A.mark(t, { size }) : null; };
@@ -80,9 +83,9 @@
     const n = $(id + "M"), have = parts.filter(Boolean);
     if (!n) return;
     n.toggleAttribute("data-bare", !have.length);
-    n.replaceChildren(...(have.length ? have.map((p) => (typeof p === "string" ? h("span", null, p) : p)) : [UI.glyph("info")]));
-    const said = n.textContent.trim();
-    n.setAttribute("aria-label", "About " + $(id + "T").textContent.trim() + (said ? ", " + [...n.children].map((c) => c.textContent).join(", ") : ""));
+    const nodes = have.map((p) => (typeof p === "string" ? h("span", null, p) : p)), said = nodes.map((c) => c.textContent).join(", ");
+    n.replaceChildren(...(nodes.length ? nodes.reverse() : [UI.glyph("info")]));
+    n.setAttribute("aria-label", "About " + $(id + "T").textContent.trim() + (said ? ", " + said : ""));
   }
   function define(id, build) {
     const m = $(id + "M");
@@ -120,7 +123,8 @@
     const near = (e) => { keys = false; show(host.hxScrub.near(e.clientX - host.getBoundingClientRect().left)); };
     host.addEventListener("pointermove", near);
     host.addEventListener("pointerdown", near);
-    host.addEventListener("pointerleave", () => show(-1));
+    host.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") show(-1); });
+    document.addEventListener("pointerdown", (e) => { if (at >= 0 && !host.contains(e.target)) show(-1); }, { passive: true });
     host.addEventListener("blur", () => show(-1));
     host.addEventListener("keydown", (e) => {
       const n = host.hxScrub.n, to = e.key === "ArrowRight" ? (at < 0 ? n - 1 : Math.min(n - 1, at + 1)) : e.key === "ArrowLeft" ? (at < 0 ? n - 1 : Math.max(0, at - 1)) : e.key === "Home" ? 0 : e.key === "End" ? n - 1 : null;
@@ -130,8 +134,10 @@
   }
   const nearest = (xs) => (x) => { let k = 0; for (let i = 1; i < xs.length; i++) if (Math.abs(xs[i] - x) < Math.abs(xs[k] - x)) k = i; return k; };
   function reading(id, nodes, spoken) {
-    const n = $(id + "R"), head = n && n.closest(".ui-mod-h");
-    if (!n) return;
+    const head = $(id).querySelector(".ui-mod-h");
+    let n = $(id + "R");
+    if (!n && !nodes) return;
+    if (!n) head.prepend(n = h("span", { class: "hx-read", id: id + "R", role: "status" }));
     n.setAttribute("aria-live", spoken ? "polite" : "off");
     head.toggleAttribute("data-read", Boolean(nodes));
     n.replaceChildren(...(nodes || []));
@@ -276,7 +282,7 @@
 
   function session(el, W, H) {
     const t = TD.t, n = t.t.length, axis = t.t.map((x) => F.axis(x, t.session)), timed = axis.every((x, i) => x !== null && (!i || x > axis[i - 1])), mins = timed ? axis : t.t.map((_, i) => i);
-    const t0 = timed ? Math.min(mins[0], F.open(t.session) ?? mins[0]) : 0, t1 = Math.max(mins[n - 1], t0 + (timed ? 45 : 1)), gut = W >= 640 ? 116 : W < 400 ? 92 : 96, x0 = 14, x1 = W - gut;
+    const t0 = timed ? Math.min(mins[0], F.open(t.session) ?? mins[0]) : 0, t1 = Math.max(mins[n - 1], t0 + (timed ? 45 : 1)), gut = W >= 640 ? 116 : W < 400 ? 98 : 96, x0 = inset(), x1 = W - gut;
     const X = (m) => x0 + (m - t0) / (t1 - t0) * (x1 - x0), xs = mins.map(X), q = H >= 96 ? indexPath(t) : null, qh = q ? clamp(Math.round((H - 18) * 0.26), 24, 78) : 0;
     const all = nums(t.net).concat(nums(t.call), nums(t.put), 0), hi = Math.max(...all), lo = Math.min(...all), top = qh ? qh + 10 : 8, bottom = H - 24;
     const Y = (v) => (v === null ? null : top + (hi - v) / ((hi - lo) || 1) * (bottom - top)), net = lastOf(t.net), tone = toneOf(net);
@@ -328,14 +334,14 @@
     scrub(el, {
       n, near: nearest(xs), read: (nodes, spoken) => reading("hmHero", nodes, spoken),
       at: (i) => ({ x: xs[i], top: 2, bottom: H - 19, dots: [{ y: Y(isNum(t.net[i])), tone }, { y: q ? qy(q[i]) : null, tone: "white" }],
-        nodes: [h("time", null, F.time(t.t[i], false)), says("net", usdS(t.net[i]), toneOf(t.net[i])), says("calls", usdS(t.call[i])), says("puts", usdS(t.put[i])), q && q[i] !== null ? says("QQQ", F.px(q[i])) : null].filter(Boolean) }),
+        nodes: [h("time", null, F.time(t.t[i], false)), says("net", usdS(t.net[i]), toneOf(t.net[i])), q && q[i] !== null ? says("QQQ", F.px(q[i])) : null, says("calls", usdS(t.call[i])), says("puts", usdS(t.put[i]))].filter(Boolean) }),
     });
   }
 
   function year(el, W, H) {
     const t = TD.t, now = t ? lastOf(t.net) : null, led = TD.led.rows, run = t && t.session && now !== null && t.session > led[led.length - 1].d;
     const days = run ? led.concat({ d: t.session, net: now, close: null, run: true }) : led, cur = days[days.length - 1];
-    const both = TD.both, gut = W >= 640 ? 116 : W < 400 ? 92 : 96, x0 = 14, x1 = W - gut, pitch = Math.max(2, (x1 - x0) / days.length), shown = days.slice(-Math.floor((x1 - x0) / pitch)), n = shown.length, bw = pitch >= 5 ? 3 : pitch >= 2.8 ? 2 : 1;
+    const both = TD.both, gut = W >= 640 ? 116 : W < 400 ? 98 : 96, x0 = inset(), x1 = W - gut, pitch = Math.max(2, (x1 - x0) / days.length), shown = days.slice(-Math.floor((x1 - x0) / pitch)), n = shown.length, bw = pitch >= 5 ? 3 : pitch >= 2.8 ? 2 : 1;
     const x = (i) => Math.round(x1 - (n - i) * pitch), nets = days.map((d) => d.net), hi = Math.max(0, ...nets), lo = Math.min(0, ...nets), foot = 22;
     const closes = shown.map((d) => d.close), two = !both && nums(closes).length > 2 && H > 120, cut = two ? Math.round((H - foot) * 0.5) : 0, top = two ? cut + 8 : 6, bottom = H - foot;
     const Y = (v) => top + (hi - v) / ((hi - lo) || 1) * (bottom - top), zero = Math.round(Y(0)) + 0.5;
@@ -395,9 +401,9 @@
     if (!d) { d = h("span", { class: "lx-plot hm-kpi-i", "data-kpi-i": key }); x = h("span", { class: "hm-kpi-x" }); b.append(d, x); }
     return { d, x };
   }
-  const words = (x, a, b, slim) => {
+  const words = (x, wide, main, slim) => {
     const on = x.parentNode.querySelector(".hm-kpi-s");
-    x.replaceChildren(h("span", { class: "is-a" }, a || ""), h("span", { class: "is-b" }, b || ""), h("span", { class: "is-c" }, slim || a || ""), h("span", { class: "hx-day" }, on ? on.textContent.trim() : ""));
+    x.replaceChildren(h("span", { class: "is-wide" }, main && wide ? wide : ""), h("span", { class: "is-main" }, main || wide || ""), h("span", { class: "is-slim" }, slim || main || wide || ""), h("span", { class: "hx-day" }, on ? on.textContent.trim() : ""));
   };
 
   function kpis(o) {
@@ -414,7 +420,7 @@
     }
     if (o.bull !== null && o.bear !== null) {
       if (tilts.length) spectrum(br.d, tilts, { label: "Every screened name by net over gross premium, most sold first" });
-      words(br.x, o.bull + o.bear > 0 ? F.pct(o.bull / (o.bull + o.bear), 0) + " bought" : "", o.flat ? F.int(o.flat) + " level" : "", o.bull + "/" + o.bear);
+      words(br.x, o.flat ? F.int(o.flat) + " level" : "", o.bull + o.bear > 0 ? F.pct(o.bull / (o.bull + o.bear), 0) + " bought" : "", o.bull + "/" + o.bear);
     }
     if (o.pc && isNum(o.pc.now) !== null) {
       const { now, mean, sd, z, run } = o.pc, seen = nums(run).concat(nums([now, mean]));
@@ -565,7 +571,7 @@
     const say = SE.by === 0 ? (v, tight) => F.signed(v / 1e6, tight || Math.abs(v) >= 9.95e7 ? 0 : 1) : SE.by === 2 ? (v) => F.signed(v / 1e3) : (v, tight) => pct(v, tight || Math.abs(v) >= 0.0995 ? 0 : 1);
     const long = SE.by === 0 ? usdS : SE.by === 2 ? (v) => F.int(v, true) + " contracts" : (v) => pct(v, 1);
     if (host.querySelector(".hx-none")) host.replaceChildren();
-    stage(host, (el, W, H) => ((W - 28) / rows.length < 26 && (H - 8) / rows.length >= 12.4 ? ladder : waterline)(el, W, H, rows, say, long, SE.by === 0 ? usdS : null));
+    stage(host, (el, W, H) => ((H - 8) / rows.length >= (phone() ? 15 : (W - 28) / rows.length < 26 ? 12.4 : Infinity) ? ladder : waterline)(el, W, H, rows, say, long, SE.by === 0 ? usdS : null));
     meta("hmLean", SECT[SE.by][1] || null, SE.by === 0 ? day(b.session) : day(p && p.sessionDate), SE.by === 0 ? late(b) : null);
   }
 
@@ -585,8 +591,8 @@
       const cy = pitch * (i + 0.5), g = s("g", null, svg), tone = toneOf(r.v), k = Math.abs(r.v) / top;
       s("title", { text: sectorTitle(r, long) }, g);
       s("rect", { x: 0, y: f1(cy - pitch / 2), width: W, height: f1(pitch), fill: "transparent" }, g);
-      s("text", { class: "lx-tx-2", x: 14, y: f1(cy + 4), text: r.name }, g);
-      s("text", { class: "lx-tx-" + (r.v === null ? "3" : tone === "flat" ? "2" : tone), x: W - 14, y: f1(cy + 4), "text-anchor": "end", text: r.v === null ? DASH : unit ? unit(r.v) : say(r.v) }, g);
+      s("text", { class: "lx-tx-2", x: inset(), y: f1(cy + 4), text: r.name }, g);
+      s("text", { class: "lx-tx-" + (r.v === null ? "3" : tone === "flat" ? "2" : tone), x: W - inset(), y: f1(cy + 4), "text-anchor": "end", text: r.v === null ? DASH : unit ? unit(r.v) : say(r.v) }, g);
       if (r.v === null) return;
       const at = zero + r.v * per, tall = Math.min(8, pitch - 5);
       if (Math.abs(at - zero) > 1.5) s("rect", { x: f1(Math.min(at, zero)), y: f1(cy - tall / 2), width: f1(Math.abs(at - zero)), height: f1(tall), fill: glow(svg, tone, k, r.v, 0) }, g);
@@ -596,11 +602,11 @@
 
   function waterline(el, W, H, rows, say, long) {
     const have = rows.filter((r) => r.v !== null), svg = svgIn(el, W, H, sectorSaid(rows, long));
-    const n = rows.length, inset = 14, pitch = (W - 2 * inset) / n, wide = pitch >= 60, tight = pitch < 29, bw = Math.min(wide ? 38 : 24, pitch * 0.64), hi = Math.max(0, ...have.map((r) => r.v)), lo = Math.min(0, ...have.map((r) => r.v)), top = Math.max(hi, -lo) || 1;
+    const n = rows.length, x0 = inset(), pitch = (W - 2 * x0) / n, wide = pitch >= 60, tight = pitch < 29, bw = Math.min(wide ? 38 : 24, pitch * 0.64), hi = Math.max(0, ...have.map((r) => r.v)), lo = Math.min(0, ...have.map((r) => r.v)), top = Math.max(hi, -lo) || 1;
     const y0 = hi > 0 ? 15 : 4, y1 = H - 20 - (lo < 0 ? 15 : 2), zero = Math.round(y0 + hi / ((hi - lo) || 1) * (y1 - y0)) + 0.5, per = (y1 - y0) / ((hi - lo) || 1);
-    s("path", { class: "lx-rule-l", d: `M${inset} ${zero}H${W - inset}` }, svg);
+    s("path", { class: "lx-rule-l", d: `M${x0} ${zero}H${W - x0}` }, svg);
     rows.forEach((r, i) => {
-      const cx = inset + pitch * (i + 0.5), g = s("g", null, svg);
+      const cx = x0 + pitch * (i + 0.5), g = s("g", null, svg);
       s("title", { text: sectorTitle(r, long) }, g);
       s("rect", { x: f1(cx - pitch / 2), y: 0, width: f1(pitch), height: H, fill: "transparent" }, g);
       s("text", { class: "lx-tx-3", x: f1(cx), y: H - 6, "text-anchor": "middle", text: wide ? r.name : r.etf || r.name.slice(0, 4) }, g);
@@ -632,7 +638,7 @@
     head.lastChild.replaceChildren(...[says(top.t + " 30d", ""), rv === null ? null : says("RV", F.pct(rv, 1)), rank === null ? null : says("rank", F.px(rank, 0))].filter(Boolean));
     stage(plot, (el, W, H) => {
       const svg = svgIn(el, W, H, rows.map((r) => r.t + " implied volatility " + F.pct(r.p[0][1], 1) + " at " + r.p[0][0] + " day, " + F.pct(r.p[r.p.length - 1][1], 1) + " at a year").join("; "));
-      const roomyEnds = W >= 230, all = rows.flatMap((r) => r.p.map((p) => p[1])), lo = Math.min(...all), hi = Math.max(...all), x0 = 14, x1 = W - (roomyEnds ? 78 : 42), y0 = 8, y1 = H - 24;
+      const roomyEnds = W >= 230, all = rows.flatMap((r) => r.p.map((p) => p[1])), lo = Math.min(...all), hi = Math.max(...all), x0 = inset(), x1 = W - (roomyEnds ? 78 : 42), y0 = 8, y1 = H - 24;
       const X = (d) => x0 + (Math.log(d + 2) - Math.log(3)) / (Math.log(367) - Math.log(3)) * (x1 - x0), Y = (v) => y1 - (v - lo) / ((hi - lo) || 1) * (y1 - y0);
       for (const [d, t] of [[1, "1d"], [7, "7"], [30, "30"], [90, "90"], [365, "1y"]]) {
         s("path", { class: "lx-hair", d: `M${Math.round(X(d)) + 0.5} ${y0 - 4}V${H - 18}` }, svg);
@@ -648,6 +654,9 @@
         s("tspan", { class: g.r.k > 0.5 ? "lx-tx-1" : "lx-tx-2", text: g.r.t }, x);
         if (roomyEnds) s("tspan", { class: "lx-tx-3", text: " " + F.pct(g.r.p[g.r.p.length - 1][1], 1) }, x);
       }
+      const days = [...new Set(rows.flatMap((r) => r.p.map((p) => p[0])))].sort((a, b) => a - b), xs = days.map(X), on = (r, d) => { const p = r.p.find((q) => q[0] === d); return p ? p[1] : null; };
+      scrub(el, { n: days.length, near: nearest(xs), read: (nodes, spoken) => reading("hmVol", nodes, spoken),
+        at: (i) => ({ x: xs[i], top: y0 - 4, bottom: H - 18, dots: rows.map((r) => ({ y: on(r, days[i]) === null ? null : Y(on(r, days[i])), tone: r.tone })), nodes: [h("time", null, days[i] === 365 ? "1y" : days[i] + "d"), ...rows.map((r) => says(r.t, F.pct(on(r, days[i]), 1)))] }) });
     });
     meta("hmVol", idx ? day(live.session) : day(night && night.sessionDate), idx ? late(live) : null);
   }
@@ -701,12 +710,41 @@
       point(g, X(p.was), Y(p.now), { tone: p.now > 0 ? "up" : "down", r: named.includes(p) ? 2 : 1.3, k: named.includes(p) ? 1 : clamp(Math.abs(p.now - p.was) / 160, 0.1, 0.7) });
     }
     const spots = named.map((p) => ({ p, x: X(p.was), y: Y(p.now) }));
-    const placed = { names: placeNames(spots, W, H, (q) => q.p.t.length * 7 + 3, 12, spots.map((q) => ({ x: q.x - 3, y: q.y - 3, w: 6, h: 6 }))), axis: [] };
+    const placed = { names: placeNames(spots, W, H, (q) => q.p.t.length * 7 + 3, 12, spots.map((q) => ({ x: q.x - 3, y: q.y - 3, w: 6, h: 6 })), flips.map((p) => ({ x: X(p.was), y: Y(p.now) }))), axis: [] };
     const clear = (b) => placed.names.every((q) => b.x + b.w <= q.x || q.x + q.w <= b.x || b.y + b.h <= q.y || q.y + q.h <= b.y);
     if (clear({ x: W - 42, y: H - 14, w: 42, h: 14 })) placed.axis.push({ x: W - 4, y: H - 5, end: true, text: "before" });
     if (clear({ x: zx, y: 0, w: 30, h: 14 })) placed.axis.push({ x: zx + 5, y: 12, text: "now" });
     for (const b of placed.names) s("text", { class: "lx-tx-1", x: f1(b.x + 1.5), y: f1(b.y + 10), text: b.p.p.t }, svg);
     for (const a of placed.axis) s("text", { class: "lx-tx-3", x: a.x, y: a.y, "text-anchor": a.end ? "end" : "start", text: a.text }, svg);
+    aim(el, pts.map((p) => ({ p, x: X(p.was), y: Y(p.now) })));
+  }
+  function aim(host, spots) {
+    const held = host.hxAim;
+    host.hxAim = spots;
+    if (held) return;
+    let on = null;
+    const show = (q) => {
+      if (q === on) return;
+      on = q;
+      const was = host.querySelector(".hx-cross");
+      if (was) was.remove();
+      host.toggleAttribute("data-on", Boolean(q));
+      if (!q) { reading("hmChg", null); return; }
+      const svg = svgIn(host, host.clientWidth, host.clientHeight, "");
+      svg.classList.add("hx-cross");
+      s("circle", { class: "lx-rule-r", cx: f1(q.x), cy: f1(q.y), r: 6 }, svg);
+      reading("hmChg", [h("time", null, q.p.t), says("", fmtSigned(q.p.was)), says("to", fmtSigned(q.p.now), toneOf(q.p.now))]);
+    };
+    const find = (e) => {
+      const b = host.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top, far = e.pointerType === "mouse" ? 15 : 26;
+      let best = null, at = far * far;
+      for (const q of host.hxAim) { const d = (q.x - x) ** 2 + (q.y - y) ** 2; if (d < at) { at = d; best = q; } }
+      return best;
+    };
+    host.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") show(find(e)); });
+    host.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") show(null); });
+    host.addEventListener("click", (e) => { const q = find(e); if (q && q === on) { location.href = nameHref(q.p.t); return; } show(q); });
+    document.addEventListener("pointerdown", (e) => { if (on && !host.contains(e.target)) show(null); }, { passive: true });
   }
 
   const EV = { today: null, slim: null };
@@ -770,7 +808,8 @@
   function newsRow({ r, tier }) {
     const kind = KIND[tier], wire2 = KIND_SAID[kind];
     const names = K.FOCUS.names || new Set(), t = list(r.tickers).find((x) => names.has(x)) || list(r.tickers)[0] || null, at = known(r.createdAtMs) ? r.createdAtMs : null;
-    const inside = [h("span", { class: "hx-n-a" }, at === null ? DASH : h("time", { datetime: new Date(at).toISOString(), title: F.time(at) }, ago(at))), h("span", { class: "hx-n-h", title: r.headline }, tidy(r.headline)), wire2 ? h("small", { class: "hx-n-s" }, wire2) : null, t ? h("span", { class: "hx-n-m", title: t }, mark(t, 20) || h("b", null, t)) : null];
+    const [line, from] = credit(tidy(r.headline));
+    const inside = [h("span", { class: "hx-n-a" }, at === null ? DASH : h("time", { datetime: new Date(at).toISOString(), title: F.time(at) }, ago(at))), h("span", { class: "hx-n-h", title: r.headline }, line, from ? h("span", { class: "hx-n-f" }, from) : null), wire2 ? h("small", { class: "hx-n-s" }, wire2) : null, t ? h("span", { class: "hx-n-m", title: t }, mark(t, 20) || h("b", null, t)) : null];
     return h("li", { "data-kind": kind }, t ? h("a", { class: "hx-n", href: nameHref(t) }, inside) : h("div", { class: "hx-n" }, inside));
   }
   function news() {
