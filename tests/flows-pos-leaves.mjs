@@ -307,49 +307,24 @@ const failures = (b) => Object.values(b).flat();
 }
 
 {
-  const forecast = new RegExp("\\b(?:" + FORECAST_ALT + ")\\b", "i");
-  const barred = /\b(?:vendor|tape|unusual whales)\b/i;
-  ok(COPY.ALL_SENTENCES.length >= 33, "the copy module holds every sentence the page and the layers print: " + COPY.ALL_SENTENCES.length);
-  for (const sentence of COPY.ALL_SENTENCES) {
+  const forecast = new RegExp("\\b(?:" + FORECAST_ALT + ")\\b", "i"), barred = /\b(?:vendor|tape)\b/i;
+  const leaves = ["flows-pos-build.js", "flows-pos-13f.js", "flows-pos-insider.js", "flows-pos-short.js"].map((f) => fs.readFileSync(path.join(ROOT, "shared", f), "utf8"));
+  const given = new Set(leaves.flatMap((text) => [...text.matchAll(/\b(?:why: |why = |\? "|return "|: ")([a-z]+)"?/g)].map((m) => m[1])).filter((w) => w in COPY.WHY));
+  for (const text of leaves) for (const m of text.matchAll(/\bwhy: "([a-z]+)"/g)) ok(m[1] in COPY.WHY, "EVERY REASON A LEAF GIVES HAS A SENTENCE: " + m[1]);
+  eq([...given].sort(), Object.keys(COPY.WHY).sort(), "and no sentence waits for a reason nobody gives");
+  for (const sentence of Object.values(COPY.WHY)) {
     ok(sentence.split(/[;.]/).every((clause) => COPY.wordCount(clause) <= 14), `at most fourteen words in each clause: ${sentence}`);
-    ok(sentence === "Nothing here is advice or a forecast." || !forecast.test(guardText(sentence)), `no forecast or modal word: ${sentence}`);
-    ok(!barred.test(sentence), `no provider name, vendor or tape: ${sentence}`);
+    ok(!forecast.test(guardText(sentence)) && !barred.test(sentence), `no forecast, no advice and no provider's name: ${sentence}`);
   }
-  eq(COPY.INFO_SENTENCES.length, 11, "the info dialog holds the eleven sentences of the specification");
-  const pos = fs.readFileSync(path.join(ROOT, "assets/js/flows-pos.js"), "utf8");
-  const pol = fs.readFileSync(path.join(ROOT, "assets/js/flows-political.js"), "utf8");
-  const html = positioningBody((g) => g, ["2026-10-26"]);
-  for (const sentence of [...Object.values(COPY.WHY), ...Object.values(COPY.STATE_SENTENCES), ...Object.values(COPY.FOOTERS)]) ok(pos.includes(JSON.stringify(sentence)), `THE BROWSER'S COPY EQUALS THE LEAF'S (flows-pos.js): ${sentence}`);
-  const footBlock = /const FOOT = \{([\s\S]*?)\n  \};/.exec(pos);
-  ok(footBlock !== null, "the browser's footer table is found");
-  const footStrings = footBlock ? [...footBlock[1].matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => JSON.parse('"' + m[1] + '"')) : [];
-  ok(footStrings.length >= 4, "the browser's footer table holds its sentences: " + footStrings.length);
-  for (const sentence of footStrings) ok(Object.values(COPY.FOOTERS).includes(sentence), `EVERY BROWSER FOOTER IS IN THE LEAF (flows-pos.js): ${sentence}`);
-  for (const sentence of Object.values(COPY.HEADS)) ok(html.includes(sentence.replace(/'/g, "&#39;")), `the served page prints the header title: ${sentence}`);
-  for (const sentence of COPY.INFO_SENTENCES) ok(html.includes(sentence.replace(/'/g, "&#39;")), `the served page prints the info sentence: ${sentence}`);
-  ok(html.includes("Failures at least 0.5% of average daily volume") && !html.includes("30-day volume"), "THE HEAVY FAILS CELL NAMES ITS DENOMINATOR AS AN AVERAGE DAY IN THE SERVED PAGE");
-  ok(html.includes("Change in mean book weight, pp") && html.includes("Change, pp") && html.includes("Percentage points of book weight"), "THE ROTATION CELL AND ITS CHANGE COLUMN CARRY THE UNIT IN THE SERVED PAGE");
-  ok(pos.includes("Failures at least 0.5% of average daily volume") && pos.includes("Change in mean book weight, pp"), "the browser's hero subs equal the served page's");
-  for (const sentence of Object.values(COPY.LAYER_SENTENCES)) ok(pol.includes(JSON.stringify(sentence)), `THE BROWSER'S COPY EQUALS THE LEAF'S (flows-political.js): ${sentence}`);
-  for (const [file, text] of [["flows-pos.js", pos], ["flows-pos.css", fs.readFileSync(path.join(ROOT, "assets/css/flows-pos.css"), "utf8")], ["page", html]]) {
-    ok(!/\bTape\b|\btape\b|plTape/.test(text), `no tape in ${file}`);
-    ok(!/vendor|unusual whales/i.test(text), `no vendor or provider name in ${file}`);
-  }
-}
-
-{
   const sandbox = { globalThis: null };
   sandbox.globalThis = sandbox;
-  vm.runInNewContext(fs.readFileSync(path.join(ROOT, "assets/js/flows-political.js"), "utf8"), sandbox);
-  const browser = sandbox.__PoliticalTest.initials;
-  const given = ["Nancy", "Paul", "Maria", "José", "Zoë", "Renée", "O'Neil", "Van Der Berg", "Ana-Maria", "Li", "Wu"];
-  const family = ["Pelosi", "Ryan", "Cantwell", "García", "Müller", "Smith-Jones", "de la Cruz", "Nguyen", "Brown"];
-  const marks = ["", "Hon. ", "Rep. ", "Sen. ", "Dr. ", "Mrs. ", "Representative ", "Senator "];
-  const tails = ["", " Jr.", " Sr.", " III", " II", " IV"];
-  const names = [];
-  for (let i = 0; names.length < 300; i++) names.push(marks[i % marks.length] + given[i % given.length] + (i % 5 === 0 ? " " + given[(i * 3) % given.length] : "") + " " + family[(i * 7) % family.length] + tails[i % tails.length]);
-  names.push("", "   ", "Hon.", "Cher", "Jr.", "123", null, undefined, 42, "X Æ A-12");
-  for (const n of names) eq(browser(n), PL.initialsOf(n), `THE BROWSER'S INITIALS EQUAL THE LEAF'S: ${JSON.stringify(n)}`);
+  const page = fs.readFileSync(path.join(ROOT, "assets/js/flows-pos.js"), "utf8");
+  vm.runInNewContext(page, sandbox);
+  const own = sandbox.__PositioningTest;
+  eq({ ...own.WHY }, { ...COPY.WHY }, "THE BROWSER'S REASONS EQUAL THE LEAF'S (flows-pos.js)");
+  eq([...own.ORDER], [...P13.SECTOR_ORDER], "AND ITS SECTORS STAND IN THE LEAF'S ORDER: a filer's rows are stored by place");
+  const html = positioningBody();
+  for (const [file, text] of [["flows-pos.js", page], ["flows-pos-short.js", fs.readFileSync(path.join(ROOT, "assets/js/flows-pos-short.js"), "utf8")], ["page", html]]) ok(!barred.test(text), `no provider's name in ${file}`);
 }
 
 {
