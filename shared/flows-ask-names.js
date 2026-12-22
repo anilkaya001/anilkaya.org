@@ -130,24 +130,33 @@ export function nameLook(card, { ticker: t, price: asked = null, beside = false,
 
 const ownSaid = (own) => (own >= 100 ? "the highest of its year" : own <= 0 ? "the lowest of its year" : "above " + own + "% of its year");
 
-export function volLook(card, { ticker: t } = {}, { cardX = null, strips = null, universe = null, now = null } = {}) {
-  if (!card || !card.x || !card.x.vol) return volFromRow(t, universe, strips, now);
+export function volLook(card, { ticker: t, lead = null } = {}, { cardX = null, strips = null, universe = null, now = null } = {}) {
+  if (!card || !card.x || !card.x.vol) return volFromRow(t, universe, strips, now, lead);
   const v = card.x.vol, cone = cardX && cardX.cone && cardX.cone.status === "ok" && Array.isArray(cardX.cone.tenors) ? cardX.cone.tenors : [], at = str(card.generatedAt), P = card.panels || {}, pm = P.pricedMove && P.pricedMove.status === "ok" ? P.pricedMove : null;
   const iv = fin(v.iv30), own = yearShare(universe, t, fin(v.iv30Pct)), rv = fin(v.rv21), rvp = fin(v.rv21Pct) === null ? null : round(100 * v.rv21Pct, 0), model = pm && fin(pm.rvForwardGrade) >= 1 ? fin(pm.rvForward) : null, day = dayOf(card.sessionDate), n = ivNow(strips, t, day, now);
   if (iv === null) return nothing("No implied volatility is stored for " + t + ".");
   const tenors = cone.filter((x) => x && fin(x.days) !== null && fin(x.iv) !== null && fin(x.median) !== null)
     .map((x) => ({ d: x.days, iv: kept(x.iv), lo: kept(x.min), q1: kept(x.q1), md: kept(x.median), q3: kept(x.q3), hi: kept(x.max), p: fin(x.pct) === null ? null : round(x.pct * 100, 0) })).sort((a, b) => a.d - b.d);
-  return volSaid(t, { iv, own, rv, rvp, model, day, at, tenors, n, span: "Realised, 21 sessions", said: "the last 21 sessions", src: "card", stamp: stamped(card), old: past(day, now) });
+  return volSaid(t, { iv, own, rv, rvp, model, day, at, tenors, n, span: "Realised, 21 sessions", said: "the last 21 sessions", src: "card", stamp: stamped(card), old: past(day, now), lead });
 }
 
-function volFromRow(t, universe, strips, now) {
+function volFromRow(t, universe, strips, now, lead) {
   const row = rowOf(universe, t), iv = row ? row("iv30") : null;
   if (iv === null) return missing(t);
   const at = str(universe.generatedAt), day = dayOf(universe.sessionDate);
-  return volSaid(t, { iv, own: yearShare(universe, t, null), rv: row("rv20"), rvp: null, model: null, day, at, tenors: [], n: ivNow(strips, t, day, now), span: "Realised, a month", said: "the past month", src: "universe", stamp: { at, session: day, live: false }, old: past(day, now) });
+  return volSaid(t, { iv, own: yearShare(universe, t, null), rv: row("rv20"), rvp: null, model: null, day, at, tenors: [], n: ivNow(strips, t, day, now), span: "Realised, a month", said: "the past month", src: "universe", stamp: { at, session: day, live: false }, old: past(day, now), lead });
 }
 
-function volSaid(t, { iv, own, rv, rvp, model, day, at, tenors, n, span, said, src, stamp, old }) {
+function volLed(lead, t, { iv, own, rv, rvp, day, tenors, n, said, old, gap }) {
+  const on = shortDay(day), near = tenors[0], far = tenors[tenors.length - 1], then = old ? "On " + old + " " : "";
+  if (lead === "iv") return n ? t + "'s 30-day implied volatility is " + pct(n.v) + ". It was " + pct(iv) + " on " + on + (own === null ? "." : ", " + ownSaid(own) + ".") : t + "'s 30-day implied volatility " + (old ? "was " : "is ") + pct(iv) + (old ? " on " + old : "") + (own === null ? "." : ", " + ownSaid(own) + ".");
+  if (lead === "rv" && rv !== null) return t + " realised " + pct(rv) + " over " + said.replace("the last ", "").replace("past ", "") + " to " + on + (rvp === null ? "." : ", " + ownSaid(rvp) + ".");
+  if (lead === "vrp" && gap !== null) return then + t + (old ? " implied " : " implies ") + pct(iv) + " against " + pct(rv) + " realised: " + (Math.abs(gap) < 5e-4 ? "level." : points(Math.abs(gap)) + " points " + (gap > 0 ? "over." : "under."));
+  if (lead === "term" && near && far && near !== far) return then + t + (old ? " implied " : " implies ") + pct(near.iv) + " at " + near.d + " days, " + pct(far.iv) + " at " + far.d + ": " + (Math.abs(far.iv - near.iv) < 0.01 ? "about flat." : far.iv > near.iv ? "rising." : "falling.");
+  return null;
+}
+
+function volSaid(t, { iv, own, rv, rvp, model, day, at, tenors, n, span, said, src, stamp, old, lead = null }) {
   const gap = rv === null ? null : iv - rv, vs = model === null ? null : iv - model, word = richness(own, gap);
   const figures = [
     impliedFigure(iv, own, null, day),
@@ -164,7 +173,7 @@ function volSaid(t, { iv, own, rv, rvp, model, day, at, tenors, n, span, said, s
   if (near && far && near !== far) facts.push(fact("vol/" + t + "/term", t + "'s implied volatility runs from " + pct(near.iv) + " at " + near.d + " days to " + pct(far.iv) + " at " + far.d + " days.", "card-x", at, [t], [put(t, "iv" + near.d, pct(near.iv), "implied volatility at " + near.d + " days", { v: near.iv }), put(t, "iv" + far.d, pct(far.iv), "implied volatility at " + far.d + " days", { v: far.iv })]));
   const both = own === null ? null : gap === null ? ownSaid(own) : ownSaid(own) + ", " + (Math.abs(gap) < 5e-4 ? "level with realised" : points(Math.abs(gap)) + " points " + (gap > 0 ? "over" : "under") + " realised");
   return { facts, used: facts.length, view: envelope("vol", t + " implied volatility against its own year", { ...stamp, t, sub: tenors.length ? "By days to expiry, " + pct(near.iv, 0) + " to " + pct(far.iv, 0) : null, open: [["VOL", t], ["MAP", t]], figures, tenors, iv: kept(iv), rv: kept(rv), model: kept(model), now: n ? { v: kept(n.v), at: n.at } : null, word,
-    line: both === null ? t + "'s 30-day implied volatility was " + pct(iv) + " on " + shortDay(day) + "." : old ? t + "'s volatility was " + (word === null ? pct(iv) : word) + " on " + old + ". It stood " + (own <= 0 || own >= 100 ? "at " : "") + both + "." : t + "'s volatility is " + (word === null ? pct(iv) : word) + ": " + both + "." }) };
+    line: volLed(lead, t, { iv, own, rv, rvp, day, tenors, n, said, old, gap }) || (both === null ? t + "'s 30-day implied volatility was " + pct(iv) + " on " + shortDay(day) + "." : old ? t + "'s volatility was " + (word === null ? pct(iv) : word) + " on " + old + ". It stood " + (own <= 0 || own >= 100 ? "at " : "") + both + "." : t + "'s volatility is " + (word === null ? pct(iv) : word) + ": " + both + ".") }) };
 }
 
 export const engineAt = (card, day) => (card && card.engine && Array.isArray(card.engine.expiries) ? card.engine.expiries : []).find((e) => e && e.expiry === day) || null;

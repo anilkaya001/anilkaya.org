@@ -99,6 +99,9 @@ function nameRules(T) {
     check(near(fig(v, "vrp"), 0.4512 - 0.3345, 1e-12), "the gap is their difference");
     same(v.tenors.map((x) => [x.d, x.iv, x.lo, x.q1, x.md, x.q3, x.hi, x.p]), CARDX.cone.tenors.map((x) => [x.days, x.iv, x.min, x.q1, x.median, x.q3, x.max, Math.round(x.pct * 100)]), "each expiry stands against its own year");
     same(look({ name: "vol", ticker: A }, withCard({ ...CARD, panels: { ...CARD.panels, pricedMove: { ...CARD.panels.pricedMove, rvForwardGrade: 0 } } })).view.model, null, "a model reading of no grade is not shown");
+    const led = (lead, o = {}, t = A) => look({ name: "vol", ticker: t, lead }, DATA(o)).view.line, n0 = v.tenors[0], n1 = v.tenors[v.tenors.length - 1], one = (x) => (100 * x).toFixed(1) + "%", way = Math.abs(n1.iv - n0.iv) < 0.01 ? "about flat" : n1.iv > n0.iv ? "rising" : "falling", year = (n) => (n >= 100 ? "the highest of its year" : n <= 0 ? "the lowest of its year" : "above " + n + "% of its year"), rvAt = Math.round(100 * CARD.x.vol.rv21Pct);
+    same([led("iv"), led("iv", { now: NIGHT }), led("iv", { strips: LIVE }), led("vrp"), led("rv"), led("term"), led(null)], [A + "'s 30-day implied volatility was 45.1% on Dec 7, " + year(cell("ivp")) + ".", A + "'s 30-day implied volatility is 45.1%, " + year(cell("ivp")) + ".", A + "'s 30-day implied volatility is 30.0%. It was 45.1% on Dec 7, " + year(cell("ivp")) + ".", "On Dec 7 " + A + " implied 45.1% against 33.5% realised: 11.7 points over.", A + " realised 33.5% over 21 sessions to Dec 7, " + year(rvAt) + ".", "On Dec 7 " + A + " implied " + one(n0.iv) + " at " + n0.d + " days, " + one(n1.iv) + " at " + n1.d + ": " + way + ".", v.line], "THE VOLATILITY ASKED FOR IS THE ONE THAT LEADS: implied, its gap, realised or its term");
+    check(led("rv", { cards: new Map() }, B).startsWith(B + " realised " + one(cell("rv20", B)) + " over the month to Dec 7"), "a name with no card the same (" + led("rv", { cards: new Map() }, B) + ")");
     const l = look({ name: "vol", ticker: A }, DATA({ strips: LIVE }));
     same([l.view.now, l.view.iv, l.view.figures[0].value, l.view.figures[1].value, l.view.figures[1].note], [{ v: 0.3, at: new Date(NOW).toISOString() }, 0.4512, 0.4512, 0.3, "\u221215.1 points since"], "a live reading is carried beside the close, not in its place");
     check(l.facts.length === r.facts.length + 1 && placeOf(l, A + ".iv30.now").said === "30.0%" && placeOf(l, A + ".iv30").said === "45.1%", "and the model is told both, each under its own name");
@@ -130,6 +133,8 @@ function nameRules(T) {
     same(look({ name: "gamma", ticker: A }, withCard(W.card(A, { grid: false }))).view, undefined, "with no grid nothing is drawn");
     const asked = (level, c = CARD) => look({ name: "gamma", ticker: A, level }, withCard(c)).view.line, away = (k) => (100 * Math.abs(k / CARD.engine.spot - 1)).toFixed(1) + "% " + (k > CARD.engine.spot ? "above" : "below") + " the price.";
     same([asked("call"), asked("put"), asked("flip")], ["On Dec 7 " + A + "'s call wall stood at 225, " + away(225), "On Dec 7 " + A + "'s put wall stood at 200, " + away(200), "On Dec 7 " + A + "'s dealer gamma changed sign at " + KIT.price(CARD.zeroGamma) + ", " + away(CARD.zeroGamma)], "ASKED FOR ONE LEVEL THE SENTENCE LEADS WITH IT and how far it stands");
+    const bare = W.card(); bare.panels.levels.levels = bare.panels.levels.levels.filter((x) => x.kind !== "put_wall");
+    same([asked("all"), asked("all", bare)], [A + "'s walls on Dec 7: call 225, put 200; gamma flip " + KIT.price(CARD.zeroGamma) + ".", A + "'s walls on Dec 7: call 225; gamma flip " + KIT.price(CARD.zeroGamma) + "."], "asked for its levels they are all said in one line, and one that is not stored is left out");
     check(/^No max pain of SYA101 is printed: too little expires/.test(asked("pain", thin)), "a level that is not printed says why (" + asked("pain", thin) + ")");
     check(/; bright is [A-Z][a-z]{2} \d+ alone$/.test(v.sub), "and what the bright part of a bar is stands on the card (" + v.sub + ")");
   });
@@ -304,6 +309,8 @@ function marketRules(T) {
       same([v.of, v.dist.n, v.dist.counts.reduce((a, b) => a + b, 0)], [hit.length, z.length, z.length], at + "every name with a move and a typical day is counted");
       check(v.rows.slice(0, hit.length).every((r, i) => r[0] === hit[i][0] && near(r[2], hit[i][2], 1e-7) && near(r[1], hit[i][1], 1e-7) && r[3] === (hit[i][3] ? 1 : 0)), at + "the furthest first, in typical days, with its report marked");
     }
+    const moved = W.cellsOf(U, "chg").filter((x, i) => x !== null && W.cellsOf(U, "sig")[i] > 0), ups = moved.filter((x) => x > 0).length, downs = moved.filter((x) => x < 0).length, tally = (o) => look({ name: "moves", k: 2, side: "both", count: true }, DATA(o)).view, live = tally({ strips: LIVE }), L = Object.entries(LIVE.rows).filter(([t, r]) => U.t.includes(t) && r[1] !== null && W.cellsOf(U, "sig")[U.t.indexOf(t)] > 0).map(([, r]) => r[1]);
+    same([tally({}).line, live.line], ["On Dec 7, " + ups + " of " + moved.length + " names rose and " + downs + " fell" + (moved.length - ups - downs ? ", " + (moved.length - ups - downs) + " level." : "."), "Of " + L.length + " names priced live, " + L.filter((x) => x > 0).length + " are up and " + L.filter((x) => x < 0).length + " down" + (L.length - L.filter((x) => x !== 0).length ? ", " + (L.length - L.filter((x) => x !== 0).length) + " level." : ".")], "ASKED HOW MANY THE COUNT LEADS, and of how many");
     const quiet = { ...LIVE, rows: Object.fromEntries(Object.keys(LIVE.rows).map((t) => [t, [100, 0.0004, 0.3]])) }, now = look({ name: "moves", k: 2, side: "both" }, DATA({ strips: quiet })).view, then = look({ name: "moves", k: 2, side: "both", when: { from: DAY, to: DAY } }, DATA({ strips: quiet })).view;
     check(now.session === TODAY && now.live === true && now.of === 0 && now.line.startsWith("Of " + now.dist.n + " names priced live, none has moved 2 typical days. " + now.rows[0][0] + " has gone furthest: ") && now.rows.length > 0, "ONE SHEET, ONE DAY: a session with no large move is told as that session (" + now.line + ")");
     check(then.session === DAY && /^On Dec 7 /.test(then.line), "and an earlier day is read when it is the one asked for (" + then.line + ")");
@@ -559,7 +566,7 @@ const PLANTS = [
   [nameRules, f("gamma"), "a strike that was not read as a zero", [[".map((k) => [k, null, null])", ".map((k) => [k, 0, 0])"]]],
   [nameRules, f("gamma"), "a missing gamma as a figure", [[".map(fin), got = cells.filter((v) => v !== null)", ".map((v) => fin(v) ?? 7), got = cells"]]],
   [nameRules, f("gamma"), "a level asked for and the book answered", [["level = null } = {}", "level: unused = null, level2: level = null } = {}"]]],
-  [nameRules, f("names"), "no volatility for a name with no card", [["if (!card || !card.x || !card.x.vol) return volFromRow(t, universe, strips, now);", "if (!card || !card.x || !card.x.vol) return missing(t);"]]],
+  [nameRules, f("names"), "no volatility for a name with no card", [["if (!card || !card.x || !card.x.vol) return volFromRow(t, universe, strips, now, lead);", "if (!card || !card.x || !card.x.vol) return missing(t);"]]],
   [nameRules, f("define"), "the market's own figure left out", [["whole = !t && night && night.status === \"ok\"", "whole = false && night && night.status === \"ok\""]]],
   [nameRules, f("define"), "a rank out of one", [["formatFixed(100 * v, { dp: 0 }) + \" of 100\"", "formatFixed(v, { dp: 0 }) + \" of 100\""]]],
   [nameRules, f("beside"), "the lines not started together", [["round(x / a[0] - 1, 5)", "round(x / a[a.length - 1] - 1, 5)"]]],
@@ -582,6 +589,10 @@ const PLANTS = [
   [nameRules, f("beside"), "an interval twice too narrow", [["ci = rankInterval(r, n, 1)", "ci = rankInterval(r, n, 0.25)"]]],
   [nameRules, f("beside"), "two that move apart told as together", [["r > 0 ? \" moved together\" : \" moved against each other\"", "\" moved together\""]]],
   [nameRules, f("market"), "another partner told for the one asked beside", [["(other && !asked ? other : beta", "(false ? other : beta"]]],
+  [nameRules, f("names"), "the volatility asked for never said", [["line: volLed(lead, t, { iv, own, rv, rvp, day, tenors, n, said, old, gap }) || (", "line: ("]]],
+  [nameRules, f("names"), "the live volatility under the close's share of its year", [["\"'s 30-day implied volatility is \" + pct(n.v) + \". It was \" + pct(iv)", "\"'s 30-day implied volatility is \" + pct(iv) + \". It was \" + pct(n.v)"]]],
+  [nameRules, f("gamma"), "one level for all of them", [["whole = level !== \"all\" ||", "whole = true ||"]]],
+  [marketRules, f("market"), "how many asked and the furthest answered", [["line: tally === true ?", "line: false ?"]]],
   [nameRules, f("beside"), "the calmer name first", [[".sort((a, b) => b[1] - a[1]) : null, old = past(session, now)", ".sort((a, b) => a[1] - b[1]) : null, old = past(session, now)"]]],
   [nameRules, f("beside"), "the share of the year for the level", [["names.map((t, i) => [t, iv.v[i]])", "names.map((t, i) => [t, ivp.v[i] / 100])"]]],
   [nameRules, f("names"), "the days asked about ignored", [["span = beside ? null : spanOf(card, q, when, today), asks", "span = null, asks"]]],

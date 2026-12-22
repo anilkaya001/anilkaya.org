@@ -106,7 +106,7 @@ export function flaggedView(record, { ticker = "", right = "both", sector = null
     line: right === "both" || ticker || sector || due ? first + " " + lead : (held.capped ? "Among " + all + ", " : led) + (held.capped || led ? right : capital(right)) + (gone ? " carried " : " carry ") + money(sum.all) + ". " + lead });
 }
 
-export function movesView(universe, { k = 2, side = "both", when = null } = {}, { now = null } = {}) {
+export function movesView(universe, { k = 2, side = "both", when = null, count: tally = false } = {}, { now = null } = {}) {
   if (!universeOk(universe)) return null;
   const chg = columnOf(universe, "chg"), sig = columnOf(universe, "sig"), rd = universe.cols && Array.isArray(universe.cols.rd) ? columnOf(universe, "rd") : null, ed = universe.cols && Array.isArray(universe.cols.ed) ? columnOf(universe, "ed") : null, live = Boolean(universe.live), aheadBy = live && Array.isArray(universe.ahead) ? universe.ahead.indexOf(session(universe)) + 1 : 0;
   if (!chg || !sig) return null;
@@ -125,7 +125,7 @@ export function movesView(universe, { k = 2, side = "both", when = null } = {}, 
   return envelope("moves", "Moves beyond " + word + (side === "both" ? "" : ", " + side), { at: str(universe.generatedAt), session: day, ...clocked(st), sub: count(all.length, "name") + (live ? (st.running ? " with a live price, " + shortDay(day) : " with a price") : ""), open: [["MOVES", null], ["ROT", null]],
     figures: [figure("Beyond " + word, String(hits.length), "text", { k: "beyond", note: (hits.length ? pct(hits.length / all.length, 1) + " of " : "of ") + count(all.length, "name") }), side === "both" ? (hits.length ? figure("Up and down", up + " and " + down, "text", { k: "upDown" }) : figure("Up and down, any size", wide + " and " + fell, "text", { k: "upDown" })) : null, !hits.length ? null : figure("With a report", String(hits.filter((h) => h[3]).length), "text", { k: "withReport", note: "in its reaction session" })].filter(Boolean),
     k, side, of: hits.length, rows: (hits.length ? hits : sided).slice(0, VIEW.moves), dist: { lo: -edge, hi: edge, counts, n: all.length }, other, note: (hits.length ? null : "None went that far, so the furthest are shown."),
-    line: hits.length ? whole + far : (st.running ? whole + "none has " : whole + "none of " + count(all.length, "name") + " had ") + gone + word + "." + (first ? " " + far : "") });
+    line: tally === true ? (st.running && live ? "Of " + count(all.length, "name") + " priced live, " + wide + (wide === 1 ? " is" : " are") + " up and " + fell + " down" : "On " + shortDay(day) + ", " + wide + " of " + count(all.length, "name") + " rose and " + fell + " fell") + (all.length - wide - fell ? ", " + (all.length - wide - fell) + " level." : ".") : hits.length ? whole + far : (st.running ? whole + "none has " : whole + "none of " + count(all.length, "name") + " had ") + gone + word + "." + (first ? " " + far : "") });
 }
 
 export function partnersView(rel, { universe = null, strips = null, asked = null, now = null, beta = false, beside = null } = {}) {
