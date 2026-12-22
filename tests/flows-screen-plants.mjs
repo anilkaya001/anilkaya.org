@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { launch } from "./lib/browser.mjs";
+import { chromium } from "playwright";
 import { ROOT } from "./lib/screen-page.mjs";
 import { SCENARIOS, failedSoFar } from "./lib/screen-scenarios.mjs";
 import { applyTransforms } from "./truth/mutants.mjs";
@@ -92,7 +92,7 @@ const PLANTS = [
   ["forced colours lose the bars", "sheet", [["  .sc { --sc-all: GrayText; --sc-on: CanvasText; --sc-pick: Highlight;", "  .sc { --sc-all: Canvas; --sc-on: Canvas; --sc-pick: Canvas;"]], "access", { pick: ["forced"] }],
 ];
 
-const browser = await launch(), missed = [];
+const browser = await chromium.launch(), missed = [];
 let ran = 0;
 for (let i = 0; i < PLANTS.length; i++) {
   if (i % PART[1] !== PART[0] || (ONLY && !ONLY.test(PLANTS[i][0]))) continue;

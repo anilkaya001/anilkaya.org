@@ -1515,7 +1515,7 @@ string and run fine, and a suite can need a server without naming it. Each
 entry below was run and timed.
 
 <!-- gen:suites-local -->
-`tests/suites/` registers 366 suites: 277 that need only Node (N), 75 that also
+`tests/suites/` registers 370 suites: 273 that need only Node (N), 83 that also
 need Playwright's Chromium (C) and 14 that boot workerd (W). The class is derived from
 each suite's import closure, so this list cannot drift from it. A name is the
 `test:<name>` script in `tests/package.json`: run one with `npm run test:<name>` or
@@ -1574,7 +1574,6 @@ flows-relations           flows-relations-daily-render flows-relations-render   
 flows-reports             flows-rotation            flows-rotation-flow       flows-rotation-render
 flows-round               flows-rt                  flows-rt-fall             flows-rt-gamma
 flows-rt-netflow          flows-rt-prints           flows-scores              flows-screen
-flows-screen-plants-a     flows-screen-plants-b     flows-screen-plants-c     flows-screen-plants-d
 flows-screen-query        flows-screen-source       flows-sfc                 flows-sfc-render
 flows-sfc-route           flows-sfc-view            flows-sides               flows-sign
 flows-skyline-render      flows-smile-floor         flows-snow                flows-snow-render
@@ -1612,7 +1611,9 @@ flows-movelab-render      flows-moves0              flows-net-render          fl
 flows-orb-clear-render-a  flows-orb-clear-render-b  flows-orb-clear-render-c  flows-orb-clear-render-d
 flows-pages-render        flows-preclose-cards-a    flows-preclose-cards-b    flows-preclose-cards-c
 flows-push-render         flows-readers-render      flows-reading-render      flows-render
-flows-response-render     flows-rim-render          flows-rt-client           flows-screen-render-a
+flows-response-render     flows-rim-render          flows-rt-client           flows-screen-plants-a
+flows-screen-plants-b     flows-screen-plants-c     flows-screen-plants-d     flows-screen-plants-e
+flows-screen-plants-f     flows-screen-plants-g     flows-screen-plants-h     flows-screen-render-a
 flows-screen-render-b     flows-screen-render-c     flows-sfc-firstpaint      flows-side-keep-render
 flows-status-render       flows-strip               flows-surface-render      flows-ticker
 flows-ticker-age-render   flows-ticker-firstpaint-render flows-volmap-render       flows-waterfall-render-a
