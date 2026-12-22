@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
 import { launch } from "./lib/browser.mjs";
 import { FX, LIVE, NOW, RELEASES, STORED, eventsPayload, loaded, macroPayload, openMacro } from "./lib/macro-world.mjs";
-import { DASH, MINUS, clock, day, layoutFaults, money, num, pct, px, signed, still, tableOf, trt, wordFaults } from "./lib/bench-rig.mjs";
+import { DASH, MINUS, clock, crowdFaults, day, layoutFaults, money, num, pct, px, signed, still, tableOf, trt, wordFaults } from "./lib/bench-rig.mjs";
 import { KEEPER_PATH } from "./lib/inert-keeper.mjs";
 import { macroPage, macroNav } from "../shared/flows-pages.js";
 
 let checks = 0;
-const ok = (c, m) => { assert.ok(c, m); checks++; };
-const eq = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
+const misses = [];
+const ok = (c, m) => { checks++; if (!c) misses.push(m); };
+const eq = (a, b, m) => { checks++; try { assert.deepEqual(a, b, m); } catch (e) { misses.push(e.message); } };
+process.on("exit", () => { if (misses.length) { console.error(misses.join("\n\n") + `\n\n${misses.length} of ${checks} assertions failed`); process.exitCode = 1; } });
 const PAGE = "/assets/js/flows-macro.js", VIEWS = "/assets/js/flows-macro-views.js", HELP = "/assets/js/flows-lux-macro.js", UI = "/assets/js/flows-ui.js", TABLE = "/assets/js/flows-lux-table.js", CSS = "/assets/css/flows-lux-macro.css";
 const TABS = ["overview", "rates", "markets", "odds"];
 const PAY = macroPayload("ok");
@@ -206,7 +208,7 @@ for (const [size, scrolls] of Object.entries(process.env.PLANTS_ONLY ? {} : SIZE
 const MOUSE = { size: [720, 3000], touch: false };
 async function narrow(patch = {}, tab = "overview") {
   const o = await openMacro(browser, { ...MOUSE, patch, hash: "#view=" + tab });
-  try { await loaded(o.page, tab); return await layoutFaults(o.page, { scrolls: true }); } finally { await o.close(); }
+  try { await loaded(o.page, tab); return await crowdFaults(o.page); } finally { await o.close(); }
 }
 for (const tab of TABS) eq(await narrow({}, tab), [], `a narrow window with a mouse, ${tab}: two lines never share one line's height`);
 
@@ -418,4 +420,4 @@ ok((await narrow({ [PAGE]: [["get fill() { return B.flow() ? null : [24, B.WIDE.
 
 ok(macroNav("<nav></nav>").length > 0, "the page keeps its place in the sidebar");
 await browser.close();
-console.log(`\u2713 flows-macro-render: ${checks} assertions: Macro's four views at four sizes, every figure against the stored board, its states and its live read, ${PLANTS.length + 14} planted wrong builds caught`);
+if (!misses.length) console.log(`\u2713 flows-macro-render: ${checks} assertions: Macro's four views at four sizes, every figure against the stored board, its states and its live read, ${PLANTS.length + 14} planted wrong builds caught`);

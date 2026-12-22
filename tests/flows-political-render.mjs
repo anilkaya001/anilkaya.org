@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
 import { launch } from "./lib/browser.mjs";
 import { fixedUnitDp, formatScaled } from "../shared/flows-display-round.js";
-import { DASH, MINUS, day, layoutFaults, pct, px, still, tableOf, wordFaults } from "./lib/bench-rig.mjs";
+import { DASH, MINUS, crowdFaults, day, layoutFaults, pct, px, still, tableOf, wordFaults } from "./lib/bench-rig.mjs";
 import { BANDS, BARE, HTML, OPEN, SESSION, SESSIONS, WINDOW, at, closesOf, openPolitical, politicalWorld } from "./lib/political-world.mjs";
 
 let checks = 0;
-const ok = (c, m) => { assert.ok(c, m); checks++; };
-const eq = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
+const misses = [];
+const ok = (c, m) => { checks++; if (!c) misses.push(m); };
+const eq = (a, b, m) => { checks++; try { assert.deepEqual(a, b, m); } catch (e) { misses.push(e.message); } };
+process.on("exit", () => { if (misses.length) { console.error(misses.join("\n\n") + `\n\n${misses.length} of ${checks} assertions failed`); process.exitCode = 1; } });
 const PAGE = "/assets/js/flows-political.js", CSS = "/assets/css/flows-lux-macro.css", MID = " \u00b7 ";
 const NEVER = /\b(will|should|buy|sell|accumulat\w+|insider|corrupt\w*|conviction)\b/i;
 const W = politicalWorld(), P = W.body, FROM = at(WINDOW.from), TO = at(WINDOW.to);
@@ -126,7 +128,7 @@ for (const [size, scrolls] of Object.entries(process.env.PLANTS_ONLY ? {} : SIZE
   await o.close();
 }
 
-if (!process.env.PLANTS_ONLY) { const o = await open({ size: [720, 3000] }); eq(await layoutFaults(o.page, { scrolls: true }), [], "a narrow window with a mouse: two lines never share one line's height"); await o.close(); }
+if (!process.env.PLANTS_ONLY) { const o = await open({ size: [720, 3000] }); eq(await crowdFaults(o.page), [], "a narrow window with a mouse: two lines never share one line's height"); await o.close(); }
 
 async function choosing(o) {
   const bad = new Bad(), { page } = o, to = RANK[2].t;
@@ -237,4 +239,4 @@ for (const [name, patch, size] of [
 
 await browser.close();
 void pct;
-console.log(`\u2713 flows-political-render: ${checks} assertions: Political at four sizes, every streak, range and close against its own sum of the filings, its choices, its states and its first paint, ${PLANTS.length + 4} planted wrong builds caught`);
+if (!misses.length) console.log(`\u2713 flows-political-render: ${checks} assertions: Political at four sizes, every streak, range and close against its own sum of the filings, its choices, its states and its first paint, ${PLANTS.length + 4} planted wrong builds caught`);

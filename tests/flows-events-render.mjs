@@ -1,15 +1,17 @@
 import assert from "node:assert/strict";
 import { launch } from "./lib/browser.mjs";
 import { AHEAD, EXPECTED, NOW, OWN, PAST, RELEASES, ROUTES, SESSION, eventsWorld, loadedEvents, openEvents } from "./lib/events-world.mjs";
-import { DASH, clock, day, layoutFaults, money, patched, pct, px, signed, still, tableOf, trt, wordFaults } from "./lib/bench-rig.mjs";
+import { DASH, clock, crowdFaults, day, layoutFaults, money, patched, pct, px, signed, still, tableOf, trt, wordFaults } from "./lib/bench-rig.mjs";
 import { KEEPER_PATH } from "./lib/inert-keeper.mjs";
 import { eventsPage } from "../shared/flows-pages.js";
 import { mulberry32 } from "../shared/flows-stats.js";
 import vm from "node:vm";
 
 let checks = 0;
-const ok = (c, m) => { assert.ok(c, m); checks++; };
-const eq = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
+const misses = [];
+const ok = (c, m) => { checks++; if (!c) misses.push(m); };
+const eq = (a, b, m) => { checks++; try { assert.deepEqual(a, b, m); } catch (e) { misses.push(e.message); } };
+process.on("exit", () => { if (misses.length) { console.error(misses.join("\n\n") + `\n\n${misses.length} of ${checks} assertions failed`); process.exitCode = 1; } });
 const PAGE = "/assets/js/flows-events.js", VIEWS = "/assets/js/flows-events-views.js", HELP = "/assets/js/flows-lux-macro.js", UI = "/assets/js/flows-ui.js", CSS = "/assets/css/flows-lux-macro.css";
 const TABS = ["ahead", "reports", "reaction", "more"], FUNDS = ["SPY", "QQQ", "IWM"], ENOUGH = 6, MID = " \u00b7 ";
 const NEVER = /\b(will|should|buy|sell|conviction)\b/i;
@@ -324,7 +326,7 @@ for (const [size, scrolls] of Object.entries(process.env.PLANTS_ONLY ? {} : SIZE
 if (!process.env.PLANTS_ONLY) {
   const o = await openEvents(browser, { size: [720, 3000] });
   await loadedEvents(o.page);
-  for (const tab of TABS) { await o.page.evaluate((t) => document.getElementById("evT-" + t).click(), tab); await loadedEvents(o.page, tab); eq(await layoutFaults(o.page, { scrolls: true }), [], `a narrow window with a mouse, ${tab}: two lines never share one line's height`); }
+  for (const tab of TABS) { await o.page.evaluate((t) => document.getElementById("evT-" + t).click(), tab); await loadedEvents(o.page, tab); eq(await crowdFaults(o.page), [], `a narrow window with a mouse, ${tab}: two lines never share one line's height`); }
   await o.close();
 }
 
@@ -668,4 +670,4 @@ for (const [name, patch, size, view] of [
 ]) ok((await layoutPlant(patch, size, view)).length > 0, "PLANTED WRONG BUILD caught: " + name);
 
 await browser.close();
-console.log(`\u2713 flows-events-render: ${checks} assertions: Events' four views at four sizes, every figure against the stored calendar, its states and its keys, ${PLANTS.length + 13} planted wrong builds caught`);
+if (!misses.length) console.log(`\u2713 flows-events-render: ${checks} assertions: Events' four views at four sizes, every figure against the stored calendar, its states and its keys, ${PLANTS.length + 13} planted wrong builds caught`);

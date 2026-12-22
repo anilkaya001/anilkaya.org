@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
 import { launch } from "./lib/browser.mjs";
 import { rotationCard, rotationFlow, rotationSeries } from "./lib/rotation-fixture.mjs";
-import { DASH, MINUS, day, layoutFaults, openBench, pct, px, signed, still, tableOf, wordFaults } from "./lib/bench-rig.mjs";
+import { DASH, MINUS, crowdFaults, day, layoutFaults, openBench, pct, px, signed, still, tableOf, wordFaults } from "./lib/bench-rig.mjs";
 import { rotationPage } from "../shared/flows-pages.js";
 import { rotationBody } from "../server/routes/flows-rotation.js";
 
 let checks = 0;
-const ok = (c, m) => { assert.ok(c, m); checks++; };
-const eq = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
+const misses = [];
+const ok = (c, m) => { checks++; if (!c) misses.push(m); };
+const eq = (a, b, m) => { checks++; try { assert.deepEqual(a, b, m); } catch (e) { misses.push(e.message); } };
+process.on("exit", () => { if (misses.length) { console.error(misses.join("\n\n") + `\n\n${misses.length} of ${checks} assertions failed`); process.exitCode = 1; } });
 const PAGE = "/assets/js/flows-rotation.js", HELP = "/assets/js/flows-lux-macro.js", CSS = "/assets/css/flows-lux-macro.css", UI = "/assets/js/flows-ui.js";
 const NEVER = /\b(will|should|buy now|sell now|rotate into|expect)\b/i;
 
@@ -190,7 +192,7 @@ async function steering(o) {
 }
 { const o = await open(); eq(await steering(o), [], "the plane is steered by key, by row and by its controls"); await o.close(); }
 
-if (!process.env.PLANTS_ONLY) { const o = await open({ size: [720, 3000] }); eq(await layoutFaults(o.page, { scrolls: true }), [], "a narrow window with a mouse: two lines never share one line's height"); await o.close(); }
+if (!process.env.PLANTS_ONLY) { const o = await open({ size: [720, 3000] }); eq(await crowdFaults(o.page), [], "a narrow window with a mouse: two lines never share one line's height"); await o.close(); }
 
 const CROWD = "2026-09-25", FUNDS = BODY.funds.map((f) => f.t).sort();
 for (const size of ["d", "m"]) {
@@ -268,4 +270,4 @@ for (const [name, patch, size, hash] of [
 ]) { const o = await open({ size, patch, hash }); ok([...await layoutFaults(o.page, { scrolls: SIZES[size] }), ...await wordFaults(o.page, { never: NEVER })].length > 0, "PLANTED WRONG BUILD caught: " + name); await o.close(); }
 
 await browser.close();
-console.log(`\u2713 flows-rotation-render: ${checks} assertions: Rotation in both lenses at four sizes, every light, row and band against its own sum of the closes, its controls, its keys and its states, ${PLANTS.length + 6} planted wrong builds caught`);
+if (!misses.length) console.log(`\u2713 flows-rotation-render: ${checks} assertions: Rotation in both lenses at four sizes, every light, row and band against its own sum of the closes, its controls, its keys and its states, ${PLANTS.length + 6} planted wrong builds caught`);

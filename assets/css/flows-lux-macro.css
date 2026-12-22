@@ -286,6 +286,7 @@
   .flows-body[data-lux="1"] #evRea { --bx-wait: 300px; }
   .flows-body[data-lux="1"] #poFt { --bx-wait: 232px; }
   .flows-body[data-lux="1"] #rtPl { --bx-wait: 416px; }
+  .flows-body[data-lux="1"] :is(#plTr, #evRep, #evFda, #poFi, #poFn, #poSv) { --bx-wait: 574px; }
   .flows-body[data-lux="1"] #mcCrv { order: 1; }
   .flows-body[data-lux="1"] #mcMon { order: 2; }
   .flows-body[data-lux="1"] #mcCal { order: 3; }

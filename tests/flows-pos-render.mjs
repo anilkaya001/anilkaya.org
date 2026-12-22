@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { launch } from "./lib/browser.mjs";
-import { DASH, MINUS, day, layoutFaults, money, num, pct, px, signed, still, tableOf, wordFaults } from "./lib/bench-rig.mjs";
+import { DASH, MINUS, crowdFaults, day, layoutFaults, money, num, pct, px, signed, still, tableOf, wordFaults } from "./lib/bench-rig.mjs";
 import { HTML, QUARTER, SECTORS, SESSION, SHORT, openPos, posWorld, record } from "./lib/pos-world.mjs";
 
 let checks = 0;
-const ok = (c, m) => { assert.ok(c, m); checks++; };
-const eq = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
+const misses = [];
+const ok = (c, m) => { checks++; if (!c) misses.push(m); };
+const eq = (a, b, m) => { checks++; try { assert.deepEqual(a, b, m); } catch (e) { misses.push(e.message); } };
+process.on("exit", () => { if (misses.length) { console.error(misses.join("\n\n") + `\n\n${misses.length} of ${checks} assertions failed`); process.exitCode = 1; } });
 const PAGE = "/assets/js/flows-pos.js", SIDE = "/assets/js/flows-pos-short.js", HELP = "/assets/js/flows-lux-macro.js", CSS = "/assets/css/flows-lux-macro.css";
 const NEVER = /\b(will|should|accumulat\w+|smart money|conviction|squeeze)\b/i, VIEWS = ["books", "insiders", "short"], MID = " \u00b7 ";
 const W = posWorld(), LATE = 10;
@@ -142,7 +144,7 @@ for (const [size, scrolls] of Object.entries(process.env.PLANTS_ONLY ? {} : SIZE
   if (size === "d" || size === "w") { eq(await JUDGE[view](o), [], `${size} ${view}: every figure is the stored filing's`); if (view === "books") eq(await crew(o), [], size + ": the filers are listed whole"); }
   await o.close();
 }
-if (!process.env.PLANTS_ONLY) for (const view of VIEWS) { const o = await settled(await openPos(browser, { size: [720, 3000], hash: "#view=" + view }), view); eq(await layoutFaults(o.page, { scrolls: true }), [], `a narrow window with a mouse, ${view}: two lines never share one line's height`); await o.close(); }
+if (!process.env.PLANTS_ONLY) for (const view of VIEWS) { const o = await settled(await openPos(browser, { size: [720, 3000], hash: "#view=" + view }), view); eq(await crowdFaults(o.page), [], `a narrow window with a mouse, ${view}: two lines never share one line's height`); await o.close(); }
 
 async function choosing(o) {
   const bad = new Bad(), { page } = o, pick = books[2];
@@ -259,4 +261,4 @@ for (const [name, patch, size, view] of [
 
 await browser.close();
 void HELP; void MID; void MINUS; void SESSION;
-console.log(`\u2713 flows-pos-render: ${checks} assertions: Positioning's three views at four sizes, every figure against its own sum of the stored filings, its choices, its states and its first paint, ${PLANTS.length + 5} planted wrong builds caught`);
+if (!misses.length) console.log(`\u2713 flows-pos-render: ${checks} assertions: Positioning's three views at four sizes, every figure against its own sum of the stored filings, its choices, its states and its first paint, ${PLANTS.length + 5} planted wrong builds caught`);
