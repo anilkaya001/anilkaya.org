@@ -48,6 +48,7 @@
 .lx-st-n > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .lx-st-n i { flex: none; margin-left: 5px; font: var(--lx-f-micro); }
 .lx-st-v { flex: none; color: var(--tone, var(--label-1)); font: var(--lx-f-m); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lx-st-v:empty::before { content: "\2060"; }
 .lx-st-i { display: block; }
 .lx-st-f { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; height: 13px; min-width: 0; overflow: hidden; font: var(--lx-f-micro); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .lx-st-l { flex: 0 0 auto; }
@@ -56,7 +57,7 @@
 .lx-st-v[data-chg="b"] { animation-name: lx-tock; }
 
 @media (min-width: 900px) {
-  .mk-meta { min-width: 200px; }
+  .flows-body[data-lux="1"] .mk-meta, .flows-body[data-lux="1"] .mk-meta:empty { display: block; min-width: 200px; }
   .flows-body[data-flows-page="market"] .flows-main { height: 100dvh; padding-bottom: 12px; overflow: hidden; }
   .mk-stage { position: relative; }
   .mk-panel { position: absolute; inset: 0; }
@@ -237,5 +238,5 @@
   .mk-pane > .ui-mod-h > .ui-mod-sp { display: none; }
   .mk-seg { flex: 1 1 100%; }
   .mk-seg > .ui-seg { flex: 1; }
-  .flows-body[data-lux="1"] .mk-seg > .ui-seg button, .flows-body[data-lux="1"] .nb-seg .ui-seg button { min-height: 40px; }
+  .flows-body[data-lux="1"] .mk-seg > .ui-seg button, .flows-body[data-lux="1"] .nb-seg .ui-seg button { min-height: 44px; }
 }

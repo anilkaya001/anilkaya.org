@@ -317,7 +317,8 @@
   }
   function paintRows() {
     const rows = S.rows = M.pick(model, S.view, { range: S.range, q: S.q, names: S.names, firm: called }), B = window.FlowsUI.boardMine;
-    if (S.view === "watch" && rows.length && !B) { UI.defer("bd-mine", { when: "now", label: "Your names" }).then(paintAll); bodyHost.replaceChildren(); return; }
+    if (S.view === "watch" && rows.length && !B) { UI.defer("bd-mine", { when: "now", label: "Your names" }).then(paintAll); bodyHost.dataset.state = "wait"; bodyHost.replaceChildren(); return; }
+    if (bodyHost.dataset.state !== "ready") bodyHost.dataset.state = "ready";
     if (S.view === "watch" && B) { flagged = B.flags(D.flags, model.live ? model.liveDay : model.day); visit = B.since(S.since); }
     const listKey = S.view + "|" + (S.names || []).join();
     if (S.listed !== listKey) { S.listed = listKey; if (S.open) shut(); }
@@ -532,7 +533,6 @@
     clearTimeout(hush);
     if (quiet !== null) hush = setTimeout(again, Math.max(250, quiet - Date.now() + 50));
     if (!fills()) { silent(); return; }
-    if (bodyHost.dataset.state !== "ready") bodyHost.dataset.state = "ready";
     buildTools();
     meta();
     tally("long", model.pool.long);

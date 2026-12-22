@@ -521,12 +521,14 @@
       return out;
     }
 
-    const label = (n, r) => {
-      const was = n.mkL;
-      if (was === (r.child || r.label)) return;
-      n.mkL = r.child || r.label;
+    const label = (n, r, c) => {
+      const small = r.small && (!r.rest || c.w > 128) ? r.small : "", key = (r.child || r.label) + "|" + small;
+      if (n.mkL === key) return;
+      n.mkL = key;
+      n.title = r.rest ? "The feed gives this part only as a total, with no class and no side." : "";
       const go = n.querySelector(".lx-go"), A = window.FlowsUI.asset;
-      n.replaceChildren(...[go, r.child ? h("span", { class: "mk-ind", "aria-hidden": "true" }) : null, r.child && A ? A.mark(r.child, { size: 16 }) : null, h("b", { class: "lx-tk" + (r.child || r.rest ? " is-kid" : "") }, r.child || r.label), r.small ? h("small", { class: "lx-tf" }, r.small) : null].filter(Boolean));
+      if (r.child && A) A.load().catch(() => null);
+      n.replaceChildren(...[go, r.child ? h("span", { class: "mk-ind", "aria-hidden": "true" }) : null, r.child && A ? A.mark(r.child, { size: 16 }) : null, h("b", { class: "lx-tk" + (r.child || r.rest ? " is-kid" : "") }, r.child || r.label), small ? h("small", { class: "lx-tf" }, small) : null].filter(Boolean));
     };
     let top = 1;
     const cols = (w, coarse) => [

@@ -117,7 +117,7 @@
 @media (any-pointer: coarse) { .flows-body[data-lux="1"] .bd-lists > .ui-more { min-height: 44px; } }
 
 @media (min-width: 900px) {
-  .bd-meta { min-width: 214px; }
+  .flows-body[data-lux="1"] .bd-meta, .flows-body[data-lux="1"] .bd-meta:empty { display: block; min-width: 214px; }
   .flows-body:is([data-flows-page="long"], [data-flows-page="short"], [data-flows-page="watch"]) .flows-main { display: flex; flex-direction: column; height: 100dvh; padding-bottom: 12px; overflow: hidden; }
   .flows-body:is([data-flows-page="long"], [data-flows-page="short"], [data-flows-page="watch"]) .flows-main > * { max-width: none; }
   .bd-body { overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--fill-1) transparent; }
@@ -140,11 +140,11 @@
   .bd-read { inset: 0; }
   .bd-hero-b { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .bd-field { height: 150px; margin: 0 -8px; }
-  .bd-facts { grid-template-columns: 1fr 1fr; gap: 0 18px; }
+  .bd-facts { grid-template-columns: 1fr 1fr; gap: 0 18px; min-height: 97px; }
   .bd-fact { flex-direction: column; gap: 3px; padding: 7px 0; }
   .bd-fact:nth-child(2) { border-top: 0; }
   .bd-tools { position: static; height: auto; min-height: 44px; flex-wrap: wrap; }
-  .flows-body[data-lux="1"] .bd-lists > .ui-seg button { min-height: 40px; }
+  .flows-body[data-lux="1"] .bd-lists > .ui-seg button { min-height: 44px; }
   .bd-find { flex: 1; height: 44px; font-size: 15px; }
   .bd-q { font-size: 16px; }
   .flows-body[data-lux="1"] .bd-tools .ui-exp-b { height: 44px; padding: 0 14px; background: var(--fill-4); }

@@ -112,7 +112,7 @@
         T.cell.name({ min: w > 440 ? 150 : 78, fr: 1.2, firm: w > 440 || coarse }),
         T.cell.text((r) => usd(r.prem), { k: "pr", t: "Flagged", min: 56, by: (r) => r.prem }),
         lean(),
-        w > 440 ? T.cell.money((r) => r.net, { k: "net", t: "Net", min: 66, p: 3 }) : null,
+        w > 440 ? T.cell.money((r) => r.net, { k: "net", t: "Net lean", min: 66, p: 3, said: "Bullish less bearish premium, by convention" }) : null,
         w > 440 ? T.cell.text((r) => count(r.size), { k: "sz", t: "Contracts", min: 58, p: 4, by: (r) => r.size }) : null,
         T.cell.text((r) => String(r.n), { k: "n", t: "Windows", min: 48, p: 2, by: (r) => r.n }),
       ],
