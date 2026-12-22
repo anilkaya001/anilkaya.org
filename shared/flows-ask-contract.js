@@ -15,11 +15,13 @@ import { standing } from "./flows-ask-clock.js";
 const cents = (v) => formatFixed(v, { dp: 2 });
 const apart = (a, b) => Math.abs(Date.parse(a) - Date.parse(b));
 
+const letters = (t) => String(t).replace(/[^A-Z]/g, "");
+
 export function chainOf(row, t) {
   const by = new Map();
   for (const q of row && row.ticker === t && Array.isArray(row.q) ? row.q : []) {
     const o = Array.isArray(q) ? parseOsi(q[0]) : null;
-    if (!o) continue;
+    if (!o || o.root !== letters(t)) continue;
     if (!by.has(o.expiry)) by.set(o.expiry, new Map());
     by.get(o.expiry).set(o.cp.toUpperCase() + o.strike, { bid: fin(q[1]), ask: fin(q[2]), K: o.strike, cp: o.cp.toUpperCase() });
   }

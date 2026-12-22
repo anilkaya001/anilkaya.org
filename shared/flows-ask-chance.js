@@ -33,7 +33,7 @@ export function pickDay(model, when = null, { t = "the name", today = null } = {
     const r = model.report, x = r && all.find((q) => q.s >= r.session);
     return x ? found(x) : no(r ? "No sound expiry follows " + t + "'s next report." : "No report date is stored for " + t + ".");
   }
-  const end = model.last ? model.dates[model.last] : last.expiry;
+  const end = last.expiry;
   if (when.to < (model.today ? model.today.expiry : model.dates[1] || end)) return no("That date has passed.");
   if (when.from > end) { const bad = missed(model, when.from, when.to)[0]; return no(bad ? "The " + shortDay(bad.expiry) + " curve of " + t + " did not pass its checks; the last that did is " + shortDay(end) + "." : "The stored curves of " + t + " end on " + shortDay(end) + "."); }
   const x = nearest(all.filter((q) => q.expiry >= when.from && q.expiry <= when.to), when.aim || when.to);

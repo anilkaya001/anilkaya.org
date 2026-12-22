@@ -19,9 +19,9 @@ export const aboveAt = (e, K) => { const h = K * 2e-4; return (callAt(e, K - h) 
 
 const EXPIRIES = Object.freeze([["2026-12-11", 4, 4, 0.52], ["2026-12-18", 11, 9, 0.47], ["2027-01-15", 39, 27, 0.44], ["2027-02-19", 74, 51, 0.42], ["2027-06-18", 193, 132, 0.41]]);
 
-function expiry([day, dte, sessions, iv], S) {
-  const T = dte / 365, r = 0.041, F = S * Math.exp(r * T), rho = -0.45, m = 0.02, sigma = 0.09 + 0.25 * Math.sqrt(T), unit = rho * -m + Math.sqrt(m * m + sigma * sigma), a = 0.2 * iv * iv * T, b = (iv * iv * T - a) / unit, sd = iv * Math.sqrt(T), kq = [-2.2 * sd, 1.9 * sd];
-  const e = { expiry: day, dte, sessions, hSessions: sessions, T, forward: { F, D: Math.exp(-r * T), r, qImpl: 0, pairs: 8, method: "parity" }, smile: { method: "svi", n: 14, fitInSpread: 1, rmseIvPts: 0.1, atmIv: iv, params: { a, b, rho, m, sigma }, checks: { ok: true }, kq, dk: (kq[1] - kq[0]) / 13 } };
+function expiry([day, dte, sessions, iv], S, { rho = -0.45, fit = 1, n = 14 } = {}) {
+  const T = dte / 365, r = 0.041, F = S * Math.exp(r * T), m = 0.02, sigma = 0.09 + 0.25 * Math.sqrt(T), unit = rho * -m + Math.sqrt(m * m + sigma * sigma), a = 0.2 * iv * iv * T, b = (iv * iv * T - a) / unit, sd = iv * Math.sqrt(T), kq = [-2.2 * sd, 1.9 * sd];
+  const e = { expiry: day, dte, sessions, hSessions: sessions, T, forward: { F, D: Math.exp(-r * T), r, qImpl: 0, pairs: 8, method: "parity" }, smile: { method: "svi", n, fitInSpread: fit, rmseIvPts: 0.1, atmIv: iv, params: { a, b, rho, m, sigma }, checks: { ok: true }, kq, dk: (kq[1] - kq[0]) / 13 } };
   const strike = (target) => bisect((k) => Phi(-k / Math.sqrt(sviVar(e.smile.params, k)) + Math.sqrt(sviVar(e.smile.params, k)) / 2) - target, -2, 2), at = (k) => Math.sqrt(sviVar(e.smile.params, k) / T), p = at(strike(0.75)), c = at(strike(0.25)), dns = at(bisect((k) => k - sviVar(e.smile.params, k) / 2, -1, 1));
   e.smile.rr25 = p - c;
   e.smile.bf25 = (p + c) / 2 - dns;
@@ -37,18 +37,20 @@ const knot = (h) => {
 let LAW = null;
 const law = () => (LAW = LAW || { model: "garch", drift: "forward", grade: 3, why: [], knots: EXPIRIES.map((x) => knot(x[2])) });
 
-export function card(t = A, { S = 214.36, seed = 11, bars = 200, engine = true, grid = true } = {}) {
+export const READ = "2026-12-07T20:38:00.000Z";
+
+export function card(t = A, { S = 214.36, seed = 11, bars = 200, engine = true, grid = true, level = 1, rho = -0.45, fit = 1, spot = S } = {}) {
   const rnd = mulberry32(seed), days = [], path = [1];
   for (let d = Date.parse(DAY + "T00:00:00Z"); days.length < bars; d -= 864e5) if (new Date(d).getUTCDay() % 6 !== 0) days.unshift(new Date(d).toISOString().slice(0, 10));
   while (path.length < bars) path.push(path[path.length - 1] * Math.exp(0.022 * (rnd() + rnd() + rnd() - 1.48)));
   const candles = days.map((d, i) => { const c = i === bars - 1 ? S : Math.round((path[i] * S * 100) / path[bars - 1]) / 100; return [d, c * 0.995, c * 1.01, c * 0.985, c, 1e6]; });
   const strikes = Array.from({ length: 21 }, (_, i) => Math.round(S * (0.85 + 0.015 * i) / 2.5) * 2.5), dates = ["2026-12-11", "2026-12-18", "2027-01-15"];
   const gamma = strikes.map((K, i) => dates.map((_, j) => ((i * 5 + j * 3) % 13 === 0 ? null : Math.round((K >= S ? 1 : -1) * 3e6 * (1 + 0.3 * j) * Math.exp(-(((K - S) / (0.06 * S)) ** 2)) * (1 + 0.2 * ((i + j) % 3))))));
-  const rows = engine ? EXPIRIES.map((x) => expiry(x, S)) : [], shown = rows.filter((e) => ["2026-12-18", "2027-01-15"].includes(e.expiry)), steps = [0.12, 0.08, 0.04, 0, -0.04, -0.08, -0.12];
+  const rows = engine ? EXPIRIES.map((x) => expiry([x[0], x[1], x[2], x[3] * level], spot, { rho, fit })) : [], shown = rows.filter((e) => ["2026-12-18", "2027-01-15"].includes(e.expiry)), steps = [0.12, 0.08, 0.04, 0, -0.04, -0.08, -0.12];
   return {
     v: 14, ticker: t, depth: "board", nm: "Synthetic Works " + t, sector: "Technology", generatedAt: BUILT, sessionDate: DAY, score: 41, zeroGamma: Math.round(S * 0.985 * 100) / 100, atr: S * 0.02,
     x: { vol: { v: 1, asOf: DAY, iv30: 0.4512, iv30Pct: 0.8123, rv21: 0.3345, rv21Pct: 0.4021 } },
-    engine: engine ? { v: 1, status: "ok", asOf: DAY, spot: S, atr: S * 0.02, rate: 0.041, expiries: rows, pLaw: law() } : null,
+    engine: engine ? { v: 1, status: "ok", asOf: DAY, quotes: { basis: "preclose", at: READ, px: spot }, spot, atr: S * 0.02, rate: 0.041, expiries: rows, pLaw: law() } : null,
     panels: {
       context: { status: "ok", asOf: DAY, candles },
       pricedMove: { status: "ok", asOf: DAY, spot: S, sessions: 10, impliedMove: 0.0899, impliedLow: S * 0.914, impliedHigh: S * 1.0941, rvForward: 0.392, rvForwardGrade: 2 },
@@ -57,6 +59,17 @@ export function card(t = A, { S = 214.36, seed = 11, bars = 200, engine = true, 
       ivSurface: engine ? { status: "ok", expiries: shown.map((e) => ({ expiry: e.expiry, days: e.dte })), rows: steps, strike: steps.map((x) => shown.map((e) => Math.round(e.forward.F * (1 + x)))), iv: steps.map((x, i) => shown.map((e) => (i === 6 ? null : volAt(e, Math.round(e.forward.F * (1 + x))) + 0.001 * (i % 2 ? 1 : -1)))) } : { status: "unavailable" },
     },
   };
+}
+
+const osi = (t, day, cp, K) => t.replace(/[^A-Z]/g, "") + day.slice(2, 4) + day.slice(5, 7) + day.slice(8, 10) + cp + String(Math.round(K * 1000)).padStart(8, "0");
+export function quotes(c = card(), { half = 0.01, at = READ, step = 5 } = {}) {
+  const q = [];
+  for (const e of c.engine.expiries) for (let K = Math.ceil((c.engine.spot * 0.7) / step) * step; K <= c.engine.spot * 1.3; K += step) {
+    const call = e.forward.D * callAt(e, K), put = call - e.forward.D * (e.forward.F - K);
+    for (const [cp, mid] of [["C", call], ["P", put]]) { const wide = Math.max(0.01, half * mid); if (mid > 0.03) q.push([osi(c.ticker, e.expiry, cp, K), Math.round((mid - wide) * 1e4) / 1e4, Math.round((mid + wide) * 1e4) / 1e4]); }
+  }
+  q.sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  return { v: 1, ticker: c.ticker, sessionDate: DAY, generatedAt: at, px: c.engine.spot, n: q.length, twoSided: q.length, q };
 }
 
 export const cardX = (o = {}) => ({
@@ -73,7 +86,7 @@ export function universe({ n = 90, seed = 3 } = {}) {
   for (let i = 0; i < n; i++) {
     const iv = 0.18 + 0.7 * rnd() * rnd(), sig = (iv / Math.sqrt(252)) * (0.7 + 0.5 * rnd());
     t.push(i === 0 ? A : i === 1 ? B : "SY" + String.fromCharCode(67 + (i % 20)) + String(100 + i));
-    raw.push({ px: 5 + 400 * rnd(), chg: Math.expm1(sig * z() * 2.2), sig, iv30: iv, ivp: Math.floor(100 * rnd()), vrp: 0.12 * z(), rv20: iv * (0.7 + 0.5 * rnd()), dIv1d: 0.02 * z(), dIv1w: 0.05 * z(), ts: 0.1 * z(), im5: iv * Math.sqrt(5 / 252), im30: iv * Math.sqrt(21 / 252), mcap: Math.exp(21 + 6 * rnd()), tilt: 0.5 * z(), gexAdv: 0.03 * z(), dDelta: 0.02 * z(), si: 0.25 * rnd() * rnd(), ins3m: 0.0004 * z(), rvol: Math.exp(0.6 * z()), rsi: 20 + 60 * rnd(), erq: 0.4 + 1.6 * rnd(), ed: rnd() < 0.5 ? Math.floor(24 * rnd()) : null, rd: rnd() < 0.2 ? Math.floor(4 * rnd()) : null });
+    raw.push({ px: 5 + 400 * rnd(), chg: Math.expm1(sig * z() * 2.2), sig, iv30: iv, ivp: Math.floor(100 * rnd()), vrp: 0.12 * z(), rv20: iv * (0.7 + 0.5 * rnd()), dIv1d: 0.02 * z(), dIv1w: 0.05 * z(), ts: 0.1 * z(), im5: 0.6 * iv * Math.sqrt(5 / 252), im30: 0.6 * iv * Math.sqrt(21 / 252), mcap: Math.exp(21 + 6 * rnd()), tilt: 0.5 * z(), gexAdv: 0.03 * z(), dDelta: 0.02 * z(), si: 0.25 * rnd() * rnd(), ins3m: 0.0004 * z(), rvol: Math.exp(0.6 * z()), rsi: 20 + 60 * rnd(), erq: 0.4 + 1.6 * rnd(), ed: rnd() < 0.5 ? Math.floor(24 * rnd()) : null, rd: rnd() < 0.2 ? Math.floor(4 * rnd()) : null });
   }
   const cell = (k, r, i) => (r[k] === null || (NONE[k] && i > 1 && rnd() < NONE[k]) ? null : Math.round(r[k] * SCALES[k]));
   return { v: 9, status: "ok", sessionDate: DAY, generatedAt: BUILT, hz: 21, ahead: [...AHEAD], n, t, sectors: [...SECTORS], sec: t.map((_, i) => (i % 9 === 8 ? null : i % 4)),
@@ -82,13 +95,13 @@ export function universe({ n = 90, seed = 3 } = {}) {
 
 export const cellsOf = (u, k) => u.cols[k].map((v) => (v === null ? null : v / u.units[k][1]));
 
-export function alerts({ n = 90, seed = 5, u = universe() } = {}) {
+export function alerts({ n = 90, seed = 5, u = universe(), ...o } = {}) {
   const rnd = mulberry32(seed), rows = [], open = Date.parse(TODAY + "T14:30:00Z");
   for (let i = 0; i < n; i++) {
     const prem = Math.round(6e4 * Math.exp(4.5 * rnd())), side = rnd(), ask = Math.round(prem * side), bid = Math.round(prem * (1 - side) * rnd()), at = open + Math.floor(90 * rnd()) * 6e4, k = 5 * Math.floor(4 + 60 * rnd());
     rows.push({ t: i % 7 === 0 ? A : u.t[Math.floor(rnd() * u.t.length)], oc: "O" + i, cp: rnd() < 0.55 ? "C" : "P", k, exp: ["2026-12-11", "2026-12-18", "2027-01-15"][i % 3], prem, askPrem: i % 11 === 0 ? null : ask, bidPrem: i % 11 === 0 ? null : bid, sweep: rnd() < 0.3, opening: rnd() < 0.2, spanStart: new Date(at).toISOString(), firstAt: new Date(at + 9e4).toISOString() });
   }
-  return { v: 1, session: TODAY, readAt: new Date(NOW).toISOString(), rows: rows.concat([{ t: "SYZ999", cp: "C", prem: 0 }, { t: 5, cp: "C", prem: 9e9 }, { t: "SYZ998", cp: "X", prem: 9e9 }, null]) };
+  return { v: 1, session: TODAY, readAt: new Date(NOW).toISOString(), cap: 180, shed: 0, seen: n, record: { everEntered: n, kept: n, shed: 0 }, ...o, rows: rows.concat([{ t: "SYZ999", cp: "C", prem: 0 }, { t: 5, cp: "C", prem: 9e9 }, { t: "SYZ998", cp: "X", prem: 9e9 }, null]) };
 }
 
 export const strips = (u, o = {}) => ({ status: "ok", session: TODAY, readAt: new Date(NOW).toISOString(), fresh: { readAt: new Date(NOW).toISOString() }, fields: ["px", "chg", "iv30"], rows: Object.fromEntries(u.t.slice(0, 24).map((t, i) => [t, [t === A ? 220.5 : 50 + i, i % 5 === 4 ? null : (i - 11) / 400, 0.3]])), ...o });
@@ -100,6 +113,12 @@ export function market({ n = 20, seed = 11, start = 1.76e7, drift = -9e6, turn =
   for (let i = 0; i < n; i++) { t.push(new Date(open + i * 3e5).toISOString()); ncp.push(Math.round(c)); npp.push(Math.round(p)); c += (i >= n - 1 - turn ? 1.4e7 : drift) + 2.4e7 * (rnd() - 0.5); p += 1.1e7 * (rnd() - 0.5); }
   return { v: 1, key: "live:market", session: TODAY, fresh: { readAt: new Date(NOW).toISOString() }, tide: { status: "ok", date: TODAY, basis: "cumulative", t, ncp, npp, net: ncp.map((v, i) => v - npp[i]) },
     sectors: { status: "ok", rows: FUNDS.map(([etf, name, lean, net, chg]) => { const all = net === null ? null : Math.round(Math.abs(net / lean)); return { etf, name, lean, net, chg, bull: all === null ? null : (all + net) / 2, bear: all === null ? null : (all - net) / 2 }; }) } };
+}
+
+export function breadth({ seed = 29, n = 20, session = TODAY } = {}) {
+  const rnd = mulberry32(seed), open = Date.parse("2026-12-08T14:30:00.000Z"), names = Object.keys({ Technology: 1, "Communication Services": 1, "Consumer Cyclical": 1, "Consumer Defensive": 1, "Financial Services": 1, Healthcare: 1, Industrials: 1, Energy: 1, "Basic Materials": 1, Utilities: 1, "Real Estate": 1 });
+  const row = (i) => { const c = [], p = []; let a = 0, b = 0; for (let k = 0; k < n; k++) { a += 6e6 * (rnd() - 0.55 + i * 0.01); b += 5e6 * (rnd() - 0.5); c.push(Math.round(a)); p.push(Math.round(b)); } return { status: "ok", reason: null, date: session, n, ncp: c, npp: p }; };
+  return { v: 1, key: "live:breadth", session, fresh: { readAt: new Date(NOW).toISOString() }, sectors: { t: Array.from({ length: n }, (_, k) => new Date(open + k * 3e5).toISOString()), rows: Object.fromEntries(names.map((x, i) => [x, row(i)])) } };
 }
 
 export const board = (side = "long") => ({ side, status: "ok", sessionDate: DAY, generatedAt: BUILT, rows: Array.from({ length: 26 }, (_, i) => ({ t: "SY" + (side === "long" ? "L" : "S") + String(100 + i), r: i + 1, s: (side === "long" ? 1 : -1) * (92 - 2 * i), nw: i % 6 === 2, dr: i % 6 === 2 ? null : [3, 0, -2, 7, -1][i % 5] })) });
