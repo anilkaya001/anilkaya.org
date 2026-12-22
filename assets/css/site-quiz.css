@@ -233,7 +233,7 @@ body { --lx-void: black; }
   .q-ans { grid-area: 3 / 1; }
   .q-pic { grid-area: 1 / 2 / 5 / 3; align-self: start; height: calc(100vh - 84px); height: calc(100svh - 84px); margin: 4px 0 0; }
   .q-acts { grid-area: 4 / 1; position: sticky; margin: 0 0 0 calc(-1 * var(--q-x)); padding: 8px 0 calc(10px + var(--safe-b)) var(--q-x); }
-  .q-acts::before { display: block; }
+  .q-acts::before { display: block; inset: -22px 0 0; background: linear-gradient(transparent, var(--surface-0) 30%); }
   .q-acts .btn { min-height: 44px; font-size: 16px; }
   .q-acts .btn:not(.btn--quiet) { min-width: 132px; }
   .q-fig { font-size: 40px; }
