@@ -34,7 +34,11 @@ async function home(o = {}) {
 }
 const loaded = (page) => page.evaluate(() => window.FlowsUI.defer("minute", { when: "now" }).then(() => { window.FlowsUI.minute.accept(true); }));
 const shown = (page) => page.waitForFunction(() => { const d = document.querySelector(".mn"); return d && d.dataset.state === "on"; }, null, { timeout: 60000 });
-const reach = (tile) => {
+const reach = ([tile, night]) => {
+  const meta = document.querySelector("#hmVerdict .hm-verdict-meta"), stamp = meta.querySelector("time"), had = meta.querySelector(".is-night");
+  if (had) had.remove();
+  if (stamp) stamp.hidden = night;
+  if (night) { const chip = document.createElement("span"); chip.className = "hm-live is-night"; chip.append(document.createElement("i"), Object.assign(document.createElement("span"), { textContent: "Overnight \u00b7 5 names" })); meta.append(chip); }
   const seen = (e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility === "visible", bad = [];
   const b = [...document.querySelectorAll("[data-minute]")].find(seen);
   if (!b) return ["no control plays the day"];
@@ -48,8 +52,9 @@ const reach = (tile) => {
   const near = [...home.querySelectorAll("h1, time, .hm-live, .hm-verdict-by, .hm-verdict-g, .hm-more")].filter((e) => seen(e) && !b.contains(e));
   for (const e of near) { const q = e.getBoundingClientRect(); if (q.width > 1 && Math.min(q.right, r.right) - Math.max(q.left, r.left) > -3 && Math.min(q.bottom, r.bottom) - Math.max(q.top, r.top) > 0) bad.push("the control meets " + (e.id || e.className || e.tagName.toLowerCase())); }
   if (document.getElementById("fxTitle").getBoundingClientRect().top < 0) bad.push("the title is pushed off the screen");
-  const meta = document.querySelector("#hmHead .hm-meta");
-  if (meta && meta.scrollWidth > meta.clientWidth + 1) bad.push("the control cuts the date");
+  const date = document.querySelector("#hmHead .hm-meta"), chip = home.querySelector(".is-night");
+  if (date && date.scrollWidth > date.clientWidth + 1) bad.push("the control cuts the date");
+  if (chip && (chip.scrollWidth > chip.clientWidth + 1 || chip.getBoundingClientRect().right > meta.getBoundingClientRect().right + 1)) bad.push("the control cuts the overnight mark");
   return bad;
 };
 const press = async (page) => { await page.evaluate(() => [...document.querySelectorAll("[data-minute]")].find((b) => b.getClientRects().length).focus()); await page.keyboard.press("Enter"); await shown(page); };
@@ -61,10 +66,10 @@ const STEPS = {
     const bad = [], t = (c, m) => { checks++; if (!c) bad.push(m); };
     const { page, context, asks, errors } = await home(o);
     t((await page.evaluate(() => [...document.querySelectorAll("[data-minute]")].filter((b) => b.getClientRects().length).length)) === 1, "one control is shown at a time");
-    for (const [w, h] of o.patch ? [[390, 844]] : [[390, 844], [320, 568], [768, 1024], [900, 700], [1024, 768], [1440, 900]]) {
+    for (const [w, h] of o.patch ? [[390, 844]] : [[390, 844], [360, 740], [320, 568], [768, 1024], [820, 1180], [900, 700], [1024, 768], [1440, 900]]) {
       await page.setViewportSize({ width: w, height: h });
       await page.waitForTimeout(400);
-      for (const f of await page.evaluate(reach, w < 900)) t(false, `${w}x${h}: ${f}`);
+      for (const night of [true, false]) for (const f of await page.evaluate(reach, [w < 900, night])) t(false, `${w}x${h}${night ? ", overnight" : ""}: ${f}`);
       checks++;
     }
     await page.setViewportSize({ width: SIZES.phone[0], height: SIZES.phone[1] });
@@ -212,6 +217,7 @@ try {
   const HOME_CSS = "/assets/css/flows-lux-home.css";
   const PLANTS = only ? [] : [
     ["the control of a phone under its tile", "opening", { [HOME_CSS]: [["grid-area: play; position: relative;", "grid-area: 3 / 1; position: relative;"]] }],
+    ["an overnight mark cut by the control", "opening", { [HOME_CSS]: [["@container nv (max-width: 399.98px) {", "@container nv (max-width: 99.98px) {"]] }],
     ["no control on a phone", "opening", { [HOME_CSS]: [[".hm-play.is-tile { grid-area: play; position: relative; display: inline-flex;", ".hm-play.is-tile { grid-area: play; position: relative; display: none;"]] }],
     ["the focus lost on closing", "opening", { [F]: [["S.el.dlg.close();", ""], ["if (S.back && S.back.isConnected && S.back.focus) S.back.focus();", ""]] }],
     ["a dialog that is not modal", "opening", { [F]: [["S.el.dlg.showModal();", "S.el.dlg.show();"]] }],
