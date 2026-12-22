@@ -403,7 +403,7 @@ try {
       eq((await screen(w.page)).clipped, [], "THE LONGEST FIGURES THE FEED'S KEY REACHES STAY INSIDE THEIR PANE at " + width);
       await w.page.close();
     }
-    const cutOff = await open(browser, { view: "coverage", map: long, width: 1024, height: 768, mutate: (t, f) => (f === "flows-lux-own.css" ? t.replace("#kDeep .st-mt td { white-space: normal; }", "#kDeep .st-mt td { white-space: nowrap; }") : t) });
+    const cutOff = await open(browser, { view: "coverage", map: long, width: 1024, height: 768, mutate: (t, f) => (f === "flows-lux-own.css" ? t.replace(":is(#kNight, #kDeep) .st-mt td { white-space: normal; }", ":is(#kNight, #kDeep) .st-mt td { white-space: nowrap; }") : t) });
     ok((await screen(cutOff.page)).clipped.length > 0, "PLANTED WRONG BUILD, a reading that may not wrap, runs out of its pane");
     await cutOff.page.close();
     const noLedger = world();

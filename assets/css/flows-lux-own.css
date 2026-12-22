@@ -108,7 +108,7 @@
 .flows-body[data-lux="1"] #lTimeCard { grid-area: 3 / 2; }
 .flows-body[data-lux="1"] .st-grid-coverage { grid-template-rows: auto minmax(0, 1fr); }
 .flows-body[data-lux="1"] #kStoreCard { grid-row: 1 / -1; }
-.flows-body[data-lux="1"] #kDeep .st-mt td { white-space: normal; }
+.flows-body[data-lux="1"] :is(#kNight, #kDeep) .st-mt td { white-space: normal; }
 .flows-body[data-lux="1"] #kNightCard { grid-row: auto; }
 .flows-body[data-lux="1"] .st-ch { min-height: 40px; padding: 8px 14px 2px; }
 .flows-body[data-lux="1"] .st-ch h2 { font: 500 13px / 20px var(--font-text); letter-spacing: 0; }
