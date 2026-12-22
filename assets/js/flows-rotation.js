@@ -76,9 +76,11 @@
     const path = (r, n) => { const out = []; for (let i = k - n; i <= k; i += WEEK) { const p = pointOf(r.f.gap[S.norm], i, S.vel, D.warm); if (p) out.push(p); } return out; };
     const tails = new Map(rows.map((r) => [r.t, path(r, TAIL)])), all = [...tails.values()].flat(), past = history(), mx = Math.max(flows() ? 1 : 4, past.mx, ...all.map((p) => Math.abs(p.x))) * 1.12, my = Math.max(flows() ? 0.2 : 1, past.my, ...all.map((p) => Math.abs(p.y))) * 1.12;
     const X = (v) => x0 + (v + mx) / (2 * mx) * (x1 - x0), Y = (v) => y0 + (my - v) / (2 * my) * (y1 - y0), zx = Math.round(X(0)) + 0.5, zy = Math.round(Y(0)) + 0.5;
-    for (const v of B.ticks(-mx, mx, slim ? 4 : 6).at) if (v) { const x = Math.round(X(v)) + 0.5; if (x < 20 || x > W - 20) continue; s("path", { class: "lx-hair", d: `M${x} ${y0}V${y1}` }, g); s("text", { class: "lx-tx-3", x, y: H - 4, "text-anchor": "middle", text: flows() ? F.signed(v, Math.abs(v) < 1 ? 1 : 0) : F.pct(v / 100, 0, true) }, g); }
+    const wide = B.ticks(-mx, mx, slim ? 4 : 6);
+    for (const v of wide.at) if (v) { const x = Math.round(X(v)) + 0.5; if (x < 20 || x > W - 20) continue; s("path", { class: "lx-hair", d: `M${x} ${y0}V${y1}` }, g); s("text", { class: "lx-tx-3", x, y: H - 4, "text-anchor": "middle", text: flows() ? F.signed(v, wide.by >= 1 ? 0 : 1) : F.pct(v / 100, 0, true) }, g); }
     let unit = " a week";
-    for (const v of B.ticks(-my, my, 5).at.slice().reverse()) if (v) { const y = Math.round(Y(v)) + 0.5; if (y < 32 || y > y1 - 22) continue; s("path", { class: "lx-hair", d: `M${x0} ${y}H${x1}` }, g); s("text", { class: "lx-tx-3", x: x0 + 2, y: y - 4, text: F.signed(v, Math.abs(v) < 1 ? 1 : 0) + unit }, g); unit = ""; }
+    const up = B.ticks(-my, my, 5), dp = up.by >= 1 ? 0 : up.by >= 0.1 ? 1 : 2;
+    for (const v of up.at.slice().reverse()) if (v) { const y = Math.round(Y(v)) + 0.5; if (y < 32 || y > y1 - 22) continue; s("path", { class: "lx-hair", d: `M${x0} ${y}H${x1}` }, g); s("text", { class: "lx-tx-3", x: x0 + 2, y: y - 4, text: F.signed(v, dp) + unit }, g); unit = ""; }
     const dust = (own) => past.pts.filter((p) => own === (p.t === S.pick)).map((p) => [X(p.x), Y(p.y)]).filter(([x, y]) => x > x0 && x < x1 && y > y0 && y < y1).map(([x, y]) => `M${f1(x)} ${f1(y)}h.01`).join("");
     s("path", { class: "rt-dust", d: dust(false) || null, "stroke-width": slim ? 1.6 : W > 900 ? 2.8 : 2.1 }, g);
     if (S.pick) s("path", { class: "rt-dust is-own", d: dust(true) || null, "stroke-width": slim ? 2 : W > 900 ? 3.2 : 2.6 }, g);
@@ -137,7 +139,7 @@
     },
   });
   const cols = (w, coarse) => (w < 560 && B.tall(coarse) ? [
-    cell.name({ min: 72, fr: 0.01, firm: false, size: 16 }), bandCell(),
+    B.under({ min: 112, fr: 0.01 }), bandCell({ min: 108, w: "minmax(108px, 1fr)" }),
     { k: "g", t: "Gap", min: 78, f(n, r) { if (r.none) return put(n, null); if (!n.rtA) { n.rtA = h("b"); n.rtB = h("small"); n.replaceChildren(n.rtA, n.rtB); n.classList.add("is-two"); } put(n.rtA, gapSaid(r.now.x)); put(n.rtB, speedSaid(r.now.y) + " a week", L.toneOf(r.now.y)); } },
   ] : [
     cell.name({ min: 150, fr: 0.3 }), bandCell(),

@@ -17,7 +17,7 @@ const parse = (text) => {
 
 export const ROTATION_BODY = 2;
 
-export const GAP_PLACES = Object.freeze({ prices: 2, flows: 3 });
+export const GAP_PLACES = Object.freeze({ prices: 3, flows: 3 });
 
 export const rotationMode = (env) => {
   const raw = String((env && env.FLOWS_ROTATION) ?? "owner").trim().toLowerCase();
@@ -31,8 +31,13 @@ export const rotationOpen = (env, owner) => {
 
 const groupOf = (t) => ROTATION_FUNDS.find((f) => f.t === t).group;
 
+export function kept(v, places) {
+  const by = 10 ** places, cut = Math.trunc(v * by);
+  return (cut % 5 === 0 && Math.abs(v * by - cut) > 1e-7 ? cut + Math.sign(v) : cut) / by;
+}
+
 const rounded = (p, places) => p.funds.map(({ tails, ...f }) => ({
-  ...f, gap: Object.fromEntries(Object.entries(f.gap).map(([norm, gap]) => [norm, gap.map((v) => (v === null ? null : Number(v.toFixed(places))))])),
+  ...f, gap: Object.fromEntries(Object.entries(f.gap).map(([norm, gap]) => [norm, gap.map((v) => (v === null ? null : kept(v, places)))])),
 }));
 
 export function flowBody(stored) {

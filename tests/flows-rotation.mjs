@@ -3,7 +3,7 @@ import * as R from "../shared/flows-rotation.js";
 import { loadMutated } from "./truth/mutants.mjs";
 import { rotationSeries, rotationCard, rotationFlow } from "./lib/rotation-fixture.mjs";
 import zlib from "node:zlib";
-import { rotationBody } from "../server/routes/flows-rotation.js";
+import { rotationBody, kept } from "../server/routes/flows-rotation.js";
 
 let checks = 0;
 const ok = (c, m) => { assert.ok(c, m); checks++; };
@@ -95,6 +95,10 @@ eq(detect(R), null, "THE CORRECT BUILD PASSES EVERY CHECK OF THE DETECTOR");
   ok(gld.quads[0] === 0 && gld.robust, "a fund that outruns the others every session is above its norm and gaining under every window");
   const body = JSON.stringify(rotationBody(new Map(Object.entries(S).map(([t, s]) => [t, rotationCard(s)])), rotationFlow()));
   ok(body.length < 56 * 1024 && zlib.gzipSync(body).length < 20 * 1024, `the answer of twelve funds and their flow stays under 56 KiB, 20 compressed: ${body.length}, ${zlib.gzipSync(body).length}`);
+  const twice = (send) => { let bad = 0; for (let i = 0; i < 20000; i++) { const v = ((i * 7919) % 40009 - 20000) / 733.7; if (Math.round(Math.abs(send(v, 3)) * 10 + 1e-9) !== Math.round(Math.abs(v) * 10)) bad++; } return bad; };
+  eq(twice(kept), 0, "a gap rounded to be sent prints the figure the gap itself would print");
+  ok(twice((v, places) => Number(v.toFixed(places))) > 0, "PLANTED WRONG BUILD caught: a gap rounded twice");
+  ok(kept(0.0002, 3) > 0 && kept(-0.0002, 3) < 0 && kept(0, 3) === 0, "and a small gap keeps its sign");
   ok(Object.keys(R.ROTATION_WHY).every((k) => R.ROTATION_WHY[k].endsWith(".")), "every absence reason is a sentence");
 }
 
