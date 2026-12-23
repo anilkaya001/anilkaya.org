@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 500 308.33" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="28.5" y="26.2" width="467.4" height="235.9"/></clipPath>
+<marker id="b" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#ffb35a;stroke:#ffb35a" d="m0 2.5c.66 0 1.3 -.26 1.77 -.73 .47 -.47 .73 -1.11 .73 -1.77 0 -.66 -.26 -1.3 -.73 -1.77 -.47 -.47 -1.11 -.73 -1.77 -.73 -.66 0 -1.3 .26 -1.77 .73 -.47 .47 -.73 1.11 -.73 1.77 0 .66 .26 1.3 .73 1.77 .47 .47 1.11 .73 1.77 .73z"/></marker>
+<marker id="c" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#ffb35a;stroke:#ffb35a;stroke-linejoin:miter" d="m-2.5 2.5h5v-5h-5z"/></marker>
+<marker id="d" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#8dbbff;stroke:#8dbbff" d="m0 2.5c.66 0 1.3 -.26 1.77 -.73 .47 -.47 .73 -1.11 .73 -1.77 0 -.66 -.26 -1.3 -.73 -1.77 -.47 -.47 -1.11 -.73 -1.77 -.73 -.66 0 -1.3 .26 -1.77 .73 -.47 .47 -.73 1.11 -.73 1.77 0 .66 .26 1.3 .73 1.77 .47 .47 1.11 .73 1.77 .73z"/></marker>
+<marker id="e" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#8dbbff;stroke:#8dbbff;stroke-linejoin:miter" d="m-2.5 2.5h5v-5h-5z"/></marker>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m28.5 222.1h467.3"/><path d="m28.5 160.6h467.3"/><path d="m28.5 99.1h467.3"/><path d="m28.5 37.6h467.3"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="49.693" y="280.251">80</text><text x="155.909" y="280.251">90</text><text x="262.125" y="280.251">100</text><text x="368.341" y="280.251">110</text><text x="474.557" y="280.251">120</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="495.8" y="298.865">strike, dollars (circles calls, squares puts)</text><text x="19.45" y="226.617">20</text><text x="19.45" y="165.146">30</text><text x="19.45" y="103.674">40</text><text x="19.45" y="42.203">50</text></g>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:2;stroke-linecap:round" d="m155.9 251.4 53.1 -51.6 53.1 -16.8 53.1 -10.3 53.1 -7.2 53.1 -4.7 53.2 -2.3"/>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#b)" marker-mid="url(#b)" marker-end="url(#b)" d="m155.9 251.4 53.1 -51.6 53.1 -16.8 53.1 -10.3 53.1 -7.2 53.1 -4.7 53.2 -2.3"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:7.4,3.2;stroke:#ffb35a;stroke-width:2" d="m49.7 114.9 53.1 -4.7 53.1 -5 53.1 -5.2 53.1 -9.4 53.1 -9.4 53.1 -12.3 53.1 -15.1 53.2 -16.9"/>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#c)" marker-mid="url(#c)" marker-end="url(#c)" d="m49.7 114.9 53.1 -4.7 53.1 -5 53.1 -5.2 53.1 -9.4 53.1 -9.4 53.1 -12.3 53.1 -15.1 53.2 -16.9"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2;stroke-linecap:round" d="m49.7 133.8 53.1 .8 53.1 .8 53.1 -.8 53.1 .9 53.1 -.2 53.1 -.7 53.1 -.2 53.2 1.2"/>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#d)" marker-mid="url(#d)" marker-end="url(#d)" d="m49.7 133.8 53.1 .8 53.1 .8 53.1 -.8 53.1 .9 53.1 -.2 53.1 -.7 53.1 -.2 53.2 1.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:7.4,3.2;stroke:#8dbbff;stroke-width:2" d="m49.7 135.5 53.1 -.9 53.1 -.1 53.1 1 53.1 -1.4 53.1 .6 53.1 .2 53.1 0 53.2 1.4"/>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#e)" marker-mid="url(#e)" marker-end="url(#e)" d="m49.7 135.5 53.1 -.9 53.1 -.1 53.1 1 53.1 -1.4 53.1 .6 53.1 .2 53.1 0 53.2 1.4"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m28.5 262.1h467.3"/>
+<text x="28.45" y="14.704" style="fill:#a4a9b4;font-size:12px">implied volatility, %</text>
+</svg>

@@ -26,6 +26,8 @@ const PATHS = shelf.window.LEARNING_PATHS, KALMAN = NOTED.filter((s) => [s.title
 vm.runInContext(readFileSync(path.join(ROOT, "assets/js/lab-sky.js"), "utf8"), bare);
 const NAMES = vm.runInContext("globalThis.__LabSkyTest.NAMES", bare), SHORT = Object.fromEntries(shelf.window.TOPIC_META.map((t) => [t.id, NAMES[t.id] || t.shortTitle])), ADVANCED = shelf.window.TOPIC_META.filter((t) => t.level === "Advanced").length;
 const TITLE = Object.fromEntries(shelf.window.SKILL_CATALOG.map((s) => [s.id, s.title]));
+const LINKED = Object.fromEntries(COURSE_TOPICS.map((t) => [t.id, new Set()]));
+for (const s of shelf.window.SKILL_CATALOG) for (const p of s.after || []) { const a = SKILL_BY_ID[p].courseId, b = s.courseId; if (a !== b) { LINKED[a].add(b); LINKED[b].add(a); } }
 const LESSONS = {};
 for (const lesson of Object.values(COURSE_STAGE_BY_ID)) (LESSONS[lesson.courseId] ||= [])[lesson.index] = lesson;
 const upto = (n) => Array.from({ length: n }, (_, i) => i);
@@ -314,15 +316,19 @@ const CHECKS = {
   async links({ patch } = {}) {
     const out = [], { page, ctx, errors } = await open("some", { patch });
     const near = async (id) => { await page.evaluate((id) => document.querySelector(`[data-skill^="${id}."]`).click(), id); await settled(page); return page.evaluate(() => [...document.querySelectorAll(".sky-g-e")].map((e) => { const b = e.getBoundingClientRect(); return [e.textContent, b.left + b.width / 2, b.top + b.height / 2]; })); };
-    checks += 3;
+    checks += 4;
     const ends = await near("forecast"), names = ends.map((e) => e[0]);
     if (!names.includes("Financial") || !names.some((n) => n === "Foundations" || n === "OLS") || names.some((n) => !["Foundations", "OLS", "Financial", "VAR", "Cointegration"].includes(n))) out.push(`a constellation names what it rests on and what it opens: ${names}`);
     const go = ends.find((e) => e[0] === "Financial");
     if (go) { await page.mouse.click(go[1], go[2]); await settled(page); }
     const [note] = await texts(page, "skyNote");
     if (!(note || "").startsWith(`Financial, 1 of ${starsOf("financial").length}`)) out.push(`a press on the name goes there: ${note}`);
-    const lone = await page.evaluate(() => { const cv = document.querySelector(".sky-cv"), g = cv.getContext("2d"), sky = window.Lab.sky.of(document.querySelector("#sky")); let n = 0; for (const s of window.SKILL_CATALOG) { if (s.courseId === sky.focus()) continue; const [x, y] = sky.at(s.id); if (x < 4 || y < 4 || x > cv.clientWidth - 4 || y > cv.clientHeight - 4) continue; const k = cv.width / cv.clientWidth, d = g.getImageData(Math.round((x - 2) * k), Math.round((y - 2) * k), 4, 4).data; if (Math.max(...d.filter((v, i) => i % 4 === 3)) > 40) n++; } return n; });
+    const others = () => page.evaluate(() => { const cv = document.querySelector(".sky-cv"), g = cv.getContext("2d"), sky = window.Lab.sky.of(document.querySelector("#sky")); let n = 0; for (const s of window.SKILL_CATALOG) { if (s.courseId === sky.focus()) continue; const [x, y] = sky.at(s.id); if (x < 4 || y < 4 || x > cv.clientWidth - 4 || y > cv.clientHeight - 4) continue; const k = cv.width / cv.clientWidth, d = g.getImageData(Math.round((x - 2) * k), Math.round((y - 2) * k), 4, 4).data; if (Math.max(...d.filter((v, i) => i % 4 === 3)) > 40) n++; } return n; });
+    let told = 0, of = 0, lone = await others();
+    for (const { id } of COURSE_TOPICS) { const seen = new Set((await near(id)).map((e) => e[0])); lone += await others(); for (const other of LINKED[id]) { of++; if (seen.has(SHORT[other])) told++; } }
+    if (process.env.LAB_SAY) console.log("  the courses a close view names", told, "of", of);
     if (lone) out.push(`one constellation stands alone in the close view: ${lone} other stars`);
+    if (told < 0.8 * of) out.push(`a close view names the courses it leans on and leads to: ${told} of ${of}`);
     out.push(...errors);
     await ctx.close();
     return out;
@@ -723,7 +729,8 @@ const WRONG = [
   ["the light on another star", "light", { [UI]: [["next: m.next ? m.next.id : null", "next: SKILLS[0].id"]] }],
   ["lists that end where they like", "below", { [SHEET]: [["  .lb-more .rows { flex: 1; display: grid; grid-auto-rows: 1fr; }\n", ""]] }, { sizes: ["d"] }],
   ["an account that hangs in a corner", "below", { [SHEET]: [["  .lb-more > :is(.lb-work, .lb-own) { grid-column: 1 / -1; }", "  .lb-more > .lb-work { grid-column: 1 / -1; }"]] }, { sizes: ["d"] }],
-  ["a large sky as faint as a small one", "rest", { [SKY]: [["const rest = 1 + 2.3 * (big - 1);", "const rest = 1;"]] }],
+  ["neighbours named at one place only", "links", { [SKY]: [["[0.5, 1, 0, 1.15, -0.15].flatMap((k) => [0.5, 1, 0].map((up)", "[0.5].flatMap((k) => [0.5].map((up)"]] }],
+  ["a large sky as faint as a small one", "rest", { [SKY]: [["const rest = 1 + 3 * (big - 1);", "const rest = 1;"]] }],
   ["a sky that never rests", "light", { [SKY]: [["      if (more) wake();\n", "      wake();\n"]] }],
   ["news told on every visit", "news", { [UI]: [["if (!same) store().setSkySeen(now);", ""]] }],
   ["news counted as lessons only", "news", { [UI]: [["if (level > (seen.level[id] || 0)) stars.push", "if (false) stars.push"]] }],

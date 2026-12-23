@@ -597,7 +597,7 @@
       g.lineCap = "round"; g.lineJoin = "round";
       const zoom = clamp((cam.s - 1) / 1.2, 0, 1), grow = Math.sqrt(cam.s) * big, on_ = focus || (chosen && byId[chosen].courseId) || (near && byId[near].courseId);
       soft = clamp((kind === "tall" ? 0.5 : 1) * big * cam.s ** 0.6, 0.5, 1.5);
-      const rest = 1 + 2.3 * (big - 1);
+      const rest = 1 + 3 * (big - 1);
       const age = birth ? now - birth : 1e9, rank = birth ? (state.order || []) : [];
       const grown = (id) => { const K = book[id].K; if (!birth) return K; const n = Math.max(0, rank.indexOf(id)); return K * ease((age - 840 / courses.length * n) / 760); };
       const hope = (id) => { if (!birth || !dream) return 0; const n = Math.max(0, rank.indexOf(id)); return ease((age - 100 - 840 / courses.length * n) / 620) * (1 - ease((age - 1700 - 420 / courses.length * n) / 1000)); };
@@ -804,12 +804,12 @@
       ends = [];
       for (const { other, line } of leaving) {
         const name = book[byId[other].courseId].name, w = wide(name), h = Math.ceil(em * 1.4);
-        const r = [1, 0.85, 1.15, 1.3].flatMap((far) => {
+        const r = [1, 0.85, 1.15, 1.3, 0.7].flatMap((far) => {
           let i = 1;
           while (i < line.length - 1 && Math.hypot(line[i][0] - line[0][0], line[i][1] - line[0][1]) < STUB * big * far + h / 2) i++;
           const [x, y] = line[i];
-          return [0.5, 1, 0].map((k) => { const spot = { x: x - w * k, y: y - h / 2, w, h }; return { ...spot, on: over(spot) + (k === 0.5 ? 0 : 0.5), cut: spot.x < 6 || spot.x + w > W - 6 || spot.y < 60 || spot.y + h > f.y + f.h || (kind !== "tall" && spot.x < f.x - 30) || hits(spot) }; });
-        }).filter((spot) => !spot.cut && spot.on < 5).sort((a, b) => a.on - b.on)[0];
+          return [0.5, 1, 0, 1.15, -0.15].flatMap((k) => [0.5, 1, 0].map((up) => { const spot = { x: x - w * k, y: y - h * up, w, h }, on = over(spot); return { ...spot, cost: on / 2 + (k === 0.5 ? 0 : 0.5) + (up === 0.5 ? 0 : 0.6) + (far > 1 ? 8 : 2) * Math.abs(far - 1), cut: on >= 5 || spot.x < 6 || spot.x + w > W - 6 || spot.y < 60 || spot.y + h > f.y + f.h || (kind !== "tall" && spot.x < f.x - 30) || hits(spot) }; }));
+        }).filter((spot) => !spot.cut).sort((a, b) => a.cost - b.cost)[0];
         if (!r) continue;
         taken.push({ x: r.x - 5, y: r.y - 3, w: w + 10, h: h + 6 });
         ends.push({ x: r.x + w / 2, y: r.y + h / 2, id: other });

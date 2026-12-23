@@ -13,5 +13,6 @@ export const COURSE_STAGE_POINTS = Object.freeze({
   "financial": Object.freeze([5,10,10,20,15,15,5,10,10,20,15,15,5,10,10,20,15,15,5,10,10,20,15,15,15,5,10,10,20,15,15,15]),
   "design": Object.freeze([5,10,5,10,20,5,20,5,15,20,10,20,15,5,10,5,10,5,20,15,20,10,15,5,10,10,5,20,5,5,15,20,10,15,5,10,10,5,20,5,15,20,10,15,5,10,10,5,5,20,15,20,10,15]),
   "causalml": Object.freeze([5,10,5,10,5,10,20,20,20,15,5,10,5,10,20,5,5,10,20,20,15,5,10,5,10,20,5,5,10,20,20,15,15,5,10,10,5,10,5,20,10,20,15,15,5,10,10,5,20,5,10,20,15,15]),
+  "implied": Object.freeze([5,10,10,5,20,5,10,20,15,20,15,5,10,5,10,5,20,5,20,15,10,15,5,10,5,20,5,10,5,5,20,20,15,20,15,5,10,5,5,10,5,10,20,5,20,20,15,20,15,5,10,5,10,5,20,5,10,20,20,15,20,15,15,5]),
 });
 export function pointsForProgress(progress) { let total=0; for (const [model,value] of Object.entries(progress||{})) { if (!Object.hasOwn(COURSE_STAGE_POINTS,model)||!Array.isArray(value&&value.done)) continue; const weights=COURSE_STAGE_POINTS[model], seen=new Set(); for (const index of value.done) { if (!Number.isInteger(index)||index<0||index>=weights.length||seen.has(index)) continue; seen.add(index); total+=weights[index]; } } return total; }

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 360 236" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="38.5" y="26.2" width="317.4" height="163.6"/></clipPath>
+<marker id="c" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#8dbbff;stroke:#8dbbff" d="m0 2.5c.66 0 1.3 -.26 1.77 -.73 .47 -.47 .73 -1.11 .73 -1.77 0 -.66 -.26 -1.3 -.73 -1.77 -.47 -.47 -1.11 -.73 -1.77 -.73 -.66 0 -1.3 .26 -1.77 .73 -.47 .47 -.73 1.11 -.73 1.77 0 .66 .26 1.3 .73 1.77 .47 .47 1.11 .73 1.77 .73z"/></marker>
+<marker id="d" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#ffb35a;stroke:#ffb35a" d="m0 4.5c1.19 0 2.34 -.47 3.18 -1.32 .85 -.84 1.32 -1.99 1.32 -3.18 0 -1.19 -.47 -2.34 -1.32 -3.18 -.84 -.85 -1.99 -1.32 -3.18 -1.32 -1.19 0 -2.34 .47 -3.18 1.32 -.85 .84 -1.32 1.99 -1.32 3.18 0 1.19 .47 2.34 1.32 3.18 .84 .85 1.99 1.32 3.18 1.32z"/></marker>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m38.5 186.8h317.3"/><path d="m38.5 149.3h317.3"/><path d="m38.5 111.7h317.3"/><path d="m38.5 74.2h317.3"/><path d="m38.5 36.6h317.3"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="52.875" y="207.918">80</text><text x="197.125" y="207.918">100</text><text x="341.375" y="207.918">120</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="355.8" y="226.532">strike, dollars</text><text x="29.45" y="191.407">−20</text><text x="29.45" y="153.851">−10</text><text x="29.45" y="116.296">0</text><text x="29.45" y="78.74">10</text><text x="29.45" y="41.185">20</text></g>
+<path clip-path="url(#a)" style="fill:none;stroke:#9aa1b0;stroke-width:.8;stroke-linecap:round" d="m38.5 111.7h317.3"/>
+<defs><path id="b" d="m52.9 33.6 36 18.6 36.1 18.6 36.1 18.6 36 18.6 36.1 18.6 36.1 18.6 36 18.6 36.1 18.6"/></defs>
+<use clip-path="url(#a)" style="fill:none;stroke-dasharray:2,3.3;stroke:#9aa1b0;stroke-width:2" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2;stroke-linecap:round" xlink:href="#b"/>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#c)" marker-mid="url(#c)" marker-end="url(#c)" d="m52.9 33.6 36 18.6 36.1 18.6 36.1 18.6 36 18.6 36.1 18.6 36.1 18.6 36 18.6 36.1 18.6"/>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#d)" d="m204.4 111.7h0"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m38.5 189.8h317.3"/>
+<text x="204.374" y="102.348" style="fill:#ffb35a;font-size:12px"> forward 101.01</text>
+<text x="38.45" y="14.704" style="fill:#a4a9b4;font-size:12px">call less put, dollars</text>
+</svg>

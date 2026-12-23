@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 360 236" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="28.5" y="26.2" width="327.4" height="163.6"/></clipPath>
+<marker id="c" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#f3f5f9;stroke:#f3f5f9" d="m0 2c.53 0 1.04 -.21 1.41 -.59 .38 -.37 .59 -.88 .59 -1.41 0 -.53 -.21 -1.04 -.59 -1.41 -.37 -.38 -.88 -.59 -1.41 -.59 -.53 0 -1.04 .21 -1.41 .59 -.38 .37 -.59 .88 -.59 1.41 0 .53 .21 1.04 .59 1.41 .37 .38 .88 .59 1.41 .59z"/></marker>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m28.5 138.3h327.3"/><path d="m28.5 83.8h327.3"/><path d="m28.5 29.2h327.3"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="102.848" y="207.918">80</text><text x="221.884" y="207.918">100</text><text x="340.92" y="207.918">120</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="355.8" y="226.532">strike, dollars</text><text x="19.45" y="142.833">0</text><text x="19.45" y="88.311">5</text><text x="19.45" y="33.788">10</text></g>
+<path clip-path="url(#a)" style="fill:none;stroke:#9aa1b0;stroke-width:.8;stroke-linecap:round" d="m28.5 138.3h327.3"/>
+<defs><path id="b" d="m43.3 137.7 6 -.2 5.9 -.2 6 -.2 5.9 -.3 6 -.4 5.9 -.4 6 -.5 5.9 -.5 6 -.7 5.9 -.7 6 -.9 6 -.9 5.9 -1.1 6 -1.2 5.9 -1.4 6 -1.6 5.9 -1.9 6 -2.2 5.9 -2.5 6 -2.9 5.9 -3.2 6 -3.6 5.9 -3.8 6 -3.9 5.9 -3.9 6 -3.7 5.9 -3.4 6 -2.8 5.9 -2.1 6 -1.2 5.9 -.4 6 .6 5.9 1.4 6 2.3 5.9 2.9 6 3.5 5.9 3.9 6 4.1 6 4.1 5.9 4 6 3.9 5.9 3.5 6 3.3 5.9 2.8 6 2.5 5.9 2.1 6 1.8 5.9 1.5 6 1.2 5.9 .9"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#8dbbff;stroke-width:14;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#8dbbff;stroke-width:6.4;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2;stroke-linecap:round" xlink:href="#b"/>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#c)" marker-mid="url(#c)" marker-end="url(#c)" d="m43.3 135.4 6 19.5 5.9 -38.5 6 46.3 5.9 -41 6 .6 5.9 41.2 6 -27.4 5.9 -16.1 6 9.9 5.9 -3.7 6 45.8 6 -64.6 5.9 10 6 46.2 5.9 -62.6 6 19.1 5.9 20.6 6 -16.3 5.9 -16.2 6 53.3 5.9 -127.9 6 140.2 5.9 -81.3 6 -18.9 5.9 41.6 6 -3.2 5.9 -26 6 -16.1 5.9 29.7 6 -30.9 5.9 39.5 6 -23.7 5.9 -13.5 6 42.7 5.9 -27.9 6 -14.4 5.9 44.7 6 -3.8 6 -7 5.9 -10.7 6 61.8 5.9 -101.6 6 104.5 5.9 -12.9 6 -60.4 5.9 73.6 6 -57.9 5.9 80.7 6 -90.7 5.9 38.1"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m28.5 189.8h327.3"/>
+<text x="28.45" y="14.704" style="fill:#a4a9b4;font-size:12px">priced chance of a dollar, %</text>
+</svg>
