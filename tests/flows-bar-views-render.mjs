@@ -24,6 +24,7 @@ VIEW.late = { ...VIEW.above, by: ["2026-12-11", "2026-12-14", "2026-12-16", "202
 VIEW.sure = { ...VIEW.above, by: VIEW.late.by.slice(2, 8).map((b, i) => ({ ...b, p: [0, 0.007, 0.3, 0.6, 0.993, 1][i] })) };
 VIEW.apart = { ...VIEW.pair, points: VIEW.pair.points.map((p) => [p[0], p[1], -1.4 * p[1] + 0.1 * p[2]]), fit: [0, -1.4] };
 VIEW.quiet = { ...VIEW.reports, total: 0, days: VIEW.reports.days.map((d) => ({ ...d, n: 0, rows: [] })), later: VIEW.reports.days.flatMap((d) => d.rows.map((r) => [r[0], "2027-01-14", r[1], null])).slice(0, 8) };
+VIEW.far = { ...VIEW.flagged, rows: VIEW.flagged.rows.map((r, i) => (i === 1 ? r.map((q, k) => (k === 3 ? "2028-12-15" : q)) : r)) };
 const ALL = Object.keys(VIEW), LISTS = ["flagged", "moves", "shifts", "rank", "board", "partners", "ledger"];
 
 function setup({ list, w, h }) {
@@ -57,7 +58,7 @@ function measure() {
       figs: [...card.querySelectorAll(".qb-vf > div")].map((d) => ({ label: d.querySelector("dt").textContent, said: d.querySelector("dd b").textContent, tone: d.querySelector("dd b").dataset.tone || null, ask: d.querySelector("dd b").dataset.ask, size: parseFloat(getComputedStyle(d.querySelector("dd b")).fontSize) })),
       labels: svg ? T.map((x) => ({ t: x.t, x: (x.b[0] + x.b[2]) / 2 - o[0], y: (x.b[1] + x.b[3]) / 2 - o[1], left: x.b[0] - o[0] })) : [], asked: svg ? [...svg.querySelectorAll("path.is-asked")].map(clip) : [], rects: svg ? [...svg.querySelectorAll("rect[fill-opacity]")].map((r) => ({ x: Number(r.getAttribute("x")) + Number(r.getAttribute("width")) / 2, y: Number(r.getAttribute("y")), h: Number(r.getAttribute("height")), o: Number(r.getAttribute("fill-opacity")), fill: r.getAttribute("fill") })) : [], holes: svg ? svg.querySelectorAll(".is-null").length : 0, words: host.innerText, strip: [...host.querySelectorAll(".qv-by b")].map((n) => n.textContent), dots: svg ? [...svg.querySelectorAll("circle.qv-at")].map((c) => [Number(c.getAttribute("cx")), Number(c.getAttribute("cy"))]) : [], ends: lines.length ? (lines[0].getAttribute("d").match(/-?\d+(?:\.\d+)?/g) || []).map(Number) : [],
       rows: li.length, room: li.length ? [Math.max(...li.map((n) => R(n)[3])) - hb[3], hb[3] - hb[1]] : null, tones: li.map((n) => { const b = n.querySelector("b[data-tone]"); return b ? b.dataset.tone : null; }), texts: li.map((n) => n.innerText), ways: li.map((n) => { const b = n.querySelector(".qv-z > i"); return b ? b.dataset.tone : null; }),
-      table: table ? { rows: table.tBodies[0].rows.length, caption: Boolean(table.caption), heads: [...table.tHead.rows[0].cells].every((c) => c.scope === "col"), bad: /\b(?:NaN|undefined|null)\b/.test(table.textContent) } : null };
+      table: table ? { rows: table.tBodies[0].rows.length, caption: Boolean(table.caption), heads: [...table.tHead.rows[0].cells].every((c) => c.scope === "col"), bad: /\b(?:NaN|undefined|null)\b/.test(table.textContent), text: card.dataset.k === "far" ? table.textContent : "" } : null };
   });
 }
 
@@ -107,6 +108,7 @@ function judge(got, { w, h }) {
   if (of.moved) t(of.moved.rows === VIEW.moved.rows.length && of.moved.rows >= 10 && VIEW.moved.rows.every((r, i) => r[4] === 0 || of.moved.ways[i] === (r[4] > 0 ? "up" : "down")), at(of.moved) + "SECTORS RANKED BY PRICE CARRY BARS OF PRICE (" + of.moved.ways + ")");
   if (of.moved) t(VIEW.moved.rows.every((r, i) => of.moved.texts[i].includes((r[4] > 0 ? "+" : r[4] < 0 ? "\u2212" : "") + (100 * Math.abs(r[4])).toFixed(2) + "%")), at(of.moved) + "AT EVERY WIDTH A ROW PRINTS THE FIGURE IT IS RANKED BY (" + of.moved.texts[0].replace(/\s+/g, " ") + ")");
   if (of.tide) { const v = VIEW.tide, e = v.points[v.points.length - 1], ends = of.tide.labels.filter((x) => /^(?:Calls|Puts|Net) /.test(x.t)); t(ends.length === 3 && Math.abs(number(ends.find((x) => x.t.startsWith("Net ")).t.slice(4)) - e[1]) <= Math.abs(e[1]) * 0.006, at(of.tide) + "THE TIDE IS THE GAP between its two lines, named at its end (" + ends.map((x) => x.t) + ")"); }
+  if (of.far) t(/ Dec 2028\b/.test(of.far.texts[1].replace(/\s+/g, " ")) && !/\b20\d\d\b/.test(of.far.texts[0].replace(/\s+/g, " ").replace(/^\S+ \S+/, "")) && (!of.far.table || of.far.table.text.includes("Dec 15 2028")), at(of.far) + "A CONTRACT THAT EXPIRES BEYOND ELEVEN MONTHS CARRIES ITS YEAR, a near one does not (" + of.far.texts.slice(0, 2).map((x) => x.replace(/\s+/g, " ")) + ")");
   if (of.live) t(of.live.figs.some((f) => /^30-day implied, \d\d:\d\d TRT$/.test(f.label)), at(of.live) + "a live volatility stands beside the close with its time");
   if (of.move) { const R = VIEW.move.rows; t(R.every((r) => of.move.labels.some((x) => x.t === "\u00b1" + (100 * r[1]).toFixed(1) + "%")) || w < 420, at(of.move) + "each horizon is named with its move (" + of.move.labels.map((x) => x.t) + ")"); }
   return bad;
@@ -162,6 +164,7 @@ const PLANTS = [
   ["a sector ranked by price with bars of its options", FILE, [["(moved ? r[4] : funds ? r[3] : r[1])", "(funds ? r[3] : r[1])"]], { sizes: [{ w: 745 }], keys: ["moved"] }],
   ["every row the view holds, room or not", FILE, [["return clamp(Math.floor((host.clientHeight - beside) / (parseFloat(getComputedStyle(host).getPropertyValue(\"--qv-h\")) || 24)), 3,", "return clamp(99, 3,"]], { sizes: [{ w: 495, h: 420 }], keys: ["moves", "rank", "flagged"] }],
   ["calls and puts in green and red figures", FILE, [["const FLAT = new Set([\"from\", \"netCalls\", \"netPuts\"]);", "const FLAT = new Set();"]], { sizes: [{ w: 495 }], keys: ["tide"] }],
+  ["a contract two years out dated as if it were next month's", FILE, [["return far ? (whole", "return false ? (whole"]], { sizes: [{ w: 745 }], keys: ["far"] }],
   ["two figures of one size", SHEET, [[".qb-vf .is-lead dd b {", ".qb-vf .is-none dd b {"]], { sizes: [{ w: 495 }], keys: ["name", "vol"] }],
 ];
 

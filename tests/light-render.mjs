@@ -78,8 +78,8 @@ const STEPS = {
         t(got.live.includes(want.say) && got.live.includes(want.figure), `${id} ${i + 1}: a screen reader hears the finished picture once`);
       }
     }
-    await page.mouse.move(200, 500); await page.mouse.wheel(0, 700); await page.keyboard.press("PageDown"); await page.waitForTimeout(300);
-    t((await page.evaluate(() => scrollY)) === 0, "the page behind does not scroll away");
+    await page.mouse.move(200, 500); await page.mouse.wheel(0, 700); await page.keyboard.press("PageDown");
+    t(!(await page.waitForFunction(() => scrollY !== 0, null, { timeout: 1500 }).then(() => true, () => false)), "the page behind does not scroll away");
     await page.keyboard.press("Escape");
     const after = await page.evaluate(() => ({ gone: !document.querySelector("dialog"), back: document.activeElement && document.activeElement.id }));
     t(after.gone && after.back === "go", "Escape closes it and gives the focus back");

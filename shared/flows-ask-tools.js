@@ -14,6 +14,7 @@ import { compareLook, pairLook } from "./flows-ask-beside.js";
 import { contractLook, moveLook } from "./flows-ask-contract.js";
 import { MARKET_OWN, defineLook } from "./flows-ask-define.js";
 import { SECTOR_FUND, sectorsLook, tideLook } from "./flows-ask-day.js";
+import { crossLook, ratesLook } from "./flows-ask-macro.js";
 import { boardLook, flaggedView, heldOf, ledgerView, movesView, partnersView, rankLook } from "./flows-ask-market.js";
 import { RELEASE_SAID, drugsAhead, eventsView, macroEnd, macroRows, reachOf, reportsView, spanSaid, timedRows } from "./flows-ask-calendar.js";
 import { expiring, notKept, ofPrices, otherDay, standing } from "./flows-ask-clock.js";
@@ -592,6 +593,7 @@ const KEYS = Object.freeze({
   flagged: (c) => (c.sector ? ["alerts", "universe"] : ["alerts"]), moves: () => ["universe", "strips"], screen: (c) => (c.column === "chg" ? ["universe", "strips"] : ["universe"]), rank: (c) => (c.column === "chg" ? ["universe", "strips"] : ["universe"]), board: (c) => ["board:" + (c.side === "down" ? "short" : "long")], tide: () => ["market"], sectors: () => ["breadth", "market"], reports: (c) => (c.ticker ? PRICED(c.ticker) : ["events", "universe"]), relations: () => ["relations", "strips", "universe"], neuron: () => ["neuron"], waterfall: () => ["waterfall"], events: () => ["events"], ledger: () => ["ledger"],
   name: (c) => (Object.hasOwn(SECTOR_FUND, c.ticker) ? [...PRICED(c.ticker), ...KEYS.sectors()] : PRICED(c.ticker)), vol: (c) => PRICED(c.ticker), move: (c) => PRICED(c.ticker), gamma: (c) => ["card:" + c.ticker, "strips"],
   smile: (c) => [...CARDS(c.ticker), "quotes:" + c.ticker, "strips"], odds: (c) => [...CARDS(c.ticker), "quotes:" + c.ticker, "strips"], contract: (c) => [...CARDS(c.ticker), "quotes:" + c.ticker, "strips", "alerts"],
+  rates: () => ["macro"], cross: () => ["macro", "strips", "card:SPY", "card:QQQ", "card:IWM"],
   define: (c) => (c.ticker ? PRICED(c.ticker) : Object.hasOwn(MARKET_OWN, c.key || "") ? ["night"] : ["universe"]), compare: (c) => [...new Set([...c.tickers, ...(c.by === "partners" ? ["SPY"] : [])])].map((t) => "card:" + t).concat("relations", "strips", "universe"), pair: (c) => [...new Set([...c.tickers.slice(0, 2), "SPY"])].map((t) => "card:" + t),
 });
 
@@ -658,13 +660,14 @@ const RUN = Object.freeze({
   tide: (d, c) => tideLook(d.market, c, d),
   sectors: (d, c) => sectorsLook(d.breadth, d.market, c, d),
   board: (d, c) => boardLook((d.boards && d.boards.get(c.side === "down" ? "short" : "long")) || null, c, d),
-  reports: (d, c) => (c.ticker ? ofCard(moveLook)(d, { ...c, report: true, dated: true }) : { ...reportsFacts(d.universe, c, { events: d.events || null }), view: reportsView(d.universe, c, { events: d.events || null }) }),
+  reports: (d, c) => (c.ticker ? ofCard(moveLook)(d, { ...c, report: true, dated: true }) : { ...reportsFacts(d.universe, c, { events: d.events || null }), view: reportsView(d.universe, c, { events: d.events || null, later: d.later }) }),
   relations: relationsLook,
   neuron: (d) => neuronFacts(d.neuron),
   waterfall: (d, c) => waterfallFacts(d.waterfall, c, d.sel || null),
   events: (d, c) => ({ ...eventsFacts(d.events, c, { today: d.today, now: d.now }), view: eventsView(d.events, c, { today: d.today, now: d.now }) }),
   ledger: (d, c) => ({ ...ledgerFacts(d.ledger), view: ledgerView(d.ledger, c, d) }),
   name: (d, c) => { const own = ofCard(nameLook)(d, c), sector = own.view || !Object.hasOwn(SECTOR_FUND, c.ticker) ? null : SECTOR_FUND[c.ticker], of = sector && sectorsLook(d.breadth, d.market, { sector, when: c.when || null }, d); return of && of.view ? of : own; }, vol: ofCard(volLook), smile: ofCard(smileLook), gamma: ofCard(gammaLook), odds: ofCard(oddsLook), contract: ofCard(contractLook), move: ofCard(moveLook), define: ofCard(defineLook),
+  rates: (d) => ratesLook(d.macro || null), cross: (d) => crossLook(d.macro || null, { cards: d.cards || null, strips: d.strips || null, now: finite(d.now) ? d.now : null }),
   pair: (d, c) => pairLook(new Map([...c.tickers.slice(0, 2), "SPY"].map((t) => [t, cardOf(d, t).card || null])), c, d),
   compare: (d, c) => compareLook(new Map([...c.tickers, ...(c.by === "partners" ? ["SPY"] : [])].map((t) => [t, cardOf(d, t).card || null])), c, d),
 });

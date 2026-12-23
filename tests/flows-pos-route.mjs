@@ -235,6 +235,7 @@ const readBattery = async () => {
     [/<symbol id="g-globe"[^>]*>.*?<\/symbol>/g, ""],
     [/<symbol id="g-sliders"[^>]*>.*?<\/symbol>/g, ""],
     [/<symbol id="g-draw"[^>]*>.*?<\/symbol>/g, ""],
+    [/<symbol id="g-work"[^>]*>.*?<\/symbol>/g, ""],
     ["Funds vs each other \u00b7 not a forecast", "States, not a forecast"],
     [/\n {6}<li><strong>Macro\.<\/strong>[^\n]*<\/li>/, ""],
     [/\s*<section class="fx-doc-term" id="[a-z0-9-]+" aria-labelledby="[a-z0-9-]+">(?:(?!<\/section>)[\s\S])*<a href="\/flows\/macro\/">Macro<\/a>(?:(?!<\/section>)[\s\S])*<\/section>/g, ""],

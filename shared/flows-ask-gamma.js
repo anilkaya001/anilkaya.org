@@ -1,4 +1,4 @@
-import { count, dayOf, envelope, fact, figure, fin, listed, money, nothing, pct, price, put, round, shortDay, str, strikeOf } from "./flows-ask-kit.js";
+import { count, dayOf, envelope, fact, figure, fin, flipNote, listed, money, nothing, pct, price, put, round, shortDay, str, strikeOf } from "./flows-ask-kit.js";
 import { levelsOf, priceSaid, quoteOf, readSpot } from "./flows-ask-names.js";
 import { past } from "./flows-ask-clock.js";
 
@@ -39,7 +39,7 @@ export function gammaLook(card, { ticker: t, level = null } = {}, { strips = nul
     book === null ? null : figure("All expiries, per 1%", book, "money", { k: "gex", signed: true, hue: "gamma", note: "dealers " + side + " gamma" }),
     figure(n === 1 ? "Nearest expiry, per 1%" : "Nearest " + n + ", per 1%", near, "money", { k: "gexNear", signed: true, hue: "gamma", note: "the sum of these bars" }),
     figure("Largest of these strikes", strikeOf(peak[0]), "text", { k: "gexPeak", note: money(peak[1], true) }),
-    lv.flip === undefined ? null : figure("Gamma flip", price(lv.flip), "text", { k: "flip", note: q.px === null ? null : pct(lv.flip / q.px - 1, 1, true) + " from the price" }),
+    lv.flip === undefined ? null : figure("Gamma flip", price(lv.flip), "text", { k: "flip", note: flipNote(lv.flip, q.px) }),
   ].filter(Boolean);
   const split = side !== null && side !== part, nearest = n === 1 ? "in the nearest expiry" : "in the nearest " + n, one = Object.hasOwn(ASKED, level || "") ? level : null, own = one && lv[one], old = past(day, now), then = old ? "On " + old + " " : "", they = old ? then + "dealers were " : "Dealers are ", it = old ? "changed" : "changes";
   const three = [["call", "call "], ["put", "put "]].filter(([k]) => fin(lv[k]) !== null).map(([k, w]) => w + strikeOf(lv[k])), whole = level !== "all" || (!three.length && fin(lv.flip) === null) ? null : t + (three.length ? "'s walls" + (old ? " on " + old : "") + ": " + three.join(", ") + (fin(lv.flip) === null ? "." : "; gamma flip " + price(lv.flip) + ".") : "'s dealer gamma " + it + " sign at " + price(lv.flip) + (old ? " on " + old : "") + ".");

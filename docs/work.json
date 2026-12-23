@@ -1,7 +1,6 @@
 {
   "asOf": "2026-12-23",
   "work": [
-    { "id": "workspace", "title": "The Workspace: a desk a member arranges", "state": "doing", "branch": "claude/wip/ov-workspace", "done": "A member puts instruments side by side and finds them so again, desk and phone", "next": "Join it after standing questions, read it whole as a second reader, ship for the owner first." },
     { "id": "judge-all", "title": "The judge of headlines for every member", "state": "paused", "done": "FLOWS_JUDGE reads on, and its verdicts were checked on live days", "next": "Read a week of verdicts from 2026-12-22 on, by kind and level, then open it." },
     { "id": "hedging-map", "title": "Hedging map: how much dealers must trade as the price moves", "state": "blocked", "done": "The owner has decided", "next": "It was only on a machine that is gone. Build it again only when the owner says so." }
   ],
@@ -18,6 +17,7 @@
     "The market's reading, second generation: one claim, its evidence, what stands against it; the note on dealers once.",
     "Less text: the reading's footnote, Market's head, Home's All note, the boards.",
     "Standing questions for every member, once the owner has lived with them for a week: FLOWS_ASKS = on.",
+    "The Workspace for every member, once the owner has worked in it for a week: FLOWS_WORK = on.",
     "Site speed: Market's hidden tabs load late; count the scripts of every page, Home first (148 KB gz at once).",
     "Glass as a WebGL2 shader on every surface: the course player, floats and controls are left.",
     "Per-asset gate, step three, and the leftovers of the Unusual page.",

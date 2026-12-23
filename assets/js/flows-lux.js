@@ -434,7 +434,7 @@
   addEventListener("scroll", lift, { passive: true });
   lift();
 
-  const ACROSS = ".ui-chart, .hm-stage, .hx-scrub, .bx-scrub, .bd-field, .sc-h, .sg-scene, .fb-canvas, .fl-plot, .fn-stage, .ftg-svg, .ftsf-cv, .vm-svg, .vw-plot, .bk-plot";
+  const ACROSS = ".ui-chart, .hm-stage, .hx-scrub, .bx-scrub, .bd-field, .sc-h, .sg-scene, .fb-canvas, .fl-plot, .fn-stage, .ftg-svg, .ftsf-cv, .vm-svg, .vw-plot, .wk-h, .wk-f, .bk-plot";
   let touch = {};
   const hold = (e) => {
     const [a, b] = e.touches, x = Math.abs(a.clientX - touch.x), y = Math.abs(a.clientY - touch.y);

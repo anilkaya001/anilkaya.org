@@ -87,6 +87,7 @@ const ROWS = [
   row("macro", "SEAS", "Seasonality", "seasonality month history average", MACRO + "season", null, { glyph: "cal" }),
 
   row("tools", "DRAW", "Draw your view", "draw your view bend shape belief outlook trade fits", "/flows/draw/", "/flows/draw/?t={t}", { glyph: "draw", namedTitle: "Draw your view of it" }),
+  row("tools", "WORK", "Workspace", "workspace screen layout panes arrange tile several charts side", "/flows/work/", "/flows/work/#t={t}", { glyph: "work", namedTitle: "Everything on one screen" }),
   row("tools", "VIEW", "Strategy lab", "strategy view payoff structure price legs builder chain", "/flows/strategy/", "/flows/strategy/?t={t}", { glyph: "flask", namedTitle: "Price a structure" }),
   row("tools", "DESK", "Premium desk", "premium desk sell puts covered calls income collateral yield", "/flows/desk/", "/flows/desk/?t={t}", { glyph: "layers", namedTitle: "Premium to sell" }),
 
@@ -169,6 +170,7 @@ const SAYS = Object.freeze({
   PRED: "What prediction markets price for the next releases.",
   SEAS: "How each month has gone, with how sure that is.",
   DRAW: "Bend the market's odds to yours, and see the trade that fits.",
+  WORK: "Up to nine linked panes on one screen, from codes or a sentence.",
   VIEW: "Price a structure on the name's own smile, leg by leg.",
   DESK: "What a sale of premium pays for the collateral it ties up.",
   LAB: "Contracts filtered by size, side, expiry and strike.",

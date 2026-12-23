@@ -173,7 +173,13 @@ function book() {
     + lines(range(20, (i) => { const y = 8 + i * 3.8; return [[127, y], [127 + bell(y), y]]; }).filter((l) => l[1][0] - l[0][0] > 1), "k") + curve(range(17, (i) => { const y = 6 + i * 4.8; return [127 + bell(y), y]; }), "b") + dots([[40, 42]], "d3");
 }
 
-const OWN = Object.freeze({ field, screen, draw, book });
+function work(w) {
+  const x = Math.round(w * 0.56), r = w - 4, m = Math.round((x + r) / 2), next = dice(17), tide = walk(9, 20, 12, x - 16, 30, 9, 0.5).map(([a, b]) => [a, Math.min(60, Math.max(14, b))]);
+  return line([[4, 4], [r, 4], [r, 86], [4, 86], [4, 4]], "e") + lines([[[x, 4], [x, 86]], [[x, 42], [r, 42]], [[m, 42], [m, 86]], [[4, 68], [x, 68]]], "e") + curve(tide, "c") + dots([tide[tide.length - 1]], "d3")
+    + lines(range(7, (i) => { const at = x + 8 + (i * (r - x - 16)) / 6; return [[at, 36], [at, 36 - 5 - 20 * next()]]; }), "b") + lines(range(4, (i) => [[x + 6, 52 + i * 9], [x + 6 + (m - x - 14) * (0.95 - i * 0.2), 52 + i * 9]]), "k") + dots(range(5, () => [m + 8 + (r - m - 16) * next(), 50 + 28 * next()]), "d2") + lines(range(5, (i) => [[12 + (i * (x - 24)) / 4.4, 77], [12 + ((i + 0.6) * (x - 24)) / 4.4, 77]]), "k");
+}
+
+const OWN = Object.freeze({ field, screen, draw, work, book });
 
 const ASKED = Object.freeze([
   ["Where is the money going?", [
@@ -245,7 +251,7 @@ export function atlasGroups(access = {}) {
 }
 
 function tool([label, href, line2, draw], span) {
-  const w = W * span + (span - 1) * 12;
+  const w = Math.round(W * span + (span - 1) * 12);
   return `
         <li><a class="am-t" href="${href}"><svg viewBox="0 0 ${w} ${H}" preserveAspectRatio="none" aria-hidden="true" focusable="false">${draw(w)}</svg><b>${label}</b><span>${line2}</span></a></li>`;
 }

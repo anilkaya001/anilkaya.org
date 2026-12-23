@@ -151,7 +151,7 @@ The front page, Articles and the Econometrics Lab take the same language, data a
 | The bar's second line: the site's own next sentence | `claude/ov-follow` | Release 2.85.0. No model chooses it: measured on 69 questions, the best one was not eight points better than the site's own order. |
 | Standing questions | `claude/ov-stand` | Release 2.89.0, for the owner first, read whole by a second reader. |
 | The argued market reading behind the brief | `claude/ov-market-read` | Release 2.84.0, after a review of twenty-seven findings, all repaired. |
-| Workspace: panes a reader arranges | `claude/ov-workspace` | Its layout engine is built and proved. The page is being built. |
+| Workspace: panes a reader arranges | `claude/work-page` | Release 2.102.0, for the owner first, read whole by a second reader. |
 | Play a name: any name's day in six pictures | `claude/play-name` | Release 2.87.0. |
 | The site outside Flows | `claude/ov-site`, joined from eight branches | Release 2.83.0, after three readers who had not built it, and the repair of what they found. |
 | The Lab, second edition | `claude/lab-press`, one branch a course (`claude/lab-ols` and so on), `claude/site-hands-a`, `-b` | Below. |

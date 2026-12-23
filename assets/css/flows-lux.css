@@ -275,6 +275,10 @@
 }
 @media (max-height: 799.98px) and (pointer: fine) {
   .flows-body[data-lux="1"] .rail-group:not(:first-child) { margin-block: 4px; }
+  .flows-body[data-lux="1"] .flows-rail { padding-bottom: 4px; }
+  .flows-body[data-lux="1"] .fx-side-f { padding-top: 4px; }
+  .flows-body[data-lux="1"] .fx-side-f .ff-brand { min-height: 24px; }
+  .flows-body[data-lux="1"] .fx-side-f .fx-who { min-height: 32px; margin-top: 2px; }
 }
 @media (min-width: 1025px) {
   .flows-body[data-lux="1"].has-rail:not([data-rail="pin"]) > .fx-side { top: 6px; bottom: 6px; left: 6px; width: 250px; }

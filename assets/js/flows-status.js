@@ -482,6 +482,7 @@
     FLOWS_SCREEN: "on opens the Screener to members; owner opens it to owners only; off closes it",
     FLOWS_FIELD: "on opens the Field to members; owner opens it to owners only; off closes it",
     FLOWS_DRAW: "on opens Draw your view to members; owner opens it to owners only; off closes it",
+    FLOWS_WORK: "on opens the Workspace to members; owner opens it to owners only; off closes it",
     FLOWS_BOOK: "on opens the Book to members; owner opens it to owners only; off closes it",
     FLOWS_ROTATION: "on opens the Rotation page to members; owner opens it to owners only; off closes it",
     FLOWS_DESIGN: "2 draws every page in the new design; owner is owners only; anything else is the old design",

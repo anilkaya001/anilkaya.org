@@ -34,7 +34,7 @@ const clockOf = (ms) => new Date(ms + 3 * 36e5).toISOString().slice(11, 16) + " 
 
 const U = W.universe(), CARD = W.card(), CARDX = W.cardX(), SECOND = W.card(B, { S: 88.2, seed: 23 }), FUND = W.card("SPY", { S: 640, seed: 5 }), LIVE = W.strips(U), QUOTES = new Map([[A, W.quotes(CARD)]]);
 const cell = (k, t = A) => W.cellsOf(U, k)[U.t.indexOf(t)];
-const DATA = (o = {}) => ({ universe: U, strips: null, quotes: QUOTES, alerts: W.alerts({ u: U }), relations: (t) => W.relations(t), events: W.events(), ledger: W.ledger(), market: W.market(), breadth: W.breadth(), today: TODAY, now: NOW, cards: new Map([[A, { card: CARD, cardX: CARDX }], [B, { card: SECOND, cardX: null }], ["SPY", { card: FUND, cardX: null }]]), boards: new Map([["long", W.board("long")], ["short", W.board("short")]]), neuron: null, waterfall: null, ...o });
+const DATA = (o = {}) => ({ universe: U, strips: null, quotes: QUOTES, alerts: W.alerts({ u: U }), relations: (t) => W.relations(t), events: W.events(), ledger: W.ledger(), market: W.market(), breadth: W.breadth(), macro: W.macro(), today: TODAY, now: NOW, cards: new Map([[A, { card: CARD, cardX: CARDX }], [B, { card: SECOND, cardX: null }], ["SPY", { card: FUND, cardX: null }]]), boards: new Map([["long", W.board("long")], ["short", W.board("short")]]), neuron: null, waterfall: null, ...o });
 const withCard = (card, cardX = CARDX, o = {}) => DATA({ cards: new Map([[A, { card, cardX }]]), ...o });
 const placeOf = (r, p) => r.facts.flatMap((f) => f.put || []).find((x) => x.p === p) || null;
 const looker = (T) => (call, d = DATA()) => { const r = T.runTools([call], d); return { ...r, view: r.views[0], silence: r.silences.map((s) => s.say).join(" ") || undefined }; };
@@ -509,7 +509,42 @@ function dayRules(T) {
   return fails;
 }
 
-const CALLS = [{ name: "tide" }, { name: "sectors", sector: null }, { name: "sectors", sector: "Technology" }, { name: "flagged", ticker: "", right: "both" }, { name: "flagged", ticker: A, right: "calls" }, { name: "flagged", ticker: "", right: "both", sector: "Energy" }, { name: "moves", k: 2, side: "both" }, { name: "rank", column: "iv30", order: "high", sector: null }, { name: "rank", column: "iv30", order: "low", sector: "Technology", value: true }, { name: "rank", column: "iv30", order: "high", sector: null, move: 5 }, { name: "rank", column: "ins3m", order: "high", sector: "Technology" }, { name: "rank", column: "si", order: "high", sector: null, ticker: A }, { name: "board", side: "up" }, { name: "board", side: "down" }, { name: "reports", days: 5 }, { name: "reports", days: 5, when: { from: "2026-12-14", to: "2026-12-31" } }, { name: "relations", ticker: A }, { name: "pair", tickers: [A, B] }, { name: "events", ticker: "", days: 5 }, { name: "events", ticker: "", days: 5, about: "drug" }, { name: "ledger" }, { name: "name", ticker: A }, { name: "name", ticker: B, price: 95 }, { name: "vol", ticker: A }, { name: "smile", ticker: A }, { name: "gamma", ticker: A }, { name: "odds", ticker: A, price: 230, dir: "above" }, { name: "odds", ticker: A }, { name: "contract", ticker: A, right: "C", strike: 230, when: { from: "2027-01-15", to: "2027-01-15" } }, { name: "move", ticker: A, sessions: 5 }, { name: "move", ticker: A, report: true }, { name: "define", key: "tilt", ticker: A }, { name: "define", key: "charmT", ticker: "" }, { name: "compare", tickers: [A, B] }, { name: "screen", column: "chg", order: "high" }];
+function macroRules(T) {
+  const { fails, check, same, step } = bench(), look = looker(T), M = W.macro(), Y = new Map(M.rates.curve.map((r) => [r[0], r])), T10 = Y.get("10year"), T2 = Y.get("2year"), cents = (a, b) => Math.round(a * 100) - Math.round(b * 100), signed = (n) => (n > 0 ? "+" : n < 0 ? "\u2212" : "") + Math.abs(n);
+  step("rates", () => {
+    const v = look({ name: "rates" }).view, short = ["3M", "2Y", "5Y", "7Y", "10Y", "30Y"];
+    same([v.kind, v.session, v.live, v.at], ["rates", DAY, false, BUILT], "the curve says which day it is");
+    same(v.rows.map((r) => [r[0], r[2], r[3], r[4]]), M.rates.curve.map((r, i) => [short[i], r[1], r[3], r[5]]), "each maturity stands at its own yield, with a month and a year before");
+    check(v.rows.every((r, i, all) => !i || r[1] > all[i - 1][1]), "from the shortest to the longest");
+    same([fig(v, "10-year"), noteOf(v, "10-year")], [T10[1] / 100, signed(cents(T10[1], T10[3])) + " bp in a month"], "the 10-year and its month, in basis points");
+    same([fig(v, "10-year less 2-year"), noteOf(v, "10-year less 2-year")], [signed(cents(T10[1], T2[1])) + " bp", signed(cents(T10[5], T2[5])) + " bp a year ago"], "THE SLOPE IS THE LONG LESS THE SHORT, now and a year ago");
+    same(v.line, "The 10-year yield was " + T10[1].toFixed(2) + "% on Dec 7, " + Math.abs(cents(T10[1], T10[3])) + " bp " + (T10[1] > T10[3] ? "higher" : "lower") + " in a month.", "and its line says the same, in the past");
+    const bent = W.macro(); bent.rates.curve[1][1] = 4.5;
+    const b = look({ name: "rates" }, DATA({ macro: bent })).view;
+    same([fig(b, "10-year less 2-year"), b.sub], [signed(cents(T10[1], 4.5)) + " bp", "The curve is inverted"], "an inverted curve is called one");
+    const gap = W.macro(); gap.rates.curve[2][1] = null; gap.rates.curve[4][3] = null;
+    const g = look({ name: "rates" }, DATA({ macro: gap })).view;
+    check(!g.rows.some((r) => r[0] === "5Y") && noteOf(g, "10-year") == null && !/bp/.test(g.line), "A MATURITY THAT WAS NOT READ IS LEFT OUT, and a month that is not stored is not a zero (" + g.line + ")");
+    for (const macro of [null, {}, { rates: { status: "off" } }, { rates: { status: "ok", curve: [] } }]) { const r = look({ name: "rates" }, DATA({ macro })); check(r.view === undefined && r.silence.length > 10, "with no curve stored it says so"); }
+  });
+  step("cross", () => {
+    const v = look({ name: "cross" }).view, by = new Map(v.rows.map((r) => [r.k, r])), C = FUND.panels.context.candles.map((x) => x[4]), all = { EURUSD: M.fx.pairs.EURUSD, USDJPY: M.fx.pairs.USDJPY, CL: M.futures.products.CL, GC: M.futures.products.GC, BTC: M.crypto.BTC };
+    same(v.rows.map((r) => r.k), ["SPY", "10Y", "2s10s", "EURUSD", "USDJPY", "CL", "GC", "BTC"], "stocks, yields, currencies, oil, gold and bitcoin, and a market that is not stored is not a row");
+    for (const [k, x] of Object.entries(all)) { same([by.get(k).v, by.get(k).chg, by.get(k).d], [x.last[1], x.chg1, x.last[0]], k + ": its last value, that day's change and that day"); same(by.get(k).sp, x.spark.slice(-42).map((q) => q[1]), k + ": and its last 42 closes"); }
+    check(near(by.get("SPY").v, C[C.length - 1], 1e-3) && near(by.get("SPY").chg, C[C.length - 1] / C[C.length - 2] - 1, 1e-6), "a fund is its own card's last two closes");
+    same([by.get("10Y").bp, by.get("10Y").chg, by.get("2s10s").v], [cents(T10[1], T10[3]), null, cents(T10[1], T2[1])], "A YIELD MOVES IN BASIS POINTS, never in per cent");
+    const big = [["SPY", by.get("SPY").chg], ...Object.entries(all).map(([k, x]) => [k, x.chg1])].sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))[0];
+    same([big[0], v.line], ["BTC", "The largest daily change was Bitcoin, " + KIT.pct(big[1], 2, true) + " on Dec 7."], "the largest change either way leads, with its day");
+    const fell = W.macro(); fell.futures.products.CL.chg1 = -0.08; fell.futures.products.CL.last[0] = "2026-12-04";
+    const w = look({ name: "cross" }, DATA({ macro: fell })).view;
+    same([w.line, w.rows.find((r) => r.k === "CL").d], ["The largest daily change was crude oil, \u22128.00% on Dec 4.", "2026-12-04"], "EACH MARKET KEEPS ITS OWN DAY, a fall counts like a rise");
+    const r = look({ name: "cross" }, DATA({ macro: null, cards: new Map() }));
+    check(r.view === undefined && r.silence.length > 10, "with none stored it says so");
+  });
+  return fails;
+}
+
+const CALLS = [{ name: "tide" }, { name: "rates" }, { name: "cross" }, { name: "sectors", sector: null }, { name: "sectors", sector: "Technology" }, { name: "flagged", ticker: "", right: "both" }, { name: "flagged", ticker: A, right: "calls" }, { name: "flagged", ticker: "", right: "both", sector: "Energy" }, { name: "moves", k: 2, side: "both" }, { name: "rank", column: "iv30", order: "high", sector: null }, { name: "rank", column: "iv30", order: "low", sector: "Technology", value: true }, { name: "rank", column: "iv30", order: "high", sector: null, move: 5 }, { name: "rank", column: "ins3m", order: "high", sector: "Technology" }, { name: "rank", column: "si", order: "high", sector: null, ticker: A }, { name: "board", side: "up" }, { name: "board", side: "down" }, { name: "reports", days: 5 }, { name: "reports", days: 5, when: { from: "2026-12-14", to: "2026-12-31" } }, { name: "relations", ticker: A }, { name: "pair", tickers: [A, B] }, { name: "events", ticker: "", days: 5 }, { name: "events", ticker: "", days: 5, about: "drug" }, { name: "ledger" }, { name: "name", ticker: A }, { name: "name", ticker: B, price: 95 }, { name: "vol", ticker: A }, { name: "smile", ticker: A }, { name: "gamma", ticker: A }, { name: "odds", ticker: A, price: 230, dir: "above" }, { name: "odds", ticker: A }, { name: "contract", ticker: A, right: "C", strike: 230, when: { from: "2027-01-15", to: "2027-01-15" } }, { name: "move", ticker: A, sessions: 5 }, { name: "move", ticker: A, report: true }, { name: "define", key: "tilt", ticker: A }, { name: "define", key: "charmT", ticker: "" }, { name: "compare", tickers: [A, B] }, { name: "screen", column: "chg", order: "high" }];
 
 const sentences = (text) => String(text).split(/(?<=[.!?])\s+/).filter(Boolean);
 function framed(v, at, check) {
@@ -555,7 +590,7 @@ function frameRules({ runTools, toolKeys }) {
   return fails;
 }
 
-const CLOCKS = [["in the session", NOW, TODAY, LIVE, TODAY], ["after the close", Date.parse("2026-12-08T22:30:00Z"), TODAY, LIVE, TODAY], ["before the next open", NEXT, "2026-12-09", LIVE, TODAY], ["before the open", NIGHT, TODAY, null, DAY]], TIMELESS = ["define", "reports", "events", "partners", "pair"], OF_THE_DAY = ["tide", "sectors", "flagged", "moves", "ledger", "name"], NOWADAYS = /\b(?:is|are|stands?|leads?|leans?|holds?|has|have|carr(?:y|ies)|changes)\b/;
+const CLOCKS = [["in the session", NOW, TODAY, LIVE, TODAY], ["after the close", Date.parse("2026-12-08T22:30:00Z"), TODAY, LIVE, TODAY], ["before the next open", NEXT, "2026-12-09", LIVE, TODAY], ["before the open", NIGHT, TODAY, null, DAY]], TIMELESS = ["define", "reports", "events", "partners", "pair", "rates", "cross"], OF_THE_DAY = ["tide", "sectors", "flagged", "moves", "ledger", "name"], NOWADAYS = /\b(?:is|are|stands?|leads?|leans?|holds?|has|have|carr(?:y|ies)|changes)\b/;
 function clockRules({ runTools }) {
   const { fails, check } = bench();
   for (const [name, now, today, strips, opened] of CLOCKS) for (const v of runTools(CALLS, DATA({ now, today, strips })).views) {
@@ -576,9 +611,9 @@ function hostileRules(T, rounds) {
   const JUNK = () => pick([null, undefined, NaN, Infinity, -Infinity, 0, -1, 1e308, "x", "<img src=x>", "", [], {}, true, "2026-99-99", [null], { status: "ok" }, "9".repeat(4000), -0]);
   const paths = (o, at = [], out = []) => { if (o && typeof o === "object") for (const k of Object.keys(o)) { out.push(at.concat(k)); if (at.length < 5) paths(o[k], at.concat(k), out); } return out; };
   const spoil = (doc, n) => { const c = structuredClone(doc), all = paths(c); for (let i = 0; i < n; i++) { const p = pick(all); let x = c; for (const k of p.slice(0, -1)) { x = x && typeof x === "object" ? x[k] : null; } if (x && typeof x === "object") x[p[p.length - 1]] = JUNK(); } return c; };
-  const small = W.card(A, { bars: 40 }), base = { universe: W.universe({ n: 40 }), strips: LIVE, alerts: W.alerts({ n: 24, u: U }), events: W.events(), ledger: W.ledger(), card: small, cardX: { ...CARDX, earnings: { next: { d: "2026-12-16", sessions: 7 }, events: [["2026-09-10", "postmarket", 0.05, -0.04]] } }, rel: W.relations(), board: W.board(), market: W.market({ n: 12 }), breadth: W.breadth({ n: 8 }), quotes: W.quotes(small, { step: 10 }) };
+  const small = W.card(A, { bars: 40 }), base = { universe: W.universe({ n: 40 }), strips: LIVE, alerts: W.alerts({ n: 24, u: U }), events: W.events(), ledger: W.ledger(), macro: W.macro(), card: small, cardX: { ...CARDX, earnings: { next: { d: "2026-12-16", sessions: 7 }, events: [["2026-09-10", "postmarket", 0.05, -0.04]] } }, rel: W.relations(), board: W.board(), market: W.market({ n: 12 }), breadth: W.breadth({ n: 8 }), quotes: W.quotes(small, { step: 10 }) };
   const data = (d) => ({ ...d, cards: new Map([[A, { card: d.card, cardX: d.cardX }], [B, { card: d.card, cardX: null }]]), quotes: new Map([[A, d.quotes]]), boards: new Map([["long", d.board]]), relations: () => d.rel, now: NOW, today: TODAY });
-  const NEED = { tide: ["market"], sectors: ["breadth", "market"], name: ["card", "universe", "strips", "cardX"], vol: ["card", "cardX", "universe", "strips"], smile: ["card", "quotes"], gamma: ["card", "strips"], odds: ["card", "strips", "quotes", "cardX"], contract: ["quotes", "card", "alerts", "strips"], move: ["card", "cardX", "strips", "universe"], define: ["card", "universe"], compare: ["card", "universe", "strips", "rel"], pair: ["card"], rank: ["universe", "strips"], board: ["board"], flagged: ["alerts"], moves: ["universe", "strips"], reports: ["universe", "events"], relations: ["rel", "universe", "strips"], ledger: ["ledger"], events: ["events"] };
+  const NEED = { rates: ["macro"], cross: ["macro"], tide: ["market"], sectors: ["breadth", "market"], name: ["card", "universe", "strips", "cardX"], vol: ["card", "cardX", "universe", "strips"], smile: ["card", "quotes"], gamma: ["card", "strips"], odds: ["card", "strips", "quotes", "cardX"], contract: ["quotes", "card", "alerts", "strips"], move: ["card", "cardX", "strips", "universe"], define: ["card", "universe"], compare: ["card", "universe", "strips", "rel"], pair: ["card"], rank: ["universe", "strips"], board: ["board"], flagged: ["alerts"], moves: ["universe", "strips"], reports: ["universe", "events"], relations: ["rel", "universe", "strips"], ledger: ["ledger"], events: ["events"] };
   const CALL = { sectors: () => ({ sector: pick([null, "Energy", "x"]) }), name: () => ({ ticker: A, price: JUNK() }), odds: () => ({ ticker: A, price: pick([230, null, 1e300, 1e-9]), touch: pick([true, false]), range: pick([undefined, null, { lo: -0.1, hi: 0.1, unit: "pct", out: true }, {}]) }), contract: () => ({ ticker: A, right: pick(["C", "P", "x"]), strike: pick([230, 210, -1, null]) }), move: () => ({ ticker: A, sessions: pick([1, 5, 21, 400, "x"]), report: pick([true, false]) }), define: () => ({ ticker: A, key: pick(["tilt", "gex", "vannaT", "skew", "px", "constructor"]) }), compare: () => ({ tickers: [A, B], by: pick([undefined, "partners", "si", "chg", "constructor"]) }), pair: () => ({ tickers: [A, B], beta: pick([true, false]) }), rank: () => ({ column: pick(["iv30", "si", "ed", "chg"]), order: "high", sector: pick([null, "Energy"]), ticker: A, value: pick([true, false]), move: pick([undefined, 5]) }), moves: () => ({ k: 2, side: "both" }), reports: () => ({ days: 5, when: pick([undefined, { from: "2026-12-14", to: "2026-12-31" }]) }) };
   const run = (name, d, what) => {
     const r = T.runTools([{ name, ...(CALL[name] ? CALL[name]() : ["vol", "smile", "gamma", "relations"].includes(name) ? { ticker: A } : name === "flagged" ? { ticker: "", right: "both" } : name === "board" ? { side: "up" } : name === "events" ? { ticker: "", days: 5 } : {}) }], data(d));
@@ -597,13 +632,19 @@ function hostileRules(T, rounds) {
   return fails;
 }
 
-const RULES = [["ONE NAME", nameRules], ["THE MARKET", marketRules], ["THE CALENDAR", calendarRules], ["THE DAY", dayRules], ["EVERY CLOCK", clockRules], ["EVERY INSTRUMENT", frameRules]];
+const RULES = [["ONE NAME", nameRules], ["THE MARKET", marketRules], ["THE CALENDAR", calendarRules], ["THE DAY", dayRules], ["RATES AND THE OTHER MARKETS", macroRules], ["EVERY CLOCK", clockRules], ["EVERY INSTRUMENT", frameRules]];
 for (const [title, rules] of RULES) { const bad = rules(TOOLS); if (process.env.LIST) console.log(bad.join("\n")); deep(bad, [], title + ": every figure equals an independent reading of the same rows"); }
 deep(hostileRules(TOOLS, 60), [], "BROKEN ROWS: with fields missing, wrong or enormous nothing is printed that is not a word or a figure");
 checks += 620;
 
 const f = (x) => "shared/flows-ask-" + x + ".js";
 const PLANTS = [
+  [macroRules, f("macro"), "a year's change told as a month's", [["month = ten && ten[3] !== null ? (ten[2] - ten[3]) * 100 : null", "month = ten && ten[4] !== null ? (ten[2] - ten[4]) * 100 : null"]]],
+  [macroRules, f("macro"), "the curve's slope the wrong way round", [["(b[k] - a[k]) * 100", "(a[k] - b[k]) * 100"]]],
+  [macroRules, f("macro"), "a maturity that was not read drawn at zero", [["Object.hasOwn(TENORS, r[0]) && fin(r[1]) !== null && dayOf(r[2])", "Object.hasOwn(TENORS, r[0]) && dayOf(r[2])"]]],
+  [macroRules, f("macro"), "one day printed for every market", [["bp: round(bp, 1), d: x.d,", "bp: round(bp, 1), d: at.slice(0, 10),"]]],
+  [macroRules, f("kit"), "the largest rise told as the largest change", [["Math.abs(r.chg) > Math.abs(b.chg)", "r.chg > b.chg"]]],
+  [macroRules, f("kit"), "a close told as now", [["(live && top.t ? \"is \" : \"was \")", "\"is \""]]],
   [nameRules, f("names"), "the change against the first close", [["prev = c.length > 1 ? c[c.length - 2] : null", "prev = c.length > 1 ? c[0] : null"]]],
   [nameRules, f("names"), "a close spoken of as now", [["t + \" closed at \" + px + \" on \" + shortDay(q.session) + chg", "t + \" is at \" + px + chg"]]],
   [nameRules, f("names"), "the streamed price over the official close", [["if (s && s.session && (!day || s.session > day)) return", "if (s && s.session && (!day || s.session >= day)) return"]]],

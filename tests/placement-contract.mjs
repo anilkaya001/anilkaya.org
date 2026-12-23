@@ -259,8 +259,12 @@ try {
       body: JSON.stringify({ error: { code: "reset_required" }, generation }),
     });
   });
+  const visits = [];
+  conflictPage.on("framenavigated", (frame) => { if (frame === conflictPage.mainFrame()) visits.push(frame.url()); });
   await conflictPage.goto(origin + "/lab/placement/", { waitUntil: "load" });
-  await conflictPage.evaluate(() => window.Auth.whenReady());
+  await conflictPage.waitForFunction(() => window.Auth.whenReady().then(() => true));
+  if (visits.length !== 1) console.log(`placement: the page was opened ${visits.length} times: ${visits.join(", ")}`);
+  assert.deepEqual([...new Set(visits)], [origin + "/lab/placement/"], "placement left its own address while the account was read");
   await conflictPage.locator(".placement-intro__actions .placement-primary").click();
   await conflictPage.getByRole("heading", { name: "Question 1", exact: true }).waitFor();
   await answerEveryQuestionCorrectly(conflictPage);
