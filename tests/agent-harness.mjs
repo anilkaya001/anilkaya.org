@@ -253,7 +253,7 @@ await hold("a session is measured", "scripts/dev/usage.mjs", usageTable, usageRe
 
 const row = (p, role) => ({ paths: [p], role, domain: "x" });
 const DIFF = "--- a\n+++ b\n@@ -2,2 +2,2 @@\n-two\n-three\n+TWO\n+THREE\n@@ -5,0 +6 @@\n+more\n";
-const joinTable = ({ settledByMain, heldByMain, sameVersions, sameRegions, mergeRows, nearest, hunksOf, carried, lossesOf }) => {
+const joinTable = ({ settledByMain, heldByMain, sameVersions, sameRegions, mergeRows, nearest, hunksOf, carried, lossesOf, olderStates }) => {
   const base = [row("a", "1"), row("b", "1"), row("c", "1"), row("d", "1")], main = [row("a", "1"), row("b", "2"), row("c", "1"), row("d", "2"), row("m", "1")], copy = [row("a", "3"), row("b", "1"), row("d", "3"), row("n", "1")];
   const got = mergeRows(base, main, copy), role = (k) => (got.rows.find((r) => r.paths[0] === k) || {}).role;
   return [
@@ -264,6 +264,7 @@ const joinTable = ({ settledByMain, heldByMain, sameVersions, sameRegions, merge
     ["a diff is read line by line", JSON.stringify(hunksOf(DIFF)) === JSON.stringify([{ at: 2, length: 1, lines: ["TWO"] }, { at: 3, length: 1, lines: ["THREE"] }, { at: 5, length: 0, lines: ["more"] }])],
     ["old state goes into the base and the copy's own work does not", carried("one\ntwo\nthree\nfour\nfive", hunksOf(DIFF), [{ at: 2, length: 1, lines: ["TWO"] }, { at: 5, length: 0, lines: ["more"] }]).text === "one\nTWO\nthree\nfour\nfive\nmore"],
     ["a suite's row and a written fixture stay as main has them", heldByMain("tests/suites/some.json") && heldByMain("tests/fixtures-flows-weight.json") && !heldByMain("tests/fixtures-some.json") && !heldByMain("tests/some.mjs")],
+    ["a copy is held against the five states before its base, or against those that are named", olderStates(null, ["base", "a", "b", "c", "d", "e", "f"]).join() === "a,b,c,d,e" && olderStates("x,y", ["base", "a"]).join() === "x,y"],
     ["a place that only takes lines of main away is named", JSON.stringify(lossesOf([{ at: 2, length: 1, lines: ["x"] }, { at: 5, length: 0, lines: ["y"] }, { at: 9, length: 2, lines: [] }]).map((h) => h.at)) === "[9]"],
     ["the nearest main is the base", nearest([{ sha: "a", lines: 9 }, { sha: "b", lines: 3 }, { sha: "c", lines: 5 }]).sha === "b"],
   ];
@@ -276,6 +277,7 @@ await hold("a paused copy is joined on its true base", "scripts/dev/join.mjs", j
   ["an added line lands one place off", ["h.length ? h.at - 1 : h.at,", "h.at - 1,"]],
   ["the farthest main is taken", ["x.lines < best.lines", "x.lines > best.lines"]],
   ["a lost line is not told from a changed one", ["h.length > 0 && !h.lines.length", "h.length > 0"]],
+  ["only the state just before the base is known", ["line.slice(1, 1 + BEHIND)", "line.slice(1, 2)"]],
   ["every fixture is main's", ["fixtures-(?:define-pages|flows-weight|pos-off-pages|pages-render-baseline|flows-sheets)", "fixtures-(?:.*)"]],
 ]);
 

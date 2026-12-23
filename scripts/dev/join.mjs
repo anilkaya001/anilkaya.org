@@ -11,6 +11,8 @@ export const OURS = Object.freeze([
   /^shared\/flows-release\.js$/, /^assets\/(?:fonts-)?version\.txt$/, /^\.claude\//,
 ]);
 
+const BEHIND = 5;
+
 export const settledByMain = (file) => OURS.some((r) => r.test(file));
 export const heldByMain = (file) => /^tests\/(?:suites\/|fixtures-(?:define-pages|flows-weight|pos-off-pages|pages-render-baseline|flows-sheets)\.json$)/.test(file);
 
@@ -65,6 +67,8 @@ export function carried(base, toCopy, toOlder) {
   for (const h of same) lines.splice(h.length ? h.at - 1 : h.at, h.length, ...h.lines);
   return { text: lines.join("\n"), count: same.length };
 }
+
+export const olderStates = (named, line) => (named ? named.split(",") : line.slice(1, 1 + BEHIND));
 
 export const nearest = (list) => list.reduce((best, x) => (!best || x.lines < best.lines ? x : best), null);
 
@@ -133,8 +137,13 @@ function main() {
   const base = named ? { sha: git("rev-parse", named), lines: null } : findBase(copy, onto);
   console.log(`base ${git("log", "-1", "--format=%h %s", base.sha).slice(0, 110)}${base.lines === null ? "" : `, ${base.lines} lines from the copy`}`);
   const version = show(onto, "assets/version.txt").trim(), mainTree = tree(onto);
-  const c = alike(copy, onto, mainTree, version), older = named2 || git("rev-parse", `${base.sha}^`), clean = withoutOldState(alike(base.sha, onto, mainTree, version), c, alike(older, onto, mainTree, version)), b = clean.ref;
-  if (clean.files) console.log(`${clean.hunks} place(s) in ${clean.files} file(s) only carry the state of ${git("log", "-1", "--format=%h", older)}: main's stay`);
+  const c = alike(copy, onto, mainTree, version), olders = olderStates(named2, git("rev-list", "--first-parent", "-n", "20", base.sha).split("\n"));
+  let b = alike(base.sha, onto, mainTree, version);
+  for (const older of olders) {
+    const clean = withoutOldState(b, c, alike(older, onto, mainTree, version));
+    b = clean.ref;
+    if (clean.files) console.log(`${clean.hunks} place(s) in ${clean.files} file(s) only carry the state of ${git("log", "-1", "--format=%h", older)}: main's stay`);
+  }
   const r = spawnSync("git", ["merge-tree", "--write-tree", "--name-only", "--no-messages", `--merge-base=${b}`, onto, c], BIG);
   if (r.status > 1) { console.error(r.stderr.slice(0, 1200)); process.exitCode = 1; return; }
   const [made, ...rest] = r.stdout.trim().split("\n"), clashing = [...new Set(rest.filter(Boolean))], settled = new Map();
