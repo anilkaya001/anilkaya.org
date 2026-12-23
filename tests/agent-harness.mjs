@@ -145,7 +145,7 @@ for (const [label, from, to] of [
 const NO = [
   "curl -s https://api.feed.example/x", "cd a && node -e \"fetch('https://api.feed.example')\"", "printenv UW_API_KEY", "echo $UW_API_KEY | head -c 3", "env", "FOO=1 echo \"${CLOUDFLARE_API_TOKEN}\"",
   "git push origin main", "git push origin HEAD:main", "git push origin HEAD:refs/heads/main", "git -C /tmp/x push -u origin main", "timeout 60 git push origin main", "git push -f origin claude/x", "git push origin +claude/x", "git push --force", "git stash", "git stash pop",
-  "cat docs/index.md", "cat /home/user/anilkaya.org/docs/handbook.md", "cat docs/file-map.md 2>&1", "gh pr create --title x", "npx wrangler d1 execute iewt --remote --command \"UPDATE t SET a = 1\"", "wrangler d1 execute iewt --remote --file migrations/0001.sql", "./tests/node_modules/.bin/wrangler deploy", "true; (git push origin main)", "x=$(gh issue list)",
+  "cat docs/index.md", "cat /srv/copy/docs/handbook.md", "cat docs/file-map.md 2>&1", "gh pr create --title x", "npx wrangler d1 execute iewt --remote --command \"UPDATE t SET a = 1\"", "wrangler d1 execute iewt --remote --file migrations/0001.sql", "./tests/node_modules/.bin/wrangler deploy", "true; (git push origin main)", "x=$(gh issue list)",
 ];
 const YES = [
   "git push -u origin claude/x", "git push --force-with-lease=claude/x:abc origin claude/x", "git push origin claude/x:claude/wip/x", "git stash list", "echo \"git push origin main\"", "grep -rn \"feed.example\" scripts", "cat docs/index.md | wc -c", "cat docs/index.md 2>&1 | head -3", "cat a.txt > docs/handbook.md",
@@ -221,10 +221,11 @@ await hold("a file is found with its suites", "scripts/dev/where.mjs", whereTabl
 ]);
 
 const LOG = ["2026-12-22T19:46:01.7585054Z ok desk (7.7 s)", "2026-12-22T19:46:01.7585054Z \u001b[31mFAIL tablet (6.7 s)\u001b[0m", "2026-12-22T19:46:01.7634595Z AssertionError [ERR_ASSERTION]: tablet", "2026-12-22T19:46:01.7634955Z + actual - expected", "2026-12-22T19:46:01.7635149Z ", "2026-12-22T19:46:01.7635268Z + [", "2026-12-22T19:46:01.7636243Z +   'a title is cut'", "2026-12-22T19:46:01.7637009Z + ]", "2026-12-22T19:46:01.7637222Z - []", "2026-12-22T19:46:01.7637798Z     at file:///x.mjs:329:17 {", "2026-12-22T19:46:01.7638393Z   generatedMessage: false,", "2026-12-22T19:46:02.0000000Z ✗ test:x failed (exit 1) after 24.1 s", "2026-12-22T19:46:02.0000000Z ##[error]Process completed with exit code 1."].join("\n");
-const redTable = ({ failuresOf }) => {
+const redTable = ({ failuresOf, together }) => {
   const said = failuresOf(LOG), many = failuresOf(Array.from({ length: 90 }, (_, i) => `✗ suite ${i} failed`).join("\n"));
   return [
     ["the cause is in the line", said.some((l) => l.includes("AssertionError") && l.includes("a title is cut"))], ["the suite is named", said.some((l) => l.startsWith("✗ test:x"))], ["what passed is not said", !said.some((l) => /ok desk|Process completed|generatedMessage/.test(l))],
+    ["a cause that many jobs share is said once", together([{ name: "a", lines: ["x"] }, { name: "b", lines: ["x"] }, { name: "c", lines: ["y"] }]).map((g) => `${g.names.join("+")}:${g.lines.join()}`).join("|") === "a+b:x|c:y"],
     ["colours and times are gone", said.every((l) => !/\u001b|2026-12/.test(l))], ["it stays short", said.length <= 4 && many.length === 13],
   ];
 };
@@ -232,6 +233,7 @@ await hold("a red log becomes its causes", "scripts/dev/red.mjs", redTable, redR
   ["the cause is lost", ["if (/Error/.test(line)) for", "if (/Nothing/.test(line)) for"]],
   ["it does not stop", ["return out.length > MOST.lines ?", "return out.length < 0 ?"]],
   ["times stay", ["l.replace(STAMP, \"\")", "l"]],
+  ["every job says the shared cause again", ["if (known) known.names.push(job.name);", "if (known && job.name === known.names[0]) known.names.push(job.name);"]],
 ]);
 
 const usage = (id, u, content = []) => JSON.stringify({ type: "assistant", timestamp: "2026-12-22T17:00:00Z", message: { id, usage: u, content } });

@@ -4355,7 +4355,7 @@ The agent's tools, which print a verdict and not a log. `brief` says what is liv
 | `scripts/dev/doc.mjs` | `scripts/dev/doc.mjs#PAGE`, `scripts/dev/doc.mjs#documents`, `scripts/dev/doc.mjs#find`, `scripts/dev/doc.mjs#outline`, `scripts/dev/doc.mjs#pick`, `scripts/dev/doc.mjs#section`, `scripts/dev/doc.mjs#tokens` | agent-harness |
 | `scripts/dev/guard.mjs` | `scripts/dev/guard.mjs#GIANTS`, `scripts/dev/guard.mjs#LONG`, `scripts/dev/guard.mjs#judge`, `scripts/dev/guard.mjs#parts` | agent-harness |
 | `scripts/dev/join.mjs` | `scripts/dev/join.mjs#OURS`, `scripts/dev/join.mjs#carried`, `scripts/dev/join.mjs#hunksOf`, `scripts/dev/join.mjs#mergeRows`, `scripts/dev/join.mjs#nearest`, `scripts/dev/join.mjs#sameRegions`, `scripts/dev/join.mjs#sameVersions`, `scripts/dev/join.mjs#settledByMain` | agent-harness |
-| `scripts/dev/red.mjs` | `scripts/dev/red.mjs#MOST`, `scripts/dev/red.mjs#failuresOf`, `scripts/dev/red.mjs#headOf` | agent-harness |
+| `scripts/dev/red.mjs` | `scripts/dev/red.mjs#MOST`, `scripts/dev/red.mjs#failuresOf`, `scripts/dev/red.mjs#headOf`, `scripts/dev/red.mjs#together` | agent-harness |
 | `scripts/dev/regen.mjs` | `scripts/dev/regen.mjs#ROOT`, `scripts/dev/regen.mjs#STEPS`, `scripts/dev/regen.mjs#moved`, `scripts/dev/regen.mjs#stepsFor` | agent-harness |
 | `scripts/dev/usage.mjs` | `scripts/dev/usage.mjs#MISS`, `scripts/dev/usage.mjs#PRICE`, `scripts/dev/usage.mjs#measure`, `scripts/dev/usage.mjs#newest`, `scripts/dev/usage.mjs#report` | agent-harness |
 | `scripts/dev/where.mjs` | `scripts/dev/where.mjs#MOST`, `scripts/dev/where.mjs#answer`, `scripts/dev/where.mjs#rank`, `scripts/dev/where.mjs#rowOf`, `scripts/dev/where.mjs#suitesOf` | agent-harness |

@@ -26,6 +26,16 @@ export function failuresOf(log) {
   return out.length > MOST.lines ? [...out.slice(0, MOST.lines), `(${out.length - MOST.lines} more)`] : out;
 }
 
+export function together(jobs) {
+  const out = [];
+  for (const job of jobs) {
+    const said = job.lines.join("\n").replace(/ after [\d.]+ s/g, ""), known = out.find((g) => g.said === said);
+    if (known) known.names.push(job.name);
+    else out.push({ said, names: [job.name], lines: job.lines });
+  }
+  return out;
+}
+
 export function headOf(name, read = gh) {
   if (FULL_SHA.test(name)) return name;
   if (/^\d+$/.test(name)) return read([`repos/${REPO}/pulls/${name}`]).head.sha;
@@ -38,13 +48,13 @@ function main() {
   const bad = runs.filter((r) => r.status === "completed" && r.conclusion === "failure" && r.name !== "test");
   const waiting = runs.filter((r) => r.status !== "completed").length;
   console.log(`${sha.slice(0, 8)}: ${runs.length} checks, ${bad.length} red, ${waiting} not finished`);
-  for (const job of bad.slice(0, MOST.jobs)) {
+  const jobs = bad.slice(0, MOST.jobs).map((job) => {
     let log = "";
     try { log = execFileSync("gh", ["api", `repos/${REPO}/actions/jobs/${job.id}/logs`], { encoding: "utf8", maxBuffer: 1 << 27, stdio: ["ignore", "pipe", "ignore"] }); } catch { log = "Error: the log could not be read"; }
-    console.log(`\n${job.name} (job ${job.id})`);
-    for (const line of failuresOf(log)) console.log(`  ${line}`);
-  }
-  if (bad.length > MOST.jobs) console.log(`\n(${bad.length - MOST.jobs} more red jobs)`);
+    return { name: job.name, lines: failuresOf(log) };
+  });
+  for (const g of together(jobs)) console.log(`\n${g.names.join(", ")}\n${g.lines.map((line) => `  ${line}`).join("\n")}`);
+  if (bad.length > MOST.jobs) console.log(`\n(${bad.length - MOST.jobs} more red jobs were not read)`);
   if (bad.length) process.exitCode = 1;
 }
 
