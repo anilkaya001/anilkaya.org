@@ -270,6 +270,12 @@
 .flows-body[data-lux="1"] .ft-glance:has(> .ft-hero.is-loading) .ft-glance-cards::before { grid-column: 1 / -1; min-height: var(--ft-cards-h, 200px); --g: calc((100% + 8px) / 6); -webkit-mask: repeating-linear-gradient(90deg, var(--lx-opaque) 0 calc(var(--g) - 8px), transparent 0 var(--g)); mask: repeating-linear-gradient(90deg, var(--lx-opaque) 0 calc(var(--g) - 8px), transparent 0 var(--g)); }
 .flows-body[data-lux="1"] .ft-glance:has(> .ft-hero.is-loading) .ft-gchart-h { visibility: hidden; }
 .flows-body[data-lux="1"] .ft-glance:has(> .ft-hero.is-loading) .ft-gchart-h::before { content: "Price"; visibility: visible; color: var(--label-3); font: var(--lx-f-title); }
+.flows-body[data-lux="1"] .ft-play { position: relative; display: inline-flex; align-items: center; gap: 7px; flex: none; height: 32px; margin: 0; padding: 0 12px 0 10px; border: 0; border-radius: var(--lx-r-ctl); background: var(--fill-3); color: var(--label-1); font: var(--lx-f-title); line-height: 1; white-space: nowrap; cursor: pointer; }
+.flows-body[data-lux="1"] .ft-play::after { content: ""; position: absolute; inset: 0; }
+.flows-body[data-lux="1"] .ft-play:hover { background: var(--fill-2); }
+.flows-body[data-lux="1"] .ft-play svg { flex: none; }
+.flows-body[data-lux="1"] :is(.ft-hero.is-silent, .ft-glance[data-lite]) .ft-play { display: none; }
+@media (any-pointer: coarse) { .flows-body[data-lux="1"] .ft-play::after { inset: -6px 0; } }
 .flows-body[data-lux="1"] .ft-id[data-tight] .ft-last [data-c] ~ [data-c]:nth-last-child(2), .flows-body[data-lux="1"] .ft-id:is([data-tight="2"], [data-tight="3"]) .ft-last [data-c] ~ [data-c], .flows-body[data-lux="1"] .ft-glance[data-glance="on"] .ft-id[data-tight="3"] .ft-last { display: none; }
 @media (min-width: 900px) {
   .flows-body[data-lux="1"] .ft-glance:has(> .ft-hero.is-loading) .ft-gmain::after { content: "Reading"; padding: 14px; color: var(--label-3); font: var(--lx-f-title); }
@@ -288,6 +294,7 @@
   .flows-body[data-lux="1"] .ft-glance[data-glance="on"] .ft-name { gap: 10px; }
   .flows-body[data-lux="1"] .ft-glance[data-glance="on"] .ft-name .ui-logo { width: 28px; height: 28px; }
   .flows-body[data-lux="1"] .ft-glance[data-glance="on"] .ft-t { font: 500 20px / 1 var(--font-text); letter-spacing: -0.02em; }
+  .flows-body[data-lux="1"] .ft-glance[data-glance="on"] .ft-play { margin-left: -4px; }
   .flows-body[data-lux="1"] .ft-glance[data-glance="on"] .ft-sub { max-width: 190px; overflow: hidden; color: var(--label-3); font: var(--lx-f-label); text-overflow: ellipsis; white-space: nowrap; }
   .flows-body[data-lux="1"] .ft-glance[data-glance="on"] .ft-flags { margin: 0; }
   .flows-body[data-lux="1"] .ft-glance[data-glance="on"] .ft-pxv { font: 400 28px / 1 var(--font-text); letter-spacing: -0.03em; }
@@ -421,6 +428,10 @@
   .flows-body[data-lux="1"] .ft-glance[data-glance="on"] .ft-sub > * { display: none; }
   .flows-body[data-lux="1"] .ft-glance[data-lite] .ft-gchart-h > h2 { align-self: center; padding-left: 4px; }
   .flows-body[data-lux="1"] .ft-glance[data-glance="on"] .fm-star-slot { grid-area: s; align-self: center; }
+  .flows-body[data-lux="1"] .ft-glance[data-glance="on"] .ft-play { grid-area: l; place-self: center; width: 38px; height: 38px; padding: 0; border: 1.5px solid var(--label-1); border-radius: var(--lx-r); background: none; }
+  .flows-body[data-lux="1"] .ft-glance[data-glance="on"] .ft-play::after { inset: -6px; }
+  .flows-body[data-lux="1"] .ft-glance[data-glance="on"] .ft-play svg { position: absolute; right: -6px; bottom: -6px; box-sizing: border-box; width: 18px; height: 18px; padding: 4px 3.5px 4px 4.5px; border-radius: 50%; background: var(--label-1); color: var(--lx-void); }
+  .flows-body[data-lux="1"] .ft-glance[data-glance="on"] .ft-play > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .flows-body[data-lux="1"] .ft-glance[data-glance="on"] .ft-flags:not(:has(.ft-stale)) { display: none; }
   .flows-body[data-lux="1"] .ft-glance[data-glance="on"] .ft-name:has(.ft-stale) > .ft-sub, .flows-body[data-lux="1"] .ft-glance[data-glance="on"] .ft-flags > .ui-info { display: none; }
   .flows-body[data-lux="1"] .ft-glance[data-glance="on"] .ft-flags { grid-area: n; }

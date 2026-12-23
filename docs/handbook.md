@@ -1492,7 +1492,7 @@ string and run fine, and a suite can need a server without naming it. Each
 entry below was run and timed.
 
 <!-- gen:suites-local -->
-`tests/suites/` registers 503 suites: 402 that need only Node (N), 90 that also
+`tests/suites/` registers 508 suites: 407 that need only Node (N), 90 that also
 need Playwright's Chromium (C) and 11 that boot workerd (W). The class is derived from
 each suite's import closure, so this list cannot drift from it. A name is the
 `test:<name>` script in `tests/package.json`: run one with `npm run test:<name>` or
@@ -1561,47 +1561,48 @@ flows-odds-log            flows-odds-render         flows-odds-render-b       fl
 flows-oracle              flows-oracle-core         flows-oracle-fall-render  flows-oracle-home-render
 flows-oracle-live         flows-oracle-render       flows-oracle-restore-render flows-overlay
 flows-payload-shape       flows-payoffs             flows-permits             flows-pipeline-chaos
-flows-pipeline-mutants    flows-plain-names         flows-plan-facts          flows-political
-flows-political-render    flows-political-trail     flows-popout-render       flows-pos-leaves
-flows-pos-nightly         flows-pos-plan            flows-pos-render          flows-pos-route
-flows-pos-switch          flows-positioning         flows-preclose            flows-premium-rank
-flows-private-render      flows-probe               flows-public              flows-pulse
-flows-push                flows-quant               flows-quant-audit         flows-quant-card
-flows-quant-qp            flows-quant-view          flows-reaction            flows-read-failures
-flows-readers             flows-reading             flows-reading-slots       flows-reading-terminal
-flows-reading-truth       flows-reading-worker      flows-reads               flows-ready
-flows-rebuild             flows-record              flows-registry-contract   flows-relations
-flows-release             flows-reports             flows-rotation            flows-rotation-flow
-flows-rotation-render     flows-round               flows-rt                  flows-rt-fall
-flows-rt-gamma            flows-rt-netflow          flows-rt-prints           flows-scores
-flows-screen              flows-screen-night        flows-screen-page-a       flows-screen-page-b
-flows-screen-page-c       flows-screen-query        flows-screen-source       flows-second-read
-flows-sfc                 flows-sfc-render          flows-sfc-route           flows-sfc-view
-flows-sheets              flows-sheets-render       flows-sides               flows-sign
-flows-sky                 flows-smile-floor         flows-snow                flows-snow-render
-flows-speculate           flows-starts              flows-stats               flows-stock
-flows-strategy-render-a   flows-strategy-render-b   flows-strategy-render-c   flows-sweep
-flows-tape-stats          flows-targets             flows-tide-daily          flows-tide-later-render
-flows-time                flows-transport           flows-truth               flows-universe
-flows-unusual             flows-variation           flows-vendor-budget       flows-vendor-extras
-flows-verdict             flows-view-kit            flows-view-render-a       flows-view-render-b
-flows-view-render-c       flows-view-render-d       flows-vol                 flows-voldesk
-flows-volmap              flows-warnings            flows-weight              flows-whiskers-render
-flows-why-render          flows-write-batch         flows-ws-probe            lab-arrive-render
-lab-bench                 lab-bench-render          lab-home-render           lab-press-render
-lab-sky                   lab-source                lab-write                 launch-readiness
-light                     light-render              light-render-planted      mark
-markets                   mastery                   math-browser              math-darkpool
-math-dealer               math-duplicates           math-flow                 math-format
-math-print                math-short                math-sigma                math-site
-math-time                 math-units                math-vol                  pipeline
-quiz-art                  quiz-render               route-matrix              server-ai
-server-book               server-desk               server-desk-sc            server-field
-server-flowlab            server-identity           server-ingest             server-judge
-server-kernel             server-log                server-macro              server-market-read
-server-odds               server-ops                server-oracle             server-pages
-server-quotes             server-router             server-rt                 server-voldesk
-site-walk-render          staging
+flows-pipeline-mutants    flows-plain-names         flows-plan-facts          flows-play
+flows-play-render-a       flows-play-render-b       flows-play-render-c       flows-play-render-d
+flows-political           flows-political-render    flows-political-trail     flows-popout-render
+flows-pos-leaves          flows-pos-nightly         flows-pos-plan            flows-pos-render
+flows-pos-route           flows-pos-switch          flows-positioning         flows-preclose
+flows-premium-rank        flows-private-render      flows-probe               flows-public
+flows-pulse               flows-push                flows-quant               flows-quant-audit
+flows-quant-card          flows-quant-qp            flows-quant-view          flows-reaction
+flows-read-failures       flows-readers             flows-reading             flows-reading-slots
+flows-reading-terminal    flows-reading-truth       flows-reading-worker      flows-reads
+flows-ready               flows-rebuild             flows-record              flows-registry-contract
+flows-relations           flows-release             flows-reports             flows-rotation
+flows-rotation-flow       flows-rotation-render     flows-round               flows-rt
+flows-rt-fall             flows-rt-gamma            flows-rt-netflow          flows-rt-prints
+flows-scores              flows-screen              flows-screen-night        flows-screen-page-a
+flows-screen-page-b       flows-screen-page-c       flows-screen-query        flows-screen-source
+flows-second-read         flows-sfc                 flows-sfc-render          flows-sfc-route
+flows-sfc-view            flows-sheets              flows-sheets-render       flows-sides
+flows-sign                flows-sky                 flows-smile-floor         flows-snow
+flows-snow-render         flows-speculate           flows-starts              flows-stats
+flows-stock               flows-strategy-render-a   flows-strategy-render-b   flows-strategy-render-c
+flows-sweep               flows-tape-stats          flows-targets             flows-tide-daily
+flows-tide-later-render   flows-time                flows-transport           flows-truth
+flows-universe            flows-unusual             flows-variation           flows-vendor-budget
+flows-vendor-extras       flows-verdict             flows-view-kit            flows-view-render-a
+flows-view-render-b       flows-view-render-c       flows-view-render-d       flows-vol
+flows-voldesk             flows-volmap              flows-warnings            flows-weight
+flows-whiskers-render     flows-why-render          flows-write-batch         flows-ws-probe
+lab-arrive-render         lab-bench                 lab-bench-render          lab-home-render
+lab-press-render          lab-sky                   lab-source                lab-write
+launch-readiness          light                     light-render              light-render-planted
+mark                      markets                   mastery                   math-browser
+math-darkpool             math-dealer               math-duplicates           math-flow
+math-format               math-print                math-short                math-sigma
+math-site                 math-time                 math-units                math-vol
+pipeline                  quiz-art                  quiz-render               route-matrix
+server-ai                 server-book               server-desk               server-desk-sc
+server-field              server-flowlab            server-identity           server-ingest
+server-judge              server-kernel             server-log                server-macro
+server-market-read        server-odds               server-ops                server-oracle
+server-pages              server-quotes             server-router             server-rt
+server-voldesk            site-walk-render          staging
 ```
 
 Confirmed to run with no server but with Chromium (C; set `PLAYWRIGHT_BROWSERS_PATH`):

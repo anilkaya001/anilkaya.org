@@ -522,6 +522,7 @@
     .bd-find { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
     &.flows-body[data-lux="1"] .bd-tools .ui-exp-b, &.flows-body[data-lux="1"] .bd-tools .bd-map { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
     .bd-count { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
+    &.flows-body[data-lux="1"] .bd-play { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
     .bd-more:focus-visible { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
     .bd-pk { corner-shape: superellipse(1.6); border-radius: var(--lx-r); }
     .bd-pk.is-sheet.bd-own { corner-shape: round; border-radius: 0; }
@@ -578,11 +579,14 @@
     &.flows-body[data-lux="1"] .ftsf-vb { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
     &.flows-body[data-lux="1"] .ftsf-ctl .ftsf-mode { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
     &.flows-body[data-lux="1"] .ft-glance:has(> .ft-hero.is-loading) .ft-gmain::after, &.flows-body[data-lux="1"] .ft-glance:has(> .ft-hero.is-loading) .ft-glance-cards::before { corner-shape: superellipse(1.6); border-radius: var(--lx-r); }
+    &.flows-body[data-lux="1"] .ft-play { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
     @media (max-width: 899px) {
       &.flows-body[data-lux="1"] .ft-claim { corner-shape: round; border-radius: 0; }
     }
     @media (max-width: 767.98px) {
       &.flows-body[data-lux="1"] .ft-sheet { corner-shape: superellipse(1.6); border-radius: var(--lx-r) var(--lx-r) 0 0; }
+      &.flows-body[data-lux="1"] .ft-glance[data-glance="on"] .ft-play { corner-shape: superellipse(1.6); border-radius: var(--lx-r); }
+      &.flows-body[data-lux="1"] .ft-glance[data-glance="on"] .ft-play svg { corner-shape: round; border-radius: 50%; }
       &.flows-body[data-lux="1"] .ft-dock { corner-shape: superellipse(1.6); border-radius: var(--lx-r); }
       &.flows-body[data-lux="1"] .ft-dock-b, &.flows-body[data-lux="1"] .ft-dock-b[data-mod]:first-of-type { corner-shape: round; border-radius: 0; }
     }
@@ -1396,6 +1400,7 @@
     .bd-find { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .bd-tools .ui-exp-b, &.flows-body[data-lux="1"] .bd-tools .bd-map { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
     .bd-count { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .bd-play { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
     .bd-more:focus-visible { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
     .bd-pk { border-radius: var(--lx-r); --g2-k: initial; --g2-f: initial; }
     .bd-pk.is-sheet.bd-own { border-radius: 0; --g2-k: initial; --g2-f: initial; }
@@ -1452,11 +1457,14 @@
     &.flows-body[data-lux="1"] .ftsf-vb { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .ftsf-ctl .ftsf-mode { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .ft-glance:has(> .ft-hero.is-loading) .ft-gmain::after, &.flows-body[data-lux="1"] .ft-glance:has(> .ft-hero.is-loading) .ft-glance-cards::before { border-radius: var(--lx-r); --g2-k: initial; --g2-f: initial; }
+    &.flows-body[data-lux="1"] .ft-play { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
     @media (max-width: 899px) {
       &.flows-body[data-lux="1"] .ft-claim { border-radius: 0; --g2-k: initial; --g2-f: initial; }
     }
     @media (max-width: 767.98px) {
       &.flows-body[data-lux="1"] .ft-sheet { border-radius: var(--lx-r) var(--lx-r) 0 0; --g2-k: initial; --g2-f: initial; }
+      &.flows-body[data-lux="1"] .ft-glance[data-glance="on"] .ft-play { border-radius: var(--lx-r); --g2-k: initial; --g2-f: initial; }
+      &.flows-body[data-lux="1"] .ft-glance[data-glance="on"] .ft-play svg { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
       &.flows-body[data-lux="1"] .ft-dock { border-radius: var(--lx-r); --g2-k: initial; --g2-f: initial; }
       &.flows-body[data-lux="1"] .ft-dock-b, &.flows-body[data-lux="1"] .ft-dock-b[data-mod]:first-of-type { border-radius: 0; --g2-k: initial; --g2-f: initial; }
     }

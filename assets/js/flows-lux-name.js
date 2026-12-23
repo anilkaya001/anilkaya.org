@@ -335,7 +335,7 @@
     for (const n of over()) put(n.lnn, n.lnn.textContent.replace(/^\S+ \u00b7 /, ""));
   }
 
-  const NOW = { row: null, asked: 0, card: null, paint: null, wake: null };
+  const NOW = { row: null, asked: 0, busy: false, card: null, paint: null, wake: null };
   function now(card) {
     const r = NOW.row, m = UI.freshness.market();
     return r && card && r.ticker === card.ticker && r.session > card.sessionDate ? { ...r, going: m.open && m.today === r.session, was: whenOf(card.sessionDate, r.session, F) } : null;
@@ -360,7 +360,8 @@
     const m = UI.freshness.market(), card = NOW.card;
     if (!card || !m.weekday || !(m.today > card.sessionDate) || Date.now() - NOW.asked < 24e4) return;
     NOW.asked = Date.now();
-    fetch("/api/flows/lk?k=strips", { headers: { Accept: "application/json" } }).then((r) => (r.ok ? r.json() : null)).then(take).catch(() => {});
+    NOW.busy = true;
+    fetch("/api/flows/lk?k=strips", { headers: { Accept: "application/json" } }).then((r) => (r.ok ? r.json() : null)).then(take).catch(() => {}).finally(() => { NOW.busy = false; });
   }
   const follow = (wake, card) => { NOW.wake = wake; if (card && !NOW.card) NOW.card = card; read(); };
 
@@ -868,5 +869,5 @@
   document.addEventListener("oracle:pill", ask);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(ask);
 
-  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { luxName: Object.freeze({ total: () => TOTAL.v, card, deck, strip: paintStrip, split, cells: paintCells, now, take, follow, beat: read, held, trace, strikes, wide, claims, cited, runs, spans, fitReading, say, model }) }));
+  window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { luxName: Object.freeze({ total: () => TOTAL.v, card, deck, strip: paintStrip, split, cells: paintCells, now, take, follow, waits: () => NOW.busy, beat: read, held, trace, strikes, wide, claims, cited, runs, spans, fitReading, say, model }) }));
 })();

@@ -13,15 +13,15 @@ This file is the short version and stays under 130 lines. The long one is `docs/
 ## Where we stand
 
 <!-- gen:state -->
-Newest release here: **2.86.0** (2026-12-22). The judge: what a headline is about and how much it weighs, and what the price did around it, for the owner first.
+Newest release here: **2.87.0** (2026-12-23). Play a name: any name's day in six full-screen pictures, and your own list the same way.
 
+- 2.86.0 (2026-12-22): The judge: what a headline is about and how much it weighs, and what the price did around it, for the owner first.
 - 2.85.0 (2026-12-22): One bar for search, function codes and questions: an answer is a small page of live instruments, and any figure explains itself.
 - 2.84.0 (2026-12-22): The market in one argument: the claim, how often it held, its evidence, and what stands against it.
 - 2.83.0 (2026-12-22): The whole site in the design of Flows, and every idea in it can be played.
 - 2.82.0 (2026-12-22): Days like this one, why a name moved, and which moves are its own.
-- 2.81.0 (2026-12-22): The Book: your own positions as one picture of what can happen to them, day by day.
 
-503 test suites, 12 courses with 365 lessons.
+508 test suites, 12 courses with 365 lessons.
 <!-- /gen:state -->
 
 What is live can be older than `main`, because a weekday deploy waits for 21:35 UTC. Ask the site: `curl -s https://anilkaya.org/flows/about/ | grep -o 'Release [0-9.]*'`.
