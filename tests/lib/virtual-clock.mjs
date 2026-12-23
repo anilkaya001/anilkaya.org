@@ -75,16 +75,32 @@ export const flick = (page, sel, o) => {
   return pointer(page, sel, steps);
 };
 
-export function stepper(page, W, { step: usual = 500, rest = 25 } = {}) {
-  const mine = (r) => new URL(r.url()).pathname.startsWith("/api/");
-  let open = 0;
+export async function stepper(page, W, { step: usual = 500, rest = 25 } = {}) {
+  let told = 0;
   W.gone = W.gone || 0;
-  page.on("request", (r) => { if (mine(r)) open++; });
-  for (const e of ["requestfinished", "requestfailed"]) page.on(e, (r) => { if (mine(r)) open--; });
-  const settled = async () => { if (open <= 0) return; for (let i = 0; i < 300 && open > 0; i++) await page.waitForTimeout(10); await page.waitForTimeout(20); };
+  await page.addInitScript(() => {
+    const real = window.fetch, asks = window.__asks = { open: 0, all: 0 };
+    window.fetch = function (...args) {
+      const answer = real.apply(this, args), end = () => { asks.open--; };
+      if (!String((args[0] && args[0].url) || args[0]).includes("/api/")) return answer;
+      asks.open++;
+      asks.all++;
+      answer.then(end, end);
+      return answer;
+    };
+  });
+  const settled = async (most) => {
+    for (let i = 0; i < most; i++) {
+      const { open, all } = await page.evaluate(() => window.__asks || { open: 0, all: 0 });
+      if (open === 0 && all === told) return;
+      if (open === 0) told = all;
+      await page.waitForTimeout(open ? 10 : 20);
+    }
+  };
   return async (ms, step = usual) => {
     const piece = Math.min(step, 1e4);
-    for (let t = 0; t < ms; t += piece) { W.gone += piece; await page.clock.runFor(piece); if (piece < 5000) await page.waitForTimeout(8); else await settled(); }
+    for (let t = 0; t < ms; t += piece) { W.gone += piece; await page.clock.runFor(piece); if (piece < 5000) await page.waitForTimeout(8); else await settled(300); }
+    await settled(40);
     await page.waitForTimeout(rest);
   };
 }
