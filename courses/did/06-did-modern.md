@@ -600,12 +600,12 @@ skills: did.event-study
 minutes: 4
 level: advanced
 
-Hospitals join a buying group in five different years. A two-way event study of their costs shows leads of 3.1, 2.4 and 1.2 per cent. They stand for the fourth, third and second year before joining, all with small standard errors. What is the best next step?
+Hospitals join a buying group in five different years. A two-way event study of their costs shows leads of 3.1, 2.4 and 1.2 per cent, four, three and two years before joining. All have small standard errors. What is the best next step?
 
-- [ ] Drop the design, because costs were already falling before the hospitals joined. :: Perhaps they were. But with five dates this regression can show such a fall when there is none.
-- [ ] Add a linear trend for each hospital, to absorb the fall. :: That repairs a picture whose message you have not yet read, and it can absorb part of the effect.
+- [ ] Drop the design: costs were falling. :: Perhaps they were. But with five dates this regression can show such a fall when there is none.
+- [ ] Add a trend for each hospital. :: That repairs a picture whose message you have not yet read, and it can absorb part of the effect.
 - [ ] Report only the years after joining. :: Hiding the leads hides the question from the reader, not from the data.
-- [x] Rebuild the leads from clean comparisons, wave by wave, and look again. :: If they vanish, the regression made them. If they stay, the pre-trend is real.
+- [x] Rebuild the leads from clean comparisons. :: If they vanish, the regression made them. If they stay, the pre-trend is real.
 hint: What else can move a lead when dates differ?
 explain: Leads from a two-way regression with several dates carry the effects of other years whenever waves respond differently. Clean leads can only show trends, or anticipation.
 
@@ -650,11 +650,11 @@ skills: did.treatment-dose
 minutes: 4
 level: advanced
 
-Towns choose to apply for a grant of 1 million or of 5. Set against towns without a grant, the small one brought 40 jobs and the large one 90. "Four more millions buy 50 jobs," says the minister. Without grants, all towns would have moved in parallel. What else must be true?
+Towns apply for a grant of 1 million or of 5. Against towns without one, the small grant brought 40 jobs and the large one 90. "Four more millions buy 50 jobs," says the minister. Trends are parallel. What else must be true?
 
-- [ ] Every million must bring the same number of jobs. :: The minister compares two grants. The path between them may bend as it likes.
-- [x] The towns with 5 million would have gained 40 from 1 million too. :: Only then is 90 − 40 the work of the larger grant.
-- [ ] Both kinds of town must have had equally many jobs before the grants. :: Levels may differ. The question is how a town answers a grant.
+- [ ] Every million brings as many jobs. :: The minister compares two grants. The path between them may bend as it likes.
+- [x] The towns with 5 million would have gained 40 from 1 million. :: Only then is 90 − 40 the work of the larger grant.
+- [ ] Both had equally many jobs before. :: Levels may differ. The question is how a town answers a grant.
 - [ ] Nothing: 90 − 40 is 50. :: The 40 happened in one set of towns and the 90 in another.
 hint: Whose 40 is it, and whose 90?
 explain: Parallel trends give the effect of each grant on the towns that got it. The step between two grants also holds the difference between the towns. Those that ask for 5 million may be those with the most to build.

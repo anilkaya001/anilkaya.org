@@ -77,6 +77,10 @@ async function spine(edits) {
     await page.mouse.move(box.x + 30, box.y + 12); await page.mouse.down(); await page.mouse.move(box.x + box.width * 0.5, box.y + 12, { steps: 6 }); await page.mouse.move(box.x + box.width - 4, box.y + 12, { steps: 6 }); await page.mouse.up();
     await at(page, `${OLS} / ${OLS}`);
     same(await done(page), {}, "looking at a lesson completes nothing");
+    await page.mouse.move(700, 600); await page.setViewportSize({ width: 390, height: 844 });
+    const fits = () => document.documentElement.scrollWidth <= innerWidth;
+    await page.waitForFunction(fits, null, { timeout: 3000 }).catch(() => {});
+    ok(await page.evaluate(fits), "a window that becomes narrow after the spine was read cannot be pushed sideways");
     same(errors, [], "the spine raises no error");
   } finally { await close(); }
 }
@@ -329,9 +333,11 @@ async function flick(edits) {
   try {
     const cdp = await page.context().newCDPSession(page), send = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
     const r = await page.locator(".stage__handle").boundingBox(), n = await page.locator("#cNext").boundingBox(), x = r.x + r.width / 2;
+    await page.evaluate(() => { window.__held = []; addEventListener("touchmove", (e) => window.__held.push(e.defaultPrevented)); });
     await send("touchStart", x, r.y + 140);
     for (let k = 1; k <= 6; k++) await send("touchMove", x + 16 * k, r.y + 140);
     await send("touchEnd");
+    same(await page.evaluate(() => [window.__held.length > 0, window.__held.filter((kept) => !kept).length]), [true, 0], "every move of the divider is the divider's own, so the browser makes no fling of it");
     await page.waitForTimeout(90);
     ok((await page.locator(".stage__handle").boundingBox()).x > r.x + 40, "a finger moves the divider");
     await send("touchStart", n.x + n.width / 2, n.y + n.height / 2); await send("touchEnd");
@@ -403,6 +409,7 @@ if (!only || only === "fits") await fits();
 const COURSE = "assets/js/lab-course.js", CORE = "assets/js/lab-core.js", CSS = "assets/css/site-course.css", DESK = "assets/js/project.js";
 const PLANTED = [
   ["the spine opens what it reads", "spine", { [COURSE]: [["seg.tabIndex = -1; next.tabIndex = 0; next.focus();", "seg.tabIndex = -1; next.tabIndex = 0; next.focus(); go(+next.dataset.i);"]] }],
+  ["the words of the spine stay where a wide window had them", "spine", { [COURSE]: [['wide = navEl.clientWidth; reading.style.transform = "";', "wide = navEl.clientWidth;"]] }],
   ["every segment is a tab stop", "spine", { [COURSE]: [["seg.tabIndex = i === current ? 0 : -1;", "seg.tabIndex = 0;"]] }],
   ["Enter goes on without a check", "keys", { [COURSE]: [["if (check) check.click(); else nextBtn.click();", "nextBtn.click();"]] }],
   ["a bare arrow turns the page", "keys", { [COURSE]: [["if (e.altKey && !field) {", "if (!field) {"]] }],

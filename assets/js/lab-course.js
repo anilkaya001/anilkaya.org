@@ -326,7 +326,7 @@
       const said = names.map((name) => name.getBoundingClientRect()), own = names.findIndex((name) => name.parentElement.classList.contains("is-current")), mine = own < 0 ? null : said[own];
       names.forEach((name, k) => name.parentElement.classList.toggle("is-under", Boolean(mine) && k !== own && said[k].left < mine.right + 8 && said[k].right > mine.left - 8));
     };
-    new ResizeObserver(() => { if (navEl.clientWidth !== wide) { wide = navEl.clientWidth; settle(); } }).observe(navEl);
+    new ResizeObserver(() => { if (navEl.clientWidth !== wide) { wide = navEl.clientWidth; reading.style.transform = ""; settle(); } }).observe(navEl);
     document.fonts.ready.then(settle);
   }
 

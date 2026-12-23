@@ -12,6 +12,7 @@ export const OURS = Object.freeze([
 ]);
 
 export const settledByMain = (file) => OURS.some((r) => r.test(file));
+export const heldByMain = (file) => /^tests\/(?:suites\/|fixtures-(?:define-pages|flows-weight|pos-off-pages|pages-render-baseline|flows-sheets)\.json$)/.test(file);
 
 export function sameVersions(text, from, to) {
   if (!from || from === to) return text;
@@ -56,6 +57,8 @@ export function hunksOf(diff) {
   return out.flatMap((h) => (h.length === h.lines.length ? h.lines.map((text, i) => ({ at: h.at + i, length: 1, lines: [text] })) : [h]));
 }
 
+export const lossesOf = (hunks) => hunks.filter((h) => h.length > 0 && !h.lines.length);
+
 export function carried(base, toCopy, toOlder) {
   const said = (h) => `${h.at},${h.length}:${h.lines.join("\n")}`, old = new Set(toOlder.map(said)), lines = base.split("\n");
   const same = toCopy.filter((h) => old.has(said(h))).sort((x, y) => y.at - x.at);
@@ -98,6 +101,7 @@ function alike(ref, main, mainTree, version) {
     const theirs = mainTree.get(file);
     if (theirs && theirs.sha === at.sha) continue;
     if (settledByMain(file)) { changes.set(file, theirs || null); continue; }
+    if (theirs && heldByMain(file)) { changes.set(file, theirs); continue; }
     if (!/\.(?:html|css|js|md)$/.test(file)) continue;
     const text = show(ref, file);
     let next = sameVersions(text, from, version);
@@ -145,6 +149,9 @@ function main() {
   for (const l of files) { const top = l.split("\t").pop().split("/").slice(0, 2).join("/"); where.set(top, (where.get(top) || 0) + 1); }
   console.log(`against main: ${count("A")} new, ${count("M")} changed, ${count("D")} deleted: ${[...where].sort((x, y) => y[1] - x[1]).slice(0, 10).map(([k, n]) => `${k} ${n}`).join(", ")}`);
   if (count("D")) console.log(`deleted: ${files.filter((l) => l.startsWith("D")).map((l) => l.split("\t")[1]).slice(0, 12).join(", ")}`);
+  const lost = files.filter((l) => l.startsWith("M")).map((l) => l.split("\t")[1]).filter((f) => !settledByMain(f) && !left.includes(f) && /\.(?:m?js|css|html|sql)$/.test(f))
+    .flatMap((f) => lossesOf(hunksOf(git("diff", "-U0", "--no-color", `${onto}:${f}`, `${done}:${f}`))).map((h) => `${f}:${h.at}${h.length > 1 ? `+${h.length - 1}` : ""}`));
+  if (lost.length) console.log(`${lost.length} place(s) only take lines of main away, read each on main: ${lost.slice(0, 30).join(", ")}`);
   console.log(left.length ? `${left.length} file(s) to settle by hand: ${left.slice(0, 40).join(", ")}` : "nothing to settle by hand");
   if (!branch) { console.log(`tree ${done}`); return; }
   const at = folder ? path.resolve(folder) : ROOT;

@@ -667,12 +667,12 @@ skills: ols.quantile-interpretation
 minutes: 4
 level: advanced
 
-The logarithm of pay is regressed on years of school, at many places. The slope grows from place to place: 0.05 at the lowest, 0.11 at the 90th percentile, 0.12 at the highest. Now everybody in the country gets one more year. People with a given schooling go on earning what such people earn today. How far does the country's 90th percentile of pay rise?
+Log pay is regressed on years of school. The slope is 0.05 at the lowest place, 0.11 at the 90th percentile and 0.12 at the top. Now everybody gets one more year, and each schooling pays as today. How far does the country's 90th percentile of pay rise?
 
-- [ ] By about 11 %, the slope of the line at 90 %. :: That line follows a place among people with equal schooling. The country's 90th percentile mixes many such groups.
-- [x] By some share between about 5 and 12 %. :: It is an average of the slopes. Which average depends on who stands at the country's 90th percentile.
-- [ ] By about 12 %, since the best paid stand at the highest place. :: Many of them are there through long schooling, and stand in the middle among their equals.
-- [ ] By more than 12 %, since schooling spreads pay out. :: An average of slopes cannot be larger than the largest of them.
+- [ ] By about 11 %, the slope at 90 %. :: That line follows a place among people with equal schooling. The country's 90th percentile mixes many such groups.
+- [x] By a share between 5 and 12 %. :: It is an average of the slopes. Which average depends on who stands at the country's 90th percentile.
+- [ ] By about 12 %, the slope at the top. :: Many of the best paid are there through long schooling, and stand in the middle among their equals.
+- [ ] By more, as schooling spreads pay. :: An average of slopes cannot be larger than the largest of them.
 hint: Do all people at the country's 90th percentile have the same schooling?
 explain: Let everybody keep their place among equals, which makes no difference to the percentiles. Then each pay rises by the slope at that place, and the country's percentile rises by an average of slopes. For Engel's families the line at 90 % says 69 centimes, and the whole town says 58.
 

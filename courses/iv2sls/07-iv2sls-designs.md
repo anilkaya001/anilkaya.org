@@ -585,11 +585,11 @@ level: advanced
 
 A study of 700 regions uses a shift-share instrument. Its authors argue that the shocks to industries were luck. Which of these belong to that argument? Choose every one that does.
 
-- [x] Shocks unrelated to industries' earlier wages and growth. :: If luck chose the industries, nothing known beforehand should predict the shock.
-- [x] The number of industries that matter, one over the sum of squared weights. :: With luck on the side of the shocks, this is the number of draws.
-- [x] A test that treats each industry as one draw. :: It takes the argument at its word and counts the draws.
-- [ ] A larger number of regions, from 700 to 3,000 counties. :: Smaller regions repeat the same industry shocks.
-- [ ] Shares that look unrelated to regions' other traits. :: That is the other argument, for innocent shares. This one allows the shares to be anything.
+- [x] Shocks unrelated to earlier growth. :: If luck chose the industries, nothing known beforehand should predict the shock.
+- [x] The number of industries that matter. :: It is one over the sum of squared weights. With luck on the side of the shocks, this is the number of draws.
+- [x] A test with one draw an industry. :: It takes the argument at its word and counts the draws.
+- [ ] 3,000 counties, not 700 regions. :: Smaller regions repeat the same industry shocks.
+- [ ] Shares unrelated to other traits. :: That is the other argument, for innocent shares. This one allows the shares to be anything.
 hint: Whose luck is claimed: the industries' or the regions'?
 explain: Everything that belongs to this argument has one row for each industry.
 

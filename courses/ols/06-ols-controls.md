@@ -661,12 +661,12 @@ skills: ols.bad-controls
 minutes: 3
 level: applied
 
-A study asks what a course does to pay. It holds schooling, age and region fixed, chosen to make the trained and the untrained comparable. The course has a coefficient of 0.06 (0.02), a year of schooling 0.09 (0.01). What may you say about the 0.09?
+A study asks what a course does to pay. It holds schooling, age and region fixed, to make the trained and the untrained comparable. The course gets 0.06 (0.02), a year of schooling 0.09 (0.01). What may you say about the 0.09?
 
-- [x] It served the comparison and is not itself an effect. :: That was its task. Its own coefficient mixes schooling with whatever goes along with it.
-- [ ] A year of school raises pay by about 9 %, with great precision. :: The small error measures noise. Nobody made people with more and less schooling comparable.
-- [ ] It is the effect of schooling with the course held fixed. :: It would be, if nothing unseen drove schooling and pay. The controls were not chosen for that.
-- [ ] It is not the question, so schooling should be dropped. :: Dropping it could bias the coefficient that is the question.
+- [x] It served the comparison and is no effect. :: That was its task. Its own coefficient mixes schooling with whatever goes along with it.
+- [ ] A year of school raises pay by 9 %. :: The small error measures noise. Nobody made people with more and less schooling comparable.
+- [ ] It is the effect of schooling. :: It would be, if nothing unseen drove schooling and pay. The controls were not chosen for that.
+- [ ] Nothing: schooling should be dropped. :: Dropping it could bias the coefficient that is the question.
 hint: For which variable were the controls chosen?
 explain: One regression answers one causal question. The controls serve it, and their coefficients are by-products.
 

@@ -423,11 +423,11 @@ skills: iv2sls.overidentification
 minutes: 4
 level: applied
 
-Two instruments for years of school: a law that keeps pupils at school until 16, and a grant for university. Alone they give 0.15 and 0.06 for a year. Both first stages are strong. J has p = 0.003. What may you conclude?
+Two instruments for years of school: a law that keeps pupils until 16, and a grant for university. Alone they give 0.15 and 0.06 a year. Both first stages are strong, and J has p = 0.003. What may you conclude?
 
-- [ ] The law breaks the exclusion restriction: the leak is in the larger answer. :: J cannot point at a culprit, and size is no evidence of guilt.
-- [ ] The grant is a weak instrument and should be dropped. :: Its first stage is strong, and J does not measure strength.
-- [ ] The effect for everyone lies between the two, near 0.10. :: The mixture of two groups' effects need not be anybody's effect.
+- [ ] The law leaks: its answer is larger. :: J cannot point at a culprit, and size is no evidence of guilt.
+- [ ] The grant is weak: drop it. :: Its first stage is strong, and J does not measure strength.
+- [ ] The effect for everyone is near 0.10. :: The mixture of two groups' effects need not be anybody's effect.
 - [x] One of them leaks, or they moved different people. :: The law moves early leavers and the grant moves students. A year may be worth more to the first. Both explanations fit.
 hint: A large J has two fathers.
 explain: The people whom each instrument moves differ in a way you can describe. Look at that before you accuse either instrument.

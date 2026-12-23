@@ -796,17 +796,17 @@ skills: mle.model-comparison, mle.penalised-likelihood
 minutes: 4
 level: advanced
 
-You forecast the sales of 200 shops. Theory offers twelve predictors, and it says that each matters a little. Two regressions are printed. Which of them do you use?
+You forecast the sales of 200 shops. Theory offers twelve predictors, and each matters a little. Which regression do you use?
 
-| Model | Parameters | Log-likelihood | AIC | BIC |
-|---|---|---|---|---|
-| The three strongest | 4 | −310.0 | 628.0 | 641.2 |
-| All twelve | 13 | −298.0 | 622.0 | 664.9 |
+| Predictors | Log-likelihood | AIC | BIC |
+|---|---|---|---|
+| Three | −310.0 | 628.0 | 641.2 |
+| Twelve | −298.0 | 622.0 | 664.9 |
 
-- [ ] The small one: BIC finds the true model in the end. :: Only a true model that is on the list. Here the theory says that all twelve belong to it.
-- [ ] The small one, as most of the other nine have a t below 2. :: Each may look faint alone. Together they bring 12 points, and nine useless ones would bring 4.5.
-- [x] The large one: AIC looks at the next shops. :: The nine gain 12 points and cost 9. You want a forecast, and nobody expects a short truth here.
-- [ ] Neither, as the larger model is always the higher one. :: It is, and both criteria charge it for that.
+- [ ] The small one: BIC finds the truth. :: Only a true model that is on the list. Here the theory says that all twelve belong to it.
+- [ ] The small one: nine have a t below 2. :: Each may look faint alone. Together they bring 12 points, and nine useless ones would bring 4.5.
+- [x] The large one: AIC is lower. :: The nine gain 12 points and cost 9. You want a forecast, and nobody expects a short truth here.
+- [ ] Neither: more always fits better. :: It does, and both criteria charge for that.
 hint: Say first what the model is for.
 explain: BIC asks which model is true, AIC which one will do better next time. With many faint effects the two part. A penalty on all twelve is worth a try as well.
 
@@ -823,12 +823,12 @@ skills: mle.penalised-likelihood, mle.post-selection
 minutes: 4
 level: advanced
 
-A lasso with a well-chosen penalty keeps three of 66 predictors of unemployment. The growth of output gets a zero. Which of these may you say? Choose every one that holds.
+A lasso with a well-chosen penalty keeps three of 66 predictors of unemployment. Output growth gets a zero. Which may you say? Choose every one that holds.
 
-- [ ] Output growth has no effect on unemployment. :: A zero says that it was not worth its price beside the others, in this sample.
-- [x] At this penalty, output growth adds less than it costs, given the three. :: That is what a zero means, and all it means.
-- [x] Another sample might well bring in output growth, or drop one of the three. :: Predictors that move together can stand in for each other.
-- [ ] The three coefficients are unbiased, now that the noise is gone. :: The lasso takes the same amount from every survivor.
+- [ ] Output growth has no effect. :: A zero says that it was not worth its price beside the others, in this sample.
+- [x] It adds less than it costs. :: Given the three, and at this penalty. That is what a zero means, and all it means.
+- [x] Another sample might bring it in. :: Predictors that move together can stand in for each other.
+- [ ] The three coefficients are unbiased. :: The lasso takes the same amount from every survivor.
 - [ ] The three are significant at 5 %. :: They were chosen for being large, so the usual bar does not apply.
 hint: The lasso answers a question about prediction at a price.
 explain: Selection by a penalty is a statement about usefulness in one sample. It is silent about effects, and its survivors are too small and were chosen by luck as well as merit.
