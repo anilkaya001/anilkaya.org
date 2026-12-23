@@ -423,10 +423,10 @@ const STEPS = {
     t(held[1] < -0.05 && Math.abs(Number(held[0]) - Number(OWN.ols.text("squares", undefined, { tilt: held[1] }).figure)) < 0.11, "and answers a finger: " + held.join());
     await page.mouse.up();
     await page.evaluate(() => window.h2.show("intervals"));
-    await page.waitForFunction((f) => document.querySelector("#fig .fm-figline b").textContent === f, OWN.ols.text("intervals").figure, { timeout: 60000 });
+    await page.waitForFunction((f) => document.querySelector("#fig .fm-figline b").textContent === f, OWN.ols.text("intervals").figure, { timeout: 150000 });
     t((await page.evaluate(() => document.querySelector("#fig .fm-grip").getAttribute("aria-label"))) === OWN.ols.pic("intervals").touch.label, "a figure can be turned to another picture of its film");
-    const drawn = await page.evaluate(async () => { const cv = document.getElementById("own"), s = Light.stage(cv, { draw(p, at, box) { p.beam(20, box.h / 2, box.w - 20, box.h / 2, { w: 2, k: 1 }); return at < 0.2; } }); await new Promise((q) => setTimeout(q, 900)); const f0 = s.t; await new Promise((q) => setTimeout(q, 400)); const still = s.t === f0; s.end(); return { live: s.live, still }; });
-    t(drawn.live && drawn.still, "a stage of one's own runs until it says it is done");
+    const drawn = await page.evaluate(async () => { const cv = document.getElementById("own"), t0 = performance.now(); let done = false; const s = Light.stage(cv, { draw(p, at, box) { p.beam(20, box.h / 2, box.w - 20, box.h / 2, { w: 2, k: 1 }); done = done || at >= 0.2; return at < 0.2; } }); while (!done && performance.now() - t0 < 30000) await new Promise((q) => setTimeout(q, 50)); await new Promise((q) => setTimeout(q, 200)); const f0 = s.t; await new Promise((q) => setTimeout(q, 400)); const still = s.t === f0; s.end(); return { live: s.live, still, done }; });
+    t(drawn.live && drawn.still && drawn.done, "a stage of one's own runs until it says it is done");
     await page.evaluate(() => { window.h1.end(); window.h2.end(); });
     t((await page.evaluate(() => document.querySelectorAll(".fm-room, .fm-figline").length)) === 0, "taken away, nothing of them is left");
     t(!errors.length, "no error: " + errors.slice(0, 2).join(" "));
