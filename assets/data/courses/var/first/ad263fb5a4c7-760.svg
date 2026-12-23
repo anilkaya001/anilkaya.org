@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 760 468.67" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="30.8" y="26.2" width="725" height="396.3"/></clipPath>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m30.8 332.8h725"/><path d="m30.8 223.4h725"/><path d="m30.8 114h725"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="30.825" y="440.585">0.05</text><text x="97.867" y="440.585">0.1</text><text x="204.125" y="440.585">0.3</text><text x="320.575" y="440.585">1</text><text x="426.833" y="440.585">3</text><text x="543.283" y="440.585">10</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="755.8" y="459.199">λ: firm on the left, loose on the right</text><text x="21.825" y="337.37">−1</text><text x="21.825" y="227.963">0</text><text x="21.825" y="118.557">1</text></g>
+<g clip-path="url(#a)" style="fill:none;stroke:#9aa1b0;stroke-width:.8;stroke-linecap:round"><path d="m30.8 223.4h725"/><path d="m213.2 422.5v-396.3"/></g>
+<defs><path id="b" d="m30.8 213.1 8.7 -.3 8.7 -.2 8.7 -.2 8.7 -.2 8.7 -.1 8.6 -.2 8.7 -.1 8.7 -.2 8.7 -.1 8.7 -.2 8.7 -.1 8.7 -.2 8.6 -.2 8.7 -.2 8.7 -.1 8.7 -.2 8.7 -.2 8.7 -.2 8.7 -.1 8.6 -.2 8.7 -.1 8.7 0 8.7 -.1 8.7 0 8.7 0 8.7 0 8.6 .1 8.7 0 8.7 .1 8.7 .1 8.7 .1 8.7 .1 8.7 .2 8.6 .1 8.7 .1 8.7 .1 8.7 .1 8.7 0 8.7 .1 8.7 .1 8.6 .1 8.7 0 8.7 .1 8.7 0 8.7 .1 8.7 0 8.7 .1 8.6 0 8.7 0 8.7 0 8.7 .1 8.7 0 8.7 0 8.7 0 8.6 0 8.7 0 8.7 0 8.7 0 8.7 .1"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#f3f5f9;stroke-width:14;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#f3f5f9;stroke-width:6.4;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#f3f5f9;stroke-width:2;stroke-linecap:round" xlink:href="#b"/>
+<defs><path id="c" d="m30.8 44.2 8.7 .5 8.7 1.3 8.7 2.2 8.7 2.8 8.7 3.7 8.6 4.3 8.7 4.9 8.7 5.6 8.7 6.1 8.7 6.7 8.7 7.1 8.7 7.5 8.6 8 8.7 8.2 8.7 8.6 8.7 8.7 8.7 9 8.7 9.2 8.7 9.2 8.6 9.4 8.7 9.5 8.7 9.5 8.7 9.7 8.7 9.7 8.7 9.9 8.7 10 8.6 10 8.7 10.2 8.7 10.3 8.7 10.3 8.7 10.3 8.7 10.3 8.7 10 8.6 9.9 8.7 9.5 8.7 9.1 8.7 8.7 8.7 8.1 8.7 7.6 8.7 7 8.6 6.3 8.7 5.7 8.7 5.2 8.7 4.5 8.7 4 8.7 3.6 8.7 3 8.6 2.7 8.7 2.2 8.7 2 8.7 1.6 8.7 1.5 8.7 1.2 8.7 1 8.6 .9 8.7 .7 8.7 .6 8.7 .5 8.7 .5"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#8dbbff;stroke-width:14;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#8dbbff;stroke-width:6.4;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2;stroke-linecap:round" xlink:href="#c"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m30.8 422.5h725"/>
+<text x="560.917" y="214.564" style="fill:#f3f5f9;font-size:12px">after a quarter</text>
+<text x="560.917" y="407.766" style="fill:#8dbbff;font-size:12px">after five years</text>
+<text x="206.206" y="354.692" style="fill:#9aa1b0;font-size:12px;text-anchor:end">best record</text>
+<text x="30.825" y="14.704" style="fill:#a4a9b4;font-size:12px">level of prices, %</text>
+</svg>

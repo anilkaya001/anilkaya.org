@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 500 308.33" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="28.5" y="26.2" width="467.4" height="235.9"/></clipPath>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m28.5 262.1h467.3"/><path d="m28.5 173h467.3"/><path d="m28.5 83.8h467.3"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="67.895" y="280.251">−2</text><text x="179.98" y="280.251">0</text><text x="292.065" y="280.251">2</text><text x="404.149" y="280.251">4</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="495.8" y="298.865">effect in slumps minus effect elsewhere, % of output</text><text x="19.45" y="266.692">0</text><text x="19.45" y="177.526">10</text><text x="19.45" y="88.36">20</text></g>
+<g clip-path="url(#a)" style="fill:#9aa1b0;fill-opacity:.22"><path d="m49.7 262.1h14.2v-35.6h-14.2z"/><path d="m63.9 262.1h14.1v-35.6h-14.1z"/><path d="m78 262.1h14.2v-26.7h-14.2z"/><path d="m92.2 262.1h14.1v-71.3h-14.1z"/><path d="m106.3 262.1h14.2v-178.3h-14.2z"/><path d="m120.5 262.1h14.2v-151.5h-14.2z"/><path d="m134.7 262.1h14.1v-187.2h-14.1z"/><path d="m148.8 262.1h14.2v-80.2h-14.2z"/><path d="m163 262.1h14.2v-80.2h-14.2z"/><path d="m177.2 262.1h14.1v-71.3h-14.1z"/><path d="m191.3 262.1h14.2v-80.2h-14.2z"/><path d="m205.5 262.1h14.1v-107h-14.1z"/><path d="m219.6 262.1h14.2v-53.5h-14.2z"/><path d="m233.8 262.1h14.2v-133.7h-14.2z"/><path d="m248 262.1h14.1v-89.1h-14.1z"/><path d="m262.1 262.1h14.2v-17.8h-14.2z"/><path d="m276.3 262.1h14.1v-26.7h-14.1z"/><path d="m290.4 262.1h14.2v-17.8h-14.2z"/><path d="m304.6 262.1h14.2v-26.7h-14.2z"/><path d="m318.8 262.1h14.1v-8.9h-14.1z"/><path d="m332.9 262.1h14.2v-26.7h-14.2z"/><path d="m347.1 262.1h14.2v-26.7h-14.2z"/><path d="m361.3 262.1h14.1v-35.6h-14.1z"/><path d="m375.4 262.1h14.2v-8.9h-14.2z"/><path d="m389.6 262.1h14.1h0h-14.1z"/><path d="m403.7 262.1h14.2h0h-14.2z"/><path d="m417.9 262.1h14.2v-8.9h-14.2z"/><path d="m432.1 262.1h14.1h0h-14.1z"/><path d="m446.2 262.1h14.2h0h-14.2z"/><path d="m460.4 262.1h14.2v-8.9h-14.2z"/></g>
+<defs><path id="b" d="m49.7 226.5h14.2h0h14.1v8.9h14.2v-44.6h14.1v-107h14.2v26.8h14.2v-35.7h14.1v107h14.2h0h14.2v8.9h14.1v-8.9h14.2v-26.8h14.1v53.5h14.2v-80.2h14.2v44.6h14.1v71.3h14.2v-8.9h14.1v8.9h14.2v-8.9h14.2v17.8h14.1v-17.8h14.2h0h14.2v-8.9h14.1v26.7h14.2v8.9h14.1h0h14.2v-8.9h14.2v8.9h14.1h0h14.2v-8.9h14.2"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#9aa1b0;stroke-width:5;stroke-linejoin:miter;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#9aa1b0;stroke-width:1.3;stroke-linejoin:miter;stroke-linecap:round" xlink:href="#b"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2;stroke-linecap:round" d="m133 262.1v-235.9"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m28.5 262.1h467.3"/>
+<text x="138.581" y="49.793" style="fill:#8dbbff;font-size:12px">the real calendar</text>
+<text x="28.45" y="14.704" style="fill:#a4a9b4;font-size:12px">false calendars</text>
+</svg>

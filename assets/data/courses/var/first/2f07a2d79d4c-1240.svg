@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1240 720" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="4.2" y="4.2" width="1231.6" height="669.6"/></clipPath>
+</defs>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="60.182" y="691.918">0.0</text><text x="284.109" y="691.918">0.2</text><text x="508.036" y="691.918">0.4</text><text x="731.964" y="691.918">0.6</text><text x="955.891" y="691.918">0.8</text><text x="1179.818" y="691.918">1.0</text></g>
+<text x="1235.8" y="710.532" style="fill:#a4a9b4;font-size:12px;text-anchor:end">p-value; without a true effect every value is as likely</text>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:2;stroke-linejoin:miter" d="m60.2 673.8v-572.1h56v112.6h55.9v56.2h56v-46.9h56v-56.2h56v56.2h56v-65.6h56v56.3h55.9v65.6h56v-18.7h56v-112.6h56v37.5h56v84.4h55.9v-234.4h56v150h56v93.8h56v-150h56v93.7h56v-28.1h55.9v131.3h56v347"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2;stroke-linejoin:miter" d="m60.2 673.8v-497h56v-18.8h55.9v112.5h56v9.4h56v-9.4h56v-37.5h56v-46.9h56h0h55.9v28.2h56v-112.6h56v103.2h56v-112.5h56v75h55.9v-37.5h56v159.4h56v28.1h56v-131.3h56v46.9h56v-18.7h55.9v-28.2h56v487.7"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:2,3.3;stroke:#9aa1b0;stroke-width:2" d="m4.2 204.9h1231.6"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m4.2 673.8h1231.6"/>
+</svg>

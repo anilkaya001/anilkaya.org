@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 760 468.67" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="42.2" y="26.2" width="713.6" height="396.3"/></clipPath>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m42.2 386.9h713.6"/><path d="m42.2 303h713.6"/><path d="m42.2 219.2h713.6"/><path d="m42.2 135.3h713.6"/><path d="m42.2 51.4h713.6"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="128.697" y="440.585">2006</text><text x="344.939" y="440.585">2007</text><text x="561.182" y="440.585">2008</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="755.8" y="459.199">quarter</text><text x="33.2" y="391.499">−5.0</text><text x="33.2" y="307.605">−2.5</text><text x="33.2" y="223.711">0.0</text><text x="33.2" y="139.817">2.5</text><text x="33.2" y="55.923">5.0</text></g>
+<path clip-path="url(#a)" style="fill:none;stroke:#9aa1b0;stroke-width:.8;stroke-linecap:round" d="m42.2 219.2h713.6"/>
+<defs><path id="b" d="m74.6 150 54.1 -105.8 54.1 126.7 54 44.7 54.1 -94.2 54 57.5 54.1 -66 54.1 -12.3 54 48.1 54.1 94.9 54 -73 54.1 139.6 54.1 94.3"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#f3f5f9;stroke-width:14;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#f3f5f9;stroke-width:6.4;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#f3f5f9;stroke-width:2;stroke-linecap:round" xlink:href="#b"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:7.4,3.2;stroke:#ffb35a;stroke-width:2" d="m507.1 148.7 54.1 -34.7 54 -38.3 54.1 6.3 54.1 33"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#ffb35a;stroke-width:14;stroke-linecap:round" d="m507.1 148.7 54.1 -34.7 54 -7.5 54.1 -60.9 54.1 53.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#ffb35a;stroke-width:6.4;stroke-linecap:round" d="m507.1 148.7 54.1 -34.7 54 -7.5 54.1 -60.9 54.1 53.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:2;stroke-linecap:round" d="m507.1 148.7 54.1 -34.7 54 -7.5 54.1 -60.9 54.1 53.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#8dbbff;stroke-width:14;stroke-linecap:round" d="m507.1 148.7 54.1 60.4 54 -35.1 54.1 -43.7 54.1 17.7"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#8dbbff;stroke-width:6.4;stroke-linecap:round" d="m507.1 148.7 54.1 60.4 54 -35.1 54.1 -43.7 54.1 17.7"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2;stroke-linecap:round" d="m507.1 148.7 54.1 60.4 54 -35.1 54.1 -43.7 54.1 17.7"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m42.2 422.5h713.6"/>
+<text x="42.2" y="14.704" style="fill:#a4a9b4;font-size:12px">growth of output, % a year</text>
+</svg>

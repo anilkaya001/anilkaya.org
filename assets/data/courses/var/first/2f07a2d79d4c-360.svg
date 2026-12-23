@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 360 236" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="4.2" y="4.2" width="351.6" height="185.6"/></clipPath>
+</defs>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="20.182" y="207.918">0.0</text><text x="180" y="207.918">0.5</text><text x="339.818" y="207.918">1.0</text></g>
+<text x="355.8" y="226.532" style="fill:#a4a9b4;font-size:12px;text-anchor:end">p-value; without a true effect every value is as likely</text>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:2;stroke-linejoin:miter" d="m20.2 189.8v-158.6h16v31.2h15.9v15.6h16v-13h16v-15.6h16v15.6h16v-18.2h16v15.6h15.9v18.2h16v-5.2h16v-31.2h16v10.4h16v23.4h15.9v-65h16v41.6h16v26h16v-41.6h16v26h16v-7.8h15.9v36.4h16v96.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2;stroke-linejoin:miter" d="m20.2 189.8v-137.8h16v-5.2h15.9v31.2h16v2.6h16v-2.6h16v-10.4h16v-13h16h0h15.9v7.8h16v-31.2h16v28.6h16v-31.2h16v20.8h15.9v-10.4h16v44.2h16v7.8h16v-36.4h16v13h16v-5.2h15.9v-7.8h16v135.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:2,3.3;stroke:#9aa1b0;stroke-width:2" d="m4.2 59.8h351.6"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m4.2 189.8h351.6"/>
+</svg>

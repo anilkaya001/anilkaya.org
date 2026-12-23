@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 500 308.33" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="20.8" y="26.2" width="475" height="235.9"/></clipPath>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m20.8 216h475"/><path d="m20.8 164.7h475"/><path d="m20.8 113.4h475"/><path d="m20.8 62.1h475"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="42.415" y="280.251">0</text><text x="186.347" y="280.251">4</text><text x="330.278" y="280.251">8</text><text x="474.21" y="280.251">12</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="495.8" y="298.865">quarters later</text><text x="11.825" y="220.532">0</text><text x="11.825" y="169.242">1</text><text x="11.825" y="117.952">2</text><text x="11.825" y="66.662">3</text></g>
+<path clip-path="url(#a)" style="fill:none;stroke:#9aa1b0;stroke-width:.8;stroke-linecap:round" d="m20.8 216h475"/>
+<defs><path id="b" d="m42.4 35.9 36 127.2 36 37.7 36 11.4 35.9 3.4 36 1.1 36 .3 36 .1 36 0 36 0 35.9 -.1 36 0 36 -.1"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#f3f5f9;stroke-width:14;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#f3f5f9;stroke-width:6.4;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#f3f5f9;stroke-width:2;stroke-linecap:round" xlink:href="#b"/>
+<defs><path id="c" d="m42.4 216 36 16.5 36 -3.2 36 -4.8 35.9 -3.4 36 -1.9 36 -1.1 36 -.6 36 -.3 36 -.2 35.9 -.1 36 -.1 36 0"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#9aa1b0;stroke-width:14;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#9aa1b0;stroke-width:6.4;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#9aa1b0;stroke-width:2;stroke-linecap:round" xlink:href="#c"/>
+<defs><path id="d" d="m42.4 216 36 10.7 36 6.4 36 3.1 35.9 1.1 36 0 36 -.5 36 -.8 36 -.8 36 -.9 35.9 -.9 36 -.8 36 -.9"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#8dbbff;stroke-width:14;stroke-linecap:round" xlink:href="#d"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#8dbbff;stroke-width:6.4;stroke-linecap:round" xlink:href="#d"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2;stroke-linecap:round" xlink:href="#d"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m20.8 262.1h475"/>
+<text x="67.603" y="82.619" style="fill:#f3f5f9;font-size:12px">growth</text>
+<text x="193.543" y="210.843" style="fill:#9aa1b0;font-size:12px">inflation</text>
+<text x="330.278" y="251.875" style="fill:#8dbbff;font-size:12px">bill rate</text>
+<text x="20.825" y="14.704" style="fill:#a4a9b4;font-size:12px">added to growth, points</text>
+</svg>
