@@ -853,7 +853,7 @@ Nine pictures a reader takes hold of, one for each newer module of three courses
 |---|---|---|
 | `assets/js/films/did-hands.js` |  | film-did-hands, site-walk-render |
 | `assets/js/films/iv2sls-hands.js` |  | film-iv2sls-hands, site-walk-render |
-| `assets/js/films/ols-hands.js` |  | film-ols-hands, site-walk-render |
+| `assets/js/films/ols-hands.js` |  | film-ols-hands, flows-horizon-lint, site-walk-render |
 | `tests/film-did-hands.mjs` |  | film-did-hands |
 | `tests/film-iv2sls-hands.mjs` |  | film-iv2sls-hands |
 | `tests/film-ols-hands.mjs` |  | film-ols-hands |
@@ -877,8 +877,8 @@ Hands of maximum likelihood and of statistical foundations: pictures a lesson of
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/js/films/foundations-hands.js` |  | film-foundations-hands, site-walk-render |
-| `assets/js/films/mle-hands.js` |  | film-mle-hands, site-walk-render |
+| `assets/js/films/foundations-hands.js` |  | film-foundations-hands, flows-horizon-lint, site-walk-render |
+| `assets/js/films/mle-hands.js` |  | film-mle-hands, flows-horizon-lint, site-walk-render |
 | `tests/film-foundations-hands.mjs` |  | film-foundations-hands |
 | `tests/film-mle-hands.mjs` |  | film-mle-hands |
 | `tests/fixtures-film-foundations-hands.json` |  | film-foundations-hands |

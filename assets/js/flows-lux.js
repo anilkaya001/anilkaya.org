@@ -481,7 +481,7 @@
     let down = null, from = null;
     el.addEventListener("pointerdown", (e) => { down = e.target; });
     el.addEventListener("click", (e) => { if (e.target === el && down === el) el.close(); });
-    el.addEventListener("close", () => { if (from && from.isConnected) from.focus({ preventScroll: true }); from = null; if (o.onClose) o.onClose(); });
+    el.addEventListener("close", () => { if (el.open) return; if (from && from.isConnected) from.focus({ preventScroll: true }); from = null; if (o.onClose) o.onClose(); });
     document.body.append(el);
     return Object.freeze({
       el, body, title, meta,
