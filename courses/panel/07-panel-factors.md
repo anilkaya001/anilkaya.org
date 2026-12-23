@@ -738,7 +738,7 @@ skills: panel.common-shocks
 minutes: 6
 level: advanced
 
-Zones with lower taxes opened in some of 96 regions, at different dates. Invented results for unemployment, in points:
+Tax zones opened in some of 96 regions. Invented results for unemployment, in points:
 
 | Model | Effect | Error |
 |---|---|---|
@@ -747,11 +747,11 @@ Zones with lower taxes opened in some of 96 regions, at different dates. Invente
 | 2 storms | −0.15 | 0.17 |
 | 3 storms | −0.12 | 0.17 |
 
-Which conclusions does the table support? Choose every one.
+What does the table support? Choose every one.
 
-- [x] Zones had other doses of the shocks than the rest. :: With equal doses the own doses would have changed little.
-- [ ] The effect is −0.62, in the middle of the answers. :: The answer is still moving there. One storm is too few.
-- [ ] The zones have no effect on unemployment. :: The interval holds zero. It also holds falls that would matter.
+- [x] Zones had other doses of the shocks. :: With equal doses the own doses would have changed little.
+- [ ] The effect is −0.62, in the middle. :: The answer is still moving there. One storm is too few.
+- [ ] The zones have no effect. :: The interval holds zero. It also holds falls that would matter.
 - [x] A fall of 0.4 points is still possible. :: Two errors of 0.17 on either side of −0.15 reach from −0.49 to 0.19.
 hint: Look for the line from which the answer stops moving. Then look at its error.
 explain: From two storms on neither the effect nor its error changes much. Print all the lines, say where the answer settles, and report the interval you find there. Gobillon and Magnac, who study a French policy of this kind, show that difference in differences is "generically biased" when regions have doses of their own [@gobillon2016].

@@ -155,12 +155,14 @@ const cellCount = (m) => m.rows.reduce((a, r) => a + r.iv.filter((v) => v !== nu
 const openingRow = (m) => m.rows.find((r) => r.state === "sound" && r.dte >= 7 && r.dte <= 60) || m.rows.find((r) => r.sd !== null);
 const tileWant = (m) => m.tiles.map((t) => [t.id, t.value === null ? DASH : t.unit === "vol" ? pct(t.value) : t.unit === "points" ? pts(t.value) + " pts" : t.unit === "sessions" ? px(t.value, 1) : t.unit === "correlation" ? formatFixed(t.value, { dp: 2, plus: true }) : pct(t.value)]);
 
+const BY_THE_CLOCK = ["relations", "summary"];
+
 const WORLDS = {
   async desk(mutate, rule) {
     const w = await world({ mutate, gated: true });
     try {
       for (let still = 0, n = -1, i = 0; still < 5 && i < 60; i++) { await w.page.waitForTimeout(200); still = w.asked.api.length === n ? still + 1 : 0; n = w.asked.api.length; }
-      const others = () => w.asked.api.filter((k) => k !== "relations"), askedBefore = others().length;
+      const others = () => w.asked.api.filter((k) => !BY_THE_CLOCK.includes(k)), askedBefore = others().length;
       await openMap(w);
       await w.page.waitForFunction(() => { const m = document.getElementById("m-volmap"); return m && (m.querySelector('[aria-busy="true"]') || m.querySelector(".vm") || m.querySelector(".vm-unstyled")); }, null, { timeout: 20000 });
       await settle(w.page);
@@ -172,7 +174,7 @@ const WORLDS = {
       const f = await facts(w.page);
       if (!f.vm) { rule("the map is drawn on the ticker page", false); return w.errors; }
       rule("the sheet is asked for once, linked once and applied", w.asked.sheet === 1 && f.links === 1 && f.display === "grid" && f.busy === false);
-      rule("the map makes no request of its own, whenever the header's line reads the relations", others().length === askedBefore, others().slice(askedBefore).join());
+      rule("the map makes no request of its own, whenever the page reads the relations or looks again for the reading", others().length === askedBefore, others().slice(askedBefore).join());
       rule("one cell is drawn for every cell the model holds, and none for an empty one", f.cells.length === cellCount(MODEL) && f.cells.every((c) => MODEL.rows[c.i].iv[c.j] !== null));
       rule("each cell carries the model's own tones", f.cells.every((c) => { const r = MODEL.rows[c.i], v = r.iv[c.j]; return near(c.t, (v - MODEL.scale.lo) / (MODEL.scale.hi - MODEL.scale.lo), 1e-9) && near(c.u, Math.abs(v - r.atm) / MODEL.scale.gap, 1e-9) && c.over === v > r.atm && c.under === v < r.atm; }));
       const lo = f.cells.find((c) => c.t === 0), hi = f.cells.find((c) => c.t === 1), midCell = f.cells.find((c) => c.t > 0.3 && c.t < 0.7);
@@ -425,6 +427,7 @@ const PLANTS = [
   ["the reading line ignores the page's expiry", { [SCRIPT]: (s) => once(s, "const restRow = (m, want) => m.rows.find((r) => r.expiry === want && r.sd !== null) || ", "const restRow = (m, want) => ") }],
   ["the map never keeps the page's expiry reader", { [SCRIPT]: (s) => once(s, 'want: typeof raw.expiry === "function" ? raw.expiry : null,', "want: null,") }],
   ["a report's expiry before the last mapped one called after it", { [SCRIPT]: (s) => once(s, "lastDay !== null && m.event.expiry < lastDay ? ", "false ? ") }],
+  ["a map that asks the server for numbers", { [SCRIPT]: (s) => once(s, "  function mount(host, raw) {\n", "  function mount(host, raw) {\n    fetch(\"/api/flows/hist?t=AAPL\").catch(() => null);\n") }],
   ["the page declares no sheet", { html: (h) => h }],
 ];
 PLANTS[PLANTS.length - 1][1] = { [SCRIPT]: (s) => once(s, "const href = holder ? holder.getAttribute(\"data-css\") : null;", "const href = null;") };

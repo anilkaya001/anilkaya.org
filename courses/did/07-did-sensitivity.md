@@ -609,11 +609,11 @@ skills: did.parallel-trends, did.sensitivity-bounds
 minutes: 4
 level: advanced
 
-A paper on school meals writes: "None of the three leads is significant (p > 0.25), so the parallel trends assumption is satisfied." The leads are −0.5, −0.4 and −0.2, each with a standard error of 0.45. The effect is 0.6. What is the best comment?
+A paper writes: "None of the three leads is significant (p > 0.25), so the trends are parallel." The leads are −0.5, −0.4 and −0.2, each with an error of 0.45. The effect is 0.6. What is the best comment?
 
-- [ ] Accepted: p above 0.25 is far from any rejection. :: The p-value says that the drift is hard to see with these errors, not that it is small.
+- [ ] Accepted: p is far from any rejection. :: The p-value says that the drift is hard to see with these errors, not that it is small.
 - [ ] The leads are all negative, which proves that trends differ. :: They share one yardstick, so their common sign is weak evidence. It proves neither thing.
-- [ ] The authors should test at the 10 % level instead. :: A slightly stricter gate has the same flaw: it cannot show that a drift is absent.
+- [ ] Test at the 10 % level instead. :: A slightly stricter gate has the same flaw: it cannot show that a drift is absent.
 - [x] A drift of 0.2 a year fits these leads better. :: It fits better than none. It would explain a third of the effect in the first year, and the test cannot tell it from none. Say what the result can bear.
 hint: Which straight line would you draw through the leads and zero?
 explain: The question is not whether zero fits the leads, but which harmful drifts fit them as well. Report the result under such a drift.

@@ -472,11 +472,11 @@ skills: var.granger-forecasting
 minutes: 4
 level: advanced
 
-On fifty years of data the interest rate Granger-causes growth, p = 0.001. The finding survives without the wildest years. Which of these may you write? Choose every one that holds.
+In fifty years of data the interest rate Granger-causes growth, p = 0.001. Which of these may you write? Choose every one.
 
-- [x] In these fifty years the past of the rate carried news about growth beyond growth's own past. :: That is the test in words.
-- [ ] A forecaster should add the rate to the model for growth. :: Its coefficients have to be estimated first, and the relation may have ended. Only a contest on later data can tell.
-- [x] The verdict could change if another series were added. :: That series may carry the same news, and then the rate falls silent.
+- [x] The rate's past carried news that growth's own past did not. :: That is the test in words, for these fifty years.
+- [ ] A forecaster should add the rate. :: Its coefficients have to be estimated first, and the relation may have ended. Only a contest on later data can tell.
+- [x] Another series could change the verdict. :: It may carry the same news, and then the rate falls silent.
 - [ ] Growth does not Granger-cause the rate. :: That is another test, and both can hold.
 - [ ] A rise in the rate will change growth. :: The test compares forecasts. It does not push anything.
 hint: Two of them follow from the definition. The others promise a cause or a future.
