@@ -229,12 +229,12 @@ const STEPS = {
     const bad = [], t = (c, m) => { checks++; if (!c) bad.push(m); }, w = await open("desk", { patch }), s = WANT.scenes[at("odds")], a = s.axis;
     const m = Q.oddsModel(FULL.card, { smileGate, ...Q.readsOf(FULL.cardX), now: { day: LIVE, px: 103, at: AT } });
     await loaded(w.page); await press(w.page); await seek(w.page, at("odds"));
-    await w.page.evaluate(() => dispatchEvent(new Event("resize"))); await w.page.waitForTimeout(250);
+    await w.page.evaluate(() => new Promise((r) => { dispatchEvent(new Event("resize")); setTimeout(r, 200); }));
+    const heard = async (x, y) => { for (let k = 0; k < 20; k++) { await w.page.mouse.move(x, y); if (await w.page.evaluate(() => document.querySelector(".mn").dataset.laid === "1")) return true; await w.page.mouse.move(x, y + 1); await w.page.waitForTimeout(150); } return false; };
     const g = await held(w.page), x1 = g.marks.find((q) => q[0] === "end")[1], xn = g.marks.find((q) => q[0] === "now")[1], rest = await said(w.page), X = (n) => xn + (x1 - xn) * n / s.s, Y = (v) => g.pic.y + (a.hi - v) / (a.hi - a.lo) * g.pic.h, V = (y) => a.hi - (y - g.pic.y) / g.pic.h * (a.hi - a.lo);
     for (const [n, v] of [[s.s, 112], [Math.round(s.s / 2), 97], [2, 104], [s.s, 88]]) {
       const x = Math.round(X(n)), y = Math.round(Y(v)), px = V(y);
-      await w.page.mouse.move(x, y);
-      if (!(await w.page.waitForFunction(() => document.querySelector(".mn").dataset.laid === "1", null, { timeout: 10000 }).catch(() => null))) { t(false, "a paused picture hears the pointer after the window has changed"); await w.close(); return bad; }
+      if (!(await heard(x, y))) { t(false, "a paused picture hears the pointer after the window has changed"); await w.close(); return bad; }
       const r = await said(w.page), up = px >= 103, p = Q.above(m, n, px), want = Q.inside(m, n, px) ? (up ? p : 1 - p) : null;
       t(r.eye === "The finish on " + F.day(m.dates[n]) && r.fig === (want === null ? "\u2014" : MODEL.share(want)), `a pointer at ${px.toFixed(2)} on session ${n} reads ${want}: ${r.eye} ${r.fig}`);
       if (want !== null) t(r.say === `Options put that chance ${up ? "above" : "below"} ${F.px(px, 2)}.`, "and names the price: " + r.say);

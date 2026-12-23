@@ -283,6 +283,11 @@ async function wrongFigures() {
   }
 }
 
+async function unhoured(page, what) {
+  const [dot, line, hour] = await page.evaluate(() => [document.querySelector(".day__at").getClientRects().length, getComputedStyle(document.getElementById("dayRows"), "::before").display, document.getElementById("marketBoard").style.getPropertyValue("--now")]);
+  assert.ok(hour === "" && !dot && line === "none", `${what}: the day marks an hour before its clock has one (${dot ? "the dot" : ""} ${line === "none" ? "" : "the line"} ${hour})`);
+}
+
 async function arrival() {
   const { page, close } = await open({ size: [1440, 900], init: () => {
     window.__shifts = []; window.__boxes = [];
@@ -299,6 +304,12 @@ async function arrival() {
   const { state } = await drive(page, ["state"]);
   ok(state.age > 1.6 || state.frames > 4, "the observations have fallen by then");
   await close();
+  const early = { size: [1440, 900], path: "?light=2d", block: new RegExp(`${ROOMS.source}|market-clock`) }, dumb = await open(early);
+  await unhoured(dumb.page, "a day whose clock has not spoken");
+  checks++;
+  await dumb.close();
+  const what = "a mark that stands at midnight and then jumps to its hour";
+  await wrongly({ ...early, css: plant(SHEET, [['.day:not([style*="--now"]) .day__at, .day:not([style*="--now"]) .day__rows::before { content: none; display: none; }', ""]], what) }, what, unhoured, { seek: null });
 }
 
 const spell = async (page, n, ms = 90000) => {
