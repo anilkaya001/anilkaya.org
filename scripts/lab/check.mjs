@@ -49,12 +49,12 @@ if (maths.lost) notes.push(`${maths.lost} formulas had lost letters in a merge a
 const all = [...stages, ...course.skills.flatMap((s) => s.variants)];
 const wanted = all.flatMap((stage) => formulasOf(stage).map((f) => ({ ...f, file: stage.file })));
 const set = await setMissing(maths, wanted, (f, text) => problems.push({ file: f.file, line: f.n, text }));
-if (set.waiting) notes.push(`${set.waiting} formulas wait to be set: npm ci --prefix scripts/lab/typeset`);
+if (set.waiting) problems.push({ file: mathsFile, line: 1, text: `${set.waiting} formulas are not set yet, and this machine has no typesetter: npm ci --prefix scripts/lab/typeset, then run the check again` });
 for (const stage of picked) { const got = formulaWidths(stage, maths, mathsKey); problems.push(...got.problems); if (!isMoved(course.id, stage)) advice.push(...got.advice); }
 if (!problems.some((p) => /never closes|does not open/.test(p.text))) {
   const keep = new Set(wanted.map((f) => mathsKey(f.tex, f.display)));
   for (const key of Object.keys(maths.formulas)) if (!keep.has(key)) delete maths.formulas[key];
-  if (wanted.length && saveMaths(mathsFile, maths)) notes.push(`maths.json: ${Object.keys(maths.formulas).length} formulas, ${set.made} set now`);
+  if (wanted.length && !set.waiting && saveMaths(mathsFile, maths)) notes.push(`maths.json: ${Object.keys(maths.formulas).length} formulas, ${set.made} set now`);
 }
 
 if (!problems.length) {
@@ -80,9 +80,12 @@ for (const stage of picked) {
 let proof = null;
 if ((await import("./prove.mjs")).mend(dir, stages)) notes.push("proof.json was torn by a merge and is whole again");
 if (flags.has("--run") || existsSync(path.join(dir, "proof.json"))) {
-  const { prove, stale } = await import("./prove.mjs");
-  if (flags.has("--run") && !problems.some((p) => mine.has(p.file) && /python|slider|block/.test(p.text))) {
-    proof = await prove({ course, stages: picked, every: stages, dir, all: flags.has("--all"), say: (stage, n, text) => problems.push({ file: stage.file, line: n, text }), note: (text) => notes.push(text) });
+  const { hasPython, prove, stale } = await import("./prove.mjs");
+  if (flags.has("--run")) {
+    const until = (stage) => Math.min(Infinity, ...stages.filter((other) => other.file === stage.file && other.n > stage.n).map((other) => other.n));
+    const held = new Set(picked.filter((stage) => hasPython(stage) && problems.some((p) => p.file === stage.file && p.line >= stage.n && p.line < until(stage) && /python|slider|a ``` block|never closes/.test(p.text))));
+    if (held.size) notes.push(`${held.size} stages keep their python until their mistakes are repaired: ${[...held].slice(0, 4).map((stage) => stage.id).join(", ")}${held.size > 4 ? " …" : ""}`);
+    proof = await prove({ course, stages: picked.filter((stage) => !held.has(stage)), every: stages, dir, all: flags.has("--all"), say: (stage, n, text) => problems.push({ file: stage.file, line: n, text }), note: (text) => notes.push(text) });
   } else {
     const old = stale(dir, picked);
     if (old.length) notes.push(`${old.length} of ${picked.length} stages have python that has not run as it stands: --run`);
@@ -102,7 +105,8 @@ const { checkRefs, unseen } = await import("./refs.mjs");
 if (flags.has("--refs")) { const got = await checkRefs(course, { all: flags.has("--all") }); problems.push(...got.problems); notes.push(...got.notes); }
 else if (course.refs.length) { const { loadProof } = await import("./prove.mjs"); const open = unseen(course, loadProof(dir)); if (open.length) notes.push(`${open.length} of ${course.refs.length} references were not looked up as they stand: --refs`); }
 
-const shown = problems.filter((p) => !only || mine.has(p.file) || /(course|skills|refs)\.md$/.test(p.file)).sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
+if (proof?.failed) problems.push({ file: path.join(dir, "proof.json"), line: 1, text: `${proof.waiting} python blocks were to run and none did: ${proof.failed}` });
+const shown = problems.filter((p) => !only || mine.has(p.file) || /(course|skills|refs)\.md$|(maths|proof)\.json$/.test(p.file)).sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
 const place = (p) => `${path.relative(process.cwd(), p.file).startsWith("..") ? path.basename(p.file) : path.relative(process.cwd(), p.file)}:${p.line}: ${p.text}`;
 for (const p of shown) console.log(place(p));
 if (!flags.has("--quiet")) { for (const p of advice) console.log(`  could be better  ${place(p)}`); for (const n of notes) console.log(`  note  ${n}`); }

@@ -6,10 +6,12 @@ const { home, setup, interrupt } = workerData;
 const require = createRequire(import.meta.url);
 const { loadPyodide } = require(path.join(home, "pyodide.js"));
 globalThis.Lab = { sheet: { width: 620, warm: false } };
+const clock = () => { if (!process.threadCpuUsage) return performance.now(); const { user, system } = process.threadCpuUsage(); return (user + system) / 1000; };
 const quiet = { messageCallback() {}, errorCallback() {} };
 const py = await loadPyodide({ indexURL: home.endsWith("/") ? home : `${home}/`, packages: ["numpy"] });
 await py.loadPackage(["scipy", "pandas", "statsmodels", "matplotlib"], quiet);
 const hush = () => { py.setStdout({ batched() {} }); py.setStderr({ batched() {} }); };
+py.setStdin({ error: true });
 hush();
 py.setInterruptBuffer(new Uint8Array(interrupt));
 for (const name of ["numpy", "pandas", "matplotlib"]) await py.runPythonAsync(setup[name]);
@@ -62,11 +64,11 @@ parentPort.on("message", async (job) => {
     }
     globalThis.Lab.sheet = { width: job.width || 620, warm: !!job.warm };
     py.setStdout({ batched: write }); py.setStderr({ batched: write });
-    const from = performance.now();
+    const from = clock();
     try { await py.runPythonAsync(job.code, { globals: space }); }
-    catch (error) { return done({ ok: false, ms: performance.now() - from, error: String(error?.message || error), figs: [] }); }
+    catch (error) { return done({ ok: false, ms: clock() - from, error: String(error?.message || error), figs: [] }); }
     finally { hush(); }
-    const ms = performance.now() - from;
+    const ms = clock() - from;
     let figs = [], slip = "", answer;
     if (job.draw) { const got = await py.runPythonAsync("_grab_figs()"); figs = got.toJs(); got.destroy(); slip = py.runPython("_slip()"); }
     if (job.ask) { const value = space.get(job.ask); answer = value?.toJs ? value.toJs() : value; answer = answer === undefined ? undefined : Number(answer); }

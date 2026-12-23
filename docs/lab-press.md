@@ -27,6 +27,7 @@ node scripts/generate-course-payloads.mjs             # payloads, catalogues, ba
 - `--run` needs the lab's own Python: `LAB_PYTHON` names a folder with the full Pyodide 0.26.4 distribution. CI has none, and needs none: it holds `proof.json` against the code.
 - A new formula needs the typesetter once: `npm ci --prefix scripts/lab/typeset`. Its result is committed in `maths.json`, so neither CI nor production installs it, and the generator refuses a formula that is not in the file. When the setter changes (`BY` in `scripts/lab/maths-file.mjs`) the next check sets every formula of the course again.
 - After the generator run `node scripts/gen-docs.mjs`, because the handbook counts the courses too. `node scripts/generate-course-payloads.mjs --check` writes nothing and exits 1 on drift.
+- The check fails when it could not do what it was asked: `--run` without `LAB_PYTHON`, or a new formula without the typesetter. A stage with a mistake in its python waits, the others run.
 - If a merge stops at `maths.json` or `proof.json`, leave the file as git left it and run the check: it puts both sides together, keeps for every lesson the run of the code that stands, and writes the file whole. If a merge stops at a generated file, take either side and run the generator.
 
 ## What never changes
@@ -79,9 +80,9 @@ A `python check` block may stand in any stage, but not under a question of a ski
 
 ## Markdown, a small part of it
 
-Quotes and apostrophes are typed straight and set as a printer sets them (`curled` in `scripts/lab/compose.mjs`); a prime after one letter (`X'X`, `y'`) and code stay as typed. Paragraphs; `## ` and `### `; `**bold**`, `*slanted*`, `` `code` ``; lists with `- ` or `1. `; tables with `|`; links to `/lab/<address>/`, to one lesson with `/lab/<address>/#<stage-id>` (the generator finds its place), to pages of this site and to https addresses. `\$`, `\*`, `\[`, `\_`, `\|` are themselves. Raw HTML is refused.
+Quotes and apostrophes are typed straight and set as a printer sets them (`curled` in `scripts/lab/compose.mjs`); a prime after one letter (`X'X`, `y'`) and code stay as typed. Paragraphs; `## ` and `### `; `**bold**`, `*slanted*`, `` `code` ``; lists with `- ` or `1. `; tables with `|`; links to `/lab/<address>/`, to one lesson with `/lab/<address>/#<stage-id>` (the generator finds its place), to pages of this site and to https addresses. `\$`, `\*`, `\[`, `\_`, `\|` are themselves. What other Markdown or LaTeX would take, and this page would print as typed, is refused with what to write instead: HTML, its comments and `&nbsp;`, `*` or `+` for a list, `1)`, a table without its outer `|`, `![ ]`, footnotes, `~~`, `(@key)`, `\(x\)`, `\eqref`, `\cite`.
 
-`$...$` is maths in a line, a paragraph between `$$` lines a displayed formula; `$$ {#eq:wald}` numbers it and `[eq:wald]` refers to it; `[@andersonrubin1949]` cites a row of `refs.md`.
+`$...$` is maths in a line, a paragraph between `$$` lines a displayed formula; a per cent sign in either is `\%`, because TeX takes `%` for a comment and drops what follows; `$$ {#eq:wald}` numbers it and `[eq:wald]` refers to it; `[@andersonrubin1949]` cites a row of `refs.md`.
 
 Blocks open with `::: kind Title` and close with `:::`: `statement`, `example`, `pitfall`, `practice` stand open; `proof` and `aside` are folded.
 
@@ -107,10 +108,11 @@ the question in quiz form
 ## The rules the check holds
 
 - Sentences of at most 26 words; titles, labels, hints and choices 14 where they can. No "we", no exclamation mark, no em dash in new text, none of the words in `BANNED` (`scripts/lab/words.mjs`), British spelling, a true minus.
-- Every choice has its reason. Every number a question asks for is computed by a check block. A challenge's solution passes its tests and its starter does not. A slider runs at both ends and in the middle.
-- Python: at most 76 characters a line, two seconds a block, random numbers from a seeded `default_rng`, no `plt.show()`; numpy 1.26, scipy 1.12, pandas 2.2, statsmodels 0.14.2, matplotlib 3.5.2 and nothing else.
+- Every choice has its reason. Every number a question asks for is computed by a check block. A challenge's solution passes its tests and its starter does not. A slider runs at both ends and in the middle, two sliders in all four corners as well, and three or more all at their left ends and all at their right.
+- Python: at most 76 characters a line, two seconds a block, random numbers from a seeded `default_rng`, no `plt.show()`; numpy 1.26, scipy 1.12, pandas 2.2, statsmodels 0.14.2, matplotlib 3.5.2 and nothing else: no `input()`, no address. A block prints at most 60 lines and 6,000 characters and draws at most one figure, at every end of its sliders, and never falls silent there. The two seconds are those of the processor, so a busy machine does not count against the code; only the stop at 40 seconds is the clock's. `nan`, a warning of Python and a figure above 600 KB are told as a note.
+- Python that stands in a `read` is only shown: it keeps to 76 characters, and the check says that nothing runs it.
 - The page draws a figure as lines in its own type and colours. Where it could not, it would show pixels, and the check refuses the figure with Python's reason; it tries the ends of every slider too.
-- A displayed formula fits a phone at 72 % of its size or is broken with `aligned`.
+- A displayed formula fits a phone at 72 % of its size or is broken with `aligned`. A formula in a line of text is told from 20 em on, where a phone begins to shrink it, and refused from 28 em on, where it would stand under 12 px. A title is plain words: it also stands in lists and in the tab.
 - What a formula says aloud comes from the speech engine and then from `scripts/lab/spoken.mjs`, a small table that turns "normal triangle y" into "cap Delta y". It is applied whenever `maths.json` is read, so a new row needs nothing to be set again.
 - Every reference that is cited is listed, every one listed is cited, and each DOI was looked up: title and year are compared, a retracted work is refused.
 
@@ -120,11 +122,12 @@ What stops a commit is printed as `file:line: reason`. "Could be better" is advi
 
 ## What the generator writes
 
-From `courses/`, `scripts/lab/paths.json` (the guided paths) and the browser scripts it bundles: the payload of every module, manifests, whole-course files, `skill-graph.json`, both question banks, `course-catalog.js`, `skill-catalog.js`, `stage-catalog.js`, `review-catalog.js`, `lab-suite.bundle.js`, the five Worker manifests under `shared/`, new courses in `sitemap.xml`, `lab/index.html` through `scripts/build-lab-home.mjs`, and `articles/index.html` and `404.html` through `scripts/build-site-lists.mjs`. No total is written down anywhere: pages, catalogues and tests count, and the tests keep a floor.
+From `courses/`, `scripts/lab/paths.json` (the guided paths) and the browser scripts it bundles: the payload of every module, manifests, whole-course files, `skill-graph.json`, both question banks, `course-catalog.js`, `skill-catalog.js`, `skill-notes.js`, `stage-catalog.js`, `review-catalog.js`, `lab-suite.bundle.js`, the five Worker manifests under `shared/`, new courses in `sitemap.xml`, `lab/index.html` through `scripts/build-lab-home.mjs`, and `articles/index.html` and `404.html` through `scripts/build-site-lists.mjs`. No total is written down anywhere: pages, catalogues and tests count, and the tests keep a floor.
 
 - A module's file holds its stages, `glyphs` (the outlines its formulas draw with, `{ id: path }`) and `refs` (numbered in the order they are cited). At most `MODULE_CAP` bytes compressed; the author's check says so when a module comes near.
 - A field that carries typeset maths has a twin with `Html` behind its name (`promptHtml`, `choicesHtml`, `whyHtml`, `hintHtml`, `explainHtml`, ...). The plain field is always there, with the maths in Unicode.
 - A question bank over `BANK_CAP` bytes compressed becomes `{ schemaVersion, courses }` with one file a course under `assets/data/<name>-bank/`.
+- `skill-catalog.js` holds the id, the course, the order and the title of every skill, and every page of the Lab brings it. The `practice` and `diagnostic` lines stand in `skill-notes.js`, two columns in the order of the catalogue. Only the Lab's front page shows and searches them: it asks for the file once its first picture is drawn, or when a reader chooses a star or opens a search. `risk` goes into the questions of the challenge and into no script.
 - In the catalogue, `ways` and `times` are one digit of base 36 a lesson: the order of the skill it leads to, and its minutes.
 
 ## A new course

@@ -11,7 +11,7 @@ import "@mathjax/src/js/input/tex/ams/AmsConfiguration.js";
 import "@mathjax/src/js/input/tex/configmacros/ConfigMacrosConfiguration.js";
 import { MathJaxFiraFont } from "@mathjax/mathjax-fira-font/mjs/svg.js";
 import speech from "speech-rule-engine";
-import { spoken as asSpoken } from "../spoken.mjs";
+import { drawable, inText, spoken as asSpoken } from "../spoken.mjs";
 
 export const MACROS = Object.freeze({
   E: "\\mathbb{E}", P: "\\mathbb{P}", R: "\\mathbb{R}", N: "\\mathcal{N}",
@@ -98,10 +98,10 @@ function flatten(svg, outlines) {
 
 const words = (text) => text.replace(/[“”"]/g, "").replace(/(?<=\p{L})-(?=\p{L})/gu, " ").replace(/(?<!\p{L})(\p{Lu})(\p{Lu})(?!\p{L})/gu, "$1 $2");
 const lined = (tex) => (/\\begin\{(?:\w*matrix|array|cases)\}/.test(tex) ? tex : tex.replace(/\{\}\s*&/g, " ").replace(/(?<!\\)&/g, " "));
-export const sayable = (tex) => lined(tex).replace(/\\text(rm|bf|it)?\{([^{}]*)\}/g, (whole, face, inside) => `\\text{${words(inside)}}`).replace(/\s*[.,;]\s*(\\end\{\w+\*?\}\s*)?$/, "$1");
+export const sayable = (tex) => inText(lined(tex), (inside) => words(inside.replace(/\\?%/g, " percent").replace(/\\([&_#])/g, "$1"))).replace(/\\%/g, "\\text{ percent }").replace(/\\text(?:rm|bf|it)\{/g, "\\text{").replace(/\s*[.,;]\s*(\\end\{\w+\*?\}\s*)?$/, "$1");
 export async function set(tex, display) {
   if (/\\(tag|label|eqref|ref|href|require|color|def|newcommand|renewcommand|let|unicode|class|style|cssId)\b/.test(tex)) throw new Error(`${/\\(tag|label|eqref|ref|href|require|color|def|newcommand|renewcommand|let|unicode|class|style|cssId)\b/.exec(tex)[0]} is not used here: LAB.md names formulas with {#eq:name}`);
-  const node = await doc.convertPromise(tex, { display, em: 16, ex: 8, containerWidth: 1e9 });
+  const node = await doc.convertPromise(drawable(tex), { display, em: 16, ex: 8, containerWidth: 1e9 });
   const html = adaptor.outerHTML(node);
   const open = /<svg style="vertical-align: (-?[\d.]+)ex;"[^>]*? viewBox="([^"]+)"/.exec(html) || /<svg[^>]*? viewBox="([^"]+)"/.exec(html);
   if (!open) throw new Error("the formula set to nothing");

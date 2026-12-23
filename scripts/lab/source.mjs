@@ -19,6 +19,13 @@ const KEYS = Object.freeze({
 const ALL_KEYS = new Set([...Object.values(KEYS).flat(), ...SETTINGS]);
 const CHOICE = /^\s*-\s*\[([ xX]?)\]\s*(.*)$/;
 const KEY = /^([a-z]+):(\s+(.*))?$/;
+const LOUD = /^([A-Z][A-Za-z]*):(?=\s|$)/;
+function quietly(row, allowed, say) {
+  const m = LOUD.exec(row.s), name = m ? m[1].toLowerCase() : "";
+  if (!m || !allowed.includes(name)) return row;
+  say(row.n, `${m[1]}: is written in small letters, ${name}:`);
+  return { ...row, s: `${name}${row.s.slice(m[1].length)}` };
+}
 
 export const linesOf = (text) => text.replace(/^\ufeff/, "").replace(/\r\n?/g, "\n").split("\n").map((s, i) => ({ s, n: i + 1 }));
 export function numberOf(text) {
@@ -38,7 +45,7 @@ function frontMatter(lines, say, allowed, needed) {
   if (lines[0]?.s.trim() !== "---") { say(1, "the file starts with --- and its settings"); return { meta, next: 0 }; }
   let k = 1;
   for (; k < lines.length && lines[k].s.trim() !== "---"; k++) {
-    const row = lines[k];
+    const row = quietly(lines[k], allowed, say);
     if (!row.s.trim()) continue;
     const m = /^([a-z]+):\s*(.*)$/.exec(row.s);
     if (!m) { say(row.n, `"${row.s.trim()}" is not a setting: write name: value`); continue; }
@@ -80,7 +87,7 @@ function settingsOf(section, say, allowed) {
   while (k < section.body.length && !section.body[k].s.trim()) k++;
   if (k > 0 && section.body[k]) say(section.n, "the settings stand on the lines right under ===");
   for (; k < section.body.length && section.body[k].s.trim(); k++) {
-    const row = section.body[k], m = /^([a-z]+):\s*(.*)$/.exec(row.s);
+    const row = quietly(section.body[k], allowed, say), m = /^([a-z]+):\s*(.*)$/.exec(row.s);
     if (!m) { say(row.n, `"${row.s.trim().slice(0, 50)}" stands among the settings: leave an empty line before the text`); break; }
     if (!allowed.includes(m[1])) { say(row.n, `there is no setting "${m[1]}": ${allowed.join(", ")}`); continue; }
     if (m[1] === "param") { params.push({ text: m[2], n: row.n }); continue; }
@@ -105,9 +112,10 @@ function paramOf({ text, n }, say) {
   return { name: parts[0], label: parts[1], min, max, step, value, n };
 }
 
-function pieces(body, say, spec) {
+function pieces(given, say, spec) {
   const out = [];
-  let k = 0;
+  let k = 0, coded = false;
+  const body = given.map((row) => { if (isFence(row)) coded = !coded; return coded ? row : quietly(row, spec.keys, say); });
   const special = (row) => isFence(row) || (spec.choices && CHOICE.test(row.s)) || (spec.pairs && !/^\s*\|/.test(row.s) && splitOutside(row.s, "=>")[1] !== null) || keyOf(row);
   const keyOf = (row) => KEY.exec(row.s);
   while (k < body.length) {
@@ -152,6 +160,12 @@ function choiceOf(piece, say) {
   return { right: piece.right, c: readInline(rowsOf(head, 0), say), why: why === null ? null : readInline(rowsOf(why, head.split("\n").length - 1), say), n: piece.n };
 }
 
+const FORM = "each on a line of its own, - [ ] words :: the reason, and - [x] when it is right";
+function apart(choices, say) {
+  const seen = new Map();
+  for (const c of choices) { const text = JSON.stringify(c.c).replace(/"n":\d+/g, ""); if (seen.has(text)) say(c.n, `this choice stands already on line ${seen.get(text)}`); else seen.set(text, c.n); }
+}
+
 function readBody(stage, body, say) {
   const { type } = stage;
   const python = (list, role) => list.filter((f) => f.lang === "python" && f.role === role);
@@ -164,8 +178,14 @@ function readBody(stage, body, say) {
     }
   };
 
+  const inBoxes = (blocks) => walk(blocks, (node) => { if (node.t === "box") for (const b of node.body) if (b.t === "pre") {
+    if (b.lang && !["python", "text"].includes(b.lang)) say(b.n, `\`\`\`${b.lang} is not known: python, python check or text`);
+    if (b.lang === "python" && b.role && b.role !== "check") say(b.n, `python ${b.role} does not belong into a block`);
+  } });
+
   if (type === "read" || type === "code" || type === "interactive") {
     const blocks = readBlocks(body, say);
+    inBoxes(blocks);
     const fences = blocks.filter((b) => b.t === "pre");
     let coded = false;
     body.forEach((row, i) => {
@@ -235,7 +255,8 @@ function readBody(stage, body, say) {
     if (stage.steps.length < 2) say(stage.n, `a case has two decisions or more, here ${stage.steps.length === 1 ? "is 1" : `are ${stage.steps.length}`}`);
     for (const s of stage.steps) {
       const right = s.choices.filter((c) => c.right).length;
-      if (s.choices.length < 2) say(s.n, `a step has two choices or more, here ${s.choices.length === 1 ? "is 1" : `are ${s.choices.length}`}`);
+      if (s.choices.length < 2) say(s.n, `a step has two choices or more, here ${s.choices.length === 1 ? "is 1" : `are ${s.choices.length}: ${FORM}`}`);
+      apart(s.choices, say);
       if (right !== 1) say(s.n, `a step has one right choice, here ${right ? `are ${right}` : "is none"}`);
       if (!s.explain) say(s.n, "a step needs explain:");
     }
@@ -271,7 +292,7 @@ function readBody(stage, body, say) {
       if (!left.trim() || !right.trim()) say(p.n, "a pair is written left => right");
       return { left: readInline([{ s: left.trim(), n: p.n }], say), right: readInline([{ s: right.trim(), n: p.n }], say), leftText: strip(left), rightText: strip(right), n: p.n };
     });
-    if (stage.pairs.length < 3 || stage.pairs.length > 6) say(stage.n, `a match has four to six pairs, here are ${stage.pairs.length}`);
+    if (stage.pairs.length < 3 || stage.pairs.length > 6) say(stage.n, `a match has four to six pairs, here are ${stage.pairs.length}${stage.pairs.length ? "" : ": each on a line of its own, left => right"}`);
     for (const side of ["leftText", "rightText"]) {
       const seen = new Map();
       for (const p of stage.pairs) { if (seen.has(p[side])) say(p.n, `"${p[side]}" stands on two lines: every ${side === "leftText" ? "left" : "right"} side belongs to one pair`); seen.set(p[side], p.n); }
@@ -287,7 +308,8 @@ function readBody(stage, body, say) {
   if (type === "quiz" || type === "multi") {
     stage.choices = choices.map((p) => choiceOf(p, say));
     const right = stage.choices.filter((c) => c.right).length;
-    if (stage.choices.length < 2) say(stage.n, `a ${type} has two choices or more, here ${stage.choices.length === 1 ? "is 1" : `are ${stage.choices.length}`}`);
+    if (stage.choices.length < 2) say(stage.n, `a ${type} has two choices or more, here ${stage.choices.length === 1 ? "is 1" : `are ${stage.choices.length}: ${FORM}`}`);
+    apart(stage.choices, say);
     if (type === "quiz" && right !== 1) say(stage.choices[0]?.n || stage.n, `a quiz has one right choice, here ${right ? `are ${right}` : "is none"}`);
     if (type === "multi" && right < 2) say(stage.choices[0]?.n || stage.n, `a multi has two right choices or more, here ${right ? "is 1" : "is none"}`);
     return;
@@ -455,6 +477,12 @@ export function readCard(text, file) {
   return { card: { file, id: meta.course || "", slug: meta.slug || "", num: meta.number || "", title: meta.title || "", shortTitle: meta.short || "", level: meta.level || "", blurb: meta.blurb || "", tags: list(meta.tags), prerequisites: list(meta.needs), image: meta.image || "og.png", outcomes, at: meta.at }, problems };
 }
 
+function nearest(skill, known) {
+  const pairs = (text) => new Set([...text.replace(/^[^.]*\./, "")].map((c, i, all) => c + (all[i + 1] || ""))), own = pairs(skill);
+  const near = (id) => { const other = pairs(id), both = [...own].filter((x) => other.has(x)).length; return both / (own.size + other.size - both || 1); };
+  return known.map((id) => [near(id), id]).sort((a, b) => b[0] - a[0]).slice(0, 5).map(([, id]) => id);
+}
+
 export function readCourse(files, dir) {
   const problems = [], modules = [];
   const name = (file) => file.split("/").pop();
@@ -483,7 +511,7 @@ export function readCourse(files, dir) {
   const moduleIds = new Map();
   for (const module of modules) { if (moduleIds.has(module.id)) problems.push({ file: module.file, line: module.at.module || 1, text: `the module ${module.id} stands already in ${name(moduleIds.get(module.id))}` }); moduleIds.set(module.id, module.file); }
   const known = new Set(course.skills.map((skill) => skill.id));
-  if (skills) for (const module of modules) for (const stage of module.stages) for (const skill of stage.skills) if (!known.has(skill)) problems.push({ file: stage.file, line: stage.at.skills || stage.n, text: `skills.md has no skill ${skill}` });
+  if (skills) for (const module of modules) for (const stage of module.stages) for (const skill of stage.skills) if (!known.has(skill)) problems.push({ file: stage.file, line: stage.at.skills || stage.n, text: `skills.md has no skill ${skill}, the nearest are ${nearest(skill, [...known]).join(", ")}` });
   const cited = new Map(), defined = new Map(course.refs.map((ref) => [ref.key, ref]));
   for (const module of modules) for (const stage of module.stages) eachInline(stage, (node) => { if (node.t === "cite") for (const key of node.keys) if (!cited.has(key)) cited.set(key, { file: stage.file, n: node.n }); });
   for (const [key, at] of cited) if (!defined.has(key)) problems.push({ file: at.file, line: at.n, text: refs ? `refs.md has no reference ${key}` : `[@${key}]: this course has no refs.md yet` });

@@ -2,7 +2,7 @@ import { hasMaths, plain } from "./compose.mjs";
 import { eachInline, inlinesOf } from "./source.mjs";
 import { hasBox, lengthOf, wordsOf } from "./words.mjs";
 
-export const PHONE = Object.freeze({ column: 358, inset: 20, number: 29, em: 20 * 0.72 }), WIDEST = 27;
+export const PHONE = Object.freeze({ column: 358, inset: 20, number: 29, em: 20 * 0.72, text: 17, least: 12 }), WIDEST = 27;
 export const CODE_WIDE = 76, CODE_NOTED = 60;
 const at = (stage, n, text) => ({ file: stage.file, line: n || stage.n, text });
 
@@ -29,6 +29,14 @@ export function formulaWidths(stage, maths, key) {
     else if (over > 0) advice.push(at(stage, node.n, `on a phone this formula is ${over} px wider than its column and scrolls: break it with \\begin{aligned}`));
   } };
   for (const list of [stage.body, stage.note, stage.after, stage.prompt]) seek(list, 0);
+  const told = new Set();
+  eachInline(stage, (node) => {
+    const made = node.t === "m" && !told.has(node.tex) ? maths.formulas[key(node.tex, false)] : null, room = PHONE.column - PHONE.inset;
+    if (!made || made.w * PHONE.text <= room) return;
+    told.add(node.tex);
+    const px = room / made.w;
+    (px < PHONE.least ? problems : advice).push(at(stage, node.n, `this formula is ${made.w.toFixed(0)} em wide and stands in a line of text: a phone shrinks it to ${px.toFixed(0)} px, set it between two lines of $$`));
+  });
   return { problems, advice };
 }
 
@@ -38,8 +46,10 @@ export function newRules(stage, old = null) {
   if (stage.heading) say(stage.at.heading, "heading: is for lessons that were moved: a new lesson is called by its title");
   if (stage.variant && !old) say(stage.at.variant, "variant: is for questions that were moved");
   eachInline(stage, (node) => { if (node.t === "box" && node.old) say(node.n, `::: ${node.kind} is an old form: use statement, example, pitfall or practice`); });
+  if (stage.titleInline && hasMaths(stage.titleInline)) say(stage.n, "a title is plain words: it also stands in the list of lessons and in the tab, where no formula can be set");
+  if (stage.accept?.some((answer) => /,\s/.test(answer))) say(stage.n, "accept: parts its answers with |, and a comma belongs to the answer");
   for (const c of [...(stage.choices || []), ...(stage.steps || []).flatMap((s) => s.choices)]) if (!c.why) say(c.n, "this choice has no reason: write :: and why it is right or wrong");
-  if (stage.type === "match" && stage.pairs.length < 4) say(stage.n, `a match has four to six pairs, here are ${stage.pairs.length}`);
+  if (stage.type === "match" && stage.pairs.length === 3) say(stage.n, `a match has four to six pairs, here are ${stage.pairs.length}`);
   if (stage.type === "codechallenge" && !stage.solution) say(stage.n, "a codechallenge needs a ```python solution block");
   if (stage.type === "numeric" && !stage.checks.length) say(stage.n, "a numeric needs a ```python check block that computes answer");
   if (stage.type === "read") {
@@ -63,7 +73,15 @@ export function newRules(stage, old = null) {
       if (row.length > CODE_WIDE) say(code.n + i, `a line of ${row.length} characters: ${CODE_WIDE} is the most, or it breaks on the page`);
       else if (row.length > CODE_NOTED && /\S.*\s#\s/.test(row)) hint(code.n + i, `a comment that ends at column ${row.length}: put it on the line above`);
     });
+    if (/(?:^|[^\w.])input\s*\(/m.test(code.v)) say(code.n, "input() asks a reader who cannot answer here: use a slider, or a value to change");
+    if (/["']https?:\/\//.test(code.v)) say(code.n, "the code reaches for the network and there is none: use statsmodels.datasets, or simulate");
     if (/plt\.show\(/.test(code.v)) say(code.n, "plt.show() does nothing here: leave it out");
+  }
+  const shown = [], boxed = (list) => { for (const node of list || []) { if (node.t === "pre" && node.lang === "python" && !node.role) shown.push(node); if (node.t === "box") boxed(node.body); } };
+  for (const list of [stage.body, stage.note, stage.after]) boxed(list);
+  for (const node of shown) {
+    node.v.split("\n").forEach((row, i) => { if (row.length > CODE_WIDE) say(node.from + i, `a line of ${row.length} characters: ${CODE_WIDE} is the most, or it breaks on the page`); });
+    hint(node.n, "this python is only shown and never run: a code lesson runs it, a python check beside it holds what the words say");
   }
   return { problems, advice };
 }

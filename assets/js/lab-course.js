@@ -156,15 +156,10 @@
     quiz: "Question", truefalse: "True or false", multi: "Several answers", numeric: "Number", fillblank: "Missing word",
   });
   const TOUCH = Object.freeze({
-    ols: ["squares", "bowl", "bell", "intervals"],
-    iv2sls: [["hidden", "hidden"], ["lottery", "first"], ["second", "second"], ["weak", ["gmm", "test"]]],
-    did: [["step", "law"], ["law", "path"], ["path", "path"], ["leads", "placebo"]],
     var: [["surprise", "series"], "surprise", "shock", "series"],
     panel: [["levels", "levels"], ["pooled", "levels"], "slide", ["dial", "dial"]],
     logit: [["outcomes", "line"], ["curve", "curve"], ["slope", "slope"], ["likelihood", null]],
     gmm: [["one", "three"], ["one", "one"], ["valley", "test"], ["weights", "weights"]],
-    foundations: ["many", "averages", "funnel", "averages", "bootstrap"],
-    mle: ["product", "hill", "hill", "newton", "sure"],
     forecast: ["series", "past", "fan", "memory", "promise"],
     coint: ["walks", "gap", "tied", "pull", "found"],
     financial: ["steps", "company", "band", "tail", "line"],
@@ -178,6 +173,7 @@
     if (!glyphs) { glyphs = document.createElementNS(SVG, "svg"); glyphs.setAttribute("class", "mx-glyphs"); glyphs.setAttribute("aria-hidden", "true"); document.body.append(glyphs); }
     for (const [id, d] of Object.entries(set)) if (!glyphs.querySelector("#" + CSS.escape(id))) { const path = document.createElementNS(SVG, "path"); path.id = id; path.setAttribute("d", d); glyphs.append(path); }
   }
+  if (!modular) for (const module of topic.modules) ink(module.glyphs);
   const named = (figure) => { const pair = typeof figure === "string" ? figure.split("/") : figure ? [figure.film, figure.picture] : []; return pair.length === 2 && pair.every((part) => /^[a-z0-9-]+$/.test(part)) ? pair : null; };
   const pictureOf = (st) => { const own = named(st.figure); if (own) return own; const mine = (TOUCH[topic.id] || [])[st.mi]; return Array.isArray(mine) ? mine[Math.min(mine.length - 1, stages.filter((s) => s.mi === st.mi && s.type === "read" && s.si < st.si).length)] : mine; };
   const filmOf = (st) => { const found = st.type === "read" && window.Light ? pictureOf(st) : null; return found ? (Array.isArray(found) ? found : [topic.id, found]) : null; };
@@ -451,8 +447,8 @@
   function recall(link) {
     const key = link.dataset.eq || (link.getAttribute("href") || "").replace(/^#eq-/, ""), box = [...stageEl.querySelectorAll(".mx--d")].find((node) => node.dataset.eq === key && !node.closest(".cite__note"));
     if (!box) return true;
-    const r = box.getBoundingClientRect();
-    if (link.getAttribute("aria-expanded") !== "true" && r.height && r.top > 64 && r.bottom < innerHeight - 84) { box.classList.remove("is-lit"); void box.offsetWidth; box.classList.add("is-lit"); }
+    const r = box.getBoundingClientRect(), folded = box.closest("details:not([open])");
+    if (!folded && link.getAttribute("aria-expanded") !== "true" && r.height && r.top > 64 && r.bottom < innerHeight - 84) { box.classList.remove("is-lit"); void box.offsetWidth; box.classList.add("is-lit"); }
     else unfold(link, box.outerHTML);
     return true;
   }
