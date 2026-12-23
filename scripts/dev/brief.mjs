@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { REPO, summarize } from "./gh.mjs";
-import { SITE, releaseOf, windowRefusal } from "./ship.mjs";
+import { BLOCKED_FROM_MINUTE, BLOCKED_UNTIL_MINUTE, SITE, releaseOf, windowRefusal } from "./ship.mjs";
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const LIMIT = Object.freeze({ lines: 45, chars: 4000, line: 260 });
@@ -53,6 +53,7 @@ export function planProblems(plan) {
 const cut = (s, n = LIMIT.line) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 const clock = (ms) => new Date(ms).toISOString().slice(11, 16);
 
+const hourOf = (minute) => [Math.floor(minute / 60), minute % 60].map((n) => String(n).padStart(2, "0")).join(":");
 export function say(facts, plan, now) {
   const d = new Date(now);
   const day = d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
@@ -64,7 +65,8 @@ export function say(facts, plan, now) {
   if (facts.here) out.push(`Here: ${facts.here.branch}, ${facts.here.behind} behind main, ${facts.here.ahead} ahead, ${facts.here.dirty} file(s) changed.${facts.here.behind > 0 ? " Bring main in before you read the code." : ""}`);
   if (facts.tools === false) out.push("tests/node_modules is missing: (cd tests && npm ci)");
   const shut = windowRefusal(now);
-  out.push(shut ? "Deploys: closed until 21:35 UTC." : d.getUTCDay() >= 1 && d.getUTCDay() <= 5 && d.getUTCHours() < 12 ? "Deploys: open until 12:00 UTC." : "Deploys: open.");
+  const weekday = d.getUTCDay() >= 1 && d.getUTCDay() <= 5, early = d.getUTCHours() * 60 + d.getUTCMinutes() < BLOCKED_FROM_MINUTE;
+  out.push(shut ? `Deploys: closed until ${hourOf(BLOCKED_UNTIL_MINUTE)} UTC.` : weekday && early ? `Deploys: open until ${hourOf(BLOCKED_FROM_MINUTE)} UTC.` : "Deploys: open.");
   if (facts.prs) out.push(facts.prs.length ? `Open pull requests here: ${facts.prs.map((p) => `#${p.number}${p.draft ? " (draft)" : ""} ${cut(p.title, 70)}`).join("; ")}` : "No open pull request of the last two weeks.");
   if (facts.nightly) out.push(`Last nightly: ${facts.nightly}.`);
   out.push("", `Work, in order (docs/work.json, ${plan.asOf}):`);
