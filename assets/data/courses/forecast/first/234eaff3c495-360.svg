@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 360 236" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="32.2" y="26.2" width="323.6" height="163.6"/></clipPath>
+<marker id="b" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#f3f5f9;fill-opacity:.2" d="m46.91 -202.36 0 0 9.81 36.86 9.8 25.71 9.81 19.21 9.8 17.12 9.81 10.54 9.81 9.02 9.8 5.59 9.81 5.06 9.8 5.47 9.81 4.96 9.81 2.96 9.8 -1.12 9.81 1.24 9.8 1.14 9.81 4.03 9.81 -1.52 9.8 -.02 9.81 -.63 9.8 -.62 9.81 -.31 9.81 -.37 9.8 -.88 9.81 .43 9.8 -.59 9.81 .03 9.81 -.12 9.8 -.41 9.81 -1.55 9.8 -.92 9.81 -.97 0 -49.7 -9.81 1.36 -9.8 -1.16 -9.81 .07 -9.8 2.1 -9.81 1.57 -9.81 .77 -9.8 1.32 -9.81 2.38 -9.8 .61 -9.81 -1.22 -9.81 -.78 -9.8 1.53 -9.81 -1.11 -9.8 -1.04 -9.81 -.11 -9.81 -2.41 -9.8 -1.95 -9.81 -2.5 -9.8 -3.93 -9.81 -3.83 -9.81 -6.15 -9.8 -5.8 -9.81 -6.28 -9.8 -5.57 -9.81 -9.42 -9.81 -7.57 -9.8 -8.99 -9.81 -9.61 -9.8 -10.66 -9.81 -11.26z"/></marker>
+<marker id="d" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#f3f5f9;stroke:#f3f5f9" d="m0 1.25c.33 0 .65 -.13 .88 -.37 .24 -.23 .37 -.55 .37 -.88 0 -.33 -.13 -.65 -.37 -.88 -.23 -.24 -.55 -.37 -.88 -.37 -.33 0 -.65 .13 -.88 .37 -.24 .23 -.37 .55 -.37 .88 0 .33 .13 .65 .37 .88 .23 .24 .55 .37 .88 .37z"/></marker>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m32.2 139.4h323.6"/><path d="m32.2 86.5h323.6"/><path d="m32.2 33.6h323.6"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="46.909" y="207.918">0</text><text x="144.97" y="207.918">10</text><text x="243.03" y="207.918">20</text><text x="341.091" y="207.918">30</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="355.8" y="226.532">lag</text><text x="23.2" y="143.925">0.0</text><text x="23.2" y="91.06">0.5</text><text x="23.2" y="38.195">1.0</text></g>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#b)" d="m0 236h0"/>
+<defs><path id="c" d="m46.9 33.6 9.8 10.6 9.8 9.5 9.8 8.6 9.8 7.7 9.8 6.9 9.8 6.3 9.9 5.6 9.8 5.1 9.8 4.5 9.8 4.1 9.8 3.7 9.8 3.3 9.8 3 9.8 2.7 9.8 2.4 9.8 2.2 9.8 1.9 9.8 1.8 9.8 1.6 9.8 1.4 9.8 1.3 9.8 1.2 9.8 1 9.9 .9 9.8 .9 9.8 .7 9.8 .7 9.8 .6 9.8 .6 9.8 .5"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#8dbbff;stroke-width:14;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#8dbbff;stroke-width:6.4;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2;stroke-linecap:round" xlink:href="#c"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:7.4,3.2;stroke:#ffb35a;stroke-width:2" d="m46.9 33.6 9.8 21.9 9.8 18.1 9.8 15.3 9.8 12.9 9.8 10.4 9.8 8.7 9.9 7 9.8 6.2 9.8 5.2 9.8 4.3 9.8 3.4 9.8 2.2 9.8 1.7 9.8 1.3 9.8 1 9.8 .6 9.8 .4 9.8 .3 9.8 -.1 9.8 .2 9.8 0 9.8 -.1 9.8 -.4 9.9 -.3 9.8 -.6 9.8 -.6 9.8 -.9 9.8 -.9 9.8 -1.1 9.8 -.9"/>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#d)" marker-mid="url(#d)" marker-end="url(#d)" d="m46.9 33.6 9.8 32.7 9.8 25.6 9.8 17 9.8 4.8 9.8 -4.2 9.8 -2.2 9.9 12.9 9.8 11.2 9.8 12.6 9.8 8.5 9.8 -1.2 9.8 9.2 9.8 3.2 9.8 7.8 9.8 -.5 9.8 -.5 9.8 -.1 9.8 11.3 9.8 .7 9.8 -2.8 9.8 -7.5 9.8 -1.7 9.8 -9 9.9 -5.5 9.8 -2.7 9.8 -9 9.8 -7.2 9.8 -2.1 9.8 -1.7 9.8 -2.6"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#9aa1b0;stroke-width:.8;stroke-linecap:round" d="m32.2 139.4h323.6"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m32.2 189.8h323.6"/>
+<text x="32.2" y="14.704" style="fill:#a4a9b4;font-size:12px">autocorrelation</text>
+</svg>

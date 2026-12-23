@@ -5,6 +5,7 @@ middle number counts visual, feature and interface updates; the last number coun
 performance, latency, throughput and data-correctness updates since the last of those.
 `tests/flows-release.mjs` holds this log to `shared/flows-release.js`.
 
+## 2.98.0 · 2026-12-23 · feature · The Lab's course on forecasting, written anew
 ## 2.97.0 · 2026-12-23 · feature · The Lab's fifteenth course, on what option prices know
 ## 2.96.0 · 2026-12-23 · feature · The Lab's fourteenth course, on causal machine learning
 ## 2.95.0 · 2026-12-23 · feature · The Lab's course on GMM, written anew
