@@ -156,7 +156,7 @@
   .disclaimer { position: static; }
   .disclaimer__summary { font: var(--t-12); }
   .disclaimer__body { left: 0; right: 0; width: auto; }
-  .day__foot { font: var(--t-12); flex-wrap: nowrap; }
+  .day__foot { min-height: 48px; font: var(--t-12); flex-wrap: nowrap; }
   .room .btns { column-gap: 14px; }
   .room .btn:not(.btn--quiet) { padding: 0 18px; }
   .room__note { min-height: 40px; margin-top: 10px; font: var(--t-13); }

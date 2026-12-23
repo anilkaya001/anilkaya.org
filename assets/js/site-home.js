@@ -34,8 +34,9 @@
     engine().then(() => window.Light.play(el.dataset.play, { at: el.dataset.at, from: el })).catch(() => { location.href = el.href || "/lab/"; }).finally(() => el.removeAttribute("aria-busy"));
   }, true);
   for (const type of ["pointerover", "focusin", "touchstart"]) document.addEventListener(type, (e) => { const el = calls(e); if (el && !window.Light) engine().then(() => window.Light.warm(el.dataset.play)).catch(() => {}); }, { passive: true });
-  const ideas = () => engine().then(() => { const all = window.Light.ideas, n = all.length, day = Math.floor(Date.now() / 864e5); return { read: all[day % n], lab: all[(day + (n >> 1)) % n] }; });
-  const offer = (el, it) => { el.dataset.play = it.id; el.href = it.href + "#play"; el.textContent = it.title; };
+  const play = document.getElementById("roomLabPlay"), go = document.getElementById("roomPlay"), kept = document.getElementById("ideas");
+  const offer = (el, [id, href, title]) => { el.dataset.play = id; el.href = href + "#play"; el.textContent = title; };
+  if (kept) { const all = JSON.parse(kept.textContent), n = all.length, day = Math.floor(Date.now() / 864e5); offer(go, all[day % n]); offer(play, all[(day + (n >> 1)) % n]); }
   if (/^#play/.test(location.hash)) engine().catch(() => {});
   else addEventListener("load", () => { const idle = window.requestIdleCallback || ((f) => setTimeout(f, 1200)); idle(() => engine().catch(() => {}), { timeout: 6000 }); }, { once: true });
 
@@ -50,25 +51,20 @@
     }
     if (note) note.textContent = own ? "Your sky today." : "A finished sky: " + courses.length + " courses, " + skills.length + " skills. Yours begins dark.";
     const today = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-" + String(now.getDate()).padStart(2, "0");
-    view.update({ progress, mastery, today });
+    const stars = skills.filter((s) => s.courseId === play.dataset.play).map((s) => s.id);
+    view.update({ progress, mastery, today, next: stars[0] });
     sky.dataset.ready = "1";
-    const play = document.getElementById("roomLabPlay");
-    ideas().then(({ lab }) => {
-      const stars = skills.filter((s) => s.courseId === lab.id).map((s) => s.id);
-      offer(play, lab);
-      if (!stars.length) return;
-      view.update({ progress, mastery, today, next: stars[0] });
-      const shows = (on) => view.find(on ? stars : null);
-      play.addEventListener("pointerenter", () => shows(true));
-      play.addEventListener("pointerleave", () => shows(false));
-      play.addEventListener("focus", () => shows(play.matches(":focus-visible")));
-      play.addEventListener("blur", () => shows(false));
-      play.dataset.ready = "1";
-    }).catch(() => {});
+    if (!stars.length) return;
+    const shows = (on) => view.find(on ? stars : null);
+    play.addEventListener("pointerenter", () => shows(true));
+    play.addEventListener("pointerleave", () => shows(false));
+    play.addEventListener("focus", () => shows(play.matches(":focus-visible")));
+    play.addEventListener("blur", () => shows(false));
+    play.dataset.ready = "1";
   }).catch(() => { sky.dataset.ready = "0"; }));
 
-  const idea = document.getElementById("roomIdea"), go = document.getElementById("roomPlay");
-  soon(idea, () => ideas().then(({ read }) => { offer(go, read); return window.Light.poster(idea, read.id); }).then(() => { idea.dataset.ready = "1"; }).catch(() => { idea.dataset.ready = "0"; }));
+  const idea = document.getElementById("roomIdea");
+  soon(idea, () => engine().then(() => window.Light.poster(idea, go.dataset.play)).then(() => { idea.dataset.ready = "1"; }).catch(() => { idea.dataset.ready = "0"; }));
 
   const surface = document.getElementById("roomSurface");
   soon(surface, () => load("flows-door.js").then(() => { surface.dataset.ready = "1"; }).catch(() => { surface.dataset.ready = "0"; }));
