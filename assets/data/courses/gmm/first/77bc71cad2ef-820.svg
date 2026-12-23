@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 820 320" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="38.5" y="26.2" width="777.4" height="247.6"/></clipPath>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m38.5 266.7h777.3"/><path d="m38.5 205.3h777.3"/><path d="m38.5 144h777.3"/><path d="m38.5 82.6h777.3"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="73.784" y="291.918">0</text><text x="244.069" y="291.918">20</text><text x="414.354" y="291.918">40</text><text x="584.638" y="291.918">60</text><text x="754.923" y="291.918">80</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="815.8" y="310.532">month</text><text x="29.45" y="271.286">−20</text><text x="29.45" y="209.904">0</text><text x="29.45" y="148.522">20</text><text x="29.45" y="87.14">40</text></g>
+<path clip-path="url(#a)" style="fill:none;stroke:#9aa1b0;stroke-linecap:round" d="m73.8 227.5 8.5 -20.5 8.5 16.4 8.5 -12.3 8.5 -10.9 8.6 -4.7 8.5 24 8.5 11.3 8.5 -30.8 8.5 23.8 8.5 15.3 8.5 3 8.6 -14.9 8.5 -4.7 8.5 -13.6 8.5 19.6 8.5 -17.4 8.5 -10.5 8.5 29.4 8.6 -28.3 8.5 -42.3 8.5 14.2 8.5 -1 8.5 -25.8 8.5 27.3 8.5 36.7 8.6 23.8 8.5 10.5 8.5 10.6 8.5 -11.2 8.5 -4.9 8.5 22.9 8.5 -10.4 8.6 -34.5 8.5 -22.1 8.5 -18.2 8.5 -.4 8.5 -18.1 8.5 17.8 8.5 -13.8 8.6 1.6 8.5 -20.8 8.5 -8.6 8.5 20 8.5 -2.3 8.5 -22.5 8.5 20.8 8.6 10.3 8.5 14.2 8.5 27.5 8.5 -17.7 8.5 -24.1 8.5 -14.7 8.5 -4.5 8.6 1 8.5 -4.5 8.5 13.5 8.5 -16.4 8.5 -19.3 8.5 -17.2 8.5 9.8 8.6 -1.4 8.5 3 8.5 -32.9 8.5 -3.3 8.5 34.6 8.5 -7.3 8.5 -34.7 8.6 -12.6 8.5 -16.2 8.5 -.6 8.5 36.3 8.5 33.3 8.5 22.9 8.5 2.4 8.6 -5.7 8.5 -12.7 8.5 6.2 8.5 -17.6 8.5 5.2 8.5 12.9 8.5 -15.6 8.6 16.8 8.5 50.3"/>
+<defs><path id="b" d="m73.8 227.5h8.5v-20.5h51.1v23.8h8.5v-30.8h8.5v23.8h68.1v-23.2h8.5v29.4h8.6v-28.3h8.5v-42.3h42.5v51.4h8.6v23.8h17v21.1h42.6v-38.1h8.5v-22.1h17v-18.6h42.6v-33.3h59.6v31.9h8.5v27.5h17v-41.8h17v-19.2h42.6v-25.7h42.6v-38.7h17v31.3h17v-42h17.1v-28.8h17v35.7h8.5v33.3h8.5v22.9h42.6v-27.4h34.1v19.3h8.5v50.3h0"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#8dbbff;stroke-width:14;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#8dbbff;stroke-width:6.4;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2;stroke-linecap:round" xlink:href="#b"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m38.5 273.8h777.3"/>
+<text x="38.45" y="14.704" style="fill:#a4a9b4;font-size:12px">price, % from the start</text>
+</svg>

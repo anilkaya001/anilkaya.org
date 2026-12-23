@@ -63,6 +63,7 @@ const ALLOWED = [
   ["scripts/flows-nightly/sections/record.mjs", 1, "record"],
   ["scripts/flows-quant-pipeline.mjs", 2, "month"],
   ["assets/js/films/foundations-hands.js", 1, "table"],
+  ["assets/js/films/gmm-hands.js", 1, "table"],
   ["assets/js/films/mle-hands.js", 2, "table"],
   ["assets/js/films/ols-hands.js", 6, "table"],
   ["assets/js/films/var-hands.js", 9, "table"],
