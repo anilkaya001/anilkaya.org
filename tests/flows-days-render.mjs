@@ -492,6 +492,17 @@ const WORLDS = {
     rule("A PRESSED PICTURE WEARS NO FRAME OF THE BROWSER'S OWN", now.ring === "none");
     await tap(at.x + at.width - 3, at.y + at.height - 3);
     rule("a tap beside the dots gives the words back", (await told()).near === was.near);
+    await w.page.setViewportSize({ width: 430, height: 932 });
+    await w.run(600, 100);
+    await w.page.evaluate(() => document.querySelector(".dy-pic").scrollIntoView({ block: "end" }));
+    await w.run(300, 100);
+    const wider = await read(w), one = wider.pic.dots.find((d) => d.k === 1 && d.x > wider.pic.axis[1]), then = await told(), on = await w.page.locator(".dy-pic svg").boundingBox();
+    await tap(on.x + one.x * on.width / wider.pic.W, on.y + one.y * on.height / wider.pic.H);
+    const held = await told();
+    rule("AND ON A WIDER PHONE, where the short line would fit beside the title, the picture stands as still", held.near !== then.near && Math.abs(held.pic - then.pic) < 1 && held.far >= 0 && held.far < 40);
+    await tap(on.x + on.width - 3, on.y + on.height - 3);
+    await w.page.setViewportSize({ width: 390, height: 844 });
+    await w.run(600, 100);
     await w.page.evaluate(() => { document.querySelector(".ft-sheet-b").scrollTop = 0; });
     await w.run(300, 100);
     const e = X.priced.find((p) => dayOf(p.expiry) === g.on), line = await w.page.locator(".dy-wpic svg").boundingBox();
@@ -586,6 +597,7 @@ const PLANTS = [
   ["two columns kept on a phone held sideways", ["sideways"], { [SHEET]: (s) => once(s, "@media (max-width: 1023.98px) {", "@media (max-width: 767.98px) {") }],
   ["a sheet that jumps under the finger as its first line grows shorter", ["phone"], { [SCRIPT]: (s) => once(s, "f.say(NARROW.matches ? null : long);", "f.say(long);") }],
   ["a picture that jumps as two lines give way to one", ["narrow"], { [SCRIPT]: (s) => once(s, 'if (on && !n.classList.contains("is-read")) n.style.minHeight = n.getBoundingClientRect().height + "px";', "") }],
+  ["a note that climbs beside the title as it grows shorter", ["phone"], { [SHEET]: (s) => once(s, '  .flows-body[data-lux="1"] .dy-fill .ls-ph > span { flex: 1 1 100%; }\n', "") }],
   ["a tapped window forgotten as the finger lifts", ["phone"], { [SCRIPT]: (s) => once(once(s, 'svg.addEventListener("click", near);', 'svg.addEventListener("pointerdown", near);'), 'svg.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") go(null); });', 'svg.addEventListener("pointerleave", () => go(null));') }],
   ["the first line without the close it was priced at", ["quiet"], { [SCRIPT]: (s) => once(s, 'F.pct(e.sd, 1) + " from " + F.day(from) + " to "', 'F.pct(e.sd, 1) + " to "') }],
   ["the year's lit lines drawn as quiet ones", ["quiet"], { [SCRIPT]: (s) => once(s, "d: rows(c.each.filter((e) => e.out), c.x)", "d: rows(c.each.filter((e) => !e.out), c.x)") }],

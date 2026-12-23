@@ -1,0 +1,1 @@
+{"name": "flows-play", "class": "N", "group": "shard", "timing": false, "medianS": 6, "shard": 6, "command": "node flows-play.mjs", "files": ["flows-play.mjs"], "covers": ["assets/js/flows-lux-name.js","assets/js/flows-minute-model.js","assets/js/flows-play-model.js","assets/js/flows-ui.js","scripts/flows-pipeline.mjs","tests/fixtures-odds.json"]}

@@ -81,7 +81,7 @@ dialog.mn.mn.mn:focus-visible { outline: none; }
 .mn-key[data-tone="down"]::before { background: var(--down); }
 .mn-go { position: absolute; left: var(--mn-x); bottom: calc(18px + env(safe-area-inset-bottom)); height: 44px; display: inline-flex; align-items: center; font-size: 15px; font-weight: 500; color: var(--label-1); text-decoration: none; }
 .mn-go::after { content: ""; width: 7px; height: 7px; margin-left: 8px; border: solid currentColor; border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
-.mn-go[hidden], .mn-last[hidden], .mn-text[hidden], .mn-read[hidden], .mn-say[hidden] { display: none; }
+.mn-b[hidden], .mn-go[hidden], .mn-last[hidden], .mn-text[hidden], .mn-read[hidden], .mn-say[hidden] { display: none; }
 .mn-read { position: absolute; margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--fill-1); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); font-size: 14px; font-weight: 600; line-height: 18px; white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums; }
 .mn[data-held="1"] .mn-top, .mn[data-held="1"] .mn-go { opacity: 0; transition: opacity 180ms ease; }
 .mn-last { position: absolute; left: 0; right: 0; top: 66%; display: flex; flex-direction: column; align-items: center; gap: 8px; animation: mn-in 700ms 900ms both; }

@@ -628,6 +628,7 @@ async function againRead(mutate) {
   const need = (c, m) => { if (!c) fails.push(m); };
   const w = await open(browser, { url: TICKER_URL("SYO001"), slug: "ticker", html: harnessHtml({ mode: "on", slug: "ticker", active: "ticker" }), records: RECORDS, topBody: FX.top(), oracle: "failed", mutate });
   await waitOracle(w.page);
+  for (let i = 0; i < 300 && !w.log.requests.includes("/api/flows/oracle?t=SYO001"); i++) await w.page.waitForTimeout(50);
   await settle(w.page, 600);
   w.state.oracle = "ok";
   await w.page.evaluate(() => { window.__flState.state = "closed"; window.FlowsUI.oracle.open(); });

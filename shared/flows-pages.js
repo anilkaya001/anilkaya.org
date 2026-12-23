@@ -1,4 +1,4 @@
-export const ASSET_VERSION = "555";
+export const ASSET_VERSION = "556";
 
 import { RELEASE } from "./flows-release.js";
 import { toolPlates } from "./flows-about-art.js";
@@ -677,6 +677,11 @@ const HOME_PAGES = [["now", "Now"], ["flow", "Flow"], ["names", "Names"], ["glan
 
 const playDay = (cls = "") => `<button type="button" class="hm-play${cls}" data-minute aria-haspopup="dialog"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><path d="M3 1.8v8.4L10 6z" fill="currentColor"/></svg><span>Play<span> the day</span></span></button>`;
 
+const PLAY_FILES = Object.freeze(["flows-light", "flows-minute-model", "flows-minute-art", "flows-minute", "flows-play-model", "flows-play-art", "flows-play"]);
+const playGroup = (story) => PLAY_FILES.map((f, i) => `
+  <i hidden data-defer="minute" data-src="${v(`/assets/js/${f}.js`)}"${i ? "" : ` data-css="${v("/assets/css/flows-minute.css")} ${v("/assets/css/flows-play.css")}" data-story="${story}" id="mnGroup"`}></i>`).join("");
+const playName = `<button type="button" class="ft-play" data-minute aria-haspopup="dialog" aria-label="Play this name\u2019s day"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><path d="M3 1.8v8.4L10 6z" fill="currentColor"/></svg><span>Play</span></button>`;
+
 const HOME_LEAD = `
   <div class="fx-bar-lead hm-head" id="hmHead">
     <h1 id="fxTitle">Session</h1>
@@ -845,13 +850,14 @@ ${UI_CHART_SCRIPTS}
 const boardDocument = (view, username) => {
   const b = BOARD_VIEWS.find((x) => x.key === view) || BOARD_VIEWS[0];
   return `${head("Flows \u2014 " + b.title, b.description, [], b.key)}
-${shell(b.tab === "Mine" ? "Watchlist" : b.tab, b.key, username, boardsBody(v, b.key), { chrome: false })}
+${shell(b.tab === "Mine" ? "Watchlist" : b.tab, b.key, username, boardsBody(v, b.key) + playGroup("list"), { chrome: false })}
 ${UI_SCRIPT}
 <script src="${v("/assets/js/flows-fresh.js")}" defer></script>
 <script src="${v("/assets/js/flows-rt.js")}" defer></script>
 <script src="${v("/assets/js/flows-export.js")}" defer></script>
 <script src="${v("/assets/js/flows-boards-model.js")}" defer></script>
 <script src="${v("/assets/js/flows-boards.js")}" defer></script>
+<script src="${v("/assets/js/flows-minute-boot.js")}" defer></script>
 </body>
 </html>`;
 };
@@ -1572,7 +1578,7 @@ export function tickerPage({ username = "", scenes = false, privateLens = false,
     username,
     chrome: false,
     styles: ["/assets/css/flows-ticker.css", "/assets/css/flows-nn.css", "/assets/css/flows-index.css"],
-    scripts: ["/assets/js/flows-fresh.js", "/assets/js/flows-rt.js", "/assets/js/flows-quant-read.bundle.js", "/assets/js/flows-ticker-glance.js", "/assets/js/flows-ticker.js", "/assets/js/flows-index.js"],
+    scripts: ["/assets/js/flows-fresh.js", "/assets/js/flows-rt.js", "/assets/js/flows-quant-read.bundle.js", "/assets/js/flows-ticker-glance.js", "/assets/js/flows-ticker.js", "/assets/js/flows-index.js", ...(design ? ["/assets/js/flows-minute-boot.js"] : [])],
     body: `
   <i hidden data-defer="nn-orb" data-src="${v("/assets/js/flows-nn-orb.js")}"></i>
   <i hidden id="ftCal" data-sessions="${sessionCalendar(now).join(",")}" data-past="${pastSessions(now).join(",")}"></i>
@@ -1580,7 +1586,7 @@ export function tickerPage({ username = "", scenes = false, privateLens = false,
   <div class="ft-glance" id="ftGlance" data-glance="off">
   <section class="ft-hero is-loading" id="ftHero" data-fx-hero aria-labelledby="ftHeroT"><div class="ft-hero-in">
     <div class="ft-id">
-      <div class="ft-name"><h1 class="ft-t" id="ftHeroT" data-fx-title></h1><span class="ft-sub" id="ftHeroSub"></span><span class="ft-flags" id="ftHeroFlags"></span></div>
+      <div class="ft-name"><h1 class="ft-t" id="ftHeroT" data-fx-title></h1>${design ? playName : ""}<span class="ft-sub" id="ftHeroSub"></span><span class="ft-flags" id="ftHeroFlags"></span></div>
       <div class="ft-px" id="ftPx"></div>
       <div class="ft-last" id="ftLast" hidden></div>
       <span class="ft-asof" id="ftAsOf"></span>
@@ -1651,7 +1657,7 @@ export function tickerPage({ username = "", scenes = false, privateLens = false,
   <i hidden data-defer="private" data-src="${v("/assets/js/flows-ticker-private.js")}" data-css="${v("/assets/css/flows-ticker-private.css")}" id="ftPrivate"></i>` : ""}${scenes ? `
   <i hidden data-defer="surface" data-src="${v("/assets/js/flows-quant-lsv.bundle.js")}"></i>
   <i hidden data-defer="surface" data-src="${v("/assets/js/flows-ticker-surface.js")}" id="ftSurface"></i>` : ""}${design ? `
-  <i hidden data-defer="fin" data-src="${v("/assets/js/flows-ticker-fin.js")}" data-css="${v("/assets/css/flows-ticker-fin.css")}" id="ftFin"></i>` : ""}
+  <i hidden data-defer="fin" data-src="${v("/assets/js/flows-ticker-fin.js")}" data-css="${v("/assets/css/flows-ticker-fin.css")}" id="ftFin"></i>${playGroup("name")}` : ""}
 `,
   });
 }

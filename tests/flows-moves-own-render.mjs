@@ -127,7 +127,7 @@ async function visit(browser, { size = [1440, 820], now = CLOSED, own = () => ({
     return json({ status: "pending" });
   });
   await page.clock.install({ time: new Date(now) });
-  W.run = stepper(page, W, { step: 200, rest: 30 });
+  W.run = await stepper(page, W, { step: 200, rest: 30 });
   await page.goto("https://example.test/flows/moves/" + hash, { waitUntil: "load" });
   W.until = async (test, arg, most = 160) => { for (let i = 0; i < most; i++) { if (await page.evaluate(test, arg)) return true; W.gone += 100; await page.clock.runFor(100); await page.waitForTimeout(30); } return false; };
   return W;

@@ -234,6 +234,7 @@
     const met = new Set(pairs.map((p) => p[1])), takers = [];
     marks.forEach((m, j) => { if (m.take) takers.push(j); if (!met.has(j) && !m.from) want.push(j); });
     const mid = (p) => [(p[0] + p[2]) / 2, (p[1] + p[3]) / 2], axis = how.order === "y" ? 1 : 0;
+    if (how.leave) for (let k = left.length - 1; k >= 0; k--) if (how.leave(olds[left[k]].key)) pairs.push([left.splice(k, 1)[0], -1]);
     if (how.fold !== undefined && byKey.has(how.fold)) { for (const i of left) pairs.push([i, byKey.get(how.fold)]); left.length = 0; }
     if (left.length && want.length) {
       if (how.order !== "rank") {
@@ -249,5 +250,5 @@
     return pairs.slice(0, N);
   }
 
-  window.FlowsUI = Object.freeze(Object.assign({}, UI, { minuteArt: Object.freeze({ N, PLATES, couple, smooth, noise, mix, clamp, TONE }) }));
+  window.FlowsUI = Object.freeze(Object.assign({}, UI, { minuteArt: Object.freeze({ N, PLATES, couple, smooth, noise, mix, clamp, line, dot, strip, toneOf, TONE }) }));
 })();
