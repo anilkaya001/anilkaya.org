@@ -55,7 +55,7 @@ Two moments, two unknowns. When θ₁ moves by one, the moments move by 1.00 and
 - [ ] The slopes of θ₂ are small, so θ₂ is near zero. :: The size of a slope depends on units, and it says nothing about the value.
 - [ ] There are two moments for two unknowns, so all is well. :: The count is right, and the rank is almost one.
 - [ ] The second moment has larger slopes and should be used alone. :: One moment cannot find two unknowns.
-- [x] θ₂ moves them almost exactly like 0.3 of θ₁. :: Raise θ₂ by 1 and lower θ₁ by 0.3, and next to nothing happens. One direction is hardly felt.
+- [x] Moving θ₂ by one is nearly the same as moving θ₁ by 0.3. :: Raise θ₂ by 1 and lower θ₁ by 0.3, and next to nothing happens. One direction is hardly felt.
 hint: Divide the first pair by the second, number by number.
 explain: Identification fails when one unknown can be traded for the other without the moments noticing. Compare the columns of D, not their number.
 
