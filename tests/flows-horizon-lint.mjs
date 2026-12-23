@@ -27,6 +27,7 @@ const REASONS = {
   bits: "a bit rotation of a seeded generator: a count of bits, not of sessions",
   letters: "how many letters a name in a picture has before it is set smaller",
   rungs: "the quantiles a year of figures is cut at, its two ends included: a count of figures, not of sessions",
+  table: "a figure in the table of numbers that a picture of the Lab draws, not a count of sessions",
 };
 
 const ALLOWED = [
@@ -61,6 +62,9 @@ const ALLOWED = [
   ["scripts/flows-nightly/rank.mjs", 2, "month"],
   ["scripts/flows-nightly/sections/record.mjs", 1, "record"],
   ["scripts/flows-quant-pipeline.mjs", 2, "month"],
+  ["assets/js/films/foundations-hands.js", 1, "table"],
+  ["assets/js/films/mle-hands.js", 2, "table"],
+  ["assets/js/films/ols-hands.js", 6, "table"],
   ["shared/flows-ask-beside.js", 1, "month"],
   ["shared/flows-ask-kit.js", 2, "month"],
   ["shared/flows-ask-names.js", 2, "month"],
