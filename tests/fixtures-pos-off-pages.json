@@ -1,15 +1,15 @@
 {
  "provenance": {
   "nature": "sha256 of every page render of origin/main at a pinned clock, version tokens and the declared renames normalised",
-  "base": "claude/lab-design"
+  "base": "claude/lab-panel-second"
  },
  "pages": {
   "atlasPage:member": "e68b08b2af331648159cde54102a47f7b6ecbae43e5e333cae76f55176c4a45f",
   "atlasPage:owner": "e68b08b2af331648159cde54102a47f7b6ecbae43e5e333cae76f55176c4a45f",
   "loginPage:member": "f3b05115fd941072d91bc1384623629699cbc7b3bb4e9b74c9900358a07e3472",
   "loginPage:owner": "f3b05115fd941072d91bc1384623629699cbc7b3bb4e9b74c9900358a07e3472",
-  "aboutPage:member": "f685fe183c796221af44ef71a70bc5de2c79d20d73c951a88a882c7c8473e49f",
-  "aboutPage:owner": "f685fe183c796221af44ef71a70bc5de2c79d20d73c951a88a882c7c8473e49f",
+  "aboutPage:member": "2573cd2d82c3e60a5020309478b58b722f96f19ce04176facf94c134839dcaa3",
+  "aboutPage:owner": "2573cd2d82c3e60a5020309478b58b722f96f19ce04176facf94c134839dcaa3",
   "overviewPage:member": "5fc22a15e4a58757d3af01a9663b207aca6cd2784759d18a7d3dededee4c5c6a",
   "overviewPage:owner": "5fc22a15e4a58757d3af01a9663b207aca6cd2784759d18a7d3dededee4c5c6a",
   "sidePage:member": "702caa0985ee8b643e3a3715aa64c6bad5f2967d27f6022bbe3826e795fb901e",
