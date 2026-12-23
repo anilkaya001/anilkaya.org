@@ -445,7 +445,7 @@
     const lead = M.agreed(model), own = S.mine && S.mine.names && S.mine.names.length ? [{ key: "own", label: "My list", names: S.mine.names }] : [];
     return own.concat([{ key: "seven", ...M.READY.seven }, { key: "metals", ...M.READY.metals }, { key: "agreed", label: "Most agreed", brief: "Agreed", names: lead }]).filter((q) => q.names.length);
   }
-  let chosen = null, segHost = null;
+  let chosen = null, segHost = null, player = null;
   function mine() {
     const all = lists(), want = all.find((q) => q.key === chosen) || all[0], small = PHONE.matches, kept = all.some((q) => q.key === "own"), brief = small && (kept || innerWidth < 386);
     S.names = want ? want.names : [];
@@ -458,6 +458,14 @@
       segHost.replaceChildren(...[UI.segmented("List", all.map((q) => ({ label: brief ? q.brief || q.label : q.label })), (i) => { chosen = all[i].key; paintAll(); }, Math.max(0, all.indexOf(want))), edit].filter(Boolean));
     }
     if (segHost.parentElement !== tools) tools.prepend(segHost);
+    if (!document.getElementById("mnGroup")) return;
+    if (!player) {
+      const g = s("svg", { viewBox: "0 0 12 12", width: 12, height: 12, "aria-hidden": "true", focusable: "false" });
+      s("path", { d: "M3 1.8v8.4L10 6z", fill: "currentColor" }, g);
+      player = h("button", { type: "button", class: "bd-play", "data-minute": "", "aria-haspopup": "dialog" }, g, h("span", null, "Play"));
+    }
+    player.setAttribute("aria-label", "Play " + (S.ready || "my list"));
+    if (player.previousElementSibling !== segHost) segHost.after(player);
   }
 
   const told = () => { S.told = true; if (S.view !== "watch") return; if (model) again(); else reserve(); };
@@ -490,7 +498,7 @@
   const edge = () => { bodyHost.classList.toggle("is-moved", bodyHost.scrollTop > 0); bodyHost.classList.toggle("has-more", !PHONE.matches && bodyHost.scrollTop + bodyHost.clientHeight < bodyHost.scrollHeight - 4); };
   function paintAll() {
     if (!fills()) { if (model) rest(); return; }
-    if (S.view === "watch") mine(); else if (segHost) segHost.remove();
+    if (S.view === "watch") mine(); else for (const own of [segHost, player]) if (own) own.remove();
     const apart = stand();
     tools.classList.toggle("is-few", few());
     const said = S.view === "watch" ? mineSaid() : M.said(model, S.view);
@@ -590,6 +598,7 @@
   PHONE.addEventListener("change", () => { shut(); if (model) paintAll(); });
 
   function mineReads(again) { S.seen = Date.now(); UI.defer("bd-mine", { when: "now", label: "Your names" }); for (const key of Object.keys(OWN)) if (again || D[key] === undefined) take(key); }
+  document.addEventListener("bd:hold", (e) => e.detail(S.view === "watch" ? { names: S.names || [], ready: S.ready, told: listed(), model, data: D } : null));
   if (location.search) history.replaceState(history.state, "", location.pathname + location.hash);
   silent();
   for (const key of Object.keys(FEEDS)) take(key);

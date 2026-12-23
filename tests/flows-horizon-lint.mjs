@@ -37,6 +37,7 @@ const ALLOWED = [
   ["assets/js/flows-market-vol.js", 1, "month"],
   ["assets/js/flows-macro.js", 6, "month"],
   ["assets/js/flows-macro-views.js", 4, "month"],
+  ["assets/js/flows-play-model.js", 1, "month"],
   ["assets/js/flows-rotation.js", 1, "month"],
   ["assets/js/flows-strategy.js", 1, "dte"],
   ["assets/js/flows-ticker-days.js", 1, "month"],

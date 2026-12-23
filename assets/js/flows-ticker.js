@@ -3306,6 +3306,7 @@
 
   const WHY = new Proxy({}, { get: (_, k) => { const n = document.querySelector('#ftCopy [data-k="wh-' + k + '"]'); return n ? [n.dataset.w, T("wh-" + k)] : undefined; } });
   async function absentCard(ticker, card) {
+    STATE.none = true;
     const k = card.reason === "store" ? "store" : card.status === "pending" ? "pending" : card.why;
     const [w, text] = WHY[k] || WHY["not-covered"];
     if (walled()) { sayStatus(w + ". " + text); if (await showWall({ title: ticker, why: w + ". " + text, retry: k === "store" })) return; }
@@ -3641,5 +3642,6 @@
   }
 
   window.addEventListener("hashchange", jumpToHash);
+  document.addEventListener("ft:hold", (e) => e.detail(STATE));
   start();
 })();

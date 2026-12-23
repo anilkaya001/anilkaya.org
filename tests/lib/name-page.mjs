@@ -72,7 +72,7 @@ export async function openName(browser, { size = "desk", now = CLOSED, api = () 
     return json({ status: "pending" });
   });
   await page.clock.install({ time: new Date(now) });
-  W.run = stepper(page, W);
+  W.run = await stepper(page, W);
   await page.goto("https://example.test/flows/ticker/?t=" + ticker + hash, { waitUntil: "load" });
   W.until = async (test, arg, most = 160) => { for (let i = 0; i < most; i++) { if (await page.evaluate(test, arg)) return true; W.gone = (W.gone || 0) + 100; await page.clock.runFor(100); await page.waitForTimeout(35); } return false; };
   return W;
