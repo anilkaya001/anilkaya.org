@@ -1011,10 +1011,11 @@ async function clear(page, id, what) {
 }
 const PLACES = [[[320, 568], true], [[390, 844], true], [[430, 932], true], [[768, 1024], false], [[1024, 768], false], [[1440, 900], false], ...LOW.slice(1, 4).map((q) => [q, true])];
 async function under(page, idea) {
-  await page.evaluate(async (id) => { const host = document.getElementById("roomIdea"); host.replaceChildren(); host.dataset.ready = "0"; await window.Light.poster(host, id); host.dataset.ready = "1"; }, idea);
+  await page.evaluate(async (id) => { const host = document.getElementById("roomIdea"), play = document.getElementById("roomPlay"); play.textContent = window.Light.ideas.find((q) => q.id === id).title; host.replaceChildren(); host.dataset.ready = "0"; await window.Light.poster(host, id); host.dataset.ready = "1"; }, idea);
   return clear(page, "roomRead", `the picture of ${idea} at 1024 by 768`);
 }
 const IDEAS = ideas(), pickOf = (day) => ({ read: IDEAS[day % IDEAS.length], lab: IDEAS[(day + (IDEAS.length >> 1)) % IDEAS.length] });
+const dayOf = (id) => 20000 - 20000 % IDEAS.length + IDEAS.findIndex((q) => q.id === id);
 const LONGEST = Math.max(...IDEAS.map((q) => q.name.length)), LONG_DAY = Date.UTC(2026, 11, 1) / 864e5 + IDEAS.findIndex((q, i) => pickOf(Date.UTC(2026, 11, 1) / 864e5 + i).lab.name.length === LONGEST);
 async function named(page, what) {
   const { read, lab } = pickOf(LONG_DAY), found = await page.evaluate(() => ({ engine: !!window.Light, wide: document.documentElement.scrollWidth - innerWidth, all: ["roomLabPlay", "roomPlay"].map((id) => { const el = document.getElementById(id), r = el.getBoundingClientRect(); return [el.dataset.play, el.getAttribute("href"), el.textContent, r.left >= 16 && r.right <= innerWidth - 16].join(" "); }) }));
@@ -1084,7 +1085,7 @@ async function rooms() {
   for (const [what, id, css, home] of [
     ["the sky of a desk on a phone that lies on its side", "roomLab", null, plant(HOME, [["small.matches || low.matches ? \"tall\" : \"wide\"", "small.matches ? \"tall\" : \"wide\""], [": low.matches ?", ": !low.media ?"]], "the sky of a desk on a phone that lies on its side")],
     ["a poster under the words of a phone on its side", "roomRead", plant(SHEET, [["  .room__idea { left: max(52%, 440px); }\n", ""]], "a poster under the words of a phone on its side"), null],
-  ]) await wrongly({ path: "?light=2d", motion: "reduce", size: [844, 390], touch: true, css, home }, what, (page) => clear(page, id, "planted"), { seek: null, wait: 1 });
+  ]) await wrongly({ path: "?light=2d", motion: "reduce", size: [844, 390], touch: true, css, home, init: `Date.now = () => ${dayOf("var") * 864e5 + 36e6}` }, what, (page) => clear(page, id, "planted"), { seek: null, wait: 1 });
   {
     const o = await open({ path: "?light=2d", size: [1440, 900] });
     await ready(o.page);

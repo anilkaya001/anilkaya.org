@@ -597,7 +597,7 @@
       g.lineCap = "round"; g.lineJoin = "round";
       const zoom = clamp((cam.s - 1) / 1.2, 0, 1), grow = Math.sqrt(cam.s) * big, on_ = focus || (chosen && byId[chosen].courseId) || (near && byId[near].courseId);
       soft = clamp((kind === "tall" ? 0.5 : 1) * big * cam.s ** 0.6, 0.5, 1.5);
-      const rest = 1 + 1.5 * (big - 1);
+      const rest = 1 + 2.3 * (big - 1);
       const age = birth ? now - birth : 1e9, rank = birth ? (state.order || []) : [];
       const grown = (id) => { const K = book[id].K; if (!birth) return K; const n = Math.max(0, rank.indexOf(id)); return K * ease((age - 840 / courses.length * n) / 760); };
       const hope = (id) => { if (!birth || !dream) return 0; const n = Math.max(0, rank.indexOf(id)); return ease((age - 100 - 840 / courses.length * n) / 620) * (1 - ease((age - 1700 - 420 / courses.length * n) / 1000)); };

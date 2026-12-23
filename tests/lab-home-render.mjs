@@ -723,7 +723,7 @@ const WRONG = [
   ["the light on another star", "light", { [UI]: [["next: m.next ? m.next.id : null", "next: SKILLS[0].id"]] }],
   ["lists that end where they like", "below", { [SHEET]: [["  .lb-more .rows { flex: 1; display: grid; grid-auto-rows: 1fr; }\n", ""]] }, { sizes: ["d"] }],
   ["an account that hangs in a corner", "below", { [SHEET]: [["  .lb-more > :is(.lb-work, .lb-own) { grid-column: 1 / -1; }", "  .lb-more > .lb-work { grid-column: 1 / -1; }"]] }, { sizes: ["d"] }],
-  ["a large sky as faint as a small one", "rest", { [SKY]: [["const rest = 1 + 1.5 * (big - 1);", "const rest = 1;"]] }],
+  ["a large sky as faint as a small one", "rest", { [SKY]: [["const rest = 1 + 2.3 * (big - 1);", "const rest = 1;"]] }],
   ["a sky that never rests", "light", { [SKY]: [["      if (more) wake();\n", "      wake();\n"]] }],
   ["news told on every visit", "news", { [UI]: [["if (!same) store().setSkySeen(now);", ""]] }],
   ["news counted as lessons only", "news", { [UI]: [["if (level > (seen.level[id] || 0)) stars.push", "if (false) stars.push"]] }],
