@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 760 468.67" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="47.5" y="26.2" width="708.4" height="396.3"/></clipPath>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m47.5 404.5h708.3"/><path d="m47.5 284.4h708.3"/><path d="m47.5 164.3h708.3"/><path d="m47.5 44.2h708.3"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="56.768" y="440.585">−0.6</text><text x="154.364" y="440.585">−0.4</text><text x="251.96" y="440.585">−0.2</text><text x="349.556" y="440.585">0.0</text><text x="447.151" y="440.585">0.2</text><text x="544.747" y="440.585">0.4</text><text x="642.343" y="440.585">0.6</text><text x="739.939" y="440.585">0.8</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="755.8" y="459.199">slope of sales on advertising, 95 % interval</text><text x="38.45" y="409.014">8</text><text x="38.45" y="288.933">40</text><text x="38.45" y="168.852">200</text><text x="38.45" y="48.771">1,000</text></g>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:4;stroke-linecap:round" d="m155 404.5h104.8"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:4;stroke-linecap:round" d="m579.1 404.5h133.1"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:4;stroke-linecap:round" d="m79.6 284.4h74.7"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:4;stroke-linecap:round" d="m681.2 284.4h42.4"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:4;stroke-linecap:round" d="m107.4 164.3h44"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:4;stroke-linecap:round" d="m678.1 164.3h24.8"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:4;stroke-linecap:round" d="m100.6 44.2h17"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:4;stroke-linecap:round" d="m688.8 44.2h11"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:2,3.3;stroke:#9aa1b0;stroke-width:2" d="m691.1 422.5v-396.3"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m47.5 422.5h708.3"/>
+<text x="47.45" y="14.704" style="fill:#a4a9b4;font-size:12px">firms</text>
+</svg>

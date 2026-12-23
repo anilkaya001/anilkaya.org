@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 800 420" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="36.1" y="26.2" width="759.7" height="347.6"/></clipPath>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m36.1 373.8h759.7"/><path d="m36.1 288.6h759.7"/><path d="m36.1 203.4h759.7"/><path d="m36.1 118.2h759.7"/><path d="m36.1 33h759.7"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="70.608" y="391.918">0.0</text><text x="185.718" y="391.918">0.2</text><text x="300.828" y="391.918">0.4</text><text x="415.938" y="391.918">0.6</text><text x="531.047" y="391.918">0.8</text><text x="646.157" y="391.918">1.0</text><text x="761.267" y="391.918">1.2</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="795.8" y="410.532">how much the levels lean on x</text><text x="27.075" y="378.359">0</text><text x="27.075" y="293.163">25</text><text x="27.075" y="207.967">50</text><text x="27.075" y="122.771">75</text><text x="27.075" y="37.575">100</text></g>
+<defs><path id="b" d="m70.6 49.4h11.5h11.5h11.5h11.6h11.5h11.5h11.5h11.5h11.5h11.5h11.5h11.5h11.6h11.5h11.5h11.5h11.5h11.5h11.5h11.5h11.5h11.5h11.6h11.5h11.5h11.5h11.5h11.5h11.5h11.5h11.5h11.6h11.5h11.5h11.5h11.5h11.5h11.5h11.5h11.5h11.6h11.5h11.5h11.5h11.5h11.5h11.5h11.5h11.5h11.6h11.5h11.5h11.5h11.5h11.5h11.5h11.5h11.5h11.6h11.5"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.032;stroke:#f3f5f9;stroke-width:11.2;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.093;stroke:#f3f5f9;stroke-width:5.12;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#f3f5f9;stroke-width:1.6;stroke-linecap:round" xlink:href="#b"/>
+<defs><path id="c" d="m70.6 49.6 11.5 2.1 11.5 5.7 11.5 10 11.6 15.1 11.5 18 11.5 21.2 11.5 25.2 11.5 27.1 11.5 29.7 11.5 29.6 11.5 28.6 11.5 25 11.6 22.6 11.5 17.7 11.5 14.3 11.5 10.9 11.5 8 11.5 5.2 11.5 3.7 11.5 2 11.5 1.2 11.5 .6 11.6 .3 11.5 .2 11.5 .1 11.5 .1 11.5 0 11.5 0 11.5 0 11.5 0 11.5 0 11.6 0 11.5 0 11.5 0 11.5 0 11.5 0 11.5 0 11.5 0 11.5 0 11.5 0 11.6 0 11.5 0 11.5 0 11.5 0 11.5 0 11.5 0 11.5 0 11.5 0 11.5 0 11.6 0 11.5 0 11.5 0 11.5 0 11.5 0 11.5 0 11.5 0 11.5 0 11.5 0 11.6 0 11.5 0"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.032;stroke:#9aa1b0;stroke-width:11.2;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.093;stroke:#9aa1b0;stroke-width:5.12;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#9aa1b0;stroke-width:1.6;stroke-linecap:round" xlink:href="#c"/>
+<defs><path id="d" d="m70.6 56.9 11.5 2 11.5 5 11.5 9.1 11.6 13.3 11.5 15 11.5 16.6 11.5 17.9 11.5 17.8 11.5 15.6 11.5 12.4 11.5 7.9 11.5 3.4 11.6 -2.4 11.5 -7.6 11.5 -10.2 11.5 -13.5 11.5 -13.4 11.5 -14.8 11.5 -13.6 11.5 -12.8 11.5 -11.9 11.5 -9.8 11.6 -8.4 11.5 -7.2 11.5 -5 11.5 -4.3 11.5 -3.1 11.5 -2.2 11.5 -1.3 11.5 -.8 11.5 -.4 11.6 -.4 11.5 -.2 11.5 -.1 11.5 0 11.5 -.1 11.5 0 11.5 0 11.5 0 11.5 0 11.6 0 11.5 0 11.5 0 11.5 0 11.5 0 11.5 0 11.5 0 11.5 0 11.5 0 11.6 0 11.5 0 11.5 0 11.5 0 11.5 0 11.5 0 11.5 0 11.5 0 11.5 0 11.6 0 11.5 0"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#8dbbff;stroke-width:18.2;stroke-linecap:round" xlink:href="#d"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#8dbbff;stroke-width:8.32;stroke-linecap:round" xlink:href="#d"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2.6;stroke-linecap:round" xlink:href="#d"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m36.1 373.8h759.7"/>
+<text x="36.075" y="14.704" style="fill:#a4a9b4;font-size:12px">intervals that hold the truth, %</text>
+</svg>
