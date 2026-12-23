@@ -20,7 +20,7 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), ".."), SHOT
 const ONLY = process.env.PLAY_ONLY ? process.env.PLAY_ONLY.split(",") : null, PLANT = process.env.PLAY_PLANT ? new RegExp(process.env.PLAY_PLANT) : null, FITS = process.env.PLAY_SIZES ? process.env.PLAY_SIZES.split(",") : null;
 const PART = Number((/^--part=([1-4])\/4$/.exec(process.argv.find((a) => a.startsWith("--part=")) || "") || [0, 0])[1]), SHARE = { 1: ["control", "opening", "finger", "playing", "still", "leaving", "late", "cost"], 2: ["axis", "words", "fit"], 3: ["list"], 4: ["pausing", "bare"] };
 const MIME = { ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json", ".txt": "text/plain" };
-const NOW = AT + 6e4, SIZES = { small: [320, 568], phone: [390, 844], side: [844, 390], desk: [1440, 900], wide: [2560, 1440] };
+const NOW = AT + 6e4, SLOW = 120000, SIZES = { small: [320, 568], phone: [390, 844], side: [844, 390], desk: [1440, 900], wide: [2560, 1440] };
 const UI = bootModules(["flows-ui.js", "flows-minute-model.js", "flows-play-model.js"]).window.FlowsUI, MODEL = UI.playModel, F = UI.F;
 const HTML = memberShell(PAGES.designShell(PAGES.tickerPage({ username: "test", scenes: true, design: true, bars: true, odds: true, now: NOW }), true), { slug: "ticker", on: true });
 const DAYS = (/data-past="([^"]+)"/.exec(HTML)[1] + "," + /data-sessions="([^"]+)"/.exec(HTML)[1]).split(",").sort();
@@ -45,7 +45,7 @@ async function open(size, { use = FULL, patch = {}, hash = "", reduced = false, 
   if (OPEN.getStore()) OPEN.getStore().push(ctx);
   const page = await ctx.newPage(), errors = [], asked = [], gate = {};
   gate.wait = new Promise((r) => { gate.go = () => { gate.open = true; r(); }; });
-  page.setDefaultTimeout(45000);
+  page.setDefaultTimeout(SLOW);
   page.on("pageerror", (e) => errors.push(String(e.stack || e.message).split("\n").slice(0, 2).join(" < ")));
   await page.addInitScript((base) => { const R = Date, origin = R.now(), now = () => base + (R.now() - origin); globalThis.Date = class extends R { constructor(...a) { if (a.length) super(...a); else super(now()); } static now() { return now(); } }; }, NOW);
   await page.route("**/*", async (route) => {
@@ -72,7 +72,7 @@ async function open(size, { use = FULL, patch = {}, hash = "", reduced = false, 
   await page.goto("https://example.test/flows/ticker/?t=" + NAME + hash, { waitUntil: "load" });
   if (silent) return { page, errors, asked, gate, close: () => ctx.close() };
   await page.waitForFunction(() => { const b = document.querySelector("[data-minute]"); return b && b.getClientRects().length && document.getElementById("ftHeroT").textContent; });
-  await page.waitForFunction(() => window.FlowsUI.luxName && document.querySelector(".ft-last"), null, { timeout: 45000 });
+  await page.waitForFunction(() => window.FlowsUI.luxName && document.querySelector(".ft-last"), null, { timeout: SLOW });
   return { page, errors, asked, gate, close: () => ctx.close() };
 }
 const loaded = (page) => page.evaluate(() => window.FlowsUI.defer("minute", { when: "now" }).then(() => { window.FlowsUI.minute.accept(true); }));

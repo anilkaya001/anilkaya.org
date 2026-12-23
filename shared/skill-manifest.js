@@ -117,5 +117,16 @@ export const SKILL_BY_ID = Object.freeze({
   "financial.expected-shortfall": Object.freeze({"id":"financial.expected-shortfall","courseId":"financial","order":5}),
   "financial.factor-models": Object.freeze({"id":"financial.factor-models","courseId":"financial","order":6}),
   "financial.risk-backtesting": Object.freeze({"id":"financial.risk-backtesting","courseId":"financial","order":7}),
+  "design.randomisation-inference": Object.freeze({"id":"design.randomisation-inference","courseId":"design","order":1}),
+  "design.missing-outcomes": Object.freeze({"id":"design.missing-outcomes","courseId":"design","order":2}),
+  "design.precision-and-power": Object.freeze({"id":"design.precision-and-power","courseId":"design","order":3}),
+  "design.local-lines": Object.freeze({"id":"design.local-lines","courseId":"design","order":4}),
+  "design.window-and-bias": Object.freeze({"id":"design.window-and-bias","courseId":"design","order":5}),
+  "design.manipulation": Object.freeze({"id":"design.manipulation","courseId":"design","order":6}),
+  "design.fuzzy-and-kinked": Object.freeze({"id":"design.fuzzy-and-kinked","courseId":"design","order":7}),
+  "design.synthetic-control": Object.freeze({"id":"design.synthetic-control","courseId":"design","order":8}),
+  "design.placebo-inference": Object.freeze({"id":"design.placebo-inference","courseId":"design","order":9}),
+  "design.synthetic-did": Object.freeze({"id":"design.synthetic-did","courseId":"design","order":10}),
+  "design.conformal-policy": Object.freeze({"id":"design.conformal-policy","courseId":"design","order":11}),
 });
 export const SKILL_IDS = Object.freeze(Object.keys(SKILL_BY_ID));

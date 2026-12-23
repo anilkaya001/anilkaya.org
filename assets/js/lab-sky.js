@@ -104,16 +104,7 @@
   const drawn = new Map();
   const figureOf = (id, K) => { const key = id + " " + K; if (!drawn.has(key)) drawn.set(key, shapeOf(id, K)); return drawn.get(key); };
 
-  const SKIES = Object.freeze({
-    wide: { base: [1440, 780], at: {
-      foundations: [0.142, 0.785, 272], ols: [0.372, 0.772, 250], did: [0.575, 0.868, 224], iv2sls: [0.482, 0.49, 162], panel: [0.748, 0.79, 222], logit: [0.49, 0.152, 212],
-      mle: [0.668, 0.13, 224], forecast: [0.668, 0.472, 234], var: [0.905, 0.805, 218], gmm: [0.815, 0.335, 172], coint: [0.904, 0.56, 222], financial: [0.9, 0.13, 228],
-    } },
-    tall: { base: [370, 372], at: {
-      foundations: [0.175, 0.865, 118], ols: [0.52, 0.855, 104], did: [0.845, 0.875, 104], iv2sls: [0.15, 0.612, 56], panel: [0.5, 0.605, 98], var: [0.845, 0.618, 104],
-      logit: [0.165, 0.345, 98], forecast: [0.505, 0.35, 104], coint: [0.845, 0.365, 106], mle: [0.165, 0.09, 100], gmm: [0.5, 0.095, 78], financial: [0.84, 0.095, 108],
-    } },
-  });
+  const SKIES = Object.freeze({ wide: [1440, 780], tall: [370, 372] });
   const SAID = Object.freeze({
     foundations: "The curve is the normal density.",
     ols: "The line is the least-squares fit of its own stars.",
@@ -139,8 +130,7 @@
   });
 
   function seatsOf(kind, ids) {
-    const sky = SKIES[kind], [BW, BH] = sky.base, ar = (id) => (SHAPES[id] || ownShape(id)).ar;
-    if (ids.every((id) => sky.at[id])) return sky.at;
+    const [BW, BH] = SKIES[kind], ar = (id) => (SHAPES[id] || ownShape(id)).ar;
     const rank = (id) => QUEUE[kind].indexOf(id) + 1 || 99, list = ids.map((id, i) => [id, rank(id), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map((o) => o[0]), n = list.length, out = {};
     const wide = kind === "wide", first = Math.min(n, wide ? 6 : n > 12 ? 4 : 3), next = wide ? 4 : first, rows = [first, ...bricks(n - first, next)], R = rows.length, py = BH / R, foot = wide ? 32 : 23;
     let i = 0;
@@ -216,7 +206,7 @@
   }
 
   function placed(book, W, H, kind, box = { x: 0, y: 0 }, keep = null) {
-    const sky = SKIES[kind], seats = seatsOf(kind, Object.keys(book)), fx = W / sky.base[0], fy = H / sky.base[1], f = Math.min(fx, fy), out = {}, wide = Math.min(fx / f, 1.24), high = Math.min(fy / f, 1.24);
+    const [BW, BH] = SKIES[kind], seats = seatsOf(kind, Object.keys(book)), fx = W / BW, fy = H / BH, f = Math.min(fx, fy), out = {}, wide = Math.min(fx / f, 1.24), high = Math.min(fy / f, 1.24);
     for (const { id, K, lessons, depth } of Object.values(book)) {
       const [x, y, w] = seats[id], fig = figureOf(id, K), cx = x * W + box.x, near = 1 - Math.min(3, depth) / 4;
       let k = w * f, cy = y * H + box.y;

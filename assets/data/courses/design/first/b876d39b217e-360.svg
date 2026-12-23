@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 360 236" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="20.8" y="26.2" width="335" height="183.6"/></clipPath>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m20.8 147.7h335"/><path d="m20.8 79.5h335"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="36.051" y="227.918">1960</text><text x="155.472" y="227.918">1980</text><text x="274.892" y="227.918">2000</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="11.825" y="152.281">2</text><text x="11.825" y="84.102">3</text></g>
+<path clip-path="url(#a)" style="fill:#9aa1b0;opacity:.15" d="m74.9 209.8v-183.6h137.3v183.6z"/>
+<defs><path id="b" d="m36.1 124.5 5.9 11.4 6 9.1 6 2.2 5.9 3 6 3.9 6 .4 5.9 -120 6 2.1 6 30 6 20.7 5.9 14.7 6 8.4 6 7.4 5.9 -18.5 6 7.5 6 3.4 6 -1.3 5.9 3.4 6 2.7 6 3.4 5.9 4.8 6 13.2 6 7.2 6 -13.6 5.9 -3.4 6 -5.2 6 5 5.9 .5 6 7.2 6 24.5 6 18.4 5.9 3.4 6 5.5 6 2 5.9 4.6 6 2.9 6 -1.3 6 0 5.9 1.3 6 -.6 6 2.7 5.9 1.4 6 -1.4 6 -1.4 5.9 -2 6 0 6 1.3 6 -3.4 5.9 -2 6 3.4 6 5.5"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#f3f5f9;stroke-width:14;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#f3f5f9;stroke-width:6.4;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#f3f5f9;stroke-width:2;stroke-linecap:round" xlink:href="#b"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:7.4,3.2;stroke:#8dbbff;stroke-width:2" d="m36.1 131.8 5.9 4.3 6 7.1 6 2.9 5.9 3.1 6 2.1 6 -1.2 5.9 -1.8 6 -.1 6 .9 6 .2 5.9 -.2 6 -.8 6 1.2 5.9 -8.7 6 -1.5 6 3.9 6 3.2 5.9 3.3 6 2.2 6 3.1 5.9 .1 6 -6.1 6 1.9 6 1.3 5.9 -2.3 6 -3.5 6 -1.9 5.9 4 6 4.3 6 2.4 6 6 5.9 9.3 6 9.6 6 2.2 5.9 5.2 6 5.8 6 4.1 6 1.5 5.9 2.6 6 -3.2 6 -.6 5.9 -1.5 6 -.1 6 -.4 5.9 -.3 6 -1.6 6 -3.4 6 -3.6 5.9 .6 6 3.3 6 -1.2"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m20.8 209.8h335"/>
+<text x="90.985" y="55.681" style="fill:#f3f5f9;font-size:12px">Romania</text>
+<text x="137.559" y="166.812" style="fill:#8dbbff;font-size:12px">its ghost</text>
+<text x="20.825" y="14.704" style="fill:#a4a9b4;font-size:12px">births per woman</text>
+</svg>

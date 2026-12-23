@@ -5,6 +5,7 @@ middle number counts visual, feature and interface updates; the last number coun
 performance, latency, throughput and data-correctness updates since the last of those.
 `tests/flows-release.mjs` holds this log to `shared/flows-release.js`.
 
+## 2.92.0 · 2026-12-23 · feature · The Lab's thirteenth course: experiments, discontinuities and synthetic controls
 ## 2.91.0 · 2026-12-23 · feature · The Lab opens with its results: every program's figure stands there before Python has loaded, and moves with its sliders
 ## 2.90.0 · 2026-12-23 · feature · The Lab's Logit course, second edition: choices among many, tastes that differ, and chances one can trust
 ## 2.89.0 · 2026-12-23 · feature · Standing questions: a question you keep is asked again after every close, and only what is new is said

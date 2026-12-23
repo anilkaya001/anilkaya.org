@@ -14,7 +14,7 @@ A film tells one idea in five or six full-screen pictures drawn with light. `ass
 | `.show(picture)`, `.end()` | on what both return: turn the same host to another picture of the film, take it away |
 | `Light.stage(canvas, { draw, still, ground, labels })` | a canvas of one's own, see below |
 | `Light.pen(ctx2d, box)` | the same light on any 2D canvas; `pen.done()` ends a frame |
-| `Light.ideas` | the twelve `{ id, slug, title, href }` in learning order |
+| `Light.ideas` | `{ id, slug, title, href }` of every course that has a film, in learning order |
 
 A poster is 16:10 and a figure is 16:10, on a phone 1:1.06. `--fm-ratio` on the host changes it. The halo of both fades out before the edge of the canvas.
 

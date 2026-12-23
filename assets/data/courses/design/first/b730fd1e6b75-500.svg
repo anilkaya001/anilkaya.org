@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 500 308.33" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="28.5" y="26.2" width="459.6" height="235.9"/></clipPath>
+<marker id="b" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#f3f5f9;stroke:#f3f5f9" d="m0 2c.53 0 1.04 -.21 1.41 -.59 .38 -.37 .59 -.88 .59 -1.41 0 -.53 -.21 -1.04 -.59 -1.41 -.37 -.38 -.88 -.59 -1.41 -.59 -.53 0 -1.04 .21 -1.41 .59 -.38 .37 -.59 .88 -.59 1.41 0 .53 .21 1.04 .59 1.41 .37 .38 .88 .59 1.41 .59z"/></marker>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m28.5 254.7h459.6"/><path d="m28.5 206.8h459.6"/><path d="m28.5 158.8h459.6"/><path d="m28.5 110.9h459.6"/><path d="m28.5 63h459.6"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="43.844" y="280.251">20</text><text x="153.801" y="280.251">40</text><text x="263.758" y="280.251">60</text><text x="373.715" y="280.251">80</text><text x="483.672" y="280.251">100</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="488.071" y="298.865">score in the exam, points</text><text x="19.45" y="259.242">20</text><text x="19.45" y="211.324">25</text><text x="19.45" y="163.406">30</text><text x="19.45" y="115.489">35</text><text x="19.45" y="67.571">40</text></g>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#b)" marker-mid="url(#b)" marker-end="url(#b)" d="m49.3 240.7 11 -.2 11 10.9 11 -15.2 11 -5.8 11 1.4 11 3.7 11 -14.3 11 5.9 11 -9.4 11 -2.8 11 -10.2 11 5.3 11 -9.4 11 .9 11 -11.8 11 -6.1 11 -1.4 11 -8 11 -.4 11 -28.4 11 -2.8 10.9 -14.4 11 .2 11 -5.6 11 8.7 11 -23.8 11 6.3 11 -3.2 11 2.7 11 -20.8 11 4.1 11 -9.2 11 -19 11 -13.8 11 24.3 11 -27.5 11 -14.7 11 23.5"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:2,3.3;stroke:#9aa1b0;stroke-width:2" d="m263.8 262.1v-235.9"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m28.5 262.1h459.6"/>
+<text x="28.45" y="14.704" style="fill:#a4a9b4;font-size:12px">pay at thirty, thousand a year</text>
+</svg>

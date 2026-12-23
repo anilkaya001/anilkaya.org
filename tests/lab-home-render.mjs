@@ -600,7 +600,7 @@ const CHECKS = {
     for (const size of sizes) for (const world of worlds) {
       const { page, ctx, errors } = await open(world, { size, patch });
       checks++;
-      const faults = await page.evaluate(ROOM, ALL.courses <= 12 ? ALL.courses : size === "s" ? 11 : 14);
+      const faults = await page.evaluate(ROOM, Math.min(ALL.courses, size === "s" ? 12 : 14));
       out.push(...faults.map((f) => `${size} ${world}: ${f}`), ...errors);
       await ctx.close();
     }
@@ -757,9 +757,9 @@ const WRONG = [
   ["a search that forgets what was typed early", "finds", { [UI]: [['      again("globalSearch", "skillMap", renderSkillMap);\n', ""]] }],
   ["nothing found, said before the search is over", "finds", { [UI]: [['notes ? "No skill matches" : missed ? "No title matches" : "Looking for"', '"No skill matches"']] }],
   ["a list that loses the reader's place", "finds", { [UI]: [["    if (star) $(list).querySelector(`[data-star=\"${star}\"]`)?.focus();\n", ""]] }],
-  ["a constellation seated in the words", "room", { [SKY]: [["foundations: [0.142, 0.785, 272]", "foundations: [0.142, 0.42, 272]"]] }, { sizes: ["q", "t"], worlds: ["some"] }],
-  ["names under each other on a phone", "room", { [SKY]: [["forecast: [0.505, 0.35, 104]", "forecast: [0.2, 0.35, 104]"]] }, { sizes: ["m"], worlds: ["some"] }],
-  ["a sky that seats twelve", "soon", { [SKY]: [["if (ids.every((id) => sky.at[id])) return sky.at;", "return { ...Object.fromEntries(ids.map((id) => [id, [0.5, 0.5, 100]])), ...sky.at };"]] }, { sizes: ["d"] }],
+  ["a constellation seated in the words", "room", { [SKY]: [["wide && row ? [0.415, 0.57]", "wide && row ? [0.2, 0.57]"]] }, { sizes: ["q", "t"], worlds: ["some"] }],
+  ["names under each other on a phone", "room", { [SKY]: [["cell * (col + 0.5 - here / 2)", "cell * (col + 0.5 - here / 2) * 0.5"]] }, { sizes: ["m"], worlds: ["some"] }],
+  ["a sky that seats twelve", "soon", { [SKY]: [["n = list.length, out = {};", "n = Math.min(12, list.length), out = Object.fromEntries(list.map((id) => [id, [0.5, 0.5, 100]]));"]] }, { sizes: ["d"] }],
   ["Play without a film", "soon", { [UI]: [["const on = filmed(topic);", "const on = true;"]] }, { sizes: ["d"] }],
   ["totals written by hand", "soon", { [UI]: [["META.reduce((sum, topic) => sum + topic.stages, 0)", "365"]] }, { sizes: ["m"] }],
   ["names laid over each other in the close view", "close", { [SKY]: [["|| !o || !meet(r, o, 10, 4))", "|| true)"]] }, { sizes: ["m", "d"] }],
