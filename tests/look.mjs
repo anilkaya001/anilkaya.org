@@ -1,39 +1,11 @@
-import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
-import os from "node:os";
+import { mkdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { roomFor } from "../scripts/dev/brief.mjs";
+import { ROOT, SIZES, fileFor, nameOf, parseArgs } from "./lib/look-page.mjs";
 
-export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-export const SIZES = Object.freeze({ wide: [2560, 1440], desk: [1440, 900], phone: [390, 844] });
-export const ORIGIN = "https://example.test";
+const ORIGIN = "https://example.test";
 const TYPES = { ".css": "text/css", ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp" };
-
-export function fileFor(pathname, has = (f) => existsSync(path.join(ROOT, f))) {
-  const clean = decodeURIComponent(pathname).replace(/^\/+/, "");
-  if (clean.split("/").includes("..")) return null;
-  if (path.extname(clean)) return has(clean) ? clean : null;
-  const folder = clean.replace(/\/$/, ""), page = path.posix.join(folder, "index.html");
-  if (has(page)) return page;
-  return /^lab\/[a-z0-9-]+$/.test(folder) ? "lab/course.html" : null;
-}
-
-export const nameOf = (address) => address.replace(/^\/+|\/+$/g, "").replace(/[^\w]+/g, "-").replace(/^-|-$/g, "") || "front";
-
-export function parseArgs(argv) {
-  const out = { pages: [], sizes: Object.keys(SIZES), dir: path.join(os.tmpdir(), "look"), wait: 900 };
-  for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === "--sizes") out.sizes = argv[++i].split(",");
-    else if (argv[i] === "--out") out.dir = argv[++i];
-    else if (argv[i] === "--wait") out.wait = Number(argv[++i]);
-    else if (argv[i].startsWith("--")) throw new Error(`unknown argument ${argv[i]}`);
-    else out.pages.push(argv[i].startsWith("/") ? argv[i] : `/${argv[i]}`);
-  }
-  const strange = out.sizes.filter((s) => !SIZES[s]);
-  if (strange.length) throw new Error(`no size is called ${strange.join(", ")}; there are ${Object.keys(SIZES).join(", ")}`);
-  if (!out.pages.length) throw new Error("usage: node tests/look.mjs <address> [more addresses] [--sizes wide,desk,phone] [--out folder]");
-  return out;
-}
 
 async function openSite(browser, address, [width, height]) {
   const phone = width < 600;
@@ -75,6 +47,7 @@ async function main() {
         const file = path.join(o.dir, `${nameOf(address)}-${size}.png`);
         await got.page.screenshot({ path: file });
         const m = await got.page.evaluate(measure);
+        if (got.errors.length || !m.words) process.exitCode = 1;
         console.log(`${address} ${size}: ${got.errors.length ? `ERRORS ${got.errors.slice(0, 2).join(" | ").slice(0, 200)}` : "no page error"}, ${m.sideways > 0 ? `MOVES SIDEWAYS by ${m.sideways}px` : "keeps its width"}, ${m.screens} screens, ${m.words} words${m.cut.length ? `, cut without a title: ${m.cut.join(" / ")}` : ""}`);
         shots.push({ file, size });
         if (got.close) await got.close(); else await got.page.context().close();

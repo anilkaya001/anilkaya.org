@@ -11,7 +11,7 @@ import * as redReal from "../scripts/dev/red.mjs";
 import * as usageReal from "../scripts/dev/usage.mjs";
 import * as joinReal from "../scripts/dev/join.mjs";
 import * as regenReal from "../scripts/dev/regen.mjs";
-import * as lookReal from "./look.mjs";
+import * as lookReal from "./lib/look-page.mjs";
 
 let checks = 0, planted = 0;
 const none = (list, m) => { assert.deepEqual(list, [], m); checks++; };
@@ -120,7 +120,7 @@ for (const [label, wrong] of [
   ["a heavy AGENTS.md", other("AGENTS.md", (t) => `${t}${"x".repeat(2000)}\n`)],
   ["a heavy CLAUDE.md", other("CLAUDE.md", (t) => `${t}${"x".repeat(1000)}\n`)],
   ["a CLAUDE.md that does not import the rules", other("CLAUDE.md", (t) => t.replace("@AGENTS.md\n", ""))],
-  ["a document that is gone", other("AGENTS.md", (t) => t.replace("`docs/flows-light.md`", "`docs/flows-lights.md`"))],
+  ["a document that is gone", other("AGENTS.md", (t) => t.replace("`docs/harness.md`", "`docs/harnesses.md`"))],
   ["a tool that is gone", other("AGENTS.md", (t) => t.replace("`node scripts/dev/brief.mjs`", "`node scripts/dev/brief-me.mjs`"))],
   ["a folder that is gone", other("AGENTS.md", (t) => t.replace("`assets/css/pages/`", "`assets/css/page/`"))],
   ["workflows allowed again", other("AGENTS.md", (t) => t.replace("no workflows", "workflows are allowed"))],
@@ -200,7 +200,7 @@ const docTable = ({ outline, section, find, pick }) => [
   ["headings are read, code is not", outline(BOOK).map((h) => h.title).join() === "Book,One,Inner,Two"], ["a section ends at the next of its rank", section(BOOK, "one").text.endsWith("deep quota") && !section(BOOK, "one").text.includes("text two")],
   ["a title is found by a part of it", section(BOOK, "inn").title === "Inner"], ["a missing title is null", section(BOOK, "three") === null], ["a word is found with its heading", find(BOOK, "quota").join("|") === "Book: intro quota|Inner: deep quota"],
   ["a long section comes in parts", section(LONG, "B").text.length === 12000 && section(LONG, "B").next === 12000 && section(LONG, "B", 12000).next === null],
-  ["a document is found by its name", pick([{ file: "docs/surface-notes.md" }, { file: "docs/surface.md" }], "surface").file === "docs/surface.md"],
+  ["a document is found by its name", pick([{ file: "docs/wave-notes.md" }, { file: "docs/wave.md" }], "wave").file === "docs/wave.md"],
 ];
 await hold("a document is read by section", "scripts/dev/doc.mjs", docTable, docReal, [
   ["code is read as headings", ["if (/^(?:```|~~~)/.test(line)) fence = !fence;", ""]],
@@ -259,7 +259,7 @@ const joinTable = ({ settledByMain, sameVersions, sameRegions, mergeRows, neares
   return [
     ["a page's version becomes main's and a font's stays", sameVersions("x.js?v=554 y.css?v=5541 f.woff2?v=120 data-asset-version=\"554\" ASSET_VERSION = \"554\"", "554", "555") === "x.js?v=555 y.css?v=5541 f.woff2?v=120 data-asset-version=\"555\" ASSET_VERSION = \"555\""],
     ["generated text becomes main's", sameRegions("a <!-- gen:x -->old<!-- /gen:x --> b", "<!-- gen:x -->new<!-- /gen:x -->") === "a <!-- gen:x -->new<!-- /gen:x --> b"],
-    ["main settles what is generated and nothing else", settledByMain("assets/css/pages/a.css") && settledByMain("docs/index.md") && settledByMain("assets/js/x.bundle.js") && !settledByMain("assets/js/flows-ui.js") && !settledByMain("docs/flows-light.md")],
+    ["main settles what is generated and nothing else", settledByMain("assets/css/pages/a.css") && settledByMain("docs/index.md") && settledByMain("assets/js/x.bundle.js") && !settledByMain("assets/js/flows-some.js") && !settledByMain("docs/some.md")],
     ["a row changed on one side takes that side", role("a") === "3" && role("b") === "2"], ["a row dropped by the copy goes, a new one stays", role("c") === undefined && role("m") === "1" && role("n") === "1"], ["a row changed on both sides is named", got.clashes.join() === "d" && role("d") === "2"],
     ["a diff is read line by line", JSON.stringify(hunksOf(DIFF)) === JSON.stringify([{ at: 2, length: 1, lines: ["TWO"] }, { at: 3, length: 1, lines: ["THREE"] }, { at: 5, length: 0, lines: ["more"] }])],
     ["old state goes into the base and the copy's own work does not", carried("one\ntwo\nthree\nfour\nfive", hunksOf(DIFF), [{ at: 2, length: 1, lines: ["TWO"] }, { at: 5, length: 0, lines: ["more"] }]).text === "one\nTWO\nthree\nfour\nfive\nmore"],
@@ -276,8 +276,8 @@ await hold("a paused copy is joined on its true base", "scripts/dev/join.mjs", j
 ]);
 
 const regenTable = ({ STEPS, stepsFor, moved }) => [
-  ["every generator exists", STEPS.every((s) => tracked.includes(s.script))], ["the sheets come after the bundles and the documents last", STEPS.at(-1).name === "docs" && STEPS.at(-2).name === "sheets"],
-  ["the Lab is pressed only when it changed", !stepsFor(["assets/js/flows-ui.js"]).some((s) => s.name === "lab") && stepsFor(["courses/ols/a.md"]).some((s) => s.name === "lab") && stepsFor([], true).length === STEPS.length],
+  ["every generator exists", STEPS.every((s) => tracked.includes(s.script))], ["the sheets come after the bundles, then the suites' rows, and the documents last", STEPS.slice(-3).map((s) => s.name).join() === "sheets,suites,docs"],
+  ["the Lab is pressed only when it changed", !stepsFor(["assets/js/flows-some.js"]).some((s) => s.name === "lab") && stepsFor(["courses/ols/a.md"]).some((s) => s.name === "lab") && stepsFor([], true).length === STEPS.length],
   ["what moved is named", moved(new Map([["a", "1"], ["b", "1"]]), new Map([["a", "2"], ["b", "1"], ["c", "1"]])).join() === "a,c"], ["no bundle is forgotten", tracked.filter((f) => /^scripts\/build-flows-.*\.mjs$/.test(f)).every((f) => STEPS.some((s) => s.script === f))],
 ];
 await hold("generated files are written in order", "scripts/dev/regen.mjs", regenTable, regenReal, [
@@ -293,7 +293,7 @@ const lookTable = ({ fileFor, nameOf, parseArgs, SIZES: S }) => {
     ["the three sizes are the owner's", Object.values(S).map((s) => s.join("x")).join() === "2560x1440,1440x900,390x844"], ["a wrong size is refused", refused(["/lab/", "--sizes", "huge"]) && refused([]) && !refused(["/lab/", "--sizes", "phone"])],
   ];
 };
-await hold("a page is looked at in three sizes", "tests/look.mjs", lookTable, lookReal, [
+await hold("a page is looked at in three sizes", "tests/lib/look-page.mjs", lookTable, lookReal, [
   ["the wide screen is forgotten", ["wide: [2560, 1440]", "wide: [1920, 1080]"]],
   ["a file outside is served", ["if (clean.split(\"/\").includes(\"..\")) return null;", ""]],
 ]);

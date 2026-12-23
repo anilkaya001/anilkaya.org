@@ -16,6 +16,7 @@ export const STEPS = Object.freeze([
   { name: "research", script: "scripts/build-flows-research-bundle.mjs" },
   { name: "lab", script: "scripts/generate-course-payloads.mjs", when: LAB },
   { name: "sheets", script: "scripts/build-flows-sheets.mjs" },
+  { name: "suites", script: "tests/lib/suite-registry.mjs", args: ["--write"] },
   { name: "docs", script: "scripts/gen-docs.mjs" },
 ]);
 
@@ -38,8 +39,9 @@ function main() {
   git("add", "-A");
   const changed = [...new Set([...listed(git("diff", "--name-only", "origin/main...HEAD")), ...state().keys()])];
   for (const step of stepsFor(changed, all)) {
+    git("add", "-A");
     const before = state(), at = Date.now();
-    const r = spawnSync("node", ["--disable-warning=ExperimentalWarning", step.script], { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 27 });
+    const r = spawnSync("node", ["--disable-warning=ExperimentalWarning", step.script, ...(step.args || [])], { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 27 });
     if (r.status !== 0) {
       console.error(`${step.name} FAILED\n${`${r.stdout}\n${r.stderr}`.trim().split("\n").slice(-14).join("\n").slice(0, 2400)}`);
       process.exitCode = 1;
