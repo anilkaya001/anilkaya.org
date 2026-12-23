@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1240 720" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="32.2" y="26.2" width="1203.6" height="647.6"/></clipPath>
+<marker id="c" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#f3f5f9;stroke:#f3f5f9" d="m0 2.5c.66 0 1.3 -.26 1.77 -.73 .47 -.47 .73 -1.11 .73 -1.77 0 -.66 -.26 -1.3 -.73 -1.77 -.47 -.47 -1.11 -.73 -1.77 -.73 -.66 0 -1.3 .26 -1.77 .73 -.47 .47 -.73 1.11 -.73 1.77 0 .66 .26 1.3 .73 1.77 .47 .47 1.11 .73 1.77 .73z"/></marker>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m32.2 644.4h1203.6"/><path d="m32.2 467.7h1203.6"/><path d="m32.2 291.1h1203.6"/><path d="m32.2 114.4h1203.6"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="86.909" y="691.918">20</text><text x="360.455" y="691.918">30</text><text x="634" y="691.918">40</text><text x="907.545" y="691.918">50</text><text x="1181.091" y="691.918">60</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="1235.8" y="710.532">train everybody up to this age</text><text x="23.2" y="648.923">0.0</text><text x="23.2" y="472.277">0.2</text><text x="23.2" y="295.631">0.4</text><text x="23.2" y="118.985">0.6</text></g>
+<path clip-path="url(#a)" style="fill:none;stroke:#9aa1b0;stroke-width:.6;stroke-linecap:round" d="m32.2 644.4h1203.6"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:2,3.3;stroke:#9aa1b0;stroke-width:2" d="m86.9 644.4 27.4 -43.4 27.3 -41.6 27.4 -40.1 27.3 -38.3 27.4 -36.7 27.3 -35.1 27.4 -33.4 27.3 -31.7 27.4 -30.1 27.4 -28.4 27.3 -26.8 27.4 -25.1 27.3 -23.5 27.4 -21.8 27.3 -20.2 27.4 -18.4 27.3 -16.9 27.4 -15.2 27.3 -13.5 27.4 -11.9 27.4 -10.2 27.3 -8.5 27.4 -6.9 27.3 -5.3 27.4 -3.6 27.3 -1.9 27.4 -.3 27.3 1.4 27.4 3.1 27.3 4.6 27.4 6.4 27.4 8 27.3 9.7 27.4 11.3 27.3 12.9 27.4 14.7 27.3 16.3 27.4 17.9 27.3 19.6 27.4 21.2"/>
+<defs><path id="b" d="m86.9 644.4 27.4 -54.2 27.3 -50.8 27.4 -45.5 27.3 -19.3 27.4 -27.2 27.3 -13.5 27.4 -26.3 27.3 -41.8 27.4 -65.3 27.4 -52.1 27.3 -29.8 27.4 -25.9 27.3 -19.4 27.4 -10.8 27.3 -27.3 27.4 -11.1 27.3 1 27.4 2.6 27.3 1.8 27.4 -.6 27.4 -14.5 27.3 -1.1 27.4 -13.7 27.3 14.2 27.4 3 27.3 -.6 27.4 -16.3 27.3 -2.9 27.4 -17.8 27.3 2.9 27.4 24.5 27.4 -26.8 27.3 -17 27.4 50.1 27.3 13 27.4 3.4 27.3 15.9 27.4 26.2 27.3 45.1 27.4 27.5"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#8dbbff;stroke-width:14;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#8dbbff;stroke-width:6.4;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2;stroke-linecap:round" xlink:href="#b"/>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#c)" marker-mid="url(#c)" marker-end="url(#c)" d="m524.6 149.8 0 -25.7"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m32.2 673.8h1203.6"/>
+<text x="32.2" y="14.704" style="fill:#a4a9b4;font-size:12px">value for each person on the list</text>
+</svg>

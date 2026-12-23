@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 360 420" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="42.2" y="26.2" width="313.6" height="149.6"/></clipPath>
+<marker id="b" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#8dbbff;stroke:#8dbbff" d="m0 2.5c.66 0 1.3 -.26 1.77 -.73 .47 -.47 .73 -1.11 .73 -1.77 0 -.66 -.26 -1.3 -.73 -1.77 -.47 -.47 -1.11 -.73 -1.77 -.73 -.66 0 -1.3 .26 -1.77 .73 -.47 .47 -.73 1.11 -.73 1.77 0 .66 .26 1.3 .73 1.77 .47 .47 1.11 .73 1.77 .73z"/></marker>
+<clipPath id="c"><rect x="42.2" y="224.2" width="313.6" height="149.6"/></clipPath>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m42.2 152.7h313.6"/><path d="m42.2 122h313.6"/><path d="m42.2 91.3h313.6"/><path d="m42.2 60.5h313.6"/><path d="m42.2 29.8h313.6"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="33.2" y="157.253">−0.3</text><text x="33.2" y="126.534">−0.2</text><text x="33.2" y="95.815">−0.1</text><text x="33.2" y="65.096">0.0</text><text x="33.2" y="34.378">0.1</text></g>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:2,3.3;stroke:#9aa1b0;stroke-width:2" d="m42.2 60.5h313.6"/>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#b)" marker-mid="url(#b)" marker-end="url(#b)" d="m73.2 68.3 41.9 100.7 42 -35.6 41.9 -80.3 41.9 -20.1"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m42.2 175.8h313.6"/>
+<g clip-path="url(#c)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m42.2 373.8h313.6"/><path d="m42.2 314.6h313.6"/><path d="m42.2 255.3h313.6"/></g>
+<text x="42.2" y="14.704" style="fill:#a4a9b4;font-size:12px">gap in the mark</text>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="73.225" y="391.918">0.5</text><text x="115.15" y="391.918">2.5</text><text x="157.075" y="391.918">6</text><text x="199" y="391.918">9</text><text x="240.925" y="391.918">13</text><text x="282.85" y="391.918">16.5</text><text x="324.775" y="391.918">23</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="355.8" y="410.532">years married, as the file gives them</text><text x="33.2" y="378.359">0</text><text x="33.2" y="319.116">20</text><text x="33.2" y="259.873">40</text></g>
+<g clip-path="url(#c)" style="fill:#f3f5f9;fill-opacity:.13"><path d="m56.5 373.8h33.5v-5.1h-33.5z"/><path d="m98.4 373.8h33.5v-142.5h-33.5z"/><path d="m140.3 373.8h33.5v-93.2h-33.5z"/><path d="m182.2 373.8h33.6v-27.5h-33.6z"/><path d="m224.2 373.8h33.5v-24.3h-33.5z"/><path d="m266.1 373.8h33.5v-2.2h-33.5z"/><path d="m308 373.8h33.5v-1.5h-33.5z"/></g>
+<path clip-path="url(#c)" style="fill:none;opacity:.05;stroke:#f3f5f9;stroke-width:15" d="m56.5 368.7h33.5"/>
+<path clip-path="url(#c)" style="fill:none;opacity:.12;stroke:#f3f5f9;stroke-width:8" d="m56.5 368.7h33.5"/>
+<path clip-path="url(#c)" style="fill:none;stroke:#f3f5f9;stroke-width:2.4" d="m56.5 368.7h33.5"/>
+<path clip-path="url(#c)" style="fill:none;opacity:.05;stroke:#f3f5f9;stroke-width:15" d="m98.4 231.3h33.5"/>
+<path clip-path="url(#c)" style="fill:none;opacity:.12;stroke:#f3f5f9;stroke-width:8" d="m98.4 231.3h33.5"/>
+<path clip-path="url(#c)" style="fill:none;stroke:#f3f5f9;stroke-width:2.4" d="m98.4 231.3h33.5"/>
+<path clip-path="url(#c)" style="fill:none;opacity:.05;stroke:#f3f5f9;stroke-width:15" d="m140.3 280.6h33.5"/>
+<path clip-path="url(#c)" style="fill:none;opacity:.12;stroke:#f3f5f9;stroke-width:8" d="m140.3 280.6h33.5"/>
+<path clip-path="url(#c)" style="fill:none;stroke:#f3f5f9;stroke-width:2.4" d="m140.3 280.6h33.5"/>
+<path clip-path="url(#c)" style="fill:none;opacity:.05;stroke:#f3f5f9;stroke-width:15" d="m182.2 346.3h33.6"/>
+<path clip-path="url(#c)" style="fill:none;opacity:.12;stroke:#f3f5f9;stroke-width:8" d="m182.2 346.3h33.6"/>
+<path clip-path="url(#c)" style="fill:none;stroke:#f3f5f9;stroke-width:2.4" d="m182.2 346.3h33.6"/>
+<path clip-path="url(#c)" style="fill:none;opacity:.05;stroke:#f3f5f9;stroke-width:15" d="m224.2 349.5h33.5"/>
+<path clip-path="url(#c)" style="fill:none;opacity:.12;stroke:#f3f5f9;stroke-width:8" d="m224.2 349.5h33.5"/>
+<path clip-path="url(#c)" style="fill:none;stroke:#f3f5f9;stroke-width:2.4" d="m224.2 349.5h33.5"/>
+<path clip-path="url(#c)" style="fill:none;opacity:.05;stroke:#f3f5f9;stroke-width:15" d="m266.1 371.6h33.5"/>
+<path clip-path="url(#c)" style="fill:none;opacity:.12;stroke:#f3f5f9;stroke-width:8" d="m266.1 371.6h33.5"/>
+<path clip-path="url(#c)" style="fill:none;stroke:#f3f5f9;stroke-width:2.4" d="m266.1 371.6h33.5"/>
+<path clip-path="url(#c)" style="fill:none;opacity:.05;stroke:#f3f5f9;stroke-width:15" d="m308 372.3h33.5"/>
+<path clip-path="url(#c)" style="fill:none;opacity:.12;stroke:#f3f5f9;stroke-width:8" d="m308 372.3h33.5"/>
+<path clip-path="url(#c)" style="fill:none;stroke:#f3f5f9;stroke-width:2.4" d="m308 372.3h33.5"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m42.2 373.8h313.6"/>
+<text x="42.2" y="212.704" style="fill:#a4a9b4;font-size:12px">say, per cent</text>
+</svg>
