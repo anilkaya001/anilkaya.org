@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1240 720" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="38.5" y="26.2" width="1197.4" height="667.6"/></clipPath>
+<marker id="b" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#8dbbff;fill-opacity:.25" d="m830.84 -311.78 0 65.93 18.45 9.04 18.45 5.33 18.45 3.44 18.45 2.28 18.45 1.5 18.45 .95 18.45 .54 18.44 .24 18.45 .02 18.45 -.15 18.45 -.27 18.45 -.37 18.45 -.44 18.45 -.48 18.45 -.52 18.45 -.54 18.45 -.54 18.45 -.55 18.45 -.55 0 -179.42 0 0 -18.45 1.42 -18.45 1.55 -18.45 1.71 -18.45 1.88 -18.45 2.08 -18.45 2.3 -18.45 2.56 -18.45 2.84 -18.45 3.17 -18.45 3.55 -18.45 3.99 -18.44 4.5 -18.45 5.11 -18.45 5.85 -18.45 6.76 -18.45 7.93 -18.45 9.5 -18.45 11.84 -18.45 16.02z"/></marker>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m38.5 660.4h1197.3"/><path d="m38.5 493.5h1197.3"/><path d="m38.5 326.6h1197.3"/><path d="m38.5 159.7h1197.3"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="74.426" y="711.918">1983</text><text x="443.409" y="711.918">1988</text><text x="812.392" y="711.918">1993</text><text x="1181.375" y="711.918">1998</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="29.45" y="664.979">−10</text><text x="29.45" y="498.079">0</text><text x="29.45" y="331.179">10</text><text x="29.45" y="164.279">20</text></g>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#b)" d="m0 720h0"/>
+<defs><path id="c" d="m92.9 348.5 18.4 -5 18.5 1.6 18.4 -9 18.5 -8.5 18.4 -4.2 18.5 34.3 18.4 -1.9 18.5 18.1 18.4 .6 18.5 -.1 18.4 9.6 18.5 8.4 18.4 12.5 18.5 -2.2 18.4 -2.8 18.5 -1 18.4 -8.7 18.5 7.2 18.4 0 18.5 -12 18.4 -12.4 18.5 -13.5 18.4 -10.7 18.5 8.7 18.4 6.5 18.5 1.8 18.4 -2.5 18.5 1.7 18.4 6.2 18.4 11 18.5 14 18.4 4.9 18.5 6 18.4 17.3 18.5 4.4 18.4 6.3 18.5 8.9 18.4 -2.6 18.5 3.4"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#f3f5f9;stroke-width:14;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#f3f5f9;stroke-width:6.4;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#f3f5f9;stroke-width:2;stroke-linecap:round" xlink:href="#c"/>
+<defs><path id="d" d="m830.8 441.2 18.5 -3.5 18.4 -3.3 18.5 -3 18.4 -2.8 18.5 -2.6 18.4 -2.5 18.5 -2.3 18.4 -2.1 18.5 -2 18.4 -1.8 18.5 -1.8 18.4 -1.6 18.5 -1.5 18.4 -1.4 18.5 -1.3 18.4 -1.2 18.5 -1.1 18.4 -1 18.5 -1"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#8dbbff;stroke-width:14;stroke-linecap:round" xlink:href="#d"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#8dbbff;stroke-width:6.4;stroke-linecap:round" xlink:href="#d"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2;stroke-linecap:round" xlink:href="#d"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-linecap:round" d="m830.8 443.1 18.5 .4 18.4 -.9 18.5 -7.2 18.4 -12 18.5 -8 18.4 -14.2 18.5 -3.1 18.4 3.3 18.5 3.3 18.4 2.5 18.5 4.4 18.4 -3 18.5 .8 18.4 .8 18.5 -1.8 18.4 1.5 18.5 -.2 18.4 -1.5 18.5 1.5"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m38.5 693.8h1197.3"/>
+<text x="38.45" y="14.704" style="fill:#a4a9b4;font-size:12px">three-month bill rate, %</text>
+</svg>

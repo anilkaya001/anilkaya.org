@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 800 420" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="20.8" y="26.2" width="775" height="347.6"/></clipPath>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m20.8 373.8h775"/><path d="m20.8 250h775"/><path d="m20.8 126.3h775"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="53.925" y="391.918">0.0</text><text x="195.68" y="391.918">0.2</text><text x="337.435" y="391.918">0.4</text><text x="479.19" y="391.918">0.6</text><text x="620.945" y="391.918">0.8</text><text x="762.7" y="391.918">1.0</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="795.8" y="410.532">your own quantile at which the day landed</text><text x="11.825" y="378.359">0</text><text x="11.825" y="254.603">1</text><text x="11.825" y="130.847">2</text></g>
+<g clip-path="url(#a)" style="fill:#8dbbff;fill-opacity:.13"><path d="m56.1 373.8h66.6v-330.4h-66.6z"/><path d="m126.9 373.8h66.7v-92.8h-66.7z"/><path d="m197.8 373.8h66.6v-69.3h-66.6z"/><path d="m268.7 373.8h66.6v-63.7h-66.6z"/><path d="m339.6 373.8h66.6v-61.9h-66.6z"/><path d="m410.4 373.8h66.7v-50.1h-66.7z"/><path d="m481.3 373.8h66.6v-63.7h-66.6z"/><path d="m552.2 373.8h66.6v-72.4h-66.6z"/><path d="m623.1 373.8h66.6v-102.1h-66.6z"/><path d="m693.9 373.8h66.7v-331h-66.7z"/></g>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#8dbbff;stroke-width:15" d="m56.1 43.4h66.6"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:8" d="m56.1 43.4h66.6"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2.4" d="m56.1 43.4h66.6"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#8dbbff;stroke-width:15" d="m126.9 281h66.7"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:8" d="m126.9 281h66.7"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2.4" d="m126.9 281h66.7"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#8dbbff;stroke-width:15" d="m197.8 304.5h66.6"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:8" d="m197.8 304.5h66.6"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2.4" d="m197.8 304.5h66.6"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#8dbbff;stroke-width:15" d="m268.7 310.1h66.6"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:8" d="m268.7 310.1h66.6"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2.4" d="m268.7 310.1h66.6"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#8dbbff;stroke-width:15" d="m339.6 311.9h66.6"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:8" d="m339.6 311.9h66.6"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2.4" d="m339.6 311.9h66.6"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#8dbbff;stroke-width:15" d="m410.4 323.7h66.7"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:8" d="m410.4 323.7h66.7"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2.4" d="m410.4 323.7h66.7"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#8dbbff;stroke-width:15" d="m481.3 310.1h66.6"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:8" d="m481.3 310.1h66.6"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2.4" d="m481.3 310.1h66.6"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#8dbbff;stroke-width:15" d="m552.2 301.4h66.6"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:8" d="m552.2 301.4h66.6"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2.4" d="m552.2 301.4h66.6"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#8dbbff;stroke-width:15" d="m623.1 271.7h66.6"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:8" d="m623.1 271.7h66.6"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2.4" d="m623.1 271.7h66.6"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#8dbbff;stroke-width:15" d="m693.9 42.8h66.7"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:8" d="m693.9 42.8h66.7"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2.4" d="m693.9 42.8h66.7"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:2,3.3;stroke:#9aa1b0;stroke-width:2" d="m20.8 250h775"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m20.8 373.8h775"/>
+<text x="20.825" y="14.704" style="fill:#a4a9b4;font-size:12px">how often, against what is right</text>
+</svg>

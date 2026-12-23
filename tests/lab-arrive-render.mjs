@@ -264,6 +264,7 @@ async function steady(edits) {
   for (const [path, list] of whole ? [...desks, ...rooms] : [...desks, ...rooms.slice(0, 2)]) {
     const said = list(), { page, close } = await open(path, { edits, width: 390, height: 844, touch: true, motion: false });
     try {
+      await page.locator(".fm-room").first().scrollIntoViewIfNeeded();
       await page.waitForFunction(() => document.querySelector(".fm-figline span")?.textContent);
       await drawn(page);
       for (const width of [768, 430, 390, 360, 320]) {

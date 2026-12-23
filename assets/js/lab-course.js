@@ -156,7 +156,6 @@
     quiz: "Question", truefalse: "True or false", multi: "Several answers", numeric: "Number", fillblank: "Missing word",
   });
   const TOUCH = Object.freeze({
-    forecast: ["series", "past", "fan", "memory", "promise"],
     coint: ["walks", "gap", "tied", "pull", "found"],
     financial: ["steps", "company", "band", "tail", "line"],
   });
