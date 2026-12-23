@@ -12,6 +12,7 @@
   const byId = window.TOPIC_BY_ID || Object.fromEntries(META.map((topic) => [topic.id, topic]));
   const skillById = window.SKILL_BY_ID || {};
   const ORDERED = Object.freeze([...META].sort((a, b) => { const path = PATHS[0] ? PATHS[0].courses : [], place = (topic) => { const at = path.indexOf(topic.id); return at < 0 ? path.length : at; }; return place(a) - place(b); }));
+  const STAMP = (/\?.*$/.exec(document.currentScript?.src || "") || [""])[0], LONGEST = 1200;
   const LEVELS = Object.freeze(["Not started", "Introduced", "Developing", "Practicing", "Proficient", "Mastered"]);
   const store = () => window.IEWTStorage;
   const progress = () => store().progress();
@@ -52,6 +53,43 @@
     if (on) link.dataset.play = topic.id; else delete link.dataset.play;
     link.setAttribute("aria-label", (on ? "Play the idea of " : "Open ") + topic.title);
     return link;
+  }
+
+  let notes = null, coming = false, missed = false, kept = null;
+  const noteOf = (skill) => (notes && notes.get(skill.id)) || {};
+  const sofar = () => (notes ? "" : missed ? " by title" : " so far");
+  function learn() {
+    if (notes || coming) return;
+    const file = document.createElement("script");
+    coming = true;
+    file.src = "/assets/js/skill-notes.js" + STAMP;
+    file.onload = file.onerror = () => {
+      const got = window.Lab && window.Lab.notes, whole = !!got && [got.practice, got.diagnostic].every((column) => column.length === SKILLS.length);
+      file.remove();
+      coming = false;
+      missed = !whole;
+      if (whole) notes = new Map(SKILLS.map((skill, index) => [skill.id, { practice: got.practice[index], diagnostic: got.diagnostic[index] }]));
+      if (view.skill) words();
+      again("globalSearch", "skillMap", renderSkillMap);
+      again("courseSearch", "skillHits", renderGrid);
+    };
+    document.head.append(file);
+  }
+  function again(search, list, render) {
+    if (!($(search)?.value || "").trim()) return;
+    const at = document.activeElement, star = $(list)?.contains(at) ? at.dataset.star : null;
+    render();
+    if (star) $(list).querySelector(`[data-star="${star}"]`)?.focus();
+  }
+  function atRest(run) {
+    const idle = window.requestIdleCallback || ((then) => setTimeout(then, 1200)), go = () => idle(run, { timeout: 6000 });
+    if (document.readyState === "complete") go(); else addEventListener("load", go, { once: true });
+  }
+  function room(skill) {
+    const line = $("dashboardSummary"), id = skill ? skill.id : null;
+    if (kept === id) return;
+    kept = id;
+    line.style.minHeight = skill && !notes ? Math.ceil(LONGEST / line.clientWidth) + "lh" : "";
   }
 
   const courseOf = (topic) => (window.Lab && window.Lab.sky && window.Lab.sky.book()[topic.id]) || { skills: [], lessons: [], minutes: [], name: topic.shortTitle || topic.title };
@@ -199,11 +237,13 @@
     const topicOf = skill ? byId[skill.courseId] : path ? null : m.active.topic;
     play.hidden = !topicOf || !filmed(topicOf);
     if (topicOf) playable(play, topicOf);
+    room(skill);
     if (skill) {
       const topic = byId[skill.courseId], star = sky.light().stars[skill.id], own = sky.light().lessons[skill.courseId].filter((l) => l.skill === courseOf(topic).skills.indexOf(skill.id) + 1);
       const open = own.find((l) => !l.done) || own[0];
       text("skySay", skill.title);
-      text("dashboardSummary", skill.practice.replace(/([A-Z])'(?=[A-Za-z)])/g, "$1\u2032").replace(/\^-1/g, "\u207b\u00b9").replace(/\bbeta\b/g, "\u03b2").replace(/\]=0/g, "] = 0"));
+      const minutes = own.reduce((sum, l) => sum + minutesOf(topic, l.index), 0);
+      text("dashboardSummary", !notes ? plural(own.length, "lesson") + ", " + plural(minutes, "minute") + (own.length > 1 ? " in all." : ".") : noteOf(skill).practice.replace(/([A-Z])'(?=[A-Za-z)])/g, "$1\u2032").replace(/\^-1/g, "\u207b\u00b9").replace(/\bbeta\b/g, "\u03b2").replace(/\]=0/g, "] = 0"));
       note.replaceChildren(nameOf(topic) + ", " + placeOf(skill) + " ", el("span", star.due ? { "data-due": "1" } : null, starWords(skill, star)));
       cta.href = star.due ? "/lab/challenge/" : hrefFor(topic, open.index);
       cta.textContent = star.due ? "Recall it now" : (own.every((l) => l.done) ? "Lesson " + (open.index + 1) + " again" : "Open lesson " + (open.index + 1));
@@ -328,12 +368,12 @@
 
   function matches(query) {
     if (!query) return [];
-    return SKILLS.filter((skill) => [skill.title, skill.practice, skill.diagnostic, byId[skill.courseId].title].join(" ").toLowerCase().includes(query));
+    return SKILLS.filter((skill) => [skill.title, noteOf(skill).practice, noteOf(skill).diagnostic, byId[skill.courseId].title].join(" ").toLowerCase().includes(query));
   }
 
   function skillRow(skill) {
     const star = sky ? sky.light().stars[skill.id] : { level: 0, lit: false, due: false, done: 0, of: 0 };
-    const b = el("button", { class: "lb-star skill-chip", type: "button", "data-level": star.level, "data-due": star.due ? "1" : null, "data-done": star.done ? "1" : null }, el("i", { "aria-hidden": "true", style: "--k:" + (star.lit ? star.level / 5 : 0) }), el("span", null, skill.title), el("small", null, star.due ? "Due today" : starWords(skill, star)));
+    const b = el("button", { class: "lb-star skill-chip", type: "button", "data-star": skill.id, "data-level": star.level, "data-due": star.due ? "1" : null, "data-done": star.done ? "1" : null }, el("i", { "aria-hidden": "true", style: "--k:" + (star.lit ? star.level / 5 : 0) }), el("span", null, skill.title), el("small", null, star.due ? "Due today" : starWords(skill, star)));
     b.addEventListener("click", () => { const dialog = $("skillsDialog"); if (dialog.open) dialog.close("skill"); pick(skill.id); $("academyDashboard").scrollIntoView({ block: "start" }); $("heroPrimaryCta").focus({ preventScroll: true }); });
     return b;
   }
@@ -350,8 +390,8 @@
       const lit = skills.filter((skill) => sky && sky.light().stars[skill.id].lit).length;
       return el("section", { class: "skill-course", "aria-label": topic.title }, el("h3", null, nameOf(topic), el("small", null, lit + " of " + skills.length + " lit")), el("ul", null, ...skills.map((skill) => el("li", null, skillRow(skill)))));
     }).filter(Boolean));
-    if (query && !matched) root.replaceChildren(el("p", { class: "lb-none" }, "No skill matches \u201c" + query + "\u201d."));
-    text("skillsTitle", query ? `${matched} of ${SKILLS.length} skills` : `${SKILLS.length} skills`);
+    if (query && !matched) root.replaceChildren(el("p", { class: "lb-none" }, `${notes ? "No skill matches" : missed ? "No title matches" : "Looking for"} \u201c${query}\u201d${notes || missed ? "." : "\u2026"}`));
+    text("skillsTitle", query ? `${matched} of ${SKILLS.length} skills${sofar()}` : `${SKILLS.length} skills`);
   }
 
   const ideas = new Map();
@@ -412,7 +452,7 @@
     const hits = matches(query), box = $("skillHits");
     if (box) {
       box.hidden = !hits.length;
-      box.replaceChildren(...(hits.length ? [el("h3", null, plural(hits.length, "skill")), el("ul", null, ...hits.slice(0, 12).map((skill) => el("li", null, skillRow(skill))))] : []));
+      box.replaceChildren(...(hits.length ? [el("h3", null, plural(hits.length, "skill") + sofar()), el("ul", null, ...hits.slice(0, 12).map((skill) => el("li", null, skillRow(skill))))] : []));
     }
     if (sky) sky.find(query && hits.length ? hits.map((skill) => skill.id) : null);
   }
@@ -442,6 +482,7 @@
       fresh = [news.lessons.length ? plural(news.lessons.length, "lesson") : "", lit ? plural(lit, "new skill") : "", bright ? plural(bright, "skill") + " brighter" : ""].filter(Boolean);
       words();
     }
+    if (!arrived) atRest(learn);
     if (some || !arrived) { const calm = !arrived && here(); arrived = true; sky.arrive(some ? news : null, calm); }
   }
 
@@ -463,6 +504,7 @@
   function pick(id) {
     if (!sky) return;
     const skill = id && skillById[id];
+    if (skill) learn();
     if (view.path) sky.path(null);
     view = { skill: skill ? skill.id : null, path: null };
     words();
@@ -608,8 +650,9 @@
       paintSky();
     });
     $("globalSearch")?.addEventListener("input", renderSkillMap);
+    for (const search of ["courseSearch", "globalSearch"]) $(search)?.addEventListener("focus", learn);
     $("skyBack")?.addEventListener("click", () => { if (view.path) showPath(null); else pick(null); $("heroPrimaryCta").focus({ preventScroll: true }); });
-    $("skyList")?.addEventListener("click", () => { renderSkillMap(); $("skillsDialog").showModal(); });
+    $("skyList")?.addEventListener("click", () => { learn(); renderSkillMap(); $("skillsDialog").showModal(); });
     $("skillsClose")?.addEventListener("click", () => $("skillsDialog").close());
     $("skillsDialog")?.addEventListener("click", (event) => { if (event.target === event.currentTarget) event.currentTarget.close(); });
     document.addEventListener("keydown", (event) => {

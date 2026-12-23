@@ -11,6 +11,8 @@ needs: ols
 image: og-did.png
 ---
 
-- Construct the 2×2 DiD estimator
-- Defend the parallel-trends assumption
-- Interpret dynamic event-study estimates
+- Say whose change an estimate borrows, and argue from the decision behind the law why it may be borrowed
+- Get the double difference and an honest standard error from one number a place, even with one place treated
+- Read an event study by its shape, and say what its quiet past can and cannot prove
+- Take a two-way regression with several dates apart, and put clean comparisons in its place
+- Print how much violation of parallel trends a result survives

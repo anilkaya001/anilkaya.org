@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "disableWorkflows": true,
+  "bashOutputMaxChars": 12000,
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/scripts/dev/brief.mjs\" --hook", "timeout": 30 }] }
+    ],
+    "PreToolUse": [
+      { "matcher": "Bash|Read", "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/scripts/dev/guard.mjs\"", "timeout": 10 }] }
+    ]
+  }
+}

@@ -3,7 +3,7 @@ import { plainMaths } from "./plain-maths.mjs";
 
 export const esc = (text) => String(text).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 export const mathsKey = (tex, display) => `${display ? "d" : "i"}:${tex}`;
-const NUMBERED = /(\d)[ \u00a0](%|per cent)(?=$|[\s.,;:)\u201d"'\u2019])/g;
+const NUMBERED = /(\d)[ \u00a0](%|per cent)(?![\p{L}\p{N}])/gu;
 const typo = (text) => text.replace(NUMBERED, "$1\u00a0$2");
 const OPENS = /^$|[\s([{/\u2013\u2014\u201c\u2018]/, LETTER = /\p{L}/u;
 export function curled(list) {
@@ -112,7 +112,7 @@ const plainBlocks = (list) => list.map((node) => {
   return "";
 }).join(" ");
 export const dressed = (text) => (text ? plainInline([{ t: "text", v: text }]) : text);
-export const plain = (value) => strip(Array.isArray(value) && value.length && BLOCKS.includes(value[0].t) ? plainBlocks(value) : plainInline(value || []));
+export const plain = (value) => typo(strip(Array.isArray(value) && value.length && BLOCKS.includes(value[0].t) ? plainBlocks(value) : plainInline(value || [])));
 
 export function rich(list) {
   let found = false;
