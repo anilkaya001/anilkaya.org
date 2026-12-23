@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1200 540" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="32.2" y="26.2" width="1163.6" height="467.6"/></clipPath>
+<marker id="b" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#9aa1b0;fill-opacity:.25" d="m85.09 -421.7 0 354.25 66.11 -212.55 66.12 -85.02 66.11 -17 66.12 17 66.11 31.97 66.11 36.59 66.12 35.88 66.11 32.68 66.11 28.52 66.12 24.24 66.11 20.25 66.11 16.72 66.12 13.68 66.11 11.13 66.12 9.01 66.11 7.28 0 -.1 0 0 -66.11 -7.34 -66.12 -9.13 -66.11 -11.31 -66.12 -13.99 -66.11 -17.23 -66.11 -21.11 -66.12 -25.67 -66.11 -30.9 -66.11 -36.64 -66.12 -42.5 -66.11 -47.61 -66.11 -50.33 -66.12 -47.61 -66.11 -34.01 -66.12 0 -66.11 70.85z"/></marker>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m32.2 472.5h1163.6"/><path d="m32.2 330.8h1163.6"/><path d="m32.2 189.2h1163.6"/><path d="m32.2 47.5h1163.6"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="85.091" y="511.918">0</text><text x="349.545" y="511.918">4</text><text x="614" y="511.918">8</text><text x="878.455" y="511.918">12</text><text x="1142.909" y="511.918">16</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="1195.8" y="530.532">quarters after the jump of the rate</text><text x="23.2" y="477.105">0.0</text><text x="23.2" y="335.408">0.2</text><text x="23.2" y="193.711">0.4</text><text x="23.2" y="52.014">0.6</text></g>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#b)" d="m0 540h0"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#9aa1b0;stroke-width:.8;stroke-linecap:round" d="m32.2 472.5h1163.6"/>
+<defs><path id="c" d="m85.1 472.5 66.1 -212.5 66.1 -85 66.1 -17 66.1 17 66.2 31.9 66.1 36.6 66.1 35.9 66.1 32.7 66.1 28.5 66.1 24.3 66.1 20.2 66.2 16.7 66.1 13.7 66.1 11.1 66.1 9.1 66.1 7.2"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#8dbbff;stroke-width:14;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#8dbbff;stroke-width:6.4;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2;stroke-linecap:round" xlink:href="#c"/>
+<defs><path id="d" d="m85.1 118.3 66.1 -70.8 66.1 0 66.1 34 66.1 47.6 66.2 50.3 66.1 47.6 66.1 42.5 66.1 36.6 66.1 30.9 66.1 25.7 66.1 21.1 66.2 17.3 66.1 13.9 66.1 11.4 66.1 9.1 66.1 7.3"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#ffb35a;stroke-width:14;stroke-linecap:round" xlink:href="#d"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#ffb35a;stroke-width:6.4;stroke-linecap:round" xlink:href="#d"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:2;stroke-linecap:round" xlink:href="#d"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m32.2 493.8h1163.6"/>
+<text x="32.2" y="14.704" style="fill:#a4a9b4;font-size:12px">response of prices</text>
+</svg>

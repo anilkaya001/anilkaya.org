@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 360 236" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="30.8" y="26.2" width="308.1" height="163.6"/></clipPath>
+<marker id="b" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#8dbbff;fill-opacity:.2" d="m30.83 -188.95 0 6.93 11.41 .81 11.41 .52 11.41 1.32 11.41 .48 11.42 3.89 11.41 4.12 11.41 12.56 11.41 7.05 11.42 6.32 11.41 11.18 11.41 9.9 11.41 10.79 11.42 9.85 11.41 8.07 11.41 12.04 11.41 10.19 11.41 6.84 11.42 8.67 11.41 3.78 0 -102.62 0 0 -11.41 3.68 -11.42 -1.76 -11.41 1.36 -11.41 -3.13 -11.41 -4.15 -11.41 -1.78 -11.42 -4.64 -11.41 -5.04 -11.41 -4.34 -11.41 -6.02 -11.42 -1.21 -11.41 -4.6 -11.41 -10.06 -11.41 -2.51 -11.42 -1.9 -11.41 4.06 -11.41 4.62 -11.41 2.46 -11.41 2.27z"/></marker>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m30.8 174.3h308.2"/><path d="m30.8 114.7h308.2"/><path d="m30.8 55.2h308.2"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="30.825" y="207.918">1</text><text x="65.062" y="207.918">4</text><text x="110.711" y="207.918">8</text><text x="156.361" y="207.918">12</text><text x="202.01" y="207.918">16</text><text x="247.66" y="207.918">20</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="338.958" y="226.532">quarters after the rate surprised by one point</text><text x="21.825" y="178.86">−4</text><text x="21.825" y="119.296">−2</text><text x="21.825" y="59.732">0</text></g>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#b)" d="m0 236h0"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#9aa1b0;stroke-width:.8;stroke-linecap:round" d="m30.8 55.2h308.2"/>
+<defs><path id="c" d="m30.8 50.5 11.4 -.7 11.4 -1 11.5 -1.6 11.4 -1.8 11.4 2.9 11.4 3.3 11.4 11.3 11.4 5.8 11.4 3.8 11.4 8.6 11.5 7.1 11.4 7.9 11.4 7.3 11.4 4.9 11.4 8.1 11.4 6.6 11.4 2.8 11.4 5.2 11.5 .1"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#8dbbff;stroke-width:14;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#8dbbff;stroke-width:6.4;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2;stroke-linecap:round" xlink:href="#c"/>
+<defs><path id="d" d="m30.8 50.2 11.4 -1.8 11.4 -2.6 11.5 -3.8 11.4 -1.2 11.4 -1.4 11.4 -1.9 11.4 -.8 11.4 -.6 11.4 -.8 11.4 -.3 11.5 -.2 11.4 -.1 11.4 0 11.4 .1 11.4 .2 11.4 .2 11.4 .3 11.4 .3 11.5 .3"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#ffb35a;stroke-width:14;stroke-linecap:round" xlink:href="#d"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#ffb35a;stroke-width:6.4;stroke-linecap:round" xlink:href="#d"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:2;stroke-linecap:round" xlink:href="#d"/>
+<defs><path id="e" d="m30.8 51.9 11.4 -2.5 11.4 -3.2 11.5 -2.2 11.4 -1 11.4 .3 11.4 1.2 11.4 8 11.4 4.7 11.4 4 11.4 7.7 11.5 4.5 11.4 4.8 11.4 5.2 11.4 3.5 11.4 4.3 11.4 4.7 11.4 3.2 11.4 3.7 11.5 2.3"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#f3f5f9;stroke-width:14;stroke-linecap:round" xlink:href="#e"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#f3f5f9;stroke-width:6.4;stroke-linecap:round" xlink:href="#e"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#f3f5f9;stroke-width:2;stroke-linecap:round" xlink:href="#e"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m30.8 189.8h308.2"/>
+<text x="252.225" y="134.364" style="fill:#8dbbff;font-size:12px">looked up</text>
+<text x="252.225" y="39.449" style="fill:#ffb35a;font-size:12px">system, 4 lags</text>
+<text x="252.225" y="108.379" style="fill:#f3f5f9;font-size:12px">system, 12 lags</text>
+<text x="30.825" y="14.704" style="fill:#a4a9b4;font-size:12px">level of prices, %</text>
+</svg>

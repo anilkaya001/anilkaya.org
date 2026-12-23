@@ -9,7 +9,7 @@ const COURSES = Object.freeze([
   ["ols", "Ordinary least squares", "Ordinary Least Squares", "ols regression"],
   ["iv2sls", "Instrumental variables", "Instrumental Variables", "iv 2sls iv2sls instruments"],
   ["did", "Difference in differences", "Difference-in-Differences", "did"],
-  ["design", "Experiments and synthetic controls", "Experiments", "design discontinuity synthetic rdd"],
+  ["design", "Experiments", "Experiments", "design discontinuity synthetic rdd"],
   ["causalml", "Causal machine learning", "Causal Machine Learning", "causalml"],
   ["panel", "Panel data", "Panel Data", "panel fe re"],
   ["logit", "Logit and probit", "Logit and Probit", "logit probit"],
@@ -65,6 +65,7 @@ const between = (text, open, close, body, file) => {
 const count = (text, open, n, file) => { if (!open.test(text)) throw new Error(`${file} has no ${open}`); return text.replace(open, (m, a, b, c) => a + n + c); };
 
 export const LISTS = Object.freeze({
+  "index.html": (text, topics, has) => between(text, /<script type="application\/json" id="ideas">/, "</script>", "  " + JSON.stringify(ideas(topics, has).map((r) => [r.id, r.href, r.name])), "index.html"),
   "articles/index.html": (text, topics, has) => { const rows = ideas(topics, has); return count(between(text, /<ol class="ideas__list"[^>]*>/, "</ol>", ideasHtml(rows), "articles/index.html"), /(<ol class="ideas__list" style="--ideas:)(\d+)(")/, rows.length, "articles/index.html"); },
   "404.html": (text, topics) => { const rows = line(topics); return count(between(text, /<ol class="ol-pages"[^>]*>/, "</ol>", lineHtml(rows), "404.html"), /(<div class="ol-sky" style="--pages:)(\d+)(;)/, rows.length, "404.html"); },
 });
@@ -77,7 +78,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const old = stale();
   if (process.argv.includes("--check")) {
     if (old.length) { console.error(`build-site-lists: ${old.join(" and ")} ${old.length > 1 ? "do" : "does"} not list what the site has; run node scripts/build-site-lists.mjs`); process.exit(1); }
-    console.log("build-site-lists: both lists are what the site has");
+    console.log("build-site-lists: every list is what the site has");
   } else {
     for (const f of old) writeFileSync(path.join(ROOT, f), LISTS[f](readFileSync(path.join(ROOT, f), "utf8")));
     for (const t of COURSE_TOPICS) if (!COURSES.some((c) => c.id === t.id)) console.log(`build-site-lists: ${t.id} stands under its full name; give it a short one in COURSES`);

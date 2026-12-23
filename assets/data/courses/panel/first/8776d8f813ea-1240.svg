@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1240 720" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="20.8" y="26.2" width="1215" height="647.6"/></clipPath>
+<marker id="d" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#8dbbff;stroke:#8dbbff" d="m0 2c.53 0 1.04 -.21 1.41 -.59 .38 -.37 .59 -.88 .59 -1.41 0 -.53 -.21 -1.04 -.59 -1.41 -.37 -.38 -.88 -.59 -1.41 -.59 -.53 0 -1.04 .21 -1.41 .59 -.38 .37 -.59 .88 -.59 1.41 0 .53 .21 1.04 .59 1.41 .37 .38 .88 .59 1.41 .59z"/></marker>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m20.8 477.3h1215"/><path d="m20.8 272.1h1215"/><path d="m20.8 67h1215"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="76.051" y="691.918">0</text><text x="359.262" y="691.918">10</text><text x="642.473" y="691.918">20</text><text x="925.684" y="691.918">30</text><text x="1208.895" y="691.918">40</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="1235.8" y="710.532">year, and the start of the programme</text><text x="11.825" y="481.834">3</text><text x="11.825" y="276.687">4</text><text x="11.825" y="71.541">5</text></g>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:1,1.65;stroke:#9aa1b0" d="m628.3 673.8v-647.6"/>
+<defs><path id="b" d="m76.1 69.9 28.3 -14.3 28.3 1.2 28.3 22.2 28.3 -19.9 28.4 29.6 28.3 -1 28.3 1.8 28.3 -2.7 28.3 5.3 28.4 21 28.3 -11 28.3 -2.1 28.3 17.7 28.3 4.9 28.4 23.6 28.3 16.8 28.3 2.6 28.3 12.7 28.4 10.8 28.3 -3.4 28.3 26.1 28.3 12.2 28.3 10.7 28.4 1 28.3 22.9 28.3 5.4 28.3 7 28.3 -18.8 28.4 25.2 28.3 -5.2 28.3 -15.8 28.3 29.6 28.3 17.2 28.4 -16.6 28.3 -11.1 28.3 24.4 28.3 7.8 28.4 -26.9 28.3 16.8"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#9aa1b0;stroke-width:14;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#9aa1b0;stroke-width:6.4;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#9aa1b0;stroke-width:2;stroke-linecap:round" xlink:href="#b"/>
+<defs><path id="c" d="m76.1 104.2 28.3 2.3 28.3 5.6 28.3 -17.8 28.3 26 28.4 11.5 28.3 -7.5 28.3 24.1 28.3 23.6 28.3 -18.9 28.4 26.6 28.3 15.3 28.3 -.2 28.3 33.3 28.3 35.7 28.4 27.3 28.3 15.9 28.3 22.5 28.3 32.2 28.4 36.8 28.3 4.6 28.3 25.7 28.3 25 28.3 33.4 28.4 28.6 28.3 15.9 28.3 19.9 28.3 5.4 28.3 1.2 28.4 14.6 28.3 22.3 28.3 -2.6 28.3 6.7 28.3 -9.6 28.4 26.2 28.3 -1.4 28.3 4.2 28.3 20.9 28.4 .5 28.3 -14.7"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#f3f5f9;stroke-width:17.5;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#f3f5f9;stroke-width:8;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#f3f5f9;stroke-width:2.5;stroke-linecap:round" xlink:href="#c"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:7.4,3.2;stroke:#ffb35a;stroke-width:2" d="m76.1 162.6 28.3 -14.3 28.3 1.2 28.3 22.2 28.3 -19.9 28.4 29.6 28.3 -1 28.3 1.7 28.3 -2.7 28.3 5.4 28.4 20.9 28.3 -10.9 28.3 -2.1 28.3 17.7 28.3 4.9 28.4 23.6 28.3 16.8 28.3 2.5 28.3 12.7 28.4 10.9 28.3 -3.4 28.3 26.1 28.3 12.2 28.3 10.7 28.4 1 28.3 22.9 28.3 5.4 28.3 7 28.3 -18.8 28.4 25.2 28.3 -5.2 28.3 -15.8 28.3 29.6 28.3 17.1 28.4 -16.6 28.3 -11 28.3 24.4 28.3 7.7 28.4 -26.8 28.3 16.8"/>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#d)" marker-mid="url(#d)" marker-end="url(#d)" d="m76.1 107.1 28.3 -8.3 28.3 4.7 28.3 3 28.3 4.3 28.4 28.5 28.3 -5.8 28.3 17.9 28.3 14.5 28.3 -9.4 28.4 33.1 28.3 3 28.3 -1.6 28.3 35.5 28.3 28.2 28.4 35.4 28.3 22.7 28.3 17.4 28.3 31.2 28.4 33.1 28.3 .8 28.3 36 28.3 25.9 28.3 30.6 28.4 20.6 28.3 27 28.3 17.6 28.3 8.6 28.3 -12.2 28.4 27.6 28.3 11.9 28.3 -12.8 28.3 25.2 28.3 5.3 28.4 6.6 28.3 -8.6 28.3 19.9 28.3 19.9 28.4 -18.3 28.3 1.4"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m20.8 673.8h1215"/>
+<text x="20.825" y="14.704" style="fill:#a4a9b4;font-size:12px">average outcome</text>
+</svg>

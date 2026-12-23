@@ -5,6 +5,7 @@ import { join } from "node:path";
 import vm from "node:vm";
 import { chromium } from "playwright";
 import { MARKET_INDICES, buildSnapshot } from "../shared/markets.js";
+import { ideas } from "../scripts/build-site-lists.mjs";
 import { measure, referenceKernel } from "./lib/cpu-budget.mjs";
 
 const ROOT = new URL("../", import.meta.url).pathname, ORIGIN = "http://landing.test";
@@ -283,6 +284,11 @@ async function wrongFigures() {
   }
 }
 
+async function unhoured(page, what) {
+  const [dot, line, hour] = await page.evaluate(() => [document.querySelector(".day__at").getClientRects().length, getComputedStyle(document.getElementById("dayRows"), "::before").display, document.getElementById("marketBoard").style.getPropertyValue("--now")]);
+  assert.ok(hour === "" && !dot && line === "none", `${what}: the day marks an hour before its clock has one (${dot ? "the dot" : ""} ${line === "none" ? "" : "the line"} ${hour})`);
+}
+
 async function arrival() {
   const { page, close } = await open({ size: [1440, 900], init: () => {
     window.__shifts = []; window.__boxes = [];
@@ -299,6 +305,12 @@ async function arrival() {
   const { state } = await drive(page, ["state"]);
   ok(state.age > 1.6 || state.frames > 4, "the observations have fallen by then");
   await close();
+  const early = { size: [1440, 900], path: "?light=2d", block: new RegExp(`${ROOMS.source}|market-clock`) }, dumb = await open(early);
+  await unhoured(dumb.page, "a day whose clock has not spoken");
+  checks++;
+  await dumb.close();
+  const what = "a mark that stands at midnight and then jumps to its hour";
+  await wrongly({ ...early, css: plant(SHEET, [['.day:not([style*="--now"]) .day__at, .day:not([style*="--now"]) .day__rows::before { content: none; display: none; }', ""]], what) }, what, unhoured, { seek: null });
 }
 
 const spell = async (page, n, ms = 90000) => {
@@ -998,6 +1010,26 @@ async function clear(page, id, what) {
   return Math.max(...found.map((f) => f[1]));
 }
 const PLACES = [[[320, 568], true], [[390, 844], true], [[430, 932], true], [[768, 1024], false], [[1024, 768], false], [[1440, 900], false], ...LOW.slice(1, 4).map((q) => [q, true])];
+async function under(page, idea) {
+  await page.evaluate(async (id) => { const host = document.getElementById("roomIdea"); host.replaceChildren(); host.dataset.ready = "0"; await window.Light.poster(host, id); host.dataset.ready = "1"; }, idea);
+  return clear(page, "roomRead", `the picture of ${idea} at 1024 by 768`);
+}
+const IDEAS = ideas(), pickOf = (day) => ({ read: IDEAS[day % IDEAS.length], lab: IDEAS[(day + (IDEAS.length >> 1)) % IDEAS.length] });
+const LONGEST = Math.max(...IDEAS.map((q) => q.name.length)), LONG_DAY = Date.UTC(2026, 11, 1) / 864e5 + IDEAS.findIndex((q, i) => pickOf(Date.UTC(2026, 11, 1) / 864e5 + i).lab.name.length === LONGEST);
+async function named(page, what) {
+  const { read, lab } = pickOf(LONG_DAY), found = await page.evaluate(() => ({ engine: !!window.Light, wide: document.documentElement.scrollWidth - innerWidth, all: ["roomLabPlay", "roomPlay"].map((id) => { const el = document.getElementById(id), r = el.getBoundingClientRect(); return [el.dataset.play, el.getAttribute("href"), el.textContent, r.left >= 16 && r.right <= innerWidth - 16].join(" "); }) }));
+  assert.equal(found.engine, false, `${what}: the engine came although it is held back`);
+  assert.deepEqual(found.all, [lab, read].map((q) => [q.id, `${q.href}#play`, q.name, true].join(" ")), `${what}: the day's names are not there before the engine, or stick out of their room`);
+  assert.ok(found.wide <= 0, `${what}: the page is ${found.wide} px wider than its window`);
+}
+async function firm(page, what) {
+  const at = () => page.evaluate(() => [document.getElementById("roomLab").getBoundingClientRect().top + scrollY, document.querySelector(".day__foot .tk").getBoundingClientRect().height]);
+  const [own, one] = await at();
+  await page.addStyleTag({ content: ".day__foot { letter-spacing: 0.07em; }" });
+  const [wide, two] = await at();
+  assert.ok(two > one + 8, `${what}: the wider letters took no further line (${one}, ${two}), so nothing was asked`);
+  assert.ok(Math.abs(wide - own) < 0.5, `${what}: until the site's font has come the rooms stand ${wide - own} px lower`);
+}
 async function still3(size, touchy, css = null) { const o = await open({ path: "?light=2d", motion: "reduce", size, touch: touchy, css }); await ready(o.page); return o; }
 async function rooms() {
   const { page, close, asked } = await open({ path: "?light=2d", size: [1440, 900] });
@@ -1037,10 +1069,15 @@ async function rooms() {
   for (const [size, touchy] of PLACES) {
     const { page: at, context } = await still3(size, touchy);
     for (const id of ["roomLab", "roomFlows", "roomRead"]) await all.run(async () => { most = Math.max(most, await clear(at, id, `${id} at ${size.join(" by ")}`)); checks++; });
+    if (size[0] === 1024) for (const idea of await at.evaluate(() => window.Light.ideas.map((q) => q.id))) await all.run(async () => { most = Math.max(most, await under(at, idea)); checks++; });
     await context.close();
   }
   all.end();
   console.log(`  words in the rooms: the most light inside a word's box is ${most.toFixed(2)}`);
+  const leans = await still3([1024, 768], false, plant(SHEET, [["@media (min-width: 768px) and (max-width: 1199.98px) and (min-height: 520px) { .room__idea { left: 44%; } }\n", ""]], "a picture that leans into the words on a tablet"));
+  await clear(leans.page, "roomRead", "today's picture").catch(() => null);
+  await failsWith(() => under(leans.page, "var"), "a picture that leans into the words on a tablet");
+  await leans.context.close();
   const behind = await still3([390, 844], true, plant(SHEET, [["position: relative; inset: auto; flex: 1 1 0; min-height: 420px; margin: -28px calc(-1 * var(--home-x) - 30vw) var(--foot-room);", "inset: 200px -30% var(--foot-room) -30%;"]], "a summit behind the words"));
   await failsWith(() => clear(behind.page, "roomFlows", "planted"), "a summit behind the words");
   await behind.context.close();
@@ -1055,6 +1092,10 @@ async function rooms() {
     checks++;
     await o.context.close();
   }
+  const held = (size, more = {}) => ({ path: "?light=2d", motion: "reduce", size, touch: true, block: ROOMS, init: `Date.now = () => ${LONG_DAY * 864e5 + 36e6}`, ...more });
+  for (const size of [[320, 568], [360, 640], [390, 844]]) { const o = await open(held(size)); await ready(o.page); await named(o.page, `the longest name at ${size.join(" by ")}`); if (size[0] === 390) await firm(o.page, "the board's foot"); checks += 3; await o.context.close(); }
+  await wrongly(held([390, 844], { home: plant(HOME, [["offer(play, all[(day + (n >> 1)) % n]); ", ""]], "a name that waits for the engine") }), "a name that waits for the engine", named, { seek: null, wait: 1 });
+  await wrongly(held([390, 844], { css: plant(SHEET, [["  .day__foot { min-height: 48px; font", "  .day__foot { font"]], "a board that grows with a wider font") }), "a board that grows with a wider font", firm, { seek: null, wait: 1 });
   for (const [what, pairs, judge] of [
     ["the Lab plays what Articles plays", [["all[(day + (n >> 1)) % n]", "all[day % n]"]], twoIdeas],
     ["a play that leaves its sky as it is", [["view.find(on ? stars : null)", "view.find(null)"]], dims],

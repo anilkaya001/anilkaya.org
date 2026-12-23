@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1200 540" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="28.5" y="26.2" width="1167.4" height="467.6"/></clipPath>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m28.5 493.8h1167.3"/><path d="m28.5 370.1h1167.3"/><path d="m28.5 246.4h1167.3"/><path d="m28.5 122.7h1167.3"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="137.365" y="511.918">−1.0</text><text x="416.636" y="511.918">−0.5</text><text x="695.906" y="511.918">0.0</text><text x="975.176" y="511.918">0.5</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="1195.8" y="530.532">output 8 quarters after one point of the rate</text><text x="19.45" y="498.359">0</text><text x="19.45" y="374.655">20</text><text x="19.45" y="250.952">40</text><text x="19.45" y="127.248">60</text></g>
+<path clip-path="url(#a)" style="fill:#8dbbff;opacity:.55" d="m81.5 493.8h0h18.6h18.6h18.7h18.6h18.6h18.6h18.6v-6.2h18.7h18.6h18.6v-6.2h18.6v-49.5h18.6v18.6h18.6v-43.3h18.7v-49.5h18.6h18.6v-24.7h18.6v-74.2h18.6v-37.1h18.7v37.1h18.6v105.1h18.6v6.2h18.6v37.1h18.6v18.6h18.6v55.6h18.7v-12.3h18.6v18.5h18.6h18.6v6.2h18.6h18.7h18.6h18.6h18.6h18.6h18.6h18.7h18.6h18.6h18.6h18.6h18.7h18.6h18.6h18.6h18.6h18.6h18.7h18.6h18.6h18.6h18.6h18.6h18.7h18.6h18.6h18.6h18.6h-18.6h-18.6h-18.6h-18.6h-18.7h-18.6h-18.6h-18.6h-18.6h-18.6h-18.7h-18.6h-18.6h-18.6h-18.6h-18.6h-18.7h-18.6h-18.6h-18.6h-18.6h-18.7h-18.6h-18.6h-18.6h-18.6h-18.6h-18.7h-18.6h-18.6h-18.6h-18.6h-18.7h-18.6h-18.6h-18.6h-18.6h-18.6h-18.7h-18.6h-18.6h-18.6h-18.6h-18.7h-18.6h-18.6h-18.6h-18.6h-18.6h-18.7h-18.6h-18.6h-18.6h-18.6h-18.7h-18.6z"/>
+<path clip-path="url(#a)" style="fill:#ffb35a;opacity:.55" d="m81.5 493.8h0h18.6h18.6h18.7h18.6h18.6h18.6h18.6h18.7h18.6h18.6h18.6h18.6h18.6h18.7h18.6h18.6h18.6h18.6h18.7h18.6h18.6h18.6h18.6v-6.2h18.6h18.7v-6.2h18.6v-18.5h18.6v-37.1h18.6v-24.8h18.6v-142.2h18.7v-68.1h18.6v-142.2h18.6v24.7h18.6v204.1h18.6v197.9h18.6v18.6h18.7h18.6h18.6h18.6h18.6h18.7h18.6h18.6h18.6h18.6h18.6h18.7h18.6h18.6h18.6h18.6h18.6h18.7h18.6h18.6h18.6h18.6h-18.6h-18.6h-18.6h-18.6h-18.7h-18.6h-18.6h-18.6h-18.6h-18.6h-18.7h-18.6h-18.6h-18.6h-18.6h-18.6h-18.7h-18.6h-18.6h-18.6h-18.6h-18.7h-18.6h-18.6h-18.6h-18.6h-18.6h-18.7h-18.6h-18.6h-18.6h-18.6h-18.7h-18.6h-18.6h-18.6h-18.6h-18.6h-18.7h-18.6h-18.6h-18.6h-18.6h-18.7h-18.6h-18.6h-18.6h-18.6h-18.6h-18.7h-18.6h-18.6h-18.6h-18.6h-18.7h-18.6z"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#f3f5f9;stroke-width:2;stroke-linecap:round" d="m412.2 493.8v-467.6"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m28.5 493.8h1167.3"/>
+<text x="412.167" y="16.848" style="fill:#f3f5f9;font-size:12px;text-anchor:middle">truth</text>
+<text x="92.682" y="63.608" style="fill:#ffb35a;font-size:12px">worked out</text>
+<text x="92.682" y="110.368" style="fill:#8dbbff;font-size:12px">looked up</text>
+<text x="28.45" y="14.704" style="fill:#a4a9b4;font-size:12px">records</text>
+</svg>

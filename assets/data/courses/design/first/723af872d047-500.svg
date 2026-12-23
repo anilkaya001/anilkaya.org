@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 500 308.33" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="28.5" y="26.2" width="467.4" height="235.9"/></clipPath>
+<marker id="b" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#8dbbff;stroke:#8dbbff" d="m0 2.5c.66 0 1.3 -.26 1.77 -.73 .47 -.47 .73 -1.11 .73 -1.77 0 -.66 -.26 -1.3 -.73 -1.77 -.47 -.47 -1.11 -.73 -1.77 -.73 -.66 0 -1.3 .26 -1.77 .73 -.47 .47 -.73 1.11 -.73 1.77 0 .66 .26 1.3 .73 1.77 .47 .47 1.11 .73 1.77 .73z"/></marker>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m28.5 230h467.3"/><path d="m28.5 141.5h467.3"/><path d="m28.5 53h467.3"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="38.513" y="280.251">40</text><text x="150.319" y="280.251">50</text><text x="262.125" y="280.251">60</text><text x="373.931" y="280.251">70</text><text x="485.737" y="280.251">80</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="495.8" y="298.865">score in the exam, points</text><text x="19.45" y="234.524">11</text><text x="19.45" y="146.049">12</text><text x="19.45" y="57.574">13</text></g>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#b)" marker-mid="url(#b)" marker-end="url(#b)" d="m49.7 151.3 22.4 25.7 22.3 -47.1 22.4 30.3 22.3 -10.1 22.4 -26.2 22.4 18.3 22.3 -45.3 22.4 154.5 22.3 -11.8 22.4 -195.9 22.4 -6.8 22.3 72.3 22.4 32.6 22.4 -23.9 22.3 41.6 22.4 -35.5 22.3 46.2 22.4 -34.4 22.4 50.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:2,3.3;stroke:#9aa1b0;stroke-width:2" d="m262.1 262.1v-235.9"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m28.5 262.1h467.3"/>
+<text x="28.45" y="14.704" style="fill:#a4a9b4;font-size:12px">schooling of the mother, years</text>
+</svg>

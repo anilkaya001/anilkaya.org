@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 500 308.33" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="30.8" y="26.2" width="465" height="235.9"/></clipPath>
+<marker id="b" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#8dbbff;fill-opacity:.2" d="m30.83 -252.07 0 10 17.22 1.17 17.22 .75 17.22 1.9 17.22 .69 17.22 5.61 17.22 5.95 17.22 18.11 17.23 10.17 17.22 9.11 17.22 16.12 17.22 14.28 17.22 15.57 17.22 14.2 17.22 11.63 17.22 17.37 17.23 14.7 17.22 9.86 17.22 12.5 17.22 5.46 0 -148 0 0 -17.22 5.3 -17.22 -2.53 -17.22 1.95 -17.23 -4.51 -17.22 -5.98 -17.22 -2.57 -17.22 -6.68 -17.22 -7.27 -17.22 -6.27 -17.22 -8.68 -17.22 -1.75 -17.23 -6.63 -17.22 -14.5 -17.22 -3.62 -17.22 -2.75 -17.22 5.87 -17.22 6.65 -17.22 3.55 -17.22 3.27z"/></marker>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m30.8 239.8h465"/><path d="m30.8 153.9h465"/><path d="m30.8 68h465"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="30.825" y="280.251">1</text><text x="82.489" y="280.251">4</text><text x="151.374" y="280.251">8</text><text x="220.259" y="280.251">12</text><text x="289.144" y="280.251">16</text><text x="358.03" y="280.251">20</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="495.8" y="298.865">quarters after the rate surprised by one point</text><text x="21.825" y="244.341">−4</text><text x="21.825" y="158.441">−2</text><text x="21.825" y="72.541">0</text></g>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#b)" d="m0 308.3h0"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#9aa1b0;stroke-width:.8;stroke-linecap:round" d="m30.8 68h465"/>
+<defs><path id="c" d="m30.8 61.3 17.2 -1.1 17.3 -1.4 17.2 -2.4 17.2 -2.5 17.2 4.1 17.3 4.8 17.2 16.3 17.2 8.4 17.2 5.4 17.2 12.4 17.3 10.3 17.2 11.4 17.2 10.5 17.2 7.1 17.2 11.7 17.3 9.6 17.2 3.9 17.2 7.5 17.2 .1"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#8dbbff;stroke-width:14;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#8dbbff;stroke-width:6.4;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2;stroke-linecap:round" xlink:href="#c"/>
+<defs><path id="d" d="m30.8 60.8 17.2 -2.6 17.3 -3.7 17.2 -5.5 17.2 -1.7 17.2 -2.1 17.3 -2.7 17.2 -1.1 17.2 -1 17.2 -1.1 17.2 -.4 17.3 -.3 17.2 -.2 17.2 .1 17.2 .1 17.2 .3 17.3 .3 17.2 .4 17.2 .5 17.2 .4"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#ffb35a;stroke-width:14;stroke-linecap:round" xlink:href="#d"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#ffb35a;stroke-width:6.4;stroke-linecap:round" xlink:href="#d"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:2;stroke-linecap:round" xlink:href="#d"/>
+<defs><path id="e" d="m30.8 63.2 17.2 -3.5 17.3 -4.7 17.2 -3.2 17.2 -1.3 17.2 .4 17.3 1.6 17.2 11.6 17.2 6.9 17.2 5.7 17.2 11 17.3 6.5 17.2 7.1 17.2 7.4 17.2 5.1 17.2 6.2 17.3 6.7 17.2 4.6 17.2 5.4 17.2 3.2"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#f3f5f9;stroke-width:14;stroke-linecap:round" xlink:href="#e"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#f3f5f9;stroke-width:6.4;stroke-linecap:round" xlink:href="#e"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#f3f5f9;stroke-width:2;stroke-linecap:round" xlink:href="#e"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m30.8 262.1h465"/>
+<text x="364.918" y="180.724" style="fill:#8dbbff;font-size:12px">looked up</text>
+<text x="364.918" y="43.843" style="fill:#ffb35a;font-size:12px">system, 4 lags</text>
+<text x="364.918" y="143.249" style="fill:#f3f5f9;font-size:12px">system, 12 lags</text>
+<text x="30.825" y="14.704" style="fill:#a4a9b4;font-size:12px">level of prices, %</text>
+</svg>

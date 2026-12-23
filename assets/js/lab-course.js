@@ -156,8 +156,6 @@
     quiz: "Question", truefalse: "True or false", multi: "Several answers", numeric: "Number", fillblank: "Missing word",
   });
   const TOUCH = Object.freeze({
-    var: [["surprise", "series"], "surprise", "shock", "series"],
-    panel: [["levels", "levels"], ["pooled", "levels"], "slide", ["dial", "dial"]],
     gmm: [["one", "three"], ["one", "one"], ["valley", "test"], ["weights", "weights"]],
     forecast: ["series", "past", "fan", "memory", "promise"],
     coint: ["walks", "gap", "tied", "pull", "found"],

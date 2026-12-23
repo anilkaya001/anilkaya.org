@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 500 308.33" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="30.8" y="26.2" width="465" height="235.9"/></clipPath>
+<marker id="b" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#ffb35a;fill-opacity:.2" d="m30.83 -151.69 0 0 19.37 -.6 19.37 -.84 19.38 -.99 19.37 -1 19.37 -.62 19.38 -.69 19.37 -.75 19.38 -.56 19.37 -.22 19.37 -.17 19.38 -.14 19.37 -.11 19.38 -.09 19.37 -.08 19.37 -.06 19.38 -.05 19.37 -.16 19.38 -.17 19.37 -.15 19.37 -.14 0 -112.13 0 0 -19.37 4.85 -19.37 4.75 -19.38 5.3 -19.37 5.2 -19.38 5.33 -19.37 4.37 -19.37 5.32 -19.38 6.21 -19.37 6.57 -19.38 6.08 -19.37 5.4 -19.37 6.83 -19.38 7.09 -19.37 7.02 -19.38 6.64 -19.37 7.07 -19.37 7.16 -19.38 6.95 -19.37 6.52 -19.37 5.06z"/></marker>
+<marker id="c" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#8dbbff;fill-opacity:.2" d="m30.83 -151.69 0 0 19.37 -1.77 19.37 3.1 19.38 1.51 19.37 1.07 19.37 5.81 19.38 2.92 19.37 3.59 19.38 6.22 19.37 6.7 19.37 5.35 19.38 7.17 19.37 8.21 19.38 5.21 19.37 6.87 19.37 5.99 19.38 3.74 19.37 5.33 19.38 4.54 19.37 6.59 19.37 6.62 0 -158.45 0 0 -19.37 .39 -19.37 .9 -19.38 1.25 -19.37 -.36 -19.38 .97 -19.37 1.41 -19.37 -1.18 -19.38 .99 -19.37 1.33 -19.38 .76 -19.37 3.84 -19.37 2.61 -19.38 2.85 -19.37 6.83 -19.38 4.3 -19.37 5.99 -19.37 7.79 -19.38 4.68 -19.37 5.64 -19.37 12.69z"/></marker>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m30.8 254h465"/><path d="m30.8 205.3h465"/><path d="m30.8 156.6h465"/><path d="m30.8 108h465"/><path d="m30.8 59.3h465"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="30.825" y="280.251">0</text><text x="108.321" y="280.251">4</text><text x="185.817" y="280.251">8</text><text x="263.313" y="280.251">12</text><text x="340.808" y="280.251">16</text><text x="418.304" y="280.251">20</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="495.8" y="298.865">quarters after the surprise</text><text x="21.825" y="258.568">−2</text><text x="21.825" y="209.884">−1</text><text x="21.825" y="161.2">0</text><text x="21.825" y="112.515">1</text><text x="21.825" y="63.831">2</text></g>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#b)" d="m0 308.3h0"/>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#c)" d="m0 308.3h0"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#9aa1b0;stroke-width:.8;stroke-linecap:round" d="m30.8 156.6h465"/>
+<defs><path id="d" d="m30.8 156.6 19.4 -3.3 19.4 -4.9 19.3 -5.4 19.4 -5.5 19.4 -5.5 19.4 -5.2 19.3 -5.1 19.4 -4.9 19.4 -4.6 19.4 -4.4 19.3 -4.1 19.4 -4 19.4 -3.8 19.4 -3.6 19.3 -3.4 19.4 -3.2 19.4 -3.1 19.4 -2.9 19.3 -2.8 19.4 -2.7"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#ffb35a;stroke-width:14;stroke-linecap:round" xlink:href="#d"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#ffb35a;stroke-width:6.4;stroke-linecap:round" xlink:href="#d"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:2;stroke-linecap:round" xlink:href="#d"/>
+<defs><path id="e" d="m30.8 156.6 19.4 -7 19.4 -1.7 19.3 -2.6 19.4 -3.7 19.4 -.8 19.4 -.7 19.3 -1.7 19.4 1.9 19.4 1.6 19.4 .8 19.3 3.2 19.4 2.3 19.4 2.3 19.4 2.9 19.3 2.2 19.4 2.4 19.4 2.5 19.4 2 19.3 2.1 19.4 1.9"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#8dbbff;stroke-width:14;stroke-linecap:round" xlink:href="#e"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#8dbbff;stroke-width:6.4;stroke-linecap:round" xlink:href="#e"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2;stroke-linecap:round" xlink:href="#e"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m30.8 262.1h465"/>
+<text x="418.304" y="77.544" style="fill:#ffb35a;font-size:12px"> one lag</text>
+<text x="418.304" y="169.852" style="fill:#8dbbff;font-size:12px"> six lags</text>
+<text x="30.825" y="14.704" style="fill:#a4a9b4;font-size:12px">price level, %</text>
+</svg>

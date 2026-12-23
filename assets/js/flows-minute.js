@@ -441,6 +441,7 @@
     const all = S.plate.beats, b = all[Math.max(0, Math.min(all.length, S.n || 1) - 1)];
     beat(b, "cut");
     S.light.draw(1e6, false);
+    S.moving = false;
   }
   let sized = 0;
   const onSize = () => { clearTimeout(sized); sized = setTimeout(resize, 120); };

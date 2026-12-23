@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 500 308.33" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="46.1" y="26.2" width="447.6" height="235.9"/></clipPath>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m46.1 207.4h447.6"/><path d="m46.1 150.5h447.6"/><path d="m46.1 93.7h447.6"/><path d="m46.1 36.9h447.6"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="66.422" y="280.251">1970</text><text x="169.444" y="280.251">1980</text><text x="272.465" y="280.251">1990</text><text x="375.487" y="280.251">2000</text><text x="478.509" y="280.251">2010</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="493.704" y="298.865">quarter</text><text x="37.075" y="211.92">−300</text><text x="37.075" y="155.108">−200</text><text x="37.075" y="98.295">−100</text><text x="37.075" y="41.483">0</text></g>
+<path clip-path="url(#a)" style="fill:none;stroke:#9aa1b0;stroke-width:.8;stroke-linecap:round" d="m46.1 36.9h447.6"/>
+<defs><path id="b" d="m66.4 40.1 2.6 34.7 2.6 7.4 2.5 -33 2.6 81.2 5.2 20.6 2.6 -1.1 2.5 -.5 2.6 1.3 2.6 -2.5 2.6 .7 2.5 -.5 2.6 -.1 2.6 -1 2.6 2.6 2.5 -13.1 2.6 -2.6 2.6 -13.5 2.6 -6.9 2.5 -11.2 2.6 1.7 2.6 2.2 2.6 5.3 2.5 24.5 2.6 -1.1 2.6 -4 2.6 1.4 2.5 .4 2.6 -.2 2.6 2.2 2.6 -6.2 2.5 -1.3 2.6 9.7 2.6 -3.3 2.6 1.9 2.5 -3.6 2.6 -7.9 2.6 4.1 2.6 -2.6 2.5 1.1 2.6 -33.1 2.6 13.9 2.6 -9.7 2.5 153.4 2.6 -36.7 2.6 25.3 2.6 -34 2.5 -37.3 2.6 -2.9 2.6 -7.2 2.6 -.6 2.6 -5.5 2.5 4.7 2.6 6.4 2.6 9.5 2.6 10.2 2.5 3.4 2.6 -.2 2.6 .4 2.6 4.5 2.5 1.2 5.2 1.6 2.6 .1 2.5 -.7 2.6 -.3 2.6 .8 2.6 2.7 2.5 -.7 2.6 0 2.6 -1 2.6 -1.6 2.5 -.9 2.6 .7 2.6 .5 2.6 1 2.5 -.4 2.6 1.4 2.6 -1.2 5.1 -.8 2.6 -1.2 2.6 -2.1 2.6 .9 2.5 -.8 2.6 1.4 2.6 1.6 2.6 -.8 2.5 -.3 2.6 .4 2.6 -.1 2.6 7 2.5 1.1 2.6 1.4 2.6 -2 2.6 .1 2.5 -1.4 2.6 1 2.6 -.2 2.6 0 2.6 -.9 2.5 .6 2.6 0 2.6 .4 2.6 -1.6 2.5 .4 2.6 -.1 2.6 .1 2.6 -1.3 2.5 0 2.6 .5 5.2 -.1 2.5 -.6 2.6 -.4 2.6 1.1 2.6 1.3 5.1 -2.1 2.6 .4 2.6 -1.3 2.5 -2.7 2.6 .4 2.6 -1.9 2.6 0 2.5 5.9 2.6 4 2.6 -1.1 2.6 5.3 2.5 3 2.6 3.9 2.6 1.6 2.6 -.3 2.5 -3.6 2.6 1.2 2.6 2.7 5.1 2.2 2.6 .1 2.6 -.3 2.6 .5 2.5 0 2.6 .2 2.6 -.1 2.6 -.6 2.6 -.4 2.5 .2 2.6 -.3 2.6 0 5.1 .2 2.6 3.2 2.6 1.7 2.6 15.6 2.5 7.4 2.6 3.8 2.6 .6 2.6 .1"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#8dbbff;stroke-width:14;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#8dbbff;stroke-width:6.4;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2;stroke-linecap:round" xlink:href="#b"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m46.1 262.1h447.6"/>
+<text x="46.075" y="14.704" style="fill:#a4a9b4;font-size:12px">score of the rate, squared points</text>
+</svg>

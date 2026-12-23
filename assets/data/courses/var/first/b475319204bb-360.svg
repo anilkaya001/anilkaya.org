@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 360 236" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="32.2" y="26.2" width="323.6" height="163.6"/></clipPath>
+</defs>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:2,3.3;stroke:#9aa1b0;stroke-width:2" d="m150.6 189.8v-163.6"/>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m32.2 189.8h323.6"/><path d="m32.2 157.1h323.6"/><path d="m32.2 124.4h323.6"/><path d="m32.2 91.6h323.6"/><path d="m32.2 58.9h323.6"/><path d="m32.2 26.2h323.6"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="63.831" y="207.918">0</text><text x="107.221" y="207.918">1</text><text x="150.61" y="207.918">2</text><text x="194" y="207.918">3</text><text x="237.39" y="207.918">4</text><text x="280.779" y="207.918">5</text><text x="324.169" y="207.918">6</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="355.8" y="226.532">lags chosen; the dotted line is the truth</text><text x="23.2" y="194.359">0.0</text><text x="23.2" y="161.639">0.2</text><text x="23.2" y="128.919">0.4</text><text x="23.2" y="96.199">0.6</text><text x="23.2" y="63.479">0.8</text><text x="23.2" y="30.759">1.0</text></g>
+<g clip-path="url(#a)" style="fill:#8dbbff;fill-opacity:.13"><path d="m46.9 189.8h16.5h0h-16.5z"/><path d="m90.3 189.8h16.5v-4.1h-16.5z"/><path d="m133.7 189.8h16.5v-139.9h-16.5z"/><path d="m177.1 189.8h16.5v-9.8h-16.5z"/><path d="m220.5 189.8h16.5v-4.1h-16.5z"/><path d="m263.9 189.8h16.4v-4.9h-16.4z"/><path d="m307.2 189.8h16.5v-.8h-16.5z"/></g>
+<g clip-path="url(#a)" style="fill:#ffb35a;fill-opacity:.13"><path d="m64.3 189.8h16.5h0h-16.5z"/><path d="m107.7 189.8h16.4v-61.3h-16.4z"/><path d="m151 189.8h16.5v-101.4h-16.5z"/><path d="m194.4 189.8h16.5v-.8h-16.5z"/><path d="m237.8 189.8h16.5h0h-16.5z"/><path d="m281.2 189.8h16.5h0h-16.5z"/><path d="m324.6 189.8h16.5h0h-16.5z"/></g>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:7" d="m46.9 189.8h16.5"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:1.8" d="m46.9 189.8h16.5"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:7" d="m90.3 185.7h16.5"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:1.8" d="m90.3 185.7h16.5"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:7" d="m133.7 49.9h16.5"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:1.8" d="m133.7 49.9h16.5"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:7" d="m177.1 180h16.5"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:1.8" d="m177.1 180h16.5"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:7" d="m220.5 185.7h16.5"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:1.8" d="m220.5 185.7h16.5"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:7" d="m263.9 184.9h16.4"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:1.8" d="m263.9 184.9h16.4"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:7" d="m307.2 189h16.5"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:1.8" d="m307.2 189h16.5"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m64.3 189.8h16.5"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m64.3 189.8h16.5"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m107.7 128.5h16.4"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m107.7 128.5h16.4"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m151 88.4h16.5"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m151 88.4h16.5"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m194.4 189h16.5"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m194.4 189h16.5"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m237.8 189.8h16.5"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m237.8 189.8h16.5"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m281.2 189.8h16.5"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m281.2 189.8h16.5"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:7" d="m324.6 189.8h16.5"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.8" d="m324.6 189.8h16.5"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m32.2 189.8h323.6"/>
+<text x="32.2" y="14.704" style="fill:#a4a9b4;font-size:12px">share of records</text>
+</svg>
