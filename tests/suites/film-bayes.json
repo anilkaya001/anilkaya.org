@@ -1,0 +1,1 @@
+{"name": "film-bayes", "class": "N", "group": "shard", "timing": false, "medianS": 14, "shard": 1, "command": "node film-bayes.mjs", "files": ["film-bayes.mjs"], "covers": ["assets/js/films/bayes.js","assets/js/light.js","tests/fixtures-film-bayes.json","tests/gen-films-bayes-implied-fixtures.py","tests/gen-films-c-fixtures.py"]}

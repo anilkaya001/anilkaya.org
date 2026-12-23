@@ -80,6 +80,11 @@ const SOON = `\n;(() => { ${readFileSync(path.join(HERE, "lib/sky-grown.mjs"), "
   window.COURSE_STAGE_POINTS = Object.fromEntries(courses.map((c) => [c.id, Array(c.stages).fill(10)]));
 })();`;
 
+const BARE = {
+  "assets/js/light.js": [[`, ["bayes", "bayesian-econometrics", "Bayesian econometrics"]`, ""]],
+  "lab/index.html": [[/\n *<div class="lb-idea" data-course="bayes"[^\n]*/.exec(readFileSync(path.join(ROOT, "lab/index.html"), "utf8"))[0], ""]],
+};
+
 const browser = await launch();
 async function open(world = "fresh", { size = "d", patch = null, motion = false, api = null, seen = null, extra = null, wait = true, soon = false, forced = false, hold = null } = {}) {
   const [width, height] = SIZES[size] || size, touch = width < 1000;
@@ -103,6 +108,7 @@ async function open(world = "fresh", { size = "d", patch = null, motion = false,
     if (!existsSync(path.join(ROOT, key))) return r.fulfill({ status: 404, body: "" });
     const type = MIME[path.extname(key)] || "application/octet-stream";
     if (hold && hold[key]) { await hold[key]; if (page.isClosed()) return; }
+    if (soon && BARE[key]) return r.fulfill({ status: 200, contentType: type, body: once(readFileSync(path.join(ROOT, key), "utf8"), BARE[key], key) });
     if (soon && key === "assets/js/lab-suite.bundle.js") return r.fulfill({ status: 200, contentType: type, body: readFileSync(path.join(ROOT, key), "utf8") + SOON });
     return patch && patch[key] ? r.fulfill({ status: 200, contentType: type, body: once(readFileSync(path.join(ROOT, key), "utf8"), patch[key], key) }) : r.fulfill({ status: 200, contentType: type, path: path.join(ROOT, key) });
   });
@@ -618,8 +624,8 @@ const CHECKS = {
     for (const size of sizes) {
       const { page, ctx, errors } = await open("some", { size, patch, soon: true });
       checks += 3;
-      const got = await page.evaluate(() => ({ list: document.querySelector("#skyList").textContent, title: document.querySelector("#coursesTitle").textContent, cards: document.querySelectorAll("#labGrid .lb-idea").length, stills: [...document.querySelectorAll("#labGrid .lb-idea")].filter((c) => c.querySelector(".sky-still, [data-film='on']")).length, lessons: document.querySelector("#figLessons").textContent, lit: document.querySelector("#figSkills").textContent, stops: document.querySelectorAll(".sky-s-i").length, plays: [...document.querySelectorAll("#labGrid .lb-idea")].every((c) => !!c.querySelector("[data-play]") === window.Light.ideas.some((i) => i.id === c.dataset.course)) }));
-      const want = { list: `All ${skills.length} skills`, title: `${COUNT[courses.length]} ideas`, cards: courses.length, stills: courses.length, lessons: `${doneIn("some")} of ${lessons}`, lit: `5 of ${skills.length}`, stops: skills.length, plays: true };
+      const got = await page.evaluate(() => ({ list: document.querySelector("#skyList").textContent, title: document.querySelector("#coursesTitle").textContent, cards: document.querySelectorAll("#labGrid .lb-idea").length, stills: [...document.querySelectorAll("#labGrid .lb-idea")].filter((c) => c.querySelector(".sky-still, [data-film='on']")).length, lessons: document.querySelector("#figLessons").textContent, lit: document.querySelector("#figSkills").textContent, stops: document.querySelectorAll(".sky-s-i").length, plays: [...document.querySelectorAll("#labGrid .lb-idea")].every((c) => !!c.querySelector("[data-play]") === window.Light.ideas.some((i) => i.id === c.dataset.course)), bare: [...document.querySelectorAll("#labGrid .lb-idea")].filter((c) => !c.querySelector("[data-play]")).map((c) => c.dataset.course).join() }));
+      const want = { list: `All ${skills.length} skills`, title: `${COUNT[courses.length]} ideas`, cards: courses.length, stills: courses.length, lessons: `${doneIn("some")} of ${lessons}`, lit: `5 of ${skills.length}`, stops: skills.length, plays: true, bare: "bayes" };
       if (JSON.stringify(got) !== JSON.stringify(want)) out.push(`${size}: the page counts what the catalogue gives: ${JSON.stringify(got)}`);
       out.push(...(await page.evaluate(ROOM, size === "s" ? 11 : 14)).map((f) => `${size} grown: ${f}`));
       for (const id of [...Object.keys(NEW), "ols"]) {

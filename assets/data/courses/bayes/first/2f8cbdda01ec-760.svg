@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 760 468.67" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="39.8" y="26.2" width="716" height="392.7"/></clipPath>
+</defs>
+<g transform="translate(61.809 436.985)" style="fill:#a4a9b4"><text><tspan x="0 7.635" y="-.172" style="font-size:12px">10</tspan><tspan x="15.384" y="-4.766" style="font-size:8.4px">0</tspan></text></g>
+<g transform="translate(154.793 436.985)" style="fill:#a4a9b4"><text><tspan x="0 7.635" y="-.281" style="font-size:12px">10</tspan><tspan x="15.384" y="-4.875" style="font-size:8.4px">1</tspan></text></g>
+<g transform="translate(247.777 436.985)" style="fill:#a4a9b4"><text><tspan x="0 7.635" y="-.172" style="font-size:12px">10</tspan><tspan x="15.384" y="-4.766" style="font-size:8.4px">2</tspan></text></g>
+<g transform="translate(340.761 436.985)" style="fill:#a4a9b4"><text><tspan x="0 7.635" y="-.172" style="font-size:12px">10</tspan><tspan x="15.384" y="-4.766" style="font-size:8.4px">3</tspan></text></g>
+<g transform="translate(433.744 436.985)" style="fill:#a4a9b4"><text><tspan x="0 7.635" y="-.281" style="font-size:12px">10</tspan><tspan x="15.384" y="-4.875" style="font-size:8.4px">4</tspan></text></g>
+<g transform="translate(526.728 436.985)" style="fill:#a4a9b4"><text><tspan x="0 7.635" y="-.281" style="font-size:12px">10</tspan><tspan x="15.384" y="-4.875" style="font-size:8.4px">5</tspan></text></g>
+<g transform="translate(619.712 436.985)" style="fill:#a4a9b4"><text><tspan x="0 7.635" y="-.172" style="font-size:12px">10</tspan><tspan x="15.384" y="-4.766" style="font-size:8.4px">6</tspan></text></g>
+<g transform="translate(712.696 436.985)" style="fill:#a4a9b4"><text><tspan x="0 7.635" y="-.281" style="font-size:12px">10</tspan><tspan x="15.384" y="-4.875" style="font-size:8.4px">7</tspan></text></g>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m39.8 401.2h716"/><path d="m39.8 311.4h716"/><path d="m39.8 221.6h716"/><path d="m39.8 131.8h716"/><path d="m39.8 42h716"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="755.8" y="455.599">width of the prior, g</text><text x="30.825" y="405.808">0.00</text><text x="30.825" y="316.005">0.25</text><text x="30.825" y="226.203">0.50</text><text x="30.825" y="136.401">0.75</text><text x="30.825" y="46.599">1.00</text></g>
+<defs><path id="b" d="m72.4 185.4 11 -6.9 11 -8 11.1 -8.6 11 -8.6 11 -8.1 11.1 -7.2 11 -6.1 11 -4.8 11.1 -3.6 11 -2.4 11 -1.4 11.1 -.5 11 .3 11 1.1 11 1.8 11.1 2.4 11 3.1 11 3.6 11.1 4.3 11 4.8 11 5.5 11.1 6.1 11 6.6 11 7.3 11.1 7.9 11 8.4 11 8.9 11.1 9.4 11 9.7 11 10.2 11.1 10.3 11 10.5 11 10.6 11.1 10.5 11 10.3 11 10.2 11.1 9.8 11 9.4 11 8.9 11 8.5 11.1 8 11 7.3 11 6.9 11.1 6.3 11 5.7 11 5.2 11.1 4.8 11 4.2 11 3.9 11.1 3.4 11 3.1 11 2.7 11.1 2.4 11 2.2 11 1.9 11.1 1.7 11 1.4 11 1.3 11.1 1.2"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#8dbbff;stroke-width:14;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#8dbbff;stroke-width:6.4;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2;stroke-linecap:round" xlink:href="#b"/>
+<defs><path id="c" d="m72.4 89.8 11 -11.5 11 -9.5 11.1 -7.5 11 -5.5 11 -3.9 11.1 -2.7 11 -1.8 11 -1.1 11.1 -.8 11 -.6 11 -.3 11.1 -.3 11 -.1 11 -.1 11 -.1 11.1 .1 11 0 11 .1 11.1 0 11 .2 11 .1 11.1 .2 11 .1 11 .2 11.1 .3 11 .2 11 .2 11.1 .3 11 .3 11 .3 11.1 .3 11 .3 11 .3 11.1 .3 11 .3 11 .3 11.1 .3 11 .3 11 .3 11 .2 11.1 .3 11 .2 11 .2 11.1 .2 11 .2 11 .1 11.1 .2 11 .1 11 .1 11.1 .1 11 .1 11 .1 11.1 0 11 .1 11 .1 11.1 0 11 .1 11 0 11.1 0"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#f3f5f9;stroke-width:14;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#f3f5f9;stroke-width:6.4;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#f3f5f9;stroke-width:2;stroke-linecap:round" xlink:href="#c"/>
+<defs><path id="d" d="m72.4 217.2 11 6.4 11 7.1 11.1 7.8 11 8.2 11 8.6 11.1 8.7 11 8.6 11 8.5 11.1 8.2 11 7.7 11 7.2 11.1 6.7 11 6.2 11 5.6 11 5.1 11.1 4.7 11 4.2 11 3.8 11.1 3.5 11 3.2 11 3 11.1 2.7 11 2.5 11 2.3 11.1 2.2 11 2 11 2 11.1 1.8 11 1.8 11 1.7 11.1 1.6 11 1.6 11 1.4 11.1 1.5 11 1.3 11 1.3 11.1 1.2 11 1.2 11 1 11 1 11.1 .9 11 .9 11 .8 11.1 .7 11 .6 11 .6 11.1 .5 11 .5 11 .4 11.1 .4 11 .3 11 .3 11.1 .2 11 .3 11 .2 11.1 .2 11 .1 11 .2 11.1 .1"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#ffb35a;stroke-width:14;stroke-linecap:round" xlink:href="#d"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#ffb35a;stroke-width:6.4;stroke-linecap:round" xlink:href="#d"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:2;stroke-linecap:round" xlink:href="#d"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:7.4,3.2;stroke:#9aa1b0;stroke-width:2" d="m72.4 237.4 11 6.4 11 7.4 11.1 8 11 8.5 11 8.8 11.1 8.9 11 8.7 11 8.6 11.1 8.3 11 7.9 11 7.4 11.1 7 11 6.5 11 5.9 11 5.5 11.1 4.9 11 4.5 11 4 11.1 3.7 11 3.2 11 3 11.1 2.6 11 2.3 11 2.2 11.1 1.9 11 1.7 11 1.5 11.1 1.4 11 1.3 11 1.1 11.1 1.1 11 .9 11 .9 11.1 .7 11 .8 11 .6 11.1 .6 11 .6 11 .5 11 .4 11.1 .4 11 .4 11 .3 11.1 .3 11 .2 11 .3 11.1 .2 11 .2 11 .1 11.1 .2 11 .1 11 .1 11.1 .1 11 .1 11 .1 11.1 .1 11 0 11 .1 11.1 0"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:2,3.3;stroke:#9aa1b0;stroke-width:2" d="m72.4 245.1 11 5.8 11 6.5 11.1 7.2 11 7.7 11 8 11.1 8.3 11 8.4 11 8.4 11.1 8.1 11 7.8 11 7.4 11.1 6.9 11 6.5 11 5.9 11 5.5 11.1 5 11 4.5 11 4 11.1 3.7 11 3.3 11 2.9 11.1 2.6 11 2.3 11 2.1 11.1 1.9 11 1.6 11 1.5 11.1 1.3 11 1.2 11 1.1 11.1 .9 11 .8 11 .8 11.1 .7 11 .6 11 .5 11.1 .5 11 .5 11 .4 11 .3 11.1 .3 11 .3 11 .3 11.1 .2 11 .2 11 .2 11.1 .1 11 .2 11 .1 11.1 .1 11 .1 11 .1 11.1 0 11 .1 11 .1 11.1 0 11 0 11 .1 11.1 0"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#9aa1b0;stroke-width:.8;stroke-linecap:round" d="m230.3 418.9v-392.7"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m39.8 418.9h716"/>
+<text x="39.825" y="14.704" style="fill:#a4a9b4;font-size:12px">chance to belong in the regression</text>
+</svg>
