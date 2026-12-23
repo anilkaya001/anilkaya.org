@@ -281,6 +281,7 @@
     .qb-rail > i { corner-shape: round; border-radius: 50%; }
     .qb-g .qb-row { corner-shape: superellipse(1.6); border-radius: 10.4px; }
     .qb-g.is-chips .qb-row > .ui-logo, .qb-g.is-chips .qb-row > .qb-tile, .qb-g.is-chips .qb-row > .nn-app { corner-shape: superellipse(1.6); border-radius: 7.8px; }
+    .qb-new i { corner-shape: round; border-radius: 50%; }
     @media (max-width: 767.98px) {
       .qb-send { corner-shape: superellipse(1.25); border-radius: 1298.7px / 999px; }
       .qb-ch { corner-shape: superellipse(1.6); border-radius: 14.3px; }
@@ -327,6 +328,7 @@
     .orc-band-c { corner-shape: superellipse(1.25); border-radius: 1298.7px / 999px; }
     .orc-restore { corner-shape: superellipse(1.25); border-radius: 1298.7px / 999px; }
     .lv-b i { corner-shape: round; border-radius: 50%; }
+    .sq-f i { corner-shape: round; border-radius: 50%; }
     .dy-k i { corner-shape: round; border-radius: 50%; }
     .dy-k.is-year i { corner-shape: round; border-radius: 0px; }
     .dy-k.is-jaw i { corner-shape: round; border-radius: 0px; }
@@ -464,6 +466,8 @@
     .wf .wf-rb, .wf-dlg .wf-rb { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
     .wf .wf-nn { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
     .qv-c:focus-visible { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell, 6px); }
+    .sq-more { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl, 8px); }
+    .sq-name { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl, 8px); }
     .dy-near { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
     &.flows-body[data-lux="1"] .ui-card, &.flows-body[data-lux="1"] .ft-rail, &.flows-body[data-lux="1"] .ft-gchart, &.flows-body[data-lux="1"] .ft-strip, &.flows-body[data-lux="1"] .f2-pane, &.flows-body[data-lux="1"] .mv-panel, &.flows-body[data-lux="1"] .pl-panel, &.flows-body[data-lux="1"] .rt-panel, &.flows-body[data-lux="1"] .ffx-panel, &.flows-body[data-lux="1"] .ffx-ib-panel, &.flows-body[data-lux="1"] .fv2-destination { corner-shape: superellipse(1.6); border-radius: var(--lx-r); }
     &.flows-body[data-lux="1"] .ui-card::before, &.flows-body[data-lux="1"] .ft-gchart::before, &.flows-body[data-lux="1"] .ft-rail::before, &.flows-body[data-lux="1"] .hm-kpi::before { corner-shape: inherit; border-radius: inherit; }
@@ -537,6 +541,7 @@
     &.flows-body[data-lux="1"] .hx-stat::before { corner-shape: round; border-radius: 50%; }
     &.flows-body[data-lux="1"] .hm-stage[data-bento] .hm-kpi { corner-shape: superellipse(1.6); border-radius: var(--lx-r); }
     &.flows-body[data-lux="1"] .hm-stage[data-bento] > .hm-verdict { corner-shape: superellipse(1.6); border-radius: var(--lx-r); }
+    .hm-stand i { corner-shape: round; border-radius: 50%; }
     &.flows-body[data-lux="1"] .hm-stage[data-bento] .hm-more { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
     &.flows-body[data-lux="1"] .hm-live > i { corner-shape: round; border-radius: 50%; }
     &.flows-body[data-lux="1"] .hx-n:focus-visible { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
@@ -1093,6 +1098,7 @@
     .qb-rail > i { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
     .qb-g .qb-row { border-radius: 7.2576px; --g2-k: initial; --g2-f: initial; }
     .qb-g.is-chips .qb-row > .ui-logo, .qb-g.is-chips .qb-row > .qb-tile, .qb-g.is-chips .qb-row > .nn-app { border-radius: 5.4432px; --g2-k: initial; --g2-f: initial; }
+    .qb-new i { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
     @media (max-width: 767.98px) {
       .qb-send { border-radius: min(24.6858px, 43.1569%) / min(18.9891px, 43.1569%); --g2-k: var(--g2-p4400); --g2-f: -2px; }
       .qb-ch { border-radius: 9.9793px; --g2-k: initial; --g2-f: initial; }
@@ -1180,6 +1186,8 @@
       .orc-pill, .orc-toast { border-radius: min(24.6858px, 43.1569%) / min(18.9891px, 43.1569%); --g2-k: var(--g2-p4400); --g2-f: -2px; }
     }
     .lv-b i { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
+    .sq-f i { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
+    .sq-a:focus-visible, .sq-more:focus-visible, .sq-name:focus-visible { --g2-o: 2px; }
     .dy-k i { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
     .dy-k.is-year i { border-radius: 0px; --g2-k: initial; --g2-f: initial; }
     .dy-k.is-jaw i { border-radius: 0px; --g2-k: initial; --g2-f: initial; }
@@ -1342,6 +1350,8 @@
     .wf .wf-rb, .wf-dlg .wf-rb { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
     .wf .wf-nn { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
     .qv-c:focus-visible { border-radius: var(--lx-r-cell, 6px); --g2-k: initial; --g2-f: initial; }
+    .sq-more { border-radius: var(--lx-r-ctl, 8px); --g2-k: initial; --g2-f: initial; }
+    .sq-name { border-radius: var(--lx-r-ctl, 8px); --g2-k: initial; --g2-f: initial; }
     .dy-near { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .ui-card, &.flows-body[data-lux="1"] .ft-rail, &.flows-body[data-lux="1"] .ft-gchart, &.flows-body[data-lux="1"] .ft-strip, &.flows-body[data-lux="1"] .f2-pane, &.flows-body[data-lux="1"] .mv-panel, &.flows-body[data-lux="1"] .pl-panel, &.flows-body[data-lux="1"] .rt-panel, &.flows-body[data-lux="1"] .ffx-panel, &.flows-body[data-lux="1"] .ffx-ib-panel, &.flows-body[data-lux="1"] .fv2-destination { border-radius: var(--lx-r); --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .ui-card::before, &.flows-body[data-lux="1"] .ft-gchart::before, &.flows-body[data-lux="1"] .ft-rail::before, &.flows-body[data-lux="1"] .hm-kpi::before { border-radius: inherit; --g2-k: initial; --g2-f: initial; }
@@ -1415,6 +1425,7 @@
     &.flows-body[data-lux="1"] .hx-stat::before { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .hm-stage[data-bento] .hm-kpi { border-radius: var(--lx-r); --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .hm-stage[data-bento] > .hm-verdict { border-radius: var(--lx-r); --g2-k: initial; --g2-f: initial; }
+    .hm-stand i { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .hm-stage[data-bento] .hm-more { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .hm-live > i { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .hx-n:focus-visible { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }

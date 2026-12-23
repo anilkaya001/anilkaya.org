@@ -121,6 +121,7 @@ export async function open(secret, memberId, version, iv, ct) {
 
 export const VAULTS = Object.freeze({
   books: Object.freeze({ label: "flows-member-state/v1/books|", bytes: 49136, chars: 65536 }),
+  asks: Object.freeze({ label: "flows-member-state/v1/asks|", bytes: 15344, chars: 20480 }),
 });
 
 async function vaultKey(vault, secret, memberId) {

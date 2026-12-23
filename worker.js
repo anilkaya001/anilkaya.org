@@ -62,7 +62,7 @@ import { flowsPayoffsRows } from "./server/routes/flows-payoffs.js";
 import { flowsSkyRows } from "./server/routes/flows-sky.js";
 import { flowsFallRows } from "./server/routes/flows-fall.js";
 import { flowsHeadlinesRows } from "./server/routes/flows-headlines.js";
-import { flowsPushRows } from "./server/routes/flows-push.js";
+import { flowsPushRows, pushAsks, pushReady } from "./server/routes/flows-push.js";
 import { fallDayTick, readFallDayDoc, readFallDays, readFallRepeat } from "./server/fall-day.js";
 import { fallOutTick, readFallRecord, withOutcomes } from "./server/fall-out.js";
 import { fallDayDue } from "./shared/flows-fall-day.js";
@@ -72,6 +72,8 @@ import { FX_PAIRS } from "./shared/flows-macro.js";
 import { flowsMeRows, memberGate } from "./server/routes/flows-me.js";
 import { flowsBookRows } from "./server/routes/flows-book.js";
 import { BOOK_VAULT } from "./server/books.js";
+import { flowsAskRows } from "./server/routes/flows-asks.js";
+import { ASK_BOOK, askTick } from "./server/asks.js";
 import { createMemberStore } from "./server/member-store.js";
 import { flowsDispatchRows } from "./server/routes/flows-dispatch.js";
 import { flowsPipelineRows } from "./server/routes/flows-pipeline.js";
@@ -336,6 +338,15 @@ const MEMBER_STATE_SCHEMA_SQL = Object.freeze([
     "iv TEXT NOT NULL CHECK (typeof(iv) = 'text' AND length(iv) = 16 AND iv NOT GLOB '*[^A-Za-z0-9_-]*'), " +
     "ct TEXT NOT NULL CHECK (typeof(ct) = 'text' AND length(ct) = 65536 AND ct NOT GLOB '*[^A-Za-z0-9_-]*'), " +
     "ver INTEGER NOT NULL CHECK (typeof(ver) = 'integer' AND ver >= 1), " +
+    "updated_ms INTEGER NOT NULL " +
+    ")",
+  "CREATE TABLE IF NOT EXISTS member_asks ( " +
+    "member_id TEXT PRIMARY KEY NOT NULL CHECK (length(member_id) BETWEEN 3 AND 32 AND member_id NOT GLOB '*[^a-z0-9_.-]*'), " +
+    "kid INTEGER NOT NULL CHECK (typeof(kid) = 'integer' AND kid BETWEEN 0 AND 4294967295), " +
+    "iv TEXT NOT NULL CHECK (typeof(iv) = 'text' AND length(iv) = 16 AND iv NOT GLOB '*[^A-Za-z0-9_-]*'), " +
+    "ct TEXT NOT NULL CHECK (typeof(ct) = 'text' AND length(ct) = 20480 AND ct NOT GLOB '*[^A-Za-z0-9_-]*'), " +
+    "ver INTEGER NOT NULL CHECK (typeof(ver) = 'integer' AND ver >= 1), " +
+    "session TEXT CHECK (session IS NULL OR (length(session) = 10 AND session NOT GLOB '*[^0-9-]*')), " +
     "updated_ms INTEGER NOT NULL " +
     ")",
 ]);
@@ -3673,6 +3684,7 @@ flowsFallRows({ ensureFlowsTables, readRepeat: readFallRepeat, readDays: readFal
 flowsPushRows({ isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
 flowsMeRows({ store: MEMBER_STORE, flowsStore: FLOWS_STORE, readLiveRows: FLOWS_LIVE.readLiveRows, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
 flowsBookRows({ gate: memberGate((env, username) => rtIsOwner(rtSwitches(env), username)), vault: BOOK_VAULT, store: MEMBER_STORE, flowsStore: FLOWS_STORE }),
+flowsAskRows({ gate: memberGate((env, username) => rtIsOwner(rtSwitches(env), username)), book: ASK_BOOK, store: MEMBER_STORE, flowsStore: FLOWS_STORE, pushReady: (env, username) => pushReady(env, username, rtIsOwner(rtSwitches(env), username)) }),
 flowsMacroRows({ readServed, passthrough, macroOn, macroLiveOn, serveCachedVendorRead, vendorGate, buildNow: buildMacroNow, nightlyFreshHeaders, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
 flowsIdentityRows({ readFlowsPayload, storeGone }),
 flowsOddsRows({ readWithFirst: (env, key, family) => FLOWS_STORE.readWithFirst(env, key, family), storeGone }),
@@ -4486,6 +4498,11 @@ export default {
       await ensureFlowsTables(env);
       return FLOWS_LIVE.precloseTick(env, at);
     })());
+
+    guard("flows standing questions failed", askTick(env, at, {
+      store: MEMBER_STORE, flowsStore: FLOWS_STORE,
+      send: (member, message) => (pushReady(env, member, rtIsOwner(rtSwitches(env), member)) ? pushAsks(env, member, message) : false),
+    }));
 
     guard("flows nightly dispatch failed", (async () => {
       await ensureFlowsTables(env);

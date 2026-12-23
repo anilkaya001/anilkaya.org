@@ -144,6 +144,9 @@
       const r = await call("DELETE", "/api/me/state");
       if (!r.ok) return r.status === 401 ? { ok: false, text: TEXT.ended } : { ok: false, text: TEXT.notDeleted, retry: true };
       device.clear(S.member);
+      if (window.IEWTStorage.clearFlowsAsks) window.IEWTStorage.clearFlowsAsks(S.member);
+      document.cookie = "fn_asks=; Path=/flows; Max-Age=0; SameSite=Lax";
+      if (window.FlowsUI.standing) window.FlowsUI.standing.load(true);
       S.names = [];
       await pull();
       S.names = S.mode === "server" ? [] : device.read(S.member);
@@ -451,7 +454,8 @@
         say(TEXT.deleted);
         f.focus();
       }, "fm-danger");
-      del.replaceChildren(h("p", { class: "fm-note" }, TEXT.deleteAsk), h("p", { class: "fm-note" }, TEXT.deleteKeep), h("p", { class: "fm-note" }, TEXT.deleteOther), h("div", { class: "fm-actions" }, yes, keep));
+      const also = [document.querySelector('a[href="/flows/book/"]') ? "books" : null, document.querySelector('i[data-defer="standing"]') ? "standing questions" : null].filter(Boolean).join(" and ");
+      del.replaceChildren(h("p", { class: "fm-note" }, TEXT.deleteAsk), ...(also ? [h("p", { class: "fm-note" }, "The " + also + " in your account go too.")] : []), h("p", { class: "fm-note" }, TEXT.deleteKeep), h("p", { class: "fm-note" }, TEXT.deleteOther), h("div", { class: "fm-actions" }, yes, keep));
       del.dataset.state = "ask";
       keep.focus();
     };

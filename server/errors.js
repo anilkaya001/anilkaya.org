@@ -96,6 +96,8 @@ export const ERRORS = Object.freeze({
   export_held: entry(403, "This page's export is held pending a licence review"),
   export_limit: entry(429, "The export limit is spent; the next export frees as the oldest ages past 24 hours"),
   exports_off: entry(404, "Exports are off"),
+  asks_off: entry(404, "Standing questions are off"),
+  invalid_asks: entry(400, "The questions are not valid"),
   invalid_export: entry(400, "Choose a page and a format from the lists"),
   invalid_precondition: entry(400, "If-Match must be the version the server sent"),
   invalid_watchlist: entry(400, "The watchlist is not valid"),

@@ -94,6 +94,26 @@ The names a reader holds go to the pack and the account copy, in the body of a r
 
 Another page keeps a structure in the open book through one call, `FlowsUI.bookPut.put({ t, legs, e, n })`: `legs` as the options engine writes them (`side` 1 or -1, `qty`, `type` `C`, `P` or `S`, `k`, `expiry`), `e` the price of one structure (a credit is negative) or null, `n` how many. `FlowsUI.bookPut.button(get)` is the button around it. `bookShell` in `shared/flows-book-shell.js` adds the script and the three files it loads on a press to the pages on `BOOK_ENTRY_PAGES`; a page joins by adding its slug there.
 
+## Standing questions
+
+A standing question is one printed rule of the Screener that the site answers again after every close (`FLOWS_ASKS`: `on`, `owner`, anything else off). The code is `shared/flows-standing.js`, `server/asks.js`, `server/routes/flows-asks.js`, `server/member-store.js` and `assets/js/flows-standing.js`. What stands is the rule and never the sentence it was typed as.
+
+Where the questions live follows the list: in the account while `MEMBER_STATE_KEY` is set and the member has not chosen this device only, otherwise in `IEWTStorage` on the device, where the same leaf answers them.
+
+| Table | Row | Holds |
+|---|---|---|
+| `member_asks` | one a member (`member_id`) | the sealed document (`kid`, `iv`, `ct`), its version `ver`, `session` (the last session answered, the one value in the clear, so that the night's pass reads only the rows behind it), `updated_ms` |
+
+The document is at most eight rules of 160 characters, a name of 32 for each, and for each rule the names that met it with the days since they entered. It is sealed whole with AES-256-GCM under a key derived from `MEMBER_STATE_KEY` for the purpose `flows-member-state/v1/asks|` and padded to 15,344 bytes, so none and eight store the same 20,480 characters. The re-sealing after a change of key covers it, `sealsLeft` counts it, and the nightly says that the old key can go only when no list, book or set of questions is left under it. `DELETE /api/me/state` deletes the row.
+
+| Route | Method | Notes |
+|---|---|---|
+| `/api/me/asks` | `GET` | `{ member, mode, reason, version, unreadable, max, names, notify, asks }` and `ETag: "q<version>"`; a read answers what the night has not yet and writes nothing |
+| `/api/me/asks` | `PUT` | `If-Match: "q<version>"` is required (428 without, 412 when stale); a sentence read in part is `400 invalid_asks` with the words it lost |
+| `/api/me/asks/looked` | `POST` | `{ session }` marks every question as seen, `{ session, q }` one |
+
+The half-hourly housekeeping firing answers the rows still behind the record (`askTick`), 50 at a time over one read of the universe. The nightly writes the universe first and its second table and the partners about an hour later, so the pass waits until all three are of one session, six hours at most, and spends one read of three dates while it waits. A member who asked to be told gets at most one message a night for all their questions. No rule, name or answer goes to an address, a log line, the feed or a model. `tests/flows-standing.mjs`, `tests/flows-standing-render.mjs` and `tests/flows-standing-page-render.mjs` hold that.
+
 ## Disclosures a page may make
 
 - The list is stored encrypted on our server and never sent to the data vendor or to a model.

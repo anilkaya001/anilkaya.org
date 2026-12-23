@@ -403,6 +403,7 @@
     flowsWatchlistPrefix: "iewt:flows-watchlist:v1:",
     flowsBooksPrefix: "iewt:flows-books:v1:",
     skySeenPrefix: "iewt:sky-seen:v1:",
+    flowsAsksPrefix: "iewt:flows-asks:v1:",
     activeOwner: "iewt:activeOwner",
     guideWidth: "iewt:guideW",
     legacyGuideWidth: "iewt:splitW",
@@ -478,12 +479,12 @@
       kind === "projects" ? KEYS.projectsPrefix :
       kind === "flowsWatchlist" ? KEYS.flowsWatchlistPrefix :
       kind === "flowsBooks" ? KEYS.flowsBooksPrefix :
-      kind === "skySeen" ? KEYS.skySeenPrefix : KEYS.syncPrefix;
+      kind === "skySeen" ? KEYS.skySeenPrefix : kind === "flowsAsks" ? KEYS.flowsAsksPrefix : KEYS.syncPrefix;
     return prefix + encodeURIComponent(owner);
   }
 
   const v3Kind = (kind) => ["stableProgress", "skillMastery", "skillOutbox", "preferences", "projects"].includes(kind);
-  const flowsKind = (kind) => kind === "flowsWatchlist" || kind === "flowsBooks";
+  const flowsKind = (kind) => kind === "flowsWatchlist" || kind === "flowsBooks" || kind === "flowsAsks";
   const envelopeVersion = (kind) => flowsKind(kind) || kind === "skySeen" ? 1 : v3Kind(kind) ? 3 : FORMAT_VERSION;
 
   function cleanGeneration(value, fallback = null) {
@@ -695,10 +696,16 @@
     return { done, level };
   }
 
+  function cleanFlowsAsks(value) {
+    const source = plainObject(value) && Array.isArray(value.asks) ? value.asks : [];
+    return { v: 1, asks: source.filter((x) => plainObject(x) && typeof x.q === "string" && x.q.length > 0 && x.q.length <= 160).slice(0, 8) };
+  }
+
   function cleanFor(kind, value) {
     if (kind === "skySeen") return cleanSkySeen(value);
     if (kind === "flowsWatchlist") return cleanFlowsWatchlist(value);
     if (kind === "flowsBooks") return cleanFlowsBooks(value);
+    if (kind === "flowsAsks") return cleanFlowsAsks(value);
     if (kind === "progress") return cleanProgress(value);
     if (kind === "stableProgress") return cleanStableProgress(value);
     if (kind === "gamify") return cleanGamify(value);
@@ -716,6 +723,7 @@
     if (kind === "placement" || kind === "flowsBooks" || kind === "skySeen") return null;
     if (kind === "preferences") return cleanPreferences({});
     if (kind === "flowsWatchlist") return { names: [], at: null };
+    if (kind === "flowsAsks") return { v: 1, asks: [] };
     return { points: 0, streak: 0, last: null };
   }
 
@@ -727,7 +735,7 @@
 
     const legacy = owner === ANONYMOUS && (kind === "progress" || kind === "gamify") ? parseRaw(KEYS[kind]) : null;
     const value = cleanFor(kind, legacy ?? emptyFor(kind));
-    if (kind !== "flowsWatchlist" && kind !== "skySeen") writeScoped(kind, value, owner);
+    if (!flowsKind(kind) && kind !== "skySeen") writeScoped(kind, value, owner);
     return value;
   }
 
@@ -1027,6 +1035,23 @@
     try { return localStorage.getItem(key) === (memory.get(key) ?? null); } catch { return false; }
   }
 
+  function flowsAsks(ownerId) {
+    return readScoped("flowsAsks", flowsOwner(ownerId));
+  }
+
+  function setFlowsAsks(ownerId, value) {
+    return writeScoped("flowsAsks", value, flowsOwner(ownerId));
+  }
+
+  function clearFlowsAsks(ownerId) {
+    removeScoped("flowsAsks", flowsOwner(ownerId));
+  }
+
+  function flowsAsksSaved(ownerId) {
+    const key = scopedKey("flowsAsks", flowsOwner(ownerId));
+    try { return localStorage.getItem(key) === (memory.get(key) ?? null); } catch { return false; }
+  }
+
   function onScoped(kind, ownerId, handler) {
     const key = scopedKey(kind, flowsOwner(ownerId));
     const listener = (event) => { if (event.key === key || event.key === null) handler(); };
@@ -1173,6 +1198,10 @@
     clearFlowsBooks,
     flowsBooksSaved,
     onFlowsBooks,
+    flowsAsks,
+    setFlowsAsks,
+    clearFlowsAsks,
+    flowsAsksSaved,
     placement,
     setPlacement,
     skySeen,

@@ -20,7 +20,7 @@
   const S = {
     rows: [], sel: 0, opening: true, question: false, moved: false, mode: "find", asked: false,
     index: kit.indexNames({ t: [], nm: [] }), names: "idle", q: new Map(), session: null, ahead: [], hz: null, live: null, reads: null,
-    codes: kit.openCodes(decl.dataset.open), recent: kit.readRecent(document.cookie), closes: new Map(), styled: false, cost: 0, peek: null, peekTimer: 0,
+    stands: [], codes: kit.openCodes(decl.dataset.open), recent: kit.readRecent(document.cookie), closes: new Map(), styled: false, cost: 0, peek: null, peekTimer: 0,
   };
 
   const styles = String(decl.dataset.css || "").split(" ").filter(Boolean).map((href) => new Promise((ok) => {
@@ -37,7 +37,7 @@
   dlg.append(foot, status);
   $("fxPalX").before(send);
 
-  const context = () => ({ index: S.index, codes: S.codes, recent: S.recent, subject: subjectOf(), page, picked: document.body.hasAttribute("data-ask-sel") });
+  const context = () => ({ index: S.index, codes: S.codes, recent: S.recent, stands: S.stands, subject: subjectOf(), page, picked: document.body.hasAttribute("data-ask-sel") });
 
   function decode(body) {
     const u = body && body.units, c = body && body.cols;
@@ -113,12 +113,15 @@
     return [h("span", { class: "nn-app", "aria-hidden": "true" }, glyph("neuron-s")), h("span", { class: "qb-m" }, h("span", { class: "qb-tt" }, S.opening ? r.q : "Ask the Neuron"), S.opening ? (picked ? h("span", { class: "qb-s" }, picked) : null) : h("span", { class: "qb-s qb-q" }, r.q))];
   };
 
+  const standCells = (r) => [h("span", { class: "qb-m" }, h("span", { class: "qb-tt" }, r.title), r.fresh ? h("b", { class: "qb-new" }, h("i", { "aria-hidden": "true" }), r.fresh + " new") : r.n === null || r.n === undefined ? null : h("span", { class: "qb-n" }, F.int(r.n)))];
+  const ruleCells = (r) => [tile("sliders"), h("span", { class: "qb-m" }, h("span", { class: "qb-tt" }, "Screen"), h("span", { class: "qb-s qb-q" }, r.q))];
+
   function rowOf(r, i) {
-    const cells = r.kind === "name" ? nameCells(r) : r.kind === "code" ? codeCells(r) : askCells(r);
+    const cells = r.kind === "stand" ? standCells(r) : r.kind === "rule" ? ruleCells(r) : r.kind === "name" ? nameCells(r) : r.kind === "code" ? codeCells(r) : askCells(r);
     return h("li", { role: "presentation" }, h(r.href ? "a" : "div", { class: "qb-row", role: "option", id: "fxPo" + i, href: r.href || null, tabindex: "-1", "data-kind": r.kind, "data-i": i, "aria-selected": String(i === S.sel) }, cells));
   }
 
-  const SECTION = { recent: "Recent", ask: "Ask" };
+  const SECTION = { stand: "Standing", recent: "Recent", ask: "Ask" };
   function openingNodes() {
     const groups = new Map(), subject = subjectOf();
     S.rows.forEach((r, i) => { if (!groups.has(r.sec)) groups.set(r.sec, []); groups.get(r.sec).push([r, i]); });
@@ -149,7 +152,8 @@
   function render(keep) {
     if (!S.styled) return;
     const t0 = performance.now(), key = keep && S.rows[S.sel] ? S.rows[S.sel].key : null;
-    const got = kit.rankBar(input.value, context());
+    const got = kit.rankBar(input.value, context()), rule = got.opening ? null : ruleOf(input.value);
+    if (rule) { if (got.question) got.rows.push(rule); else { got.rows.unshift(rule); got.pick = 0; } }
     S.rows = got.rows;
     S.opening = got.opening;
     S.question = got.question;
@@ -166,6 +170,24 @@
   }
 
   const again = () => { if (dlg.open && S.mode === "find") render(true); };
+
+  const STANDS = Boolean(document.querySelector('i[data-defer="standing"]')), RULISH = /\d|\b(?:under|over|above|below|top|bottom|lowest|highest|cheap|cheapest|rich|richest|gainers|losers|insiders?|gamma|percentile|skew|moves with|report)\b/i;
+  let engine = null;
+  function ruleOf(text) {
+    const said = String(text).trim(), K = window.FlowsUI.screenKit;
+    if (!STANDS || !/\S\s+\S/.test(said) || !RULISH.test(said)) return null;
+    if (!K || !K.standing) { if (!engine) engine = UI.defer("standing-kit", { when: "now" }).then(again); return null; }
+    const r = K.standing.readRule(said.replace(/[?\s]+$/, ""));
+    return r.ok ? { kind: "rule", key: "=" + r.q, t: null, q: r.q, score: 0, href: "/flows/screen/#q=" + encodeURIComponent(r.q) } : null;
+  }
+
+  const seated = (A) => { S.stands = A.state().asks.map((x) => ({ q: x.q, label: x.label, n: x.n, fresh: x.fresh.length, href: A.href(x.q) })); again(); };
+  let heard = null;
+  function stands() {
+    if (!STANDS || (!heard && !/(?:^|;\s*)fn_asks=[1-9]/.test(document.cookie || ""))) return;
+    if (!heard) heard = UI.defer("standing", { when: "now" }).then(() => { const A = window.FlowsUI.standing; if (A) A.on(() => seated(A)); return A || null; });
+    heard.then((A) => { if (A) A.load().then(() => seated(A)); });
+  }
 
   let rowed = false;
   const reader = () => { rowed = true; return UI.defer("bar-read", { when: "now", el: body, label: "The reading" }).then(() => window.FlowsUI.barRow || null); };
@@ -212,6 +234,15 @@
 
   const OWN = "Leave out your own positions; a model may read the question.";
   const codePane = (r) => [h("header", { class: "qb-ph" }, tile(r.glyph), h("div", null, h("b", null, r.title), h("span", null, r.needs ? "Type a name after it" : "Opens at once"))), h("p", { class: "qb-says" }, r.says || ""), h("p", { class: "qb-kc" }, kbd(r.code), h("span", null, "opens it from anywhere"))];
+  const keepAsking = (q) => {
+    const b = h("button", { type: "button", class: "ui-more qb-keep" }, "Keep asking"), said = h("p", { class: "qb-says", role: "status" }, "Asked again after every close, and only the new names are said.");
+    b.addEventListener("click", () => {
+      b.disabled = true;
+      UI.defer("standing", { when: "now" }).then(() => window.FlowsUI.standing.keep(q)).then((r) => { said.textContent = r.ok ? "It stands. The bar lists it from now on." : r.said; b.hidden = r.ok; b.disabled = false; stands(); }, () => { b.disabled = false; });
+    });
+    return [said, b];
+  };
+  const rulePane = (r) => [h("header", { class: "qb-ph" }, tile("sliders"), h("div", null, h("b", null, "Screen"), h("span", null, "The names that meet this rule"))), h("p", { class: "qb-says" }, r.q), ...(S.stands.some((x) => x.q === r.q) ? [h("p", { class: "qb-says" }, "It stands already.")] : keepAsking(r.q))];
   const askPane = () => [h("header", { class: "qb-ph" }, h("span", { class: "nn-app is-lg", "aria-hidden": "true" }, glyph("neuron")), h("div", null, h("b", null, "The Neuron"), h("span", null, "Answers with instruments"))),
     h("p", { class: "qb-says" }, "It shows how it read the question, and draws what the site stores."), h("p", { class: "qb-says" }, OWN)];
 
@@ -219,8 +250,9 @@
     const r = S.rows[S.sel], on = S.mode === "find" && !S.opening && Boolean(r) && !PHONE.matches;
     pane.hidden = !on;
     if (!on) { S.peek = null; return; }
-    const id = r.kind === "ask" ? "?" : r.t || "." + r.code;
-    pane.replaceChildren(...(r.kind === "ask" ? askPane() : r.t ? namePane(r.t) : codePane(r)).filter(Boolean));
+    const id = r.kind === "ask" ? "?" : r.kind === "rule" ? r.key : r.t || "." + r.code;
+    if (r.kind === "rule" && S.peek === id) return;
+    pane.replaceChildren(...(r.kind === "ask" ? askPane() : r.kind === "rule" ? rulePane(r) : r.t ? namePane(r.t) : codePane(r)).filter(Boolean));
     if (S.peek === id) return;
     S.peek = id;
     clearTimeout(S.peekTimer);
@@ -263,7 +295,7 @@
     if (!r) return;
     if (r.kind === "ask") { ask(r.q); return; }
     if (r.needs) { complete(r); input.focus(); return; }
-    remember(r);
+    if (r.kind !== "stand" && r.kind !== "rule") remember(r);
     if (e && (e.metaKey || e.ctrlKey || e.shiftKey)) { window.open(r.href, "_blank", "noopener"); return; }
     follow(r.href);
   }
@@ -400,6 +432,7 @@
     S.recent = kit.readRecent(document.cookie);
     fit();
     read();
+    stands();
     if (S.mode !== "find" && text === null) { input.select(); return; }
     if (text === null) input.value = "";
     mode("find");
@@ -412,7 +445,7 @@
     const li = e.target.closest('[role="option"]');
     if (!li) return;
     const r = S.rows[Number(li.dataset.i)];
-    if (e.defaultPrevented || (r.href && (e.metaKey || e.ctrlKey || e.shiftKey || e.button > 0))) { if (r.href) remember(r); return; }
+    if (e.defaultPrevented || (r.href && (e.metaKey || e.ctrlKey || e.shiftKey || e.button > 0))) { if (r.href && r.kind !== "stand" && r.kind !== "rule") remember(r); return; }
     e.preventDefault();
     run(r);
   });

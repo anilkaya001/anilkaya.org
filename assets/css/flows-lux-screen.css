@@ -89,6 +89,7 @@
 .sc-act:hover { background: var(--fill-4); color: var(--label-1); }
 .sc-act[aria-pressed="true"], .sc-act[data-done] { color: var(--label-1); }
 .sc-act[aria-pressed="true"] { background: var(--fill-3); }
+.sc .sc-act:disabled { background: none; color: var(--label-4); cursor: default; }
 #scMeas, #scSort { display: none; }
 
 .sc-body { display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); gap: 12px; min-height: 0; }
@@ -393,6 +394,7 @@ th:hover .sc-off, .sc-off:focus-visible { opacity: 1; }
   #scMeas, #scSort { display: inline-flex; }
   .sc-acts { position: fixed; bottom: calc(var(--tab-h) + var(--safe-b) + 8px); left: 50%; z-index: 40; gap: 0; padding: 0 4px; border-radius: var(--lx-r); background: linear-gradient(var(--lx-float), var(--lx-float)), var(--lx-void); box-shadow: var(--d2-edge), var(--lx-lift); translate: -50% 0; }
   .sc .sc-act { flex-direction: column; justify-content: center; gap: 4px; min-width: 72px; height: 50px; padding: 0 6px; border-radius: var(--lx-r-ctl); color: var(--label-2); font: var(--lx-f-micro); }
+  .sc .sc-acts:has(#scKeep) .sc-act { min-width: min(72px, calc((100vw - 24px) / 5)); }
   .sc-act .ui-g { font-size: var(--lx-g); }
   .sc-off { display: none; }
   .sc-t { --row: 52px; --end: 12px; font-size: 15px; }

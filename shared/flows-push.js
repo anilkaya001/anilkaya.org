@@ -110,11 +110,33 @@ export function subscriptionOf(body) {
   return { endpoint, p256dh: k.p256dh, auth: k.auth };
 }
 
+export const PUSH_TOPICS = Object.freeze({ fall: 1, asks: 2 });
+
+const TOPIC_ALL = PUSH_TOPICS.fall | PUSH_TOPICS.asks;
+
+export function topicsOf(body, held = 0) {
+  const t = body && body.topics;
+  if (t === undefined) return held | PUSH_TOPICS.fall;
+  if (!t || typeof t !== "object" || Array.isArray(t) || Object.keys(t).some((k) => !Object.hasOwn(PUSH_TOPICS, k) || typeof t[k] !== "boolean")) return null;
+  let bits = held;
+  for (const [k, on] of Object.entries(t)) bits = on ? bits | PUSH_TOPICS[k] : bits & ~PUSH_TOPICS[k];
+  return bits;
+}
+
 export function storedSub(x) {
   if (!x || typeof x !== "object" || typeof x.u !== "string" || !x.u) return null;
   const sub = subscriptionOf({ endpoint: x.endpoint, keys: { p256dh: x.p256dh, auth: x.auth } });
   if (sub.error) return null;
-  return { u: x.u, ...sub, at: Number.isFinite(x.at) ? x.at : 0 };
+  return { u: x.u, ...sub, at: Number.isFinite(x.at) ? x.at : 0, k: Number.isInteger(x.k) && x.k > 0 && x.k <= TOPIC_ALL ? x.k : PUSH_TOPICS.fall };
+}
+
+const PUSH_TEXT = Object.freeze({ title: 160, body: 700, tag: 60, url: 700 });
+
+export function askPush(value) {
+  if (!value || typeof value !== "object" || value.v !== PUSH.v) return null;
+  for (const [k, most] of Object.entries(PUSH_TEXT)) if (typeof value[k] !== "string" || !value[k] || value[k].length > most) return null;
+  if (!value.url.startsWith("/flows/") || !/^asks:\d{4}-\d{2}-\d{2}$/.test(value.tag)) return null;
+  return { v: PUSH.v, title: value.title, body: value.body, tag: value.tag, url: value.url };
 }
 
 export async function subscriptionCheck(sub) {
