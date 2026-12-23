@@ -156,6 +156,9 @@ function questions(M) {
   ];
   eq(fine.filter((h) => J.addressed(h)), [], "and twenty-two ordinary headlines that use the same words are not taken for an address");
   eq(["Corvane shares soar (Live Coverage)", "Stock Market Today: Lenders Recover", "Stocks to watch: Corvane, Orrin", "Corvane goes live with its cloud"].map(J.isBlog), [true, true, true, false], "a running page is known by its form, whatever kind a model would call it");
+  const guess = ["Corvane (SYA101) Stock Price Prediction: A Reader's Guide To The Quarter", "Kettle Coin price predictions for the new year", "Corvane lifts its copper price target", "Orrin's prediction on prices was wrong"];
+  eq([guess.map(J.isTalk), guess.map(J.isStockTalk)], [[true, true, false, false], [true, false, false, false]], "so is a price prediction, and one about a stock says so; a target or a forecast in a company's own news is none");
+  eq(LABELS.headlines.filter((h) => J.isTalk(h.h)).map((h) => h.id), [], "the labelled set holds none");
 }
 
 async function quality(M) {

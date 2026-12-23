@@ -3551,7 +3551,12 @@ The Status page's Health tab says when the judge last answered, and the owner vi
 (`/api/flows/ops?part=ai`) lists the three surfaces.
 
 **When to open it.** `FLOWS_JUDGE = "on"` once a session of the owner's own reading showed the
-kinds and names right. `FLOWS_GUARD` takes the surfaces one at a time (`"ask"`, then
+kinds and names right. Of the first full session, 23 December 2026, every verdict of the
+models was read, and every headline sorted by rule that touches a covered name: the companies
+named were right and nearly every kind was, but price predictions weighed as much as news.
+They are minor by rule since 2.102.1. Releases that name no covered company were not read, so
+a company the judge missed would not have shown. Read 24, 28 and 29 December with those
+releases, then open it. `FLOWS_GUARD` takes the surfaces one at a time (`"ask"`, then
 `"ask,now"`, or `on` for all): read the first refusals in `flows_ai_reject` before the next.
 
 **How to turn it off.** Anything but `on` or `owner` in `FLOWS_JUDGE` stops it, and every route

@@ -263,8 +263,7 @@ try {
   conflictPage.on("framenavigated", (frame) => { if (frame === conflictPage.mainFrame()) visits.push(frame.url()); });
   await conflictPage.goto(origin + "/lab/placement/", { waitUntil: "load" });
   await conflictPage.waitForFunction(() => window.Auth.whenReady().then(() => true));
-  if (visits.length !== 1) console.log(`placement: the page was opened ${visits.length} times: ${visits.join(", ")}`);
-  assert.deepEqual([...new Set(visits)], [origin + "/lab/placement/"], "placement left its own address while the account was read");
+  assert.deepEqual(visits, [origin + "/lab/placement/"], "placement opened a page more than once while the account was read");
   await conflictPage.locator(".placement-intro__actions .placement-primary").click();
   await conflictPage.getByRole("heading", { name: "Question 1", exact: true }).waitFor();
   await answerEveryQuestionCorrectly(conflictPage);

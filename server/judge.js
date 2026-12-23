@@ -1,5 +1,5 @@
 import {
-  JUDGE, JUDGE_VERSION, KINDS, addressed, asksLarge, isBlog, namesAsk, nearEdge, nearName, readNames, readWeight, settleNames, settleWeight, shortName, weighAsk,
+  JUDGE, JUDGE_VERSION, KINDS, addressed, asksLarge, isBlog, isStockTalk, isTalk, levelOf, namesAsk, nearEdge, nearName, readNames, readWeight, settleNames, settleWeight, shortName, weighAsk,
 } from "../shared/flows-judge.js";
 import { CANDIDATES_MAX, candidates, foundBy, mayName, nameTable } from "../shared/flows-judge-names.js";
 import { repeatOf, tellingOf } from "../shared/flows-judge-story.js";
@@ -56,7 +56,7 @@ export function recordOf(row) {
 export function byRule(r) {
   if (addressed(r.text)) return { kind: null, level: null, names: [], unsure: r.c.map((c) => c.t), how: "rule", model: null };
   if (r.notice) return { kind: "legal", level: 0, names: [], unsure: r.c.map((c) => c.t), how: "rule", model: null };
-  if (isBlog(r.text)) return { kind: "market", level: 1, names: [], unsure: r.c.map((c) => c.t), how: "rule", model: null };
+  if (isBlog(r.text) || (r.c.length && isStockTalk(r.text))) return { kind: "market", level: 1, names: [], unsure: r.c.map((c) => c.t), how: "rule", model: null };
   return null;
 }
 
@@ -75,6 +75,7 @@ export async function judgeRow(r, { put, models, said }) {
   if (r.wire && !held.names.length) return { ...r, kind: null, level: 1, names: [], unsure, how: "rule", model: null };
   const ask = { h: r.text, about: held.names.map((t) => shortName({ t, nm: said(t) })) }, small = await put(models.first, weighAsk(ask));
   if (!small) return null;
+  if (isTalk(r.text)) { const read = readWeight(small); return { ...r, kind: settleWeight(read).kind, level: Math.min(1, levelOf(read.mean)), names: [], unsure: [...new Set([...unsure, ...held.names])], how: "model", model: models.first.split("/").pop() }; }
   const model = asksLarge(readWeight(small)) ? models.second : models.first, last = model === models.first ? small : await put(model, weighAsk(ask));
   if (!last) return null;
   const read = readWeight(last), again = nearEdge(read) ? await put(model, weighAsk(ask, true)) : null;

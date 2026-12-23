@@ -5,6 +5,7 @@ middle number counts visual, feature and interface updates; the last number coun
 performance, latency, throughput and data-correctness updates since the last of those.
 `tests/flows-release.mjs` holds this log to `shared/flows-release.js`.
 
+## 2.102.1 · 2026-12-23 · performance · The judge of headlines: a price prediction is minor news, by rule, and costs fewer calls
 ## 2.102.0 · 2026-12-23 · feature · The Workspace: up to nine linked instruments on one screen, laid out by codes or a sentence, for the owner first
 ## 2.101.0 · 2026-12-23 · feature · The Lab's course on financial econometrics, written anew
 ## 2.100.0 · 2026-12-23 · feature · The Lab's sixteenth course, on Bayesian econometrics
