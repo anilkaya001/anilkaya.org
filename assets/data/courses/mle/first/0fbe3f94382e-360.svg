@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 360 236" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="30.8" y="26.2" width="306.6" height="163.6"/></clipPath>
+<marker id="c" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#8dbbff;stroke:#8dbbff" d="m0 2.5c.66 0 1.3 -.26 1.77 -.73 .47 -.47 .73 -1.11 .73 -1.77 0 -.66 -.26 -1.3 -.73 -1.77 -.47 -.47 -1.11 -.73 -1.77 -.73 -.66 0 -1.3 .26 -1.77 .73 -.47 .47 -.73 1.11 -.73 1.77 0 .66 .26 1.3 .73 1.77 .47 .47 1.11 .73 1.77 .73z"/></marker>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m30.8 183h306.6"/><path d="m30.8 148.9h306.6"/><path d="m30.8 114.8h306.6"/><path d="m30.8 80.7h306.6"/><path d="m30.8 46.7h306.6"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="44.761" y="207.918">0.0</text><text x="160.893" y="207.918">0.5</text><text x="277.025" y="207.918">1.0</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="337.414" y="226.532">variance of the strikes' tempers</text><text x="21.825" y="187.542">−4</text><text x="21.825" y="153.459">−3</text><text x="21.825" y="119.376">−2</text><text x="21.825" y="85.292">−1</text><text x="21.825" y="51.209">0</text></g>
+<defs><path id="b" d="m44.8 46.7 11.6 1.5 11.6 2.2 11.6 2.9 11.6 3.5 11.6 3.9 11.6 4.4 11.7 4.8 11.6 5 11.6 5.3 11.6 5.6 11.6 5.7 11.6 5.9 11.6 6.1 11.6 6.3 11.7 6.3 11.6 6.5 11.6 6.5 11.6 6.6 11.6 6.6 11.6 6.7 11.6 6.7 11.7 6.8 11.6 6.7 11.6 6.7"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#8dbbff;stroke-width:14;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#8dbbff;stroke-width:6.4;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2;stroke-linecap:round" xlink:href="#b"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:2,3.3;stroke:#9aa1b0;stroke-width:2" d="m30.8 112.1h306.6"/>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#c)" marker-mid="url(#c)" marker-end="url(#c)" d="m44.8 46.7 116.1 39.1 116.1 63.2"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m30.8 189.8h306.6"/>
+<g style="fill:#f3f5f9;font-size:12px"><text x="51.729" y="42.56">shape 0.92</text><text x="167.861" y="81.661">shape 1.14</text><text x="283.993" y="144.903">shape 1.33</text></g>
+<text x="30.825" y="14.704" style="fill:#a4a9b4;font-size:12px">log-likelihood below the top</text>
+</svg>

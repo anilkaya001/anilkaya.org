@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 800 420" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="20.8" y="26.2" width="775" height="347.6"/></clipPath>
+<marker id="b" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#f3f5f9;stroke:#f3f5f9" d="m0 4.5c1.19 0 2.34 -.47 3.18 -1.32 .85 -.84 1.32 -1.99 1.32 -3.18 0 -1.19 -.47 -2.34 -1.32 -3.18 -.84 -.85 -1.99 -1.32 -3.18 -1.32 -1.19 0 -2.34 .47 -3.18 1.32 -.85 .84 -1.32 1.99 -1.32 3.18 0 1.19 .47 2.34 1.32 3.18 .84 .85 1.99 1.32 3.18 1.32z"/></marker>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m20.8 304.3h775"/><path d="m20.8 233h775"/><path d="m20.8 161.7h775"/><path d="m20.8 90.4h775"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="49.006" y="391.918">0</text><text x="189.91" y="391.918">10</text><text x="330.815" y="391.918">20</text><text x="471.72" y="391.918">30</text><text x="612.624" y="391.918">40</text><text x="753.529" y="391.918">50</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="795.8" y="410.532">Sundays allowed in a year</text><text x="11.825" y="308.839">0</text><text x="11.825" y="237.536">1</text><text x="11.825" y="166.234">2</text><text x="11.825" y="94.931">3</text></g>
+<g clip-path="url(#a)" style="fill:none;stroke-dasharray:3.7,1.6;stroke:#9aa1b0"><path d="m49 304.3 201.1 -305.3"/><path d="m49 304.3 620 -156.9"/></g>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2;stroke-linecap:round" d="m49 222 620 -96.5"/>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#b)" marker-mid="url(#b)" marker-end="url(#b)" d="m49 304.3 140.9 -213.9 422.7 71.3"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m20.8 373.8h775"/>
+<text x="175.82" y="76.468" style="fill:#f3f5f9;font-size:12px;text-anchor:end">coast</text>
+<text x="626.715" y="187.478" style="fill:#f3f5f9;font-size:12px">inland</text>
+<text x="20.825" y="14.704" style="fill:#a4a9b4;font-size:12px">staff added a shop</text>
+</svg>

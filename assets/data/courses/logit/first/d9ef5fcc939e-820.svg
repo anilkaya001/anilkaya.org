@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 820 320" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="36.1" y="26.2" width="779.7" height="267.6"/></clipPath>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m36.1 293.8h779.7"/><path d="m36.1 230.1h779.7"/><path d="m36.1 166.4h779.7"/><path d="m36.1 102.7h779.7"/><path d="m36.1 38.9h779.7"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="197.279" y="311.918">compact</text><text x="654.596" y="311.918">limousine</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="27.075" y="298.359">0</text><text x="27.075" y="234.645">25</text><text x="27.075" y="170.93">50</text><text x="27.075" y="107.216">75</text><text x="27.075" y="43.502">100</text></g>
+<path clip-path="url(#a)" style="fill:#8dbbff;fill-opacity:.13" d="m71.5 293.8h251.5v-109.2h-251.5z"/>
+<path clip-path="url(#a)" style="fill:#ffb35a;fill-opacity:.13" d="m528.8 293.8h251.6v-145.6h-251.6z"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#8dbbff;stroke-width:15" d="m71.5 184.6h251.5"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:8" d="m71.5 184.6h251.5"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2.4" d="m71.5 184.6h251.5"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#ffb35a;stroke-width:15" d="m528.8 148.2h251.6"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:8" d="m528.8 148.2h251.6"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:2.4" d="m528.8 148.2h251.6"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m36.1 293.8h779.7"/>
+<g style="fill:#f3f5f9;font-size:12px;text-anchor:middle"><text x="197.279" y="179.478">43</text><text x="654.596" y="143.07">57</text></g>
+<text x="36.075" y="14.704" style="fill:#a4a9b4;font-size:12px">of 100 buyers of the small car</text>
+</svg>

@@ -152,9 +152,11 @@ inputMoves("a file moved to another domain", "docs/modules.json", (t) => t.repla
 {
   const idx = real.index;
   const all = [...new Set([...tracked, ...GENERATED])];
-  for (const f of all) ok(idx.includes(`| \`${f}\` |`), `the index lists ${f}`);
+  const modules = JSON.parse(disk("docs/modules.json")), { best } = assign(modules, new Set(all)), together = all.filter((f) => modules[best.get(f).row].together);
+  for (const f of all) if (!together.includes(f)) ok(idx.includes(`| \`${f}\` |`), `the index lists ${f}`);
   const rows = idx.split("\n").filter((l) => l.startsWith("| `"));
-  eq(rows.length, all.length, "the index lists every file once");
+  eq(rows.length, all.length - together.length, "the index lists every file once");
+  ok(together.length > 0 && together.every((f) => /^assets\/data\/courses\/[\w-]+\/first\/[a-f0-9]{12}\b/.test(f)) && idx.includes(`| ${together.length} files |`), "and counts the pictures that are named by a hash in one line");
   ok(idx.includes("`shared/flows-rt-hub.js#RtHub`"), "an export is an anchor of the form file#symbol");
   const hubLine = idx.split("\n").find((l) => l.startsWith("| `assets/js/flows-fresh.js` |"));
   ok(/\| [^|]*\bflows-freshness\b[^|]*\|$/.test(hubLine), "the suites column names the suite that reaches assets/js/flows-fresh.js");

@@ -123,7 +123,7 @@
 
   const stages = [];
   topic.modules.forEach((m, mi) => m.stages.forEach((s, si) =>
-    stages.push({ ...s, mi, si, mTitle: m.title, mId: m.id, first: si === 0 })));
+    stages.push({ ...s, mi, si, mTitle: m.title, mId: m.id })));
   const N = stages.length;
   const modulePromises = new Map();
   async function ensureModule(mi) {
@@ -137,7 +137,7 @@
       const payload = await response.json();
       if (!payload || payload.schemaVersion !== 2 || payload.courseId !== topicId || !payload.module || payload.module.id !== moduleId || !Array.isArray(payload.module.stages)) throw new Error("invalid-module-payload");
       const firstIndex = stages.findIndex((stage) => stage.mi === mi);
-      payload.module.stages.forEach((stage, si) => { stages[firstIndex + si] = { ...stage, mi, si, mTitle: payload.module.title, mId: moduleId, first: si === 0 }; });
+      payload.module.stages.forEach((stage, si) => { stages[firstIndex + si] = { ...stage, mi, si, mTitle: payload.module.title, mId: moduleId }; });
       topic.modules[mi] = { ...payload.module, _loaded: true };
       ink(payload.module.glyphs);
     })();
@@ -485,16 +485,18 @@
     return title + (st.note ? para(st.note) : "");
   }
 
+  const looked = new Set();
   function wordsAfter(st, i) {
     if (!st.after) return null;
     const words = dress(el("div", "stage__text stage__after", para(st.after)));
-    words.hidden = !doneSet().has(i);
+    words.hidden = !(doneSet().has(i) || looked.has(st.id));
     return words;
   }
   function arrive(words) { if (words && words.hidden) { if (words.told) words.told(); words.hidden = false; words.classList.add("is-new"); fitMaths(); } }
-  function guessFor(words) {
-    const box = el("label", "guess", '<span class="visually-hidden">Your guess, before you run it</span><input type="text" maxlength="160" autocomplete="off" placeholder="Your guess, before you run it">'), input = box.lastElementChild;
-    input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); stageEl.querySelector(".cell__run").click(); } });
+  function guessFor(words, look) {
+    const when = look ? "Your guess, before you look" : "Your guess, before you run it", box = el("div", "guess", '<label><span class="visually-hidden">' + when + '</span><input type="text" maxlength="160" autocomplete="off" placeholder="' + when + '"></label>'), input = box.querySelector("input");
+    input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); if (look) look(); else stageEl.querySelector(".cell__run").click(); } });
+    if (look) { const open = el("button", "guess__look", "Look"); open.type = "button"; open.addEventListener("click", look); box.append(open); }
     words.told = () => { const said = input.value.trim(); box.remove(); if (said) words.prepend(el("p", "guess__said", "You said: <q>" + esc(said) + "</q>")); };
     return box;
   }
@@ -510,9 +512,11 @@
 
   function buildWork(st, i, { figsEl, outEl, side, tail }) {
     if (st.type === "code") {
-      const words = wordsAfter(st, i);
-      if (words) { tail.push(words); if (words.hidden) side.push(guessFor(words)); }
-      return window.Lab.makeCell({ code: st.code, title: (st.title || "python").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") + ".py", said: st.note, first: st.proof || null, onRun: (node) => { mark(i, node); arrive(words); }, figsEl, outEl }).el;
+      const words = wordsAfter(st, i), waits = Boolean(words && words.hidden), seen = () => { const held = Boolean(document.activeElement.closest(".guess")); looked.add(st.id); arrive(words); if (held) { words.tabIndex = -1; words.focus({ preventScroll: true }); } };
+      const cell = window.Lab.makeCell({ code: st.code, title: (st.title || "python").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") + ".py", said: st.note, first: st.first || null, from: FIRSTS, waits, onLook: seen, onRun: (node) => { mark(i, node); arrive(words); }, figsEl, outEl });
+      if (words) tail.push(words);
+      if (waits) { side.push(guessFor(words, st.first ? cell.look : null)); if (st.first && figsEl.dataset.draws) figsEl.dataset.draws = "look"; }
+      return cell.el;
     }
     if (st.type === "interactive") return buildInteractive(st, i, figsEl);
     if (st.type === "conceptlab") return buildConceptLab(st, i);
@@ -690,40 +694,58 @@
     return box;
   }
 
+  const FIRSTS = "/assets/data/courses/" + encodeURIComponent(topic.id) + "/first/", saver = Boolean(navigator.connection && navigator.connection.saveData);
   const decimals = (step) => { const t = String(step); return t.includes(".") ? t.length - t.indexOf(".") - 1 : 0; };
   function buildInteractive(st, i, figsEl) {
-    const cell = el("div", "cell cell--interactive");
+    const first = st.first || null, drawn = Boolean(first && first.sheets), cell = el("div", "cell cell--interactive" + (drawn ? " has-first" : ""));
     const params = {}; st.params.forEach((p) => (params[p.name] = p.value));
-    const bar = el("div", "cell__bar", '<button class="cell__run btn" type="button">Launch</button><p class="cell__idle">Python starts in this page.</p>');
+    const bar = el("div", "cell__bar", '<button class="cell__run btn" type="button">Launch</button><p class="cell__idle">' + (drawn ? "Worked out before you came. Drag a slider." : first && first.out ? "Worked out before you came. Launch makes it live." : "Python starts in this page.") + "</p>"), idle = bar.querySelector(".cell__idle");
     const controls = el("div", "interactive__controls");
-    const out = el("div", "cell__out"), figs = figsEl || el("div", "cell__figs");
-    st.params.forEach((p) => {
+    const out = el("div", "cell__out"), figs = figsEl || el("div", "cell__figs"), spots = [];
+    st.params.forEach((p, j) => {
       const row = el("label", "control", '<span class="control__label"><span>' + rich(p, "label") + '</span> <b class="control__val"></b></span>' +
         '<input class="control__range" type="range" min="' + p.min + '" max="' + p.max + '" step="' + p.step + '" value="' + p.value + '">');
-      const range = row.querySelector(".control__range"), val = row.querySelector(".control__val"), places = decimals(p.step);
-      const paint = () => { val.textContent = Number(range.value).toFixed(places).replace("-", "\u2212"); range.style.setProperty("--v", ((range.value - p.min) / (p.max - p.min)).toFixed(4)); };
+      const range = row.querySelector(".control__range"), val = row.querySelector(".control__val"), places = decimals(p.step), said = (v) => Number(v).toFixed(places).replace("-", "\u2212");
+      const paint = () => { val.textContent = said(range.value); range.style.setProperty("--v", ((range.value - p.min) / (p.max - p.min)).toFixed(4)); };
       paint();
-      range.addEventListener("input", () => { params[p.name] = parseFloat(range.value); paint(); schedule(); });
+      if (drawn) { const spot = el("small", "control__at"); spot.setAttribute("aria-hidden", "true"); row.append(spot); spots.push((v) => { spot.textContent = v === null || said(v) === said(range.value) ? "" : "picture at " + said(v); }); }
+      range.addEventListener("input", () => { params[p.name] = parseFloat(range.value); paint(); if (drawn && !launched) nearest(j); schedule(); });
       controls.appendChild(row);
     });
     const stand = el("div", "interactive__stand"), words = wordsAfter(st, i); stand.append(figs, bar);
     cell.append(controls, stand, out); if (words) cell.append(words);
     const runBtn = bar.querySelector(".cell__run");
-    let launched = false, running = false, pending = false;
+    let launched = false, running = false, pending = false, asked = false, gone = false, refocus = false, standing = null, find = null, turn = 0;
     const render = () => st.template.replace(/\{\{(\w+)\}\}/g, (_, k) => params[k]);
-    async function exec() {
+    function begin() {
+      if (first.out) window.Lab.tell(out, first.out);
+      standing = window.Lab.stand(figs, first, FIRSTS);
+      standing.shown.then((there) => { if (!there && !launched && !figs.dataset.shown) { cell.classList.remove("has-first"); figs.replaceChildren(); out.replaceChildren(); idle.textContent = "Python starts in this page."; } });
+      if (first.frames) { find = window.Lab.pictures(standing, first); find.catch(() => { find = null; }); }
+    }
+    async function nearest(j) {
+      const mine = ++turn, at = find && await find.catch(() => null);
+      if (mine !== turn || launched) return;
+      const got = at && at(st.params, j, params[st.params[j].name]);
+      if (got && figs.dataset.shown !== String(got.k)) { figs.dataset.shown = got.k; window.Lab.renderFigs(figs, [got.picture()]); window.Lab.tell(out, got.out || ""); }
+      spots.forEach((spot, k) => spot(got && k === j ? got.value : st.params[k].value));
+      idle.textContent = gone ? "Python did not load. The pictures are stored ones." : saver ? "Nearest stored picture. Launch makes it live." : (at ? "Nearest stored picture. " : "") + "Python is loading.";
+    }
+    const loud = () => { asked = true; refocus = document.activeElement === runBtn; cell.classList.add("is-asked", "is-running"); runBtn.disabled = true; runBtn.textContent = "Running…"; runBtn.setAttribute("aria-busy", "true"); };
+    async function exec(quietly = false) {
       running = true;
-      const first = !launched, refocus = first && document.activeElement === runBtn;
-      if (first) { runBtn.disabled = true; runBtn.textContent = "Running…"; runBtn.setAttribute("aria-busy", "true"); cell.classList.add("is-running"); window.Lab.seat(bar); await window.Lab.breath(); }
-      const ok = await window.Lab.run(render(), { out, figs, said: st.note, keep: !first });
-      if (first) { runBtn.disabled = false; runBtn.textContent = "Launch"; runBtn.removeAttribute("aria-busy"); cell.classList.remove("is-running"); }
+      const opening = !launched;
+      if (opening) { if (!quietly) loud(); window.Lab.seat(bar); await window.Lab.breath(); }
+      const ok = await window.Lab.run(render, { out, figs, said: st.note, keep: !opening || drawn, sheet: standing && standing.sheet, ...(drawn ? { lost: () => { gone = true; idle.textContent = "Python did not load. The pictures are stored ones."; } } : {}) });
+      if (opening) { asked = false; runBtn.disabled = false; runBtn.textContent = "Launch"; runBtn.removeAttribute("aria-busy"); cell.classList.remove("is-running", "is-asked"); }
       if (refocus && document.activeElement === document.body) runBtn.focus();
-      running = false;
-      if (ok && !launched) { launched = true; cell.classList.add("is-live"); runBtn.className = "cell__run cell__again"; runBtn.textContent = "Re-run"; mark(i, runBtn); arrive(words); }
+      refocus = running = false;
+      if (ok && !launched) { launched = true; gone = false; cell.classList.add("is-live"); if (drawn) { idle.textContent = "Python draws every step now."; spots.forEach((spot) => spot(null)); } runBtn.className = "cell__run cell__again"; runBtn.textContent = "Re-run"; mark(i, runBtn); arrive(words); }
       if (pending) { pending = false; requestAnimationFrame(() => setTimeout(() => { if (!running) exec(); })); }
     }
-    function schedule() { if (!launched) return; if (running) { pending = true; return; } if (schedule.held) return; schedule.held = true; requestAnimationFrame(() => setTimeout(() => { schedule.held = false; if (running) pending = true; else exec(); })); }
-    runBtn.addEventListener("click", () => { if (!running) exec(); });
+    function schedule() { if (!launched) { if (!drawn || gone || saver) return; if (running) pending = true; else exec(true); return; } if (running) { pending = true; return; } if (schedule.held) return; schedule.held = true; requestAnimationFrame(() => setTimeout(() => { schedule.held = false; if (running) pending = true; else exec(); })); }
+    runBtn.addEventListener("click", () => { if (!running) exec(); else if (!launched && !asked) loud(); });
+    if (drawn) window.Lab.later(begin); else if (first && first.out) window.Lab.later(() => window.Lab.tell(out, first.out));
     return cell;
   }
 
@@ -971,6 +993,7 @@
     const host = film ? (stays ? alive.host : el("div", "stage__touch")) : null;
     if (host) { body.classList.add("has-touch"); seat(body, host); }
     stageEl.appendChild(body);
+    window.Lab.seated();
     if (st.si === topic.modules[st.mi].stages.length - 1) stageEl.append(...referencesOf(st.mi));
     pin(bench ? body.querySelector(st.type === "interactive" ? ".interactive__stand" : ".stage__guide") : null);
     fitMaths();

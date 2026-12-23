@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1240 720" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="39.8" y="26.2" width="1196" height="647.6"/></clipPath>
+<marker id="b" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#63d3d6;stroke:#63d3d6" d="m0 1.5c.4 0 .78 -.16 1.06 -.44 .28 -.28 .44 -.66 .44 -1.06 0 -.4 -.16 -.78 -.44 -1.06 -.28 -.28 -.66 -.44 -1.06 -.44 -.4 0 -.78 .16 -1.06 .44 -.28 .28 -.44 .66 -.44 1.06 0 .4 .16 .78 .44 1.06 .28 .28 .66 .44 1.06 .44z"/></marker>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m39.8 644.4h1196"/><path d="m39.8 510.6h1196"/><path d="m39.8 376.8h1196"/><path d="m39.8 243h1196"/><path d="m39.8 109.2h1196"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="94.188" y="691.918">0.0</text><text x="275.396" y="691.918">2.5</text><text x="456.604" y="691.918">5.0</text><text x="637.813" y="691.918">7.5</text><text x="819.021" y="691.918">10.0</text><text x="1000.229" y="691.918">12.5</text><text x="1181.438" y="691.918">15.0</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="1235.8" y="710.532">horizon k</text><text x="30.825" y="648.923">0.00</text><text x="30.825" y="515.121">0.25</text><text x="30.825" y="381.319">0.50</text><text x="30.825" y="247.518">0.75</text><text x="30.825" y="113.716">1.00</text></g>
+<g clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:3"><path d="m94.2 644.4v-535.2"/><path d="m166.7 644.4v-588.8"/><path d="m239.2 644.4v-353.3"/><path d="m311.6 644.4v-212"/><path d="m384.1 644.4v-127.2"/><path d="m456.6 644.4v-76.3"/><path d="m529.1 644.4v-45.8"/><path d="m601.6 644.4v-27.5"/><path d="m674.1 644.4v-16.5"/><path d="m746.5 644.4v-9.9"/><path d="m819 644.4v-6"/><path d="m891.5 644.4v-3.6"/><path d="m964 644.4v-2.2"/><path d="m1036.5 644.4v-1.3"/><path d="m1109 644.4v-.8"/><path d="m1181.4 644.4v-.5"/></g>
+<path clip-path="url(#a)" style="fill:none;stroke:#63d3d6;stroke-linecap:round" d="m94.2 109.2 72.5 214 72.5 128.5 72.4 77.1 72.5 46.2 72.5 27.7 72.5 16.7 72.5 10 72.5 6 72.4 3.6 72.5 2.1 72.5 1.3 72.5 .8 72.5 .5 72.5 .2 72.4 .2"/>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#b)" marker-mid="url(#b)" marker-end="url(#b)" d="m94.2 109.2 72.5 214 72.5 128.5 72.4 77.1 72.5 46.2 72.5 27.7 72.5 16.7 72.5 10 72.5 6 72.4 3.6 72.5 2.1 72.5 1.3 72.5 .8 72.5 .5 72.5 .2 72.4 .2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#9aa1b0;stroke-width:.8;stroke-linecap:round" d="m39.8 644.4h1196"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m39.8 673.8h1196"/>
+<text x="39.825" y="14.704" style="fill:#a4a9b4;font-size:12px">response to a unit shock</text>
+</svg>

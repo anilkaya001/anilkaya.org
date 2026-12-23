@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 500 308.33" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="32.2" y="26.2" width="456" height="235.9"/></clipPath>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m32.2 190.1h456"/><path d="m32.2 109.2h456"/><path d="m32.2 28.2h456"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="123.395" y="280.251">20</text><text x="244.988" y="280.251">40</text><text x="366.582" y="280.251">60</text><text x="488.175" y="280.251">80</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="488.175" y="298.865">income of the household, thousand dollars</text><text x="23.2" y="194.704">0.2</text><text x="23.2" y="113.739">0.4</text><text x="23.2" y="32.774">0.6</text></g>
+<defs><path id="b" d="m32.2 220.7 6.7 -2.4 6.7 -2.4 6.7 -2.6 6.7 -2.6 6.7 -2.7 6.7 -2.8 6.7 -2.8 6.7 -2.9 6.7 -3 6.7 -3 6.7 -3.1 6.7 -3.2 6.7 -3.2 6.7 -3.2 6.7 -3.3 6.7 -3.3 6.7 -3.4 6.7 -3.4 6.7 -3.4 6.7 -3.4 6.7 -3.4 6.7 -3.5 6.7 -3.5 6.7 -3.4 6.6 -3.5 6.7 -3.4 6.7 -3.5 6.7 -3.4 6.7 -3.4 6.7 -3.4 6.7 -3.3 6.7 -3.3 6.7 -3.3 6.7 -3.2 6.7 -3.2 6.7 -3.1 6.7 -3.1 6.7 -3.1 6.7 -3 6.7 -2.9 6.7 -2.9 6.7 -2.8 6.7 -2.8 6.7 -2.7 6.7 -2.6 6.7 -2.6 6.7 -2.6 6.7 -2.4 6.7 -2.4 6.7 -2.4 6.7 -2.3 6.7 -2.2 6.7 -2.2 6.7 -2.1 6.7 -2.1 6.7 -2 6.7 -2 6.7 -1.9 6.7 -1.8"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#8dbbff;stroke-width:14;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#8dbbff;stroke-width:6.4;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2;stroke-linecap:round" xlink:href="#b"/>
+<defs><path id="c" d="m32.2 36.9 6.7 4.8 6.7 4.8 6.7 4.8 6.7 4.9 6.7 5 6.7 5 6.7 5 6.7 5 6.7 5.1 6.7 5.1 6.7 5.1 6.7 5.1 6.7 5.1 6.7 5.1 6.7 5.1 6.7 5 6.7 5 6.7 5 6.7 4.9 6.7 4.9 6.7 4.8 6.7 4.7 6.7 4.6 6.7 4.6 6.6 4.5 6.7 4.4 6.7 4.3 6.7 4.2 6.7 4.2 6.7 4 6.7 3.9 6.7 3.8 6.7 3.6 6.7 3.6 6.7 3.5 6.7 3.3 6.7 3.2 6.7 3.2 6.7 3 6.7 2.9 6.7 2.7 6.7 2.7 6.7 2.6 6.7 2.4 6.7 2.4 6.7 2.3 6.7 2.1 6.7 2.1 6.7 1.9 6.7 1.9 6.7 1.8 6.7 1.7 6.7 1.6 6.7 1.6 6.7 1.4 6.7 1.4 6.7 1.4 6.7 1.2 6.7 1.2"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#ffb35a;stroke-width:14;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#ffb35a;stroke-width:6.4;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:2;stroke-linecap:round" xlink:href="#c"/>
+<defs><path id="d" d="m32.2 185.9 6.7 -.7 6.7 -.8 6.7 -.7 6.7 -.6 6.7 -.6 6.7 -.5 6.7 -.4 6.7 -.4 6.7 -.3 6.7 -.2 6.7 -.2 6.7 0 6.7 0 6.7 0 6.7 .2 6.7 .2 6.7 .3 6.7 .4 6.7 .4 6.7 .5 6.7 .6 6.7 .6 6.7 .8 6.7 .7 6.6 .9 6.7 .9 6.7 1 6.7 1 6.7 1 6.7 1.1 6.7 1.2 6.7 1.2 6.7 1.2 6.7 1.3 6.7 1.3 6.7 1.3 6.7 1.3 6.7 1.4 6.7 1.4 6.7 1.4 6.7 1.4 6.7 1.4 6.7 1.4 6.7 1.4 6.7 1.4 6.7 1.4 6.7 1.4 6.7 1.4 6.7 1.4 6.7 1.4 6.7 1.3 6.7 1.4 6.7 1.3 6.7 1.3 6.7 1.3 6.7 1.3 6.7 1.3 6.7 1.2 6.7 1.2"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#9aa1b0;stroke-width:14;stroke-linecap:round" xlink:href="#d"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#9aa1b0;stroke-width:6.4;stroke-linecap:round" xlink:href="#d"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#9aa1b0;stroke-width:2;stroke-linecap:round" xlink:href="#d"/>
+<defs><path id="e" d="m32.2 236 6.7 -1.5 6.7 -1.6 6.7 -1.6 6.7 -1.7 6.7 -1.7 6.7 -1.7 6.7 -1.7 6.7 -1.8 6.7 -1.8 6.7 -1.9 6.7 -1.8 6.7 -1.9 6.7 -1.9 6.7 -1.9 6.7 -1.9 6.7 -2 6.7 -1.9 6.7 -2 6.7 -1.9 6.7 -2 6.7 -1.9 6.7 -1.9 6.7 -1.9 6.7 -1.9 6.6 -1.9 6.7 -1.9 6.7 -1.8 6.7 -1.8 6.7 -1.8 6.7 -1.7 6.7 -1.7 6.7 -1.7 6.7 -1.7 6.7 -1.6 6.7 -1.5 6.7 -1.5 6.7 -1.5 6.7 -1.5 6.7 -1.4 6.7 -1.3 6.7 -1.3 6.7 -1.3 6.7 -1.2 6.7 -1.1 6.7 -1.2 6.7 -1 6.7 -1.1 6.7 -1 6.7 -.9 6.7 -.9 6.7 -.9 6.7 -.8 6.7 -.7 6.7 -.8 6.7 -.7 6.7 -.6 6.7 -.7 6.7 -.5 6.7 -.6"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#f3f5f9;stroke-width:14;stroke-linecap:round" xlink:href="#e"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#f3f5f9;stroke-width:6.4;stroke-linecap:round" xlink:href="#e"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#f3f5f9;stroke-width:2;stroke-linecap:round" xlink:href="#e"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m32.2 262.1h456"/>
+<g style="fill:#f3f5f9;font-size:12px"><text x="433.458" y="53.194">plane</text><text x="433.458" y="254.72">train</text><text x="433.458" y="233.034">bus</text><text x="433.458" y="151.912">car</text></g>
+<text x="32.2" y="14.704" style="fill:#a4a9b4;font-size:12px">chance, for one traveller alone</text>
+</svg>

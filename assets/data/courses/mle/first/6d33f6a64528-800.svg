@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 800 420" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="39.8" y="26.2" width="756" height="347.6"/></clipPath>
+<marker id="d" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#f3f5f9;stroke:#f3f5f9" d="m0 3.5c.93 0 1.82 -.37 2.47 -1.03 .66 -.65 1.03 -1.54 1.03 -2.47 0 -.93 -.37 -1.82 -1.03 -2.47 -.65 -.66 -1.54 -1.03 -2.47 -1.03 -.93 0 -1.82 .37 -2.47 1.03 -.66 .65 -1.03 1.54 -1.03 2.47 0 .93 .37 1.82 1.03 2.47 .65 .66 1.54 1.03 2.47 1.03z"/></marker>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m39.8 358h756"/><path d="m39.8 279h756"/><path d="m39.8 200h756"/><path d="m39.8 121h756"/><path d="m39.8 42h756"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="56.566" y="391.918">0</text><text x="174.044" y="391.918">20</text><text x="291.523" y="391.918">40</text><text x="409.002" y="391.918">60</text><text x="526.48" y="391.918">80</text><text x="643.959" y="391.918">100</text><text x="761.438" y="391.918">120</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="795.8" y="410.532">mean length of a strike, days</text><text x="30.825" y="362.559">0.00</text><text x="30.825" y="283.559">0.25</text><text x="30.825" y="204.559">0.50</text><text x="30.825" y="125.559">0.75</text><text x="30.825" y="46.559">1.00</text></g>
+<defs><path id="b" d="m74.2 358 138.8 -.1 5.8 -.2 3.4 -.4 3.4 -.6 2.3 -.6 2.3 -.9 2.3 -1.2 2.3 -1.5 2.3 -2.1 2.3 -2.6 2.3 -3.3 2.3 -4.1 2.3 -5 2.3 -5.9 2.3 -7 2.3 -8.1 2.3 -9.2 2.3 -10.4 2.3 -11.5 2.2 -12.6 2.3 -13.7 3.5 -22.1 3.4 -23.5 12.6 -88.2 2.3 -14.4 2.3 -13.3 2.3 -12.2 2.3 -10.7 2.3 -9.3 1.2 -4 1.1 -3.6 1.2 -3.2 1.1 -2.8 1.2 -2.3 1.1 -2 1.2 -1.5 1.1 -1 1.1 -.7 1.2 -.2 1.1 .2 1.2 .6 1.1 .9 1.2 1.4 1.1 1.7 1.2 2.1 1.1 2.5 1.2 2.7 2.3 6.5 2.3 7.6 2.3 8.5 2.3 9.4 3.4 15.4 3.4 16.6 5.8 28.9 8 40.5 4.6 21.9 3.4 15.6 3.5 14.5 3.4 13.6 3.5 12.4 3.4 11.4 3.4 10.3 2.3 6.3 2.3 5.9 2.3 5.4 2.3 5 2.3 4.6 2.3 4.2 2.3 3.9 2.3 3.5 2.3 3.3 2.3 2.9 2.3 2.7 2.3 2.4 2.3 2.2 2.3 2 3.4 2.6 3.5 2.2 3.4 1.9 3.4 1.6 3.5 1.4 3.4 1.1 4.6 1.3 4.6 1 4.6 .7 5.7 .8 6.9 .6 8 .5 10.4 .4 13.7 .2 21.8 .1 51.7 .1 205.3 0"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#ffb35a;stroke-width:21;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#ffb35a;stroke-width:9.6;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:3;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;stroke-dasharray:3,4.95;stroke:#ffb35a;stroke-width:3" xlink:href="#b"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:2,3.3;stroke:#9aa1b0;stroke-width:2" d="m307.2 373.8v-347.6"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m39.8 373.8h756"/>
+<defs><path id="c" d="m74.2 358 138.8 -.1 5.8 -.2 3.4 -.4 3.4 -.6 2.3 -.6 2.3 -.9 2.3 -1.2 2.3 -1.5 2.3 -2.1 2.3 -2.6 2.3 -3.3 2.3 -4.1 2.3 -5 2.3 -5.9 2.3 -7 2.3 -8.1 2.3 -9.2 2.3 -10.4 2.3 -11.5 2.2 -12.6 2.3 -13.7 3.5 -22.1 3.4 -23.5 12.6 -88.2 2.3 -14.4 2.3 -13.3 2.3 -12.2 2.3 -10.7 2.3 -9.3 1.2 -4 1.1 -3.6 1.2 -3.2 1.1 -2.8 1.2 -2.3 1.1 -2 1.2 -1.5 1.1 -1 1.1 -.7 1.2 -.2 1.1 .2 1.2 .6 1.1 .9 1.2 1.4 1.1 1.7 1.2 2.1 1.1 2.5 1.2 2.7 2.3 6.5 2.3 7.6 2.3 8.5 2.3 9.4 3.4 15.4 3.4 16.6 5.8 28.9 8 40.5 4.6 21.9 3.4 15.6 3.5 14.5 3.4 13.6 3.5 12.4 3.4 11.4 3.4 10.3 2.3 6.3 2.3 5.9 2.3 5.4 2.3 5 2.3 4.6 2.3 4.2 2.3 3.9 2.3 3.5 2.3 3.3 2.3 2.9 2.3 2.7 2.3 2.4 2.3 2.2 2.3 2 3.4 2.6 3.5 2.2 3.4 1.9 3.4 1.6 3.5 1.4 3.4 1.1 4.6 1.3 4.6 1 4.6 .7 5.7 .8 6.9 .6 8 .5 10.4 .4 13.7 .2 21.8 .1 51.7 .1 205.3 0"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.032;stroke:#8dbbff;stroke-width:11.2;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.093;stroke:#8dbbff;stroke-width:5.12;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:1.6;stroke-linecap:round" xlink:href="#c"/>
+<text x="39.825" y="14.704" style="fill:#a4a9b4;font-size:12px">likelihood, highest = 1</text>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#d)" d="m409 345.5h0"/>
+</svg>

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 360 236" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="4.2" y="4.2" width="351.6" height="185.6"/></clipPath>
+</defs>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="47.27" y="207.918">20</text><text x="155.621" y="207.918">40</text><text x="263.972" y="207.918">60</text></g>
+<text x="355.8" y="226.532" style="fill:#a4a9b4;font-size:12px;text-anchor:end">estimated deaths per county</text>
+<path clip-path="url(#a)" style="fill:#ffb35a;opacity:.75" d="m20.2 189.8h0h5.4h5.4v-.2h5.4v-.6h5.5v.6h5.4v-2.1h5.4v-1.7h5.4v.9h5.4v-3h5.4v-3.7h5.5v-2.6h5.4v-2.7h5.4v-6.1h5.4v-7.7h5.4v-1.3h5.4v.7h5.5v-8h5.4v-8.6h5.4v4.6h5.4v-7.1h5.4v.4h5.5v2.3h5.4v.4h5.4v1.3h5.4v6.7h5.4v-6.1h5.4v-2.1h5.5v4.9h5.4v.8h5.4v-.6h5.4v10h5.4v2.3h5.4v-3.3h5.5v8.1h5.4v-1.8h5.4v6h5.4v3.4h5.4v-2.7h5.4v6.5h5.5v-2.1h5.4v3.9h5.4v1.9h5.4v.2h5.4v2.1h5.5v.4h5.4v2.3h5.4h5.4v.3h5.4h5.4v1h5.5v1.3h5.4v.2h5.4h5.4h5.4v.6h5.4v-.8h5.5v.6h5.4v-.2h5.4h5.4v.4h-5.4h-5.4h-5.4h-5.5h-5.4h-5.4h-5.4h-5.4h-5.4h-5.5h-5.4h-5.4h-5.4h-5.4h-5.4h-5.5h-5.4h-5.4h-5.4h-5.4h-5.5h-5.4h-5.4h-5.4h-5.4h-5.4h-5.5h-5.4h-5.4h-5.4h-5.4h-5.4h-5.5h-5.4h-5.4h-5.4h-5.4h-5.4h-5.5h-5.4h-5.4h-5.4h-5.4h-5.5h-5.4h-5.4h-5.4h-5.4h-5.4h-5.5h-5.4h-5.4h-5.4h-5.4h-5.4h-5.5h-5.4h-5.4z"/>
+<path clip-path="url(#a)" style="fill:#8dbbff;opacity:.75" d="m20.2 189.8h0h5.4h5.4h5.4h5.5h5.4h5.4h5.4h5.4h5.4h5.5h5.4h5.4h5.4h5.4h5.4h5.5h5.4v-.4h5.4v-3.2h5.4v-8.1h5.4v-16.6h5.5v-36.8h5.4v-38.2h5.4v-53.8h5.4v-18h5.4v-1.7h5.4v34h5.5v47.5h5.4v43.6h5.4v28.5h5.4v14h5.4v7.3h5.4v.4h5.5v1.3h5.4v.2h5.4h5.4h5.4h5.4h5.5h5.4h5.4h5.4h5.4h5.5h5.4h5.4h5.4h5.4h5.4h5.5h5.4h5.4h5.4h5.4h5.4h5.5h5.4h5.4h5.4h-5.4h-5.4h-5.4h-5.5h-5.4h-5.4h-5.4h-5.4h-5.4h-5.5h-5.4h-5.4h-5.4h-5.4h-5.4h-5.5h-5.4h-5.4h-5.4h-5.4h-5.5h-5.4h-5.4h-5.4h-5.4h-5.4h-5.5h-5.4h-5.4h-5.4h-5.4h-5.4h-5.5h-5.4h-5.4h-5.4h-5.4h-5.4h-5.5h-5.4h-5.4h-5.4h-5.4h-5.5h-5.4h-5.4h-5.4h-5.4h-5.4h-5.5h-5.4h-5.4h-5.4h-5.4h-5.4h-5.5h-5.4h-5.4z"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:7.4,3.2;stroke:#f3f5f9;stroke-width:2" d="m154.8 189.8v-185.6"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m4.2 189.8h351.6"/>
+</svg>

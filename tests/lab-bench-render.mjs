@@ -235,8 +235,9 @@ const LONG = () => {
   payload.module.refs = [{ key: "one", n: 1, authors: "A. Reader", year: 1999, title: "A first reference", where: "A Journal 1(1)", href: "https://doi.org/10.1000/1" }];
   stages[0].figure = "ols/nobody-drew-this";
   stages[0].html = `<p id="line">Write it as ${inline(3)} with care <a class="cite" href="https://doi.org/10.1000/1" data-ref="one">[1]</a> and <a class="mx-ref" id="near" href="#eq-a" data-eq="a">(1)</a>.</p><ul><li>and in a line ${inline(28)}.</li></ul><ol id="claims"><li>a first claim</li><li>a second claim</li></ol>${shown(21, "a")}<div class="tablewrap"><table><thead><tr><th scope="col">F</th><th scope="col">Centre of the estimate</th><th scope="col">Share of the bias left</th><th scope="col">Its interval covers the truth</th></tr></thead><tbody><tr><td>1</td><td>0.80</td><td>all of it</td><td>0 %</td></tr></tbody></table></div><section class="bk bk--statement"><h3 class="bk__t">Claim</h3><p>True.</p></section><details class="bk bk--proof"><summary>Why</summary><p>Because.</p></details>${"<p>Words that go on and on, line after line, until the formula has left the screen for good.</p>".repeat(24)}<p>Read <a class="mx-ref" id="far" href="#eq-a" data-eq="a">(1)</a> again.</p>`;
-  stages[1].proof = { out: "slope 0.84", figs: [] };
   stages[1].after = "<p>Now you know why.</p>";
+  stages[2] = { ...stages[1], id: stages[2].id, title: "The same, with nothing worked out before" };
+  stages[1].first = { out: "slope 0.84" }; delete stages[2].first;
   stages[3].why = stages[3].choices.map((_, k) => "Reason " + k + ".");
   stages[3].hints = ["First.", "Second."];
   return payload;
@@ -265,8 +266,18 @@ async function long(edits) {
     ok(/#s0$|m=ols$/.test(page.url()), "and the address still names the lesson");
     same(await page.locator(".stage__touch").count(), 0, "a picture nobody has drawn leaves no hole");
     await page.locator("#cNext").click(); await at(page, `2 / ${OLS}`);
-    ok(/slope 0\.84/.test(await page.locator(".cell__stream").innerText()) && await page.evaluate(() => window.__runs.length) === 0, "a first result stands before Python has started");
-    ok(await page.locator(".stage__after").isHidden(), "the words after a run wait for the run");
+    const shown = () => page.evaluate(() => [document.querySelector(".cell__stream")?.textContent || "", document.querySelectorAll(".cell__first").length, document.querySelector(".stage__after").hidden, document.querySelectorAll(".guess").length, window.__runs.length]);
+    await page.waitForTimeout(250);
+    same(await shown(), ["", 0, true, 1, 0], "a lesson that asks keeps its result and the words about it until the reader has answered");
+    await page.getByLabel("Your guess, before you look").fill("about <i>two</i>");
+    const press = await page.getByRole("button", { name: "Look", exact: true }).boundingBox();
+    ok(press.width >= 44 && press.height >= 44 && press.x + press.width <= 390, `Look is a place for a finger: ${JSON.stringify(press)}`);
+    await page.getByRole("button", { name: "Look", exact: true }).click();
+    same(await shown(), ["slope 0.84", 1, false, 0, 0], "Look brings both at once, and nothing has run");
+    same([await page.locator(".guess__said").innerText().then((text) => text.replace(/[\u201c\u201d"]/g, "")), await page.evaluate(() => document.activeElement.classList.contains("stage__after"))], ["You said: about <i>two</i>", true], "the words begin with what the reader said, and the reader stands at them");
+    ok(!((await done(page)).ols?.done || []).includes(1), "a look does not finish a lesson");
+    await page.locator("#cNext").click(); await at(page, `3 / ${OLS}`);
+    ok(await page.locator(".stage__after").isHidden(), "where nothing stands they wait too");
     await page.getByLabel("Your guess, before you run it").fill("about <b>one</b>");
     await page.locator(".cell__editor").fill('print("x")'); await page.locator(".cell__run").click();
     await page.locator(".stage__after").waitFor();
@@ -426,7 +437,7 @@ const PLANTED = [
   ["the shared outlines are never put on the page", "long", { [COURSE]: [["      ink(payload.module.glyphs);\n", ""]] }],
   ["a numbered formula cannot be called back", "long", { [COURSE]: [["else unfold(link, box.outerHTML);", "else return true;"]] }],
   ["a numbered list without its numbers", "long", { [CSS]: [[".stage__text ol > li::before { content: counter(item);", ".stage__text ol > li::before { content: \"\";"]] }],
-  ["the explanation comes before the run", "long", { [COURSE]: [["words.hidden = !doneSet().has(i);", "words.hidden = false;"]] }],
+  ["the explanation comes before the run", "long", { [COURSE]: [["words.hidden = !(doneSet().has(i) || looked.has(st.id));", "words.hidden = false;"]] }],
   ["a guess is lost", "long", { [COURSE]: [["if (words.told) words.told(); ", ""]] }],
   ["the reasons stay unsaid", "long", { [COURSE]: [["markCorrect(st, q, name); reasons(", "markCorrect(st, q, name); void ("]] }],
   ["every reading builds its figure anew", "figure", { [COURSE]: [["alive.film === film[0] && (alive.ids || [])", "false && (alive.ids || [])"]] }],

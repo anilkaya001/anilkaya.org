@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 820 320" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="39.8" y="4.2" width="776" height="269.6"/></clipPath>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m39.8 261.5h776"/><path d="m39.8 199.1h776"/><path d="m39.8 136.7h776"/><path d="m39.8 74.3h776"/><path d="m39.8 11.9h776"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="75.097" y="291.918">0</text><text x="192.669" y="291.918">2</text><text x="310.241" y="291.918">4</text><text x="427.813" y="291.918">6</text><text x="545.384" y="291.918">8</text><text x="662.956" y="291.918">10</text><text x="780.528" y="291.918">12</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="815.8" y="310.532">horizon</text><text x="30.825" y="266.105">0.00</text><text x="30.825" y="203.702">0.25</text><text x="30.825" y="141.299">0.50</text><text x="30.825" y="78.897">0.75</text><text x="30.825" y="16.494">1.00</text></g>
+<path clip-path="url(#a)" style="fill:none;stroke:#f3f5f9;stroke-width:.8;stroke-linecap:round" d="m39.8 261.5h776"/>
+<defs><path id="b" d="m75.1 16.5 58.8 63 58.8 42 58.8 30.8 58.7 23.6 58.8 18.3 58.8 14.3 58.8 11.3 58.8 8.9 58.8 7 58.8 5.5 58.7 4.3 58.8 3.4"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#8dbbff;stroke-width:14;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#8dbbff;stroke-width:6.4;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2;stroke-linecap:round" xlink:href="#b"/>
+<defs><path id="c" d="m75.1 112.7 58.8 14.2 58.8 23.3 58.8 22.1 58.7 18.5 58.8 14.9 58.8 11.9 58.8 9.3 58.8 7.4 58.8 5.8 58.8 4.5 58.7 3.6 58.8 2.9"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#9aa1b0;stroke-width:14;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#9aa1b0;stroke-width:6.4;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#9aa1b0;stroke-width:2;stroke-linecap:round" xlink:href="#c"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m39.8 273.8h776"/>
+</svg>

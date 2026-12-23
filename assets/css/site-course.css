@@ -149,10 +149,14 @@
 .stage__text pre { overflow-x: auto; padding: 0 0 0 20px; background: linear-gradient(var(--sep-strong) 0 0) 0 0 / 1px 100% no-repeat; border: 0; border-radius: 0; font: var(--t-code); scrollbar-width: thin; scrollbar-color: var(--fill-1) transparent; }
 .stage__text pre code { padding: 0; background: none; color: var(--ink-code); font: inherit; }
 .stage__after { margin-top: var(--s-32); }
-.guess { display: block; margin-top: var(--s-24); }
+.guess { display: flex; align-items: center; gap: var(--s-16); max-width: 34rem; margin-top: var(--s-24); }
+.guess label { flex: 1 1 auto; min-width: 0; }
 .guess input { width: 100%; max-width: 34rem; min-height: 44px; padding: 0; border: 0; border-bottom: 1px solid var(--fill-1); border-radius: 0; background: none; color: var(--label-1); caret-color: var(--white-hot); font: 400 17px / 28px var(--font-text); outline: none; transition: border-color 160ms linear; }
 .guess input::placeholder { color: var(--label-3); }
 .guess input:focus { border-color: var(--white-hot); }
+.guess__look { flex: none; min-width: 44px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--label-1); font: 500 17px / 28px var(--font-text); cursor: pointer; }
+.guess__look:hover { color: var(--white-hot); }
+.stage__after:focus { outline: none; }
 .guess__said { color: var(--label-3); font: var(--t-15); }
 .guess__said q { color: var(--label-1); }
 .stage__after.is-new { animation: bk-in 520ms var(--ease) 260ms both; }
@@ -195,6 +199,9 @@
 .stage__guide > .quiz__feedback { margin-top: var(--s-12); }
 .stage__guide > .quiz__feedback:empty { display: none; }
 .stage__figs[data-draws]:empty::after { content: "Run draws the figure here."; position: absolute; left: 0; bottom: 12px; color: var(--label-3); font: var(--t-13); }
+.stage__figs[data-draws="look"]:empty::after { content: "The figure waits for your guess."; }
+.plot.is-missing { position: relative; }
+.plot.is-missing::after { content: "Run draws the figure here."; position: absolute; left: 0; bottom: 12px; color: var(--label-3); font: var(--t-13); }
 
 .plot + .plot { margin-top: var(--s-32); }
 .plot__cap { margin: 0 0 var(--s-16); color: var(--label-2); }
@@ -251,6 +258,8 @@
 .boot::after { content: attr(data-s); flex: none; color: var(--label-3); }
 .cell__way { position: fixed; left: 0; right: 0; bottom: calc(var(--s-24) + var(--foot-room)); z-index: 90; width: max-content; margin-inline: auto; animation: bk-in 320ms var(--ease) both; }
 .stage__figs, .cell__out { scroll-margin-top: calc(var(--bar-h) + var(--s-24)); }
+.stage__figs.is-seated:not(.stage__figs--live)::after { content: ""; display: block; min-height: 1lh; margin-top: var(--s-8); color: var(--label-3); font: var(--t-13); }
+.stage__figs.is-seated:not(.stage__figs--live)[data-first]::after { content: "Worked out before you came."; }
 .cell .boot { position: static; max-width: none; padding: 14px 20px; transform: none; }
 
 .cell__out { padding: var(--s-16) 20px 20px; color: var(--ink-code); font: 400 13px / 20px var(--font-mono); font-variant-ligatures: none; }
@@ -306,8 +315,17 @@
 .cell--interactive:has(.boot.show) .cell__idle, .is-live .cell__idle { display: none; }
 .cell__again { position: absolute; right: 0; top: -2px; min-height: 28px; padding: 0; border: 0; background: none; color: var(--label-3); font: var(--t-13); }
 .cell__again:hover { color: var(--label-1); }
+.has-first:not(.is-live) .stage__figs { min-height: 0; background: none; }
+.cell--interactive.has-first .cell__bar { position: static; inset: auto; display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: var(--s-16); min-height: 28px; margin-top: var(--s-8); overflow: visible; }
+.cell--interactive.has-first .cell__bar > .cell__run.cell__run { position: static; order: 1; flex: none; min-width: 0; min-height: 28px; padding: 0; border: 0; background: none; box-shadow: none; color: var(--label-2); font: var(--t-13); }
+.cell--interactive.has-first .cell__bar > .cell__run.cell__run:hover { color: var(--label-1); }
+.cell--interactive.has-first .cell__idle, .has-first:not(.is-asked):has(.boot.show) .cell__idle { display: block; }
+.cell--interactive.has-first.is-asked:has(.boot.show) .cell__idle, .has-first:not(.is-asked) .boot.show { display: none; }
+.has-first .boot { flex: 1 1 auto; min-width: 0; }
+.has-first .boot__txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .interactive__controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-8) 0; margin-top: var(--s-32); }
-.control { display: block; }
+.control { position: relative; display: block; }
+.control__at { position: absolute; right: 0; bottom: -4px; color: var(--label-3); font: var(--t-12); font-variant-numeric: tabular-nums; pointer-events: none; }
 .control__label { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-16); color: var(--label-2); font: var(--t-15); }
 .control__val { color: var(--label-1); font: 500 20px / 28px var(--font-text); font-variant-numeric: tabular-nums; }
 .control__range { --v: 0.5; display: block; width: 100%; height: 44px; margin: 0; background: none; -webkit-appearance: none; appearance: none; cursor: grab; }
@@ -470,6 +488,9 @@
 .course-outline__module { display: grid; grid-template-columns: minmax(0, 18rem) minmax(0, 1fr); gap: 0 var(--s-32); padding: var(--s-16) 0; border-top: 1px solid var(--sep); }
 .course-outline__module h3 { font: 500 15px / 22px var(--font-text); letter-spacing: 0; }
 .course-outline__module p { color: var(--label-2); font: var(--t-15); }
+.course-outline__module noscript { grid-column: 2; margin-top: var(--s-16); }
+.course-outline__module img { max-width: 100%; height: auto; }
+.course-outline__module noscript p { margin-top: var(--s-8); color: var(--label-3); font: var(--t-13); }
 .course-overview .course-overview__related-title { margin-top: var(--s-64); font: 500 17px / 28px var(--font-text); letter-spacing: -0.01em; }
 .course-related { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: 0 var(--s-32); padding: 0; list-style: none; }
 .course-related li { margin: 0; padding: 0; }
@@ -542,6 +563,7 @@
   .stage__split > .stage__guide > .guess { order: 1; }
   .stage__split > .stage__guide > :is(.quiz__actions, .quiz__feedback, .stage__out) { order: 3; }
   .stage__split .stage__figs { order: 4; }
+  .stage__split .stage__figs.is-seated { order: 1; margin-top: var(--s-24); }
   .stage__split .stage__after { order: 5; }
   .stage__split .stage__figs[data-draws]:empty { min-height: 0; margin: 0; border: 0; }
   .stage__split .stage__figs[data-draws]:empty::after { content: none; }
@@ -567,6 +589,7 @@
   .quiz__hint { min-width: 44px; }
   .cell__run.btn, .cell__reset { min-height: 44px; min-width: 44px; }
   .cell__again { min-height: 44px; min-width: 44px; top: -14px; }
+  .cell--interactive.has-first .cell__bar > .cell__run.cell__run { min-height: 44px; min-width: 44px; }
   .cell__hint { display: none; }
   .err__all summary { min-height: 44px; }
   .course-nav__mod { min-height: 44px; }
@@ -580,6 +603,8 @@
   .course-main > .course-loading { padding-top: 116px; }
   .cell__editwrap, .challenge-answer { font: 400 16px / 26px var(--font-mono); }
   .cell__out, .stage__out { font-size: 15px; line-height: 23px; }
+  .plot__title { font-size: 19px; line-height: 28px; }
+  .plot__keys, .cell__first, .cell__idle, .control__at, .stage__figs.is-seated:not(.stage__figs--live)::after, .cell--interactive .cell__bar > .cell__again.cell__run, .cell--interactive.has-first .cell__bar > .cell__run.cell__run { font: var(--t-15); }
   .stage__text { max-width: 44rem; font: 400 19px / 32px var(--font-text); }
   .bk--statement > :not(.bk__t, .mx--d, .tablewrap) { font-size: 21px; line-height: 35px; }
   .bk :is(.bk__t, summary), .stage__text h3 { font-size: 19px; line-height: 30px; }
@@ -613,6 +638,7 @@
   .course-foot::before, .stage[data-kind="read"] ~ .course-foot::after { display: none; }
   .cell__way { bottom: var(--s-16); }
   .stage__touch .fm-room { height: max(220px, calc(100dvh - 140px)); }
+  .is-seated .plot__svg { width: auto; max-width: 100%; height: calc(100dvh - 150px); }
 }
 @media (max-width: 639.98px) {
   .bench .fm-figline { min-height: 80px; align-content: start; row-gap: 0; }
@@ -677,6 +703,7 @@
   .course-lit:empty { display: none; }
   #cNext { grid-column: 3; }
   .course-outline__module { grid-template-columns: minmax(0, 1fr); gap: 2px 0; }
+  .course-outline__module noscript { grid-column: 1; }
   .course-overview { padding-top: var(--s-64); }
   .course-related a { min-height: 44px; }
 }

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 360 236" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="39.8" y="26.2" width="316" height="163.6"/></clipPath>
+<marker id="b" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#8dbbff;stroke:#8dbbff" d="m0 2c.53 0 1.04 -.21 1.41 -.59 .38 -.37 .59 -.88 .59 -1.41 0 -.53 -.21 -1.04 -.59 -1.41 -.37 -.38 -.88 -.59 -1.41 -.59 -.53 0 -1.04 .21 -1.41 .59 -.38 .37 -.59 .88 -.59 1.41 0 .53 .21 1.04 .59 1.41 .37 .38 .88 .59 1.41 .59z"/></marker>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m39.8 182.6h316"/><path d="m39.8 146h316"/><path d="m39.8 109.4h316"/><path d="m39.8 72.8h316"/><path d="m39.8 36.3h316"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="54.188" y="207.918">0</text><text x="197.813" y="207.918">1</text><text x="341.438" y="207.918">2</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="355.8" y="226.532">spread of the taste for size</text><text x="30.825" y="187.135">0.0</text><text x="30.825" y="150.556">2.5</text><text x="30.825" y="113.977">5.0</text><text x="30.825" y="77.398">7.5</text><text x="30.825" y="40.819">10.0</text></g>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2;stroke-linecap:round" d="m54.2 33.6 14.4 3.3 14.3 9.4 14.4 14.2 14.3 17.6 14.4 19.3 14.4 19.6 14.3 18.6 14.4 16.4 14.4 13.3 14.3 9.6 14.4 5.7 14.3 1.8 14.4 -1.8 14.4 -4.8 14.3 -7.3 14.4 -9 14.4 -10.3 14.3 -11 14.4 -11.3 14.3 -11.4"/>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#b)" marker-mid="url(#b)" marker-end="url(#b)" d="m54.2 33.6 14.4 3.3 14.3 9.4 14.4 14.2 14.3 17.6 14.4 19.3 14.4 19.6 14.3 18.6 14.4 16.4 14.4 13.3 14.3 9.6 14.4 5.7 14.3 1.8 14.4 -1.8 14.4 -4.8 14.3 -7.3 14.4 -9 14.4 -10.3 14.3 -11 14.4 -11.3 14.3 -11.4"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:2,3.3;stroke:#9aa1b0;stroke-width:2" d="m197.8 189.8v-163.6"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m39.8 189.8h316"/>
+<text x="202.121" y="44.062" style="fill:#9aa1b0;font-size:12px">truth</text>
+<text x="39.825" y="14.704" style="fill:#a4a9b4;font-size:12px">what the instruments still see</text>
+</svg>

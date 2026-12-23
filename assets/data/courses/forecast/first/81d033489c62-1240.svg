@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1240 720" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="39.8" y="26.2" width="1196" height="667.6"/></clipPath>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m39.8 693.8h1196"/><path d="m39.8 540.1h1196"/><path d="m39.8 386.5h1196"/><path d="m39.8 232.8h1196"/><path d="m39.8 79.2h1196"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="335.799" y="711.918">AR(1) rolling</text><text x="939.826" y="711.918">naive (RW)</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="30.825" y="698.359">0.00</text><text x="30.825" y="544.706">0.25</text><text x="30.825" y="391.053">0.50</text><text x="30.825" y="237.4">0.75</text><text x="30.825" y="83.747">1.00</text></g>
+<path clip-path="url(#a)" style="fill:#8dbbff;fill-opacity:.13" d="m94.2 693.8h483.2v-588.3h-483.2z"/>
+<path clip-path="url(#a)" style="fill:#f3f5f9;fill-opacity:.13" d="m698.2 693.8h483.2v-635.8h-483.2z"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#8dbbff;stroke-width:15" d="m94.2 105.5h483.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:8" d="m94.2 105.5h483.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2.4" d="m94.2 105.5h483.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#f3f5f9;stroke-width:15" d="m698.2 58h483.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#f3f5f9;stroke-width:8" d="m698.2 58h483.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#f3f5f9;stroke-width:2.4" d="m698.2 58h483.2"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m39.8 693.8h1196"/>
+<text x="39.825" y="14.704" style="fill:#a4a9b4;font-size:12px">out-of-sample RMSE</text>
+</svg>

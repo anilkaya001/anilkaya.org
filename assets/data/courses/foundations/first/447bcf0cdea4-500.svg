@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 500 308.33" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="28.5" y="26.2" width="457.9" height="235.9"/></clipPath>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m28.5 262.1h457.8"/><path d="m28.5 205.2h457.8"/><path d="m28.5 148.4h457.8"/><path d="m28.5 91.5h457.8"/><path d="m28.5 34.6h457.8"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="28.45" y="280.251">0.0</text><text x="120.02" y="280.251">0.2</text><text x="211.59" y="280.251">0.4</text><text x="303.16" y="280.251">0.6</text><text x="394.73" y="280.251">0.8</text><text x="486.3" y="280.251">1.0</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="486.3" y="298.865">p-value printed when nothing is there</text><text x="19.45" y="266.692">0</text><text x="19.45" y="209.807">10</text><text x="19.45" y="152.921">20</text><text x="19.45" y="96.035">30</text><text x="19.45" y="39.15">40</text></g>
+<path clip-path="url(#a)" style="fill:#8dbbff;opacity:.75" d="m28.5 262.1v-224.7h22.8v88.8h22.9v50.6h22.9v27.3h22.9v25.6h22.9v18.8h22.9v4h22.9v5.7h22.9v2.8h22.9v-.6h22.9v.6h22.9v.6h22.9h22.9v.5h22.8h22.9h22.9h22.9h22.9h22.9h22.9h-22.9h-22.9h-22.9h-22.9h-22.9h-22.9h-22.8h-22.9h-22.9h-22.9h-22.9h-22.9h-22.9h-22.9h-22.9h-22.9h-22.9h-22.9h-22.9z"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#f3f5f9;stroke-width:2;stroke-linejoin:miter" d="m28.5 262.1v-23.3h22.8v1.7h22.9v-21.6h22.9v16.5h22.9v-10.8h22.9v11.9h22.9v-2.2h22.9v-1.7h22.9v-2.9h22.9v6.8h22.9v-10.8h22.9v11.4h22.9v-3.4h22.9v2.3h22.8v-2.9h22.9v-1.1h22.9v-1.7h22.9v8.5h22.9v-1.1h22.9v4h22.9v20.4"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m28.5 262.1h457.8"/>
+<text x="28.45" y="14.704" style="fill:#a4a9b4;font-size:12px">studies in 100</text>
+</svg>

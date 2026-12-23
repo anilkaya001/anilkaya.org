@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 500 316.67" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="30.8" y="26.2" width="445.6" height="244.3"/></clipPath>
+<marker id="b" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#ffb35a;stroke:#ffb35a;stroke-linejoin:miter" d="m-4.5 4.5h9v-9h-9z"/></marker>
+<marker id="c" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#8dbbff;stroke:#8dbbff" d="m0 2.5c.66 0 1.3 -.26 1.77 -.73 .47 -.47 .73 -1.11 .73 -1.77 0 -.66 -.26 -1.3 -.73 -1.77 -.47 -.47 -1.11 -.73 -1.77 -.73 -.66 0 -1.3 .26 -1.77 .73 -.47 .47 -.73 1.11 -.73 1.77 0 .66 .26 1.3 .73 1.77 .47 .47 1.11 .73 1.77 .73z"/></marker>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m30.8 253.9h445.7"/><path d="m30.8 193.8h445.7"/><path d="m30.8 133.7h445.7"/><path d="m30.8 73.7h445.7"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="106.326" y="288.585">2002.5</text><text x="198.4" y="288.585">2005.0</text><text x="290.474" y="288.585">2007.5</text><text x="382.548" y="288.585">2010.0</text><text x="474.622" y="288.585">2012.5</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="476.464" y="307.199">thick: one dot at a time; thin: the whole path</text><text x="21.825" y="258.437">−1</text><text x="21.825" y="198.364">0</text><text x="21.825" y="138.292">1</text><text x="21.825" y="78.22">2</text></g>
+<path clip-path="url(#a)" style="fill:none;stroke:#9aa1b0;stroke-linecap:round" d="m30.8 193.8h445.7"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:2,3.3;stroke:#9aa1b0;stroke-width:2" d="m253.6 270.5v-244.3"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:7.4,3.2;stroke:#9aa1b0;stroke-width:2" d="m51.1 193.8 36.8 0 36.8 0 36.9 0 36.8 0 36.8 0 36.9 -18 36.8 -18 36.8 -18.1 36.8 -18 36.9 -18 36.8 -18"/>
+<g clip-path="url(#a)" style="fill:none;stroke:#f3f5f9"><path d="m51.1 254v-93.7"/><path d="m87.9 238.5v-107.1"/><path d="m124.7 259.4v-105.2"/><path d="m161.6 226.4v-85.4"/><path d="m198.4 251v-97"/><path d="m272.1 224.4v-96"/><path d="m308.9 199.4v-86.2"/><path d="m345.7 183v-76.9"/><path d="m382.5 179.3v-89"/><path d="m419.4 147.3v-96.9"/><path d="m456.2 121.3v-84"/></g>
+<g clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:4"><path d="m51.1 240.3v-66.3"/><path d="m87.9 222.8v-75.8"/><path d="m124.7 244v-74.4"/><path d="m161.6 213.9v-60.4"/><path d="m198.4 236.8v-68.6"/><path d="m272.1 210.3v-67.9"/><path d="m308.9 186.8v-61"/><path d="m345.7 171.8v-54.4"/><path d="m382.5 166.3v-63"/><path d="m419.4 133.2v-68.7"/><path d="m456.2 109.1v-59.5"/></g>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#b)" d="m235.2 193.8h0"/>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#c)" marker-mid="url(#c)" marker-end="url(#c)" d="m51.1 207.1 36.8 -22.2 36.8 21.9 36.9 -23.1 36.8 18.8 73.7 -26.1 36.8 -20.1 36.8 -11.7 36.8 -9.8 36.9 -36 36.8 -19.5"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m30.8 270.5h445.7"/>
+<text x="249.961" y="37.932" style="fill:#9aa1b0;font-size:12px;text-anchor:end">before the law</text>
+<text x="30.825" y="14.704" style="fill:#a4a9b4;font-size:12px">effect, staff a shop</text>
+</svg>

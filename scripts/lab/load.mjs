@@ -1,6 +1,7 @@
 import path from "node:path";
 import vm from "node:vm";
 import { COURSES, ROOT, courseIds, filesOf, readText } from "./files.mjs";
+import { loadFirst, lookOf } from "./first-file.mjs";
 import { loadMaths } from "./maths-file.mjs";
 import { pinned } from "./moved.mjs";
 import { readCourse } from "./source.mjs";
@@ -12,6 +13,7 @@ export function loadCourse(id, root = COURSES) {
   if (course.gap) problems.push({ file: course.gap.file, line: 1, text: `module ${course.gap.place} without the one before it` });
   problems.push(...pinned(course));
   course.maths = loadMaths(path.join(dir, "maths.json"));
+  course.first = loadFirst(dir, course.modules.flatMap((module) => module.stages));
   return { course, problems };
 }
 function filmIdeas() {
@@ -25,5 +27,5 @@ export function loadSources({ root = COURSES, only = null } = {}) {
   const paths = JSON.parse(readText(path.join(ROOT, "scripts/lab/paths.json")));
   const scripts = Object.fromEntries(SCRIPTS.map((name) => [name, readText(path.join(ROOT, `assets/js/${name}.js`))]));
   const pages = Object.fromEntries(["sitemap.xml", "lab/index.html"].map((name) => [name, readText(path.join(ROOT, name))]));
-  return { sources: { courses, paths, scripts, pages, ideas: filmIdeas() }, problems };
+  return { sources: { courses, paths, scripts, pages, ideas: filmIdeas(), look: lookOf() }, problems };
 }
