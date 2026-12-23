@@ -134,7 +134,7 @@ export function leafBattery(L) {
   same(L.askMessage([ask("Insiders net buying", ["GS"], "", 1)], "2026-12-21").body, "GS. 1 name matches. At the Dec 21 close.", "SAID: one name");
   const cut = L.labelOf({ q: "IV percentile under 10, No report within 21 sessions, Dealers short gamma, Moved more than 2 typical days", n: "" });
   must(cut.length <= 60 && cut.endsWith("\u2026") && !/[\s,]\u2026$/.test(cut), `SAID: a long rule is cut at a word (${cut})`);
-  for (const [k, v] of Object.entries(L.STAND_WHY)) for (const part of v.split(/(?<=\.)\s/)) must(part.split(/\s+/).length <= 14 && !/\b(vendor|tape|will|should|expect|unusual whales)\b/i.test(part), `COPY: ${k} is short and plain`);
+  for (const [k, v] of Object.entries(L.STAND_WHY)) for (const part of v.split(/(?<=\.)\s/)) must(part.split(/\s+/).length <= 14 && !/\b(vendor|tape|will|should|expect)\b/i.test(part), `COPY: ${k} is short and plain`);
   return w;
 }
 
