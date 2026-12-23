@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 360 236" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="30.8" y="26.2" width="309.7" height="183.6"/></clipPath>
+<marker id="d" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#f3f5f9;stroke:#f3f5f9" d="m0 2c.53 0 1.04 -.21 1.41 -.59 .38 -.37 .59 -.88 .59 -1.41 0 -.53 -.21 -1.04 -.59 -1.41 -.37 -.38 -.88 -.59 -1.41 -.59 -.53 0 -1.04 .21 -1.41 .59 -.38 .37 -.59 .88 -.59 1.41 0 .53 .21 1.04 .59 1.41 .37 .38 .88 .59 1.41 .59z"/></marker>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m30.8 177.8h309.8"/><path d="m30.8 115.6h309.8"/><path d="m30.8 53.4h309.8"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="44.87" y="227.918">2004</text><text x="104.006" y="227.918">2005</text><text x="163.142" y="227.918">2006</text><text x="222.278" y="227.918">2007</text><text x="281.414" y="227.918">2008</text><text x="340.55" y="227.918">2009</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="21.825" y="182.351">−1</text><text x="21.825" y="120.158">0</text><text x="21.825" y="57.966">1</text></g>
+<defs><path id="b" d="m44.9 68.9h7.4h0h14.7h0h14.8h0h14.8v4.9h14.8h0h14.8h0h14.8h0h14.7v4.2h14.8h0h14.8h0h14.8h0h14.8v-1.3h14.8h0h14.8h0h14.7h0h14.8v68.1h14.8h0h14.8h0h14.8h0h7.4"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#9aa1b0;stroke-width:14;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#9aa1b0;stroke-width:6.4;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#9aa1b0;stroke-width:2;stroke-linecap:round" xlink:href="#b"/>
+<defs><path id="c" d="m44.9 60.3 14.8 7.9 14.7 -.4 14.8 11.3 14.8 -3.6 14.8 -5.9 14.8 4.8 14.8 1.2 14.7 -.9 14.8 11.7 14.8 -2 14.8 -17.9 14.8 4.6 14.8 -1 14.7 12.4 14.8 .7 14.8 10.6 14.8 36.9 14.8 28.6 14.8 36.2"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#8dbbff;stroke-width:14;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#8dbbff;stroke-width:6.4;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2;stroke-linecap:round" xlink:href="#c"/>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#d)" marker-mid="url(#d)" marker-end="url(#d)" d="m44.9 72 14.8 -.4 14.7 -1.5 14.8 -8.2 14.8 -8 14.8 35.2 14.8 -20.6 14.8 15 14.7 -49 14.8 58.7 14.8 20.7 14.8 -43.6 14.8 26.7 14.8 -30.6 14.7 -5.7 14.8 22.2 14.8 44 14.8 -33.8 14.8 64.7 14.8 43.7"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m30.8 209.8h309.8"/>
+<text x="30.825" y="14.704" style="fill:#a4a9b4;font-size:12px">growth of output in a quarter, %</text>
+</svg>

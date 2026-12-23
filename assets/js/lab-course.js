@@ -156,7 +156,6 @@
     quiz: "Question", truefalse: "True or false", multi: "Several answers", numeric: "Number", fillblank: "Missing word",
   });
   const TOUCH = Object.freeze({
-    coint: ["walks", "gap", "tied", "pull", "found"],
     financial: ["steps", "company", "band", "tail", "line"],
   });
   const rich = (of, key, k) => { const twin = of[key + "Html"], html = k === undefined ? twin : twin && twin[k]; return html || esc((k === undefined ? of[key] : of[key][k]) || ""); };
