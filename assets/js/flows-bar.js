@@ -153,7 +153,7 @@
     if (!S.styled) return;
     const t0 = performance.now(), key = keep && S.rows[S.sel] ? S.rows[S.sel].key : null;
     const got = kit.rankBar(input.value, context()), rule = got.opening ? null : ruleOf(input.value);
-    if (rule) { if (got.question) got.rows.push(rule); else { got.rows.unshift(rule); got.pick = 0; } }
+    if (rule) { if (/^\s*\?|\?\s*$/.test(input.value)) got.rows.push(rule); else { got.rows.unshift(rule); got.pick = 0; } }
     S.rows = got.rows;
     S.opening = got.opening;
     S.question = got.question;

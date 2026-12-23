@@ -613,6 +613,7 @@
     .sc-p .dt { corner-shape: round; border-radius: 50%; }
     @media (max-width: 899.98px) {
       .sc .sc-pill { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
+      .sc-said[data-kind="over"] { corner-shape: superellipse(1.6); border-radius: var(--lx-r); }
       .sc-acts { corner-shape: superellipse(1.6); border-radius: var(--lx-r); }
       .sc .sc-act { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
     }
@@ -1497,6 +1498,7 @@
     .sc-p .dt { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
     @media (max-width: 899.98px) {
       .sc .sc-pill { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+      .sc-said[data-kind="over"] { border-radius: var(--lx-r); --g2-k: initial; --g2-f: initial; }
       .sc-acts { border-radius: var(--lx-r); --g2-k: initial; --g2-f: initial; }
       .sc .sc-act { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
     }

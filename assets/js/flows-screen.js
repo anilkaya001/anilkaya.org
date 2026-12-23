@@ -5,7 +5,7 @@
 
   const $ = (id) => document.getElementById(id);
   const { h, F } = UI;
-  const COOKIE = "fx_screen", KEEP = 900, SMALL = window.matchMedia("(max-width: 899.98px)"), TOUCH = window.matchMedia("(pointer: coarse)"), TIGHT = window.matchMedia("(max-width: 379.98px)");
+  const COOKIE = "fx_screen", KEEP = 900, STAYS = 6000, SMALL = window.matchMedia("(max-width: 899.98px)"), TOUCH = window.matchMedia("(pointer: coarse)"), TIGHT = window.matchMedia("(max-width: 379.98px)");
   const LEAD = 9, FIRST = [{ k: "mcap", d: -1 }], AXES = Object.freeze({ x: "ivp", y: "vrp" }), OPEN_MS = 2000, KEY_MS = 1000;
   const FIELDS = { t: "Ticker", nm: "Company", sec: "Sector" };
   const QUIET = { now: false, said: "", text: "" };
@@ -222,7 +222,7 @@
         await A.load();
         const had = A.has(q), r = await (had ? A.drop(q) : A.keep(q));
         return !r.ok ? r.said : had ? "No longer asked." : ["Asked again after every close.", r.said].filter(Boolean).join(" ");
-      }).catch(() => "Not saved. Try again.").then((text) => { keeping = false; keepShow(); note(text); });
+      }).catch(() => "Not saved. Try again.").then((text) => { keeping = false; keepShow(); answer(text); });
     });
     UI.defer("standing").then(() => { const A = standing(); if (A) { A.on(() => { if (ctx.S) keepShow(); }); A.load(); } });
   }
@@ -409,10 +409,16 @@
     if (scatter) scatter.paint();
   }
 
-  let heard = null, noted = "";
+  let heard = null, noted = "", fades = 0;
   const setWords = (text) => { $("scQ").value = text; $("scQx").hidden = !text; shut(); say(null); };
   function say(got) { heard = got; noted = ""; voice(); }
   function note(text) { heard = null; noted = text; voice(); UI.announce(text); }
+  function answer(text) {
+    note(text);
+    $("scSaid").dataset.kind = "over";
+    clearTimeout(fades);
+    fades = setTimeout(() => { if (noted === text) $("scSaid").dataset.kind = "past"; }, STAYS);
+  }
   function voice() {
     const box = $("scSaid"), left = heard && heard.left[0], dead = ctx.run && !left && !noted ? shown.findIndex((f, j) => !ctx.run.applied[j]) : -1, f = dead >= 0 ? shown[dead] : null;
     const again = f && (f.kind === "near" ? ctx.linkState === "failed" && ctx.S.at.has(f.t) : K.measureOf(f.k).late && extras.state === "failed") ? () => { if (f.kind === "near") { ctx.linkState = "idle"; related(); } else { extras.state = "idle"; readExtras(); } ask(true); } : null;
@@ -728,11 +734,11 @@
       const cols = OWN.filter((k) => K.columnOf(ctx.S, k).open).map(K.measureOf);
       window.FlowsUI.exportCsv({ name: "flows-screen", asOf: universe.sessionDate, source: "Screener, " + (K.printQuery(shown) || "every name") + (ctx.onLive() ? ", live prices" : ""), rows,
         cols: [{ label: "Ticker", get: (i) => ctx.S.t[i] }, ...cols.map((m) => ({ label: m.label, unit: m.sub, get: (i) => { const v = K.columnOf(ctx.S, m.k).cells[i]; return v === v ? v / m.per : null; } }))] });
-      note(`A file of ${F.int(rows.length)} ${rows.length === 1 ? "ticker" : "tickers"} is saved.`);
+      answer(`A file of ${F.int(rows.length)} ${rows.length === 1 ? "ticker" : "tickers"} is saved.`);
     });
   }
   function mine(tickers2) {
-    note("Adding to My list\u2026");
+    answer("Adding to My list\u2026");
     UI.defer("member", { when: "now", label: "Your list" }).then(async () => {
       const kit = window.FlowsUI.memberKit;
       if (!kit || !(await kit.ensure())) return "My list did not open. Try again.";
@@ -741,7 +747,7 @@
       if (fresh.length > room) return `My list has room for ${F.int(Math.max(0, room))} more. This screen holds ${F.int(fresh.length)}.`;
       const got = await kit.change((names2) => kit.model.union(names2, fresh));
       return got.ok ? `${F.int(fresh.length)} added to My list.` : got.text;
-    }).then(note);
+    }).then(answer);
   }
   menu("scCopy", "Export", () => {
     const rows = [...K.rowsOf(order, ctx.run.pass)], list2 = rows.map((i) => ctx.S.t[i]), many = `${F.int(rows.length)} ${rows.length === 1 ? "ticker" : "tickers"}`;

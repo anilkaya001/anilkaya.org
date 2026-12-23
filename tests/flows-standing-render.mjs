@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium } from "playwright";
+import { launch } from "./lib/browser.mjs";
+import { STANDING_GROUPS } from "../shared/flows-standing-shell.js";
 import * as STORE from "../server/member-store.js";
 import * as ASKS from "../server/asks.js";
 import * as ROUTE from "../server/routes/flows-asks.js";
@@ -17,11 +18,11 @@ const NIGHT_TWO = [["SYA100", 5], ["SYB101", 40], ["SYC102", 4], ["SYE104", 3], 
 const HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Questions</title>
 <link rel="stylesheet" href="/assets/css/base.css"><link rel="stylesheet" href="/assets/css/flows.css"><link rel="stylesheet" href="/assets/css/flows-standing.css"></head>
 <body class="flows-body" data-flows-page="bare"><main id="flowsMain"><h1>Questions</h1><section id="host" aria-label="Standing questions"></section></main>
-<i hidden data-defer="standing-device" data-src="/assets/js/storage.js"></i><i hidden data-defer="standing-device" data-src="/assets/js/flows-screen.bundle.js"></i>
+${STANDING_GROUPS.map(([name, src]) => `<i hidden data-defer="${name}" data-src="${src}"></i>`).join("")}
 <script src="/assets/js/flows-ui.js" defer></script><script src="/assets/js/flows-standing.js" defer></script></body></html>`;
 const quiet = console.error;
 console.error = () => {};
-const browser = await chromium.launch(), schemaSql = memberSchemaSql();
+const browser = await launch(), schemaSql = memberSchemaSql();
 
 async function open({ server = true, mutate = {}, viewport = { width: 1100, height: 700 }, touch = false, fail = null, block = false, off = false } = {}) {
   const w = build({ store: STORE, asks: ASKS, route: ROUTE, me: ME }, { schemaSql, payloads: { universe: universeWith("2026-08-24", NIGHT_ONE) }, env: { MEMBER_STATE_KEY: server ? KEY : "", ...(off ? { FLOWS_ASKS: "off" } : {}) }, push: () => server });

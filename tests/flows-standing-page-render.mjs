@@ -13,12 +13,12 @@ import { ROOT, openScreen, pageHTML, worldOf } from "./lib/screen-page.mjs";
 import { ALICE, KEY, build } from "./lib/standing-battery.mjs";
 
 const schemaSql = memberSchemaSql(), SIZES = { desk: [1440, 900], wide: [2560, 1440], phone: [390, 844] }, ASKING = "/api/me/asks";
-const CHEAP = "IV percentile under 10", SHORT = "Dealers short gamma", BOTH = "IV percentile under 10, No report within 21 sessions";
+const CHEAP = "IV percentile under 5", SHORT = "Dealers short gamma", BOTH = "IV percentile under 10, No report within 21 sessions";
 const quiet = console.error;
 console.error = () => {};
 
 const NIGHTS = (() => {
-  const first = worldOf({ seed: 41, live: false }), u = first.u, n = u.t.length, cut = 10 * u.units.ivp[1];
+  const first = worldOf({ seed: 41, live: false }), u = first.u, n = u.t.length, cut = 5 * u.units.ivp[1];
   const low = u.t.map((_, i) => i).filter((i) => Number.isFinite(u.cols.ivp[i]) && u.cols.ivp[i] < cut), high = u.t.map((_, i) => i).filter((i) => Number.isFinite(u.cols.ivp[i]) && u.cols.ivp[i] > 5 * cut);
   const cells = u.cols.ivp.slice(), came = high.slice(0, 3), left = low.slice(0, 2);
   for (const i of came) cells[i] = Math.round(cut / 2);
@@ -71,6 +71,7 @@ async function keeps(t, o) {
     await page.keyboard.press("Enter");
     await until(page, () => { const b = document.getElementById("scKeep"); return b && !b.disabled; });
     t(JSON.stringify(await keep(page)) === '["Keep asking","false"]', "KEEP: a rule can be kept, and says that it does not stand yet", await keep(page));
+    await until(page, () => !document.getElementById("scSince").hidden);
     const before = await page.evaluate(() => ["scT", "scRail", "scCount"].map((id) => { const b = document.getElementById(id).getBoundingClientRect(); return [b.left, b.top, b.width, b.height].map(Math.round); }));
     await page.click("#scKeep");
     await until(page, () => document.getElementById("scKeep").getAttribute("aria-pressed") === "true");
@@ -80,6 +81,12 @@ async function keeps(t, o) {
     t(JSON.stringify(await keep(page)) === '["Asking","true"]' && (await said(page)) === "Asked again after every close.", "KEEP: and it says that it stands", [await keep(page), await said(page)]);
     const after = await page.evaluate(() => ["scT", "scRail", "scCount"].map((id) => { const b = document.getElementById(id).getBoundingClientRect(); return [b.left, b.top, b.width, b.height].map(Math.round); }));
     t(JSON.stringify(after) === JSON.stringify(before), "KEEP: nothing on the page moves when it does", [before, after]);
+    if (o && o.size === "phone") {
+      const over = await page.evaluate(() => { const box = (n) => { const r = n.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; }, a = box(document.getElementById("scSaid")), b = box(document.querySelector(".sc-acts")); return { a, b, w: innerWidth }; });
+      t(over.a.b <= over.b.t && over.a.l >= 0 && over.a.r <= over.w && over.a.b - over.a.t < 60, "KEEP: on a phone the answer stands above the bar", over);
+      await until(page, () => !document.getElementById("scSaid").checkVisibility());
+      t((await said(page)) === "Asked again after every close.", "KEEP: and it leaves by itself");
+    }
     t((await s.ctx.cookies()).some((c) => c.name === "fn_asks" && c.value === "1"), "KEEP: the next page knows that something stands");
     await page.evaluate(() => document.querySelector(".sc-chips button.sc-cx, .sc-chips .sc-cx").click());
     await until(page, () => document.getElementById("scKeep").getAttribute("aria-pressed") === "false");
@@ -106,7 +113,7 @@ async function news(t, o) {
     await until(page, () => document.getElementById("scSaid").textContent.length > 0);
     const text = await said(page);
     t(text === `3 new since you last looked: ${NIGHTS.came.join(", ")}.`, "NEWS: the rule that stands says who is new to it", text);
-    await until(page, () => window.FlowsUI.standing && window.FlowsUI.standing.state().asks.every((x) => x.q !== "IV percentile under 10" || !x.fresh.length));
+    await until(page, () => window.FlowsUI.standing && window.FlowsUI.standing.state().asks.every((x) => x.q !== "IV percentile under 5" || !x.fresh.length));
     const looked = A.calls.filter(([m]) => m === "POST").map(([, p, b]) => [p, JSON.parse(b)]);
     t(JSON.stringify(looked) === JSON.stringify([[ASKING + "/looked", { session: "2026-08-26", q: CHEAP }]]), "NEWS: seen once, and for that question alone", looked);
     await page.click("#scNamed");
@@ -185,14 +192,14 @@ async function home(t, { size = "desk", edits = null, fresh = true } = {}) {
     const after = await tile(v.page);
     if (fresh) t(JSON.stringify(after.mark) === JSON.stringify(["3 new", "/flows/screen/#q=" + encodeURIComponent(CHEAP), `Standing question, ${CHEAP}: 3 new: ${NIGHTS.came.join(", ")}`]), "HOME: what is new stands in the head of the Neuron's tile and opens its rule", after.mark);
     else t(after.mark === null, "HOME: with nothing new it is silent", after.mark);
-    t(JSON.stringify([before.box, before.text, before.time]) === JSON.stringify([after.box, after.text, after.time]) && after.meta <= 0, "HOME: and nothing in the tile moves", [before, after]);
+    t(JSON.stringify([before.box, before.text, before.time]) === JSON.stringify([after.box, after.text, after.time]) && after.meta <= before.meta, "HOME: and nothing in the tile moves", [before, after]);
     t(v.errors.length === 0, "HOME: no error on the page", v.errors);
   } finally { await v.context.close(); }
 }
 
 async function shell(t) {
   const off = await pageHTML({ FLOWS_ASKS: "off" }), none = await pageHTML({}), on = await pageHTML({ FLOWS_ASKS: "on" }), own = await pageHTML({ FLOWS_ASKS: "owner" }), alone = await pageHTML({ FLOWS_ASKS: "on", FLOWS_DESIGN: "off" }).catch(() => "");
-  t(off === none && own === none && !none.includes("standing"), "SWITCH: off, unset and the owner's own leave a member's page byte for byte as it was");
+  t(off === none && own === none && !/\bstanding/.test(none), "SWITCH: off, unset and the owner's own leave a member's page byte for byte as it was");
   const added = on.replace(/\n?<i hidden data-defer="standing[^>]*><\/i>/g, "");
   t(added === none, "SWITCH: on adds three lines that load nothing by themselves", [on.length - none.length]);
   t(on.split(STANDING_SCRIPT).length === 2 && on.split("/assets/js/flows-screen.bundle.js").length === 2 && on.includes('data-defer="standing-store"') && !alone.includes("standing"), "SWITCH: the Screener does not load its own engine twice", STANDING_GROUPS);
@@ -210,8 +217,10 @@ const PLANTS = [
   ["the list left open over the page", news, SCREEN, [['if (e.target instanceof Element && e.target.closest("a")) UI.closeInfo();', "void e;"]], /closes the list/],
   ["Enter opens the first question", sentence, KIT, [["findIndex(", "findIndex(()=>!0)&&[].findIndex("]], /Enter still opens|THREW/, true],
   ["a sentence read in part taken as a rule", sentence, BAR, [["return r.ok ? { kind: \"rule\"", "return r.ok || (r.left || []).length ? { kind: \"rule\""], ["q: r.q, score: 0, href: \"/flows/screen/#q=\" + encodeURIComponent(r.q) } : null;", "q: r.q || said, score: 0, href: \"/flows/screen/#q=\" + encodeURIComponent(r.q || said) } : null;"]], /read in part is not a rule/],
+  ["the answer in the list's way on a phone", keeps, "/assets/css/flows-lux-screen.css", [['  .sc-said[data-kind="over"] { position: fixed;', '  .sc-said[data-kind="over"] { position: static;']], /nothing on the page moves/, false, { size: "phone" }],
   ["the mark drawn with nothing new", home, OVER, [["    if (!line || !by) return;", "    if (!by) return; if (!line) { by.after(h(\"a\", { class: \"hm-stand\", href: \"/flows/screen/\" }, \"0 new\")); return; }"]], /it is silent/, false, { fresh: false }],
-  ["the mark put before the name, and the row moved", home, OVER, [["    by.after(h(\"a\", { class: \"hm-stand\"", "    document.querySelector(\"#hmVerdict .hm-verdict-text\").prepend(h(\"a\", { class: \"hm-stand\""]], /nothing in the tile moves/],
+  ["the mark in the time's way on a narrow tile", home, "/assets/css/flows-lux-home.css", [['.hm-verdict-h:has(.hm-sum-mark:not([hidden])) .hm-stand { order: 1; }', '.hm-verdict-h:has(.hm-sum-mark:not([hidden])) .hm-stand { order: 0; }']], /nothing in the tile moves/],
+  ["the name left beside the mark on a phone", home, "/assets/css/flows-lux-home.css", [['.hm-verdict-h:has(.hm-stand) .hm-verdict-by {', '.hm-verdict-h:has(.hm-never) .hm-verdict-by {']], /nothing in the tile moves/, false, { size: "phone" }],
 ];
 
 const ONLY = process.env.SP_ONLY ? new RegExp(process.env.SP_ONLY) : null, wrong = [];

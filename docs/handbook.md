@@ -1492,7 +1492,7 @@ string and run fine, and a suite can need a server without naming it. Each
 entry below was run and timed.
 
 <!-- gen:suites-local -->
-`tests/suites/` registers 513 suites: 411 that need only Node (N), 91 that also
+`tests/suites/` registers 513 suites: 412 that need only Node (N), 90 that also
 need Playwright's Chromium (C) and 11 that boot workerd (W). The class is derived from
 each suite's import closure, so this list cannot drift from it. A name is the
 `test:<name>` script in `tests/package.json`: run one with `npm run test:<name>` or
@@ -1581,29 +1581,29 @@ flows-screen-source       flows-second-read         flows-sfc                 fl
 flows-sfc-route           flows-sfc-view            flows-sheets              flows-sheets-render
 flows-sides               flows-sign                flows-sky                 flows-smile-floor
 flows-snow                flows-snow-render         flows-speculate           flows-standing
-flows-standing-page-render flows-starts              flows-stats               flows-stock
-flows-strategy-render-a   flows-strategy-render-b   flows-strategy-render-c   flows-sweep
-flows-tape-stats          flows-targets             flows-tide-daily          flows-tide-later-render
-flows-time                flows-transport           flows-truth               flows-universe
-flows-unusual             flows-variation           flows-vendor-budget       flows-vendor-extras
-flows-verdict             flows-view-kit            flows-view-render-a       flows-view-render-b
-flows-view-render-c       flows-view-render-d       flows-vol                 flows-voldesk
-flows-volmap              flows-warnings            flows-weight              flows-whiskers-render
-flows-why-render          flows-write-batch         flows-ws-probe            lab-arrive-render
-lab-bench                 lab-bench-render          lab-home-render           lab-press-render
-lab-sky                   lab-source                lab-write                 launch-readiness
-light                     light-render              light-render-planted      look
-mark                      markets                   mastery                   math-browser
-math-darkpool             math-dealer               math-duplicates           math-flow
-math-format               math-print                math-short                math-sigma
-math-site                 math-time                 math-units                math-vol
-pipeline                  quiz-art                  quiz-render               route-matrix
-server-ai                 server-book               server-desk               server-desk-sc
-server-field              server-flowlab            server-identity           server-ingest
-server-judge              server-kernel             server-log                server-macro
-server-market-read        server-odds               server-ops                server-oracle
-server-pages              server-quotes             server-router             server-rt
-server-voldesk            site-walk-render          staging
+flows-standing-page-render flows-standing-render     flows-starts              flows-stats
+flows-stock               flows-strategy-render-a   flows-strategy-render-b   flows-strategy-render-c
+flows-sweep               flows-tape-stats          flows-targets             flows-tide-daily
+flows-tide-later-render   flows-time                flows-transport           flows-truth
+flows-universe            flows-unusual             flows-variation           flows-vendor-budget
+flows-vendor-extras       flows-verdict             flows-view-kit            flows-view-render-a
+flows-view-render-b       flows-view-render-c       flows-view-render-d       flows-vol
+flows-voldesk             flows-volmap              flows-warnings            flows-weight
+flows-whiskers-render     flows-why-render          flows-write-batch         flows-ws-probe
+lab-arrive-render         lab-bench                 lab-bench-render          lab-home-render
+lab-press-render          lab-sky                   lab-source                lab-write
+launch-readiness          light                     light-render              light-render-planted
+look                      mark                      markets                   mastery
+math-browser              math-darkpool             math-dealer               math-duplicates
+math-flow                 math-format               math-print                math-short
+math-sigma                math-site                 math-time                 math-units
+math-vol                  pipeline                  quiz-art                  quiz-render
+route-matrix              server-ai                 server-book               server-desk
+server-desk-sc            server-field              server-flowlab            server-identity
+server-ingest             server-judge              server-kernel             server-log
+server-macro              server-market-read        server-odds               server-ops
+server-oracle             server-pages              server-quotes             server-router
+server-rt                 server-voldesk            site-walk-render          staging
 ```
 
 Confirmed to run with no server but with Chromium (C; set `PLAYWRIGHT_BROWSERS_PATH`):
@@ -1627,11 +1627,11 @@ flows-response-render     flows-rim-render          flows-rt-client           fl
 flows-screen-plants-b     flows-screen-plants-c     flows-screen-plants-d     flows-screen-plants-e
 flows-screen-render-a     flows-screen-render-b     flows-screen-render-c     flows-sfc-firstpaint
 flows-shell-render-a      flows-shell-render-b      flows-shell-render-c      flows-shell-render-d
-flows-side-keep-render    flows-standing-render     flows-status-render       flows-strip
-flows-surface-render      flows-tap-render          flows-ticker              flows-ticker-age-render
-flows-ticker-firstpaint-render flows-volmap-render       flows-waterfall-render-a  flows-waterfall-render-b
-flows-waterfall-render-c  flows-wide-render         landing-motion-a          landing-motion-b
-market-ticker             placement                 site-shell-render
+flows-side-keep-render    flows-status-render       flows-strip               flows-surface-render
+flows-tap-render          flows-ticker              flows-ticker-age-render   flows-ticker-firstpaint-render
+flows-volmap-render       flows-waterfall-render-a  flows-waterfall-render-b  flows-waterfall-render-c
+flows-wide-render         landing-motion-a          landing-motion-b          market-ticker
+placement                 site-shell-render
 ```
 <!-- /gen:suites-local -->
 
