@@ -689,7 +689,7 @@ Hands of panel data: three pictures its newer modules name. `memories`: twenty y
 
 ### `assets/js/films/var-hands.js`, `tests/film-var-hands.mjs`, `tests/fixtures-film-var-hands.json`, `tests/gen-hands-g-fixtures.py`
 
-Hands of vector autoregression: three pictures its newer modules name. `stories`: 198 American quarters as a cloud, two axes called demand and supply that the reader turns, and what the end of 2008 and the summer of 1974 are under every pair of names. `twenty`: prices after a rate shock, worked out in twenty steps beside twenty looks into the record, with four to sixteen lags. `invented`: the bill rate of 1989 asked in spring 1987, and 36 lights that pass from the data to the belief as it is held more firmly. The suite compares every printed figure with numpy and statsmodels and measures every mark, light and label in fourteen rooms
+Hands of vector autoregression: three pictures its newer modules name. `stories`: 198 American quarters as a cloud, two axes called demand and supply that the reader turns, and what the end of 2008 and the summer of 1974 are under every pair of names. `twenty`: prices after a rate shock, worked out in twenty steps beside twenty looks into the record, with four to sixteen lags. `invented`: the bill rate of 1989 asked in spring 1987, and 36 lights that pass from the data to the belief as it is held more firmly. The suite compares every printed figure with numpy and statsmodels and measures every mark, light and label in fourteen rooms.
 
 | File | Exports | Suites |
 |---|---|---|
