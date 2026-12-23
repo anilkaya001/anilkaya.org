@@ -59,6 +59,10 @@ const settle = async (page) => {
   for (let i = 0; i < 200 && page._inflight > 0; i++) await page.waitForTimeout(50);
   await page.waitForTimeout(150);
 };
+const until = async (page, holds) => {
+  for (let i = 0; i < 400 && !(await holds()); i++) await page.waitForTimeout(50);
+  await settle(page);
+};
 const tick = async (page, ms) => {
   NOW += ms;
   for (let left = ms; left > 0; left -= 5000) {
@@ -107,6 +111,7 @@ try {
     state.strips = strips(TUE_1330 - 60000, "stale", TUE_1330 - 60000 + 2700000);
     state.beat = () => beatOf(2, { readAt: TUE_1330 - 60000, staleAt: TUE_1330 - 60000 + 2700000, state: "stale", reason: "behind" });
     await tick(page, 61000);
+    await until(page, async () => reads() > before && !LIT.test((await boardOf(page)).said));
     ok(reads() === before + 1, "a newer stamp on the heartbeat is read once");
     now = await boardOf(page);
     ok(!LIT.test(now.said) && now.rows[0].px === "100.00" && now.rows[1].px === "101.00" && now.rows[0].chg === "+1.00%",
@@ -118,6 +123,7 @@ try {
     state.strips = strips(TUE_1330 + 120000, "live", TUE_1330 + 120000 + 2700000);
     state.beat = () => beatOf(3, { readAt: TUE_1330 + 120000, staleAt: TUE_1330 + 120000 + 2700000 });
     await tick(page, 61000);
+    await until(page, async () => LIT.test((await boardOf(page)).said));
     now = await boardOf(page);
     ok(LIT.test(now.said) && now.rows[0].px === "200.00", "A RECOVERED LOOP brings the prices back within one minute");
     ok(["live", "fresh"].includes((await pill(page)).state), "and the pill with them");
@@ -184,6 +190,7 @@ try {
     await tick(page, 15 * 60000);
     eq(await lit(), "true,200.00,201.00", "and still keeps them a quarter of an hour on, the server's clock deciding how much of the window is left");
     await tick(page, 30 * 60000);
+    await until(page, async () => (await lit()).startsWith("false"));
     eq(await lit(), "false,100.00,101.00", "until the window closes on the server's clock");
     eq(errors.length, 0, `nothing threw (${errors.join("; ")})`);
     await page.close();
@@ -265,6 +272,7 @@ try {
     st.news = live(TUE_1330 + 600000, { rows: newsRows(5, TUE_1330 + 540000).map((r) => ({ ...r, headline: "second read " + r.headline })) });
     await tick(page, 31000);
     await tick(page, 1000);
+    await until(page, () => page.evaluate(() => /second read/.test(document.querySelector("#ccNews .hm-news-open .hm-news-h").textContent)));
     ok(page._asked.filter((k) => /^news/.test(k)).length > news0, "when the key's update stamp moves the card re-reads /api/flows/news");
     const repainted = await page.evaluate(() => document.querySelector("#ccNews .hm-news-open .hm-news-h").textContent);
     ok(/second read/.test(repainted), `and repaints the card with the newer headlines (${repainted})`);

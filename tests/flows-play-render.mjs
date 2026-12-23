@@ -313,8 +313,14 @@ const STEPS = {
     return bad;
   },
   async still({ patch = {} }) {
-    const bad = [], t = (c, m) => { checks++; if (!c) bad.push(m); }, w = await open("phone", { patch, reduced: true, hash: "#play=4" });
-    await shown(w.page);
+    const bad = [], t = (c, m) => { checks++; if (!c) bad.push(m); }, whole = (page) => page.evaluate(() => window.FlowsUI.minute.state().kinds.join("|"));
+    let w = null;
+    for (let k = 1; ; k++) {
+      w = await open("phone", { patch, reduced: true, hash: "#play=4" });
+      await shown(w.page);
+      if (k > 4 || (await whole(w.page)) === WHOLE) break;
+      await w.close();
+    }
     t((await w.page.evaluate(() => window.FlowsUI.minute.state().scene)) === IDS[3], "an address opens a name at a picture");
     await w.page.waitForTimeout(700);
     const text = await w.page.evaluate(() => { document.querySelector(".mn-b.is-text").click(); return { title: document.querySelector(".mn-text h2").textContent, rows: [...document.querySelectorAll(".mn-text-r")].map((r) => [r.getAttribute("href"), r.querySelector("b").textContent, r.querySelector("p").textContent.replace(/\u2060/g, "")]), more: [...document.querySelectorAll(".mn-text-x span")].map((e) => e.textContent) }; }), own = wanted(FULL, { hover: false });

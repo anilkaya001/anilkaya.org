@@ -156,5 +156,15 @@ export const SKILL_BY_ID = Object.freeze({
   "causalml.testing-heterogeneity": Object.freeze({"id":"causalml.testing-heterogeneity","courseId":"causalml","order":8}),
   "causalml.policy-value": Object.freeze({"id":"causalml.policy-value","courseId":"causalml","order":9}),
   "causalml.adaptive-data": Object.freeze({"id":"causalml.adaptive-data","courseId":"causalml","order":10}),
+  "implied.parity-forward": Object.freeze({"id":"implied.parity-forward","courseId":"implied","order":1}),
+  "implied.implied-volatility": Object.freeze({"id":"implied.implied-volatility","courseId":"implied","order":2}),
+  "implied.density": Object.freeze({"id":"implied.density","courseId":"implied","order":3}),
+  "implied.smile-arbitrage": Object.freeze({"id":"implied.smile-arbitrage","courseId":"implied","order":4}),
+  "implied.priced-chances": Object.freeze({"id":"implied.priced-chances","courseId":"implied","order":5}),
+  "implied.variance-premium": Object.freeze({"id":"implied.variance-premium","courseId":"implied","order":6}),
+  "implied.dealer-hedging": Object.freeze({"id":"implied.dealer-hedging","courseId":"implied","order":7}),
+  "implied.trade-signs": Object.freeze({"id":"implied.trade-signs","courseId":"implied","order":8}),
+  "implied.signal-testing": Object.freeze({"id":"implied.signal-testing","courseId":"implied","order":9}),
+  "implied.signal-rent": Object.freeze({"id":"implied.signal-rent","courseId":"implied","order":10}),
 });
 export const SKILL_IDS = Object.freeze(Object.keys(SKILL_BY_ID));
