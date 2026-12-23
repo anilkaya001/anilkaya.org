@@ -9,6 +9,7 @@ summary: The average customer does not exist. What that does to a forecast, how 
 skills: logit.mixed-logit
 minutes: 11
 level: advanced
+figure: logit-hands/tastes
 
 Three cars share a town. The small one costs 12,000, the compact 15,000 and the limousine 60,000. They sell to 30, 30 and 40 of every 100 buyers. Now the small car is withdrawn. Where do its 30 buyers go?
 

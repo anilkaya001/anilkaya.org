@@ -9,6 +9,7 @@ summary: You see the winner and never the race. What a choice among several opti
 skills: logit.random-utility
 minutes: 10
 level: advanced
+figure: logit-hands/race
 
 In 1987 people on their way between Sydney, Canberra and Melbourne were asked how they travelled. The file holds 210 trips, and each went by plane, train, bus or car.
 

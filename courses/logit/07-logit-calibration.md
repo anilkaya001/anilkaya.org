@@ -9,6 +9,7 @@ summary: What an honest chance is worth, what to do when an estimate runs away, 
 skills: logit.proper-scores, logit.calibration
 minutes: 10
 level: advanced
+figure: logit-hands/trust
 
 Two forecasters give each of 6,266 married women a chance of having had an affair. They judge from eight answers to a magazine survey [@fair1978]. Both learned from the same 100 other women, and both put the 6,266 in exactly the same order. They differ in one thing. The modest one cuts every log-odds of the bold one in half, and shifts them all by one number so that the total stays right.
 

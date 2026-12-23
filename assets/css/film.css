@@ -67,6 +67,7 @@ dialog.fm:focus-visible { outline: none; }
 [data-tone="up"]:is(.fm-fig, .fm-tag, b) { color: var(--up); }
 [data-tone="down"]:is(.fm-fig, .fm-tag, b) { color: var(--down); }
 [data-tone="white"]:is(.fm-tag) { color: var(--label-1); }
+[data-tone="teal"]:is(.fm-tag) { color: var(--s-teal); }
 .fm-say .fm-line { margin-top: 6px; font-size: 20px; line-height: 26px; font-weight: 500; color: var(--label-1); max-width: 24em; text-wrap: balance; }
 .fm-say .fm-note { margin-top: 4px; font-size: 13px; line-height: 18px; color: var(--label-2); max-width: 52em; text-wrap: pretty; }
 .fm-say > * { opacity: 0; transform: translateY(10px); }
