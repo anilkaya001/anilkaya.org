@@ -65,6 +65,18 @@ const WHOLE = {
     await page.keyboard.press("Escape"); await shut(page);
     must(await page.evaluate(() => document.activeElement.classList.contains("lx-go")), "Escape gives the focus back to the row");
   },
+  async quick(L, x) {
+    const { same } = L, { page } = x;
+    await page.focus(".bk-scroll .lx-go"); await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.getElementById("bkSheet").open);
+    same(await page.evaluate(async () => {
+      const d = document.getElementById("bkSheet"), next = document.querySelectorAll(".bk-scroll .lx-go")[1];
+      d.close(); next.click();
+      await new Promise((done) => setTimeout(done, 150));
+      return [d.open, Boolean(d.querySelector(".bk-acts .lx-btn")), d.contains(document.activeElement)];
+    }), [true, true, true], "A row opened in the moment another closes stands there whole, with the focus");
+    await page.keyboard.press("Escape"); await shut(page);
+  },
   async change(L, x) {
     const { must, same } = L, { page } = x, stored = async () => openBooks((await account(x)).books).doc.books[0].p;
     await page.focus(".bk-scroll .lx-go"); await page.keyboard.press("ArrowDown"); await page.keyboard.press("Enter");

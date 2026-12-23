@@ -163,7 +163,8 @@
   .bd-q { font-size: 16px; }
   .flows-body[data-lux="1"] .bd-tools :is(.ui-exp-b, .bd-map) { height: 44px; padding: 0 14px; background: var(--fill-4); }
   .bd-lists { flex: 1 1 100%; }
-  .flows-body[data-lux="1"] .bd-tools .bd-play { height: 44px; padding: 0 16px 0 14px; font-size: 15px; }
+  .flows-body[data-lux="1"] .bd-tools .bd-play { flex: none; justify-content: center; width: 44px; height: 44px; margin-left: auto; padding: 0; }
+  .flows-body[data-lux="1"] .bd-tools .bd-play > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .bd-body { padding: 0 12px 8px; }
   .bd-body .lx-tg { position: static; }
   .bd-more { display: none; }
