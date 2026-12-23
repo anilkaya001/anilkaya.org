@@ -693,7 +693,7 @@ Hands of vector autoregression: three pictures its newer modules name. `stories`
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/js/films/var-hands.js` |  | film-var-hands, site-walk-render |
+| `assets/js/films/var-hands.js` |  | film-var-hands, flows-horizon-lint, site-walk-render |
 | `tests/film-var-hands.mjs` |  | film-var-hands |
 | `tests/fixtures-film-var-hands.json` |  | film-var-hands |
 | `tests/gen-hands-g-fixtures.py` |  | film-var-hands |

@@ -65,6 +65,7 @@ const ALLOWED = [
   ["assets/js/films/foundations-hands.js", 1, "table"],
   ["assets/js/films/mle-hands.js", 2, "table"],
   ["assets/js/films/ols-hands.js", 6, "table"],
+  ["assets/js/films/var-hands.js", 9, "table"],
   ["shared/flows-ask-beside.js", 1, "month"],
   ["shared/flows-ask-kit.js", 2, "month"],
   ["shared/flows-ask-names.js", 2, "month"],
