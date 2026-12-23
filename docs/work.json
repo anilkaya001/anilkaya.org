@@ -1,0 +1,37 @@
+{
+  "asOf": "2026-12-23",
+  "work": [
+    { "id": "play-name", "title": "Play a name: any name's day in six full-screen pictures", "state": "doing", "branch": "claude/wip/ov-play", "done": "A member opens it from a name's page, on a desk and on a phone, live", "next": "It is joined on 2.86.0 as claude/play-name. Settle six files, read it whole, look at all six pictures, ship as 2.87.0." },
+    { "id": "lab-first", "title": "The Lab, second edition: foundations, ols, iv2sls, did, mle", "state": "paused", "branch": "claude/wip/ov-lab1", "done": "Five courses with new lessons, pictures and questions, live, and every old learner's progress intact", "next": "Join it, bring lab-first, lab-notes and the turned-phone cure of ov-site in, shorten the questions that fail quiz-render on small phones, ship." },
+    { "id": "standing", "title": "Standing questions: a question that answers itself every day", "state": "paused", "branch": "claude/wip/ov-stand", "done": "A member keeps a question and sees its answer change with each session", "next": "Join it, read it whole as a second reader (figures, words, what a member's data touches), ship for the owner first." },
+    { "id": "workspace", "title": "The Workspace: a desk a member arranges", "state": "paused", "branch": "claude/wip/ov-workspace", "done": "A member puts instruments side by side and finds them so again, desk and phone", "next": "Join it after standing questions, read it whole as a second reader, ship for the owner first." },
+    { "id": "lab-second", "title": "The Lab, second edition: design, logit, panel, var, gmm", "state": "paused", "branch": "claude/wip/lab-<course>", "done": "Five more courses live in the second edition", "next": "design and logit were refereed: press them. Read panel, var and gmm against their sources first. Pictures are in site-hands-a to -d." },
+    { "id": "lab-third", "title": "The Lab: causalml, implied, forecast, coint, bayes, financial", "state": "paused", "branch": "claude/wip/lab-<course>", "done": "Four new courses and two old ones live", "next": "None was refereed. One course a release: read it against its sources, run its code, press it, ship it." },
+    { "id": "judge-all", "title": "The judge of headlines for every member", "state": "paused", "done": "FLOWS_JUDGE reads on, and its verdicts were checked on live days", "next": "Read a week of verdicts from 2026-12-22 on, by kind and level, then open it." },
+    { "id": "hedging-map", "title": "Hedging map: how much dealers must trade as the price moves", "state": "blocked", "done": "The owner has decided", "next": "It was only on a machine that is gone. Build it again only when the owner says so." }
+  ],
+  "checks": [
+    { "after": "2026-12-29T09:00:00Z", "what": "The old design can go", "how": "a week after 2.77.0 was live for all: remove the sheets and scripts no page loads any more, one release" }
+  ],
+  "owner": [
+    "The hedging map was only on the old machine. Shall it be built again?",
+    "MEMBER_STATE_KEY as a secret would let lists, books and questions follow the account to every device.",
+    "Eleven real headlines can still be fetched by commit number 0664c069; only GitHub support can remove them."
+  ],
+  "later": [
+    "Deploy by itself at 21:36 UTC from GitHub Actions, so that no session waits for the hour. Needs the deploy token as a repository secret.",
+    "The market's reading, second generation: one claim, its evidence, what stands against it; the note on dealers once.",
+    "Less text: the reading's footnote, Market's head, Home's All note, the boards.",
+    "Site speed: Market's hidden tabs load late; count the scripts of every page, Home first (148 KB gz at once).",
+    "Glass as a WebGL2 shader on every surface: the course player, floats and controls are left.",
+    "Per-asset gate, step three, and the leftovers of the Unusual page.",
+    "The ingest door in enforce mode once its ring is clean.",
+    "A planted wrong build that no longer applies fails its suite: claude/wip/plant-guard, tests only.",
+    "Split the ticker suite of 316 s; harden flows-market-render, landing-motion-a and flows-worker on slow runners.",
+    "Move the nightly and the checks from GitHub to Cloudflare.",
+    "Audit every calculation against production once more and write it down.",
+    "Clean logos for STZ, NEM and DKS.",
+    "A sector's month by price: eleven more calls a night and one row.",
+    "A view a reader draws, kept and scored at expiry."
+  ]
+}

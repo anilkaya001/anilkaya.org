@@ -1,0 +1,1 @@
+{"name": "agent-harness", "class": "N", "group": "shard", "timing": false, "medianS": 1, "shard": 9, "command": "node agent-harness.mjs", "files": ["agent-harness.mjs"], "covers": [".claude/**","tests/look.mjs","AGENTS.md","CLAUDE.md","docs/handoff.md","docs/harness.md","docs/work.json","scripts/dev/*.mjs"]}
