@@ -301,8 +301,19 @@ async function arrival() {
   await close();
 }
 
-const quiet = async (page, ms) => { const a = (await drive(page, ["state"])).state.frames; await page.waitForTimeout(ms); return (await drive(page, ["state"])).state.frames - a; };
-const moves = async (page, ms = 20000) => { const a = (await drive(page, ["state"])).state.frames; return page.waitForFunction((n) => document.getElementById("field").field.state().frames >= n, a + 3, { timeout: ms }).then(() => true, () => false); };
+const spell = async (page, n, ms = 90000) => {
+  const got = await page.evaluate(([n, ms]) => new Promise((done) => {
+    const f = document.getElementById("field").field, had = f.state().frames;
+    let given = 0;
+    const end = () => { clearTimeout(limit); done({ given, drawn: f.state().frames - had }); }, limit = setTimeout(end, ms);
+    const step = () => { given++; if (given < n) requestAnimationFrame(step); else end(); };
+    requestAnimationFrame(step);
+  }), [n, ms]);
+  if (got.given < n) throw new Error(`the browser gave the page ${got.given} of ${n} frames in ${ms} ms`);
+  return got.drawn;
+};
+const quiet = (page, n = 24) => spell(page, n);
+const moves = async (page) => { let drawn = 0; for (let i = 0; i < 10 && drawn < 3; i++) drawn += await spell(page, 12); return drawn >= 3; };
 
 const wrongly = async (o, what, judge, { seek = 5, wait = 0 } = {}) => {
   const wrong = await open(o);
@@ -314,13 +325,12 @@ const wrongly = async (o, what, judge, { seek = 5, wait = 0 } = {}) => {
   } finally { await wrong.context.close(); }
 };
 async function underFilm(page) {
-  const t0 = Date.now();
   assert.ok(await moves(page), "the field stands still before the film");
-  const look = Math.max(900, 3 * (Date.now() - t0));
   await page.evaluate(() => { const d = document.createElement("dialog"); d.className = "fm"; document.body.append(d); d.showModal(); });
   await page.waitForTimeout(200);
-  const drawn = await quiet(page, look);
-  assert.equal(drawn, 0, `under an open film the field draws ${drawn} pictures in ${look} ms, time enough for nine before it opened`);
+  await spell(page, 12);
+  const drawn = await quiet(page);
+  assert.equal(drawn, 0, `under an open film the field draws ${drawn} pictures in 24 frames`);
   await page.evaluate(() => { const d = document.querySelector("dialog.fm"); d.close(); d.remove(); });
   assert.ok(await moves(page), "the field does not wake when the film is closed");
 }
@@ -331,12 +341,12 @@ async function rest() {
   ok(await moves(page), "the field breathes while it is on the screen");
   await page.evaluate(() => { Object.defineProperty(document, "hidden", { configurable: true, get: () => true }); document.dispatchEvent(new Event("visibilitychange")); });
   await page.waitForTimeout(200);
-  eq(await quiet(page, 900), 0, "nothing is drawn while the tab is hidden");
+  eq(await quiet(page), 0, "nothing is drawn while the tab is hidden");
   await page.evaluate(() => { delete document.hidden; document.dispatchEvent(new Event("visibilitychange")); });
   ok(await moves(page), "drawing resumes when the tab is shown again");
   await page.evaluate(() => document.getElementById("roomFlows").scrollIntoView({ behavior: "instant" }));
   await page.waitForTimeout(500);
-  eq(await quiet(page, 900), 0, "nothing is drawn while the field is off the screen");
+  eq(await quiet(page), 0, "nothing is drawn while the field is off the screen");
   await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
   await page.waitForTimeout(300);
   ok(await moves(page), "drawing resumes when the field is back on the screen");
@@ -400,7 +410,7 @@ async function light() {
   ok(await moves(page), "the card draws");
   await page.evaluate(() => { window.__lose = document.getElementById("field").getContext("webgl2").getExtension("WEBGL_lose_context"); window.__lose.loseContext(); });
   await page.waitForTimeout(300);
-  eq(await quiet(page, 500), 0, "a lost card draws nothing");
+  eq(await quiet(page, 4), 0, "a lost card draws nothing");
   await page.evaluate(() => window.__lose.restoreContext());
   ok(await moves(page), "a card that comes back draws again");
   await close();
@@ -821,10 +831,10 @@ async function strip() {
   eq(await label(), "Play", "Enter pauses, and the control reads Play");
   await page.waitForTimeout(250);
   const stood = await yaw();
-  eq(await quiet(page, 800), 0, "the light stands still");
+  eq(await quiet(page), 0, "the light stands still");
   await page.evaluate(() => document.activeElement.blur());
   await page.waitForTimeout(400);
-  eq(await quiet(page, 500), 0, "and stays so when the focus leaves");
+  eq(await quiet(page), 0, "and stays so when the focus leaves");
   eq(await yaw(), stood, "where it stood");
   await page.focus(".market-ticker__toggle", { preventScroll: true });
   await page.keyboard.press("Space");

@@ -87,6 +87,7 @@
   .flows-body[data-lux="1"] .dy-state { order: 6; }
   .flows-body[data-lux="1"] .dy-fill { flex: none; }
   .flows-body[data-lux="1"] .dy-fill .ls-ph { flex-wrap: wrap; gap: 0 8px; }
+  .flows-body[data-lux="1"] .dy-fill .ls-ph > span { flex: 1 1 100%; }
   .flows-body[data-lux="1"] .dy-pic { flex: none; height: 330px; }
   .dy-three { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .dy-near { grid-template-columns: minmax(0, 1fr) auto; min-height: 44px; }

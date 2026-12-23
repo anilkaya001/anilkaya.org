@@ -127,7 +127,7 @@ async function visit(browser, { size = [1440, 820], now = CLOSED, own = () => ({
     return json({ status: "pending" });
   });
   await page.clock.install({ time: new Date(now) });
-  W.run = stepper(page, W, { step: 200, rest: 30 });
+  W.run = await stepper(page, W, { step: 200, rest: 30 });
   await page.goto("https://example.test/flows/moves/" + hash, { waitUntil: "load" });
   W.until = async (test, arg, most = 160) => { for (let i = 0; i < most; i++) { if (await page.evaluate(test, arg)) return true; W.gone += 100; await page.clock.runFor(100); await page.waitForTimeout(30); } return false; };
   return W;
@@ -160,6 +160,7 @@ function flagged(rows) {
 }
 
 const UNTIL = "Below, every move in its implied day.";
+const stood = (w) => w.until(() => document.getElementById("mvHeroT").textContent.trim() === "Every name" && document.querySelectorAll("#mvField .mv-tail").length === 2 && document.querySelectorAll("#mvNow .lx-tb .lx-tr").length > 5 && [...document.querySelectorAll("#mvFacts .mv-fact dt")].some((e) => e.textContent.trim() === "Against priced"));
 function standIn(rule, g, where) {
   rule(where + "NO BLACK PAGE STANDS UNDER THE SENTENCE: the day is there on the scale options priced, under that scale's own names", g.on === "On its own" && /view=own/.test(g.hash) && g.panes === 3 && g.title === "Every name" && g.head === "Largest moves" && g.rows.length > 5 && g.tails.length === 2 && g.tails.every((t) => /^options priced \d+$/.test(t[2])) && g.facts.some(([k]) => k === "Against priced"));
   rule(where + "and nothing on it is called a name's own", g.rows.every((r) => r.own === null && !/on its own|usual days/.test(r.label)) && !/on its own|own part|usual/.test([g.legend, g.label, g.foot, g.card.days.join(" ")].join(" ")));
@@ -260,6 +261,7 @@ const WORLDS = {
   async pending(go, rule) {
     const w = await go({ own: () => ({ body: { status: "pending" } }) });
     await w.until(() => /nightly run/.test(document.getElementById("mvSay").textContent));
+    await stood(w);
     const g = await read(w);
     rule("A NIGHT WITH NO SPLIT YET says when it comes, once, and which scale the day is shown on until then", g.say === "The split of every name appears after the next nightly run. " + UNTIL && g.retry.length === 0);
     standIn(rule, g, "with no split yet: ");
@@ -272,6 +274,7 @@ const WORLDS = {
     let down = true;
     const w = await go({ own: () => (down ? { status: 500, body: { error: { code: "x" } } } : { body: NIGHT }) });
     await w.until(() => /could not be read/.test(document.getElementById("mvSay").textContent));
+    await stood(w);
     const g = await read(w);
     rule("A READ THAT FAILED says so once and offers another beside it", g.say === "The split of every name could not be read. Retry " + UNTIL && g.retry.join() === "Retry");
     standIn(rule, g, "after a failed read: ");
