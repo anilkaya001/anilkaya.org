@@ -54,6 +54,10 @@ const BLOG = /\(\s*live (?:coverage|updates?|blog)\s*\)/i, RECAP = /^\s*(?:stock
 
 export const isBlog = (text) => BLOG.test(text) || RECAP.test(text);
 
+export const isTalk = (text) => /\bprice predictions?\b/i.test(text);
+
+export const isStockTalk = (text) => /\b(?:stock|share) price predictions?\b/i.test(text);
+
 const turnedOver = (list) => [...list].reverse();
 
 const options = (keys, value) => Object.fromEntries(keys.map((k) => [k, value(k)]));

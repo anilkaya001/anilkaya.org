@@ -10,7 +10,7 @@ Everything goes through one pull request from your own branch. A change that ser
 1. **Bring main in.** `git fetch -q origin main && git merge -q origin/main`. If it stops at a generated file, take either side; step 4 writes it again.
 2. **Name the release.** `node scripts/release.mjs feature "<what a reader gets>"` for something a reader sees, `performance` for speed or corrected data.
 3. **Version the assets** once, if anything under `assets/` changed: `node scripts/bump-assets.mjs`.
-4. **Write the generated files.** `node scripts/dev/regen.mjs`. It adds new files to git, runs the generators in their order and says what moved.
+4. **Write the generated files.** `node scripts/dev/regen.mjs`. It adds new files to git, runs the generators in their order and says what moved. A release also moves the About page: from `tests/`, `node --disable-warning=ExperimentalWarning flows-pos-route.mjs --write <tree> <branch>` writes its fixture.
 5. **Prove it.** `node scripts/prepush.mjs 2>&1 | tail -25`, then `node contracts.mjs` and `node run-contract.mjs` from `tests/`, the two gates it leaves out, and the browser suites it names, a few at a time. Look at the pages with the skill `look`.
 6. **Hand over.** Bring `docs/work.json` up to date: this piece leaves the list, the next one stands first with its next step. A new rule or decision goes into `docs/handoff.md`.
 7. **Open a draft.** Read `git diff --stat origin/main` and then the diff itself. Commit, push, and:

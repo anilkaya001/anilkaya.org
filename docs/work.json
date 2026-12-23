@@ -1,7 +1,7 @@
 {
   "asOf": "2026-12-23",
   "work": [
-    { "id": "judge-all", "title": "The judge of headlines for every member", "state": "paused", "done": "FLOWS_JUDGE reads on, and its verdicts were checked on live days", "next": "Read a week of verdicts from 2026-12-22 on, by kind and level, then open it." },
+    { "id": "judge-all", "title": "The judge of headlines for every member", "state": "paused", "done": "FLOWS_JUDGE reads on, and its verdicts were checked on live days", "next": "On 23 December names were right; price predictions were too heavy, repaired. Read 24, 28 and 29 December, releases too, then open it." },
     { "id": "hedging-map", "title": "Hedging map: how much dealers must trade as the price moves", "state": "blocked", "done": "The owner has decided", "next": "It was only on a machine that is gone. Build it again only when the owner says so." }
   ],
   "checks": [
@@ -23,7 +23,7 @@
     "Per-asset gate, step three, and the leftovers of the Unusual page.",
     "The ingest door in enforce mode once its ring is clean.",
     "A planted wrong build that no longer applies fails its suite: claude/wip/plant-guard, tests only.",
-    "Split the ticker suite of 316 s; harden flows-market-render, landing-motion-a and flows-worker on slow runners.",
+    "Split the ticker suite of 316 s; harden flows-market-render, landing-motion-a, flows-worker and flows-home-onescreen on slow runners.",
     "Move the nightly and the checks from GitHub to Cloudflare.",
     "Audit every calculation against production once more and write it down.",
     "Clean logos for STZ, NEM and DKS.",
