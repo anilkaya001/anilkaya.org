@@ -92,6 +92,10 @@ if (flags.has("--run") || existsSync(path.join(dir, "proof.json"))) {
   }
 } else if (picked.some((s) => s.code || s.template || s.starter || s.checks?.length)) notes.push("no python has run yet: --run");
 
+if (inHouse) {
+  const { faults, loadFirst } = await import("./first-file.mjs"), late = faults({ ...course, first: loadFirst(dir, stages) }).filter((fault) => !only || mine.has(fault.file));
+  if (late.length) notes.push(`${late.length} lessons wait for the first result of their code as it stands: node scripts/lab/first.mjs ${course.id}`);
+}
 if (flags.has("--run") && inHouse && !problems.length) {
   const { build } = await import("./build.mjs"), { loadSources } = await import("./load.mjs");
   try { build(loadSources().sources); } catch (error) {

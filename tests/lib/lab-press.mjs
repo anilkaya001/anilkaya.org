@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 export const FIXTURES = path.join(ROOT, "tests/fixtures-lab");
-const PARTS = ["source", "markdown", "compose", "plain-maths", "payload", "build", "pages", "load", "files", "maths-file", "moved", "rules", "words", "places", "prove", "refs", "heal", "spoken"];
+const PARTS = ["source", "markdown", "compose", "plain-maths", "payload", "build", "pages", "load", "files", "maths-file", "moved", "rules", "words", "places", "prove", "refs", "heal", "spoken", "first-file", "figure", "first"];
 const made = [];
 process.on("exit", () => { for (const dir of made) rmSync(dir, { recursive: true, force: true }); });
 export const scratch = (name = "lab") => { const dir = mkdtempSync(path.join(tmpdir(), `${name}-`)); made.push(dir); return dir; };
@@ -79,6 +79,7 @@ export function grown(press, sources) {
   const ols = path.join(ROOT, "courses/ols"), files = folder(ols), next = Object.keys(files).filter((file) => /^\d/.test(path.basename(file))).length + 1;
   const { course } = press.readCourse({ ...files, [path.join(ols, `${String(next).padStart(2, "0")}-ols-appended.md`)]: APPENDED }, ols);
   course.maths = press.loadMaths(path.join(ols, "maths.json"));
+  course.first = press.loadFirst(ols);
   return { ...sources, courses: [...sources.courses.map((old) => (old.id === "ols" ? course : old)), courseOf(press)] };
 }
 

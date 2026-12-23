@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 760 468.67" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="39.8" y="26.2" width="716" height="396.3"/></clipPath>
+<marker id="b" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#8dbbff;stroke:#8dbbff" d="m0 2c.53 0 1.04 -.21 1.41 -.59 .38 -.37 .59 -.88 .59 -1.41 0 -.53 -.21 -1.04 -.59 -1.41 -.37 -.38 -.88 -.59 -1.41 -.59 -.53 0 -1.04 .21 -1.41 .59 -.38 .37 -.59 .88 -.59 1.41 0 .53 .21 1.04 .59 1.41 .37 .38 .88 .59 1.41 .59z"/></marker>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m39.8 405h716"/><path d="m39.8 316.4h716"/><path d="m39.8 227.8h716"/><path d="m39.8 139.2h716"/><path d="m39.8 50.6h716"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="72.369" y="440.585">0.0</text><text x="235.091" y="440.585">0.5</text><text x="397.813" y="440.585">1.0</text><text x="560.534" y="440.585">1.5</text><text x="723.256" y="440.585">2.0</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="755.8" y="459.199">spread of the taste for size</text><text x="30.825" y="409.527">0.0</text><text x="30.825" y="320.927">2.5</text><text x="30.825" y="232.327">5.0</text><text x="30.825" y="143.727">7.5</text><text x="30.825" y="55.127">10.0</text></g>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2;stroke-linecap:round" d="m72.4 44.2 32.5 8 32.6 22.7 32.5 34.5 32.5 42.4 32.6 46.8 32.5 47.5 32.6 45 32.5 39.7 32.6 32.3 32.5 23.3 32.6 13.7 32.5 4.4 32.5 -4.3 32.6 -11.7 32.5 -17.5 32.6 -22 32.5 -24.9 32.6 -26.6 32.5 -27.5 32.6 -27.5"/>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#b)" marker-mid="url(#b)" marker-end="url(#b)" d="m72.4 44.2 32.5 8 32.6 22.7 32.5 34.5 32.5 42.4 32.6 46.8 32.5 47.5 32.6 45 32.5 39.7 32.6 32.3 32.5 23.3 32.6 13.7 32.5 4.4 32.5 -4.3 32.6 -11.7 32.5 -17.5 32.6 -22 32.5 -24.9 32.6 -26.6 32.5 -27.5 32.6 -27.5"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:2,3.3;stroke:#9aa1b0;stroke-width:2" d="m397.8 422.5v-396.3"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m39.8 422.5h716"/>
+<text x="407.576" y="69.465" style="fill:#9aa1b0;font-size:12px">truth</text>
+<text x="39.825" y="14.704" style="fill:#a4a9b4;font-size:12px">what the instruments still see</text>
+</svg>

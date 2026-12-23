@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 360 236" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="68.1" y="4.2" width="274.4" height="185.6"/></clipPath>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m68.1 153.2h274.4"/><path d="m68.1 40.8h274.4"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="68.075" y="207.918">0.00</text><text x="136.678" y="207.918">0.25</text><text x="205.281" y="207.918">0.50</text><text x="273.884" y="207.918">0.75</text><text x="342.488" y="207.918">1.00</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="342.488" y="226.532">share of travellers</text><text x="59.075" y="157.801">2 colours</text><text x="59.075" y="45.317">1 colour</text></g>
+<path clip-path="url(#a)" style="fill:#8dbbff;fill-opacity:.13" d="m68.1 181.4h91.4v-56.3h-91.4z"/>
+<path clip-path="url(#a)" style="fill:#ffb35a;fill-opacity:.13" d="m159.5 181.4h91.5v-56.3h-91.5z"/>
+<path clip-path="url(#a)" style="fill:#f3f5f9;fill-opacity:.13" d="m251 181.4h91.5v-56.3h-91.5z"/>
+<path clip-path="url(#a)" style="fill:#8dbbff;fill-opacity:.13" d="m68.1 68.9h137.2v-56.3h-137.2z"/>
+<path clip-path="url(#a)" style="fill:#ffb35a;fill-opacity:.13" d="m205.3 68.9h137.2v-56.3h-137.2z"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#8dbbff;stroke-width:15" d="m159.5 181.4v-56.3"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:8" d="m159.5 181.4v-56.3"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2.4" d="m159.5 181.4v-56.3"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#ffb35a;stroke-width:15" d="m251 181.4v-56.3"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:8" d="m251 181.4v-56.3"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:2.4" d="m251 181.4v-56.3"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#f3f5f9;stroke-width:15" d="m342.5 181.4v-56.3"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#f3f5f9;stroke-width:8" d="m342.5 181.4v-56.3"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#f3f5f9;stroke-width:2.4" d="m342.5 181.4v-56.3"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#8dbbff;stroke-width:15" d="m205.3 68.9v-56.3"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:8" d="m205.3 68.9v-56.3"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2.4" d="m205.3 68.9v-56.3"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#ffb35a;stroke-width:15" d="m342.5 68.9v-56.3"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#ffb35a;stroke-width:8" d="m342.5 68.9v-56.3"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:2.4" d="m342.5 68.9v-56.3"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m68.1 189.8h274.4"/>
+<g style="fill:#f3f5f9;font-size:12px;text-anchor:middle"><text x="113.81" y="156.554">car 33%</text><text x="136.678" y="44.069">car 50%</text></g>
+</svg>

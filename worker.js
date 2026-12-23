@@ -3480,9 +3480,11 @@ function courseFallback(meta) {
     "</div>";
 }
 
+const outlineFigure = (figure) => (figure ? '<noscript><img src="' + figure.src + '" width="' + figure.w + '" height="' + figure.h + '" alt="' + escapeHTML(figure.says) + '"><p aria-hidden="true">' + escapeHTML(figure.says) + "</p></noscript>" : "");
+
 function courseOverview(meta) {
   const modules = meta.modules.map((module) =>
-    '<article class="course-outline__module"><h3>' + escapeHTML(module.title) + "</h3><p>" + escapeHTML(module.summary) + "</p></article>"
+    '<article class="course-outline__module"><h3>' + escapeHTML(module.title) + "</h3><p>" + escapeHTML(module.summary) + "</p>" + outlineFigure(module.figure) + "</article>"
   ).join("");
   const related = COURSE_TOPICS.filter((topic) => topic.id !== meta.id).map((topic) =>
     '<li><a href="' + topic.path + '">' + escapeHTML(topic.name) + "</a></li>"

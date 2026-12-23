@@ -166,7 +166,7 @@ def _crown(ax):
         thick = min(abs(e[1][1 if side else 0] - e[0][1 if side else 0]) for e in ends)
         near = [(r.get_y(), r.get_height()) if side else (r.get_x(), r.get_width()) for r in bars]
         many = len(bars) > 11 and all(abs(q[0] - p[0] - p[1]) < 0.06 * abs(p[1]) for p, q in zip(near, near[1:]))
-        if thick < 5:
+        if thick < 5 and not many:
             for r in bars:
                 r.set_alpha(None)
                 r.set_facecolor(_mc.to_rgba(r.get_facecolor(), 0.92))
@@ -578,6 +578,11 @@ def _grab_figs():
     if (found.length) stream.before(estimateBox(found));
     snug(stream);
   }
+  function tell(out, text) {
+    const stream = document.createElement("span"); stream.className = "cell__stream";
+    out.replaceChildren(stream);
+    told(stream, text);
+  }
   function snug(stream) {
     if (!stream || !stream.classList.contains("is-table")) return;
     stream.style.removeProperty("font-size");
@@ -589,7 +594,7 @@ def _grab_figs():
   function hush() { if (way) way(); }
   function lead(targets) {
     hush();
-    const shown = targets.filter((node) => node && node.isConnected && node.childElementCount && node.getClientRects().length), seen = (node) => { const r = node.getBoundingClientRect(); return r.top < innerHeight - 140 && r.bottom > 80; };
+    const there = targets.filter((node) => node && node.isConnected && node.childElementCount && node.getClientRects().length), main = there.filter((node) => node.classList.contains("is-seated")), shown = main.length ? main : there, seen = (node) => { const r = node.getBoundingClientRect(); return r.top < innerHeight - 140 && r.bottom > 80; };
     if (!shown.length || shown.some(seen)) return;
     const go = document.createElement("button"), watch = new IntersectionObserver((list) => { if (list.some((entry) => entry.isIntersecting)) hush(); });
     go.type = "button"; go.className = "btn cell__way"; go.textContent = "See the result";
@@ -598,16 +603,18 @@ def _grab_figs():
     document.body.append(go); shown.forEach((node) => watch.observe(node));
   }
 
-  async function run(code, els) {
-    const out = els.out, figs = els.figs;
+  async function run(asked, els) {
+    const out = els.out, figs = els.figs, held = els.keep || els.stands, ask = typeof asked === "function" ? asked : () => asked;
+    let code = ask();
     const stream = document.createElement("span"); stream.className = "cell__stream";
-    if (!els.keep) { out.textContent = ""; if (figs) figs.innerHTML = ""; out.appendChild(stream); }
+    if (!held) { out.textContent = ""; if (figs) figs.innerHTML = ""; out.appendChild(stream); }
     els.bad = 0;
     let buf = "";
     const write = (s) => { buf += s; stream.textContent = buf; };
-    const settle = () => { if (!stream.isConnected || els.keep) { out.textContent = ""; out.appendChild(stream); } };
+    const settle = () => { if (!stream.isConnected || held) { out.textContent = ""; out.appendChild(stream); } };
+    const bare = () => { if (figs && els.stands && !els.keep) { delete figs.dataset.first; figs.replaceChildren(); } };
     const fail = (found) => { settle(); els.bad = found.line || 0; out.appendChild(errorBox(found, code)); return false; };
-    const plain = (say) => ({ kind: "Python did not start", say, text: "" });
+    const absent = (say) => { if (els.lost) { els.lost(); return false; } return fail({ kind: "Python did not start", say, text: "" }); };
     const packages = packagesFor(code);
     const t = track();
     let holding = false;
@@ -615,12 +622,13 @@ def _grab_figs():
 
     let py, busy = false, failure = "";
     try { py = await getPyodide(packages, t); }
-    catch { t.end(); return fail(plain("The Python runtime failed to load. Please retry.")); }
+    catch { t.end(); return absent("The Python runtime failed to load. Please retry."); }
     try { busy = await prepare(py, packages, t.say); }
     catch { failure = "The Python packages failed to load. Please retry."; }
     if (busy) hold();
     t.end(); show();
-    if (failure) return fail(plain(failure));
+    if (failure) return absent(failure);
+    code = ask();
 
     const text = (s) => write(s.endsWith("\n") ? s : s + "\n");
     py.setStdout({ batched: text }); py.setStderr({ batched: text });
@@ -641,19 +649,19 @@ def _grab_figs():
       print();
       if (figs && ready.has("matplotlib")) {
         const wide = figs.clientWidth || (figs.parentElement && figs.parentElement.clientWidth) || 620;
-        window.Lab.sheet = { width: Math.round(Math.min(wide, innerWidth < 2000 ? 1100 : 1440)), tall: innerHeight < 520 ? innerHeight - 150 : innerWidth < 2000 ? 520 : innerHeight - 420, warm: /\borange\b/i.test(els.said || "") };
+        window.Lab.sheet = { width: Math.round(Math.min(wide, innerWidth < 2000 ? 1100 : 1440)), tall: innerHeight < 520 ? innerHeight - 150 : innerWidth < 2000 ? 520 : innerHeight - 420, ...els.sheet, warm: /\borange\b/i.test(els.said || "") };
         const proxy = await py.runPythonAsync("_grab_figs()");
         const arr = proxy.toJs(); proxy.destroy();
         renderFigs(figs, arr);
-      }
+      } else bare();
       return true;
     } catch (e) {
-      print();
+      print(); bare();
       return fail(explain(e && e.message ? e.message : String(e), code, els.own));
     } finally { py.setStdout(); py.setStderr(); t.end(); if (holding) { running--; show(); } }
   }
 
-  const DRAWN = new Set(["svg", "g", "path", "defs", "use", "text", "tspan", "clipPath", "rect", "image", "circle", "line", "polygon", "polyline"]);
+  const DRAWN = new Set(["svg", "g", "path", "defs", "use", "text", "tspan", "clipPath", "rect", "image", "circle", "line", "polygon", "polyline", "marker"]);
   const TOKENS = { "#f3f5f9": "--label-1", "#8dbbff": "--ice", "#ffb35a": "--warn", "#3ddc9a": "--up", "#ff6f66": "--down", "#b9a3ff": "--s-purple", "#63d3d6": "--s-teal", "#9aa1b0": "--label-3", "#a4a9b4": "--label-2" };
   const inked = (text) => text.replace(/#[0-9a-f]{6}\b/gi, (hex) => { const name = TOKENS[hex.toLowerCase()]; return name ? `var(${name}, ${hex.toLowerCase()})` : hex; });
   const HREF = "http://www.w3.org/1999/xlink";
@@ -673,7 +681,7 @@ def _grab_figs():
         else if (name === "xlink:href" || name === "href") {
           if (value[0] === "#") { used.add(value.slice(1)); node.setAttributeNS(HREF, "xlink:href", "#" + mark + value.slice(1)); }
           else if (!/^data:image\/(?:png|jpeg);base64,/i.test(value)) node.removeAttribute(name);
-        } else if (name === "clip-path") {
+        } else if (name === "clip-path" || /^marker-(?:start|mid|end)$/.test(name)) {
           const m = /^url\(#([\w-]+)\)$/.exec(value);
           if (m) { used.add(m[1]); node.setAttribute(name, `url(#${mark}${m[1]})`); } else node.removeAttribute(name);
         } else if (name === "style") {
@@ -689,7 +697,7 @@ def _grab_figs():
     }
     for (const node of svg.querySelectorAll("text, tspan")) if (!node.childElementCount) { const said = signs(node.textContent); if (said !== node.textContent) node.textContent = said; }
     const live = document.importNode(svg, true);
-    live.removeAttribute("width"); live.removeAttribute("height"); live.removeAttribute("version");
+    for (const name of ["width", "height", "version", "style", "font-family"]) live.removeAttribute(name);
     live.setAttribute("class", "plot__svg");
     return live;
   }
@@ -722,13 +730,54 @@ def _grab_figs():
     return box;
   }
 
-  function renderFigs(figs, arr) {
+  function renderFigs(figs, arr, { still = false } = {}) {
     const live = figs.classList && figs.classList.contains("stage__figs--live");
     const made = arr.map(figure).filter(Boolean);
+    if (still) { figs.replaceChildren(...made); return; }
+    if (figs.dataset) delete figs.dataset.first;
     if (live && made.length === 1 && window.FX && window.FX.swap) { window.FX.swap(figs, made[0]); return; }
     figs.replaceChildren(...made);
     if (!live && window.FX && window.FX.reveal) made.forEach((box, k) => window.FX.reveal(box, { stagger: k }));
   }
+
+  const stored = new Map();
+  function fetched(url) {
+    if (!stored.has(url)) {
+      const got = fetch(url, { signal: AbortSignal.timeout?.(20000) }).then((answer) => { if (!answer.ok) throw new Error(`first-result-${answer.status}`); return answer.text(); });
+      stored.set(url, got); got.catch(() => stored.delete(url));
+    }
+    return stored.get(url);
+  }
+  const room = (sheet) => ({ width: sheet[0], tall: sheet[2] });
+  function sheetFor(sheets, wide, above) {
+    const have = Math.max(1, innerHeight < 520 ? Math.min(wide, (innerHeight - 150) * 1.5) : wide), flat = (sheet) => sheet[1] / sheet[0], ends = (sheet) => (above === null ? 0 : above + wide * flat(sheet));
+    const cost = (sheet) => Math.abs(Math.log(sheet[0] / have)) - flat(sheet) / 2 + (ends(sheet) > innerHeight - 140 ? 0.2 : 0) + (ends(sheet) > innerHeight - 84 ? ends(sheet) : 0);
+    return sheets.reduce((best, sheet) => (cost(sheet) < cost(best) ? sheet : best));
+  }
+  function stand(figs, first, from) {
+    const draw = (svg, more = {}) => JSON.stringify({ title: first.title || "", keys: first.keys || [], x: first.x || "", y: first.y || "", ...more, svg });
+    const seat = (sheet) => renderFigs(figs, [draw(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${sheet[0]} ${sheet[1]}"></svg>`)], { still: true });
+    figs.classList.add("is-seated"); seat(first.sheets[0]);
+    const fills = innerWidth >= 1000 && figs.classList.contains("stage__figs--live"), above = fills ? figs.querySelector(".plot__svg").getBoundingClientRect().top + scrollY : null;
+    const sheet = sheetFor(first.sheets, figs.clientWidth || (figs.parentElement && figs.parentElement.clientWidth) || 620, above), at = from + first.file + "-" + sheet[0], mine = () => figs.isConnected && figs.dataset.first === at;
+    figs.dataset.first = at; seat(sheet);
+    const rest = fetched(at + ".svg");
+    const shown = rest.then((svg) => { if (mine()) renderFigs(figs, [draw(svg)], { still: true }); return true; }, () => { if (mine() && figs.firstElementChild) figs.firstElementChild.classList.add("is-missing"); return false; });
+    return { sheet: room(sheet), shown, rest, at, draw };
+  }
+  const near = (list, value) => list.reduce((best, one, i) => (Math.abs(one - value) < Math.abs(list[best] - value) ? i : best), 0);
+  async function pictures(standing, first) {
+    const [rest, text] = await Promise.all([standing.rest, fetched(standing.at + ".json")]), all = JSON.parse(text), lines = rest.split("\n");
+    const svg = (k) => (k < 0 ? rest : all.pics[k].map((op) => (typeof op === "string" ? op : lines.slice(op[0], op[1]).join("\n"))).join("\n"));
+    return (params, j, value) => {
+      const mine = all.at.flatMap(([on], k) => (on === j ? [k] : [])), spots = [params[j].value, ...mine.map((k) => all.at[k][1])], i = near(spots, value), k = i ? mine[i - 1] : -1;
+      return { k, value: spots[i], out: k < 0 ? first.out : all.out[k], picture: () => standing.draw(svg(k), k >= 0 && all.said[k] ? { title: "", keys: [], x: "", y: "", ...all.said[k] } : {}) };
+    };
+  }
+
+  let unseated = [];
+  const later = (go) => { unseated.push(go); };
+  const seated = () => { const list = unseated; unseated = []; list.forEach((go) => go()); };
 
   function lined(src) {
     let open = "";
@@ -762,7 +811,7 @@ def _grab_figs():
     };
   }
 
-  function makeCell({ code = "", title = "python", onRun, onResult, prepareCode, said = "", figsEl = null, outEl = null, first = null } = {}) {
+  function makeCell({ code = "", title = "python", onRun, onResult, prepareCode, said = "", figsEl = null, outEl = null, first = null, from = "", waits = false, onLook = null } = {}) {
     const cell = document.createElement("div"); cell.className = "cell";
     const bar = document.createElement("div"); bar.className = "cell__bar";
     bar.innerHTML = '<span class="cell__title"></span><span class="cell__hint" aria-hidden="true"></span><button class="cell__reset" type="button">Reset</button><button class="cell__run btn" type="button">Run</button>';
@@ -790,16 +839,21 @@ def _grab_figs():
     cell.append(bar, wrap, line, spokenEl); if (!outEl) cell.append(out);
     if (!figsEl) { figs.className = "cell__figs"; cell.append(figs); }
 
+    let sheet = null, stands = false, known = !waits;
+    const says = (text) => { const note = document.createElement("p"); note.className = "cell__first"; note.textContent = text; return note; };
     const before = () => {
       if (!first) return;
-      const note = document.createElement("p"), stream = document.createElement("span");
-      note.className = "cell__first"; note.textContent = "The result, worked out before you came. Run makes it yours.";
-      stream.className = "cell__stream";
-      out.replaceChildren(note, stream);
+      const stream = document.createElement("span");
+      stream.className = "cell__stream"; stands = known = true;
+      out.replaceChildren(says("The result, worked out before you came. Run makes it yours."), stream);
       if (first.out) told(stream, first.out);
-      if (Array.isArray(first.figs) && first.figs.length) renderFigs(figs, first.figs);
+      if (first.text) { stream.style.cssText = "display:block;min-height:" + first.rows + "lh"; fetched(from + first.text + ".txt").then((text) => { if (stream.isConnected) { stream.style.cssText = ""; told(stream, text); } }).catch(() => { stream.style.cssText = ""; if (!first.sheets && stream.isConnected) out.replaceChildren(); }); }
+      if (first.sheets) sheet = stand(figs, first, from).sheet;
+      snug(stream);
     };
-    before();
+    const look = () => { if (!first || stands) return; before(); if (onLook) onLook(); lead([figs, out]); };
+    const lost = () => { look(); out.querySelectorAll(".cell__first").forEach((note) => note.remove()); out.prepend(says("Python did not load. This result was worked out before you came.")); };
+    if (first && !waits) later(before);
 
     const runBtn = bar.querySelector(".cell__run");
     const resetBtn = bar.querySelector(".cell__reset");
@@ -813,30 +867,31 @@ def _grab_figs():
       spokenEl.textContent = "";
       const submitted = editor.value;
       const executable = typeof prepareCode === "function" ? prepareCode(submitted) : submitted;
+      if (submitted === initial) look();
       await breath();
-      const els = { out, figs, said, own: submitted.split("\n").length };
+      const els = { out, figs, said, own: submitted.split("\n").length, sheet, stands, ...(first ? { lost } : {}) };
       const ok = await run(executable, els);
       cell.classList.remove("is-running"); cell.classList.add("is-ran");
       runBtn.textContent = "Run"; runBtn.disabled = false; runBtn.removeAttribute("aria-busy");
       if (els.bad && pre.children[els.bad - 1]) pre.children[els.bad - 1].classList.add("is-bad");
       if (refocus && document.activeElement === document.body) runBtn.focus();
       lead([figs, out]);
-      const quiet = ok && !out.textContent.trim() && !(figs.children && figs.children.length);
-      if (quiet) { const note = document.createElement("p"); note.className = "cell__first"; note.textContent = "It ran, and printed nothing. Put print( ) around what you want to see."; out.append(note); }
+      if (ok && !out.textContent.trim() && !(figs.children && figs.children.length)) out.append(says("It ran, and printed nothing. Put print( ) around what you want to see."));
       spokenEl.textContent = ok ? "The code ran." : "The code stopped. " + ((out.querySelector(".err__what") || {}).textContent || "");
       if (ok) {
+        known = true;
         if (window.FX && window.FX.landed) window.FX.landed((figs && figs.children && figs.children.length) ? figs : out);
         if (typeof onRun === "function") onRun(runBtn);
       }
       if (typeof onResult === "function") onResult(ok, runBtn, out);
     }
     runBtn.addEventListener("click", doRun);
-    resetBtn.addEventListener("click", () => { editor.value = initial; paint(); out.textContent = ""; figs.innerHTML = ""; cell.classList.remove("is-ran"); before(); });
+    resetBtn.addEventListener("click", () => { editor.value = initial; paint(); out.textContent = ""; figs.innerHTML = ""; cell.classList.remove("is-ran"); if (known) before(); });
     const typed = edit(editor, paint);
     editor.addEventListener("keydown", (e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); doRun(); } else typed(e); });
 
-    return { el: cell, run: doRun, getCode: () => editor.value };
+    return { el: cell, run: doRun, look, getCode: () => editor.value };
   }
 
-  window.Lab = { run, makeCell, breath, hush, snug, explain, estimates, seat: (host) => { seat = host; }, ready: getPyodide, packagesFor, highlight, colorize, listing: lined, renderFigs, setup: SETUP, sheet: { width: 620, warm: false }, version: PYODIDE_VERSION };
+  window.Lab = { run, makeCell, breath, hush, snug, explain, estimates, seat: (host) => { seat = host; }, ready: getPyodide, packagesFor, highlight, colorize, listing: lined, renderFigs, tell, stand, pictures, later, seated, setup: SETUP, sheet: { width: 620, warm: false }, version: PYODIDE_VERSION };
 })();

@@ -1492,7 +1492,7 @@ string and run fine, and a suite can need a server without naming it. Each
 entry below was run and timed.
 
 <!-- gen:suites-local -->
-`tests/suites/` registers 519 suites: 418 that need only Node (N), 90 that also
+`tests/suites/` registers 521 suites: 420 that need only Node (N), 90 that also
 need Playwright's Chromium (C) and 11 that boot workerd (W). The class is derived from
 each suite's import closure, so this list cannot drift from it. A name is the
 `test:<name>` script in `tests/package.json`: run one with `npm run test:<name>` or
@@ -1592,20 +1592,20 @@ flows-view-kit            flows-view-render-a       flows-view-render-b       fl
 flows-view-render-d       flows-vol                 flows-voldesk             flows-volmap
 flows-warnings            flows-weight              flows-whiskers-render     flows-why-render
 flows-write-batch         flows-ws-probe            lab-arrive-render         lab-bench
-lab-bench-render          lab-home-render           lab-press-render          lab-sky
-lab-source                lab-write                 launch-readiness          light
-light-render              light-render-planted      look                      mark
-markets                   mastery                   math-browser              math-darkpool
-math-dealer               math-duplicates           math-flow                 math-format
-math-print                math-short                math-sigma                math-site
-math-time                 math-units                math-vol                  pipeline
-quiz-art                  quiz-render               route-matrix              server-ai
-server-book               server-desk               server-desk-sc            server-field
-server-flowlab            server-identity           server-ingest             server-judge
-server-kernel             server-log                server-macro              server-market-read
-server-odds               server-ops                server-oracle             server-pages
-server-quotes             server-router             server-rt                 server-voldesk
-site-walk-render          staging
+lab-bench-render          lab-first                 lab-first-render          lab-home-render
+lab-press-render          lab-sky                   lab-source                lab-write
+launch-readiness          light                     light-render              light-render-planted
+look                      mark                      markets                   mastery
+math-browser              math-darkpool             math-dealer               math-duplicates
+math-flow                 math-format               math-print                math-short
+math-sigma                math-site                 math-time                 math-units
+math-vol                  pipeline                  quiz-art                  quiz-render
+route-matrix              server-ai                 server-book               server-desk
+server-desk-sc            server-field              server-flowlab            server-identity
+server-ingest             server-judge              server-kernel             server-log
+server-macro              server-market-read        server-odds               server-ops
+server-oracle             server-pages              server-quotes             server-router
+server-rt                 server-voldesk            site-walk-render          staging
 ```
 
 Confirmed to run with no server but with Chromium (C; set `PLAYWRIGHT_BROWSERS_PATH`):

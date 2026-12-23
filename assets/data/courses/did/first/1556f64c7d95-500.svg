@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 500 308.33" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="20.8" y="26.2" width="475" height="235.9"/></clipPath>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m20.8 213.7h475"/><path d="m20.8 136.7h475"/><path d="m20.8 59.7h475"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="42.415" y="280.251">0.0</text><text x="150.364" y="280.251">0.5</text><text x="258.313" y="280.251">1.0</text><text x="366.261" y="280.251">1.5</text><text x="474.21" y="280.251">2.0</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="495.8" y="298.865">M, the law's year against the worst year before</text><text x="11.825" y="218.26">0</text><text x="11.825" y="141.262">1</text><text x="11.825" y="64.263">2</text></g>
+<g clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-opacity:.45;stroke-width:5"><path d="m42.4 179v-57.9"/><path d="m64 180.6v-62.4"/><path d="m85.6 182.5v-67.5"/><path d="m107.2 184.7v-73.1"/><path d="m128.8 187.2v-79.2"/><path d="m150.4 190v-85.8"/><path d="m172 193.1v-92.9"/><path d="m193.5 196.4v-100.2"/><path d="m215.1 199.9v-107.9"/><path d="m236.7 203.6v-115.9"/><path d="m258.3 207.4v-124.1"/><path d="m279.9 211.5v-132.6"/><path d="m301.5 215.6v-141.2"/><path d="m323.1 219.8v-150"/><path d="m344.7 224.1v-158.9"/><path d="m366.3 228.5v-167.9"/><path d="m387.9 233v-177.1"/><path d="m409.4 237.5v-186.3"/><path d="m431 242.1v-195.6"/><path d="m452.6 246.7v-205"/><path d="m474.2 251.4v-214.5"/></g>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2;stroke-linecap:round" d="m20.8 150.1h475"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#9aa1b0;stroke-width:.8;stroke-linecap:round" d="m20.8 213.7h475"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:2,3.3;stroke:#ffb35a;stroke-width:2" d="m292.9 262.1v-235.9"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m20.8 262.1h475"/>
+<text x="286.379" y="46.042" style="fill:#ffb35a;font-size:12px;text-anchor:end">breaks here</text>
+<text x="20.825" y="14.704" style="fill:#a4a9b4;font-size:12px">effect, staff a shop</text>
+</svg>

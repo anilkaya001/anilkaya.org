@@ -535,7 +535,7 @@ clean(proofs(P), "a proof goes stale with the code, the test, the check or the d
 const grows = async (press) => { try { return await appending(today, await written(press, grown(press, sources))); } catch (error) { return [error.message]; } };
 const parts = (press) => { const got = press.build({ ...grown(press, sources), bankCap: 2000 }).files, a = readBank("challenge", (file) => got.get(file)), b = readBank("challenge", (file) => later.files.get(file)); return JSON.stringify(a.items) === JSON.stringify(b.items) ? [] : ["the parts of a split bank do not hold the whole"]; };
 const apart = (press) => { const from = grown(press, sources); return carried(press, press.build(from), from); };
-const equal = async (press) => { const got = (await written(press, grown(press, sources))).files; return [...later.files].filter(([file, text]) => got.get(file) !== text).map(([file]) => file); };
+const equal = async (press) => { let got; try { got = (await written(press, grown(press, sources))).files; } catch (error) { return [error.message]; } return [...later.files].filter(([file, text]) => got.get(file) !== text).map(([file]) => file); };
 const capped = (press) => { try { press.build({ ...sources, cap: 2000 }); return ["a module above its cap is let through"]; } catch { return []; } };
 const looked = async (press) => {
   const wrong = [], work = { title: "The Probable Error of a Mean", publication_year: 1908, authorships: [] }, ref = press.readRefs(readFileSync(path.join(FIXTURES, "madeup/refs.md"), "utf8"), "refs.md").refs[0];

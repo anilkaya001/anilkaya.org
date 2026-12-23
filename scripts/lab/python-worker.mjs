@@ -16,7 +16,7 @@ hush();
 py.setInterruptBuffer(new Uint8Array(interrupt));
 for (const name of ["numpy", "pandas", "matplotlib"]) await py.runPythonAsync(setup[name]);
 await py.runPythonAsync(`
-import warnings as _w
+import pickle as _pickle, random as _random, warnings as _w
 import matplotlib as _m
 import scipy.stats, scipy.optimize, scipy.linalg, statsmodels.api, statsmodels.formula.api, statsmodels.tsa.api
 _m.rcParams["svg.hashsalt"] = "lab"
@@ -32,13 +32,22 @@ def _slip():
     said = "; ".join(dict.fromkeys(_slips))
     _slips.clear()
     return said
-def _fresh():
+def _hold():
+    held = [_pickle.dumps(plt.figure(n)) for n in plt.get_fignums()]
+    plt.close("all")
+    return held
+def _again(held):
+    plt.close("all")
+    for one in held:
+        _pickle.loads(one)
+def _fresh(seed=0):
     plt.close("all")
     with _w.catch_warnings():
         _w.simplefilter("ignore")
         _m.rcParams.update(_rc)
     _w.resetwarnings()
-    np.random.seed(0)
+    np.random.seed(seed)
+    _random.seed(seed)
     np.set_printoptions(edgeitems=3, infstr="inf", linewidth=75, nanstr="nan", precision=8, suppress=False, threshold=1000, formatter=None)
     pd.reset_option("all", silent=True)
 `);
@@ -57,12 +66,13 @@ parentPort.on("message", async (job) => {
     if (job.drop) { spaces.get(job.space)?.destroy(); spaces.delete(job.space); return done({ ok: true }); }
     let space = spaces.get(job.space);
     if (!space) {
-      await py.runPythonAsync("_fresh()");
+      await py.runPythonAsync(`_fresh(${Number(job.seed) || 0})`);
       space = py.toPy({ __name__: "__main__" });
       for (const [name, value] of [["np", "np"], ["pd", "pd"], ["plt", "plt"], ["matplotlib", "matplotlib"]]) if (job.has.includes(name)) space.set(name, py.globals.get(value));
       spaces.set(job.space, space);
     }
-    globalThis.Lab.sheet = { width: job.width || 620, warm: !!job.warm };
+    const sheets = job.sheets || [[job.width || 620]], lay = ([width, tall]) => { globalThis.Lab.sheet = { width, warm: !!job.warm, ...(tall ? { tall } : {}) }; };
+    lay(sheets[0]);
     py.setStdout({ batched: write }); py.setStderr({ batched: write });
     const from = clock();
     try { await py.runPythonAsync(job.code, { globals: space }); }
@@ -70,7 +80,13 @@ parentPort.on("message", async (job) => {
     finally { hush(); }
     const ms = clock() - from;
     let figs = [], slip = "", answer;
-    if (job.draw) { const got = await py.runPythonAsync("_grab_figs()"); figs = got.toJs(); got.destroy(); slip = py.runPython("_slip()"); }
+    const grab = async () => { const got = await py.runPythonAsync("_grab_figs()"); const list = got.toJs(); got.destroy(); return list; };
+    if (job.draw && !job.sheets) { figs = await grab(); slip = py.runPython("_slip()"); }
+    if (job.sheets) {
+      await py.runPythonAsync("_held = _hold()");
+      for (const sheet of sheets) { lay(sheet); await py.runPythonAsync("_again(_held)"); figs.push(await grab()); }
+      slip = py.runPython("_slip()");
+    }
     if (job.ask) { const value = space.get(job.ask); answer = value?.toJs ? value.toJs() : value; answer = answer === undefined ? undefined : Number(answer); }
     return done({ ok: true, ms, figs, slip, answer });
   } catch (error) { return done({ ok: false, ms: 0, error: String(error?.message || error), figs: [] }); }

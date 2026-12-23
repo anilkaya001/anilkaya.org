@@ -1,5 +1,6 @@
 import { gzipSync } from "node:zlib";
 import { composer, dressed, hasMaths, plain } from "./compose.mjs";
+import { FOLDER, firstPayload, firstPicture, nameOf } from "./first-file.mjs";
 import { walk } from "./markdown.mjs";
 import { lookup } from "./maths-file.mjs";
 import { written as labIndex } from "../build-lab-home.mjs";
@@ -127,7 +128,7 @@ function question(stage, tools) {
   return { ...out, ...html, glyphs: make.used };
 }
 
-function compose(course, source, link, before = null) {
+function compose(course, source, link, before = null, look = null, cap = Infinity) {
   const { glyphs: outlines = {}, ...set } = course.maths || { formulas: {} }, refs = numberRefs(course, source), tools = { maths: lookup(set), refs, link };
   const module = { id: source.id, title: source.title, summary: source.summary, stages: [] }, used = new Set();
   let previous = before;
@@ -136,12 +137,22 @@ function compose(course, source, link, before = null) {
     try { made = stagePayload(stage, tools); } catch (error) { throw new Error(`${stage.file}:${stage.n}: ${error.message}`); }
     for (const id of made.glyphs) used.add(id);
     made.payload.prerequisiteStageIds = previous ? [previous] : [];
+    const first = firstPayload(course.first, stage, look);
+    if (first) made.payload.first = first;
     module.stages.push(made.payload); previous = stage.id;
   }
   if (used.size) module.glyphs = Object.fromEntries([...used].sort().map((id) => { if (!outlines[id]) throw new Error(`${course.id}: maths.json has no outline ${id}`); return [id, outlines[id]]; }));
   if (refs.size) module.refs = [...refs.values()].map(({ key, number, authors, year, title, where, href }) => ({ key, n: number, authors, year, title, where, href }));
-  const text = json({ schemaVersion: 2, courseId: course.id, module });
-  return { module, tools, text, weight: gz(text.trimEnd()), last: previous };
+  const written = () => json({ schemaVersion: 2, courseId: course.id, module }), apart = new Map();
+  let text = written(), weight = gz(text.trimEnd());
+  for (const { id, first } of weight > cap ? module.stages.filter((stage) => stage.first?.out).sort((a, b) => b.first.out.length - a.first.out.length) : []) {
+    if (weight <= cap) break;
+    first.text = nameOf(course.first.stages[id].h, look); first.rows = first.out.split("\n").length;
+    apart.set(`${FOLDER(course.id)}/${first.text}.txt`, first.out);
+    delete first.out;
+    text = written(); weight = gz(text.trimEnd());
+  }
+  return { module, tools, text, weight, apart, last: previous };
 }
 export const weigh = (course, source) => compose(course, source, (href) => href).weight;
 
@@ -150,7 +161,7 @@ const inPrint = (course) => ({
   ...course, card: over(course.card, "title", "shortTitle", "blurb", "outcomes"), skills: course.skills.map((skill) => over(skill, "title", "practice", "diagnostic", "risk")),
   modules: course.modules.map((module) => over(module, "title", "summary")), refs: course.refs.map((ref) => over(ref, "authors", "title", "where")),
 });
-export function build({ courses, paths, scripts, pages = {}, ideas = [], cap = MODULE_CAP, bankCap = BANK_CAP }) {
+export function build({ courses, paths, scripts, pages = {}, ideas = [], look = null, cap = MODULE_CAP, bankCap = BANK_CAP }) {
   const files = new Map(), report = { modules: [], notes: [] };
   courses = courses.map(inPrint).sort((a, b) => a.card.num.localeCompare(b.card.num));
   const seen = (what, key) => { const got = new Set(); for (const c of courses) { const v = key(c); if (got.has(v)) throw new Error(`two courses have the ${what} ${v}`); got.add(v); } };
@@ -181,7 +192,8 @@ export function build({ courses, paths, scripts, pages = {}, ideas = [], cap = M
     const entries = [], points = [], modules = [], used = new Set();
     let index = 0, previous = null;
     for (const source of course.modules) {
-      const { module, tools, text, weight, last } = compose(course, source, link, previous);
+      const { module, tools, text, weight, apart, last } = compose(course, source, link, previous, look, cap);
+      for (const [file, said] of apart) files.set(file, said);
       previous = last;
       source.stages.forEach((stage, moduleIndex) => {
         const payload = module.stages[moduleIndex];
@@ -211,7 +223,7 @@ export function build({ courses, paths, scripts, pages = {}, ideas = [], cap = M
     files.set(`assets/data/courses/${course.id}.json`, json({ id: course.id, title: card.title, schemaVersion: 2, modules }));
     stageCatalogue[course.id] = entries; stagePoints[course.id] = points;
     topics.push({ id: course.id, slug: card.slug, num: card.num, title: card.title, shortTitle: card.shortTitle, level: card.level, stages: index, modules: modules.length, ways: digits(entries, (e) => skillById.get(e.skillIds[0]).order), times: digits(entries, (e) => e.estimatedMinutes), blurb: card.blurb, tags: card.tags, prerequisites: card.prerequisites, outcomes: card.outcomes });
-    seo.push({ id: course.id, slug: card.slug, number: card.num, name: card.title, pageTitle: `${card.title} — Econometrics Lab`, description: card.blurb, image: `/assets/img/${card.image}`, level: card.level, modules: modules.map(({ id, title, summary }) => ({ id, title, summary })) });
+    seo.push({ id: course.id, slug: card.slug, number: card.num, name: card.title, pageTitle: `${card.title} — Econometrics Lab`, description: card.blurb, image: `/assets/img/${card.image}`, level: card.level, modules: modules.map(({ id, title, summary, stages }) => { const figure = firstPicture(course.id, stages); return { id, title, summary, ...(figure ? { figure } : {}) }; }) });
     for (const skill of course.skills) {
       const seed = skillById.get(skill.id);
       if (!skill.variants.length) { challenge.push(...GENERATED(seed, skills.filter((s) => s.courseId === course.id)).map((item) => ({ item, inked: new Set(), course }))); continue; }

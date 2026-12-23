@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 800 420" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="4.2" y="4.2" width="791.6" height="369.6"/></clipPath>
+</defs>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="84.3" y="391.918">3</text><text x="187.487" y="391.918">4</text><text x="290.675" y="391.918">5</text><text x="393.862" y="391.918">6</text><text x="497.049" y="391.918">7</text><text x="600.236" y="391.918">8</text><text x="703.424" y="391.918">9</text></g>
+<text x="795.8" y="410.532" style="fill:#a4a9b4;font-size:12px;text-anchor:end">mean of 30 waits, in minutes</text>
+<path clip-path="url(#a)" style="fill:#8dbbff;opacity:.8" d="m40.2 373.8h0h12h12h12v-1.6h12h12v1.6h11.9v-3.2h12v-1.5h12v-3.2h12v-15.8h12v3.2h12v-7.9h12v3.1h12v-9.4h12v-12.7h12v-1.5h12v-25.3h12v-23.7h12v-20.5h12v17.4h12v-53.7h12v6.3h11.9v-15.8h12v-36.3h12h12v-36.3h12v-28.4h12v48.9h12v-58.4h12v3.2h12v12.6h12v-11h12v36.3h12v-72.6h12v69.4h12h12h12v42.6h12v-6.3h11.9v30h12v22.1h12v-14.2h12v31.6h12v20.5h12v7.9h12v-6.3h12v61.5h12v1.6h12h12v-7.9h12v4.8h12v9.4h12v14.2h12v3.2h12v-1.6h11.9v12.7h12v1.5h12v-9.4h12v9.4h12v1.6h12v7.9h-12h-12h-12h-12h-12h-11.9h-12h-12h-12h-12h-12h-12h-12h-12h-12h-12h-12h-12h-12h-12h-12h-11.9h-12h-12h-12h-12h-12h-12h-12h-12h-12h-12h-12h-12h-12h-12h-12h-12h-11.9h-12h-12h-12h-12h-12h-12h-12h-12h-12h-12h-12h-12h-12h-12h-12h-11.9h-12h-12h-12h-12z"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#f3f5f9;stroke-width:2;stroke-linejoin:miter" d="m40.2 373.8v-4.7h12v-1.6h12v-1.6h12v-9.5h12v-4.7h12v-20.5h11.9v4.7h12v-39.4h12v-17.4h12v-22.1h12v-31.6h12v-31.5h12v-26.9h12v-26.8h12v-23.7h12v-44.2h12v-6.3h12v-7.9h12v-36.3h12v11h12v12.7h12v25.2h11.9v-4.7h12v41h12v-4.7h12v39.5h12v-7.9h12v28.4h12v41h12v17.4h12v41h12v-6.3h12v30h12v17.4h12v3.1h12v-4.7h12v15.8h12v20.5h12v4.7h11.9v6.3h12v4.8h12v6.3h12v6.3h12v-4.7h12v6.3h12v6.3h12v-6.3h12v4.7h12v-1.6h12v3.2h12v-1.6h12h12v1.6h12h12v-1.6h11.9v1.6h12h12h12h12h12"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:2;stroke-linecap:round" d="m422.2 373.8v-369.6"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m4.2 373.8h791.6"/>
+</svg>

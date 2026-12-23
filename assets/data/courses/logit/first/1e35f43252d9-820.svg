@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 820 320" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="36.1" y="26.2" width="768.3" height="247.6"/></clipPath>
+<marker id="c" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#ffb35a" d="m0 2.5c.66 0 1.3 -.26 1.77 -.73 .47 -.47 .73 -1.11 .73 -1.77 0 -.66 -.26 -1.3 -.73 -1.77 -.47 -.47 -1.11 -.73 -1.77 -.73 -.66 0 -1.3 .26 -1.77 .73 -.47 .47 -.73 1.11 -.73 1.77 0 .66 .26 1.3 .73 1.77 .47 .47 1.11 .73 1.77 .73z"/></marker>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m36.1 273.8h768.3"/><path d="m36.1 213.1h768.3"/><path d="m36.1 152.4h768.3"/><path d="m36.1 91.7h768.3"/><path d="m36.1 31.1h768.3"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="36.075" y="291.918">0</text><text x="189.733" y="291.918">20</text><text x="343.39" y="291.918">40</text><text x="497.048" y="291.918">60</text><text x="650.705" y="291.918">80</text><text x="804.363" y="291.918">100</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="804.363" y="310.532">chance before, %</text><text x="27.075" y="278.359">0</text><text x="27.075" y="217.673">25</text><text x="27.075" y="156.987">50</text><text x="27.075" y="96.3">75</text><text x="27.075" y="35.614">100</text></g>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:2,3.3;stroke:#9aa1b0;stroke-width:2" d="m36.1 273.8 768.3 -242.7 0 0"/>
+<defs><path id="b" d="m36.1 273.8 5.1 -6.4 5.2 -6.1 7.7 -8.7 7.7 -8.3 7.7 -7.8 7.7 -7.5 7.7 -7 7.7 -6.7 7.7 -6.4 7.7 -6.1 7.7 -5.8 7.7 -5.5 7.7 -5.3 7.8 -5.1 7.7 -4.9 10.2 -6.1 10.3 -5.9 10.3 -5.5 10.3 -5.3 10.3 -5 10.2 -4.7 10.3 -4.5 10.3 -4.4 12.8 -5.1 12.9 -4.9 12.8 -4.6 12.9 -4.4 12.8 -4.1 12.9 -3.9 15.4 -4.5 15.4 -4.3 15.4 -4 15.4 -3.8 18 -4.2 18 -3.9 18 -3.8 20.6 -4 20.5 -3.7 20.6 -3.6 23.1 -3.7 23.1 -3.6 23.1 -3.3 25.7 -3.4 25.7 -3.3 28.3 -3.3 28.3 -3.1 30.8 -3.2 33.4 -3.2 33.4 -3 36 -3 10.3 -.8 0 0"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#8dbbff;stroke-width:14;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#8dbbff;stroke-width:6.4;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2;stroke-linecap:round" xlink:href="#b"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m36.1 273.8h768.3"/>
+<g style="fill:none;stroke:#ffb35a;stroke-width:2;stroke-linecap:round"><path d="m74.5 259.7q0 -13.1 0 -23.9"/><path d="m72.1 240.6 2.4 -4.8 2.4 4.8"/></g>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#c)" d="m74.5 231.6h0"/>
+<text x="36.075" y="14.704" style="fill:#a4a9b4;font-size:12px">chance after, %</text>
+</svg>

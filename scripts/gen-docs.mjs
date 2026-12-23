@@ -260,7 +260,8 @@ function indexText({ modules, tracked, best, read, matrix }) {
       const row = modules[i];
       const listed = rows.get(i);
       out.push(`### ${row.paths.map((p) => `\`${p}\``).join(", ")}`, "", row.role, "", "| File | Exports | Suites |", "|---|---|---|");
-      for (const f of listed) {
+      if (row.together) out.push(`| ${listed.length} files | | ${[...new Set(listed.flatMap((f) => [...(matrix.get(f) || [])]))].sort().join(", ")} |`);
+      for (const f of row.together ? [] : listed) {
         let ex = "";
         if (/\.(?:m?js)$/.test(f) && !f.startsWith("assets/")) ex = exportsOf(read(f)).map((s) => `\`${f}#${s}\``).join(", ");
         const suites = [...(matrix.get(f) || [])].sort();

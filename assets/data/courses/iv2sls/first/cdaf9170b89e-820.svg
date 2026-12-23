@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 820 320" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="30.8" y="26.2" width="785" height="247.6"/></clipPath>
+<marker id="d" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#8dbbff;stroke:#8dbbff" d="m0 4c1.06 0 2.08 -.42 2.83 -1.17 .75 -.75 1.17 -1.77 1.17 -2.83 0 -1.06 -.42 -2.08 -1.17 -2.83 -.75 -.75 -1.77 -1.17 -2.83 -1.17 -1.06 0 -2.08 .42 -2.83 1.17 -.75 .75 -1.17 1.77 -1.17 2.83 0 1.06 .42 2.08 1.17 2.83 .75 .75 1.77 1.17 2.83 1.17z"/></marker>
+<marker id="e" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#ffb35a;stroke:#ffb35a" d="m0 4c1.06 0 2.08 -.42 2.83 -1.17 .75 -.75 1.17 -1.77 1.17 -2.83 0 -1.06 -.42 -2.08 -1.17 -2.83 -.75 -.75 -1.77 -1.17 -2.83 -1.17 -1.06 0 -2.08 .42 -2.83 1.17 -.75 .75 -1.17 1.77 -1.17 2.83 0 1.06 .42 2.08 1.17 2.83 .75 .75 1.77 1.17 2.83 1.17z"/></marker>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m30.8 273.8h785"/><path d="m30.8 191.3h785"/><path d="m30.8 108.7h785"/><path d="m30.8 26.2h785"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="46.955" y="291.918">0.0</text><text x="169.149" y="291.918">0.5</text><text x="291.343" y="291.918">1.0</text><text x="413.537" y="291.918">1.5</text><text x="535.731" y="291.918">2.0</text><text x="657.925" y="291.918">2.5</text><text x="780.119" y="291.918">3.0</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="815.8" y="310.532">years of school that winning adds</text><text x="21.825" y="278.359">−1</text><text x="21.825" y="195.826">0</text><text x="21.825" y="113.292">1</text><text x="21.825" y="30.759">2</text></g>
+<defs><path id="b" d="m66.5 63.3 1.8 8.7 1.8 7.3 1.8 6.3 1.8 5.4 1.7 4.7 1.8 4.2 1.8 3.7 1.8 3.3 1.8 3 1.8 2.7 1.8 2.5 1.8 2.2 3.5 4 3.6 3.3 3.6 2.9 3.6 2.5 3.6 2.3 3.5 1.9 3.6 1.8 5.4 2.3 5.3 1.9 5.4 1.8 5.4 1.5 7.1 1.7 7.2 1.5 8.9 1.6 9 1.4 10.7 1.3 12.5 1.4 14.3 1.3 16.1 1.2 17.9 1.1 21.5 1 25 1 28.6 .9 34 .9 41.1 .8 50.1 .8 62.6 .7 78.7 .6 100.2 .6 100.1 .5 0 0"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#8dbbff;stroke-width:14;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#8dbbff;stroke-width:6.4;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2;stroke-linecap:round" xlink:href="#b"/>
+<defs><path id="c" d="m66.5 111.7 30.4 .2 30.4 .3 30.4 .6 32.2 .8 34 1.1 37.6 1.4 42.9 1.9 51.8 2.5 76.9 4 123.5 6.3 67.9 3.3 62.6 2.8 60.8 2.5 32.2 1.2 0 0"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#ffb35a;stroke-width:14;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#ffb35a;stroke-width:6.4;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:2;stroke-linecap:round" xlink:href="#c"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:2,3.3;stroke:#9aa1b0;stroke-width:2" d="m30.8 166.5h785"/>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#d)" d="m535.7 162.4h0"/>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#e)" d="m535.7 129.8h0"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m30.8 273.8h785"/>
+<text x="30.825" y="14.704" style="fill:#a4a9b4;font-size:12px">what each method tends to</text>
+</svg>

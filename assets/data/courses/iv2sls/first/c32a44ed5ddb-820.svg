@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 820 320" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="39.8" y="26.2" width="776" height="247.6"/></clipPath>
+<marker id="b" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#8dbbff;fill-opacity:.3" d="m145.64 -79.96 0 -180.08 7.05 2.25 7.06 2.26 7.05 2.25 7.06 2.25 7.05 2.25 7.06 2.25 7.05 2.25 7.05 2.25 7.06 2.25 7.05 2.25 7.06 2.25 7.05 2.25 7.06 2.26 7.05 2.25 7.05 2.25 7.06 2.25 7.05 2.25 7.06 2.25 7.05 2.25 7.06 2.25 0 135.06 0 0 -7.06 0 -7.05 0 -7.06 0 -7.05 0 -7.06 0 -7.05 0 -7.05 0 -7.06 0 -7.05 0 -7.06 0 -7.05 0 -7.06 0 -7.05 0 -7.05 0 -7.06 0 -7.05 0 -7.06 0 -7.05 0 -7.06 0 -7.05 0z"/></marker>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m39.8 240h776"/><path d="m39.8 183.8h776"/><path d="m39.8 127.5h776"/><path d="m39.8 71.2h776"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="75.097" y="291.918">0.0</text><text x="216.183" y="291.918">0.2</text><text x="357.269" y="291.918">0.4</text><text x="498.356" y="291.918">0.6</text><text x="639.442" y="291.918">0.8</text><text x="780.528" y="291.918">1.0</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="815.8" y="310.532">place in the line, from keen to reluctant</text><text x="30.825" y="244.595">0.00</text><text x="30.825" y="188.323">0.25</text><text x="30.825" y="132.05">0.50</text><text x="30.825" y="75.777">0.75</text></g>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#b)" d="m0 320h0"/>
+<defs><path id="c" d="m75.1 37.5 7.1 2.2 7 2.3 7.1 2.2 7 2.3 7.1 2.2 7 2.3 7.1 2.2 7 2.3 7.1 2.2 7 2.3 7.1 2.2 7 2.3 7.1 2.2 7.1 2.3 7 2.2 7.1 2.3 7 2.2 7.1 2.3 7 2.2 7.1 2.3 7 2.2 7.1 2.3 7 2.2 7.1 2.3 7.1 2.2 7 2.3 7.1 2.2 7 2.3 7.1 2.2 7 2.3 7.1 2.2 7 2.3 7.1 2.2 7 2.3 7.1 2.2 7.1 2.3 7 2.2 7.1 2.3 7 2.2 7.1 2.3 7 2.2 7.1 2.3 7 2.2 7.1 2.3 7 2.2 7.1 2.3 7 2.2 7.1 2.3 7.1 2.2 7 2.3 7.1 2.3 7 2.2 7.1 2.3 7 2.2 7.1 2.3 7 2.2 7.1 2.3 7 2.2 7.1 2.3 7.1 2.2 7 2.3 7.1 2.2 7 2.3 7.1 2.2 7 2.3 7.1 2.2 7 2.3 7.1 2.2 7 2.3 7.1 2.2 7.1 2.3 7 2.2 7.1 2.3 7 2.2 7.1 2.3 7 2.2 7.1 2.3 7 2.2 7.1 2.3 7 2.2 7.1 2.3 7.1 2.2 7 2.3 7.1 2.2 7 2.3 7.1 2.2 7 2.3 7.1 2.2 7 2.3 7.1 2.2 7 2.3 7.1 2.2 7 2.3 7.1 2.2 7.1 2.3 7 2.2 7.1 2.3 7 2.2 7.1 2.3 7 2.2"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#f3f5f9;stroke-width:14;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#f3f5f9;stroke-width:6.4;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#f3f5f9;stroke-width:2;stroke-linecap:round" xlink:href="#c"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:2,3.3;stroke:#9aa1b0;stroke-width:2" d="m39.8 150h776"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#9aa1b0;stroke-width:.8;stroke-linecap:round" d="m39.8 240h776"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:3;stroke-linecap:round" d="m145.6 82h141.1"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m39.8 273.8h776"/>
+<text x="39.825" y="14.704" style="fill:#a4a9b4;font-size:12px">gain in pay from the course</text>
+</svg>

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 800 420" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="4.2" y="4.2" width="791.6" height="369.6"/></clipPath>
+</defs>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="70.167" y="391.918">42.5</text><text x="180.111" y="391.918">45.0</text><text x="290.056" y="391.918">47.5</text><text x="400" y="391.918">50.0</text><text x="509.944" y="391.918">52.5</text><text x="619.889" y="391.918">55.0</text><text x="729.833" y="391.918">57.5</text></g>
+<text x="795.8" y="410.532" style="fill:#a4a9b4;font-size:12px;text-anchor:end">share of yes that a poll finds, in %</text>
+<path clip-path="url(#a)" style="fill:#f3f5f9;opacity:.75" d="m-3.1 373.8v-1.7h27.5v-.8h27.4v-1.7h27.4v-4.2h27.5v-3.4h27.4v-16.9h27.5v-5.9h27.4v-38.7h27.4v-44.7h27.5v-25.3h27.4v-76.7h27.5v-24.4h27.4v-22h27.4v-49.7h27.5v-1.7h27.4v-24.4h27.5v44.7h27.4v37.9h27.4v44.7h27.5v50.5h27.4v58.2h27.5v24.4h27.4v21.1h27.4v41.3h27.5v3.4h27.4v8.4h27.5v.9h27.4v5.9h27.4h0h27.5v-.9h27.4v1.7"/>
+<path clip-path="url(#a)" style="fill:#8dbbff;opacity:.75" d="m289.2 373.8v-.8h.4h0h.4h0h.3v-.9h.4v-.8h.4v-14.2h.4v-4.9h.4v-26.7h.4v-3.3h.4v-55.8h.4v-45.8h.4v-32.5h.4v-60.8h.4v-49.1h.3v-20.8h.4v-25.8h.4v16.6h.4v12.5h.4v43.3h.4v98.3h.4v5.8h.4v64.9h.4v26.7h.4v24.1h.3v15.9h.4v16.6h.4v6.7h.4v10h.4v-1.7h.4h0h.4v2.5"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:7.4,3.2;stroke:#9aa1b0;stroke-width:2" d="m400 373.8v-369.6"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m4.2 373.8h791.6"/>
+</svg>

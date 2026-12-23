@@ -12,23 +12,25 @@ How a course is written, checked and turned into what a page loads. The source i
 | `courses/<course>/refs.md` | every work cited, `key \| authors \| year \| title \| where \| doi` | an author |
 | `courses/<course>/maths.json` | every formula, set once: outlines, size, baseline, spoken words | the check |
 | `courses/<course>/proof.json` | what the Python printed, its time, a hash of the code, the references that were looked up | the check |
+| `courses/<course>/first.json` | the first result of every lesson whose Python a reader runs: its words, its figure's caption, sizes and weights, a hash of the code | `first.mjs` |
 
-All six are committed. `courses/` is never served (`/courses/` in `.assetsignore`, tied to the root, because the payloads stand under `assets/data/courses/`).
+All seven are committed, and so are the pictures under `assets/data/courses/<course>/first/` that belong to `first.json`. `courses/` is never served (`/courses/` in `.assetsignore`, tied to the root, because the payloads stand under `assets/data/courses/`).
 
-## The three commands
+## The four commands
 
 ```bash
 node scripts/lab/check.mjs <course> [module]          # grammar, ids, skills, formulas, words: under a second
 node scripts/lab/check.mjs <course> [module] --run    # and the Python that changed since proof.json (--all: every block)
 node scripts/lab/check.mjs <course> --refs            # and the references that changed, at OpenAlex
+node scripts/lab/first.mjs <course> [part of an id]   # the first result of every lesson whose code changed (--all: of every lesson)
 node scripts/generate-course-payloads.mjs             # payloads, catalogues, banks, Worker manifests, sitemap, the Lab's page, the site's lists
 ```
 
-- `--run` needs the lab's own Python: `LAB_PYTHON` names a folder with the full Pyodide 0.26.4 distribution. CI has none, and needs none: it holds `proof.json` against the code.
+- `--run` and `first.mjs` need the lab's own Python: `LAB_PYTHON` names a folder with the full Pyodide 0.26.4 distribution. `node scripts/lab/fetch-python.mjs <folder>` brings what the lab uses of it, 144 MB held to its published hashes, and `LAB_PYTHON=<folder>` is all that is left to set. CI has none, and needs none: it holds `proof.json` and `first.json` against the code.
 - A new formula needs the typesetter once: `npm ci --prefix scripts/lab/typeset`. Its result is committed in `maths.json`, so neither CI nor production installs it, and the generator refuses a formula that is not in the file. When the setter changes (`BY` in `scripts/lab/maths-file.mjs`) the next check sets every formula of the course again.
 - After the generator run `node scripts/gen-docs.mjs`, because the handbook counts the courses too. `node scripts/generate-course-payloads.mjs --check` writes nothing and exits 1 on drift.
 - The check fails when it could not do what it was asked: `--run` without `LAB_PYTHON`, or a new formula without the typesetter. A stage with a mistake in its python waits, the others run.
-- If a merge stops at `maths.json` or `proof.json`, leave the file as git left it and run the check: it puts both sides together, keeps for every lesson the run of the code that stands, and writes the file whole. If a merge stops at a generated file, take either side and run the generator.
+- If a merge stops at `maths.json` or `proof.json`, leave the file as git left it and run the check: it puts both sides together, keeps for every lesson the run of the code that stands, and writes the file whole. `first.mjs` does the same for `first.json`, and starts Python only for what neither side holds. If a merge stops at a generated file, take either side and run the generator.
 
 ## What never changes
 
@@ -120,9 +122,23 @@ The check also counts how the right answers stand: when they are the longest cho
 
 What stops a commit is printed as `file:line: reason`. "Could be better" is advice, "note" is for information, "owed" counts the old lessons.
 
+## The first result
+
+Python is fifteen megabytes and starts in five to twenty seconds. So a lesson brings the result of its own code with it, worked out by the same Python: what the code prints, and the figure it draws. It stands there when the lesson opens, and a run replaces it in the same place.
+
+- **Which lessons.** Every `code` and every `interactive` lesson, at the first place of its sliders. A challenge has none, because it would give the answer away, and a case runs no Python.
+- **The question first.** Where a lesson has words after its run, the result and those words wait: the reader writes a guess, or presses Look or Run, and sees both at once. So end the words before the code with the question. Who has finished the lesson is not asked again.
+- **The figure** is drawn on sheets of a fixed size, `SHEETS` in `scripts/lab/first-file.mjs`: 360, 500 and 760 wide for code, and for sliders 360, two about 800 and two about 1,200, one of each pair flat and one high. The page takes the one nearest to its place, the highest that ends above the foot of the page, and asks a run for the same sheet, so the first result and the run are one picture in one box. `scripts/lab/figure.mjs` writes Python's SVG a fifth as long, with no line moved by more than a twentieth of a pixel and no word by more than a two-thousandth.
+- **The sliders** have up to nine pictures each, at both ends and between them, kept as the lines in which they differ from the first one. Where they weigh more than `AIM` (24 KB) there are five or three, and over `MOST` (60 KB) none. While the reader drags, the page shows the nearest one with its own numbers, says so, and starts Python; the live figure takes over at the values the sliders have by then.
+- **Nothing old.** A first result carries a hash of the code, the sliders and the page's own look (`SETUP` in `lab-core.js`). `node scripts/generate-course-payloads.mjs` stops when one is missing or older than its lesson, names the file and the line, and says which command makes it. `--owed` writes the site without them, for a look at the page before they are made; it does not pass the tests.
+- **What stops the maker.** Two runs that differ: the random numbers have no seed, and it prints both lines. Code that prints other numbers than when it was checked, that stops at a place of a slider, that draws two figures, or whose figure the page could only show as pixels.
+- **Room.** Words stand in the module's file. When a module would be heavier than `MODULE_CAP` they step aside into a file of their own, longest first, and the page keeps their lines free.
+- When the shape of the stored pictures changes, raise `LOOK` in `first-file.mjs`: every first result is then old, and has to be made again.
+- The crawlable page of a course holds the first figure of each module inside `<noscript>`, with a sentence of what it shows.
+
 ## What the generator writes
 
-From `courses/`, `scripts/lab/paths.json` (the guided paths) and the browser scripts it bundles: the payload of every module, manifests, whole-course files, `skill-graph.json`, both question banks, `course-catalog.js`, `skill-catalog.js`, `skill-notes.js`, `stage-catalog.js`, `review-catalog.js`, `lab-suite.bundle.js`, the five Worker manifests under `shared/`, new courses in `sitemap.xml`, `lab/index.html` through `scripts/build-lab-home.mjs`, and `articles/index.html` and `404.html` through `scripts/build-site-lists.mjs`. No total is written down anywhere: pages, catalogues and tests count, and the tests keep a floor.
+From `courses/`, `scripts/lab/paths.json` (the guided paths) and the browser scripts it bundles: the payload of every module, manifests, whole-course files, `skill-graph.json`, both question banks, `course-catalog.js`, `skill-catalog.js`, `skill-notes.js`, `stage-catalog.js`, `review-catalog.js`, `lab-suite.bundle.js`, the five Worker manifests under `shared/`, the words of first results that stand beside their module, new courses in `sitemap.xml`, `lab/index.html` through `scripts/build-lab-home.mjs`, and `articles/index.html` and `404.html` through `scripts/build-site-lists.mjs`. No total is written down anywhere: pages, catalogues and tests count, and the tests keep a floor.
 
 - A module's file holds its stages, `glyphs` (the outlines its formulas draw with, `{ id: path }`) and `refs` (numbered in the order they are cited). At most `MODULE_CAP` bytes compressed; the author's check says so when a module comes near.
 - A field that carries typeset maths has a twin with `Html` behind its name (`promptHtml`, `choicesHtml`, `whyHtml`, `hintHtml`, `explainHtml`, ...). The plain field is always there, with the maths in Unicode.

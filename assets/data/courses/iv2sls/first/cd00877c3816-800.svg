@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 800 420" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="30.8" y="26.2" width="765" height="347.6"/></clipPath>
+<marker id="b" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#f3f5f9;stroke:#f3f5f9" d="m0 2.5c.66 0 1.3 -.26 1.77 -.73 .47 -.47 .73 -1.11 .73 -1.77 0 -.66 -.26 -1.3 -.73 -1.77 -.47 -.47 -1.11 -.73 -1.77 -.73 -.66 0 -1.3 .26 -1.77 .73 -.47 .47 -.73 1.11 -.73 1.77 0 .66 .26 1.3 .73 1.77 .47 .47 1.11 .73 1.77 .73z"/></marker>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m30.8 296.6h765"/><path d="m30.8 200h765"/><path d="m30.8 103.4h765"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="80.715" y="391.918">−4</text><text x="247.014" y="391.918">−2</text><text x="413.313" y="391.918">0</text><text x="579.611" y="391.918">2</text><text x="745.91" y="391.918">4</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="795.8" y="410.532">price, away from its mean</text><text x="21.825" y="301.115">−2</text><text x="21.825" y="204.559">0</text><text x="21.825" y="108.004">2</text></g>
+<g clip-path="url(#a)" style="fill:none;stroke-dasharray:2,3.3;stroke:#9aa1b0;stroke-width:2"><path d="m39.1 91.4 748.4 217.2"/><path d="m39.1 352.1 748.4 -304.2"/></g>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#b)" marker-mid="url(#b)" marker-end="url(#b)" d="m289.4 222.1 -38.6 26.6 205.9 -18.1 -9.1 -51.1 122 -16.4 -146 31.9 -69.2 27.9 46.2 30.3 98.6 -82.5 92.9 -37.2 -183.8 45.3 -82.2 85.2 -38 -30.9 329.6 -89.6 -171.8 51.3 -183.5 86.8 92 -92.6 -81.7 54.4 -9 -41.3 76.7 12.1 -30.5 7.4 131.8 -53.4 -13.9 40.6 -73.3 16.8 54.6 -56.5 104.2 -.2 -277.3 98.6 151.4 -56.4 -97.1 24.2 117.7 -24.3 -123.4 45 122.5 -59.3 -1.3 3.9 5.8 21 -138.2 13.7 143.7 -5.5 -75.6 28.4 -24.6 11.9 86.3 -89.3 -92.7 69.7"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2;stroke-linecap:round" d="m39.1 316.6 748.4 -233.2"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m30.8 373.8h765"/>
+<text x="55.77" y="86.547" style="fill:#9aa1b0;font-size:12px">demand</text>
+<text x="679.391" y="62.408" style="fill:#9aa1b0;font-size:12px;text-anchor:end">supply</text>
+<text x="30.825" y="14.704" style="fill:#a4a9b4;font-size:12px">quantity, away from its mean</text>
+</svg>
