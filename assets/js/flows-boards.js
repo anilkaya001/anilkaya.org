@@ -465,7 +465,7 @@
       player = h("button", { type: "button", class: "bd-play", "data-minute": "", "aria-haspopup": "dialog" }, g, h("span", null, "Play"));
     }
     player.setAttribute("aria-label", "Play " + (S.ready || "my list"));
-    if (player.previousElementSibling !== segHost) segHost.after(player);
+    if (segHost.lastElementChild !== player) segHost.append(player);
   }
 
   const told = () => { S.told = true; if (S.view !== "watch") return; if (model) again(); else reserve(); };
@@ -498,7 +498,7 @@
   const edge = () => { bodyHost.classList.toggle("is-moved", bodyHost.scrollTop > 0); bodyHost.classList.toggle("has-more", !PHONE.matches && bodyHost.scrollTop + bodyHost.clientHeight < bodyHost.scrollHeight - 4); };
   function paintAll() {
     if (!fills()) { if (model) rest(); return; }
-    if (S.view === "watch") mine(); else for (const own of [segHost, player]) if (own) own.remove();
+    if (S.view === "watch") mine(); else if (segHost) segHost.remove();
     const apart = stand();
     tools.classList.toggle("is-few", few());
     const said = S.view === "watch" ? mineSaid() : M.said(model, S.view);

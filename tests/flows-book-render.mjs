@@ -14,6 +14,7 @@ const ALL = ["whole", "priced", "ends", "hedged", "bought", "typing", "shelves",
 const BOOK = "flows-book.js", FIELD = "flows-book-field.js", LIST = "flows-book-list.js", ENTRY = "flows-book-entry.js", STORE = "flows-book-store.js", SHEETS = "flows-book-sheets.js", PUT = "flows-book-put.js", CSS = "flows-book.css";
 const FIGURES = { steps: ["figures"] }, ROWS = { steps: ["rows"] }, PICTURE = { steps: ["picture"] };
 const PLANTS = [
+  ["a sheet emptied by the one that closed before it", "whole", { steps: ["quick"] }, "flows-lux.js", [["() => { if (el.open) return; if (from && from.isConnected)", "() => { if (from && from.isConnected)"]]],
   ["the two chances of profit changed over", "whole", ROWS, BOOK, [["own: w ? w.history : null, far: w ? w.far : false, opt: w ? w.options : null", "own: w && w.options !== null ? { p: w.options } : null, far: false, opt: w && w.history ? w.history.p : null"]]],
   ["shares of the loss line and not of the loss past it", "whole", ROWS, BOOK, [["tail: p ? p.es / tail.es : null", "tail: p ? p.es / tail.var : null"]]],
   ["yesterday's close where a live price is held", "whole", FIGURES, BOOK, [["if (!known(px) || !(px > 0)) continue;", "if (true) continue;"]]],
@@ -132,7 +133,7 @@ try {
   for (const j of mine) {
     const L = watch(), from = Date.now();
     if (!j.name) {
-      try { await SCENES[j.scene](L, browser); } catch (error) { L.bad.push(String(error.stack || error).split("\n").filter((l, i) => i === 0 || l.includes("book-")).slice(0, 4).join(" ").slice(0, 700)); }
+      try { await SCENES[j.scene](L, browser); } catch (error) { L.bad.push(String(error.stack || error).replace(/\u001b\[\d+m/g, "").split("\n").filter((l, i) => i === 0 || l.includes("book-") || /^\s+- /.test(l)).slice(0, 24).map((l) => l.trim()).join(" ").slice(0, 2400)); }
       wrong.push(...L.bad.map((m) => `${j.scene}: ${m}`)); held += L.n;
     }
     else {
