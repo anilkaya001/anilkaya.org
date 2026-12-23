@@ -3,9 +3,8 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { ROOT, trackedFiles } from "./lib/suite-registry.mjs";
-import { buildAll, assign, exportsOf, replaceRegions, suiteMatrix, REGIONS, STATE_REGIONS, DOMAINS, HANDBOOK, GENERATED } from "../scripts/gen-docs.mjs";
+import { buildAll, assign, exportsOf, replaceRegions, suiteMatrix, REGIONS, DOMAINS, HANDBOOK, GENERATED } from "../scripts/gen-docs.mjs";
 import { auditText, makeResolver, summarise } from "../scripts/map/audit.mjs";
-import { RELEASE, parseLog } from "../shared/flows-release.js";
 
 let checks = 0;
 const ok = (c, m) => { assert.ok(c, m); checks++; };
@@ -19,8 +18,7 @@ const manifest = { suites: tracked.filter((f) => /^tests\/suites\/[^/]+\.json$/.
 const matrix = suiteMatrix(ROOT, manifest, new Set([...tracked, ...GENERATED]));
 const real = buildAll({ root: ROOT, tracked, matrix });
 
-deep(real.problems, [], "docs/modules.json names every tracked file, has no dead row, and the handbook and AGENTS.md carry every generated region");
-eq(disk("AGENTS.md"), real.agents, "AGENTS.md equals what scripts/gen-docs.mjs writes; run node scripts/gen-docs.mjs");
+deep(real.problems, [], "docs/modules.json names every tracked file, has no dead row, and the handbook carries every generated region");
 eq(disk(HANDBOOK), real.handbook, "docs/handbook.md equals what scripts/gen-docs.mjs writes; run node scripts/gen-docs.mjs");
 eq(disk("docs/index.md"), real.index, "docs/index.md equals what scripts/gen-docs.mjs writes; run node scripts/gen-docs.mjs");
 eq(disk("docs/file-map.md"), real.fileMap, "docs/file-map.md equals what scripts/gen-docs.mjs writes; run node scripts/gen-docs.mjs");
@@ -47,11 +45,8 @@ const inputMoves = (label, file, edit, which = "handbook") => {
   ok(out.problems.length > 0 || out[which] !== real[which], `${label}: changing ${file} moves the generated ${which}, so a committed copy would be stale`);
 };
 
-const agents = disk("AGENTS.md");
 const handbook = disk(HANDBOOK);
-for (const [file, text, names] of [[HANDBOOK, handbook, REGIONS], ["AGENTS.md", agents, STATE_REGIONS]]) {
-  for (const name of names) ok(new RegExp(`<!-- gen:${name} -->[\\s\\S]*<!-- /gen:${name} -->`).test(text), `${file} has the ${name} region`);
-}
+for (const name of REGIONS) ok(new RegExp(`<!-- gen:${name} -->[\\s\\S]*<!-- /gen:${name} -->`).test(handbook), `${HANDBOOK} has the ${name} region`);
 
 handEdit("review count 106 to 96", (t) => t.replace(/review bank holds \d+ items/, "review bank holds 96 items"));
 handEdit("a course count", (t) => t.replace(/holds \d+ courses/, "holds 7 courses"));
@@ -73,9 +68,6 @@ inputMoves("a course renamed", "assets/js/course-catalog.js", (t) => t.replace("
 inputMoves("a review item dropped", "assets/data/review-bank.json", (t) => { const j = JSON.parse(t); (j.items || j.courses).pop(); return JSON.stringify(j); });
 inputMoves("a suite reclassified", "tests/suites/contracts.json", (t) => t.replace('"name": "contracts", "class": "N"', '"name": "contracts", "class": "W"'));
 inputMoves("a global added", "docs/globals.json", (t) => t.replace('"Lab"', '"Lab","Zed"'));
-handEdit("the newest release changed by hand", (t) => t.replace(`**${RELEASE}**`, "**9.9.9**"), "AGENTS.md", "agents");
-inputMoves("a release cut", "docs/releases.md", (t) => t.replace("## 2.", "## 9.9.9 · 2099-01-01 · feature · A later release\n## 2."), "agents");
-inputMoves("a suite reclassified leaves the state", "tests/suites/contracts.json", (t) => t.replace('"class": "N"', '"class": "W"'));
 inputMoves("a role reworded", "docs/modules.json", (t) => t.replace(HOME_ROW, () => "Home page."), "index");
 inputMoves("a file moved to another domain", "docs/modules.json", (t) => t.replace(`"role":"${HOME_ROW}","domain":"${HOME.domain}"`, () => `"role":"${HOME_ROW}","domain":"${HOME.domain === "lab" ? "site" : "lab"}"`), "index");
 
@@ -215,54 +207,5 @@ inputMoves("a file moved to another domain", "docs/modules.json", (t) => t.repla
   eq(out.problems.length, 4, "each missing region is reported");
 }
 
-const SHORT = { "AGENTS.md": { lines: 130, bytes: 10000 }, "CLAUDE.md": { lines: 40, bytes: 4000 } };
-const PATHLIKE = /^[\w.@-]+(?:\/[\w.@-]+)*\/?$/;
-const NAMES_A_FILE = /\.(?:md|m?js|css|html|json|toml|sql|ya?ml|py)$/;
-
-export function shortProblems({ agentsText, claudeText, files, log }) {
-  const out = [];
-  for (const [name, text] of [["AGENTS.md", agentsText], ["CLAUDE.md", claudeText]]) {
-    const lines = text.replace(/\n$/, "").split("\n").length;
-    const bytes = Buffer.byteLength(text);
-    if (lines > SHORT[name].lines) out.push(`${name} has ${lines} lines, over ${SHORT[name].lines}: move the detail to ${HANDBOOK}`);
-    if (bytes > SHORT[name].bytes) out.push(`${name} has ${bytes} bytes, over ${SHORT[name].bytes}: move the detail to ${HANDBOOK}`);
-    const resolve = makeResolver(files);
-    for (const [, token] of text.matchAll(/`([^`\n]+)`/g)) {
-      if (!PATHLIKE.test(token) || /^(?:claude|origin)\//.test(token) || !(token.includes("/") || NAMES_A_FILE.test(token))) continue;
-      const found = token.endsWith("/") ? files.some((f) => f.startsWith(token)) : resolve(token) !== null;
-      if (!found) out.push(`${name} names ${token}, which is not in the repository`);
-    }
-  }
-  if (!claudeText.startsWith("@AGENTS.md\n")) out.push("CLAUDE.md does not open by importing AGENTS.md");
-  const day = (/^### In flight, (\d{4}-\d{2}-\d{2})$/m.exec(agentsText) || [])[1];
-  if (!day) out.push("AGENTS.md has no dated list of the work in flight");
-  else if (day < log[0].day) out.push(`AGENTS.md lists the work in flight as of ${day}, before the newest release of ${log[0].day}: read the list again and date it`);
-  return out;
-}
-
-{
-  const log = parseLog(disk("docs/releases.md"));
-  const files = [...new Set([...tracked, ...GENERATED])];
-  const now = { agentsText: agents, claudeText: disk("CLAUDE.md"), files, log };
-  deep(shortProblems(now), [], "AGENTS.md and CLAUDE.md are short, name only what exists and are as new as the newest release");
-  ok(agents.includes(`**${RELEASE}**`), "AGENTS.md opens the state with the release the site says it is");
-  const planted = [
-    ["a long AGENTS.md", { agentsText: agents + "one more line\n".repeat(130) }],
-    ["a heavy AGENTS.md", { agentsText: agents + "x".repeat(10000) + "\n" }],
-    ["a long CLAUDE.md", { claudeText: now.claudeText + "one more line\n".repeat(40) }],
-    ["a CLAUDE.md that does not import AGENTS.md", { claudeText: now.claudeText.replace("@AGENTS.md\n", "") }],
-    ["a document that is gone", { agentsText: agents.replace("`docs/surface.md`", "`docs/surfaces.md`") }],
-    ["a script that is gone", { agentsText: agents.replace("`scripts/build-flows-glass.mjs`", "`scripts/build-flows-glas.mjs`") }],
-    ["a folder that is gone", { agentsText: agents.replace("`schema.sql`, `migrations/`", "`schema.sql`, `migration/`") }],
-    ["work in flight older than the newest release", { log: [{ ...log[0], day: "2099-01-01" }, ...log.slice(1)] }],
-    ["no list of the work in flight", { agentsText: agents.replace(/^### In flight, .*$/m, "### In flight") }],
-  ];
-  for (const [label, edit] of planted) {
-    const world = { ...now, ...edit };
-    ok(world.agentsText !== now.agentsText || world.claudeText !== now.claudeText || world.log !== now.log, `${label}: the edit changed something`);
-    ok(shortProblems(world).length > 0, `PLANTED WRONG STATE FAILS: ${label}`);
-  }
-}
-
 const ms = Number(process.hrtime.bigint() - t0) / 1e6;
-console.log(`✓ docs: ${checks} assertions - the generated parts of AGENTS.md, the handbook, the file map and the index equal the generator, AGENTS.md and CLAUDE.md are short and current, every tracked file has a row, ${real.modules.length} rows, the reference audit, in ${Math.round(ms)} ms`);
+console.log(`✓ docs: ${checks} assertions - the generated parts of the handbook, the file map and the index equal the generator, every tracked file has a row, ${real.modules.length} rows, the reference audit, in ${Math.round(ms)} ms`);

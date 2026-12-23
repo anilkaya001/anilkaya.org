@@ -1,6 +1,6 @@
 # The overhaul of Flows, December 2026
 
-The owner asked for it on 2026-12-21 (direction 33 in `docs/handoff.md`): a competitor to the established options terminals that sets the standard, on every page, in design, modelling, data, the model's part and the phone. This file says what was chosen, why, what is built and where it is kept. It is updated with every release of the overhaul.
+The owner asked for it on 2026-12-21 (direction 33 in `docs/archive/handoff-2026-12.md`): a competitor to the established options terminals that sets the standard, on every page, in design, modelling, data, the model's part and the phone. This file says what was chosen, why, what is built and where it is kept. It is updated with every release of the overhaul.
 
 ## The one design
 

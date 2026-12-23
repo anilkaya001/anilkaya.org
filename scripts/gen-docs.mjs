@@ -3,14 +3,11 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { trackedFiles, walkImports, entriesOf, globMatches } from "../tests/lib/suite-registry.mjs";
-import { parseLog } from "../shared/flows-release.js";
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const HANDBOOK = "docs/handbook.md";
-export const GENERATED = ["AGENTS.md", HANDBOOK, "docs/index.md", "docs/file-map.md"];
+export const GENERATED = [HANDBOOK, "docs/index.md", "docs/file-map.md"];
 export const REGIONS = ["courses", "globals", "suites-local", "filemap", "suites-server"];
-export const STATE_REGIONS = ["state"];
-export const RELEASES_SHOWN = 6;
 export const DOMAINS = [
   ["site", "The landing page, articles and site-wide assets"],
   ["lab", "The Econometrics Lab: courses, review, placement, projects and their storage"],
@@ -158,29 +155,14 @@ function fileMapRegion() {
   ].join("\n");
 }
 
-function stateRegion(read, manifest) {
-  const [now, ...before] = parseLog(read("docs/releases.md"));
-  const { topics } = loadCatalog(read);
-  const lessons = topics.reduce((n, t) => n + t.stages, 0);
-  return [
-    "",
-    `Newest release here: **${now.release}** (${now.day}). ${now.title}.`,
-    "",
-    ...before.slice(0, RELEASES_SHOWN - 1).map((e) => `- ${e.release} (${e.day}): ${e.title}.`),
-    "",
-    `${manifest.suites.length} test suites, ${topics.length} courses with ${lessons} lessons.`,
-    "",
-  ].join("\n");
-}
-
-export function replaceRegions(text, regions, { names = REGIONS, file = HANDBOOK } = {}) {
+export function replaceRegions(text, regions) {
   const problems = [];
   let out = text;
-  for (const name of names) {
+  for (const name of REGIONS) {
     const rx = new RegExp(`(<!-- gen:${name} -->)([\\s\\S]*?)(<!-- /gen:${name} -->)`);
     const m = out.match(rx);
-    if (!m) { problems.push(`${file} has no <!-- gen:${name} --> region`); continue; }
-    if ((out.match(new RegExp(`<!-- gen:${name} -->`, "g")) || []).length !== 1) { problems.push(`${file} has more than one gen:${name} region`); continue; }
+    if (!m) { problems.push(`${HANDBOOK} has no <!-- gen:${name} --> region`); continue; }
+    if ((out.match(new RegExp(`<!-- gen:${name} -->`, "g")) || []).length !== 1) { problems.push(`${HANDBOOK} has more than one gen:${name} region`); continue; }
     out = out.replace(rx, (_, a, _b, c) => a + regions[name] + c);
   }
   return { text: out, problems };
@@ -312,13 +294,12 @@ export function buildAll({ root = ROOT, tracked = trackedFiles(root), read, matr
     "suites-server": suitesServerRegion(manifest),
   };
   const book = replaceRegions(rd(HANDBOOK), regions);
-  const agents = replaceRegions(rd("AGENTS.md"), { state: stateRegion(rd, manifest) }, { names: STATE_REGIONS, file: "AGENTS.md" });
-  problems.push(...book.problems, ...agents.problems);
+  problems.push(...book.problems);
   let index = null;
   if (withIndex && !problems.length) {
     index = indexText({ modules, tracked: all, best, read: rd, matrix: matrix || suiteMatrix(root, manifest, all) });
   }
-  return { agents: agents.text, handbook: book.text, index, fileMap: fileMapTable(modules), problems, modules, best };
+  return { handbook: book.text, index, fileMap: fileMapTable(modules), problems, modules, best };
 }
 
 function main() {
@@ -329,7 +310,7 @@ function main() {
     process.exit(1);
   }
   const drift = [];
-  for (const [rel, text] of [["AGENTS.md", out.agents], [HANDBOOK, out.handbook], ["docs/index.md", out.index], ["docs/file-map.md", out.fileMap]]) {
+  for (const [rel, text] of [[HANDBOOK, out.handbook], ["docs/index.md", out.index], ["docs/file-map.md", out.fileMap]]) {
     let current = null;
     try { current = readFileSync(path.join(ROOT, rel), "utf8"); } catch {}
     if (current === text) continue;
