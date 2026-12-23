@@ -262,7 +262,7 @@ Canonical course slugs, metadata, and crawlable module outlines.
 
 | File | Exports | Suites |
 |---|---|---|
-| `shared/course-seo.js` | `shared/course-seo.js#COURSE_BY_ID`, `shared/course-seo.js#COURSE_BY_SLUG`, `shared/course-seo.js#COURSE_TOPICS`, `shared/course-seo.js#SITE_ORIGIN` | browser, contracts, flows, flows-bars, flows-basis, flows-design2-render and 25 more |
+| `shared/course-seo.js` | `shared/course-seo.js#COURSE_BY_ID`, `shared/course-seo.js#COURSE_BY_SLUG`, `shared/course-seo.js#COURSE_TOPICS`, `shared/course-seo.js#SITE_ORIGIN` | browser, contracts, flows, flows-bars, flows-basis, flows-design2-render and 27 more |
 
 ### `shared/review-manifest.js`
 
@@ -4439,7 +4439,7 @@ Authoring tools: Open Graph image optimiser, the renderer of the site's home scr
 
 | File | Exports | Suites |
 |---|---|---|
-| `scripts/build-site-lists.mjs` | `scripts/build-site-lists.mjs#LISTS`, `scripts/build-site-lists.mjs#filmed`, `scripts/build-site-lists.mjs#ideas`, `scripts/build-site-lists.mjs#ideasHtml`, `scripts/build-site-lists.mjs#line`, `scripts/build-site-lists.mjs#lineHtml`, `scripts/build-site-lists.mjs#stale` | contracts, lab-first, lab-first-render, lab-press-render, lab-source, quiz-art and 1 more |
+| `scripts/build-site-lists.mjs` | `scripts/build-site-lists.mjs#LISTS`, `scripts/build-site-lists.mjs#filmed`, `scripts/build-site-lists.mjs#ideas`, `scripts/build-site-lists.mjs#ideasHtml`, `scripts/build-site-lists.mjs#line`, `scripts/build-site-lists.mjs#lineHtml`, `scripts/build-site-lists.mjs#stale` | contracts, lab-first, lab-first-render, lab-press-render, lab-source, landing-motion-a and 3 more |
 | `scripts/optimize-og-images.py` |  |  |
 | `scripts/render-preview.fixtures.json` |  | fixture-guard, flows-design2-render, flows-film, flows-focus-resize-sweep-a, flows-focus-resize-sweep-b, flows-focus-ring-render and 44 more |
 | `scripts/render-preview.mjs` |  | approval-frames, architecture, fixture-guard |
