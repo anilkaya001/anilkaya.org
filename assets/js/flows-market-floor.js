@@ -298,7 +298,7 @@
   const L = window.FlowsUI.lux, T = window.FlowsUI.luxTable, K = window.FlowsUI.marketKit;
   if (!L || !T || !K) return;
   const { ink, rgba } = L;
-  const DEG = Math.PI / 180, COLS = 12, GAP = 0.6, FLOOR = 0.07, FULL_LEAN = 0.4, SIDE = 0.5, HEAD = 18, inset = (W) => (W < 480 ? 12 : 14);
+  const DEG = Math.PI / 180, COLS = 12, GAP = 0.6, FLOOR = 0.07, FULL_LEAN = 0.4, SIDE = 0.5, HEAD = 18, LOOSE = 6, LOW = 32, inset = (W) => (W < 480 ? 12 : 14);
   const ROWS = [["stocks"], ["index", "funds"], ["other", "rest"], ["etf"]];
   const FONT = "\"Google Sans\", system-ui, sans-serif";
   const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t].map(Math.round);
@@ -340,7 +340,8 @@
   }
 
   function bench(M, past, measure, W, H, scale) {
-    if (W < 640 || H < 320) return measure === "lean" ? leans(M, measure, W, H) : bands(M, past, measure, W, H);
+    const flat = () => (measure === "lean" ? leans(M, measure, W, H) : bands(M, past, measure, W, H));
+    if (W < 640 || H < 320) return flat();
     const by = new Map(M.groups.map((g) => [g.id, g])), rows = ROWS.map((ids) => ids.map((id) => by.get(id)).filter(Boolean)).filter((r) => r.length);
     if (!rows.length) return null;
     const R = ranker(M.tiles.map((t) => valueOf(t, measure)), scale), pitch = 30 * DEG, dist = 120, m = { l: 2, r: 2, t: 16, b: 4 }, xr = COLS / 2, sin = Math.sin(pitch), cos = Math.cos(pitch);
@@ -357,7 +358,8 @@
     for (let i = 0; i < 30; i++) { const mid = (lo + hi) / 2, g = geo(mid); if (g.sh >= g.sw) lo = mid; else hi = mid; }
     const G = geo(lo), at = Math.min(G.sw, G.sh), cam = camera({ cx: m.l + (W - m.l - m.r) / 2 - (G.b.x0 + G.b.x1) / 2 * at, cy: m.t + (H - m.t - m.b) / 2 - (G.b.y0 + G.b.y1) / 2 * at, scale: at, pitch, dist });
     const line = G.z.map((z) => Math.max(G.near, z - (LAB - 8) / (cam(0, 0, z).k * at * sin))), lid = SIDE / 2;
-    const tall = lo * Math.min(1, ...G.z.slice(1).map((z, i) => { const foot = cam(0, 0, z + lid).y, high = foot - cam(0, lo * tops[i + 1], z + lid).y; return high < 1 ? 1 : (foot - cam(0, 0, line[i]).y - HEAD) / high; })), least = 2 / at;
+    const tall = lo * Math.min(1, ...G.z.slice(1).map((z, i) => { const foot = cam(0, 0, z + lid).y, high = foot - cam(0, lo * tops[i + 1], z + lid).y; return high < 1 ? 1 : (foot - cam(0, 0, line[i]).y - HEAD + LOOSE) / high; })), least = 2 / at;
+    if (tall * at < LOW) return flat();
     const top = Math.max(1e-9, ...M.tiles.map((t) => t.share || 0)), tiles = [], heads = [];
     rows.forEach((segs, ri) => {
       const n = segs.reduce((a, g) => a + g.tiles.length, 0), step = COLS / (n + (segs.length - 1) * GAP);

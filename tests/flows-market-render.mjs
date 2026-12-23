@@ -263,6 +263,33 @@ const FIRST = new Map(), either = (id, back) => async (page, t, v) => {
 };
 const inTurn = (id, back) => ({ id: "order-" + id + (back ? "-back" : ""), hash: "#view=" + id, view: id, o: () => ({ size: "wide", hold: turns(back), wait: false }), steps: [either(id, back)] });
 const each = (size, keys = VIEWS) => async (page, t, v) => { for (const key of keys) { if (key !== "floor") await walk(page, key); await frame(page, t, v); await sentences(page, t); await laws(page, t); } };
+const roomy = async (page, t) => {
+  const seen = await page.evaluate(() => {
+    const bench = window.FlowsUI.floor.bench, T = [1, 0.4, 0.05, 0.002], out = [];
+    const world = (tops) => { const groups = [["stocks", 7], ["index", 6], ["other", 5], ["etf", 11]].map(([id, n], r) => ({ id, tiles: Array.from({ length: n }, (_, i) => ({ id: id + i, group: id, label: id + i, basis: "session", vals: { premium: 1e9 * tops[r] * (1 - i / (2 * n)) }, share: 0.1 })) })); return { groups, tiles: groups.flatMap((g) => g.tiles), total: 1e9 }; };
+    for (const [w, h] of [[640, 320], [700, 600], [825, 840], [1032, 1060], [1032, 1200], [1700, 1200]]) for (const a of T) for (const b of T) for (const c of T) for (const d of T) {
+      if (Math.max(a, b, c, d) < 1) continue;
+      const g = bench(world([a, b, c, d]), null, "premium", w, h, "linear");
+      if (g.kind !== "bench") { out.push({ w, h, flat: true }); continue; }
+      out.push({ w, h, tops: [a, b, c, d].join(), part: Math.max(...g.tiles.map((x) => x.by - x.py)) / h, into: Math.max(...g.z.slice(1).map((z, i) => g.cam(0, 0, g.line[i]).y + 18 - Math.min(...g.tiles.filter((x) => x.z === z).map((x) => x.py)))) });
+    }
+    const drawn = out.filter((x) => !x.flat), low = drawn.reduce((m, x) => (x.part < m.part ? x : m)), over = drawn.reduce((m, x) => (x.into > m.into ? x : m));
+    return { drawn: drawn.length, flat: [...new Set(out.filter((x) => x.flat).map((x) => x.w + "x" + x.h))], low, over };
+  });
+  t(seen.drawn > 700 && seen.low.part > 0.09, "a row that hardly traded takes no height from the others", seen);
+  t(seen.over.into < 1, "no block of the Floor stands in the headings of the row behind it", seen.over);
+};
+const refitted = async (page, t) => {
+  await page.setViewportSize({ width: 900, height: 1000 });
+  await page.waitForTimeout(400);
+  const seen = [];
+  for (const i of [1, 0, 1]) {
+    await page.locator("#mkSectorsS button").nth(i).click();
+    await page.waitForTimeout(120);
+    seen.push(await page.evaluate(() => { const e = document.getElementById("mkSectorsM"), cut = e.scrollWidth > e.clientWidth + 1; return { room: document.getElementById("mkSectorsT").textContent.length < 30, whole: !cut && e.style.visibility !== "hidden", away: e.style.visibility === "hidden" && Boolean(e.title) }; }));
+  }
+  t(seen.every((x) => (x.room ? x.whole : x.whole || x.away)) && seen.some((x) => !x.room), "a note is fitted again when the sentence beside it changes", seen);
+};
 const STEPS = [
   { id: "desk", o: {}, steps: [each("desk")] },
   { id: "wide", o: { size: "wide" }, steps: [each("wide")] },
@@ -271,6 +298,8 @@ const STEPS = [
   { id: "floor", o: {}, steps: [read, floor, measured, async (page) => { await page.locator("#mkFloorS .ui-seg button", { hasText: /^Premium$/ }).click(); }, flagged, opened] },
   { id: "tide", hash: "#view=tide", view: "tide", o: {}, steps: [tide, books, shares, backed] },
   { id: "sectors", hash: "#view=sectors", view: "sectors", o: {}, steps: [sectors] },
+  { id: "roomy", o: { size: "wide" }, steps: [roomy] },
+  { id: "refitted", hash: "#view=sectors", view: "sectors", o: { size: "tablet" }, steps: [refitted] },
   { id: "volatility", hash: "#view=volatility", view: "volatility", o: {}, steps: [volatility, scale] },
   ...["wide", "phone"].map((size) => ({ id: "scale-" + size, hash: "#view=volatility", view: "volatility", o: { size }, steps: [scale] })),
   { id: "flow", hash: "#view=flow", view: "flow", o: {}, steps: [flow] },
@@ -309,6 +338,10 @@ const A = "/assets/js/flows-market", PLANTED = [
   ["windows without their minute", A + "-flow.js", "(r.at ? F.time(r.at, false) : null)", "(r.at ? F.time(Date.parse(r.at) + 36e5, false) : null)", "#view=flow", "flow", [flow], /premium and their minute/],
   ["a report counted without the live session", A + "-vol.js", "if (night || day !== aged) {", "if (night) {", "#view=volatility", "volatility", [either("volatility", true)], /whichever read lands last/, () => ({ size: "wide", hold: turns(true), wait: false })],
   ["a focus ring cut at the foot of a list", "/assets/css/flows-lux-market.css", ".mk-more:focus-visible { outline-offset: -2px; }", ".mk-more:focus-visible { outline-offset: 2px; }", "#view=flow", "flow", [laws], /ring is drawn whole/],
+  ["a quiet row that flattens the whole Floor", A + "-floor.js", "- HEAD + LOOSE) / high", "- HEAD) / high", "", "floor", [roomy], /takes no height/, { size: "wide" }],
+  ["blocks as tall as they like", A + "-floor.js", "(foot - cam(0, 0, line[i]).y - HEAD + LOOSE) / high", "1", "", "floor", [roomy], /in the headings/, { size: "wide" }],
+  ["a bench with no room for its blocks", A + "-floor.js", "if (tall * at < LOW) return flat();", "", "", "floor", [roomy], /takes no height/, { size: "wide" }],
+  ["a note that keeps the fit of the last sentence", A + ".js", 'fit(el); fit($("mk" + id + "M")); },', "fit(el); },", "#view=sectors", "sectors", [refitted], /fitted again/, { size: "tablet" }],
   ["a note hidden with the way back it holds", A + ".js", "cut && !(way && way.offsetWidth)", "cut", "#view=tide", "tide", [backed], /holds the way back/],
   ["a switch the phone cannot see", "/assets/css/flows-lux-market.css", "  #mkFloorS > .ui-seg { flex: 2 1 0; }", "  #mkFloorS > .ui-seg:first-child { display: none; }", "", "floor", [based], /both of the Floor's switches/, { size: "phone" }],
   ["a month's shares under the day's heading", A + "-tide.js", "F.money(r.usd, true), { k: \"u\"", "F.money(r.sum, true), { k: \"u\"", "#view=tide", "tide", [shares], /beside its own options/],

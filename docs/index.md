@@ -4147,7 +4147,7 @@ Play a name, and play my list (`FlowsUI.play`): two more stories for the player 
 |---|---|---|
 | `assets/css/flows-play.css` |  | flows-design2-render, flows-field-render, flows-field-render-b, flows-field-render-c, flows-field-render-d, flows-field-render-e and 20 more |
 | `assets/js/flows-play-art.js` |  | flows-define, flows-design2-render, flows-focus-ring-sweep, flows-layout-sweep, flows-layout-sweep-b, flows-play-render-a and 9 more |
-| `assets/js/flows-play-model.js` |  | flows-define, flows-design2-render, flows-focus-ring-sweep, flows-layout-sweep, flows-layout-sweep-b, flows-play and 10 more |
+| `assets/js/flows-play-model.js` |  | flows-define, flows-design2-render, flows-focus-ring-sweep, flows-horizon-lint, flows-layout-sweep, flows-layout-sweep-b and 11 more |
 | `assets/js/flows-play.js` |  | flows-define, flows-design2-render, flows-focus-ring-sweep, flows-layout-sweep, flows-layout-sweep-b, flows-play-render-a and 9 more |
 | `tests/flows-play-render.mjs` |  | flows-play-render-a, flows-play-render-b, flows-play-render-c, flows-play-render-d |
 | `tests/flows-play.mjs` |  | flows-play |

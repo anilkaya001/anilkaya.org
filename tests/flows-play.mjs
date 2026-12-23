@@ -94,7 +94,7 @@ function judge(UI) {
   {
     const s = by(m, "dealers"), rows = s.strikes;
     t(s.kind === `${NAME}\u2019s gamma flip` && M.figure(s.figure) === "95.00" && s.tone === "amber", "the flip is the figure");
-    t(s.say === "Below it dealers turn short gamma, and their hedges follow a move." && s.note === "Dealers long calls, short puts, on the feed\u2019s convention.", "what lies beyond it, and by whose convention: " + s.note);
+    t(s.say === "Below it dealers turn short gamma, and their hedges follow a move." && s.note === "On the feed\u2019s convention (dealers long calls, short puts).", "what lies beyond it, and by whose convention: " + s.note);
     t(same(rows.map((r) => r.k), [85, 90, 100, 105, 110]) && near(rows[1].g, -6e6), "gamma is summed over the expiries, and a strike the feed returned nothing for is not zero");
     t(s.walls.call === 110 && s.walls.put === 90 && near(M.gammaAt(s.pts, 97), 2e6), "its walls, and its gamma between two prices");
     t(same(s.rows, ["+$5.00M per 1% at 100.00", "Call wall 110", "Put wall 90"]), "what the picture names stands in words: " + s.rows);
@@ -399,7 +399,7 @@ const PLANTS = [
   ["a split book drawn", [[" || p.split === true) return null;", ") return null;"]]],
   ["a strike with nothing read as zero", [["g: own.length ? own.reduce((a, b) => a + b, 0) : null", "g: own.reduce((a, b) => a + b, 0)"]]],
   ["a book that crosses twice", [["pos && count === 1 && at !== null", "pos && at !== null"]]],
-  ["the convention unnamed", [["note: \"Dealers long calls, short puts, on the feed\\u2019s convention.\" + read", "note: \"Dealer gamma by strike.\" + read"]]],
+  ["the convention unnamed", [["note: CLAUSE.replace(\"'\", \"\\u2019\") + read", "note: \"Dealer gamma by strike.\" + read"]]],
   ["stale curves drawn", [["behind >= RULE.ODDS_LAG", "behind > RULE.ODDS_LAG"]]],
   ["the nearest expiry instead of the month", [["H = far.length ? near(far) : null;", "H = dates[0];"]]],
   ["a finger that reads the same side everywhere", [["p: inside ? (up ? a : 1 - a) : null", "p: inside ? a : null"]]],

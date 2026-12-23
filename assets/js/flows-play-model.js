@@ -10,6 +10,7 @@
     VOL_MIN: 20, OFF_MAX: 0.01, REPORTS: 8, REPORTS_MIN: 4, NEAR: 0.005, LATER: 330, MOST: 12, LATEST: 70, WIDE: 1.45, ROOM: 1.25, NEXT: 5,
   });
   const ROOT = Math.sqrt(RULE.YEAR);
+  const CLAUSE = "On the feed's convention (dealers long calls, short puts).";
   const ALIAS = Object.freeze({ SPXW: "SPX", NDXP: "NDX", RUTW: "RUT", VIXW: "VIX", MRUT: "RUT" });
   const WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   const isDay = (d) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d);
@@ -110,9 +111,15 @@
     };
   }
 
-  function sided(prem, ask, bid) {
-    const x = F.askSplit({ prem, askPrem: ask, bidPrem: bid });
+  function sided(r) {
+    const x = F.askSplit(r);
     return x ? { ask: x.ask, bid: x.bid, flat: x.none } : null;
+  }
+
+  function shared(p, a, b) {
+    if (!past(p)) return null;
+    const x = Math.max(0, num(a) || 0), y = Math.max(0, num(b) || 0), k = x + y > 1 ? 1 / (x + y) : 1;
+    return { ask: p * x * k, bid: p * y * k, flat: Math.max(0, p - p * (x + y) * k) };
   }
 
   function heldOf(feed) {
@@ -125,7 +132,7 @@
     const add = (day, rows, n, prem, from, most) => {
       const list = [];
       for (const r of rows) {
-        const s = past(r.p) ? sided(r.p, r.ask, r.bid) : null;
+        const s = r.s;
         if (!s || (r.cp !== "C" && r.cp !== "P") || !past(r.k) || !isDay(r.e) || r.e < day) continue;
         list.push({ p: s.ask + s.bid + s.flat, cp: r.cp, k: r.k, e: r.e, up: r.cp === "C" ? s.ask : s.bid, down: r.cp === "C" ? s.bid : s.ask, flat: s.flat });
       }
@@ -133,9 +140,9 @@
       const drawn = list.reduce((s, w) => s + w.p, 0);
       if (list.length >= RULE.WINDOWS_MIN) sets.push({ day, list, drawn, n: Number.isInteger(n) && n >= list.length ? n : list.length, total: past(prem) && prem >= drawn ? prem : drawn, from, most });
     };
-    if (al && Array.isArray(al.dots) && isDay(cut(al.asOf || ctx.card))) add(cut(al.asOf || ctx.card), al.dots.map((d) => ({ p: num(d.p), cp: d.cp, k: num(d.k), e: cut(d.e), ask: num(d.a) === null ? null : d.a * d.p, bid: num(d.b) === null ? null : d.b * d.p })), al.n, num(al.prem), al.complete === false && num(al.coverFromM) !== null && al.coverFromM > 0 ? al.coverFromM : null, null);
+    if (al && Array.isArray(al.dots) && isDay(cut(al.asOf || ctx.card))) add(cut(al.asOf || ctx.card), al.dots.map((d) => ({ cp: d.cp, k: num(d.k), e: cut(d.e), s: shared(num(d.p), d.a, d.b) })), al.n, num(al.prem), al.complete === false && num(al.coverFromM) !== null && al.coverFromM > 0 ? al.coverFromM : null, null);
     const rows = fd && Array.isArray(fd.rows) ? fd.rows.filter((r) => r && typeof r.t === "string" && rootOf(r.t) === ctx.t) : [];
-    if (rows.length && isDay(fd.session || fd.sessionDate)) add(fd.session || fd.sessionDate, rows.map((r) => ({ p: num(r.prem), cp: r.cp, k: num(r.k), e: cut(r.exp), ask: num(r.askPrem), bid: num(r.bidPrem) })), rows.length, null, null, heldOf(fd));
+    if (rows.length && isDay(fd.session || fd.sessionDate)) add(fd.session || fd.sessionDate, rows.map((r) => ({ cp: r.cp, k: num(r.k), e: cut(r.exp), s: sided(r) })), rows.length, null, null, heldOf(fd));
     return sets.filter((s) => fresh(ctx, s.day) && s.day <= ctx.day).sort((a, b) => (a.day > b.day ? -1 : a.day < b.day ? 1 : b.list.length - a.list.length))[0] || null;
   }
 
@@ -174,7 +181,7 @@
     if (!fresh(ctx, ctx.card) || p.split === true) return null;
     const { pts, flip, count } = profileOf(p.card), strikes = strikesOf(p.card), walls = wallsOf(p.card), S = ctx.px, read = ctx.day === ctx.card ? "" : ` From ${weekday(ctx.card)}.`;
     if (pts.length < 5 || !strikes.length || !past(S)) return null;
-    const named = [["Call wall ", walls.call], ["Put wall ", walls.put]].filter((q) => q[1] !== null).map(([word, v]) => word + strike(v)), neg = pts.some((q) => q[1] < 0), pos = pts.some((q) => q[1] > 0), at = gammaAt(pts, S), base = { id: "dealers", href: page(ctx, "m-gamma"), place: "dealer gamma", level: true, day: ctx.card, pts, strikes, walls, rows: named, note: "Dealers long calls, short puts, on the feed\u2019s convention." + read };
+    const named = [["Call wall ", walls.call], ["Put wall ", walls.put]].filter((q) => q[1] !== null).map(([word, v]) => word + strike(v)), neg = pts.some((q) => q[1] < 0), pos = pts.some((q) => q[1] > 0), at = gammaAt(pts, S), base = { id: "dealers", href: page(ctx, "m-gamma"), place: "dealer gamma", level: true, day: ctx.card, pts, strikes, walls, rows: named, note: CLAUSE.replace("'", "\u2019") + read };
     if (flip !== null && neg && pos && count === 1 && at !== null) {
       const under = gammaAt(pts, flip * 0.98), over = gammaAt(pts, flip * 1.02);
       if (under === null || over === null || !(under < 0 && over > 0)) return null;
@@ -320,7 +327,7 @@
     const own = { n: 0, total: 0, up: 0, down: 0, flat: 0, most: heldOf(feed) };
     for (const r of feed.rows) {
       if (!r || typeof r.t !== "string" || rootOf(r.t) !== t || !past(num(r.prem)) || (r.cp !== "C" && r.cp !== "P")) continue;
-      const s = sided(r.prem, num(r.askPrem), num(r.bidPrem));
+      const s = sided(r);
       if (!s) continue;
       own.n += 1; own.total += s.ask + s.bid + s.flat; own.flat += s.flat;
       own.up += r.cp === "C" ? s.ask : s.bid; own.down += r.cp === "C" ? s.bid : s.ask;

@@ -205,7 +205,7 @@
   const kit = {
     D, $, h, s, UI, L, F, M, MID, DASH, need, put,
     view(key, make) { makers.set(key, make); if (view === key) wake(key); },
-    say(id, text, ...shorter) { const el = $("mk" + id + "T"); if (!el || !text) return; const all = [text, ...shorter.filter(Boolean)]; el.mkSay = all; fit(el); },
+    say(id, text, ...shorter) { const el = $("mk" + id + "T"); if (!el || !text) return; const all = [text, ...shorter.filter(Boolean)]; el.mkSay = all; fit(el); fit($("mk" + id + "M")); },
     note(id, ...nodes) { const el = $("mk" + id + "M"); if (!el) return; el.mkSay = Array.isArray(nodes[0]) ? nodes[0].filter(Boolean) : null; el.replaceChildren(...(el.mkSay ? [el.mkSay[0]] : nodes.filter((x) => x !== null && x !== undefined && x !== ""))); fit($("mk" + id + "T")); fit(el); },
     body: (id) => $("mk" + id + "B"),
     seg(id, label, items, pick, start) { const host = $("mk" + id + "S"), el = UI.segmented(label, items.map((x) => (typeof x === "string" ? { label: x } : x)), pick, start || 0); host.append(el); return el; },
