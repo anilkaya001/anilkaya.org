@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 500 308.33" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="28.5" y="26.2" width="467.4" height="235.9"/></clipPath>
+<marker id="b" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#f3f5f9;fill-opacity:.6;stroke:#f3f5f9;stroke-opacity:.6" d="m0 2c.53 0 1.04 -.21 1.41 -.59 .38 -.37 .59 -.88 .59 -1.41 0 -.53 -.21 -1.04 -.59 -1.41 -.37 -.38 -.88 -.59 -1.41 -.59 -.53 0 -1.04 .21 -1.41 .59 -.38 .37 -.59 .88 -.59 1.41 0 .53 .21 1.04 .59 1.41 .37 .38 .88 .59 1.41 .59z"/></marker>
+<marker id="c" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#8dbbff;stroke:#8dbbff" d="m0 2.5c.66 0 1.3 -.26 1.77 -.73 .47 -.47 .73 -1.11 .73 -1.77 0 -.66 -.26 -1.3 -.73 -1.77 -.47 -.47 -1.11 -.73 -1.77 -.73 -.66 0 -1.3 .26 -1.77 .73 -.47 .47 -.73 1.11 -.73 1.77 0 .66 .26 1.3 .73 1.77 .47 .47 1.11 .73 1.77 .73z"/></marker>
+<marker id="d" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#ffb35a;stroke:#ffb35a" d="m0 2.5c.66 0 1.3 -.26 1.77 -.73 .47 -.47 .73 -1.11 .73 -1.77 0 -.66 -.26 -1.3 -.73 -1.77 -.47 -.47 -1.11 -.73 -1.77 -.73 -.66 0 -1.3 .26 -1.77 .73 -.47 .47 -.73 1.11 -.73 1.77 0 .66 .26 1.3 .73 1.77 .47 .47 1.11 .73 1.77 .73z"/></marker>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m28.5 251.5h467.3"/><path d="m28.5 161.2h467.3"/><path d="m28.5 70.9h467.3"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="48.838" y="280.251">0</text><text x="190.786" y="280.251">5</text><text x="332.734" y="280.251">10</text><text x="474.681" y="280.251">15</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="495.8" y="298.918">closeness to the course, |t|</text><text x="19.45" y="256.096">0</text><text x="19.45" y="165.801">5</text><text x="19.45" y="75.506">10</text></g>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#b)" marker-mid="url(#b)" marker-end="url(#b)" d="m474.6 218.6 -321.8 -11.4 -85.3 -170.3 2.4 96.1 -9.8 41.7 -5.9 76.7 12.1 -22.2 18.2 12 -21.8 5.6 14.4 -28.6 13.6 29.3 -13.1 -1 4.9 2.5 -16.4 -6.7 3.2 7.7 43.9 -12 -49.7 -.5 -4.9 12.2 46.1 -5 -26.5 -1.8 -22.2 -23.5 21.8 29.4 33.4 -5.5 -.4 .2 4.3 -1.3 -65.4 -2.4 59 -11.9 -31.4 2.1 -14.6 10.9 17.3 -15.2 -15.7 11.8 -.2 11.4 10.7 -19.4 9.9 18.3 -28.9 -9.7 78.3 3.6 -66.5 1.5 2.5 -7.5 -6 -1.5 3.7 1.9 5.6 9.2 23.8 -10.2 -19.9 .1 -16.9 7 -4.2 -3.3 27 -5.6 -10 12.1 13.8 -11.6 -19 -6.2 30.2 11.1 -34.9 3.6 41.8 -1.6 1.7 -36 -53.5 30.1 1.8 6.5 90.4 -1 -85.9 -22.5 47.8 31.9 -13.3 -7.1 -21.9 8"/>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#c)" marker-mid="url(#c)" marker-end="url(#c)" d="m67.5 36.9 2.4 96.1 -9.8 41.7"/>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#d)" marker-mid="url(#d)" marker-end="url(#d)" d="m474.6 218.6 -321.8 -11.4"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m28.5 262.1h467.3"/>
+<text x="28.45" y="14.371" style="fill:#a4a9b4;font-size:12px">effect on pay, |t|</text>
+</svg>

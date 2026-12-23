@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from "node:fs";
 import vm from "node:vm";
 import { gzipSync } from "node:zlib";
 import { COURSE_TOPICS } from "../shared/course-seo.js";
+import { ideas } from "../scripts/build-site-lists.mjs";
 import { bootFilm, bootLight, near, SIZES } from "./lib/film-boot.mjs";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -156,6 +157,9 @@ assert.equal(want.provenance.generator_sha256, maker, "the fixture was written b
   if (existsSync(press)) { const { PEN } = await import(press.href), S = light.STROKE; assert.deepEqual([S.start, S.length, ...S.turns.map((q) => [...q])], [PEN.start, PEN.length, ...PEN.turns.map((q) => [q.by, q.at, q.spread])], "the letter at the end is the site's mark"); checks++; }
   assert.deepEqual([...light.IDEAS].map((q) => q.id).sort(), [...topics].map((c) => c.id).filter((id) => existsSync(new URL(`../assets/js/films/${id}.js`, import.meta.url))).sort(), "every course that has a film is an idea, once, and nothing else is"); checks++;
   for (const q of light.IDEAS) { assert.equal(q.href, `/lab/${COURSE_TOPICS.find((c) => c.id === q.id).slug}/`, `${q.id} leads to its course`); checks++; }
+  const asked = ideas().map((r) => [r.id, r.href, r.name]), named = [...light.IDEAS].map((q) => [q.id, q.href, q.title]), agree = (list) => JSON.stringify(list) === JSON.stringify(asked);
+  assert.ok(agree(named), "the front page and the engine count the courses in one order, so the idea of the day is one"); checks++;
+  assert.ok(!agree([named[1], named[0], ...named.slice(2)]) && !agree(named.slice(1)), "two courses that changed places and a course left out are caught"); checks++;
 }
 {
   const size = (path) => gzipSync(readFileSync(new URL(path, import.meta.url)), { level: 9 }).length, engine = read("../assets/js/light.js");

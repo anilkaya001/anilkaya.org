@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 800 420" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="32.2" y="26.2" width="763.6" height="347.6"/></clipPath>
+<marker id="d" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#f3f5f9;stroke:#f3f5f9" d="m0 2.5c.66 0 1.3 -.26 1.77 -.73 .47 -.47 .73 -1.11 .73 -1.77 0 -.66 -.26 -1.3 -.73 -1.77 -.47 -.47 -1.11 -.73 -1.77 -.73 -.66 0 -1.3 .26 -1.77 .73 -.47 .47 -.73 1.11 -.73 1.77 0 .66 .26 1.3 .73 1.77 .47 .47 1.11 .73 1.77 .73z"/></marker>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m32.2 357.7h763.6"/><path d="m32.2 257.6h763.6"/><path d="m32.2 157.5h763.6"/><path d="m32.2 57.4h763.6"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="66.909" y="391.918">0.0</text><text x="205.745" y="391.918">0.2</text><text x="344.582" y="391.918">0.4</text><text x="483.418" y="391.918">0.6</text><text x="622.255" y="391.918">0.8</text><text x="761.091" y="391.918">1.0</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="795.8" y="410.532">how much of the pay curve is known</text><text x="23.2" y="362.284">0.0</text><text x="23.2" y="262.163">0.5</text><text x="23.2" y="162.043">1.0</text><text x="23.2" y="61.922">1.5</text></g>
+<path clip-path="url(#a)" style="fill:none;stroke:#9aa1b0;stroke-linecap:round" d="m32.2 357.7h763.6"/>
+<defs><path id="b" d="m66.9 42 34.7 15.8 34.7 15.8 34.7 15.8 34.7 15.8 34.8 15.8 34.7 15.8 34.7 15.8 34.7 15.8 34.7 15.8 34.7 15.8 34.7 15.8 34.7 15.8 34.7 15.8 34.7 15.8 34.7 15.8 34.8 15.8 34.7 15.8 34.7 15.8 34.7 15.8 34.7 15.8"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#ffb35a;stroke-width:14;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#ffb35a;stroke-width:6.4;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:2;stroke-linecap:round" xlink:href="#b"/>
+<defs><path id="c" d="m66.9 142.7 34.7 9.5 34.7 9.5 34.7 9.5 34.7 9.5 34.8 9.5 34.7 9.5 34.7 9.5 34.7 9.5 34.7 9.5 34.7 9.5 34.7 9.5 34.7 9.6 34.7 9.5 34.7 9.5 34.7 9.5 34.8 9.5 34.7 9.5 34.7 9.5 34.7 9.5 34.7 9.5"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#8dbbff;stroke-width:14;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#8dbbff;stroke-width:6.4;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2;stroke-linecap:round" xlink:href="#c"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:3.7,1.6;stroke:#8dbbff" d="m66.9 42 34.7 22.7 34.7 22.7 34.7 22.7 34.7 22.5 34.8 22.3 34.7 21.9 34.7 21.3 34.7 20.6 34.7 19.8 34.7 18.8 34.7 17.6 34.7 16.3 34.7 14.8 34.7 13.2 34.7 11.4 34.8 9.5 34.7 7.5 34.7 5.4 34.7 3.3 34.7 1"/>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#d)" marker-mid="url(#d)" marker-end="url(#d)" d="m414 200 0 37.7"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m32.2 373.8h763.6"/>
+<text x="32.2" y="14.704" style="fill:#a4a9b4;font-size:12px">miss of the effect</text>
+</svg>

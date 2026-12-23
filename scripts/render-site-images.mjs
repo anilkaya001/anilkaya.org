@@ -57,7 +57,7 @@ export async function renderShare(browser, { root = ROOT, out = path.join(root, 
   await context.close();
 }
 
-export const COURSE_CARDS = Object.freeze(["ols", "iv2sls", "did", "var", "panel", "logit", "gmm", "design"]);
+export const COURSE_CARDS = Object.freeze(["ols", "iv2sls", "did", "var", "panel", "logit", "gmm", "design", "causalml"]);
 export const courseCard = (id) => `assets/img/og-${id}.png`;
 
 export function titlesOf(root = ROOT) {

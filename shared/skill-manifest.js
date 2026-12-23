@@ -146,5 +146,15 @@ export const SKILL_BY_ID = Object.freeze({
   "design.placebo-inference": Object.freeze({"id":"design.placebo-inference","courseId":"design","order":9}),
   "design.synthetic-did": Object.freeze({"id":"design.synthetic-did","courseId":"design","order":10}),
   "design.conformal-policy": Object.freeze({"id":"design.conformal-policy","courseId":"design","order":11}),
+  "causalml.regularisation-bias": Object.freeze({"id":"causalml.regularisation-bias","courseId":"causalml","order":1}),
+  "causalml.double-selection": Object.freeze({"id":"causalml.double-selection","courseId":"causalml","order":2}),
+  "causalml.orthogonal-scores": Object.freeze({"id":"causalml.orthogonal-scores","courseId":"causalml","order":3}),
+  "causalml.cross-fitting": Object.freeze({"id":"causalml.cross-fitting","courseId":"causalml","order":4}),
+  "causalml.overlap": Object.freeze({"id":"causalml.overlap","courseId":"causalml","order":5}),
+  "causalml.doubly-robust": Object.freeze({"id":"causalml.doubly-robust","courseId":"causalml","order":6}),
+  "causalml.honest-groups": Object.freeze({"id":"causalml.honest-groups","courseId":"causalml","order":7}),
+  "causalml.testing-heterogeneity": Object.freeze({"id":"causalml.testing-heterogeneity","courseId":"causalml","order":8}),
+  "causalml.policy-value": Object.freeze({"id":"causalml.policy-value","courseId":"causalml","order":9}),
+  "causalml.adaptive-data": Object.freeze({"id":"causalml.adaptive-data","courseId":"causalml","order":10}),
 });
 export const SKILL_IDS = Object.freeze(Object.keys(SKILL_BY_ID));
