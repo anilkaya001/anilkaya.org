@@ -116,7 +116,7 @@ button.qb-ch:hover, button.qb-ch[aria-expanded="true"] { background: var(--fill-
 .qb-g .qb-row .qb-tt + .qb-s, .qb-g[data-sec="name"] .qb-row .qb-s, .qb-g[data-sec="subject"] b { display: none; }
 .qb-g .qb-row > .qb-key { grid-column: 2; min-width: 0; padding: 0; background: none; color: var(--label-3); }
 .qb-g .qb-row[aria-selected="true"] > .qb-key { background: none; color: var(--label-1); }
-.qb-g.is-chips { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; margin: 0 0 var(--sp-3); }
+.qb-g.is-chips { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; margin: 0 0 var(--sp-3); }
 .qb-g.is-chips[data-sec="ask"] { margin-bottom: var(--sp-5); }
 .qb-g.is-chips .qb-gt { padding-bottom: 0; }
 .qb-g.is-chips ul { display: flex; flex-wrap: wrap; gap: 6px; }
