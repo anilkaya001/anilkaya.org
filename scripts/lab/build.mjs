@@ -46,6 +46,11 @@ const skillCatalogue = (skills, byCourse) => `(() => {
   window.SKILL_BY_ID = Object.freeze(Object.fromEntries(skills.map((skill) => [skill.id, skill])));
 })();
 `;
+const skillNotes = (skills) => `(() => {
+  "use strict";
+  window.Lab = Object.assign(window.Lab || {}, { notes: Object.freeze(${js({ practice: skills.map((s) => s.practice), diagnostic: skills.map((s) => s.diagnostic) })}) });
+})();
+`;
 
 function skillGraph(courses, skills) {
   const nodes = [], ids = new Set(skills.map((s) => s.id));
@@ -236,7 +241,8 @@ export function build({ courses, paths, scripts, pages = {}, ideas = [], cap = M
   const scriptOf = new Map(Object.entries(scripts));
   const put = (name, text) => { files.set(`assets/js/${name}.js`, text); scriptOf.set(name, text); };
   put("course-catalog", catalogue(topics, paths));
-  put("skill-catalog", skillCatalogue(skills, Object.fromEntries(courses.map((c) => [c.id, c.skills.map((s) => s.id)]))));
+  put("skill-catalog", skillCatalogue(skills.map(({ practice, diagnostic, risk, ...star }) => star), Object.fromEntries(courses.map((c) => [c.id, c.skills.map((s) => s.id)]))));
+  put("skill-notes", skillNotes(skills));
   put("review-catalog", `(() => {\n  "use strict";\n  window.REVIEW_ITEMS = Object.freeze(${js(review.map(({ item: { id, courseId, stageIndex, stageId, skillIds, variantId, type, title } }) => ({ id, courseId, stageIndex, stageId, skillIds, variantId, type, title })))}.map(Object.freeze));\n})();\n`);
   const stageIds = Object.fromEntries(Object.entries(stageCatalogue).map(([id, list]) => [id, list.map((s) => s.id)]));
   put("stage-catalog", `(() => {\n  "use strict";\n  const ids = ${js(stageIds)};\n  const points = ${js(stagePoints)};\n  window.COURSE_STAGE_IDS = Object.freeze(Object.fromEntries(Object.entries(ids).map(([id, list]) => [id, Object.freeze(list)])));\n  window.COURSE_STAGE_POINTS = Object.freeze(Object.fromEntries(Object.entries(points).map(([id, values]) => [id, Object.freeze(values)])));\n})();\n`);

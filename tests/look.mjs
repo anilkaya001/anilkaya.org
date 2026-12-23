@@ -37,7 +37,7 @@ async function main() {
   Object.assign(process.env, roomFor());
   const { launch } = await import("./lib/browser.mjs");
   const flows = o.pages.some((p) => p.startsWith("/flows/")) ? await import("./lib/shell-world.mjs") : null;
-  const browser = await launch();
+  const browser = await launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
   try {
     for (const address of o.pages) {
       const shots = [];

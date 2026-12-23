@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import vm from "node:vm";
@@ -39,7 +39,7 @@ function table(press, only = null) {
 }
 
 clean(table(P), "every wrong file is refused for its own reason, at its own line, and the right one is not");
-ok(WRONG.length >= 65, `${WRONG.length} ways to write a lesson wrongly`);
+ok(WRONG.length >= 95, `${WRONG.length} ways to write a lesson wrongly`);
 
 const RULES = [
   ["a sentence of 27 words", "read", "On none.", `${"On none of the four days that were written down did the shop sell the number of loaves that the mean would have you believe it sold"}.`, /27 words/],
@@ -60,11 +60,16 @@ const RULES = [
   ["a line of 77 characters", "code", "print(f\"mean {y.mean():.2f}\")", `# ${"x".repeat(75)}\nprint(f"mean {y.mean():.2f}")`, /a line of 77 characters: 76 is the most/],
   ["a dial that starts between two steps", "interactive", "5 to 95 by 5 | 85", "5 to 95 by 5 | 87", /no step from 5 by 5/],
   ["a dial that never arrives", "interactive", "5 to 95 by 5 | 85", "5 to 94 by 5 | 85", /never reaches 94/],
+  ["a formula in a title", "read", "| One number for many people", "| One number $\\hat y$ for many people", /a title is plain words/],
+  ["a long line of python that is only shown", "read", "On none.", `On none.\n\n\`\`\`python\nprint("${"x".repeat(70)}")\n\`\`\`\n\n`, /a line of 79 characters: 76 is the most/],
+  ["a question put to the reader", "code", "print(f\"mean {y.mean():.2f}\")", "name = input(\"Who are you? \")\nprint(f\"mean {y.mean():.2f}\")", /input\(\) asks a reader who cannot answer/],
+  ["an address in the code", "code", "print(f\"mean {y.mean():.2f}\")", "print(\"https://example.org/loaves.csv\")", /reaches for the network/],
   ["an old name on a new question", "quiz", "minutes: 3\n", "minutes: 3\nvariant: old-name\n", /variant: is for questions that were moved/],
   ["a new lesson with a heading", "read", "minutes: 7\n", "minutes: 7\nheading: Another title\n", /heading: is for lessons that were moved/],
 ];
 const SPREAD_RULES = [
   ["a match with three pairs", "match", "$n$ => how many people were asked\n", "", /four to six pairs, here are 3/],
+  ["answers parted with a comma", "fillblank", "accept: standard error | the standard error | sampling error", "accept: standard error, sampling error", /parts its answers with \|/],
   ["a number nobody computed", "numeric", /```python check[\s\S]*?```\n/, "", /check block that computes answer/],
 ];
 function rules(press) {
@@ -162,7 +167,8 @@ const COMPOSED = [
   ["::: proof Why\nBecause.\n:::", '<details class="bk bk--proof"><summary>Why</summary><p>Because.</p></details>', "Why Because."],
   ["See [this](/lab/ols/#ols-line-01), [that](/lab/none/) and [there](https://example.org/).", '<p>See <a href="/lab/ols/#s0">this</a>, that and <a href="https://example.org/" rel="noopener">there</a>.</p>', "See this, that and there."],
   ["Known [@a1; @b2].", '<p>Known <a class="cite" href="https://doi.org/10.1/a" data-ref="a1" rel="noopener" aria-label="Reference 1: A and B, 1990">[1]</a><a class="cite" href="https://doi.org/10.1/b" data-ref="b2" rel="noopener" aria-label="Reference 2: C, 2001">[2]</a>.</p>', "Known ."],
-  ["An interval of 95 % holds.", "<p>An interval of 95\u00a0% holds.</p>", "An interval of 95 % holds."],
+  ["An interval of 95 % holds.", "<p>An interval of 95\u00a0% holds.</p>", "An interval of 95\u00a0% holds."],
+  ["Is it 5 %? Or 3 per cent!", "<p>Is it 5\u00a0%? Or 3\u00a0per cent!</p>", "Is it 5\u00a0%? Or 3\u00a0per cent!"],
   ["```text\na < b\n```", "<pre><code>a &lt; b</code></pre>", "a < b"],
   ["Let $x$ be.", '<p>Let <span class="mx" role="img" aria-label="x" style="width:0.5em;vertical-align:-0.1em"><svg viewBox="0 0 500 500" aria-hidden="true" focusable="false"><g><use href="#mI-1D465"/></g></svg></span> be.</p>', "Let x be."],
 ];
@@ -201,9 +207,10 @@ async function appending(before, after, site = "https://anilkaya.org") {
   const wrong = [], hold = (value, message) => { if (!value) wrong.push(message); }, A = before.files, B = after.files;
   const own = (file) => file.startsWith("assets/data/courses/madeup") || /^assets\/data\/courses\/ols(?:\/manifest|\/ols-appended)?\.json$/.test(file);
   hold([...A].every(([file, text]) => LISTS.test(file) || own(file) || B.get(file) === text), "a payload of an old lesson changed");
-  hold([...B.keys()].filter((file) => !A.has(file)).every(own), "a file nobody asked for");
+  const part = (file) => { const [, bank, id] = /^assets\/data\/((?:review|challenge)-bank)\/([\w-]+)\.json$/.exec(file) || []; return Boolean(bank) && !A.has(`assets/data/${bank}/ols.json`) && Object.values(JSON.parse(B.get(`assets/data/${bank}.json`)).courses || []).some((course) => (course.id || course) === id) || file.endsWith("-bank/madeup.json"); };
+  hold([...B.keys()].filter((file) => !A.has(file)).every((file) => own(file) || part(file)), "a file nobody asked for");
   for (const file of ["manifest", "madeup-mean", "madeup-spread"]) hold(B.has(`assets/data/courses/madeup/${file}.json`), `the new course has no ${file}`);
-  const names = ["course-catalog", "skill-catalog", "stage-catalog", "review-catalog"], x = inWindow(A, names), y = inWindow(B, names);
+  const names = ["course-catalog", "skill-catalog", "skill-notes", "stage-catalog", "review-catalog"], x = inWindow(A, names), y = inWindow(B, names);
   hold(y.TOPIC_META.length === x.TOPIC_META.length + 1 && y.TOPIC_META.at(-1).slug === "a-made-up-course" && y.TOPIC_META.at(-1).stages === 12, "the catalogue does not end with the new course");
   const counts = { stages: 0, modules: 0, ways: "", times: "" };
   hold(x.TOPIC_META.every((topic, i) => JSON.stringify({ ...topic, ...counts }) === JSON.stringify({ ...y.TOPIC_META[i], ...counts }) && y.TOPIC_META[i].ways.startsWith(topic.ways) && y.TOPIC_META[i].times.startsWith(topic.times)), "an old course changed in the catalogue");
@@ -215,6 +222,7 @@ async function appending(before, after, site = "https://anilkaya.org") {
     hold(x.COURSE_STAGE_POINTS[id].every((n, i) => y.COURSE_STAGE_POINTS[id][i] === n), `${id}: an old lesson pays other points`);
   }
   hold(x.SKILL_CATALOG.every((skill, i) => JSON.stringify(skill) === JSON.stringify(y.SKILL_CATALOG[i])) && y.SKILL_CATALOG.length === x.SKILL_CATALOG.length + 2, "the skills are not the old ones and two more");
+  hold(["practice", "diagnostic"].every((field) => y.Lab.notes[field].length === y.SKILL_CATALOG.length && x.Lab.notes[field].every((text, i) => text === y.Lab.notes[field][i])), "an old skill is described in other words, or a new one in none");
   hold(x.REVIEW_ITEMS.every((item) => { const now = y.REVIEW_ITEMS.find((other) => other.id === item.id); return JSON.stringify(now) === JSON.stringify(item); }), "an old question of the review changed");
   const [p, q] = await Promise.all([A, B].map((files) => module(files.get("shared/course-points.js"))));
   const progress = Object.fromEntries(Object.entries(x.COURSE_STAGE_IDS).map(([id, list]) => [id, { done: list.map((_, i) => i).filter((i) => i % 2 === 0) }]));
@@ -231,6 +239,32 @@ async function appending(before, after, site = "https://anilkaya.org") {
   return wrong;
 }
 clean(await appending(today, later), "a module and a whole course are appended: payloads, catalogues, places, points, questions, sitemap and page");
+
+const SCRIPTS = new Set(readdirSync(path.join(ROOT, "assets/js")).filter((name) => name.endsWith(".js") && !name.startsWith("flows-")).map((name) => name.slice(0, -3)));
+const PAGES = ["index.html", "404.html", "articles/index.html", ...readdirSync(path.join(ROOT, "lab"), { recursive: true }).filter((name) => name.endsWith(".html")).map((name) => `lab/${name}`)];
+const loads = (source) => [...source.matchAll(/["'`/]([\w-]+(?:\.bundle)?)(?:\.js)?(?=["'`?])/g)].map((m) => m[1]).filter((name) => SCRIPTS.has(name));
+function carried(press, made, from, changed = {}) {
+  const wrong = [], text = (file) => changed[file] ?? made.files.get(file) ?? read(file), own = new Map(from.courses.flatMap((course) => course.skills.map((skill) => [skill.id, skill]))), known = new Map();
+  const { SKILL_CATALOG: stars, Lab: { notes } } = inWindow(made.files, ["skill-catalog", "skill-notes"]);
+  if (Object.keys(notes).join() !== "practice,diagnostic") wrong.push(`the notes hold ${Object.keys(notes)}, and the page reads practice and diagnostic`);
+  for (const [field, column] of Object.entries(notes)) if (column.length !== own.size || stars.some((star, i) => column[i] !== press.dressed(own.get(star.id)[field]))) wrong.push(`a star is given the ${field} of another`);
+  const sentences = [...own.values()].flatMap((skill) => ["practice", "diagnostic", "risk"].map((field) => [`the ${field} of ${skill.id}`, JSON.stringify(press.dressed(skill[field])).slice(1, -1)]));
+  const held = (source) => { if (!known.has(source)) known.set(source, sentences.filter(([, words]) => source.includes(words)).map(([what]) => what)); return known.get(source); };
+  for (const page of PAGES) {
+    const found = new Set(), next = [text(page)];
+    while (next.length) for (const name of loads(next.pop())) if (!found.has(name)) { found.add(name); next.push(text(`assets/js/${name}.js`)); }
+    if (found.has("skill-notes") !== (page === "lab/index.html")) wrong.push(`${page} ${found.has("skill-notes") ? "loads the notes and never shows them" : "never asks for the notes"}`);
+    for (const name of found) if (name !== "skill-notes" && held(text(`assets/js/${name}.js`)).length) wrong.push(`${page} downloads ${held(text(`assets/js/${name}.js`)).length} sentences in ${name}.js, the first is ${held(text(`assets/js/${name}.js`))[0]}`);
+  }
+  return wrong;
+}
+clean(carried(P, today, sources), "what a skill teaches, how it is looked at and how it fails travel to the Lab's front page alone, each to its own star");
+for (const [what, file, edit] of [
+  ["a lesson page that brings the notes", "lab/course.html", (text) => text.replace("</head>", '<script src="/assets/js/skill-notes.js" defer></script></head>')],
+  ["a lesson's script that fetches them later", "assets/js/lab-course.js", (text) => `${text}\nload("skill-notes");`],
+  ["a sentence written into a script of every page", "assets/js/site.js", (text) => `${text}\n${JSON.stringify(sources.courses[0].skills[0].risk)};`],
+  ["a front page that never asks", "assets/js/lab-ui.js", (text) => text.replace("/skill-notes.js", "/skill-notes.txt")],
+]) { const next = edit(read(file)); ok(next !== read(file) && carried(P, today, sources, { [file]: next }).length > 0, `the planted build "${what}" passes`); }
 {
   const made = JSON.parse(later.files.get("assets/data/courses/madeup/madeup-mean.json")).module, [read, dial, code, challenge, quiz] = made.stages;
   same(made.stages.map((stage) => stage.type), ["read", "interactive", "code", "codechallenge", "quiz"], "the payload holds the lessons in their order");
@@ -248,10 +282,10 @@ clean(await appending(today, later), "a module and a whole course are appended: 
   same(quiz.why.length, 3, "every choice has its reason");
   ok(quiz.whyHtml[1].includes('class="mx"') && !("choicesHtml" in quiz) && !("hintHtml" in quiz), "and markup stands only where there is a formula");
   ok(code.prerequisiteStageIds[0] === dial.id, "a lesson rests on the one before it");
-  const bank = JSON.parse(later.files.get("assets/data/review-bank.json")), asked = bank.items.find((item) => item.id === "madeup:madeup-mean-quiz");
+  const bank = readBank("review", (file) => later.files.get(file)), asked = bank.items.find((item) => item.id === "madeup:madeup-mean-quiz");
   ok(asked.prompt.endsWith("What happens to ȳ?") && asked.promptHtml.includes('class="mx"') && asked.why[asked.choices.indexOf(quiz.choices[1])] === "The sum falls by 80, and 80/4 = 20." && asked.choices[asked.answer] === quiz.choices[quiz.answer] && [...asked.choices].sort().join() === [...quiz.choices].sort().join(), "the review bank deals the choices anew, each with its own reason, says a formula in plain text and carries its markup beside it");
   clean(bank.items.filter((item) => [...JSON.stringify(item).matchAll(/href=\\"#(m[\w-]+)/g)].some((m) => !bank.glyphs?.[m[1]])).map((item) => item.id), "with every outline it draws with");
-  const three = JSON.parse(later.files.get("assets/data/challenge-bank.json")).items.filter((item) => item.skillId === "madeup.mean");
+  const three = readBank("challenge", (file) => later.files.get(file)).items.filter((item) => item.skillId === "madeup.mean");
   same(three.map((item) => [item.id, item.answer]), [["madeup.mean:v1", 1], ["madeup.mean:v2", 0], ["madeup.mean:v3", 2]], "a skill asks its own three questions");
   same(JSON.parse(later.files.get("assets/data/skill-graph.json")).skills.slice(-2), [{ id: "madeup.mean", courseId: "madeup", prerequisiteSkillIds: ["ols.least-squares-geometry"] }, { id: "madeup.spread", courseId: "madeup", prerequisiteSkillIds: ["madeup.mean"] }], "and rests on what it says it rests on");
 }
@@ -343,6 +377,34 @@ function site(worker, D1) {
   same(plain(next.storage.progress()).madeup, { done: [0, 11] }, "a lesson of the new course is kept, and one that does not exist is not");
   same(next.points(), had[1] + 5 + 15, "and paid");
 }
+
+const RATES = {
+  "01-madeup-mean.md": [
+    ["hint: The mean is `y.mean()`.", "hint: The mean is `y.mean()`, and it falls by 84 %."], ["success: A mean of 25 with an error of 21 has hardly been measured.", "success: An error of 84 % of the mean: it has hardly been measured."],
+    ["What happens to $\\bar y$?", "The sum falls by 80 %. What happens to $\\bar y$?"], ["It falls to 5. ::", "It falls by 80 %. ::"], ["The median was 4.5 before and after.", "The median moves by 0 per cent, before and after."], ["hint: How much does the sum change?", "hint: The sum falls by 80 %, and the mean?"],
+  ],
+  "skills.md": [
+    ["What do you report first?", "One day brought 88 % of them. What do you report first?"], ["The mean is hardly measured at all. ::", "The error is 84 % of the mean. ::"], ["One standard error is nearly as large as the mean.", "One standard error is 84 % of the mean."],
+    ["hint: Divide the first number by the second.", "hint: Is an error of 84 % small?"], ["far from convincing.", "far from the 10 % that would convince."],
+  ],
+};
+const PARTED = /\d (?:%|per cent)(?![\p{L}\p{N}])/u, BOUND = /\d\u00a0(?:%|per cent)(?![\p{L}\p{N}])/gu, SHOWN = new Set(["title", "prompt", "lead", "choices", "why", "hint", "hints", "explain", "success", "left", "right", "steps", "pairs", "items", "stages", "modules", "module"]);
+const shown = (value) => (typeof value === "string" ? [value] : Array.isArray(value) ? value.flatMap(shown) : value && typeof value === "object" ? Object.entries(value).flatMap(([key, own]) => (SHOWN.has(key) ? shown(own) : [])) : []);
+const textsOf = (files) => [...files].filter(([file]) => /^assets\/data\/(?:courses\/[^/]+|(?:review|challenge)-bank(?:\/[^/]+)?)\.json$/.test(file)).flatMap(([file, text]) => shown(JSON.parse(text)).map((words) => [file, words]));
+const parted = (files) => textsOf(files).filter(([, words]) => PARTED.test(words)).map(([file, words]) => `${path.basename(file)}: ${words.slice(0, 80)}`);
+function bound(press) {
+  const { dir, files } = madeUp(), next = { ...files }, wrong = [];
+  for (const [name, edits] of Object.entries(RATES)) for (const [from, to] of edits) { const file = path.join(dir, name), text = next[file].replace(from, () => to); if (text === next[file]) wrong.push(`the edit does not apply: ${from}`); next[file] = text; }
+  const { course, problems } = press.readCourse(next, dir), own = [];
+  course.maths = press.loadMaths(path.join(dir, "maths.json"));
+  if (problems.length) wrong.push(problems[0].text);
+  const made = press.build({ ...sources, courses: [...sources.courses, course] }).files;
+  for (const [, words] of textsOf(made)) own.push(...(words.match(BOUND) || []));
+  if (own.length < 11) wrong.push(`${own.length} numbers hold their sign`);
+  return [...wrong, ...parted(made)];
+}
+clean(parted(today.files), "a number and its per cent sign stand on one line in every title, question, choice, reason, hint and answer of the academy");
+clean(bound(P), "and where a lesson has its first one: in a choice, a reason, a hint, a word of praise and the questions of a skill");
 
 const PINS = [
   ["an old lesson that is gone", "ols", "01-ols-line.md", /=== truefalse \| ols-line-05 [\s\S]*$/, "", /ols-line-05 is gone/],
@@ -450,10 +512,14 @@ clean(quotes(P), "typed quotes and apostrophes are set as a printer sets them, a
 const HEARD = [
   ["\\Delta y_t", "normal triangle y sub t", "cap Delta y sub t"], ["\\hat\\Omega", "ohms hat", "cap Omega hat"], ["\\norm{x}", "the metric of x", "the norm of x"], ["P_{im}", "cap P sub imaginary", "cap P sub i m"],
   ["\\theta^*", "theta raised to the asterisk power", "theta star"], ["\\hat\\beta_*", "beta hat sub asterisk", "beta hat sub star"], ["\\partial f/\\partial x", "partial differential f of slash partial differential x", "partial f divided by partial x"], ["\\lambda, \\qquad \\Lambda", "lamda, empty normal cap Lamda", "lambda, cap Lambda"],
+  ["H = G'WG", "H equals G prime cap W G", "cap H equals cap G prime cap W cap G"], ["F(q) - f(q)", "F of q minus f of q", "cap F of q minus f of q"], ["G'G", "G prime of G", "cap G prime cap G"], ["F'(x)", "F prime of x", "cap F prime of x"], ["\\beta_{FE}", "beta sub F of cap E", "beta sub cap F cap E"],
+  ["95\\% \\text{ of } x", "95 divided by of x", "95 percent of x"], ["5\\% / 2", "5 percent divided by 2", "5 percent divided by 2"], ["\\$5", "normal dollars 5", "dollars 5"],
+  ["\\chi^2(m - k)", "chi squared times open paren m minus k close paren", "chi squared of open paren m minus k close paren"], ["y &= a \\\\ &\\quad + b \\\\ &\\quad - c", "3 lines Line 1: y equals a Line 2: positive b Line 3: negative c", "3 lines. Line 1: y equals a. Line 2: plus b. Line 3: minus c"],
   ["\\text{the late wave's effect}", "the late wave prime s effect", "the late wave's effect"], ["X's", "cap X prime s", "cap X prime s"], ["\\emptyset", "the empty set", "the empty set"],
 ];
 const spokenRight = (press) => HEARD.filter(([tex, was, now]) => press.spoken(tex, was) !== now || press.spoken(tex, now) !== now).map(([tex, was]) => `${tex}: "${was}" is said "${press.spoken(tex, was)}"`);
 clean(spokenRight(P), "what the speech engine says of a letter becomes what a teacher says");
+same([P.drawable("5\\% + \\text{5\\% of R\\&D, \\$2}"), P.drawable("\\textit{a\\_b}")], ["5\\% + \\text{5% of R&D, \\$2}", "\\textit{a_b}"], "a sign that TeX wants behind a backslash is drawn without it in the words of a formula, where the setter would print the backslash");
 
 const PROOFS = [
   ["another number in a check block", "assert abs(y.mean() - 20) < 3 * se", "assert abs(y.mean() - 20) < 2 * se", "madeup-mean-code"], ["another seed", "default_rng(4)", "default_rng(5)", "madeup-mean-code"], ["another reach of a dial", "5 to 95 by 5", "5 to 90 by 5", "madeup-mean-dial"],
@@ -468,6 +534,7 @@ function proofs(press) {
 clean(proofs(P), "a proof goes stale with the code, the test, the check or the dial it proves, and with nothing else");
 const grows = async (press) => { try { return await appending(today, await written(press, grown(press, sources))); } catch (error) { return [error.message]; } };
 const parts = (press) => { const got = press.build({ ...grown(press, sources), bankCap: 2000 }).files, a = readBank("challenge", (file) => got.get(file)), b = readBank("challenge", (file) => later.files.get(file)); return JSON.stringify(a.items) === JSON.stringify(b.items) ? [] : ["the parts of a split bank do not hold the whole"]; };
+const apart = (press) => { const from = grown(press, sources); return carried(press, press.build(from), from); };
 const equal = async (press) => { const got = (await written(press, grown(press, sources))).files; return [...later.files].filter(([file, text]) => got.get(file) !== text).map(([file]) => file); };
 const capped = (press) => { try { press.build({ ...sources, cap: 2000 }); return ["a module above its cap is let through"]; } catch { return []; } };
 const looked = async (press) => {
@@ -478,7 +545,88 @@ const looked = async (press) => {
   if (!press.judgeRef(ref, { ...work, publication_year: 1931 }).wrong.length) wrong.push("another year is let through");
   return wrong;
 };
+const WIDE = { m: 25, d: 21, i: 19 };
+function widths(press) {
+  const maths = { formulas: Object.fromEntries(Object.entries(WIDE).map(([k, w]) => [press.mathsKey(k, false), { w }])) }, wrong = [];
+  const got = (tex) => { const { problems, advice } = press.formulaWidths({ file: "a.md", n: 1, body: [{ t: "p", c: [{ t: "m", tex, n: 7 }] }] }, maths, press.mathsKey); return [problems.map((p) => p.line), advice.map((p) => p.line)]; };
+  for (const [tex, want] of [["m", [[], [7]]], ["d", [[], [7]]], ["i", [[], []]]]) if (JSON.stringify(got(tex)) !== JSON.stringify(want)) wrong.push(`a formula of ${WIDE[tex]} em in a line of text: ${JSON.stringify(got(tex))}`);
+  maths.formulas[press.mathsKey("m", false)].w = 30;
+  if (got("m")[0].length !== 1) wrong.push("a formula of 30 em in a line of text is let through");
+  return wrong;
+}
+clean(widths(P), "a formula in a line of text is as wide as a phone can print, or it is said");
+
+const fine = { ok: true, ms: 10, out: "mean 25", figs: [], slip: "" }, late = { ok: false, late: true, error: "it ran longer than 40 s", out: "", figs: [], ms: 40000 }, drawn = (n) => Array.from({ length: n }, () => "{}");
+const DIAL = { id: "a", file: "a.md", type: "interactive", params: [{ name: "a", min: 0, max: 1, step: 0.1, value: 0.5, n: 1 }, { name: "b", min: 0, max: 2, step: 1, value: 1, n: 2 }], template: { v: "print(1/({{a}} + {{b}}))", n: 3 }, checks: [] };
+const CODE = { id: "a", file: "a.md", type: "code", params: [], code: { v: "print(1)", n: 3 }, checks: [] }, TASK = { id: "a", file: "a.md", type: "codechallenge", params: [], starter: { v: "k = 0", n: 1 }, tests: { v: "assert k", n: 5 }, solution: { v: "k = 1", n: 9 }, checks: [] };
+const RUNS = [
+  ["a block that prints one line", CODE, () => fine, null, null],
+  ["a block that never ends", CODE, () => late, /the code stops: it ran longer than 40 s/, null],
+  ["a megabyte of lines", CODE, () => ({ ...fine, out: "forty characters that say very little here\n".repeat(25000).trim() }), /prints 25,000 lines and 1,\d\d\d,\d\d\d characters: 60 lines/, null],
+  ["sixty lines", CODE, () => ({ ...fine, out: Array(60).fill("a line").join("\n") }), null, null],
+  ["two figures", CODE, () => ({ ...fine, figs: drawn(2) }), /draws 2 figures: one is the most/, null],
+  ["a package the lab does not have", CODE, () => ({ ...fine, ok: false, error: "Traceback\nModuleNotFoundError: No module named 'sklearn'\nThe module is not included.\nSee https://pyodide.org for more details." }), /the lab has no package sklearn/, null],
+  ["a warning in the print", CODE, () => ({ ...fine, out: "<exec>:3: RuntimeWarning: invalid value\nratio nan" }), null, /Python warns the reader: RuntimeWarning: invalid value/],
+  ["a figure of a megabyte", CODE, () => ({ ...fine, figs: ["x".repeat(1024 * 1024)] }), null, /the figure weighs 1,024 KB/],
+  ["a dial that fails only at one end", DIAL, (code) => (/1\/\(0.5 \+ 2\)/.test(code) ? { ...fine, ok: false, error: "ValueError: too far" } : fine), /the code stops with b at the right end \(2\): ValueError: too far/, null],
+  ["a dial that fails only in a corner", DIAL, (code) => (/1\/\(0 \+ 0\)/.test(code) ? { ...fine, ok: false, error: "ZeroDivisionError: division by zero" } : fine), /the code stops with a at 0 and b at 0: ZeroDivisionError/, null],
+  ["a dial that draws twice at one end", DIAL, (code) => (/1\/\(1 \+ 1\)/.test(code) ? { ...fine, figs: drawn(2) } : fine), /draws 2 figures with a at the right end \(1\): one is the most/, null],
+  ["a dial that falls silent at one end", DIAL, (code) => (/1\/\(0 \+ 1\)/.test(code) ? { ...fine, out: "" } : fine), /prints nothing and draws nothing with a at the left end \(0\)/, null],
+  ["a task that is right", TASK, (code) => (/k = 1/.test(code) ? fine : { ...fine, ok: false, error: "AssertionError: k" }), null, null],
+  ["a starter that never ends", TASK, (code) => (/k = 1/.test(code) ? fine : late), /the starter never comes to an end/, null],
+  ["a solution with two figures", TASK, (code) => (/k = 1/.test(code) ? { ...fine, figs: drawn(2) } : { ...fine, ok: false, error: "AssertionError: k" }), /draws 2 figures in the solution/, null],
+];
+async function runner(press) {
+  const wrong = [];
+  for (const [what, stage, answer, says, tells] of RUNS) {
+    const said = [], told = [], py = { run: async (space, code) => answer(code), drop: async () => {} }, { entry } = await press.proveStage(py, stage, (own, n, text) => said.push(text), (text) => told.push(text));
+    if (says ? !(said.length === 1 && says.test(said[0]) && entry.bad) : said.length || entry.bad) wrong.push(`${what}: ${said.join(" / ") || "nobody noticed"}`);
+    if (tells ? !told.some((text) => tells.test(text)) : told.length) wrong.push(`${what}: ${told.join(" / ") || "nobody was told"}`);
+  }
+  return wrong;
+}
+clean(await runner(P), "a block is refused when it never ends, prints without end, draws twice or fails at any end of a dial, and the reader's own Python says so");
+
+function swapped(press) {
+  const root = scratch("swapped"), at = path.join(root, "ols"), file = path.join(at, "01-ols-line.md");
+  cpSync(path.join(ROOT, "courses/ols"), at, { recursive: true });
+  const [head, one, two, ...rest] = readFileSync(file, "utf8").split("\n=== ");
+  if (press.loadCourse("ols", root).problems.length) return ["the course as it stands is refused"];
+  writeFileSync(file, [head, two, one, ...rest].join("\n=== "));
+  return press.loadCourse("ols", root).problems.filter((p) => /was lesson \d+ of its course and is \d+ now/.test(p.text)).length === 2 ? [] : ["the generator writes two old lessons in each other's place"];
+}
+clean(swapped(P), "the generator itself refuses an old lesson that changed its place");
+
+{
+  const bare = scratch("bare"), at = path.join(bare, "madeup"), tool = path.join(bare, "scripts/lab");
+  cpSync(path.join(ROOT, "scripts/lab"), tool, { recursive: true, filter: (file) => !/[\\/]typeset$/.test(file) });
+  for (const name of ["courses", "assets", "lab", "shared", "sitemap.xml", "scripts/build-lab-home.mjs", "scripts/build-site-lists.mjs"]) symlinkSync(path.join(ROOT, name), path.join(bare, name));
+  cpSync(path.join(FIXTURES, "madeup"), at, { recursive: true });
+  const run = (...args) => { const got = spawnSync(process.execPath, [path.join(tool, "check.mjs"), at, ...args], { encoding: "utf8", env: { ...process.env, LAB_PYTHON: "" } }); return { status: got.status, out: got.stdout + got.stderr }; };
+  const none = run("--run", "--all");
+  same([none.status, /python blocks were to run and none did: LAB_PYTHON is not set/.test(none.out)], [1, true], `asked to run and without a Python, the check fails and says so: ${none.out}`);
+  const file = path.join(at, "01-madeup-mean.md"), kept = readFileSync(path.join(at, "maths.json"), "utf8");
+  writeFileSync(file, readFileSync(file, "utf8").replace("On none.", "On none of $k_{77}$."));
+  const poor = run();
+  same([poor.status, /1 formulas are not set yet, and this machine has no typesetter: npm ci --prefix/.test(poor.out), /\n\s+at /.test(poor.out)], [1, true, false], `without the typesetter a new formula is named with its cure and nothing falls over: ${poor.out}`);
+  writeFileSync(path.join(at, "maths.json"), kept.replace(/"by":"[^"]*"/, '"by":"an older press"'));
+  const older = readFileSync(path.join(at, "maths.json"), "utf8");
+  run();
+  same(readFileSync(path.join(at, "maths.json"), "utf8"), older, "and formulas that cannot be set again are left as they stand");
+}
 const PLANTED = [
+  ["a per cent sign swallows a formula", "markdown.mjs", [["if (comment(s) >= 0) say(lines[k].n, PERCENT);", ""]], (q) => table(q, ["a per cent sign in a displayed formula"])],
+  ["a link without its slash is printed", "markdown.mjs", [[" || (/^[a-z][\\w.-]{3,}$/i.test(link[1]) && /\\p{L}{3}/u.test(inner))", ""]], (q) => table(q, ["a link to a bare name"])],
+  ["a choice may stand twice", "source.mjs", [["    apart(stage.choices, say);\n", ""]], (q) => table(q, ["one choice twice"])],
+  ["a capital is not understood", "source.mjs", [["say(row.n, `${m[1]}: is written in small letters, ${name}:`);", ""]], (q) => table(q, ["a setting with a capital", "a hint with a capital"])],
+  ["the letters F, G and H are said small", "spoken.mjs", [["/(?<!\\bcap )\\b([FGH])\\b(?!['’-])/g", "/(?<!\\bcap )\\b([Q])\\b(?!['’-])/g"]], spokenRight],
+  ["a wide formula in a line of text", "rules.mjs", [["least: 12", "least: 1"]], widths],
+  ["a megabyte is proved", "prove.mjs", [["LETTERS = 6000", "LETTERS = 6e9"], ["LINES = 60", "LINES = 6e9"]], runner],
+  ["the corners of two dials are not tried", "prove.mjs", [["if (stage.params.length > 1) {", "if (false) {"]], runner],
+  ["the other ends of a dial are not looked at", "prove.mjs", [['else { drawn(r, stage.template.n, entry.at ? ` ${said}` : "");', 'else { if (!entry.at) drawn(r, stage.template.n, "");']], runner],
+  ["a starter may run for ever", "prove.mjs", [["else if (first.late) bad(", "else if (false) bad("]], runner],
+  ["the last line of Python's error is taken for its reason", "prove.mjs", [["said = rows.filter((row) => /^[\\w.]*(?:Error|Exception|Interrupt|Exit|Warning)\\b/.test(row)).pop() || rows.pop()", "said = rows.pop()"]], runner],
+  ["the generator does not look at the old places", "load.mjs", [["  problems.push(...pinned(course));\n", ""]], swapped],
   ["two right answers pass", "source.mjs", [['if (type === "quiz" && right !== 1)', 'if (type === "quiz" && right < 1)']], (q) => table(q, ["two right answers in a quiz"])],
   ["one id twice in a course passes", "source.mjs", [["if (ids.has(stage.id) && ids.get(stage.id).file !== stage.file) problems.push(", "if (false) problems.push("]], (q) => table(q, ["one id for two lessons of a course"])],
   ["an unknown key is glued to the line above", "source.mjs", [["const keyOf = (row) => KEY.exec(row.s);", "const keyOf = (row) => { const m = KEY.exec(row.s); return m && ALL_KEYS.has(m[1]) ? m : null; };"]], (q) => table(q, ["a key nobody knows"])],
@@ -489,6 +637,8 @@ const PLANTED = [
   ["angle brackets are not escaped", "compose.mjs", [['.replace(/[&<>"]/g', '.replace(/[&"]/g']], composed],
   ["a link to a course that does not stand is a link", "compose.mjs", [["      if (!to) return render(node.c);\n", ""]], composed],
   ["a formula nobody set leaves a hole", "compose.mjs", [["if (!made) throw new ComposeError(`the formula ${tex} is not in maths.json: run node scripts/lab/check.mjs on this course`);", 'if (!made) return "";']], composed],
+  ["a per cent sign parts from its number in a choice", "compose.mjs", [["export const plain = (value) => typo(strip(", "export const plain = (value) => strip(typo("]], bound],
+  ["a per cent sign parts from its number in a question", "compose.mjs", [["(%|per cent)(?![\\p{L}\\p{N}])/gu", "(%|per cent)(?=$|[\\s.,;:)])/gu"]], composed],
   ["one over two n loses its brackets", "plain-maths.mjs", [["return TOKEN.test(flat) ? flat : `(${flat})`;", "return /\\s/.test(flat) ? `(${flat})` : flat;"]], composed],
   ["a minus between two letters loses its spaces", "plain-maths.mjs", [['const BINARY = new Set([..."+−', 'const BINARY = new Set([..."+']], composed],
   ["sentences of 27 words pass", "words.mjs", [["LONGEST = 26", "LONGEST = 27"]], rules],
@@ -507,6 +657,10 @@ const PLANTED = [
   ["the sitemap grows at its end", "pages.mjs", [["end = from < 0 ? -1 : out.indexOf(\"</url>\", from);", "end = out.lastIndexOf(\"</url>\");"]], grows],
   ["the Lab's page is forgotten", "build.mjs", [['if (pages["lab/index.html"]) files.set("lab/index.html", labIndex(pages["lab/index.html"], { topics,', 'if (pages["lab/index.html"]) files.set("lab/index.html", labIndex(pages["lab/index.html"], { topics: topics.slice(0, 12),']], grows],
   ["a lesson leads to the star beside its own", "build.mjs", [["skillById.get(e.skillIds[0]).order)", "skillById.get(e.skillIds[0]).order + 1)"]], grows],
+  ["the sentences travel in the catalogue again", "build.mjs", [["skills.map(({ practice, diagnostic, risk, ...star }) => star)", "skills"]], apart],
+  ["one of the three sentences stays behind", "build.mjs", [["({ practice, diagnostic, risk, ...star })", "({ practice, diagnostic, ...star })"]], apart],
+  ["the bundle takes the notes along", "build.mjs", [['"skill-catalog", "stage-catalog", "mastery"', '"skill-catalog", "skill-notes", "stage-catalog", "mastery"']], apart],
+  ["every star says what its neighbour teaches", "build.mjs", [["practice: skills.map((s) => s.practice)", "practice: [...skills.slice(1), skills[0]].map((s) => s.practice)"]], apart],
   ["a check block may change unseen", "prove.mjs", [["stage.solution?.v, checks,", "stage.solution?.v,"]], proofs],
   ["the reach of a dial may change unseen", "prove.mjs", [["[name, min, max, step, value]", "[name]"]], proofs],
   ["a crossed frame passes", "maths-file.mjs", [["if (open.pop() !== m[2]) return false;", "open.pop();"]], crossed],

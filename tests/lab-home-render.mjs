@@ -19,8 +19,10 @@ let checks = 0, planted = 0;
 const eq = (got, want, words) => { checks++; assert.deepStrictEqual(got, want, words); };
 
 const shelf = { window: {} };
-for (const file of ["course-catalog.js", "skill-catalog.js"]) vm.runInNewContext(readFileSync(path.join(ROOT, "assets/js", file), "utf8"), shelf);
-const PATHS = shelf.window.LEARNING_PATHS, KALMAN = shelf.window.SKILL_CATALOG.filter((s) => [s.title, s.practice, s.diagnostic, shelf.window.TOPIC_BY_ID[s.courseId].title].join(" ").toLowerCase().includes("kalman")), bare = vm.createContext({ console });
+for (const file of ["course-catalog.js", "skill-catalog.js", "skill-notes.js"]) vm.runInNewContext(readFileSync(path.join(ROOT, "assets/js", file), "utf8"), shelf);
+const NOTED = shelf.window.SKILL_CATALOG.map((s, i) => ({ ...s, practice: shelf.window.Lab.notes.practice[i], diagnostic: shelf.window.Lab.notes.diagnostic[i], course: shelf.window.TOPIC_BY_ID[s.courseId].title }));
+const meets = (word, ...fields) => NOTED.filter((s) => fields.some((field) => s[field].toLowerCase().includes(word))).map((s) => s.id).sort(), lone = (field) => { const others = ["title", "practice", "diagnostic", "course"].filter((f) => f !== field), word = NOTED.flatMap((s) => s[field].toLowerCase().match(/[a-z]{6,}/g) || []).find((w) => !meets(w, ...others).length); return [word, meets(word, field)]; };
+const PATHS = shelf.window.LEARNING_PATHS, KALMAN = NOTED.filter((s) => [s.title, s.practice, s.diagnostic, shelf.window.TOPIC_BY_ID[s.courseId].title].join(" ").toLowerCase().includes("kalman")), bare = vm.createContext({ console });
 vm.runInContext(readFileSync(path.join(ROOT, "assets/js/lab-sky.js"), "utf8"), bare);
 const NAMES = vm.runInContext("globalThis.__LabSkyTest.NAMES", bare), SHORT = Object.fromEntries(shelf.window.TOPIC_META.map((t) => [t.id, NAMES[t.id] || t.shortTitle])), ADVANCED = shelf.window.TOPIC_META.filter((t) => t.level === "Advanced").length;
 const TITLE = Object.fromEntries(shelf.window.SKILL_CATALOG.map((s) => [s.id, s.title]));
@@ -107,6 +109,20 @@ async function open(world = "fresh", { size = "d", patch = null, motion = false,
   if (wait) await settled(page);
   return { page, ctx, errors };
 }
+const NOTES = "assets/js/skill-notes.js", SENT = Object.freeze({ status: 200, contentType: "text/javascript", body: readFileSync(path.join(ROOT, NOTES), "utf8") }), GONE = Object.freeze({ status: 404, body: "" });
+async function late(world, answer, options) {
+  const got = await open(world, { ...options, wait: false }), asked = [];
+  let drawn = false;
+  await told(got.page);
+  got.page.on("load", () => { drawn = true; });
+  await got.page.route(`**/${NOTES}*`, async (r) => { asked.push({ drawn, version: new URL(r.request().url()).search }); const reply = await answer(asked.length); if (!got.page.isClosed()) await r.fulfill(reply); });
+  await got.page.reload({ waitUntil: "domcontentloaded" });
+  await got.page.waitForLoadState("load", { timeout: 15000 }).catch(() => {});
+  await settled(got.page);
+  return { ...got, asked };
+}
+const asTyped = (s) => !/['^\]]|beta/.test(s.practice), leads = (own) => { const minutes = own.reduce((n, l) => n + l.estimatedMinutes, 0); return own.length > 1 ? `${own.length} lessons, ${minutes} minutes in all.` : `1 lesson, ${minutes} minutes.`; };
+const told = (page) => page.waitForFunction(() => window.Lab && window.Lab.notes, null, { timeout: 8000 });
 const settled = (page) => page.waitForFunction(() => { const sky = window.Lab && window.Lab.sky && window.Lab.sky.of(document.querySelector("#sky")); return document.querySelector("#academyDashboard").getAttribute("aria-busy") === "false" && sky && !sky.busy(); }, null, { timeout: 15000 });
 const texts = (page, ...ids) => page.evaluate((list) => list.map((id) => { const el = document.getElementById(id); return el.hidden || !el.offsetParent ? null : el.innerText.replace(/\s+/g, " ").trim(); }), ids);
 const glow = (page, ids, r = 8) => page.evaluate(([list, r]) => {
@@ -410,6 +426,7 @@ const CHECKS = {
     const states = { "Least-squares geometry": "Mastered", "Coefficient interpretation": "Practicing", "The matrix OLS estimator": "Introduced", "Sampling uncertainty": "Due today", "t inference": "Due today", "Likelihood identification": ((way) => `${way.filter((l) => l.index < 23).length} of ${way.length} lessons`)(lessonsOf(LESSONS.mle[23].skillIds[0])), "Unit-root testing": "Not started" };
     for (const [name, state] of Object.entries(states)) if (byName[name] !== state) out.push(`${name}: ${byName[name]}`);
     if (!twin.courses.includes(`OLS|5 of ${starsOf("ols").length} lit`) || twin.courses[0] !== `Foundations|0 of ${starsOf("foundations").length} lit`) out.push(`the courses in learning order with their count: ${twin.courses.slice(0, 2)}`);
+    await told(page);
     await page.fill("#globalSearch", "kalman");
     const found = await read();
     if (found.rows.length !== KALMAN.length || found.title !== `${KALMAN.length} of ${ALL.skills} skills` || found.rows[0][0] !== "Kalman filtering") out.push(`a search in the list: ${found.rows.length}, ${found.title}`);
@@ -461,6 +478,7 @@ const CHECKS = {
     await page.evaluate(() => document.dispatchEvent(new Event("iewt:synced")));
     await page.waitForTimeout(120);
     if (!(await page.evaluate(() => [...document.querySelectorAll(".lb-still")].length === window.TOPIC_META.length && [...document.querySelectorAll(".lb-still")].every((s) => s.kept)))) out.push("a picture is not begun again when progress is read again");
+    await told(page);
     await page.fill("#courseSearch", "kalman");
     const hits = await page.evaluate(() => ({ skills: document.querySelectorAll("#skillHits .lb-star").length, rings: document.querySelector("#skillHits h3")?.textContent }));
     if (hits.skills !== Math.min(12, KALMAN.length) || hits.rings !== `${KALMAN.length} skill${KALMAN.length > 1 ? "s" : ""}`) out.push(`a search finds the skill, too: ${JSON.stringify(hits)}`);
@@ -468,6 +486,94 @@ const CHECKS = {
     if (!(await empty())[0] || (await empty())[1]) out.push(`a course teaches the Kalman filter: ${await empty()}`);
     await page.fill("#courseSearch", "astrology");
     if ((await empty()).join() !== "0,true") out.push(`a search that finds nothing says so: ${await empty()}`);
+    out.push(...errors);
+    await ctx.close();
+    return out;
+  },
+
+  async waits({ patch, sizes = ["s", "m", "d"] } = {}) {
+    const out = [], star = NOTED.filter(asTyped).reduce((a, b) => (b.practice.length > a.practice.length ? b : a)), way = leads(lessonsOf(star.id));
+    for (const size of sizes) {
+      let free;
+      const gate = new Promise((go) => { free = () => go(SENT); }), { page, ctx, errors, asked } = await late("some", () => gate, { patch, size });
+      const look = () => page.evaluate(() => { const of = (id) => document.getElementById(id), at = (id) => { const b = of(id).getBoundingClientRect(); return [b.left, b.top, b.width, b.height].map(Math.round).join(); }; return { words: ["skySay", "skyNote", "dashboardSummary", "heroPrimaryCta"].map((id) => of(id).textContent), at: ["skySay", "skyNote", "heroPrimaryCta", "skyBack"].map(at).join(" ") }; });
+      await page.evaluate((id) => document.querySelector(`[data-skill="${id}"]`).click(), star.id);
+      await settled(page);
+      const was = await look();
+      free();
+      await told(page).catch(() => out.push(`${size}: the notes never come`));
+      const now = await look();
+      checks += 6;
+      if (was.words[2] !== way) out.push(`${size}: until the words are there the panel says what leads to the star: ${was.words[2]}`);
+      if (now.words[2] !== star.practice) out.push(`${size}: then what the skill teaches: ${now.words[2]}`);
+      if (was.words[0] !== star.title || /undefined|null|NaN/.test(was.words.concat(now.words).join(" "))) out.push(`${size}: the panel says ${JSON.stringify([was.words, now.words])}`);
+      if (was.at !== now.at) out.push(`${size}: the panel moves when the words arrive: ${was.at} and ${now.at}`);
+      const version = await page.evaluate(() => new URL(document.querySelector('script[src*="/lab-ui.js"]').src).search);
+      if (!asked[0]?.drawn) out.push(`${size}: the notes travel before the first picture is drawn`);
+      if (asked.length !== 1 || !/^\?v=\d+$/.test(version) || asked[0].version !== version) out.push(`${size}: the notes are asked for once, under the page's own version ${version}: ${JSON.stringify(asked)}`);
+      out.push(...errors);
+      await ctx.close();
+    }
+    return out;
+  },
+
+  async fails({ patch } = {}) {
+    const out = [], star = NOTED.find((s) => s.courseId === "gmm" && asTyped(s)), { id } = star, own = lessonsOf(id), by = meets("kalman", "title", "course").length, more = { ...SENT, body: SENT.body.replace(/"(practice|diagnostic)":\[/g, '"$1":["A skill of tomorrow.",') };
+    if (more.body.split("A skill of tomorrow.").length !== 3) out.push("the newer file is the old one");
+    for (const [what, first] of [["gone", GONE], ["newer than the page", more]]) {
+      let end, free;
+      const gates = [new Promise((go) => { end = () => go(first); }), new Promise((go) => { free = () => go(SENT); })], { page, ctx, errors, asked } = await late("some", (n) => gates[Math.min(n, 2) - 1], { patch });
+      const hold = (got, want, words) => { checks++; if (JSON.stringify(got) !== JSON.stringify(want)) out.push(`the file is ${what}, ${words}: ${JSON.stringify(got)}`); };
+      const found = async (word) => { await page.fill("#globalSearch", word); return page.evaluate(() => [document.querySelector("#skillsTitle").textContent, document.querySelector("#skillMap .lb-none")?.textContent || document.querySelectorAll("#skillMap .lb-star").length]); };
+      await page.fill("#courseSearch", "kalman");
+      end();
+      await page.waitForFunction(() => !document.querySelector('script[src*="/skill-notes.js"]'), null, { timeout: 4000 }).catch(() => out.push(`the file is ${what} and the page goes on waiting`));
+      await page.waitForTimeout(200);
+      hold([asked.length, await page.evaluate(() => document.querySelector("#skillHits h3")?.textContent)], [1, `${by} skill${by > 1 ? "s" : ""} by title`], "the library says how it looked and lets the network be");
+      await page.locator("#skyList").click();
+      hold(await found("astrology"), [`0 of ${ALL.skills} skills by title`, "No title matches \u201castrology\u201d."], "a search says what it looked through");
+      hold(await found("kalman"), [`${by} of ${ALL.skills} skills by title`, by], "a title is still found");
+      await page.locator("#skillsClose").click();
+      await page.evaluate((id) => document.querySelector(`[data-skill="${id}"]`).click(), id);
+      await settled(page);
+      const panel = () => page.evaluate(() => { const cta = document.querySelector("#heroPrimaryCta"); return [document.querySelector("#skySay").textContent, document.querySelector("#dashboardSummary").textContent, cta.textContent, cta.getAttribute("href")]; }), way = [`Open lesson ${own[0].index + 1}`, `/lab/${COURSE_TOPICS.find((t) => t.id === "gmm").slug}/${own[0].index ? `#s${own[0].index}` : ""}`];
+      hold(await panel(), [star.title, leads(own), ...way], "a star keeps its name, its place and its lesson");
+      const stands = () => page.evaluate(() => ["skySay", "skyNote", "heroPrimaryCta"].map((id) => { const b = document.getElementById(id).getBoundingClientRect(); return [b.left, b.top].map(Math.round).join(); }).join(" ")), stood = await stands();
+      free();
+      await page.waitForFunction((words) => document.querySelector("#dashboardSummary").textContent === words, star.practice, { timeout: 4000 }).catch(() => {});
+      hold([asked.length, ...await panel()], [2, star.title, star.practice, ...way], "and the words are asked for again when a reader needs them");
+      hold(await stands(), stood, "and nothing moves when they come at the second try");
+      out.push(...errors);
+      await ctx.close();
+    }
+    return out;
+  },
+
+  async finds({ patch } = {}) {
+    const out = [], [verb, taught] = lone("practice"), [sign, seen] = lone("diagnostic");
+    let free;
+    const gate = new Promise((go) => { free = () => go(SENT); }), { page, ctx, errors } = await late("some", () => gate, { patch }), hold = (got, want, words) => { checks++; if (JSON.stringify(got) !== JSON.stringify(want)) out.push(`${words}: ${JSON.stringify(got)}, not ${JSON.stringify(want)}`); };
+    const list = (root) => page.evaluate((root) => [...document.querySelectorAll(root + " .lb-star")].map((b) => b.dataset.star).sort(), root), says = () => page.evaluate(() => [document.querySelector("#skillsTitle").textContent, document.querySelector("#skillMap .lb-none")?.textContent || null]), title = meets("kalman", "title", "course").length;
+    await page.fill("#courseSearch", verb);
+    hold([await list("#skillHits"), await page.locator("#skillHits").isVisible()], [[], false], `no title holds ${verb}`);
+    await page.locator("#skyList").click();
+    await page.fill("#globalSearch", sign);
+    hold(await says(), [`0 of ${ALL.skills} skills so far`, `Looking for \u201c${sign}\u201d\u2026`], "a search that is not over says so");
+    await page.fill("#globalSearch", "kalman");
+    hold(await says(), [`${title} of ${ALL.skills} skills so far`, null], "the titles are there at once");
+    await page.locator("#skillMap .lb-star").first().focus();
+    const at = await page.evaluate(() => document.activeElement.dataset.star);
+    free();
+    await told(page);
+    hold([await list("#skillMap"), await says()], [KALMAN.map((s) => s.id).sort(), [`${KALMAN.length} of ${ALL.skills} skills`, null]], "a search typed early is answered when the words arrive");
+    hold(await page.evaluate(() => document.activeElement.dataset?.star), at, "and the reader's place in the list is kept");
+    hold((await list("#skillHits")).length, Math.min(12, taught.length), "so is a search in the library");
+    await page.fill("#globalSearch", verb);
+    hold(await list("#skillMap"), taught, `a word of what a skill teaches finds it, ${verb}`);
+    await page.fill("#globalSearch", sign);
+    hold(await list("#skillMap"), seen, `a word of what to look at finds it, ${sign}`);
+    await page.fill("#globalSearch", "astrology");
+    hold(await says(), [`0 of ${ALL.skills} skills`, "No skill matches \u201castrology\u201d."], "and what is nowhere is nowhere");
     out.push(...errors);
     await ctx.close();
     return out;
@@ -639,6 +745,18 @@ const WRONG = [
   ["a path that is forgotten", "ways", { [UI]: [["    if (path) choosePath(path);\n", ""]] }],
   ["a path without its line", "ways", { [SKY]: [["if (from < end) beam(line.slice(from, Math.min(end, s.from)), 0.9 * big, 0.5, 0.62, \"ice\");", ""]] }],
   ["pictures begun again", "library", { [UI]: [["if (!ideas.size) mountIdeas(grid);", "for (const s of grid.querySelectorAll(\".lb-still\")) s.replaceWith(s.cloneNode()); mountIdeas(grid);"]] }],
+  ["a panel that falls over without its words", "waits", { [UI]: [['!notes ? plural(own.length, "lesson")', 'false ? plural(own.length, "lesson")']] }, { sizes: ["d"] }],
+  ["a panel that moves when they arrive", "waits", { [UI]: [["line.style.minHeight = skill && !notes ?", "line.style.minHeight = false ?"]] }, { sizes: ["m"] }],
+  ["words that travel before the first picture", "waits", { [UI]: [["if (!arrived) atRest(learn);", "learn();"]] }, { sizes: ["d"] }],
+  ["words under no version, kept for a year", "waits", { [UI]: [['"/assets/js/skill-notes.js" + STAMP', '"/assets/js/skill-notes.js"']] }, { sizes: ["d"] }],
+  ["a lost file that is waited for", "fails", { [UI]: [["file.onload = file.onerror = () => {", "file.onload = () => {"]] }],
+  ["a lost file that is asked for without end", "fails", { [UI]: [["    if (!query) return [];\n", "    if (!query) return [];\n    learn();\n"]] }],
+  ["a panel that moves when they arrive at the second try", "fails", { [UI]: [["line.style.minHeight = skill && !notes ?", "line.style.minHeight = skill && !notes && !missed ?"]] }],
+  ["a newer file that gives a star its neighbour's words", "fails", { [UI]: [["whole = !!got && [got.practice, got.diagnostic].every((column) => column.length === SKILLS.length)", "whole = !!got"]] }],
+  ["a search through the titles alone", "finds", { [UI]: [["[skill.title, noteOf(skill).practice, noteOf(skill).diagnostic, byId", "[skill.title, byId"]] }],
+  ["a search that forgets what was typed early", "finds", { [UI]: [['      again("globalSearch", "skillMap", renderSkillMap);\n', ""]] }],
+  ["nothing found, said before the search is over", "finds", { [UI]: [['notes ? "No skill matches" : missed ? "No title matches" : "Looking for"', '"No skill matches"']] }],
+  ["a list that loses the reader's place", "finds", { [UI]: [["    if (star) $(list).querySelector(`[data-star=\"${star}\"]`)?.focus();\n", ""]] }],
   ["a constellation seated in the words", "room", { [SKY]: [["foundations: [0.142, 0.785, 272]", "foundations: [0.142, 0.42, 272]"]] }, { sizes: ["q", "t"], worlds: ["some"] }],
   ["names under each other on a phone", "room", { [SKY]: [["forecast: [0.505, 0.35, 104]", "forecast: [0.2, 0.35, 104]"]] }, { sizes: ["m"], worlds: ["some"] }],
   ["a sky that seats twelve", "soon", { [SKY]: [["if (ids.every((id) => sky.at[id])) return sky.at;", "return { ...Object.fromEntries(ids.map((id) => [id, [0.5, 0.5, 100]])), ...sky.at };"]] }, { sizes: ["d"] }],

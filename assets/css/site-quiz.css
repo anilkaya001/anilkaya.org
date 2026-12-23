@@ -254,6 +254,9 @@ body { --lx-void: black; }
 @media (max-width: 999.98px) {
   [data-room~="tight"] .q-fig { display: none; }
   [data-room~="tight"] .q-line { font-size: 18px; line-height: 24px; }
+  [data-room~="tight"] .q-line :is(p, ul, ol, pre, .q-table) { margin-top: 8px; }
+  [data-room~="tight"] .q-table table { font-size: 14px; line-height: 20px; }
+  [data-room~="tight"] .q-table :is(th, td) { padding-block: 2px; }
   [data-room~="tight"] .q-row { min-height: 46px; padding: 7px 0; font-size: 15px; line-height: 20px; }
   [data-room~="tight"] .q-rows--two .q-row { min-height: 54px; font-size: 22px; line-height: 28px; }
   [data-room~="tight"] .q-pic { min-height: 96px; margin: 8px 0 6px; }

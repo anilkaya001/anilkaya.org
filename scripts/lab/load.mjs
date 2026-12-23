@@ -2,6 +2,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { COURSES, ROOT, courseIds, filesOf, readText } from "./files.mjs";
 import { loadMaths } from "./maths-file.mjs";
+import { pinned } from "./moved.mjs";
 import { readCourse } from "./source.mjs";
 
 export const SCRIPTS = Object.freeze(["mastery", "skill-mastery", "storage", "gamify", "auth"]);
@@ -9,6 +10,7 @@ export function loadCourse(id, root = COURSES) {
   const dir = path.join(root, id), { course, problems } = readCourse(filesOf(dir), dir);
   for (const file of course.missing) problems.push({ file: path.join(dir, file), line: 1, text: "this file is missing" });
   if (course.gap) problems.push({ file: course.gap.file, line: 1, text: `module ${course.gap.place} without the one before it` });
+  problems.push(...pinned(course));
   course.maths = loadMaths(path.join(dir, "maths.json"));
   return { course, problems };
 }

@@ -1,7 +1,10 @@
+const ELSEWHERE = Object.freeze({ eqref: "a formula is named with {#eq:name} and called with [eq:name]", ref: "a formula is called with [eq:name]", label: "a formula is named with {#eq:name}", cite: "a work is cited with [@key]", citep: "a work is cited with [@key]", citet: "a work is cited with [@key]", footnote: "a remark stands in the sentence or in an ::: aside", emph: "slanted words are written *words*", textbf: "bold words are written **words**", textit: "slanted words are written *words*", begin: "a displayed formula stands between two lines of $$", end: "a displayed formula stands between two lines of $$" });
 const PUNCT = new Set("\\`*$_[](){}#|<>-.!:~^&'\"+=,;/%@".split(""));
 export const BOXES = Object.freeze(["statement", "proof", "example", "pitfall", "practice", "aside"]);
 export const OLD_BOXES = Object.freeze(["callout", "lead"]);
 
+const PERCENT = "a % begins a comment in TeX and swallows what follows it: write \\%";
+const comment = (tex) => { const m = /(?<!\\)(?:\\\\)*%/.exec(tex); return m ? m.index + m[0].length - 1 : -1; };
 export const strip = (text) => text.replace(/\s+/g, " ").trim();
 
 export function splitOutside(text, mark) {
@@ -65,9 +68,10 @@ export function readInline(rows, say) {
       if (c === "\\") {
         const next = src[i + 1];
         if (next === "\n" || next === undefined) { wrong(i, "a backslash ends this line: LAB.md has no forced line break"); i++; continue; }
+        if (next === "(" && src.indexOf("\\)", i + 2) > 0) wrong(i, "\\( and \\) are not used here: a formula stands between dollar signs, as in $x$");
         if (PUNCT.has(next)) { text += next; i += 2; continue; }
-        const word = /^\\[A-Za-z]+/.exec(src.slice(i));
-        wrong(i, `${word ? word[0] : "\\" + next} stands outside a formula: put it between dollar signs`);
+        const word = /^\\[A-Za-z]+/.exec(src.slice(i)), instead = word && Object.hasOwn(ELSEWHERE, word[0].slice(1)) ? ELSEWHERE[word[0].slice(1)] : null;
+        wrong(i, instead ? `${word[0]} is not used here: ${instead}` : `${word ? word[0] : "\\" + next} stands outside a formula: put it between dollar signs`);
         text += src.slice(i, i + (word ? word[0].length : 2)); i += word ? word[0].length : 2; continue;
       }
       if (c === "`") {
@@ -88,6 +92,8 @@ export function readInline(rows, say) {
           wrong(i, end < 0 ? "a $ opens a formula that never closes: write \\$ for dollars" : "a formula touches its dollar signs, as in $x$: write \\$ for dollars");
           text += "$"; i++; continue;
         }
+        const swallowed = comment(tex);
+        if (swallowed >= 0) wrong(i + 1 + swallowed, PERCENT);
         if (/^[0-9][0-9,.]*[^0-9]*\s[a-z]{3,}\s/.test(tex)) wrong(i, `"$${tex.slice(0, 24)}" reads like money: write \\$ for dollars`);
         flush(); out.push({ t: "m", tex: strip(tex), n: lineAt(i) }); i = end + 1; continue;
       }
@@ -101,7 +107,8 @@ export function readInline(rows, say) {
       }
       if (c === "[") {
         const end = bracketEnd(i);
-        const inner = end > 0 ? src.slice(i + 1, end) : "";
+        const inner = end > 0 ? src.slice(i + 1, end) : "", behind = end > 0 ? src.slice(end + 1) : "";
+        if (/^\^/.test(inner)) { wrong(i, "a footnote is not part of LAB.md: say it in the sentence, or in an ::: aside"); text += `[${inner}]`; i = end + 1; continue; }
         if (/^@/.test(inner)) {
           const keys = inner.split(/[;,]/).map((part) => part.trim());
           if (keys.some((key) => !/^@[a-z][a-z0-9]*$/.test(key))) wrong(i, `[${inner}] is not a citation: write [@key], or [@one; @two]`);
@@ -111,8 +118,9 @@ export function readInline(rows, say) {
           if (!/^eq:[a-z][a-z0-9-]*$/.test(inner)) wrong(i, `[${inner}] is not the name of a formula: lower-case letters, digits and hyphens after eq:`);
           flush(); out.push({ t: "eq", key: inner.slice(3), n: lineAt(i) }); i = end + 1; continue;
         }
-        const link = end > 0 && src[end + 1] === "(" ? /^\(([^()\s]*(?:\([^()\s]*\)[^()\s]*)*)\)/.exec(src.slice(end + 1)) : null;
-        if (link && (/^(https?:|\/|#|[a-z][\w-]*\/|www\.)/.test(link[1]) || !link[1])) {
+        const link = behind[0] === "(" ? /^\(([^()\s]*(?:\([^()\s]*\)[^()\s]*)*)\)/.exec(behind) : null;
+        if (!link && /^\s*\((?:\/|https?:)/.test(behind)) wrong(i, /^\s/.test(behind) ? "the two halves of a link touch: [words](/lab/…/)" : "a link that never closes: write [words](/lab/…/)");
+        if (link && (/^(https?:|\/|#|[a-z][\w-]*\/|www\.)/.test(link[1]) || !link[1] || (/^[a-z][\w.-]{3,}$/i.test(link[1]) && /\p{L}{3}/u.test(inner)))) {
           const href = link[1];
           if (!/^(\/|https:\/\/)/.test(href)) wrong(i, `the link "${href}" must start with / inside the site or with https://`);
           if (!inner.trim()) wrong(i, "a link without words");
@@ -124,6 +132,11 @@ export function readInline(rows, say) {
         }
         text += c; i++; continue;
       }
+      if (src.startsWith("<!--", i)) { const end = src.indexOf("-->", i); wrong(i, "a comment between <!-- and --> would be printed: delete it, a remark for the author stands in the commit"); i = end < 0 ? src.length : end + 3; continue; }
+      if (c === "&" && /^&(?:[a-z]{2,8}|#\d{2,5}|#x[\da-f]{2,5});/i.test(src.slice(i))) wrong(i, `${/^&[^;]*;/.exec(src.slice(i))[0]} is HTML and would be printed as it stands: type the character itself`);
+      if (c === "!" && src[i + 1] === "[" && bracketEnd(i + 1) > 0 && src[bracketEnd(i + 1) + 1] === "(") { wrong(i, "a picture is not placed with ![ ]: name one with figure: film/picture in the settings, or draw it with python"); i = src.indexOf(")", i) < 0 ? src.length : src.indexOf(")", i) + 1; continue; }
+      if (src.startsWith("~~", i)) { wrong(i, "~~ is not part of LAB.md: leave the words out"); i += 2; continue; }
+      if (c === "@" && !/[\w@[]/.test(src[i - 1] || " ") && /^@[a-z]{2,}\d{4}[a-z]?(?!\w)/.test(src.slice(i))) wrong(i, `a citation stands in square brackets: [${/^@\w+/.exec(src.slice(i))[0]}]`);
       if (c === "<" && /^<\/?[A-Za-z][^<>]*>/.test(src.slice(i))) {
         const tag = /^<\/?[A-Za-z][^<>]*>/.exec(src.slice(i))[0];
         wrong(i, `raw HTML ${tag}: the text is Markdown only (write \\< for a less-than sign)`);
@@ -149,6 +162,15 @@ const FENCE = /^\s*(`{3,})\s*(.*?)\s*$/;
 const MATHS_LINE = /^\s*\$\$(.*)$/;
 const LABEL = /\{#([^}]*)\}\s*$/;
 const ITEM = /^(-|\d+\.)\s+(.*)$/;
+const NEARLY = Object.freeze([
+  [/^\s*[*+•·]\s+(?=\S)/, "an item of a list begins with - and a space"],
+  [/^\s*\d{1,2}\)\s+(?=\S)/, "a numbered item is written 1. and not 1)"],
+  [/^\s+(?:-|\d+\.)\s+(?=\S)/, "a list stands at the left edge: no space before its - or its number"],
+]);
+function nearly(row, say) {
+  for (const [form, text] of NEARLY) if (form.test(row.s)) { say(row.n, text); return { ...row, s: row.s.replace(form, "") }; }
+  return row;
+}
 
 export function readFence(lines, at, say) {
   const open = FENCE.exec(lines[at].s);
@@ -184,6 +206,7 @@ function readMaths(lines, at, say) {
   const rest = label(first, lines[at].n);
   if (rest) {
     const one = /^(.*?)\s*\$\$\s*(\{#[^}]*\})?\s*$/.exec(first);
+    if (comment(rest) >= 0) say(lines[at].n, PERCENT);
     if (one) { if (one[2]) label(one[2], lines[at].n); tex = [one[1]]; return { node: { t: "math", tex: strip(tex.join(" ")), key, n: lines[at].n }, next: at + 1 }; }
     tex.push(rest);
   }
@@ -195,6 +218,7 @@ function readMaths(lines, at, say) {
       break;
     }
     if (!s.trim()) { say(lines[k].n, "an empty line inside a displayed formula: close it with $$ first"); break; }
+    if (comment(s) >= 0) say(lines[k].n, PERCENT);
     tex.push(s.trim());
   }
   if (k >= lines.length) say(lines[at].n, "$$ opens a displayed formula that never closes");
@@ -299,12 +323,15 @@ export function readBlocks(lines, say, inside = "") {
     }
     if (/^\s*\|/.test(s)) { const got = readTable(lines, k, say); out.push(got.node); k = got.next; continue; }
     if (ITEM.test(s)) { const got = readList(lines, k, say); out.push(got.node); k = got.next; continue; }
+    if (/^==\s*[a-z]+\s*\|/.test(t)) { say(line.n, "a stage opens with three signs: === type | id | title"); k++; continue; }
     if (/^===/.test(t)) { say(line.n, "=== opens a stage and stands at the start of a line of its own"); k++; continue; }
     if (/^(---|\*\*\*|___)$/.test(t)) { say(line.n, "a rule across the page is not part of LAB.md"); k++; continue; }
     if (/^>/.test(t)) say(line.n, "quotes with > are not part of LAB.md");
     const rows = [];
     while (k < lines.length && lines[k].s.trim() && !isFence(lines[k]) && !/^\s*(:::|\$\$|\|)/.test(lines[k].s) && !/^#{1,6}\s/.test(lines[k].s) && !(rows.length && ITEM.test(lines[k].s))) rows.push(lines[k++]);
-    out.push({ t: "p", c: readInline(rows, say), n: line.n });
+    const ruled = rows.find((row, i) => i && /^\s*:?-{2,}:?\s*(?:\|\s*:?-{2,}:?\s*)+$/.test(row.s));
+    if (ruled) { say(ruled.n, "every row of a table begins and ends with |"); continue; }
+    out.push({ t: "p", c: readInline(rows.map((row) => nearly(row, say)), say), n: line.n });
   }
   return out;
 }

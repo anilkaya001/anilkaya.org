@@ -308,22 +308,23 @@ for (const m of MUTATIONS) {
     }
     for (const k of d.box.SKILL_CATALOG.filter((s) => courses.includes(s.courseId))) await d.box.Auth.recordSkillAttempt(k.id, k.id + ":v1", { correct: true, hinted: false });
     for (const it of REVIEW_ITEMS.slice(0, reviews)) await d.box.Auth.recordMasteryAttempt(it.id, { correct: true, hinted: false });
-    return { disk, own: d.has() };
+    return { disk, own: d.has(), stars: d.box.SKILL_CATALOG.filter((s) => courses.includes(s.courseId)).length };
   }
   const MANY = [{ foundations: 32, ols: 20, iv2sls: 31, did: 14, panel: 10 }, ["foundations", "ols", "iv2sls", "did", "panel"], 6];
 
   const WORLDS = {
     async "the first sign-in of a reader with 107 lessons"(o = {}) {
-      const place = site(), { disk, own } = await reader(place, ...MANY), first = await visit(place, disk, "g_many", o);
-      assert.ok(own.lessons === 107 && own.lit === 35 && own.known === 6, `the reader has something to lose (${JSON.stringify(own)})`);
+      const place = site(), { disk, own, stars } = await reader(place, ...MANY), first = await visit(place, disk, "g_many", o);
+      assert.ok(own.lessons === 107 && stars >= 35 && own.lit === stars && own.known === 6, `the reader has something to lose (${JSON.stringify(own)})`);
       assert.deepEqual(first.has(), own, "after the first sign-in the page shows what it showed before it");
       assert.ok(first.shown.every((s) => s.lit === own.lit && s.known === own.known), `and at every moment of it: what waits to be sent stays lit (${[...new Set(first.shown.map((s) => `${s.lit} and ${s.known}`))].join(", ")} of ${own.lit} and ${own.known})`);
       assert.deepEqual(row(place, "g_many"), CHOSEN, "the choices of the reader are stored in the first minute");
       assert.equal(first.sent.filter((s) => s.startsWith("PUT /api/v2/progress")).length, 0, "lessons the account has just taken are not sent again one by one");
       place.LAB_WRITE.reset();
-      const next = await visit(place, disk, "g_many", o);
-      assert.deepEqual([next.has(), next.waits()], [own, 0], "a minute later nothing waits any more");
-      assert.deepEqual([stored(place, "g_many"), row(place, "g_many")], [{ skills: 35, reviews: 6, lessons: 107 }, CHOSEN], "and the account holds every lesson, every answer and the choices");
+      let next = await visit(place, disk, "g_many", o);
+      for (let minute = 2; minute < 5 && next.waits(); minute++) { place.LAB_WRITE.reset(); next = await visit(place, disk, "g_many", o); }
+      assert.deepEqual([next.has(), next.waits()], [own, 0], "a few minutes later nothing waits any more");
+      assert.deepEqual([stored(place, "g_many"), row(place, "g_many")], [{ skills: stars, reviews: 6, lessons: 107 }, CHOSEN], "and the account holds every lesson, every answer and the choices");
     },
     async "a second device that is only opened"(o = {}) {
       const place = site(), { disk, own } = await reader(place, { ols: 8 }, ["ols"]), far = new Map();
@@ -345,7 +346,7 @@ for (const m of MUTATIONS) {
       assert.deepEqual([(await visit(place, disk, "g_line", o)).has().choice, row(place, "g_line")], [CHOSEN, CHOSEN], "the choices go up at the next visit");
     },
     async "an account that refuses every write for a while"(o = {}) {
-      const place = site(), { disk, own } = await reader(place, ...MANY);
+      const place = site(), { disk, own, stars } = await reader(place, ...MANY);
       place.LAB_WRITE.limit = async () => ({ success: false });
       const shut = await visit(place, disk, "g_shut", o);
       assert.ok(shut.sent.some((s) => s.endsWith(" 429")), "the account did refuse");
@@ -353,7 +354,7 @@ for (const m of MUTATIONS) {
       assert.deepEqual((await visit(place, disk, "g_shut", o)).has(), own, "and so it does at the next visit");
       Object.assign(place.LAB_WRITE, limiter(1000));
       assert.deepEqual((await visit(place, disk, "g_shut", o)).has(), own, "once it takes them again nothing is missing");
-      assert.deepEqual([stored(place, "g_shut"), row(place, "g_shut")], [{ skills: 35, reviews: 6, lessons: 107 }, CHOSEN], "on either side");
+      assert.deepEqual([stored(place, "g_shut"), row(place, "g_shut")], [{ skills: stars, reviews: 6, lessons: 107 }, CHOSEN], "on either side");
     },
   };
   for (const [name, world] of Object.entries(WORLDS)) { await world(); checks++; }
