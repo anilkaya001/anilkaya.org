@@ -269,12 +269,12 @@ skills: panel.pooled-bias
 minutes: 4
 level: applied
 
-The sixty restaurants differ enormously in quality, which you cannot see. Each month a lottery decides which of them may offer a discount voucher. You regress guests on the voucher with all 1,440 rows and leave quality out. What does the missing quality do to the slope?
+The sixty restaurants differ enormously in quality, which you cannot see. Each month a lottery decides who may offer a voucher. You regress guests on the voucher and leave quality out. What does that do to the slope?
 
-- [ ] It biases it, because quality matters a great deal and is missing. :: To bias the slope it must also be related to the voucher, and a lottery does not look at quality.
+- [ ] It biases it, because quality matters a great deal. :: To bias the slope it must also be related to the voucher, and a lottery does not look at quality.
 - [ ] Nothing at all, since the lottery takes care of it. :: The centre is safe, but quality stays in the error and widens the interval.
-- [x] It leaves the slope right on average and makes it less certain. :: Quality is unrelated to the voucher, so it only adds noise, and a lot of it.
-- [ ] It pushes it up, because good restaurants have more guests. :: They do, but they did not get the voucher more often.
+- [x] It stays right on average and becomes less certain. :: Quality is unrelated to the voucher, so it only adds noise, and a lot of it.
+- [ ] It pushes it up: good restaurants have more guests. :: They do, but they did not get the voucher more often.
 hint: Two things can go wrong with an estimate: its centre and its spread.
 explain: The size of the unit effects decides the noise. Their relation to $x$ decides the bias. Here there is much of the first and none of the second.
 
@@ -286,6 +286,6 @@ level: applied
 You replace each firm by its twenty-year average and regress average investment on average plant. This regression uses only the variation ___ firms.
 
 lead: Eleven firms, twenty years, and after averaging eleven rows.
-accept: between | across | among | in between
+accept: between | across | among | in between | in-between
 hint: An average has no years left in it.
 explain: All that moved inside a firm was averaged away. What is left compares firms with firms. The regression on departures from the averages is its mirror image: it uses only the variation within them.

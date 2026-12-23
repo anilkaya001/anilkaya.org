@@ -591,10 +591,10 @@ level: advanced
 A paper estimates the memory of growth for 74 countries with a GMM estimator. Which of these are reasons for doubt? Choose every one.
 
 - [x] Hansen's test has $p = 1.000$ with 160 instruments. :: With 74 units J cannot exceed 74, so this p value was certain before the data were seen.
-- [x] The estimate is 0.98, and pooled least squares gives 0.93. :: Pooling already mistakes levels for memory. An estimate above it is out of the bracket.
-- [ ] Neighbouring residuals of the changes are negatively correlated. :: They share a shock, once with a plus and once with a minus. It has to be so.
+- [x] The estimate is 0.98, and pooling gives 0.93. :: Pooling already mistakes levels for memory. An estimate above it is out of the bracket.
+- [ ] Neighbouring residuals have a negative correlation. :: They share a shock, once with a plus and once with a minus. It has to be so.
 - [x] Residuals two years apart are clearly correlated. :: Then shocks carry over, and the older levels know about them.
-- [ ] The fixed-effects slope is lower than the estimate. :: That is what Nickell's bias does. It is expected.
+- [ ] The fixed-effects slope is lower. :: That is what Nickell's bias does. It is expected.
 hint: Three of the five break something the lessons proved.
 explain: Count the instruments against the units, hold the estimate against the bracket, and look at the residuals at a distance of two. All three checks fit in one line of the table.
 

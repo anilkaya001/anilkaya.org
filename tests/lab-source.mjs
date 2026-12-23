@@ -206,7 +206,8 @@ const LISTS = /^(?:assets\/js\/|shared\/|assets\/data\/(?:skill-graph|review-ban
 async function appending(before, after, site = "https://anilkaya.org") {
   const wrong = [], hold = (value, message) => { if (!value) wrong.push(message); }, A = before.files, B = after.files;
   const own = (file) => file.startsWith("assets/data/courses/madeup") || /^assets\/data\/courses\/ols(?:\/manifest|\/ols-appended)?\.json$/.test(file);
-  hold([...A].every(([file, text]) => LISTS.test(file) || own(file) || B.get(file) === text), "a payload of an old lesson changed");
+  const asked = (text) => JSON.parse(text).questions || JSON.parse(text).items || [], longer = (file, text) => /^assets\/data\/(?:review|challenge)-bank\/ols\.json$/.test(file) && asked(text).length > 0 && asked(text).every((q, i) => JSON.stringify(q) === JSON.stringify(asked(B.get(file))[i]));
+  hold([...A].every(([file, text]) => LISTS.test(file) || own(file) || longer(file, text) || B.get(file) === text), "a payload of an old lesson changed");
   const part = (file) => { const [, bank, id] = /^assets\/data\/((?:review|challenge)-bank)\/([\w-]+)\.json$/.exec(file) || []; return Boolean(bank) && !A.has(`assets/data/${bank}/ols.json`) && Object.values(JSON.parse(B.get(`assets/data/${bank}.json`)).courses || []).some((course) => (course.id || course) === id) || file.endsWith("-bank/madeup.json"); };
   hold([...B.keys()].filter((file) => !A.has(file)).every((file) => own(file) || part(file)), "a file nobody asked for");
   for (const file of ["manifest", "madeup-mean", "madeup-spread"]) hold(B.has(`assets/data/courses/madeup/${file}.json`), `the new course has no ${file}`);

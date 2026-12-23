@@ -700,14 +700,14 @@ skills: panel.common-shocks
 minutes: 4
 level: advanced
 
-Some states ran a campaign against smoking. Packs a month per adult, invented numbers:
+Some states ran a campaign against smoking. Packs a month, invented:
 
 | | Before | After |
 |---|---|---|
 | Other states | 8.0 | 6.0 |
 | Campaign states | 5.0 | 3.5 |
 
-Difference in differences says that the campaign *raised* smoking by 0.5. Suppose instead that one storm hit everybody, each state had its own dose, and there were no levels. What is the effect of the campaign then?
+Difference in differences says that it *raised* smoking by 0.5. Suppose instead one storm, a dose for each state, and no levels. What is the effect then?
 
 answer: -0.25
 tol: 0.02
@@ -738,7 +738,7 @@ skills: panel.common-shocks
 minutes: 6
 level: advanced
 
-Zones with lower taxes opened in some of 96 regions, at different dates. Invented results for unemployment, in points, with errors clustered by region:
+Zones with lower taxes opened in some of 96 regions, at different dates. Invented results for unemployment, in points:
 
 | Model | Effect | Error |
 |---|---|---|
@@ -746,18 +746,15 @@ Zones with lower taxes opened in some of 96 regions, at different dates. Invente
 | 1 storm, own doses | −0.62 | 0.21 |
 | 2 storms | −0.15 | 0.17 |
 | 3 storms | −0.12 | 0.17 |
-| 4 storms | −0.13 | 0.18 |
 
 Which conclusions does the table support? Choose every one.
 
-- [x] Zone regions had other doses of the common shocks than the rest. :: With equal doses the own doses would have changed little.
-- [ ] The effect is −0.62, in the middle of the five answers. :: The answer is still moving there. One storm is too few.
-- [x] Two storms are enough to describe the common shocks here. :: From two on neither the effect nor its error changes much.
-- [ ] Four storms are too many, so the last line must be left out. :: Its answer agrees with the two before it. That is reassuring, and belongs in the table.
+- [x] Zones had other doses of the shocks than the rest. :: With equal doses the own doses would have changed little.
+- [ ] The effect is −0.62, in the middle of the answers. :: The answer is still moving there. One storm is too few.
 - [ ] The zones have no effect on unemployment. :: The interval holds zero. It also holds falls that would matter.
 - [x] A fall of 0.4 points is still possible. :: Two errors of 0.17 on either side of −0.15 reach from −0.49 to 0.19.
 hint: Look for the line from which the answer stops moving. Then look at its error.
-explain: Print all the lines, say where the answer settles, and report the interval you find there. Gobillon and Magnac, who study a French policy of this kind, show that difference in differences is "generically biased" when regions have doses of their own [@gobillon2016].
+explain: From two storms on neither the effect nor its error changes much. Print all the lines, say where the answer settles, and report the interval you find there. Gobillon and Magnac, who study a French policy of this kind, show that difference in differences is "generically biased" when regions have doses of their own [@gobillon2016].
 
 === case | panel-factors-china | China, 1980: one empty row
 skills: panel.matrix-completion, panel.common-shocks

@@ -462,12 +462,12 @@ skills: panel.random-effects
 minutes: 4
 level: advanced
 
-Hospitals are followed for ten years, and some of them belong to the state throughout. You run random effects with the averages of all moving regressors added. Survival is lower by 0.8 points in state hospitals, standard error 0.2. What may you write?
+Hospitals are followed for ten years, some of them owned by the state throughout. Random effects with all averages added find survival 0.8 points lower there, standard error 0.2. What may you write?
 
 - [ ] Belonging to the state lowers survival by 0.8 points. :: Whatever else state hospitals have in common is in this number too.
 - [x] Similar hospitals owned by the state do 0.8 points worse. :: It is a comparison between hospitals of equal usual staff and patients, and that is what the sentence says.
 - [ ] Nothing, because fixed effects cannot estimate it. :: Fixed effects are silent about it. The comparison is still a fact worth printing.
-- [ ] Ownership has no effect, since it drops out within hospitals. :: It drops out because it never moved. That says nothing about its effect.
+- [ ] Ownership has no effect: it drops out within hospitals. :: It drops out because it never moved. That says nothing about its effect.
 hint: Is anything here compared with itself?
 explain: The averages take care of the regressors that move. For a trait that stands still there is only the comparison between units, with everything such a comparison carries.
 

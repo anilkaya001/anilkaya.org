@@ -541,7 +541,7 @@ skills: panel.two-way-clusters
 minutes: 5
 level: advanced
 
-In some years a shock hits all firms, and some of them much harder than others. It is over by the next year. The regressor also has years in which all firms move, and it moves most in the same firms. The years of the one have nothing to do with the years of the other. There are 500 firms and 30 years. Which of these give a sound standard error? Choose every one that does.
+In some years a shock hits all firms, some much harder than others, and is gone a year later. The regressor has years of its own like that, unrelated to these, and moves most in the same firms. There are 500 firms and 30 years. Which standard errors are sound? Choose every one.
 
 - [ ] Clustering by firm. :: It treats firms in the same year as separate. Here both the regressor and the error tie them together.
 - [ ] A dummy for every year, with errors clustered by firm. :: The dummies remove the average of each year. What the same firms feel beyond it still moves together, in both.
