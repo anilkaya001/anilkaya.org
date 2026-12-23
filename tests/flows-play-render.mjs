@@ -35,7 +35,7 @@ function setting({ thin = false, change = () => {}, ...o } = {}) {
   return { card: c, cardX: x, strips: strips(), alerts: feed(thin ? [] : crowd()) };
 }
 const wanted = (w, more = {}) => MODEL.name({ card: w.card, cardX: w.cardX, now: live(), days: DAYS, alerts: w.alerts, odds: Q, gate: smileGate, split: false, hover: true, ...more });
-const FULL = setting({ change: (c) => { c.engine.event = { date: "2026-12-24", confirmed: true, jq: 0.07 }; } }), WANT = wanted(FULL), IDS = WANT.scenes.map((s) => s.id), THIN = setting({ thin: true });
+const FULL = setting({ change: (c) => { c.engine.event = { date: "2026-12-24", confirmed: true, jq: 0.07 }; } }), WANT = wanted(FULL), IDS = WANT.scenes.map((s) => s.id), THIN = setting({ thin: true }), NEAR = setting({ change: (c) => { c.panels.levels.levels = [{ kind: "call_wall", px: 96 }, { kind: "put_wall", px: 94 }]; } });
 const browser = await launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 
 const OPEN = new AsyncLocalStorage(), tidy = (work) => OPEN.run([], async () => { try { return await work(); } finally { for (const c of OPEN.getStore()) await c.close().catch(() => {}); } });
@@ -183,7 +183,7 @@ const STEPS = {
     const after = await w.page.evaluate(() => ({ gone: !document.querySelector(".mn"), back: Boolean(document.activeElement && document.activeElement.hasAttribute("data-minute")) }));
     t(after.gone && after.back, "Escape closes it and gives the focus back");
     const since = w.asked.slice(before).filter((a) => a.startsWith("/api/")).map((a) => a.replace("/api/flows/", ""));
-    t(since.every((a) => ["flowalerts", "relations?t=" + NAME].includes(a) || /^(lk|me|rt|names|bars|odds|now|summary)\b/.test(a)) && since.filter((a) => a === "flowalerts").length === tries, "a story reads one stored row, and the relations at its end: " + since);
+    t(since.every((a) => ["flowalerts", "relations?t=" + NAME].includes(a) || /^(lk|meta|rt|names|bars|odds|now|summary|universe|\/api\/me\/)\b/.test(a)) && since.filter((a) => a === "flowalerts").length === tries, "a story reads one stored row, and the relations at its end: " + since);
     t(!w.errors.length, "no error: " + w.errors.slice(0, 2).join(" "));
     await w.close();
     return bad;
@@ -348,6 +348,7 @@ const STEPS = {
   },
   async late({ patch = {} }) {
     const bad = [], t = (c, m) => { checks++; if (!c) bad.push(m); }, w = await open("desk", { patch, hold: /flows-quant-odds|\/flowalerts/ });
+    await w.page.waitForFunction(() => [...document.scripts].some((q) => /flows-quant-odds/.test(q.src)));
     await w.page.evaluate(() => [...document.querySelectorAll("[data-minute]")].find((b) => b.getClientRects().length).click());
     await w.page.waitForFunction(() => { const d = document.querySelector(".mn"); return d && d.dataset.state === "on"; }, null, { timeout: 45000 }).catch(() => null);
     const ids = await w.page.evaluate(() => window.FlowsUI.minute.state().ids);
@@ -464,7 +465,7 @@ const STEPS = {
   },
   async fit({ patch = {}, few = false }) {
     const bad = [], t = (c, m) => { checks++; if (!c) bad.push(m); };
-    for (const size of few ? ["phone"] : FITS || Object.keys(SIZES)) for (const [who, use] of few || size === "wide" || size === "side" ? [["full", FULL]] : [["full", FULL], ["thin", THIN]]) {
+    for (const size of few ? ["phone"] : FITS || Object.keys(SIZES)) for (const [who, use] of [["full", FULL], ["thin", THIN], ["near", NEAR]].filter(([k]) => k === "full" || (k === "near" ? size === "phone" || size === "desk" : !few && size !== "wide" && size !== "side"))) {
       const w = await open(size, { patch, use });
       await loaded(w.page); await press(w.page, use === FULL ? WHOLE : null);
       await fits(w.page, size, await w.page.evaluate(() => window.FlowsUI.minute.state().ids), t, who);
