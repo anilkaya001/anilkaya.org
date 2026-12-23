@@ -283,6 +283,11 @@ async function wrongFigures() {
   }
 }
 
+async function unhoured(page, what) {
+  const [dot, line, hour] = await page.evaluate(() => [document.querySelector(".day__at").getClientRects().length, getComputedStyle(document.getElementById("dayRows"), "::before").display, document.getElementById("marketBoard").style.getPropertyValue("--now")]);
+  assert.ok(hour === "" && !dot && line === "none", `${what}: the day marks an hour before its clock has one (${dot ? "the dot" : ""} ${line === "none" ? "" : "the line"} ${hour})`);
+}
+
 async function arrival() {
   const { page, close } = await open({ size: [1440, 900], init: () => {
     window.__shifts = []; window.__boxes = [];
@@ -299,6 +304,12 @@ async function arrival() {
   const { state } = await drive(page, ["state"]);
   ok(state.age > 1.6 || state.frames > 4, "the observations have fallen by then");
   await close();
+  const early = { size: [1440, 900], path: "?light=2d", block: new RegExp(`${ROOMS.source}|market-clock`) }, dumb = await open(early);
+  await unhoured(dumb.page, "a day whose clock has not spoken");
+  checks++;
+  await dumb.close();
+  const what = "a mark that stands at midnight and then jumps to its hour";
+  await wrongly({ ...early, css: plant(SHEET, [['.day:not([style*="--now"]) .day__at, .day:not([style*="--now"]) .day__rows::before { content: none; display: none; }', ""]], what) }, what, unhoured, { seek: null });
 }
 
 const spell = async (page, n, ms = 90000) => {
@@ -998,6 +1009,10 @@ async function clear(page, id, what) {
   return Math.max(...found.map((f) => f[1]));
 }
 const PLACES = [[[320, 568], true], [[390, 844], true], [[430, 932], true], [[768, 1024], false], [[1024, 768], false], [[1440, 900], false], ...LOW.slice(1, 4).map((q) => [q, true])];
+async function under(page, idea) {
+  await page.evaluate(async (id) => { const host = document.getElementById("roomIdea"); host.replaceChildren(); host.dataset.ready = "0"; await window.Light.poster(host, id); host.dataset.ready = "1"; }, idea);
+  return clear(page, "roomRead", `the picture of ${idea} at 1024 by 768`);
+}
 async function still3(size, touchy, css = null) { const o = await open({ path: "?light=2d", motion: "reduce", size, touch: touchy, css }); await ready(o.page); return o; }
 async function rooms() {
   const { page, close, asked } = await open({ path: "?light=2d", size: [1440, 900] });
@@ -1037,10 +1052,15 @@ async function rooms() {
   for (const [size, touchy] of PLACES) {
     const { page: at, context } = await still3(size, touchy);
     for (const id of ["roomLab", "roomFlows", "roomRead"]) await all.run(async () => { most = Math.max(most, await clear(at, id, `${id} at ${size.join(" by ")}`)); checks++; });
+    if (size[0] === 1024) for (const idea of await at.evaluate(() => window.Light.ideas.map((q) => q.id))) await all.run(async () => { most = Math.max(most, await under(at, idea)); checks++; });
     await context.close();
   }
   all.end();
   console.log(`  words in the rooms: the most light inside a word's box is ${most.toFixed(2)}`);
+  const leans = await still3([1024, 768], false, plant(SHEET, [["@media (min-width: 768px) and (max-width: 1199.98px) and (min-height: 520px) { .room__idea { left: 44%; } }\n", ""]], "a picture that leans into the words on a tablet"));
+  await clear(leans.page, "roomRead", "today's picture").catch(() => null);
+  await failsWith(() => under(leans.page, "var"), "a picture that leans into the words on a tablet");
+  await leans.context.close();
   const behind = await still3([390, 844], true, plant(SHEET, [["position: relative; inset: auto; flex: 1 1 0; min-height: 420px; margin: -28px calc(-1 * var(--home-x) - 30vw) var(--foot-room);", "inset: 200px -30% var(--foot-room) -30%;"]], "a summit behind the words"));
   await failsWith(() => clear(behind.page, "roomFlows", "planted"), "a summit behind the words");
   await behind.context.close();
