@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 360 236" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="112" y="4.2" width="236.2" height="185.6"/></clipPath>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m112 175.1h236.2"/><path d="m112 159.5h236.2"/><path d="m112 143.9h236.2"/><path d="m112 128.2h236.2"/><path d="m112 112.6h236.2"/><path d="m112 97h236.2"/><path d="m112 81.4h236.2"/><path d="m112 65.8h236.2"/><path d="m112 50.1h236.2"/><path d="m112 34.5h236.2"/><path d="m112 18.9h236.2"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="111.95" y="207.918">0</text><text x="171.006" y="207.918">20</text><text x="230.063" y="207.918">40</text><text x="289.119" y="207.918">60</text><text x="348.175" y="207.918">80</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="348.175" y="226.532">share of the vote, %, and the firm's own slope</text><text x="102.95" y="179.674">Diamond Match</text><text x="102.95" y="164.051">American Steel</text><text x="102.95" y="148.428">Westinghouse</text><text x="102.95" y="132.805">IBM</text><text x="102.95" y="117.182">Goodyear</text><text x="102.95" y="101.559">Chrysler</text><text x="102.95" y="85.936">Union Oil</text><text x="102.95" y="70.313">US Steel</text><text x="102.95" y="54.69">Atlantic Refining</text><text x="102.95" y="39.067">General Electric</text><text x="102.95" y="23.445">General Motors</text></g>
+<g clip-path="url(#a)" style="fill:#8dbbff;fill-opacity:.13"><path d="m112 181.4h0v-12.5h0z"/><path d="m112 165.7h0v-12.5h0z"/><path d="m112 150.1h2v-12.5h-2z"/><path d="m112 134.5h2.3v-12.5h-2.3z"/><path d="m112 118.9h4.5v-12.5h-4.5z"/><path d="m112 103.2h6.4v-12.4h-6.4z"/><path d="m112 87.6h8.3v-12.5h-8.3z"/><path d="m112 72h12.8v-12.5h-12.8z"/><path d="m112 56.4h19.1v-12.5h-19.1z"/><path d="m112 40.8h32.7v-12.5h-32.7z"/><path d="m112 25.1h206.7v-12.5h-206.7z"/></g>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:7" d="m112 181.4v-12.5"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:1.8" d="m112 181.4v-12.5"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:7" d="m112 165.7v-12.5"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:1.8" d="m112 165.7v-12.5"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:7" d="m114 150.1v-12.5"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:1.8" d="m114 150.1v-12.5"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:7" d="m114.3 134.5v-12.5"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:1.8" d="m114.3 134.5v-12.5"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:7" d="m116.5 118.9v-12.5"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:1.8" d="m116.5 118.9v-12.5"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:7" d="m118.4 103.2v-12.4"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:1.8" d="m118.4 103.2v-12.4"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:7" d="m120.3 87.6v-12.5"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:1.8" d="m120.3 87.6v-12.5"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:7" d="m124.8 72v-12.5"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:1.8" d="m124.8 72v-12.5"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:7" d="m131.1 56.4v-12.5"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:1.8" d="m131.1 56.4v-12.5"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:7" d="m144.7 40.8v-12.5"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:1.8" d="m144.7 40.8v-12.5"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:7" d="m318.7 25.1v-12.5"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:1.8" d="m318.7 25.1v-12.5"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m112 189.8h236.2"/>
+<g style="fill:#9aa1b0;font-size:12px"><text x="114.908" y="178.426">0.44</text><text x="114.946" y="162.803">0.05</text><text x="116.922" y="147.18">0.23</text><text x="117.271" y="131.557">0.49</text><text x="119.475" y="115.934">0.12</text><text x="121.357" y="100.311">0.35</text><text x="123.253" y="84.688">0.12</text><text x="127.726" y="69.065">0.44</text><text x="134.048" y="53.443">0.06</text><text x="147.611" y="37.82">0.16</text><text x="321.696" y="22.197">0.45</text></g>
+</svg>

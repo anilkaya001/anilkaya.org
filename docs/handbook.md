@@ -223,19 +223,19 @@ The file map is `docs/file-map.md` (one line per module) and `docs/index.md` (ev
 
 <!-- gen:courses -->
 `window.TOPIC_META` in the lightweight `course-catalog.js` holds 13 courses
-(595 stages in all; `tests/lab-source.mjs` holds the first 365 where they are, and
+(626 stages in all; `tests/lab-source.mjs` holds the first 365 where they are, and
 every other count is a floor):
 
 ```text
-ols 53 · iv2sls 64 · did 63 · var 30 · panel 30 · logit 65 · gmm 33
+ols 53 · iv2sls 64 · did 63 · var 30 · panel 61 · logit 65 · gmm 33
 foundations 52 · mle 55 · forecast 32 · coint 32 · financial 32 · design 54
 ```
 
 Courses by module count, each module owning ordered stages: 4 modules: `var`,
-`panel`, `gmm`; 5 modules: `forecast`, `coint`, `financial`, `design`; 7
-modules: `ols`, `iv2sls`, `did`, `logit`, `foundations`, `mle`.
-The generated review bank holds 172 items, the skill graph 129 skills,
-the challenge bank 387 variants, and `LEARNING_PATHS` 5 guided paths.
+`gmm`; 5 modules: `forecast`, `coint`, `financial`, `design`; 7 modules: `ols`,
+`iv2sls`, `did`, `panel`, `logit`, `foundations`, `mle`.
+The generated review bank holds 181 items, the skill graph 135 skills,
+the challenge bank 405 variants, and `LEARNING_PATHS` 5 guided paths.
 <!-- /gen:courses -->
 A lesson is text, `courses/<course>/<NN>-<module>.md`, and everything a page
 loads from it is generated. `docs/lab-press.md` states the format, the three
@@ -1492,7 +1492,7 @@ string and run fine, and a suite can need a server without naming it. Each
 entry below was run and timed.
 
 <!-- gen:suites-local -->
-`tests/suites/` registers 522 suites: 421 that need only Node (N), 90 that also
+`tests/suites/` registers 523 suites: 422 that need only Node (N), 90 that also
 need Playwright's Chromium (C) and 11 that boot workerd (W). The class is derived from
 each suite's import closure, so this list cannot drift from it. A name is the
 `test:<name>` script in `tests/package.json`: run one with `npm run test:<name>` or
@@ -1507,106 +1507,106 @@ docs                      film-coint                film-design               fi
 film-did-hands            film-financial            film-forecast             film-foundations
 film-foundations-hands    film-gmm                  film-iv2sls               film-iv2sls-hands
 film-logit                film-logit-hands          film-mle                  film-mle-hands
-film-ols                  film-ols-hands            film-panel                film-site
-film-var                  fixture-guard             flows                     flows-about-art
-flows-ahead               flows-ai-broker           flows-ai-meter            flows-ai-salvage
-flows-alert-grid          flows-alerts              flows-alone               flows-analogue
-flows-ask                 flows-ask-chance          flows-ask-follow          flows-ask-read
-flows-ask-steps           flows-ask-tools           flows-ask-views           flows-atlas
-flows-attrib              flows-bar-render-a        flows-bar-render-b        flows-bar-render-c
-flows-bar-render-d        flows-bar-render-e        flows-bar-render-f        flows-bar-row-render-a
-flows-bar-row-render-b    flows-bars                flows-bars-chart          flows-bars-ind
-flows-basis               flows-bench               flows-boards              flows-boards-render
-flows-book-doc            flows-book-face           flows-book-parse          flows-book-sim
-flows-book-value          flows-brief               flows-calendar            flows-calibration
-flows-cap-tide            flows-card-pack           flows-chain-panels        flows-changes
-flows-closes              flows-codes               flows-contracts           flows-conviction
-flows-copy-lint           flows-coverage            flows-curve               flows-curve-nightly
-flows-curve-readers       flows-d1-budget           flows-data-fixes          flows-day-story
-flows-days-render         flows-decide              flows-decisions-closed    flows-deepen
-flows-defer-render        flows-define              flows-desk-audit          flows-desk-calls
-flows-desk-sc             flows-dispatch-check      flows-dispersion          flows-door
-flows-door-v2             flows-dossier             flows-dossier-reads       flows-dupire
-flows-early-render        flows-engine-budget       flows-er-leaves           flows-er-nightly
-flows-er-route            flows-er-rt               flows-er-switch           flows-essvi
-flows-events              flows-events-render       flows-evt                 flows-exercise
-flows-fact-ids            flows-fall-day            flows-fall-debrief        flows-fall-note
-flows-fall-out            flows-feed-catalog        flows-feed-spec-refresh   flows-field-layout
-flows-field-map           flows-field-model         flows-field-read          flows-field-render
-flows-field-render-b      flows-field-render-c      flows-field-render-d      flows-field-render-e
-flows-film                flows-fin-render          flows-floor-funds         flows-floor-funds-live
-flows-flow-below-render   flows-flow-registry       flows-flowlab             flows-flowlab-nightly
-flows-flowlab-onescreen   flows-flowlab-render      flows-focus-ring-render   flows-focus-ring-sweep
-flows-forward             flows-forward-lab         flows-freshness           flows-g2
-flows-garch               flows-gate                flows-gate-render         flows-glass-render
-flows-guard-lexicon       flows-headline-mark       flows-home-below-render   flows-home-bento-render
-flows-home-net-render     flows-home-news-render    flows-home-onescreen      flows-home-reporting-render
-flows-horizon             flows-horizon-lint        flows-identity            flows-judge
-flows-judge-client        flows-judge-render        flows-judge-render-b      flows-judge-render-c
-flows-judge-worker        flows-lab-scene           flows-lean                flows-ledger
-flows-ledger-book         flows-ledger-live         flows-ledger-live-plants-a flows-ledger-live-plants-b
-flows-ledger-live-render  flows-ledger-live-render-b flows-legs                flows-light
-flows-live                flows-lsv                 flows-lux                 flows-lux-home
-flows-lux-home-render     flows-lux-home-render-b   flows-lux-home-render-c   flows-lux-name
-flows-lux-name-render     flows-lux-table           flows-macro               flows-macro-render
-flows-market              flows-market-art          flows-market-choice       flows-market-dossier
-flows-market-read-render  flows-market-read-render-b flows-market-reading      flows-market-render
-flows-market-views        flows-market-year         flows-member-export       flows-member-mutants
-flows-member-onescreen    flows-member-render       flows-member-shell        flows-member-since
-flows-member-state        flows-member-worker       flows-meter-worker        flows-mint
-flows-minute              flows-minute-render       flows-moves-own-render    flows-moves-render
-flows-moves-render-b      flows-moves-render-c      flows-moves-sig           flows-names-render
-flows-net-map-render      flows-neuron              flows-neuron-night        flows-neuron-now
-flows-neuron-screen       flows-news                flows-night-render        flows-nn-render
-flows-now-render          flows-odds                flows-odds-draw           flows-odds-draw-b
-flows-odds-log            flows-odds-render         flows-odds-render-b       flows-optics
-flows-oracle              flows-oracle-core         flows-oracle-fall-render  flows-oracle-home-render
-flows-oracle-live         flows-oracle-render       flows-oracle-restore-render flows-overlay
-flows-payload-shape       flows-payoffs             flows-permits             flows-pipeline-chaos
-flows-pipeline-mutants    flows-plain-names         flows-plan-facts          flows-play
-flows-play-render-a       flows-play-render-b       flows-play-render-c       flows-play-render-d
-flows-political           flows-political-render    flows-political-trail     flows-popout-render
-flows-pos-leaves          flows-pos-nightly         flows-pos-plan            flows-pos-render
-flows-pos-route           flows-pos-switch          flows-positioning         flows-preclose
-flows-premium-rank        flows-private-render      flows-probe               flows-public
-flows-pulse               flows-push                flows-quant               flows-quant-audit
-flows-quant-card          flows-quant-qp            flows-quant-view          flows-reaction
-flows-read-failures       flows-readers             flows-reading             flows-reading-slots
-flows-reading-terminal    flows-reading-truth       flows-reading-worker      flows-reads
-flows-ready               flows-rebuild             flows-record              flows-registry-contract
-flows-relations           flows-release             flows-reports             flows-rotation
-flows-rotation-flow       flows-rotation-render     flows-round               flows-rt
-flows-rt-fall             flows-rt-gamma            flows-rt-netflow          flows-rt-prints
-flows-scores              flows-screen              flows-screen-night        flows-screen-page-a
-flows-screen-page-b       flows-screen-page-c       flows-screen-query        flows-screen-source
-flows-second-read         flows-sfc                 flows-sfc-render          flows-sfc-route
-flows-sfc-view            flows-sheets              flows-sheets-render       flows-sides
-flows-sign                flows-sky                 flows-smile-floor         flows-snow
-flows-snow-render         flows-speculate           flows-standing            flows-standing-page-render
-flows-standing-render     flows-starts              flows-stats               flows-stock
-flows-strategy-render-a   flows-strategy-render-b   flows-strategy-render-c   flows-sweep
-flows-tape-stats          flows-targets             flows-tide-daily          flows-tide-later-render
-flows-time                flows-transport           flows-truth               flows-universe
-flows-unusual             flows-variation           flows-vendor-budget       flows-vendor-extras
-flows-verdict             flows-view-kit            flows-view-render-a       flows-view-render-b
-flows-view-render-c       flows-view-render-d       flows-vol                 flows-voldesk
-flows-volmap              flows-warnings            flows-weight              flows-whiskers-render
-flows-why-render          flows-write-batch         flows-ws-probe            lab-arrive-render
-lab-bench                 lab-bench-render          lab-first                 lab-first-render
-lab-home-render           lab-press-render          lab-sky                   lab-source
-lab-write                 launch-readiness          light                     light-render
-light-render-planted      look                      mark                      markets
-mastery                   math-browser              math-darkpool             math-dealer
-math-duplicates           math-flow                 math-format               math-print
-math-short                math-sigma                math-site                 math-time
-math-units                math-vol                  pipeline                  quiz-art
-quiz-render               route-matrix              server-ai                 server-book
-server-desk               server-desk-sc            server-field              server-flowlab
-server-identity           server-ingest             server-judge              server-kernel
-server-log                server-macro              server-market-read        server-odds
-server-ops                server-oracle             server-pages              server-quotes
-server-router             server-rt                 server-voldesk            site-walk-render
-staging
+film-ols                  film-ols-hands            film-panel                film-panel-hands
+film-site                 film-var                  fixture-guard             flows
+flows-about-art           flows-ahead               flows-ai-broker           flows-ai-meter
+flows-ai-salvage          flows-alert-grid          flows-alerts              flows-alone
+flows-analogue            flows-ask                 flows-ask-chance          flows-ask-follow
+flows-ask-read            flows-ask-steps           flows-ask-tools           flows-ask-views
+flows-atlas               flows-attrib              flows-bar-render-a        flows-bar-render-b
+flows-bar-render-c        flows-bar-render-d        flows-bar-render-e        flows-bar-render-f
+flows-bar-row-render-a    flows-bar-row-render-b    flows-bars                flows-bars-chart
+flows-bars-ind            flows-basis               flows-bench               flows-boards
+flows-boards-render       flows-book-doc            flows-book-face           flows-book-parse
+flows-book-sim            flows-book-value          flows-brief               flows-calendar
+flows-calibration         flows-cap-tide            flows-card-pack           flows-chain-panels
+flows-changes             flows-closes              flows-codes               flows-contracts
+flows-conviction          flows-copy-lint           flows-coverage            flows-curve
+flows-curve-nightly       flows-curve-readers       flows-d1-budget           flows-data-fixes
+flows-day-story           flows-days-render         flows-decide              flows-decisions-closed
+flows-deepen              flows-defer-render        flows-define              flows-desk-audit
+flows-desk-calls          flows-desk-sc             flows-dispatch-check      flows-dispersion
+flows-door                flows-door-v2             flows-dossier             flows-dossier-reads
+flows-dupire              flows-early-render        flows-engine-budget       flows-er-leaves
+flows-er-nightly          flows-er-route            flows-er-rt               flows-er-switch
+flows-essvi               flows-events              flows-events-render       flows-evt
+flows-exercise            flows-fact-ids            flows-fall-day            flows-fall-debrief
+flows-fall-note           flows-fall-out            flows-feed-catalog        flows-feed-spec-refresh
+flows-field-layout        flows-field-map           flows-field-model         flows-field-read
+flows-field-render        flows-field-render-b      flows-field-render-c      flows-field-render-d
+flows-field-render-e      flows-film                flows-fin-render          flows-floor-funds
+flows-floor-funds-live    flows-flow-below-render   flows-flow-registry       flows-flowlab
+flows-flowlab-nightly     flows-flowlab-onescreen   flows-flowlab-render      flows-focus-ring-render
+flows-focus-ring-sweep    flows-forward             flows-forward-lab         flows-freshness
+flows-g2                  flows-garch               flows-gate                flows-gate-render
+flows-glass-render        flows-guard-lexicon       flows-headline-mark       flows-home-below-render
+flows-home-bento-render   flows-home-net-render     flows-home-news-render    flows-home-onescreen
+flows-home-reporting-render flows-horizon             flows-horizon-lint        flows-identity
+flows-judge               flows-judge-client        flows-judge-render        flows-judge-render-b
+flows-judge-render-c      flows-judge-worker        flows-lab-scene           flows-lean
+flows-ledger              flows-ledger-book         flows-ledger-live         flows-ledger-live-plants-a
+flows-ledger-live-plants-b flows-ledger-live-render  flows-ledger-live-render-b flows-legs
+flows-light               flows-live                flows-lsv                 flows-lux
+flows-lux-home            flows-lux-home-render     flows-lux-home-render-b   flows-lux-home-render-c
+flows-lux-name            flows-lux-name-render     flows-lux-table           flows-macro
+flows-macro-render        flows-market              flows-market-art          flows-market-choice
+flows-market-dossier      flows-market-read-render  flows-market-read-render-b flows-market-reading
+flows-market-render       flows-market-views        flows-market-year         flows-member-export
+flows-member-mutants      flows-member-onescreen    flows-member-render       flows-member-shell
+flows-member-since        flows-member-state        flows-member-worker       flows-meter-worker
+flows-mint                flows-minute              flows-minute-render       flows-moves-own-render
+flows-moves-render        flows-moves-render-b      flows-moves-render-c      flows-moves-sig
+flows-names-render        flows-net-map-render      flows-neuron              flows-neuron-night
+flows-neuron-now          flows-neuron-screen       flows-news                flows-night-render
+flows-nn-render           flows-now-render          flows-odds                flows-odds-draw
+flows-odds-draw-b         flows-odds-log            flows-odds-render         flows-odds-render-b
+flows-optics              flows-oracle              flows-oracle-core         flows-oracle-fall-render
+flows-oracle-home-render  flows-oracle-live         flows-oracle-render       flows-oracle-restore-render
+flows-overlay             flows-payload-shape       flows-payoffs             flows-permits
+flows-pipeline-chaos      flows-pipeline-mutants    flows-plain-names         flows-plan-facts
+flows-play                flows-play-render-a       flows-play-render-b       flows-play-render-c
+flows-play-render-d       flows-political           flows-political-render    flows-political-trail
+flows-popout-render       flows-pos-leaves          flows-pos-nightly         flows-pos-plan
+flows-pos-render          flows-pos-route           flows-pos-switch          flows-positioning
+flows-preclose            flows-premium-rank        flows-private-render      flows-probe
+flows-public              flows-pulse               flows-push                flows-quant
+flows-quant-audit         flows-quant-card          flows-quant-qp            flows-quant-view
+flows-reaction            flows-read-failures       flows-readers             flows-reading
+flows-reading-slots       flows-reading-terminal    flows-reading-truth       flows-reading-worker
+flows-reads               flows-ready               flows-rebuild             flows-record
+flows-registry-contract   flows-relations           flows-release             flows-reports
+flows-rotation            flows-rotation-flow       flows-rotation-render     flows-round
+flows-rt                  flows-rt-fall             flows-rt-gamma            flows-rt-netflow
+flows-rt-prints           flows-scores              flows-screen              flows-screen-night
+flows-screen-page-a       flows-screen-page-b       flows-screen-page-c       flows-screen-query
+flows-screen-source       flows-second-read         flows-sfc                 flows-sfc-render
+flows-sfc-route           flows-sfc-view            flows-sheets              flows-sheets-render
+flows-sides               flows-sign                flows-sky                 flows-smile-floor
+flows-snow                flows-snow-render         flows-speculate           flows-standing
+flows-standing-page-render flows-standing-render     flows-starts              flows-stats
+flows-stock               flows-strategy-render-a   flows-strategy-render-b   flows-strategy-render-c
+flows-sweep               flows-tape-stats          flows-targets             flows-tide-daily
+flows-tide-later-render   flows-time                flows-transport           flows-truth
+flows-universe            flows-unusual             flows-variation           flows-vendor-budget
+flows-vendor-extras       flows-verdict             flows-view-kit            flows-view-render-a
+flows-view-render-b       flows-view-render-c       flows-view-render-d       flows-vol
+flows-voldesk             flows-volmap              flows-warnings            flows-weight
+flows-whiskers-render     flows-why-render          flows-write-batch         flows-ws-probe
+lab-arrive-render         lab-bench                 lab-bench-render          lab-first
+lab-first-render          lab-home-render           lab-press-render          lab-sky
+lab-source                lab-write                 launch-readiness          light
+light-render              light-render-planted      look                      mark
+markets                   mastery                   math-browser              math-darkpool
+math-dealer               math-duplicates           math-flow                 math-format
+math-print                math-short                math-sigma                math-site
+math-time                 math-units                math-vol                  pipeline
+quiz-art                  quiz-render               route-matrix              server-ai
+server-book               server-desk               server-desk-sc            server-field
+server-flowlab            server-identity           server-ingest             server-judge
+server-kernel             server-log                server-macro              server-market-read
+server-odds               server-ops                server-oracle             server-pages
+server-quotes             server-router             server-rt                 server-voldesk
+site-walk-render          staging
 ```
 
 Confirmed to run with no server but with Chromium (C; set `PLAYWRIGHT_BROWSERS_PATH`):

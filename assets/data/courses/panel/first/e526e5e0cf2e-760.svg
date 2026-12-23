@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 760 468.67" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="112" y="4.2" width="636.2" height="418.3"/></clipPath>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m112 389.4h636.2"/><path d="m112 354.2h636.2"/><path d="m112 319h636.2"/><path d="m112 283.7h636.2"/><path d="m112 248.5h636.2"/><path d="m112 213.3h636.2"/><path d="m112 178.1h636.2"/><path d="m112 142.9h636.2"/><path d="m112 107.7h636.2"/><path d="m112 72.5h636.2"/><path d="m112 37.3h636.2"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="111.95" y="440.585">0</text><text x="191.478" y="440.585">10</text><text x="271.006" y="440.585">20</text><text x="350.534" y="440.585">30</text><text x="430.063" y="440.585">40</text><text x="509.591" y="440.585">50</text><text x="589.119" y="440.585">60</text><text x="668.647" y="440.585">70</text><text x="748.175" y="440.585">80</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="748.175" y="459.199">share of the vote, %, and the firm's own slope</text><text x="102.95" y="393.931">Diamond Match</text><text x="102.95" y="358.723">American Steel</text><text x="102.95" y="323.515">Westinghouse</text><text x="102.95" y="288.308">IBM</text><text x="102.95" y="253.1">Goodyear</text><text x="102.95" y="217.892">Chrysler</text><text x="102.95" y="182.685">Union Oil</text><text x="102.95" y="147.477">US Steel</text><text x="102.95" y="112.27">Atlantic Refining</text><text x="102.95" y="77.062">General Electric</text><text x="102.95" y="41.854">General Motors</text></g>
+<g clip-path="url(#a)" style="fill:#8dbbff;fill-opacity:.13"><path d="m112 403.5h0v-28.2h0z"/><path d="m112 368.2h.1v-28.1h-.1z"/><path d="m112 333h5.4v-28.1h-5.4z"/><path d="m112 297.8h6.3v-28.1h-6.3z"/><path d="m112 262.6h12.3v-28.1h-12.3z"/><path d="m112 227.4h17.3v-28.1h-17.3z"/><path d="m112 192.2h22.4v-28.2h-22.4z"/><path d="m112 157h34.5v-28.2h-34.5z"/><path d="m112 121.8h51.5v-28.2h-51.5z"/><path d="m112 86.6h88v-28.2h-88z"/><path d="m112 51.4h556.9v-28.2h-556.9z"/></g>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#8dbbff;stroke-width:15" d="m112 403.5v-28.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:8" d="m112 403.5v-28.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2.4" d="m112 403.5v-28.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#8dbbff;stroke-width:15" d="m112.1 368.2v-28.1"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:8" d="m112.1 368.2v-28.1"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2.4" d="m112.1 368.2v-28.1"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#8dbbff;stroke-width:15" d="m117.4 333v-28.1"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:8" d="m117.4 333v-28.1"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2.4" d="m117.4 333v-28.1"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#8dbbff;stroke-width:15" d="m118.3 297.8v-28.1"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:8" d="m118.3 297.8v-28.1"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2.4" d="m118.3 297.8v-28.1"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#8dbbff;stroke-width:15" d="m124.3 262.6v-28.1"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:8" d="m124.3 262.6v-28.1"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2.4" d="m124.3 262.6v-28.1"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#8dbbff;stroke-width:15" d="m129.3 227.4v-28.1"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:8" d="m129.3 227.4v-28.1"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2.4" d="m129.3 227.4v-28.1"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#8dbbff;stroke-width:15" d="m134.4 192.2v-28.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:8" d="m134.4 192.2v-28.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2.4" d="m134.4 192.2v-28.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#8dbbff;stroke-width:15" d="m146.5 157v-28.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:8" d="m146.5 157v-28.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2.4" d="m146.5 157v-28.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#8dbbff;stroke-width:15" d="m163.5 121.8v-28.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:8" d="m163.5 121.8v-28.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2.4" d="m163.5 121.8v-28.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#8dbbff;stroke-width:15" d="m200 86.6v-28.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:8" d="m200 86.6v-28.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2.4" d="m200 86.6v-28.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.05;stroke:#8dbbff;stroke-width:15" d="m668.9 51.4v-28.2"/>
+<path clip-path="url(#a)" style="fill:none;opacity:.12;stroke:#8dbbff;stroke-width:8" d="m668.9 51.4v-28.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2.4" d="m668.9 51.4v-28.2"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m112 422.5h636.2"/>
+<g style="fill:#9aa1b0;font-size:12px"><text x="119.917" y="392.683">0.44</text><text x="120.018" y="357.475">0.05</text><text x="125.34" y="322.267">0.23</text><text x="126.282" y="287.06">0.49</text><text x="132.218" y="251.852">0.12</text><text x="137.286" y="216.645">0.35</text><text x="142.392" y="181.437">0.12</text><text x="154.438" y="146.229">0.44</text><text x="171.466" y="111.022">0.06</text><text x="207.996" y="75.814">0.16</text><text x="676.859" y="40.606">0.45</text></g>
+</svg>
