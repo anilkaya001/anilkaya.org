@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { WORK_ROW_CEILING } from "../server/work-views.js";
 import { FLOWS_COOKIE, sessionEpoch, signFlowsSession } from "../shared/flows-auth.js";
 import { FIXTURE_ROSTER } from "./lib/fixture-roster.mjs";
 import * as W from "../shared/flows-live-worker.js";
@@ -859,6 +860,9 @@ const PRAGMA_RE = /^PRAGMA table_info\(flows_(clock|ledger)\)/;
     ["/api/flows/ask", 9 + 1 + LEDGER_ROW_CEILING, { tools: true, init: ASK({ question: "explain this", page: "ledger", view: "flow" }) }],
     ["/api/flows/headlines", HEADLINES_ROW_CEILING, { judged: true }], ["/api/flows/headlines?t=NVDA", HEADLINES_NAME_ROW_CEILING, { judged: true }],
     ["/api/flows/news", 3, { judged: true }], ["/api/flows/card?t=NVDA", 3, { judged: true }],
+    ["/api/flows/views", 10, { owner: true, init: ASK({ panes: ["TIDE", "SECT", "MOVES", "FLAG", "NVDA.PRICE", "NVDA.GEX"] }) }],
+    ["/api/flows/views", WORK_ROW_CEILING + 2, { owner: true, init: ASK({ panes: ["LEDG", "BULL", "BEAR", "ECON", "EARN", "RATES", "CROSS", "RANK.RICH", "VS.NVDA.AMD.LITE.MU", "NVDA.ODDS", "NVDA.PEERS", "NVDA.FDA"] }) }],
+    ["/api/flows/layout", 12, { owner: true, init: ASK({ text: "NVDA into earnings" }) }],
     ["/api/flows/live?t=NVDA", 2, { vendor: true }],
     ["/api/flows/chain?t=NVDA", 3, { vendor: true, status: 404 }],
     ["/api/flows/strategy?t=NVDA", 3, { vendor: true, status: 502 }],

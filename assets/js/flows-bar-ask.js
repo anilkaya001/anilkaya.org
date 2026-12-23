@@ -125,11 +125,13 @@
     return out.slice(0, 3);
   }
 
+  const KEPT = /^[A-Z][A-Za-z0-9:.*+_$-]{1,511}$/;
+
   function voice(b) {
-    const lead = b.stop && b.stop.say ? [b.stop.say] : headline(), list = ways(), R = window.FlowsUI.barRow, near = R && !b.stop ? R.nearest() : null;
+    const lead = b.stop && b.stop.say ? [b.stop.say] : headline(), list = ways(), R = window.FlowsUI.barRow, near = R && !b.stop ? R.nearest() : null, kept = typeof b.work === "string" && KEPT.test(b.work) && S.cards.length ? b.work : null;
     speak(lead[0] ? lead : [S.cards.length ? "" : "Nothing in that question matches what the site stores."], S.second);
-    doors.hidden = !list.length && !near && !(b.stop && b.stop.fund);
-    doors.replaceChildren(...(b.stop && b.stop.fund ? [h("button", { type: "button", onclick: () => instead(b.stop) }, "Ask in " + b.stop.fund + " dollars")] : []), ...(near ? [h("button", { type: "button", onclick: () => near.take() }, "Read it for " + F.day(near.day))] : []), ...list.map((x) => h("a", { href: x.href }, h("span", null, x.title), h("span", { class: "qb-key" }, x.code))));
+    doors.hidden = !list.length && !near && !kept && !(b.stop && b.stop.fund);
+    doors.replaceChildren(...(b.stop && b.stop.fund ? [h("button", { type: "button", onclick: () => instead(b.stop) }, "Ask in " + b.stop.fund + " dollars")] : []), ...(near ? [h("button", { type: "button", onclick: () => near.take() }, "Read it for " + F.day(near.day))] : []), ...list.map((x) => h("a", { href: x.href }, h("span", null, x.title), h("span", { class: "qb-key" }, x.code))), ...(kept ? [h("a", { href: "/flows/work/#w=" + kept }, h("span", null, "Keep as a workspace"), h("span", { class: "qb-key" }, "WORK"))] : []));
   }
 
   function instead(stop) {

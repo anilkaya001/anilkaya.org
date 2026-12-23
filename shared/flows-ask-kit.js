@@ -4,7 +4,7 @@ export const VIEW = Object.freeze({
   v: 1, flagged: 72, moves: 34, rank: 34, perDay: 9, reportDays: 5, partners: 8, members: 24, closes: 126, pair: 63, curve: 41, cdf: 61, bins: 32, names: 4, macro: 12, fda: 8, drugs: 20, sectors: 13, strikes: 21, year: 252, moveMost: 63, moves1: Object.freeze([1, 5, 10, 21]),
 });
 
-export const VIEW_KINDS = Object.freeze(["flagged", "moves", "screen", "reports", "partners", "ledger", "events", "name", "smile", "gamma", "odds", "compare", "vol", "tide", "sectors", "contract", "define", "move", "pair"]);
+export const VIEW_KINDS = Object.freeze(["flagged", "moves", "screen", "reports", "partners", "ledger", "events", "name", "smile", "gamma", "odds", "compare", "vol", "tide", "sectors", "contract", "define", "move", "pair", "rates", "cross"]);
 
 const measure = (label, unit, say, more) => Object.freeze({ label, unit, say, high: "Highest", low: "Lowest", dp: 1, signed: false, dir: false, ...more });
 
@@ -44,6 +44,16 @@ export const money = (v, plus = false) => formatScaled(v, compactDp, "$", plus);
 export const pct = (v, dp = 1, plus = false) => formatFixed(v, { dp, shift: 2, suffix: "%", plus });
 export const points = (v, dp = 1, plus = false) => formatFixed(v, { dp, shift: 2, plus });
 export const price = (v) => formatFixed(v, { dp: 2 });
+export const priceLive = (t, px, chg, more = "") => t + " is at " + price(px) + (fin(chg) === null ? "" : ", " + pct(chg, 2, true) + " on the day") + more + ".";
+export const typicalOf = (chg, sig) => (sig > 0 && fin(chg) !== null && chg > -1 ? Math.log(1 + chg) / sig : null);
+export const typicalNote = (z) => (fin(z) === null ? null : formatFixed(Math.abs(z), { dp: 1 }) + " typical days");
+export const flipNote = (flip, px) => (fin(flip) === null || !(px > 0) ? null : pct(flip / px - 1, 1, true) + " from the price");
+export const spanNote = (lo, hi) => price(lo) + " to " + price(hi);
+const PROPER = Object.freeze([["s&p", "S&P"], ["nasdaq", "Nasdaq"], ["russell", "Russell"], ["bitcoin", "Bitcoin"]]);
+export function largestMove(rows, live) {
+  const top = rows.filter((r) => fin(r.chg) !== null).reduce((b, r) => (!b || Math.abs(r.chg) > Math.abs(b.chg) ? r : b), null);
+  return top && "The largest daily change " + (live && top.t ? "is " : "was ") + PROPER.reduce((x, [a, b]) => x.replace(a, b), top.name.toLowerCase()) + ", " + pct(top.chg, 2, true) + " on " + shortDay(top.d) + ".";
+}
 export const strikeOf = (k) => formatFixed(k, { dp: Number.isInteger(k) ? 0 : 2 });
 export const count = (n, one, many = one + "s") => n + " " + (n === 1 ? one : many);
 export const capital = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);

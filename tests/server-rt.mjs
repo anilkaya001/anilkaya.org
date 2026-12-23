@@ -116,7 +116,7 @@ ok(compared >= 5000 && reached >= 3000, `every path, query, method, environment,
 {
   const w = workerSource();
   const text = moduleSource("worker.js");
-  expect(w, /\}\s*\}\),\s*flowsRtRows\(\{ serveRt: rtServe \}\)\);/, { min: 1, max: 1, why: "the Worker's one table takes the rail family after the pages" });
+  expect(w, /flowsPageRows\(\{[^;]*?\bvoldeskOn \}\),\s*flowsRtRows\(\{ serveRt: rtServe \}\)\);/, { min: 1, max: 1, why: "the Worker's one table takes the rail family after the pages" });
   expect(text, /\bserveRt\(/, { min: 1, max: 1, why: "the Worker names the rail's handler in one call, bound once" });
   expect(text, /const rtServe = \(request, env, url\) => serveRt\(request, env, url, \{ json, HttpError, requireSameOrigin, getSession: \(\) => currentFlowsUser\(request, env\) \}\);/, { min: 1, max: 1, why: "with the helpers the chain's branch had" });
   expect(text, /if \(path\.startsWith\("\/api\/rt\/"\)\) \{\s*return rtServe\(request, env, url\);\s*\}/, { min: 1, max: 1, why: "the prefix branch stays in the chain for every path that is not a row, so an unknown /api/rt/ path is still the kill switch's 404 or a JSON not_found" });

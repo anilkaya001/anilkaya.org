@@ -5,6 +5,9 @@ export const PHONE = 600;
 export const PHONE_HELD = Object.freeze(["login", "refused", "notfound", "overview", "waterfall", "screen"]);
 export const PHONE_LIST = Object.freeze({ screen: "tbody#scRows" });
 
+export const DECKS = Object.freeze({ work: "ol#wkStage.wk-stage" });
+export const decked = (id, width, inner) => (width < PHONE && DECKS[id] ? inner.filter((x) => !x.startsWith(DECKS[id] + " ") && !x.includes(">" + DECKS[id] + " ")) : inner);
+
 export const scrollsAt = (id, width) => (width < PHONE ? !PHONE_HELD.includes(id) : (SCROLLS[id] || []).includes(width));
 
 export const TABLISTS = Object.freeze({ events: ".fd-tabs", overview: '#hmPager, .flows-main [role="tablist"]' });

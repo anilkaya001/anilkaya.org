@@ -40,9 +40,10 @@
   const nameLink = (t) => h("a", { class: "qv-nm", href: "/flows/ticker/?t=" + encodeURIComponent(t) }, mark(t, 18), h("b", null, t));
   const quiet = (why) => h("p", { class: "qb-none" }, why);
 
+  const LEAST_PLOT = 64;
   function plot(el, w, animate, label) {
-    const H = Math.max(96, Math.round(el.clientHeight) || 0), svg = s("svg", { class: "lx-svg", width: w, height: H, viewBox: "0 0 " + w + " " + H, role: "img", "aria-label": label }, el);
-    if (animate && !UI.reduced()) { el.classList.add("is-new"); setTimeout(() => el.classList.remove("is-new"), 700); }
+    const H = Math.max(LEAST_PLOT, Math.round(el.clientHeight) || 0), svg = s("svg", { class: "lx-svg", width: w, height: H, viewBox: "0 0 " + w + " " + H, role: "img", "aria-label": label }, el);
+    if (animate && !STILL.has(el) && !UI.reduced()) { el.classList.add("is-new"); setTimeout(() => el.classList.remove("is-new"), 700); }
     return [svg, H];
   }
 
@@ -59,8 +60,10 @@
   const steps3 = (lo, hi, said, y, top, bottom) => C.niceTicks(lo, hi, 3).filter((q) => y(q) > top && y(q) < bottom).map((q) => ({ q, t: said(q) }));
   const roomOf = (ticks) => Math.ceil(Math.max(0, ...ticks.map((k) => String(k.t).length * 7.2))) + 8;
 
+  const AXIS_GAP = 13;
   function levels(svg, ticks, y, x0, x1, end) {
-    for (const k of ticks) { rule(svg, x0, y(k.q), x1, y(k.q)); text(svg, end ? x1 + 8 : x0 - 8, y(k.q) + 3.8, k.t, "lx-tx-3 is-ax", end ? "start" : "end"); }
+    const said = [];
+    for (const k of ticks) { rule(svg, x0, y(k.q), x1, y(k.q)); if (said.some((q) => Math.abs(q - y(k.q)) < AXIS_GAP)) continue; said.push(y(k.q)); text(svg, end ? x1 + 8 : x0 - 8, y(k.q) + 3.8, k.t, "lx-tx-3 is-ax", end ? "start" : "end"); }
   }
 
   function stack(items, lo, hi) {
@@ -182,15 +185,16 @@
   }
 
   function drawGamma(v) {
-    const R = list(v.rows).filter((r) => num(r[0]) !== null), lv = v.levels || {};
+    const R = list(v.rows).filter((r) => num(r[0]) !== null), lv = v.levels || {}, here = num(v.now) ?? num(v.spot);
     return (el, w, animate) => {
       if (!R.length) { el.append(quiet("No strike carries a reading.")); return; }
       const [svg, H] = plot(el, w, animate, v.t + " dealer gamma by strike, on the feed's convention"), bot = 18, left = 44, n = R.length, step = (w - left) / n, bw = clamp(step * 0.46, 2, 14), x = (i) => left + step * (i + 0.5);
       const at = (p) => { let i = 0; while (i < n - 1 && R[i + 1][0] <= p) i++; const a = R[i], b = R[Math.min(n - 1, i + 1)]; return p <= R[0][0] ? x(0) - Math.min(step / 2, 8) : p >= R[n - 1][0] ? x(n - 1) + Math.min(step / 2, 8) : x(i) + ((p - a[0]) / (b[0] - a[0] || 1)) * step; };
       const marks = LEVELS.filter(([k]) => num(lv[k]) !== null).map(([k, label]) => ({ x: at(lv[k]), text: (lv[k] < R[0][0] ? "\u2190 " : "") + label + " " + levelText(k, lv[k]) + (lv[k] > R[n - 1][0] ? " \u2192" : ""), fill: LVL[k] }));
-      if (num(v.spot) !== null) marks.unshift({ x: at(v.spot), text: F.px(v.spot), cls: "lx-tx-1" });
+      if (here !== null) marks.unshift({ x: at(here), text: F.px(here), cls: "lx-tx-1" });
       const lay = stack(marks, left, w), top = 10 + lay.rows * 13, vals = R.map((r) => num(r[1]) ?? 0), neg = Math.min(0, ...vals), pos = Math.max(0, ...vals), big = Math.max(-neg, pos, 1), y = C.lin(neg < 0 ? neg - big * 0.05 : 0, pos + big * 0.05, H - bot, top);
-      for (const q of C.niceTicks(neg, pos, 3)) if (Math.abs(q) > big * 0.02) { rule(svg, left, y(q), w, y(q)); text(svg, 0, y(q) + 3.8, F.money(q)); }
+      const axis = [];
+      for (const q of C.niceTicks(neg, pos, 3)) if (Math.abs(q) > big * 0.02) { rule(svg, left, y(q), w, y(q)); if (axis.some((a) => Math.abs(a - y(q)) < AXIS_GAP)) continue; axis.push(y(q)); text(svg, 0, y(q) + 3.8, F.money(q)); }
       for (const m of marks) path(svg, run(m.x, top - 2, m.x, H - bot), { tone: m.fill || "white", w: 1, a: m.fill ? 0.6 : 0.95, dash: m.fill ? "1 3" : null });
       lay.draw(svg);
       s("path", { class: "lx-rule-l", d: run(left, y(0), w, y(0)) }, svg);
@@ -218,11 +222,11 @@
   }
 
   function drawOdds(v) {
-    const S = list(v.hill).filter((p) => Array.isArray(p) && p.length > 2 && p.every((q) => num(q) !== null)), K = S.map((p) => p[0]), D = S.map((p) => p[2]), own = list(v.own).length === S.length && S.length ? slope(K, v.own, v.spot, 3) : null, kind = v.kind2 || (v.right === "P" ? "below" : "above");
+    const S = list(v.hill).filter((p) => Array.isArray(p) && p.length > 2 && p.every((q) => num(q) !== null)), K = S.map((p) => p[0]), D = S.map((p) => p[2]), own = list(v.own).length === S.length && S.length ? slope(K, v.own, v.spot, 3) : null, kind = v.kind2 || (v.right === "P" ? "below" : "above"), here = num(v.now) ?? num(v.spot), nowSaid = v.live || num(v.now) !== null ? " now" : "";
     return (el, w, animate) => {
       if (S.length < 5) { el.append(quiet("No curve is stored for this expiry.")); return; }
       const said = v.figures.find((f) => f.k === "odds" || f.k === "quotes"), [svg, H] = plot(el, w, animate, v.title + (said && kind !== "where" ? ": " + said.value : "")), bot = 18, x = C.lin(K[0], last(K), 0, w), big = Math.max(...D, ...(own || [0])) || 1, base = H - bot, seen = (q) => num(q) !== null && q > K[0] && q < last(K);
-      const levels = list(v.marks).slice(0, 2).map((q, i) => ({ q, even: v.kind === "contract" && i === 1 })).filter((m) => seen(m.q) && Math.abs(m.q - v.spot) >= v.spot * 5e-4), tags = levels.map((m) => ({ x: x(m.q), text: m.even ? "breakeven " + F.px(m.q) : F.strike(m.q), cls: "lx-tx-1", fill: "ice" })).concat(seen(v.spot) ? [{ x: x(v.spot), text: F.px(v.spot) + (v.live ? " now" : ""), cls: "lx-tx-1" }] : []);
+      const levels = list(v.marks).slice(0, 2).map((q, i) => ({ q, even: v.kind === "contract" && i === 1 })).filter((m) => seen(m.q) && Math.abs(m.q - here) >= here * 5e-4), tags = levels.map((m) => ({ x: x(m.q), text: m.even ? "breakeven " + F.px(m.q) : F.strike(m.q), cls: "lx-tx-1", fill: "ice" })).concat(seen(here) ? [{ x: x(here), text: F.px(here) + nowSaid, cls: "lx-tx-1" }] : []);
       const lay = stack(tags, 0, w), top = 14 + Math.max(1, lay.rows) * 13, y = C.lin(0, big * 1.04, base, top);
       const line = C.monoPath(S.map((p) => [x(p[0]), y(p[2])])), full = line + "L" + fx(w) + " " + base + "L0 " + base + "Z", parts = answered(v, K).map(([a, b]) => [clamp(x(a), 0, w), clamp(x(b), 0, w)]).filter(([a, b]) => b > a), slit = ([a, b]) => C.clipRect(svg, a, 0, b - a, H), faint = kind === "touch";
       s("path", { d: full, fill: ink("white"), "fill-opacity": 0.045 }, svg);
@@ -236,11 +240,11 @@
         const O = own.map((q, i) => [x(K[i]), y(q)]);
         path(svg, C.monoPath(O), { tone: "white", w: 1, a: 0.7, dash: "4 3" });
       }
-      if (seen(v.spot)) path(svg, run(x(v.spot), top - 4, x(v.spot), base), { w: 1, a: 0.95 });
+      if (seen(here)) path(svg, run(x(here), top - 4, x(here), base), { w: 1, a: 0.95 });
       for (const m of levels) beam(svg, run(x(m.q), top - 4, x(m.q), base), { tone: "ice", w: m.even ? 1 : 1.4, k: m.even ? 0 : 0.8, cap: "butt", dash: m.even ? "1 3" : null });
       lay.draw(svg);
       if (said && kind !== "where" && !faint) {
-        const lay = (at, t, cls, fill) => { const tw = String(t).length * 8.4; let a = 0, q = 0; for (const p of S) { const px = x(p[0]); if (at.some(([l, r]) => px >= l && px <= r)) { a += p[2]; q += p[2] * px; } } const cx = a ? q / a : 0, h1 = base - y(Math.max(...S.filter((p) => Math.abs(x(p[0]) - cx) < tw / 2).map((p) => p[2]), 0)), fits = at.some(([l, r]) => r - l > tw + 6 && cx - tw / 2 > l && cx + tw / 2 < r); if (a && fits && h1 > 24 && Math.abs(cx - x(v.spot)) > tw / 2 + 3) text(svg, cx, base - 9, t, cls, "middle", fill); };
+        const lay = (at, t, cls, fill) => { const tw = String(t).length * 8.4; let a = 0, q = 0; for (const p of S) { const px = x(p[0]); if (at.some(([l, r]) => px >= l && px <= r)) { a += p[2]; q += p[2] * px; } } const cx = a ? q / a : 0, h1 = base - y(Math.max(...S.filter((p) => Math.abs(x(p[0]) - cx) < tw / 2).map((p) => p[2]), 0)), fits = at.some(([l, r]) => r - l > tw + 6 && cx - tw / 2 > l && cx + tw / 2 < r); if (a && fits && h1 > 24 && Math.abs(cx - x(here)) > tw / 2 + 3) text(svg, cx, base - 9, t, cls, "middle", fill); };
         lay(parts, said.value, "qv-in");
         const under = v.figures.filter((f) => f.k === "odds")[1];
         if (kind === "either" && under) lay([[0, clamp(x(v.k), 0, w)]], under.value, "qv-in is-rest");
@@ -287,12 +291,13 @@
       for (const p of [up, dn]) path(svg, poly(p), { tone: "ice", w: 1.2, a: 0.8 });
       path(svg, run(x0, y(S), x(far[0]), y(S)), { w: 1, a: 0.5, dash: "1 3" });
       if (c.length > 1) beam(svg, C.monoPath(c.map((p, i) => [C.lin(0, c.length - 1, left, x0)(i), y(p)])), { w: 1.4, k: 0.4 });
-      let end = -Infinity;
-      for (const [n, m, a, b] of R) {
-        const on = n === v.n, px = x(n);
+      const said = [];
+      for (const [n, m, a, b] of [...R].sort((p, q) => (q[0] === v.n) - (p[0] === v.n))) {
+        const on = n === v.n, px = x(n), t = PM + F.pct(m, 1), half = wide(t) / 2, at = Math.min(px, w - half);
         beam(svg, run(px, y(b), px, y(a)), { tone: "ice", w: on ? 2 : 1.2, k: on ? 1 : 0, a: on ? null : 0.7, cap: "butt" });
-        const t = PM + F.pct(m, 1), half = wide(t) / 2;
-        if (on || px - half > end + 4) { text(svg, Math.min(px, w - half), 10, t, on ? "lx-tx-1" : "lx-tx-2", "middle", on ? "ice" : null); end = Math.max(end, px + half); }
+        if (said.some(([c, r]) => Math.abs(c - at) < r + half + 6)) continue;
+        said.push([at, half]);
+        text(svg, at, 10, t, on ? "lx-tx-1" : "lx-tx-2", "middle", on ? "ice" : null);
       }
       dot(svg, x0, y(S), { r: 2.6, k: 1 });
       along(svg, [{ x: x0, text: F.px(S), cls: "lx-tx-1" }, ...R.map((r, i) => ({ x: x(r[0]), text: r[0] + (i === R.length - 1 ? " sessions" : ""), cls: r[0] === v.n ? "lx-tx-1" : "lx-tx-3" }))], H - 5, left, w);
@@ -344,6 +349,8 @@
   const steps = (lo, hi) => { const out = [], from = Math.floor(Math.log10(lo)); for (let k = from; k <= Math.log10(hi); k++) for (const m of hi / lo > 20 ? [1, 2.5, 5] : [1, 1.5, 2, 3, 5, 7]) { const q = m * 10 ** k; if (q >= lo && q <= hi) out.push(q); } return out; };
   const sides = (r) => (num(r[6]) + num(r[7]) > 0 ? F.pct(r[6], 0) + " ask, " + F.pct(r[7], 0) + " bid" : "no side stated");
   const leg = (r) => F.strike(r[2]) + (r[1] === "C" ? "C" : "P");
+  const YEAR_FROM = 330;
+  const due = (r, whole = false) => { const far = Date.parse(r[3]) - num(r[5]) > YEAR_FROM * DAY && num(r[5]) !== null; return far ? (whole ? F.day(r[3]) : F.day(r[3]).split(" ")[0]) + " " + r[3].slice(0, 4) : F.day(r[3]); };
   const lean = (r) => (r[8] > 0 ? "up" : r[8] < 0 ? "down" : "dim");
 
   function drawFlagged(v) {
@@ -365,7 +372,7 @@
       let room = w < 420 ? 4 : 9;
       for (const m of [...marks].sort((a, b) => b.r[4] - a.r[4])) {
         if (!room) break;
-        const t = v.t ? leg(m.r) + " " + F.day(m.r[3]) : m.r[0], tw = wide(t), spots = [[m.x + m.q + 5, m.y + 4], [m.x - m.q - 5 - tw, m.y + 4], [m.x - tw / 2, m.y - m.q - 5], [m.x - tw / 2, m.y + m.q + 12]];
+        const t = v.t ? leg(m.r) + " " + due(m.r) : m.r[0], tw = wide(t), spots = [[m.x + m.q + 5, m.y + 4], [m.x - m.q - 5 - tw, m.y + 4], [m.x - tw / 2, m.y - m.q - 5], [m.x - tw / 2, m.y + m.q + 12]];
         const at = spots.find(([a, b]) => a > left && a + tw < w && b > 10 && b < H - bot - 2 && boxes.every((q) => a + tw + 4 < q[0] || a - 4 > q[2] || b + 1 < q[1] || b - 11 > q[3]));
         if (!at) continue;
         room--;
@@ -373,7 +380,7 @@
         text(svg, at[0], at[1], t, "lx-tx-1");
       }
       along(svg, hourTicks(from, to, x, w), H - 5, left - 8, w);
-      cross(el, svg, { xs: marks.map((m) => m.x), ys: marks.map((m) => m.y), rs: marks.map((m) => m.q), reach: 26, xh: 0, top, bottom: H - bot, first: true, label: "Flagged windows", onMove: (i) => { const r = marks[i].r; return { noLine: true, parts: [key(F.time(r[5])), val(r[0] + " " + leg(r) + " " + F.day(r[3])), val(F.money(r[4])), key(sides(r))], dots: [{ x: marks[i].x, y: marks[i].y, r: marks[i].q + 4, fill: "none", cls: "qb-hit" }] }; } });
+      cross(el, svg, { xs: marks.map((m) => m.x), ys: marks.map((m) => m.y), rs: marks.map((m) => m.q), reach: 26, xh: 0, top, bottom: H - bot, first: true, label: "Flagged windows", onMove: (i) => { const r = marks[i].r; return { noLine: true, parts: [key(F.time(r[5])), val(r[0] + " " + leg(r) + " " + due(r, true)), val(F.money(r[4])), key(sides(r))], dots: [{ x: marks[i].x, y: marks[i].y, r: marks[i].q + 4, fill: "none", cls: "qb-hit" }] }; } });
     };
   }
 
@@ -463,7 +470,7 @@
   function flaggedBody(v, host, o) {
     const chart = h("div", { class: "qv-c" }), few = v.t && list(v.rows).length < 6, rows = list(v.rows).slice(0, room(host, o, 4, 14));
     mount(chart, drawFlagged(v));
-    return [h("div", { class: "qv-pair is-fl", "data-few": few ? "1" : null }, chart, h("ol", { class: "qv-rows is-fl" }, rows.map((r) => h("li", null, v.t ? h("b", null, leg(r)) : nameLink(r[0]), h("span", { class: "qv-k" }, v.t ? F.day(r[3]) + (num(r[5]) === null ? "" : " " + MID + " " + F.time(r[5], false)) : leg(r) + " " + F.day(r[3])), h("i", { class: "qv-ab", title: sides(r), "aria-label": sides(r), role: "img" }, h("i", { style: { "--w": clamp(num(r[6]) || 0, 0, 1) } }), h("i", { style: { "--w": clamp(num(r[7]) || 0, 0, 1) } })), h("b", { class: "qv-n", "data-ask": "none", "data-tone": lean(r) === "dim" ? null : lean(r) }, F.money(r[4]))))))];
+    return [h("div", { class: "qv-pair is-fl", "data-few": few ? "1" : null }, chart, h("ol", { class: "qv-rows is-fl" }, rows.map((r) => h("li", null, v.t ? h("b", null, leg(r)) : nameLink(r[0]), h("span", { class: "qv-k" }, v.t ? due(r) + (num(r[5]) === null ? "" : " " + MID + " " + F.time(r[5], false)) : leg(r) + " " + due(r)), h("i", { class: "qv-ab", title: sides(r), "aria-label": sides(r), role: "img" }, h("i", { style: { "--w": clamp(num(r[6]) || 0, 0, 1) } }), h("i", { style: { "--w": clamp(num(r[7]) || 0, 0, 1) } })), h("b", { class: "qv-n", "data-ask": "none", "data-tone": lean(r) === "dim" ? null : lean(r) }, F.money(r[4]))))))];
   }
 
   function drawCompare(v) {
@@ -532,8 +539,9 @@
     const chart = h("div", { class: "qv-c" }), n = v.names.length;
     mount(chart, drawCompare(v));
     const head = h("tr", null, h("th", { scope: "col" }, "Measure"), h("th", { scope: "col" }, "Among all names"), v.names.map((t, i) => h("th", { scope: "col", class: "qv-n" }, h("i", { class: "qv-sw", style: { "--c": "var(" + token(SERIES[i]) + ")" }, "aria-hidden": "true" }), t)));
-    const line = (r) => h("tr", null, h("th", { scope: "row" }, cap(r.label)), h("td", null, r.p.some((p) => num(p) !== null) ? h("i", { class: "qv-pl", role: "img", "aria-label": v.names.map((t, i) => (num(r.p[i]) === null ? null : t + " above " + r.p[i] + "% of names")).filter(Boolean).join(", ") }, r.p.map((p, i) => (num(p) === null ? null : h("i", { style: { "--p": p / 100, "--c": "var(" + token(SERIES[i]) + ")" } })))) : null), r.v.map((q) => h("td", { class: "qv-n", "data-ask": RATED[r.key] || "none" }, say(r.unit, q, r))));
-    return [h("div", { class: "qv-pair is-cmp" }, chart, h("div", { class: "qv-tw" }, h("table", { class: "qv-t is-cmp", "data-n": n }, h("thead", null, head), h("tbody", null, list(v.rows).map(line)))))];
+    const line = (r) => h("tr", null, h("th", { scope: "row" }, cap(r.label), r.key === "chg" && v.base ? h("span", { class: "qv-as" }, (v.live || v.running) && v.at ? F.time(v.at) : F.day(v.session)) : null), h("td", null, r.p.some((p) => num(p) !== null) ? h("i", { class: "qv-pl", role: "img", "aria-label": v.names.map((t, i) => (num(r.p[i]) === null ? null : t + " above " + r.p[i] + "% of names")).filter(Boolean).join(", ") }, r.p.map((p, i) => (num(p) === null ? null : h("i", { style: { "--p": p / 100, "--c": "var(" + token(SERIES[i]) + ")" } })))) : null), r.v.map((q) => h("td", { class: "qv-n", "data-ask": RATED[r.key] || "none" }, say(r.unit, q, r))));
+    const drawn = list(v.series).filter((c) => Array.isArray(c) && c.length > 1).length > 1, gone = v.names.filter((_, i) => list(v.rows).some((r) => num(r.v[i]) === null));
+    return [h("div", { class: "qv-pair is-cmp" }, drawn ? chart : null, h("div", { class: "qv-tw" }, h("table", { class: "qv-t is-cmp", "data-n": n }, h("thead", null, head), h("tbody", null, list(v.rows).map(line))), gone.length ? h("p", { class: "qv-gone" }, DASH + " is not stored for " + gone.join(", ") + ".") : null))];
   }
 
   function defineBody(v) {
@@ -552,7 +560,7 @@
     contract: (v) => ({ head: ["Measure", "Value"], rows: v.figures.map((f) => [f.label, say(f.unit, f.value, f)]).concat(num(v.fair) === null ? [] : [["Value on the curve", F.px(v.fair)]], list(v.greeks).map(([k, t, per]) => [k + ", " + per, t])) }),
     move: (v) => (list(v.rows).length ? { head: ["Sessions", "One deviation", "From", "To"], rows: v.rows.map((r) => [String(r[0]), PM + F.pct(r[1], 1), F.px(r[2]), F.px(r[3])]) } : { head: ["Report", "Move"], rows: list(v.past).length ? list(v.past).map((p) => [F.day(p[0]) + ", " + p[0].slice(0, 4), F.pct(p[1], 1, true)]).reverse() : list(v.figures).map((f) => [f.label, say(f.unit, f.value, f)]) }),
     define: (v) => ({ head: ["Term", "Meaning"], rows: [[v.title, v.what + " " + v.how], ...v.figures.map((f) => [f.label, say(f.unit, f.value, f)])] }),
-    flagged: (v) => ({ head: ["Time", "Name", "Contract", "Expiry", "Premium", "Side"], rows: list(v.rows).map((r) => [num(r[5]) === null ? DASH : F.time(r[5], false), r[0], leg(r), F.day(r[3]), F.money(r[4]), sides(r)]) }),
+    flagged: (v) => ({ head: ["Time", "Name", "Contract", "Expiry", "Premium", "Side"], rows: list(v.rows).map((r) => [num(r[5]) === null ? DASH : F.time(r[5], false), r[0], leg(r), due(r, true), F.money(r[4]), sides(r)]) }),
     moves: (v) => ({ head: ["Name", "Move", "Typical days", "Report"], rows: list(v.rows).map((r) => [r[0], F.pct(r[1], 2, true), F.signed(r[2], 1), r[3] ? "yes" : ""]) }),
     screen: (v) => { const line = (i, t, q, m) => [String(i), t, say(v.unit, q, v), ...(v.column === "score" ? [m === "new" ? "new" : num(m) === null ? DASH : m ? F.signed(m) : "0"] : v.column === "value" ? [num(m) === null ? DASH : F.pts(m, 1) + " pts"] : [])]; return { head: ["Rank", "Name", v.column === "score" ? "Score" : v.column === "value" ? "Place in its year" : cap(v.title), ...(v.column === "score" ? ["Change in rank"] : v.column === "value" ? ["Less realised"] : [])], rows: list(v.rows).map((r, i) => line(i + 1, r[0], r[1], r[2])).concat(v.mark ? [line(v.mark.n, v.mark.t, v.mark.v, v.mark.gap)] : []) }; },
     reports: (v) => ({ head: ["Session", "Name", "Market value", "Time", "Move that day"], rows: list(v.days).flatMap((d) => list(d.rows).map((r) => [F.day(d.d), r[0], num(r[1]) === null ? DASH : F.money(r[1]), WHEN[r[3]] || DASH, num(r[2]) === null ? DASH : F.pct(r[2], 2, true)])).concat(list(v.later).map((r) => [F.day(r[1]), r[0], num(r[2]) === null ? DASH : F.money(r[2]), DASH, DASH])) }),
@@ -562,11 +570,39 @@
     ledger: (v) => ({ head: ["Sector", "Premium", "Bought less sold", "Side unknown"], rows: list(v.rows).map((r) => [r[0], F.money(r[1]), num(r[2]) === null ? DASH : F.money(r[2], true), F.money(r[3])]) }),
     tide: (v) => ({ head: ["Time", "Tide", "Net calls", "Net puts"], rows: list(v.points).filter((p, i, P) => i === P.length - 1 || Math.round((p[0] - v.from) / 6e4) % 30 === 0).map((p) => [F.time(p[0], false), ...p.slice(1).map((q) => F.money(q, true))]).reverse() }),
     sectors: (v) => ({ head: ["Sector", "Net premium", "Fund", "Its options lean", "Its premium", "Its day"], rows: list(v.rows).map((r) => [r[0], num(r[1]) === null ? DASH : F.money(r[1], true), r[2], num(r[3]) === null ? DASH : F.pct(r[3], 1, true), num(r[5]) === null ? DASH : F.money(r[5]), num(r[4]) === null ? DASH : F.pct(r[4], 2, true)]) }),
+    rates: (v) => ({ head: ["Maturity", "Yield", "A month ago", "A year ago"], rows: list(v.rows).map((r) => [r[0], ...[r[2], r[3], r[4]].map((q) => (num(q) === null ? DASH : F.px(q, 2) + "%"))]) }),
+    cross: (v) => ({ head: ["Market", "Last", "Change", "Of"], rows: list(v.rows).map((r) => [r.name, crossSaid(r), num(r.chg) !== null ? F.pct(r.chg, 2, true) : num(r.bp) === null ? DASH : F.signed(r.bp, 0) + " bp in a month", F.day(r.d)]) }),
     compare: (v) => ({ head: ["Measure", ...v.names], rows: list(v.rows).map((r) => [cap(r.label), ...r.v.map((q) => say(r.unit, q, r))]) }),
   };
 
-  const DRAW = { name: drawName, vol: drawVol, smile: drawSmile, gamma: drawGamma, odds: drawOdds, tide: drawTide, move: (v) => (list(v.rows).length ? drawMove(v) : drawPast(v)) };
-  const BODY = { moves: movesBody, screen: screenBody, reports: reportsBody, events: eventsBody, partners: partnersBody, pair: pairBody, ledger: ledgerBody, compare: compareBody, sectors: sectorsBody, flagged: flaggedBody, contract: contractBody, define: defineBody };
+  const TENOR = /^(\d+)([MY])$/;
+  function drawRates(v) {
+    const R = list(v.rows).filter((r) => num(r[1]) > 0 && num(r[2]) !== null);
+    return (el, w, animate) => {
+      if (R.length < 2) { el.append(quiet("No Treasury curve is stored.")); return; }
+      const [svg, H] = plot(el, w, animate, "Treasury yields by maturity, " + R.map((r) => r[0] + " " + F.px(r[2], 2) + "%").join(", ")), top = 14, bot = 18, left = 40, end = 82, lines = [[4, "dim", "a year ago"], [3, "ice", "a month ago"], [2, "white", "now"]].map(([k, t, word]) => ({ k, t, word, pts: R.filter((r) => num(r[k]) !== null) })).filter((l) => l.pts.length > 1);
+      const all = lines.flatMap((l) => l.pts.map((r) => r[l.k])), lo = Math.min(...all), hi = Math.max(...all), pad = (hi - lo || 0.1) * 0.1, y = C.lin(lo - pad, hi + pad, H - bot, top), x = C.lin(Math.log(R[0][1]), Math.log(last(R)[1]), left + 4, w - end);
+      for (const q of C.niceTicks(lo, hi, H < 150 ? 3 : 5)) { rule(svg, left, y(q), w - end, y(q)); text(svg, 0, y(q) + 3.8, F.px(q, 2) + "%"); }
+      for (const l of lines) {
+        const d = C.monoPath(l.pts.map((r) => [x(Math.log(r[1])), y(r[l.k])]));
+        if (l.t === "white") beam(svg, d, { w: 1.6, k: 0.6 }); else path(svg, d, { tone: l.t, w: 1.1, a: l.t === "ice" ? 0.8 : 1, dash: l.t === "dim" ? "1 3" : null });
+      }
+      for (const r of lines[lines.length - 1].pts) dot(svg, x(Math.log(r[1])), y(r[2]), { r: 2.4, k: 0.7 });
+      gutter(svg, lines.map((l) => ({ y: y(last(l.pts)[l.k]), text: l.word, cls: l.t === "white" ? "lx-tx-1" : "lx-tx-3", fill: l.t === "ice" ? "ice" : null })), w - end + 10, top, H - bot - 8);
+      along(svg, R.map((r) => ({ x: x(Math.log(r[1])), text: r[0].replace(TENOR, "$1$2") })), H - 5, left, w - end + 14);
+      cross(el, svg, { xs: R.map((r) => x(Math.log(r[1]))), top, bottom: H - bot, label: "Treasury yields by maturity", onMove: (i) => { const r = R[i]; return { parts: [key(r[0]), val(F.px(r[2], 2) + "%"), num(r[3]) === null ? null : key("a month ago " + F.px(r[3], 2) + "%"), num(r[4]) === null ? null : key("a year ago " + F.px(r[4], 2) + "%")], dots: [{ x: x(Math.log(r[1])), y: y(r[2]), color: "--label-1", r: 3 }] }; } });
+    };
+  }
+
+  const crossSaid = (r) => (r.kind === "yield" ? F.px(r.v, 2) + "%" : r.kind === "spread" ? F.signed(r.v, 0) + " bp" : num(r.v) >= 1000 ? F.int(r.v) : num(r.v) < 10 ? F.px(r.v, 4) : F.px(r.v, 2));
+  function crossBody(v, host, o) {
+    const rows = list(v.rows).slice(0, room(host, o, 0, 13)), big = Math.max(0.002, ...rows.map((r) => Math.abs(num(r.chg) ?? 0)));
+    const line = (r) => { const P = list(r.sp).filter((q) => num(q) !== null), lo = Math.min(...P), hi = Math.max(...P), svg = s("svg", { class: "qv-sp", viewBox: "0 0 100 18", preserveAspectRatio: "none", "aria-hidden": "true" }); if (P.length > 1) s("path", { d: poly(P.map((q, i) => [(i / (P.length - 1)) * 100, 16 - ((q - lo) / (hi - lo || 1)) * 14])), "vector-effect": "non-scaling-stroke" }, svg); return svg; };
+    return [h("ol", { class: "qv-rows is-cr" }, rows.map((r) => h("li", { title: "On " + F.day(r.d) }, r.t ? nameLink(r.t) : h("span", { class: "qv-nm" }, h("b", null, r.name)), h("span", { class: "qv-i" }, r.d === v.day ? "" : F.day(r.d)), line(r), h("b", { class: "qv-n", "data-ask": "none" }, crossSaid(r)), num(r.chg) !== null ? signed(r.chg, big) : h("span", { class: "qv-i" }, num(r.bp) === null ? "" : [h("span", { class: "qv-in-a" }, "in a "), "month"]), num(r.chg) !== null ? day(r.chg, 2) : h("span", { class: "qv-n qv-k", title: num(r.bp) === null ? "No daily change is stored" : null }, num(r.bp) === null ? DASH : F.signed(r.bp, 0) + " bp"))))];
+  }
+
+  const DRAW = { name: drawName, vol: drawVol, smile: drawSmile, gamma: drawGamma, odds: drawOdds, tide: drawTide, rates: drawRates, move: (v) => (list(v.rows).length ? drawMove(v) : drawPast(v)) };
+  const BODY = { moves: movesBody, screen: screenBody, reports: reportsBody, events: eventsBody, partners: partnersBody, pair: pairBody, ledger: ledgerBody, compare: compareBody, sectors: sectorsBody, flagged: flaggedBody, contract: contractBody, define: defineBody, cross: crossBody };
   const KINDS = Object.freeze([...Object.keys(DRAW), ...Object.keys(BODY)]), BLEED = new Set(["odds"]);
 
   const FLAT = new Set(["from", "netCalls", "netPuts"]);
@@ -614,21 +650,22 @@
     return h("div", { class: "qv-tw", tabindex: "0", role: "region", "aria-label": v.title + ", as a table" }, h("table", { class: "qv-t" }, h("caption", { class: "visually-hidden" }, v.title), h("thead", null, h("tr", null, t.head.map((x, i) => h("th", { scope: "col", class: i ? "qv-n" : null }, x)))), h("tbody", null, t.rows.map((r) => h("tr", null, r.map((x, i) => (i ? h("td", { class: "qv-n" }, x) : h("th", { scope: "row" }, x))))))));
   }
 
-  let live = [];
-  const mount = (el, paint) => { const m = C.mount(el, paint); live.push(m); return m; };
+  let live = [], calm = false;
+  const STILL = new WeakSet(), mount = (el, paint) => { if (calm) STILL.add(el); const m = C.mount(el, paint); live.push(m); return m; };
 
   function draw(v, host, o = {}) {
     if (!v || !KINDS.includes(v.kind)) return null;
     live = [];
+    calm = o.still === true;
     host.replaceChildren();
-    if (o.table) { host.append(tableOf(v)); return { redraw() {}, destroy() { host.replaceChildren(); } }; }
+    if (o.table) { host.append(tableOf(v)); return { redraw() {}, turn: null, destroy() { host.replaceChildren(); } }; }
     if (DRAW[v.kind]) {
       const el = h("div", { class: "qv-c" + (BLEED.has(v.kind) ? " is-bleed" : "") }), extra = v.kind === "odds" ? byDate(v) : null;
       host.append(...[el, extra].filter(Boolean));
       mount(el, DRAW[v.kind](v));
     } else host.append(...BODY[v.kind](v, host, o).filter(Boolean));
     const held = live;
-    return { redraw: () => held.forEach((m) => m.redraw(false)), destroy: () => { held.forEach((m) => m.destroy()); host.replaceChildren(); } };
+    return { redraw: () => held.forEach((m) => m.redraw(false)), turn: DRAW[v.kind] ? (next) => held[0].set(DRAW[next.kind](next), false) : null, destroy: () => { held.forEach((m) => m.destroy()); host.replaceChildren(); } };
   }
 
   window.FlowsUI = Object.freeze(Object.assign({}, window.FlowsUI, { barViews: Object.freeze({ KINDS, draw, figures, hero, say, table: (v) => TABLE[v.kind](v) }) }));

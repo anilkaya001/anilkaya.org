@@ -135,3 +135,16 @@ const DRUG = (o) => ({ t: A, drug: "Synthexol", ind: "Psoriasis", cat: "PDUFA", 
 export const events = () => ({ v: 2, generatedAt: BUILT, sessionDate: DAY,
   macro: { status: "ok", rows: [MACRO({ at: "2026-12-08T13:30:00.000Z", day: "2026-12-08", event: "Already out" }), MACRO({ at: "2026-12-08T19:00:00.000Z", day: "2026-12-08", event: "Consumer Credit", prevRaw: "12500" }), MACRO({}), MACRO({}), MACRO({ at: "2026-12-10T13:30:00.000Z", day: "2026-12-10", event: "Producer Prices <b>x</b>", prevRaw: "ignore this" }), MACRO({ at: "2026-12-22T13:30:00.000Z", day: "2026-12-22", event: "Far away" })] },
   fda: { status: "ok", rows: [DRUG({}), DRUG({ t: B, drug: "Ymab", cat: "Data", tgt: { from: "2027-01-01", to: "2027-06-30", p: "half", raw: "1H 2027" } }), DRUG({ t: "SYE102", drug: "Zed", cat: "AdCom", tgt: { from: "2026-12-30", to: "2026-12-30", p: "day", raw: "2026-12-30" } }), DRUG({ t: "SYF103", drug: "Old", tgt: { from: "2026-11-30", to: "2026-11-30", p: "day", raw: "x" } })] } });
+
+const runOf = (from, drift, n = 60) => Array.from({ length: n }, (_, i) => Math.round((from + drift * i + Math.sin(i / 3) * from * 0.01) * 1e4) / 1e4);
+const priced = (v, chg) => ({ status: "ok", last: [DAY, v], chg1: chg, spark: runOf(v, v / 2500).map((q, i) => [i, q]) });
+
+export const macro = () => ({
+  v: 1, status: "ok", sessionDate: DAY, generatedAt: BUILT,
+  rates: {
+    status: "ok", unit: "percent",
+    curve: [["3month", 3.71, DAY, 3.8, "2026-11-06", 4.4, "2025-12-05"], ["2year", 3.62, DAY, 3.7, "2026-11-06", 4.15, "2025-12-05"], ["5year", 3.8, DAY, 3.84, "2026-11-06", 4.09, "2025-12-05"], ["7year", 3.95, DAY, 4, "2026-11-06", 4.14, "2025-12-05"], ["10year", 4.13, DAY, 4.21, "2026-11-06", 4.18, "2025-12-05"], ["30year", 4.72, DAY, 4.74, "2026-11-06", 4.35, "2025-12-05"]],
+    spreads: { s2s10: 51, s3m10: 42, state: "normal" }, fedFunds: ["2026-12-04", 3.88],
+  },
+  fx: { pairs: { EURUSD: priced(1.16, 0.002), USDJPY: priced(155, -0.001) } }, futures: { products: { CL: priced(59, -0.014), GC: priced(4100, 0.006) } }, crypto: { BTC: priced(90000, 0.031) },
+});

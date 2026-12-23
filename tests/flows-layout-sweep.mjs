@@ -3,7 +3,7 @@ import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { chromium } from "playwright";
 import { ROUTES, openShell } from "./lib/shell-world.mjs";
-import { audit, scrollsAt } from "./lib/design2-audit.mjs";
+import { audit, decked, scrollsAt } from "./lib/design2-audit.mjs";
 
 const ONLY = process.env.LAYOUT_SWEEP_ONLY ? new RegExp(process.env.LAYOUT_SWEEP_ONLY) : null;
 
@@ -82,6 +82,7 @@ async function sweepSpec(spec, width, height, patch = null, first = false) {
       const r = await page.evaluate(SWEEP, LISTS);
       if (coarse) r.clipped.push(...(await page.evaluate(audit)).clipped);
       if (coarse || scrollsAt(spec.id, width)) r.scroll = r.scroll.filter((x) => x.startsWith("page width"));
+      r.inner = decked(spec.id, width, r.inner);
       if (process.env.SHOTS && !patch) await page.screenshot({ path: path.join(process.env.SHOTS, `${spec.id}-${width}x${height}${v ? "-" + v.replace(/\W+/g, "_") : ""}.png`) });
       out.push({ page: spec.id, size: width + "x" + height, view: v, one: !spec.open, ...r, errors });
     }

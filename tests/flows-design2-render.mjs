@@ -16,7 +16,7 @@ import { census, censusFaults } from "./lib/optics-world.mjs";
 import * as G from "../shared/flows-g2.js";
 import { buildGlass, parseRules, spreadIs, GLASS_LENSES, GLASS_RIMS } from "../scripts/build-flows-glass.mjs";
 import { fakeD1 } from "./lib/d1-fake.mjs";
-import { audit, focusAudit, pressTab, PHONE, PHONE_LIST, scrollsAt, sheetProblems, tabNames, TABLISTS, VIEWPORTS } from "./lib/design2-audit.mjs";
+import { audit, decked, focusAudit, pressTab, PHONE, PHONE_LIST, scrollsAt, sheetProblems, tabNames, TABLISTS, VIEWPORTS } from "./lib/design2-audit.mjs";
 import { measureText, low } from "./lib/glass-world.mjs";
 import { loadMutated } from "./truth/mutants.mjs";
 
@@ -40,7 +40,7 @@ const ALL = [
   { id: "refused", html: () => PAGES.loginPage({ error: REFUSED }), url: "/flows/login" },
 ];
 const render = (spec) => (spec.html ? spec.html() : String(PAGES[spec.fn]({ ...ARGS, ...(spec.args || {}) })));
-const OWN = "flows-(?:d2|g2|glass|field|lux(?:-[a-z]+)*|door)";
+const OWN = "flows-(?:d2|g2|glass|field|lux(?:-[a-z]+)*|door|bar(?:-ask|-views)?)";
 const LINK = new RegExp(`(?:<link rel="stylesheet" href="/assets/css/${OWN}\\.css\\?v=\\d+">\\n)+(?=</head>)`);
 const WAIT = '<link rel="expect" href="#flowsMain" blocking="render">\n';
 const MOVE = "<style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>\n";
@@ -90,7 +90,7 @@ const frame = (html) => { const i = html.indexOf("<main"), j = html.indexOf("</m
     if (DESIGN_PAGES.includes(key)) {
       const sheets = sheetsOf(on), at = sheets.indexOf("flows-d2"), mine = sheets.slice(at), scripts = [...on.matchAll(/<script src="\/assets\/js\/(flows-[a-z0-9-]+)\.js\?v=\d+" defer><\/script>/g)].map((m) => m[1]);
       ok(on !== html && on.includes(' data-design="2" data-lux="1"') && LINK.test(on), `${spec.id}: the switch marks the body and links the design's sheets as the last in the head`);
-      eq([mine.slice(0, 5), mine.slice(5).filter((name) => !(name === "flows-field" ? key === "field" : /^flows-(?:lux-[a-z-]+|door)$/.test(name))), new Set(sheets).size], [COMMON, [], sheets.length], `${spec.id}: the design sheet, the mirror of every radius, the optics, the lamp and the design's kit follow every older sheet in that order, a page's own after them, each linked once (${mine.join(", ")})`);
+      eq([mine.slice(0, 5), mine.slice(5).filter((name) => !(name === "flows-field" ? key === "field" : /^flows-bar/.test(name) ? key === "work" : /^flows-(?:lux-[a-z-]+|door)$/.test(name))), new Set(sheets).size], [COMMON, [], sheets.length], `${spec.id}: the design sheet, the mirror of every radius, the optics, the lamp and the design's kit follow every older sheet in that order, a page's own after them, each linked once (${mine.join(", ")})`);
       ok(GROUND.test(on) && on.split('id="fxGround"').length === 2 && scripts.filter((name) => name === "flows-glass").length === 1 && !/fxEave|fxYard/.test(on), `${spec.id}: the ground's canvas is the first child of the body and its client is asked for once; no garland and no yard`);
       eq([on.split('class="fx-door"').length - 1, scripts.filter((name) => name === "flows-door").length, mine.filter((name) => name === "flows-door").length], PAGES.designOpen(html) || spec.id === "about" ? [1, 1, 1] : [0, 0, 0], `${spec.id}: the front door's picture, its client and its sheet are on the public pages, once each, and on no other`);
       eq([on.includes(WAIT), scripts.filter((name) => name === "flows-lux").length], html.includes('id="flowsMain"') ? [true, 1] : [false, 0], `${spec.id}: a shell page paints once its main region is parsed and carries the kit once`);
@@ -294,7 +294,7 @@ function layoutFaults(m, spec, width, errors) {
   if (m.h1 !== 1) bad.push(`${m.h1} h1 elements`);
   if (m.sw > m.iw) bad.push(`horizontal scroll of ${m.sw - m.iw}px`);
   if (!scrollsAt(spec.id, width) && m.sh > m.ih + 1) bad.push(`page scroll of ${m.sh - m.ih}px on a one-screen page`);
-  const rolls = PHONE_LIST[spec.id] ? m.rolls.filter((r) => !r.includes(PHONE_LIST[spec.id] + " ")) : m.rolls;
+  const rolls = decked(spec.id, width, PHONE_LIST[spec.id] ? m.rolls.filter((r) => !r.includes(PHONE_LIST[spec.id] + " ")) : m.rolls);
   if (width < PHONE && rolls.length) bad.push(`a scroll inside the phone's one column: ${rolls.slice(0, 3).join(" | ")}`);
   if (m.clipped.length) bad.push(`clipped: ${m.clipped.slice(0, 3).join(" | ")}`);
   if (m.small.length) bad.push(`targets under 24px: ${m.small.slice(0, 4).join(" | ")}`);

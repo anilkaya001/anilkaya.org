@@ -648,6 +648,21 @@
     .vw .vw-names a { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
     &.flows-body[data-lux="1"] .lw-r { corner-shape: superellipse(1.6); border-radius: 3px; }
     &.flows-body[data-lux="1"] .lw-more { corner-shape: superellipse(1.6); border-radius: 3px; }
+    .wk .wk-ready > button { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
+    .wk .wk-name { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
+    .wk .wk-p:focus-visible { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
+    .wk-p[data-held] { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
+    .wk-drop { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
+    .wk .wk-ch { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
+    .wk-live { corner-shape: round; border-radius: 50%; }
+    .wk .wk-do > a, .wk .wk-do > button { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
+    &.flows-body .wk .wk-none + .ui-more { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
+    .wk .wk-say input { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
+    &.flows-body .wk-dlg-f input { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
+    &.flows-body .wk-dlg-b { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
+    @media (max-width: 767.98px) {
+      .wk-menu > i { corner-shape: round; border-radius: 50%; }
+    }
     &.flows-body[data-lux="1"] .flows-auth__card { corner-shape: superellipse(1.6); border-radius: var(--lx-r); }
     &.flows-body[data-lux="1"] .flows-form input { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
     &.flows-body[data-lux="1"] .flows-auth__card .flows-submit { corner-shape: round; border-radius: 999px; }
@@ -1533,6 +1548,21 @@
     .vw .vw-names a { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .lw-r { border-radius: 3px; --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .lw-more { border-radius: 3px; --g2-k: initial; --g2-f: initial; }
+    .wk .wk-ready > button { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    .wk .wk-name { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    .wk .wk-p:focus-visible { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    .wk-p[data-held] { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    .wk-drop { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    .wk .wk-ch { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    .wk-live { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
+    .wk .wk-do > a, .wk .wk-do > button { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
+    &.flows-body .wk .wk-none + .ui-more { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    .wk .wk-say input { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    &.flows-body .wk-dlg-f input { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    &.flows-body .wk-dlg-b { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    @media (max-width: 767.98px) {
+      .wk-menu > i { border-radius: 50%; --g2-k: initial; --g2-f: initial; }
+    }
     &.flows-body[data-lux="1"] .flows-auth__card { border-radius: var(--lx-r); --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .flows-form input { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
     &.flows-body[data-lux="1"] .flows-auth__card .flows-submit { border-radius: 999px; --g2-k: initial; --g2-f: initial; }
@@ -1651,6 +1681,14 @@
     .vw .vw-h:focus-visible > i { --g2-o: 5px; }
     .vw .vw-names a:focus-visible { --g2-o: -2px; }
     &.flows-body[data-lux="1"] .lw-r:focus-visible, &.flows-body[data-lux="1"] .lw-ch:focus-visible, &.flows-body[data-lux="1"] .lw-more:focus-visible { --g2-o: -2px; }
+    .wk .wk-rail button:focus-visible { --g2-o: -2px; }
+    .wk .wk-p:focus-visible { --g2-o: -4px; }
+    .wk-drop { --g2-o: -4px; }
+    &.flows-body .wk .wk-b :focus-visible { --g2-o: -2px; }
+    .wk .wk-say input:focus-visible { --g2-o: -7px; }
+    @media (forced-colors: active) {
+      .wk .wk-ready > button[aria-pressed="true"], .wk .wk-do > [aria-pressed="true"] { --g2-o: -2px; }
+    }
     &.flows-body[data-lux="1"] .bk-total .lx-ts:focus-visible { --g2-o: -2px; }
     &.flows-body[data-lux="1"] .flows-auth__card .flows-submit:focus-visible { --g2-o: 3px; }
     &.flows-body[data-lux="1"] .fx-still:focus-visible { --g2-o: 1px; }

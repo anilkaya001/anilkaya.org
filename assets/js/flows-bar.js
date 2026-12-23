@@ -12,7 +12,9 @@
   const PHONE = window.matchMedia("(max-width: 767.98px)");
   const TICKER = /^[A-Z][A-Z0-9]{0,5}(?:[.-][A-Z]{1,2})?$/;
   const page = document.body.dataset.flowsPage || "overview";
+  const desk = () => (page === "work" && window.FlowsUI.work) || null;
   const subjectOf = () => {
+    if (desk()) return desk().subject();
     const t = page === "ticker" ? String(new URLSearchParams(location.search).get("t") || "").trim().toUpperCase() : "";
     return TICKER.test(t) && !UI.fixture.refuses(t) ? t : null;
   };
@@ -200,7 +202,7 @@
 
   function paintFoot() {
     const live = S.live, close = S.session ? F.day(S.session) + " close" : "", stamp = live && live.at ? "Live " + F.time(live.at) + (close ? ", grey at the " + close : "") : close ? "Prices at the " + close : S.reads ? "Prices loading" : "Prices unavailable";
-    foot.replaceChildren(h("span", { class: "qb-hints", "aria-hidden": "true" }, kbd("\u21b5"), "open", kbd("Tab"), "its functions", kbd("Ctrl \u21b5"), "ask", kbd("Esc"), "close"), h("span", { class: "qb-stamp" }, stamp));
+    foot.replaceChildren(h("span", { class: "qb-hints", "aria-hidden": "true" }, kbd("\u21b5"), "open", ...(page === "work" ? [kbd("\u21e7 \u21b5"), "add a pane"] : []), kbd("Tab"), "its functions", kbd("Ctrl \u21b5"), "ask", kbd("Esc"), "close"), h("span", { class: "qb-stamp" }, stamp));
   }
 
   function spark(c) {
@@ -291,8 +293,15 @@
     else location.href = to.href;
   }
 
+  const paned = (r) => (r.kind === "code" ? (r.t ? r.t + " " : "") + r.code : r.kind === "name" ? r.t + " PRICE" : input.value.trim());
   function run(r, e) {
     if (!r) return;
+    if (desk() && e && e.shiftKey && !e.metaKey && !e.ctrlKey) {
+      const text = paned(r);
+      dlg.close();
+      window.dispatchEvent(new CustomEvent("fx:pane", { detail: { text } }));
+      return;
+    }
     if (r.kind === "ask") { ask(r.q); return; }
     if (r.needs) { complete(r); input.focus(); return; }
     if (r.kind !== "stand" && r.kind !== "rule") remember(r);

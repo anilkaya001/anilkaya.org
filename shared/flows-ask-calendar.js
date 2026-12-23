@@ -71,7 +71,7 @@ function tradedSaid(rows, span) {
   return named ? named + " " + big.t + " is the largest" + day : count(n, "screened name") + (n === 1 ? " traded a report " : " traded reports ") + spanSaid(span) + ". " + (n === 1 ? "It is " : "The largest is ") + big.t + day;
 }
 
-export function reportsView(universe, { days = 5, when = null, sector = null, time = null } = {}, { events = null } = {}) {
+export function reportsView(universe, { days = 5, when = null, sector = null, time = null } = {}, { events = null, later = 12 } = {}) {
   const got = timedRows(universe, { days, when, sector, time }, events);
   if (!got) return null;
   const { base, span, rows } = got, ahead = Array.isArray(universe.ahead) ? universe.ahead.map(dayOf) : [], slots = slotsOf(events), near = [];
@@ -87,7 +87,7 @@ export function reportsView(universe, { days = 5, when = null, sector = null, ti
   near.sort((a, b) => (a.d < b.d ? -1 : 1));
   const reach = Number.isInteger(universe.hz) ? universe.hz : HORIZON_SESSIONS, horizon = () => reportRows(universe, { sector, days: reach }, slots).rows, bare = Boolean(span) && !rows.length, eve = bare && span.to > base ? horizon().filter((x) => x.time === "amc" && x.d < span.from && addSessions(x.d, 1) >= span.from) : [];
   const far = bare ? horizon().filter((x) => x.d > span.to) : span ? rows : rows.length < 12 && !timed ? horizon() : [];
-  const held = new Set(near.map((c) => c.d)), beyond = far.filter((x) => !held.has(x.d) && x.m !== null).slice(0, span && !bare && !near.length ? VIEW.rank : 12).sort((a, b) => (a.n - b.n) || (b.m - a.m)).map((x) => [x.t, x.d, Math.round(x.m), null]);
+  const held = new Set(near.map((c) => c.d)), beyond = far.filter((x) => !held.has(x.d) && x.m !== null).slice(0, span && !bare && !near.length ? VIEW.rank : later).sort((a, b) => (a.n - b.n) || (b.m - a.m)).map((x) => [x.t, x.d, Math.round(x.m), null]);
   const first = due[0] || traded[0], n = rows.length, was = first && first.gone, soon = far.reduce((a, x) => (a === null || x.n < a.n ? x : a), null), big = beyond[0], then = !soon ? "" : " Next comes " + soon.t + ", on " + shortDay(soon.d) + (big && big[1] > soon.d ? "; of the largest, " + big[0] + ", on " + shortDay(big[1]) : "") + ".";
   if (!near.length && !beyond.length && !span) return null;
   return envelope("reports", (sector ? sector + " reports" : "Reports") + timed + ", " + (span ? spanSaid(span) : "next " + count(days, "session")), { at: str(universe.generatedAt), session: base, sub: n > 1 ? count(n, "name") + (due.length && traded.length ? ", " + traded.length + " already traded" : "") : null, open: [["EARN", null]],
