@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1240 720" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="4.2" y="4.2" width="1231.6" height="669.6"/></clipPath>
+</defs>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="60.182" y="691.918">0</text><text x="246.788" y="691.918">1</text><text x="433.394" y="691.918">2</text><text x="620" y="691.918">3</text><text x="806.606" y="691.918">4</text><text x="993.212" y="691.918">5</text><text x="1179.818" y="691.918">6</text></g>
+<text x="1235.8" y="710.532" style="fill:#a4a9b4;font-size:12px;text-anchor:end">loss, in spreads</text>
+<defs><path id="b" d="m60.2 188.1 5.6 .2 5.6 .7 5.6 1.1 5.6 1.5 5.6 2 5.7 2.3 5.6 2.9 5.6 3.2 5.6 3.6 5.6 4 5.6 4.4 5.6 4.7 5.6 5.1 5.7 5.5 5.6 5.8 5.6 6.1 5.6 6.4 5.6 6.7 5.6 7 8.4 10.9 8.5 11.4 8.4 11.9 8.4 12.2 11.2 16.8 11.2 17.3 16.9 26.3 30.8 48.6 14.1 21.5 11.2 16.9 11.2 16.3 8.4 12 8.5 11.6 8.4 11.2 8.4 10.8 8.4 10.4 8.4 10.1 8.4 9.5 8.5 9.2 8.4 8.7 8.4 8.3 8.4 7.8 8.4 7.4 8.5 7 8.4 6.5 8.4 6.2 8.4 5.7 8.4 5.3 8.4 5 8.5 4.6 8.4 4.3 8.4 3.9 8.4 3.6 8.4 3.4 8.5 3 8.4 2.8 8.4 2.6 8.4 2.3 8.4 2.1 8.5 1.9 8.4 1.7 11.2 2 11.2 1.8 11.2 1.5 11.3 1.3 14 1.4 14 1.1 14.1 .9 16.8 .9 19.6 .8 22.5 .6 25.2 .4 30.9 .4 42.1 .2 67.3 .2 171.2 0 137.5 0"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#f3f5f9;stroke-width:14;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#f3f5f9;stroke-width:6.4;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#f3f5f9;stroke-width:2;stroke-linecap:round" xlink:href="#b"/>
+<defs><path id="c" d="m60.2 77.2 2.8 .1 2.8 .4 2.8 .7 2.8 .9 2.8 1.2 2.8 1.5 2.8 1.7 2.8 2 2.8 2.3 2.8 2.5 2.8 2.7 2.9 3 2.8 3.2 2.8 3.4 2.8 3.7 2.8 3.9 2.8 4.1 5.6 8.8 5.6 9.6 5.6 10.3 5.6 10.9 5.6 11.5 5.7 12 5.6 12.5 8.4 19.3 8.4 20 11.2 27.3 28.1 68.4 8.4 20 8.4 19.4 8.4 19 8.5 18.2 8.4 17.5 5.6 11.3 5.6 10.9 5.6 10.6 5.6 10.2 5.6 9.8 5.7 9.5 5.6 9.2 5.6 8.7 5.6 8.4 5.6 8.1 5.6 7.7 5.6 7.4 5.6 7 5.7 6.8 5.6 6.4 5.6 6.1 5.6 5.9 5.6 5.6 5.6 5.3 5.6 5 5.6 4.8 5.7 4.5 5.6 4.4 5.6 4.1 5.6 3.9 5.6 3.7 5.6 3.5 5.6 3.3 8.4 4.7 8.5 4.4 8.4 3.9 8.4 3.7 8.4 3.4 8.4 3.2 8.5 2.8 8.4 2.7 8.4 2.5 8.4 2.2 11.2 2.8 11.3 2.5 11.2 2.2 11.2 2 11.2 1.8 14.1 2 14 1.7 14 1.6 16.9 1.6 16.8 1.4 19.6 1.3 19.7 1.2 22.4 1.1 25.3 1 28 .9 33.7 .8 39.3 .8 44.9 .6 56.1 .5 70.2 .4 95.4 .3 106.6 .2"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#8dbbff;stroke-width:14;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#8dbbff;stroke-width:6.4;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2;stroke-linecap:round" xlink:href="#c"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#f3f5f9;stroke-width:2;stroke-linecap:round" d="m494.3 673.8v-522.3"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:2,3.3;stroke:#f3f5f9;stroke-width:2" d="m557.5 673.8v-522.3"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2;stroke-linecap:round" d="m546.6 673.8v-629.4"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:2,3.3;stroke:#8dbbff;stroke-width:2" d="m703.8 673.8v-629.4"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m4.2 673.8h1231.6"/>
+<text x="722.416" y="191.688" style="fill:#f3f5f9;font-size:12px">normal</text>
+<text x="722.416" y="84.552" style="fill:#8dbbff;font-size:12px">fat tails</text>
+</svg>

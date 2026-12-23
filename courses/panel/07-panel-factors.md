@@ -80,7 +80,7 @@ $$
 
 where $d_{it}$ is 1 while unit $i$ has the programme and 0 otherwise. This is M. Hashem Pesaran's idea of 2006, known as *common correlated effects* [@pesaran2006]. His recipe adds the averages of the outcome *and* of the regressors, each with a slope of its own for every unit. It needs nothing but least squares, and nobody has to say what the storm was.
 
-Investors know the same regression. Their average is the market, and a share's own slope on it is its *beta*. [Flows](/flows/market/) takes it out of every share before it asks which ones still move together.
+Investors know the same regression. Their average is the market, and a share's own slope on it is its *beta*. [Flows](/flows/field/) takes it out of every share before it asks which ones still move together.
 
 It has two limits. If half the boats rise while the other half sink, $\bar c$ is zero and the average sees nothing. And one average can stand for one path only. In a panel with lags you need at least as many averages as there are storms [@chudik2015].
 

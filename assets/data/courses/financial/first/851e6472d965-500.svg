@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 500 308.33" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="20.8" y="26.2" width="475" height="235.9"/></clipPath>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m20.8 262.1h475"/><path d="m20.8 176.3h475"/><path d="m20.8 90.5h475"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="40.681" y="280.251">0</text><text x="127.387" y="280.251">50</text><text x="214.092" y="280.251">100</text><text x="300.798" y="280.251">150</text><text x="387.504" y="280.251">200</text><text x="474.21" y="280.251">250</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="495.8" y="298.865">trading days ahead</text><text x="11.825" y="266.692">0</text><text x="11.825" y="180.898">2</text><text x="11.825" y="95.105">4</text></g>
+<defs><path id="b" d="m42.4 57.5 10.4 6.1 10.4 5.8 10.4 5.5 10.4 5.2 10.4 4.9 10.4 4.7 10.4 4.4 10.5 4.2 10.4 4 10.4 3.8 10.4 3.5 12.1 3.9 12.1 3.6 12.2 3.4 12.1 3.2 12.2 2.9 12.1 2.7 13.9 2.9 13.8 2.6 13.9 2.4 15.6 2.5 15.6 2.2 15.6 2 17.4 2 17.3 1.8 19.1 1.7 19.1 1.5 20.8 1.5 22.5 1.3 24.3 1.2 15.6 .7 0 0"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#8dbbff;stroke-width:14;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#8dbbff;stroke-width:6.4;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2;stroke-linecap:round" xlink:href="#b"/>
+<defs><path id="c" d="m42.4 59.1 1.7 6.7 1.8 6 1.7 5.5 1.8 5 1.7 4.5 1.7 4 1.8 3.7 1.7 3.3 1.7 3 1.8 2.7 1.7 2.3 1.7 2.2 1.8 1.9 1.7 1.7 1.7 1.5 1.8 1.4 3.4 2.2 3.5 1.8 3.5 1.4 3.4 1.1 3.5 .9 3.5 .6 5.2 .8 5.2 .5 6.9 .4 8.7 .4 12.1 .2 22.6 .1 69.3 0 253.2 0 0 0"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#ffb35a;stroke-width:14;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#ffb35a;stroke-width:6.4;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:2;stroke-linecap:round" xlink:href="#c"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m20.8 262.1h475"/>
+<text x="20.825" y="14.704" style="fill:#a4a9b4;font-size:12px">expected volatility, % a day</text>
+</svg>
