@@ -2,7 +2,7 @@ import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { COURSES, ROOT, courseIds, readText } from "./files.mjs";
 
-export const PLANNED = Object.freeze(["causal-machine-learning", "bayesian-econometrics", "option-implied-information"]);
+export const PLANNED = Object.freeze(["bayesian-econometrics"]);
 const PAGES = ["/", "/lab/", "/lab/placement/", "/lab/review/", "/lab/challenge/", "/articles/"];
 let slugs = null;
 function places() {
