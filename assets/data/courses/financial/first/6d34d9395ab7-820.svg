@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 820 320" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="4.2" y="4.2" width="811.6" height="269.6"/></clipPath>
+</defs>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="41.091" y="291.918">0</text><text x="164.061" y="291.918">1</text><text x="287.03" y="291.918">2</text><text x="410" y="291.918">3</text><text x="532.97" y="291.918">4</text><text x="655.939" y="291.918">5</text><text x="778.909" y="291.918">6</text></g>
+<text x="815.8" y="310.532" style="fill:#a4a9b4;font-size:12px;text-anchor:end">loss, in spreads</text>
+<defs><path id="b" d="m41.1 78.2 3.7 .1 3.7 .3 3.7 .4 3.7 .7 3.7 .7 3.7 1 3.7 1.1 3.7 1.3 3.7 1.5 5.5 2.5 5.6 2.8 5.5 3.1 5.6 3.5 5.5 3.7 5.6 4 5.5 4.2 7.4 6 7.4 6.4 7.4 6.6 9.2 8.5 13 12.4 27.7 26.5 11.1 10.2 9.3 8.2 7.4 6.4 7.4 6 7.4 5.8 7.4 5.5 7.4 5.2 7.3 4.8 7.4 4.6 7.4 4.2 7.4 4 7.4 3.6 7.4 3.3 7.4 3.1 7.4 2.7 7.4 2.6 7.4 2.2 7.4 2 7.4 1.9 7.4 1.6 9.3 1.7 9.2 1.5 9.2 1.3 9.3 1.1 11.1 1 11.1 .9 12.9 .8 14.8 .6 16.7 .5 20.3 .5 25.9 .2 38.8 .2 74 .1 177.5 0 0 0"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#f3f5f9;stroke-width:14;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#f3f5f9;stroke-width:6.4;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#f3f5f9;stroke-width:2;stroke-linecap:round" xlink:href="#b"/>
+<defs><path id="c" d="m41.1 33.6 3.7 .2 3.7 .6 3.7 1.1 3.7 1.5 3.7 1.9 3.7 2.3 3.7 2.7 3.7 3.1 3.7 3.4 3.7 3.7 3.7 4 3.7 4.2 5.5 6.9 5.6 7.3 5.5 7.7 7.4 10.7 11.1 16.5 14.8 22 7.4 10.7 7.4 10.3 7.4 9.8 5.5 7.1 5.6 6.8 5.5 6.4 5.6 6.1 5.5 5.8 5.6 5.4 5.5 5.2 5.6 4.8 5.5 4.5 5.6 4.2 5.5 3.9 5.6 3.7 5.5 3.4 5.6 3.2 5.5 2.9 5.5 2.7 5.6 2.5 7.4 3.1 7.4 2.8 7.4 2.4 7.4 2.3 7.4 2 7.4 1.8 9.2 2 9.3 1.7 9.2 1.5 11.1 1.6 11.1 1.4 12.9 1.3 13 1.1 14.8 1 16.6 .9 18.5 .9 22.2 .7 25.9 .6 31.4 .6 38.9 .4 51.7 .4 74 .2 112.8 .2 0 0"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#8dbbff;stroke-width:14;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#8dbbff;stroke-width:6.4;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2;stroke-linecap:round" xlink:href="#c"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#f3f5f9;stroke-width:2;stroke-linecap:round" d="m327.2 273.8v-210.3"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:2,3.3;stroke:#f3f5f9;stroke-width:2" d="m368.8 273.8v-210.3"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2;stroke-linecap:round" d="m361.6 273.8v-253.4"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:2,3.3;stroke:#8dbbff;stroke-width:2" d="m465.2 273.8v-253.4"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m4.2 273.8h811.6"/>
+<text x="477.49" y="79.688" style="fill:#f3f5f9;font-size:12px">normal</text>
+<text x="477.49" y="36.552" style="fill:#8dbbff;font-size:12px">fat tails</text>
+</svg>

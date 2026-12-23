@@ -88,7 +88,7 @@ The answer depends on the order. Put the ethnic composition in first, and the sl
 :::
 
 ::: aside The same arithmetic elsewhere
-[Flows](/flows/market/) draws which shares move together once the market has been taken out of both. That is the leftover of one on the leftover of the other. And when a machine predicts the controls' part instead of a line, the same two leftovers become [double machine learning](/lab/causal-machine-learning/#causalml-orthogonal-floor).
+[Flows](/flows/field/) draws which shares move together once the market has been taken out of both. That is the leftover of one on the leftover of the other. And when a machine predicts the controls' part instead of a line, the same two leftovers become [double machine learning](/lab/causal-machine-learning/#causalml-orthogonal-floor).
 :::
 
 ```python check

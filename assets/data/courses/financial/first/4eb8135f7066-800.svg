@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 800 420" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="18.7" y="4.2" width="767.6" height="369.6"/></clipPath>
+</defs>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="18.7" y="391.918">−0.3</text><text x="146.633" y="391.918">−0.2</text><text x="274.567" y="391.918">−0.1</text><text x="402.5" y="391.918">0.0</text><text x="530.433" y="391.918">0.1</text><text x="658.367" y="391.918">0.2</text><text x="786.3" y="391.918">0.3</text></g>
+<text x="786.3" y="410.532" style="fill:#a4a9b4;font-size:12px;text-anchor:end">estimated correlation of a day with the next</text>
+<path clip-path="url(#a)" style="fill:#8dbbff" d="m18.7 373.8h0h12.8h12.8h12.8h12.8h12.8h12.8h12.8h12.7h12.8h12.8h12.8h12.8h12.8h12.8h12.8h12.8h12.8h12.8v-2.5h12.8v2.5h12.8h12.8v-2.5h12.8v-12.7h12.7v-30.4h12.8v-35.4h12.8v-30.4h12.8v-48.1h12.8v-63.3h12.8v-83.6h12.8v-45.6h12.8v48.1h12.8v-2.5h12.8v88.6h12.8v58.3h12.8v45.5h12.8v60.8h12.8v15.2h12.8v15.2h12.7v10.1h12.8v10.2h12.8h12.8v2.5h12.8h12.8h12.8h12.8h12.8h12.8h12.8h12.8h12.8h12.8h12.8h12.7h12.8h12.8h12.8h12.8h12.8h12.8h12.8h-12.8h-12.8h-12.8h-12.8h-12.8h-12.8h-12.8h-12.7h-12.8h-12.8h-12.8h-12.8h-12.8h-12.8h-12.8h-12.8h-12.8h-12.8h-12.8h-12.8h-12.8h-12.8h-12.7h-12.8h-12.8h-12.8h-12.8h-12.8h-12.8h-12.8h-12.8h-12.8h-12.8h-12.8h-12.8h-12.8h-12.8h-12.7h-12.8h-12.8h-12.8h-12.8h-12.8h-12.8h-12.8h-12.8h-12.8h-12.8h-12.8h-12.8h-12.8h-12.8h-12.7h-12.8h-12.8h-12.8h-12.8h-12.8h-12.8z"/>
+<g clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:2;stroke-linecap:round"><path d="m323.2 373.8v-369.6"/><path d="m481.8 373.8v-369.6"/></g>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m18.7 373.8h767.6"/>
+</svg>
