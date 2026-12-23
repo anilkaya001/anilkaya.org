@@ -223,21 +223,20 @@ The file map is `docs/file-map.md` (one line per module) and `docs/index.md` (ev
 
 <!-- gen:courses -->
 `window.TOPIC_META` in the lightweight `course-catalog.js` holds 16 courses
-(905 stages in all; `tests/lab-source.mjs` holds the first 365 where they are, and
+(927 stages in all; `tests/lab-source.mjs` holds the first 365 where they are, and
 every other count is a floor):
 
 ```text
 ols 53 · iv2sls 64 · did 63 · var 61 · panel 61 · logit 65 · gmm 64
-foundations 52 · mle 55 · forecast 54 · coint 53 · financial 32 · design 54 · causalml 54
+foundations 52 · mle 55 · forecast 54 · coint 53 · financial 54 · design 54 · causalml 54
 bayes 56 · implied 64
 ```
 
-Courses by module count, each module owning ordered stages: 5 modules:
-`financial`, `design`, `causalml`, `bayes`, `implied`; 7 modules: `ols`,
-`iv2sls`, `did`, `var`, `panel`, `logit`, `gmm`, `foundations`, `mle`,
-`forecast`, `coint`.
-The generated review bank holds 252 items, the skill graph 185 skills,
-the challenge bank 555 variants, and `LEARNING_PATHS` 5 guided paths.
+Courses by module count, each module owning ordered stages: 5 modules: `design`,
+`causalml`, `bayes`, `implied`; 7 modules: `ols`, `iv2sls`, `did`, `var`,
+`panel`, `logit`, `gmm`, `foundations`, `mle`, `forecast`, `coint`, `financial`.
+The generated review bank holds 258 items, the skill graph 189 skills,
+the challenge bank 567 variants, and `LEARNING_PATHS` 5 guided paths.
 <!-- /gen:courses -->
 A lesson is text, `courses/<course>/<NN>-<module>.md`, and everything a page
 loads from it is generated. `docs/lab-press.md` states the format, the three
@@ -1494,7 +1493,7 @@ string and run fine, and a suite can need a server without naming it. Each
 entry below was run and timed.
 
 <!-- gen:suites-local -->
-`tests/suites/` registers 528 suites: 427 that need only Node (N), 90 that also
+`tests/suites/` registers 535 suites: 434 that need only Node (N), 90 that also
 need Playwright's Chromium (C) and 11 that boot workerd (W). The class is derived from
 each suite's import closure, so this list cannot drift from it. A name is the
 `test:<name>` script in `tests/package.json`: run one with `npm run test:<name>` or
@@ -1589,27 +1588,29 @@ flows-smile-floor         flows-snow                flows-snow-render         fl
 flows-standing            flows-standing-page-render flows-standing-render     flows-starts
 flows-stats               flows-stock               flows-strategy-render-a   flows-strategy-render-b
 flows-strategy-render-c   flows-sweep               flows-tape-stats          flows-targets
-flows-tide-daily          flows-tide-later-render   flows-time                flows-transport
-flows-truth               flows-universe            flows-unusual             flows-variation
-flows-vendor-budget       flows-vendor-extras       flows-verdict             flows-view-kit
-flows-view-render-a       flows-view-render-b       flows-view-render-c       flows-view-render-d
-flows-vol                 flows-voldesk             flows-volmap              flows-warnings
-flows-weight              flows-whiskers-render     flows-why-render          flows-write-batch
-flows-ws-probe            lab-arrive-render         lab-bench                 lab-bench-render
-lab-first                 lab-first-render          lab-home-render           lab-press-render
-lab-sky                   lab-source                lab-write                 launch-readiness
-light                     light-render              light-render-planted      look
-mark                      markets                   mastery                   math-browser
-math-darkpool             math-dealer               math-duplicates           math-flow
-math-format               math-print                math-short                math-sigma
-math-site                 math-time                 math-units                math-vol
-pipeline                  quiz-art                  quiz-render               route-matrix
-server-ai                 server-book               server-desk               server-desk-sc
-server-field              server-flowlab            server-identity           server-ingest
-server-judge              server-kernel             server-log                server-macro
-server-market-read        server-odds               server-ops                server-oracle
-server-pages              server-quotes             server-router             server-rt
-server-voldesk            site-walk-render          staging
+flows-tide-daily          flows-tide-later-render   flows-tile                flows-time
+flows-transport           flows-truth               flows-universe            flows-unusual
+flows-variation           flows-vendor-budget       flows-vendor-extras       flows-verdict
+flows-view-kit            flows-view-render-a       flows-view-render-b       flows-view-render-c
+flows-view-render-d       flows-vol                 flows-voldesk             flows-volmap
+flows-warnings            flows-weight              flows-whiskers-render     flows-why-render
+flows-work                flows-work-render-a       flows-work-render-b       flows-work-render-c
+flows-work-rule           flows-write-batch         flows-ws-probe            lab-arrive-render
+lab-bench                 lab-bench-render          lab-first                 lab-first-render
+lab-home-render           lab-press-render          lab-sky                   lab-source
+lab-write                 launch-readiness          light                     light-render
+light-render-planted      look                      mark                      markets
+mastery                   math-browser              math-darkpool             math-dealer
+math-duplicates           math-flow                 math-format               math-print
+math-short                math-sigma                math-site                 math-time
+math-units                math-vol                  pipeline                  quiz-art
+quiz-render               route-matrix              server-ai                 server-book
+server-desk               server-desk-sc            server-field              server-flowlab
+server-identity           server-ingest             server-judge              server-kernel
+server-log                server-macro              server-market-read        server-odds
+server-ops                server-oracle             server-pages              server-quotes
+server-router             server-rt                 server-voldesk            server-work
+site-walk-render          staging
 ```
 
 Confirmed to run with no server but with Chromium (C; set `PLAYWRIGHT_BROWSERS_PATH`):

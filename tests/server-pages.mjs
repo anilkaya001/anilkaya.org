@@ -502,7 +502,7 @@ ok(compared >= 5000, "every path, query, method and member was compared with the
         const env = { [p.gate]: "on", ...(design ? { FLOWS_DESIGN: design } : {}) }, got = await draw(user, p.key, env).then(() => 200, (e) => e.status), home = await draw(user, "", env);
         eq([got, countRow(home, p)], [want, want === 200 ? 1 : 0], `${p.name} is a page of the new design alone: ${want} to ${user === owner ? "an owner" : "a member"} while FLOWS_DESIGN is ${design}, and the sidebar agrees`);
       }
-      ok(new RegExp(`^${p.gate} = "on"$`, "m").test(wrangler), `wrangler.toml ships ${p.name} open to every signed-in member`);
+      ok(new RegExp(`^${p.gate} = "${p.ships}"$`, "m").test(wrangler), `wrangler.toml ships ${p.name} ${p.ships === "on" ? "open to every signed-in member" : "to its owner first"}`);
     }
     const named = async (query, cookie) => { const page = await draw(member, "draw", navEnv, query, cookie), held = /id="vwMain"[^>]*?(?: data-t="([^"]*)")?>/.exec(page); return [held[1] || "", /id="vwName"[^>]*value="([^"]*)"/.exec(page)[1], (/data-reads="([^"]*)"/.exec(page) || [])[1]]; };
     eq(await named("?t=nvda", "fx_name=SPY"), ["NVDA", "NVDA", "/api/flows/card?t=NVDA"], "Draw: the asked name is the page's, before the last one read, and its card is the first read");

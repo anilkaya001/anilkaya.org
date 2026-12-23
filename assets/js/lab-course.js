@@ -155,9 +155,6 @@
     read: "Reading", code: "Code", interactive: "Figure", conceptlab: "Figure", codechallenge: "Code challenge", case: "Decision", match: "Evidence map",
     quiz: "Question", truefalse: "True or false", multi: "Several answers", numeric: "Number", fillblank: "Missing word",
   });
-  const TOUCH = Object.freeze({
-    financial: ["steps", "company", "band", "tail", "line"],
-  });
   const rich = (of, key, k) => { const twin = of[key + "Html"], html = k === undefined ? twin : twin && twin[k]; return html || esc((k === undefined ? of[key] : of[key][k]) || ""); };
   const para = (html) => (/^\s*<(?:p|div|section|details|table|ul|ol|pre|h\d)\b/i.test(html) ? html : "<p>" + html + "</p>").replace(/<p>\s*<\/p>/g, "");
   const SVG = "http://www.w3.org/2000/svg";
@@ -169,8 +166,7 @@
   }
   if (!modular) for (const module of topic.modules) ink(module.glyphs);
   const named = (figure) => { const pair = typeof figure === "string" ? figure.split("/") : figure ? [figure.film, figure.picture] : []; return pair.length === 2 && pair.every((part) => /^[a-z0-9-]+$/.test(part)) ? pair : null; };
-  const pictureOf = (st) => { const own = named(st.figure); if (own) return own; const mine = (TOUCH[topic.id] || [])[st.mi]; return Array.isArray(mine) ? mine[Math.min(mine.length - 1, stages.filter((s) => s.mi === st.mi && s.type === "read" && s.si < st.si).length)] : mine; };
-  const filmOf = (st) => { const found = st.type === "read" && window.Light ? pictureOf(st) : null; return found ? (Array.isArray(found) ? found : [topic.id, found]) : null; };
+  const filmOf = (st) => (st.type === "read" && window.Light ? named(st.figure) : null);
   const ASKED = Object.freeze({ quiz: 1, truefalse: 1, multi: 1, numeric: 1, fillblank: 1 }), TONES = Object.freeze({ white: 0, ice: 1, up: 2, down: 3, amber: 4, flat: 5 });
   const roomy = matchMedia("(min-width: 1200px) and (min-height: 620px)");
   let brushes = null;

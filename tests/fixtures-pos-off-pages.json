@@ -1,15 +1,15 @@
 {
  "provenance": {
   "nature": "sha256 of every page render of origin/main at a pinned clock, version tokens and the declared renames normalised",
-  "base": "claude/lab-bayes-second"
+  "base": "claude/work-page"
  },
  "pages": {
   "atlasPage:member": "e68b08b2af331648159cde54102a47f7b6ecbae43e5e333cae76f55176c4a45f",
   "atlasPage:owner": "e68b08b2af331648159cde54102a47f7b6ecbae43e5e333cae76f55176c4a45f",
   "loginPage:member": "f3b05115fd941072d91bc1384623629699cbc7b3bb4e9b74c9900358a07e3472",
   "loginPage:owner": "f3b05115fd941072d91bc1384623629699cbc7b3bb4e9b74c9900358a07e3472",
-  "aboutPage:member": "5a8a835cfdecfb78c514d68fa487b7babb97416b85c6921963037fafe1995630",
-  "aboutPage:owner": "5a8a835cfdecfb78c514d68fa487b7babb97416b85c6921963037fafe1995630",
+  "aboutPage:member": "c3f99eb2aae0ef4afe1664775d2f505763676ea62cd6e58818e33bb7a76f9fb7",
+  "aboutPage:owner": "c3f99eb2aae0ef4afe1664775d2f505763676ea62cd6e58818e33bb7a76f9fb7",
   "overviewPage:member": "5fc22a15e4a58757d3af01a9663b207aca6cd2784759d18a7d3dededee4c5c6a",
   "overviewPage:owner": "5fc22a15e4a58757d3af01a9663b207aca6cd2784759d18a7d3dededee4c5c6a",
   "sidePage:member": "702caa0985ee8b643e3a3715aa64c6bad5f2967d27f6022bbe3826e795fb901e",

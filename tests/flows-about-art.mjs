@@ -81,6 +81,10 @@ function judge(A) {
   need(own.length > V.lights * 0.9 && own.length <= V.lights, "Draw's lights are not one outcome each");
   need(own.every((d) => V.base - d.y - V.pitch / 2 <= A.ownView(d.x) * tall + V.pitch), "a light of Draw's stands over its curve");
   need(Math.abs(own.filter((d) => d.x < 178).length / V.lights - half(178)) < 0.03, "Draw's lights do not split as its curve does");
+  const panes = A.workPanes(), area = panes.reduce((a, q) => a + q.w * q.h, 0);
+  need(near(area, 300 * 160, 1e-6) && panes.every((q) => q.x >= 10 - 1e-9 && q.y >= 10 - 1e-9 && q.x + q.w <= 310 + 1e-9 && q.y + q.h <= 170 + 1e-9), "the workspace's panes do not fill their frame");
+  need(panes.every((q) => near((q.w * q.h) / area, q.share, 1e-9)), "a pane of the workspace is not its share of the frame");
+  need(panes.every((q, i) => panes.slice(i + 1).every((o) => Math.min(q.x + q.w, o.x + o.w) - Math.max(q.x, o.x) <= 1e-9 || Math.min(q.y + q.h, o.y + o.h) - Math.max(q.y, o.y) <= 1e-9)), "two panes of the workspace overlap");
   need([...A.SECTORS].every((v, i, all) => !i || v < all[i - 1]), "the sectors are not in order");
 
   const all = A.toolPlates(() => true), none = A.toolPlates(() => false), one = A.toolPlates((id) => id === "macro");
@@ -102,6 +106,7 @@ ok(true, "every drawing");
 }
 
 const PLANTS = [
+  ["the workspace's panes are of equal height", [["const tall = (h * sum) / heavy", "const tall = (h * 1) / 2 + 0 * sum / heavy"]]],
   ["a ledger row that does not foot", [["row[2] = rows[i] - row[0] - row[1];", "row[2] = rows[i] - row[0];"]]],
   ["a column total that is not the sum of its flows", [["cells.reduce((s, row) => s + row[j], 0)", "cells.reduce((s, row) => s + row[j], 1)"]]],
   ["tiles of equal area", [["let left = weights.map((v) => v / total * w * h);", "let left = weights.map(() => w * h / weights.length);"]]],

@@ -1,0 +1,1 @@
+{"name": "flows-work-render-b", "class": "N", "group": "shard", "timing": false, "medianS": 65, "shard": 2, "command": "node --disable-warning=ExperimentalWarning flows-work-render.mjs --part=2/3", "files": ["flows-work-render.mjs"], "covers": ["schema.sql"]}

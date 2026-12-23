@@ -306,6 +306,31 @@ function field() {
   return path("ab-k", own.map((q) => `M${n1(hub.x)} ${n1(hub.y)}L${n1(q.x)} ${n1(q.y)}`).join("")) + path("ab-p", sectors.flat().filter((q) => q !== hub).map((q) => round(q, q.s)).join("")) +
     [[0, "u"], [4, "n"], [6, "u"], [8, "n"]].map(([k, tone]) => dot(sectors[k][0].x, sectors[k][0].y, 2.6, tone)).join("") + dot(hub.x, hub.y, 3.4);
 }
+export const PANES = Object.freeze([[3, 0, 0], [1.3, 0, 1], [1, 0, 1], [1.5, 1, 0], [1.2, 1, 1]].map((p) => Object.freeze(p)));
+export function workPanes(x0 = 10, y0 = 10, w = W - 20, h = H - 20) {
+  const heavy = (f) => PANES.filter(f).reduce((a, p) => a + p[0], 0), all = heavy(() => true), out = [];
+  let x = x0;
+  for (const c of [0, 1]) {
+    const wide = (w * heavy((p) => p[1] === c)) / all;
+    let y = y0;
+    for (const r of [0, 1]) {
+      const row = PANES.filter((p) => p[1] === c && p[2] === r), sum = row.reduce((a, p) => a + p[0], 0);
+      const tall = (h * sum) / heavy((p) => p[1] === c);
+      let at = x;
+      for (const p of row) { out.push({ x: at, y, w: (wide * p[0]) / sum, h: tall, share: p[0] / all }); at += (wide * p[0]) / sum; }
+      y += tall;
+    }
+    x += wide;
+  }
+  return out;
+}
+function work() {
+  const [a, b, c, d, e] = workPanes(), next = rng(29), days = tideDays(34, 23).map((q) => q.level), lo = Math.min(...days), hi = Math.max(...days);
+  const tide = days.map((v, i) => [a.x + 10 + (i * (a.w - 20)) / 33, a.y + a.h - 12 - ((v - lo) / (hi - lo)) * (a.h - 28)]), hill = Array.from({ length: 25 }, (_, i) => { const u = (i - 12) / 4.4; return [d.x + 8 + (i * (d.w - 16)) / 24, d.y + d.h - 10 - (d.h - 26) * Math.exp((-u * u) / 2)]; });
+  const bars = Array.from({ length: 8 }, (_, i) => `M${n1(b.x + 12 + (i * (b.w - 24)) / 7)} ${n1(b.y + b.h - 9)}v${n1(-(6 + (b.h - 24) * next()))}`).join(""), rows = Array.from({ length: 5 }, (_, i) => `M${n1(e.x + 10)} ${n1(e.y + 13 + (i * (e.h - 24)) / 4)}h${n1((e.w - 20) * (0.92 - i * 0.16))}`).join("");
+  return path("ab-r", [a, b, c, d, e].map((q) => box(q.x, q.y, q.w, q.h)).join("")) + path("ab-b ab-u", bars) + path("ab-k", rows) + lit(line(tide)) + path("ab-a ab-hill", line([[hill[0][0], d.y + d.h - 10], ...hill, [hill[24][0], d.y + d.h - 10]]) + "z") + path("ab-c ab-w", line(hill))
+    + dot(tide[33][0], tide[33][1], 2.6) + Array.from({ length: 5 }, () => dot(c.x + 12 + (c.w - 24) * next(), c.y + 12 + (c.h - 24) * next(), 1.8)).join("");
+}
 
 const BOOK_DAYS = 21;
 export function bookPaths(seed = 29, count = 11, days = BOOK_DAYS) {
@@ -319,7 +344,7 @@ function book() {
     path("ab-g ab-n", side(cut - 1.6 * sd, cut)) + path("ab-g ab-w", side(cut, mid + 3 * sd)) + lit(line95(-1.645), "n") + lit(line95(0)) + dot(70, 88, 2.8) + dot(end, y(cut), 2.6, "n");
 }
 
-const DRAW = Object.freeze({ home, waterfall, boards, screen, market, moves, field, rotation, flowlab, ledger, macro, events, political, positioning, ticker, draw, strategy, desk, book, ask });
+const DRAW = Object.freeze({ home, waterfall, boards, screen, market, moves, field, rotation, flowlab, ledger, macro, events, political, positioning, ticker, work, draw, strategy, desk, book, ask });
 
 const PLATES = [
   ["ticker", "Ticker", "One name: price, dealer gamma, volatility, flow and a written reading."],

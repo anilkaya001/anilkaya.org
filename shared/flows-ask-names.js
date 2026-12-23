@@ -1,4 +1,4 @@
-import { VIEW, MEASURES, columnOf, count, dayOf, envelope, fact, figure, fin, gapSaid, kept, listed, money, moveOver, nothing, ofYear, pct, points, price, put, richness, round, rowOf, said, shareBelow, shortDay, signOf, str, strikeOf, stripOf, universeOk, yearShare } from "./flows-ask-kit.js";
+import { VIEW, MEASURES, columnOf, count, dayOf, envelope, fact, figure, fin, gapSaid, kept, listed, money, moveOver, nothing, ofYear, pct, points, price, priceLive, put, richness, round, rowOf, said, shareBelow, shortDay, signOf, str, strikeOf, stripOf, typicalNote, typicalOf, universeOk, yearShare } from "./flows-ask-kit.js";
 import { formatFixed } from "./flows-display-round.js";
 import { closesOfCard } from "./flows-closes.js";
 import { addSessions } from "./flows-calendar.js";
@@ -55,7 +55,7 @@ export const dated = (q, day) => ({ at: q.at, session: q.session, ...clocked(q),
 
 export function priceSaid(t, q, more = "") {
   const px = price(q.px), chg = q.chg === null ? "" : ", " + pct(q.chg, 2, true);
-  if (q.live) return t + " is at " + px + (chg && chg + " on the day") + more + ".";
+  if (q.live) return priceLive(t, q.px, q.chg, more);
   if (q.running) return t + " was at " + px + " at " + clock(q.at) + chg + more + ".";
   return q.src === "strips" ? t + " ended " + shortDay(q.session) + " at " + px + chg + more + "." : t + " closed at " + px + " on " + shortDay(q.session) + chg + more + ".";
 }
@@ -70,9 +70,8 @@ const impliedFacts = (id, t, iv, own, n, day, source, at) => [
 ].filter(Boolean);
 
 const moveFigure = (iv, n, o = {}) => (moveOver(iv, n) === null ? null : figure("One deviation, " + count(n, "session"), moveOver(iv, n), "pm", { k: "move" + n, ...o }));
-const priceFigures = (q, z) => [figure("Price", q.px, "num", { k: "px", dp: 2 }), q.chg === null ? null : figure("Day", q.chg, "pct", { k: "chg", signed: true, dp: 2, note: z === null ? null : formatFixed(Math.abs(z), { dp: 1 }) + " typical days" })];
+const priceFigures = (q, z) => [figure("Price", q.px, "num", { k: "px", dp: 2 }), q.chg === null ? null : figure("Day", q.chg, "pct", { k: "chg", signed: true, dp: 2, note: typicalNote(z) })];
 const moveFact = (id, t, iv, n, q, source, at) => { const m = moveOver(iv, n); return m === null || !(q.px > 0) ? null : fact(id, "One standard deviation of " + t + "'s stored volatility over " + count(n, "session") + " is " + pct(m) + ", from " + price(q.px * Math.exp(-m)) + " to " + price(q.px * Math.exp(m)) + ".", source, at, [t], [put(t, "move" + n, pct(m), "one standard deviation over " + count(n, "session"), { v: m })]); };
-const typicalOf = (chg, sig) => (sig > 0 && chg !== null && chg > -1 ? Math.log(1 + chg) / sig : null);
 
 function nameFromRow(t, row, universe, strips, { beside, now, when, today }) {
   const s = stripOf(strips, t), at = str(universe.generatedAt), day = dayOf(universe.sessionDate), q = s && s.session && s.session > day ? fromStrip(s, now, {}) : { px: row("px"), chg: row("chg"), src: "universe", live: false, running: false, at, session: day }, iv = row("iv30"), own = yearShare(universe, t, null), ed = row("ed"), n = ivNow(strips, t, day, now), base = n ? n.v : iv;
@@ -111,7 +110,7 @@ export function nameLook(card, { ticker: t, price: asked = null, beside = false,
     ...priceFigures(q, z),
     asks && span.n > 1 ? figure(span.live ? "Since " + shortDay(span.open[0]) : shortDay(span.from) + " to " + shortDay(span.to), span.chg, "pct", { k: "spanMove", signed: true, dp: 2, note: "from " + price(span.open[1]) }) : null,
     iv === null && !n ? null : impliedFigure(iv, own, n, day),
-    gamma === null ? null : figure("Dealer gamma, all expiries", gamma, "money", { k: "gex", signed: true, hue: "gamma" }),
+    gamma === null ? null : figure("Dealer gamma, all expiries", gamma, "money", { k: "gex", signed: true, hue: "gamma", ...(q.src === "strips" && day && day !== q.session ? { note: "at " + shortDay(day) } : {}) }),
     days === null ? null : figure("Next report" + (sure ? "" : ", not confirmed"), shortDay(next.d), "text", { k: "report", note: count(days, "session") + " after " + shortDay(day) }),
     beside ? null : moveFigure(base, 10, { spare: true }),
   ].filter(Boolean);

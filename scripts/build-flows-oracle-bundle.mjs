@@ -28,6 +28,10 @@ export const ORACLE_BUNDLES = Object.freeze([
     ["flows-ask-read-names", ["nameTable"]],
     ["flows-ask-row", ["rowOut", "settle", "optionsOf", "edited", "sayOf", "levelNow", "levelled"]],
   ]),
+  kit("assets/js/flows-work-kit.bundle.js", "workKit", [
+    ["flows-work", ["WORK", "CHANNELS", "tickerOf", "codeOfCall", "codeOfPane", "paneOfCode", "tenths", "nameIn", "followed", "pressed", "shapeOf", "readLayout", "writeLayout", "workHref", "readyLayout", "readyFor", "typedPanes", "savedName", "readSaved", "writeSaved", "keptWith", "TURNING", "turned", "surePanes", "standIn"]],
+    ["flows-tile", ["tile", "beside", "reordered", "enlarged", "weightOf"]],
+  ]),
   kit("assets/js/flows-define.bundle.js", "defineKit", [
     ["flows-define", ["DEFS", "COLUMN_KEYS", "PLACES", "keyOfLabel", "keyOf", "askable", "placed", "keyOfWords", "defOf"]],
   ]),

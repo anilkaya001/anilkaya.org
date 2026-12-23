@@ -1,4 +1,4 @@
-import { VIEW, count, dayOf, envelope, fact, figure, fin, kept, money, moveOver, nothing, pct, points, price, put, round, rowOf, shortDay, str, stripOf, strikeOf } from "./flows-ask-kit.js";
+import { VIEW, count, dayOf, envelope, fact, figure, fin, kept, money, moveOver, nothing, pct, points, price, put, round, rowOf, shortDay, spanNote, str, stripOf, strikeOf } from "./flows-ask-kit.js";
 import { formatFixed } from "./flows-display-round.js";
 import { clock } from "./flows-time.js";
 import { addSessions, isSession, previousSession } from "./flows-calendar.js";
@@ -155,6 +155,6 @@ export function moveLook(card, { ticker: t, sessions = null, report = false, pas
   const facts = [fact("move/" + t, "One standard deviation of " + t + "'s stored volatility, " + pct(iv) + " a year, is " + rows.map((r) => pct(r[1]) + " over " + count(r[0], "session")).join(", ") + ".", q.src === "strips" ? "strips" : "card", at, [t], [...rows.map((r) => put(t, "move" + r[0], pct(r[1]), "one standard deviation over " + count(r[0], "session"), { v: r[1] })), put(t, "iv30", pct(iv), "30-day implied volatility", { v: iv })]),
     fact("move/" + t + "/band", "Over " + count(n, "session") + " that runs from " + price(mine[2]) + " to " + price(mine[3]) + ", from " + price(q.px) + ".", q.src, at, [t], [put(t, "band.lo", price(mine[2]), "the lower end of that move", { v: mine[2] }), put(t, "band.hi", price(mine[3]), "the upper end of that move", { v: mine[3] }), put(t, "px", price(q.px), "price", { v: q.px })])];
   return { facts, used: rows.length, view: envelope("move", t + ", the move options imply", { at, session: day, ...clocked(q), t, sub: "One standard deviation at " + pct(iv) + " a year", open: [["PRICE", t], ["ODDS", t]],
-    figures: rows.map((r) => figure(count(r[0], "session"), r[1], "pm", { k: "move" + r[0], note: price(r[2]) + " to " + price(r[3]), on: r[0] === n })), rows, n, spot: round(q.px, 4), closes: (q.closes.c || []).slice(-21), iv: kept(iv), report: null, past: [], sd: null, read: { t, exp: null, today: false, joined: null, dates: [], sessions: n }, note: "About two thirds of outcomes fall inside one deviation.",
+    figures: rows.map((r) => figure(count(r[0], "session"), r[1], "pm", { k: "move" + r[0], note: spanNote(r[2], r[3]), on: r[0] === n })), rows, n, spot: round(q.px, 4), closes: (q.closes.c || []).slice(-21), iv: kept(iv), report: null, past: [], sd: null, read: { t, exp: null, today: false, joined: null, dates: [], sessions: n }, note: "About two thirds of outcomes fall inside one deviation.",
     line: (then ? "At " + then + "'s volatility one" : "One") + " deviation for " + t + " over " + count(n, "session") + (then ? " was " : " is ") + pct(mine[1]) + "." }) };
 }

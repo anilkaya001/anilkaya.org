@@ -54,6 +54,10 @@ import { flowsOracleRows } from "./server/routes/flows-oracle.js";
 import { flowsIdentityRows, keepsOwnCache } from "./server/routes/flows-identity.js";
 import { flowsOddsRows } from "./server/routes/flows-odds.js";
 import { flowsLedgerRows, ledgerReader } from "./server/routes/flows-ledger.js";
+import { flowsWorkRows } from "./server/routes/flows-work.js";
+import { workViews } from "./server/work-views.js";
+import * as WORK from "./shared/flows-work.js";
+import * as WORK_RULE from "./shared/flows-work-rule.js";
 import { flowsRotationRows } from "./server/routes/flows-rotation.js";
 import { flowsFieldRows } from "./server/routes/flows-field.js";
 import { flowsAheadRows } from "./server/routes/flows-ahead.js";
@@ -81,7 +85,7 @@ import { createCallMeter, summarize as summarizeCalls } from "./shared/flows-cal
 import { flowsOpsRows } from "./server/routes/flows-ops.js";
 import { flowsVoldeskRows } from "./server/routes/flows-voldesk.js";
 import { flowsIngestRows } from "./server/routes/flows-ingest.js";
-import { dressed, flowsPageRows } from "./server/routes/flows-pages.js";
+import { barOpen, dressed, flowsPageRows } from "./server/routes/flows-pages.js";
 import { flowsFilmRows } from "./server/routes/flows-film.js";
 import { flowsRtRows } from "./server/routes/flows-rt.js";
 import { aiCall, aiDecide, pruneAiOutcomes } from "./server/ai.js";
@@ -2334,6 +2338,19 @@ async function askPlan(env, question, subject, names, page = null) {
   return { plan, guard: plan ? null : "plan:unparsable", model: said.model || null };
 }
 
+async function askLayout(env, text, subject, { known, today }) {
+  const chain = readChain(env);
+  if (!env.AI || !chain.length || FLOWS_TOOLS.askToolsMode(env) !== "model") return { panes: null, guard: "no-model" };
+  const { system, user } = WORK_RULE.layoutPrompt(text, subject);
+  const said = await aiCall(env, aiDeps(env), { surface: "plan", chain,
+    messages: [{ role: "system", content: system }, { role: "user", content: user }],
+    opts: { maxTokens: WORK_RULE.LAYOUT.maxTokens, temperature: WORK_RULE.LAYOUT.temperature, schema: WORK_RULE.layoutSchema() } });
+  if (!said.text) return { panes: null, guard: typeof said.guard === "string" ? said.guard : "unreachable" };
+  const got = WORK_RULE.parseLayout(said.text, { known, today, subject });
+  await said.call.settle(got ? { llm: true, guard: null } : { llm: false, guard: "plan:unparsable" }, got ? null : said.text.slice(0, 40));
+  return { panes: got ? got.panes : null, guard: got ? null : "plan:unparsable", model: said.model || null };
+}
+
 async function askTools(env, question, subject, session, page, asked, step, { site = false, signal = null } = {}) {
   const mode = FLOWS_TOOLS.askToolsMode(env);
   if (mode === "off" || !env.DB) return { by: "off", ran: [], facts: [], silences: [], views: [] };
@@ -2351,9 +2368,12 @@ const ASK_BRIEF_RULE = "The site draws these figures beside your answer, so writ
 
 const askAnswer = async (...args) => json(await askBody(...args));
 
+const keptWork = (ran) => WORK.writeLayout(WORK.layoutOfCalls(ran)) || null;
+const openWords = (env, username, owner) => barOpen(env, username, owner, { scenesOn, voldeskOn, macroOn });
+const workKept = (env, session) => { const name = session && session.username; return Boolean(name) && openWords(env, name, rtIsOwner(rtSwitches(env), name)).includes("work"); };
 const askSteps = (question, env, subject, ctx, session, page, site = false) =>
   askBar({
-    question, site, ctx,
+    question, site, ctx, keep: workKept(env, session) ? keptWork : null,
     read: () => askRead(env, question, subject),
     look: (asked, o) => askTools(env, question, subject, session, page, asked, o.step, o),
     onError: (error) => {
@@ -3588,6 +3608,16 @@ const macroLiveOn = (env, owner) => {
   return mode === "on" || (mode === "owner" && owner === true);
 };
 
+const scenesOn = (env, username) => {
+  const mode = String((env && env.FLOWS_SCENES) || "").trim().toLowerCase();
+  return mode === "on" || (mode === "owner" && rtIsOwner(rtSwitches(env), username));
+};
+
+const voldeskOn = (env, username) => {
+  const mode = env && typeof env.FLOWS_VOLDESK === "string" ? env.FLOWS_VOLDESK : "";
+  return mode === "on" || (mode === "owner" && rtIsOwner(rtSwitches(env), username));
+};
+
 async function buildMacroNow(env, vf, { part, pair, symbols }) {
   const call = (pathOf, params) => async () => {
     try {
@@ -3676,6 +3706,7 @@ flowsOpsRows({ ensureFlowsTables, isOwner: (env, username) => rtIsOwner(rtSwitch
 flowsOracleRows({ store: FLOWS_STORE, ensureFlowsTables, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username), nightlyFreshHeaders, recallLastGood }),
 flowsVoldeskRows({ store: FLOWS_STORE, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username), passthrough, recallLastGood, storeGone }),
 flowsLedgerRows({ store: FLOWS_STORE, ensureFlowsTables, readLiveRows: FLOWS_LIVE.readLiveRows, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
+flowsWorkRows({ views: (env, codes, o) => workViews(env, codes, { ledgerReader, ...o }), store: FLOWS_STORE, askNames, macroOn, readAsked: askRead, askLayout, floodPeriodS: ASK_FLOOD_PERIOD_S, openWords, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
 flowsRotationRows({ store: FLOWS_STORE, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
 flowsFieldRows({ store: FLOWS_STORE, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username) }),
 flowsClosesRows({ store: FLOWS_STORE }),
@@ -3692,14 +3723,7 @@ flowsIdentityRows({ readFlowsPayload, storeGone }),
 flowsOddsRows({ readWithFirst: (env, key, family) => FLOWS_STORE.readWithFirst(env, key, family), storeGone }),
 flowsFilmRows(),
 flowsPageRows({ currentFlowsUser, readFlowsSummary: readHomeSummary, isOwner: (env, username) => rtIsOwner(rtSwitches(env), username), macroOn, macroLiveOn,
-  scenesOn: (env, username) => {
-    const mode = String((env && env.FLOWS_SCENES) || "").trim().toLowerCase();
-    return mode === "on" || (mode === "owner" && rtIsOwner(rtSwitches(env), username));
-  },
-  voldeskOn: (env, username) => {
-    const mode = env && typeof env.FLOWS_VOLDESK === "string" ? env.FLOWS_VOLDESK : "";
-    return mode === "on" || (mode === "owner" && rtIsOwner(rtSwitches(env), username));
-  } }),
+  scenesOn, voldeskOn }),
 flowsRtRows({ serveRt: rtServe }));
 
 const flowsNotFound = (env) => new Response(dressed(notFoundPage(), env, false), { status: 404, headers: { "Content-Type": "text/html; charset=utf-8" } });

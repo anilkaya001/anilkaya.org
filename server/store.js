@@ -1,5 +1,5 @@
 import { nightlyFreshMeta, TICKER_RE } from "../shared/flows-live.js";
-import { NIGHTLY_ROW_SQL, nightlyLedger, batchWithLedger } from "../shared/flows-live-worker.js";
+import { NIGHTLY_ROW_SQL, nightlyLedger, batchWithClock, batchWithLedger } from "../shared/flows-live-worker.js";
 import { DOOR_LIMITS } from "../shared/flows-door.js";
 import { quotesPrevKey } from "../shared/flows-preclose.js";
 import { errorText } from "../shared/flows-log.js";
@@ -60,6 +60,14 @@ const PICKED = Object.freeze({ expiries: "$.engine.expiries", event: "$.engine.e
 const pickSql = (path, n) =>
   "SELECT id, CASE WHEN json_valid(payload) THEN json_extract(payload, '$.sessionDate') END AS session, " +
   "CASE WHEN json_valid(payload) THEN json_extract(payload, '" + path + "') END AS part FROM flows_payload WHERE id IN (" + marks(n) + ")";
+
+export const DESK_IDS_MAX = 99;
+
+const DESK_NIGHTLY_SQL =
+  "SELECT id, payload, updated_at, NULL AS read_at, session, NULL AS cadence_s, NULL AS source, NULL AS writer FROM flows_payload WHERE id IN (";
+
+const DESK_LIVE_SQL =
+  "SELECT id, payload, updated_at, read_at, session, cadence_s, source, writer FROM flows_live WHERE id IN (";
 
 const FIRST_ID_SQL = "SELECT id FROM flows_payload WHERE id >= ? AND id < ? ORDER BY id LIMIT 1";
 
@@ -221,6 +229,19 @@ export function createFlowsStore({ ensureFlowsTables }) {
       const rows = await env.DB.prepare(sql).bind(...keys).all().catch(() => null);
       if (!rows) return null;
       return new Map((rows.results || []).map((r) => [r.id, storedFrom(r)]));
+    },
+
+    async readDesk(env, nightly, live, now = Date.now()) {
+      if (!env.DB) return null;
+      await ensureFlowsTables(env);
+      const parts = [], ids = [];
+      if (nightly.length) { parts.push(DESK_NIGHTLY_SQL + marks(nightly.length) + ")"); ids.push(...nightly); }
+      if (live.length) { parts.push(DESK_LIVE_SQL + marks(live.length) + ")"); ids.push(...live); }
+      if (!parts.length) return { rows: new Map(), clock: null };
+      if (ids.length > DESK_IDS_MAX) throw new RangeError("a desk reads at most " + DESK_IDS_MAX + " rows");
+      const { results, clock } = await batchWithClock(env.DB, [env.DB.prepare(parts.join(" UNION ALL ")).bind(...ids)], now);
+      if (!results) return null;
+      return { rows: new Map(((results[0] && results[0].results) || []).map((r) => [r.id, r])), clock };
     },
 
     async readWithFirst(env, key, family) {

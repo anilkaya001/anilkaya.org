@@ -1,4 +1,4 @@
-const page = (row) => Object.freeze({ tab: "", member: true, named: false, linked: false, ...row, path: `/flows/${row.key}/`, reads: Object.freeze([...(row.reads || [])]) });
+const page = (row) => Object.freeze({ tab: "", member: true, named: false, linked: false, ...row, path: `/flows/${row.key}/`, reads: Object.freeze([...(row.reads || [])]), under: Object.freeze([...(row.under || [])]) });
 
 export const ALONE = Object.freeze([
   page({
@@ -15,6 +15,11 @@ export const ALONE = Object.freeze([
     key: "draw", label: "Draw your view", gate: "FLOWS_DRAW", glyph: "draw", group: "railTools", after: "", named: true, sheet: "/assets/css/flows-lux-view.css",
     reads: ["card?t={t}"],
     ask: "How would I trade it?", line: "Your curve, and its trade", plate: "positioning", said: "Bend the market's odds to yours and see the listed trade that fits.",
+  }),
+  page({
+    key: "work", label: "Workspace", gate: "FLOWS_WORK", glyph: "work", group: "railTools", after: "", sheet: "/assets/css/flows-lux-work.css",
+    under: ["/assets/css/flows-bar.css", "/assets/css/flows-bar-ask.css", "/assets/css/flows-bar-views.css"],
+    ask: "What does it add up to?", line: "A screen you lay out yourself", plate: "ticker", said: "A screen laid out by codes or a sentence, its panes linked by name.",
   }),
   page({
     key: "book", label: "Book", gate: "FLOWS_BOOK", glyph: "book", group: "railToday", after: "watch", member: false, sheet: "/assets/css/flows-book.css", linked: true,

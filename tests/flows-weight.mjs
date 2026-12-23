@@ -97,7 +97,7 @@ const print = (l) => `{\n"release":${line(l.release)},"why":${line(l.why)},\n"pa
 const release = /export const RELEASE = "([\d.]+)"/.exec(read("/shared/flows-release.js"))[1];
 
 const served = await servedPages(), used = new Map(), first = new Map();
-for (const s of served) if (s.world === "shipped" && !used.has(s.path === "/flows/about/" ? "about" : s.page) && (s.who === "member" || s.page === "status" || s.who === "visitor")) { const key = s.path === "/flows/about/" ? "about" : s.page; used.set(key, weightOf(s.html)); first.set(key, s.html); }
+for (const s of served) if (s.world === "shipped" && !used.has(s.path === "/flows/about/" ? "about" : s.page) && (s.who === "member" || s.who === "owner" || s.who === "visitor")) { const key = s.path === "/flows/about/" ? "about" : s.page; used.set(key, weightOf(s.html)); first.set(key, s.html); }
 
 const at = process.argv.indexOf("--raise"), base = process.argv.indexOf("--base");
 if (at > 0 || base > 0) {

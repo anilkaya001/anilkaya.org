@@ -266,7 +266,7 @@ and nothing about dependence was used. Divide $q$ by the bracket first, and the 
 The promise is about the average study, not about yours. Take a thousand tests with nothing in any of them and a correlation of one half between them. At 5 % the rule stars something in only 2.5 % of the studies. When it does, it stars fewer than ten in half of the cases, and nearly four hundred or more in one case of ten.
 :::
 
-Both forms of the rule are at work next door. The [Moves page](/flows/moves/) of Flows tests hundreds of shares every day, by the rule of 1995. The [Market page](/flows/market/) asks of every pair of shares whether the two move together once the market is taken out. Such pairs overlap, so there the price of any dependence is paid.
+Both forms of the rule are at work next door. The [Moves page](/flows/moves/) of Flows tests hundreds of shares every day, by the rule of 1995. The [Field](/flows/field/) asks of every pair of shares whether the two move together once the market is taken out. Such pairs overlap, so there the price of any dependence is paid.
 
 ::: practice Choose the promise first
 - Three claims a decision hangs on: Holm's rule.

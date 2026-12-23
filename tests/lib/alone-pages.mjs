@@ -1,14 +1,15 @@
 export const RAIL = Object.freeze({
   railToday: ["/flows/", "/flows/field/", "/flows/watch/", "/flows/book/", "/flows/waterfall/", "/flows/screen/"],
-  railTools: ["/flows/draw/", "/flows/strategy/", "/flows/desk/"],
+  railTools: ["/flows/work/", "/flows/draw/", "/flows/strategy/", "/flows/desk/"],
 });
 
 export const ALONE = Object.freeze([
   { key: "field", name: "Field", gate: "FLOWS_FIELD", glyph: "field", group: "railToday", tab: "Market", member: false, led: ["/flows/market/"] },
   { key: "screen", name: "Screener", gate: "FLOWS_SCREEN", glyph: "sliders", group: "railToday", tab: "Boards", member: true },
   { key: "draw", name: "Draw your view", gate: "FLOWS_DRAW", glyph: "draw", group: "railTools", tab: null, member: true, asks: true },
+  { key: "work", name: "Workspace", gate: "FLOWS_WORK", glyph: "work", group: "railTools", tab: null, member: true, ships: "owner" },
   { key: "book", name: "Book", gate: "FLOWS_BOOK", glyph: "book", group: "railToday", tab: null, member: false, lends: ["/flows/ticker/", "/flows/strategy/"] },
-].map((p) => Object.freeze({ ...p, path: `/flows/${p.key}/`, page: p.key + "Page" })));
+].map((p) => Object.freeze({ ships: "on", ...p, path: `/flows/${p.key}/`, page: p.key + "Page" })));
 
 const each = (f) => Object.freeze(Object.fromEntries(ALONE.map(f)));
 export const ON = each((p) => [p.gate, "on"]);

@@ -94,6 +94,14 @@ export function stopOf(q) {
   return null;
 }
 
+export function stopSaid(stop) {
+  if (!stop) return "";
+  if (stop.code === "index") return stop.fund ? stop.index + " levels are not stored here. Ask in " + stop.fund + " dollars." : "The " + stop.index + " is not stored here, and no fund stands in for it.";
+  if (stop.code === "lost") return stop.t + " is not a name the site holds.";
+  if (stop.code === "which") return "Which name? Put a ticker in the question.";
+  return "";
+}
+
 export function clauseOf(q) {
   const stop = stopOf(q), chips = chipsOf(q);
   if (stop && stop.code === "index") { const c = chips.filter((x) => x.k === "name")[stop.i]; if (c) { c.text = stop.index; c.state = "unread"; } }

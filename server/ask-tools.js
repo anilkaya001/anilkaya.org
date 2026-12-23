@@ -18,9 +18,9 @@ const parse = (text) => {
   try { return JSON.parse(text); } catch { return null; }
 };
 
-async function alertsRecord(env, read) {
-  const live = env && env.DB ? await readLive(env.DB, "live:alerts").catch(() => null) : null;
-  const doc = live ? parse(live.payload) : null;
+async function alertsRecord(env, read, live) {
+  const row = env && env.DB ? await live("live:alerts").catch(() => null) : null;
+  const doc = row ? parse(row.payload) : null;
   if (doc && Array.isArray(doc.rows)) return doc;
   const stored = await read(env, "flowalerts").catch(() => null);
   const night = stored ? parse(stored.payload) : null;
@@ -103,7 +103,7 @@ async function readQuotes(env, ids, readMany) {
   return out;
 }
 
-export async function askToolData(env, keys, { read, readMany = null, label, fallOpen = false, fallDay = null, ledger = null, names = null, now = Date.now() } = {}) {
+export async function askToolData(env, keys, { read, readMany = null, label, fallOpen = false, fallDay = null, ledger = null, names = null, now = Date.now(), live = (id) => readLive(env.DB, id) } = {}) {
   const want = new Set(Array.isArray(keys) ? keys : []);
   const jobs = [];
   const ids = [...want].filter((k) => k.startsWith("card:") || k.startsWith("card-x:"));
@@ -112,8 +112,8 @@ export async function askToolData(env, keys, { read, readMany = null, label, fal
   if (quoted.length) jobs.push(["quotes", readQuotes(env, quoted, readMany)]);
   const boards = ["long", "short"].filter((side) => want.has("board:" + side));
   if (boards.length) jobs.push(["boards", Promise.all(boards.map((side) => read(env, "board:" + side).then((s) => [side, s ? parse(s.payload) : null], () => [side, null]))).then((all) => new Map(all))]);
-  for (const k of ["strips", "market", "breadth"]) if (want.has(k)) jobs.push([k, env && env.DB ? readLive(env.DB, "live:" + k).then((s) => (s ? parse(s.payload) : null), () => null) : Promise.resolve(null)]);
-  if (want.has("alerts")) jobs.push(["alerts", alertsRecord(env, read)]);
+  for (const k of ["strips", "market", "breadth"]) if (want.has(k)) jobs.push([k, env && env.DB ? live("live:" + k).then((s) => (s ? parse(s.payload) : null), () => null) : Promise.resolve(null)]);
+  if (want.has("alerts")) jobs.push(["alerts", alertsRecord(env, read, live)]);
   if (want.has("universe")) jobs.push(["universe", read(env, "universe").then((s) => (s ? parse(s.payload) : null), () => null)]);
   if (want.has("relations")) {
     jobs.push(["relations", read(env, "relations").then((s) => {
@@ -124,6 +124,7 @@ export async function askToolData(env, keys, { read, readMany = null, label, fal
   if (want.has("neuron")) jobs.push(["neuron", readNowBody(env, { label }).catch(() => null)]);
   if (want.has("waterfall")) jobs.push(["waterfall", fallRows(env, { open: fallOpen, day: fallDay })]);
   if (want.has("night")) jobs.push(["night", read(env, "market").then((s) => (s ? parse(s.payload) : null), () => null)]);
+  if (want.has("macro")) jobs.push(["macro", read(env, "macro").then((s) => (s ? parse(s.payload) : null), () => null)]);
   if (want.has("events")) jobs.push(["events", read(env, "events").then((s) => (s ? parse(s.payload) : null), () => null)]);
   if (want.has("ledger")) jobs.push(["ledger", typeof ledger === "function" ? Promise.resolve().then(() => ledger(env, now)).catch(() => null) : Promise.resolve(null)]);
   const vals = await Promise.all(jobs.map(([, p]) => p));

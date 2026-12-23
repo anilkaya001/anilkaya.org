@@ -1,4 +1,4 @@
-export const ASSET_VERSION = "571";
+export const ASSET_VERSION = "573";
 
 import { RELEASE } from "./flows-release.js";
 import { toolPlates } from "./flows-about-art.js";
@@ -23,6 +23,7 @@ import { bookBody, BOOK_DESCRIPTION, BOOK_STYLES, BOOK_SCRIPTS } from "./flows-p
 import { flowlabBody, FLOWLAB_DESCRIPTION, FLOWLAB_STYLES, FLOWLAB_SCRIPTS } from "./flows-page-flowlab.js";
 import { fieldBody, FIELD_DESCRIPTION, FIELD_GLYPH, FIELD_SCRIPTS, FIELD_STYLES, FIELD_TITLE } from "./flows-page-field.js";
 import { drawBody, drawEarly, DRAW_DESCRIPTION, DRAW_GLYPH, DRAW_SCRIPTS, DRAW_TITLE } from "./flows-page-draw.js";
+import { workBody, WORK_DESCRIPTION, WORK_GLYPH, WORK_SCRIPTS, WORK_TITLE } from "./flows-page-work.js";
 import { NIGHT_GROUPS, changeTag, nightChip, nightSaid } from "./flows-neuron-night.js";
 
 export const CALENDAR_BACK_DAYS = 14;
@@ -142,6 +143,7 @@ const GLYPHS = {
   bubble: '<path d="M6 5h12a2.5 2.5 0 0 1 2.5 2.5v7A2.5 2.5 0 0 1 18 17h-6.2l-4.3 3.4V17H6a2.5 2.5 0 0 1-2.5-2.5v-7A2.5 2.5 0 0 1 6 5z"/>',
   track: '<path d="M3 13h3.2l2.3-6 3.4 11 3.2-8.5 1.9 3.5H21"/>',
   sidebar: '<rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="M9.5 5v14"/>',
+  work: WORK_GLYPH,
   boards: '<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',
   bars: '<path d="M6 18v-3M12 18v-7M18 18V7"/>',
   globe: '<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="3.8" ry="9"/><path d="M3 12h18"/>',
@@ -331,6 +333,11 @@ const BAR_OPEN = "overview long short watch market network now desk strategy tic
 const BAR_CHART = `<i hidden data-defer="bar-ask" data-src="${v("/assets/js/flows-chart.js")}"></i>
 `;
 
+const BAR_SHEETS = `data-css="${v("/assets/css/flows-bar-ask.css")} ${v("/assets/css/flows-bar-views.css")}"`;
+const BAR_VIEWS = `<i hidden data-defer="bar-ask" data-src="${v("/assets/js/flows-bar-views.js")}" ${BAR_SHEETS}></i>
+<i hidden data-defer="bar-ask" data-src="${v("/assets/js/flows-bar-ask.js")}"></i>`;
+const BAR_ANSWER = `<i hidden data-defer="bar-ask" data-src="${v("/assets/js/flows-bar-ask.js")}" ${BAR_SHEETS}></i>`;
+
 const barDialog = (active) => `
 <dialog class="ui-pal qb" id="fxPal" aria-label="Search or ask" data-mode="find">
   <div class="ui-pal-in qb-in nn-host" id="fxPalN" data-nn="idle">
@@ -347,15 +354,14 @@ const barDialog = (active) => `
 <i hidden data-defer="bar" data-src="${v("/assets/js/flows-bar.js")}"></i>
 <i hidden data-defer="bar-read" data-src="${v("/assets/js/flows-bar-read.bundle.js")}"></i>
 <i hidden data-defer="bar-read" data-src="${v("/assets/js/flows-bar-row.js")}"></i>
-${BAR_CHART}<i hidden data-defer="bar-ask" data-src="${v("/assets/js/flows-bar-views.js")}" data-css="${v("/assets/css/flows-bar-ask.css")} ${v("/assets/css/flows-bar-views.css")}"></i>
-<i hidden data-defer="bar-ask" data-src="${v("/assets/js/flows-bar-ask.js")}"></i>
+${BAR_CHART}${BAR_VIEWS}
 <i hidden data-defer="define" data-src="${v("/assets/js/flows-define.bundle.js")}"></i>
 <i hidden data-defer="define" data-src="${v("/assets/js/flows-bar-define.js")}"></i>`;
 
 export function barShell(html, open) {
   if (typeof html !== "string" || !Array.isArray(open)) return html;
-  const words = open.filter((w) => /^[a-z0-9]{1,16}$/.test(w)).join(" "), charted = /<script[^>]*\/assets\/js\/flows-chart\.js/.test(html);
-  return (charted ? html.replace(BAR_CHART, "") : html).replace(`data-open="${BAR_OPEN}"`, () => `data-open="${words}"`);
+  const words = open.filter((w) => /^[a-z0-9]{1,16}$/.test(w)).join(" "), charted = /<script[^>]*\/assets\/js\/flows-chart\.js/.test(html), drawn = /<script[^>]*\/assets\/js\/flows-bar-views\.js/.test(html);
+  return (charted ? html.replace(BAR_CHART, "") : html).replace(BAR_VIEWS, () => (drawn ? BAR_ANSWER : BAR_VIEWS)).replace(`data-open="${BAR_OPEN}"`, () => `data-open="${words}"`);
 }
 
 export function modelName(id) {
@@ -1687,6 +1693,10 @@ export function drawPage({ username = "", name = "" } = {}) {
   }), name);
 }
 
+export function workPage({ username = "" } = {}) {
+  return flowsDocument({ title: WORK_TITLE, description: WORK_DESCRIPTION, active: "work", username, chrome: false, chart: true, scripts: WORK_SCRIPTS, body: workBody(glyph) });
+}
+
 export function strategyPage({ username = "" } = {}) {
   return flowsDocument({
     title: "Strategy",
@@ -1926,7 +1936,7 @@ const LUX_SHEETS = Object.freeze({
   macro: LUX_CSS.macro, rotation: LUX_CSS.macro, positioning: LUX_CSS.macro, events: LUX_CSS.macro, political: LUX_CSS.macro,
   moves: LUX_CSS.tools, flowlab: LUX_CSS.tools, ledger: LUX_CSS.tools, waterfall: LUX_CSS.tools, desk: LUX_CSS.tools, strategy: LUX_CSS.tools,
   now: LUX_CSS.own, network: LUX_CSS.own, status: LUX_CSS.own, atlas: LUX_CSS.own,
-  ...Object.fromEntries(ALONE.filter((p) => !p.linked).map((p) => [p.key, `<link rel="stylesheet" href="${v(p.sheet)}">\n`])),
+  ...Object.fromEntries(ALONE.filter((p) => !p.linked).map((p) => [p.key, [...p.under, p.sheet].map((href) => `<link rel="stylesheet" href="${v(href)}">\n`).join("")])),
 });
 const LUX_SCRIPT = `<script src="${v("/assets/js/flows-lux.js")}" defer></script>\n<script src="${v("/assets/js/flows-lux-table.js")}" defer></script>`;
 const LUX_HOME = `\n<script src="${v("/assets/js/flows-lux-home.js")}" defer></script>`;
@@ -2056,6 +2066,6 @@ export const FLOWS_PAGES = {
   atlasPage,
   loginPage, aboutPage, overviewPage, sidePage, watchPage, marketPage, networkPage, nowPage, deskPage,
   politicalPage, positioningPage,
-  tickerPage, unusualPage, movesPage, rotationPage, fieldPage, flowlabPage, ledgerPage, macroPage, screenPage, bookPage, statusPage, eventsPage, strategyPage, drawPage, waterfallPage, ASSET_VERSION,
+  tickerPage, unusualPage, movesPage, rotationPage, fieldPage, flowlabPage, ledgerPage, macroPage, screenPage, bookPage, statusPage, eventsPage, strategyPage, drawPage, workPage, waterfallPage, ASSET_VERSION,
 };
 
