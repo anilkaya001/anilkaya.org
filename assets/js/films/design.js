@@ -282,7 +282,7 @@
     figure: (s) => ({ text: signed(s.q.pay.gap, 1), tone: Math.abs(s.q.pay.gap) < 0.05 ? "" : "amber" }),
     say(s) {
       if (!s.done) return "Honest marks: nothing jumps at the line of 60 points.";
-      return (s.done === 1 ? "One promising pupil took the mark of a weak one" : s.done + " promising pupils took the marks of weak ones") + ". No bar moves. " + (s.q.mum.gap < 0.25 ? "Nobody can tell." : "The mothers\u2019 schooling jumps.");
+      return (s.done === 1 ? "One promising pupil took a weak one\u2019s mark" : s.done + " promising pupils took weak ones\u2019 marks") + ". No bar moves. " + (s.q.mum.gap < 0.25 ? "Nobody can tell." : "Mothers\u2019 schooling jumps.");
     },
     note: "In thousands a year. 4,000 simulated pupils, counted within 2 points of the line.",
     draw(p, s, b) {

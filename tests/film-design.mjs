@@ -74,7 +74,7 @@ function judge(own, only = null) {
     for (const [u, k, pay, mum, bars, means, l0, r0] of want.swaps) {
       const l = own.text("proof", undefined, { swap: u }), q = l.s.q, at = `${k} swaps`;
       t(l.s.done === k && near(q.pay.gap, pay, 1e-7) && near(q.mum.gap, mum, 1e-7) && digest(q.n, 0) === bars && digest(q.mum.mean, 7) === means, `${at}: both jumps are those of the weighted lines statsmodels fits`);
-      t(l.figure === signed(pay, 1) && (k ? l.say === `${k === 1 ? "One promising pupil took the mark of a weak one" : `${k} promising pupils took the marks of weak ones`}. No bar moves. ${mum < 0.25 ? "Nobody can tell." : "The mothers\u2019 schooling jumps."}` : /nothing jumps/.test(l.say)), `${at}: the figure and the sentence: ${l.figure}, ${l.say}`);
+      t(l.figure === signed(pay, 1) && (k ? l.say === `${k === 1 ? "One promising pupil took a weak one\u2019s mark" : `${k} promising pupils took weak ones\u2019 marks`}. No bar moves. ${mum < 0.25 ? "Nobody can tell." : "Mothers\u2019 schooling jumps."}` : /nothing jumps/.test(l.say)), `${at}: the figure and the sentence: ${l.figure}, ${l.say}`);
       for (const size of ROOMS) {
         const pen = own.draw("proof", SIZES[size], undefined, { swap: u }), X = ruler(pen, "x50", 50, "x70", 70), dots = of(pen, "mothers"), where = `${size}, ${at}`, rest = own.draw("proof", SIZES[size]), a = of(rest, "mothers")[0][1], c = of(rest, "mothers")[19][1], M = (v) => a + (v - want.means[0]) * (c - a) / (want.means[19] - want.means[0]);
         const [g] = of(pen, "gap"), sides = of(pen, "sides");
