@@ -205,4 +205,13 @@ const coreBad = (lab) => {
   ]) ok(coreBad(bootCore([edit])).length > 0, `the planted reading "${name}" passes`);
 }
 
-console.log(`lab-bench: ${checks} checks, ${PLANTED.length + 13} planted builds failed as they must`);
+const COURSES = readdirSync(new URL("../assets/data/courses/", import.meta.url), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name);
+const NAMING = COURSES.filter((id) => JSON.parse(read(`assets/data/courses/${id}.json`)).modules.some((module) => module.stages.some((stage) => stage.figure)));
+function guessed(source) {
+  const table = /const TOUCH = Object\.freeze\((\{[\s\S]*?\n {2}\})\);/.exec(source), given = table ? Object.keys(vm.runInNewContext(`(${table[1]})`)) : [];
+  return [...given.filter((id) => NAMING.includes(id)).map((id) => `${id} names its own pictures and is given others`), ...COURSES.filter((id) => table && !NAMING.includes(id) && !given.includes(id)).map((id) => `${id} has no picture at all`)];
+}
+same(guessed(read("assets/js/lab-course.js")), [], "a course whose lessons name their pictures is given no other, and the first edition keeps its own");
+ok(!NAMING.length || guessed(read("assets/js/lab-course.js").replace("const TOUCH = Object.freeze({\n", `const TOUCH = Object.freeze({\n    ${NAMING[0]}: ["one"],\n`)).length === 1, "a picture nobody named would pass");
+
+console.log(`lab-bench: ${checks} checks, ${PLANTED.length + 14} planted builds failed as they must`);

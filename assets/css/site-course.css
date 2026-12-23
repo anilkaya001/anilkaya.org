@@ -76,6 +76,9 @@
 .stage__text li { position: relative; padding-left: 22px; }
 .stage__text li + li { margin-top: 0.5em; }
 .stage__text li::before { content: ""; position: absolute; left: 4px; top: 12px; width: 4px; height: 4px; border-radius: 50%; background: var(--label-3); }
+.stage__text ol { counter-reset: item; }
+.stage__text ol > li { counter-increment: item; }
+.stage__text ol > li::before { content: counter(item); left: 0; top: 0; width: auto; height: auto; border-radius: 0; background: none; color: var(--label-3); font-variant-numeric: tabular-nums; }
 .stage__text :is(b, strong) { font-weight: 600; }
 .stage__text code { font-size: 0.88em; }
 .stage__text .katexish { margin-block: var(--s-24); font: 400 22px / 36px var(--font-text); letter-spacing: 0; color: var(--white-hot); white-space: pre-wrap; overflow-wrap: break-word; text-wrap: balance; }
@@ -666,6 +669,7 @@
   .interactive__controls { margin-top: var(--s-16); }
   .match-lab__left { grid-template-columns: minmax(0, 1fr); gap: 2px 0; padding: 14px 0; }
   .match-lab__left > span { font: var(--t-13); }
+  .match-lab__left > span:has(.mx) { font: var(--t-17); }
   .course-foot { position: static; grid-template-columns: auto minmax(0, 1fr) auto; min-height: 72px; gap: 0 var(--s-16); border-top: 1px solid var(--sep); scroll-margin-bottom: var(--foot-room); }
   .course-foot::before, .stage[data-kind="read"] ~ .course-foot::after { display: none; }
   .cell__hint { display: none; }
@@ -683,6 +687,7 @@
 @media (forced-colors: active) {
   .spine__seg::before { background: GrayText; }
   .spine__seg.is-done::after, .spine__seg i::before, .quiz__choice::before, .match-lab__left::before { background: Highlight; forced-color-adjust: none; }
+  .stage__text li::before { background: CanvasText; forced-color-adjust: none; }
   .cell { border: 1px solid CanvasText; }
   .cell__editor { color: CanvasText; }
   .cell__hl { visibility: hidden; }

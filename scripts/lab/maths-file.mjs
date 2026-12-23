@@ -57,15 +57,16 @@ export function lookup(maths) {
   } };
 }
 export async function setMissing(maths, wanted, say) {
-  if (maths.by !== BY && wanted.length) { maths.formulas = {}; maths.glyphs = {}; }
-  const missing = wanted.filter((f) => !Object.hasOwn(maths.formulas, mathsKey(f.tex, f.display)));
+  const old = maths.by !== BY && wanted.length > 0;
+  const missing = old ? wanted : wanted.filter((f) => !Object.hasOwn(maths.formulas, mathsKey(f.tex, f.display)));
   if (!missing.length) return { made: 0, waiting: 0 };
   let tool;
   try { tool = await import("./typeset/set.mjs"); }
   catch (error) {
     if (error.code !== "ERR_MODULE_NOT_FOUND") throw error;
-    return { made: 0, waiting: missing.length };
+    return { made: 0, waiting: new Set(missing.map((f) => mathsKey(f.tex, f.display))).size };
   }
+  if (old) { maths.formulas = {}; maths.glyphs = {}; }
   let made = 0;
   maths.by = BY;
   for (const f of missing) {

@@ -77,6 +77,10 @@ async function spine(edits) {
     await page.mouse.move(box.x + 30, box.y + 12); await page.mouse.down(); await page.mouse.move(box.x + box.width * 0.5, box.y + 12, { steps: 6 }); await page.mouse.move(box.x + box.width - 4, box.y + 12, { steps: 6 }); await page.mouse.up();
     await at(page, `${OLS} / ${OLS}`);
     same(await done(page), {}, "looking at a lesson completes nothing");
+    await page.mouse.move(700, 600); await page.setViewportSize({ width: 390, height: 844 });
+    const fits = () => document.documentElement.scrollWidth <= innerWidth;
+    await page.waitForFunction(fits, null, { timeout: 3000 }).catch(() => {});
+    ok(await page.evaluate(fits), "a window that becomes narrow after the spine was read cannot be pushed sideways");
     same(errors, [], "the spine raises no error");
   } finally { await close(); }
 }
@@ -230,7 +234,7 @@ const LONG = () => {
   payload.module.glyphs = { mA: "M0 0H3000V700H0Z" };
   payload.module.refs = [{ key: "one", n: 1, authors: "A. Reader", year: 1999, title: "A first reference", where: "A Journal 1(1)", href: "https://doi.org/10.1000/1" }];
   stages[0].figure = "ols/nobody-drew-this";
-  stages[0].html = `<p id="line">Write it as ${inline(3)} with care <a class="cite" href="https://doi.org/10.1000/1" data-ref="one">[1]</a> and <a class="mx-ref" id="near" href="#eq-a" data-eq="a">(1)</a>.</p><ul><li>and in a line ${inline(28)}.</li></ul>${shown(21, "a")}<div class="tablewrap"><table><thead><tr><th scope="col">F</th><th scope="col">Centre of the estimate</th><th scope="col">Share of the bias left</th><th scope="col">Its interval covers the truth</th></tr></thead><tbody><tr><td>1</td><td>0.80</td><td>all of it</td><td>0 %</td></tr></tbody></table></div><section class="bk bk--statement"><h3 class="bk__t">Claim</h3><p>True.</p></section><details class="bk bk--proof"><summary>Why</summary><p>Because.</p></details>${"<p>Words that go on and on, line after line, until the formula has left the screen for good.</p>".repeat(24)}<p>Read <a class="mx-ref" id="far" href="#eq-a" data-eq="a">(1)</a> again.</p>`;
+  stages[0].html = `<p id="line">Write it as ${inline(3)} with care <a class="cite" href="https://doi.org/10.1000/1" data-ref="one">[1]</a> and <a class="mx-ref" id="near" href="#eq-a" data-eq="a">(1)</a>.</p><ul><li>and in a line ${inline(28)}.</li></ul><ol id="claims"><li>a first claim</li><li>a second claim</li></ol>${shown(21, "a")}<div class="tablewrap"><table><thead><tr><th scope="col">F</th><th scope="col">Centre of the estimate</th><th scope="col">Share of the bias left</th><th scope="col">Its interval covers the truth</th></tr></thead><tbody><tr><td>1</td><td>0.80</td><td>all of it</td><td>0 %</td></tr></tbody></table></div><section class="bk bk--statement"><h3 class="bk__t">Claim</h3><p>True.</p></section><details class="bk bk--proof"><summary>Why</summary><p>Because.</p></details>${"<p>Words that go on and on, line after line, until the formula has left the screen for good.</p>".repeat(24)}<p>Read <a class="mx-ref" id="far" href="#eq-a" data-eq="a">(1)</a> again.</p>`;
   stages[1].proof = { out: "slope 0.84", figs: [] };
   stages[1].after = "<p>Now you know why.</p>";
   stages[3].why = stages[3].choices.map((_, k) => "Reason " + k + ".");
@@ -244,6 +248,8 @@ async function long(edits) {
     ok(line.off < 10 && line.ink > 5, `a formula is drawn, and stands in its line: ${JSON.stringify(line)}`);
     const wide = await page.evaluate(() => { const box = document.querySelector(".mx--d"); return { fit: Number(box.style.getPropertyValue("--fit")), page: document.documentElement.scrollWidth - innerWidth, room: box.scrollWidth <= box.clientWidth + 1 }; });
     ok(wide.fit >= 0.72 && wide.fit < 1 && wide.page <= 0 && wide.room, `a formula wider than the phone is scaled to it: ${JSON.stringify(wide)}`);
+    const list = await page.evaluate(() => { const claims = [...document.querySelectorAll("#claims > li")], mark = (node) => getComputedStyle(node, "::before"), dot = mark(document.querySelector(".stage__text ul > li")); return { counted: [getComputedStyle(claims[0].parentNode).counterReset, ...claims.map((node) => getComputedStyle(node).counterIncrement), mark(claims[1]).content], wide: parseFloat(mark(claims[1]).width) > 6, dot: [dot.content, dot.width] }; });
+    same(list, { counted: ["item 0", "item 1", "item 1", "counter(item)"], wide: true, dot: ['""', "4px"] }, "a numbered list shows its numbers, another its dots");
     ok(await page.locator(".bk--proof p").isHidden(), "a proof is folded until it is asked for");
     await page.locator(".bk--proof summary").click();
     ok(await page.locator(".bk--proof p").isVisible(), "and opens in place");
@@ -403,6 +409,7 @@ if (!only || only === "fits") await fits();
 const COURSE = "assets/js/lab-course.js", CORE = "assets/js/lab-core.js", CSS = "assets/css/site-course.css", DESK = "assets/js/project.js";
 const PLANTED = [
   ["the spine opens what it reads", "spine", { [COURSE]: [["seg.tabIndex = -1; next.tabIndex = 0; next.focus();", "seg.tabIndex = -1; next.tabIndex = 0; next.focus(); go(+next.dataset.i);"]] }],
+  ["the words of the spine stay where a wide window had them", "spine", { [COURSE]: [['wide = navEl.clientWidth; reading.style.transform = "";', "wide = navEl.clientWidth;"]] }],
   ["every segment is a tab stop", "spine", { [COURSE]: [["seg.tabIndex = i === current ? 0 : -1;", "seg.tabIndex = 0;"]] }],
   ["Enter goes on without a check", "keys", { [COURSE]: [["if (check) check.click(); else nextBtn.click();", "nextBtn.click();"]] }],
   ["a bare arrow turns the page", "keys", { [COURSE]: [["if (e.altKey && !field) {", "if (!field) {"]] }],
@@ -418,6 +425,7 @@ const PLANTED = [
   ["a formula breaks its line", "long", { [CSS]: [[".mx { display: inline-block; white-space: nowrap; }", ".mx { display: block; white-space: nowrap; }"]] }],
   ["the shared outlines are never put on the page", "long", { [COURSE]: [["      ink(payload.module.glyphs);\n", ""]] }],
   ["a numbered formula cannot be called back", "long", { [COURSE]: [["else unfold(link, box.outerHTML);", "else return true;"]] }],
+  ["a numbered list without its numbers", "long", { [CSS]: [[".stage__text ol > li::before { content: counter(item);", ".stage__text ol > li::before { content: \"\";"]] }],
   ["the explanation comes before the run", "long", { [COURSE]: [["words.hidden = !doneSet().has(i);", "words.hidden = false;"]] }],
   ["a guess is lost", "long", { [COURSE]: [["if (words.told) words.told(); ", ""]] }],
   ["the reasons stay unsaid", "long", { [COURSE]: [["markCorrect(st, q, name); reasons(", "markCorrect(st, q, name); void ("]] }],

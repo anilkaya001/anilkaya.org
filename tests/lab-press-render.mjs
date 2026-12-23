@@ -40,7 +40,7 @@ function rowsOf({ maths, stages, refs: all }, i) {
 
 const browser = await launch();
 function stillPython() { window.loadPyodide = () => new Promise(() => {}); }
-async function open(world, i, { width = 1440, height = 900, touch = false, bend = null, script = null } = {}) {
+async function open(world, i, { width = 1440, height = 900, touch = false, bend = null, script = null, gone = "" } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, isMobile: touch, hasTouch: touch, deviceScaleFactor: touch ? 2 : 1, reducedMotion: "reduce" });
   await context.addInitScript(stillPython);
   const page = await context.newPage(), errors = [];
@@ -50,6 +50,7 @@ async function open(world, i, { width = 1440, height = 900, touch = false, bend 
     if (url.origin !== HOST) return route.abort();
     if (url.pathname.startsWith("/api/")) return route.fulfill({ status: 200, contentType: "application/json", body: '{"user":null}' });
     const file = decodeURIComponent(url.pathname).replace(/^\//, "").replace(/\/$/, "/index.html"), type = TYPES[path.extname(file)] || "application/octet-stream";
+    if (gone && file.endsWith(gone)) return route.fulfill({ status: 404, contentType: "text/plain", body: "none" });
     if (files.has(file)) return route.fulfill({ status: 200, contentType: type, body: world.files.includes(file) && bend ? bend(files.get(file)) : files.get(file) });
     if (!existsSync(path.join(ROOT, file))) return route.fulfill({ status: 404, contentType: "text/plain", body: "none" });
     return route.fulfill({ status: 200, contentType: type, body: script && file === "assets/js/lab-course.js" ? script(readFileSync(path.join(ROOT, file), "utf8")) : readFileSync(path.join(ROOT, file)) });
@@ -125,6 +126,7 @@ async function lesson(world, i, options = {}) {
       if (!row.display && Math.max(-row.out[0], -row.out[2]) > 0.3) say(`stands in a box with ${Math.max(-row.out[0], -row.out[2])} em of nothing beside it`);
       if (!row.display && Math.abs(row.base) > 0.6) say(`stands ${row.base} px off the line`);
       if (row.letter !== undefined && (row.letter < 0.86 || row.letter > 1.2)) say(`has an x ${row.letter.toFixed(2)} times the x of the text`);
+      if (row.em < 13.9) say(`is set at ${row.em} px: 14 is the least`);
       if (row.display && (row.fit < 0.72 || (row.over > 1 && (row.fit > 0.721 || !row.rolls)))) say(`does not fit: scaled to ${row.fit}, ${row.over} px too wide`);
       if (options.bend) continue;
       if (!row.display) worst.base = Math.max(worst.base, Math.abs(row.base)); else worst.fit = Math.min(worst.fit, row.fit);
@@ -145,6 +147,25 @@ for (const [world, size] of [...SIZES.map((size) => [EXEMPLAR, size]), [MADEUP, 
 ok(worst.formulas > 250 && worst.rows > 300, `the module was looked at: ${worst.formulas} formulas, ${worst.rows} rows`);
 
 const once = (text, from, to) => { const next = text.replace(from, to); assert.notEqual(next, text, `the planted build does not apply: ${from}`); return next; };
+const WHOLE = { ...SIZES[1], gone: "iv2sls/manifest.json" };
+clean(await lesson(EXEMPLAR, 0, WHOLE), "without its manifest the course comes in one file, and its formulas are drawn as well");
+ok((await lesson(EXEMPLAR, 0, { ...WHOLE, script: (text) => once(text, "if (!modular) for (const module of topic.modules) ink(module.glyphs);", "") })).some((row) => /which the page does not have/.test(row)), 'the planted build "a course in one file has no outlines" passes');
+
+async function called(script = null) {
+  const { page, close } = await open(EXEMPLAR, 0, { ...SIZES[1], script });
+  try {
+    return await page.evaluate(() => {
+      const fold = document.querySelector("details.bk"), link = document.querySelector("a.mx-ref"), line = link.closest("p");
+      fold.querySelector("summary").after(document.querySelector(`.mx--d[data-eq="${link.dataset.eq}"]`)); fold.before(line); fold.open = false;
+      line.scrollIntoView({ block: "center" }); link.click();
+      const shown = document.querySelector(".cite__note .mx--d");
+      return Boolean(shown && shown.checkVisibility() && shown.getBoundingClientRect().height > 10);
+    });
+  } finally { await close(); }
+}
+ok(await called(), "a formula that stands in a closed proof is shown under the line that names it");
+ok(!(await called((text) => once(text, 'folded = box.closest("details:not([open])")', "folded = null"))), 'the planted build "a formula is lit where nobody sees it" passes');
+
 const PLANTED = [
   ["a formula without words", (text) => once(text, /role=\\"img\\" aria-label=\\"[^"]*?\\"/g, 'role=\\"img\\"'), /nobody hears|has no words/],
   ["a formula said as code", (text) => once(text, /role=\\"img\\" aria-label=\\"[^"]*?\\"/g, 'role=\\"img\\" aria-label=\\"\\\\\\\\hat beta\\"'), /nobody hears|read out as code/],

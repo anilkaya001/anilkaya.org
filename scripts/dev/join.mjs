@@ -11,7 +11,10 @@ export const OURS = Object.freeze([
   /^shared\/flows-release\.js$/, /^assets\/(?:fonts-)?version\.txt$/, /^\.claude\//,
 ]);
 
+const BEHIND = 5;
+
 export const settledByMain = (file) => OURS.some((r) => r.test(file));
+export const heldByMain = (file) => /^tests\/(?:suites\/|fixtures-(?:define-pages|flows-weight|pos-off-pages|pages-render-baseline|flows-sheets)\.json$)/.test(file);
 
 export function sameVersions(text, from, to) {
   if (!from || from === to) return text;
@@ -56,12 +59,16 @@ export function hunksOf(diff) {
   return out.flatMap((h) => (h.length === h.lines.length ? h.lines.map((text, i) => ({ at: h.at + i, length: 1, lines: [text] })) : [h]));
 }
 
+export const lossesOf = (hunks) => hunks.filter((h) => h.length > 0 && !h.lines.length);
+
 export function carried(base, toCopy, toOlder) {
   const said = (h) => `${h.at},${h.length}:${h.lines.join("\n")}`, old = new Set(toOlder.map(said)), lines = base.split("\n");
   const same = toCopy.filter((h) => old.has(said(h))).sort((x, y) => y.at - x.at);
   for (const h of same) lines.splice(h.length ? h.at - 1 : h.at, h.length, ...h.lines);
   return { text: lines.join("\n"), count: same.length };
 }
+
+export const olderStates = (named, line) => (named ? named.split(",") : line.slice(1, 1 + BEHIND));
 
 export const nearest = (list) => list.reduce((best, x) => (!best || x.lines < best.lines ? x : best), null);
 
@@ -98,6 +105,7 @@ function alike(ref, main, mainTree, version) {
     const theirs = mainTree.get(file);
     if (theirs && theirs.sha === at.sha) continue;
     if (settledByMain(file)) { changes.set(file, theirs || null); continue; }
+    if (theirs && heldByMain(file)) { changes.set(file, theirs); continue; }
     if (!/\.(?:html|css|js|md)$/.test(file)) continue;
     const text = show(ref, file);
     let next = sameVersions(text, from, version);
@@ -129,8 +137,13 @@ function main() {
   const base = named ? { sha: git("rev-parse", named), lines: null } : findBase(copy, onto);
   console.log(`base ${git("log", "-1", "--format=%h %s", base.sha).slice(0, 110)}${base.lines === null ? "" : `, ${base.lines} lines from the copy`}`);
   const version = show(onto, "assets/version.txt").trim(), mainTree = tree(onto);
-  const c = alike(copy, onto, mainTree, version), older = named2 || git("rev-parse", `${base.sha}^`), clean = withoutOldState(alike(base.sha, onto, mainTree, version), c, alike(older, onto, mainTree, version)), b = clean.ref;
-  if (clean.files) console.log(`${clean.hunks} place(s) in ${clean.files} file(s) only carry the state of ${git("log", "-1", "--format=%h", older)}: main's stay`);
+  const c = alike(copy, onto, mainTree, version), olders = olderStates(named2, git("rev-list", "--first-parent", "-n", "20", base.sha).split("\n"));
+  let b = alike(base.sha, onto, mainTree, version);
+  for (const older of olders) {
+    const clean = withoutOldState(b, c, alike(older, onto, mainTree, version));
+    b = clean.ref;
+    if (clean.files) console.log(`${clean.hunks} place(s) in ${clean.files} file(s) only carry the state of ${git("log", "-1", "--format=%h", older)}: main's stay`);
+  }
   const r = spawnSync("git", ["merge-tree", "--write-tree", "--name-only", "--no-messages", `--merge-base=${b}`, onto, c], BIG);
   if (r.status > 1) { console.error(r.stderr.slice(0, 1200)); process.exitCode = 1; return; }
   const [made, ...rest] = r.stdout.trim().split("\n"), clashing = [...new Set(rest.filter(Boolean))], settled = new Map();
@@ -145,6 +158,9 @@ function main() {
   for (const l of files) { const top = l.split("\t").pop().split("/").slice(0, 2).join("/"); where.set(top, (where.get(top) || 0) + 1); }
   console.log(`against main: ${count("A")} new, ${count("M")} changed, ${count("D")} deleted: ${[...where].sort((x, y) => y[1] - x[1]).slice(0, 10).map(([k, n]) => `${k} ${n}`).join(", ")}`);
   if (count("D")) console.log(`deleted: ${files.filter((l) => l.startsWith("D")).map((l) => l.split("\t")[1]).slice(0, 12).join(", ")}`);
+  const lost = files.filter((l) => l.startsWith("M")).map((l) => l.split("\t")[1]).filter((f) => !settledByMain(f) && !left.includes(f) && /\.(?:m?js|css|html|sql)$/.test(f))
+    .flatMap((f) => lossesOf(hunksOf(git("diff", "-U0", "--no-color", `${onto}:${f}`, `${done}:${f}`))).map((h) => `${f}:${h.at}${h.length > 1 ? `+${h.length - 1}` : ""}`));
+  if (lost.length) console.log(`${lost.length} place(s) only take lines of main away, read each on main: ${lost.slice(0, 30).join(", ")}`);
   console.log(left.length ? `${left.length} file(s) to settle by hand: ${left.slice(0, 40).join(", ")}` : "nothing to settle by hand");
   if (!branch) { console.log(`tree ${done}`); return; }
   const at = folder ? path.resolve(folder) : ROOT;

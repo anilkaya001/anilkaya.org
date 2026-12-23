@@ -106,7 +106,7 @@ const STEPS = {
       if (!few) assert.equal(list((r) => r.over > 0), "", `${at}: an answer lies under the bar`);
       assert.equal(list((r) => r.over > 0 && !(r.cut > 0.34 && r.cut < 0.66)), "", `${at}: a list goes on and no row is cut to say so`);
       assert.equal(list((r) => r.wide > 0 || r.least < 44 || r.meets > 1 || r.type < 17 || (r.pic && r.pic < 60) || Math.abs(r.bar) > 1), "", `${at}: a question lost its shape`);
-      if (!few) assert(seen.filter((r) => size === PHONE ? r.pic < 120 : !r.pic).length <= (size === PHONE ? 0 : Math.ceil(seen.length / 50)), `${at}: ${seen.filter((r) => !r.pic).length} questions of ${seen.length} have lost their picture`);
+      if (!few) assert(seen.filter((r) => size === PHONE ? r.pic < 120 : !r.pic).length <= (size === PHONE ? 0 : Math.ceil(seen.length / 50)), `${at}: ${seen.filter((r) => !r.pic).length} questions of ${seen.length} have lost their picture, ${seen.filter((r) => size === PHONE ? r.pic < 120 : !r.pic).map((r) => `${r.id} ${r.pic}`).join(", ")}`);
       assert.equal(list((r) => !/^(Choose|Enter) an answer$/.test(r.told)), "", `${at}: the button does not say what is missing`);
     }
     if (told.length) console.log(told.join("\n"));

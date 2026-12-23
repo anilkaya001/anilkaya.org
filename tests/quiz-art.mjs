@@ -3,6 +3,8 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { near as kin } from "../scripts/lab/build.mjs";
+import { dressed } from "../scripts/lab/compose.mjs";
+import { loadSources } from "../scripts/lab/load.mjs";
 
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const FIX = JSON.parse(read("tests/fixtures-quiz-art.json"));
@@ -310,7 +312,7 @@ const FRAMES = {
   },
 };
 
-const SKILLS = (() => { const world = { window: {} }; vm.runInNewContext(read("assets/js/skill-catalog.js"), world); return Object.values(world.window.SKILL_BY_ID); })();
+const SKILLS = loadSources().sources.courses.flatMap((course) => course.skills.map((skill) => ({ id: skill.id, courseId: course.id, practice: dressed(skill.practice), diagnostic: dressed(skill.diagnostic), risk: dressed(skill.risk) })));
 const SPOKEN = ["challenge", "lab-review", "placement", "lab-course"], VOICE = Object.fromEntries(SPOKEN.map((name) => [name, read(`assets/js/${name}.js`)]));
 const FIELDS = ["practice", "diagnostic", "risk"], capped = (text) => text.charAt(0).toUpperCase() + text.slice(1).replace(/([^.?!])$/, "$1."), bare = (text) => String(text || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 const single = (items) => items.filter((q) => Array.isArray(q.choices) && Number.isInteger(q.answer)), madeOf = (q) => { const skill = SKILLS.find((s) => s.id === q.skillId), field = skill && FIELDS.find((name) => capped(skill[name]) === q.choices[q.answer]); return field ? [skill, field] : null; };

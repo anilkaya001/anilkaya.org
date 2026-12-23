@@ -9,7 +9,7 @@ let checks = 0;
 const ok = (c, m) => { assert.ok(c, m); checks++; };
 const eq = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
 
-const GENERATED = /(bundle|curriculum|lab-suite|stage-manifest|review-manifest|skill-manifest|course-points|course-seo|stage-catalog|review-catalog|course-catalog|skill-catalog|project-catalog|\.min\.)/;
+const GENERATED = /(bundle|curriculum|lab-suite|stage-manifest|review-manifest|skill-manifest|course-points|course-seo|stage-catalog|review-catalog|course-catalog|skill-catalog|skill-notes|project-catalog|\.min\.)/;
 const HOME = "shared/flows-horizon.js";
 
 const REASONS = {
