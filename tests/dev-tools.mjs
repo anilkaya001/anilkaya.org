@@ -17,28 +17,31 @@ const eq = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
 const SHA = "a".repeat(40);
 const run = (name, status, conclusion) => ({ name, status, conclusion });
 const t = (iso) => Date.parse(iso);
+const gate = run("test", "completed", "success"), foreign = run("a review by another app", "completed", "skipped");
 
 ok(FULL_SHA.test(SHA) && !FULL_SHA.test("a".repeat(39)) && !FULL_SHA.test("g".repeat(40)) && !FULL_SHA.test(SHA + "\n"), "only a full lower-case sha is a sha");
-eq(summarize([run("a", "completed", "success"), run("b", "completed", "skipped")]).green, true, "success and skipped are green");
-eq(summarize([run("a", "completed", "success"), run("b", "in_progress", null)]).pending, ["b"], "a running check is pending");
-eq(summarize([run("a", "completed", "failure")]).bad, ["a"], "a failure is bad");
-eq(summarize([run("a", "completed", "cancelled")]).green, false, "a cancelled check is not green");
+eq(summarize([run("a", "completed", "success"), run("b", "completed", "skipped"), gate]).green, true, "success and skipped are green");
+eq(summarize([run("a", "completed", "success"), run("b", "in_progress", null), gate]).pending, ["b"], "a running check is pending");
+eq(summarize([run("a", "completed", "failure"), gate]).bad, ["a"], "a failure is bad");
+eq(summarize([run("a", "completed", "cancelled"), gate]).green, false, "a cancelled check is not green");
 eq(summarize([]).green, false, "no checks is not green");
+eq(summarize([foreign]), { total: 1, pending: ["test"], bad: [], done: false, green: false }, "a head whose own round has not begun is waited for, whatever another app has said");
+eq(summarize([run("a", "completed", "success"), run("test", "queued", null)]).pending, ["test"], "the gate is waited for once, not twice");
 eq(summarize(null).total, 0, "an unreadable body is empty");
 assert.throws(() => checkRuns("abc"), /40-character/);
 checks++;
-eq(checkRuns(SHA, () => JSON.stringify({ check_runs: [run("x", "completed", "success")] })).green, true, "checkRuns reads through the injected runner");
+eq(checkRuns(SHA, () => JSON.stringify({ check_runs: [run("x", "completed", "success"), gate] })).green, true, "checkRuns reads through the injected runner");
 
 const feed = (states) => { let i = 0; return () => states[Math.min(i++, states.length - 1)]; };
 const clock = () => { let n = 0; return { now: () => n, sleep: async (ms) => { n += ms; } }; };
 {
   const c = clock();
-  const r = await waitForChecks(SHA, { read: feed([summarize([run("a", "in_progress", null)]), summarize([run("a", "completed", "success")])]), ...c, pollMs: 10 });
+  const r = await waitForChecks(SHA, { read: feed([summarize([foreign]), summarize([run("a", "in_progress", null)]), summarize([run("a", "completed", "success"), gate])]), ...c, pollMs: 10 });
   eq(r.state, "green", "a wait ends green when every check completes green");
 }
 {
   const c = clock();
-  const r = await waitForChecks(SHA, { read: feed([summarize([run("a", "completed", "failure")])]), ...c });
+  const r = await waitForChecks(SHA, { read: feed([summarize([run("a", "completed", "failure"), gate])]), ...c });
   eq([r.state, r.bad], ["red", ["a"]], "a wait ends red on a failure");
 }
 {
@@ -162,8 +165,9 @@ await bad("scripts/dev/ship.mjs", "if (pr.draft) put(", "if (false) put(", async
   await m.merge(7, SHA, { read: () => pr(), runs: () => ({ green: true }), put: (a) => { calls.push(a[0]); return { merged: true, sha: SHA }; }, log: () => {} });
   ok(calls.length === 2);
 }, "a draft is merged without being marked ready");
-await bad("scripts/dev/gh.mjs", 'r.conclusion !== "skipped" && ', "", (m) => ok(m.summarize([run("a", "completed", "skipped")]).green), "a skipped check counts as bad");
-await bad("scripts/dev/pr-wait.mjs", 'last.green ? "green" : "red"', '"green"', async (m) => { const r = await m.waitForChecks(SHA, { read: () => summarize([run("a", "completed", "failure")]), ...clock() }); ok(r.state === "red"); }, "a red wait reports green");
+await bad("scripts/dev/gh.mjs", 'r.conclusion !== "skipped" && ', "", (m) => ok(m.summarize([run("a", "completed", "skipped"), gate]).green), "a skipped check counts as bad");
+await bad("scripts/dev/gh.mjs", "  if (!list.some((r) => r.name === GATE)) pending.push(GATE);\n", "", (m) => ok(!m.summarize([foreign]).green), "a head whose own round has not begun counts as green");
+await bad("scripts/dev/pr-wait.mjs", 'last.green ? "green" : "red"', '"green"', async (m) => { const r = await m.waitForChecks(SHA, { read: () => summarize([run("a", "completed", "failure"), gate]), ...clock() }); ok(r.state === "red"); }, "a red wait reports green");
 await bad("scripts/dev/worktrees.mjs", "if (dirty) return", "if (false) return", (m) => ok(m.classify({ dirty: true, ahead: 0, mergedIntoMain: true, hasRemote: true }).keep), "dirty work is not kept");
 await bad("scripts/prepush.mjs", "(s.medianS || 0) < CHEAP_SECONDS", "(s.medianS || 0) < 0", (m) => ok(m.plan({ suites, changed: [], selected: [], withBrowser: false }).run.includes("tiny")), "the cheap set is empty");
 await bad("scripts/prepush.mjs", 'const run = known.filter((n) => withBrowser || (byName.get(n).class === "N" && !usesBrowser(byName.get(n))));', "const run = known;", (m) => ok(!m.plan({ suites, changed: [], selected: ["page"], withBrowser: false }).run.includes("page")), "browser suites run by default");

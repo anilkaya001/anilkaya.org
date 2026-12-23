@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1200 540" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="42.2" y="26.2" width="1153.6" height="467.6"/></clipPath>
+<marker id="b" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#f3f5f9;stroke:#f3f5f9" d="m0 5c1.33 0 2.6 -.53 3.54 -1.46 .93 -.94 1.46 -2.21 1.46 -3.54 0 -1.33 -.53 -2.6 -1.46 -3.54 -.94 -.93 -2.21 -1.46 -3.54 -1.46 -1.33 0 -2.6 .53 -3.54 1.46 -.93 .94 -1.46 2.21 -1.46 3.54 0 1.33 .53 2.6 1.46 3.54 .94 .93 2.21 1.46 3.54 1.46z"/></marker>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m42.2 393.6h1153.6"/><path d="m42.2 260h1153.6"/><path d="m42.2 126.4h1153.6"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="124.6" y="511.918">−0.3</text><text x="289.4" y="511.918">−0.2</text><text x="454.2" y="511.918">−0.1</text><text x="619" y="511.918">0.0</text><text x="783.8" y="511.918">0.1</text><text x="948.6" y="511.918">0.2</text><text x="1113.4" y="511.918">0.3</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="1195.8" y="530.532">leak of the first instrument</text><text x="33.2" y="398.159">−0.2</text><text x="33.2" y="264.559">0.0</text><text x="33.2" y="130.959">0.2</text></g>
+<path clip-path="url(#a)" style="fill:#9aa1b0;fill-opacity:.3" d="m42.2 435.3 0 117 1153.6 -467.6 0 -117 0 0 -1153.6 467.6z"/>
+<g clip-path="url(#a)" style="fill:none;stroke:#9aa1b0;stroke-width:.6;stroke-linecap:round"><path d="m42.2 260h1153.6"/><path d="m619 493.8v-467.6"/></g>
+<path clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:3;stroke-linecap:round" d="m619 260 164.8 -66.8"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:3;stroke-linecap:round" d="m783.8 193.2 164.8 66.8"/>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#b)" d="m948.6 260h0"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m42.2 493.8h1153.6"/>
+<text x="42.2" y="14.704" style="fill:#a4a9b4;font-size:12px">leak of the second instrument</text>
+</svg>

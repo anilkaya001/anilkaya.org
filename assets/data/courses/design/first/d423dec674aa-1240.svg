@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1240 720" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="28.5" y="26.2" width="1195.9" height="647.6"/></clipPath>
+<marker id="b" markerUnits="userSpaceOnUse" overflow="visible"><path style="fill:#f3f5f9;stroke:#f3f5f9" d="m0 2c.53 0 1.04 -.21 1.41 -.59 .38 -.37 .59 -.88 .59 -1.41 0 -.53 -.21 -1.04 -.59 -1.41 -.37 -.38 -.88 -.59 -1.41 -.59 -.53 0 -1.04 .21 -1.41 .59 -.38 .37 -.59 .88 -.59 1.41 0 .53 .21 1.04 .59 1.41 .37 .38 .88 .59 1.41 .59z"/></marker>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m28.5 604.3h1195.9"/><path d="m28.5 362.9h1195.9"/><path d="m28.5 121.4h1195.9"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="28.45" y="691.918">20</text><text x="177.939" y="691.918">30</text><text x="327.428" y="691.918">40</text><text x="476.917" y="691.918">50</text><text x="626.406" y="691.918">60</text><text x="775.895" y="691.918">70</text><text x="925.384" y="691.918">80</text><text x="1074.873" y="691.918">90</text><text x="1224.363" y="691.918">100</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="1224.363" y="710.532">score in the exam, points</text><text x="19.45" y="608.892">20</text><text x="19.45" y="367.41">30</text><text x="19.45" y="125.929">40</text></g>
+<path clip-path="url(#a)" style="fill:none" marker-start="url(#b)" marker-mid="url(#b)" marker-end="url(#b)" d="m-1 606.2 14.5 3.9 29.9 -41 29.9 -.5 29.9 27.5 29.9 -38.3 29.9 -14.7 29.9 3.6 29.9 9.3 29.9 -36 29.9 14.8 29.9 -23.6 29.9 -7.2 29.9 -25.7 29.9 13.5 29.9 -23.6 29.9 2.2 29.9 -29.8 29.9 -15.5 29.9 -3.4 29.9 -20.1 29.9 -1 29.9 -71.5 29.9 -7.2 29.9 -36.4 29.8 .7 29.9 -14.2 29.9 22 29.9 -60 29.9 15.8 29.9 -8 29.9 6.9 29.9 -52.5 29.9 10.2 29.9 -23 29.9 -47.9 29.9 -34.8 29.9 61.2 29.9 -69.2 29.9 -37.1"/>
+<g clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2.5;stroke-linecap:round"><path d="m626.4 333.1 179.4 -78.6"/><path d="m626.4 390.5 -179.4 68.5"/></g>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:2,3.3;stroke:#9aa1b0;stroke-width:2" d="m626.4 673.8v-647.6"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m28.5 673.8h1195.9"/>
+<text x="28.45" y="14.704" style="fill:#a4a9b4;font-size:12px">pay at thirty, thousand a year</text>
+</svg>

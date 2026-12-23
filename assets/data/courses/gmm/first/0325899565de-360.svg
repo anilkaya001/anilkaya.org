@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 360 236" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="20.8" y="26.2" width="320.7" height="163.6"/></clipPath>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m20.8 189.8h320.7"/><path d="m20.8 135.3h320.7"/><path d="m20.8 80.7h320.7"/><path d="m20.8 26.2h320.7"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="20.825" y="207.918">0</text><text x="160.256" y="207.918">10</text><text x="299.686" y="207.918">20</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="341.515" y="226.532">fear of a bad year, γ</text><text x="11.825" y="194.359">0</text><text x="11.825" y="139.826">1</text><text x="11.825" y="85.292">2</text><text x="11.825" y="30.759">3</text></g>
+<defs><path id="b" d="m20.8 27 1.4 9 1.4 10.4 1.4 11.8 1.4 12.6 1.4 13.2 1.4 13.3 1.4 12.8 1.4 12.1 1.4 11.2 1.4 10.1 1.4 8.9 1.4 7.6 1.4 6.4 1.3 5.4 1.4 4.4 1.4 3.6 1.4 2.8 1.4 2.1 1.4 1.7 1.4 1.3 1.4 1 1.4 .6 1.4 .4 1.4 .1 1.4 -.1 1.4 -.2 1.4 -.3 1.4 -.4 1.4 -.5 1.4 -.6 1.3 -.5 1.4 -.5 1.4 -.6 1.4 -.6 1.4 -.6 1.4 -.6 1.4 -.6 1.4 -.7 1.4 -.6 1.4 -.6 1.4 -.7 1.4 -.6 1.4 -.7 1.4 -.6 1.4 -.6 1.4 -.6 1.4 -.5 1.4 -.6 1.3 -.5 1.4 -.5 7 -2.4 7 -2.2 7 -2 6.9 -1.8 7 -1.6 7 -1.3 6.9 -1.2 7 -1.1 7 -1.1 7 -.9 6.9 -.9 7 -.8 7 -.8 6.9 -.7 7 -.6 7 -.5 7 -.5 6.9 -.5 7 -.4 7 -.5 6.9 -.4 7 -.3 7 -.4 7 -.3 6.9 -.4 7 -.3 7 -.3 6.9 -.3 7 -.2 7 -.2"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#f3f5f9;stroke-width:14;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#f3f5f9;stroke-width:6.4;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#f3f5f9;stroke-width:2;stroke-linecap:round" xlink:href="#b"/>
+<defs><path id="c" d="m20.8 161.4 1.4 10.5 1.4 8.4 1.4 5.5 1.4 3.2 1.4 .8 1.4 -1.5 1.4 -3.1 1.4 -4 1.4 -5 1.4 -5.5 1.4 -5.8 1.4 -5.7 1.4 -5.5 1.3 -5.4 1.4 -5.2 1.4 -4.9 1.4 -4.7 1.4 -4.5 1.4 -3.9 1.4 -3.8 1.4 -3.5 1.4 -3.3 1.4 -3 1.4 -2.9 1.4 -2.8 1.4 -2.5 1.4 -2.3 1.4 -2.1 1.4 -2 1.4 -1.9 1.3 -1.8 1.4 -1.7 1.4 -1.6 1.4 -1.5 1.4 -1.5 1.4 -1.3 1.4 -1.3 1.4 -1.1 1.4 -1.1 1.4 -1.1 1.4 -1 1.4 -1 1.4 -.9 1.4 -.9 1.4 -.8 1.4 -.8 1.4 -.8 1.4 -.7 1.3 -.7 1.4 -.7 7 -2.8 7 -2.4 7 -2 6.9 -1.7 7 -1.4 7 -1.1 6.9 -1.1 7 -.9 7 -.8 7 -.7 6.9 -.6 7 -.5 7 -.5 6.9 -.4 7 -.4 7 -.3 7 -.3 6.9 -.2 7 -.3 7 -.2 6.9 -.2 7 -.2 7 -.1 7 -.1 6.9 -.1 7 -.1 7 -.1 6.9 -.1 7 0 7 -.1"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#ffb35a;stroke-width:14;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#ffb35a;stroke-width:6.4;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:2;stroke-linecap:round" xlink:href="#c"/>
+<defs><path id="d" d="m20.8 75.5 1.4 9.3 1.4 9.7 1.4 9.7 1.4 9.2 1.4 8.3 1.4 7.2 1.4 5.9 1.4 4.7 1.4 3.4 1.4 2.3 1.4 1.5 1.4 .7 1.4 0 1.3 -.4 1.4 -.7 1.4 -1.1 1.4 -1.1 1.4 -1.3 1.4 -1.3 1.4 -1.3 1.4 -1.4 1.4 -1.4 1.4 -1.4 1.4 -1.2 1.4 -1.2 1.4 -1.2 1.4 -1.2 1.4 -1.1 1.4 -1.1 1.4 -1.1 1.3 -.9 1.4 -.9 1.4 -.9 1.4 -.9 1.4 -.8 1.4 -.8 1.4 -.8 1.4 -.7 1.4 -.7 1.4 -.6 1.4 -.6 1.4 -.6 1.4 -.5 1.4 -.6 1.4 -.5 1.4 -.5 1.4 -.5 1.4 -.5 1.3 -.5 1.4 -.4 7 -1.8 7 -1.6 7 -1.4 6.9 -1.1 7 -.9 7 -.9 6.9 -.7 7 -.6 7 -.5 7 -.5 6.9 -.5 7 -.3 7 -.3 6.9 -.3 7 -.3 7 -.2 7 -.2 6.9 -.2 7 -.1 7 -.1 6.9 -.1 7 -.1 7 -.1 7 -.1 6.9 -.1 7 0 7 0 6.9 -.1 7 0 7 0"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#8dbbff;stroke-width:14;stroke-linecap:round" xlink:href="#d"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#8dbbff;stroke-width:6.4;stroke-linecap:round" xlink:href="#d"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2;stroke-linecap:round" xlink:href="#d"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:2,3.3;stroke:#9aa1b0;stroke-width:2" d="m20.8 135.3h320.7"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m20.8 189.8h320.7"/>
+<text x="302.475" y="154.288" style="fill:#f3f5f9;font-size:12px">the rate</text>
+<text x="302.475" y="56.319" style="fill:#ffb35a;font-size:12px">growth</text>
+<text x="302.475" y="104.939" style="fill:#8dbbff;font-size:12px">both</text>
+<text x="20.825" y="14.704" style="fill:#a4a9b4;font-size:12px">height, in water lines</text>
+</svg>

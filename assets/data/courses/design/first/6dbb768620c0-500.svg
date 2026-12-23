@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 500 308.33" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="4.2" y="4.2" width="491.6" height="257.9"/></clipPath>
+</defs>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="109.121" y="280.251">−5</text><text x="263.196" y="280.251">0</text><text x="417.27" y="280.251">5</text></g>
+<text x="495.8" y="298.865" style="fill:#a4a9b4;font-size:12px;text-anchor:end">gap between the halves over 1,999 other tosses, points</text>
+<path clip-path="url(#a)" style="fill:#f3f5f9;opacity:.6" d="m26.5 262.1v-3.2h11.2v3.2h11.2v-1.6h11.2v-1.6h11.1v-3.2h11.2v-3.2h11.2v-6.4h11.2v3.2h11.1v-1.6h11.2v-11.3h11.2v-27.3h11.1v-8h11.2v-1.6h11.2v-38.5h11.2v-9.7h11.1v-1.6h11.2v-38.5h11.2v-17.7h11.2v-65.8h11.1v-11.2h11.2v53h11.2v-33.8h11.1v25.7h11.2v4.9h11.2v52.9h11.2v-44.9h11.1v56.2h11.2v-17.7h11.2v57.8h11.2v3.2h11.1v37h11.2v1.6h11.2v22.4h11.1v1.6h11.2v4.9h11.2v8h11.2v8h11.1v-4.8h11.2v6.4h11.2h11.2v3.2h-11.2h-11.2h-11.2h-11.1h-11.2h-11.2h-11.2h-11.1h-11.2h-11.2h-11.1h-11.2h-11.2h-11.2h-11.1h-11.2h-11.2h-11.2h-11.1h-11.2h-11.2h-11.1h-11.2h-11.2h-11.2h-11.1h-11.2h-11.2h-11.2h-11.1h-11.2h-11.2h-11.1h-11.2h-11.2h-11.2h-11.1h-11.2h-11.2z"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2;stroke-linecap:round" d="m471.5 262.1v-257.9"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m4.2 262.1h491.6"/>
+</svg>

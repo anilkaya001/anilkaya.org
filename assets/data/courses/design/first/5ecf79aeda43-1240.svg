@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1240 720" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="4.2" y="4.2" width="1231.6" height="669.6"/></clipPath>
+</defs>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="161.967" y="691.918">−4</text><text x="365.537" y="691.918">−2</text><text x="569.107" y="691.918">0</text><text x="772.678" y="691.918">2</text><text x="976.248" y="691.918">4</text><text x="1179.818" y="691.918">6</text></g>
+<text x="1235.8" y="710.532" style="fill:#a4a9b4;font-size:12px;text-anchor:end">years since the law</text>
+<defs><path id="b" d="m60.2 147.6 101.8 135.1 101.8 360.7 101.7 -76.7 101.8 -176.8 101.8 -85.5 101.8 -269.8 101.8 171.8 101.8 -73.8 101.7 -42.8 101.8 172.3 101.8 39.3"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#f3f5f9;stroke-width:14;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#f3f5f9;stroke-width:6.4;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#f3f5f9;stroke-width:2;stroke-linecap:round" xlink:href="#b"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:7.4,3.2;stroke:#8dbbff;stroke-width:2" d="m60.2 147.6 101.8 135.1 101.8 360.7 101.7 -76.7 101.8 -176.8 101.8 -85.5 101.8 -199.9 101.8 60 101.8 -75.2 101.7 55 101.8 -.4 101.8 210.2"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:2,3.3;stroke:#9aa1b0;stroke-width:2" d="m620 673.8v-669.6"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m4.2 673.8h1231.6"/>
+</svg>

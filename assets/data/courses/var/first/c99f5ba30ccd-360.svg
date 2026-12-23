@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 360 236" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="28.5" y="26.2" width="327.4" height="163.6"/></clipPath>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m28.5 189.8h327.3"/><path d="m28.5 146.5h327.3"/><path d="m28.5 103.2h327.3"/><path d="m28.5 60h327.3"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="58.992" y="207.918">−1</text><text x="215.619" y="207.918">0</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="355.8" y="226.532">output 8 quarters after one point of the rate</text><text x="19.45" y="194.359">0</text><text x="19.45" y="151.079">20</text><text x="19.45" y="107.798">40</text><text x="19.45" y="64.518">60</text></g>
+<path clip-path="url(#a)" style="fill:#8dbbff;opacity:.55" d="m43.3 189.8h0h5.3h5.2h5.2h5.2h5.2h5.3h5.2v-2.2h5.2h5.2h5.2v-2.1h5.3v-17.3h5.2v6.5h5.2v-15.2h5.2v-17.3h5.2h5.3v-8.7h5.2v-25.9h5.2v-13h5.2v13h5.2v36.8h5.3v2.1h5.2v13h5.2v6.5h5.2v19.5h5.3v-4.4h5.2v6.5h5.2h5.2v2.2h5.2h5.3h5.2h5.2h5.2h5.2h5.3h5.2h5.2h5.2h5.2h5.3h5.2h5.2h5.2h5.2h5.3h5.2h5.2h5.2h5.3h5.2h5.2h5.2h5.2h5.3h5.2h5.2h5.2h-5.2h-5.2h-5.2h-5.3h-5.2h-5.2h-5.2h-5.2h-5.3h-5.2h-5.2h-5.2h-5.3h-5.2h-5.2h-5.2h-5.2h-5.3h-5.2h-5.2h-5.2h-5.2h-5.3h-5.2h-5.2h-5.2h-5.2h-5.3h-5.2h-5.2h-5.2h-5.2h-5.3h-5.2h-5.2h-5.2h-5.3h-5.2h-5.2h-5.2h-5.2h-5.3h-5.2h-5.2h-5.2h-5.2h-5.3h-5.2h-5.2h-5.2h-5.2h-5.3h-5.2h-5.2h-5.2h-5.2z"/>
+<path clip-path="url(#a)" style="fill:#ffb35a;opacity:.55" d="m43.3 189.8h0h5.3h5.2h5.2h5.2h5.2h5.3h5.2h5.2h5.2h5.2h5.3h5.2h5.2h5.2h5.2h5.3h5.2h5.2h5.2h5.2h5.3h5.2h5.2v-2.2h5.2h5.3v-2.1h5.2v-6.5h5.2v-13h5.2v-8.7h5.2v-49.7h5.3v-23.8h5.2v-49.8h5.2v8.6h5.2v71.5h5.2v69.2h5.3v6.5h5.2h5.2h5.2h5.2h5.3h5.2h5.2h5.2h5.2h5.3h5.2h5.2h5.2h5.3h5.2h5.2h5.2h5.2h5.3h5.2h5.2h5.2h-5.2h-5.2h-5.2h-5.3h-5.2h-5.2h-5.2h-5.2h-5.3h-5.2h-5.2h-5.2h-5.3h-5.2h-5.2h-5.2h-5.2h-5.3h-5.2h-5.2h-5.2h-5.2h-5.3h-5.2h-5.2h-5.2h-5.2h-5.3h-5.2h-5.2h-5.2h-5.2h-5.3h-5.2h-5.2h-5.2h-5.3h-5.2h-5.2h-5.2h-5.2h-5.3h-5.2h-5.2h-5.2h-5.2h-5.3h-5.2h-5.2h-5.2h-5.2h-5.3h-5.2h-5.2h-5.2h-5.2z"/>
+<path clip-path="url(#a)" style="fill:none;stroke:#f3f5f9;stroke-width:2;stroke-linecap:round" d="m136.1 189.8v-163.6"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m28.5 189.8h327.3"/>
+<text x="136.053" y="22.928" style="fill:#f3f5f9;font-size:12px;text-anchor:middle">truth</text>
+<text x="46.462" y="39.288" style="fill:#ffb35a;font-size:12px">worked out</text>
+<text x="46.462" y="55.648" style="fill:#8dbbff;font-size:12px">looked up</text>
+<text x="28.45" y="14.704" style="fill:#a4a9b4;font-size:12px">records</text>
+</svg>

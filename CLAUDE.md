@@ -7,6 +7,6 @@
 - The procedures are skills: `ship`, `join`, `nightly`, `look`, `lab-course`. Call the skill and do not work the steps out again.
 - `scripts/dev/guard.mjs` refuses what this repository never does and says what to do instead. Do that, or leave it. Never reach the same end by another way.
 - GitHub is `gh api` with REST addresses. `gh pr` and GraphQL are refused.
-- Work for a set time, such as a deploy tonight, is a scheduled task with its own short prompt in a fresh session. It is not a wake-up of a long one.
+- Work for a set time, such as a deploy tonight, is one `send_later` to this session that names its commands. A scheduled task in a fresh session starts without the repository.
 - Commit with the repository's own identity and end with the attribution lines the session gives you.
 - Report in a few lines: what a reader gets, what is not done, what was not checked.

@@ -154,14 +154,13 @@ assert.equal(want.provenance.generator_sha256, maker, "the fixture was written b
   const topics = vm.runInContext("window.TOPIC_META", box);
   const press = new URL(["..", "scripts", "build-mark.mjs"].join("/"), import.meta.url);
   if (existsSync(press)) { const { PEN } = await import(press.href), S = light.STROKE; assert.deepEqual([S.start, S.length, ...S.turns.map((q) => [...q])], [PEN.start, PEN.length, ...PEN.turns.map((q) => [q.by, q.at, q.spread])], "the letter at the end is the site's mark"); checks++; }
-  assert.equal(light.IDEAS.length, 12, "twelve ideas"); checks++;
-  for (const q of light.IDEAS) { assert.ok(topics.some((c) => c.id === q.id), `${q.id} is a course of the catalogue`); checks++; }
-  assert.equal(new Set(light.IDEAS.map((q) => q.id)).size, 12, "no idea twice"); checks++;
+  assert.deepEqual([...light.IDEAS].map((q) => q.id).sort(), [...topics].map((c) => c.id).filter((id) => existsSync(new URL(`../assets/js/films/${id}.js`, import.meta.url))).sort(), "every course that has a film is an idea, once, and nothing else is"); checks++;
   for (const q of light.IDEAS) { assert.equal(q.href, `/lab/${COURSE_TOPICS.find((c) => c.id === q.id).slug}/`, `${q.id} leads to its course`); checks++; }
 }
 {
   const size = (path) => gzipSync(readFileSync(new URL(path, import.meta.url)), { level: 9 }).length, engine = read("../assets/js/light.js");
-  assert.ok(size("../assets/js/light.js") < 26 * 1024, `the engine weighs ${size("../assets/js/light.js")} bytes compressed`); checks++;
+  const listed = /(const IDEAS = Object\.freeze\()\[\[[\s\S]*?\]\](\.map)/, bare = gzipSync(engine.replace(listed, "$1[]$2"), { level: 9 }).length;
+  assert.ok(listed.test(engine) && bare < 26240, `the engine weighs ${bare} bytes compressed, its list of courses apart`); checks++;
   for (const id of MINE) { assert.ok(size(`../assets/js/films/${id}.js`) < 12 * 1024, `the ${id} film weighs ${size(`../assets/js/films/${id}.js`)}`); checks++; }
   assert.ok(!/localStorage|sessionStorage|indexedDB|document\.cookie|fetch\(|XMLHttpRequest|innerHTML|insertAdjacentHTML|eval\(/.test(engine), "the engine keeps nothing, asks nothing and writes no markup"); checks++;
   for (const id of MINE) { const film = read(`../assets/js/films/${id}.js`); assert.ok(!/localStorage|fetch\(|innerHTML|Math\.random|Date\.now|new Date/.test(film), `${id} is drawn from its seed alone`); checks++; }

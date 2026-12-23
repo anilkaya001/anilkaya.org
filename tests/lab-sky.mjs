@@ -205,6 +205,9 @@ const BATTERY = {
     const round = way(wall);
     say(round.slice(1).every((p, i) => !crosses(round[i], p, [300, 118], [300, 182])), "a strand goes round a figure in its way");
     say(far(round) < 1.35 * far(straight), `by a small detour: ${(far(round) / far(straight)).toFixed(2)}`);
+    const high = S.airOf(600, 600), over = [[100, 300], [500, 300]]; high.wall([[300, 100], [300, 500]], 1);
+    const through = far([over[0], ...S.strandOf(over[0], [90, 300], over[1], [510, 300], high), over[1]]) / 400;
+    say(through < 1.08, `and through a faint one rather than round the whole sky: ${through.toFixed(2)}`);
     for (const { name, kind, W, box } of SIZES) {
       const book = S.bookOf(SEATED.courses, SEATED.skills), ids = Object.keys(book), P = S.placed(book, box.w, box.h, kind, box), H = box.y + box.h + (kind === "tall" ? 300 : 180), foot = box.y + box.h + 26;
       const boxes = ids.map((id) => { const q = P[id], wide = book[id].name.length * 6.2 + 14, top = q.cy + q.h / 2 + (kind === "tall" ? 9 : 15); return [q.cx - wide / 2, top - 3, q.cx + wide / 2, top + 17]; }), held = [[0, 0, W, box.y], [0, foot, W, H]], direct = { on: 0, laid: 0 };
@@ -387,9 +390,9 @@ const WRONG = [
   ["a name over the picture's edge", "names", [["r.x + r.w <= frame.x + frame.w && ", ""]]],
   ["a close view as large as it likes", "names", [["f.w / (q.w * 1.12)", "f.w / (q.w * 0.9)"]]],
   ["rows that leave a hole", "room", [["low + (long.has(i) ? 1 : 0)", "low"]]],
-  ["two constellations on one place", "room", [["iv2sls: [0.482, 0.49, 162]", "iv2sls: [0.42, 0.72, 162]"]]],
-  ["a phone's name under another shape", "room", [["gmm: [0.5, 0.095, 78]", "gmm: [0.5, 0.17, 78]"]]],
-  ["a phone's sky wider than the phone", "room", [["financial: [0.84, 0.095, 108]", "financial: [0.9, 0.095, 128]"]]],
+  ["two constellations on one place", "room", [["cell * (col + 0.5 - here / 2)", "cell * ((id === \"iv2sls\" ? col + 0.9 : col) + 0.5 - here / 2)"]]],
+  ["a phone's name under another shape", "room", [["(wide ? 4 : 2)", "(wide ? 4 : id === \"gmm\" ? 30 : 2)"]]],
+  ["a phone's sky wider than the phone", "room", [["[0.02, 0.96] : [0, 1]", "[0.02, 0.96] : [0.12, 1]"]]],
   ["words with a constellation behind them", "room", [["const less = Math.max(0.55, 1 - over / (2 * half)); cy += half * (1 - less); k *= less;", ""]]],
   ["a constellation that leaves its place for the words", "room", [["cy += half * (1 - less); k *= less;", "cy += over;"]]],
 ];

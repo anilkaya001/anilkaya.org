@@ -222,20 +222,20 @@ The file map is `docs/file-map.md` (one line per module) and `docs/index.md` (ev
 ## Curriculum and stage contracts
 
 <!-- gen:courses -->
-`window.TOPIC_META` in the lightweight `course-catalog.js` holds 12 courses
-(541 stages in all; `tests/lab-source.mjs` holds the first 365 where they are, and
+`window.TOPIC_META` in the lightweight `course-catalog.js` holds 13 courses
+(688 stages in all; `tests/lab-source.mjs` holds the first 365 where they are, and
 every other count is a floor):
 
 ```text
-ols 53 · iv2sls 64 · did 63 · var 30 · panel 30 · logit 65 · gmm 33
-foundations 52 · mle 55 · forecast 32 · coint 32 · financial 32
+ols 53 · iv2sls 64 · did 63 · var 61 · panel 61 · logit 65 · gmm 64
+foundations 52 · mle 55 · forecast 32 · coint 32 · financial 32 · design 54
 ```
 
-Courses by module count, each module owning ordered stages: 4 modules: `var`,
-`panel`, `gmm`; 5 modules: `forecast`, `coint`, `financial`; 7 modules: `ols`,
-`iv2sls`, `did`, `logit`, `foundations`, `mle`.
-The generated review bank holds 155 items, the skill graph 118 skills,
-the challenge bank 354 variants, and `LEARNING_PATHS` 5 guided paths.
+Courses by module count, each module owning ordered stages: 5 modules:
+`forecast`, `coint`, `financial`, `design`; 7 modules: `ols`, `iv2sls`, `did`,
+`var`, `panel`, `logit`, `gmm`, `foundations`, `mle`.
+The generated review bank holds 198 items, the skill graph 147 skills,
+the challenge bank 441 variants, and `LEARNING_PATHS` 5 guided paths.
 <!-- /gen:courses -->
 A lesson is text, `courses/<course>/<NN>-<module>.md`, and everything a page
 loads from it is generated. `docs/lab-press.md` states the format, the three
@@ -1169,13 +1169,13 @@ npm test
 
 The suites prove:
 
-- all twelve curricula (four or five modules each), every stage schema, exact generated
+- every curriculum, every stage schema, exact generated
   per-course payloads and IDs, deterministic review artefacts, the
   balanced 15-item placement bank and sanitized result contract,
   browser/server mastery-scheduler parity, payload-size budgets, scoring
   manifests, owner-scoped v2 migration/reset behavior, local asset
   existence/versioning, and hardened sessions;
-- real Worker-first routing, canonical redirects, all twelve crawlable metadata
+- real Worker-first routing, canonical redirects, every course's crawlable metadata
   and syllabus variants,
   response-cloned asset byte integrity, conditional caching, security headers,
   JSON API errors, OAuth and POST-only logout behavior, D1 user isolation,
@@ -1492,7 +1492,7 @@ string and run fine, and a suite can need a server without naming it. Each
 entry below was run and timed.
 
 <!-- gen:suites-local -->
-`tests/suites/` registers 521 suites: 420 that need only Node (N), 90 that also
+`tests/suites/` registers 525 suites: 424 that need only Node (N), 90 that also
 need Playwright's Chromium (C) and 11 that boot workerd (W). The class is derived from
 each suite's import closure, so this list cannot drift from it. A name is the
 `test:<name>` script in `tests/package.json`: run one with `npm run test:<name>` or
@@ -1503,11 +1503,12 @@ Confirmed to run with no server and no browser (N):
 ```
 contracts                 run                       academy                   agent-harness
 approval-frames           architecture              ci-affected               dev-tools
-docs                      film-coint                film-did                  film-did-hands
-film-financial            film-forecast             film-foundations          film-foundations-hands
-film-gmm                  film-iv2sls               film-iv2sls-hands         film-logit
-film-logit-hands          film-mle                  film-mle-hands            film-ols
-film-ols-hands            film-panel                film-site                 film-var
+docs                      film-coint                film-design               film-did
+film-did-hands            film-financial            film-forecast             film-foundations
+film-foundations-hands    film-gmm                  film-gmm-hands            film-iv2sls
+film-iv2sls-hands         film-logit                film-logit-hands          film-mle
+film-mle-hands            film-ols                  film-ols-hands            film-panel
+film-panel-hands          film-site                 film-var                  film-var-hands
 fixture-guard             flows                     flows-about-art           flows-ahead
 flows-ai-broker           flows-ai-meter            flows-ai-salvage          flows-alert-grid
 flows-alerts              flows-alone               flows-analogue            flows-ask

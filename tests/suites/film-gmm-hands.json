@@ -1,0 +1,1 @@
+{"name": "film-gmm-hands", "class": "N", "group": "shard", "timing": false, "medianS": 9, "shard": 6, "command": "node film-gmm-hands.mjs", "files": ["film-gmm-hands.mjs"], "covers": ["assets/js/films/gmm-hands.js","assets/js/light.js","tests/fixtures-film-gmm-hands.json","tests/gen-films-c-fixtures.py","tests/gen-hands-h-fixtures.py"]}

@@ -1,0 +1,1 @@
+{"name": "film-var-hands", "class": "N", "group": "shard", "timing": false, "medianS": 9, "shard": 6, "command": "node film-var-hands.mjs", "files": ["film-var-hands.mjs"], "covers": ["assets/js/films/var-hands.js","assets/js/light.js","tests/fixtures-film-var-hands.json","tests/gen-films-c-fixtures.py","tests/gen-hands-g-fixtures.py"]}

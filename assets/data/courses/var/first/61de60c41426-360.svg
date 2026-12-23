@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 360 236" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="36.1" y="26.2" width="314.6" height="163.6"/></clipPath>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m36.1 147.3h314.6"/><path d="m36.1 88.5h314.6"/><path d="m36.1 29.8h314.6"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="36.075" y="207.918">1</text><text x="72.661" y="207.918">2</text><text x="109.247" y="207.918">3</text><text x="145.833" y="207.918">4</text><text x="182.42" y="207.918">5</text><text x="219.006" y="207.918">6</text><text x="255.592" y="207.918">7</text><text x="292.178" y="207.918">8</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="350.716" y="226.532">quarters ahead</text><text x="27.075" y="151.896">100</text><text x="27.075" y="93.109">120</text><text x="27.075" y="34.322">140</text></g>
+<path clip-path="url(#a)" style="fill:none;stroke:#9aa1b0;stroke-width:.8;stroke-linecap:round" d="m36.1 147.3h314.6"/>
+<defs><path id="b" d="m36.1 93 36.6 -15.1 36.5 -9.6 36.6 5.7 36.6 -13.5 36.6 -7.6 36.6 -8 36.6 -11.3"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#ffb35a;stroke-width:14;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#ffb35a;stroke-width:6.4;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:2;stroke-linecap:round" xlink:href="#b"/>
+<defs><path id="c" d="m36.1 171.7 36.6 -13.9 36.5 -15.8 36.6 -9.7 36.6 -10.5 36.6 -8.2 36.6 -5.1 36.6 -6"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#f3f5f9;stroke-width:14;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#f3f5f9;stroke-width:6.4;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#f3f5f9;stroke-width:2;stroke-linecap:round" xlink:href="#c"/>
+<defs><path id="d" d="m36.1 182.4 36.6 -6.8 36.5 -3.5 36.6 -.1 36.6 .7 36.6 2.7 36.6 3.4 36.6 1.6"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#8dbbff;stroke-width:14;stroke-linecap:round" xlink:href="#d"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#8dbbff;stroke-width:6.4;stroke-linecap:round" xlink:href="#d"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2;stroke-linecap:round" xlink:href="#d"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m36.1 189.8h314.6"/>
+<text x="297.666" y="36.948" style="fill:#ffb35a;font-size:12px">no belief</text>
+<text x="297.666" y="105.813" style="fill:#f3f5f9;font-size:12px">35 rows</text>
+<text x="297.666" y="183.685" style="fill:#8dbbff;font-size:12px">43 rows</text>
+<text x="36.075" y="14.704" style="fill:#a4a9b4;font-size:12px">errors, % of the naive rule's</text>
+</svg>

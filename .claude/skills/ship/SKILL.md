@@ -19,7 +19,7 @@ Everything goes through one pull request from your own branch. A change that ser
    ```
    Then wait once, in the background: `node scripts/dev/pr-wait.mjs <full head sha>`. Checks take 10 to 20 minutes. If red: `node scripts/dev/red.mjs <number>`, find the cause, run that suite here, push once.
 8. **Merge.** `node scripts/dev/ship.mjs merge <number> <full head sha>`. It refuses a red or moved head.
-9. **Deploy.** From a tree that is `origin/main`: `git fetch -q origin main && git switch -q --detach origin/main && node scripts/dev/ship.mjs deploy`. It is closed on weekdays from 12:00 to 21:35 UTC, within 15 minutes of the last deploy and while main is red. If it is closed, write the deploy into `checks` of `docs/work.json` and leave it to a scheduled task at 21:36 UTC.
+9. **Deploy.** From a tree that is `origin/main`: `git fetch -q origin main && git switch -q --detach origin/main && node scripts/dev/ship.mjs deploy`. It is closed on weekdays from 12:00 to 21:35 UTC, within 15 minutes of the last deploy and while main is red. If it is closed, write the deploy into `checks` of `docs/work.json` and leave it to a `send_later` at 21:37 UTC.
 10. **Read it back.** The tool compares release, assets and health with the live site. Open what readers can see without an account. Say in one line what is live, and what you could not see.
 11. **Cut the next branch** from `origin/main`.
 
