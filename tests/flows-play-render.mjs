@@ -229,11 +229,12 @@ const STEPS = {
     const bad = [], t = (c, m) => { checks++; if (!c) bad.push(m); }, w = await open("desk", { patch }), s = WANT.scenes[at("odds")], a = s.axis;
     const m = Q.oddsModel(FULL.card, { smileGate, ...Q.readsOf(FULL.cardX), now: { day: LIVE, px: 103, at: AT } });
     await loaded(w.page); await press(w.page); await seek(w.page, at("odds"));
+    await w.page.evaluate(() => dispatchEvent(new Event("resize"))); await w.page.waitForTimeout(250);
     const g = await held(w.page), x1 = g.marks.find((q) => q[0] === "end")[1], xn = g.marks.find((q) => q[0] === "now")[1], rest = await said(w.page), X = (n) => xn + (x1 - xn) * n / s.s, Y = (v) => g.pic.y + (a.hi - v) / (a.hi - a.lo) * g.pic.h, V = (y) => a.hi - (y - g.pic.y) / g.pic.h * (a.hi - a.lo);
     for (const [n, v] of [[s.s, 112], [Math.round(s.s / 2), 97], [2, 104], [s.s, 88]]) {
       const x = Math.round(X(n)), y = Math.round(Y(v)), px = V(y);
       await w.page.mouse.move(x, y);
-      await w.page.waitForFunction(() => document.querySelector(".mn").dataset.laid === "1");
+      if (!(await w.page.waitForFunction(() => document.querySelector(".mn").dataset.laid === "1", null, { timeout: 10000 }).catch(() => null))) { t(false, "a paused picture hears the pointer after the window has changed"); await w.close(); return bad; }
       const r = await said(w.page), up = px >= 103, p = Q.above(m, n, px), want = Q.inside(m, n, px) ? (up ? p : 1 - p) : null;
       t(r.eye === "The finish on " + F.day(m.dates[n]) && r.fig === (want === null ? "\u2014" : MODEL.share(want)), `a pointer at ${px.toFixed(2)} on session ${n} reads ${want}: ${r.eye} ${r.fig}`);
       if (want !== null) t(r.say === `Options put that chance ${up ? "above" : "below"} ${F.px(px, 2)}.`, "and names the price: " + r.say);
@@ -552,11 +553,12 @@ try {
   assert.deepEqual(Object.values(SHARE).flat().sort(), Object.keys(STEPS).sort(), "every step belongs to one part"); checks++;
   const names = ONLY || (PLANT ? [] : PART ? SHARE[PART] : Object.keys(STEPS)), found = {};
   const lanes = async (n, work) => { await Promise.all(Array.from({ length: n }, async () => { while (work.length) await work.shift()(); })); };
-  await lanes(2, names.map((n) => async () => { const t0 = Date.now(); found[n] = await tidy(() => STEPS[n]({})).catch((e) => ["it ran to its end: " + String(e.message).split("\n").slice(0, 2).join(" ")]); if (process.env.PLAY_LOG) console.log(n, Math.round((Date.now() - t0) / 1000) + " s", found[n].length ? found[n].slice(0, 12) : "ok"); }));
+  await lanes(2, names.map((n) => async () => { const t0 = Date.now(); found[n] = await tidy(() => STEPS[n]({})).catch((e) => ["it ran to its end: " + String(e.message).split("\n").slice(0, 2).join(" ") + ", " + (String(e.stack).match(/flows-play-render\.mjs:\d+/g) || ["nowhere here"]).join(" from ")]); if (process.env.PLAY_LOG) console.log(n, Math.round((Date.now() - t0) / 1000) + " s", found[n].length ? found[n].slice(0, 12) : "ok"); }));
   const wrong = Object.fromEntries(names.filter((n) => found[n].length).map((n) => [n, found[n]]));
   assert.deepEqual(wrong, {}, "the story of a name and of a list");
   const M = "flows-minute.js", A = "flows-play-art.js", S = "flows-play.js", B = "flows-minute-boot.js";
   const PLANTS = ONLY ? [] : [
+    ["a paused picture that goes deaf when the window changes", "finger", { [M]: [["    S.light.draw(1e6, false);\n    S.moving = false;\n  }\n  let sized", "    S.light.draw(1e6, false);\n  }\n  let sized"]] }],
     ["a paused story whose next picture is not drawn", "pausing", { [M]: [["if (S.paused && !S.seeks) { still(); settle(); return; }", ""]] }],
     ["a figure counted twice", "pausing", { [M]: [["S.said = S.counted = true;", "S.said = true; S.base = S.t;"]] }],
     ["words that stay a finger\u2019s after the window changed", "pausing", { [M]: [["if (S.eyed) { S.eyed = S.held = false; clearTimeout(S.eyeAt); }\n    unread();\n    frame();", "frame();\n    S.laid = false; S.seats = null;"]] }],
