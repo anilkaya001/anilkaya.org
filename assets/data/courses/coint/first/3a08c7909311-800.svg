@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 800 420" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="36.1" y="26.2" width="759.7" height="347.6"/></clipPath>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m36.1 373.8h759.7"/><path d="m36.1 304.3h759.7"/><path d="m36.1 234.8h759.7"/><path d="m36.1 165.2h759.7"/><path d="m36.1 95.7h759.7"/><path d="m36.1 26.2h759.7"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="89.793" y="391.918">−25</text><text x="185.718" y="391.918">0</text><text x="281.643" y="391.918">25</text><text x="377.568" y="391.918">50</text><text x="473.492" y="391.918">75</text><text x="569.417" y="391.918">100</text><text x="665.342" y="391.918">125</text><text x="761.267" y="391.918">150</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="795.8" y="410.532">day; the shaded band is the quarter</text><text x="27.075" y="378.359">0</text><text x="27.075" y="308.839">20</text><text x="27.075" y="239.319">40</text><text x="27.075" y="169.799">60</text><text x="27.075" y="100.279">80</text><text x="27.075" y="30.759">100</text></g>
+<path clip-path="url(#a)" style="fill:#9aa1b0;opacity:.15" d="m185.7 373.8v-347.6h345.3v347.6z"/>
+<defs><path id="b" d="m70.6 180.5h38.4v3.9h76.7v63.6h38.4v8.1h76.7v52.7h38.4v11.7h76.7v22.4h38.4v12.4h76.7v4.8h38.4v5h115.1v1.3h76.8h0"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#8dbbff;stroke-width:14;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#8dbbff;stroke-width:6.4;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2;stroke-linecap:round" xlink:href="#b"/>
+<defs><path id="c" d="m70.6 179.9h115.1v66.9h115.1v57.6h115.1v27h115.1v7.5h230.3h0"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.019;stroke:#ffb35a;stroke-width:8.4;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.056;stroke:#ffb35a;stroke-width:3.84;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#ffb35a;stroke-width:1.2;stroke-linecap:round" xlink:href="#c"/>
+<defs><path id="d" d="m70.6 101.2h38.4v42.2h115.1v65.9h115.1v74.7h115.1v57.3h115.1v20.1h115.1v3.4h76.8h0"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.019;stroke:#f3f5f9;stroke-width:8.4;stroke-linecap:round" xlink:href="#d"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.056;stroke:#f3f5f9;stroke-width:3.84;stroke-linecap:round" xlink:href="#d"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#f3f5f9;stroke-width:1.2;stroke-linecap:round" xlink:href="#d"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m36.1 373.8h759.7"/>
+<text x="36.075" y="14.704" style="fill:#a4a9b4;font-size:12px">doubt left, % of the variance</text>
+</svg>

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 800 420" font-family="Google Sans,system-ui,sans-serif" stroke-linejoin="round" style="background:#07080b">
+<defs>
+<clipPath id="a"><rect x="39.8" y="26.2" width="756" height="347.6"/></clipPath>
+</defs>
+<g clip-path="url(#a)" style="fill:none;stroke:#e0e6f3;stroke-opacity:.085;stroke-linecap:round"><path d="m39.8 349.8h756"/><path d="m39.8 274.9h756"/><path d="m39.8 200h756"/><path d="m39.8 125.1h756"/><path d="m39.8 50.2h756"/></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:middle"><text x="74.188" y="391.918">0</text><text x="246" y="391.918">10</text><text x="417.813" y="391.918">20</text><text x="589.625" y="391.918">30</text><text x="761.438" y="391.918">40</text></g>
+<g style="fill:#a4a9b4;font-size:12px;text-anchor:end"><text x="795.8" y="410.532">days after the push</text><text x="30.825" y="354.387">0.00</text><text x="30.825" y="279.473">0.25</text><text x="30.825" y="204.559">0.50</text><text x="30.825" y="129.645">0.75</text><text x="30.825" y="54.731">1.00</text></g>
+<defs><path id="b" d="m74.2 349.8h17.2h17.2h17.1h17.2h17.2h17.2h17.2h17.1h17.2h17.2h17.2h17.2h17.1h17.2h17.2h17.2h17.2h17.2h17.1h17.2h17.2h17.2h17.2h17.1h17.2h17.2h17.2h17.2h17.1h17.2h17.2h17.2h17.2h17.2h17.1h17.2h17.2h17.2h17.2h17.1"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#f3f5f9;stroke-width:14;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#f3f5f9;stroke-width:6.4;stroke-linecap:round" xlink:href="#b"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#f3f5f9;stroke-width:2;stroke-linecap:round" xlink:href="#b"/>
+<defs><path id="c" d="m74.2 50.2 17.2 29.9 17.2 27 17.1 24.3 17.2 21.8 17.2 19.7 17.2 17.7 17.2 15.9 17.1 14.3 17.2 12.9 17.2 11.6 17.2 10.5 17.2 9.4 17.1 8.5 17.2 7.6 17.2 6.8 17.2 6.2 17.2 5.6 17.2 5 17.1 4.4 17.2 4.1 17.2 3.6 17.2 3.3 17.2 3 17.1 2.6 17.2 2.4 17.2 2.2 17.2 1.9 17.2 1.7 17.1 1.6 17.2 1.4 17.2 1.3 17.2 1.1 17.2 1.1 17.2 .9 17.1 .8 17.2 .8 17.2 .7 17.2 .6 17.2 .5 17.1 .5"/></defs>
+<use clip-path="url(#a)" style="fill:none;opacity:.045;stroke:#8dbbff;stroke-width:14;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;opacity:.13;stroke:#8dbbff;stroke-width:6.4;stroke-linecap:round" xlink:href="#c"/>
+<use clip-path="url(#a)" style="fill:none;stroke:#8dbbff;stroke-width:2;stroke-linecap:round" xlink:href="#c"/>
+<path clip-path="url(#a)" style="fill:none;stroke-dasharray:7.4,3.2;stroke:#9aa1b0;stroke-width:2" d="m39.8 349.8h756"/>
+<path style="fill:none;stroke:#e0e6f3;stroke-opacity:.24;stroke-linejoin:miter;stroke-linecap:square" d="m39.8 373.8h756"/>
+<text x="39.825" y="14.704" style="fill:#a4a9b4;font-size:12px">steps from where they stood</text>
+</svg>

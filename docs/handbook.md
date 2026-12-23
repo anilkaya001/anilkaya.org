@@ -223,20 +223,20 @@ The file map is `docs/file-map.md` (one line per module) and `docs/index.md` (ev
 
 <!-- gen:courses -->
 `window.TOPIC_META` in the lightweight `course-catalog.js` holds 15 courses
-(828 stages in all; `tests/lab-source.mjs` holds the first 365 where they are, and
+(849 stages in all; `tests/lab-source.mjs` holds the first 365 where they are, and
 every other count is a floor):
 
 ```text
 ols 53 · iv2sls 64 · did 63 · var 61 · panel 61 · logit 65 · gmm 64
-foundations 52 · mle 55 · forecast 54 · coint 32 · financial 32 · design 54 · causalml 54
+foundations 52 · mle 55 · forecast 54 · coint 53 · financial 32 · design 54 · causalml 54
 implied 64
 ```
 
-Courses by module count, each module owning ordered stages: 5 modules: `coint`,
+Courses by module count, each module owning ordered stages: 5 modules:
 `financial`, `design`, `causalml`, `implied`; 7 modules: `ols`, `iv2sls`, `did`,
-`var`, `panel`, `logit`, `gmm`, `foundations`, `mle`, `forecast`.
-The generated review bank holds 232 items, the skill graph 171 skills,
-the challenge bank 513 variants, and `LEARNING_PATHS` 5 guided paths.
+`var`, `panel`, `logit`, `gmm`, `foundations`, `mle`, `forecast`, `coint`.
+The generated review bank holds 238 items, the skill graph 175 skills,
+the challenge bank 525 variants, and `LEARNING_PATHS` 5 guided paths.
 <!-- /gen:courses -->
 A lesson is text, `courses/<course>/<NN>-<module>.md`, and everything a page
 loads from it is generated. `docs/lab-press.md` states the format, the three
