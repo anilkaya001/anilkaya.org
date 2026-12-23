@@ -145,6 +145,7 @@ export const starters = (page, subject = null) => {
   return [...(Object.hasOwn(STARTERS, page) ? STARTERS[page] : STARTERS.any)];
 };
 
+export const standRow = (a) => ({ kind: "stand", key: "=" + a.q, t: null, q: a.q, title: a.label, n: a.n, fresh: a.fresh, score: 0, href: a.href });
 export const askRow = (q) => ({ kind: "ask", key: "?", q, score: 99, href: null });
 
 const merge = (rows) => {
@@ -210,8 +211,10 @@ const recalled = (key, { index, codes }) => {
 export function openingRows(ctx) {
   const { index, codes, subject = null, page = null } = ctx, rows = [];
   const push = (r, sec) => { if (r) rows.push({ ...r, sec }); };
+  for (const a of ctx.stands || []) push(standRow(a), "stand");
+  const held = rows.length;
   for (const key of (ctx.recent || []).slice(0, BAR.RECENT_KEEP)) {
-    if (rows.length >= BAR.RECENT) break;
+    if (rows.length - held >= BAR.RECENT) break;
     if (key !== subject) push(recalled(key, ctx), "recent");
   }
   for (const q of ctx.picked ? [PICKED, ...starters(page, subject).slice(0, 2)] : starters(page, subject)) push({ ...askRow(q), key: "?" + q }, "ask");
@@ -248,8 +251,8 @@ const standIn = (x) => { const up = bareTicker(x); return Object.hasOwn(STAND_IN
 
 export function rankBar(input, ctx) {
   const text = String(input ?? "").slice(0, BAR.TEXT), raw = text.trim().split(/\s+/).filter(Boolean);
-  if (!raw.length) return { rows: openingRows(ctx), pick: 0, opening: true, question: false };
-  if (/^\?+$/.test(text.trim())) return { rows: openingRows({ ...ctx, recent: [] }).filter((r) => r.sec === "ask"), pick: 0, opening: true, question: true };
+  if (!raw.length) { const rows = openingRows(ctx); return { rows, pick: Math.max(0, rows.findIndex((r) => r.sec !== "stand")), opening: true, question: false }; }
+  if (/^\?+$/.test(text.trim())) return { rows: openingRows({ ...ctx, recent: [], stands: [] }).filter((r) => r.sec === "ask"), pick: 0, opening: true, question: true };
   const swap = raw.findIndex((x) => standIn(x) && !ctx.index.at.has(bareTicker(x)));
   if (swap >= 0) {
     const from = bareTicker(raw[swap]), fund = standIn(raw[swap]), got = rankBar(raw.map((x, i) => (i === swap ? fund : x)).join(" ") + (/\s$/.test(text) ? " " : ""), ctx);

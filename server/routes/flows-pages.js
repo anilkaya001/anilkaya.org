@@ -12,6 +12,7 @@ import { flowlabMode } from "../../shared/flows-flowlab.js";
 import { flowlabShell } from "../../shared/flows-flowlab-shell.js";
 import { skyShell } from "../../shared/flows-sky-shell.js";
 import { bookShell } from "../../shared/flows-book-shell.js";
+import { standingShell } from "../../shared/flows-standing-shell.js";
 import { floorFundsMode } from "../../shared/flows-floor-funds.js";
 import { TICKER_RE } from "../../shared/flows-live.js";
 import { barsMode } from "../../shared/flows-bars.js";
@@ -75,6 +76,11 @@ const atlasAccess = (env, owner, macroOn) => ({
   hasWaterfall: fallOpen(env, owner),
   ...aloneOpen(env, owner),
 });
+
+export const standingOn = (env, owner) => {
+  const mode = modeOf(env && env.FLOWS_ASKS);
+  return (mode === "on" || (mode === "owner" && owner === true)) && aloneOpen(env, owner).screen;
+};
 
 export const memberOptions = (env, owner, slug) => {
   const state = modeOf(env && env.FLOWS_MEMBER_STATE);
@@ -199,7 +205,7 @@ export function flowsPageRows(deps) {
         const shown = memberShell(oracleShell(flowlabShell(page.render(session.username, summary, owner, scenesOn(env, session.username), env, voldeskOn(env, session.username), { macroOn, macroLiveOn, asked: url.searchParams, cookie }), slug, labOn), oracleMode(env, owner), slug), memberOptions(env, owner, slug));
         const shelled = macroOn(env, owner) ? macroNav(shown) : shown;
         const open = railOpen(env, owner), railed = assetShell(bookShell(railNav(shelled, open, slug), slug, open.book), assetsOn(env));
-        const barred = barShell(railed, barOpen(env, session.username, owner, { scenesOn, voldeskOn, macroOn }));
+        const barred = standingShell(barShell(railed, barOpen(env, session.username, owner, { scenesOn, voldeskOn, macroOn })), standingOn(env, owner));
         return html(skyShell(railShell(dressed(sideShell(owner ? ownerNav(barred) : barred, cookie), env, owner), cookie), cookie, now()), speculateOn(env) && designOn(env, owner) ? { "Speculation-Rules": speculationHeader(ASSET_VERSION) } : null);
       },
     });

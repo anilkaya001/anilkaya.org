@@ -16,6 +16,17 @@ export function pushStub(env) {
   return ns.get(ns.idFromName(RT_OBJECT_NAME), sw.hint ? { locationHint: sw.hint } : undefined);
 }
 
+export const pushReady = (env, u, owner) => typeof u === "string" && u.length > 0 && pushOpen(env, owner === true) && pushStub(env) !== null;
+
+export async function pushAsks(env, u, message) {
+  const stub = pushStub(env);
+  if (!stub) return false;
+  const res = await stub.fetch(new Request(PUSH_INTERNAL + "/push/asks", { method: "POST", headers: { "X-RT-User": u, "Content-Type": "application/json" }, body: JSON.stringify(message) }));
+  if (!res.ok) return false;
+  const body = await res.json();
+  return Boolean(body && body.tally && body.tally.sent > 0);
+}
+
 export function flowsPushRows(deps = {}) {
   const { isOwner = () => false } = deps;
 

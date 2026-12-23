@@ -5,7 +5,7 @@
 
   const $ = (id) => document.getElementById(id);
   const { h, F } = UI;
-  const COOKIE = "fx_screen", KEEP = 900, SMALL = window.matchMedia("(max-width: 899.98px)"), TOUCH = window.matchMedia("(pointer: coarse)"), TIGHT = window.matchMedia("(max-width: 379.98px)");
+  const COOKIE = "fx_screen", KEEP = 900, STAYS = 6000, SMALL = window.matchMedia("(max-width: 899.98px)"), TOUCH = window.matchMedia("(pointer: coarse)"), TIGHT = window.matchMedia("(max-width: 379.98px)");
   const LEAD = 9, FIRST = [{ k: "mcap", d: -1 }], AXES = Object.freeze({ x: "ivp", y: "vrp" }), OPEN_MS = 2000, KEY_MS = 1000;
   const FIELDS = { t: "Ticker", nm: "Company", sec: "Sector" };
   const QUIET = { now: false, said: "", text: "" };
@@ -141,6 +141,7 @@
     const n = ctx.run.n, all = ctx.S.n, [b, s] = $("scCount").children, text = F.int(n), what = ctx.onLive() ? "live names" : "names";
     put(b, text);
     const rest = n === all && !shown.length ? what : `of ${F.int(all)} ${what}`;
+    keepShow();
     put(s, TIGHT.matches ? rest.replace(/^(of .*) names$/, "$1") : rest);
     if (sheet === "rail") $("scSheetC").textContent = `${text} ${rest}`;
     const none = $("scNone"), was = none.contains(document.activeElement);
@@ -195,6 +196,45 @@
     if (!shown.length || ctx.onLive() || before.state === "none") return;
     sinceTimer = setTimeout(() => readBefore().then(() => { sinceKey = ""; sinceSoon(); }), namedNow() ? 0 : OPEN_MS);
   }
+  const STANDS = Boolean(document.querySelector('i[data-defer="standing"]')), keepBox = STANDS ? h("button", { type: "button", class: "sc-act", id: "scKeep", "aria-pressed": "false", disabled: true, title: "Ask again after every close" }, UI.glyph("bell"), h("span", null, "Keep asking")) : null;
+  const standing = () => window.FlowsUI.standing || null, ruleNow = () => (ctx.run && shown.length && ctx.run.applied.every(Boolean) ? K.printQuery(shown) : "");
+  let told = "", shelf = null, keeping = false;
+  function keepShow() {
+    if (!keepBox) return;
+    const q = ruleNow(), A = standing(), row = q && A ? A.state().asks.find((x) => x.q === q) : null;
+    keepBox.disabled = !q || keeping;
+    keepBox.setAttribute("aria-pressed", String(Boolean(row)));
+    put(keepBox.lastElementChild, row ? "Asking" : "Keep asking");
+    if (!row || !row.fresh.length || told === q || dragging) return;
+    told = q;
+    note(`${F.int(row.fresh.length)} new since you last looked: ${row.fresh.slice(0, 6).join(", ")}${row.fresh.length > 6 ? ` and ${F.int(row.fresh.length - 6)} more` : ""}.`);
+    A.look(q);
+  }
+  if (keepBox) {
+    $("scMeas").before(keepBox);
+    keepBox.addEventListener("click", () => {
+      const q = ruleNow();
+      if (!q || keeping) return;
+      keeping = keepBox.disabled = true;
+      UI.defer("standing", { when: "now" }).then(async () => {
+        const A = standing();
+        if (!A) return "Standing questions did not load. Try again.";
+        await A.load();
+        const had = A.has(q), r = await (had ? A.drop(q) : A.keep(q));
+        return !r.ok ? r.said : had ? "No longer asked." : ["Asked again after every close.", r.said].filter(Boolean).join(" ");
+      }).catch(() => "Not saved. Try again.").then((text) => { keeping = false; keepShow(); answer(text); });
+    });
+    UI.defer("standing").then(() => { const A = standing(); if (A) { A.on(() => { if (ctx.S) keepShow(); }); A.load(); } });
+  }
+  const shelved = () => {
+    const A = STANDS && standing(), host = h("div", { class: "sc-stand" });
+    if (shelf) shelf.stop();
+    shelf = null;
+    if (!A || !A.state().asks.length) return [];
+    shelf = A.mount(host);
+    host.addEventListener("click", (e) => { if (e.target instanceof Element && e.target.closest("a")) UI.closeInfo(); });
+    return [h("h4", null, "Standing"), host, h("h4", null, "Ready to use")];
+  };
   sinceBox.addEventListener("click", (e) => {
     if (!change || sinceBox.dataset.kind === "note") return;
     const part = (title, list, note) => (list.length ? [h("h4", null, title), h("div", { class: "sc-who" }, ...list.map((t) => (ctx.S.at.has(t) ? h("button", { type: "button", onclick: () => { UI.closeInfo(); show(ctx.S.at.get(t)); } }, t) : h("span", null, t)))), note ? h("p", { class: "sc-pn" }, note) : null] : []);
@@ -369,10 +409,16 @@
     if (scatter) scatter.paint();
   }
 
-  let heard = null, noted = "";
+  let heard = null, noted = "", fades = 0;
   const setWords = (text) => { $("scQ").value = text; $("scQx").hidden = !text; shut(); say(null); };
   function say(got) { heard = got; noted = ""; voice(); }
   function note(text) { heard = null; noted = text; voice(); UI.announce(text); }
+  function answer(text) {
+    note(text);
+    $("scSaid").dataset.kind = "over";
+    clearTimeout(fades);
+    fades = setTimeout(() => { if (noted === text) $("scSaid").dataset.kind = "past"; }, STAYS);
+  }
   function voice() {
     const box = $("scSaid"), left = heard && heard.left[0], dead = ctx.run && !left && !noted ? shown.findIndex((f, j) => !ctx.run.applied[j]) : -1, f = dead >= 0 ? shown[dead] : null;
     const again = f && (f.kind === "near" ? ctx.linkState === "failed" && ctx.S.at.has(f.t) : K.measureOf(f.k).late && extras.state === "failed") ? () => { if (f.kind === "near") { ctx.linkState = "idle"; related(); } else { extras.state = "idle"; readExtras(); } ask(true); } : null;
@@ -663,7 +709,7 @@
     const rows = K.NAMED_SCREENS.map((s) => [s, row(s.name, whyOf(s), sizeText(s), () => apply(s))]);
     recount = () => { for (const [s, el] of rows) if (el.isConnected) { el.lastElementChild.textContent = sizeText(s); el.querySelector("small").textContent = whyOf(s); } };
     readBefore().then(() => { if (!before.S) return; for (const [s, el] of rows) { const c = ctx.onLive() ? null : compared(read(s.q).filters); if (c && el.isConnected && !c.why) el.querySelector("small").after(h("small", null, changeText(c))); } });
-    return rows.map((r) => r[1]);
+    return [...shelved(), ...rows.map((r) => r[1])];
   });
   menu("scSort", "Sort by", () => {
     const now = state.sort[0], play = inPlay(), line = (m) => row(m.label, m.sub, now.k === m.k ? (now.d < 0 ? "high first" : "low first") : null, () => sortBy(m.k, false));
@@ -688,11 +734,11 @@
       const cols = OWN.filter((k) => K.columnOf(ctx.S, k).open).map(K.measureOf);
       window.FlowsUI.exportCsv({ name: "flows-screen", asOf: universe.sessionDate, source: "Screener, " + (K.printQuery(shown) || "every name") + (ctx.onLive() ? ", live prices" : ""), rows,
         cols: [{ label: "Ticker", get: (i) => ctx.S.t[i] }, ...cols.map((m) => ({ label: m.label, unit: m.sub, get: (i) => { const v = K.columnOf(ctx.S, m.k).cells[i]; return v === v ? v / m.per : null; } }))] });
-      note(`A file of ${F.int(rows.length)} ${rows.length === 1 ? "ticker" : "tickers"} is saved.`);
+      answer(`A file of ${F.int(rows.length)} ${rows.length === 1 ? "ticker" : "tickers"} is saved.`);
     });
   }
   function mine(tickers2) {
-    note("Adding to My list\u2026");
+    answer("Adding to My list\u2026");
     UI.defer("member", { when: "now", label: "Your list" }).then(async () => {
       const kit = window.FlowsUI.memberKit;
       if (!kit || !(await kit.ensure())) return "My list did not open. Try again.";
@@ -701,7 +747,7 @@
       if (fresh.length > room) return `My list has room for ${F.int(Math.max(0, room))} more. This screen holds ${F.int(fresh.length)}.`;
       const got = await kit.change((names2) => kit.model.union(names2, fresh));
       return got.ok ? `${F.int(fresh.length)} added to My list.` : got.text;
-    }).then(note);
+    }).then(answer);
   }
   menu("scCopy", "Export", () => {
     const rows = [...K.rowsOf(order, ctx.run.pass)], list2 = rows.map((i) => ctx.S.t[i]), many = `${F.int(rows.length)} ${rows.length === 1 ? "ticker" : "tickers"}`;

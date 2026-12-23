@@ -210,6 +210,10 @@
 .flows-body[data-lux="1"] .hm-stage[data-bento] > #hmVerdict .hm-verdict-g.nn-calc { width: 22px; height: 22px; }
 .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-verdict-meta { grid-area: meta; order: 0; display: flex; align-items: center; flex-wrap: nowrap; gap: 8px; min-width: 0; margin-top: 7px; color: var(--label-3); font: var(--lx-f-label); white-space: nowrap; }
 .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-verdict-by { color: var(--label-1); font: var(--lx-f-title); letter-spacing: 0; }
+.hm-stand { position: relative; display: inline-flex; flex: none; align-items: center; gap: 5px; color: var(--label-1); font: var(--lx-f-label); font-variant-numeric: tabular-nums; text-decoration: none; }
+.hm-stand::before { content: ""; position: absolute; inset: -14px -8px; }
+.hm-stand i { width: 6px; height: 6px; border-radius: 50%; background: var(--white); }
+.hm-stand:hover { color: var(--white); }
 .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-verdict-meta time { margin-left: auto; color: var(--label-3); font: var(--lx-f-label); }
 .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-verdict-text { grid-area: line; align-self: start; display: block; max-height: round(down, 100%, 18px); margin: 0; overflow: hidden; color: var(--label-1); font: var(--lx-f-body); line-height: 18px; text-wrap: pretty; -webkit-line-clamp: none; line-clamp: none; }
 .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-verdict-line { display: inline; margin: 0; color: inherit; font: inherit; letter-spacing: 0; }
@@ -645,6 +649,15 @@
   .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-verdict-h .is-night { margin-left: 0; }
 }
 .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-verdict-meta .hm-mark { flex: none; }
+@container nv (max-width: 399.98px) {
+  .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-verdict-h:has(.hm-stand) .hm-verdict-by { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@container nv (max-width: 351.98px) {
+  .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-verdict-h:has(.is-night) .hm-stand { order: 1; }
+}
+@container nv (max-width: 331.98px) {
+  .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-verdict-h:has(.hm-sum-mark:not([hidden])) .hm-stand { order: 1; }
+}
 @container nv (max-width: 331.98px) {
   .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-verdict-h:has(.hm-sum-mark:not([hidden])) .hm-verdict-by { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .flows-body[data-lux="1"] .hm-stage[data-bento] .hm-verdict-h:has(.hm-sum-mark:not([hidden])) time { margin-left: 0; }

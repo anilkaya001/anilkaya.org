@@ -750,14 +750,14 @@ const HUB_PLANTS = [
   { id: "restored-clusters-sent", target: "shared/flows-rt-hub.js", transforms: [["    if (out.rows.length > 0 && !meta.restored) this.post.queue(out.rows, session);", "    if (out.rows.length > 0) this.post.queue(out.rows, session);"]] },
   { id: "sent-list-not-kept", target: "shared/flows-push-post.js", transforms: [["      await store().put(PUSH_STORE.sent + session, [...kept].slice(-PUSH.sentMax));", "      void PUSH.sentMax;"]] },
   { id: "gone-device-kept", target: "shared/flows-push-post.js", transforms: [["      state.subs = state.subs.filter((x) => !gone.has(x.endpoint));\n", ""]] },
-  { id: "every-device-sent", target: "shared/flows-push-post.js", transforms: [["    await deliverAll(message, admitted, now);", "    await deliverAll(message, () => true, now);"]] },
+  { id: "every-device-sent", target: "shared/flows-push-post.js", transforms: [["    await deliverAll(message, admitted, now, PUSH_TOPICS.fall);", "    await deliverAll(message, () => true, now, PUSH_TOPICS.fall);"]] },
   { id: "signing-key-not-kept", target: "shared/flows-push-post.js", transforms: [["          await db.put(PUSH_STORE.key, made);\n", ""]] },
   { id: "kept-devices-dropped-on-reload", target: "shared/flows-push-post.js", transforms: [["        state.subs = (Array.isArray(subs) ? subs : []).map(storedSub).filter(Boolean);", "        state.subs = (Array.isArray(subs) ? subs : []).filter((x) => x && typeof x.u === \"string\" && !subscriptionOf(x).error);"]] },
   { id: "test-without-a-wait", target: "shared/flows-push-post.js", transforms: [["      if (Number.isFinite(last) && now - last < PUSH.testEveryMs) {", "      if (false) {"]] },
   { id: "route-open-to-members", target: "shared/flows-push-post.js", transforms: [["    if (!u || !admitted(u) || !db) return fail(404, \"push_off\", \"Not found\");", "    if (!u || !db) return fail(404, \"push_off\", \"Not found\");"]] },
   { id: "switch-off-still-sends", target: "shared/flows-push-post.js", transforms: [["  const on = () => pushMode(env) !== \"off\" && fallMode(env) !== \"off\" && !!store();", "  const on = () => fallMode(env) !== \"off\" && !!store();"]] },
   { id: "status-without-codes", target: "shared/flows-push-post.js", transforms: [["    state.last = { at: now, n: verdicts.length, tally, codes };", "    state.last = { at: now, n: verdicts.length, tally };"]] },
-  { id: "written-for-no-device", target: "shared/flows-push-post.js", transforms: [["    if (!state.subs.some((x) => admitted(x.u))) return;\n", ""]] },
+  { id: "written-for-no-device", target: "shared/flows-push-post.js", transforms: [["    if (!state.subs.some((x) => admitted(x.u) && (x.k & PUSH_TOPICS.fall) !== 0)) return;\n", ""]] },
   { id: "owner-read-from-another-list", target: "shared/flows-push-post.js", transforms: [["  const isOwner = (u) => typeof u === \"string\" && u.length > 0 && rtIsOwner(rtSwitches(env), u);", "  const isOwner = (u) => typeof u === \"string\" && u.length > 0;"]] },
 ];
 

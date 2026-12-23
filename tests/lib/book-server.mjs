@@ -4,7 +4,7 @@ import { HttpError, apiError } from "../../server/http.js";
 import { flatLaw, gaussPool, option, recordOf, shares, surface, tied } from "./book-world.mjs";
 import { storedWorld } from "./book-stored.mjs";
 import { emptyBooks, packBooks } from "../../shared/flows-book-doc.js";
-import { seal } from "../../shared/flows-member-crypto.js";
+import { VAULTS, seal, sealText } from "../../shared/flows-member-crypto.js";
 
 const PATH = "/api/me/books", X = "2027-01-15";
 const watch = () => {
@@ -151,13 +151,14 @@ export async function rotationBattery(M, schemaSql) {
     const x = buildBook(M, { schemaSql, docs: {}, write: 1000 }), many = Array.from({ length: 120 }, (_, i) => "reader" + String(i).padStart(3, "0")), ring = [KEY_PREV, KEY], list = await seal(KEY, ALICE, 1, ["SYA001", "SYA002"]);
     for (const member of many) await x.send("PUT", PATH, { tag: '"b0"', body: { books: sent }, member });
     x.f.db.prepare("INSERT INTO member_state (member_id, wl_kid, wl_iv, wl_ct, wl_ver, updated_ms) VALUES (?, ?, ?, ?, 1, 1)").run(ALICE, list.kid, list.iv, list.ct);
+    await x.store.putAsks(x.env, ALICE, { expected: 0, ...(await sealText(VAULTS.asks, KEY, ALICE, 1, '{"v":1,"asks":[]}')), session: null, now: 1 });
     same(await x.store.sealsLeft(x.env, [KEY]), null, "With one key there is nothing left to count");
     x.env.MEMBER_STATE_KEY = KEY_PREV; x.env.MEMBER_STATE_KEY_PREV = KEY;
-    same(await x.store.sealsLeft(x.env, ring), { lists: 1, books: 120 }, "The day the key changes, every list and every book is under the old one");
+    same(await x.store.sealsLeft(x.env, ring), { lists: 1, books: 120, asks: 1 }, "The day the key changes, every list, every book and every question is under the old one");
     const nights = [];
-    for (let i = 0; i < 3; i++) { const s = await x.store.housekeeping(x.env, x.now(), ring); nights.push([s.resealed, s.books, s.remaining, s.left]); }
-    same(nights, [[1, 50, 70, { lists: 0, books: 70 }], [0, 50, 20, { lists: 0, books: 20 }], [0, 20, 0, { lists: 0, books: 0 }]], "Each night seals fifty again and says how many are left, books and lists");
-    same(await x.store.sealsLeft(x.env, ring), { lists: 0, books: 0 }, "Until none is");
+    for (let i = 0; i < 3; i++) { const s = await x.store.housekeeping(x.env, x.now(), ring); nights.push([s.resealed, s.books, s.asks, s.remaining, s.left]); }
+    same(nights, [[1, 50, 1, 70, { lists: 0, books: 70, asks: 0 }], [0, 50, 0, 20, { lists: 0, books: 20, asks: 0 }], [0, 20, 0, 0, { lists: 0, books: 0, asks: 0 }]], "Each night seals fifty again and says how many are left, of all three");
+    same(await x.store.sealsLeft(x.env, ring), { lists: 0, books: 0, asks: 0 }, "Until none is");
     x.env.MEMBER_STATE_KEY_PREV = undefined;
     const open = await Promise.all(many.map((member) => x.send("GET", PATH, { member })));
     must(open.every((r) => r.json.unreadable === false && JSON.stringify(r.json.books) === JSON.stringify(sent)), "Then the old key can go, and every book still opens");
@@ -226,13 +227,14 @@ export async function quotesBattery(M, schemaSql) {
 
 export async function sealsBattery(M) {
   const w = watch(), { must, same } = w, of = (left) => M.health.sealCheck({ payload: { key: "clock", ...(left === undefined ? {} : { sealsLeft: left }) }, status: 200 });
-  same(of({ lists: 0, books: 70 }), { warning: "WARNING: 0 lists and 70 books are still sealed under the old member key; keep MEMBER_STATE_KEY_PREV until both read 0." }, "While a book is under the old key the nightly says to keep it");
-  same([of({ lists: 1, books: 1 }).warning, of({ lists: 0, books: 0 })], ["WARNING: 1 list and 1 book are still sealed under the old member key; keep MEMBER_STATE_KEY_PREV until both read 0.", { note: "member key: every list and every book is under the new key; MEMBER_STATE_KEY_PREV can be deleted" }], "And only when both are gone that it can be deleted");
-  same([of(undefined), of(null), of({ lists: null, books: 3 }), M.health.sealCheck(null), M.health.sealCheck({ failed: true, payload: { sealsLeft: { lists: 0, books: 0 } } })], [{}, {}, {}, {}, {}], "A count it could not read is never a count of none");
-  const f = fakeD1({ latencyMs: 0 }), asked = [], sealsLeft = async () => { asked.push(1); return { lists: 2, books: 5 }; }, body = (v) => v;
+  same(of({ lists: 0, books: 70, asks: 0 }), { warning: "WARNING: 0 lists, 70 books and 0 sets of questions are still sealed under the old member key; keep MEMBER_STATE_KEY_PREV until all read 0." }, "While a book is under the old key the nightly says to keep it");
+  same(of({ lists: 0, books: 0, asks: 2 }), { warning: "WARNING: 0 lists, 0 books and 2 sets of questions are still sealed under the old member key; keep MEMBER_STATE_KEY_PREV until all read 0." }, "And while a question is");
+  same([of({ lists: 1, books: 1, asks: 1 }).warning, of({ lists: 0, books: 0, asks: 0 })], ["WARNING: 1 list, 1 book and 1 set of questions are still sealed under the old member key; keep MEMBER_STATE_KEY_PREV until all read 0.", { note: "member key: every list, book and set of questions is under the new key; MEMBER_STATE_KEY_PREV can be deleted" }], "And only when all are gone that it can be deleted");
+  same([of(undefined), of(null), of({ lists: null, books: 3, asks: 0 }), of({ lists: 0, books: 0 }), M.health.sealCheck(null), M.health.sealCheck({ failed: true, payload: { sealsLeft: { lists: 0, books: 0, asks: 0 } } })], [{}, {}, {}, {}, {}, {}], "A count it could not read is never a count of none");
+  const f = fakeD1({ latencyMs: 0 }), asked = [], sealsLeft = async () => { asked.push(1); return { lists: 2, books: 5, asks: 1 }; }, body = (v) => v;
   const nightly = await M.live.serveIngestClock({ DB: f.D1 }, { json: body, lab: true, sealsLeft }), live = await M.live.serveIngestClock({ DB: f.D1 }, { json: body, lab: false, sealsLeft }), one = await M.live.serveIngestClock({ DB: f.D1 }, { json: body, lab: true, sealsLeft: async () => null });
-  same([nightly.sealsLeft, "sealsLeft" in live, "sealsLeft" in one, asked.length], [{ lists: 2, books: 5 }, false, false, 1], "The nightly's read of the clock carries it, the live token's does not, and one key says nothing");
-  must(M.health.sealCheck({ payload: nightly }).warning.includes("2 lists and 5 books"), "And what it carries is what the check reads");
+  same([nightly.sealsLeft, "sealsLeft" in live, "sealsLeft" in one, asked.length], [{ lists: 2, books: 5, asks: 1 }, false, false, 1], "The nightly's read of the clock carries it, the live token's does not, and one key says nothing");
+  must(M.health.sealCheck({ payload: nightly }).warning.includes("2 lists, 5 books and 1 set of questions"), "And what it carries is what the check reads");
   return w;
 }
 

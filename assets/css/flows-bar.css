@@ -116,7 +116,7 @@ button.qb-ch:hover, button.qb-ch[aria-expanded="true"] { background: var(--fill-
 .qb-g .qb-row .qb-tt + .qb-s, .qb-g[data-sec="name"] .qb-row .qb-s, .qb-g[data-sec="subject"] b { display: none; }
 .qb-g .qb-row > .qb-key { grid-column: 2; min-width: 0; padding: 0; background: none; color: var(--label-3); }
 .qb-g .qb-row[aria-selected="true"] > .qb-key { background: none; color: var(--label-1); }
-.qb-g.is-chips { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; margin: 0 0 var(--sp-3); }
+.qb-g.is-chips { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; margin: 0 0 var(--sp-3); }
 .qb-g.is-chips[data-sec="ask"] { margin-bottom: var(--sp-5); }
 .qb-g.is-chips .qb-gt { padding-bottom: 0; }
 .qb-g.is-chips ul { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -124,6 +124,12 @@ button.qb-ch:hover, button.qb-ch[aria-expanded="true"] { background: var(--fill-
 .qb-g.is-chips .qb-row[aria-selected="true"] { background: var(--accent-fill); }
 .qb-g.is-chips .qb-row > :is(.ui-logo, .qb-tile, .nn-app) { display: inline-grid; --logo: 20px !important; flex: none; inline-size: 20px; block-size: 20px; border-radius: 6px; }
 .qb-g.is-chips .qb-tile .ui-g { font-size: 12px; }
+.qb-g.is-chips .qb-row[data-kind="stand"] { max-width: 320px; padding-left: var(--sp-4); }
+.qb-row[data-kind="stand"] .qb-tt { overflow: hidden; text-overflow: ellipsis; }
+.qb-row .qb-n { flex: none; color: var(--label-3); font: var(--t-footnote); font-variant-numeric: tabular-nums; }
+.qb-g .qb-row .qb-new { display: inline-flex; flex: none; align-items: center; gap: 5px; color: var(--label-1); font: var(--t-footnote); font-variant-numeric: tabular-nums; }
+.qb-new i { width: 6px; height: 6px; border-radius: 50%; background: var(--white); }
+.qb-peek .qb-keep { justify-self: start; }
 .qb-g.is-chips .qb-row[data-kind="name"] :is(.qb-s, .qb-px) { display: none; }
 .qb-g.is-chips .qb-row[data-kind="ask"] .qb-tt + .qb-s { display: block; color: var(--label-2); }
 .qb-g.is-chips .qb-row .qb-chg { min-width: 0; font: var(--t-footnote); }

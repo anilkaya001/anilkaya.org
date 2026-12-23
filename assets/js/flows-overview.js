@@ -2451,4 +2451,13 @@
   });
 
   when(Object.keys(P), ({ lk }) => live(lk.vol));
+
+  function newsMark(A) {
+    const line = A.line(), by = document.querySelector("#hmVerdict .hm-verdict-by"), had = document.querySelector(".hm-stand");
+    if (had) had.remove();
+    if (!line || !by) return;
+    const n = A.news().reduce((a, x) => a + x.fresh.length, 0);
+    by.after(h("a", { class: "hm-stand", href: line.href, title: line.label + ": " + line.text, "aria-label": "Standing question, " + line.label + ": " + line.text }, h("i", { "aria-hidden": "true" }), n + " new"));
+  }
+  if (LX && document.querySelector('i[data-defer="standing"]') && /(?:^|;\s*)fn_asks=[1-9]/.test(document.cookie || "")) UI.defer("standing").then(() => { const A = window.FlowsUI.standing; if (A) { A.on(() => newsMark(A)); A.load(); } });
 })();

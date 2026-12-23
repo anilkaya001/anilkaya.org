@@ -383,13 +383,13 @@ export async function routeBattery(modules) {
     await w.call("me.visit");
     ok(rowOf(w).seen_ms !== null && rowOf(w).visit_ms !== null, "the member has a visit clock before the deletion");
     const d = await w.call("me.state", { method: "DELETE" });
-    eq([d.status, d.json.deleted, d.json.kept.exports, d.json.kept.untilMs, d.json.kept.reason], [200, { state: 1 }, 1, w.now() - 1000 + 90 * 86400000, "export record, kept 90 days"], "DELETE removes the state and says the export record stays");
+    eq([d.status, d.json.deleted, d.json.kept.exports, d.json.kept.untilMs, d.json.kept.reason], [200, { state: 1, asks: 0 }, 1, w.now() - 1000 + 90 * 86400000, "export record, kept 90 days"], "DELETE removes the state and says the export record stays");
     const tomb = rowOf(w);
     eq([tomb.wl_kid, tomb.wl_iv, tomb.wl_ct, tomb.device_only, tomb.seen_ms, tomb.visit_ms, tomb.prev_seen_ms, tomb.wl_ver], [null, null, null, 0, null, null, null, 2], "only the member id and a version that went up by one stay");
     eq([rowOf(w, W.BOB) !== undefined, count(w, "member_export")], [true, 1], "another member's row stayed and the export log stayed");
     const g = await w.call("me.state");
     eq([g.json.version, g.json.watchlist, g.json.unreadable], [2, null, false], "the next read is an empty list at the new version");
-    eq((await w.call("me.state", { method: "DELETE" })).json.deleted, { state: 0 }, "and DELETE is idempotent");
+    eq((await w.call("me.state", { method: "DELETE" })).json.deleted, { state: 0, asks: 0 }, "and DELETE is idempotent");
     eq(rowOf(w).wl_ver, 2, "the second one does not move the version");
     const staleTab = await w.call("me.state", PUT(1, LIST(["SYA001", "SYA002"])));
     eq(staleTab.status, 412, "a tab that held the deleted list's version cannot bring the list back");
