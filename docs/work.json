@@ -1,18 +1,17 @@
 {
-  "asOf": "2026-12-23",
+  "asOf": "2026-12-24",
   "work": [
-    { "id": "judge-all", "title": "The judge of headlines for every member", "state": "paused", "done": "FLOWS_JUDGE reads on, and its verdicts were checked on live days", "next": "On 23 December names were right; price predictions were too heavy, repaired. Read 24, 28 and 29 December, releases too, then open it." },
-    { "id": "hedging-map", "title": "Hedging map: how much dealers must trade as the price moves", "state": "blocked", "done": "The owner has decided", "next": "It was only on a machine that is gone. Build it again only when the owner says so." }
+    { "id": "judge-all", "title": "The judge of headlines for every member", "state": "paused", "done": "FLOWS_JUDGE reads on, and its verdicts were checked on live days", "next": "On 23 December names were right; price predictions were too heavy, repaired. Read 24, 28 and 29 December, releases too, then open it." }
   ],
   "checks": [
     { "after": "2026-12-29T09:00:00Z", "what": "The old design can go", "how": "a week after 2.77.0 was live for all: remove the sheets and scripts no page loads any more, one release" }
   ],
   "owner": [
-    "The hedging map was only on the old machine. Shall it be built again?",
     "MEMBER_STATE_KEY as a secret would let lists, books and questions follow the account to every device.",
     "Eleven real headlines can still be fetched by commit number 0664c069; only GitHub support can remove them."
   ],
   "later": [
+    "The hedging map on Market for the index funds, and live during the session from the gamma the hub already hears.",
     "Deploy by itself at 21:36 UTC from GitHub Actions, so that no session waits for the hour. Needs the deploy token as a repository secret.",
     "The market's reading, second generation: one claim, its evidence, what stands against it; the note on dealers once.",
     "Less text: the reading's footnote, Market's head, Home's All note, the boards.",

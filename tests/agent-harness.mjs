@@ -177,7 +177,7 @@ const facts = { here: { branch: "claude/x", behind: 2, ahead: 1, dirty: 3 }, mai
 const at = Date.parse("2026-12-23T08:00:00Z");
 const briefTable = ({ planProblems, say, LIMIT, roomFor }) => {
   const text = say(facts, plan, at), wide = { ...plan, later: [], work: Array.from({ length: 80 }, (_, i) => ({ ...plan.work[0], id: `w${i}`, state: "next", next: "n".repeat(210) })) };
-  const long = say(facts, wide, at), edit = (f) => { const p = structuredClone(plan); f(p); return planProblems(p).length > 0; };
+  const long = say(facts, wide, at), edit = (f) => { const p = structuredClone(plan); if (p.work.length < 2) p.work.push({ ...p.work[0], id: "the-next", state: "next" }); f(p); return planProblems(p).length > 0; };
   return [
     ["the plan is sound", planProblems(plan).length === 0], ["two pieces at once are named", edit((p) => { p.work[0].state = "doing"; p.work[1].state = "doing"; })], ["the piece in hand stands first", edit((p) => { p.work[0].state = "next"; p.work[1].state = "doing"; })],
     ["a piece without an end is named", edit((p) => { p.work[0].done = ""; })], ["a double id is named", edit((p) => { p.work[1].id = p.work[0].id; })], ["an unknown state is named", edit((p) => { p.work[0].state = "soon"; })], ["a check without a time is named", edit((p) => { p.checks.push({ after: "soon", what: "a", how: "b" }); })],

@@ -739,7 +739,7 @@ const FULL = buildSnapshot(MARKET_INDICES.map((index) => ({ key: index.key, labe
 async function besides(css, widths) {
   const faults = [];
   for (const w of widths) {
-    const { page, close } = await open({ size: [w, 800], field: "", css, snaps: [FULL] });
+    const { page, close } = await open({ size: [w, 800], field: "", css, snaps: [FULL], init: "Date.now = () => " + Date.UTC(2026, 11, 21, 0, 10) + ";" });
     await page.waitForSelector("#dayRows .tk__price", { state: "attached" });
     faults.push(...await page.evaluate(({ from, w }) => {
       const real = Date.now, W = document.documentElement.offsetWidth, least = new Map();

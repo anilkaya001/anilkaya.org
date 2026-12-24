@@ -63,12 +63,15 @@ export function zeroCrossings(grid, values, at, tol) {
   return out;
 }
 
+export function gammaAt(contracts, r = 0, q = 0) {
+  const k = kernels(contracts, fin(r) ? r : 0, fin(q) ? q : 0);
+  return (x) => profileValue(k, x);
+}
+
 export function gammaProfile(input) {
   const { spot, contracts } = input;
   const points = input.points || 121, span = input.span || 0.15;
-  const r = fin(input.r) ? input.r : 0, q = fin(input.q) ? input.q : 0;
-  const k = kernels(contracts, r, q);
-  const at = (x) => profileValue(k, x);
+  const at = gammaAt(contracts, input.r, input.q);
   const grid = [], gex = [];
   for (let i = 0; i < points; i++) {
     const x = spot * (1 - span + 2 * span * i / (points - 1));

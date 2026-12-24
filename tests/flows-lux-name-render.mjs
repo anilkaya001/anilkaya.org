@@ -374,7 +374,7 @@ const WRONG = [
   ["nothing stands where the chart will be", /place is empty/, TICKER, "if (UI.luxName) UI.luxName.trace(host, STATE.card);", "", (o) => wait("desk", o)],
   ["the phone's bar sizes have no place kept", /moves by/, CSS, "grid-template-rows: auto minmax(32px, auto); ", "", (o) => wait("phone", o)],
   ["Escape loses the reader's place", /returns to the button/, TICKER, "if (o) o.focus({ preventScroll: true });\n  }\n\n  function openSheet", "}\n\n  function openSheet", (o) => dock("desk", { ...o, most: 1 })],
-  ["the way to Draw takes the dock a second row", /past its window/, CSS, "@media (min-width: 900px) and (max-width: 999.98px) { .flows-body[data-lux=\"1\"] .ft-dock-go span { display: none; } }\n", "", (o) => first("narrow", o)],
+  ["the way to Draw takes the dock a second row", /past its window/, CSS, "@media (min-width: 900px) and (max-width: 1099.98px) { .flows-body[data-lux=\"1\"] .ft-dock-go span { display: none; } }\n", "", (o) => first("narrow", o)],
   ["the way to Draw names no stock", /leads to Draw/, TICKER, "\"/flows/draw/?t=\" + encodeURIComponent(STATE.card.ticker)", "\"/flows/draw/\"", (o) => first("desk", o)],
   ["the way to Draw looks like the module that is open", /in their ink/, CSS, ".ft-dock-go { display: inline-flex; align-items: center; text-decoration: none; }", ".ft-dock-go { display: inline-flex; align-items: center; text-decoration: none; color: var(--label-1); }", (o) => first("desk", o)],
   ["the first link of the dock is taken for its first button", /at one distance/, CSS, ".ft-dock-b[data-mod]:first-of-type { margin-left: -4px; }", ".ft-dock-b:first-of-type { margin-left: -4px; }", (o) => first("desk", o)],

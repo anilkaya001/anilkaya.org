@@ -128,6 +128,7 @@ const routes = (rows) => {
 const PATHS = ["/flows/login/", ...FLOWS_PAGE_SLUGS.map((s) => "/flows/" + (s ? s + "/" : "")), ...FLOWS_PUBLIC_SLUGS.map((s) => "/flows/" + s + "/")];
 
 const FIN = /\n  <i hidden data-defer="fin" data-src="[^"]+" data-css="[^"]+" id="ftFin"><\/i>/;
+const HMAP = /\n  <i hidden data-defer="hedgemap" data-src="[^"]+" data-css="[^"]+" id="ftHedgeMap"><\/i>/;
 const PLAY = [
   /<button type="button" class="ft-play" data-minute aria-haspopup="dialog" aria-label="[^"]+"><svg [^>]*><path d="[^"]+" fill="currentColor"\/><\/svg><span>Play<\/span><\/button>/,
   /\n  <i hidden data-defer="minute" data-src="[^"]+" data-css="[^"]+" data-story="name" id="mnGroup"><\/i>(?:\n  <i hidden data-defer="minute" data-src="[^"]+"><\/i>){6}/,
@@ -166,11 +167,11 @@ async function routeFailures(rows) {
         const bento = all.includes(" data-bento");
         if ((key === "overview" && all !== base) !== bento) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 ${bento ? "served the bento where Home is not" : "served Home without the bento"}`);
         if (all.includes('id="fxPal"') && BAR_OPEN.test(all) !== listed) fails.push(`${pathname} as ${user}: the finder ${listed ? "is not told that the design's own pages are open" : "is told of pages that are not"}`);
-        const fin = FIN.test(all);
+        const fin = FIN.test(all) && HMAP.test(all);
         if ((key === "ticker" && all !== base) !== played(all)) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 ${played(all) ? "gave a page that is no name's the name's Play" : "served a name's page without its Play"}`);
         if ((key === "ticker" && all !== base) !== fin) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 ${fin ? "declared the financials group off a name's page" : "served a name's page without its financials group"}`);
         if ((plain.match(/\/assets\/js\/flows-chart\.js/g) || []).length !== 1 && plain.includes('id="fxPal"')) fails.push(`${pathname} as ${user}: the chart file the bar draws with is not named exactly once`);
-        if (bento ? homeFrame(undo(plain)) !== homeFrame(base.replace(BAR_CHART, "")) || plain.includes('id="hmAlerts"') || plain.includes('id="ccVerdict"') : (key === "ticker" ? unplayed : (x) => x)(undo(plain).replace(FIN, "")) !== base.replace(BAR_CHART, "")) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 changed more than the attribute, the links, the rail's pin, on Home the stage, its title and its own files and, on a name's page, the financials group and its Play`);
+        if (bento ? homeFrame(undo(plain)) !== homeFrame(base.replace(BAR_CHART, "")) || plain.includes('id="hmAlerts"') || plain.includes('id="ccVerdict"') : (key === "ticker" ? unplayed : (x) => x)(undo(plain).replace(FIN, "").replace(HMAP, "")) !== base.replace(BAR_CHART, "")) fails.push(`${pathname} as ${user}: FLOWS_DESIGN=2 changed more than the attribute, the links, the rail's pin, on Home the stage, its title and its own files and, on a name's page, the financials group, the hedging map and its Play`);
         for (const page of ALONE) {
           const { [page.gate]: _, ...others } = shut, one = await call(pathname, user, { ...OPEN, FLOWS_DESIGN: "2", ...others }), bare = (page.lends || []).includes(pathname) ? withoutLent(one) : one;
           const named = pathname === "/flows/about/" || (user !== null && (pathname === "/flows/atlas/" || (page.led || []).includes(pathname)));
@@ -191,7 +192,7 @@ async function routeFailures(rows) {
 }
 
 {
-  eq(await routeFailures(flowsPageRows), [], "THROUGH THE ROUTE TABLE, FOR EVERY PAGE AND CALLER: 1, an empty value, on, off and a misspelling are byte for byte the page with no switch; 2 changes exactly the listed pages by one attribute and the design links, the pin in the rail's head, the rows of the pages the new design alone has, on Home the stage, its title and its own files and, on a name's page, the declaration of its financials group and its Play; owner reaches a signed-in owner alone, and never the public pages, which read no session");
+  eq(await routeFailures(flowsPageRows), [], "THROUGH THE ROUTE TABLE, FOR EVERY PAGE AND CALLER: 1, an empty value, on, off and a misspelling are byte for byte the page with no switch; 2 changes exactly the listed pages by one attribute and the design links, the pin in the rail's head, the rows of the pages the new design alone has, on Home the stage, its title and its own files and, on a name's page, the declaration of its financials group, its hedging map and its Play; owner reaches a signed-in owner alone, and never the public pages, which read no session");
   const wrongRoute = [
     ["the shipped value 1 turns the design on", [['return mode === "2" || (mode === "owner" && owner === true);', 'return mode === "1" || mode === "2" || (mode === "owner" && owner === true);']]],
     ["owner opens the design to members", [['return mode === "2" || (mode === "owner" && owner === true);', 'return mode === "2" || mode === "owner";']]],

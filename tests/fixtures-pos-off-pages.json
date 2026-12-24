@@ -1,15 +1,15 @@
 {
  "provenance": {
   "nature": "sha256 of every page render of origin/main at a pinned clock, version tokens and the declared renames normalised",
-  "base": "claude/judge-price-talk"
+  "base": "claude/hedging-map"
  },
  "pages": {
   "atlasPage:member": "e68b08b2af331648159cde54102a47f7b6ecbae43e5e333cae76f55176c4a45f",
   "atlasPage:owner": "e68b08b2af331648159cde54102a47f7b6ecbae43e5e333cae76f55176c4a45f",
   "loginPage:member": "f3b05115fd941072d91bc1384623629699cbc7b3bb4e9b74c9900358a07e3472",
   "loginPage:owner": "f3b05115fd941072d91bc1384623629699cbc7b3bb4e9b74c9900358a07e3472",
-  "aboutPage:member": "1cbd6b5bd3959908fc7c2605ba622db7d6ff980765b6cce37508989c605ec499",
-  "aboutPage:owner": "1cbd6b5bd3959908fc7c2605ba622db7d6ff980765b6cce37508989c605ec499",
+  "aboutPage:member": "915361b550c3b442be3df4135a9cc3a3e328df906decf2f1df761f288199f6c3",
+  "aboutPage:owner": "915361b550c3b442be3df4135a9cc3a3e328df906decf2f1df761f288199f6c3",
   "overviewPage:member": "5fc22a15e4a58757d3af01a9663b207aca6cd2784759d18a7d3dededee4c5c6a",
   "overviewPage:owner": "5fc22a15e4a58757d3af01a9663b207aca6cd2784759d18a7d3dededee4c5c6a",
   "sidePage:member": "702caa0985ee8b643e3a3715aa64c6bad5f2967d27f6022bbe3826e795fb901e",

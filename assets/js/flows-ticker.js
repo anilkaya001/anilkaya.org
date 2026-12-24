@@ -1196,7 +1196,7 @@
     nnSync();
   }
 
-  const DOCK = [["m-ideas", "Ideas"], ["m-hedge", "Hedging grid"], ["m-worlds", "Two worlds"], ["m-volmap", "Volatility map"], ["m-tape", "Prints"], ["m-movelab", "Move lab"], ["m-days", "Days like this"], ["m-network", "Flow network"]].concat(document.getElementById("ftFin") ? [["m-fin", "Financials"]] : []);
+  const DOCK = [["m-ideas", "Ideas"]].concat(document.getElementById("ftHedgeMap") ? [["m-hedgemap", "Hedging map"]] : [], [["m-hedge", "Hedging grid"], ["m-worlds", "Two worlds"], ["m-volmap", "Volatility map"], ["m-tape", "Prints"], ["m-movelab", "Move lab"], ["m-days", "Days like this"], ["m-network", "Flow network"]]).concat(document.getElementById("ftFin") ? [["m-fin", "Financials"]] : []);
 
   const STORY = { host: null, of: null };
   const storyAsked = () => { const m = /^#m-news(?:=([\w.%-]{1,80}))?$/.exec(location.hash); try { return m ? decodeURIComponent(m[1] || "") : null; } catch { return m ? "" : null; } };
@@ -1443,7 +1443,7 @@
     return true;
   }
 
-  const DRESSED = ["m-ideas", "m-news", "m-worlds", "m-hedge", "m-tape", "m-movelab", "m-days", "m-network", "m-volmap", "m-fin", "m-private"];
+  const DRESSED = ["m-ideas", "m-news", "m-worlds", "m-hedgemap", "m-hedge", "m-tape", "m-movelab", "m-days", "m-network", "m-volmap", "m-fin", "m-private"];
   function sheetOf(card) {
     const eng = engineOf(card), entries = shownIdeas(card, STATE.neuron).filter((e) => e.kind === "engine");
     return { card, eng, cardX: STATE.cardX || {}, hist: STATE.hist || {}, tape: STATE.tape || null, spot: spotOf(card), closes: candlesOf(card).map((r) => [r.d, r.c]), ideas: entries, levels: levelsOf(card), expiry: GLANCE.expiry || null, quotes: eng ? quotesSaid(eng) : "", grade: vettedGrade, copy: T };
@@ -1531,7 +1531,7 @@
     if (on) on.focus();
   }
 
-  const DOCK_WHY = { "m-movelab": "Not for index funds and funds: they have no single-company report or typical day.", "m-worlds": "Not on this card: no fitted smile to draw two worlds from.", "m-hedge": "Not on this card: no priced structures to hedge with.", "m-ideas": "Not on this card: the engine priced no ideas.", "m-network": UI.luxName ? "Not on this card: no flagged windows read." : "Not on this card: this page has no flow network to draw.", "m-volmap": "Not on this card: no fitted expiries to map.", "m-days": "Not on this card: no daily candles to compare.", "m-tape": "Not on this card: no prints read.", "m-fin": "Not for index funds and funds: they file no company statements." };
+  const DOCK_WHY = { "m-movelab": "Not for index funds and funds: they have no single-company report or typical day.", "m-worlds": "Not on this card: no fitted smile to draw two worlds from.", "m-hedgemap": "Not on this card: tonight\u2019s run stored no hedging map.", "m-hedge": "Not on this card: no priced structures to hedge with.", "m-ideas": "Not on this card: the engine priced no ideas.", "m-network": UI.luxName ? "Not on this card: no flagged windows read." : "Not on this card: this page has no flow network to draw.", "m-volmap": "Not on this card: no fitted expiries to map.", "m-days": "Not on this card: no daily candles to compare.", "m-tape": "Not on this card: no prints read.", "m-fin": "Not for index funds and funds: they file no company statements." };
 
   const drawHref = () => (UI.luxName && document.querySelector('.fx-side a[href="/flows/draw/"]') && STATE.card && STATE.card.engine ? "/flows/draw/?t=" + encodeURIComponent(STATE.card.ticker) : null);
 
@@ -3007,6 +3007,13 @@
       info: () => { const f = window.FlowsUI.daysLike; return f ? f.info() : { lead: "The comparison loads when this module comes into view." }; } });
   }
 
+  function buildHedgeMap(card) {
+    const eng = engineOf(card);
+    if (!UI.defer || !UI.luxName || !$("ftHedgeMap") || !document.querySelector('i[data-defer="sheets"]') || !eng || !eng.hedge) return;
+    mod({ id: "m-hedgemap", title: "Hedging map", span: [12, 12], st: OK, body: [UI.silent(ST("quiet", "This loads when it comes into view.", "Loading"), "Hedging map", 140)], index: 4,
+      info: () => { const f = window.FlowsUI.hedgeMap; return f ? f.info() : { lead: "The map loads when this module comes into view." }; } });
+  }
+
   const VERDICT_HOME = { parent: verdictEl.parentNode, before: verdictEl.nextSibling };
 
   function parkVerdict() {
@@ -3042,7 +3049,7 @@
     showGrid();
     parkVerdict();
     for (const node of [...gridEl.children]) node.remove();
-    const builders = [buildIdeas, buildNews, buildWorlds, buildSignal, buildGamma, buildHedging, buildVol, buildFlow, buildTape, buildEvents, buildPositioning, buildContext, buildMoveLab, buildDays, buildVolMap, buildNetwork, buildPrivate, buildFinancials];
+    const builders = [buildIdeas, buildNews, buildWorlds, buildSignal, buildGamma, buildHedging, buildVol, buildFlow, buildTape, buildEvents, buildPositioning, buildContext, buildMoveLab, buildDays, buildHedgeMap, buildVolMap, buildNetwork, buildPrivate, buildFinancials];
     for (const b of builders) {
       try { b(card); } catch (e) { console.error("flows-ticker: " + b.name + " failed", e); }
     }

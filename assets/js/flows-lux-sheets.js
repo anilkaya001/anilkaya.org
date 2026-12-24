@@ -800,9 +800,10 @@
   }
 
   const skin = (m) => { m.classList.add("ls", "is-skin"); return true; };
-  const LAZY = { "m-movelab": ["movelab", "Move lab"], "m-network": ["network", "Flow network"], "m-days": ["days", "Days like this", () => window.FlowsUI.daysLike.ready] };
+  const LAZY = { "m-movelab": ["movelab", "Move lab"], "m-network": ["network", "Flow network"], "m-days": ["days", "Days like this", () => window.FlowsUI.daysLike.ready], "m-hedgemap": ["hedgemap", "Hedging map", () => window.FlowsUI.hedgeMap.ready] };
   const days = (m, x) => window.FlowsUI.daysLike.sheet(m, x, { frame });
-  const PAINT = { "m-news": skin, "m-volmap": skin, "m-fin": skin, "m-private": skin, "m-movelab": movelab, "m-days": days, "m-network": network, "m-ideas": ideas, "m-worlds": worlds, "m-hedge": hedging, "m-tape": tape };
+  const hedgemap = (m, x) => window.FlowsUI.hedgeMap.sheet(m, x, { frame });
+  const PAINT = { "m-news": skin, "m-volmap": skin, "m-fin": skin, "m-private": skin, "m-movelab": movelab, "m-days": days, "m-hedgemap": hedgemap, "m-network": network, "m-ideas": ideas, "m-worlds": worlds, "m-hedge": hedging, "m-tape": tape };
   function paint(id, m, x) {
     const fn = PAINT[id], lazy = LAZY[id];
     if (!fn || !m || !x.card || !x.card.panels && fn !== skin) return Promise.resolve(false);

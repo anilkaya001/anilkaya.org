@@ -85,7 +85,7 @@ const ALIAS = { "/flows/events/": aliases("flows-events.js"), "/flows/macro/": a
 const held = (html, address, view) => { const at = address.split(/[?#]/)[0], word = (ALIAS[at] || {})[view] || (new RegExp('data-moved="[^"]*\\b' + view + ":([a-z]+)").exec(html) || [])[1] || view; return new RegExp('data-(?:tab|v|view)="' + word + '"').test(html); };
 const MODULES = new Set([...TICKER_JS.matchAll(/id: "m-([A-Za-z]+)"/g)].map((m) => m[1]).concat([...(/const PANEL_MOD = \{([\s\S]*?)\};/.exec(TICKER_JS) || ["", ""])[1].matchAll(/([A-Za-z_]+): "/g)].map((m) => m[1])));
 const CELLS = new Set([...(/const HASH_CELL = \{([^}]*)\}/.exec(TICKER_JS) || ["", ""])[1].matchAll(/([a-z]+): "/g)].map((m) => m[1]));
-const DECLARED = { fin: "fin", private: "private", response: "response", days: "sheets", why: "sheets" };
+const DECLARED = { fin: "fin", private: "private", response: "response", days: "sheets", hedgemap: "hedgemap", why: "sheets" };
 
 async function leads(get, address) {
   const page = await get(address.split("#")[0]);

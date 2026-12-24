@@ -77,7 +77,7 @@ function battery(M, stopAtFirst = false) {
       M.curveLine("off", M.shareSummary(M.emptyShares(), { failed: 0, ms: 0 })) === "  curves (off): 0 of 0 expiry smile(s) take the quoted curve; of 0 with 20 or more two-sided quotes the median has none of them inside and a tenth have under none");
   }
   {
-    const block = copy(night(M, "SYA103", "on").block), card = { ticker: "SYA103", sessionDate: "2026-11-03", generatedAt: "2026-11-03T22:00:00Z", panels: { a: "x".repeat(400) } };
+    const { hedge, ...block } = copy(night(M, "SYA103", "on").block), card = { ticker: "SYA103", sessionDate: "2026-11-03", generatedAt: "2026-11-03T22:00:00Z", panels: { a: "x".repeat(400) } };
     const whole = bytes({ ...card, engine: block }), less = { ...block, expiries: block.expiries.map((e) => { const c = { ...e }; delete c.bands; return c; }) }, bare = bytes({ ...card, engine: less });
     const at = (cap) => M.attachEngine(card, block, { cap }), full = at(whole), shed = at(whole - 1), tight = at(bare), split = at(bare - 1);
     rule("A CARD THAT FITS KEEPS THE QUOTES IT IS DRAWN WITH", JSON.stringify(full.card.engine) === JSON.stringify(block) && !full.split && full.bytes === whole);

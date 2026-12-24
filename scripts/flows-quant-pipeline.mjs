@@ -3,7 +3,7 @@ import { simulateGjrQmc, binnedLawsFromSimulation, seedKey, ewmaVol, WORLD_LINES
 import { binnedFromLognormal, garchAggregatedSd } from "../shared/flows-quant-density.js";
 import { openInterestGammaBook } from "../shared/flows-features.js";
 import {
-  chainRowsByExpiry, buildSlices, zeroGammaOf, parityRate, treasuryRate, chooseRate, bookLevels,
+  chainRowsByExpiry, buildSlices, zeroGammaOf, hedgeOf, parityRate, treasuryRate, chooseRate, bookLevels,
   engineFacts, engineLevels, engineEvent, eventJump, runCardEngine, rankModeOf, QUANT_CARD_LINES,
 } from "../shared/flows-quant-card.js";
 import { median } from "../shared/flows-stats.js";
@@ -203,11 +203,13 @@ export function engineBlock({ ticker, sessionDate, spot, atr, card, prep, rate, 
     crossSection: xs || {}, coneThin,
   });
   const levels = engineLevels({ book, zero: prep.zero, card, atr });
-  return runCardEngine({
+  const engine = runCardEngine({
     ticker, asOfMs: prep.asOfMs, spot, rate, expiries: prep.input, facts, state, pLaw: law, levels,
     event: engineEvent(event, jump, facts), zeroGamma: prep.zero ? { px: prep.zero.px, count: prep.zero.count, coverage: prep.zero.coverage, g: prep.zero.g } : null,
     atr, stale: false, rank: rankModeOf(process.env.FLOWS_RANK), curve: curveSolver(process.env.FLOWS_CURVE), exercise: exerciseSolver(process.env.FLOWS_EXERCISE, ticker),
   });
+  const hedge = engine ? hedgeOf(prep.built, { spot, asOfDay }) : null;
+  return hedge ? { ...engine, hedge } : engine;
 }
 
 const IDEA_SHAPES = Object.freeze({ "iron-fly": "iron butterfly", "long-calendar": "calendar spread", diagonal: "diagonal spread" });
@@ -230,6 +232,12 @@ const withoutBands = (block) => ({ ...block, expiries: block.expiries.map(({ ban
 export function attachEngine(card, engine, { cap = QUANT_PIPELINE_LINES.INGEST_CAP } = {}) {
   if (!engine) return { card, extra: null, bytes: bytesOf(card), split: false };
   let block = engine, whole = { ...card, engine: block }, bytes = bytesOf(whole);
+  if (bytes > cap && block.hedge) {
+    const { hedge, ...rest } = block;
+    block = rest;
+    whole = { ...card, engine: block };
+    bytes = bytesOf(whole);
+  }
   if (bytes > cap && Array.isArray(block.expiries) && block.expiries.some((e) => e.bands)) {
     block = withoutBands(block);
     whole = { ...card, engine: block };
