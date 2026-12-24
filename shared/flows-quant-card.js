@@ -6,6 +6,7 @@ import {
   expiryFromFit, setupEngine, cardCarry, settleExpiries, rankModeOf, roundTo,
 } from "./flows-quant-engine.js";
 import { gammaProfile } from "./flows-quant-dealer.js";
+import { hedgeField } from "./flows-quant-hedge.js";
 import { judgedAs, ownFit } from "./flows-gate.js";
 import { etDayOf, calendarDays, yearFraction, sessionsBetween, remainingSessions, isMonthly, shiftDay, SESSIONS_PER_YEAR } from "./flows-quant-time.js";
 
@@ -348,19 +349,32 @@ export function bookLevels(strikeRows, { spot } = {}) {
   };
 }
 
-export function zeroGammaOf(built, { spot, atr = null, vendorGross = null } = {}) {
-  if (!(spot > 0) || !built || !built.length) return null;
+export function bookContracts(built) {
   const contracts = [];
-  for (const e of built) {
+  for (const e of built || []) {
     for (const row of e.rows) {
       if (!fin(row.oi) || !(row.oi > 0) || !fin(row.K)) continue;
       const vol = sliceVolK(e.slice, Math.log(row.K / e.slice.F));
       if (!fin(vol) || !(vol > 0)) continue;
-      contracts.push({ K: row.K, T: e.T, sigma: vol, type: row.type, oi: row.oi });
+      contracts.push({ K: row.K, T: e.T, sigma: vol, type: row.type, oi: row.oi, expiry: e.expiry });
     }
   }
+  return contracts;
+}
+
+const nearMonth = (built) => built.slice().sort((a, b) => Math.abs(a.dte - 30) - Math.abs(b.dte - 30) || a.T - b.T)[0];
+
+export function hedgeOf(built, { spot, asOfDay } = {}) {
+  if (!built || !built.length) return null;
+  const near = nearMonth(built);
+  return hedgeField({ spot, asOfDay, contracts: bookContracts(built), r: near.r, q: near.qImpl, vol: sliceVolK(near.slice, 0) });
+}
+
+export function zeroGammaOf(built, { spot, atr = null, vendorGross = null } = {}) {
+  if (!(spot > 0) || !built || !built.length) return null;
+  const contracts = bookContracts(built);
   if (!contracts.length) return null;
-  const near = built.slice().sort((a, b) => Math.abs(a.dte - 30) - Math.abs(b.dte - 30) || a.T - b.T)[0];
+  const near = nearMonth(built);
   const prof = gammaProfile({ spot, contracts, r: near.r, q: near.qImpl });
   const mid = prof.grid.length >> 1;
   let gross = 0;

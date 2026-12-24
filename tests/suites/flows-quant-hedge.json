@@ -1,0 +1,1 @@
+{"name": "flows-quant-hedge", "class": "N", "group": "shard", "timing": false, "medianS": 2, "shard": 2, "command": "node flows-quant-hedge.mjs", "files": ["flows-quant-hedge.mjs"], "covers": ["scripts/flows-quant-pipeline.mjs"]}
