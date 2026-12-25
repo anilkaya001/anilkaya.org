@@ -1410,7 +1410,7 @@
         const a = on.offsetLeft - row.firstChild.offsetLeft, room = row.clientWidth - 40;
         row.scrollLeft = left === null ? a - (room - on.offsetWidth) / 2 : clamp(left, a + on.offsetWidth - room, a);
       });
-      if (c.L.stack) railBox.append(UI.luxName ? UI.luxName.strikes(strikeView(st.m, c.selRow())) : miniRail(st.m, c.selRow(), Math.max(200, st.W)));
+      if (c.L.stack) railBox.append(UI.luxName ? UI.luxName.strikes(strikeView(st.m, c.selRow()), () => { if (st.hook && st.hook.placed && st.cdl.on) st.hook.placed(); }) : miniRail(st.m, c.selRow(), Math.max(200, st.W)));
     };
     const EASE_OUT = "cubic-bezier(0.2, 0.8, 0.2, 1)";
     const animateRail = (svg, prevX) => {

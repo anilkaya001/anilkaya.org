@@ -53,7 +53,7 @@ export function world(name, { change = () => {}, step = 5, half = 0.04, x = {}, 
   const cardX = { status: "ok", term: event ? { status: "ok", eventMove: { sd: event.jq }, silent: {}, earnings: { eventDay: event.date, date: event.date } } : null, ...x };
   change(card, cardX);
   card.panels = { ...(card.panels || {}), context: { candles: daily.slice(0, 30).reverse().map((r) => [r.date, Number(r.open), Number(r.high), Number(r.low), Number(r.close), r.volume]) } };
-  const bars = { "1d": pay("1d", daily, newest), "1w": pay("1w", rows(110, 6, 7, "2026-12-14", end)), "1h": pay("1h", hours(end)) };
+  const bars = { "1d": pay("1d", daily, newest), "1w": pay("1w", rows(110, 6, 7, "2026-12-14", end)), "1h": pay("1h", hours(end)), "15m": pay("15m", hours(end)) };
   const bounds = { ...boundsOf(quotesOf(card, step, half), { ticker: "SYA", parse: parseOsi }), since };
   const at = (f) => Math.round((spot * f) / step) * step;
   return {
@@ -64,5 +64,5 @@ export function world(name, { change = () => {}, step = 5, half = 0.04, x = {}, 
 
 export const LAYERS = Object.freeze([
   Object.freeze({ defer: "odds", src: "flows-quant-odds.bundle.js" }),
-  Object.freeze({ defer: "odds", src: "flows-ticker-odds.js", layer: "odds", label: "Odds", sizes: "1d 1w" }),
+  Object.freeze({ defer: "odds", src: "flows-ticker-odds.js", layer: "odds", label: "Odds", sizes: "1h 4h 1d 1w" }),
 ]);

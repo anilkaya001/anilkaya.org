@@ -123,9 +123,10 @@
     const cover = x.eng.zeroGamma && fin(x.eng.zeroGamma.coverage) ? x.eng.zeroGamma.coverage : null, thin = cover !== null && cover < 0.5;
     const three = window.FlowsUI.luxName ? window.FlowsUI.luxName.model.reads(x.card, q.spot) : null;
     const note = [cover === null ? null : "Holds " + F.pct(Math.min(1, cover), 0) + " of the gamma the feed counts.", three && three.split ? "Other reads of this book disagree on its sign." : null].filter(Boolean).join(" ");
+    const src = x.eng.quotes, read = src && src.basis === "preclose" && src.at ? "Priced at " + F.time(src.at) + ", with the stock at " + F.px(q.spot) + "." : "Priced with the stock at " + F.px(q.spot) + ".";
     const f = K.frame(m, { title: "Hedging map", say: headline(q, F.day), tools: null, body: [
       h("div", { class: "ls-c hm-l" }, pic, h("p", { class: "ls-key hm-keys" }, h("span", { class: "hm-k is-ice" }, h("i", null), "long gamma, calms"), h("span", { class: "hm-k is-amber" }, h("i", null), "short gamma, amplifies"), h("span", { class: "hm-k is-cone" }, h("i", null), "one standard deviation"))),
-      h("div", { class: "ls-c hm-r" }, figs, to, off, h("p", { class: "ls-key", "data-thin": thin || (three && three.split) ? "1" : null }, note), h("p", { class: "ls-key" }, "Tonight\u2019s positions, held still; dealers long calls and short puts."))] });
+      h("div", { class: "ls-c hm-r" }, figs, to, off, h("p", { class: "ls-key", "data-thin": thin || (three && three.split) ? "1" : null }, note), h("p", { class: "ls-key" }, "Positions of " + F.day(q.days[0]) + ", held still; dealers long calls and short puts."), h("p", { class: "ls-key" }, read))] });
     const when = (i) => (i === 0 ? "Next session" : "After " + F.day(q.days[i]));
     const shareOf = (v) => (adv === null || v === null ? DASH : F.pct(Math.abs(v) / adv, 1));
 

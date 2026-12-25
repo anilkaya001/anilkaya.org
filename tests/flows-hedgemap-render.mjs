@@ -79,6 +79,7 @@ try {
     ok(g.wide <= 0, size + ": the page keeps its width");
     ok(g.rows.length >= 6 && g.rows.every((r) => /^[+\u2212]\$/.test(r[2]) && /%$/.test(r[3])), size + ": every row signs its dollars and says its share of a day");
     ok(g.exp.length === 2 && g.exp[0].t.startsWith("Aug 28") && (size !== "phone" || g.exp.every((e) => e.h >= 44)), size + ": both near expiries are named and can be pressed");
+    ok(/Priced (at \d\d:\d\d, )?with the stock at [\d,.]+\.|Priced at \d\d:\d\d, with the stock at [\d,.]+\./.test(g.words) && /Positions of Aug 24, held still/.test(g.words), size + ": the map says whose price and whose positions it stands on");
     ok(!/undefined|NaN|null|tape/i.test(g.words), size + ": nothing unread is printed");
     const before = g.rows[0][2];
     await w.page.evaluate((s) => document.querySelector(s + " .hm-exp:last-child").click(), SHEET);

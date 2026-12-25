@@ -5,6 +5,7 @@ middle number counts visual, feature and interface updates; the last number coun
 performance, latency, throughput and data-correctness updates since the last of those.
 `tests/flows-release.mjs` holds this log to `shared/flows-release.js`.
 
+## 2.104.0 · 2026-12-25 · feature · The odds stand ahead of the price on one-hour and four-hour bars as well
 ## 2.103.0 · 2026-12-24 · feature · The hedging map: what dealers must trade as price moves, fifteen sessions ahead
 ## 2.102.1 · 2026-12-23 · performance · The judge of headlines: a price prediction is minor news, by rule, and costs fewer calls
 ## 2.102.0 · 2026-12-23 · feature · The Workspace: up to nine linked instruments on one screen, laid out by codes or a sentence, for the owner first

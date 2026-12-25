@@ -3,7 +3,7 @@
 
   const LINES = Object.freeze([0.05, 0.25, 0.5, 0.75, 0.95]);
   const LOOK = Object.freeze({ LAG: 2, WAIT: 250, GAIN: 1, HARD: 1.5, LIGHT: 0.9, EDGE: 0.3, TURN: 0.1, SOFT: 20, FAINT: 0.28, SLICE: 0.3, PAD: 0.05, SNAP: 4, OPEN: 420, ROOMY: 600, GAP: 14, MARGIN: 0.25, RIDGE: 0.05, COVER: 0.6, BEYOND: 0.35, APART: 6, CLEAR: 11, WHOLE: 0.5, AGAIN: 30000 });
-  const DAY = 86400;
+  const DAY = 86400, NIGHT = 14400, NOON = 54000;
   const fin = (v) => typeof v === "number" && Number.isFinite(v);
   const secs = (iso) => Date.parse(iso + "T00:00:00Z") / 1000;
   const isoOf = (t) => new Date(t * 1000).toISOString().slice(0, 10);
@@ -118,7 +118,7 @@
     late: (n) => "The option curves are " + n + " sessions behind the price.",
     week: "No sound expiry falls after this week.",
     fail: "The field could not be drawn.",
-    size: "Drawn on daily and weekly bars. ",
+    size: "Drawn on bars of one hour and longer. ",
     past: "Past the last quoted strike.",
     begun: "Its last session has begun.",
   });
@@ -139,12 +139,13 @@
     const day = (iso) => F.day(iso) || UI.DASH;
     const money = (v) => F.px(v, S.fr ? S.fr.dp : 2);
     const weekly = () => S.tf === "1w";
-    const lastBar = () => isoOf(S.b.t[S.b.n - 1]);
+    const hours = () => S.b.unit === "bar", dayAt = (t) => isoOf(t - (hours() ? NIGHT : 0));
+    const lastBar = () => dayAt(S.b.t[S.b.n - 1]);
     const reads = () => Q.readsOf(page.cardX);
 
     function build() {
       const card = page.card || {}, i = S.b.n - 1, at = Date.parse(S.raw.asOf) || Date.now(), own = ((card.panels || {}).context || {}).candles, r = reads();
-      const now = lastOf(isoOf(S.b.t[i]), S.b.c[i], weekly() ? Q.lastSession(at) : null, Array.isArray(own) ? own[own.length - 1] : null);
+      const now = lastOf(dayAt(S.b.t[i]), S.b.c[i], weekly() ? Q.lastSession(at) : null, Array.isArray(own) ? own[own.length - 1] : null);
       base = card; bars = S.raw; companion = JSON.stringify(r); film = null;
       behind = Q.sessionDays(String((card.engine || {}).asOf).slice(0, 10), now.day).length;
       model = Q.oddsModel(card, { smileGate: FQ.smileGate, ...r, now: { ...now, at } });
@@ -199,7 +200,7 @@
       rungs = Q.rungs(model, H.s);
       film = null; ridge = null;
       if (panel && H.expiry !== panel && !picked) setTimeout(() => { if (!dead && !picked && H) send(H.expiry); }, 0);
-      return { t: slots.map((s) => secs(model.dates[s])), fit, axis, top: (w) => (w < LOOK.ROOMY ? 14 : 0) };
+      return { t: slots.map((s) => secs(model.dates[s]) + (hours() ? NOON : 0)), fit, axis, top: (w) => (w < LOOK.ROOMY ? 14 : 0) };
     }
 
     const send = (expiry) => document.dispatchEvent(new CustomEvent("ft:expiry", { bubbles: true, detail: { expiry, source: "odds" } }));
@@ -516,7 +517,7 @@
       const list = (a) => a.map(day).join(", ");
       return {
         title: "Odds",
-        lead: why || (S.tf !== "1d" && S.tf !== "1w" ? SAY.size : "") + "Where option prices place each session's finish. Brighter is likelier. Between expiries it is interpolated. It is not a forecast.",
+        lead: why || (["5m", "15m"].includes(S.tf) ? SAY.size : hours() ? "Each step ahead is one session. " : "") + "Where option prices place each session's finish. Brighter is likelier. Between expiries it is interpolated. It is not a forecast.",
         sections: [
           { title: "Read", lines: !asOf ? [] : ["Option prices of " + day(asOf) + (at === UI.DASH ? "" : ", " + at) + ", with the stock at " + money(spot) + "."].concat(money(spot) === money(model.spot) ? [] : "The curves are carried to the chart's last close, " + money(model.spot) + ".") },
           { title: "Quotes", lines: why ? [] : ["The range beside a chance is what quoted option spreads allow, with no model.", "Past the last quoted strike the light is dimmed and no chance is printed."] },

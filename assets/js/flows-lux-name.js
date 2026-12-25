@@ -436,7 +436,7 @@
     if (!pen) { pen = document.createElement("canvas").getContext("2d"); pen.font = "11px " + getComputedStyle(document.body).fontFamily; }
     return pen.measureText(t).width;
   }
-  function strikes(d) {
+  function strikes(d, then) {
     const el = h("div", { class: "lx-plot ln-strikes" }), { row, dom, lo, hi, spot, marks } = d;
     stage(el, (host, W, H) => {
       const svg = svgIn(host, W, H, d.say), R = W - (d.solo ? 44 : 34), pad = d.solo ? 13 : 0, X = (K) => pad + (K - lo) / (hi - lo) * (R - 2 * pad), inside = (K) => num(K) !== null && K >= lo && K <= hi;
@@ -482,6 +482,7 @@
       }
       const wide = (t) => t.length * 6, names = (inside(spot) ? [{ x: X(spot), t: F.px(spot), cls: "lx-tx-1" }] : []).concat(["call_wall", "put_wall", "gamma_flip", "max_pain"].flatMap((k) => lines.filter((m) => m.kind === k).map((m) => ({ x: X(m.px), t: LEVEL[k][0] + " " + F.px(m.px, m.px % 1 ? 2 : 0), cls: "ln-lv-" + LEVEL[k][1] })))).concat(d.axis.map((K) => ({ x: X(K), t: F.px(K, K % 1 ? 1 : 0), cls: "lx-tx-3" })));
       for (const l of berths(names.map((q) => ({ ...q, w: wide(q.t) })), W)) text(svg, l.a + l.w / 2, H - 4, l.t, l.cls, "middle");
+      if (then) then();
     });
     return el;
   }

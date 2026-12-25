@@ -48,7 +48,7 @@ function battery({ B, K }) {
   let rules = 0;
   const rule = (name, fn) => { rules++; let pass = false; try { pass = fn() === true; } catch { pass = false; } if (!pass) bad.push(name); };
   const G = B.GEO;
-  rule("the stated measures: the axis, the volume share, the margin, the least and the opening width", () => JSON.stringify(plain(G)) === JSON.stringify({ AXIS: 62, FOOT: 22, PANE: 96, PANES: 0.55, SLIM: 40, KEEP: 110, VOL: 0.18, PAD: 0.06, MIN: 20, OPEN: 130, RIGHT: 3, BODY: 0.68, THIN: 3, TICK: 64, ROW: 34, GAP: 44, ROWS: 200, BACK: 26, WEEKS: 14, SLOT: 18, WEEK: 24, NEAR: 1.9, FAR: 2.5, WIDE: 900, WAIT: 600, LOST: 8000 }) && B.DEFAULTS === "sma:20,sma:50" && B.PALETTE.length === K.MAX);
+  rule("the stated measures: the axis, the volume share, the margin, the least and the opening width", () => JSON.stringify(plain(G)) === JSON.stringify({ AXIS: 62, FOOT: 22, PANE: 96, PANES: 0.55, SLIM: 40, KEEP: 110, VOL: 0.18, PAD: 0.06, MIN: 20, OPEN: 130, RIGHT: 3, BODY: 0.68, THIN: 3, TICK: 64, ROW: 34, GAP: 44, ROWS: 200, BACK: 26, WEEKS: 14, SLOT: 18, HOUR: 9, WEEK: 24, NEAR: 1.9, FAR: 2.5, WIDE: 900, WAIT: 600, LOST: 8000 }) && B.DEFAULTS === "sma:20,sma:50" && B.PALETTE.length === K.MAX);
 
   const P = { unit: "bar", n: 6, t: [1, 2, 3, 4, 5, 6], o: [1, 2, 3, 4, 5, 6], h: [1, 2, 3, 4, 5, 6], l: [1, 2, 3, 4, 5, 6], c: [1, 2, 3, 4, 5, 6], vol: [9, 8, null, 6, 5, 4], m: [1, 0, 0, 3, 2, 2] };
   rule("with extended hours off, regular bars and bars of no stated phase stay and the rest are counted", () => { const s = plain(B.shown(P, false)); return s.n === 3 && s.hidden === 3 && JSON.stringify(s.c) === "[2,3,4]" && JSON.stringify(s.v) === "[8,null,6]" && JSON.stringify(s.m) === "[0,0,3]"; });
