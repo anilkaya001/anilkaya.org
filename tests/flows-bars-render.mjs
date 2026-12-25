@@ -464,9 +464,12 @@ const openMarket = async (mutate = {}) => {
         const U = window.FlowsUI;
         window.FlowsUI = Object.freeze({ ...U, freshFrom: null, freshness: Object.freeze({ ...U.freshness, market: () => ({ open: true }) }), rt: Object.freeze({ ...U.rt, on: () => () => {}, fresh: () => ({ state: "live", session: null }), quote: () => ({ price: 151.5, prevClose: 150, tapeTime: new Date().toISOString() }), gex: () => ({ gOi: -12.3e6, at: Date.now(), lagS: 1 }), alerts: () => null, prints: () => null }) });
         await window.FlowsUI.defer("live");
+        const strip = document.querySelector(".ln-strikes"), frames = (n) => new Promise((done) => { const go = (k) => (k ? requestAnimationFrame(() => go(k - 1)) : done()); go(n); }), tall = strip ? strip.clientHeight : 0;
+        if (strip) { strip.style.display = "none"; await frames(3); strip.replaceChildren(); }
         window.FlowsUI.tickerLive.start({ t: "AAPL", LIVE: {}, glance: window.__glance, take: () => {}, quote: () => null });
+        if (strip) { await frames(3); strip.style.display = ""; strip.style.height = tall + 2 + "px"; }
       });
-      await w.page.waitForFunction(() => { const n = document.querySelector(".ftg-gx"); return n && n.getClientRects().length > 0 && Number(getComputedStyle(n).opacity) > 0; }, null, { timeout: 45000 }).catch(() => {});
+      await w.page.waitForFunction(() => { const n = document.querySelector(".ftg-gx"); return n && n.getClientRects().length > 0 && Number(getComputedStyle(n).opacity) > 0; }, null, { timeout: Object.keys(mutate).length ? 9000 : 45000 }).catch(() => {});
       await w.page.waitForTimeout(500);
       await settle(w.page);
       const r = await w.page.evaluate(() => {
@@ -483,6 +486,7 @@ const openMarket = async (mutate = {}) => {
 eq(await openMarket(), [], "AN OPEN MARKET WRITES NOTHING OVER THE CHART'S OTHER WORDS: the dealers' gamma of the moment stands by its own column and the last price is left to the header, on a desk, a tablet and two phones");
 for (const [name, mutate] of [
   ["the last price printed over the headings", { [LIVE_JS]: [["if (a.hidden !== (!lv || within)) a.hidden = !lv || within;", "if (a.hidden !== !lv) a.hidden = !lv;"]] }],
+  ["a strip drawn after the reading that never says so", { "/assets/js/flows-lux-name.js": [["      if (then) then();\n", ""]] }],
   ["the gamma of the moment left in the headings' row", { [LUX_NAME_CSS]: [[".is-cdl .ftg-gx { position: absolute; font: var(--lx-f-micro);", ".is-cdl .ftg-gx { font: var(--lx-f-micro);"]] }],
 ]) { ok((await openMarket(mutate)).length > 0, `PLANTED WRONG BUILD FAILS: ${name}`); planted++; }
 

@@ -163,8 +163,16 @@ async function battery(files = {}, only = null) {
     rule("AND ONE PRESS BRINGS IT, WITH THE COOKIE BACK TO WHAT IT WAS", () => !!film(dark) && dark.pick("odds").getAttribute("aria-pressed") === "true" && decodeURIComponent(dark.cookie()) === "fx_bars=1d|0|sma:20");
     dark.pick("odds").fire("click"); await dark.settle(50);
     rule("A SECOND PRESS KEEPS IT OFF", () => !film(dark) && decodeURIComponent(dark.cookie()) === "fx_bars=1d|0|sma:20|0");
-    const hourly = await open(world("flat"), { cookie: "fx_bars=" + encodeURIComponent("1h|0|"), expiry: "2027-01-15" });
-    rule("ON AN INTRADAY SIZE IT IS NOT LOADED AND THE SWITCH SAYS WHICH SIZES HAVE IT", () => hourly.win.FlowsQuant.odds === undefined && hourly.pick("odds").title === "Daily and weekly sizes only." && hourly.pick("odds").getAttribute("aria-disabled") === "true");
+    const small = await open(world("flat"), { cookie: "fx_bars=" + encodeURIComponent("15m|0|"), expiry: "2027-01-15" });
+    rule("ON A SIZE UNDER ONE HOUR IT IS NOT LOADED AND THE SWITCH SAYS WHICH SIZES HAVE IT", () => small.win.FlowsQuant.odds === undefined && small.pick("odds").title === "One hour and longer sizes only." && small.pick("odds").getAttribute("aria-disabled") === "true");
+    const hourOf = async (shift, ahead = 0) => {
+      const w = world("flat", { ahead }), was = w.bars("1h"), r = await open({ ...w, bars: (tf) => (tf === "1h" ? { ...was, t: was.t.map((t) => t + shift) } : w.bars(tf)) }, { cookie: "fx_bars=" + encodeURIComponent("1h|1|"), expiry: "2027-01-15" }), n = was.n, view = r.api.state().view;
+      const at = async (j) => { await r.point((n + j + 0.5 - view.from) * r.api.scene().px, 150); return r.read(); };
+      return { r, first: await at(0), last: await at(17), ahead: view.to - n, on: r.pick("odds").getAttribute("aria-pressed") };
+    };
+    const day1 = await open(world("flat"), { expiry: "2027-01-15" }), saidOf = (r) => /The market-implied field.*?\. Its middle is [^ ]+/.exec(r.canvas.getAttribute("aria-label"))[0], own = await hourOf(0), late = await hourOf(3 * 86400 + 14400, 1);
+    rule("ON HOURLY BARS THE SAME FIELD STANDS AHEAD OF THE PRICE, one step a session, and names the same middle as the daily chart", () => own.on === "true" && own.ahead === day1.api.state().view.to - world("flat").bars("1d").n && saidOf(own.r) === saidOf(day1) && /^Dec 211 session/.test(own.first) && /^Jan 1518 sessions/.test(own.last));
+    rule("A BAR AFTER MIDNIGHT IN LONDON STILL BELONGS TO THE SESSION THAT ENDED, so the next session is not skipped", () => late.on === "true" && /^Dec 221 session/.test(late.first));
     const week = await open(world("skew"), { cookie: "fx_bars=" + encodeURIComponent("1w|0|"), expiry: "2027-02-19" }), mw = truth(world("skew")), sw = seen(week);
     await week.point((110 + 8 + 0.5 - week.api.state().view.from) * week.api.scene().px, 150); const far41 = week.read(); await week.leave();
     rule("ON WEEKLY BARS THE READING STILL COUNTS SESSIONS", () => /^Feb 1941 sessions/.test(far41));
@@ -202,11 +210,11 @@ async function battery(files = {}, only = null) {
     rule("CHOSEN, IT TAKES THE FIRST ONE'S PLACE ON THE CHART'S OWN VIEW, AND THE CHIPS GET THEIR DAYS BACK", () => !film(r) && dot() && !on("odds") && on("past") && r.api.state().view.to === 263 && decodeURIComponent(r.cookie()) === "fx_bars=1d|0|sma:20,sma:50|past" && chips() === null);
     r.pick("odds").fire("click"); await r.settle(900);
     rule("AND GIVES IT BACK", () => !!film(r) && !dot() && on("odds") && !on("past") && r.win.gone === 1 && !/past/.test(r.cookie()) && chips().price === 150);
-    r.ctl.querySelector(".ui-seg").children[2].fire("click"); await r.settle(900);
+    r.ctl.querySelector(".ui-seg").children[1].fire("click"); await r.settle(900);
     rule("ON A SIZE WITHOUT THE FIELD THE CHIPS CARRY NO CHANCE", () => !film(r) && chips() === null);
-    const cut = await open({ ...w, bars: (tf) => (tf === "1h" ? { error: { code: "chain_upstream" } } : w.bars(tf)) }, { expiry: "2027-01-15" }), on1 = cut.pick("odds").getAttribute("aria-pressed");
-    cut.ctl.querySelector(".ui-seg").children[2].fire("click"); await cut.settle(900);
-    rule("AND ITS SWITCH IS DIM THERE EVEN WHEN THE BARS DO NOT COME", () => on1 === "true" && !cut.host.querySelector(".fb-state").hidden && cut.pick("odds").getAttribute("aria-pressed") === "false" && cut.pick("odds").getAttribute("aria-disabled") === "true" && cut.pick("odds").title === "Daily and weekly sizes only.");
+    const cut = await open({ ...w, bars: (tf) => (tf === "15m" ? { error: { code: "chain_upstream" } } : w.bars(tf)) }, { expiry: "2027-01-15" }), on1 = cut.pick("odds").getAttribute("aria-pressed");
+    cut.ctl.querySelector(".ui-seg").children[1].fire("click"); await cut.settle(900);
+    rule("AND ITS SWITCH IS DIM THERE EVEN WHEN THE BARS DO NOT COME", () => on1 === "true" && !cut.host.querySelector(".fb-state").hidden && cut.pick("odds").getAttribute("aria-pressed") === "false" && cut.pick("odds").getAttribute("aria-disabled") === "true" && cut.pick("odds").title === "One hour and longer sizes only.");
   });
 
   await run("texts", async () => {
@@ -462,7 +470,8 @@ const PLANTS = [
   ["the candles wait for a lost file", CHART, "states", [["Promise.race([bring(first), new Promise((done) => setTimeout(done, GEO.WAIT))])", "bring(first)"]]],
   ["a lost file says nothing", CHART, "states", [["l.why = l.lost; mark(); chrome(); } }, GEO.LOST);", "} }, GEO.LOST);"]]],
   ["loaded though turned off", CHART, "states", [["const chosen = (S) => (S.pick === \"0\" ? null : ", "const chosen = (S) => ("]]],
-  ["loaded on an hourly chart", CHART, "states", [["const suits = (l, tf) => !l.sizes.length || l.sizes.includes(tf);", "const suits = () => true;"]]],
+  ["a late bar taken for the next day", PAGE, "states", [["hours() ? NIGHT : 0", "0"]]],
+  ["loaded on a five-minute chart", CHART, "states", [["const suits = (l, tf) => !l.sizes.length || l.sizes.includes(tf);", "const suits = () => true;"]]],
   ["the last bar's reading while the field is read", CHART, "read", [["if (own) read.replaceChildren(...own);", "if (false) read.replaceChildren();"]]],
   ["the axis without chances", CHART, "read", [["if (q.p) { ctx.textAlign", "if (false) { ctx.textAlign"]]],
 ];

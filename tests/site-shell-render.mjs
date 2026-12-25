@@ -566,6 +566,7 @@ async function walk(browser, { patch = null, list = [["/articles/", "m"], ["/lab
   const fails = [];
   for (const [url, size] of list) {
     const { page, ctx } = await open(browser, url, { size, patch, touch: true }), hidden = [], seen = new Set();
+    await page.waitForFunction(() => [...document.querySelectorAll("a[href], button:not([disabled]), summary, input")].filter((e) => e.getClientRects().length && e.tabIndex >= 0).length >= 14, null, { timeout: 20000 }).catch(() => {});
     for (let i = 0; i < 90; i++) {
       await page.keyboard.press("Tab");
       const at = await page.evaluate(() => { const e = document.activeElement, bar = document.querySelector(".pill"), b = e.getBoundingClientRect(); if (!e || e === document.body) return null; e.dataset.tabbed = e.dataset.tabbed || String(document.querySelectorAll("[data-tabbed]").length + 1); return { n: e.dataset.tabbed, name: (e.getAttribute("aria-label") || e.textContent).trim().slice(0, 40), under: !e.closest(".topbar, .skip") && b.height < innerHeight / 2 ? Math.round(b.bottom - bar.getBoundingClientRect().top) : -1 }; });

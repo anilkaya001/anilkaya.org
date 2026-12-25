@@ -5,7 +5,7 @@
   const SECONDS = Object.freeze({ "5m": 300, "15m": 900, "1h": 3600, "4h": 14400, "1d": 86400, "1w": 604800 });
   const SAID = Object.freeze({ "5m": "5 minute bars", "15m": "15 minute bars", "1h": "1 hour bars", "4h": "4 hour bars", "1d": "daily bars", "1w": "weekly bars" });
   const LUX = Boolean(typeof window === "object" && window.FlowsUI && window.FlowsUI.lux);
-  const GEO = Object.freeze({ AXIS: LUX ? 78 : 62, FOOT: 22, PANE: 96, PANES: 0.55, SLIM: 40, KEEP: 110, VOL: 0.18, PAD: 0.06, MIN: 20, OPEN: 130, RIGHT: 3, BODY: 0.68, THIN: 3, TICK: 64, ROW: 34, GAP: 44, ROWS: 200, BACK: 26, WEEKS: 14, SLOT: 18, WEEK: 24, NEAR: 1.9, FAR: 2.5, WIDE: 900, WAIT: 600, LOST: 8000 });
+  const GEO = Object.freeze({ AXIS: LUX ? 78 : 62, FOOT: 22, PANE: 96, PANES: 0.55, SLIM: 40, KEEP: 110, VOL: 0.18, PAD: 0.06, MIN: 20, OPEN: 130, RIGHT: 3, BODY: 0.68, THIN: 3, TICK: 64, ROW: 34, GAP: 44, ROWS: 200, BACK: 26, WEEKS: 14, SLOT: 18, HOUR: 9, WEEK: 24, NEAR: 1.9, FAR: 2.5, WIDE: 900, WAIT: 600, LOST: 8000 });
   const SESSION = 14400;
   const DAY = 86400;
   const TRT = 10800;
@@ -38,9 +38,9 @@
   const openSpan = (width, unit) => Math.max(40, Math.min(GEO.OPEN, Math.floor(width / (unit === "bar" ? 5.6 : 4.6))));
   const zoomView = (v, n, factor, at, pad) => clampView({ from: at - (at - v.from) * factor, to: at + (v.to - at) * factor }, n, pad);
   const panView = (v, n, by, pad) => clampView({ from: v.from + by, to: v.to + by }, n, pad);
-  function aheadView(n, slots, width, weekly) {
+  function aheadView(n, slots, width, weekly, hours) {
     const by = width >= GEO.WIDE ? GEO.FAR : GEO.NEAR;
-    const back = Math.max(Math.round(by * slots), weekly ? GEO.WEEKS : GEO.BACK, Math.ceil(width / (weekly ? GEO.WEEK : GEO.SLOT)) - slots);
+    const back = Math.max(Math.round(by * slots), weekly ? GEO.WEEKS : GEO.BACK, Math.ceil(width / (weekly ? GEO.WEEK : hours ? GEO.HOUR : GEO.SLOT)) - slots);
     return { from: n - Math.min(n, back), to: n + slots };
   }
 
@@ -265,7 +265,7 @@
     const S = { levels: levelsOf(opts && opts.levels), tf: pref.tf, ext: pref.ext, list: pref.list, pick: pref.pick, raw: null, b: null, t: null, far: null, rk: null, inds: [], view: null, home: true, ydom: null, crossPx: null, cur: "crosshair", cross: null, keyed: false, L: null, fr: null, span: 0, seq: 0, asked: 0, dead: false, queued: false, failed: null, font: "11px sans-serif", styled: false };
     const width = () => (S.L ? S.L.x1 - S.L.x0 : Math.max(200, plot.clientWidth - GEO.AXIS));
     const beyond = () => !!S.far && S.far.t.length > 0;
-    const openView = (n) => (beyond() ? aheadView(n, S.far.t.length, width(), S.tf === "1w") : pure.openView(n, S.span));
+    const openView = (n) => (beyond() ? aheadView(n, S.far.t.length, width(), S.tf === "1w", S.b.unit === "bar") : pure.openView(n, S.span));
     const pad = () => (beyond() ? 0 : GEO.RIGHT);
     const pan = (v, by) => { S.home = false; return panView(v, S.t.length, by, pad()); };
     const zoom = (v, f, at) => { S.home = false; return zoomView(v, S.t.length, f, at, pad()); };
@@ -410,7 +410,7 @@
     function mark() {
       const on = chosen(S);
       LAYERS.forEach((l, k) => {
-        const b = picks[k], why = !suits(l, S.tf) ? "Daily and weekly sizes only." : missing(l), live = l === on && !!S.far && !why;
+        const b = picks[k], why = !suits(l, S.tf) ? "One hour and longer sizes only." : missing(l), live = l === on && !!S.far && !why;
         b.setAttribute("aria-pressed", String(live));
         if (why) b.setAttribute("aria-disabled", "true"); else b.removeAttribute("aria-disabled");
         b.title = why || (l !== on ? "Show the " : l.lay ? "Hide the " : "Loading the ") + l.label.toLowerCase();
