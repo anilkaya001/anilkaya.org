@@ -115,9 +115,9 @@
 .vw-guide:empty, .vw-figs:empty, .vw-others:empty { display: none; }
 .vw-legs { flex: none; width: 100%; border-spacing: 0; color: var(--label-3); font: 400 13px / 1 var(--font-text); }
 .vw-legs :is(th, td) { height: 28px; padding: 0 0 0 16px; background: linear-gradient(var(--sep), var(--sep)) 0 0 / 100% 1px no-repeat; font-weight: 400; text-align: right; white-space: nowrap; }
-.vw-legs :is(th, td):first-child { width: 100%; padding-left: 0; text-align: left; }
+.vw-legs :is(th, td):first-child { width: 100%; padding-left: 0; text-align: left; white-space: normal; }
 .vw-legs thead th { height: 20px; background: none; color: var(--label-3); font: var(--lx-f-micro, var(--t-caption2)); }
-.vw-legs tbody th { color: var(--label-1); }
+.vw-legs tbody th { color: var(--label-1); line-height: 1.2; }
 .vw-legs tbody b { color: var(--tone, var(--label-1)); font-weight: 500; }
 .vw-legs .is-used { color: var(--label-1); }
 .vw-used { margin: 0; color: var(--label-3); font: 400 12px / 1.4 var(--font-text); text-wrap: balance; }
@@ -228,7 +228,7 @@
   .vw .vw-other { min-height: 52px; padding-block: 8px; }
 }
 @media (max-width: 379.98px) {
-  .vw .vw-find input { width: 74px; }
+  .vw .vw-find input { width: 64px; }
 }
 @media (max-width: 359.98px) {
   .vw .vw-title h1 > span { display: none; }

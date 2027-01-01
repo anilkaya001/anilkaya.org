@@ -10,7 +10,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const [part, parts] = (() => { const m = /^--part=(\d)\/(\d)$/.exec(process.argv[2] || ""); return m ? [Number(m[1]) - 1, Number(m[2])] : [0, 1]; })();
 const ONLY = process.env.BOOK_SCENE ? new RegExp(process.env.BOOK_SCENE) : null, PLANT = process.env.BOOK_PLANT ? new RegExp(process.env.BOOK_PLANT) : null;
 
-const ALL = ["whole", "priced", "ends", "hedged", "bought", "typing", "shelves", "odd", "crowd", "race", "live", "still", "trouble", "ages", "attempt", "large", "today", "phone", "sizes", "entries"];
+const ALL = ["whole", "priced", "ends", "hedged", "bought", "typing", "shelves", "odd", "crowd", "race", "live", "still", "trouble", "ages", "attempt", "large", "late", "today", "phone", "sizes", "entries"];
 const BOOK = "flows-book.js", FIELD = "flows-book-field.js", LIST = "flows-book-list.js", ENTRY = "flows-book-entry.js", STORE = "flows-book-store.js", SHEETS = "flows-book-sheets.js", PUT = "flows-book-put.js", CSS = "flows-book.css";
 const FIGURES = { steps: ["figures"] }, ROWS = { steps: ["rows"] }, PICTURE = { steps: ["picture"] };
 const PLANTS = [
@@ -100,6 +100,7 @@ const PLANTS = [
   ["the book without it read as the book with it", "attempt", {}, BOOK, [["K.drawnPair(-C.field.tail[k], -f.tail[k])", "K.drawnPair(-f.tail[k], -C.field.tail[k])"]]],
   ["a line left out and kept anyway", "attempt", {}, BOOK, [["() => { untry(); entry.focus(); });", "() => { entry.add(); });"]]],
   ["two things to press while a line is tried", "attempt", {}, ENTRY, [["!== \"ok\") return; add.hidden = o.tried();", "!== \"ok\") return; add.hidden = false;"]]],
+  ["a face that arrives late leaves the columns its stand-in guessed", "late", {}, LIST, [["        if (lettering()) continue;\n", ""]]],
   ["millions cut at a tablet's width", "large", { sizes: [[1024, 768]] }, LIST, [["if (need > c.clientWidth && need > (room[slot] || 0)) {", "if (false) {"]]],
   ["a tablet's switch that changes nothing", "large", { sizes: [[1024, 768]] }, LIST, [["view(next) { view = next; paint(); },", "view(next) { view = next; },"]]],
   ["moves left out on a phone", "large", { sizes: [[390, 844]] }, LIST, [["movesOf(G).map(([m, j]) => {\n        const v = at.cells[j]", "movesOf(G).slice(0, 4).map(([m, j]) => {\n        const v = at.cells[j]"]]],

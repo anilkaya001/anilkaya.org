@@ -29,7 +29,7 @@
 
   function columns(ctx) {
     const nameCol = {
-      k: "t", t: "Position", l: true, lead: true, min: 264, w: "minmax(264px, 1.6fr)", by: (r) => r.t, first: "asc",
+      k: "t", t: "Position", l: true, lead: true, min: 248, w: "minmax(248px, 1.6fr)", by: (r) => r.t, first: "asc",
       f(n, r) {
         const w = K.watchFirst(r.watch), key = [r.key, r.t, r.what, r.when, !!ctx.logos[r.t], r.said, w && w.kind + w.day + w.by + (w.pays > 0)].join("|");
         if (n.lxN === key) return;
@@ -133,6 +133,7 @@
     const cols = columns(ctx);
     const total = h("div", { class: "bk-total" }), body = h("div", { class: "bk-scroll" }), cards = h("div", { class: "bk-cards" });
     const room = {}, MOVED = /^m\d$/, SELF = new Set(["t", "tail", "odds"]);
+    const lettering = () => !!document.fonts && document.fonts.status === "loading";
     let view = "figures", rows = [], sum = null, width = 0, made = false, A = null, B = null;
     const wide = (cols) => cols.map((c) => { const need = room[MOVED.test(c.k) ? "m" : c.k]; return need > c.min ? { ...c, min: need, w: c.w && c.w.replace(/\d+px/, need + "px") } : c; });
     const list = (W) => wide(W >= BOTH ? [...cols.figures, ...cols.cells(44)] : view === "moves" ? [cols.figures[0], cols.figures[1], ...cols.cells(56)] : cols.figures);
@@ -156,11 +157,13 @@
         while (walk.nextNode()) last = walk.currentNode;
         span.setStart(first, 0); span.setEnd(last, last.length);
         const need = Math.ceil(span.getBoundingClientRect().width) + (slot === "m" ? 6 : 1);
+        if (lettering()) continue;
         if (need > c.clientWidth && need > (room[slot] || 0)) { room[slot] = need; more = true; }
       }
       if (more) both(); else if (from === body) edges();
     }
     const both = () => { A.set(rows); B.set(sum ? [sum] : []); };
+    if (document.fonts) document.fonts.addEventListener("loadingdone", () => { if (made) both(); });
     const edges = () => { attr(body, "data-more", body.scrollHeight - body.clientHeight - body.scrollTop > 2 ? "1" : null); };
 
     function sayCards() {

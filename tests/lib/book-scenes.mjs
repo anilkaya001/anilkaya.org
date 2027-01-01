@@ -549,14 +549,16 @@ export async function attempt(L, browser, o = {}) {
 }
 
 const LARGE = () => [option("SYB201", 1400, "C", 145, X, 5.2), { t: "SYC302", f: "vertical", n: -9000, e: 1.2, legs: [{ q: 1, y: "P", k: 60, x: "2027-01-08" }, { q: -1, y: "P", k: 55, x: "2027-01-08" }] }, shares("SYD403", 6000, 230), option("SYD403", -300, "C", 250, FAR, 9), option("SYB201", 2500, "P", 125, X, 1.1)];
+const cutFigures = (page) => page.evaluate(() => { const bad = [], span = document.createRange(); for (const c of document.querySelectorAll(".bk-total .lx-tc, .bk-scroll .lx-tb .lx-tc")) { const head = c.closest(".lx-th") ? 4 : 0; if (["t", "tail"].includes(c.dataset.k) || !c.textContent.trim() || !c.getBoundingClientRect().width) continue; span.selectNodeContents(c); const t = span.getBoundingClientRect(), b = c.getBoundingClientRect(); if (t.left < b.left - 1 - head || t.right > b.right + 1 + head || b.right > innerWidth) bad.push(c.dataset.k + ":" + c.textContent); } return bad; });
+const LARGE_HEADS = ["Position", "Qty", "Value", "Profit so far", "Share of the tail", "Chance of profit", "Delta", "Theta"];
+const headsOf = (page) => page.$$eval(".bk-total .lx-th .lx-tc", (n) => n.filter((c) => c.getBoundingClientRect().width > 0).map((c) => c.textContent.trim()));
 export async function large(L, browser, { sizes: list = [[1440, 900], [1024, 768], [390, 844]], ...o } = {}) {
-  const { must, same } = L, all = LARGE(), SAID = ["Position", "Qty", "Value", "Profit so far", "Share of the tail", "Chance of profit", "Delta", "Theta"];
-  const cut = (page) => page.evaluate(() => { const bad = [], span = document.createRange(); for (const c of document.querySelectorAll(".bk-total .lx-tc, .bk-scroll .lx-tb .lx-tc")) { const head = c.closest(".lx-th") ? 4 : 0; if (["t", "tail"].includes(c.dataset.k) || !c.textContent.trim() || !c.getBoundingClientRect().width) continue; span.selectNodeContents(c); const t = span.getBoundingClientRect(), b = c.getBoundingClientRect(); if (t.left < b.left - 1 - head || t.right > b.right + 1 + head || b.right > innerWidth) bad.push(c.dataset.k + ":" + c.textContent); } return bad; });
+  const { must, same } = L, all = LARGE(), SAID = LARGE_HEADS;
   for (const [w, h] of list) {
     const x = await open(browser, { member: bookOf(all), size: [w, h], touch: w < 640, ...o }), { page } = x;
     try {
       await x.settled();
-      const ref = await refer(x, all), heads = () => page.$$eval(".bk-total .lx-th .lx-tc", (n) => n.filter((c) => c.getBoundingClientRect().width > 0).map((c) => c.textContent.trim())), moved = await page.evaluate(([list, day]) => list.map((m) => window.FlowsUI.F.pct(Math.expm1(m * day), 1, true)), [ref.grid.moves.filter((m) => m !== 0), ref.grid.day]);
+      const ref = await refer(x, all), heads = () => headsOf(page), moved = await page.evaluate(([list, day]) => list.map((m) => window.FlowsUI.F.pct(Math.expm1(m * day), 1, true)), [ref.grid.moves.filter((m) => m !== 0), ref.grid.day]);
       const G = ref.sheet.greeks, theta = usd(ref.sheet.theta.sum, true);
       must((await words(page, ".bk-greeks")).includes("Theta to Tuesday" + theta), `Theta of the whole at ${w} (${theta} in ${await words(page, ".bk-greeks")})`);
       must(Math.abs(G.dollars) > 1e6, "A book of more than a million");
@@ -570,7 +572,7 @@ export async function large(L, browser, { sizes: list = [[1440, 900], [1024, 768
       const first = await heads(), f = await fits(L, page);
       same([f.x, f.y, f.over, f.cut], [0, 0, 0, []], `One screen at ${w} by ${h}, no figure cut by its pane`);
       must(SAID.every((t) => first.includes(t)), `Every figure has its column at ${w} (${first})`);
-      same(await cut(page), [], `And none is cut at ${w}`);
+      same(await cutFigures(page), [], `And none is cut at ${w}`);
       if (w > 1200) {
         await rows(L, x, ref);
         const D = ref.field, off = D.tail.parts.slice().sort((a, b) => a.es - b.es)[0], v = off.es / D.tail.es;
@@ -583,7 +585,7 @@ export async function large(L, browser, { sizes: list = [[1440, 900], [1024, 768
       const seen = await heads();
       must(moved.every((t) => seen.includes(t)), `Every move of the market has its column at ${w} (${seen})`);
       same(x.errors, [], `No page error at ${w}`);
-      same(await cut(page), [], `Whole, at ${w}`);
+      same(await cutFigures(page), [], `Whole, at ${w}`);
       await rowsMoves(L, page, ref, w);
     } finally { await x.close(); }
   }
@@ -591,6 +593,23 @@ export async function large(L, browser, { sizes: list = [[1440, 900], [1024, 768
 async function rowsMoves(L, page, ref, w) {
   const got = await tableOf(page), said = await page.evaluate((list) => list.map((v) => window.FlowsUI.F.money(v, true, Math.abs(v) >= 1e4 && Math.abs(v) < 1e6 ? 0 : undefined)), ref.grid.total);
   L.same([0, 1, 2, 4, 5, 6].map((j) => got[0]["m" + j]), [0, 1, 2, 4, 5, 6].map((j) => said[j]), `With the book's own figures at ${w}`);
+}
+
+const GOOGLE_FIRST = '--font-text: "Google Sans", system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;';
+export async function late(L, browser, { mutate = {}, ...o } = {}) {
+  const { must, same } = L;
+  let guessed = 0;
+  const x = await open(browser, { member: bookOf(LARGE()), size: [1440, 900], hold: { "/assets/fonts/GoogleSans-latin.woff2": new Promise((r) => setTimeout(r, 3000)) }, mutate: { "/assets/css/flows.css": (b) => { guessed = b.split(GOOGLE_FIRST).length - 1; return b.replace(GOOGLE_FIRST, '--font-text: "Google Sans", monospace;'); }, ...mutate }, ...o }), { page } = x;
+  try {
+    await x.settled();
+    await page.evaluate(() => document.fonts.ready.then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))));
+    await page.waitForTimeout(400);
+    must(guessed === 1, "A wide face stands in while the book's own face is late");
+    const first = await headsOf(page);
+    must(LARGE_HEADS.every((t) => first.includes(t)), `A face that arrives late costs no figure its column (${first})`);
+    same(await cutFigures(page), [], "And none is cut once it has come");
+    same(x.errors, [], "No page error with a late face");
+  } finally { await x.close(); }
 }
 
 export async function today(L, browser, o = {}) {

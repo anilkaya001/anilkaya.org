@@ -1329,7 +1329,9 @@ The registry is the single list of what the suites are and what they read:
 suites with an in-process CPU or wall-clock gate (the tag the flake policy
 keys on), and `covers` are globs of the repository files the suite reads that
 its import closure does not reach (pages, assets, schema, fixtures), which the
-planned affected-suite selection joins to the closure. A helper is any other
+affected-suite selection joins to the closure. A change to a sheet or a font that
+every page loads (`SHARED_SHEETS` in `tests/lib/affected.mjs`) selects every
+suite, unless the change only moved the asset number. A helper is any other
 `tests/*.mjs` or `tests/lib/*.mjs` that a suite's import closure reaches; there
 is no list of them to edit. After writing the new file, `node
 tests/lib/suite-registry.mjs --write` fills `class`, `group`, `timing` (false),

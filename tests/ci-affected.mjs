@@ -3,8 +3,9 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { selectAffected, changedFiles, describeSelection, FULL_PATTERNS, VERSION_SUITES, versionOnlyDiff, versionOnlyFile, versionNormal } from "./lib/affected.mjs";
+import { selectAffected, changedFiles, describeSelection, FULL_PATTERNS, SHARED_SHEETS, VERSION_SUITES, versionOnlyDiff, versionOnlyFile, versionNormal } from "./lib/affected.mjs";
 import { parseArgs, chooseSuites, UsageError } from "./run.mjs";
+import { designShell, deskPage, marketPage, watchPage } from "../shared/flows-pages.js";
 
 let checks = 0;
 const ok = (c, m) => { assert.ok(c, m); checks++; };
@@ -22,6 +23,7 @@ const files = {
   "tests/s3.mjs": "console.log('pages');\n",
   "tests/f.mjs": "console.log('fast');\n",
   "pages/a.html": "<p>a</p>\n",
+  "assets/css/flows-lux.css": "a{}\n",
   "docs/stray.txt": "x\n",
 };
 for (let i = 4; i <= 9; i++) files[`tests/s${i}.mjs`] = `console.log(${i});\n`;
@@ -31,7 +33,7 @@ for (const [f, text] of Object.entries(files)) {
 }
 const suite = (name, extra = {}) => ({ name, group: "shard", command: `node ${name}.mjs`, covers: [], ...extra });
 const suites = [
-  suite("f", { group: "fast" }), suite("s1"), suite("s2"), suite("s3", { covers: ["pages/*.html"] }),
+  suite("f", { group: "fast" }), suite("s1"), suite("s2"), suite("s3", { covers: ["pages/*.html", "assets/css/*.css"] }),
   ...[4, 5, 6, 7, 8, 9].map((i) => suite(`s${i}`)),
 ];
 const tracked = Object.keys(files);
@@ -144,5 +146,13 @@ ok(VERSION_SUITES.includes("contracts"), "the versioning suites include the cont
 const mixed = selectAffected({ root, suites, changed: ["pages/a.html", "shared/leaf.js"], tracked, versionOnly: (f) => f === "pages/a.html" });
 deep(names(mixed), ["f", "s1"], "a version-only file beside a real change leaves the real change's suites alone");
 ok(!selectAffected({ root, suites, changed: ["worker.js"], tracked, versionOnly: () => true }).names, "a shared file stays full whatever its diff");
+
+ok(pick(["assets/css/flows-lux.css"]).full, "a sheet every page loads selects every suite, though one suite names it");
+deep(names(pick(["assets/css/flows-lux.css"], { versionOnly: () => true })), ["f"], "a shared sheet that only took a new number runs the versioning suites, not everything");
+deep(names(pick(["assets/css/flows-lux.css"], { sheets: [] })), ["f", "s3"], "mutant: without the table of shared sheets only the suite that names the sheet runs");
+const sheetsOf = (page) => [...designShell(page({ username: "sy" }), true).matchAll(/<link rel="stylesheet" href="\/(assets\/css\/[a-z0-9-]+\.css)\?v=/g)].map((m) => m[1]);
+const loads = [deskPage, marketPage, watchPage].map(sheetsOf), common = loads[0].filter((s) => loads.every((l) => l.includes(s)));
+ok(common.includes("assets/css/base.css") && common.includes("assets/css/flows-lux.css"), "the pages built here carry the shared sheets");
+deep(common.filter((s) => !SHARED_SHEETS.some((p) => p.test(s))), [], "every sheet that every page loads is in the table");
 
 console.log(`ci-affected: ${checks} checks`);
