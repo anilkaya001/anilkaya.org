@@ -197,9 +197,11 @@
       if (n) n.remove();
       return;
     }
-    const text = MID + (S.lag < 10 ? S.lag.toFixed(1) : String(Math.round(S.lag))) + " s behind the feed";
-    if (!n) { n = h("span", { class: "fx-fresh-lag" }); b.append(n); }
-    say(n, text);
+    const age = (S.lag < 10 ? S.lag.toFixed(1) : String(Math.round(S.lag))) + " s";
+    if (!n) { n = h("span", { class: "fx-fresh-lag" }, h("span"), h("span", { class: "visually-hidden" }, " behind the feed")); b.append(n); }
+    say(n.firstChild, MID + age);
+    const why = age + " behind the feed";
+    if (n.title !== why) n.title = why;
   }
 
   function input(kit) {

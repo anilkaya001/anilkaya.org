@@ -181,7 +181,7 @@ const SNAP = `(() => {
     anchor: !!q("#ftGlanceChart circle.ftg-dot.is-anchor"),
     desc,
     hero: q("#ftPxV") ? q("#ftPxV").dataset.value : null,
-    pill: (() => { const b = document.getElementById("fxFresh"); return b ? { state: b.dataset.state, label: b.textContent.replace(/\\s+/g, " ").trim() } : null; })(),
+    pill: (() => { const b = document.getElementById("fxFresh"); return b ? { state: b.dataset.state, label: b.textContent.replace(/\\s+/g, " ").trim(), w: Math.round(b.getBoundingClientRect().width) } : null; })(),
     flowFig: (q('.ftg-card[data-card="flow"] .ftg-f') || {}).textContent || null,
     flowFoot: (q('.ftg-card[data-card="flow"] .ftg-foot') || {}).textContent || null,
     flowTitle: (q('.ftg-card[data-card="flow"] .ftg-foot') || { getAttribute: () => null }).getAttribute("title"),
@@ -290,6 +290,7 @@ async function live(browser, o = {}) {
   r.cardsKept = s1.sameCards === true && s1.cardMut === 0;
   r.stampFollows = !!s1.stamp && s1.stamp.startsWith("Last " + px2(prices[prices.length - 1]));
   r.pill = !!s1.pill && s1.pill.state === "live" && /Live\s*\u00b7\s*0\.8 s behind the feed/.test(s1.pill.label) && !/null|NaN/.test(s1.pill.label);
+  r.pillHeld = !!s1.pill && s1.pill.state === "live" && s1.pill.w <= 108;
   await shot(page, "live-1");
 
   await resetMut(page);
@@ -456,7 +457,7 @@ const expectAll = [
   ["describedLive", "the description carries the live price and the live dealer gamma with the convention clause"], ["slotGeom", "the session's TRT minutes map open to close across the today slot, a gap breaks the path, the connector starts at the card close"],
   ["dotY", "the live dot sits at the model's y for each price"], ["heroFollows", "the hero price follows every tick"], ["labelFollows", "the Last label follows every tick"], ["dotMoved", "the dot moved"], ["dotDirection", "up is up and down is down"],
   ["pathGrows", "the intraday path gains points"], ["slot", "the dot stays in the today slot"], ["sameSvg", "the same svg and the same path elements persist across the ticks"], ["noRemoval", "no element is removed from the chart across the ticks"],
-  ["noShift", "no layout shift and no host moved"], ["cardsKept", "no card element is replaced"], ["stampFollows", "the stamp follows the tick"], ["pill", "the pill says Live with the lag behind the feed"],
+  ["noShift", "no layout shift and no host moved"], ["cardsKept", "no card element is replaced"], ["stampFollows", "the stamp follows the tick"], ["pill", "the pill says Live with the lag behind the feed"], ["pillHeld", "the lag keeps the pill inside its reserve, so nothing in the header moves"],
   ["census", "at rest nothing in the chart or the cards is written"], ["gxPatched", "a gx tick patches the live line in place"], ["gxShort", "a negative gx reads short"], ["flagged", "fl rows for this name add a flagged count to the Flow card in place"],
   ["tapeFetched", "the session flow was re-read"], ["tapeFlowOnly", "a session flow refresh changes only the Flow card, in place"], ["tapeKeepsFlagged", "and keeps the flagged count"],
   ["prints", "a prints row for this name adds the net of calls bought and puts sold to the Flow card's foot, in place, and another name's row changes nothing"], ["printsSaid", "and its title and description say since when, by side, with the convention"],
@@ -551,6 +552,7 @@ if (!process.env.LIVE_BASE_ONLY) {
     ["a session flow refresh repaints the whole glance", { live: (s) => s.replace('const tape = "tape" in next && next.tape !== st.x.tape;', 'if ("tape" in next && next.tape !== st.x.tape) return false; const tape = false;') }, ["tapeFlowOnly"]],
     ["the right-edge label stays on Spot", { glance: (s) => s.replace('text: (m.last ? "Last " : "Spot ") + F.px(m.last || m.S), px: m.last || m.S', 'text: "Spot " + F.px(m.S), px: m.S') }, ["labelFollows", "labelLast"]],
     ["the pill never learns the lag", { live: (s) => s.replace("S.lag = read !== null &&", "S.lag = null && read !== null &&") }, ["pill"]],
+    ["the lag words take room in the header", { live: (s) => s.replace('h("span", { class: "visually-hidden" }, " behind the feed")', 'h("span", null, " behind the feed")') }, ["pillHeld"]],
     ["gx and fl are never subscribed", { ticker: (s) => s.replace('topics: ["px", "fl", "gx", "tr", "nf", "gs"]', 'topics: ["px"]') }, ["topics", "gxLine", "flagged", "prints"]],
     ["prints are never subscribed", { ticker: (s) => s.replace('topics: ["px", "fl", "gx", "tr", "nf", "gs"]', 'topics: ["px", "fl", "gx", "nf", "gs"]') }, ["topics", "prints", "printsSaid"]],
     ["the prints net is reversed", { live: (s) => s.replace("F.money((p.bull - p.bear) / 100, true)", "F.money((p.bear - p.bull) / 100, true)") }, ["prints"]],

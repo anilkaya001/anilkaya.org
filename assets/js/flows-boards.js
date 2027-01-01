@@ -15,8 +15,8 @@
   });
   const OWN = Object.freeze({ series: "lk?k=strips:series", flags: "flowalerts" });
   const D = {}, S = { view: root.dataset.view in M.VIEWS ? root.dataset.view : "long", range: null, q: "", mine: null, ready: null, open: null, since: null, auto: "", rows: [], seen: 0, at: null, anchor: null, held: false };
-  const LEAD = Object.freeze(["long", "short", "track"]), HOLD_MS = 1200;
-  let model = null, raf = 0, waited = 0, late = false;
+  const LEAD = Object.freeze(["long", "short", "track"]), HOLD_MS = 1200, SORT_MS = 4000;
+  let model = null, raf = 0, waited = 0, late = false, sorting = 0, unsorted = false;
 
   function read(path) {
     return fetch("/api/flows/" + path, { credentials: "same-origin", headers: { Accept: "application/json" } }).then((r) => {
@@ -326,7 +326,12 @@
   }
   function paintRows() {
     const rows = S.rows = M.pick(model, S.view, { range: S.range, q: S.q, names: S.names, firm: called }), B = window.FlowsUI.boardMine;
-    if (S.view === "watch" && rows.length && !B) { UI.defer("bd-mine", { when: "now", label: "Your names" }).then(paintAll); bodyHost.dataset.state = "wait"; reserve(); bodyHost.replaceChildren(); return; }
+    const keyless = few() && !unsorted && (D.series === undefined || D.stored === undefined);
+    if (S.view === "watch" && rows.length && (!B || keyless)) {
+      if (!B) UI.defer("bd-mine", { when: "now", label: "Your names" }).then(paintAll);
+      if (keyless && !sorting) sorting = setTimeout(() => { unsorted = true; again(); }, SORT_MS);
+      bodyHost.dataset.state = "wait"; reserve(); bodyHost.replaceChildren(); return;
+    }
     if (bodyHost.dataset.state !== "ready") bodyHost.dataset.state = "ready";
     if (S.view === "watch" && B) { flagged = B.flags(D.flags, model.live ? model.liveDay : model.day); visit = B.since(S.since); }
     const listKey = S.view + "|" + (S.names || []).join();
