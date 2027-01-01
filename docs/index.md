@@ -3536,7 +3536,7 @@ Flows UI primitives published as `FlowsUI` (formatters, the score strip chart, t
 
 | File | Exports | Suites |
 |---|---|---|
-| `assets/js/flows-ui.js` |  | contracts, fixture-guard, flows-bar-render-a, flows-bar-render-b, flows-bar-render-c, flows-bar-render-d and 70 more |
+| `assets/js/flows-ui.js` |  | contracts, fixture-guard, flows-bar-render-a, flows-bar-render-b, flows-bar-render-c, flows-bar-render-d and 71 more |
 
 ### `assets/js/flows-focus-keep.js`, `tests/flows-focus-keep-render.mjs`, `tests/flows-focus-resize-sweep.mjs`, `tests/lib/sweep-world.mjs`
 
