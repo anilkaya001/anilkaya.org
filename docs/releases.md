@@ -5,6 +5,7 @@ middle number counts visual, feature and interface updates; the last number coun
 performance, latency, throughput and data-correctness updates since the last of those.
 `tests/flows-release.mjs` holds this log to `shared/flows-release.js`.
 
+## 2.104.4 · 2027-01-01 · performance · a reading stays on its day when data or size changes
 ## 2.104.3 · 2027-01-01 · performance · New data no longer replays a page's entrance
 ## 2.104.2 · 2027-01-01 · performance · Figures and controls fit again on small screens and slow connections
 ## 2.104.1 · 2027-01-01 · performance · Flows holds still while figures arrive: your names wait for their order, and the header keeps its width

@@ -1,7 +1,7 @@
 {
   "asOf": "2027-01-01",
   "work": [
-    { "id": "stillness", "title": "New data moves only what changed", "state": "doing", "done": "Every page was measured under updates; the Mine list, the header and the entrances hold still", "next": "Keep crosshairs and readings through redraws, then the held notice, order under the pointer, scroll on republish." },
+    { "id": "stillness", "title": "New data moves only what changed", "state": "doing", "done": "Every page was measured under updates; the Mine list, header, entrances and readings hold still", "next": "Order under the pointer and the held notice, then scroll on republish. The chart scrub still keeps an index." },
     { "id": "old-audit", "title": "Figure defects that never merged", "state": "next", "done": "On 1 January 2027 each of pull request 336's forty-one was read against main: 18 still stand", "next": "Fix D36, D38, D48 and D52 first, then D22 D25 D30 D31 D35 D37 D39 D41 D44 D45 D49 D53 D54 D56, small releases with planted wrong builds; then close 336." },
     { "id": "judge-all", "title": "The judge of headlines for every member", "state": "paused", "done": "FLOWS_JUDGE reads on, and its verdicts were checked on live days", "next": "On 23 December names were right; price predictions were too heavy, repaired. Read 24, 28 and 29 December, releases too, then open it." }
   ],

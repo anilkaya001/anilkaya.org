@@ -30,6 +30,7 @@ The state of the work is `docs/work.json`. The long hand-off up to release 2.86.
 | A list waits up to four seconds for the order it is sorted by. | Rows that move after they appear read as broken. |
 | A sheet or a font that every page loads runs every suite on a pull request. | One new font face cut four pages that no selected suite opened. |
 | A pane enters once. Only a reader's click or key makes a new picture enter again. | Entrances replayed by new data read as jitter. |
+| A reading is kept by its day or contract through a redraw, never by position. | One more point slid the crosshair to another day. |
 
 ## How unfinished work is kept
 

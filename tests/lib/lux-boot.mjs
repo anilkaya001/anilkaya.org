@@ -20,6 +20,7 @@ export class Node {
   setAttribute(k, v) { this.attrs.set(k, String(v)); if (k === "class") this.className = String(v); }
   getAttribute(k) { return this.attrs.has(k) ? this.attrs.get(k) : null; }
   addEventListener() {}
+  dispatchEvent() { return true; }
   closest() { return null; }
   querySelector(q) { return this.all(q)[0] || null; }
   querySelectorAll(q) { return this.all(q); }
@@ -50,7 +51,7 @@ export function bootLux(patches = [], { tokens = {}, reduced = true, files = [],
   };
   const win = { matchMedia: () => ({ matches: reduced, addEventListener() {}, addListener() {} }), addEventListener() {}, location: { pathname: "/flows/" }, devicePixelRatio: 1, innerWidth: 1440, innerHeight: 900 };
   const ctx = {
-    window: win, document, Node, Element: Node, Intl, console, setTimeout, clearTimeout, requestAnimationFrame: (f) => { f(); return 1; }, navigator: {}, performance: { now: () => 0 }, BigInt, NodeFilter: {},
+    window: win, document, Node, Element: Node, Intl, console, setTimeout, clearTimeout, requestAnimationFrame: (f) => { f(); return 1; }, navigator: {}, performance: { now: () => 0 }, BigInt, NodeFilter: {}, Event,
     getComputedStyle: () => ({ getPropertyValue: (k) => tokens[k] || k }), addEventListener() {}, matchMedia: win.matchMedia,
   };
   win.window = win;
