@@ -5,7 +5,7 @@ description: Take a finished piece live on anilkaya.org. Release number, generat
 
 # Ship a piece
 
-Everything goes through one pull request from your own branch. A change that serves nothing new, such as a document or a tool, skips steps 2, 3 and 8 to 10.
+Everything goes through one pull request from your own branch. A change that serves nothing new, such as a document or a tool, skips steps 2, 3, 9 and 10.
 
 1. **Bring main in.** `git fetch -q origin main && git merge -q origin/main`. If it stops at a generated file, take either side; step 4 writes it again.
 2. **Name the release.** `node scripts/release.mjs feature "<what a reader gets>"` for something a reader sees, `performance` for speed or corrected data.

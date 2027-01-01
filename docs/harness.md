@@ -37,6 +37,10 @@ So the bill is the number of calls times the length of the conversation, plus ev
 
 `.claude/settings.json` leaves workflows on for the owner's ultracode, caps output, prints the brief at every start and runs `scripts/dev/guard.mjs` before each command. The guard refuses the feed, the feed's key, writes to production, pushes to `main`, plain force-pushes and printing the giant files. Replayed on 324 real commands it refused none; its first version refused two that were harmless, and both are now in the test. `tests/agent-harness.mjs` holds the sizes, the names, the guard's table and the plan, each with planted wrong builds.
 
+## Workflows that end
+
+`.claude/workflows/` holds one pass for each question about Flows: at most five readers and one skeptic, read-only, no loop in the script. `tests/agent-workflows.mjs` runs each against fake agents and fails one that loops, grows with its findings, starts more than six agents or hides a part that went unread. The brief adds an upkeep line, so maintenance is seen before new work.
+
 ## Not known
 
 Whether tasks are solved more often with these texts was not measured: that needs the same tasks run with and without them. The saving is computed from the parts above, not from a second session. After each release run `node scripts/dev/usage.mjs` and add a line here if the picture changes.

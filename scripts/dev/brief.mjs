@@ -3,6 +3,7 @@ import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { CALENDAR_LAST, coverage } from "../../shared/flows-calendar.js";
 import { REPO, summarize } from "./gh.mjs";
 import { BLOCKED_FROM_MINUTE, BLOCKED_UNTIL_MINUTE, SITE, releaseOf, windowRefusal } from "./ship.mjs";
 
@@ -53,6 +54,21 @@ export function planProblems(plan) {
 const cut = (s, n = LIMIT.line) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 const clock = (ms) => new Date(ms).toISOString().slice(11, 16);
 
+export function failedOf(runs) {
+  const latest = new Map();
+  for (const r of runs) if (r.status === "completed" && !["cancelled", "skipped"].includes(r.conclusion) && !latest.has(r.name)) latest.set(r.name, r.conclusion);
+  return [...latest].filter(([, conclusion]) => !["success", "neutral"].includes(conclusion)).map(([name]) => name);
+}
+
+export function upkeepOf(keep) {
+  if (!keep) return "";
+  const out = [];
+  if (keep.failed && keep.failed.length) out.push(`failing on main: ${keep.failed.join(", ")}`);
+  if (keep.older) out.push(`${keep.older} older pull request${keep.older > 1 ? "s" : ""} open${keep.bumps ? ` (${keep.bumps} dependency)` : ""}`);
+  if (Number.isFinite(keep.calendar)) out.push(`the calendar ends in ${keep.calendar} days`);
+  return out.join(" · ");
+}
+
 const hourOf = (minute) => [Math.floor(minute / 60), minute % 60].map((n) => String(n).padStart(2, "0")).join(":");
 export function say(facts, plan, now) {
   const d = new Date(now);
@@ -69,6 +85,7 @@ export function say(facts, plan, now) {
   out.push(shut ? `Deploys: closed until ${hourOf(BLOCKED_UNTIL_MINUTE)} UTC.` : weekday && early ? `Deploys: open until ${hourOf(BLOCKED_FROM_MINUTE)} UTC.` : "Deploys: open.");
   if (facts.prs) out.push(facts.prs.length ? `Open pull requests here: ${facts.prs.map((p) => `#${p.number}${p.draft ? " (draft)" : ""} ${cut(p.title, 70)}`).join("; ")}` : "No open pull request of the last two weeks.");
   if (facts.nightly) out.push(`Last nightly: ${facts.nightly}.`);
+  if (upkeepOf(facts.upkeep)) out.push(cut(`Upkeep: ${upkeepOf(facts.upkeep)}.`));
   out.push("", `Work, in order (docs/work.json, ${plan.asOf}):`);
   for (const [i, w] of plan.work.entries()) out.push(cut(`${i + 1}. [${w.state}] ${w.title}. Next: ${w.next}${w.branch ? ` (${w.branch})` : ""}`));
   const due = plan.checks.filter((c) => Date.parse(c.after) <= now);
@@ -91,7 +108,8 @@ export async function readFacts({ run = shell, offline = false, now = Date.now()
   const web = (args) => (offline ? Promise.resolve(null) : run("curl", ["-s", "--max-time", "8", ...args], 9000));
   const api = (address) => (offline ? Promise.resolve(null) : run("gh", ["api", address], 9000));
   if (!offline) await git("fetch", "--quiet", "origin", "main");
-  const [branch, sha, counts, status, source, about, assets, health, pulls, nights] = await Promise.all([
+  const since = new Date(now - 3 * 86400000).toISOString().slice(0, 10);
+  const [branch, sha, counts, status, source, about, assets, health, pulls, nights, recent] = await Promise.all([
     git("rev-parse", "--abbrev-ref", "HEAD"),
     git("rev-parse", "origin/main"),
     git("rev-list", "--left-right", "--count", "origin/main...HEAD"),
@@ -100,21 +118,30 @@ export async function readFacts({ run = shell, offline = false, now = Date.now()
     web([`${SITE}/flows/about/`]),
     web([`${SITE}/assets/version.txt`]),
     web([`${SITE}/api/health`]),
-    api(`repos/${REPO}/pulls?state=open&sort=updated&direction=desc&per_page=20`),
+    api(`repos/${REPO}/pulls?state=open&sort=updated&direction=desc&per_page=50`),
     api(`repos/${REPO}/actions/workflows/flows-pipeline.yml/runs?per_page=8`),
+    api(`repos/${REPO}/actions/runs?branch=main&per_page=100&created=%3E%3D${since}`),
   ]);
   const runs = sha ? parsed(await api(`repos/${REPO}/commits/${sha}/check-runs?per_page=100`)) : null;
   const seen = runs ? summarize(runs.check_runs) : null;
   const [behind, ahead] = String(counts || "0\t0").split(/\s+/).map(Number);
   const open = parsed(pulls);
   const night = (parsed(nights)?.workflow_runs || []).find((r) => Date.parse(r.updated_at) - Date.parse(r.created_at) > 10 * 60 * 1000);
+  const mine = (p) => String(p.head?.ref).startsWith("claude/") && now - Date.parse(p.updated_at) < 14 * 86400000;
+  const older = open ? open.filter((p) => !mine(p)) : [];
   return {
     here: branch ? { branch, behind: behind || 0, ahead: ahead || 0, dirty: status ? status.split("\n").length : 0 } : null,
     main: sha ? { sha, release: (/RELEASE = "(\d+\.\d+\.\d+)"/.exec(source || "") || [])[1] || null, checks: seen ? (seen.green ? "green" : seen.bad.length ? `RED on ${seen.bad.join(", ")}` : seen.total ? `running, ${seen.pending.length} left` : "not started") : null } : null,
     live: about || assets || health ? { release: releaseOf(about), assets: assets ? assets.slice(0, 12) : null, ok: parsed(health)?.ok === true } : null,
-    prs: open ? open.filter((p) => String(p.head?.ref).startsWith("claude/") && now - Date.parse(p.updated_at) < 14 * 86400000).slice(0, 4).map((p) => ({ number: p.number, draft: p.draft, title: p.title })) : null,
+    prs: open ? open.filter(mine).slice(0, 4).map((p) => ({ number: p.number, draft: p.draft, title: p.title })) : null,
     nightly: night ? `${night.updated_at.slice(0, 16).replace("T", " ")} UTC, ${night.conclusion || night.status}` : null,
     tools: existsSync(path.join(ROOT, "tests", "node_modules")),
+    upkeep: {
+      failed: failedOf(parsed(recent)?.workflow_runs || []),
+      older: older.length,
+      bumps: older.filter((p) => String(p.user?.login).startsWith("dependabot")).length,
+      calendar: coverage(now).warn ? Math.round((Date.parse(CALENDAR_LAST) - now) / 86400000) : null,
+    },
   };
 }
 
