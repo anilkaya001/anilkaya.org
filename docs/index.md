@@ -4750,7 +4750,7 @@ The reference audit: the share of `path:line` references in the listed documents
 
 ### `.claude/settings.json`, `.claude/rules/*.md`, `.claude/skills/*/SKILL.md`
 
-What Claude Code loads by itself: settings (no workflows, capped output, the brief at each start, the guard before each command), one file of rules for each part of the site that loads when a file it covers is opened, and the procedures `ship`, `join`, `nightly`, `look` and `lab-course`.
+What Claude Code loads by itself: settings (capped output, the brief at each start, the guard before each command), one file of rules for each part of the site that loads when a file it covers is opened, and the procedures `ship`, `join`, `nightly`, `look` and `lab-course`.
 
 | File | Exports | Suites |
 |---|---|---|

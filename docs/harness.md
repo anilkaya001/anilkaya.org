@@ -35,7 +35,7 @@ So the bill is the number of calls times the length of the conversation, plus ev
 
 ## Enforced, not asked
 
-`.claude/settings.json` turns workflows off, caps output, prints the brief at every start and runs `scripts/dev/guard.mjs` before each command. The guard refuses the feed, the feed's key, writes to production, pushes to `main`, plain force-pushes and printing the giant files. Replayed on 324 real commands it refused none; its first version refused two that were harmless, and both are now in the test. `tests/agent-harness.mjs` holds the sizes, the names, the guard's table and the plan, each with planted wrong builds.
+`.claude/settings.json` leaves workflows on for the owner's ultracode, caps output, prints the brief at every start and runs `scripts/dev/guard.mjs` before each command. The guard refuses the feed, the feed's key, writes to production, pushes to `main`, plain force-pushes and printing the giant files. Replayed on 324 real commands it refused none; its first version refused two that were harmless, and both are now in the test. `tests/agent-harness.mjs` holds the sizes, the names, the guard's table and the plan, each with planted wrong builds.
 
 ## Not known
 
