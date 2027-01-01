@@ -40,8 +40,7 @@
   }
 
   function keepOrder(rows, was) {
-    let after = -1, i = 0;
-    return rows.map((r) => { const at = was(r); if (at === undefined) return [after, ++i, r]; after = at; i = 0; return [at, 0, r]; }).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((q) => q[2]);
+    return rows.map((r, i) => [was(r) ?? Number.MAX_VALUE, i, r]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((q) => q[2]);
   }
 
   function impliedDay(w, v, im, lim = 2) {
@@ -112,7 +111,7 @@
     const root = h("div", { class: "lx-table", role: "table", "aria-label": o.label || null }, h("div", { class: "lx-tg", role: "rowgroup" }, head), body);
     host.append(root);
     const made = new Map(), order = { key: o.sort || null, first: o.first || null };
-    let rows = [], cols = [], sig = "", said = "", raf = 0, shown = 0, held = null, over = false, born = null, filled = false;
+    let rows = [], cols = [], sig = "", said = "", raf = 0, shown = 0, held = null, over = false, born = null, filled = null, lost = null;
     const still = () => born !== null && performance.now() - born > HOLD_MS && (over || Boolean(body.querySelector(":focus-visible")));
 
     const heads = () => cols.map((c) => {
@@ -137,8 +136,10 @@
     function inOrder() {
       const c = order.key && cols.concat(o.cols).find((x) => x && x.k === order.key && x.by);
       const now = c ? sortRows(rows, c.by, order.first || c.first || "desc") : rows, at = held && still() ? new Map(held.map((k, i) => [k, i])) : null;
-      if (!at || now.filter((r) => at.has(o.key(r))).length * 2 < now.length) { held = now.map(o.key); return now; }
-      return keepOrder(now, (r) => at.get(o.key(r)));
+      if (!at || now.filter((r) => at.has(o.key(r))).length * 2 < now.length) { held = now.map(o.key); lost = null; return now; }
+      const have = new Set(now.map(o.key)), gone = held.flatMap((k) => { const m = have.has(k) ? null : made.get(k); return m && m.cells ? [m.r] : []; });
+      lost = new Set(gone.map(o.key));
+      return keepOrder(now.concat(gone), (r) => at.get(o.key(r)));
     }
 
     function build(r) {
@@ -188,10 +189,10 @@
 
     function places(list) {
       if (CALM.matches || !made.size) return null;
-      const at = new Map(list.map(o.key).filter((k) => made.has(k)).map((k, i) => [made.get(k).el, i]));
-      let last = -1;
-      for (const el of body.children) if (at.has(el)) { if (at.get(el) < last) return new Map([...made].map(([k, m]) => [k, m.el.offsetTop])); last = at.get(el); }
-      return null;
+      const want = list.map(o.key), at = new Map(want.filter((k) => made.has(k)).map((k, i) => [made.get(k).el, i]));
+      let last = -1, moved = at.size !== want.length || at.size !== made.size;
+      for (const el of body.children) if (at.has(el)) { if (at.get(el) < last) moved = true; last = at.get(el); }
+      return moved ? new Map([...made].map(([k, m]) => [k, m.el.offsetTop])) : null;
     }
 
     function glide(list, from, reach) {
@@ -219,9 +220,9 @@
       if (mark !== said) { said = mark; head.replaceChildren(...heads()); }
       const sorted = inOrder(), hh = head.offsetHeight;
       const fill = rows.length && !coarse ? o.fill : null;
-      if (fill) root.style.setProperty("--lx-row", rowHeight(H - (o.spare || 0), hh, Math.min(rows.length, o.most || rows.length), fill[0], fill[1]) + "px");
-      else if (filled) root.style.removeProperty("--lx-row");
-      filled = !!fill;
+      if (fill && !(lost && filled === H)) root.style.setProperty("--lx-row", rowHeight(H - (o.spare || 0), hh, Math.min(rows.length, o.most || rows.length), fill[0], fill[1]) + "px");
+      else if (!fill && filled !== null) root.style.removeProperty("--lx-row");
+      filled = fill ? H : null;
       const rh = parseFloat(getComputedStyle(root).getPropertyValue("--lx-row")) || 26;
       let n = Math.min(o.most || Infinity, o.scroll ? sorted.length : rowsThatFit(H, hh, rh, sorted.length));
       while (n > 1 && n < sorted.length && sorted[n - 1].band !== undefined) n--;
@@ -239,6 +240,8 @@
           if (m.go && o.said) attr(m.go, "aria-label", o.said(r));
           if (o.on) attr(m.el, "data-on", o.on(r) ? "1" : null);
           if (o.mark) o.mark(m.el, r, i);
+          attr(m.el, "data-gone", lost && lost.has(k) ? "1" : null);
+          attr(m.el, "aria-description", lost && lost.has(k) ? "Left the list; held while you read" : null);
         } else {
           put(m.el.firstChild.firstChild, r.band);
           put(m.el.firstChild.lastChild, r.note || "\u2060");

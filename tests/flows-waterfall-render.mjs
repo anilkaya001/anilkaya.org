@@ -340,6 +340,7 @@ async function battery(browser, served = {}) {
 
   want(!(await page.$("#wfFreeze")), "freeze");
   await page.hover("#wfList", { timeout: 6000 }).catch(() => want(false, "freeze"));
+  const stood = await page.evaluate(() => document.querySelector("#wfList .wf-r").getBoundingClientRect().top);
   R.now = LATE + 5000;
   const frozen = W.printOf({ id: "late-2", t: W.NAMES[3], at: LATE + 4500, right: "c", strike: 120, spot: 100, oi: 150, size: 2000, price: 0.9, vol: 2600, dte: 9, delta: 0.3, sweep: true, bid: 0.8, ask: 0.9, iv: 0.5 });
   const held = w.book.add(frozen);
@@ -347,10 +348,13 @@ async function battery(browser, served = {}) {
   await page.waitForTimeout(500);
   v = await read(page);
   want(v.rows[0] && v.rows[0].id === "late-1" && /1 new print/.test(v.held), "freeze");
+  const notice = await page.evaluate(() => { const b = document.getElementById("wfResume").getBoundingClientRect(); return { top: b.top, list: document.getElementById("wfList").getBoundingClientRect().bottom, foot: getComputedStyle(document.getElementById("wfFoot")).visibility }; });
+  want(v.rows[0] && Math.abs(v.rows[0].top - stood) < 0.5 && notice.top >= notice.list - 0.5 && notice.foot === "hidden", "stands");
   await page.mouse.move(2, 2);
   await page.waitForTimeout(300);
   v = await read(page);
   want(v.rows[0] && v.rows[0].id === "late-2" && !v.held, "freeze");
+  want(await page.evaluate(() => getComputedStyle(document.getElementById("wfFoot")).visibility === "visible"), "stands");
   want(await page.evaluate(() => { const el = document.getElementById("wfDetail").firstElementChild; return !!el && el.dataset.kept === "1"; }), "still");
   const cf2 = await fdaChip(page, "late-2");
   want(held.row && held.row.fd === 0 && cf2.row && cf2.chip === null && !/FDA/.test(cf2.label), "fda");
@@ -474,7 +478,7 @@ const cardFaults = async (page) => [...dialogFaults(await page.evaluate(dialogRe
 
 const browser = await chromium.launch(process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {});
 try {
-  if (!only) eq(await battery(browser), [], "THE SHIPPED PAGE passes every probe: order, fit, count, segments, levels, premium, side, strip, notes, funnel, filters, detail, text, fda, news, arrival, announce, lag, freeze, keys, closed, off and link");
+  if (!only) eq(await battery(browser), [], "THE SHIPPED PAGE passes every probe: order, fit, count, segments, levels, premium, side, strip, notes, funnel, filters, detail, text, fda, news, arrival, announce, lag, freeze, stands, keys, closed, off and link");
 
   for (const [width, height] of PART.i === 1 && !only ? [[1440, 820], [1024, 768], [390, 844], [320, 640]] : []) {
     const w = world();
@@ -513,6 +517,9 @@ try {
     await still(o.page);
     ok((await cardFaults(o.page)).length > 0, "PLANTED: a card that keeps its own padding inside the sheet must fail");
     await o.ctx.close();
+    const held = ".wf-held { position: absolute; left: 14px; right: 14px; bottom: 10px; }";
+    ok(css.split(held).length === 2, "the planted sheet changes the held notice");
+    ok((await battery(browser, { "/assets/css/flows-waterfall.css": css.replace(held, ".wf-held { flex: none; }") })).includes("stands"), "PLANTED: a held notice that takes height and pushes the list must fail");
   }
 
   if (PART.i === 1) {

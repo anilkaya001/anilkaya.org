@@ -56,9 +56,9 @@ function judgePure(T) {
     }
     t(JSON.stringify(rows) === was, "the rows handed in are not reordered");
   }
-  for (const [now, was, want] of [["axycbd", "abcd", "axybcd"], ["xab", "ab", "xab"], ["bza", "ab", "abz"], ["abc", "cba", "cba"], ["pq", "", "pq"], ["aklbm", "ab", "aklbm"]]) {
+  for (const [now, was, want] of [["axycbd", "abcd", "abcdxy"], ["xab", "ab", "abx"], ["bza", "ab", "abz"], ["abc", "cba", "cba"], ["pq", "", "pq"], ["aklbm", "ab", "abklm"]]) {
     const at = new Map([...was].map((c, i) => [c, i]));
-    t(T.keepOrder([...now], (c) => at.get(c)).join("") === want, "kept rows keep their places and a new row stands under the one it follows: " + now + " after " + was);
+    t(T.keepOrder([...now], (c) => at.get(c)).join("") === want, "kept rows keep their places and a new row joins after them: " + now + " after " + was);
   }
   for (const w of [72, 96, 140]) {
     const c = (w - 1) / 2, a = T.impliedDay(w, 0.02, 0.02), b = T.impliedDay(w, -0.01, 0.02), d = T.impliedDay(w, 0.09, 0.02);
@@ -181,15 +181,16 @@ async function judgePage(o = {}) {
     await page.hover(".lx-tb > .lx-tr:nth-child(4)");
     await page.evaluate((x) => window.T.set(x), turned);
     t((await names()) === was && (await page.evaluate(() => document.querySelector('.lx-tb [data-k="net"]').textContent[0])) === "\u2212", "rows keep their places while the pointer rests on them, and their figures still turn");
-    const [one] = was.split(","), guest = { ...turned[0], t: "SYZ900", net: 1e12 };
+    const line = was.split(","), [one, two] = line, guest = { ...turned[0], t: "SYZ900", net: 1e12 }, stood = () => page.evaluate(() => { const e = document.querySelector(".lx-tb > .lx-tr:nth-child(4)"); return [e.querySelector(".lx-tk").textContent, e.getBoundingClientRect().top].join(" "); }), seat = await stood();
     await page.evaluate((x) => window.T.set(x), turned.flatMap((q) => (q.t === one ? [q, guest] : [q])));
-    const under = (await names()).split(",");
-    t(under[0] === "SYZ900" || under[1] === "SYZ900", "a row that joins them stands beside its neighbour, not at the end");
+    t((await names()) === was && (await stood()) === seat, "a row that joins them waits after them, so nothing moves under the pointer");
+    await page.evaluate((x) => window.T.set(x), turned.filter((q) => q.t !== two));
+    t((await names()) === was && (await stood()) === seat && (await page.evaluate((x) => [...document.querySelectorAll(".lx-tb > .lx-tr[data-gone]")].map((e) => e.querySelector(".lx-tk").textContent + "|" + e.getAttribute("aria-description") + "|" + getComputedStyle(e).opacity).join() === x, two + "|Left the list; held while you read|0.5")), "a row that leaves holds its place, dimmed, until the pointer does");
     await page.evaluate((x) => window.T.set(x), turned);
     await page.mouse.move(2, 2);
     await page.waitForTimeout(120);
     const now = await names();
-    t(now !== was && now === best(turned).slice(0, now.split(",").length).join(), "and take the new order when it leaves");
+    t(now !== was && now === best(turned).slice(0, now.split(",").length).join() && (await page.evaluate(() => !document.querySelector(".lx-tb > .lx-tr[data-gone]"))), "and take the new order when it leaves");
     await page.hover(".lx-tb > .lx-tr:nth-child(2)");
     const [p, q] = (await names()).split(",");
     await page.evaluate((x) => window.T.set(x), Array.from({ length: 9 }, (_, i) => ({ ...rows[i], t: i === 0 ? p : i === 1 ? q : "SYZ" + (900 + i), net: 1e6 * i })));
@@ -207,6 +208,10 @@ async function judgePage(o = {}) {
     await page.waitForTimeout(420);
     await page.evaluate((x) => window.T.set(x), rows.map((q) => ({ ...q, px: q.px + 1 })));
     t((await at()).every((q) => q.ms === 0), "a refresh in the same order moves nothing");
+    const before = await at(), first = before[0].t;
+    await page.evaluate((x) => window.T.set(x), rows.filter((q) => q.t !== first).map((q) => ({ ...q, px: q.px + 1 })));
+    const after = await at(), rose = after.filter((q) => before.some((b) => b.t === q.t && b.top !== q.top));
+    t(rose.length >= 3 && rose.every((q) => (calm ? q.ms === 0 : q.ms === 320)), calm ? "no row travels when one leaves, for a reader who asked for stillness" : "rows below one that leaves glide into its place");
     await context.close();
   }
   {
@@ -278,7 +283,6 @@ const PURE = [
   ["the bracket at half its distance", [["u = c / lim, z = v / im;", "u = c / (2 * lim), z = v / im;"], ["lo: c - u, hi: c + u", "lo: c - c / lim, hi: c + c / lim"]]],
   ["a missing implied move read as zero", [["if (!known(v) || !known(im) || im <= 0) return null;", "if (!known(v)) return null;"]]],
   ["a past fall drawn as nothing", [["x(Math.abs(past))", "x(past)"]]],
-  ["new rows sent to the end", [["if (at === undefined) return [after, ++i, r];", "if (at === undefined) return [Infinity, ++i, r];"]]],
 ];
 const PAGE = [
   ["every cell rewritten on each set", [["if (was === t) return;", ""]]],
@@ -297,6 +301,9 @@ const PAGE = [
   ["names left as the first letters cut them", [['document.fonts.addEventListener("loadingdone", lettered, { once: true })', "void 0"], ['if (document.fonts.status === "loading") document.fonts.ready.then(lettered);', 'if (false) void 0;']]],
   ["columns that never adapt", [["const key = next.map((c) => c.k + \":\" + (c.w || c.min) + \":\" + (c.t || \"\")).join(\"|\")", "const key = \"one\""]]],
   ["rows that move under the pointer", [["(over || Boolean(body.querySelector(\":focus-visible\")))", "false"]]],
+  ["a joining row placed above the pointer", [["[was(r) ?? Number.MAX_VALUE, i, r]", "[was(r) ?? -1, i, r]"]]],
+  ["a leaving row gone at once", [["return m && m.cells ? [m.r] : [];", "return [];"]]],
+  ["rows that jump when one leaves", [["let last = -1, moved = at.size !== want.length || at.size !== made.size;", "let last = -1, moved = false;"]]],
   ["rows that jump to their new place", [["if (from) glide(list, from, H);", ""]]],
   ["rows that travel for a reader who asked for stillness", [["if (CALM.matches || !made.size) return null;", "if (!made.size) return null;"]]],
   ["rows that start on the wrong side", [["was - m.el.offsetTop", "m.el.offsetTop - was"]]],

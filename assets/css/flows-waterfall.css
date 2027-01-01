@@ -58,8 +58,9 @@
 .wf-find input::-webkit-search-cancel-button { display: none; }
 .wf-find input:focus-visible { outline: var(--focus-ring); outline-offset: 0; }
 .wf-main { display: flex; flex-direction: column; }
-.wf-held { flex: none; }
+.wf-held { position: absolute; left: 14px; right: 14px; bottom: 10px; }
 .wf-held[hidden] { display: none; }
+.wf-main:has(> .wf-held:not([hidden])) > .wf-foot { visibility: hidden; }
 .wf .wf-held-b { width: 100%; min-height: 24px; color: var(--label-1); font: var(--lx-f-label, var(--t-caption)); text-align: center; }
 .wf-clu, .wf-prints { flex: 1; min-height: 0; overflow: hidden; }
 .wf-clu { --wf-crow: 44px; padding: 0 8px; margin: 0 -8px; }
