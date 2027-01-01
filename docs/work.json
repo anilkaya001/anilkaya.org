@@ -1,6 +1,8 @@
 {
-  "asOf": "2026-12-24",
+  "asOf": "2027-01-01",
   "work": [
+    { "id": "stillness", "title": "New data moves only what changed", "state": "doing", "done": "Every Flows page was measured under updates and the causes of the jumps found", "next": "Fix the chip width, lost hover marks, unchanged repaints and replayed entrances, each with a suite and planted wrong builds." },
+    { "id": "old-audit", "title": "Figure defects that never merged", "state": "next", "done": "Pull request 336 found forty on 15 November 2026 and was never merged", "next": "See which still stand on main, fix those with planted wrong builds, then close pull request 336." },
     { "id": "judge-all", "title": "The judge of headlines for every member", "state": "paused", "done": "FLOWS_JUDGE reads on, and its verdicts were checked on live days", "next": "On 23 December names were right; price predictions were too heavy, repaired. Read 24, 28 and 29 December, releases too, then open it." }
   ],
   "checks": [
@@ -13,6 +15,7 @@
   "later": [
     "The hedging map on Market for the index funds, and live during the session from the gamma the hub already hears.",
     "Deploy by itself at 21:36 UTC from GitHub Actions, so that no session waits for the hour. Needs the deploy token as a repository secret.",
+    "Dependency pull requests 297, 163 and 162: ask for a rebase, then merge each when green.",
     "The market's reading, second generation: one claim, its evidence, what stands against it; the note on dealers once.",
     "Less text: the reading's footnote, Market's head, Home's All note, the boards.",
     "Standing questions for every member, once the owner has lived with them for a week: FLOWS_ASKS = on.",

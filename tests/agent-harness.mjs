@@ -175,7 +175,7 @@ await hold("the guard refuses what is never done and nothing else", "scripts/dev
 const plan = JSON.parse(disk("docs/work.json"));
 const facts = { here: { branch: "claude/x", behind: 2, ahead: 1, dirty: 3 }, main: { sha: "a".repeat(40), release: "9.9.1", checks: "green" }, live: { release: "9.9.0", assets: "7", ok: true }, prs: [], nightly: "2026-12-22 23:51 UTC, success", tools: true };
 const at = Date.parse("2026-12-23T08:00:00Z");
-const briefTable = ({ planProblems, say, LIMIT, roomFor }) => {
+const briefTable = ({ planProblems, say, LIMIT, roomFor, failedOf }) => {
   const text = say(facts, plan, at), wide = { ...plan, later: [], work: Array.from({ length: 80 }, (_, i) => ({ ...plan.work[0], id: `w${i}`, state: "next", next: "n".repeat(210) })) };
   const long = say(facts, wide, at), edit = (f) => { const p = structuredClone(plan); if (p.work.length < 2) p.work.push({ ...p.work[0], id: "the-next", state: "next" }); f(p); return planProblems(p).length > 0; };
   return [
@@ -184,6 +184,8 @@ const briefTable = ({ planProblems, say, LIMIT, roomFor }) => {
     ["it says what is live and that a deploy is due", /Live: 9\.9\.0/.test(text) && /a deploy is due/.test(text)], ["it says when deploys are open", /Deploys: open until 12:00 UTC/.test(text) && /closed until 21:35/.test(say(facts, plan, Date.parse("2026-12-23T13:00:00Z")))],
     ["it gives the time twice", /08:00 UTC \(11:00 TRT\)/.test(text)], ["it names every piece in order", plan.work.every((w, i) => text.includes(`${i + 1}. [${w.state}] ${w.title}`))], ["a due check is said and a later one is not", /Checks that are due/.test(say(facts, { ...plan, checks: [{ after: "2026-12-01T00:00:00Z", what: "a", how: "b" }] }, at)) && !/Checks that are due/.test(say(facts, { ...plan, checks: [{ after: "2027-01-01T00:00:00Z", what: "a", how: "b" }] }, at))],
     ["it stays short", text.length <= LIMIT.chars && long.length <= LIMIT.chars && long.split("\n").length <= LIMIT.lines + 1], ["it works with nothing read", /Live: not read/.test(say({}, plan, at))],
+    ["upkeep is said when there is any", say({ ...facts, upkeep: { failed: ["regression"], older: 3, bumps: 2, calendar: 200 } }, plan, at).includes("Upkeep: failing on main: regression · 3 older pull requests open (2 dependency) · the calendar ends in 200 days.")], ["and nothing when all is well", !/Upkeep:/.test(say({ ...facts, upkeep: { failed: [], older: 0, bumps: 0, calendar: null } }, plan, at))],
+    ["a failure that was cured is not said", failedOf([{ name: "regression", status: "completed", conclusion: "success" }, { name: "regression", status: "completed", conclusion: "failure" }, { name: "flows-live", status: "completed", conclusion: "failure" }, { name: "night", status: "in_progress", conclusion: null }]).join() === "flows-live"],
     ["the room for the suites is set once", roomFor({}, () => true).PW_CHROMIUM_PATH.length > 0 && Object.keys(roomFor({ PW_CHROMIUM_PATH: "x", FLOWS_EMIT_DIR: "y" }, () => true)).length === 0 && !roomFor({}, () => false).PW_CHROMIUM_PATH],
   ];
 };
@@ -192,6 +194,8 @@ await hold("the brief says the state in short", "scripts/dev/brief.mjs", briefTa
   ["two pieces at once pass", ["if (doing.length > 1)", "if (doing.length > 9)"]],
   ["a deploy that is due is not said", ["facts.live.release !== facts.main.release", "facts.live.release === facts.main.release"]],
   ["every check is due", ["Date.parse(c.after) <= now", "Date.parse(c.after) > 0"]],
+  ["a cured failure is still said", ["&& !latest.has(r.name))", ")"]],
+  ["the calendar is forgotten", ["if (Number.isFinite(keep.calendar))", "if (keep.calendar < 0)"]],
 ]);
 
 const BOOK = "# Book\n\nintro quota\n\n## One\n\ntext one\n\n```\n## Not a heading\n```\n\n### Inner\n\ndeep quota\n\n## Two\n\ntext two\n";
