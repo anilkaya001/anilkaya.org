@@ -35,9 +35,10 @@
   let hand = -Infinity;
   for (const kind of ["click", "keydown"]) window.addEventListener(kind, () => { hand = performance.now(); }, true);
   function land(host) {
-    if (calm.matches || host.closest("[data-still]")) return;
+    if (calm.matches) return;
     const pane = host.closest(PANE), now = performance.now();
     const seen = pane && pane.id ? LIT_ID : LIT, key = pane && (pane.id || pane), since = pane ? seen.get(key) : undefined;
+    if (host.closest("[data-still]")) { if (pane && since === undefined) seen.set(key, -Infinity); return; }
     if (since !== undefined && now - since > ENTRY_MS && now - hand > HAND_MS) return;
     host.classList.add("is-new");
     setTimeout(() => host.classList.remove("is-new"), ENTRY_MS);

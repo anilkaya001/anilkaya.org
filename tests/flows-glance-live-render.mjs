@@ -121,12 +121,12 @@ async function open(browser, vp, o = {}) {
     if (u.pathname === "/api/flows/now") {
       const quote = { status: "ok", ticker: T, price: R.px, prevClose: S0, open: S0, high: R.px + 0.5, low: S0 - 0.5, readAt: iso(R.now - R.quoteAge), tapeTime: iso(R.now - R.quoteAge - 800) };
       return route.fulfill({ contentType: "application/json", headers: { "X-Server-Now": String(R.now) }, body: JSON.stringify({ serverNow: R.now, expected: PREV, phase: R.phase,
-        keys: { ["card:" + T]: { status: "ok", updatedAt: Date.parse(card.generatedAt), fresh: { readAt: card.generatedAt, class: "nightly" } } }, quote }) });
+        keys: { ["card:" + T]: { status: "ok", updatedAt: Date.parse((R.card || card).generatedAt), fresh: { readAt: card.generatedAt, class: "nightly" } } }, quote }) });
     }
     if (u.pathname.startsWith("/api/flows/")) {
       const key = u.pathname.slice("/api/flows/".length);
       let body = { status: "pending" };
-      if (key === "card") body = card;
+      if (key === "card") body = R.card || card;
       else if (key === "card-x") body = cardX;
       else if (key === "hist") body = hist;
       else if (key === "summary") body = SUMMARY;
@@ -584,6 +584,16 @@ async function still(browser, o = {}) {
     await R.adv(1500, 500);
     seen.push({ fetched: R.tapeCalls > calls, ...(await read()) });
   }
+  const asked = () => R.requests.filter((p) => p === "/api/flows/card").length;
+  await page.evaluate(() => { window.__anim = 0; });
+  R.card = { ...card, generatedAt: iso(R.now) };
+  const had = asked();
+  for (let i = 0; i < 18 && asked() === had; i++) await R.adv(10000, 10000);
+  await R.adv(1500, 500);
+  const again = await page.evaluate(() => {
+    const cards = [...document.querySelectorAll(".ftg-card")];
+    return { anim: window.__anim, rebuilt: cards.length >= 6 && cards.every((c) => !window.__kept.cards.includes(c)) };
+  });
   const draws = (id) => page.evaluate((id) => {
     const host = document.createElement("div");
     host.style.cssText = "width:120px;height:40px";
@@ -592,6 +602,8 @@ async function still(browser, o = {}) {
     return host.classList.contains("is-new");
   }, id);
   const entered = await draws("zPane"), marked = await draws("zStill");
+  await page.evaluate(() => { delete document.getElementById("zStill").dataset.still; });
+  const afterStill = await draws("zStill");
   await R.adv(3000, 1000);
   const later = await draws("zPane");
   await page.evaluate(() => document.getElementById("zPane").click());
@@ -611,6 +623,9 @@ async function still(browser, o = {}) {
     figures: same.fetched && moved.fetched && first.net !== null && same.net === first.net && moved.net !== first.net && first.said !== null && moved.said !== first.said,
     entryFirst: entered === true,
     entryStill: marked === false,
+    entrySeenStill: afterStill === false,
+    rebuilt: again.rebuilt === true,
+    republishStill: again.anim === 0,
     entryLater: later === false,
     entryHand: handed === true,
     entryReplaced: remade === false,
@@ -618,7 +633,7 @@ async function still(browser, o = {}) {
   };
   await shot(page, "still-1440");
   await ctx.close();
-  return { ...out, why: JSON.stringify({ first, seen, entered, marked, later, handed, remade, errors: R.errors }) };
+  return { ...out, why: JSON.stringify({ first, seen, again, entered, marked, afterStill, later, handed, remade, errors: R.errors }) };
 }
 {
   const r = await still(browser);
@@ -648,27 +663,30 @@ if (!process.env.LIVE_BASE_ONLY) {
     ["the intraday path spreads the session over a whole day", { live: (s) => s.replace("clamp((a - o) / SESSION_MIN, 0, 1)", "clamp((a - o) / 1440, 0, 1)") }, ["slotGeom"]],
   ];
   const STILL = [
-    ["every glance card is rebuilt on each read", { glance: (s) => s.replace("const { drawn } = keep(grid, list, own);", "grid.replaceChildren(...list.map((c) => cardEl(c, own))); const drawn = [];") }, ["cardsKept", "noReplay"]],
+    ["every glance card is rebuilt on each read", { glance: (s) => s.replace("const { drawn } = keep(grid, list, own);", "grid.replaceChildren(...list.map((c) => cardEl(c, own))); const drawn = [];") }, ["cardsKept"]],
+    ["every glance card is rebuilt, and new to the page, on each read", { glance: (s) => s.replace("const { drawn } = keep(grid, list, own);", "grid.replaceChildren(...list.map((c) => cardEl(c, own))); const drawn = [];").replace('const id = kept || "ftgc-" + c.id;', 'const id = kept || "ftgc-" + c.id + "-" + ++uid;') }, ["cardsKept", "noReplay"]],
     ["a redrawn card waits a frame for its picture", { glance: (s) => s.replace("if (UI.lux) for (const el of drawn) UI.lux.settle(el);", "") }, ["painted"]],
     ["the flow module is rebuilt on each read", { ticker: (s) => s.replace("const flowHolds = (shape) => Boolean(FLOW)", "const flowHolds = (shape) => false && Boolean(FLOW)") }, ["flowKept"]],
     ["a pane enters again for every new picture", { lux: (s) => s.replace("if (since !== undefined && now - since > ENTRY_MS && now - hand > HAND_MS) return;", "") }, ["entryLater"]],
     ["the reader's own click earns no entrance", { lux: (s) => s.replace("&& now - hand > HAND_MS", "") }, ["entryHand"]],
     ["a rebuilt pane enters again", { lux: (s) => s.replace("const seen = pane && pane.id ? LIT_ID : LIT, key = pane && (pane.id || pane),", "const seen = LIT, key = pane,") }, ["entryReplaced"]],
     ["a still mark is ignored", { lux: (s) => s.replace('host.closest("[data-still]")', "false") }, ["entryStill"]],
+    ["a still picture is not counted as the pane's entrance", { lux: (s) => s.replace("seen.set(key, -Infinity)", "void 0") }, ["entrySeenStill"]],
+    ["a glance card is new to the page on each mount", { glance: (s) => s.replace('const id = kept || "ftgc-" + c.id;', 'const id = kept || "ftgc-" + c.id + "-" + ++uid;') }, ["republishStill"]],
   ];
   for (const [name, o, keys] of STILL) {
     const which = Object.keys(o)[0];
     ok(o[which](SRC[which]) !== SRC[which], `the planted build "${name}" changes the served source`);
     let r;
     try { r = await still(browser, o); } catch (e) { r = { threw: String(e) }; }
-    for (const k of keys) ok(r[k] !== true, `the planted build "${name}" fails ${k} (${r.threw || r.why})`);
+    for (const k of keys) ok(!r.threw && r.errors === true && r[k] === false, `the planted build "${name}" fails ${k} (${r.threw || r.why})`);
   }
   for (const [name, o, keys] of MUTANTS) {
     const which = Object.keys(o)[0];
     ok(o[which](SRC[which]) !== SRC[which], `the planted build "${name}" changes the served source`);
     let r;
     try { r = await live(browser, o); } catch (e) { r = { threw: String(e) }; }
-    for (const k of keys) ok(r[k] !== true, `the planted build "${name}" fails ${k}`);
+    for (const k of keys) ok(!r.threw && r[k] === false, `the planted build "${name}" fails ${k} (${r.threw || r[k]})`);
   }
 }
 

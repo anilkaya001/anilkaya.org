@@ -43,7 +43,7 @@ const lite = (n) => {
 
 const browser = await launch();
 async function open(size, o = {}) {
-  const [width, height] = SIZE[size], touch = size === "phone", ctx = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, reducedMotion: "reduce" }), page = await ctx.newPage(), errors = [], gate = {}, t = o.t === undefined ? "AAPL" : o.t;
+  const [width, height] = SIZE[size], touch = size === "phone", ctx = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, reducedMotion: o.motion ? "no-preference" : "reduce" }), page = await ctx.newPage(), errors = [], gate = {}, t = o.t === undefined ? "AAPL" : o.t;
   gate.wait = new Promise((r) => { gate.go = r; });
   page.on("pageerror", (e) => errors.push(String(e.message)));
   page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|WebSocket connection/.test(m.text())) errors.push(m.text()); });
@@ -222,6 +222,30 @@ async function wait(size, o = {}) {
 const WALL = new Set([...UNIVERSE.t, ...Object.keys((ROSTER && ROSTER.depth) || {}).filter((n) => /^(fund|index)$/.test(ROSTER.depth[n])), ...Object.keys((FOCUS && FOCUS.rows) || {}).filter((n) => ROSTER.depth[n] && /^(fund|index)$/.test(ROSTER.depth[n]))]).size;
 async function wall(size, o = {}) { const p = await open(size, { ...o, t: "" }); try { await settle(p.page, ".lw-c"); await shot(p.page, "wall-" + size); return (await lookWall(p.page, WALL)).concat(p.errors); } finally { await p.close(); } }
 async function bare(size, o = {}) { const p = await open(size, { ...o, t: LONE }); try { await settle(p.page, ".lw-card"); await shot(p.page, "bare-" + size); return (await lookBare(p.page)).concat(p.errors); } finally { await p.close(); } }
+async function replay(size, o = {}) {
+  const p = await open(size, { ...o, t: LONE, motion: true });
+  const pump = async () => { for (let i = 0; i < 12; i++) { await p.page.clock.runFor(200); await p.page.waitForTimeout(40); } };
+  try {
+    await settle(p.page, ".lw-card");
+    await pump();
+    await p.page.evaluate(async (t) => {
+      const cards = document.getElementById("ftGlanceCards");
+      window.__anim = 0;
+      window.__before = [...cards.querySelectorAll(".lw-card")];
+      document.addEventListener("animationstart", (e) => { if (/^lx-(focus|land)$/.test(e.animationName)) window.__anim++; }, true);
+      const card = await (await fetch("/api/flows/card?t=" + t)).json();
+      await window.FlowsUI.luxWall.lite(card, { strip: document.getElementById("ftChips"), cards });
+    }, LONE);
+    await pump();
+    return (await p.page.evaluate(() => {
+      const bad = [], after = [...document.querySelectorAll("#ftGlanceCards .lw-card")], before = window.__before;
+      if (!before.length || !before.every((c) => c.dataset.lit === "1")) bad.push("the first look at a name without a card plays no entrance");
+      if (!after.length || after.some((c) => before.includes(c))) bad.push("the second look does not draw the wall again");
+      if (window.__anim || document.querySelector("#ftGlanceCards .is-new")) bad.push("a redrawn pane of a name without a card plays its entrance again");
+      return bad;
+    })).concat(p.errors);
+  } finally { await p.close(); }
+}
 async function thin(size, o = {}) {
   const p = await open(size, { ...o, api: (r) => (r === "hist" || r === "card-x" ? { body: { status: "absent" } } : null) });
   try { await settle(p.page, ".ln-strip .ln-cell"); await shot(p.page, "thin-" + size); return (await p.page.evaluate(() => [...document.querySelectorAll(".ln-strip .ln-cell")].filter((c) => c.querySelectorAll(".ln-r svg *").length < 4).map((c) => "a figure stands alone when the history is absent: " + c.dataset.cell))).concat(p.errors); } finally { await p.close(); }
@@ -353,6 +377,7 @@ await clean("no name, wide", () => wall("wide"));
 await clean("no card, desk", () => bare("desk"));
 await clean("no card, tablet", () => bare("tablet"));
 await clean("no card, upright", () => bare("upright"));
+await clean("no card, looked at again, desk", () => replay("desk"));
 await clean("a card on its way, desk", () => bare("desk", { api: (r) => (r === "card" ? { body: { status: "pending" } } : null) }));
 await clean("no history, desk", () => thin("desk"));
 await clean("an expiry on a phone", () => expiry("phone"));
@@ -392,6 +417,7 @@ const WRONG = [
   ["the sentence over the picture has one row beside its reason", /over the picture is cut/, "flows-lux-wall.css", "@media (min-width: 760px) and (max-width: 1199.98px) {", "@media (min-width: 900px) and (max-width: 1199.98px) {", (o) => bare("upright", o)],
   ["the wall hides names and does not say so", /count beside them/, WALLJS, "cut.more ? h(\"button\", { class: \"lw-more\"", "cut.more < 0 ? h(\"button\", { class: \"lw-more\"", (o) => wall("desk", o)],
   ["the wall leaves room under itself", /wall fits its window/, "flows-lux-wall.css", "{ padding-bottom: 8px; }", "{ padding-bottom: 80px; }", (o) => wall("desk", o)],
+  ["the wall's panes are new to the page on each look", /plays its entrance again/, WALLJS, "id: \"lw-\" + d.title.toLowerCase().replace(/\\W+/g, \"-\"), ", "", (o) => replay("desk", o)],
   ["the chosen expiry opens out of sight", /outside its row/, GLANCE, "row.scrollLeft = left === null ? a - (room - on.offsetWidth) / 2 : clamp(left, a + on.offsetWidth - room, a);", "", (o) => first("phone", o)],
 ];
 let caught = 0;

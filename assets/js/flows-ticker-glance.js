@@ -1309,7 +1309,7 @@
   }
 
   function cardEl(c, own, kept) {
-    const id = kept || "ftgc-" + c.id + "-" + ++uid;
+    const id = kept || "ftgc-" + c.id;
     const LX = UI.luxName && UI.luxName.card(c, own);
     const body = LX ? LX.body : cardChart(c);
     const footParts = c.foot;

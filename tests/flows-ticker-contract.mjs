@@ -2504,7 +2504,7 @@ try {
       const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
       const errors = [];
       page.on("pageerror", (e) => errors.push(String(e)));
-      await mount(page, extra.card || lite, { neuron: { status: "unavailable" }, cardX: extra.cardX || { status: "absent" }, hist: { status: "absent", why: "not-covered" }, tape, headers: { tape: headers }, now, at, delay: extra.delay });
+      await mount(page, extra.card || lite, { neuron: { status: "unavailable" }, cardX: extra.cardX || { status: "absent" }, hist: { status: "absent", why: "not-covered" }, tape, headers: { tape: headers }, now, at, delay: extra.delay, patch: extra.patch });
       return { page, errors };
     };
 
@@ -2612,6 +2612,37 @@ try {
       eq(got.running, 0, "so no chart in it replays its entrance on the refresh");
       eq(errors.length, 0, `and the refresh throws nothing (${errors.join("; ")})`);
       await page.close();
+    }
+    {
+      const refreshed = async (patch) => {
+        const tape = (n) => {
+          const body = tapeOf(session, n === 1 ? "18:00" : "20:00", at + (n - 1) * 5000);
+          body.ticker = full.ticker;
+          return { body, headers: verdict(n === 1 ? "stale" : "closed", n === 1 ? "missed-close" : "session-final") };
+        };
+        const { page, errors } = await open(tape, undefined, { card: clone(full), patch });
+        await page.waitForSelector('#m-flow .ft-view[data-view="Session"] path', { timeout: 10000 });
+        const read = () => page.evaluate(() => {
+          const m = document.getElementById("m-flow"), view = m.querySelector('.ft-view[data-view="Session"]'), n = m.querySelector('[data-metric="flow-net"] .ui-metric-n');
+          return { net: n.dataset.value || n.textContent, drawn: [...view.querySelectorAll("path")].map((p) => p.getAttribute("d")).join(" "), kept: view.dataset.old === "1" };
+        });
+        const first = await read();
+        await page.evaluate(() => { document.querySelector('#m-flow .ft-view[data-view="Session"]').dataset.old = "1"; });
+        await page.waitForFunction((was) => { const n = document.querySelector('#m-flow [data-metric="flow-net"] .ui-metric-n'); return n && (n.dataset.value || n.textContent) !== was; }, first.net, { timeout: 15000 });
+        const second = await read();
+        await page.close();
+        return { first, second, errors };
+      };
+      const real = await refreshed();
+      ok(real.second.kept && real.first.drawn.length > 0 && real.second.drawn !== real.first.drawn, "VIEW KEPT: the session path the reader is on is drawn again, in place, from the new read");
+      eq(real.errors.length, 0, `and drawing it throws nothing (${real.errors.join("; ")})`);
+      for (const [why, from, to] of [
+        ["a refresh that leaves the session view alone", 'vw.refresh("Session");', ""],
+        ["a refresh that reads the new path and never draws it", "handle.set(p.draw, false); return p.legend;", "return p.legend;"],
+      ]) {
+        const r = await refreshed({ "flows-ticker.js": [[from, to]] });
+        ok(r.second.kept && r.second.drawn === r.first.drawn, `the planted build "${why}" leaves the old path under the new figures`);
+      }
     }
     {
       const card = clone(full);
