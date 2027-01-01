@@ -79,7 +79,7 @@
         s("path", { class: "lx-hair", d: `M0 ${price + 0.5}H${x1}` }, svg);
       }
       K.trace(el, svg, {
-        id: "Tide", label: o.label, xs: P.map((q) => q.x), top: 4, bottom: yB,
+        id: "Tide", label: o.label, xs: P.map((q) => q.x), keys: pts.map((q) => b.t[q.i]), top: 4, bottom: yB,
         at(i) {
           const q = pts[i], w = P[i], at = line && line.get(q.i), v = q.c - q.p;
           return {
@@ -119,7 +119,7 @@
       const marks = [{ y: now, text: at.run ? "now" : "close", one: true }, { y: y(hi), text: usdS(hi) }, { y: y(lo), text: usdS(lo) }];
       const fixed = marks[0].y;
       for (const q of marks) if (q.one || Math.abs(q.y - fixed) > 13) s("text", { class: q.one ? "lx-tx-1" : "lx-tx-3", x: rx + rw + 6, y: f1(Math.max(9, Math.min(H - foot + 4, q.y + 3.5))), text: q.text }, svg);
-      K.trace(el, svg, { id: "Tide", label: "Net tide by session.", xs: shown.map((r, i) => x(i) + bw / 2), top: 2, bottom: H - foot,
+      K.trace(el, svg, { id: "Tide", label: "Net tide by session.", xs: shown.map((r, i) => x(i) + bw / 2), keys: shown.map((r) => r.d), top: 2, bottom: H - foot,
         at(i) { const r = shown[i]; return { parts: [K.pair("", weekday(r.d) + ", " + F.day(r.d) + (r.run ? " so far" : "")), K.pair("net", usdS(r.net), toneOf(r.net))], dots: [] }; } });
     });
   }

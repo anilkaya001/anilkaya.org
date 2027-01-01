@@ -60,6 +60,7 @@
       host.replaceChildren();
       paint(host, W, H);
       if (!seen) { seen = true; land(host); }
+      host.dispatchEvent(new Event("lx-paint"));
     };
     const ask = () => { if (!raf) raf = requestAnimationFrame(go); };
     if (window.ResizeObserver) new ResizeObserver(() => { if (Math.floor(host.clientWidth) !== W || Math.floor(host.clientHeight) !== H) ask(); }).observe(host);

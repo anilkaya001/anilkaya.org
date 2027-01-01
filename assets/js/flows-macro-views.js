@@ -58,7 +58,7 @@
       }
       const cross = s("g", { "aria-hidden": "true" }, svg);
       el.bxAt = {
-        n, X, near: (x) => Math.round(x / Math.max(1e-6, X(1) - X(0))),
+        keys: when, n, X, near: (x) => Math.round(x / Math.max(1e-6, X(1) - X(0))),
         at(i) {
           cross.replaceChildren();
           if (i === null) { B.read($("mcOneM"), null); return null; }
@@ -84,7 +84,7 @@
       const lead = h("div", { class: "bx-one-l" }), plot = h("div", { class: "lx-plot bx-fill" });
       host.replaceChildren(lead, plot);
       one = { lead, plot };
-      B.scrub(plot, { label: "Closes and daily moves", count: () => (plot.bxAt ? plot.bxAt.n : 0), near: (x) => (plot.bxAt ? plot.bxAt.near(x) : null), at: (i) => (plot.bxAt ? plot.bxAt.at(i) : null) });
+      B.scrub(plot, { label: "Closes and daily moves", keys: () => (plot.bxAt ? plot.bxAt.keys : []), count: () => (plot.bxAt ? plot.bxAt.n : 0), near: (x) => (plot.bxAt ? plot.bxAt.near(x) : null), at: (i) => (plot.bxAt ? plot.bxAt.at(i) : null) });
     }
     const bars = barsOf(r), live = bars && span === "today";
     if (spanSeg) { spanSeg.remove(); spanSeg = null; }
@@ -172,7 +172,7 @@
       const cross = s("g", { "aria-hidden": "true" }, svg);
       el.setAttribute("aria-label", "Futures prices against the first contract. " + rows.map((c) => c.name + ": " + c.pts.map((p) => K.contract(p[1]) + " " + K.px(p[2], 2)).join(", ")).join(". ") + ". Arrow keys read each contract month.");
       el.bxAt = {
-        n: months.length, near: (x) => months.reduce((a, m, i) => (Math.abs(X(m) - x) < Math.abs(X(months[a]) - x) ? i : a), 0),
+        keys: months, n: months.length, near: (x) => months.reduce((a, m, i) => (Math.abs(X(m) - x) < Math.abs(X(months[a]) - x) ? i : a), 0),
         at(i) {
           cross.replaceChildren();
           if (i === null) { B.read($("mcCtrM"), null); return null; }
@@ -193,7 +193,7 @@
     let plot = host.querySelector(".lx-plot");
     if (!plot) {
       host.append(plot = h("div", { class: "lx-plot bx-fill" }));
-      B.scrub(plot, { label: "Contract months", count: () => (plot.bxAt ? plot.bxAt.n : 0), near: (x) => (plot.bxAt ? plot.bxAt.near(x) : null), at: (i) => (plot.bxAt ? plot.bxAt.at(i) : null) });
+      B.scrub(plot, { label: "Contract months", keys: () => (plot.bxAt ? plot.bxAt.keys : []), count: () => (plot.bxAt ? plot.bxAt.n : 0), near: (x) => (plot.bxAt ? plot.bxAt.near(x) : null), at: (i) => (plot.bxAt ? plot.bxAt.at(i) : null) });
     }
     L.stage(plot, drawContracts(set));
     const days = [...new Set(set.flatMap((c) => c.pts.map((p) => p[3])).filter(Boolean))].sort();

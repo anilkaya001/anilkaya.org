@@ -6,6 +6,7 @@ import { chromium } from "playwright";
 import * as FLOWS_PAGES from "../shared/flows-pages.js";
 import { nightlyEmit } from "./lib/nightly-emit.mjs";
 import { cardX as fixtureCardX } from "./dossier-fixtures.mjs";
+import { surfaceCard } from "./lib/surface-card.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 let checks = 0;
@@ -773,6 +774,79 @@ async function touchScrubFailures(src) {
   if (after === "") bad.push("the reading stays after the finger lifts");
   await page.context().close();
   return bad;
+}
+
+async function redrawFailures(src) {
+  const bad = [];
+  const page = await boot({ width: 1440, height: 900 }, { chartW: 868, src, card: surfaceCard(card) });
+  await page.evaluate(() => { document.querySelector(".ftg-svg").dataset.old = "1"; document.getElementById("ftGlanceChart").style.height = "420px"; });
+  await page.waitForFunction(() => !document.querySelector(".ftg-svg[data-old]"), null, { timeout: 8000 }).catch(() => null);
+  const redraw = async () => {
+    await page.evaluate(() => {
+      window.__said = 0;
+      if (window.__watch) window.__watch.disconnect();
+      window.__watch = new MutationObserver((list) => { window.__said += list.length; });
+      window.__watch.observe(document.querySelector(".ftg-readout"), { childList: true, subtree: true, characterData: true });
+      document.querySelector(".ftg-svg").dataset.old = "1";
+      const h = document.getElementById("ftGlanceChart");
+      h.style.width = (h.clientWidth - 3) + "px";
+    });
+    await page.waitForFunction(() => !document.querySelector(".ftg-svg[data-old]"), null, { timeout: 8000 }).catch(() => bad.push("the chart did not redraw"));
+  };
+  const seen = () => page.evaluate(() => { const line = document.querySelector(".ftg-cross-h:not([hidden]), .ftg-cross:not([hidden])"); return [Boolean(line), document.querySelector(".ftg-readout").textContent]; });
+  const keeps = async (what, read) => {
+    await read();
+    await redraw();
+    await read();
+    const was = await seen();
+    await redraw();
+    const now = await seen(), said = await page.evaluate(() => window.__said);
+    if (!was[0] || !was[1]) bad.push("no " + what + " to keep " + JSON.stringify(was));
+    else if (!now[0] || now[1] !== was[1]) bad.push("a redraw drops the " + what + " " + JSON.stringify([was, now]));
+    else if (said) bad.push("a redraw says the " + what + " again (" + said + " changes)");
+  };
+  await keeps("session read by key", async () => { await page.locator(".ftg-svg").focus(); for (const k of ["End", "ArrowLeft", "ArrowLeft"]) await page.keyboard.press(k); });
+  if (!await page.evaluate(() => document.activeElement === document.querySelector(".ftg-svg"))) bad.push("a redraw takes the keyboard's place away");
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => document.activeElement.blur());
+  await keeps("price under the pointer", async () => {
+    const at = await page.evaluate(() => { const r = document.querySelector(".ftg-svg").getBoundingClientRect(); return [r.right - 40, r.top + r.height * 0.4]; });
+    await page.mouse.move(at[0], at[1] - 1);
+    await page.mouse.move(...at);
+    if (!await page.evaluate(() => Boolean(document.querySelector(".ftg-cross-h:not([hidden])")))) bad.push("the pointer is not on the strike ladder");
+  });
+  await page.mouse.move(0, 0);
+  await page.evaluate(() => { window.__g.candles(true); });
+  await keeps("linked price", () => page.evaluate((px) => { window.__g.cross(px); }, S));
+  await page.evaluate(() => { window.__g.candles(false); });
+  await page.locator(".ftg-svg").focus();
+  await page.keyboard.press("Home");
+  for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowRight");
+  const first = () => page.evaluate(() => document.querySelector(".ftg-readout").textContent.split(" · ")[0]);
+  const day = await first(), newer = JSON.parse(JSON.stringify(surfaceCard(card))), year = newer.panels.context, at = (Array.isArray(year.candleKeys) ? year.candleKeys : ["date"]).indexOf("date"), last = year.candles[year.candles.length - 1];
+  const next = new Date(last[at] + "T00:00:00Z");
+  do next.setUTCDate(next.getUTCDate() + 1); while (next.getUTCDay() % 6 === 0);
+  year.candles.push(last.map((v, i) => (i === at ? next.toISOString().slice(0, 10) : v)));
+  await page.evaluate((c) => window.__g.update({ card: c }), newer);
+  const after = await first();
+  if (!day || after !== day) bad.push("new data moves the reading off its day " + JSON.stringify([day, after]));
+  bad.push(...page.__errors);
+  await page.__ctx.close();
+  return bad;
+}
+eq(await redrawFailures(SRC), [], "A REDRAW KEEPS WHAT THE READER IS READING: a session read by key, the price under the pointer and a linked price, said once");
+for (const [why, from, to, want] of [
+  ["a session said again by a redraw", "if (said !== readEl.textContent) readEl.textContent = said;", "readEl.textContent = said;", /says the session read by key/],
+  ["a price said again by a redraw", 'if (said.join("") !== readEl.textContent) readEl.replaceChildren', "readEl.replaceChildren", /redraw says the (price under the pointer|linked price)/],
+  ["the price under the pointer forgotten by a redraw", "railAt(c, Math.min(c.L.plotB, Math.max(c.L.top, st.railY)));", "void 0;", /price under the pointer/],
+  ["the linked price forgotten by a redraw", "crossAt(st.linkedPx);", "void 0;", /linked price/],
+  ["the reading cleared by the old chart's blur", 'c.svg.addEventListener("blur", () => { if (c === st.chart) showCross(null); });', 'c.svg.addEventListener("blur", () => { showCross(null); });', /session read by key|keyboard's place/],
+  ["a redraw that keeps the place, not the day", "showCross(indexOfDay(had));", "showCross(st.cur);", /off its day/],
+]) {
+  const src = SRC.replace(from, to);
+  ok(src !== SRC, `the planted build "${why}" changes the module`);
+  const bad = await redrawFailures(src);
+  ok(bad.some((x) => want.test(x)), `the redraw check fails the planted build "${why}" (${bad.join("; ") || "nothing failed"})`);
 }
 
 eq(await touchScrubFailures(SRC), [], "on a phone a tap or a drag along the chart moves the crosshair and its reading stays under the plot after the finger lifts");

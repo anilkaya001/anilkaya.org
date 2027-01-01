@@ -1370,7 +1370,37 @@
     const cdlHost = h("div", { class: "ftg-cdl", hidden: "" });
     svgBox.append(cdlHost);
     const lrow = h("div", { class: "ftg-lrow" }, legendEl, readEl);
-    const readRail = (K) => readEl.replaceChildren(...[F.day(st.chart.selRow().expiry)].concat(railParts(st.m, st.chart.selRow(), K)).map((t, i) => h("span", null, (i ? MID : "") + t)));
+    const readRail = (K) => {
+      const said = [F.day(st.chart.selRow().expiry)].concat(railParts(st.m, st.chart.selRow(), K)).map((t, i) => (i ? MID : "") + t);
+      if (said.join("") !== readEl.textContent) readEl.replaceChildren(...said.map((t) => h("span", null, t)));
+    };
+    const ruleAt = (c, y, K) => {
+      c.rl.removeAttribute("hidden");
+      c.rl.setAttribute("y1", y);
+      c.rl.setAttribute("y2", y);
+      if (c.rlt) { c.rlt.removeAttribute("hidden"); c.rlt.setAttribute("transform", "translate(0," + y + ")"); c.rlt.lastChild.textContent = F.px(K, st.m.y1 < 1 ? 4 : 2); }
+      readRail(K);
+    };
+    const crossAt = (px) => {
+      const c = st.chart;
+      if (st.dead || !c || !c.L.cdl || !c.rl || st.railHover || !st.m) return;
+      const on = typeof px === "number" && isFinite(px) && px >= st.m.y0 && px <= st.m.y1;
+      if (!on) {
+        c.rl.setAttribute("hidden", "");
+        if (c.rlt) c.rlt.setAttribute("hidden", "");
+        if (st.linked) { st.linked = false; readEl.textContent = ""; }
+        return;
+      }
+      ruleAt(c, c.L.y(px), px);
+      st.linkedPx = px;
+      st.linked = true;
+    };
+    const railAt = (c, y) => {
+      c.cross.setAttribute("hidden", "");
+      st.railHover = true;
+      st.railY = y;
+      ruleAt(c, y, st.m.y1 - (y - c.L.top) * (st.m.y1 - st.m.y0) / (c.L.plotB - c.L.top));
+    };
     root.append(svgBox, railBox, lrow, descEl);
     if (chartHost) { chartHost.classList.add("ftg-host"); chartHost.replaceChildren(root); }
     const grid = h("div", { class: "ftg-cards-in" });
@@ -1411,6 +1441,7 @@
       const c = st.chart;
       if (!c) return;
       st.cur = i === null ? null : clamp(i, 0, c.L.xs.length - 1);
+      st.curDay = st.cur === null ? null : st.cur < st.m.hist.length ? st.m.hist[st.cur].d : st.cur - st.m.hist.length + 1;
       if (st.cur === null) { c.cross.setAttribute("hidden", ""); readEl.textContent = ""; return; }
       const xx = c.L.xs[st.cur], n = st.m.hist.length;
       const v = st.cur < n ? st.m.hist[st.cur].c : st.m.S;
@@ -1420,8 +1451,10 @@
       c.dot.setAttribute("cx", xx);
       c.dot.setAttribute("cy", c.L.y(v === null ? st.m.y0 : v));
       c.dot.toggleAttribute("hidden", st.cur >= n);
-      readEl.textContent = readout(st.m, st.cur);
+      const said = readout(st.m, st.cur);
+      if (said !== readEl.textContent) readEl.textContent = said;
     };
+    const indexOfDay = (k) => { if (typeof k === "number") return st.m.hist.length - 1 + k; const j = st.m.hist.findIndex((r) => r.d === k); return j < 0 ? null : j; };
     const nearest = (px) => { const xs = st.chart.L.xs; let b = 0; for (let i = 1; i < xs.length; i++) if (Math.abs(xs[i] - px) < Math.abs(xs[b] - px)) b = i; return b; };
 
     const emitExpiry = (iso, source) => document.dispatchEvent(new CustomEvent("ft:expiry", { bubbles: true, detail: { expiry: iso, source } }));
@@ -1500,7 +1533,7 @@
       const Hh = fit ? clamp(Math.floor(room) - (window.FlowsUI.lux ? 6 : 20), 230, WIDE ? CHART_TALL : 640) : W < 520 ? (st.cdl.on ? clamp(Math.round(W * 0.95), 300, 420) : clamp(Math.round(W * 0.54), 170, 260)) : clamp(Math.min(Math.round(W * 0.396), matchMedia("(min-width: 900px)").matches && room > 99 ? ~~room - 20 : 520), 200, 520);
       st.W = W;
       st.H = Hh;
-      const had = st.cur;
+      const had = st.cur === null ? null : st.curDay;
       const c = drawChart(st.m, W, Hh, st);
       st.chart = c;
       const old = svgBox.querySelector(":scope > svg.ftg-svg");
@@ -1524,21 +1557,11 @@
       });
       if (!c.L.cdl) {
         c.svg.addEventListener("focus", () => { if (st.cur === null) showCross(st.m.hist.length - 1); });
-        c.svg.addEventListener("blur", () => showCross(null));
+        c.svg.addEventListener("blur", () => { if (c === st.chart) showCross(null); });
       }
       const point = (e) => {
         const r = c.svg.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
-        if (e.pointerType === "mouse" && c.L.rail && px >= c.L.XR && py >= c.L.top && py <= c.L.plotB) {
-          const K = st.m.y1 - (py - c.L.top) * (st.m.y1 - st.m.y0) / (c.L.plotB - c.L.top);
-          c.cross.setAttribute("hidden", "");
-          c.rl.removeAttribute("hidden");
-          c.rl.setAttribute("y1", py);
-          c.rl.setAttribute("y2", py);
-          if (c.rlt) { c.rlt.removeAttribute("hidden"); c.rlt.setAttribute("transform", "translate(0," + py + ")"); c.rlt.lastChild.textContent = F.px(K, st.m.y1 < 1 ? 4 : 2); }
-          st.railHover = true;
-          readRail(K);
-          return;
-        }
+        if (e.pointerType === "mouse" && c.L.rail && px >= c.L.XR && py >= c.L.top && py <= c.L.plotB) { railAt(c, py); return; }
         st.railHover = false;
         if (c.rl) c.rl.setAttribute("hidden", "");
         if (c.rlt) c.rlt.setAttribute("hidden", "");
@@ -1549,7 +1572,9 @@
       c.svg.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse") point(e); });
       c.svg.addEventListener("pointerleave", (e) => { if (e.pointerType !== "mouse") return; st.railHover = false; if (c.rl) c.rl.setAttribute("hidden", ""); if (c.rlt) c.rlt.setAttribute("hidden", ""); if (c.L.cdl) readEl.textContent = ""; showCross(null); });
       apply();
-      if (had !== null && !c.L.cdl) showCross(had);
+      if (had !== null && !c.L.cdl) showCross(indexOfDay(had));
+      if (st.railHover && c.rl) railAt(c, Math.min(c.L.plotB, Math.max(c.L.top, st.railY)));
+      else if (st.linked && c.L.cdl && c.rl) crossAt(st.linkedPx);
       if (st.hook && !st.cdl.on) st.hook.drawn();
       else if (st.hook && st.hook.placed) st.hook.placed();
     };
@@ -1617,24 +1642,7 @@
         cancelAnimationFrame(st.cdlRaf);
         st.cdlRaf = requestAnimationFrame(() => { st.cdlRaf = 0; if (!st.dead) paintChart(); });
       },
-      cross(px) {
-        const c = st.chart;
-        if (st.dead || !c || !c.L.cdl || !c.rl || st.railHover || !st.m) return;
-        const on = typeof px === "number" && isFinite(px) && px >= st.m.y0 && px <= st.m.y1;
-        if (!on) {
-          c.rl.setAttribute("hidden", "");
-          if (c.rlt) c.rlt.setAttribute("hidden", "");
-          if (st.linked) { st.linked = false; readEl.textContent = ""; }
-          return;
-        }
-        const yy = c.L.y(px);
-        c.rl.removeAttribute("hidden");
-        c.rl.setAttribute("y1", yy);
-        c.rl.setAttribute("y2", yy);
-        if (c.rlt) { c.rlt.removeAttribute("hidden"); c.rlt.setAttribute("transform", "translate(0," + yy + ")"); c.rlt.lastChild.textContent = F.px(px, st.m.y1 < 1 ? 4 : 2); }
-        readRail(px);
-        st.linked = true;
-      },
+      cross: (px) => crossAt(px),
       attach(hook) { st.hook = hook; return { st, root, grid, desc: descEl, paintChart, paintCards, setClaims }; },
       update(next) {
         if (st.hook && next && st.hook.update(next)) return;

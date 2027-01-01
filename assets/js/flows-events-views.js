@@ -101,7 +101,7 @@
       s("text", { class: "lx-tx-1", x: f1(x), y: H - 20, "text-anchor": "middle", text: String(+r.d.slice(8)) }, g);
       const cross = s("g", { "aria-hidden": "true" }, svg);
       el.evAt = {
-        n, near: (px) => clamp(Math.floor((px - gl) / col), 0, n - 1),
+        keys: ev.map((q) => q[0]).concat(r.d), n, near: (px) => clamp(Math.floor((px - gl) / col), 0, n - 1),
         at(i) {
           cross.replaceChildren();
           const read = el.evRead;
@@ -132,7 +132,7 @@
     host.append(gap, plot, facts);
     if (tall) plot.classList.add("is-tall");
     plot.evRead = readNode;
-    B.scrub(plot, { label: "Past reports", count: () => (plot.evAt ? plot.evAt.n : 0), near: (x) => (plot.evAt ? plot.evAt.near(x) : null), at: (i) => (plot.evAt ? plot.evAt.at(i) : null) });
+    B.scrub(plot, { label: "Past reports", keys: () => (plot.evAt ? plot.evAt.keys : []), count: () => (plot.evAt ? plot.evAt.n : 0), near: (x) => (plot.evAt ? plot.evAt.near(x) : null), at: (i) => (plot.evAt ? plot.evAt.at(i) : null) });
     return {
       set(r) {
         const none = !((r.risk && r.risk.ev) || []).some((e) => known(e[2]));

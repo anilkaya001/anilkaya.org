@@ -144,11 +144,13 @@
   const wait = (host) => { present(host); host.dataset.wait = "1"; };
 
   function scrub(host, o) {
-    let at = null;
+    let at = null, key = null;
     const set = (i, keyed) => {
       const n = o.count(), to = i === null || !n ? null : clampTo(i, 0, n - 1);
       if (to === at) return;
       at = to;
+      const names = o.keys && o.keys();
+      key = to === null ? null : names ? names[to] : to;
       const said = o.at(at);
       if (keyed && said) U.announce(said);
     };
@@ -169,7 +171,7 @@
       e.preventDefault();
       set(to, true);
     });
-    return { clear: () => set(null, false), get at() { return at; } };
+    host.addEventListener("lx-paint", () => { if (at === null) return; const names = o.keys && o.keys(), j = names ? names.indexOf(key) : key; at = -1; set(j === -1 ? null : j, false); });
   }
 
   function months(svg, dates, X, H, x1) {
@@ -244,9 +246,10 @@
       P = { S, n, X, Y, H, foot, top, W, x1 };
     }
     function mark(i) {
+      if (i === null) read(node, null);
       if (!P || !cross) return null;
       cross.replaceChildren();
-      if (i === null) { read(node, null); return null; }
+      if (i === null) return null;
       const x = Math.round(P.X(i)) + 0.5, val = (q) => q.r[i - (P.n - q.r.length)];
       s("path", { class: "lx-rule-r", d: `M${x} 0V${P.H - P.foot}` }, cross);
       const said = P.S.filter((q) => (P.S.length <= 4 || q.k === P.top) && known(val(q)));
@@ -255,10 +258,10 @@
       read(node, text);
       return text;
     }
-    const hand = scrub(host, { label: o.label || "Chart", count: () => (P ? P.n : 0), near: (x) => (P ? Math.round(x / Math.max(1e-6, P.X(1) - P.X(0))) : null), at: mark });
+    scrub(host, { label: o.label || "Chart", count: () => (P ? P.n : 0), near: (x) => (P ? Math.round(x / Math.max(1e-6, P.X(1) - P.X(0))) : null), at: mark, keys: () => (P ? d.dates.slice(0, P.n) : []) });
     return {
-      set(next) { d = next; hand.clear(); own.set(draw); },
-      hot(k) { if (lead === k) return; lead = k; hand.clear(); own.set(draw); },
+      set(next) { d = next; own.set(draw); },
+      hot(k) { if (lead === k) return; lead = k; own.set(draw); },
       get data() { return d; },
     };
   }

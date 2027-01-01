@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
 import { launch } from "./lib/browser.mjs";
 import { FX, LIVE, NOW, RELEASES, STORED, eventsPayload, loaded, macroPayload, openMacro } from "./lib/macro-world.mjs";
 import { DASH, MINUS, clock, crowdFaults, day, layoutFaults, money, num, pct, px, signed, still, tableOf, trt, wordFaults } from "./lib/bench-rig.mjs";
@@ -290,6 +291,10 @@ async function crosshair(o) {
   bad.that((await meta()).startsWith(day(x[x.length - 1][0]) + "  " + px(x[x.length - 1][1], 2)), "the first key reads the last session: " + await meta());
   await page.keyboard.press("ArrowLeft");
   bad.that((await meta()).startsWith(day(x[x.length - 2][0]) + "  " + px(x[x.length - 2][1], 2) + "  " + pct(x[x.length - 2][1] / x[x.length - 3][1] - 1, 2, true)), "the next reads the session before it with its move: " + await meta());
+  const held = await meta();
+  await plot.evaluate((h) => { h.querySelector("svg").dataset.old = "1"; const box = [h.clientWidth - 3, h.clientHeight - 3]; h.style.flex = "none"; h.style.width = box[0] + "px"; h.style.height = box[1] + "px"; });
+  await page.waitForFunction(() => !document.querySelector("#mcOneB .bx-fill svg[data-old]"), null, { timeout: 8000 }).catch(() => null);
+  bad.that(await meta() === held && await page.locator("#mcOneB .bx-fill .lx-rule-r").count() === 1, "a redraw keeps the crosshair and its words: " + await meta() + " after " + held);
   await page.keyboard.press("Escape");
   bad.is(await meta(), rest, "Escape gives the pane its own line back");
   const box = await plot.boundingBox();
@@ -298,6 +303,45 @@ async function crosshair(o) {
   return bad.list;
 }
 eq(await judged([{}, "markets", crosshair]), [], "the chart is read by key and by pointer in the pane's own line");
+
+async function kept(o) {
+  const bad = new Bad(), { page } = o, days = Array.from({ length: 40 }, (_, i) => new Date(Date.UTC(2026, 0, 5) + i * 864e5).toISOString().slice(0, 10));
+  await page.evaluate((all) => {
+    const host = document.createElement("div"), note = document.createElement("span");
+    host.id = "zzLines";
+    note.id = "zzNote";
+    host.style.cssText = "position:fixed;left:0;top:0;width:640px;height:220px";
+    document.body.append(host, note);
+    const chart = window.FlowsUI.bench.lines(host, { read: note });
+    window.__lines = (from, none) => chart.set({ dates: all.slice(from, from + 30), series: none ? [] : [{ k: "a", name: "A", v: all.slice(from, from + 30).map((_, i) => 100 + from + i) }] });
+    window.__lines(0);
+  }, days);
+  await page.waitForSelector("#zzLines svg");
+  await page.focus("#zzLines");
+  for (const k of ["End", "ArrowLeft", "ArrowLeft"]) await page.keyboard.press(k);
+  const said = () => page.evaluate(() => document.getElementById("zzNote").textContent);
+  const day = (await said()).split("  ")[0];
+  await page.evaluate(() => window.__lines(5));
+  const now = (await said()).split("  ")[0];
+  bad.that(Boolean(day) && now === day, "new data keeps the day the reader is on, not the place: " + day + " then " + now);
+  await page.evaluate(() => window.__lines(5, true));
+  bad.is(await said(), "", "a chart with nothing to draw reads nothing");
+  return bad.list;
+}
+eq(await judged([{}, "markets", kept]), [], "a redraw with new data keeps the day being read, and an empty chart reads nothing");
+const JS = new URL("../assets/js/", import.meta.url), asWritten = (f) => readFileSync(new URL(f, JS), "utf8");
+function nameless(src) {
+  const out = [];
+  for (const m of src.matchAll(/(?<![\w.])scrub\(host, \{|\b(?:B|bench)\.scrub\(/g)) {
+    let depth = 0, i = m.index + m[0].indexOf("(");
+    for (; i < src.length; i++) { if (src[i] === "(") depth++; else if (src[i] === ")" && --depth === 0) break; }
+    if (!/\bkeys\s*:/.test(src.slice(m.index, i))) out.push(m[0]);
+  }
+  return out;
+}
+const readers = readdirSync(JS).filter((f) => /^flows.*\.js$/.test(f) && !f.endsWith(".bundle.js"));
+eq(readers.filter((f) => nameless(asWritten(f)).length), [], "every reading of a bench chart is named by its day or contract, never by its place");
+ok(nameless(asWritten("flows-pos.js").replace("keys: () => S.flows.days, ", "")).length === 1, "PLANTED WRONG BUILD caught: a reading named by its place");
 
 async function contractKeys(o) {
   const bad = new Bad(), { page } = o, es = PAY.futures.curves.ES.points, plot = page.locator("#mcCtrB .bx-fill"), meta = () => page.textContent("#mcCtrM"), rest = await meta(), year = (l) => l.replace(/^([A-Z][a-z]{2}) (?:20)?(\d{2})$/, "$1 \u2019$2");
@@ -436,6 +480,9 @@ const PLANTS = [
   ["a live read while the tab is hidden", LIVE_VIEW, { [PAGE]: [["if (!S.liveOn || document.hidden || !S.macro) return;", "if (!S.liveOn || !S.macro) return;"], ["setInterval(() => { if (!document.hidden) loadLive(needed()); }, LIVE_EVERY_MS)", "setInterval(() => { loadLive(needed()); }, LIVE_EVERY_MS)"]] }],
   ["a live figure with no reading time", LIVE_VIEW, { [PAGE]: [['r.none || (r.at ? "Read " + F.time(r.at) : r.d', "r.none || (r.d"]] }],
   ["arrow keys that skip a view", [{}, "overview", tabsHold], { [HELP]: [['e.key === "ArrowRight" ? (i + 1) % tabs.length', 'e.key === "ArrowRight" ? (i + 2) % tabs.length']] }],
+  ["a redraw that drops the reading", [{}, "markets", crosshair], { [HELP]: [["host.addEventListener(\"lx-paint\", () => { if (at === null) return; const names = o.keys && o.keys(), j = names ? names.indexOf(key) : key; at = -1; set(j === -1 ? null : j, false); });", ""]] }],
+  ["a redraw that keeps the place, not the day", [{}, "markets", kept], { [HELP]: [["j = names ? names.indexOf(key) : key; at = -1;", "j = at; at = -1;"]] }],
+  ["a reading that outlives its chart", [{}, "markets", kept], { [HELP]: [["      if (i === null) read(node, null);\n      if (!P || !cross) return null;\n", "      if (!P || !cross) return null;\n      if (i === null) read(node, null);\n"]] }],
   ["a crosshair one session late", [{}, "markets", crosshair], { [VIEWS]: [["c = pct(i), text = (days ? F.day(when[i]) : F.time(when[i]))", "c = pct(i), text = (days ? F.day(when[Math.max(0, i - 1)]) : F.time(when[i]))"]] }],
 ];
 for (const [name, held, patch, extra] of PLANTS) ok((await judged(held, patch, extra)).length > 0, "PLANTED WRONG BUILD caught: " + name);
