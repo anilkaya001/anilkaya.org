@@ -7,7 +7,7 @@ let checks = 0;
 const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
 const eq = (a, b, msg) => { assert.deepStrictEqual(a, b, msg); checks++; };
 
-const SIZES = [[1440, 900], [1440, 820], [1920, 1080], [2560, 1440], [1366, 650], [1280, 800], [1200, 800], [1180, 740], [1024, 768], [900, 700], [390, 844], [360, 740], [320, 568]];
+const SIZES = [[1440, 900], [1440, 820], [1920, 1080], [2560, 1440], [1366, 650], [1280, 800], [1200, 800], [1180, 740], [1024, 768], [900, 700], [390, 844], [375, 812], [360, 740], [320, 568]];
 const payloads = (q) => {
   const calls = /strategy=sc/.test(q), make = calls ? syxChain : bothChain;
   return { SYX101: make("SYX101", { spot: 100 }), SYX102: make("SYX102", { spot: 52.5, start: 30 }), SYX103: make("SYX103", { spot: 812, start: 60 }) };

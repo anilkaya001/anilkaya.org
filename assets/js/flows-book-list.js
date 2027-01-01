@@ -29,7 +29,7 @@
 
   function columns(ctx) {
     const nameCol = {
-      k: "t", t: "Position", l: true, lead: true, min: 264, w: "minmax(264px, 1.6fr)", by: (r) => r.t, first: "asc",
+      k: "t", t: "Position", l: true, lead: true, min: 248, w: "minmax(248px, 1.6fr)", by: (r) => r.t, first: "asc",
       f(n, r) {
         const w = K.watchFirst(r.watch), key = [r.key, r.t, r.what, r.when, !!ctx.logos[r.t], r.said, w && w.kind + w.day + w.by + (w.pays > 0)].join("|");
         if (n.lxN === key) return;

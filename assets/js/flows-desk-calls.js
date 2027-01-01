@@ -301,7 +301,7 @@
     h("span", { class: "dk-main" },
       h("span", { class: "dk-name" }, h("a", { class: "dk-t", href: "/flows/ticker/?t=" + encodeURIComponent(r.ticker), title: T("t-link", { t: r.ticker }) }, r.ticker),
       h("a", { class: "dk-k", href: labHref(r), "aria-label": T("lab-a", { t: r.ticker, k: kf(r.strike), w: terms.cv === "shares" ? "covered call" : "uncovered short call", e: r.expiry }) }, h("b", null, kf(r.strike)), h("span", null, "call"))),
-      h("span", { class: "dk-meta" }, F.day(r.expiry) + " · " + r.days + "d", away ? h("span", { class: "dk-away" }, " · " + away) : null),
+      h("span", { class: "dk-meta" }, F.day(r.expiry) + " · " + r.days + "d", away ? " " : null, away ? h("span", { class: "dk-away" }, "· " + away) : null),
       K.reportMark(r)),
     h("span", { class: "dk-cells" },
       sc.ok ? cellOf("dk-ratio", "Premium ÷ collateral", pcOf(sc), sc.intrC * 2 > sc.bidC ? "silent" : null, sc.intrC * 2 > sc.bidC ? T("t-pc-itm") : T("t-ratio"), centsText(sc.bidC, true) + " ÷ " + centsText(sc.m1C)) : cellOf("dk-ratio", "Premium ÷ collateral", DASH, "silent", bad),
