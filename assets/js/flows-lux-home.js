@@ -132,19 +132,21 @@
     const held = host.hxScrub;
     host.hxScrub = next;
     if (held) return;
-    let at = -1, keys = false;
+    let at = -1, keys = false, key = null;
     host.tabIndex = 0;
-    const show = (i) => {
-      const g = host.hxScrub, was = host.querySelector(".hx-cross");
+    const show = (i, quiet) => {
+      const g = host.hxScrub, was = host.querySelector(".hx-cross"), spoken = keys && !quiet;
       if (was) was.remove();
       at = i;
-      if (i < 0) { g.read(null, keys); return; }
+      key = i < 0 ? null : g.keys[i];
+      if (i < 0) { g.read(null, spoken); return; }
       const q = g.at(i), svg = svgIn(host, host.clientWidth, host.clientHeight, "");
       svg.classList.add("hx-cross");
       s("path", { class: "lx-rule-r", d: `M${Math.round(q.x) + 0.5} ${q.top}V${q.bottom}` }, svg);
       for (const p of q.dots) if (p.y !== null) point(svg, q.x, p.y, { tone: p.tone, r: 2.4, k: 0.8 });
-      g.read(q.nodes, keys);
+      g.read(q.nodes, spoken);
     };
+    host.addEventListener("lx-paint", () => { if (at >= 0) show(host.hxScrub.keys.indexOf(key), true); });
     const near = (e) => { keys = false; show(host.hxScrub.near(e.clientX - host.getBoundingClientRect().left)); };
     host.addEventListener("pointermove", near);
     host.addEventListener("pointerdown", near);
@@ -362,7 +364,7 @@
       s("tspan", { class: g.tone && g.tone !== "flat" ? "lx-tx-" + g.tone : "lx-tx-2", text: usdS(g.v) }, x);
     }
     scrub(el, {
-      n, near: nearest(xs), read: (nodes, spoken) => reading("hmHero", nodes, spoken),
+      n, keys: t.t, near: nearest(xs), read: (nodes, spoken) => reading("hmHero", nodes, spoken),
       at: (i) => ({ x: xs[i], top: 2, bottom: H - 19, dots: [{ y: Y(isNum(t.net[i])), tone }, { y: q ? qy(q[i]) : null, tone: "white" }],
         nodes: [h("time", null, F.time(t.t[i], false)), says("net", usdS(t.net[i]), toneOf(t.net[i])), q && q[i] !== null ? says("QQQ", F.px(q[i])) : null, says("calls", usdS(t.call[i])), says("puts", usdS(t.put[i]))].filter(Boolean) }),
     });
@@ -419,7 +421,7 @@
     for (const g of tag) s("text", { class: g.tone ? "lx-tx-1" : "lx-tx-3", x: rx + rw + 7, y: f1(clamp(g.y + 4, 10, H - 6)), text: g.k }, svg);
     const xs = shown.map((_, i) => x(i) + bw / 2);
     scrub(el, {
-      n, near: nearest(xs), read: (nodes, spoken) => reading("hmHero", nodes, spoken),
+      n, keys: shown.map((d) => d.d), near: nearest(xs), read: (nodes, spoken) => reading("hmHero", nodes, spoken),
       at: (i) => ({ x: xs[i], top: 2, bottom: H - 17, dots: [{ y: cy(shown[i].close), tone: "white" }],
         nodes: [h("time", null, dated(shown[i].d)), says("net", usdS(shown[i].net), toneOf(shown[i].net)), shown[i].close === null ? null : says(indexName(), level(shown[i].close))].filter(Boolean) }),
     });
@@ -726,7 +728,7 @@
         if (roomyEnds) s("tspan", { class: "lx-tx-3", text: " " + F.pct(g.r.p[g.r.p.length - 1][1], 1) }, x);
       }
       const days = [...new Set(rows.flatMap((r) => r.p.map((p) => p[0])))].sort((a, b) => a - b), xs = days.map(X), on = (r, d) => { const p = r.p.find((q) => q[0] === d); return p ? p[1] : null; };
-      scrub(el, { n: days.length, near: nearest(xs), read: (nodes, spoken) => reading("hmVol", nodes, spoken),
+      scrub(el, { n: days.length, keys: days, near: nearest(xs), read: (nodes, spoken) => reading("hmVol", nodes, spoken),
         at: (i) => ({ x: xs[i], top: y0 - 4, bottom: H - 18, dots: rows.map((r) => ({ y: on(r, days[i]) === null ? null : Y(on(r, days[i])), tone: r.tone })), nodes: [h("time", null, days[i] === 365 ? "1y" : days[i] + "d"), ...rows.map((r) => says(r.t, F.pct(on(r, days[i]), 1)))] }) });
     });
     meta("hmVol", idx ? day(live.session) : day(night && night.sessionDate), idx ? late(live) : null);
@@ -820,6 +822,7 @@
     if (held) return;
     let on = null;
     host.hxLit = (t) => show(t === null ? null : host.hxAim.find((q) => q.p.t === t) || null);
+    host.addEventListener("lx-paint", () => { if (!on) return; const t = on.p.t; on = undefined; show(host.hxAim.find((q) => q.p.t === t) || null); });
     const show = (q) => {
       if (q === on) return;
       on = q;

@@ -106,6 +106,32 @@ async function tide(page, t, v) {
   t(await page.locator("#mkTide .mk-read").count() === 0, "Escape gives the title back");
 }
 
+async function held(page, t) {
+  await page.locator("#mkTide .mk-plot").focus();
+  await page.keyboard.press("End");
+  for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowLeft");
+  const seen = () => page.evaluate(() => [[...document.querySelectorAll("#mkTide .mk-plot .mk-xh")].filter((g) => g.style.display !== "none").length, (document.querySelector("#mkTide .mk-read") || {}).textContent || ""]);
+  const was = await seen();
+  await page.evaluate(() => { const h = document.querySelector("#mkTide .mk-plot"); h.querySelector("svg").dataset.old = "1"; const box = [h.clientWidth - 3, h.clientHeight - 3]; h.style.flex = "none"; h.style.width = box[0] + "px"; h.style.height = box[1] + "px"; });
+  await page.waitForFunction(() => !document.querySelector("#mkTide .mk-plot svg[data-old]"), null, { timeout: 8000 }).catch(() => null);
+  const now = await seen();
+  t(was[0] === 1 && Boolean(was[1]) && now[0] === 1 && now[1] === was[1], "a redraw keeps the crosshair and its words", [was, now]);
+  const read = () => page.evaluate(() => (document.querySelector("#mkTide .mk-read") || {}).textContent || "");
+  const narrow = async (w) => {
+    await page.evaluate((w) => { const h = document.querySelector("#mkTide .mk-year"); h.querySelector("svg").dataset.old = "1"; const tall = h.clientHeight; h.style.flex = "none"; h.style.height = tall + "px"; h.style.width = w + "px"; }, w);
+    await page.waitForFunction(() => !document.querySelector("#mkTide .mk-year svg[data-old]"), null, { timeout: 8000 }).catch(() => null);
+  };
+  await narrow(430);
+  await page.locator("#mkTide .mk-year").focus();
+  await page.keyboard.press("End");
+  for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowLeft");
+  const day = await read(), shown = await page.locator("#mkTide .mk-year svg").getAttribute("aria-label");
+  await narrow(424);
+  const after = await read();
+  t(Boolean(day) && after === day, "a redraw keeps the crosshair on its day when the window shifts", [day, after, shown]);
+  await page.evaluate(() => { const h = document.querySelector("#mkTide .mk-year"); h.style.flex = h.style.width = h.style.height = ""; });
+}
+
 async function books(page, t) {
   const rows = await tableOf(page, "mkBooksB"), zero = END(W.live.breadth.dte.zero.net);
   t(rows[0].name === "Whole market" && close(rows[0].cells.net, END(T.tide.net)) && close((rows.find((r) => r.name === "0DTE") || { cells: {} }).cells.net || "", zero), "each book ends at its own tide", rows.map((r) => [r.name, r.cells.net]));
@@ -141,6 +167,20 @@ async function volatility(page, t) {
   t((await tableOf(page, "mkDearB"))[0].name === big[big.length - 1].t && /cheapest/.test(await titleOf(page, "Dear")), "the other side is one press away");
   const term = await tableOf(page, "mkTermB");
   t(term.map((r) => r.name).join() === "SPY,QQQ,IWM,DIA" && term[0].cells.iv === "13.5%", "the index curves carry their live 30-day level", term.map((r) => [r.name, r.cells.iv]));
+}
+
+async function scattered(page, t) {
+  await page.locator("#mkVol .mk-plot").focus();
+  await page.keyboard.press("Home");
+  for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowRight");
+  const seen = () => page.evaluate(() => [[...document.querySelectorAll("#mkVol .mk-plot .mk-xh")].filter((g) => g.style.display !== "none").length, (document.querySelector("#mkVol .mk-read") || {}).textContent || ""]);
+  const was = await seen();
+  await page.evaluate(() => { const h = document.querySelector("#mkVol .mk-plot"); h.querySelector("svg").dataset.old = "1"; const tall = h.clientHeight; h.style.flex = "none"; h.style.height = tall + "px"; h.style.width = (h.clientWidth - 5) + "px"; });
+  await page.waitForFunction(() => !document.querySelector("#mkVol .mk-plot svg[data-old]"), null, { timeout: 8000 }).catch(() => null);
+  const now = await seen();
+  t(was[0] === 1 && Boolean(was[1]) && now[0] === 1 && now[1] === was[1], "a redraw keeps the name being read and its ring", [was, now]);
+  await page.evaluate(() => { const h = document.querySelector("#mkVol .mk-plot"); h.style.flex = ""; h.style.height = ""; h.style.width = ""; });
+  await page.keyboard.press("Escape");
 }
 
 async function flow(page, t) {
@@ -296,11 +336,11 @@ const STEPS = [
   { id: "tablet", o: { size: "tablet" }, steps: [each("tablet")] },
   { id: "phone", o: { size: "phone" }, steps: [each("phone")] },
   { id: "floor", o: {}, steps: [read, floor, measured, async (page) => { await page.locator("#mkFloorS .ui-seg button", { hasText: /^Premium$/ }).click(); }, flagged, opened] },
-  { id: "tide", hash: "#view=tide", view: "tide", o: {}, steps: [tide, books, shares, backed] },
+  { id: "tide", hash: "#view=tide", view: "tide", o: {}, steps: [tide, held, books, shares, backed] },
   { id: "sectors", hash: "#view=sectors", view: "sectors", o: {}, steps: [sectors] },
   { id: "roomy", o: { size: "wide" }, steps: [roomy] },
   { id: "refitted", hash: "#view=sectors", view: "sectors", o: { size: "tablet" }, steps: [refitted] },
-  { id: "volatility", hash: "#view=volatility", view: "volatility", o: {}, steps: [volatility, scale] },
+  { id: "volatility", hash: "#view=volatility", view: "volatility", o: {}, steps: [volatility, scattered, scale] },
   ...["wide", "phone"].map((size) => ({ id: "scale-" + size, hash: "#view=volatility", view: "volatility", o: { size }, steps: [scale] })),
   { id: "flow", hash: "#view=flow", view: "flow", o: {}, steps: [flow] },
   { id: "phone-floor", o: { size: "phone" }, steps: [read, floor, based] },
@@ -326,6 +366,8 @@ async function run(job, patch) {
 }
 
 const A = "/assets/js/flows-market", PLANTED = [
+  ["a redraw that drops the crosshair", A + ".js", "if (j < 0) clear(); else showAt(j);", "", "#view=tide", "tide", [held], /keeps the crosshair/],
+  ["a redraw that keeps the place, not the day", A + ".js", [["host.mkKey = o.keys[i];", "host.mkKey = i;"], ["const j = o.keys.indexOf(had); if (j < 0) clear(); else showAt(j);", "showAt(Math.min(had, o.xs.length - 1));"]], null, "#view=tide", "tide", [held], /on its day/],
   ["a floor that is never attached", A + "-floor.js", "    body.append(plot, side);\n", "", "", "floor", [floor], /the floor is drawn/],
   ["flagged and session premium the same", A + "-floor.js", "model3 = make(S.basis);", 'model3 = make("session");', "", "floor", [flagged], /how much was flagged/],
   ["a class that keeps its names to itself", A + "-floor.js", "S.sel = S.sel === r.id ? null : r.id; S.chose = true; refresh(); return true; },\n      peek", "S.chose = true; refresh(); return true; },\n      peek", "", "floor", [flagged, opened], /shows its names/],
@@ -335,6 +377,7 @@ const A = "/assets/js/flows-market", PLANTED = [
   ["a crosshair three readings late", A + "-tide.js", "const q = pts[i], w = P[i]", "const q = pts[Math.max(0, i - 3)], w = P[i]", "#view=tide", "tide", [tide], /arrow keys read/],
   ["a figure against the pane's edge", A + "-tide.js", "const wide = W >= 560, gut = wide ? 117 : 92, x1 = W - gut, foot = 22", "const wide = W >= 560, gut = wide ? 74 : 60, x1 = W - gut, foot = 22", "#view=tide", "tide", [tide], /clear of the pane's edge/],
   ["the dearest list upside down", A + "-vol.js", "(side ? a.ratio - b.ratio : b.ratio - a.ratio)", "(side ? b.ratio - a.ratio : a.ratio - b.ratio)", "#view=volatility", "volatility", [volatility], /dearest name leads/],
+  ["a redraw that drops the name being read", A + "-vol.js", "if (host.mkHeld) show(pos.has(host.mkHeld) ? pos.get(host.mkHeld).r : null);", "", "#view=volatility", "volatility", [scattered], /keeps the name being read/],
   ["windows without their minute", A + "-flow.js", "(r.at ? F.time(r.at, false) : null)", "(r.at ? F.time(Date.parse(r.at) + 36e5, false) : null)", "#view=flow", "flow", [flow], /premium and their minute/],
   ["a report counted without the live session", A + "-vol.js", "if (night || day !== aged) {", "if (night) {", "#view=volatility", "volatility", [either("volatility", true)], /whichever read lands last/, () => ({ size: "wide", hold: turns(true), wait: false })],
   ["a focus ring cut at the foot of a list", "/assets/css/flows-lux-market.css", ".mk-more:focus-visible { outline-offset: -2px; }", ".mk-more:focus-visible { outline-offset: 2px; }", "#view=flow", "flow", [laws], /ring is drawn whole/],
@@ -364,7 +407,7 @@ try {
   let caught = 0;
   for (const [name, file, from, to, hash, view, steps, want, o] of PLANTED) {
     if (ONLY && !ONLY.test("planted " + name)) continue;
-    const { settle, ...rest } = (typeof o === "function" ? o() : o) || {}, own = settle ? [async (page) => page.waitForTimeout(settle), ...steps] : steps, bad = await run({ hash, view, steps: own, o: rest }, { [file]: [[from, to]] });
+    const { settle, ...rest } = (typeof o === "function" ? o() : o) || {}, own = settle ? [async (page) => page.waitForTimeout(settle), ...steps] : steps, bad = await run({ hash, view, steps: own, o: rest }, { [file]: Array.isArray(from) ? from : [[from, to]] });
     if (ONLY) console.log((bad.some((x) => want.test(x)) ? "caught " : "MISSED ") + name + "\n  " + bad.join("\n  "));
     else assert.ok(bad.some((x) => want.test(x)), "PLANTED WRONG BUILD NOT CAUGHT: " + name + " \u2014 " + JSON.stringify(bad));
     caught++;

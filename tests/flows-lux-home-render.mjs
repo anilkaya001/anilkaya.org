@@ -234,7 +234,66 @@ try {
     await w.context.close();
     return bad;
   };
+  const redrawnOf = async (patch) => {
+    const w = await openLuxHome(browser, WORLD, { ...DESK, patch }), { page } = w, bad = [];
+    await drawn(page);
+    await settled(page);
+    const again = async (sel) => {
+      await page.evaluate((q) => { const h = document.querySelector(q); h.querySelector("svg").dataset.old = "1"; const box = [h.clientWidth - 3, h.clientHeight - 3]; h.style.flex = "none"; h.style.width = box[0] + "px"; h.style.height = box[1] + "px"; }, sel);
+      await page.waitForFunction((q) => !document.querySelector(q + " svg[data-old]"), sel);
+    };
+    await page.focus("#hmTide");
+    await page.keyboard.press("End");
+    await page.keyboard.press("ArrowLeft");
+    const read = () => page.evaluate(() => ({ cross: document.querySelectorAll("#hmTide .hx-cross").length, said: document.getElementById("hmHeroR").textContent, live: document.getElementById("hmHeroR").getAttribute("aria-live") }));
+    const was = await read();
+    await again("#hmTide");
+    const now = await read();
+    if (was.cross !== 1 || !was.said) bad.push("no crosshair to keep " + JSON.stringify(was));
+    if (now.cross !== 1 || now.said !== was.said) bad.push("a redraw loses the crosshair " + JSON.stringify(now));
+    if (now.live !== "off") bad.push("a redraw reads the value out again");
+    const narrow = async (sel, px) => {
+      await page.evaluate(([q, w]) => { const h = document.querySelector(q); h.querySelector("svg").dataset.old = "1"; const tall = h.clientHeight; h.style.flex = "none"; h.style.height = tall + "px"; h.style.width = w + "px"; }, [sel, px]);
+      await page.waitForFunction((q) => !document.querySelector(q + " svg[data-old]"), sel);
+    };
+    const dayRead = () => page.evaluate(() => [document.querySelectorAll("#hmTideD .hx-cross").length, document.getElementById("hmHeroR").textContent]);
+    if (!await page.locator("#hmTideD svg").isVisible()) await page.locator("#hmTideSeg button", { hasText: "Daily" }).click();
+    await page.waitForSelector("#hmTideD svg");
+    await narrow("#hmTideD", 430);
+    await page.focus("#hmTideD");
+    for (const k of ["End", "ArrowLeft", "ArrowLeft", "ArrowLeft"]) await page.keyboard.press(k);
+    const day = await dayRead();
+    await narrow("#hmTideD", 424);
+    const moved = await dayRead();
+    if (day[0] !== 1 || !day[1]) bad.push("no day to keep " + JSON.stringify(day));
+    if (moved[0] !== 1 || moved[1] !== day[1]) bad.push("a redraw puts the crosshair on another day " + JSON.stringify([day, moved]));
+    await page.keyboard.press("Home");
+    await narrow("#hmTideD", 380);
+    const left = await dayRead();
+    if (left[0] !== 0 || left[1]) bad.push("a day that has left the chart is still read " + JSON.stringify(left));
+    const spot = await page.evaluate(() => { const g = document.querySelector("#hmChgB svg > g circle:last-of-type").getBoundingClientRect(); return [g.left + g.width / 2, g.top + g.height / 2]; });
+    await page.mouse.move(...spot);
+    const aimed = () => page.evaluate(() => [document.querySelectorAll("#hmChgB .hx-cross").length, Boolean(document.querySelector("#hmChgB .hx-field[data-on]")), (document.getElementById("hmChgR") || {}).textContent || ""]);
+    const held = await aimed();
+    await again("#hmChgB .hx-field");
+    const still = await aimed();
+    if (held[0] !== 1 || !held[1]) bad.push("no name to keep " + JSON.stringify(held));
+    if (JSON.stringify(still) !== JSON.stringify(held)) bad.push("a redraw drops the name under the pointer " + JSON.stringify([held, still]));
+    bad.push(...w.errors);
+    await w.context.close();
+    return bad;
+  };
   if (on("linked")) {
+    eq(await redrawnOf(), [], "A REDRAW KEEPS WHAT THE READER IS READING: the crosshair and its words, and the name under the pointer, said once");
+    for (const [title, edits, want] of [
+      ["a redraw that drops the crosshair", [["host.addEventListener(\"lx-paint\", () => { if (at >= 0) show(host.hxScrub.keys.indexOf(key), true); });", ""]], /loses the crosshair/],
+      ["a redraw that reads the value out again", [["show(host.hxScrub.keys.indexOf(key), true)", "show(host.hxScrub.keys.indexOf(key))"]], /reads the value out again/],
+      ["a redraw that keeps the place, not the day", [["key = i < 0 ? null : g.keys[i];", "key = i < 0 ? null : i;"], ["show(host.hxScrub.keys.indexOf(key), true)", "show(Math.min(key, host.hxScrub.n - 1), true)"]], /another day/],
+      ["a redraw that forgets the name under the pointer", [["host.addEventListener(\"lx-paint\", () => { if (!on) return;", "host.addEventListener(\"lx-paint\", () => { if (on) return;"]], /drops the name/],
+    ]) {
+      const bad = await redrawnOf({ [PAINT]: edits });
+      ok(bad.some((q) => want.test(q)), `PLANTED WRONG BUILD FAILS: ${title} (${bad.slice(0, 2).join(" | ") || "nothing found"})`);
+    }
     eq(await linkedOf(), [], "A NAME POINTED AT IN ONE PANE IS LIT IN EVERY OTHER, by the pointer and by the keyboard, and goes out with it");
     for (const [title, edits, want] of [
       ["a light that stays on", [['st.addEventListener("pointerleave", () => light(null));', ""]], /stays lit/],
@@ -435,4 +494,4 @@ try {
 } finally {
   await browser.close();
 }
-console.log(PART ? `\u2713 flows-lux-home-render, part ${PART[1]} of ${PART[2]}: ${checks} assertions: ${PARTS[Number(PART[1]) - 1].join(", ")}` : `\u2713 flows-lux-home-render: ${checks} assertions: every figure on Home against its payload on a Monday that mixes live reads with ${FRI}'s boards (${MON}), the sheets, the readings, loading, failed and unwritten pages, the market brief at eight sizes, twelve sizes under the design's audit and names linked across the panes and thirty-nine planted wrong builds`);
+console.log(PART ? `\u2713 flows-lux-home-render, part ${PART[1]} of ${PART[2]}: ${checks} assertions: ${PARTS[Number(PART[1]) - 1].join(", ")}` : `\u2713 flows-lux-home-render: ${checks} assertions: every figure on Home against its payload on a Monday that mixes live reads with ${FRI}'s boards (${MON}), the sheets, the readings, loading, failed and unwritten pages, the market brief at eight sizes, twelve sizes under the design's audit and names linked across the panes, a redraw that keeps what is being read and forty-two planted wrong builds`);

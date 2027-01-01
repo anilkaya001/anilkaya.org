@@ -342,7 +342,7 @@
       let row = 0;
       wrap.addEventListener("pointermove", (e) => { row = rowAt(e.clientY - wrap.getBoundingClientRect().top); }, true);
       B.scrub(wrap, {
-        label: "Filing days, " + F.day(W.from) + " to " + F.day(W.to) + ". Arrow keys read each day.", count: () => S.flows.days.length,
+        label: "Filing days, " + F.day(W.from) + " to " + F.day(W.to) + ". Arrow keys read each day.", keys: () => S.flows.days, count: () => S.flows.days.length,
         near: (x) => { const c = col(); return c ? Math.floor((x - c.x) / c.w * S.flows.days.length) : null; },
         at(i) {
           const c = col();

@@ -147,6 +147,7 @@
       const rc = s("circle", { r: 7, fill: "none", stroke: hot("white"), "stroke-width": 1.2 }, ring), hair = s("path", { class: "mk-xl", d: "" }, ring), tag = s("text", { class: "lx-tx-1" }, ring);
       mark = (t) => {
         const p = t ? pos.get(t) : null;
+        host.mkHeld = p ? t : null;
         ring.style.display = p ? "" : "none";
         if (!p) return null;
         rc.setAttribute("cx", f1(p.x)); rc.setAttribute("cy", f1(p.y)); rc.setAttribute("r", f1(p.rad + 4));
@@ -178,6 +179,7 @@
         e.preventDefault();
         show(order[i < 0 ? order.length - 1 : Math.max(0, Math.min(order.length - 1, to))], true);
       }, on);
+      if (host.mkHeld) show(pos.has(host.mkHeld) ? pos.get(host.mkHeld).r : null);
     });
     return { mark: (t) => mark(t) };
   }
@@ -204,7 +206,7 @@
       for (const t of tags) s("text", { class: t.lead ? "lx-tx-1" : "lx-tx-2", x: x1 + 12, y: f1(t.y + 4), text: t.t }, svg);
       const days = [...new Set(cs.flatMap((c) => c.pts.map((p) => p[0])).filter((d) => d <= 400))].sort((p, q) => p - q);
       const read = (c, d) => { let i = 0; while (i < c.pts.length - 1 && c.pts[i + 1][0] <= d) i++; const p = c.pts[i], q = c.pts[i + 1]; if (!p || p[0] > d) return null; return q && d > p[0] ? p[1] + (q[1] - p[1]) * (Math.log(d) - Math.log(p[0])) / (Math.log(q[0]) - Math.log(p[0])) : p[0] === d || !q ? p[1] : null; };
-      K.trace(el, svg, { id: "Term", label: "Implied volatility by days to expiry.", xs: days.map(x), top, bottom: base,
+      K.trace(el, svg, { id: "Term", label: "Implied volatility by days to expiry.", xs: days.map(x), keys: days, top, bottom: base,
         at(i) { const d = days[i], vs = cs.map((c) => ({ c, v: read(c, d) })).filter((q) => q.v !== null); return { parts: [K.pair("", times(d, "day"))].concat(vs.map((q) => K.pair(q.c.t, pct(q.v, 1)))), dots: vs.map((q) => ({ x: x(d), y: y(q.v), tone: q.c.t === "SPY" ? "white" : "ice" })) }; } });
     });
   }

@@ -88,7 +88,7 @@
         g.addEventListener("click", () => o.pick(t.r.name));
       }
       const own = all.find((r) => r.name === o.on) || all[0], xs = own.mins.map(x);
-      K.trace(el, svg, { id: "Sectors", label: o.label, xs, top: yT, bottom: yB, off: () => o.cross(null),
+      K.trace(el, svg, { id: "Sectors", label: o.label, xs, keys: own.mins, top: yT, bottom: yB, off: () => o.cross(null),
         at(i) {
           const m = own.mins[i], here = all.filter((r) => !r.funds).map((r) => { let j = r.mins.length - 1; while (j > 0 && r.mins[j] > m) j--; return { r, v: num(r.net[j]) === null ? null : of(r, r.net[j]) }; }).filter((q) => q.v !== null).sort((a, b) => b.v - a.v);
           o.cross(xs[i]);

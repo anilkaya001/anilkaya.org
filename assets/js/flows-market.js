@@ -256,6 +256,7 @@
   };
 
   function trace(host, svg, o) {
+    const had = host.mkKey;
     if (host.mkTrace) host.mkTrace.abort();
     const ctl = new AbortController(), on = { signal: ctl.signal };
     host.mkTrace = ctl;
@@ -266,10 +267,11 @@
     host.setAttribute("aria-roledescription", "chart");
     host.setAttribute("aria-label", o.label + " Use the arrow keys to read values.");
     let at = -1, frame = 0;
-    const clear = () => { at = -1; g.style.display = "none"; kit.read(o.id, null); if (o.off) o.off(); };
+    const clear = () => { at = -1; host.mkKey = null; g.style.display = "none"; kit.read(o.id, null); if (o.off) o.off(); };
     const showAt = (i, aloud) => {
       if (i < 0 || i >= o.xs.length) return;
       at = i;
+      host.mkKey = o.keys[i];
       const r = o.at(i);
       if (!r) return;
       g.style.display = "";
@@ -295,6 +297,7 @@
       e.preventDefault();
       showAt(to, true);
     }, on);
+    if (had !== undefined && had !== null) { const j = o.keys.indexOf(had); if (j < 0) clear(); else showAt(j); }
   }
 
   const tabs = [...document.querySelectorAll("#mkTabs [role=tab]")], stage = $("mkStage");
