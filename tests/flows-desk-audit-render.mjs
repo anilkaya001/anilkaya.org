@@ -93,13 +93,19 @@ try {
       await page.close();
       return { first, second, title };
     };
-    const good = await probe(null);
+    const on = (iso, plant = null) => async (p) => { await p.clock.setFixedTime(new Date(iso)); if (plant) await plant(p); };
+    const THEN = "2026-09-30T09:00:00Z", NEXT_YEAR = "2027-01-04T09:00:00Z";
+    const good = await probe(on(THEN));
     ok(/SYX101 is shown from the copy kept at Sep 29 18:00 TRT: the rate limit refused a fresh read, so Refresh returns the same copy until it lifts\./.test(good.first), "A KEPT COPY SERVED BECAUSE THE LIMITER REFUSED says so, with the copy's own read time in TRT: " + good.first.slice(0, 200));
     ok(!/Refresh requotes it/.test(good.first) && /older than this desk will call a price/.test(good.first), "and no longer promises that Refresh requotes it");
     ok(/kept copy/.test(good.title), "the chip says it too: " + good.title);
     ok(!/kept at/.test(good.second) && !/rate limit refused/.test(good.second), "the notice clears when a fresh copy arrives");
-    const bad = await probe(serve(DESK, [['const kept = res.headers.get("X-Fresh-State") === "stale" ? String(res.headers.get("X-Fresh-Reason") || "") : null;', "const kept = null;"]]));
+    const bad = await probe(on(THEN, serve(DESK, [['const kept = res.headers.get("X-Fresh-State") === "stale" ? String(res.headers.get("X-Fresh-Reason") || "") : null;', "const kept = null;"]])));
     ok(!/kept at/.test(bad.first), "PLANTED WRONG BUILD IS CAUGHT: a desk that ignores the header shows only the age");
+    const later = await probe(on(NEXT_YEAR));
+    ok(/kept at 2026-09-29 18:00 TRT:/.test(later.first), "ONCE THE YEAR HAS CHANGED the kept copy's time names its year: " + later.first.slice(0, 160));
+    const yearless = await probe(on(NEXT_YEAR, serve("assets/js/flows-ui.js", [["a.slice(0, 4) === b.slice(0, 4)", "true"]])));
+    ok(/kept at Sep 29 18:00 TRT:/.test(yearless.first), "PLANTED WRONG BUILD IS CAUGHT: a stamp that drops the year reads as this year's");
   }
 
   {
