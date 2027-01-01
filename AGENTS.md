@@ -5,7 +5,7 @@ One Cloudflare Worker serves **Flows** (`/flows/`, an options terminal for membe
 ## How to work
 
 1. **Brief.** `node scripts/dev/brief.mjs` says what is live, what `main` holds, what is due and what comes next. Bring `origin/main` in before you read code: a checkout can be days old.
-2. **One piece.** Take the first open piece of `docs/work.json` and carry it until a reader has it. One at a time, by yourself: no workflows, no sub-agents.
+2. **One piece.** Take the first open piece of `docs/work.json` and carry it until a reader has it. One at a time. Workflows and sub-agents only when the owner asks or turns ultracode on.
 3. **Aim.** Before the first edit, say what a reader will get and which check will prove it.
 4. **Find, then read.** `node scripts/dev/where.mjs <file or words>` says what a file does and which suites hold it. Read the part you need, not the file.
 5. **Build** the smallest whole thing, on a branch cut from `origin/main`.

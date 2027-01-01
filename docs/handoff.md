@@ -4,6 +4,7 @@ The state of the work is `docs/work.json`. The long hand-off up to release 2.86.
 
 ## The owner's direction, newest first
 
+- **2027-01-01.** Workflows are on again, so ultracode can be used. An agent starts one only when asked, or with ultracode on.
 - **2026-12-23.** This harness: few tokens, one piece at a time, never workflows. Everything that is left goes live, step by step.
 - **2026-12-22.** The whole site in the design of Flows, and every idea in it can be played. The mark without its box. The Lab's courses developed to the frontier.
 - **2026-12-21.** The overhaul: a competitor to the established options terminals that sets the standard. State of the art in modelling, pictures and quality control; all the data in Flows; the phone just as good; the deepest AI; one seamless design.

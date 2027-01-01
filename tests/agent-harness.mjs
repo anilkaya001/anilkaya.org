@@ -39,7 +39,7 @@ async function hold(name, file, judge, real, edits) {
 
 const SIZES = { "AGENTS.md": [70, 5600], "CLAUDE.md": [20, 1600], "docs/handoff.md": [60, 6000], "docs/harness.md": [60, 6000], "docs/work.json": [80, 9000] };
 const SMALL = { ".claude/rules/": [30, 2200], ".claude/skills/": [60, 4200] };
-const MUST = ["no workflows", "`docs/work.json`", "\"the feed\"", "14 words", "30,000 neurons", "`claude/wip/<branch>`", "`SYA101`", "No comments in any source file", "push to `main`"];
+const MUST = ["only when the owner asks or turns ultracode on","`docs/work.json`", "\"the feed\"", "14 words", "30,000 neurons", "`claude/wip/<branch>`", "`SYA101`", "No comments in any source file", "push to `main`"];
 const PATHLIKE = /^[\w.@-]+(?:\/[\w.@-]+)*\/?$/;
 const FILE = /\.(?:md|m?js|css|html|json|toml|sql|ya?ml|py)$/;
 
@@ -96,7 +96,7 @@ export function settingsProblems(text, files) {
   const out = [];
   let s;
   try { s = JSON.parse(text); } catch { return ["the settings are not JSON"]; }
-  if (s.disableWorkflows !== true) out.push("workflows are not turned off");
+  if (s.disableWorkflows === true) out.push("workflows are turned off, against the owner's decision");
   if (!(s.bashOutputMaxChars >= 8000 && s.bashOutputMaxChars <= 16000)) out.push("a command's output is not capped between 8,000 and 16,000 characters");
   const commands = (event) => ((s.hooks || {})[event] || []).flatMap((h) => h.hooks.map((x) => ({ matcher: h.matcher || "", ...x })));
   if (!commands("SessionStart").some((h) => h.command.includes("scripts/dev/brief.mjs") && h.command.includes("--hook"))) out.push("no brief is printed at the start");
@@ -123,7 +123,7 @@ for (const [label, wrong] of [
   ["a document that is gone", other("AGENTS.md", (t) => t.replace("`docs/harness.md`", "`docs/harnesses.md`"))],
   ["a tool that is gone", other("AGENTS.md", (t) => t.replace("`node scripts/dev/brief.mjs`", "`node scripts/dev/brief-me.mjs`"))],
   ["a folder that is gone", other("AGENTS.md", (t) => t.replace("`assets/css/pages/`", "`assets/css/page/`"))],
-  ["workflows allowed again", other("AGENTS.md", (t) => t.replace("no workflows", "workflows are allowed"))],
+  ["workflows started unasked", other("AGENTS.md", (t) => t.replace("only when the owner asks or turns ultracode on", "whenever they would help"))],
   ["a release written into the rules", other("AGENTS.md", (t) => t.replace("## Never", "Newest release: 2.86.0.\n\n## Never"))],
   ["a rule that loads everywhere", other(".claude/rules/worker.md", (t) => t.replace(/^---[\s\S]*?---\n/, ""))],
   ["a rule for files that are gone", other(".claude/rules/worker.md", (t) => t.replace("\"server/**\"", "\"serving/**\""))],
@@ -133,9 +133,9 @@ for (const [label, wrong] of [
 ]) some(textProblems(wrong), label);
 
 const settings = disk(".claude/settings.json");
-none(settingsProblems(settings, tracked), "the settings turn workflows off, cap output, print the brief and stand the guard before commands");
+none(settingsProblems(settings, tracked), "the settings leave workflows on, cap output, print the brief and stand the guard before commands");
 for (const [label, from, to] of [
-  ["workflows on", "\"disableWorkflows\": true", "\"disableWorkflows\": false"],
+  ["workflows turned off", "\"bashOutputMaxChars\"", "\"disableWorkflows\": true, \"bashOutputMaxChars\""],
   ["no cap", "\"bashOutputMaxChars\": 12000", "\"bashOutputMaxChars\": 128000"],
   ["no brief", "scripts/dev/brief.mjs", "scripts/dev/briefs.mjs"],
   ["a guard that never sees a command", "Bash|Read", "Write"],
