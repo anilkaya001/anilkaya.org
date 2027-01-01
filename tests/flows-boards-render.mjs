@@ -305,6 +305,27 @@ const whoseTab = async (page, t, v) => {
   t((await now()).join() === was.join(), "a turn to the reader's list keeps the picture it leaves until that list is known", [was, await now()]);
   await owned(page, t, v);
 };
+const drawnOnce = async (page, t, v) => {
+  await page.waitForFunction(() => document.getElementById("bdStatus").textContent !== "", null, { timeout: 20000 });
+  await page.evaluate(() => {
+    const body = document.getElementById("bdBody"), seen = (window.__orders = []);
+    const read = () => { const k = [...body.querySelectorAll(".bd-strips .lx-tb .lx-tk")].map((n) => n.textContent).join(); if (k && seen[seen.length - 1] !== k) seen.push(k); };
+    new MutationObserver(read).observe(body, { childList: true, subtree: true, characterData: true });
+    read();
+  });
+  await page.waitForTimeout(1600);
+  v.gate.go();
+  await settle(page);
+  await page.waitForTimeout(500);
+  const orders = await page.evaluate(() => window.__orders), moved = (await shifts(page)).filter((q) => q[0] >= 0.0005 && /lx-tr/.test(q[1]));
+  t(orders.length === 1, "the names are drawn once, in the order they keep", orders);
+  t(moved.length === 0, "no name moves when its path lands", moved);
+};
+const pathsNever = async (page, t) => {
+  await page.waitForFunction((n) => document.querySelectorAll("#bdBody .bd-strips .lx-tb .lx-tk").length === n, LIST.length, { timeout: 15000 }).catch(() => null);
+  const own = await page.evaluate(() => [...document.querySelectorAll("#bdBody .bd-strips .lx-tb .lx-tk")].map((n) => n.textContent).sort().join());
+  t(own === LIST.slice().sort().join(), "the names still stand when their paths never come", own);
+};
 const FIRST = new Map(), either = (id, back) => async (page, t, v) => {
   const order = await v.gate.release(page);
   await settle(page);
@@ -332,6 +353,8 @@ const FAILS = { on: true }, mine = { over: { "me/state": mineState(LIST) } }, ST
   { id: "mine-one", path: "/flows/watch/", o: { over: { "me/state": mineState(["SYA101"]) } }, steps: [single, laws()] },
   { id: "mine-one-phone", path: "/flows/watch/", o: { over: { "me/state": mineState(["SYA101"]) }, size: "phone" }, steps: [single, laws()] },
   { id: "mine-ready", path: "/flows/watch/", o: { fail: /^me\// }, steps: [alone] },
+  ...["desk", "phone"].map((size) => ({ id: "mine-paths-late-" + size, path: "/flows/watch/", o: () => ({ ...mine, size, hold: gate(/^lk\?k=strips/), wait: false }), steps: [drawnOnce] })),
+  { id: "mine-paths-never", path: "/flows/watch/", o: { ...mine, hold: /^lk\?k=strips:series/, wait: false }, steps: [pathsNever] },
   { id: "mine-first", path: "/flows/watch/", o: () => ({ ...mine, hold: boardsFirst(), wait: false, patch: { "/assets/js/flows-boards.js": [["HOLD_MS = 1200", "HOLD_MS = 12000"]] } }), steps: [whose] },
   { id: "mine-turn", path: "/flows/long/", o: () => ({ ...mine, hold: gate(/^me\//), patch: { "/assets/js/flows-boards.js": [["HOLD_MS = 1200", "HOLD_MS = 12000"]] } }), steps: [whoseTab] },
   { id: "arrival", ...later("/flows/long/") },
@@ -377,6 +400,8 @@ const PLANTED = [
   ["a turn that draws a ready list first", B, 'S.view !== "watch" || S.told || !document.getElementById("fxMember")', "true", "/flows/long/", [whoseTab], /keeps the picture it leaves/, () => ({ ...mine, hold: gate(/^me\//) })],
   ["a waiting list taller than the names it will hold", "/assets/css/flows-lux-board.css", "var(--names, 9) * 146px + 28px", "var(--names, 9) * 146px + 260px", "/flows/watch/", [arrived], /keeps its places/, () => ({ ...mine, size: "phone", hold: gate(/^(?!me\/)/), wait: false })],
   ["a focus ring cut by the list's edge", "/assets/css/flows-lux-board.css", ".bd-body .lx-ts:focus-visible { outline-offset: 0; }", ".bd-body .lx-ts:focus-visible { outline-offset: 2px; }", "/flows/long/", [laws()], /ring is drawn whole/],
+  ["names drawn before the paths they are sorted by", B, "const keyless = few() && !unsorted", "const keyless = false && !unsorted", "/flows/watch/", [drawnOnce], /drawn once/, () => ({ ...mine, hold: gate(/^lk\?k=strips/), wait: false })],
+  ["names held forever for paths that never come", B, "if (keyless && !sorting) sorting = setTimeout(", "if (keyless && !sorting) sorting = 1 || setTimeout(", "/flows/watch/", [pathsNever], /still stand/, { ...mine, hold: /^lk\?k=strips:series/, wait: false }],
   ["a failed page with no way back", B, 'h("button", { type: "button", class: "lx-btn", onclick: () => { for (const k of Object.keys(FEEDS)) { D[k] = undefined; take(k); } silent(); } }, "Try again")', "", "/flows/long/", [quiet("The boards could not be read.", true)], /asked for again/, { fail: /^(board|scoretrack)/, wait: false }],
 ];
 

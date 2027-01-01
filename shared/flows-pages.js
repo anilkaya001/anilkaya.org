@@ -1,4 +1,4 @@
-export const ASSET_VERSION = "576";
+export const ASSET_VERSION = "577";
 
 import { RELEASE } from "./flows-release.js";
 import { toolPlates } from "./flows-about-art.js";

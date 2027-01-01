@@ -27,6 +27,7 @@ The state of the work is `docs/work.json`. The long hand-off up to release 2.86.
 | Old stages of the Lab keep their place and points for ever. | Progress is stored by place. |
 | Work is landed squashed; the history of old copies is not pushed. | Some old commits held stored figures. |
 | A saved workflow is one pass that reads and judges. It never fixes and never starts another round. | A finding is a piece with its own check, and a run that ends can be paid for. |
+| A list waits up to four seconds for the order it is sorted by. | Rows that move after they appear read as broken. |
 
 ## How unfinished work is kept
 

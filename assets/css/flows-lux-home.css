@@ -338,11 +338,11 @@
 @media (min-width: 2000px) and (min-height: 1100px) {
   .flows-body[data-lux="1"] .hm-stage[data-bento] { --hx-row: 26px; }
   .flows-body[data-lux="1"] .hx-strip { padding-bottom: 12px; }
-  .flows-body[data-lux="1"] .hx-m { grid-template: "k v" 18px "p p" minmax(0, 1fr) "x c" 16px / minmax(0, 1fr) auto; gap: 4px 10px; padding: 0 16px; }
+  .flows-body[data-lux="1"] .hx-m { grid-template: "k v" 18px "p p" minmax(0, 1fr) "x c" 16px / minmax(0, 1fr) auto; gap: 4px 10px; padding: 0 12px; }
   .flows-body[data-lux="1"] .hx-m:first-child { padding-left: 14px; }
   .flows-body[data-lux="1"] .hx-m-k { font: var(--lx-f-body); }
   .flows-body[data-lux="1"] .hx-m-v { font: var(--lx-f-s); }
-  .flows-body[data-lux="1"] .hx-m-x { grid-area: x; display: flex; gap: 10px; min-width: 0; overflow: hidden; color: var(--label-3); }
+  .flows-body[data-lux="1"] .hx-m-x { grid-area: x; display: flex; flex-wrap: wrap; gap: 0 10px; height: 16px; min-width: 0; overflow: hidden; color: var(--label-3); }
   .flows-body[data-lux="1"] .hx-m-x b { color: var(--label-2); font-weight: 400; }
   .flows-body[data-lux="1"] .hx > .ui-mod-h { height: 40px; padding: 12px 16px 8px; }
   .flows-body[data-lux="1"] .hx-b { padding: 0 16px 12px; }
