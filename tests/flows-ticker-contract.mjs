@@ -2504,7 +2504,7 @@ try {
       const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
       const errors = [];
       page.on("pageerror", (e) => errors.push(String(e)));
-      await mount(page, extra.card || lite, { neuron: { status: "unavailable" }, cardX: { status: "absent" }, hist: { status: "absent", why: "not-covered" }, tape, headers: { tape: headers }, now, at });
+      await mount(page, extra.card || lite, { neuron: { status: "unavailable" }, cardX: extra.cardX || { status: "absent" }, hist: { status: "absent", why: "not-covered" }, tape, headers: { tape: headers }, now, at, delay: extra.delay, patch: extra.patch });
       return { page, errors };
     };
 
@@ -2586,23 +2586,81 @@ try {
         if (await page.evaluate((t) => !!document.querySelector(`#m-flow .ft-view[data-view="${t}"]`), l.t)) { picked = l.t; break; }
       }
       ok(picked && picked !== start, `VIEW KEPT: the reader moves the Flow module off its default view (${start} → ${picked})`);
-      await page.evaluate(() => { const b = document.querySelector("#m-flow .ui-seg-i[aria-selected=true]"); b.focus(); document.getElementById("m-flow").dataset.old = "1"; });
-      await page.waitForFunction(() => { const m = document.getElementById("m-flow"); return m && !m.dataset.old; }, null, { timeout: 15000 });
+      const before = await page.evaluate(() => {
+        const m = document.getElementById("m-flow"), b = m.querySelector(".ui-seg-i[aria-selected=true]"), n = m.querySelector('[data-metric="flow-net"] .ui-metric-n');
+        b.focus();
+        m.dataset.old = "1";
+        m.querySelector(".ft-view").dataset.old = "1";
+        window.__held = new Set(m.querySelector(".ft-view").getAnimations({ subtree: true }));
+        return n.dataset.value || n.textContent;
+      });
+      await page.waitForFunction((was) => { const n = document.querySelector('#m-flow [data-metric="flow-net"] .ui-metric-n'); return n && (n.dataset.value || n.textContent) !== was; }, before, { timeout: 15000 });
       const got = await page.evaluate(() => {
         const m = document.getElementById("m-flow");
         const view = m.querySelector(".ft-view");
         const sel = m.querySelector(".ui-seg-i[aria-selected=true]");
-        const running = view ? view.getAnimations({ subtree: true }).filter((a) => { const t = a.effect && a.effect.getComputedTiming(); return t && Number.isFinite(t.endTime); }).length : -1;
-        return { view: view && view.dataset.view, still: !!(view && view.classList.contains("is-still")), sel: sel && sel.textContent.trim(),
+        const running = view ? view.getAnimations({ subtree: true }).filter((a) => { const t = a.effect && a.effect.getComputedTiming(); return t && Number.isFinite(t.endTime) && (a.playState === "running" || !window.__held.has(a)); }).length : -1;
+        return { same: m.dataset.old === "1", viewSame: !!(view && view.dataset.old === "1"), view: view && view.dataset.view, sel: sel && sel.textContent.trim(),
           focus: document.activeElement === sel, running };
       });
-      ok(calls.length >= 2, `the stale tape was read again and the module rebuilt from the new read (${calls.length} reads)`);
+      ok(calls.length >= 2, `the stale tape was read again and the module took the new read (${calls.length} reads)`);
+      ok(got.same, "a tape refresh patches the Flow module in place, so nothing on it is rebuilt");
+      ok(got.viewSame, "and the reader's view, which does not show the tape, is not redrawn");
       eq(got.view, picked, `a tape refresh keeps the view the reader chose (data-view ${got.view}), where it used to fall back to ${start}`);
       eq(got.sel, picked, "and the segmented control still marks that view");
-      ok(got.focus, "focus returns to the segmented control the reader was on, instead of falling to the page body");
-      ok(got.still, "the rebuilt view is marked still");
+      ok(got.focus, "focus stays on the segmented control the reader was on, instead of falling to the page body");
       eq(got.running, 0, "so no chart in it replays its entrance on the refresh");
       eq(errors.length, 0, `and the refresh throws nothing (${errors.join("; ")})`);
+      await page.close();
+    }
+    {
+      const refreshed = async (patch) => {
+        const tape = (n) => {
+          const body = tapeOf(session, n === 1 ? "18:00" : "20:00", at + (n - 1) * 5000);
+          body.ticker = full.ticker;
+          return { body, headers: verdict(n === 1 ? "stale" : "closed", n === 1 ? "missed-close" : "session-final") };
+        };
+        const { page, errors } = await open(tape, undefined, { card: clone(full), patch });
+        await page.waitForSelector('#m-flow .ft-view[data-view="Session"] path', { timeout: 10000 });
+        const read = () => page.evaluate(() => {
+          const m = document.getElementById("m-flow"), view = m.querySelector('.ft-view[data-view="Session"]'), n = m.querySelector('[data-metric="flow-net"] .ui-metric-n');
+          return { net: n.dataset.value || n.textContent, drawn: [...view.querySelectorAll("path")].map((p) => p.getAttribute("d")).join(" "), kept: view.dataset.old === "1" };
+        });
+        const first = await read();
+        await page.evaluate(() => { document.querySelector('#m-flow .ft-view[data-view="Session"]').dataset.old = "1"; });
+        await page.waitForFunction((was) => { const n = document.querySelector('#m-flow [data-metric="flow-net"] .ui-metric-n'); return n && (n.dataset.value || n.textContent) !== was; }, first.net, { timeout: 15000 });
+        const second = await read();
+        await page.close();
+        return { first, second, errors };
+      };
+      const real = await refreshed();
+      ok(real.second.kept && real.first.drawn.length > 0 && real.second.drawn !== real.first.drawn, "VIEW KEPT: the session path the reader is on is drawn again, in place, from the new read");
+      eq(real.errors.length, 0, `and drawing it throws nothing (${real.errors.join("; ")})`);
+      for (const [why, from, to] of [
+        ["a refresh that leaves the session view alone", 'vw.refresh("Session");', ""],
+        ["a refresh that reads the new path and never draws it", "handle.set(p.draw, false); return p.legend;", "return p.legend;"],
+      ]) {
+        const r = await refreshed({ "flows-ticker.js": [[from, to]] });
+        ok(r.second.kept && r.second.drawn === r.first.drawn, `the planted build "${why}" leaves the old path under the new figures`);
+      }
+    }
+    {
+      const card = clone(full);
+      let release;
+      const held = new Promise((r) => { release = r; });
+      const { page, errors } = await open(tapeOf(session, "20:00"), verdict("closed", "session-final"), { card, cardX: cardXOf(card.ticker), delay: { "card-x": () => held } });
+      await page.waitForSelector("#m-flow .ft-view", { timeout: 10000 });
+      await page.evaluate(() => { document.getElementById("m-flow").dataset.old = "1"; });
+      release();
+      await page.waitForFunction(() => { const m = document.getElementById("m-flow"); return m && !m.dataset.old; }, null, { timeout: 15000 });
+      const got = await page.evaluate(() => {
+        const view = document.querySelector("#m-flow .ft-view");
+        const running = view ? view.getAnimations({ subtree: true }).filter((a) => { const t = a.effect && a.effect.getComputedTiming(); return t && Number.isFinite(t.endTime); }).length : -1;
+        return { still: !!(view && view.classList.contains("is-still")), running };
+      });
+      ok(got.still, "a module rebuilt by data that lands later marks its view still");
+      eq(got.running, 0, "so no chart in it replays its entrance");
+      eq(errors.length, 0, `and the late data throws nothing (${errors.join("; ")})`);
       await page.close();
     }
     {

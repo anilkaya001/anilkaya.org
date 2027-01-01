@@ -31,12 +31,20 @@
 
   const calm = window.matchMedia ? matchMedia("(prefers-reduced-motion: reduce)") : { matches: true };
   const PANE = ".ui-card, .hm-kpi, .ftg-card, .ft-gchart, .ft-rail, .mk-hero, .mc-hero, .bd-hero";
+  const LIT = new WeakMap(), LIT_ID = new Map(), ENTRY_MS = 700, HAND_MS = 1500;
+  let hand = -Infinity;
+  for (const kind of ["click", "keydown"]) window.addEventListener(kind, () => { hand = performance.now(); }, true);
   function land(host) {
     if (calm.matches) return;
+    const pane = host.closest(PANE), now = performance.now();
+    const seen = pane && pane.id ? LIT_ID : LIT, key = pane && (pane.id || pane), since = pane ? seen.get(key) : undefined;
+    if (host.closest("[data-still]")) { if (pane && since === undefined) seen.set(key, -Infinity); return; }
+    if (since !== undefined && now - since > ENTRY_MS && now - hand > HAND_MS) return;
     host.classList.add("is-new");
-    setTimeout(() => host.classList.remove("is-new"), 700);
-    const pane = host.closest(PANE);
-    if (pane && !pane.dataset.lit) pane.dataset.lit = "1";
+    setTimeout(() => host.classList.remove("is-new"), ENTRY_MS);
+    if (!pane || since !== undefined) return;
+    seen.set(key, now);
+    if (!pane.dataset.lit) pane.dataset.lit = "1";
   }
 
   const STAGES = new WeakMap();
@@ -56,10 +64,12 @@
     const ask = () => { if (!raf) raf = requestAnimationFrame(go); };
     if (window.ResizeObserver) new ResizeObserver(() => { if (Math.floor(host.clientWidth) !== W || Math.floor(host.clientHeight) !== H) ask(); }).observe(host);
     go();
-    const own = { redraw: ask, set(next) { paint = next; go(); } };
+    const own = { redraw: ask, set(next) { paint = next; go(); }, now: go };
     STAGES.set(host, own);
     return own;
   }
+
+  const settle = (root) => { for (const el of root.querySelectorAll("*")) { const held = STAGES.get(el); if (held) held.now(); } };
 
   const svgIn = (host, W, H, label) => s("svg", {
     class: "lx-svg", width: W, height: H, viewBox: `0 0 ${W} ${H}`,
@@ -527,7 +537,7 @@
     });
   }
 
-  const lux = Object.freeze({ stage, svgIn, pathOf, smooth, runs, halo, beam, point, fade, clip, nextId, sheet, canvasIn, light, fig, rule, rugBins, shareBelow, median, facts, spark, spectrum, emission, fam, unpack, judged, measured, toldAt, pathFrom, readAt, splitOf, afterShare, litTone, split, toneOf, hue, hot, ink, rgba, clamp, f1, f3 });
+  const lux = Object.freeze({ stage, settle, svgIn, pathOf, smooth, runs, halo, beam, point, fade, clip, nextId, sheet, canvasIn, light, fig, rule, rugBins, shareBelow, median, facts, spark, spectrum, emission, fam, unpack, judged, measured, toldAt, pathFrom, readAt, splitOf, afterShare, litTone, split, toneOf, hue, hot, ink, rgba, clamp, f1, f3 });
   window.FlowsUI = Object.freeze(Object.assign({}, UI, { lux }));
 
   if (document.getElementById("fxSky")) {

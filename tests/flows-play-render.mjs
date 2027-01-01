@@ -402,6 +402,8 @@ const STEPS = {
     const keys = async (k) => { await w.page.keyboard.press(k); await w.page.waitForFunction(() => document.querySelector(".mn-text").scrollTop > 0, null, { timeout: 4000 }).catch(() => null); return w.page.evaluate(() => ({ top: document.querySelector(".mn-text").scrollTop, scene: window.FlowsUI.minute.state().scene, laid: document.querySelector(".mn").dataset.laid || null, open: !document.querySelector(".mn-text").hidden, inside: document.querySelector(".mn-text").contains(document.activeElement) })); };
     await w.page.setViewportSize({ width: 1000, height: 560 });
     await w.page.waitForTimeout(260);
+    await w.page.waitForFunction(() => { const t = document.querySelector(".mn-text"); return innerHeight === 560 && t.scrollHeight > t.clientHeight; }, null, { polling: 50 });
+    await w.page.screenshot({ clip: { x: 0, y: 0, width: 1, height: 1 } });
     const down = await keys("ArrowDown"), right = await keys("ArrowRight");
     t(down.inside && down.open && down.top > 0 && down.laid === null && right.scene === "odds", "in the text the arrows move the text and nothing behind it: " + JSON.stringify([down, right]));
     await w.page.click(".mn-b.is-text");

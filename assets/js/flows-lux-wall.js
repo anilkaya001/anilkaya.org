@@ -215,7 +215,7 @@
   const held = { u: null, with: new Map() };
   const screen = () => held.u || (held.u = get("/api/flows/universe"));
   const seat = (t) => screen().then((u) => seatOf(u, t));
-  const panel = (d) => h("article", { class: "ftg-card lw-card", "aria-label": d.title }, h("div", { class: "ftg-ch" }, h("h3", null, d.title), h("span", { class: "ftg-sub" }, d.sub)), h("div", { class: "lw-list", role: "list" }, d.body));
+  const panel = (d) => h("article", { class: "ftg-card lw-card", id: "lw-" + d.title.toLowerCase().replace(/\W+/g, "-"), "aria-label": d.title }, h("div", { class: "ftg-ch" }, h("h3", null, d.title), h("span", { class: "ftg-sub" }, d.sub)), h("div", { class: "lw-list", role: "list" }, d.body));
 
   function measures(d) {
     return panel({ ...d, body: d.rows.map((r) => {

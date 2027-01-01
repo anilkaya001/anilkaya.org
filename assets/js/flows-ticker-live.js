@@ -314,6 +314,7 @@
   }
 
   function patchFlow(kit) {
+    if (window.FlowsUI.luxName) { kit.paintCards(); return; }
     const st = kit.st, el = kit.grid.querySelector('.ftg-card[data-card="flow"]');
     const c = liveFlow(G.model.cards(st.card, st.x).find((x) => x.id === "flow"), S.nf);
     if (!el || !c) return;

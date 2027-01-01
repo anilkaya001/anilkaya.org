@@ -4271,7 +4271,7 @@ The optical bench, the one design of Flows, a layer over design 2: data is light
 | `assets/css/flows-lux-wall.css` |  | flows-design2-render, flows-field-render, flows-field-render-b, flows-field-render-c, flows-field-render-d, flows-field-render-e and 23 more |
 | `assets/css/flows-lux.css` |  | ci-affected, flows-design2-render, flows-field-render, flows-field-render-b, flows-field-render-c, flows-field-render-d and 27 more |
 | `assets/js/flows-lux-macro.js` |  | flows-bench, flows-define, flows-design2-render, flows-focus-ring-sweep, flows-home-bento-render, flows-layout-sweep and 10 more |
-| `assets/js/flows-lux.js` |  | flows-boards, flows-define, flows-design2-render, flows-focus-ring-sweep, flows-home-bento-render, flows-judge-client and 18 more |
+| `assets/js/flows-lux.js` |  | flows-boards, flows-define, flows-design2-render, flows-focus-ring-sweep, flows-glance-live-render, flows-home-bento-render and 19 more |
 | `scripts/build-flows-lux.mjs` | `scripts/build-flows-lux.mjs#LUX_OUT`, `scripts/build-flows-lux.mjs#LUX_PREFIX`, `scripts/build-flows-lux.mjs#SPILL_REACH`, `scripts/build-flows-lux.mjs#SPILL_STOPS`, `scripts/build-flows-lux.mjs#buildLux`, `scripts/build-flows-lux.mjs#spillCss` |  |
 | `tests/flows-stillness.mjs` |  | flows-stillness |
 

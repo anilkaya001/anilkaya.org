@@ -336,6 +336,7 @@ async function battery(browser, served = {}) {
     want(added.row.fd === 2 && lf.chip === "FDA" && lf.title === FDA_OVERLAP && lf.label.includes("an FDA window overlapping its life") && (await detailText(page)).includes(FDA_OVERLAP), "fda");
     want(added.row.z === null && added.row.ivp === null && fb["Distance"] === "—" && fb["IV vs 30-day"] === "—" && fb["IV percentile"] === "—" && ["Distance", "IV vs 30-day", "IV percentile"].every((k) => why.includes(k)), "norms");
   } else want(false, "norms");
+  await page.evaluate(() => { const el = document.getElementById("wfDetail").firstElementChild; if (el) el.dataset.kept = "1"; });
 
   want(!(await page.$("#wfFreeze")), "freeze");
   await page.hover("#wfList", { timeout: 6000 }).catch(() => want(false, "freeze"));
@@ -350,6 +351,7 @@ async function battery(browser, served = {}) {
   await page.waitForTimeout(300);
   v = await read(page);
   want(v.rows[0] && v.rows[0].id === "late-2" && !v.held, "freeze");
+  want(await page.evaluate(() => { const el = document.getElementById("wfDetail").firstElementChild; return !!el && el.dataset.kept === "1"; }), "still");
   const cf2 = await fdaChip(page, "late-2");
   want(held.row && held.row.fd === 0 && cf2.row && cf2.chip === null && !/FDA/.test(cf2.label), "fda");
   try { await page.focus(`#wfList .wf-rb[data-id="late-2"]`, { timeout: 2500 }); await page.keyboard.press("ArrowDown"); } catch { want(false, "keys"); }
@@ -411,6 +413,7 @@ const PLANTS = [
   { id: "strong-line-moved", why: "filters", t: [["  const STRONG_AT = 70;", "  const STRONG_AT = 75;"]] },
   { id: "weights-not-rescaled", why: "segments", t: [["points: v === null || !(wsum > 0) ? null : (w * v) / wsum };", "points: v === null || !(wsum > 0) ? null : (w * v) / 100 };"]] },
   { id: "rows-past-the-panel", why: "fit", t: [["const room = Math.max(1, Math.floor((list.clientHeight + 0.5) / rowHeight(list, \"--wf-row\", 40)));", "const room = Math.max(1, Math.ceil(list.clientHeight / rowHeight(list, \"--wf-row\", 40)) + 1);"]] },
+  { id: "detail-rebuilt-on-every-delta", why: "still", t: [["    const key = \"p\" + JSON.stringify(", "    const key = \"p\" + Math.random() + JSON.stringify("]] },
   { id: "freeze-ignored", why: "freeze", t: [["    if (on && !S.held) { S.held = S.data; S.arrived = 0; }", "    if (false) { S.held = S.data; S.arrived = 0; }"]] },
   { id: "arrivals-unmarked", why: "arrival", t: [["        S.born.set(r.id, at);\n", ""]] },
   { id: "lag-reversed", why: "lag", t: [["S.lag.push(change.at - r.ts);", "S.lag.push(r.ts - change.at);"]] },
