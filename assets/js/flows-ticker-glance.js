@@ -1308,8 +1308,8 @@
     for (const el of grid.querySelectorAll(".ftg-card")) fitCard(el);
   }
 
-  function cardEl(c, own) {
-    const id = "ftgc-" + c.id + "-" + ++uid;
+  function cardEl(c, own, kept) {
+    const id = kept || "ftgc-" + c.id + "-" + ++uid;
     const LX = UI.luxName && UI.luxName.card(c, own);
     const body = LX ? LX.body : cardChart(c);
     const footParts = c.foot;
@@ -1328,6 +1328,33 @@
     el.addEventListener("focus", on);
     el.addEventListener("blur", off);
     return el;
+  }
+
+  const DRAWN = new WeakMap();
+  const inputsOf = (c, own) => [JSON.stringify(c), own.card, own.x.cardX];
+  const holds = (el, inputs) => { const was = DRAWN.get(el); return Boolean(was) && was.every((v, i) => v === inputs[i]); };
+  function redraw(el, c, own) {
+    const next = cardEl(c, own, el.id);
+    el.dataset.still = "1";
+    if (next.dataset.missing) el.dataset.missing = next.dataset.missing; else delete el.dataset.missing;
+    el.replaceChildren(...next.childNodes);
+  }
+  function keep(grid, list, own) {
+    const want = new Set(list.map((c) => c.id)), held = new Map(), made = new Set(), drawn = [];
+    for (const el of [...grid.children]) if (want.has(el.dataset.card) && !held.has(el.dataset.card)) held.set(el.dataset.card, el); else el.remove();
+    let at = grid.firstChild;
+    for (const c of list) {
+      const inputs = inputsOf(c, own);
+      let el = held.get(c.id);
+      held.delete(c.id);
+      if (!el) { el = cardEl(c, own); made.add(el); }
+      else if (!holds(el, inputs)) { redraw(el, c, own); drawn.push(el); }
+      DRAWN.set(el, inputs);
+      if (el === at) { at = at.nextSibling; continue; }
+      if (!made.has(el)) { el.dataset.still = "1"; delete el.dataset.lit; }
+      grid.insertBefore(el, at);
+    }
+    return { made, drawn };
   }
 
   function mount(card, hosts, opts) {
@@ -1530,16 +1557,17 @@
       if (st.dead || !cardsHost) return;
       const LN = UI.luxName, own = { card: st.card, x: st.x }, list = LN ? LN.deck(cards(st.card, st.x), st.card, st.x, matchMedia("(min-width: 2000px) and (min-height: 1100px)").matches ? 8 : 6) : cards(st.card, st.x);
       if (LN) grid.style.setProperty("--n", String(list.length));
-      grid.replaceChildren(...list.map((c) => cardEl(c, own)));
+      const { drawn } = keep(grid, list, own);
       if (WIDE && !LN) grid.querySelectorAll(".ftg-card").forEach((el, i) => {
         const box = el.querySelector(".ftg-cb"), svg = box && box.querySelector("svg");
         if (!svg) return;
         const w = Math.max(CARD_W, Math.floor(box.clientWidth)), t = box.hasAttribute("data-tall") ? Math.min(CARD_TALL, Math.max(CARD_H, Math.floor(box.clientHeight) - 2)) : CARD_H;
-        if (w !== CARD_W || t !== CARD_H) box.replaceChildren(cardChart(list[i], w, t));
+        if (w + "x" + t !== (box.dataset.size || CARD_W + "x" + CARD_H)) { box.dataset.size = w + "x" + t; box.replaceChildren(cardChart(list[i], w, t)); }
       });
       apply();
       fitCards(grid);
       if (st.hook) st.hook.cards();
+      if (UI.lux) for (const el of drawn) UI.lux.settle(el);
     };
     const paintAll = () => { paintChart(); paintCards(); };
     setClaims();

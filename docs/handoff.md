@@ -29,6 +29,7 @@ The state of the work is `docs/work.json`. The long hand-off up to release 2.86.
 | A saved workflow is one pass that reads and judges. It never fixes and never starts another round. | A finding is a piece with its own check, and a run that ends can be paid for. |
 | A list waits up to four seconds for the order it is sorted by. | Rows that move after they appear read as broken. |
 | A sheet or a font that every page loads runs every suite on a pull request. | One new font face cut four pages that no selected suite opened. |
+| A pane enters once. Only a reader's click or key makes a new picture enter again. | Entrances replayed by new data read as jitter. |
 
 ## How unfinished work is kept
 

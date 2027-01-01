@@ -1722,7 +1722,15 @@
     };
     const seg = list.length > 1 ? UI.segmented(label, list.map((v) => ({ label: v.label })), (i) => { PICKED.set(label, list[i].label); show(i, true); }, cur) : null;
     const go = (label) => { const i = list.findIndex((v) => v.label === label && v.st.state === "ok"); if (i >= 0 && i !== cur) { if (seg) seg.pick(i); show(i, true); } };
-    return { seg, box, leg, go, start: () => show(cur), views: list };
+    const refresh = (name) => { const v = list[cur]; if (v && v.label === name && handle && v.redraw) relegend(leg, v.redraw(handle)); };
+    return { seg, box, leg, go, start: () => show(cur), views: list, refresh };
+  }
+  function relegend(leg, keys) { const next = legend(keys); if (next.textContent !== leg.textContent) leg.replaceChildren(next); }
+  let FLOW = null;
+  const flowHolds = (shape) => Boolean(FLOW) && FLOW.sec.isConnected && FLOW.shape.length === shape.length && shape.every((v, i) => v === FLOW.shape[i]);
+  function flowFigures(sec, net, netSub, nd, ndSub) {
+    UI.updateMetric(sec.querySelector('[data-metric="flow-net"]'), moneyPx(net), { tone: tone(net), sub: netSub });
+    UI.updateMetric(sec.querySelector('[data-metric="flow-nd"]'), F.num(nd, true), { tone: tone(nd), sub: ndSub });
   }
 
   const moneyPx = (v) => F.money(v, true);
@@ -2077,11 +2085,16 @@
   }
 
   function pathChart(host, card, L) {
+    const p = pathParts(card, L);
+    return { handle: C.mount(host, p.draw), legend: p.legend };
+  }
+
+  function pathParts(card, L) {
     const hasP = L.p.some((v) => num(v) !== null && v !== 0);
     const mD = Math.max(...L.d.map((v) => Math.abs(num(v) || 0)), 0) || 1;
     const mP = Math.max(...L.p.map((v) => Math.abs(num(v) || 0)), 0) || 1;
     const label = card.ticker + " session path: cumulative net delta" + (L.dUnit ? " (" + L.dUnit + ")" : "") + (hasP ? " and cumulative net premium" + (L.pUnit ? " (" + L.pUnit + ")" : "") + ", each scaled to its own extreme" : "; no net premium leg, because the session carried none");
-    const handle = C.mount(host, (el, w, animate) => {
+    const draw = (el, w, animate) => {
       const H = heightFor([200, 220, 240], w);
       const left = 10, right = 10, top = 14, bot = 24;
       const n = L.d.length;
@@ -2119,8 +2132,8 @@
       C.scrub(el, svg, { xs: L.d.map((_, i) => x(i)), top, bottom: H - bot, label,
         onMove: (i) => ({ dots: [num(L.d[i]) !== null ? { x: x(i), y: yD(L.d[i]), color: "--accent" } : null, hasP && num(L.p[i]) !== null ? { x: x(i), y: yP(L.p[i]), color: "--s-orange" } : null].filter(Boolean),
           parts: [C.part(L.times[i] ? L.times[i] + L.zone : "Step " + (i + 1) + " of " + L.d.length, "k"), C.part("Δ", "k"), h("b", { "data-tone": tone(L.d[i]) }, F.num(L.d[i], true)), hasP ? C.part("Premium", "k") : null, hasP ? h("b", { "data-tone": tone(L.p[i]) }, F.money(L.p[i], true)) : null] }) });
-    });
-    return { handle, legend: [keyOf("--accent", "ln", "Delta ±" + F.num(mD)), hasP ? keyOf("--s-orange", "ln", "Premium ±" + F.money(mP)) : null, num(L.centroid) !== null ? keyOf("--label-3", "ln", "Mean minute") : null] };
+    };
+    return { draw, legend: [keyOf("--accent", "ln", "Delta ±" + F.num(mD)), hasP ? keyOf("--s-orange", "ln", "Premium ±" + F.money(mP)) : null, num(L.centroid) !== null ? keyOf("--label-3", "ln", "Mean minute") : null] };
   }
 
   function pathNotes(card, L) {
@@ -2484,10 +2497,15 @@
   function buildFlow(card) {
     const P = card.panels || {};
     const X = STATE.cardX || {};
-    const tp = tapePrem();
     const path = okOf(P.path);
-    const legs = pathLegs(card);
+    let tp = tapePrem(), legs = pathLegs(card);
     const stSession = legs && legs.d.some((v) => num(v) !== null) ? OK : panelSt(card, "path", "session flow");
+    const netOf = () => (tp ? tp.net[tp.net.length - 1] : path ? path.netPremium : null);
+    const ndOf = () => (tp && Array.isArray(tp.nd) ? tp.nd[tp.nd.length - 1] : path ? path.netDelta : null);
+    const netSub = () => (tp ? tapeSub("live", tp) : path && num(path.minutes) ? Math.round(path.minutes / 6) / 10 + "h session" : null);
+    const ndSub = () => (tp ? tapeSub("live prints", tp) : "session");
+    const shape = [card, STATE.cardX, STATE.hist, stSession.state, num(netOf()) === null, num(ndOf()) === null, !legs];
+    if (flowHolds(shape)) { FLOW.patch(); return; }
     const fe = okOf(X.flowExpiry);
     const fs = okOf(X.flowStrike);
     const ag = okOf(P.aggressor);
@@ -2497,7 +2515,7 @@
     const npOk = npY && npY.some((v) => v !== null);
     const S = spotOf(card);
     const views = [
-      { label: "Session", st: stSession, name: "Session path", draw: (host) => pathChart(host, card, legs) },
+      { label: "Session", st: stSession, name: "Session path", draw: (host) => pathChart(host, card, legs), redraw: (handle) => { const p = pathParts(card, legs); handle.set(p.draw, false); return p.legend; } },
       { label: "Tenor", st: fe ? OK : xSt(X.flowExpiry, "flow by expiry"), never: offIndex(card, X.flowExpiry), name: "Premium by expiry", draw: (host) => {
         const rows = fe.rows.filter((r) => isoOk(r.e));
         return { handle: C.diverging(host, { x: rows.map((r) => r.e), values: rows.map((r) => r.np), height: [200, 220, 240], format: moneyPx, label: card.ticker + " net premium by expiry",
@@ -2532,8 +2550,7 @@
     ];
     const vw = viewer("Flow view", views);
     const st = vwSt(vw);
-    const net = tp ? tp.net[tp.net.length - 1] : path ? path.netPremium : null;
-    const nd = tp && Array.isArray(tp.nd) ? tp.nd[tp.nd.length - 1] : path ? path.netDelta : null;
+    const net = netOf(), nd = ndOf();
     const nope = okOf(X.nope);
     const agNet = ag && Array.isArray(ag.bars) ? ag.bars.reduce((a, b) => a + (num(b.net) || 0), 0) : null;
     const al = okOf(X.alerts);
@@ -2551,10 +2568,10 @@
         body: ml ? h("div", { class: "ft-meters" }, meter("Credit", ml.creditShare, "--s-purple"), meter("Open", ml.openingShare, "--s-blue"), h("div", { class: "ui-tags" }, ml.byStrategy.slice(0, 2).map((b) => tag(String(b.s).replace(/_/g, " "))))) : null }),
     ].filter(Boolean);
     const tiles = tileList.length ? h("div", { class: "ui-tiles ft-tiles" }, tileList) : null;
-    mod({ id: "m-flow", title: "Flow", span: [12, 6], st, seg: vw.seg, views: vw.views, index: 7, body: [
+    const sec = mod({ id: "m-flow", title: "Flow", span: [12, 6], st, seg: vw.seg, views: vw.views, index: 7, body: [
       mets([
-        metric("Net premium", moneyPx(net), { tone: tone(net), sub: tp ? tapeSub("live", tp) : path && num(path.minutes) ? Math.round(path.minutes / 6) / 10 + "h session" : null, state: num(net) === null ? stSession : null }),
-        metric("Net delta", F.num(nd, true), { tone: tone(nd), sub: tp ? tapeSub("live prints", tp) : "session", state: num(nd) === null ? stSession : null }),
+        metric("Net premium", moneyPx(net), { id: "flow-net", tone: tone(net), sub: netSub(), state: num(net) === null ? stSession : null }),
+        metric("Net delta", F.num(nd, true), { id: "flow-nd", tone: tone(nd), sub: ndSub(), state: num(nd) === null ? stSession : null }),
         offIndex(card, X.nope) ? null : metric("NOPE", nope ? F.pct(nope.close, 1, true) : DASH, { tone: nope ? tone(nope.close) : null, sub: nope && num(nope.z) !== null ? "z " + F.signed(nope.z, 1) : nope ? "no history" : null, state: nope ? null : xSt(X.nope, "NOPE read") }),
         metric("Aggressor", F.num(agNet, true), { tone: tone(agNet), sub: agNet === null ? null : agNet < 0 ? "to puts" : "to calls", state: agNet === null ? panelSt(card, "aggressor", "aggressor ladder") : null }),
       ], { min: 96 }), vw.box, vw.leg, tiles],
@@ -2568,6 +2585,12 @@
           { title: "Days", lines: [npY ? "Net premium per session over the year from the feed's options-volume history; a dot is a session with no reading, not a zero." : pt ? pt.unit : reasonOf(panelSt(card, "premiumTrack", "premium history"))] }],
       }) });
     vw.start();
+    FLOW = { sec, shape, patch: () => {
+      tp = tapePrem();
+      legs = pathLegs(card);
+      flowFigures(sec, netOf(), netSub(), ndOf(), ndSub());
+      vw.refresh("Session");
+    } };
   }
 
   function buildPositioning(card) {
@@ -3124,14 +3147,24 @@
   }
 
   function buildLiteFlow(card) {
-    const L = pathLegs(card);
+    let L = pathLegs(card);
     if (!L || !L.d.some((v) => num(v) !== null)) return;
+    const shape = [card];
+    if (flowHolds(shape)) { FLOW.patch(); return; }
     const view = h("div", { class: "ft-view" }), leg = h("div", { class: "ft-leg-row" });
-    const p = L.p[L.p.length - 1], d = L.d[L.d.length - 1], tp = tapePrem();
-    mod({ id: "m-flow", title: "Flow", span: [12, 6], index: 7, body: [mets([metric("Net premium", moneyPx(p), { tone: tone(p), sub: tapeSub("live", tp) }), metric("Net delta", F.num(d, true), { tone: tone(d), sub: tapeSub("live prints", tp) })], { min: 96 }), h("div", { class: "ft-cbox" }, view), leg],
+    const last = (list) => list[list.length - 1];
+    const tp = tapePrem();
+    const sec = mod({ id: "m-flow", title: "Flow", span: [12, 6], index: 7, body: [mets([metric("Net premium", moneyPx(last(L.p)), { id: "flow-net", tone: tone(last(L.p)), sub: tapeSub("live", tp) }), metric("Net delta", F.num(last(L.d), true), { id: "flow-nd", tone: tone(last(L.d)), sub: tapeSub("live prints", tp) })], { min: 96 }), h("div", { class: "ft-cbox" }, view), leg],
       info: () => ({ title: "Flow", lead: "Session prints for " + card.ticker + ".", sections: [{ title: "Session", lines: pathNotes(card, L) }] }) });
     const r = pathChart(view, card, L);
     if (r.legend) leg.append(legend(r.legend));
+    FLOW = { sec, shape, patch: () => {
+      L = pathLegs(card);
+      const now = tapePrem(), q = pathParts(card, L);
+      flowFigures(sec, last(L.p), tapeSub("live", now), last(L.d), tapeSub("live prints", now));
+      r.handle.set(q.draw, false);
+      relegend(leg, q.legend);
+    } };
   }
 
   const walled = () => Boolean(UI.luxName && document.querySelector('i[data-defer="wall"]'));

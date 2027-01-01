@@ -45,9 +45,11 @@ const SRC = {
   glance: fs.readFileSync(path.join(ROOT, "assets/js/flows-ticker-glance.js"), "utf8"),
   ticker: fs.readFileSync(path.join(ROOT, "assets/js/flows-ticker.js"), "utf8"),
   live: fs.readFileSync(path.join(ROOT, "assets/js/flows-ticker-live.js"), "utf8"),
+  lux: fs.readFileSync(path.join(ROOT, "assets/js/flows-lux.js"), "utf8"),
 };
-const SERVED = { "/assets/js/flows-ticker-glance.js": "glance", "/assets/js/flows-ticker.js": "ticker", "/assets/js/flows-ticker-live.js": "live" };
+const SERVED = { "/assets/js/flows-ticker-glance.js": "glance", "/assets/js/flows-ticker.js": "ticker", "/assets/js/flows-ticker-live.js": "live", "/assets/js/flows-lux.js": "lux" };
 const HTML = PAGES.tickerPage({ username: "test" });
+const DESIGN = PAGES.railNav(PAGES.designShell(PAGES.tickerPage({ username: "test", scenes: true, privateLens: true, research: true, design: true, bars: true }), true), { draw: true }, "ticker");
 
 const pxRow = (t, qt, v) => [t, qt, ...FIELDS.map((f) => (f in v ? v[f] : null))];
 
@@ -134,7 +136,7 @@ async function open(browser, vp, o = {}) {
       return route.fulfill({ contentType: "application/json", headers: { "X-Server-Now": String(R.now) }, body: JSON.stringify(body) });
     }
     if (u.pathname.startsWith("/api/rt/")) return route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: { code: "rt_off" } }) });
-    if (u.pathname.startsWith("/flows/ticker")) return route.fulfill({ contentType: "text/html; charset=utf-8", body: HTML });
+    if (u.pathname.startsWith("/flows/ticker")) return route.fulfill({ contentType: "text/html; charset=utf-8", body: o.design ? DESIGN : HTML });
     return route.fulfill({ status: 404, body: "" });
   });
   await page.routeWebSocket(/\/api\/rt\/ws/, (ws) => {
@@ -545,6 +547,84 @@ async function closedLook(vp, label) {
 await closedLook({ width: 1440, height: 820 }, "1440");
 await closedLook({ width: 390, height: 844 }, "390");
 
+
+async function still(browser, o = {}) {
+  const { ctx, page, R } = await open(browser, { width: 1440, height: 900 }, { ...o, design: true });
+  await page.waitForFunction(() => document.querySelectorAll(".ftg-card").length >= 6 && document.querySelector('#m-flow [data-metric="flow-net"]'), null, { timeout: 25000 }).catch(() => {});
+  await R.adv(4000, 1000);
+  await page.evaluate(() => {
+    window.__anim = 0;
+    window.__blank = 0;
+    document.addEventListener("animationstart", (e) => { if (/^lx-(focus|land)$/.test(e.animationName)) window.__anim++; }, true);
+    new MutationObserver(() => { for (const p of document.querySelectorAll(".ftg-card .lx-cardplot")) if (!p.childElementCount) window.__blank++; }).observe(document.getElementById("ftGlanceCards"), { childList: true, subtree: true });
+    window.__kept = { cards: [...document.querySelectorAll(".ftg-card")], flow: document.getElementById("m-flow") };
+    for (const id of ["zPane", "zStill"]) {
+      const pane = document.createElement("section");
+      pane.id = id;
+      pane.className = "ui-card";
+      if (id === "zStill") pane.dataset.still = "1";
+      document.querySelector(".flows-main").append(pane);
+    }
+  });
+  const read = () => page.evaluate(() => {
+    const cards = [...document.querySelectorAll(".ftg-card")], net = document.querySelector('#m-flow [data-metric="flow-net"] .ui-metric-n');
+    return {
+      anim: window.__anim, blank: window.__blank,
+      cards: cards.length >= 6 && cards.length === window.__kept.cards.length && cards.every((c, i) => c === window.__kept.cards[i]),
+      flow: document.getElementById("m-flow") === window.__kept.flow,
+      net: net ? net.dataset.value || net.textContent : null,
+      said: (document.querySelector('.ftg-card[data-card="flow"] .ftg-f') || {}).textContent || null,
+    };
+  });
+  const first = await read(), seen = [];
+  for (const points of [R.tape, R.tape + 6]) {
+    const calls = R.tapeCalls;
+    R.tape = points;
+    for (let i = 0; i < 12 && R.tapeCalls === calls; i++) await R.adv(10000, 10000);
+    await R.adv(1500, 500);
+    seen.push({ fetched: R.tapeCalls > calls, ...(await read()) });
+  }
+  const draws = (id) => page.evaluate((id) => {
+    const host = document.createElement("div");
+    host.style.cssText = "width:120px;height:40px";
+    document.getElementById(id).append(host);
+    window.FlowsUI.lux.stage(host, () => {});
+    return host.classList.contains("is-new");
+  }, id);
+  const entered = await draws("zPane"), marked = await draws("zStill");
+  await R.adv(3000, 1000);
+  const later = await draws("zPane");
+  await page.evaluate(() => document.getElementById("zPane").click());
+  const handed = await draws("zPane");
+  await R.adv(3000, 1000);
+  await page.evaluate(() => {
+    const old = document.getElementById("zPane"), next = old.cloneNode(false);
+    old.replaceWith(next);
+  });
+  const remade = await draws("zPane");
+  const [same, moved] = seen;
+  const out = {
+    cardsKept: same.cards && moved.cards,
+    flowKept: same.flow && moved.flow,
+    noReplay: same.anim === 0 && moved.anim === 0,
+    painted: same.blank === 0 && moved.blank === 0,
+    figures: same.fetched && moved.fetched && first.net !== null && same.net === first.net && moved.net !== first.net && first.said !== null && moved.said !== first.said,
+    entryFirst: entered === true,
+    entryStill: marked === false,
+    entryLater: later === false,
+    entryHand: handed === true,
+    entryReplaced: remade === false,
+    errors: R.errors.length === 0,
+  };
+  await shot(page, "still-1440");
+  await ctx.close();
+  return { ...out, why: JSON.stringify({ first, seen, entered, marked, later, handed, remade, errors: R.errors }) };
+}
+{
+  const r = await still(browser);
+  for (const [k, v] of Object.entries(r)) if (k !== "why") ok(v === true, `new data moves only what changed: ${k} (${r.why})`);
+}
+
 if (!process.env.LIVE_BASE_ONLY) {
   const MUTANTS = [
     ["the chunk ignores the live quote", { live: (s) => s.replace("      S.live = n.live;\n", "      S.live = null;\n") }, ["liveLayer", "dotMoved", "dotY", "labelFollows"]],
@@ -567,6 +647,22 @@ if (!process.env.LIVE_BASE_ONLY) {
     ["a quote that is not live is still drawn", { live: (s) => s.replace('if (st !== "live") return', 'if (st === "never") return') }, ["staleDraws", "staleSays"]],
     ["the intraday path spreads the session over a whole day", { live: (s) => s.replace("clamp((a - o) / SESSION_MIN, 0, 1)", "clamp((a - o) / 1440, 0, 1)") }, ["slotGeom"]],
   ];
+  const STILL = [
+    ["every glance card is rebuilt on each read", { glance: (s) => s.replace("const { drawn } = keep(grid, list, own);", "grid.replaceChildren(...list.map((c) => cardEl(c, own))); const drawn = [];") }, ["cardsKept", "noReplay"]],
+    ["a redrawn card waits a frame for its picture", { glance: (s) => s.replace("if (UI.lux) for (const el of drawn) UI.lux.settle(el);", "") }, ["painted"]],
+    ["the flow module is rebuilt on each read", { ticker: (s) => s.replace("const flowHolds = (shape) => Boolean(FLOW)", "const flowHolds = (shape) => false && Boolean(FLOW)") }, ["flowKept"]],
+    ["a pane enters again for every new picture", { lux: (s) => s.replace("if (since !== undefined && now - since > ENTRY_MS && now - hand > HAND_MS) return;", "") }, ["entryLater"]],
+    ["the reader's own click earns no entrance", { lux: (s) => s.replace("&& now - hand > HAND_MS", "") }, ["entryHand"]],
+    ["a rebuilt pane enters again", { lux: (s) => s.replace("const seen = pane && pane.id ? LIT_ID : LIT, key = pane && (pane.id || pane),", "const seen = LIT, key = pane,") }, ["entryReplaced"]],
+    ["a still mark is ignored", { lux: (s) => s.replace('host.closest("[data-still]")', "false") }, ["entryStill"]],
+  ];
+  for (const [name, o, keys] of STILL) {
+    const which = Object.keys(o)[0];
+    ok(o[which](SRC[which]) !== SRC[which], `the planted build "${name}" changes the served source`);
+    let r;
+    try { r = await still(browser, o); } catch (e) { r = { threw: String(e) }; }
+    for (const k of keys) ok(r[k] !== true, `the planted build "${name}" fails ${k} (${r.threw || r.why})`);
+  }
   for (const [name, o, keys] of MUTANTS) {
     const which = Object.keys(o)[0];
     ok(o[which](SRC[which]) !== SRC[which], `the planted build "${name}" changes the served source`);

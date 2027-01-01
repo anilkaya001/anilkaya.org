@@ -429,7 +429,7 @@
     n.append(L ? L.fig(finite(score) ? String(score) : DASH, { size: "l" }) : el("b", "", finite(score) ? String(score) : DASH), el("span", "lx-pair", left));
     const rule = el("span", "wf-dr lx-plot");
     box.append(n, rule, el("span", "wf-dp", right));
-    if (L) requestAnimationFrame(() => { if (rule.isConnected) L.rule(rule, { lo: 0, hi: 100, v: score, k: 0.9, tall: 14, ticks: 20, major: 5, refs: [{ v: FLAG_AT, text: "" }, { v: STRONG_AT, text: "" }], label: "Score " + score + " of 100; flagged from " + FLAG_AT + ", strong from " + STRONG_AT }); });
+    if (L) queueMicrotask(() => { if (rule.isConnected) L.rule(rule, { lo: 0, hi: 100, v: score, k: 0.9, tall: 14, ticks: 20, major: 5, refs: [{ v: FLAG_AT, text: "" }, { v: STRONG_AT, text: "" }], label: "Score " + score + " of 100; flagged from " + FLAG_AT + ", strong from " + STRONG_AT }); });
     return box;
   }
 
@@ -542,15 +542,17 @@
   }
 
   function printDetail() {
-    const row = S.sel ? rowById(S.sel) : null;
-    delete detail.dataset.key;
+    const row = S.sel ? rowById(S.sel) : null, c = row ? clusterOf(row) : null;
+    const key = "p" + JSON.stringify(row ? [row, c, partsOf(row), c && [headlineText(c), repeatText(c)], fdaText(row), detail.clientWidth, detail.clientHeight, document.fonts && document.fonts.status] : [empty.hidden, empty.textContent]);
+    if (detail.dataset.key === key) return;
+    detail.dataset.key = key;
     detail.replaceChildren();
     if (!row) {
       title("The print", null, null, null);
       detail.append(el("p", "wf-hint", empty.hidden ? "Choose a print to see how the rule scored it." : empty.textContent));
       return;
     }
-    title(row.t + " " + rightWord(row.r) + " " + F.strike(row.k), row.t, F.day(row.e) + " · " + clock(row.ts) + " TRT", row.t, clusterOf(row) ? ["Cluster", "The cluster this print is part of", () => pickCluster(row.ck, false)] : null);
+    title(row.t + " " + rightWord(row.r) + " " + F.strike(row.k), row.t, F.day(row.e) + " · " + clock(row.ts) + " TRT", row.t, c ? ["Cluster", "The cluster this print is part of", () => pickCluster(row.ck, false)] : null);
     detail.append(lead(row.s, moneyOf(row.pc), levelOf(row.s) === "strong" ? "strong" : "flagged"));
     const facts = el("p", "wf-facts");
     facts.append(
@@ -570,7 +572,6 @@
     comps.setAttribute("aria-label", "How the score is built");
     for (const p of partsOf(row)) comps.append(compRow(p, row));
     detail.append(comps);
-    const c = clusterOf(row);
     const notes = el("div", "wf-notes");
     const note = (t) => { const n = el("p", "", t); n.title = t; return n; };
     if (c) {
