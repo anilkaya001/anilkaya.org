@@ -5,6 +5,7 @@ middle number counts visual, feature and interface updates; the last number coun
 performance, latency, throughput and data-correctness updates since the last of those.
 `tests/flows-release.mjs` holds this log to `shared/flows-release.js`.
 
+## 2.104.2 · 2027-01-01 · performance · Figures and controls fit again on small screens and slow connections
 ## 2.104.1 · 2027-01-01 · performance · Flows holds still while figures arrive: your names wait for their order, and the header keeps its width
 ## 2.104.0 · 2026-12-25 · feature · The odds stand ahead of the price on one-hour and four-hour bars as well
 ## 2.103.0 · 2026-12-24 · feature · The hedging map: what dealers must trade as price moves, fifteen sessions ahead

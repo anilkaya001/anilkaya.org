@@ -321,6 +321,8 @@
 }
 @media (min-width: 900px) and (max-width: 1023.98px) {
   .dk-lim { display: none; }
+  .dk-bar { column-gap: 8px; }
+  .dk .dk-find input { width: 80px; }
 }
 @media (min-width: 900px) and (max-height: 819.98px) {
   .dk-pairs > div:nth-child(n + 7) { display: none; }
@@ -379,6 +381,7 @@
 }
 @media (max-width: 374.98px) {
   .dk-away { display: none; }
+  .dk-facts { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 8px 12px; }
 }
 @media (max-width: 339.98px) {
   .dk-row :is(.dk-pc, .dk-ratio) .dk-sub { max-width: 76px; line-height: 1.25; text-align: right; white-space: normal; }

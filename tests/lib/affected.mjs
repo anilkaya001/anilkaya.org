@@ -12,6 +12,7 @@ export const FULL_PATTERNS = [
   /^\.assetsignore$/,
   /^_headers$/,
 ];
+export const SHARED_SHEETS = [/^assets\/fonts\//, /^assets\/css\/(?:base|flows|flows-d2|flows-g2|flows-glass|flows-lux|flows-lux-glass)\.css$/];
 export const FAN_OUT_LIMIT = 0.4;
 const gitText = (run, root, args) => run("git", args, { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] });
 const safeBase = (base) => typeof base === "string" && base.length > 0 && !base.startsWith("-");
@@ -72,7 +73,7 @@ export function mapSuites(root, suites, tracked) {
 
 const full = (reason) => ({ full: true, reason, names: null });
 
-export function selectAffected({ root, suites, changed, tracked = trackedFiles(root), patterns = FULL_PATTERNS, fanOut = FAN_OUT_LIMIT, honourCovers = true, transitive = true, versionOnly = () => false }) {
+export function selectAffected({ root, suites, changed, tracked = trackedFiles(root), patterns = FULL_PATTERNS, sheets = SHARED_SHEETS, fanOut = FAN_OUT_LIMIT, honourCovers = true, transitive = true, versionOnly = () => false }) {
   if (!Array.isArray(changed)) return full("the changed files could not be read");
   if (!changed.length) return full("no changed file was found");
   const map = mapSuites(root, suites, tracked);
@@ -85,6 +86,7 @@ export function selectAffected({ root, suites, changed, tracked = trackedFiles(r
       for (const name of VERSION_SUITES) if (known.has(name)) names.add(name);
       continue;
     }
+    if (sheets.some((p) => p.test(f))) return full(`${f} is loaded by every page`);
     const own = SUITE_FILE.exec(f);
     const hits = map.filter((m) => m.files.has(f) || (honourCovers && m.covers.some((c) => globMatches(c, f))));
     if (own && known.has(own[1])) hits.push(map.find((m) => m.name === own[1]));

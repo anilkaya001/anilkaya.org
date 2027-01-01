@@ -135,7 +135,8 @@ export async function rows(L, x, ref) {
   if (drawnBars.length > 1 && drawnBars[0].room > 60) {
     const long = Math.max(...drawnBars.map((b) => b.at)) - Math.min(...drawnBars.map((b) => Math.min(b.at, b.zero))), top = drawnBars.reduce((a, b) => (b.s > a.s ? b : a)), per = (top.at - top.zero) / top.s;
     must(drawnBars.every((b) => Math.abs(b.zero - top.zero) < 0.6 && Math.abs(b.at - b.zero - b.s * per) < 1.2), `One zero and one scale for every bar of the tail (${JSON.stringify(drawnBars)})`);
-    must(long >= Math.max(14, top.room - 42 - Math.max(0, ...S.rows.map((r) => 7 * (got[1 + r.i].tail.length - 4)))), `And the bars use the room there is (${long.toFixed(0)} of ${top.room})`);
+    const kept = Math.max(38, ...drawnBars.map((b) => 7.4 * share(b.s).length + 8));
+    must(long >= Math.max(14, top.room - kept - 6), `And the bars use the room there is (${long.toFixed(0)} of ${top.room}, ${kept} kept for the figure)`);
     must(drawnBars.every((b) => !b.over && !b.cut), `With no word laid over one or cut by its cell (${JSON.stringify(drawnBars)})`);
   }
   return got;

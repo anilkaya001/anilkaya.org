@@ -12,6 +12,7 @@ const payloads = (q) => {
   const calls = /strategy=sc/.test(q), make = calls ? syxChain : bothChain;
   return { SYX101: make("SYX101", { spot: 100 }), SYX102: make("SYX102", { spot: 52.5, start: 30 }), SYX103: make("SYX103", { spot: 812, start: 60 }) };
 };
+const dear = (q) => ({ ...payloads(q), SYX101: (/strategy=sc/.test(q) ? syxChain : bothChain)("SYX101", { spot: 8120 }) });
 const STATES = [
   ["nothing to open on", "?risk=d30", 0],
   ["puts and calls inside the accepted risk", "?t=SYX101,SYX102,SYX103&strategy=both&risk=d30", 1],
@@ -179,6 +180,13 @@ try {
     await page.close();
   }
 
+  if (mine()) {
+    const page = await openDesk(browser, { payloads: dear(STATES[3][1]), query: STATES[3][1], errors, viewport: { width: 900, height: 700 } });
+    await ready(page, 1);
+    eq((await sweep(page, 900)).bad, [], "900x700, a share price of four figures: the first symbol and its price stay in sight");
+    await page.close();
+  }
+
   const SRC = (rel) => fs.readFileSync(new URL(rel, REPO), "utf8");
   const BOTH = STATES[2][1], RISK = STATES[1][1], SC = STATES[3][1], three = payloads(RISK);
   const smiling = { ...three, SYX101: { ...three.SYX101, ivSurface: { status: "thin", asOf: "2026-09-29", expiries: [], rows: [], reason: "too few quotes" } } };
@@ -193,6 +201,8 @@ try {
     ["a short tablet window that squeezes short calls", "assets/css/flows-desk.css", [["  .flows-body[data-flows-page=\"desk\"] .flows-main { min-height: 760px; }\n", ""]], SC, [900, 700]],
     ["a control row that leaves the symbols no room", "assets/css/flows-desk.css", [["  .dk-cap, .dk-terms-v { display: none; }\n", ""]], SC, [1200, 800]],
     ["a caption cut off beside its switch", "assets/css/flows-desk.css", [["  .dk-lim { display: none; }\n", ""]], BOTH, [900, 700]],
+    ["a narrow desk whose name box leaves a dear price cut", "assets/css/flows-desk.css", [["  .dk-bar { column-gap: 8px; }\n  .dk .dk-find input { width: 80px; }\n", ""]], SC, [900, 700], dear(SC)],
+    ["five facts in one row on the narrowest phone", "assets/css/flows-desk.css", [["  .dk-facts { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 8px 12px; }\n", ""]], SC, [320, 568]],
     ["a ladder left as long as it was drawn", "assets/js/flows-desk.js", [["mods.best.append(ladder(view.pick.r));\n      fitPlan();\n", "mods.best.append(ladder(view.pick.r));\n"]], RISK, [1440, 900]],
     ["a chip's hidden words left to widen the page", "assets/css/flows-desk.css", [[".dk-chipw { position: relative; ", ".dk-chipw { "], [".dk-chips { position: relative; ", ".dk-chips { "]], RISK, [390, 844]],
     ["a chosen line's name that runs off a narrow picture", "assets/js/flows-lux-desk.js", [["fits = spots.filter(inside);", "fits = spots;"]], RISK.replace("d30", "any"), [320, 568]],

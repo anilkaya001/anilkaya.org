@@ -228,7 +228,7 @@
   .vw .vw-other { min-height: 52px; padding-block: 8px; }
 }
 @media (max-width: 379.98px) {
-  .vw .vw-find input { width: 74px; }
+  .vw .vw-find input { width: 64px; }
 }
 @media (max-width: 359.98px) {
   .vw .vw-title h1 > span { display: none; }
