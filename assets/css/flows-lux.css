@@ -486,6 +486,7 @@
   .flows-body[data-lux="1"] .is-new > :is(.lx-svg, .lx-cv) { animation: lx-focus 520ms cubic-bezier(0.22, 1, 0.36, 1) both; }
   .flows-body[data-lux="1"] [data-lit]::before { animation: lx-land 1100ms cubic-bezier(0.22, 1, 0.36, 1) 1 both; }
   .flows-body[data-lux="1"] :is(.ftg-card, .hm-kpi)::before { transition: opacity 220ms; }
+  .flows-body[data-lux="1"] :is(.ftg-card, .hm-kpi)[data-lamp]::before { transition: none; }
   .flows-body[data-lux="1"] :is(.ftg-card, .hm-kpi):hover::before { opacity: 1; }
 }
 @keyframes lx-out { to { opacity: 0; filter: blur(5px) brightness(0.7); } }

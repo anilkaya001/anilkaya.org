@@ -23,11 +23,14 @@ const PAGES = ["/", "/lab/", "/lab/placement/", "/lab/review/", "/lab/challenge/
   "/lab/projects/macro-forecasting-desk/", "/lab/projects/fx-volatility-risk/", "/lab/projects/factor-pricing-lab/", "/articles/"];
 const stageRoute = (topic, index, nonce = index) => `${courseRoute(topic)}?test=${nonce}#s${index}`;
 
+const LAZY = new Set(["light", "skill-notes", "quiz-art", "review-catalog", "course-catalog", "skill-catalog", "lab-sky"].map((name) => `/assets/js/${name}.js`).concat("/assets/css/film.css"));
+
 function watch(page, ignored = () => false) {
   const errors = [], cut = [];
   const issued = new WeakMap();
-  let turns = 0;
-  page.on("request", (request) => { if (request.isNavigationRequest()) turns++; issued.set(request, { turn: turns, url: page.url() }); });
+  let turns = 0, commits = 0, going = false;
+  page.on("request", (request) => { if (request.isNavigationRequest()) { turns++; going = true; } issued.set(request, { turn: turns, url: page.url(), going, commits }); });
+  page.on("framenavigated", (frame) => { if (frame === page.mainFrame()) { commits++; going = false; } });
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (message) => {
     if (message.type() === "error" && !ignored(message.text())) errors.push("console: " + message.text());
@@ -38,14 +41,14 @@ function watch(page, ignored = () => false) {
     const navigationAborted = reason === "net::ERR_ABORTED" && request.method() === "GET" && target.origin === new URL(BASE).origin &&
       (target.pathname.startsWith("/assets/data/") || target.pathname.startsWith("/assets/fonts/") || target.pathname.startsWith("/api/"));
     const mayBeLeft = (reason === "net::ERR_ABORTED" || reason === "net::ERR_BLOCKED_BY_RESPONSE") && request.method() === "GET" &&
-      target.origin === new URL(BASE).origin && (target.pathname === "/assets/js/light.js" || target.pathname === "/assets/js/skill-notes.js" || target.pathname === "/assets/css/film.css" || target.pathname.startsWith("/assets/js/films/")) &&
+      target.origin === new URL(BASE).origin && (LAZY.has(target.pathname) || target.pathname.startsWith("/assets/js/films/")) &&
       issued.has(request);
     const detail = `request failed: ${request.url()} (${reason})`;
     if (navigationAborted || ignored(detail)) return;
     if (mayBeLeft) cut.push({ detail, from: issued.get(request) }); else errors.push(detail);
   });
   return () => {
-    const stayed = cut.filter(({ from }) => from.turn === turns && from.url === page.url()).map(({ detail }) => detail);
+    const stayed = cut.filter(({ from }) => from.turn === turns && from.url === page.url() && !(from.going && commits > from.commits)).map(({ detail }) => detail);
     assert.deepEqual([...new Set([...errors, ...stayed])], [], "unexpected browser errors");
   };
 }
@@ -221,12 +224,27 @@ try {
       assert.equal(left(reason, false, BASE + "/assets/js/films/ols.js?v=1"), true, `a film that fails on a page the test has not left (${reason}) is still reported`);
       assert.equal(left(reason, true, BASE + "/assets/js/skill-notes.js?v=1"), false, `the notes of a skill, which the Lab asks for when a star is opened, cut off by the next page (${reason}) are not a browser error`);
       assert.equal(left(reason, false, BASE + "/assets/js/skill-notes.js?v=1"), true, `notes that fail on a page the test has not left (${reason}) are still reported`);
+      for (const name of ["quiz-art", "review-catalog", "course-catalog", "skill-catalog", "lab-sky"]) {
+        assert.equal(left(reason, true, `${BASE}/assets/js/${name}.js?v=1`), false, `${name}.js, which a page asks for only when it needs it, cut off by the next page (${reason}) is not a browser error`);
+        assert.equal(left(reason, false, `${BASE}/assets/js/${name}.js?v=1`), true, `${name}.js failing on a page the test has not left (${reason}) is still reported`);
+      }
       assert.equal(left(reason, true, BASE + "/assets/js/flows-glass.js?v=1"), true, `the old ground's script, which no page outside Flows loads any more, is forgiven nothing (${reason})`);
       assert.equal(left(reason, true, BASE + "/assets/js/lab-core.js?v=1"), true, `another script cut off by the next page (${reason}) is still reported`);
     }
     for (const reason of ["net::ERR_CONNECTION_REFUSED", "net::ERR_FAILED", "unknown"]) {
       assert.equal(left(reason, true), true, `the ground's worker script failing with ${reason} is still reported after a navigation`);
     }
+    const reloading = (steps) => {
+      const handlers = {};
+      const clean = watch({ on: (event, handler) => { handlers[event] = handler; }, url: () => BASE + "/lab/", mainFrame: () => "main" });
+      const notes = { url: () => BASE + "/assets/js/skill-notes.js?v=1", method: () => "GET", isNavigationRequest: () => false, failure: () => ({ errorText: aborted }) };
+      const act = { go: () => handlers.request({ isNavigationRequest: () => true }), ask: () => handlers.request(notes), fail: () => handlers.requestfailed(notes), arrive: () => handlers.framenavigated?.("main") };
+      for (const step of steps) act[step]();
+      try { clean(); return false; } catch { return true; }
+    };
+    assert.equal(reloading(["go", "ask", "fail", "arrive"]), false, "the notes a page asks for while its own reload is on the way, cut off by the new page, are not a browser error");
+    assert.equal(reloading(["go", "arrive", "ask", "fail"]), true, "notes that fail on the reloaded page are still reported");
+    assert.equal(reloading(["go", "ask", "fail"]), true, "a reload that never arrives forgives nothing");
   }
 
   browser = await chromium.launch();
