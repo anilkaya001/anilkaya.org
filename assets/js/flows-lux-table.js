@@ -91,10 +91,21 @@
   const { h, s, F, isNum, DASH, fmtSigned } = UI;
   const { smooth, runs, halo, unpack, toneOf, hue, hot, f1 } = L;
   const COARSE = matchMedia("(pointer: coarse)"), CALM = matchMedia("(prefers-reduced-motion: reduce)");
-  const BARE = /^(?:Shift|Control|Alt|Meta|CapsLock|Tab)$/;
-  let acted = { at: -1, node: null };
-  const act = (e) => { if (e.isTrusted && !(e.type === "keydown" && BARE.test(e.key))) acted = { at: performance.now(), node: e.target }; };
+  const BARE = /^(?:Shift|Control|Alt|Meta|CapsLock)$/, VIEW = /^(?:Escape|\[|\]|\/)$/, WORK = /^(?:Enter| |Arrow(?:Up|Down|Left|Right)|Home|End|Delete|Backspace)$/, PRESS = "a, button, input, select, textarea, label, summary";
+  let acted = { at: -Infinity, node: null, key: null }, keyed = false;
+  function act(e) {
+    if (!e.isTrusted || (e.type === "click" && (e.ctrlKey || e.metaKey || e.shiftKey))) return;
+    let key = null;
+    if (e.type === "keydown") {
+      key = e.key;
+      const mod = e.ctrlKey || e.metaKey || e.altKey;
+      if (!mod && !BARE.test(key)) keyed = true;
+      if (!VIEW.test(key) && (mod || !WORK.test(key) || e.target === document.body)) return;
+    }
+    acted = { at: performance.now(), node: e.target, key };
+  }
   for (const type of ["click", "input", "change", "keydown", "popstate", "hashchange"]) addEventListener(type, act, true);
+  for (const type of ["pointerdown", "pointermove"]) addEventListener(type, (e) => { if (e.isTrusted && (type === "pointerdown" || e.pointerType === "mouse")) keyed = false; }, { capture: true, passive: true });
 
   function attr(node, name, value) {
     const v = value === null || value === undefined || value === "" ? null : String(value);
@@ -126,8 +137,16 @@
     const root = h("div", { class: "lx-table", role: "table", "aria-label": o.label || null }, h("div", { class: "lx-tg", role: "rowgroup" }, head), body);
     host.append(root);
     const made = new Map(), order = { key: o.sort || null, first: o.first || null };
-    let rows = [], cols = [], sig = "", said = "", raf = 0, painted = [], last = null, held = null, over = false, born = null, sized = null, lost = null, seen = 0;
-    const still = () => born !== null && performance.now() - born > HOLD_MS && (over || Boolean(body.querySelector(":focus-visible")));
+    let rows = [], cols = [], sig = "", said = "", raf = 0, painted = [], last = null, held = null, over = false, born = null, sized = null, lost = null, limit = null, whole = null;
+    const still = () => born !== null && performance.now() - born > HOLD_MS && (over || (keyed && Boolean(body.querySelector(":focus-visible"))));
+    const gone = (r) => Boolean(lost && lost.has(o.key(r)));
+
+    function asked() {
+      const t = acted.node instanceof Element ? acted.node : null;
+      if (performance.now() - acted.at >= ASK_MS) return false;
+      if (!t || !body.contains(t) || (acted.key !== null && VIEW.test(acted.key))) return true;
+      return acted.key === null && t.closest(PRESS) !== null && t.closest(".lx-tr[data-gone]") === null;
+    }
 
     const heads = () => cols.map((c) => {
       const cls = "lx-tc" + (c.l ? " is-l" : ""), sorts = o.sorts && c.by;
@@ -155,16 +174,16 @@
 
     function reading() {
       let at = -1;
-      [...body.children].forEach((el, i) => { if (el.matches(":hover") || el.querySelector(":focus-visible")) at = i; });
+      [...body.children].forEach((el, i) => { if (el.matches(":hover") || (keyed && el.querySelector(":focus-visible"))) at = i; });
       return at;
     }
 
     function inOrder() {
-      const now = sorted(), keys = now.map(o.key), was = held && still() ? new Set(held) : null;
-      const same = was ? keys.filter((k) => was.has(k)).length : 0;
-      if (!was || same * 2 < keys.length || same * 2 < held.length - (lost ? lost.size : 0)) { held = keys; lost = null; return now; }
-      const at = new Map(now.map((r, i) => [keys[i], r]));
-      held = holdOrder(held, keys, (k) => made.has(k), reading());
+      const now = sorted(), keys = now.map(o.key), hold = held && still(), at = new Map(now.map((r, i) => [keys[i], r]));
+      if (hold && whole) for (const r of whole) if (!at.has(o.key(r))) at.set(o.key(r), r);
+      const same = hold ? held.filter((k) => at.has(k)).length : 0;
+      if (!hold || !same || same * 2 < held.length - (lost ? lost.size : 0)) { held = keys; lost = null; return now; }
+      held = holdOrder(held, keys, (k) => at.has(k) || made.has(k), reading());
       lost = new Set(held.filter((k) => !at.has(k)));
       return held.map((k) => (at.has(k) ? at.get(k) : made.get(k).r));
     }
@@ -181,16 +200,17 @@
       const to = o.href ? o.href(r) : null;
       if (to || o.pick) {
         const go = h(to ? "a" : "button", { class: "lx-go", href: to, type: to ? null : "button" });
-        if (o.pick) go.addEventListener("click", (e) => { const was = held; held = null; if (o.pick(m.r, e) === true) e.preventDefault(); if (held === null) held = was; });
+        if (o.pick) go.addEventListener("click", (e) => { if (!gone(m.r) && o.pick(m.r, e) === true) e.preventDefault(); });
         go.addEventListener("keydown", (e) => step(e, go));
         lead.append(go);
         m.go = go;
       }
       if (o.peek) {
-        el.addEventListener("pointerenter", () => o.peek(m.r, el));
-        el.addEventListener("pointerleave", () => o.peek(null, el));
-        el.addEventListener("focusin", () => o.peek(m.r, el));
-        el.addEventListener("focusout", () => o.peek(null, el));
+        const show = () => o.peek(gone(m.r) ? null : m.r, el), off = () => o.peek(null, el);
+        el.addEventListener("pointerenter", show);
+        el.addEventListener("pointerleave", off);
+        el.addEventListener("focusin", show);
+        el.addEventListener("focusout", off);
       }
       return m;
     }
@@ -233,24 +253,24 @@
     }
 
     function paint() {
-      const W = root.clientWidth, H = host.clientHeight;
+      const W = root.clientWidth;
       if (!W) { last = null; return; }
       const coarse = COARSE.matches, tight = W < SMALL, next = fitColumns(typeof o.cols === "function" ? o.cols(W, coarse) : o.cols, W, tight ? TIGHT : GAP);
       root.classList.toggle("is-tight", tight);
       const key = next.map((c) => c.k + ":" + (c.w || c.min) + ":" + (c.t || "")).join("|"), mark = key + (order.key || "") + (order.first || "");
-      if (key !== sig) {
+      const fresh = key !== sig;
+      if (fresh) {
         sig = key;
         cols = next;
         root.style.setProperty("--cols", cols.map((c) => c.w || c.min + "px").join(" "));
-        for (const m of made.values()) m.el.remove();
-        made.clear();
       }
       if (mark !== said) { said = mark; head.replaceChildren(...heads()); }
-      const seq = last = inOrder(), hh = head.offsetHeight;
-      const fill = rows.length && !coarse ? o.fill : null, view = innerWidth + "x" + innerHeight;
+      const seq = last = inOrder(), hh = head.offsetHeight, cut = Math.min(o.most || Infinity, limit || Infinity);
+      if (o.count) o.count(Math.min(cut, seq.length));
+      const H = host.clientHeight, fill = rows.length && !coarse ? o.fill : null, view = innerWidth + "x" + innerHeight;
       if (fill) {
         if (!(lost && sized === view)) {
-          root.style.setProperty("--lx-row", rowHeight(H - (o.spare || 0), hh, Math.min(rows.length, o.most || rows.length), fill[0], fill[1]) + "px");
+          root.style.setProperty("--lx-row", rowHeight(H - (o.spare || 0), hh, Math.min(rows.length, cut), fill[0], fill[1]) + "px");
           sized = view;
         }
       } else if (sized !== null) {
@@ -258,10 +278,14 @@
         sized = null;
       }
       const rh = parseFloat(getComputedStyle(root).getPropertyValue("--lx-row")) || 26;
-      let n = Math.min(o.most || Infinity, o.scroll ? seq.length : rowsThatFit(H, hh, rh, seq.length));
+      let n = Math.min(cut, o.scroll ? seq.length : rowsThatFit(H, hh, rh, seq.length));
       while (n > 1 && n < seq.length && seq[n - 1].band !== undefined) n--;
       const list = seq.slice(0, n);
       const wide = new Map([...head.children].map((c) => [c.dataset.k, c.clientWidth]));
+      if (fresh) {
+        for (const m of made.values()) m.el.remove();
+        made.clear();
+      }
       const keep = new Set(list.map(o.key)), from = places(list);
       for (const [k, m] of made) if (!keep.has(k)) { m.el.remove(); made.delete(k); }
       list.forEach((r, i) => {
@@ -274,8 +298,10 @@
           if (m.go && o.said) attr(m.go, "aria-label", o.said(r));
           if (o.on) attr(m.el, "data-on", o.on(r) ? "1" : null);
           if (o.mark) o.mark(m.el, r, i);
-          attr(m.el, "data-gone", lost && lost.has(k) ? "1" : null);
-          attr(m.el, "aria-description", lost && lost.has(k) ? "Left the list; held while you read" : null);
+          const off = gone(r);
+          attr(m.el, "data-gone", off ? "1" : null);
+          attr(m.el, "aria-description", off ? "Left the list; held while you read" : null);
+          if (m.go && m.go.tagName === "BUTTON") attr(m.go, "aria-disabled", off ? "true" : null);
         } else {
           put(m.el.firstChild.firstChild, r.band);
           put(m.el.firstChild.lastChild, r.note || "\u2060");
@@ -303,13 +329,13 @@
     body.addEventListener("focusout", ask);
     body.addEventListener("focusin", (e) => { const row = e.target instanceof Element ? e.target.closest(".lx-tr") : null; if (row && row.parentNode === body) rove(row); });
     return Object.freeze({
-      root, set(next) {
-        const now = performance.now();
-        if (acted.at > seen && now - acted.at < ASK_MS && !(acted.node instanceof Node && body.contains(acted.node))) held = null;
-        seen = now;
+      root, set(next, how = {}) {
+        if (asked()) held = null;
         rows = Array.isArray(next) ? next : [];
+        limit = how.cap > 0 ? how.cap : null;
+        whole = Array.isArray(how.of) ? how.of : null;
         paint();
-      }, paint, ask,
+      }, release() { held = null; }, paint, ask,
       get shown() { return painted.length; }, get painted() { return painted; }, get rows() { return last || sorted(); }, get live() { return sorted(); }, order: () => ({ ...order }),
       sortBy(k, first) { order.key = k; order.first = first || null; held = null; paint(); },
     });
