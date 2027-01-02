@@ -96,7 +96,9 @@ function judge({ M, S, V, W, Q, F }) {
     floorOf(w, D, seed);
     const flow = W.windowsOf(D), raw = D.alerts.rows.filter((r) => r.prem > 0);
     t(flow.rows.length === raw.length && near(flow.total, raw.reduce((a, r) => a + r.prem, 0)) && flow.rows.every((r, i) => !i || flow.rows[i - 1].prem >= r.prem), "every flagged window is listed once, the largest first");
-    for (const r of flow.rows) { const q = raw.find((x) => r.k.startsWith(x.oc + "|" + x.spanStart)), call = q.cp === "C"; t(near(r.up, call ? q.askPrem : q.bidPrem) && near(r.down, call ? q.bidPrem : q.askPrem) && near(r.up + r.down + r.none, q.prem, 1e-6), "a call bought is bullish, a put bought bearish, and the rest has no side"); }
+    for (const r of flow.rows) { const q = raw.find((x) => x.t === r.t && x.cp === r.cp && x.k === r.strike && x.exp === r.exp && x.prem === r.prem), call = q.cp === "C"; t(near(r.up, call ? q.askPrem : q.bidPrem) && near(r.down, call ? q.bidPrem : q.askPrem) && near(r.up + r.down + r.none, q.prem, 1e-6), "a call bought is bullish, a put bought bearish, and the rest has no side"); }
+    const keys = flow.rows.map((r) => r.k), again = W.windowsOf({ ...D, alerts: { ...D.alerts, rows: [...D.alerts.rows].reverse() } }).rows.map((r) => r.k);
+    t(new Set(keys).size === keys.length && [...again].sort().join() === [...keys].sort().join(), "a window keeps one name of its own, whatever order the read comes in");
     const names = W.namesOf(flow), root = (x) => (x === "SPXW" ? "SPX" : x);
     for (const q of names) { const own = raw.filter((r) => root(r.t) === q.t), prem = own.reduce((a, r) => a + r.prem, 0), up = own.reduce((a, r) => a + (r.cp === "C" ? r.askPrem : r.bidPrem), 0), down = own.reduce((a, r) => a + (r.cp === "C" ? r.bidPrem : r.askPrem), 0); t(q.n === own.length && near(q.prem, prem) && near(q.lean, (up - down) / prem, 1e-6) && near(q.lo, (up - down - (prem - up - down)) / prem, 1e-6) && near(q.hi, (up - down + (prem - up - down)) / prem, 1e-6), "a name's lean carries the range its unsided premium allows"); }
     t(!names.some((q) => q.t === "SPXW"), "weekly index contracts belong to their index");
@@ -175,6 +177,7 @@ const sound = judge(boot());
 assert.deepEqual(sound, [], "the market's figures hold: " + sound.join("; "));
 const MODEL = "flows-market-model.js", SECT = "flows-market-sectors.js", VOL = "flows-market-vol.js", FLOW = "flows-market-flow.js", FLOOR = "flows-market-floor.js";
 const PLANTED = [
+  ["a window named by its place in the read", { [FLOW]: [[".map((r) => {", ".map((r, i) => {"], ["r.spanStart || r.rule || \"\"].join(\"|\")), t: r.t", "r.spanStart || r.rule || \"\", i].join(\"|\")), t: r.t"]] }],
   ["a percentile from the wrong end", { [MODEL]: [["pct: Math.max(1, Math.min(99, Math.round(100 * (below + same) / n)))", "pct: Math.max(1, Math.min(99, Math.round(100 * above / n)))"]] }],
   ["a place that forgets itself", { [MODEL]: [["place: (low ? below : above) + 1", "place: (low ? below : above)"]] }],
   ["bearish and bullish swapped", { [MODEL]: [["(st.low ? low : high)", "(st.low ? high : low)"]] }],
