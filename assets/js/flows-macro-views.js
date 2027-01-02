@@ -338,7 +338,7 @@
   let seasonTop = 0.05;
   let odds = null, markets = null;
   function paintOdds() {
-    const host = $("mcOddB"), rows = K.dated(K.releases()), O = (S.macro && S.macro.odds) || {}, open = (Array.isArray(O.unmatched) ? O.unmatched : []).filter((x) => known(x.price)), none = rows.length && !rows.some((r) => r.market);
+    const host = $("mcOddB"), rows = K.releases(), O = (S.macro && S.macro.odds) || {}, open = (Array.isArray(O.unmatched) ? O.unmatched : []).filter((x) => known(x.price)), none = rows.length && !rows.some((r) => r.market);
     B.present(host);
     if (!odds) {
       odds = h("div", { class: "bx-list" });

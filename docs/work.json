@@ -17,6 +17,7 @@
     "The hedging map on Market for the index funds, and live during the session from the gamma the hub already hears.",
     "Deploy by itself at 21:36 UTC from GitHub Actions, so that no session waits for the hour. Needs the deploy token as a repository secret.",
     "Dependency pull requests 297, 163 and 162: ask for a rebase, then merge each when green.",
+    "Two test races, tests only: a fake clock that jumps can abort a suite's heartbeat; the Lab bench's at() throws mid-reload.",
     "The IPO calendar on Events and the endpoint census wait on claude/endpoint-coverage, pull request 332.",
     "The rail pulse topic pb waits on claude/realtime-next, pull request 333.",
     "The market's reading, second generation: one claim, its evidence, what stands against it; the note on dealers once.",

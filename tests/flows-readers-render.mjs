@@ -49,14 +49,24 @@ async function mount(page, { html, url, answer, at = TUE_1330 }) {
   page.on("request", (r) => { if (/\/api\/flows\//.test(r.url())) page._inflight++; });
   page.on("requestfinished", done);
   page.on("requestfailed", done);
+  await page.addInitScript(() => {
+    const real = window.fetch;
+    let out = 0;
+    window.__out = () => out;
+    window.fetch = (...args) => {
+      out++;
+      return real(...args).then(async (r) => { await r.clone().arrayBuffer(); return r; }).finally(() => { out--; });
+    };
+  });
   await page.clock.install({ time: new Date(at) });
   await page.goto("https://example.test" + url);
   await settle(page);
 }
 
+const busy = async (page) => page._inflight > 0 || (await page.evaluate(() => (window.__out ? window.__out() : 0)).catch(() => 0)) > 0;
 const settle = async (page) => {
   await page.waitForTimeout(150);
-  for (let i = 0; i < 200 && page._inflight > 0; i++) await page.waitForTimeout(50);
+  for (let i = 0; i < 200 && (await busy(page)); i++) await page.waitForTimeout(50);
   await page.waitForTimeout(150);
 };
 const until = async (page, holds) => {
@@ -67,7 +77,7 @@ const tick = async (page, ms) => {
   NOW += ms;
   for (let left = ms; left > 0; left -= 5000) {
     await page.clock.runFor(Math.min(left, 5000));
-    for (let i = 0; i < 400 && page._inflight > 0; i++) await page.waitForTimeout(10);
+    for (let i = 0; i < 400 && (await busy(page)); i++) await page.waitForTimeout(10);
   }
   await settle(page);
 };
