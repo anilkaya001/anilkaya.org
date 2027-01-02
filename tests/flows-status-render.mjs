@@ -440,6 +440,30 @@ try {
   }
 
   {
+    const near = { body: opsFor({ coverage: COVERAGE_ROWS.map((r) => (r.id === "regime" ? { ...r, bytes: 128000 } : r)) }, { part: "coverage" }) };
+    const held = async (mutate) => {
+      const map = world(), { page } = await open(browser, { map, mutate });
+      const names = () => page.evaluate(() => [...document.querySelectorAll("#swHost .lx-tb [data-k=nm]")].map((n) => n.textContent));
+      await page.clock.runFor(3000);
+      await page.locator("#swHost .lx-tb .lx-tr").nth(2).hover();
+      await page.clock.runFor(3000);
+      const before = await names(), stamp = await text(page, "#stEngAsof");
+      map["/api/flows/ops?part=coverage"] = near;
+      await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+      await page.waitForFunction((was) => document.getElementById("stEngAsof").innerText !== was, stamp, { timeout: 8000 });
+      await page.clock.runFor(1000);
+      const seen = { before, after: await names(), foot: await text(page, "#swMore") };
+      await page.close();
+      return seen;
+    };
+    const right = await held(null);
+    eq(right.after, right.before, "THE POINTER HOLDS THE ORDER OF WORRY while a new read comes");
+    eq(right.foot, "+20 more, each under 98% of its limit", "and its foot counts what it does not show, the measure that neared its limit among them");
+    const wrong = await held((t, f) => (f === "flows-status-worry.js" ? t.replace("const seen = new Set(list.painted.map((m) => m.id)), rest = all.filter((m) => !seen.has(m.id));", "const rest = all.slice(list.painted.length);") : t));
+    ok(wrong.foot !== right.foot, "PLANTED WRONG BUILD, the measures left out counted by position, quotes one it shows: " + wrong.foot);
+  }
+
+  {
     const run = (nightly_at) => { const body = opsFor(); body.ledger.days.push({ ...JSON.parse(JSON.stringify(body.ledger.days[0])), day: "2026-10-09", nightly: { at: nightly_at, runs: 1 } }); return body; };
     const map = world();
     map["/api/flows/ops"] = { body: run("2026-10-12T01:37:10.000Z") };

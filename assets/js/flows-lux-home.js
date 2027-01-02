@@ -481,7 +481,7 @@
   const stacked = { k: "pc", t: "Last", min: 58, w: "58px", f: both };
   const inDay = (r) => ({ v: r.chg, im: r.day1 });
   const named = (o) => { const c = cell.name(o), f = c.f; return { ...c, t: "", own: o, f: (n, r, x) => { f(n, r, x); if (!r.band) called(n.querySelector(".lx-go"), r.t); } }; };
-  const ranks = (o = {}) => ({ k: "i", t: "", min: 12, w: "12px", f: (n, r, c) => put(n, String(r.r || c.i + 1)), ...o });
+  const ranks = (o = {}) => ({ k: "i", t: "", min: 12, w: "12px", f: (n, r, c) => put(n, c.i < 0 ? null : String(r.r || c.i + 1)), ...o });
 
   const SIDE = {
     fine: [ranks(), named({ size: 18, firm: false, min: 64 }), cell.spark((r) => ({ packed: r.spark, tone: r.end }), { t: "", said: "Daily close, 42 sessions", min: 44, w: "minmax(44px, 1.4fr)", p: 3 }), priced((r) => r.px, { min: 52, w: "52px" }), dayed((r) => r.chg, { min: 50, w: "50px" }), monied((r) => r.net, { t: "Net prem", min: 56, w: "56px", p: 1 }), cell.score((r) => r.s, { min: 30, w: "30px" })],

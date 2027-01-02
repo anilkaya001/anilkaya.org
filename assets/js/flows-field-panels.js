@@ -158,7 +158,8 @@
       const room = Math.floor((host.clientHeight - 18) / KIN);
       let a = next.partners.length, b = next.against.length;
       while (a + b + (a && b ? 1 : 0) > room && (a > 2 || b > 1)) { if (b > 1 && b >= a - 2) b--; else if (a > 2) a--; else b--; }
-      own.set([...next.partners.slice(0, a), ...(a && b ? [{ band: "Moves against" }] : []), ...next.against.slice(0, b)]);
+      const band = next.partners.length && next.against.length ? [{ band: "Moves against" }] : [];
+      own.set([...next.partners.slice(0, a), ...band, ...next.against.slice(0, b)], { all: [...next.partners, ...band, ...next.against] });
     };
   }
 

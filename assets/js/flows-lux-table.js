@@ -27,6 +27,15 @@
   const rowsThatFit = (height, head, row, n) => clamp(Math.floor((height - head + 1) / row), 1, Math.max(1, n));
   const rowHeight = (height, head, n, lo, hi) => (n > 0 ? clamp(Math.floor((height - head) / Math.max(1, Math.min(n, Math.floor((height - head + 1) / lo)))), lo, hi) : lo);
 
+  function grouped(list, key) {
+    let group = null;
+    return list.map((r) => {
+      const k = key(r);
+      if (r.band !== undefined) { group = k; return k; }
+      return group === null ? k : group + "\u0000" + k;
+    });
+  }
+
   function sortRows(rows, get, first) {
     const up = first === "asc" ? 1 : -1, tag = rows.map((r, i) => [r, get(r), i]);
     const none = (v) => v === null || v === undefined || (typeof v === "number" && !Number.isFinite(v));
@@ -83,7 +92,7 @@
     return n;
   }
 
-  const pure = Object.freeze({ fitColumns, rowsThatFit, rowHeight, sortRows, holdOrder, numbered, impliedDay, impliedPast, rangeMark, plainName });
+  const pure = Object.freeze({ fitColumns, rowsThatFit, rowHeight, sortRows, holdOrder, grouped, numbered, impliedDay, impliedPast, rangeMark, plainName });
   if (typeof document === "undefined") { globalThis.__LuxTableTest = pure; return; }
 
   const UI = window.FlowsUI, L = UI && UI.lux;
@@ -91,7 +100,7 @@
   const { h, s, F, isNum, DASH, fmtSigned } = UI;
   const { smooth, runs, halo, unpack, toneOf, hue, hot, f1 } = L;
   const COARSE = matchMedia("(pointer: coarse)"), CALM = matchMedia("(prefers-reduced-motion: reduce)");
-  const LEFT = "Left the list; held while you read";
+  const LEFT = "Left the list; held while you read", SHIFTED = "Left this group; held while you read";
   const BARE = /^(?:Shift|Control|Alt|Meta|CapsLock)$/, VIEW = /^(?:Escape|\[|\]|\/)$/, WORK = /^(?:Enter| |Arrow(?:Up|Down|Left|Right)|Home|End|Delete|Backspace)$/, PRESS = "a, button, input, select, textarea, label, summary";
   let acted = { at: -Infinity, node: null, key: null }, keyed = false;
   function act(e) {
@@ -138,10 +147,10 @@
     const root = h("div", { class: "lx-table", role: "table", "aria-label": o.label || null }, h("div", { class: "lx-tg", role: "rowgroup" }, head), body);
     host.append(root);
     const made = new Map(), order = { key: o.sort || null, first: o.first || null }, since = o.note || h("span", { class: "lx-since", "aria-live": "polite" });
-    let rows = [], cols = [], sig = "", said = "", raf = 0, painted = [], last = null, held = null, over = false, born = null, sized = null, lost = null, waiting = 0, limit = null, freed = -Infinity;
+    let rows = [], every = null, cols = [], sig = "", said = "", raf = 0, painted = [], last = null, held = null, over = false, born = null, sized = null, lost = null, idle = null, waiting = 0, limit = null, freed = -Infinity;
     const may = () => (typeof o.hold === "function" ? o.hold() : o.hold) !== false;
     const still = () => may() && born !== null && performance.now() - born > HOLD_MS && (over || (keyed && Boolean(body.querySelector(":focus-visible"))));
-    const gone = (r) => Boolean(lost && lost.has(o.key(r)));
+    const gone = (m) => Boolean(lost && lost.has(m.id));
 
     function asked() {
       const t = acted.node instanceof Element ? acted.node : null;
@@ -154,7 +163,7 @@
     const heads = () => cols.map((c) => {
       const cls = "lx-tc" + (c.l ? " is-l" : ""), sorts = o.sorts && c.by;
       const mark = sorts && order.key === c.k ? (order.first === "asc" ? "ascending" : "descending") : null;
-      return h("span", { class: cls, role: "columnheader", "data-k": c.k, "aria-sort": mark, title: c.said || null },
+      return h("span", { class: cls, role: "columnheader", "data-k": c.k, "aria-sort": mark, "aria-label": c.t || null, title: c.said || null },
         sorts ? h("button", { type: "button", class: "lx-ts", onclick: () => press(c) }, c.t) : c.t);
     });
 
@@ -182,14 +191,17 @@
     }
 
     function inOrder() {
-      const now = sorted(), keys = now.map(o.key), hold = held && still(), at = new Map(now.map((r, i) => [keys[i], r]));
-      const same = hold ? held.filter((k) => at.has(k)).length : 0;
-      if (!hold || !same || same * 2 < held.length - (lost ? lost.size : 0)) { held = keys; lost = null; waiting = 0; return now; }
+      const now = sorted(), keys = grouped(now, o.key), hold = held && still(), at = new Map(now.map((r, i) => [keys[i], r])), more = new Map();
+      if (hold && every) grouped(every, o.key).forEach((k, i) => { if (!at.has(k)) more.set(k, every[i]); });
+      const has = (k) => at.has(k) || more.has(k), same = hold ? held.filter(has).length : 0;
+      if (!hold || !same || same * 2 < held.length - (lost ? lost.size : 0)) { held = keys; lost = null; idle = null; waiting = 0; return [now, keys]; }
       held = holdOrder(held, keys, (k) => at.has(k) || made.has(k), reading());
-      lost = new Set(held.filter((k) => !at.has(k)));
-      const have = new Set(held);
+      const seq = held.map((k) => at.get(k) || more.get(k) || made.get(k).r);
+      const have = new Set(seq.map(o.key)), there = new Set(now.concat(every || []).map(o.key));
+      lost = new Map(held.filter((k) => !has(k)).map((k) => [k, there.has(o.key(made.get(k).r)) ? SHIFTED : LEFT]));
+      idle = new Set(held.filter((k) => more.has(k)));
       waiting = now.filter((r) => r.band === undefined && !have.has(o.key(r))).length;
-      return held.map((k) => (at.has(k) ? at.get(k) : made.get(k).r));
+      return [seq, held];
     }
 
     function build(r) {
@@ -204,13 +216,13 @@
       const to = o.href ? o.href(r) : null;
       if (to || o.pick) {
         const go = h(to ? "a" : "button", { class: "lx-go", href: to, type: to ? null : "button" });
-        if (o.pick) go.addEventListener("click", (e) => { if ((to || !gone(m.r)) && o.pick(m.r, e) === true) e.preventDefault(); });
+        if (o.pick) go.addEventListener("click", (e) => { if ((to || !gone(m)) && o.pick(m.r, e) === true) e.preventDefault(); });
         go.addEventListener("keydown", (e) => step(e, go));
         lead.append(go);
         m.go = go;
       }
       if (o.peek) {
-        const show = () => o.peek(gone(m.r) ? null : m.r, el), off = () => o.peek(null, el);
+        const show = () => o.peek(gone(m) ? null : m.r, el), off = () => o.peek(null, el);
         el.addEventListener("pointerenter", show);
         el.addEventListener("pointerleave", off);
         el.addEventListener("focusin", show);
@@ -239,17 +251,17 @@
       }
     }
 
-    function places(list) {
+    function places(want) {
       if (CALM.matches || !made.size) return null;
-      const want = list.map(o.key), at = new Map(want.filter((k) => made.has(k)).map((k, i) => [made.get(k).el, i]));
+      const at = new Map(want.filter((k) => made.has(k)).map((k, i) => [made.get(k).el, i]));
       let last = -1, moved = at.size !== want.length || at.size !== made.size;
       for (const el of body.children) if (at.has(el)) { if (at.get(el) < last) moved = true; last = at.get(el); }
       return moved ? new Map([...made].map(([k, m]) => [k, m.el.offsetTop])) : null;
     }
 
-    function glide(list, from, reach) {
-      for (const r of list) {
-        const m = made.get(o.key(r)), was = from.get(o.key(r));
+    function glide(want, from, reach) {
+      for (const k of want) {
+        const m = made.get(k), was = from.get(k);
         if (was === undefined) continue;
         const d = Math.max(-reach, Math.min(reach, was - m.el.offsetTop));
         if (d) m.el.animate([{ translate: "0 " + d + "px" }, { translate: "0 0" }], { duration: MOVE_MS, easing: EASE });
@@ -268,8 +280,13 @@
         cols = next;
         root.style.setProperty("--cols", cols.map((c) => c.w || c.min + "px").join(" "));
       }
-      if (mark !== said) { said = mark; head.replaceChildren(...heads()); if (!o.note) head.children[Math.max(0, cols.findIndex((c) => c.lead))].append(since); }
-      const seq = last = inOrder(), hh = head.offsetHeight, cut = Math.min(o.most || Infinity, limit || Infinity);
+      if (mark !== said) {
+        said = mark;
+        head.replaceChildren(...heads());
+        if (!o.note) head.children[Math.max(0, cols.findIndex((c) => c.lead))].append(since);
+      }
+      const [seq, ids] = inOrder(), hh = head.offsetHeight, cut = Math.min(o.most || Infinity, limit || Infinity);
+      last = seq;
       if (o.count) o.count(Math.min(cut, seq.length));
       const H = host.clientHeight, fill = rows.length && !coarse ? o.fill : null, view = innerWidth + "x" + innerHeight;
       if (fill) {
@@ -284,29 +301,32 @@
       const rh = parseFloat(getComputedStyle(root).getPropertyValue("--lx-row")) || 26;
       let n = Math.min(cut, o.scroll ? seq.length : rowsThatFit(H, hh, rh, seq.length));
       while (n > 1 && n < seq.length && seq[n - 1].band !== undefined) n--;
-      const list = seq.slice(0, n);
+      const list = seq.slice(0, n), shown = ids.slice(0, n);
       const wide = new Map([...head.children].map((c) => [c.dataset.k, c.clientWidth]));
       if (fresh) {
         for (const m of made.values()) m.el.remove();
         made.clear();
       }
-      const keep = new Set(list.map(o.key)), from = places(list);
+      const keep = new Set(shown), from = places(shown);
       for (const [k, m] of made) if (!keep.has(k)) { m.el.remove(); made.delete(k); }
+      let off = 0;
       list.forEach((r, i) => {
-        const k = o.key(r);
+        const k = shown[i];
         let m = made.get(k);
         if (!m) made.set(k, m = build(r));
+        m.id = k;
         m.r = r;
         if (m.cells) {
-          cols.forEach((c, j) => c.f(m.cells[j], r, { i, w: wide.get(c.k) || 0, h: rh, coarse }));
+          const reason = (lost && lost.get(k)) || null;
+          cols.forEach((c, j) => c.f(m.cells[j], r, { i: reason ? -1 : i - off, w: wide.get(c.k) || 0, h: rh, coarse }));
+          if (reason) off++;
           if (m.go && o.said) attr(m.go, "aria-label", o.said(r));
           if (o.on) attr(m.el, "data-on", o.on(r) ? "1" : null);
           if (o.mark) o.mark(m.el, r, i);
-          const off = gone(r);
-          attr(m.el, "data-gone", off ? "1" : null);
-          attr(m.el, "aria-description", off ? LEFT : null);
-          if (off !== Boolean(m.off)) { attr(m.el, "title", off ? LEFT : null); m.off = off; }
-          if (m.go && m.go.tagName === "BUTTON") attr(m.go, "aria-disabled", off ? "true" : null);
+          attr(m.el, "data-gone", reason ? "1" : null);
+          attr(m.el, "aria-description", reason);
+          if (reason !== (m.reason || null)) { attr(m.el, "title", reason); m.reason = reason; }
+          if (m.go && m.go.tagName === "BUTTON") attr(m.go, "aria-disabled", reason ? "true" : null);
         } else {
           put(m.el.firstChild.firstChild, r.band);
           put(m.el.firstChild.lastChild, r.note || "\u2060");
@@ -314,11 +334,15 @@
         if (body.children[i] !== m.el) body.insertBefore(m.el, body.children[i] || null);
       });
       settle([...body.querySelectorAll(".lx-tf")], () => wide.get("t") || 0);
-      if (from) glide(list, from, H);
+      if (from) glide(shown, from, H);
       rove();
-      painted = lost ? list.filter((r) => !lost.has(o.key(r))) : list;
-      const left = lost ? list.filter((r) => r.band === undefined && lost.has(o.key(r))).length : 0, word = [waiting ? F.int(waiting) + " new" : null, left ? F.int(left) + " gone" : null].filter(Boolean).join(" \u00b7 ");
+      painted = lost ? list.filter((r, i) => !lost.has(shown[i]) && !idle.has(shown[i])) : list;
+      const word = waiting ? F.int(waiting) + " new" : "";
       if (since.textContent !== word) since.textContent = word;
+      if (!o.note && since.parentNode) {
+        since.parentNode.classList.remove("is-cramped");
+        if (word && since.scrollWidth > since.clientWidth) since.parentNode.classList.add("is-cramped");
+      }
       if (born === null && painted.length) born = performance.now();
       if (o.fit) o.fit(painted.length, rows.length);
     }
@@ -339,6 +363,7 @@
       root, set(next, how = {}) {
         if (asked()) held = null;
         rows = Array.isArray(next) ? next : [];
+        every = Array.isArray(how.all) ? how.all : null;
         limit = how.cap > 0 ? how.cap : null;
         paint();
       }, release() { held = null; freed = performance.now(); }, paint, ask,
@@ -405,7 +430,7 @@
   }
 
   const cell = {
-    rank: () => ({ k: "i", t: "", min: 18, w: "18px", f: (n, r, c) => put(n, String(r.r || c.i + 1)) }),
+    rank: () => ({ k: "i", t: "", min: 18, w: "18px", f: (n, r, c) => put(n, c.i < 0 ? null : String(r.r || c.i + 1)) }),
     name: (o = {}) => ({ k: "t", t: "Name", l: true, lead: true, min: o.min || 64, w: `minmax(${o.min || 64}px, ${o.fr || 1}fr)`, by: (r) => r.t, first: "asc", f: (n, r, c) => name(n, r, c, o) }),
     price: (get = (r) => r.px, o = {}) => ({ k: "px", t: "Last", min: 56, by: (r) => isNum(get(r)), ...o, f: (n, r) => put(n, get(r) === null ? null : F.px(get(r), 2)) }),
     day: (get = (r) => r.chg, o = {}) => ({ k: "chg", t: "Day", min: 54, by: (r) => isNum(get(r)), ...o, f: (n, r) => { const v = isNum(get(r)); put(n, v === null ? null : F.pct(v, 2, true), toneOf(v)); } }),

@@ -20,9 +20,9 @@
   function windowsOf(D) {
     const A = M.okFeed(D.alerts);
     if (!A || !Array.isArray(A.rows)) return null;
-    const rows = A.rows.filter((r) => r && typeof r.t === "string" && num(r.prem) > 0).map((r, i) => {
+    const id = T.numbered(), rows = A.rows.filter((r) => r && typeof r.t === "string" && num(r.prem) > 0).map((r) => {
       const sp = r.cp === "C" || r.cp === "P" ? F.askSplit(r) : null, up = sp ? (r.cp === "C" ? sp.ask : sp.bid) : 0, down = sp ? (r.cp === "C" ? sp.bid : sp.ask) : 0;
-      return { k: r.oc + "|" + r.spanStart + "|" + i, t: r.t, cp: r.cp, strike: r.k, exp: r.exp, what: contract(r, A.sessionDate), prem: r.prem, up, down, none: Math.max(0, r.prem - up - down), net: up - down, size: num(r.size), oi: num(r.oi), at: r.spanEnd || r.spanStart || null, opening: r.opening === true, sweep: r.sweep === true, iv: num(r.ivEnd) };
+      return { k: id([r.t, r.oc || [r.cp, r.k, r.exp].join("/"), r.spanStart || r.rule || ""].join("|")), t: r.t, cp: r.cp, strike: r.k, exp: r.exp, what: contract(r, A.sessionDate), prem: r.prem, up, down, none: Math.max(0, r.prem - up - down), net: up - down, size: num(r.size), oi: num(r.oi), at: r.spanEnd || r.spanStart || null, opening: r.opening === true, sweep: r.sweep === true, iv: num(r.ivEnd) };
     });
     return { rows: rows.sort((a, b) => b.prem - a.prem), day: A.sessionDate, at: A.readAt || null, total: rows.reduce((s, r) => s + r.prem, 0) };
   }

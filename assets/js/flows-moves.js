@@ -575,7 +575,7 @@
     const { cell, put, why } = T, own = shown() === "own";
     const sided = (k, t, min, p, get, o = {}) => ({ k, t, min, p, by: (r) => (num(get(r)) === null ? null : Math.abs(get(r))), f: (n, r) => { const v = num(get(r)); put(n, v === null ? null : (o.print || signed)(v), v === null ? null : openSign(r) ? "mut" : toneOf(dirOf(v))); why(n, v === null ? o.none : null); }, ...o });
     return [
-      { k: "i", t: "", min: all ? 32 : 20, w: all ? "32px" : "20px", p: 6, f: (n, r, c) => put(n, String(c.i + 1)) },
+      { k: "i", t: "", min: all ? 32 : 20, w: all ? "32px" : "20px", p: 6, f: (n, r, c) => put(n, c.i < 0 ? null : String(c.i + 1)) },
       w < 290 ? cell.name({ min: 76, fr: 1.7, firm: false }) : cell.name({ min: 132, fr: 1.7 }),
       all ? null : cell.spark((r) => lineOf(r.t), { t: "42 sessions", p: 5, min: 84, fr: 1 }),
       { k: "chg", t: "Day", min: 58, p: own ? 2 : 0, by: (r) => num(r.chg), f: (n, r) => put(n, pct(r.chg), toneOf(dirOf(r.chg))) },

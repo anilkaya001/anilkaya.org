@@ -194,6 +194,25 @@ async function flow(page, t) {
   t(await page.locator("#mkNet .nb-tag").count() >= 8 && (await page.locator("#mkNet canvas").count()) > 0, "the network names its nodes");
 }
 
+async function regrown(page, t) {
+  const read = () => page.evaluate(() => [...document.querySelectorAll("#mkWinB .lx-tb .lx-tr")].map((tr) => ({ id: tr.querySelector(".lx-go").getAttribute("aria-label").split(",")[0], pr: tr.querySelector('[data-k="pr"]').textContent, gone: tr.hasAttribute("data-gone") })));
+  await page.clock.runFor(4000);
+  const box = await page.locator("#mkWinB .lx-tb .lx-tr").nth(1).boundingBox();
+  await page.mouse.move(box.x + 30, box.y + box.height / 2, { steps: 4 });
+  await page.clock.runFor(300);
+  const was = await read(), kept = alerts.slice(), j = was.length - 2, prem = alerts[2].prem + 1;
+  alerts[j] = { ...alerts[j], prem, askPrem: Math.round(prem * 0.6), bidPrem: Math.round(prem * 0.2) };
+  alerts.sort((a, b) => b.prem - a.prem);
+  await page.clock.runFor(61000);
+  await page.waitForTimeout(800);
+  await page.clock.runFor(1000);
+  const now = await read();
+  alerts.splice(0, alerts.length, ...kept);
+  t(j > 2 && new Set(now.map((x) => x.id)).size === now.length, "every flagged window is listed once after the feed updates", now.map((x) => x.id));
+  t(now.every((x) => !x.gone), "and none is struck through for changing places", now.filter((x) => x.gone));
+  t(now.map((x) => x.id).join() === was.map((x) => x.id).join() && close(now[j].pr, prem), "the rows being read keep their places and show the new figure", [j, now[j], prem]);
+}
+
 async function capped(page, t) {
   const seen = () => page.evaluate(() => ["mkBigB", "mkWinB", "mkDaysB", "mkOiB"].map((id) => { const host = document.getElementById(id), more = host.querySelector(".mk-more"); return { id, rows: host.querySelectorAll(".lx-tb .lx-tr").length, more: more && !more.hidden ? more.textContent : "" }; }));
   const first = await seen(), left = (x) => Number((/^\+(\d+) /.exec(x.more) || [0, 0])[1]);
@@ -353,6 +372,7 @@ const STEPS = [
   { id: "volatility", hash: "#view=volatility", view: "volatility", o: {}, steps: [volatility, scattered, scale] },
   ...["wide", "phone"].map((size) => ({ id: "scale-" + size, hash: "#view=volatility", view: "volatility", o: { size }, steps: [scale] })),
   { id: "flow", hash: "#view=flow", view: "flow", o: {}, steps: [flow] },
+  { id: "regrown", hash: "#view=flow", view: "flow", o: {}, steps: [regrown] },
   { id: "phone-floor", o: { size: "phone" }, steps: [read, floor, based] },
   { id: "phone-tide", hash: "#view=tide", view: "tide", o: { size: "phone" }, steps: [tide, shares] },
   { id: "phone-flow", hash: "#view=flow", view: "flow", o: { size: "phone" }, steps: [capped] },
@@ -390,6 +410,7 @@ const A = "/assets/js/flows-market", PLANTED = [
   ["the dearest list upside down", A + "-vol.js", "(side ? a.ratio - b.ratio : b.ratio - a.ratio)", "(side ? b.ratio - a.ratio : a.ratio - b.ratio)", "#view=volatility", "volatility", [volatility], /dearest name leads/],
   ["a redraw that drops the name being read", A + "-vol.js", "if (host.mkHeld) show(pos.has(host.mkHeld) ? pos.get(host.mkHeld).r : null);", "", "#view=volatility", "volatility", [scattered], /keeps the name being read/],
   ["windows without their minute", A + "-flow.js", "(r.at ? F.time(r.at, false) : null)", "(r.at ? F.time(Date.parse(r.at) + 36e5, false) : null)", "#view=flow", "flow", [flow], /premium and their minute/],
+  ["a window known by its place in the list", A + "-flow.js", 'k: id([r.t, r.oc || [r.cp, r.k, r.exp].join("/"), r.spanStart || r.rule || ""].join("|")),', 'k: r.oc + "|" + r.spanStart + "|" + A.rows.indexOf(r),', "#view=flow", "flow", [regrown], /listed once/],
   ["a report counted without the live session", A + "-vol.js", "if (night || day !== aged) {", "if (night) {", "#view=volatility", "volatility", [either("volatility", true)], /whichever read lands last/, () => ({ size: "wide", hold: turns(true), wait: false })],
   ["a focus ring cut at the foot of a list", "/assets/css/flows-lux-market.css", ".mk-more:focus-visible { outline-offset: -2px; }", ".mk-more:focus-visible { outline-offset: 2px; }", "#view=flow", "flow", [laws], /ring is drawn whole/],
   ["a quiet row that flattens the whole Floor", A + "-floor.js", "- HEAD + LOOSE) / high", "- HEAD) / high", "", "floor", [roomy], /takes no height/, { size: "wide" }],

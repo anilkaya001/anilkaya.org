@@ -156,7 +156,7 @@
     const head = h("header", { class: "mk-sec-h" }), sp = h("div", { class: "lx-plot mk-sec-s" }), lead = h("div", { class: "mk-crowd-l" }), who = h("div", { class: "mk-body mk-sec-n" });
     card.append(head, lead, sp, who);
     const names = kit.list(who, {
-      label: "The sector's names", key: (r) => r.t || r.band, href: (r) => kit.open(r.t), said: (r) => r.t + (r.net === null ? "" : ", net premium " + usdS(r.net)) + ". Open its page.", fill: [24, 28],
+      label: "The sector's names", key: (r) => r.t || "rest", href: (r) => kit.open(r.t), said: (r) => r.t + (r.net === null ? "" : ", net premium " + usdS(r.net)) + ". Open its page.", fill: [24, 28],
       cols: (w) => [
         T.cell.name({ min: 88, fr: 1.4 }),
         T.cell.price((r) => r.px, { p: 5 }), T.cell.day((r) => r.chg, { p: 3 }),

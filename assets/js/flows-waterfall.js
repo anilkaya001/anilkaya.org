@@ -756,7 +756,7 @@
     const { cell, put, why } = T, end = horizon === null ? null : HOURS.find(([k]) => k === horizon);
     const num = (k, t, min, p, get, show, o = {}) => ({ k, t, min, p, by: (r) => (finite(get(r)) ? get(r) : null), f: (n, r) => put(n, finite(get(r)) ? show(get(r)) : null), ...o });
     return [
-      { k: "i", t: "", min: 18, w: "18px", p: 5, f: (n, r, c) => put(n, String(c.i + 1)) },
+      { k: "i", t: "", min: 18, w: "18px", p: 5, f: (n, r, c) => put(n, c.i < 0 ? null : String(c.i + 1)) },
       cell.name({ min: 62, firm: all === true || WIDE.matches }),
       { k: "side", t: "Side", l: true, min: 44, f: (n, r) => put(n, r.r === "c" ? "▲ Call" : "▼ Put", r.r === "c" ? "up" : "down") },
       { k: "e", t: "Expiry", min: 44, p: 1, by: (r) => r.e, first: "asc", f: (n, r) => put(n, F.day(r.e)) },

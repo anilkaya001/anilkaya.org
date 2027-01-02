@@ -102,10 +102,10 @@
   };
   let all = [];
   const list = T.table($("swHost"), { label: "Every measure against its own limit, the nearest first", key: (m) => m.id, cols: columns, fill: [24, 28],
-    fit(shown, total) {
-      const left = total - shown, next = all[shown];
-      at.more.hidden = left <= 0;
-      if (left > 0) at.more.textContent = "+" + F.int(left) + " more, " + (next ? "each under " + F.pct(Math.ceil(next.v * 100) / 100, 0) + " of its limit" : "");
+    fit() {
+      const seen = new Set(list.painted.map((m) => m.id)), rest = all.filter((m) => !seen.has(m.id));
+      at.more.hidden = !rest.length;
+      if (rest.length) at.more.textContent = "+" + F.int(rest.length) + " more, each under " + F.pct(Math.ceil(rest[0].v * 100) / 100, 0) + " of its limit";
     } });
   at.more.addEventListener("click", () => {
     const box = L.sheet({ title: "Every measure", meta: F.int(all.length) + " against their own limits", wide: true, onClose: () => box.el.remove() }), inner = h("div", { class: "pw-all sw-all" });

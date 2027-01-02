@@ -172,7 +172,7 @@
       more.textContent = "+" + rest + " " + (typeof o.word === "function" ? o.word() : o.word || "more");
       if (after) after(shown, own.rows.length);
     };
-    const t = T.table(inner, opts), fill = () => { opts.scroll = PHONE.matches; t.set(own.rows, { cap: PHONE.matches && !own.all ? o.few : null }); };
+    const t = T.table(inner, opts), fill = () => { opts.scroll = PHONE.matches; t.set(own.rows, { cap: PHONE.matches && !own.all ? o.few : null, all: own.every }); };
     PHONE.addEventListener("change", fill);
     more.addEventListener("click", () => {
       if (PHONE.matches) { own.all = true; fill(); return; }
@@ -184,7 +184,7 @@
         if (o.learn) o.learn().then((more) => { if (more && body.isConnected) whole.set(own.rows); });
       });
     });
-    return { root: host, nodes: [inner, more], t, set(rows) { own.rows = rows; fill(); }, paint: () => t.paint() };
+    return { root: host, nodes: [inner, more], t, set(rows, all) { own.rows = rows; own.every = all || null; fill(); }, paint: () => t.paint() };
   }
 
   const over = (el) => el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1;

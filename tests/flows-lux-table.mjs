@@ -99,14 +99,14 @@ async function mount(o = {}) {
     window.picked = 0;
     window.T = table(document.getElementById("host"), {
       label: "Rows", sorts: true, key: (r) => r.t, href: how.button ? null : (r) => "#" + r.t, said: (r) => "Open " + r.t, scroll: !!how.scroll, fill: how.fill || null, peek: (r) => window.said.push(r ? r.t : null), pick: how.pick ? () => { window.picked++; if (window.next) window.T.set(window.next); return how.pick !== "no"; } : null, hold: how.hold === "fn" ? () => window.holding : how.hold === "off" ? false : undefined, note: how.note ? document.body.appendChild(Object.assign(document.createElement("span"), { id: "since" })) : undefined, count: (n) => { window.counted = n; }, fit: (n, all) => { window.fitted = [n, all]; },
-      cols: [{ ...C.rank(), p: 5 }, C.name({ min: 130 }), C.spark((r) => ({ values: r.cl, tone: r.chg >= 0 ? "up" : "down" }), { p: 3 }), C.price(), C.day(), C.implied((r) => ({ v: r.chg, im: r.im }), { p: 2 }), C.money((r) => r.net, { p: 1 }), C.share((r) => ({ v: r.q }), { k: "q", t: "Rank", p: 4, l: true, room: 26 }), C.score()],
+      cols: [{ ...C.rank(), p: 5 }, how.lead ? { ...C.name({ min: how.lead }), w: how.lead + "px" } : C.name({ min: 130 }), C.spark((r) => ({ values: r.cl, tone: r.chg >= 0 ? "up" : "down" }), { p: 3 }), C.price(), C.day(), C.implied((r) => ({ v: r.chg, im: r.im }), { p: 2 }), C.money((r) => r.net, { p: 1 }), C.share((r) => ({ v: r.q }), { k: "q", t: "Rank", p: 4, l: true, room: 26 }), C.score()],
     });
     window.T.set(rows);
-  }, [o.rows || rowsOf(3), { scroll: o.scroll, fill: o.fill, pick: o.pick, button: o.button, hold: o.hold, note: o.note }]);
+  }, [o.rows || rowsOf(3), { scroll: o.scroll, fill: o.fill, pick: o.pick, button: o.button, hold: o.hold, note: o.note, lead: o.lead }]);
   return { page, context, errors };
 }
 
-const BLOCKS = ["widths", "marks", "hold", "fill", "acts", "keys", "departed", "cap", "lever", "newcomers", "glide", "bands", "lettering", "evil", "served"];
+const BLOCKS = ["widths", "marks", "hold", "fill", "acts", "keys", "departed", "shifted", "seats", "cramped", "cap", "lever", "newcomers", "glide", "bands", "lettering", "evil", "served"];
 
 async function judgePage({ patch, css, first } = {}) {
   const bad = [], t = (c, m) => { checks++; if (!c && !bad.includes(m)) bad.push(m); }, rows = rowsOf(3), o = { patch, css };
@@ -203,9 +203,9 @@ async function judgePage({ patch, css, first } = {}) {
       t((await names()) === was && (await stood()) === seat, "a row that would join above the pointer waits for it to leave, so nothing moves under it: " + seat + " then " + (await stood()));
       t((await since()) === "1 new|t|", "and the heading of the names says one waits: " + (await since()));
       await page.evaluate((x) => window.T.set(x), turned.flatMap((q) => (q.t === two ? [] : q.t === one ? [q, guest] : [q])));
-      t((await since()).startsWith("1 new \u00b7 1 gone|") && (await stood()) === seat, "one that waits and one that left are both counted: " + (await since()));
+      t((await since()) === "1 new|t|" && (await struck(page)) === two && (await stood()) === seat, "with one waiting and one gone, the heading counts the one not seen and the other is struck: " + (await since()) + " / " + (await struck(page)));
       await page.evaluate((x) => window.T.set(x), turned.filter((q) => q.t !== two));
-      t((await since()).startsWith("1 gone|"), "and a row that left alone: " + (await since()));
+      t((await since()) === "" && (await struck(page)) === two, "and a row that only left adds no words: " + (await since()));
       t((await names()) === was && (await stood()) === seat && (await page.evaluate((x) => [...document.querySelectorAll(".lx-tb > .lx-tr[data-gone]")].map((e) => e.querySelector(".lx-tk").textContent + "|" + e.getAttribute("aria-description") + "|" + (e.querySelector("[data-lead]") ? getComputedStyle(e.querySelector("[data-lead]")).textDecorationLine : "no lead")).join() === x, two + "|Left the list; held while you read|line-through")), "a row that leaves holds its place, struck through, until the pointer does");
       await page.evaluate((x) => window.T.set(x), turned);
       await page.mouse.move(2, 2);
@@ -340,6 +340,8 @@ async function judgePage({ patch, css, first } = {}) {
       await page.evaluate((x) => window.T.set(x), less);
       await page.evaluate((x) => { window.next = x; }, back);
       t((await page.evaluate(() => [...document.querySelectorAll(".lx-tb .lx-go[aria-disabled=true]")].map((e) => e.closest(".lx-tr").querySelector(".lx-tk").textContent).join())) === line[4], "a row that left says it cannot be pressed");
+      const ranks = () => page.evaluate(() => [...document.querySelectorAll('.lx-tb [data-k="i"]')].map((e) => e.textContent).join(" "));
+      t((await ranks()) === "1 2 3 4 \u2014 5 6 7", "a row that left has no rank, and those under it close up: " + (await ranks()));
       const at = await page.locator(".lx-tb > .lx-tr:nth-child(5)").boundingBox();
       await page.mouse.click(at.x + 100, at.y + at.height / 2);
       t((await page.evaluate(() => window.picked)) === 0, "and pressing it picks nothing");
@@ -353,6 +355,12 @@ async function judgePage({ patch, css, first } = {}) {
       const whole = (await looks()).find((q) => q.startsWith(line[4] + "|")).split("|");
       t(whole[1] === "" && !whole[2].includes("0.4") && (await struck(page)) === "", "and one that comes back is whole again");
       await context.close();
+      const short = await mount({ ...o, w: 1100, h: 144 });
+      await short.page.waitForTimeout(2600);
+      await short.page.hover(".lx-tb > .lx-tr:nth-child(2)");
+      const missed = await short.page.evaluate((x) => { try { window.T.set(x); } catch (error) { return error.message; } return ""; }, rows.filter((q, i) => i !== 30));
+      t(!missed && !short.errors.length && (await struck(short.page)) === "" && (await short.page.locator(".lx-tb > .lx-tr").count()) === 5, "a row that left from below the fold is not missed: " + missed);
+      await short.context.close();
       for (const pick of [true, "no"]) {
         const link = await mount({ ...o, w: 1100, h: 420, rows: few, pick });
         await link.page.waitForTimeout(2600);
@@ -366,6 +374,70 @@ async function judgePage({ patch, css, first } = {}) {
         t(got === (pick === "no" ? "1 #" + seats[4] : "1 "), pick === "no" ? "a link row that left keeps its link: " + got : "a link row that left is handed to the page, which takes it: " + got);
         await link.context.close();
       }
+    },
+    shifted: async () => {
+      const under = (word, list) => [{ t: "=" + word, band: word }, ...list];
+      const up = rows.slice(0, 4).map((q) => ({ ...q, chg: 0.011 })), down = rows.slice(4, 8).map((q) => ({ ...q, chg: -0.012 }));
+      const { page, context } = await mount({ ...o, w: 1100, h: 420, rows: [...under("Up most", up), ...under("Down most", down)] });
+      const read = () => page.evaluate(() => [...document.querySelectorAll(".lx-tb > *")].map((e) => (e.classList.contains("lx-band") ? "[" + e.querySelector("b").textContent + "]" : e.querySelector(".lx-tk").textContent + (e.hasAttribute("data-gone") ? "(" + e.title + "|" + e.getAttribute("aria-description") + ")" : ""))).join(" "));
+      const days = () => page.evaluate(() => [...document.querySelectorAll('.lx-tb [data-k="chg"]')].map((e) => e.textContent));
+      const third = () => page.evaluate(() => { const e = document.querySelector(".lx-tb > :nth-child(3)"); return e.querySelector(".lx-tk").textContent + "@" + Math.round(e.getBoundingClientRect().top); });
+      await page.waitForTimeout(2600);
+      await page.hover(".lx-tb > :nth-child(3)");
+      const seat = await third(), [a, b, c, d] = up.map((q) => q.t), tail = down.map((q) => q.t).join(" "), said = "Left this group; held while you read";
+      await page.evaluate((x) => window.T.set(x), [...under("Up most", up.slice(1)), ...under("Down most", [{ ...up[0], chg: -0.034 }, ...down])]);
+      const figures = await days();
+      t((await read()) === `[Up most] ${a}(${said}|${said}) ${b} ${c} ${d} [Down most] ${a} ${tail}` && (await third()) === seat, "a row that crossed to another group is struck where it was, says so, and stands under its new heading: " + (await read()));
+      t(figures[0] === pct(0.011) && figures[4] === pct(-0.034), "the struck one keeps the figure it had there and the new one has today's: " + figures[0] + " " + figures[4]);
+      t(!(await page.evaluate(() => document.querySelector(".lx-since").textContent)), "and no words, for nothing is unseen");
+      await page.evaluate((x) => window.T.set(x), [...under("Up most", up.slice(1)), ...under("Down most", [{ ...up[0], chg: -0.034 }, ...down.slice(1)])]);
+      t((await read()).includes(`${down[0].t}(Left the list; held while you read|Left the list; held while you read)`), "one that left the list says that instead: " + (await read()));
+      await page.mouse.move(2, 2);
+      await page.waitForTimeout(120);
+      t((await read()) === `[Up most] ${b} ${c} ${d} [Down most] ${a} ${down.slice(1).map((q) => q.t).join(" ")}`, "and the list is laid afresh when the pointer leaves: " + (await read()));
+      await context.close();
+    },
+    seats: async () => {
+      const all = rows.slice(0, 10), { page, context } = await mount({ ...o, w: 1100, h: 420, rows: all.slice(0, 6) }), names = namesOn(page);
+      await page.waitForTimeout(2600);
+      await page.hover(".lx-tb > .lx-tr:nth-child(2)");
+      const line = (await names()).split(","), fresh = turnedOf(all), lost = (list) => list.filter((q) => q.t !== line[5]).slice(0, 6);
+      await page.evaluate(([x, y]) => window.T.set(x, { all: y }), [lost(fresh), fresh]);
+      const painted = () => page.evaluate(() => window.T.painted.map((r) => r.t).join());
+      const net = () => page.evaluate((name) => [...document.querySelectorAll(".lx-tb > .lx-tr")].find((e) => e.querySelector(".lx-tk").textContent === name).querySelector('[data-k="net"]').textContent[0], line[5]);
+      t((await names()) === [...line.slice(0, 5), fresh[6].t, line[5]].join() && (await struck(page)) === "", "a name that lost its seat stays as it was, and is not struck: " + (await names()));
+      t((await net()) === (all[5].net > 0 ? "\u2212" : "+"), "with today's figure: " + (await net()));
+      t((await painted()) === [...line.slice(0, 5), fresh[6].t].join(), "and is not counted with the seated: " + (await painted()));
+      const without = fresh.filter((q) => q.t !== line[2]);
+      await page.evaluate(([x, y]) => window.T.set(x, { all: y }), [without.filter((q) => q.t !== line[5]).slice(0, 6), without]);
+      t((await struck(page)) === line[2] && (await page.evaluate((name) => [...document.querySelectorAll(".lx-tb > .lx-tr[data-gone]")].every((e) => e.title === "Left the list; held while you read"), line[2])), "one that left the data is struck: " + (await struck(page)));
+      await context.close();
+    },
+    cramped: async () => {
+      const { page, context } = await mount({ ...o, w: 1100, h: 420, lead: 44 }), join = [{ ...rows[0], t: "SYZ900" }].concat(rows);
+      const look = () => page.evaluate(() => {
+        const head = [...document.querySelectorAll(".lx-th .lx-tc")], cell = head.find((e) => e.dataset.k === "t"), n = cell.querySelector(".lx-since"), label = cell.querySelector(".lx-ts"), box = n && n.textContent ? n.getBoundingClientRect() : null;
+        return { at: head.map((e) => Math.round(e.getBoundingClientRect().left) + ":" + Math.round(e.getBoundingClientRect().width)).join(), word: n ? n.textContent : "", cut: box ? n.scrollWidth - n.clientWidth : 0, seen: box ? box.width : 0, ink: box ? getComputedStyle(n).color : "", label: getComputedStyle(label).color, name: cell.getAttribute("aria-label") };
+      });
+      await page.waitForTimeout(2600);
+      await page.hover(".lx-tb > .lx-tr:nth-child(4)");
+      const was = await look();
+      await page.evaluate((x) => window.T.set(x), join);
+      const got = await look(), clear = "rgba(0, 0, 0, 0)";
+      t(got.word === "1 new" && got.cut <= 0 && got.seen > 20 && got.at === was.at, "in a narrow column the words are whole and no heading moves: " + JSON.stringify(got));
+      t(got.label === clear && got.ink !== clear, "they stand where the label stood, which steps aside: " + got.label + " " + got.ink);
+      t(got.name === "Name", "and the column keeps its name for a screen reader: " + got.name);
+      await page.mouse.move(2, 2);
+      await page.waitForTimeout(120);
+      const after = await look();
+      t(after.word === "" && after.label === was.label && after.label !== clear, "the label is back when the words go: " + after.label);
+      await context.close();
+      const roomy = await mount({ ...o, w: 1100, h: 420 });
+      await roomy.page.waitForTimeout(2600);
+      await roomy.page.hover(".lx-tb > .lx-tr:nth-child(4)");
+      await roomy.page.evaluate((x) => window.T.set(x), join);
+      t(await roomy.page.evaluate((none) => { const cell = document.querySelector('.lx-th .lx-tc[data-k="t"]'), n = cell.querySelector(".lx-since"); return getComputedStyle(cell.querySelector(".lx-ts")).color !== none && n.textContent === "1 new" && n.scrollWidth <= n.clientWidth; }, "rgba(0, 0, 0, 0)"), "with room beside the label, both are read");
+      await roomy.context.close();
     },
     cap: async () => {
       const { page, context } = await mount({ ...o, w: 1100, h: 420 }), names = namesOn(page), turned = turnedOf(rows), top = (list) => best(list).slice(0, 6).join();
@@ -513,7 +585,7 @@ const PAGE = [
   ["a light that stays", [["node.lxT = setTimeout(() => { delete node.dataset.chg; }", "node.lxT = setTimeout(() => {}"]], "marks"],
   ["a link over its own cell only", [['h(to ? "a" : "button", { class: "lx-go", href: to', 'h(to ? "a" : "button", { class: "lx-go", style: { position: "static" }, href: to']]],
   ["a heading that loses the focus", [["if (again) again.focus();", ""]], "marks"],
-  ["a sort of the shown rows alone", [["const seq = last = inOrder(), hh = head.offsetHeight", "const all = rows; if (order.key) rows = rows.slice(0, painted.length); const seq = last = inOrder(); rows = all; const hh = head.offsetHeight"]], "marks"],
+  ["a sort of the shown rows alone", [["const [seq, ids] = inOrder(), hh = head.offsetHeight", "const all = rows; if (order.key) rows = rows.slice(0, painted.length); const [seq, ids] = inOrder(); rows = all; const hh = head.offsetHeight"]], "marks"],
   ["the marker on the wrong side", [["at: clamp(c + z * u, 1, w - 2)", "at: clamp(c - z * u, 1, w - 2)"]], "marks"],
   ["no words for an absent implied day", [['d.why || "No implied volatility for this name"', '""']], "marks"],
   ["the arrow keys unheard", [['go.addEventListener("keydown", (e) => step(e, go));', ""]], "marks"],
@@ -529,21 +601,30 @@ const PAGE = [
   ["no word of rows that wait", [["since.textContent = word;", "void 0;"]], "hold"],
   ["words that stay when nothing waits", [["if (since.textContent !== word) since.textContent = word;", "if (word) since.textContent = word;"]], "hold"],
   ["rows that wait never counted", [["!have.has(o.key(r))", "false"]], "hold"],
-  ["rows that left never counted", [["r.band === undefined && lost.has(o.key(r))", "false"]], "hold"],
+  ["a row that left not struck", [['attr(m.el, "data-gone", reason ? "1" : null);', ""]], "hold"],
   ["a page's own place for the words unused", [["since = o.note || h(", "since = h("]], "hold"],
   ["an empty note that takes room", [], "hold", [['.flows-body[data-lux="1"] .lx-since:empty { display: none; }', ""]]],
   ["a joining row placed above the pointer", [["if (last + 1 <= floor) continue;", ""]], "hold"],
   ["a leaving row gone at once", [["holdOrder(held, keys, (k) => at.has(k) || made.has(k), reading())", "holdOrder(held, keys, () => false, reading())"]], "hold"],
   ["a control press that releases nothing", [['return acted.key === null && t.closest(PRESS) !== null && t.closest(".lx-tr[data-gone]") === null;', "return false;"]], "fill"],
   ["a press on a row that left releasing the rows", [[' && t.closest(".lx-tr[data-gone]") === null', ""]], "departed"],
-  ["a button row that left pressed", [["(to || !gone(m.r)) && o.pick(m.r, e) === true", "o.pick(m.r, e) === true"]], "departed"],
-  ["a link row that left kept from its page", [["(to || !gone(m.r))", "!gone(m.r)"]], "departed"],
+  ["a button row that left pressed", [["(to || !gone(m)) && o.pick(m.r, e) === true", "o.pick(m.r, e) === true"]], "departed"],
+  ["a link row that left kept from its page", [["(to || !gone(m))", "!gone(m)"]], "departed"],
   ["a link the page took followed all the same", [["o.pick(m.r, e) === true) e.preventDefault();", "o.pick(m.r, e) === true) void 0;"]], "departed"],
-  ["a row that left without its reason", [['attr(m.el, "title", off ? LEFT : null)', 'attr(m.el, "data-why", off ? LEFT : null)']], "departed"],
-  ["a reason kept by a row that came back", [["if (off !== Boolean(m.off))", "if (off)"]], "departed"],
+  ["a row that left without its reason", [['attr(m.el, "title", reason);', 'attr(m.el, "data-why", reason);']], "departed"],
+  ["a reason kept by a row that came back", [["if (reason !== (m.reason || null))", "if (reason)"]], "departed"],
   ["a row that left left bright", [], "departed", [[".lx-tr[data-gone] > .lx-tc:not([data-lead])", ".lx-tr[data-gone] > .lx-none"]]],
-  ["a row that left previewed", [["o.peek(gone(m.r) ? null : m.r, el)", "o.peek(m.r, el)"]], "departed"],
-  ["a row that left not said to be shut", [['if (m.go && m.go.tagName === "BUTTON") attr(m.go, "aria-disabled", off ? "true" : null);', ""]], "departed"],
+  ["a row that left previewed", [["o.peek(gone(m) ? null : m.r, el)", "o.peek(m.r, el)"]], "departed"],
+  ["a row that left not said to be shut", [['if (m.go && m.go.tagName === "BUTTON") attr(m.go, "aria-disabled", reason ? "true" : null);', ""]], "departed"],
+  ["a row that left ranked with the rest", [["i: reason ? -1 : i - off", "i"]], "departed"],
+  ["a row missed from below the fold", [["(k) => at.has(k) || made.has(k), reading()", "() => true, reading()"]], "departed"],
+  ["a row that crossed kept under its old heading", [['return group === null ? k : group + "\\u0000" + k;', "return k;"]], "shifted"],
+  ["a row that crossed said to have left the list", [["there.has(o.key(made.get(k).r)) ? SHIFTED : LEFT", "LEFT"]], "shifted"],
+  ["a name that lost its seat struck", [["if (hold && every) grouped(every, o.key).forEach((k, i) => { if (!at.has(k)) more.set(k, every[i]); });", ""]], "seats"],
+  ["a name that lost its seat counted with the seated", [[" && !idle.has(shown[i])", ""]], "seats"],
+  ["words cut in a narrow column", [['if (word && since.scrollWidth > since.clientWidth) since.parentNode.classList.add("is-cramped");', ""]], "cramped"],
+  ["words left in line beside a hidden label", [], "cramped", [[".lx-th .lx-tc.is-cramped > .lx-since { position: absolute;", ".lx-th .lx-tc.is-cramped > .lx-since { position: static;"]]],
+  ["a heading that loses its name to the words", [['"aria-label": c.t || null, ', ""]], "cramped"],
   ["a press elsewhere that releases nothing", [["!body.contains(t) || ", ""]], "acts"],
   ["a typed search that releases nothing", [['"input", ', ""]], "acts"],
   ["a step back that releases nothing", [[', "popstate"', ""]], "acts"],
@@ -565,16 +646,16 @@ const PAGE = [
   ["a column change that drops the struck rows", [['root.style.setProperty("--cols", cols.map((c) => c.w || c.min + "px").join(" "));', 'root.style.setProperty("--cols", cols.map((c) => c.w || c.min + "px").join(" ")); for (const m of made.values()) m.el.remove(); made.clear();']], "fill"],
   ["a box sized for the data, not the rows shown", [["o.count(Math.min(cut, seq.length))", "o.count(Math.min(cut, rows.length))"]], "fill"],
   ["rows sized for the data, not the rows shown", [["hh, Math.min(seq.length, cut), fill[0]", "hh, Math.min(rows.length, cut), fill[0]"]], "fill"],
-  ["struck rows that never clear", [["held = keys; lost = null; waiting = 0; return now;", "held = keys; return now;"]], "fill"],
-  ["a row that left counted with the rest", [["painted = lost ? list.filter((r) => !lost.has(o.key(r))) : list;", "painted = list;"]], "fill"],
+  ["struck rows that never clear", [["held = keys; lost = null; idle = null; waiting = 0; return [now, keys];", "held = keys; return [now, keys];"]], "fill"],
+  ["a row that left counted with the rest", [["painted = lost ? list.filter((r, i) => !lost.has(shown[i]) && !idle.has(shown[i])) : list;", "painted = list;"]], "fill"],
   ["a row that left unmarked", [["if (lead) lead.dataset.lead = \"\";", ""]], "hold"],
   ["rows that grow while held", [["if (!(lost && sized === view)) {", "if (true) {"]], "fill"],
   ["rows that never fit a window of a new shape", [["!(lost && sized === view)", "!lost"]], "fill"],
   ["rows that jump when one leaves", [["let last = -1, moved = at.size !== want.length || at.size !== made.size;", "let last = -1, moved = false;"]], "glide"],
-  ["rows that jump to their new place", [["if (from) glide(list, from, H);", ""]], "glide"],
+  ["rows that jump to their new place", [["if (from) glide(shown, from, H);", ""]], "glide"],
   ["rows that travel for a reader who asked for stillness", [["if (CALM.matches || !made.size) return null;", "if (!made.size) return null;"]], "glide"],
   ["rows that start on the wrong side", [["was - m.el.offsetTop", "m.el.offsetTop - was"]], "glide"],
-  ["rows that start where the others left a gap", [["const keep = new Set(list.map(o.key)), from = places(list);", "const keep = new Set(list.map(o.key));"], ["      list.forEach((r, i) => {\n        const k = o.key(r);\n        let m = made.get(k);", "      const from = places(list);\n      list.forEach((r, i) => {\n        const k = o.key(r);\n        let m = made.get(k);"]], "glide"],
+  ["rows that start where the others left a gap", [["const keep = new Set(shown), from = places(shown);", "const keep = new Set(shown);"], ["      let off = 0;\n      list.forEach((r, i) => {", "      const from = places(shown);\n      let off = 0;\n      list.forEach((r, i) => {"]], "glide"],
   ["every row built again on a sort", [["const fresh = key !== sig;", "const fresh = key !== sig || mark !== said;"]], "glide"],
   ["an order never taken back", [["if (over) { over = false; ask(); }", ""]], "hold"],
   ["another list in the old one's order", [["!same || same * 2 < held.length - (lost ? lost.size : 0)", "!hold"]], "hold"],
