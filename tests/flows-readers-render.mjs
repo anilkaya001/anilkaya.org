@@ -23,7 +23,7 @@ const fresh = (klass, state, reason, readAt, staleAt, session = "2026-09-29", ca
   "X-Fresh-Phase": "rth", "X-Fresh-Phase-Ends": RTH.endsAt,
 });
 
-async function mount(page, { html, url, answer, at = TUE_1330 }) {
+async function mount(page, { html, url, answer, at = TUE_1330, patch = null }) {
   const asked = [];
   page._asked = asked;
   NOW = at;
@@ -32,6 +32,11 @@ async function mount(page, { html, url, answer, at = TUE_1330 }) {
     if (u.pathname.startsWith("/assets/")) {
       const f = path.join(ROOT, u.pathname);
       if (!fs.existsSync(f)) return route.fulfill({ status: 404, body: "" });
+      if (patch && patch[u.pathname]) {
+        let src = fs.readFileSync(f, "utf8");
+        for (const [from, to] of patch[u.pathname]) { if (!src.includes(from)) throw new Error("mutant anchor missing: " + from); src = src.replace(from, to); }
+        return route.fulfill({ body: src, contentType: MIME[path.extname(f)] });
+      }
       return route.fulfill({ path: f, contentType: MIME[path.extname(f)] || "application/octet-stream" });
     }
     if (u.pathname.startsWith("/api/flows/")) {
@@ -602,6 +607,124 @@ try {
       eq(errors.length, 0, `${at}: nothing threw (${errors.join("; ")})`);
       await page.close();
     }
+  }
+  {
+    const TICKERS = Array.from({ length: 24 }, (_, i) => "SY" + String.fromCharCode(65 + i) + (101 + i));
+    const board = {
+      side: "long", generatedAt: "2026-09-28T21:30:00.000Z", sessionDate: "2026-09-28", status: "ok", universe: 264, enriched: 60,
+      rows: TICKERS.map((t, i) => ({ t, r: i + 1, s: 90 - i, cnv: 80 - i, px: 100 + i, chg: 0.01, purity: 0.02, sector: "Technology",
+        gRegime: "long", gFlipDist: -0.1, netPrem: 1e7 - i * 1e5, fam: { F: 10, P: 20, D: 30, V: 40, O: 50 }, edte: 20 })),
+    };
+    const quotes = (readAt, base) => ({
+      headers: fresh("breadth", "live", "cadence", readAt, readAt + 2700000),
+      body: { v: 1, key: "live:strips", status: "ok", session: "2026-09-29", fields: ["px", "chg"],
+        rows: Object.fromEntries(TICKERS.map((t, i) => [t, [base + i, base / 10000]])),
+        fresh: { readAt: iso(readAt), session: "2026-09-29", cadenceS: 900, source: "actions", writer: "flows-live" } },
+    });
+    const html = PAGES.designShell(PAGES.sidePage({ username: "test", side: "long" }), true);
+    const LAMPLIT = ".ui-card, .hm-kpi, .ftg-card, .ft-gchart, .ft-rail, .ft-strip";
+    const lights = (page) => page.evaluate((all) => [...document.querySelectorAll(all)].filter((e) => e.offsetWidth).map((e) => e.style.getPropertyValue("--lit")), LAMPLIT);
+    const price = (page) => page.evaluate(() => document.querySelector('#bdBody .lx-tb .lx-tr .lx-tc[data-k="chg"]')?.textContent.trim() || "");
+    const astray = (page, sel) => page.evaluate((sel) => [...document.querySelectorAll(sel)].filter((e) => e.offsetWidth).flatMap((el) => {
+      const r = el.getBoundingClientRect(), q = Math.hypot(Math.max(0, r.left + scrollX), Math.max(0, r.top + scrollY)) / (0.85 * Math.hypot(innerWidth, innerHeight));
+      const want = 0.34 + 0.66 / Math.pow(1 + q * q, 1.5), got = Number(el.style.getPropertyValue("--lit"));
+      return Math.abs(want - got) < 0.006 ? [] : [`${got} for ${want.toFixed(3)}`];
+    }).join(", "), sel);
+    const still = async (patch) => {
+      const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+      const errors = [], out = [];
+      page.on("pageerror", (e) => errors.push(String(e)));
+      let writes = 0;
+      const state = { strips: quotes(TUE_1330 - 60000, 200), beat: () => beatOf(1, { readAt: TUE_1330 - 60000, staleAt: TUE_1330 - 60000 + 2700000 }) };
+      await mount(page, { html, url: "/flows/long/", patch,
+        answer: (key) => (key.startsWith("board?side=long") ? { body: board } : key.startsWith("lk?k=strips") ? state.strips : key.startsWith("now") ? state.beat() : null) });
+      const write = async () => {
+        const was = await price(page), at = TUE_1330 + 60000 * ++writes;
+        state.strips = quotes(at, 200 + 100 * writes);
+        state.beat = () => beatOf(1 + writes, { readAt: at, staleAt: at + 2700000 });
+        await tick(page, 61000);
+        await until(page, async () => (await price(page)) !== was);
+        await tick(page, 1000);
+        if ((await price(page)) === was) out.push("the prices never changed, so nothing was tried");
+      };
+      const nudge = async (px) => {
+        await page.evaluate((px) => {
+          const m = document.getElementById("flowsMain");
+          m.dataset.zzPad ??= String(parseFloat(getComputedStyle(m).paddingTop));
+          m.style.paddingTop = Number(m.dataset.zzPad) + px + "px";
+          document.body.append(document.createElement("i"));
+        }, px);
+        await tick(page, 1000);
+      };
+      const add = async (...cards) => {
+        await page.evaluate((cards) => { for (const [id, cls, css, into] of cards) { const c = document.createElement("div"); c.id = id; c.className = cls; c.style.cssText = css; document.getElementById(into).append(c); } }, cards);
+        await tick(page, 1000);
+      };
+      const resize = async (size) => {
+        await page.setViewportSize(size);
+        await page.waitForTimeout(150);
+        await tick(page, 1000);
+      };
+      const litOf = (id) => page.evaluate((id) => document.getElementById(id).style.getPropertyValue("--lit"), id);
+      await tick(page, 1000);
+      const rest = await lights(page);
+      if (rest.length < 2 || rest.some((v) => !v)) out.push(`every card is lit (${rest.join(" ")})`);
+      const drop = await page.evaluate(() => { window.scrollTo({ top: 100000, behavior: "instant" }); return window.scrollY; });
+      if (drop < 400) out.push(`the phone page scrolls (${drop})`);
+      await write();
+      const after = await lights(page);
+      if (after.join() !== rest.join()) out.push(`new prices after a scroll relight nothing (${rest.join(" ")} became ${after.join(" ")})`);
+      await add(["zzKpi", "hm-kpi", "height:40px", "flowsMain"]);
+      const reborn = await page.evaluate(async () => {
+        const out = [];
+        for (const old of [[...document.querySelectorAll("#flowsMain .ui-card")].pop(), document.getElementById("zzKpi")]) {
+          const was = Number(getComputedStyle(old, "::before").opacity), born = old.cloneNode(true);
+          born.style.removeProperty("--lit");
+          delete born.dataset.lit;
+          old.replaceWith(born);
+          getComputedStyle(born, "::before").getPropertyValue("opacity");
+          await null;
+          const now = Number(getComputedStyle(born, "::before").opacity);
+          if (Math.abs(was - 0.8) < 0.02 || Math.abs(now - was) > 0.005) out.push(`${born.className} ${was.toFixed(3)} then ${now.toFixed(3)}`);
+        }
+        return out.join(", ");
+      });
+      if (reborn) out.push(`a rebuilt card keeps its light from its first frame (${reborn})`);
+      await tick(page, 1000);
+      const base = await lights(page);
+      await nudge(20);
+      const near = await lights(page);
+      if (near.join() !== base.join()) out.push(`a card moved 20 px keeps its light (${base.join(" ")} became ${near.join(" ")})`);
+      await nudge(30);
+      const thirty = await astray(page, LAMPLIT);
+      if (thirty) out.push(`a card moved 30 px is lit for its new place (${thirty})`);
+      await nudge(600);
+      const far = await astray(page, LAMPLIT);
+      if (far) out.push(`a card moved 600 px is lit for its new place (${far})`);
+      await add(["zzCard", "ui-card", "height:40px", "flowsMain"], ["zzDark", "ui-card", "display:none", "flowsMain"]);
+      if (!(await litOf("zzCard"))) out.push("a new card is lit");
+      if (await litOf("zzDark")) out.push("a hidden card is left unlit");
+      await page.evaluate(() => { const pin = document.createElement("div"); pin.id = "zzPin"; pin.className = "ui-card"; pin.style.cssText = "position:absolute;left:10px;top:700px;width:100px;height:40px"; document.body.append(pin); });
+      await tick(page, 1000);
+      const held = await litOf("zzPin");
+      await resize({ width: 390, height: 664 });
+      if ((await litOf("zzPin")) !== held) out.push(`a shorter window relights nothing (${held} became ${await litOf("zzPin")})`);
+      await resize({ width: 844, height: 664 });
+      const wide = await astray(page, "#zzPin");
+      if (wide) out.push(`a wider window relights the cards (${wide})`);
+      if (errors.length) out.push("nothing threw: " + errors.join("; "));
+      await page.close();
+      return out;
+    };
+    eq((await still(null)).join(" / "), "", "NEW DATA LEAVES THE LIGHT ON THE CARDS: nothing relights after a scroll and a price write, a rebuilt card never flashes, and a card is relit only when it really moves");
+    const JS = "/assets/js/flows-lux.js";
+    const planted = async (said, why, from, to) => ok((await still({ [JS]: [[from, to]] })).some((o) => o.includes(why)), said);
+    await planted("planted: light read from the screen, not the page, is caught", "relight nothing", "for (let at = el; at; at = at.offsetParent) { x += at.offsetLeft; y += at.offsetTop; }", "{ const r = el.getBoundingClientRect(); x = r.left; y = r.top; }");
+    await planted("planted: a card relit for a short nudge is caught", "moved 20 px", "continue;\n      lamped.set", "void 0;\n      lamped.set");
+    await planted("planted: a card that waits 590 px to relight is caught", "moved 30 px", "LAMP_HOLD = 24,", "LAMP_HOLD = 590,");
+    await planted("planted: a rebuilt card lit only after the pause is caught", "first frame", "lampOn(true); lampSoon();", "lampSoon();");
+    await planted("planted: a rebuilt card that fades in from the default is caught", "first frame", 'el.dataset.lamp = "new"; born.push(el);', "born.push(el);");
+    await planted("planted: a light that ignores the width is caught", "wider window", "was.R === lampR && ", "");
   }
 } finally {
   await browser.close();

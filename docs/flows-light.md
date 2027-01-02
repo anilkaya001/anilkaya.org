@@ -4,7 +4,7 @@ Every page of Flows is built from the parts described here since release 2.77.0.
 
 ## The idea
 
-A page is a bench in a dark room. One lamp stands at the top left, and a glass pane answers it at its nearest corner and nowhere else. Data is the only thing that gives off light, and how much it gives off is a measured quantity. Everything else is black, or a quiet grey word.
+A page is a bench in a dark room. One lamp stands at the top left, and a glass pane answers it at its nearest corner and nowhere else. A pane's light follows its place on the page, not the scroll, so new data never relights a pane that stayed put. Data is the only thing that gives off light, and how much it gives off is a measured quantity. Everything else is black, or a quiet grey word.
 
 ## The rules
 

@@ -366,14 +366,25 @@
     return out;
   }
 
-  function lampOn() {
-    const R = Math.hypot(window.innerWidth, window.innerHeight) || 1;
-    for (const el of document.querySelectorAll(".ui-card, .hm-kpi, .ftg-card, .ft-gchart, .ft-rail, .ft-strip")) {
-      const r = el.getBoundingClientRect();
-      if (!r.width) continue;
-      const q = Math.hypot(Math.max(0, r.left), Math.max(0, r.top)) / (0.85 * R);
+  const lamped = new WeakMap(), LAMP_HOLD = 24, LAMPS = ".ui-card, .hm-kpi, .ftg-card, .ft-gchart, .ft-rail, .ft-strip";
+  let lampW = 0, lampR = 1;
+  function lampOn(early) {
+    if (window.innerWidth !== lampW) { lampW = window.innerWidth; lampR = Math.hypot(lampW, window.innerHeight) || 1; }
+    const born = [];
+    for (const el of document.querySelectorAll(LAMPS)) {
+      const was = lamped.get(el);
+      if ((early && was) || !el.offsetWidth) continue;
+      let x = 0, y = 0;
+      for (let at = el; at; at = at.offsetParent) { x += at.offsetLeft; y += at.offsetTop; }
+      if (was && was.R === lampR && Math.abs(was.x - x) < LAMP_HOLD && Math.abs(was.y - y) < LAMP_HOLD) continue;
+      lamped.set(el, { x, y, R: early ? 0 : lampR });
+      if (early) { el.dataset.lamp = "new"; born.push(el); }
+      const q = Math.hypot(Math.max(0, x), Math.max(0, y)) / (0.85 * lampR);
       el.style.setProperty("--lit", f3(0.34 + 0.66 / ((1 + q * q) * Math.sqrt(1 + q * q))));
     }
+    if (!born.length) return;
+    void document.body.offsetWidth;
+    for (const el of born) delete el.dataset.lamp;
   }
   function centre(list) {
     const on = list.querySelector('[aria-selected="true"], [aria-current]');
@@ -508,7 +519,7 @@
   const lampSoon = () => { clearTimeout(lampAt); lampAt = setTimeout(() => { lampOn(); document.querySelectorAll(ACROSS).forEach(holdTouch); }, 120); };
   addEventListener("resize", lampSoon);
   addEventListener("load", lampSoon);
-  if (window.MutationObserver) new MutationObserver(lampSoon).observe(document.body, { childList: true, subtree: true });
+  if (window.MutationObserver) new MutationObserver(() => { lampOn(true); lampSoon(); }).observe(document.body, { childList: true, subtree: true });
 
   const JUDGE = Object.freeze({ READ: 60, LINE: 45, SPAN: 390, LEAST: 100 });
   const gone = (iso, minutes, now) => UI.freshness.market(new Date(now)).open && !(now - Date.parse(iso) < minutes * 60000);
