@@ -141,6 +141,14 @@ const spilled = (page) => page.evaluate(() => {
   }
   return Math.round(most);
 });
+const sheared = (page) => page.evaluate(() => {
+  const body = document.getElementById("pnBody"), css = getComputedStyle(body), box = body.getBoundingClientRect(), right = box.left + body.clientWidth;
+  if (css.overflowX === "visible") return ["the lists are not a scroller"];
+  const drawn = (el) => el.getClientRects().length > 0, cut = [...body.querySelectorAll(".pw-host, .lx-ts, .lx-go")].filter((el) => drawn(el) && (el.getBoundingClientRect().left < box.left - 0.5 || el.getBoundingClientRect().right > right + 0.5));
+  const last = document.getElementById("pnWinMore"), out = cut.length ? [cut.length + " edges of the lists are cut"] : [];
+  if (drawn(last)) { body.scrollTop = body.scrollHeight; if (last.getBoundingClientRect().bottom + 4 > body.getBoundingClientRect().bottom + 0.5) out.push("the ring of the last link is cut"); body.scrollTop = 0; }
+  return css.scrollbarGutter === "stable" ? out : [...out, "a scrollbar that arrives moves the columns"];
+});
 const reached = (page, id) => page.evaluate((x) => {
   const row = [...document.querySelectorAll("#" + x + " .lx-tb .lx-tr")].pop();
   if (!row) return false;
@@ -172,6 +180,7 @@ async function chosenProblems(opts, alerts = ROWS) {
       await w.page.waitForTimeout(300);
       const top = await w.page.evaluate(() => [document.getElementById("pnBody").scrollTop, document.getElementById("pnClear").getClientRects().length > 0]);
       if (top[0] !== 0 || !top[1]) bad.push(at + ": the card stays scrolled " + top[0] + " px past its heading");
+      bad.push(...(await sheared(w.page)).map((why) => at + ": " + why));
       const inner = await w.page.evaluate(() => document.getElementById("pnBody").scrollHeight - document.getElementById("pnBody").clientHeight);
       if (opts.coarse && opts.size[0] < 768 && inner > 1) bad.push(at + ": a phone's card scrolls " + inner + " px inside the scrolling page");
       const after = await lists(w.page), past = await spilled(w.page), grown = (await w.page.evaluate(() => document.documentElement.scrollHeight)) - tall;
@@ -360,6 +369,9 @@ try {
     ["a long path list spills out of its card", (f) => chosenProblems({ size: [1180, 820], coarse: true, expiry: true, files: f }, LONG), [[OWN, ".px-list[data-own] > .px-body { overflow: hidden auto;", ".px-list[data-own] > .px-body {"]]],
     ["a phone's card catches the page scroll", (f) => chosenProblems({ size: [390, 844], coarse: true, files: f }), [[OWN, "margin-bottom: 10px; }", "margin-bottom: 0; }"]]],
     ["a new window scrolls the reader back to the top", keptProblems, [[FILE, "if (S.node !== topped) { topped = S.node; at.body.scrollTop = 0; }", "at.body.scrollTop = 0;"]]],
+    ["the scroller shears the rows' highlight", (f) => chosenProblems({ size: [1440, 900], files: f }), [[OWN, "min-height: 0; margin: 0 -10px -4px; padding: 0 10px 4px; }", "min-height: 0; }"]]],
+    ["the last link's ring is cut", (f) => chosenProblems({ size: [1280, 650], expiry: true, files: f }, LONG), [[OWN, "margin: 0 -10px -4px; padding: 0 10px 4px; }", "margin: 0 -10px; padding: 0 10px; }"]]],
+    ["a scrollbar that arrives moves the columns", (f) => chosenProblems({ size: [1440, 900], files: f }), [[OWN, "scrollbar-gutter: stable; ", ""]]],
     ["a new choice leaves the card scrolled", (f) => chosenProblems({ size: [1180, 820], coarse: true, expiry: true, files: f }, LONG), [[FILE, "if (S.node !== topped) { topped = S.node; at.body.scrollTop = 0; }", ""]]],
     ["a narrow layout cannot scroll its lists", (f) => chosenProblems({ size: [1024, 768], files: f }), [[OWN, ".px-list[data-own] > .px-body { overflow: hidden auto;", ".px-list[data-own] > .px-body { overflow: hidden;"]]],
     ["the expiry switch does not reach the list", (f) => pageProblems({ deep: true, files: f }), [[FILE, "if (turned) paint(); else rows();", "rows();"]]],

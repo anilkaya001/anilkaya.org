@@ -45,8 +45,8 @@
 .flows-body[data-lux="1"] .px > :is(.px-net, .px-list) { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .flows-body[data-lux="1"] .px-list { --px-row: 28px; }
 @media (pointer: coarse) { .flows-body[data-lux="1"] .px-list { --px-row: 44px; } }
-.flows-body[data-lux="1"] .px-body { display: flex; flex: 1 1 auto; flex-direction: column; gap: inherit; min-height: 0; }
-.flows-body[data-lux="1"] .px-list[data-own] > .px-body { overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--fill-1) transparent; }
+.flows-body[data-lux="1"] .px-body { display: flex; flex: 1 1 auto; flex-direction: column; gap: inherit; min-height: 0; margin: 0 -10px -4px; padding: 0 10px 4px; }
+.flows-body[data-lux="1"] .px-list[data-own] > .px-body { overflow: hidden auto; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: var(--fill-1) transparent; }
 .flows-body[data-lux="1"] .px-list[data-own] #pnHost { flex: none; height: calc(24px + var(--px-row) * var(--n)); }
 .flows-body[data-lux="1"] .px-list[data-own] .px-wins { flex: 1 0 auto; }
 .flows-body[data-lux="1"] .px-list[data-own] .px-wins > .pw-more { margin-bottom: 0; }
