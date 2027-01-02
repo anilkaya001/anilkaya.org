@@ -131,7 +131,10 @@ async function late(world, answer, options) {
 }
 const asTyped = (s) => !/['^\]]|beta/.test(s.practice), leads = (own) => { const minutes = own.reduce((n, l) => n + l.estimatedMinutes, 0); return own.length > 1 ? `${own.length} lessons, ${minutes} minutes in all.` : `1 lesson, ${minutes} minutes.`; };
 const told = (page) => page.waitForFunction(() => window.Lab && window.Lab.notes, null, { timeout: 8000 });
-const settled = (page) => page.waitForFunction(() => { const sky = window.Lab && window.Lab.sky && window.Lab.sky.of(document.querySelector("#sky")); return document.querySelector("#academyDashboard").getAttribute("aria-busy") === "false" && sky && !sky.busy(); }, null, { timeout: 15000 });
+const settled = async (page) => {
+  await page.waitForFunction(() => { const sky = window.Lab && window.Lab.sky && window.Lab.sky.of(document.querySelector("#sky")), account = window.Auth && window.Auth.status && window.Auth.status(); return document.querySelector("#academyDashboard").getAttribute("aria-busy") === "false" && sky && !sky.busy() && account && account !== "checking" && account !== "syncing"; }, null, { timeout: 15000 });
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+};
 const texts = (page, ...ids) => page.evaluate((list) => list.map((id) => { const el = document.getElementById(id); return el.hidden || !el.offsetParent ? null : el.innerText.replace(/\s+/g, " ").trim(); }), ids);
 const glow = (page, ids, r = 8) => page.evaluate(([list, r]) => {
   const cv = document.querySelector(".sky-cv"), g = cv.getContext("2d"), k = cv.width / cv.clientWidth, sky = window.Lab.sky.of(document.querySelector("#sky"));
@@ -152,6 +155,8 @@ const ROOM = (least) => {
   for (const e of document.querySelectorAll("#skyPaths button, #skyList, .session-control select, .rows a, .rows button, #filterMore")) if (e.offsetParent && box(e).height < 43.5) out.push(`${e.id || e.textContent.slice(0, 20)} is ${box(e).height} px high`);
   return out;
 };
+
+const slowAccount = async (r) => { await new Promise((done) => setTimeout(done, 800)); await r.fulfill({ status: 200, contentType: "application/json", body: '{"user":null}' }); };
 
 const CHECKS = {
   async words({ patch } = {}) {
@@ -185,7 +190,7 @@ const CHECKS = {
   async light({ patch } = {}) {
     const out = [], apart = await open("apart", { patch }), stars = await glow(apart.page, APART), [five, three, one, dark, due, late] = stars;
     await apart.ctx.close();
-    const { page, ctx, errors } = await open("some", { patch });
+    const { page, ctx, errors } = await open("some", { patch, api: slowAccount });
     checks += 6;
     if (!(five.light > 1.25 * three.light && three.light > 1.25 * one.light && one.light > 1.5 * dark.light)) out.push(`a star is as bright as its skill is mastered: ${stars.slice(0, 4).map((s) => Math.round(s.light))}`);
     if (![due, late].every((s) => s.warm > 1.5) || ![five, three, one].every((s) => s.warm < 1.1)) out.push(`a skill due burns amber, the others do not: ${stars.map((s) => s.warm.toFixed(2))}`);
