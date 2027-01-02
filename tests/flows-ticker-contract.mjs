@@ -2315,6 +2315,7 @@ try {
     page.on("pageerror", (e) => errors.push(String(e)));
     await mount(page, card, { now: nowOf(served), at });
     await page.waitForFunction(() => document.querySelector("#ftLast .ft-live"), null, { timeout: 8000 });
+    await page.evaluate(() => new Promise((done) => setTimeout(done, 1600)));
     await page.route("**/api/flows/now*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(nowOf(served)) }));
     const beat = async () => {
       const done = page.waitForResponse((r) => r.url().includes("/api/flows/now"));
