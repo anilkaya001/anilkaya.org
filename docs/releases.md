@@ -5,6 +5,7 @@ middle number counts visual, feature and interface updates; the last number coun
 performance, latency, throughput and data-correctness updates since the last of those.
 `tests/flows-release.mjs` holds this log to `shared/flows-release.js`.
 
+## 2.105.0 · 2027-01-02 · feature · a chosen name's paths and windows are listed whole on tablets and phones
 ## 2.104.5 · 2027-01-02 · performance · A live update no longer moves the row under your pointer.
 ## 2.104.4 · 2027-01-01 · performance · a reading stays on its day when data or size changes
 ## 2.104.3 · 2027-01-01 · performance · New data no longer replays a page's entrance
