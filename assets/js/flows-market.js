@@ -160,14 +160,14 @@
     if (api) api.paint(changed);
   }
 
-  const sheets = new Map(), PHONE = matchMedia("(max-width: 899px)");
+  const sheets = new Map(), PHONE = matchMedia("(max-width: 899px)"), named = (rows) => rows.filter((r) => r.band === undefined).length;
 
   function list(host, opts, o = {}) {
     const T = UI.luxTable, inner = h("div", { class: "mk-list" }), more = h("button", { type: "button", class: "ui-more mk-more", hidden: "" }), own = { rows: [], all: false }, after = opts.fit;
     host.append(inner, more);
     opts.scroll = PHONE.matches;
     opts.fit = (shown) => {
-      const rest = own.rows.length - shown;
+      const rest = named(own.rows) - named(t.painted);
       more.hidden = rest <= 0 || !o.title;
       more.textContent = "+" + rest + " " + (typeof o.word === "function" ? o.word() : o.word || "more");
       if (after) after(shown, own.rows.length);
@@ -178,7 +178,7 @@
       if (PHONE.matches) { own.all = true; fill(); return; }
       const { fit, fill: stretch, peek, on, ...rest } = opts;
       void fit; void stretch; void peek; void on;
-      kit.sheet(o.title, o.title, own.rows.length + " rows", (body) => {
+      kit.sheet(o.title, o.title, named(own.rows) + " rows", (body) => {
         const whole = T.table(body, { ...rest, scroll: true });
         whole.set(own.rows);
         if (o.learn) o.learn().then((more) => { if (more && body.isConnected) whole.set(own.rows); });
