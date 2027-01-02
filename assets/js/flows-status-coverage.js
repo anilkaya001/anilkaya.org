@@ -87,8 +87,9 @@
   $("kStore").addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") aim(null); });
   $("kStore").addEventListener("click", (e) => aim(near(e)));
 
-  const card = $("kKeysCard"), left = [0, 0];
-  const cut = () => { const more = $("kKeysMore"), n = left[0] + left[1]; more.hidden = n <= 0; if (n > 0) more.textContent = "+" + n + " more"; };
+  const card = $("kKeysCard");
+  let kept = [], two = null;
+  const cut = () => { const more = $("kKeysMore"), seen = new Set(tables.filter((t) => t.root.clientWidth).flatMap((t) => t.painted).map((r) => r.key)), n = kept.filter((r) => !seen.has(r.key)).length; more.hidden = n <= 0; if (n > 0) more.textContent = "+" + n + " more"; };
   const tables = ["kKeys", "kRest"].map((id, i) => T.table($(id), { label: i ? "The rest of the payloads" : "Every payload the nightly keeps, the fullest first", key: (r) => r.key, fill: [24, 28],
     cols: () => [
       { k: "nm", t: "Payload", l: true, lead: true, min: 124, w: "minmax(124px, 1.3fr)", p: 0, f(n, r) { const key = r.name + "|" + r.odd; if (n.oddK !== key) { n.oddK = key; n.replaceChildren(r.name, ...(r.odd ? [h("small", { "data-tone": r.behind ? "amber" : null }, r.odd)] : [])); } T.attr(n, "title", r.key + (r.dayWhy ? ". " + r.dayWhy : "")); } },
@@ -96,15 +97,15 @@
       T.cell.text((r) => (r.bytes === null ? null : bytes(r.bytes)), { k: "sz", t: "Size", min: 62, p: 2, why: (r) => (r.bytes === null ? "No row is stored" : null) }),
       T.cell.text((r) => r.when, { k: "wr", t: "Written", min: 86, p: 0, why: (r) => (r.at === null ? "It has never been written" : null) }),
     ],
-    fit(shown, total) { left[i] = total - shown; cut(); } }));
-  let kept = [], two = null;
+    fit: () => cut() }));
   function deal() {
-    two = card.clientWidth > 780;
+    const wide = card.clientWidth > 780;
+    if (wide !== two) { two = wide; for (const t of tables) t.release(); }
     card.toggleAttribute("data-two", two);
     const half = two ? Math.ceil(kept.length / 2) : kept.length;
     card.style.setProperty("--n", String(half));
-    tables[0].set(kept.slice(0, half));
-    tables[1].set(kept.slice(half));
+    tables[0].set(kept.slice(0, half), { of: kept });
+    tables[1].set(kept.slice(half), { of: kept });
   }
   const list = { set(rows) { kept = rows; deal(); } };
   if (typeof ResizeObserver === "function") new ResizeObserver(() => { if (kept.length && card.clientWidth > 0 && card.clientWidth > 780 !== two) deal(); }).observe(card);

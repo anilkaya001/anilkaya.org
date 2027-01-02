@@ -172,7 +172,7 @@
       more.textContent = "+" + rest + " " + (typeof o.word === "function" ? o.word() : o.word || "more");
       if (after) after(shown, own.rows.length);
     };
-    const t = T.table(inner, opts), fill = () => { opts.scroll = PHONE.matches; t.set(PHONE.matches && !own.all && o.few ? own.rows.slice(0, o.few) : own.rows); };
+    const t = T.table(inner, opts), fill = () => { opts.scroll = PHONE.matches; t.set(own.rows, { cap: PHONE.matches && !own.all ? o.few : null }); };
     PHONE.addEventListener("change", fill);
     more.addEventListener("click", () => {
       if (PHONE.matches) { own.all = true; fill(); return; }

@@ -20,6 +20,7 @@
     return el;
   }
 
+  const idOf = (r) => r.id || String(r.key);
   const noteOf = (r) => (r.total || !known(r.value) ? "" : [r.rough ? "model" : null, r.stale ? K.sayDay(r.from) : r.lag ? F.when(r.at, Date.now()) : null].filter(Boolean).join(", "));
   const wordsOf = (r) => (r.when ? r.when + " " : "") + r.what + (r.said ? ", " + r.said : "");
   const chance = (c) => (c ? K.share(c.p) : null);
@@ -140,7 +141,7 @@
 
     function build() {
       made = true;
-      const base = { cols: list, key: (r) => r.id || String(r.key), scroll: true, mark: (el, r) => { attr(el, "data-idle", r.idle || null); } };
+      const base = { cols: list, key: idOf, scroll: true, mark: (el, r) => { attr(el, "data-idle", r.idle || null); } };
       A = T.table(body, { ...base, fit: () => widen(body), label: "Positions", pick: (r) => { o.open(r); return true; }, said: (r) => `${r.long}, details` });
       B = T.table(total, { ...base, fit: () => widen(total), label: "Total of the book, its headings put the positions in order", sorts: true, sorted: (key, first) => A.sortBy(key, first) });
       body.addEventListener("scroll", edges, { passive: true });
@@ -169,7 +170,7 @@
     function sayCards() {
       const kept = new Map([...cards.children].map((el) => [el.dataset.key, el]));
       cards.replaceChildren(...rows.map((r) => {
-        const had = kept.get(String(r.key)), el = had || h("details", { class: "bk-card", "data-key": r.key }, h("summary", null), h("div", { class: "bk-card-b" }));
+        const had = kept.get(idOf(r)), el = had || h("details", { class: "bk-card", "data-key": idOf(r) }, h("summary", null), h("div", { class: "bk-card-b" }));
         if (!had) el.addEventListener("toggle", () => { if (el.open) el.lastChild.replaceChildren(o.detail(el.lxR, true)); });
         el.lxR = r;
         const tone = toneOf(r.profit), watch = K.watchFirst(r.watch);
@@ -183,8 +184,8 @@
     function strip() {
       const G = ctx.grid;
       if (!G || !sum) { o.grid.replaceChildren(); return; }
-      const all = [sum, ...rows.filter((r) => r.cells)], at = all.find((r) => String(r.key) === of) || sum, top = Math.max(1, ...at.cells.map(Math.abs));
-      const pick = h("select", { "aria-label": "Whose profit and loss", onchange: (e) => { of = e.target.value; strip(); o.grid.querySelector("select").focus({ preventScroll: true }); } }, all.map((r) => h("option", { value: String(r.key), selected: r === at || null }, r.total ? "The whole book" : `${r.t} ${wordsOf(r)}`)));
+      const all = [sum, ...rows.filter((r) => r.cells)], at = all.find((r) => idOf(r) === of) || sum, top = Math.max(1, ...at.cells.map(Math.abs));
+      const pick = h("select", { "aria-label": "Whose profit and loss", onchange: (e) => { of = idOf(all.find((r) => String(r.key) === e.target.value) || sum); strip(); o.grid.querySelector("select").focus({ preventScroll: true }); } }, all.map((r) => h("option", { value: String(r.key), selected: r === at || null }, r.total ? "The whole book" : `${r.t} ${wordsOf(r)}`)));
       o.grid.replaceChildren(h("label", { class: "bk-sel bk-of" }, pick), h("ol", { class: "bk-moved" }, movesOf(G).map(([m, j]) => {
         const v = at.cells[j], tone = Math.abs(v) < 0.5 ? null : toneOf(v);
         return h("li", null, h("span", null, m === 0 ? "0%" : F.pct(Math.expm1(m * G.day), 1, true)), h("i", { "aria-hidden": "true", "data-tone": tone, style: { "--k": f3(Math.abs(v) / top) } }), h("b", { "data-tone": tone }, cellMoney(v)));
@@ -225,6 +226,7 @@
         paint();
       },
       view(next) { view = next; paint(); },
+      release() { if (A) A.release(); },
     });
   }
 

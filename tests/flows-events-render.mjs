@@ -537,6 +537,33 @@ stopped.eventrisk.halts14 = { status: "ok", configured: true, rows: [{ t: "SYH50
 async function halts(o) { const bad = new Bad(), rows = await tableOf(o.page, "#evHalB"); bad.is((rows || []).map((r) => [r.t.parts.filter(Boolean)[0], r.s.text, r.x.text, r.d.text]), [["SYH501", "halted", "news pending", day("2026-11-06") + " 19:02"], ["SYH502", "resumed", "ZZ9", day("2026-11-05") + " 18:00"]], "a halt that was read has a list, newest first, an unknown code as sent"); bad.list.push(...await layoutFaults(o.page, { focus: 4 })); return bad.list; }
 eq(await judged([{ world: stopped }, "more", halts]), [], "halts appear when there are any");
 
+const RT_PATH = "/assets/js/flows-rt.js";
+const RAIL = `(() => {
+  let rows = [];
+  const subs = [];
+  window.__halt = (next) => { rows = next; for (const f of subs) f(); };
+  window.FlowsUI = Object.freeze({ ...window.FlowsUI, rt: Object.freeze({ connect() { return true; }, on(k, f) { if (k === "ht") subs.push(f); }, halts: () => rows }) });
+})();`;
+const live = (t, at) => ({ t, ts: Date.parse("2026-11-06T" + at + ":00.000Z"), state: "halted", reason: "T1" });
+async function heldHalts(o) {
+  const bad = new Bad(), { page } = o;
+  const names = () => page.$$eval("#evHalB .lx-tb > .lx-tr", (a) => a.map((r) => r.querySelector('[data-k="t"]').textContent.trim().slice(0, 6)));
+  await page.waitForFunction(() => typeof window.__halt === "function");
+  await page.evaluate((rows) => window.__halt(rows), [live("SYH503", "16:10"), live("SYH504", "16:20")]);
+  await page.waitForTimeout(2700);
+  const before = await names();
+  await page.hover("#evHalB .lx-tb > .lx-tr:nth-child(2)");
+  await page.evaluate((rows) => window.__halt(rows), [live("SYH505", "16:30"), live("SYH503", "16:10"), live("SYH504", "16:20")]);
+  await page.waitForTimeout(300);
+  bad.is([before, await names()], [["SYH504", "SYH503", "SYH501", "SYH502"], ["SYH504", "SYH503", "SYH501", "SYH502"]], "a newer halt waits while a row is under the pointer");
+  await page.mouse.move(2, 2);
+  await page.waitForTimeout(300);
+  bad.is(await names(), ["SYH505", "SYH504", "SYH503", "SYH501", "SYH502"], "and stands on top when the pointer leaves");
+  return bad.list;
+}
+const railed = [{ world: stopped, halts: true, stubs: { [RT_PATH]: RAIL } }, "more", heldHalts];
+eq(await judged(railed), [], "a live halt list holds still under a reading pointer");
+
 async function inflight(patch = {}) {
   let let_go;
   const gate = new Promise((r) => { let_go = r; }), o = await openEvents(browser, { patch, answer: async (k) => { if (k === "events") await gate; return undefined; } });
@@ -696,7 +723,8 @@ const PLANTS = [
   ["a stated window drawn to its middle", HOLD.rest, { [VIEWS]: [["H${f1(q.b)}` + (q.cut", "H${f1((q.a + q.b) / 2)}` + (q.cut"]] }],
   ["a company with no value drawn at the least one", HOLD.rest, { [VIEWS]: [["S.model.fda.filter((r) => r.tgt && known(r.mcap) && r.mcap > 0)", "S.model.fda.filter((r) => r.tgt).map((r) => ({ ...r, mcap: r.mcap || 1e8 }))"]] }],
   ["a range that is not stated printed as zero", HOLD.rest, { [VIEWS]: [['v: r.lo > 0 && r.hi > 0 ? "$"', 'v: true ? "$"']] }],
-  ["a second column that skips a row", HOLD.flows, { [VIEWS]: [["b.set(onwards(pane.evRows, a.painted, o.key))", "b.set(pane.evRows.slice(a.shown + 1))"]] }],
+  ["a second column that skips a row", HOLD.flows, { [VIEWS]: [["b.set(onwards(pane.evRows, a.painted, o.key), { of: pane.evRows })", "b.set(pane.evRows.slice(a.shown + 1), { of: pane.evRows })"]] }],
+  ["halt rows known by their place in the list", railed, { [VIEWS]: [[".sort((a, b) => b.ms - a.ms)", ".sort((a, b) => b.ms - a.ms).map((r, i) => ({ ...r, key: String(i) }))"]] }],
   ["a failed read worded as unpublished", [only("events", CASES[500]), "ahead", failed], { [PAGE]: [['S.bad = !e.body || e.body.status === "unreadable";', "S.bad = false;"]] }],
   ["an unpublished calendar worded as a failure", [only("events", () => ({ status: "pending" })), "ahead", unpublished], { [PAGE]: [['S.bad = !e.body || e.body.status === "unreadable";', "S.bad = !S.events;"]] }],
   ["an empty scale for sessions nobody priced", [only("ahead", CASES[503]), "ahead", unpriced], { [PAGE]: [["const read = FUNDS.some(([t]) => M.steps[t].length), tall", "const read = true, tall"]] }],

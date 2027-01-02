@@ -275,6 +275,18 @@ async function judgePage({ patch, first } = {}) {
         t((await names()) === top, why + " releases them, after a repaint of the old rows too");
         await set(rows);
       }
+      await page.hover(".lx-tb > .lx-tr:nth-child(4)");
+      await page.waitForTimeout(1600);
+      await set(rows);
+      const firm = await names();
+      await page.evaluate(() => window.T.release());
+      await set(rows);
+      await page.waitForTimeout(100);
+      await set(turned);
+      t((await names()) === top && firm !== top, "a release by the page carries to the rows that follow it");
+      await page.waitForTimeout(1600);
+      await set(rows);
+      t((await names()) === top, "and runs out");
       await context.close();
     },
     keys: async () => {
@@ -466,6 +478,7 @@ const PAGE = [
   ["a row that left previewed", [["o.peek(gone(m.r) ? null : m.r, el)", "o.peek(m.r, el)"]], "departed"],
   ["a row that left not said to be shut", [['if (m.go && m.go.tagName === "BUTTON") attr(m.go, "aria-disabled", off ? "true" : null);', ""]], "departed"],
   ["a press elsewhere that releases nothing", [["!body.contains(t) || ", ""]], "acts"],
+  ["a release by the page used up at once", [["if (performance.now() - freed < ASK_MS) return true;", ""]], "acts"],
   ["a release used up by the first repaint", [["if (asked()) held = null;", "if (asked()) { held = null; acted = { at: -Infinity, node: null, key: null }; }"]], "acts"],
   ["Escape kept inside the table", [[" || (acted.key !== null && VIEW.test(acted.key))", ""]], "acts"],
   ["an arrow that scrolls the page releasing", [[" || e.target === document.body", ""]], "acts"],

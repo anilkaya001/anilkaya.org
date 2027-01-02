@@ -382,7 +382,7 @@
     const n = C.positions.length, valued = C.sheet ? C.sheet.rows.length : n;
     $("bkListM").textContent = !n ? "" : !mine() ? `An example from ${C.pack ? K.sayDay(C.pack.session) : "the last session"}. Type a position to start your own.` : `${n}${valued < n ? `, ${valued} valued` : ""}, ${S.place === "account" ? "in your account, encrypted" : "kept on this device"}`;
     paintEnds();
-    if (sheet.kind === "row" && opened !== null) { const r = rows.find((x) => x.i === opened); if (r) sheet.swap(detail(r)); }
+    if (sheet.kind === "row" && opened !== null) { const r = rows.find((x) => x.id === opened); if (r) sheet.swap(detail(r)); else sheet.close(); }
   }
 
   let bits = null;
@@ -409,11 +409,12 @@
 
   let opened = null;
   const detail = (r) => sheets.detail(r, { asOf: C.sheet.clock.day, market: C.sheet.market, gap: gapSaid(C.sheet), day: K.sayChange(C.sheet.change, asOf()), time: timeSaid, quotes: r.legs && r.legs.some((l) => l.y !== "S") ? K.quotesFor(quotesOf(r.t), { t: r.t, n: r.n, legs: r.legs }) : null, edit: mine() ? (row, text) => { editing = row.pos; sheet.close(() => entry.edit(row.i, text, row.pos.o === asOf())); } : null, remove: (row) => drop(row) });
-  function openRow(r) { opened = r.i; sheet.open("row", r.long, detail(r), () => { opened = null; }); }
+  function openRow(r) { opened = r.id; sheet.open("row", r.long, detail(r), () => { opened = null; }); }
   async function drop(row) {
     const before = store.state().doc;
     sheet.close(() => { if (matchMedia("(pointer: fine)").matches) entry.focus(); });
     const r = await store.edit((doc) => said1(K.dropPosition(doc, row.i, row.pos)));
+    list.release();
     if (r.ok || r.kept) entry.note(`${row.long} removed.`, back(before));
     else entry.note(r.said);
   }

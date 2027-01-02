@@ -142,7 +142,7 @@
       list = tableOf(host, (shown) => { const rest = S.P.rows.length - shown; B.hang($("plTr"), all); all.hidden = rest <= 0 && B.flow(); all.textContent = rest > 0 ? "+" + rest + " more" : "All"; for (const [i, el] of [...host.querySelectorAll(".lx-tb > .lx-tr")].entries()) { const go = el.querySelector(".lx-go"), m = go && /[?&]t=([^&]+)/.exec(go.getAttribute("href")); el.plT = m ? decodeURIComponent(m[1]) : String(i); } });
       hover(host);
     }
-    list.set(B.flow() ? P.rows.slice(0, FIRST) : P.rows);
+    list.set(P.rows, { cap: B.flow() ? FIRST : null });
     B.rest($("plTrM"), B.flow() ? "bright when filed" : "dim when traded, bright when filed" + (known(P.delay) ? MID + "shaded: the last " + F.px(P.delay, 0) + " days, mostly unfiled" : ""));
   }
 

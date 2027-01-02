@@ -408,7 +408,6 @@
   const fdaSaid = (r) => r.t + ", " + r.kind + ", " + (tgtSaid(r.tgt) || "no date stated");
   const openName = (r) => (r.t ? "/flows/ticker/?t=" + encodeURIComponent(r.t) : null);
 
-  const named = (rows) => rows.filter((r) => !r.band).length;
   function onwards(rows, got, key) {
     const has = new Set(got.map(key)), at = rows.findIndex((r) => !has.has(key(r)));
     if (at < 0) return [];
@@ -421,16 +420,16 @@
       pane.evAll = B.more("All", () => B.sheet(label, pane.evNote || "", (body) => T.table(body, { ...o, label, scroll: true, fit: () => { if (o.axis) o.axis(body); } }).set(pane.evRows)), "All of " + label);
     }
     pane.evRows = rows;
-    const count = () => { B.hang(pane, pane.evAll); const n = named(pane.evRows) - pane.evT.reduce((a, t) => a + named(t.painted), 0); pane.evAll.hidden = n < 1; pane.evAll.textContent = "+" + n + " more"; if (o.axis) o.axis(host); };
+    const count = () => { B.hang(pane, pane.evAll); const shown = new Set(pane.evT.flatMap((t) => t.painted).map(o.key)), n = pane.evRows.filter((r) => !r.band && !shown.has(o.key(r))).length; pane.evAll.hidden = n < 1; pane.evAll.textContent = "+" + n + " more"; if (o.axis) o.axis(host); };
     if (pane.evSplit !== split || !host.firstChild) {
       pane.evSplit = split;
       host.replaceChildren();
       host.classList.toggle("is-split", split > 0);
       pane.evT = [];
-      const next = () => { const [a, b] = pane.evT; if (b) b.set(onwards(pane.evRows, a.painted, o.key)); };
+      const next = () => { const [a, b] = pane.evT; if (b) b.set(onwards(pane.evRows, a.painted, o.key), { of: pane.evRows }); };
       for (let i = 0; i < (split || 1); i++) { const at = split ? h("div", { class: "bx-b" }) : host; if (split) host.append(at); pane.evT.push(T.table(at, { ...o, label, get fill() { return o.brief || B.flow() ? null : split ? (o.row ? [o.row(), o.row()] : null) : [24, wide ? 40 : 32]; }, get scroll() { return !!o.brief || B.flow(); }, fit: split && !i ? next : count })); }
     }
-    pane.evT[0].set(cap ? rows.slice(0, cap) : rows);
+    pane.evT[0].set(rows, { cap });
   }
 
   const roundMoney = (v) => F.money(v).replace(/\.0+(?=[KMBT]$)/, "");

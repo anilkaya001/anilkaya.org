@@ -137,12 +137,13 @@
     const root = h("div", { class: "lx-table", role: "table", "aria-label": o.label || null }, h("div", { class: "lx-tg", role: "rowgroup" }, head), body);
     host.append(root);
     const made = new Map(), order = { key: o.sort || null, first: o.first || null };
-    let rows = [], cols = [], sig = "", said = "", raf = 0, painted = [], last = null, held = null, over = false, born = null, sized = null, lost = null, limit = null, whole = null;
+    let rows = [], cols = [], sig = "", said = "", raf = 0, painted = [], last = null, held = null, over = false, born = null, sized = null, lost = null, limit = null, whole = null, freed = -Infinity;
     const still = () => born !== null && performance.now() - born > HOLD_MS && (over || (keyed && Boolean(body.querySelector(":focus-visible"))));
     const gone = (r) => Boolean(lost && lost.has(o.key(r)));
 
     function asked() {
       const t = acted.node instanceof Element ? acted.node : null;
+      if (performance.now() - freed < ASK_MS) return true;
       if (performance.now() - acted.at >= ASK_MS) return false;
       if (!t || !body.contains(t) || (acted.key !== null && VIEW.test(acted.key))) return true;
       return acted.key === null && t.closest(PRESS) !== null && t.closest(".lx-tr[data-gone]") === null;
@@ -335,7 +336,7 @@
         limit = how.cap > 0 ? how.cap : null;
         whole = Array.isArray(how.of) ? how.of : null;
         paint();
-      }, release() { held = null; }, paint, ask,
+      }, release() { held = null; freed = performance.now(); }, paint, ask,
       get shown() { return painted.length; }, get painted() { return painted; }, get rows() { return last || sorted(); }, get live() { return sorted(); }, order: () => ({ ...order }),
       sortBy(k, first) { order.key = k; order.first = first || null; held = null; paint(); },
     });

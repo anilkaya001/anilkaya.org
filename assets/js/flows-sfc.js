@@ -725,7 +725,7 @@
     L.o.scroll = calm;
     L.o.fill = calm ? null : fill;
     if (calm) L.table.root.style.removeProperty("--lx-row");
-    L.table.set(calm ? rows.slice(0, most) : rows);
+    L.table.set(rows, { cap: calm ? most : null });
   }
 
   function paintPaid(d) {
