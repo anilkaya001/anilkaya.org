@@ -349,8 +349,8 @@ async function battery(browser, served = {}) {
   await page.waitForTimeout(500);
   v = await read(page);
   want(v.rows[0] && v.rows[0].id === "late-1" && /1 new print/.test(v.held), "freeze");
-  const notice = await page.evaluate(() => { const box = (q) => document.querySelector(q).getBoundingClientRect(), b = box("#wfResume"); return { top: b.top, bottom: b.bottom, head: box("#wfMain .wf-ph").bottom, from: box("#wfList").top, list: box("#wfList").bottom, foot: getComputedStyle(document.getElementById("wfFoot")).visibility }; });
-  want(v.rows[0] && Math.abs(v.rows[0].top - stood) < 0.5 && Math.abs(notice.list - floor) < 0.5 && notice.top >= notice.head - 0.5 && notice.bottom <= notice.from + 0.5 && notice.foot === "visible", "stands");
+  const notice = await page.evaluate(() => { const box = (q) => { const e = document.querySelector(q); return e ? e.getBoundingClientRect() : { top: NaN, right: NaN, bottom: NaN, left: NaN }; }, b = box("#wfResume"), seen = (q) => getComputedStyle(document.querySelector(q)).visibility; return { top: b.top, right: b.right, list: box("#wfList").bottom, all: box("#wfFoot .wf-more").left, cols: seen("#wfMain .wf-cols"), foot: seen("#wfFoot"), said: seen("#wfFoot > span") }; });
+  want(v.rows[0] && Math.abs(v.rows[0].top - stood) < 0.5 && Math.abs(notice.list - floor) < 0.5 && notice.top >= notice.list - 0.5 && notice.right <= notice.all + 0.5 && notice.cols === "visible" && notice.foot === "visible" && notice.said === "hidden", "stands");
   await page.hover("#wfResume", { timeout: 2500 }).catch(() => want(false, "reach"));
   await page.waitForTimeout(400);
   v = await read(page);
@@ -363,7 +363,7 @@ async function battery(browser, served = {}) {
   await page.waitForTimeout(300);
   v = await read(page);
   want(v.rows[0] && v.rows[0].id === "late-2" && !v.held, "freeze");
-  want(await page.evaluate(() => getComputedStyle(document.getElementById("wfFoot")).visibility === "visible"), "stands");
+  want(await page.evaluate(() => ["#wfFoot", "#wfFoot > span"].every((q) => getComputedStyle(document.querySelector(q)).visibility === "visible")), "stands");
   want(await page.evaluate(() => { const el = document.getElementById("wfDetail").firstElementChild; return !!el && el.dataset.kept === "1"; }), "still");
   const cf2 = await fdaChip(page, "late-2");
   want(held.row && held.row.fd === 0 && cf2.row && cf2.chip === null && !/FDA/.test(cf2.label), "fda");
@@ -399,13 +399,20 @@ async function battery(browser, served = {}) {
   await away();
   await over("#wfList");
   const onFoot = await arrive();
-  await over("#wfFoot > span");
+  want(await over("#wfFoot .wf-more"), "foot");
   await page.waitForTimeout(450);
   want((await top()) !== onFoot && /new print/.test(v.held), "foot");
   await away();
   const kept = await page.evaluate(() => { window.__all = document.querySelector("#wfFoot .wf-more"); return window.__all ? window.__all.textContent : null; });
   await arrive();
   want(kept !== null && await page.evaluate((was) => window.__all === document.querySelector("#wfFoot .wf-more") && window.__all.textContent !== was, kept), "footer");
+  await away();
+  await over("#wfList");
+  const inAll = await arrive();
+  await page.click("#wfFoot .wf-more", { timeout: 2500 }).catch(() => want(false, "all"));
+  want(await page.waitForSelector(`dialog.wf-all[open] [data-id="${inAll}"]`, { timeout: 2500 }).then(() => true, () => false), "all");
+  await page.keyboard.press("Escape");
+  await away();
   await page.focus('#wfList .wf-rb[tabindex="0"]', { timeout: 2500 }).catch(() => want(false, "keyboard"));
   const typed = await arrive();
   want((await top()) !== typed && /new print/.test(v.held), "keyboard");
@@ -426,7 +433,7 @@ async function battery(browser, served = {}) {
   await over("#wfList .wf-rb");
   await arrive();
   const low = await page.evaluate(() => {
-    const box = (q) => document.querySelector(q).getBoundingClientRect(), n = box("#wfResume"), all = box("#wfFoot .wf-more");
+    const box = (q) => { const e = document.querySelector(q); return e ? e.getBoundingClientRect() : { top: NaN, right: NaN, bottom: NaN, left: NaN }; }, n = box("#wfResume"), all = box("#wfFoot .wf-more");
     return { shown: !document.getElementById("wfHeld").hidden, below: n.top >= box("#wfList").bottom - 0.5, beside: n.right <= all.left + 0.5 || n.left >= all.right - 0.5 };
   });
   want(low.shown && low.below && low.beside, "low");
@@ -473,6 +480,31 @@ async function battery(browser, served = {}) {
   const members = new Set(w.rows.filter((r) => r.ck === known.ck && r.s >= FALL_RULE.flagAt).map((r) => r.id));
   want(lk.prints && lk.names.length > 0 && lk.names.every((t) => t === known.t) && lk.sides.every((x) => x.includes("Call")) && members.has(lk.sel), "link");
   await linked.ctx.close();
+
+  const f = world(), pad = await W.openWaterfall(browser, { viewport: { width: 1024, height: 768 }, rows: f.rows, meta: f.meta, served, touch: true });
+  await pad.page.waitForFunction(() => document.querySelectorAll("#wfList .wf-r").length > 0, null, { timeout: 15000 }).catch(() => {});
+  await pad.page.waitForTimeout(300);
+  const print = async (id, later) => {
+    pad.R.now = LATE + later + 500;
+    const add = f.book.add(W.printOf({ id, t: W.NAMES[3], at: LATE + later, right: "c", strike: 120, spot: 100, oi: 150, size: 2000, price: 0.9, vol: 2600, dte: 9, delta: 0.3, sweep: true, bid: 0.8, ask: 0.9, iv: 0.5 }));
+    pad.R.send(pad.R.delta([add.row], f.book.meta()));
+    await pad.page.waitForTimeout(500);
+  };
+  const seen = () => pad.page.evaluate(() => ({ top: (document.querySelector("#wfList .wf-rb") || { dataset: {} }).dataset.id, said: !document.getElementById("wfHeld").hidden }));
+  const finger = await pad.page.evaluate(() => { document.getElementById("wfList").scrollIntoView({ block: "center", behavior: "instant" }); const r = document.querySelector("#wfList .wf-rb").getBoundingClientRect(); return { x: r.x + 40, y: r.y + r.height / 2 }; });
+  const cdp = await pad.ctx.newCDPSession(pad.page);
+  const stayed = (await seen()).top;
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [finger] });
+  await print("touch-1", 1500);
+  const under = await seen();
+  want(under.top === stayed && !under.said, "finger");
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await pad.page.waitForTimeout(500);
+  want((await seen()).top === "touch-1", "tap");
+  await print("touch-2", 2500);
+  want((await seen()).top === "touch-2", "tap");
+  want(pad.R.errors.length === 0, "errors");
+  await pad.ctx.close();
   return bad;
 }
 
@@ -494,9 +526,11 @@ const PLANTS = [
   { id: "no-grace-between", why: "grace", t: [["REACH_MS = 180;", "REACH_MS = 0;"]] },
   { id: "footer-rebuilt-every-time", why: "footer", t: [["    if (kids.length !== foot.childElementCount || kids.some((k, i) => foot.children[i] !== k)) foot.replaceChildren(...kids);", "    foot.replaceChildren(...kids.map((k) => k.cloneNode(true)));"]] },
   { id: "focus-lost-after-show", why: "keyboard", t: [["      if (first) { first.focus(); roving(); }\n", ""]] },
-  { id: "focus-never-holds", why: "keyboard", t: [["      node.addEventListener(\"focusin\", enter);\n", ""]] },
+  { id: "focus-never-holds", why: "keyboard", t: [["      node.addEventListener(\"focusin\", (e) => { if (e.target.matches(\":focus-visible\")) enter(e); });\n", ""]] },
   { id: "focus-never-lets-go", why: "keyboard", t: [["      node.addEventListener(\"focusout\", (e) => { if (!within(e.relatedTarget)) release(); });\n", ""]] },
-  { id: "notice-over-a-narrow-row", why: "low", t: [["    heldBox.classList.toggle(\"is-low\", low);\n", ""]] },
+  { id: "a-tap-that-holds-for-good", why: "tap", t: [["(e) => { if (e.target.matches(\":focus-visible\")) enter(e); });", "enter);"]] },
+  { id: "a-finger-that-brings-up-the-notice", why: "finger", t: [["S.finger = e.pointerType === \"touch\";", "S.finger = false;"]] },
+  { id: "all-built-from-the-held-rows", why: "all", t: [["for (const r of visibleRows(S.data)) ol.append(rowEl(r));", "for (const r of visibleRows()) ol.append(rowEl(r));"]] },
   { id: "notice-that-shows-nothing", why: "reach", t: [["      const keys = e.detail === 0;\n      release();\n", "      const keys = e.detail === 0;\n"]] },
   { id: "arrivals-unmarked", why: "arrival", t: [["        S.born.set(r.id, at);\n", ""]] },
   { id: "lag-reversed", why: "lag", t: [["S.lag.push(change.at - r.ts);", "S.lag.push(r.ts - change.at);"]] },
@@ -557,7 +591,7 @@ const cardFaults = async (page) => [...dialogFaults(await page.evaluate(dialogRe
 
 const browser = await chromium.launch(process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {});
 try {
-  if (!only) eq(await battery(browser), [], "THE SHIPPED PAGE passes every probe: order, fit, count, segments, levels, premium, side, strip, notes, funnel, filters, detail, text, fda, news, arrival, announce, lag, freeze, stands, reach, keys, leave, grace, foot, footer, keyboard, low, closed, off and link");
+  if (!only) eq(await battery(browser), [], "THE SHIPPED PAGE passes every probe: order, fit, count, segments, levels, premium, side, strip, notes, funnel, filters, detail, text, fda, news, arrival, announce, lag, freeze, stands, reach, keys, leave, grace, foot, footer, all, keyboard, low, closed, off, link, finger and tap");
 
   for (const [width, height] of PART.i === 1 && !only ? [[1440, 820], [1024, 768], [390, 844], [320, 640]] : []) {
     const w = world();
@@ -596,9 +630,12 @@ try {
     await still(o.page);
     ok((await cardFaults(o.page)).length > 0, "PLANTED: a card that keeps its own padding inside the sheet must fail");
     await o.ctx.close();
-    const held = ".wf-held { position: absolute; z-index: 2; left: 14px; right: 14px; top: calc(var(--wf-ht, 0px) - 6px); }";
-    ok(css.split(held).length === 2, "the planted sheet changes the held notice");
-    ok((await battery(browser, { "/assets/css/flows-waterfall.css": css.replace(held, ".wf-held { flex: none; }") })).includes("stands"), "PLANTED: a held notice that takes height and pushes the list must fail");
+    const held = ".wf-held { position: absolute; z-index: 2; left: var(--d2-px, 14px); bottom: 10px; }", said = ".wf-main:has(> .wf-held:not([hidden])) > .wf-foot > span { visibility: hidden; }";
+    ok(css.split(held).length === 2 && css.split(said).length === 2, "the planted sheets change the held notice");
+    const sheet = (from, to) => battery(browser, { "/assets/css/flows-waterfall.css": css.replace(from, to) });
+    ok((await sheet(held, ".wf-held { flex: none; }")).includes("stands"), "PLANTED: a held notice that takes height and pushes the list must fail");
+    ok((await sheet(held, ".wf-held { position: absolute; z-index: 2; right: var(--d2-px, 14px); bottom: 10px; }")).includes("low"), "PLANTED: a held notice over the All button must fail");
+    ok((await sheet(said, "")).includes("stands"), "PLANTED: a held notice written over the footer's words must fail");
   }
 
   if (PART.i === 1) {
@@ -643,4 +680,4 @@ try {
   await browser.close();
 }
 
-console.log(`✓ flows-waterfall-render${PART.n > 1 ? " part " + PART.i + "/" + PART.n : ""}: ${checks} checks — the Waterfall page in Chromium against a synthetic session scored by the real rule and played over a scripted rail: the page's lines, weights and gates equal to the rule's, newest first, rows fitted to the panel with none cut, every score bar's segments equal to its components rescaled over those present, levels, premiums and sides, the strip and the funnel conserved, the Neuron's notes newest first with their wording named, opening their cluster and its card, marked on the cluster rows, a new one announced and printed as text, the level, side and ticker filters, the detail's weights with a missing component left out, each print's distance in typical moves, its volatility against the name's 30-day and the IV percentile, with a dash and its reason for a name the nightly universe does not carry, the cluster rows' best strike, a hostile headline printed as text, an arriving print on top and marked, the lag behind the print, a pointer holding the list and counting arrivals, arrow keys, the closed and rail-off states, the eleven ledges of the cascade equal to the funnel's running remainder and the flagged and strong counts, a light for each strong cluster and no other, the answer sentence, one screen on a desk and nothing cut or sideways at four sizes, the phone's card from the bottom, reduced motion, and ${mine.length} of the ${PLANTS.length} planted wrong builds that each fail`);
+console.log(`✓ flows-waterfall-render${PART.n > 1 ? " part " + PART.i + "/" + PART.n : ""}: ${checks} checks — the Waterfall page in Chromium against a synthetic session scored by the real rule and played over a scripted rail: the page's lines, weights and gates equal to the rule's, newest first, rows fitted to the panel with none cut, every score bar's segments equal to its components rescaled over those present, levels, premiums and sides, the strip and the funnel conserved, the Neuron's notes newest first with their wording named, opening their cluster and its card, marked on the cluster rows, a new one announced and printed as text, the level, side and ticker filters, the detail's weights with a missing component left out, each print's distance in typical moves, its volatility against the name's 30-day and the IV percentile, with a dash and its reason for a name the nightly universe does not carry, the cluster rows' best strike, a hostile headline printed as text, an arriving print on top and marked, the lag behind the print, a pointer holding the list and counting arrivals, All listing them, a finger holding it without a notice and letting go after the tap, arrow keys, the closed and rail-off states, the eleven ledges of the cascade equal to the funnel's running remainder and the flagged and strong counts, a light for each strong cluster and no other, the answer sentence, one screen on a desk and nothing cut or sideways at four sizes, the phone's card from the bottom, reduced motion, and ${mine.length} of the ${PLANTS.length} planted wrong builds that each fail`);

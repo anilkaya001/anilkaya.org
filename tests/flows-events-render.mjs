@@ -341,6 +341,19 @@ async function flows(o, w = W) {
   return bad.list;
 }
 
+async function moved(o, w = W) {
+  const bad = new Bad(), q = w.eventrisk.issues, listed = q.listed.rows, stock = (r) => (r.kind === "etf" ? 1 : 0), stocks = listed.filter((r) => !stock(r)), risen = stocks[stocks.length - 1];
+  const want = [...q.ipos.rows, ...[risen, ...listed.filter((r) => r !== risen)].sort((a, b) => stock(a) - stock(b)), ...((q.delisted || {}).rows || [])].map((r) => r.t);
+  const columns = () => o.page.evaluate(() => [...document.querySelectorAll("#evIssB .lx-tb")].map((b) => [...b.querySelectorAll(".lx-tk")].map((n) => n.textContent)));
+  await o.page.clock.runFor(3000);
+  await o.page.locator("#evIssB .lx-tb .lx-tr").first().hover();
+  await o.page.evaluate((name) => { const E = window.FlowsUI.events, S = E.state(), rows = S.risk.issues.listed.rows; rows.unshift(...rows.splice(rows.findIndex((r) => r.t === name), 1)); E.attach(S.extra); }, risen.t);
+  const after = await columns(), all = after.flat();
+  bad.is(all, want.slice(0, all.length), "a list split into two columns follows a new read with the pointer on it");
+  bad.that(all.includes(risen.t), "the name that rose into the first column is shown: " + risen.t);
+  return bad.list;
+}
+
 const browser = await launch(), SIZES = { d: false, w: false, t: true, m: true }, ONLY = process.env.SIZES_ONLY || "dwtm";
 const html = eventsPage({ username: "t", eventrisk: true, now: NOW }), shut = eventsPage({ username: "t", eventrisk: false, now: NOW });
 ok(/role="tablist"/.test(html) && TABS.every((t) => html.includes(`id="evT-${t}"`)) && (html.match(/role="tab"/g) || []).length === 4, "four views, one row of tabs");
@@ -371,7 +384,7 @@ if (!process.env.PLANTS_ONLY) {
 async function resized(o, w = W) { await o.page.setViewportSize({ width: 1400, height: 1000 }); await o.page.waitForTimeout(300); await still(o.page); return reports(o, w); }
 const HOLD = {
   resized: [{}, "reports", resized], odds: [{ odds: true }, "ahead", odds], horizon: [{}, "ahead", horizon], agenda: [{}, "ahead", agenda], answers: [{}, "ahead", answers],
-  reports: [{}, "reports", reports], single: [{}, "reports", single], reaction: [{}, "reaction", reaction], after: [{ size: [1440, 1200] }, "reaction", after], split: [{ size: "w" }, "reaction", split], rest: [{}, "more", rest], flows: [{ size: "w" }, "more", flows],
+  reports: [{}, "reports", reports], single: [{}, "reports", single], reaction: [{}, "reaction", reaction], after: [{ size: [1440, 1200] }, "reaction", after], split: [{ size: "w" }, "reaction", split], rest: [{}, "more", rest], flows: [{ size: "w" }, "more", flows], moved: [{ size: "w" }, "more", moved],
 };
 async function judged([opts, view, judge], patch = {}, extra = {}) {
   const world = extra.world || opts.world || W, o = await openEvents(browser, { ...opts, ...extra, world, patch, hash: extra.hash || opts.hash || (view === "ahead" ? "" : "#view=" + view) });
@@ -723,7 +736,8 @@ const PLANTS = [
   ["a stated window drawn to its middle", HOLD.rest, { [VIEWS]: [["H${f1(q.b)}` + (q.cut", "H${f1((q.a + q.b) / 2)}` + (q.cut"]] }],
   ["a company with no value drawn at the least one", HOLD.rest, { [VIEWS]: [["S.model.fda.filter((r) => r.tgt && known(r.mcap) && r.mcap > 0)", "S.model.fda.filter((r) => r.tgt).map((r) => ({ ...r, mcap: r.mcap || 1e8 }))"]] }],
   ["a range that is not stated printed as zero", HOLD.rest, { [VIEWS]: [['v: r.lo > 0 && r.hi > 0 ? "$"', 'v: true ? "$"']] }],
-  ["a second column that skips a row", HOLD.flows, { [VIEWS]: [["b.set(onwards(pane.evRows, a.painted, o.key), { of: pane.evRows })", "b.set(pane.evRows.slice(a.shown + 1), { of: pane.evRows })"]] }],
+  ["a second column that skips a row", HOLD.flows, { [VIEWS]: [["b.set(onwards(pane.evRows, a.painted, o.key));", "b.set(pane.evRows.slice(a.painted.length + 1));"]] }],
+  ["two columns that each hold their own rows", HOLD.moved, { [VIEWS]: [["hold: split ? false : o.hold, ", ""]] }],
   ["halt rows known by their place in the list", railed, { [VIEWS]: [[".sort((a, b) => b.ms - a.ms)", ".sort((a, b) => b.ms - a.ms).map((r, i) => ({ ...r, key: String(i) }))"]] }],
   ["a failed read worded as unpublished", [only("events", CASES[500]), "ahead", failed], { [PAGE]: [['S.bad = !e.body || e.body.status === "unreadable";', "S.bad = false;"]] }],
   ["an unpublished calendar worded as a failure", [only("events", () => ({ status: "pending" })), "ahead", unpublished], { [PAGE]: [['S.bad = !e.body || e.body.status === "unreadable";', "S.bad = !S.events;"]] }],

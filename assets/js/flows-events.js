@@ -56,8 +56,8 @@
     return hit ? hit[1] : t.split(" ").map((w) => (w === w.toUpperCase() ? w : w[0].toLowerCase() + w.slice(1))).join(" ");
   }
   function fdaRows(E) {
-    const seen = new Set(), end = (r) => (r.tgt ? r.tgt.to : "9");
-    const rows = ((E.fda && E.fda.rows) || []).filter((r) => { const k = [r.t, r.drug, r.cat, r.tgt && r.tgt.from, r.tgt && r.tgt.to].join("|"); return !seen.has(k) && seen.add(k); }).map((r, i) => ({ ...r, key: "f" + i, kind: kindSaid(r.cat), fixed: !!r.tgt && r.tgt.p === "day" }));
+    const seen = new Set(), end = (r) => (r.tgt ? r.tgt.to : "9"), same = (r) => [r.t, r.drug, r.cat, r.tgt && r.tgt.from, r.tgt && r.tgt.to].join("|");
+    const rows = ((E.fda && E.fda.rows) || []).filter((r) => { const k = same(r); return !seen.has(k) && seen.add(k); }).map((r) => ({ ...r, key: "f|" + same(r), kind: kindSaid(r.cat), fixed: !!r.tgt && r.tgt.p === "day" }));
     return rows.sort((a, b) => b.fixed - a.fixed || (end(a) < end(b) ? -1 : end(a) > end(b) ? 1 : (b.mcap || 0) - (a.mcap || 0)));
   }
 
@@ -307,7 +307,7 @@
     B.present(host);
     if (!agenda) {
       all = B.more("All", agendaSheet, "The whole agenda");
-      agenda = agendaOf(host, (shown) => { const n = agenda ? agenda.rows.slice(shown).filter((r) => !r.band).length : 0; B.hang($("evAg"), all); all.hidden = !n && B.flow(); all.textContent = n ? "+" + n + " more" : "All"; });
+      agenda = agendaOf(host, () => { const seen = new Set(agenda ? agenda.painted.map((r) => r.key) : []), n = agenda ? agenda.live.filter((r) => !r.band && !seen.has(r.key)).length : 0; B.hang($("evAg"), all); all.hidden = !n && B.flow(); all.textContent = n ? "+" + n + " more" : "All"; });
     }
     agenda.set(agendaRows(S.day));
     B.rest($("evAgM"), "from " + F.day(S.day) + ", times in TRT");

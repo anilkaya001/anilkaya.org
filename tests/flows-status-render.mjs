@@ -411,6 +411,35 @@ try {
   }
 
   {
+    const less = { body: opsFor({ coverage: COVERAGE_ROWS.filter((r) => r.id !== "board:long") }, { part: "coverage" }) };
+    const keysIn = (page) => page.evaluate(() => ["kKeys", "kRest"].map((id) => [...document.querySelectorAll("#" + id + " .lx-tb [data-k=nm]")].map((n) => n.title.split(". ")[0])));
+    const moved = async (mutate) => {
+      const map = world(), { page } = await open(browser, { view: "coverage", map, mutate });
+      await page.clock.runFor(3000);
+      await page.locator("#kKeys .lx-tb .lx-tr").nth(4).hover();
+      map["/api/flows/ops?part=coverage"] = less;
+      await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+      await page.waitForFunction(() => document.getElementById("kKeysMeta").textContent.startsWith("9 of "), null, { timeout: 8000 });
+      await page.clock.runFor(1000);
+      const seen = await keysIn(page);
+      await page.close();
+      const fresh = world();
+      fresh["/api/flows/ops?part=coverage"] = less;
+      const again = await open(browser, { view: "coverage", map: fresh, mutate });
+      await again.page.clock.runFor(1000);
+      const want = await keysIn(again.page);
+      await again.page.close();
+      return { seen, want };
+    };
+    const right = await moved(null), both = right.seen.flat();
+    ok(right.seen[1].length > 0 && right.seen[0][0] === "board:long", "the new read moved a payload from the second column to the first: " + JSON.stringify(right.seen));
+    eq(right.seen, right.want, "A LIST IN TWO COLUMNS FOLLOWS A NEW READ WITH THE POINTER ON IT, as a page just opened does");
+    eq(both.length, new Set(both).size, "and no payload stands in both columns");
+    const wrong = await moved((t, f) => (f === "flows-status-coverage.js" ? t.replace("hold: () => !two,", "") : t));
+    ok(JSON.stringify(wrong.seen) !== JSON.stringify(wrong.want), "PLANTED WRONG BUILD, two columns that each hold their own rows, fails the new read");
+  }
+
+  {
     const run = (nightly_at) => { const body = opsFor(); body.ledger.days.push({ ...JSON.parse(JSON.stringify(body.ledger.days[0])), day: "2026-10-09", nightly: { at: nightly_at, runs: 1 } }); return body; };
     const map = world();
     map["/api/flows/ops"] = { body: run("2026-10-12T01:37:10.000Z") };

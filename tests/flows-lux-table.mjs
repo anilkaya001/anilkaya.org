@@ -91,24 +91,25 @@ async function mount(o = {}) {
   if (o.late) await page.route("https://late.test/late.woff2", async (route) => { await o.late; await route.fulfill({ path: path.join(ROOT, "assets/fonts/" + FACE), contentType: "font/woff2", headers: { "Access-Control-Allow-Origin": "*" } }); });
   await page.setContent(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>${CSS}${o.late ? '@font-face{font-family:"Late";src:url(https://late.test/late.woff2)}body{--font-text:"Late",monospace!important;font-family:"Late",monospace!important}' : ""}</style><body class="flows-body" data-design="2" data-lux="1"><main id="flowsMain" style="padding:20px"><div id="host" style="width:${o.w || 900}px;height:${o.h || 420}px"></div></main></body>`, { waitUntil: o.late ? "domcontentloaded" : "load" });
   for (const text of [UI, LUX, planted(TABLE, o.patch || [])]) await page.addScriptTag({ content: text });
+  if (o.css) await page.evaluate((css) => { document.querySelector("style").textContent = css; }, planted(CSS, o.css));
   if (o.served) await page.evaluate((served) => { let at = false; const read = (k) => (t) => (at && served[t] ? served[t][k] : null); window.FlowsUI = Object.freeze({ ...window.FlowsUI, asset: { name: read(0), short: read(1), mark: () => null, load: () => Promise.resolve().then(() => { at = true; }) } }); }, o.served);
   await page.evaluate(([rows, how]) => {
     const { table, cell: C } = window.FlowsUI.luxTable;
     window.said = [];
     window.picked = 0;
     window.T = table(document.getElementById("host"), {
-      label: "Rows", sorts: true, key: (r) => r.t, href: how.button ? null : (r) => "#" + r.t, said: (r) => "Open " + r.t, scroll: !!how.scroll, fill: how.fill || null, peek: (r) => window.said.push(r ? r.t : null), pick: how.pick ? () => { window.picked++; if (window.next) window.T.set(window.next); return true; } : null, count: (n) => { window.counted = n; }, fit: (n, all) => { window.fitted = [n, all]; },
+      label: "Rows", sorts: true, key: (r) => r.t, href: how.button ? null : (r) => "#" + r.t, said: (r) => "Open " + r.t, scroll: !!how.scroll, fill: how.fill || null, peek: (r) => window.said.push(r ? r.t : null), pick: how.pick ? () => { window.picked++; if (window.next) window.T.set(window.next); return how.pick !== "no"; } : null, hold: how.hold === "fn" ? () => window.holding : how.hold === "off" ? false : undefined, note: how.note ? document.body.appendChild(Object.assign(document.createElement("span"), { id: "since" })) : undefined, count: (n) => { window.counted = n; }, fit: (n, all) => { window.fitted = [n, all]; },
       cols: [{ ...C.rank(), p: 5 }, C.name({ min: 130 }), C.spark((r) => ({ values: r.cl, tone: r.chg >= 0 ? "up" : "down" }), { p: 3 }), C.price(), C.day(), C.implied((r) => ({ v: r.chg, im: r.im }), { p: 2 }), C.money((r) => r.net, { p: 1 }), C.share((r) => ({ v: r.q }), { k: "q", t: "Rank", p: 4, l: true, room: 26 }), C.score()],
     });
     window.T.set(rows);
-  }, [o.rows || rowsOf(3), { scroll: o.scroll, fill: o.fill, pick: o.pick, button: o.button }]);
+  }, [o.rows || rowsOf(3), { scroll: o.scroll, fill: o.fill, pick: o.pick, button: o.button, hold: o.hold, note: o.note }]);
   return { page, context, errors };
 }
 
-const BLOCKS = ["widths", "marks", "hold", "fill", "acts", "keys", "departed", "cap", "of", "newcomers", "glide", "bands", "lettering", "evil", "served"];
+const BLOCKS = ["widths", "marks", "hold", "fill", "acts", "keys", "departed", "cap", "lever", "newcomers", "glide", "bands", "lettering", "evil", "served"];
 
-async function judgePage({ patch, first } = {}) {
-  const bad = [], t = (c, m) => { checks++; if (!c && !bad.includes(m)) bad.push(m); }, rows = rowsOf(3), o = { patch };
+async function judgePage({ patch, css, first } = {}) {
+  const bad = [], t = (c, m) => { checks++; if (!c && !bad.includes(m)) bad.push(m); }, rows = rowsOf(3), o = { patch, css };
   const blocks = {
     widths: async () => {
       for (const [w, h, touch] of [[1100, 420, false], [620, 300, false], [430, 500, false], [342, 420, true]]) {
@@ -156,6 +157,8 @@ async function judgePage({ patch, first } = {}) {
       const same = rows.map((r) => ({ ...r }));
       await page.evaluate((x) => window.T.set(x), same);
       t((await page.evaluate(() => new Promise((q) => setTimeout(() => q(window.muts.length), 60)))) === 0, "the same rows write nothing");
+      const bare = () => page.evaluate(() => { const c = [...document.querySelectorAll(".lx-tb > .lx-tr")].find((e) => e.querySelector(".lx-tk").textContent === "SYT108").querySelector('[data-k="sp"]'); return [c.textContent, c.title, c.querySelectorAll("svg").length].join("|"); });
+      t((await bare()) === "\u2014|No closes for this name|0", "a name with no closes keeps its dash and its reason, repaint after repaint: " + (await bare()));
       await page.waitForTimeout(2600);
       const next = rows.map((r, i) => (i === 3 ? { ...r, px: r.px + 1 } : { ...r }));
       await page.evaluate((x) => window.T.set(x), next);
@@ -164,6 +167,8 @@ async function judgePage({ patch, first } = {}) {
       t((await page.evaluate(() => document.querySelectorAll("[data-chg]").length)) === 1, "and that cell lights once");
       await page.waitForTimeout(1300);
       t((await page.evaluate(() => document.querySelectorAll("[data-chg]").length)) === 0, "then rests");
+      await page.evaluate((x) => window.T.set(x), rows.map((r, i) => (i === 8 ? { ...r, cl: rows[0].cl } : r)));
+      t((await bare()) === "||1", "closes that arrive take the dash and the reason away: " + (await bare()));
 
       await page.focus(".lx-go");
       for (const [key, want] of [["ArrowDown", 1], ["ArrowDown", 2], ["ArrowUp", 1], ["End", -1], ["Home", 0]]) { await page.keyboard.press(key); t(await page.evaluate((k) => { const all = [...document.querySelectorAll(".lx-go")]; return document.activeElement === all[k < 0 ? all.length + k : k]; }, want), key + " moves between rows"); }
@@ -179,8 +184,8 @@ async function judgePage({ patch, first } = {}) {
         t((await reported()) === want.join(), "and the table reports every row in the order it shows them, " + (say || "as handed in"));
       }
       await page.evaluate(() => { document.getElementById("host").style.width = "430px"; });
-      await page.waitForFunction(() => document.querySelectorAll("[role=columnheader]").length < 6);
-      t((await page.evaluate(() => [...document.querySelectorAll(".lx-tb > *")].every((e) => e.scrollWidth <= e.clientWidth + 8))), "a narrower box drops columns, not figures");
+      await page.waitForFunction(() => document.querySelectorAll("[role=columnheader]").length < 6, null, { timeout: 5000 }).catch(() => {});
+      t((await page.evaluate(() => document.querySelectorAll("[role=columnheader]").length < 6 && [...document.querySelectorAll(".lx-tb > *")].every((e) => e.scrollWidth <= e.clientWidth + 8))), "a narrower box drops columns, not figures");
       await context.close();
     },
     hold: async () => {
@@ -191,21 +196,34 @@ async function judgePage({ patch, first } = {}) {
       await page.hover(".lx-tb > .lx-tr:nth-child(4)");
       await page.evaluate((x) => window.T.set(x), turned);
       t((await names()) === was && (await page.evaluate(() => document.querySelector('.lx-tb [data-k="net"]').textContent[0])) === "\u2212", "rows keep their places while the pointer rests on them, and their figures still turn");
-      const line = was.split(","), [one, two] = line, guest = { ...turned[0], t: "SYZ900", net: 1e12 }, stood = () => page.evaluate(() => { const e = document.querySelector(".lx-tb > .lx-tr:nth-child(4)"); return [e.querySelector(".lx-tk").textContent, e.getBoundingClientRect().top].join(" "); }), seat = await stood();
+      const line = was.split(","), [one, two] = line, guest = { ...turned[0], t: "SYZ900", net: 1e12 }, stood = () => page.evaluate(() => { const e = document.querySelector(".lx-tb > .lx-tr:nth-child(4)"), r = document.createRange(); r.selectNodeContents(document.querySelector('.lx-th .lx-tc[data-k="t"]').firstChild); const b = r.getBoundingClientRect(); return [e.querySelector(".lx-tk").textContent, e.getBoundingClientRect().top, document.querySelector(".lx-th").getBoundingClientRect().height, b.left, b.top, b.width].join(" "); }), seat = await stood();
+      const since = () => page.evaluate(() => { const n = document.querySelector(".lx-since"); return n && n.textContent ? [n.textContent, n.closest(".lx-tc").dataset.k, n.title].join("|") : ""; });
+      t((await since()) === "" && (await page.evaluate(() => [...document.querySelectorAll(".lx-since")].every((n) => getComputedStyle(n).display === "none"))), "with nothing waiting, the heading says nothing");
       await page.evaluate((x) => window.T.set(x), turned.flatMap((q) => (q.t === one ? [q, guest] : [q])));
-      t((await names()) === was && (await stood()) === seat, "a row that would join above the pointer waits for it to leave, so nothing moves under it");
+      t((await names()) === was && (await stood()) === seat, "a row that would join above the pointer waits for it to leave, so nothing moves under it: " + seat + " then " + (await stood()));
+      t((await since()) === "1 new|t|", "and the heading of the names says one waits: " + (await since()));
+      await page.evaluate((x) => window.T.set(x), turned.flatMap((q) => (q.t === two ? [] : q.t === one ? [q, guest] : [q])));
+      t((await since()).startsWith("1 new \u00b7 1 gone|") && (await stood()) === seat, "one that waits and one that left are both counted: " + (await since()));
       await page.evaluate((x) => window.T.set(x), turned.filter((q) => q.t !== two));
-      t((await names()) === was && (await stood()) === seat && (await page.evaluate((x) => [...document.querySelectorAll(".lx-tb > .lx-tr[data-gone]")].map((e) => e.querySelector(".lx-tk").textContent + "|" + e.getAttribute("aria-description") + "|" + getComputedStyle(e.querySelector("[data-lead]")).textDecorationLine).join() === x, two + "|Left the list; held while you read|line-through")), "a row that leaves holds its place, struck through, until the pointer does");
+      t((await since()).startsWith("1 gone|"), "and a row that left alone: " + (await since()));
+      t((await names()) === was && (await stood()) === seat && (await page.evaluate((x) => [...document.querySelectorAll(".lx-tb > .lx-tr[data-gone]")].map((e) => e.querySelector(".lx-tk").textContent + "|" + e.getAttribute("aria-description") + "|" + (e.querySelector("[data-lead]") ? getComputedStyle(e.querySelector("[data-lead]")).textDecorationLine : "no lead")).join() === x, two + "|Left the list; held while you read|line-through")), "a row that leaves holds its place, struck through, until the pointer does");
       await page.evaluate((x) => window.T.set(x), turned);
       await page.mouse.move(2, 2);
       await page.waitForTimeout(120);
       const now = await names();
       t(now !== was && now === best(turned).slice(0, now.split(",").length).join() && (await struck(page)) === "", "and take the new order when it leaves");
+      t((await since()) === "", "with the words gone: " + (await since()));
       await page.hover(".lx-tb > .lx-tr:nth-child(2)");
       const [p, q] = (await names()).split(",");
       await page.evaluate((x) => window.T.set(x), Array.from({ length: 9 }, (_, i) => ({ ...rows[i], t: i === 0 ? p : i === 1 ? q : "SYZ" + (900 + i), net: 1e6 * i })));
       t((await names()) === ["SYZ908", "SYZ907", "SYZ906", "SYZ905", "SYZ904", "SYZ903", "SYZ902", q, p].join(), "another list is another order, pointer or no");
       await context.close();
+      const apart = await mount({ ...o, w: 430, h: 420, note: true });
+      await apart.page.waitForTimeout(2600);
+      await apart.page.hover(".lx-tb > .lx-tr:nth-child(4)");
+      await apart.page.evaluate((x) => window.T.set(x), [{ ...rows[0], t: "SYZ900" }].concat(rows));
+      t((await apart.page.evaluate(() => document.getElementById("since").textContent + "|" + document.querySelectorAll(".lx-th .lx-since").length)) === "1 new|0", "a page that gives its own place for the words has them there");
+      await apart.context.close();
     },
     fill: async () => {
       const few = rows.slice(0, 8), { page, context } = await mount({ ...o, w: 1100, h: 420, rows: few, fill: [22, 40], pick: true }), names = namesOn(page);
@@ -228,6 +246,11 @@ async function judgePage({ patch, first } = {}) {
       await size("width", 430);
       t((await names()) === joined.join() && (await struck(page)) === gone, "and a box that changes its columns keeps it, struck");
       await size("width", 1100);
+      await page.setViewportSize({ width: 1280, height: 700 });
+      await size("height", 340);
+      t((await height()) !== tall && (await struck(page)) === gone && (await names()) === joined.join(), "but a window that changes its shape fits them again, struck row and all: " + (await height()));
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await size("height", 420);
       await size("height", 300);
       const cut = await names();
       t((await height()) === tall && cut.split(",").length < joined.length && joined.join().startsWith(cut), "rows keep their height while they are held: " + tall + " then " + (await height()));
@@ -250,7 +273,7 @@ async function judgePage({ patch, first } = {}) {
     },
     acts: async () => {
       const { page, context } = await mount({ ...o, w: 1100, h: 420 }), names = namesOn(page);
-      await page.evaluate(() => document.body.append(Object.assign(document.createElement("button"), { id: "out", textContent: "Elsewhere" })));
+      await page.evaluate(() => { const pick = Object.assign(document.createElement("select"), { id: "pick" }); pick.append(new Option("alpha"), new Option("beta")); document.body.append(Object.assign(document.createElement("button"), { id: "out", textContent: "Elsewhere" }), Object.assign(document.createElement("input"), { id: "q" }), pick); history.pushState({}, ""); });
       await page.click(SORT_NET);
       await page.waitForTimeout(2600);
       const was = await names(), turned = turnedOf(rows), top = best(turned).slice(0, was.split(",").length).join();
@@ -267,7 +290,9 @@ async function judgePage({ patch, first } = {}) {
       t(await holds(), "nor a letter, or a key held with Control, on a control elsewhere");
       await page.click(".lx-tb > .lx-tr:nth-child(4) .lx-go", { modifiers: ["Control"] });
       t(await holds(), "nor a row opened in another tab");
-      for (const [why, act] of [["an arrow on a control elsewhere", async () => { await page.focus("#out"); await page.keyboard.press("ArrowDown"); }], ["Escape in the table", async () => { await page.focus(".lx-tb > .lx-tr:nth-child(6) .lx-go"); await page.keyboard.press("Escape"); }]]) {
+      await page.evaluate(() => document.getElementById("out").click());
+      t(await holds(), "nor a press no hand made");
+      for (const [why, act] of [["an arrow on a control elsewhere", async () => { await page.focus("#out"); await page.keyboard.press("ArrowDown"); }], ["Escape in the table", async () => { await page.focus(".lx-tb > .lx-tr:nth-child(6) .lx-go"); await page.keyboard.press("Escape"); }], ["a search typed elsewhere", async () => { await page.focus("#q"); await page.keyboard.type("a"); }], ["a choice made in a list elsewhere", async () => { await page.focus("#pick"); await page.keyboard.press("b"); }], ["a step back in history", () => page.evaluate(() => new Promise((q) => { addEventListener("popstate", () => q(), { once: true }); history.back(); }))]]) {
         await page.waitForTimeout(1600);
         await act();
         await set(rows);
@@ -299,6 +324,9 @@ async function judgePage({ patch, first } = {}) {
       await page.keyboard.press("ArrowDown");
       await page.evaluate((x) => window.T.set(x), turned);
       t((await names()) === was, "a row in keyboard focus holds the order, no pointer needed");
+      const lower = { ...turned[0], t: "SYZ900", net: (turned.find((q) => q.t === was.split(",")[5]).net + turned.find((q) => q.t === was.split(",")[6]).net) / 2 };
+      await page.evaluate((x) => window.T.set(x), turned.concat(lower));
+      t((await names()).split(",").slice(0, 8).join() === was.split(",").slice(0, 7).concat("SYZ900").join(), "a row that joins below the one in focus takes its place: " + (await names()));
       await page.mouse.move(4, 4);
       await page.evaluate((x) => window.T.set(x), turned);
       t((await names()) === top, "and the mouse, used elsewhere, lets it go");
@@ -318,7 +346,26 @@ async function judgePage({ patch, first } = {}) {
       t((await page.evaluate(() => window.said.slice(-1)[0])) === null, "nor previews it");
       await page.evaluate((x) => window.T.set(x), back);
       t((await names()) === line.join(), "nor releases the rows");
+      const looks = () => page.evaluate(() => [...document.querySelectorAll(".lx-tb > .lx-tr")].map((e) => [e.querySelector(".lx-tk").textContent, e.title, [...e.querySelectorAll(":scope > .lx-tc")].map((c) => (c.hasAttribute("data-lead") ? "L" : "") + getComputedStyle(c).opacity).join(" ")].join("|")));
+      const dim = (await looks()).find((q) => q.startsWith(line[4] + "|")), [, why, cells] = dim.split("|"), rest = (await looks()).filter((q) => q !== dim);
+      t(why === "Left the list; held while you read" && cells.split(" ").every((q) => q === (q.startsWith("L") ? "L1" : "0.4")) && cells.split(" ").some((q) => q.startsWith("L")) && rest.every((q) => q.split("|")[1] === "" && !q.includes("0.4")), "a row that left is dimmed past its name and says why, and no other is: " + dim);
+      await page.evaluate((x) => window.T.set(x), few);
+      const whole = (await looks()).find((q) => q.startsWith(line[4] + "|")).split("|");
+      t(whole[1] === "" && !whole[2].includes("0.4") && (await struck(page)) === "", "and one that comes back is whole again");
       await context.close();
+      for (const pick of [true, "no"]) {
+        const link = await mount({ ...o, w: 1100, h: 420, rows: few, pick });
+        await link.page.waitForTimeout(2600);
+        const seats = (await namesOn(link.page)()).split(",");
+        await link.page.hover(".lx-tb > .lx-tr:nth-child(2)");
+        await link.page.evaluate((x) => window.T.set(x), few.filter((q) => q.t !== seats[4]));
+        const box = await link.page.locator(".lx-tb > .lx-tr:nth-child(5)").boundingBox();
+        await link.page.mouse.click(box.x + 100, box.y + box.height / 2);
+        await link.page.waitForTimeout(60);
+        const got = await link.page.evaluate(() => window.picked + " " + location.hash);
+        t(got === (pick === "no" ? "1 #" + seats[4] : "1 "), pick === "no" ? "a link row that left keeps its link: " + got : "a link row that left is handed to the page, which takes it: " + got);
+        await link.context.close();
+      }
     },
     cap: async () => {
       const { page, context } = await mount({ ...o, w: 1100, h: 420 }), names = namesOn(page), turned = turnedOf(rows), top = (list) => best(list).slice(0, 6).join();
@@ -334,16 +381,23 @@ async function judgePage({ patch, first } = {}) {
       t((await names()) === top(turned), "and the new top takes over when the pointer leaves");
       await context.close();
     },
-    of: async () => {
-      const { page, context } = await mount({ ...o, w: 1100, h: 420 }), names = namesOn(page);
-      const whole = rows.slice(0, 12), next = whole.filter((q) => q !== whole[1]).concat(rows[12]).map((q) => (q === whole[6] ? { ...q, px: 5 } : q));
-      const set = (list) => page.evaluate(([own, of]) => window.T.set(own, { of }), [list.slice(6), list]);
-      await set(whole);
-      await page.waitForTimeout(2600);
-      await page.hover(".lx-tb > .lx-tr:nth-child(2)");
-      await set(next);
-      t((await names()) === rows.slice(6, 13).map((q) => q.t).join() && (await struck(page)) === "" && (await page.evaluate(() => document.querySelector('.lx-tb > .lx-tr [data-k="px"]').textContent)) === "5.00", "a row that moved to the other column keeps its place here, unmarked and fresh: " + (await names()));
-      await context.close();
+    lever: async () => {
+      const turned = turnedOf(rows);
+      for (const hold of ["fn", "off"]) {
+        const { page, context } = await mount({ ...o, w: 1100, h: 420, hold }), names = namesOn(page);
+        await page.evaluate(() => { window.holding = true; });
+        await page.click(SORT_NET);
+        await page.waitForTimeout(2600);
+        const was = await names(), top = best(turned).slice(0, was.split(",").length).join();
+        await page.hover(".lx-tb > .lx-tr:nth-child(2)");
+        if (hold === "fn") {
+          await page.evaluate((x) => window.T.set(x), turned);
+          t((await names()) === was, "a table that may hold does");
+        }
+        await page.evaluate((x) => { window.holding = false; window.T.set(x); }, turned);
+        t((await names()) === top && (await struck(page)) === "", "one told not to hold takes the order as it comes, pointer or no: " + hold);
+        await context.close();
+      }
     },
     newcomers: async () => {
       const few = rows.slice(0, 8), { page, context } = await mount({ ...o, w: 1100, h: 420, rows: few, fill: [22, 48] }), names = namesOn(page);
@@ -429,8 +483,8 @@ async function judgePage({ patch, first } = {}) {
     },
   };
   assert.deepEqual(Object.keys(blocks), BLOCKS, "every block is named");
-  for (const name of first ? [first, ...BLOCKS.filter((b) => b !== first)] : BLOCKS) {
-    await blocks[name]();
+  for (const name of first ? [first] : BLOCKS) {
+    try { await blocks[name](); } catch (error) { if (!patch || !bad.length) throw error; }
     if (patch && bad.length) break;
   }
   return bad;
@@ -470,14 +524,30 @@ const PAGE = [
   ["names left as the first letters cut them", [['document.fonts.addEventListener("loadingdone", lettered, { once: true })', "void 0"], ['if (document.fonts.status === "loading") document.fonts.ready.then(lettered);', 'if (false) void 0;']], "lettering"],
   ["columns that never adapt", [["const key = next.map((c) => c.k + \":\" + (c.w || c.min) + \":\" + (c.t || \"\")).join(\"|\")", "const key = \"one\""]], "marks"],
   ["rows that move under the pointer", [['(over || (keyed && Boolean(body.querySelector(":focus-visible"))))', "false"]], "hold"],
+  ["a dash wiped by the next paint", [["n.lxK = null; put(n, null)", "n.lxK = null; n.replaceChildren(); put(n, null)"]], "marks"],
+  ["a reason that outlives the closes it was for", [["why(n, null);", ""]], "marks"],
+  ["no word of rows that wait", [["since.textContent = word;", "void 0;"]], "hold"],
+  ["words that stay when nothing waits", [["if (since.textContent !== word) since.textContent = word;", "if (word) since.textContent = word;"]], "hold"],
+  ["rows that wait never counted", [["!have.has(o.key(r))", "false"]], "hold"],
+  ["rows that left never counted", [["r.band === undefined && lost.has(o.key(r))", "false"]], "hold"],
+  ["a page's own place for the words unused", [["since = o.note || h(", "since = h("]], "hold"],
+  ["an empty note that takes room", [], "hold", [['.flows-body[data-lux="1"] .lx-since:empty { display: none; }', ""]]],
   ["a joining row placed above the pointer", [["if (last + 1 <= floor) continue;", ""]], "hold"],
   ["a leaving row gone at once", [["holdOrder(held, keys, (k) => at.has(k) || made.has(k), reading())", "holdOrder(held, keys, () => false, reading())"]], "hold"],
   ["a control press that releases nothing", [['return acted.key === null && t.closest(PRESS) !== null && t.closest(".lx-tr[data-gone]") === null;', "return false;"]], "fill"],
   ["a press on a row that left releasing the rows", [[' && t.closest(".lx-tr[data-gone]") === null', ""]], "departed"],
-  ["a row that left pressed", [["if (!gone(m.r) && o.pick(m.r, e) === true)", "if (o.pick(m.r, e) === true)"]], "departed"],
+  ["a button row that left pressed", [["(to || !gone(m.r)) && o.pick(m.r, e) === true", "o.pick(m.r, e) === true"]], "departed"],
+  ["a link row that left kept from its page", [["(to || !gone(m.r))", "!gone(m.r)"]], "departed"],
+  ["a link the page took followed all the same", [["o.pick(m.r, e) === true) e.preventDefault();", "o.pick(m.r, e) === true) void 0;"]], "departed"],
+  ["a row that left without its reason", [['attr(m.el, "title", off ? LEFT : null)', 'attr(m.el, "data-why", off ? LEFT : null)']], "departed"],
+  ["a reason kept by a row that came back", [["if (off !== Boolean(m.off))", "if (off)"]], "departed"],
+  ["a row that left left bright", [], "departed", [[".lx-tr[data-gone] > .lx-tc:not([data-lead])", ".lx-tr[data-gone] > .lx-none"]]],
   ["a row that left previewed", [["o.peek(gone(m.r) ? null : m.r, el)", "o.peek(m.r, el)"]], "departed"],
   ["a row that left not said to be shut", [['if (m.go && m.go.tagName === "BUTTON") attr(m.go, "aria-disabled", off ? "true" : null);', ""]], "departed"],
   ["a press elsewhere that releases nothing", [["!body.contains(t) || ", ""]], "acts"],
+  ["a typed search that releases nothing", [['"input", ', ""]], "acts"],
+  ["a step back that releases nothing", [[', "popstate"', ""]], "acts"],
+  ["a press no hand made releasing", [["!e.isTrusted || ", ""]], "acts"],
   ["a release by the page used up at once", [["if (performance.now() - freed < ASK_MS) return true;", ""]], "acts"],
   ["a release used up by the first repaint", [["if (asked()) held = null;", "if (asked()) { held = null; acted = { at: -Infinity, node: null, key: null }; }"]], "acts"],
   ["Escape kept inside the table", [[" || (acted.key !== null && VIEW.test(acted.key))", ""]], "acts"],
@@ -487,15 +557,19 @@ const PAGE = [
   ["a row opened in another tab releasing", [[' || (e.type === "click" && (e.ctrlKey || e.metaKey || e.shiftKey))', ""]], "acts"],
   ["keyboard focus unheard", [['(over || (keyed && Boolean(body.querySelector(":focus-visible"))))', "over"]], "keys"],
   ["a mouse that never takes over from the keyboard", [['for (const type of ["pointerdown", "pointermove"])', "for (const type of [])"]], "keys"],
+  ["the row in focus not taken for the one read", [['(keyed && el.querySelector(":focus-visible"))', "false"]], "keys"],
   ["a cap that cuts the data", [["rows = Array.isArray(next) ? next : [];", "rows = Array.isArray(next) ? next.slice(0, how.cap || Infinity) : [];"]], "cap"],
-  ["the list a column was cut from ignored", [["if (hold && whole)", "if (false)"]], "of"],
+  ["a table told not to hold that holds", [["const still = () => may() && born", "const still = () => born"]], "lever"],
+  ["a table asked at each set that is asked once", [['(typeof o.hold === "function" ? o.hold() : o.hold) !== false', "o.hold !== false"]], "lever"],
   ["newcomers that end the hold", [["!same || same * 2 < held.length", "!same || same * 2 < keys.length || same * 2 < held.length"]], "newcomers"],
   ["a column change that drops the struck rows", [['root.style.setProperty("--cols", cols.map((c) => c.w || c.min + "px").join(" "));', 'root.style.setProperty("--cols", cols.map((c) => c.w || c.min + "px").join(" ")); for (const m of made.values()) m.el.remove(); made.clear();']], "fill"],
   ["a box sized for the data, not the rows shown", [["o.count(Math.min(cut, seq.length))", "o.count(Math.min(cut, rows.length))"]], "fill"],
-  ["struck rows that never clear", [["held = keys; lost = null; return now;", "held = keys; return now;"]], "fill"],
+  ["rows sized for the data, not the rows shown", [["hh, Math.min(seq.length, cut), fill[0]", "hh, Math.min(rows.length, cut), fill[0]"]], "fill"],
+  ["struck rows that never clear", [["held = keys; lost = null; waiting = 0; return now;", "held = keys; return now;"]], "fill"],
   ["a row that left counted with the rest", [["painted = lost ? list.filter((r) => !lost.has(o.key(r))) : list;", "painted = list;"]], "fill"],
   ["a row that left unmarked", [["if (lead) lead.dataset.lead = \"\";", ""]], "hold"],
   ["rows that grow while held", [["if (!(lost && sized === view)) {", "if (true) {"]], "fill"],
+  ["rows that never fit a window of a new shape", [["!(lost && sized === view)", "!lost"]], "fill"],
   ["rows that jump when one leaves", [["let last = -1, moved = at.size !== want.length || at.size !== made.size;", "let last = -1, moved = false;"]], "glide"],
   ["rows that jump to their new place", [["if (from) glide(list, from, H);", ""]], "glide"],
   ["rows that travel for a reader who asked for stillness", [["if (CALM.matches || !made.size) return null;", "if (!made.size) return null;"]], "glide"],
@@ -510,14 +584,16 @@ const PAGE = [
 ];
 
 for (const [, patch] of [...PURE, ...PAGE]) planted(TABLE, patch);
+for (const [, , , css] of PAGE) if (css) planted(CSS, css);
 for (const [name, , first] of PAGE) assert.ok(!first || BLOCKS.includes(first), "a block by that name: " + name);
 try {
   assert.deepEqual(judgePure(pureOf()), [], "the table's arithmetic");
   assert.deepEqual(await judgePage(), [], "the table on a page");
   const alive = PURE.filter(([, patch]) => !judgePure(pureOf(patch)).length).map((p) => p[0]);
-  const work = PAGE.slice();
-  await Promise.all([0, 1, 2].map(async () => { while (work.length) { const [name, patch, first] = work.shift(); if (!(await judgePage({ patch, first }).catch((e) => [String(e.message)])).length) alive.push(name); } }));
+  const work = PAGE.slice(), broke = [];
+  await Promise.all([0, 1, 2].map(async () => { while (work.length) { const [name, patch, first, css] = work.shift(); const got = await judgePage({ patch, css, first }).catch((error) => { broke.push(name + ": " + String(error.message).split("\n")[0]); return null; }); if (got && !got.length) alive.push(name); } }));
   assert.deepEqual(alive, [], "planted wrong builds that passed");
+  assert.deepEqual(broke, [], "planted wrong builds that broke a check's block without failing a check");
   console.log(`\u2713 flows-lux-table: ${checks} assertions \u2014 one table for every list: the columns and rows its box holds, one target a row, a write only where a figure changed, the day's move inside its implied day, rows held still under a reader, ${PURE.length + PAGE.length} planted wrong builds caught`);
 } finally {
   await browser.close();

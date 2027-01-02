@@ -426,8 +426,8 @@
       host.replaceChildren();
       host.classList.toggle("is-split", split > 0);
       pane.evT = [];
-      const next = () => { const [a, b] = pane.evT; if (b) b.set(onwards(pane.evRows, a.painted, o.key), { of: pane.evRows }); };
-      for (let i = 0; i < (split || 1); i++) { const at = split ? h("div", { class: "bx-b" }) : host; if (split) host.append(at); pane.evT.push(T.table(at, { ...o, label, get fill() { return o.brief || B.flow() ? null : split ? (o.row ? [o.row(), o.row()] : null) : [24, wide ? 40 : 32]; }, get scroll() { return !!o.brief || B.flow(); }, fit: split && !i ? next : count })); }
+      const next = () => { const [a, b] = pane.evT; if (b) b.set(onwards(pane.evRows, a.painted, o.key)); };
+      for (let i = 0; i < (split || 1); i++) { const at = split ? h("div", { class: "bx-b" }) : host; if (split) host.append(at); pane.evT.push(T.table(at, { ...o, label, hold: split ? false : o.hold, get fill() { return o.brief || B.flow() ? null : split ? (o.row ? [o.row(), o.row()] : null) : [24, wide ? 40 : 32]; }, get scroll() { return !!o.brief || B.flow(); }, fit: split && !i ? next : count })); }
     }
     pane.evT[0].set(rows, { cap });
   }

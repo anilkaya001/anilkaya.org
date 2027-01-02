@@ -90,7 +90,7 @@
   const card = $("kKeysCard");
   let kept = [], two = null;
   const cut = () => { const more = $("kKeysMore"), seen = new Set(tables.filter((t) => t.root.clientWidth).flatMap((t) => t.painted).map((r) => r.key)), n = kept.filter((r) => !seen.has(r.key)).length; more.hidden = n <= 0; if (n > 0) more.textContent = "+" + n + " more"; };
-  const tables = ["kKeys", "kRest"].map((id, i) => T.table($(id), { label: i ? "The rest of the payloads" : "Every payload the nightly keeps, the fullest first", key: (r) => r.key, fill: [24, 28],
+  const tables = ["kKeys", "kRest"].map((id, i) => T.table($(id), { label: i ? "The rest of the payloads" : "Every payload the nightly keeps, the fullest first", key: (r) => r.key, fill: [24, 28], hold: () => !two,
     cols: () => [
       { k: "nm", t: "Payload", l: true, lead: true, min: 124, w: "minmax(124px, 1.3fr)", p: 0, f(n, r) { const key = r.name + "|" + r.odd; if (n.oddK !== key) { n.oddK = key; n.replaceChildren(r.name, ...(r.odd ? [h("small", { "data-tone": r.behind ? "amber" : null }, r.odd)] : [])); } T.attr(n, "title", r.key + (r.dayWhy ? ". " + r.dayWhy : "")); } },
       T.cell.bar((r) => ({ v: r.share, text: r.share === null ? null : pctOf(r.share), tone: r.share >= 1 ? "down" : r.share >= NEAR ? "amber" : null, why: "No row is stored", said: r.share === null ? null : bytes(r.bytes) + " of " + r.cap }), { k: "sh", t: "Of its cap", min: 96, w: "minmax(96px, 1fr)", p: 0, room: 40 }),
@@ -104,8 +104,8 @@
     card.toggleAttribute("data-two", two);
     const half = two ? Math.ceil(kept.length / 2) : kept.length;
     card.style.setProperty("--n", String(half));
-    tables[0].set(kept.slice(0, half), { of: kept });
-    tables[1].set(kept.slice(half), { of: kept });
+    tables[0].set(kept.slice(0, half));
+    tables[1].set(kept.slice(half));
   }
   const list = { set(rows) { kept = rows; deal(); } };
   if (typeof ResizeObserver === "function") new ResizeObserver(() => { if (kept.length && card.clientWidth > 0 && card.clientWidth > 780 !== two) deal(); }).observe(card);

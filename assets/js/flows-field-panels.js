@@ -96,16 +96,16 @@
   const row = (R, i) => ({ i, t: R.field.t[i], v: R.values[i] });
 
   function topPanel(host, on) {
-    const title = h("h2", { class: "ui-mod-t", id: "fldTopT" }, "Furthest out"), meta = h("span", { class: "lx-meta" }), body = h("div", { class: "fld-top-b" }), kin = h("div", { class: "fld-top-b", hidden: true });
-    host.replaceChildren(h("header", { class: "ui-mod-h" }, title, meta), body, kin);
+    const title = h("h2", { class: "ui-mod-t", id: "fldTopT" }, "Furthest out"), meta = h("span", { class: "lx-meta" }), since = h("span", { class: "lx-since", "aria-live": "polite" }), body = h("div", { class: "fld-top-b" }), kin = h("div", { class: "fld-top-b", hidden: true });
+    host.replaceChildren(h("header", { class: "ui-mod-h" }, title, meta, since), body, kin);
     let lens = M.LENSES[0], unit = "", made = null, held = null;
     const groups = () => held || (held = T.table(kin, {
-      label: "Groups of names that move together", key: (r) => "g" + r.k, fill: [24, 30],
+      label: "Groups of names that move together", key: (r) => "g" + r.k, fill: [24, 30], note: since,
       cols: [{ k: "g", t: "", l: true, lead: true, min: 96, w: "minmax(96px, 1fr)", f: (n, r) => { if (n.fldN !== r.name) { n.fldN = r.name; n.replaceChildren(...[n.querySelector(".lx-go"), h("b", { class: "lx-tk" }, r.name.replace(" and peers", ""))].filter(Boolean)); } } }, cell.text((r) => r.part, { k: "n", min: 58, p: 1 }), { k: "v", t: "", min: 46, f: (n, r) => { const said = lens.say(r.v); put(n, said, toneOf(lens, said) || "flat"); } }],
       said: (r) => r.name + ", " + r.part + ", median " + lens.say(r.v) + " " + unit, pick: (r) => { on.group(r.k); return true; },
     }));
     const list = () => made || (made = T.table(body, {
-      label: "Names furthest out", key: (r) => (r.band === undefined ? r.t : "b" + r.band), fill: [24, 30],
+      label: "Names furthest out", key: (r) => (r.band === undefined ? r.t : "b" + r.band), fill: [24, 30], note: since,
       cols: [cell.name({ size: 18, min: 58 }), { k: "v", t: "", min: 52, f: (n, r) => { const said = lens.say(r.v); put(n, said, toneOf(lens, said) || "flat"); } }],
       said: (r) => r.t + ", " + lens.say(r.v) + " " + unit, pick: (r) => { on.pick(r.i); return true; }, peek: (r) => on.point(r && r.band === undefined ? r.i : -1),
     }));

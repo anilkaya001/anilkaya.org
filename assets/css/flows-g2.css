@@ -467,6 +467,7 @@
     .wf .wf-day { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
     .wf-scene:focus-visible { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
     .wf-find input { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
+    .wf .wf-held-b { corner-shape: superellipse(1.6); border-radius: var(--lx-r-ctl); }
     .wf .wf-rb, .wf-dlg .wf-rb { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
     .wf .wf-nn { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell); }
     .qv-c:focus-visible { corner-shape: superellipse(1.6); border-radius: var(--lx-r-cell, 6px); }
@@ -1371,6 +1372,7 @@
     .wf .wf-day { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
     .wf-scene:focus-visible { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
     .wf-find input { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
+    .wf .wf-held-b { border-radius: var(--lx-r-ctl); --g2-k: initial; --g2-f: initial; }
     .wf .wf-rb, .wf-dlg .wf-rb { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
     .wf .wf-nn { border-radius: var(--lx-r-cell); --g2-k: initial; --g2-f: initial; }
     .qv-c:focus-visible { border-radius: var(--lx-r-cell, 6px); --g2-k: initial; --g2-f: initial; }
@@ -1823,6 +1825,9 @@
     .wf-dot[data-state="live"] { --g2-k: initial !important; --g2-f: initial !important; }
     .wf-k:not([data-k="lag"]) { clip-path: inset(50%) !important; }
     .wf-live[data-state="live"] .wf-live-at > i { --g2-k: initial !important; --g2-f: initial !important; }
+    @media (pointer: coarse) {
+      .wf .wf-held-b { --g2-k: initial !important; --g2-f: initial !important; }
+    }
     .qb-sent:empty::before { --g2-k: initial !important; --g2-f: initial !important; }
     @media (max-width: 767.98px) {
       .qb-next p { clip-path: inset(50%) !important; }

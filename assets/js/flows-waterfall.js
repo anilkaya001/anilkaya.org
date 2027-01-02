@@ -118,10 +118,10 @@
   const LIVE_DAY = "live";
   const S = {
     data: null, days: null, daysWhy: null, docs: new Map(), day: null, auto: null, filter: { level: "flag", right: "", t: "" }, view: null, ck: null,
-    sel: null, hover: false, held: null, arrived: 0, born: new Map(), lag: [], segs: {}, off: false,
+    sel: null, hover: false, finger: false, held: null, arrived: 0, born: new Map(), lag: [], segs: {}, off: false,
     noteSeen: new Set(), primed: false, announce: null, want: null, asked: null,
   };
-  const status = $("wfStatus"), list = $("wfList"), empty = $("wfEmpty"), foot = $("wfFoot"), root = $("wf"), prints = $("wfPrints"), heads = prints && prints.querySelector(".wf-cols");
+  const status = $("wfStatus"), list = $("wfList"), empty = $("wfEmpty"), foot = $("wfFoot"), root = $("wf"), prints = $("wfPrints");
   const detail = $("wfDetail"), clu = $("wfClusters"), fun = $("wfFunnel"), nns = $("wfNotes"), rec = $("wfRecord");
   const heldBox = $("wfHeld"), resume = $("wfResume"), find = $("wfFind"), dayList = $("wfDays"), sayLine = $("wfSay");
   const L = UI.lux || null, T = UI.luxTable || null, SCENE = UI.fallScene || null;
@@ -248,8 +248,7 @@
     return v > 8 ? v : fallback;
   }
 
-  function visibleRows() {
-    const d = S.hover ? S.held : S.data;
+  function visibleRows(d = S.hover ? S.held : S.data) {
     const rows = d && Array.isArray(d.rows) ? d.rows : [];
     return rows.filter((r) => keep(r, S.filter));
   }
@@ -906,11 +905,8 @@
   }
 
   function paintHeld() {
-    heldBox.hidden = !S.hover || !S.arrived || prints.hidden;
+    heldBox.hidden = !S.hover || S.finger || !S.arrived || prints.hidden;
     if (heldBox.hidden) return;
-    const low = !heads.getClientRects().length;
-    heldBox.classList.toggle("is-low", low);
-    if (!low) heldBox.style.setProperty("--wf-ht", prints.offsetTop + "px");
     wordAs(resume, F.int(S.arrived) + (S.arrived === 1 ? " new print" : " new prints") + " · Show");
   }
 
@@ -1279,7 +1275,7 @@
     box.append(el("h2", "", "Flagged prints today"));
     box.firstChild.id = "wfAllT";
     const ol = el("ol", "wf-list is-all");
-    for (const r of visibleRows()) ol.append(rowEl(r));
+    for (const r of visibleRows(S.data)) ol.append(rowEl(r));
     for (const b of ol.querySelectorAll(".wf-rb")) b.tabIndex = 0;
     ol.addEventListener("click", (e) => {
       const b = e.target.closest(".wf-rb");
@@ -1392,13 +1388,13 @@
       btns[to].tabIndex = 0;
       btns[to].focus();
     });
-    const enter = () => { if (prints.hidden) return; clearTimeout(lapse); if (!S.hover) { S.hover = true; hold(true); paintHeld(); } };
+    const enter = (e) => { if (prints.hidden) return; clearTimeout(lapse); S.finger = e.pointerType === "touch"; if (!S.hover) { S.hover = true; hold(true); paintHeld(); } };
     const reach = [list, heldBox, foot];
     const within = (node) => Boolean(node) && reach.some((part) => part.contains(node));
     for (const node of reach) {
       node.addEventListener("pointerenter", enter);
       node.addEventListener("pointerleave", () => { clearTimeout(lapse); lapse = setTimeout(release, REACH_MS); });
-      node.addEventListener("focusin", enter);
+      node.addEventListener("focusin", (e) => { if (e.target.matches(":focus-visible")) enter(e); });
       node.addEventListener("focusout", (e) => { if (!within(e.relatedTarget)) release(); });
     }
     if (typeof ResizeObserver === "function") {

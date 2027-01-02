@@ -91,6 +91,7 @@
   const { h, s, F, isNum, DASH, fmtSigned } = UI;
   const { smooth, runs, halo, unpack, toneOf, hue, hot, f1 } = L;
   const COARSE = matchMedia("(pointer: coarse)"), CALM = matchMedia("(prefers-reduced-motion: reduce)");
+  const LEFT = "Left the list; held while you read";
   const BARE = /^(?:Shift|Control|Alt|Meta|CapsLock)$/, VIEW = /^(?:Escape|\[|\]|\/)$/, WORK = /^(?:Enter| |Arrow(?:Up|Down|Left|Right)|Home|End|Delete|Backspace)$/, PRESS = "a, button, input, select, textarea, label, summary";
   let acted = { at: -Infinity, node: null, key: null }, keyed = false;
   function act(e) {
@@ -104,7 +105,7 @@
     }
     acted = { at: performance.now(), node: e.target, key };
   }
-  for (const type of ["click", "input", "change", "keydown", "popstate", "hashchange"]) addEventListener(type, act, true);
+  for (const type of ["click", "input", "keydown", "popstate"]) addEventListener(type, act, true);
   for (const type of ["pointerdown", "pointermove"]) addEventListener(type, (e) => { if (e.isTrusted && (type === "pointerdown" || e.pointerType === "mouse")) keyed = false; }, { capture: true, passive: true });
 
   function attr(node, name, value) {
@@ -136,9 +137,10 @@
     const body = h("div", { class: "lx-tb", role: "rowgroup" }), head = h("div", { class: "lx-tr lx-th", role: "row" });
     const root = h("div", { class: "lx-table", role: "table", "aria-label": o.label || null }, h("div", { class: "lx-tg", role: "rowgroup" }, head), body);
     host.append(root);
-    const made = new Map(), order = { key: o.sort || null, first: o.first || null };
-    let rows = [], cols = [], sig = "", said = "", raf = 0, painted = [], last = null, held = null, over = false, born = null, sized = null, lost = null, limit = null, whole = null, freed = -Infinity;
-    const still = () => born !== null && performance.now() - born > HOLD_MS && (over || (keyed && Boolean(body.querySelector(":focus-visible"))));
+    const made = new Map(), order = { key: o.sort || null, first: o.first || null }, since = o.note || h("span", { class: "lx-since", "aria-live": "polite" });
+    let rows = [], cols = [], sig = "", said = "", raf = 0, painted = [], last = null, held = null, over = false, born = null, sized = null, lost = null, waiting = 0, limit = null, freed = -Infinity;
+    const may = () => (typeof o.hold === "function" ? o.hold() : o.hold) !== false;
+    const still = () => may() && born !== null && performance.now() - born > HOLD_MS && (over || (keyed && Boolean(body.querySelector(":focus-visible"))));
     const gone = (r) => Boolean(lost && lost.has(o.key(r)));
 
     function asked() {
@@ -181,11 +183,12 @@
 
     function inOrder() {
       const now = sorted(), keys = now.map(o.key), hold = held && still(), at = new Map(now.map((r, i) => [keys[i], r]));
-      if (hold && whole) for (const r of whole) if (!at.has(o.key(r))) at.set(o.key(r), r);
       const same = hold ? held.filter((k) => at.has(k)).length : 0;
-      if (!hold || !same || same * 2 < held.length - (lost ? lost.size : 0)) { held = keys; lost = null; return now; }
+      if (!hold || !same || same * 2 < held.length - (lost ? lost.size : 0)) { held = keys; lost = null; waiting = 0; return now; }
       held = holdOrder(held, keys, (k) => at.has(k) || made.has(k), reading());
       lost = new Set(held.filter((k) => !at.has(k)));
+      const have = new Set(held);
+      waiting = now.filter((r) => r.band === undefined && !have.has(o.key(r))).length;
       return held.map((k) => (at.has(k) ? at.get(k) : made.get(k).r));
     }
 
@@ -201,7 +204,7 @@
       const to = o.href ? o.href(r) : null;
       if (to || o.pick) {
         const go = h(to ? "a" : "button", { class: "lx-go", href: to, type: to ? null : "button" });
-        if (o.pick) go.addEventListener("click", (e) => { if (!gone(m.r) && o.pick(m.r, e) === true) e.preventDefault(); });
+        if (o.pick) go.addEventListener("click", (e) => { if ((to || !gone(m.r)) && o.pick(m.r, e) === true) e.preventDefault(); });
         go.addEventListener("keydown", (e) => step(e, go));
         lead.append(go);
         m.go = go;
@@ -265,13 +268,13 @@
         cols = next;
         root.style.setProperty("--cols", cols.map((c) => c.w || c.min + "px").join(" "));
       }
-      if (mark !== said) { said = mark; head.replaceChildren(...heads()); }
+      if (mark !== said) { said = mark; head.replaceChildren(...heads()); if (!o.note) head.children[Math.max(0, cols.findIndex((c) => c.lead))].append(since); }
       const seq = last = inOrder(), hh = head.offsetHeight, cut = Math.min(o.most || Infinity, limit || Infinity);
       if (o.count) o.count(Math.min(cut, seq.length));
       const H = host.clientHeight, fill = rows.length && !coarse ? o.fill : null, view = innerWidth + "x" + innerHeight;
       if (fill) {
         if (!(lost && sized === view)) {
-          root.style.setProperty("--lx-row", rowHeight(H - (o.spare || 0), hh, Math.min(rows.length, cut), fill[0], fill[1]) + "px");
+          root.style.setProperty("--lx-row", rowHeight(H - (o.spare || 0), hh, Math.min(seq.length, cut), fill[0], fill[1]) + "px");
           sized = view;
         }
       } else if (sized !== null) {
@@ -301,7 +304,8 @@
           if (o.mark) o.mark(m.el, r, i);
           const off = gone(r);
           attr(m.el, "data-gone", off ? "1" : null);
-          attr(m.el, "aria-description", off ? "Left the list; held while you read" : null);
+          attr(m.el, "aria-description", off ? LEFT : null);
+          if (off !== Boolean(m.off)) { attr(m.el, "title", off ? LEFT : null); m.off = off; }
           if (m.go && m.go.tagName === "BUTTON") attr(m.go, "aria-disabled", off ? "true" : null);
         } else {
           put(m.el.firstChild.firstChild, r.band);
@@ -313,6 +317,8 @@
       if (from) glide(list, from, H);
       rove();
       painted = lost ? list.filter((r) => !lost.has(o.key(r))) : list;
+      const left = lost ? list.filter((r) => r.band === undefined && lost.has(o.key(r))).length : 0, word = [waiting ? F.int(waiting) + " new" : null, left ? F.int(left) + " gone" : null].filter(Boolean).join(" \u00b7 ");
+      if (since.textContent !== word) since.textContent = word;
       if (born === null && painted.length) born = performance.now();
       if (o.fit) o.fit(painted.length, rows.length);
     }
@@ -334,7 +340,6 @@
         if (asked()) held = null;
         rows = Array.isArray(next) ? next : [];
         limit = how.cap > 0 ? how.cap : null;
-        whole = Array.isArray(how.of) ? how.of : null;
         paint();
       }, release() { held = null; freed = performance.now(); }, paint, ask,
       get shown() { return painted.length; }, get painted() { return painted; }, get rows() { return last || sorted(); }, get live() { return sorted(); }, order: () => ({ ...order }),
@@ -413,8 +418,8 @@
       f(n, r, c) {
         const d = get(r) || {}, vs = (d.values || (d.packed ? unpack(d.packed) : [])).map(isNum), known = vs.filter((v) => v !== null);
         const key = [c.w, c.h, d.packed || vs.join(), d.ref, d.tone].join("|");
-        if (known.length < 2) { n.lxK = null; n.replaceChildren(); put(n, null); why(n, o.none || "No closes for this name"); return; }
-        if (n.lxV === DASH) { n.textContent = ""; n.lxV = undefined; }
+        if (known.length < 2) { n.lxK = null; put(n, null); why(n, o.none || "No closes for this name"); return; }
+        if (n.lxV === DASH) { n.textContent = ""; n.lxV = undefined; why(n, null); }
         box(n, c.w, c.h, key, (svg) => {
           const all = known.concat(isNum(d.ref) === null ? [] : [d.ref]), lo = Math.min(...all), hi = Math.max(...all), span = hi - lo || 1;
           const X = (i) => 1 + i / (vs.length - 1) * (c.w - 8), Y = (v) => 5 + (hi - v) / span * (c.h - 10), parts = runs(vs.map((v, i) => (v === null ? null : [X(i), Y(v)]))), last = parts[parts.length - 1], e = last[last.length - 1], path = parts.filter((r) => r.length > 1).map(smooth).join("");
