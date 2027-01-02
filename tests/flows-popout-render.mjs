@@ -10,7 +10,7 @@ let checks = 0, PLANTED = 0;
 const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
 const eq = (a, b, msg) => { assert.deepEqual(a, b, msg); checks++; };
 
-const FILE = "assets/js/flows-popout.js", BEAM = "assets/js/flows-lux-net.js";
+const FILE = "assets/js/flows-popout.js", BEAM = "assets/js/flows-lux-net.js", OWN = "assets/css/flows-lux-own.css";
 const HTML = PAGES.networkPage({ username: "test" });
 const SIDELESS = "SYB950";
 const ROWS = windowsOf(120, 7).map((r, i, all) => (i === 3 ? { ...r, t: SIDELESS, oc: SIDELESS + "|" + r.oc, askPrem: null, bidPrem: null } : r));
@@ -118,6 +118,113 @@ function pictureProblems(v, tag, total) {
   return bad;
 }
 
+const LEAD = PATHS[0].t, LONE = ROWS.map((r) => (r.t === LEAD ? { ...r, cp: "C", askPrem: r.prem, bidPrem: 0 } : r));
+const EXPS = [DAY, "2026-10-16", "2026-11-06", "2027-01-15"], BUSY = [...ROWS].map((r) => r.t).sort((a, b) => ROWS.filter((r) => r.t === b).length - ROWS.filter((r) => r.t === a).length)[0];
+const LONG = ROWS.map((r, i) => { if (r.t !== BUSY) return r; const j = ROWS.slice(0, i).filter((x) => x.t === BUSY).length, exp = EXPS[j % 4], cp = Math.floor(j / 4) % 2 ? "P" : "C"; return { ...r, exp, cp, oc: r.t + "|" + exp + cp + r.k + "|" + j }; });
+const lists = (page) => page.evaluate(() => {
+  const held = (id) => {
+    const host = document.getElementById(id), box = host.getBoundingClientRect(), rows = [...host.querySelectorAll(".lx-tb .lx-tr")];
+    return { rows: rows.length, cut: rows.filter((r) => { const b = r.getBoundingClientRect(); return b.height < 1 || b.bottom > box.bottom + 1.5; }).length };
+  };
+  const net = document.querySelector("#pn .px-net").getBoundingClientRect();
+  const more = document.getElementById("pnWinMore");
+  const cols = [...document.querySelectorAll("#pnHost .lx-th .lx-tc")].filter((c) => c.getClientRects().length).map((c) => Math.round(c.getBoundingClientRect().right)).join(" ");
+  return { paths: held("pnHost"), wins: held("pnWinHost"), cols, more: more && !more.hidden ? Number((more.textContent.match(/\d+/) || [])[0]) : 0, net: [net.left, net.top, net.width, net.height].map(Math.round).join(" ") };
+});
+const spilled = (page) => page.evaluate(() => {
+  const card = document.getElementById("pnList"), end = card.getBoundingClientRect().bottom;
+  let most = 0;
+  for (const el of card.querySelectorAll("*")) {
+    if (!el.getClientRects().length) continue;
+    let up = el.parentElement;
+    while (up !== card && getComputedStyle(up).overflowY === "visible") up = up.parentElement;
+    if (up === card) most = Math.max(most, el.getBoundingClientRect().bottom - end);
+  }
+  return Math.round(most);
+});
+const sheared = (page) => page.evaluate(() => {
+  const body = document.getElementById("pnBody"), css = getComputedStyle(body), box = body.getBoundingClientRect(), right = box.left + body.clientWidth;
+  if (css.overflowX === "visible") return ["the lists are not a scroller"];
+  const drawn = (el) => el.getClientRects().length > 0, cut = [...body.querySelectorAll(".pw-host, .lx-ts, .lx-go")].filter((el) => drawn(el) && (el.getBoundingClientRect().left < box.left - 0.5 || el.getBoundingClientRect().right > right + 0.5));
+  const last = document.getElementById("pnWinMore"), out = cut.length ? [cut.length + " edges of the lists are cut"] : [];
+  if (drawn(last)) { body.scrollTop = body.scrollHeight; if (last.getBoundingClientRect().bottom + 4 > body.getBoundingClientRect().bottom + 0.5) out.push("the ring of the last link is cut"); body.scrollTop = 0; }
+  return css.scrollbarGutter === "stable" ? out : [...out, "a scrollbar that arrives moves the columns"];
+});
+const pinned = (page) => page.evaluate(() => {
+  const body = document.getElementById("pnBody"), cap = document.getElementById("pnWinCap"), head = document.querySelector("#pnWinHost .lx-th"), out = [];
+  if (!cap.getClientRects().length) return ["the windows have no heading of their own"];
+  const whole = () => { const k = cap.getBoundingClientRect(), b = body.getBoundingClientRect(); return k.top >= b.top - 0.5 && k.bottom <= b.bottom + 0.5 && [3, k.height / 2, k.height - 3].every((y) => { const hit = document.elementFromPoint(k.left + 40, k.top + y); return !!hit && cap.contains(hit); }); };
+  if (!whole()) out.push("the windows heading is out of sight at rest");
+  if (!/^rgb\(/.test(getComputedStyle(cap).backgroundColor)) out.push("rows show through the windows heading");
+  body.scrollTop += head.getBoundingClientRect().top - body.getBoundingClientRect().top - 3;
+  if (!whole()) out.push("the windows heading is covered as its rows pass");
+  body.scrollTop = 0;
+  return out;
+});
+const tabbed = (page) => page.evaluate(() => {
+  const body = document.getElementById("pnBody"), cap = document.getElementById("pnWinCap");
+  let lost = 0;
+  for (const go of document.querySelectorAll("#pnHost .lx-tb .lx-go")) {
+    go.focus();
+    const a = go.closest(".lx-tr").getBoundingClientRect(), k = cap.getBoundingClientRect(), b = body.getBoundingClientRect();
+    if (a.top < b.top - 0.5 || a.bottom > b.bottom + 0.5 || (a.bottom > k.top + 0.5 && a.top < k.bottom - 0.5)) lost++;
+  }
+  document.activeElement.blur();
+  body.scrollTop = 0;
+  return lost ? [lost + " paths taken by the keyboard stay out of sight"] : [];
+});
+const reached = (page, id) => page.evaluate((x) => {
+  const row = [...document.querySelectorAll("#" + x + " .lx-tb .lx-tr")].pop();
+  if (!row) return false;
+  for (let el = row.parentElement; el && el !== document.body; el = el.parentElement) {
+    const over = getComputedStyle(el).overflowY, a = row.getBoundingClientRect(), b = el.getBoundingClientRect();
+    if (over === "auto" || over === "scroll") break;
+    if ((over === "hidden" || over === "clip") && (a.bottom > b.bottom + 0.5 || a.top < b.top - 0.5)) return false;
+  }
+  row.scrollIntoView({ block: "center" });
+  const b = row.getBoundingClientRect(), at = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+  return !!at && row.contains(at);
+}, id);
+
+async function chosenProblems(opts, alerts = ROWS) {
+  const bad = [], tag = opts.size.join("x") + (opts.coarse ? " touch" : ""), w = await openWindow(browser, "network", HTML, { alerts: alertsOf(alerts), ...opts });
+  try {
+    await ready(w.page);
+    if (opts.expiry) { await w.page.click("#pnNet [role=tab]:nth-of-type(2)"); await w.page.waitForTimeout(400); }
+    const paths = pathsOf(alerts, opts.expiry), count = (t) => paths.filter((p) => p.t === t).length, held = (t) => alerts.filter((r) => r.t === t).length;
+    const names = await w.page.evaluate(() => [...document.querySelectorAll('#pnNetHost .nb-tag[data-id^="n:SY"]')].map((x) => x.dataset.id.slice(2)));
+    const busiest = [...names].sort((a, b) => held(b) - held(a))[0];
+    const first = [...new Set([LEAD, ...names.filter((t) => count(t) > count(LEAD)).slice(0, 1), busiest])], order = [...first, names.find((t) => t !== first[first.length - 1])], before = await lists(w.page);
+    const full = opts.coarse || opts.size[0] < 1100, tall = await w.page.evaluate(() => document.documentElement.scrollHeight);
+    if (before.paths.cut) bad.push(tag + ": the list cuts " + before.paths.cut + " rows before a name is chosen");
+    if (opts.coarse && opts.size[0] < 768 && before.paths.rows !== 12) bad.push(tag + ": a phone lists " + before.paths.rows + " paths, not 12");
+    for (const t of order) {
+      const at = tag + " " + t, own = count(t), windows = held(t);
+      await w.page.evaluate((x) => document.querySelector('#pnNetHost .nb-tag[data-id="n:' + x + '"]').click(), t);
+      await w.page.waitForTimeout(300);
+      const top = await w.page.evaluate(() => [document.getElementById("pnBody").scrollTop, document.getElementById("pnClear").getClientRects().length > 0]);
+      if (top[0] !== 0 || !top[1]) bad.push(at + ": the card stays scrolled " + top[0] + " px past its heading");
+      if (!(opts.coarse && opts.size[0] < 768)) bad.push(...[...(await pinned(w.page)), ...(await tabbed(w.page))].map((why) => at + ": " + why));
+      bad.push(...(await sheared(w.page)).map((why) => at + ": " + why));
+      const inner = await w.page.evaluate(() => document.getElementById("pnBody").scrollHeight - document.getElementById("pnBody").clientHeight);
+      if (opts.coarse && opts.size[0] < 768 && inner > 1) bad.push(at + ": a phone's card scrolls " + inner + " px inside the scrolling page");
+      const after = await lists(w.page), past = await spilled(w.page), grown = (await w.page.evaluate(() => document.documentElement.scrollHeight)) - tall;
+      if (past > 1) bad.push(at + ": the lists run " + past + " px past their card");
+      if (opts.size[0] >= 768 && grown > 1) bad.push(at + ": choosing a name makes the page " + grown + " px longer");
+      if (after.paths.rows !== own || after.paths.cut) bad.push(at + ": " + own + " paths, " + after.paths.rows + " listed and " + after.paths.cut + " cut");
+      if (after.cols !== before.cols) bad.push(at + ": choosing a name moved the columns from " + before.cols + " to " + after.cols);
+      if (after.wins.rows < Math.min(full ? 12 : 4, windows) || after.wins.cut || after.wins.rows + after.more !== windows) bad.push(at + ": " + windows + " windows, " + after.wins.rows + " listed, " + after.wins.cut + " cut and " + after.more + " said to be elsewhere");
+      if (!(await reached(w.page, "pnHost")) || !(await reached(w.page, "pnWinHost"))) bad.push(at + ": the last row of a list cannot be brought into view");
+      await w.page.evaluate(() => window.scrollTo(0, 0));
+      if ((await lists(w.page)).net !== before.net) bad.push(at + ": choosing a name moved the picture");
+    }
+    if (w.errors.length) bad.push(tag + ": " + w.errors[0]);
+  } finally { await w.context.close(); }
+  return bad;
+}
+const HELD = [{ size: [1440, 900] }, { size: [2560, 1440] }, { size: [1024, 768] }, { size: [768, 1024], coarse: true }, { size: [1024, 768], coarse: true }, { size: [390, 844], coarse: true }, { size: [390, 844] }, { size: [1180, 820], coarse: true }, { size: [1133, 744], coarse: true }];
+const TALL = [{ size: [1440, 900] }, { size: [1280, 650] }, { size: [1180, 820], coarse: true }, { size: [390, 844], coarse: true }];
+
 async function pageProblems(opts = {}) {
   const bad = [], tag = (opts.size || [1440, 900]).join("x"), w = await openWindow(browser, "network", HTML, { alerts: alertsOf(ROWS), ...opts });
   try {
@@ -143,7 +250,7 @@ async function pageProblems(opts = {}) {
       const s = await seen(w.page);
       if (s.rows.length !== mine.length || wrongRows(s.rows, mine) >= 0) bad.push(tag + ": a chosen name does not list its own paths alone");
       const tall = await w.page.evaluate(() => document.getElementById("pnHost").getBoundingClientRect().height);
-      if (Math.abs(tall - (18 + 28 * mine.length)) > 0.5) bad.push(tag + ": the box of " + mine.length + " paths stands " + tall + " px, not one row for each");
+      if (Math.abs(tall - (24 + 28 * mine.length)) > 0.5) bad.push(tag + ": the box of " + mine.length + " paths stands " + tall + " px, not one row for each");
       if (!s.clear || !s.clear.startsWith(T + ", " + money(sum(mine, (p) => p.v)))) bad.push(tag + ": the chip says " + s.clear);
       if (!s.wins || !s.wins[1] || !s.wins[0].endsWith(String(windows))) bad.push(tag + ": its windows are " + JSON.stringify(s.wins) + " of " + windows);
       await w.page.click("#pnClear");
@@ -220,6 +327,28 @@ async function stateProblems(files = {}) {
   return bad;
 }
 
+async function keptProblems(files = {}) {
+  const bad = [], more = { ...LONG.find((r) => r.t === BUSY), k: 555, oc: BUSY + "|live", spanStart: new Date(NOW - 20000).toISOString(), prem: 90e6, askPrem: 88e6, bidPrem: 1e6, id: "b", ts: NOW - 2e4 };
+  const w = await openWindow(browser, "network", HTML, { size: [1180, 820], coarse: true, alerts: alertsOf(LONG), files, rail: (ws) => {
+    ws.send(JSON.stringify({ v: 1, k: "ctl", t: "hello", ep: 1, sq: 0, at: NOW, topics: ["fl"], meta: {}, rows: [] }));
+    setTimeout(() => ws.send(JSON.stringify({ v: 1, k: "fl", ep: 1, sq: 1, at: NOW, snap: true, fresh: { state: "live", readAt: new Date(NOW).toISOString() }, meta: {}, rows: [{ ...LONG[2], id: "a", ts: NOW - 9e4 }] })), 300);
+  } });
+  try {
+    await ready(w.page);
+    await w.page.click('#pnNetHost .nb-tag[data-id="n:' + BUSY + '"]');
+    await w.page.waitForTimeout(600);
+    const held = await w.page.evaluate(() => { const b = document.getElementById("pnBody"); b.scrollTop = 200; return b.scrollTop; });
+    w.socket().send(JSON.stringify({ v: 1, k: "fl", ep: 1, sq: 2, at: NOW + 1, fresh: { state: "live", readAt: new Date(NOW).toISOString() }, meta: {}, rows: [more] }));
+    const came = await w.page.waitForFunction((n) => document.getElementById("pnMeta").textContent.includes(n + " windows"), LONG.length + 1, { timeout: 12000 }).then(() => true).catch(() => false);
+    await w.page.waitForTimeout(600);
+    const after = await w.page.evaluate(() => document.getElementById("pnBody").scrollTop);
+    if (!came) bad.push("the new window never arrived");
+    if (held < 100 || Math.abs(after - held) > 1) bad.push("a new window moves the reader from " + held + " to " + after + " px");
+    if (w.errors.length) bad.push("page errors " + w.errors.join(" | "));
+  } finally { await w.context.close(); }
+  return bad;
+}
+
 async function railProblems(files = {}) {
   const bad = [], late = { ...ROWS[0], t: "SYA101", k: 555, cp: "C", oc: "SYA101|live", spanStart: new Date(NOW - 20000).toISOString(), prem: 90e6, askPrem: 88e6, bidPrem: 1e6 };
   const w = await openWindow(browser, "network", HTML, { alerts: alertsOf(ROWS), files, rail: (ws) => {
@@ -244,6 +373,10 @@ async function railProblems(files = {}) {
 
 try {
   for (const opts of [{ size: [1440, 900], deep: true }, { size: [2560, 1440] }, { size: [1024, 768] }, { size: [420, 900] }, { size: [390, 844], coarse: true }]) eq(await pageProblems(opts), [], "the picture, the paths and the fit hold at " + opts.size.join("x"));
+  for (const opts of HELD) eq(await chosenProblems(opts), [], "a chosen name's paths and windows are listed whole");
+  for (const opts of [HELD[0], HELD[5]]) eq(await chosenProblems(opts, LONE), [], "and stay whole when a second name has more paths than the first");
+  for (const opts of TALL) eq(await chosenProblems({ ...opts, expiry: true }, LONG), [], "sixteen paths by expiry neither spill the card nor hide the windows");
+  eq(await keptProblems(), [], "a new window leaves the reader where they are in a chosen name's lists");
   eq(await linkProblems(), [], "a choice travels between the windows once each way and never comes back");
   eq(await stateProblems(), [], "a failed, a pending, an empty and an unsided read, and unread sectors, are each said with their reason");
   eq(await railProblems(), [], "a window that arrives is merged once and lights its own path, with no second read");
@@ -252,7 +385,26 @@ try {
     ["a flagged name with no stated side is not counted", pageProblems, [[FILE, "names = new Set(S.rows.filter((r) => r && typeof r.t", "names = new Set(S.rows.filter((r) => r && (r.askPrem || r.bidPrem) && typeof r.t"]]],
     ["bearish premium printed with a rise", pageProblems, [[FILE, 'r.tone < 0 ? "\\u25bc " : "")', 'r.tone < 0 ? "\\u25b2 " : "")']]],
     ["a chosen name leaves every path", (f) => pageProblems({ deep: true, files: f }), [[FILE, "own = through(S.ways, S.node, m.layers)", "own = through(S.ways, null, m.layers)"]]],
-    ["the path box is not told its row count", (f) => pageProblems({ deep: true, files: f }), [[FILE, ', count: (n) => at.box.style.setProperty("--n", String(n))', ""]]],
+    ["the path box is not told its row count", (f) => chosenProblems({ size: [1440, 900], files: f }, LONE), [[FILE, ', count: (n) => at.box.style.setProperty("--n", String(n))', ""]]],
+    ["a sortable heading is given a plain one's room", (f) => chosenProblems({ size: [390, 844], coarse: true, files: f }), [[OWN, "height: calc(24px + var(--px-row) * var(--n)); }", "height: calc(18px + var(--px-row) * var(--n)); }"]]],
+    ["a phone's list is a row short", (f) => chosenProblems({ size: [390, 844], coarse: true, files: f }), [[OWN, "height: calc(24px + 44px * 12); }", "height: calc(18px + 44px * 12); }"]]],
+    ["a touch row is given a mouse row's room", (f) => chosenProblems({ size: [768, 1024], coarse: true, files: f }), [[OWN, "--px-row: 44px;", "--px-row: 28px;"]]],
+    ["a narrow layout squeezes the windows out", (f) => chosenProblems({ size: [1024, 768], files: f }), [[OWN, ".px-list[data-own] .px-wins { flex: 1 0 auto; }", ".px-list[data-own] .px-wins { }"], [OWN, "flex-basis: calc(24px + var(--px-row) * var(--w)); }", "}"]]],
+    ["a touch desk squeezes the windows out", (f) => chosenProblems({ size: [1180, 820], coarse: true, files: f }), [[OWN, "@media (max-width: 1099.98px), (pointer: coarse) {", "@media (max-width: 1099.98px) {"]]],
+    ["a short desk keeps no windows under a long path list", (f) => chosenProblems({ size: [1280, 650], expiry: true, files: f }, LONG), [[OWN, "flex: 1 0 calc(24px + var(--px-row) * min(var(--w), 4)); }", "flex: 1 1 0; }"]]],
+    ["a long path list spills out of its card", (f) => chosenProblems({ size: [1180, 820], coarse: true, expiry: true, files: f }, LONG), [[OWN, ".px-list[data-own] > .px-body { overflow: hidden auto;", ".px-list[data-own] > .px-body {"]]],
+    ["a phone's card catches the page scroll", (f) => chosenProblems({ size: [390, 844], coarse: true, files: f }), [[OWN, "margin-bottom: 10px; }", "margin-bottom: 0; }"]]],
+    ["a new window scrolls the reader back to the top", keptProblems, [[FILE, "if (S.node !== topped) { topped = S.node; at.body.scrollTop = 0; }", "at.body.scrollTop = 0;"]]],
+    ["the scroller shears the rows' highlight", (f) => chosenProblems({ size: [1440, 900], files: f }), [[OWN, "min-height: 0; margin: 0 -10px -4px; padding: 0 10px 4px; }", "min-height: 0; }"]]],
+    ["the last link's ring is cut", (f) => chosenProblems({ size: [1280, 650], expiry: true, files: f }, LONG), [[OWN, "margin: 0 -10px -4px; padding: 0 10px 4px; }", "margin: 0 -10px; padding: 0 10px; }"]]],
+    ["a scrollbar that arrives moves the columns", (f) => chosenProblems({ size: [1440, 900], files: f }), [[OWN, "scrollbar-gutter: stable; ", ""]]],
+    ["the windows heading waits below the fold", (f) => chosenProblems({ size: [1024, 768], coarse: true, files: f }), [[OWN, ".px-list[data-own] .px-cap { position: sticky;", ".px-list[data-own] .px-cap { position: static;"]]],
+    ["the windows table paints over its heading", (f) => chosenProblems({ size: [1024, 768], coarse: true, files: f }), [[OWN, "bottom: -4px; z-index: 3; }", "bottom: -4px; z-index: 2; }"]]],
+    ["rows show through the windows heading", (f) => chosenProblems({ size: [1024, 768], coarse: true, files: f }), [[OWN, "linear-gradient(var(--lx-pane), var(--lx-pane)), var(--ground-base);", "linear-gradient(var(--lx-pane), var(--lx-pane));"]]],
+    ["a choice brings a scrollbar's room and moves the columns", (f) => chosenProblems({ size: [1440, 900], files: f }), [[OWN, "scrollbar-gutter: stable; ", ""], [OWN, "scroll-padding-block: 31px; }", "scroll-padding-block: 31px; scrollbar-gutter: stable; }"]]],
+    ["a path taken by the keyboard hides under the heading", (f) => chosenProblems({ size: [1280, 650], expiry: true, files: f }, LONG), [[OWN, " scroll-padding-block: 31px;", ""]]],
+    ["a new choice leaves the card scrolled", (f) => chosenProblems({ size: [1180, 820], coarse: true, expiry: true, files: f }, LONG), [[FILE, "if (S.node !== topped) { topped = S.node; at.body.scrollTop = 0; }", ""]]],
+    ["a narrow layout cannot scroll its lists", (f) => chosenProblems({ size: [1024, 768], files: f }), [[OWN, ".px-list[data-own] > .px-body { overflow: hidden auto;", ".px-list[data-own] > .px-body { overflow: hidden;"]]],
     ["the expiry switch does not reach the list", (f) => pageProblems({ deep: true, files: f }), [[FILE, "if (turned) paint(); else rows();", "rows();"]]],
     ["light that is not the premium", pageProblems, [[BEAM, "v: p.v, w: p.v * k, at:", "v: p.v, w: Math.sqrt(p.v * M.total) * k * 0.4, at:"]]],
     ["labels that cover each other", pageProblems, [[BEAM, 'top: q.c0 - 3 + "px" };', 'top: q.c0 * 0.08 + 40 + "px" };']]],

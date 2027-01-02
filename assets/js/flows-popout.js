@@ -53,18 +53,18 @@
   const UI = window.FlowsUI, $ = (id) => document.getElementById(id), host = $("pnNetHost");
   if (!host || !UI) return;
   const { h, F } = UI, L = UI.lux, T = UI.luxTable, OWNER = "network-popout";
-  const at = { root: $("pn"), say: $("pnSay"), last: $("pnLast"), meta: $("pnMeta"), status: $("pnStatus"), list: $("pnHost"), count: $("pnCount"), clear: $("pnClear"), more: $("pnMore"), box: $("pnList"), wins: $("pnWins"), whost: $("pnWinHost"), wcount: $("pnWinCount"), wmore: $("pnWinMore") };
+  const at = { root: $("pn"), say: $("pnSay"), last: $("pnLast"), meta: $("pnMeta"), status: $("pnStatus"), list: $("pnHost"), count: $("pnCount"), clear: $("pnClear"), more: $("pnMore"), box: $("pnList"), body: $("pnBody"), wins: $("pnWins"), wcap: $("pnWinCap"), whost: $("pnWinHost"), wcount: $("pnWinCount"), wmore: $("pnWinMore") };
   const popped = /(?:[#;=])w=[0-9a-f]{16}(?:;|$)/.test(location.hash || "");
   const S = { base: null, live: new Map(), rows: [], sectors: null, unread: false, node: null, want: null, mode: "lean", ways: [], state: "pending" };
   const href = (t) => "/flows/ticker/?t=" + encodeURIComponent(t);
-  let beam = null, stop = 0;
+  let beam = null, stop = 0, topped = null;
 
   function quiet(state, title, why) {
     S.state = state;
     at.root.dataset.state = state;
     at.say.replaceChildren(title);
     at.last.textContent = at.meta.textContent = at.count.textContent = "";
-    at.more.hidden = at.clear.hidden = at.wins.hidden = true;
+    at.more.hidden = at.clear.hidden = at.wins.hidden = at.wcap.hidden = true;
     at.box.removeAttribute("data-own");
     at.status.textContent = title + " " + why;
     if (table) table.set([]);
@@ -115,11 +115,12 @@
   function rows() {
     const m = beam && beam.model();
     if (!table || !m) return;
+    if (S.node !== topped) { topped = S.node; at.body.scrollTop = 0; }
     const own = through(S.ways, S.node, m.layers), n = S.node === null ? null : m.layers.flat().find((x) => x.id === S.node);
     const who = n && S.node.startsWith("n:") && S.node !== "n:~" ? held(S.rows, S.node.slice(2), F) : [];
     at.box.toggleAttribute("data-own", who.length > 0);
     at.box.style.setProperty("--w", String(Math.min(12, who.length)));
-    at.wins.hidden = !who.length;
+    at.wins.hidden = at.wcap.hidden = !who.length;
     table.set(own);
     wins.set(who);
     at.clear.hidden = S.node === null;
