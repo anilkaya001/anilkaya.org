@@ -128,7 +128,8 @@ const lists = (page) => page.evaluate(() => {
   };
   const net = document.querySelector("#pn .px-net").getBoundingClientRect();
   const more = document.getElementById("pnWinMore");
-  return { paths: held("pnHost"), wins: held("pnWinHost"), more: more && !more.hidden ? Number((more.textContent.match(/\d+/) || [])[0]) : 0, net: [net.left, net.top, net.width, net.height].map(Math.round).join(" ") };
+  const cols = [...document.querySelectorAll("#pnHost .lx-th .lx-tc")].filter((c) => c.getClientRects().length).map((c) => Math.round(c.getBoundingClientRect().right)).join(" ");
+  return { paths: held("pnHost"), wins: held("pnWinHost"), cols, more: more && !more.hidden ? Number((more.textContent.match(/\d+/) || [])[0]) : 0, net: [net.left, net.top, net.width, net.height].map(Math.round).join(" ") };
 });
 const spilled = (page) => page.evaluate(() => {
   const card = document.getElementById("pnList"), end = card.getBoundingClientRect().bottom;
@@ -148,6 +149,29 @@ const sheared = (page) => page.evaluate(() => {
   const last = document.getElementById("pnWinMore"), out = cut.length ? [cut.length + " edges of the lists are cut"] : [];
   if (drawn(last)) { body.scrollTop = body.scrollHeight; if (last.getBoundingClientRect().bottom + 4 > body.getBoundingClientRect().bottom + 0.5) out.push("the ring of the last link is cut"); body.scrollTop = 0; }
   return css.scrollbarGutter === "stable" ? out : [...out, "a scrollbar that arrives moves the columns"];
+});
+const pinned = (page) => page.evaluate(() => {
+  const body = document.getElementById("pnBody"), cap = document.getElementById("pnWinCap"), head = document.querySelector("#pnWinHost .lx-th"), out = [];
+  if (!cap.getClientRects().length) return ["the windows have no heading of their own"];
+  const whole = () => { const k = cap.getBoundingClientRect(), b = body.getBoundingClientRect(); return k.top >= b.top - 0.5 && k.bottom <= b.bottom + 0.5 && [3, k.height / 2, k.height - 3].every((y) => { const hit = document.elementFromPoint(k.left + 40, k.top + y); return !!hit && cap.contains(hit); }); };
+  if (!whole()) out.push("the windows heading is out of sight at rest");
+  if (!/^rgb\(/.test(getComputedStyle(cap).backgroundColor)) out.push("rows show through the windows heading");
+  body.scrollTop += head.getBoundingClientRect().top - body.getBoundingClientRect().top - 3;
+  if (!whole()) out.push("the windows heading is covered as its rows pass");
+  body.scrollTop = 0;
+  return out;
+});
+const tabbed = (page) => page.evaluate(() => {
+  const body = document.getElementById("pnBody"), cap = document.getElementById("pnWinCap");
+  let lost = 0;
+  for (const go of document.querySelectorAll("#pnHost .lx-tb .lx-go")) {
+    go.focus();
+    const a = go.closest(".lx-tr").getBoundingClientRect(), k = cap.getBoundingClientRect(), b = body.getBoundingClientRect();
+    if (a.top < b.top - 0.5 || a.bottom > b.bottom + 0.5 || (a.bottom > k.top + 0.5 && a.top < k.bottom - 0.5)) lost++;
+  }
+  document.activeElement.blur();
+  body.scrollTop = 0;
+  return lost ? [lost + " paths taken by the keyboard stay out of sight"] : [];
 });
 const reached = (page, id) => page.evaluate((x) => {
   const row = [...document.querySelectorAll("#" + x + " .lx-tb .lx-tr")].pop();
@@ -180,6 +204,7 @@ async function chosenProblems(opts, alerts = ROWS) {
       await w.page.waitForTimeout(300);
       const top = await w.page.evaluate(() => [document.getElementById("pnBody").scrollTop, document.getElementById("pnClear").getClientRects().length > 0]);
       if (top[0] !== 0 || !top[1]) bad.push(at + ": the card stays scrolled " + top[0] + " px past its heading");
+      if (!(opts.coarse && opts.size[0] < 768)) bad.push(...[...(await pinned(w.page)), ...(await tabbed(w.page))].map((why) => at + ": " + why));
       bad.push(...(await sheared(w.page)).map((why) => at + ": " + why));
       const inner = await w.page.evaluate(() => document.getElementById("pnBody").scrollHeight - document.getElementById("pnBody").clientHeight);
       if (opts.coarse && opts.size[0] < 768 && inner > 1) bad.push(at + ": a phone's card scrolls " + inner + " px inside the scrolling page");
@@ -187,6 +212,7 @@ async function chosenProblems(opts, alerts = ROWS) {
       if (past > 1) bad.push(at + ": the lists run " + past + " px past their card");
       if (opts.size[0] >= 768 && grown > 1) bad.push(at + ": choosing a name makes the page " + grown + " px longer");
       if (after.paths.rows !== own || after.paths.cut) bad.push(at + ": " + own + " paths, " + after.paths.rows + " listed and " + after.paths.cut + " cut");
+      if (after.cols !== before.cols) bad.push(at + ": choosing a name moved the columns from " + before.cols + " to " + after.cols);
       if (after.wins.rows < Math.min(full ? 12 : 4, windows) || after.wins.cut || after.wins.rows + after.more !== windows) bad.push(at + ": " + windows + " windows, " + after.wins.rows + " listed, " + after.wins.cut + " cut and " + after.more + " said to be elsewhere");
       if (!(await reached(w.page, "pnHost")) || !(await reached(w.page, "pnWinHost"))) bad.push(at + ": the last row of a list cannot be brought into view");
       await w.page.evaluate(() => window.scrollTo(0, 0));
@@ -372,6 +398,11 @@ try {
     ["the scroller shears the rows' highlight", (f) => chosenProblems({ size: [1440, 900], files: f }), [[OWN, "min-height: 0; margin: 0 -10px -4px; padding: 0 10px 4px; }", "min-height: 0; }"]]],
     ["the last link's ring is cut", (f) => chosenProblems({ size: [1280, 650], expiry: true, files: f }, LONG), [[OWN, "margin: 0 -10px -4px; padding: 0 10px 4px; }", "margin: 0 -10px; padding: 0 10px; }"]]],
     ["a scrollbar that arrives moves the columns", (f) => chosenProblems({ size: [1440, 900], files: f }), [[OWN, "scrollbar-gutter: stable; ", ""]]],
+    ["the windows heading waits below the fold", (f) => chosenProblems({ size: [1024, 768], coarse: true, files: f }), [[OWN, ".px-list[data-own] .px-cap { position: sticky;", ".px-list[data-own] .px-cap { position: static;"]]],
+    ["the windows table paints over its heading", (f) => chosenProblems({ size: [1024, 768], coarse: true, files: f }), [[OWN, "bottom: -4px; z-index: 3; }", "bottom: -4px; z-index: 2; }"]]],
+    ["rows show through the windows heading", (f) => chosenProblems({ size: [1024, 768], coarse: true, files: f }), [[OWN, "linear-gradient(var(--lx-pane), var(--lx-pane)), var(--ground-base);", "linear-gradient(var(--lx-pane), var(--lx-pane));"]]],
+    ["a choice brings a scrollbar's room and moves the columns", (f) => chosenProblems({ size: [1440, 900], files: f }), [[OWN, "scrollbar-gutter: stable; ", ""], [OWN, "scroll-padding-block: 31px; }", "scroll-padding-block: 31px; scrollbar-gutter: stable; }"]]],
+    ["a path taken by the keyboard hides under the heading", (f) => chosenProblems({ size: [1280, 650], expiry: true, files: f }, LONG), [[OWN, " scroll-padding-block: 31px;", ""]]],
     ["a new choice leaves the card scrolled", (f) => chosenProblems({ size: [1180, 820], coarse: true, expiry: true, files: f }, LONG), [[FILE, "if (S.node !== topped) { topped = S.node; at.body.scrollTop = 0; }", ""]]],
     ["a narrow layout cannot scroll its lists", (f) => chosenProblems({ size: [1024, 768], files: f }), [[OWN, ".px-list[data-own] > .px-body { overflow: hidden auto;", ".px-list[data-own] > .px-body { overflow: hidden;"]]],
     ["the expiry switch does not reach the list", (f) => pageProblems({ deep: true, files: f }), [[FILE, "if (turned) paint(); else rows();", "rows();"]]],
