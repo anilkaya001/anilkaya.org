@@ -120,7 +120,7 @@
   function siteView(card, ticker) {
     const pr = profileOf(card);
     const el = h("div", { class: "ft-r-site" });
-    if (!pr) return { el, has: false, repaint() {} };
+    if (!pr) return { el, has: false, key: "", repaint() {} };
     const hist = closesOf(card, 15);
     const vols = closesOf(card, 20).filter((r) => r.v !== null).map((r) => r.c * r.v);
     const adv = vols.length >= 5 ? vols.reduce((a, b) => a + b, 0) / vols.length : null;
@@ -225,7 +225,7 @@
       const base = geo.cur === null || geo.cur === undefined ? (spot || (geo.lo + geo.hi) / 2) : geo.cur;
       at(Math.min(geo.hi, Math.max(geo.lo, base + (e.key === "ArrowUp" ? 1 : -1) * geo.step * (e.shiftKey ? 10 : 1))));
     });
-    return { el, has: true, repaint() { if (!el.hidden && plotEl.clientWidth > 0) draw(); } };
+    return { el, has: true, key: JSON.stringify([pr, hist, adv]), repaint() { if (!el.hidden && plotEl.clientWidth > 0) draw(); } };
   }
 
   function mount(host, { ticker, card }) {
@@ -234,8 +234,10 @@
     const file = h("input", { type: "file", accept: ".json,application/json", hidden: true });
     const choose = h("button", { type: "button", class: "ft-gbtn", onclick: () => file.click() }, "Load snapshot");
     const save = h("button", { type: "button", class: "ft-gbtn", disabled: true }, "Export CSV");
-    const site = UI.lux && window.FlowsUI.luxSheets ? window.FlowsUI.luxSheets.gamma(card || null, ticker) : siteView(card || null, ticker);
-    const source = h("p", { class: "ft-r-source" }, site.has ? "Dealer hedging by price for " + ticker + " from stored positioning. A recorded snapshot adds the full response model." : "Use a recorded market-data snapshot for " + ticker + ".");
+    const build = (c) => UI.lux && window.FlowsUI.luxSheets ? window.FlowsUI.luxSheets.gamma(c || null, ticker) : siteView(c || null, ticker);
+    const lead = (has) => has ? "Dealer hedging by price for " + ticker + " from stored positioning. A recorded snapshot adds the full response model." : "Use a recorded market-data snapshot for " + ticker + ".";
+    let site = build(card);
+    const source = h("p", { class: "ft-r-source" }, lead(site.has));
     const status = h("p", { class: "ft-r-status", role: "status", hidden: true });
     const empty = h("div", { class: "ft-r-empty" }, h("b", null, "Awaiting market-data snapshot"), h("p", null, "An authorized JSON recording stays in this browser."),
       h("details", { class: "ft-r-method" }, h("summary", null, "Snapshot format"), h("p", null,
@@ -291,6 +293,23 @@
       if (shown0 && !host.hidden && !site.el.hidden) site.repaint();
       if (!shown0 || !model || !result || host.hidden || plot.clientWidth < 1) return;
       drawing = chart(svg, Math.max(270, Math.floor(plot.clientWidth)), model.history, result, selected, shown);
+    }
+
+    function update(card) {
+      const next = build(card);
+      if (next.key === site.key) { repaint(); return; }
+      const was = site, held = was.el.contains(document.activeElement), at = was.reading ? was.reading() : null;
+      site = next;
+      next.el.dataset.still = "1";
+      next.el.hidden = model ? was.el.hidden : !next.has;
+      if (!model) { empty.hidden = next.has; source.textContent = lead(next.has); }
+      if (!shown0) return;
+      was.el.replaceWith(next.el);
+      if (UI.lux) UI.lux.settle(next.el);
+      repaint();
+      if (next.read) next.read(at);
+      const pic = held && next.el.querySelector("svg[tabindex]");
+      if (pic) pic.focus({ preventScroll: true });
     }
 
     function chooseRow(index) {
@@ -411,7 +430,7 @@
       resize.observe(plot);
       resize.observe(host);
     }
-    return Object.freeze({ repaint, destroy() { live = false; revision++; clearTimeout(timer); resize?.disconnect(); host.removeAttribute("aria-busy"); host.replaceChildren(); } });
+    return Object.freeze({ repaint, update, destroy() { live = false; revision++; clearTimeout(timer); resize?.disconnect(); host.removeAttribute("aria-busy"); host.replaceChildren(); } });
   }
 
   window.FlowsUI = Object.freeze(Object.assign({}, UI, { tickerResponse: Object.freeze({ mount }) }));

@@ -5,6 +5,7 @@ middle number counts visual, feature and interface updates; the last number coun
 performance, latency, throughput and data-correctness updates since the last of those.
 `tests/flows-release.mjs` holds this log to `shared/flows-release.js`.
 
+## 2.105.2 · 2027-01-02 · performance · the open Gamma view follows a name's new figures
 ## 2.105.1 · 2027-01-02 · performance · Cards keep their light when new data arrives
 ## 2.105.0 · 2027-01-02 · feature · a chosen name lists all its paths, then its windows, on tablets and phones
 ## 2.104.5 · 2027-01-02 · performance · A live update no longer moves the row under your pointer.

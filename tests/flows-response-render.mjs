@@ -87,17 +87,18 @@ const DESIGNED = FLOWS_PAGES.designShell(PLAIN, true);
 const SHEET_HREF = (/data-css="([^"]*flows-ticker-response\.css[^"]*)"/.exec(PLAIN) || [])[1];
 const LINKED = PLAIN.replace("</head>", () => `<link rel="stylesheet" href="${SHEET_HREF}"></head>`);
 
-async function world({ html = PLAIN, mutate = {}, sheet = "ok", gated = false, viewport = { width: 1280, height: 800 } } = {}) {
-  const ctx = await browser.newContext({ viewport, reducedMotion: "reduce" });
+async function world({ html = PLAIN, mutate = {}, sheet = "ok", gated = false, viewport = { width: 1280, height: 800 }, motion = "reduce", keys = {}, first = card } = {}) {
+  const ctx = await browser.newContext({ viewport, reducedMotion: motion });
   const page = await ctx.newPage();
   const errors = [];
-  const asked = { sheet: 0, served: 0 };
+  const asked = { sheet: 0, served: 0, now: 0 };
   let open = () => {};
   const gate = gated ? new Promise((done) => { open = done; }) : Promise.resolve();
   page.on("pageerror", (e) => errors.push(String(e)));
+  page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) errors.push("console: " + m.text().slice(0, 200)); });
   const api = {
-    card, summary: { status: "pending" }, "card-x": { status: "pending" }, hist: { status: "pending" }, tape: { status: "pending" }, meta: { status: "pending" }, events: { status: "pending", rows: [] },
-    now: { serverNow: NOW, phase: { phase: "closed", session: card.sessionDate, trading: false, endsAt: null }, keys: {} },
+    card: first, summary: { status: "pending" }, "card-x": { status: "pending" }, hist: { status: "pending" }, tape: { status: "pending" }, meta: { status: "pending" }, events: { status: "pending", rows: [] },
+    now: { serverNow: NOW, phase: { phase: "closed", session: card.sessionDate, trading: false, endsAt: null }, keys },
   };
   await page.route("**/*", async (route) => {
     const u = new URL(route.request().url());
@@ -115,6 +116,7 @@ async function world({ html = PLAIN, mutate = {}, sheet = "ok", gated = false, v
     }
     if (u.pathname.startsWith("/api/flows/")) {
       const key = u.pathname.slice("/api/flows/".length);
+      if (key === "now") asked.now++;
       return route.fulfill({ contentType: "application/json", body: JSON.stringify(api[key] === undefined ? { status: "pending" } : api[key]) });
     }
     if (u.pathname.startsWith("/flows/")) return route.fulfill({ contentType: "text/html; charset=utf-8", body: typeof mutate.html === "function" ? mutate.html(html) : html });
@@ -123,7 +125,7 @@ async function world({ html = PLAIN, mutate = {}, sheet = "ok", gated = false, v
   await page.routeWebSocket(/\/api\/rt\/ws/, (ws) => ws.close({ code: 4011, reason: "off" }));
   await page.clock.install({ time: new Date(NOW) });
   await page.goto("https://example.test/flows/ticker/?t=AAPL&chart=response", { waitUntil: "load" });
-  return { page, asked, errors, open: () => open(), close: () => { open(); return ctx.close(); } };
+  return { page, asked, api, errors, open: () => open(), close: () => { open(); return ctx.close(); } };
 }
 
 const facts = (page) => page.evaluate(() => {
@@ -168,6 +170,50 @@ const mounted = (page) => page.waitForFunction(() => { const h = document.getEle
 const staged = (page) => page.waitForFunction(() => { const s = document.querySelector("#ftGResponse .ft-r-stage"); return s && !s.hidden && document.querySelector("#ftGResponse .ft-r-history"); }, null, { timeout: 8000 });
 const NONE = { texts: [], traces: [], clipped: ["no drawing"], prices: [], tones: {}, textContrast: 0 };
 
+const WALLS = (() => {
+  const next = structuredClone(card), lv = next.panels.levels;
+  Object.assign(lv.book, { callWall: 262, putWall: 246 });
+  for (const l of lv.levels) { if (l.kind === "call_wall") l.px = 262; if (l.kind === "put_wall") l.px = 246; }
+  return next;
+})();
+const MOVED = (() => {
+  const next = structuredClone(WALLS), z = next.panels.levels.zeroGamma, c = next.panels.context.candles;
+  z.px = 256.5;
+  z.profile.g = z.profile.g.map((g) => g * 1.5);
+  const row = [...c[c.length - 1]], at = (next.panels.context.candleKeys || ["date"]).indexOf("date");
+  row[at] = "2026-08-25";
+  c.push(row);
+  return next;
+})();
+const BARE = (() => { const next = structuredClone(card); delete next.panels.levels.zeroGamma; return next; })();
+const COLUMN = (name) => card.panels.context.candleKeys.indexOf(name);
+const VOLUME = (() => { const next = structuredClone(card), c = next.panels.context.candles; c[c.length - 1][COLUMN("volume")] += 100; return next; })();
+const EARLY = (() => { const next = structuredClone(card), c = next.panels.context.candles, row = c[c.length - 5]; row[COLUMN("close")] *= 2; row[COLUMN("volume")] /= 2; return next; })();
+const FAR = (() => { const next = structuredClone(card), z = next.panels.levels.zeroGamma, spot = next.panels.levels.spot; z.profile.g = z.profile.g.map((g, i) => (Math.abs(z.profile.x[i] / spot - 1) > 0.05 ? g * 1.3 : g)); return next; })();
+const NOCLOSES = (() => { const next = structuredClone(card); next.panels.context = { status: "unavailable" }; return next; })();
+const OFFGRID = (() => { const next = structuredClone(NOCLOSES); next.panels.levels.spot = 400; if (next.regime) delete next.regime.bookGamma; return next; })();
+
+async function refresh(w, next) {
+  await w.page.evaluate(() => { document.getElementById("ftStrip").firstElementChild.__before = true; });
+  w.api.card = next;
+  w.api.now.keys["card:AAPL"].updatedAt++;
+  await w.page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await w.page.waitForFunction(() => { const x = document.getElementById("ftStrip").firstElementChild; return !!x && !x.__before; }, null, { timeout: 8000 });
+  await settle(w.page);
+}
+
+const gammaView = (page) => page.evaluate(() => {
+  const host = document.getElementById("ftGResponse"), el = host.querySelector(".ls-gv"), svg = el && el.querySelector("svg"), empty = host.querySelector(".ft-r-empty"), stage = host.querySelector(".ft-r-stage");
+  const num = (t) => Number(String(t).replace(/[^0-9.]/g, ""));
+  const rows = el ? Object.fromEntries([...el.querySelectorAll(".ls-tb tbody tr")].map((tr) => [tr.cells[0].textContent, num(tr.cells[1].textContent)])) : {};
+  const figs = el ? [...el.querySelectorAll(".ls-figs b")].map((b) => b.textContent) : [];
+  return { shown: !!el && !el.hidden, same: !!el && el.__mine === true && !!svg && svg.__mine === true, focused: !!svg && document.activeElement === svg, rows, figs, flip: num(figs[2]), empty: !!empty && !empty.hidden,
+    stage: !!stage && !stage.hidden, source: (host.querySelector(".ft-r-source") || {}).textContent || "", lit: window.__lit === true,
+    say: el ? el.querySelector(".ls-say").textContent : "", cross: svg ? svg.querySelectorAll(".ls-cross").length : 0, tabbable: !!svg && svg.hasAttribute("tabindex"),
+    lines: svg ? [...svg.querySelectorAll("path:not(.ls-cross)")].map((p) => p.getAttribute("d")).join("|") : "", words: svg ? [...svg.querySelectorAll("text")].map((t) => t.textContent).join(" · ") : "",
+    sides: el ? [...el.querySelectorAll(".ls-figs > div")].map((d) => d.textContent) : [], top: Math.round(window.scrollY) };
+});
+
 async function recorded(w, rec) {
   await mounted(w.page);
   if (!(await facts(w.page)).hasRow) return null;
@@ -188,9 +234,10 @@ const dollars = (t) => { const m = /about \$([\d.]+)([KMBT])/.exec(t || ""); ret
 
 const WORLDS = {
   async stored(mutate, rule) {
-    const w = await world({ mutate });
+    const w = await world({ mutate, keys: { "card:AAPL": { status: "ok", updatedAt: 1 } } });
     try {
       await mounted(w.page);
+      for (let i = 0; i < 100 && w.asked.now < 1; i++) await new Promise((r) => setTimeout(r, 50));
       await w.page.waitForFunction(() => { const x = document.querySelector("#ftGResponse .ft-r-site"); return x && !x.hidden && x.querySelector("polyline.ft-r-gc"); }, null, { timeout: 8000 }).catch(() => null);
       await settle(w.page);
       const heads = await w.page.evaluate(() => ({ tab: (document.getElementById("ftTabResponse") || {}).textContent, title: (document.getElementById("ftGChartT") || {}).textContent }));
@@ -202,7 +249,8 @@ const WORLDS = {
         const ax = [...svg.querySelectorAll("text.ft-r-ax")].filter((t) => /^[\d,]+\.\d\d$/.test(t.textContent)).map((t) => ({ v: Number(t.textContent.replace(/,/g, "")), y: +t.getAttribute("y") - 4 }));
         const flip = svg.querySelector("line.ft-r-flip"), spot = svg.querySelector("line.ft-r-spot-l");
         return { shown: !site.hidden, empty: empty ? empty.hidden : null, facts: [...site.querySelectorAll(".ft-r-site-facts li")].map((li) => li.textContent), read: (site.querySelector(".ft-r-site-read") || {}).textContent || "",
-          ax, flip: flip ? +flip.getAttribute("y1") : null, spot: spot ? +spot.getAttribute("y1") : null, areas: svg.querySelectorAll("path.ft-r-gl, path.ft-r-gs").length, box: { x: r.left, y: r.top, w: r.width, h: r.height } };
+          ax, flip: flip ? +flip.getAttribute("y1") : null, spot: spot ? +spot.getAttribute("y1") : null, areas: svg.querySelectorAll("path.ft-r-gl, path.ft-r-gs").length, box: { x: r.left, y: r.top, w: r.width, h: r.height },
+          curve: (svg.querySelector("polyline.ft-r-gc") || { getAttribute: () => "" }).getAttribute("points"), history: (svg.querySelector("polyline.ft-r-history") || { getAttribute: () => "" }).getAttribute("points") };
       });
       const g = await look();
       const fit = (() => { if (!g || g.ax.length < 2) return null; const a = g.ax[0], b = g.ax[g.ax.length - 1]; const k = (b.y - a.y) / (b.v - a.v); return { k, y: (v) => a.y + (v - a.v) * k, ok: g.ax.every((t) => Math.abs(a.y + (t.v - a.v) * k - t.y) < 0.6) }; })();
@@ -215,6 +263,19 @@ const WORLDS = {
         await settle(w.page);
         const h = await look();
         rule("the pointer reads the gamma at the price under it", !!h && h.read.startsWith("At $") && h.read.includes(PROFILE.gs < 0 ? "short gamma" : "long gamma"));
+        await refresh(w, MOVED);
+        const after = await look();
+        rule("and a card with a moved flip redraws this view too", !!after && after.facts.some((t) => t.includes("$256.50")) && after.curve !== "");
+        await refresh(w, card);
+        const base = await look();
+        await refresh(w, EARLY);
+        const early = await look();
+        rule("an earlier close that moved redraws this view's closes", !!base && !!early && early.history !== base.history);
+        await refresh(w, card);
+        const flat = await look();
+        await refresh(w, FAR);
+        const far = await look();
+        rule("and gamma that moved only far from spot redraws its curve", !!flat && !!far && far.curve !== flat.curve);
       } else rule("the pointer reads the gamma at the price under it", false);
       return w.errors;
     } finally { await w.close(); }
@@ -279,6 +340,132 @@ const WORLDS = {
       return w.errors;
     } finally { await w.close(); }
   },
+  async refreshed(mutate, rule) {
+    const w = await world({ mutate, html: DESIGNED, motion: "no-preference", keys: { "card:AAPL": { status: "ok", updatedAt: 1 } } });
+    try {
+      await mounted(w.page);
+      await w.page.waitForFunction(() => document.querySelector("#ftGResponse .ls-gv svg"), null, { timeout: 8000 }).catch(() => null);
+      await w.page.waitForFunction(() => !!document.getElementById("ftStrip").firstElementChild, null, { timeout: 8000 });
+      for (let i = 0; i < 100 && w.asked.now < 1; i++) await new Promise((r) => setTimeout(r, 50));
+      await settle(w.page);
+      await w.page.evaluate(() => { const el = document.querySelector("#ftGResponse .ls-gv"); if (el) { el.__mine = true; const svg = el.querySelector("svg"); if (svg) svg.__mine = true; } });
+      const first = await gammaView(w.page);
+      rule("the new design draws the Gamma view from the card", first.shown && first.rows["Call wall"] === card.panels.levels.book.callWall);
+      if (!first.shown) return w.errors;
+      await refresh(w, structuredClone(card));
+      const same = await gammaView(w.page);
+      rule("a card that arrives with the same gamma leaves the view and its drawing in place", first.shown && same.shown && same.same);
+      await refresh(w, VOLUME);
+      rule("and so does a card that moved only a figure nothing draws", (await gammaView(w.page)).same);
+      await refresh(w, EARLY);
+      rule("an earlier close that moved redraws the view", (await gammaView(w.page)).lines !== first.lines);
+      await refresh(w, card);
+      const flat = await gammaView(w.page);
+      await refresh(w, FAR);
+      rule("and so does gamma that moved only far from spot", (await gammaView(w.page)).lines !== flat.lines);
+      await refresh(w, card);
+      await w.page.locator("#ftGResponse .ls-gv svg").focus();
+      await w.page.evaluate(() => { window.__lit = false; new MutationObserver((ms) => { for (const m of ms) if (m.target.classList.contains("is-new")) window.__lit = true; }).observe(document.getElementById("ftGResponse"), { subtree: true, attributes: true, attributeFilter: ["class"] }); });
+      await w.page.keyboard.press("Shift");
+      await refresh(w, WALLS);
+      const walls = await gammaView(w.page);
+      rule("a card that arrives with new walls redraws the Gamma view with them", walls.rows["Call wall"] === 262 && walls.rows["Put wall"] === 246);
+      rule("a redrawn view plays no entrance, even just after a key press", !walls.lit);
+      await refresh(w, MOVED);
+      const moved = await gammaView(w.page);
+      rule("a redrawn view keeps the reader's focus on the chart, new session and all", moved.focused);
+      rule("and its flip and size follow the new card", moved.flip === 256.5 && moved.figs[0] !== first.figs[0]);
+      await refresh(w, BARE);
+      const bare = await gammaView(w.page);
+      rule("a card that arrives with no gamma profile shows the empty box, never the old walls", !bare.shown && bare.empty && bare.source.startsWith("Use a recorded"));
+      await refresh(w, card);
+      const back = await gammaView(w.page);
+      rule("and when the profile returns, so does the view", back.shown && !back.empty && back.rows["Call wall"] === card.panels.levels.book.callWall && back.source.startsWith("Dealer hedging by price"));
+      await recorded(w, SAMPLE);
+      const loaded = await gammaView(w.page);
+      await refresh(w, MOVED);
+      const under = await gammaView(w.page);
+      rule("a recording on the screen is not disturbed by a new card", loaded.stage && under.stage && !under.shown && !under.empty && under.source === loaded.source);
+      return w.errors;
+    } finally { await w.close(); }
+  },
+  async reading(mutate, rule) {
+    const w = await world({ mutate, html: DESIGNED, keys: { "card:AAPL": { status: "ok", updatedAt: 1 } } });
+    const chart = () => w.page.locator("#ftGResponse .ls-gv svg");
+    const price = (v) => Number((/At \$?([\d,.]+),/.exec(v.say) || [, "NaN"])[1].replace(/,/g, ""));
+    try {
+      await mounted(w.page);
+      await w.page.waitForFunction(() => document.querySelector("#ftGResponse .ls-gv svg[tabindex]"), null, { timeout: 8000 }).catch(() => null);
+      await w.page.waitForFunction(() => !!document.getElementById("ftStrip").firstElementChild, null, { timeout: 8000 });
+      for (let i = 0; i < 100 && w.asked.now < 1; i++) await new Promise((r) => setTimeout(r, 50));
+      await settle(w.page);
+      const rest = await gammaView(w.page);
+      rule("the drawn chart takes the keys", rest.tabbable);
+      if (!rest.tabbable) return w.errors;
+      await chart().focus();
+      for (let i = 0; i < 4; i++) await w.page.keyboard.press("ArrowDown");
+      const read = await gammaView(w.page);
+      rule("the keys read a price on the chart", read.say.startsWith("At ") && read.cross === 1 && price(read) > 0);
+      if (read.cross !== 1) return w.errors;
+      await refresh(w, WALLS);
+      const moved = await gammaView(w.page);
+      rule("a redrawn view keeps the price being read", moved.say === read.say && moved.cross === 1 && moved.focused);
+      await w.page.keyboard.press("ArrowDown");
+      const on = await gammaView(w.page);
+      rule("and the next key goes on from that price", price(on) < price(moved) && price(moved) - price(on) < (PROFILE.spot * 0.02));
+      const was = await w.page.evaluate(() => document.querySelector("#ftGResponse .ls-gv svg").getAttribute("width"));
+      await w.page.setViewportSize({ width: 1120, height: 800 });
+      await w.page.waitForFunction((width) => { const s = document.querySelector("#ftGResponse .ls-gv svg"); return s && s.getAttribute("width") !== width; }, was, { timeout: 8000 });
+      await settle(w.page);
+      const sized = await gammaView(w.page);
+      rule("a reading stays when the window changes size", sized.say === on.say && sized.cross === 1);
+      await chart().focus();
+      await w.page.keyboard.press("ArrowDown");
+      await w.page.locator("#ftTabResponse").focus();
+      const left = await gammaView(w.page);
+      rule("a reading goes when the reader leaves the chart", left.cross === 0 && left.say === rest.say);
+      const box = await chart().boundingBox();
+      await w.page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.4);
+      const hover = await gammaView(w.page);
+      await refresh(w, card);
+      const kept = await gammaView(w.page);
+      rule("a pointer reading stays on a redrawn view", hover.cross === 1 && kept.say === hover.say && kept.cross === 1);
+      await w.page.mouse.move(2, 2);
+      const gone = await gammaView(w.page);
+      rule("and goes when the pointer leaves it without moving inside first", gone.cross === 0 && gone.say === rest.say);
+      await w.page.locator("#ftTabResponse").focus();
+      await refresh(w, WALLS);
+      rule("a redraw takes no focus from elsewhere", !(await gammaView(w.page)).focused);
+      await w.page.evaluate(() => document.body.insertAdjacentHTML("afterbegin", '<div style="height:2000px"></div>'));
+      await chart().focus();
+      await w.page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+      await refresh(w, card);
+      const still = await gammaView(w.page);
+      rule("and one that keeps the focus does not move the page", still.focused && still.top === 0);
+      return w.errors;
+    } finally { await w.close(); }
+  },
+  async closeless(mutate, rule) {
+    const w = await world({ mutate, html: DESIGNED, first: NOCLOSES, keys: { "card:AAPL": { status: "ok", updatedAt: 1 } } });
+    const whole = (v) => v.tabbable && v.words.includes("No closes held") && !/(^| · )0 closes/.test(v.words);
+    try {
+      await mounted(w.page);
+      await w.page.waitForFunction(() => document.querySelector("#ftGResponse .ls-gv svg"), null, { timeout: 8000 }).catch(() => null);
+      await w.page.waitForFunction(() => !!document.getElementById("ftStrip").firstElementChild, null, { timeout: 8000 });
+      for (let i = 0; i < 100 && w.asked.now < 1; i++) await new Promise((r) => setTimeout(r, 50));
+      await settle(w.page);
+      const bare = await gammaView(w.page);
+      rule("a card with no closes draws the whole view and says so", whole(bare));
+      if (!whole(bare)) return w.errors;
+      await refresh(w, card);
+      const went = await refresh(w, NOCLOSES).then(() => true, () => false);
+      rule("a refresh to a card with no closes updates the whole page", went && whole(await gammaView(w.page)));
+      await refresh(w, OFFGRID);
+      const off = await gammaView(w.page);
+      rule("a spot outside the grid reads as absent, never as zero or long", off.figs[0] === "\u2014" && off.figs[1] === "\u2014" && off.sides.length === 3 && off.sides[0].includes("spot is outside the grid") && !/long gamma/.test(off.sides[0]));
+      return w.errors;
+    } finally { await w.close(); }
+  },
   async lost(mutate, rule) {
     const w = await world({ mutate, sheet: "missing" });
     try {
@@ -291,10 +478,10 @@ const WORLDS = {
   },
 };
 
-async function battery(mutate = {}) {
+async function battery(mutate = {}, only = null) {
   const bad = [];
   const rule = (name, pass) => { if (pass !== true) bad.push(name); };
-  const ran = await Promise.all(Object.entries(WORLDS).map(([name, run]) => run(mutate, rule).then((errors) => ({ name, errors }), (error) => ({ name, failed: String(error && error.message ? error.message : error).split("\n")[0].slice(0, 160) }))));
+  const ran = await Promise.all(Object.entries(WORLDS).filter(([name]) => !only || only.includes(name)).map(([name, run]) => run(mutate, rule).then((errors) => ({ name, errors }), (error) => ({ name, failed: String(error && error.message ? error.message : error).split("\n")[0].slice(0, 160) }))));
   for (const r of ran) {
     if (r.failed) bad.push("the " + r.name + " world could not finish: " + r.failed);
     else if (r.errors.length) bad.push("a page error in the " + r.name + " world: " + r.errors[0].slice(0, 120));
@@ -314,6 +501,7 @@ eq(await battery(), [], "THE RESPONSE TAB: every rule holds on the served files"
 }
 
 const once = (src, from, to) => { const n = src.split(from).length - 1; if (n !== 1) throw new Error("planted build did not apply: " + JSON.stringify(from.slice(0, 60)) + " matched " + n + " times"); return src.replace(from, () => to); };
+const keyed = (items) => ({ "/assets/js/flows-lux-sheets.js": (s) => once(s, "key: JSON.stringify([pr, all, shown.map((r) => [r.d, r.c]), lines, adv, three])", "key: JSON.stringify(" + items + ")") });
 const PLANTS = [
   ["the sheet is never asked for (the build that shipped)", { [SCRIPT]: (s) => once(s, 'document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href, onload: () => done(true), onerror: () => done(false) }));', "done(true);") }],
   ["the workspace is drawn before its sheet arrives", { [SCRIPT]: (s) => once(s, "styled.then((ok) => {", "Promise.resolve(true).then((ok) => {") }],
@@ -332,13 +520,40 @@ const PLANTS = [
   ["the flip drawn at spot", { [SCRIPT]: (s) => once(s, 's("line", { x1: left, x2: right, y1: y(pr.flip), y2: y(pr.flip), class: "ft-r-flip" }, svg);', 's("line", { x1: left, x2: right, y1: y(spot), y2: y(spot), class: "ft-r-flip" }, svg);') }],
   ["a size read off the wrong price", { [SCRIPT]: (s) => once(s, "const spot = pr.spot, gs = spot === null ? null : gAt(pr.pts, spot);", "const spot = pr.spot, gs = spot === null ? null : gAt(pr.pts, pr.flip || spot);") }],
   ["a host left busy after its workspace is drawn", { [SCRIPT]: (s) => once(s, '      host.removeAttribute("aria-busy");\n      if (!ok) {', "      if (!ok) {") }],
+  ["the view keeps what it first drew (the build that shipped)", { "/assets/js/flows-ticker.js": (s) => once(s, "RESPONSE.api.update(STATE.card);", "RESPONSE.api.repaint();") }],
+  ["every card redraws the view, moved or not", { [SCRIPT]: (s) => once(s, "if (next.key === site.key) { repaint(); return; }", "") }],
+  ["the view's key forgets the walls", keyed("[pr, all, shown.map((r) => [r.d, r.c]), adv, three]"), { only: ["refreshed"] }],
+  ["the view's key forgets the closes", keyed("[pr, all, lines, adv, three]"), { only: ["refreshed"] }],
+  ["the view's key forgets the gamma profile", keyed("[all, shown.map((r) => [r.d, r.c]), lines, adv, three]"), { only: ["refreshed"] }],
+  ["a key of the level lines alone", keyed("[lines]"), { only: ["refreshed"] }],
+  ["a key that counts a volume nothing draws", keyed("[pr, all, shown, lines, adv, three]"), { only: ["refreshed"] }],
+  ["the older view's key forgets the gamma profile", { [SCRIPT]: (s) => once(s, "key: JSON.stringify([pr, hist, adv])", "key: JSON.stringify([hist, adv])") }, { only: ["stored"] }],
+  ["the older view's key forgets the closes", { [SCRIPT]: (s) => once(s, "key: JSON.stringify([pr, hist, adv])", "key: JSON.stringify([pr, adv])") }, { only: ["stored"] }],
+  ["a redrawn older chart left empty", { [SCRIPT]: (s) => once(s, "if (UI.lux) UI.lux.settle(next.el);\n      repaint();", "if (UI.lux) UI.lux.settle(next.el);") }, { only: ["stored"] }],
+  ["a redrawn view that loses the price being read", { [SCRIPT]: (s) => once(s, "if (next.read) next.read(at);", "") }, { only: ["reading"] }],
+  ["a chart redrawn for size that forgets the price", { "/assets/js/flows-lux-sheets.js": (s) => once(s, "      apply();\n    });", "    });") }, { only: ["reading"] }],
+  ["a redraw taken for the reader leaving", { "/assets/js/flows-lux-sheets.js": (s) => once(s, "() => queueMicrotask(() => { if (svg.isConnected) go(null); }));", "() => go(null));") }, { only: ["reading"] }],
+  ["a pointer reading that outlives the pointer", { "/assets/js/flows-lux-sheets.js": (s) => once(s, 'svg.addEventListener("pointerleave", () => go(null)); svg.addEventListener("blur"', 'svg.addEventListener("blur"') }, { only: ["reading"] }],
+  ["a reading left on after the reader has gone", { "/assets/js/flows-lux-sheets.js": (s) => once(s, "() => queueMicrotask(() => { if (svg.isConnected) go(null); }));", "() => {});") }, { only: ["reading"] }],
+  ["a redraw that takes the focus from elsewhere", { [SCRIPT]: (s) => once(s, "const pic = held && next.el", "const pic = next.el") }, { only: ["reading"] }],
+  ["a redraw that moves the page", { [SCRIPT]: (s) => once(s, "if (pic) pic.focus({ preventScroll: true });", "if (pic) pic.focus();") }, { only: ["reading"] }],
+  ["a painter that still counts on closes", { "/assets/js/flows-lux-sheets.js": (s) => once(s, "      if (P.length) {\n", "      {\n") }, { throws: true, only: ["closeless"] }],
+  ["a spot outside the grid shown as zero of a day", { "/assets/js/flows-lux-sheets.js": (s) => once(s, "adv && here !== null ? F.pct", "adv ? F.pct") }, { only: ["closeless"] }],
+  ["a spot outside the grid called long gamma", { "/assets/js/flows-lux-sheets.js": (s) => once(s, 'own || (here === null ? "spot is outside the grid" : here < 0', "own || (here < 0") }, { only: ["closeless"] }],
+  ["a redraw that plays the entrance again", { [SCRIPT]: (s) => once(s, 'next.el.dataset.still = "1";', "") }],
+  ["a redraw that drops the reader's focus", { [SCRIPT]: (s) => once(s, "if (pic) pic.focus({ preventScroll: true });", "") }],
+  ["a card with no profile leaves the old walls on show", { [SCRIPT]: (s) => once(s, "next.el.hidden = model ? was.el.hidden : !next.has;", "next.el.hidden = was.el.hidden;") }],
+  ["a new card draws over the recording", { [SCRIPT]: (s) => once(s, "next.el.hidden = model ? was.el.hidden : !next.has;", "next.el.hidden = !next.has;") }],
+  ["a new card rewrites the recording's source line", { [SCRIPT]: (s) => once(s, "if (!model) { empty.hidden", "{ empty.hidden") }],
 ];
-for (const [title, mutate] of PLANTS) {
+const SHARED = Object.keys(WORLDS).filter((name) => name !== "reading" && name !== "closeless");
+for (const [title, mutate, { throws = false, only = SHARED } = {}] of PLANTS) {
   planted++;
-  const bad = await battery(mutate);
-  ok(bad.length > 0 && !bad.some((b) => / could not finish: /.test(b) || /^a page error /.test(b)), "PLANTED WRONG BUILD, " + title + ": a rule fails, and no world breaks (" + (bad.join(" | ") || "none") + ")");
+  const bad = await battery(mutate, only);
+  const thrown = (b) => /^a page error /.test(b), broke = (b) => / could not finish: /.test(b) || (!throws && thrown(b));
+  ok(bad.some((b) => !thrown(b)) && !bad.some(broke), "PLANTED WRONG BUILD, " + title + ": a rule fails, and no world breaks (" + (bad.join(" | ") || "none") + ")");
   if (process.env.RESP_SHOW) console.log("  " + title + " -> " + bad.join(" | "));
 }
 
 await browser.close();
-console.log(`✓ flows-response-render: ${checks} assertions, ${planted} planted wrong builds each failed — the price response tab on the real ticker page in Chromium with no server: dealer gamma by price drawn from the stored card when no recording is loaded, its sign, size, flip and spot held to the card, its sheet asked for once, the host marked busy until it arrives, and applied before the workspace is drawn, a sheet that fails leaving a sentence and never an unstyled workspace, the recorded price and the three traces drawn as lines in the page's tokens with readable 11 px labels that stay inside the drawing for a five-digit price and on a phone, the source time in TRT, in both designs`);
+console.log(`✓ flows-response-render: ${checks} assertions, ${planted} planted wrong builds each failed — the price response tab on the real ticker page in Chromium with no server: dealer gamma by price drawn from the stored card when no recording is loaded, its sign, size, flip and spot held to the card, its sheet asked for once, the host marked busy until it arrives, and applied before the workspace is drawn, a sheet that fails leaving a sentence and never an unstyled workspace, the recorded price and the three traces drawn as lines in the page's tokens with readable 11 px labels that stay inside the drawing for a five-digit price and on a phone, the source time in TRT, in both designs, and a card that arrives later redrawing the view only when what it draws changed: in place, without an entrance, the reader's focus and the price being read kept, no closes and a spot outside the grid said as absent, the empty box when the profile goes, and a loaded recording left alone`);

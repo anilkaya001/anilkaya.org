@@ -4282,7 +4282,7 @@ A name under the optical bench. `flows-lux-name.js` (eager on the ticker page, `
 | File | Exports | Suites |
 |---|---|---|
 | `assets/js/flows-lux-name.js` |  | flows-define, flows-design2-render, flows-focus-ring-sweep, flows-home-bento-render, flows-horizon-lint, flows-layout-sweep and 13 more |
-| `assets/js/flows-lux-sheets.js` |  | flows-define, flows-design2-render, flows-focus-ring-sweep, flows-home-bento-render, flows-layout-sweep, flows-layout-sweep-b and 11 more |
+| `assets/js/flows-lux-sheets.js` |  | flows-define, flows-design2-render, flows-focus-ring-sweep, flows-home-bento-render, flows-layout-sweep, flows-layout-sweep-b and 12 more |
 | `assets/js/flows-lux-wall.js` |  | flows-define, flows-design2-render, flows-focus-ring-sweep, flows-home-bento-render, flows-horizon-lint, flows-layout-sweep and 12 more |
 | `tests/flows-lux-name-render.mjs` |  | flows-lux-name-render |
 | `tests/flows-lux-name.mjs` |  | flows-lux-name |
