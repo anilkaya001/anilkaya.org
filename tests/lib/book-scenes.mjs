@@ -349,6 +349,31 @@ export async function race(L, browser, o = {}) {
   } finally { await x.close(); }
 }
 
+const STAYS = async (L, browser, small, o) => {
+  const { same } = L, x = await open(browser, { key: false, ...(small ? { size: [390, 844], touch: true } : {}), ...o }), { page } = x;
+  const within = small ? ".bk-card[open]" : "#bkSheet";
+  const legs = () => page.$$eval(`${within} .bk-legs tbody th`, (all) => all.map((n) => n.textContent));
+  const stands = async (list) => {
+    await page.evaluate(([id, v]) => { window.IEWTStorage.setFlowsBooks(id, v); window.dispatchEvent(new StorageEvent("storage", { key: null })); }, [ALICE, bookOf(list)]);
+    await page.waitForFunction((n) => document.querySelectorAll(".bk-scroll .lx-tb .lx-tr:not([data-gone]), .bk-card").length === n, list.length, { timeout: 30000 });
+    await x.settled();
+  };
+  try {
+    await x.settled();
+    await stands(POSITIONS);
+    if (small) await page.tap(".bk-card:has-text('SYC302') summary"); else await page.click(".bk-scroll .lx-tr:has-text('SYC302') .lx-go");
+    await page.waitForSelector(`${within} .bk-legs`);
+    const chosen = await legs();
+    await stands(POSITIONS.slice(1));
+    same([await legs(), chosen.length], [chosen, 2], "Another tab takes an earlier position away, and what stood open is still that position");
+    await stands(POSITIONS.slice(2));
+    if (small) same(await page.$$eval(".bk-card[open]", (all) => all.length), 0, "Its own position gone, no other card stands open in its place");
+    else same(await page.waitForFunction(() => !document.getElementById("bkSheet").open, null, { timeout: 8000 }).then(() => true, () => false), true, "Its own position gone, the sheet shuts");
+  } finally { await x.close(); }
+};
+
+export async function identity(L, browser, { only = [false, true], ...o } = {}) { for (const small of only) await STAYS(L, browser, small, o); }
+
 const TROUBLE = {
   async pack(L, browser, o) {
     const { same } = L, x = await open(browser, { member: bookOf(POSITIONS), block: { fail: { "/api/flows/book/pack": 503 } }, ...o });
