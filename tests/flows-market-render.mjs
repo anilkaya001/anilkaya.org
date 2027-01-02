@@ -194,6 +194,16 @@ async function flow(page, t) {
   t(await page.locator("#mkNet .nb-tag").count() >= 8 && (await page.locator("#mkNet canvas").count()) > 0, "the network names its nodes");
 }
 
+async function capped(page, t) {
+  const seen = () => page.evaluate(() => ["mkBigB", "mkWinB", "mkDaysB", "mkOiB"].map((id) => { const host = document.getElementById(id), more = host.querySelector(".mk-more"); return { id, rows: host.querySelectorAll(".lx-tb .lx-tr").length, more: more && !more.hidden ? more.textContent : "" }; }));
+  const first = await seen(), left = (x) => Number((/^\+(\d+) /.exec(x.more) || [0, 0])[1]);
+  t(first.every((x) => x.rows > 0 && x.rows <= 6) && first.filter((x) => left(x) > 0).length >= 3, "a phone shows the first six of each list and names the rest", first);
+  for (const x of first) if (x.more) await page.locator("#" + x.id + " .mk-more").tap();
+  await page.waitForTimeout(120);
+  const after = await seen();
+  t(after.every((x, i) => x.rows === first[i].rows + left(first[i]) && !x.more), "a tap on the rest shows every row", after);
+}
+
 async function based(page, t) {
   const seen = await page.evaluate(() => [...document.querySelectorAll("#mkFloorS .ui-seg button")].map((n) => { const b = n.getBoundingClientRect(); return [n.textContent, Math.round(b.width), Math.round(b.height), b.left >= 0 && b.right <= innerWidth]; })), was = await titleOf(page, "Floor");
   t(seen.map((x) => x[0]).join() === "Flagged,Session,Premium,Volume,Net lean" && seen.every((x) => x[1] >= 44 && x[2] >= 43 && x[3]), "on a phone both of the Floor's switches stand in sight, a thumb wide", seen);
@@ -345,6 +355,7 @@ const STEPS = [
   { id: "flow", hash: "#view=flow", view: "flow", o: {}, steps: [flow] },
   { id: "phone-floor", o: { size: "phone" }, steps: [read, floor, based] },
   { id: "phone-tide", hash: "#view=tide", view: "tide", o: { size: "phone" }, steps: [tide, shares] },
+  { id: "phone-flow", hash: "#view=flow", view: "flow", o: { size: "phone" }, steps: [capped] },
   { id: "addresses", o: {}, steps: [sparing, moved, walked, outward] },
   { id: "arrival", o: () => ({ hold: gate(/./), wait: false }), steps: [arrived] },
   { id: "arrival-phone", o: () => ({ size: "phone", hold: gate(/./), wait: false }), steps: [arrived] },
@@ -394,6 +405,8 @@ const A = "/assets/js/flows-market", PLANTED = [
   ["a failure with no way back", A + ".js", "      head.append(again);\n", "", "", "floor", [quiet("quiet", "The flagged windows could not be read.", true)], /one way to ask again/, { fail: /./, wait: false }],
   ["a way back that asks for the floor's feeds alone", A + ".js", "return Promise.all([...lost.filter((k) => NIGHT[k]).map((k) => need(k, true)), air.length ? live(air) : null]);", "void air; return Promise.all(lost.filter((k) => k === \"alerts\" || k === \"universe\").map((k) => need(k, true)));", "", "floor", [quiet("quiet", "The flagged windows could not be read.", true), askedAgain], /heals the whole page/, { fail: { test: () => FAILS.on }, wait: false }],
   ["a pane that never leaves its rest", A + "-floor.js", "      kit.back(body);\n", "", "", "floor", [floor], /the floor is drawn/, { wait: false, settle: 6000 }],
+  ["a phone list that draws every row at once", A + ".js", "{ cap: PHONE.matches && !own.all ? o.few : null }", "{ cap: null }", "#view=flow", "flow", [capped], /names the rest/, { size: "phone" }],
+  ["a tap on the rest that keeps the cap", A + ".js", "if (PHONE.matches) { own.all = true; fill(); return; }", "if (PHONE.matches) { fill(); return; }", "#view=flow", "flow", [capped], /shows every row/, { size: "phone" }],
 ];
 
 try {

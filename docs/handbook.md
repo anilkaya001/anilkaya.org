@@ -2053,6 +2053,11 @@ invoke it; it can be retired once that dashboard field is confirmed clear.
   `globalThis.__FlowsDeskTest` and `globalThis.__IEWTPlacementTest` are
   test hooks that exist only so a `vm` context or Chromium can reach pure
   functions. `lesson-redirect.js` is an IIFE and declares no global.
+- A table of the kit (`FlowsUI.luxTable`) holds its order while a mouse or the
+  keyboard is on it, once it has stood 2.5 s. A redraw within 1.5 s of a press,
+  a sort, a search or a step back lays it out afresh. A new row goes in below the
+  row being read, else the lead heading counts it; a row that left stays, struck
+  through. `o.hold` false, as on a list in two columns, turns this off.
 - Design tokens live in `assets/css/flows-lux.css` for Flows and in
   `assets/css/site.css` for the rest; typography is self-hosted subset Google
   Sans (upright and italic, variable from 400 to 700, tabular figures under
