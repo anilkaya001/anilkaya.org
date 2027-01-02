@@ -349,7 +349,7 @@ async function battery(browser, served = {}) {
   await page.waitForTimeout(500);
   v = await read(page);
   want(v.rows[0] && v.rows[0].id === "late-1" && /1 new print/.test(v.held), "freeze");
-  const notice = await page.evaluate(() => { const box = (q) => { const e = document.querySelector(q); return e ? e.getBoundingClientRect() : { top: NaN, right: NaN, bottom: NaN, left: NaN }; }, b = box("#wfResume"), seen = (q) => getComputedStyle(document.querySelector(q)).visibility; return { top: b.top, right: b.right, list: box("#wfList").bottom, all: box("#wfFoot .wf-more").left, cols: seen("#wfMain .wf-cols"), foot: seen("#wfFoot"), said: seen("#wfFoot > span") }; });
+  const notice = await page.evaluate(() => { const box = (q) => { const e = document.querySelector(q); return e ? e.getBoundingClientRect() : { top: NaN, right: NaN, bottom: NaN, left: NaN }; }, b = box("#wfResume"), seen = (q) => { const e = document.querySelector(q); return e ? getComputedStyle(e).visibility : null; }; return { top: b.top, right: b.right, list: box("#wfList").bottom, all: box("#wfFoot .wf-more").left, cols: seen("#wfMain .wf-cols"), foot: seen("#wfFoot"), said: seen("#wfFoot > span") }; });
   want(v.rows[0] && Math.abs(v.rows[0].top - stood) < 0.5 && Math.abs(notice.list - floor) < 0.5 && notice.top >= notice.list - 0.5 && notice.right <= notice.all + 0.5 && notice.cols === "visible" && notice.foot === "visible" && notice.said === "hidden", "stands");
   await page.hover("#wfResume", { timeout: 2500 }).catch(() => want(false, "reach"));
   await page.waitForTimeout(400);
@@ -363,7 +363,7 @@ async function battery(browser, served = {}) {
   await page.waitForTimeout(300);
   v = await read(page);
   want(v.rows[0] && v.rows[0].id === "late-2" && !v.held, "freeze");
-  want(await page.evaluate(() => ["#wfFoot", "#wfFoot > span"].every((q) => getComputedStyle(document.querySelector(q)).visibility === "visible")), "stands");
+  want(await page.evaluate(() => ["#wfFoot", "#wfFoot > span"].every((q) => { const e = document.querySelector(q); return Boolean(e) && getComputedStyle(e).visibility === "visible"; })), "stands");
   want(await page.evaluate(() => { const el = document.getElementById("wfDetail").firstElementChild; return !!el && el.dataset.kept === "1"; }), "still");
   const cf2 = await fdaChip(page, "late-2");
   want(held.row && held.row.fd === 0 && cf2.row && cf2.chip === null && !/FDA/.test(cf2.label), "fda");
