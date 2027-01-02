@@ -640,6 +640,70 @@ async function still(browser, o = {}) {
   for (const [k, v] of Object.entries(r)) if (k !== "why") ok(v === true, `new data moves only what changed: ${k} (${r.why})`);
 }
 
+const THINNER = ["gamma", "vanna", "charm", "calendar", "topContracts", "path", "skewTerm"];
+const PHONE = { vp: { width: 390, height: 844 }, anchoring: false };
+const ANCHORING_PHONE = { vp: { width: 390, height: 844 }, anchoring: true };
+const DESK = { vp: { width: 1440, height: 900 }, anchoring: true };
+
+async function place(browser, at, o = {}) {
+  const { ctx, page, R } = await open(browser, at.vp, { ...o, design: true, touch: at.vp.width < 600 });
+  if (!at.anchoring) await page.addStyleTag({ content: "html, body { overflow-anchor: none !important }" });
+  await page.waitForFunction(() => document.querySelectorAll(".ftg-card").length >= 6, null, { timeout: 25000 }).catch(() => {});
+  await R.adv(4000, 1000);
+  await page.click(".ft-dock-a");
+  await R.adv(3000, 500);
+  const asked = () => R.requests.filter((p) => p === "/api/flows/card").length;
+  const seen = [];
+  for (const [stop, thinner] of [["m-movelab", true], ["m-volmap", false], ["end", true]]) {
+    const go = () => page.evaluate((stop) => window.scrollTo({ top: stop === "end" ? document.documentElement.scrollHeight : document.getElementById(stop).getBoundingClientRect().top + scrollY + 200, behavior: "instant" }), stop);
+    await go();
+    await R.adv(1500, 500);
+    if (stop === "end") { await go(); await R.adv(1500, 500); }
+    const id = await page.evaluate(() => [...document.getElementById("ftGrid").children].find((n) => n.getBoundingClientRect().bottom > innerHeight / 4).id);
+    const tops = () => page.evaluate((id) => { const n = document.getElementById(id), next = n.nextElementSibling; return [Math.round(n.getBoundingClientRect().top), next ? Math.round(next.getBoundingClientRect().top) : null]; }, id);
+    const before = await tops();
+    await page.evaluate((id) => {
+      window.__kept = document.getElementById(id);
+      window.__worst = 0;
+      window.__idle = 0;
+      const real = window.scrollBy.bind(window);
+      window.scrollBy = (...a) => { if (Math.abs(typeof a[0] === "object" ? a[0].top : a[1]) < 0.5) window.__idle++; return real(...a); };
+      const below = () => { const n = document.getElementById(id), next = n && n.nextElementSibling; return next ? next.getBoundingClientRect().top : null; };
+      const was = below();
+      new MutationObserver((_, self) => {
+        if (window.__kept.isConnected) return;
+        self.disconnect();
+        const watch = new ResizeObserver(() => { const now = below(); if (was !== null && now !== null) window.__worst = Math.max(window.__worst, Math.abs(now - was)); });
+        for (const m of document.getElementById("ftGrid").children) watch.observe(m);
+        setTimeout(() => watch.disconnect(), 1000);
+      }).observe(document.documentElement, { attributes: true, childList: true, subtree: true });
+    }, id);
+    const panels = thinner ? Object.fromEntries(Object.entries(card.panels).filter(([k]) => !THINNER.includes(k))) : card.panels;
+    R.card = { ...card, panels, generatedAt: iso(R.now) };
+    const had = asked();
+    for (let i = 0; i < 18 && asked() === had; i++) await R.adv(10000, 10000);
+    await R.adv(3000, 500);
+    seen.push({ stop, id, before, after: await tops(), ...(await page.evaluate((id) => ({ rebuilt: document.getElementById(id) !== window.__kept, worst: Math.round(window.__worst), idle: window.__idle, anchoring: document.documentElement.style.overflowAnchor,
+      held: [document.getElementById("ftGrid"), ...document.getElementById("ftGrid").children].filter((n) => n.style.minHeight || n.style.alignContent).length, end: Math.round(document.documentElement.scrollHeight - scrollY - innerHeight) }), id)) });
+  }
+  const near = (a, b) => Math.abs(a - b) <= 2;
+  const out = {
+    arrived: seen.every((s) => s.rebuilt),
+    kept: seen.every((s) => near(s.before[0], s.after[0])),
+    steady: seen.filter((s) => s.stop !== "end").every((s) => s.worst <= 2),
+    released: seen.every((s) => s.held === 0 && s.anchoring === ""),
+    quiet: seen.every((s) => s.idle === 0),
+    errors: R.errors.length === 0,
+  };
+  await shot(page, "place-" + at.vp.width);
+  await ctx.close();
+  return { ...out, why: JSON.stringify({ seen, errors: R.errors }) };
+}
+for (const at of [PHONE, ANCHORING_PHONE, DESK]) {
+  const r = await place(browser, at);
+  for (const [k, v] of Object.entries(r)) if (k !== "why") ok(v === true, `a reader in Every module keeps their place when a card arrives, ${at.vp.width}: ${k} (${r.why})`);
+}
+
 if (!process.env.LIVE_BASE_ONLY) {
   const MUTANTS = [
     ["the chunk ignores the live quote", { live: (s) => s.replace("      S.live = n.live;\n", "      S.live = null;\n") }, ["liveLayer", "dotMoved", "dotY", "labelFollows"]],
@@ -674,6 +738,22 @@ if (!process.env.LIVE_BASE_ONLY) {
     ["a still picture is not counted as the pane's entrance", { lux: (s) => s.replace("seen.set(key, -Infinity)", "void 0") }, ["entrySeenStill"]],
     ["a glance card is new to the page on each mount", { glance: (s) => s.replace('const id = kept || "ftgc-" + c.id;', 'const id = kept || "ftgc-" + c.id + "-" + ++uid;') }, ["republishStill"]],
   ];
+  const PLACES = [
+    ["the reader's place is not kept when a card arrives", { ticker: (s) => s.replace("if (!mods.length) return paint();", "return paint();") }, PHONE, "kept"],
+    ["the place is not watched while the modules redraw", { ticker: (s) => s.replace("for (const n of gridEl.children) PLACE.seen.observe(n);", "") }, PHONE, "steady"],
+    ["the grid gives up its height while the modules redraw", { ticker: (s) => s.replace('gridEl.style.minHeight = gridEl.getBoundingClientRect().height + "px";', "") }, PHONE, "kept"],
+    ["the correction glides instead of landing", { ticker: (s) => s.replace('window.scrollBy({ top: by, behavior: "instant" })', "window.scrollBy(0, by)") }, PHONE, "steady"],
+    ["a correction of nothing still asks the page to scroll", { ticker: (s) => s.replace("if (Math.abs(by) >= 0.5) ", "") }, PHONE, "quiet"],
+    ["the grid stretches its modules to the held height", { ticker: (s) => s.replace('    gridEl.style.alignContent = "start";\n', "") }, PHONE, "steady"],
+    ["the grid keeps its held height", { ticker: (s) => s.replace('gridEl.style.minHeight = gridEl.style.alignContent = "";', "") }, PHONE, "released"],
+    ["the browser corrects the place as well", { ticker: (s) => s.replace('document.documentElement.style.overflowAnchor = "none";', "") }, DESK, "kept"],
+  ];
+  for (const [name, o, at, key] of PLACES) {
+    ok(o.ticker(SRC.ticker) !== SRC.ticker, `the planted build "${name}" changes the served source`);
+    let r;
+    try { r = await place(browser, at, o); } catch (e) { r = { threw: String(e) }; }
+    ok(!r.threw && r.errors === true && r[key] === false, `the planted build "${name}" fails ${key} (${r.threw || r.why})`);
+  }
   for (const [name, o, keys] of STILL) {
     const which = Object.keys(o)[0];
     ok(o[which](SRC[which]) !== SRC[which], `the planted build "${name}" changes the served source`);

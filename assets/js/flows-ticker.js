@@ -3080,17 +3080,58 @@
     if (STATE.all && STATE.glance) for (const id of DRESSED) dress(id);
   }
 
+  let PLACE = null;
+
+  function correct() {
+    const n = PLACE && PLACE.at && $(PLACE.at);
+    if (!n || !n.getClientRects().length) return;
+    if (Math.abs(window.scrollY - PLACE.y) >= 1) PLACE.top = n.getBoundingClientRect().top;
+    else {
+      const by = n.getBoundingClientRect().top - PLACE.top;
+      if (Math.abs(by) >= 0.5) window.scrollBy({ top: by, behavior: "instant" });
+    }
+    PLACE.y = window.scrollY;
+  }
+
+  function leave() {
+    if (!PLACE) return;
+    clearTimeout(PLACE.end);
+    PLACE.seen.disconnect();
+    gridEl.style.minHeight = gridEl.style.alignContent = "";
+    correct();
+    PLACE = null;
+    document.documentElement.style.overflowAnchor = "";
+  }
+
+  function keepPlace(paint) {
+    leave();
+    const mods = gridEl.hidden || !window.ResizeObserver ? [] : [...gridEl.children].filter((n) => n.id);
+    if (!mods.length) return paint();
+    const boxes = mods.map((n) => [n.id, n.getBoundingClientRect()]), line = window.innerHeight / 4;
+    const from = gridEl.getBoundingClientRect().top < 0 ? boxes.findIndex(([, b]) => b.bottom > line) : -1;
+    document.documentElement.style.overflowAnchor = "none";
+    gridEl.style.alignContent = "start";
+    gridEl.style.minHeight = gridEl.getBoundingClientRect().height + "px";
+    paint();
+    const kept = from < 0 ? null : boxes.slice(from).find(([id]) => $(id));
+    PLACE = { at: kept ? kept[0] : null, top: kept ? kept[1].top : 0, y: window.scrollY, seen: new ResizeObserver(correct), end: setTimeout(leave, 3000) };
+    correct();
+    for (const n of gridEl.children) PLACE.seen.observe(n);
+  }
+
   function paintAll() {
-    const card = STATE.card;
-    GLANCE.ready = false;
-    closeSheet(true);
-    setGlance(true);
-    renderHero(card);
-    renderVerdict(card, STATE.neuron);
-    renderModules(card);
-    renderGlance(card);
-    paintFreshness(card);
-    STATE.first = false;
+    keepPlace(() => {
+      const card = STATE.card;
+      GLANCE.ready = false;
+      closeSheet(true);
+      setGlance(true);
+      renderHero(card);
+      renderVerdict(card, STATE.neuron);
+      renderModules(card);
+      renderGlance(card);
+      paintFreshness(card);
+      STATE.first = false;
+    });
   }
 
   const PANEL_MOD = {
@@ -3605,11 +3646,13 @@
     const s = GLANCE.sheet, back = s && s.cur ? { id: s.cur, opener: s.opener } : null;
     if (card.lite) { paintLite(card); if (back && $(back.id)) openSheet(back.id, back.opener); return; }
     const f = document.activeElement, dm = f && dockEl && dockEl.contains(f) ? f.dataset.mod : null;
-    closeSheet(true);
-    if (UI.luxName) renderChips(card, okOf((card.panels || {}).pricedMove) || {});
-    renderModules(card);
-    paintDock();
-    glanceUpdate();
+    keepPlace(() => {
+      closeSheet(true);
+      if (UI.luxName) renderChips(card, okOf((card.panels || {}).pricedMove) || {});
+      renderModules(card);
+      paintDock();
+      glanceUpdate();
+    });
     if (back && $(back.id)) openSheet(back.id, back.opener);
     else if (dm) { const b = dockEl.querySelector('.ft-dock-b[data-mod="' + dm + '"]'); if (b) b.focus({ preventScroll: true }); }
   }
