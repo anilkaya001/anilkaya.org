@@ -514,7 +514,7 @@
 .flows-body[data-lux="1"] .lx-th .lx-tc.is-cramped > .lx-since { position: absolute; inset: 0 auto 0 0; display: flex; align-items: center; overflow: visible; color: var(--label-1); }
 .flows-body[data-lux="1"] .ui-mod-h > .lx-since { font: var(--lx-f-label); }
 .flows-body[data-lux="1"] .lx-tc[data-tone] { color: var(--tone); }
-.flows-body[data-lux="1"] .lx-tb .lx-tc[data-k="i"] { color: var(--label-3); font: var(--lx-f-label); text-align: right; }
+.flows-body[data-lux="1"] .lx-tb .lx-tc[data-k="i"] { color: var(--label-3); font: var(--lx-f-label); text-align: right; overflow: visible; }
 .flows-body[data-lux="1"] .lx-tb .lx-tc[data-k="px"] { color: var(--label-1); }
 .flows-body[data-lux="1"] .lx-tb .lx-tc[data-k="s"] { color: var(--tone, var(--label-1)); font-weight: 500; }
 .flows-body[data-lux="1"] .lx-tb .lx-tc[data-k="t"] { display: flex; align-items: center; gap: 8px; height: 100%; }

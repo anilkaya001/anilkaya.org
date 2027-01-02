@@ -48,14 +48,17 @@
     return tag.map((t) => t[0]);
   }
 
-  function holdOrder(held, keys, stays, read) {
+  function holdOrder(held, keys, stays, read, opens = () => false) {
     const have = new Set(keys), out = held.filter((k) => have.has(k) || stays(k)), put = new Set(out);
     const at = read >= 0 ? out.indexOf(held[read]) : -1, floor = at >= 0 ? at : out.length - 1;
     let last = -1;
     for (const k of keys) {
       if (put.has(k)) { last = out.indexOf(k); continue; }
-      if (last + 1 <= floor) continue;
-      out.splice(++last, 0, k);
+      let to = last + 1;
+      if (opens(k)) while (to < out.length && !opens(out[to])) to++;
+      if (to <= floor) continue;
+      out.splice(to, 0, k);
+      last = to;
       put.add(k);
     }
     return out;
@@ -112,7 +115,7 @@
       if (!mod && !BARE.test(key)) keyed = true;
       if (!VIEW.test(key) && (mod || !WORK.test(key) || e.target === document.body)) return;
     }
-    acted = { at: performance.now(), node: e.target, key };
+    acted = { at: performance.now(), node: e.target, key, left: e.target instanceof Element && e.target.closest(".lx-tr[data-gone]") !== null };
   }
   for (const type of ["click", "input", "keydown", "popstate"]) addEventListener(type, act, true);
   for (const type of ["pointerdown", "pointermove"]) addEventListener(type, (e) => { if (e.isTrusted && (type === "pointerdown" || e.pointerType === "mouse")) keyed = false; }, { capture: true, passive: true });
@@ -157,7 +160,7 @@
       if (performance.now() - freed < ASK_MS) return true;
       if (performance.now() - acted.at >= ASK_MS) return false;
       if (!t || !body.contains(t) || (acted.key !== null && VIEW.test(acted.key))) return true;
-      return acted.key === null && t.closest(PRESS) !== null && t.closest(".lx-tr[data-gone]") === null;
+      return acted.key === null && !acted.left && t.closest(PRESS) !== null;
     }
 
     const heads = () => cols.map((c) => {
@@ -194,14 +197,15 @@
       const now = sorted(), keys = grouped(now, o.key), hold = held && still(), at = new Map(now.map((r, i) => [keys[i], r])), more = new Map();
       if (hold && every) grouped(every, o.key).forEach((k, i) => { if (!at.has(k)) more.set(k, every[i]); });
       const has = (k) => at.has(k) || more.has(k), same = hold ? held.filter(has).length : 0;
-      if (!hold || !same || same * 2 < held.length - (lost ? lost.size : 0)) { held = keys; lost = null; idle = null; waiting = 0; return [now, keys]; }
-      held = holdOrder(held, keys, (k) => at.has(k) || made.has(k), reading());
-      const seq = held.map((k) => at.get(k) || more.get(k) || made.get(k).r);
+      if (!hold || !same || same * 2 < held.length - (lost ? lost.size : 0)) { held = keys; lost = null; idle = null; waiting = 0; return [now, keys, null]; }
+      const row = (k) => at.get(k) || more.get(k) || made.get(k).r;
+      held = holdOrder(held, keys, (k) => at.has(k) || made.has(k), reading(), (k) => row(k).band !== undefined);
+      const seq = held.map(row);
       const have = new Set(seq.map(o.key)), there = new Set(now.concat(every || []).map(o.key));
       lost = new Map(held.filter((k) => !has(k)).map((k) => [k, there.has(o.key(made.get(k).r)) ? SHIFTED : LEFT]));
       idle = new Set(held.filter((k) => more.has(k)));
       waiting = now.filter((r) => r.band === undefined && !have.has(o.key(r))).length;
-      return [seq, held];
+      return [seq, held, new Map(keys.map((k, i) => [k, i]))];
     }
 
     function build(r) {
@@ -285,7 +289,7 @@
         head.replaceChildren(...heads());
         if (!o.note) head.children[Math.max(0, cols.findIndex((c) => c.lead))].append(since);
       }
-      const [seq, ids] = inOrder(), hh = head.offsetHeight, cut = Math.min(o.most || Infinity, limit || Infinity);
+      const [seq, ids, place] = inOrder(), hh = head.offsetHeight, cut = Math.min(o.most || Infinity, limit || Infinity);
       last = seq;
       if (o.count) o.count(Math.min(cut, seq.length));
       const H = host.clientHeight, fill = rows.length && !coarse ? o.fill : null, view = innerWidth + "x" + innerHeight;
@@ -309,7 +313,6 @@
       }
       const keep = new Set(shown), from = places(shown);
       for (const [k, m] of made) if (!keep.has(k)) { m.el.remove(); made.delete(k); }
-      let off = 0;
       list.forEach((r, i) => {
         const k = shown[i];
         let m = made.get(k);
@@ -317,9 +320,8 @@
         m.id = k;
         m.r = r;
         if (m.cells) {
-          const reason = (lost && lost.get(k)) || null;
-          cols.forEach((c, j) => c.f(m.cells[j], r, { i: reason ? -1 : i - off, w: wide.get(c.k) || 0, h: rh, coarse }));
-          if (reason) off++;
+          const reason = (lost && lost.get(k)) || null, at = place ? place.get(k) : i;
+          cols.forEach((c, j) => c.f(m.cells[j], r, { i: reason || at === undefined ? -1 : at, above: i ? list[i - 1] : null, w: wide.get(c.k) || 0, h: rh, coarse }));
           if (m.go && o.said) attr(m.go, "aria-label", o.said(r));
           if (o.on) attr(m.el, "data-on", o.on(r) ? "1" : null);
           if (o.mark) o.mark(m.el, r, i);

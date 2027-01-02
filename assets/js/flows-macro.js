@@ -261,7 +261,7 @@
     ].filter(Boolean);
     const name = Math.min(200, size((r) => r.name, 120)), rest = 42 + 36 + name + (odds ? 58 : 0) + (next ? 60 : 0) + 48, tight = rest + size((r) => r.prior.join(", "), 48) > w, prior = (r) => (tight ? r.prior.slice(0, 1) : r.prior).join(", ");
     return [
-      { k: "d", t: "Date", l: true, min: 42, f: (n, r, c) => put(n, c.i && r.first === false ? "\u2060" : F.day(r.day)) },
+      { k: "d", t: "Date", l: true, min: 42, f: (n, r, c) => put(n, c.above && c.above.day === r.day ? "\u2060" : F.day(r.day)) },
       { k: "h", t: "TRT", l: true, min: 36, f: (n, r) => put(n, F.time(r.at, false)) },
       releaseCol(name),
       { k: "x", t: "For", min: 26, p: 2, f: (n, r) => put(n, r.period) },
@@ -270,9 +270,8 @@
       odds ? oddsCol : null,
     ].filter(Boolean);
   };
-  const dated = (rows) => rows.map((r, i) => ({ ...r, first: i === 0 || rows[i - 1].day !== r.day }));
   function releaseSheet() {
-    B.sheet("Releases", "times in TRT", (body) => { const t = T.table(body, { label: "Scheduled releases", key: (r) => r.key, scroll: true, cols: (w) => whenCols(releases(), w) }); t.set(dated(releases())); });
+    B.sheet("Releases", "times in TRT", (body) => { const t = T.table(body, { label: "Scheduled releases", key: (r) => r.key, scroll: true, cols: (w) => whenCols(releases(), w) }); t.set(releases()); });
   }
   const calendars = new Map();
   function paintReleases(id) {
@@ -284,7 +283,7 @@
       $(id).querySelector(".ui-mod-h").append(all);
       calendars.set(id, T.table(host, { label: "Scheduled releases", key: (r) => r.key, get fill() { return B.flow() ? null : [24, B.WIDE.matches ? 44 : 26]; }, get scroll() { return B.flow(); }, cols: (w) => whenCols(releases(), w), fit: (shown, n) => { all.hidden = shown >= n; all.textContent = "+" + (n - shown) + " more"; } }));
     }
-    calendars.get(id).set(dated(rows));
+    calendars.get(id).set(rows);
     B.rest($(id + "M"), rows.length + " ahead");
   }
 
@@ -477,7 +476,7 @@
   B.PHONE.addEventListener("change", paint);
 
   window.FlowsUI = Object.freeze({ ...window.FlowsUI, macro: Object.freeze({
-    state: () => S, kit: Object.freeze({ GROUPS, SAID, COL, nameCell, num, px, bp, contract, closes, datesOf, back, withheld, lack, blank, grouped, said, releases, dated, whenCols, moveSaid, economy, needed, loadLive, tabs, MONTHS }),
+    state: () => S, kit: Object.freeze({ GROUPS, SAID, COL, nameCell, num, px, bp, contract, closes, datesOf, back, withheld, lack, blank, grouped, said, releases, whenCols, moveSaid, economy, needed, loadLive, tabs, MONTHS }),
     attach(extra) { S.extra = extra; if (S.view === "markets" || S.view === "odds") paint(); },
   }) });
 

@@ -56,8 +56,8 @@ function judgePure(T) {
     }
     t(JSON.stringify(rows) === was, "the rows handed in are not reordered");
   }
-  for (const [was, now, read, gone, want] of [["abcd", "axycbd", -1, "", "abcd"], ["ab", "xab", -1, "", "ab"], ["ab", "bza", -1, "", "abz"], ["cba", "abc", -1, "", "cba"], ["", "pq", -1, "", "pq"], ["ab", "aklbm", -1, "", "abm"], ["abcd", "abxcd", 1, "", "abxcd"], ["abcd", "xabcd", 1, "", "abcd"], ["abc", "ac", 0, "b", "abc"], ["abc", "ac", 0, "", "ac"], ["abc", "acz", 0, "b", "abcz"]]) {
-    t(T.holdOrder([...was], [...now], (c) => gone.includes(c), read).join("") === want, "held rows keep their places, a new row shows only below the one read: " + now + " over " + was + " at " + read);
+  for (const [was, now, read, gone, want] of [["abcd", "axycbd", -1, "", "abcd"], ["ab", "xab", -1, "", "ab"], ["ab", "bza", -1, "", "abz"], ["cba", "abc", -1, "", "cba"], ["", "pq", -1, "", "pq"], ["ab", "aklbm", -1, "", "abm"], ["abcd", "abxcd", 1, "", "abxcd"], ["abcd", "xabcd", 1, "", "abcd"], ["abc", "ac", 0, "b", "abc"], ["abc", "ac", 0, "", "ac"], ["abc", "acz", 0, "b", "abcz"], ["Pabc", "PcbaNd", 1, "", "PabcNd"], ["PabNc", "PbaQeNc", 1, "", "PabQeNc"]]) {
+    t(T.holdOrder([...was], [...now], (c) => gone.includes(c), read, (c) => c !== c.toLowerCase()).join("") === want, "held rows keep their places, a new row shows only below the one read: " + now + " over " + was + " at " + read);
   }
   const count = T.numbered();
   t([count("a"), count("a"), count("b"), count("a")].join() === "a#0,a#1,b#0,a#2", "two rows that say the same are two rows");
@@ -99,10 +99,10 @@ async function mount(o = {}) {
     window.picked = 0;
     window.T = table(document.getElementById("host"), {
       label: "Rows", sorts: true, key: (r) => r.t, href: how.button ? null : (r) => "#" + r.t, said: (r) => "Open " + r.t, scroll: !!how.scroll, fill: how.fill || null, peek: (r) => window.said.push(r ? r.t : null), pick: how.pick ? () => { window.picked++; if (window.next) window.T.set(window.next); return how.pick !== "no"; } : null, hold: how.hold === "fn" ? () => window.holding : how.hold === "off" ? false : undefined, note: how.note ? document.body.appendChild(Object.assign(document.createElement("span"), { id: "since" })) : undefined, count: (n) => { window.counted = n; }, fit: (n, all) => { window.fitted = [n, all]; },
-      cols: [{ ...C.rank(), p: 5 }, how.lead ? { ...C.name({ min: how.lead }), w: how.lead + "px" } : C.name({ min: 130 }), C.spark((r) => ({ values: r.cl, tone: r.chg >= 0 ? "up" : "down" }), { p: 3 }), C.price(), C.day(), C.implied((r) => ({ v: r.chg, im: r.im }), { p: 2 }), C.money((r) => r.net, { p: 1 }), C.share((r) => ({ v: r.q }), { k: "q", t: "Rank", p: 4, l: true, room: 26 }), C.score()],
+      cols: [{ ...C.rank(), p: 5 }, how.lead ? { ...C.name({ min: how.lead }), w: how.lead + "px" } : C.name({ min: 130 }), C.spark((r) => ({ values: r.cl, tone: r.chg >= 0 ? "up" : "down" }), { p: 3 }), C.price(), C.day(), C.implied((r) => ({ v: r.chg, im: r.im }), { p: 2 }), C.money((r) => r.net, { p: 1 }), C.share((r) => ({ v: r.q }), { k: "q", t: "Rank", p: 4, l: true, room: 26 }), C.score()].concat(how.probe ? [{ k: "d", t: "Above", min: 24, f: (n, r, c) => { n.textContent = c.above ? c.above.t : ""; } }] : []),
     });
     window.T.set(rows);
-  }, [o.rows || rowsOf(3), { scroll: o.scroll, fill: o.fill, pick: o.pick, button: o.button, hold: o.hold, note: o.note, lead: o.lead }]);
+  }, [o.rows || rowsOf(3), { scroll: o.scroll, fill: o.fill, pick: o.pick, button: o.button, hold: o.hold, note: o.note, lead: o.lead, probe: o.probe }]);
   return { page, context, errors };
 }
 
@@ -333,7 +333,7 @@ async function judgePage({ patch, css, first } = {}) {
       await context.close();
     },
     departed: async () => {
-      const few = rows.slice(0, 8), { page, context } = await mount({ ...o, w: 1100, h: 420, rows: few, pick: true, button: true }), names = namesOn(page);
+      const few = rows.slice(0, 8), { page, context } = await mount({ ...o, w: 1100, h: 420, rows: few, pick: true, button: true, probe: true }), names = namesOn(page);
       await page.waitForTimeout(2600);
       const line = (await names()).split(","), less = few.filter((q) => q.t !== line[4]), back = less.slice().reverse();
       await page.hover(".lx-tb > .lx-tr:nth-child(2)");
@@ -354,7 +354,25 @@ async function judgePage({ patch, css, first } = {}) {
       await page.evaluate((x) => window.T.set(x), few);
       const whole = (await looks()).find((q) => q.startsWith(line[4] + "|")).split("|");
       t(whole[1] === "" && !whole[2].includes("0.4") && (await struck(page)) === "", "and one that comes back is whole again");
+      await page.evaluate((x) => window.T.set(x), less);
+      const gone = await page.locator(".lx-tb > .lx-tr:nth-child(5)").boundingBox();
+      await page.mouse.click(gone.x + 100, gone.y + gone.height / 2);
+      await page.evaluate(([x, y]) => { window.T.set(x); window.T.set(y); }, [few, back]);
+      t((await names()) === line.join(), "a press on a row that has since come back releases nothing either: " + (await names()));
+      await page.evaluate((x) => window.T.set(x), few);
+      await page.hover(".lx-tb > .lx-tr:nth-child(4)");
+      await page.evaluate((x) => window.T.set(x), [rows[8], ...few.filter((q) => q.t !== line[1])]);
+      const swapped = [await ranks(), await page.evaluate(() => document.querySelector(".lx-since").textContent), await page.evaluate(() => [...document.querySelectorAll('.lx-tb [data-k="d"]')].map((e) => e.textContent).join(" "))];
+      t((await names()) === line.join() && swapped[0] === "2 \u2014 3 4 5 6 7 8" && swapped[1] === "1 new", "a held row's rank is where it stands now, not where it is drawn: " + swapped.join(" | "));
+      t(swapped[2] === ["", ...line.slice(0, 7)].join(" "), "and a cell can still tell what is drawn above it: " + swapped[2]);
       await context.close();
+      const many = Array.from({ length: 130 }, (_, i) => ({ ...rows[i % 40], t: "SYT" + (200 + i) })), deep = await mount({ ...o, w: 1100, h: 420, rows: many });
+      await deep.page.waitForTimeout(2600);
+      await deep.page.hover(".lx-tb > .lx-tr:nth-child(3)");
+      await deep.page.evaluate((x) => window.T.set(x), [...many.slice(0, 2), ...many.slice(3, 121), many[2], ...many.slice(121)]);
+      const far = await deep.page.evaluate(() => { const c = document.querySelector('.lx-tb > .lx-tr:nth-child(3) [data-k="i"]'); return [c.textContent, getComputedStyle(c).overflowX]; });
+      t(far[0] === "121" && far[1] === "visible", "a rank that runs to three figures is not cut: " + far.join(" "));
+      await deep.context.close();
       const short = await mount({ ...o, w: 1100, h: 144 });
       await short.page.waitForTimeout(2600);
       await short.page.hover(".lx-tb > .lx-tr:nth-child(2)");
@@ -396,6 +414,13 @@ async function judgePage({ patch, css, first } = {}) {
       await page.waitForTimeout(120);
       t((await read()) === `[Up most] ${b} ${c} ${d} [Down most] ${a} ${down.slice(1).map((q) => q.t).join(" ")}`, "and the list is laid afresh when the pointer leaves: " + (await read()));
       await context.close();
+      const late = await mount({ ...o, w: 1100, h: 420, rows: under("Up most", up) });
+      await late.page.waitForTimeout(2600);
+      await late.page.hover(".lx-tb > :nth-child(2)");
+      const order = () => late.page.evaluate(() => [...document.querySelectorAll(".lx-tb > *")].map((e) => (e.classList.contains("lx-band") ? "[" + e.querySelector("b").textContent + "]" : e.querySelector(".lx-tk").textContent)).join(" "));
+      await late.page.evaluate((x) => window.T.set(x), [...under("Up most", [up[1], up[2], up[3], up[0]]), ...under("Down most", down.slice(0, 2))]);
+      t((await order()) === `[Up most] ${a} ${b} ${c} ${d} [Down most] ${down[0].t} ${down[1].t}`, "a new heading goes below the whole group being read, not into it: " + (await order()));
+      await late.context.close();
     },
     seats: async () => {
       const all = rows.slice(0, 10), { page, context } = await mount({ ...o, w: 1100, h: 420, rows: all.slice(0, 6) }), names = namesOn(page);
@@ -407,6 +432,8 @@ async function judgePage({ patch, css, first } = {}) {
       const net = () => page.evaluate((name) => [...document.querySelectorAll(".lx-tb > .lx-tr")].find((e) => e.querySelector(".lx-tk").textContent === name).querySelector('[data-k="net"]').textContent[0], line[5]);
       t((await names()) === [...line.slice(0, 5), fresh[6].t, line[5]].join() && (await struck(page)) === "", "a name that lost its seat stays as it was, and is not struck: " + (await names()));
       t((await net()) === (all[5].net > 0 ? "\u2212" : "+"), "with today's figure: " + (await net()));
+      const own = await page.evaluate((name) => [...document.querySelectorAll(".lx-tb > .lx-tr")].find((e) => e.querySelector(".lx-tk").textContent === name).querySelector('[data-k="i"]').textContent, line[5]);
+      t(own === "\u2014", "and no rank, having no seat: " + own);
       t((await painted()) === [...line.slice(0, 5), fresh[6].t].join(), "and is not counted with the seated: " + (await painted()));
       const without = fresh.filter((q) => q.t !== line[2]);
       await page.evaluate(([x, y]) => window.T.set(x, { all: y }), [without.filter((q) => q.t !== line[5]).slice(0, 6), without]);
@@ -567,6 +594,7 @@ const PURE = [
   ["the gap forgotten", [["const need = (cols[i].min || 0) + gap;", "const need = cols[i].min || 0;"]]],
   ["a column that may leave kept by squeezing the others", [["const need = (cols[i].min || 0) + gap;", "const need = least(cols[i]) + gap;"]]],
   ["the least width forgotten", [["least = (c) => c.lo || c.min || 0", "least = (c) => c.min || 0"]]],
+  ["a new heading let into the middle of a group", [["if (opens(k)) while (to < out.length && !opens(out[to])) to++;", ""]]],
   ["a column squeezed past its least width", [["Math.min(1, over / give)", "1.4 * over / give"]]],
   ["a track that keeps its old width", [["w: c.w ? c.w.replace(c.min + \"px\", min + \"px\") : c.w", "w: c.w"]]],
   ["one row too many", [["Math.floor((height - head + 1) / row)", "Math.ceil((height - head + 1) / row)"]]],
@@ -576,7 +604,7 @@ const PURE = [
   ["the bracket at half its distance", [["u = c / lim, z = v / im;", "u = c / (2 * lim), z = v / im;"], ["lo: c - u, hi: c + u", "lo: c - c / lim, hi: c + c / lim"]]],
   ["a missing implied move read as zero", [["if (!known(v) || !known(im) || im <= 0) return null;", "if (!known(v)) return null;"]]],
   ["a past fall drawn as nothing", [["x(Math.abs(past))", "x(past)"]]],
-  ["a joining row placed above the one read", [["if (last + 1 <= floor) continue;", ""]]],
+  ["a joining row placed above the one read", [["if (to <= floor) continue;", ""]]],
   ["two rows that say the same taken for one", [["seen.set(text, n + 1);", "seen.set(text, 0);"]]],
 ];
 const PAGE = [
@@ -585,7 +613,7 @@ const PAGE = [
   ["a light that stays", [["node.lxT = setTimeout(() => { delete node.dataset.chg; }", "node.lxT = setTimeout(() => {}"]], "marks"],
   ["a link over its own cell only", [['h(to ? "a" : "button", { class: "lx-go", href: to', 'h(to ? "a" : "button", { class: "lx-go", style: { position: "static" }, href: to']]],
   ["a heading that loses the focus", [["if (again) again.focus();", ""]], "marks"],
-  ["a sort of the shown rows alone", [["const [seq, ids] = inOrder(), hh = head.offsetHeight", "const all = rows; if (order.key) rows = rows.slice(0, painted.length); const [seq, ids] = inOrder(); rows = all; const hh = head.offsetHeight"]], "marks"],
+  ["a sort of the shown rows alone", [["const [seq, ids, place] = inOrder(), hh = head.offsetHeight", "const all = rows; if (order.key) rows = rows.slice(0, painted.length); const [seq, ids, place] = inOrder(); rows = all; const hh = head.offsetHeight"]], "marks"],
   ["the marker on the wrong side", [["at: clamp(c + z * u, 1, w - 2)", "at: clamp(c - z * u, 1, w - 2)"]], "marks"],
   ["no words for an absent implied day", [['d.why || "No implied volatility for this name"', '""']], "marks"],
   ["the arrow keys unheard", [['go.addEventListener("keydown", (e) => step(e, go));', ""]], "marks"],
@@ -604,10 +632,11 @@ const PAGE = [
   ["a row that left not struck", [['attr(m.el, "data-gone", reason ? "1" : null);', ""]], "hold"],
   ["a page's own place for the words unused", [["since = o.note || h(", "since = h("]], "hold"],
   ["an empty note that takes room", [], "hold", [['.flows-body[data-lux="1"] .lx-since:empty { display: none; }', ""]]],
-  ["a joining row placed above the pointer", [["if (last + 1 <= floor) continue;", ""]], "hold"],
-  ["a leaving row gone at once", [["holdOrder(held, keys, (k) => at.has(k) || made.has(k), reading())", "holdOrder(held, keys, () => false, reading())"]], "hold"],
-  ["a control press that releases nothing", [['return acted.key === null && t.closest(PRESS) !== null && t.closest(".lx-tr[data-gone]") === null;', "return false;"]], "fill"],
-  ["a press on a row that left releasing the rows", [[' && t.closest(".lx-tr[data-gone]") === null', ""]], "departed"],
+  ["a joining row placed above the pointer", [["if (to <= floor) continue;", ""]], "hold"],
+  ["a leaving row gone at once", [["holdOrder(held, keys, (k) => at.has(k) || made.has(k), reading(), ", "holdOrder(held, keys, () => false, reading(), "]], "hold"],
+  ["a control press that releases nothing", [['return acted.key === null && !acted.left && t.closest(PRESS) !== null;', "return false;"]], "fill"],
+  ["a press on a row that left releasing the rows", [["!acted.left && ", ""]], "departed"],
+  ["a press judged by how its row stands later", [["!acted.left && ", 't.closest(".lx-tr[data-gone]") === null && ']], "departed"],
   ["a button row that left pressed", [["(to || !gone(m)) && o.pick(m.r, e) === true", "o.pick(m.r, e) === true"]], "departed"],
   ["a link row that left kept from its page", [["(to || !gone(m))", "!gone(m)"]], "departed"],
   ["a link the page took followed all the same", [["o.pick(m.r, e) === true) e.preventDefault();", "o.pick(m.r, e) === true) void 0;"]], "departed"],
@@ -616,7 +645,12 @@ const PAGE = [
   ["a row that left left bright", [], "departed", [[".lx-tr[data-gone] > .lx-tc:not([data-lead])", ".lx-tr[data-gone] > .lx-none"]]],
   ["a row that left previewed", [["o.peek(gone(m) ? null : m.r, el)", "o.peek(m.r, el)"]], "departed"],
   ["a row that left not said to be shut", [['if (m.go && m.go.tagName === "BUTTON") attr(m.go, "aria-disabled", reason ? "true" : null);', ""]], "departed"],
-  ["a row that left ranked with the rest", [["i: reason ? -1 : i - off", "i"]], "departed"],
+  ["a row that left ranked with the rest", [["i: reason || at === undefined ? -1 : at", "i"]], "departed"],
+  ["a rank that counts the rows drawn, not the live order", [["at = place ? place.get(k) : i;", "at = i - shown.slice(0, i).filter((q) => lost && lost.has(q)).length;"]], "departed"],
+  ["a cell that cannot see the row above", [["above: i ? list[i - 1] : null", "above: null"]], "departed"],
+  ["an unseated row ranked as nothing known", [["reason || at === undefined ? -1 : at", "reason ? -1 : at"]], "seats"],
+  ["a new heading let into the group being read", [["reading(), (k) => row(k).band !== undefined);", "reading());"]], "shifted"],
+  ["a long rank cut to its first figures", [], "departed", [["text-align: right; overflow: visible; }", "text-align: right; }"]]],
   ["a row missed from below the fold", [["(k) => at.has(k) || made.has(k), reading()", "() => true, reading()"]], "departed"],
   ["a row that crossed kept under its old heading", [['return group === null ? k : group + "\\u0000" + k;', "return k;"]], "shifted"],
   ["a row that crossed said to have left the list", [["there.has(o.key(made.get(k).r)) ? SHIFTED : LEFT", "LEFT"]], "shifted"],
@@ -646,7 +680,7 @@ const PAGE = [
   ["a column change that drops the struck rows", [['root.style.setProperty("--cols", cols.map((c) => c.w || c.min + "px").join(" "));', 'root.style.setProperty("--cols", cols.map((c) => c.w || c.min + "px").join(" ")); for (const m of made.values()) m.el.remove(); made.clear();']], "fill"],
   ["a box sized for the data, not the rows shown", [["o.count(Math.min(cut, seq.length))", "o.count(Math.min(cut, rows.length))"]], "fill"],
   ["rows sized for the data, not the rows shown", [["hh, Math.min(seq.length, cut), fill[0]", "hh, Math.min(rows.length, cut), fill[0]"]], "fill"],
-  ["struck rows that never clear", [["held = keys; lost = null; idle = null; waiting = 0; return [now, keys];", "held = keys; return [now, keys];"]], "fill"],
+  ["struck rows that never clear", [["held = keys; lost = null; idle = null; waiting = 0; return [now, keys, null];", "held = keys; return [now, keys, null];"]], "fill"],
   ["a row that left counted with the rest", [["painted = lost ? list.filter((r, i) => !lost.has(shown[i]) && !idle.has(shown[i])) : list;", "painted = list;"]], "fill"],
   ["a row that left unmarked", [["if (lead) lead.dataset.lead = \"\";", ""]], "hold"],
   ["rows that grow while held", [["if (!(lost && sized === view)) {", "if (true) {"]], "fill"],
@@ -655,7 +689,7 @@ const PAGE = [
   ["rows that jump to their new place", [["if (from) glide(shown, from, H);", ""]], "glide"],
   ["rows that travel for a reader who asked for stillness", [["if (CALM.matches || !made.size) return null;", "if (!made.size) return null;"]], "glide"],
   ["rows that start on the wrong side", [["was - m.el.offsetTop", "m.el.offsetTop - was"]], "glide"],
-  ["rows that start where the others left a gap", [["const keep = new Set(shown), from = places(shown);", "const keep = new Set(shown);"], ["      let off = 0;\n      list.forEach((r, i) => {", "      const from = places(shown);\n      let off = 0;\n      list.forEach((r, i) => {"]], "glide"],
+  ["rows that start where the others left a gap", [["const keep = new Set(shown), from = places(shown);", "const keep = new Set(shown);"], ["      list.forEach((r, i) => {\n        const k = shown[i];", "      const from = places(shown);\n      list.forEach((r, i) => {\n        const k = shown[i];"]], "glide"],
   ["every row built again on a sort", [["const fresh = key !== sig;", "const fresh = key !== sig || mark !== said;"]], "glide"],
   ["an order never taken back", [["if (over) { over = false; ask(); }", ""]], "hold"],
   ["another list in the old one's order", [["!same || same * 2 < held.length - (lost ? lost.size : 0)", "!hold"]], "hold"],
