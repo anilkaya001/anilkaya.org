@@ -673,6 +673,7 @@ async function place(browser, at, o = {}) {
       new MutationObserver((_, self) => {
         if (window.__kept.isConnected) return;
         self.disconnect();
+        window.__during = document.documentElement.style.overflowAnchor;
         const watch = new ResizeObserver(() => { const now = below(); if (was !== null && now !== null) window.__worst = Math.max(window.__worst, Math.abs(now - was)); });
         for (const m of document.getElementById("ftGrid").children) watch.observe(m);
         setTimeout(() => watch.disconnect(), 1000);
@@ -683,7 +684,7 @@ async function place(browser, at, o = {}) {
     const had = asked();
     for (let i = 0; i < 18 && asked() === had; i++) await R.adv(10000, 10000);
     await R.adv(3000, 500);
-    seen.push({ stop, id, before, after: await tops(), ...(await page.evaluate((id) => ({ rebuilt: document.getElementById(id) !== window.__kept, worst: Math.round(window.__worst), idle: window.__idle, anchoring: document.documentElement.style.overflowAnchor,
+    seen.push({ stop, id, before, after: await tops(), ...(await page.evaluate((id) => ({ rebuilt: document.getElementById(id) !== window.__kept, worst: Math.round(window.__worst), idle: window.__idle, during: window.__during, anchoring: document.documentElement.style.overflowAnchor,
       held: [document.getElementById("ftGrid"), ...document.getElementById("ftGrid").children].filter((n) => n.style.minHeight || n.style.alignContent).length, end: Math.round(document.documentElement.scrollHeight - scrollY - innerHeight) }), id)) });
   }
   const near = (a, b) => Math.abs(a - b) <= 2;
@@ -693,6 +694,7 @@ async function place(browser, at, o = {}) {
     steady: seen.filter((s) => s.stop !== "end").every((s) => s.worst <= 2),
     released: seen.every((s) => s.held === 0 && s.anchoring === ""),
     quiet: seen.every((s) => s.idle === 0),
+    alone: seen.every((s) => s.during === "none"),
     errors: R.errors.length === 0,
   };
   await shot(page, "place-" + at.vp.width);
@@ -746,7 +748,7 @@ if (!process.env.LIVE_BASE_ONLY) {
     ["a correction of nothing still asks the page to scroll", { ticker: (s) => s.replace("if (Math.abs(by) >= 0.5) ", "") }, PHONE, "quiet"],
     ["the grid stretches its modules to the held height", { ticker: (s) => s.replace('    gridEl.style.alignContent = "start";\n', "") }, PHONE, "steady"],
     ["the grid keeps its held height", { ticker: (s) => s.replace('gridEl.style.minHeight = gridEl.style.alignContent = "";', "") }, PHONE, "released"],
-    ["the browser corrects the place as well", { ticker: (s) => s.replace('document.documentElement.style.overflowAnchor = "none";', "") }, DESK, "kept"],
+    ["the browser corrects the place as well", { ticker: (s) => s.replace('document.documentElement.style.overflowAnchor = "none";', "") }, DESK, "alone"],
   ];
   for (const [name, o, at, key] of PLACES) {
     ok(o.ticker(SRC.ticker) !== SRC.ticker, `the planted build "${name}" changes the served source`);
