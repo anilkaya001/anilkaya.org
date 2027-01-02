@@ -45,7 +45,14 @@
 .flows-body[data-lux="1"] .px > :is(.px-net, .px-list) { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .flows-body[data-lux="1"] .px-list { --px-row: 28px; }
 @media (pointer: coarse) { .flows-body[data-lux="1"] .px-list { --px-row: 44px; } }
-.flows-body[data-lux="1"] .px-list[data-own] > #pnHost { flex: none; height: calc(24px + var(--px-row) * var(--n)); }
+.flows-body[data-lux="1"] .px-body { display: flex; flex: 1 1 auto; flex-direction: column; gap: inherit; min-height: 0; }
+.flows-body[data-lux="1"] .px-list[data-own] > .px-body { overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--fill-1) transparent; }
+.flows-body[data-lux="1"] .px-list[data-own] #pnHost { flex: none; height: calc(24px + var(--px-row) * var(--n)); }
+.flows-body[data-lux="1"] .px-list[data-own] .px-wins { flex: 1 0 auto; }
+.flows-body[data-lux="1"] .px-list[data-own] .px-wins > .pw-more { margin-bottom: 0; }
+@media (pointer: coarse) { .flows-body[data-lux="1"] .px-list[data-own] .px-wins > .pw-more { margin-bottom: 10px; } }
+.flows-body[data-lux="1"] .px-list[data-own] #pnWinHost { flex: 1 0 calc(24px + var(--px-row) * min(var(--w), 4)); }
+@media (max-width: 1099.98px), (pointer: coarse) { .flows-body[data-lux="1"] .px-list[data-own] #pnWinHost { flex-basis: calc(24px + var(--px-row) * var(--w)); } }
 .flows-body[data-lux="1"] .px-wins { display: flex; flex: 1; flex-direction: column; min-height: 0; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--sep); }
 .flows-body[data-lux="1"] .px-wins[hidden] { display: none; }
 .flows-body[data-lux="1"] .px-cap { display: flex; align-items: baseline; gap: 8px; margin: 0 0 6px; color: var(--label-1); font: 500 13px / 16px var(--font-text); }
@@ -255,9 +262,6 @@
   .flows-body[data-lux="1"] .pw { grid-template-columns: minmax(0, 1fr); }
   .flows-body[data-lux="1"] .pw .pw-names { display: none; }
   .flows-body[data-lux="1"] .px { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1.35fr) minmax(0, 1fr); }
-  .flows-body[data-lux="1"] .px-list[data-own] { overflow: hidden auto; }
-  .flows-body[data-lux="1"] .px-list[data-own] .px-wins { flex: none; }
-  .flows-body[data-lux="1"] .px-list[data-own] #pnWinHost { flex: none; height: calc(24px + var(--px-row) * var(--w)); }
 }
 @media (min-width: 900px) and (max-width: 1199.98px) {
   .flows-body[data-lux="1"] .st-side > #lFeedsCard { flex: 1; }

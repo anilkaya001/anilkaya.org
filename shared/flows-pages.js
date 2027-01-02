@@ -1215,9 +1215,11 @@ export function networkPage({ username = "" } = {}) {
     </section>
     <section class="ui-card ui-mod px-list" id="pnList" aria-labelledby="pnListT">
       <header class="ui-mod-h"><h2 class="ui-mod-t" id="pnListT">Paths</h2><span class="lx-meta" id="pnCount"></span><button type="button" class="ui-more ow-clear" id="pnClear" title="Clear the selection" hidden></button><span class="ui-mod-sp"></span></header>
+      <div class="px-body" id="pnBody">
       <div class="pw-host" id="pnHost"></div>
       <button type="button" class="ui-more pw-more" id="pnMore" aria-haspopup="dialog" hidden></button>
       <div class="px-wins" id="pnWins" hidden><p class="px-cap"><span>Its windows</span><span class="lx-meta" id="pnWinCount"></span></p><div class="pw-host" id="pnWinHost"></div><a class="ui-more pw-more" id="pnWinMore" href="/flows/now/" hidden></a></div>
+      </div>
     </section>
   </div>
   <i hidden data-defer="net" data-src="${v("/assets/js/flows-net.js")}"></i>

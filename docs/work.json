@@ -2,6 +2,7 @@
   "asOf": "2027-01-02",
   "work": [
     { "id": "stillness", "title": "New data moves only what changed", "state": "doing", "done": "Updates on every page measured; Mine list, header, entrances, readings hold; no row moves under a pointer (2.104.5)", "next": "Name page on a card refresh: Gamma view keeps old walls; a failed refetch says \"Not built\". Then behind FLOWS_STILL=owner, paint nothing unchanged, keep the open sheet, patch the top; then chart zoom and surface camera." },
+    { "id": "sideways-phone", "title": "A phone held sideways reads like any other screen", "state": "next", "done": "Seen by the review of 2.105.0 with invented data; nothing built", "next": "Network at 844x390 says no premium has a side, though some does: flows-popout.js reads no room for the picture as no data. Hold a sideways phone in its suite and the layout sweep." },
     { "id": "old-audit", "title": "Figure defects that never merged", "state": "next", "done": "On 1 January 2027 each of pull request 336's forty-one was read against main: 18 still stand", "next": "Fix D36, D38, D48 and D52 first, then D22 D25 D30 D31 D35 D37 D39 D41 D44 D45 D49 D53 D54 D56, small releases with planted wrong builds; then close 336." },
     { "id": "judge-all", "title": "The judge of headlines for every member", "state": "paused", "done": "FLOWS_JUDGE reads on, and its verdicts were checked on live days", "next": "On 23 December names were right; price predictions were too heavy, repaired. Read 24, 28 and 29 December, releases too, then open it." }
   ],
