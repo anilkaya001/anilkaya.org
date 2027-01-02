@@ -658,7 +658,15 @@ async function place(browser, at, o = {}) {
     const go = () => page.evaluate((stop) => window.scrollTo({ top: stop === "end" ? document.documentElement.scrollHeight : document.getElementById(stop).getBoundingClientRect().top + scrollY + 200, behavior: "instant" }), stop);
     await go();
     await R.adv(1500, 500);
-    if (stop === "end") { await go(); await R.adv(1500, 500); }
+    for (let i = 0, tall = 0; stop === "end" && i < 12; i++) {
+      await page.waitForTimeout(300);
+      await go();
+      await R.adv(1500, 500);
+      const [now, left] = await page.evaluate(() => [document.documentElement.scrollHeight, document.documentElement.scrollHeight - scrollY - innerHeight]);
+      if (now === tall && left <= 1) break;
+      tall = now;
+    }
+    const left = await page.evaluate(() => Math.round(document.documentElement.scrollHeight - scrollY - innerHeight));
     const id = await page.evaluate(() => [...document.getElementById("ftGrid").children].find((n) => n.getBoundingClientRect().bottom > innerHeight / 4).id);
     const tops = () => page.evaluate((id) => { const n = document.getElementById(id), next = n.nextElementSibling; return [Math.round(n.getBoundingClientRect().top), next ? Math.round(next.getBoundingClientRect().top) : null]; }, id);
     const before = await tops();
@@ -674,6 +682,7 @@ async function place(browser, at, o = {}) {
         if (window.__kept.isConnected) return;
         self.disconnect();
         window.__during = document.documentElement.style.overflowAnchor;
+        window.__floor = document.getElementById("ftGrid").style.minHeight;
         const watch = new ResizeObserver(() => { const now = below(); if (was !== null && now !== null) window.__worst = Math.max(window.__worst, Math.abs(now - was)); });
         for (const m of document.getElementById("ftGrid").children) watch.observe(m);
         setTimeout(() => watch.disconnect(), 1000);
@@ -684,7 +693,7 @@ async function place(browser, at, o = {}) {
     const had = asked();
     for (let i = 0; i < 18 && asked() === had; i++) await R.adv(10000, 10000);
     await R.adv(3000, 500);
-    seen.push({ stop, id, before, after: await tops(), ...(await page.evaluate((id) => ({ rebuilt: document.getElementById(id) !== window.__kept, worst: Math.round(window.__worst), idle: window.__idle, during: window.__during, anchoring: document.documentElement.style.overflowAnchor,
+    seen.push({ stop, id, left, before, after: await tops(), ...(await page.evaluate((id) => ({ rebuilt: document.getElementById(id) !== window.__kept, worst: Math.round(window.__worst), idle: window.__idle, during: window.__during, floor: window.__floor, anchoring: document.documentElement.style.overflowAnchor,
       held: [document.getElementById("ftGrid"), ...document.getElementById("ftGrid").children].filter((n) => n.style.minHeight || n.style.alignContent).length, end: Math.round(document.documentElement.scrollHeight - scrollY - innerHeight) }), id)) });
   }
   const near = (a, b) => Math.abs(a - b) <= 2;
@@ -695,6 +704,8 @@ async function place(browser, at, o = {}) {
     released: seen.every((s) => s.held === 0 && s.anchoring === ""),
     quiet: seen.every((s) => s.idle === 0),
     alone: seen.every((s) => s.during === "none"),
+    floored: seen.every((s) => parseFloat(s.floor) > 0),
+    reached: seen.filter((s) => s.stop === "end").every((s) => s.left <= 1),
     errors: R.errors.length === 0,
   };
   await shot(page, "place-" + at.vp.width);
@@ -743,7 +754,7 @@ if (!process.env.LIVE_BASE_ONLY) {
   const PLACES = [
     ["the reader's place is not kept when a card arrives", { ticker: (s) => s.replace("if (!mods.length) return paint();", "return paint();") }, PHONE, "kept"],
     ["the place is not watched while the modules redraw", { ticker: (s) => s.replace("for (const n of gridEl.children) PLACE.seen.observe(n);", "") }, PHONE, "steady"],
-    ["the grid gives up its height while the modules redraw", { ticker: (s) => s.replace('gridEl.style.minHeight = gridEl.getBoundingClientRect().height + "px";', "") }, PHONE, "kept"],
+    ["the grid gives up its height while the modules redraw", { ticker: (s) => s.replace('gridEl.style.minHeight = gridEl.getBoundingClientRect().height + "px";', "") }, PHONE, "floored"],
     ["the correction glides instead of landing", { ticker: (s) => s.replace('window.scrollBy({ top: by, behavior: "instant" })', "window.scrollBy(0, by)") }, PHONE, "steady"],
     ["a correction of nothing still asks the page to scroll", { ticker: (s) => s.replace("if (Math.abs(by) >= 0.5) ", "") }, PHONE, "quiet"],
     ["the grid stretches its modules to the held height", { ticker: (s) => s.replace('    gridEl.style.alignContent = "start";\n', "") }, PHONE, "steady"],
