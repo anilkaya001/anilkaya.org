@@ -409,11 +409,11 @@
   const openName = (r) => (r.t ? "/flows/ticker/?t=" + encodeURIComponent(r.t) : null);
 
   const named = (rows) => rows.filter((r) => !r.band).length;
-  function onwards(rows, n) {
-    const next = rows[n];
-    if (!next) return [];
-    const b = next.band ? null : rows.slice(0, n).filter((r) => r.band).pop();
-    return b ? [{ ...b, band: b.band + ", continued", key: b.key + "+", note: "" }, ...rows.slice(n)] : rows.slice(n);
+  function onwards(rows, got, key) {
+    const has = new Set(got.map(key)), at = rows.findIndex((r) => !has.has(key(r)));
+    if (at < 0) return [];
+    const left = rows.slice(at).filter((r) => !has.has(key(r))), b = left[0].band ? null : rows.slice(0, at).filter((r) => r.band).pop();
+    return b ? [{ ...b, band: b.band + ", continued", key: b.key + "+", note: "" }, ...left] : left;
   }
   function listOf(id, label, rows, o) {
     const host = o.host ? o.host() : hostOf(id + "B"), pane = $(id), cap = o.brief || B.flow() ? o.phone || 8 : null, wide = B.WIDE.matches && !o.brief, split = wide && rows.length > (host.clientHeight - 24) / 28 ? 2 : 0;
@@ -421,13 +421,13 @@
       pane.evAll = B.more("All", () => B.sheet(label, pane.evNote || "", (body) => T.table(body, { ...o, label, scroll: true, fit: () => { if (o.axis) o.axis(body); } }).set(pane.evRows)), "All of " + label);
     }
     pane.evRows = rows;
-    const count = () => { B.hang(pane, pane.evAll); const n = named(pane.evRows) - pane.evT.reduce((a, t) => a + named(t.rows.slice(0, t.shown)), 0); pane.evAll.hidden = n < 1; pane.evAll.textContent = "+" + n + " more"; if (o.axis) o.axis(host); };
+    const count = () => { B.hang(pane, pane.evAll); const n = named(pane.evRows) - pane.evT.reduce((a, t) => a + named(t.painted), 0); pane.evAll.hidden = n < 1; pane.evAll.textContent = "+" + n + " more"; if (o.axis) o.axis(host); };
     if (pane.evSplit !== split || !host.firstChild) {
       pane.evSplit = split;
       host.replaceChildren();
       host.classList.toggle("is-split", split > 0);
       pane.evT = [];
-      const next = () => { const [a, b] = pane.evT; if (b) b.set(onwards(pane.evRows, a.shown)); };
+      const next = () => { const [a, b] = pane.evT; if (b) b.set(onwards(pane.evRows, a.painted, o.key)); };
       for (let i = 0; i < (split || 1); i++) { const at = split ? h("div", { class: "bx-b" }) : host; if (split) host.append(at); pane.evT.push(T.table(at, { ...o, label, get fill() { return o.brief || B.flow() ? null : split ? (o.row ? [o.row(), o.row()] : null) : [24, wide ? 40 : 32]; }, get scroll() { return !!o.brief || B.flow(); }, fit: split && !i ? next : count })); }
     }
     pane.evT[0].set(cap ? rows.slice(0, cap) : rows);
@@ -547,7 +547,8 @@
     if (!own) return;
     own.hidden = !rows.length;
     if (!rows.length) return;
-    listOf("evHal", "Halts", rows.map((r, i) => ({ ...r, key: "h" + i, ms: r.ts || Date.parse(r.at) })).sort((a, b) => b.ms - a.ms), { key: (r) => r.key, href: openName, said: (r) => r.t + ", " + (r.state || ""), brief: true, phone: 6, cols: [nameOf({ min: 90, firm: false }), { k: "s", t: "State", l: true, min: 60, f: (n, r) => put(n, r.state ? r.state.replace(/_/g, " ") : null) }, { k: "x", t: "Reason", l: true, min: 110, w: "minmax(110px, 1fr)", f: (n, r) => put(n, HALTS[r.reason] || r.reason || "no reason given") }, { k: "d", t: "TRT", min: 78, f: (n, r) => put(n, known(r.ms) ? F.day(F.trtDay(r.ms)) + " " + F.time(r.ms, false) : null) }] });
+    const id = T.numbered();
+    listOf("evHal", "Halts", rows.map((r) => ({ ...r, key: id([r.t, r.ts || r.at].join("|")), ms: r.ts || Date.parse(r.at) })).sort((a, b) => b.ms - a.ms), { key: (r) => r.key, href: openName, said: (r) => r.t + ", " + (r.state || ""), brief: true, phone: 6, cols: [nameOf({ min: 90, firm: false }), { k: "s", t: "State", l: true, min: 60, f: (n, r) => put(n, r.state ? r.state.replace(/_/g, " ") : null) }, { k: "x", t: "Reason", l: true, min: 110, w: "minmax(110px, 1fr)", f: (n, r) => put(n, HALTS[r.reason] || r.reason || "no reason given") }, { k: "d", t: "TRT", min: 78, f: (n, r) => put(n, known(r.ms) ? F.day(F.trtDay(r.ms)) + " " + F.time(r.ms, false) : null) }] });
     B.rest($("evHalM"), "times in TRT");
   }
   let rail = null;

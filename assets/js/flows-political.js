@@ -200,7 +200,7 @@
         plot.setAttribute("role", "img");
         plot.setAttribute("aria-label", rowSaid(r) + ". Its closes over the window, with each trade from the day it was made to the day it was filed.");
         L.stage(plot, drawOne(r));
-        const xs = r.x.map((x, i) => Object.assign(x.slice(), { plI: i }));
+        const id = T.numbered(), xs = r.x.map((x) => Object.assign(x.slice(), { plI: id(x.join("|")) }));
         rows.hidden = !xs.length;
         table.set(xs);
         read.plCut = r.cut;
@@ -245,7 +245,7 @@
     { k: "g", t: "Days", min: 32, f: (n, r) => put(n, known(r.lag) ? F.int(r.lag) : null) },
   ]);
   function paintNew() {
-    const P = S.P, host = $("plNewB"), rows = P.newest.filter((r) => r.side !== null).map((r, i) => ({ ...r, key: i + r.t }));
+    const P = S.P, host = $("plNewB"), id = T.numbered(), rows = P.newest.filter((r) => r.side !== null).map((r) => ({ ...r, key: id([r.t, r.side, r.lo, r.hi, r.txn, r.filed, r.who, r.ch].join("|")) }));
     if (!rows.length) { fresh = null; return B.absent(host, "None of the newest filings names a stock."); }
     B.present(host);
     newest = rows;

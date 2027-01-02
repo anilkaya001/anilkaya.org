@@ -56,10 +56,11 @@ function judgePure(T) {
     }
     t(JSON.stringify(rows) === was, "the rows handed in are not reordered");
   }
-  for (const [now, was, want] of [["axycbd", "abcd", "abcdxy"], ["xab", "ab", "abx"], ["bza", "ab", "abz"], ["abc", "cba", "cba"], ["pq", "", "pq"], ["aklbm", "ab", "abklm"]]) {
-    const at = new Map([...was].map((c, i) => [c, i]));
-    t(T.keepOrder([...now], (c) => at.get(c)).join("") === want, "kept rows keep their places and a new row joins after them: " + now + " after " + was);
+  for (const [was, now, read, gone, want] of [["abcd", "axycbd", -1, "", "abcd"], ["ab", "xab", -1, "", "ab"], ["ab", "bza", -1, "", "abz"], ["cba", "abc", -1, "", "cba"], ["", "pq", -1, "", "pq"], ["ab", "aklbm", -1, "", "abm"], ["abcd", "abxcd", 1, "", "abxcd"], ["abcd", "xabcd", 1, "", "abcd"], ["abc", "ac", 0, "b", "abc"], ["abc", "ac", 0, "", "ac"], ["abc", "acz", 0, "b", "abcz"]]) {
+    t(T.holdOrder([...was], [...now], (c) => gone.includes(c), read).join("") === want, "held rows keep their places, a new row shows only below the one read: " + now + " over " + was + " at " + read);
   }
+  const count = T.numbered();
+  t([count("a"), count("a"), count("b"), count("a")].join() === "a#0,a#1,b#0,a#2", "two rows that say the same are two rows");
   for (const w of [72, 96, 140]) {
     const c = (w - 1) / 2, a = T.impliedDay(w, 0.02, 0.02), b = T.impliedDay(w, -0.01, 0.02), d = T.impliedDay(w, 0.09, 0.02);
     t(Math.abs(a.at - a.hi) < 1e-9 && Math.abs(a.hi - (c + c / 2)) < 1e-9 && a.past === false, "one implied day stands on the bracket");
@@ -90,11 +91,11 @@ async function mount(o = {}) {
     const { table, cell: C } = window.FlowsUI.luxTable;
     window.said = [];
     window.T = table(document.getElementById("host"), {
-      label: "Rows", sorts: true, key: (r) => r.t, href: (r) => "#" + r.t, said: (r) => "Open " + r.t, scroll: !!how.scroll, fill: how.fill || null, peek: (r) => window.said.push(r ? r.t : null),
+      label: "Rows", sorts: true, key: (r) => r.t, href: (r) => "#" + r.t, said: (r) => "Open " + r.t, scroll: !!how.scroll, fill: how.fill || null, peek: (r) => window.said.push(r ? r.t : null), pick: how.pick ? () => { window.T.set(window.next); return true; } : null, fit: (n, all) => { window.fitted = [n, all]; },
       cols: [{ ...C.rank(), p: 5 }, C.name({ min: 130 }), C.spark((r) => ({ values: r.cl, tone: r.chg >= 0 ? "up" : "down" }), { p: 3 }), C.price(), C.day(), C.implied((r) => ({ v: r.chg, im: r.im }), { p: 2 }), C.money((r) => r.net, { p: 1 }), C.share((r) => ({ v: r.q }), { k: "q", t: "Rank", p: 4, l: true, room: 26 }), C.score()],
     });
     window.T.set(rows);
-  }, [o.rows || rowsOf(3), { scroll: o.scroll, fill: o.fill }]);
+  }, [o.rows || rowsOf(3), { scroll: o.scroll, fill: o.fill, pick: o.pick }]);
   return { page, context, errors };
 }
 
@@ -183,9 +184,9 @@ async function judgePage(o = {}) {
     t((await names()) === was && (await page.evaluate(() => document.querySelector('.lx-tb [data-k="net"]').textContent[0])) === "\u2212", "rows keep their places while the pointer rests on them, and their figures still turn");
     const line = was.split(","), [one, two] = line, guest = { ...turned[0], t: "SYZ900", net: 1e12 }, stood = () => page.evaluate(() => { const e = document.querySelector(".lx-tb > .lx-tr:nth-child(4)"); return [e.querySelector(".lx-tk").textContent, e.getBoundingClientRect().top].join(" "); }), seat = await stood();
     await page.evaluate((x) => window.T.set(x), turned.flatMap((q) => (q.t === one ? [q, guest] : [q])));
-    t((await names()) === was && (await stood()) === seat, "a row that joins them waits after them, so nothing moves under the pointer");
+    t((await names()) === was && (await stood()) === seat, "a row that would join above the pointer waits for it to leave, so nothing moves under it");
     await page.evaluate((x) => window.T.set(x), turned.filter((q) => q.t !== two));
-    t((await names()) === was && (await stood()) === seat && (await page.evaluate((x) => [...document.querySelectorAll(".lx-tb > .lx-tr[data-gone]")].map((e) => e.querySelector(".lx-tk").textContent + "|" + e.getAttribute("aria-description") + "|" + getComputedStyle(e).opacity).join() === x, two + "|Left the list; held while you read|0.5")), "a row that leaves holds its place, dimmed, until the pointer does");
+    t((await names()) === was && (await stood()) === seat && (await page.evaluate((x) => [...document.querySelectorAll(".lx-tb > .lx-tr[data-gone]")].map((e) => e.querySelector(".lx-tk").textContent + "|" + e.getAttribute("aria-description") + "|" + getComputedStyle(e.querySelector("[data-lead]")).textDecorationLine).join() === x, two + "|Left the list; held while you read|line-through")), "a row that leaves holds its place, struck through, until the pointer does");
     await page.evaluate((x) => window.T.set(x), turned);
     await page.mouse.move(2, 2);
     await page.waitForTimeout(120);
@@ -195,6 +196,40 @@ async function judgePage(o = {}) {
     const [p, q] = (await names()).split(",");
     await page.evaluate((x) => window.T.set(x), Array.from({ length: 9 }, (_, i) => ({ ...rows[i], t: i === 0 ? p : i === 1 ? q : "SYZ" + (900 + i), net: 1e6 * i })));
     t((await names()) === ["SYZ908", "SYZ907", "SYZ906", "SYZ905", "SYZ904", "SYZ903", "SYZ902", q, p].join(), "another list is another order, pointer or no");
+    await context.close();
+  }
+  {
+    const few = rows.slice(0, 8), { page, context } = await mount({ ...o, w: 1100, h: 420, rows: few, fill: [22, 40], pick: true }), names = () => page.evaluate(() => [...document.querySelectorAll(".lx-tk")].map((e) => e.textContent).join());
+    const best = (list) => list.map((q, i) => [q.t, q.net, i]).sort((a, b) => (a[1] === null) - (b[1] === null) || b[1] - a[1] || a[2] - b[2]).map((q) => q[0]);
+    const height = () => page.evaluate(() => document.querySelector(".lx-table").style.getPropertyValue("--lx-row"));
+    await page.click('[role=columnheader][data-k="net"] button');
+    await page.waitForTimeout(2600);
+    const line = (await names()).split(","), nets = few.map((q) => q.net).filter((v) => v !== null).sort((a, b) => b - a), guest = { ...few[0], t: "SYZ901", net: (nets[3] + nets[4]) / 2 }, joined = [...line.slice(0, 4), "SYZ901", ...line.slice(4)];
+    await page.hover(".lx-tb > .lx-tr:nth-child(2)");
+    await page.evaluate((x) => window.T.set(x), few.concat(guest));
+    t((await names()) === joined.join(), "a row that joins below the one read shows in its place: " + (await names()));
+    const gone = line[5], less = few.filter((q) => q.t !== gone).concat(guest), tall = await height();
+    await page.evaluate((x) => window.T.set(x), less);
+    const held = await page.evaluate(() => ({ shown: window.T.shown, fitted: window.fitted, painted: window.T.painted.map((r) => r.t).join(), live: window.T.live.map((r) => r.t).join(), rows: window.T.rows.map((r) => r.t).join(), marked: [...document.querySelectorAll(".lx-tb > .lx-tr[data-gone] .lx-tk")].map((e) => e.textContent).join() }));
+    const left = joined.filter((x) => x !== gone);
+    t((await names()) === joined.join() && held.marked === gone, "and a row that leaves holds its place");
+    t(held.shown === left.length && held.painted === left.join() && held.fitted.join() === [left.length, less.length].join(), "a row that left is not counted: " + held.shown + " of " + held.fitted.join());
+    t(held.live === best(less).join() && held.rows === joined.join(), "the table reports what it shows, and the data without what left");
+    await page.evaluate(() => { document.getElementById("host").style.height = "300px"; });
+    await page.waitForTimeout(150);
+    const cut = await names();
+    t((await height()) === tall && cut.split(",").length < joined.length && joined.join().startsWith(cut), "rows keep their height while they are held: " + tall + " then " + (await height()));
+    await page.evaluate(() => { document.getElementById("host").style.height = "420px"; });
+    await page.keyboard.press("x");
+    const sunk = less.map((q) => (q.t === line[0] ? { ...q, net: -1e12 } : q));
+    await page.evaluate((x) => window.T.set(x), sunk);
+    t((await names()) === best(sunk).join() && (await page.evaluate(() => !document.querySelector(".lx-tb > .lx-tr[data-gone]"))), "a key pressed elsewhere lets the new order in, pointer or no");
+    await page.waitForTimeout(1600);
+    await page.hover(".lx-tb > .lx-tr:nth-child(2)");
+    const turned = less.map((q) => ({ ...q, net: q.net === null ? null : -q.net }));
+    await page.evaluate((x) => { window.next = x; }, turned);
+    await page.click(".lx-tb > .lx-tr:nth-child(2) .lx-go");
+    t((await names()) === best(turned).join(), "a press on a row takes the order its own refresh brings: " + (await names()));
     await context.close();
   }
   for (const calm of [false, true]) {
@@ -290,7 +325,7 @@ const PAGE = [
   ["a light that stays", [["node.lxT = setTimeout(() => { delete node.dataset.chg; }", "node.lxT = setTimeout(() => {}"]]],
   ["a link over its own cell only", [['h(to ? "a" : "button", { class: "lx-go", href: to', 'h(to ? "a" : "button", { class: "lx-go", style: { position: "static" }, href: to']]],
   ["a heading that loses the focus", [["if (again) again.focus();", ""]]],
-  ["a sort of the shown rows alone", [["const sorted = inOrder(), hh = head.offsetHeight;", "const held = rows; if (order.key) rows = rows.slice(0, shown); const sorted = inOrder(), hh = head.offsetHeight; rows = held;"]]],
+  ["a sort of the shown rows alone", [["const seq = last = inOrder(), hh = head.offsetHeight;", "const all = rows; if (order.key) rows = rows.slice(0, painted.length); const seq = last = inOrder(), hh = head.offsetHeight; rows = all;"]]],
   ["the marker on the wrong side", [["at: clamp(c + z * u, 1, w - 2)", "at: clamp(c - z * u, 1, w - 2)"]]],
   ["no words for an absent implied day", [['d.why || "No implied volatility for this name"', '""']]],
   ["the arrow keys unheard", [['go.addEventListener("keydown", (e) => step(e, go));', ""]]],
@@ -301,8 +336,13 @@ const PAGE = [
   ["names left as the first letters cut them", [['document.fonts.addEventListener("loadingdone", lettered, { once: true })', "void 0"], ['if (document.fonts.status === "loading") document.fonts.ready.then(lettered);', 'if (false) void 0;']]],
   ["columns that never adapt", [["const key = next.map((c) => c.k + \":\" + (c.w || c.min) + \":\" + (c.t || \"\")).join(\"|\")", "const key = \"one\""]]],
   ["rows that move under the pointer", [["(over || Boolean(body.querySelector(\":focus-visible\")))", "false"]]],
-  ["a joining row placed above the pointer", [["[was(r) ?? Number.MAX_VALUE, i, r]", "[was(r) ?? -1, i, r]"]]],
-  ["a leaving row gone at once", [["return m && m.cells ? [m.r] : [];", "return [];"]]],
+  ["a joining row placed above the pointer", [["if (last + 1 <= floor) continue;", ""]]],
+  ["a leaving row gone at once", [["holdOrder(held, keys, (k) => made.has(k), reading())", "holdOrder(held, keys, () => false, reading())"]]],
+  ["a press on a row holding the old order", [["const was = held; held = null;", "const was = held;"]]],
+  ["a press elsewhere that releases nothing", [["body.contains(acted.node))) held = null;", "body.contains(acted.node))) seen = now;"]]],
+  ["a row that left counted with the rest", [["painted = lost ? list.filter((r) => !lost.has(o.key(r))) : list;", "painted = list;"]]],
+  ["a row that left unmarked", [["if (lead) lead.dataset.lead = \"\";", ""]]],
+  ["rows that grow while held", [["if (!(lost && sized === view)) {", "if (true) {"]]],
   ["rows that jump when one leaves", [["let last = -1, moved = at.size !== want.length || at.size !== made.size;", "let last = -1, moved = false;"]]],
   ["rows that jump to their new place", [["if (from) glide(list, from, H);", ""]]],
   ["rows that travel for a reader who asked for stillness", [["if (CALM.matches || !made.size) return null;", "if (!made.size) return null;"]]],
@@ -310,10 +350,10 @@ const PAGE = [
   ["rows that start where the others left a gap", [["const keep = new Set(list.map(o.key)), from = places(list);", "const keep = new Set(list.map(o.key));"], ["      list.forEach((r, i) => {\n        const k = o.key(r);\n        let m = made.get(k);", "      const from = places(list);\n      list.forEach((r, i) => {\n        const k = o.key(r);\n        let m = made.get(k);"]]],
   ["every row built again on a sort", [["if (key !== sig) {", "if (key !== sig || mark !== said) {"]]],
   ["an order never taken back", [["if (over) { over = false; ask(); }", ""]]],
-  ["another list in the old one's order", [["!at || now.filter((r) => at.has(o.key(r))).length * 2 < now.length", "!at"]]],
+  ["another list in the old one's order", [["!was || same * 2 < keys.length || same * 2 < held.length - (lost ? lost.size : 0)", "!was"]]],
   ["a ruler wider than its column", [["const w = Math.max(16, c.w - Math.max(ROOM, o.room || 0))", "const w = Math.max(16, c.w - (o.room || ROOM))"]]],
-  ["rows reported in the order they were handed in", [["get rows() { return inOrder(); }", "get rows() { return rows; }"]]],
-  ["a list cut at a heading", [["while (n > 1 && n < sorted.length && sorted[n - 1].band !== undefined) n--;", ""]]],
+  ["rows reported in the order they were handed in", [["get rows() { return last || sorted(); }", "get rows() { return rows; }"]]],
+  ["a list cut at a heading", [["while (n > 1 && n < seq.length && seq[n - 1].band !== undefined) n--;", ""]]],
 ];
 
 for (const [, patch] of [...PURE, ...PAGE]) planted(TABLE, patch);

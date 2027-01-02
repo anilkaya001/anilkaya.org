@@ -140,7 +140,7 @@
 
     function build() {
       made = true;
-      const base = { cols: list, key: (r) => String(r.key), scroll: true, mark: (el, r) => { attr(el, "data-idle", r.idle || null); } };
+      const base = { cols: list, key: (r) => r.id || String(r.key), scroll: true, mark: (el, r) => { attr(el, "data-idle", r.idle || null); } };
       A = T.table(body, { ...base, fit: () => widen(body), label: "Positions", pick: (r) => { o.open(r); return true; }, said: (r) => `${r.long}, details` });
       B = T.table(total, { ...base, fit: () => widen(total), label: "Total of the book, its headings put the positions in order", sorts: true, sorted: (key, first) => A.sortBy(key, first) });
       body.addEventListener("scroll", edges, { passive: true });

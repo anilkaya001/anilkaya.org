@@ -725,9 +725,7 @@
     L.o.scroll = calm;
     L.o.fill = calm ? null : fill;
     if (calm) L.table.root.style.removeProperty("--lx-row");
-    const was = L.host.matches(":hover") && L.table.rows.length ? new Map(L.table.rows.map((r, i) => [listKey(r), i])) : null;
-    const order = was && rows.every((r) => was.has(listKey(r))) ? rows.slice().sort((a, b) => was.get(listKey(a)) - was.get(listKey(b))) : rows;
-    L.table.set(calm ? order.slice(0, most) : order);
+    L.table.set(calm ? rows.slice(0, most) : rows);
   }
 
   function paintPaid(d) {

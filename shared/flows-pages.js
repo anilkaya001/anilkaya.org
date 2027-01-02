@@ -1414,12 +1414,12 @@ export function waterfallPage({ username = "", push = false } = {}) {
         <div class="wf-ctl" id="wfRight"></div>
         <label class="wf-find"><span class="visually-hidden">Show one ticker</span><input id="wfFind" type="search" placeholder="Ticker" autocomplete="off" spellcheck="false" maxlength="10" inputmode="text"></label>
       </header>
-      <div class="wf-held" id="wfHeld" hidden><button type="button" class="wf-held-b" id="wfResume"></button></div>
       <div class="wf-clu" id="wfClusters"></div>
       <div class="wf-prints" id="wfPrints" hidden>
         <div class="wf-cols" aria-hidden="true"><span>Time</span><span>Contract</span><span class="n">Premium</span><span class="n">Size</span><span class="n">Vol ÷ OI</span><span>Score</span></div>
         <ol class="wf-list" id="wfList" aria-label="Prints"></ol>
       </div>
+      <div class="wf-held" id="wfHeld" hidden><button type="button" class="wf-held-b" id="wfResume"></button></div>
       <div class="wf-empty" id="wfEmpty" hidden></div>
       <div class="wf-foot" id="wfFoot"></div>
     </section>

@@ -696,7 +696,7 @@ const PLANTS = [
   ["a stated window drawn to its middle", HOLD.rest, { [VIEWS]: [["H${f1(q.b)}` + (q.cut", "H${f1((q.a + q.b) / 2)}` + (q.cut"]] }],
   ["a company with no value drawn at the least one", HOLD.rest, { [VIEWS]: [["S.model.fda.filter((r) => r.tgt && known(r.mcap) && r.mcap > 0)", "S.model.fda.filter((r) => r.tgt).map((r) => ({ ...r, mcap: r.mcap || 1e8 }))"]] }],
   ["a range that is not stated printed as zero", HOLD.rest, { [VIEWS]: [['v: r.lo > 0 && r.hi > 0 ? "$"', 'v: true ? "$"']] }],
-  ["a second column that skips a row", HOLD.flows, { [VIEWS]: [["b.set(onwards(pane.evRows, a.shown))", "b.set(pane.evRows.slice(a.shown + 1))"]] }],
+  ["a second column that skips a row", HOLD.flows, { [VIEWS]: [["b.set(onwards(pane.evRows, a.painted, o.key))", "b.set(pane.evRows.slice(a.shown + 1))"]] }],
   ["a failed read worded as unpublished", [only("events", CASES[500]), "ahead", failed], { [PAGE]: [['S.bad = !e.body || e.body.status === "unreadable";', "S.bad = false;"]] }],
   ["an unpublished calendar worded as a failure", [only("events", () => ({ status: "pending" })), "ahead", unpublished], { [PAGE]: [['S.bad = !e.body || e.body.status === "unreadable";', "S.bad = !S.events;"]] }],
   ["an empty scale for sessions nobody priced", [only("ahead", CASES[503]), "ahead", unpriced], { [PAGE]: [["const read = FUNDS.some(([t]) => M.steps[t].length), tall", "const read = true, tall"]] }],

@@ -619,7 +619,7 @@
       });
     }
     made.table.set(rows);
-    wantCloses(rows.slice(0, made.table.shown));
+    wantCloses(made.table.painted);
   }
 
   function footer(shown, total) {

@@ -340,7 +340,8 @@ async function battery(browser, served = {}) {
 
   want(!(await page.$("#wfFreeze")), "freeze");
   await page.hover("#wfList", { timeout: 6000 }).catch(() => want(false, "freeze"));
-  const stood = await page.evaluate(() => document.querySelector("#wfList .wf-r").getBoundingClientRect().top);
+  const stood = await page.evaluate(() => { const r = document.querySelector("#wfList .wf-r"); return r ? r.getBoundingClientRect().top : NaN; });
+  const floor = await page.evaluate(() => document.getElementById("wfList").getBoundingClientRect().bottom);
   R.now = LATE + 5000;
   const frozen = W.printOf({ id: "late-2", t: W.NAMES[3], at: LATE + 4500, right: "c", strike: 120, spot: 100, oi: 150, size: 2000, price: 0.9, vol: 2600, dte: 9, delta: 0.3, sweep: true, bid: 0.8, ask: 0.9, iv: 0.5 });
   const held = w.book.add(frozen);
@@ -349,7 +350,15 @@ async function battery(browser, served = {}) {
   v = await read(page);
   want(v.rows[0] && v.rows[0].id === "late-1" && /1 new print/.test(v.held), "freeze");
   const notice = await page.evaluate(() => { const b = document.getElementById("wfResume").getBoundingClientRect(); return { top: b.top, list: document.getElementById("wfList").getBoundingClientRect().bottom, foot: getComputedStyle(document.getElementById("wfFoot")).visibility }; });
-  want(v.rows[0] && Math.abs(v.rows[0].top - stood) < 0.5 && notice.top >= notice.list - 0.5 && notice.foot === "hidden", "stands");
+  want(v.rows[0] && Math.abs(v.rows[0].top - stood) < 0.5 && Math.abs(notice.list - floor) < 0.5 && notice.top >= notice.list - 0.5 && notice.foot === "hidden", "stands");
+  await page.hover("#wfResume", { timeout: 2500 }).catch(() => want(false, "reach"));
+  await page.waitForTimeout(400);
+  v = await read(page);
+  want(v.rows[0] && v.rows[0].id === "late-1" && / print · Show$/.test(v.held), "reach");
+  await page.click("#wfResume", { timeout: 2500 }).catch(() => want(false, "reach"));
+  await page.waitForTimeout(100);
+  v = await read(page);
+  want(v.rows[0] && v.rows[0].id === "late-2" && !v.held, "reach");
   await page.mouse.move(2, 2);
   await page.waitForTimeout(300);
   v = await read(page);
@@ -419,6 +428,8 @@ const PLANTS = [
   { id: "rows-past-the-panel", why: "fit", t: [["const room = Math.max(1, Math.floor((list.clientHeight + 0.5) / rowHeight(list, \"--wf-row\", 40)));", "const room = Math.max(1, Math.ceil(list.clientHeight / rowHeight(list, \"--wf-row\", 40)) + 1);"]] },
   { id: "detail-rebuilt-on-every-delta", why: "still", t: [["    const key = \"p\" + JSON.stringify(", "    const key = \"p\" + Math.random() + JSON.stringify("]] },
   { id: "freeze-ignored", why: "freeze", t: [["    if (on && !S.held) { S.held = S.data; S.arrived = 0; }", "    if (false) { S.held = S.data; S.arrived = 0; }"]] },
+  { id: "notice-out-of-reach", why: "reach", t: [["for (const node of [list, heldBox]) {", "for (const node of [list]) {"]] },
+  { id: "notice-that-shows-nothing", why: "reach", t: [["    resume.addEventListener(\"click\", release);\n", ""]] },
   { id: "arrivals-unmarked", why: "arrival", t: [["        S.born.set(r.id, at);\n", ""]] },
   { id: "lag-reversed", why: "lag", t: [["S.lag.push(change.at - r.ts);", "S.lag.push(r.ts - change.at);"]] },
   { id: "side-filter-ignored", why: "filters", t: [["    if (f.right && row.r !== f.right) return false;\n", ""]] },

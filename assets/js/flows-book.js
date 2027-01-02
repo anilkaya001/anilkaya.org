@@ -223,10 +223,11 @@
     if (!S) return { rows: [], total: null };
     const asOfDay = S.clock.day, by = new Map(S.rows.map((r) => [r.i, r])), idle = new Map(S.idle.map((x) => [x.i, x.code])), tail = C.field && C.field.tail.es > 0 ? C.field.tail : null, some = S.rows.some((r) => r.live);
     const parts = new Map(tail ? tail.parts.map((p) => [p.i, p]) : []), wins = new Map(C.field ? C.field.wins.map((w) => [w.i, w]) : []), cells = new Map(C.grid ? C.grid.rows.map((g) => [g.i, g.v]) : []);
+    const id = UI.luxTable.numbered();
     const rows = C.of.map((pos, i) => {
       const r = by.get(i) || {}, what = K.sayWhat(pos), p = parts.get(i), w = wins.get(i), over = !!r.ended && r.ended.length > 0 && !r.end && pos.f !== "shares" && r.legs.length === 0;
       return {
-        ...r, key: i, i, pos, t: pos.t, f: pos.f, n: pos.n, what: what.text, many: what.many, when: K.sayWhen(pos, asOfDay), long: K.sayPosition(pos, asOfDay), idle: idle.get(i) || null, said: idle.has(i) ? K.IDLE_SHORT[idle.get(i)] : over ? K.IDLE_SHORT.expired : null, cells: cells.get(i) || null, tail: p ? p.es / tail.es : null, es: p ? p.es : null,
+        ...r, key: i, id: id(JSON.stringify(pos)), i, pos, t: pos.t, f: pos.f, n: pos.n, what: what.text, many: what.many, when: K.sayWhen(pos, asOfDay), long: K.sayPosition(pos, asOfDay), idle: idle.get(i) || null, said: idle.has(i) ? K.IDLE_SHORT[idle.get(i)] : over ? K.IDLE_SHORT.expired : null, cells: cells.get(i) || null, tail: p ? p.es / tail.es : null, es: p ? p.es : null,
         units: unitsOf(r), stale: known(r.value) && !r.live && (some || r.old), at: r.live ? C.times[pos.t] || null : null, lag: r.live && C.at - C.times[pos.t] > LAG_MS,
         odds: over ? { settled: true } : r.end ? { end: r.end, own: w ? w.history : null, far: w ? w.far : false, opt: w ? w.options : null, paid: r.cost !== null } : null,
       };

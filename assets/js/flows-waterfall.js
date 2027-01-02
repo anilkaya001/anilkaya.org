@@ -27,7 +27,7 @@
     ["duplicate", "Seen before"],
     ["pass", "Passed every gate"],
   ]);
-  const LAG_KEEP = 64;
+  const LAG_KEEP = 64, REACH_MS = 180;
   const NEW_MS = 6000;
 
   const two = (n) => (n < 10 ? "0" : "") + n;
@@ -901,7 +901,7 @@
 
   function paintHeld() {
     heldBox.hidden = !S.hover || !S.arrived;
-    if (!heldBox.hidden) resume.textContent = F.int(S.arrived) + (S.arrived === 1 ? " new print" : " new prints") + " · Move away to show";
+    if (!heldBox.hidden) resume.textContent = F.int(S.arrived) + (S.arrived === 1 ? " new print" : " new prints") + " · Show";
   }
 
   function markAsk(src, view) {
@@ -1340,7 +1340,9 @@
       S.filter.t = /^[A-Z][A-Z0-9.-]{0,9}$/.test(v) ? v : "";
       paint();
     });
-    resume.addEventListener("click", () => { S.hover = false; hold(false); paint(); });
+    let lapse = 0;
+    const release = () => { clearTimeout(lapse); if (S.hover) { S.hover = false; hold(false); paint(); } };
+    resume.addEventListener("click", release);
     dayList.addEventListener("click", (e) => { const b = e.target.closest(".wf-day"); if (b) pickDay(b.dataset.day); });
     dayList.addEventListener("keydown", (e) => {
       const all = [...dayList.querySelectorAll(".wf-day")], i = all.indexOf(document.activeElement);
@@ -1375,12 +1377,14 @@
       btns[to].tabIndex = 0;
       btns[to].focus();
     });
-    const enter = () => { if (!S.hover) { S.hover = true; hold(true); paintHeld(); } };
-    const leave = () => { if (S.hover) { S.hover = false; hold(false); paint(); } };
-    list.addEventListener("pointerenter", enter);
-    list.addEventListener("pointerleave", leave);
-    list.addEventListener("focusin", enter);
-    list.addEventListener("focusout", (e) => { if (!list.contains(e.relatedTarget)) leave(); });
+    const enter = () => { clearTimeout(lapse); if (!S.hover) { S.hover = true; hold(true); paintHeld(); } };
+    const within = (node) => Boolean(node) && (list.contains(node) || heldBox.contains(node));
+    for (const node of [list, heldBox]) {
+      node.addEventListener("pointerenter", enter);
+      node.addEventListener("pointerleave", () => { clearTimeout(lapse); lapse = setTimeout(release, REACH_MS); });
+      node.addEventListener("focusin", enter);
+      node.addEventListener("focusout", (e) => { if (!within(e.relatedTarget)) release(); });
+    }
     if (typeof ResizeObserver === "function") {
       let queued = false;
       const ro = new ResizeObserver(() => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; paint(); }); });
