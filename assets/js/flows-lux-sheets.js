@@ -743,7 +743,8 @@
 
   function gamma(card, ticker) {
     const pr = profileOf(card), pic = h("div", { class: "lx-plot ls-gvp" }), side = h("aside", { class: "ls-c ls-gvs" }), say = h("p", { class: "ls-say" }), el = h("div", { class: "ls-gv" }, say, pic, side);
-    if (!pr || pr.spot === null) return { el, has: false, repaint() {} };
+    if (!pr || pr.spot === null) return { el, has: false, key: "", repaint() {} };
+    let kept = null, apply = () => {};
     const S = pr.spot, at = (v) => atOf(pr.pts, v), here = at(S), all = window.FlowsUI.luxName && window.FlowsUI.luxName.total ? num(window.FlowsUI.luxName.total()) : null, lo = pr.pts[0][0], hi = pr.pts[pr.pts.length - 1][0], zones = signs(pr.pts);
     const c = card.panels.context || {}, keys = Array.isArray(c.candleKeys) ? c.candleKeys : ["date", "open", "high", "low", "close", "volume"], di = keys.indexOf("date"), ci = keys.indexOf("close"), vi = keys.indexOf("volume");
     const bars = (Array.isArray(c.candles) ? c.candles : []).filter((r) => Array.isArray(r) && num(r[ci]) > 0).map((r) => ({ d: r[di], c: r[ci], v: num(r[vi]) })), day = bars.slice(-20).filter((r) => r.v > 0).map((r) => r.c * r.v).sort((a, b) => a - b), vary = ok(card.panels.variation), adv = num(vary && vary.inputs && vary.inputs.adv) ?? (day.length > 4 ? (day[(day.length - 1) >> 1] + day[day.length >> 1]) / 2 : null);
@@ -756,8 +757,8 @@
     const tell = (t) => { put(say, t || rest); say.toggleAttribute("data-on", !!t); };
     const gone = (v) => F.pct(v / S - 1, 1, true), rows = lines.map(([t, v]) => [t, v]).concat([0.9, 0.95, 1.05, 1.1].map((k) => [F.pct(k - 1, 0, true), S * k])).filter(([, v]) => v >= lo && v <= hi).concat([["Spot", S]]).sort((a, b) => b[1] - a[1]), top = Math.max(1, ...rows.map((r) => Math.abs(at(r[1]) || 0)));
     side.replaceChildren(h("div", { class: "ls-figs" },
-      h("div", null, h("span", null, "At spot, per 1%"), h("b", { "data-tone": here < 0 ? "amber" : "ice" }, F.money(here, true)), h("i", { "data-tone": three.split ? "amber" : null }, own || (here < 0 ? "short gamma" : "long gamma"))),
-      h("div", null, h("span", null, "Of a typical day"), h("b", null, adv ? F.pct(Math.abs(here) / adv, 2) : DASH), h("i", null, adv ? F.money(adv) + " of stock, median of 20" : "no volume held")),
+      h("div", null, h("span", null, "At spot, per 1%"), h("b", { "data-tone": here === null ? null : here < 0 ? "amber" : "ice" }, F.money(here, true)), h("i", { "data-tone": three.split ? "amber" : null }, own || (here === null ? "spot is outside the grid" : here < 0 ? "short gamma" : "long gamma"))),
+      h("div", null, h("span", null, "Of a typical day"), h("b", null, adv && here !== null ? F.pct(Math.abs(here) / adv, 2) : DASH), h("i", null, here === null ? "spot is outside the grid" : adv ? F.money(adv) + " of stock, median of 20" : "no volume held")),
       h("div", null, h("span", null, "Flip"), h("b", null, pr.flip === null ? DASH : F.px(pr.flip)), h("i", null, pr.flip === null ? "no sign change held" : gone(pr.flip) + " from spot"))),
     h("section", { class: "ls-p" }, h("header", { class: "ls-ph" }, h("h3", null, "At each level"), h("span", null, "dealer gamma per 1%")),
       h("table", { class: "ls-tb" }, h("thead", null, h("tr", null, ["Level", "Price", "From spot", "Gamma"].map((t) => h("th", { scope: "col" }, t)))), h("tbody", null, rows.map(([t, v]) => { const g = at(v); return h("tr", { "data-on": t === "Spot" ? "1" : null, "data-step": t.endsWith("%") ? "1" : null }, h("th", { scope: "row" }, t), h("td", null, F.px(v)), h("td", { class: "ls-dim" }, t === "Spot" ? "" : gone(v)), h("td", { class: g < 0 ? "ls-amb" : "ls-ice" }, bar(g, top, g < 0 ? "amber" : "ice"), F.money(g, true))); })))),
@@ -765,7 +766,7 @@
     tell(null);
     stage(pic, (host, W, H) => {
       const y0 = 22, y1 = H - 22, xr = W - 84, xs = Math.round(xr * 0.58), xg = xs + 20, big = Math.max(...pr.pts.map((q) => Math.abs(q[1]))) || 1, gLo = Math.min(0, ...pr.pts.map((q) => q[1])), gHi = Math.max(0, ...pr.pts.map((q) => q[1]));
-      const Y = (v) => y0 + (hi - v) / (hi - lo) * (y1 - y0), G = (g) => xg + (g - gLo) / ((gHi - gLo) || big) * (xr - xg - 8), X = (i) => 4 + i / Math.max(1, shown.length - 1) * (xs - 12), svg = svgIn(host, W, H, ticker + " dealer gamma by price beside the last " + shown.length + " closes");
+      const Y = (v) => y0 + (hi - v) / (hi - lo) * (y1 - y0), G = (g) => xg + (g - gLo) / ((gHi - gLo) || big) * (xr - xg - 8), X = (i) => 4 + i / Math.max(1, shown.length - 1) * (xs - 12), svg = svgIn(host, W, H, ticker + " dealer gamma by price" + (shown.length ? " beside the last " + shown.length + " closes" : ", no closes held"));
       for (const z of zones) s("rect", { x: 0, y: f1(Y(z.hi)), width: xr, height: f1(Y(z.lo) - Y(z.hi)), fill: hue(z.sign < 0 ? "amber" : "ice"), "fill-opacity": 0.045 }, svg);
       const grid = ticks(lo, hi, (y1 - y0) / 52).filter((v) => v > lo && v < hi);
       s("path", { class: "lx-hair", d: grid.map((v) => `M0 ${Math.round(Y(v)) + 0.5}H${xr}`).join("") }, svg);
@@ -776,27 +777,32 @@
       for (const [t, v, token] of lines) put2(Y(v), t.replace(" wall", "").replace("Max pain", "Pain") + " " + strike(v), "lx-tx-2", token);
       for (const v of grid) put2(Y(v), F.px(v, v < 20 ? 2 : 0), "lx-tx-3");
       const P = shown.map((r, i) => [X(i), Y(clamp(r.c, lo, hi))]);
-      s("path", { d: pathOf(P) + `L${f1(P[P.length - 1][0])} ${y1}L${f1(P[0][0])} ${y1}Z`, fill: fade(svg, "white", 0.1, 0, nextId("c")) }, svg);
-      beam(svg, pathOf(P), { w: 1.5, k: 0.5 });
-      point(svg, ...P[P.length - 1], { r: 2.4, k: 1 });
-      txt(svg, 4, 13, shown.length + " closes"); txt(svg, 4, H - 5, F.day(shown[0].d)); txt(svg, xs - 8, H - 5, F.day(shown[shown.length - 1].d), "lx-tx-3", "end");
+      if (P.length) {
+        s("path", { d: pathOf(P) + `L${f1(P[P.length - 1][0])} ${y1}L${f1(P[0][0])} ${y1}Z`, fill: fade(svg, "white", 0.1, 0, nextId("c")) }, svg);
+        beam(svg, pathOf(P), { w: 1.5, k: 0.5 });
+        point(svg, ...P[P.length - 1], { r: 2.4, k: 1 });
+        txt(svg, 4, H - 5, F.day(shown[0].d)); txt(svg, xs - 8, H - 5, F.day(shown[shown.length - 1].d), "lx-tx-3", "end");
+      }
+      txt(svg, 4, 13, P.length ? P.length + " closes" : "No closes held");
       const z0 = Math.round(G(0)) + 0.5, line = pr.pts.map((q) => [G(q[1]), Y(q[0])]), d = pathOf(line);
       s("path", { class: "lx-rule-l", d: `M${z0} ${y0}V${y1}` }, svg);
       for (const [tone, a, b] of [["amber", 0, z0], ["ice", z0, W]]) { const cp = clip(svg, a, 0, b - a, H); s("path", { d: d + `L${z0} ${f1(line[line.length - 1][1])}L${z0} ${f1(line[0][1])}Z`, fill: hue(tone), "fill-opacity": 0.14, "clip-path": cp }, svg); beam(svg, d, { tone, w: 1.8, k: 0.7, clip: cp }); }
       txt(svg, xg, 13, "Gamma per 1%");
       for (const g of [gLo, 0, gHi]) if (g === 0 || Math.abs(G(g) - z0) > 54) txt(svg, clamp(G(g), xg, xr - 4), H - 5, g === 0 ? "0" : F.money(g, true), "lx-tx-3", g === 0 ? "middle" : g < 0 ? "start" : "end");
       s("path", { class: "ls-spot", d: `M0 ${f1(Y(S))}H${xr}` }, svg);
-      point(svg, G(here), Y(S), { tone: here < 0 ? "amber" : "ice", r: 3.4, k: 1 });
+      if (here !== null) point(svg, G(here), Y(S), { tone: here < 0 ? "amber" : "ice", r: 3.4, k: 1 });
       txt(svg, xr + 8, Y(S) + 4, F.px(S), "lx-tx-1");
       const N = 121, px = (i) => hi - (hi - lo) * i / (N - 1), g = s("g", { "aria-hidden": "true" }, svg);
       let cur = null;
-      const go = (i) => { cur = i; g.replaceChildren(); if (i === null) { svg.removeAttribute("data-esc"); tell(null); return; } svg.dataset.esc = "first"; const v = px(i), q = at(v); s("path", { class: "ls-cross", d: `M0 ${f1(Y(v))}H${xr}` }, g); if (q !== null) point(g, G(q), Y(v), { tone: q < 0 ? "amber" : "ice", r: 3, k: 1 }); tell("At " + F.px(v) + ", " + gone(v) + ": " + (q < 0 ? "short" : "long") + ", " + F.money(q, true) + " per 1%."); };
+      const go = (i) => { cur = i; kept = i === null ? null : px(i); g.replaceChildren(); if (i === null) { svg.removeAttribute("data-esc"); tell(null); return; } svg.dataset.esc = "first"; const v = px(i), q = at(v); s("path", { class: "ls-cross", d: `M0 ${f1(Y(v))}H${xr}` }, g); if (q !== null) point(g, G(q), Y(v), { tone: q < 0 ? "amber" : "ice", r: 3, k: 1 }); tell("At " + F.px(v) + ", " + gone(v) + ": " + (q < 0 ? "short" : "long") + ", " + F.money(q, true) + " per 1%."); };
       const near = (e) => { const r = svg.getBoundingClientRect(), y = (e.clientY - r.top) * H / r.height; go(y < y0 || y > y1 ? null : Math.round((y - y0) / (y1 - y0) * (N - 1))); };
-      svg.addEventListener("pointermove", near); svg.addEventListener("pointerdown", near); svg.addEventListener("pointerleave", () => go(null)); svg.addEventListener("blur", () => go(null));
+      svg.addEventListener("pointermove", near); svg.addEventListener("pointerdown", near); svg.addEventListener("pointerleave", () => go(null)); svg.addEventListener("blur", () => queueMicrotask(() => { if (svg.isConnected) go(null); }));
       svg.tabIndex = 0;
       svg.addEventListener("keydown", (e) => { const k = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : null; if (k === null && !(e.key === "Escape" && cur !== null)) return; e.preventDefault(); if (e.key === "Escape") { e.stopPropagation(); go(null); return; } go(clamp((cur === null ? Math.round((hi - S) / (hi - lo) * (N - 1)) : cur) + (cur === null ? 0 : k * (e.shiftKey ? 10 : 1)), 0, N - 1)); UI.announce(say.textContent); });
+      apply = () => { if (kept === null) return; if (kept < lo || kept > hi) { kept = null; return; } go(Math.round((hi - kept) / (hi - lo) * (N - 1))); };
+      apply();
     });
-    return { el, has: true, repaint() {} };
+    return { el, has: true, key: JSON.stringify([pr, all, shown.map((r) => [r.d, r.c]), lines, adv, three]), repaint() {}, reading: () => kept, read(v) { kept = v; apply(); } };
   }
 
   const skin = (m) => { m.classList.add("ls", "is-skin"); return true; };

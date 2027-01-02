@@ -1281,7 +1281,7 @@
   function loadResponse() {
     const host = $("ftGResponse");
     if (!host || !STATE.card) return;
-    if (RESPONSE.api) { RESPONSE.api.repaint(); return; }
+    if (RESPONSE.api) { RESPONSE.api.update(STATE.card); return; }
     if (RESPONSE.load) return;
     host.replaceChildren(mute(ST("pending", "Loading the response workspace."), "Price response", 140));
     RESPONSE.load = Promise.all([UI.defer("response", { when: "visible", el: host, label: "Price response" }), UI.luxName ? UI.defer("sheets", { when: "now", el: host, label: "This view" }) : null]).then(() => {
