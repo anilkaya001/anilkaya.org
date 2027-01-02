@@ -27,7 +27,7 @@
     ["duplicate", "Seen before"],
     ["pass", "Passed every gate"],
   ]);
-  const LAG_KEEP = 64;
+  const LAG_KEEP = 64, REACH_MS = 180;
   const NEW_MS = 6000;
 
   const two = (n) => (n < 10 ? "0" : "") + n;
@@ -118,7 +118,7 @@
   const LIVE_DAY = "live";
   const S = {
     data: null, days: null, daysWhy: null, docs: new Map(), day: null, auto: null, filter: { level: "flag", right: "", t: "" }, view: null, ck: null,
-    sel: null, hover: false, held: null, arrived: 0, born: new Map(), lag: [], segs: {}, off: false,
+    sel: null, hover: false, finger: false, held: null, arrived: 0, born: new Map(), lag: [], segs: {}, off: false,
     noteSeen: new Set(), primed: false, announce: null, want: null, asked: null,
   };
   const status = $("wfStatus"), list = $("wfList"), empty = $("wfEmpty"), foot = $("wfFoot"), root = $("wf"), prints = $("wfPrints");
@@ -248,8 +248,7 @@
     return v > 8 ? v : fallback;
   }
 
-  function visibleRows() {
-    const d = S.hover ? S.held : S.data;
+  function visibleRows(d = S.hover ? S.held : S.data) {
     const rows = d && Array.isArray(d.rows) ? d.rows : [];
     return rows.filter((r) => keep(r, S.filter));
   }
@@ -286,18 +285,24 @@
     if (msg && empty.textContent !== msg) empty.textContent = msg;
   }
 
+  const footSaid = el("span", ""), footAll = el("button", "ui-more wf-more");
+  let footRun = null;
+  footAll.type = "button";
+  footAll.addEventListener("click", (e) => { if (footRun) footRun(e); });
+
   function footer(shown, total, order, all, more) {
-    foot.replaceChildren();
-    if (!total) return;
-    foot.append(el("span", "", "Showing " + F.int(shown) + " of " + F.int(total) + " · " + order));
-    if (total > shown) {
-      const b = el("button", "ui-more wf-more", "All " + F.int(total));
-      b.type = "button";
-      b.addEventListener("click", all);
-      foot.append(b);
+    const kids = [];
+    if (total) {
+      footRun = all;
+      wordAs(footSaid, "Showing " + F.int(shown) + " of " + F.int(total) + " · " + order);
+      kids.push(footSaid);
+      if (total > shown) { wordAs(footAll, "All " + F.int(total)); kids.push(footAll); }
+      if (more) kids.push(more);
     }
-    if (more) foot.append(more);
+    if (kids.length !== foot.childElementCount || kids.some((k, i) => foot.children[i] !== k)) foot.replaceChildren(...kids);
   }
+
+  function wordAs(node, text) { if (node.textContent !== text) node.textContent = text; }
 
   function waiting() {
     return !UI.rt ? "The live rail is not on this page." : railOff() ? "The live rail is not open to this account." : "Connecting to the prints.";
@@ -751,7 +756,7 @@
     const { cell, put, why } = T, end = horizon === null ? null : HOURS.find(([k]) => k === horizon);
     const num = (k, t, min, p, get, show, o = {}) => ({ k, t, min, p, by: (r) => (finite(get(r)) ? get(r) : null), f: (n, r) => put(n, finite(get(r)) ? show(get(r)) : null), ...o });
     return [
-      { k: "i", t: "", min: 18, w: "18px", p: 5, f: (n, r, c) => put(n, String(c.i + 1)) },
+      { k: "i", t: "", min: 18, w: "18px", p: 5, f: (n, r, c) => put(n, c.i < 0 ? null : String(c.i + 1)) },
       cell.name({ min: 62, firm: all === true || WIDE.matches }),
       { k: "side", t: "Side", l: true, min: 44, f: (n, r) => put(n, r.r === "c" ? "▲ Call" : "▼ Put", r.r === "c" ? "up" : "down") },
       { k: "e", t: "Expiry", min: 44, p: 1, by: (r) => r.e, first: "asc", f: (n, r) => put(n, F.day(r.e)) },
@@ -900,8 +905,9 @@
   }
 
   function paintHeld() {
-    heldBox.hidden = !S.hover || !S.arrived;
-    if (!heldBox.hidden) resume.textContent = F.int(S.arrived) + (S.arrived === 1 ? " new print" : " new prints") + " · Move away to show";
+    heldBox.hidden = !S.hover || S.finger || !S.arrived || prints.hidden;
+    if (heldBox.hidden) return;
+    wordAs(resume, F.int(S.arrived) + (S.arrived === 1 ? " new print" : " new prints") + " · Show");
   }
 
   function markAsk(src, view) {
@@ -1269,7 +1275,7 @@
     box.append(el("h2", "", "Flagged prints today"));
     box.firstChild.id = "wfAllT";
     const ol = el("ol", "wf-list is-all");
-    for (const r of visibleRows()) ol.append(rowEl(r));
+    for (const r of visibleRows(S.data)) ol.append(rowEl(r));
     for (const b of ol.querySelectorAll(".wf-rb")) b.tabIndex = 0;
     ol.addEventListener("click", (e) => {
       const b = e.target.closest(".wf-rb");
@@ -1340,7 +1346,14 @@
       S.filter.t = /^[A-Z][A-Z0-9.-]{0,9}$/.test(v) ? v : "";
       paint();
     });
-    resume.addEventListener("click", () => { S.hover = false; hold(false); paint(); });
+    let lapse = 0;
+    const release = () => { clearTimeout(lapse); if (S.hover) { S.hover = false; hold(false); paint(); } };
+    resume.addEventListener("click", (e) => {
+      const keys = e.detail === 0;
+      release();
+      const first = keys && list.querySelector(".wf-rb");
+      if (first) { first.focus(); roving(); }
+    });
     dayList.addEventListener("click", (e) => { const b = e.target.closest(".wf-day"); if (b) pickDay(b.dataset.day); });
     dayList.addEventListener("keydown", (e) => {
       const all = [...dayList.querySelectorAll(".wf-day")], i = all.indexOf(document.activeElement);
@@ -1375,12 +1388,15 @@
       btns[to].tabIndex = 0;
       btns[to].focus();
     });
-    const enter = () => { if (!S.hover) { S.hover = true; hold(true); paintHeld(); } };
-    const leave = () => { if (S.hover) { S.hover = false; hold(false); paint(); } };
-    list.addEventListener("pointerenter", enter);
-    list.addEventListener("pointerleave", leave);
-    list.addEventListener("focusin", enter);
-    list.addEventListener("focusout", (e) => { if (!list.contains(e.relatedTarget)) leave(); });
+    const enter = (e) => { if (prints.hidden) return; clearTimeout(lapse); S.finger = e.pointerType === "touch"; if (!S.hover) { S.hover = true; hold(true); paintHeld(); } };
+    const reach = [list, heldBox, foot];
+    const within = (node) => Boolean(node) && reach.some((part) => part.contains(node));
+    for (const node of reach) {
+      node.addEventListener("pointerenter", enter);
+      node.addEventListener("pointerleave", () => { clearTimeout(lapse); lapse = setTimeout(release, REACH_MS); });
+      node.addEventListener("focusin", (e) => { if (e.target.matches(":focus-visible")) enter(e); });
+      node.addEventListener("focusout", (e) => { if (!within(e.relatedTarget)) release(); });
+    }
     if (typeof ResizeObserver === "function") {
       let queued = false;
       const ro = new ResizeObserver(() => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; paint(); }); });

@@ -302,8 +302,8 @@
     if (!el) return null;
     const foot = $(id + "More");
     let all = [];
-    const t = T.table(el, { label, key: (r) => r.id, cols, fill: [24, 28], fit(shown) { const n = all.slice(shown).filter((r) => r.band === undefined).length; if (!foot) return; foot.hidden = n === 0; if (n) foot.textContent = "+" + n + " " + more + (n === 1 ? "" : "s"); } });
-    return { set(rows) { all = rows; el.style.setProperty("--n", String(rows.length)); t.set(rows); }, clear() { all = []; el.style.setProperty("--n", "0"); t.set([]); } };
+    const t = T.table(el, { label, key: (r) => r.id, cols, fill: [24, 28], count: (n) => el.style.setProperty("--n", String(n)), fit() { const seen = new Set(t.painted.map((r) => r.id)), n = all.filter((r) => r.band === undefined && !seen.has(r.id)).length; if (!foot) return; foot.hidden = n === 0; if (n) foot.textContent = "+" + n + " " + more + (n === 1 ? "" : "s"); } });
+    return { set(rows) { all = rows; t.set(rows); }, clear() { all = []; t.set([]); } };
   };
   const lead = (o) => ({ k: "nm", l: true, lead: true, min: 108, w: "minmax(108px, 1.1fr)", p: 0, f(n, r) { T.put(n, r.name); T.why(n, r.why || null); }, ...o });
   const callers = listOf("cCallers", "Feed calls today by caller", () => [lead({ t: "Today, by caller" }), T.cell.bar((r) => ({ v: r.share, text: r.n === null ? null : whole(r.n), why: r.why }), { k: "n", t: "Calls", min: 104, w: "minmax(104px, 1fr)", p: 0, room: 52 })], "stage");

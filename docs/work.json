@@ -1,7 +1,7 @@
 {
-  "asOf": "2027-01-01",
+  "asOf": "2027-01-02",
   "work": [
-    { "id": "stillness", "title": "New data moves only what changed", "state": "doing", "done": "Every page was measured under updates; the Mine list, header, entrances and readings hold still", "next": "Order under the pointer and the held notice, then scroll on republish. The chart scrub still keeps an index." },
+    { "id": "stillness", "title": "New data moves only what changed", "state": "doing", "done": "Updates on every page measured; Mine list, header, entrances, readings hold; no row moves under a pointer (2.104.5)", "next": "Name page on a card refresh: Gamma view keeps old walls; a failed refetch says \"Not built\". Then behind FLOWS_STILL=owner, paint nothing unchanged, keep the open sheet, patch the top; then chart zoom and surface camera." },
     { "id": "old-audit", "title": "Figure defects that never merged", "state": "next", "done": "On 1 January 2027 each of pull request 336's forty-one was read against main: 18 still stand", "next": "Fix D36, D38, D48 and D52 first, then D22 D25 D30 D31 D35 D37 D39 D41 D44 D45 D49 D53 D54 D56, small releases with planted wrong builds; then close 336." },
     { "id": "judge-all", "title": "The judge of headlines for every member", "state": "paused", "done": "FLOWS_JUDGE reads on, and its verdicts were checked on live days", "next": "On 23 December names were right; price predictions were too heavy, repaired. Read 24, 28 and 29 December, releases too, then open it." }
   ],
@@ -13,9 +13,11 @@
     "Eleven real headlines can still be fetched by commit number 0664c069; only GitHub support can remove them."
   ],
   "later": [
+    "On a touch phone the network page's chosen-name list hides one path behind \"+1 more\": box 6 px short. Check its other boxes.",
     "The hedging map on Market for the index funds, and live during the session from the gamma the hub already hears.",
     "Deploy by itself at 21:36 UTC from GitHub Actions, so that no session waits for the hour. Needs the deploy token as a repository secret.",
     "Dependency pull requests 297, 163 and 162: ask for a rebase, then merge each when green.",
+    "Two test races, tests only: a fake clock that jumps can abort a suite's heartbeat; the Lab bench's at() throws mid-reload.",
     "The IPO calendar on Events and the endpoint census wait on claude/endpoint-coverage, pull request 332.",
     "The rail pulse topic pb waits on claude/realtime-next, pull request 333.",
     "The market's reading, second generation: one claim, its evidence, what stands against it; the note on dealers once.",

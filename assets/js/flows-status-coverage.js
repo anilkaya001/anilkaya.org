@@ -87,19 +87,20 @@
   $("kStore").addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") aim(null); });
   $("kStore").addEventListener("click", (e) => aim(near(e)));
 
-  const card = $("kKeysCard"), left = [0, 0];
-  const cut = () => { const more = $("kKeysMore"), n = left[0] + left[1]; more.hidden = n <= 0; if (n > 0) more.textContent = "+" + n + " more"; };
-  const tables = ["kKeys", "kRest"].map((id, i) => T.table($(id), { label: i ? "The rest of the payloads" : "Every payload the nightly keeps, the fullest first", key: (r) => r.key, fill: [24, 28],
+  const card = $("kKeysCard");
+  let kept = [], two = null;
+  const cut = () => { const more = $("kKeysMore"), seen = new Set(tables.filter((t) => t.root.clientWidth).flatMap((t) => t.painted).map((r) => r.key)), n = kept.filter((r) => !seen.has(r.key)).length; more.hidden = n <= 0; if (n > 0) more.textContent = "+" + n + " more"; };
+  const tables = ["kKeys", "kRest"].map((id, i) => T.table($(id), { label: i ? "The rest of the payloads" : "Every payload the nightly keeps, the fullest first", key: (r) => r.key, fill: [24, 28], hold: () => !two,
     cols: () => [
       { k: "nm", t: "Payload", l: true, lead: true, min: 124, w: "minmax(124px, 1.3fr)", p: 0, f(n, r) { const key = r.name + "|" + r.odd; if (n.oddK !== key) { n.oddK = key; n.replaceChildren(r.name, ...(r.odd ? [h("small", { "data-tone": r.behind ? "amber" : null }, r.odd)] : [])); } T.attr(n, "title", r.key + (r.dayWhy ? ". " + r.dayWhy : "")); } },
       T.cell.bar((r) => ({ v: r.share, text: r.share === null ? null : pctOf(r.share), tone: r.share >= 1 ? "down" : r.share >= NEAR ? "amber" : null, why: "No row is stored", said: r.share === null ? null : bytes(r.bytes) + " of " + r.cap }), { k: "sh", t: "Of its cap", min: 96, w: "minmax(96px, 1fr)", p: 0, room: 40 }),
       T.cell.text((r) => (r.bytes === null ? null : bytes(r.bytes)), { k: "sz", t: "Size", min: 62, p: 2, why: (r) => (r.bytes === null ? "No row is stored" : null) }),
       T.cell.text((r) => r.when, { k: "wr", t: "Written", min: 86, p: 0, why: (r) => (r.at === null ? "It has never been written" : null) }),
     ],
-    fit(shown, total) { left[i] = total - shown; cut(); } }));
-  let kept = [], two = null;
+    fit: () => cut() }));
   function deal() {
-    two = card.clientWidth > 780;
+    const wide = card.clientWidth > 780;
+    if (wide !== two) { two = wide; for (const t of tables) t.release(); }
     card.toggleAttribute("data-two", two);
     const half = two ? Math.ceil(kept.length / 2) : kept.length;
     card.style.setProperty("--n", String(half));

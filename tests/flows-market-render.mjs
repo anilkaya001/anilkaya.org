@@ -7,6 +7,7 @@ import { audit, focusAudit } from "./lib/design2-audit.mjs";
 const ONLY = process.env.MK_ONLY ? new RegExp(process.env.MK_ONLY) : null, MINUS = "\u2212", VIEWS = ["floor", "tide", "sectors", "volatility", "flow"];
 const MOVED = { session: "tide", context: "tide", indices: "sectors", voldesk: "volatility", network: "flow", prints: "flow", extremes: "flow" };
 const W = build({ seed: 3 }), T = W.truth, names = [...T.name.values()], alerts = W.body.flowalerts.rows, END = (list) => list[list.length - 1], sum = (list) => list.reduce((a, b) => a + b, 0);
+const CROWDED = { universe: { ...W.body.universe, sec: W.body.universe.sec.map(() => 0) } };
 const NICE = { "Consumer Cyclical": "Cyclicals", "Consumer Defensive": "Defensives", "Communication Services": "Communications", "Financial Services": "Financials", "Basic Materials": "Materials", "Real Estate": "Real estate", Healthcare: "Health care" }, nice = (s) => NICE[s] || s;
 const amount = (text) => { const m = /([+\u2212]?)\$?([\d.,]+)([KMB]?)/.exec(String(text).trim()); return m ? (m[1] === MINUS ? -1 : 1) * Number(m[2].replace(/,/g, "")) * ({ K: 1e3, M: 1e6, B: 1e9 }[m[3]] || 1) : null; };
 const close = (text, v) => { const m = /([+\u2212]?)\$?([\d,]+)(?:\.(\d+))?([KMB]?)/.exec(String(text).trim()); if (!m) return false; const unit = { K: 1e3, M: 1e6, B: 1e9 }[m[4]] || 1, got = (m[1] === MINUS ? -1 : 1) * Number(m[2].replace(/,/g, "") + "." + (m[3] || "0")) * unit; return Math.abs(got - v) <= 0.5001 * unit / 10 ** (m[3] || "").length; };
@@ -158,6 +159,24 @@ async function sectors(page, t, v) {
   t(next.every((x, i) => !i || !Number.isFinite(x) || next[i - 1] >= x - 0.051), "for their size ranks by the share of the sector's own premium", next);
 }
 
+async function counted(page, t, v) {
+  await page.locator("#mkSectorsB .mk-sec-t .lx-tb .lx-tr").filter({ has: page.locator(".lx-tk", { hasText: /^Technology$/ }) }).locator(".lx-go").click();
+  await page.waitForTimeout(300);
+  const read = () => page.evaluate(() => { const host = document.querySelector(".mk-sec-n"), more = host.querySelector(".mk-more"); return { names: host.querySelectorAll(".lx-tb .lx-tk").length, more: more && !more.hidden ? Number((/^\+(\d+) /.exec(more.textContent) || [0, "NaN"])[1]) : 0 }; });
+  const first = await read();
+  t(first.names > 0 && first.more > 0, "a long sector names the rest of its names", first);
+  await page.locator(".mk-sec-n .mk-more")[v.size === "phone" ? "tap" : "click"]();
+  await page.waitForTimeout(400);
+  if (v.size === "phone") {
+    const now = await read();
+    t(now.names === first.names + first.more && !now.more, "the foot counts names, not the heading between them", [first, now]);
+    return;
+  }
+  const whole = await page.evaluate(() => { const d = document.querySelector("dialog.lx-sheet[open]"); return { names: d.querySelectorAll(".lx-tb .lx-tk").length, said: d.querySelector(".lx-sheet-h .lx-meta").textContent }; });
+  t(whole.names === first.names + first.more, "the foot counts names, not the heading between them", [first, whole]);
+  t(whole.said === whole.names + " rows", "the sheet says how many names it lists", whole);
+}
+
 async function volatility(page, t) {
   const cheap = names.filter((q) => q.iv30 < q.rv20).length, dear = names.filter((q) => q.iv30 > q.rv20).length, title = await titleOf(page, "Vol");
   t(new RegExp("\\b" + Math.max(cheap, dear) + " of " + names.length + "\\b").test(title), "the title counts the names on the larger side", [title, cheap, dear]);
@@ -192,6 +211,35 @@ async function flow(page, t) {
   const zs = [...T.live].filter(([k]) => T.name.has(k)).map(([k, q]) => [k, q.chg / (q.iv30p / Math.sqrt(252))]).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])), days = await tableOf(page, "mkDaysB");
   t(T.name.has(days[0].name) && Math.abs(Number(days[0].cells.zx.replace("\u00d7", "")) - Math.abs(zs[0][1])) < 0.051, "moves run by the size of the implied day", [days[0], zs[0]]);
   t(await page.locator("#mkNet .nb-tag").count() >= 8 && (await page.locator("#mkNet canvas").count()) > 0, "the network names its nodes");
+}
+
+async function regrown(page, t) {
+  const read = () => page.evaluate(() => [...document.querySelectorAll("#mkWinB .lx-tb .lx-tr")].map((tr) => ({ id: tr.querySelector(".lx-go").getAttribute("aria-label").split(",")[0], pr: tr.querySelector('[data-k="pr"]').textContent, gone: tr.hasAttribute("data-gone") })));
+  await page.clock.runFor(4000);
+  const box = await page.locator("#mkWinB .lx-tb .lx-tr").nth(1).boundingBox();
+  await page.mouse.move(box.x + 30, box.y + box.height / 2, { steps: 4 });
+  await page.clock.runFor(300);
+  const was = await read(), kept = alerts.slice(), j = was.length - 2, prem = alerts[2].prem + 1;
+  alerts[j] = { ...alerts[j], prem, askPrem: Math.round(prem * 0.6), bidPrem: Math.round(prem * 0.2) };
+  alerts.sort((a, b) => b.prem - a.prem);
+  await page.clock.runFor(61000);
+  await page.waitForTimeout(800);
+  await page.clock.runFor(1000);
+  const now = await read();
+  alerts.splice(0, alerts.length, ...kept);
+  t(j > 2 && new Set(now.map((x) => x.id)).size === now.length, "every flagged window is listed once after the feed updates", now.map((x) => x.id));
+  t(now.every((x) => !x.gone), "and none is struck through for changing places", now.filter((x) => x.gone));
+  t(now.map((x) => x.id).join() === was.map((x) => x.id).join() && close(now[j].pr, prem), "the rows being read keep their places and show the new figure", [j, now[j], prem]);
+}
+
+async function capped(page, t) {
+  const seen = () => page.evaluate(() => ["mkBigB", "mkWinB", "mkDaysB", "mkOiB"].map((id) => { const host = document.getElementById(id), more = host.querySelector(".mk-more"); return { id, rows: host.querySelectorAll(".lx-tb .lx-tr").length, more: more && !more.hidden ? more.textContent : "" }; }));
+  const first = await seen(), left = (x) => Number((/^\+(\d+) /.exec(x.more) || [0, 0])[1]);
+  t(first.every((x) => x.rows > 0 && x.rows <= 6) && first.filter((x) => left(x) > 0).length >= 3, "a phone shows the first six of each list and names the rest", first);
+  for (const x of first) if (x.more) await page.locator("#" + x.id + " .mk-more").tap();
+  await page.waitForTimeout(120);
+  const after = await seen();
+  t(after.every((x, i) => x.rows === first[i].rows + left(first[i]) && !x.more), "a tap on the rest shows every row", after);
 }
 
 async function based(page, t) {
@@ -338,13 +386,16 @@ const STEPS = [
   { id: "floor", o: {}, steps: [read, floor, measured, async (page) => { await page.locator("#mkFloorS .ui-seg button", { hasText: /^Premium$/ }).click(); }, flagged, opened] },
   { id: "tide", hash: "#view=tide", view: "tide", o: {}, steps: [tide, held, books, shares, backed] },
   { id: "sectors", hash: "#view=sectors", view: "sectors", o: {}, steps: [sectors] },
+  ...["desk", "phone"].map((size) => ({ id: "counted-" + size, hash: "#view=sectors", view: "sectors", o: { size, over: CROWDED }, steps: [counted] })),
   { id: "roomy", o: { size: "wide" }, steps: [roomy] },
   { id: "refitted", hash: "#view=sectors", view: "sectors", o: { size: "tablet" }, steps: [refitted] },
   { id: "volatility", hash: "#view=volatility", view: "volatility", o: {}, steps: [volatility, scattered, scale] },
   ...["wide", "phone"].map((size) => ({ id: "scale-" + size, hash: "#view=volatility", view: "volatility", o: { size }, steps: [scale] })),
   { id: "flow", hash: "#view=flow", view: "flow", o: {}, steps: [flow] },
+  { id: "regrown", hash: "#view=flow", view: "flow", o: {}, steps: [regrown] },
   { id: "phone-floor", o: { size: "phone" }, steps: [read, floor, based] },
   { id: "phone-tide", hash: "#view=tide", view: "tide", o: { size: "phone" }, steps: [tide, shares] },
+  { id: "phone-flow", hash: "#view=flow", view: "flow", o: { size: "phone" }, steps: [capped] },
   { id: "addresses", o: {}, steps: [sparing, moved, walked, outward] },
   { id: "arrival", o: () => ({ hold: gate(/./), wait: false }), steps: [arrived] },
   { id: "arrival-phone", o: () => ({ size: "phone", hold: gate(/./), wait: false }), steps: [arrived] },
@@ -379,6 +430,7 @@ const A = "/assets/js/flows-market", PLANTED = [
   ["the dearest list upside down", A + "-vol.js", "(side ? a.ratio - b.ratio : b.ratio - a.ratio)", "(side ? b.ratio - a.ratio : a.ratio - b.ratio)", "#view=volatility", "volatility", [volatility], /dearest name leads/],
   ["a redraw that drops the name being read", A + "-vol.js", "if (host.mkHeld) show(pos.has(host.mkHeld) ? pos.get(host.mkHeld).r : null);", "", "#view=volatility", "volatility", [scattered], /keeps the name being read/],
   ["windows without their minute", A + "-flow.js", "(r.at ? F.time(r.at, false) : null)", "(r.at ? F.time(Date.parse(r.at) + 36e5, false) : null)", "#view=flow", "flow", [flow], /premium and their minute/],
+  ["a window known by its place in the list", A + "-flow.js", 'k: id([r.t, r.oc || [r.cp, r.k, r.exp].join("/"), r.spanStart || r.rule || ""].join("|")),', 'k: r.oc + "|" + r.spanStart + "|" + A.rows.indexOf(r),', "#view=flow", "flow", [regrown], /listed once/],
   ["a report counted without the live session", A + "-vol.js", "if (night || day !== aged) {", "if (night) {", "#view=volatility", "volatility", [either("volatility", true)], /whichever read lands last/, () => ({ size: "wide", hold: turns(true), wait: false })],
   ["a focus ring cut at the foot of a list", "/assets/css/flows-lux-market.css", ".mk-more:focus-visible { outline-offset: -2px; }", ".mk-more:focus-visible { outline-offset: 2px; }", "#view=flow", "flow", [laws], /ring is drawn whole/],
   ["a quiet row that flattens the whole Floor", A + "-floor.js", "- HEAD + LOOSE) / high", "- HEAD) / high", "", "floor", [roomy], /takes no height/, { size: "wide" }],
@@ -394,6 +446,10 @@ const A = "/assets/js/flows-market", PLANTED = [
   ["a failure with no way back", A + ".js", "      head.append(again);\n", "", "", "floor", [quiet("quiet", "The flagged windows could not be read.", true)], /one way to ask again/, { fail: /./, wait: false }],
   ["a way back that asks for the floor's feeds alone", A + ".js", "return Promise.all([...lost.filter((k) => NIGHT[k]).map((k) => need(k, true)), air.length ? live(air) : null]);", "void air; return Promise.all(lost.filter((k) => k === \"alerts\" || k === \"universe\").map((k) => need(k, true)));", "", "floor", [quiet("quiet", "The flagged windows could not be read.", true), askedAgain], /heals the whole page/, { fail: { test: () => FAILS.on }, wait: false }],
   ["a pane that never leaves its rest", A + "-floor.js", "      kit.back(body);\n", "", "", "floor", [floor], /the floor is drawn/, { wait: false, settle: 6000 }],
+  ["a phone list that draws every row at once", A + ".js", "{ cap: PHONE.matches && !own.all ? o.few : null, all: own.every }", "{ cap: null, all: own.every }", "#view=flow", "flow", [capped], /names the rest/, { size: "phone" }],
+  ["a tap on the rest that keeps the cap", A + ".js", "if (PHONE.matches) { own.all = true; fill(); return; }", "if (PHONE.matches) { fill(); return; }", "#view=flow", "flow", [capped], /shows every row/, { size: "phone" }],
+  ["a foot that counts the heading between the names", A + ".js", "const rest = named(own.rows) - named(t.painted);", "const rest = own.rows.length - shown;", "#view=sectors", "sectors", [counted], /counts names, not the heading/, { size: "phone", over: CROWDED }],
+  ["a sheet that counts the heading as a row", A + ".js", 'named(own.rows) + " rows"', 'own.rows.length + " rows"', "#view=sectors", "sectors", [counted], /says how many names/, { over: CROWDED }],
 ];
 
 try {

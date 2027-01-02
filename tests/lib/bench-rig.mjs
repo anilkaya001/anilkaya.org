@@ -23,11 +23,11 @@ export function patched(file, list) {
   return text;
 }
 
-export async function openBench(browser, { html, url, api = () => undefined, size = "d", now = null, patch = {}, reduced = true, touch = null, assets = false, inert = [] }) {
+export async function openBench(browser, { html, url, api = () => undefined, size = "d", now = null, patch = {}, reduced = true, touch = null, assets = false, inert = [], stubs = {} }) {
   const [width, height] = Array.isArray(size) ? size : SIZES[size], coarse = touch === null ? width < 700 : touch;
   const context = await browser.newContext({ viewport: { width, height }, hasTouch: coarse, isMobile: coarse, reducedMotion: reduced ? "reduce" : "no-preference" });
   const page = await context.newPage(), errors = [], requests = [];
-  const files = new Map([...Object.entries(patch).map(([file, list]) => [file, patched(file, list)]), ...inert.map((file) => [file, "void 0;"])]);
+  const files = new Map([...Object.entries(patch).map(([file, list]) => [file, patched(file, list)]), ...inert.map((file) => [file, "void 0;"]), ...Object.entries(stubs)]);
   const served = designShell(assets ? assetShell(html, true) : html, true);
   page.on("pageerror", (e) => errors.push(String(e)));
   if (now !== null) await page.clock.install({ time: now });

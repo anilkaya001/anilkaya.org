@@ -367,7 +367,7 @@
   }
 
   const exportSpec = () => ({
-    name: "flows-" + (S.view === "watch" ? "mine" : S.view) + "-board", source: "anilkaya.org Flows board, derived scores and aggregates", asOf: model ? model.day : null, rows: model ? face().rows.map((row, index) => ({ row, index })) : [],
+    name: "flows-" + (S.view === "watch" ? "mine" : S.view) + "-board", source: "anilkaya.org Flows board, derived scores and aggregates", asOf: model ? model.day : null, rows: model ? face().live.map((row, index) => ({ row, index })) : [],
     cols: [
       { label: "Rank", get: (p) => p.row.rank }, { label: "Ticker", get: (p) => p.row.t }, { label: "Sector", get: (p) => p.row.sector },
       ...[["Score", "points", "s"], ["Score at the previous session", "points", "prev"], ["Agreement", "points", "agree"], ["Net premium", "USD", "net"], ["Priced move", "fraction", "hm"], ["52-week position", "fraction", "w52"], ["IV rank", "fraction", "ivr"]].map(([label, unit, k]) => ({ label, unit, get: (p) => num(p.row[k]) })),

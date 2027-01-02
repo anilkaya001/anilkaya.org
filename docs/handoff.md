@@ -31,6 +31,7 @@ The state of the work is `docs/work.json`. The long hand-off up to release 2.86.
 | A sheet or a font that every page loads runs every suite on a pull request. | One new font face cut four pages that no selected suite opened. |
 | A pane enters once. Only a reader's click or key makes a new picture enter again. | Entrances replayed by new data read as jitter. |
 | A reading is kept by its day or contract through a redraw, never by position. | One more point slid the crosshair to another day. |
+| Rows hold still under a reading pointer; a press, search or sort releases them. A list split into two columns does not hold. | A live update moved the row a reader was about to press, and two held columns could show one row twice. |
 
 ## How unfinished work is kept
 

@@ -57,6 +57,11 @@ async function open(browser, { width = 1440, height = 820, view = "health", map 
   return { page, asked, errors };
 }
 
+const onceIn = (file, from, to) => {
+  if (fs.readFileSync(path.join(ROOT, "assets/js", file), "utf8").split(from).length !== 2) throw new Error("a planted build's anchor must occur once: " + from.slice(0, 80));
+  return (t, f) => (f === file ? t.replace(from, () => to) : t);
+};
+
 const text = (page, sel) => page.evaluate((s) => document.querySelector(s).innerText, sel);
 const inDialog = async (page, id, sel) => {
   await page.evaluate((d) => document.getElementById(d).showModal(), id);
@@ -407,6 +412,139 @@ try {
     ok(/unusual no session stamp/.test(all) && /board:watch no row \u2014 128\.0 KiB \u2014/.test(all), "an unstamped key and a missing key are not shown as fresh or as zero bytes");
     ok(/Cap/.test(all) && !/Of 100 KiB/.test(all), "the detail names each key's cap in its own column");
     ok(/counting them scans the table/.test(all), "the footnote says why no card rows are counted");
+    await page.close();
+  }
+
+  {
+    const less = { body: opsFor({ coverage: COVERAGE_ROWS.filter((r) => r.id !== "board:long") }, { part: "coverage" }) };
+    const keysIn = (page) => page.evaluate(() => ["kKeys", "kRest"].map((id) => [...document.querySelectorAll("#" + id + " .lx-tb [data-k=nm]")].map((n) => n.title.split(". ")[0])));
+    const moved = async (mutate) => {
+      const map = world(), { page } = await open(browser, { view: "coverage", map, mutate });
+      await page.clock.runFor(3000);
+      await page.locator("#kKeys .lx-tb .lx-tr").nth(4).hover();
+      map["/api/flows/ops?part=coverage"] = less;
+      await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+      await page.waitForFunction(() => document.getElementById("kKeysMeta").textContent.startsWith("9 of "), null, { timeout: 8000 });
+      await page.clock.runFor(1000);
+      const seen = await keysIn(page);
+      await page.close();
+      const fresh = world();
+      fresh["/api/flows/ops?part=coverage"] = less;
+      const again = await open(browser, { view: "coverage", map: fresh, mutate });
+      await again.page.clock.runFor(1000);
+      const want = await keysIn(again.page);
+      await again.page.close();
+      return { seen, want };
+    };
+    const right = await moved(null), both = right.seen.flat();
+    ok(right.seen[1].length > 0 && right.seen[0][0] === "board:long", "the new read moved a payload from the second column to the first: " + JSON.stringify(right.seen));
+    eq(right.seen, right.want, "A LIST IN TWO COLUMNS FOLLOWS A NEW READ WITH THE POINTER ON IT, as a page just opened does");
+    eq(both.length, new Set(both).size, "and no payload stands in both columns");
+    const wrong = await moved((t, f) => (f === "flows-status-coverage.js" ? t.replace("hold: () => !two,", "") : t));
+    ok(JSON.stringify(wrong.seen) !== JSON.stringify(wrong.want), "PLANTED WRONG BUILD, two columns that each hold their own rows, fails the new read");
+  }
+
+  {
+    const near = { body: opsFor({ coverage: COVERAGE_ROWS.map((r) => (r.id === "regime" ? { ...r, bytes: 128000 } : r)) }, { part: "coverage" }) };
+    const held = async (mutate) => {
+      const map = world(), { page } = await open(browser, { map, mutate });
+      const names = () => page.evaluate(() => [...document.querySelectorAll("#swHost .lx-tb [data-k=nm]")].map((n) => n.textContent));
+      await page.clock.runFor(3000);
+      await page.locator("#swHost .lx-tb .lx-tr").nth(2).hover();
+      await page.clock.runFor(3000);
+      const before = await names(), stamp = await text(page, "#stEngAsof");
+      map["/api/flows/ops?part=coverage"] = near;
+      await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+      await page.waitForFunction((was) => document.getElementById("stEngAsof").innerText !== was, stamp, { timeout: 8000 });
+      await page.clock.runFor(1000);
+      const seen = { before, after: await names(), foot: await text(page, "#swMore") };
+      await page.close();
+      return seen;
+    };
+    const right = await held(null);
+    eq(right.after, right.before, "THE POINTER HOLDS THE ORDER OF WORRY while a new read comes");
+    eq(right.foot, "+20 more, each under 98% of its limit", "and its foot counts what it does not show, the measure that neared its limit among them");
+    const wrong = await held((t, f) => (f === "flows-status-worry.js" ? t.replace("const seen = new Set(list.painted.map((m) => m.id)), rest = all.filter((m) => !seen.has(m.id));", "const rest = all.slice(list.painted.length);") : t));
+    ok(wrong.foot !== right.foot, "PLANTED WRONG BUILD, the measures left out counted by position, quotes one it shows: " + wrong.foot);
+  }
+
+  {
+    const mix = Array.from({ length: 6 }, (_, i) => ({ op: "op-" + i, n: 900 - i, bad: 1 }));
+    const added = [{ op: "op-6", n: 700, bad: 0 }, { op: "op-7", n: 600, bad: 0 }];
+    const fails = Array.from({ length: 9 }, (_, i) => ({ op: "lost-" + i, n: 90, bad: 9 - i, codes: { 503: 1 } }));
+    const night = (ops) => ({ body: { ...META, vendor: { ...META.vendor, mix: ops, fails } } });
+    const held = async (mutate) => {
+      const map = world();
+      map["/api/flows/meta"] = night(mix);
+      const { page } = await open(browser, { view: "capacity", map, mutate });
+      const seen = async () => ({ rows: await page.evaluate(() => [...document.querySelectorAll("#cOps .lx-tb > *")].map((n) => (n.classList.contains("lx-band") ? "band: " + n.querySelector("b").textContent : n.querySelector("[data-k=nm]").textContent))), foot: await text(page, "#cOpsMore") });
+      await page.clock.runFor(3000);
+      await page.locator("#cOps .lx-tb > *").last().hover();
+      const before = await seen(), stamp = await text(page, "#stMixAsof");
+      map["/api/flows/meta"] = night([...mix].reverse().concat(added));
+      await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+      await page.waitForFunction((was) => document.getElementById("stMixAsof").innerText !== was, stamp, { timeout: 8000 });
+      await page.clock.runFor(1000);
+      const after = await seen();
+      await page.close();
+      return { before, after };
+    };
+    const right = await held(null);
+    eq([right.before.rows.length, ...right.before.rows.slice(-2), right.before.foot], [9, "band: Not answered", "Lost 0", "+8 operations"], "the list of operations is cut one row under its band");
+    eq(right.after.rows, right.before.rows, "the pointer holds the night's operations while a new read reorders them and adds two above it");
+    eq(right.after.foot, "+10 operations", "AND THE CAPACITY FOOT COUNTS WHAT IS NOT SHOWN: 18 operations, 8 of them on screen");
+    const wrong = await held(onceIn("flows-status-capacity.js", "fit() { const seen = new Set(t.painted.map((r) => r.id)), n = all.filter", "fit(shown) { const seen = new Set(all.slice(0, shown).map((r) => r.id)), n = all.filter"));
+    eq(wrong.after.foot, "+9 operations", "PLANTED WRONG BUILD, the operations left out counted by position, is one short on a held list");
+  }
+
+  {
+    const COVER = "/api/flows/ops?part=coverage";
+    const less = () => {
+      const body = opsFor({ coverage: COVERAGE_ROWS.filter((r) => r.id !== "board:long") }, { part: "coverage" });
+      body.coverage.keys = body.coverage.keys.filter((k) => k.key !== "pulse");
+      return { body };
+    };
+    const columns = (page) => page.evaluate(() => ["kKeys", "kRest"].map((id) => [...document.querySelectorAll("#" + id + " .lx-tb .lx-tr")].filter((n) => n.getClientRects().length).map((n) => (n.dataset.gone ? "struck " : "") + n.querySelector("[data-k=nm]").title.split(". ")[0])));
+    const laid = async (page, two) => {
+      for (let i = 0; i < 60; i++) {
+        await page.clock.runFor(20);
+        if (await page.evaluate((want) => document.getElementById("kKeysCard").hasAttribute("data-two") === want && document.querySelectorAll("#kKeys .lx-tb .lx-tr").length > 5, two)) return;
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      assert.fail("the payloads were never laid in " + (two ? "two columns" : "one column"));
+    };
+    const pointedRead = async (page, map) => {
+      await page.locator("#kKeys .lx-tb .lx-tr").nth(4).hover();
+      map[COVER] = less();
+      await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+      await page.waitForFunction(() => document.getElementById("kKeysMeta").textContent.includes(" of 32 "), null, { timeout: 8000 });
+      await page.clock.runFor(100);
+    };
+    const head = (cols) => [cols[0][0], cols.flat().filter((k) => /^struck |pulse$/.test(k))];
+    const narrowed = async (mutate) => {
+      const map = world(), { page } = await open(browser, { view: "coverage", map, mutate, pause: true });
+      await laid(page, true);
+      await page.clock.runFor(3000);
+      await page.setViewportSize({ width: 820, height: 1180 });
+      await laid(page, false);
+      await pointedRead(page, map);
+      const seen = head(await columns(page));
+      await page.close();
+      return seen;
+    };
+    eq(await narrowed(null), ["board:long", []], "TWO COLUMNS TURNED INTO ONE START OVER: a read that lands at once is not held to the order or the rows of before");
+    const wrong = await narrowed(onceIn("flows-status-coverage.js", "if (wide !== two) { two = wide; for (const t of tables) t.release(); }", "if (wide !== two) { two = wide; }"));
+    ok(wrong[0] !== "board:long" && wrong[1].includes("struck pulse"), "PLANTED WRONG BUILD, columns that switch without letting go of their rows, holds and strikes what the switch should drop: " + JSON.stringify(wrong));
+
+    const map = world(), { page } = await open(browser, { view: "coverage", map, width: 820, height: 1180, pause: true });
+    await laid(page, false);
+    await page.clock.runFor(3000);
+    await pointedRead(page, map);
+    const one = head(await columns(page));
+    ok(one[0] !== "board:long" && String(one[1]) === "struck pulse", "one column holds its order under the pointer and strikes the key that left: " + JSON.stringify(one));
+    await page.setViewportSize({ width: 1440, height: 820 });
+    await laid(page, true);
+    eq(head(await columns(page)), ["board:long", []], "AND TWO COLUMNS DROP BOTH: the new order, and no struck row");
     await page.close();
   }
 
@@ -1085,7 +1223,7 @@ try {
     ok(honest(clean), "A LIST THAT DOES NOT FIT ITS PANE LEAVES ROWS OUT AND SAYS HOW MANY, the band's own line not counted among them: " + JSON.stringify(clean));
     for (const [name, mutate] of [
       ["the rows left out are not counted", (t, f) => (f === "flows-status-capacity.js" ? t.replace("foot.hidden = n === 0;", "foot.hidden = true;") : t)],
-      ["a band is counted as a limit", (t, f) => (f === "flows-status-capacity.js" ? t.replace("all.slice(shown).filter((r) => r.band === undefined).length", "all.length - shown") : t)],
+      ["a band is counted as a limit", (t, f) => (f === "flows-status-capacity.js" ? t.replace("r.band === undefined && !seen.has(r.id)", "!seen.has(r.id)") : t)],
       ["the list is as tall as its rows", (t, f) => (f === "flows-lux-own.css" ? t.replace(".sw-list { min-height: 0; }", ".sw-list { min-height: 420px; }") : t)],
     ]) ok(!honest(await cutOf(mutate)), "PLANTED WRONG BUILD, " + name + ", is caught by the screen checks");
     const mutants = [

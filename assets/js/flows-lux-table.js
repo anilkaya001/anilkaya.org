@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const GAP = 12, TIGHT = 8, SMALL = 320, ROOM = 36, HOLD_MS = 2500, FLASH_MS = 1000, STILL_MS = 2000, MOVE_MS = 320, EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
+  const GAP = 12, TIGHT = 8, SMALL = 320, ROOM = 36, HOLD_MS = 2500, ASK_MS = 1500, FLASH_MS = 1000, STILL_MS = 2000, MOVE_MS = 320, EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const known = (v) => typeof v === "number" && Number.isFinite(v);
 
@@ -27,6 +27,15 @@
   const rowsThatFit = (height, head, row, n) => clamp(Math.floor((height - head + 1) / row), 1, Math.max(1, n));
   const rowHeight = (height, head, n, lo, hi) => (n > 0 ? clamp(Math.floor((height - head) / Math.max(1, Math.min(n, Math.floor((height - head + 1) / lo)))), lo, hi) : lo);
 
+  function grouped(list, key) {
+    let group = null;
+    return list.map((r) => {
+      const k = key(r);
+      if (r.band !== undefined) { group = k; return k; }
+      return group === null ? k : group + "\u0000" + k;
+    });
+  }
+
   function sortRows(rows, get, first) {
     const up = first === "asc" ? 1 : -1, tag = rows.map((r, i) => [r, get(r), i]);
     const none = (v) => v === null || v === undefined || (typeof v === "number" && !Number.isFinite(v));
@@ -39,10 +48,23 @@
     return tag.map((t) => t[0]);
   }
 
-  function keepOrder(rows, was) {
-    let after = -1, i = 0;
-    return rows.map((r) => { const at = was(r); if (at === undefined) return [after, ++i, r]; after = at; i = 0; return [at, 0, r]; }).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((q) => q[2]);
+  function holdOrder(held, keys, stays, read, opens = () => false) {
+    const have = new Set(keys), out = held.filter((k) => have.has(k) || stays(k)), put = new Set(out);
+    const at = read >= 0 ? out.indexOf(held[read]) : -1, floor = at >= 0 ? at : out.length - 1;
+    let last = -1;
+    for (const k of keys) {
+      if (put.has(k)) { last = out.indexOf(k); continue; }
+      let to = last + 1;
+      if (opens(k)) while (to < out.length && !opens(out[to])) to++;
+      if (to <= floor) continue;
+      out.splice(to, 0, k);
+      last = to;
+      put.add(k);
+    }
+    return out;
   }
+
+  const numbered = () => { const seen = new Map(); return (text) => { const n = seen.get(text) || 0; seen.set(text, n + 1); return text + "#" + n; }; };
 
   function impliedDay(w, v, im, lim = 2) {
     if (!known(v) || !known(im) || im <= 0) return null;
@@ -73,7 +95,7 @@
     return n;
   }
 
-  const pure = Object.freeze({ fitColumns, rowsThatFit, rowHeight, sortRows, keepOrder, impliedDay, impliedPast, rangeMark, plainName });
+  const pure = Object.freeze({ fitColumns, rowsThatFit, rowHeight, sortRows, holdOrder, grouped, numbered, impliedDay, impliedPast, rangeMark, plainName });
   if (typeof document === "undefined") { globalThis.__LuxTableTest = pure; return; }
 
   const UI = window.FlowsUI, L = UI && UI.lux;
@@ -81,6 +103,22 @@
   const { h, s, F, isNum, DASH, fmtSigned } = UI;
   const { smooth, runs, halo, unpack, toneOf, hue, hot, f1 } = L;
   const COARSE = matchMedia("(pointer: coarse)"), CALM = matchMedia("(prefers-reduced-motion: reduce)");
+  const LEFT = "Left the list; held while you read", SHIFTED = "Left this group; held while you read";
+  const BARE = /^(?:Shift|Control|Alt|Meta|CapsLock)$/, VIEW = /^(?:Escape|\[|\]|\/)$/, WORK = /^(?:Enter| |Arrow(?:Up|Down|Left|Right)|Home|End|Delete|Backspace)$/, PRESS = "a, button, input, select, textarea, label, summary";
+  let acted = { at: -Infinity, node: null, key: null }, keyed = false;
+  function act(e) {
+    if (!e.isTrusted || (e.type === "click" && (e.ctrlKey || e.metaKey || e.shiftKey))) return;
+    let key = null;
+    if (e.type === "keydown") {
+      key = e.key;
+      const mod = e.ctrlKey || e.metaKey || e.altKey;
+      if (!mod && !BARE.test(key)) keyed = true;
+      if (!VIEW.test(key) && (mod || !WORK.test(key) || e.target === document.body)) return;
+    }
+    acted = { at: performance.now(), node: e.target, key, left: e.target instanceof Element && e.target.closest(".lx-tr[data-gone]") !== null };
+  }
+  for (const type of ["click", "input", "keydown", "popstate"]) addEventListener(type, act, true);
+  for (const type of ["pointerdown", "pointermove"]) addEventListener(type, (e) => { if (e.isTrusted && (type === "pointerdown" || e.pointerType === "mouse")) keyed = false; }, { capture: true, passive: true });
 
   function attr(node, name, value) {
     const v = value === null || value === undefined || value === "" ? null : String(value);
@@ -111,14 +149,24 @@
     const body = h("div", { class: "lx-tb", role: "rowgroup" }), head = h("div", { class: "lx-tr lx-th", role: "row" });
     const root = h("div", { class: "lx-table", role: "table", "aria-label": o.label || null }, h("div", { class: "lx-tg", role: "rowgroup" }, head), body);
     host.append(root);
-    const made = new Map(), order = { key: o.sort || null, first: o.first || null };
-    let rows = [], cols = [], sig = "", said = "", raf = 0, shown = 0, held = null, over = false, born = null, filled = false;
-    const still = () => born !== null && performance.now() - born > HOLD_MS && (over || Boolean(body.querySelector(":focus-visible")));
+    const made = new Map(), order = { key: o.sort || null, first: o.first || null }, since = o.note || h("span", { class: "lx-since", "aria-live": "polite" });
+    let rows = [], every = null, cols = [], sig = "", said = "", raf = 0, painted = [], last = null, held = null, over = false, born = null, sized = null, lost = null, idle = null, waiting = 0, limit = null, freed = -Infinity;
+    const may = () => (typeof o.hold === "function" ? o.hold() : o.hold) !== false;
+    const still = () => may() && born !== null && performance.now() - born > HOLD_MS && (over || (keyed && Boolean(body.querySelector(":focus-visible"))));
+    const gone = (m) => Boolean(lost && lost.has(m.id));
+
+    function asked() {
+      const t = acted.node instanceof Element ? acted.node : null;
+      if (performance.now() - freed < ASK_MS) return true;
+      if (performance.now() - acted.at >= ASK_MS) return false;
+      if (!t || !body.contains(t) || (acted.key !== null && VIEW.test(acted.key))) return true;
+      return acted.key === null && !acted.left && t.closest(PRESS) !== null;
+    }
 
     const heads = () => cols.map((c) => {
       const cls = "lx-tc" + (c.l ? " is-l" : ""), sorts = o.sorts && c.by;
       const mark = sorts && order.key === c.k ? (order.first === "asc" ? "ascending" : "descending") : null;
-      return h("span", { class: cls, role: "columnheader", "data-k": c.k, "aria-sort": mark, title: c.said || null },
+      return h("span", { class: cls, role: "columnheader", "data-k": c.k, "aria-sort": mark, "aria-label": c.t || null, title: c.said || null },
         sorts ? h("button", { type: "button", class: "lx-ts", onclick: () => press(c) }, c.t) : c.t);
     });
 
@@ -134,11 +182,30 @@
       if (o.sorted) o.sorted(order.key, order.first);
     }
 
-    function inOrder() {
+    function sorted() {
       const c = order.key && cols.concat(o.cols).find((x) => x && x.k === order.key && x.by);
-      const now = c ? sortRows(rows, c.by, order.first || c.first || "desc") : rows, at = held && still() ? new Map(held.map((k, i) => [k, i])) : null;
-      if (!at || now.filter((r) => at.has(o.key(r))).length * 2 < now.length) { held = now.map(o.key); return now; }
-      return keepOrder(now, (r) => at.get(o.key(r)));
+      return c ? sortRows(rows, c.by, order.first || c.first || "desc") : rows;
+    }
+
+    function reading() {
+      let at = -1;
+      [...body.children].forEach((el, i) => { if (el.matches(":hover") || (keyed && el.querySelector(":focus-visible"))) at = i; });
+      return at;
+    }
+
+    function inOrder() {
+      const now = sorted(), keys = grouped(now, o.key), hold = held && still(), at = new Map(now.map((r, i) => [keys[i], r])), more = new Map();
+      if (hold && every) grouped(every, o.key).forEach((k, i) => { if (!at.has(k)) more.set(k, every[i]); });
+      const has = (k) => at.has(k) || more.has(k), same = hold ? held.filter(has).length : 0;
+      if (!hold || !same || same * 2 < held.length - (lost ? lost.size : 0)) { held = keys; lost = null; idle = null; waiting = 0; return [now, keys, null]; }
+      const row = (k) => at.get(k) || more.get(k) || made.get(k).r;
+      held = holdOrder(held, keys, (k) => at.has(k) || made.has(k), reading(), (k) => row(k).band !== undefined);
+      const seq = held.map(row);
+      const have = new Set(seq.map(o.key)), there = new Set(now.concat(every || []).map(o.key));
+      lost = new Map(held.filter((k) => !has(k)).map((k) => [k, there.has(o.key(made.get(k).r)) ? SHIFTED : LEFT]));
+      idle = new Set(held.filter((k) => more.has(k)));
+      waiting = now.filter((r) => r.band === undefined && !have.has(o.key(r))).length;
+      return [seq, held, new Map(keys.map((k, i) => [k, i]))];
     }
 
     function build(r) {
@@ -149,19 +216,21 @@
       const cells = cols.map((c) => h("span", { class: "lx-tc" + (c.l ? " is-l" : ""), role: "cell", "data-k": c.k }));
       const el = h("div", { class: "lx-tr", role: "row" }, cells), m = { el, cells, r };
       const lead = cells[Math.max(0, cols.findIndex((c) => c.lead))];
+      if (lead) lead.dataset.lead = "";
       const to = o.href ? o.href(r) : null;
       if (to || o.pick) {
         const go = h(to ? "a" : "button", { class: "lx-go", href: to, type: to ? null : "button" });
-        if (o.pick) go.addEventListener("click", (e) => { if (o.pick(m.r, e) === true) e.preventDefault(); });
+        if (o.pick) go.addEventListener("click", (e) => { if ((to || !gone(m)) && o.pick(m.r, e) === true) e.preventDefault(); });
         go.addEventListener("keydown", (e) => step(e, go));
         lead.append(go);
         m.go = go;
       }
       if (o.peek) {
-        el.addEventListener("pointerenter", () => o.peek(m.r, el));
-        el.addEventListener("pointerleave", () => o.peek(null, el));
-        el.addEventListener("focusin", () => o.peek(m.r, el));
-        el.addEventListener("focusout", () => o.peek(null, el));
+        const show = () => o.peek(gone(m) ? null : m.r, el), off = () => o.peek(null, el);
+        el.addEventListener("pointerenter", show);
+        el.addEventListener("pointerleave", off);
+        el.addEventListener("focusin", show);
+        el.addEventListener("focusout", off);
       }
       return m;
     }
@@ -186,17 +255,17 @@
       }
     }
 
-    function places(list) {
+    function places(want) {
       if (CALM.matches || !made.size) return null;
-      const at = new Map(list.map(o.key).filter((k) => made.has(k)).map((k, i) => [made.get(k).el, i]));
-      let last = -1;
-      for (const el of body.children) if (at.has(el)) { if (at.get(el) < last) return new Map([...made].map(([k, m]) => [k, m.el.offsetTop])); last = at.get(el); }
-      return null;
+      const at = new Map(want.filter((k) => made.has(k)).map((k, i) => [made.get(k).el, i]));
+      let last = -1, moved = at.size !== want.length || at.size !== made.size;
+      for (const el of body.children) if (at.has(el)) { if (at.get(el) < last) moved = true; last = at.get(el); }
+      return moved ? new Map([...made].map(([k, m]) => [k, m.el.offsetTop])) : null;
     }
 
-    function glide(list, from, reach) {
-      for (const r of list) {
-        const m = made.get(o.key(r)), was = from.get(o.key(r));
+    function glide(want, from, reach) {
+      for (const k of want) {
+        const m = made.get(k), was = from.get(k);
         if (was === undefined) continue;
         const d = Math.max(-reach, Math.min(reach, was - m.el.offsetTop));
         if (d) m.el.animate([{ translate: "0 " + d + "px" }, { translate: "0 0" }], { duration: MOVE_MS, easing: EASE });
@@ -204,41 +273,62 @@
     }
 
     function paint() {
-      const W = root.clientWidth, H = host.clientHeight;
-      if (!W) return;
+      const W = root.clientWidth;
+      if (!W) { last = null; return; }
       const coarse = COARSE.matches, tight = W < SMALL, next = fitColumns(typeof o.cols === "function" ? o.cols(W, coarse) : o.cols, W, tight ? TIGHT : GAP);
       root.classList.toggle("is-tight", tight);
       const key = next.map((c) => c.k + ":" + (c.w || c.min) + ":" + (c.t || "")).join("|"), mark = key + (order.key || "") + (order.first || "");
-      if (key !== sig) {
+      const fresh = key !== sig;
+      if (fresh) {
         sig = key;
         cols = next;
         root.style.setProperty("--cols", cols.map((c) => c.w || c.min + "px").join(" "));
+      }
+      if (mark !== said) {
+        said = mark;
+        head.replaceChildren(...heads());
+        if (!o.note) head.children[Math.max(0, cols.findIndex((c) => c.lead))].append(since);
+      }
+      const [seq, ids, place] = inOrder(), hh = head.offsetHeight, cut = Math.min(o.most || Infinity, limit || Infinity);
+      last = seq;
+      if (o.count) o.count(Math.min(cut, seq.length));
+      const H = host.clientHeight, fill = rows.length && !coarse ? o.fill : null, view = innerWidth + "x" + innerHeight;
+      if (fill) {
+        if (!(lost && sized === view)) {
+          root.style.setProperty("--lx-row", rowHeight(H - (o.spare || 0), hh, Math.min(seq.length, cut), fill[0], fill[1]) + "px");
+          sized = view;
+        }
+      } else if (sized !== null) {
+        root.style.removeProperty("--lx-row");
+        sized = null;
+      }
+      const rh = parseFloat(getComputedStyle(root).getPropertyValue("--lx-row")) || 26;
+      let n = Math.min(cut, o.scroll ? seq.length : rowsThatFit(H, hh, rh, seq.length));
+      while (n > 1 && n < seq.length && seq[n - 1].band !== undefined) n--;
+      const list = seq.slice(0, n), shown = ids.slice(0, n);
+      const wide = new Map([...head.children].map((c) => [c.dataset.k, c.clientWidth]));
+      if (fresh) {
         for (const m of made.values()) m.el.remove();
         made.clear();
       }
-      if (mark !== said) { said = mark; head.replaceChildren(...heads()); }
-      const sorted = inOrder(), hh = head.offsetHeight;
-      const fill = rows.length && !coarse ? o.fill : null;
-      if (fill) root.style.setProperty("--lx-row", rowHeight(H - (o.spare || 0), hh, Math.min(rows.length, o.most || rows.length), fill[0], fill[1]) + "px");
-      else if (filled) root.style.removeProperty("--lx-row");
-      filled = !!fill;
-      const rh = parseFloat(getComputedStyle(root).getPropertyValue("--lx-row")) || 26;
-      let n = Math.min(o.most || Infinity, o.scroll ? sorted.length : rowsThatFit(H, hh, rh, sorted.length));
-      while (n > 1 && n < sorted.length && sorted[n - 1].band !== undefined) n--;
-      const list = sorted.slice(0, n);
-      const wide = new Map([...head.children].map((c) => [c.dataset.k, c.clientWidth]));
-      const keep = new Set(list.map(o.key)), from = places(list);
+      const keep = new Set(shown), from = places(shown);
       for (const [k, m] of made) if (!keep.has(k)) { m.el.remove(); made.delete(k); }
       list.forEach((r, i) => {
-        const k = o.key(r);
+        const k = shown[i];
         let m = made.get(k);
         if (!m) made.set(k, m = build(r));
+        m.id = k;
         m.r = r;
         if (m.cells) {
-          cols.forEach((c, j) => c.f(m.cells[j], r, { i, w: wide.get(c.k) || 0, h: rh, coarse }));
+          const reason = (lost && lost.get(k)) || null, at = place ? place.get(k) : i;
+          cols.forEach((c, j) => c.f(m.cells[j], r, { i: reason || at === undefined ? -1 : at, above: i ? list[i - 1] : null, w: wide.get(c.k) || 0, h: rh, coarse }));
           if (m.go && o.said) attr(m.go, "aria-label", o.said(r));
           if (o.on) attr(m.el, "data-on", o.on(r) ? "1" : null);
           if (o.mark) o.mark(m.el, r, i);
+          attr(m.el, "data-gone", reason ? "1" : null);
+          attr(m.el, "aria-description", reason);
+          if (reason !== (m.reason || null)) { attr(m.el, "title", reason); m.reason = reason; }
+          if (m.go && m.go.tagName === "BUTTON") attr(m.go, "aria-disabled", reason ? "true" : null);
         } else {
           put(m.el.firstChild.firstChild, r.band);
           put(m.el.firstChild.lastChild, r.note || "\u2060");
@@ -246,11 +336,17 @@
         if (body.children[i] !== m.el) body.insertBefore(m.el, body.children[i] || null);
       });
       settle([...body.querySelectorAll(".lx-tf")], () => wide.get("t") || 0);
-      if (from) glide(list, from, H);
+      if (from) glide(shown, from, H);
       rove();
-      shown = list.length;
-      if (born === null && shown) born = performance.now();
-      if (o.fit) o.fit(shown, sorted.length);
+      painted = lost ? list.filter((r, i) => !lost.has(shown[i]) && !idle.has(shown[i])) : list;
+      const word = waiting ? F.int(waiting) + " new" : "";
+      if (since.textContent !== word) since.textContent = word;
+      if (!o.note && since.parentNode) {
+        since.parentNode.classList.remove("is-cramped");
+        if (word && since.scrollWidth > since.clientWidth) since.parentNode.classList.add("is-cramped");
+      }
+      if (born === null && painted.length) born = performance.now();
+      if (o.fit) o.fit(painted.length, rows.length);
     }
 
     const ask = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; paint(); }); };
@@ -266,8 +362,14 @@
     body.addEventListener("focusout", ask);
     body.addEventListener("focusin", (e) => { const row = e.target instanceof Element ? e.target.closest(".lx-tr") : null; if (row && row.parentNode === body) rove(row); });
     return Object.freeze({
-      root, set(next) { rows = Array.isArray(next) ? next : []; paint(); }, paint, ask,
-      get shown() { return shown; }, get rows() { return inOrder(); }, order: () => ({ ...order }),
+      root, set(next, how = {}) {
+        if (asked()) held = null;
+        rows = Array.isArray(next) ? next : [];
+        every = Array.isArray(how.all) ? how.all : null;
+        limit = how.cap > 0 ? how.cap : null;
+        paint();
+      }, release() { held = null; freed = performance.now(); }, paint, ask,
+      get shown() { return painted.length; }, get painted() { return painted; }, get rows() { return last || sorted(); }, get live() { return sorted(); }, order: () => ({ ...order }),
       sortBy(k, first) { order.key = k; order.first = first || null; held = null; paint(); },
     });
   }
@@ -330,7 +432,7 @@
   }
 
   const cell = {
-    rank: () => ({ k: "i", t: "", min: 18, w: "18px", f: (n, r, c) => put(n, String(r.r || c.i + 1)) }),
+    rank: () => ({ k: "i", t: "", min: 18, w: "18px", f: (n, r, c) => put(n, c.i < 0 ? null : String(r.r || c.i + 1)) }),
     name: (o = {}) => ({ k: "t", t: "Name", l: true, lead: true, min: o.min || 64, w: `minmax(${o.min || 64}px, ${o.fr || 1}fr)`, by: (r) => r.t, first: "asc", f: (n, r, c) => name(n, r, c, o) }),
     price: (get = (r) => r.px, o = {}) => ({ k: "px", t: "Last", min: 56, by: (r) => isNum(get(r)), ...o, f: (n, r) => put(n, get(r) === null ? null : F.px(get(r), 2)) }),
     day: (get = (r) => r.chg, o = {}) => ({ k: "chg", t: "Day", min: 54, by: (r) => isNum(get(r)), ...o, f: (n, r) => { const v = isNum(get(r)); put(n, v === null ? null : F.pct(v, 2, true), toneOf(v)); } }),
@@ -343,8 +445,8 @@
       f(n, r, c) {
         const d = get(r) || {}, vs = (d.values || (d.packed ? unpack(d.packed) : [])).map(isNum), known = vs.filter((v) => v !== null);
         const key = [c.w, c.h, d.packed || vs.join(), d.ref, d.tone].join("|");
-        if (known.length < 2) { n.lxK = null; n.replaceChildren(); put(n, null); why(n, o.none || "No closes for this name"); return; }
-        if (n.lxV === DASH) { n.textContent = ""; n.lxV = undefined; }
+        if (known.length < 2) { n.lxK = null; put(n, null); why(n, o.none || "No closes for this name"); return; }
+        if (n.lxV === DASH) { n.textContent = ""; n.lxV = undefined; why(n, null); }
         box(n, c.w, c.h, key, (svg) => {
           const all = known.concat(isNum(d.ref) === null ? [] : [d.ref]), lo = Math.min(...all), hi = Math.max(...all), span = hi - lo || 1;
           const X = (i) => 1 + i / (vs.length - 1) * (c.w - 8), Y = (v) => 5 + (hi - v) / span * (c.h - 10), parts = runs(vs.map((v, i) => (v === null ? null : [X(i), Y(v)]))), last = parts[parts.length - 1], e = last[last.length - 1], path = parts.filter((r) => r.length > 1).map(smooth).join("");

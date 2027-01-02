@@ -142,7 +142,7 @@
       list = tableOf(host, (shown) => { const rest = S.P.rows.length - shown; B.hang($("plTr"), all); all.hidden = rest <= 0 && B.flow(); all.textContent = rest > 0 ? "+" + rest + " more" : "All"; for (const [i, el] of [...host.querySelectorAll(".lx-tb > .lx-tr")].entries()) { const go = el.querySelector(".lx-go"), m = go && /[?&]t=([^&]+)/.exec(go.getAttribute("href")); el.plT = m ? decodeURIComponent(m[1]) : String(i); } });
       hover(host);
     }
-    list.set(B.flow() ? P.rows.slice(0, FIRST) : P.rows);
+    list.set(P.rows, { cap: B.flow() ? FIRST : null });
     B.rest($("plTrM"), B.flow() ? "bright when filed" : "dim when traded, bright when filed" + (known(P.delay) ? MID + "shaded: the last " + F.px(P.delay, 0) + " days, mostly unfiled" : ""));
   }
 
@@ -200,7 +200,7 @@
         plot.setAttribute("role", "img");
         plot.setAttribute("aria-label", rowSaid(r) + ". Its closes over the window, with each trade from the day it was made to the day it was filed.");
         L.stage(plot, drawOne(r));
-        const xs = r.x.map((x, i) => Object.assign(x.slice(), { plI: i }));
+        const id = T.numbered(), xs = r.x.map((x) => Object.assign(x.slice(), { plI: id(x.join("|")) }));
         rows.hidden = !xs.length;
         table.set(xs);
         read.plCut = r.cut;
@@ -245,7 +245,7 @@
     { k: "g", t: "Days", min: 32, f: (n, r) => put(n, known(r.lag) ? F.int(r.lag) : null) },
   ]);
   function paintNew() {
-    const P = S.P, host = $("plNewB"), rows = P.newest.filter((r) => r.side !== null).map((r, i) => ({ ...r, key: i + r.t }));
+    const P = S.P, host = $("plNewB"), id = T.numbered(), rows = P.newest.filter((r) => r.side !== null).map((r) => ({ ...r, key: id([r.t, r.side, r.lo, r.hi, r.txn, r.filed, r.who, r.ch].join("|")) }));
     if (!rows.length) { fresh = null; return B.absent(host, "None of the newest filings names a stock."); }
     B.present(host);
     newest = rows;

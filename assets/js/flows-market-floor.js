@@ -599,18 +599,20 @@
     const seatsOf = () => ((side.clientWidth >= 420 || side.offsetLeft > plot.offsetLeft) && side.clientHeight > 200 && plot.clientHeight > 240 ? Math.floor((side.clientHeight - 26) / 25) : 0);
     function build() {
       top = Math.max(1e-9, ...model3.tiles.map((t) => t.share || 0));
-      const of = (t) => valueOf(t, S.measure), out = [];
+      const of = (t) => valueOf(t, S.measure), out = [], all = [];
       const list = model3.tiles.filter((t) => isNum(of(t))).sort((a, b) => Math.abs(of(b)) - Math.abs(of(a))), own = (t, who) => who.length && !(who.length === 1 && who[0].t === t.label);
       let left = S.sel || S.chose || model3.basis === "session" ? 0 : (seats = seatsOf()) - list.length;
       for (const t of list) {
         const net = netOf(t), prem = valueOf(t, "premium"), who = names(t), b = boundsOf(t);
         const was = past && past.get(t.id);
-        out.push({ id: t.id, t, label: t.group === "etf" ? t.label : fullOf(t), small: t.group === "etf" || t.group === "index" ? t.sub : t.group === "rest" ? "only a total" : "", rest: t.group === "rest", was: was && isNum(was.share) ? was.share : null, prem, vol: valueOf(t, "volume"), share: t.share, rel: t.share === null ? null : t.share / top, net, lean: isNum(net) && prem > 0 ? net / prem : null, b, who: who.length === 1 && who[0].t === t.label ? "" : who.map((x) => x.t).join("  "), why: whyNull(t, "lean") });
-        const shown = !own(t, who) ? [] : S.sel === t.id ? who : left > 1 ? who.slice(0, left) : [];
+        const row = { id: t.id, t, label: t.group === "etf" ? t.label : fullOf(t), small: t.group === "etf" || t.group === "index" ? t.sub : t.group === "rest" ? "only a total" : "", rest: t.group === "rest", was: was && isNum(was.share) ? was.share : null, prem, vol: valueOf(t, "volume"), share: t.share, rel: t.share === null ? null : t.share / top, net, lean: isNum(net) && prem > 0 ? net / prem : null, b, who: who.length === 1 && who[0].t === t.label ? "" : who.map((x) => x.t).join("  "), why: whyNull(t, "lean") };
+        const kids = (own(t, who) ? who : []).map((x) => ({ id: t.id + "/" + x.t, child: x.t, prem: x.prem, vol: null, share: x.prem / model3.total, rel: x.prem / model3.total / top, net: x.net, lean: isNum(x.net) && x.prem > 0 ? x.net / x.prem : null, b: leanBounds(x.net, x.prem, x.sided), who: "" }));
+        const shown = S.sel === t.id ? kids : left > 1 ? kids.slice(0, left) : [];
         if (S.sel !== t.id) left -= shown.length;
-        for (const x of shown) { const nb = leanBounds(x.net, x.prem, x.sided); out.push({ id: t.id + "/" + x.t, child: x.t, prem: x.prem, vol: null, share: x.prem / model3.total, rel: x.prem / model3.total / top, net: x.net, lean: isNum(x.net) && x.prem > 0 ? x.net / x.prem : null, b: nb, who: "" }); }
+        out.push(row, ...shown);
+        all.push(row, ...kids);
       }
-      return out;
+      return { rows: out, all };
     }
 
     const label = (n, r, c) => {
@@ -659,7 +661,8 @@
       kit.read("Floor", [h("b", { class: "mk-rd-t" }, fullOf(t)), isNum(prem) ? kit.pair("premium", F.money(prem)) : h("span", { class: "mk-rd" }, whyNull(t, S.measure)), t.share === null ? null : kit.pair("share", F.pct(t.share, 1)), isNum(net) ? kit.pair("net lean", moneyS(net), base.toneOf(net)) : null, isNum(vol) ? kit.pair("contracts", F.num(vol)) : null]);
     }
 
-    function refresh() { table.set(build()); draw(); note(); }
+    function relist() { const b = build(); table.set(b.rows, b.all); }
+    function refresh() { relist(); draw(); note(); }
 
     bases = kit.seg("Floor", "Which premium", BASES.map((b) => b.label), (i) => { S.basis = BASES[i].id; S.picked = true; remake(); address(); }, 1);
     kit.seg("Floor", "What the heights show", MEASURES.map((q) => q.label), (i) => { S.measure = MEASURES[i].id; SC = null; remake(); });
@@ -697,7 +700,7 @@
       SC = null;
       refresh();
     }
-    if (window.ResizeObserver) new ResizeObserver(() => { if (plot.clientWidth !== W || plot.clientHeight !== H) draw(); if (model3 && model3.basis !== "session" && !S.chose && seatsOf() !== seats) table.set(build()); }).observe(plot);
+    if (window.ResizeObserver) new ResizeObserver(() => { if (plot.clientWidth !== W || plot.clientHeight !== H) draw(); if (model3 && model3.basis !== "session" && !S.chose && seatsOf() !== seats) relist(); }).observe(plot);
     kit.need("funds");
     const PARTS = ["alerts", "market", "funds", "universe"];
     let held = 0;

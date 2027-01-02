@@ -142,6 +142,8 @@ async function pageProblems(opts = {}) {
       await w.page.waitForTimeout(300);
       const s = await seen(w.page);
       if (s.rows.length !== mine.length || wrongRows(s.rows, mine) >= 0) bad.push(tag + ": a chosen name does not list its own paths alone");
+      const tall = await w.page.evaluate(() => document.getElementById("pnHost").getBoundingClientRect().height);
+      if (Math.abs(tall - (18 + 28 * mine.length)) > 0.5) bad.push(tag + ": the box of " + mine.length + " paths stands " + tall + " px, not one row for each");
       if (!s.clear || !s.clear.startsWith(T + ", " + money(sum(mine, (p) => p.v)))) bad.push(tag + ": the chip says " + s.clear);
       if (!s.wins || !s.wins[1] || !s.wins[0].endsWith(String(windows))) bad.push(tag + ": its windows are " + JSON.stringify(s.wins) + " of " + windows);
       await w.page.click("#pnClear");
@@ -250,6 +252,7 @@ try {
     ["a flagged name with no stated side is not counted", pageProblems, [[FILE, "names = new Set(S.rows.filter((r) => r && typeof r.t", "names = new Set(S.rows.filter((r) => r && (r.askPrem || r.bidPrem) && typeof r.t"]]],
     ["bearish premium printed with a rise", pageProblems, [[FILE, 'r.tone < 0 ? "\\u25bc " : "")', 'r.tone < 0 ? "\\u25b2 " : "")']]],
     ["a chosen name leaves every path", (f) => pageProblems({ deep: true, files: f }), [[FILE, "own = through(S.ways, S.node, m.layers)", "own = through(S.ways, null, m.layers)"]]],
+    ["the path box is not told its row count", (f) => pageProblems({ deep: true, files: f }), [[FILE, ', count: (n) => at.box.style.setProperty("--n", String(n))', ""]]],
     ["the expiry switch does not reach the list", (f) => pageProblems({ deep: true, files: f }), [[FILE, "if (turned) paint(); else rows();", "rows();"]]],
     ["light that is not the premium", pageProblems, [[BEAM, "v: p.v, w: p.v * k, at:", "v: p.v, w: Math.sqrt(p.v * M.total) * k * 0.4, at:"]]],
     ["labels that cover each other", pageProblems, [[BEAM, 'top: q.c0 - 3 + "px" };', 'top: q.c0 * 0.08 + 40 + "px" };']]],

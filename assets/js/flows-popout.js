@@ -86,7 +86,7 @@
   const table = T ? T.table(at.list, {
     label: "Paths of the flow network", key: (r) => r.key, href: (r) => href(r.t), said: (r) => said(r) + (popped ? ". Shows it in the window that opened this one." : ". Opens its page."), mark: tint, fill: [24, 28], sorts: true,
     pick(r) { if (!popped) return false; choose("n:" + r.t, true); return true; },
-    peek(r) { if (beam) beam.look(r ? "n:" + r.t : null); }, cols: columns,
+    peek(r) { if (beam) beam.look(r ? "n:" + r.t : null); }, cols: columns, count: (n) => at.box.style.setProperty("--n", String(n)),
     fit(shown, total) { const n = total - shown; at.more.hidden = n <= 0; if (n > 0) at.more.textContent = "+" + F.int(n) + (n === 1 ? " more path" : " more paths"); at.count.textContent = total ? F.int(shown) + (shown < total ? " of " + F.int(total) : "") : ""; },
   }) : null;
 
@@ -118,7 +118,6 @@
     const own = through(S.ways, S.node, m.layers), n = S.node === null ? null : m.layers.flat().find((x) => x.id === S.node);
     const who = n && S.node.startsWith("n:") && S.node !== "n:~" ? held(S.rows, S.node.slice(2), F) : [];
     at.box.toggleAttribute("data-own", who.length > 0);
-    at.box.style.setProperty("--n", String(own.length));
     at.box.style.setProperty("--w", String(Math.min(12, who.length)));
     at.wins.hidden = !who.length;
     table.set(own);
