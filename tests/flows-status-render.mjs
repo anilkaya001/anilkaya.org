@@ -1085,7 +1085,7 @@ try {
     ok(honest(clean), "A LIST THAT DOES NOT FIT ITS PANE LEAVES ROWS OUT AND SAYS HOW MANY, the band's own line not counted among them: " + JSON.stringify(clean));
     for (const [name, mutate] of [
       ["the rows left out are not counted", (t, f) => (f === "flows-status-capacity.js" ? t.replace("foot.hidden = n === 0;", "foot.hidden = true;") : t)],
-      ["a band is counted as a limit", (t, f) => (f === "flows-status-capacity.js" ? t.replace("all.slice(shown).filter((r) => r.band === undefined).length", "all.length - shown") : t)],
+      ["a band is counted as a limit", (t, f) => (f === "flows-status-capacity.js" ? t.replace("r.band === undefined && !seen.has(r.id)", "!seen.has(r.id)") : t)],
       ["the list is as tall as its rows", (t, f) => (f === "flows-lux-own.css" ? t.replace(".sw-list { min-height: 0; }", ".sw-list { min-height: 420px; }") : t)],
     ]) ok(!honest(await cutOf(mutate)), "PLANTED WRONG BUILD, " + name + ", is caught by the screen checks");
     const mutants = [
