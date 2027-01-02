@@ -38,6 +38,12 @@ export function politicalWorld(seed = 20261218) {
   return { payload, panels, own, recent, body: trailBody(payload, panels, { late: false }) };
 }
 
+export function laterBody({ payload, panels }, t, climber) {
+  const band = BANDS[3], txn = plus(SESSION, -6), who = "Alma Quillfeather", trade = { side: "buy", amountLow: band[0], amountHigh: band[1], txnDate: txn, filedDate: SESSION, member: who, chamber: "house" };
+  const rows = payload.assets.rows.map((r) => (r.t === climber ? { ...r, buys: r.buys + 40 } : r)), recent = [{ t: "SYR399", side: "buy", lo: band[0], hi: band[1], txnDate: txn, filedDate: SESSION, who, memberType: "house" }, ...payload.recent.rows];
+  return trailBody({ ...payload, assets: { ...payload.assets, rows }, recent: { rows: recent } }, new Map([...panels, [t, { trades: [...panels.get(t).trades, trade] }]]), { late: false });
+}
+
 export const HTML = politicalPage({ username: "t", now: NOW });
 export const SESSIONS = (() => { const out = []; for (let d = SESSION; out.length < 60; d = plus(d, -1)) { const w = new Date(at(d) * DAY).getUTCDay(); if (w % 6 && !HOLIDAY.has(d)) out.unshift(d); } return out; })();
 export function closesOf(t, n = 60) {

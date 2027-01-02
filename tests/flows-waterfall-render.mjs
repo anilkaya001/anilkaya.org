@@ -505,6 +505,32 @@ async function battery(browser, served = {}) {
   want((await seen()).top === "touch-2", "tap");
   want(pad.R.errors.length === 0, "errors");
   await pad.ctx.close();
+
+  {
+    const g = world(), desk = await W.openWaterfall(browser, { rows: g.rows, meta: g.meta, served, reduced: true });
+    await desk.page.waitForFunction(() => document.querySelectorAll("#wfClusters .lx-tb .lx-tr").length > 0, null, { timeout: 15000 }).catch(() => {});
+    const view = async (k) => { await desk.page.evaluate((i) => document.querySelector("#wfView .ui-seg-i:nth-of-type(" + i + ")").click(), k); await desk.page.waitForTimeout(300); };
+    const footRest = async () => { await desk.page.mouse.move(2, 2); await desk.page.waitForTimeout(400); await desk.page.hover("#wfFoot"); };
+    const arrive = async (id, later) => {
+      desk.R.now = LATE + later + 500;
+      const add = g.book.add(W.printOf({ id, t: W.NAMES[3], at: LATE + later, right: "c", strike: 120, spot: 100, oi: 150, size: 2000, price: 0.9, vol: 2600, dte: 9, delta: 0.3, sweep: true, bid: 0.8, ask: 0.9, iv: 0.5 }));
+      desk.R.send(desk.R.delta([add.row], g.book.meta()));
+      await desk.page.waitForTimeout(500);
+    };
+    const shown = () => desk.page.evaluate(() => ({ top: (document.querySelector("#wfList .wf-rb") || { dataset: {} }).dataset.id, said: !document.getElementById("wfHeld").hidden }));
+    await view(1);
+    await footRest();
+    await arrive("view-1", 1500);
+    await view(2);
+    const after = await shown();
+    want(after.top === "view-1" && !after.said, "view");
+    await footRest();
+    await arrive("view-2", 2500);
+    const held = await shown();
+    await view(1);
+    want(held.said && held.top === "view-1" && !(await shown()).said, "view");
+    await desk.ctx.close();
+  }
   return bad;
 }
 
@@ -581,6 +607,8 @@ const PLANTS = [
   { id: "strip-reason-hover-only", why: "dash", t: [["if (dash) e.append(el(\"span\", \"visually-hidden\", \" \" + why)); ", ""]] },
   { id: "strip-lag-reason-dropped", why: "dash", t: [["d ? \"Timed only on prints that arrive while this page is open.\" : waiting());", "undefined);"]] },
   { id: "keys-dead", why: "keys", t: [["      if (e.key !== \"ArrowDown\" && e.key !== \"ArrowUp\" && e.key !== \"Home\" && e.key !== \"End\") return;", "      return;"]] },
+  { id: "pointer-on-the-footer-holds-the-prints-from-the-clusters-view", why: "view", t: [["    const enter = (e) => { if (prints.hidden) return; ", "    const enter = (e) => { "]] },
+  { id: "held-notice-shown-over-the-clusters", why: "view", t: [["!S.arrived || prints.hidden;", "!S.arrived;"]] },
 ];
 
 const only = process.env.WF_PLANT ? new RegExp(process.env.WF_PLANT) : null;
@@ -591,7 +619,7 @@ const cardFaults = async (page) => [...dialogFaults(await page.evaluate(dialogRe
 
 const browser = await chromium.launch(process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {});
 try {
-  if (!only) eq(await battery(browser), [], "THE SHIPPED PAGE passes every probe: order, fit, count, segments, levels, premium, side, strip, notes, funnel, filters, detail, text, fda, news, arrival, announce, lag, freeze, stands, reach, keys, leave, grace, foot, footer, all, keyboard, low, closed, off, link, finger and tap");
+  if (!only) eq(await battery(browser), [], "THE SHIPPED PAGE passes every probe: order, fit, count, segments, levels, premium, side, strip, notes, funnel, filters, detail, text, fda, news, arrival, announce, lag, freeze, stands, reach, keys, leave, grace, foot, footer, all, keyboard, low, closed, off, link, finger, tap and view");
 
   for (const [width, height] of PART.i === 1 && !only ? [[1440, 820], [1024, 768], [390, 844], [320, 640]] : []) {
     const w = world();

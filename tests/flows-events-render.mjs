@@ -577,6 +577,70 @@ async function heldHalts(o) {
 const railed = [{ world: stopped, halts: true, stubs: { [RT_PATH]: RAIL } }, "more", heldHalts];
 eq(await judged(railed), [], "a live halt list holds still under a reading pointer");
 
+const painting = (page, q) => page.$$eval(q + " .lx-tb > .lx-tr", (a) => { const said = (r) => (r.querySelector(".lx-tk") || r.querySelector('[data-k="t"]')).textContent; return { names: a.map(said), gone: a.filter((r) => r.dataset.gone).map(said), live: a.filter((r) => !r.dataset.gone).length }; });
+const reading = async (page, q, n) => { await page.clock.runFor(3000); await page.locator(q + " .lx-tb > .lx-tr").nth(n).hover(); return painting(page, q); };
+const dateOf = (r) => [r.t, r.drug, r.cat, r.tgt.from, r.tgt.to].join("|");
+const ARRIVED = { t: "SYF399", drug: "SMP-99", ind: "In adults", cat: "PDUFA Date", st: "Phase 3", tgt: { from: "2026-11-10", to: "2026-11-10", p: "day", raw: "2026-11-10" }, mcap: 3.1e9, carded: false };
+
+async function heldAgenda(o) {
+  const bad = new Bad(), { page } = o, before = await reading(page, "#evAgB", 5);
+  await page.evaluate(() => { const S = window.FlowsUI.events.state(); S.events.rows = S.events.rows.filter((r) => r.t !== "SYE103"); dispatchEvent(new HashChangeEvent("hashchange")); });
+  await still(page);
+  const after = await painting(page, "#evAgB"), all = agendaOf({ ...W, events: { ...W.events, rows: W.events.rows.filter((r) => r.t !== "SYE103") } }, "2026-11-10").filter((r) => r.band === undefined).length;
+  bad.is([after.names, after.gone], [before.names, ["SYE103"]], "a report that left the agenda stays in its place, struck");
+  bad.is(await leftOf(page, "#evAg"), all - after.live, "the agenda's button counts what is not painted");
+  return bad.list;
+}
+async function heldDates(o) {
+  const bad = new Bad(), { page } = o, before = await reading(page, "#evFdaB", 2), all = new Set(W.events.fda.rows.concat(ARRIVED).map(dateOf)).size;
+  await page.evaluate((row) => { window.FlowsUI.events.state().events.fda.rows.unshift(row); dispatchEvent(new HashChangeEvent("hashchange")); }, ARRIVED);
+  await still(page);
+  const after = await painting(page, "#evFdaB");
+  bad.is([after.names, after.gone], [before.names, []], "an FDA date that arrives above the reader waits, and every row keeps its own name");
+  bad.is(await leftOf(page, "#evFda"), all - after.live, "and it is counted");
+  await page.mouse.move(2, 2);
+  await page.waitForTimeout(300);
+  bad.is((await painting(page, "#evFdaB")).names.slice(0, 3), [ARRIVED.t, ...before.names.slice(0, 2)], "then it stands on top");
+  return bad.list;
+}
+async function heldIssues(o) {
+  const bad = new Bad(), { page } = o, before = await reading(page, "#evIssB", 5), q = W.eventrisk.issues;
+  await page.evaluate(() => { window.FlowsUI.events.state().risk.issues.ipos.rows = []; dispatchEvent(new HashChangeEvent("hashchange")); });
+  await still(page);
+  const after = await painting(page, "#evIssB");
+  bad.is([after.names, after.gone], [before.names, q.ipos.rows.map((r) => r.t)], "listings that left stay in their places, struck, their heading with them");
+  bad.is(await leftOf(page, "#evIss"), q.listed.rows.length + q.delisted.rows.length - after.live, "a list's button counts what is not painted, over a struck heading too");
+  return bad.list;
+}
+async function cappedHalts(o) {
+  const bad = new Bad(), { page } = o, five = [1, 2, 3, 4, 5].map((i) => live("SYH51" + i, "16:1" + i));
+  await page.waitForFunction(() => typeof window.__halt === "function");
+  await page.evaluate((rows) => window.__halt(rows), five);
+  const before = await reading(page, "#evHalB", 1);
+  bad.is([before.names.length, await leftOf(page, "#evHal")], [6, 1], "a halt list shows six and counts the rest");
+  await page.evaluate((rows) => window.__halt(rows), [live("SYH516", "16:30"), ...five]);
+  await page.waitForTimeout(300);
+  const after = await painting(page, "#evHalB");
+  bad.is([after.names, after.gone, await leftOf(page, "#evHal")], [before.names, [], 2], "a halt that arrives while a capped list is held strikes nothing and is counted");
+  return bad.list;
+}
+async function twinHalts(o) {
+  const bad = new Bad(), { page } = o, one = live("SYH503", "16:10");
+  await page.waitForFunction(() => typeof window.__halt === "function");
+  await page.evaluate((rows) => window.__halt(rows), [one, { ...one, reason: "T5" }]);
+  await page.waitForTimeout(300);
+  bad.is((await painting(page, "#evHalB")).names, ["SYH503", "SYH503", "SYH501", "SYH502"], "two halts of one name at one time are both listed");
+  return bad.list;
+}
+const READS = {
+  "a report that leaves a held agenda": [{ hash: "#view=ahead" }, "ahead", heldAgenda],
+  "an FDA date that arrives in a held list": [{}, "more", heldDates],
+  "listings that leave a held list": [{}, "more", heldIssues],
+  "a held halt list at its cap": [railed[0], "more", cappedHalts],
+  "two halts of one name and time": [railed[0], "more", twinHalts],
+};
+for (const [name, held] of Object.entries(READS)) eq(await judged(held), [], name + " reads true");
+
 async function inflight(patch = {}) {
   let let_go;
   const gate = new Promise((r) => { let_go = r; }), o = await openEvents(browser, { patch, answer: async (k) => { if (k === "events") await gate; return undefined; } });
@@ -739,7 +803,12 @@ const PLANTS = [
   ["a second column that skips a row", HOLD.flows, { [VIEWS]: [["b.set(onwards(pane.evRows, a.painted, o.key));", "b.set(pane.evRows.slice(a.painted.length + 1));"]] }],
   ["two columns that each hold their own rows", HOLD.moved, { [VIEWS]: [["hold: split ? false : o.hold, ", ""]] }],
   ["halt rows known by their place in the list", railed, { [VIEWS]: [[".sort((a, b) => b.ms - a.ms)", ".sort((a, b) => b.ms - a.ms).map((r, i) => ({ ...r, key: String(i) }))"]] }],
-  ["a failed read worded as unpublished", [only("events", CASES[500]), "ahead", failed], { [PAGE]: [['S.bad = !e.body || e.body.status === "unreadable";', "S.bad = false;"]] }],
+  ["an FDA date known by its place in the read", READS["an FDA date that arrives in a held list"], { [PAGE]: [['.map((r) => ({ ...r, key: "f|" + same(r),', '.map((r, i) => ({ ...r, key: "f" + i,']] }],
+  ["the agenda's rest counted by position", READS["a report that leaves a held agenda"], { [PAGE]: [["agenda = agendaOf(host, () => { const seen = new Set(agenda ? agenda.painted.map((r) => r.key) : []), n = agenda ? agenda.live.filter((r) => !r.band && !seen.has(r.key)).length : 0;", "agenda = agendaOf(host, (shown) => { const n = agenda ? agenda.rows.slice(shown).filter((r) => !r.band).length : 0;"]] }],
+  ["a list's rest counted by position", READS["listings that leave a held list"], { [VIEWS]: [["const shown = new Set(pane.evT.flatMap((t) => t.painted).map(o.key)), n = pane.evRows.filter((r) => !r.band && !shown.has(o.key(r))).length;", "const named = (l) => l.filter((r) => !r.band).length, n = named(pane.evRows) - pane.evT.reduce((a, t) => a + named(t.rows.slice(0, t.shown)), 0);"]] }],
+  ["a capped list handed only its head", READS["a held halt list at its cap"], { [VIEWS]: [["pane.evT[0].set(rows, { cap });", "pane.evT[0].set(cap ? rows.slice(0, cap) : rows);"]] }],
+  ["two halts of one name and time on one row", READS["two halts of one name and time"], { [VIEWS]: [['key: id([r.t, r.ts || r.at].join("|"))', 'key: [r.t, r.ts || r.at].join("|")']] }],
+  ["a failed read worded as unpublished", [only("events", CASES[500]), "ahead", failed],{ [PAGE]: [['S.bad = !e.body || e.body.status === "unreadable";', "S.bad = false;"]] }],
   ["an unpublished calendar worded as a failure", [only("events", () => ({ status: "pending" })), "ahead", unpublished], { [PAGE]: [['S.bad = !e.body || e.body.status === "unreadable";', "S.bad = !S.events;"]] }],
   ["an empty scale for sessions nobody priced", [only("ahead", CASES[503]), "ahead", unpriced], { [PAGE]: [["const read = FUNDS.some(([t]) => M.steps[t].length), tall", "const read = true, tall"]] }],
   ["too little history worded as unread", [only("eventrisk", CASES[503]), "reports", unscored], { [VIEWS]: [['const few = () => (S.risk ? ', 'const few = () => (true ? ']] }],

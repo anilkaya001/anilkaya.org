@@ -15,8 +15,8 @@ const BOOK = "flows-book.js", FIELD = "flows-book-field.js", LIST = "flows-book-
 const FIGURES = { steps: ["figures"] }, ROWS = { steps: ["rows"] }, PICTURE = { steps: ["picture"] };
 const PLANTS = [
   ["a sheet emptied by the one that closed before it", "whole", { steps: ["quick"] }, "flows-lux.js", [["() => { if (el.open) return; if (from && from.isConnected)", "() => { if (from && from.isConnected)"]]],
-  ["a sheet that follows a place in the list", "identity", { only: [false] }, BOOK, [["opened = r.id; sheet.open", "opened = r.i; sheet.open"], ["const r = rows.find((x) => x.id === opened);", "const r = rows.find((x) => x.i === opened);"]]],
-  ["an open card that stays with its place in the list", "identity", { only: [true] }, LIST, [["const idOf = (r) => r.id || String(r.key);", "const idOf = (r) => String(r.key);"]]],
+  ["a sheet that follows a place in the list", "identity", { only: [false], drop: false }, BOOK, [["opened = r.id; sheet.open", "opened = r.i; sheet.open"], ["const r = rows.find((x) => x.id === opened);", "const r = rows.find((x) => x.i === opened);"]]],
+  ["an open card that stays with its place in the list", "identity", { only: [true], drop: false }, LIST, [["const idOf = (r) => r.id || String(r.key);", "const idOf = (r) => String(r.key);"]]],
   ["the two chances of profit changed over", "whole", ROWS, BOOK, [["own: w ? w.history : null, far: w ? w.far : false, opt: w ? w.options : null", "own: w && w.options !== null ? { p: w.options } : null, far: false, opt: w && w.history ? w.history.p : null"]]],
   ["shares of the loss line and not of the loss past it", "whole", ROWS, BOOK, [["tail: p ? p.es / tail.es : null", "tail: p ? p.es / tail.var : null"]]],
   ["yesterday's close where a live price is held", "whole", FIGURES, BOOK, [["if (!known(px) || !(px > 0)) continue;", "if (true) continue;"]]],
@@ -118,6 +118,9 @@ const PLANTS = [
   ["a sign on one line and its amount on the next", "ends", {}, CSS, [[".bk-f b i { font-style: normal; white-space: nowrap; }", ".bk-f b i { font-style: normal; }"]]],
   ["a sentence that takes the picture's room", "ends", {}, CSS, [[".bk-lead .bk-past { display: none; }", ""]]],
   ["a heading that sorts by nothing", "trouble", { only: ["pack"] }, LIST, [["by: ctx.grid ? (r) =>", "by: true ? (r) =>"]]],
+  ["a removed row held struck under the pointer", "identity", { only: [] }, BOOK, [["list.release();", ""]]],
+  ["two equal positions under one name", "identity", { only: [] }, BOOK, [["id: id(JSON.stringify(pos)), i, pos", "id: JSON.stringify(pos), i, pos"]]],
+  ["moves shown that stay with their place in the list", "identity", { only: [true], drop: false }, LIST, [["at = all.find((r) => idOf(r) === of) || sum", "at = all.find((r) => String(r.key) === of) || sum"], ["of = idOf(all.find((r) => String(r.key) === e.target.value) || sum);", "of = e.target.value;"]]],
 ];
 
 const at = (file) => `/assets/${file.endsWith(".css") ? "css" : "js"}/${file}`;

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { launch } from "./lib/browser.mjs";
 import { fixedUnitDp, formatScaled } from "../shared/flows-display-round.js";
 import { DASH, MINUS, crowdFaults, day, layoutFaults, pct, px, still, tableOf, wordFaults } from "./lib/bench-rig.mjs";
-import { BANDS, BARE, HTML, OPEN, SESSION, SESSIONS, WINDOW, at, closesOf, openPolitical, politicalWorld } from "./lib/political-world.mjs";
+import { BANDS, BARE, HTML, OPEN, SESSION, SESSIONS, WINDOW, at, closesOf, laterBody, openPolitical, politicalWorld } from "./lib/political-world.mjs";
 
 let checks = 0;
 const misses = [];
@@ -211,7 +211,39 @@ async function moves(size, patch = {}) {
 }
 for (const size of ["d", "w", "m"]) eq(await moves(size), [], size + ": nothing on the page moves when the filings land");
 
-const HOLD = { trail: [{}, trail], first: [{}, first], newest: [{}, newest], asked: [{ hash: "#t=" + KEPT }, asked], unknown: [{ answer: () => UNTOLD }, unknown], failed: [{ answer: () => ({ httpStatus: 500, body: "{}" }) }, failed] };
+const CLIMBER = RANK[20].t, LATER = laterBody(W, FIRST, CLIMBER);
+const thrice = (u, requests) => { const n = requests.filter((r) => r.startsWith("/api/flows/political")).length; return n === 1 ? { httpStatus: 503, body: "{}" } : n === 2 ? undefined : LATER; };
+async function held(o, host, arrived, what) {
+  const bad = new Bad(), { page } = o, rows = () => page.$$eval(host + " .lx-tb > .lx-tr", (a) => a.map((r) => (r.dataset.gone ? "struck " : "") + (r.querySelector(".lx-tk") || r).textContent));
+  await page.evaluate(() => { window.__plAgain = document.getElementById("plRetry"); });
+  await page.click("#plRetry");
+  await page.waitForSelector(host + " .lx-tb > .lx-tr");
+  await still(page);
+  await page.evaluate(() => { document.getElementById("plStatus").focus = () => {}; });
+  await page.hover(host + " .lx-tb > .lx-tr:nth-child(3)");
+  await page.clock.runFor(3000);
+  const before = await rows();
+  await Promise.all([page.waitForResponse((r) => r.url().includes("/api/flows/political")), page.evaluate(() => window.__plAgain.click())]);
+  await page.waitForTimeout(300);
+  await still(page);
+  bad.is(await rows(), before, what);
+  const foot = await page.evaluate(() => document.querySelector("#plTr .ui-more").textContent);
+  await page.mouse.move(1, 1);
+  await page.waitForTimeout(300);
+  await still(page);
+  bad.that((await rows())[0].includes(arrived), "the new read came, and shows once the pointer leaves: " + (await rows())[0]);
+  return { bad, foot };
+}
+const filing = async (o) => (await held(o, "#plOneB", day(SESSION), "a new filing leaves the filing under the pointer in place")).bad.list;
+const latest = async (o) => (await held(o, "#plNewB", "SYR399", "a new filing leaves the newest filing under the pointer in place")).bad.list;
+async function dozen(o) {
+  const { bad, foot } = await held(o, "#plTrB", CLIMBER, "a phone holds its twelve, and a name pushed past them is not struck");
+  bad.is(foot, "+" + (RANK.length - 12) + " more", "and its foot counts the names it does not paint");
+  return bad.list;
+}
+for (const [size, judge] of [["d", filing], ["d", latest], ["m", dozen]]) { const o = await open({ size, answer: thrice }); eq([await judge(o), o.errors], [[], []], judge.name + ": the order holds under the pointer while a new read comes"); await o.close(); }
+
+const HOLD = { trail: [{}, trail], first: [{}, first], newest: [{}, newest], asked: [{ hash: "#t=" + KEPT }, asked], unknown: [{ answer: () => UNTOLD }, unknown], failed: [{ answer: () => ({ httpStatus: 500, body: "{}" }) }, failed], filing: [{ answer: thrice }, filing], latest: [{ answer: thrice }, latest], dozen: [{ size: "m", answer: thrice }, dozen] };
 const PLANTS = [
   ["a streak that ends a fixed way after the trade", HOLD.trail, [["comet(svg, g, X(x[3]), X(x[4]), y, tall,", "comet(svg, g, X(x[3]), X(x[3]) + 40, y, tall,"]]],
   ["a sale drawn as a purchase", HOLD.trail, [["y, tall, L.toneOf(way),", "y, tall, L.toneOf(-way),"]]],
@@ -230,6 +262,9 @@ const PLANTS = [
   ["a filing with no side listed as sold", HOLD.newest, [["P.newest.filter((r) => r.side !== null)", "P.newest"]]],
   ["an unstated delay printed as a dash", HOLD.unknown, [["(known(P.delay) ? \"the typical trade was \"", "(true ? \"the typical trade was \""]]],
   ["a failed read worded as unpublished", HOLD.failed, [["S.bad = !r.body;", "S.bad = false;"]]],
+  ["filings keyed by their place in the list", HOLD.filing, [["const id = T.numbered(), xs = r.x.map((x) => Object.assign(x.slice(), { plI: id(x.join(\"|\")) }));", "const xs = r.x.map((x, i) => Object.assign(x.slice(), { plI: i }));"]]],
+  ["newest filings keyed anew on each read", HOLD.latest, [["key: id([r.t, r.side, r.lo, r.hi, r.txn, r.filed, r.who, r.ch].join(\"|\")) }));", "key: Math.random() + r.t }));"]]],
+  ["a phone's list cut to its cap before the table sees it", HOLD.dozen, [["list.set(P.rows, { cap: B.flow() ? FIRST : null });", "list.set(B.flow() ? P.rows.slice(0, FIRST) : P.rows);"]]],
 ];
 for (const [name, [opts, judge], list] of PLANTS) { const o = await open({ ...opts, patch: { [PAGE]: list } }), bad = await judge(o).catch((e) => [String(e)]); await o.close(); ok(bad.length > 0, "PLANTED WRONG BUILD caught: " + name); }
 ok((await retried({ [PAGE]: [["function retry() { if (S.pending) return; S.refocus = true; load(); }", "function retry() { if (S.pending) return; S.refocus = true; }"]] })).length > 0, "PLANTED WRONG BUILD caught: a Retry that reads nothing");
@@ -241,4 +276,4 @@ for (const [name, patch, size] of [
 
 await browser.close();
 void pct;
-if (!misses.length) console.log(`\u2713 flows-political-render: ${checks} assertions: Political at four sizes, every streak, range and close against its own sum of the filings, its choices, its states and its first paint, ${PLANTS.length + 4} planted wrong builds caught`);
+if (!misses.length) console.log(`\u2713 flows-political-render: ${checks} assertions: Political at four sizes, every streak, range and close against its own sum of the filings, its choices, its states, its first paint and its held rows, ${PLANTS.length + 4} planted wrong builds caught`);

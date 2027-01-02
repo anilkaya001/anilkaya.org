@@ -309,6 +309,23 @@ async function judgeRail(browser, opts = {}) {
   return faults;
 }
 
+async function judgeHeld(browser, opts = {}) {
+  const live = await onRail(browser, opts), { page, context, errors } = live, faults = [], say = (c, m) => { if (!c) faults.push(m); };
+  if (!live.push) { await context.close(); return ["held: the page never reached the rail"]; }
+  const listed = () => page.evaluate(() => [...document.querySelectorAll("#fldTop .fld-top-b:not([hidden]) .lx-tk")].map((n) => n.textContent)), was = await listed();
+  const who = P.t.find((t) => !was.includes(t) && !Number.isNaN(truth("move", t)) && !Number.isNaN(strip(t, "px")) && !Number.isNaN(cell("sig", t)));
+  await page.hover("#fldTop .fld-top-b:not([hidden]) .lx-tb .lx-tr .lx-go");
+  await page.waitForTimeout(2700);
+  await live.price(who, Number((strip(who, "px") / (1 + strip(who, "chg")) * Math.exp(6 * cell("sig", who))).toFixed(2)));
+  await page.waitForTimeout(1400);
+  await settle(page);
+  const told = await page.evaluate(() => document.querySelector("#fldTop .ui-mod-h .lx-since").textContent), now = await listed();
+  say(told === "1 new" && !now.includes(who), "held: under a resting pointer a new name is told in the header and does not push in: " + JSON.stringify([told, who, now.includes(who)]));
+  if (errors.length) faults.push("held: page error " + errors[0]);
+  await context.close();
+  return faults;
+}
+
 async function judgeRefresh(browser, opts = {}) {
   let bad = false, stamp = 1;
   const faults = [], say = (c, m) => { if (!c) faults.push(m); }, NOWS = (await import("./lib/field-world.mjs")).NOW, { page, context, errors } = await openField(browser, { world: WORLD, over: { "/api/flows/field": () => (bad ? 503 : P), "/api/flows/now": () => ({ serverNow: NOWS, phase: { phase: "rth", endsAt: "2026-12-21T21:00:00Z" }, keys: { meta: { state: "fresh", updatedAt: stamp } } }) }, ...opts }), beat = async () => { stamp++; await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); await page.waitForTimeout(700); await settle(page); };
@@ -691,6 +708,7 @@ try {
   }
   if (mine(4)) {
     await rule("RAIL", () => judgeRail(browser));
+    await rule("HELD", () => judgeHeld(browser));
     await rule("REFRESH", () => judgeRefresh(browser));
     await rule("HOSTILE", async () => {
       const hostile = structuredClone(WORLD), bad = '<img src=x onerror="window.__owned=1">';
@@ -773,6 +791,7 @@ try {
       ["a name without any figure called older", "flows-field-panels.js", [["const old = rows.filter((r) => R.state[r.i] === Q.HELD).length;", "const old = rows.filter((r) => R.state[r.i] !== Q.READ).length;"]], judgeList, /only a name that has an older figure/],
       ["a note about one name kept beside another", "flows-field.js", [["if (i >= 0) { S.want = null; notes(); label(i); }", "if (i >= 0) label(i);"]], judgeAddress, /answered in words/],
       ["a place among another minute's names", "flows-field.js", [["S.reads.clear(); S.ranks.clear();", "S.reads.clear();"]], judgeRank, /same minute's names/],
+      ["the header note unwired on the names list", "flows-field-panels.js", [["label: \"Names furthest out\", key: (r) => (r.band === undefined ? r.t : \"b\" + r.band), fill: [24, 30], note: since,", "label: \"Names furthest out\", key: (r) => (r.band === undefined ? r.t : \"b\" + r.band), fill: [24, 30],"]], judgeHeld, /told in the header/],
     ];
     let held = 0;
     const seat = (k) => [5, 4, 2, 5, 5][k % 5];

@@ -358,21 +358,46 @@ const STAYS = async (L, browser, small, o) => {
     await page.waitForFunction((n) => document.querySelectorAll(".bk-scroll .lx-tb .lx-tr:not([data-gone]), .bk-card").length === n, list.length, { timeout: 30000 });
     await x.settled();
   };
+  const whose = () => page.$eval(".bk-of select", (n) => n.selectedOptions[0].textContent);
   try {
     await x.settled();
     await stands(POSITIONS);
+    let moved = null;
+    if (small) { await page.selectOption(".bk-of select", "2"); moved = await whose(); }
     if (small) await page.tap(".bk-card:has-text('SYC302') summary"); else await page.click(".bk-scroll .lx-tr:has-text('SYC302') .lx-go");
     await page.waitForSelector(`${within} .bk-legs`);
     const chosen = await legs();
     await stands(POSITIONS.slice(1));
     same([await legs(), chosen.length], [chosen, 2], "Another tab takes an earlier position away, and what stood open is still that position");
+    if (small) same([await whose(), moved.startsWith("SYD403 ")], [moved, true], "And the moves shown are still of the position chosen");
     await stands(POSITIONS.slice(2));
     if (small) same(await page.$$eval(".bk-card[open]", (all) => all.length), 0, "Its own position gone, no other card stands open in its place");
     else same(await page.waitForFunction(() => !document.getElementById("bkSheet").open, null, { timeout: 8000 }).then(() => true, () => false), true, "Its own position gone, the sheet shuts");
   } finally { await x.close(); }
 };
 
-export async function identity(L, browser, { only = [false, true], ...o } = {}) { for (const small of only) await STAYS(L, browser, small, o); }
+const DROPS = async (L, browser, o) => {
+  let answer = () => {};
+  const { same } = L, x = await open(browser, { member: bookOf([...POSITIONS, POSITIONS[1]]), ...o }), { page } = x, twin = ".bk-scroll .lx-tr:has-text('SYC302')";
+  const rows = () => page.$$eval(".bk-scroll .lx-tb .lx-tr", (all) => [all.length, all.filter((n) => n.dataset.gone).length]);
+  try {
+    await x.settled();
+    same(await rows(), [5, 0], "Two equal positions are held, each in a row of its own");
+    await pause(page, 2600);
+    x.hold["/api/me/books"] = new Promise((r) => { answer = r; });
+    await page.click(`${twin} .lx-go`); await page.waitForFunction(() => document.getElementById("bkSheet").open);
+    await page.click("#bkSheet .bk-acts .lx-btn:has-text('Remove')"); await shut(page);
+    await page.mouse.move(0, 0); await page.hover(twin);
+    await pause(page, 1800);
+    same(await page.$$eval(".bk-scroll .lx-tr:hover", (all) => all.length), 1, "The account answers late, with the pointer on the row being removed");
+    answer();
+    await page.waitForFunction(() => document.querySelectorAll(".bk-scroll .lx-tb .lx-tr:not([data-gone])").length === 4, null, { timeout: 15000 }).catch(() => {});
+    await x.settled();
+    same(await rows(), [4, 0], "The row the reader removed is not held there struck");
+  } finally { answer(); await x.close(); }
+};
+
+export async function identity(L, browser, { only = [false, true], drop = true, ...o } = {}) { for (const small of only) await STAYS(L, browser, small, o); if (drop) await DROPS(L, browser, o); }
 
 const TROUBLE = {
   async pack(L, browser, o) {
